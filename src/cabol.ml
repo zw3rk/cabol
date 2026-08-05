@@ -209,6 +209,277 @@ let reset_all_counters () =
   Cabol_uplc.Span_tree_enhanced.reset_span_counter ();
   Cabol_uplc.Uplc_ast.reset_names ()
 
+(** BE-007-ROLLBACK: [CABOL_LEGACY_COMPILE=1] restores the pre-backend
+    inline Cardano UPLC glue in [compile_command]. *)
+let use_legacy_compile () =
+  match Sys.getenv_opt "CABOL_LEGACY_COMPILE" with
+  | Some "1" -> true
+  | _ -> false
+
+(** Snapshot CABOL loc tables for [Backend_input] *after* AST→CPS and
+    *before* [compile_from_cps] (which clears [fresh_var_locs]). *)
+let build_source_map_locs ~program ~output_file :
+    Cabol_backend.Backend_input.source_map_locs =
+  let decl_locs, use_locs =
+    Cabol_cps.Add_locations_enhanced.build_split_loc_map program
+  in
+  let synthetic_loc_map =
+    Hashtbl.fold
+      (fun k v acc -> (k, v) :: acc)
+      Cabol_cps.Transform_utils.fresh_var_locs []
+  in
+  let loc_map = use_locs @ synthetic_loc_map @ decl_locs in
+  let use_site_names =
+    let from_use = List.map fst use_locs in
+    Hashtbl.fold
+      (fun k _ acc -> k :: acc)
+      Cabol_cps.Transform_utils.fresh_var_locs from_use
+  in
+  {
+    loc_map;
+    use_locs;
+    use_site_names;
+    output_file;
+  }
+
+let print_backend_diagnostics ~verbose
+    (diags : Cabol_backend.Diagnostic.t list) =
+  List.iter
+    (fun (d : Cabol_backend.Diagnostic.t) ->
+      match d.severity with
+      | Cabol_backend.Diagnostic.Error ->
+          Printf.eprintf "%s\n" (Cabol_backend.Diagnostic.to_string d)
+      | Cabol_backend.Diagnostic.Warning
+      | Cabol_backend.Diagnostic.Info
+      | Cabol_backend.Diagnostic.Hint ->
+          if verbose then
+            Printf.eprintf "%s\n" (Cabol_backend.Diagnostic.to_string d))
+    diags
+
+let backend_config_of_compile_opts (opts : Cli_args.compile_options) :
+    Cabol_backend.Backend_config.t =
+  let base = Cabol_backend.Backend_config.default () in
+  {
+    base with
+    optimization = opts.optimization_level;
+    (* Non-map path: compact flag selects single-line; map path uses
+       [pretty] alone (legacy CLI: --source-map defaults to single-line
+       unless --pretty). *)
+    pretty =
+      (if opts.source_map then opts.pretty else not opts.compact);
+    validate_semantics = opts.validate;
+    emit_source_map = opts.source_map;
+    language_id = "cabol";
+  }
+
+let transform_to_cps program =
+  try Cabol_cps.Transform.transform_program program with
+  | Cabol_cps.Transform_error.Error err ->
+      Printf.eprintf "CPS transformation error: %s\n"
+        (Cabol_cps.Transform_error.to_string err);
+      exit 1
+  | e ->
+      Printf.eprintf "Unexpected error during CPS transformation: %s\n"
+        (Printexc.to_string e);
+      exit 1
+
+(** Cardano UPLC via [Cabol_backend.Compile.compile_from_cps] (Phase D). *)
+let compile_cardano_via_backend (opts : Cli_args.compile_options) program =
+  let cps_prog = transform_to_cps program in
+  (* Field analysis needs the CABOL AST. Analyze on the post-transform
+     program; [compile_from_cps] applies CPS opt once (avoid pre-opt
+     here so we do not double-run / double-log the optimizer). Extra
+     unused fields in [field_info] do not change codegen of remaining
+     [TSelect]s. *)
+  let field_info =
+    Cabol_cps.Field_analysis.analyze_program program cps_prog
+  in
+  let output_file_for_map =
+    match opts.output with File f -> f | Stdout -> "stdout"
+  in
+  let source_map_locs =
+    if opts.source_map then
+      Some (build_source_map_locs ~program ~output_file:output_file_for_map)
+    else None
+  in
+  let input : Cabol_backend.Backend_input.t =
+    {
+      program = cps_prog;
+      source_files =
+        [ { path = opts.input_file; content = None } ];
+      field_strategy = Cabol_backend.Backend_input.Cabol_fields field_info;
+      language_id = "cabol";
+      language_version = "0.0.0";
+      purpose = None;
+      source_map_locs;
+    }
+  in
+  let config = backend_config_of_compile_opts opts in
+  let outcome = Cabol_backend.Compile.compile_from_cps config input in
+  print_backend_diagnostics ~verbose:opts.verbose outcome.diagnostics;
+  match outcome.artifacts with
+  | None -> exit 1
+  | Some artifacts ->
+      if opts.validate && opts.verbose then
+        Printf.eprintf "UPLC validation passed\n";
+      write_output opts.output artifacts.uplc_text;
+      maybe_generate_blaster opts program artifacts.uplc_text;
+      if opts.source_map then begin
+        let map_filename =
+          match opts.source_map_file with
+          | Some f -> f
+          | None -> (
+              match opts.output with
+              | File f -> f ^ ".map"
+              | Stdout ->
+                  let base = Filename.chop_extension opts.input_file in
+                  base ^ ".uplc.map")
+        in
+        match artifacts.source_map_v3 with
+        | Some map_json ->
+            write_output (File map_filename) map_json;
+            Printf.eprintf "Wrote source map %s\n" map_filename
+        | None ->
+            Printf.eprintf
+              "error: [BE-SOURCEMAP] source map requested but backend \
+               returned none\n";
+            exit 1
+      end;
+      exit 0
+
+(** Pre-backend inline Cardano UPLC path (BE-007-ROLLBACK). *)
+let compile_cardano_legacy (opts : Cli_args.compile_options) program =
+  let cps_prog = transform_to_cps program in
+  let final_prog =
+    Cabol_cps.Optimize.optimize_at_level opts.optimization_level cps_prog
+  in
+  let cps_check = Cabol_cps.Cps_validator.validate_program final_prog in
+  if cps_check.errors <> [] then begin
+    Printf.eprintf "CPS well-formedness errors:\n";
+    List.iter
+      (fun err ->
+        Printf.eprintf "  - %s\n" (Cabol_cps.Cps_validator.string_of_issue err))
+      cps_check.errors;
+    exit 1
+  end;
+  let field_info =
+    Cabol_cps.Field_analysis.analyze_program program final_prog
+  in
+  let uplc_prog =
+    Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info
+      field_info final_prog.params final_prog.body
+  in
+  let structural_result =
+    Cabol_uplc.Structural_validator.validate_program_structure uplc_prog
+  in
+  if structural_result.errors <> [] then begin
+    Printf.eprintf "UPLC structural errors:\n";
+    List.iter
+      (fun err ->
+        Printf.eprintf "  - %s\n"
+          (Cabol_uplc.Structural_validator.string_of_structural_issue err))
+      structural_result.errors;
+    exit 1
+  end;
+  if opts.verbose && structural_result.warnings <> [] then begin
+    Printf.eprintf "UPLC structural warnings:\n";
+    List.iter
+      (fun warn ->
+        Printf.eprintf "  - %s\n"
+          (Cabol_uplc.Structural_validator.string_of_structural_issue warn))
+      structural_result.warnings
+  end;
+  let optimized_term =
+    Cabol_uplc.Optimize.optimize_at_level opts.optimization_level
+      uplc_prog.Cabol_uplc.Uplc_ast.term
+  in
+  let uplc_prog =
+    { uplc_prog with Cabol_uplc.Uplc_ast.term = optimized_term }
+  in
+  let post_opt_result =
+    Cabol_uplc.Structural_validator.validate_program_structure uplc_prog
+  in
+  if post_opt_result.errors <> [] then begin
+    Printf.eprintf
+      "UPLC structural errors after optimization (compiler bug):\n";
+    List.iter
+      (fun err ->
+        Printf.eprintf "  - %s\n"
+          (Cabol_uplc.Structural_validator.string_of_structural_issue err))
+      post_opt_result.errors;
+    exit 1
+  end;
+  if opts.validate then begin
+    match Cabol_uplc.Validator.validate_program uplc_prog with
+    | Cabol_uplc.Validator.Invalid errors ->
+        Printf.eprintf "UPLC validation failed:\n";
+        List.iter
+          (fun err ->
+            Printf.eprintf "  - %s\n"
+              (Cabol_uplc.Validator.string_of_validation_error err))
+          errors;
+        exit 1
+    | Cabol_uplc.Validator.Valid ->
+        if opts.verbose then Printf.eprintf "UPLC validation passed\n"
+  end;
+  if opts.source_map then begin
+    let decl_locs, use_locs =
+      Cabol_cps.Add_locations_enhanced.build_split_loc_map program
+    in
+    let synthetic_loc_map =
+      Hashtbl.fold
+        (fun k v acc -> (k, v) :: acc)
+        Cabol_cps.Transform_utils.fresh_var_locs []
+    in
+    let loc_map = use_locs @ synthetic_loc_map @ decl_locs in
+    let synthetic_names =
+      let tbl = Hashtbl.create 256 in
+      List.iter (fun (k, _) -> Hashtbl.replace tbl k ()) use_locs;
+      Hashtbl.iter
+        (fun k _ -> Hashtbl.replace tbl k ())
+        Cabol_cps.Transform_utils.fresh_var_locs;
+      tbl
+    in
+    let uplc_text, enhanced_mappings =
+      Cabol_uplc.Span_final_complete.generate_complete ~pretty:opts.pretty
+        ~use_locs ~loc_map ~synthetic_names
+        uplc_prog.Cabol_uplc.Uplc_ast.term
+    in
+    let mappings =
+      Cabol_uplc.Span_final_complete.enhanced_to_source_map enhanced_mappings
+    in
+    write_output opts.output uplc_text;
+    maybe_generate_blaster opts program uplc_text;
+    let map_filename =
+      match opts.source_map_file with
+      | Some f -> f
+      | None -> (
+          match opts.output with
+          | File f -> f ^ ".map"
+          | Stdout ->
+              let base = Filename.chop_extension opts.input_file in
+              base ^ ".uplc.map")
+    in
+    let output_file =
+      match opts.output with File f -> f | Stdout -> "stdout"
+    in
+    let source_map_content =
+      Cabol_uplc.Source_map_v3.generate ~input_file:opts.input_file
+        ~output_file ~mappings
+    in
+    write_output (File map_filename) source_map_content;
+    Printf.eprintf "Wrote source map %s\n" map_filename
+  end else begin
+    let uplc_content =
+      if opts.compact then
+        Cabol_uplc.Uplc_pp.string_of_program_compact uplc_prog
+      else Cabol_uplc.Uplc_pp.string_of_program uplc_prog
+    in
+    write_output opts.output uplc_content;
+    maybe_generate_blaster opts program uplc_content
+  end;
+  exit 0
+
 let compile_command (opts : Cli_args.compile_options) =
   reset_all_counters ();
   match Parse.parse_file ~copy_dirs:opts.copy_dirs opts.input_file with
@@ -218,222 +489,46 @@ let compile_command (opts : Cli_args.compile_options) =
        | Cabol_validation.Validator.Valid -> ()
        | Cabol_validation.Validator.Invalid errors ->
            let has_errors = ref false in
-           List.iter (fun (err : Cabol_validation.Validator.validation_error) ->
-             let severity_str = match err.severity with
-               | Cabol_validation.Validator.Error -> has_errors := true; "error"
-               | Cabol_validation.Validator.Warning -> "warning"
-               | Cabol_validation.Validator.Info -> "info"
-             in
-             Printf.eprintf "%s: [%s] %s\n" severity_str err.code err.message
-           ) errors;
+           List.iter
+             (fun (err : Cabol_validation.Validator.validation_error) ->
+               let severity_str =
+                 match err.severity with
+                 | Cabol_validation.Validator.Error ->
+                     has_errors := true;
+                     "error"
+                 | Cabol_validation.Validator.Warning -> "warning"
+                 | Cabol_validation.Validator.Info -> "info"
+               in
+               Printf.eprintf "%s: [%s] %s\n" severity_str err.code
+                 err.message)
+             errors;
            if !has_errors then exit 1);
 
       (* Run type checker — reports warnings only, never blocks compilation *)
-      let type_warnings = Cabol_validation.Type_checker.check_program program in
+      let type_warnings =
+        Cabol_validation.Type_checker.check_program program
+      in
       if type_warnings <> [] then
-        List.iter (fun (w : Cabol_validation.Type_checker.warning) ->
-          Printf.eprintf "%s:%d:%d: warning: [%s] %s\n"
-            w.w_loc.filename w.w_loc.line_start w.w_loc.col_start
-            w.w_code w.w_message
-        ) type_warnings;
+        List.iter
+          (fun (w : Cabol_validation.Type_checker.warning) ->
+            Printf.eprintf "%s:%d:%d: warning: [%s] %s\n" w.w_loc.filename
+              w.w_loc.line_start w.w_loc.col_start w.w_code w.w_message)
+          type_warnings;
 
-      if program.Cabol_common.Ast.environment.node.compiler_target
-         = Cabol_common.Ast.MidnightZkirV1
+      if
+        program.Cabol_common.Ast.environment.node.compiler_target
+        = Cabol_common.Ast.MidnightZkirV1
       then compile_midnight_command opts program;
 
       if opts.midnight_summary_json then begin
         Printf.eprintf
-          "error: [MIDNIGHT-SUMMARY-001] --midnight-summary-json requires COMPILER-TARGET. MIDNIGHT-ZKIR-V1.\n";
+          "error: [MIDNIGHT-SUMMARY-001] --midnight-summary-json requires \
+           COMPILER-TARGET. MIDNIGHT-ZKIR-V1.\n";
         exit 1
       end;
 
-      (* Generate UPLC using regular pipeline *)
-      let cps_prog =
-        try 
-          Cabol_cps.Transform.transform_program program 
-        with 
-        | Cabol_cps.Transform_error.Error err ->
-            Printf.eprintf "CPS transformation error: %s\n" 
-              (Cabol_cps.Transform_error.to_string err);
-            exit 1
-        | e ->
-            Printf.eprintf "Unexpected error during CPS transformation: %s\n" 
-              (Printexc.to_string e);
-            exit 1
-      in
-      
-      (* Apply CPS optimizations based on level *)
-      let final_prog =
-        Cabol_cps.Optimize.optimize_at_level opts.optimization_level cps_prog
-      in
-
-      (* CPS well-formedness check (DEBT-D5). Runs after optimize so
-         that any optimizer-introduced free variable surfaces here
-         rather than as an opaque "compiler bug" at the UPLC
-         structural-validation stage. The check is always on:
-         every issue it reports is, by construction, a compiler
-         bug. *)
-      let cps_check = Cabol_cps.Cps_validator.validate_program final_prog in
-      if cps_check.errors <> [] then begin
-        Printf.eprintf "CPS well-formedness errors:\n";
-        List.iter (fun err ->
-          Printf.eprintf "  - %s\n" (Cabol_cps.Cps_validator.string_of_issue err)
-        ) cps_check.errors;
-        exit 1
-      end;
-
-      (* Analyze field usage *)
-      let field_info = 
-        Cabol_cps.Field_analysis.analyze_program program final_prog 
-      in
-      
-      (* Generate UPLC with field info *)
-      let uplc_prog = 
-        Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info 
-          field_info final_prog.params final_prog.body 
-      in
-      
-      (* Structural validation runs BEFORE optimization — free variables in
-         UPLC are always compiler bugs and must be caught before dead binding
-         elimination can mask them by removing the enclosing code. *)
-      let structural_result = Cabol_uplc.Structural_validator.validate_program_structure uplc_prog in
-      if structural_result.errors <> [] then begin
-        Printf.eprintf "UPLC structural errors:\n";
-        List.iter (fun err ->
-          Printf.eprintf "  - %s\n" (Cabol_uplc.Structural_validator.string_of_structural_issue err)
-        ) structural_result.errors;
-        exit 1
-      end;
-
-      (* Print structural warnings if verbose *)
-      if opts.verbose && structural_result.warnings <> [] then begin
-        Printf.eprintf "UPLC structural warnings:\n";
-        List.iter (fun warn ->
-          Printf.eprintf "  - %s\n" (Cabol_uplc.Structural_validator.string_of_structural_issue warn)
-        ) structural_result.warnings
-      end;
-
-      (* Apply UPLC optimizations based on level *)
-      let optimized_term =
-        Cabol_uplc.Optimize.optimize_at_level opts.optimization_level uplc_prog.Cabol_uplc.Uplc_ast.term
-      in
-      let uplc_prog = { uplc_prog with Cabol_uplc.Uplc_ast.term = optimized_term } in
-
-      (* Re-validate AFTER optimization: the O2/O3 passes rewrite the
-         term, so a structural defect from an optimizer bug would
-         otherwise ship silently past the pre-optimization check above. *)
-      let post_opt_result =
-        Cabol_uplc.Structural_validator.validate_program_structure uplc_prog in
-      if post_opt_result.errors <> [] then begin
-        Printf.eprintf "UPLC structural errors after optimization (compiler bug):\n";
-        List.iter (fun err ->
-          Printf.eprintf "  - %s\n" (Cabol_uplc.Structural_validator.string_of_structural_issue err)
-        ) post_opt_result.errors;
-        exit 1
-      end;
-
-      (* Additional semantic validation if requested via --validate *)
-      if opts.validate then begin
-        let validation_result = Cabol_uplc.Validator.validate_program uplc_prog in
-        match validation_result with
-        | Cabol_uplc.Validator.Invalid errors ->
-            Printf.eprintf "UPLC validation failed:\n";
-            List.iter (fun err ->
-              Printf.eprintf "  - %s\n" (Cabol_uplc.Validator.string_of_validation_error err)
-            ) errors;
-            exit 1
-        | Cabol_uplc.Validator.Valid ->
-            if opts.verbose then
-              Printf.eprintf "UPLC validation passed\n"
-      end;
-      
-      (* Generate source map if requested *)
-      if opts.source_map then begin
-        (* Build the enhanced location map. Two complementary inputs:
-           - AST-derived: program name, LINKAGE / WS identifiers,
-             paragraph names, statement-target variables.
-           - Transform-derived: synthetic CPS names minted by
-             [Transform_utils.fresh_var] are tagged with the
-             statement they originated in via the [fresh_var_locs]
-             side-table. Merging the two gives [span_final_complete]
-             a source position for every structural span the printer
-             can attach, instead of falling back to the program loc. *)
-        let decl_locs, use_locs =
-          Cabol_cps.Add_locations_enhanced.build_split_loc_map program in
-        let synthetic_loc_map =
-          Hashtbl.fold (fun k v acc -> (k, v) :: acc)
-            Cabol_cps.Transform_utils.fresh_var_locs []
-        in
-        (* Loc-map order matters: List.assoc returns the FIRST
-           match, and we want use-site locs to win over decl locs
-           for identifiers that appear in both. Put use-site
-           entries (procedure references + CPS-minted fresh vars)
-           ahead of declaration entries. *)
-        let loc_map = use_locs @ synthetic_loc_map @ decl_locs in
-        (* Use-site name set: every name that has an entry in
-           use_locs OR fresh_var_locs is a use-site reference.
-           span_final_complete uses this to tag the corresponding
-           Var span as LocUseSite so propagate_locations can
-           promote it over LocDecl ancestors. *)
-        let synthetic_names =
-          let tbl = Hashtbl.create 256 in
-          List.iter (fun (k, _) -> Hashtbl.replace tbl k ()) use_locs;
-          Hashtbl.iter (fun k _ -> Hashtbl.replace tbl k ())
-            Cabol_cps.Transform_utils.fresh_var_locs;
-          tbl
-        in
-
-        (* Pretty print UPLC with enhanced span-based location tracking. *)
-        let uplc_text, enhanced_mappings =
-          Cabol_uplc.Span_final_complete.generate_complete
-            ~pretty:opts.pretty ~use_locs
-            ~loc_map ~synthetic_names
-            uplc_prog.Cabol_uplc.Uplc_ast.term
-        in
-        let mappings = Cabol_uplc.Span_final_complete.enhanced_to_source_map enhanced_mappings in
-        
-        (* Write UPLC output *)
-        write_output opts.output uplc_text;
-        maybe_generate_blaster opts program uplc_text;
-        
-        (* Generate and write source map *)
-        let map_filename = match opts.source_map_file with
-          | Some f -> f
-          | None -> 
-              match opts.output with
-              | File f -> f ^ ".map"
-              | Stdout -> 
-                  let base = Filename.chop_extension opts.input_file in
-                  base ^ ".uplc.map"
-        in
-        
-        let output_file = match opts.output with
-          | File f -> f
-          | Stdout -> "stdout"
-        in
-        
-        let source_map_content = 
-          Cabol_uplc.Source_map_v3.generate 
-            ~input_file:opts.input_file 
-            ~output_file 
-            ~mappings
-        in
-        
-        write_output (File map_filename) source_map_content;
-        Printf.eprintf "Wrote source map %s\n" map_filename
-      end else begin
-        (* Write normal output without source maps *)
-        let uplc_content = 
-          if opts.compact then
-            Cabol_uplc.Uplc_pp.string_of_program_compact uplc_prog
-          else
-            Cabol_uplc.Uplc_pp.string_of_program uplc_prog
-        in
-        write_output opts.output uplc_content;
-        maybe_generate_blaster opts program uplc_content
-      end;
-      
-      exit 0
+      if use_legacy_compile () then compile_cardano_legacy opts program
+      else compile_cardano_via_backend opts program
   | Error err ->
       Parse.print_error err;
       exit 1

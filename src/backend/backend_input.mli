@@ -16,6 +16,22 @@ type source_file = {
   content : string option;
 }
 
+(** Precomputed name→loc tables for Source Map v3 emission.
+
+    Built by the frontend after AST→CPS (CABOL uses
+    [Add_locations_enhanced] + [Transform_utils.fresh_var_locs]). When
+    [None], [emit_source_map] still produces a map with empty tables
+    (CPS-span / unlocated). Callers must snapshot locs *before*
+    [compile_from_cps] (which resets [fresh_var_locs]). *)
+type source_map_locs = {
+  loc_map : (string * Cabol_common.Ast.loc) list;
+  use_locs : (string * Cabol_common.Ast.loc) list;
+  (** Names treated as use-sites for span tagging (use_locs ∪ fresh vars). *)
+  use_site_names : string list;
+  (** Value of the Source Map v3 ["file"] field (output UPLC path). *)
+  output_file : string;
+}
+
 type t = {
   program : Cabol_cps.Cps_ast.program;
   source_files : source_file list;
@@ -24,4 +40,5 @@ type t = {
   language_version : string;
   (** Script purpose tag as free-form metadata for now (kernel types later). *)
   purpose : string option;
+  source_map_locs : source_map_locs option;
 }

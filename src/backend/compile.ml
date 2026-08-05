@@ -169,10 +169,10 @@ let primary_source_path (input : Backend_input.t) : string =
 
 (** Print UPLC text and optional source-map v3 JSON.
 
-    Loc maps are CABOL-AST-derived today and are not yet on
-    [Backend_input]; when [emit_source_map] is set we still emit a map
-    via span printing with empty name→loc tables (CPS-span-only /
-    unlocated). Phase D/E may thread precomputed loc data. *)
+    When [input.source_map_locs] is [Some], use the frontend-supplied
+    name→loc tables (CABOL Class A maps). When [None], emit maps with
+    empty tables (CPS-span / unlocated) so non-CABOL callers can still
+    request a map skeleton. *)
 let print_uplc ~(config : Backend_config.t) ~(input : Backend_input.t)
     (uplc_prog : Cabol_uplc.Uplc_ast.program) :
     string * string option * string option =
@@ -180,9 +180,15 @@ let print_uplc ~(config : Backend_config.t) ~(input : Backend_input.t)
     Cabol_uplc.Uplc_pp.string_of_program_compact uplc_prog
   in
   if config.emit_source_map then
-    let loc_map : (string * Cabol_common.Ast.loc) list = [] in
-    let use_locs : (string * Cabol_common.Ast.loc) list = [] in
-    let synthetic_names = Hashtbl.create 1 in
+    let loc_map, use_locs, synthetic_names, output_file =
+      match input.source_map_locs with
+      | Some locs ->
+          let tbl = Hashtbl.create (List.length locs.use_site_names) in
+          List.iter (fun k -> Hashtbl.replace tbl k ()) locs.use_site_names;
+          (locs.loc_map, locs.use_locs, tbl, locs.output_file)
+      | None ->
+          ( [], [], Hashtbl.create 1, primary_source_path input ^ ".uplc")
+    in
     let uplc_text, enhanced =
       Cabol_uplc.Span_final_complete.generate_complete ~pretty:config.pretty
         ~use_locs ~loc_map ~synthetic_names uplc_prog.term
@@ -191,7 +197,6 @@ let print_uplc ~(config : Backend_config.t) ~(input : Backend_input.t)
       Cabol_uplc.Span_final_complete.enhanced_to_source_map enhanced
     in
     let input_file = primary_source_path input in
-    let output_file = input_file ^ ".uplc" in
     let map_json =
       Cabol_uplc.Source_map_v3.generate ~input_file ~output_file ~mappings
     in

@@ -747,67 +747,87 @@ let compile_to_uplc ~filename content : (ok, error) result =
     then Error (Target_error cardano_required_error)
     else begin
       (* Reset global counters so two LSP requests in the same session
-         produce identical names. Matches [Cabol.reset_all_counters]. *)
+         produce identical names. Matches [Cabol.reset_all_counters].
+         [compile_from_cps] also resets; transform still needs a clean
+         slate for [fresh_var_locs] before we snapshot them. *)
       Cabol_cps.Transform_utils.reset_var_counter ();
       Cabol_uplc.Uplc_ast.reset_names ();
       Cabol_uplc.Span_tree_enhanced.reset_span_counter ();
       (try
          let cps_prog = Cabol_cps.Transform.transform_program program in
-         let optimized =
-           Cabol_cps.Optimize.optimize_at_level
-             Cabol_common.Optimization_level.O1 cps_prog
-         in
          let field_info =
-           Cabol_cps.Field_analysis.analyze_program program optimized
+           Cabol_cps.Field_analysis.analyze_program program cps_prog
          in
-         let uplc_prog =
-           Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info
-             field_info optimized.params optimized.body
-         in
-         let optimized_term =
-           Cabol_uplc.Optimize.optimize_at_level
-             Cabol_common.Optimization_level.O1
-             uplc_prog.Cabol_uplc.Uplc_ast.term
-         in
-         let uplc_prog =
-           { uplc_prog with Cabol_uplc.Uplc_ast.term = optimized_term }
-         in
-         (* Build the same split decl/use loc map + synthetic names that
-            the CLI compile uses for source-map precision (GAP-L10). *)
+         (* Same split decl/use loc map + synthetic names as CLI (GAP-L10).
+            Snapshot before [compile_from_cps] clears [fresh_var_locs]. *)
          let decl_locs, use_locs =
            Cabol_cps.Add_locations_enhanced.build_split_loc_map program
          in
          let synthetic_loc_map =
-           Hashtbl.fold (fun k v acc -> (k, v) :: acc)
+           Hashtbl.fold
+             (fun k v acc -> (k, v) :: acc)
              Cabol_cps.Transform_utils.fresh_var_locs []
          in
          let loc_map = use_locs @ synthetic_loc_map @ decl_locs in
-         let synthetic_names =
-           let tbl = Hashtbl.create 256 in
-           List.iter (fun (k, _) -> Hashtbl.replace tbl k ()) use_locs;
-           Hashtbl.iter (fun k _ -> Hashtbl.replace tbl k ())
-             Cabol_cps.Transform_utils.fresh_var_locs;
-           tbl
+         let use_site_names =
+           let from_use = List.map fst use_locs in
+           Hashtbl.fold
+             (fun k _ acc -> k :: acc)
+             Cabol_cps.Transform_utils.fresh_var_locs from_use
          in
-         (* Pretty-print enabled: the LSP shows this UPLC in a
-            side-by-side editor, where readability beats wire-size.
-            The source map updates positions automatically through
-            [advance_position]. *)
-         let uplc_text, enhanced_mappings =
-           Cabol_uplc.Span_final_complete.generate_complete
-             ~pretty:true ~use_locs ~loc_map ~synthetic_names
-             uplc_prog.Cabol_uplc.Uplc_ast.term
+         let source_map_locs : Cabol_backend.Backend_input.source_map_locs =
+           {
+             loc_map;
+             use_locs;
+             use_site_names;
+             output_file = filename ^ ".uplc";
+           }
          in
-         let mappings =
-           Cabol_uplc.Span_final_complete.enhanced_to_source_map
-             enhanced_mappings
+         let input : Cabol_backend.Backend_input.t =
+           {
+             program = cps_prog;
+             source_files = [ { path = filename; content = Some content } ];
+             field_strategy =
+               Cabol_backend.Backend_input.Cabol_fields field_info;
+             language_id = "cabol";
+             language_version = "0.0.0";
+             purpose = None;
+             source_map_locs = Some source_map_locs;
+           }
          in
-         let sourcemap =
-           Cabol_uplc.Source_map_v3.generate
-             ~input_file:filename ~output_file:(filename ^ ".uplc")
-             ~mappings
+         (* O1 + pretty map: LSP preview readability (legacy behaviour). *)
+         let base = Cabol_backend.Backend_config.default () in
+         let config : Cabol_backend.Backend_config.t =
+           {
+             base with
+             optimization = Cabol_common.Optimization_level.O1;
+             pretty = true;
+             validate_semantics = false;
+             emit_source_map = true;
+             language_id = "cabol";
+           }
          in
-         Ok { uplc = uplc_text; sourcemap }
+         let outcome =
+           Cabol_backend.Compile.compile_from_cps config input
+         in
+         match outcome.artifacts with
+         | None ->
+             let msg =
+               outcome.diagnostics
+               |> List.map Cabol_backend.Diagnostic.to_string
+               |> String.concat "; "
+             in
+             Error
+               (Codegen_error
+                  (if msg = "" then "backend compile failed" else msg))
+         | Some artifacts -> (
+             match artifacts.source_map_v3 with
+             | Some sourcemap ->
+                 Ok { uplc = artifacts.uplc_text; sourcemap }
+             | None ->
+                 Error
+                   (Codegen_error
+                      "backend compile succeeded without source map"))
        with
        | Cabol_cps.Transform_error.Error err ->
            Error (Cps_error (Cabol_cps.Transform_error.to_string err))

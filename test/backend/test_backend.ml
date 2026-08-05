@@ -38,6 +38,7 @@ let make_input ?(field_strategy = Backend_input.No_fields)
     language_id;
     language_version;
     purpose;
+    source_map_locs = None;
   }
 
 let default_config () : Backend_config.t =

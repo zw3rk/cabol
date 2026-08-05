@@ -10,7 +10,7 @@
 | **A** inventory + package skeleton | **done** | BE-001 doc + `cabol.backend` stub |
 | **B** implement `compile_from_cps` | **done** | real §2.2 body + BE-E010 |
 | **C** fixtures + Mock + determinism | **done** | OUnit `test/backend` + `make test-backend` |
-| D migrate CABOL call sites | pending | |
+| **D** migrate CABOL call sites | **done** | CLI compile + batch + LSP via backend |
 | **E** Cps_builder + BACKEND-CONTRACT | **done** | light builder + ADR-031 draft note |
 | F reference evaluator skeleton | pending | |
 
@@ -52,10 +52,10 @@ Outcome (2026-08-05): **green** — `make build` exit 0; `_build/install/default
 
 ### Known API gaps (for later phases)
 
-- Source maps: `Backend_input` has no precomputed loc/name tables yet; `emit_source_map` uses empty loc maps (CPS-span / unlocated). Phase D/E should thread CABOL (or FE) loc data.
+- Source maps: Phase D threads `Backend_input.source_map_locs` (optional); when `None`, maps still use empty loc tables.
 - Process-global counters remain; parallel in-process compiles still unsafe until per-call name supply (seed field reserved on config).
 - `emit_blueprint` / `emit_manifest` config flags are reserved; not assembled inside pure compile.
-- Call sites still use pre-backend glue (Phase D migration).
+- Residual Cardano glue still outside backend: `run_command`, `blueprint_command`, `cip171_command` (pluc / packaging side effects).
 
 ### Commands
 
@@ -96,10 +96,51 @@ make test-backend
 Outcome (2026-08-05): **green** — `make build` exit 0; backend suite **9/9** OK
 (Mock 5 + Compile 4) after Phase B body available.
 
-### Next (Phase D)
+## Phase D — done
 
-Migrate CLI / batch / LSP Cardano UPLC paths through `compile_from_cps`
-(ADR-032 Class A intent; rollback flag if needed).
+### Delivered
+
+1. **`Backend_input.source_map_locs`** — optional precomputed `loc_map` /
+   `use_locs` / `use_site_names` / `output_file` so CABOL Class A maps
+   survive `compile_from_cps` (snapshot *before* backend counter reset).
+2. **`src/cabol.ml` `compile_command`** — Cardano path:
+   transform → field analysis (`Cabol_fields`) → pack `Backend_input` →
+   `Compile.compile_from_cps` → write UPLC / optional map / Blaster from
+   artifacts; Midnight path unchanged.
+3. **BE-007-ROLLBACK** — `CABOL_LEGACY_COMPILE=1` restores pre-backend
+   inline Cardano glue for `compile_command` only.
+4. **`src/batch_compile.ml` `compile_cardano_file`** — same backend path
+   (also gains CPS WF + structural pre/post that batch previously skipped;
+   `validate` flag now wired to `validate_semantics`).
+5. **`src/lsp/compile_helper.ml` `compile_to_uplc`** — backend path, O1 +
+   pretty + source map (legacy LSP preview policy).
+6. **Dune deps:** `cabol.backend` on `cabol` executable and `cabol.lsp`.
+
+### Residual (still old glue)
+
+- `run_command` (pluc eval)
+- `blueprint_command` (pluc flat + CIP-57)
+- `cip171_command`
+- Midnight paths (out of M1 extract)
+
+### Commands
+
+```bash
+make build
+make test-backend
+dune exec cabol -- compile test/contracts/always_accept.cabol \
+  -o /tmp/cabol_phase_d_always_accept.uplc
+# Class A: CABOL_LEGACY_COMPILE=1 vs default → byte-identical UPLC (+ maps
+# when --source-map and same -o path)
+```
+
+Outcome (2026-08-05): **green** — `make build` exit 0; backend **9/9**;
+smoke always_accept writes `(program 1.1.0 (lam ctx (con unit ())))`;
+hello_world backend ≡ legacy (UPLC + source map at same path).
+
+### Next (Phase F)
+
+Reference evaluator skeleton (BE-009 minimum).
 
 ## Phase E — done
 
@@ -133,7 +174,6 @@ make test-backend
 Outcome (2026-08-05): **green** — `make build` exit 0; backend suite **9/9** OK
 (C00 fixtures via `Cps_builder`).
 
-### Next (Phase D, then F)
+### Next after D+E
 
-- **D:** migrate CLI / batch / LSP through `compile_from_cps` (ADR-032 Class A).
 - **F:** reference evaluator skeleton (BE-009 minimum).

@@ -133,6 +133,7 @@ Pure compile policy only: no evaluator / pluc / cost flags.
 | `language_id` | `string` | Frontend language id |
 | `language_version` | `string` | Frontend language version |
 | `purpose` | `string option` | Free-form purpose tag (kernel types later) |
+| `source_map_locs` | `source_map_locs option` | Optional FE name→loc tables (Phase D) |
 
 ### 5.1 Field strategy (ADR-039)
 
@@ -209,14 +210,18 @@ unsafe until per-call name supply lands (`deterministic_seed`).
 
 ---
 
-## 8. Source map limitations (honest)
+## 8. Source maps
 
-- `Backend_input` does **not** yet carry precomputed name→loc / use-site tables.
-- When `emit_source_map = true`, maps are emitted via span printing with
-  **empty** loc maps (CPS-span-only / largely unlocated).
-- Absolute paths in map `sourceRoot` / `sources` follow `source_files`; normalize
-  before Class A golden comparison (ADR-032: strip host paths, timestamps,
-  toolchain strings; stable entry order).
+- Optional `Backend_input.source_map_locs` carries FE-supplied `loc_map`,
+  `use_locs`, `use_site_names`, and map JSON `file` (`output_file`).
+  CABOL snapshots these after AST→CPS (before `compile_from_cps` resets
+  `fresh_var_locs`).
+- When `emit_source_map = true` and `source_map_locs = None`, maps still emit
+  via span printing with **empty** loc tables (CPS-span / unlocated) — fine for
+  non-CABOL scaffolding, not Class A CABOL maps.
+- Absolute paths in map `sources` follow `source_files`; normalize before Class
+  A golden comparison (ADR-032: strip host paths, timestamps, toolchain
+  strings; stable entry order).
 - Trust boundary: maps are **debug/audit** artifacts, not part of on-chain
   script identity.
 

@@ -9,6 +9,13 @@ type source_file = {
   content : string option;
 }
 
+type source_map_locs = {
+  loc_map : (string * Cabol_common.Ast.loc) list;
+  use_locs : (string * Cabol_common.Ast.loc) list;
+  use_site_names : string list;
+  output_file : string;
+}
+
 type t = {
   program : Cabol_cps.Cps_ast.program;
   source_files : source_file list;
@@ -16,4 +23,5 @@ type t = {
   language_id : string;
   language_version : string;
   purpose : string option;
+  source_map_locs : source_map_locs option;
 }
