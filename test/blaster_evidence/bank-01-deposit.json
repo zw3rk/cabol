@@ -7,6 +7,8 @@
   "logDigest": "2c086852b850c762a6f9de1b7ba65d27a4fea93e647208125db1b517665fa6d3",
   "digest": "2c086852b850c762a6f9de1b7ba65d27a4fea93e647208125db1b517665fa6d3",
   "recordedAt": "2026-08-05T05:56:07Z",
-  "note": "product Theorems Valid from HEAD full residual (SCRATCH/bank01-productA, 165s). Isolation-A-strength residual still has \u22656 REJECT. Not product-closed without universal_lift.",
-  "formalMethodsOnly": true
+  "note": "product Theorems Valid ~165s HEAD residual (SCRATCH/bank01-productA). NOT product-closed: no universal_lift. G_pin tautological (unconditional free-leaf pin Valid).",
+  "formalMethodsOnly": true,
+  "productClosedClaim": false,
+  "universalLift": false
 }

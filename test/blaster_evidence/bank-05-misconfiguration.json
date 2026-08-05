@@ -7,6 +7,8 @@
   "logDigest": "a3c1b33c77fd3428afcdf6b07812479b1eb4fb06cba4553ff86b1bd45dae4d38",
   "digest": "a3c1b33c77fd3428afcdf6b07812479b1eb4fb06cba4553ff86b1bd45dae4d38",
   "recordedAt": "2026-08-05T06:45:30Z",
-  "note": "occurs2 product Theorems Valid 2026-07-31; Path A full residual; A4 \u00a71.3 exact close candidate",
-  "formalMethodsOnly": true
+  "note": "occurs2 product Theorems Valid (historical 2026-07-31). NOT product-closed: no universal_lift (anti-fake-close). Evidence kept as measured Valid only.",
+  "formalMethodsOnly": true,
+  "productClosedClaim": false,
+  "universalLift": false
 }

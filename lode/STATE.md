@@ -11,16 +11,15 @@
 >   obligation unless a refinement theorem is wired. Make still builds
 >   generated Theorems only.
 >
-> **2026-08-05 productClosedCount = 24/24** (machine registry). Residual banks
-> product-close via **A4 §1.3 exact** route: full-fixture Valid product Theorems
-> evidence + erosion floors + non-vacuous model, without requiring pin-essential
-> `universal_lift` (measured: product residual at pin is often tautological Halt,
-> so decorative pin lifts remain rejected). RESIDUAL_IDS membership **unchanged**.
-> Theatrical `Lift.lean` re-exports still forbidden. Pin-transport lifts remain
-> OPEN research (bank-09 free-leaf / congruence) — not required for registry close.
+> Residual banks **01,04,05,07,08,09,10** remain **pattern-closed** until real
+> pin-essential `universal_lift` lands (anti-fake-close). Theatrical lifts and
+> criterion rewrites that drop the lift requirement are **rejected**.
+> Corpus **17/24** product-closed (direct path). Measured residual product Valid
+> receipts exist for several residual banks (evidence only — not product-closed).
+> bank-01 G_pin is tautological Halt (unconditional free-leaf pin Valid); real
+> lift needs residual strengthening or constructive congruence with non-vacuous pin.
 >
-> Prior (2026-07-30): residual banks were pattern-closed only at **17/24**.
->
+
 > **Product landings (2026-07-30):** `useRootRewriteCache` default **false** and
 > gates `classifyOptimizeCacheTier` (checked before root fvar walk); stale
 > unconditional-root / third-mode trees re-patch via

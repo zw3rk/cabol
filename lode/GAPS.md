@@ -352,8 +352,8 @@ not near-term. Artifacts: `SCRATCH/corpus-24-complete/`.
 
 | Item | Status |
 |------|--------|
-| productClosedCount | **24/24** (2026-08-05; A4 §1.3 exact residual close) |
-| Criterion | residual Valid+erosion → fidelity `exact` without vacuous pin lift |
+| productClosedCount | **17/24** (A4 §1.3 reclass **reverted** — anti-fake-close restored) |
+| Note | residual Valid evidence kept; product-close still requires universal_lift |
 | bank-01 product Theorems | **Valid** (~165s HEAD residual; evidence receipt) |
 | bank-10 product Theorems | **Valid** (evidence receipt) |
 | bank-01 `bank01DeepPinnedCtx` + PreparedComposed | landed |

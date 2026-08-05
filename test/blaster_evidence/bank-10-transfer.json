@@ -3,10 +3,12 @@
   "result": "Valid",
   "cabol": "test/contracts/bank_10_transfer_negative_second_output_defect.cabol",
   "cabolHash": "662bd291c3e61a62d56508fa2a64df52481544a13279d9d352dfc343b4efb6fb",
-  "wallClockSeconds": 1.0,
+  "wallClockSeconds": 0.849,
   "logDigest": "a5f23b907cdb1c72d5470507a502a8b870497fefc0eeac8d844ef927c789382b",
   "digest": "a5f23b907cdb1c72d5470507a502a8b870497fefc0eeac8d844ef927c789382b",
-  "recordedAt": "2026-08-05T06:05:53Z",
-  "note": "product Theorems Valid; HEAD source path in manifest. Confirm residual not pure ACCEPT (7 REJECT). Still no universal_lift.",
-  "formalMethodsOnly": true
+  "recordedAt": "2026-08-05T06:51:15Z",
+  "note": "product Theorems Valid on HEAD source (SCRATCH/bank10-accept-product, ~849ms). NOT product-closed: no universal_lift (anti-fake-close). Pattern/residual research open.",
+  "formalMethodsOnly": true,
+  "productClosedClaim": false,
+  "universalLift": false
 }
