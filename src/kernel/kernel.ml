@@ -1,3 +1,3 @@
-(** See {!Kernel} interface — M2 slice 0 package skeleton. *)
+(** See {!Kernel} interface — M2 semantic kernel facade. *)
 
-let unit = ()
+module Types = Types

@@ -1,0 +1,7 @@
+; KERN-001 nominal host type tests (M2 slice 1).
+
+(tests
+ (names test_kernel)
+ (modules test_kernel)
+ (libraries cabol.kernel ounit2)
+ (package cabol))

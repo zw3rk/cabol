@@ -7,7 +7,7 @@
 | Slice | Status |
 |-------|--------|
 | 0 inventory + package | **done** |
-| 1 KERN-001 | pending |
+| 1 KERN-001 | **done** |
 | 2 KERN-009a | pending |
 | 3 KERN-005 core | pending |
 | 4+ | pending |
@@ -16,6 +16,17 @@
 - `lode/language-family/m2/INVENTORY.md` — common/CPS/copybook → KERN-* map
 - `src/kernel/` — library `cabol.kernel` (`Kernel` facade stub)
 - `make build` green; not wired into `cabol` exe yet
+
+## Slice 1 deliverables (KERN-001)
+- `src/kernel/types.ml` + `types.mli` — abstract nominal host types
+- Re-export: `Kernel.Types`
+- Unit tests: `test/kernel/test_kernel.ml` (`make test-kernel`)
+- String nominals: `Policy_id` (+ `Currency_symbol` alias), `Token_name`,
+  `Pub_key_hash`, `Script_hash`, `Tx_id`, `Datum_hash`
+- Z.t nominals: `Lovelace`, `Token_amount`, `Posix_time`, `Slot`, `Epoch`,
+  `Bps`
+- StakeCredential / RewardAddress deferred to KERN-006
+- Still not wired into `cabol` exe (consumers opt in later)
 
 ## Post-M1 land
 - M1 merged to `audit/2026-06-17-findings` as `d9b51a21`
