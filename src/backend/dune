@@ -8,4 +8,5 @@
   diagnostic
   backend_artifacts
   compile
-  mock))
+  mock
+  cps_builder))

@@ -12,33 +12,21 @@ open Cabol_backend
 (* CPS / input builders                                                       *)
 (* -------------------------------------------------------------------------- *)
 
-(** C00 always-accept: halt with unit (no field access). *)
-let c00_accept_program : Cps_ast.program =
-  {
-    name = "C00-ACCEPT";
-    params = [ "ctx" ];
-    body = Cps_ast.THalt (Cps_ast.TValue Cps_ast.VUnit);
-    var_encodings = [];
-  }
+(** C00 always-accept: halt with unit (no field access). Via [Cps_builder]. *)
+let c00_accept_program : Cps_ast.program = Cps_builder.c00_accept ()
 
-(** C00 always-reject: explicit error term. *)
-let c00_reject_program : Cps_ast.program =
-  {
-    name = "C00-REJECT";
-    params = [ "ctx" ];
-    body = Cps_ast.TError "c00-reject";
-    var_encodings = [];
-  }
+(** C00 always-reject: explicit error term. Via [Cps_builder]. *)
+let c00_reject_program : Cps_ast.program = Cps_builder.c00_reject ()
 
-(** Program containing [TSelect] — must hard-fail under [No_fields] (BE-E010). *)
+(** Program containing [TSelect] — must hard-fail under [No_fields] (BE-E010).
+
+    Body uses raw [Cps_ast.TSelect]: [Cps_builder] has no select constructor
+    under the No_fields contract (BE-E010 is defence-in-depth for this case). *)
 let tselect_program : Cps_ast.program =
-  {
-    name = "BE-E010-probe";
-    params = [ "record" ];
-    body =
-      Cps_ast.THalt (Cps_ast.TSelect (Cps_ast.TVar "record", "SOME-FIELD"));
-    var_encodings = [];
-  }
+  Cps_builder.program ~name:"BE-E010-probe" ~params:[ "record" ]
+    ~body:
+      (Cps_ast.THalt (Cps_ast.TSelect (Cps_ast.TVar "record", "SOME-FIELD")))
+    ()
 
 let make_input ?(field_strategy = Backend_input.No_fields)
     ?(language_id = "cabol") ?(language_version = "0.0.0")
