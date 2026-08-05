@@ -388,6 +388,42 @@ let test_value_to_list_order _ctxt =
        true
      with Not_found -> false)
 
+(* Matrix row 1 gap: normalize zero = zero (no-op on the empty asset map). *)
+let test_value_normalize_zero _ctxt =
+  assert_bool "normalize zero = zero" (V.equal (V.normalize V.zero) V.zero);
+  assert_bool "normalize zero lovelace 0"
+    (T.Lovelace.equal (V.lovelace (V.normalize V.zero)) (lov 0))
+
+(* Matrix row 2 gap: of_lovelace 0 ≡ zero (lovelace 0 is the empty Value). *)
+let test_value_of_lovelace_zero _ctxt =
+  assert_bool "of_lovelace 0 = zero"
+    (V.equal (V.of_lovelace (lov 0)) V.zero);
+  assert_bool "of_lovelace 0 lovelace 0"
+    (T.Lovelace.equal (V.lovelace (V.of_lovelace (lov 0))) (lov 0));
+  (* positive amount is distinct from zero *)
+  assert_bool "of_lovelace 5M ≠ zero"
+    (not (V.equal (V.of_lovelace (lov 5_000_000)) V.zero))
+
+(* Matrix row 3 gap: add commutes for two pure non-ADA assets and
+   leq v1 (add v1 v2) holds componentwise (A 10≤10, B 0≤3). *)
+let test_value_add_commute_pure_assets _ctxt =
+  let a = ac "aa" "TKN_A" in
+  let b = ac "bb" "TKN_B" in
+  let v1 = V.singleton a (amt 10) in
+  let v2 = V.singleton b (amt 3) in
+  let sum_ab = V.add v1 v2 in
+  let sum_ba = V.add v2 v1 in
+  assert_bool "add commutes (pure assets)" (V.equal sum_ab sum_ba);
+  assert_bool "sum lovelace 0"
+    (T.Lovelace.equal (V.lovelace sum_ab) (lov 0));
+  assert_bool "sum get A 10"
+    (T.Token_amount.equal (V.get sum_ab a) (amt 10));
+  assert_bool "sum get B 3"
+    (T.Token_amount.equal (V.get sum_ab b) (amt 3));
+  (* v1 ≤ v1+v2: A 10≤10, B absent on the left counts as 0 ≤ 3 *)
+  assert_bool "leq v1 (v1+v2)" (V.leq v1 sum_ab);
+  assert_bool "leq v2 (v1+v2)" (V.leq v2 sum_ab)
+
 (* -------------------------------------------------------------------------- *)
 (* KERN-003: ScriptContext purpose tags + layout pin                          *)
 (* -------------------------------------------------------------------------- *)
@@ -812,6 +848,9 @@ let suite =
          "value leq false" >:: test_value_leq_false;
          "value negate components" >:: test_value_negate_components;
          "value to_list order" >:: test_value_to_list_order;
+         "value normalize zero" >:: test_value_normalize_zero;
+         "value of_lovelace zero" >:: test_value_of_lovelace_zero;
+         "value add commute (pure assets)" >:: test_value_add_commute_pure_assets;
          "script_context purpose tags" >:: test_script_context_purpose_tags;
          "script_context layout pins Plutus_v3"
          >:: test_script_context_layout_pins_plutus_v3;
