@@ -1,13 +1,25 @@
 (** Pure Cardano UPLC backend service entry point.
 
-    Effect boundary: no external process, no costing, no evaluation.
-    See PROGRAMME-PLAN §2.2 and [lode/language-family/m1/M1-BRIEF.md]. *)
+    Effect boundary: no external process, no costing, no evaluation,
+    no filesystem. See PROGRAMME-PLAN §2.2 and
+    [lode/language-family/m1/M1-BRIEF.md].
+
+    Sequence: reset per-call counters → admit field strategy
+    ([BE-E010] on [TSelect] under [No_fields]) → CPS optimize → CPS WF
+    → UPLC codegen → structural pre-opt → UPLC optimize → structural
+    post-opt → optional semantic validate → print → optional source
+    maps → artifacts. *)
 
 type compile_outcome = {
   artifacts : Backend_artifacts.t option;
   diagnostics : Diagnostic.t list;
   (** Always populated; may contain warnings even when [artifacts] is [Some]. *)
 }
+
+(** Hard [BE-E010] diagnostic for a single [Cps_ast.TSelect] field under
+    [Backend_input.No_fields] (ADR-039). *)
+val error_be_e010 :
+  ?language_id:string -> field:string -> unit -> Diagnostic.t
 
 (** Compile a CPS program to UPLC artifacts.
 
