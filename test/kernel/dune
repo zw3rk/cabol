@@ -1,4 +1,4 @@
-; KERN-001 nominal host type tests (M2 slice 1).
+; cabol.kernel unit tests (KERN-001 types, KERN-009a rejection).
 
 (tests
  (names test_kernel)

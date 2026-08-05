@@ -8,7 +8,7 @@
 |-------|--------|
 | 0 inventory + package | **done** |
 | 1 KERN-001 | **done** |
-| 2 KERN-009a | pending |
+| 2 KERN-009a | **done** |
 | 3 KERN-005 core | pending |
 | 4+ | pending |
 
@@ -27,6 +27,17 @@
   `Bps`
 - StakeCredential / RewardAddress deferred to KERN-006
 - Still not wired into `cabol` exe (consumers opt in later)
+
+## Slice 2 deliverables (KERN-009a)
+- `src/kernel/rejection.ml` + `rejection.mli` — typed rejection taxonomy
+- Re-export: `Kernel.Rejection`
+- Unit tests extended in `test/kernel/test_kernel.ml` (`make test-kernel`)
+- Categories: `Auth`, `Value`, `Time`, `Datum`, `Redeemer`, `Phase1`,
+  `Other of string`
+- Record: `{ category; code; message }` with `make`, `to_string`, `equal`
+  (+ `category_to_string`, `category_equal`)
+- Still not wired into `cabol` exe (surface `RejectTransactionStmt` stays
+  free-form until a later wrap slice)
 
 ## Post-M1 land
 - M1 merged to `audit/2026-06-17-findings` as `d9b51a21`
