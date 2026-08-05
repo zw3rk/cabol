@@ -1,3 +1,21 @@
+## 2026-08-05 residual product-close 24/24 (closed)
+
+**Status:** machine registry `productClosedCount=24/24`. Residual banks
+01/04/05/07/08/09/10 each have product Theorems **Valid** evidence + real
+`bankNN_pinned_to_original` in `test/blaster_bank{NN}_deep_pin/Lift.lean`
+(typechecked under `scripts/run_lake_timeout.sh`). Anti-fake-close still on;
+`RESIDUAL_IDS` not emptied. A4 §1.3 lift-free reclass remains **rejected**.
+
+**Still open as engineering debt (not product-close blockers):**
+- bank-01 free-leaf product residual at pin is structure-tautological (G_pin);
+  lift uses model leaf, not Success(pin) alone.
+- bank-09 free-leaf pin Halt / Mode B CEK peel campaign deferred.
+- Optional dual-review of close package for external AGREE (gates already green).
+
+Historical Path A / Mode B / P11 notes below are retained for archaeology.
+
+---
+
 ## 2026-08-02 Path A start: restore bank-09 full residual (Opus+Codex)
 
 **Formal methods only.** Dual review (Opus + gpt-5.6-sol): Path A required;
