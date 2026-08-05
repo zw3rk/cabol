@@ -17,13 +17,42 @@ Keep free-leaf non-neg (and optionally conservation) in product residual so:
   ¬ isSuccessful (prop (DeepPinnedCtx 0 (-1) 0 0 base))
 and unconditional free-leaf Success dies.
 
-## Next
-Probe PreProcess residualization / cabol residual bridges for where integer leaf compares are collapsed.
+## Update 2026-08-05 (continue session) — deep residual ALSO vacuous
+
+Probes in `SCRATCH/bank01-productA/.../DeepPinProbe.lean` + `DeepPinChar2.lean`
+(specialized CEK prep, `applied_bank_01_deep`):
+
+| Goal | Leaves | Result |
+|------|--------|--------|
+| Success | (0,1,100,101) model-ok | ✅ Valid |
+| Success | (−1,−1,0,0) cons.ok non-neg.fail | ✅ Valid |
+| Success | (1,0,0,0) cons.fail | ✅ Valid |
+| ¬Success | (0,−1,0,0) non-neg.fail | ❌ Falsified (Success holds) |
+
+**Conclusion:** both product and deep pin residuals are structure-only always-Success
+at DeepPinnedCtx. Leaf balance checks from the UPLC are not present in the
+residual CEK state after specialized `#prep_uplc`. `PropSpecDeep` residual↔model
+is stale (build fails `simp` no progress; reverse blaster Falsified).
+
+## Strengthen target (prep_cek)
+
+In specialized CEK residualization (`scripts/blaster_prep_cek.patch` /
+workdir PreProcess.lean): residual must retain Fail paths for
+`LessThanInteger` / `EqualsInteger` on pin balance leaves so that
+`bank01_pin_neg_fails` is Valid. Free-integer branch currently:
+`cabolRunInteger2` → `cabolSelectedError` → `State.Error` only when args are
+non-Const; concrete (−1) still yields Success ⇒ checks never reached / folded away.
+
+## Next engineering steps
+1. Characterize residual State for concrete (−1) (why Halt, not Error/Ite-fail)
+2. Patch specialized CEK so balance residual remains after structure collapse
+3. Prove `bank01_pin_neg_fails`; kill unconditional Success
+4. Land `product_success_congr` + `bank01_pinned_to_original` → 18/24
 
 assets:
+  scripts/blaster_prep_cek.patch
   scripts/cabol_residual_eq_lemmas.lean.fragment
-  scripts/cabol_residual_eq_lemmas.lean.fragment
-  scripts/patch_blaster_residual_eq_lemmas.py
-  scripts/check_residual_bridge_coverage.py
   scripts/patch_blaster_residual_bridges.py
-  scripts/test_blaster_residual_bridges.sh
+  test/blaster_bank01_deep_pin/UniversalLift.lean (helpers only; no pinned_to_original)
+  SCRATCH/bank01-deep-pin-probe.log
+  SCRATCH/bank01-deep-char2.log

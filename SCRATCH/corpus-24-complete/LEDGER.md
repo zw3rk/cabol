@@ -137,3 +137,5 @@ integrity gates green; RESIDUAL_IDS intact.
 - bank-01 residual head: structure-only at free pin; pin_neg_still_success Valid; G_pin tautological.
 - Strengthen prerequisite for honest pin-Success lift (plan agent). 18/24 conditional; 24/24 not this campaign without multi-bank strengthen + bank-09 free-leaf.
 - UniversalLift skeleton typechecks; product_success_congr OPEN until G_pin non-vacuous.
+
+- 2026-08-05 continue: measured **deep residual also vacuous** (Success for balAfter=-1 and conservation-fail concrete leaves). PropSpecDeep residual↔model stale. Strengthen = specialized CEK must retain leaf Fail residual. UniversalLift helpers only; registry **17/24**.
