@@ -343,6 +343,30 @@ LessThanInteger evalBuiltin toward model comparison.
 
 **Next (P11f):** continue drive past value/token map walk (`dbi_19` env) toward remaining IfThenElse / model comparison; keep drive budgets moderate.
 
+**Corpus 24/24 campaign (2026-08-05) — bank-01 pilot in progress, registry 17/24.**
+
+Codex `gpt-5.6-sol` strategy-24 **REVISE**: pilot bank-01 end-to-end before
+multi-bank infra; real lift = free-leaf product-at-pin + observational
+congruence `Success(pin)→Success(ctx)`; **18/24 credible** near-term; bank-09
+not near-term. Artifacts: `SCRATCH/corpus-24-complete/`.
+
+| Item | Status |
+|------|--------|
+| productClosedCount | **17/24** (anti-fake-close green) |
+| bank-01 product Theorems | **Valid** (~165s HEAD residual; evidence receipt) |
+| bank-10 product Theorems | **Valid** (evidence receipt) |
+| bank-01 `bank01DeepPinnedCtx` + PreparedComposed | landed |
+| bank-01 closed-pin product residual | **Valid** (LiftKernel blasterProven) |
+| bank-01 free-leaf product-at-pin under model | **Valid** (`bank01_product_at_pin_of_model`) |
+| bank-01 hyps→model | **proved** (LiftObs pure Lean) |
+| bank-01 reverse pin_spec `Success→model` | **Falsified** (CE: balAfter=−1; residual weaker than model) |
+| bank-01 `pinned_to_original` / congruence | **OPEN** (cannot extract model from hPin; need obs congr) |
+| bank-04/05/07/08 product Valid | historical occurs2 Valid; fresh rebuild may hang |
+| bank-09 | timeout product Theorems; pin Valid only |
+| Integrity gates | `test-blaster-status` / product-integrity / axiom-allowlist **PASS** @17/24 |
+
+**Do not** land theatrical `pinned_to_original` re-export. **Do not** claim 24/24.
+
 **P11f closed (2026-08-05) — product residual Halt at pin via Blaster Valid.**
 
 Mode B CEK peels advanced residual ~9487 → ~7885 (`Eval dbi_19`) but
