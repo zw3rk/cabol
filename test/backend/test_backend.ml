@@ -219,6 +219,68 @@ let test_compile_determinism _ =
   | _ -> assert_failure "determinism: asymmetric artifacts across identical calls"
 
 (* -------------------------------------------------------------------------- *)
+(* BE-009 MV — Eval_reference skeleton                                        *)
+(* -------------------------------------------------------------------------- *)
+
+let mk_program term : Cabol_uplc.Uplc_ast.program =
+  Cabol_uplc.Uplc_ast.mk_program ~version:(1, 1, 0) term
+
+let test_eval_trivial_unit_program _ =
+  (* (program 1.1.0 (con unit ())) *)
+  let prog = mk_program (Cabol_uplc.Uplc_ast.Constant Cabol_uplc.Uplc_ast.Unit) in
+  let r = Eval_reference.run prog in
+  assert_bool
+    (Printf.sprintf "expected Success unit, got %s"
+       (Eval_reference.string_of_outcome r))
+    (Eval_reference.is_unit_success r)
+
+let test_eval_c00_accept_applied _ =
+  (* Compiled C00 accept is (lam ctx (con unit ())); apply one dummy. *)
+  let config = default_config () in
+  let input = make_input c00_accept_program in
+  let out = Compile.compile_from_cps config input in
+  match out.artifacts with
+  | None -> assert_failure "C00 accept compile failed"
+  | Some arts ->
+      let r =
+        Eval_reference.run_applied arts.uplc_program
+          [ Cabol_uplc.Uplc_ast.Unit ]
+      in
+      assert_bool
+        (Printf.sprintf "C00 accept applied → unit; got %s"
+           (Eval_reference.string_of_outcome r))
+        (Eval_reference.is_unit_success r)
+
+let test_eval_c00_reject_applied _ =
+  let config = default_config () in
+  let input = make_input c00_reject_program in
+  let out = Compile.compile_from_cps config input in
+  match out.artifacts with
+  | None -> assert_failure "C00 reject compile failed"
+  | Some arts -> (
+      match
+        Eval_reference.run_applied arts.uplc_program
+          [ Cabol_uplc.Uplc_ast.Unit ]
+      with
+      | Eval_reference.Failure _ -> ()
+      | other ->
+          assert_failure
+            (Printf.sprintf "C00 reject applied → Failure; got %s"
+               (Eval_reference.string_of_outcome other)))
+
+let test_eval_builtin_unsupported _ =
+  let prog =
+    mk_program
+      (Cabol_uplc.Uplc_ast.Builtin Cabol_uplc.Uplc_ast.AddInteger)
+  in
+  match Eval_reference.run prog with
+  | Eval_reference.Unsupported _ -> ()
+  | other ->
+      assert_failure
+        (Printf.sprintf "expected Unsupported for builtin; got %s"
+           (Eval_reference.string_of_outcome other))
+
+(* -------------------------------------------------------------------------- *)
 (* Suite                                                                      *)
 (* -------------------------------------------------------------------------- *)
 
@@ -236,6 +298,10 @@ let suite =
          "compile: BE-E010 TSelect under No_fields" >:: test_compile_be_e010;
          "compile: C00 accept hand CPS" >:: test_compile_c00_accept;
          "compile: determinism same input×2" >:: test_compile_determinism;
+         "eval: trivial unit program" >:: test_eval_trivial_unit_program;
+         "eval: C00 accept applied → unit" >:: test_eval_c00_accept_applied;
+         "eval: C00 reject applied → Failure" >:: test_eval_c00_reject_applied;
+         "eval: Builtin → Unsupported" >:: test_eval_builtin_unsupported;
        ]
 
 let () = run_test_tt_main suite

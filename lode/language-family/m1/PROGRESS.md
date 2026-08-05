@@ -12,7 +12,7 @@
 | **C** fixtures + Mock + determinism | **done** | OUnit `test/backend` + `make test-backend` |
 | **D** migrate CABOL call sites | **done** | CLI compile + batch + LSP via backend |
 | **E** Cps_builder + BACKEND-CONTRACT | **done** | light builder + ADR-031 draft note |
-| F reference evaluator skeleton | pending | |
+| **F** reference evaluator skeleton | **done** | BE-009 MV + honest BE-009-CONF |
 
 ## Phase A — done
 
@@ -138,10 +138,6 @@ Outcome (2026-08-05): **green** — `make build` exit 0; backend **9/9**;
 smoke always_accept writes `(program 1.1.0 (lam ctx (con unit ())))`;
 hello_world backend ≡ legacy (UPLC + source map at same path).
 
-### Next (Phase F)
-
-Reference evaluator skeleton (BE-009 minimum).
-
 ## Phase E — done
 
 ### Delivered
@@ -174,6 +170,42 @@ make test-backend
 Outcome (2026-08-05): **green** — `make build` exit 0; backend suite **9/9** OK
 (C00 fixtures via `Cps_builder`).
 
-### Next after D+E
+## Phase F — done
 
-- **F:** reference evaluator skeleton (BE-009 minimum).
+### Delivered
+
+1. **`Cabol_backend.Eval_reference`** (`src/backend/eval_reference.ml` + `.mli`):
+   - Outcomes: `Success of value | Failure of string | Unsupported of string`
+   - Values: `VConst` / `VClosure` (named + de Bruijn env)
+   - `run` — evaluate program term in empty env
+   - `run_applied` — apply constant args left-to-right then reduce (C00 shape)
+   - `evaluate_artifacts` — `run arts.uplc_program`
+   - Fragment: constants, lambda, apply, var, `Error`; Force/Delay/Builtin →
+     `Unsupported`; step budget 10_000; **uncosted**
+2. **OUnit** (backend suite): trivial unit program; C00 accept applied → unit;
+   C00 reject applied → Failure; Builtin → Unsupported
+3. **`lode/language-family/m1/BE-009-CONF.md`** — honest coverage: C00 / stubs
+   only; full Plutus conformance suite **not** done; M3 gate blocked until
+   real suite run
+
+### Limits (documented, intentional)
+
+- No Script_context injection, no costing, no CEK parity, no public
+  plutus-conformance vectors executed.
+- Do **not** use as BE-009-CONF pass for FE e2e / M3 semantic exit.
+
+### Commands
+
+```bash
+make build
+make test-backend
+```
+
+Outcome (2026-08-05): **green** — `make build` exit 0; backend suite **13/13** OK
+(prior 9 + eval 4).
+
+### M1 phase board
+
+Phases **A–F** for this extract session are **done** at MV level. Residual
+product work outside Phase F (BE-009-CONF full suite, residual CLI glue for
+run/blueprint, per-call name supply) is backlog, not Phase F scope.
