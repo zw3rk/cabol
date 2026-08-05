@@ -330,6 +330,19 @@ LessThanInteger evalBuiltin toward model comparison.
 
 **Next (P11e):** peel UnListData (+ HeadList/TailList/NullList spine) and remaining IfThenElse frames toward model comparison / free-leaf Halt.
 
+**P11e progress (2026-08-05):** UnListData + map/pair/data family + deep drive.
+
+| Item | Status |
+|------|--------|
+| Productized peels | `unListData_list`, `unMapData_map`, `bData`, `iData`, `unIData_i`, `unBData_b`, `nullList/head/tail_pairData_*`, `fst/sndPair_pairData` |
+| ifbound leak | `findIfBound` no longer walks `State.Return`/`Eval` payloads; removed bare `rw [cabol_ifBound_*]` from hp1 |
+| hp1_fuel first | drive prefers fuel-aware peels (bare nat fuels) |
+| Residual path | ~9199 UnListData → ~8622 BData → ~8215 FstPair → ~8126 UnIData → **~7885 Eval dbi_19** |
+| Note | `sndPair` must reduce before UnMapData matches; drive budgets >~4k total can stack-overflow Lean |
+| Artifacts | `scripts/cabol_cek_data_list_eval.lean.fragment`, ifbound/force fragments, P11Probe |
+
+**Next (P11f):** continue drive past value/token map walk (`dbi_19` env) toward remaining IfThenElse / model comparison; keep drive budgets moderate.
+
 
 ### Why this is the “works for all” track
 

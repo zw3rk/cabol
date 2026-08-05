@@ -1,14 +1,3 @@
-/-!
-# Product fragment: residual ifBound crush tactic
-
-Copy into a Blaster workdir as `CabolBlaster/IfBoundCrush.lean` (or import path
-of choice). Depends on productized `cabol_ifBound_head` / `cabol_ifBound_skip`
-in `PlutusCore.UPLC.CekMachine` (patched via `cabol_cek_step_lemmas.lean.fragment`).
-
-P10 (2026-08-04): discharges bank-09 residual env walk ~9760 → past ifBound
-into LessThanInteger spine ~9668.
--/
-
 import Lean
 import PlutusCore.UPLC.CekMachine
 import PlutusCore.UPLC.CekValue
@@ -28,23 +17,70 @@ open Lean Meta Elab Tactic
 open PlutusCore.UPLC.CekMachine
 open PlutusCore.UPLC.CekValue
 
-/-- Walk an expression looking for `ifBoundOtherwiseError s env x`.
+/-- True if this constant is CEK *data* (env/value/term), not machine state.
+    We must not search for ifBound inside these — nested dbi envs steal drive rounds. -/
+def isCekDataConst (n : Name) : Bool :=
+  let s := n.toString
+  s.startsWith "PlutusCore.UPLC.CekValue" ||
+  s.startsWith "PlutusCore.UPLC.Term" ||
+  n == ``Environment.NonEmptyEnvironment ||
+  n == ``Environment.EmptyEnvironment ||
+  n == ``CekValue.VDelay ||
+  n == ``CekValue.VLam ||
+  n == ``CekValue.VBuiltin ||
+  n == ``CekValue.VCon ||
+  n == ``CekValue.VConstr
+
+/-- True when this is a CEK *machine state* constructor / evaluator that may
+    embed Terms/Values in its arguments — never walk into those args for ifBound. -/
+def isCekStateConst (n : Name) : Bool :=
+  n == ``State.Return ||
+  n == ``State.Eval ||
+  n == ``State.Halt ||
+  n == ``State.Error ||
+  n == ``evalBuiltin ||
+  let s := n.toString
+  s.endsWith "State.Return" ||
+  s.endsWith "State.Eval" ||
+  s.endsWith "State.Halt" ||
+  s.endsWith "State.Error" ||
+  s.endsWith "evalBuiltin"
+
+/-- Walk an expression looking for `ifBoundOtherwiseError s env x` as CEK **state**.
+
+    Only searches the machine-state spine (`runSteps`/`step`/`isSuccessful`).
+    Does **not** descend into:
+    - Environment / CekValue / Term (P11d)
+    - State.Return / Eval / Halt / evalBuiltin args (P11e: nested dbi envs
+      inside LeftApp terms were stealing drive rounds without consuming fuel)
     Returns `(app, s, env, x)`. -/
 partial def findIfBound (e : Expr) : MetaM (Option (Expr × Expr × Expr × Expr)) := do
   match e with
   | .app .. =>
       let fn := e.getAppFn
       let args := e.getAppArgs
+      -- State head is ifBound itself
       if fn.constName? == some ``ifBoundOtherwiseError && args.size ≥ 3 then
-        -- ifBoundOtherwiseError s env x
         let s := args[args.size - 3]!
         let env := args[args.size - 2]!
         let x := args[args.size - 1]!
         return some (e, s, env, x)
-      else
-        for a in args do
-          if let some r ← findIfBound a then return some r
-        return none
+      -- Machine-state spine only
+      if fn.constName? == some ``runSteps && args.size ≥ 3 then
+        return (← findIfBound args[args.size - 2]!)
+      if fn.constName? == some ``step && args.size ≥ 2 then
+        return (← findIfBound args[args.size - 1]!)
+      if let some n := fn.constName? then
+        let s := n.toString
+        if (s.endsWith "isSuccessful" || s.endsWith "isHaltState") && args.size ≥ 1 then
+          return (← findIfBound args[0]!)
+        -- Do not walk into Return/Eval/Halt/evalBuiltin payloads (stack, terms, values)
+        if isCekStateConst n then return none
+        if isCekDataConst n then return none
+      -- Generic descent only for wrappers (not state/data)
+      for a in args do
+        if let some r ← findIfBound a then return some r
+      return none
   | .lam _ _ b _ => findIfBound b
   | .forallE _ _ b _ => findIfBound b
   | .letE _ _ v b _ =>
