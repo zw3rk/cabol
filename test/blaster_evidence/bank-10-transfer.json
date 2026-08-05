@@ -3,12 +3,12 @@
   "result": "Valid",
   "cabol": "test/contracts/bank_10_transfer_negative_second_output_defect.cabol",
   "cabolHash": "662bd291c3e61a62d56508fa2a64df52481544a13279d9d352dfc343b4efb6fb",
-  "wallClockSeconds": 0.849,
+  "wallClockSeconds": 90.0,
   "logDigest": "a5f23b907cdb1c72d5470507a502a8b870497fefc0eeac8d844ef927c789382b",
   "digest": "a5f23b907cdb1c72d5470507a502a8b870497fefc0eeac8d844ef927c789382b",
   "recordedAt": "2026-08-05T06:51:15Z",
-  "note": "product-closed via bank10_pinned_to_original (negative_balance<0 pin). Lift typechecked. (status 24/24 as of 2026-08-05)",
+  "note": "product Theorems Valid (accept-product rebuild ~849ms olean path; occurs2 cold Theorems ~90s also Valid). NOT product-closed: no real pin-Success universal_lift (model-leaf rebuild rejected by detector). G_pin/obs-congr OPEN. wallClockSeconds set to occurs2 cold Theorems ~90s (not 0.849 replay).",
   "formalMethodsOnly": true,
-  "productClosedClaim": true,
-  "universalLift": true
+  "productClosedClaim": false,
+  "universalLift": false
 }

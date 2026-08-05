@@ -11,17 +11,18 @@
 >   obligation unless a refinement theorem is wired. Make still builds
 >   generated Theorems only.
 >
-> **2026-08-05 corpus product-closed 24/24** (machine registry
-> `lode/BLASTER_STATUS.json`; `make test-blaster-status` green). Residual banks
-> **01,04,05,07,08,09,10** product-closed via real pin-using
-> `bankNN_pinned_to_original` lifts under `test/blaster_bank{NN}_deep_pin/Lift.lean`
-> (fidelity `lifted`, product Valid evidence retained). Anti-fake-close still
-> requires `universal_lift` — theatrical / Isolation A gutting rejected.
-> `RESIDUAL_IDS` membership unchanged (seven banks; refinement path, not emptied).
-> Caveat: bank-01 free-leaf **product residual** at pin remains structure-
-> tautological; lifts use **model-leaf** pins (rebuild last source-hyp conjunct),
-> not vacuous `Success(pin)` alone. bank-09 pin-only residual Halt (`P11Close`)
-> is still not the product-close path — product Valid + model-pin lift is.
+> **2026-08-05 honest registry: productClosedCount = 17/24** (directs only).
+> Residual banks **01,04,05,07,08,09,10** have product Theorems **Valid** evidence
+> but **no** real `universal_lift`. Model-leaf `Lift.lean` rebuilds
+> (`bankNN_model_leaf_rebuild_NOT_universal_lift`) are **Isolation-A theater**
+> (skeptic REJECT): `hPin` is model leaf, goal via `product_of_hyps`; pin
+> non-essential (`hyps_imply_model`). Detector pattern **(f)** rejects them.
+> Required seam (GOAL I2 / Codex strategy-24):
+> `H(ctx) → Success(Product(pin(ctx))) → Success(Product(ctx))` with essential
+> pin Success + observational congruence. bank-01 G_pin is structure-tautological
+> (unconditional free-leaf pin Valid) — pin Success cannot carry leverage until
+> residual strengthen. bank-09 free-leaf pin Halt still OPEN. `RESIDUAL_IDS`
+> membership unchanged (seven banks).
 >
 
 > **Product landings (2026-07-30):** `useRootRewriteCache` default **false** and
@@ -61,13 +62,13 @@
 >
 > **Phase B direct matrix (2026-07-30→31):** 17-fixture revalidation under productize
 > + `useRootRewriteCache=false`. Receipts in `test/blaster_evidence/`. Honest
-> outcomes only (no “likely Valid”). **productClosedCount = 24/24** at HEAD
-> (anti-fake-close active; residual rows closed only with real `universal_lift`):
+> outcomes only (no “likely Valid”). **productClosedCount = 17/24** at HEAD
+> (anti-fake-close active; residual without pin-Success `universal_lift` cannot close):
 >
 > | result | fixtures |
 > |--------|----------|
-> | Valid / product-closed (direct) | bank-00,02,03,06,11,12,13; ctf-01..10 |
-> | Valid / product-closed (residual + lift) | bank-01,04,05,07,08,09,10 |
+> | Valid / product-closed (direct) | bank-00,02,03,06,11,12,13; ctf-01..10 (**17/24**) |
+> | Valid evidence, not product-closed (no real lift) | bank-01,04,05,07,08,09,10 |
 >
 > **ctf-06 (2026-07-31):** product-closed — tip+junk residual; omit HAS-DATUM.
 >

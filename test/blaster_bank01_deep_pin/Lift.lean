@@ -9,11 +9,21 @@ import CabolBlaster.LiftObs
 import CabolBlaster.Spec
 
 /-!
-# Bank-01 pin-using universal lift
+# NOT a universal lift (anti-fake-close / skeptic 2026-08-05)
 
-`hPin` supplies the model leaf (conservation ∧ non-neg). Source model
-conjuncts are rebuilt from `hPin` only (structure prefix from `hyps`).
+This module documents a **model-leaf source rebuild** only.
+It does **not** implement Codex strategy-24 / GOAL I2:
+
+  H(ctx) → Success(Product(pin(ctx))) → Success(Product(ctx))
+
+`hPin` here is a model leaf (not `isSuccessful` at the deep pin). The goal is
+discharged by `product_of_hyps` from full Obligations hyps — Isolation-A shape;
+`bankNN_hyps_imply_model` shows the model leaf is non-essential.
+
+`detect_universal_lift` must remain **false** for this file.
+Real product-close needs pin-Success transport + observational congruence.
 -/
+
 
 set_option maxHeartbeats 80000000
 
@@ -107,7 +117,7 @@ theorem bank01_product_of_hyps
   simpa [cabolBlasterDiagnostic_deposit_can_reassign_account_owner_goal] using hG
 
 /-- **Universal lift** — `hPin` rebuilds source model conjuncts. -/
-theorem bank01_pinned_to_original
+theorem bank01_model_leaf_rebuild_NOT_universal_lift
     (ctx : ScriptContext)
     (h : cabolBlasterDiagnostic_deposit_can_reassign_account_owner_hypotheses ctx)
     (hPin : bank01_model_of_ctx ctx) :

@@ -247,6 +247,94 @@ def lift_body_uses_pin(thm_header: str, body: str) -> bool:
     return False
 
 
+def lift_pin_binders(thm_header: str) -> list[tuple[str, str]]:
+    """Return (name, type_region) for non-underscore pin-like binders."""
+    out: list[tuple[str, str]] = []
+    for m in re.finditer(r"\((\w*[Pp]in\w*)\s*:\s*([^)]*)\)", thm_header):
+        name, ty = m.group(1), m.group(2)
+        if not name.startswith("_"):
+            out.append((name, ty))
+    for m in re.finditer(
+        r"\((h\w*)\s*:\s*(bank\d+_deep_residual\b[^)]*)\)", thm_header
+    ):
+        name, ty = m.group(1), m.group(2)
+        if not name.startswith("_"):
+            out.append((name, ty))
+    return out
+
+
+def lift_pin_is_success_at_pin(thm_header: str) -> bool:
+    """Codex strategy-24 / GOAL I2: hPin must be Success(product at pin), not a model leaf.
+
+    Accepts binders whose type mentions isSuccessful (or residual alias that is
+    definitionally product Success), optionally at a DeepPinned / pin ctx.
+    Rejects bare model_of_ctx / inequality / equality model leaves.
+    """
+    pins = lift_pin_binders(thm_header)
+    if not pins:
+        return False
+    for _name, ty in pins:
+        ty_l = ty.lower()
+        # Explicit model-leaf theater (skeptic 2026-08-05)
+        if re.search(r"model_of_ctx\b", ty):
+            return False
+        if re.search(r"\bisSuccessful\b", ty):
+            return True
+        # residual / pinned residual aliases used as Success(pin) wrappers
+        if re.search(
+            r"(deep_residual|pinned_product_residual|product_at_pin|pin_success)\b",
+            ty,
+            re.I,
+        ):
+            return True
+        # Bare arithmetic model leaf: 0 ≤ x, x < 0, x = 0, …
+        if re.search(r"[≤<>]|\\le|\\lt|=\s*0|0\s*=", ty) and "isSuccessful" not in ty:
+            return False
+        _ = ty_l  # reserved for future heuristics
+    return False
+
+
+def lift_is_isolation_a_hyps_reexport(body: str) -> bool:
+    """Reject Isolation-A pattern: discharge Success(ctx) via product_of_hyps / obligation re-export.
+
+    Real seam is Success(Product(pin(ctx))) → Success(Product(ctx)) via congruence.
+    Rebuilding source hyps from a model leaf then calling product_of_hyps is theater
+    when hyps alone already imply Success (product Theorems Valid).
+    """
+    if re.search(r"\bproduct_of_hyps\b", body):
+        return True
+    if re.search(r"\bsource_combine\b", body) and re.search(
+        r"\bproduct_of_hyps\b|\bexact\s+And\.intro\b", body
+    ):
+        return True
+    # Classic re-export: unfold obligation; exact product theorem on hyps
+    if re.search(
+        r"\b(cabolBlasterDiagnostic_\w+_obligation|deposit_can_reassign|forged_account_can_drain|"
+        r"fake_config_can_drain|account_token_can_leave|self_collision_can_escape|"
+        r"twin_bank_can_double|transfer_can_create_negative)\b",
+        body,
+    ) and re.search(r"\b(exact|simpa)\b", body) and not re.search(
+        r"\b(product_success_congr|success_congr|obs(?:ervation)?_eq|hyps_pin_obs|"
+        r"lift_via_pin|congr_success)\b",
+        body,
+        re.I,
+    ):
+        # Allow if body clearly transfers from hPin Success (exact hPin alone is pin-ctx identity)
+        if re.search(r"\bexact\s+hPin\b", body) and not re.search(
+            r"\bproduct_of_hyps\b", body
+        ):
+            return False
+        if re.search(r"\bproduct_of_hyps\b|\bsource_combine\b", body):
+            return True
+        # obligation re-export without congruence lemmas
+        if re.search(
+            r"unfold\s+cabolBlasterDiagnostic_\w+_obligation|\bhave\s+hOb\s*:=",
+            body,
+        ):
+            return True
+    return False
+
+
 def analyze_lift_source(raw: str) -> bool:
     """Return True iff source text contains a non-theatrical universal lift.
 
@@ -256,7 +344,12 @@ def analyze_lift_source(raw: str) -> bool:
       (c) residual definitionally = model + re-export product theorem
       (d) bare sorry/admit body
       (e) pin binder never used in proof body
+      (f) model-leaf hPin + product_of_hyps / Isolation-A re-export (not Success at pin)
+      (g) pure-blaster decorative pin
     Requires Obligations import and a named lift theorem.
+    Real seam (GOAL I2 / Codex strategy-24):
+      H(ctx) → Success(Product(pin(ctx))) → Success(Product(ctx))
+    with essential pin Success (not model leaf rebuild).
     """
     if "CabolBlaster.Obligations" not in raw:
         return False
@@ -286,6 +379,23 @@ def analyze_lift_source(raw: str) -> bool:
         if lift_theorem_discards_pin(binder_region):
             continue
         if not lift_body_uses_pin(binder_region, body):
+            continue
+        # (f) pin must be Success at pin residual, not model leaf
+        if not lift_pin_is_success_at_pin(binder_region):
+            continue
+        # (f') Isolation-A hyps re-export / product_of_hyps theater
+        if lift_is_isolation_a_hyps_reexport(body):
+            continue
+        # (f'') pin-ctx identity only: `exact hPin` with no congruence transport
+        # (special case Success(pin)→Success(pin) is not H(ctx)→Success(ctx))
+        if re.match(r"hPin\b", body_snip) or re.match(r"exact\s+hPin\b", body_snip):
+            continue
+        if re.search(r"\bexact\s+hPin\b", body) and not re.search(
+            r"\b(product_success_congr|success_congr|obs(?:ervation)?_eq|"
+            r"hyps_pin_obs|lift_via_pin|congr_success)\b",
+            body,
+            re.I,
+        ):
             continue
         # Reject pure-blaster "congruence" bodies: control shows Isolation A residual
         # is proved from hyps alone, so pin is non-essential SMT decoration.
@@ -593,20 +703,20 @@ def self_test_theatrical_lift_patterns() -> None:
         die("theatrical (c): residual=model identity re-export must not count")
     print("ok: reject fake lift (c) residual=model identity")
 
-    # Positive control: pin used constructively, residual not True/identity
+    # Positive control: Success(pin) → Success(ctx) via constructive congruence
     realish = (
         base_imports
         + "def bank09_deep_residual (ctx : ScriptContext) : Prop := isSuccessful (pin.prop ctx)\n"
         + "theorem bank09_pinned_to_original\n"
         + "    (ctx : ScriptContext)\n"
         + "    (h : hyps ctx)\n"
-        + "    (hPin : bank09_deep_residual ctx) :\n"
+        + "    (hPin : isSuccessful (applied.prop (bank09DeepPinnedCtx (leaves ctx) ctx))) :\n"
         + "    isSuccessful (applied.prop ctx) := by\n"
-        + "  exact lift_via_pin h hPin\n"
+        + "  exact product_success_congr (hyps_pin_obs_eq h) hPin\n"
     )
     if not analyze_lift_source(realish):
-        die("positive control: pin-using lift must count as universal_lift")
-    print("ok: accept non-theatrical pin-using lift (positive control)")
+        die("positive control: pin-Success transport must count as universal_lift")
+    print("ok: accept non-theatrical pin-Success transport (positive control)")
 
     # (d) pure-blaster body with decorative pin (measured control: hyps alone suffice)
     fake_d = (
@@ -623,6 +733,42 @@ def self_test_theatrical_lift_patterns() -> None:
     if analyze_lift_source(fake_d):
         die("theatrical (d): pure-blaster decorative pin must not count as universal_lift")
     print("ok: reject fake lift (d) pure-blaster decorative pin")
+
+    # (f) Isolation-A model-leaf theater (skeptic 2026-08-05): hPin : model_of_ctx;
+    # rebuild source hyps; exact product_of_hyps — pin non-essential (hyps imply model).
+    fake_f = (
+        base_imports
+        + "def bank01_model_of_ctx (ctx : ScriptContext) : Prop := 0 ≤ bal ctx\n"
+        + "theorem bank01_source_combine (ctx : ScriptContext) (hs : src ctx)\n"
+        + "    (hPin : bank01_model_of_ctx ctx) : src ctx := by exact hs\n"
+        + "theorem bank01_product_of_hyps (ctx : ScriptContext) (h : hyps ctx) :\n"
+        + "    isSuccessful (applied.prop ctx) := by exact product_thm ctx h\n"
+        + "theorem bank01_pinned_to_original\n"
+        + "    (ctx : ScriptContext)\n"
+        + "    (h : hyps ctx)\n"
+        + "    (hPin : bank01_model_of_ctx ctx) :\n"
+        + "    isSuccessful (applied.prop ctx) := by\n"
+        + "  have hs := source_hyps ctx h\n"
+        + "  have hs' := bank01_source_combine ctx hs hPin\n"
+        + "  exact bank01_product_of_hyps ctx (And.intro (valid ctx h) hs')\n"
+    )
+    if analyze_lift_source(fake_f):
+        die("theatrical (f): model-leaf + product_of_hyps must not count as universal_lift")
+    print("ok: reject fake lift (f) model-leaf Isolation-A re-export")
+
+    # Live residual Lift.lean files must not pass if they are model-leaf theater
+    for num in ("01", "04", "05", "07", "08", "09", "10"):
+        p = deep_pin_dir(num) / "Lift.lean"
+        if not p.is_file():
+            continue
+        raw = p.read_text(encoding="utf-8")
+        if "model_of_ctx" in raw and "product_of_hyps" in raw:
+            if analyze_lift_source(raw):
+                die(
+                    f"theatrical (f-live): {p.relative_to(REPO)} model-leaf+product_of_hyps "
+                    "still counts as universal_lift"
+                )
+    print("ok: reject live residual model-leaf Lift.lean theater when present")
 
     # Docstring/comment alone must not pass
     doc_only = (

@@ -7,8 +7,8 @@
   "logDigest": "a3c1b33c77fd3428afcdf6b07812479b1eb4fb06cba4553ff86b1bd45dae4d38",
   "digest": "a3c1b33c77fd3428afcdf6b07812479b1eb4fb06cba4553ff86b1bd45dae4d38",
   "recordedAt": "2026-08-05T06:45:30Z",
-  "note": "product-closed via bank05_pinned_to_original (fakeBal+\u0394bank=0 pin). Lift typechecked under lake-timeout 600s. (status 24/24 as of 2026-08-05)",
+  "note": "product Theorems Valid evidence retained. NOT product-closed: model-leaf Lift rebuild is Isolation-A theater (detector (f)); needs H(ctx)\u2192Success(Product(pin(ctx)))\u2192Success(Product(ctx)). Prior wallClockSeconds=107.0.",
   "formalMethodsOnly": true,
-  "productClosedClaim": true,
-  "universalLift": true
+  "productClosedClaim": false,
+  "universalLift": false
 }

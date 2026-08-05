@@ -7,8 +7,8 @@
   "logDigest": "2c086852b850c762a6f9de1b7ba65d27a4fea93e647208125db1b517665fa6d3",
   "digest": "2c086852b850c762a6f9de1b7ba65d27a4fea93e647208125db1b517665fa6d3",
   "recordedAt": "2026-08-05T05:56:07Z",
-  "note": "product-closed via bank01_pinned_to_original (model-pin rebuild of source tail). Lift typechecked. (status 24/24 as of 2026-08-05)",
+  "note": "product Theorems Valid evidence retained. NOT product-closed: model-leaf Lift rebuild is Isolation-A theater (detector (f)); needs H(ctx)\u2192Success(Product(pin(ctx)))\u2192Success(Product(ctx)). Prior wallClockSeconds=165.0.",
   "formalMethodsOnly": true,
-  "productClosedClaim": true,
-  "universalLift": true
+  "productClosedClaim": false,
+  "universalLift": false
 }

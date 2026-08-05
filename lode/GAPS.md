@@ -1,16 +1,18 @@
-## 2026-08-05 residual product-close 24/24 (closed)
+## 2026-08-05 residual product-close — REOPENED (honest 17/24)
 
-**Status:** machine registry `productClosedCount=24/24`. Residual banks
-01/04/05/07/08/09/10 each have product Theorems **Valid** evidence + real
-`bankNN_pinned_to_original` in `test/blaster_bank{NN}_deep_pin/Lift.lean`
-(typechecked under `scripts/run_lake_timeout.sh`). Anti-fake-close still on;
-`RESIDUAL_IDS` not emptied. A4 §1.3 lift-free reclass remains **rejected**.
+**Skeptic REJECT** of model-leaf “24/24”: `pinned_to_original` used
+`hPin : model_of_ctx` + `product_of_hyps` (Isolation-A; hyps imply model).
+Detector pattern **(f)** now rejects that shape. Registry **17/24**.
 
-**Still open as engineering debt (not product-close blockers):**
-- bank-01 free-leaf product residual at pin is structure-tautological (G_pin);
-  lift uses model leaf, not Success(pin) alone.
-- bank-09 free-leaf pin Halt / Mode B CEK peel campaign deferred.
-- Optional dual-review of close package for external AGREE (gates already green).
+**Required (still OPEN) for each residual bank:**
+1. `hPin : isSuccessful (product.prop (DeepPinnedCtx (leaves_of ctx) …))`
+2. Observational congruence / `product_success_congr` under hyps
+3. Seam `H(ctx) → Success(pin(ctx)) → Success(ctx)` with essential pin Success
+4. bank-01: strengthen residual so G_pin is non-vacuous (or non-tautological)
+5. bank-09: free-leaf pin Halt + full obs congruence (not pin-only P11Close)
+
+**Assets retained:** product Valid evidence; model-leaf rebuild lemmas renamed
+`bankNN_model_leaf_rebuild_NOT_universal_lift` (archaeology only).
 
 Historical Path A / Mode B / P11 notes below are retained for archaeology.
 
