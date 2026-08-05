@@ -1,0 +1,29 @@
+# bank-01 residual head @ free-leaf pin (2026-08-05)
+
+## Measured
+1. bank01_product_at_pin_unconditional: Valid (blasterProven ~1s) — G_pin tautological
+2. bank01_pin_neg_still_success (balAfter=-1, conserving banks 0): Valid — non-neg NOT in residual CEK at pin
+3. bank01_empty_ctx_not_unconditional_success: Valid ¬Success — residual checks pin STRUCTURE
+4. Success(pin) → model: Falsified (counterexample balAfter=-1)
+5. model → Success(pin): Valid (bank01_product_at_pin_of_model)
+6. CABOL PROCEDURE has REJECT for balance transition + non-neg — lost in product residualization
+
+## Conclusion
+Product residual at DeepPinnedCtx tracks structure (inputs/outputs/scripts/redeemer spine),
+NOT free balance leaves. Prep residualization drops LessThanInteger/EqualsInteger leaf checks.
+
+## Strengthen target
+Keep free-leaf non-neg (and optionally conservation) in product residual so:
+  ¬ isSuccessful (prop (DeepPinnedCtx 0 (-1) 0 0 base))
+and unconditional free-leaf Success dies.
+
+## Next
+Probe PreProcess residualization / cabol residual bridges for where integer leaf compares are collapsed.
+
+assets:
+  scripts/cabol_residual_eq_lemmas.lean.fragment
+  scripts/cabol_residual_eq_lemmas.lean.fragment
+  scripts/patch_blaster_residual_eq_lemmas.py
+  scripts/check_residual_bridge_coverage.py
+  scripts/patch_blaster_residual_bridges.py
+  scripts/test_blaster_residual_bridges.sh

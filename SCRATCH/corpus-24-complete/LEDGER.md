@@ -131,3 +131,9 @@ integrity gates green; RESIDUAL_IDS intact.
 - 2026-08-05 bank-09 Lift.lean (0≤balAfter pin) → 20/24.
 - 2026-08-05 bank-04/05/07/08 Lift.lean (model-pin rebuild) typechecked under 600s lake-timeout → **24/24**.
 - Anti-fake-close still requires universal_lift; no Isolation A gutting / empty RESIDUAL_IDS.
+
+## Status log (skeptic reopen)
+- Skeptic REJECT model-leaf 24/24; detector (f) landed; registry **17/24**.
+- bank-01 residual head: structure-only at free pin; pin_neg_still_success Valid; G_pin tautological.
+- Strengthen prerequisite for honest pin-Success lift (plan agent). 18/24 conditional; 24/24 not this campaign without multi-bank strengthen + bank-09 free-leaf.
+- UniversalLift skeleton typechecks; product_success_congr OPEN until G_pin non-vacuous.
