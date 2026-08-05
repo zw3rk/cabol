@@ -1,0 +1,7 @@
+=== START compile-examples: make compile-examples ===
+Compiling examples/...
+examples: 84 passed, 1 failed
+
+  ✗ examples/midnight/privacy_bulletin_board.cabol
+make: *** [Makefile:87: compile-examples] Error 1
+RESULT compile-examples FAIL rc=2 dur=10s

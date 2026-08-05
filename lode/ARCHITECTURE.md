@@ -1,6 +1,13 @@
 # CABOL Architecture
 
 > Last updated: 2026-06-25
+>
+> For a broader engineer handoff (tooling, worktrees/branches, and
+> **reusing the CPS/UPLC substrate for a second frontend**), see
+> [`SUBSTRATE_OVERVIEW.md`](./SUBSTRATE_OVERVIEW.md).
+>
+> For the multi-language programme (PasCard / AdaBasic / CardaLog / Karda),
+> see [`language-family/`](./language-family/) (`PROGRAMME-PLAN.md` + dossier).
 
 ## Compilation Pipeline
 

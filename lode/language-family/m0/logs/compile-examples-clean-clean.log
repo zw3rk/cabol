@@ -1,0 +1,6 @@
+Compiling examples/...
+examples: 84 passed, 1 failed
+
+  ✗ examples/midnight/privacy_bulletin_board.cabol
+make: *** [Makefile:87: compile-examples] Error 1
+RC=2 DUR=3s

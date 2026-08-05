@@ -1,0 +1,166 @@
+Testing sourcemap generation against golden files...
+[0;34mRunning Sourcemap Golden Tests[0m
+==================================
+[0;34mBuilding compiler...[0m
+[0;32m✓ always_accept [single-line][0m
+[0;32m✓ always_accept [pretty][0m
+[0;31m✗ arithmetic_check [single-line]:[0m UPLC differs from golden
+[0;31m✗ arithmetic_check [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ arithmetic_check [pretty]:[0m UPLC differs from golden
+[0;31m✗ arithmetic_check [pretty]:[0m Sourcemap differs from golden
+[0;31m✗ arithmetic_proper [single-line]:[0m UPLC differs from golden
+[0;31m✗ arithmetic_proper [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ arithmetic_proper [pretty]:[0m UPLC differs from golden
+[0;31m✗ arithmetic_proper [pretty]:[0m Sourcemap differs from golden
+[0;31m✗ array_assign_dynamic_test [single-line]:[0m UPLC differs from golden
+[0;31m✗ array_assign_dynamic_test [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ array_assign_dynamic_test [pretty]:[0m UPLC differs from golden
+[0;31m✗ array_assign_dynamic_test [pretty]:[0m Sourcemap differs from golden
+[0;31m✗ array_assign_test [single-line]:[0m UPLC differs from golden
+[0;31m✗ array_assign_test [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ array_assign_test [pretty]:[0m UPLC differs from golden
+[0;31m✗ array_assign_test [pretty]:[0m Sourcemap differs from golden
+[0;31m✗ array_test [single-line]:[0m UPLC differs from golden
+[0;31m✗ array_test [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ array_test [pretty]:[0m UPLC differs from golden
+[0;31m✗ array_test [pretty]:[0m Sourcemap differs from golden
+[0;31m✗ assert_test [single-line]:[0m UPLC differs from golden
+[0;31m✗ assert_test [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ assert_test [pretty]:[0m UPLC differs from golden
+[0;31m✗ assert_test [pretty]:[0m Sourcemap differs from golden
+[0;31m✗ bytestring_eq_test [single-line]:[0m UPLC differs from golden
+[0;31m✗ bytestring_eq_test [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ bytestring_eq_test [pretty]:[0m UPLC differs from golden
+[0;31m✗ bytestring_eq_test [pretty]:[0m Sourcemap differs from golden
+[0;31m✗ call_test [single-line]:[0m UPLC differs from golden
+[0;31m✗ call_test [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ call_test [pretty]:[0m UPLC differs from golden
+[0;31m✗ call_test [pretty]:[0m Sourcemap differs from golden
+[0;31m✗ evaluate_range_test [single-line]:[0m UPLC differs from golden
+[0;31m✗ evaluate_range_test [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ evaluate_range_test [pretty]:[0m UPLC differs from golden
+[0;31m✗ evaluate_range_test [pretty]:[0m Sourcemap differs from golden
+[0;31m✗ inspect_all_test [single-line]:[0m UPLC differs from golden
+[0;31m✗ inspect_all_test [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ inspect_all_test [pretty]:[0m UPLC differs from golden
+[0;31m✗ inspect_all_test [pretty]:[0m Sourcemap differs from golden
+[0;31m✗ inspect_replacing_test [single-line]:[0m UPLC differs from golden
+[0;31m✗ inspect_replacing_test [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ inspect_replacing_test [pretty]:[0m UPLC differs from golden
+[0;31m✗ inspect_replacing_test [pretty]:[0m Sourcemap differs from golden
+[0;31m✗ loop_test [single-line]:[0m UPLC differs from golden
+[0;31m✗ loop_test [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ loop_test [pretty]:[0m UPLC differs from golden
+[0;31m✗ loop_test [pretty]:[0m Sourcemap differs from golden
+[0;31m✗ many_vars [single-line]:[0m UPLC differs from golden
+[0;31m✗ many_vars [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ many_vars [pretty]:[0m UPLC differs from golden
+[0;31m✗ many_vars [pretty]:[0m Sourcemap differs from golden
+[0;32m✓ minimal [single-line][0m
+[0;32m✓ minimal [pretty][0m
+[0;32m✓ minimal_test [single-line][0m
+[0;32m✓ minimal_test [pretty][0m
+[0;31m✗ move_corresponding_test [single-line]:[0m UPLC differs from golden
+[0;31m✗ move_corresponding_test [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ move_corresponding_test [pretty]:[0m UPLC differs from golden
+[0;31m✗ move_corresponding_test [pretty]:[0m Sourcemap differs from golden
+[0;31m✗ multisig [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ multisig [pretty]:[0m Sourcemap differs from golden
+[0;31m✗ multisig_simple [single-line]:[0m UPLC differs from golden
+[0;31m✗ multisig_simple [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ multisig_simple [pretty]:[0m UPLC differs from golden
+[0;31m✗ multisig_simple [pretty]:[0m Sourcemap differs from golden
+[0;31m✗ name_clash_test [single-line]:[0m UPLC differs from golden
+[0;31m✗ name_clash_test [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ name_clash_test [pretty]:[0m UPLC differs from golden
+[0;31m✗ name_clash_test [pretty]:[0m Sourcemap differs from golden
+[0;31m✗ nft-mint [single-line]:[0m UPLC differs from golden
+[0;31m✗ nft-mint [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ nft-mint [pretty]:[0m UPLC differs from golden
+[0;31m✗ nft-mint [pretty]:[0m Sourcemap differs from golden
+[0;31m✗ optimize_test [single-line]:[0m UPLC differs from golden
+[0;31m✗ optimize_test [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ optimize_test [pretty]:[0m UPLC differs from golden
+[0;31m✗ optimize_test [pretty]:[0m Sourcemap differs from golden
+[0;31m✗ perform_backward_test [single-line]:[0m UPLC differs from golden
+[0;31m✗ perform_backward_test [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ perform_backward_test [pretty]:[0m UPLC differs from golden
+[0;31m✗ perform_backward_test [pretty]:[0m Sourcemap differs from golden
+[0;31m✗ perform_thru_test [single-line]:[0m UPLC differs from golden
+[0;31m✗ perform_thru_test [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ perform_thru_test [pretty]:[0m UPLC differs from golden
+[0;31m✗ perform_thru_test [pretty]:[0m Sourcemap differs from golden
+[0;31m✗ perform_until_test [single-line]:[0m UPLC differs from golden
+[0;31m✗ perform_until_test [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ perform_until_test [pretty]:[0m UPLC differs from golden
+[0;31m✗ perform_until_test [pretty]:[0m Sourcemap differs from golden
+[0;31m✗ search_all_test [single-line]:[0m UPLC differs from golden
+[0;31m✗ search_all_test [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ search_all_test [pretty]:[0m UPLC differs from golden
+[0;31m✗ search_all_test [pretty]:[0m Sourcemap differs from golden
+[0;31m✗ search_test [single-line]:[0m UPLC differs from golden
+[0;31m✗ search_test [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ search_test [pretty]:[0m UPLC differs from golden
+[0;31m✗ search_test [pretty]:[0m Sourcemap differs from golden
+[0;32m✓ select_script_hash [single-line][0m
+[0;32m✓ select_script_hash [pretty][0m
+[0;32m✓ set_test [single-line][0m
+[0;32m✓ set_test [pretty][0m
+[0;31m✗ simple [single-line]:[0m UPLC differs from golden
+[0;31m✗ simple [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ simple [pretty]:[0m UPLC differs from golden
+[0;31m✗ simple [pretty]:[0m Sourcemap differs from golden
+[0;31m✗ simple_array [single-line]:[0m UPLC differs from golden
+[0;31m✗ simple_array [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ simple_array [pretty]:[0m UPLC differs from golden
+[0;31m✗ simple_array [pretty]:[0m Sourcemap differs from golden
+[0;31m✗ simple_loop [single-line]:[0m UPLC differs from golden
+[0;31m✗ simple_loop [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ simple_loop [pretty]:[0m UPLC differs from golden
+[0;31m✗ simple_loop [pretty]:[0m Sourcemap differs from golden
+[0;32m✓ size_error_test [single-line][0m
+[0;32m✓ size_error_test [pretty][0m
+[0;31m✗ source_vars [single-line]:[0m UPLC differs from golden
+[0;31m✗ source_vars [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ source_vars [pretty]:[0m UPLC differs from golden
+[0;31m✗ source_vars [pretty]:[0m Sourcemap differs from golden
+[0;31m✗ string_unstring_test [single-line]:[0m UPLC differs from golden
+[0;31m✗ string_unstring_test [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ string_unstring_test [pretty]:[0m UPLC differs from golden
+[0;31m✗ string_unstring_test [pretty]:[0m Sourcemap differs from golden
+[0;32m✓ test_copy_suppressing [single-line][0m
+[0;32m✓ test_copy_suppressing [pretty][0m
+[0;31m✗ test_goto_def [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ test_goto_def [pretty]:[0m Sourcemap differs from golden
+[0;31m✗ test_replace_directive [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ test_replace_directive [pretty]:[0m Sourcemap differs from golden
+[0;32m✓ test_simple_accept [single-line][0m
+[0;32m✓ test_simple_accept [pretty][0m
+[0;31m✗ test_stake_types [single-line]:[0m UPLC differs from golden
+[0;31m✗ test_stake_types [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ test_stake_types [pretty]:[0m UPLC differs from golden
+[0;31m✗ test_stake_types [pretty]:[0m Sourcemap differs from golden
+[0;31m✗ time_validation_test [single-line]:[0m Compilation failed
+[0;31m✗ time_validation_test [pretty]:[0m Compilation failed
+[0;32m✓ tiny [single-line][0m
+[0;32m✓ tiny [pretty][0m
+[0;31m✗ vesting [single-line]:[0m UPLC differs from golden
+[0;31m✗ vesting [single-line]:[0m Sourcemap differs from golden
+[0;31m✗ vesting [pretty]:[0m UPLC differs from golden
+[0;31m✗ vesting [pretty]:[0m Sourcemap differs from golden
+
+[0;34mSummary:[0m
+--------
+Total tests: 86
+Passed: [0;32m18[0m
+Failed: [0;31m68[0m
+No golden: [1;33m0[0m
+
+[0;34mGolden File Status:[0m
+-------------------
+  No golden files have been added or modified
+
+[0;31mSome tests failed![0m
+To see differences, run: SHOW_DIFF=1 make test-golden-sourcemaps
+make: *** [Makefile:186: test-golden-sourcemaps] Error 1
+RC=2 DUR=2s

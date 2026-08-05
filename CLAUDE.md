@@ -23,6 +23,11 @@ below as the current shape of the project, read the live snapshots:
   status.
 - `lode/ARCHITECTURE.md` and `lode/DEBT.md` — architecture overview
   and known design debt.
+- `lode/SUBSTRATE_OVERVIEW.md` — end-to-end compiler infrastructure
+  handoff (pipeline, tooling, worktrees/branches, and how to reuse
+  the CPS/UPLC substrate for a **second language frontend**).
+- `lode/language-family/` — Cardano language-family dossier + multi-model
+  consensus programme plan (PasCard/AdaBasic/CardaLog/Karda on CABOL substrate).
 
 The language surface is also substantially richer than the original
 implementation stages suggest. All six Plutus V3 script purposes are
@@ -206,6 +211,8 @@ This approach ensures our optimizations directly benefit the on-chain execution 
 The `lode/` directory contains living documentation maintained alongside the code:
 
 - **`lode/ARCHITECTURE.md`** — Full compilation pipeline, module inventory, data flow
+- **`lode/SUBSTRATE_OVERVIEW.md`** — Engineer handoff: substrate reuse, tooling, workstreams
+- **`lode/language-family/`** — Language-family dossier + `PROGRAMME-PLAN.md`
 - **`lode/STATE.md`** — Feature status matrix: what works, what's partial, what's stubbed
 - **`lode/GAPS.md`** — Missing features and correctness issues, ordered by severity
 - **`lode/DEBT.md`** — Dead code, mutable state audit, design issues
