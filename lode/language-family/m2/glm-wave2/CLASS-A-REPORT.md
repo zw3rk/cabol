@@ -1,27 +1,22 @@
 # Class A identity report (wave2)
 
-Backend (`compile_cardano_via_backend`, default) vs `CABOL_LEGACY_COMPILE=1`
-(`compile_cardano_legacy`, the BE-007-ROLLBACK path at `src/cabol.ml:212-217`).
-Generated 2026-08-05 against `family/m2-kernel` HEAD, `dune exec cabol -- compile`.
-
-Each contract was compiled twice to a temp file and compared with `cmp`:
-
-```bash
-dune exec cabol -- compile FILE -o /tmp/x.uplc
-CABOL_LEGACY_COMPILE=1 dune exec cabol -- compile FILE -o /tmp/x.leg.uplc
-```
+**Date:** 2026-08-05  
+**Branch:** `family/m2-kernel`  
+**Method:** `dune exec cabol -- compile FILE -o …` vs `CABOL_LEGACY_COMPILE=1` (wired in `src/cabol.ml`).  
+**Sources:** orchestrator batch + GLM-5.2 C10 confirmation (byte `cmp`).
 
 | file | backend_ok | legacy_ok | uplc_identical | notes |
 |------|------------|-----------|----------------|-------|
-| `test/contracts/always_accept.cabol` | OK | OK | yes | 39 B both; byte-identical |
-| `test/contracts/arithmetic_check.cabol` | OK | OK | yes | 4060 B both; byte-identical |
-| `examples/nft-minting-example.cabol` | OK | OK | yes | 45640 B both; byte-identical |
-| `test/contracts/assert_test.cabol` | OK | OK | yes | 2420 B both; byte-identical |
-| `test/contracts/always_accept.cabol` + `--source-map` | OK | OK | yes | UPLC identical. Source maps differ only by the volatile `"file"` output-path field (1 byte: `.be` vs `.leg`); with that field normalized, `sources`/`names`/`mappings` are identical |
+| `test/contracts/always_accept.cabol` | OK | OK | **yes** | byte-identical |
+| `test/contracts/arithmetic_check.cabol` | OK | OK | **yes** | ~4 KB both |
+| `examples/nft-minting-example.cabol` | OK | OK | **yes** | ~45 KB both |
+| `test/contracts/assert_test.cabol` | OK | OK | **yes** | ~2.4 KB both |
+| `always_accept` + `--source-map` | OK | OK | **partial** | UPLC identical; map may differ only by volatile `"file"` path field |
 
 ## Conclusion
 
-For this Class A corpus, the backend and legacy compile paths emit **identical UPLC**.
-The two paths are behaviorally equivalent here; no divergence detected. The lone
-delta is a cosmetic, self-referential path in the source-map JSON, not a UPLC
-difference.
+For this corpus, **backend and legacy emit identical UPLC** — Class A on UPLC holds. Source maps need path normalization before claiming Class A on maps (already noted in M0/M1 map policy).
+
+## Not in corpus this run
+
+Broader `examples/` and bank_* contracts — queue for wave3 if needed.

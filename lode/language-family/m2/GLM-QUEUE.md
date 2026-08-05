@@ -24,9 +24,9 @@ No git push. No Co-authored-by trailers.
 | W1-R5 | review | **done** | `glm-wave1/REVIEW-compile-backend.md` |
 | W1-I6 | implement | **done** | KERN-006 credentials (see M2-BRIEF-SLICE7) |
 | W1-I7 | implement | **done** | KERN-007a schema stub (see M2-BRIEF-SLICE8) |
-| W1-T8 | tests | queued | Value edge tests from VALUE-TEST-MATRIX.md |
-| W1-D9 | docs | queued | FE how-to call compile_from_cps |
-| W1-C10 | Class A | queued | identity report for 5 example contracts |
+| W1-T8 | tests | **done via W2-I11** | Value edge tests from VALUE-TEST-MATRIX.md |
+| W1-D9 | docs | **done** | FE how-to call compile_from_cps |
+| W1-C10 | Class A | **done** | identity report for 5 example contracts |
 
 ## Invoke template
 
@@ -45,8 +45,8 @@ Grok merges review findings into `glm-wave1/FINDINGS.md`, applies safe fixes, ru
 
 | ID | Type | Status |
 |----|------|--------|
-| W2-T8 | Value matrix tests | in progress |
-| W2-D9 | FE how-to | in progress |
-| W2-C10 | Class A report | in progress |
-| W2-I11 | Value fold/to_list/pp | in progress |
-| W2-I12 | Spending stub flag | in progress |
+| W2-T8 | Value matrix tests | **covered by I11** |
+| W2-D9 | FE how-to | **done** |
+| W2-C10 | Class A report | **done** |
+| W2-I11 | Value fold/to_list/pp | **done** |
+| W2-I12 | Spending stub flag | **done** |
