@@ -1,6 +1,6 @@
 # Blaster fixture status (machine-derived)
 
-Generated: `2026-08-05T05:56:07Z` — **do not hand-edit**.
+Generated: `2026-08-05T06:05:53Z` — **do not hand-edit**.
 Regenerate: `make blaster-status` / `python3 scripts/blaster_status.py --write`.
 
 Corpus: **24** fixtures; **product-closed: 17**.
@@ -29,7 +29,7 @@ Formal verification only. `bank_*` / `ctf_*` are proof-corpus fixture IDs.
 | `bank-07-no-mint-no-problem` | refinement | narrow | not-run | no | pattern-closed |
 | `bank-08-self-collision` | refinement | narrow | not-run | no | pattern-closed |
 | `bank-09-twin-bank` | refinement | narrow | timeout | no | pattern-closed |
-| `bank-10-transfer` | refinement | narrow | not-run | no | pattern-closed |
+| `bank-10-transfer` | refinement | narrow | Valid | no | pattern-closed |
 | `bank-11-cheques` | direct | exact | Valid | yes | product-closed |
 | `bank-12-free-pass` | direct | exact | Valid | yes | product-closed |
 | `bank-13-almost-there` | direct | exact | Valid | yes | product-closed |
@@ -42,5 +42,5 @@ Formal verification only. `bank_*` / `ctf_*` are proof-corpus fixture IDs.
 - `bank-07-no-mint-no-problem`: no universal_lift (anti-fake-close), result=not-run, no evidence digest
 - `bank-08-self-collision`: no universal_lift (anti-fake-close), result=not-run, no evidence digest
 - `bank-09-twin-bank`: no universal_lift (anti-fake-close), result=timeout
-- `bank-10-transfer`: no universal_lift (anti-fake-close), result=not-run, no evidence digest
+- `bank-10-transfer`: no universal_lift (anti-fake-close)
 

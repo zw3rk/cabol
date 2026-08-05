@@ -61,3 +61,11 @@ Historical Isolation A Valid on residual IDs is **measured progress only**. Cont
 1. Pilot bank-01: product-at-pin (symbolic) + `product_success_congr` + `hyps_obs_eq_pin` → real `pinned_to_original`
 2. Replicate pilot on 04/05/07/08/10 only after bank-01 lands
 3. bank-09 last / likely leave pattern-closed this campaign
+
+## bank-01 reverse pin_spec (2026-08-05)
+`Success(product pin) → model` **Falsified** by blaster:
+counterexample leaves balAfter=balBefore=-1, bankAfter=bankBefore=0
+(conservation holds, non-neg fails, residual still succeeds).
+So product residual at pin is **weaker than model**; model→Success Valid but reverse false.
+Real lift cannot extract model from hPin alone — needs observational congruence
+or residual characterization of what Success actually enforces.
