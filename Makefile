@@ -30,7 +30,7 @@ test: ## Run all tests (dune + compile-examples)
 	@dune test
 	@$(MAKE) --no-print-directory compile-examples
 
-.PHONY: test-property test-property-pluc test-property-midnight test-property-long
+.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-backend
 
 PROPERTY_SEED ?= 0xCAB0
 PROPERTY_FAST_COUNT ?= 24
@@ -102,6 +102,10 @@ compile-examples: ## Compile every contract under examples/ at -O 1 (CI gate)
 test-unit: ## Run unit tests only
 	@echo "Running unit tests..."
 	@dune test test/unit
+
+test-backend: ## Run cabol.backend tests (Mock + compile_from_cps fixtures)
+	@echo "Running backend tests (test/backend)..."
+	@dune build @test/backend/runtest --force
 
 test-integration: ## Run integration tests only
 	@echo "Running integration tests..."

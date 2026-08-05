@@ -9,7 +9,7 @@
 |-------|-------|-------|
 | **A** inventory + package skeleton | **done** | BE-001 doc + `cabol.backend` stub |
 | **B** implement `compile_from_cps` | **done** | real §2.2 body + BE-E010 |
-| C fixtures + Mock + determinism | pending | |
+| **C** fixtures + Mock + determinism | **done** | OUnit `test/backend` + `make test-backend` |
 | D migrate CABOL call sites | pending | |
 | E Cps_builder + BACKEND-CONTRACT | pending | |
 | F reference evaluator skeleton | pending | |
@@ -65,6 +65,38 @@ make build
 
 Outcome (2026-08-05): **green** — `make build` exit 0.
 
-### Next (Phase C)
+## Phase C — done
 
-Fixtures + Mock + determinism: C00 accept/reject, BE-E010 negative, O0–O3, byte-identical double compile, `make test-backend` (or unit wire).
+### Delivered
+
+1. **`Cabol_backend.Mock`** (`src/backend/mock.ml` + `.mli`) — same package, same
+   `compile_from_cps : Backend_config.t -> Backend_input.t -> Compile.compile_outcome`
+   signature as real compile:
+   - `No_fields` + any `TSelect` → `Compile.error_be_e010` diagnostics, `artifacts=None`
+   - otherwise synthetic success with deterministic `uplc_text` / fingerprint
+     (for testing callers without real codegen)
+2. **OUnit suite** `test/backend/test_backend.ml` (dune `@test/backend/runtest`):
+   - Mock: C00 accept, C00 reject (synthetic success), BE-E010, determinism×2,
+     interleaved determinism
+   - Real `Compile`: outcome invariant helper (`artifacts=None` iff Error),
+     BE-E010 hand CPS with `TSelect`, C00 accept hand CPS (`THalt VUnit`),
+     success-path determinism (identical `uplc_text` + diagnostic codes)
+3. **Makefile** target `test-backend` → `dune build @test/backend/runtest --force`
+4. Hand CPS construction is lightweight (no full CABOL parse); C00 reject via
+   real compile left for later (Mock documents synthetic behaviour only).
+
+### Commands
+
+```bash
+make build
+make test-backend
+# equivalent: dune build @test/backend/runtest --force
+```
+
+Outcome (2026-08-05): **green** — `make build` exit 0; backend suite **9/9** OK
+(Mock 5 + Compile 4) after Phase B body available.
+
+### Next (Phase D)
+
+Migrate CLI / batch / LSP Cardano UPLC paths through `compile_from_cps`
+(ADR-032 Class A intent; rollback flag if needed).
