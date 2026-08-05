@@ -40,3 +40,13 @@ stdbuf -oL -eL node "$Z" --cwd "$W" --mode yolo --prompt "$(cat PROMPTFILE)" \
 ## Integration
 
 Grok merges review findings into `glm-wave1/FINDINGS.md`, applies safe fixes, runs `make build && make test-kernel`.
+
+## Wave 2
+
+| ID | Type | Status |
+|----|------|--------|
+| W2-T8 | Value matrix tests | in progress |
+| W2-D9 | FE how-to | in progress |
+| W2-C10 | Class A report | in progress |
+| W2-I11 | Value fold/to_list/pp | in progress |
+| W2-I12 | Spending stub flag | in progress |
