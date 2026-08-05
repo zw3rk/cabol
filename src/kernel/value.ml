@@ -119,3 +119,37 @@ let contains (available : t) (required : t) : bool =
 let equal (a : t) (b : t) : bool =
   Z.equal a.lovelace b.lovelace
   && Asset_map.equal Z.equal a.assets b.assets
+
+(** Assets only (not lovelace), sorted by [Asset_class.compare] via the map. *)
+let to_list (v : t) : (asset_class * Types.Token_amount.t) list =
+  Asset_map.bindings v.assets
+  |> List.map (fun (ac, z) -> (ac, Types.Token_amount.of_z z))
+
+(** Fold over assets only (not lovelace), in [Asset_class.compare] order. *)
+let fold (v : t) ~(init : 'a)
+    ~(f : asset_class -> Types.Token_amount.t -> 'a -> 'a) : 'a =
+  Asset_map.fold
+    (fun ac z acc -> f ac (Types.Token_amount.of_z z) acc)
+    v.assets init
+
+let pp (fmt : Format.formatter) (v : t) : unit =
+  Format.fprintf fmt "{lovelace=%a"
+    (fun fmt z -> Format.pp_print_string fmt (Z.to_string z))
+    v.lovelace;
+  if Asset_map.is_empty v.assets then Format.fprintf fmt "; assets=[]}"
+  else begin
+    Format.fprintf fmt "; assets=[";
+    let first = ref true in
+    Asset_map.iter
+      (fun ac z ->
+        if not !first then Format.fprintf fmt "; ";
+        first := false;
+        Format.fprintf fmt "(%s,%s)↦%s"
+          (Types.Policy_id.to_string ac.policy)
+          (Types.Token_name.to_string ac.name)
+          (Z.to_string z))
+      v.assets;
+    Format.fprintf fmt "]}"
+  end
+
+let to_string (v : t) : string = Format.asprintf "%a" pp v

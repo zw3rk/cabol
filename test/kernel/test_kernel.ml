@@ -280,6 +280,114 @@ let test_value_scale _ctxt =
   let neg = V.scale v (amt (-1)) in
   assert_bool "scale -1 = negate" (V.equal neg (V.negate v))
 
+(* Matrix row 4: add merges same class; cancel drops entry. *)
+let test_value_merge_same_class _ctxt =
+  let a = ac "aa" "TKN_A" in
+  let merged = V.add (V.singleton a (amt 4)) (V.singleton a (amt 6)) in
+  assert_bool "merged qty 10"
+    (T.Token_amount.equal (V.get merged a) (amt 10));
+  assert_bool "merged lovelace 0"
+    (T.Lovelace.equal (V.lovelace merged) (lov 0));
+  let cancelled = V.add (V.singleton a (amt 4)) (V.singleton a (amt (-4))) in
+  assert_bool "cancel → zero" (V.equal cancelled V.zero);
+  assert_bool "cancel drops asset from to_list"
+    (V.to_list cancelled = [])
+
+(* Matrix row 6: leq false when any component is strictly greater on left. *)
+let test_value_leq_false _ctxt =
+  let a = ac "aa" "TKN_A" in
+  let b = ac "bb" "TKN_B" in
+  let big =
+    V.add (V.of_lovelace (lov 100))
+      (V.add (V.singleton a (amt 5)) (V.singleton b (amt 2)))
+  in
+  let small =
+    V.add (V.of_lovelace (lov 100))
+      (V.add (V.singleton a (amt 5)) (V.singleton b (amt 1)))
+  in
+  assert_bool "small ≤ big" (V.leq small big);
+  assert_bool "big ≰ small (B: 2 ≰ 1)" (not (V.leq big small));
+  assert_bool "big ≤ big" (V.leq big big);
+  (* b-only negative on right: zero ≰ singleton A (-1) *)
+  assert_bool "zero ≰ neg-only asset"
+    (not (V.leq V.zero (V.singleton a (amt (-1)))));
+  (* positive left vs zero *)
+  assert_bool "positive ≰ zero"
+    (not (V.leq (V.of_lovelace (lov 1)) V.zero))
+
+(* Matrix row 7: negate flips signs; v + (-v) = zero. *)
+let test_value_negate_components _ctxt =
+  let a = ac "aa" "TKN_A" in
+  let b = ac "bb" "TKN_B" in
+  let v =
+    V.add (V.of_lovelace (lov 7))
+      (V.add (V.singleton a (amt 9)) (V.singleton b (amt (-2))))
+  in
+  let n = V.negate v in
+  assert_bool "neg lovelace -7"
+    (T.Lovelace.equal (V.lovelace n) (lov (-7)));
+  assert_bool "neg A -9"
+    (T.Token_amount.equal (V.get n a) (amt (-9)));
+  assert_bool "neg B +2"
+    (T.Token_amount.equal (V.get n b) (amt 2));
+  assert_bool "v + (-v) = 0" (V.equal (V.add v n) V.zero);
+  assert_bool "negate zero" (V.equal (V.negate V.zero) V.zero);
+  assert_bool "scale 0 = zero" (V.equal (V.scale v (amt 0)) V.zero);
+  assert_bool "double negate"
+    (V.equal (V.negate (V.negate v)) v)
+
+(* Observation APIs: to_list sorted by Asset_class.compare; fold assets-only. *)
+let test_value_to_list_order _ctxt =
+  let a = ac "aa" "TKN_A" in
+  let b = ac "bb" "TKN_B" in
+  (* Insert B first, then A — list order must still be compare order (A then B). *)
+  let v =
+    V.add (V.of_lovelace (lov 1_000_000))
+      (V.add (V.singleton b (amt 3)) (V.singleton a (amt 10)))
+  in
+  let lst = V.to_list v in
+  (match lst with
+  | [ (ac1, q1); (ac2, q2) ] ->
+      assert_bool "first is A (policy aa)" (V.Asset_class.equal ac1 a);
+      assert_bool "second is B (policy bb)" (V.Asset_class.equal ac2 b);
+      assert_bool "qty A 10" (T.Token_amount.equal q1 (amt 10));
+      assert_bool "qty B 3" (T.Token_amount.equal q2 (amt 3));
+      assert_bool "sorted by compare"
+        (V.Asset_class.compare ac1 ac2 < 0)
+  | _ ->
+      assert_failure
+        ("expected 2 assets, got " ^ string_of_int (List.length lst)));
+  (* lovelace-only / zero → empty list *)
+  assert_bool "of_lovelace to_list empty"
+    (V.to_list (V.of_lovelace (lov 5_000_000)) = []);
+  assert_bool "zero to_list empty" (V.to_list V.zero = []);
+  (* fold visits assets only (not lovelace), same order as to_list *)
+  let folded =
+    V.fold v ~init:[] ~f:(fun ac q acc -> acc @ [ (ac, q) ])
+  in
+  assert_bool "fold order = to_list" (folded = lst);
+  let n_assets =
+    V.fold v ~init:0 ~f:(fun _ _ n -> n + 1)
+  in
+  assert_equal ~printer:string_of_int 2 n_assets;
+  (* pp / to_string mention lovelace and both assets *)
+  let s = V.to_string v in
+  assert_bool "pp has lovelace"
+    (try
+       ignore (Str.search_forward (Str.regexp_string "lovelace=") s 0);
+       true
+     with Not_found -> false);
+  assert_bool "pp has TKN_A"
+    (try
+       ignore (Str.search_forward (Str.regexp_string "TKN_A") s 0);
+       true
+     with Not_found -> false);
+  assert_bool "pp has TKN_B"
+    (try
+       ignore (Str.search_forward (Str.regexp_string "TKN_B") s 0);
+       true
+     with Not_found -> false)
+
 (* -------------------------------------------------------------------------- *)
 (* KERN-003: ScriptContext purpose tags + layout pin                          *)
 (* -------------------------------------------------------------------------- *)
@@ -700,6 +808,10 @@ let suite =
          "value multi-asset" >:: test_value_multi_asset;
          "value negate+add = zero" >:: test_value_negate_add_zero;
          "value scale" >:: test_value_scale;
+         "value merge same class" >:: test_value_merge_same_class;
+         "value leq false" >:: test_value_leq_false;
+         "value negate components" >:: test_value_negate_components;
+         "value to_list order" >:: test_value_to_list_order;
          "script_context purpose tags" >:: test_script_context_purpose_tags;
          "script_context layout pins Plutus_v3"
          >:: test_script_context_layout_pins_plutus_v3;

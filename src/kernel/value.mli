@@ -24,7 +24,9 @@
     - Missing asset key means quantity zero.
     - Zero-quantity asset entries are omitted after [normalize] and after
       every constructor / arithmetic op (results are always normalized).
-    - Lovelace may be zero (zero Value); quantities may be negative (mint /
+    - Lovelace may be zero (zero Value) and may be negative after [negate]
+      / [scale] (host [Types.Lovelace] is signed; on-chain non-negativity
+      is an encoder concern). Asset quantities may be negative (mint /
       burn / difference contexts).
     - Equality is independent of map ordering and redundant zeros. *)
 
@@ -83,5 +85,28 @@ val leq : t -> t -> bool
     C01-style “does the output contain at least this obligation?” checks. *)
 val contains : t -> t -> bool
 
-(** Structural equality on normal forms (zeros omitted). *)
+(** Structural equality on normal forms (zeros omitted).
+    Callers need not normalize first; all [t] values are born normalized. *)
 val equal : t -> t -> bool
+
+(** {2 Observation / iteration}
+
+    Lovelace is {e not} part of the asset map. Use [lovelace] for ADA;
+    [to_list] / [fold] enumerate non-ADA assets only. *)
+
+(** Non-ADA assets as an association list, in [Asset_class.compare] order.
+    Zero-quantity entries are never present (normalized). Empty for
+    lovelace-only or [zero] values. *)
+val to_list : t -> (asset_class * Types.Token_amount.t) list
+
+(** Fold over non-ADA assets only, in [Asset_class.compare] order.
+    Does {e not} visit lovelace — read that with [lovelace].
+    [f] receives each present (non-zero) asset class and its quantity. *)
+val fold :
+  t -> init:'a -> f:(asset_class -> Types.Token_amount.t -> 'a -> 'a) -> 'a
+
+(** Pretty-print [v] including lovelace and assets (debug / diagnostics). *)
+val pp : Format.formatter -> t -> unit
+
+(** [Format.asprintf "%a" pp v]. *)
+val to_string : t -> string
