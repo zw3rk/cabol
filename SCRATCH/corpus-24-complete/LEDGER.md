@@ -117,3 +117,10 @@ integrity gates green; RESIDUAL_IDS intact.
 - Registry **17/24**; residual Valid evidence retained (narrow; not product-closed)
 - Anti-fake-close restored: residual productClosed ⇒ universal_lift required
 - Next honest work: residual strengthening so G_pin non-vacuous, then real lift
+
+## Strengthen probe (bank-01)
+- pin leaves balAfter=-1: still Success (model not enforced)
+- empty ScriptContext: ¬Success (structure is enforced)
+- Residual Success tracks pin **structure**, not model leaves
+- Full general-ctx `pinned_to_original` via obs congr still OPEN
+- Pin-only identity lift would game detect_universal_lift — **not landed**
