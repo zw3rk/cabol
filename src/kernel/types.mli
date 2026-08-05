@@ -65,7 +65,7 @@ module Tx_id : STRING_NOMINAL
 (** Datum hash (32 raw bytes; CABOL PIC X(64) hex). *)
 module Datum_hash : STRING_NOMINAL
 
-(** ADA amount in lovelace (non-negative on-chain; CABOL PIC S9(18)). *)
+(** ADA amount in lovelace (CABOL PIC S9(18) signed at surface; on-chain non-negativity is an encoder concern, not enforced by [of_z]). *)
 module Lovelace : Z_NOMINAL
 
 (** Fungible token quantity (CABOL PIC S9(18)). *)
