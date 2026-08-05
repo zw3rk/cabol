@@ -145,6 +145,19 @@ if ! grep -qF 'patch_bundle' "$REPO_ROOT/scripts/run_blaster_manifest.sh"; then
 fi
 echo "ok: runner watchdog + patch-bundle cache key"
 
+echo "== ad-hoc lake timeout wrapper =="
+if [ ! -x "$REPO_ROOT/scripts/run_lake_timeout.sh" ]; then
+  echo "FAIL: missing executable scripts/run_lake_timeout.sh" >&2
+  exit 1
+fi
+if ! grep -qF 'run_lake_timeout' "$REPO_ROOT/Agents.md" \
+  && ! grep -qF 'run_lake_timeout' "$REPO_ROOT/CLAUDE.md"; then
+  echo "FAIL: agent docs missing run_lake_timeout hard rule" >&2
+  exit 1
+fi
+"$REPO_ROOT/scripts/test_run_lake_timeout.sh" | tee "$SCRATCH/run-lake-timeout-selftest.log"
+echo "ok: ad-hoc lake timeout wrapper"
+
 echo "== hermetic resmoke (no dated /tmp bank-04 default) =="
 if grep -qE 'cabol-bank04-branch-diag|/tmp/cabol-bank04' \
   "$REPO_ROOT/scripts/resmoke_blaster_product_baseline.sh"; then

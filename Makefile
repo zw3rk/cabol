@@ -1,4 +1,4 @@
-.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict test-blaster-nix test-blaster-smoke-strict test-blaster-smoke-strict-nix test-blaster-ctf-strict test-blaster-ctf-nix test-blaster-ctf-prep-cek-nix test-blaster-ctf-prep-cek-legacy-list-nix test-blaster-ctf-01-nix test-blaster-ctf-02-nix test-blaster-ctf-03-nix test-blaster-ctf-04-nix test-blaster-ctf-05-nix test-blaster-ctf-06-nix test-blaster-ctf-07-nix test-blaster-ctf-08-nix test-blaster-ctf-09-nix test-blaster-ctf-10-nix test-blaster-bank-00-nix test-blaster-bank-01-nix test-blaster-bank-02-nix test-blaster-bank-03-nix test-blaster-bank-04-nix test-blaster-bank-05-nix test-blaster-bank-06-nix test-blaster-bank-07-nix test-blaster-bank-08-nix test-blaster-bank-09-nix test-blaster-bank-10-nix test-blaster-bank-11-nix test-blaster-bank-12-nix test-blaster-bank-13-nix test-blaster-ctf-obligations test-blaster-ctf-obligations-nix test-blaster-ctf-optimize test-blaster-ctf-optimize-nix test-blaster-ctf-driver test-blaster-manifest-runner test-blaster-manifest-validator test-blaster-product-optimize test-blaster-product-integrity-structural test-blaster-axiom-allowlist test-blaster-residual-bridges test-blaster-product-path-demo test-blaster-resmoke-baseline test-blaster-print-axioms blaster-status test-blaster-status test-blaster-pin-fidelity test-blaster-direct-matrix-nix audit-cardano-ctf audit-cardano-ctf-upstream compare-ctf06-aiken test-compare-ctf06-aiken compile-aiken-refs test-equivalence compile-examples
+.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict test-blaster-nix test-blaster-smoke-strict test-blaster-smoke-strict-nix test-blaster-ctf-strict test-blaster-ctf-nix test-blaster-ctf-prep-cek-nix test-blaster-ctf-prep-cek-legacy-list-nix test-blaster-ctf-01-nix test-blaster-ctf-02-nix test-blaster-ctf-03-nix test-blaster-ctf-04-nix test-blaster-ctf-05-nix test-blaster-ctf-06-nix test-blaster-ctf-07-nix test-blaster-ctf-08-nix test-blaster-ctf-09-nix test-blaster-ctf-10-nix test-blaster-bank-00-nix test-blaster-bank-01-nix test-blaster-bank-02-nix test-blaster-bank-03-nix test-blaster-bank-04-nix test-blaster-bank-05-nix test-blaster-bank-06-nix test-blaster-bank-07-nix test-blaster-bank-08-nix test-blaster-bank-09-nix test-blaster-bank-10-nix test-blaster-bank-11-nix test-blaster-bank-12-nix test-blaster-bank-13-nix test-blaster-ctf-obligations test-blaster-ctf-obligations-nix test-blaster-ctf-optimize test-blaster-ctf-optimize-nix test-blaster-ctf-driver test-blaster-manifest-runner test-blaster-manifest-validator test-blaster-product-optimize test-blaster-product-integrity-structural test-blaster-axiom-allowlist test-blaster-residual-bridges test-blaster-product-path-demo test-blaster-resmoke-baseline test-blaster-print-axioms blaster-status test-blaster-status lake-timeout test-run-lake-timeout test-blaster-pin-fidelity test-blaster-direct-matrix-nix audit-cardano-ctf audit-cardano-ctf-upstream compare-ctf06-aiken test-compare-ctf06-aiken compile-aiken-refs test-equivalence compile-examples
 
 # Default target
 help: ## Show this help message
@@ -471,6 +471,24 @@ blaster-status: ## Regenerate machine-derived lode/BLASTER_STATUS.{json,md}
 
 test-blaster-status: ## Status registry + anti-fake-close + vacuity + drift
 	@./scripts/test_blaster_status.sh
+
+# Ad-hoc lake/lean in a workdir with hard wall-clock kill (never unbounded Theorems thrash).
+# Usage: make lake-timeout WD=path/to/foo.blaster TARGET=CabolBlaster.Theorems SECS=900
+#    or: make lake-timeout WD=… CMD='lake env lean CabolBlaster/Foo.lean' SECS=600
+SECS ?= 900
+TARGET ?= CabolBlaster.Theorems
+CMD ?=
+lake-timeout: ## Wall-clock lake build in WD (default TARGET=Theorems, SECS=900)
+	@if [ -z "$(WD)" ]; then echo "usage: make lake-timeout WD=<blaster-workdir> [TARGET=…] [SECS=900]" >&2; exit 2; fi
+	@if [ ! -d "$(WD)" ]; then echo "FAIL: WD not a directory: $(WD)" >&2; exit 1; fi
+	@if [ -n "$(CMD)" ]; then \
+	  ( cd "$(WD)" && $(CURDIR)/scripts/run_lake_timeout.sh $(SECS) -- $(CMD) ); \
+	else \
+	  ( cd "$(WD)" && $(CURDIR)/scripts/run_lake_timeout.sh $(SECS) -- lake build $(TARGET) ); \
+	fi
+
+test-run-lake-timeout: ## Self-test run_lake_timeout.sh (timeout + success paths)
+	@./scripts/test_run_lake_timeout.sh
 
 test-blaster-pin-fidelity: ## Structural pin-field ledger for residual deep-pins
 	@python3 ./scripts/blaster_pin_fidelity.py --write --check

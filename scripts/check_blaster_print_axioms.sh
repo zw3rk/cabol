@@ -122,8 +122,11 @@ done
 
 cd "$WORKDIR"
 # Prefer lake build so oleans exist (avoids missing .olean soft-fail).
+# Always wall-clock bound (never unbounded Theorems thrash).
+LAKE_TO="${CABOL_LAKE_TIMEOUT_SECONDS:-${BLASTER_LAKE_TIMEOUT_SECONDS:-900}}"
 set +e
-lake build CabolBlaster.PropSpecDeep CabolBlaster.TheoremsDeep CabolBlaster.Refinement \
+"$REPO_ROOT/scripts/run_lake_timeout.sh" "$LAKE_TO" -- \
+  lake build CabolBlaster.PropSpecDeep CabolBlaster.TheoremsDeep CabolBlaster.Refinement \
   >"$SCRATCH/print-axioms-bank09-build.log" 2>&1
 build_rc=$?
 set -e
@@ -148,7 +151,8 @@ import CabolBlaster.Refinement
 LEAN
 
 set +e
-lake build CabolBlaster.PrintAxioms >"$SCRATCH/print-axioms-bank09.log" 2>&1
+"$REPO_ROOT/scripts/run_lake_timeout.sh" "$LAKE_TO" -- \
+  lake build CabolBlaster.PrintAxioms >"$SCRATCH/print-axioms-bank09.log" 2>&1
 rc=$?
 set -e
 

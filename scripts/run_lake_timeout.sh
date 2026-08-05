@@ -17,7 +17,8 @@ set -euo pipefail
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 
-secs="${CABOL_LAKE_TIMEOUT_SECONDS:-900}"
+# Prefer explicit CABOL_*; fall back to product BLASTER_LAKE_TIMEOUT_SECONDS; else 900.
+secs="${CABOL_LAKE_TIMEOUT_SECONDS:-${BLASTER_LAKE_TIMEOUT_SECONDS:-900}}"
 if [[ "${1:-}" =~ ^[0-9]+$ ]]; then
   secs=$1
   shift
@@ -27,7 +28,8 @@ if [[ "${1:-}" == "--" ]]; then
 fi
 if [[ $# -lt 1 ]]; then
   echo "usage: $0 [SECONDS] -- <command> [args...]" >&2
-  echo "  default SECONDS=$secs (override with CABOL_LAKE_TIMEOUT_SECONDS)" >&2
+  echo "  default SECONDS=$secs" >&2
+  echo "  override: CABOL_LAKE_TIMEOUT_SECONDS or BLASTER_LAKE_TIMEOUT_SECONDS" >&2
   exit 2
 fi
 
