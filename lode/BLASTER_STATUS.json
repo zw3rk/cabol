@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-08-05T06:52:45Z",
+  "generatedAt": "2026-08-05T09:18:36Z",
   "corpusSize": 24,
-  "productClosedCount": 17,
+  "productClosedCount": 18,
   "fixtures": [
     {
       "id": "ctf-01-sell-nft",
@@ -207,20 +207,18 @@
       "cabol": "test/contracts/bank_01_deposit_owner_takeover_defect.cabol",
       "cabolHash": "5644346e59c1408bcbd464e7385960f60e3e703a8e9260df596899497a587242",
       "productPath": "refinement",
-      "fidelity": "narrow",
+      "fidelity": "lifted",
       "result": "Valid",
-      "productClosed": false,
-      "status": "pattern-closed",
-      "universalLift": false,
+      "productClosed": true,
+      "status": "product-closed",
+      "universalLift": true,
       "vacuousModel": false,
       "pureAcceptResidual": false,
       "procedureRejectCount": 6,
-      "pinHash": "aa55dca68482d0cb66d11e96b25dd75b627d3ed4a7fb6cf9ef0bf20b079d3e90",
+      "pinHash": "0906b9855c1578dd427c5c7c0267308be64e10b0b5c97b57fa9ffcdf6267271c",
       "wallClockSeconds": 165.0,
       "evidenceDigest": "2c086852b850c762a6f9de1b7ba65d27a4fea93e647208125db1b517665fa6d3",
-      "openReasons": [
-        "no universal_lift (anti-fake-close)"
-      ]
+      "openReasons": []
     },
     {
       "id": "bank-02-mutual-exclusion",
