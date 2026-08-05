@@ -30,3 +30,9 @@ module Rejection : module type of Rejection
     Host normal form: explicit lovelace field; zero asset amounts omitted.
     No Plutus Data encoding in this module. *)
 module Value : module type of Value
+
+(** KERN-003: Plutus V3 ScriptContext sketch (wraps [Cabol_common.Plutus_v3]).
+
+    Purpose tags + layout indices are live re-exports; Data decoding and
+    purpose-typed views remain stubs pending later extract from CPS. *)
+module Script_context : module type of Script_context

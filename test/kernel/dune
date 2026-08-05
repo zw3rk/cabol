@@ -1,7 +1,7 @@
-; cabol.kernel unit tests (KERN-001 types, KERN-005 Value, KERN-009a rejection).
+; cabol.kernel unit tests (KERN-001/003/005/009a).
 
 (tests
  (names test_kernel)
  (modules test_kernel)
- (libraries cabol.kernel ounit2 zarith)
+ (libraries cabol.kernel cabol.common ounit2 zarith str)
  (package cabol))

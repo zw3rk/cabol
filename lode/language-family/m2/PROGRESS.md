@@ -10,7 +10,8 @@
 | 1 KERN-001 | **done** |
 | 2 KERN-009a | **done** |
 | 3 KERN-005 core | **done** |
-| 4+ | pending |
+| 4 KERN-003 V3 context sketch | **done** (partial: types+wrap+stubs) |
+| 5+ | pending |
 
 ## Slice 0 deliverables
 - `lode/language-family/m2/INVENTORY.md` — common/CPS/copybook → KERN-* map
@@ -49,6 +50,21 @@
 - Ops: `zero`, `of_lovelace`, `singleton`, `add`, `scale`, `negate`,
   `normalize`, `lovelace`, `get`, `leq`, `contains` (covers), `equal`
 - Pure host functions only; no Plutus Data
+- Still not wired into `cabol` exe
+
+## Slice 4 deliverables (KERN-003 V3 context sketch) — partial
+- `src/kernel/script_context.ml` + `script_context.mli`
+- Re-export: `Kernel.Script_context`
+- **Real:** `purpose` type + ScriptInfo tags; `Layout.*` thin wrap of
+  `Cabol_common.Plutus_v3` (ScriptContext / TxInfo / ScriptInfo / Maybe /
+  TxOut / OutputDatum / Interval + map helpers)
+- **Stub:** opaque `t` via `make_stub`; spending accessors only purpose-gate
+  and return layout indices (no Plutus Data decode)
+- Documented V3 layout in `script_context.mli` (no separate SCRIPT-CONTEXT.md)
+- Unit tests: purpose tag roundtrip, layout pin vs `Plutus_v3`, stub
+  construction, spending accessor gating
+- **No** CPS `generate_v3_preamble` extract; CABOL transform untouched
+- `cabol.kernel` now depends on `cabol.common` for the wrap
 - Still not wired into `cabol` exe
 
 ## Post-M1 land

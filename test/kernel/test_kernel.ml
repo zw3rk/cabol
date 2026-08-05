@@ -1,4 +1,4 @@
-(** cabol.kernel unit tests: KERN-001 types, KERN-005 Value, KERN-009a rejection. *)
+(** cabol.kernel unit tests: KERN-001/003/005/009a. *)
 
 open OUnit2
 open Cabol_kernel
@@ -6,6 +6,8 @@ open Cabol_kernel
 module T = Kernel.Types
 module R = Kernel.Rejection
 module V = Kernel.Value
+module SC = Kernel.Script_context
+module P = Cabol_common.Plutus_v3
 
 (* -------------------------------------------------------------------------- *)
 (* Helpers                                                                    *)
@@ -274,6 +276,106 @@ let test_value_scale _ctxt =
   assert_bool "scale -1 = negate" (V.equal neg (V.negate v))
 
 (* -------------------------------------------------------------------------- *)
+(* KERN-003: ScriptContext purpose tags + layout pin                          *)
+(* -------------------------------------------------------------------------- *)
+
+let all_purposes =
+  [
+    SC.Spending;
+    SC.Minting;
+    SC.Rewarding;
+    SC.Certifying;
+    SC.Voting;
+    SC.Proposing;
+  ]
+
+let test_script_context_purpose_tags _ctxt =
+  (* Conway ScriptInfo Constr tags (must match Cabol_common.Plutus_v3). *)
+  assert_equal ~printer:string_of_int 0 (SC.script_info_tag SC.Minting);
+  assert_equal ~printer:string_of_int 1 (SC.script_info_tag SC.Spending);
+  assert_equal ~printer:string_of_int 2 (SC.script_info_tag SC.Rewarding);
+  assert_equal ~printer:string_of_int 3 (SC.script_info_tag SC.Certifying);
+  assert_equal ~printer:string_of_int 4 (SC.script_info_tag SC.Voting);
+  assert_equal ~printer:string_of_int 5 (SC.script_info_tag SC.Proposing);
+  List.iter
+    (fun p ->
+      let tag = SC.script_info_tag p in
+      match SC.purpose_of_script_info_tag tag with
+      | None -> assert_failure "tag should roundtrip"
+      | Some p' ->
+          assert_bool
+            ("roundtrip " ^ SC.purpose_to_string p)
+            (SC.purpose_equal p p'))
+    all_purposes;
+  assert_bool "unknown tag" (SC.purpose_of_script_info_tag 99 = None)
+
+let test_script_context_layout_pins_plutus_v3 _ctxt =
+  (* Kernel Layout is a thin wrap: every constant equals Plutus_v3. *)
+  assert_equal ~printer:string_of_int P.ScriptContext.constr_tag
+    SC.Layout.ScriptContext.constr_tag;
+  assert_equal ~printer:string_of_int P.ScriptContext.txinfo_idx
+    SC.Layout.ScriptContext.txinfo_idx;
+  assert_equal ~printer:string_of_int P.ScriptContext.redeemer_idx
+    SC.Layout.ScriptContext.redeemer_idx;
+  assert_equal ~printer:string_of_int P.ScriptContext.script_info_idx
+    SC.Layout.ScriptContext.script_info_idx;
+  assert_equal ~printer:string_of_int P.ScriptInfo.spending_tag
+    SC.Layout.ScriptInfo.spending_tag;
+  assert_equal ~printer:string_of_int P.ScriptInfo.Spending.tx_out_ref_idx
+    SC.Layout.ScriptInfo.Spending.tx_out_ref_idx;
+  assert_equal ~printer:string_of_int P.ScriptInfo.Spending.maybe_datum_idx
+    SC.Layout.ScriptInfo.Spending.maybe_datum_idx;
+  assert_equal ~printer:string_of_int P.TxInfo.signatories
+    SC.Layout.TxInfo.signatories;
+  assert_equal ~printer:string_of_int P.TxInfo.mint SC.Layout.TxInfo.mint;
+  assert_bool "mint is map" (SC.Layout.txinfo_field_is_map SC.Layout.TxInfo.mint);
+  assert_bool "mint nested map"
+    (SC.Layout.txinfo_field_is_nested_map SC.Layout.TxInfo.mint);
+  assert_bool "inputs not map"
+    (not (SC.Layout.txinfo_field_is_map SC.Layout.TxInfo.inputs));
+  assert_equal
+    ~printer:(function None -> "None" | Some i -> string_of_int i)
+    (Some P.TxInfo.signatories)
+    (SC.Layout.txinfo_field_of_name "SIGNATORIES")
+
+let test_script_context_stub_construction _ctxt =
+  let ctx = SC.make_stub SC.Spending in
+  assert_bool "purpose Spending"
+    (SC.purpose_equal SC.Spending (SC.purpose ctx));
+  assert_equal ~printer:(fun x -> x) "Spending"
+    (SC.purpose_to_string (SC.purpose ctx));
+  let mint = SC.make_stub SC.Minting in
+  assert_bool "purpose Minting"
+    (SC.purpose_equal SC.Minting (SC.purpose mint));
+  assert_bool "not equal purposes"
+    (not (SC.purpose_equal (SC.purpose ctx) (SC.purpose mint)))
+
+let test_script_context_spending_accessors _ctxt =
+  let spend = SC.make_stub SC.Spending in
+  let mint = SC.make_stub SC.Minting in
+  (match SC.spending_out_ref_field spend with
+  | Ok idx ->
+      assert_equal ~printer:string_of_int SC.spending_tx_out_ref_idx idx;
+      assert_equal ~printer:string_of_int
+        P.ScriptInfo.Spending.tx_out_ref_idx idx
+  | Error e -> assert_failure e);
+  (match SC.spending_maybe_datum_field spend with
+  | Ok idx ->
+      assert_equal ~printer:string_of_int SC.spending_maybe_datum_idx idx
+  | Error e -> assert_failure e);
+  (match SC.spending_out_ref_field mint with
+  | Ok _ -> assert_failure "mint should not expose spending out-ref"
+  | Error msg ->
+      assert_bool "error mentions Minting"
+        (try
+           ignore (Str.search_forward (Str.regexp_string "Minting") msg 0);
+           true
+         with Not_found -> false));
+  match SC.spending_maybe_datum_field mint with
+  | Ok _ -> assert_failure "mint should not expose maybe-datum"
+  | Error _ -> ()
+
+(* -------------------------------------------------------------------------- *)
 (* Suite                                                                      *)
 (* -------------------------------------------------------------------------- *)
 
@@ -300,6 +402,13 @@ let suite =
          "value multi-asset" >:: test_value_multi_asset;
          "value negate+add = zero" >:: test_value_negate_add_zero;
          "value scale" >:: test_value_scale;
+         "script_context purpose tags" >:: test_script_context_purpose_tags;
+         "script_context layout pins Plutus_v3"
+         >:: test_script_context_layout_pins_plutus_v3;
+         "script_context stub construction"
+         >:: test_script_context_stub_construction;
+         "script_context spending accessors"
+         >:: test_script_context_spending_accessors;
        ]
 
 let () = run_test_tt_main suite
