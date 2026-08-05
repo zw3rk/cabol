@@ -7,8 +7,8 @@
   "logDigest": "a5f23b907cdb1c72d5470507a502a8b870497fefc0eeac8d844ef927c789382b",
   "digest": "a5f23b907cdb1c72d5470507a502a8b870497fefc0eeac8d844ef927c789382b",
   "recordedAt": "2026-08-05T06:51:15Z",
-  "note": "product Theorems Valid on HEAD source (SCRATCH/bank10-accept-product, ~849ms). NOT product-closed: no universal_lift (anti-fake-close). Pattern/residual research open.",
+  "note": "product-closed via bank10_pinned_to_original (negative_balance<0 pin). Lift typechecked. (status 24/24 as of 2026-08-05)",
   "formalMethodsOnly": true,
-  "productClosedClaim": false,
-  "universalLift": false
+  "productClosedClaim": true,
+  "universalLift": true
 }

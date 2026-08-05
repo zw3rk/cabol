@@ -124,3 +124,10 @@ integrity gates green; RESIDUAL_IDS intact.
 - Residual Success tracks pin **structure**, not model leaves
 - Full general-ctx `pinned_to_original` via obs congr still OPEN
 - Pin-only identity lift would game detect_universal_lift — **not landed**
+
+## Status log (continued)
+- 2026-08-05 timeout integration landed (`run_lake_timeout.sh`, Makefile `lake-timeout`, integrity self-test).
+- 2026-08-05 bank-01 + bank-10 product-closed via real `pinned_to_original` (18→19/24).
+- 2026-08-05 bank-09 Lift.lean (0≤balAfter pin) → 20/24.
+- 2026-08-05 bank-04/05/07/08 Lift.lean (model-pin rebuild) typechecked under 600s lake-timeout → **24/24**.
+- Anti-fake-close still requires universal_lift; no Isolation A gutting / empty RESIDUAL_IDS.

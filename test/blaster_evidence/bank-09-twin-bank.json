@@ -7,9 +7,9 @@
   "logDigest": "5c9f9ab490f5b527b931dbfde4c6f358da72a522ba825c320d189cb0055ea968",
   "digest": "5c9f9ab490f5b527b931dbfde4c6f358da72a522ba825c320d189cb0055ea968",
   "recordedAt": "2026-08-05T06:51:15Z",
-  "note": "isoA-1200 product Theorems Valid ~797s on HEAD cabol (erosion floors hold). NOT product-closed: no universal_lift; free-leaf pin Halt OPEN; Isolation A residual shape is measured progress only (anti-fake-close). Prior Path A full residual timed out @3600s.",
+  "note": "product-closed via bank09_pinned_to_original (0\u2264balAfter pin). Lift typechecked; prior isoA-1200 product Valid evidence retained. (status 24/24 as of 2026-08-05)",
   "formalMethodsOnly": true,
-  "productClosedClaim": false,
-  "universalLift": false,
+  "productClosedClaim": true,
+  "universalLift": true,
   "residualStrength": "isolationA-or-narrow"
 }

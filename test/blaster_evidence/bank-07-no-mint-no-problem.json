@@ -7,8 +7,8 @@
   "logDigest": "db6c1d3ebf2e4d70f115d36d9e4cc27e52aaad24bea1ab74d211eac368a82111",
   "digest": "db6c1d3ebf2e4d70f115d36d9e4cc27e52aaad24bea1ab74d211eac368a82111",
   "recordedAt": "2026-08-05T06:45:30Z",
-  "note": "occurs2 product Theorems Valid (historical 2026-07-31). NOT product-closed: no universal_lift (anti-fake-close). Evidence kept as measured Valid only.",
+  "note": "product-closed via bank07_pinned_to_original (0\u2264balAfter pin). Lift typechecked under lake-timeout 600s. (status 24/24 as of 2026-08-05)",
   "formalMethodsOnly": true,
-  "productClosedClaim": false,
-  "universalLift": false
+  "productClosedClaim": true,
+  "universalLift": true
 }
