@@ -107,6 +107,58 @@ let test_filter_all_reject _ =
   assert_bool "filter all reject: no compiler Error"
     (not (Diagnostic.has_error out.diagnostics))
 
+(** C3: multi-asset Value.contains true (token obligation met). *)
+let test_contains_token_ok _ =
+  let r = Table.fixture_token_row () in
+  let need =
+    Table.obligation ~lovelace:1_000_000
+      ~assets:[ ("deadbeef", "MyToken", 3) ]
+      ()
+  in
+  assert_bool "row covers 1 ADA + 3 tokens" (Table.row_covers ~required:need r);
+  assert_bool "Value.contains"
+    (Value.contains r.value need);
+  let out =
+    Table.compile_contains_decision ~name:"Karda-contains-ok" ~required:need
+      ~reject_message:"missing token obligation" r
+  in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure
+        (Printf.sprintf "contains ok: expected artifacts; diags=[%s]" diags)
+  | Some arts ->
+      assert_bool "contains ok: uplc non-empty"
+        (String.length arts.uplc_text > 0));
+  assert_bool "contains ok: no Error" (not (Diagnostic.has_error out.diagnostics))
+
+(** C3: multi-asset contains false when token amount short. *)
+let test_contains_token_short _ =
+  let r = Table.fixture_token_row () in
+  let need =
+    Table.obligation ~lovelace:0 ~assets:[ ("deadbeef", "MyToken", 99) ] ()
+  in
+  assert_bool "5 tokens does not cover 99"
+    (not (Table.row_covers ~required:need r));
+  let out =
+    Table.compile_contains_decision ~name:"Karda-contains-miss" ~required:need
+      ~reject_message:"missing token obligation" r
+  in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure
+        (Printf.sprintf "contains miss: expected artifacts; diags=[%s]" diags)
+  | Some arts ->
+      assert_bool "contains miss: uplc non-empty"
+        (String.length arts.uplc_text > 0));
+  assert_bool "contains miss: no Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
 let suite =
   "karda"
   >::: [
@@ -117,6 +169,8 @@ let suite =
          "table filter/map stubs" >:: test_table_filter_map_stubs;
          "filter any → accept" >:: test_filter_any_accept;
          "filter all → reject" >:: test_filter_all_reject;
+         "contains multi-asset token ok" >:: test_contains_token_ok;
+         "contains multi-asset token short" >:: test_contains_token_short;
        ]
 
 let () = run_test_tt_main suite

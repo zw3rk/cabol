@@ -96,6 +96,8 @@ lower via `Cps_builder` only.
 - **A1 done:** `src/adabasic/basic_ir.ml` + REQUIRE fold/compile tests
 - **A2 done:** `src/adabasic/basic_types.ml` — INT→`Types.Lovelace`, Status ENUM,
   typed Dim program still host-folds
+- **A3 done:** stable `ABAS-REQUIRE:` fail message + `explain` host lines;
+  reject path still compiles under No_fields
 
 ---
 
@@ -130,6 +132,8 @@ CPS only after host proof.
 ### In-tree now
 - **C1 done:** `src/karda/table.ml` — row/Value, lovelace_leq, map/filter stubs
 - **C2 done:** `compile_filter_decision` Any/All → accept/reject CPS + tests
+- **C3 done:** multi-asset `Value.contains` / token obligation +
+  `compile_contains_decision`
 
 ---
 
@@ -161,6 +165,7 @@ else reject.
 ### In-tree now
 - **D1 done:** ground facts + `query_holds` + accept/reject compile
 - **D2 done:** one Horn rule `allowed(X) :- authorized(X), active(X)` host-side
+- **D3 done:** stable `witness:` / `witness:missing:` labels + reject message embed
 
 ---
 

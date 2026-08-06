@@ -232,6 +232,32 @@ let rec lower_stmt (env : string list) (sp : Cps_builder.span) (s : Ast.stmt)
           Error
             "PasCard lower: Seq left must be Require*|Accept|Reject for now")
 
+(** C01 post-surface host bridge: materialize [redeemer] / [spending_view]
+    fields as outer [Let] bindings so body [Require (Eq (Var …, Int …))]
+    can residual-lower to [PEq] under [No_fields] (no [TSelect], no Data
+    decode).
+
+    Bindings (when metadata present):
+    - [redeemer_tag] — [Int] / [Bool] as-is; [Unit] → [Int 0]; [Opaque] skipped
+    - [own_ref_index] — [Int] from [spending_view.own_ref.index]
+    - [spending_is_stub] — [Int 1] if stub, else [Int 0] (int residual path) *)
+let inject_host_metadata (p : Ast.program) (body : Ast.stmt) : Ast.stmt =
+  let body =
+    match p.redeemer with
+    | Some (Ast.Int n) -> Ast.Let ("redeemer_tag", Ast.Int n, body)
+    | Some (Ast.Bool b) -> Ast.Let ("redeemer_tag", Ast.Bool b, body)
+    | Some Ast.Unit -> Ast.Let ("redeemer_tag", Ast.Int 0, body)
+    | Some Ast.Opaque | None -> body
+  in
+  match p.spending_view with
+  | None -> body
+  | Some view ->
+      let stub_i = if view.is_stub then 1 else 0 in
+      let body =
+        Ast.Let ("spending_is_stub", Ast.Int stub_i, body)
+      in
+      Ast.Let ("own_ref_index", Ast.Int view.own_ref.index, body)
+
 let to_cps (p : Ast.program) : (Cps_ast.program, string) result =
   if String.trim p.name = "" then Error "PasCard lower: empty program name"
   else
@@ -250,6 +276,7 @@ let to_cps (p : Ast.program) : (Cps_ast.program, string) result =
         | other -> other
       else p.body
     in
+    let body_stmt = inject_host_metadata p body_stmt in
     match lower_stmt p.params sp body_stmt with
     | Error msg -> Error msg
     | Ok body ->

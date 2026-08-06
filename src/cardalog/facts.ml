@@ -115,3 +115,56 @@ let compile_from_rule ?config ~(name : string) (store : store) (rule : rule)
     ~(args : string list) ~(reject_message : string) : Compile.compile_outcome =
   let store' = apply_rule store rule ~args in
   compile_query ?config ~name store' ~pred:rule.head ~args ~reject_message
+
+(** D3 — host witness / proof label (not on-chain yet).
+
+    Stable string form for tests and reject messages:
+    [witness:<pred>(<arg1>,…)] when the ground atom holds;
+    [witness:missing:<pred>(…)] when it does not. *)
+
+let format_atom ~(pred : string) ~(args : string list) : string =
+  let args_s = String.concat "," args in
+  Printf.sprintf "%s(%s)" pred args_s
+
+let witness_label (store : store) ~(pred : string) ~(args : string list) :
+    string =
+  let atom = format_atom ~pred ~args in
+  if query_holds store ~pred ~args then "witness:" ^ atom
+  else "witness:missing:" ^ atom
+
+(** Reject message that embeds the witness label (stable). *)
+let reject_with_witness (store : store) ~(pred : string) ~(args : string list)
+    : string =
+  "not proven: " ^ witness_label store ~pred ~args
+
+(** Compile accept/reject; reject message always includes the witness label. *)
+let compile_query_with_witness ?config ~(name : string) (store : store)
+    ~(pred : string) ~(args : string list) : Compile.compile_outcome =
+  let holds = query_holds store ~pred ~args in
+  let reject_message = reject_with_witness store ~pred ~args in
+  (* Accept path still uses decision_program; label only on reject message. *)
+  let config =
+    Option.value config ~default:(
+      let c = Backend_config.default () in
+      {
+        c with
+        language_id = "cardalog";
+        language_version = "0.0.0";
+        compiler_version = "cardalog-facts";
+        deterministic_seed = "cardalog-facts";
+        emit_source_map = false;
+      })
+  in
+  let program = decision_program ~name ~holds ~reject_message in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "cardalog";
+      language_version = "0.0.0";
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input

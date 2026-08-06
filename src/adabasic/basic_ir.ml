@@ -102,12 +102,25 @@ let rec fold_expr (env : env) (e : expr) : (expr, string) result =
           Error
             "AdaBasic Basic_ir: Eq requires matching Int/Bool/Enum operands")
 
+(** A3 — stable host message for a failed Require (teaching / explain).
+
+    Format is fixed so tests and future explain tooling can match:
+    ["ABAS-REQUIRE: <user message>"]. Does not redesign backend diagnostics. *)
+let require_fail_message (user_message : string) : string =
+  "ABAS-REQUIRE: " ^ user_message
+
+(** Host fold outcome: accept, or reject with the stable A3 message. *)
+type fold_outcome =
+  | Fold_accept
+  | Fold_reject of string
+      (** Always [require_fail_message] for Require failures; raw for Reject. *)
+
 (** Fold a program body to Accept or Reject (host decision). *)
 let rec fold_stmt (tt : Basic_types.type_table) (env : env) (s : stmt) :
-    (stmt, string) result =
+    (fold_outcome, string) result =
   match s with
-  | Accept -> Ok Accept
-  | Reject msg -> Ok (Reject msg)
+  | Accept -> Ok Fold_accept
+  | Reject msg -> Ok (Fold_reject msg)
   | Dim { name; ty; init; body } -> (
       match fold_expr env init with
       | Error m -> Error m
@@ -125,11 +138,80 @@ let rec fold_stmt (tt : Basic_types.type_table) (env : env) (s : stmt) :
       match fold_expr env cond with
       | Error m -> Error m
       | Ok (Lit_bool true) -> fold_stmt tt env cont
-      | Ok (Lit_bool false) -> Ok (Reject message)
+      | Ok (Lit_bool false) -> Ok (Fold_reject (require_fail_message message))
       | Ok (Lit_int n) ->
-          if n <> 0 then fold_stmt tt env cont else Ok (Reject message)
+          if n <> 0 then fold_stmt tt env cont
+          else Ok (Fold_reject (require_fail_message message))
       | Ok (Lit_enum _ | Var _ | Gt _ | Ge _ | Eq _) ->
           Error "AdaBasic Basic_ir: Require condition did not fold to literal")
+
+(** Truthiness of a folded Require condition (None = non-literal). *)
+let cond_truthy (e : expr) : bool option =
+  match e with
+  | Lit_bool b -> Some b
+  | Lit_int n -> Some (n <> 0)
+  | _ -> None
+
+(** Explain-shaped host lines for a program (A3 teaching path).
+
+    No codegen — statement walk with folded Require outcomes only. *)
+let explain (p : program) : (string list, string) result =
+  let lines = ref [ "program " ^ p.name ] in
+  let rec walk (tt : Basic_types.type_table) (env : env) (s : stmt) :
+      (unit, string) result =
+    match s with
+    | Accept ->
+        lines := !lines @ [ "ACCEPT" ];
+        Ok ()
+    | Reject msg ->
+        lines := !lines @ [ "REJECT " ^ msg ];
+        Ok ()
+    | Dim { name; ty; init; body } -> (
+        let ty_s =
+          match ty with
+          | TInt -> "INT"
+          | TBool -> "BOOL"
+          | TEnum e -> "ENUM " ^ e
+        in
+        lines := !lines @ [ Printf.sprintf "DIM %s AS %s" name ty_s ];
+        match fold_expr env init with
+        | Error m -> Error m
+        | Ok init' -> (
+            match lit_kind init' with
+            | Error m -> Error m
+            | Ok ik -> (
+                match
+                  Basic_types.check_init tt ~surface:(host_type_to_surface ty)
+                    ~init_kind:ik
+                with
+                | Error m -> Error m
+                | Ok () -> walk tt ((name, init') :: env) body)))
+    | Require { cond; message; cont } -> (
+        match fold_expr env cond with
+        | Error m -> Error m
+        | Ok folded -> (
+            match cond_truthy folded with
+            | None ->
+                Error
+                  "AdaBasic explain: Require condition did not fold to literal"
+            | Some true ->
+                lines := !lines @ [ "REQUIRE ok" ];
+                walk tt env cont
+            | Some false ->
+                let m = require_fail_message message in
+                lines := !lines @ [ "REQUIRE failed → " ^ m ];
+                Ok ()))
+  in
+  match walk p.type_table [] p.body with
+  | Error m -> Error m
+  | Ok () -> Ok !lines
+
+(** Host-only reject message after fold (stable for failed Require). *)
+let fold_reject_message (p : program) : (string option, string) result =
+  match fold_stmt p.type_table [] p.body with
+  | Error m -> Error m
+  | Ok Fold_accept -> Ok None
+  | Ok (Fold_reject msg) -> Ok (Some msg)
 
 let to_cps (p : program) : (Cabol_cps.Cps_ast.program, string) result =
   if String.trim p.name = "" then Error "AdaBasic Basic_ir: empty program name"
@@ -137,14 +219,12 @@ let to_cps (p : program) : (Cabol_cps.Cps_ast.program, string) result =
     let sp = span_for p.name in
     match fold_stmt p.type_table [] p.body with
     | Error m -> Error m
-    | Ok Accept ->
+    | Ok Fold_accept ->
         let body = Cps_builder.halt sp (Cps_builder.unit sp) in
         Ok (Cps_builder.program ~name:p.name ~params:p.params ~body ())
-    | Ok (Reject msg) ->
+    | Ok (Fold_reject msg) ->
         let body = Cps_builder.error sp msg in
         Ok (Cps_builder.program ~name:p.name ~params:p.params ~body ())
-    | Ok (Dim _ | Require _) ->
-        Error "AdaBasic Basic_ir: residual Dim/Require after fold (internal)"
 
 (** Compile a fully host-folded BasicIR program through the pure backend. *)
 let compile_program ?config (p : program) : Compile.compile_outcome =

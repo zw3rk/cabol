@@ -111,3 +111,76 @@ let fixture_two_outputs () : t =
   empty
   |> fun t -> add_row t (row_of_lovelace ~id:"rich" ~lovelace:2_000_000)
   |> fun t -> add_row t (row_of_lovelace ~id:"poor" ~lovelace:100_000)
+
+(** C3 — multi-asset host algebra via [Value.contains] / [singleton]. *)
+
+(** Asset class from policy + token name strings (fixtures). *)
+let asset_class ~(policy : string) ~(name : string) : Value.asset_class =
+  {
+    policy = Types.Policy_id.of_string policy;
+    name = Types.Token_name.of_string name;
+  }
+
+(** Row with lovelace + optional non-ADA assets [(policy, name, amount)]. *)
+let row_of_value ~(id : string) ~(lovelace : int)
+    ?(assets : (string * string * int) list = []) () : row =
+  let base =
+    Value.of_lovelace (Types.Lovelace.of_z (Z.of_int lovelace))
+  in
+  let value =
+    List.fold_left
+      (fun v (policy, name, amt) ->
+        let ac = asset_class ~policy ~name in
+        let qty = Types.Token_amount.of_z (Z.of_int amt) in
+        Value.add v (Value.singleton ac qty))
+      base assets
+  in
+  { id; value }
+
+(** Obligation bag: lovelace + assets that [available] must cover. *)
+let obligation ~(lovelace : int)
+    ?(assets : (string * string * int) list = []) () : Value.t =
+  (row_of_value ~id:"_" ~lovelace ~assets ()).value
+
+(** [Value.contains available required] — true when available covers required. *)
+let value_covers ~(available : Value.t) ~(required : Value.t) : bool =
+  Value.contains available required
+
+let row_covers ~(required : Value.t) (r : row) : bool =
+  value_covers ~available:r.value ~required
+
+(** Fixture: one row with 2 ADA + 5 of policy/token. *)
+let fixture_token_row () : row =
+  row_of_value ~id:"utxo0" ~lovelace:2_000_000
+    ~assets:[ ("deadbeef", "MyToken", 5) ]
+    ()
+
+(** Compile accept/reject from a multi-asset contains decision on one row. *)
+let compile_contains_decision ?config ~(name : string) ~(required : Value.t)
+    ~(reject_message : string) (r : row) : Compile.compile_outcome =
+  let accept = row_covers ~required r in
+  let config =
+    Option.value config ~default:(
+      let c = Backend_config.default () in
+      {
+        c with
+        language_id = "karda";
+        language_version = "0.0.0";
+        compiler_version = "karda-table";
+        deterministic_seed = "karda-table";
+        emit_source_map = false;
+      })
+  in
+  let program = decision_program ~name ~accept ~reject_message in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "karda";
+      language_version = "0.0.0";
+      purpose = Some Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input

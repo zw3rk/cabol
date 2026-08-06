@@ -123,6 +123,46 @@ let test_rule_miss_reject _ =
   assert_bool "rule reject: no compiler Error"
     (not (Diagnostic.has_error out.diagnostics))
 
+(** D3: witness label stable on hold and miss. *)
+let test_witness_label_stable _ =
+  let store = Facts.fixture_authorized_alice () in
+  let hold = Facts.witness_label store ~pred:"authorized" ~args:[ "alice" ] in
+  let miss = Facts.witness_label store ~pred:"authorized" ~args:[ "bob" ] in
+  assert_equal ~printer:(fun s -> s) "witness:authorized(alice)" hold;
+  assert_equal ~printer:(fun s -> s) "witness:missing:authorized(bob)" miss;
+  (* Stability: second call identical. *)
+  assert_equal ~printer:(fun s -> s) hold
+    (Facts.witness_label store ~pred:"authorized" ~args:[ "alice" ]);
+  assert_equal ~printer:(fun s -> s) miss
+    (Facts.witness_label store ~pred:"authorized" ~args:[ "bob" ]);
+  let rej = Facts.reject_with_witness store ~pred:"authorized" ~args:[ "bob" ] in
+  assert_equal ~printer:(fun s -> s)
+    "not proven: witness:missing:authorized(bob)" rej;
+  let out =
+    Facts.compile_query_with_witness ~name:"CardaLog-witness-miss" store
+      ~pred:"authorized" ~args:[ "bob" ]
+  in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure
+        (Printf.sprintf "witness reject: expected artifacts; diags=[%s]" diags)
+  | Some arts ->
+      assert_bool "witness reject: uplc non-empty"
+        (String.length arts.uplc_text > 0));
+  assert_bool "witness reject: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (* Accept path with witness-aware compiler still green. *)
+  let out_ok =
+    Facts.compile_query_with_witness ~name:"CardaLog-witness-ok" store
+      ~pred:"authorized" ~args:[ "alice" ]
+  in
+  assert_bool "witness accept artifacts"
+    (Option.is_some out_ok.artifacts
+    && not (Diagnostic.has_error out_ok.diagnostics))
+
 let suite =
   "cardalog"
   >::: [
@@ -132,6 +172,7 @@ let suite =
          "facts query miss → reject" >:: test_facts_query_miss_reject;
          "rule allowed(X) derive → accept" >:: test_rule_derive_allowed;
          "rule body miss → reject" >:: test_rule_miss_reject;
+         "witness label stable + reject compile" >:: test_witness_label_stable;
        ]
 
 let () = run_test_tt_main suite

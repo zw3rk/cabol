@@ -102,6 +102,31 @@ val with_redeemer : Ast.redeemer_tag -> Ast.program -> Ast.program
 (** Read [prog.redeemer] (metadata accessor). *)
 val program_redeemer : Ast.program -> Ast.redeemer_tag option
 
+(** Attach a filled (non-stub) [Spending.make] view for [tx_id] × [index].
+
+    Lower injects [own_ref_index] / [spending_is_stub] lets (C01 post-surface
+    host bridge; no Plutus Data decode). *)
+val with_spending_view_index :
+  tx_id:string -> index:int -> Ast.program -> Ast.program
+
+(** Redeemer [Int tag] + [Require (Eq (Var "redeemer_tag", Int tag))].
+    Residual [PEq] after metadata inject. *)
+val require_redeemer_tag_ast :
+  ?name:string ->
+  ?params:string list ->
+  tag:int ->
+  unit ->
+  Ast.program
+
+(** Filled spending view + [Require (Eq (Var "own_ref_index", Int index))]. *)
+val require_own_ref_index_ast :
+  ?name:string ->
+  ?params:string list ->
+  tx_id:string ->
+  index:int ->
+  unit ->
+  Ast.program
+
 (** Default-ish [Backend_config.t] for PasCard smoke runs. *)
 val default_config : unit -> Cabol_backend.Backend_config.t
 

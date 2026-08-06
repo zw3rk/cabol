@@ -60,6 +60,58 @@ let with_redeemer (tag : Ast.redeemer_tag) (prog : Ast.program) : Ast.program =
 let program_redeemer (prog : Ast.program) : Ast.redeemer_tag option =
   prog.redeemer
 
+(** Attach a filled (non-stub) spending view from fixture out-ref index.
+
+    [Spending.make] → [is_stub = false]. Metadata is injected at lower as
+    [own_ref_index] / [spending_is_stub] lets (see [Lower.inject_host_metadata]). *)
+let with_spending_view_index ~(tx_id : string) ~(index : int)
+    (prog : Ast.program) : Ast.program =
+  let own_ref =
+    Cabol_kernel.Spending.make_out_ref
+      (Cabol_kernel.Types.Tx_id.of_string tx_id)
+      ~index
+  in
+  let view = Cabol_kernel.Spending.make ~own_ref () in
+  { prog with spending_view = Some view }
+
+(** Fixture: redeemer [Int n] + [Require (Eq (Var "redeemer_tag", Int n))].
+
+    Lower injects [Let redeemer_tag = n]; residual [PEq] when compared. *)
+let require_redeemer_tag_ast ?(name = "PasCard-redeemer-req")
+    ?(params = [ "ctx" ]) ~(tag : int) () : Ast.program =
+  let body =
+    Ast.Require
+      (Ast.Eq (Ast.Var "redeemer_tag", Ast.Int tag), "bad redeemer tag")
+  in
+  ({
+     name;
+     params;
+     body;
+     purpose = Some Cabol_kernel.Script_context.Spending;
+     spending_view = None;
+     redeemer = Some (Ast.Int tag);
+   }
+    : Ast.program)
+
+(** Fixture: filled spending view at [index] + require [own_ref_index = index]. *)
+let require_own_ref_index_ast ?(name = "PasCard-own-ref")
+    ?(params = [ "ctx" ]) ~(tx_id : string) ~(index : int) () : Ast.program =
+  let body =
+    Ast.Require
+      (Ast.Eq (Ast.Var "own_ref_index", Ast.Int index), "bad own_ref index")
+  in
+  let prog : Ast.program =
+    {
+      name;
+      params;
+      body;
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      spending_view = None;
+      redeemer = None;
+    }
+  in
+  with_spending_view_index ~tx_id ~index prog
+
 (** Default-ish config for PasCard smoke (pretty O1, no optional emits). *)
 let default_config () : Backend_config.t =
   let c = Backend_config.default () in

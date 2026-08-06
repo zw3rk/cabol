@@ -116,6 +116,44 @@ let test_basic_ir_typed_dim_enum_ok _ =
       assert_bool "typed dim: uplc non-empty" (String.length arts.uplc_text > 0));
   assert_bool "typed dim: no Error" (not (Diagnostic.has_error out.diagnostics))
 
+(** A3: failed Require carries stable ABAS-REQUIRE host message. *)
+let test_basic_ir_require_fail_stable_message _ =
+  let p = Basic_ir.require_positive ~name:"AdaBasic-req-fail-msg" ~x:0 in
+  let expected = Basic_ir.require_fail_message "REQUIRE x > 0 failed" in
+  assert_equal ~printer:(fun s -> s) "ABAS-REQUIRE: REQUIRE x > 0 failed"
+    expected;
+  (match Basic_ir.fold_reject_message p with
+  | Error m -> assert_failure m
+  | Ok None -> assert_failure "expected Some reject message"
+  | Ok (Some msg) ->
+      assert_equal ~printer:(fun s -> s) expected msg);
+  (match Basic_ir.explain p with
+  | Error m -> assert_failure m
+  | Ok lines ->
+      let joined = String.concat "\n" lines in
+      let has =
+        List.exists
+          (fun line ->
+            String.equal line ("REQUIRE failed → " ^ expected)
+            ||
+            let len_e = String.length expected in
+            let len_l = String.length line in
+            let rec scan i =
+              if i + len_e > len_l then false
+              else if String.sub line i len_e = expected then true
+              else scan (i + 1)
+            in
+            scan 0)
+          lines
+      in
+      assert_bool ("explain must contain stable message; got:\n" ^ joined) has);
+  let out = Basic_ir.compile_program p in
+  (match out.artifacts with
+  | None -> assert_failure "A3 reject path must still produce artifacts"
+  | Some arts ->
+      assert_bool "A3 uplc non-empty" (String.length arts.uplc_text > 0));
+  assert_bool "A3 no compiler Error" (not (Diagnostic.has_error out.diagnostics))
+
 let suite =
   "adabasic"
   >::: [
@@ -126,6 +164,8 @@ let suite =
          "basic_types INT → Kernel.Lovelace" >:: test_basic_types_int_kernel;
          "basic_types Status ENUM table" >:: test_basic_types_enum_table;
          "basic_ir typed Dim INT+ENUM accept" >:: test_basic_ir_typed_dim_enum_ok;
+         "basic_ir REQUIRE fail stable ABAS-REQUIRE message"
+         >:: test_basic_ir_require_fail_stable_message;
        ]
 
 let () = run_test_tt_main suite

@@ -63,25 +63,24 @@ suite owns Data→host decode, not PasCard lower.
 - Compile path: host redeemer value folds into `Require*` / `Eq` like
   today’s constant ints; chain decode remains kernel/later.
 
-**Test sketch:** `Require (Eq (Var "redeemer_tag", Int 0), …)` only after
-a host let/param binds `redeemer_tag`; unbound residual `Eq` still errors.
+**Shipped (host bridge):** `Lower.inject_host_metadata` binds
+`redeemer_tag` from `program.redeemer` (`Int`/`Bool`/`Unit`→0;
+`Opaque` skipped). `require_redeemer_tag_ast` + residual `PEq` tests green.
+Full Plutus Data redeemer decode remains later.
 
 ### 3. Linking `Spending.view`
 
-| Today | Gap |
-|-------|-----|
-| `make_input` stamps `purpose = Some Spending` (from program field or default) | Purpose is metadata only — not in CPS body |
-| `default_spending_view` = `Spending.of_purpose Spending` (`is_stub = true`) | **Not attached** to program / lower / UPLC |
-| `Spending.make ~own_ref …` builds filled views (`is_stub = false`) | No FE API yet to thread view fields into params or prim loads |
+| Today | Status |
+|-------|--------|
+| `make_input` stamps `purpose = Some Spending` | ✅ metadata |
+| `default_spending_view` stub + `with_default_spending_view` | ✅ host attach |
+| `Spending.make` filled view + `with_spending_view_index` | ✅ |
+| Lower inject `own_ref_index` / `spending_is_stub` lets | ✅ host bridge |
+| Kernel Data→`spending_view` decode | later (out of scope) |
 
-**Next wiring (order of attack):**
-
-1. **Fixture attach** — tests construct `Spending.make` and assert
-   host-side fields (out-ref, optional datum hash) without compiling them.
-2. **Param/prim bridge** — optional compile helper that materializes view
-   scalars as program params or top-level lets (still no TSelect).
-3. **Decode slice (later)** — kernel Data→`spending_view` for real
-   ScriptInfo; FE only consumes the host view API.
+**Shipped (param/prim-style bridge without TSelect):**
+`Lower.inject_host_metadata` + `require_own_ref_index_ast` compile under
+`No_fields`. Residual `Eq (Var "own_ref_index", Int n)` → `PEq`.
 
 Do **not** lower `spending_view` records into residual product selects.
 Either host-fold decisions at lower time or pass flattened host values.

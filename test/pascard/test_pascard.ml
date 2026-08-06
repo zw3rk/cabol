@@ -942,6 +942,47 @@ let test_fixture_redeemer_unit _ =
       assert_artifacts_ok ~label:"fixture redeemer_unit compile"
         (Pascard.compile_program p)
 
+(** C01 post-surface: redeemer Int tag injected → Require Eq residual PEq. *)
+let test_require_redeemer_tag_residual _ =
+  let p = Pascard.require_redeemer_tag_ast ~tag:7 () in
+  assert_equal ~printer:redeemer_printer (Some (Pascard.Ast.Int 7))
+    (Pascard.program_redeemer p);
+  (match Pascard.Lower.to_cps p with
+  | Error m -> assert_failure ("redeemer Require to_cps: " ^ m)
+  | Ok cps -> (
+      (* Outer Let redeemer_tag = 7; body If (PEq …). *)
+      match cps.body with
+      | Cabol_cps.Cps_ast.TLet
+          ("redeemer_tag", TValue (VInt 7), TIf _) ->
+          ()
+      | Cabol_cps.Cps_ast.TLet ("redeemer_tag", TValue (VInt 7), _) -> ()
+      | _ ->
+          assert_failure
+            "expected Let redeemer_tag = 7 around If/body from redeemer inject"));
+  assert_artifacts_ok ~label:"require_redeemer_tag compile"
+    (Pascard.compile_program p)
+
+(** C01 post-surface: filled spending_view → own_ref_index Let + Require. *)
+let test_require_own_ref_index_bridge _ =
+  let p =
+    Pascard.require_own_ref_index_ast ~tx_id:"aabbcc" ~index:3 ()
+  in
+  (match Pascard.program_spending_view p with
+  | None -> assert_failure "expected spending_view"
+  | Some view ->
+      assert_bool "filled view not stub" (not view.is_stub);
+      assert_equal ~printer:string_of_int 3 view.own_ref.index);
+  (match Pascard.Lower.to_cps p with
+  | Error m -> assert_failure ("own_ref to_cps: " ^ m)
+  | Ok cps -> (
+      match cps.body with
+      | Cabol_cps.Cps_ast.TLet ("own_ref_index", TValue (VInt 3), _) -> ()
+      | _ ->
+          assert_failure
+            "expected outer Let own_ref_index = 3 from spending_view bridge"));
+  assert_artifacts_ok ~label:"require_own_ref_index compile"
+    (Pascard.compile_program p)
+
 (* -------------------------------------------------------------------------- *)
 (* Surface let <id> = <int> → Ast.Let                                         *)
 (* -------------------------------------------------------------------------- *)
@@ -1215,6 +1256,10 @@ let suite =
          >:: test_with_redeemer_helper;
          "fixture redeemer_unit.pascard parse+compile"
          >:: test_fixture_redeemer_unit;
+         "require redeemer_tag residual PEq + compile"
+         >:: test_require_redeemer_tag_residual;
+         "spending_view own_ref_index bridge + compile"
+         >:: test_require_own_ref_index_bridge;
          "parse let <id> = <int> accept" >:: test_parse_let_int_accept;
          "parse let then require Seq" >:: test_parse_let_then_require_seq;
          "parse require-eq <id> <int> residual PEq"
