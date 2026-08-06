@@ -2,13 +2,11 @@
   "id": "bank-07-no-mint-no-problem",
   "result": "Valid",
   "cabol": "test/contracts/bank_07_no_mint_no_problem_token_escape_defect.cabol",
-  "cabolHash": "62b2cd797d8c1d6dd54f4d1ca8ed2e327514b9a135a88fb43025cf7a206fbfc5",
-  "wallClockSeconds": 146.0,
-  "logDigest": "db6c1d3ebf2e4d70f115d36d9e4cc27e52aaad24bea1ab74d211eac368a82111",
-  "digest": "db6c1d3ebf2e4d70f115d36d9e4cc27e52aaad24bea1ab74d211eac368a82111",
-  "recordedAt": "2026-08-05T06:45:30Z",
-  "note": "product Theorems Valid evidence retained. NOT product-closed: model-leaf Lift rebuild is Isolation-A theater (detector (f)); needs H(ctx)\u2192Success(Product(pin(ctx)))\u2192Success(Product(ctx)). Prior wallClockSeconds=146.0.",
-  "formalMethodsOnly": true,
-  "productClosedClaim": false,
-  "universalLift": false
+  "cabolHash": "6f95edd3114a8a38618f94f66a720856197a630b95606a2317641583e64d129e",
+  "wallClockSeconds": 200.0,
+  "logDigest": "a845635c978b56e60b3a20343fabdcdaa2c9afd3af696902d81a81bcd0eaa794",
+  "digest": "a845635c978b56e60b3a20343fabdcdaa2c9afd3af696902d81a81bcd0eaa794",
+  "recordedAt": "2026-08-06T05:23:22Z",
+  "note": "OCCURS-2 hybrid residual + conservation/non-neg. Theorems Valid. bank07_pinned_to_original. formalMethodsOnly.",
+  "formalMethodsOnly": true
 }

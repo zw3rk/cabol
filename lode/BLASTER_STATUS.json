@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-08-06T05:12:57Z",
+  "generatedAt": "2026-08-06T05:24:33Z",
   "corpusSize": 24,
-  "productClosedCount": 20,
+  "productClosedCount": 22,
   "fixtures": [
     {
       "id": "ctf-01-sell-nft",
@@ -313,42 +313,38 @@
     {
       "id": "bank-07-no-mint-no-problem",
       "cabol": "test/contracts/bank_07_no_mint_no_problem_token_escape_defect.cabol",
-      "cabolHash": "62b2cd797d8c1d6dd54f4d1ca8ed2e327514b9a135a88fb43025cf7a206fbfc5",
+      "cabolHash": "6f95edd3114a8a38618f94f66a720856197a630b95606a2317641583e64d129e",
       "productPath": "refinement",
-      "fidelity": "narrow",
+      "fidelity": "lifted",
       "result": "Valid",
-      "productClosed": false,
-      "status": "pattern-closed",
-      "universalLift": false,
+      "productClosed": true,
+      "status": "product-closed",
+      "universalLift": true,
       "vacuousModel": false,
       "pureAcceptResidual": false,
-      "procedureRejectCount": 8,
-      "pinHash": "aaa9afe706a00cfdaaaa4950f454c38813fdc11abb83d583147be2341210a19e",
-      "wallClockSeconds": 146.0,
-      "evidenceDigest": "db6c1d3ebf2e4d70f115d36d9e4cc27e52aaad24bea1ab74d211eac368a82111",
-      "openReasons": [
-        "no universal_lift (anti-fake-close)"
-      ]
+      "procedureRejectCount": 6,
+      "pinHash": "a6ed9a13a276e747d36264df476d62a2277d0a71956a44a14148b59917157d8a",
+      "wallClockSeconds": 200.0,
+      "evidenceDigest": "a845635c978b56e60b3a20343fabdcdaa2c9afd3af696902d81a81bcd0eaa794",
+      "openReasons": []
     },
     {
       "id": "bank-08-self-collision",
       "cabol": "test/contracts/bank_08_self_collision_token_escape_defect.cabol",
-      "cabolHash": "c1a0cf8fc312787c4f24ba26e957437512b82ffb779e4518872244810b78faa5",
+      "cabolHash": "fdf64688de3ced5a4e1179bac3d2e444b0013dd4b5d9f2eb99af15307e3975ff",
       "productPath": "refinement",
-      "fidelity": "narrow",
+      "fidelity": "lifted",
       "result": "Valid",
-      "productClosed": false,
-      "status": "pattern-closed",
-      "universalLift": false,
+      "productClosed": true,
+      "status": "product-closed",
+      "universalLift": true,
       "vacuousModel": false,
       "pureAcceptResidual": false,
-      "procedureRejectCount": 8,
-      "pinHash": "ce6255a6d6456a6068620e126241036d58f58d2f8124657292cfa8811fb84c20",
-      "wallClockSeconds": 297.0,
-      "evidenceDigest": "8e5774e6337c2a38675213f33a63a4fed0f482b8b1e719275277e3d06a076795",
-      "openReasons": [
-        "no universal_lift (anti-fake-close)"
-      ]
+      "procedureRejectCount": 6,
+      "pinHash": "a9e64be765adef26879cf2b4c055697a70085d7a97205916f8d91f1fbf657199",
+      "wallClockSeconds": 300.0,
+      "evidenceDigest": "6e0fa11b8406af122d5c67e660ac6d5ca13ac8ab7805c61da192b50775553e77",
+      "openReasons": []
     },
     {
       "id": "bank-09-twin-bank",
@@ -373,21 +369,22 @@
     {
       "id": "bank-10-transfer",
       "cabol": "test/contracts/bank_10_transfer_negative_second_output_defect.cabol",
-      "cabolHash": "662bd291c3e61a62d56508fa2a64df52481544a13279d9d352dfc343b4efb6fb",
+      "cabolHash": "a0199e8b7d7bd03dd96094a56280caf8fa81e9c2e368582470609902341d5ba0",
       "productPath": "refinement",
       "fidelity": "narrow",
-      "result": "Valid",
+      "result": "stale",
       "productClosed": false,
       "status": "pattern-closed",
       "universalLift": false,
       "vacuousModel": false,
       "pureAcceptResidual": false,
-      "procedureRejectCount": 7,
+      "procedureRejectCount": 5,
       "pinHash": "dd0ba0c4b0f309b6d35137ec2017dcada9c22bb23b49fa03d567a081e1dbc1bd",
       "wallClockSeconds": 90.0,
       "evidenceDigest": "a5f23b907cdb1c72d5470507a502a8b870497fefc0eeac8d844ef927c789382b",
       "openReasons": [
-        "no universal_lift (anti-fake-close)"
+        "no universal_lift (anti-fake-close)",
+        "result=stale"
       ]
     },
     {
