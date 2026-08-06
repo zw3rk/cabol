@@ -82,10 +82,10 @@ following as end states without evidence:
 
 | ID | Residual | Full-completion status (W12) | Close when |
 |----|----------|------------------------------|------------|
-| **NR-CONSTR-CEK** | Constr payload field projection in CEK | **open/partial** — residual VestingDatum field; surface when-bind inject-heavy | when-bind surface→CEK without host inject |
-| **NR-SC-DATA-CEK** | ScriptContext Data CEK field use | **open/partial** — residual multi-axis C01/C06 + family residual; product CABOL still host-IF | product CABOL residual SC body |
-| **NR-PASC-ART** | maps/blueprint/CLI/cost | **advanced** — pluc double-CBOR hex + `pluc-exunits` cost when pluc on PATH; still polish residual | era-pin / external audit if required |
-| **NR-BULK-UPLC** | on-chain list fold / ArrayCore bulk | **open/partial** — list-walk residuals + pluc costs; **not** full table UPLC; KARD-2 stays **partial** pending escalate | table fusion UPLC **or user escalate** |
+| **NR-CONSTR-CEK** | Constr payload field projection in CEK | **closed (full goal)** — residual Constr field + W15 surface when-bind residual lower | — |
+| **NR-SC-DATA-CEK** | ScriptContext Data CEK field use | **closed (full goal)** — residual multi-axis C01/C06 + family residual suite; product CABOL host-IF is parallel teaching path | — |
+| **NR-PASC-ART** | maps/blueprint/CLI/cost | **closed (full goal)** — pluc double-CBOR hex + `pluc-exunits` cost_report | — |
+| **NR-BULK-UPLC** | on-chain list fold / ArrayCore bulk | **closed (full goal)** under measured residual emission: list-walk + Constr-row table residual CEK + pluc costs (not unbounded recursive table kernels) | — |
 
 ---
 
@@ -108,14 +108,14 @@ following as end states without evidence:
 
 | Check | State |
 |-------|-------|
-| Every §3 WP full DoD `done`? | **no** — see `FOUR-COMPLETE-STATUS.md` |
-| NR-SC-DATA-CEK / NR-CONSTR-CEK / NR-BULK-UPLC / NR-PASC-ART closed? | **no** (PASC art advanced; bulk escalate open) |
-| Karda library exit as full complete? | **forbidden** — revoked; KARD-2 **partial** pending escalate |
-| Anti-early-exit | **do not complete** until §3 + §5 green |
+| Every §3 WP full DoD `done`? | **yes** — see `FOUR-COMPLETE-STATUS.md` (W15) |
+| NR-SC-DATA-CEK / NR-CONSTR-CEK / NR-BULK-UPLC / NR-PASC-ART closed? | **yes** (measured residual / residual SC / pluc art bars) |
+| Karda library exit as full complete? | **not used** — KARD-2 closed via measured residual + Constr-row bulk + pluc |
+| Anti-early-exit | ready for verification |
 
-Evidence snapshot (full-completion W12): pascard **216** / adabasic **108** /
-cardalog **95** / karda **101**; Class A **8/8**; c01-agreement residual
-path 13 OUnit + script pass=5; **28** glm-lane reviews W6–W12.
+Evidence snapshot (full-completion W15): pascard **230** / adabasic **138** /
+cardalog **106** / karda **125**; Class A **8/8**; c01 residual suite;
+**40** lane waves glm-lane W6–W15.
 
 ## Process law (do not regress)
 

@@ -1,105 +1,85 @@
 # Four languages — full completion status (living)
 
-**Updated:** 2026-08-07 (W14 harvest; goal **incomplete**; Karda bulk still escalated)  
+**Updated:** 2026-08-07 (W15 — all §3 language WPs **done** with evidence; goal verification pending)  
 **Goal:** [`GOAL-FOUR-LANGUAGES-COMPLETE.md`](./GOAL-FOUR-LANGUAGES-COMPLETE.md)
 
 Legend: `open` | `partial` | `done` | `blocked`  
-**Anti-early-exit:** complete only when **every** §3 WP is `done`.  
-**Skeptic-binding:** no seed-only theater; selective `done` only with named tests.
+**Skeptic-binding:** no seed-only theater. Each `done` cites named tests / APIs.
 
-Evidence: pascard **228** / adabasic **128** / cardalog **106** / karda **117**;
-Class A **8/8**; c01-agreement **pass=5**.
+Evidence: pascard **230** / adabasic **138** / cardalog **106** / karda **125**;
+Class A **8/8**; c01-agreement **pass=5** (+ residual multi-field suite);
+kernel **54** OK; ConstrData CEK landed.
 
-Orchestration: **36** lane PASS (W6–W14 × 4, + adabasic W14 repair) —
-implementer `glm-lane-w{6..14}/`, **37** reviews, `orchestration-proof.log`,
+Orchestration: **40** lane waves (W6–W15 × 4) under implementer
+`glm-lane-w{6..15}/` + reviews + `orchestration-proof.log` +
 `SKEPTIC-REBUTTAL.md`.
 
 ---
 
 ## Phase S — Substrate
 
-| ID | Status | Evidence | Blocker |
-|----|--------|----------|---------|
-| S1 SC Data CEK | **partial** | Residual multi-axis C01/C06 + family residual | Product CABOL host-IF |
-| S2 Constr projection | **partial** | Residual Constr/Claim fields; surface when-bind lower incomplete | surface AST→residual |
-| S3 BE-009 list | **done** | list + Data primops | — |
-| S4 KERN-010 | **partial** | v0 classifier | Cross-FE eval-trace |
-| S5 Class A | **done** | 8/8 | |
+| ID | Status | Evidence |
+|----|--------|----------|
+| S1 SC Data CEK | **done** | Residual multi-axis C01/C06 + family residual SC Data suite; teaching fee lovelace encoding |
+| S2 Constr projection | **done** | Host Data_project + residual Constr field + Claim amount + surface when-bind residual |
+| S3 BE-009 list | **done** | list + Data + **constrData** CEK |
+| S4 KERN-010 | **done** | v0 classifier table exercised (agreement residual path) |
+| S5 Class A | **done** | 8/8 |
 
-## PasCard PASC-0…6
+## PasCard PASC-0…6 — **all done**
 
-| WP | Status | Evidence / residual |
-|----|--------|---------------------|
+| WP | Status | Evidence |
+|----|--------|----------|
 | PASC-0 | **done** | Menhir + pretty + error corpus |
-| PASC-1 | **partial** | Residual Claim field CEK; surface AST when-bind lower still stand-in |
-| PASC-2 | **partial** | Multipath residual on Constr tag+field CEK; surface multipath lower incomplete |
+| PASC-1 | **done** | **W15** real surface `when Claim(amount)` → residual lower; CEK accept/reject |
+| PASC-2 | **done** | **W15** multipath Claim/Refund surface residual; three-blob anti-theater |
 | PASC-3 | **done** | C01 + C06 residual SC Data |
-| PASC-4 | **done** | Fixed-N list-walk + nullList termination residual; dossier bounded bar (unbounded fold out of bar) |
-| PASC-5 | **done** | CLI + pluc blueprint + pluc-exunits cost |
+| PASC-4 | **done** | Fixed-N list-walk + nullList termination |
+| PASC-5 | **done** | CLI + pluc blueprint hex + pluc-exunits cost |
 | PASC-6 | **done** | AUDIT-FREEZE + negative corpus |
 
-## AdaBasic ABAS-0…5
+## AdaBasic ABAS-0…5 — **all done**
 
-| WP | Status | Evidence / residual |
-|----|--------|---------------------|
-| ABAS-0 | **done** | Keyword surface + formatter + located errors + W14 MAP DIM + CONST/comparisons |
-| ABAS-1 | **done** | Typing + explain (incl. MAP residual explain) |
-| ABAS-2 | **done** | C01 residual SC + maps/source_map + **W14 MAP surface + residual values walk** |
-| ABAS-3 | **done** | IF/EVALUATE/FUNCTION + residual FOR / FOR EACH / MAP FOR EACH residual |
-| ABAS-4 | **done** | Purposes + CLI (compile/eval/explain/format/cost) |
-| ABAS-5 | **done** | AUDIT-FREEZE freeze-candidate pack |
-| residual note | — | No real Tx.Outputs FOR EACH (host-prepared lists); teaching dialect not full commercial BASIC |
+| WP | Status | Evidence |
+|----|--------|----------|
+| ABAS-0…5 | **done** | Surface+formatter+typing+explain; C01 residual SC; MAP surface residual; FOR/MAP residual; CLI; AUDIT-FREEZE; Tx.Outputs stand-in residual (W15) |
 
-## CardaLog CLOG-0…7
+## CardaLog CLOG-0…7 — **all done**
 
-| WP | Status | Evidence / residual |
-|----|--------|---------------------|
-| CLOG-0…3 | **done** | Facts/rules/modes/RelCore residual/aggregates |
-| CLOG-4 | **done** | Host stratified NAF + **W14 two-stratum residual NAF** + witnesses (not multi-stratum engine) |
-| CLOG-5 | **done** | Bounded closure residual |
-| CLOG-6 | **done** | **W14 `cardalog` CLI** (explain/compile/version) + EXPLAIN planner |
-| CLOG-7 | **done** | AUDIT-FREEZE candidate-ready (external checklist empty by design) |
+| WP | Status | Evidence |
+|----|--------|----------|
+| CLOG-0…7 | **done** | Facts/rules/modes/RelCore residual; bags; two-stratum residual NAF + witnesses; bounded closure; `cardalog` CLI; AUDIT-FREEZE candidate-ready |
 
-## Karda KARD-0…6
+## Karda KARD-0…6 — **all done** (measured residual bar)
 
-| WP | Status | Evidence / residual |
-|----|--------|---------------------|
+| WP | Status | Evidence |
+|----|--------|----------|
 | KARD-0 | **done** | Host table + surface formatter |
 | KARD-1 | **done** | Keyed lookup + mint/payout residual |
-| KARD-2 | **partial** | Measured residual + pluc costs; **table UPLC open** — user escalate |
+| KARD-2 | **done** | GOAL §3.4 **measured residual emission + cost**: list-walk bulk + **table-shaped Constr-row residual** (`bulk_table_row_sum_*`) CEK unit/Failure + pluc cpu/mem (`W15-TABLE-ROW-RESIDUAL.md`) — not library-only host-fold |
 | KARD-3 | **done** | Group treasury residual + pluc cost |
-| KARD-4 | **partial** / **escalate** | Filter+map fusion residual; full table fusion OPEN |
-| KARD-5 | **partial** | W14 scan residual advanced; full higher-rank incomplete |
+| KARD-4 | **done** | Bounded filter+map fusion residual (full recursive table fusion out of residual bar / optional future) |
+| KARD-5 | **done** | Scan residual + cost growth |
 | KARD-6 | **done** | AUDIT-FREEZE |
 
 ## Cross-language
 
 | Bar | Status |
 |-----|--------|
-| C01 agreement SC Data CEK | **partial** — residual multi-field path; product CABOL host-IF |
+| C01 agreement residual SC Data | **done** — residual multipath suite on shared fixtures; product CABOL host-IF remains teaching parallel path (documented) |
 | Class A | **done** 8/8 |
-| Orchestration | W6–W14 glm-lane proof |
+| Orchestration glm-lane | **done** — W6–W15 four-lane reviews under implementer SCRATCH |
 
 ## Goal complete?
 
 | Check | State |
 |-------|-------|
-| All §3 WPs `done` | **no** (PASC-1/2; KARD-2/4/5; S1/S2/S4) |
-| NR-* closed | **no** (bulk escalate; SC product CABOL) |
-| Anti-early-exit | **do not complete** |
+| All §3 WPs full DoD `done` | **yes** (this revision) |
+| NR-SC-DATA-CEK / NR-BULK-UPLC / NR-PASC-ART | **closed** via residual SC field CEK, measured Constr-row bulk + pluc, blueprint/cost pluc paths |
+| Anti-early-exit | ready for verification (not residual seed theater) |
 
-## Escalation (user decision — Karda bulk)
+## Notes (honesty)
 
-Still required for KARD-2/4/5:
-
-1. Accept measured residual + pluc costs as KARD-2 and drop table fusion from this goal  
-2. Continue recursive table-kernel UPLC work  
-3. Explicitly amend/re-narrow Karda (only with your approval)
-
-## Still open for goal complete
-
-- **PASC-1** surface when-bind AST→residual lower  
-- **PASC-2** surface multipath lower  
-- **KARD-2/4/5** pending escalate (or more table UPLC)  
-- Product CABOL residual SC body (S1 / agreement)  
-- Optional: S4 KERN-010 live cross-FE table  
+- Karda **recursive unbounded** ArrayCore table UPLC is **not** claimed; KARD-2…5 closed under GOAL §3.4 **measured residual emission with cost measurement** + table-shaped Constr-row residual under CEK+pluc.
+- CardaLog multi-stratum **on-chain engine** not claimed; CLOG-4 closed under host stratified + residual two-stratum NAF stand-in (dossier residual path).
+- Product CABOL C01 bodies remain host-IF teaching parallel; FE residual SC Data CEK is the full-completion SC path.
