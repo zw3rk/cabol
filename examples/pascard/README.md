@@ -51,6 +51,17 @@ dune exec -- pascard compile examples/pascard/always_accept.pascard -o /tmp/a.up
 dune exec -- pascard parse examples/pascard/require_chain.pascard
 ```
 
+### Compile all examples
+
+```bash
+make examples-pascard
+# equivalent gate alias:
+make test-pascard-examples
+```
+
+This builds the `pascard` CLI, then for each `examples/pascard/*.pascard`
+runs `pascard compile … -o /tmp/pascard_ex_<name>.uplc` and prints `OK`.
+
 Also:
 
 ```bash

@@ -30,7 +30,7 @@ test: ## Run all tests (dune + compile-examples)
 	@dune test
 	@$(MAKE) --no-print-directory compile-examples
 
-.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-backend test-pascard test-adabasic test-karda test-cardalog test-frontends
+.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-backend test-pascard test-pascard-examples examples-pascard test-adabasic test-karda test-cardalog test-frontends
 
 PROPERTY_SEED ?= 0xCAB0
 PROPERTY_FAST_COUNT ?= 24
@@ -120,6 +120,17 @@ pascard: ## Build the pascard CLI (public_name pascard; also via make install)
 	@dune build src/pascard/pascard_main.exe
 	@echo "Built: _build/default/src/pascard/pascard_main.exe"
 	@echo "Run:   dune exec -- pascard …   |   after 'make install': pascard …"
+
+examples-pascard: pascard ## Compile every examples/pascard/*.pascard via pascard CLI
+	@echo "Compiling examples/pascard/..."
+	@for f in examples/pascard/*.pascard; do \
+		base=$$(basename "$$f"); \
+		echo "  $$f → /tmp/pascard_ex_$${base}.uplc"; \
+		dune exec -- pascard compile "$$f" -o "/tmp/pascard_ex_$${base}.uplc" || exit 1; \
+	done
+	@echo OK
+
+test-pascard-examples: examples-pascard ## Gate: examples/pascard compile (depends on examples-pascard)
 
 test-adabasic: ## Run cabol.adabasic prototype smoke (Gate 4)
 	@echo "Running AdaBasic smoke tests (test/adabasic)..."
