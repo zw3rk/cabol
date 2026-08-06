@@ -1,0 +1,4 @@
+# Minimal reject surface fixture
+program RejectFixture
+params ctx
+reject pascard-reject

@@ -1,5 +1,6 @@
-(** PasCard facade — host IR, lower, and smoke vertical path. *)
+(** PasCard facade — host IR, lower, parse, and smoke vertical path. *)
 
 module Ast = Ast
 module Lower = Lower
+module Parse = Parse
 include Smoke

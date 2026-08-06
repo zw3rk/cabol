@@ -4,6 +4,7 @@ type expr =
   | Unit
   | Bool of bool
   | Int of int
+  | Var of string
   | Eq of expr * expr
   | Lt of expr * expr
   | Le of expr * expr
@@ -13,6 +14,7 @@ type stmt =
   | Reject of string
   | If of expr * stmt * stmt
   | Seq of stmt * stmt
+  | Let of string * expr * stmt
   | Require of expr * string
   | RequireLovelaceLeq of { need : int; have : int; message : string }
   | RequireValueLeq of {

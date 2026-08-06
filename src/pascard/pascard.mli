@@ -1,8 +1,9 @@
 (** PasCard frontend package — product track (Wave 4 Gate 3 / C01).
 
-    Vertical path: minimal host AST → [Lower.to_cps] ([Cps_builder], no
-    [TSelect]) → [Compile.compile_from_cps] under [No_fields]. Also keeps
-    the C00 [compile_smoke] fixture. No surface syntax, no field selection. *)
+    Vertical path: line-oriented surface (optional) / host AST →
+    [Lower.to_cps] ([Cps_builder], no [TSelect]) → [Compile.compile_from_cps]
+    under [No_fields]. Also keeps the C00 [compile_smoke] fixture.
+    No field selection. *)
 
 (** Language id stamped into [Backend_input] / [Backend_config]. *)
 val language_id : string
@@ -17,6 +18,7 @@ module Ast : sig
     | Unit
     | Bool of bool
     | Int of int
+    | Var of string
     | Eq of expr * expr
     | Lt of expr * expr
     | Le of expr * expr
@@ -26,6 +28,7 @@ module Ast : sig
     | Reject of string
     | If of expr * stmt * stmt
     | Seq of stmt * stmt
+    | Let of string * expr * stmt
     | Require of expr * string
     | RequireLovelaceLeq of { need : int; have : int; message : string }
     | RequireValueLeq of {
@@ -47,6 +50,13 @@ end
 
 module Lower : sig
   val to_cps : Ast.program -> (Cabol_cps.Cps_ast.program, string) result
+end
+
+(** {1 Line-oriented surface (C01 step 5)} *)
+
+module Parse : sig
+  val of_string : string -> (Ast.program, string) result
+  val of_file : string -> (Ast.program, string) result
 end
 
 (** {1 Smoke / compile helpers} *)
@@ -148,6 +158,10 @@ val value_leq_fail :
   unit ->
   Ast.program
 
+(** C01 step 4: [Let ("x", Var "ctx", Accept)] with [params=["ctx"]]. *)
+val param_ctx_mentioned_ast :
+  ?name:string -> ?params:string list -> unit -> Ast.program
+
 (** Compile a host [Ast.program] (lower → [compile_from_cps]).
 
     Lower failure yields [artifacts = None] + [PC-LOWER] Error diagnostic.
@@ -159,4 +173,13 @@ val compile_program :
   ?config:Cabol_backend.Backend_config.t ->
   ?purpose:Cabol_kernel.Script_context.purpose option ->
   Ast.program ->
+  Cabol_backend.Compile.compile_outcome
+
+(** Parse line-oriented source then [compile_program].
+
+    Parse failure → [artifacts = None] + [PC-PARSE] Error diagnostic. *)
+val compile_source :
+  ?config:Cabol_backend.Backend_config.t ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  string ->
   Cabol_backend.Compile.compile_outcome

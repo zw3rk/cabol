@@ -1,7 +1,8 @@
-(** PasCard vertical smoke: hand CPS / host AST → [Compile.compile_from_cps].
+(** PasCard vertical smoke: hand CPS / host AST / line surface →
+    [Compile.compile_from_cps].
 
-    Gate 3: prove the product track can produce UPLC without the CABOL
-    surface frontend. No parser, no field access, no C01 semantics. *)
+    Gate 3 + C01 steps 1–5: product track produces UPLC without the CABOL
+    surface frontend. Line-oriented [Parse] only; no field access. *)
 
 open Cabol_backend
 
@@ -194,6 +195,16 @@ let value_leq_fail ?(name = "PasCard-value-leq-fail") ?(params = [ "ctx" ])
           Ast.Accept );
   }
 
+(** C01 step 4: mention program param [ctx] via opaque [Var] under [Let]
+    (no [TSelect]; binds then accept). *)
+let param_ctx_mentioned_ast ?(name = "PasCard-param-ctx")
+    ?(params = [ "ctx" ]) () : Ast.program =
+  {
+    name;
+    params;
+    body = Ast.Let ("x", Ast.Var "ctx", Ast.Accept);
+  }
+
 (** Compile a host [Ast.program]: lower via [Lower.to_cps], then
     [Compile.compile_from_cps] under [No_fields].
 
@@ -216,3 +227,21 @@ let compile_program ?config ?purpose (prog : Ast.program) :
   | Ok cps ->
       let input = make_input ?purpose cps in
       Compile.compile_from_cps config input
+
+(** C01 step 5: parse line-oriented source, then [compile_program].
+
+    Parse failure → [artifacts = None] + [PC-PARSE] Error diagnostic. *)
+let compile_source ?config ?purpose (src : string) :
+    Compile.compile_outcome =
+  match Parse.of_string src with
+  | Error msg ->
+      {
+        artifacts = None;
+        diagnostics =
+          [
+            Diagnostic.error ~code:"PC-PARSE" ~message:msg
+              ~language_id ~origin:Diagnostic.Parser ();
+          ];
+      }
+  | Ok prog -> compile_program ?config ?purpose prog
+

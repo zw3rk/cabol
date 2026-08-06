@@ -4,7 +4,8 @@
 `lower.ml` (not the original `hand_ast.ml` sketch name). Gate 3 deepen
 ships `Accept` / `Reject` / `If` / `Seq` / `Require` / `RequireLovelaceLeq`
 / `RequireValueLeq` with `Eq`/`Lt`/`Le` expr host-fold, smoke fixtures, and
-`make test-pascard` coverage. This document still carries the longer
+`make test-pascard` coverage. C01 steps 4–5 add opaque `Var`/`Let` and a
+minimal line-oriented `Parse` surface. This document still carries the longer
 PasCore-oriented design notes below; treat §2–5 as historical target sketch
 where they diverge from the committed AST.
 
@@ -15,7 +16,9 @@ where they diverge from the committed AST.
 | `Accept` | `THalt unit` |
 | `Reject msg` | `TError msg` |
 | `If (c,t,e)` | `TIf` via `Cps_builder` (condition host-folded first) |
-| `Eq`/`Lt`/`Le` (expr) | **host-fold** constant `Int`/`Bool` → `Bool`; non-constant → lower `Error` |
+| `Var x` | `TVar x` if `x` ∈ params ∪ Let-bound; else lower `Error` unbound |
+| `Let (x,e,body)` | `TLet (x, lower e, lower body)` with `x` bound in body |
+| `Eq`/`Lt`/`Le` (expr) | **host-fold** constant `Int`/`Bool` → `Bool`; residual `Var`/non-constant → lower `Error` |
 | `Require (e,msg)` | fold `e`, then desugar → `If` (Bool/Int≠0) or `Reject "require unit"`; standalone success = `Accept` |
 | `RequireLovelaceLeq {need;have;message}` | **host-time** `Value.leq` on `Types.Lovelace` fixtures → `Accept` or `Reject` (no residual Value in CPS) |
 | `RequireValueLeq {need_lovelace;have_lovelace;need_assets;have_assets;message}` | **host-time** multi-asset `Value` (`of_lovelace` + `singleton` + `add` + `leq`) |
@@ -24,7 +27,16 @@ where they diverge from the committed AST.
 Fixtures: `require_true_then_accept`, `require_false_rejects`,
 `lovelace_leq_ok` (5≤10), `lovelace_leq_fail` (10≰5),
 `require_eq_ok` / `require_eq_fail` / `require_lt_ok`,
-`value_leq_ok` / `value_leq_fail` (multi-asset).
+`value_leq_ok` / `value_leq_fail` (multi-asset),
+`param_ctx_mentioned_ast` (`Let ("x", Var "ctx", Accept)`).
+
+**Surface (C01 step 5):** `src/pascard/parse.ml` — line-oriented,
+case-insensitive keywords, `#` comments. `program Name` / optional
+`params …` (default `ctx`) / one body line (`accept`, `reject …`,
+`require-eq`/`require-lt`, `require-true`/`require-false`,
+`if-true-accept`, `lovelace-leq`). Golden files under
+`test/pascard/fixtures/`. Entry: `Parse.of_string` / `of_file`,
+`compile_source`.
 
 ---
 

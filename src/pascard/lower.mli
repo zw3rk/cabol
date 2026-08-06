@@ -9,8 +9,13 @@
     - [Accept] → [THalt] unit
     - [Reject msg] → [TError msg]
     - [If (c, t, e)] → [TIf] with lowered condition and branches
+    - [Var x] → [TVar x] if [x] is a program param or [Let]-bound name;
+      else [Error] unbound
+    - [Let (x, e, body)] → [TLet (x, lower e, lower body)] with [x] bound
+      in [body]
     - [Eq]/[Lt]/[Le] in [expr]: host-fold when both sides are constant
-      [Int]/[Bool] (after recursive fold); otherwise [Error]
+      [Int]/[Bool] (after recursive fold); residual [Var] or mixed forms
+      → [Error] (no comparison prims at Gate 3)
     - [Require (e, msg)] (alone) → fold [e], then desugar to [If]/[Reject]
       with success = [Accept]
       ([Unit] → [Reject "require unit"]; [Int n] truthy iff [n <> 0])
@@ -23,9 +28,9 @@
        {- [Require*] left: success continues as [b], failure rejects}
        {- [Accept] left: ignore [b], emit accept}
        {- [Reject m] left: ignore [b], emit reject}
-       {- [If]/[Seq] left: [Error] for now}}
+       {- [If]/[Seq]/[Let] left: [Error] for now}}
 
-    Returns [Error] for empty program name, non-constant comparisons, or
-    unsupported [Seq] left. *)
+    Returns [Error] for empty program name, unbound [Var], non-constant
+    comparisons, or unsupported [Seq] left. *)
 
 val to_cps : Ast.program -> (Cabol_cps.Cps_ast.program, string) result

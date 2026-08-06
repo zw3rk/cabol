@@ -6,12 +6,17 @@
 
     [Seq] currently only chains [Require] / [RequireLovelaceLeq] /
     [RequireValueLeq] (or terminals [Accept]/[Reject]) on the left; see
-    [Lower]. *)
+    [Lower].
+
+    [Var] / [Let] (C01 step 4): opaque param/local names only — no field
+    select. Comparisons involving residual [Var] still fail host-fold. *)
 
 type expr =
   | Unit
   | Bool of bool
   | Int of int
+  | Var of string
+  (** Opaque name: program param or [Let]-bound; lowers to [TVar]. *)
   | Eq of expr * expr
   (** Host-fold when both sides fold to constant [Int] or [Bool]; else
       lower error (Gate 3: no residual comparison prims). *)
@@ -25,6 +30,8 @@ type stmt =
   | Reject of string
   | If of expr * stmt * stmt
   | Seq of stmt * stmt
+  | Let of string * expr * stmt
+  (** [Let (x, e, body)] — bind [x] to [e], then [body]. *)
   | Require of expr * string
   (** If [expr] folds to [Bool true] (or [Int] ≠ 0), continue as unit
       success for [Seq]; if false/0, [Reject] with [message]. [Unit] expr

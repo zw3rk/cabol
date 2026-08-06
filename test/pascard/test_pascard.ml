@@ -392,6 +392,143 @@ let test_lower_value_leq_fail_shape _ =
           assert_failure
             "lower value leq fail: expected host-folded TError message")
 
+(* -------------------------------------------------------------------------- *)
+(* C01 step 4: param / opaque Var + Let                                        *)
+(* -------------------------------------------------------------------------- *)
+
+let test_param_ctx_mentioned_compile _ =
+  let out = Pascard.compile_program (Pascard.param_ctx_mentioned_ast ()) in
+  assert_artifacts_ok ~label:"param_ctx_mentioned_ast" out
+
+let test_lower_param_ctx_shape _ =
+  match Pascard.Lower.to_cps (Pascard.param_ctx_mentioned_ast ()) with
+  | Error msg -> assert_failure ("lower param_ctx: " ^ msg)
+  | Ok cps -> (
+      assert_equal ~msg:"params include ctx" [ "ctx" ] cps.params;
+      match cps.body with
+      | Cabol_cps.Cps_ast.TLet
+          ("x", TVar "ctx", THalt (TValue VUnit)) ->
+          ()
+      | _ ->
+          assert_failure
+            "lower param_ctx: expected TLet (x, TVar ctx, THalt unit)")
+
+let test_lower_unbound_var_errors _ =
+  let prog : Pascard.Ast.program =
+    {
+      name = "PasCard-unbound";
+      params = [ "ctx" ];
+      body = Pascard.Ast.Let ("x", Pascard.Ast.Var "nope", Pascard.Ast.Accept);
+    }
+  in
+  match Pascard.Lower.to_cps prog with
+  | Error msg ->
+      assert_bool "unbound error mentions unbound" (contains_substr msg "unbound")
+  | Ok _ -> assert_failure "expected Error for unbound Var"
+
+let test_lower_eq_with_var_errors _ =
+  let prog : Pascard.Ast.program =
+    {
+      name = "PasCard-eq-var";
+      params = [ "ctx" ];
+      body =
+        Pascard.Ast.Require
+          (Pascard.Ast.Eq (Pascard.Ast.Var "ctx", Pascard.Ast.Int 1), "x");
+    }
+  in
+  match Pascard.Lower.to_cps prog with
+  | Error msg ->
+      assert_bool "eq var error mentions Eq or fold" (contains_substr msg "Eq")
+  | Ok _ -> assert_failure "expected Error for Eq(Var, Int)"
+
+(* -------------------------------------------------------------------------- *)
+(* C01 step 5: line-oriented surface parse + compile                           *)
+(* -------------------------------------------------------------------------- *)
+
+let project_root =
+  let rec search dir =
+    if Sys.file_exists (Filename.concat dir "dune-project") then dir
+    else
+      let parent = Filename.dirname dir in
+      if String.equal parent dir then
+        failwith "pascard test: could not find project root (dune-project)"
+      else search parent
+  in
+  search (Filename.dirname Sys.executable_name)
+
+let fixture_path name =
+  Filename.concat project_root
+    (Filename.concat "test/pascard/fixtures" name)
+
+let test_parse_accept_string _ =
+  let src = "program Foo\nparams ctx\naccept\n" in
+  match Pascard.Parse.of_string src with
+  | Error msg -> assert_failure ("parse accept string: " ^ msg)
+  | Ok p ->
+      assert_equal ~printer:(fun s -> s) "Foo" p.name;
+      assert_equal [ "ctx" ] p.params;
+      assert_equal Pascard.Ast.Accept p.body
+
+let test_parse_default_params _ =
+  let src = "program Bar\naccept\n" in
+  match Pascard.Parse.of_string src with
+  | Error msg -> assert_failure ("parse default params: " ^ msg)
+  | Ok p -> assert_equal ~msg:"default params" [ "ctx" ] p.params
+
+let test_parse_case_insensitive _ =
+  let src = "PROGRAM Baz\nPARAMS ctx\nACCEPT\n" in
+  match Pascard.Parse.of_string src with
+  | Error msg -> assert_failure ("parse case-insensitive: " ^ msg)
+  | Ok p ->
+      assert_equal "Baz" p.name;
+      assert_equal Pascard.Ast.Accept p.body
+
+let test_compile_source_accept _ =
+  let out =
+    Pascard.compile_source "program SrcAccept\nparams ctx\naccept\n"
+  in
+  assert_artifacts_ok ~label:"compile_source accept" out
+
+let test_fixture_accept _ =
+  match Pascard.Parse.of_file (fixture_path "accept.pascard") with
+  | Error msg -> assert_failure ("fixture accept parse: " ^ msg)
+  | Ok p ->
+      assert_equal "AcceptFixture" p.name;
+      assert_equal [ "ctx" ] p.params;
+      assert_equal Pascard.Ast.Accept p.body;
+      assert_artifacts_ok ~label:"fixture accept compile"
+        (Pascard.compile_program p)
+
+let test_fixture_reject _ =
+  match Pascard.Parse.of_file (fixture_path "reject.pascard") with
+  | Error msg -> assert_failure ("fixture reject parse: " ^ msg)
+  | Ok p ->
+      assert_equal "RejectFixture" p.name;
+      (match p.body with
+      | Pascard.Ast.Reject "pascard-reject" -> ()
+      | _ -> assert_failure "fixture reject: expected Reject pascard-reject");
+      let out = Pascard.compile_program p in
+      assert_artifacts_ok ~label:"fixture reject compile" out;
+      match out.artifacts with
+      | None -> assert_failure "fixture reject: unreachable None"
+      | Some arts ->
+          assert_bool "fixture reject: uplc contains error-ish term"
+            (contains_substr (String.lowercase_ascii arts.uplc_text) "error")
+
+let test_fixture_require_eq_ok _ =
+  match Pascard.Parse.of_file (fixture_path "require_eq_ok.pascard") with
+  | Error msg -> assert_failure ("fixture require_eq_ok parse: " ^ msg)
+  | Ok p ->
+      assert_equal "RequireEqOk" p.name;
+      (match p.body with
+      | Pascard.Ast.Require
+          (Pascard.Ast.Eq (Pascard.Ast.Int 1, Pascard.Ast.Int 1), "require-eq")
+        ->
+          ()
+      | _ -> assert_failure "fixture require_eq_ok: unexpected body");
+      assert_artifacts_ok ~label:"fixture require_eq_ok compile"
+        (Pascard.compile_program p)
+
 let suite =
   "pascard"
   >::: [
@@ -449,6 +586,22 @@ let suite =
          >:: test_lower_value_leq_ok_shape;
          "lower value leq fail → TError (host fold)"
          >:: test_lower_value_leq_fail_shape;
+         "param_ctx_mentioned_ast → artifacts Some"
+         >:: test_param_ctx_mentioned_compile;
+         "lower param_ctx → TLet + params ctx"
+         >:: test_lower_param_ctx_shape;
+         "lower unbound Var → Error" >:: test_lower_unbound_var_errors;
+         "lower Eq(Var,Int) → Error (host-fold)"
+         >:: test_lower_eq_with_var_errors;
+         "parse accept of_string" >:: test_parse_accept_string;
+         "parse default params = [ctx]" >:: test_parse_default_params;
+         "parse case-insensitive keywords" >:: test_parse_case_insensitive;
+         "compile_source accept → artifacts Some"
+         >:: test_compile_source_accept;
+         "fixture accept.pascard parse+compile" >:: test_fixture_accept;
+         "fixture reject.pascard parse+compile" >:: test_fixture_reject;
+         "fixture require_eq_ok.pascard parse+compile"
+         >:: test_fixture_require_eq_ok;
        ]
 
 let () = run_test_tt_main suite
