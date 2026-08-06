@@ -1863,6 +1863,209 @@ let test_w7_surface_residual_sum_pretty _ =
                (Eval_reference.string_of_outcome ev))
             (Eval_reference.is_unit_success ev)))
 
+(* ========================================================================== *)
+(* W8 — product-ish CLI invoke path (adabasic_main)                            *)
+(* ========================================================================== *)
+
+(** W8 adds a product-ish CLI binary ([adabasic_main]) whose [eval] mode is the
+    residual-sum eval path, and whose [compile] mode prints a residual
+    [uplc_text length] summary line. These tests exercise (a) the {e public
+    API the CLI invokes} for the residual eval mode, and (b) the built binary
+    itself for version/help/eval/compile. The binary-invocation pattern mirrors
+    the PasCard CLI tests (locate [_build/.../adabasic_main.exe], [skip_if] when
+    not built, then [Sys.command]). *)
+
+(** Locate the project root by walking up to the [dune-project] marker. *)
+let w8_project_root =
+  let rec search dir =
+    if Sys.file_exists (Filename.concat dir "dune-project") then dir
+    else
+      let parent = Filename.dirname dir in
+      if String.equal parent dir then
+        failwith "adabasic test: could not find project root (dune-project)"
+      else search parent
+  in
+  search (Filename.dirname Sys.executable_name)
+
+(** Built CLI binary — avoid nested [dune exec] under the test runner lock. *)
+let w8_adabasic_exe =
+  Filename.concat w8_project_root
+    "_build/default/src/adabasic/adabasic_main.exe"
+
+(** Read a whole small file (CLI capture output). [input_all] is not bound in
+    OCaml 5.3's toplevel [Stdlib], so use [In_channel.input_all]. *)
+let w8_read_file path = In_channel.with_open_text path In_channel.input_all
+
+let w8_skip_if_no_binary () =
+  skip_if (not (Sys.file_exists w8_adabasic_exe))
+    "adabasic_main.exe not built"
+
+(** Run the CLI binary [args] and return its exit code, capturing stdout into
+    a temp file so the caller can inspect the residual summary line. Returns
+    (exit_code, stdout_path). stderr is discarded. *)
+let w8_run_cli args =
+  let out_path = Filename.temp_file "w8_adabasic_out" ".txt" in
+  let cmd =
+    Printf.sprintf "%s %s > %s 2>/dev/null" (Filename.quote w8_adabasic_exe)
+      (String.concat " " (List.map Filename.quote args))
+      (Filename.quote out_path)
+  in
+  let status = Sys.command cmd in
+  (status, out_path)
+
+(** Like [w8_run_cli] but merges stderr into stdout (the [help] usage banner
+    is printed on stderr, mirroring the PasCard CLI convention). *)
+let w8_run_cli_merge args =
+  let out_path = Filename.temp_file "w8_adabasic_out" ".txt" in
+  let cmd =
+    Printf.sprintf "%s %s > %s 2>&1" (Filename.quote w8_adabasic_exe)
+      (String.concat " " (List.map Filename.quote args))
+      (Filename.quote out_path)
+  in
+  let status = Sys.command cmd in
+  (status, out_path)
+
+(** Run the CLI binary feeding [stdin_src] on stdin (the ["-"] file path). *)
+let w8_run_cli_stdin cmd stdin_src =
+  let out_path = Filename.temp_file "w8_adabasic_in" ".txt" in
+  let tmp_in = Filename.temp_file "w8_adabasic_src" ".abas" in
+  (* Must close the channel so the source is flushed before the shell reads
+     the temp file via [<]; an unclosed channel leaves an empty file. *)
+  let oc = Stdlib.open_out_bin tmp_in in
+  Stdlib.output_string oc stdin_src;
+  Stdlib.close_out oc;
+  let c =
+    Printf.sprintf "%s %s - < %s > %s 2>/dev/null"
+      (Filename.quote w8_adabasic_exe) cmd (Filename.quote tmp_in)
+      (Filename.quote out_path)
+  in
+  let status = Sys.command c in
+  Sys.remove tmp_in;
+  (status, out_path)
+
+(** W8: the CLI binary [version] exits 0. *)
+let test_w8_cli_version _ =
+  w8_skip_if_no_binary ();
+  let status, out = w8_run_cli ["version"] in
+  let s = w8_read_file out in
+  Sys.remove out;
+  assert_equal ~printer:string_of_int ~msg:"adabasic version exit 0" 0 status;
+  assert_bool "adabasic version line"
+    (contains ~affix:"adabasic 0.0.0" s)
+
+(** W8: the CLI binary [--help] exits 0 and lists the commands. *)
+let test_w8_cli_help _ =
+  w8_skip_if_no_binary ();
+  (* [help] usage is printed on stderr (PasCard CLI convention); merge it. *)
+  let status, out = w8_run_cli_merge ["--help"] in
+  let s = w8_read_file out in
+  Sys.remove out;
+  assert_equal ~printer:string_of_int ~msg:"adabasic --help exit 0" 0 status;
+  assert_bool "adabasic help: compile" (contains ~affix:"compile" s);
+  assert_bool "adabasic help: eval" (contains ~affix:"eval" s)
+
+(** W8: the residual-sum eval mode via the {e public API the CLI invokes}
+    ([Surface.parse_and_eval]). Accept ([1,2,3] sum 6 ≥ 6) ⇒ unit success. *)
+let test_w8_eval_mode_accept_via_api _ =
+  let ev = Surface.parse_and_eval w7_residual_sum_accept_src in
+  assert_bool
+    (Printf.sprintf "w8 eval accept (parse_and_eval) unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+(** W8: the residual-sum eval mode via the public API. Reject (threshold 100)
+    ⇒ Failure. *)
+let test_w8_eval_mode_reject_via_api _ =
+  let src =
+    String.concat "\n"
+      ["PROGRAM ResidualSumBad"; "REQUIRE SUM [1, 2, 3] >= 100"; "ACCEPT"; ""]
+  in
+  let ev = Surface.parse_and_eval src in
+  assert_bool
+    (Printf.sprintf "w8 eval reject (parse_and_eval) Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+(** W8: [compile] via the public API ([Surface.parse_and_compile]) emits the
+    residual list builtins — i.e. the residual summary line the CLI prints
+    (uplc_text length) is backed by real on-chain list arithmetic. *)
+let test_w8_compile_mode_residual_via_api _ =
+  let out = Surface.parse_and_compile w7_residual_sum_accept_src in
+  (match out.artifacts with
+  | None ->
+      assert_failure
+        (Printf.sprintf "w8 compile api: no artifacts; diags=[%s]"
+           (String.concat "; "
+              (List.map Diagnostic.to_string out.diagnostics)))
+  | Some arts ->
+      assert_bool "w8 compile api uplc non-empty"
+        (String.length arts.uplc_text > 0);
+      List.iter
+        (fun b ->
+          assert_bool
+            (Printf.sprintf "w8 compile api uplc mentions %s" b)
+            (contains ~affix:b arts.uplc_text))
+        ["headList"; "mkCons"; "mkNilData"; "iData"; "unIData";
+         "addInteger"; "lessThanEqualsInteger"])
+
+(** W8: the CLI binary [eval] on a residual-sum accept program reads stdin
+    (["-"]) and exits 0 (accept verdict). *)
+let test_w8_cli_eval_accept_stdin _ =
+  w8_skip_if_no_binary ();
+  let status, out = w8_run_cli_stdin "eval" w7_residual_sum_accept_src in
+  let s = w8_read_file out in
+  Sys.remove out;
+  assert_equal ~printer:string_of_int
+    ~msg:"adabasic eval accept exit 0" 0 status;
+  assert_bool "adabasic eval accept verdict" (contains ~affix:"accept" s)
+
+(** W8: the CLI binary [eval] on a residual-sum reject program reads stdin and
+    exits 2 (reject verdict). *)
+let test_w8_cli_eval_reject_stdin _ =
+  w8_skip_if_no_binary ();
+  let src =
+    String.concat "\n"
+      ["PROGRAM ResidualSumBad"; "REQUIRE SUM [1, 2, 3] >= 100"; "ACCEPT"; ""]
+  in
+  let status, out = w8_run_cli_stdin "eval" src in
+  let s = w8_read_file out in
+  Sys.remove out;
+  assert_equal ~printer:string_of_int
+    ~msg:"adabasic eval reject exit 2" 2 status;
+  assert_bool "adabasic eval reject verdict" (contains ~affix:"reject" s)
+
+(** W8: the CLI binary [compile] on a residual-sum program via stdin emits the
+    residual summary line ([residual uplc_text length: ... ok]). *)
+let test_w8_cli_compile_residual_summary _ =
+  w8_skip_if_no_binary ();
+  let status, out = w8_run_cli_stdin "compile" w7_residual_sum_accept_src in
+  let s = w8_read_file out in
+  Sys.remove out;
+  assert_equal ~printer:string_of_int
+    ~msg:"adabasic compile residual exit 0" 0 status;
+  assert_bool "adabasic compile residual summary line"
+    (contains ~affix:"residual uplc_text length:" s);
+  assert_bool "adabasic compile residual ok suffix"
+    (contains ~affix:" ok\n" s)
+
+(** W8: the CLI binary [compile] on a {e non-residual} program emits the plain
+    [uplc_text length: ... ok] line — never claims the residual walk. *)
+let test_w8_cli_compile_non_residual_summary _ =
+  w8_skip_if_no_binary ();
+  let src =
+    String.concat "\n"
+      ["PROGRAM Hello"; "DIM x AS INT = 5"; "REQUIRE x > 0"; "ACCEPT"; ""]
+  in
+  let status, out = w8_run_cli_stdin "compile" src in
+  let s = w8_read_file out in
+  Sys.remove out;
+  assert_equal ~printer:string_of_int
+    ~msg:"adabasic compile non-residual exit 0" 0 status;
+  assert_bool "adabasic compile non-residual: no residual claim"
+    (not (contains ~affix:"residual" s));
+  assert_bool "adabasic compile non-residual plain summary"
+    (contains ~affix:"uplc_text length:" s)
+
 let suite =
   "adabasic"
   >::: [
@@ -1978,6 +2181,21 @@ let suite =
          >:: test_w7_surface_residual_sum_negatives;
          "W7: surface REQUIRE SUM pretty round-trip"
          >:: test_w7_surface_residual_sum_pretty;
+         (* ABAS-5 (W8): product-ish CLI invoke path *)
+         "W8: CLI version exit 0" >:: test_w8_cli_version;
+         "W8: CLI --help exit 0 lists commands" >:: test_w8_cli_help;
+         "W8: eval mode accept via parse_and_eval API"
+         >:: test_w8_eval_mode_accept_via_api;
+         "W8: eval mode reject via parse_and_eval API"
+         >:: test_w8_eval_mode_reject_via_api;
+         "W8: compile mode residual builtins via parse_and_compile API"
+         >:: test_w8_compile_mode_residual_via_api;
+         "W8: CLI eval accept (stdin) exit 0" >:: test_w8_cli_eval_accept_stdin;
+         "W8: CLI eval reject (stdin) exit 2" >:: test_w8_cli_eval_reject_stdin;
+         "W8: CLI compile residual summary line"
+         >:: test_w8_cli_compile_residual_summary;
+         "W8: CLI compile non-residual plain summary"
+         >:: test_w8_cli_compile_non_residual_summary;
        ]
 
 let () = run_test_tt_main suite

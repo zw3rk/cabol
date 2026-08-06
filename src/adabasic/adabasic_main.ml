@@ -1,0 +1,291 @@
+(** AdaBasic CLI — line-oriented surface → UPLC + residual eval (W8).
+
+    Product-ish invoke path for the AdaBasic teaching frontend. Mirrors the
+    PasCard CLI shape, but the AdaBasic surface is a teaching dialect and the
+    standout feature is the {e residual-sum} mode: a top-level
+    [REQUIRE SUM [a, b, ...] >= N] program lowers to a real on-chain list walk
+    (headList/tailList/unIData + PAdd + PLte), not a host-folded boolean.
+
+    {[
+      adabasic compile FILE.abas [-o OUT.uplc] [--source-map]
+      adabasic eval FILE.abas
+      adabasic check FILE.abas
+      adabasic parse FILE.abas
+      adabasic version
+      adabasic help
+    ]}
+
+    Reads a [.abas]/[.txt] file or stdin. [compile] writes the UPLC text (or
+    [.uplc.map] sidecar with [--source-map]) and prints a short residual
+    summary line when the program is a residual sum. *)
+
+open Cabol_adabasic
+open Cabol_backend
+
+let version_string =
+  Printf.sprintf "adabasic %s (language_id=%s)" Adabasic.language_version
+    Adabasic.language_id
+
+let usage () =
+  prerr_endline
+    "Usage:\n\
+    \  adabasic compile FILE.abas [-o OUT.uplc] [--source-map]\n\
+    \  adabasic eval FILE.abas\n\
+    \  adabasic check FILE.abas\n\
+    \  adabasic parse FILE.abas\n\
+    \  adabasic version\n\
+    \  adabasic help"
+
+(** Does [src] read like a residual-sum program (top-level [REQUIRE SUM])?
+
+    Used only to label the [compile] summary line honestly; the real routing
+    happens inside [Surface.parse_and_compile] via [Basic_ir.Residual_sum]. *)
+let looks_like_residual_sum (src : string) : bool =
+  let rec any = function
+    | [] -> false
+    | line :: rest ->
+        let t = String.trim line in
+        let up = String.uppercase_ascii t in
+        if String.length up >= 12 && String.sub up 0 12 = "REQUIRE SUM " then true
+        else any rest
+  in
+  any (String.split_on_char '\n' src)
+
+let print_diagnostics (diags : Diagnostic.t list) =
+  List.iter (fun d -> prerr_endline (Diagnostic.to_string d)) diags
+
+let write_text ~path text =
+  Out_channel.with_open_text path (fun oc ->
+      output_string oc text;
+      if text = "" || text.[String.length text - 1] <> '\n' then
+        output_char oc '\n')
+
+let write_uplc ~path_opt text =
+  match path_opt with
+  | None ->
+      print_string text;
+      if text = "" || text.[String.length text - 1] <> '\n' then print_newline ()
+  | Some path -> write_text ~path text
+
+let read_stdin () = In_channel.input_all stdin
+
+(** Read a source file, or stdin when [path] is ["-"]. Mirrors the convention
+    used by Cabol's own CLI entry points. *)
+let read_file path =
+  if path = "-" then Ok (read_stdin ())
+  else
+    try Ok (In_channel.with_open_text path In_channel.input_all)
+    with Sys_error msg -> Error msg
+
+let default_uplc_path (src : string) : string =
+  let base =
+    if Filename.check_suffix src ".abas" then Filename.chop_suffix src ".abas"
+    else if Filename.check_suffix src ".txt" then Filename.chop_suffix src ".txt"
+    else src
+  in
+  base ^ ".uplc"
+
+let cmd_version () =
+  print_endline version_string;
+  0
+
+(** Print a teaching summary of a parsed program: name, purpose, body kind. *)
+let body_kind (s : Basic_ir.stmt) : string =
+  match s with
+  | Accept -> "accept"
+  | Reject _ -> "reject"
+  | Dim _ -> "dim"
+  | Require _ -> "require"
+  | If_then _ -> "if"
+  | Evaluate _ -> "evaluate"
+  | For_each _ -> "for"
+  | Residual_sum _ -> "residual-sum"
+
+let purpose_kind (p : Cabol_kernel.Script_context.purpose option) : string =
+  match p with
+  | None -> "None (default Spending at compile)"
+  | Some purp -> "Some " ^ Cabol_kernel.Script_context.purpose_to_string purp
+
+let cmd_parse path =
+  match read_file path with
+  | Error msg ->
+      prerr_endline msg;
+      1
+  | Ok src -> (
+      match Surface.parse_program src with
+      | Error { line; message } ->
+          prerr_endline (Printf.sprintf "line %d: %s" line message);
+          1
+      | Ok prog ->
+          Printf.printf "name: %s\n" prog.name;
+          Printf.printf "params: [%s]\n" (String.concat ", " prog.params);
+          Printf.printf "purpose: %s\n" (purpose_kind prog.purpose);
+          Printf.printf "body: %s\n" (body_kind prog.body);
+          0)
+
+(** Compile [path]; write UPLC (stdout or [-o]); optional [.map] sidecar.
+
+    Prints a one-line residual summary after the UPLC when the source looks
+    like a residual-sum program (the line names the uplc_text length and an
+    [ok]/[fail] verdict). Honest: a non-residual program never claims the
+    residual walk. *)
+let cmd_compile path out_opt ~source_map =
+  match read_file path with
+  | Error msg ->
+      prerr_endline msg;
+      1
+  | Ok src ->
+      let is_residual = looks_like_residual_sum src in
+      let out = Surface.parse_and_compile src in
+      if Diagnostic.has_error out.diagnostics then (
+        print_diagnostics out.diagnostics;
+        1)
+      else
+        match out.artifacts with
+        | None ->
+            prerr_endline
+              "adabasic: compile produced no artifacts without Error \
+               diagnostics (internal)";
+            print_diagnostics out.diagnostics;
+            1
+        | Some arts ->
+            let uplc_path =
+              match out_opt with
+              | Some p -> Some p
+              | None when source_map -> Some (default_uplc_path path)
+              | None -> None
+            in
+            write_uplc ~path_opt:uplc_path arts.uplc_text;
+            let map_status =
+              if not source_map then Ok ()
+              else
+                match (uplc_path, arts.source_map_v3) with
+                | None, _ ->
+                    Error
+                      "adabasic compile: --source-map requires a file output \
+                       (-o or default .uplc path)"
+                | Some uplc, Some map_json ->
+                    let map_file = uplc ^ ".map" in
+                    write_text ~path:map_file map_json;
+                    Ok ()
+                | Some _, None ->
+                    Error
+                      "adabasic compile: --source-map requested but backend \
+                       returned no source_map_v3"
+            in
+            (match map_status with
+            | Error msg ->
+                prerr_endline msg;
+                1
+            | Ok () ->
+                if is_residual then
+                  Printf.printf "residual uplc_text length: %d ok\n"
+                    (String.length arts.uplc_text)
+                else Printf.printf "uplc_text length: %d ok\n"
+                  (String.length arts.uplc_text);
+                print_diagnostics out.diagnostics;
+                0)
+
+(** Parse + compile; print ok/fail diagnostics only (no UPLC emit). *)
+let cmd_check path =
+  match read_file path with
+  | Error msg ->
+      prerr_endline msg;
+      1
+  | Ok src ->
+      let out = Surface.parse_and_compile src in
+      if Diagnostic.has_error out.diagnostics then (
+        prerr_endline (Printf.sprintf "fail: %s" path);
+        print_diagnostics out.diagnostics;
+        1)
+      else
+        match out.artifacts with
+        | None ->
+            prerr_endline (Printf.sprintf "fail: %s" path);
+            prerr_endline
+              "adabasic check: no artifacts without Error diagnostics (internal)";
+            print_diagnostics out.diagnostics;
+            1
+        | Some _ ->
+            print_endline (Printf.sprintf "ok: %s" path);
+            print_diagnostics out.diagnostics;
+            0
+
+(** Eval: parse + compile + run [Eval_reference.evaluate_validator].
+
+    This is the {e residual} invoke path. For a residual-sum program the
+    accept/reject verdict is decided at UPLC runtime by the on-chain list walk,
+    not a host fold — the printed verdict (accept/reject) is the BE-009
+    observational outcome. Non-residual programs still eval (host-folded
+    accept/reject). *)
+let cmd_eval path =
+  match read_file path with
+  | Error msg ->
+      prerr_endline msg;
+      1
+  | Ok src ->
+      let ev = Surface.parse_and_eval src in
+      let verdict = if Eval_reference.is_unit_success ev then "accept" else "reject" in
+      Printf.printf "eval: %s (%s)\n" verdict
+        (Eval_reference.string_of_outcome ev);
+      if Eval_reference.is_unit_success ev then 0
+      else if Eval_reference.is_failure ev then 2
+      else 3
+
+(** Parse [compile FILE [-o OUT] [--source-map]]. *)
+let parse_compile_args (args : string list) :
+    (string * string option * bool, string) result =
+  let rec loop path out source_map = function
+    | [] -> (
+        match path with
+        | None -> Error "adabasic compile: missing FILE.abas"
+        | Some p -> Ok (p, out, source_map))
+    | "-o" :: out_path :: rest ->
+        if out <> None then Error "adabasic compile: duplicate -o"
+        else loop path (Some out_path) source_map rest
+    | "-o" :: [] -> Error "adabasic compile: -o requires an argument"
+    | "--source-map" :: rest ->
+        if source_map then Error "adabasic compile: duplicate --source-map"
+        else loop path out true rest
+    | flag :: _ when String.length flag > 1 && flag.[0] = '-' ->
+        Error (Printf.sprintf "adabasic compile: unknown flag %S" flag)
+    | file :: rest ->
+        if path <> None then Error "adabasic compile: unexpected extra argument"
+        else loop (Some file) out source_map rest
+  in
+  loop None None false args
+
+let main () =
+  match Array.to_list Sys.argv with
+  | [] | [ _ ] ->
+      usage ();
+      1
+  | _ :: "help" :: _ | _ :: "-h" :: _ | _ :: "--help" :: _ ->
+      usage ();
+      0
+  | _ :: "version" :: _ | _ :: "--version" :: _ | _ :: "-v" :: _ ->
+      cmd_version ()
+  | _ :: "parse" :: path :: [] -> cmd_parse path
+  | _ :: "parse" :: _ ->
+      prerr_endline "Usage: adabasic parse FILE.abas";
+      1
+  | _ :: "check" :: path :: [] -> cmd_check path
+  | _ :: "check" :: _ ->
+      prerr_endline "Usage: adabasic check FILE.abas";
+      1
+  | _ :: "eval" :: path :: [] -> cmd_eval path
+  | _ :: "eval" :: _ ->
+      prerr_endline "Usage: adabasic eval FILE.abas";
+      1
+  | _ :: "compile" :: rest -> (
+      match parse_compile_args rest with
+      | Error msg ->
+          prerr_endline msg;
+          1
+      | Ok (path, out_opt, source_map) -> cmd_compile path out_opt ~source_map)
+  | _ :: other :: _ ->
+      prerr_endline (Printf.sprintf "adabasic: unknown command %S" other);
+      usage ();
+      1
+
+let () = exit (main ())
