@@ -4001,6 +4001,68 @@ let test_residual_project_lovelace_reject_lovelace _ =
        (Eval_reference.string_of_outcome ev))
     (Eval_reference.is_failure ev)
 
+(** W9 / NR-SC-DATA-CEK: the same compiled residual projects **all three**
+    axes from one SC Data blob and accepts iff
+    [redeemer == 0 ∧ 500 < deadline ∧ 5 ≤ have]. Four SC Data blobs give the
+    four-way anti-theater bar: accept (0, 1000, have=10) → unit; reject
+    redeemer / reject deadline / reject lovelace → Failure each. *)
+let test_residual_project_three_axes_accept _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let out, ev = Pascard.eval_residual_project_three_axes fx in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("project-three-axes accept compile: " ^ diags)
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf
+       "project three-axes accept (redeemer 0, deadline 1000, have 10) → \
+        unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+let test_residual_project_three_axes_reject_redeemer _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture () in
+  let out, ev = Pascard.eval_residual_project_three_axes fx in
+  (match out.artifacts with
+  | None ->
+      assert_failure "project-three-axes reject redeemer compile"
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf
+       "project three-axes reject redeemer (9, …) → Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+let test_residual_project_three_axes_reject_deadline _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_reject_deadline_fixture () in
+  let out, ev = Pascard.eval_residual_project_three_axes fx in
+  (match out.artifacts with
+  | None ->
+      assert_failure "project-three-axes reject deadline compile"
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf
+       "project three-axes reject deadline (0, 400, …) → Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+let test_residual_project_three_axes_reject_lovelace _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_reject_lovelace_fixture () in
+  let out, ev = Pascard.eval_residual_project_three_axes fx in
+  (match out.artifacts with
+  | None ->
+      assert_failure "project-three-axes reject lovelace compile"
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf
+       "project three-axes reject lovelace (0, 1000, have 3) → Failure; \
+        got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
 let test_blueprint_real_compiled_code_hex _ =
   let p = Pascard.always_accept_ast () in
   let out = Pascard.compile_program p in
@@ -4157,6 +4219,8 @@ let test_audit_freeze_acceptance _ =
        "test_residual_project_redeemer_and_deadline_accept");
   assert_bool "freeze names residual lovelace accept test"
     (contains_substr text "test_residual_project_lovelace_accept");
+  assert_bool "freeze names residual three-axes accept test"
+    (contains_substr text "test_residual_project_three_axes_accept");
   assert_equal ~printer:(fun s -> s) ~msg:"runtime language_version"
     "0.1.0-rc1" Pascard.language_version;
   assert_equal ~printer:(fun s -> s) "pascard" Pascard.language_id;
@@ -4529,6 +4593,14 @@ let suite =
          >:: test_residual_project_lovelace_accept;
          "W9: residual project lovelace reject lovelace (have=3, need=5)"
          >:: test_residual_project_lovelace_reject_lovelace;
+         "W9: residual project three-axes accept (0, 1000, have=10)"
+         >:: test_residual_project_three_axes_accept;
+         "W9: residual project three-axes reject redeemer (9, …)"
+         >:: test_residual_project_three_axes_reject_redeemer;
+         "W9: residual project three-axes reject deadline (0, 400, …)"
+         >:: test_residual_project_three_axes_reject_deadline;
+         "W9: residual project three-axes reject lovelace (0, 1000, have=3)"
+         >:: test_residual_project_three_axes_reject_lovelace;
          "PASC-5: blueprint real double-CBOR compiledCode hex"
          >:: test_blueprint_real_compiled_code_hex;
          "PASC-4: residual list-walk sum HeadList"

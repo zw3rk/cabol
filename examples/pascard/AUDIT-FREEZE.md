@@ -52,6 +52,9 @@ requires a freeze doc update.
     - `test_residual_project_lovelace_accept` /
       `…_reject_lovelace` (W9, need≤have via TxInfo fee field; teaching
       convention: fee = `I lovelace_have`, not a real chain fee).
+    - `test_residual_project_three_axes_accept` /
+      `…_reject_redeemer` / `…_reject_deadline` / `…_reject_lovelace`
+      (W9, redeemer∧deadline∧lovelace combined over one SC Data blob).
     Same compiled residual, distinct SC Data blobs → opposite outcomes
     (anti-theater bar for field-dependent CEK).
 
