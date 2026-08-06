@@ -1,13 +1,15 @@
 # /goal — Full Cardano Language Family Programme (M0→M6)
 
-**Status:** **Authoritative long-horizon goal.** Prefer this over any short
-spike / single-gate FE goal.  
+**Status:** Long-horizon **programme residual** (M0–M6 checklist).  
+**For real language completion, prefer
+[`GOAL-LANGUAGES-AMBITIOUS.md`](./GOAL-LANGUAGES-AMBITIOUS.md)** (stricter dossier MVP + SC fixtures).  
 **Last updated:** 2026-08-06  
 **Authority (single source):** `PROGRAMME-PLAN.md` v5.1 + dossier under
 `lode/language-family/dossier/`.  
 **Why this exists:** Prior `/goal` runs completed in hours because they
 targeted **narrow prototype bars** (A1–A3, M3 host verticals). Those are
-*phases*, not the programme. This goal is the **whole plan**.
+*phases*, not the programme. This goal is the **whole plan residual** —
+still easier to over-claim FE “done” than the ambitious languages goal.
 
 ---
 

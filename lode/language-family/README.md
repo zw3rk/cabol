@@ -58,9 +58,11 @@ Dossier text is design intent; where it and `PROGRAMME-PLAN.md` differ,
 
 | Goal file | Scope | When to use |
 |-----------|--------|-------------|
-| **[`GOAL-PROGRAMME-FULL.md`](./GOAL-PROGRAMME-FULL.md)** | **Whole programme residual M0→M6** | **Default long goal — prefer this** |
-| [`m3/GOAL-FULL-M3-FE.md`](./m3/GOAL-FULL-M3-FE.md) | Nested M3 FE vertical only | Phase slice inside programme |
-| [`m3/GOAL-DRIVE-FOUR-FE.md`](./m3/GOAL-DRIVE-FOUR-FE.md) | Early A1–A3 spikes | Historical / nested only |
+| **[`GOAL-LANGUAGES-AMBITIOUS.md`](./GOAL-LANGUAGES-AMBITIOUS.md)** | **Real languages (dossier MVP + SC fixtures)** | **Most ambitious — use when user wants languages done** |
+| [`GOAL-PROGRAMME-FULL.md`](./GOAL-PROGRAMME-FULL.md) | Programme residual M0→M6 checklist | Broad programme; easier to over-claim FE done |
+| [`LANGUAGE-READINESS.md`](./LANGUAGE-READINESS.md) | Living WP matrix | Always update under ambitious goal |
+| [`m3/GOAL-FULL-M3-FE.md`](./m3/GOAL-FULL-M3-FE.md) | Nested M3 FE vertical only | Phase slice only |
+| [`m3/GOAL-DRIVE-FOUR-FE.md`](./m3/GOAL-DRIVE-FOUR-FE.md) | Early spikes | Historical only |
 
 **Five-pane tmux:** Grok controller + four FE GLM worktrees.  
 See [`m3/TMUX-CONTROLLER-LAYOUT.md`](./m3/TMUX-CONTROLLER-LAYOUT.md).  
