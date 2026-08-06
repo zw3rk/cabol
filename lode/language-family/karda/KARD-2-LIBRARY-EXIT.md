@@ -1,19 +1,49 @@
-# KARD-2 / S5 — cost miss → Karda-as-library (permitted outcome)
+# KARD-2 / S5 — library exit is **interim only** (not full complete)
 
 **Date:** 2026-08-06  
-**Status:** **narrowed** technical path for ambitious goal (not product FE)
+**Status:** **interim** library path + **non-host residual progress** toward bulk  
+**Not:** full KARD-2 / programme goal complete
 
-## Measurement attempt
+## Full-goal bar (revoked silent library-only forever)
+
+`GOAL-FOUR-LANGUAGES-COMPLETE.md` §3.4 **revokes** treating host-fold →
+scalar `compile_decision` alone as KARD-2 full exit. Full complete still
+requires costed/bounded bulk UPLC kernels (map/filter/group/reduce over
+tables) and measurement — still open.
+
+This document records the honest interim stack: library embedding spikes
+**plus** a residual multi-step integer bulk-sum path under BE-009.
+
+## Measurement attempt (bulk UPLC)
 
 On-chain ArrayCore map/filter/group/reduce emission to UPLC is **not**
-landed. Host `Array_core` evaluates bulk ops off-chain; compile path remains
-accept/reject decision after host proof (see `make test-karda`).
+landed. Host `Array_core` still evaluates bulk ops off-chain for library
+spikes. Residual progress below is a **bounded integer fold stand-in**
+(N ≤ 8), not full list builtins over rows.
 
-Without full UPLC bulk emission, **ledger-era cost envelopes cannot be
-measured** for ArrayCore kernels. Therefore S5 cost-miss / library fallback
-is the honest M3–M4 prototype outcome for this residual drive.
+Without full UPLC bulk table kernels, **ledger-era cost envelopes cannot
+be measured** for ArrayCore. S5 cost-miss / library fallback remains the
+honest M3–M4 prototype floor; residual integer reduction is the next
+rung, not the ceiling.
 
-## Library embedding (spike)
+## Non-host residual path (shipped)
+
+`Array_core.compile_bulk_sum_residual` / `bulk_sum_residual_program`:
+
+- Host may prepare a fixed-length `int list` (e.g. `lovelace_amounts`).
+- Emitted CPS **residual-reduces** via chained identity-cont `PAdd`, then
+  residual `PLte threshold sum` under `TIf` → halt unit / `TError`.
+- Compiles under `Backend_input.No_fields` via `Compile.compile_from_cps`.
+- **Not** host `List.fold` then `compile_decision ~accept:bool` alone.
+
+Tests (BE-009 `Eval_reference.evaluate_validator`):
+
+- accept: `test_bulk_sum_residual_accept` — fixture 2+1 ADA residual-sum
+  ≥ 3 ADA → unit; CPS body contains `PAdd` + `PLte`
+- reject: `test_bulk_sum_residual_reject` — same amounts vs 4 ADA → Failure
+- multi-step: `test_bulk_sum_residual_multi_step` — `[1;2;3;4]` sum ≥ 10 → unit
+
+## Library embedding (still valid interim spikes)
 
 `cabol.karda` exposes pure host ops (`Table`, `Array_core`) over
 `Cabol_kernel.Value`. Product-track PasCard may call these as **OCaml host
@@ -24,56 +54,44 @@ Value + optional future `cabol.arraycore` extract.
 
 ### Spike test (M4 WO-KARDA-SLICE)
 
-`make test-karda` now exercises the embedding path end-to-end: Array_core
-bulk ops (filter → map → sum_lovelace) run off-chain to derive a scalar
-threshold decision; only that scalar accept/reject residual is compiled
-via `Array_core.compile_decision` — no bulk UPLC fold is emitted.
+`make test-karda` exercises the embedding path: Array_core bulk ops
+(filter → map → sum_lovelace) run off-chain to derive a scalar threshold
+decision; only that scalar accept/reject residual is compiled via
+`Array_core.compile_decision` — no bulk UPLC fold.
 
 - accept: `test_library_embedding_accept` — 3.3 ADA ≥ 3 ADA threshold
 - reject: `test_library_embedding_reject` — 2.2 ADA < 3 ADA threshold
 
-Names recorded here as required by the WORK ORDER (document working spike
-with a test name).
-
 ### Second spike (M4 WO-PROGRAMME-KARDA) — group-pooled obligation
 
-A second, distinct embedding composition: `group_by` pools rows by key,
-`sum_values` aggregates each pool's full multi-asset `Value.t`, and
-`obligation_covered` asks whether ANY single pool covers the required
-obligation. Only the resulting scalar `bool` is compiled via
-`compile_decision`; both accept/reject residuals are observed under
-BE-009 `Eval_reference` (unit + Failure).
+- accept: `test_library_group_pool_accept`
+- reject: `test_library_group_pool_reject`
 
-- accept: `test_library_group_pool_accept` — pool "A" (2 ADA + 5 tokens)
-  covers the 2 ADA + 3 token obligation
-- reject: `test_library_group_pool_reject` — every pool short, no cover
+### Third spike — multi-asset conservation residual
 
-### Third spike (M4 deepen) — multi-asset conservation residual
+- accept: `test_library_conservation_accept`
+- reject: `test_library_conservation_reject`
 
-Host bulk `filter` (drop dust) + `map` (key rewrite) on both inputs and
-outputs, then `value_conserved` on the prepared bags. C05-shaped library
-residual; only the scalar `bool` is compiled via `compile_decision`.
-BE-009 `Eval_reference.evaluate_validator`: unit on accept, Failure on
-reject.
+### Fourth spike — reduce-derived obligation residual
 
-- accept: `test_library_conservation_accept` — 2 ADA + 5 tokens in == out
-  after filter+map (different row split)
-- reject: `test_library_conservation_reject` — outputs short one token
+- accept: `test_library_reduce_obligation_accept`
+- reject: `test_library_reduce_obligation_reject`
 
-### Fourth spike (M4 deepen) — reduce-derived obligation residual
+## KARD-0 surface seed
 
-Host bulk uses the generic `reduce` combinator (not `sum_values` /
-`group_by`) to monoidally fold row values into a bag, then
-`obligation_covered` yields the C02-shaped scalar residual compiled via
-`compile_decision`. Cross-checks `reduce` bag against `sum_values`.
-BE-009 unit / Failure.
+Minimal pretty:
 
-- accept: `test_library_reduce_obligation_accept` — reduced bag
-  (3 ADA + 5 tokens) covers 2 ADA + 3 token obligation
-- reject: `test_library_reduce_obligation_reject` — reduced bag short
+- `Array_core.string_of_table` / `string_of_row` / `string_of_decision`
+- `Table.string_of_table` / `string_of_row` / `string_of_decision`
+- tests: `test_array_pretty_table`, `test_table_pretty_seed`
 
-## Decision
+Dedicated surface language grammar remains deferred.
 
-- Keep **Karda as prototype package** with host ArrayCore.
-- Do **not** claim KARD-2 full CPS bulk MVP until costed UPLC kernels exist.
-- Mark KARD-2 as **narrowed → library** for this goal's technical bar.
+## Decision (interim)
+
+- Keep **Karda as prototype package** with host ArrayCore + residual
+  multi-step integer bulk-sum path.
+- Do **not** claim KARD-2 full CPS bulk MVP / goal complete until costed
+  UPLC table kernels exist.
+- Library exit remains **interim**; residual integer reduction is
+  recorded progress toward bulk, not a silent re-narrow to library-only forever.

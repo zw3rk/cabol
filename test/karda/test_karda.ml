@@ -718,6 +718,123 @@ let test_library_reduce_obligation_reject _ =
            (Eval_reference.string_of_outcome ev))
         (Eval_reference.is_failure ev))
 
+(** {1 M4 — non-host multi-step integer bulk residual (KARD-2)}
+
+    Host prepares a bounded int list (row lovelace amounts); residual CPS
+    chains [PAdd] then [PLte threshold sum] under [TIf]. Not host-fold +
+    [compile_decision]. Observed under BE-009 [Eval_reference]. *)
+
+open Cabol_cps
+
+let rec cps_has_primop (target : Cps_ast.primop) = function
+  | Cps_ast.TPrimApp (op, args, _) ->
+      op = target || List.exists (cps_has_primop target) args
+  | TLet (_, e, b) -> cps_has_primop target e || cps_has_primop target b
+  | TLetCont (_, _, e, b) ->
+      cps_has_primop target e || cps_has_primop target b
+  | TApp (f, args) ->
+      cps_has_primop target f || List.exists (cps_has_primop target) args
+  | TContApp (_, args) -> List.exists (cps_has_primop target) args
+  | TIf (c, t, e) ->
+      cps_has_primop target c || cps_has_primop target t
+      || cps_has_primop target e
+  | TSelect (t, _) | THalt t -> cps_has_primop target t
+  | TValue _ | TVar _ | TError _ -> false
+
+(** Accept: fixture inputs (2 ADA + 1 ADA) residual-sum ≥ 3 ADA threshold. *)
+let test_bulk_sum_residual_accept _ =
+  let tbl = AC.fixture_inputs () in
+  let amounts = AC.lovelace_amounts tbl in
+  assert_equal ~printer:string_of_int 2 (List.length amounts);
+  assert_bool "host sum reaches 3 ADA"
+    (List.fold_left ( + ) 0 amounts >= 3_000_000);
+  let prog =
+    AC.bulk_sum_residual_program ~name:"Karda-bulk-sum-ok" ~amounts
+      ~threshold:3_000_000 ~reject_message:"bulk sum below threshold"
+  in
+  assert_bool "residual CPS contains PAdd" (cps_has_primop Cps_ast.PAdd prog.body);
+  assert_bool "residual CPS contains PLte"
+    (cps_has_primop Cps_ast.PLte prog.body);
+  let out =
+    AC.compile_bulk_sum_residual ~name:"Karda-bulk-sum-ok" ~amounts
+      ~threshold:3_000_000 ~reject_message:"bulk sum below threshold" ()
+  in
+  assert_artifacts ~label:"bulk sum residual ok" out;
+  assert_bool "bulk sum residual ok: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "bulk sum residual ok unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
+
+(** Reject: same amounts vs 4 ADA threshold → residual Failure. *)
+let test_bulk_sum_residual_reject _ =
+  let amounts = AC.lovelace_amounts (AC.fixture_inputs ()) in
+  assert_bool "host sum below 4 ADA"
+    (List.fold_left ( + ) 0 amounts < 4_000_000);
+  let out =
+    AC.compile_bulk_sum_residual ~name:"Karda-bulk-sum-miss" ~amounts
+      ~threshold:4_000_000 ~reject_message:"bulk sum below threshold" ()
+  in
+  assert_artifacts ~label:"bulk sum residual miss" out;
+  assert_bool "bulk sum residual miss: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "bulk sum residual miss Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** Multi-step: four fixed ints residual-sum (1+2+3+4=10) ≥ 10. *)
+let test_bulk_sum_residual_multi_step _ =
+  let amounts = [ 1; 2; 3; 4 ] in
+  let prog =
+    AC.bulk_sum_residual_program ~name:"Karda-bulk-sum-n4" ~amounts
+      ~threshold:10 ~reject_message:"sum miss"
+  in
+  assert_bool "multi-step residual has PAdd"
+    (cps_has_primop Cps_ast.PAdd prog.body);
+  let out =
+    AC.compile_bulk_sum_residual ~name:"Karda-bulk-sum-n4" ~amounts
+      ~threshold:10 ~reject_message:"sum miss" ()
+  in
+  assert_artifacts ~label:"bulk sum n4" out;
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "bulk sum n4 unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
+
+(** {1 KARD-0 pretty / surface seed} *)
+
+let test_array_pretty_table _ =
+  let tbl = AC.fixture_inputs () in
+  let s = AC.string_of_table tbl in
+  assert_bool "pretty non-empty" (String.length s > 0);
+  assert_bool "pretty not empty-marker"
+    (not (String.equal s "(empty)"));
+  assert_equal ~printer:(fun x -> x) "(empty)" (AC.string_of_table AC.empty);
+  let d_ok = AC.string_of_decision ~name:"demo" ~accept:true in
+  let d_no = AC.string_of_decision ~name:"demo" ~accept:false in
+  assert_equal ~printer:(fun x -> x) "demo → ACCEPT" d_ok;
+  assert_equal ~printer:(fun x -> x) "demo → REJECT" d_no
+
+let test_table_pretty_seed _ =
+  let tbl = Table.fixture_two_outputs () in
+  let s = Table.string_of_table tbl in
+  assert_bool "table pretty non-empty" (String.length s > 0);
+  assert_equal ~printer:(fun x -> x) "(empty)" (Table.string_of_table Table.empty)
+
 let suite =
   "karda"
   >::: [
@@ -761,6 +878,14 @@ let suite =
            >:: test_library_reduce_obligation_accept;
          "library reduce-derived obligation reject"
            >:: test_library_reduce_obligation_reject;
+         "bulk sum residual multi-step accept"
+           >:: test_bulk_sum_residual_accept;
+         "bulk sum residual multi-step reject"
+           >:: test_bulk_sum_residual_reject;
+         "bulk sum residual four-int chain"
+           >:: test_bulk_sum_residual_multi_step;
+         "array_core pretty table/decision seed" >:: test_array_pretty_table;
+         "table pretty surface seed" >:: test_table_pretty_seed;
        ]
 
 let () = run_test_tt_main suite

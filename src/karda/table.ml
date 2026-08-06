@@ -155,6 +155,19 @@ let fixture_token_row () : row =
     ~assets:[ ("deadbeef", "MyToken", 5) ]
     ()
 
+(** {1 Pretty / surface seed (KARD-0)} *)
+
+let string_of_row (r : row) : string =
+  Printf.sprintf "%s:%d" r.id (row_lovelace_int r)
+
+let string_of_table (tbl : t) : string =
+  match tbl with
+  | [] -> "(empty)"
+  | _ -> String.concat "; " (List.map string_of_row tbl)
+
+let string_of_decision ~(name : string) ~(accept : bool) : string =
+  Printf.sprintf "%s → %s" name (if accept then "ACCEPT" else "REJECT")
+
 (** Compile accept/reject from a multi-asset contains decision on one row. *)
 let compile_contains_decision ?config ~(name : string) ~(required : Value.t)
     ~(reject_message : string) (r : row) : Compile.compile_outcome =
