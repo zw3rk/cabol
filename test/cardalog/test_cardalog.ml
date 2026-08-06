@@ -435,6 +435,15 @@ let test_recovery_vault_policy _ =
       assert_bool "vault ok uplc" (String.length a.uplc_text > 0));
   assert_bool "vault ok no Error"
     (not (Diagnostic.has_error out_ok.diagnostics));
+  (* CLOG-2 / BE-009: observational accept path *)
+  (match out_ok.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "vault ok Eval_reference unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev));
   let out_bad =
     Relcore.compile_recovery_vault ~name:"CardaLog-vault-bad" ~vault:"v2"
       ~who:"bob" ()
@@ -442,7 +451,12 @@ let test_recovery_vault_policy _ =
   (match out_bad.artifacts with
   | None -> assert_failure "vault reject still produces UPLC error term"
   | Some a ->
-      assert_bool "vault reject uplc" (String.length a.uplc_text > 0));
+      assert_bool "vault reject uplc" (String.length a.uplc_text > 0);
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "vault reject Eval_reference Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev));
   assert_bool "vault reject no compiler Error"
     (not (Diagnostic.has_error out_bad.diagnostics));
   (* Host explain tree on accept path. *)
@@ -481,7 +495,12 @@ let test_recovery_vault_reject_is_error_term _ =
       assert_bool "vault reject-term: uplc non-empty"
         (String.length a.uplc_text > 0);
       assert_bool "vault reject-term: uplc carries an error term"
-        (contains_substr (String.lowercase_ascii a.uplc_text) "error"));
+        (contains_substr (String.lowercase_ascii a.uplc_text) "error");
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "vault reject-term Eval_reference Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev));
   (* No compiler Error diagnostic: reject is a runtime error term, not a
      compile failure (matches the always-reject pattern in sibling FEs). *)
   assert_bool "vault reject-term: no compiler Error"
