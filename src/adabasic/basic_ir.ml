@@ -747,13 +747,33 @@ let function_add2_gate ~(name : string) ~(a : int) ~(b : int) ~(expect : int) :
         };
   }
 
-(** ABAS-4 seed: minting-purpose always-accept program. *)
-let purpose_minting_accept ~(name : string) : program =
+(** ABAS-4: always-accept program stamped with a script purpose.
+
+    Purpose is threaded into [Backend_input.purpose] at [compile_program]
+    (default Spending when [None]). Used for multi-purpose teaching paths
+    (SPENDING / MINTING / REWARDING / CERTIFYING / VOTING / PROPOSING). *)
+let purpose_accept ~(name : string)
+    ~(purpose : Cabol_kernel.Script_context.purpose) : program =
   {
     name;
     params = [ "ctx" ];
     type_table = Basic_types.empty_table;
     functions = [];
-    purpose = Some Cabol_kernel.Script_context.Minting;
+    purpose = Some purpose;
     body = Accept;
   }
+
+(** ABAS-4 seed: minting-purpose always-accept program. *)
+let purpose_minting_accept ~(name : string) : program =
+  purpose_accept ~name ~purpose:Cabol_kernel.Script_context.Minting
+
+(** All six Plutus V3 purposes (canonical order for multi-purpose tests). *)
+let all_script_purposes : Cabol_kernel.Script_context.purpose list =
+  [
+    Cabol_kernel.Script_context.Spending;
+    Cabol_kernel.Script_context.Minting;
+    Cabol_kernel.Script_context.Rewarding;
+    Cabol_kernel.Script_context.Certifying;
+    Cabol_kernel.Script_context.Voting;
+    Cabol_kernel.Script_context.Proposing;
+  ]
