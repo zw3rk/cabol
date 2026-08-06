@@ -757,6 +757,366 @@ let test_w13_const_negatives _ =
              (String.trim e.message <> "")))
     cases
 
+(* ========================================================================== *)
+(* W14 / ABAS-2 — MAP surface (host STRING→INT map + residual values walk)      *)
+(* ========================================================================== *)
+
+(** Shared W14 MAP source: a map { "a"=1, "b"=5 } (values sum 6). *)
+let w14_map_src =
+  String.concat "\n"
+    [
+      "PROGRAM MapRes";
+      "DIM m AS MAP OF STRING TO INT = { \"a\" = 1, \"b\" = 5 }";
+      "REQUIRE MAP_SUM m >= 6";
+      "ACCEPT";
+      "";
+    ]
+
+(** W14: parse a MAP DIM + REQUIRE MAP_SUM into the right IR nodes.
+
+    The DIM must build a [Map_dim] whose decl carries the entries; the REQUIRE
+    MAP_SUM must build a [Residual_map_sum] node naming the map. The map must
+    land in the program [maps] table. *)
+let test_w14_map_parse _ =
+  (match Surface.parse_program w14_map_src with
+  | Error e ->
+      assert_failure
+        (Printf.sprintf "w14 map parse: line %d: %s" e.line e.message)
+  | Ok p ->
+      (* The map must be in the program maps table. *)
+      (match p.Basic_ir.maps with
+      | [ { Basic_ir.mname = "m"; _ } ] -> ()
+      | maps ->
+          assert_failure
+            (Printf.sprintf "w14 map: expected one map 'm'; got %s"
+               (String.concat ", "
+                  (List.map (fun (m : Basic_ir.map_decl) -> m.mname) maps))));
+      (* The body is a Map_dim wrapping a Residual_map_sum. *)
+      (match p.Basic_ir.body with
+      | Map_dim
+          { name = "m";
+            decl = { Basic_ir.mname = "m"; _ };
+            body = Residual_map_sum { map_name = "m"; threshold = 6; _ };
+          } -> ()
+      | _ ->
+          assert_failure
+            "w14 map: expected Map_dim { m } wrapping Residual_map_sum { m, 6 }"))
+
+(** W14: residual map-sum accept — values [1; 5] sum 6 ≥ 6 ⇒ Eval_reference unit.
+
+    The map's value list is walked at UPLC runtime by the on-chain list walk
+    (headList/tailList/unIData + PAdd + PLte), observed via [Eval_reference] —
+    not a host-folded boolean. This is genuine residual evidence the on-chain
+    program walks the map's values. *)
+let test_w14_map_residual_accept_eval _ =
+  (match Surface.parse_program w14_map_src with
+  | Error e ->
+      assert_failure
+        (Printf.sprintf "w14 map accept parse: line %d: %s" e.line e.message)
+  | Ok p ->
+      let out = Basic_ir.compile_program p in
+      (match out.artifacts with
+      | None ->
+          let diags =
+            String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+          in
+          assert_failure ("w14 map accept compile: " ^ diags)
+      | Some arts ->
+          assert_bool "w14 map accept uplc non-empty"
+            (String.length arts.uplc_text > 0);
+          (* Residual evidence: real list builtins in the emitted UPLC. *)
+          List.iter
+            (fun b ->
+              assert_bool
+                (Printf.sprintf "w14 map accept uplc mentions %s" b)
+                (contains ~affix:b arts.uplc_text))
+            [ "headList"; "mkCons"; "iData"; "unIData"; "addInteger";
+              "lessThanEqualsInteger" ]);
+      assert_bool "w14 map accept no Error"
+        (not (Diagnostic.has_error out.diagnostics));
+      let ev = Basic_ir.evaluate_program p in
+      assert_bool
+        (Printf.sprintf "w14 map accept unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev);
+      (* Surface entry point — the same public API a CLI would invoke. *)
+      let ev_surf = Surface.parse_and_eval w14_map_src in
+      assert_bool
+        (Printf.sprintf "w14 map accept (parse_and_eval) unit; got %s"
+           (Eval_reference.string_of_outcome ev_surf))
+        (Eval_reference.is_unit_success ev_surf))
+
+(** W14: residual map-sum reject — same map, threshold 100 ⇒ Failure.
+
+    Proves the walk really sums the values at UPLC runtime (a threshold of 100
+    cannot be met by values summing 6), so the reject path is genuine residual. *)
+let test_w14_map_residual_reject_eval _ =
+  let src =
+    String.concat "\n"
+      [
+        "PROGRAM MapResBad";
+        "DIM m AS MAP OF STRING TO INT = { \"a\" = 1, \"b\" = 5 }";
+        "REQUIRE MAP_SUM m >= 100";
+        "ACCEPT";
+        "";
+      ]
+  in
+  let ev = Surface.parse_and_eval src in
+  assert_bool
+    (Printf.sprintf "w14 map reject Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+(** W14: residual map-sum bound exceed — > max_n (8) entries ⇒ ABAS-RESIDUAL-BOUND.
+
+    A map with 9 entries exceeds the residual unroll bound, so [compile_program]
+    surfaces a single ABAS-RESIDUAL-BOUND diagnostic with no artifacts. *)
+let test_w14_map_residual_bound_exceed _ =
+  let src =
+    String.concat "\n"
+      ([
+         "PROGRAM MapBound";
+         "DIM m AS MAP OF STRING TO INT = { \"a\" = 1, \"b\" = 1, \"c\" = 1, \
+          \"d\" = 1, \"e\" = 1, \"f\" = 1, \"g\" = 1, \"h\" = 1, \"i\" = 1 }";
+         "REQUIRE MAP_SUM m >= 9";
+         "ACCEPT";
+         "";
+       ]
+       |> List.concat_map (fun l -> [ l ]))
+  in
+  (match Surface.parse_program src with
+  | Error e ->
+      assert_failure
+        (Printf.sprintf "w14 map bound parse: line %d: %s" e.line e.message)
+  | Ok p ->
+      let out = Basic_ir.compile_program p in
+      assert_bool "w14 map bound: expected no artifacts"
+        (Option.is_none out.artifacts);
+      let diag_str =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_bool
+        (Printf.sprintf "w14 map bound: expected ABAS-RESIDUAL-BOUND; diags=[%s]"
+           diag_str)
+        (List.exists
+           (fun (d : Diagnostic.t) -> d.Diagnostic.code = "ABAS-RESIDUAL-BOUND")
+           out.diagnostics))
+
+(** W14: host MAP_LOOKUP resolves to the declared map's value, folded as a
+    normal comparison. [MAP_LOOKUP(m, "a") = 1] with [m."a" = 1] ⇒ accept;
+    [MAP_LOOKUP(m, "b") = 99] ⇒ reject (folded, host-side). *)
+let test_w14_map_lookup_eval _ =
+  let accept_src =
+    String.concat "\n"
+      [
+        "PROGRAM MapLookup";
+        "DIM m AS MAP OF STRING TO INT = { \"a\" = 1, \"b\" = 5 }";
+        "REQUIRE MAP_LOOKUP(m, \"a\") = 1";
+        "ACCEPT";
+        "";
+      ]
+  in
+  let ev_acc = Surface.parse_and_eval accept_src in
+  assert_bool
+    (Printf.sprintf "w14 map lookup accept unit; got %s"
+       (Eval_reference.string_of_outcome ev_acc))
+    (Eval_reference.is_unit_success ev_acc);
+  let reject_src =
+    String.concat "\n"
+      [
+        "PROGRAM MapLookupBad";
+        "DIM m AS MAP OF STRING TO INT = { \"a\" = 1, \"b\" = 5 }";
+        "REQUIRE MAP_LOOKUP(m, \"b\") = 99";
+        "ACCEPT";
+        "";
+      ]
+  in
+  let ev_rej = Surface.parse_and_eval reject_src in
+  assert_bool
+    (Printf.sprintf "w14 map lookup reject Failure; got %s"
+       (Eval_reference.string_of_outcome ev_rej))
+    (Eval_reference.is_failure ev_rej)
+
+(** W14: MAP_LOOKUP missing map / missing key are located parse errors. *)
+let test_w14_map_lookup_negatives _ =
+  let cases =
+    [
+      (* missing map: MAP_LOOKUP(nomap, ...) before any DIM nomap *)
+      ( "PROGRAM P\nREQUIRE MAP_LOOKUP(nomap, \"a\") = 1\nACCEPT\n",
+        "missing map" );
+      (* missing key: map declared, key absent *)
+      ( "PROGRAM P\nDIM m AS MAP OF STRING TO INT = { \"a\" = 1 }\nREQUIRE MAP_LOOKUP(m, \"z\") = 1\nACCEPT\n",
+        "missing key" );
+      (* malformed: no operator *)
+      ( "PROGRAM P\nDIM m AS MAP OF STRING TO INT = { \"a\" = 1 }\nREQUIRE MAP_LOOKUP(m, \"a\")\nACCEPT\n",
+        "no operator" );
+      (* malformed: RHS is neither int nor identifier (parse_rhs rejects) *)
+      ( "PROGRAM P\nDIM m AS MAP OF STRING TO INT = { \"a\" = 1 }\nREQUIRE MAP_LOOKUP(m, \"a\") = @@\nACCEPT\n",
+        "bad RHS token" );
+    ]
+  in
+  List.iteri
+    (fun i (src, label) ->
+      (match Surface.parse_program src with
+       | Ok _ ->
+           assert_failure
+             (Printf.sprintf "w14 map lookup negative %d (%s): expected Error: %S"
+                i label src)
+       | Error e ->
+           assert_bool
+             (Printf.sprintf "w14 map lookup case %d (%s) empty msg" i label)
+             (String.trim e.message <> "");
+           assert_bool
+             (Printf.sprintf "w14 map lookup case %d (%s) line ≥ 1" i label)
+             (e.line >= 1)))
+    cases
+
+(** W14: FOR EACH RESIDUAL v IN map >= N — the FOR EACH alias of REQUIRE MAP_SUM.
+
+    Parses to a [Residual_map_sum] node, emits UPLC carrying the list builtins,
+    reaches Eval_reference unit on values [1;5] sum 6 ≥ 6, and is byte-identical
+    to the canonical REQUIRE MAP_SUM form (the alias is purely syntactic). *)
+let test_w14_map_for_each_residual_alias _ =
+  let for_each_src =
+    String.concat "\n"
+      [
+        "PROGRAM ForEachMap";
+        "DIM m AS MAP OF STRING TO INT = { \"a\" = 1, \"b\" = 5 }";
+        "FOR EACH RESIDUAL v IN m >= 6";
+        "ACCEPT";
+        "";
+      ]
+  in
+  (match Surface.parse_program for_each_src with
+  | Error e ->
+      assert_failure
+        (Printf.sprintf "w14 for-each parse: line %d: %s" e.line e.message)
+  | Ok p ->
+      (match p.Basic_ir.body with
+      | Map_dim
+          { body = Residual_map_sum { map_name = "m"; threshold = 6; _ }; _ } ->
+          ()
+      | _ ->
+          assert_failure
+            "w14 for-each: expected Map_dim wrapping Residual_map_sum { m, 6 }");
+      let out = Basic_ir.compile_program p in
+      (match out.artifacts with
+      | None ->
+          let diags =
+            String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+          in
+          assert_failure ("w14 for-each compile: " ^ diags)
+      | Some arts ->
+          assert_bool "w14 for-each uplc mentions headList"
+            (contains ~affix:"headList" arts.uplc_text);
+          assert_bool "w14 for-each uplc mentions addInteger"
+            (contains ~affix:"addInteger" arts.uplc_text));
+      let ev = Basic_ir.evaluate_program p in
+      assert_bool
+        (Printf.sprintf "w14 for-each accept unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev);
+      (* Same UPLC text as the canonical REQUIRE MAP_SUM form — the alias is
+         purely syntactic, so the emitted UPLC must be byte-identical. *)
+      (match Surface.parse_program w14_map_src with
+      | Error e ->
+          assert_failure
+            (Printf.sprintf "w14 canonical parse: line %d: %s" e.line e.message)
+      | Ok pc ->
+          let oc = Basic_ir.compile_program pc in
+          (match (oc.artifacts, out.artifacts) with
+          | Some ac, Some a ->
+              assert_equal ~printer:(fun s -> s) ac.uplc_text a.uplc_text
+          | _ -> assert_failure "w14: expected artifacts on both forms")))
+
+(** W14: MAP pretty round-trip — the DIM … AS MAP … form round-trips through
+    the parser, and REQUIRE MAP_SUM renders canonically. *)
+let test_w14_map_pretty _ =
+  (match Surface.parse_program w14_map_src with
+  | Error e ->
+      assert_failure
+        (Printf.sprintf "w14 pretty parse: line %d: %s" e.line e.message)
+  | Ok p ->
+      let pretty = Surface.pretty p in
+      assert_bool "w14 pretty mentions MAP OF STRING TO INT"
+        (contains ~affix:"MAP OF STRING TO INT" pretty);
+      assert_bool "w14 pretty mentions MAP_SUM"
+        (contains ~affix:"MAP_SUM" pretty);
+      (* Round-trip: the pretty output re-parses to the same shape. *)
+      (match Surface.parse_program pretty with
+      | Error e ->
+          assert_failure
+            (Printf.sprintf "w14 pretty round-trip: line %d: %s" e.line e.message)
+      | Ok p2 ->
+          (match p2.Basic_ir.body with
+          | Map_dim
+              { body = Residual_map_sum { map_name = "m"; threshold = 6; _ }; _ }
+            -> ()
+          | _ ->
+              assert_failure
+                "w14 pretty round-trip: expected Map_dim wrapping Residual_map_sum")))
+
+(** W14: explain over a residual-map program reports RESIDUAL MAP accept. *)
+let test_w14_map_explain _ =
+  (match Surface.parse_program w14_map_src with
+  | Error e ->
+      assert_failure
+        (Printf.sprintf "w14 explain parse: line %d: %s" e.line e.message)
+  | Ok p ->
+      (match Basic_ir.explain p with
+      | Error m -> assert_failure ("w14 explain error: " ^ m)
+      | Ok lines ->
+          let joined = String.concat "\n" lines in
+          assert_bool "w14 explain mentions MAP m"
+            (contains ~affix:"MAP m" joined);
+          assert_bool "w14 explain mentions RESIDUAL MAP"
+            (contains ~affix:"RESIDUAL MAP" joined);
+          assert_bool "w14 explain mentions RESIDUAL MAP accept"
+            (contains ~affix:"RESIDUAL MAP accept" joined)))
+
+(** W14: malformed MAP surface forms each fail with a non-empty located message. *)
+let test_w14_map_negatives _ =
+  let cases =
+    [
+      (* MAP_SUM: non-int threshold *)
+      ( "PROGRAM P\nDIM m AS MAP OF STRING TO INT = { \"a\" = 1 }\nREQUIRE MAP_SUM m >= lots\nACCEPT\n",
+        "non-int threshold" );
+      (* MAP_SUM: wrong op *)
+      ( "PROGRAM P\nDIM m AS MAP OF STRING TO INT = { \"a\" = 1 }\nREQUIRE MAP_SUM m > 1\nACCEPT\n",
+        "wrong op" );
+      (* MAP_SUM: missing threshold *)
+      ( "PROGRAM P\nDIM m AS MAP OF STRING TO INT = { \"a\" = 1 }\nREQUIRE MAP_SUM m >=\nACCEPT\n",
+        "missing threshold" );
+      (* FOR EACH RESIDUAL v IN map: missing IN *)
+      ( "PROGRAM P\nDIM m AS MAP OF STRING TO INT = { \"a\" = 1 }\nFOR EACH RESIDUAL v m >= 1\nACCEPT\n",
+        "missing IN" );
+      (* FOR EACH RESIDUAL v IN map: non-int threshold *)
+      ( "PROGRAM P\nDIM m AS MAP OF STRING TO INT = { \"a\" = 1 }\nFOR EACH RESIDUAL v IN m >= lots\nACCEPT\n",
+        "for-each non-int" );
+      (* MAP DIM: malformed entries (missing braces) *)
+      ( "PROGRAM P\nDIM m AS MAP OF STRING TO INT = a = 1\nACCEPT\n",
+        "malformed entries" );
+      (* MAP DIM: non-int value *)
+      ( "PROGRAM P\nDIM m AS MAP OF STRING TO INT = { \"a\" = x }\nACCEPT\n",
+        "non-int value" );
+    ]
+  in
+  List.iteri
+    (fun i (src, label) ->
+      (match Surface.parse_program src with
+       | Ok _ ->
+           assert_failure
+             (Printf.sprintf "w14 map negative %d (%s): expected Error: %S"
+                i label src)
+       | Error e ->
+           assert_bool
+             (Printf.sprintf "w14 map case %d (%s) empty msg" i label)
+             (String.trim e.message <> "");
+           assert_bool
+             (Printf.sprintf "w14 map case %d (%s) line ≥ 1" i label)
+             (e.line >= 1)))
+    cases
+
 (** ABAS-0: parse error corpus — each fails with non-empty located message. *)
 let test_surface_error_corpus _ =
   let cases =
@@ -3378,6 +3738,27 @@ let suite =
          >:: test_w13_cli_format_roundtrip;
          "W13: CLI explain on residual sum reports accept"
          >:: test_w13_cli_explain_residual;
+         (* ABAS-2 (W14): MAP surface + residual values walk *)
+         "W14: MAP DIM + REQUIRE MAP_SUM parse to Map_dim/Residual_map_sum"
+         >:: test_w14_map_parse;
+         "W14: residual map-sum accept → Eval_reference unit"
+         >:: test_w14_map_residual_accept_eval;
+         "W14: residual map-sum reject → Eval_reference Failure"
+         >:: test_w14_map_residual_reject_eval;
+         "W14: residual map-sum bound exceed → ABAS-RESIDUAL-BOUND"
+         >:: test_w14_map_residual_bound_exceed;
+         "W14: MAP_LOOKUP host resolve accept+reject"
+         >:: test_w14_map_lookup_eval;
+         "W14: MAP_LOOKUP missing map/key → located error"
+         >:: test_w14_map_lookup_negatives;
+         "W14: FOR EACH RESIDUAL v IN map alias → byte-identical UPLC"
+         >:: test_w14_map_for_each_residual_alias;
+         "W14: MAP pretty round-trip"
+         >:: test_w14_map_pretty;
+         "W14: MAP explain reports RESIDUAL MAP accept"
+         >:: test_w14_map_explain;
+         "W14: MAP malformed → located error"
+         >:: test_w14_map_negatives;
        ]
 
 let () = run_test_tt_main suite
