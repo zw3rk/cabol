@@ -957,6 +957,269 @@ let test_naf_safe_policy _ =
   assert_bool "safe explain ACCEPT"
     (List.exists (fun l -> String.equal l "decision ACCEPT") lines)
 
+(** CLOG-5 seed — bounded transitive closure on a finite delegation graph.
+
+    [bounded_reachability] is BFS over the finite [delegates/2] relation,
+    hard-capped at [max_depth] hops. The status flag is honest: a chain
+    exhausted within the cap reports [`Converged]; a cap that leaves
+    further-reachable nodes undiscovered reports [`HitBound]. *)
+
+(** bounded_reachability: depth 1 from alice reaches only bob; because
+    bob→carol exists but lies beyond the cap, the honest status is
+    [`HitBound]. Depth 2 reaches bob AND carol; the chain is exhausted,
+    so status is [`Converged]. The status is honest about whether further
+    reachable nodes may exist past the bound. *)
+let test_relcore_bounded_reachability _ =
+  let base = Relcore.fixture_delegation () in
+  (* Depth 1: alice → bob only; carol lies beyond the cap → HitBound. *)
+  let reached1, st1 =
+    Relcore.bounded_reachability ~max_depth:1 base ~edge_pred:"delegates"
+      ~from:(Relcore.TStr "alice")
+  in
+  assert_equal ~msg:"reach depth1 = [bob]" ~printer:(fun xs ->
+      String.concat ","
+        (List.map Relcore.term_to_string xs)) [ Relcore.TStr "bob" ] reached1;
+  assert_equal ~msg:"reach depth1 status HitBound (carol beyond cap)"
+    ~printer:(function `Converged -> "Converged" | `HitBound -> "HitBound")
+    `HitBound st1;
+  (* Depth 2: alice → bob → carol; chain exhausted → Converged. *)
+  let reached2, st2 =
+    Relcore.bounded_reachability ~max_depth:2 base ~edge_pred:"delegates"
+      ~from:(Relcore.TStr "alice")
+  in
+  assert_equal ~msg:"reach depth2 = [bob;carol]" ~printer:(fun xs ->
+      String.concat ","
+        (List.map Relcore.term_to_string xs))
+    [ Relcore.TStr "bob"; Relcore.TStr "carol" ] reached2;
+  assert_equal ~msg:"reach depth2 status Converged"
+    ~printer:(function `Converged -> "Converged" | `HitBound -> "HitBound")
+    `Converged st2;
+  (* Depth 0: empty result, Converged. *)
+  let reached0, st0 =
+    Relcore.bounded_reachability ~max_depth:0 base ~edge_pred:"delegates"
+      ~from:(Relcore.TStr "alice")
+  in
+  assert_equal ~msg:"reach depth0 = []" ~printer:(fun xs ->
+      String.concat ","
+        (List.map Relcore.term_to_string xs)) [] reached0;
+  assert_equal ~msg:"reach depth0 status Converged"
+    ~printer:(function `Converged -> "Converged" | `HitBound -> "HitBound")
+    `Converged st0;
+  (* Carol is a sink: no out-edges → empty reach, Converged. *)
+  let reached_carol, st_carol =
+    Relcore.bounded_reachability ~max_depth:5 base ~edge_pred:"delegates"
+      ~from:(Relcore.TStr "carol")
+  in
+  assert_equal ~msg:"reach from carol = []" ~printer:(fun xs ->
+      String.concat ","
+        (List.map Relcore.term_to_string xs)) [] reached_carol;
+  assert_equal ~msg:"reach from carol status Converged"
+    ~printer:(function `Converged -> "Converged" | `HitBound -> "HitBound")
+    `Converged st_carol
+
+(** bounded_reachability: depth cap stops before the chain ends, leaving
+    carol undiscovered → honest [`HitBound]. The function does not hang
+    and does not silently report [`Converged] on an incomplete search. *)
+let test_relcore_bounded_reachability_hit_bound _ =
+  (* Build a 3-hop chain alice → bob → carol → dave so that max_depth 1
+     and 2 each leave undiscovered nodes beyond the cap. *)
+  let base =
+    Relcore.fixture_delegation ()
+    |> fun b ->
+    Relcore.assert_fact b
+      { Relcore.pred = "delegates"; args = [ Relcore.TStr "carol"; Relcore.TStr "dave" ] }
+  in
+  (* Depth 1 from alice: reaches bob; bob→carol exists undiscovered → HitBound. *)
+  let _reached1, st1 =
+    Relcore.bounded_reachability ~max_depth:1 base ~edge_pred:"delegates"
+      ~from:(Relcore.TStr "alice")
+  in
+  assert_equal ~msg:"depth1 on 3-chain hits bound"
+    ~printer:(function `Converged -> "Converged" | `HitBound -> "HitBound")
+    `HitBound st1;
+  (* Depth 2 from alice: reaches bob,carol; carol→dave undiscovered → HitBound. *)
+  let _reached2, st2 =
+    Relcore.bounded_reachability ~max_depth:2 base ~edge_pred:"delegates"
+      ~from:(Relcore.TStr "alice")
+  in
+  assert_equal ~msg:"depth2 on 3-chain hits bound"
+    ~printer:(function `Converged -> "Converged" | `HitBound -> "HitBound")
+    `HitBound st2;
+  (* Depth 3: reaches bob,carol,dave; dave is a sink → Converged. *)
+  let reached3, st3 =
+    Relcore.bounded_reachability ~max_depth:3 base ~edge_pred:"delegates"
+      ~from:(Relcore.TStr "alice")
+  in
+  assert_equal ~msg:"reach depth3 = [bob;carol;dave]" ~printer:(fun xs ->
+      String.concat ","
+        (List.map Relcore.term_to_string xs))
+    [ Relcore.TStr "bob"; Relcore.TStr "carol"; Relcore.TStr "dave" ] reached3;
+  assert_equal ~msg:"depth3 status Converged"
+    ~printer:(function `Converged -> "Converged" | `HitBound -> "HitBound")
+    `Converged st3
+
+(** bounded_closure: materializes the transitive closure into
+    [reachable/2] for every source. On the 2-hop delegation chain with
+    depth ≥ 2, [reachable(alice,carol)] holds; the aggregate status is
+    [`Converged] (the chain is fully covered). *)
+let test_relcore_bounded_closure _ =
+  let base = Relcore.fixture_delegation () in
+  let base', status =
+    Relcore.bounded_closure ~max_depth:2 base ~edge_pred:"delegates"
+      ~reach_pred:"reachable"
+  in
+  assert_bool "reachable(alice,bob) holds"
+    (Relcore.goal_holds base' ~pred:"reachable"
+       ~args:[ Relcore.TStr "alice"; Relcore.TStr "bob" ]);
+  assert_bool "reachable(alice,carol) holds (2-hop)"
+    (Relcore.goal_holds base' ~pred:"reachable"
+       ~args:[ Relcore.TStr "alice"; Relcore.TStr "carol" ]);
+  assert_bool "reachable(bob,carol) holds"
+    (Relcore.goal_holds base' ~pred:"reachable"
+       ~args:[ Relcore.TStr "bob"; Relcore.TStr "carol" ]);
+  (* Negative: carol is a sink, so reachable(carol,_) is empty. *)
+  assert_bool "reachable(carol,_) does not hold"
+    (not
+       (Relcore.goal_holds base' ~pred:"reachable"
+          ~args:[ Relcore.TStr "carol"; Relcore.TStr "bob" ]));
+  assert_equal ~msg:"closure status Converged"
+    ~printer:(function `Converged -> "Converged" | `HitBound -> "HitBound")
+    `Converged status
+
+(** bounded_closure with a too-tight cap leaves carol undiscovered →
+    honest [`HitBound], and [reachable(alice,carol)] does NOT hold. *)
+let test_relcore_bounded_closure_hit_bound _ =
+  let base = Relcore.fixture_delegation () in
+  let base', status =
+    Relcore.bounded_closure ~max_depth:1 base ~edge_pred:"delegates"
+      ~reach_pred:"reachable"
+  in
+  assert_bool "reachable(alice,bob) holds at depth1"
+    (Relcore.goal_holds base' ~pred:"reachable"
+       ~args:[ Relcore.TStr "alice"; Relcore.TStr "bob" ]);
+  assert_bool "reachable(alice,carol) does NOT hold at depth1"
+    (not
+       (Relcore.goal_holds base' ~pred:"reachable"
+          ~args:[ Relcore.TStr "alice"; Relcore.TStr "carol" ]));
+  assert_equal ~msg:"closure status HitBound at depth1"
+    ~printer:(function `Converged -> "Converged" | `HitBound -> "HitBound")
+    `HitBound status
+
+(** bounded_reachability does not hang on a cycle — the dedup guard
+    terminates the frontier even with a back-edge. *)
+let test_relcore_bounded_reachability_cycle _ =
+  let base =
+    Relcore.empty_base
+    |> fun b ->
+    Relcore.assert_fact b
+      { Relcore.pred = "delegates"; args = [ Relcore.TStr "x"; Relcore.TStr "y" ] }
+    |> fun b ->
+    Relcore.assert_fact b
+      { Relcore.pred = "delegates"; args = [ Relcore.TStr "y"; Relcore.TStr "x" ] }
+  in
+  let reached, st =
+    Relcore.bounded_reachability ~max_depth:5 base ~edge_pred:"delegates"
+      ~from:(Relcore.TStr "x")
+  in
+  assert_equal ~msg:"cycle reach = [x;y]" ~printer:(fun xs ->
+      String.concat ","
+        (List.map Relcore.term_to_string xs))
+    [ Relcore.TStr "x"; Relcore.TStr "y" ] reached;
+  assert_equal ~msg:"cycle status Converged (dedup empties frontier)"
+    ~printer:(function `Converged -> "Converged" | `HitBound -> "HitBound")
+    `Converged st
+
+(** CLOG-5 residual — delegation-reachability policy via Eval_reference.
+
+    Full residual path:
+      Relcore.compile_delegation_reach → artifacts →
+      Eval_reference.evaluate_validator. Accept (alice→carol at depth 2)
+      → unit success; reject (depth 1 too tight, or unreachable target)
+      → Failure + error term in UPLC. On-chain code is still a plain
+      decision program; no graph search in UPLC. *)
+let test_delegation_reach_policy _ =
+  (* Accept: reachable(alice,carol) within depth 2. *)
+  let out_ok =
+    Relcore.compile_delegation_reach ~name:"CardaLog-delegate-ok" ~max_depth:2
+      ~from:"alice" ~target:"carol" ()
+  in
+  (match out_ok.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out_ok.diagnostics)
+      in
+      assert_failure ("delegate ok artifacts: " ^ diags)
+  | Some a ->
+      assert_bool "delegate ok uplc" (String.length a.uplc_text > 0);
+      assert_bool "delegate ok: accept UPLC has no error term"
+        (not (contains_substr (String.lowercase_ascii a.uplc_text) "error"));
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "delegate ok Eval_reference unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev));
+  assert_bool "delegate ok no Error"
+    (not (Diagnostic.has_error out_ok.diagnostics));
+  (* Reject: depth 1 too tight — carol not reachable from alice. *)
+  let out_bad =
+    Relcore.compile_delegation_reach ~name:"CardaLog-delegate-tight"
+      ~max_depth:1 ~from:"alice" ~target:"carol" ()
+  in
+  (match out_bad.artifacts with
+  | None -> assert_failure "delegate reject still produces UPLC error term"
+  | Some a ->
+      assert_bool "delegate reject uplc" (String.length a.uplc_text > 0);
+      assert_bool "delegate reject uplc carries an error term"
+        (contains_substr (String.lowercase_ascii a.uplc_text) "error");
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "delegate reject Eval_reference Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev));
+  assert_bool "delegate reject no compiler Error"
+    (not (Diagnostic.has_error out_bad.diagnostics));
+  (* Reject: unreachable target — dave is in no edge. *)
+  let out_unreach =
+    Relcore.compile_delegation_reach ~name:"CardaLog-delegate-unreach"
+      ~max_depth:3 ~from:"alice" ~target:"dave" ()
+  in
+  (match out_unreach.artifacts with
+  | None -> assert_failure "unreach reject still produces UPLC error term"
+  | Some a ->
+      assert_bool "unreach reject uplc carries an error term"
+        (contains_substr (String.lowercase_ascii a.uplc_text) "error");
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "unreach reject Eval_reference Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** CLOG-6 seed — [explain_plan] produces a stable, non-empty planner
+    string naming rule heads, body goal counts, determinism, and the
+    left-to-right goal predicates. Deterministic for a fixed rule set. *)
+let test_relcore_explain_plan _ =
+  let plan = Relcore.explain_plan [ Relcore.rule_signer_role ] in
+  assert_bool "plan non-empty" (String.length plan > 0);
+  assert_bool "plan names rule head signer_role"
+    (contains_substr plan "signer_role");
+  assert_bool "plan names body goal role_holder"
+    (contains_substr plan "role_holder");
+  assert_bool "plan names body goal signer"
+    (contains_substr plan "signer");
+  assert_bool "plan records det semidet"
+    (contains_substr plan "semidet");
+  (* Deterministic: same rules → identical string. *)
+  let plan2 = Relcore.explain_plan [ Relcore.rule_signer_role ] in
+  assert_equal ~printer:(fun s -> s) plan plan2;
+  (* NAF rule: negated literal rendered with [not_] marker. *)
+  let plan_naf = Relcore.explain_plan [ Relcore.rule_safe ] in
+  assert_bool "plan naf names not_blocked"
+    (contains_substr plan_naf "not_blocked");
+  (* Empty rule list still yields a non-empty header. *)
+  let plan_empty = Relcore.explain_plan [] in
+  assert_bool "plan empty has header"
+    (contains_substr plan_empty "plan: rules=0")
+
 let suite =
   "cardalog"
   >::: [
@@ -1003,6 +1266,22 @@ let suite =
          "CLOG-4 safe(Who) NAF derive + witness" >:: test_relcore_naf_safe_derive;
          "CLOG-4 safe policy compile + Eval_reference"
          >:: test_naf_safe_policy;
+         (* CLOG-5 seed — bounded transitive closure on a finite graph *)
+         "CLOG-5 bounded_reachability (depth + status)"
+         >:: test_relcore_bounded_reachability;
+         "CLOG-5 bounded_reachability HitBound honest"
+         >:: test_relcore_bounded_reachability_hit_bound;
+         "CLOG-5 bounded_closure materializes reachable/2"
+         >:: test_relcore_bounded_closure;
+         "CLOG-5 bounded_closure HitBound honest"
+         >:: test_relcore_bounded_closure_hit_bound;
+         "CLOG-5 bounded_reachability cycle (no hang)"
+         >:: test_relcore_bounded_reachability_cycle;
+         "CLOG-5 delegation-reach policy compile + Eval_reference"
+         >:: test_delegation_reach_policy;
+         (* CLOG-6 seed — planner string over a rule set *)
+         "CLOG-6 explain_plan planner string"
+         >:: test_relcore_explain_plan;
        ]
 
 let () = run_test_tt_main suite
