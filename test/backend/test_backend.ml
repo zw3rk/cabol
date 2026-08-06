@@ -415,6 +415,41 @@ let test_eval_list_null_head_tail_cons _ =
         (Printf.sprintf "mkCons 1 [] → [1]; got %s"
            (Eval_reference.string_of_outcome other))
 
+
+let test_eval_idata_mkNil_unidata _ =
+  let open Cabol_uplc.Uplc_ast in
+  let idata =
+    Apply (Builtin IData, Constant (Integer (Z.of_int 9)))
+  in
+  (match Eval_reference.run (mk_program idata) with
+  | Eval_reference.Success (Eval_reference.VConst (Data (I z)))
+    when Z.equal z (Z.of_int 9) ->
+      ()
+  | other ->
+      assert_failure
+        (Printf.sprintf "iData 9; got %s"
+           (Eval_reference.string_of_outcome other)));
+  let nil = Apply (Builtin MkNilData, Constant Unit) in
+  (match Eval_reference.run (mk_program nil) with
+  | Eval_reference.Success (Eval_reference.VConst (List (TyData, []))) -> ()
+  | other ->
+      assert_failure
+        (Printf.sprintf "mkNilData; got %s"
+           (Eval_reference.string_of_outcome other)));
+  let uni =
+    Apply
+      ( Builtin UnIData,
+        Constant (Data (I (Z.of_int 4))) )
+  in
+  match Eval_reference.run (mk_program uni) with
+  | Eval_reference.Success (Eval_reference.VConst (Integer z))
+    when Z.equal z (Z.of_int 4) ->
+      ()
+  | other ->
+      assert_failure
+        (Printf.sprintf "unIData (I 4); got %s"
+           (Eval_reference.string_of_outcome other))
+
 let test_eval_validator_entry_c00_accept _ =
   let config = default_config () in
   let input = make_input c00_accept_program in
@@ -486,6 +521,8 @@ let suite =
          "eval: saturated ifThenElse" >:: test_eval_if_then_else;
          "eval: list null/head/tail/cons (S3)"
          >:: test_eval_list_null_head_tail_cons;
+         "eval: iData/mkNilData/unIData"
+         >:: test_eval_idata_mkNil_unidata;
          "eval: evaluate_validator C00 accept"
          >:: test_eval_validator_entry_c00_accept;
          "eval: evaluate_validator C00 reject"

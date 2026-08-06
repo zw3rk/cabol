@@ -157,3 +157,120 @@ let to_sum_threshold_program ?(name = "PasCard-sum-threshold")
     types = [];
     functions = [];
   }
+
+(** PASC-4: residual list walk via [PMkNilData]/[PIData]/[PMkCons]/
+    [PNullList]/[PHeadList]/[PTailList]/[PUnIData]/[PAdd]/[PLte].
+
+    Builds a fixed [List Data] of [IData] integers in CPS (no host-fold sum),
+    then folds with head/tail/nullList. Requires BE-009 residual for those
+    builtins (S3). N ≤ [max_sum_residual_n]. *)
+let to_list_walk_sum_cps ?(name = "PasCard-list-walk-sum")
+    ?(reject_message = "list-walk: below threshold") ~(threshold : int)
+    (c : t) : Cabol_cps.Cps_ast.program =
+  let open Cabol_backend in
+  let open Cabol_cps in
+  let sp = Cps_builder.synthetic_span ~filename:name () in
+  let items = c.items in
+  let n = List.length items in
+  if n > max_sum_residual_n then
+    invalid_arg
+      (Printf.sprintf
+         "Bound_coll.to_list_walk_sum_cps: N=%d exceeds bound %d" n
+         max_sum_residual_n);
+  (* Unrolled build+walk (no recursive letcont — codegen forbids free rec k).
+     Build list with mkNilData/iData/mkCons; walk with headList/tailList/unIData. *)
+  let thr_check (acc_var : string) : Cps_ast.term =
+    let k_lte = "k_lte" in
+    Cps_builder.letcont sp k_lte [ "ok" ]
+      (Cps_builder.if_ sp (Cps_builder.var sp "ok")
+         (Cps_builder.halt sp (Cps_builder.unit sp))
+         (Cps_builder.error sp reject_message))
+      (Cps_builder.prim sp Cps_ast.PLte
+         [ Cps_builder.int sp threshold; Cps_builder.var sp acc_var ]
+         k_lte)
+  in
+  (* After list [lst] is built, unroll N head/tail/unI/add steps. *)
+  let rec walk (lst_var : string) (acc_var : string) (remain : int) :
+      Cps_ast.term =
+    if remain = 0 then thr_check acc_var
+    else
+      let k_head = Printf.sprintf "k_h_%d" remain in
+      let k_tail = Printf.sprintf "k_t_%d" remain in
+      let k_uni = Printf.sprintf "k_u_%d" remain in
+      let k_add = Printf.sprintf "k_a_%d" remain in
+      let hd = Printf.sprintf "hd_%d" remain in
+      let tl = Printf.sprintf "tl_%d" remain in
+      let i = Printf.sprintf "i_%d" remain in
+      let acc2 = Printf.sprintf "acc_%d" remain in
+      Cps_builder.letcont sp k_head [ hd ]
+        (Cps_builder.letcont sp k_tail [ tl ]
+           (Cps_builder.letcont sp k_uni [ i ]
+              (Cps_builder.letcont sp k_add [ acc2 ]
+                 (walk tl acc2 (remain - 1))
+                 (Cps_builder.prim sp Cps_ast.PAdd
+                    [ Cps_builder.var sp acc_var; Cps_builder.var sp i ]
+                    k_add))
+              (Cps_builder.prim sp Cps_ast.PUnIData
+                 [ Cps_builder.var sp hd ] k_uni))
+           (Cps_builder.prim sp Cps_ast.PTailList
+              [ Cps_builder.var sp lst_var ] k_tail))
+        (Cps_builder.prim sp Cps_ast.PHeadList
+           [ Cps_builder.var sp lst_var ] k_head)
+  in
+  let rec build_list (xs : int list) (i : int) (k_done : string -> Cps_ast.term)
+      : Cps_ast.term =
+    match xs with
+    | [] ->
+        let k_nil = Printf.sprintf "k_nil_%d" i in
+        Cps_builder.letcont sp k_nil [ "nil" ] (k_done "nil")
+          (Cps_builder.prim sp Cps_ast.PMkNilData [ Cps_builder.unit sp ] k_nil)
+    | x :: rest ->
+        let k_idata = Printf.sprintf "k_idata_%d" i in
+        let k_cons = Printf.sprintf "k_cons_%d" i in
+        let d = Printf.sprintf "d%d" i in
+        build_list rest (i + 1) (fun tail_var ->
+            Cps_builder.letcont sp k_idata [ d ]
+              (Cps_builder.letcont sp k_cons [ "l" ] (k_done "l")
+                 (Cps_builder.prim sp Cps_ast.PMkCons
+                    [ Cps_builder.var sp d; Cps_builder.var sp tail_var ]
+                    k_cons))
+              (Cps_builder.prim sp Cps_ast.PIData [ Cps_builder.int sp x ]
+                 k_idata))
+  in
+  let body =
+    match items with
+    | [] ->
+        Cps_builder.let_ sp "acc0" (Cps_builder.int sp 0) (thr_check "acc0")
+    | _ ->
+        build_list items 0 (fun list_var ->
+            Cps_builder.let_ sp "acc0" (Cps_builder.int sp 0)
+              (walk list_var "acc0" n))
+  in
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+
+let compile_list_walk_sum ?config ?(name = "PasCard-list-walk-sum")
+    ~threshold (c : t) : Cabol_backend.Compile.compile_outcome =
+  let config =
+    Option.value config
+      ~default:
+        (let c = Cabol_backend.Backend_config.default () in
+         {
+           c with
+           language_id = "pascard";
+           language_version = "0.1.0-rc1";
+           emit_source_map = true;
+         })
+  in
+  let program = to_list_walk_sum_cps ~name ~threshold c in
+  let input : Cabol_backend.Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = Cabol_backend.Backend_input.No_fields;
+      language_id = "pascard";
+      language_version = "0.1.0-rc1";
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Cabol_backend.Compile.compile_from_cps config input

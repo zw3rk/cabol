@@ -907,6 +907,60 @@ let json_escape (s : string) : string =
     s;
   Buffer.contents buf
 
+(** S1 residual: apply [UnConstrData] to the [ctx] parameter then halt unit.
+
+    Proves the compiled validator **uses** the ScriptContext Data argument
+    (not ignore). Requires BE-009 [unConstrData]. Pair result is discarded. *)
+let residual_use_sc_data_cps ?(name = "PasCard-use-sc-data") () :
+    Cabol_cps.Cps_ast.program =
+  let open Cabol_cps in
+  let sp = Cps_builder.synthetic_span ~filename:name () in
+  let body =
+    Cps_builder.letcont sp "k_uc" [ "pair" ]
+      (Cps_builder.halt sp (Cps_builder.unit sp))
+      (Cps_builder.prim sp Cps_ast.PUnConstrData
+         [ Cps_builder.var sp "ctx" ] "k_uc")
+  in
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+
+let compile_residual_use_sc_data ?config () : Compile.compile_outcome =
+  let config =
+    Option.value config
+      ~default:
+        (let c = Backend_config.default () in
+         {
+           c with
+           language_id;
+           language_version;
+           emit_source_map = true;
+         })
+  in
+  let program = residual_use_sc_data_cps () in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id;
+      language_version;
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
+let eval_residual_use_sc_data (fx : Cabol_kernel.Sc_fixture.t) :
+    Compile.compile_outcome * Eval_reference.t =
+  let out = compile_residual_use_sc_data () in
+  let ev =
+    match out.artifacts with
+    | None -> Eval_reference.Failure "compile residual_use_sc_data failed"
+    | Some arts ->
+        let ctx = Cabol_kernel.Sc_fixture.to_script_context_data fx in
+        Eval_reference.evaluate_validator_with_data arts ctx
+  in
+  (out, ev)
+
 (** PASC-5 cost-report stub from a compile outcome.
 
     Text-size / fingerprint measurements only — **not** ledger-era CPU or
@@ -942,28 +996,66 @@ let cost_report_json (out : Compile.compile_outcome) : string =
         diag_n
         (if has_err then "true" else "false")
 
-(** PASC-5 CIP-57-shaped blueprint **stub** (not full monorepo [Cip57]).
+(** Flat-encode UPLC text via [pluc] (same approach as [cabol.ml] blueprint).
+    Returns [Error] when pluc is missing or conversion fails. *)
+let pluc_flat_encode (uplc_text : string) : (bytes, string) result =
+  let tmp_in = Filename.temp_file "pascard_bp_" ".uplc" in
+  let tmp_out = Filename.temp_file "pascard_bp_" ".flat" in
+  let oc = open_out tmp_in in
+  output_string oc uplc_text;
+  close_out oc;
+  let cmd =
+    Printf.sprintf "pluc --echo --output-format flat %s > %s 2>/dev/null"
+      (Filename.quote tmp_in) (Filename.quote tmp_out)
+  in
+  let rc = Sys.command cmd in
+  let bytes_opt =
+    if rc = 0 && Sys.file_exists tmp_out then (
+      let ic = open_in_bin tmp_out in
+      let n = in_channel_length ic in
+      let b = Bytes.create n in
+      really_input ic b 0 n;
+      close_in ic;
+      Some b)
+    else None
+  in
+  (try Sys.remove tmp_in with _ -> ());
+  (try Sys.remove tmp_out with _ -> ());
+  match (rc, bytes_opt) with
+  | 0, Some b when Bytes.length b > 0 -> Ok b
+  | 0, _ -> Error "pluc flat encode produced empty output"
+  | rc, _ ->
+      Error
+        (Printf.sprintf
+           "pluc --output-format flat failed (exit %d); ensure pluc on PATH" rc)
 
-    Monorepo [Cabol_common.Cip57] expects CABOL surface [Ast.program]
-    (identification / LINKAGE records). PasCard host AST has no such
-    fields, so this emits a minimal hand-built JSON document suitable as
-    a tooling placeholder. [compiledCode] is empty until a double-CBOR
-    hex path is wired; [hash] is omitted. Returns [None] when compile
-    produced no artifacts. *)
+(** PASC-5 CIP-57-shaped blueprint with **real** double-CBOR [compiledCode]
+    when [pluc] is available; otherwise reports failure (no silent empty
+    compiledCode). [pascardStub] is [false] when hex is present. *)
 let blueprint_stub_json ~(title : string) (out : Compile.compile_outcome) :
     string option =
   match out.artifacts with
   | None -> None
   | Some arts ->
       let uplc_chars = String.length arts.uplc_text in
+      let compiled_code, is_stub, note =
+        match pluc_flat_encode arts.uplc_text with
+        | Ok flat ->
+            let hex = Cabol_common.Cip57.double_cbor_wrap_hex flat in
+            (hex, false, "double-CBOR hex via pluc flat encode")
+        | Error msg ->
+            ("", true, "compiledCode unavailable: " ^ msg)
+      in
       let body =
         Printf.sprintf
-          {|{"preamble":{"title":"%s","description":"PasCard CIP-57 stub (not full Cip57; no double-CBOR hex yet)","version":"%s","plutusVersion":"v3","license":"Apache-2.0","language":"%s"},"validators":[{"title":"%s","compiledCode":"","compiledCodeNote":"stub: UPLC text present (%d chars); hex envelope deferred","sourceMapPresent":%s}],"definitions":{},"pascardStub":true,"buildFingerprint":"%s"}|}
-          (json_escape title) language_version language_id (json_escape title)
-          uplc_chars
+          {|{"preamble":{"title":"%s","description":"PasCard CIP-57 blueprint (%s)","version":"%s","plutusVersion":"v3","license":"Apache-2.0","language":"%s"},"validators":[{"title":"%s","compiledCode":"%s","compiledCodeNote":"%s","sourceMapPresent":%s,"uplcTextChars":%d}],"definitions":{},"pascardStub":%s,"buildFingerprint":"%s"}|}
+          (json_escape title) (json_escape note) language_version language_id
+          (json_escape title) (json_escape compiled_code) (json_escape note)
           (match arts.source_map_v3 with
           | Some _ -> "true"
           | None -> "false")
+          uplc_chars
+          (if is_stub then "true" else "false")
           (json_escape arts.build_fingerprint)
       in
       Some body

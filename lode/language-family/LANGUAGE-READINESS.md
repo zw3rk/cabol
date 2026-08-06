@@ -1,6 +1,7 @@
 # Language readiness matrix (living)
 
-**Updated:** 2026-08-06 (readiness finalization — done/narrowed only)  
+**Updated:** 2026-08-06 (aligned with GOAL-FOUR-LANGUAGES-COMPLETE reopen)
+**Full DoD:** see [`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md) — residual/seed bars are **not** full completion.  
 **Goal:** [`GOAL-LANGUAGES-AMBITIOUS.md`](./GOAL-LANGUAGES-AMBITIOUS.md)
 
 Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
@@ -71,6 +72,10 @@ CLOG-0…2, KARD-0…2, CABOL family C01 + Class A + agreement) must be
 ---
 
 ## Narrow residuals (honest, out of “MVP done”)
+
+**Full-completion goal** (`GOAL-FOUR-LANGUAGES-COMPLETE.md`) **reopens** these
+as incomplete DoD — not acceptable end states until closed or user escalates.
+
 
 These are **explicit narrows**, not silent incompleteness. They do **not**
 block goal completion under §5 once the MVP rows above are `done`/`narrowed`.

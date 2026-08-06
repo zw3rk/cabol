@@ -41,3 +41,20 @@ val to_sum_threshold_program :
   threshold:int ->
   t ->
   Ast.program
+
+(** Residual list walk: build [List Data] via mkNilData/iData/mkCons, fold
+    with nullList/headList/tailList/unIData + PAdd, then PLte threshold.
+    Compiles under [No_fields]; requires BE-009 Data+list residual. *)
+val to_list_walk_sum_cps :
+  ?name:string ->
+  ?reject_message:string ->
+  threshold:int ->
+  t ->
+  Cabol_cps.Cps_ast.program
+
+val compile_list_walk_sum :
+  ?config:Cabol_backend.Backend_config.t ->
+  ?name:string ->
+  threshold:int ->
+  t ->
+  Cabol_backend.Compile.compile_outcome

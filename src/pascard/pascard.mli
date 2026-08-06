@@ -245,6 +245,21 @@ module Bound_coll : sig
     threshold:int ->
     t ->
     Ast.program
+
+  (** Residual list walk (mkNilData/iData/mkCons + head/tail/null/unIData). *)
+  val to_list_walk_sum_cps :
+    ?name:string ->
+    ?reject_message:string ->
+    threshold:int ->
+    t ->
+    Cabol_cps.Cps_ast.program
+
+  val compile_list_walk_sum :
+    ?config:Cabol_backend.Backend_config.t ->
+    ?name:string ->
+    threshold:int ->
+    t ->
+    Cabol_backend.Compile.compile_outcome
 end
 
 (** {1 Pretty-printer (PASC-0 formatter prototype)} *)
@@ -575,6 +590,19 @@ val eval_with_sc_data_project :
   Cabol_backend.Compile.compile_outcome
   * Cabol_backend.Eval_reference.t
   * (Ast.program, string) result
+
+(** Residual CPS that [UnConstrData]s the [ctx] parameter (uses SC Data arg). *)
+val residual_use_sc_data_cps :
+  ?name:string -> unit -> Cabol_cps.Cps_ast.program
+
+val compile_residual_use_sc_data :
+  ?config:Cabol_backend.Backend_config.t ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+val eval_residual_use_sc_data :
+  Cabol_kernel.Sc_fixture.t ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
 (** {1 PASC-5 artifact stubs (cost report + blueprint)} *)
 

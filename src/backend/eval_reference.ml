@@ -75,7 +75,10 @@ let builtin_arity = function
   | Uplc_ast.SubtractInteger | Uplc_ast.MultiplyInteger | Uplc_ast.MkCons ->
       2
   | Uplc_ast.IfThenElse -> 3
-  | Uplc_ast.HeadList | Uplc_ast.TailList | Uplc_ast.NullList -> 1
+  | Uplc_ast.HeadList | Uplc_ast.TailList | Uplc_ast.NullList
+  | Uplc_ast.IData | Uplc_ast.UnIData | Uplc_ast.MkNilData
+  | Uplc_ast.UnConstrData | Uplc_ast.FstPair | Uplc_ast.SndPair ->
+      1
   | _ -> -1
       (** unknown / unsupported for saturated reduction *)
 
@@ -147,6 +150,36 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
       | VConst hc, Some (ty, xs) ->
           Ok (VConst (Uplc_ast.List (ty, hc :: xs)))
       | _ -> Error (Step_fail "mkCons: head not const or tail not list"))
+  | Uplc_ast.MkNilData, [ VConst Uplc_ast.Unit ] ->
+      Ok (VConst (Uplc_ast.List (Uplc_ast.TyData, [])))
+  | Uplc_ast.MkNilData, _ -> Error (Step_fail "mkNilData: expected unit")
+  | Uplc_ast.IData, [ VConst (Uplc_ast.Integer z) ] ->
+      Ok (VConst (Uplc_ast.Data (Uplc_ast.I z)))
+  | Uplc_ast.IData, _ -> Error (Step_fail "iData: expected integer")
+  | Uplc_ast.UnIData, [ VConst (Uplc_ast.Data (Uplc_ast.I z)) ] ->
+      Ok (VConst (Uplc_ast.Integer z))
+  | Uplc_ast.UnIData, _ -> Error (Step_fail "unIData: expected I Data")
+  | Uplc_ast.UnConstrData, [ VConst (Uplc_ast.Data (Uplc_ast.Constr (tag, fields))) ]
+    ->
+      (* Pair Integer (List Data) as constant Pair *)
+      let field_consts =
+        List.map (fun d -> Uplc_ast.Data d) fields
+      in
+      Ok
+        (VConst
+           (Uplc_ast.Pair
+              ( Uplc_ast.TyInteger,
+                Uplc_ast.TyList Uplc_ast.TyData,
+                Uplc_ast.Integer tag,
+                Uplc_ast.List (Uplc_ast.TyData, field_consts) )))
+  | Uplc_ast.UnConstrData, _ ->
+      Error (Step_fail "unConstrData: expected Constr Data")
+  | Uplc_ast.FstPair, [ VConst (Uplc_ast.Pair (_, _, a, _)) ] ->
+      Ok (VConst a)
+  | Uplc_ast.FstPair, _ -> Error (Step_fail "fstPair: expected pair")
+  | Uplc_ast.SndPair, [ VConst (Uplc_ast.Pair (_, _, _, b)) ] ->
+      Ok (VConst b)
+  | Uplc_ast.SndPair, _ -> Error (Step_fail "sndPair: expected pair")
   | _ ->
       Error
         (Step_unsup

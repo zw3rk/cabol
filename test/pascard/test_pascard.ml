@@ -3834,6 +3834,84 @@ let test_sc_data_project_inject_with_data _ =
     (Eval_reference.is_failure ev_d)
 
 (** PASC-4 W5: list-fold unblock note documented; best residual is PAdd. *)
+
+(** PASC-4: residual HeadList/NullList walk via BE-009 Data list builtins. *)
+
+let test_residual_use_sc_data_with_blob _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let out, ev = Pascard.eval_residual_use_sc_data fx in
+  (match out.artifacts with
+  | None -> assert_failure "use-sc-data compile"
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf "use SC Data UnConstr → unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+let test_blueprint_real_compiled_code_hex _ =
+  let p = Pascard.always_accept_ast () in
+  let out = Pascard.compile_program p in
+  match Pascard.blueprint_stub_json ~title:"AlwaysAccept" out with
+  | None -> assert_failure "expected Some blueprint"
+  | Some js ->
+      let key = "compiledCode\":\"" in
+      let n = String.length key in
+      let rec find i =
+        if i + n > String.length js then None
+        else if String.sub js i n = key then Some (i + n)
+        else find (i + 1)
+      in
+      (match find 0 with
+      | None -> assert_failure ("compiledCode key missing in: " ^ js)
+      | Some st ->
+          let rec hex_len i acc =
+            if i >= String.length js then acc
+            else
+              match js.[i] with
+              | '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> hex_len (i + 1) (acc + 1)
+              | _ -> acc
+          in
+          let hl = hex_len st 0 in
+          assert_bool
+            (Printf.sprintf "compiledCode hex length >= 8 (got %d)" hl)
+            (hl >= 8));
+      let stub_key = "pascardStub\":true" in
+      let sn = String.length stub_key in
+      let rec has_stub i =
+        if i + sn > String.length js then false
+        else if String.sub js i sn = stub_key then true
+        else has_stub (i + 1)
+      in
+      assert_bool "pascardStub must be false when pluc works" (not (has_stub 0))
+
+let test_list_walk_sum_residual_accept_reject _ =
+  match Pascard.Bound_coll.make ~name:"xs" ~max_len:8 [ 10; 20; 5 ] with
+  | Error e -> assert_failure e
+  | Ok c ->
+      let out_ok = Pascard.Bound_coll.compile_list_walk_sum ~threshold:30 c in
+      (match out_ok.artifacts with
+      | None ->
+          let diags =
+            String.concat "; "
+              (List.map Diagnostic.to_string out_ok.diagnostics)
+          in
+          assert_failure ("list walk accept compile: " ^ diags)
+      | Some arts ->
+          let ev = Eval_reference.evaluate_validator arts in
+          assert_bool
+            (Printf.sprintf "list walk accept unit; got %s"
+               (Eval_reference.string_of_outcome ev))
+            (Eval_reference.is_unit_success ev));
+      let out_bad = Pascard.Bound_coll.compile_list_walk_sum ~threshold:100 c in
+      match out_bad.artifacts with
+      | None -> assert_failure "list walk reject compile"
+      | Some arts ->
+          let ev = Eval_reference.evaluate_validator arts in
+          assert_bool
+            (Printf.sprintf "list walk reject Failure; got %s"
+               (Eval_reference.string_of_outcome ev))
+            (Eval_reference.is_failure ev)
+
 let test_list_fold_unblock_and_best_residual _ =
   let note = Pascard.Bound_coll.list_fold_unblock_note in
   assert_bool "unblock mentions HeadList" (contains_substr note "HeadList");
@@ -4266,6 +4344,12 @@ let suite =
          >:: test_host_eval_after_sc_inject;
          "PASC-3: c01_deadline_alias.pascard SC inject accept/reject"
          >:: test_surface_c01_deadline_alias_file;
+         "PASC-3: residual UnConstrData uses SC Data arg"
+         >:: test_residual_use_sc_data_with_blob;
+         "PASC-5: blueprint real double-CBOR compiledCode hex"
+         >:: test_blueprint_real_compiled_code_hex;
+         "PASC-4: residual list-walk sum HeadList"
+         >:: test_list_walk_sum_residual_accept_reject;
        ]
 
 let () = run_test_tt_main suite

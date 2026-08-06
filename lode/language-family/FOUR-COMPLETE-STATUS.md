@@ -1,73 +1,79 @@
 # Four languages — full completion status (living)
 
-**Updated:** 2026-08-06 (W5 harvest — §3 all done)  
+**Updated:** 2026-08-06 (skeptic reopen — residual/seed ≠ full DoD)  
 **Goal:** [`GOAL-FOUR-LANGUAGES-COMPLETE.md`](./GOAL-FOUR-LANGUAGES-COMPLETE.md)
 
-Legend: `open` | `partial` | `done` | `blocked`
+Legend: `open` | `partial` | `done` | `blocked`  
+**No seed/residual bars labeled `done`.** Skeptic 2026-08-06 rejected over-claim.
 
-Evidence: pascard **188** / adabasic **51** / cardalog **41** / karda **53**;
-backend **21**; kernel **53**; Class A **8/8**; c01-agreement **pass=5**.
+Evidence snapshot (gates green but **DoD incomplete**): pascard 188 /
+adabasic 51 / cardalog 41 / karda 53; Class A 8/8; agreement pass=5
+(host/flat NR-SC-DATA-CEK).
 
 ---
 
 ## Phase S — Substrate
 
-| ID | Status | Evidence |
-|----|--------|----------|
-| S1 SC Data path | **done** | `evaluate_validator_with_data` + PasCard `with_sc_data_project` inject from fixture Data |
-| S2 Constr projection | **done** | `Kernel.Data_project` + nested path inject |
-| S3 BE-009 list ops | **done** | null/head/tail/mkCons tests |
-| S4 KERN-010 | **done** | live v0 fixture→category agreement tests |
-| S5 Class A | **done** | 8/8 |
+| ID | Status | Evidence | Blocker |
+|----|--------|----------|---------|
+| S1 SC Data CEK | **partial** | `evaluate_validator_with_data` + host Data_project inject | Residual UPLC still ignores SC arg body |
+| S2 Constr projection | **done** | `Kernel.Data_project` | FE surface when-bind uses inject |
+| S3 BE-009 list | **partial** | null/head/tail/mkCons on const List | iData/unIData/mkNilData + CPS list residual |
+| S4 KERN-010 | **partial** | v0 classifier table | Cross-FE eval-trace agreement |
+| S5 Class A | **done** | 8/8 | |
 
-## PasCard PASC-0…6 — all **done**
+## PasCard PASC-0…6
 
-| WP | Status | Evidence |
-|----|--------|----------|
-| PASC-0 | **done** | Menhir+RD, comments, pretty roundtrip, corpus ≥50 |
-| PASC-1 | **done** | Nested Constr path inject + BE-009 |
-| PASC-2 | **done** | Host_eval Seq/If/Require/Let/Call |
-| PASC-3 | **done** | SC Data_project inject + with_data + C01/C06 residual |
-| PASC-4 | **done** | Fixed-N residual sum; list-fold unblock note |
-| PASC-5 | **done** | maps, CLI --source-map/--cost-report/--blueprint stubs |
-| PASC-6 | **done** | AUDIT-FREEZE + version 0.1.0-rc1 + acceptance test |
+| WP | Status | Why not full done |
+|----|--------|-------------------|
+| PASC-0 | **partial** | Menhir+corpus advanced; dossier polish residual |
+| PASC-1 | **partial** | Nested Constr inject host-side; not CEK Constr field in residual |
+| PASC-2 | **partial** | Host_eval solid; multi-path edge residual |
+| PASC-3 | **partial** | C01/C06 residual; SC Data inject is host→Let, CEK body ignores ctx |
+| PASC-4 | **partial** | Fixed-N PAdd unroll; **not** HeadList fold (NR-BULK-UPLC) |
+| PASC-5 | **partial** | **Stubs**: `cost_report_json` / `blueprint_stub_json` (pascardStub) — NR-PASC-ART open |
+| PASC-6 | **partial** | AUDIT-FREEZE candidate; external review not done |
 
-## AdaBasic ABAS-0…5 — all **done**
+## AdaBasic ABAS-0…5
 
-| WP | Status |
-|----|--------|
-| ABAS-0…5 | **done** — see wave4 commit `24c14375` + tests 51 OK |
+| WP | Status | Why not full done |
+|----|--------|-------------------|
+| ABAS-0…2 | **partial** | Teaching surface strong; not full BASIC dossier product bar |
+| ABAS-3 | **partial** | Host FOR range, not Tx.Outputs FOR EACH |
+| ABAS-4 | **partial** | PURPOSE + maps; no product CLI/LSP |
+| ABAS-5 | **partial** | AUDIT seed only |
 
-## CardaLog CLOG-0…7 — all **done**
+## CardaLog CLOG-0…7
 
-| WP | Status |
-|----|--------|
-| CLOG-0…7 | **done** — seed/residual bar `dfa8a743` + tests 41 OK |
+| WP | Status | Why not full done |
+|----|--------|-------------------|
+| CLOG-0…7 | **partial** | Host RelCore + residual accept/reject only; **seed bar ≠ full dossier** (no surface language, no multi-stratum engine, no on-chain relational UPLC) |
 
-## Karda KARD-0…6 — all **done**
+## Karda KARD-0…6
 
-| WP | Status |
-|----|--------|
-| KARD-0…6 | **done** — residual-bar `5fdcf442` + tests 53 OK |
+| WP | Status | Why not full done |
+|----|--------|-------------------|
+| KARD-0…1 | **partial** | Host + pretty; surface language residual |
+| KARD-2…5 | **partial** / **blocked** for full | **Library + residual int-fold interim** (`KARD-2-LIBRARY-EXIT.md`); full on-chain ArrayCore bulk UPLC + ledger cost **OPEN** — revoked as full-complete |
+| KARD-6 | **partial** | AUDIT seed only |
 
 ## Cross-language
 
 | Bar | Status |
 |-----|--------|
+| C01 agreement shared SC Data CEK | **partial** — NR-SC-DATA-CEK (host/flat) |
 | Class A | **done** 8/8 |
-| C01 agreement | **done** pass=5 (teaching vectors; residual CEK body still host-project inject) |
-| Orchestration | **done** 5 waves × middle-managers |
+| Orchestration glm-lane logs | **partial** — waves ran; many GLM hangs → ACL implement; need real `{SCRATCH}/glm-lane-*` logs |
 
 ## Goal complete?
 
 | Check | State |
 |-------|-------|
-| All §3 WPs `done` | **yes** |
-| Phase V gates | **yes** (see scratch logs) |
-| Honest residuals (post-done) | On-chain CEK body still ignores SC arg; HeadList fold needs more BE-009 Data list; ledger costs uncosted; full ArrayCore table UPLC kernels residual |
+| All §3 WPs full DoD `done` | **no** |
+| NR-SC-DATA-CEK / NR-BULK-UPLC / NR-PASC-ART closed | **no** |
+| Anti-early-exit | **do not complete** |
 
 ## Session log
 
-- Waves 1–5 concurrent middle-managers via glm-lane (GLM often hung → ACL implement).
-- Phase S S1–S5 closed for residual/seed bar.
-- All four language §3 matrices marked done with test evidence.
+- Skeptic 2026-08-06: reopened false `done` (seed/residual/stub claims).
+- Continuing real DoD work: list Data builtins, residual SC use, real PASC-5, Karda bulk or escalate.
