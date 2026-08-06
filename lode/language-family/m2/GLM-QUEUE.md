@@ -50,3 +50,14 @@ Grok merges review findings into `glm-wave1/FINDINGS.md`, applies safe fixes, ru
 | W2-C10 | Class A report | **done** |
 | W2-I11 | Value fold/to_list/pp | **done** |
 | W2-I12 | Spending stub flag | **done** |
+
+## Wave 3 (post M2 merge to audit)
+
+| ID | Type | Effort | Status |
+|----|------|--------|--------|
+| W3-C11 | Class A batch | HIGH | in progress |
+| W3-R12 | name-supply design | HIGH | in progress |
+| W3-D13 | wire kernel plan | MED | in progress |
+| W3-R14 | credential/schema review | MED | in progress |
+| W3-T15 | interval/bounds tests | MED | in progress |
+| W3-I16 | name-supply implement | HIGH | Grok+GLM review |
