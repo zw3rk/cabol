@@ -20,7 +20,7 @@ Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 | WP | Status | Evidence | Blocker |
 |----|--------|----------|---------|
 | PASC-0 syntax/grammar | **partial→advanced** | **Menhir** (`lexer.mll`+`parser.mly`) primary + RD fallback; multi-line case/if; Pretty; error corpus ≥40; `menhir_of_string` parity tests | Full dossier Pascal (records, functions, full case exhaustiveness) |
-| PASC-1 types/schemas | **partial→advanced** | `type Name enum Tags`; schema field type check vs builtins+enums; `require-schema-lock <hex>` via KERN-007a fingerprint; `schema_fingerprint` API; `c03_schema_lock.pascard` | Full records/variants; ADR-038 lock file |
+| PASC-1 types/schemas | **partial→advanced** | enum + **`type Name record field:Type…`**; schema refs record names; `record_type_fingerprint`; Menhir+RD; `c01_record_schema.pascard` | Variants; field projection (still No_fields); ADR-038 lock file |
 | PASC-2 PasCore scalar control | **partial→advanced** | Host If/Seq/Require/Let + residual Eq/Lt/Le; multi-line if/case; **`Host_eval`** scalar interpreter | Full definite-assignment / functions |
 | PASC-3 C01+C06 + SC eval | **partial→advanced** | Live fixtures `c01_live_sc` / `c01_live_case` / `c06_live_sc` residual on fixture Vars + BE-009 accept/reject; Menhir path; **121 OK** | Full SC Data field decode (not flat inject) |
 | PASC-4 bounded collections | **open** | — | |
@@ -80,3 +80,4 @@ MVP bars, and real CABOL policy bodies (or explicit narrows) land.
 - 2026-08-06 (later): PASC-2 `Host_eval`; PASC-3 live SC fixtures with residual fixture Vars (accept+reject); test-pascard **118 OK**.
 - 2026-08-06 (later): PASC-0 Menhir primary path (`lexer.mll`/`parser.mly`) + RD fallback; parity tests; test-pascard **121 OK**.
 - 2026-08-06 (later): Family C01 reject fixture + Class A 8/8; `c01-agreement.sh` S-036 accept/reject evidence; pascard-mvp.log 121 OK.
+- 2026-08-06 (later): PASC-1 record types (`type Name record …`) + fingerprint API; test-pascard **124 OK**.

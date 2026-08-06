@@ -555,7 +555,9 @@ let parse_schema_fields ~line (toks : string list) :
 let known_type_name (types : Ast.type_decl list) (typ : string) : bool =
   List.exists (String.equal typ) builtin_type_names
   || List.exists
-       (function Ast.Enum { name; _ } -> String.equal name typ)
+       (function
+         | Ast.Enum { name; _ } | Ast.Record { name; _ } ->
+             String.equal name typ)
        types
 
 let validate_schema_field_types ~line (types : Ast.type_decl list)
@@ -602,16 +604,18 @@ let parse_headers (lines : nline list) :
                     ~params_seen:true ~purpose_seen ~redeemer_seen
                     ~schema_seen more
             | "type" -> (
-                (* type Name enum Tag1 Tag2 … *)
+                (* type Name enum Tag…  |  type Name record f:T … *)
+                let type_named n =
+                  List.exists
+                    (function
+                      | Ast.Enum { name; _ } | Ast.Record { name; _ } ->
+                          String.equal name n)
+                    types
+                in
                 match args with
                 | name :: kind :: tags
                   when lower_ascii kind = "enum" && tags <> [] ->
-                    if
-                      List.exists
-                        (function
-                          | Ast.Enum { name = n; _ } -> String.equal n name)
-                        types
-                    then
+                    if type_named name then
                       err ~line:nl.line
                         (Printf.sprintf "duplicate type %S" name)
                     else
@@ -619,10 +623,23 @@ let parse_headers (lines : nline list) :
                       loop ~params ~purpose ~redeemer ~schema
                         ~types:(td :: types) ~params_seen ~purpose_seen
                         ~redeemer_seen ~schema_seen more
+                | name :: kind :: field_toks
+                  when lower_ascii kind = "record" && field_toks <> [] -> (
+                    if type_named name then
+                      err ~line:nl.line
+                        (Printf.sprintf "duplicate type %S" name)
+                    else
+                      match parse_schema_fields ~line:nl.line field_toks with
+                      | Error m -> Error m
+                      | Ok fields ->
+                          let td = Ast.Record { name; fields } in
+                          loop ~params ~purpose ~redeemer ~schema
+                            ~types:(td :: types) ~params_seen ~purpose_seen
+                            ~redeemer_seen ~schema_seen more)
                 | _ ->
                     err ~line:nl.line
-                      "type expects 'type <Name> enum <Tag>…' (at least one \
-                       tag)")
+                      "type expects 'type <Name> enum <Tag>…' or 'type <Name> \
+                       record field:Type …'")
             | "schema" -> (
                 if schema_seen then err ~line:nl.line "duplicate schema line"
                 else

@@ -51,7 +51,9 @@ module Ast : sig
     fields : (string * string) list;
   }
 
-  type type_decl = Enum of { name : string; tags : string list }
+  type type_decl =
+    | Enum of { name : string; tags : string list }
+    | Record of { name : string; fields : (string * string) list }
 
   type program = {
     name : string;
@@ -70,6 +72,9 @@ val schema_to_kernel : Ast.schema_decl -> Cabol_kernel.Schema.t
 
 (** Content fingerprint of program schema, if present. *)
 val schema_fingerprint : Ast.program -> string option
+
+(** Host fingerprint of a [Record] type decl (KERN-007a layout), if record. *)
+val record_type_fingerprint : Ast.type_decl -> string option
 
 (** {1 Lowering} *)
 

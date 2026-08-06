@@ -72,8 +72,12 @@ type schema_decl = {
   fields : (string * string) list;
 }
 
-(** Surface type declaration: [type Name enum Tag1 Tag2 …]. *)
-type type_decl = Enum of { name : string; tags : string list }
+(** Surface type declaration: [type Name enum Tag…] or
+    [type Name record field:Type …]. Records are host/schema layout only
+    (no CPS field select under [No_fields]). *)
+type type_decl =
+  | Enum of { name : string; tags : string list }
+  | Record of { name : string; fields : (string * string) list }
 
 type program = {
   name : string;

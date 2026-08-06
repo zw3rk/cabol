@@ -64,7 +64,13 @@ let pp_types (ts : type_decl list) : string =
        (function
          | Enum { name; tags } ->
              Printf.sprintf "type %s enum %s\n" name
-               (String.concat " " tags))
+               (String.concat " " tags)
+         | Record { name; fields } ->
+             let fs =
+               String.concat " "
+                 (List.map (fun (n, t) -> n ^ ":" ^ t) fields)
+             in
+             Printf.sprintf "type %s record %s\n" name fs)
        ts)
 
 let of_program (p : program) : string =

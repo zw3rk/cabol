@@ -24,6 +24,22 @@ let schema_fingerprint (p : Ast.program) : string option =
       Some
         (Cabol_kernel.Schema.content_fingerprint (schema_to_kernel s))
 
+(** Host fingerprint of a [Record] type decl (same KERN-007a encoding as
+    schema, for lock experiments against record layouts). *)
+let record_type_fingerprint (td : Ast.type_decl) : string option =
+  match td with
+  | Ast.Enum _ -> None
+  | Ast.Record { name; fields } ->
+      let s =
+        {
+          Ast.schema_name = name;
+          schema_version = 1;
+          fields;
+        }
+      in
+      Some
+        (Cabol_kernel.Schema.content_fingerprint (schema_to_kernel s))
+
 (** Minimal always-accept CPS via [Cps_builder] (safe under [No_fields]). *)
 let smoke_program () : Cabol_cps.Cps_ast.program =
   Cps_builder.c00_accept ~name:"PasCard-smoke" ()

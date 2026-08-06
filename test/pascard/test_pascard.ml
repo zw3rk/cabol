@@ -1177,6 +1177,53 @@ let test_type_enum_header _ =
             (Pascard.compile_program p)
       | _ -> assert_failure "expected Status enum")
 
+let test_type_record_header _ =
+  let src =
+    "program R\nparams ctx\ntype VestingDatum record beneficiary:PubKeyHash \
+     deadline:PosixTime\nschema L 1 datum:VestingDatum\naccept\n"
+  in
+  match Pascard.Parse.of_string src with
+  | Error m -> assert_failure m
+  | Ok p -> (
+      match p.types with
+      | [ Pascard.Ast.Record { name = "VestingDatum"; fields } ] ->
+          assert_equal
+            [ ("beneficiary", "PubKeyHash"); ("deadline", "PosixTime") ]
+            fields;
+          (match Pascard.record_type_fingerprint (List.hd p.types) with
+          | None -> assert_failure "record fingerprint"
+          | Some fp -> assert_bool "fp hex" (String.length fp = 32));
+          assert_artifacts_ok ~label:"type record compile"
+            (Pascard.compile_program p)
+      | _ -> assert_failure "expected VestingDatum record")
+
+let test_menhir_record_type _ =
+  let src =
+    "program MR\nparams ctx\ntype Point record x:Int y:Int\nschema S 1 \
+     p:Point\nrequire-true\naccept\n"
+  in
+  match Pascard.Parse.menhir_of_string src with
+  | Error m -> assert_failure ("menhir record: " ^ m)
+  | Ok p -> (
+      match p.types with
+      | [ Pascard.Ast.Record { name = "Point"; _ } ] ->
+          assert_artifacts_ok ~label:"menhir record"
+            (Pascard.compile_program p)
+      | _ -> assert_failure "expected Point record")
+
+let test_surface_c01_record_schema_file _ =
+  let path = Filename.concat examples_dir "c01_record_schema.pascard" in
+  match Pascard.Parse.of_file path with
+  | Error m -> assert_failure m
+  | Ok p ->
+      assert_bool "has record type"
+        (List.exists
+           (function Pascard.Ast.Record _ -> true | _ -> false)
+           p.types);
+      assert_bool "has schema" (Option.is_some p.schema);
+      assert_artifacts_ok ~label:"c01 record schema"
+        (Pascard.compile_program p)
+
 let test_type_enum_unknown_schema_field _ =
   let src =
     "program E\nparams ctx\nschema S 1 status:Status\naccept\n"
@@ -1960,6 +2007,10 @@ let suite =
          "PASC-1: require-schema-lock surface accept/reject"
          >:: test_require_schema_lock_surface;
          "PASC-1: type enum header" >:: test_type_enum_header;
+         "PASC-1: type record header + fingerprint" >:: test_type_record_header;
+         "PASC-1: Menhir record type" >:: test_menhir_record_type;
+         "PASC-1: surface c01_record_schema file"
+         >:: test_surface_c01_record_schema_file;
          "PASC-1: unknown schema field type errors"
          >:: test_type_enum_unknown_schema_field;
          "PASC-1: surface c03_schema_lock file"
