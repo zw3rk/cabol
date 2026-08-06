@@ -419,7 +419,12 @@ let test_relcore_explain_goal _ =
        (fun l -> String.length l > 8 && String.sub l 0 8 = "witness ")
        lines)
 
-(** CLOG-2: recovery-vault policy compiles accept (alice@v1) / reject (bob@v2). *)
+(** CLOG-2: recovery-vault policy compiles accept (alice@v1) / reject (bob@v2).
+
+    Full residual path:
+      Relcore.compile_recovery_vault → artifacts → Eval_reference.evaluate_validator
+        accept → unit success; reject → Failure and UPLC carries [(error)].
+    Host side: goal_holds after saturate + witness_recheck + explain_goal. *)
 let test_recovery_vault_policy _ =
   let out_ok =
     Relcore.compile_recovery_vault ~name:"CardaLog-vault-ok" ~vault:"v1"
@@ -432,18 +437,18 @@ let test_recovery_vault_policy _ =
       in
       assert_failure ("vault ok artifacts: " ^ diags)
   | Some a ->
-      assert_bool "vault ok uplc" (String.length a.uplc_text > 0));
-  assert_bool "vault ok no Error"
-    (not (Diagnostic.has_error out_ok.diagnostics));
-  (* CLOG-2 / BE-009: observational accept path *)
-  (match out_ok.artifacts with
-  | None -> ()
-  | Some arts ->
-      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool "vault ok uplc" (String.length a.uplc_text > 0);
+      (* Accept path is halt-unit: must not lower to TError. *)
+      assert_bool "vault ok: accept UPLC has no error term"
+        (not (contains_substr (String.lowercase_ascii a.uplc_text) "error"));
+      let ev = Eval_reference.evaluate_validator a in
       assert_bool
         (Printf.sprintf "vault ok Eval_reference unit; got %s"
            (Eval_reference.string_of_outcome ev))
         (Eval_reference.is_unit_success ev));
+  assert_bool "vault ok no Error"
+    (not (Diagnostic.has_error out_ok.diagnostics));
+  (* Reject: bob authorized on closed vault v2 — recovery_open(v2) missing. *)
   let out_bad =
     Relcore.compile_recovery_vault ~name:"CardaLog-vault-bad" ~vault:"v2"
       ~who:"bob" ()
@@ -452,6 +457,8 @@ let test_recovery_vault_policy _ =
   | None -> assert_failure "vault reject still produces UPLC error term"
   | Some a ->
       assert_bool "vault reject uplc" (String.length a.uplc_text > 0);
+      assert_bool "vault reject: uplc carries an error term"
+        (contains_substr (String.lowercase_ascii a.uplc_text) "error");
       let ev = Eval_reference.evaluate_validator a in
       assert_bool
         (Printf.sprintf "vault reject Eval_reference Failure; got %s"
@@ -459,11 +466,41 @@ let test_recovery_vault_policy _ =
         (Eval_reference.is_failure ev));
   assert_bool "vault reject no compiler Error"
     (not (Diagnostic.has_error out_bad.diagnostics));
+  (* Host: finite derive + witness recheck on the same fixture. *)
+  let base =
+    Relcore.saturate
+      (Relcore.fixture_recovery_vault ())
+      [ Relcore.rule_vault_recover ]
+  in
+  assert_bool "vault_recover(v1,alice) holds"
+    (Relcore.goal_holds base ~pred:"vault_recover"
+       ~args:[ Relcore.TStr "v1"; Relcore.TStr "alice" ]);
+  assert_bool "vault_recover(v2,bob) does not hold"
+    (not
+       (Relcore.goal_holds base ~pred:"vault_recover"
+          ~args:[ Relcore.TStr "v2"; Relcore.TStr "bob" ]));
+  let hold =
+    Relcore.witness_label base ~pred:"vault_recover"
+      ~args:[ Relcore.TStr "v1"; Relcore.TStr "alice" ]
+  in
+  let miss =
+    Relcore.witness_label base ~pred:"vault_recover"
+      ~args:[ Relcore.TStr "v2"; Relcore.TStr "bob" ]
+  in
+  assert_equal ~printer:(fun s -> s) "witness:vault_recover(v1,alice)" hold;
+  assert_equal ~printer:(fun s -> s) "witness:missing:vault_recover(v2,bob)"
+    miss;
+  assert_bool "vault recheck held label"
+    (Relcore.witness_recheck base ~pred:"vault_recover"
+       ~args:[ Relcore.TStr "v1"; Relcore.TStr "alice" ] hold);
+  assert_bool "vault missing label fails recheck"
+    (not
+       (Relcore.witness_recheck base ~pred:"vault_recover"
+          ~args:[ Relcore.TStr "v2"; Relcore.TStr "bob" ] miss));
   (* Host explain tree on accept path. *)
-  let base = Relcore.fixture_recovery_vault () in
   let lines =
-    Relcore.explain_goal base [ Relcore.rule_vault_recover ]
-      ~pred:"vault_recover"
+    Relcore.explain_goal (Relcore.fixture_recovery_vault ())
+      [ Relcore.rule_vault_recover ] ~pred:"vault_recover"
       ~args:[ Relcore.TStr "v1"; Relcore.TStr "alice" ]
   in
   assert_bool "vault explain ACCEPT"
@@ -553,10 +590,29 @@ let test_signer_role_policy _ =
         (Eval_reference.is_failure ev));
   assert_bool "signer reject no compiler Error"
     (not (Diagnostic.has_error out_bad.diagnostics));
+  (* Host: derive + witness recheck on the shared-variable join fixture. *)
+  let base =
+    Relcore.saturate (Relcore.fixture_signer_role ())
+      [ Relcore.rule_signer_role ]
+  in
+  assert_bool "signer_role(admin,alice) holds"
+    (Relcore.goal_holds base ~pred:"signer_role"
+       ~args:[ Relcore.TStr "admin"; Relcore.TStr "alice" ]);
+  assert_bool "signer_role(admin,bob) does not hold"
+    (not
+       (Relcore.goal_holds base ~pred:"signer_role"
+          ~args:[ Relcore.TStr "admin"; Relcore.TStr "bob" ]));
+  let hold =
+    Relcore.witness_label base ~pred:"signer_role"
+      ~args:[ Relcore.TStr "admin"; Relcore.TStr "alice" ]
+  in
+  assert_bool "signer recheck held label"
+    (Relcore.witness_recheck base ~pred:"signer_role"
+       ~args:[ Relcore.TStr "admin"; Relcore.TStr "alice" ] hold);
   (* Host explain tree confirms the accept decision on the join path. *)
-  let base = Relcore.fixture_signer_role () in
   let lines =
-    Relcore.explain_goal base [ Relcore.rule_signer_role ] ~pred:"signer_role"
+    Relcore.explain_goal (Relcore.fixture_signer_role ())
+      [ Relcore.rule_signer_role ] ~pred:"signer_role"
       ~args:[ Relcore.TStr "admin"; Relcore.TStr "alice" ]
   in
   assert_bool "signer explain ACCEPT"
