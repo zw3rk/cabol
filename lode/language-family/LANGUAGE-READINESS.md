@@ -11,7 +11,7 @@ Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 |-----|--------|----------|---------|
 | S-SC ScriptContext fixture Data → host views | **partial→advanced** | `Sc_fixture` encode/decode + materialize; PasCard `c01_from_sc_fixture` accept/reject BE-009 | Full V3 Data CEK; richer TxInfo |
 | S-BE009 residual growth | **partial** | C00, Force/Delay, eq/lt/lte, ifThenElse, SC-fixture residual | Public suite |
-| S-036 C01 agreement PasCard↔CABOL | **partial→advanced** | `c01-agreement.sh`: CABOL accept+reject UPLC; PasCard live SC tests; shared teaching constants | Shared SC Data vectors (still host/flat) |
+| S-036 C01 agreement PasCard↔CABOL | **partial→advanced** | `c01_teaching_vectors.md`; deadline+lovelace+redeemer reject fixtures; `c01-agreement.sh` pass=4; Host_codec datum | Full SC Data decode shared inputs |
 | S-032 Class A family set | **partial→advanced** | Family C00–C06 + **C01 reject** Class A **8/8** | Deeper SC-backed policy bodies |
 | S-COST product labeling | **partial** | m5 uncosted docs | Pinned cost envelopes |
 
@@ -22,7 +22,7 @@ Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 | PASC-0 syntax/grammar | **partial→advanced** | **Menhir** primary: headers, case/if, types, pure+block functions, **nested if/case in blocks**, add/call, let=expr, leading `#`/blank; RD fallback; Pretty; corpus ≥40 | Full dossier Pascal (payload variants, exhaustiveness) |
 | PASC-1 types/schemas | **partial→advanced** | enum + variant + record; schema refs; fingerprints; **`when Claim` → tag index**; **`Host_codec`** Constr-0 encode/decode + Let inject + vesting fixture roundtrip; Menhir+RD | Nested Constr payload match; CPS field projection; ADR-038 lock file |
 | PASC-2 PasCore scalar control | **partial→advanced** | If/Seq/Require/Let; pure + block functions; residual `PAdd`; **`Host_eval`**; **definite-assignment** | Nested recursion; multi-path merge edge cases |
-| PASC-3 C01+C06 + SC eval | **partial→advanced** | Live SC residual C01/C06; variant tag when + SC accept/reject; Menhir path; **147 OK** | Full SC Data field decode (not flat inject) |
+| PASC-3 C01+C06 + SC eval | **partial→advanced** | Live SC residual C01/C06; shared deadline/lovelace reject axes; Menhir path; **150 OK** | Full SC Data field decode (not flat inject) |
 | PASC-4 bounded collections | **open** | — | |
 | PASC-5 purposes/artifacts | **partial** | purpose + redeemer + schema headers | Six purposes full surface |
 | PASC-6 audit preview | **open** | — | |
@@ -60,7 +60,7 @@ Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 |-----|--------|----------|---------|
 | Dedicated C01–C06 fixtures | **partial→advanced** | C00–C06 + **`c01_vesting_reject.cabol`** host IF bodies | Full SC redeemer shared vectors |
 | Class A on dedicated set | **done** (for current bodies) | Class A **8/8** (incl. C01 reject ~370 B) | |
-| C01 vs PasCard agreement | **partial→advanced** | Accept+reject logs via `m4/scripts/c01-agreement.sh` + PasCard PASC-3 tests | Same SC Data inputs (not yet) |
+| C01 vs PasCard agreement | **partial→advanced** | Shared `c01_teaching_vectors.md`; deadline+lovelace axes; agreement script pass=4 | Same SC Data inputs (not yet) |
 
 ## Honest incomplete (anti-early-exit)
 
@@ -90,3 +90,4 @@ MVP bars, and real CABOL policy bodies (or explicit narrows) land.
 - 2026-08-06 (later): PASC-2 definite-assignment analysis (`assign.ml`, wired in `Lower.to_cps`); test-pascard **140 OK**.
 - 2026-08-06 (later): PASC-1 Constr-style `when Claim` tag-index resolve (host, no TSelect); c01_variant_action; test-pascard **142 OK**.
 - 2026-08-06 (later): PASC-1 **`Host_codec`** schema product Data (Constr 0) encode/decode roundtrip, missing/arity errors, inject_lets + host/BE-009; test-pascard **147 OK** (`pascard-mvp.log`).
+- 2026-08-06 (later): S-036 shared C01 teaching vectors + `c01_reject_deadline`/`lovelace` fixtures; agreement pass=4; test-pascard **150 OK**.

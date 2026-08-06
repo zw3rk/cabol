@@ -1108,6 +1108,43 @@ let test_sc_fixture_c01_reject_redeemer_eval _ =
        (Eval_reference.string_of_outcome ev))
     (Eval_reference.is_failure ev)
 
+(** S-036 shared deadline reject axis (see test/family/shared/c01_teaching_vectors.md). *)
+let test_c01_shared_deadline_reject _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_reject_deadline_fixture () in
+  let p = Pascard.c01_from_sc_fixture fx in
+  let _out, ev = Pascard.eval_with_sc_fixture fx p in
+  assert_bool
+    (Printf.sprintf "c01 short deadline → Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev);
+  (* Host path also rejects (p already has fixture Lets via c01_from_sc_fixture) *)
+  assert_bool "host rejects short deadline"
+    (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p))
+
+let test_c01_shared_lovelace_reject _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_reject_lovelace_fixture () in
+  let p = Pascard.c01_from_sc_fixture fx in
+  let _out, ev = Pascard.eval_with_sc_fixture fx p in
+  assert_bool
+    (Printf.sprintf "c01 lovelace short → Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+(** S-036: Host_codec datum + accept fixture int params agree with teaching table. *)
+let test_c01_shared_vectors_host_codec _ =
+  let sch = Pascard.Host_codec.vesting_datum_schema in
+  let values =
+    Pascard.Host_codec.vesting_datum_values ~beneficiary:"c01_ben"
+      ~deadline_ms:1000
+  in
+  assert_bool "datum roundtrip" (Pascard.Host_codec.roundtrip_ok sch values);
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let params = Cabol_kernel.Sc_fixture.flat_int_params fx in
+  assert_equal ~printer:string_of_int 1000 (List.assoc "deadline_ms" params);
+  assert_equal ~printer:string_of_int 5 (List.assoc "lovelace_need" params);
+  assert_equal ~printer:string_of_int 10 (List.assoc "lovelace_have" params);
+  assert_equal ~printer:string_of_int 0 (List.assoc "redeemer_tag" params)
+
 let test_sc_fixture_data_roundtrip_in_fe _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
   let d = Cabol_kernel.Sc_fixture.to_script_context_data fx in
@@ -2493,6 +2530,12 @@ let suite =
          >:: test_sc_fixture_c01_accept_eval;
          "S-SC: c01_from_sc_fixture reject redeemer eval"
          >:: test_sc_fixture_c01_reject_redeemer_eval;
+         "S-036: shared deadline reject axis"
+         >:: test_c01_shared_deadline_reject;
+         "S-036: shared lovelace reject axis"
+         >:: test_c01_shared_lovelace_reject;
+         "S-036: teaching vectors + Host_codec datum"
+         >:: test_c01_shared_vectors_host_codec;
          "S-SC: fixture Data roundtrip for FE"
          >:: test_sc_fixture_data_roundtrip_in_fe;
          "PASC-0: parse error corpus (≥15 located errors)"

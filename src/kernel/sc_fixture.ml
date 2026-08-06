@@ -244,6 +244,32 @@ let c01_reject_redeemer_fixture () : t =
       lovelace_need = 5;
     }
 
+(** C01 reject: deadline fails teaching check [500 < deadline_ms]
+    (aligned with CABOL family [NOW-MS < DEADLINE-MS] reject vector:
+    host [now=500] style lower bound vs past/short deadline). *)
+let c01_reject_deadline_fixture () : t =
+  Spending
+    {
+      tx_id = "c01tx";
+      out_index = 0;
+      redeemer_int = 0;
+      deadline_posix_ms = 400;
+      lovelace_have = 10;
+      lovelace_need = 5;
+    }
+
+(** C01 reject: lovelace need > have (mirrors CABOL lovelace-insufficient). *)
+let c01_reject_lovelace_fixture () : t =
+  Spending
+    {
+      tx_id = "c01tx";
+      out_index = 0;
+      redeemer_int = 0;
+      deadline_posix_ms = 1_000;
+      lovelace_have = 3;
+      lovelace_need = 5;
+    }
+
 (** C06 mint accept fixture. *)
 let c06_mint_accept_fixture () : t =
   Minting

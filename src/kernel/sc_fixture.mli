@@ -30,4 +30,11 @@ val purpose : t -> Script_context.purpose
 
 val c01_accept_fixture : unit -> t
 val c01_reject_redeemer_fixture : unit -> t
+
+(** Deadline teaching reject: [deadline_ms=400] fails [500 < deadline_ms]. *)
+val c01_reject_deadline_fixture : unit -> t
+
+(** Lovelace teaching reject: need 5 > have 3. *)
+val c01_reject_lovelace_fixture : unit -> t
+
 val c06_mint_accept_fixture : unit -> t

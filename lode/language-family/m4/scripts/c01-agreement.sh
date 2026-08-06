@@ -9,9 +9,11 @@ OUT="${1:-.scratch/c01-agreement}"
 mkdir -p "$OUT"
 
 echo "=== C01 agreement (PasCard ↔ CABOL family) ==="
-echo "Shared accept constants: now=500 < deadline=1000; lovelace 5<=10"
-echo "CABOL reject vector: now=2000 >= deadline=1000 → before-deadline"
-echo "PasCard reject vector: Sc_fixture.c01_reject_redeemer (redeemer_tag!=0)"
+echo "Shared vectors: test/family/shared/c01_teaching_vectors.md"
+echo "Shared accept constants: now/lower=500 < deadline=1000; lovelace 5<=10"
+echo "CABOL reject: now=2000 >= deadline=1000 → before-deadline"
+echo "PasCard reject axes: deadline (deadline_ms=400), lovelace (need>have),"
+echo "                     redeemer (tag!=0) — see Sc_fixture.c01_reject_*"
 echo
 
 # --- CABOL family accept ---
@@ -63,15 +65,16 @@ fi
 # PasCard evidence: rely on make test-pascard PASC-3 live tests (documented)
 echo
 echo "PasCard evidence (shipped tests):"
-echo "  test_c01_fixture_bound_vars_accept_reject — accept unit + reject not unit"
+echo "  test_c01_fixture_bound_vars_accept_reject — accept unit + redeemer reject"
+echo "  test_c01_shared_deadline_reject — deadline axis vs CABOL reject"
+echo "  test_c01_shared_lovelace_reject — lovelace axis"
 echo "  test_c01_live_case_sc — case accept + reject redeemer"
+echo "  Host_codec vesting datum Constr-0 roundtrip (PASC-1)"
 echo "  fixtures: test/pascard/fixtures/c01_live_sc.pascard"
 echo
 echo "Agreement summary:"
-echo "  ACCEPT: both languages encode deadline/lovelace teaching checks;"
-echo "          CABOL host IF now<deadline & need<=have; PasCard residual"
-echo "          redeemer_tag=0 + 500<deadline_ms + need<=have via Sc_fixture."
-echo "  REJECT: CABOL before-deadline (now past); PasCard bad redeemer_tag."
+echo "  ACCEPT: shared teaching constants (see c01_teaching_vectors.md)."
+echo "  REJECT: deadline + lovelace axes on both; redeemer PasCard-only for now."
 echo "  Not identical ScriptContext Data decode — flat/host constants only."
 echo
 echo "=== summary pass=$pass fail=$fail ==="
