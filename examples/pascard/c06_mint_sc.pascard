@@ -1,3 +1,4 @@
+# C06 mint showcase (standalone). Fixture-bound: fixtures/c06_live_sc.pascard
 program C06MintSc
 params ctx
 purpose minting

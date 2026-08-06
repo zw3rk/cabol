@@ -4,4 +4,5 @@ module Ast = Ast
 module Lower = Lower
 module Parse = Parse
 module Pretty = Pretty
+module Host_eval = Host_eval
 include Smoke

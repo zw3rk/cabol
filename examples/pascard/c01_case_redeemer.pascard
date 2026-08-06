@@ -1,5 +1,5 @@
-# C01 vesting via multi-line case on redeemer_tag (PASC-0 case).
-# SC fixture injects redeemer_tag; when 0 runs vesting checks.
+# C01 case redeemer showcase (standalone host folds for CLI).
+# Fixture-bound residual path: test/pascard/fixtures/c01_live_case.pascard
 program C01CaseRedeemer
 params ctx
 purpose spending

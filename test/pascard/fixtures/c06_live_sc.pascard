@@ -1,0 +1,8 @@
+# PASC-3 live minting SC residual path.
+program C06LiveSc
+params ctx
+purpose minting
+schema PolicyMeta 1 policy:CurrencySymbol amount:TokenAmount
+require-eq redeemer_tag 0
+require-le lovelace_need lovelace_have
+accept

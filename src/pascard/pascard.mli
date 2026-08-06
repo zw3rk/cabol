@@ -84,6 +84,18 @@ module Parse : sig
   val of_file : string -> (Ast.program, string) result
 end
 
+(** {1 Host scalar interpreter (PASC-2)} *)
+
+module Host_eval : sig
+  type outcome =
+    | Accept
+    | Reject of string
+
+  val eval_program : Ast.program -> (outcome, string) result
+  val is_accept : (outcome, string) result -> bool
+  val is_reject : (outcome, string) result -> bool
+end
+
 (** {1 Pretty-printer (PASC-0 formatter prototype)} *)
 
 module Pretty : sig

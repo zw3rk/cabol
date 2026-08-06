@@ -1339,6 +1339,93 @@ let test_surface_c01_case_file _ =
       assert_bool "c01 case eval unit"
         (Eval_reference.is_unit_success ev)
 
+(** PASC-3: live fixture-bound Vars (deadline_ms / lovelace_need/have) + SC accept/reject. *)
+let test_c01_fixture_bound_vars_accept_reject _ =
+  match Pascard.Parse.of_file (fixture_path "c01_live_sc.pascard") with
+  | Error m -> assert_failure m
+  | Ok p ->
+      let rec mentions = function
+        | Pascard.Ast.Var "deadline_ms" | Pascard.Ast.Var "lovelace_need"
+        | Pascard.Ast.Var "lovelace_have" | Pascard.Ast.Var "redeemer_tag" ->
+            true
+        | Pascard.Ast.Eq (a, b) | Pascard.Ast.Lt (a, b) | Pascard.Ast.Le (a, b)
+          ->
+            mentions a || mentions b
+        | _ -> false
+      in
+      let rec body_mentions = function
+        | Pascard.Ast.Require (e, _) -> mentions e
+        | Pascard.Ast.Seq (a, b) -> body_mentions a || body_mentions b
+        | Pascard.Ast.Let (_, _, b) -> body_mentions b
+        | Pascard.Ast.If (_, t, e) -> body_mentions t || body_mentions e
+        | _ -> false
+      in
+      assert_bool "surface uses fixture var names" (body_mentions p.body);
+      let fx_ok = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+      let out_ok, ev_ok = Pascard.eval_with_sc_fixture fx_ok p in
+      assert_artifacts_ok ~label:"c01 live accept" out_ok;
+      assert_bool "accept unit" (Eval_reference.is_unit_success ev_ok);
+      let fx_bad = Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture () in
+      let out_bad, ev_bad = Pascard.eval_with_sc_fixture fx_bad p in
+      assert_artifacts_ok ~label:"c01 live reject" out_bad;
+      assert_bool "reject not unit"
+        (not (Eval_reference.is_unit_success ev_bad))
+
+let test_c01_live_case_sc _ =
+  match Pascard.Parse.of_file (fixture_path "c01_live_case.pascard") with
+  | Error m -> assert_failure m
+  | Ok p ->
+      let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+      let out, ev = Pascard.eval_with_sc_fixture fx p in
+      assert_artifacts_ok ~label:"c01 live case" out;
+      assert_bool "case accept" (Eval_reference.is_unit_success ev);
+      let fx_bad = Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture () in
+      let _, ev_bad = Pascard.eval_with_sc_fixture fx_bad p in
+      assert_bool "case reject redeemer"
+        (not (Eval_reference.is_unit_success ev_bad))
+
+let test_c06_live_sc _ =
+  match Pascard.Parse.of_file (fixture_path "c06_live_sc.pascard") with
+  | Error m -> assert_failure m
+  | Ok p ->
+      assert_bool "mint schema" (Option.is_some p.schema);
+      let fx = Cabol_kernel.Sc_fixture.c06_mint_accept_fixture () in
+      let out, ev = Pascard.eval_with_sc_fixture fx p in
+      assert_artifacts_ok ~label:"c06 live" out;
+      assert_bool "c06 accept" (Eval_reference.is_unit_success ev)
+
+(** PASC-2: host interpreter scalar Let/If/Require (no UPLC). *)
+let test_host_eval_scalar _ =
+  let src =
+    "program H\nparams ctx\nlet x = 5\nrequire-lt 0 x\nif-eq x 5\naccept\nelse\nreject no\nend-if\n"
+  in
+  match Pascard.Parse.of_string src with
+  | Error m -> assert_failure m
+  | Ok p ->
+      assert_bool "host accept"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+      let bad =
+        "program H\nparams ctx\nlet x = 0\nrequire-lt 0 x\naccept\n"
+      in
+      (match Pascard.Parse.of_string bad with
+      | Error m -> assert_failure m
+      | Ok p2 ->
+          assert_bool "host reject"
+            (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p2)))
+
+let test_host_eval_after_sc_inject _ =
+  match Pascard.Parse.of_file (fixture_path "c01_live_sc.pascard") with
+  | Error m -> assert_failure m
+  | Ok p0 ->
+      let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+      let p_ok = Pascard.with_sc_fixture fx p0 in
+      assert_bool "host eval accept after SC inject"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p_ok));
+      let fx_bad = Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture () in
+      let p_bad = Pascard.with_sc_fixture fx_bad p0 in
+      assert_bool "host eval reject bad redeemer"
+        (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p_bad))
+
 (** PASC-0: error corpus — each must fail parse with non-empty message.
     Target ≥ 30 cases (dossier bar). *)
 let test_parse_error_corpus _ =
@@ -1839,6 +1926,13 @@ let suite =
          >:: test_surface_c06_mint_sc;
          "PASC-3: surface c01_case_redeemer + SC eval"
          >:: test_surface_c01_case_file;
+         "PASC-3: C01 live fixture-bound Vars accept/reject"
+         >:: test_c01_fixture_bound_vars_accept_reject;
+         "PASC-3: C01 live case SC accept/reject" >:: test_c01_live_case_sc;
+         "PASC-3: C06 live mint SC" >:: test_c06_live_sc;
+         "PASC-2: host_eval scalar Let/If/Require" >:: test_host_eval_scalar;
+         "PASC-2: host_eval after Sc_fixture inject"
+         >:: test_host_eval_after_sc_inject;
        ]
 
 let () = run_test_tt_main suite

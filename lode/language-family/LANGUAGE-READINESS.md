@@ -21,8 +21,8 @@ Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 |----|--------|----------|---------|
 | PASC-0 syntax/grammar | **partial→advanced** | Line surface + multi-line **`case`/`when`/`end-case`** + **`if-eq|lt|le`…`end-if`**; located `line N:` errors; Pretty; corpus ≥40; still not Menhir | Full Pascal surface / Menhir |
 | PASC-1 types/schemas | **partial→advanced** | `type Name enum Tags`; schema field type check vs builtins+enums; `require-schema-lock <hex>` via KERN-007a fingerprint; `schema_fingerprint` API; `c03_schema_lock.pascard` | Full records/variants; ADR-038 lock file |
-| PASC-2 PasCore scalar control | **partial→advanced** | Host If/Seq/Require/Let + residual Eq/Lt/Le; multi-line if/case desugar to nested If | Full PasCore interpreter |
-| PASC-3 C01+C06 + SC eval | **partial→advanced** | Surface `c01_sc_vesting`, `c01_case_redeemer` (accept+reject SC), `c06_mint_sc`; `make test-pascard` **108 OK** | Full SC field decode in surface |
+| PASC-2 PasCore scalar control | **partial→advanced** | Host If/Seq/Require/Let + residual Eq/Lt/Le; multi-line if/case; **`Host_eval`** scalar interpreter | Full definite-assignment / functions |
+| PASC-3 C01+C06 + SC eval | **partial→advanced** | Live fixtures `c01_live_sc` / `c01_live_case` / `c06_live_sc` residual on fixture Vars + BE-009 accept/reject; examples standalone; **118 OK** | Full SC Data field decode (not flat inject) |
 | PASC-4 bounded collections | **open** | — | |
 | PASC-5 purposes/artifacts | **partial** | purpose + redeemer + schema headers | Six purposes full surface |
 | PASC-6 audit preview | **open** | — | |
@@ -77,3 +77,4 @@ MVP bars, and real CABOL policy bodies (or explicit narrows) land.
 - 2026-08-06 (later): CardaLog CLOG-2 recovery-vault policy fixture + compile/explain; 18 OK. Karda 21 OK (library-exit remains).
 - 2026-08-06 (later): PasCard multi-line `case`/`if-eq|lt|le` blocks + located errors; `c01_case_redeemer` SC accept/reject; family C01 real host IF body; test-pascard 108 OK.
 - 2026-08-06 (later): PASC-1 type enum + require-schema-lock fingerprint; c03_schema_lock example; test-pascard **113 OK**.
+- 2026-08-06 (later): PASC-2 `Host_eval`; PASC-3 live SC fixtures with residual fixture Vars (accept+reject); test-pascard **118 OK**.
