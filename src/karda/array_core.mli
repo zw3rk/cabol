@@ -520,13 +520,86 @@ val compile_matrix_row_sum_list_walk_residual :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
-(** {1 Pretty / surface seed (KARD-0)} *)
+(** {1 Pretty / surface (KARD-0)}
 
+    Stable single-line pretty printers for rows, tables, and decisions.
+    [string_of_table] is round-trippable against a fixed schema
+    ([key:lovelace] rows), which the surface test asserts. *)
+
+(** One-line pretty for a row: [key:lovelace]. *)
 val string_of_row : row -> string
 
+(** Stable table pretty: rows joined by ["; "], empty → ["(empty)"]. *)
 val string_of_table : t -> string
 
+(** Parse a single [key:lovelace] row back out of [string_of_row]'s output.
+    Returns [None] on a malformed cell. Pairs with [string_of_row] for the
+    surface round-trip test; only the lovelace-carrying schema is parseable
+    (multi-asset rows have no stable single-line form). *)
+val row_of_string : string -> row option
+
+(** Parse [string_of_table]'s output back into a table (in order). Empty
+    marker ["(empty)"] → [[empty]]. Cells that fail to parse are dropped. *)
+val table_of_string : string -> t
+
+(** Decision label pretty (accept/reject residual tag). *)
 val string_of_decision : name:string -> accept:bool -> string
+
+(** {1 W12 — measured residual cost (KARD-2 evidence bar)}
+
+    The KARD-2 measured-residual-emission bar (Goal §3.4): the bulk
+    list-walk residual must be measurable in real Cardano execution units
+    via [pluc --costs-stdout], not a [uplc_text]-length proxy. These helpers
+    wrap [pluc] the same way the sibling lanes do (reimplemented under
+    karda — no cross-package import); [pluc]-dependent tests skip (not fail)
+    when [pluc] is absent via [pluc_on_path]. *)
+
+(** Ledger execution cost reported by [pluc] (CPU steps + memory units).
+    [None] fields when [pluc] is absent or the output could not be parsed. *)
+type pluc_cost = {
+  cpu : int option;
+  mem : int option;
+}
+
+(** Is [pluc] on [PATH]? Cost measurement is only asserted when this is true. *)
+val pluc_on_path : unit -> bool
+
+(** Parse a [pluc] [--costs-stdout] line of the form [({cpu: N | mem: N})]
+    into a [pluc_cost]. Returns [{cpu = None; mem = None}] when the line
+    does not match, so callers can tell "pluc ran but produced no costs"
+    from a parse failure. Pure; runs unconditionally in tests. *)
+val parse_pluc_cost : string -> pluc_cost
+
+(** Measure the ledger cost of [uplc_text] via [pluc --costs-stdout].
+    Writes the UPLC to a temp file, runs [pluc], captures the trailing cost
+    line, and parses it. [apply], when given, is applied to the program via
+    [pluc --arg '<apply>'] — residuals are [program (lam ctx body)] and need a
+    dummy argument applied to actually execute the body (a bare lambda only
+    incurs pluc's parse+wrap baseline). Returns [Error] when [pluc] is
+    missing, exits non-zero, or emits no cost line — guard with
+    [pluc_on_path]. *)
+val pluc_cost_of_uplc :
+  ?apply:string -> string -> (pluc_cost, string) result
+
+(** Measure the ledger cost of a bulk list-walk residual's UPLC. The
+    residual is built from [amounts] and [threshold] exactly as
+    [bulk_sum_list_walk_residual_program] builds it, then compiled and
+    measured. The residual is [program (lam ctx body)], so [pluc] is given
+    [--arg '(con unit ())'] (a dummy ScriptContext stand-in) to force the
+    walk to execute — without it pluc reports only the parse+wrap baseline.
+    Use an accepting [threshold] (sum ≥ threshold) so the walk returns unit
+    rather than hitting [TError]; a rejecting config returns [Error].
+    [Error] when the residual fails to compile or [pluc] fails
+    (see [pluc_cost_of_uplc]). This is the measured-residual-emission
+    evidence bar. *)
+val pluc_cost_of_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  (pluc_cost, string) result
 
 (** {1 KARD-6 — axis/key diagnostic helper (seed)}
 
