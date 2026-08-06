@@ -4,6 +4,7 @@
       PROGRAM name
       PURPOSE SPENDING|MINTING|REWARDING|…      (ABAS-4; optional; six purposes)
       FUNCTION Name(a, b) = a + b               (ABAS-3 multi-arg pure fn)
+      CONST name = n                            (ABAS-0 top-level int constant)
       TYPE Name IS ENUM tag, tag, ...           (enum declaration)
       DIM x AS INT = n | Name(args…)
       DIM b AS BOOL = true|false
@@ -194,81 +195,48 @@ let parse_dim_enum ~line_no line (tt : Basic_types.type_table) :
         Ok (fun body -> Dim { name; ty; init = Lit_enum tag; body })
   | _ -> err line_no "expected: DIM name AS <Enum> = tag"
 
+(** RHS operand for a REQUIRE/IF comparison: an int literal, or a bare
+    identifier (a [Var] that folds against [DIM]/[CONST] bindings at compile
+    time). A non-int, non-identifier token is rejected. *)
+let parse_rhs (tok : string) : (expr, string) result =
+  match parse_int tok with
+  | Ok i -> Ok (Lit_int i)
+  | Error _ ->
+      (* A bare identifier RHS: folds to its [DIM]/[CONST] value via env. *)
+      let is_ident c = c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c = '_' in
+      if String.length tok > 0 && String.for_all is_ident tok then Ok (Var tok)
+      else Error ("not an int or identifier: " ^ tok)
+
+(** Build a REQUIRE statement for [lhs op rhs]. The message names the operator
+    form so a failed REQUIRE points at the failed comparison. *)
+let require_of ~(op : string) ~(mk_cond : expr -> expr -> expr) ~lhs ~rhs
+    ~(cont : stmt) : stmt =
+  let rhs_s =
+    match rhs with Lit_int i -> string_of_int i | Var v -> v | _ -> "?"
+  in
+  Require
+    {
+      cond = mk_cond lhs rhs;
+      message = Printf.sprintf "REQUIRE %s %s %s failed"
+        (match lhs with Var v -> v | _ -> "?")
+        op rhs_s;
+      cont;
+    }
+
 let parse_require line =
+  let of_arm ~op ~mk_cond name rhs_tok =
+    match parse_rhs rhs_tok with
+    | Error m -> Error m
+    | Ok rhs -> Ok (fun cont -> require_of ~op ~mk_cond ~lhs:(Var name) ~rhs ~cont)
+  in
   match tokens line with
-  | "REQUIRE" :: name :: ">" :: n :: [] -> (
-      match parse_int n with
-      | Ok i ->
-          Ok
-            (fun cont ->
-              Require
-                {
-                  cond = Gt (Var name, Lit_int i);
-                  message = Printf.sprintf "REQUIRE %s > %d failed" name i;
-                  cont;
-                })
-      | Error m -> Error m)
-  | "REQUIRE" :: name :: ">=" :: n :: [] -> (
-      match parse_int n with
-      | Ok i ->
-          Ok
-            (fun cont ->
-              Require
-                {
-                  cond = Ge (Var name, Lit_int i);
-                  message = Printf.sprintf "REQUIRE %s >= %d failed" name i;
-                  cont;
-                })
-      | Error m -> Error m)
-  | "REQUIRE" :: name :: "=" :: n :: [] -> (
-      match parse_int n with
-      | Ok i ->
-          Ok
-            (fun cont ->
-              Require
-                {
-                  cond = Eq (Var name, Lit_int i);
-                  message = Printf.sprintf "REQUIRE %s = %d failed" name i;
-                  cont;
-                })
-      | Error m -> Error m)
-  | "REQUIRE" :: name :: "<" :: n :: [] -> (
-      match parse_int n with
-      | Ok i ->
-          Ok
-            (fun cont ->
-              Require
-                {
-                  cond = Lt (Var name, Lit_int i);
-                  message = Printf.sprintf "REQUIRE %s < %d failed" name i;
-                  cont;
-                })
-      | Error m -> Error m)
-  | "REQUIRE" :: name :: "<=" :: n :: [] -> (
-      match parse_int n with
-      | Ok i ->
-          Ok
-            (fun cont ->
-              Require
-                {
-                  cond = Le (Var name, Lit_int i);
-                  message = Printf.sprintf "REQUIRE %s <= %d failed" name i;
-                  cont;
-                })
-      | Error m -> Error m)
-  | "REQUIRE" :: name :: "<>" :: n :: [] -> (
-      match parse_int n with
-      | Ok i ->
-          Ok
-            (fun cont ->
-              Require
-                {
-                  cond = Neq (Var name, Lit_int i);
-                  message = Printf.sprintf "REQUIRE %s <> %d failed" name i;
-                  cont;
-                })
-      | Error m -> Error m)
-  | _ -> Error "expected: REQUIRE name >|>=|=|<|<=|<> int"
+  | "REQUIRE" :: name :: ">" :: n :: [] -> of_arm ~op:">" ~mk_cond:(fun a b -> Gt (a, b)) name n
+  | "REQUIRE" :: name :: ">=" :: n :: [] -> of_arm ~op:">=" ~mk_cond:(fun a b -> Ge (a, b)) name n
+  | "REQUIRE" :: name :: "=" :: n :: [] -> of_arm ~op:"=" ~mk_cond:(fun a b -> Eq (a, b)) name n
+  | "REQUIRE" :: name :: "<" :: n :: [] -> of_arm ~op:"<" ~mk_cond:(fun a b -> Lt (a, b)) name n
+  | "REQUIRE" :: name :: "<=" :: n :: [] -> of_arm ~op:"<=" ~mk_cond:(fun a b -> Le (a, b)) name n
+  | "REQUIRE" :: name :: "<>" :: n :: [] -> of_arm ~op:"<>" ~mk_cond:(fun a b -> Neq (a, b)) name n
+  | _ -> Error "expected: REQUIRE name >|>=|=|<|<=|<> int-or-name"
 
 let parse_accept_or_reject ~line_no line : (stmt, parse_error) result =
   let ul = String.uppercase_ascii line in
@@ -281,35 +249,31 @@ let parse_accept_or_reject ~line_no line : (stmt, parse_error) result =
     Ok (Reject (if msg = "" then "reject" else msg))
   else err line_no ("expected ACCEPT or REJECT, got: " ^ line)
 
-(** Condition head: IF name >|>=|=|<|<=|<> n THEN → (cond, remaining tokens). *)
+(** Condition head: IF name >|>=|=|<|<=|<> n THEN → (cond, remaining tokens).
+
+    The RHS [n] is an int literal or a bare identifier (a [Var] that folds
+    against [DIM]/[CONST] bindings), mirroring [parse_rhs] for REQUIRE. *)
 let parse_if_head line :
     ((expr * string list), string) result =
+  let of_arm ~mk_cond name n rest =
+    match parse_rhs n with
+    | Error m -> Error m
+    | Ok rhs -> Ok (mk_cond (Var name) rhs, rest)
+  in
   match tokens line with
-  | "IF" :: name :: ">" :: n :: "THEN" :: rest -> (
-      match parse_int n with
-      | Error m -> Error m
-      | Ok i -> Ok (Gt (Var name, Lit_int i), rest))
-  | "IF" :: name :: ">=" :: n :: "THEN" :: rest -> (
-      match parse_int n with
-      | Error m -> Error m
-      | Ok i -> Ok (Ge (Var name, Lit_int i), rest))
-  | "IF" :: name :: "=" :: n :: "THEN" :: rest -> (
-      match parse_int n with
-      | Error m -> Error m
-      | Ok i -> Ok (Eq (Var name, Lit_int i), rest))
-  | "IF" :: name :: "<" :: n :: "THEN" :: rest -> (
-      match parse_int n with
-      | Error m -> Error m
-      | Ok i -> Ok (Lt (Var name, Lit_int i), rest))
-  | "IF" :: name :: "<=" :: n :: "THEN" :: rest -> (
-      match parse_int n with
-      | Error m -> Error m
-      | Ok i -> Ok (Le (Var name, Lit_int i), rest))
-  | "IF" :: name :: "<>" :: n :: "THEN" :: rest -> (
-      match parse_int n with
-      | Error m -> Error m
-      | Ok i -> Ok (Neq (Var name, Lit_int i), rest))
-  | _ -> Error "expected: IF name >|>=|=|<|<=|<> int THEN …"
+  | "IF" :: name :: ">" :: n :: "THEN" :: rest ->
+      of_arm ~mk_cond:(fun a b -> Gt (a, b)) name n rest
+  | "IF" :: name :: ">=" :: n :: "THEN" :: rest ->
+      of_arm ~mk_cond:(fun a b -> Ge (a, b)) name n rest
+  | "IF" :: name :: "=" :: n :: "THEN" :: rest ->
+      of_arm ~mk_cond:(fun a b -> Eq (a, b)) name n rest
+  | "IF" :: name :: "<" :: n :: "THEN" :: rest ->
+      of_arm ~mk_cond:(fun a b -> Lt (a, b)) name n rest
+  | "IF" :: name :: "<=" :: n :: "THEN" :: rest ->
+      of_arm ~mk_cond:(fun a b -> Le (a, b)) name n rest
+  | "IF" :: name :: "<>" :: n :: "THEN" :: rest ->
+      of_arm ~mk_cond:(fun a b -> Neq (a, b)) name n rest
+  | _ -> Error "expected: IF name >|>=|=|<|<=|<> int-or-name THEN …"
 
 (** Single-line: IF name > n THEN ACCEPT ELSE REJECT msg… *)
 let parse_if_line line =
@@ -510,6 +474,21 @@ let parse_function_def line : (func_def, string) result =
                     Error
                       "expected FUNCTION body: <param> + <param>")
     | _ -> Error "expected: FUNCTION Name(a, b) = a + b"
+
+(** Parse [CONST name = n] (dossier §9: compile-time/global integer constant).
+
+    A CONST is an immutable top-level integer binding; it is NOT initialised at
+    runtime and is NOT assignable. It folds into the program [consts] table so
+    a [REQUIRE x > Threshold] resolves the named constant before folding. Only
+    integer literals are accepted (no calls/expressions) — [CONST] is not a
+    general expression binding, matching the teaching surface's host-fold design. *)
+let parse_const line : ((string * int), string) result =
+  match tokens line with
+  | "CONST" :: name :: "=" :: n :: [] -> (
+      match parse_int n with
+      | Ok v -> Ok (name, v)
+      | Error _ -> Error "CONST value must be an integer literal")
+  | _ -> Error "expected: CONST name = integer"
 
 (** Parse FOR opener: [FOR i = lo TO hi UP TO n] (ints or simple names later). *)
 let parse_for_head line :
@@ -838,7 +817,7 @@ let parse_program (src : string) : (program, parse_error) result =
       if name = "" then err ln "PROGRAM needs a name"
       else
         (* [build] threads type_table, functions, purpose. *)
-        let rec build ~tt ~functions ~purpose ~final = function
+        let rec build ~tt ~functions ~consts ~purpose ~final = function
           | [] -> (
               match final with
               | Some body ->
@@ -849,6 +828,7 @@ let parse_program (src : string) : (program, parse_error) result =
                       body;
                       type_table = tt;
                       functions = List.rev functions;
+                      consts = List.rev consts;
                       purpose;
                     }
               | None -> err ln "empty program body")
@@ -865,7 +845,7 @@ let parse_program (src : string) : (program, parse_error) result =
                          "unknown PURPOSE %S (expected SPENDING|MINTING|…)"
                          pstr)
                 | Some purp ->
-                    build ~tt ~functions ~purpose:(Some purp) ~final xs)
+                    build ~tt ~functions ~consts ~purpose:(Some purp) ~final xs)
               else if String.starts_with ~prefix:"FUNCTION " ul then (
                 match parse_function_def line with
                 | Error m -> err line_no m
@@ -873,17 +853,24 @@ let parse_program (src : string) : (program, parse_error) result =
                     if List.length fdef.params < 2 then
                       err line_no "FUNCTION needs at least two parameters"
                     else
-                      build ~tt ~functions:(fdef :: functions) ~purpose ~final
-                        xs)
+                      build ~tt ~functions:(fdef :: functions) ~consts ~purpose
+                        ~final xs)
               else if ul = "ACCEPT" then
-                build ~tt ~functions ~purpose ~final:(Some Accept) xs
+                build ~tt ~functions ~consts ~purpose ~final:(Some Accept) xs
               else if String.starts_with ~prefix:"REJECT" ul then
                 let msg =
                   if String.length line <= 6 then "reject"
                   else String.sub line 7 (String.length line - 7) |> trim
                 in
                 let msg = if msg = "" then "reject" else msg in
-                build ~tt ~functions ~purpose ~final:(Some (Reject msg)) xs
+                build ~tt ~functions ~consts ~purpose ~final:(Some (Reject msg))
+                  xs
+              else if String.starts_with ~prefix:"CONST " ul then (
+                match parse_const line with
+                | Error m -> err line_no m
+                | Ok c ->
+                    build ~tt ~functions ~consts:(c :: consts) ~purpose ~final
+                      xs)
               else if String.starts_with ~prefix:"TYPE " ul then (
                 match parse_type_enum line with
                 | Error m -> err line_no m
@@ -891,18 +878,18 @@ let parse_program (src : string) : (program, parse_error) result =
                     match declare tt with
                     | Error m -> err line_no m
                     | Ok tt' ->
-                        build ~tt:tt' ~functions ~purpose ~final xs))
+                        build ~tt:tt' ~functions ~consts ~purpose ~final xs))
               else if String.starts_with ~prefix:"DIM " ul then (
                 match parse_dim line with
                 | Ok wrap -> (
-                    match build ~tt ~functions ~purpose ~final xs with
+                    match build ~tt ~functions ~consts ~purpose ~final xs with
                     | Error e -> Error e
                     | Ok p -> Ok { p with body = wrap p.body })
                 | Error _ -> (
                     match parse_dim_enum ~line_no line tt with
                     | Error e -> Error e
                     | Ok wrap -> (
-                        match build ~tt ~functions ~purpose ~final xs with
+                        match build ~tt ~functions ~consts ~purpose ~final xs with
                         | Error e -> Error e
                         | Ok p -> Ok { p with body = wrap p.body })))
               else if is_residual_sum_require line then (
@@ -914,14 +901,14 @@ let parse_program (src : string) : (program, parse_error) result =
                 match parse_residual_sum line with
                 | Error m -> err line_no m
                 | Ok wrap -> (
-                    match build ~tt ~functions ~purpose ~final xs with
+                    match build ~tt ~functions ~consts ~purpose ~final xs with
                     | Error e -> Error e
                     | Ok p -> Ok { p with body = wrap p.body }))
               else if String.starts_with ~prefix:"REQUIRE " ul then (
                 match parse_require line with
                 | Error m -> err line_no m
                 | Ok wrap -> (
-                    match build ~tt ~functions ~purpose ~final xs with
+                    match build ~tt ~functions ~consts ~purpose ~final xs with
                     | Error e -> Error e
                     | Ok p -> Ok { p with body = wrap p.body }))
               else if is_residual_for_opener line then (
@@ -934,7 +921,7 @@ let parse_program (src : string) : (program, parse_error) result =
                 match parse_residual_for line with
                 | Error m -> err line_no m
                 | Ok wrap -> (
-                    match build ~tt ~functions ~purpose ~final xs with
+                    match build ~tt ~functions ~consts ~purpose ~final xs with
                     | Error e -> Error e
                     | Ok p -> Ok { p with body = wrap p.body }))
               else if
@@ -963,6 +950,7 @@ let parse_program (src : string) : (program, parse_error) result =
                                      params = [ "ctx" ];
                                      type_table = tt;
                                      functions = List.rev functions;
+                                     consts = List.rev consts;
                                      purpose;
                                      body =
                                        For_each
@@ -977,7 +965,7 @@ let parse_program (src : string) : (program, parse_error) result =
                                    }
                              | _ -> (
                                  match
-                                   build ~tt ~functions ~purpose ~final after
+                                   build ~tt ~functions ~consts ~purpose ~final after
                                  with
                                  | Error e -> Error e
                                  | Ok p ->
@@ -998,7 +986,7 @@ let parse_program (src : string) : (program, parse_error) result =
               else if String.starts_with ~prefix:"IF " ul then (
                 match parse_if_line line with
                 | Ok stmt ->
-                    build ~tt ~functions ~purpose ~final:(Some stmt) xs
+                    build ~tt ~functions ~consts ~purpose ~final:(Some stmt) xs
                 | Error "MULTILINE_IF" -> (
                     match parse_if_head line with
                     | Error m -> err line_no m
@@ -1008,7 +996,7 @@ let parse_program (src : string) : (program, parse_error) result =
                         with
                         | Error e -> Error e
                         | Ok (stmt, rest) ->
-                            build ~tt ~functions ~purpose ~final:(Some stmt)
+                            build ~tt ~functions ~consts ~purpose ~final:(Some stmt)
                               rest)
                     | Ok (_, _) ->
                         err line_no
@@ -1022,7 +1010,7 @@ let parse_program (src : string) : (program, parse_error) result =
                     (match parse_evaluate ~scrutinee ~line_no xs with
                      | Error e -> Error e
                      | Ok (stmt, rest) ->
-                         build ~tt ~functions ~purpose ~final:(Some stmt)
+                         build ~tt ~functions ~consts ~purpose ~final:(Some stmt)
                            rest)
                 | _ ->
                     err line_no
@@ -1030,12 +1018,35 @@ let parse_program (src : string) : (program, parse_error) result =
                        EVALUATE)")
               else err line_no ("unknown statement: " ^ line))
         in
-        build ~tt:Basic_types.empty_table ~functions:[]
+        build ~tt:Basic_types.empty_table ~functions:[] ~consts:[]
           ~purpose:(Some Cabol_kernel.Script_context.Spending) ~final:None rest
   | (ln, _) :: _ -> err ln "program must start with PROGRAM name"
   | [] -> err 1 "empty source"
 
 (** ABAS-0 formatter prototype — reconstruct a readable surface form. *)
+
+(** RHS/operand rendering: an int literal, a named variable (CONST/DIM), or a
+    placeholder. Used by [pp_cond] so a REQUIRE/IF that names a CONST renders
+    [name op Threshold] rather than [...]. *)
+let pp_operand = function
+  | Lit_int n -> string_of_int n
+  | Var v -> v
+  | _ -> "?"
+
+(** Render a comparison condition [lhs op rhs] for REQUIRE/IF pretty-printing.
+
+    Handles all six operators and either-order operands (the host fold may
+    reorient a comparison; the pretty form keeps the source shape when both
+    sides are [Var]/[Lit_int]). *)
+let pp_cond = function
+  | Gt (a, b) -> Printf.sprintf "%s > %s" (pp_operand a) (pp_operand b)
+  | Ge (a, b) -> Printf.sprintf "%s >= %s" (pp_operand a) (pp_operand b)
+  | Eq (a, b) -> Printf.sprintf "%s = %s" (pp_operand a) (pp_operand b)
+  | Lt (a, b) -> Printf.sprintf "%s < %s" (pp_operand a) (pp_operand b)
+  | Le (a, b) -> Printf.sprintf "%s <= %s" (pp_operand a) (pp_operand b)
+  | Neq (a, b) -> Printf.sprintf "%s <> %s" (pp_operand a) (pp_operand b)
+  | _ -> "…"
+
 let rec pp_stmt = function
   | Accept -> "ACCEPT"
   | Reject msg -> "REJECT " ^ msg
@@ -1064,31 +1075,10 @@ let rec pp_stmt = function
       in
       Printf.sprintf "DIM %s AS %s = %s\n%s" name ty_s init_s (pp_stmt body)
   | Require { cond; cont; _ } ->
-      let cond_s =
-        match cond with
-        | Gt (Var x, Lit_int n) -> Printf.sprintf "%s > %d" x n
-        | Ge (Var x, Lit_int n) -> Printf.sprintf "%s >= %d" x n
-        | Eq (Var x, Lit_int n) -> Printf.sprintf "%s = %d" x n
-        | Lt (Var x, Lit_int n) -> Printf.sprintf "%s < %d" x n
-        | Le (Var x, Lit_int n) -> Printf.sprintf "%s <= %d" x n
-        | Neq (Var x, Lit_int n) -> Printf.sprintf "%s <> %d" x n
-        | Gt (Lit_int n, Var x) -> Printf.sprintf "%d > %s" n x
-        | _ -> "…"
-      in
-      Printf.sprintf "REQUIRE %s\n%s" cond_s (pp_stmt cont)
+      Printf.sprintf "REQUIRE %s\n%s" (pp_cond cond) (pp_stmt cont)
   | If_then { cond; then_s; else_s } ->
-      let cond_s =
-        match cond with
-        | Gt (Var x, Lit_int n) -> Printf.sprintf "%s > %d" x n
-        | Ge (Var x, Lit_int n) -> Printf.sprintf "%s >= %d" x n
-        | Eq (Var x, Lit_int n) -> Printf.sprintf "%s = %d" x n
-        | Lt (Var x, Lit_int n) -> Printf.sprintf "%s < %d" x n
-        | Le (Var x, Lit_int n) -> Printf.sprintf "%s <= %d" x n
-        | Neq (Var x, Lit_int n) -> Printf.sprintf "%s <> %d" x n
-        | _ -> "…"
-      in
       (* Prefer multi-line pretty when bodies are terminal. *)
-      Printf.sprintf "IF %s THEN\n%s\nELSE\n%s\nEND IF" cond_s
+      Printf.sprintf "IF %s THEN\n%s\nELSE\n%s\nEND IF" (pp_cond cond)
         (pp_stmt then_s) (pp_stmt else_s)
   | Evaluate { scrutinee; cases; otherwise } ->
       let scrut =
@@ -1170,9 +1160,24 @@ let pp_purpose (purpose : Cabol_kernel.Script_context.purpose option) : string =
       ^ Cabol_kernel.Script_context.purpose_to_string p
       ^ "\n"
 
+(** ABAS-0 (W13): render top-level [CONST name = n] lines (one per const).
+
+    Emitted after PURPOSE and before FUNCTION/TYPE so pretty output round-trips:
+    a CONST must be in scope before any REQUIRE that names it. *)
+let pp_consts (consts : (string * int) list) : string =
+  match consts with
+  | [] -> ""
+  | _ ->
+      consts
+      |> List.rev
+      |> List.map (fun (n, v) -> Printf.sprintf "CONST %s = %d" n v)
+      |> String.concat "\n"
+      |> fun s -> s ^ "\n"
+
 let pretty (p : program) : string =
-  Printf.sprintf "PROGRAM %s\n%s%s%s%s\n" p.name (pp_purpose p.purpose)
-    (pp_functions p.functions) (pp_type_table p.type_table) (pp_stmt p.body)
+  Printf.sprintf "PROGRAM %s\n%s%s%s%s%s\n" p.name (pp_purpose p.purpose)
+    (pp_consts p.consts) (pp_functions p.functions) (pp_type_table p.type_table)
+    (pp_stmt p.body)
 
 let parse_and_compile (src : string) : Compile.compile_outcome =
   match parse_program src with
@@ -1220,6 +1225,7 @@ let c01_from_sc_fixture (fx : Cabol_kernel.Sc_fixture.t) : program =
     params = [ "ctx" ];
     type_table = Basic_types.empty_table;
     functions = [];
+    consts = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       Dim

@@ -673,6 +673,90 @@ let test_w13_unknown_op_rejected _ =
    | Ok _ -> assert_failure "unknown op ~ should not parse"
    | Error e -> assert_bool "unknown op located message" (e.message <> ""))
 
+(** ABAS-0 (W13): CONST declarations (dossier §9 compile-time/global constant).
+
+    A CONST folds into the env so a REQUIRE naming it resolves at compile time.
+    [x = 10 >= Threshold = 6] ⇒ accept; [x = 5 >= 6] ⇒ reject. The host fold
+    commits the branch (the teaching surface does not lower a runtime read). *)
+let test_w13_const_require _ =
+  let mk x =
+    String.concat "\n"
+      [
+        "PROGRAM Const";
+        "CONST Threshold = 6";
+        Printf.sprintf "DIM x AS INT = %d" x;
+        "REQUIRE x >= Threshold";
+        "ACCEPT";
+        "";
+      ]
+  in
+  (match Surface.parse_program (mk 10) with
+   | Error e -> assert_failure ("const parse failed: " ^ e.message)
+   | Ok p ->
+       let ev = Basic_ir.evaluate_program p in
+       assert_bool "const: x=10 >= Threshold=6 accept"
+         (Eval_reference.is_unit_success ev);
+       assert_bool "const: program carries Threshold"
+         (List.mem_assoc "Threshold" p.consts));
+  (match Surface.parse_program (mk 5) with
+   | Error e -> assert_failure ("const parse failed: " ^ e.message)
+   | Ok p ->
+       let ev = Basic_ir.evaluate_program p in
+       assert_bool "const: x=5 >= Threshold=6 reject"
+         (Eval_reference.is_failure ev))
+
+(** ABAS-0 (W13): CONST used in an IF condition, and the pretty-printer renders
+    the named constant ([IF x >= Threshold]). Also explain lists the CONST. *)
+let test_w13_const_if_and_pretty _ =
+  let src =
+    String.concat "\n"
+      [
+        "PROGRAM ConstIf";
+        "CONST Threshold = 6";
+        "DIM x AS INT = 10";
+        "IF x >= Threshold THEN ACCEPT ELSE REJECT below-threshold";
+        "";
+      ]
+  in
+  (match Surface.parse_program src with
+   | Error e -> assert_failure ("const IF parse failed: " ^ e.message)
+   | Ok p ->
+       let ev = Basic_ir.evaluate_program p in
+       assert_bool "const IF: x=10 >= 6 accept"
+         (Eval_reference.is_unit_success ev);
+       let pretty = Surface.pretty p in
+       assert_bool "const pretty: CONST line" (contains ~affix:"CONST Threshold = 6" pretty);
+       assert_bool "const pretty: IF x >= Threshold"
+         (contains ~affix:"IF x >= Threshold" pretty);
+       (match Basic_ir.explain p with
+        | Error m -> assert_failure ("const explain: " ^ m)
+        | Ok lines ->
+            let joined = String.concat "\n" lines in
+            assert_bool "const explain: lists CONST"
+              (contains ~affix:"CONST Threshold = 6" joined)))
+
+(** ABAS-0 (W13): malformed CONST forms are located parse errors. *)
+let test_w13_const_negatives _ =
+  let cases =
+    [
+      "PROGRAM P\nCONST\nACCEPT\n";
+      "PROGRAM P\nCONST Five\nACCEPT\n";
+      "PROGRAM P\nCONST Five =\nACCEPT\n";
+      "PROGRAM P\nCONST Five = not-an-int\nACCEPT\n";
+    ]
+  in
+  List.iteri
+    (fun i src ->
+      (match Surface.parse_program src with
+       | Ok _ ->
+           assert_failure
+             (Printf.sprintf "const negative %d expected Error: %S" i src)
+       | Error e ->
+           assert_bool
+             (Printf.sprintf "const negative %d empty msg" i)
+             (String.trim e.message <> "")))
+    cases
+
 (** ABAS-0: parse error corpus — each fails with non-empty located message. *)
 let test_surface_error_corpus _ =
   let cases =
@@ -688,7 +772,7 @@ let test_surface_error_corpus _ =
       "PROGRAM P\nDIM x AS BOOL = maybe\nACCEPT\n";
       "PROGRAM P\nREQUIRE x\nACCEPT\n";
       "PROGRAM P\nREQUIRE x >\nACCEPT\n";
-      "PROGRAM P\nREQUIRE x > foo\nACCEPT\n";
+      "PROGRAM P\nREQUIRE x > 5 6\nACCEPT\n";
       "PROGRAM P\nREQUIRE x ~ 1\nACCEPT\n";
       "PROGRAM P\nIF x\nACCEPT\n";
       "PROGRAM P\nIF x > 0 THEN ACCEPT\n";
@@ -3110,6 +3194,13 @@ let suite =
          "W13: comparison op < in IF + pretty" >:: test_w13_comparison_ops_if;
          "W13: unknown operator ~ located error"
          >:: test_w13_unknown_op_rejected;
+         (* ABAS-0 (W13): CONST declarations *)
+         "W13: CONST in REQUIRE folds accept/reject"
+         >:: test_w13_const_require;
+         "W13: CONST in IF + pretty + explain"
+         >:: test_w13_const_if_and_pretty;
+         "W13: CONST malformed → located error"
+         >:: test_w13_const_negatives;
          "surface EVALUATE Ok accepts" >:: test_surface_evaluate_accept;
          "surface EVALUATE Pending/Other reject"
          >:: test_surface_evaluate_reject;
