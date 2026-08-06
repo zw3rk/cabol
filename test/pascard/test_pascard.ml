@@ -4229,6 +4229,55 @@ let test_c01_residual_sc_data_reject_lovelace _ =
        (Eval_reference.string_of_outcome ev))
     (Eval_reference.is_failure ev)
 
+(** W12 / NR-SC-DATA-CEK (product rung, C06 minting): the surface entry
+    [eval_c06_residual_sc_data] compiles the residual mint-axes
+    ([redeemer == 0 ∧ 5 ≤ have]) on a Minting-shaped ScriptContext [Data] blob
+    and evaluates it via [evaluate_validator_with_data] — the residual CEK
+    product path for C06, not the flat [Host_eval] inject. The three-way
+    anti-theater bar (accept / reject redeemer / reject lovelace) must hold.
+    Currency-symbol axis is not decoded (BE-009 CEK lacks ByteString
+    equality) — this is the honest two-integer-axis residual. *)
+let test_c06_residual_sc_data_accept _ =
+  let fx = Cabol_kernel.Sc_fixture.c06_mint_accept_fixture () in
+  let out, ev = Pascard.eval_c06_residual_sc_data fx in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("c06_residual_sc_data accept compile: " ^ diags)
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf
+       "c06_residual_sc_data accept (redeemer 0, have 10) → unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+let test_c06_residual_sc_data_reject_redeemer _ =
+  let fx = Cabol_kernel.Sc_fixture.c06_mint_reject_redeemer_fixture () in
+  let out, ev = Pascard.eval_c06_residual_sc_data fx in
+  (match out.artifacts with
+  | None -> assert_failure "c06_residual_sc_data reject redeemer compile"
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf
+       "c06_residual_sc_data reject redeemer (redeemer 9, …) → Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+let test_c06_residual_sc_data_reject_lovelace _ =
+  let fx = Cabol_kernel.Sc_fixture.c06_mint_reject_lovelace_fixture () in
+  let out, ev = Pascard.eval_c06_residual_sc_data fx in
+  (match out.artifacts with
+  | None -> assert_failure "c06_residual_sc_data reject lovelace compile"
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf
+       "c06_residual_sc_data reject lovelace (redeemer 0, have 3) → Failure; \
+        got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
 (** W10 / NR-CONSTR-CEK: the same compiled residual takes a bare product
     [Data] argument shaped [Constr 0 [ B beneficiary; I deadline ]] (built
     via [Sc_fixture.data_vesting_datum]) and projects field 1 (the deadline
@@ -4884,6 +4933,12 @@ let suite =
          >:: test_c01_residual_sc_data_reject_deadline;
          "W11: c01_residual_sc_data reject lovelace (0, 1000, have 3)"
          >:: test_c01_residual_sc_data_reject_lovelace;
+         "W12: c06_residual_sc_data accept (redeemer 0, have 10)"
+         >:: test_c06_residual_sc_data_accept;
+         "W12: c06_residual_sc_data reject redeemer (redeemer 9, …)"
+         >:: test_c06_residual_sc_data_reject_redeemer;
+         "W12: c06_residual_sc_data reject lovelace (redeemer 0, have 3)"
+         >:: test_c06_residual_sc_data_reject_lovelace;
          "W10: residual project constr-field accept (deadline 1000)"
          >:: test_residual_project_constr_field_accept;
          "W10: residual project constr-field reject (deadline 400)"

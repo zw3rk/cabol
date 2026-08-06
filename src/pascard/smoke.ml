@@ -1871,6 +1871,182 @@ let eval_c01_residual_sc_data (fx : Cabol_kernel.Sc_fixture.t) :
     Compile.compile_outcome * Eval_reference.t =
   eval_residual_project_three_axes fx
 
+(** W12 / NR-SC-DATA-CEK (product rung, C06 minting): residual that projects
+    the C06 minting-policy axes that the BE-009 CEK fragment can honestly
+    decode — the **redeemer** integer and the **lovelace_have** integer (TxInfo
+    fee field) — from a Minting-shaped ScriptContext Data blob and accepts iff
+    [redeemer == 0] **and** [lovelace_need ≤ have].
+
+    The minting ScriptContext is the same [Constr 0 [txInfo; redeemer;
+    scriptInfo]] skeleton as Spending (only [scriptInfo] differs: minting is
+    [Constr 0 [CurrencySymbol]] vs spending's [Constr 1 [TxOutRef; Maybe]]);
+    the redeemer and TxInfo-fee axes live in the shared prefix, so the same
+    BE-009 CEK primop walks decode them without descending into the
+    purpose-specific [scriptInfo].
+
+    Honest scope (not decoded): the currency-symbol field is a Plutus
+    [ByteString], and the BE-009 CEK fragment in [Eval_reference] lacks
+    [UnBData] / [equalsByteString], so a currency-symbol axis cannot be
+    projected by a residual in that fragment. This residual therefore gates on
+    the two integer axes only — the WO "and/or" lets the currency-symbol axis
+    be deferred while the redeemer axis still proves field-dependent CEK on a
+    minting fixture. Stamped [purpose = Some Minting].
+
+    Same compiled residual, three SC Data blobs (accept / reject redeemer /
+    reject lovelace) → opposite outcomes is the anti-theater bar for
+    field-dependent CEK on the C06 minting fixture. *)
+let residual_project_mint_axes_cps
+    ?(name = "PasCard-project-mint-axes")
+    ?(lovelace_need = 5) () : Cabol_cps.Cps_ast.program =
+  let open Cabol_cps in
+  let sp = Cps_builder.synthetic_span ~filename:name () in
+  (* Lovelace descent: a fresh continuation chain (names prefixed [k_lv_…],
+     disjoint from the redeemer chain) that re-projects [ctx] into the TxInfo
+     fee field and accepts iff [lovelace_need ≤ have]. This whole chain
+     becomes the success branch of the redeemer [TIf]. Mirrors the lovelace
+     descent in [residual_project_three_axes_cps]. *)
+  let lovelace_descent =
+    Cps_builder.letcont sp "k_lv_ctx_uc" [ "pair" ]
+      (Cps_builder.letcont sp "k_lv_sc_snd" [ "fields" ]
+         (Cps_builder.letcont sp "k_lv_head_txinfo" [ "txinfo" ]
+            (Cps_builder.letcont sp "k_lv_ti_uc" [ "ti_pair" ]
+               (Cps_builder.letcont sp "k_lv_ti_snd" [ "ti_fields" ]
+                  (Cps_builder.letcont sp "k_lv_tail1" [ "after_inputs" ]
+                     (Cps_builder.letcont sp "k_lv_tail2"
+                        [ "after_refinputs" ]
+                        (Cps_builder.letcont sp "k_lv_tail3"
+                           [ "after_outputs" ]
+                           (Cps_builder.letcont sp "k_lv_fee_data"
+                              [ "fee_data" ]
+                              (Cps_builder.letcont sp "k_lv_have"
+                                 [ "have" ]
+                                 (Cps_builder.letcont sp "k_lv_le" [ "ok" ]
+                                    (Cps_builder.if_ sp
+                                       (Cps_builder.var sp "ok")
+                                       (Cps_builder.halt sp
+                                          (Cps_builder.unit sp))
+                                       (Cps_builder.error sp "lovelace"))
+                                    (Cps_builder.prim sp Cps_ast.PLte
+                                       [
+                                         Cps_builder.int sp lovelace_need;
+                                         Cps_builder.var sp "have";
+                                       ]
+                                       "k_lv_le"))
+                                 (Cps_builder.prim sp Cps_ast.PUnIData
+                                    [ Cps_builder.var sp "fee_data" ]
+                                    "k_lv_have"))
+                              (Cps_builder.prim sp Cps_ast.PHeadList
+                                 [ Cps_builder.var sp "after_outputs" ]
+                                 "k_lv_fee_data"))
+                           (Cps_builder.prim sp Cps_ast.PTailList
+                              [ Cps_builder.var sp "after_refinputs" ]
+                              "k_lv_tail3"))
+                        (Cps_builder.prim sp Cps_ast.PTailList
+                           [ Cps_builder.var sp "after_inputs" ]
+                           "k_lv_tail2"))
+                     (Cps_builder.prim sp Cps_ast.PTailList
+                        [ Cps_builder.var sp "ti_fields" ] "k_lv_tail1"))
+                  (Cps_builder.prim sp Cps_ast.PSndPair
+                     [ Cps_builder.var sp "ti_pair" ] "k_lv_ti_snd"))
+               (Cps_builder.prim sp Cps_ast.PUnConstrData
+                  [ Cps_builder.var sp "txinfo" ] "k_lv_ti_uc"))
+            (Cps_builder.prim sp Cps_ast.PHeadList
+               [ Cps_builder.var sp "fields" ] "k_lv_head_txinfo"))
+         (Cps_builder.prim sp Cps_ast.PSndPair
+            [ Cps_builder.var sp "pair" ] "k_lv_sc_snd"))
+      (Cps_builder.prim sp Cps_ast.PUnConstrData
+         [ Cps_builder.var sp "ctx" ] "k_lv_ctx_uc")
+  in
+  (* Redeemer walk: project the redeemer integer and, iff it is 0, descend
+     into the lovelace axis above; otherwise reject. Continuation/variable
+     names ([k_uc]/[pair]/…) are disjoint from the lovelace chain. Mirrors the
+     redeemer walk in [residual_project_three_axes_cps] minus the deadline
+     axis (which is Spending-specific). *)
+  let body =
+    Cps_builder.letcont sp "k_uc" [ "pair" ]
+      (Cps_builder.letcont sp "k_snd" [ "fields" ]
+         (Cps_builder.letcont sp "k_tail" [ "rest" ]
+            (Cps_builder.letcont sp "k_head" [ "rdata" ]
+               (Cps_builder.letcont sp "k_uni" [ "rint" ]
+                  (Cps_builder.letcont sp "k_eq" [ "is_zero" ]
+                     (Cps_builder.if_ sp
+                        (Cps_builder.var sp "is_zero")
+                        (* redeemer ok → require the lovelace axis too *)
+                        lovelace_descent
+                        (Cps_builder.error sp "redeemer"))
+                     (Cps_builder.prim sp Cps_ast.PEq
+                        [ Cps_builder.var sp "rint"; Cps_builder.int sp 0 ]
+                        "k_eq"))
+                  (Cps_builder.prim sp Cps_ast.PUnIData
+                     [ Cps_builder.var sp "rdata" ] "k_uni"))
+               (Cps_builder.prim sp Cps_ast.PHeadList
+                  [ Cps_builder.var sp "rest" ] "k_head"))
+            (Cps_builder.prim sp Cps_ast.PTailList
+               [ Cps_builder.var sp "fields" ] "k_tail"))
+         (Cps_builder.prim sp Cps_ast.PSndPair
+            [ Cps_builder.var sp "pair" ] "k_snd"))
+      (Cps_builder.prim sp Cps_ast.PUnConstrData
+         [ Cps_builder.var sp "ctx" ] "k_uc")
+  in
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+
+let compile_residual_project_mint_axes ?config () :
+    Compile.compile_outcome =
+  let config =
+    Option.value config
+      ~default:
+        (let c = Backend_config.default () in
+         {
+           c with
+           language_id;
+           language_version;
+           emit_source_map = true;
+         })
+  in
+  let program = residual_project_mint_axes_cps () in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id;
+      language_version;
+      purpose = Some Cabol_kernel.Script_context.Minting;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
+let eval_residual_project_mint_axes (fx : Cabol_kernel.Sc_fixture.t) :
+    Compile.compile_outcome * Eval_reference.t =
+  let out = compile_residual_project_mint_axes () in
+  let ev =
+    match out.artifacts with
+    | None ->
+        Eval_reference.Failure
+          "compile residual_project_mint_axes failed"
+    | Some arts ->
+        let ctx = Cabol_kernel.Sc_fixture.to_script_context_data fx in
+        Eval_reference.evaluate_validator_with_data arts ctx
+  in
+  (out, ev)
+
+(** W12 / NR-SC-DATA-CEK (product rung, C06 minting): surface C06 that
+    evaluates via the **residual mint-axes** path on a Minting-shaped
+    ScriptContext Data blob ([redeemer == 0 ∧ lovelace_need ≤ have]) rather
+    than the flat [Host_eval] scalar inject. Compiles the same residual as
+    {!eval_residual_project_mint_axes} (stamped [purpose = Minting]) and
+    evaluates it against the fixture's SC [Data] blob via
+    {!Eval_reference.evaluate_validator_with_data}. The three-way accept /
+    reject-redeemer / reject-lovelace anti-theater bar holds.
+
+    This is the **residual product path** for C06; the currency-symbol axis is
+    not decoded (BE-009 CEK lacks ByteString equality) — see
+    {!residual_project_mint_axes_cps}. *)
+let eval_c06_residual_sc_data (fx : Cabol_kernel.Sc_fixture.t) :
+    Compile.compile_outcome * Eval_reference.t =
+  eval_residual_project_mint_axes fx
+
 (** W10 / NR-CONSTR-CEK: residual that takes a **Data** argument shaped like
     the VestingDatum product [Constr 0 [ B beneficiary; I deadline ]] and
     projects field 1 (the deadline integer) directly, accepting iff a
