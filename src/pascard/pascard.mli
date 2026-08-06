@@ -127,6 +127,39 @@ module Host_eval : sig
   val is_reject : (outcome, string) result -> bool
 end
 
+(** {1 Host schema codec reference (PASC-1 fixtures)}
+
+    Encode/decode ordered schema field maps as Plutus product
+    [Constr 0 […]] (KERN-007a order). Fixture/reference only. *)
+
+module Host_codec : sig
+  type field_value =
+    | VInt of int
+    | VBytes of string
+    | VBool of bool
+
+  type value_map = (string * field_value) list
+
+  val encode :
+    Ast.schema_decl -> value_map -> (Cabol_uplc.Uplc_ast.data, string) result
+
+  val decode :
+    Ast.schema_decl ->
+    Cabol_uplc.Uplc_ast.data ->
+    (value_map, string) result
+
+  val roundtrip_ok : Ast.schema_decl -> value_map -> bool
+  val equal_value : field_value -> field_value -> bool
+  val equal_map : value_map -> value_map -> bool
+  val to_int_bindings : value_map -> (string * int) list
+  val inject_lets : value_map -> Ast.program -> Ast.program
+  val encode_or_fail : Ast.schema_decl -> value_map -> Cabol_uplc.Uplc_ast.data
+  val vesting_datum_schema : Ast.schema_decl
+
+  val vesting_datum_values :
+    beneficiary:string -> deadline_ms:int -> value_map
+end
+
 (** {1 Pretty-printer (PASC-0 formatter prototype)} *)
 
 module Pretty : sig

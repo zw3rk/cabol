@@ -6,4 +6,5 @@ module Lower = Lower
 module Parse = Parse
 module Pretty = Pretty
 module Host_eval = Host_eval
+module Host_codec = Host_codec
 include Smoke

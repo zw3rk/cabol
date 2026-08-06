@@ -10,7 +10,7 @@
 (library
  (name cabol_pascard)
  (public_name cabol.pascard)
- (libraries cabol.backend cabol.cps cabol.common cabol.kernel zarith)
+ (libraries cabol.backend cabol.cps cabol.common cabol.kernel cabol.uplc zarith)
  (modules
   pascard
   ast
@@ -22,7 +22,8 @@
   parse
   smoke
   pretty
-  host_eval))
+  host_eval
+  host_codec))
 
 (executable
  (public_name pascard)

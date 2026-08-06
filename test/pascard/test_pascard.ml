@@ -1128,6 +1128,121 @@ let test_schema_fingerprint_api _ =
       assert_equal ~printer:(fun s -> s) fp
         (Cabol_kernel.Schema.content_fingerprint k))
 
+(** PASC-1: host schema Constr 0 encode/decode roundtrip + Let inject. *)
+let test_host_codec_vesting_roundtrip _ =
+  let sch = Pascard.Host_codec.vesting_datum_schema in
+  let values =
+    Pascard.Host_codec.vesting_datum_values ~beneficiary:"pkh_alice"
+      ~deadline_ms:1_700_000_000
+  in
+  assert_bool "roundtrip_ok" (Pascard.Host_codec.roundtrip_ok sch values);
+  match Pascard.Host_codec.encode sch values with
+  | Error e -> assert_failure e
+  | Ok d -> (
+      match Pascard.Host_codec.decode sch d with
+      | Error e -> assert_failure e
+      | Ok recovered ->
+          assert_bool "maps equal"
+            (Pascard.Host_codec.equal_map values recovered);
+          (match d with
+          | Cabol_uplc.Uplc_ast.Constr (tag, fields) ->
+              assert_equal ~printer:Z.to_string Z.zero tag;
+              assert_equal ~printer:string_of_int 2 (List.length fields)
+          | _ -> assert_failure "expected Constr product");
+          let binds = Pascard.Host_codec.to_int_bindings recovered in
+          assert_equal ~printer:string_of_int 1_700_000_000
+            (List.assoc "deadline" binds);
+          assert_bool "bytes not in int bindings"
+            (not (List.mem_assoc "beneficiary" binds)))
+
+let test_host_codec_missing_field_errors _ =
+  let sch = Pascard.Host_codec.vesting_datum_schema in
+  match
+    Pascard.Host_codec.encode sch [ ("deadline", Pascard.Host_codec.VInt 1) ]
+  with
+  | Ok _ -> assert_failure "missing beneficiary should fail"
+  | Error msg ->
+      assert_bool "mentions missing/beneficiary"
+        (contains_substr msg "beneficiary" || contains_substr msg "missing")
+
+let test_host_codec_arity_mismatch _ =
+  let sch = Pascard.Host_codec.vesting_datum_schema in
+  let bad = Cabol_uplc.Uplc_ast.Constr (Z.zero, [ Cabol_uplc.Uplc_ast.I Z.one ]) in
+  match Pascard.Host_codec.decode sch bad with
+  | Ok _ -> assert_failure "arity 1 vs 2 should fail"
+  | Error msg ->
+      assert_bool "mentions arity"
+        (contains_substr msg "arity" || contains_substr msg "mismatch")
+
+let test_host_codec_inject_lets_host_eval _ =
+  let sch =
+    {
+      Pascard.Ast.schema_name = "Params";
+      schema_version = 1;
+      fields = [ ("need", "Int"); ("have", "Int"); ("ok", "Bool") ];
+    }
+  in
+  let values =
+    [
+      ("need", Pascard.Host_codec.VInt 5);
+      ("have", Pascard.Host_codec.VInt 10);
+      ("ok", Pascard.Host_codec.VBool true);
+    ]
+  in
+  assert_bool "roundtrip params" (Pascard.Host_codec.roundtrip_ok sch values);
+  let base : Pascard.Ast.program =
+    {
+      name = "CodecInject";
+      params = [ "ctx" ];
+      body =
+        Pascard.Ast.Seq
+          ( Pascard.Ast.Require
+              ( Pascard.Ast.Le (Pascard.Ast.Var "need", Pascard.Ast.Var "have"),
+                "lovelace" ),
+            Pascard.Ast.Seq
+              ( Pascard.Ast.Require
+                  (Pascard.Ast.Eq (Pascard.Ast.Var "ok", Pascard.Ast.Int 1), "flag"),
+                Pascard.Ast.Accept ) );
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      spending_view = None;
+      redeemer = None;
+      schema = Some sch;
+      types = [];
+      functions = [];
+    }
+  in
+  let p = Pascard.Host_codec.inject_lets values base in
+  assert_bool "host accept after codec inject"
+    (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+  assert_artifacts_ok ~label:"codec inject compile" (Pascard.compile_program p);
+  let _out, ev =
+    Pascard.eval_with_sc_fixture
+      (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+      p
+  in
+  (* After inject, residual uses need/have/ok lets; SC fixture adds more lets. *)
+  assert_bool
+    (Printf.sprintf "BE-009 unit after codec+sc; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+let test_host_codec_fingerprint_stable_with_data _ =
+  (* Fingerprint is layout identity; encode uses same order as kernel schema. *)
+  let decl = Pascard.Host_codec.vesting_datum_schema in
+  let fp =
+    Cabol_kernel.Schema.content_fingerprint (Pascard.schema_to_kernel decl)
+  in
+  let d =
+    Pascard.Host_codec.encode_or_fail decl
+      (Pascard.Host_codec.vesting_datum_values ~beneficiary:"x" ~deadline_ms:42)
+  in
+  match Pascard.Host_codec.decode decl d with
+  | Error e -> assert_failure e
+  | Ok _ ->
+      assert_equal ~printer:(fun s -> s) fp
+        (Cabol_kernel.Schema.content_fingerprint
+           (Pascard.schema_to_kernel decl))
+
 let test_require_schema_lock_surface _ =
   (* Build expected fingerprint via shipped API, then lock surface to it. *)
   let decl : Pascard.Ast.schema_decl =
@@ -2391,6 +2506,15 @@ let suite =
          "PASC-0: multi-line if-lt block" >:: test_parse_if_lt_block;
          "PASC-0: case error is located" >:: test_parse_case_errors_located;
          "PASC-1: schema_fingerprint API" >:: test_schema_fingerprint_api;
+         "PASC-1: host_codec vesting Constr roundtrip"
+         >:: test_host_codec_vesting_roundtrip;
+         "PASC-1: host_codec missing field errors"
+         >:: test_host_codec_missing_field_errors;
+         "PASC-1: host_codec arity mismatch" >:: test_host_codec_arity_mismatch;
+         "PASC-1: host_codec inject_lets + host/BE-009"
+         >:: test_host_codec_inject_lets_host_eval;
+         "PASC-1: host_codec + schema fingerprint stable"
+         >:: test_host_codec_fingerprint_stable_with_data;
          "PASC-1: require-schema-lock surface accept/reject"
          >:: test_require_schema_lock_surface;
          "PASC-1: type enum header" >:: test_type_enum_header;
