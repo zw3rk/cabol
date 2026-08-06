@@ -7,8 +7,9 @@ finished audit report.
 
 **Freeze candidate (W4):** CLOG-0…7 dossier **seed bar** closed under
 `src/cardalog` + `test/cardalog` with residual accept/reject via
-`Eval_reference`. Full surface syntax, multi-stratum scheduler, and
-on-chain relational engine remain out of scope.
+`Eval_reference`; W8 adds a minimal facts-only text surface that reaches
+the W6 residual fold. Full Datalog surface syntax, multi-stratum
+scheduler, and on-chain relational engine remain out of scope.
 
 ## 1. Finite relational model — no on-chain Prolog
 
@@ -141,6 +142,51 @@ on-chain — only this bounded two-sum reduction. Longer lists raise
 `Invalid_argument` rather than silently truncating or falling back to a
 host decision.
 
+### 3.3 Minimal surface facts → residual sum-threshold (W8)
+
+W6/W7 are programmatic entry points: callers build a `fact_base` in OCaml
+and hand it to `compile_residual_sum_threshold` /
+`compile_residual_conservation`. W8 adds a tiny **text surface**
+(`src/cardalog/surface.ml`) so the same on-chain residual fold can be
+reached from source, with no host boolean in the path:
+
+- `Surface.parse` reads a line-oriented grammar (one statement per line,
+  terminated by `.`; blank lines and `%`/`#` comments skipped):
+  - `FACT <pred>(<int>, …).` — one ground integer fact
+  - `THRESHOLD <int>.` — required on-chain sum target
+  - `PREDICATE <name>.` — optional: which relation to sum (else the first
+    `FACT` predicate)
+  - `COLUMN <int>.` — optional: which argument column (default 0)
+- `Surface.resolve` builds a `Relcore.fact_base` (SET semantics via
+  `assert_fact`, so duplicate tuples collapse) and picks pred/col/threshold.
+  `THRESHOLD` and a predicate are mandatory; errors are located and honest.
+- `Surface.compile_policy` / `Surface.compile` hand the resolved base to
+  `Relcore.compile_residual_sum_threshold` — the **same W6 on-chain fold**
+  (`mkNilData`/`iData`/`mkCons` build + unrolled `headList`/`tailList`/
+  `unIData`/`addInteger` walk + `lessThanEqualsInteger` decision, N ≤
+  `max_residual_sum_n`). The host only projected the amount column; it
+  computes no boolean. A parse/resolve error raises `Invalid_argument`
+  carrying the located message (no silent swallow).
+
+Anti-theater: the residual fold builtins appear in the UPLC on **both**
+accept and reject paths (the decision is the runtime outcome of the
+on-chain fold, not a host boolean). Verified with `Eval_reference`:
+- WO example `FACT payment(10). FACT payment(20). THRESHOLD 25.` sums to
+  30 ≥ 25 → unit; same facts with `THRESHOLD 100` → `Failure` + error term
+  (`test_surface_residual_accept_reject`);
+- `COLUMN 1` on a two-column relation targets col 1 and still decides
+  on-chain (`test_surface_residual_column_directive`);
+- duplicate `FACT payment(10).` dedups to one amount under SET semantics,
+  and the fold outcome tracks that (`test_surface_residual_set_dedup`).
+
+**Open gap (honest):** this is a line-oriented facts-only surface, **not a
+Datalog surface grammar** — no rule syntax (`:-`), no variables, no
+multi-stratum scheduler, and no on-chain relational engine. It loads
+ground integer facts and reaches exactly the W6 bounded scalar sum
+reduction. A full CardaLog surface (rules, recursion, aggregates as
+first-class syntax) remains future work; see `src/cardalog/surface.ml`
+header comment and §5.
+
 `witness_recheck` re-derives the decision against the current base; a
 label string carries no trust by itself (adversarial cases covered:
 stale base, wrong args, wrong predicate, tampered missing→success,
@@ -176,6 +222,12 @@ markers. Not a cost model — tooling/LSP seed surface.
   UPLC engine**. Longer amount lists raise `Invalid_argument` rather than
   silently truncating or falling back to a host decision. A real on-chain
   relational/aggregation engine remains future work.
+- **Surface grammar scope (W8).** `Surface` (`src/cardalog/surface.ml`) is a
+  deliberately tiny line-oriented **facts-only** reader: `FACT`/`THRESHOLD`/
+  `PREDICATE`/`COLUMN`, no rule syntax (`:-`), no variables, no recursion,
+  no aggregates-as-syntax. It reaches exactly the W6 bounded scalar sum
+  residual. A full CardaLog Datalog surface (rules, multi-stratum
+  scheduler, on-chain relational engine) is out of scope.
 
 ## 6. Shipped test-name anchors (CLOG-7)
 
@@ -229,5 +281,18 @@ the `suite` list). Grep these verbatim:
   - `"W7 residual join-obligation (reject) obligation > out"`
   - `"W7 residual conservation/join empty relations (0 == 0 / 0 <= 0)"`
   - `"W7 residual join bound (N > max rejects)"`
+- **W8 — minimal surface facts → residual sum-threshold (BE-009):**
+  - `"W8 surface parse basic (comments/blanks/order)"`
+  - `"W8 surface parse multi-arg FACT"`
+  - `"W8 surface parse directives (PREDICATE/COLUMN/0-arity)"`
+  - `"W8 surface parse errors located + loud"`
+  - `"W8 surface resolve missing threshold"`
+  - `"W8 surface resolve missing predicate"`
+  - `"W8 surface resolve defaults (pred=first FACT, col=0)"`
+  - `"W8 surface resolve directives (PREDICATE/COLUMN override)"`
+  - `"W8 surface residual accept/reject via Eval_reference"`
+  - `"W8 surface residual COLUMN directive on-chain fold"`
+  - `"W8 surface residual SET dedup reaches fold"`
+  - `"W8 surface compile parse error raises Invalid_argument"`
 - **Witness trust (cross-cutting):**
   - `"CLOG-2 witness recheck hardening (label ≠ trust)"`
