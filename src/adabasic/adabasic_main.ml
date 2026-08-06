@@ -36,17 +36,23 @@ let usage () =
     \  adabasic version\n\
     \  adabasic help"
 
-(** Does [src] read like a residual-sum program (top-level [REQUIRE SUM])?
+(** Does [src] read like a residual program (top-level [REQUIRE SUM] or
+    [FOR RESIDUAL])?
 
     Used only to label the [compile] summary line honestly; the real routing
-    happens inside [Surface.parse_and_compile] via [Basic_ir.Residual_sum]. *)
-let looks_like_residual_sum (src : string) : bool =
+    happens inside [Surface.parse_and_compile] via [Basic_ir.Residual_sum] /
+    [Basic_ir.Residual_for]. *)
+let looks_like_residual (src : string) : bool =
   let rec any = function
     | [] -> false
     | line :: rest ->
         let t = String.trim line in
         let up = String.uppercase_ascii t in
-        if String.length up >= 12 && String.sub up 0 12 = "REQUIRE SUM " then true
+        if
+          (String.length up >= 12 && String.sub up 0 12 = "REQUIRE SUM ")
+          || (String.length up >= 13
+             && String.sub up 0 13 = "FOR RESIDUAL ")
+        then true
         else any rest
   in
   any (String.split_on_char '\n' src)
@@ -100,6 +106,7 @@ let body_kind (s : Basic_ir.stmt) : string =
   | Evaluate _ -> "evaluate"
   | For_each _ -> "for"
   | Residual_sum _ -> "residual-sum"
+  | Residual_for _ -> "residual-for"
 
 let purpose_kind (p : Cabol_kernel.Script_context.purpose option) : string =
   match p with
@@ -135,7 +142,7 @@ let cmd_compile path out_opt ~source_map =
       prerr_endline msg;
       1
   | Ok src ->
-      let is_residual = looks_like_residual_sum src in
+      let is_residual = looks_like_residual src in
       let out = Surface.parse_and_compile src in
       if Diagnostic.has_error out.diagnostics then (
         print_diagnostics out.diagnostics;

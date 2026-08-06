@@ -212,6 +212,48 @@ let evaluate ?(reject_message = default_reject_message) ~(threshold : int)
 let singleton ~name ~x : t = { name; items = [ x ] }
 
 (* ========================================================================== *)
+(* W10 — residual bounded FOR stand-in (range → residual list walk)            *)
+(* ========================================================================== *)
+
+(** Inclusive integer range [from_i..to_i] as an [int list].
+
+    Returns [] when [from_i > to_i] (empty range). The list is the residual
+    integer list the FOR walk sums at UPLC runtime: [FOR i = lo TO hi] becomes
+    [lo; lo+1; …; hi]. *)
+let range (from_i : int) (to_i : int) : int list =
+  let rec build i acc =
+    if i > to_i then List.rev acc else build (i + 1) (i :: acc)
+  in
+  build from_i []
+
+(** Build a [t] from an inclusive FOR range [from_i..to_i].
+
+    The range list is the residual integer list the FOR walk sums at UPLC
+    runtime. Length-checked against [max_n] via [make]. Returns [Error] with a
+    stable [ABAS-BOUND]-style message when the range length exceeds [max_n]. *)
+let make_for ~name ~(from_i : int) ~(to_i : int) : (t, string) result =
+  make ~name (range from_i to_i)
+
+(** Build the residual bounded FOR CPS program (W10).
+
+    This is the FOR counterpart of [compile_bounded_sum_residual]: instead of a
+    host-supplied literal int list, the residual list is the inclusive range
+    [from_i..to_i] — i.e. a [FOR i = lo TO hi] whose summed index reaches the
+    threshold at UPLC runtime. The compiled CPS is identical to
+    [compile_bounded_sum_residual] over [range from_i to_i]: the sum reductions
+    (headList/tailList/unIData + PAdd) and the threshold ([PLte]) all happen at
+    UPLC runtime, so BE-009 [Eval_reference] must actually walk the range to
+    decide accept (halt unit) vs reject (error term). [threshold] is the
+    integer the summed range must reach to accept (sum ≥ threshold).
+
+    This is a residual-FOR {e stand-in}: it unrolls residual adds for the
+    range, not a decoded on-chain outputs list. It is the entry a bounded FOR
+    reaches when it compiles to a residual list walk (not only a host fold). *)
+let compile_bounded_for_residual ?(reject_message = default_reject_message)
+    ~(threshold : int) (c : t) : Cps_ast.program =
+  compile_bounded_sum_residual ~reject_message ~threshold c
+
+(* ========================================================================== *)
 (* W9 / NR-SC-DATA-CEK — residual lovelace axis from ScriptContext Data       *)
 (* ========================================================================== *)
 

@@ -479,10 +479,24 @@ let parse_for_head line :
   | _ ->
       Error "expected: FOR [EACH] i = lo TO hi UP TO n"
 
-(** Is [line] a FOR loop opener ([FOR …] or [FOR EACH …])? *)
+(** Is [line] a residual-FOR opener ([FOR RESIDUAL i = lo TO hi >= N])?
+
+    Defined before [is_for_opener] because that guard excludes this form.
+    Distinguished from a plain host-fold [FOR i = … UP TO n … NEXT] so the
+    [build] loop can route it to a top-level [Residual_for] node (the residual
+    list walk) instead of the depth-aware FOR/NEXT path. The [FOR RESIDUAL]
+    prefix is unambiguous and never matches the regular FOR grammar. *)
+let is_residual_for_opener (line : string) : bool =
+  let ul = String.uppercase_ascii (trim line) in
+  String.starts_with ~prefix:"FOR RESIDUAL " ul
+
+(** Is [line] a FOR loop opener ([FOR …] or [FOR EACH …])?
+
+    Excludes the residual-FOR form ([FOR RESIDUAL …]), which is a single-line
+    top-level [Residual_for] node routed separately in [parse_program]. *)
 let is_for_opener (line : string) : bool =
   let ul = String.uppercase_ascii line in
-  String.starts_with ~prefix:"FOR " ul
+  String.starts_with ~prefix:"FOR " ul && not (is_residual_for_opener line)
 
 (** Is [line] a residual-sum REQUIRE opener ([REQUIRE SUM …])?
 
@@ -493,6 +507,64 @@ let is_for_opener (line : string) : bool =
 let is_residual_sum_require (line : string) : bool =
   let ul = String.uppercase_ascii line in
   String.starts_with ~prefix:"REQUIRE SUM " ul
+
+(** Parse [FOR RESIDUAL i = lo TO hi >= N] into a [Residual_for] body-wrapping
+    builder.
+
+    Builds a [Basic_ir.Residual_for] node whose range is the inclusive
+    [lo..hi] and whose [threshold] is N (accept when the summed range ≥ N).
+    The continuation is whatever the rest of the program folds (typically
+    [Accept]); a non-empty [cont] is fine because the residual route keys on a
+    top-level [Residual_for]. Only the [>=] operator is accepted: it maps
+    directly onto the residual [PLte(threshold, acc)] accept check (same
+    contract as [REQUIRE SUM]). A bare [>] (without [=]) is rejected so it
+    does not silently match. Returns a string error (caller adds the line
+    number). *)
+let parse_residual_for line : ((stmt -> stmt), string) result =
+  (* Tokenise and drop the [>=] operator (and everything up to it) so a [>] in
+     the range does not mis-split; threshold is the first token after [>=]. *)
+  let toks = tokens line in
+  let rec drop_ge = function
+    | [] -> []
+    | t :: rest when String.equal t ">=" -> rest
+    | _ :: rest -> drop_ge rest
+  in
+  match drop_ge toks with
+  | threshold_tok :: _ -> (
+      match parse_int threshold_tok with
+      | Error _ ->
+          Error
+            (Printf.sprintf
+               "FOR RESIDUAL i = lo TO hi >= N: threshold %S is not an int"
+               threshold_tok)
+      | Ok threshold -> (
+          (* The head before [>=] is [FOR; RESIDUAL; var; =; lo; TO; hi]. *)
+          let rec take_before_ge acc = function
+            | [] -> List.rev acc
+            | t :: _ when String.equal t ">=" -> List.rev acc
+            | t :: rest -> take_before_ge (t :: acc) rest
+          in
+          match take_before_ge [] toks with
+          | [ "FOR"; "RESIDUAL"; var; "="; lo; "TO"; hi ] -> (
+              match (parse_int lo, parse_int hi) with
+              | Ok l, Ok h ->
+                  Ok
+                    (fun cont ->
+                      Residual_for
+                        {
+                          var;
+                          from_i = l;
+                          to_i = h;
+                          threshold;
+                          reject_message = None;
+                          cont;
+                        })
+              | Error m, _ | _, Error m -> Error m)
+          | _ ->
+              Error
+                "expected: FOR RESIDUAL i = lo TO hi >= N (need >= and int \
+                 range)"))
+  | [] -> Error "FOR RESIDUAL i = lo TO hi >= N: missing threshold"
 
 (** Parse a list literal body between [ and ]: [1, 2, 3] → [1;2;3].
 
@@ -790,6 +862,19 @@ let parse_program (src : string) : (program, parse_error) result =
                     match build ~tt ~functions ~purpose ~final xs with
                     | Error e -> Error e
                     | Ok p -> Ok { p with body = wrap p.body }))
+              else if is_residual_for_opener line then (
+                (* FOR RESIDUAL i = lo TO hi >= N → residual list-walk entry.
+                   Must precede the generic FOR branch (also starts with
+                   "FOR "). Routes to [Basic_ir.Residual_for], which
+                   [compile_program] compiles via the residual on-chain list
+                   walk over the range [lo..hi] (not host-fold). Single-line,
+                   no NEXT — distinct from the host-fold FOR … UP TO … NEXT. *)
+                match parse_residual_for line with
+                | Error m -> err line_no m
+                | Ok wrap -> (
+                    match build ~tt ~functions ~purpose ~final xs with
+                    | Error e -> Error e
+                    | Ok p -> Ok { p with body = wrap p.body }))
               else if
                 String.starts_with ~prefix:"FOR " ul
                 || String.starts_with ~prefix:"FOR EACH " ul
@@ -972,6 +1057,12 @@ let rec pp_stmt = function
       in
       Printf.sprintf "REQUIRE SUM [%s] >= %d\n%s" items_s threshold
         (pp_stmt cont)
+  | Residual_for { var; from_i; to_i; threshold; reject_message = _; cont } ->
+      (* Pretty-print in the surface FOR RESIDUAL … >= N form so the residual
+         entry round-trips through the parser. [_] is ACCEPT unless the cont is
+         something else (teaching programs use ACCEPT). *)
+      Printf.sprintf "FOR RESIDUAL %s = %d TO %d >= %d\n%s" var from_i to_i
+        threshold (pp_stmt cont)
 
 (** Render declared enums as [TYPE … IS ENUM …] lines (one per enum).
 
