@@ -2066,6 +2066,160 @@ let test_w8_cli_compile_non_residual_summary _ =
   assert_bool "adabasic compile non-residual plain summary"
     (contains ~affix:"uplc_text length:" s)
 
+(* ========================================================================== *)
+(* W9 / NR-SC-DATA-CEK — residual lovelace axis from ScriptContext Data       *)
+(* ========================================================================== *)
+
+(** Shared helper: assert the lovelace residual compiles to artifacts (no
+    Error diagnostics) and return the outcome for CEK checks. *)
+let w9_assert_lovelace_compiles ~label ~need fx =
+  let out =
+    Residual.compile_lovelace_outcome ~need
+      ~purpose:(Cabol_kernel.Sc_fixture.purpose fx) ()
+  in
+  (match out.artifacts with
+   | None ->
+       let diags =
+         String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+       in
+       assert_failure (label ^ ": expected artifacts; diags=[" ^ diags ^ "]")
+   | Some _ ->
+       assert_bool (label ^ ": no Error diagnostics")
+         (not (Diagnostic.has_error out.diagnostics)));
+  out
+
+(** W9: residual lovelace — Spending accept (need=5 ≤ have=10) → unit.
+
+    Uses the shared c01_accept_fixture (lovelace_have=10, lovelace_need=5).
+    The CEK projects [have] out of the TxInfo fee field at UPLC runtime, so
+    unit success is observational evidence the on-chain program reads the SC
+    Data blob, not a host-folded constant. *)
+let test_w9_residual_lovelace_spending_accept _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let _ = w9_assert_lovelace_compiles ~label:"W9 spending accept" ~need:5 fx in
+  let out, ev = Residual.eval_lovelace ~need:5 fx in
+  (match out.artifacts with
+   | None -> assert_failure "W9 spending accept: expected artifacts"
+   | Some _ ->
+       assert_bool
+         (Printf.sprintf "W9 spending accept unit; got %s"
+            (Eval_reference.string_of_outcome ev))
+         (Eval_reference.is_unit_success ev))
+
+(** W9: residual lovelace — Spending reject (need=5 > have=3) → Failure.
+
+    Same compiled residual as the accept case, different SC Data blob
+    (c01_reject_lovelace_fixture, lovelace_have=3). Opposite outcome on the
+    same residual is the anti-theater bar for field-dependent CEK. *)
+let test_w9_residual_lovelace_spending_reject _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_reject_lovelace_fixture () in
+  let _ = w9_assert_lovelace_compiles ~label:"W9 spending reject" ~need:5 fx in
+  let _out, ev = Residual.eval_lovelace ~need:5 fx in
+  assert_bool
+    (Printf.sprintf "W9 spending reject Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+(** W9: residual lovelace — Minting accept (need=5 ≤ have=10) → unit.
+
+    The walk only touches TxInfo (SC field 0), so the same compiled residual
+    accepts a Minting fixture too. Exercises the shared SC layout across
+    purposes (NR-SC-DATA-CEK cross-purpose evidence). *)
+let test_w9_residual_lovelace_minting_accept _ =
+  let fx = Cabol_kernel.Sc_fixture.c06_mint_accept_fixture () in
+  let _ = w9_assert_lovelace_compiles ~label:"W9 minting accept" ~need:5 fx in
+  let _out, ev = Residual.eval_lovelace ~need:5 fx in
+  assert_bool
+    (Printf.sprintf "W9 minting accept unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+(** W9: residual lovelace — Minting reject (need=5 > have=3) → Failure. *)
+let test_w9_residual_lovelace_minting_reject _ =
+  let fx = Cabol_kernel.Sc_fixture.c06_mint_reject_lovelace_fixture () in
+  let _ = w9_assert_lovelace_compiles ~label:"W9 minting reject" ~need:5 fx in
+  let _out, ev = Residual.eval_lovelace ~need:5 fx in
+  assert_bool
+    (Printf.sprintf "W9 minting reject Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+(** W9: emitted UPLC carries the SC-Data projection builtins (residual
+    evidence). The host-folded path emits none of these; the lovelace
+    residual must mention unConstrData/sndPair/headList/tailList/unIData
+    plus lessThanEqualsInteger — i.e. the on-chain program really walks the
+    ScriptContext Data blob down to the TxInfo fee field. *)
+let test_w9_residual_lovelace_uplc_has_sc_builtins _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let out =
+    Residual.compile_lovelace_outcome ~need:5
+      ~purpose:(Cabol_kernel.Sc_fixture.purpose fx) ()
+  in
+  (match out.artifacts with
+   | None ->
+       let diags =
+         String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+       in
+       assert_failure ("W9 builtin evidence: expected artifacts; diags=[" ^ diags ^ "]")
+   | Some arts ->
+       assert_bool "uplc non-empty" (String.length arts.uplc_text > 0);
+       List.iter
+         (fun b ->
+           assert_bool
+             (Printf.sprintf "uplc mentions %s" b)
+             (contains ~affix:b arts.uplc_text))
+         ["unConstrData"; "sndPair"; "headList"; "tailList"; "unIData";
+          "lessThanEqualsInteger"])
+
+(** W9: CPS program carries the SC-Data primop chain (compile-time evidence
+    before backend lowering). Mirrors the ABAS-5 list-walk evidence at the
+    CPS layer — unConstrData + sndPair + three tailList skips into TxInfo. *)
+let test_w9_residual_lovelace_cps_has_chain _ =
+  let prog = Residual.compile_lovelace_residual_cps ~need:5 () in
+  let open Cabol_cps.Cps_ast in
+  let rec has_prim p term =
+    match term with
+    | TPrimApp (q, _, _) -> q = p
+    | TLetCont (_, _, body, in_) -> has_prim p body || has_prim p in_
+    | TLet (_, body, in_) -> has_prim p body || has_prim p in_
+    | TIf (c, t, e) -> has_prim p c || has_prim p t || has_prim p e
+    | THalt _ | TError _ | TValue _ | TVar _ | TApp _ | TContApp _
+    | TSelect _ -> false
+  in
+  assert_bool "cps has PUnConstrData" (has_prim PUnConstrData prog.body);
+  assert_bool "cps has PSndPair" (has_prim PSndPair prog.body);
+  assert_bool "cps has PHeadList" (has_prim PHeadList prog.body);
+  assert_bool "cps has PTailList" (has_prim PTailList prog.body);
+  assert_bool "cps has PUnIData" (has_prim PUnIData prog.body);
+  assert_bool "cps has PLte" (has_prim PLte prog.body)
+
+(** W9: custom reject message threads into the residual error term.
+
+    The UPLC [error] term is message-less (unlike the CPS [TError]), so the
+    on-chain Failure carries a generic trace rather than the message text —
+    this mirrors the W7 [test_w7_ir_residual_sum_custom_message] contract:
+    the custom-message path still rejects as Failure and residual evidence
+    survives the compile. *)
+let test_w9_residual_lovelace_custom_message _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_reject_lovelace_fixture () in
+  let out, ev =
+    Residual.eval_lovelace ~need:5
+      ~reject_message:"ABAS-RESIDUAL-W9: custom lovelace" fx
+  in
+  assert_bool "W9 custom reject Failure" (Eval_reference.is_failure ev);
+  (match out.artifacts with
+   | None -> assert_failure "W9 custom message: expected artifacts"
+   | Some arts ->
+       assert_bool "W9 custom message: uplc non-empty"
+         (String.length arts.uplc_text > 0);
+       (* Residual SC-Data evidence survives the custom-message path. *)
+       List.iter
+         (fun b ->
+           assert_bool
+             (Printf.sprintf "W9 custom msg uplc mentions %s" b)
+             (contains ~affix:b arts.uplc_text))
+         ["unConstrData"; "headList"; "tailList"; "lessThanEqualsInteger"])
+
 let suite =
   "adabasic"
   >::: [
@@ -2196,6 +2350,21 @@ let suite =
          >:: test_w8_cli_compile_residual_summary;
          "W8: CLI compile non-residual plain summary"
          >:: test_w8_cli_compile_non_residual_summary;
+         (* ABAS-5 (W9): residual lovelace axis from SC Data (NR-SC-DATA-CEK) *)
+         "W9: residual lovelace Spending accept → Eval_reference unit"
+         >:: test_w9_residual_lovelace_spending_accept;
+         "W9: residual lovelace Spending reject → Eval_reference Failure"
+         >:: test_w9_residual_lovelace_spending_reject;
+         "W9: residual lovelace Minting accept → Eval_reference unit"
+         >:: test_w9_residual_lovelace_minting_accept;
+         "W9: residual lovelace Minting reject → Eval_reference Failure"
+         >:: test_w9_residual_lovelace_minting_reject;
+         "W9: residual lovelace UPLC has SC-Data builtins"
+         >:: test_w9_residual_lovelace_uplc_has_sc_builtins;
+         "W9: residual lovelace CPS has projection chain"
+         >:: test_w9_residual_lovelace_cps_has_chain;
+         "W9: residual lovelace custom reject message"
+         >:: test_w9_residual_lovelace_custom_message;
        ]
 
 let () = run_test_tt_main suite
