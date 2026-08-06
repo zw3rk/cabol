@@ -47,6 +47,32 @@ val evaluate :
 val singleton : name:string -> x:int -> t
 
 (* ========================================================================== *)
+(* W10 — residual bounded FOR stand-in (range → residual list walk)            *)
+(* ========================================================================== *)
+
+(** Inclusive integer range [from_i..to_i] as an [int list].
+
+    Returns [] when [from_i > to_i] (empty range). This is the residual
+    integer list a [FOR i = lo TO hi] walk sums at UPLC runtime. *)
+val range : int -> int -> int list
+
+(** Build a [t] from an inclusive FOR range [from_i..to_i]. Length-checked
+    against [max_n] via [make]. Returns [Error] when the range length exceeds
+    [max_n]. *)
+val make_for : name:string -> from_i:int -> to_i:int -> (t, string) result
+
+(** Build the residual bounded FOR CPS program (W10).
+
+    The residual list is the inclusive range [from_i..to_i]; the compiled CPS
+    is identical to [compile_bounded_sum_residual] over that range. The sum
+    reductions and threshold ([PLte]) happen at UPLC runtime, so BE-009
+    [Eval_reference] must walk the range to decide accept (halt unit) vs
+    reject (error term). [threshold] is the integer the summed range must
+    reach to accept (sum ≥ threshold). *)
+val compile_bounded_for_residual :
+  ?reject_message:string -> threshold:int -> t -> Cabol_cps.Cps_ast.program
+
+(* ========================================================================== *)
 (* W9 / NR-SC-DATA-CEK — residual lovelace axis from ScriptContext Data       *)
 (* ========================================================================== *)
 

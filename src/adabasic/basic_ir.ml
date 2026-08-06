@@ -91,6 +91,34 @@ type stmt =
       reject_message : string option;
       cont : stmt;               (** What the host/explain path runs after. *)
     }
+  (** ABAS-5 (W10): residual bounded FOR stand-in.
+
+      A [FOR i = lo TO hi UP TO n] interpreted as a {e residual} list walk: the
+      range [lo..hi] becomes the residual integer list, summed at UPLC runtime
+      (headList/tailList/unIData + PAdd), and the program accepts iff
+      [sum ≥ threshold] ([PLte]). This reuses the W6/W7 list-walk
+      ([Residual.compile_bounded_for_residual]), reached via FOR rather than
+      [REQUIRE SUM] — so a bounded FOR that compiles to a residual list walk
+      (not only a host-fold) is now observable.
+
+      This is a residual-FOR {e stand-in}: it unrolls residual adds for the
+      inclusive integer range [from_i..to_i] and thresholds at [threshold]. It
+      is NOT the host-folded [For_each] (whose sum is a pre-folded boolean),
+      and it is NOT real [Tx.Outputs] FOR EACH (it walks a host-derived range
+      list, not a decoded on-chain outputs list). [from_i] must be ≤ [to_i];
+      the range length must be ≤ [Residual.max_n] (else [compile_program]
+      surfaces [ABAS-RESIDUAL-BOUND]).
+
+      [reject_message] (defaults to [Residual.default_reject_message]) is
+      threaded into the residual CPS error term. *)
+  | Residual_for of {
+      var : string;             (** Loop index name (FOR i = …). *)
+      from_i : int;             (** Inclusive lower bound of the residual range. *)
+      to_i : int;               (** Inclusive upper bound of the residual range. *)
+      threshold : int;          (** Accept when range sum ≥ threshold. *)
+      reject_message : string option;
+      cont : stmt;              (** What the host/explain path runs after. *)
+    }
 
 type program = {
   name : string;
@@ -338,6 +366,24 @@ let rec fold_stmt (functions : func_def list) (tt : Basic_types.type_table)
               ^ Printf.sprintf " (sum %d < threshold %d)" sum threshold
             in
             Ok (Fold_reject msg))
+  | Residual_for { var = _; from_i; to_i; threshold; reject_message = _; cont }
+    ->
+    (* Honest host outcome for the fold/explain path: the residual FOR walk
+       would accept when the inclusive range [from_i..to_i] sums to ≥ threshold
+       and reject otherwise. We compute that here so [fold_reject_message] /
+       [explain] report the true accept/reject, even though [compile_program]
+       routes a top-level Residual_for to the residual path (the UPLC makes the
+       decision at runtime). A range with [from_i > to_i] is empty (sum 0),
+       matching the residual list-walk's empty-list branch. *)
+    let range = Residual.range from_i to_i in
+    let sum = List.fold_left ( + ) 0 range in
+    if sum >= threshold then fold_stmt functions tt env cont
+    else
+      let msg =
+        Residual.default_reject_message
+        ^ Printf.sprintf " (sum %d < threshold %d)" sum threshold
+      in
+      Ok (Fold_reject msg)
 
 
 (** Explain-shaped host lines for a program (A3 / ABAS-1 teaching path).
@@ -530,6 +576,31 @@ let explain (p : program) : (string list, string) result =
           lines := !lines @ [ "RESIDUAL SUM reject → " ^ msg ];
           Ok (Fold_reject msg)
         end
+    | Residual_for { var; from_i; to_i; threshold; reject_message = _; cont }
+      ->
+      (* Explain the residual FOR: list the range, the host-computed sum, the
+         threshold, and the outcome (accept → walk cont; reject → the residual
+         reject message). This is the host-fold view of what the on-chain list
+         walk decides for the range [from_i..to_i], surfaced for teaching. *)
+      let range = Residual.range from_i to_i in
+      let items_s = range |> List.map string_of_int |> String.concat ", " in
+      lines :=
+        !lines
+        @ [ Printf.sprintf "RESIDUAL FOR %s = %d TO %d [%s] >= %d" var from_i
+              to_i items_s threshold ];
+      let sum = List.fold_left ( + ) 0 range in
+      if sum >= threshold then begin
+        lines := !lines @ [ "RESIDUAL FOR accept" ];
+        walk tt env cont
+      end
+      else begin
+        let msg =
+          Residual.default_reject_message
+          ^ Printf.sprintf " (sum %d < threshold %d)" sum threshold
+        in
+        lines := !lines @ [ "RESIDUAL FOR reject → " ^ msg ];
+        Ok (Fold_reject msg)
+      end
   in
   match walk p.type_table [] p.body with
   | Error m -> Error m
@@ -592,6 +663,32 @@ let compile_program ?config (p : program) : Compile.compile_outcome =
               }
         | Ok c ->
             Some (Residual.compile_outcome ?reject_message ~threshold c))
+    | Residual_for { var = _; from_i; to_i; threshold; reject_message; cont = _ }
+      ->
+      (* Residual FOR route: the inclusive range [from_i..to_i] becomes the
+         residual integer list, summed at UPLC runtime by the same on-chain
+         list walk ([Residual.compile_bounded_for_residual]). Range length
+         beyond the residual bound surfaces as a single ABAS-RESIDUAL-BOUND
+         diagnostic with no artifacts — the same shape as Residual_sum / the
+         ABAS-BOUND FOR exceed. *)
+      let name = p.name in
+      (match Residual.make_for ~name ~from_i ~to_i with
+       | Error m ->
+           Some
+             {
+               Compile.artifacts = None;
+               diagnostics =
+                 [
+                   Diagnostic.error ~code:"ABAS-RESIDUAL-BOUND" ~message:m
+                     ~origin:Diagnostic.Lowering ~language_id:"adabasic" ();
+                 ];
+             }
+       | Ok c ->
+           (* [make_for] packed the range [from_i..to_i] into a [Residual.t] as
+              its items list, so [compile_outcome] runs the same on-chain list
+              walk over the range — [compile_bounded_for_residual] is the named
+              CPS-level entry that backs this. *)
+           Some (Residual.compile_outcome ?reject_message ~threshold c))
     | _ -> None
   in
   (* [None] from try_residual means "not a residual program" → fall through. *)
@@ -1012,6 +1109,33 @@ let residual_sum_program ~(name : string) ~(items : int list) ~(threshold : int)
     functions = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body = Residual_sum { items; threshold; reject_message; cont = Accept };
+  }
+
+(** ABAS-5 (W10): residual bounded FOR stand-in fixture.
+
+    A top-level [Residual_for] node: [FOR var = from_i TO to_i] interpreted as
+    a residual list walk over the inclusive range [from_i..to_i].
+    [compile_program] routes it to [Residual.compile_bounded_for_residual], so
+    the accept/reject decision is made at UPLC runtime by an on-chain list walk
+    (headList/tailList/unIData + PAdd + PLte), observed via
+    [Eval_reference] — not a host-folded boolean.
+
+    The range length [to_i - from_i + 1] must be ≤ [Residual.max_n] (else
+    [compile_program] emits an [ABAS-RESIDUAL-BOUND] diagnostic with no
+    artifacts). [from_i] may exceed [to_i] (empty range, sum 0).
+    [~reject_message] (optional) threads a custom message into the residual
+    error term. *)
+let residual_for_program ~(name : string) ~(var : string) ~from_i ~to_i
+    ~(threshold : int) ?(reject_message : string option) () : program =
+  {
+    name;
+    params = [ "ctx" ];
+    type_table = Basic_types.empty_table;
+    functions = [];
+    purpose = Some Cabol_kernel.Script_context.Spending;
+    body =
+      Residual_for
+        { var; from_i; to_i; threshold; reject_message; cont = Accept };
   }
 
 (** ABAS-4: always-accept program stamped with a script purpose.

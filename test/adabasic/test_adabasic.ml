@@ -1864,6 +1864,347 @@ let test_w7_surface_residual_sum_pretty _ =
             (Eval_reference.is_unit_success ev)))
 
 (* ========================================================================== *)
+(* W10 — residual bounded FOR stand-in (range → residual list walk)            *)
+(* ========================================================================== *)
+
+(** W10 closes the gap that the residual path was reachable only via
+    [REQUIRE SUM] / the [Residual_sum] node — there was no bounded FOR that
+    compiled to a residual list walk (not only the host-folded [For_each]).
+    W10 adds a [Residual_for] IR node + [FOR RESIDUAL i = lo TO hi >= N]
+    surface form. The inclusive range [lo..hi] becomes the residual integer
+    list, summed at UPLC runtime (headList/tailList/unIData + PAdd), accepting
+    iff sum ≥ threshold ([PLte]). This is a residual-FOR {e stand-in}: it
+    unrolls residual adds for the range, not a decoded on-chain outputs list.
+
+    [Residual.range] sanity: the inclusive range is the residual integer list. *)
+let test_w10_residual_range _ =
+  assert_equal ~printer:(fun l -> String.concat ";" (List.map string_of_int l))
+    [1; 2; 3] (Cabol_adabasic.Residual.range 1 3);
+  assert_equal ~printer:(fun l -> String.concat ";" (List.map string_of_int l))
+    [] (Cabol_adabasic.Residual.range 5 3);
+  assert_equal ~printer:(fun l -> String.concat ";" (List.map string_of_int l))
+    [5] (Cabol_adabasic.Residual.range 5 5)
+
+(** W10: IR [Residual_for] accept — [FOR i = 1 TO 3] range [1;2;3] sum 6 ≥
+    threshold 6 ⇒ host-fold accept, compiled UPLC contains the list builtins,
+    and [evaluate_program] ⇒ Eval_reference unit success (the on-chain walk
+    reached accept). *)
+let test_w10_ir_residual_for_accept_eval _ =
+  let p =
+    Basic_ir.residual_for_program ~name:"W10-ir-for-ok" ~var:"i" ~from_i:1
+      ~to_i:3 ~threshold:6 ()
+  in
+  (* Host fold reports the same outcome as the residual walk would. *)
+  assert_accept p "w10-ir-for-accept-fold";
+  let out = Basic_ir.compile_program p in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("w10-ir-for accept compile: " ^ diags)
+  | Some arts ->
+      assert_bool "w10-ir-for uplc non-empty"
+        (String.length arts.uplc_text > 0);
+      (* Residual evidence: the emitted UPLC must carry list builtins — the
+         host-folded FOR emits none. *)
+      List.iter
+        (fun b ->
+          assert_bool
+            (Printf.sprintf "w10-ir-for uplc mentions %s" b)
+            (contains ~affix:b arts.uplc_text))
+        ["headList"; "mkCons"; "mkNilData"; "iData"; "unIData";
+         "addInteger"; "lessThanEqualsInteger"]);
+  assert_bool "w10-ir-for accept no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  let ev = Basic_ir.evaluate_program p in
+  assert_bool
+    (Printf.sprintf "w10-ir-for residual accept unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+(** W10: IR [Residual_for] reject — range [1;2;3] sum 6, threshold 100 ⇒ the
+    on-chain PLte falls through to the error term ⇒ Eval_reference Failure. *)
+let test_w10_ir_residual_for_reject_eval _ =
+  let p =
+    Basic_ir.residual_for_program ~name:"W10-ir-for-bad" ~var:"i" ~from_i:1
+      ~to_i:3 ~threshold:100 ()
+  in
+  assert_reject p "w10-ir-for-reject-fold";
+  let out = Basic_ir.compile_program p in
+  (match out.artifacts with
+  | None -> assert_failure "w10-ir-for reject expected artifacts"
+  | Some arts ->
+      assert_bool "w10-ir-for reject uplc non-empty"
+        (String.length arts.uplc_text > 0));
+  let ev = Basic_ir.evaluate_program p in
+  assert_bool
+    (Printf.sprintf "w10-ir-for residual reject Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+(** W10: IR [Residual_for] bound exceed — range length 9 (1..9) beyond
+    [Residual.max_n] surfaces as an [ABAS-RESIDUAL-BOUND] diagnostic with
+    [artifacts = None] (same shape as the Residual_sum / ABAS-BOUND exceed). *)
+let test_w10_ir_residual_for_bound_exceed _ =
+  let p =
+    Basic_ir.residual_for_program ~name:"W10-ir-for-bound" ~var:"i" ~from_i:1
+      ~to_i:9 ~threshold:6 ()
+  in
+  let out = Basic_ir.compile_program p in
+  assert_bool "w10-ir-for bound: no artifacts" (Option.is_none out.artifacts);
+  assert_bool "w10-ir-for bound: Error diagnostic"
+    (Diagnostic.has_error out.diagnostics);
+  let joined = String.concat "; " (List.map Diagnostic.to_string out.diagnostics) in
+  assert_bool "w10-ir-for bound: ABAS-RESIDUAL-BOUND code"
+    (contains ~affix:"ABAS-RESIDUAL-BOUND" joined)
+
+(** W10: IR [Residual_for] custom reject message threads into the residual
+    compile path (artifacts + Eval_reference Failure). Same contract as the
+    W7 [Residual_sum] custom message. *)
+let test_w10_ir_residual_for_custom_message _ =
+  let p =
+    Basic_ir.residual_for_program ~name:"W10-ir-for-msg" ~var:"i" ~from_i:1
+      ~to_i:3 ~threshold:100 ~reject_message:"too small" ()
+  in
+  let out = Basic_ir.compile_program p in
+  (match out.artifacts with
+  | None -> assert_failure "w10-ir-for msg expected artifacts"
+  | Some arts ->
+      assert_bool "w10-ir-for msg uplc non-empty"
+        (String.length arts.uplc_text > 0);
+      (* Residual evidence survives the custom message path. *)
+      List.iter
+        (fun b ->
+          assert_bool
+            (Printf.sprintf "w10-ir-for msg uplc mentions %s" b)
+            (contains ~affix:b arts.uplc_text))
+        ["headList"; "mkCons"; "mkNilData"]);
+  assert_bool "w10-ir-for custom message no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  let ev = Basic_ir.evaluate_program p in
+  assert_bool "w10-ir-for custom message reject Failure"
+    (Eval_reference.is_failure ev)
+
+(** W10: IR [Residual_for] explain — the host-fold view lists the residual
+    FOR header (range + threshold) and outcome (accept/reject), surfacing what
+    the on-chain walk decides for teaching/explain. *)
+let test_w10_ir_residual_for_explain _ =
+  let p_ok =
+    Basic_ir.residual_for_program ~name:"W10-ir-for-expl-ok" ~var:"i" ~from_i:1
+      ~to_i:3 ~threshold:6 ()
+  in
+  (match Basic_ir.explain p_ok with
+  | Error m -> assert_failure ("w10-ir-for explain ok: " ^ m)
+  | Ok lines ->
+      let joined = String.concat "\n" lines in
+      assert_bool "w10-ir-for explain: RESIDUAL FOR header"
+        (contains ~affix:"RESIDUAL FOR" joined);
+      assert_bool "w10-ir-for explain: accept outcome"
+        (contains ~affix:"RESIDUAL FOR accept" joined));
+  let p_bad =
+    Basic_ir.residual_for_program ~name:"W10-ir-for-expl-bad" ~var:"i"
+      ~from_i:1 ~to_i:3 ~threshold:100 ()
+  in
+  (match Basic_ir.explain p_bad with
+  | Error m -> assert_failure ("w10-ir-for explain bad: " ^ m)
+  | Ok lines ->
+      let joined = String.concat "\n" lines in
+      assert_bool "w10-ir-for explain: reject outcome"
+        (contains ~affix:"RESIDUAL FOR reject" joined))
+
+(** W10: [Residual.compile_bounded_for_residual] emits a CPS program whose
+    range items are wrapped as [IData] and walked with list builtins — the
+    on-chain FOR sum is real list arithmetic, not a pre-folded boolean. The
+    CPS carries [PMkCons]/[PMkNilData]/[PIData]/[PHeadList]/[PTailList]/
+    [PUnIData]/[PAdd]/[PLte]. *)
+let test_w10_cps_has_for_chain _ =
+  let prog =
+    Cabol_adabasic.Residual.compile_bounded_for_residual ~threshold:6
+      (Cabol_adabasic.Residual.singleton ~name:"W10-cps" ~x:1)
+  in
+  let open Cabol_cps.Cps_ast in
+  let rec has_prim p term =
+    match term with
+    | TPrimApp (q, _, _) -> q = p
+    | TLetCont (_, _, body, in_) -> has_prim p body || has_prim p in_
+    | TLet (_, body, in_) -> has_prim p body || has_prim p in_
+    | TIf (c, t, e) -> has_prim p c || has_prim p t || has_prim p e
+    | THalt _ | TError _ | TValue _ | TVar _ | TApp _ | TContApp _
+    | TSelect _ -> false
+  in
+  assert_bool "w10 cps has PMkCons" (has_prim PMkCons prog.body);
+  assert_bool "w10 cps has PMkNilData" (has_prim PMkNilData prog.body);
+  assert_bool "w10 cps has PIData" (has_prim PIData prog.body);
+  assert_bool "w10 cps has PHeadList" (has_prim PHeadList prog.body);
+  assert_bool "w10 cps has PTailList" (has_prim PTailList prog.body);
+  assert_bool "w10 cps has PUnIData" (has_prim PUnIData prog.body);
+  assert_bool "w10 cps has PAdd" (has_prim PAdd prog.body);
+  assert_bool "w10 cps has PLte" (has_prim PLte prog.body)
+
+(** W10 surface: the [FOR RESIDUAL i = lo TO hi >= N] example from the WORK
+    ORDER. Range [1;2;3] sum 6 ≥ 6 ⇒ accept. *)
+let w10_residual_for_accept_src =
+  String.concat "\n"
+    [
+      "PROGRAM ForSum";
+      "REM residual amounts 1,2,3 from the FOR range";
+      "FOR RESIDUAL i = 1 TO 3 >= 6";
+      "ACCEPT";
+      "";
+    ]
+
+(** W10: surface FOR RESIDUAL accept — parses to a top-level [Residual_for]
+    node, compiled UPLC contains the list builtins, and both
+    [evaluate_program] (IR) and [parse_and_eval] (surface) ⇒ unit success. *)
+let test_w10_surface_residual_for_accept _ =
+  (match Surface.parse_program w10_residual_for_accept_src with
+  | Error e ->
+      assert_failure
+        (Printf.sprintf "w10 surf accept parse: line %d: %s" e.line e.message)
+  | Ok p ->
+      (* The parsed top-level body must be a Residual_for node. *)
+      (match p.Basic_ir.body with
+      | Basic_ir.Residual_for _ -> ()
+      | _ -> assert_failure "w10 surf: expected top-level Residual_for node");
+      let out = Basic_ir.compile_program p in
+      (match out.artifacts with
+      | None ->
+          let diags =
+            String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+          in
+          assert_failure ("w10 surf accept compile: " ^ diags)
+      | Some arts ->
+          assert_bool "w10 surf accept uplc non-empty"
+            (String.length arts.uplc_text > 0);
+          (* Residual evidence: real list builtins in the emitted UPLC. *)
+          List.iter
+            (fun b ->
+              assert_bool
+                (Printf.sprintf "w10 surf accept uplc mentions %s" b)
+                (contains ~affix:b arts.uplc_text))
+            ["headList"; "mkCons"; "mkNilData"; "iData"; "unIData";
+             "addInteger"; "lessThanEqualsInteger"]);
+      assert_bool "w10 surf accept no Error"
+        (not (Diagnostic.has_error out.diagnostics));
+      (* BE-009 observational accept: the on-chain walk reaches accept. *)
+      let ev_ir = Basic_ir.evaluate_program p in
+      assert_bool
+        (Printf.sprintf "w10 surf accept (IR eval) unit; got %s"
+           (Eval_reference.string_of_outcome ev_ir))
+        (Eval_reference.is_unit_success ev_ir));
+  (* Surface entry point — the same public API a CLI would invoke. *)
+  let ev_surf = Surface.parse_and_eval w10_residual_for_accept_src in
+  assert_bool
+    (Printf.sprintf "w10 surf accept (parse_and_eval) unit; got %s"
+       (Eval_reference.string_of_outcome ev_surf))
+    (Eval_reference.is_unit_success ev_surf)
+
+(** W10: surface FOR RESIDUAL reject — same range, threshold 100 ⇒ Failure. *)
+let test_w10_surface_residual_for_reject _ =
+  let src =
+    String.concat "\n"
+      [
+        "PROGRAM ForSumBad";
+        "FOR RESIDUAL i = 1 TO 3 >= 100";
+        "ACCEPT";
+        "";
+      ]
+  in
+  (match Surface.parse_program src with
+  | Error e ->
+      assert_failure
+        (Printf.sprintf "w10 surf reject parse: line %d: %s" e.line e.message)
+  | Ok p ->
+      let ev = Basic_ir.evaluate_program p in
+      assert_bool
+        (Printf.sprintf "w10 surf reject (IR eval) Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev));
+  let ev_surf = Surface.parse_and_eval src in
+  assert_bool
+    (Printf.sprintf "w10 surf reject (parse_and_eval) Failure; got %s"
+       (Eval_reference.string_of_outcome ev_surf))
+    (Eval_reference.is_failure ev_surf)
+
+(** W10: surface FOR RESIDUAL negative — malformed forms are located parse
+    errors, not a silent fall-through to the host-fold FOR (which would need
+    [UP TO]/[NEXT]). *)
+let test_w10_surface_residual_for_negatives _ =
+  let cases =
+    [
+      (* missing threshold *)
+      ("PROGRAM P\nFOR RESIDUAL i = 1 TO 3 >=\nACCEPT\n", "missing threshold");
+      (* non-int threshold *)
+      ("PROGRAM P\nFOR RESIDUAL i = 1 TO 3 >= lots\nACCEPT\n",
+       "non-int threshold");
+      (* wrong op: only >= reaches the residual *)
+      ("PROGRAM P\nFOR RESIDUAL i = 1 TO 3 > 6\nACCEPT\n", "wrong op");
+      (* non-int range *)
+      ("PROGRAM P\nFOR RESIDUAL i = a TO 3 >= 6\nACCEPT\n", "non-int lo");
+      ("PROGRAM P\nFOR RESIDUAL i = 1 TO z >= 6\nACCEPT\n", "non-int hi");
+      (* malformed head: missing TO *)
+      ("PROGRAM P\nFOR RESIDUAL i = 1 3 >= 6\nACCEPT\n", "missing TO");
+      (* malformed head: missing = *)
+      ("PROGRAM P\nFOR RESIDUAL i 1 TO 3 >= 6\nACCEPT\n", "missing =")
+    ]
+  in
+  List.iteri
+    (fun i (src, label) ->
+      match Surface.parse_program src with
+      | Ok _ ->
+          assert_failure
+            (Printf.sprintf "w10 surf negative %d (%s): expected Error: %S"
+               i label src)
+      | Error e ->
+          assert_bool
+            (Printf.sprintf "case %d (%s) empty msg" i label)
+            (String.trim e.message <> "");
+          assert_bool
+            (Printf.sprintf "case %d (%s) line ≥ 1" i label)
+            (e.line >= 1))
+    cases
+
+(** W10: surface FOR RESIDUAL pretty round-trips through the parser and still
+    reaches the residual accept. *)
+let test_w10_surface_residual_for_pretty _ =
+  (match Surface.parse_program w10_residual_for_accept_src with
+  | Error e -> assert_failure ("w10 pretty parse: " ^ e.message)
+  | Ok p ->
+      let pretty = Surface.pretty p in
+      assert_bool "w10 pretty FOR RESIDUAL"
+        (contains ~affix:"FOR RESIDUAL" pretty);
+      assert_bool "w10 pretty >= threshold" (contains ~affix:">=" pretty);
+      (match Surface.parse_program pretty with
+      | Error e -> assert_failure ("w10 pretty round-trip: " ^ e.message)
+      | Ok p2 ->
+          (match p2.Basic_ir.body with
+          | Basic_ir.Residual_for _ -> ()
+          | _ -> assert_failure "w10 round-trip: expected Residual_for");
+          let ev = Basic_ir.evaluate_program p2 in
+          assert_bool
+            (Printf.sprintf "w10 pretty round-trip accept unit; got %s"
+               (Eval_reference.string_of_outcome ev))
+            (Eval_reference.is_unit_success ev)))
+
+(** W10: a host-fold [FOR … UP TO … NEXT] still routes to the host fold (NOT
+    the residual) — the residual FOR is opt-in via the [RESIDUAL] keyword.
+    Catches a regression where [is_for_opener] might grab [FOR RESIDUAL]. *)
+let test_w10_host_fold_for_not_residual _ =
+  let src =
+    String.concat "\n"
+      ["PROGRAM HostFoldFor"; "FOR i = 1 TO 3 UP TO 8"; "NEXT"; "ACCEPT"; ""]
+  in
+  (match Surface.parse_program src with
+  | Error e -> assert_failure ("w10 host-fold parse: " ^ e.message)
+  | Ok p ->
+      (match p.Basic_ir.body with
+      | Basic_ir.For_each _ -> ()
+      | _ ->
+          assert_failure
+            "w10 host-fold: expected top-level For_each (not Residual_for)"))
+
+(* ========================================================================== *)
 (* W8 — product-ish CLI invoke path (adabasic_main)                            *)
 (* ========================================================================== *)
 
@@ -2365,6 +2706,31 @@ let suite =
          >:: test_w9_residual_lovelace_cps_has_chain;
          "W9: residual lovelace custom reject message"
          >:: test_w9_residual_lovelace_custom_message;
+         (* ABAS-5 (W10): residual bounded FOR stand-in (range → list walk) *)
+         "W10: Residual.range inclusive/empty/single"
+         >:: test_w10_residual_range;
+         "W10: IR Residual_for accept → Eval_reference unit"
+         >:: test_w10_ir_residual_for_accept_eval;
+         "W10: IR Residual_for reject → Eval_reference Failure"
+         >:: test_w10_ir_residual_for_reject_eval;
+         "W10: IR Residual_for bound exceed → ABAS-RESIDUAL-BOUND"
+         >:: test_w10_ir_residual_for_bound_exceed;
+         "W10: IR Residual_for custom reject message"
+         >:: test_w10_ir_residual_for_custom_message;
+         "W10: IR Residual_for explain accept/reject"
+         >:: test_w10_ir_residual_for_explain;
+         "W10: residual FOR CPS has list-walk chain"
+         >:: test_w10_cps_has_for_chain;
+         "W10: surface FOR RESIDUAL accept → Eval_reference unit"
+         >:: test_w10_surface_residual_for_accept;
+         "W10: surface FOR RESIDUAL reject → Eval_reference Failure"
+         >:: test_w10_surface_residual_for_reject;
+         "W10: surface FOR RESIDUAL malformed → located error"
+         >:: test_w10_surface_residual_for_negatives;
+         "W10: surface FOR RESIDUAL pretty round-trip"
+         >:: test_w10_surface_residual_for_pretty;
+         "W10: host-fold FOR … UP TO … NEXT not residual"
+         >:: test_w10_host_fold_for_not_residual;
        ]
 
 let () = run_test_tt_main suite

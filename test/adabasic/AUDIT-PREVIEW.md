@@ -12,7 +12,7 @@ with the W4 pretty/explain/SC suite — still **not** product freeze (no CLI/LSP
 no version bump, residuals below). Tag line for coordinator:
 `FREEZE-CANDIDATE: adabasic ABAS-0..5 teaching prototype (test-adabasic ≥56)`.
 
-**Re-run everything here:** `make test-adabasic` (≥74 OUnit cases at HEAD).
+**Re-run everything here:** `make test-adabasic` (93 OUnit cases at HEAD).
 
 ---
 
@@ -354,4 +354,127 @@ path, not a full product binary — there is no LSP, no cost report, no blueprin
 emit (PasCard's product features). The residual list is still host-supplied
 (literal int list in source), not a decoded on-chain ScriptContext outputs
 list. Not a goal-complete flag.
+
+## Residual bounded FOR stand-in (W10) — freeze-candidate test inventory
+
+W10 closes the gap that the residual path was reachable only via
+`REQUIRE SUM` / the `Residual_sum` node: there was no bounded `FOR` that
+compiled to a residual list walk (the host-folded `For_each` folds the sum at
+compile time, so its UPLC carries no list arithmetic). W10 adds a
+`Residual_for` IR node and a `FOR RESIDUAL i = lo TO hi >= N` surface form.
+The inclusive range `[lo..hi]` becomes the residual integer list, summed at
+**UPLC runtime** (headList/tailList/unIData + PAdd), accepting iff
+`sum ≥ threshold` (`PLte`). This reuses the W6/W7 list walk
+(`Residual.compile_bounded_for_residual` over `Residual.range lo hi`) — the
+FOR is opt-in via the `RESIDUAL` keyword, so the host-fold
+`FOR … UP TO … NEXT` is unchanged.
+
+### WO example
+
+```text
+PROGRAM ForSum
+  REM residual amounts 1,2,3 from the FOR range
+  FOR RESIDUAL i = 1 TO 3 >= 6
+  ACCEPT
+```
+
+`FOR RESIDUAL i = lo TO hi >= N` is a single-line, top-level `Residual_for`
+node — distinct from the host-fold `FOR i = lo TO hi UP TO n … NEXT`. Only
+`>=` is accepted (same accept contract as `REQUIRE SUM`). The residual-FOR
+is a **stand-in**: it unrolls residual adds for the integer range, not a
+decoded on-chain outputs list.
+
+### Freeze-candidate residual test inventory
+
+All residual `SC` + residual `sum`/`for` OUnit ids, registered at HEAD:
+
+**Residual list-walk sum (W6/W7) — `Residual_sum`:**
+
+- `test_abas5_residual_sum_accept_eval` — `[10;20;5]` (sum 35) ≥ 30 ⇒ unit.
+- `test_abas5_residual_sum_reject_eval` — same list, threshold 100 ⇒ Failure.
+- `test_abas5_residual_uplc_has_list_builtins` — UPLC mentions
+  headList/mkCons/mkNilData/iData/unIData/addInteger/lessThanEqualsInteger.
+- `test_abas5_residual_bound_exceed` — N=9 > `max_n` (8) rejected by `make`.
+- `test_abas5_residual_empty_list` — empty list (sum 0): thr 0 accept, thr 1 reject.
+- `test_w7_ir_residual_sum_accept_eval` — IR `[1;2;3]` ≥ 6 ⇒ unit + builtins.
+- `test_w7_ir_residual_sum_reject_eval` — threshold 100 ⇒ Failure.
+- `test_w7_ir_residual_sum_bound_exceed` — 9 items ⇒ `ABAS-RESIDUAL-BOUND`.
+- `test_w7_ir_residual_sum_custom_message` — custom reject threads through.
+- `test_w7_ir_residual_sum_explain` — explain emits `RESIDUAL SUM` accept/reject.
+- `test_w7_surface_residual_sum_accept` — `REQUIRE SUM [1,2,3] >= 6` ⇒ unit.
+- `test_w7_surface_residual_sum_reject` — threshold 100 ⇒ Failure.
+- `test_w7_surface_residual_sum_negatives` — 6 malformed `REQUIRE SUM` errors.
+- `test_w7_surface_residual_sum_pretty` — pretty round-trips the residual sum.
+
+**Residual lovelace from ScriptContext Data (W9 / NR-SC-DATA-CEK):**
+
+- `test_w9_residual_lovelace_spending_accept` — need 5 ≤ have 10 ⇒ unit.
+- `test_w9_residual_lovelace_spending_reject` — need 5 > have 3 ⇒ Failure.
+- `test_w9_residual_lovelace_minting_accept` — Minting fixture, need 5 ⇒ unit.
+- `test_w9_residual_lovelace_minting_reject` — Minting, have 3 ⇒ Failure.
+- `test_w9_residual_lovelace_uplc_has_sc_builtins` — unConstrData/sndPair/
+  headList/tailList/unIData/lessThanEqualsInteger.
+- `test_w9_residual_lovelace_cps_has_chain` — CPS projection chain primops.
+- `test_w9_residual_lovelace_custom_message` — custom reject threads through.
+
+**Residual bounded FOR (W10) — `Residual_for` (NEW):**
+
+- `test_w10_residual_range` — `Residual.range` inclusive/empty/single.
+- `test_w10_ir_residual_for_accept_eval` — `FOR i = 1 TO 3` sum 6 ≥ 6 ⇒ unit.
+- `test_w10_ir_residual_for_reject_eval` — threshold 100 ⇒ Failure.
+- `test_w10_ir_residual_for_bound_exceed` — range 1..9 ⇒ `ABAS-RESIDUAL-BOUND`.
+- `test_w10_ir_residual_for_custom_message` — custom reject threads through.
+- `test_w10_ir_residual_for_explain` — explain emits `RESIDUAL FOR` accept/reject.
+- `test_w10_cps_has_for_chain` — CPS carries the list-walk primops.
+- `test_w10_surface_residual_for_accept` — `FOR RESIDUAL i = 1 TO 3 >= 6` ⇒ unit.
+- `test_w10_surface_residual_for_reject` — threshold 100 ⇒ Failure.
+- `test_w10_surface_residual_for_negatives` — 7 malformed `FOR RESIDUAL` errors.
+- `test_w10_surface_residual_for_pretty` — pretty round-trips the residual FOR.
+- `test_w10_host_fold_for_not_residual` — host-fold `FOR … UP TO … NEXT`
+  still routes to `For_each`, not `Residual_for` (regression guard).
+
+Evidence (all registered OUnit ids; `make test-adabasic` = 93 at HEAD):
+
+- **`test_w10_ir_residual_for_accept_eval`** — IR `Residual_for` over range
+  `[1;2;3]` (sum 6), threshold 6 ⇒ host-fold accept, compiled UPLC contains
+  the list builtins, and `evaluate_program` ⇒ unit success.
+- **`test_w10_ir_residual_for_reject_eval`** — same range, threshold 100 ⇒
+  `evaluate_program` ⇒ `Failure`.
+- **`test_w10_ir_residual_for_bound_exceed`** — range 1..9 (length 9) beyond
+  `max_n` ⇒ `ABAS-RESIDUAL-BOUND`, `artifacts = None`.
+- **`test_w10_cps_has_for_chain`** — the residual-FOR CPS carries
+  PMkCons/PMkNilData/PIData/PHeadList/PTailList/PUnIData/PAdd/PLte — the
+  on-chain FOR sum is real list arithmetic.
+- **`test_w10_surface_residual_for_accept`** — `FOR RESIDUAL i = 1 TO 3 >= 6`
+  parses to a top-level `Residual_for`, UPLC contains the list builtins, and
+  both `evaluate_program` (IR) and `parse_and_eval` (surface) ⇒ unit success.
+- **`test_w10_host_fold_for_not_residual`** — the host-fold FOR is unchanged:
+  `is_for_opener` excludes `FOR RESIDUAL`, so `FOR … UP TO … NEXT` still
+  routes to `For_each`.
+
+### Explicit open items (not claimed by W10)
+
+This is **not** goal completion. Honest open items carried forward:
+
+- **Tx.Outputs FOR EACH** — still a dossier residual. Both `Residual_sum`
+  and the new `Residual_for` walk a host-derived list (a literal int list or
+  an integer range), not a decoded on-chain `TxInfo.outputs` list. Real
+  `FOR EACH` over decoded on-chain datum outputs is blocked until the shared
+  SC list decode (output Value map → lovelace) is standard. The W9 lovelace
+  residual projects a single `fee` field, not an outputs walk.
+- **Full BASIC** — the AdaBasic surface is a teaching dialect (host-folded
+  `REQUIRE`/`IF`/`EVALUATE`/`FOR`, residual `REQUIRE SUM` / `FOR RESIDUAL`).
+  It is not a full COBOL/BASIC language (no file section, no working-storage,
+  no full arithmetic expressions beyond host-folded `Add`/`Gt`/`Ge`/`Eq`).
+- **Ledger costs** — no `pluc`-based on-chain cost report. Performance for
+  CABOL is measured in Cardano execution units (CPU/memory) once `pluc` is
+  available; W10 ships no cost measurement (deferred). The residual-FOR UPLC
+  is the same shape/size as the residual sum (one unrolled list walk).
+- **Class-A `source_map_locs`** — FE emits a valid (empty table) source map.
+- **No product CLI/LSP** — W8 ships a teaching invoke path only.
+- Multi-session goal-complete / `FOUR-COMPLETE-STATUS` edits are out of ACL
+  (coordinator-owned).
+
+**Tag line for coordinator:**
+`W10: adabasic residual bounded FOR stand-in (test-adabasic = 93, residual sum/SC/FOR inventoried; Tx.Outputs FOR EACH, full BASIC, ledger costs open).`
 
