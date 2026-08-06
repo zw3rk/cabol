@@ -470,7 +470,8 @@ let test_lower_unbound_var_errors _ =
       assert_bool "unbound error mentions unbound" (contains_substr msg "unbound")
   | Ok _ -> assert_failure "expected Error for unbound Var"
 
-let test_lower_eq_with_var_errors _ =
+let test_lower_eq_var_int_residual_peq _ =
+  (* Residual Eq(Var, Int) → identity-cont PEq under TIf (not host-fold). *)
   let prog : Pascard.Ast.program =
     {
       name = "PasCard-eq-var";
@@ -484,10 +485,51 @@ let test_lower_eq_with_var_errors _ =
     }
   in
   match Pascard.Lower.to_cps prog with
-  | Error msg ->
-      assert_bool "eq var error mentions Eq or fold" (contains_substr msg "Eq")
-  | Ok _ -> assert_failure "expected Error for Eq(Var, Int)"
+  | Error msg -> assert_failure ("lower eq var: " ^ msg)
+  | Ok cps -> (
+      match cps.body with
+      | Cabol_cps.Cps_ast.TIf
+          ( TLetCont
+              ( _,
+                [ _ ],
+                TVar _,
+                TPrimApp
+                  ( PEq,
+                    [ TVar "ctx"; TValue (VInt 1) ],
+                    _ ) ),
+            THalt (TValue VUnit),
+            TError "x" ) ->
+          ()
+      | _ ->
+          assert_failure
+            "lower Eq(Var,Int): expected TIf (TLetCont/PEq, THalt, TError)")
 
+let test_require_eq_var_ok_compile _ =
+  let out = Pascard.compile_program (Pascard.require_eq_var_ok ~n:7 ()) in
+  assert_artifacts_ok ~label:"require_eq_var_ok" out;
+  match Pascard.Lower.to_cps (Pascard.require_eq_var_ok ~n:7 ()) with
+  | Error msg -> assert_failure ("lower require_eq_var_ok: " ^ msg)
+  | Ok cps -> (
+      (* Let x = 7 in If (PEq x 7, Accept, Reject) *)
+      match cps.body with
+      | Cabol_cps.Cps_ast.TLet
+          ( "x",
+            TValue (VInt 7),
+            TIf
+              ( TLetCont
+                  ( _,
+                    [ _ ],
+                    TVar _,
+                    TPrimApp
+                      ( PEq,
+                        [ TVar "x"; TValue (VInt 7) ],
+                        _ ) ),
+                THalt (TValue VUnit),
+                TError "ne" ) ) ->
+          ()
+      | _ ->
+          assert_failure
+            "require_eq_var_ok: expected TLet x + TIf (PEq x 7, …)")
 (* -------------------------------------------------------------------------- *)
 (* C01 step 5: line-oriented surface parse + compile                           *)
 (* -------------------------------------------------------------------------- *)
@@ -936,6 +978,62 @@ let test_parse_let_then_require_seq _ =
           assert_failure
             "parse let+require: expected Let (n, Int 1, Seq(Require, Accept))")
 
+let test_parse_require_eq_var_operand _ =
+  let src =
+    "program L\nparams ctx\nlet x = 5\nrequire-eq x 5\naccept\n"
+  in
+  match Pascard.Parse.of_string src with
+  | Error msg -> assert_failure ("parse require-eq var: " ^ msg)
+  | Ok p -> (
+      match p.body with
+      | Pascard.Ast.Let
+          ( "x",
+            Pascard.Ast.Int 5,
+            Pascard.Ast.Seq
+              ( Pascard.Ast.Require
+                  ( Pascard.Ast.Eq
+                      (Pascard.Ast.Var "x", Pascard.Ast.Int 5),
+                    "require-eq" ),
+                Pascard.Ast.Accept ) ) ->
+          assert_artifacts_ok ~label:"compile require-eq x 5"
+            (Pascard.compile_program p)
+      | _ ->
+          assert_failure
+            "parse require-eq var: expected Let + Require (Eq (Var x, Int 5))")
+
+let test_fixture_require_eq_var _ =
+  match Pascard.Parse.of_file (fixture_path "require_eq_var.pascard") with
+  | Error msg -> assert_failure ("fixture require_eq_var parse: " ^ msg)
+  | Ok p ->
+      assert_equal "RequireEqVar" p.name;
+      assert_artifacts_ok ~label:"fixture require_eq_var compile"
+        (Pascard.compile_program p)
+
+let test_compile_file_accept _ =
+  let out = Pascard.compile_file (fixture_path "accept.pascard") in
+  assert_artifacts_ok ~label:"compile_file accept" out
+
+let test_cli_check_accept_fixture _ =
+  skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
+  let path = fixture_path "accept.pascard" in
+  let status =
+    Sys.command
+      (Printf.sprintf "%s check %s >/dev/null 2>&1"
+         (Filename.quote pascard_exe) (Filename.quote path))
+  in
+  assert_equal ~printer:string_of_int ~msg:"pascard check accept exit 0" 0
+    status
+
+let test_cli_check_missing_file_fails _ =
+  skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
+  let path = fixture_path "does_not_exist.pascard" in
+  let status =
+    Sys.command
+      (Printf.sprintf "%s check %s >/dev/null 2>&1"
+         (Filename.quote pascard_exe) (Filename.quote path))
+  in
+  assert_bool "pascard check missing file exits non-zero" (status <> 0)
+
 let test_parse_let_trailing_errors _ =
   match Pascard.Parse.of_string "program L\nlet x = 1\n" with
   | Error msg ->
@@ -1068,8 +1166,10 @@ let suite =
          "lower param_ctx → TLet + params ctx"
          >:: test_lower_param_ctx_shape;
          "lower unbound Var → Error" >:: test_lower_unbound_var_errors;
-         "lower Eq(Var,Int) → Error (host-fold)"
-         >:: test_lower_eq_with_var_errors;
+         "lower Eq(Var,Int) → residual PEq under TIf"
+         >:: test_lower_eq_var_int_residual_peq;
+         "require_eq_var_ok → Let + PEq residual + compile"
+         >:: test_require_eq_var_ok_compile;
          "parse accept of_string" >:: test_parse_accept_string;
          "parse default params = [ctx]" >:: test_parse_default_params;
          "parse case-insensitive keywords" >:: test_parse_case_insensitive;
@@ -1117,6 +1217,14 @@ let suite =
          >:: test_fixture_redeemer_unit;
          "parse let <id> = <int> accept" >:: test_parse_let_int_accept;
          "parse let then require Seq" >:: test_parse_let_then_require_seq;
+         "parse require-eq <id> <int> residual PEq"
+         >:: test_parse_require_eq_var_operand;
+         "fixture require_eq_var.pascard parse+compile"
+         >:: test_fixture_require_eq_var;
+         "compile_file accept fixture" >:: test_compile_file_accept;
+         "CLI pascard check accept exit 0" >:: test_cli_check_accept_fixture;
+         "CLI pascard check missing file exit non-zero"
+         >:: test_cli_check_missing_file_fails;
          "parse trailing let → Error" >:: test_parse_let_trailing_errors;
          "fixture let_bind.pascard parse+compile" >:: test_fixture_let_bind;
          "CLI compile all examples/pascard/*.pascard"

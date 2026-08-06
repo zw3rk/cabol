@@ -327,3 +327,40 @@ let compile_source ?config ?purpose (src : string) :
           ];
       }
   | Ok prog -> compile_program ?config ?purpose prog
+
+(** Parse [path] then [compile_program].
+
+    I/O or parse failure → [artifacts = None] + [PC-PARSE] Error. *)
+let compile_file ?config ?purpose (path : string) :
+    Compile.compile_outcome =
+  match Parse.of_file path with
+  | Error msg ->
+      {
+        artifacts = None;
+        diagnostics =
+          [
+            Diagnostic.error ~code:"PC-PARSE" ~message:msg
+              ~language_id ~origin:Diagnostic.Parser ();
+          ];
+      }
+  | Ok prog -> compile_program ?config ?purpose prog
+
+(** [Let ("x", Int n, Seq (Require (Eq (Var "x", Int n), …), Accept))].
+
+    Residual [Eq] lowers to CPS [PEq] (not host-fold). *)
+let require_eq_var_ok ?(name = "PasCard-require-eq-var-ok")
+    ?(params = [ "ctx" ]) ?(purpose = None) ?(n = 1) () : Ast.program =
+  {
+    name;
+    params;
+    body =
+      Ast.Let
+        ( "x",
+          Ast.Int n,
+          Ast.Seq
+            ( Ast.Require (Ast.Eq (Ast.Var "x", Ast.Int n), "ne"),
+              Ast.Accept ) );
+    purpose;
+    spending_view = None;
+    redeemer = None;
+  }

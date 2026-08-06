@@ -9,7 +9,8 @@
     [Lower].
 
     [Var] / [Let] (C01 step 4): opaque param/local names only — no field
-    select. Comparisons involving residual [Var] still fail host-fold. *)
+    select. Residual [Eq (Var|Int, Var|Int)] lowers to CPS [PEq]; residual
+    [Lt]/[Le] with [Var] still fail lower. *)
 
 type expr =
   | Unit
@@ -18,8 +19,8 @@ type expr =
   | Var of string
   (** Opaque name: program param or [Let]-bound; lowers to [TVar]. *)
   | Eq of expr * expr
-  (** Host-fold when both sides fold to constant [Int] or [Bool]; else
-      lower error (Gate 3: no residual comparison prims). *)
+  (** Host-fold when both sides fold to constant [Int] or [Bool]; residual
+      [Var]/[Int] (with ≥1 [Var]) → CPS [PEq] (EqualsInteger). *)
   | Lt of expr * expr
   (** Host-fold when both sides fold to constant [Int]; else lower error. *)
   | Le of expr * expr
@@ -36,7 +37,8 @@ type stmt =
   (** If [expr] folds to [Bool true] (or [Int] ≠ 0), continue as unit
       success for [Seq]; if false/0, [Reject] with [message]. [Unit] expr
       → reject ["require unit"]. Standalone (not in [Seq]) success →
-      [Accept]. Comparisons ([Eq]/[Lt]/[Le]) are host-folded first. *)
+      [Accept]. Constant [Eq]/[Lt]/[Le] host-fold first; residual
+      [Eq (Var|Int, …)] keeps structure as [If] + CPS [PEq]. *)
   | RequireLovelaceLeq of { need : int; have : int; message : string }
   (** Host-side check using [Cabol_kernel.Value] / [Types.Lovelace] at lower
       time (static fixtures only — not on-chain Value yet).

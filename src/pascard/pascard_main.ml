@@ -2,6 +2,7 @@
 
     {[
       pascard compile FILE.pascard [-o OUT.uplc]
+      pascard check FILE.pascard
       pascard parse FILE.pascard
       pascard version
     ]} *)
@@ -17,6 +18,7 @@ let usage () =
   prerr_endline
     "Usage:\n\
     \  pascard compile FILE.pascard [-o OUT.uplc]\n\
+    \  pascard check FILE.pascard\n\
     \  pascard parse FILE.pascard\n\
     \  pascard version\n\
     \  pascard help"
@@ -81,28 +83,43 @@ let cmd_parse path =
       0
 
 let cmd_compile path out_opt =
-  match Pascard.Parse.of_file path with
-  | Error msg ->
-      prerr_endline msg;
-      1
-  | Ok prog -> (
-      let out = Pascard.compile_program prog in
-      if Diagnostic.has_error out.diagnostics then (
+  let out = Pascard.compile_file path in
+  if Diagnostic.has_error out.diagnostics then (
+    print_diagnostics out.diagnostics;
+    1)
+  else
+    match out.artifacts with
+    | None ->
+        prerr_endline
+          "pascard: compile produced no artifacts without Error \
+           diagnostics (internal)";
         print_diagnostics out.diagnostics;
-        1)
-      else
-        match out.artifacts with
-        | None ->
-            prerr_endline
-              "pascard: compile produced no artifacts without Error \
-               diagnostics (internal)";
-            print_diagnostics out.diagnostics;
-            1
-        | Some arts ->
-            write_uplc ~path_opt:out_opt arts.uplc_text;
-            (* Surface non-error diagnostics on stderr. *)
-            print_diagnostics out.diagnostics;
-            0)
+        1
+    | Some arts ->
+        write_uplc ~path_opt:out_opt arts.uplc_text;
+        (* Surface non-error diagnostics on stderr. *)
+        print_diagnostics out.diagnostics;
+        0
+
+(** Parse + compile; print ok/fail diagnostics only (no UPLC emit). *)
+let cmd_check path =
+  let out = Pascard.compile_file path in
+  if Diagnostic.has_error out.diagnostics then (
+    prerr_endline (Printf.sprintf "fail: %s" path);
+    print_diagnostics out.diagnostics;
+    1)
+  else
+    match out.artifacts with
+    | None ->
+        prerr_endline (Printf.sprintf "fail: %s" path);
+        prerr_endline
+          "pascard check: no artifacts without Error diagnostics (internal)";
+        print_diagnostics out.diagnostics;
+        1
+    | Some _ ->
+        print_endline (Printf.sprintf "ok: %s" path);
+        print_diagnostics out.diagnostics;
+        0
 
 (** Parse [compile FILE [-o OUT]] remaining argv. *)
 let parse_compile_args (args : string list) :
@@ -138,6 +155,10 @@ let main () =
   | _ :: "parse" :: path :: [] -> cmd_parse path
   | _ :: "parse" :: _ ->
       prerr_endline "Usage: pascard parse FILE.pascard";
+      1
+  | _ :: "check" :: path :: [] -> cmd_check path
+  | _ :: "check" :: _ ->
+      prerr_endline "Usage: pascard check FILE.pascard";
       1
   | _ :: "compile" :: rest -> (
       match parse_compile_args rest with

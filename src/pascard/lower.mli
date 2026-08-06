@@ -16,12 +16,18 @@
       else [Error] unbound
     - [Let (x, e, body)] → [TLet (x, lower e, lower body)] with [x] bound
       in [body]
-    - [Eq]/[Lt]/[Le] in [expr]: host-fold when both sides are constant
-      [Int]/[Bool] (after recursive fold); residual [Var] or mixed forms
-      → [Error] (no comparison prims at Gate 3)
+    - [Eq] in [expr]:
+      {ul
+       {- both sides constant [Int]/[Bool] → host-fold to [Bool]}
+       {- residual [Eq (Var|Int, Var|Int)] with ≥1 [Var] → CPS [PEq]
+          via identity-cont ([TLetCont k [r] (TVar r) (TPrimApp …)])}
+       {- other mixes (Unit, residual Bool, …) → [Error]}}
+    - [Lt]/[Le]: host-fold constant [Int] only; residual [Var] → [Error]
+      (no [PLt]/[PLte] path yet)
     - [Require (e, msg)] (alone) → fold [e], then desugar to [If]/[Reject]
       with success = [Accept]
-      ([Unit] → [Reject "require unit"]; [Int n] truthy iff [n <> 0])
+      ([Unit] → [Reject "require unit"]; [Int n] truthy iff [n <> 0];
+      residual [Eq] → [If (Eq …, Accept, Reject msg)])
     - [RequireLovelaceLeq {need;have;message}] → host [Value.leq] on lovelace
       fixtures; success [Accept], failure [Reject message]
     - [RequireValueLeq {...}] → host multi-asset [Value.leq]
@@ -33,7 +39,7 @@
        {- [Reject m] left: ignore [b], emit reject}
        {- [If]/[Seq]/[Let] left: [Error] for now}}
 
-    Returns [Error] for empty program name, unbound [Var], non-constant
+    Returns [Error] for empty program name, unbound [Var], unsupported
     comparisons, or unsupported [Seq] left. *)
 
 val to_cps : Ast.program -> (Cabol_cps.Cps_ast.program, string) result

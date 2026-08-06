@@ -255,3 +255,22 @@ val compile_source :
   ?purpose:Cabol_kernel.Script_context.purpose option ->
   string ->
   Cabol_backend.Compile.compile_outcome
+
+(** Parse [path] then [compile_program].
+
+    I/O or parse failure → [artifacts = None] + [PC-PARSE] Error. *)
+val compile_file :
+  ?config:Cabol_backend.Backend_config.t ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  string ->
+  Cabol_backend.Compile.compile_outcome
+
+(** [Let ("x", Int n, Seq (Require (Eq (Var "x", Int n), _), Accept))] —
+    residual [Eq] → CPS [PEq] (not host-fold). *)
+val require_eq_var_ok :
+  ?name:string ->
+  ?params:string list ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  ?n:int ->
+  unit ->
+  Ast.program

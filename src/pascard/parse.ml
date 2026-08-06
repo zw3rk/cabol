@@ -79,6 +79,19 @@ let parse_let_id (id : string) : (string, string) result =
          id)
   else Ok id
 
+(** Operand for residual comparisons: integer literal or bare identifier. *)
+let parse_eq_operand ~ctx (tok : string) : (Ast.expr, string) result =
+  match int_of_string_opt tok with
+  | Some n -> Ok (Ast.Int n)
+  | None -> (
+      match parse_let_id tok with
+      | Ok name -> Ok (Ast.Var name)
+      | Error _ ->
+          Error
+            (Printf.sprintf
+               "PasCard parse: %s: expected integer or identifier, got %S" ctx
+               tok))
+
 let parse_body_line (line : string) : (body_item, string) result =
   match tokens line with
   | [] -> Error "PasCard parse: empty body line"
@@ -122,19 +135,18 @@ let parse_body_line (line : string) : (body_item, string) result =
           match rest with
           | [ a; b ] -> (
               match
-                ( parse_int ~ctx:"require-eq" a,
-                  parse_int ~ctx:"require-eq" b )
+                ( parse_eq_operand ~ctx:"require-eq" a,
+                  parse_eq_operand ~ctx:"require-eq" b )
               with
-              | Ok x, Ok y ->
+              | Ok left, Ok right ->
                   Ok
                     (Stmt
-                       (Ast.Require
-                          (Ast.Eq (Ast.Int x, Ast.Int y), "require-eq")))
+                       (Ast.Require (Ast.Eq (left, right), "require-eq")))
               | Error m, _ | _, Error m -> Error m)
           | _ ->
               Error
-                "PasCard parse: require-eq expects two integers \
-                 (require-eq <int> <int>)")
+                "PasCard parse: require-eq expects two operands \
+                 (require-eq <int|id> <int|id>)")
       | "require-lt" -> (
           match rest with
           | [ a; b ] -> (

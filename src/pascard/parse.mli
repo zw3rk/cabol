@@ -18,7 +18,8 @@
      {- [let <id> = <int>] — desugars to [Let (id, Int n, <rest>)]}
      {- [accept]}
      {- [reject <message...>]}
-     {- [require-eq <int> <int>]}
+     {- [require-eq <int|id> <int|id>] — both int → host-fold; any id →
+        residual CPS [PEq] (id must be param or [let]-bound)}
      {- [require-lt <int> <int>]}
      {- [require-true] / [require-false]}
      {- [if-true-accept]}
@@ -37,7 +38,7 @@
       params ctx
       redeemer unit
       let x = 1
-      require-eq 1 1
+      require-eq x 1
       require-lt 0 1
       accept
     ]}

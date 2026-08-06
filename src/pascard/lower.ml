@@ -4,10 +4,14 @@
     [RequireValueLeq] into [If]/[Accept]/[Reject] before emit.
     Value checks and constant [Eq]/[Lt]/[Le] fold entirely at lower
     time via [Cabol_kernel.Value] / host int/bool algebra.
-    [Var]/[Let] thread [params] + let-bound names (opaque; no select). *)
+    Residual [Eq] between [Var]/[Int] (at least one [Var]) lowers to
+    [PEq] via the identity-cont idiom ([TLetCont k [r] (TVar r)
+    (TPrimApp (PEq, …, k))]). [Var]/[Let] thread [params] + let-bound
+    names (opaque; no select). *)
 
 open Cabol_backend
 open Cabol_kernel
+open Cabol_cps
 
 let span_for (name : string) : Cps_builder.span =
   Cps_builder.synthetic_span ~filename:("pascard:" ^ name) ()
@@ -15,9 +19,20 @@ let span_for (name : string) : Cps_builder.span =
 let mem_name (env : string list) (x : string) : bool =
   List.exists (fun y -> String.equal y x) env
 
+(** Fresh local names for residual prims (reset per [to_cps]). *)
+let name_counter = ref 0
+
+let reset_names () = name_counter := 0
+
+let fresh (prefix : string) : string =
+  incr name_counter;
+  Printf.sprintf "%s_%d" prefix !name_counter
+
 (** Recursively host-fold comparisons when both sides are constant
-    [Int]/[Bool]. Residual non-constant comparisons (incl. [Var]) are
-    errors (Gate 3). [Var] itself is left residual for [lower_expr]. *)
+    [Int]/[Bool]. Residual [Eq] of [Var]/[Int] (with at least one
+    [Var]) is kept for CPS [PEq]. Other non-constant comparisons
+    (incl. residual [Lt]/[Le] with [Var]) are errors. [Var] itself is
+    left residual for [lower_expr]. *)
 let rec fold_expr (e : Ast.expr) : (Ast.expr, string) result =
   match e with
   | Ast.Unit | Ast.Bool _ | Ast.Int _ | Ast.Var _ -> Ok e
@@ -26,10 +41,15 @@ let rec fold_expr (e : Ast.expr) : (Ast.expr, string) result =
       | Error msg, _ | _, Error msg -> Error msg
       | Ok (Ast.Int x), Ok (Ast.Int y) -> Ok (Ast.Bool (x = y))
       | Ok (Ast.Bool x), Ok (Ast.Bool y) -> Ok (Ast.Bool (x = y))
+      | Ok ((Ast.Int _ | Ast.Var _) as a'),
+        Ok ((Ast.Int _ | Ast.Var _) as b') ->
+          (* Residual path: both Int caught above, so ≥1 Var. *)
+          Ok (Ast.Eq (a', b'))
       | Ok _, Ok _ ->
           Error
-            "PasCard lower: Eq requires constant Int or Bool operands \
-             (host-fold only; Var/opaque not foldable)")
+            "PasCard lower: Eq requires Int/Bool constants (host-fold) or \
+             Var/Int residual (CPS PEq); mixed Bool/Unit/opaque not \
+             foldable")
   | Ast.Lt (a, b) -> (
       match (fold_expr a, fold_expr b) with
       | Error msg, _ | _, Error msg -> Error msg
@@ -37,7 +57,7 @@ let rec fold_expr (e : Ast.expr) : (Ast.expr, string) result =
       | Ok _, Ok _ ->
           Error
             "PasCard lower: Lt requires constant Int operands \
-             (host-fold only; Var/opaque not foldable)")
+             (host-fold only; Var residual not yet lowered to PLt)")
   | Ast.Le (a, b) -> (
       match (fold_expr a, fold_expr b) with
       | Error msg, _ | _, Error msg -> Error msg
@@ -45,10 +65,39 @@ let rec fold_expr (e : Ast.expr) : (Ast.expr, string) result =
       | Ok _, Ok _ ->
           Error
             "PasCard lower: Le requires constant Int operands \
-             (host-fold only; Var/opaque not foldable)")
+             (host-fold only; Var residual not yet lowered to PLte)")
+
+(** Lower atomic [Int]/[Var] for residual prim operands (already folded). *)
+let lower_atomic (env : string list) (sp : Cps_builder.span) (e : Ast.expr) :
+    (Cps_ast.term, string) result =
+  match e with
+  | Ast.Int n -> Ok (Cps_builder.int sp n)
+  | Ast.Var x ->
+      if mem_name env x then Ok (Cps_builder.var sp x)
+      else
+        Error
+          (Printf.sprintf "PasCard lower: unbound variable %S" x)
+  | _ ->
+      Error
+        "PasCard lower: residual comparison operand must be Int or Var \
+         (internal)"
+
+(** Identity-cont residual [PEq]: [TLetCont k [r] (TVar r) (TPrimApp
+    (PEq, [a;b], k))] — evaluates to the boolean result (codegen applies
+    [k] to the prim result). *)
+let lower_residual_eq (env : string list) (sp : Cps_builder.span)
+    (a : Ast.expr) (b : Ast.expr) : (Cps_ast.term, string) result =
+  match (lower_atomic env sp a, lower_atomic env sp b) with
+  | Error msg, _ | _, Error msg -> Error msg
+  | Ok la, Ok lb ->
+      let k = fresh "pc_eqk" in
+      let r = fresh "pc_eq" in
+      Ok
+        (Cps_builder.letcont sp k [ r ] (Cps_builder.var sp r)
+           (Cps_builder.prim sp Cps_ast.PEq [ la; lb ] k))
 
 let lower_expr (env : string list) (sp : Cps_builder.span) (e : Ast.expr) :
-    (Cabol_cps.Cps_ast.term, string) result =
+    (Cps_ast.term, string) result =
   match fold_expr e with
   | Error msg -> Error msg
   | Ok Ast.Unit -> Ok (Cps_builder.unit sp)
@@ -59,11 +108,13 @@ let lower_expr (env : string list) (sp : Cps_builder.span) (e : Ast.expr) :
       else
         Error
           (Printf.sprintf "PasCard lower: unbound variable %S" x)
-  | Ok (Ast.Eq _ | Ast.Lt _ | Ast.Le _) ->
+  | Ok (Ast.Eq (a, b)) -> lower_residual_eq env sp a b
+  | Ok (Ast.Lt _ | Ast.Le _) ->
       Error "PasCard lower: residual comparison after fold (internal)"
 
 (** Rewrite [Require] so success continues as [success], failure rejects.
-    Folds [Eq]/[Lt]/[Le] constants before truthiness. *)
+    Folds constant [Eq]/[Lt]/[Le] to Bool before truthiness; residual
+    [Eq] becomes [If (Eq …, success, Reject msg)] for CPS [PEq]. *)
 let desugar_require (e : Ast.expr) (msg : string) (success : Ast.stmt) :
     (Ast.stmt, string) result =
   match fold_expr e with
@@ -74,9 +125,10 @@ let desugar_require (e : Ast.expr) (msg : string) (success : Ast.stmt) :
       Ok (Ast.If (Ast.Bool (n <> 0), success, Ast.Reject msg))
   | Ok (Ast.Var _) ->
       Error
-        "PasCard lower: Require condition must fold to Bool/Int/Unit \
-         (Var/opaque not foldable)"
-  | Ok (Ast.Eq _ | Ast.Lt _ | Ast.Le _) ->
+        "PasCard lower: Require condition must fold to Bool/Int/Unit or \
+         residual Eq (Var alone not truthy yet)"
+  | Ok (Ast.Eq _ as eq) -> Ok (Ast.If (eq, success, Ast.Reject msg))
+  | Ok (Ast.Lt _ | Ast.Le _) ->
       Error
         "PasCard lower: Require condition must fold to Bool/Int/Unit"
 
@@ -123,7 +175,7 @@ let desugar_value_leq ~(need_lovelace : int) ~(have_lovelace : int)
   if Value.leq need_v have_v then success else Ast.Reject message
 
 let rec lower_stmt (env : string list) (sp : Cps_builder.span) (s : Ast.stmt)
-    : (Cabol_cps.Cps_ast.term, string) result =
+    : (Cps_ast.term, string) result =
   match s with
   | Ast.Accept -> Ok (Cps_builder.halt sp (Cps_builder.unit sp))
   | Ast.Reject msg -> Ok (Cps_builder.error sp msg)
@@ -180,9 +232,10 @@ let rec lower_stmt (env : string list) (sp : Cps_builder.span) (s : Ast.stmt)
           Error
             "PasCard lower: Seq left must be Require*|Accept|Reject for now")
 
-let to_cps (p : Ast.program) : (Cabol_cps.Cps_ast.program, string) result =
+let to_cps (p : Ast.program) : (Cps_ast.program, string) result =
   if String.trim p.name = "" then Error "PasCard lower: empty program name"
   else
+    let () = reset_names () in
     let sp = span_for p.name in
     (* Bare [Accept] alone with param [ctx]: lower as
        [Let ("_", Var "ctx", Accept)] so the program param is mentioned
