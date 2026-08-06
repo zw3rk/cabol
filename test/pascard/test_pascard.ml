@@ -1104,6 +1104,43 @@ let test_sc_fixture_data_roundtrip_in_fe _ =
         (List.assoc "redeemer_tag"
            (Cabol_kernel.Sc_fixture.flat_int_params fx'))
 
+(** PASC-0: error corpus — each must fail parse with non-empty message. *)
+let test_parse_error_corpus _ =
+  let cases =
+    [
+      "";
+      "accept\n";
+      "program\naccept\n";
+      "program P\n";
+      "program P\nparams ctx\nrequire-eq 1\naccept\n";
+      "program P\nparams ctx\nrequire-eq a b c\naccept\n";
+      "program P\nparams ctx\nrequire-lt onlyone\naccept\n";
+      "program P\nparams ctx\nlet = 1\naccept\n";
+      "program P\nparams ctx\nlet accept = 1\naccept\n";
+      "program P\nparams ctx\nlet 9 = 1\naccept\n";
+      "program P\nparams ctx\npurpose no-such\naccept\n";
+      "program P\nparams ctx\nredeemer weird\naccept\n";
+      "program P\nparams ctx\naccept extra\n";
+      "program P\nparams ctx\nlovelace-leq 1\naccept\n";
+      "program P\nparams ctx\nunknown-kw 1 2\naccept\n";
+      "program P\nparams ctx\nrequire-le x\naccept\n";
+      "program P\nparams ctx\nrequire-le\naccept\n";
+      "program P\nparams ctx\nlet x 1\naccept\n";
+    ]
+  in
+  assert_bool "corpus size ≥ 15" (List.length cases >= 15);
+  List.iteri
+    (fun i src ->
+      match Pascard.Parse.of_string src with
+      | Ok _ ->
+          assert_failure
+            (Printf.sprintf "error corpus case %d expected Error: %S" i src)
+      | Error msg ->
+          assert_bool
+            (Printf.sprintf "case %d empty message" i)
+            (String.trim msg <> ""))
+    cases
+
 (* -------------------------------------------------------------------------- *)
 (* Surface let <id> = <int> → Ast.Let                                         *)
 (* -------------------------------------------------------------------------- *)
@@ -1515,6 +1552,8 @@ let suite =
          >:: test_sc_fixture_c01_reject_redeemer_eval;
          "S-SC: fixture Data roundtrip for FE"
          >:: test_sc_fixture_data_roundtrip_in_fe;
+         "PASC-0: parse error corpus (≥15 located errors)"
+         >:: test_parse_error_corpus;
        ]
 
 let () = run_test_tt_main suite

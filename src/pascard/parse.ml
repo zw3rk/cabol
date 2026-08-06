@@ -151,19 +151,34 @@ let parse_body_line (line : string) : (body_item, string) result =
           match rest with
           | [ a; b ] -> (
               match
-                ( parse_int ~ctx:"require-lt" a,
-                  parse_int ~ctx:"require-lt" b )
+                ( parse_eq_operand ~ctx:"require-lt" a,
+                  parse_eq_operand ~ctx:"require-lt" b )
               with
-              | Ok x, Ok y ->
+              | Ok left, Ok right ->
                   Ok
                     (Stmt
-                       (Ast.Require
-                          (Ast.Lt (Ast.Int x, Ast.Int y), "require-lt")))
+                       (Ast.Require (Ast.Lt (left, right), "require-lt")))
               | Error m, _ | _, Error m -> Error m)
           | _ ->
               Error
-                "PasCard parse: require-lt expects two integers \
-                 (require-lt <int> <int>)")
+                "PasCard parse: require-lt expects two operands \
+                 (require-lt <int|id> <int|id>)")
+      | "require-le" -> (
+          match rest with
+          | [ a; b ] -> (
+              match
+                ( parse_eq_operand ~ctx:"require-le" a,
+                  parse_eq_operand ~ctx:"require-le" b )
+              with
+              | Ok left, Ok right ->
+                  Ok
+                    (Stmt
+                       (Ast.Require (Ast.Le (left, right), "require-le")))
+              | Error m, _ | _, Error m -> Error m)
+          | _ ->
+              Error
+                "PasCard parse: require-le expects two operands \
+                 (require-le <int|id> <int|id>)")
       | "lovelace-leq" -> (
           match rest with
           | [ a; b ] -> (
