@@ -126,6 +126,34 @@ val compile_bulk_sum_residual :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** {1 KARD-3 — group-then-residual bulk sum}
+
+    Host [group_by] selects a pool by key; that pool's amounts feed the
+    same residual [bulk_sum_residual_program] builder (multi-step [PAdd]
+    + [PLte] under [TIf]). Not host-fold + [compile_decision] alone. *)
+
+val group_pool : groups:(string * t) list -> key:string -> t
+
+val group_pool_amounts : key:string -> t -> int list
+
+val group_sum_residual_program :
+  name:string ->
+  key:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  Cabol_cps.Cps_ast.program
+
+val compile_group_sum_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  key:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** {1 Pretty / surface seed (KARD-0)} *)
 
 val string_of_row : row -> string
@@ -133,6 +161,32 @@ val string_of_row : row -> string
 val string_of_table : t -> string
 
 val string_of_decision : name:string -> accept:bool -> string
+
+(** {1 KARD-6 — axis/key diagnostic helper (seed)}
+
+    Pure-string diagnostics over a [group_by] axis (missing key, duplicate
+    key, empty axis). Seed only — not a compiler [Diagnostic] list. *)
+
+type axis_severity = Axis_info | Axis_warn
+
+val string_of_axis_severity : axis_severity -> string
+
+type axis_finding = {
+  severity : axis_severity;
+  message : string;
+}
+
+val axis_findings :
+  ?want:string list ->
+  key_of:(row -> string) ->
+  t ->
+  axis_finding list
+
+val diagnostic_axis_key :
+  ?want:string list ->
+  key_of:(row -> string) ->
+  t ->
+  string
 
 (** {1 Fixtures} *)
 

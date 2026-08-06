@@ -815,6 +815,120 @@ let test_bulk_sum_residual_multi_step _ =
            (Eval_reference.string_of_outcome ev))
         (Eval_reference.is_unit_success ev))
 
+(** {1 M4 — group-then-residual bulk sum (KARD-3)}
+
+    Host [group_by] selects a pool by key; that pool's amounts feed the
+    same residual [bulk_sum_residual_program] builder (multi-step [PAdd]
+    + [PLte] under [TIf]). Distinct from host-fold + [compile_decision]:
+    the CPS here is multi-step residual over the pool. Observed under
+    BE-009 [Eval_reference]. *)
+
+(** Group residual accept: keys A/A/B with lovelace where pool "A" sums to
+    3 ADA (2+1) and reaches the 3 ADA threshold → unit under BE-009.
+    Residual CPS must contain [PAdd] (multi-amount pool) and [PLte]. *)
+let test_group_sum_residual_accept _ =
+  let tbl =
+    AC.empty
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"A" ~lovelace:2_000_000)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"B" ~lovelace:1_000_000)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"A" ~lovelace:1_000_000)
+  in
+  let amounts = AC.group_pool_amounts ~key:"A" tbl in
+  assert_equal ~printer:string_of_int 2 (List.length amounts);
+  assert_bool "group A pool sums to 3 ADA"
+    (List.fold_left ( + ) 0 amounts >= 3_000_000);
+  let prog =
+    AC.group_sum_residual_program ~name:"Karda-group-A-ok" ~key:"A" ~amounts
+      ~threshold:3_000_000 ~reject_message:"group pool A below threshold"
+  in
+  assert_bool "group residual contains PAdd (multi-amount pool)"
+    (cps_has_primop Cps_ast.PAdd prog.body);
+  assert_bool "group residual contains PLte"
+    (cps_has_primop Cps_ast.PLte prog.body);
+  let out =
+    AC.compile_group_sum_residual ~name:"Karda-group-A-ok" ~key:"A" ~amounts
+      ~threshold:3_000_000 ~reject_message:"group pool A below threshold" ()
+  in
+  assert_artifacts ~label:"group sum residual ok" out;
+  assert_bool "group sum residual ok: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "group sum residual ok unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
+
+(** Group residual reject: pool "A" sums to only 2 ADA (1+1) vs a 3 ADA
+    threshold → residual Failure under BE-009. Still multi-step residual
+    (N=2 → [PAdd]), not scalar [compile_decision]. *)
+let test_group_sum_residual_reject _ =
+  let tbl =
+    AC.empty
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"A" ~lovelace:1_000_000)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"B" ~lovelace:5_000_000)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"A" ~lovelace:1_000_000)
+  in
+  let amounts = AC.group_pool_amounts ~key:"A" tbl in
+  assert_equal ~printer:string_of_int 2 (List.length amounts);
+  assert_bool "group A pool short of 3 ADA"
+    (List.fold_left ( + ) 0 amounts < 3_000_000);
+  let prog =
+    AC.group_sum_residual_program ~name:"Karda-group-A-miss" ~key:"A" ~amounts
+      ~threshold:3_000_000 ~reject_message:"group pool A below threshold"
+  in
+  assert_bool "group reject residual still has PAdd (multi-step)"
+    (cps_has_primop Cps_ast.PAdd prog.body);
+  let out =
+    AC.compile_group_sum_residual ~name:"Karda-group-A-miss" ~key:"A" ~amounts
+      ~threshold:3_000_000 ~reject_message:"group pool A below threshold" ()
+  in
+  assert_artifacts ~label:"group sum residual miss" out;
+  assert_bool "group sum residual miss: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "group sum residual miss Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** Group residual missing key: [group_pool_amounts] for an absent key
+    returns [] (empty pool), which compiles to a residual that compares
+    0 ≥ threshold and rejects. Documents the host-prep contract. *)
+let test_group_sum_residual_missing_key _ =
+  let tbl =
+    AC.empty
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"A" ~lovelace:1_000_000)
+  in
+  let amounts = AC.group_pool_amounts ~key:"Z" tbl in
+  assert_equal ~printer:string_of_int 0 (List.length amounts);
+  let prog =
+    AC.group_sum_residual_program ~name:"Karda-group-Z-empty" ~key:"Z" ~amounts
+      ~threshold:1 ~reject_message:"missing group pool Z"
+  in
+  assert_bool "empty pool residual has no PAdd"
+    (not (cps_has_primop Cps_ast.PAdd prog.body));
+  assert_bool "empty pool residual still has PLte"
+    (cps_has_primop Cps_ast.PLte prog.body);
+  let out =
+    AC.compile_group_sum_residual ~name:"Karda-group-Z-empty" ~key:"Z" ~amounts
+      ~threshold:1 ~reject_message:"missing group pool Z" ()
+  in
+  assert_artifacts ~label:"group sum missing key" out;
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "group missing key Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
 (** {1 KARD-0 pretty / surface seed} *)
 
 let test_array_pretty_table _ =
@@ -834,6 +948,81 @@ let test_table_pretty_seed _ =
   let s = Table.string_of_table tbl in
   assert_bool "table pretty non-empty" (String.length s > 0);
   assert_equal ~printer:(fun x -> x) "(empty)" (Table.string_of_table Table.empty)
+
+(** {1 KARD-6 — axis/key diagnostic helper (seed)} *)
+
+(** Pure-OCaml substring test (no external dep): true if [sub] occurs in [s]. *)
+let contains_sub ~(sub : string) (s : string) : bool =
+  let n = String.length s and m = String.length sub in
+  if m = 0 then true
+  else if m > n then false
+  else
+    let rec loop i =
+      if i + m > n then false
+      else if String.sub s i m = sub then true
+      else loop (i + 1)
+    in
+    loop 0
+
+(** Clean axis: distinct keys, no missing wants → ["axis ok"]. *)
+let test_diagnostic_axis_key_ok _ =
+  let tbl =
+    AC.empty
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"A" ~lovelace:10)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"B" ~lovelace:20)
+  in
+  let s = AC.diagnostic_axis_key ~want:[] ~key_of:(fun r -> r.key) tbl in
+  assert_equal ~printer:(fun x -> x) "axis ok" s
+
+(** Duplicate-key axis: group "A" has 2 rows → WARN duplicate finding. *)
+let test_diagnostic_axis_key_duplicate _ =
+  let tbl =
+    AC.empty
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"A" ~lovelace:10)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"A" ~lovelace:30)
+  in
+  let s = AC.diagnostic_axis_key ~want:[] ~key_of:(fun r -> r.key) tbl in
+  assert_bool "duplicate diagnostic mentions WARN"
+    (String.length s > 0 && contains_sub ~sub:"WARN" s);
+  assert_bool "duplicate diagnostic names key A" (contains_sub ~sub:"\"A\"" s)
+
+(** Missing-key axis: [want] contains an absent key → WARN missing. *)
+let test_diagnostic_axis_key_missing _ =
+  let tbl =
+    AC.empty
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"A" ~lovelace:10)
+  in
+  let s =
+    AC.diagnostic_axis_key ~want:[ "A"; "Z" ] ~key_of:(fun r -> r.key) tbl
+  in
+  assert_bool "missing diagnostic mentions WARN"
+    (String.length s > 0 && contains_sub ~sub:"WARN" s);
+  assert_bool "missing diagnostic names absent key Z"
+    (contains_sub ~sub:"missing key \"Z\"" s)
+
+(** Empty axis: no rows → INFO empty-axis finding. *)
+let test_diagnostic_axis_key_empty _ =
+  let s = AC.diagnostic_axis_key ~want:[] ~key_of:(fun r -> r.key) AC.empty in
+  assert_bool "empty axis diagnostic mentions INFO"
+    (String.length s > 0 && contains_sub ~sub:"INFO" s);
+  assert_bool "empty axis diagnostic names empty axis"
+    (contains_sub ~sub:"empty axis" s)
+
+(** Findings list path: [axis_findings] returns structured records. *)
+let test_axis_findings_structured _ =
+  let tbl =
+    AC.empty
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"A" ~lovelace:1)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"A" ~lovelace:2)
+  in
+  let findings =
+    AC.axis_findings ~want:[ "Z" ] ~key_of:(fun r -> r.key) tbl
+  in
+  assert_bool "findings non-empty (dup + missing)" (findings <> []);
+  assert_bool "all findings carry a non-empty message"
+    (List.for_all
+       (fun (f : AC.axis_finding) -> String.length f.message > 0)
+       findings)
 
 let suite =
   "karda"
@@ -884,8 +1073,17 @@ let suite =
            >:: test_bulk_sum_residual_reject;
          "bulk sum residual four-int chain"
            >:: test_bulk_sum_residual_multi_step;
+         "group sum residual accept" >:: test_group_sum_residual_accept;
+         "group sum residual reject" >:: test_group_sum_residual_reject;
+         "group sum residual missing key"
+           >:: test_group_sum_residual_missing_key;
          "array_core pretty table/decision seed" >:: test_array_pretty_table;
          "table pretty surface seed" >:: test_table_pretty_seed;
+         "axis key diagnostic clean ok" >:: test_diagnostic_axis_key_ok;
+         "axis key diagnostic duplicate" >:: test_diagnostic_axis_key_duplicate;
+         "axis key diagnostic missing" >:: test_diagnostic_axis_key_missing;
+         "axis key diagnostic empty axis" >:: test_diagnostic_axis_key_empty;
+         "axis key findings structured" >:: test_axis_findings_structured;
        ]
 
 let () = run_test_tt_main suite
