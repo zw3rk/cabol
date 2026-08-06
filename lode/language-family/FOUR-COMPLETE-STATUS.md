@@ -14,10 +14,10 @@ Baseline: ambitious MVP landed; residual NR-* reopened as **open** for full DoD.
 
 | ID | Status | Evidence | Blocker |
 |----|--------|----------|---------|
-| S1 SC Data CEK / shared Data fixtures | **open** | MVP: Sc_fixture + flat inject only | Full V3 CEK decode |
-| S2 Constr field projection | **open** | Tag index match only | Field extract without FE TSelect |
+| S1 SC Data CEK / shared Data fixtures | **partial** | `evaluate_validator_with_data` + Sc_fixture Data blob tests | Full unConstr in CEK still limited |
+| S2 Constr field projection | **done** | `Kernel.Data_project` field_int/bytes/tag + vesting tests | FE surface when-bind still pending |
 | S3 BE-009 list/map growth | **open** | Int/if/Delay residual | C02-sc / C04 fold / C05 |
-| S4 KERN-010 live category agreement | **partial** | Skeleton table in `test_kernel` | Cross-FE classifier + Data vectors |
+| S4 KERN-010 live category agreement | **partial** | Skeleton + live v0 classifier test | Cross-FE eval-trace classifier |
 | S5 Class A family set | **done** | 8/8 dedicated family | Deepen bodies without break |
 
 ---
@@ -93,3 +93,4 @@ Baseline: ambitious MVP landed; residual NR-* reopened as **open** for full DoD.
 - 2026-08-06: Matrix initialized from post-MVP tree; full-completion goal opened.
   Karda library exit recorded as **not** full-complete. Four-lane middle-manager
   + GLM orchestration required via `glm-lane` skill.
+- 2026-08-06: Phase S substrate: Data_project + evaluate_validator_with_data; kernel 53 / backend 20.
