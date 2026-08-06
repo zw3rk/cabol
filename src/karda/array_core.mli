@@ -154,6 +154,62 @@ val compile_group_sum_residual :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** {1 KARD-4 — bounded host join + residual sum over joined amounts}
+
+    Host inner equi-join of two tables → bounded joined rows → per-match int
+    amounts → **same** residual [bulk_sum_residual_program] builder
+    (multi-step [PAdd] + [PLte] under [TIf]). Not host-fold +
+    [compile_decision] alone, and not on-chain join fusion. Bounded; full
+    on-chain join UPLC / unbounded join cardinality remain open. *)
+
+(** One joined row from an inner equi-join: the matched key + both sides. *)
+type joined_row = {
+  join_key : string;
+  left : row;
+  right : row;
+}
+
+type joined = joined_row list
+
+val max_join_cardinality : int
+
+(** Inner equi-join of [left] and [right] on key extractors. Bounded by
+    [max_join_cardinality] (raises [invalid_arg] over bound). Left-major,
+    intra-right order preserved. *)
+val join_on :
+  key_of_left:(row -> string) ->
+  key_of_right:(row -> string) ->
+  left:t ->
+  right:t ->
+  joined
+
+(** Per-match contribution rule: joined row → left lovelace + right lovelace. *)
+val join_amounts : joined -> int list
+
+(** [join_on] then [join_amounts] in one step. *)
+val join_amounts_on :
+  key_of_left:(row -> string) ->
+  key_of_right:(row -> string) ->
+  left:t ->
+  right:t ->
+  int list
+
+val join_sum_residual_program :
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  Cabol_cps.Cps_ast.program
+
+val compile_join_sum_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** {1 Pretty / surface seed (KARD-0)} *)
 
 val string_of_row : row -> string

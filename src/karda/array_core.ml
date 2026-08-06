@@ -350,6 +350,109 @@ let compile_group_sum_residual ?config ~(name : string) ~(key : string)
   in
   Compile.compile_from_cps config input
 
+(** {1 KARD-4 — bounded host join + residual sum over joined amounts}
+
+    Host **inner equi-join** of two tables on key extractors produces a bounded
+    list of joined rows; each joined row contributes one int amount (left
+    lovelace + right lovelace on the match) to the **existing**
+    [bulk_sum_residual_program] residual builder (multi-step [PAdd] + [PLte]
+    threshold under [TIf]). This reuses the bulk-sum residual builder rather
+    than forking a second CPS builder, and is deliberately stronger than
+    [compile_decision] after a host fold of the join.
+
+    Bounds: joined cardinality ≤ [max_join_cardinality] (== [max_bulk_residual_n]
+    = 8); [join_on] raises [invalid_arg] if the bounded unroll would exceed it.
+    Full on-chain join UPLC / unbounded join cardinality remain open — this is a
+    host join feeding a residual, not on-chain join fusion. *)
+
+(** One joined row from an inner equi-join: the matched key + both sides. *)
+type joined_row = {
+  join_key : string;
+  left : row;
+  right : row;
+}
+
+type joined = joined_row list
+
+(** Dedicated bound for join cardinality. Equal to [max_bulk_residual_n] so a
+    joined amount list always fits the residual bulk-sum builder. *)
+let max_join_cardinality = max_bulk_residual_n
+
+(** Inner equi-join of [left] and [right] on key extractors.
+
+    For each left row (in order) and each right row (in order) whose
+    [key_of_left] / [key_of_right] keys are equal, emit one [joined_row]. This
+    is a bounded nested-loop join; it raises [invalid_arg] if the result would
+    exceed [max_join_cardinality] (use a smaller fixture or [filter] first).
+    Order is left-major, then right-intra-order within each left row. *)
+let join_on ~(key_of_left : row -> string) ~(key_of_right : row -> string)
+    ~(left : t) ~(right : t) : joined =
+  let acc = ref [] in
+  let count = ref 0 in
+  List.iter
+    (fun l ->
+      let kl = key_of_left l in
+      List.iter
+        (fun r ->
+          let kr = key_of_right r in
+          if String.equal kl kr then begin
+            incr count;
+            if !count > max_join_cardinality then
+              invalid_arg
+                (Printf.sprintf
+                   "Array_core.join_on: joined cardinality exceeds bound %d"
+                   max_join_cardinality);
+            acc := { join_key = kl; left = l; right = r } :: !acc
+          end)
+        right)
+    left;
+  List.rev !acc
+
+(** Per-match contribution rule: each joined row contributes
+    [left lovelace + right lovelace] as one int amount. Documented + tested;
+    order follows [join_on] (left-major). *)
+let join_amounts (js : joined) : int list =
+  List.map
+    (fun jr -> row_lovelace_int jr.left + row_lovelace_int jr.right)
+    js
+
+(** Host prep convenience: [join_on] then [join_amounts] in one step. *)
+let join_amounts_on ~(key_of_left : row -> string) ~(key_of_right : row -> string)
+    ~(left : t) ~(right : t) : int list =
+  join_amounts (join_on ~key_of_left ~key_of_right ~left ~right)
+
+(** Build residual CPS for a join-then-sum: reuses [bulk_sum_residual_program]
+    over the joined amounts. The residual program is named [name:join] so the
+    compiled artifact is self-describing about the join residual path. *)
+let join_sum_residual_program ~(name : string) ~(amounts : int list)
+    ~(threshold : int) ~(reject_message : string) : Cps_ast.program =
+  bulk_sum_residual_program
+    ~name:(Printf.sprintf "%s:join" name)
+    ~amounts ~threshold ~reject_message
+
+(** Compile a join-then-residual-sum threshold proof.
+    [amounts] is the joined per-match amount list (e.g. from [join_amounts]).
+    Residual CPS is the same multi-step [PAdd] + [PLte] chain as the flat bulk
+    sum — not host-fold + [compile_decision] alone. *)
+let compile_join_sum_residual ?config ~(name : string) ~(amounts : int list)
+    ~(threshold : int) ~(reject_message : string) () : Compile.compile_outcome =
+  let config = Option.value config ~default:(default_config ()) in
+  let program =
+    join_sum_residual_program ~name ~amounts ~threshold ~reject_message
+  in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "karda";
+      language_version = "0.0.0";
+      purpose = Some Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
 (** {1 Pretty / surface seed (KARD-0)} *)
 
 (** One-line pretty for a row (key + lovelace). *)
