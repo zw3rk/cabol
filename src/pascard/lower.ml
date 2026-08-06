@@ -375,6 +375,9 @@ let rec lower_stmt ~(funs : Ast.fun_decl list) (env : string list)
            ~have_assets ~message Ast.Accept)
   | Ast.Seq (a, b) -> (
       match a with
+      | Ast.Seq (a1, a2) ->
+          (* Flatten [and]-chained requires: Seq(Seq(r1,r2), rest). *)
+          lower_stmt ~funs env sp (Ast.Seq (a1, Ast.Seq (a2, b)))
       | Ast.Require (e, msg) -> (
           match desugar_require ~funs e msg b with
           | Error m -> Error m
@@ -399,7 +402,7 @@ let rec lower_stmt ~(funs : Ast.fun_decl list) (env : string list)
           match inline_call_stmt ~funs name args with
           | Error m -> Error m
           | Ok s' -> lower_stmt ~funs env sp (continue_after s' b))
-      | Ast.If _ | Ast.Seq _ | Ast.Let _ ->
+      | Ast.If _ | Ast.Let _ ->
           Error
             "PasCard lower: Seq left must be Require*|Accept|Reject for now")
 

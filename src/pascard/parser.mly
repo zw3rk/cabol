@@ -218,7 +218,7 @@ let check_case_exhaustiveness ~(has_otherwise : bool)
 %token IF_EQ IF_NE IF_LT IF_LE ELSE END_IF
 %token CASE WHEN OTHERWISE END_CASE
 %token LOVELACE_LEQ REQUIRE_VALUE_LEQ
-%token BOUND REQUIRE_LEN LIST THRESHOLD OF
+%token BOUND REQUIRE_LEN LIST THRESHOLD OF AND
 %token SPENDING MINTING REWARDING CERTIFYING VOTING PROPOSING
 %token UNIT TRUE FALSE OPAQUE
 %token EQ COLON LPAREN RPAREN
@@ -441,10 +441,8 @@ call_args:
   | a = operand rest = call_args { a :: rest }
   ;
 
-stmt:
-  | ACCEPT { Accept }
-  | REJECT msg = reject_words { Reject msg }
-  | CALL f = IDENT args = call_args { Call_stmt (f, args) }
+(** One atomic require (no [and] chain). *)
+simple_require:
   | REQUIRE_TRUE { Require (Bool true, "require-true") }
   | REQUIRE_FALSE { Require (Bool false, "require-false") }
   | REQUIRE_EQ a = operand b = operand
@@ -481,11 +479,6 @@ stmt:
       (* Multi-sig / treasury: need ≤ present (residual PLte when Vars). *)
       Require (Le (need, present), "threshold")
     }
-  | IF_TRUE_ACCEPT { If (Bool true, Accept, Reject "else") }
-  | IF_EQ_ACCEPT a = operand b = operand
-    { If (Eq (a, b), Accept, Reject "else") }
-  | IF_NE_ACCEPT a = operand b = operand
-    { If (Ne (a, b), Accept, Reject "else") }
   | LOVELACE_LEQ need = INT have = INT
     {
       RequireLovelaceLeq
@@ -502,6 +495,24 @@ stmt:
           message = "value-insufficient";
         }
     }
+  ;
+
+(** [require-eq a b and require-le c d and …] — desugars to nested [Seq]. *)
+require_chain:
+  | r = simple_require { r }
+  | r = simple_require AND rest = require_chain { Seq (r, rest) }
+  ;
+
+stmt:
+  | ACCEPT { Accept }
+  | REJECT msg = reject_words { Reject msg }
+  | CALL f = IDENT args = call_args { Call_stmt (f, args) }
+  | r = require_chain { r }
+  | IF_TRUE_ACCEPT { If (Bool true, Accept, Reject "else") }
+  | IF_EQ_ACCEPT a = operand b = operand
+    { If (Eq (a, b), Accept, Reject "else") }
+  | IF_NE_ACCEPT a = operand b = operand
+    { If (Ne (a, b), Accept, Reject "else") }
   | IF_EQ a = operand b = operand nl th = arm_body ELSE nl el = arm_body END_IF
     { If (Eq (a, b), th, el) }
   | IF_EQ a = operand b = operand nl th = arm_body END_IF

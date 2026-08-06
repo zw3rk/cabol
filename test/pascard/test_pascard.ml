@@ -1867,6 +1867,52 @@ let test_bool_operands _ =
                 (Eval_reference.is_unit_success
                    (Eval_reference.evaluate_validator a))))
 
+(* PASC-0: require-eq … and require-le … chain (nested Seq). *)
+let test_require_and_chain _ =
+  let src =
+    "program ReqChain\nparams ctx\nlet x = 3\nlet y = 10\n\
+     require-eq x 3 and require-le 5 y and require-ne x 0\naccept\n"
+  in
+  match Pascard.Parse.menhir_of_string src with
+  | Error m -> assert_failure ("and chain: " ^ m)
+  | Ok p ->
+      assert_bool "host accept and-chain"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+      assert_artifacts_ok ~label:"and chain compile"
+        (Pascard.compile_program p);
+      let out = Pascard.compile_program p in
+      (match out.artifacts with
+      | None -> assert_failure "arts"
+      | Some a ->
+          assert_bool "BE-009 unit"
+            (Eval_reference.is_unit_success
+               (Eval_reference.evaluate_validator a)));
+      let bad =
+        "program ReqChainBad\nparams ctx\nlet x = 3\n\
+         require-eq x 3 and require-eq x 9\naccept\n"
+      in
+      (match Pascard.Parse.menhir_of_string bad with
+      | Error m -> assert_failure m
+      | Ok p2 ->
+          assert_bool "host reject second require"
+            (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p2)));
+      (* Live SC-style chain *)
+      let sc =
+        "program SC\nparams ctx\n\
+         require-eq redeemer_tag 0 and require-lt 500 deadline_ms and \
+         require-le lovelace_need lovelace_have\naccept\n"
+      in
+      (match Pascard.Parse.menhir_of_string sc with
+      | Error m -> assert_failure m
+      | Ok p0 ->
+          let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+          let p_ok = Pascard.with_sc_fixture fx p0 in
+          assert_bool "SC and-chain host accept"
+            (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p_ok));
+          let _out, ev = Pascard.eval_with_sc_fixture fx p0 in
+          assert_bool "SC and-chain BE-009"
+            (Eval_reference.is_unit_success ev))
+
 (* PASC-4: list name ints… against bound → present + threshold residual. *)
 let test_list_literal_threshold _ =
   let src =
@@ -3035,6 +3081,8 @@ let suite =
          "PASC-0/2: require-ne + if-ne" >:: test_require_ne_and_if_ne;
          "PASC-0: true/false operands + residual Var/Bool"
          >:: test_bool_operands;
+         "PASC-0: require … and require … chain"
+         >:: test_require_and_chain;
          "PASC-4: bound + require-len + threshold"
          >:: test_bound_require_len_threshold;
          "PASC-4: list literal + threshold residual"

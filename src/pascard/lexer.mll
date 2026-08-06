@@ -59,6 +59,7 @@ let keywords =
       ("list", LIST);
       ("threshold", THRESHOLD);
       ("of", OF);
+      ("and", AND);
       ("spending", SPENDING);
       ("minting", MINTING);
       ("rewarding", REWARDING);

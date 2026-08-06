@@ -79,7 +79,7 @@ let is_reserved_ident (id : string) : bool =
   | "lovelace-leq" | "require-value-leq" | "require-ne" | "let" | "params"
   | "purpose" | "redeemer" | "program" | "schema" | "type" | "enum" | "variant"
   | "record" | "function" | "end-function" | "call" | "add" | "true" | "false"
-  | "bound" | "require-len" | "list" | "threshold" | "of" ->
+  | "bound" | "require-len" | "list" | "threshold" | "of" | "and" ->
       true
   | _ -> false
 
@@ -237,11 +237,54 @@ let schema_to_kernel (s : Ast.schema_decl) : Cabol_kernel.Schema.t =
          (fun (name, typ) -> { Cabol_kernel.Schema.name; typ })
          s.fields)
 
+(** Split [toks] on bare [and] into non-empty segments (PASC-0 require chains). *)
+let split_on_and (toks : string list) : string list list =
+  let rec go acc cur = function
+    | [] ->
+        let seg = List.rev cur in
+        if seg = [] then List.rev acc else List.rev (seg :: acc)
+    | t :: ts when lower_ascii t = "and" ->
+        let seg = List.rev cur in
+        if seg = [] then go acc [] ts else go (seg :: acc) [] ts
+    | t :: ts -> go acc (t :: cur) ts
+  in
+  go [] [] toks
+
+let require_chain_seg_ok (seg : string list) : bool =
+  match seg with
+  | kw :: _ -> (
+      match lower_ascii kw with
+      | "require-eq" | "require-ne" | "require-lt" | "require-le"
+      | "require-true" | "require-false" | "require-schema-lock" | "require-len"
+      | "require-value-leq" | "threshold" | "lovelace-leq" ->
+          true
+      | _ -> false)
+  | [] -> false
+
 (** Single-line body statement (not let / not block openers).
 
     [schema] is needed for [require-schema-lock <hex>] host fingerprint
-    check (PASC-1). *)
-let parse_simple_stmt ~line ~(schema : Ast.schema_decl option)
+    check (PASC-1). Supports [require-eq a b and require-le c d …]. *)
+let rec parse_simple_stmt ~line ~(schema : Ast.schema_decl option)
+    (toks : string list) : (Ast.stmt, string) result =
+  match split_on_and toks with
+  | s1 :: s2 :: more when List.for_all require_chain_seg_ok (s1 :: s2 :: more)
+    ->
+      let rec chain = function
+        | [] -> Error "internal empty and-chain"
+        | [ one ] -> parse_simple_stmt_one ~line ~schema one
+        | one :: rest -> (
+            match parse_simple_stmt_one ~line ~schema one with
+            | Error m -> Error m
+            | Ok left -> (
+                match chain rest with
+                | Error m -> Error m
+                | Ok right -> Ok (Ast.Seq (left, right))))
+      in
+      chain (s1 :: s2 :: more)
+  | _ -> parse_simple_stmt_one ~line ~schema toks
+
+and parse_simple_stmt_one ~line ~(schema : Ast.schema_decl option)
     (toks : string list) : (Ast.stmt, string) result =
   match toks with
   | [] -> err ~line "empty body line"
