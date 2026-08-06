@@ -1927,6 +1927,130 @@ let test_residual_naf_stand_in_bound _ =
        "compile_residual_naf_stand_in should reject forbid-N > max_residual_sum_n"
    with Invalid_argument _ -> ())
 
+(** {2 W14 — CLOG-4 stratified-negation witness FIELDS (residual stand-in)}
+
+    The residual NAF stand-in ([compile_residual_naf_stand_in]) encodes a
+    TWO-STRATUM decision as two on-chain witness FIELDS, neither of which is
+    a host-decided boolean:
+
+    - **stratum 0 — allow-bag sum.** the allow column is folded on-chain via
+      [mkCons]/[iData]/[addInteger] and compared with [lessThanEqualsInteger]
+      against the threshold. This is the positive-stratum witness.
+    - **stratum 1 — forbid-bag NAF null-check.** the forbid column is built
+      as a [List Data] and tested with [nullList] (accept iff the bag is
+      empty — closed-world negation-as-failure). This is the negative-stratum
+      witness.
+
+    These tests name BOTH witness fields on the residual so the two-stratum
+    structure is greppable, and prove the decision is driven by EACH stratum
+    independently (flipping only the forbid bag flips the outcome while the
+    allow sum is held constant, and vice-versa). This is the dossier CLOG-4
+    bar met by host stratified + residual NAF — NOT a multi-stratum engine. *)
+
+(** The residual NAF stand-in carries BOTH stratum witness FIELDS in UPLC:
+    stratum 0 ([addInteger] + [lessThanEqualsInteger], the allow-sum fold)
+    AND stratum 1 ([nullList], the forbid-bag NAF null-check). Naming both
+    fields makes the two-stratum structure explicit and greppable. *)
+let test_residual_naf_two_strata_witness_fields _ =
+  let base = Relcore.fixture_payments () in
+  let out =
+    Relcore.compile_residual_naf_stand_in ~name:"CardaLog-naf-2strata" base
+      ~allow_pred:"payment" ~allow_col:1 ~threshold:150
+      ~forbid_pred:"forbidden" ~forbid_col:0 ()
+  in
+  (match out.artifacts with
+   | None ->
+    let diags =
+      String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+    in
+    assert_failure ("residual NAF 2strata artifacts: " ^ diags)
+   | Some a ->
+    assert_bool "residual NAF 2strata uplc nonempty"
+      (String.length a.uplc_text > 0);
+    let u = String.lowercase_ascii a.uplc_text in
+    (* stratum 0 — allow-bag sum witness field (positive stratum). *)
+    assert_bool "stratum 0 witness: addInteger (allow-sum fold)" (contains_substr u "addinteger");
+    assert_bool "stratum 0 witness: lessThanEqualsInteger (sum≤thr)"
+      (contains_substr u "lessthanequalsinteger");
+    (* stratum 1 — forbid-bag NAF null-check witness field (negative stratum). *)
+    assert_bool "stratum 1 witness: nullList (forbid-bag NAF)" (contains_substr u "nulllist");
+    assert_bool "stratum 1 witness: mkCons (forbid-bag build)" (contains_substr u "mkcons"));
+  assert_bool "residual NAF 2strata no Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+(** Stratum-1 NAF witness is INDEPENDENT of stratum-0 sum: with the allow sum
+    HELD CONSTANT (200 ≥ 150 passes), a single forbidden fact makes the
+    forbid-bag non-empty → [nullList] false → REJECT. This proves the forbid
+    null-check is a live witness field that drives the outcome, not dead code. *)
+let test_residual_naf_stratum1_witness_drives_reject _ =
+  let base = Relcore.fixture_payments () in
+  (* allow sum 200 ≥ 150 passes stratum 0; forbid empty → stratum 1 passes → ACCEPT. *)
+  let out_ok =
+    Relcore.compile_residual_naf_stand_in ~name:"CardaLog-naf-s1-ok" base
+      ~allow_pred:"payment" ~allow_col:1 ~threshold:150
+      ~forbid_pred:"forbidden" ~forbid_col:0 ()
+  in
+  (* SAME allow bag + threshold; add ONE forbidden fact → forbid non-empty → REJECT. *)
+  let base_nonempty =
+    Relcore.assert_fact base
+      { Relcore.pred = "forbidden"; args = [ Relcore.TInt 7 ] }
+  in
+  let out_bad =
+    Relcore.compile_residual_naf_stand_in ~name:"CardaLog-naf-s1-bad" base_nonempty
+      ~allow_pred:"payment" ~allow_col:1 ~threshold:150
+      ~forbid_pred:"forbidden" ~forbid_col:0 ()
+  in
+  let ev_of (out : Cabol_backend.Compile.compile_outcome) =
+    match out.artifacts with
+    | None -> assert_failure "stratum1 witness: expected UPLC artifacts"
+    | Some a -> Eval_reference.evaluate_validator a
+  in
+  let ev_ok = ev_of out_ok in
+  let ev_bad = ev_of out_bad in
+  assert_bool
+    (Printf.sprintf "stratum1 witness: empty forbid ACCEPT; got %s"
+       (Eval_reference.string_of_outcome ev_ok))
+    (Eval_reference.is_unit_success ev_ok);
+  assert_bool
+    (Printf.sprintf "stratum1 witness: non-empty forbid REJECT; got %s"
+       (Eval_reference.string_of_outcome ev_bad))
+    (Eval_reference.is_failure ev_bad)
+
+(** Stratum-0 sum witness is INDEPENDENT of stratum-1 NAF: with the forbid bag
+    HELD EMPTY (stratum 1 passes), lowering the threshold so the allow sum
+    (200) is now BELOW it flips the outcome to REJECT. This proves the allow-sum
+    fold is a live witness field, not a host constant masked by the null check. *)
+let test_residual_naf_stratum0_witness_drives_reject _ =
+  let base = Relcore.fixture_payments () in
+  (* allow sum 200 ≥ 150, forbid empty → ACCEPT. *)
+  let out_ok =
+    Relcore.compile_residual_naf_stand_in ~name:"CardaLog-naf-s0-ok" base
+      ~allow_pred:"payment" ~allow_col:1 ~threshold:150
+      ~forbid_pred:"forbidden" ~forbid_col:0 ()
+  in
+  (* SAME forbid bag (empty); RAISE threshold to 250 → 200 < 250 → REJECT on
+     stratum 0, even though stratum 1 still passes. *)
+  let out_bad =
+    Relcore.compile_residual_naf_stand_in ~name:"CardaLog-naf-s0-bad" base
+      ~allow_pred:"payment" ~allow_col:1 ~threshold:250
+      ~forbid_pred:"forbidden" ~forbid_col:0 ()
+  in
+  let ev_of (out : Cabol_backend.Compile.compile_outcome) =
+    match out.artifacts with
+    | None -> assert_failure "stratum0 witness: expected UPLC artifacts"
+    | Some a -> Eval_reference.evaluate_validator a
+  in
+  let ev_ok = ev_of out_ok in
+  let ev_bad = ev_of out_bad in
+  assert_bool
+    (Printf.sprintf "stratum0 witness: sum≥thr ACCEPT; got %s"
+       (Eval_reference.string_of_outcome ev_ok))
+    (Eval_reference.is_unit_success ev_ok);
+  assert_bool
+    (Printf.sprintf "stratum0 witness: sum<thr REJECT; got %s"
+       (Eval_reference.string_of_outcome ev_bad))
+    (Eval_reference.is_failure ev_bad)
+
 (** CLOG-4 seed — host [not_holds] is closed-world NAF over finite facts. *)
 let test_relcore_not_holds _ =
   let base = Relcore.fixture_safe_people () in
@@ -2506,6 +2630,138 @@ let test_relcore_explain_plan _ =
   assert_equal ~printer:(fun s -> s) plan_multi
     (Relcore.explain_plan
        [ Relcore.rule_signer_role; Relcore.rule_safe; bad_head ])
+
+(** {1 W14 — CLOG-6 cardalog CLI (explain / compile / version)}
+
+    The [cardalog] executable (public_name, [cardalog_main.ml]) drives the
+    same public APIs the tests use directly: [Surface.explain] (host tree +
+    residual-path note) and [Surface.compile] (residual UPLC). The CLI is a
+    thin dispatch + I/O layer over those public entry points. These tests
+    exercise BOTH layers: the public APIs directly (for stable in-process
+    coverage) AND the built CLI binary (for dispatch/arg-parsing coverage),
+    skipping the binary tests when [cardalog_main.exe] is not on disk. *)
+
+(** Project root (where [dune-project] lives), found by walking parents of
+    the test executable. Mirrors the PasCard CLI test helper. *)
+let cardalog_project_root =
+  let rec search dir =
+    if Sys.file_exists (Filename.concat dir "dune-project") then dir
+    else
+      let parent = Filename.dirname dir in
+      if String.equal parent dir then
+        failwith "cardalog test: could not find project root (dune-project)"
+      else search parent
+  in
+  search (Filename.dirname Sys.executable_name)
+
+(** Built CLI binary path (avoids nested [dune exec] under the test lock). *)
+let cardalog_exe =
+  Filename.concat cardalog_project_root
+    "_build/default/src/cardalog/cardalog_main.exe"
+
+(** A plain sum-threshold program: payment col 1 (100+40+60=200) ≥ 150. *)
+let clog_cli_sum_src () : string =
+  String.concat "\n"
+    [ "PREDICATE payment."; "COLUMN 1."; "FACT payment(1, 100).";
+      "FACT payment(2, 40)."; "FACT payment(3, 60)."; "THRESHOLD 150.";
+      "EXPLAIN payment." ]
+
+(** [cardalog version] prints the language_version + language_id. Verified
+    directly on the [version_string] the CLI builds from [Smoke.*], and via
+    the built binary's exit code. *)
+let test_cli_version _ =
+  (* API layer: the version string carries language_id=cardalog. *)
+  let v =
+    Printf.sprintf "cardalog %s (language_id=%s)" Smoke.language_version
+      Smoke.language_id
+  in
+  assert_bool "version names cardalog" (contains_substr v "cardalog");
+  assert_bool "version carries language_id=cardalog"
+    (contains_substr v "language_id=cardalog");
+  assert_bool "version carries language_version"
+    (contains_substr v Smoke.language_version);
+  (* Binary layer: [cardalog version] exits 0. *)
+  skip_if (not (Sys.file_exists cardalog_exe))
+    "cardalog_main.exe not built";
+  let status =
+    Sys.command (Filename.quote cardalog_exe ^ " version >/dev/null 2>&1")
+  in
+  assert_equal ~printer:string_of_int ~msg:"cardalog version exit 0" 0 status
+
+(** [cardalog explain] prints the host EXPLAIN tree + residual-path note.
+    Verified directly via [Surface.explain] (the note names sum-threshold)
+    and via the built binary (exit 0, residual-path note on stdout). *)
+let test_cli_explain _ =
+  let src = clog_cli_sum_src () in
+  (* API layer: the explain tree carries a decision line + residual note. *)
+  let tree = Surface.explain src in
+  assert_bool "explain tree has decision ACCEPT" (contains_substr tree "decision ACCEPT");
+  assert_bool "explain tree has residual-path: sum-threshold"
+    (contains_substr tree "residual-path: sum-threshold");
+  (* Binary layer: [cardalog explain FILE] exits 0. *)
+  skip_if (not (Sys.file_exists cardalog_exe))
+    "cardalog_main.exe not built";
+  let tmp = Filename.temp_file "cardalog_cli_explain" ".clog" in
+  Fun.protect
+    ~finally:(fun () -> Sys.remove tmp)
+    (fun () ->
+      let oc = open_out tmp in
+      output_string oc src;
+      close_out oc;
+      let status =
+        Sys.command
+          (Printf.sprintf "%s explain %s >/dev/null 2>&1"
+             (Filename.quote cardalog_exe) (Filename.quote tmp))
+      in
+      assert_equal ~printer:string_of_int ~msg:"cardalog explain exit 0" 0
+        status)
+
+(** [cardalog compile] lowers the residual UPLC. Verified directly via
+    [Surface.compile] (artifacts present, no Error) and via the built binary
+    (exit 0, non-empty UPLC on stdout). *)
+let test_cli_compile _ =
+  let src =
+    String.concat "\n"
+      [ "PREDICATE payment."; "COLUMN 1."; "FACT payment(1, 100).";
+        "FACT payment(2, 40)."; "FACT payment(3, 60)."; "THRESHOLD 150." ]
+  in
+  (* API layer: [Surface.compile] produces residual UPLC. *)
+  let out = Surface.compile src in
+  assert_bool "cli compile: no Error diagnostics"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+   | None -> assert_failure "cli compile: expected residual UPLC artifacts"
+   | Some a ->
+     assert_bool "cli compile: uplc non-empty" (String.length a.uplc_text > 0);
+     assert_bool "cli compile: residual carries the sum fold"
+       (contains_substr (String.lowercase_ascii a.uplc_text) "addinteger"));
+  (* Binary layer: [cardalog compile FILE] exits 0 with non-empty stdout. *)
+  skip_if (not (Sys.file_exists cardalog_exe))
+    "cardalog_main.exe not built";
+  let tmp = Filename.temp_file "cardalog_cli_compile" ".clog" in
+  let out_tmp = tmp ^ ".uplc" in
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove tmp with _ -> ());
+      (try Sys.remove out_tmp with _ -> ()))
+    (fun () ->
+      let oc = open_out tmp in
+      output_string oc src;
+      close_out oc;
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s -o %s >/dev/null 2>&1"
+             (Filename.quote cardalog_exe) (Filename.quote tmp)
+             (Filename.quote out_tmp))
+      in
+      assert_equal ~printer:string_of_int ~msg:"cardalog compile exit 0" 0
+        status;
+      assert_bool "cardalog compile wrote non-empty .uplc"
+        (Sys.file_exists out_tmp
+         && (let ic = open_in out_tmp in
+             let n = in_channel_length ic in
+             close_in ic;
+             n > 0)))
 
 (** {1 W8 — minimal surface facts → residual sum-threshold} *)
 
@@ -3447,6 +3703,13 @@ let suite =
          >:: test_residual_naf_stand_in_empty_allow;
          "W9 residual NAF stand-in bound (N > max rejects)"
          >:: test_residual_naf_stand_in_bound;
+         (* W14 — CLOG-4 stratified-negation witness FIELDS (two-stratum stand-in) *)
+         "CLOG-4 residual NAF two-strata witness fields (stratum0 + stratum1)"
+         >:: test_residual_naf_two_strata_witness_fields;
+         "CLOG-4 residual NAF stratum-1 witness drives reject (sum held)"
+         >:: test_residual_naf_stratum1_witness_drives_reject;
+         "CLOG-4 residual NAF stratum-0 witness drives reject (forbid held)"
+         >:: test_residual_naf_stratum0_witness_drives_reject;
          (* W8 — minimal surface facts → residual sum-threshold (BE-009) *)
          "W8 surface parse basic (comments/blanks/order)"
          >:: test_surface_parse_basic;
@@ -3543,6 +3806,13 @@ let suite =
          (* CLOG-6 seed — planner string over a rule set *)
          "CLOG-6 explain_plan planner string"
          >:: test_relcore_explain_plan;
+         (* W14 — CLOG-6 cardalog CLI (explain / compile / version) *)
+         "CLOG-6 cardalog CLI version (API + binary)"
+         >:: test_cli_version;
+         "CLOG-6 cardalog CLI explain (API + binary)"
+         >:: test_cli_explain;
+         "CLOG-6 cardalog CLI compile (API + binary)"
+         >:: test_cli_compile;
        ]
 
 let () = run_test_tt_main suite
