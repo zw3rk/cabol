@@ -1,0 +1,322 @@
+(** CardaLog surface — minimal line-oriented facts → residual sum-threshold.
+
+    This is NOT a full Datalog surface grammar (see [AUDIT-PREVIEW] open
+    items). It is a deliberately tiny line-oriented reader that loads ground
+    integer facts, picks a predicate + column, and wires the result to the
+    W6 RESIDUAL path ([Relcore.compile_residual_sum_threshold]): the
+    accept/reject outcome is decided by residual UPLC that folds a [List
+    Data] of [IData] amounts on-chain and runs [PLte threshold sum] — NOT by
+    a host boolean. The host-decided paths ([Facts.compile_decision] /
+    [Relcore.compile_payment_sum_threshold]) are deliberately NOT used here;
+    this surface is the thin text entry point for the on-chain fold.
+
+    Grammar (one statement per line; blank lines and [%]/[#] comments
+    ignored; statements end with a period):
+
+      {v
+      FACT <pred>(<int>, <int>, ...).   one ground integer fact
+      THRESHOLD <int>.                  required: on-chain sum must reach this
+      PREDICATE <name>.                 optional: which pred to sum (else first FACT)
+      COLUMN <int>.                     optional: which arg column (default 0)
+      v}
+
+    WO surface residual example:
+
+      {v
+      FACT payment(10).
+      FACT payment(20).
+      THRESHOLD 25.
+      v}
+
+    Sums to 30 ≥ 25 → accept, decided by the on-chain fold (N=2 ≤
+    [Relcore.max_residual_sum_n]). See [compile] for the one-shot path and
+    [parse]/[resolve]/[compile_policy] for the staged path. *)
+
+open Cabol_backend
+
+(** {1 AST} *)
+
+(** A parsed surface statement. [line] is the 1-based source line, kept for
+    error reporting and deterministic pretty-printing. *)
+type stmt =
+  | Fact of { pred : string; args : int list; line : int }
+  | Threshold of { value : int; line : int }
+  | Predicate of { name : string; line : int }
+  | Column of { index : int; line : int }
+
+(** A parsed surface program: statements in source order. *)
+type program = stmt list
+
+(** Parse error: 1-based [line], human [msg], and the [raw] line text. *)
+type parse_error = {
+  line : int;
+  msg : string;
+  raw : string;
+}
+
+(** Format a parse error for display:
+    [cardalog surface line N: <msg>: `<raw>`]. *)
+let parse_error_message (e : parse_error) : string =
+  Printf.sprintf "cardalog surface line %d: %s: `%s`" e.line e.msg e.raw
+
+(** Deterministic one-line pretty form of a statement. *)
+let stmt_to_string (s : stmt) : string =
+  match s with
+  | Fact { pred; args; _ } ->
+    Printf.sprintf "FACT %s(%s)" pred
+      (String.concat ", " (List.map string_of_int args))
+  | Threshold { value; _ } -> Printf.sprintf "THRESHOLD %d" value
+  | Predicate { name; _ } -> Printf.sprintf "PREDICATE %s" name
+  | Column { index; _ } -> Printf.sprintf "COLUMN %d" index
+
+(** {1 Per-line scanning helpers} *)
+
+let is_ident_start c =
+  (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c = '_'
+
+let is_ident_rest c = is_ident_start c || (c >= '0' && c <= '9')
+
+let is_digit c = c >= '0' && c <= '9'
+
+(** A valid surface identifier: nonempty, [a-zA-Z_] start, then
+    [a-zA-Z0-9_]*. *)
+let is_valid_ident s =
+  let n = String.length s in
+  n > 0 && is_ident_start s.[0] && String.for_all is_ident_rest s
+
+(** Parse a decimal integer literal of the form [-?[0-9]+].
+
+    Returns [None] (does NOT raise) on non-decimal input, so callers can
+    turn it into a located parse error. Rejects hex ([0x10]) and other
+    [int_of_string] extensions that would surprise a surface reader. *)
+let parse_int_literal (s : string) : int option =
+  let n = String.length s in
+  if n = 0 then None
+  else
+    let start = if s.[0] = '-' then 1 else 0 in
+    if start = n then None  (* just "-" *)
+    else if not (String.for_all is_digit (String.sub s start (n - start))) then
+      None
+    else Some (int_of_string s)
+
+(** {1 Statement parsers} *)
+
+let err ~line ~raw msg = Error { line; msg; raw }
+
+(** Parse a comma-separated integer argument list (already inside the parens).
+
+    Empty string ⇒ 0-arity fact. Each comma-part is trimmed and must be a
+    decimal integer. *)
+let rec parse_int_args ~line ~raw ~pred acc = function
+  | [] -> Ok (List.rev acc)
+  | p :: rest ->
+    let p = String.trim p in
+    match parse_int_literal p with
+    | Some n -> parse_int_args ~line ~raw ~pred (n :: acc) rest
+    | None ->
+      err ~line ~raw
+        (Printf.sprintf "FACT %s: expected integer argument, found %S" pred p)
+
+(** Parse [pred(args)] (the text after the [FACT] keyword).
+
+    Expects exactly one [pred] identifier followed by [( ... )] with
+    comma-separated integers. Errors point at the offending construct. *)
+let parse_fact ~line ~raw (after : string) : (stmt, parse_error) result =
+  let s = String.trim after in
+  match String.index_opt s '(' with
+  | None -> err ~line ~raw "FACT: expected '(' (form: FACT pred(args).)"
+  | Some lp ->
+    let pred = String.trim (String.sub s 0 lp) in
+    if pred = "" then err ~line ~raw "FACT: missing predicate name before '('"
+    else if not (is_valid_ident pred) then
+      err ~line ~raw (Printf.sprintf "FACT: invalid predicate name %S" pred)
+    else
+      (* The matching ')' must be the final character of the statement body
+         (trailing '.' already stripped by the caller). Reject anything after
+         the ')' so [FACT p(1) garbage] is a loud error. *)
+      let n = String.length s in
+      if n < lp + 1 || s.[n - 1] <> ')' then
+        err ~line ~raw "FACT: expected ')' closing the argument list"
+      else
+      let args_str = String.sub s (lp + 1) (n - lp - 2) in
+      if String.trim args_str = "" then
+        (* 0-arity fact [pred()]. A stray comma like [(,)] trims non-empty
+           and is rejected by [parse_int_args] below. *)
+        Ok (Fact { pred; args = []; line })
+      else begin
+        let parts = String.split_on_char ',' args_str in
+        (match parse_int_args ~line ~raw ~pred [] parts with
+         | Error e -> Error e
+         | Ok args -> Ok (Fact { pred; args; line }))
+      end
+
+let parse_threshold ~line ~raw (after : string) : (stmt, parse_error) result =
+  let s = String.trim after in
+  match parse_int_literal s with
+  | Some n -> Ok (Threshold { value = n; line })
+  | None ->
+    err ~line ~raw
+      (Printf.sprintf "THRESHOLD: expected integer, found %S" s)
+
+let parse_predicate ~line ~raw (after : string) : (stmt, parse_error) result =
+  let s = String.trim after in
+  if not (is_valid_ident s) then
+    err ~line ~raw (Printf.sprintf "PREDICATE: expected identifier, found %S" s)
+  else Ok (Predicate { name = s; line })
+
+let parse_column ~line ~raw (after : string) : (stmt, parse_error) result =
+  let s = String.trim after in
+  match parse_int_literal s with
+  | Some n ->
+    if n < 0 then
+      err ~line ~raw
+        (Printf.sprintf "COLUMN: index must be non-negative, found %d" n)
+    else Ok (Column { index = n; line })
+  | None -> err ~line ~raw (Printf.sprintf "COLUMN: expected integer, found %S" s)
+
+(** Parse one non-blank, non-comment line into a statement.
+
+    [raw] is the original line text (for error messages); [trimmed] is its
+    whitespace-trimmed form, guaranteed nonempty and not a comment. *)
+let parse_statement ~line ~raw (trimmed : string) : (stmt, parse_error) result =
+  let n = String.length trimmed in
+  (* Statement must end with '.'; reject unterminated statements loudly so a
+     missing period does not silently skip a fact. *)
+  if trimmed.[n - 1] <> '.' then
+    err ~line ~raw "statement must end with '.'"
+  else
+    let body = String.sub trimmed 0 (n - 1) in
+    (* Keyword = leading run up to whitespace or '('. *)
+    let kw_end = ref 0 in
+    while !kw_end < String.length body
+          && body.[!kw_end] <> ' '
+          && body.[!kw_end] <> '\t'
+          && body.[!kw_end] <> '(' do
+      incr kw_end
+    done;
+    let kw = String.sub body 0 !kw_end in
+    let after = String.sub body !kw_end (String.length body - !kw_end) in
+    match kw with
+    | "FACT" -> parse_fact ~line ~raw after
+    | "THRESHOLD" -> parse_threshold ~line ~raw after
+    | "PREDICATE" -> parse_predicate ~line ~raw after
+    | "COLUMN" -> parse_column ~line ~raw after
+    | _ -> err ~line ~raw (Printf.sprintf "unknown statement keyword %S" kw)
+
+(** {1 Parse} *)
+
+(** Is a trimmed line a comment? ([%] or [#] prefix). *)
+let is_comment s =
+  String.length s > 0 && (s.[0] = '%' || s.[0] = '#')
+
+(** Parse a surface program from source text.
+
+    Blank lines and [%]/[#] comments are skipped. The first malformed line
+    aborts with a located [parse_error]; later lines are not read. *)
+let parse (src : string) : (program, parse_error) result =
+  (* Split on '\n'; a trailing '\r' (CRLF) is trimmed per line. *)
+  let lines = String.split_on_char '\n' src in
+  let rec loop acc line_no = function
+    | [] -> Ok (List.rev acc)
+    | raw :: rest ->
+      let trimmed = String.trim raw in
+      if trimmed = "" || is_comment trimmed then loop acc (line_no + 1) rest
+      else
+        match parse_statement ~line:line_no ~raw trimmed with
+        | Error e -> Error e
+        | Ok s -> loop (s :: acc) (line_no + 1) rest
+  in
+  loop [] 1 lines
+
+(** {1 Resolve} *)
+
+(** A resolved residual-sum-threshold policy ready for the on-chain fold. *)
+type policy = {
+  pred : string;
+  col : int;
+  threshold : int;
+  base : Relcore.fact_base;
+}
+
+(** Deterministic one-line pretty form of a resolved policy. *)
+let policy_to_string (p : policy) : string =
+  let n =
+    List.length (Relcore.pred_atoms p.base p.pred)
+  in
+  Printf.sprintf "surface policy: pred=%s col=%d threshold=%d facts=%d" p.pred
+    p.col p.threshold n
+
+(** Last occurrence of a directive statement, if any. *)
+let last_directive (prog : program) (pick : stmt -> 'a option) : 'a option =
+  let acc = List.filter_map pick prog in
+  match List.rev acc with x :: _ -> Some x | [] -> None
+
+(** Resolve a parsed program into a residual-sum-threshold policy.
+
+    Requires a [THRESHOLD] and a predicate (a [PREDICATE] directive or at
+    least one [FACT]); [COLUMN] defaults to 0. The fact base is built from
+    every [FACT] statement (SET semantics via [Relcore.assert_fact], so
+    duplicate tuples collapse). *)
+let resolve (prog : program) : (policy, parse_error) result =
+  let prog_err line msg = Error { line; msg; raw = "<program>" } in
+  let threshold =
+    last_directive prog (function Threshold { value; _ } -> Some value | _ -> None)
+  in
+  let pred_opt =
+    match
+      last_directive prog (function Predicate { name; _ } -> Some name | _ -> None)
+    with
+    | Some _ as some -> some
+    | None -> List.find_map (function Fact { pred; _ } -> Some pred | _ -> None) prog
+  in
+  match (threshold, pred_opt) with
+  | None, _ -> prog_err 0 "no THRESHOLD statement in program"
+  | _, None -> prog_err 0 "no predicate (add a FACT or PREDICATE statement)"
+  | Some threshold, Some pred ->
+    let base =
+      List.fold_left
+        (fun b stmt ->
+          match stmt with
+          | Fact { pred; args; _ } ->
+            Relcore.assert_fact b
+              { Relcore.pred; args = List.map (fun n -> Relcore.TInt n) args }
+          | _ -> b)
+        Relcore.empty_base prog
+    in
+    let col =
+      match
+        last_directive prog (function Column { index; _ } -> Some index | _ -> None)
+      with
+      | Some c -> c
+      | None -> 0
+    in
+    Ok { pred; col; threshold; base }
+
+(** {1 Compile to residual UPLC} *)
+
+(** Compile a resolved policy to residual UPLC via
+    [Relcore.compile_residual_sum_threshold].
+
+    The accept/reject outcome is decided ON-CHAIN by a [List Data] fold +
+    [PLte threshold sum]; the host only projected the amount column during
+    [resolve]. Longer amount lists (N > [Relcore.max_residual_sum_n], 8)
+    raise [Invalid_argument] (from the residual builder) rather than
+    silently truncating — consistent with the W6 bound. *)
+let compile_policy ?(name = "CardaLog-surface-residual") ?config
+    (p : policy) : Compile.compile_outcome =
+  Relcore.compile_residual_sum_threshold ?config ~name p.base ~pred:p.pred
+    ~col:p.col ~threshold:p.threshold ()
+
+(** One-shot parse → resolve → compile_residual_sum_threshold.
+
+    A malformed surface program (parse or resolve error) raises
+    [Invalid_argument] carrying the formatted parse-error message. This is
+    the thin text entry point for the W8 surface residual. *)
+let compile ?(name = "CardaLog-surface-residual") ?config (src : string) :
+    Compile.compile_outcome =
+  match parse src with
+  | Error e -> invalid_arg (parse_error_message e)
+  | Ok prog ->
+    (match resolve prog with
+     | Error e -> invalid_arg (parse_error_message e)
+     | Ok p -> compile_policy ~name ?config p)

@@ -2068,6 +2068,291 @@ let test_relcore_explain_plan _ =
     (Relcore.explain_plan
        [ Relcore.rule_signer_role; Relcore.rule_safe; bad_head ])
 
+(** {1 W8 — minimal surface facts → residual sum-threshold} *)
+
+(** [Surface] is the file module exposed by [open Cabol_cardalog]. *)
+open Surface
+
+(** Surface WO example: two payments, threshold 25 → sum 30 ≥ 25 accept. *)
+let w8_example_src () : string =
+  "FACT payment(10).\nFACT payment(20).\nTHRESHOLD 25.\n"
+
+(** Comments and blank lines are skipped; statements parse in order. *)
+let test_surface_parse_basic _ =
+  let src =
+    "% a comment\n\n# also a comment\n\
+     FACT payment(10).\nFACT payment(20).\nTHRESHOLD 25.\n"
+  in
+  let prog =
+    match Surface.parse src with
+    | Ok p -> p
+    | Error e -> assert_failure (Surface.parse_error_message e)
+  in
+  assert_equal ~msg:"surface: 3 statements" ~printer:(fun n -> string_of_int n)
+    3 (List.length prog);
+  (* Statement order preserved. First FACT is on line 4
+     (comment, blank, comment, then FACT). *)
+  (match prog with
+   | [ Fact { pred = "payment"; args = [ 10 ]; line = 4 };
+       Fact { pred = "payment"; args = [ 20 ]; _ };
+       Threshold { value = 25; _ } ] ->
+     ()
+   | _ ->
+     assert_failure
+       ("surface: statement shape/order wrong: "
+        ^ String.concat "; " (List.map Surface.stmt_to_string prog)))
+
+(** A FACT may carry multiple integer args; COLUMN picks which to sum. *)
+let test_surface_parse_multi_arg _ =
+  let prog =
+    match
+      Surface.parse "FACT payment(1, 100).\nFACT payment(2, 40).\nTHRESHOLD 150.\nCOLUMN 1.\n"
+    with
+    | Ok p -> p
+    | Error e -> assert_failure (Surface.parse_error_message e)
+  in
+  (match prog with
+   | [ Fact { pred = "payment"; args = [ 1; 100 ]; _ };
+       Fact { pred = "payment"; args = [ 2; 40 ]; _ };
+       Threshold { value = 150; _ };
+       Column { index = 1; _ } ] ->
+     ()
+   | _ ->
+     assert_failure
+       ("surface multi-arg shape wrong: "
+        ^ String.concat "; " (List.map Surface.stmt_to_string prog)))
+
+(** PREDICATE/COLUMN directives and 0-arity facts parse to their forms. *)
+let test_surface_parse_directives _ =
+  let prog =
+    match
+      Surface.parse
+        "PREDICATE obligation.\nCOLUMN 1.\nFACT z().\nTHRESHOLD 0.\n"
+    with
+    | Ok p -> p
+    | Error e -> assert_failure (Surface.parse_error_message e)
+  in
+  (match prog with
+   | [ Predicate { name = "obligation"; _ };
+       Column { index = 1; _ };
+       Fact { pred = "z"; args = []; _ };
+       Threshold { value = 0; _ } ] ->
+     ()
+   | _ ->
+     assert_failure
+       ("surface directives shape wrong: "
+        ^ String.concat "; " (List.map Surface.stmt_to_string prog)))
+
+(** Parse errors are located (1-based line) and carry the raw line. *)
+let test_surface_parse_errors _ =
+  (* Helper: assert a parse error on [line] with a predicate over (msg,raw). *)
+  let parse_err ~line p src =
+    match Surface.parse src with
+    | Error ({ line = l; _ } as e) ->
+      assert_equal ~msg:(Printf.sprintf "parse error line for %S" src)
+        ~printer:(fun n -> string_of_int n) line l;
+      p e.msg e.raw
+    | Ok _ -> assert_failure (Printf.sprintf "%S should error" src)
+  in
+  (* Missing period. *)
+  parse_err ~line:1 (fun msg raw ->
+      assert_bool "missing-period msg mentions '.'"
+        (contains_substr msg ".");
+      assert_bool "missing-period raw" (contains_substr raw "payment(10)"))
+    "FACT payment(10)\n";
+  (* Bad keyword. *)
+  parse_err ~line:1 (fun msg _ ->
+      assert_bool "bad-kw msg mentions keyword"
+        (contains_substr msg "GUESS"))
+    "GUESS payment(10).\n";
+  (* Non-integer FACT arg. *)
+  parse_err ~line:1 (fun msg _ ->
+      assert_bool "non-int arg msg mentions integer"
+        (contains_substr msg "integer"))
+    "FACT payment(abc).\n";
+  (* Missing '('. *)
+  parse_err ~line:1 (fun msg _ ->
+      assert_bool "missing-paren msg mentions '('"
+        (contains_substr msg "("))
+    "FACT payment 10.\n";
+  (* Bad predicate name. *)
+  parse_err ~line:1 (fun _ _ -> ()) "FACT 1bad(10).\n";
+  (* Garbage after closing ')'. *)
+  parse_err ~line:1 (fun _ _ -> ()) "FACT p(1) oops.\n";
+  (* Line number points at the offending line (error on line 2). *)
+  parse_err ~line:2 (fun _ _ -> ()) "FACT p(1).\nFACT q(x).\n"
+
+(** resolve requires THRESHOLD; error is honest when it is missing. *)
+let test_surface_resolve_missing_threshold _ =
+  (match Surface.parse "FACT payment(10).\n" with
+   | Ok prog ->
+     (match Surface.resolve prog with
+      | Error { msg; _ } ->
+        assert_bool "missing-threshold msg mentions THRESHOLD"
+          (contains_substr msg "THRESHOLD")
+      | Ok _ -> assert_failure "resolve should require THRESHOLD")
+   | Error e -> assert_failure (Surface.parse_error_message e))
+
+(** resolve requires a predicate (FACT or PREDICATE). *)
+let test_surface_resolve_missing_predicate _ =
+  (match Surface.parse "THRESHOLD 5.\n" with
+   | Ok prog ->
+     (match Surface.resolve prog with
+      | Error { msg; _ } ->
+        assert_bool "missing-pred msg mentions predicate"
+          (contains_substr msg "predicate")
+      | Ok _ -> assert_failure "resolve should require a predicate")
+   | Error e -> assert_failure (Surface.parse_error_message e))
+
+(** resolve default predicate = first FACT; COLUMN defaults to 0. *)
+let test_surface_resolve_defaults _ =
+  let prog =
+    match Surface.parse (w8_example_src ()) with
+    | Ok p -> p
+    | Error e -> assert_failure (Surface.parse_error_message e)
+  in
+  (match Surface.resolve prog with
+   | Ok { Surface.pred; col; threshold; base } ->
+     assert_equal ~msg:"resolve default pred" ~printer:(fun s -> s)
+       "payment" pred;
+     assert_equal ~msg:"resolve default col" ~printer:(fun n -> string_of_int n)
+       0 col;
+     assert_equal ~msg:"resolve threshold" ~printer:(fun n -> string_of_int n)
+       25 threshold;
+     (* Both facts loaded (SET semantics; distinct amounts). *)
+     assert_equal ~msg:"resolve facts" ~printer:(fun n -> string_of_int n) 2
+       (List.length (Relcore.pred_atoms base "payment"))
+   | Error e -> assert_failure (Surface.parse_error_message e))
+
+(** PREDICATE + COLUMN overrides let a multi-arg program target a column. *)
+let test_surface_resolve_directives _ =
+  let src =
+    "FACT payment(1, 100).\nFACT payment(2, 40).\nPREDICATE payment.\n\
+     COLUMN 1.\nTHRESHOLD 140.\n"
+  in
+  let prog =
+    match Surface.parse src with
+    | Ok p -> p
+    | Error e -> assert_failure (Surface.parse_error_message e)
+  in
+  (match Surface.resolve prog with
+   | Ok { Surface.pred; col; threshold; _ } ->
+     assert_equal ~msg:"directive pred" ~printer:(fun s -> s) "payment" pred;
+     assert_equal ~msg:"directive col" ~printer:(fun n -> string_of_int n) 1 col;
+     assert_equal ~msg:"directive threshold"
+       ~printer:(fun n -> string_of_int n) 140 threshold
+   | Error e -> assert_failure (Surface.parse_error_message e))
+
+(** Anti-theater: the residual fold builtins appear in the UPLC text on
+    BOTH accept and reject — the decision is the runtime outcome of the
+    on-chain fold, not a host boolean. *)
+let surface_assert_residual_builtins ~(label : string) (uplc : string) =
+  let u = String.lowercase_ascii uplc in
+  let need = [ "mkcons"; "idata"; "mknildata"; "headlist"; "taillist"; "unidata";
+               "addinteger"; "lessthanequalsinteger" ]
+  in
+  List.iter
+    (fun b ->
+      assert_bool
+        (Printf.sprintf "surface residual %s: %s in UPLC" label b)
+        (contains_substr u b))
+    need
+
+(** Full residual path: Surface.compile → artifacts → Eval_reference.
+    Accept: sum 30 ≥ 25 → unit. Reject: sum 30 < 100 → Failure + error term. *)
+let test_surface_residual_accept_reject _ =
+  let out_ok = Surface.compile ~name:"CardaLog-surface-ok" (w8_example_src ()) in
+  (match out_ok.artifacts with
+   | None ->
+    let diags =
+      String.concat "; " (List.map Diagnostic.to_string out_ok.diagnostics)
+    in
+    assert_failure ("surface ok artifacts: " ^ diags)
+   | Some a ->
+    assert_bool "surface ok uplc nonempty" (String.length a.uplc_text > 0);
+    surface_assert_residual_builtins ~label:"accept" a.uplc_text;
+    let ev = Eval_reference.evaluate_validator a in
+    assert_bool
+      (Printf.sprintf "surface ok Eval_reference unit; got %s"
+         (Eval_reference.string_of_outcome ev))
+      (Eval_reference.is_unit_success ev));
+  assert_bool "surface ok no Error"
+    (not (Diagnostic.has_error out_ok.diagnostics));
+  (* Reject: same facts, higher threshold. *)
+  let src_bad = "FACT payment(10).\nFACT payment(20).\nTHRESHOLD 100.\n" in
+  let out_bad = Surface.compile ~name:"CardaLog-surface-bad" src_bad in
+  (match out_bad.artifacts with
+   | None -> assert_failure "surface reject still produces UPLC"
+   | Some a ->
+    assert_bool "surface reject uplc nonempty" (String.length a.uplc_text > 0);
+    surface_assert_residual_builtins ~label:"reject" a.uplc_text;
+    assert_bool "surface reject uplc carries an error term"
+      (contains_substr (String.lowercase_ascii a.uplc_text) "error");
+    let ev = Eval_reference.evaluate_validator a in
+    assert_bool
+      (Printf.sprintf "surface reject Eval_reference Failure; got %s"
+         (Eval_reference.string_of_outcome ev))
+      (Eval_reference.is_failure ev));
+  assert_bool "surface reject no compiler Error"
+    (not (Diagnostic.has_error out_bad.diagnostics))
+
+(** COLUMN directive targets a non-0 column of a multi-arg relation, and the
+    decision still runs in residual UPLC. *)
+let test_surface_residual_column_directive _ =
+  let src =
+    "FACT payment(1, 100).\nFACT payment(2, 40).\nCOLUMN 1.\nTHRESHOLD 140.\n"
+  in
+  let out = Surface.compile ~name:"CardaLog-surface-col" src in
+  (match out.artifacts with
+   | None ->
+    let diags =
+      String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+    in
+    assert_failure ("surface col artifacts: " ^ diags)
+   | Some a ->
+    surface_assert_residual_builtins ~label:"col" a.uplc_text;
+    (* sum 140 ≥ 140 → accept. *)
+    let ev = Eval_reference.evaluate_validator a in
+    assert_bool
+      (Printf.sprintf "surface col Eval_reference unit; got %s"
+         (Eval_reference.string_of_outcome ev))
+      (Eval_reference.is_unit_success ev))
+
+(** Two facts of the SAME amount dedup under SET semantics, so the residual
+    list-walk sees ONE element, not two. Sum 10 < 25 → reject (proves the
+    dedup reached the on-chain fold, not a host count). At N=1 the walk's
+    [tailList] folds to [nil] under the CPS optimizer, so we assert the
+    build builtins + decision primitive that survive; the runtime outcome
+    is the real anti-theater signal. *)
+let test_surface_residual_set_dedup _ =
+  let src = "FACT payment(10).\nFACT payment(10).\nTHRESHOLD 25.\n" in
+  let out = Surface.compile ~name:"CardaLog-surface-dedup" src in
+  (match out.artifacts with
+   | None -> assert_failure "surface dedup artifacts None"
+   | Some a ->
+    let u = String.lowercase_ascii a.uplc_text in
+    List.iter
+      (fun b ->
+        assert_bool
+          (Printf.sprintf "surface residual dedup: %s in UPLC" b)
+          (contains_substr u b))
+      [ "mkcons"; "idata"; "mknildata"; "addinteger"; "lessthanequalsinteger" ];
+    let ev = Eval_reference.evaluate_validator a in
+    assert_bool
+      (Printf.sprintf "surface dedup (10<25) Eval_reference Failure; got %s"
+         (Eval_reference.string_of_outcome ev))
+      (Eval_reference.is_failure ev))
+
+(** Surface.compile raises Invalid_argument on a malformed program (parse
+    error surfaces to the caller, not silently swallowed). *)
+let test_surface_compile_parse_error_raises _ =
+  (try
+     ignore (Surface.compile "FACT payment(10)\n");
+     assert_failure "Surface.compile should raise on parse error"
+   with Invalid_argument msg ->
+     assert_bool "parse-error msg mentions line"
+       (contains_substr msg "cardalog surface line"))
+
 let suite =
   "cardalog"
   >::: [
@@ -2140,6 +2425,29 @@ let suite =
          "W7 residual conservation/join empty relations (0 == 0 / 0 <= 0)"
          >:: test_residual_join_empty;
          "W7 residual join bound (N > max rejects)" >:: test_residual_join_bound;
+         (* W8 — minimal surface facts → residual sum-threshold (BE-009) *)
+         "W8 surface parse basic (comments/blanks/order)"
+         >:: test_surface_parse_basic;
+         "W8 surface parse multi-arg FACT" >:: test_surface_parse_multi_arg;
+         "W8 surface parse directives (PREDICATE/COLUMN/0-arity)"
+         >:: test_surface_parse_directives;
+         "W8 surface parse errors located + loud" >:: test_surface_parse_errors;
+         "W8 surface resolve missing threshold" >::
+         test_surface_resolve_missing_threshold;
+         "W8 surface resolve missing predicate" >::
+         test_surface_resolve_missing_predicate;
+         "W8 surface resolve defaults (pred=first FACT, col=0)"
+         >:: test_surface_resolve_defaults;
+         "W8 surface resolve directives (PREDICATE/COLUMN override)"
+         >:: test_surface_resolve_directives;
+         "W8 surface residual accept/reject via Eval_reference"
+         >:: test_surface_residual_accept_reject;
+         "W8 surface residual COLUMN directive on-chain fold"
+         >:: test_surface_residual_column_directive;
+         "W8 surface residual SET dedup reaches fold"
+         >:: test_surface_residual_set_dedup;
+         "W8 surface compile parse error raises Invalid_argument"
+         >:: test_surface_compile_parse_error_raises;
          (* CLOG-4 seed — stratified NOT on finite extensional facts *)
          "CLOG-4 not_holds closed-world NAF" >:: test_relcore_not_holds;
          "CLOG-4 safe(Who) NAF derive + witness" >:: test_relcore_naf_safe_derive;
