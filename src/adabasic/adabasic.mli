@@ -36,4 +36,5 @@ val compile_smoke :
 
 module Basic_ir = Basic_ir
 module Basic_types = Basic_types
+module Residual = Residual
 module Surface = Surface

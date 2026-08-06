@@ -1182,6 +1182,108 @@ let test_abas3_surface_function_eval _ =
        (Eval_reference.string_of_outcome ev_bad))
     (Eval_reference.is_failure ev_bad)
 
+(** ABAS-5 (W6 preview): residual list-walk sum — fixtures.
+
+    [Residual] builds a [List Data] in CPS (mkNilData/iData/mkCons) and
+    folds it with headList/tailList/unIData + PAdd, then PLte threshold.
+    The sum is reduced at UPLC runtime, so BE-009 [Eval_reference] must
+    actually walk the list to decide accept/reject — unlike the host-folded
+    FOR in [Basic_ir], whose decision is a pre-folded boolean. *)
+
+(** ABAS-5: residual sum ≥ threshold → Eval_reference unit success.
+
+    [10;20;5] sums to 35; threshold 30 ⇒ accept (halt unit). *)
+let test_abas5_residual_sum_accept_eval _ =
+  match Residual.make ~name:"ABAS5-sum-ok" [10; 20; 5] with
+  | Error e -> assert_failure ("residual make: " ^ e)
+  | Ok c ->
+      let out = Residual.compile_outcome ~threshold:30 c in
+      (match out.artifacts with
+      | None ->
+          let diags =
+            String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+          in
+          assert_failure ("residual accept compile: " ^ diags)
+      | Some _ ->
+          let ev = Residual.evaluate ~threshold:30 c in
+          assert_bool
+            (Printf.sprintf "residual sum accept unit; got %s"
+               (Eval_reference.string_of_outcome ev))
+            (Eval_reference.is_unit_success ev));
+      assert_bool "residual accept no Error"
+        (not (Diagnostic.has_error out.diagnostics))
+
+(** ABAS-5: residual sum < threshold → Eval_reference Failure.
+
+    Same list (sum 35); threshold 100 ⇒ reject (error term). *)
+let test_abas5_residual_sum_reject_eval _ =
+  match Residual.make ~name:"ABAS5-sum-bad" [10; 20; 5] with
+  | Error e -> assert_failure ("residual make: " ^ e)
+  | Ok c ->
+      let out = Residual.compile_outcome ~threshold:100 c in
+      (match out.artifacts with
+      | None -> assert_failure "residual reject expected artifacts"
+      | Some _ ->
+          let ev = Residual.evaluate ~threshold:100 c in
+          assert_bool
+            (Printf.sprintf "residual sum reject Failure; got %s"
+               (Eval_reference.string_of_outcome ev))
+            (Eval_reference.is_failure ev))
+
+(** ABAS-5: emitted UPLC contains the list builtins (residual evidence).
+
+    The host-folded FOR emits no list arithmetic; the residual walk must.
+    Asserts the compiled [uplc_text] mentions headList AND mkCons AND
+    mkNilData AND iData — i.e. the on-chain program really walks a list,
+    not a pre-folded bool. *)
+let test_abas5_residual_uplc_has_list_builtins _ =
+  match Residual.make ~name:"ABAS5-builtin-evidence" [10; 20; 5] with
+  | Error e -> assert_failure ("residual make: " ^ e)
+  | Ok c ->
+      let out = Residual.compile_outcome ~threshold:30 c in
+      (match out.artifacts with
+      | None ->
+          assert_failure
+            ("residual builtin evidence: expected artifacts; diags=["
+             ^ String.concat "; "
+                 (List.map Diagnostic.to_string out.diagnostics)
+             ^ "]")
+      | Some arts ->
+          assert_bool "uplc non-empty" (String.length arts.uplc_text > 0);
+          List.iter
+            (fun b ->
+              assert_bool
+                (Printf.sprintf "uplc mentions %s" b)
+                (contains ~affix:b arts.uplc_text))
+            ["headList"; "mkCons"; "mkNilData"; "iData"; "unIData";
+             "addInteger"; "lessThanEqualsInteger"])
+
+(** ABAS-5: residual bound — N > max_n rejected by [Residual.make]. *)
+let test_abas5_residual_bound_exceed _ =
+  let too_many = [1; 2; 3; 4; 5; 6; 7; 8; 9] in
+  match Residual.make ~name:"ABAS5-bound" too_many with
+  | Error m -> assert_bool "bound message mentions bound" (contains ~affix:"bound" m)
+  | Ok _ -> assert_failure "residual: expected bound-exceed Error"
+
+(** ABAS-5: empty list — sum is 0. threshold 0 ⇒ accept; threshold 1 ⇒ reject.
+
+    Exercises the empty-list branch in [compile_bounded_sum_residual]
+    (no build/walk, threshold check runs directly on acc0 = 0). *)
+let test_abas5_residual_empty_list _ =
+  match Residual.make ~name:"ABAS5-empty" [] with
+  | Error e -> assert_failure ("residual empty make: " ^ e)
+  | Ok c ->
+      let ev_acc = Residual.evaluate ~threshold:0 c in
+      assert_bool
+        (Printf.sprintf "residual empty threshold-0 accept; got %s"
+           (Eval_reference.string_of_outcome ev_acc))
+        (Eval_reference.is_unit_success ev_acc);
+      let ev_rej = Residual.evaluate ~threshold:1 c in
+      assert_bool
+        (Printf.sprintf "residual empty threshold-1 reject; got %s"
+           (Eval_reference.string_of_outcome ev_rej))
+        (Eval_reference.is_failure ev_rej)
+
 (** ABAS-0 (W4): pretty round-trip for a single program that combines
     PURPOSE + FUNCTION + FOR.
 
@@ -1556,6 +1658,17 @@ let suite =
          >:: test_abas3_surface_nested_for_missing_next;
          "ABAS-3: surface FUNCTION accept+reject"
          >:: test_abas3_surface_function_eval;
+         (* ABAS-5 (W6 preview): residual bounded sum/FOR stand-in *)
+         "ABAS-5: residual sum ≥ threshold Eval_reference accept"
+         >:: test_abas5_residual_sum_accept_eval;
+         "ABAS-5: residual sum < threshold Eval_reference reject"
+         >:: test_abas5_residual_sum_reject_eval;
+         "ABAS-5: residual UPLC contains list builtins"
+         >:: test_abas5_residual_uplc_has_list_builtins;
+         "ABAS-5: residual N>max_n bound rejected"
+         >:: test_abas5_residual_bound_exceed;
+         "ABAS-5: residual empty-list threshold branch"
+         >:: test_abas5_residual_empty_list;
          "ABAS-0 W4: pretty round-trip FOR+FUNCTION+PURPOSE"
          >:: test_abas0_pretty_roundtrip_for_function_purpose;
          "ABAS-1 W4: explain covers FOR and FUNCTION"
