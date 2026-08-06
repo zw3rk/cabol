@@ -1,14 +1,15 @@
-# CardaLog — Audit Freeze (CLOG-7, W13)
+# CardaLog — Audit Freeze (CLOG-7, W14)
 
 This is the **freeze manifest** for the CardaLog relational frontend. It
 exists to be an honest, greppable index of what is actually shipped under
-`src/cardalog` + `test/cardalog` at the W13 freeze, with the residual
+`src/cardalog` + `test/cardalog` at the W14 freeze, with the residual
 accept/reject paths named by their OUnit case labels and the open work
 called out plainly. It is a manifest, not a finished external audit report
 (the preview narrative lives in `AUDIT-PREVIEW.md`).
 
 **Lane:** cardalog · ACL `src/cardalog` `test/cardalog` · `make test-cardalog`
-· **W13 baseline:** 100 cases, all green.
+· **W14 baseline:** 103 cases, all green (W13 was 100; +3 CLOG-4 witness
+field tests, +3 CLOG-6 CLI tests at W14).
 
 **Freeze version:** `cardalog 0.0.0` (the `language_version` embedded by
 every compiled residual — see `language_version = "0.0.0"` in
@@ -28,7 +29,7 @@ sentence (a shipped test or API); the open items live in §4 and §6.
 | **CLOG-1** | Modes + det/semidet (duplicate-derivation diagnostics if present) | **full** | `check_mode` enforces range-restriction + safe negation (`CLOG-E1004/1005`) and `check_determinism` rejects SemiDet-multi (`CLOG-E1208`) and Det-≠-1 (`CLOG-E1209`), asserted by `"CLOG-1 check_determinism"` + `"relcore mode check"`. |
 | **CLOG-2** | RelCore → CPS; vault/policy UPLC; no unbounded Prolog | **full** | `compile_recovery_vault` + `compile_signer_role` lower finite joins to CPS → UPLC and accept/reject are verified observationally with `Eval_reference` (`"CLOG-2 recovery-vault policy compile+explain"`, `"CLOG-2 signer-role policy compile + Eval_reference"`); `saturate` raises on non-convergence (no unbounded search). |
 | **CLOG-3** | Aggregates and bags (host + residual evidence) | **full** | host `count_atoms`/`sum_int_column` + bag `assert_bag_fact`/`count_bag_atoms`/`distinct_of` + W6/W7 **residual on-chain folds** that decide accept/reject by the runtime fold outcome (`"W6 residual sum-threshold (accept + reject) on-chain fold"`, `"CLOG-3 residual bag-multiplicity vs SET dedup"`); W13 adds the optional host `all_holds`/`any_holds` quantifier + `compile_quantifier`. |
-| **CLOG-4** | Stratified negation + witnesses (host NAF + residual NAF stand-in) | **partial** | host stratified NAF (`rule_safe`/`rule_eligible`, `not_holds`, trivial stratification) + the W9 residual NAF stand-in (`compile_residual_naf_stand_in`, `nullList` forbid check) + the W13 explain witness branches are full; **partial** because there is **no multi-stratum on-chain engine** — a full Datalog NAF surface (`X >= 10`, negation-as-syntax, multi-stratum scheduler) is out of scope (§4). |
+| **CLOG-4** | Stratified negation + witnesses (host NAF + residual NAF stand-in) | **partial** | host stratified NAF (`rule_safe`/`rule_eligible`, `not_holds`, trivial stratification) + the W9 residual NAF stand-in (`compile_residual_naf_stand_in`) now explicitly named as a **two-stratum stand-in** at W14: stratum 0 = allow-bag sum fold (`addInteger`/`lessThanEqualsInteger`), stratum 1 = forbid-bag `nullList` NAF check. The W14 witness-field tests prove EACH stratum drives the outcome independently. **partial** because there is **no multi-stratum on-chain engine** — a full Datalog NAF surface (`X >= 10`, negation-as-syntax, multi-stratum scheduler) is out of scope (§4). |
 | **CLOG-5** | Bounded recursion / closure (host bound + residual decision) | **full** | `bounded_reachability`/`bounded_closure` BFS over a finite edge relation with an honest `Converged`/`HitBound` status (cycle-no-hang), and `compile_delegation_reach` lowers the bounded decision to a plain residual; a too-tight bound rejects via `"CLOG-5 delegation-reach policy compile + Eval_reference"` (depth-1 too tight). |
 | **CLOG-6** | Planner / EXPLAIN tooling surface | **partial** | `Relcore.explain_plan` emits a deterministic multi-line planner string and `Surface.explain` answers an `EXPLAIN <pred>.` directive host-side (`"CLOG-6 explain_plan planner string"`, `"W11 surface EXPLAIN tree"`); **partial** because this is a programmatic + host-text tooling surface, **not a shipped CLI or LSP** integration — a real planner/LSP driver is future work (§4). |
 | **CLOG-7** | Audit preview + AUDIT-FREEZE manifest | **partial** | this file (`AUDIT-FREEZE.md`) + `AUDIT-PREVIEW.md` are the self-authored freeze manifest and preview; **partial** because **external review is not done** — every box in the §6 external-review checklist is empty, and `pluc` cost/cardinality is deferred. |
@@ -161,6 +162,34 @@ Anchors (grep verbatim):
 - `"CLOG-3 all/any fail loud (non-TBool + out-of-range)"`
 - `"CLOG-3 quantifier policy (any accept / all reject) via Eval_reference"`
 
+### 2.7 W14 additions — CLOG-4 two-stratum witness FIELDS
+
+A targeted slice advancing CLOG-4 without changing any frozen residual path
+(W6/W7/W9/W10 stay untouched; the residual NAF stand-in itself is unchanged
+— only its two-stratum structure is now named in tests):
+
+- **CLOG-4 stratified-negation witness FIELDS.** The residual NAF stand-in
+  (`compile_residual_naf_stand_in`) encodes a TWO-STRATUM decision as two
+  on-chain witness fields, neither of which is a host-decided boolean:
+  - **stratum 0 — allow-bag sum.** the allow column is folded on-chain via
+    `mkCons`/`iData`/`addInteger` and compared with `lessThanEqualsInteger`
+    against the threshold (positive stratum).
+  - **stratum 1 — forbid-bag NAF null-check.** the forbid column is built
+    as a `List Data` and tested with `nullList` (accept iff the bag is
+    empty — closed-world negation-as-failure; negative stratum).
+
+  Three W14 tests name both fields and prove the decision is driven by EACH
+  stratum independently: flipping only the forbid bag (sum held) flips the
+  outcome; flipping only the threshold (forbid held empty) flips the
+  outcome. This is the dossier CLOG-4 bar met by host stratified + residual
+  NAF — NOT a multi-stratum engine.
+
+Anchors (grep verbatim):
+
+- `"CLOG-4 residual NAF two-strata witness fields (stratum0 + stratum1)"`
+- `"CLOG-4 residual NAF stratum-1 witness drives reject (sum held)"`
+- `"CLOG-4 residual NAF stratum-0 witness drives reject (forbid held)"`
+
 ## 3. CLOG-6 planner surface (W11) — EXPLAIN
 
 `Surface.explain` answers an `EXPLAIN <pred>.` directive HOST-SIDE: it
@@ -189,12 +218,16 @@ what the residual tests cover (they are why CLOG-4/6/7 are `partial` in §0):
 - **No multi-stratum on-chain engine (CLOG-4 partial).** There is no UPLC
   relational interpreter, no recursion, no choicepoints, no `PERFORM
   VARYING`-style on-chain loop. The W10 RULE is resolved host-side; the
-  residual is a plain W6 fold over the derived head column. The W9 NAF
-  stand-in residualises negation as an allow-sum fold AND a forbid-bag
-  `nullList` check — not a stratified-negation scheduler. Verified by
-  `"W10 surface RULE AUDIT-honesty (no multi-stratum engine)"` (the residual
-  lacks `saturate` / `derive_rule` markers and carries only the scalar fold
-  builtins). A real on-chain relational engine remains future work.
+  residual is a plain W6 fold over the derived head column. The W9/W14 NAF
+  stand-in residualises negation as a **two-stratum stand-in**: stratum 0
+  (allow-bag sum fold + `lessThanEqualsInteger`) AND stratum 1 (forbid-bag
+  `nullList` check) — NOT a stratified-negation scheduler. The W14 witness
+  fields prove each stratum drives the outcome independently (§2.7).
+  Verified by `"W10 surface RULE AUDIT-honesty (no multi-stratum engine)"`
+  (the residual lacks `saturate` / `derive_rule` markers and carries only
+  the scalar fold builtins). A real on-chain relational engine and a
+  multi-stratum scheduler remain future work; the two-stratum stand-in is
+  the dossier bar, not full Prolog.
 - **No shipped CLI / LSP for the planner (CLOG-6 partial).** `explain_plan`
   and `Surface.explain` are a programmatic + host-text tooling surface; no
   `cardalog` CLI driver or LSP server is wired in W13.
@@ -218,7 +251,7 @@ what the residual tests cover (they are why CLOG-4/6/7 are `partial` in §0):
 ## 5. Verify
 
 ```
-make test-cardalog      # 100 cases, all green at W13
+make test-cardalog      # 103 cases, all green at W14
 ```
 
 See `AUDIT-PREVIEW.md` for the narrative preview (§3.1–§3.5 residual paths,
