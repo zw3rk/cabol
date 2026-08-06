@@ -28,7 +28,7 @@ CLOG-0…2, KARD-0…2, CABOL family C01 + Class A + agreement) must be
 | **PASC-0** syntax/grammar | **done** | Menhir primary (`lexer.mll`/`parser.mly`) + RD fallback; units/types/spending; `require` (eq/ne/lt/le/gt/ge/between/and-chain); multi-line `case`/`if`; pretty; parse/error corpus **≥40**; `make test-pascard` **166 OK** | Full ISO Pascal **out of scope**; Constr **field extract in CPS** → §Narrow residuals |
 | **PASC-1** types/schemas | **done** | enum/variant/record; schema header + fingerprint lock (KERN-007a); `Host_codec` Constr 0 encode/decode; SC inject `deadline` alias; Constr-style `when Tag` as **tag index** (no TSelect) | Nested Constr **payload field projection in CEK/CPS** → §Narrow residuals; ADR-038 full surface later |
 | **PASC-2** PasCore scalar control | **done** | If/Seq/Require/Let; pure+block `function`; Call/Call_stmt; residual Var/Bool 0/1; `Host_eval`; definite-assignment (`assign.ml`) | Nested recursion / multi-path merge edge cases deferred (not MVP blockers) |
-| **PASC-3** C01+C06 + SC eval | **done** | Live SC fixtures C01/C06 accept+reject; shared reject; SC and-chain + **deadline alias residual**; Menhir-only examples/fixtures; BE-009 observational via residual fixture Vars | **Narrow residual:** full SC **Data field decode into CPS** (still **flat inject** via `with_sc_fixture`) — honest MVP path per goal §0 item 3 “or equivalent pre-decoded host view” |
+| **PASC-3** C01+C06 + SC eval | **done** | **C01** live SC accept+reject (redeemer/deadline/lovelace); **C06** live `c06_live_sc` + surface `c06_mint_sc`: accept unit + **reject Failure** via `c06_mint_reject_redeemer_fixture` / `c06_mint_reject_lovelace_fixture` + `eval_with_sc_fixture`; SC and-chain + deadline alias; **166 OK** | **Narrow residual:** full SC **Data field decode into CPS** (still **flat inject** via `with_sc_fixture`) — honest MVP path per goal §0 item 3 “or equivalent pre-decoded host view” |
 | **PASC-4** bounded collections | **done** (MVP) / residual **narrowed** | Host `Bound_coll` + surface `bound`/`require-len`/`list`/`threshold`; injects `present`+`_len`; examples `c04_list_threshold` / threshold host **uncosted** | **Narrowed:** on-chain CPS bounded loops / list fold + cost formula not shipped |
 | **PASC-5** purposes/artifacts | **narrowed** | **All six purposes** Menhir parse+compile; redeemer+schema headers | Source maps/blueprint/full CLI dossier/LSP **deferred** (written deferral for this goal) |
 | **PASC-6** audit preview | **narrowed** | — | Negative/fuzz corpus + version freeze **deferred** (audit prep; not MVP gate) |
@@ -98,8 +98,9 @@ block goal completion under §5 once the MVP rows above are `done`/`narrowed`.
 | `LANGUAGE-READINESS.md` every MVP row `done`\|`narrowed` | **yes** (this revision) |
 | Ambitious goal complete? | **yes** (2026-08-06) — verification evidence under implementer scratch |
 
-Evidence snapshot: pascard **166** / adabasic **28** / cardalog **19** /
-karda **23**; Class A **8/8**; c01-agreement **pass=4**;
+Evidence snapshot: pascard **166** / adabasic **29** / cardalog **19** /
+karda **23**; Class A **8/8**; c01-agreement **pass=5**;
+C06 reject: `Sc_fixture.c06_mint_reject_*` + live/surface BE-009 Failure;
 `verify-plan-summary.txt` + per-suite logs in goal implementer dir.
 
 ## Process law (do not regress)
@@ -153,3 +154,4 @@ Dispatch helpers: `m4/scripts/dispatch-four-glm.sh`, `dispatch-four-glm-short.sh
 - 2026-08-06 (later): PasCard CLI gate skip for SC-residual examples (`505de5b5` merge); **readiness finalization** — every MVP row `done` or explicit `narrowed`; Constr CEK + full SC Data CEK recorded as **NR-CONSTR-CEK** / **NR-SC-DATA-CEK**.
 - 2026-08-06 (later): Harvest AdaBasic `8b53cdba` EVALUATE pretty round-trip + arm tests (**28 OK**); verification re-run: pascard 166 / adabasic 28 / cardalog 19 / karda 23; Class A 8/8; c01-agreement pass=4.
 - 2026-08-06 (skeptic fix): **ABAS-2 BE-009** — `evaluate_program` / `eval_c01_sc_fixture` + `source_map_v3`; tests observational accept/reject (**29 OK**). **S-036** — `test/family/test_c01_agreement.ml` Eval_reference both sides; `c01-agreement.sh` executes OUnit (**pass=5**). CardaLog vault + Karda embedding **Eval_reference**. Readiness rows re-evidenced honestly.
+- 2026-08-06 (skeptic fix): **PASC-3 C06 reject** — `c06_mint_reject_redeemer_fixture` + `c06_mint_reject_lovelace_fixture`; live `c06_live_sc` + surface `c06_mint_sc` BE-009 Failure; readiness footer **29 / pass=5**.
