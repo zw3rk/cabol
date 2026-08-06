@@ -29,6 +29,11 @@ val max_sum_residual_n : int
     residual is [to_sum_threshold_program] (fixed-N [PAdd]). *)
 val list_fold_unblock_note : string
 
+(** W13 / PASC-4: cost-formula note for the residual list-walk fold and
+    fixed-N PAdd sum (linear in N; [uncosted-ledger-era] until a real
+    Cardano era cost model is wired). *)
+val list_walk_cost_formula_note : string
+
 (** Fixed-length residual sum + threshold: multi-step [PAdd] then residual
     [PLte threshold ≤ sum]. Not host-fold + inject alone.
     Accepts when [threshold ≤ sum items]. N ≤ [max_sum_residual_n].

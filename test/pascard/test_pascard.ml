@@ -4468,6 +4468,162 @@ let test_list_fold_unblock_and_best_residual _ =
       assert_bool "BE-009 best residual unit"
         (Eval_reference.is_unit_success (eval_validator_of_program p))
 
+(** W13 / PASC-1: residual [when Claim(amount)] field-bind path.
+
+    Unlike the host-only [Host_codec.inject_from_constr_fields] path exercised
+    by [test_constr_field_bind_claim_amount_eval], this drives the **residual**
+    [residual_project_claim_amount_cps]: a Claim-payload Data blob
+    [Constr 0 [I amount]] is applied to the compiled validator and field 0
+    (amount) is projected **in CEK** via the BE-009 Data primop fragment
+    ([UnConstrData]→[SndPair]→[HeadList]→[UnIData]→[PLte]→[TIf]); the residual
+    accepts iff [amount ≤ 100]. Two payload blobs (amount 50 accept / 200
+    reject) give opposite outcomes — the anti-theater bar for field-dependent
+    CEK at the variant-payload rung. *)
+let test_residual_project_claim_amount_accept _ =
+  let claim_ok = Pascard.Host_codec.constr_int_payload ~tag:0 [ 50 ] in
+  let out, ev = Pascard.eval_residual_project_claim_amount claim_ok in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("project-claim-amount accept compile: " ^ diags)
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf
+       "project claim-amount accept (amount 50 ≤ 100) → unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+let test_residual_project_claim_amount_reject _ =
+  let claim_bad = Pascard.Host_codec.constr_int_payload ~tag:0 [ 200 ] in
+  let out, ev = Pascard.eval_residual_project_claim_amount claim_bad in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("project-claim-amount reject compile: " ^ diags)
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf
+       "project claim-amount reject (amount 200 > 100) → Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+(** W13 / PASC-2: residual multi-branch soundness.
+
+    A surface multi-branch [case] (Claim / Refund / otherwise) lowers to an
+    [If]-chain. The soundness bar: selecting different branches must run the
+    correct branch's [require] and produce the **opposite** outcome for the
+    same fixture. Here the Claim branch requires [amount ≤ 100] (accepts) and
+    the Refund branch requires [refund > 0] (rejects when 0), so the Claim
+    fixture accepts and the Refund fixture rejects — proving the lowered
+    multi-branch residual dispatches to the right branch, not a single folded
+    constant. This is the multi-path definite-assignment / residual
+    multi-branch soundness rung (both branches compile, both host- and
+    BE-009-evaluate to the branch-selected outcome). *)
+let test_residual_multi_branch_soundness _ =
+  let claim_src =
+    String.concat "\n"
+      [
+        "program Pay";
+        "params ctx";
+        "type Act variant Claim Refund";
+        "let tag = 0";
+        "let amount = 50";
+        "let refund = 0";
+        "case tag";
+        "when Claim";
+        "require-le amount 100";
+        "accept";
+        "when Refund";
+        "require-gt refund 0";
+        "accept";
+        "otherwise";
+        "reject other";
+        "end-case";
+        "";
+      ]
+  in
+  let refund_src =
+    String.concat "\n"
+      [
+        "program Pay";
+        "params ctx";
+        "type Act variant Claim Refund";
+        "let tag = 1";
+        "let amount = 50";
+        "let refund = 0";
+        "case tag";
+        "when Claim";
+        "require-le amount 100";
+        "accept";
+        "when Refund";
+        "require-gt refund 0";
+        "accept";
+        "otherwise";
+        "reject other";
+        "end-case";
+        "";
+      ]
+  in
+  (* Claim branch selected (tag 0): amount 50 ≤ 100 → accept on both paths. *)
+  (match Pascard.Parse.of_string claim_src with
+  | Error m -> assert_failure ("multi-branch claim parse: " ^ m)
+  | Ok p_claim ->
+      assert_bool "claim branch host accept"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p_claim));
+      assert_artifacts_ok ~label:"multi-branch claim compile"
+        (Pascard.compile_program p_claim);
+      let ev = eval_validator_of_program p_claim in
+      assert_bool
+        (Printf.sprintf "claim branch BE-009 unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev));
+  (* Refund branch selected (tag 1): require-gt refund 0 with refund 0 → reject
+     on both paths. Proves the lowered If-chain dispatched to Refund, not Claim. *)
+  match Pascard.Parse.of_string refund_src with
+  | Error m -> assert_failure ("multi-branch refund parse: " ^ m)
+  | Ok p_refund ->
+      assert_bool "refund branch host reject"
+        (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p_refund));
+      assert_artifacts_ok ~label:"multi-branch refund compile"
+        (Pascard.compile_program p_refund);
+      let ev = eval_validator_of_program p_refund in
+      assert_bool
+        (Printf.sprintf "refund branch BE-009 Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev)
+
+(** W13 / PASC-4: cost-formula note honesty + threshold treasury residual.
+
+    The residual bulk reductions ([to_sum_threshold_program] / [to_list_walk_sum_cps])
+    are fixed-N unrolls whose cost scales linearly in N. The cost-formula note
+    must (a) state the linear-in-N scaling, and (b) carry the honest
+    [uncosted-ledger-era] label until a real Cardano era cost model is wired.
+    Combined with the existing threshold-treasury residual, this is the W13
+    PASC-4 evidence rung: bounded bulk reduction + honest cost formula. *)
+let test_list_walk_cost_formula_note _ =
+  let note = Pascard.Bound_coll.list_walk_cost_formula_note in
+  assert_bool "cost note mentions linear scaling"
+    (contains_substr note "linear");
+  assert_bool "cost note mentions N bound"
+    (contains_substr note "max_sum_residual_n");
+  assert_bool "cost note honest about uncosted era"
+    (contains_substr note "uncosted-ledger-era");
+  (* Threshold-treasury residual still compiles + BE-009 accepts when met. *)
+  match Pascard.Bound_coll.make ~name:"signers" ~max_len:8 [ 1; 1; 1; 0; 1 ] with
+  | Error e -> assert_failure e
+  | Ok c ->
+      let p = Pascard.Bound_coll.to_threshold_program ~need:3 c in
+      assert_bool "treasury host accept"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+      assert_artifacts_ok ~label:"treasury residual cost-formula"
+        (Pascard.compile_program p);
+      assert_bool "treasury BE-009 unit"
+        (Eval_reference.is_unit_success (eval_validator_of_program p))
+
 (** PASC-5 W5: CLI --blueprint emits stub JSON. *)
 let test_cli_compile_blueprint _ =
   skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
@@ -4949,6 +5105,14 @@ let suite =
          >:: test_blueprint_json_alias;
          "PASC-4: residual list-walk sum HeadList"
          >:: test_list_walk_sum_residual_accept_reject;
+         "W13/PASC-1: residual Claim(amount) field-bind accept (amount 50)"
+         >:: test_residual_project_claim_amount_accept;
+         "W13/PASC-1: residual Claim(amount) field-bind reject (amount 200)"
+         >:: test_residual_project_claim_amount_reject;
+         "W13/PASC-2: residual multi-branch soundness (Claim accept / Refund reject)"
+         >:: test_residual_multi_branch_soundness;
+         "W13/PASC-4: list-walk cost-formula note + treasury residual"
+         >:: test_list_walk_cost_formula_note;
        ]
 
 let () = run_test_tt_main suite

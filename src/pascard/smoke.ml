@@ -2160,6 +2160,123 @@ let eval_residual_project_constr_field (datum : Cabol_uplc.Uplc_ast.data) :
   in
   (out, ev)
 
+(** W13 / PASC-1: residual [when Claim(amount)]-style Constr field bind.
+
+    This is the **residual** counterpart to the host-only
+    [Host_codec.inject_from_constr_fields] path used by the surface
+    [when Claim(amount)] test. Rather than projecting the field on the host and
+    injecting it as a [Let]-bound scalar, this residual takes a Claim-payload
+    [Data] blob of the shape [Constr 0 [I amount]] (the surface [when
+    Claim(amount)] binds field 0 of a Claim variant, tag 0) and projects field
+    0 (the amount integer) **in CEK** via the BE-009 Data primop fragment, then
+    accepts iff [amount ≤ max_amount] (default [100]).
+
+    The walk is the same shallowest field projection as the W10
+    [residual_project_constr_field_cps] deadline residual, but operating on a
+    single-field Claim payload:
+
+{v
+claim            = Constr 0 [ I amount ]   (program param, variant payload)
+PUnConstrData    → Pair(0, [I amount])
+PSndPair         → [I amount]              (the payload field list)
+PHeadList        → I amount                (field 0 = amount, as Data)
+PUnIData         → amount                  (Integer)
+PLte [amount; max_amount] → ok             (accept iff amount ≤ max_amount)
+TIf ok (halt unit) (error "claim-amount")
+v}
+
+    Uses only primops in the BE-009 CEK fragment
+    ([UnConstrData]/[SndPair]/[HeadList]/[UnIData]/[lessThanEqualsInteger]/
+    [ifThenElse]). Same compiled residual, two payload Data blobs
+    (amount 50 accept / amount 200 reject) → opposite outcomes (anti-theater
+    for field-dependent CEK at the variant-payload rung).
+
+    Honest scope: this proves the residual field-bind path (the field is
+    projected on-chain, not host-injected). It is a hand-written residual CPS
+    program — the full surface [when Claim(amount)] → residual lowering (where
+    arbitrary surface variant payload binds lower from the high-level AST
+    rather than a hand-written residual) is still partial. *)
+let residual_project_claim_amount_cps
+    ?(name = "PasCard-project-claim-amount")
+    ?(max_amount = 100) () : Cabol_cps.Cps_ast.program =
+  let open Cabol_cps in
+  let sp = Cps_builder.synthetic_span ~filename:name () in
+  (* The program parameter is the Claim-payload Data itself ([claim]). Each
+     continuation binds a distinct variable so each primop reads the variable
+     produced by the step immediately above. *)
+  let body =
+    (* claim → Pair(0, [I amount]) *)
+    Cps_builder.letcont sp "k_uc" [ "pair" ]
+      (* pair → [I amount] *)
+      (Cps_builder.letcont sp "k_snd" [ "fields" ]
+         (* field 0 = amount Data (I amount) *)
+         (Cps_builder.letcont sp "k_amt_data" [ "amt_data" ]
+            (* amount Data → Integer *)
+            (Cps_builder.letcont sp "k_amt_int" [ "amt_int" ]
+               (* accept iff amount ≤ max_amount *)
+               (Cps_builder.letcont sp "k_le" [ "ok" ]
+                  (Cps_builder.if_ sp
+                     (Cps_builder.var sp "ok")
+                     (Cps_builder.halt sp (Cps_builder.unit sp))
+                     (Cps_builder.error sp "claim-amount"))
+                  (Cps_builder.prim sp Cps_ast.PLte
+                     [
+                       Cps_builder.var sp "amt_int";
+                       Cps_builder.int sp max_amount;
+                     ]
+                     "k_le"))
+               (Cps_builder.prim sp Cps_ast.PUnIData
+                  [ Cps_builder.var sp "amt_data" ] "k_amt_int"))
+            (Cps_builder.prim sp Cps_ast.PHeadList
+               [ Cps_builder.var sp "fields" ] "k_amt_data"))
+         (Cps_builder.prim sp Cps_ast.PSndPair
+            [ Cps_builder.var sp "pair" ] "k_snd"))
+      (Cps_builder.prim sp Cps_ast.PUnConstrData
+         [ Cps_builder.var sp "claim" ] "k_uc")
+  in
+  Cps_builder.program ~name ~params:[ "claim" ] ~body ()
+
+let compile_residual_project_claim_amount ?config () :
+    Compile.compile_outcome =
+  let config =
+    Option.value config
+      ~default:
+        (let c = Backend_config.default () in
+         {
+           c with
+           language_id;
+           language_version;
+           emit_source_map = true;
+         })
+  in
+  let program = residual_project_claim_amount_cps () in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id;
+      language_version;
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
+(** Apply the W13 Claim-amount residual to a variant-payload [Data] blob
+    ([claim] is the program's sole argument). Returns the compile outcome plus
+    the CEK reference result. *)
+let eval_residual_project_claim_amount (claim : Cabol_uplc.Uplc_ast.data) :
+    Compile.compile_outcome * Eval_reference.t =
+  let out = compile_residual_project_claim_amount () in
+  let ev =
+    match out.artifacts with
+    | None ->
+        Eval_reference.Failure "compile residual_project_claim_amount failed"
+    | Some arts -> Eval_reference.evaluate_validator_with_data arts claim
+  in
+  (out, ev)
+
 (** W11 / PASC-5: ledger-era execution cost via [pluc --costs-stdout].
 
     Writes the program's UPLC text to a temp file and runs
