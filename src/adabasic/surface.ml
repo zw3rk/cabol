@@ -519,6 +519,18 @@ let parse_and_compile (src : string) : Compile.compile_outcome =
       }
   | Ok p -> compile_program p
 
+(** BE-009 observational eval of a parsed surface program.
+
+    Parses [src], compiles it, then runs [Eval_reference.evaluate_validator]
+    (one dummy [Unit] ScriptContext). A parse failure or empty program yields
+    [Failure]; otherwise the host-folded Accept lowers to a unit success and
+    a Reject lowers to a UPLC [Error] term evaluated as [Failure]. This is
+    the surface-level counterpart to [Basic_ir.evaluate_program]. *)
+let parse_and_eval (src : string) : Eval_reference.t =
+  match parse_program src with
+  | Error _ -> Eval_reference.Failure "AdaBasic surface parse failed before eval"
+  | Ok p -> evaluate_program p
+
 (** ABAS-2 teaching C01 from SC fixture flat params (host-fold, no TSelect).
 
     Binds [redeemer_tag], [deadline_posix_ms], [lovelace_have], [lovelace_need]
