@@ -1214,6 +1214,144 @@ let compile_table_sum_list_walk_residual ?config ~(name : string) ~(table : t)
   in
   Compile.compile_from_cps config input
 
+(** {1 W14 — residual scan-then-threshold list walk (scan rung, KARD-5)}
+
+    Distinct from the W6 list-walk bulk sum (which checks only the {b final}
+    sum against the threshold): this builder walks [amounts] left-to-right
+    maintaining a running {b prefix sum}, and accepts as soon as {b any
+    non-empty prefix sum} reaches [threshold] (scan-then-threshold / "first
+    cumulative hit"). The per-step prefix check is real residual UPLC — a
+    [PLte threshold prefix] at each step — and the walk short-circuits to
+    [halt unit] on the first prefix that hits; if no prefix hits, it walks
+    the whole list and rejects.
+
+    This is a genuinely different decision shape than W6: with negative
+    amounts a mid-list prefix can hit the threshold while the final sum falls
+    short — W6 (final-only) rejects, W14 (some-prefix) accepts. The residual
+    therefore proves a scan, not a host-precomputed bool: the on-chain
+    outcome is the runtime result of walking [amounts], never a host
+    [compile_decision] of a precomputed accept bool.
+
+    Same [List Data] build (via [build_int_list_data]) and the same N ≤
+    [max_bulk_residual_n] bound. The per-step [PAdd] (running prefix) +
+    per-step [PLte threshold prefix] under [TIf] is the W14 bar — the
+    scan-then-threshold rung. Full higher-rank ArrayCore scan kernels remain
+    OPEN (KARD-5). *)
+
+(** Build residual CPS: emit a fixed [List Data] of [IData] integers, walk it
+    with head/tail/unI, and at each step compute the running {b prefix sum}
+    ([PAdd acc i]) then check [PLte threshold prefix] (threshold ≤ prefix).
+    On the first prefix that satisfies the threshold, short-circuit to
+    [halt unit] (accept); otherwise continue the scan on the tail with the new
+    prefix as the accumulator. If the walk completes with no prefix hitting,
+    [TError reject_message].
+
+    Prefixes are the {b non-empty} prefix sums [s_k = a_0+…+a_{k-1}] for
+    [k ≥ 1]; the initial accumulator is [0] and is {b not} checked before the
+    first element. Empty [amounts] therefore has no non-empty prefix and
+    always rejects (zero walk steps, no per-step [PLte]). N ≤
+    [max_bulk_residual_n]. The walk is unrolled (no recursive letcont —
+    codegen forbids a free recursive continuation). *)
+let bulk_scan_sum_list_walk_residual_program ~(name : string) ~(amounts : int list)
+    ~(threshold : int) ~(reject_message : string) : Cps_ast.program =
+  let n = List.length amounts in
+  if n > max_bulk_residual_n then
+    invalid_arg
+      (Printf.sprintf
+         "Array_core.bulk_scan_sum_list_walk_residual_program: N=%d exceeds \
+          bound %d"
+         n max_bulk_residual_n);
+  let sp = span_for name in
+  let halt_ok = Cps_builder.halt sp (Cps_builder.unit sp) in
+  let fail = Cps_builder.error sp reject_message in
+  (* After [List Data] is bound to [lst_var], unroll N head/tail/unI/prefix/
+     check steps. Each step peels one IData element, unwraps it to [i], forms
+     the running prefix [prefix = acc + i] with [PAdd], and checks
+     [PLte threshold prefix] (threshold ≤ prefix): on hit, short-circuit to
+     [halt_ok]; on miss, continue the scan on the tail with [prefix] as the
+     new accumulator. *)
+  let rec walk (lst_var : string) (acc_var : string) (remain : int) :
+      Cps_ast.term =
+    if remain = 0 then fail
+    else
+      let k_head = fresh_name "k_sh" in
+      let k_tail = fresh_name "k_st" in
+      let k_uni = fresh_name "k_su" in
+      let k_prefix = fresh_name "k_sp" in
+      let k_reached = fresh_name "k_sr" in
+      let hd = fresh_name "shd" in
+      let tl = fresh_name "stl" in
+      let i = fresh_name "si" in
+      let prefix = fresh_name "sprefix" in
+      let reached = fresh_name "sreached" in
+      Cps_builder.letcont sp k_head [ hd ]
+        (Cps_builder.letcont sp k_tail [ tl ]
+           (Cps_builder.letcont sp k_uni [ i ]
+              (Cps_builder.letcont sp k_prefix [ prefix ]
+                 (Cps_builder.letcont sp k_reached [ reached ]
+                    (* On first prefix hit, short-circuit accept; else scan on. *)
+                    (Cps_builder.if_ sp (Cps_builder.var sp reached) halt_ok
+                       (walk tl prefix (remain - 1)))
+                    (* Per-step prefix threshold check: PLte threshold prefix. *)
+                    (Cps_builder.prim sp Cps_ast.PLte
+                       [ Cps_builder.int sp threshold;
+                         Cps_builder.var sp prefix ]
+                       k_reached))
+                 (* Running prefix sum: prefix = acc + i. *)
+                 (Cps_builder.prim sp Cps_ast.PAdd
+                    [ Cps_builder.var sp acc_var; Cps_builder.var sp i ]
+                    k_prefix))
+              (* Unwrap the head Data → integer. *)
+              (Cps_builder.prim sp Cps_ast.PUnIData
+                 [ Cps_builder.var sp hd ] k_uni))
+           (* Peel the tail. *)
+           (Cps_builder.prim sp Cps_ast.PTailList
+              [ Cps_builder.var sp lst_var ] k_tail))
+        (* Peel the head. *)
+        (Cps_builder.prim sp Cps_ast.PHeadList
+           [ Cps_builder.var sp lst_var ] k_head)
+  in
+  (* Build [List Data] via the shared [build_int_list_data] helper, then scan
+     it unrolled with the per-step prefix check. The initial accumulator is
+     the literal [0]; the first prefix is [0 + a_0 = a_0]. *)
+  let body =
+    build_int_list_data sp amounts (fun list_var ->
+        Cps_builder.let_ sp "sacc0" (Cps_builder.int sp 0)
+          (walk list_var "sacc0" n))
+  in
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+
+(** Compile a residual scan-then-threshold list-walk proof (W14 rung).
+
+    The residual walks [amounts] left-to-right, maintaining a running prefix
+    sum, and accepts iff {b some non-empty prefix sum} reaches [threshold]
+    (short-circuits on the first hit). Empty [amounts] always rejects. The
+    emitted UPLC contains the list builtins ([mkNilData]/[iData]/[mkCons]/
+    [headList]/[tailList]/[unIData]), a per-step [addInteger] (running
+    prefix), a per-step [lessThanEqualsInteger] (prefix threshold check),
+    and [ifThenElse]. Not a host [compile_decision] bool: the outcome is the
+    runtime result of walking [amounts] on chain. *)
+let compile_bulk_scan_sum_list_walk_residual ?config ~(name : string)
+    ~(amounts : int list) ~(threshold : int) ~(reject_message : string) () :
+    Compile.compile_outcome =
+  let config = Option.value config ~default:(default_config ()) in
+  let program =
+    bulk_scan_sum_list_walk_residual_program ~name ~amounts ~threshold
+      ~reject_message
+  in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "karda";
+      language_version = "0.0.0";
+      purpose = Some Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
 (** {1 KARD-3 — group-then-residual bulk sum (host group_by + residual)}
 
     Host may [group_by] rows and select one pool (by group key). The

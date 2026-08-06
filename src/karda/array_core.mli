@@ -386,6 +386,56 @@ val compile_table_sum_list_walk_residual :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** {1 W14 — residual scan-then-threshold list walk (scan rung, KARD-5)}
+
+    Distinct from the W6 list-walk bulk sum (which checks only the {b final}
+    sum against [threshold]): this builder walks [amounts] left-to-right
+    maintaining a running {b prefix sum}, and accepts as soon as {b some
+    non-empty prefix sum} reaches [threshold] (scan-then-threshold / "first
+    cumulative hit"). The per-step prefix check is real residual UPLC, and
+    the walk short-circuits to [halt unit] on the first prefix that hits; if
+    no prefix hits, it walks the whole list and rejects.
+
+    Genuinely different from W6 (final-only): with negative amounts a
+    mid-list prefix can hit while the final sum falls short. Same [List Data]
+    build and N ≤ [max_bulk_residual_n] bound. Full higher-rank ArrayCore
+    scan kernels remain OPEN (KARD-5). *)
+
+(** Build a W14 scan-then-threshold residual CPS program: emit a real
+    [List Data] of [IData] integers, walk it unrolled head/tail/unI, maintain
+    a running prefix sum ([PAdd acc i] each step), and accept iff some
+    {b non-empty} prefix sum [s_k = a_0+…+a_{k-1}] satisfies
+    [threshold ≤ s_k] (short-circuits on the first hit via [TIf]). Empty
+    [amounts] has no non-empty prefix and always rejects.
+
+    [name] is the program name; [threshold] is the lower bound a prefix sum
+    must reach; [reject_message] is the [TError] text when no prefix hits.
+    Raises [invalid_arg] when N > [max_bulk_residual_n] (same bound family
+    as the other bulk residuals). *)
+val bulk_scan_sum_list_walk_residual_program :
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  Cabol_cps.Cps_ast.program
+
+(** Compile a W14 scan-then-threshold list-walk proof. Host may prepare flat
+    [amounts] (N ≤ [max_bulk_residual_n]); the residual UPLC walks them
+    on-chain, maintaining a running prefix sum, and accepts iff some
+    non-empty prefix reaches [threshold]. Not a host [compile_decision] of a
+    precomputed accept bool — the outcome is the runtime result of the walk.
+    Same builtins as the W6 list-walk residual ([mkNilData]/[iData]/
+    [mkCons]/[headList]/[tailList]/[unIData]) plus a per-step [addInteger]
+    (running prefix) and a per-step [lessThanEqualsInteger] (prefix check). *)
+val compile_bulk_scan_sum_list_walk_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** {1 KARD-3 — group-then-residual bulk sum}
 
     Host [group_by] selects a pool by key; that pool's amounts feed the
