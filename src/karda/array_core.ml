@@ -201,6 +201,109 @@ let compile_obligation_decision ?config ~(name : string) ~(bag : Value.t)
   let accept = obligation_covered ~bag ~required in
   compile_decision ?config ~name ~accept ~reject_message ()
 
+(** {1 Non-host bulk residual — multi-step integer reduction (KARD-2)}
+
+    Host may prepare a bounded integer list (N ≤ 8). The emitted CPS does
+    residual [PAdd] chaining (identity-cont idiom) then residual [PLte]
+    of [threshold ≤ sum]; accept/reject is [TIf] on that residual bool.
+    This is deliberately stronger than [compile_decision] after a host fold. *)
+
+open Cabol_cps
+
+let fresh_name =
+  let c = ref 0 in
+  fun prefix ->
+    incr c;
+    Printf.sprintf "%s_%d" prefix !c
+
+(** Host prep only: extract each row's lovelace as [int] (fixtures stay small). *)
+let lovelace_amounts (tbl : t) : int list = List.map row_lovelace_int tbl
+
+(** Bound for residual bulk lists (full unbounded UPLC fold still open). *)
+let max_bulk_residual_n = 8
+
+(** Build residual CPS: multi-step [PAdd] over [amounts], then
+    [PLte threshold sum] → halt unit / [TError].
+
+    [PLte t s] means [t ≤ s] i.e. sum reaches the threshold. Empty list
+    sums to 0 (no [PAdd]). Singleton skips [PAdd] and residual-compares. *)
+let bulk_sum_residual_program ~(name : string) ~(amounts : int list)
+    ~(threshold : int) ~(reject_message : string) : Cps_ast.program =
+  let n = List.length amounts in
+  if n > max_bulk_residual_n then
+    invalid_arg
+      (Printf.sprintf
+         "Array_core.bulk_sum_residual_program: N=%d exceeds bound %d" n
+         max_bulk_residual_n);
+  let sp = span_for name in
+  let halt_ok = Cps_builder.halt sp (Cps_builder.unit sp) in
+  let fail = Cps_builder.error sp reject_message in
+  (* Residual [PLte threshold sum_term] under identity-cont, then TIf. *)
+  let compare_sum (sum_term : Cps_ast.term) : Cps_ast.term =
+    let k = fresh_name "k_le" in
+    let r = fresh_name "r_le" in
+    Cps_builder.letcont sp k [ r ]
+      (Cps_builder.if_ sp (Cps_builder.var sp r) halt_ok fail)
+      (Cps_builder.prim sp Cps_ast.PLte
+         [ Cps_builder.int sp threshold; sum_term ]
+         k)
+  in
+  (* Left-associated residual sum via chained identity-cont [PAdd]. *)
+  let rec add_chain (acc : Cps_ast.term) (rest : int list) : Cps_ast.term =
+    match rest with
+    | [] -> compare_sum acc
+    | n :: ns ->
+        let k = fresh_name "k_add" in
+        let r = fresh_name "r_add" in
+        Cps_builder.letcont sp k [ r ]
+          (add_chain (Cps_builder.var sp r) ns)
+          (Cps_builder.prim sp Cps_ast.PAdd
+             [ acc; Cps_builder.int sp n ]
+             k)
+  in
+  let body =
+    match amounts with
+    | [] -> compare_sum (Cps_builder.int sp 0)
+    | n0 :: rest -> add_chain (Cps_builder.int sp n0) rest
+  in
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+
+(** Compile residual bulk-sum threshold proof (not host-fold + bool). *)
+let compile_bulk_sum_residual ?config ~(name : string) ~(amounts : int list)
+    ~(threshold : int) ~(reject_message : string) () : Compile.compile_outcome =
+  let config = Option.value config ~default:(default_config ()) in
+  let program =
+    bulk_sum_residual_program ~name ~amounts ~threshold ~reject_message
+  in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "karda";
+      language_version = "0.0.0";
+      purpose = Some Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
+(** {1 Pretty / surface seed (KARD-0)} *)
+
+(** One-line pretty for a row (key + lovelace). *)
+let string_of_row (r : row) : string =
+  Printf.sprintf "%s:%d" r.key (row_lovelace_int r)
+
+(** Stable table pretty: rows joined by ["; "], empty → ["(empty)"]. *)
+let string_of_table (tbl : t) : string =
+  match tbl with
+  | [] -> "(empty)"
+  | _ -> String.concat "; " (List.map string_of_row tbl)
+
+(** Decision label pretty (accept/reject residual tag). *)
+let string_of_decision ~(name : string) ~(accept : bool) : string =
+  Printf.sprintf "%s → %s" name (if accept then "ACCEPT" else "REJECT")
+
 (** {1 Fixtures} *)
 
 (** Two input rows: 2 ADA + 1 ADA (total 3 ADA). *)

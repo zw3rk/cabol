@@ -100,6 +100,40 @@ val compile_obligation_decision :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** {1 Non-host bulk residual — multi-step integer reduction (KARD-2)}
+
+    Host may prepare [amounts] (N ≤ [max_bulk_residual_n]); residual CPS
+    chains [PAdd] then [PLte threshold sum] under [TIf]. Not host-fold +
+    [compile_decision]. *)
+
+val max_bulk_residual_n : int
+
+val lovelace_amounts : t -> int list
+
+val bulk_sum_residual_program :
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  Cabol_cps.Cps_ast.program
+
+val compile_bulk_sum_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** {1 Pretty / surface seed (KARD-0)} *)
+
+val string_of_row : row -> string
+
+val string_of_table : t -> string
+
+val string_of_decision : name:string -> accept:bool -> string
+
 (** {1 Fixtures} *)
 
 val fixture_inputs : unit -> t
