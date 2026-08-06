@@ -1164,6 +1164,65 @@ let test_residual_sum_threshold_two_bags _ =
            (Eval_reference.string_of_outcome ev))
         (Eval_reference.is_failure ev))
 
+(** CLOG-3/W6 — BAG multiplicity survives into the on-chain fold.
+
+    The same ground tuples, asserted under BAG semantics
+    ([assert_bag_fact], duplicates kept) vs SET semantics ([assert_fact],
+    duplicates collapsed), project to DIFFERENT amount lists and therefore
+    to a DIFFERENT on-chain fold outcome. This is the residual statement of
+    the host-side bag/set distinction (dossier §8.2): multiset cardinality
+    is not lost at the [amounts_of_column] boundary. Anti-theater: only the
+    insertion semantics vary; the fixture content is identical. *)
+let test_residual_sum_threshold_bag_multiplicity _ =
+  (* Three identical obligation(alice,10) tuples. *)
+  let mk () = { Relcore.pred = "obligation"; args = [ Relcore.TStr "alice"; Relcore.TInt 10 ] } in
+  (* SET: assert_fact collapses the three 10s into ONE → amounts [10], sum 10. *)
+  let set_base =
+    Relcore.empty_base
+    |> fun b -> Relcore.assert_fact b (mk ())
+    |> fun b -> Relcore.assert_fact b (mk ())
+    |> fun b -> Relcore.assert_fact b (mk ())
+  in
+  (* BAG: assert_bag_fact keeps all three → amounts [10;10;10], sum 30. *)
+  let bag_base =
+    Relcore.empty_base
+    |> fun b -> Relcore.assert_bag_fact b (mk ())
+    |> fun b -> Relcore.assert_bag_fact b (mk ())
+    |> fun b -> Relcore.assert_bag_fact b (mk ())
+  in
+  (* Host-side projection agrees with the bag/set semantics. *)
+  assert_equal ~msg:"SET amounts = [10]" [ 10 ]
+    (Relcore.amounts_of_column set_base "obligation" ~col:1);
+  assert_equal ~msg:"BAG amounts = [10;10;10]" [ 10; 10; 10 ]
+    (Relcore.amounts_of_column bag_base "obligation" ~col:1);
+  (* Threshold 25: SET sum 10 < 25 (reject), BAG sum 30 ≥ 25 (accept).
+     Same residual shape, same threshold — different outcome driven only
+     by multiset multiplicity surviving the projection. *)
+  let out_set =
+    Relcore.compile_residual_sum_threshold ~name:"CardaLog-residual-bagmult-set"
+      set_base ~pred:"obligation" ~col:1 ~threshold:25 ()
+  in
+  let out_bag =
+    Relcore.compile_residual_sum_threshold ~name:"CardaLog-residual-bagmult-bag"
+      bag_base ~pred:"obligation" ~col:1 ~threshold:25 ()
+  in
+  (match out_set.artifacts with
+  | None -> assert_failure "residual bagmult-set artifacts None"
+  | Some a ->
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "residual bagmult SET (sum 10 < 25) Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev));
+  (match out_bag.artifacts with
+  | None -> assert_failure "residual bagmult-bag artifacts None"
+  | Some a ->
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "residual bagmult BAG (sum 30 ≥ 25) unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
+
 (** W6 — empty relation sums to 0 in residual UPLC (no [PAdd], threshold
     check still runs on-chain). Threshold 0 accepts, threshold 1 rejects. *)
 let test_residual_sum_threshold_empty _ =
@@ -3174,6 +3233,8 @@ let suite =
          >:: test_residual_sum_threshold_policy;
          "W6 residual sum-threshold two bags (anti-theater)"
          >:: test_residual_sum_threshold_two_bags;
+         "CLOG-3 residual bag-multiplicity vs SET dedup (on-chain fold)"
+         >:: test_residual_sum_threshold_bag_multiplicity;
          "W6 residual sum-threshold empty relation (0 in UPLC)"
          >:: test_residual_sum_threshold_empty;
          "W6 amounts_of_column host projection" >:: test_amounts_of_column;
