@@ -11,6 +11,10 @@ lane; that subagent **dispatches GLM** via `glm-dispatch.sh`, **waits**,
 **reviews** (`glm-review-prep.sh` + `make test-<lane>`), then reports.
 Do not skip review. Slash: `/glm-lane`.
 
+**Full four-language completion goal:**
+`lode/language-family/GOAL-FOUR-LANGUAGES-COMPLETE.md` + living
+`FOUR-COMPLETE-STATUS.md` (closes MVP NR-*; all dossier WPs done).
+
 | Role | Cwd | Owns |
 |------|-----|------|
 | **Controller** (this agent in `…/cabol`) | main repo | Substrate (`src/kernel`, `src/backend`, harness), gates (Class A, S-036, BE-009 evidence), merges, `LANGUAGE-READINESS.md`, WORK ORDERs |
