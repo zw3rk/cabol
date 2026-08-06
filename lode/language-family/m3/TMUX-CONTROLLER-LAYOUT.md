@@ -1,6 +1,6 @@
 # Durable goal: 5-pane tmux controller + four FE zcode TUIs
 
-**Status:** Goal recorded; **not ready to run full layout yet**.  
+**Status:** Goal recorded. **Gate 2 done** (wire-kernel). **Gate 3 started** (PasCard smoke). Full 5-pane still blocked on Gates 4–5 + PasCard smoke “boring”.  
 **Authority:** `PROGRAMME-PLAN.md` §M3; substrate after M1+M2a.  
 **Last updated:** 2026-08-06  
 
@@ -76,3 +76,13 @@ Exact scripts: add under `lode/language-family/m3/scripts/` when Gate 3 lands.
 - `lode/language-family/m2/GLM-QUEUE.md` — job queue  
 - `lode/language-family/m2/FE-HOWTO-compile_from_cps.md`  
 - `lode/language-family/m2/glm-wave3/WIRE-KERNEL-PLAN.md` — Wave 4 input  
+
+## Gate checklist (live)
+
+| Gate | Status |
+|------|--------|
+| 1 Shared rails | partial (briefs/ACL in this doc) |
+| 2 Wire kernel → backend | **done** (`2f567141`, typed purpose) |
+| 3 PasCard vertical smoke | **started** (`make test-pascard`, 2 tests) |
+| 4 Package isolation for A/C/D | not started |
+| 5 Role policy in controller | documented; not operational |

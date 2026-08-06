@@ -66,8 +66,8 @@ Grok merges review findings into `glm-wave1/FINDINGS.md`, applies safe fixes, ru
 
 | ID | Status |
 |----|--------|
-| W4-purpose_of_string | in progress |
-| W4-wire backend | in progress |
-| W4-pascard package | in progress |
-| W4-FE-HOWTO | in progress |
-| W4-review wire | in progress |
+| W4-purpose_of_string | **done** |
+| W4-wire backend | **done** |
+| W4-pascard package | **done** |
+| W4-FE-HOWTO | **done** |
+| W4-review wire | **done** |

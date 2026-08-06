@@ -1,0 +1,17 @@
+Committed as `d87ac9e4`. Stopping here.
+
+## Summary
+
+Wrote the adversarial review of the *intended* Wave 4 wire (typed `purpose`, `cabol.kernel` dep) to `lode/language-family/m3/glm-wave4/REVIEW-wire-kernel.md`. Five findings, against what the plan claims vs. what HEAD actually has:
+
+1. **The plan is stale — Step 0 is already done.** `WIRE-KERNEL-PLAN.md` and `D13.log` call `purpose_of_string` a missing blocker prerequisite. It exists (`script_context.ml:44`), is in the `.mli` (`:87`), **and is tested** (`test/kernel/test_kernel.ml:530`, incl. case-insensitivity and the CIP-57 short-form → `None` guards). Re-adding it would be a duplicate-definition error. Strike Step 0.
+
+2. **The real hazard the plan never mentions: two parallel purpose ADTs with swapped variant order.** `Ast.script_purpose` (common) has **Certifying at position 2, Rewarding at 3**; `Script_context.purpose` (kernel) has **Rewarding at 2, Certifying at 3**. Unrelated types → no compiler help. No bridge function exists anywhere. Most dangerous for the blaster/theorem path (ordinal-heavy), though that path doesn't touch `Backend_input.t` yet — it bites on the *follow-on* slice. Recommend one name-mapped bridge + six-purpose unit test.
+
+3. **CIP-57 alias trap** (`"spend"`/`"mint"` vs `"Spending"`/`"Minting"`) is correctly guarded by `purpose_of_string` returning `None` for short forms — and that's tested. Residual gap: no specified diagnostic for when a string source hits that `None`.
+
+4. **Call-site inventory — Step 3 is vacuous.** Every `Backend_input.t` literal is `purpose = None` (`cabol.ml:313`, `batch_compile.ml:110`, `lsp/compile_helper.ml:794`, `test_backend.ml:33`). There are **no** `Some "spending"` literals to migrate. Minimal wire = 3 files: `dune`, `backend_input.mli`, `backend_input.ml:25`.
+
+5. **Test gaps:** no test ever passes `~purpose:(Some _)`; no cross-type ADT-agreement test; no link-smoke test for the new `cabol.kernel` dep. Recommend one `compile_from_cps` call with `Some Script_context.Spending`.
+
+Net: the wire itself is sound and tiny; most risk lives in follow-on slices the plan runs together with it. Separate them and the first PR is safe.
