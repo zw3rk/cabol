@@ -779,6 +779,48 @@ let compile_safe ?config ~(name : string) ~(who : string) () :
   compile_policy_with_witness ?config ~name base [ rule_safe ]
     ~goal_pred:"safe" ~goal_args:[ TStr who ]
 
+(** CLOG-4 second stratified NAF policy — distinct from [safe/1].
+
+    [eligible(Who) :- member(Who), not banned(Who).]
+
+    A SECOND NAF rule proving the substrate generalizes beyond one fixture:
+    distinct predicate names, the same trivial stratification. [banned] is
+    extensional only (never an intensional head), so negation ranges over
+    finite facts; [Who] is bound by [member] before the negated [banned]
+    literal consumes it, so the negated check is a single closed-world
+    membership test. The UPLC residual stays a plain accept/reject program. *)
+let rule_eligible : rule =
+  {
+    name = "eligible";
+    head = "eligible";
+    head_args = [ PVar "w" ];
+    body =
+      [
+        pos "member" [ PVar "w" ];
+        neg "banned" [ PVar "w" ];
+      ];
+    det = SemiDet;
+  }
+
+(** Fact base: alice and bob are members; only bob is banned.
+    → [eligible(alice)] derives; [eligible(bob)] does not. *)
+let fixture_members () : fact_base =
+  empty_base
+  |> fun b -> assert_fact b { pred = "member"; args = [ TStr "alice" ] }
+  |> fun b -> assert_fact b { pred = "member"; args = [ TStr "bob" ] }
+  |> fun b -> assert_fact b { pred = "banned"; args = [ TStr "bob" ] }
+
+(** Compile the CLOG-4 NAF policy for [eligible(Who)].
+
+    Host saturates [rule_eligible] over [fixture_members], then lowers the
+    membership decision via [compile_policy_with_witness]. Mirrors
+    [compile_safe] on a distinct fixture/predicate set. *)
+let compile_eligible ?config ~(name : string) ~(who : string) () :
+    Compile.compile_outcome =
+  let base = fixture_members () in
+  compile_policy_with_witness ?config ~name base [ rule_eligible ]
+    ~goal_pred:"eligible" ~goal_args:[ TStr who ]
+
 (** {1 CLOG-5 — bounded transitive closure on a finite graph}
 
     The ONE intentionally recursive form CardaLog permits: BFS over a
@@ -964,12 +1006,41 @@ let compile_delegation_reach ?config ~(name : string) ~(max_depth : int)
 (** {1 CLOG-6 seed — planner string over a rule set}
 
     A stable, non-empty planner string describing a rule set for tooling:
-    head name, head arity, body goal count, determinism, and the body goal
+    head name, head arity, body goal count, determinism, the body goal
     predicates in left-to-right (join) order with a [not_] marker for
-    negated literals. This is NOT a cost model — it is a deterministic
-    surface a planner/LSP seed can read to know the shape and join order
-    of a policy without re-deriving it. Mirrors [explain_goal] (which
-    describes one goal's decision tree); this describes the whole plan. *)
+    negated literals, the rule [name] field, and a per-rule mode-check
+    marker ([mode=ok] / [mode=err:<code>] / [mode=reject]). This is NOT a
+    cost model — it is a deterministic surface a planner/LSP seed can read
+    to know the shape and join order of a policy without re-deriving it,
+    and whether each rule passes [check_mode]. Mirrors [explain_goal]
+    (which describes one goal's decision tree); this describes the whole
+    plan.
+
+    [mode_marker] is the short, stable per-rule mode-check marker used by
+    [explain_plan]. [check_mode] emits stable [CLOG-EXXXX] error codes;
+    this surfaces the code (not the whole message) so a plan line stays
+    short while still distinguishing ok from fail. Falls back to a generic
+    [reject] marker when no code token is found. *)
+let mode_marker (r : rule) : string =
+  match check_mode r with
+  | Ok () -> "mode=ok"
+  | Error msg ->
+    let prefix = "CLOG-E" in
+    let plen = String.length prefix in
+    let len = String.length msg in
+    let rec find i =
+      if i + plen > len then None
+      else if String.sub msg i plen = prefix then begin
+        let j = ref (i + plen) in
+        while !j < len && msg.[!j] >= '0' && msg.[!j] <= '9' do incr j done;
+        Some (String.sub msg i (!j - i))
+      end
+      else find (i + 1)
+    in
+    match find 0 with
+    | Some code -> "mode=err:" ^ code
+    | None -> "mode=reject"
+
 let explain_plan (rules : rule list) : string =
   let goal_shape (g : goal) =
     Printf.sprintf "%s%s/%d" (if g.g_neg then "not_" else "") g.g_pred
@@ -984,10 +1055,10 @@ let explain_plan (rules : rule list) : string =
         let goals =
           String.concat "," (List.map goal_shape r.body)
         in
-        Printf.sprintf "plan: rule[%d] %s/%d body=%d det=%s goals=[%s]" i
-          r.head (List.length r.head_args) (List.length r.body)
+        Printf.sprintf "plan: rule[%d] %s/%d body=%d det=%s goals=[%s] name=%s %s"
+          i r.head (List.length r.head_args) (List.length r.body)
           (match r.det with Det -> "det" | SemiDet -> "semidet")
-          goals)
+          goals r.name (mode_marker r))
       rules
   in
   String.concat "\n" (header :: lines)

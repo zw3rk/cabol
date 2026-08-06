@@ -76,3 +76,33 @@ garbage).
   silent-skip alternative is ever wanted for partial schemas.
 - **Determinism.** `explain_plan` and `explain_goal` produce stable
   strings; confirm output ordering is fully determined for tooling use.
+
+## 5. Shipped test-name anchors (CLOG-7)
+
+The OUnit case labels in `test/cardalog/test_cardalog.ml` (the strings in
+the `suite` list) that back the claims above. An external reader can grep
+these verbatim:
+
+- **CLOG-4 — stratified NAF over finite facts:**
+  - `"CLOG-4 not_holds closed-world NAF"` — host `not_holds` membership.
+  - `"CLOG-4 safe(Who) NAF derive + witness"` — `safe/1` host derivation.
+  - `"CLOG-4 safe policy compile + Eval_reference"` — `safe` residual
+    accept/reject via `Eval_reference`.
+  - `"CLOG-4 eligible policy compile + Eval_reference (second NAF)"` —
+    the second distinct NAF policy (`eligible/1`) residual.
+- **CLOG-5 — bounded transitive closure:**
+  - `"CLOG-5 bounded_reachability (depth + status)"`,
+    `"CLOG-5 bounded_reachability HitBound honest"`,
+    `"CLOG-5 bounded_closure materializes reachable/2"`,
+    `"CLOG-5 bounded_closure HitBound honest"`,
+    `"CLOG-5 bounded_reachability cycle (no hang)"`,
+    `"CLOG-5 delegation-reach policy compile + Eval_reference"`.
+- **CLOG-6 — planner string:**
+  - `"CLOG-6 explain_plan planner string"` — name + mode-check markers.
+- **CLOG-3 — aggregates:** `"CLOG-3 count_atoms (SET cardinality)"`,
+  `"CLOG-3 sum_int_column (finite sum)"`,
+  `"CLOG-3 aggregate sum-threshold policy (accept + reject)"`,
+  `"CLOG-3 aggregate count-threshold policy (accept + reject)"`.
+- **Witness trust (cross-cutting):**
+  - `"CLOG-2 witness recheck hardening (label ≠ trust)"` — adversarial
+    re-derivation cases (stale base, wrong args/predicate, tampering).
