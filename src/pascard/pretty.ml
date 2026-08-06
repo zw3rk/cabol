@@ -58,8 +58,17 @@ let pp_schema (s : schema_decl option) : string =
       Printf.sprintf "schema %s %d %s\n" sch.schema_name sch.schema_version
         fields
 
+let pp_types (ts : type_decl list) : string =
+  String.concat ""
+    (List.map
+       (function
+         | Enum { name; tags } ->
+             Printf.sprintf "type %s enum %s\n" name
+               (String.concat " " tags))
+       ts)
+
 let of_program (p : program) : string =
   let params = String.concat " " p.params in
-  Printf.sprintf "program %s\nparams %s\n%s%s%s%s\n"
-    p.name params (pp_purpose p.purpose) (pp_redeemer p.redeemer)
+  Printf.sprintf "program %s\nparams %s\n%s%s%s%s%s\n" p.name params
+    (pp_purpose p.purpose) (pp_redeemer p.redeemer) (pp_types p.types)
     (pp_schema p.schema) (pp_stmt p.body)

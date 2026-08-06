@@ -37,6 +37,9 @@ type schema_decl = {
   fields : (string * string) list;
 }
 
+(** Surface type declaration (PASC-1): enums for nominal schema field types. *)
+type type_decl = Enum of { name : string; tags : string list }
+
 type program = {
   name : string;
   params : string list;
@@ -51,4 +54,6 @@ type program = {
       (** Optional host redeemer tag (fixture metadata). [None] at parse
           unless [redeemer …] header. Not lowered into CPS. *)
   schema : schema_decl option;
+  types : type_decl list;
+      (** [type Name enum Tag…] headers (PASC-1). Order preserved. *)
 }

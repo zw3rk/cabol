@@ -9,6 +9,21 @@ open Cabol_backend
 let language_id = "pascard"
 let language_version = "0.0.0"
 
+(** Surface schema → kernel [Schema.t] (field order preserved). *)
+let schema_to_kernel (s : Ast.schema_decl) : Cabol_kernel.Schema.t =
+  Cabol_kernel.Schema.make ~name:s.schema_name ~version:s.schema_version
+    ~fields:
+      (List.map
+         (fun (name, typ) -> { Cabol_kernel.Schema.name; typ })
+         s.fields)
+
+let schema_fingerprint (p : Ast.program) : string option =
+  match p.schema with
+  | None -> None
+  | Some s ->
+      Some
+        (Cabol_kernel.Schema.content_fingerprint (schema_to_kernel s))
+
 (** Minimal always-accept CPS via [Cps_builder] (safe under [No_fields]). *)
 let smoke_program () : Cabol_cps.Cps_ast.program =
   Cps_builder.c00_accept ~name:"PasCard-smoke" ()
@@ -91,6 +106,7 @@ let require_redeemer_tag_ast ?(name = "PasCard-redeemer-req")
      spending_view = None;
      redeemer = Some (Ast.Int tag);
      schema = None;
+    types = [];
    }
     : Ast.program)
 
@@ -110,6 +126,7 @@ let require_own_ref_index_ast ?(name = "PasCard-own-ref")
       spending_view = None;
       redeemer = None;
       schema = None;
+    types = [];
     }
   in
   with_spending_view_index ~tx_id ~index prog
@@ -152,6 +169,7 @@ let always_accept_ast ?(name = "PasCard-accept") ?(params = [ "ctx" ])
     spending_view = None;
     redeemer = None;
     schema = None;
+    types = [];
   }
 
 let always_reject_ast ?(name = "PasCard-reject") ?(params = [ "ctx" ])
@@ -164,6 +182,7 @@ let always_reject_ast ?(name = "PasCard-reject") ?(params = [ "ctx" ])
     spending_view = None;
     redeemer = None;
     schema = None;
+    types = [];
   }
 
 let if_true_accept_ast ?(name = "PasCard-if-true") ?(params = [ "ctx" ])
@@ -176,6 +195,7 @@ let if_true_accept_ast ?(name = "PasCard-if-true") ?(params = [ "ctx" ])
     spending_view = None;
     redeemer = None;
     schema = None;
+    types = [];
   }
 
 let require_true_then_accept ?(name = "PasCard-require-true")
@@ -189,6 +209,7 @@ let require_true_then_accept ?(name = "PasCard-require-true")
     spending_view = None;
     redeemer = None;
     schema = None;
+    types = [];
   }
 
 let require_false_rejects ?(name = "PasCard-require-false")
@@ -202,6 +223,7 @@ let require_false_rejects ?(name = "PasCard-require-false")
     spending_view = None;
     redeemer = None;
     schema = None;
+    types = [];
   }
 
 let lovelace_leq_ok ?(name = "PasCard-lovelace-ok") ?(params = [ "ctx" ])
@@ -218,6 +240,7 @@ let lovelace_leq_ok ?(name = "PasCard-lovelace-ok") ?(params = [ "ctx" ])
     spending_view = None;
     redeemer = None;
     schema = None;
+    types = [];
   }
 
 let lovelace_leq_fail ?(name = "PasCard-lovelace-fail") ?(params = [ "ctx" ])
@@ -233,6 +256,7 @@ let lovelace_leq_fail ?(name = "PasCard-lovelace-fail") ?(params = [ "ctx" ])
     spending_view = None;
     redeemer = None;
     schema = None;
+    types = [];
   }
 
 let require_eq_ok ?(name = "PasCard-require-eq-ok") ?(params = [ "ctx" ])
@@ -248,6 +272,7 @@ let require_eq_ok ?(name = "PasCard-require-eq-ok") ?(params = [ "ctx" ])
     spending_view = None;
     redeemer = None;
     schema = None;
+    types = [];
   }
 
 let require_eq_fail ?(name = "PasCard-require-eq-fail") ?(params = [ "ctx" ])
@@ -263,6 +288,7 @@ let require_eq_fail ?(name = "PasCard-require-eq-fail") ?(params = [ "ctx" ])
     spending_view = None;
     redeemer = None;
     schema = None;
+    types = [];
   }
 
 let require_lt_ok ?(name = "PasCard-require-lt-ok") ?(params = [ "ctx" ])
@@ -278,6 +304,7 @@ let require_lt_ok ?(name = "PasCard-require-lt-ok") ?(params = [ "ctx" ])
     spending_view = None;
     redeemer = None;
     schema = None;
+    types = [];
   }
 
 (** Multi-asset: need 2 of policyA/tok + 5 lovelace; have 3 of same + 10. *)
@@ -301,6 +328,7 @@ let value_leq_ok ?(name = "PasCard-value-leq-ok") ?(params = [ "ctx" ])
     spending_view = None;
     redeemer = None;
     schema = None;
+    types = [];
   }
 
 (** Multi-asset fail: need more of the token than have. *)
@@ -324,6 +352,7 @@ let value_leq_fail ?(name = "PasCard-value-leq-fail") ?(params = [ "ctx" ])
     spending_view = None;
     redeemer = None;
     schema = None;
+    types = [];
   }
 
 (** C01 step 4: mention program param [ctx] via opaque [Var] under [Let]
@@ -338,6 +367,7 @@ let param_ctx_mentioned_ast ?(name = "PasCard-param-ctx")
     spending_view = None;
     redeemer = None;
     schema = None;
+    types = [];
   }
 
 (** Effective purpose stamp for [Backend_input].
@@ -431,6 +461,7 @@ let require_eq_var_ok ?(name = "PasCard-require-eq-var-ok")
     spending_view = None;
     redeemer = None;
     schema = None;
+    types = [];
   }
 
 (** C01-shaped vesting/refund showcase.
@@ -466,6 +497,7 @@ let vesting_refund_ast ?(name = "PasCard-vesting-refund")
     spending_view = None;
     redeemer = Some Ast.Unit;
     schema = None;
+    types = [];
   }
 
 (** C06-shaped minting policy showcase (non-Spending purpose).
@@ -496,6 +528,7 @@ let minting_policy_c06_ast ?(name = "PasCard-minting-c06")
     spending_view = None;
     redeemer = Some Ast.Unit;
     schema = None;
+    types = [];
   }
 
 (** C02-shaped multi-sig threshold with **residual** comparison.
@@ -522,6 +555,7 @@ let multi_sig_threshold_c02_ast ?(name = "PasCard-msig-c02")
     spending_view = None;
     redeemer = None;
     schema = None;
+    types = [];
   }
 
 (** C03-shaped schema + purpose lock (host fingerprint + residual purpose tag).
@@ -567,6 +601,13 @@ let schema_purpose_lock_c03_ast ?(name = "PasCard-schema-c03")
                     "purpose not Spending" ),
                 Ast.Accept ) ) )
   in
+  let surface_schema : Ast.schema_decl =
+    {
+      schema_name = "VestingDatum";
+      schema_version = 1;
+      fields = [ ("beneficiary", "PubKeyHash"); ("deadline", "PosixTime") ];
+    }
+  in
   {
     name;
     params;
@@ -574,7 +615,8 @@ let schema_purpose_lock_c03_ast ?(name = "PasCard-schema-c03")
     purpose = Some Script_context.Spending;
     spending_view = None;
     redeemer = None;
-    schema = None;
+    schema = Some surface_schema;
+    types = [];
   }
 
 (** The [Backend_input.t] that [compile_program] feeds to
@@ -639,6 +681,7 @@ let c01_from_sc_fixture (fx : Cabol_kernel.Sc_fixture.t) : Ast.program =
       spending_view = None;
       redeemer = None;
       schema = None;
+    types = [];
     }
   in
   with_sc_fixture fx base

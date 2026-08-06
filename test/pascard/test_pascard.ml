@@ -211,6 +211,7 @@ let test_lower_seq_if_left_errors _ =
       spending_view = None;
       redeemer = None;
       schema = None;
+    types = [];
     }
   in
   match Pascard.Lower.to_cps prog with
@@ -385,6 +386,7 @@ let test_lower_eq_unit_errors _ =
       spending_view = None;
       redeemer = None;
       schema = None;
+    types = [];
     }
   in
   match Pascard.Lower.to_cps prog with
@@ -466,6 +468,7 @@ let test_lower_unbound_var_errors _ =
       spending_view = None;
       redeemer = None;
       schema = None;
+    types = [];
     }
   in
   match Pascard.Lower.to_cps prog with
@@ -486,6 +489,7 @@ let test_lower_eq_var_int_residual_peq _ =
       spending_view = None;
       redeemer = None;
       schema = None;
+    types = [];
     }
   in
   match Pascard.Lower.to_cps prog with
@@ -1109,6 +1113,89 @@ let test_sc_fixture_data_roundtrip_in_fe _ =
       assert_equal ~printer:string_of_int 0
         (List.assoc "redeemer_tag"
            (Cabol_kernel.Sc_fixture.flat_int_params fx'))
+
+let test_schema_fingerprint_api _ =
+  let p = Pascard.schema_purpose_lock_c03_ast () in
+  (match Pascard.schema_fingerprint p with
+  | None -> assert_failure "expected fingerprint on C03 program"
+  | Some fp ->
+      assert_bool "fp non-empty hex" (String.length fp = 32);
+      let k = Pascard.schema_to_kernel (Option.get p.schema) in
+      assert_equal ~printer:(fun s -> s) fp
+        (Cabol_kernel.Schema.content_fingerprint k))
+
+let test_require_schema_lock_surface _ =
+  (* Build expected fingerprint via shipped API, then lock surface to it. *)
+  let decl : Pascard.Ast.schema_decl =
+    {
+      schema_name = "VestingDatum";
+      schema_version = 1;
+      fields = [ ("beneficiary", "PubKeyHash"); ("deadline", "PosixTime") ];
+    }
+  in
+  let fp =
+    Cabol_kernel.Schema.content_fingerprint
+      (Pascard.schema_to_kernel decl)
+  in
+  let src =
+    Printf.sprintf
+      "program Lock\nparams ctx\npurpose spending\nschema VestingDatum 1 \
+       beneficiary:PubKeyHash deadline:PosixTime\nrequire-schema-lock %s\naccept\n"
+      fp
+  in
+  match Pascard.Parse.of_string src with
+  | Error m -> assert_failure m
+  | Ok p ->
+      assert_equal ~printer:(fun s -> Option.value ~default:"?" s)
+        (Some fp) (Pascard.schema_fingerprint p);
+      assert_artifacts_ok ~label:"schema lock compile"
+        (Pascard.compile_program p);
+      (* Wrong hex → reject path (still compiles UPLC Error). *)
+      let bad =
+        "program Bad\nparams ctx\nschema VestingDatum 1 \
+         beneficiary:PubKeyHash deadline:PosixTime\nrequire-schema-lock \
+         deadbeefdeadbeefdeadbeefdeadbeef\naccept\n"
+      in
+      (match Pascard.Parse.of_string bad with
+      | Error m -> assert_failure m
+      | Ok pbad ->
+          let out = Pascard.compile_program pbad in
+          assert_artifacts_ok ~label:"schema lock fail still UPLC" out)
+
+let test_type_enum_header _ =
+  let src =
+    "program E\nparams ctx\ntype Status enum Ok Pending Failed\nschema S 1 \
+     status:Status\naccept\n"
+  in
+  match Pascard.Parse.of_string src with
+  | Error m -> assert_failure m
+  | Ok p -> (
+      match p.types with
+      | [ Pascard.Ast.Enum { name = "Status"; tags } ] ->
+          assert_equal [ "Ok"; "Pending"; "Failed" ] tags;
+          assert_artifacts_ok ~label:"type enum compile"
+            (Pascard.compile_program p)
+      | _ -> assert_failure "expected Status enum")
+
+let test_type_enum_unknown_schema_field _ =
+  let src =
+    "program E\nparams ctx\nschema S 1 status:Status\naccept\n"
+  in
+  match Pascard.Parse.of_string src with
+  | Ok _ -> assert_failure "unknown Status type should fail"
+  | Error msg ->
+      assert_bool "mentions unknown/Status"
+        (contains_substr msg "Status" || contains_substr msg "unknown")
+
+let test_surface_c03_schema_lock_file _ =
+  let path = Filename.concat examples_dir "c03_schema_lock.pascard" in
+  match Pascard.Parse.of_file path with
+  | Error m -> assert_failure m
+  | Ok p ->
+      assert_bool "has schema" (Option.is_some p.schema);
+      assert_bool "has enum type" (List.length p.types > 0);
+      assert_artifacts_ok ~label:"c03 schema lock file"
+        (Pascard.compile_program p)
 
 let test_parse_schema_header _ =
   let src =
@@ -1738,6 +1825,14 @@ let suite =
          "PASC-0: multi-line if-eq block" >:: test_parse_if_eq_block;
          "PASC-0: multi-line if-lt block" >:: test_parse_if_lt_block;
          "PASC-0: case error is located" >:: test_parse_case_errors_located;
+         "PASC-1: schema_fingerprint API" >:: test_schema_fingerprint_api;
+         "PASC-1: require-schema-lock surface accept/reject"
+         >:: test_require_schema_lock_surface;
+         "PASC-1: type enum header" >:: test_type_enum_header;
+         "PASC-1: unknown schema field type errors"
+         >:: test_type_enum_unknown_schema_field;
+         "PASC-1: surface c03_schema_lock file"
+         >:: test_surface_c03_schema_lock_file;
          "PASC-3: surface c01_sc_vesting + SC fixture eval"
          >:: test_surface_c01_sc_fixture_eval;
          "PASC-3: surface c06_mint_sc parse+compile"

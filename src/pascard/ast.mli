@@ -64,13 +64,16 @@ type redeemer_tag =
   | Bool of bool
   | Opaque
 
-(** Optional surface schema declaration (PASC-1 stub): name + version +
+(** Optional surface schema declaration (PASC-1): name + version +
     ordered [field:type] pairs. Fingerprint via [Cabol_kernel.Schema]. *)
 type schema_decl = {
   schema_name : string;
   schema_version : int;
   fields : (string * string) list;
 }
+
+(** Surface type declaration: [type Name enum Tag1 Tag2 …]. *)
+type type_decl = Enum of { name : string; tags : string list }
 
 type program = {
   name : string;
@@ -90,4 +93,6 @@ type program = {
           set via [redeemer unit|true|false|<int>|opaque]. Not in CPS. *)
   schema : schema_decl option;
       (** Optional [schema Name Ver field:Type …] header (PASC-1). *)
+  types : type_decl list;
+      (** [type Name enum Tag…] headers (PASC-1 nominal types). *)
 }

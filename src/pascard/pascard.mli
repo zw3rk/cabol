@@ -51,6 +51,8 @@ module Ast : sig
     fields : (string * string) list;
   }
 
+  type type_decl = Enum of { name : string; tags : string list }
+
   type program = {
     name : string;
     params : string list;
@@ -59,8 +61,15 @@ module Ast : sig
     spending_view : Cabol_kernel.Spending.spending_view option;
     redeemer : redeemer_tag option;
     schema : schema_decl option;
+    types : type_decl list;
   }
 end
+
+(** Convert surface [schema_decl] to [Cabol_kernel.Schema.t]. *)
+val schema_to_kernel : Ast.schema_decl -> Cabol_kernel.Schema.t
+
+(** Content fingerprint of program schema, if present. *)
+val schema_fingerprint : Ast.program -> string option
 
 (** {1 Lowering} *)
 
