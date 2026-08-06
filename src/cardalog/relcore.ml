@@ -1020,6 +1020,243 @@ let compile_residual_sum_threshold ?config ~(name : string) (base : fact_base)
   in
   Compile.compile_from_cps config input
 
+(** {1 W7 — residual two-bag conservation / join-sum}
+
+    W6 folds a single amount list and compares the on-chain sum to a HOST
+    CONSTANT threshold. That advances past the CLOG-3 host boolean but still
+    leaves one decision operand (the threshold) host-side. W7 advances the
+    residual again so BOTH decision operands are folded on-chain from two
+    amount lists, and the accept/reject OUTCOME is decided by a residual
+    integer comparison between those two on-chain sums — not by a host
+    boolean, and not by a host constant.
+
+    Two modes ship:
+
+    - **Conservation** ([compile_residual_conservation]): two amount lists
+      (e.g. inputs vs. outputs) are each folded on-chain and compared with
+      [PEq] ([equalsInteger]): accept iff [sum_in == sum_out].
+    - **Join-sum obligation** ([compile_residual_join_obligation]): a host
+      obligation list (a second amount bag, not a scalar constant) is folded
+      on-chain and compared with [PLte] ([lessThanEqualsInteger]): accept iff
+      [sum_obligation <= sum_out]. This is the two-bag generalisation of the
+      W6 threshold — the threshold itself is now an on-chain fold result.
+
+    Anti-theater: there is no [compile_decision] on either path. Both sums
+    appear as [List Data] of [IData] integers in the UPLC, each with its own
+    [mkCons]/[iData]/[mkNilData] build and [headList]/[tailList]/[unIData]/
+    [addInteger] walk. The decision is the runtime outcome of [PEq] / [PLte]
+    between two on-chain values, verified with [Eval_reference].
+
+    The W7 walkers are fully self-contained and NAME-TAGGED (every bound
+    continuation and variable carries a tag ["a"] or ["b"]) so two walks in
+    one program never collide. They do NOT touch the proven W6 helpers
+    ([residual_walk_sum] / [residual_build_list] /
+    [residual_sum_threshold_body] / [compile_residual_sum_threshold]), which
+    stay frozen. *)
+
+(** Same hard cap as W6: two unrolled walks share the per-list bound. *)
+let max_residual_join_n = max_residual_sum_n
+
+(** Build a name-tagged fixed [List Data] of [IData] integers in CPS.
+
+    Identical in SHAPE to [residual_build_list] (so the UPLC builtins and
+    their textual form are the same), but every continuation/variable name
+    carries [tag] (e.g. ["a"], ["b"]) so two builds in one program cannot
+    shadow each other. Calls [k_done] with the bound list variable. *)
+let rec residual_build_list_tagged (sp : Cps_builder.span) (tag : string)
+    (xs : int list) (i : int) (k_done : string -> Cps_ast.term) :
+    Cps_ast.term =
+  match xs with
+  | [] ->
+      let k_nil = Printf.sprintf "k_nil_%s_%d" tag i in
+      Cps_builder.letcont sp k_nil [ tag ^ "nil" ] (k_done (tag ^ "nil"))
+        (Cps_builder.prim sp Cps_ast.PMkNilData [ Cps_builder.unit sp ] k_nil)
+  | x :: rest ->
+      let k_idata = Printf.sprintf "k_idata_%s_%d" tag i in
+      let k_cons = Printf.sprintf "k_cons_%s_%d" tag i in
+      let d = Printf.sprintf "d%s%d" tag i in
+      residual_build_list_tagged sp tag rest (i + 1) (fun tail_var ->
+          Cps_builder.letcont sp k_idata [ d ]
+            (Cps_builder.letcont sp k_cons [ "l" ^ tag ] (k_done ("l" ^ tag))
+               (Cps_builder.prim sp Cps_ast.PMkCons
+                  [ Cps_builder.var sp d; Cps_builder.var sp tail_var ]
+                  k_cons))
+            (Cps_builder.prim sp Cps_ast.PIData [ Cps_builder.int sp x ]
+               k_idata))
+
+(** Unrolled, name-tagged walk over a built [List Data] that ACCUMULATES the
+    sum into [acc_var] WITHOUT deciding.
+
+    Same per-step shape as [residual_walk_sum] (headList/tailList/unIData/
+    addInteger), but after [remain] steps it jumps to [k_finish] with the
+    final accumulator variable instead of branching on a threshold. This lets
+    W7 fold a list to a value, then feed that value to a comparison against
+    ANOTHER folded value (conservation) or a host constant. *)
+let rec residual_walk_sum_to_k (sp : Cps_builder.span) (tag : string)
+    (lst_var : string) (acc_var : string) (remain : int)
+    (k_finish : string -> Cps_ast.term) : Cps_ast.term =
+  if remain = 0 then k_finish acc_var
+  else
+    let k_head = Printf.sprintf "k_h_%s_%d" tag remain in
+    let k_tail = Printf.sprintf "k_t_%s_%d" tag remain in
+    let k_uni = Printf.sprintf "k_u_%s_%d" tag remain in
+    let k_add = Printf.sprintf "k_a_%s_%d" tag remain in
+    let hd = Printf.sprintf "hd_%s_%d" tag remain in
+    let tl = Printf.sprintf "tl_%s_%d" tag remain in
+    let i = Printf.sprintf "i_%s_%d" tag remain in
+    let acc2 = Printf.sprintf "acc_%s_%d" tag remain in
+    Cps_builder.letcont sp k_head [ hd ]
+      (Cps_builder.letcont sp k_tail [ tl ]
+         (Cps_builder.letcont sp k_uni [ i ]
+            (Cps_builder.letcont sp k_add [ acc2 ]
+               (residual_walk_sum_to_k sp tag tl acc2 (remain - 1) k_finish)
+               (Cps_builder.prim sp Cps_ast.PAdd
+                  [ Cps_builder.var sp acc_var; Cps_builder.var sp i ]
+                  k_add))
+            (Cps_builder.prim sp Cps_ast.PUnIData
+               [ Cps_builder.var sp hd ] k_uni))
+         (Cps_builder.prim sp Cps_ast.PTailList
+            [ Cps_builder.var sp lst_var ] k_tail))
+      (Cps_builder.prim sp Cps_ast.PHeadList
+         [ Cps_builder.var sp lst_var ] k_head)
+
+(** Build+walk one tagged list into a single accumulator variable, then call
+    [k_with_sum] with that accumulator's name. Empty list folds to 0 (no
+    [PAdd]); non-empty builds the [List Data] then unrolls the walk. *)
+let residual_fold_one (sp : Cps_builder.span) (tag : string)
+    (amounts : int list) (k_with_sum : string -> Cps_ast.term) :
+    Cps_ast.term =
+  let acc0 = "acc0_" ^ tag in
+  match amounts with
+  | [] -> Cps_builder.let_ sp acc0 (Cps_builder.int sp 0) (k_with_sum acc0)
+  | _ ->
+      let n = List.length amounts in
+      residual_build_list_tagged sp tag amounts 0 (fun list_var ->
+          Cps_builder.let_ sp acc0 (Cps_builder.int sp 0)
+            (residual_walk_sum_to_k sp tag list_var acc0 n k_with_sum))
+
+(** Decision finish: accept iff [primop lhs rhs], with [reject_message] on
+    the false branch. The primop is [PEq] ([equalsInteger]) for conservation
+    and [PLte] ([lessThanEqualsInteger]) for join-obligation. *)
+let residual_int_compare_finish (sp : Cps_builder.span)
+    ~(reject_message : string) ~(primop : Cps_ast.primop)
+    ~(lhs : Cps_ast.term) ~(rhs : Cps_ast.term) : Cps_ast.term =
+  let k_cmp = "k_cmp" in
+  Cps_builder.letcont sp k_cmp [ "ok" ]
+    (Cps_builder.if_ sp (Cps_builder.var sp "ok")
+       (Cps_builder.halt sp (Cps_builder.unit sp))
+       (Cps_builder.error sp reject_message))
+    (Cps_builder.prim sp primop [ lhs; rhs ] k_cmp)
+
+(** Residual two-bag conservation policy under BE-009.
+
+    Accepts iff [sum_in == sum_out], where BOTH sums are folded ON-CHAIN
+    from two amount lists ([ins] and [outs]) via separate tagged list builds
+    and walks, then compared with [PEq] ([equalsInteger]). The host only
+    projects the two amount columns; it computes NO boolean and supplies NO
+    threshold constant — neither decision operand is host-side.
+
+    Each list is capped at [max_residual_join_n] (unrolled walk); longer
+    lists raise [Invalid_argument] rather than silently truncating or
+    falling back to a host decision. *)
+let compile_residual_conservation ?config ~(name : string) (base : fact_base)
+    ~(in_pred : pred) ~(in_col : int) ~(out_pred : pred) ~(out_col : int) () :
+    Compile.compile_outcome =
+  let ins = amounts_of_column base in_pred ~col:in_col in
+  let outs = amounts_of_column base out_pred ~col:out_col in
+  let check_len label p c n =
+    if n > max_residual_join_n then
+      invalid_arg
+        (Printf.sprintf
+           "CardaLog.RelCore.compile_residual_conservation: %s list N=%d \
+            exceeds residual bound %d (pred %s col %d)"
+           label n max_residual_join_n p c)
+  in
+  check_len "in" in_pred in_col (List.length ins);
+  check_len "out" out_pred out_col (List.length outs);
+  let sp = span_for name in
+  let reject_message =
+    Printf.sprintf "residual conservation: sum %s/%d != sum %s/%d" in_pred
+      in_col out_pred out_col
+  in
+  (* Fold [ins] on-chain into [sum_in], then fold [outs] on-chain into
+     [sum_out], then compare with [PEq]. Both folds run in residual UPLC. *)
+  let body =
+    residual_fold_one sp "a" ins (fun sum_in ->
+        residual_fold_one sp "b" outs (fun sum_out ->
+            residual_int_compare_finish sp ~reject_message
+              ~primop:Cps_ast.PEq ~lhs:(Cps_builder.var sp sum_in)
+              ~rhs:(Cps_builder.var sp sum_out)))
+  in
+  let program = Cps_builder.program ~name ~params:[ "ctx" ] ~body () in
+  let config = Option.value config ~default:(cardalog_config ()) in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "cardalog";
+      language_version = "0.0.0";
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
+(** Residual two-bag join-sum obligation policy under BE-009.
+
+    Accepts iff [sum_obligation <= sum_out], where BOTH the obligation and
+    the paid-out sums are folded ON-CHAIN from two amount lists
+    ([obligations] and [outs]) and compared with [PLte]
+    ([lessThanEqualsInteger]). This is the two-bag generalisation of the W6
+    threshold: the threshold itself is now an on-chain fold result, not a
+    host constant. The host only projects the two amount columns.
+
+    Each list is capped at [max_residual_join_n] (unrolled walk); longer
+    lists raise [Invalid_argument] rather than silently truncating or
+    falling back to a host decision. *)
+let compile_residual_join_obligation ?config ~(name : string)
+    (base : fact_base) ~(obl_pred : pred) ~(obl_col : int)
+    ~(out_pred : pred) ~(out_col : int) () : Compile.compile_outcome =
+  let obligations = amounts_of_column base obl_pred ~col:obl_col in
+  let outs = amounts_of_column base out_pred ~col:out_col in
+  let check_len label p c n =
+    if n > max_residual_join_n then
+      invalid_arg
+        (Printf.sprintf
+           "CardaLog.RelCore.compile_residual_join_obligation: %s list N=%d \
+            exceeds residual bound %d (pred %s col %d)"
+           label n max_residual_join_n p c)
+  in
+  check_len "obligation" obl_pred obl_col (List.length obligations);
+  check_len "out" out_pred out_col (List.length outs);
+  let sp = span_for name in
+  let reject_message =
+    Printf.sprintf "residual join-obligation: sum %s/%d > sum %s/%d" obl_pred
+      obl_col out_pred out_col
+  in
+  let body =
+    residual_fold_one sp "a" obligations (fun sum_obl ->
+        residual_fold_one sp "b" outs (fun sum_out ->
+            residual_int_compare_finish sp ~reject_message
+              ~primop:Cps_ast.PLte ~lhs:(Cps_builder.var sp sum_obl)
+              ~rhs:(Cps_builder.var sp sum_out)))
+  in
+  let program = Cps_builder.program ~name ~params:[ "ctx" ] ~body () in
+  let config = Option.value config ~default:(cardalog_config ()) in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "cardalog";
+      language_version = "0.0.0";
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
 (** {1 CLOG-4 seed — stratified NOT over finite extensional facts}
 
     Host rule with a positive enumerating goal and a negative literal
