@@ -1490,7 +1490,7 @@ let compile_matrix_row_sum_list_walk_residual ?config ~(name : string)
   in
   Compile.compile_from_cps config input
 
-(** {1 Pretty / surface seed (KARD-0)} *)
+(** {1 Pretty / surface (KARD-0)} *)
 
 (** One-line pretty for a row (key + lovelace). *)
 let string_of_row (r : row) : string =
@@ -1502,9 +1502,140 @@ let string_of_table (tbl : t) : string =
   | [] -> "(empty)"
   | _ -> String.concat "; " (List.map string_of_row tbl)
 
+(** Parse a single [key:lovelace] cell back into a lovelace-only row.
+    [key] may not contain [:]; [lovelace] must be a non-negative int. *)
+let row_of_string (s : string) : row option =
+  match String.split_on_char ':' s with
+  | [ key; nstr ] when String.length nstr > 0 && String.length key > 0 ->
+      (try
+         let n = int_of_string nstr in
+         if n >= 0 then Some (row_of_lovelace ~key ~lovelace:n) else None
+       with Failure _ -> None)
+  | _ -> None
+
+(** Parse [string_of_table]'s output. ["(empty)"] → [[empty]]; otherwise each
+    ["; "]-separated cell via [row_of_string], dropping any that fail. *)
+let table_of_string (s : string) : t =
+  if s = "(empty)" then empty
+  else
+    let cells =
+      List.map String.trim (String.split_on_char ';' (String.trim s))
+    in
+    List.filter_map row_of_string cells
+
 (** Decision label pretty (accept/reject residual tag). *)
 let string_of_decision ~(name : string) ~(accept : bool) : string =
   Printf.sprintf "%s → %s" name (if accept then "ACCEPT" else "REJECT")
+
+(* ========================================================================== *)
+(* {1 W12 — measured residual cost (KARD-2 evidence bar)}                     *)
+(* ========================================================================== *)
+
+(** Ledger execution cost reported by [pluc] (CPU steps + memory units).
+    [None] fields when [pluc] is absent or the output could not be parsed. *)
+type pluc_cost = {
+  cpu : int option;
+  mem : int option;
+}
+
+(** Is [pluc] on [PATH]? Cost measurement is only asserted when this is true —
+    pluc-dependent tests skip (not fail) on machines without pluc. *)
+let pluc_on_path () : bool =
+  Sys.command "command -v pluc >/dev/null 2>&1" = 0
+
+(** Parse a [pluc] [--costs-stdout] line of the form [({cpu: N | mem: N})]
+    into a [pluc_cost]. Returns [{cpu = None; mem = None}] when the line does
+    not match, so callers can tell "pluc ran but produced no costs" from a
+    parse failure. Hand-rolled (no [Str] dependency) — scans for the [cpu:] /
+    [mem:] markers and reads the following run of digits. *)
+let parse_pluc_cost (line : string) : pluc_cost =
+  let len = String.length line in
+  (* Find the integer immediately following the marker [prefix]. Returns
+     [Some n] when a run of digits follows the marker, [None] otherwise. *)
+  let find_int_after (prefix : string) : int option =
+    let plen = String.length prefix in
+    let rec scan i =
+      if i + plen > len then None
+      else if String.sub line i plen = prefix then begin
+        let j = ref (i + plen) in
+        while !j < len && (line.[!j] = ' ' || line.[!j] = '\t') do incr j done;
+        let start = !j in
+        while !j < len && line.[!j] >= '0' && line.[!j] <= '9' do incr j done;
+        if !j > start then
+          Some (int_of_string (String.sub line start (!j - start)))
+        else None
+      end
+      else scan (i + 1)
+    in
+    scan 0
+  in
+  { cpu = find_int_after "cpu:"; mem = find_int_after "mem:" }
+
+(** Measure the ledger cost of [uplc_text] via [pluc --costs-stdout]. Writes
+    the UPLC to a temp file, runs [pluc], captures the trailing cost line,
+    and parses it into a [pluc_cost]. [apply], when given, is passed to pluc
+    via [--arg '<apply>'] to execute the program body (residuals are
+    [program (lam ctx body)] and need a dummy argument to run the walk).
+    Returns [Error] when [pluc] is missing, exits non-zero, or emits no cost
+    line — callers must guard with [pluc_on_path]. *)
+let pluc_cost_of_uplc ?(apply : string option) (uplc_text : string) :
+    (pluc_cost, string) result =
+  let tmp_in = Filename.temp_file "karda_cost_" ".uplc" in
+  let oc = open_out tmp_in in
+  output_string oc uplc_text;
+  close_out oc;
+  let tmp_out = Filename.temp_file "karda_cost_" ".out" in
+  let arg_flag =
+    match apply with
+    | None -> ""
+    | Some a -> Printf.sprintf " --arg '%s'" a
+  in
+  let cmd =
+    Printf.sprintf "pluc --costs-stdout%s %s > %s 2>/dev/null" arg_flag
+      (Filename.quote tmp_in) (Filename.quote tmp_out)
+  in
+  let rc = Sys.command cmd in
+  let cost_opt =
+    if Sys.file_exists tmp_out then (
+      let ic = open_in tmp_out in
+      let n = in_channel_length ic in
+      let s = really_input_string ic n in
+      close_in ic;
+      (* The cost line is the last non-empty line: "({cpu: N | mem: N})". *)
+      let lines = List.filter (fun l -> l <> "") (String.split_on_char '\n' s) in
+      match List.rev lines with last :: _ -> Some last | [] -> None)
+    else None
+  in
+  (try Sys.remove tmp_in with _ -> ());
+  (try Sys.remove tmp_out with _ -> ());
+  match (rc, cost_opt) with
+  | 0, Some line -> Ok (parse_pluc_cost line)
+  | 0, None -> Error "pluc ran but emitted no cost line"
+  | rc, _ ->
+      Error
+        (Printf.sprintf "pluc --costs-stdout failed (exit %d); ensure pluc on PATH"
+           rc)
+
+(** Measure the ledger cost of a bulk list-walk residual built from
+    [amounts]/[threshold] (same builder as
+    [bulk_sum_list_walk_residual_program]). The residual is
+    [program (lam ctx body)], so pluc is given [--arg '(con unit ())'] — a
+    dummy ScriptContext stand-in — to force the walk to execute; without it
+    pluc reports only the parse+wrap baseline. Use an accepting threshold
+    (sum ≥ threshold) so the walk returns unit rather than hitting [TError].
+    [Error] when the residual fails to compile or [pluc] fails. *)
+let pluc_cost_of_residual ?(config = default_config ()) ~(name : string)
+    ~(amounts : int list) ~(threshold : int) ~(reject_message : string) () :
+    (pluc_cost, string) result =
+  let out =
+    compile_bulk_sum_list_walk_residual ~config ~name ~amounts ~threshold
+      ~reject_message ()
+  in
+  match out.Compile.artifacts with
+  | None -> Error "no artifacts (residual compile failed before pluc)"
+  | Some arts ->
+      pluc_cost_of_uplc ~apply:"(con unit ())"
+        arts.Backend_artifacts.uplc_text
 
 (** {1 KARD-6 — axis/key diagnostic helper (seed)}
 

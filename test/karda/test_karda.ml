@@ -1274,6 +1274,48 @@ let test_array_pretty_table _ =
   assert_equal ~printer:(fun x -> x) "demo → ACCEPT" d_ok;
   assert_equal ~printer:(fun x -> x) "demo → REJECT" d_no
 
+(** KARD-0 surface round-trip: [string_of_row]/[string_of_table] print a
+    stable [key:lovelace] schema that parses back to the same table. This is
+    the minimal pretty surface — only the lovelace-carrying schema is
+    round-trippable (multi-asset rows have no single-line form). *)
+let test_array_pretty_round_trip _ =
+  (* Single cell: round-trips through row_of_string. *)
+  let r = AC.row_of_lovelace ~key:"utxo-in-0" ~lovelace:2_000_000 in
+  let r' = AC.row_of_string (AC.string_of_row r) in
+  assert_bool "row round-trip present" (r' <> None);
+  (match r' with
+   | None -> assert_failure "row_of_string returned None"
+   | Some r' ->
+       assert_equal ~printer:(fun x -> x) r.key r'.key;
+       assert_equal ~printer:string_of_int (AC.row_lovelace_int r)
+         (AC.row_lovelace_int r'));
+  (* Malformed cells: rejected, not a partial parse. *)
+  assert_bool "no-key cell rejected"
+    (AC.row_of_string ":5" = None);
+  assert_bool "non-numeric lovelace rejected"
+    (AC.row_of_string "k:abc" = None);
+  assert_bool "negative lovelace rejected"
+    (AC.row_of_string "k:-3" = None);
+  (* Table round-trip: print then parse reproduces the original table, in
+     order, for a lovelace-only table. *)
+  let tbl =
+    AC.empty
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"a" ~lovelace:100)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"b" ~lovelace:200)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"c" ~lovelace:300)
+  in
+  let parsed = AC.table_of_string (AC.string_of_table tbl) in
+  assert_equal ~printer:string_of_int (List.length tbl) (List.length parsed);
+  List.iter2
+    (fun (a : AC.row) (b : AC.row) ->
+      assert_equal ~printer:(fun x -> x) a.key b.key;
+      assert_equal ~printer:string_of_int (AC.row_lovelace_int a)
+        (AC.row_lovelace_int b))
+    tbl parsed;
+  (* Empty marker round-trips to [empty]. *)
+  assert_equal ~printer:string_of_int 0
+    (List.length (AC.table_of_string "(empty)"))
+
 let test_table_pretty_seed _ =
   let tbl = Table.fixture_two_outputs () in
   let s = Table.string_of_table tbl in
@@ -3078,7 +3120,99 @@ let test_axis_findings_structured _ =
        (fun (f : AC.axis_finding) -> String.length f.message > 0)
        findings)
 
+(** {1 W12 — measured residual cost (KARD-2 evidence bar)}
+
+    The KARD-2 measured-residual-emission bar (Goal §3.4): the bulk
+    list-walk residual must be measurable in real Cardano execution units via
+    [pluc --costs-stdout], not a [uplc_text]-length proxy. [parse_pluc_cost]
+    is a pure parser and runs unconditionally; the [pluc_cost_of_residual]
+    tests skip (not fail) when [pluc] is not on PATH. *)
+
+let test_w12_parse_pluc_cost_both _ =
+  let c = AC.parse_pluc_cost "({cpu: 16100 | mem: 200})" in
+  (match c.AC.cpu with
+   | Some n -> assert_equal ~printer:string_of_int 16100 n
+   | None -> assert_failure "W12 parse cpu: expected Some 16100");
+  (match c.AC.mem with
+   | Some n -> assert_equal ~printer:string_of_int 200 n
+   | None -> assert_failure "W12 parse mem: expected Some 200")
+
+let test_w12_parse_pluc_cost_large _ =
+  let c = AC.parse_pluc_cost "({cpu: 1000000 | mem: 4096})" in
+  (match c.AC.cpu with
+   | Some n -> assert_equal ~printer:string_of_int 1_000_000 n
+   | None -> assert_failure "W12 parse cpu large: expected Some");
+  (match c.AC.mem with
+   | Some n -> assert_equal ~printer:string_of_int 4096 n
+   | None -> assert_failure "W12 parse mem large: expected Some")
+
+let test_w12_parse_pluc_cost_garbage _ =
+  let c = AC.parse_pluc_cost "pluc: no cost line here" in
+  assert_bool "W12 parse garbage cpu: expected None" (c.AC.cpu = None);
+  assert_bool "W12 parse garbage mem: expected None" (c.AC.mem = None)
+
+(** Skip wrapper: pluc-dependent tests skip (not fail) when [pluc] is not on
+    PATH, mirroring the sibling-lane [pluc_on_path] honesty convention. *)
+let w12_skip_if_no_pluc () =
+  if not (AC.pluc_on_path ()) then OUnit.skip_if true "pluc not on PATH"
+
+(** The KARD-2 measured-residual bar: a 2-row table-derived bulk list-walk
+    residual yields a real [pluc] cost (cpu>0, mem>0) — not a text-length
+    proxy. The residual is the same list-walk builder the table bridge
+    delegates to. *)
+let test_w12_pluc_cost_residual_n2 _ =
+  w12_skip_if_no_pluc ();
+  let tbl =
+    AC.empty
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"a" ~lovelace:1_000_000)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"b" ~lovelace:2_000_000)
+  in
+  let amounts = AC.lovelace_amounts tbl in
+  assert_equal ~printer:string_of_int 2 (List.length amounts);
+  let r =
+    AC.pluc_cost_of_residual ~name:"Karda-w12-n2" ~amounts ~threshold:1
+      ~reject_message:"w12 cost" ()
+  in
+  match r with
+  | Error e -> assert_failure ("W12 pluc cost n2: " ^ e)
+  | Ok c ->
+      (match c.AC.cpu with
+       | None -> assert_failure "W12 pluc cost n2: expected cpu"
+       | Some cpu -> assert_bool "W12 cpu > 0 for N=2 residual" (cpu > 0));
+      (match c.AC.mem with
+       | None -> assert_failure "W12 pluc cost n2: expected mem"
+       | Some mem -> assert_bool "W12 mem > 0 for N=2 residual" (mem > 0))
+
+(** The measured cost grows with N: the N=4 residual costs strictly more CPU
+    than the N=2 residual (same builder, same direction as the text-length
+    proxy test, now in real ledger units). This is the measured counterpart
+    of [test_table_sum_list_walk_cost_grows]. *)
+let test_w12_pluc_cost_grows_with_n _ =
+  w12_skip_if_no_pluc ();
+  let mk n =
+    let rec build i acc =
+      if i > n then acc
+      else
+        build (i + 1)
+          (AC.add acc (AC.row_of_lovelace ~key:"r" ~lovelace:(i * 1_000_000)))
+    in
+    AC.lovelace_amounts (build 1 AC.empty)
+  in
+  let cost n =
+    match
+      AC.pluc_cost_of_residual ~name:"Karda-w12-grow" ~amounts:(mk n)
+        ~threshold:1 ~reject_message:"w12 grow" ()
+    with
+    | Error e -> assert_failure ("W12 pluc cost grow N=" ^ string_of_int n ^ ": " ^ e)
+    | Ok c -> Option.value c.AC.cpu ~default:0
+  in
+  let c2, c4 = cost 2, cost 4 in
+  assert_bool
+    (Printf.sprintf "W12 cpu grows N=2(%d) < N=4(%d)" c2 c4)
+    (c4 > c2)
+
 let suite =
+
   "karda"
   >::: [
          "compile_smoke → artifacts Some, no Error" >:: test_compile_smoke_artifacts;
@@ -3141,6 +3275,8 @@ let suite =
          "matrix row-cells residual" >:: test_matrix_row_cells_residual;
          "matrix N/M bound enforced" >:: test_matrix_bound_enforced;
          "array_core pretty table/decision seed" >:: test_array_pretty_table;
+         "KARD-0 pretty round-trip (string_of_table ↔ table_of_string)"
+           >:: test_array_pretty_round_trip;
          "table pretty surface seed" >:: test_table_pretty_seed;
          "keyed lookup first/all/missing" >:: test_keyed_lookup;
          "payout residual accept (lookup+group)"
@@ -3230,6 +3366,15 @@ let suite =
          "axis key diagnostic missing" >:: test_diagnostic_axis_key_missing;
          "axis key diagnostic empty axis" >:: test_diagnostic_axis_key_empty;
          "axis key findings structured" >:: test_axis_findings_structured;
+         "W12: parse_pluc_cost both axes"
+           >:: test_w12_parse_pluc_cost_both;
+         "W12: parse_pluc_cost large numbers"
+           >:: test_w12_parse_pluc_cost_large;
+         "W12: parse_pluc_cost garbage line"
+           >:: test_w12_parse_pluc_cost_garbage;
+         "W12: pluc cost of N=2 table residual (measured bar)"
+           >:: test_w12_pluc_cost_residual_n2;
+         "W12: measured cost grows with N" >:: test_w12_pluc_cost_grows_with_n;
        ]
 
 let () = run_test_tt_main suite
