@@ -37,6 +37,17 @@ type stmt =
       body : stmt;
     }
   | Require of { cond : expr; message : string; cont : stmt }
+  (** M3 AdaBasic/Ada-style IF (distinct from PasCard's bare [If] tuple):
+      explicit labelled record, host-folded condition, no residual lowering. *)
+  | If_then of { cond : expr; then_s : stmt; else_s : stmt }
+  (** M3 COBOL EVALUATE / Ada CASE (SELECT CASE): no PasCard equivalent. Scrutinise
+      one [expr] and dispatch on concrete literal [WHEN] arms; the first arm whose
+      literal equals the folded scrutinee wins, otherwise [otherwise]. *)
+  | Evaluate of {
+      scrutinee : expr;
+      cases : (expr * stmt) list;  (** each arm: (literal pattern, body) *)
+      otherwise : stmt;            (** WHEN OTHER *)
+    }
 
 type program = {
   name : string;
@@ -109,6 +120,26 @@ let rec fold_expr (env : env) (e : expr) : (expr, string) result =
 let require_fail_message (user_message : string) : string =
   "ABAS-REQUIRE: " ^ user_message
 
+(** Truthiness of a folded Require/IF condition (None = non-literal). *)
+let cond_truthy (e : expr) : bool option =
+  match e with
+  | Lit_bool b -> Some b
+  | Lit_int n -> Some (n <> 0)
+  | _ -> None
+
+(** Structural equality of two folded literals (None if either is non-literal).
+
+    Used by [Evaluate] (SELECT CASE) to match a scrutinee against a [WHEN]
+    arm's literal pattern. Int/Bool/Enum literals are compared by value;
+    mixed-type literals never equal (no coercion). *)
+let lit_equal (a : expr) (b : expr) : bool option =
+  match (a, b) with
+  | Lit_int x, Lit_int y -> Some (x = y)
+  | Lit_bool x, Lit_bool y -> Some (x = y)
+  | Lit_enum x, Lit_enum y -> Some (String.equal x y)
+  | Lit_int _, _ | Lit_bool _, _ | Lit_enum _, _ -> Some false
+  | Var _, _ | Gt _, _ | Ge _, _ | Eq _, _ -> None
+
 (** Host fold outcome: accept, or reject with the stable A3 message. *)
 type fold_outcome =
   | Fold_accept
@@ -144,13 +175,36 @@ let rec fold_stmt (tt : Basic_types.type_table) (env : env) (s : stmt) :
           else Ok (Fold_reject (require_fail_message message))
       | Ok (Lit_enum _ | Var _ | Gt _ | Ge _ | Eq _) ->
           Error "AdaBasic Basic_ir: Require condition did not fold to literal")
-
-(** Truthiness of a folded Require condition (None = non-literal). *)
-let cond_truthy (e : expr) : bool option =
-  match e with
-  | Lit_bool b -> Some b
-  | Lit_int n -> Some (n <> 0)
-  | _ -> None
+  | If_then { cond; then_s; else_s } -> (
+      match fold_expr env cond with
+      | Error m -> Error m
+      | Ok folded -> (
+          match cond_truthy folded with
+          | None ->
+              Error
+                "AdaBasic Basic_ir: IF condition did not fold to literal"
+          | Some true -> fold_stmt tt env then_s
+          | Some false -> fold_stmt tt env else_s))
+  | Evaluate { scrutinee; cases; otherwise } -> (
+      match fold_expr env scrutinee with
+      | Error m -> Error m
+      | Ok target -> (
+          let rec pick = function
+            | [] -> fold_stmt tt env otherwise
+            | (pat, body) :: rest -> (
+                (* Pattern arms must be literals — no residual matching. *)
+                match fold_expr env pat with
+                | Error m -> Error m
+                | Ok pat_lit -> (
+                    match lit_equal target pat_lit with
+                    | None ->
+                        Error
+                          "AdaBasic Basic_ir: EVALUATE WHEN arm is not a \
+                           literal"
+                    | Some true -> fold_stmt tt env body
+                    | Some false -> pick rest))
+          in
+          pick cases))
 
 (** Explain-shaped host lines for a program (A3 teaching path).
 
@@ -201,6 +255,42 @@ let explain (p : program) : (string list, string) result =
                 let m = require_fail_message message in
                 lines := !lines @ [ "REQUIRE failed → " ^ m ];
                 Ok ()))
+    | If_then { cond; then_s; else_s } -> (
+        match fold_expr env cond with
+        | Error m -> Error m
+        | Ok folded -> (
+            match cond_truthy folded with
+            | None ->
+                Error "AdaBasic explain: IF condition did not fold to literal"
+            | Some true ->
+                lines := !lines @ [ "IF true" ];
+                walk tt env then_s
+            | Some false ->
+                lines := !lines @ [ "IF false" ];
+                walk tt env else_s))
+    | Evaluate { scrutinee; cases; otherwise } -> (
+        match fold_expr env scrutinee with
+        | Error m -> Error m
+        | Ok target -> (
+            let rec pick = function
+              | [] ->
+                  lines := !lines @ [ "EVALUATE → WHEN OTHER" ];
+                  walk tt env otherwise
+              | (pat, body) :: rest -> (
+                  match fold_expr env pat with
+                  | Error m -> Error m
+                  | Ok pat_lit -> (
+                      match lit_equal target pat_lit with
+                      | None ->
+                          Error
+                            "AdaBasic explain: EVALUATE WHEN arm is not a \
+                             literal"
+                      | Some true ->
+                          lines := !lines @ [ "EVALUATE → WHEN matched" ];
+                          walk tt env body
+                      | Some false -> pick rest))
+            in
+            pick cases))
   in
   match walk p.type_table [] p.body with
   | Error m -> Error m
@@ -314,5 +404,107 @@ let typed_dim_status_ok ~(name : string) ~(amount : int) : program =
                       cont = Accept;
                     };
               };
+        };
+  }
+
+(** M3 fixture: Ada-style IF gating a positive amount.
+
+    [DIM x AS INT = n; IF x > 0 THEN ACCEPT ELSE REJECT "x must be > 0"]. Host-
+    folds the [Gt] condition; the committed branch lowers to Accept/Reject as
+    before. Distinct from PasCard's bare [If]: AdaBasic uses an explicit
+    labelled record and hosts the decision rather than emitting a CPS [if_]. *)
+let if_then_gate ~(name : string) ~(x : int) : program =
+  {
+    name;
+    params = [ "ctx" ];
+    type_table = Basic_types.empty_table;
+    body =
+      Dim
+        {
+          name = "x";
+          ty = TInt;
+          init = Lit_int x;
+          body =
+            If_then
+              {
+                cond = Gt (Var "x", Lit_int 0);
+                then_s = Accept;
+                else_s = Reject "x must be > 0";
+              };
+        };
+  }
+
+(** M3 C01-shaped fixture: EVALUATE over Status enum gating a positive amount.
+
+    [DIM n AS INT = amount; DIM s AS Status = <status>;
+     EVALUATE s WHEN Ok => IF n > 0 THEN ACCEPT ELSE REJECT ...
+                 WHEN Pending => REJECT "pending"
+                 WHEN OTHER => REJECT "bad status"].
+
+    The C01 contract shape: only an [Ok] status with a positive amount accepts;
+    everything else rejects with a clear message. Demonstrates the full M3
+    vertical — [Dim] + [Evaluate] (SELECT CASE) + nested [If_then] + [Require]
+    — host-folded and compiled end-to-end under [No_fields]. *)
+let c01_evaluate_status_gate
+    ~(name : string)
+    ~(amount : int)
+    ~(status : string)
+    : program =
+  let tt = Basic_types.fixture_status_enum () in
+  {
+    name;
+    params = [ "ctx" ];
+    type_table = tt;
+    body =
+      Dim
+        {
+          name = "n";
+          ty = TInt;
+          init = Lit_int amount;
+          body =
+            Dim
+              {
+                name = "s";
+                ty = TEnum "Status";
+                init = Lit_enum status;
+                body =
+                  Evaluate
+                    {
+                      scrutinee = Var "s";
+                      cases =
+                        [
+                          ( Lit_enum "Ok",
+                            If_then
+                              {
+                                cond = Gt (Var "n", Lit_int 0);
+                                then_s = Accept;
+                                else_s =
+                                  Reject (require_fail_message "amount must be > 0");
+                              } );
+                          (Lit_enum "Pending", Reject "status still pending");
+                        ];
+                      otherwise = Reject "bad status";
+                    };
+              };
+        };
+  }
+
+(** M3 no-implicit-coercion fixture: a BOOL Dim initialised with an INT literal.
+
+    Folds to a [check_init] [Error] (ABAS-COERCE ...) at [to_cps]; the compile
+    path surfaces it as a single [ADABASIC-E001] diagnostic with [artifacts =
+    None]. Used to assert the no-coercion contract. *)
+let coerce_fail_int_into_bool ~(name : string) : program =
+  {
+    name;
+    params = [ "ctx" ];
+    type_table = Basic_types.empty_table;
+    body =
+      Dim
+        {
+          name = "flag";
+          ty = TBool;
+          init = Lit_int 1;
+          body = Accept;
         };
   }
