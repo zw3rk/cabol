@@ -1039,6 +1039,212 @@ let test_aggregate_count_threshold_policy _ =
   assert_bool "agg count reject no compiler Error"
     (not (Diagnostic.has_error out_bad.diagnostics))
 
+(** W6 — residual sum-threshold: the accept/reject OUTCOME is decided by
+    residual UPLC that folds a [List Data] of [IData] amounts and runs
+    [PLte], not by a host boolean. Uses the existing payments fixture
+    (sum 200). Two thresholds → accept + reject, both decided on-chain. *)
+let test_residual_sum_threshold_policy _ =
+  let base = Relcore.fixture_payments () in
+  (* Accept: residual fold sum = 200 ≥ 150 → unit. *)
+  let out_ok =
+    Relcore.compile_residual_sum_threshold ~name:"CardaLog-residual-sum-ok"
+      base ~pred:"payment" ~col:1 ~threshold:150 ()
+  in
+  (match out_ok.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out_ok.diagnostics)
+      in
+      assert_failure ("residual sum ok artifacts: " ^ diags)
+  | Some a ->
+      assert_bool "residual sum ok uplc" (String.length a.uplc_text > 0);
+      (* Anti-theater: the list/int builtins must appear in the residual. *)
+      let u = String.lowercase_ascii a.uplc_text in
+      assert_bool "residual sum ok: mkCons in UPLC"
+        (contains_substr u "mkcons");
+      assert_bool "residual sum ok: iData in UPLC"
+        (contains_substr u "idata");
+      assert_bool "residual sum ok: mkNilData in UPLC"
+        (contains_substr u "mknildata");
+      assert_bool "residual sum ok: headList in UPLC"
+        (contains_substr u "headlist");
+      assert_bool "residual sum ok: tailList in UPLC"
+        (contains_substr u "taillist");
+      assert_bool "residual sum ok: unIData in UPLC"
+        (contains_substr u "unidata");
+      assert_bool "residual sum ok: addInteger in UPLC"
+        (contains_substr u "addinteger");
+      assert_bool "residual sum ok: lessThanEqualsInteger in UPLC"
+        (contains_substr u "lessthanequalsinteger");
+      (* NOTE: unlike compile_decision (accept = halt unit ONLY), the
+         residual sum-threshold body carries BOTH branches
+         ([if ok then halt unit else error]) because the decision runs
+         on-chain. So the UPLC text always contains an [error] term on
+         BOTH accept and reject programs; the accept/reject distinction is
+         the RUNTIME outcome from Eval_reference, not the static text.
+         This is the anti-theater point: two thresholds with the same
+         residual shape (same builtins, same error term) produce different
+         runtime outcomes driven by the fold. *)
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "residual sum ok Eval_reference unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev));
+  assert_bool "residual sum ok no Error"
+    (not (Diagnostic.has_error out_ok.diagnostics));
+  (* Reject: residual fold sum = 200 < 250 → Failure + error term. *)
+  let out_bad =
+    Relcore.compile_residual_sum_threshold ~name:"CardaLog-residual-sum-bad"
+      base ~pred:"payment" ~col:1 ~threshold:250 ()
+  in
+  (match out_bad.artifacts with
+  | None -> assert_failure "residual sum reject still produces UPLC"
+  | Some a ->
+      assert_bool "residual sum reject uplc" (String.length a.uplc_text > 0);
+      (* Same builtins present — the fold runs on-chain on the reject path
+         too; only the threshold constant differs. *)
+      let u = String.lowercase_ascii a.uplc_text in
+      assert_bool "residual sum reject: addInteger in UPLC"
+        (contains_substr u "addinteger");
+      assert_bool "residual sum reject: lessThanEqualsInteger in UPLC"
+        (contains_substr u "lessthanequalsinteger");
+      assert_bool "residual sum reject uplc carries an error term"
+        (contains_substr u "error");
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "residual sum reject Eval_reference Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev));
+  assert_bool "residual sum reject no compiler Error"
+    (not (Diagnostic.has_error out_bad.diagnostics))
+
+(** W6 anti-theater: two BAGS, same threshold → different outcomes. This
+    rules out a host-decided constant hidden behind builtin names: the
+    residual outcome must track the actual list contents. *)
+let test_residual_sum_threshold_two_bags _ =
+  (* Bag A: obligation amounts 10,10,10,20 → sum 50. *)
+  let base_a = Relcore.fixture_obligation_bag () in
+  (* Bag B: a different bag with sum < 50 (drop the 20). *)
+  let base_b =
+    Relcore.empty_base
+    |> fun b ->
+      Relcore.assert_bag_fact b
+        { Relcore.pred = "obligation"; args = [ Relcore.TStr "alice"; Relcore.TInt 10 ] }
+    |> fun b ->
+      Relcore.assert_bag_fact b
+        { Relcore.pred = "obligation"; args = [ Relcore.TStr "alice"; Relcore.TInt 10 ] }
+    |> fun b ->
+      Relcore.assert_bag_fact b
+        { Relcore.pred = "obligation"; args = [ Relcore.TStr "alice"; Relcore.TInt 10 ] }
+  in
+  (* Threshold 45: A sums 50 ≥ 45 (accept), B sums 30 < 45 (reject). Same
+     residual shape, same threshold — different outcome driven by the list. *)
+  let out_a =
+    Relcore.compile_residual_sum_threshold ~name:"CardaLog-residual-bagA"
+      base_a ~pred:"obligation" ~col:1 ~threshold:45 ()
+  in
+  let out_b =
+    Relcore.compile_residual_sum_threshold ~name:"CardaLog-residual-bagB"
+      base_b ~pred:"obligation" ~col:1 ~threshold:45 ()
+  in
+  (match out_a.artifacts with
+  | None -> assert_failure "residual bagA artifacts None"
+  | Some a ->
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "residual bagA (sum 50 ≥ 45) unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev));
+  (match out_b.artifacts with
+  | None -> assert_failure "residual bagB artifacts None"
+  | Some a ->
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "residual bagB (sum 30 < 45) Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** W6 — empty relation sums to 0 in residual UPLC (no [PAdd], threshold
+    check still runs on-chain). Threshold 0 accepts, threshold 1 rejects. *)
+let test_residual_sum_threshold_empty _ =
+  let base = Relcore.empty_base in
+  let out_ok =
+    Relcore.compile_residual_sum_threshold ~name:"CardaLog-residual-empty-ok"
+      base ~pred:"payment" ~col:1 ~threshold:0 ()
+  in
+  let out_bad =
+    Relcore.compile_residual_sum_threshold ~name:"CardaLog-residual-empty-bad"
+      base ~pred:"payment" ~col:1 ~threshold:1 ()
+  in
+  (match out_ok.artifacts with
+  | None -> assert_failure "residual empty-ok artifacts None"
+  | Some a ->
+      (* Empty list: no mkCons/headList/addInteger walk, but the threshold
+         comparison still runs. lessThanEqualsInteger must be present. *)
+      let u = String.lowercase_ascii a.uplc_text in
+      assert_bool "residual empty-ok: lessThanEqualsInteger in UPLC"
+        (contains_substr u "lessthanequalsinteger");
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "residual empty-ok (0 ≥ 0) unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev));
+  (match out_bad.artifacts with
+  | None -> assert_failure "residual empty-bad artifacts None"
+  | Some a ->
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "residual empty-bad (0 < 1) Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** W6 — amounts_of_column projects a relation column to an int list
+    (host-side extraction only; the decision runs in residual UPLC). *)
+let test_amounts_of_column _ =
+  let base = Relcore.fixture_payments () in
+  (* [assert_fact] prepends, so order is insertion-reversed; sort both sides. *)
+  assert_equal ~msg:"amounts of payment col 1"
+    ~printer:(fun xs -> "[" ^ String.concat "; " (List.map string_of_int xs) ^ "]")
+    (List.sort compare [ 100; 40; 60 ])
+    (List.sort compare (Relcore.amounts_of_column base "payment" ~col:1));
+  (* Empty predicate → empty list (closed-world). *)
+  assert_equal ~msg:"amounts of unknown pred" ~printer:string_of_int 0
+    (List.length (Relcore.amounts_of_column base "nope" ~col:0));
+  (* Non-int column fails loud. *)
+  let bad =
+    Relcore.empty_base
+    |> fun b ->
+      Relcore.assert_fact b
+        { Relcore.pred = "mixed"; args = [ Relcore.TStr "x"; Relcore.TInt 5 ] }
+  in
+  (try
+     ignore (Relcore.amounts_of_column bad "mixed" ~col:0);
+     assert_failure "amounts_of_column should fail loud on non-TInt col"
+   with Invalid_argument _ -> ())
+
+(** W6 — residual fold bound: lists longer than [max_residual_sum_n] raise
+    [Invalid_argument] rather than silently truncating or host-deciding. *)
+let test_residual_sum_threshold_bound _ =
+  (* Build a payment relation with max_residual_sum_n + 1 rows. *)
+  let over_n = Relcore.max_residual_sum_n + 1 in
+  let base =
+    List.fold_left
+      (fun b i ->
+        Relcore.assert_fact b
+          { Relcore.pred = "payment";
+            args = [ Relcore.TInt i; Relcore.TInt i ] })
+      Relcore.empty_base
+      (List.init over_n (fun i -> i + 1))
+  in
+  (try
+     ignore
+       (Relcore.compile_residual_sum_threshold
+          ~name:"CardaLog-residual-overbound" base ~pred:"payment" ~col:1
+          ~threshold:0 ());
+     assert_failure
+       "compile_residual_sum_threshold should reject N > max_residual_sum_n"
+   with Invalid_argument _ -> ())
+
 (** CLOG-4 seed — host [not_holds] is closed-world NAF over finite facts. *)
 let test_relcore_not_holds _ =
   let base = Relcore.fixture_safe_people () in
@@ -1604,6 +1810,16 @@ let suite =
          >:: test_relcore_bags;
          "CLOG-3 bag-count policy (accept + reject)"
          >:: test_obligation_bag_count_policy;
+         (* W6 — residual bag/relation sum under BE-009 (list-walk fold) *)
+         "W6 residual sum-threshold (accept + reject) on-chain fold"
+         >:: test_residual_sum_threshold_policy;
+         "W6 residual sum-threshold two bags (anti-theater)"
+         >:: test_residual_sum_threshold_two_bags;
+         "W6 residual sum-threshold empty relation (0 in UPLC)"
+         >:: test_residual_sum_threshold_empty;
+         "W6 amounts_of_column host projection" >:: test_amounts_of_column;
+         "W6 residual sum-threshold bound (N > max rejects)"
+         >:: test_residual_sum_threshold_bound;
          (* CLOG-4 seed — stratified NOT on finite extensional facts *)
          "CLOG-4 not_holds closed-world NAF" >:: test_relcore_not_holds;
          "CLOG-4 safe(Who) NAF derive + witness" >:: test_relcore_naf_safe_derive;

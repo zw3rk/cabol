@@ -49,14 +49,50 @@ interpreter on-chain**.
 
 ## 3. Residual accept/reject + Eval_reference
 
-Every host policy funnels through `compile_decision` / `compile_policy`
-/ `compile_policy_with_witness`. The residual UPLC carries no policy
-logic — it is a decision program. Shipped residual paths:
+Most host policies funnel through `compile_decision` /
+`compile_policy` / `compile_policy_with_witness`. For those, the host
+reduces the relational query to a single `bool` and the residual UPLC
+carries no policy logic — it is a plain `halt unit` / `error` decision
+program. Shipped host-decided residual paths:
 
 - vault / signer (CLOG-2 joins)
 - aggregate sum/count thresholds + bag-count threshold (CLOG-3)
 - `safe` / `eligible` NAF (CLOG-4)
 - delegation reachability (CLOG-5)
+
+### 3.1 Residual bag/relation sum under BE-009 (W6)
+
+CLOG-3 aggregate policies lower a **host-computed** boolean. W6 advances
+the residual so the accept/reject **outcome is decided on-chain** by a
+UPLC fold, not by a host boolean:
+
+- `compile_residual_sum_threshold` (in `src/cardalog/relcore.ml`) takes a
+  fact base + predicate + integer column + threshold.
+- The **host** only projects the amount column (`amounts_of_column`,
+  host-side extraction, fails loud on non-`TInt`).
+- The **residual UPLC** builds a `List Data` of `IData` integers
+  (`mkNilData` / `iData` / `mkCons`), folds it with an unrolled
+  `headList` / `tailList` / `unIData` / `addInteger` chain (N ≤ 8), and
+  compares the sum to the threshold with `lessThanEqualsInteger`
+  (`PLte`) → `halt unit` (accept) or `error` (reject).
+
+Anti-theater: the on-chain program carries the list/int builtins on
+**both** accept and reject paths (the decision is the runtime outcome of
+the fold, not a host constant). Verified with `Eval_reference`:
+- two **thresholds** on the same bag → different outcomes
+  (`test_residual_sum_threshold_policy`);
+- two **bags** with the same threshold → different outcomes, driven by
+  list contents (`test_residual_sum_threshold_two_bags`);
+- empty relation sums to 0 in UPLC (`test_residual_sum_threshold_empty`).
+
+The list-walk CPS is built **locally** in `relcore.ml`
+(`residual_build_list` / `residual_walk_sum` / `residual_threshold_check`);
+it does **not** depend on `cabol.pascard`.
+
+**Open gap (honest):** the fold is **unrolled** for N ≤
+`max_residual_sum_n` (8). There is no recursive on-chain fold, no
+multi-stratum UPLC engine, and no general relational interpreter
+on-chain — only this bounded scalar sum reduction.
 
 `witness_recheck` re-derives the decision against the current base; a
 label string carries no trust by itself (adversarial cases covered:
@@ -78,13 +114,20 @@ markers. Not a cost model — tooling/LSP seed surface.
   graphs.
 - **Stratification completeness.** Seed enforces trivial stratification
   (negation only over extensional facts). Multi-stratum scheduler out of
-  scope.
+  scope — **no on-chain relational engine exists**.
 - **Witness trust boundary.** `witness_recheck` sole authority for label
   trust; no on-chain path accepts a label without re-derivation.
 - **Aggregate semantics.** `sum_int_column` fails loud; bags are explicit
   via `assert_bag_fact` (not default).
 - **Determinism.** `explain_plan` / `explain_goal` produce stable strings.
 - **Out-modes / multi / nondet.** Deferred; only `In` + Det/SemiDet seed.
+- **Residual fold bound (W6).** `compile_residual_sum_threshold` unrolls
+  the list-walk for N ≤ `max_residual_sum_n` (8). There is **no recursive
+  on-chain fold**, **no `PERFORM VARYING`-style UPLC loop**, and **no
+  multi-stratum UPLC engine**. Longer amount lists raise
+  `Invalid_argument` rather than silently truncating or falling back to a
+  host decision. A real on-chain relational/aggregation engine remains
+  future work.
 
 ## 6. Shipped test-name anchors (CLOG-7)
 
@@ -124,5 +167,11 @@ the `suite` list). Grep these verbatim:
   - `"CLOG-5 delegation-reach policy compile + Eval_reference"`
 - **CLOG-6 — planner string:**
   - `"CLOG-6 explain_plan planner string"` (incl. multi-rule + mode-err)
+- **W6 — residual bag/relation sum under BE-009 (list-walk fold):**
+  - `"W6 residual sum-threshold (accept + reject) on-chain fold"`
+  - `"W6 residual sum-threshold two bags (anti-theater)"`
+  - `"W6 residual sum-threshold empty relation (0 in UPLC)"`
+  - `"W6 amounts_of_column host projection"`
+  - `"W6 residual sum-threshold bound (N > max rejects)"`
 - **Witness trust (cross-cutting):**
   - `"CLOG-2 witness recheck hardening (label ≠ trust)"`
