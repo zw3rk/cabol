@@ -22,6 +22,19 @@ cross-package API is approved by controller. Cross-FE Dune dependency is
 still disallowed for FE packages by ACL; embedding is via shared kernel
 Value + optional future `cabol.arraycore` extract.
 
+### Spike test (M4 WO-KARDA-SLICE)
+
+`make test-karda` now exercises the embedding path end-to-end: Array_core
+bulk ops (filter → map → sum_lovelace) run off-chain to derive a scalar
+threshold decision; only that scalar accept/reject residual is compiled
+via `Array_core.compile_decision` — no bulk UPLC fold is emitted.
+
+- accept: `test_library_embedding_accept` — 3.3 ADA ≥ 3 ADA threshold
+- reject: `test_library_embedding_reject` — 2.2 ADA < 3 ADA threshold
+
+Names recorded here as required by the WORK ORDER (document working spike
+with a test name).
+
 ## Decision
 
 - Keep **Karda as prototype package** with host ArrayCore.
