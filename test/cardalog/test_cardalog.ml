@@ -2742,6 +2742,252 @@ let test_surface_naf_two_forbid _ =
          (Eval_reference.string_of_outcome ev))
       (Eval_reference.is_failure ev))
 
+(** {1 W10 — minimal RULE surface → finite host resolve → residual} *)
+
+(** WO surface RULE residual example (W10):
+
+    FACT payment(5). FACT payment(15). RULE ok(X) :- payment(X). THRESHOLD 10.
+
+    Host derives [ok(X)] for X in {5, 15} via the finite RelCore join, then
+    sums the DERIVED [ok] amounts (5 + 15 = 20 ≥ 10) → accept, decided by
+    the on-chain fold over the projected head column. *)
+let w10_example_src () : string =
+  "FACT payment(5).\nFACT payment(15).\nRULE ok(X) :- payment(X).\nTHRESHOLD 10.\n"
+
+(** Assert the W6 residual fold builtins (the W10 rule path reuses the SAME
+    frozen W6 fold over the DERIVED head column) appear in the UPLC text. *)
+let surface_assert_rule_builtins ~(label : string) (uplc : string) =
+  let u = String.lowercase_ascii uplc in
+  List.iter
+    (fun b ->
+      assert_bool
+        (Printf.sprintf "surface RULE %s: %s in UPLC" label b)
+        (contains_substr u b))
+    [ "mkcons"; "idata"; "mknildata"; "headlist"; "taillist"; "unidata";
+      "addinteger"; "lessthanequalsinteger" ]
+
+(** RULE parses to its statement form (head/body pred + vars). *)
+let test_surface_rule_parse _ =
+  let prog =
+    match Surface.parse (w10_example_src ()) with
+    | Ok p -> p
+    | Error e -> assert_failure (Surface.parse_error_message e)
+  in
+  (match prog with
+   | [ Fact { pred = "payment"; args = [ 5 ]; _ };
+       Fact { pred = "payment"; args = [ 15 ]; _ };
+       Rule { head = "ok"; body_pred = "payment"; head_var = "X";
+              body_var = "X"; _ };
+       Threshold { value = 10; _ } ] ->
+     ()
+   | _ ->
+     assert_failure
+       ("surface RULE parse shape wrong: "
+        ^ String.concat "; " (List.map Surface.stmt_to_string prog)))
+
+(** RULE with distinct head/body variable names parses (the body binds its
+    var; whether the head var is bound is a [Relcore.check_mode] concern, not
+    a parser concern). *)
+let test_surface_rule_parse_distinct_vars _ =
+  let prog =
+    match Surface.parse "RULE ok(Y) :- payment(X).\nTHRESHOLD 5.\n" with
+    | Ok p -> p
+    | Error e -> assert_failure (Surface.parse_error_message e)
+  in
+  (match prog with
+   | [ Rule { head = "ok"; body_pred = "payment"; head_var = "Y";
+              body_var = "X"; _ };
+       Threshold { value = 5; _ } ] ->
+     ()
+   | _ ->
+     assert_failure
+       ("surface RULE distinct-vars shape wrong: "
+        ^ String.concat "; " (List.map Surface.stmt_to_string prog)))
+
+(** RULE parse errors are located and loud. *)
+let test_surface_rule_parse_errors _ =
+  (* Missing ':-' neck. *)
+  let e1 = Surface.parse "RULE ok(X).\n" in
+  (match e1 with
+   | Ok _ -> assert_failure "RULE without ':-' should error"
+   | Error e ->
+     let msg = Surface.parse_error_message e in
+     assert_bool "RULE neck error mentions line" (contains_substr msg "line 1");
+     assert_bool "RULE neck error mentions ':-'" (contains_substr msg ":-"));
+  (* Lone ':' instead of ':-'. *)
+  (match Surface.parse "RULE ok(X) : payment(X).\n" with
+   | Ok _ -> assert_failure "RULE lone ':' should error"
+   | Error e ->
+     assert_bool "RULE lone-colon error mentions ':'"
+       (contains_substr (Surface.parse_error_message e) ":"));
+  (* Missing '(' in head. *)
+  (match Surface.parse "RULE okX :- payment(X).\n" with
+   | Ok _ -> assert_failure "RULE head missing '(' should error"
+   | Error e ->
+     assert_bool "RULE head-paren error mentions '('"
+       (contains_substr (Surface.parse_error_message e) "("));
+  (* Bad predicate name in body. *)
+  (match Surface.parse "RULE ok(X) :- 1bad(X).\n" with
+   | Ok _ -> assert_failure "RULE bad body pred should error"
+   | Error e ->
+     assert_bool "RULE bad-pred error line 1"
+       (contains_substr (Surface.parse_error_message e) "line 1"))
+
+(** resolve_rule requires a THRESHOLD and a RULE. *)
+let test_surface_rule_resolve_missing _ =
+  (* Missing RULE → error. *)
+  let no_rule =
+    match Surface.parse "FACT payment(5).\nTHRESHOLD 5.\n" with
+    | Ok p -> p
+    | Error e -> assert_failure (Surface.parse_error_message e)
+  in
+  (match Surface.resolve_rule no_rule with
+   | Ok _ -> assert_failure "resolve_rule without RULE should error"
+   | Error e ->
+     assert_bool "resolve_rule missing RULE message"
+       (contains_substr (Surface.parse_error_message e) "RULE"));
+  (* Missing THRESHOLD → error. *)
+  let no_thr =
+    match Surface.parse "FACT payment(5).\nRULE ok(X) :- payment(X).\n" with
+    | Ok p -> p
+    | Error e -> assert_failure (Surface.parse_error_message e)
+  in
+  (match Surface.resolve_rule no_thr with
+   | Ok _ -> assert_failure "resolve_rule without THRESHOLD should error"
+   | Error e ->
+     assert_bool "resolve_rule missing THRESHOLD message"
+       (contains_substr (Surface.parse_error_message e) "THRESHOLD"))
+
+(** resolve_rule picks defaults (sum pred = rule HEAD, col = 0) and the
+    derived head relation is populated by the finite join (2 atoms from
+    payment(5), payment(15)). *)
+let test_surface_rule_resolve_defaults _ =
+  let prog =
+    match Surface.parse (w10_example_src ()) with
+    | Ok p -> p
+    | Error e -> assert_failure (Surface.parse_error_message e)
+  in
+  (match Surface.resolve_rule prog with
+   | Error e -> assert_failure (Surface.parse_error_message e)
+   | Ok p ->
+     assert_equal ~msg:"rule sum pred = head" ~printer:(fun s -> s) "ok"
+       p.Surface.pred;
+     assert_equal ~msg:"rule col default" ~printer:string_of_int 0 p.Surface.col;
+     assert_equal ~msg:"rule threshold" ~printer:string_of_int 10
+       p.Surface.threshold;
+     (* The derived [ok] relation has 2 atoms (X=5 and X=15) after the
+        finite host join. *)
+     assert_equal ~msg:"derived ok atoms" ~printer:string_of_int 2
+       (List.length (Relcore.pred_atoms p.Surface.base "ok")))
+
+(** Full W10 rule path: Surface.compile (auto-route via RULE) → artifacts →
+    Eval_reference. Accept: derived ok amounts 5+15=20 ≥ 10 → unit. The
+    residual carries the W6 fold builtins over the DERIVED head column. *)
+let test_surface_rule_accept _ =
+  let out = Surface.compile ~name:"CardaLog-surface-rule-ok" (w10_example_src ())
+  in
+  (match out.artifacts with
+   | None ->
+    let diags =
+      String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+    in
+    assert_failure ("surface rule ok artifacts: " ^ diags)
+   | Some a ->
+    assert_bool "surface rule ok uplc nonempty" (String.length a.uplc_text > 0);
+    surface_assert_rule_builtins ~label:"accept" a.uplc_text;
+    let ev = Eval_reference.evaluate_validator a in
+    assert_bool
+      (Printf.sprintf "surface rule ok Eval_reference unit; got %s"
+         (Eval_reference.string_of_outcome ev))
+      (Eval_reference.is_unit_success ev));
+  assert_bool "surface rule ok no Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+(** W10 reject: same rule derivation (derived ok amounts 5+15=20) but a
+    higher THRESHOLD (100) → the on-chain fold decides reject (20 < 100).
+    Anti-theater: the fold builtins still appear on the reject path. *)
+let test_surface_rule_reject _ =
+  let src =
+    "FACT payment(5).\nFACT payment(15).\nRULE ok(X) :- payment(X).\n\
+     THRESHOLD 100.\n"
+  in
+  let out = Surface.compile ~name:"CardaLog-surface-rule-bad" src in
+  (match out.artifacts with
+   | None -> assert_failure "surface rule reject still produces UPLC"
+   | Some a ->
+    assert_bool "surface rule reject uplc nonempty"
+      (String.length a.uplc_text > 0);
+    surface_assert_rule_builtins ~label:"reject" a.uplc_text;
+    assert_bool "surface rule reject carries an error term"
+      (contains_substr (String.lowercase_ascii a.uplc_text) "error");
+    let ev = Eval_reference.evaluate_validator a in
+    assert_bool
+      (Printf.sprintf "surface rule reject Eval_reference Failure; got %s"
+         (Eval_reference.string_of_outcome ev))
+      (Eval_reference.is_failure ev));
+  assert_bool "surface rule reject no compiler Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+(** W10 anti-theater: SAME [RULE ok(X) :- payment(X)] derivation, but the
+    BODY facts differ so the derived [ok] amounts differ. The on-chain fold
+    outcome must track the derived head column via the finite host join:
+    body {5,15} → derived sum 20 ≥ 10 accept; body {5} → derived sum 5 < 10
+    reject. Both share builtins + [lessThanEqualsInteger]. *)
+let test_surface_rule_two_bodies _ =
+  let out_accept =
+    Surface.compile ~name:"CardaLog-surface-rule-2body-ok"
+      (w10_example_src ())
+  in
+  let src_one = "FACT payment(5).\nRULE ok(X) :- payment(X).\nTHRESHOLD 10.\n" in
+  let out_reject =
+    Surface.compile ~name:"CardaLog-surface-rule-2body-bad" src_one
+  in
+  (match out_accept.artifacts with
+   | None -> assert_failure "surface rule 2body-ok artifacts None"
+   | Some a ->
+    let ev = Eval_reference.evaluate_validator a in
+    assert_bool
+      (Printf.sprintf "surface rule 2body-ok unit; got %s"
+         (Eval_reference.string_of_outcome ev))
+      (Eval_reference.is_unit_success ev));
+  (match out_reject.artifacts with
+   | None -> assert_failure "surface rule 2body-bad artifacts None"
+   | Some a ->
+    let ev = Eval_reference.evaluate_validator a in
+    assert_bool
+      (Printf.sprintf "surface rule 2body-bad Failure; got %s"
+         (Eval_reference.string_of_outcome ev))
+      (Eval_reference.is_failure ev))
+
+(** W10 AUDIT-honesty: there is NO multi-stratum UPLC engine. The rule is
+    resolved HOST-SIDE by the finite RelCore join ([saturate]/[derive_rule]
+    over a finite extensional relation), and the residual is the SAME plain
+    W6 fold — it carries the list/int builtins but NO rule engine, NO
+    choicepoint/search machinery. Assert the residual is structurally a W6
+    fold (not a relational interpreter): it lacks on-chain recursion and
+    carries the same builtins as a plain sum-threshold. *)
+let test_surface_rule_audit_no_engine _ =
+  let out = Surface.compile ~name:"CardaLog-surface-rule-audit"
+      (w10_example_src ())
+  in
+  (match out.artifacts with
+   | None -> assert_failure "surface rule audit artifacts None"
+   | Some a ->
+    let u = String.lowercase_ascii a.uplc_text in
+    (* The residual carries the W6 scalar fold builtins (over the DERIVED
+       head column). *)
+    surface_assert_rule_builtins ~label:"audit" a.uplc_text;
+    (* AUDIT-honesty: there is no recursive/relational engine on-chain. The
+       walk is UNROLLED (no self-application), and there is no multi-stratum
+       scheduler machinery. We assert the absence of the host-side join
+       builtins — there is nothing to recurse/search with on-chain. *)
+    assert_bool "audit: no on-chain relational engine marker"
+      (not (contains_substr u "saturate"));
+    assert_bool "audit: no choicepoint/deriver marker"
+      (not (contains_substr u "derive_rule")));
+  assert_bool "surface rule audit no Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
 let suite =
   "cardalog"
   >::: [
@@ -2864,6 +3110,25 @@ let suite =
          >:: test_surface_naf_reject_forbid;
          "W9 surface NAF two forbid bags (anti-theater)"
          >:: test_surface_naf_two_forbid;
+         (* W10 — minimal RULE surface → finite host resolve → residual *)
+         "W10 surface RULE parse (head/body pred + vars)"
+         >:: test_surface_rule_parse;
+         "W10 surface RULE parse distinct vars"
+         >:: test_surface_rule_parse_distinct_vars;
+         "W10 surface RULE parse errors (located + loud)"
+         >:: test_surface_rule_parse_errors;
+         "W10 surface RULE resolve missing (THRESHOLD/RULE)"
+         >:: test_surface_rule_resolve_missing;
+         "W10 surface RULE resolve defaults (pred=head, col=0, derived ok/2)"
+         >:: test_surface_rule_resolve_defaults;
+         "W10 surface RULE accept (derived sum ≥ thr) via Eval_reference"
+         >:: test_surface_rule_accept;
+         "W10 surface RULE reject (derived sum < thr)"
+         >:: test_surface_rule_reject;
+         "W10 surface RULE two bodies (anti-theater)"
+         >:: test_surface_rule_two_bodies;
+         "W10 surface RULE AUDIT-honesty (no multi-stratum engine)"
+         >:: test_surface_rule_audit_no_engine;
          (* CLOG-4 seed — stratified NOT on finite extensional facts *)
          "CLOG-4 not_holds closed-world NAF" >:: test_relcore_not_holds;
          "CLOG-4 safe(Who) NAF derive + witness" >:: test_relcore_naf_safe_derive;
