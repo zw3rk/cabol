@@ -82,6 +82,7 @@ end
 module Parse : sig
   val of_string : string -> (Ast.program, string) result
   val of_file : string -> (Ast.program, string) result
+  val menhir_of_string : string -> (Ast.program, string) result
 end
 
 (** {1 Host scalar interpreter (PASC-2)} *)

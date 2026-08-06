@@ -1,0 +1,369 @@
+%{
+(** PasCard Menhir grammar (PASC-0 progressive surface). *)
+
+open Ast
+
+type body_item =
+  | Bind of string * expr
+  | Stmt of stmt
+
+let rec assemble_body = function
+  | [] -> failwith "PasCard parse: missing body"
+  | [ Stmt s ] -> s
+  | [ Bind (x, _) ] ->
+      failwith
+        (Printf.sprintf "PasCard parse: let %s = … needs a following body" x)
+  | Bind (x, e) :: rest -> Let (x, e, assemble_body rest)
+  | Stmt s :: rest -> Seq (s, assemble_body rest)
+
+let nest_case scrut arms otherwise =
+  let rec nest = function
+    | [] -> otherwise
+    | (pat, body) :: rest -> If (Eq (scrut, pat), body, nest rest)
+  in
+  nest arms
+
+type hdr =
+  | HParams of string list
+  | HPurpose of Cabol_kernel.Script_context.purpose
+  | HRedeemer of redeemer_tag
+  | HSchema of schema_decl
+  | HType of type_decl
+
+let apply_headers (hs : hdr list) =
+  let params = ref [ "ctx" ] in
+  let purpose = ref None in
+  let redeemer = ref None in
+  let schema = ref None in
+  let types = ref [] in
+  let params_seen = ref false in
+  let purpose_seen = ref false in
+  let redeemer_seen = ref false in
+  let schema_seen = ref false in
+  List.iter
+    (function
+      | HParams ids ->
+          if !params_seen then failwith "PasCard parse: duplicate params line";
+          params_seen := true;
+          params := if ids = [] then [ "ctx" ] else ids
+      | HPurpose p ->
+          if !purpose_seen then
+            failwith "PasCard parse: duplicate purpose line";
+          purpose_seen := true;
+          purpose := Some p
+      | HRedeemer r ->
+          if !redeemer_seen then
+            failwith "PasCard parse: duplicate redeemer line";
+          redeemer_seen := true;
+          redeemer := Some r
+      | HSchema s ->
+          if !schema_seen then
+            failwith "PasCard parse: duplicate schema line";
+          schema_seen := true;
+          schema := Some s
+      | HType t -> types := t :: !types)
+    hs;
+  (!params, !purpose, !redeemer, !schema, List.rev !types)
+
+let builtins =
+  [
+    "Int";
+    "Bool";
+    "Unit";
+    "PubKeyHash";
+    "PosixTime";
+    "CurrencySymbol";
+    "TokenAmount";
+    "ByteString";
+    "Lovelace";
+    "TokenName";
+  ]
+
+let known_type types typ =
+  List.exists (String.equal typ) builtins
+  || List.exists
+       (function Enum { name; _ } -> String.equal name typ)
+       types
+%}
+
+%token <int> INT
+%token <string> IDENT
+%token PROGRAM PARAMS PURPOSE REDEEMER SCHEMA TYPE ENUM
+%token ACCEPT REJECT LET
+%token REQUIRE_EQ REQUIRE_LT REQUIRE_LE REQUIRE_TRUE REQUIRE_FALSE
+%token REQUIRE_SCHEMA_LOCK
+%token IF_TRUE_ACCEPT IF_EQ_ACCEPT IF_EQ IF_LT IF_LE ELSE END_IF
+%token CASE WHEN OTHERWISE END_CASE
+%token LOVELACE_LEQ REQUIRE_VALUE_LEQ
+%token SPENDING MINTING REWARDING CERTIFYING VOTING PROPOSING
+%token UNIT TRUE FALSE OPAQUE
+%token EQ COLON
+%token NEWLINE
+%token EOF
+
+%start <Ast.program> main
+%%
+
+main:
+  | p = program EOF { p }
+  ;
+
+program:
+  | PROGRAM name = IDENT nl headers = headers items = body_items
+    {
+      let params, purpose, redeemer, schema, types = apply_headers headers in
+      (* Validate schema field types against declared enums + builtins. *)
+      (match schema with
+      | None -> ()
+      | Some s ->
+          List.iter
+            (fun (fname, typ) ->
+              if not (known_type types typ) then
+                failwith
+                  (Printf.sprintf
+                     "PasCard parse: schema field %S has unknown type %S"
+                     fname typ))
+            s.fields);
+      let body =
+        match items with
+        | [] -> failwith "PasCard parse: missing body"
+        | _ -> assemble_body items
+      in
+      {
+        name;
+        params;
+        body;
+        purpose;
+        spending_view = None;
+        redeemer;
+        schema;
+        types;
+      }
+    }
+  ;
+
+(* One or more newlines (blank lines already skipped by lexer mostly). *)
+nl:
+  | NEWLINE { () }
+  | NEWLINE nl { () }
+  ;
+
+headers:
+  | { [] }
+  | h = header nl rest = headers { h :: rest }
+  ;
+
+header:
+  | PARAMS ids = idents { HParams ids }
+  | PURPOSE p = purpose_tok { HPurpose p }
+  | REDEEMER r = redeemer_tok { HRedeemer r }
+  | TYPE name = IDENT ENUM tags = idents
+    {
+      if tags = [] then
+        failwith "PasCard parse: type expects 'type <Name> enum <Tag>…'";
+      HType (Enum { name; tags })
+    }
+  | SCHEMA name = IDENT ver = INT fields = schema_fields
+    {
+      HSchema
+        { schema_name = name; schema_version = ver; fields }
+    }
+  ;
+
+purpose_tok:
+  | SPENDING { Cabol_kernel.Script_context.Spending }
+  | MINTING { Cabol_kernel.Script_context.Minting }
+  | REWARDING { Cabol_kernel.Script_context.Rewarding }
+  | CERTIFYING { Cabol_kernel.Script_context.Certifying }
+  | VOTING { Cabol_kernel.Script_context.Voting }
+  | PROPOSING { Cabol_kernel.Script_context.Proposing }
+  | id = IDENT
+    {
+      match Cabol_kernel.Script_context.purpose_of_string id with
+      | Some p -> p
+      | None ->
+          failwith
+            (Printf.sprintf
+               "PasCard parse: unknown purpose %S (expected spending | \
+                minting | rewarding | certifying | voting | proposing)"
+               id)
+    }
+  ;
+
+redeemer_tok:
+  | UNIT { Unit }
+  | TRUE { Bool true }
+  | FALSE { Bool false }
+  | OPAQUE { Opaque }
+  | n = INT { Int n }
+  ;
+
+idents:
+  | { [] }
+  | id = IDENT rest = idents { id :: rest }
+  ;
+
+schema_fields:
+  | { [] }
+  | name = IDENT COLON typ = IDENT rest = schema_fields
+    { (name, typ) :: rest }
+  ;
+
+body_items:
+  | { [] }
+  | item = body_item nl rest = body_items { item :: rest }
+  ;
+
+body_item:
+  | LET id = IDENT EQ n = INT { Bind (id, Int n) }
+  | s = stmt { Stmt s }
+  ;
+
+stmt:
+  | ACCEPT { Accept }
+  | REJECT msg = reject_words { Reject msg }
+  | REQUIRE_TRUE { Require (Bool true, "require-true") }
+  | REQUIRE_FALSE { Require (Bool false, "require-false") }
+  | REQUIRE_EQ a = operand b = operand
+    { Require (Eq (a, b), "require-eq") }
+  | REQUIRE_LT a = operand b = operand
+    { Require (Lt (a, b), "require-lt") }
+  | REQUIRE_LE a = operand b = operand
+    { Require (Le (a, b), "require-le") }
+  | REQUIRE_SCHEMA_LOCK hex = IDENT
+    { Require (Bool false, "schema-lock:" ^ String.lowercase_ascii hex) }
+  | IF_TRUE_ACCEPT { If (Bool true, Accept, Reject "else") }
+  | IF_EQ_ACCEPT a = operand b = operand
+    { If (Eq (a, b), Accept, Reject "else") }
+  | LOVELACE_LEQ need = INT have = INT
+    {
+      RequireLovelaceLeq
+        { need; have; message = "lovelace-insufficient" }
+    }
+  | REQUIRE_VALUE_LEQ need = INT have = INT
+    {
+      RequireValueLeq
+        {
+          need_lovelace = need;
+          have_lovelace = have;
+          need_assets = [];
+          have_assets = [];
+          message = "value-insufficient";
+        }
+    }
+  | IF_EQ a = operand b = operand nl th = arm_body ELSE nl el = arm_body END_IF
+    { If (Eq (a, b), th, el) }
+  | IF_EQ a = operand b = operand nl th = arm_body END_IF
+    { If (Eq (a, b), th, Reject "else") }
+  | IF_LT a = operand b = operand nl th = arm_body ELSE nl el = arm_body END_IF
+    { If (Lt (a, b), th, el) }
+  | IF_LT a = operand b = operand nl th = arm_body END_IF
+    { If (Lt (a, b), th, Reject "else") }
+  | IF_LE a = operand b = operand nl th = arm_body ELSE nl el = arm_body END_IF
+    { If (Le (a, b), th, el) }
+  | IF_LE a = operand b = operand nl th = arm_body END_IF
+    { If (Le (a, b), th, Reject "else") }
+  | CASE scrut = operand nl arms = when_arms other = otherwise_opt END_CASE
+    {
+      if arms = [] then
+        failwith "PasCard parse: case needs at least one when arm";
+      let o =
+        match other with Some s -> s | None -> Reject "case-no-match"
+      in
+      nest_case scrut arms o
+    }
+  ;
+
+when_arms:
+  | { [] }
+  | WHEN pat = operand nl body = arm_body rest = when_arms
+    { (pat, body) :: rest }
+  ;
+
+otherwise_opt:
+  | { None }
+  | OTHERWISE nl body = arm_body { Some body }
+  ;
+
+(* Arm bodies: one or more body_items until a block closer (parsed by
+   stopping at ELSE/END_IF/WHEN/OTHERWISE/END_CASE via greedy item list
+   that only allows simple items — multi-stmt via repeated body_item nl).
+
+   For nested structure, arm_body is a non-empty list of simple stmts/lets
+   (not nested case/if for v1 Menhir — nested if-eq blocks still work as
+   stmt). *)
+arm_body:
+  | items = arm_items
+    {
+      match items with
+      | [] -> failwith "PasCard parse: empty block body"
+      | _ -> assemble_body items
+    }
+  ;
+
+(* Prefer multi-item list; allow trailing newline after last item so
+   WHEN/OTHERWISE/ELSE/END_* closers remain for the parent. *)
+arm_items:
+  | item = simple_item NEWLINE rest = arm_items { item :: rest }
+  | item = simple_item NEWLINE { [ item ] }
+  | item = simple_item { [ item ] }
+  ;
+
+simple_item:
+  | LET id = IDENT EQ n = INT { Bind (id, Int n) }
+  | s = simple_stmt { Stmt s }
+  ;
+
+simple_stmt:
+  | ACCEPT { Accept }
+  | REJECT msg = reject_words { Reject msg }
+  | REQUIRE_TRUE { Require (Bool true, "require-true") }
+  | REQUIRE_FALSE { Require (Bool false, "require-false") }
+  | REQUIRE_EQ a = operand b = operand
+    { Require (Eq (a, b), "require-eq") }
+  | REQUIRE_LT a = operand b = operand
+    { Require (Lt (a, b), "require-lt") }
+  | REQUIRE_LE a = operand b = operand
+    { Require (Le (a, b), "require-le") }
+  | REQUIRE_SCHEMA_LOCK hex = IDENT
+    { Require (Bool false, "schema-lock:" ^ String.lowercase_ascii hex) }
+  | IF_TRUE_ACCEPT { If (Bool true, Accept, Reject "else") }
+  | IF_EQ_ACCEPT a = operand b = operand
+    { If (Eq (a, b), Accept, Reject "else") }
+  | LOVELACE_LEQ need = INT have = INT
+    {
+      RequireLovelaceLeq
+        { need; have; message = "lovelace-insufficient" }
+    }
+  | REQUIRE_VALUE_LEQ need = INT have = INT
+    {
+      RequireValueLeq
+        {
+          need_lovelace = need;
+          have_lovelace = have;
+          need_assets = [];
+          have_assets = [];
+          message = "value-insufficient";
+        }
+    }
+  ;
+
+operand:
+  | n = INT { Int n }
+  | id = IDENT { Var id }
+  ;
+
+reject_words:
+  | { "reject" }
+  | w = word rest = words { String.concat " " (w :: rest) }
+  ;
+
+words:
+  | { [] }
+  | w = word rest = words { w :: rest }
+  ;
+
+word:
+  | id = IDENT { id }
+  | n = INT { string_of_int n }
+  ;

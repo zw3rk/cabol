@@ -44,10 +44,15 @@
       end-case
     ]}
 
-    Not full dossier Pascal/Menhir yet — progressive recursive-descent. *)
+    {b PASC-0 Menhir path:} primary parse uses ocamllex + Menhir
+    ([Lexer]/[Parser]); recursive-descent ([Parse_rd]) is the fallback
+    for residual edge cases and richer located diagnostics. *)
 
 val of_string : string -> (Ast.program, string) result
-(** Parse source text into a host [Ast.program]. *)
+(** Parse source text into a host [Ast.program] (Menhir primary). *)
 
 val of_file : string -> (Ast.program, string) result
 (** Read [path] and parse; I/O failure → [Error]. *)
+
+val menhir_of_string : string -> (Ast.program, string) result
+(** Menhir-only parse (no RD fallback). For parity tests. *)

@@ -1,0 +1,97 @@
+{
+(** PasCard surface lexer (PASC-0 Menhir path). *)
+
+open Lexing
+open Parser
+
+exception Error of string * position
+
+let update_loc lexbuf =
+  let pos = lexbuf.lex_curr_p in
+  lexbuf.lex_curr_p <-
+    { pos with pos_lnum = pos.pos_lnum + 1; pos_bol = pos.pos_cnum }
+
+let keywords =
+  let t = Hashtbl.create 64 in
+  List.iter
+    (fun (k, v) -> Hashtbl.add t k v)
+    [
+      ("program", PROGRAM);
+      ("params", PARAMS);
+      ("purpose", PURPOSE);
+      ("redeemer", REDEEMER);
+      ("schema", SCHEMA);
+      ("type", TYPE);
+      ("enum", ENUM);
+      ("accept", ACCEPT);
+      ("reject", REJECT);
+      ("let", LET);
+      ("require-eq", REQUIRE_EQ);
+      ("require-lt", REQUIRE_LT);
+      ("require-le", REQUIRE_LE);
+      ("require-true", REQUIRE_TRUE);
+      ("require-false", REQUIRE_FALSE);
+      ("require-schema-lock", REQUIRE_SCHEMA_LOCK);
+      ("if-true-accept", IF_TRUE_ACCEPT);
+      ("if-eq-accept", IF_EQ_ACCEPT);
+      ("if-eq", IF_EQ);
+      ("if-lt", IF_LT);
+      ("if-le", IF_LE);
+      ("else", ELSE);
+      ("end-if", END_IF);
+      ("case", CASE);
+      ("when", WHEN);
+      ("otherwise", OTHERWISE);
+      ("end-case", END_CASE);
+      ("lovelace-leq", LOVELACE_LEQ);
+      ("require-value-leq", REQUIRE_VALUE_LEQ);
+      ("spending", SPENDING);
+      ("minting", MINTING);
+      ("rewarding", REWARDING);
+      ("certifying", CERTIFYING);
+      ("voting", VOTING);
+      ("proposing", PROPOSING);
+      ("unit", UNIT);
+      ("true", TRUE);
+      ("false", FALSE);
+      ("opaque", OPAQUE);
+    ];
+  t
+
+let ident_or_kw s =
+  match Hashtbl.find_opt keywords (String.lowercase_ascii s) with
+  | Some tok -> tok
+  | None -> IDENT s
+}
+
+let digit = ['0'-'9']
+let hexdigit = ['0'-'9' 'a'-'f' 'A'-'F']
+let alpha = ['a'-'z' 'A'-'Z' '_']
+let alnum = alpha | digit | ['-']
+let ws = [' ' '\t' '\r']
+
+rule token = parse
+  | ws+           { token lexbuf }
+  | '\n'          { update_loc lexbuf; NEWLINE }
+  | '#' [^ '\n']* { token lexbuf }
+  (* Longest match: hex-looking runs (incl. pure digits with a-f later)
+     vs pure integers. Pure digits → INT; anything with a-f → IDENT
+     (schema lock fingerprints). *)
+  | hexdigit+ as h
+    {
+      let pure_digits =
+        String.for_all (function '0' .. '9' -> true | _ -> false) h
+      in
+      if pure_digits then INT (int_of_string h) else IDENT h
+    }
+  | alpha alnum* as id { ident_or_kw id }
+  | '='           { EQ }
+  | ':'           { COLON }
+  | eof           { EOF }
+  | _ as c
+    {
+      raise
+        (Error
+           ( Printf.sprintf "unexpected character %C" c,
+             lexbuf.lex_curr_p ))
+    }

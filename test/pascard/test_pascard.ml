@@ -1394,6 +1394,50 @@ let test_c06_live_sc _ =
       assert_artifacts_ok ~label:"c06 live" out;
       assert_bool "c06 accept" (Eval_reference.is_unit_success ev)
 
+(** PASC-0: Menhir path accepts core surface without RD fallback. *)
+let test_menhir_primary_accept _ =
+  let src =
+    "program M\nparams ctx\npurpose spending\nredeemer 0\nrequire-eq 1 1\naccept\n"
+  in
+  match Pascard.Parse.menhir_of_string src with
+  | Error m -> assert_failure ("menhir: " ^ m)
+  | Ok p ->
+      assert_equal ~printer:(fun s -> s) "M" p.name;
+      assert_artifacts_ok ~label:"menhir compile" (Pascard.compile_program p)
+
+let test_menhir_case_and_schema _ =
+  let src =
+    "program C\nparams ctx\ntype Status enum Ok Pending\nschema S 1 \
+     status:Status\ncase 0\nwhen 0\naccept\notherwise\nreject bad\nend-case\n"
+  in
+  match Pascard.Parse.menhir_of_string src with
+  | Error m -> assert_failure ("menhir case: " ^ m)
+  | Ok p ->
+      assert_bool "has type" (List.length p.types = 1);
+      assert_bool "has schema" (Option.is_some p.schema);
+      assert_artifacts_ok ~label:"menhir case" (Pascard.compile_program p)
+
+let test_menhir_parity_with_rd _ =
+  let samples =
+    [
+      "program A\nparams ctx\naccept\n";
+      "program B\nparams ctx\nlet x = 3\nrequire-lt 0 x\naccept\n";
+      "program C\nparams ctx\nif-eq 1 1\naccept\nelse\nreject no\nend-if\n";
+    ]
+  in
+  List.iter
+    (fun src ->
+      match
+        (Pascard.Parse.menhir_of_string src, Pascard.Parse.of_string src)
+      with
+      | Ok m, Ok u ->
+          assert_equal ~printer:(fun s -> s) ~msg:"name" m.name u.name;
+          assert_artifacts_ok ~label:"menhir parity"
+            (Pascard.compile_program m)
+      | Error e, _ -> assert_failure ("menhir fail: " ^ e)
+      | _, Error e -> assert_failure ("unified fail: " ^ e))
+    samples
+
 (** PASC-2: host interpreter scalar Let/If/Require (no UPLC). *)
 let test_host_eval_scalar _ =
   let src =
@@ -1930,6 +1974,9 @@ let suite =
          >:: test_c01_fixture_bound_vars_accept_reject;
          "PASC-3: C01 live case SC accept/reject" >:: test_c01_live_case_sc;
          "PASC-3: C06 live mint SC" >:: test_c06_live_sc;
+         "PASC-0: Menhir primary accept+compile" >:: test_menhir_primary_accept;
+         "PASC-0: Menhir case+schema" >:: test_menhir_case_and_schema;
+         "PASC-0: Menhir parity samples" >:: test_menhir_parity_with_rd;
          "PASC-2: host_eval scalar Let/If/Require" >:: test_host_eval_scalar;
          "PASC-2: host_eval after Sc_fixture inject"
          >:: test_host_eval_after_sc_inject;

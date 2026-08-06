@@ -1,12 +1,27 @@
-; PasCard product-track frontend (Wave 4 Gate 3).
+; PasCard product-track frontend (Wave 4 Gate 3 / PASC-0 Menhir).
 ; Host AST → Cps_builder lower → compile_from_cps under No_fields.
-; Full surface syntax / C01 semantics are out of scope for this package slice.
+
+(ocamllex lexer)
+
+(menhir
+ (modules parser)
+ (flags --explain))
 
 (library
  (name cabol_pascard)
  (public_name cabol.pascard)
  (libraries cabol.backend cabol.cps cabol.common cabol.kernel zarith)
- (modules pascard ast lower parse smoke pretty host_eval))
+ (modules
+  pascard
+  ast
+  lower
+  lexer
+  parser
+  parse_rd
+  parse
+  smoke
+  pretty
+  host_eval))
 
 (executable
  (public_name pascard)

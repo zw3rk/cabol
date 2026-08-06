@@ -1,745 +1,108 @@
-(** PasCard line-oriented surface with multi-line case/if (PASC-0).
+(** PasCard surface parse — Menhir primary path (PASC-0).
 
-    See [parse.mli]. Errors include [line N:] when a physical line is known. *)
+    Falls back to the recursive-descent parser ([Parse_rd]) when Menhir
+    rejects a source, so located error messages and edge cases remain
+    covered. Schema fingerprint locks are resolved post-parse. *)
 
-let strip_comment (line : string) : string =
-  match String.index_opt line '#' with
-  | None -> line
-  | Some i -> String.sub line 0 i
+open Ast
 
-let trim = String.trim
-
-(** Split on whitespace; empty tokens dropped. *)
-let tokens (s : string) : string list =
-  s |> String.split_on_char ' '
-  |> List.filter (fun t -> String.trim t <> "")
-  |> List.map String.trim
-
-let lower_ascii (s : string) : string = String.lowercase_ascii s
-
-type nline = { line : int; text : string }
-
-(** Physical lines → non-empty logical lines with 1-based numbers. *)
-let numbered_lines (src : string) : nline list =
-  src |> String.split_on_char '\n'
-  |> List.mapi (fun i l ->
-         { line = i + 1; text = trim (strip_comment l) })
-  |> List.filter (fun nl -> nl.text <> "")
-
-let err ?(line : int option) (msg : string) : ('a, string) result =
-  match line with
-  | None -> Error (Printf.sprintf "PasCard parse: %s" msg)
-  | Some n -> Error (Printf.sprintf "PasCard parse: line %d: %s" n msg)
-
-let parse_int ~ctx ~line (tok : string) : (int, string) result =
-  match int_of_string_opt tok with
-  | Some n -> Ok n
-  | None ->
-      err ~line (Printf.sprintf "%s: expected integer, got %S" ctx tok)
-
-let parse_purpose_token ~line (tok : string) :
-    (Cabol_kernel.Script_context.purpose, string) result =
-  match Cabol_kernel.Script_context.purpose_of_string tok with
-  | Some p -> Ok p
-  | None ->
-      err ~line
-        (Printf.sprintf
-           "unknown purpose %S (expected spending | minting | rewarding | \
-            certifying | voting | proposing)"
-           tok)
-
-let parse_redeemer_token ~line (tok : string) : (Ast.redeemer_tag, string) result
-    =
-  match lower_ascii tok with
-  | "unit" -> Ok Ast.Unit
-  | "true" -> Ok (Ast.Bool true)
-  | "false" -> Ok (Ast.Bool false)
-  | "opaque" -> Ok Ast.Opaque
-  | other -> (
-      match int_of_string_opt other with
-      | Some n -> Ok (Ast.Int n)
-      | None ->
-          err ~line
-            (Printf.sprintf
-               "unknown redeemer %S (expected unit | true | false | <int> | \
-                opaque)"
-               tok))
-
-(** Intermediate body item before folding into [Ast.stmt]. *)
-type body_item =
-  | Bind of string * Ast.expr
-  | Stmt of Ast.stmt
-
-let is_reserved_ident (id : string) : bool =
-  match lower_ascii id with
-  | "accept" | "reject" | "require-eq" | "require-lt" | "require-le"
-  | "require-true" | "require-false" | "require-schema-lock" | "if-true-accept"
-  | "if-eq-accept" | "if-eq" | "if-lt" | "if-le" | "else" | "end-if" | "case"
-  | "when" | "otherwise" | "end-case" | "lovelace-leq" | "require-value-leq"
-  | "let" | "params" | "purpose" | "redeemer" | "program" | "schema" | "type"
-  | "enum" ->
-      true
-  | _ -> false
-
-let parse_let_id ~line (id : string) : (string, string) result =
-  if String.trim id = "" then err ~line "let binding empty name"
-  else if is_reserved_ident id then
-    err ~line (Printf.sprintf "let binding name %S is reserved" id)
-  else if int_of_string_opt id <> None then
-    err ~line (Printf.sprintf "let binding name %S looks like an integer" id)
-  else Ok id
-
-(** Operand for residual comparisons: integer literal or bare identifier. *)
-let parse_eq_operand ~ctx ~line (tok : string) : (Ast.expr, string) result =
-  match int_of_string_opt tok with
-  | Some n -> Ok (Ast.Int n)
-  | None -> (
-      match parse_let_id ~line tok with
-      | Ok name -> Ok (Ast.Var name)
-      | Error _ ->
-          err ~line
-            (Printf.sprintf "%s: expected integer or identifier, got %S" ctx tok))
-
-(** Builtin nominal types allowed in schema field types (PASC-1). *)
-let builtin_type_names =
-  [
-    "Int";
-    "Bool";
-    "Unit";
-    "PubKeyHash";
-    "PosixTime";
-    "CurrencySymbol";
-    "TokenAmount";
-    "ByteString";
-    "Lovelace";
-    "TokenName";
-  ]
-
-let schema_to_kernel (s : Ast.schema_decl) : Cabol_kernel.Schema.t =
+let schema_to_kernel (s : schema_decl) : Cabol_kernel.Schema.t =
   Cabol_kernel.Schema.make ~name:s.schema_name ~version:s.schema_version
     ~fields:
       (List.map
          (fun (name, typ) -> { Cabol_kernel.Schema.name; typ })
          s.fields)
 
-(** Single-line body statement (not let / not block openers).
+(** Rewrite [Require (Bool false, "schema-lock:<hex>")] using program schema. *)
+let resolve_schema_locks (p : program) : program =
+  let fp_of =
+    match p.schema with
+    | None -> None
+    | Some s ->
+        Some
+          (Cabol_kernel.Schema.content_fingerprint (schema_to_kernel s))
+  in
+  let rewrite_require msg =
+    let prefix = "schema-lock:" in
+    let plen = String.length prefix in
+    if String.length msg > plen && String.sub msg 0 plen = prefix then
+      let hex = String.sub msg plen (String.length msg - plen) in
+      match fp_of with
+      | None ->
+          Require
+            ( Bool false,
+              "require-schema-lock needs a schema header on the program" )
+      | Some fp ->
+          if String.equal fp hex then
+            Require (Bool true, "require-schema-lock")
+          else
+            Require
+              ( Bool false,
+                Printf.sprintf
+                  "schema fingerprint mismatch (got %s, want %s)" fp hex )
+    else Require (Bool false, msg)
+  in
+  let rec rw_stmt = function
+    | Require (Bool false, msg) as r -> (
+        let prefix = "schema-lock:" in
+        let plen = String.length prefix in
+        if String.length msg >= plen && String.sub msg 0 plen = prefix then
+          match rewrite_require msg with
+          | Require (c, m) -> Require (c, m)
+          | other -> other
+        else r)
+    | Require (e, m) -> Require (e, m)
+    | If (c, t, e) -> If (c, rw_stmt t, rw_stmt e)
+    | Seq (a, b) -> Seq (rw_stmt a, rw_stmt b)
+    | Let (x, e, b) -> Let (x, e, rw_stmt b)
+    | other -> other
+  in
+  { p with body = rw_stmt p.body }
 
-    [schema] is needed for [require-schema-lock <hex>] host fingerprint
-    check (PASC-1). *)
-let parse_simple_stmt ~line ~(schema : Ast.schema_decl option)
-    (toks : string list) : (Ast.stmt, string) result =
-  match toks with
-  | [] -> err ~line "empty body line"
-  | kw :: rest -> (
-      match lower_ascii kw with
-      | "accept" ->
-          if rest <> [] then err ~line "accept takes no arguments"
-          else Ok Ast.Accept
-      | "reject" ->
-          let msg =
-            if rest = [] then "reject" else String.concat " " rest
-          in
-          Ok (Ast.Reject msg)
-      | "require-true" ->
-          if rest <> [] then err ~line "require-true takes no arguments"
-          else Ok (Ast.Require (Ast.Bool true, "require-true"))
-      | "require-false" ->
-          if rest <> [] then err ~line "require-false takes no arguments"
-          else Ok (Ast.Require (Ast.Bool false, "require-false"))
-      | "require-schema-lock" -> (
-          match rest with
-          | [ hex ] -> (
-              match schema with
-              | None ->
-                  err ~line
-                    "require-schema-lock needs a schema header on the program"
-              | Some s ->
-                  let fp =
-                    Cabol_kernel.Schema.content_fingerprint
-                      (schema_to_kernel s)
-                  in
-                  let hex = String.lowercase_ascii (String.trim hex) in
-                  if String.equal fp hex then
-                    Ok
-                      (Ast.Require
-                         (Ast.Bool true, "require-schema-lock"))
-                  else
-                    Ok
-                      (Ast.Require
-                         ( Ast.Bool false,
-                           Printf.sprintf
-                             "schema fingerprint mismatch (got %s, want %s)"
-                             fp hex )))
-          | _ ->
-              err ~line
-                "require-schema-lock expects one hex fingerprint \
-                 (require-schema-lock <hex>)")
-      | "if-true-accept" ->
-          if rest <> [] then err ~line "if-true-accept takes no arguments"
-          else Ok (Ast.If (Ast.Bool true, Ast.Accept, Ast.Reject "else"))
-      | "if-eq-accept" -> (
-          match rest with
-          | [ a; b ] -> (
-              match
-                ( parse_eq_operand ~ctx:"if-eq-accept" ~line a,
-                  parse_eq_operand ~ctx:"if-eq-accept" ~line b )
-              with
-              | Ok left, Ok right ->
-                  Ok
-                    (Ast.If
-                       (Ast.Eq (left, right), Ast.Accept, Ast.Reject "else"))
-              | Error m, _ | _, Error m -> Error m)
-          | _ ->
-              err ~line
-                "if-eq-accept expects two operands (if-eq-accept <int|id> \
-                 <int|id>)")
-      | "require-eq" -> (
-          match rest with
-          | [ a; b ] -> (
-              match
-                ( parse_eq_operand ~ctx:"require-eq" ~line a,
-                  parse_eq_operand ~ctx:"require-eq" ~line b )
-              with
-              | Ok left, Ok right ->
-                  Ok (Ast.Require (Ast.Eq (left, right), "require-eq"))
-              | Error m, _ | _, Error m -> Error m)
-          | _ ->
-              err ~line
-                "require-eq expects two operands (require-eq <int|id> \
-                 <int|id>)")
-      | "require-lt" -> (
-          match rest with
-          | [ a; b ] -> (
-              match
-                ( parse_eq_operand ~ctx:"require-lt" ~line a,
-                  parse_eq_operand ~ctx:"require-lt" ~line b )
-              with
-              | Ok left, Ok right ->
-                  Ok (Ast.Require (Ast.Lt (left, right), "require-lt"))
-              | Error m, _ | _, Error m -> Error m)
-          | _ ->
-              err ~line
-                "require-lt expects two operands (require-lt <int|id> \
-                 <int|id>)")
-      | "require-le" -> (
-          match rest with
-          | [ a; b ] -> (
-              match
-                ( parse_eq_operand ~ctx:"require-le" ~line a,
-                  parse_eq_operand ~ctx:"require-le" ~line b )
-              with
-              | Ok left, Ok right ->
-                  Ok (Ast.Require (Ast.Le (left, right), "require-le"))
-              | Error m, _ | _, Error m -> Error m)
-          | _ ->
-              err ~line
-                "require-le expects two operands (require-le <int|id> \
-                 <int|id>)")
-      | "lovelace-leq" -> (
-          match rest with
-          | [ a; b ] -> (
-              match
-                ( parse_int ~ctx:"lovelace-leq" ~line a,
-                  parse_int ~ctx:"lovelace-leq" ~line b )
-              with
-              | Ok need, Ok have ->
-                  Ok
-                    (Ast.RequireLovelaceLeq
-                       {
-                         need;
-                         have;
-                         message = "lovelace-insufficient";
-                       })
-              | Error m, _ | _, Error m -> Error m)
-          | _ ->
-              err ~line
-                "lovelace-leq expects two integers (lovelace-leq <need> \
-                 <have>)")
-      | "require-value-leq" -> (
-          match rest with
-          | [ a; b ] -> (
-              match
-                ( parse_int ~ctx:"require-value-leq" ~line a,
-                  parse_int ~ctx:"require-value-leq" ~line b )
-              with
-              | Ok need_lovelace, Ok have_lovelace ->
-                  Ok
-                    (Ast.RequireValueLeq
-                       {
-                         need_lovelace;
-                         have_lovelace;
-                         need_assets = [];
-                         have_assets = [];
-                         message = "value-insufficient";
-                       })
-              | Error m, _ | _, Error m -> Error m)
-          | _ ->
-              err ~line
-                "require-value-leq expects two integers (require-value-leq \
-                 <need_lovelace> <have_lovelace>)")
-      | other ->
-          err ~line
-            (Printf.sprintf
-               "unknown body keyword %S (expected accept | reject | let | \
-                require-* | require-schema-lock | if-true-accept | \
-                if-eq-accept | if-eq | if-lt | if-le | case | lovelace-leq | \
-                require-value-leq)"
-               other))
-
-(** Fold body items: [Bind] wraps remainder as [Let]; [Stmt] right-folds
-    via [Seq]. *)
-let rec assemble_body (items : body_item list) : (Ast.stmt, string) result =
-  match items with
-  | [] ->
+let menhir_of_string (src : string) : (program, string) result =
+  let lexbuf = Lexing.from_string src in
+  lexbuf.lex_curr_p <-
+    { lexbuf.lex_curr_p with pos_fname = "<input>"; pos_lnum = 1 };
+  try
+    let p = Parser.main Lexer.token lexbuf in
+    Ok (resolve_schema_locks p)
+  with
+  | Lexer.Error (msg, pos) ->
       Error
-        "PasCard parse: missing body (accept | reject | let | require-* | \
-         if-* | case | lovelace-leq | require-value-leq)"
-  | [ Stmt s ] -> Ok s
-  | [ Bind (x, _) ] ->
+        (Printf.sprintf "PasCard parse: line %d: %s" pos.pos_lnum msg)
+  | Failure msg ->
+      (* Our grammar failwiths and Menhir library messages. *)
+      if String.length msg >= 13 && String.sub msg 0 13 = "PasCard parse" then
+        Error msg
+      else Error (Printf.sprintf "PasCard parse: %s" msg)
+  | Parser.Error ->
+      let pos = lexbuf.lex_curr_p in
       Error
         (Printf.sprintf
-           "PasCard parse: let %s = … needs a following body statement" x)
-  | Bind (x, e) :: rest -> (
-      match assemble_body rest with
-      | Error m -> Error m
-      | Ok body -> Ok (Ast.Let (x, e, body)))
-  | Stmt s :: rest -> (
-      match assemble_body rest with
-      | Error m -> Error m
-      | Ok tail -> Ok (Ast.Seq (s, tail)))
+           "PasCard parse: line %d: syntax error near offset %d"
+           pos.pos_lnum (pos.pos_cnum - pos.pos_bol))
 
-(** Parse a sequence of body items until a stop keyword (exclusive).
-
-    [stop] returns true for the first line that ends the sequence.
-    Used for [if]/[else]/[when]/[case] arm bodies.
-    [schema] enables [require-schema-lock]. *)
-let rec parse_items_until ~(schema : Ast.schema_decl option)
-    ~(stop : string list -> bool) (lines : nline list) :
-    (body_item list * nline list, string) result =
-  match lines with
-  | [] -> Ok ([], [])
-  | nl :: rest -> (
-      let toks = tokens nl.text in
-      if stop toks then Ok ([], lines)
-      else
-        match toks with
-        | [] -> parse_items_until ~schema ~stop rest
-        | kw :: args -> (
-            match lower_ascii kw with
-            | "let" -> (
-                match args with
-                | [ id; eq; n ] when eq = "=" -> (
-                    match
-                      ( parse_let_id ~line:nl.line id,
-                        parse_int ~ctx:"let" ~line:nl.line n )
-                    with
-                    | Error m, _ | _, Error m -> Error m
-                    | Ok name, Ok v -> (
-                        match parse_items_until ~schema ~stop rest with
-                        | Error m -> Error m
-                        | Ok (items, more) ->
-                            Ok (Bind (name, Ast.Int v) :: items, more)))
-                | _ ->
-                    err ~line:nl.line
-                      "let expects 'let <id> = <int>' (spaces around =)")
-            | "case" -> (
-                match parse_case_block ~schema nl rest with
-                | Error m -> Error m
-                | Ok (stmt, more) -> (
-                    match parse_items_until ~schema ~stop more with
-                    | Error m -> Error m
-                    | Ok (items, more') ->
-                        Ok (Stmt stmt :: items, more')))
-            | "if-eq" | "if-lt" | "if-le" -> (
-                match
-                  parse_if_block ~schema ~kw:(lower_ascii kw) nl rest
-                with
-                | Error m -> Error m
-                | Ok (stmt, more) -> (
-                    match parse_items_until ~schema ~stop more with
-                    | Error m -> Error m
-                    | Ok (items, more') ->
-                        Ok (Stmt stmt :: items, more')))
-            | "else" | "end-if" | "when" | "otherwise" | "end-case" ->
-                if stop toks then Ok ([], lines)
-                else
-                  err ~line:nl.line
-                    (Printf.sprintf "unexpected %S (block structure error)" kw)
-            | _ -> (
-                match parse_simple_stmt ~line:nl.line ~schema toks with
-                | Error m -> Error m
-                | Ok stmt -> (
-                    match parse_items_until ~schema ~stop rest with
-                    | Error m -> Error m
-                    | Ok (items, more) -> Ok (Stmt stmt :: items, more)))))
-
-and items_to_stmt ~line (items : body_item list) : (Ast.stmt, string) result =
-  match assemble_body items with
-  | Error m ->
-      (* Prefer the caller's line if assemble fails with generic msg. *)
-      if String.starts_with ~prefix:"PasCard parse:" m then Error m
-      else err ~line m
-  | Ok s -> Ok s
-
-and parse_case_block ~(schema : Ast.schema_decl option) (open_nl : nline)
-    (rest : nline list) : (Ast.stmt * nline list, string) result =
-  let toks = tokens open_nl.text in
-  match toks with
-  | kw :: [ scrut_tok ] when lower_ascii kw = "case" -> (
-      match parse_eq_operand ~ctx:"case" ~line:open_nl.line scrut_tok with
-      | Error m -> Error m
-      | Ok scrut ->
-          let rec parse_arms (lines : nline list)
-              (acc : (Ast.expr * Ast.stmt) list) (other : Ast.stmt option) :
-              (Ast.stmt * nline list, string) result =
-            match lines with
-            | [] -> err ~line:open_nl.line "case: missing end-case"
-            | nl :: more -> (
-                match tokens nl.text with
-                | k :: args when lower_ascii k = "when" -> (
-                    match args with
-                    | [ pat ] -> (
-                        match
-                          parse_eq_operand ~ctx:"when" ~line:nl.line pat
-                        with
-                        | Error m -> Error m
-                        | Ok pat_e -> (
-                            match
-                              parse_items_until ~schema
-                                ~stop:(function
-                                  | sk :: _ ->
-                                      let sk = lower_ascii sk in
-                                      sk = "when" || sk = "otherwise"
-                                      || sk = "end-case"
-                                  | [] -> false)
-                                more
-                            with
-                            | Error m -> Error m
-                            | Ok (items, after) -> (
-                                match items_to_stmt ~line:nl.line items with
-                                | Error m -> Error m
-                                | Ok body ->
-                                    parse_arms after ((pat_e, body) :: acc)
-                                      other)))
-                    | _ ->
-                        err ~line:nl.line
-                          "when expects one pattern (when <int|id>)")
-                | k :: _ when lower_ascii k = "otherwise" -> (
-                    if Option.is_some other then
-                      err ~line:nl.line "duplicate otherwise in case"
-                    else
-                      match
-                        parse_items_until ~schema
-                          ~stop:(function
-                            | sk :: _ -> lower_ascii sk = "end-case"
-                            | [] -> false)
-                          more
-                      with
-                      | Error m -> Error m
-                      | Ok (items, after) -> (
-                          match items_to_stmt ~line:nl.line items with
-                          | Error m -> Error m
-                          | Ok body -> parse_arms after acc (Some body)))
-                | k :: _ when lower_ascii k = "end-case" ->
-                    let otherwise =
-                      match other with
-                      | Some s -> s
-                      | None -> Ast.Reject "case-no-match"
-                    in
-                    if acc = [] then
-                      err ~line:open_nl.line "case needs at least one when arm"
-                    else
-                      let arms = List.rev acc in
-                      let rec nest = function
-                        | [] -> otherwise
-                        | (pat, body) :: rs ->
-                            Ast.If (Ast.Eq (scrut, pat), body, nest rs)
-                      in
-                      Ok (nest arms, more)
-                | _ ->
-                    err ~line:nl.line
-                      "case body expects when | otherwise | end-case")
-          in
-          parse_arms rest [] None)
-  | kw :: _ when lower_ascii kw = "case" ->
-      err ~line:open_nl.line "case expects 'case <int|id>'"
-  | _ -> err ~line:open_nl.line "internal: parse_case_block"
-
-and first_kw (nl : nline) : string option =
-  match tokens nl.text with
-  | k :: _ -> Some (lower_ascii k)
-  | [] -> None
-
-and parse_if_block ~(schema : Ast.schema_decl option) ~kw (open_nl : nline)
-    (rest : nline list) : (Ast.stmt * nline list, string) result =
-  let toks = tokens open_nl.text in
-  match toks with
-  | _ :: a :: b :: [] -> (
-      match
-        ( parse_eq_operand ~ctx:kw ~line:open_nl.line a,
-          parse_eq_operand ~ctx:kw ~line:open_nl.line b )
-      with
-      | Error m, _ | _, Error m -> Error m
-      | Ok left, Ok right ->
-          let cond =
-            match kw with
-            | "if-eq" -> Ast.Eq (left, right)
-            | "if-lt" -> Ast.Lt (left, right)
-            | "if-le" -> Ast.Le (left, right)
-            | _ -> Ast.Eq (left, right)
-          in
-          (match
-             parse_items_until ~schema
-               ~stop:(function
-                 | k :: _ ->
-                     let k = lower_ascii k in
-                     k = "else" || k = "end-if"
-                 | [] -> false)
-               rest
-           with
-          | Error m -> Error m
-          | Ok (then_items, after_then) -> (
-              match items_to_stmt ~line:open_nl.line then_items with
-              | Error m -> Error m
-              | Ok then_s -> (
-                  match after_then with
-                  | nl :: more when first_kw nl = Some "else" -> (
-                      match
-                        parse_items_until ~schema
-                          ~stop:(function
-                            | k :: _ -> lower_ascii k = "end-if"
-                            | [] -> false)
-                          more
-                      with
-                      | Error m -> Error m
-                      | Ok (else_items, after_else) -> (
-                          match items_to_stmt ~line:nl.line else_items with
-                          | Error m -> Error m
-                          | Ok else_s -> (
-                              match after_else with
-                              | nl2 :: more2 when first_kw nl2 = Some "end-if"
-                                ->
-                                  Ok (Ast.If (cond, then_s, else_s), more2)
-                              | _ ->
-                                  err ~line:open_nl.line
-                                    (kw ^ ": missing end-if after else"))))
-                  | nl :: more when first_kw nl = Some "end-if" ->
-                      Ok (Ast.If (cond, then_s, Ast.Reject "else"), more)
-                  | _ ->
-                      err ~line:open_nl.line (kw ^ ": missing else or end-if")))))
-  | _ ->
-      err ~line:open_nl.line
-        (kw ^ " expects '" ^ kw ^ " <int|id> <int|id>'")
-
-let is_header_keyword (kw : string) : bool =
-  match lower_ascii kw with
-  | "params" | "purpose" | "redeemer" | "schema" | "type" -> true
-  | _ -> false
-
-(** Parse [field:Type] tokens into (name, typ) pairs. *)
-let parse_schema_fields ~line (toks : string list) :
-    ((string * string) list, string) result =
-  let rec loop acc = function
-    | [] -> Ok (List.rev acc)
-    | t :: rest -> (
-        match String.split_on_char ':' t with
-        | [ name; typ ]
-          when String.trim name <> "" && String.trim typ <> "" ->
-            loop ((String.trim name, String.trim typ) :: acc) rest
-        | _ ->
-            err ~line
-              (Printf.sprintf "schema field expects name:Type, got %S" t))
+let has_line_loc (msg : string) : bool =
+  let n = String.length msg in
+  let rec scan i =
+    if i + 5 > n then false
+    else if String.sub msg i 5 = "line " then true
+    else scan (i + 1)
   in
-  loop [] toks
+  scan 0
 
-let known_type_name (types : Ast.type_decl list) (typ : string) : bool =
-  List.exists (String.equal typ) builtin_type_names
-  || List.exists
-       (function Ast.Enum { name; _ } -> String.equal name typ)
-       types
+let of_string (src : string) : (program, string) result =
+  match menhir_of_string src with
+  | Ok p -> Ok p
+  | Error menhir_err -> (
+      (* Fall back to recursive-descent for richer diagnostics / edge cases. *)
+      match Parse_rd.of_string src with
+      | Ok p -> Ok (resolve_schema_locks p)
+      | Error rd_err ->
+          (* Prefer RD message when it is located; else Menhir. *)
+          if has_line_loc rd_err then Error rd_err else Error menhir_err)
 
-let validate_schema_field_types ~line (types : Ast.type_decl list)
-    (fields : (string * string) list) : (unit, string) result =
-  let rec loop = function
-    | [] -> Ok ()
-    | (fname, typ) :: rest ->
-        if known_type_name types typ then loop rest
-        else
-          err ~line
-            (Printf.sprintf
-               "schema field %S has unknown type %S (declare with 'type %s \
-                enum …' or use a builtin)"
-               fname typ typ)
-  in
-  loop fields
-
-(** Consume optional headers: params/purpose/redeemer/schema/type. *)
-let parse_headers (lines : nline list) :
-    ( string list
-      * Cabol_kernel.Script_context.purpose option
-      * Ast.redeemer_tag option
-      * Ast.schema_decl option
-      * Ast.type_decl list
-      * nline list,
-      string )
-    result =
-  let rec loop ~params ~purpose ~redeemer ~schema ~types ~params_seen
-      ~purpose_seen ~redeemer_seen ~schema_seen rest =
-    match rest with
-    | [] -> Ok (params, purpose, redeemer, schema, List.rev types, [])
-    | nl :: more -> (
-        match tokens nl.text with
-        | [] ->
-            loop ~params ~purpose ~redeemer ~schema ~types ~params_seen
-              ~purpose_seen ~redeemer_seen ~schema_seen more
-        | kw :: args when is_header_keyword kw -> (
-            match lower_ascii kw with
-            | "params" ->
-                if params_seen then err ~line:nl.line "duplicate params line"
-                else
-                  let params = if args = [] then [ "ctx" ] else args in
-                  loop ~params ~purpose ~redeemer ~schema ~types
-                    ~params_seen:true ~purpose_seen ~redeemer_seen
-                    ~schema_seen more
-            | "type" -> (
-                (* type Name enum Tag1 Tag2 … *)
-                match args with
-                | name :: kind :: tags
-                  when lower_ascii kind = "enum" && tags <> [] ->
-                    if
-                      List.exists
-                        (function
-                          | Ast.Enum { name = n; _ } -> String.equal n name)
-                        types
-                    then
-                      err ~line:nl.line
-                        (Printf.sprintf "duplicate type %S" name)
-                    else
-                      let td = Ast.Enum { name; tags } in
-                      loop ~params ~purpose ~redeemer ~schema
-                        ~types:(td :: types) ~params_seen ~purpose_seen
-                        ~redeemer_seen ~schema_seen more
-                | _ ->
-                    err ~line:nl.line
-                      "type expects 'type <Name> enum <Tag>…' (at least one \
-                       tag)")
-            | "schema" -> (
-                if schema_seen then err ~line:nl.line "duplicate schema line"
-                else
-                  match args with
-                  | name :: ver :: fields -> (
-                      match int_of_string_opt ver with
-                      | None ->
-                          err ~line:nl.line
-                            "schema expects 'schema <Name> <version> \
-                             field:Type …'"
-                      | Some schema_version -> (
-                          match parse_schema_fields ~line:nl.line fields with
-                          | Error m -> Error m
-                          | Ok fl -> (
-                              match
-                                validate_schema_field_types ~line:nl.line
-                                  (List.rev types) fl
-                              with
-                              | Error m -> Error m
-                              | Ok () ->
-                                  let schema =
-                                    Some
-                                      {
-                                        Ast.schema_name = name;
-                                        schema_version;
-                                        fields = fl;
-                                      }
-                                  in
-                                  loop ~params ~purpose ~redeemer ~schema
-                                    ~types ~params_seen ~purpose_seen
-                                    ~redeemer_seen ~schema_seen:true more)))
-                  | _ ->
-                      err ~line:nl.line
-                        "schema expects 'schema <Name> <version> field:Type …'")
-            | "purpose" -> (
-                if purpose_seen then err ~line:nl.line "duplicate purpose line"
-                else
-                  match args with
-                  | [ tok ] -> (
-                      match parse_purpose_token ~line:nl.line tok with
-                      | Error m -> Error m
-                      | Ok p ->
-                          loop ~params ~purpose:(Some p) ~redeemer ~schema
-                            ~types ~params_seen ~purpose_seen:true
-                            ~redeemer_seen ~schema_seen more)
-                  | _ ->
-                      err ~line:nl.line
-                        "purpose expects one token (purpose \
-                         spending|minting|...)")
-            | "redeemer" -> (
-                if redeemer_seen then
-                  err ~line:nl.line "duplicate redeemer line"
-                else
-                  match args with
-                  | [ tok ] -> (
-                      match parse_redeemer_token ~line:nl.line tok with
-                      | Error m -> Error m
-                      | Ok tag ->
-                          loop ~params ~purpose ~redeemer:(Some tag) ~schema
-                            ~types ~params_seen ~purpose_seen
-                            ~redeemer_seen:true ~schema_seen more)
-                  | _ ->
-                      err ~line:nl.line
-                        "redeemer expects one token (redeemer \
-                         unit|true|false|<int>|opaque)")
-            | _ -> err ~line:nl.line "internal header keyword mismatch")
-        | _ ->
-            Ok (params, purpose, redeemer, schema, List.rev types, rest))
-  in
-  loop ~params:[ "ctx" ] ~purpose:None ~redeemer:None ~schema:None ~types:[]
-    ~params_seen:false ~purpose_seen:false ~redeemer_seen:false
-    ~schema_seen:false lines
-
-let of_string (src : string) : (Ast.program, string) result =
-  match numbered_lines src with
-  | [] -> err "empty source"
-  | first :: rest -> (
-      match tokens first.text with
-      | kw :: name :: extra when lower_ascii kw = "program" ->
-          if extra <> [] then
-            err ~line:first.line "program line is 'program <Name>' (one name)"
-          else if String.trim name = "" then
-            err ~line:first.line "empty program name"
-          else (
-            match parse_headers rest with
-            | Error m -> Error m
-            | Ok (params, purpose, redeemer, schema, types, body_lines) -> (
-                match
-                  parse_items_until ~schema ~stop:(fun _ -> false) body_lines
-                with
-                | Error m -> Error m
-                | Ok (items, leftover) -> (
-                    match leftover with
-                    | nl :: _ ->
-                        err ~line:nl.line
-                          (Printf.sprintf
-                             "unexpected trailing line %S" nl.text)
-                    | [] -> (
-                        match assemble_body items with
-                        | Error m -> Error m
-                        | Ok body ->
-                            Ok
-                              {
-                                Ast.name;
-                                params;
-                                body;
-                                purpose;
-                                spending_view = None;
-                                redeemer;
-                                schema;
-                                types;
-                              }))))
-      | _ ->
-          err ~line:first.line
-            "first non-empty line must be 'program <Name>'")
-
-let of_file (path : string) : (Ast.program, string) result =
+let of_file (path : string) : (program, string) result =
   match
     try Ok (In_channel.with_open_text path In_channel.input_all) with
     | Sys_error msg -> Error (Printf.sprintf "PasCard parse: %s" msg)
