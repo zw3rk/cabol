@@ -1081,6 +1081,57 @@ let compile_bulk_filter_map_sum_list_walk_residual ?config ~(name : string)
   in
   Compile.compile_from_cps config input
 
+(** {1 W11 — table→list-walk residual bridge (table bulk rung)}
+
+    Host extracts each row's lovelace as [int] (via [lovelace_amounts]) into
+    a fixed [int list] — the only host step — then the residual UPLC is the
+    **same** [List Data] walk as the W6 list-walk bulk sum. The threshold
+    check therefore runs over a real on-chain sum of table-derived amounts,
+    not a host-computed [Z.t] feeding [compile_decision]. This is the
+    documented table→residual bridge; the residual is the existing W6
+    list-walk sum, not a new fold. Same N ≤ [max_bulk_residual_n] bound. *)
+
+(** Build a W11 table→list-walk residual CPS program: read [table]'s row
+    lovelace amounts on the host into a bounded [int list]
+    ([lovelace_amounts]), then delegate to the W6
+    [bulk_sum_list_walk_residual_program] over that list. The residual UPLC
+    is therefore the real W6 [List Data] walk (not a host fold +
+    [compile_decision]). Raises [invalid_arg] when the table has more than
+    [max_bulk_residual_n] rows (the bound is enforced by the delegated
+    builder). *)
+let table_sum_list_walk_residual_program ~(name : string) ~(table : t)
+    ~(threshold : int) ~(reject_message : string) : Cps_ast.program =
+  let amounts = lovelace_amounts table in
+  bulk_sum_list_walk_residual_program ~name ~amounts ~threshold
+    ~reject_message
+
+(** Compile a W11 table→list-walk residual threshold proof. Host reads the
+    table's row lovelace amounts (pure OCaml, via [lovelace_amounts]); the
+    residual UPLC is the W6 list-walk bulk sum ([mkNilData]/[iData]/
+    [mkCons]/[headList]/[tailList]/[unIData]/[addInteger] + residual
+    [lessThanEqualsInteger] under [ifThenElse]). Not a host [sum_lovelace]
+    + [compile_decision] bool. *)
+let compile_table_sum_list_walk_residual ?config ~(name : string) ~(table : t)
+    ~(threshold : int) ~(reject_message : string) () :
+    Compile.compile_outcome =
+  let config = Option.value config ~default:(default_config ()) in
+  let program =
+    table_sum_list_walk_residual_program ~name ~table ~threshold
+      ~reject_message
+  in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "karda";
+      language_version = "0.0.0";
+      purpose = Some Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
 (** {1 KARD-3 — group-then-residual bulk sum (host group_by + residual)}
 
     Host may [group_by] rows and select one pool (by group key). The

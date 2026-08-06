@@ -286,6 +286,58 @@ val compile_bulk_filter_map_sum_list_walk_residual :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** {1 W11 — table→list-walk residual bridge (table bulk rung)}
+
+    Host extracts each row's lovelace as [int] (via [lovelace_amounts]) into
+    a fixed [int list] — this is the only host step — then the residual UPLC
+    is the **same** [List Data] walk as the W6 list-walk bulk sum
+    ([PMkNilData]/[PIData]/[PMkCons] build, unrolled [PHeadList]/[PTailList]/
+    [PUnIData]/[PAdd] fold, residual [PLte threshold sum] under [TIf]). The
+    threshold check therefore runs over a real on-chain sum of table-derived
+    amounts, not a host-computed [Z.t] feeding [compile_decision].
+
+    The host read is permitted (rows carry [Value.t]; extracting their
+    lovelace is pure OCaml, not a host [List.fold] over [Value]). The
+    residual is the existing list-walk sum — this builder is the documented
+    table→residual bridge, not a new fold.
+
+    Same N ≤ [max_bulk_residual_n] bound. Empty table sums to 0 (the built
+    empty list is walked zero times); the threshold check runs against a
+    literal [int 0].
+
+    {b Not full table fusion.} Full recursive ArrayCore map/filter/group
+    table UPLC (real row [Constr] Data, multi-column schema, table-level
+    fusion) is still OPEN — see [test/karda/W11-TABLE-RESIDUAL.md]. This
+    rung reduces a host-prepared flat lovelace list, not table rows. *)
+
+(** Build a W11 table→list-walk residual CPS program: read [table]'s row
+    lovelace amounts on the host into a bounded [int list], then emit the
+    W6 list-walk bulk-sum residual over that list. [name] is the program
+    name; [threshold] is the residual [PLte] lower bound the sum must reach
+    (accept iff [threshold ≤ sum]); [reject_message] is the [TError] text.
+
+    Raises [invalid_arg] when the table has more than [max_bulk_residual_n]
+    rows (same bound family as the other residuals). *)
+val table_sum_list_walk_residual_program :
+  name:string ->
+  table:t ->
+  threshold:int ->
+  reject_message:string ->
+  Cabol_cps.Cps_ast.program
+
+(** Compile a W11 table→list-walk residual threshold proof. Host reads the
+    table's row lovelace amounts (pure OCaml); the residual UPLC is the W6
+    list-walk bulk sum (real [List Data] + [PAdd] fold + residual [PLte]
+    under [TIf]). Not a host [sum_lovelace] + [compile_decision] bool. *)
+val compile_table_sum_list_walk_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  table:t ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** {1 KARD-3 — group-then-residual bulk sum}
 
     Host [group_by] selects a pool by key; that pool's amounts feed the
