@@ -96,11 +96,11 @@ following as end states without evidence:
 | Check | State |
 |-------|-------|
 | Smokes / M3 / frontends-alone as “done”? | **Forbidden** — not used |
-| PASC-0…3 | **done** MVP (NR-* still open for **full** goal) |
+| PASC-0…3 | **done** MVP (full-goal NR table is separate; see below) |
 | PASC-4…5 | **done** MVP / **narrowed** artifacts for MVP only |
 | ABAS-0…2 | **done** MVP |
 | CLOG-0…2 | **done** MVP |
-| KARD-0…2 | **done** MVP / **narrowed** library exit (**not** full-goal KARD-2) |
+| KARD-0…2 | **done** MVP / **narrowed** library exit (**not** full-goal KARD-2 alone) |
 | CABOL family + Class A + C01 agreement | **done** MVP |
 | Ambitious MVP goal complete? | **yes** (2026-08-06) |
 
@@ -108,10 +108,10 @@ following as end states without evidence:
 
 | Check | State |
 |-------|-------|
-| Every §3 WP full DoD `done`? | **yes** — see `FOUR-COMPLETE-STATUS.md` (W15) |
-| NR-SC-DATA-CEK / NR-CONSTR-CEK / NR-BULK-UPLC / NR-PASC-ART closed? | **yes** (measured residual / residual SC / pluc art bars) |
-| Karda library exit as full complete? | **not used** — KARD-2 closed via measured residual + Constr-row bulk + pluc |
-| Anti-early-exit | ready for verification |
+| Every §3 WP full DoD `done`? | **no** — KARD-4/5 **partial** until worktree fusion `source_map_locs` + MM review |
+| NR-SC-DATA-CEK / NR-CONSTR-CEK / NR-PASC-ART | **closed** under residual bars |
+| NR-BULK-UPLC / KARD-4 real fusion maps | **open** until cabol-karda WO lands real locs (not empty skeleton) |
+| Anti-early-exit | **do not complete** while KARD-4/5 partial |
 
 Evidence snapshot (full-completion W15): pascard **230** / adabasic **138** /
 cardalog **106** / karda **125**; Class A **8/8**; c01 residual suite;
