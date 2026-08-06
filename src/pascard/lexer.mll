@@ -118,6 +118,7 @@ rule token = parse
   | ':'           { COLON }
   | '('           { LPAREN }
   | ')'           { RPAREN }
+  | ','           { COMMA }
   | eof           { EOF }
   | _ as c
     {

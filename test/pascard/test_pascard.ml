@@ -2268,22 +2268,25 @@ let test_when_payload_syntax _ =
         (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
       assert_artifacts_ok ~label:"payload when" (Pascard.compile_program p)
 
-(** PASC-1 / S2: [when Claim(amount)] residual ints from Constr Data via
-    [Host_codec] → [Data_project]; BE-009 Eval_reference accept + reject. *)
+(** PASC-1 / S2 (W15): [when Claim(amount)] now residual-lowers — the
+    scrutinee is the Constr [Data] param and the residual decodes tag + field
+    on-chain via BE-009. Accept (amount 50 ≤ 100) / reject (amount 200) are
+    opposite outcomes on the *same compiled residual* applied to two Constr
+    blobs via [evaluate_validator_with_data] — anti-theater for the residual
+    field projection (the W14 host-inject stand-in is superseded). *)
 let test_constr_field_bind_claim_amount_eval _ =
-  (* Program uses [amount] without a surface Let — inject from Constr. *)
-  let src_base =
+  (* Scrutinee [claim] is the program's Data param; [amount] is projected
+     from the Claim payload field 0 by the residual, not host-injected. *)
+  let src =
     String.concat "\n"
       [
         "program Pay";
-        "params ctx";
+        "params claim";
         "purpose spending";
         "type Act variant Claim Refund";
-        "let tag = 0";
-        "case tag";
+        "case claim";
         "when Claim(amount)";
         "require-le amount 100";
-        "require-ne amount 0";
         "accept";
         "when Refund";
         "reject refund";
@@ -2291,53 +2294,29 @@ let test_constr_field_bind_claim_amount_eval _ =
         "";
       ]
   in
-  match Pascard.Parse.menhir_of_string src_base with
+  match Pascard.Parse.menhir_of_string src with
   | Error m -> assert_failure ("constr field base parse: " ^ m)
-  | Ok base -> (
-      (* Accept: Claim payload Constr 0 [I 50] → amount=50 ≤ 100. *)
-      let d_ok = Pascard.Host_codec.constr_int_payload ~tag:0 [ 50 ] in
-      (match Pascard.Host_codec.project_field_int d_ok ~index:0 with
-      | Error e -> assert_failure ("Data_project amount: " ^ e)
-      | Ok n -> assert_equal ~printer:string_of_int 50 n);
-      (match
-         Pascard.Host_codec.inject_from_constr_fields
-           ~fields:[ ("amount", 0) ] d_ok base
-       with
-      | Error e -> assert_failure ("inject ok: " ^ e)
-      | Ok p_ok ->
-          assert_bool "host accept amount=50"
-            (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p_ok));
-          let out = Pascard.compile_program p_ok in
-          assert_artifacts_ok ~label:"claim amount inject compile" out;
-          (match out.artifacts with
-          | None -> assert_failure "claim amount: no artifacts"
-          | Some arts ->
-              let ev = Eval_reference.evaluate_validator arts in
-              assert_bool
-                (Printf.sprintf "BE-009 accept amount=50; got %s"
-                   (Eval_reference.string_of_outcome ev))
-                (Eval_reference.is_unit_success ev)));
-      (* Reject: amount=200 fails require-le amount 100. *)
-      let d_bad = Pascard.Host_codec.constr_int_payload ~tag:0 [ 200 ] in
-      match
-        Pascard.Host_codec.inject_from_constr_fields
-          ~fields:[ ("amount", 0) ] d_bad base
-      with
-      | Error e -> assert_failure ("inject bad: " ^ e)
-      | Ok p_bad ->
-          assert_bool "host reject amount=200"
-            (Pascard.Host_eval.is_reject
-               (Pascard.Host_eval.eval_program p_bad));
-          let out_bad = Pascard.compile_program p_bad in
-          assert_artifacts_ok ~label:"claim amount reject compile" out_bad;
-          match out_bad.artifacts with
-          | None -> assert_failure "claim amount reject: no artifacts"
-          | Some arts ->
-              let ev = Eval_reference.evaluate_validator arts in
-              assert_bool
-                (Printf.sprintf "BE-009 reject amount=200; got %s"
-                   (Eval_reference.string_of_outcome ev))
-                (not (Eval_reference.is_unit_success ev)))
+  | Ok p ->
+      let out = Pascard.compile_program p in
+      assert_artifacts_ok ~label:"claim amount residual compile" out;
+      (match out.artifacts with
+      | None -> assert_failure "claim amount: no artifacts"
+      | Some arts ->
+          (* Accept: Claim (tag 0) payload amount 50 ≤ 100 → unit. *)
+          let d_ok = Pascard.Host_codec.constr_int_payload ~tag:0 [ 50 ] in
+          let ev_ok = Eval_reference.evaluate_validator_with_data arts d_ok in
+          assert_bool
+            (Printf.sprintf "BE-009 accept amount=50; got %s"
+               (Eval_reference.string_of_outcome ev_ok))
+            (Eval_reference.is_unit_success ev_ok);
+          (* Reject: amount 200 > 100 → Failure (opposite outcome, same
+             residual — anti-theater). *)
+          let d_bad = Pascard.Host_codec.constr_int_payload ~tag:0 [ 200 ] in
+          let ev_bad = Eval_reference.evaluate_validator_with_data arts d_bad in
+          assert_bool
+            (Printf.sprintf "BE-009 reject amount=200; got %s"
+               (Eval_reference.string_of_outcome ev_bad))
+            (Eval_reference.is_failure ev_bad))
 
 (** PASC-1: schema product Constr → Data_project/Host_codec inject + BE-009. *)
 let test_schema_constr_field_inject_eval _ =
@@ -4596,18 +4575,17 @@ let test_residual_multi_branch_soundness _ =
            (Eval_reference.string_of_outcome ev))
         (Eval_reference.is_failure ev)
 
-(** W14 / PASC-1: surface when-bind residual path — accept.
+(** W15 / PASC-1: real surface when-bind residual path — accept.
 
-    The surface [when Claim(amount)] shape lowers (via the honest residual
-    stand-in) to a CEK field-projection: amount is read from the applied
-    product [Data] blob [Constr 0 [I amount]], not host-injected. Amount 50
-    ≤ 100 → unit success on the CEK reference evaluator. The surface_source
-    documents the intent (real surface parser path is forward-compat). *)
+    The surface [when Claim(amount)] shape is now parsed from real source and
+    residual-lowered (no hand-built stand-in): amount is read on-chain from
+    the applied product [Data] blob [Constr 0 [I amount]] via BE-009
+    [UnConstrData]→[PFstPair] tag dispatch + [PSndPair]→[PHeadList]→
+    [PUnIData] field projection. Amount 50 ≤ 100 → unit success on the CEK
+    reference evaluator. *)
 let test_surface_claim_when_accept _ =
   let claim_ok = Pascard.Host_codec.constr_int_payload ~tag:0 [ 50 ] in
-  let out, ev =
-    Pascard.eval_surface_claim_when ~surface_source:"when Claim(amount)" claim_ok
-  in
+  let out, ev = Pascard.eval_surface_claim_when claim_ok in
   (match out.artifacts with
   | None ->
       let diags =
@@ -4621,7 +4599,7 @@ let test_surface_claim_when_accept _ =
        (Eval_reference.string_of_outcome ev))
     (Eval_reference.is_unit_success ev)
 
-(** W14 / PASC-1: surface when-bind residual path — reject.
+(** W15 / PASC-1: real surface when-bind residual path — reject.
 
     Same compiled residual, amount 200 > 100 → Failure. Opposite outcome on
     the same residual proves the amount is projected on-chain (anti-theater). *)
@@ -4638,6 +4616,49 @@ let test_surface_claim_when_reject _ =
   assert_bool
     (Printf.sprintf
        "surface claim-when reject (amount 200 > 100) → Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+(** W15 / PASC-1: anti-theater — changing the surface max changes the residual.
+
+    The surface source is built with [max_amount], so [max_amount = 100] vs
+    [max_amount = 150] produce different compiled UPLC (the [PLte] operand is
+    a residual constant read from the source, not a host-folded value). This
+    proves the residual is driven by the parsed surface, not a fixed
+    hand-built CPS. *)
+let test_surface_claim_when_max_change_residual_differs _ =
+  let out_100 = Pascard.compile_surface_claim_when ~max_amount:100 () in
+  let out_150 = Pascard.compile_surface_claim_when ~max_amount:150 () in
+  assert_artifacts_ok ~label:"surface claim-when max=100 compile" out_100;
+  assert_artifacts_ok ~label:"surface claim-when max=150 compile" out_150;
+  let text_of (out : Cabol_backend.Compile.compile_outcome) =
+    match out.artifacts with
+    | None -> assert_failure "surface claim-when: no artifacts"
+    | Some arts -> arts.uplc_text
+  in
+  let t100 = text_of out_100 in
+  let t150 = text_of out_150 in
+  assert_bool
+    (Printf.sprintf
+       "surface claim-when: max=100 vs max=150 must yield different UPLC\n\
+        max=100:\n%s\nmax=150:\n%s"
+       t100 t150)
+    (not (String.equal t100 t150))
+
+(** W15 / PASC-2: real surface multipath — Refund blob rejects.
+
+    The real surface residual ([case claim / when Claim(amount) … / when
+    Refund reject]) dispatches on the Constr tag on-chain. A Refund blob
+    (tag 1) → the residual's [PEq tag 0] is false → the Refund branch
+    (reject) runs. Different tag, different outcome than the Claim-accept
+    blob on the *same compiled residual* — proves tag dispatch is on-chain. *)
+let test_surface_claim_when_multipath_refund_reject _ =
+  let refund = Pascard.Host_codec.constr_int_payload ~tag:1 [ 50 ] in
+  let out, ev = Pascard.eval_surface_claim_when refund in
+  assert_artifacts_ok ~label:"surface claim-when refund compile" out;
+  assert_bool
+    (Printf.sprintf
+       "surface claim-when Refund (tag 1) → Failure; got %s"
        (Eval_reference.string_of_outcome ev))
     (Eval_reference.is_failure ev)
 
@@ -5271,6 +5292,10 @@ let suite =
          >:: test_surface_claim_when_accept;
          "W14/PASC-1: surface when-bind residual reject (amount 200)"
          >:: test_surface_claim_when_reject;
+         "W15/PASC-1: surface max-change residual differs (anti-theater)"
+         >:: test_surface_claim_when_max_change_residual_differs;
+         "W15/PASC-2: surface multipath Refund reject (tag 1)"
+         >:: test_surface_claim_when_multipath_refund_reject;
          "W14/PASC-2: multipath Claim accept (tag 0, amount 50)"
          >:: test_residual_claim_refund_multipath_claim_accept;
          "W14/PASC-2: multipath Claim reject (tag 0, amount 200)"

@@ -29,6 +29,8 @@ let rec subst_expr (subst : (string * expr) list) (e : expr) : expr =
   | Le (a, b) -> Le (subst_expr subst a, subst_expr subst b)
   | Add (a, b) -> Add (subst_expr subst a, subst_expr subst b)
   | Call (f, args) -> Call (f, List.map (subst_expr subst) args)
+  | When_arm _ as w -> w
+      (** Constructor patterns carry no sub-expressions; pass through. *)
 
 let rec fold_expr ~(funs : fun_decl list) (env : env) (e : expr) :
     (expr, string) result =
@@ -39,6 +41,10 @@ let rec fold_expr ~(funs : fun_decl list) (env : env) (e : expr) :
       | Some e' -> fold_expr ~funs env e'
       | None ->
           Error (Printf.sprintf "PasCard host_eval: unbound variable %S" x))
+  | When_arm _ ->
+      Error
+        "PasCard host_eval: When_arm is a pattern, not a value (only valid in \
+         Case arms)"
   | Eq (a, b) -> (
       match (fold_expr ~funs env a, fold_expr ~funs env b) with
       | Error m, _ | _, Error m -> Error m
@@ -172,6 +178,37 @@ let rec eval_stmt ~(funs : fun_decl list) (env : env) (s : stmt) :
       | Error m -> Error m
       | Ok (Reject msg) -> Ok (Reject msg)
       | Ok Accept -> eval_stmt ~funs env b)
+  | Case { scrut; arms; default } -> (
+      (* Host-side dispatch: fold the scrutinee to a value. Numeric arms match
+         by host equality; [When_arm] matches on the constructor tag value the
+         scrutinee folded to (host programs don't decode Data — the residual
+         path does that on-chain). First-match wins; no match → default. *)
+      match fold_expr ~funs env scrut with
+      | Error m -> Error m
+      | Ok sv -> (
+          let tag_of (e : expr) : int option =
+            match e with
+            | Int n -> Some n
+            | Bool b -> Some (if b then 1 else 0)
+            | _ -> None
+          in
+          let rec dispatch = function
+            | [] -> eval_stmt ~funs env default
+            | (pat, body) :: rest -> (
+                match pat with
+                | When_arm { pat_tag; _ } -> (
+                    match tag_of sv with
+                    | Some t when t = pat_tag -> eval_stmt ~funs env body
+                    | _ -> dispatch rest)
+                | _ -> (
+                    (* Operand pattern: host equality against the folded
+                       scrutinee value. *)
+                    match fold_expr ~funs env pat with
+                    | Error m -> Error m
+                    | Ok pv when pv = sv -> eval_stmt ~funs env body
+                    | Ok _ -> dispatch rest))
+          in
+          dispatch arms))
 
 let eval_program (p : program) : (outcome, string) result =
   eval_stmt ~funs:p.functions [] p.body

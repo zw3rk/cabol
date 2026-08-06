@@ -205,6 +205,70 @@ let check_case_exhaustiveness ~(has_otherwise : bool)
                "PasCard parse: case not exhaustive (missing when %s; add \
                 otherwise or cover all tags)"
                (String.concat ", " missing))
+
+(** Resolve a constructor [label] to its 0-based tag index in the owning
+    enum/variant in [!current_types], or [None] if not a declared tag. *)
+let resolve_tag_index (label : string) : int option =
+  let rec go = function
+    | [] -> None
+    | td :: rest -> (
+        match tags_of_type_decl td with
+        | None -> go rest
+        | Some tags -> (
+            match
+              List.find_map
+                (fun (i, t) -> if String.equal t label then Some i else None)
+                (List.mapi (fun i t -> (i, t)) tags)
+            with
+            | Some i -> Some i
+            | None -> go rest))
+  in
+  go !current_types
+
+(** W15 / PASC-1/2: rewrite [case] arms whose pattern is a constructor label
+    into [When_arm] patterns carrying the on-chain tag index + field binds.
+    A [when Tag(b0,b1,…)] payload attaches 0-based field indices; bare
+    [when Tag] arms resolve to a nullary [When_arm] (no field projection).
+    Numeric / non-label arms are left untouched (legacy host-equality).
+
+    Returns the (possibly rewritten) arms list. *)
+let resolve_case_arms (arms : (expr * (string * expr) list * stmt) list) :
+    (expr * stmt) list =
+  List.map
+    (fun (pat, binds, body) ->
+      match pat with
+      | Var label -> (
+          match resolve_tag_index label with
+          | Some tag ->
+              let pat_binds = List.mapi (fun i (n, _) -> (n, i)) binds in
+              (When_arm { pat_tag = tag; pat_binds; pat_label = label }, body)
+          | None ->
+              (* Undeclared label: keep as legacy [Var] operand pattern. *)
+              (pat, body))
+      | _ -> (pat, body))
+    arms
+
+(** Build a [case] statement. When at least one arm has a field-bind payload
+    ([when Tag(bind)]), all label arms are resolved to [When_arm] and a
+    residual [Case] node is produced (on-chain Data decode). Otherwise the
+    arms stay as operand patterns and the legacy [nest_case] host-equality
+    chain is used (host-int / bare-tag scrutinees). *)
+let build_case ~(scrut : expr)
+    ~(raw_arms : (expr * (string * expr) list * stmt) list)
+    ~(otherwise : stmt) : stmt =
+  let has_field_binds =
+    List.exists
+      (function Var _, _ :: _, _ -> true | _ -> false)
+      raw_arms
+  in
+  if has_field_binds then
+    let arms = resolve_case_arms raw_arms in
+    Case { scrut; arms; default = otherwise }
+  else
+    let arms =
+      List.map (fun (p, _binds, b) -> (p, b)) raw_arms
+    in
+    nest_case scrut arms otherwise
 %}
 
 %token <int> INT
@@ -223,7 +287,7 @@ let check_case_exhaustiveness ~(has_otherwise : bool)
 %token BOUND REQUIRE_LEN LIST THRESHOLD OF AND
 %token SPENDING MINTING REWARDING CERTIFYING VOTING PROPOSING
 %token UNIT TRUE FALSE OPAQUE
-%token EQ COLON LPAREN RPAREN
+%token EQ COLON LPAREN RPAREN COMMA
 %token NEWLINE
 %token EOF
 
@@ -560,25 +624,31 @@ stmt:
       if arms = [] then
         failwith "PasCard parse: case needs at least one when arm";
       let has_otherwise = match other with Some _ -> true | None -> false in
-      check_case_exhaustiveness ~has_otherwise arms;
+      (* Exhaustiveness check sees patterns without the bind lists. *)
+      let arms_for_check =
+        List.map (fun (p, _binds, b) -> (p, b)) arms
+      in
+      check_case_exhaustiveness ~has_otherwise arms_for_check;
       let o =
         match other with Some s -> s | None -> Reject "case-no-match"
       in
-      nest_case scrut arms o
+      build_case ~scrut ~raw_arms:arms ~otherwise:o
     }
   ;
 
-(** Pattern: int | var | tag | [tag(bind)] payload form (bind is host name;
-    Constr field extract still deferred — body may use [bind] if Let-injected). *)
+(** Pattern: int | var | tag | [tag(bind,bind,…)] payload form. Binds are
+    captured as [(bind_name, bind_expr)] so [resolve_case_arms] can attach
+    0-based field indices to [When_arm] patterns. *)
 when_pat:
-  | p = operand { p }
-  | tag = IDENT LPAREN _bind = IDENT RPAREN { Var tag }
+  | p = operand { (p, []) }
+  | tag = IDENT LPAREN binds = separated_nonempty_list(COMMA, IDENT) RPAREN
+    { (Var tag, List.map (fun n -> (n, Var n)) binds) }
   ;
 
 when_arms:
   | { [] }
   | WHEN pat = when_pat nl body = arm_body rest = when_arms
-    { (pat, body) :: rest }
+    { let (pe, binds) = pat in (pe, binds, body) :: rest }
   ;
 
 otherwise_opt:

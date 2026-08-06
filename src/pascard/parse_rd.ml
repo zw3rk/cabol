@@ -153,6 +153,73 @@ let check_case_exhaustiveness_rd ~line ~(has_otherwise : bool)
                    (String.concat ", " missing))
             else Ok ())
 
+(** Resolve a constructor [label] to its 0-based tag index in the owning
+    enum/variant in [!current_types_rd], or [None] if not a declared tag. *)
+let resolve_tag_index_rd (label : string) : int option =
+  let tags_of = function
+    | Ast.Enum { tags; _ } | Ast.Variant { tags; _ } -> Some tags
+    | Ast.Record _ -> None
+  in
+  let rec go = function
+    | [] -> None
+    | td :: rest -> (
+        match tags_of td with
+        | None -> go rest
+        | Some tags -> (
+            match
+              List.find_map
+                (fun (i, t) -> if String.equal t label then Some i else None)
+                (List.mapi (fun i t -> (i, t)) tags)
+            with
+            | Some i -> Some i
+            | None -> go rest))
+  in
+  go !current_types_rd
+
+(** W15 / PASC-1/2: rewrite [case] arms whose pattern is a constructor label
+    into [When_arm] patterns carrying the tag index + field binds. Binds come
+    in source order; the i-th bind gets field index i. Bare [when Tag] arms
+    resolve to a nullary [When_arm]. Numeric / non-label arms stay as-is. *)
+let resolve_case_arms_rd (arms : (Ast.expr * (string * Ast.expr) list * Ast.stmt) list) :
+    (Ast.expr * Ast.stmt) list =
+  List.map
+    (fun (pat, binds, body) ->
+      match pat with
+      | Ast.Var label -> (
+          match resolve_tag_index_rd label with
+          | Some tag ->
+              let pat_binds = List.mapi (fun i (n, _) -> (n, i)) binds in
+              (Ast.When_arm { pat_tag = tag; pat_binds; pat_label = label },
+               body)
+          | None -> (pat, body))
+      | _ -> (pat, body))
+    arms
+
+(** Legacy [nest_case] for numeric / operand patterns. *)
+let nest_case_rd scrut arms otherwise =
+  let rec nest = function
+    | [] -> otherwise
+    | (pat, body) :: rest -> Ast.If (Ast.Eq (scrut, pat), body, nest rest)
+  in
+  nest arms
+
+(** Build a [case]: residual [Case] when any arm has a field-bind payload
+    ([when Tag(bind)]); otherwise legacy [nest_case] host-equality. *)
+let build_case_rd ~(scrut : Ast.expr)
+    ~(raw_arms : (Ast.expr * (string * Ast.expr) list * Ast.stmt) list)
+    ~(otherwise : Ast.stmt) : Ast.stmt =
+  let has_field_binds =
+    List.exists
+      (function Ast.Var _, _ :: _, _ -> true | _ -> false)
+      raw_arms
+  in
+  if has_field_binds then
+    let arms = resolve_case_arms_rd raw_arms in
+    Ast.Case { scrut; arms; default = otherwise }
+  else
+    let arms = List.map (fun (p, _binds, b) -> (p, b)) raw_arms in
+    nest_case_rd scrut arms otherwise
+
 let parse_let_id ~line (id : string) : (string, string) result =
   if String.trim id = "" then err ~line "let binding empty name"
   else if is_reserved_ident id then
@@ -178,17 +245,51 @@ let parse_eq_operand ~ctx ~line (tok : string) : (Ast.expr, string) result =
                    "%s: expected integer, identifier, or true/false, got %S" ctx
                    tok)))
 
-(** [when Claim] or [when Claim(amount)] (payload bind ignored for CPS). *)
-let parse_when_pat ~line (tok : string) : (Ast.expr, string) result =
+(** [when Claim] or [when Claim(amount)] — returns the pattern expr plus any
+    payload binds as [(bind_name, Var bind_name)]. The tag label is parsed as
+    an operand (so it becomes [Var "Claim"]); binds are attached so
+    [resolve_case_arms_rd] can give them 0-based field indices. *)
+let parse_when_pat ~line (tok : string)
+    : ((Ast.expr * (string * Ast.expr) list), string) result =
   let len = String.length tok in
   if len >= 3 && tok.[len - 1] = ')' then
     match String.index_opt tok '(' with
-    | None -> parse_eq_operand ~ctx:"when" ~line tok
+    | None ->
+        (* No paren but trailing ')' — treat whole token as operand. *)
+        (match parse_eq_operand ~ctx:"when" ~line tok with
+         | Error m -> Error m
+         | Ok e -> Ok (e, []))
     | Some i when i > 0 ->
         let tag = String.sub tok 0 i in
-        parse_eq_operand ~ctx:"when" ~line tag
-    | Some _ -> parse_eq_operand ~ctx:"when" ~line tok
-  else parse_eq_operand ~ctx:"when" ~line tok
+        let inner =
+          String.sub tok (i + 1) (len - i - 2 (* drop "(" and ")" *))
+        in
+        (* Payload binds are comma-separated identifiers; each becomes a
+           field bind at its 0-based index. *)
+        let binds_of s =
+          s
+          |> String.split_on_char ','
+          |> List.map String.trim
+          |> List.filter_map
+               (fun name ->
+                 if name = "" then None
+                 else
+                   (* Validate as an identifier. *)
+                   match parse_let_id ~line name with
+                   | Error _ -> None (* leave for operand path to error *)
+                   | Ok n -> Some (n, Ast.Var n))
+        in
+        (match parse_eq_operand ~ctx:"when" ~line tag with
+         | Error m -> Error m
+         | Ok e -> Ok (e, binds_of inner))
+    | Some _ ->
+        (match parse_eq_operand ~ctx:"when" ~line tok with
+         | Error m -> Error m
+         | Ok e -> Ok (e, []))
+  else
+    (match parse_eq_operand ~ctx:"when" ~line tok with
+     | Error m -> Error m
+     | Ok e -> Ok (e, []))
 
 (** Parse a scalar expression (int | id | add a b | call f args…).
     Annotate results as [expr] — [Int]/[Bool] also inhabit [redeemer_tag]. *)
@@ -839,7 +940,8 @@ and parse_case_block ~(schema : Ast.schema_decl option)
       | Error m -> Error m
       | Ok scrut ->
           let rec parse_arms (lines : nline list)
-              (acc : (Ast.expr * Ast.stmt) list) (other : Ast.stmt option) :
+              (acc : (Ast.expr * (string * Ast.expr) list * Ast.stmt) list)
+              (other : Ast.stmt option) :
               (Ast.stmt * nline list, string) result =
             match lines with
             | [] -> err ~line:open_nl.line "case: missing end-case"
@@ -855,7 +957,7 @@ and parse_case_block ~(schema : Ast.schema_decl option)
                         | [ pat ] -> (
                             match parse_when_pat ~line:nl.line pat with
                             | Error m -> Error m
-                            | Ok pat_e -> (
+                            | Ok (pat_e, binds) -> (
                                 match
                                   parse_items_until ~schema ~functions
                                     ~stop:(function
@@ -872,7 +974,7 @@ and parse_case_block ~(schema : Ast.schema_decl option)
                                     | Error m -> Error m
                                     | Ok body ->
                                         parse_arms after
-                                          ((pat_e, body) :: acc) other)))
+                                          ((pat_e, binds, body) :: acc) other)))
                         | _ ->
                             err ~line:nl.line
                               "when expects one pattern (when \
@@ -904,21 +1006,24 @@ and parse_case_block ~(schema : Ast.schema_decl option)
                           err ~line:open_nl.line
                             "case needs at least one when arm"
                         else
-                          let arms = List.rev acc in
+                          let arms_rev = List.rev acc in
                           let has_otherwise = Option.is_some other in
+                          (* Exhaustiveness check sees patterns without binds. *)
+                          let arms_for_check =
+                            List.map
+                              (fun (p, _binds, b) -> (p, b))
+                              arms_rev
+                          in
                           (match
                              check_case_exhaustiveness_rd ~line:open_nl.line
-                               ~has_otherwise arms
+                               ~has_otherwise arms_for_check
                            with
                           | Error m -> Error m
                           | Ok () ->
-                              let rec nest = function
-                                | [] -> otherwise
-                                | (pat, body) :: rs ->
-                                    Ast.If
-                                      (Ast.Eq (scrut, pat), body, nest rs)
-                              in
-                              Ok (nest arms, more))
+                              Ok
+                                ( build_case_rd ~scrut ~raw_arms:arms_rev
+                                    ~otherwise,
+                                  more ))
                     | _ ->
                         err ~line:nl.line
                           "case body expects when | otherwise | end-case"))

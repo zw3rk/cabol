@@ -41,6 +41,8 @@ let rec subst_expr (subst : (string * Ast.expr) list) (e : Ast.expr) : Ast.expr 
   | Ast.Add (a, b) -> Ast.Add (subst_expr subst a, subst_expr subst b)
   | Ast.Call (f, args) ->
       Ast.Call (f, List.map (subst_expr subst) args)
+  | Ast.When_arm _ as w -> w
+      (** Patterns carry no sub-expressions to substitute. *)
 
 (** Recursively host-fold comparisons / add when both sides constant.
     Residual [Eq]/[Lt]/[Le]/[Add] of [Var]/[Int] kept for CPS prims.
@@ -58,6 +60,10 @@ let rec fold_expr ~(funs : Ast.fun_decl list) (e : Ast.expr) :
     (Ast.expr, string) result =
   match e with
   | Ast.Unit | Ast.Bool _ | Ast.Int _ | Ast.Var _ -> Ok e
+  | Ast.When_arm _ ->
+      Error
+        "PasCard lower: When_arm is a case-arm pattern, not a value (only \
+         valid as a [Case] arm pattern)"
   | Ast.Eq (a, b) -> (
       match (fold_expr ~funs a, fold_expr ~funs b) with
       | Error msg, _ | _, Error msg -> Error msg
@@ -207,6 +213,9 @@ let lower_expr ~(funs : Ast.fun_decl list) (env : string list)
   | Ok (Ast.Add (a, b)) -> lower_residual_add env sp a b
   | Ok (Ast.Call _) ->
       Error "PasCard lower: Call should have been inlined (internal)"
+  | Ok (Ast.When_arm _) ->
+      Error
+        "PasCard lower: When_arm is a case-arm pattern, not a value (internal)"
 
 (** Rewrite [Require] so success continues as [success], failure rejects.
     Folds constant [Eq]/[Ne]/[Lt]/[Le] to Bool; residual comparisons become
@@ -229,7 +238,7 @@ let desugar_require ~(funs : Ast.fun_decl list) (e : Ast.expr) (msg : string)
       Ok (Ast.If (Ast.Eq (a, b), Ast.Reject msg, success))
   | Ok (Ast.Lt _ as lt) -> Ok (Ast.If (lt, success, Ast.Reject msg))
   | Ok (Ast.Le _ as le) -> Ok (Ast.If (le, success, Ast.Reject msg))
-  | Ok (Ast.Add _ | Ast.Call _) ->
+  | Ok (Ast.Add _ | Ast.Call _ | Ast.When_arm _) ->
       Error
         "PasCard lower: Require condition did not fold to Bool/Int (Add/Call)"
 
@@ -288,6 +297,16 @@ let rec continue_after (body : Ast.stmt) (cont : Ast.stmt) : Ast.stmt =
   | Ast.RequireLovelaceLeq r -> Ast.Seq (Ast.RequireLovelaceLeq r, cont)
   | Ast.RequireValueLeq r -> Ast.Seq (Ast.RequireValueLeq r, cont)
   | Ast.Call_stmt (n, a) -> Ast.Seq (Ast.Call_stmt (n, a), cont)
+  | Ast.Case { scrut; arms; default } ->
+      Ast.Case
+        {
+          scrut;
+          arms =
+            List.map
+              (fun (p, b) -> (p, continue_after b cont))
+              arms;
+          default = continue_after default cont;
+        }
 
 (** Inline statement [call f args] → param [Let]s + block body. *)
 let inline_call_stmt ~(funs : Ast.fun_decl list) (name : string)
@@ -322,6 +341,46 @@ let inline_call_stmt ~(funs : Ast.fun_decl list) (name : string)
             in
             Ok (bind f.fun_params args))
 
+(** [fields, i] → CPS that projects field index [i] (0-based) from a Plutus
+    [List Data] named [fields_name] into an integer named [dst], continuing as
+    [inner]. Walks [i] [PTailList]s then [PHeadList] → [PUnIData]. Each step
+    binds a distinct fresh name (residual BE-009 primops). *)
+let project_field_int_cps (sp : Cps_builder.span) ~fields_name ~index ~dst
+    (inner : Cps_ast.term) : Cps_ast.term =
+  let rec walk depth cur_name =
+    if depth = index then
+      (* cur_name is the list at position [index]; head is the field Data. *)
+      let hd_data = fresh ("pf_hd" ^ string_of_int index) in
+      Cps_builder.letcont sp ("k_hd" ^ string_of_int index) [ hd_data ]
+        (* Data → Integer: head Data → PUnIData → [dst], then [inner]. *)
+        (Cps_builder.letcont sp ("k_int" ^ string_of_int index) [ dst ] inner
+           (Cps_builder.prim sp Cps_ast.PUnIData
+              [ Cps_builder.var sp hd_data ] ("k_int" ^ string_of_int index)))
+        (Cps_builder.prim sp Cps_ast.PHeadList
+           [ Cps_builder.var sp cur_name ] ("k_hd" ^ string_of_int index))
+    else
+      (* Tail the list; recurse at depth+1. *)
+      let next_name = fresh ("pf_tl" ^ string_of_int depth) in
+      Cps_builder.letcont sp ("k_tl" ^ string_of_int depth) [ next_name ]
+        (walk (depth + 1) next_name)
+        (Cps_builder.prim sp Cps_ast.PTailList
+           [ Cps_builder.var sp cur_name ] ("k_tl" ^ string_of_int depth))
+  in
+  walk 0 fields_name
+
+(** Lower a [Case] on a variant Constr [Data] scrutinee to residual CPS.
+
+    The scrutinee must be a plain [Var] referring to a program param (the
+    applied Constr [Data] blob). The residual lowers as:
+{v
+scrut → PUnConstrData → pair(tag, fields)
+       PFstPair → tag      PSndPair → fields
+       (per arm: PEq [tag; pat_tag] → is_arm
+                 TIf is_arm (field binds → arm body) next-arm)
+       … default
+v}
+    Tag dispatch + field projection are residual BE-009 primops under
+    identity-conts — no host branch selection, no host Data decode. *)
 let rec lower_stmt ~(funs : Ast.fun_decl list) (env : string list)
     (sp : Cps_builder.span) (s : Ast.stmt) : (Cps_ast.term, string) result =
   match s with
@@ -365,6 +424,8 @@ let rec lower_stmt ~(funs : Ast.fun_decl list) (env : string list)
       match inline_call_stmt ~funs name args with
       | Error m -> Error m
       | Ok s' -> lower_stmt ~funs env sp s')
+  | Ast.Case { scrut; arms; default } ->
+      lower_case ~funs env sp ~scrut ~arms ~default
   | Ast.RequireLovelaceLeq { need; have; message } ->
       lower_stmt ~funs env sp
         (desugar_lovelace_leq ~need ~have ~message Ast.Accept)
@@ -402,9 +463,127 @@ let rec lower_stmt ~(funs : Ast.fun_decl list) (env : string list)
           match inline_call_stmt ~funs name args with
           | Error m -> Error m
           | Ok s' -> lower_stmt ~funs env sp (continue_after s' b))
+      | Ast.Case { scrut; arms; default } ->
+          lower_case ~funs env sp ~scrut
+            ~arms:
+              (List.map
+                 (fun (p, body) -> (p, continue_after body b))
+                 arms)
+            ~default:(continue_after default b)
       | Ast.If _ | Ast.Let _ ->
           Error
             "PasCard lower: Seq left must be Require*|Accept|Reject for now")
+
+(** Lower a [Case] on a variant Constr [Data] scrutinee to residual CPS.
+
+    The scrutinee must be a plain [Var] referring to a program param (the
+    applied Constr [Data] blob). The residual lowers as:
+{v
+scrut → PUnConstrData → pair(tag, fields)
+       PFstPair → tag      PSndPair → fields
+       (per arm: PEq [tag; pat_tag] → is_arm
+                 TIf is_arm (field binds → arm body) next-arm)
+       … default
+v}
+    Tag dispatch + field projection are residual BE-009 primops under
+    identity-conts — no host branch selection, no host Data decode. *)
+and lower_case ~(funs : Ast.fun_decl list) (env : string list)
+    (sp : Cps_builder.span) ~(scrut : Ast.expr)
+    ~(arms : (Ast.expr * Ast.stmt) list) ~(default : Ast.stmt) :
+    (Cps_ast.term, string) result =
+  (* Scrutinee must lower to a CPS term (the Constr Data Var). *)
+  match lower_atomic env sp scrut with
+  | Error m -> Error m
+  | Ok scrut_term ->
+      (* Bind pair = UnConstrData(scrut); tag = FstPair(pair);
+         fields = SndPair(pair). Then dispatch arms as nested
+         PEq(tag, pat_tag) → TIf (arm body) next. *)
+      let pair_name = fresh "pc_pair" in
+      let tag_name = fresh "pc_tag" in
+      let fields_name = fresh "pc_fields" in
+      (* Lower one arm, returning the CPS that runs [PEq(tag, pat)] then
+         [TIf] between the arm body and [rest_term]. [rest_term] is the
+         else-branch (next arm or default). *)
+      let lower_arm ~rest_term (pat, body) =
+        let build_eq_arm ~arm_term pat_term =
+          let is_arm_name = fresh "pc_is" in
+          Cps_builder.letcont sp "k_eq_arm" [ is_arm_name ]
+            (Cps_builder.if_ sp
+               (Cps_builder.var sp is_arm_name)
+               arm_term rest_term)
+            (Cps_builder.prim sp Cps_ast.PEq
+               [ Cps_builder.var sp tag_name; pat_term ]
+               "k_eq_arm")
+        in
+        match pat with
+        | Ast.When_arm { pat_tag; pat_binds; _ } ->
+            (* Project field binds from [fields_name], then lower body with
+               binds in scope. Field-projection chains thread so each bind's
+               [dst] name is in scope for the body. *)
+            let env_with_binds =
+              List.fold_left (fun e (n, _) -> n :: e) env pat_binds
+            in
+            (match lower_stmt ~funs env_with_binds sp body with
+             | Error m -> Error m
+             | Ok body_term ->
+                 (* Wrap body in field-projection chains; field 0 projected
+                    outermost (runs first). *)
+                 let arm_term =
+                   List.fold_left
+                     (fun acc (name, idx) ->
+                       project_field_int_cps sp ~fields_name ~index:idx
+                         ~dst:name acc)
+                     body_term
+                     (List.rev pat_binds)
+                 in
+                 let k_eq =
+                   build_eq_arm ~arm_term
+                     (Cps_builder.int sp pat_tag)
+                 in
+                 Ok k_eq)
+        | other -> (
+            (* Operand pattern (numeric / Var): legacy host-equality arm. *)
+            match fold_expr ~funs other with
+            | Error m -> Error m
+            | Ok pat_e -> (
+                match lower_atomic env sp pat_e with
+                | Error m -> Error m
+                | Ok pat_term -> (
+                    match lower_stmt ~funs env sp body with
+                    | Error m -> Error m
+                    | Ok body_term ->
+                        let k_eq = build_eq_arm ~arm_term:body_term pat_term in
+                        Ok k_eq)))
+      in
+      (* Build the dispatch chain bottom-up: last arm's else → default. *)
+      let rec dispatch rev_arms =
+        match rev_arms with
+        | [] -> lower_stmt ~funs env sp default
+        | arm :: rest -> (
+            match dispatch rest with
+            | Error m -> Error m
+            | Ok rest_term -> lower_arm ~rest_term arm)
+      in
+      (match dispatch (List.rev arms) with
+       | Error m -> Error m
+       | Ok dispatch_term ->
+           (* pair = UnConstrData(scrut); tag = FstPair(pair);
+              fields = SndPair(pair); then dispatch. *)
+           let k_fields =
+             Cps_builder.letcont sp "k_fields" [ fields_name ] dispatch_term
+               (Cps_builder.prim sp Cps_ast.PSndPair
+                  [ Cps_builder.var sp pair_name ] "k_fields")
+           in
+           let k_tag =
+             Cps_builder.letcont sp "k_tag" [ tag_name ] k_fields
+               (Cps_builder.prim sp Cps_ast.PFstPair
+                  [ Cps_builder.var sp pair_name ] "k_tag")
+           in
+           let k_uc =
+             Cps_builder.letcont sp "k_uc" [ pair_name ] k_tag
+               (Cps_builder.prim sp Cps_ast.PUnConstrData [ scrut_term ] "k_uc")
+           in
+           Ok k_uc)
 
 (** C01 post-surface host bridge: materialize [redeemer] / [spending_view]
     fields as outer [Let] bindings so body [Require (Eq (Var …, Int …))]

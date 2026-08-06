@@ -31,6 +31,15 @@ type expr =
   (** Integer add; host-fold [Int]; residual → CPS [PAdd]. *)
   | Call of string * expr list
   (** Pure function application; inlined from [fun_decl]s. *)
+  | When_arm of {
+      pat_tag : int;
+      (** Constructor tag index from [type … variant …] declaration order. *)
+      pat_binds : (string * int) list;
+      (** Field binds [when Tag(amount)] → [(bind_name, field-index)]. *)
+      pat_label : string;
+      (** Source constructor label ([Claim]) for diagnostics. *)
+    }
+  (** Variant constructor pattern in a [case] arm (W15 / PASC-1/2). *)
 
 type stmt =
   | Accept
@@ -61,6 +70,10 @@ type stmt =
       [singleton] + [add], then [Value.leq need have] at lower time. *)
   | Call_stmt of string * expr list
   (** Statement call: inlines a [Block] function (param [Let]s + body). *)
+  | Case of { scrut : expr; arms : (expr * stmt) list; default : stmt }
+  (** Variant [case scrut when Pat … end-case]. [When_arm] patterns lower to
+      residual on-chain tag dispatch + field projection; plain-operand
+      patterns stay host-equality (legacy [nest_case]). *)
 
 (** Host-side redeemer tag for fixtures / tests (not Plutus [Data]).
 
