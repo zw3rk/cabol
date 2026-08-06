@@ -778,3 +778,216 @@ let compile_safe ?config ~(name : string) ~(who : string) () :
   let base = fixture_safe_people () in
   compile_policy_with_witness ?config ~name base [ rule_safe ]
     ~goal_pred:"safe" ~goal_args:[ TStr who ]
+
+(** {1 CLOG-5 — bounded transitive closure on a finite graph}
+
+    The ONE intentionally recursive form CardaLog permits: BFS over a
+    FINITE [edge_pred/2] relation, capped at an explicit [max_depth] hop
+    count. This is not a generic Prolog engine — recursion ranges only
+    over nodes already present as arguments of a finite extensional edge
+    relation, and the hop count is hard-capped, so the work is
+    [O(max_depth * |edges|)] and terminates structurally. No term
+    generation, no unbound search, no on-chain graph interpreter.
+
+    Host-side only. The on-chain residual stays a plain accept/reject
+    program (see [compile_decision]); no graph search runs in UPLC. *)
+
+(** Convergence status of a bounded closure.
+
+    [`Converged] — the BFS frontier emptied (or leads nowhere new) within
+    the depth cap; the returned set is the full closure.
+    [`HitBound] — the BFS stopped at the depth cap while the
+    last-discovered frontier still had an outgoing edge to an
+    UNDISCOVERED node, so more nodes may lie beyond the bound. The flag
+    is honest: a post-loop probe reports [`HitBound] only when further
+    reachable nodes genuinely exist past the cap. *)
+type closure_status = [ `Converged | `HitBound ]
+
+(** [bounded_reachability ~max_depth base ~edge_pred ~from] returns the
+    set of nodes reachable from [from] via 1..[max_depth] hops over the
+    finite [edge_pred/2] relation, plus the convergence status.
+
+    The result list is deduped and sorted by [term_to_string] for
+    determinism. [from] itself is excluded unless a non-trivial cycle
+    returns to it. [max_depth <= 0] yields the empty set with
+    [`Converged]. *)
+let bounded_reachability ~(max_depth : int) (base : fact_base)
+    ~(edge_pred : pred) ~(from : term) : term list * closure_status =
+  if max_depth <= 0 then ([], `Converged)
+  else
+    (* Out-neighbours of [x] over the finite edge relation. *)
+    let edges_of x =
+      List.filter_map
+        (fun (a : atom) ->
+          (* edge(X, Y): first arg must be [x]; yield the second. *)
+          match a.args with
+          | [ src; dst ] when term_eq src x -> Some dst
+          | _ -> None)
+        (pred_atoms base edge_pred)
+    in
+    (* Two-set BFS. [expanded] holds nodes whose edges we have followed
+       (each node is expanded at most once — this terminates cycles).
+       [reached] holds nodes arrived at via ≥1 edge: it EXCLUDES the
+       seed [from] unless a cycle genuinely returns to it, which is the
+       honest transitive-closure semantic. *)
+    let expanded = ref [] in
+    let reached = ref [] in
+    let frontier = ref [ from ] in
+    let depth = ref 0 in
+    while !depth < max_depth && !frontier <> [] do
+      incr depth;
+      let next = ref [] in
+      List.iter
+        (fun n ->
+          (* Expand [n] at most once: dedup on [expanded] terminates
+             cycles without inventing an infinite frontier. *)
+          if not (List.exists (fun e -> term_eq e n) !expanded) then begin
+            expanded := n :: !expanded;
+            List.iter
+              (fun y ->
+                (* Every neighbour is arrived-at via an edge. *)
+                reached := y :: !reached;
+                (* Queue for expansion only if not already expanded. *)
+                if
+                  not (List.exists (fun e -> term_eq e y) !expanded)
+                then next := y :: !next)
+              (edges_of n)
+          end)
+        !frontier;
+      frontier := !next
+    done;
+    (* Honest status: [HitBound] iff we stopped at the depth cap while
+       the last frontier still has an outgoing edge to an UNDISCOVERED
+       node (one not already in [reached]). [Converged] otherwise —
+       including the natural case where the frontier emptied. *)
+    let status =
+      let frontier_leads_astray =
+        List.exists
+          (fun n ->
+            List.exists
+              (fun y ->
+                not (List.exists (fun r -> term_eq r y) !reached))
+              (edges_of n))
+          !frontier
+      in
+      if !depth >= max_depth && !frontier <> [] && frontier_leads_astray then
+        `HitBound
+      else `Converged
+    in
+    let reached_sorted =
+      (* Dedup [reached] (a node may be arrived at via several paths). *)
+      reached :=
+        List.sort_uniq
+          (fun a b -> compare (term_to_string a) (term_to_string b))
+          !reached;
+      !reached
+    in
+    (reached_sorted, status)
+
+(** [bounded_closure ~max_depth base ~edge_pred ~reach_pred] materializes
+    the bounded transitive closure of [edge_pred/2] into [reach_pred/2]:
+    for every distinct source node [X] appearing in the first column of
+    [edge_pred], [reach_pred(X, Y)] is asserted for each [Y] reachable
+    from [X] within [max_depth] hops. Returns the extended base and the
+    aggregate status ([`HitBound] if ANY source's BFS hit the bound, else
+    [`Converged]).
+
+    Unlike the non-recursive [saturate] (which raises on non-convergence),
+    this always returns: the depth cap is a hard stop, not an error. *)
+let bounded_closure ~(max_depth : int) (base : fact_base)
+    ~(edge_pred : pred) ~(reach_pred : pred) :
+    fact_base * closure_status =
+  let sources =
+    List.sort_uniq
+      (fun a b -> compare (term_to_string a) (term_to_string b))
+      (List.filter_map
+         (fun (a : atom) ->
+           if String.equal a.pred edge_pred then
+             match a.args with [ x; _ ] -> Some x | _ -> None
+           else None)
+         (pred_atoms base edge_pred))
+  in
+  let base_ref = ref base in
+  let status = ref `Converged in
+  List.iter
+    (fun src ->
+      let reachable, st =
+        bounded_reachability ~max_depth base ~edge_pred ~from:src
+      in
+      if st = `HitBound then status := `HitBound;
+      List.iter
+        (fun dst ->
+          base_ref :=
+            assert_fact !base_ref
+              { pred = reach_pred; args = [ src; dst ] })
+        reachable)
+    sources;
+  (!base_ref, !status)
+
+(** CLOG-5 fixture — a finite delegation graph:
+
+      delegates(alice, bob), delegates(bob, carol)
+
+    A simple chain alice → bob → carol. Within depth ≥ 2, carol is
+    reachable from alice; within depth 1 it is not (only bob is). *)
+let fixture_delegation () : fact_base =
+  empty_base
+  |> fun b ->
+  assert_fact b { pred = "delegates"; args = [ TStr "alice"; TStr "bob" ] }
+  |> fun b ->
+  assert_fact b { pred = "delegates"; args = [ TStr "bob"; TStr "carol" ] }
+
+(** CLOG-5 residual — delegation-reachability accept/reject policy.
+
+    Host runs the BOUNDED closure [bounded_closure] on the delegation
+    fixture up to [max_depth], then asks whether [reachable(From, Target)]
+    holds; the boolean is lowered to a plain accept/reject program via
+    [compile_decision]. A too-tight bound (e.g. [max_depth = 1] for
+    alice → bob → carol) honestly REJECTS the reach goal: the on-chain
+    residual reports the miss, it never performs a partial graph search. *)
+let compile_delegation_reach ?config ~(name : string) ~(max_depth : int)
+    ~(from : string) ~(target : string) () : Compile.compile_outcome =
+  let base = fixture_delegation () in
+  let base', _status =
+    bounded_closure ~max_depth base ~edge_pred:"delegates"
+      ~reach_pred:"reachable"
+  in
+  let holds =
+    goal_holds base' ~pred:"reachable" ~args:[ TStr from; TStr target ]
+  in
+  let reject_message =
+    Printf.sprintf "not reachable within depth %d: %s -> %s" max_depth from
+      target
+  in
+  compile_decision ?config ~name ~holds ~reject_message ()
+
+(** {1 CLOG-6 seed — planner string over a rule set}
+
+    A stable, non-empty planner string describing a rule set for tooling:
+    head name, head arity, body goal count, determinism, and the body goal
+    predicates in left-to-right (join) order with a [not_] marker for
+    negated literals. This is NOT a cost model — it is a deterministic
+    surface a planner/LSP seed can read to know the shape and join order
+    of a policy without re-deriving it. Mirrors [explain_goal] (which
+    describes one goal's decision tree); this describes the whole plan. *)
+let explain_plan (rules : rule list) : string =
+  let goal_shape (g : goal) =
+    Printf.sprintf "%s%s/%d" (if g.g_neg then "not_" else "") g.g_pred
+      (List.length g.g_args)
+  in
+  let header =
+    Printf.sprintf "plan: rules=%d" (List.length rules)
+  in
+  let lines =
+    List.mapi
+      (fun i (r : rule) ->
+        let goals =
+          String.concat "," (List.map goal_shape r.body)
+        in
+        Printf.sprintf "plan: rule[%d] %s/%d body=%d det=%s goals=[%s]" i
+          r.head (List.length r.head_args) (List.length r.body)
+          (match r.det with Det -> "det" | SemiDet -> "semidet")
+          goals)
+      rules
+  in
+  String.concat "\n" (header :: lines)
