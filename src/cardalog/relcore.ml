@@ -71,11 +71,35 @@ type determinism =
   | Det        (** exactly one solution, cannot fail *)
   | SemiDet    (** zero or one solution *)
 
-(** One body goal: predicate applied to patterns. *)
+(** One body goal: predicate applied to patterns, with polarity.
+
+    [g_neg = false] (default) is a positive goal. [g_neg = true] is a
+    negated literal (negation-as-failure) of the shape
+    [not pred(args)].
+
+    CLOG-4 seed stratification is TRIVIAL by construction (see
+    [join_goal] and the [check_mode] note): a negated literal must be
+    FULLY GROUND at evaluation time — every variable in it was bound by
+    an earlier POSITIVE goal in the same body. This means negation
+    ranges only over EXTENSIONAL facts already in the base, never over
+    an intensional head derived in the same stratum. No recursion, no
+    choicepoints, no search: the negated check is a single closed-world
+    membership test on a finite relation. *)
 type goal = {
   g_pred : pred;
   g_args : pattern list;
+  g_neg : bool;
 }
+
+(** Positive-goal constructor shorthand: [pos "p" [PVar "x"]]. *)
+let pos (pred : pred) (args : pattern list) : goal =
+  { g_pred = pred; g_args = args; g_neg = false }
+
+(** Negated-goal constructor shorthand: [neg "p" [PVar "x"]] models
+    [not p(x)]. Use only when [args] will be fully ground by the time
+    the goal is reached (CLOG-4 seed stratification). *)
+let neg (pred : pred) (args : pattern list) : goal =
+  { g_pred = pred; g_args = args; g_neg = true }
 
 (** A nonrecursive Horn rule: [head :- g1, g2, … ].
     Same arity on head and every goal that shares a variable. *)
@@ -112,40 +136,77 @@ let assert_fact (base : fact_base) (a : atom) : fact_base =
 
 (** {1 Mode / well-formedness} *)
 
-(** M3 mode / range-restriction check.
+(** M3 mode / range-restriction check, extended for CLOG-4 NAF.
 
     With one mode ([In]) and every body goal an enumerating call over a
     finite extensional relation, the sound safety condition is classical
     Datalog {e range-restriction}: every variable that appears in the
-    [head] must also appear in a positive body atom. A variable that
+    [head] must also appear in a POSITIVE body atom. A variable that
     only appears in the head would let the rule invent values out of
     thin air — that is the M3-forbidden "unbound" case.
 
+    CLOG-4 negation-as-failure adds two stratification safety rules,
+    both of which a trivial seed enforces structurally:
+
+      1. A NEGATED goal does not bind variables. A variable appearing
+         ONLY in a negated literal (e.g. [not p(X)] with X unbound) is
+         UNSAFE — negation cannot enumerate a domain to negate over.
+         Such a rule is rejected.
+      2. Therefore every negated literal is fully ground by the time it
+         is reached: all of its variables were bound by earlier
+         positive goals. The negated check then reduces to a single
+         closed-world membership test on a finite relation — no search,
+         no choicepoints, no recursion. This is exactly the "negation
+         ranges only over extensional facts" restriction.
+
     (Left-to-right groundness ordering is a join-{e plan} concern, not
     a mode-correctness concern: the join plan in [join_all] binds a
-    variable from whichever goal enumerates it first, then consumes it
-    in the rest. The plan is finite because every goal ranges over a
-    finite relation.) *)
+    variable from whichever positive goal enumerates it first, then
+    consumes it in the rest. The plan is finite because every positive
+    goal ranges over a finite relation; negated goals add no branches.) *)
 let check_mode (rule : rule) : (unit, string) result =
   let head_vars =
     List.filter_map
       (function PVar v -> Some v | _ -> None)
       rule.head_args
   in
-  let body_vars =
+  (* Variables bound by POSITIVE goals only — negated goals cannot
+     enumerate a domain, so they bind nothing. *)
+  let pos_body_vars =
     List.concat_map
       (fun (g : goal) ->
-        List.filter_map (function PVar v -> Some v | _ -> None) g.g_args)
+        if g.g_neg then []
+        else
+          List.filter_map (function PVar v -> Some v | _ -> None) g.g_args)
       rule.body
   in
   let free_head =
-    List.filter (fun v -> not (List.mem v body_vars)) head_vars
+    List.filter (fun v -> not (List.mem v pos_body_vars)) head_vars
   in
-  if free_head = [] then Ok ()
-  else
+  (* Unsafe negation: a variable appearing only in negated literals is
+     never bound → reject (stratification rule 1). *)
+  let neg_vars =
+    List.concat_map
+      (fun (g : goal) ->
+        if g.g_neg then
+          List.filter_map (function PVar v -> Some v | _ -> None) g.g_args
+        else [])
+      rule.body
+  in
+  let unbound_neg =
+    List.filter (fun v -> not (List.mem v pos_body_vars)) neg_vars
+  in
+  if free_head <> [] then
     Error
       (Printf.sprintf "CLOG-E1004 rule %s: head variable(s) %s not bound by body"
          rule.name (String.concat "," free_head))
+  else if unbound_neg <> [] then
+    Error
+      (Printf.sprintf
+         "CLOG-E1005 rule %s: negated literal variable(s) %s not bound by a \
+          positive goal (unsafe negation)"
+         rule.name (String.concat "," unbound_neg))
+  else Ok ()
 
 (** {1 Finite join plan} *)
 
@@ -159,11 +220,12 @@ let resolve (s : subst) : pattern -> term option = function
   | PConst t -> Some t
   | PVar v -> lookup_subst s v
 
-(** Evaluate a single goal against a finite relation under [subst],
-    producing zero or more extended substitutions (nested-loop semijoin).
+(** Evaluate a single POSITIVE goal against a finite relation under
+    [subst], producing zero or more extended substitutions (nested-loop
+    semijoin).
 
     Termination: the relation is finite, so this yields a finite list. *)
-let join_goal (base : fact_base) (s : subst) (g : goal) : subst list =
+let join_goal_pos (base : fact_base) (s : subst) (g : goal) : subst list =
   List.filter_map
     (fun (fact : atom) ->
       (* Predicate name must match. *)
@@ -188,6 +250,46 @@ let join_goal (base : fact_base) (s : subst) (g : goal) : subst list =
         | Some s' -> Some s'
         | None -> None)
     (pred_atoms base g.g_pred)
+
+(** Closed-world membership of a ground atom in [base] (SET semantics).
+
+    Defined before [join_goal] so NAF can use it without a forward
+    reference. [goal_holds] below is the public alias. *)
+let atom_member (base : fact_base) ~(pred : pred) ~(args : term list) : bool =
+  List.exists
+    (fun (a : atom) ->
+      String.equal a.pred pred
+      && List.length a.args = List.length args
+      && List.for_all2 term_eq a.args args)
+    (pred_atoms base pred)
+
+(** Evaluate a single goal against a finite relation under [subst].
+
+    POSITIVE goals ([g_neg = false]) are the nested-loop semijoin
+    [join_goal_pos].
+
+    NEGATED goals ([g_neg = true], i.e. [not pred(args)]) are a
+    closed-world membership FILTER: they succeed iff the ground atom
+    does NOT hold. By the [check_mode] stratification rule, a negated
+    literal is fully ground by the time it is reached (every variable
+    bound by an earlier positive goal), so this is a single membership
+    test — no enumeration, no search, no new substitutions. The
+    substitution passes through unchanged when the test succeeds. *)
+let join_goal (base : fact_base) (s : subst) (g : goal) : subst list =
+  if not g.g_neg then join_goal_pos base s g
+  else
+    (* Negated literal: resolve every pattern (must be fully ground). *)
+    let args = List.map (resolve s) g.g_args in
+    if List.mem None args then
+      (* Should be unreachable after [check_mode], but fail closed:
+         an unbound negated variable means we cannot test membership, so
+         the negated goal does not contribute a branch. *)
+      []
+    else
+      let ground_args = List.filter_map (fun x -> x) args in
+      if atom_member base ~pred:g.g_pred ~args:ground_args then []
+      (* atom holds → [not pred(..)] fails *)
+      else [ s ]
 
 (** Full nested-loop join over a goal list. Returns the set of
     satisfying substitutions. Finitely terminating by induction on
@@ -260,14 +362,24 @@ let saturate ?(max_steps = 64) (base : fact_base) (rules : rule list) :
 (** {1 Goal relation / decision} *)
 
 (** Holds query on a (possibly saturated) base: membership with SET
-    semantics. *)
-let goal_holds (base : fact_base) ~(pred : pred) ~(args : term list) : bool =
-  List.exists
-    (fun (a : atom) ->
-      String.equal a.pred pred
-      && List.length a.args = List.length args
-      && List.for_all2 term_eq a.args args)
-    (pred_atoms base pred)
+    semantics. Public alias of [atom_member]. *)
+let goal_holds = atom_member
+
+(** {1 CLOG-4 seed — negation-as-failure over finite extensional facts}
+
+    Stratified negation as a HOST closed-world membership check:
+    [not_holds] is literally [not (goal_holds …)]. Negation ranges only
+    over extensional facts present in [base] — never over an
+    intensional head derived in the same stratum (see [check_mode] rule
+    2). No Prolog VM, no choicepoints, no recursion. *)
+
+(** Negation-as-failure: a ground atom does NOT hold in [base].
+
+    This is classical closed-world [not (goal_holds base pred args)].
+    Finitely terminating because [goal_holds] is a single finite
+    membership test. *)
+let not_holds (base : fact_base) ~(pred : pred) ~(args : term list) : bool =
+  not (goal_holds base ~pred ~args)
 
 (** {1 CLOG-3 — Host RelCore aggregates over finite relations}
 
@@ -474,8 +586,8 @@ let rule_signer_role : rule =
     head_args = [ PVar "r"; PVar "w" ];
     body =
       [
-        { g_pred = "role_holder"; g_args = [ PVar "r"; PVar "w" ] };
-        { g_pred = "signer"; g_args = [ PVar "w" ] };
+        pos "role_holder" [ PVar "r"; PVar "w" ];
+        pos "signer" [ PVar "w" ];
       ];
     det = SemiDet;
   }
@@ -497,8 +609,8 @@ let rule_even_double : rule =
     head_args = [ PVar "x"; PVar "y" ];
     body =
       [
-        { g_pred = "even"; g_args = [ PVar "x" ] };
-        { g_pred = "double"; g_args = [ PVar "x"; PVar "y" ] };
+        pos "even" [ PVar "x" ];
+        pos "double" [ PVar "x"; PVar "y" ];
       ];
     det = Det;
   }
@@ -524,8 +636,8 @@ let rule_vault_recover : rule =
     head_args = [ PVar "v"; PVar "w" ];
     body =
       [
-        { g_pred = "authorized"; g_args = [ PVar "v"; PVar "w" ] };
-        { g_pred = "recovery_open"; g_args = [ PVar "v" ] };
+        pos "authorized" [ PVar "v"; PVar "w" ];
+        pos "recovery_open" [ PVar "v" ];
       ];
     det = SemiDet;
   }
@@ -622,3 +734,47 @@ let compile_payment_count_threshold ?config ~(name : string) ~(needed : int) ()
     Printf.sprintf "payment count %d below needed %d" n needed
   in
   compile_decision ?config ~name ~holds ~reject_message ()
+
+(** {1 CLOG-4 seed — stratified NOT over finite extensional facts}
+
+    Host rule with a positive enumerating goal and a negative literal
+    over an extensional predicate:
+
+      safe(Who) :- person(Who), not blocked(Who).
+
+    Stratification is trivial: [blocked] is only ever asserted as an
+    extensional fact (never derived as an intensional head in this
+    stratum). The negative check is a single closed-world membership
+    test after [Who] is bound by [person]. The UPLC residual remains a
+    plain accept/reject program — no NAF engine on-chain. *)
+
+let rule_safe : rule =
+  {
+    name = "safe";
+    head = "safe";
+    head_args = [ PVar "w" ];
+    body =
+      [
+        pos "person" [ PVar "w" ];
+        neg "blocked" [ PVar "w" ];
+      ];
+    det = SemiDet;
+  }
+
+(** Fact base: alice and bob are persons; only bob is blocked.
+    → [safe(alice)] derives; [safe(bob)] does not. *)
+let fixture_safe_people () : fact_base =
+  empty_base
+  |> fun b -> assert_fact b { pred = "person"; args = [ TStr "alice" ] }
+  |> fun b -> assert_fact b { pred = "person"; args = [ TStr "bob" ] }
+  |> fun b -> assert_fact b { pred = "blocked"; args = [ TStr "bob" ] }
+
+(** Compile the CLOG-4 NAF policy for [safe(Who)].
+
+    Host saturates [rule_safe] over [fixture_safe_people], then lowers
+    the membership decision via [compile_policy_with_witness]. *)
+let compile_safe ?config ~(name : string) ~(who : string) () :
+    Compile.compile_outcome =
+  let base = fixture_safe_people () in
+  compile_policy_with_witness ?config ~name base [ rule_safe ]
+    ~goal_pred:"safe" ~goal_args:[ TStr who ]

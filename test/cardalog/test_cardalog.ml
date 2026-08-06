@@ -181,7 +181,7 @@ let test_relcore_mode_check _ =
       name = "bad";
       head = "bad";
       head_args = [ PVar "free" ];
-      body = [ { g_pred = "q"; g_args = [ PVar "x" ] } ];
+      body = [ pos "q" [ PVar "x" ] ];
       det = SemiDet;
     }
   in
@@ -197,8 +197,8 @@ let test_relcore_mode_check _ =
       head_args = [ PVar "x" ];
       body =
         [
-          { g_pred = "q"; g_args = [ PVar "x" ] };
-          { g_pred = "r"; g_args = [ PVar "y" ] };
+          pos "q" [ PVar "x" ];
+          pos "r" [ PVar "y" ];
         ];
       det = SemiDet;
     }
@@ -206,7 +206,34 @@ let test_relcore_mode_check _ =
   (match check_mode ok_cross with
   | Ok () -> ()
   | Error e ->
-      assert_failure ("ok_cross should be well-moded (x bound by body): " ^ e))
+      assert_failure ("ok_cross should be well-moded (x bound by body): " ^ e));
+  (* CLOG-4: rule_safe is well-moded — [w] bound by positive [person]
+     before the negated [blocked] literal consumes it. *)
+  (match check_mode rule_safe with
+  | Ok () -> ()
+  | Error e ->
+      assert_failure ("rule_safe should be well-moded: " ^ e));
+  (* CLOG-4: unsafe NAF — [y] appears only in a negated literal and is
+     never bound by a positive goal. Head [x] is bound by person so this
+     surfaces CLOG-E1005 (not the free-head CLOG-E1004). *)
+  let bad_neg : rule =
+    {
+      name = "bad_neg";
+      head = "bad_neg";
+      head_args = [ PVar "x" ];
+      body =
+        [
+          pos "person" [ PVar "x" ];
+          neg "blocked" [ PVar "y" ];
+        ];
+      det = SemiDet;
+    }
+  in
+  (match check_mode bad_neg with
+  | Ok () -> assert_failure "unbound negated var should fail mode check"
+  | Error e ->
+      assert_bool ("CLOG-E1005 unsafe negation; got: " ^ e)
+        (contains_substr e "CLOG-E1005"))
 
 (** M3: finite join termination — [join_all] returns a finite list for
     a two-goal join sharing a variable. *)
@@ -831,6 +858,105 @@ let test_aggregate_count_threshold_policy _ =
   assert_bool "agg count reject no compiler Error"
     (not (Diagnostic.has_error out_bad.diagnostics))
 
+(** CLOG-4 seed — host [not_holds] is closed-world NAF over finite facts. *)
+let test_relcore_not_holds _ =
+  let base = Relcore.fixture_safe_people () in
+  assert_bool "blocked(bob) holds"
+    (Relcore.goal_holds base ~pred:"blocked" ~args:[ Relcore.TStr "bob" ]);
+  assert_bool "not_holds blocked(bob) is false"
+    (not
+       (Relcore.not_holds base ~pred:"blocked" ~args:[ Relcore.TStr "bob" ]));
+  assert_bool "not_holds blocked(alice) is true"
+    (Relcore.not_holds base ~pred:"blocked" ~args:[ Relcore.TStr "alice" ]);
+  (* Closed-world: unknown ground atom fails to hold → not_holds. *)
+  assert_bool "not_holds missing atom"
+    (Relcore.not_holds base ~pred:"person" ~args:[ Relcore.TStr "carol" ])
+
+(** CLOG-4 seed — [safe(Who) :- person(Who), not blocked(Who)] host derive.
+
+    alice is a person and not blocked → safe; bob is blocked → not safe. *)
+let test_relcore_naf_safe_derive _ =
+  let base =
+    Relcore.saturate (Relcore.fixture_safe_people ()) [ Relcore.rule_safe ]
+  in
+  assert_bool "safe(alice) holds"
+    (Relcore.goal_holds base ~pred:"safe" ~args:[ Relcore.TStr "alice" ]);
+  assert_bool "safe(bob) does NOT hold"
+    (not
+       (Relcore.goal_holds base ~pred:"safe" ~args:[ Relcore.TStr "bob" ]));
+  (* only one safe atom after saturate (alice). *)
+  assert_equal ~msg:"exactly one safe atom"
+    ~printer:(fun n -> string_of_int n)
+    1 (Relcore.count_atoms base "safe");
+  let hold =
+    Relcore.witness_label base ~pred:"safe" ~args:[ Relcore.TStr "alice" ]
+  in
+  let miss =
+    Relcore.witness_label base ~pred:"safe" ~args:[ Relcore.TStr "bob" ]
+  in
+  assert_equal ~printer:(fun s -> s) "witness:safe(alice)" hold;
+  assert_equal ~printer:(fun s -> s) "witness:missing:safe(bob)" miss;
+  assert_bool "recheck held safe(alice)"
+    (Relcore.witness_recheck base ~pred:"safe"
+       ~args:[ Relcore.TStr "alice" ] hold);
+  assert_bool "recheck missing safe(bob) fails"
+    (not
+       (Relcore.witness_recheck base ~pred:"safe"
+          ~args:[ Relcore.TStr "bob" ] miss))
+
+(** CLOG-4 seed — compile_safe residual + Eval_reference accept/reject.
+
+    Full residual path:
+      Relcore.compile_safe → artifacts → Eval_reference.evaluate_validator
+        accept (alice) → unit; reject (bob) → Failure + error term.
+    On-chain code is still a plain decision program (no NAF VM). *)
+let test_naf_safe_policy _ =
+  (* Accept: safe(alice). *)
+  let out_ok =
+    Relcore.compile_safe ~name:"CardaLog-safe-ok" ~who:"alice" ()
+  in
+  (match out_ok.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out_ok.diagnostics)
+      in
+      assert_failure ("safe ok artifacts: " ^ diags)
+  | Some a ->
+      assert_bool "safe ok uplc" (String.length a.uplc_text > 0);
+      assert_bool "safe ok: accept UPLC has no error term"
+        (not (contains_substr (String.lowercase_ascii a.uplc_text) "error"));
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "safe ok Eval_reference unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev));
+  assert_bool "safe ok no Error"
+    (not (Diagnostic.has_error out_ok.diagnostics));
+  (* Reject: safe(bob) — bob is blocked. *)
+  let out_bad =
+    Relcore.compile_safe ~name:"CardaLog-safe-bad" ~who:"bob" ()
+  in
+  (match out_bad.artifacts with
+  | None -> assert_failure "safe reject still produces UPLC error term"
+  | Some a ->
+      assert_bool "safe reject uplc" (String.length a.uplc_text > 0);
+      assert_bool "safe reject uplc carries an error term"
+        (contains_substr (String.lowercase_ascii a.uplc_text) "error");
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "safe reject Eval_reference Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev));
+  assert_bool "safe reject no compiler Error"
+    (not (Diagnostic.has_error out_bad.diagnostics));
+  (* Host explain tree on the accept path. *)
+  let lines =
+    Relcore.explain_goal (Relcore.fixture_safe_people ())
+      [ Relcore.rule_safe ] ~pred:"safe" ~args:[ Relcore.TStr "alice" ]
+  in
+  assert_bool "safe explain ACCEPT"
+    (List.exists (fun l -> String.equal l "decision ACCEPT") lines)
+
 let suite =
   "cardalog"
   >::: [
@@ -872,6 +998,11 @@ let suite =
          >:: test_aggregate_sum_threshold_policy;
          "CLOG-3 aggregate count-threshold policy (accept + reject)"
          >:: test_aggregate_count_threshold_policy;
+         (* CLOG-4 seed — stratified NOT on finite extensional facts *)
+         "CLOG-4 not_holds closed-world NAF" >:: test_relcore_not_holds;
+         "CLOG-4 safe(Who) NAF derive + witness" >:: test_relcore_naf_safe_derive;
+         "CLOG-4 safe policy compile + Eval_reference"
+         >:: test_naf_safe_policy;
        ]
 
 let () = run_test_tt_main suite
