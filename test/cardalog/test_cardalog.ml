@@ -678,6 +678,159 @@ let test_witness_recheck_hardening _ =
        (witness_recheck holding ~pred:"signer_role"
           ~args:[ TStr "admin"; TStr "alice" ] "not-a-witness"))
 
+(** CLOG-3 — host RelCore aggregates over finite relations.
+
+    [count_atoms] and [sum_int_column] evaluate host-side; the on-chain
+    residual stays a plain accept/reject program via [compile_decision].
+    Aggregation policy: fail loud on type/arity mismatch. *)
+
+(** count_atoms: cardinality of a finite relation (SET semantics). *)
+let test_relcore_count_atoms _ =
+  let base = Relcore.fixture_payments () in
+  assert_equal ~msg:"payment count = 3" ~printer:(fun n -> string_of_int n) 3
+    (Relcore.count_atoms base "payment");
+  assert_equal ~msg:"score count = 2" ~printer:(fun n -> string_of_int n) 2
+    (Relcore.count_atoms (Relcore.fixture_scores ()) "score");
+  (* Closed-world: unknown predicate → 0. *)
+  assert_equal ~msg:"unknown predicate → 0" ~printer:(fun n -> string_of_int n)
+    0 (Relcore.count_atoms base "nope")
+
+(** count_atoms honours SET semantics: duplicate tuples do not inflate. *)
+let test_relcore_count_atoms_set_semantics _ =
+  let b =
+    Relcore.empty_base
+    |> fun b -> Relcore.assert_fact b { Relcore.pred = "p"; args = [ TInt 1 ] }
+  in
+  let b' =
+    Relcore.assert_fact b { Relcore.pred = "p"; args = [ TInt 1 ] (* dup *) }
+  in
+  assert_equal ~msg:"dup does not inflate count"
+    ~printer:(fun n -> string_of_int n)
+    1 (Relcore.count_atoms b' "p")
+
+(** sum_int_column: sum of TInt column over a finite relation. *)
+let test_relcore_sum_int_column _ =
+  let base = Relcore.fixture_payments () in
+  (* 100 + 40 + 60 = 200 at col 1. *)
+  assert_equal ~msg:"payment sum col1 = 200" ~printer:(fun n -> string_of_int n)
+    200 (Relcore.sum_int_column base "payment" ~col:1);
+  (* Sum of ids at col 0: 1 + 2 + 3 = 6. *)
+  assert_equal ~msg:"payment sum col0 = 6" ~printer:(fun n -> string_of_int n)
+    6 (Relcore.sum_int_column base "payment" ~col:0);
+  (* Scores: 7 + 9 = 16. *)
+  assert_equal ~msg:"score sum col0 = 16" ~printer:(fun n -> string_of_int n)
+    16
+    (Relcore.sum_int_column (Relcore.fixture_scores ()) "score" ~col:0);
+  (* Empty relation → 0 (identity of sum). *)
+  assert_equal ~msg:"unknown predicate sum = 0"
+    ~printer:(fun n -> string_of_int n)
+    0 (Relcore.sum_int_column base "nope" ~col:0)
+
+(** sum_int_column fails LOUD on a non-integer column value. *)
+let test_relcore_sum_int_column_fail_loud _ =
+  let b =
+    Relcore.empty_base
+    |> fun b ->
+      Relcore.assert_fact b
+        { Relcore.pred = "mixed"; args = [ Relcore.TStr "x"; Relcore.TInt 5 ] }
+  in
+  (* col 0 is TStr — must raise (fail loud, not skip). *)
+  (try
+     ignore (Relcore.sum_int_column b "mixed" ~col:0);
+     assert_failure "sum_int_column should fail loud on non-TInt column"
+   with Invalid_argument _ -> ());
+  (* Out-of-range column index must also raise. *)
+  (try
+     ignore (Relcore.sum_int_column b "mixed" ~col:5);
+     assert_failure "sum_int_column should fail loud on out-of-range col"
+   with Invalid_argument _ -> ())
+
+(** CLOG-3 aggregate policy: sum threshold → accept (above) + reject (below).
+
+    Full residual path: compile_payment_sum_threshold → artifacts →
+    Eval_reference.evaluate_validator. Accept (sum 200 ≥ 150) → unit
+    success; reject (200 < 250) → Failure and UPLC carries an error term. *)
+let test_aggregate_sum_threshold_policy _ =
+  (* Accept: 200 >= 150. *)
+  let out_ok =
+    Relcore.compile_payment_sum_threshold ~name:"CardaLog-agg-sum-ok"
+      ~threshold:150 ()
+  in
+  (match out_ok.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out_ok.diagnostics)
+      in
+      assert_failure ("agg sum ok artifacts: " ^ diags)
+  | Some a ->
+      assert_bool "agg sum ok uplc" (String.length a.uplc_text > 0);
+      assert_bool "agg sum ok: no error term (accept)"
+        (not (contains_substr (String.lowercase_ascii a.uplc_text) "error"));
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "agg sum ok Eval_reference unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev));
+  assert_bool "agg sum ok no Error"
+    (not (Diagnostic.has_error out_ok.diagnostics));
+  (* Reject: 200 < 250. *)
+  let out_bad =
+    Relcore.compile_payment_sum_threshold ~name:"CardaLog-agg-sum-bad"
+      ~threshold:250 ()
+  in
+  (match out_bad.artifacts with
+  | None -> assert_failure "agg sum reject still produces UPLC error term"
+  | Some a ->
+      assert_bool "agg sum reject uplc" (String.length a.uplc_text > 0);
+      assert_bool "agg sum reject uplc carries an error term"
+        (contains_substr (String.lowercase_ascii a.uplc_text) "error");
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "agg sum reject Eval_reference Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev));
+  assert_bool "agg sum reject no compiler Error"
+    (not (Diagnostic.has_error out_bad.diagnostics))
+
+(** CLOG-3 count-threshold policy: accept (3 ≥ 3) / reject (3 < 4). *)
+let test_aggregate_count_threshold_policy _ =
+  let out_ok =
+    Relcore.compile_payment_count_threshold ~name:"CardaLog-agg-count-ok"
+      ~needed:3 ()
+  in
+  (match out_ok.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out_ok.diagnostics)
+      in
+      assert_failure ("agg count ok artifacts: " ^ diags)
+  | Some a ->
+      assert_bool "agg count ok uplc" (String.length a.uplc_text > 0);
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "agg count ok Eval_reference unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev));
+  assert_bool "agg count ok no Error"
+    (not (Diagnostic.has_error out_ok.diagnostics));
+  let out_bad =
+    Relcore.compile_payment_count_threshold ~name:"CardaLog-agg-count-bad"
+      ~needed:4 ()
+  in
+  (match out_bad.artifacts with
+  | None -> assert_failure "agg count reject still produces UPLC error term"
+  | Some a ->
+      assert_bool "agg count reject uplc" (String.length a.uplc_text > 0);
+      assert_bool "agg count reject uplc carries an error term"
+        (contains_substr (String.lowercase_ascii a.uplc_text) "error");
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "agg count reject Eval_reference Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev));
+  assert_bool "agg count reject no compiler Error"
+    (not (Diagnostic.has_error out_bad.diagnostics))
+
 let suite =
   "cardalog"
   >::: [
@@ -708,6 +861,17 @@ let suite =
          >:: test_signer_role_policy;
          "CLOG-2 witness recheck hardening (label ≠ trust)"
          >:: test_witness_recheck_hardening;
+         (* CLOG-3 — host aggregates over finite relations *)
+         "CLOG-3 count_atoms (SET cardinality)" >:: test_relcore_count_atoms;
+         "CLOG-3 count_atoms set semantics" >::
+         test_relcore_count_atoms_set_semantics;
+         "CLOG-3 sum_int_column (finite sum)" >:: test_relcore_sum_int_column;
+         "CLOG-3 sum_int_column fails loud" >::
+         test_relcore_sum_int_column_fail_loud;
+         "CLOG-3 aggregate sum-threshold policy (accept + reject)"
+         >:: test_aggregate_sum_threshold_policy;
+         "CLOG-3 aggregate count-threshold policy (accept + reject)"
+         >:: test_aggregate_count_threshold_policy;
        ]
 
 let () = run_test_tt_main suite

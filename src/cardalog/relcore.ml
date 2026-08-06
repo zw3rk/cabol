@@ -269,6 +269,46 @@ let goal_holds (base : fact_base) ~(pred : pred) ~(args : term list) : bool =
       && List.for_all2 term_eq a.args args)
     (pred_atoms base pred)
 
+(** {1 CLOG-3 — Host RelCore aggregates over finite relations}
+
+    Aggregates are evaluated HOST-SIDE over the finite relation for a
+    predicate. The on-chain residual stays a plain accept/reject program
+    (see [compile_decision]); no aggregation runs in UPLC. *)
+
+(** Cardinality of the finite relation for [pred] (SET semantics).
+
+    Because [assert_fact] already dedups, this is just the size of
+    [pred_atoms base pred]; duplicate tuples never inflate the count. *)
+let count_atoms (base : fact_base) (p : pred) : int =
+  List.length (pred_atoms base p)
+
+(** Sum of the [TInt] values at argument index [col] over all atoms of [pred].
+
+    Policy: FAIL LOUD. Raises [Invalid_argument] when:
+      - [col] is out of range for some atom (arity mismatch), or
+      - some atom's value at [col] is not a [TInt] (type mismatch).
+
+    CardaLog is a typed relational core: silent skipping would hide a
+    schema or type error in the fact base. The aggregate is only defined
+    over a uniformly integer-typed column of a finite relation. *)
+let sum_int_column (base : fact_base) (p : pred) ~(col : int) : int =
+  List.fold_left
+    (fun acc (a : atom) ->
+      match List.nth_opt a.args col with
+      | None ->
+          invalid_arg
+            (Printf.sprintf
+               "CardaLog.RelCore.sum_int_column: pred %s col %d out of range \
+                (atom arity %d)"
+               p col (List.length a.args))
+      | Some (TInt n) -> acc + n
+      | Some other ->
+          invalid_arg
+            (Printf.sprintf
+               "CardaLog.RelCore.sum_int_column: pred %s col %d is not TInt (%s)"
+               p col (term_to_string other)))
+    0 (pred_atoms base p)
+
 (** {1 Witness — host derivation label} *)
 
 (** Build the stable witness label string for a goal atom against a
@@ -359,17 +399,16 @@ let cardalog_config () : Backend_config.t =
     emit_source_map = false;
   }
 
-(** Compile an accept/reject decision from a saturated base and a goal.
+(** Lower a host-derived boolean decision to a plain accept/reject CPS
+    program and compile it.
 
-    This is the C01/C02-style relational accept policy: the goal
-    relation is derived host-side from the fact base + rule set, then a
-    plain accept/reject program is compiled via [Fps_builder] under
-    [No_fields]. On-chain code does no relational search. *)
-let compile_policy ?config ~(name : string) (base : fact_base) (rules : rule list)
-    ~(goal_pred : pred) ~(goal_args : term list)
-    ~(reject_message : string) : Compile.compile_outcome =
-  let base' = saturate base rules in
-  let holds = goal_holds base' ~pred:goal_pred ~args:goal_args in
+    This is the shared residual shape for every CardaLog host policy
+    (CLOG-2 goals, CLOG-3 aggregates, CLOG-4 NAF): the host evaluates
+    the relational query to a single [bool], then this emits a
+    [halt unit] (accept) or [error] (reject) program under [No_fields].
+    On-chain code does no relational search. *)
+let compile_decision ?config ~(name : string) ~(holds : bool)
+    ~(reject_message : string) () : Compile.compile_outcome =
   let program =
     let sp = span_for name in
     let body =
@@ -391,6 +430,19 @@ let compile_policy ?config ~(name : string) (base : fact_base) (rules : rule lis
     }
   in
   Compile.compile_from_cps config input
+
+(** Compile an accept/reject decision from a saturated base and a goal.
+
+    This is the C01/C02-style relational accept policy: the goal
+    relation is derived host-side from the fact base + rule set, then a
+    plain accept/reject program is compiled via [compile_decision] under
+    [No_fields]. On-chain code does no relational search. *)
+let compile_policy ?config ~(name : string) (base : fact_base) (rules : rule list)
+    ~(goal_pred : pred) ~(goal_args : term list)
+    ~(reject_message : string) : Compile.compile_outcome =
+  let base' = saturate base rules in
+  let holds = goal_holds base' ~pred:goal_pred ~args:goal_args in
+  compile_decision ?config ~name ~holds ~reject_message ()
 
 (** Same as [compile_policy] but the reject message embeds the witness
     label for the missing goal. *)
@@ -512,3 +564,61 @@ let compile_signer_role ?config ~(name : string) ~(role : string)
   compile_policy_with_witness ?config ~name base [ rule_signer_role ]
     ~goal_pred:"signer_role"
     ~goal_args:[ TStr role; TStr who ]
+
+(** {1 CLOG-3 fixtures — aggregate policies}
+
+    Host aggregates over a finite relation, then a plain accept/reject
+    residual via [compile_decision]. On-chain code does no aggregation:
+    the host computes the aggregate to a single boolean decision. *)
+
+(** Fixture: a finite bag of payment amounts.
+
+      payment(1, 100), payment(2, 40), payment(3, 60)
+
+    Sum of the amount column (col 1) is [100 + 40 + 60 = 200]. Used by
+    the count/sum aggregate tests. SET semantics: atoms are distinct by
+    (id, amount). *)
+let fixture_payments () : fact_base =
+  empty_base
+  |> fun b -> assert_fact b { pred = "payment"; args = [ TInt 1; TInt 100 ] }
+  |> fun b -> assert_fact b { pred = "payment"; args = [ TInt 2; TInt 40 ] }
+  |> fun b -> assert_fact b { pred = "payment"; args = [ TInt 3; TInt 60 ] }
+
+(** Fixture: a finite set of score facts (single integer column).
+
+      score(7), score(9)
+
+    Sum = 16, count = 2. *)
+let fixture_scores () : fact_base =
+  empty_base
+  |> fun b -> assert_fact b { pred = "score"; args = [ TInt 7 ] }
+  |> fun b -> assert_fact b { pred = "score"; args = [ TInt 9 ] }
+
+(** Aggregate-threshold accept policy on the payments fixture.
+
+    Accepts iff [sum_int_column payments ~col:1 >= threshold]; rejects
+    otherwise. The sum is computed host-side and the residual is a plain
+    [compile_decision] accept/reject program. *)
+let compile_payment_sum_threshold ?config ~(name : string) ~(threshold : int) ()
+    : Compile.compile_outcome =
+  let base = fixture_payments () in
+  let total = sum_int_column base "payment" ~col:1 in
+  let holds = total >= threshold in
+  let reject_message =
+    Printf.sprintf "payment sum %d below threshold %d" total threshold
+  in
+  compile_decision ?config ~name ~holds ~reject_message ()
+
+(** Count-threshold accept policy on the payments fixture.
+
+    Accepts iff [count_atoms payments >= needed]; rejects otherwise.
+    Distinct from the sum policy: counts atoms (rows), not amounts. *)
+let compile_payment_count_threshold ?config ~(name : string) ~(needed : int) ()
+    : Compile.compile_outcome =
+  let base = fixture_payments () in
+  let n = count_atoms base "payment" in
+  let holds = n >= needed in
+  let reject_message =
+    Printf.sprintf "payment count %d below needed %d" n needed
+  in
+  compile_decision ?config ~name ~holds ~reject_message ()
