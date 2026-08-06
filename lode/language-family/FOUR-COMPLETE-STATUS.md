@@ -1,18 +1,19 @@
 # Four languages — full completion status (living)
 
-**Updated:** 2026-08-07 (W9 harvest — real DoD rungs; still incomplete)  
+**Updated:** 2026-08-07 (W10 harvest + residual C01 agreement; **still incomplete**)  
 **Goal:** [`GOAL-FOUR-LANGUAGES-COMPLETE.md`](./GOAL-FOUR-LANGUAGES-COMPLETE.md)
 
 Legend: `open` | `partial` | `done` | `blocked`  
-**Anti-early-exit:** do not mark goal complete while any §3 WP is partial.
+**Anti-early-exit:** do **not** mark goal complete while any §3 WP is partial.
+**Skeptic-binding:** residual/seed bars are **not** full dossier `done`.
 
-Evidence snapshot (gates green; **DoD incomplete**): pascard **204** /
-adabasic **81** / cardalog **78** / karda **81**; Class A **8/8**;
-c01-agreement **pass=5** (product path still host/flat note; residual
-three-axis SC Data CEK evidence landed W6–W9).
+Evidence snapshot (gates green; **DoD incomplete**): pascard **207** /
+adabasic **93** / cardalog **87** / karda **89**; Class A **8/8**;
+c01-agreement **pass=5** with residual multi-field SC Data cases (13 OUnit).
 
-Orchestration: `SCRATCH/full-w{6,7,8,9}/glm-lane/` — four concurrent
-middle-managers + GLM each wave (16 lane PASS total).
+Orchestration: `SCRATCH/full-w{6..10}/glm-lane/` + goal implementer
+`orchestration-proof.log` / `glm-lane-w{6..10}/` — **20** lane PASS
+(5 waves × 4 middle-managers × glm-lane).
 
 ---
 
@@ -20,8 +21,8 @@ middle-managers + GLM each wave (16 lane PASS total).
 
 | ID | Status | Evidence | Blocker |
 |----|--------|----------|---------|
-| S1 SC Data CEK | **partial** | Residual project redeemer, deadline, lovelace (fee teaching), and **three-axis** combo; `lovelace_have` encoded in TxInfo fee for teaching | Full multi-asset Value decode; product C01 agreement still host/flat for CABOL-shaped bodies |
-| S2 Constr projection | **done** | `Kernel.Data_project` | when-bind CEK payload incomplete |
+| S1 SC Data CEK | **partial** | Residual redeemer/deadline/lovelace/three-axis; family agreement residual cases; fee teaching lovelace | Product CABOL C01 body still host-IF; multi-asset Value |
+| S2 Constr projection | **partial** | Host Data_project **+** residual Constr field project (W10 VestingDatum) | Full when-bind surface→CEK without inject |
 | S3 BE-009 list | **done** | list + Data primops | — |
 | S4 KERN-010 | **partial** | v0 classifier | Cross-FE eval-trace |
 | S5 Class A | **done** | 8/8 | |
@@ -31,29 +32,29 @@ middle-managers + GLM each wave (16 lane PASS total).
 | WP | Status | Why not full done |
 |----|--------|-------------------|
 | PASC-0 | **partial** | Menhir+corpus; dossier polish residual |
-| PASC-1 | **partial** | Nested Constr inject; when-bind CEK incomplete |
+| PASC-1 | **partial** | Constr residual field (W10); when-bind surface incomplete |
 | PASC-2 | **partial** | Host_eval solid; multi-path edges |
-| PASC-3 | **partial** | **W6–W9:** residual redeemer, deadline, lovelace, three-axis on SC Data. Product multi-require lower path still mixed with host inject; agreement script still NR note for product bodies |
-| PASC-4 | **partial** | List-walk sum residual; unbounded fold residual |
-| PASC-5 | **partial** | CLI maps/blueprint/cost; cost text-chars not ledger |
-| PASC-6 | **partial** | AUDIT-FREEZE names residual tests; external review not done |
+| PASC-3 | **partial** | Multi-axis residual SC Data + family agreement residual path; product lower still mixed host inject |
+| PASC-4 | **partial** | List-walk sum; unbounded fold residual |
+| PASC-5 | **partial** | pluc blueprint hex when PATH has pluc (`pascardStub:false`); cost still **text-chars-not-ledger** |
+| PASC-6 | **partial** | AUDIT-FREEZE updated; external review not done |
 
 ## AdaBasic ABAS-0…5
 
 | WP | Status | Why not full done |
 |----|--------|-------------------|
 | ABAS-0…2 | **partial** | Teaching surface; not full BASIC product |
-| ABAS-3 | **partial** | Residual sum + surface REQUIRE SUM; no Tx.Outputs FOR EACH |
-| ABAS-4 | **partial** | CLI binary (W8); residual lovelace SC (W9); no LSP |
-| ABAS-5 | **partial** | AUDIT-PREVIEW; external pack incomplete |
+| ABAS-3 | **partial** | Residual sum + surface SUM + residual FOR stand-in (W10); no Tx.Outputs FOR EACH |
+| ABAS-4 | **partial** | CLI + residual lovelace SC; no LSP |
+| ABAS-5 | **partial** | AUDIT-PREVIEW freeze inventory; external pack incomplete |
 
 ## CardaLog CLOG-0…7
 
 | WP | Status | Why not full done |
 |----|--------|-------------------|
-| CLOG-0 | **partial** | Surface FACT/THRESHOLD + FORBID (W8–W9) |
-| CLOG-1…3 | **partial** | Residual bag sum, conservation/join, NAF stand-in |
-| CLOG-4…5 | **partial** | Residual NAF stand-in (forbid null); no multi-stratum engine |
+| CLOG-0 | **partial** | Surface FACT/THRESHOLD/FORBID/RULE (W8–W10) |
+| CLOG-1…3 | **partial** | Residual bag/conservation/join/NAF; host modes |
+| CLOG-4…5 | **partial** | NAF stand-in; no multi-stratum UPLC engine |
 | CLOG-6…7 | **partial** | Tooling/audit seed |
 
 ## Karda KARD-0…6
@@ -61,37 +62,37 @@ middle-managers + GLM each wave (16 lane PASS total).
 | WP | Status | Why not full done |
 |----|--------|-------------------|
 | KARD-0…1 | **partial** | Host table; surface residual |
-| KARD-2…5 | **partial** | **W6–W9:** list-walk sum, filter, group/tagged, **map-then-sum**. Full table fusion UPLC + ledger cost still OPEN |
-| KARD-6 | **partial** | Notes in test/karda; external review incomplete |
+| KARD-2…5 | **partial** | List-walk sum/filter/map/group/tagged/**filter+map fusion** (W10). **`W10-BULK-HONESTY.md`:** KARD-2 **NOT** done; table fusion UPLC + ledger cost OPEN; library exit not full complete |
+| KARD-6 | **partial** | Honesty notes; external review incomplete |
 
 ## Cross-language
 
 | Bar | Status |
 |-----|--------|
-| C01 agreement shared SC Data CEK | **partial** — residual multi-field CEK advanced; product agreement still host/flat note |
+| C01 agreement shared SC Data CEK | **partial** — residual multi-field path landed (13 tests); product CABOL still host-IF |
 | Class A | **done** 8/8 |
-| Orchestration | W6–W9 four-lane glm-lane logs under SCRATCH |
+| Orchestration glm-lane | W6–W10 logs under SCRATCH + goal implementer proof |
 
 ## Goal complete?
 
 | Check | State |
 |-------|-------|
 | All §3 WPs full DoD `done` | **no** |
-| NR-SC-DATA-CEK / NR-BULK-UPLC / NR-PASC-ART closed | **no** (advanced substantially) |
+| NR-SC-DATA-CEK / NR-BULK-UPLC / NR-PASC-ART closed | **no** (advanced; not closed) |
 | Anti-early-exit | **do not complete** |
 
-## Session log (this continuation)
+## Session log
 
-- Skeptic reopen preserved; no false `done`.
-- **W6–W9:** 16 middle-manager PASS (4 lanes × 4 waves); controller merges + gates green after each wave.
-- Substrate: lovelace_have in TxInfo fee teaching encoding + kernel test.
-- Counts end W9: **204 / 81 / 81 / 78**.
+- Skeptic rejection of false residual/`done` claims — matrix kept **partial**.
+- W6–W10: 20 middle-manager PASS; controller merges + gates.
+- Residual multi-field C01 agreement in `test/family/test_c01_agreement.ml`.
+- Counts end W10: **207 / 93 / 89 / 87**.
 
-### Still open for full dossier DoD
+### Still open (full dossier)
 
-- Full product surfaces (BASIC completeness, Datalog rules/vars, Karda surface lang)
-- Ledger-era cost envelopes (pluc), not text-char proxies
+- Product surfaces completeness (BASIC, full Datalog, Karda surface lang)
+- Ledger-era pluc costs (not text-chars)
 - External audit packs / freeze sign-off
-- Full ArrayCore table fusion UPLC (or user escalate on cost)
-- C01 agreement script updated to residual multi-field SC Data path
-- when-bind Constr payload CEK without host inject
+- Full ArrayCore table fusion UPLC **or user escalate**
+- Product CABOL residual SC body (not only FE residual residuals)
+- when-bind surface → Constr CEK without host inject
