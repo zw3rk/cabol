@@ -51,14 +51,21 @@ make test-blaster-axiom-allowlist                 # PASS
 - bank-09 free-leaf CEK-only product residual Halt (Mode B / P11) without using pin Success
 - Optional full resmoke baseline after landing
 
-## Dual-review request
+## Dual-review (2026-08-06, independent explore agents)
 
-Re-review this package for:
+| Reviewer | Verdict | Confidence |
+|----------|---------|------------|
+| Skeptic (anti-fake-close checklist) | **AGREE WITH CAVEATS** | static |
+| Product-integrity auditor | **AGREE WITH CAVEATS** | 87/100 |
 
-1. Detector `analyze_lift_source` True on all seven UniversalLift.lean files
-2. No theatrical patterns (a–f) in residual deep_pin lifts
-3. Evidence receipts Valid + cabolHash match HEAD fixtures
-4. Hybrid residuals still ≥1 PROCEDURE REJECT and erosion floors
-5. Registry regeneration idempotent (no hand-edited status)
+**Fatal anti-fake-close violations:** none.
 
-Prior syntactic AGREE on fake 24 is **void**; this package is the re-open claim.
+**Shared caveats (honest, non-blocking for registry 24):**
+1. Semantic lift = pin Success → model → rebuild hyps → re-apply product theorem (GOAL I2 / detector shape); **not** free-leaf CEK residual bisimulation.
+2. bank-09 free-leaf CEK Halt without pin Success remains deferred archaeology.
+3. Detector is constructive text on deep_pin UniversalLift; PinSpec lemmas live in product/SCRATCH workdirs; status does not lake-typecheck UL.
+4. G_pin non-vacuity claimed via hybrid residual + measured pin_neg/pin_success_to_model; not a separate registry field.
+
+Prior syntactic AGREE on model-leaf fake 24 remains **void**. HEAD truth is `UniversalLift.lean` pin-Success transport for all seven residuals.
+
+Commit: `9ba14519` (bank-09/10 close). Gates re-run post-commit: `make test-blaster-status` PASS 24/24 (no drift).
