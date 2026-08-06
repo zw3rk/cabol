@@ -210,3 +210,165 @@ let evaluate ?(reject_message = default_reject_message) ~(threshold : int)
 
 (** Convenience: a named single-element fixture, mainly for smoke. *)
 let singleton ~name ~x : t = { name; items = [ x ] }
+
+(* ========================================================================== *)
+(* W9 / NR-SC-DATA-CEK — residual lovelace axis from ScriptContext Data       *)
+(* ========================================================================== *)
+
+(** Default reject message for the lovelace residual — stable [ABAS-RESIDUAL:]
+    prefix so tests/explain can match the reject path, consistent with
+    [default_reject_message] above. *)
+let default_lovelace_reject_message = "ABAS-RESIDUAL: lovelace_have below need"
+
+(** Build the residual lovelace-from-ScriptContext CPS program (W9).
+
+    This is the SC-Data counterpart of [compile_bounded_sum_residual]: instead
+    of folding a host-built list at UPLC runtime, it projects the teaching
+    [lovelace_have] integer out of a ScriptContext [Data] blob and accepts iff
+    [need ≤ have] ([PLte]). The decision term is residual — every primop below
+    is reduced by BE-009 [Eval_reference], so two SC Data blobs with different
+    fee fields yield opposite outcomes (the anti-theater bar for
+    field-dependent CEK).
+
+    Teaching convention (see [Kernel.Sc_fixture.data_txinfo_stub] /
+    commit {kernel(S1)}): the TxInfo [fee] field carries [I lovelace_have].
+    Real chain fees are not this encoding — this is a fixture teaching layout
+    shared with PasCard W9 / sc_fixture so CEK residuals can project a
+    lovelace axis without a full multi-asset Value map decode.
+
+    Primop walk (tags come from [Kernel.Plutus_v3] via sc_fixture, not
+    guessed; SC=[Constr 0 …], TxInfo=[Constr 0 …], fee at TxInfo field 3):
+
+{v
+PUnConstrData ctx → Pair(0, [txInfo; redeemer; scriptInfo])
+PSndPair           → [txInfo; redeemer; scriptInfo]
+PHeadList          → txInfo              Constr 0 [inputs; refInputs; outputs; fee; …]
+PUnConstrData      → Pair(0, [inputs; refInputs; outputs; fee; …])
+PSndPair           → [inputs; refInputs; outputs; fee; …]
+PTailList          → [refInputs; outputs; fee; …]      skip inputs
+PTailList          → [outputs; fee; …]                  skip refInputs
+PTailList          → [fee; …]                           skip outputs
+PHeadList          → fee = I lovelace_have
+PUnIData           → lovelace_have : Integer
+PLte [need; have]  → ok            accept iff need ≤ have
+TIf ok (halt unit) (error reject_message)
+v}
+
+    Uses only primops already in the BE-009 CEK fragment
+    ([UnConstrData]/[SndPair]/[HeadList]/[TailList]/[UnIData]/
+    [lessThanEqualsInteger]/[ifThenElse]) — the same fragment the PasCard
+    redeemer (W6) and deadline (W7) residuals rely on. Works for both
+    Spending and Minting fixtures because the walk only touches TxInfo (SC
+    field 0), never scriptInfo. [need] is the integer lovelace amount the
+    residual requires (the fixture's [lovelace_need]). *)
+let compile_lovelace_residual_cps
+    ?(name = "AdaBasic-residual-lovelace")
+    ?(reject_message = default_lovelace_reject_message) ~need () :
+    Cps_ast.program =
+  let sp = span_for name in
+  let body =
+    (* ctx → Pair(0, [txInfo; redeemer; scriptInfo]) *)
+    Cps_builder.letcont sp "k_sc_uc" [ "sc_pair" ]
+      (* sc_pair → [txInfo; redeemer; scriptInfo] *)
+      (Cps_builder.letcont sp "k_sc_snd" [ "sc_fields" ]
+         (* txInfo = Constr 0 [inputs; refInputs; outputs; fee; …] *)
+         (Cps_builder.letcont sp "k_txinfo" [ "txinfo" ]
+            (* txinfo → Pair(0, [inputs; refInputs; outputs; fee; …]) *)
+            (Cps_builder.letcont sp "k_ti_uc" [ "ti_pair" ]
+               (* ti_pair → [inputs; refInputs; outputs; fee; …] *)
+               (Cps_builder.letcont sp "k_ti_snd" [ "ti_fields" ]
+                  (* skip inputs → [refInputs; outputs; fee; …] *)
+                  (Cps_builder.letcont sp "k_skip_inputs" [ "after_inputs" ]
+                     (* skip refInputs → [outputs; fee; …] *)
+                     (Cps_builder.letcont sp "k_skip_refins" [ "after_refins" ]
+                        (* skip outputs → [fee; …] *)
+                        (Cps_builder.letcont sp "k_skip_outputs" [ "after_outputs" ]
+                           (* fee = I lovelace_have *)
+                           (Cps_builder.letcont sp "k_fee_data" [ "fee_data" ]
+                              (* fee Data → Integer *)
+                              (Cps_builder.letcont sp "k_fee_int" [ "have" ]
+                                 (* accept iff need ≤ have *)
+                                 (Cps_builder.letcont sp "k_le" [ "ok" ]
+                                    (Cps_builder.if_ sp (Cps_builder.var sp "ok")
+                                       (Cps_builder.halt sp (Cps_builder.unit sp))
+                                       (Cps_builder.error sp reject_message))
+                                    (Cps_builder.prim sp Cps_ast.PLte
+                                       [ Cps_builder.int sp need;
+                                         Cps_builder.var sp "have" ]
+                                       "k_le"))
+                                 (Cps_builder.prim sp Cps_ast.PUnIData
+                                    [ Cps_builder.var sp "fee_data" ] "k_fee_int"))
+                              (Cps_builder.prim sp Cps_ast.PHeadList
+                                 [ Cps_builder.var sp "after_outputs" ]
+                                 "k_fee_data"))
+                           (Cps_builder.prim sp Cps_ast.PTailList
+                              [ Cps_builder.var sp "after_refins" ]
+                              "k_skip_outputs"))
+                        (Cps_builder.prim sp Cps_ast.PTailList
+                           [ Cps_builder.var sp "after_inputs" ] "k_skip_refins"))
+                     (Cps_builder.prim sp Cps_ast.PTailList
+                        [ Cps_builder.var sp "ti_fields" ] "k_skip_inputs"))
+                  (Cps_builder.prim sp Cps_ast.PSndPair
+                     [ Cps_builder.var sp "ti_pair" ] "k_ti_snd"))
+               (Cps_builder.prim sp Cps_ast.PUnConstrData
+                  [ Cps_builder.var sp "txinfo" ] "k_ti_uc"))
+            (Cps_builder.prim sp Cps_ast.PHeadList
+               [ Cps_builder.var sp "sc_fields" ] "k_txinfo"))
+         (Cps_builder.prim sp Cps_ast.PSndPair
+            [ Cps_builder.var sp "sc_pair" ] "k_sc_snd"))
+      (Cps_builder.prim sp Cps_ast.PUnConstrData
+         [ Cps_builder.var sp "ctx" ] "k_sc_uc")
+  in
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+
+(** Build a [Backend_input.t] for a residual program under an explicit purpose.
+    Mirrors [input_for] but lets the lovelace residual compile against either
+    Spending or Minting fixtures (the walk only touches TxInfo). *)
+let input_for_purpose ~(purpose : Cabol_kernel.Script_context.purpose)
+    (program : Cps_ast.program) : Backend_input.t =
+  {
+    program;
+    source_files = [];
+    field_strategy = No_fields;
+    language_id = "adabasic";
+    language_version = "0.0.0";
+    purpose = Some purpose;
+    source_map_locs = None;
+  }
+
+(** Compile the residual lovelace program through the pure backend ([No_fields]).
+
+    Returns the full [Compile.compile_outcome]. On success [artifacts = Some _]
+    and the UPLC text contains the projection builtins
+    ([unConstrData]/[sndPair]/[headList]/[tailList]/[unIData]/
+    [lessThanEqualsInteger]) because nothing is host-folded. [need] is the
+    integer the projected [lovelace_have] must reach to accept. *)
+let compile_lovelace_outcome
+    ?(reject_message = default_lovelace_reject_message) ~need
+    ~(purpose : Cabol_kernel.Script_context.purpose) () : Compile.compile_outcome =
+  let program =
+    compile_lovelace_residual_cps ~reject_message ~need ()
+  in
+  Compile.compile_from_cps (config_for "AdaBasic-residual-lovelace")
+    (input_for_purpose ~purpose program)
+
+(** BE-009 observational (NR-SC-DATA-CEK): compile the lovelace residual then
+    evaluate it against a ScriptContext [Data] blob via
+    [Eval_reference.evaluate_validator_with_data].
+
+    [need] is the integer lovelace amount the residual requires; the fixture's
+    [lovelace_have] is projected from the TxInfo fee field at UPLC runtime.
+    Accept (need ≤ have) → unit success; reject (need > have) → [Failure]. *)
+let eval_lovelace ?(reject_message = default_lovelace_reject_message) ~need
+    (fx : Cabol_kernel.Sc_fixture.t) : Compile.compile_outcome * Eval_reference.t
+  =
+  let out = compile_lovelace_outcome ~reject_message ~need
+              ~purpose:(Cabol_kernel.Sc_fixture.purpose fx) () in
+  let ev =
+    match out.artifacts with
+    | None -> Eval_reference.Failure "AdaBasic lovelace residual compile failed"
+    | Some arts ->
+        let ctx = Cabol_kernel.Sc_fixture.to_script_context_data fx in
+        Eval_reference.evaluate_validator_with_data arts ctx
+  in
+  (out, ev)

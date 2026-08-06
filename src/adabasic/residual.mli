@@ -45,3 +45,56 @@ val evaluate :
 
 (** Convenience single-element fixture. *)
 val singleton : name:string -> x:int -> t
+
+(* ========================================================================== *)
+(* W9 / NR-SC-DATA-CEK — residual lovelace axis from ScriptContext Data       *)
+(* ========================================================================== *)
+
+(** Stable default reject message for the lovelace residual (prefix
+    [ABAS-RESIDUAL:]). *)
+val default_lovelace_reject_message : string
+
+(** Build the residual lovelace-from-ScriptContext CPS program (W9).
+
+    Projects the teaching [lovelace_have] integer out of a ScriptContext
+    [Data] blob (TxInfo [fee] field) and accepts iff [need ≤ have] via
+    [PLte]. Every primop is reduced at UPLC runtime — nothing is host-folded
+    — so two SC Data blobs with different fee fields yield opposite outcomes
+    (anti-theater for field-dependent CEK).
+
+    Teaching convention: the TxInfo [fee] field is [I lovelace_have] (see
+    [Kernel.Sc_fixture] / the kernel-S1 commit), not a claim about real chain
+    fee layout. Shared with PasCard W9 / sc_fixture so the residual needs no
+    multi-asset Value map decode. Works for Spending and Minting fixtures
+    because the walk only touches TxInfo (SC field 0). *)
+val compile_lovelace_residual_cps :
+  ?name:string ->
+  ?reject_message:string ->
+  need:int ->
+  unit ->
+  Cabol_cps.Cps_ast.program
+
+(** Compile the residual lovelace program through the pure backend
+    ([No_fields]). [need] is the integer the projected [lovelace_have] must
+    reach to accept. The walk only touches TxInfo, so [purpose] may be
+    Spending or Minting. *)
+val compile_lovelace_outcome :
+  ?reject_message:string ->
+  need:int ->
+  purpose:Cabol_kernel.Script_context.purpose ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** BE-009 observational (NR-SC-DATA-CEK): compile the lovelace residual then
+    evaluate it against a ScriptContext [Data] blob via
+    [Eval_reference.evaluate_validator_with_data].
+
+    [need] is the required lovelace amount; the fixture's [lovelace_have] is
+    projected from the TxInfo fee field at UPLC runtime. Accept (need ≤ have)
+    → unit success; reject (need > have) → [Failure]. Returns both the
+    compile outcome and the CEK result. *)
+val eval_lovelace :
+  ?reject_message:string ->
+  need:int ->
+  Cabol_kernel.Sc_fixture.t ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t

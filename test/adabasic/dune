@@ -3,6 +3,6 @@
 (tests
  (names test_adabasic)
  (modules test_adabasic)
- (libraries cabol.adabasic cabol.backend ounit2)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
  (deps ../../src/adabasic/adabasic_main.exe)
  (package cabol))
