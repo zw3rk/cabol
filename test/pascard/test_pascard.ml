@@ -1683,6 +1683,66 @@ let test_menhir_block_function _ =
             (Pascard.compile_program p)
       | _ -> assert_failure "expected Menhir block function check")
 
+(** PASC-0/2: nested if/case inside Menhir block function. *)
+let test_menhir_block_nested_if_case _ =
+  let src =
+    String.concat "\n"
+      [
+        "program Nest";
+        "params ctx";
+        "function gate x";
+        "if-eq x 0";
+        "accept";
+        "else";
+        "reject no";
+        "end-if";
+        "end-function";
+        "function dispatch t";
+        "case t";
+        "when 0";
+        "accept";
+        "otherwise";
+        "reject bad";
+        "end-case";
+        "end-function";
+        "call gate 0";
+        "call dispatch 0";
+        "accept";
+        "";
+      ]
+  in
+  match Pascard.Parse.menhir_of_string src with
+  | Error m -> assert_failure ("menhir nested: " ^ m)
+  | Ok p ->
+      assert_equal ~msg:"two block fns" 2 (List.length p.functions);
+      assert_bool "host accept"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+      assert_artifacts_ok ~label:"menhir nested block"
+        (Pascard.compile_program p);
+      let bad_gate =
+        String.concat "\n"
+          [
+            "program NestBad";
+            "params ctx";
+            "function gate x";
+            "if-eq x 0";
+            "accept";
+            "else";
+            "reject no";
+            "end-if";
+            "end-function";
+            "call gate 1";
+            "accept";
+            "";
+          ]
+      in
+      (match Pascard.Parse.menhir_of_string bad_gate with
+      | Error m -> assert_failure m
+      | Ok pbad ->
+          assert_bool "host reject nested else"
+            (Pascard.Host_eval.is_reject
+               (Pascard.Host_eval.eval_program pbad)))
+
 (** PASC-2: host interpreter scalar Let/If/Require (no UPLC). *)
 let test_host_eval_scalar _ =
   let src =
@@ -2235,8 +2295,22 @@ let suite =
          >:: test_surface_function_threshold_file;
          "PASC-2: block function + call stmt" >:: test_block_function_call_stmt;
          "PASC-0/2: Menhir block function" >:: test_menhir_block_function;
+         "PASC-0/2: Menhir block nested if/case"
+         >:: test_menhir_block_nested_if_case;
          "PASC-2: surface c01_block_function file"
          >:: test_surface_block_function_file;
+         "PASC-2: surface c01_nested_block file" >:: (fun _ ->
+           let path = Filename.concat examples_dir "c01_nested_block.pascard" in
+           match Pascard.Parse.of_file path with
+           | Error m -> assert_failure m
+           | Ok p ->
+               assert_artifacts_ok ~label:"nested block file"
+                 (Pascard.compile_program p);
+               assert_bool "host accept"
+                 (Pascard.Host_eval.is_accept
+                    (Pascard.Host_eval.eval_program p));
+               (* Menhir-only after strip is covered by test_menhir_block_nested_if_case *)
+               ());
          "PASC-0: Menhir primary accept+compile" >:: test_menhir_primary_accept;
          "PASC-0: Menhir case+schema" >:: test_menhir_case_and_schema;
          "PASC-0: Menhir parity samples" >:: test_menhir_parity_with_rd;

@@ -124,6 +124,7 @@ let known_type types typ =
 
 main:
   | p = program EOF { p }
+  | nl p = program EOF { p }
   ;
 
 program:
@@ -274,8 +275,9 @@ body_item:
     }
   ;
 
-(** Block function body: ≥1 simple items (no empty rule — avoids S/R that
-    reduces empty before [require-*] and demands [end-function] early). *)
+(** Block function body: ≥1 items (lets + full [stmt], so nested if/case).
+    No empty rule — avoids S/R that reduces empty before body keywords.
+    Nested [function] not allowed (only [stmt], not [body_item]). *)
 fun_block_items:
   | item = fun_block_item NEWLINE rest = fun_block_items { item :: rest }
   | item = fun_block_item NEWLINE { [ item ] }
@@ -284,7 +286,7 @@ fun_block_items:
 
 fun_block_item:
   | LET id = IDENT EQ e = expr { Bind (id, e) }
-  | s = simple_stmt { Stmt s }
+  | s = stmt { Stmt s }
   ;
 
 (** Scalar expressions for let RHS and function bodies. *)
