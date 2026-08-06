@@ -373,6 +373,49 @@ let test_surface_if_line _ =
       | Some a -> assert_bool "uplc" (String.length a.uplc_text > 0));
       assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics))
 
+(** ABAS-0 multi-line IF … THEN / ELSE / END IF. *)
+let test_surface_if_multiline _ =
+  let src =
+    String.concat "\n"
+      [
+        "PROGRAM Multi";
+        "DIM x AS INT = 5";
+        "IF x > 0 THEN";
+        "ACCEPT";
+        "ELSE";
+        "REJECT not-positive";
+        "END IF";
+        "";
+      ]
+  in
+  match Surface.parse_program src with
+  | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
+  | Ok p ->
+      assert_accept p "surface-if-multi";
+      let out = Basic_ir.compile_program p in
+      (match out.artifacts with
+      | None -> assert_failure "multi if expected artifacts"
+      | Some a -> assert_bool "uplc" (String.length a.uplc_text > 0));
+      assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics));
+      let pretty = Surface.pretty p in
+      assert_bool "pretty END IF" (contains ~affix:"END IF" pretty);
+      let bad =
+        String.concat "\n"
+          [
+            "PROGRAM Multi";
+            "DIM x AS INT = 0";
+            "IF x > 0 THEN";
+            "ACCEPT";
+            "ELSE";
+            "REJECT not-positive";
+            "END IF";
+            "";
+          ]
+      in
+      (match Surface.parse_program bad with
+      | Error e -> assert_failure e.message
+      | Ok p2 -> assert_reject p2 "surface-if-multi-reject")
+
 let test_surface_pretty _ =
   let src =
     "PROGRAM P\nDIM x AS INT = 1\nREQUIRE x > 0\nACCEPT\n"
@@ -468,6 +511,7 @@ let suite =
          >:: test_surface_parse_error_located;
          "surface parse_and_compile API" >:: test_surface_parse_and_compile_api;
          "surface IF single-line" >:: test_surface_if_line;
+         "surface IF multi-line END IF" >:: test_surface_if_multiline;
          "surface pretty" >:: test_surface_pretty;
          "surface error corpus ≥15" >:: test_surface_error_corpus;
          "ABAS-2 C01 Sc_fixture accept/reject"

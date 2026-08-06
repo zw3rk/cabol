@@ -6,6 +6,11 @@
       DIM b AS BOOL = true|false
       REQUIRE x > n | x >= n | x = n
       IF name > n THEN ACCEPT ELSE REJECT msg   (single-line IF)
+      IF name >|>= n THEN                       (multi-line IF)
+        ACCEPT | REJECT [msg]
+      ELSE
+        ACCEPT | REJECT [msg]
+      END IF
       ACCEPT / REJECT [msg]
 
     High-quality errors include line numbers. Maps into [Basic_ir].
@@ -93,44 +98,85 @@ let parse_require line =
       | Error m -> Error m)
   | _ -> Error "expected: REQUIRE name >|>=|= int"
 
+let parse_accept_or_reject ~line_no line : (stmt, parse_error) result =
+  let ul = String.uppercase_ascii line in
+  if ul = "ACCEPT" then Ok Accept
+  else if String.starts_with ~prefix:"REJECT" ul then
+    let msg =
+      if String.length line <= 6 then "reject"
+      else String.sub line 7 (String.length line - 7) |> trim
+    in
+    Ok (Reject (if msg = "" then "reject" else msg))
+  else err line_no ("expected ACCEPT or REJECT, got: " ^ line)
+
+(** Condition head: IF name >|>= n THEN → (cond, remaining tokens after THEN). *)
+let parse_if_head line :
+    ((expr * string list), string) result =
+  match tokens line with
+  | "IF" :: name :: ">" :: n :: "THEN" :: rest -> (
+      match parse_int n with
+      | Error m -> Error m
+      | Ok i -> Ok (Gt (Var name, Lit_int i), rest))
+  | "IF" :: name :: ">=" :: n :: "THEN" :: rest -> (
+      match parse_int n with
+      | Error m -> Error m
+      | Ok i -> Ok (Ge (Var name, Lit_int i), rest))
+  | _ -> Error "expected: IF name >|>= int THEN …"
+
 (** Single-line: IF name > n THEN ACCEPT ELSE REJECT msg… *)
 let parse_if_line line =
-  match tokens line with
-  | "IF" :: name :: ">" :: n :: "THEN" :: "ACCEPT" :: "ELSE" :: "REJECT" :: msg_toks
-    -> (
-      match parse_int n with
-      | Error m -> Error m
-      | Ok i ->
+  match parse_if_head line with
+  | Error m -> Error m
+  | Ok (cond, rest) -> (
+      match rest with
+      | "ACCEPT" :: "ELSE" :: "REJECT" :: msg_toks ->
           let msg =
-            if msg_toks = [] then "else"
-            else String.concat " " msg_toks
+            if msg_toks = [] then "else" else String.concat " " msg_toks
           in
-          Ok
-            (If_then
-               {
-                 cond = Gt (Var name, Lit_int i);
-                 then_s = Accept;
-                 else_s = Reject msg;
-               }))
-  | "IF" :: name :: ">=" :: n :: "THEN" :: "ACCEPT" :: "ELSE" :: "REJECT" :: msg_toks
-    -> (
-      match parse_int n with
-      | Error m -> Error m
-      | Ok i ->
-          let msg =
-            if msg_toks = [] then "else"
-            else String.concat " " msg_toks
-          in
-          Ok
-            (If_then
-               {
-                 cond = Ge (Var name, Lit_int i);
-                 then_s = Accept;
-                 else_s = Reject msg;
-               }))
-  | _ ->
-      Error
-        "expected: IF name >|>= int THEN ACCEPT ELSE REJECT [msg]"
+          Ok (If_then { cond; then_s = Accept; else_s = Reject msg })
+      | [] ->
+          (* Multi-line IF opener — caller consumes body lines. *)
+          Error "MULTILINE_IF"
+      | _ ->
+          Error
+            "expected: IF name >|>= int THEN ACCEPT ELSE REJECT [msg] \
+             (or multi-line IF … THEN / ELSE / END IF)")
+
+(** Multi-line IF after opener [IF … THEN]:
+      then_line
+      ELSE
+      else_line
+      END IF *)
+let parse_multiline_if ~cond ~line_no (rest : (int * string) list) :
+    (stmt * (int * string) list, parse_error) result =
+  match rest with
+  | (ln_t, then_line) :: xs -> (
+      match parse_accept_or_reject ~line_no:ln_t then_line with
+      | Error e -> Error e
+      | Ok then_s -> (
+          match xs with
+          | (ln_e, else_kw) :: xs2
+            when String.uppercase_ascii (trim else_kw) = "ELSE" -> (
+              match xs2 with
+              | (ln_el, else_line) :: xs3 -> (
+                  match parse_accept_or_reject ~line_no:ln_el else_line with
+                  | Error e -> Error e
+                  | Ok else_s -> (
+                      match xs3 with
+                      | (_ln, end_kw) :: xs4
+                        when
+                          let u = String.uppercase_ascii (trim end_kw) in
+                          u = "END IF" || u = "ENDIF" || u = "END-IF" ->
+                          Ok
+                            ( If_then { cond; then_s; else_s },
+                              xs4 )
+                      | (ln, _) :: _ ->
+                          err ln "expected END IF after multi-line IF else"
+                      | [] -> err ln_el "multi-line IF needs END IF"))
+              | [] -> err ln_e "ELSE needs a statement")
+          | (ln, _) :: _ -> err ln "expected ELSE in multi-line IF"
+          | [] -> err line_no "multi-line IF needs ELSE branch"))
+  | [] -> err line_no "multi-line IF needs THEN body"
 
 let parse_program (src : string) : (program, parse_error) result =
   let lines =
@@ -182,8 +228,22 @@ let parse_program (src : string) : (program, parse_error) result =
                     | Ok p -> Ok { p with body = wrap p.body }))
               else if String.starts_with ~prefix:"IF " ul then (
                 match parse_if_line line with
-                | Error m -> err line_no m
-                | Ok stmt -> build ~final:(Some stmt) xs)
+                | Ok stmt -> build ~final:(Some stmt) xs
+                | Error "MULTILINE_IF" -> (
+                    match parse_if_head line with
+                    | Error m -> err line_no m
+                    | Ok (cond, []) -> (
+                        match
+                          parse_multiline_if ~cond ~line_no xs
+                        with
+                        | Error e -> Error e
+                        | Ok (stmt, rest) ->
+                            build ~final:(Some stmt) rest)
+                    | Ok (_, _) ->
+                        err line_no
+                          "expected: IF name >|>= int THEN ACCEPT ELSE \
+                           REJECT [msg]")
+                | Error m -> err line_no m)
               else err line_no ("unknown statement: " ^ line))
         in
         build ~final:None rest
@@ -225,8 +285,9 @@ let rec pp_stmt = function
         | Ge (Var x, Lit_int n) -> Printf.sprintf "%s >= %d" x n
         | _ -> "…"
       in
-      Printf.sprintf "IF %s THEN %s ELSE %s" cond_s (pp_stmt then_s)
-        (pp_stmt else_s)
+      (* Prefer multi-line pretty when bodies are terminal. *)
+      Printf.sprintf "IF %s THEN\n%s\nELSE\n%s\nEND IF" cond_s
+        (pp_stmt then_s) (pp_stmt else_s)
   | Evaluate _ -> "EVALUATE …"
 
 let pretty (p : program) : string =

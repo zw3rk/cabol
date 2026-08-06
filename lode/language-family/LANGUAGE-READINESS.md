@@ -31,7 +31,7 @@ Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 
 | WP | Status | Evidence | Blocker |
 |----|--------|----------|---------|
-| ABAS-0 surface grammar | **partial→advanced** | PROGRAM/DIM/REQUIRE/IF single-line/ACCEPT; `pretty`; error corpus ≥20 located | Multi-line IF/EVALUATE surface, Menhir |
+| ABAS-0 surface grammar | **partial→advanced** | PROGRAM/DIM/REQUIRE; **IF single-line + multi-line END IF**; `pretty`; error corpus ≥20 | EVALUATE multi-line surface; Menhir |
 | ABAS-1 typing/explain | **partial** | Basic_types + IR `explain` | Full surface typing |
 | ABAS-2 vesting UPLC+eval | **partial→advanced** | Host C01 EVALUATE + `Surface.c01_from_sc_fixture` accept/reject on Sc_fixture | Full BE-009 CEK on residual SC path |
 | ABAS-3+ | **open** | — | |
@@ -94,3 +94,4 @@ MVP bars, and real CABOL policy bodies (or explicit narrows) land.
 - 2026-08-06 (later): S-SC embed **Just VestingDatum** in Spending ScriptInfo; decode recovers deadline/beneficiary; Host_codec layout agreement; test-pascard **151 OK**.
 - 2026-08-06 (later): PASC-4 **`Bound_coll`** host bounded lists + threshold-treasury residual; Data→c01 eval path; test-pascard **153 OK**; example `c04_threshold_host` labeled uncosted.
 - 2026-08-06 (later): PASC-0 Menhir **nested if in case arms** + **variant/enum exhaustiveness**; Menhir-only examples+fixtures corpus; test-pascard **156 OK**.
+- 2026-08-06 (later): ABAS-0 multi-line **IF … THEN / ELSE / END IF** surface; test-adabasic **23 OK**.
