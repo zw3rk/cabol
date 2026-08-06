@@ -18,7 +18,7 @@ adabasic 51 / cardalog 41 / karda 53; Class A 8/8; agreement pass=5
 |----|--------|----------|---------|
 | S1 SC Data CEK | **partial** | `evaluate_validator_with_data` + host Data_project inject | Residual UPLC still ignores SC arg body |
 | S2 Constr projection | **done** | `Kernel.Data_project` | FE surface when-bind uses inject |
-| S3 BE-009 list | **partial** | null/head/tail/mkCons on const List | iData/unIData/mkNilData + CPS list residual |
+| S3 BE-009 list | **done** | null/head/tail/mkCons + iData/unIData/mkNilData/unConstr/fst/snd | — |
 | S4 KERN-010 | **partial** | v0 classifier table | Cross-FE eval-trace agreement |
 | S5 Class A | **done** | 8/8 | |
 
@@ -29,9 +29,9 @@ adabasic 51 / cardalog 41 / karda 53; Class A 8/8; agreement pass=5
 | PASC-0 | **partial** | Menhir+corpus advanced; dossier polish residual |
 | PASC-1 | **partial** | Nested Constr inject host-side; not CEK Constr field in residual |
 | PASC-2 | **partial** | Host_eval solid; multi-path edge residual |
-| PASC-3 | **partial** | C01/C06 residual; SC Data inject is host→Let, CEK body ignores ctx |
-| PASC-4 | **partial** | Fixed-N PAdd unroll; **not** HeadList fold (NR-BULK-UPLC) |
-| PASC-5 | **partial** | **Stubs**: `cost_report_json` / `blueprint_stub_json` (pascardStub) — NR-PASC-ART open |
+| PASC-3 | **partial** | + residual UnConstrData on ctx (uses SC Data arg); host inject still used for fields |
+| PASC-4 | **partial** | HeadList unrolled walk + PAdd unroll; unbounded fold residual |
+| PASC-5 | **partial** | Real double-CBOR compiledCode when pluc works; cost still text-chars not ledger |
 | PASC-6 | **partial** | AUDIT-FREEZE candidate; external review not done |
 
 ## AdaBasic ABAS-0…5
@@ -77,3 +77,5 @@ adabasic 51 / cardalog 41 / karda 53; Class A 8/8; agreement pass=5
 
 - Skeptic 2026-08-06: reopened false `done` (seed/residual/stub claims).
 - Continuing real DoD work: list Data builtins, residual SC use, real PASC-5, Karda bulk or escalate.
+
+- Skeptic reopen + progress: list-walk HeadList residual, blueprint hex via pluc, UnConstr SC residual.

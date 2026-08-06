@@ -96,3 +96,12 @@ Dedicated surface language grammar remains deferred.
 - Library exit remains **interim**; residual integer reduction is the
   KARD-2 bar for now — document residual kernel gap, **do not** re-narrow
   the library path as the only forever outcome.
+
+## FULL-COMPLETION ESCALATION (2026-08-06)
+
+`GOAL-FOUR-LANGUAGES-COMPLETE.md` **revokes** library exit as full DoD.
+Residual integer-fold bulk is progress, **not** full ArrayCore on-chain
+map/filter/group/reduce UPLC with ledger cost measurement.
+
+**Status for full goal:** KARD-2…5 remain **partial** until costed bulk
+UPLC lands. Do not re-label library interim as done.
