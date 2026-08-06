@@ -727,6 +727,48 @@ val eval_c01_residual_sc_data :
   Cabol_kernel.Sc_fixture.t ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
+(** W12 / NR-SC-DATA-CEK (product rung, C06 minting): residual that projects
+    the minting-policy axes the BE-009 CEK fragment can honestly decode — the
+    redeemer integer and the lovelace_have integer (TxInfo fee field) — from a
+    Minting-shaped ScriptContext [Data] blob and accepts iff
+    [redeemer == 0] **and** [lovelace_need ≤ have].
+
+    The minting ScriptContext shares the [Constr 0 [txInfo; redeemer;
+    scriptInfo]] skeleton with Spending; the redeemer and TxInfo-fee axes live
+    in the shared prefix, so the BE-009 CEK primop walks decode them without
+    descending into the purpose-specific [scriptInfo]. The currency-symbol
+    field (a Plutus [ByteString]) is **not** decoded — BE-009 CEK lacks
+    [UnBData] / [equalsByteString] — so this residual gates on the two integer
+    axes only. Stamped [purpose = Some Minting]. Same compiled residual, three
+    SC Data blobs (accept / reject redeemer / reject lovelace) → opposite
+    outcomes is the anti-theater bar for field-dependent CEK on C06. *)
+val residual_project_mint_axes_cps :
+  ?name:string ->
+  ?lovelace_need:int ->
+  unit ->
+  Cabol_cps.Cps_ast.program
+
+val compile_residual_project_mint_axes :
+  ?config:Cabol_backend.Backend_config.t ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+val eval_residual_project_mint_axes :
+  Cabol_kernel.Sc_fixture.t ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
+(** W12 / NR-SC-DATA-CEK (product rung, C06 minting): surface C06 that
+    evaluates via the **residual mint-axes** path on a Minting-shaped
+    ScriptContext [Data] blob rather than the flat [Host_eval] scalar inject.
+    Compiles the same residual as {!eval_residual_project_mint_axes} (stamped
+    [purpose = Minting]) and evaluates it against the fixture's SC [Data] blob
+    via {!Eval_reference.evaluate_validator_with_data}. The three-way accept /
+    reject-redeemer / reject-lovelace anti-theater bar holds. Currency-symbol
+    axis not decoded (BE-009 CEK lacks ByteString equality). *)
+val eval_c06_residual_sc_data :
+  Cabol_kernel.Sc_fixture.t ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
 (** W10 / NR-CONSTR-CEK: residual that takes a bare product [Data] argument
     shaped [Constr 0 [ B beneficiary; I deadline ]] (e.g.
     [Sc_fixture.data_vesting_datum]) and projects field 1 (the deadline
