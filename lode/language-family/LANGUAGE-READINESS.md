@@ -22,7 +22,7 @@ Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 | PASC-0 syntax/grammar | **partial→advanced** | Menhir: eq/ne/lt/le/gt/ge; **require-between**; and-chains; exhaustiveness; when Tag(bind); parse.mli current; ≥40 errors | Full ISO Pascal; Constr field extract |
 | PASC-1 types/schemas | **partial→advanced** | enum/variant/record; payload; Host_codec; **SC inject `deadline` alias** for VestingDatum field name | Nested Constr payload match in CEK; field projection; ADR-038 |
 | PASC-2 PasCore scalar control | **partial→advanced** | If/Seq/Require/Let; Ne; gt/ge; residual Var/Bool 0/1; and-chain; between→Seq; pure+block; Host_eval; DA | Nested recursion; multi-path merge edge cases |
-| PASC-3 C01+C06 + SC eval | **partial→advanced** | Live SC C01/C06; shared reject; SC and-chain + **deadline alias residual**; Menhir-only; **165 OK** | Full SC Data field decode into CPS (still flat inject) |
+| PASC-3 C01+C06 + SC eval | **partial→advanced** | Live SC C01/C06; shared reject; SC and-chain + **deadline alias residual**; Menhir-only; **166 OK** | Full SC Data field decode into CPS (still flat inject) |
 | PASC-4 bounded collections | **partial→advanced** | Host Bound_coll + surface **bound/require-len/list/threshold**; injects `present`+`_len`; `c04_list_threshold` uncosted | CPS bounded loops; on-chain list fold; cost formula |
 | PASC-5 purposes/artifacts | **partial→advanced** | **All six purposes** Menhir parse+compile; redeemer+schema headers | Source maps/blueprint/CLI full dossier; LSP |
 | PASC-6 audit preview | **open** | — | |
@@ -42,7 +42,7 @@ Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 |----|--------|----------|---------|
 | CLOG-0 finite interpreter | **partial→advanced** | RelCore + Facts host; `explain_goal` tree | Surface syntax |
 | CLOG-1 modes/det | **partial→advanced** | `check_mode` Det/SemiDet + tests | Out modes |
-| CLOG-2 RelCore CPS MVP | **partial→advanced** | policy compile + **recovery-vault** fixture UPLC | Extensional SC relations |
+| CLOG-2 RelCore CPS MVP | **partial→advanced** | recovery-vault accept + **reject error-term** UPLC; **19 OK** | Extensional SC relations |
 | CLOG-3+ | **open** | — | |
 
 ## Karda (prototype) — KARD-*
@@ -51,7 +51,7 @@ Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 |----|--------|----------|---------|
 | KARD-0 types/ops host | **partial→advanced** | table + array_core map/filter/reduce/group | Surface/formatter |
 | KARD-1 Value/keyed | **partial→advanced** | Kernel.Value multi-asset | |
-| KARD-2 ArrayCore CPS MVP | **narrowed** | Host decision path; `KARD-2-LIBRARY-EXIT.md` | Costed UPLC bulk kernels |
+| KARD-2 ArrayCore CPS MVP | **narrowed** | Host decision + **library embedding spike tests** (scalar residual); `KARD-2-LIBRARY-EXIT.md` | Costed UPLC bulk kernels |
 | KARD-3+ / library exit | **narrowed** | Library exit documented (honest cost miss) | |
 
 ## CABOL family
@@ -109,8 +109,8 @@ controller cwd. Full text: project `Agents.md` + `GOAL-LANGUAGES-AMBITIOUS.md` �
 - 2026-08-06 (later): PASC-4 **`list name v1 v2…`** surface (host fold vs bound; injects `name_len`+`present`); example `c04_list_threshold`; test-pascard **162 OK**.
 - 2026-08-06 (later): PASC-0 **`require … and require …`** chains (Menhir+RD); Seq flatten in lower; SC fixture and-chain residual; example `c01_require_and`; test-pascard **163 OK**.
 - 2026-08-06 (later): PASC-0 **`require-gt/ge` + `if-gt/ge`** (desugar to flipped Lt/Le); error corpus bound/list/threshold; example `c01_require_gt`; test-pascard **164 OK**.
-- 2026-08-06 (later): PASC-0 **`require-between lo x hi`**; SC `deadline` alias (=deadline_ms) for Host_codec field names; parse.mli refreshed; example `c01_require_between`; test-pascard **165 OK**.
+- 2026-08-06 (later): PASC-0 **`require-between lo x hi`**; SC `deadline` alias (=deadline_ms) for Host_codec field names; parse.mli refreshed; example `c01_require_between`; test-pascard **166 OK**.
 - 2026-08-06 (later): **Process fix** — encoded controller≠FE / GLM worktree law in `Agents.md`, GOAL-LANGUAGES-AMBITIOUS §4, GOAL-PROGRAMME-FULL; remaining FE via WORK ORDER to `cabol-pascard` (no more controller DIY surface).
 - 2026-08-06 (later): **Four concurrent GLM lanes** dispatched (ABAS/KARD/CLOG/PASC) via `m4/scripts/dispatch-four-glm.sh`; controller supervises only.
-- 2026-08-06 (later): Worktrees merged to controller HEAD; **four GLM lanes re-dispatched** (PASC/ABAS/KARD/CLOG); controller gates refreshed (pascard **165 OK**, Class A **8/8**, protos 23/18/21).
-
+- 2026-08-06 (later): Worktrees merged to controller HEAD; **four GLM lanes re-dispatched** (PASC/ABAS/KARD/CLOG); controller gates refreshed (pascard **166 OK**, Class A **8/8**, protos 23/18/21).
+- 2026-08-06 (later): **Harvested multi-lane residuals** — PasCard `c01_deadline_alias` SC residual (**166 OK**); CardaLog vault reject error-term (**19 OK**); Karda library embedding spike (**23 OK**); merged family/*-dev.
