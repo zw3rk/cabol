@@ -781,6 +781,188 @@ let test_surface_if_be009 _ =
        (Eval_reference.string_of_outcome ev_bad_surf))
     (Eval_reference.is_failure ev_bad_surf)
 
+(** ABAS-3: bounded FOR host-fold accept (every i < limit) + Eval_reference. *)
+let test_abas3_for_accept_eval _ =
+  let p =
+    Basic_ir.for_each_require_lt ~name:"ABAS3-for-ok" ~from_:1 ~to_:3 ~up_to:16
+      ~limit:4
+  in
+  assert_accept p "for-accept";
+  let ev = Basic_ir.evaluate_program p in
+  assert_bool
+    (Printf.sprintf "FOR accept Eval_reference unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev);
+  let out = Basic_ir.compile_program p in
+  (match out.artifacts with
+  | None -> assert_failure "FOR accept expected artifacts"
+  | Some a ->
+      assert_bool "uplc" (String.length a.uplc_text > 0));
+  assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics))
+
+(** ABAS-3: FOR body REQUIRE fails mid-loop → reject + Eval_reference Failure. *)
+let test_abas3_for_reject_eval _ =
+  let p =
+    Basic_ir.for_each_require_lt ~name:"ABAS3-for-bad" ~from_:1 ~to_:3 ~up_to:16
+      ~limit:3
+  in
+  assert_reject p "for-reject";
+  (match Basic_ir.fold_reject_message p with
+  | Ok (Some msg) ->
+      assert_bool "ABAS-REQUIRE in for reject"
+        (starts_with ~prefix:"ABAS-REQUIRE:" msg)
+  | _ -> assert_failure "for-reject: expected reject message");
+  let ev = Basic_ir.evaluate_program p in
+  assert_bool
+    (Printf.sprintf "FOR reject Eval_reference Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+(** ABAS-3: range length > UP TO → ABAS-BOUND (compile artifacts None). *)
+let test_abas3_for_bound_exceed _ =
+  let p =
+    Basic_ir.for_each_require_lt ~name:"ABAS3-for-bound" ~from_:1 ~to_:20
+      ~up_to:8 ~limit:100
+  in
+  (match Basic_ir.to_cps p with
+  | Ok _ -> assert_failure "expected ABAS-BOUND Error"
+  | Error m ->
+      assert_bool "ABAS-BOUND message" (starts_with ~prefix:"ABAS-BOUND:" m));
+  let out = Basic_ir.compile_program p in
+  assert_bool "no artifacts on bound exceed" (Option.is_none out.artifacts);
+  assert_bool "Error diagnostic" (Diagnostic.has_error out.diagnostics)
+
+(** ABAS-3: multi-arg FUNCTION Add2(a,b) accept+reject via Eval_reference. *)
+let test_abas3_function_add2_eval _ =
+  let ok =
+    Basic_ir.function_add2_gate ~name:"ABAS3-add2-ok" ~a:3 ~b:4 ~expect:7
+  in
+  assert_accept ok "add2-ok";
+  let ev_ok = Basic_ir.evaluate_program ok in
+  assert_bool
+    (Printf.sprintf "Add2 accept unit; got %s"
+       (Eval_reference.string_of_outcome ev_ok))
+    (Eval_reference.is_unit_success ev_ok);
+  let bad =
+    Basic_ir.function_add2_gate ~name:"ABAS3-add2-bad" ~a:3 ~b:4 ~expect:99
+  in
+  assert_reject bad "add2-bad";
+  let ev_bad = Basic_ir.evaluate_program bad in
+  assert_bool
+    (Printf.sprintf "Add2 reject Failure; got %s"
+       (Eval_reference.string_of_outcome ev_bad))
+    (Eval_reference.is_failure ev_bad);
+  let out = Basic_ir.compile_program ok in
+  (match out.artifacts with
+  | None -> assert_failure "Add2 expected artifacts"
+  | Some a -> assert_bool "uplc" (String.length a.uplc_text > 0));
+  assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics))
+
+(** ABAS-3 surface: FOR … UP TO … NEXT accept+reject via parse_and_eval. *)
+let for_surface_src ~to_ ~req_gt =
+  String.concat "\n"
+    [
+      "PROGRAM ForSurf";
+      Printf.sprintf "FOR i = 1 TO %d UP TO 16" to_;
+      Printf.sprintf "REQUIRE i > %d" req_gt;
+      "NEXT";
+      "ACCEPT";
+      "";
+    ]
+
+let test_abas3_surface_for_eval _ =
+  (* i=1..3 all > 0 → accept *)
+  let src_ok = for_surface_src ~to_:3 ~req_gt:0 in
+  (match Surface.parse_program src_ok with
+  | Error e -> assert_failure (Printf.sprintf "for surf ok: %s" e.message)
+  | Ok p ->
+      assert_accept p "surf-for-ok";
+      let ev = Surface.parse_and_eval src_ok in
+      assert_bool
+        (Printf.sprintf "surface FOR accept; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev));
+  (* i=1 fails REQUIRE i > 5 → reject *)
+  let src_bad = for_surface_src ~to_:3 ~req_gt:5 in
+  (match Surface.parse_program src_bad with
+  | Error e -> assert_failure (Printf.sprintf "for surf bad: %s" e.message)
+  | Ok p ->
+      assert_reject p "surf-for-bad";
+      let ev = Surface.parse_and_eval src_bad in
+      assert_bool
+        (Printf.sprintf "surface FOR reject; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** ABAS-3 surface: FUNCTION Add2(a,b) = a + b + DIM call. *)
+let test_abas3_surface_function_eval _ =
+  let src_ok =
+    String.concat "\n"
+      [
+        "PROGRAM FnSurf";
+        "FUNCTION Add2(a, b) = a + b";
+        "DIM x AS INT = Add2(3, 4)";
+        "REQUIRE x = 7";
+        "ACCEPT";
+        "";
+      ]
+  in
+  (match Surface.parse_program src_ok with
+  | Error e -> assert_failure (Printf.sprintf "fn surf: %s" e.message)
+  | Ok p ->
+      assert_equal ~printer:string_of_int 1 (List.length p.functions);
+      assert_accept p "surf-fn-ok";
+      let ev = Surface.parse_and_eval src_ok in
+      assert_bool
+        (Printf.sprintf "surface FUNCTION accept; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev));
+  let src_bad =
+    String.concat "\n"
+      [
+        "PROGRAM FnSurfBad";
+        "FUNCTION Add2(a, b) = a + b";
+        "DIM x AS INT = Add2(3, 4)";
+        "REQUIRE x = 99";
+        "ACCEPT";
+        "";
+      ]
+  in
+  let ev_bad = Surface.parse_and_eval src_bad in
+  assert_bool
+    (Printf.sprintf "surface FUNCTION reject; got %s"
+       (Eval_reference.string_of_outcome ev_bad))
+    (Eval_reference.is_failure ev_bad)
+
+(** ABAS-4 seed: PURPOSE MINTING parse+compile. *)
+let test_abas4_purpose_minting _ =
+  let p_ir = Basic_ir.purpose_minting_accept ~name:"ABAS4-mint" in
+  (match p_ir.purpose with
+  | Some Cabol_kernel.Script_context.Minting -> ()
+  | _ -> assert_failure "IR fixture purpose must be Minting");
+  let out = Basic_ir.compile_program p_ir in
+  (match out.artifacts with
+  | None -> assert_failure "minting purpose expected artifacts"
+  | Some a -> assert_bool "uplc" (String.length a.uplc_text > 0));
+  assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics));
+  let ev = Basic_ir.evaluate_program p_ir in
+  assert_bool "minting accept unit" (Eval_reference.is_unit_success ev);
+  let src =
+    String.concat "\n"
+      [ "PROGRAM MintPol"; "PURPOSE MINTING"; "ACCEPT"; "" ]
+  in
+  match Surface.parse_program src with
+  | Error e -> assert_failure e.message
+  | Ok p ->
+      (match p.purpose with
+      | Some Cabol_kernel.Script_context.Minting -> ()
+      | _ -> assert_failure "surface PURPOSE MINTING not set");
+      let out2 = Basic_ir.compile_program p in
+      (match out2.artifacts with
+      | None -> assert_failure "surface minting artifacts"
+      | Some a -> assert_bool "uplc" (String.length a.uplc_text > 0));
+      assert_bool "no Error" (not (Diagnostic.has_error out2.diagnostics))
+
 let suite =
   "adabasic"
   >::: [
@@ -827,6 +1009,18 @@ let suite =
          >:: test_surface_c01_evaluate_be009;
          "ABAS-M4: surface multi-line IF BE-009 accept+reject"
          >:: test_surface_if_be009;
+         (* ABAS-3 / ABAS-4 seed *)
+         "ABAS-3: FOR accept Eval_reference" >:: test_abas3_for_accept_eval;
+         "ABAS-3: FOR reject Eval_reference" >:: test_abas3_for_reject_eval;
+         "ABAS-3: FOR UP TO bound exceed" >:: test_abas3_for_bound_exceed;
+         "ABAS-3: FUNCTION Add2 Eval_reference"
+         >:: test_abas3_function_add2_eval;
+         "ABAS-3: surface FOR accept+reject"
+         >:: test_abas3_surface_for_eval;
+         "ABAS-3: surface FUNCTION accept+reject"
+         >:: test_abas3_surface_function_eval;
+         "ABAS-4 seed: PURPOSE MINTING parse+compile"
+         >:: test_abas4_purpose_minting;
        ]
 
 let () = run_test_tt_main suite
