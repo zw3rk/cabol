@@ -4,6 +4,9 @@ type expr =
   | Unit
   | Bool of bool
   | Int of int
+  | Eq of expr * expr
+  | Lt of expr * expr
+  | Le of expr * expr
 
 type stmt =
   | Accept
@@ -12,6 +15,13 @@ type stmt =
   | Seq of stmt * stmt
   | Require of expr * string
   | RequireLovelaceLeq of { need : int; have : int; message : string }
+  | RequireValueLeq of {
+      need_lovelace : int;
+      have_lovelace : int;
+      need_assets : (string * string * int) list;
+      have_assets : (string * string * int) list;
+      message : string;
+    }
 
 type program = {
   name : string;

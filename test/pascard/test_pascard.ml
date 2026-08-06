@@ -269,6 +269,129 @@ let test_compile_program_purpose_override _ =
   in
   assert_artifacts_ok ~label:"compile ~purpose:None" out_none
 
+(* -------------------------------------------------------------------------- *)
+(* C01 step 2: Expr Eq / Lt host-fold                                         *)
+(* -------------------------------------------------------------------------- *)
+
+let test_require_eq_ok _ =
+  let out = Pascard.compile_program (Pascard.require_eq_ok ()) in
+  assert_artifacts_ok ~label:"require_eq_ok" out
+
+let test_require_eq_fail _ =
+  let out =
+    Pascard.compile_program (Pascard.require_eq_fail ~message:"ne" ())
+  in
+  assert_artifacts_ok ~label:"require_eq_fail" out;
+  match out.artifacts with
+  | None -> assert_failure "require_eq_fail: unreachable None"
+  | Some arts ->
+      assert_bool "require_eq_fail: uplc contains error-ish term"
+        (contains_substr (String.lowercase_ascii arts.uplc_text) "error")
+
+let test_require_lt_ok _ =
+  let out = Pascard.compile_program (Pascard.require_lt_ok ()) in
+  assert_artifacts_ok ~label:"require_lt_ok" out
+
+let test_lower_require_eq_ok_shape _ =
+  match Pascard.Lower.to_cps (Pascard.require_eq_ok ()) with
+  | Error msg -> assert_failure ("lower require eq ok: " ^ msg)
+  | Ok cps -> (
+      match cps.body with
+      | Cabol_cps.Cps_ast.TIf
+          ( TValue (VBool true),
+            THalt (TValue VUnit),
+            TError "ne" ) ->
+          ()
+      | _ ->
+          assert_failure
+            "lower require eq ok: expected TIf (true, THalt unit, TError ne)")
+
+let test_lower_require_eq_fail_shape _ =
+  match
+    Pascard.Lower.to_cps (Pascard.require_eq_fail ~message:"ne" ())
+  with
+  | Error msg -> assert_failure ("lower require eq fail: " ^ msg)
+  | Ok cps -> (
+      match cps.body with
+      | Cabol_cps.Cps_ast.TIf
+          (TValue (VBool false), THalt (TValue VUnit), TError "ne") ->
+          ()
+      | _ ->
+          assert_failure
+            "lower require eq fail: expected TIf (false, THalt unit, TError ne)")
+
+let test_lower_require_lt_ok_shape _ =
+  match Pascard.Lower.to_cps (Pascard.require_lt_ok ()) with
+  | Error msg -> assert_failure ("lower require lt ok: " ^ msg)
+  | Ok cps -> (
+      match cps.body with
+      | Cabol_cps.Cps_ast.TIf
+          ( TValue (VBool true),
+            THalt (TValue VUnit),
+            TError "bad" ) ->
+          ()
+      | _ ->
+          assert_failure
+            "lower require lt ok: expected TIf (true, THalt unit, TError bad)")
+
+let test_lower_eq_unit_errors _ =
+  let prog : Pascard.Ast.program =
+    {
+      name = "PasCard-eq-unit";
+      params = [ "ctx" ];
+      body =
+        Pascard.Ast.Require
+          (Pascard.Ast.Eq (Pascard.Ast.Unit, Pascard.Ast.Unit), "x");
+    }
+  in
+  match Pascard.Lower.to_cps prog with
+  | Error msg ->
+      assert_bool "eq unit error mentions Eq" (contains_substr msg "Eq")
+  | Ok _ -> assert_failure "expected Error for Eq(Unit, Unit)"
+
+(* -------------------------------------------------------------------------- *)
+(* C01 step 3: multi-asset RequireValueLeq                                    *)
+(* -------------------------------------------------------------------------- *)
+
+let test_value_leq_ok _ =
+  let out = Pascard.compile_program (Pascard.value_leq_ok ()) in
+  assert_artifacts_ok ~label:"value_leq_ok" out
+
+let test_value_leq_fail _ =
+  let out =
+    Pascard.compile_program
+      (Pascard.value_leq_fail ~message:"value-insufficient" ())
+  in
+  assert_artifacts_ok ~label:"value_leq_fail" out;
+  match out.artifacts with
+  | None -> assert_failure "value_leq_fail: unreachable None"
+  | Some arts ->
+      assert_bool "value_leq_fail: uplc contains error-ish term"
+        (contains_substr (String.lowercase_ascii arts.uplc_text) "error")
+
+let test_lower_value_leq_ok_shape _ =
+  match Pascard.Lower.to_cps (Pascard.value_leq_ok ()) with
+  | Error msg -> assert_failure ("lower value leq ok: " ^ msg)
+  | Ok cps -> (
+      match cps.body with
+      | Cabol_cps.Cps_ast.THalt (TValue VUnit) -> ()
+      | _ ->
+          assert_failure
+            "lower value leq ok: expected host-folded THalt unit")
+
+let test_lower_value_leq_fail_shape _ =
+  match
+    Pascard.Lower.to_cps
+      (Pascard.value_leq_fail ~message:"value-insufficient" ())
+  with
+  | Error msg -> assert_failure ("lower value leq fail: " ^ msg)
+  | Ok cps -> (
+      match cps.body with
+      | Cabol_cps.Cps_ast.TError "value-insufficient" -> ()
+      | _ ->
+          assert_failure
+            "lower value leq fail: expected host-folded TError message")
+
 let suite =
   "pascard"
   >::: [
@@ -310,6 +433,22 @@ let suite =
          >:: test_compile_program_stamps_spending_via_make_input;
          "compile_program ~purpose override still compiles"
          >:: test_compile_program_purpose_override;
+         "require_eq_ok → artifacts Some" >:: test_require_eq_ok;
+         "require_eq_fail → artifacts Some (TError UPLC)"
+         >:: test_require_eq_fail;
+         "require_lt_ok → artifacts Some" >:: test_require_lt_ok;
+         "lower require eq ok → TIf true" >:: test_lower_require_eq_ok_shape;
+         "lower require eq fail → TIf false"
+         >:: test_lower_require_eq_fail_shape;
+         "lower require lt ok → TIf true" >:: test_lower_require_lt_ok_shape;
+         "lower Eq(Unit,Unit) → Error" >:: test_lower_eq_unit_errors;
+         "value_leq_ok → artifacts Some" >:: test_value_leq_ok;
+         "value_leq_fail → artifacts Some (TError UPLC)"
+         >:: test_value_leq_fail;
+         "lower value leq ok → THalt unit (host fold)"
+         >:: test_lower_value_leq_ok_shape;
+         "lower value leq fail → TError (host fold)"
+         >:: test_lower_value_leq_fail_shape;
        ]
 
 let () = run_test_tt_main suite

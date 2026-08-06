@@ -1,9 +1,8 @@
-(** PasCard frontend package — product track (Wave 4 Gate 3).
+(** PasCard frontend package — product track (Wave 4 Gate 3 / C01).
 
     Vertical path: minimal host AST → [Lower.to_cps] ([Cps_builder], no
     [TSelect]) → [Compile.compile_from_cps] under [No_fields]. Also keeps
-    the C00 [compile_smoke] fixture. No surface syntax, no C01 semantics,
-    no field selection. *)
+    the C00 [compile_smoke] fixture. No surface syntax, no field selection. *)
 
 (** Language id stamped into [Backend_input] / [Backend_config]. *)
 val language_id : string
@@ -14,7 +13,13 @@ val language_version : string
 (** {1 Host IR} *)
 
 module Ast : sig
-  type expr = Unit | Bool of bool | Int of int
+  type expr =
+    | Unit
+    | Bool of bool
+    | Int of int
+    | Eq of expr * expr
+    | Lt of expr * expr
+    | Le of expr * expr
 
   type stmt =
     | Accept
@@ -23,6 +28,13 @@ module Ast : sig
     | Seq of stmt * stmt
     | Require of expr * string
     | RequireLovelaceLeq of { need : int; have : int; message : string }
+    | RequireValueLeq of {
+        need_lovelace : int;
+        have_lovelace : int;
+        need_assets : (string * string * int) list;
+        have_assets : (string * string * int) list;
+        message : string;
+      }
 
   type program = {
     name : string;
@@ -102,6 +114,34 @@ val lovelace_leq_ok :
 
 (** Host lovelace check [need=10 ≤ have=5] fails → [Reject message]. *)
 val lovelace_leq_fail :
+  ?name:string ->
+  ?params:string list ->
+  ?message:string ->
+  unit ->
+  Ast.program
+
+(** [Seq (Require (Eq (Int 1, Int 1), "ne"), Accept)] — host-folds true. *)
+val require_eq_ok :
+  ?name:string -> ?params:string list -> unit -> Ast.program
+
+(** [Seq (Require (Eq (Int 1, Int 2), message), Accept)] — host-folds false. *)
+val require_eq_fail :
+  ?name:string ->
+  ?params:string list ->
+  ?message:string ->
+  unit ->
+  Ast.program
+
+(** [Seq (Require (Lt (Int 1, Int 2), "bad"), Accept)] — host-folds true. *)
+val require_lt_ok :
+  ?name:string -> ?params:string list -> unit -> Ast.program
+
+(** Multi-asset [RequireValueLeq] success (need ≤ have for lovelace + token). *)
+val value_leq_ok :
+  ?name:string -> ?params:string list -> unit -> Ast.program
+
+(** Multi-asset [RequireValueLeq] fail (token need > have). *)
+val value_leq_fail :
   ?name:string ->
   ?params:string list ->
   ?message:string ->

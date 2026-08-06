@@ -3,9 +3,10 @@
 **Status:** Product-track host IR is **live** in `src/pascard/ast.ml` +
 `lower.ml` (not the original `hand_ast.ml` sketch name). Gate 3 deepen
 ships `Accept` / `Reject` / `If` / `Seq` / `Require` / `RequireLovelaceLeq`
-with smoke fixtures and `make test-pascard` coverage. This document still
-carries the longer PasCore-oriented design notes below; treat §2–5 as
-historical target sketch where they diverge from the committed AST.
+/ `RequireValueLeq` with `Eq`/`Lt`/`Le` expr host-fold, smoke fixtures, and
+`make test-pascard` coverage. This document still carries the longer
+PasCore-oriented design notes below; treat §2–5 as historical target sketch
+where they diverge from the committed AST.
 
 **Implemented (2026-08-06 product track):**
 
@@ -13,13 +14,17 @@ historical target sketch where they diverge from the committed AST.
 |------|----------|
 | `Accept` | `THalt unit` |
 | `Reject msg` | `TError msg` |
-| `If (c,t,e)` | `TIf` via `Cps_builder` |
-| `Require (e,msg)` | desugar → `If` (Bool/Int≠0) or `Reject "require unit"`; standalone success = `Accept` |
+| `If (c,t,e)` | `TIf` via `Cps_builder` (condition host-folded first) |
+| `Eq`/`Lt`/`Le` (expr) | **host-fold** constant `Int`/`Bool` → `Bool`; non-constant → lower `Error` |
+| `Require (e,msg)` | fold `e`, then desugar → `If` (Bool/Int≠0) or `Reject "require unit"`; standalone success = `Accept` |
 | `RequireLovelaceLeq {need;have;message}` | **host-time** `Value.leq` on `Types.Lovelace` fixtures → `Accept` or `Reject` (no residual Value in CPS) |
+| `RequireValueLeq {need_lovelace;have_lovelace;need_assets;have_assets;message}` | **host-time** multi-asset `Value` (`of_lovelace` + `singleton` + `add` + `leq`) |
 | `Seq (a,b)` | left must be `Require*` / `Accept` / `Reject`; `Require` left becomes `If(e,b,Reject msg)` |
 
 Fixtures: `require_true_then_accept`, `require_false_rejects`,
-`lovelace_leq_ok` (5≤10), `lovelace_leq_fail` (10≰5).
+`lovelace_leq_ok` (5≤10), `lovelace_leq_fail` (10≰5),
+`require_eq_ok` / `require_eq_fail` / `require_lt_ok`,
+`value_leq_ok` / `value_leq_fail` (multi-asset).
 
 ---
 

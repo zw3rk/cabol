@@ -4,13 +4,21 @@
     [Cabol_backend.Cps_builder] under [No_fields] and prove
     [Compile.compile_from_cps] end-to-end.
 
-    [Seq] currently only chains [Require] / [RequireLovelaceLeq] (or
-    terminals [Accept]/[Reject]) on the left; see [Lower]. *)
+    [Seq] currently only chains [Require] / [RequireLovelaceLeq] /
+    [RequireValueLeq] (or terminals [Accept]/[Reject]) on the left; see
+    [Lower]. *)
 
 type expr =
   | Unit
   | Bool of bool
   | Int of int
+  | Eq of expr * expr
+  (** Host-fold when both sides fold to constant [Int] or [Bool]; else
+      lower error (Gate 3: no residual comparison prims). *)
+  | Lt of expr * expr
+  (** Host-fold when both sides fold to constant [Int]; else lower error. *)
+  | Le of expr * expr
+  (** Host-fold [<=] on constant [Int]; else lower error. *)
 
 type stmt =
   | Accept
@@ -18,13 +26,24 @@ type stmt =
   | If of expr * stmt * stmt
   | Seq of stmt * stmt
   | Require of expr * string
-  (** If [expr] is [Bool true] (or [Int] ≠ 0), continue as unit success for
-      [Seq]; if false/0, [Reject] with [message]. [Unit] expr → reject
-      ["require unit"]. Standalone (not in [Seq]) success → [Accept]. *)
+  (** If [expr] folds to [Bool true] (or [Int] ≠ 0), continue as unit
+      success for [Seq]; if false/0, [Reject] with [message]. [Unit] expr
+      → reject ["require unit"]. Standalone (not in [Seq]) success →
+      [Accept]. Comparisons ([Eq]/[Lt]/[Le]) are host-folded first. *)
   | RequireLovelaceLeq of { need : int; have : int; message : string }
   (** Host-side check using [Cabol_kernel.Value] / [Types.Lovelace] at lower
       time (static fixtures only — not on-chain Value yet).
       [Value.leq need_v have_v]: success continues / [Accept]; else [Reject message]. *)
+  | RequireValueLeq of {
+      need_lovelace : int;
+      have_lovelace : int;
+      need_assets : (string * string * int) list;
+          (** [(policy, token_name, amount)] non-ADA assets. *)
+      have_assets : (string * string * int) list;
+      message : string;
+    }
+  (** Multi-asset host [Value.leq]: build need/have via [of_lovelace] +
+      [singleton] + [add], then [Value.leq need have] at lower time. *)
 
 type program = {
   name : string;

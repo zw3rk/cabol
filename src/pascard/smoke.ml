@@ -123,6 +123,77 @@ let lovelace_leq_fail ?(name = "PasCard-lovelace-fail") ?(params = [ "ctx" ])
           Ast.Accept );
   }
 
+let require_eq_ok ?(name = "PasCard-require-eq-ok") ?(params = [ "ctx" ]) () :
+    Ast.program =
+  {
+    name;
+    params;
+    body =
+      Ast.Seq
+        ( Ast.Require (Ast.Eq (Ast.Int 1, Ast.Int 1), "ne"),
+          Ast.Accept );
+  }
+
+let require_eq_fail ?(name = "PasCard-require-eq-fail") ?(params = [ "ctx" ])
+    ?(message = "ne") () : Ast.program =
+  {
+    name;
+    params;
+    body =
+      Ast.Seq
+        ( Ast.Require (Ast.Eq (Ast.Int 1, Ast.Int 2), message),
+          Ast.Accept );
+  }
+
+let require_lt_ok ?(name = "PasCard-require-lt-ok") ?(params = [ "ctx" ]) () :
+    Ast.program =
+  {
+    name;
+    params;
+    body =
+      Ast.Seq
+        ( Ast.Require (Ast.Lt (Ast.Int 1, Ast.Int 2), "bad"),
+          Ast.Accept );
+  }
+
+(** Multi-asset: need 2 of policyA/tok + 5 lovelace; have 3 of same + 10. *)
+let value_leq_ok ?(name = "PasCard-value-leq-ok") ?(params = [ "ctx" ]) () :
+    Ast.program =
+  {
+    name;
+    params;
+    body =
+      Ast.Seq
+        ( Ast.RequireValueLeq
+            {
+              need_lovelace = 5;
+              have_lovelace = 10;
+              need_assets = [ ("policyA", "tok", 2) ];
+              have_assets = [ ("policyA", "tok", 3) ];
+              message = "value-insufficient";
+            },
+          Ast.Accept );
+  }
+
+(** Multi-asset fail: need more of the token than have. *)
+let value_leq_fail ?(name = "PasCard-value-leq-fail") ?(params = [ "ctx" ])
+    ?(message = "value-insufficient") () : Ast.program =
+  {
+    name;
+    params;
+    body =
+      Ast.Seq
+        ( Ast.RequireValueLeq
+            {
+              need_lovelace = 5;
+              have_lovelace = 10;
+              need_assets = [ ("policyA", "tok", 5) ];
+              have_assets = [ ("policyA", "tok", 2) ];
+              message;
+            },
+          Ast.Accept );
+  }
+
 (** Compile a host [Ast.program]: lower via [Lower.to_cps], then
     [Compile.compile_from_cps] under [No_fields].
 
