@@ -222,6 +222,40 @@ val compile_tagged_sum_list_walk_residual :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** {1 W9 — residual map-then-sum list walk (transform rung)}
+
+    Distinct from the W6 list-walk bulk sum, the W7 filter-then-sum, and the
+    W8 tagged select: the W9 rung **transforms each walked element on chain**
+    with a residual map function ([PAdd] — either [f(x)=x+delta] or
+    [f(x)=x+x]) before accumulating. The map is real residual UPLC, not host
+    [List.map]. Same [List Data] build and the same N ≤ [max_bulk_residual_n]
+    bound. The per-element map [PAdd] is the W9 bar — the transform-each rung. *)
+
+(** Residual map function applied to each walked element on chain.
+    - [Map_add_delta delta]: residual [f(x) = x + delta] via [PAdd x delta].
+    - [Map_double]: residual [f(x) = x + x] via [PAdd x x] (no host multiply). *)
+type map_mode =
+  | Map_add_delta of int
+  | Map_double
+
+val bulk_map_sum_list_walk_residual_program :
+  name:string ->
+  amounts:int list ->
+  mode:map_mode ->
+  threshold:int ->
+  reject_message:string ->
+  Cabol_cps.Cps_ast.program
+
+val compile_bulk_map_sum_list_walk_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  mode:map_mode ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** {1 KARD-3 — group-then-residual bulk sum}
 
     Host [group_by] selects a pool by key; that pool's amounts feed the

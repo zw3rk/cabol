@@ -783,6 +783,149 @@ let compile_tagged_sum_list_walk_residual ?config ~(name : string)
   in
   Compile.compile_from_cps config input
 
+(** {1 W9 — residual map-then-sum list walk (transform rung)}
+
+    Distinct from the W6 list-walk bulk sum (sum every walked element), the
+    W7 filter-then-sum (keep/drop each element), and the W8 tagged select
+    (match a tag on chain): the W9 rung **transforms each walked element on
+    chain** with a residual map function before summing. The host emits a
+    [List Data] of [IData] integers and the residual UPLC walks it, maps each
+    element with residual [PAdd] (either [f(x) = x + delta] or [f(x) = x + x]),
+    accumulates the mapped values with [PAdd] into the running sum, and finally
+    residual-compares [PLte threshold sum] under [TIf]. The map is real
+    residual UPLC, not host [List.map] feeding an int chain.
+
+    Same [List Data] build (via [build_int_list_data]) and the same N ≤
+    [max_bulk_residual_n] bound. The per-element map [PAdd] is the W9 bar —
+    the transform-each rung. *)
+
+(** Residual map function applied to each walked element on chain.
+    - [Map_add_delta delta]: residual [f(x) = x + delta] via [PAdd x delta].
+    - [Map_double]: residual [f(x) = x + x] via [PAdd x x] (no host multiply). *)
+type map_mode =
+  | Map_add_delta of int
+  | Map_double
+
+(** Build residual CPS: emit a fixed [List Data] of [IData] integers, walk it
+    with head/tail/unI, **map** each element with residual [PAdd] (per
+    [map_mode]), accumulate the mapped values with [PAdd] into [acc], then
+    residual-compare [PLte threshold sum] → halt unit / [TError].
+
+    N ≤ [max_bulk_residual_n]. Empty [amounts] maps+sums to 0 (the empty list
+    is walked zero times); the threshold check runs against a literal [int 0].
+    The walk is unrolled (no recursive letcont — codegen forbids a free
+    recursive continuation). *)
+let bulk_map_sum_list_walk_residual_program ~(name : string)
+    ~(amounts : int list) ~(mode : map_mode) ~(threshold : int)
+    ~(reject_message : string) : Cps_ast.program =
+  let n = List.length amounts in
+  if n > max_bulk_residual_n then
+    invalid_arg
+      (Printf.sprintf
+         "Array_core.bulk_map_sum_list_walk_residual_program: N=%d exceeds \
+          bound %d"
+         n max_bulk_residual_n);
+  let sp = span_for name in
+  let halt_ok = Cps_builder.halt sp (Cps_builder.unit sp) in
+  let fail = Cps_builder.error sp reject_message in
+  (* Residual [PLte threshold sum_var] under identity-cont, then TIf. *)
+  let thr_check (sum_var : string) : Cps_ast.term =
+    let k = fresh_name "k_mle" in
+    let r = fresh_name "r_mle" in
+    Cps_builder.letcont sp k [ r ]
+      (Cps_builder.if_ sp (Cps_builder.var sp r) halt_ok fail)
+      (Cps_builder.prim sp Cps_ast.PLte
+         [ Cps_builder.int sp threshold; Cps_builder.var sp sum_var ]
+         k)
+  in
+  (* Residual map of element [i_var] → [k_mapped], per [mode]. Both modes are
+     a single [PAdd]; [Map_double] reuses [i_var] as both operands. *)
+  let map_step (i_var : string) (k_mapped : string) : Cps_ast.term =
+    match mode with
+    | Map_add_delta delta ->
+        Cps_builder.prim sp Cps_ast.PAdd
+          [ Cps_builder.var sp i_var; Cps_builder.int sp delta ]
+          k_mapped
+    | Map_double ->
+        Cps_builder.prim sp Cps_ast.PAdd
+          [ Cps_builder.var sp i_var; Cps_builder.var sp i_var ]
+          k_mapped
+  in
+  (* After [List Data] is bound to [lst_var], unroll N head/tail/unI/map/add
+     steps. Each step peels one IData element, unwraps it to [i], maps it to
+     [mapped], and adds [mapped] onto [acc_var]. *)
+  let rec walk (lst_var : string) (acc_var : string) (remain : int) :
+      Cps_ast.term =
+    if remain = 0 then thr_check acc_var
+    else
+      let k_head = fresh_name "k_mh" in
+      let k_tail = fresh_name "k_mt" in
+      let k_uni = fresh_name "k_mu" in
+      let k_map = fresh_name "k_mm" in
+      let k_add = fresh_name "k_ma" in
+      let hd = fresh_name "mhd" in
+      let tl = fresh_name "mtl" in
+      let i = fresh_name "mi" in
+      let mapped = fresh_name "mapped" in
+      let acc2 = fresh_name "macc" in
+      Cps_builder.letcont sp k_head [ hd ]
+        (Cps_builder.letcont sp k_tail [ tl ]
+           (Cps_builder.letcont sp k_uni [ i ]
+              (Cps_builder.letcont sp k_map [ mapped ]
+                 (Cps_builder.letcont sp k_add [ acc2 ]
+                    (walk tl acc2 (remain - 1))
+                    (Cps_builder.prim sp Cps_ast.PAdd
+                       [ Cps_builder.var sp acc_var;
+                         Cps_builder.var sp mapped ]
+                       k_add))
+                 (map_step i k_map))
+              (Cps_builder.prim sp Cps_ast.PUnIData
+                 [ Cps_builder.var sp hd ] k_uni))
+           (Cps_builder.prim sp Cps_ast.PTailList
+              [ Cps_builder.var sp lst_var ] k_tail))
+        (Cps_builder.prim sp Cps_ast.PHeadList
+           [ Cps_builder.var sp lst_var ] k_head)
+  in
+  (* Build [List Data] via the shared [build_int_list_data] helper, then walk
+     it unrolled with the per-element map. *)
+  let body =
+    build_int_list_data sp amounts (fun list_var ->
+        Cps_builder.let_ sp "macc0" (Cps_builder.int sp 0)
+          (walk list_var "macc0" n))
+  in
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+
+(** Compile a residual map-then-sum list-walk threshold proof (W9 rung).
+
+    [mode] selects the residual map applied per element
+    ([Map_add_delta delta] or [Map_double]); the map is residual UPLC, not
+    host [List.map]. Same signature shape as
+    [compile_bulk_sum_list_walk_residual] plus [mode]; the emitted UPLC
+    contains the list builtins ([mkNilData]/[iData]/[mkCons]/[headList]/
+    [tailList]/[unIData]), the per-element map [addInteger] (and a second
+    [addInteger] to fold into the accumulator), and the final threshold
+    [lessThanEqualsInteger]. *)
+let compile_bulk_map_sum_list_walk_residual ?config ~(name : string)
+    ~(amounts : int list) ~(mode : map_mode) ~(threshold : int)
+    ~(reject_message : string) () : Compile.compile_outcome =
+  let config = Option.value config ~default:(default_config ()) in
+  let program =
+    bulk_map_sum_list_walk_residual_program ~name ~amounts ~mode ~threshold
+      ~reject_message
+  in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "karda";
+      language_version = "0.0.0";
+      purpose = Some Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
 (** {1 KARD-3 — group-then-residual bulk sum (host group_by + residual)}
 
     Host may [group_by] rows and select one pool (by group key). The
