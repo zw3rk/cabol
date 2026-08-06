@@ -842,6 +842,15 @@ let rec pp_stmt = function
       in
       Printf.sprintf "FOR %s = %s TO %s UP TO %d\n%s\nNEXT\n%s" var lo hi
         up_to (pp_stmt body) (pp_stmt cont)
+  | Residual_sum { items; threshold; reject_message = _; cont } ->
+      (* Pretty-print in the surface REQUIRE SUM [...] >= N form so the
+         residual entry round-trips through the parser. [_] is ACCEPT unless
+         the cont is something else (teaching programs use ACCEPT). *)
+      let items_s =
+        items |> List.map string_of_int |> String.concat ", "
+      in
+      Printf.sprintf "REQUIRE SUM [%s] >= %d\n%s" items_s threshold
+        (pp_stmt cont)
 
 (** Render declared enums as [TYPE … IS ENUM …] lines (one per enum).
 

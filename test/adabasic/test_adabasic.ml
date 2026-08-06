@@ -1582,6 +1582,136 @@ let test_abas4_multi_purpose_source_map _ =
        (Eval_reference.string_of_outcome ev_surf))
     (Eval_reference.is_unit_success ev_surf)
 
+(** ABAS-5 (W7): a [Basic_ir.Residual_sum] node is the IR entry that reaches
+    the residual path. [compile_program] routes it to [Residual.compile_outcome]
+    (on-chain list walk), not the host fold — so [evaluate_program] observes the
+    accept/reject decision made at UPLC runtime via [Eval_reference]. *)
+
+(** ABAS-5 W7: IR Residual_sum accept — [1;2;3] sums to 6, threshold 6 ⇒ the
+    on-chain list walk reaches accept ⇒ Eval_reference unit success. *)
+let test_w7_ir_residual_sum_accept_eval _ =
+  let p =
+    Basic_ir.residual_sum_program ~name:"W7-ir-sum-ok" ~items:[1; 2; 3]
+      ~threshold:6 ()
+  in
+  (* Host fold reports the same outcome as the residual walk would. *)
+  assert_accept p "w7-ir-accept-fold";
+  let out = Basic_ir.compile_program p in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("w7-ir accept compile: " ^ diags)
+  | Some arts ->
+      assert_bool "w7-ir uplc non-empty" (String.length arts.uplc_text > 0);
+      (* Residual evidence: the emitted UPLC must carry list builtins — the
+         host-folded FOR emits none. *)
+      List.iter
+        (fun b ->
+          assert_bool
+            (Printf.sprintf "w7-ir uplc mentions %s" b)
+            (contains ~affix:b arts.uplc_text))
+        ["headList"; "mkCons"; "mkNilData"; "iData"; "unIData";
+         "addInteger"; "lessThanEqualsInteger"]);
+  assert_bool "w7-ir accept no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  let ev = Basic_ir.evaluate_program p in
+  assert_bool
+    (Printf.sprintf "w7-ir residual accept unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+(** ABAS-5 W7: IR Residual_sum reject — [1;2;3] sums to 6, threshold 100 ⇒ the
+    on-chain PLte falls through to the error term ⇒ Eval_reference Failure. *)
+let test_w7_ir_residual_sum_reject_eval _ =
+  let p =
+    Basic_ir.residual_sum_program ~name:"W7-ir-sum-bad" ~items:[1; 2; 3]
+      ~threshold:100 ()
+  in
+  assert_reject p "w7-ir-reject-fold";
+  let out = Basic_ir.compile_program p in
+  (match out.artifacts with
+  | None -> assert_failure "w7-ir reject expected artifacts"
+  | Some arts ->
+      assert_bool "w7-ir reject uplc non-empty" (String.length arts.uplc_text > 0));
+  let ev = Basic_ir.evaluate_program p in
+  assert_bool
+    (Printf.sprintf "w7-ir residual reject Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+(** ABAS-5 W7: IR Residual_sum bound exceed — items beyond [Residual.max_n]
+    surface as an [ABAS-RESIDUAL-BOUND] diagnostic with [artifacts = None]
+    (same shape as the ABAS-BOUND FOR exceed). *)
+let test_w7_ir_residual_sum_bound_exceed _ =
+  let p =
+    Basic_ir.residual_sum_program ~name:"W7-ir-bound"
+      ~items:[1; 2; 3; 4; 5; 6; 7; 8; 9] ~threshold:6 ()
+  in
+  let out = Basic_ir.compile_program p in
+  assert_bool "w7-ir bound: no artifacts" (Option.is_none out.artifacts);
+  assert_bool "w7-ir bound: Error diagnostic"
+    (Diagnostic.has_error out.diagnostics);
+  let joined = String.concat "; " (List.map Diagnostic.to_string out.diagnostics) in
+  assert_bool "w7-ir bound: ABAS-RESIDUAL-BOUND code"
+    (contains ~affix:"ABAS-RESIDUAL-BOUND" joined)
+
+(** ABAS-5 W7: IR Residual_sum custom reject message — threads down into the
+    residual compile path. The message is not observable in [uplc_text]
+    (consistent with the whole codebase — a reject lowers to a bare [(error)],
+    message is for diagnostics/explain only), so we assert the residual compile
+    with a custom message still produces artifacts + Eval_reference Failure. *)
+let test_w7_ir_residual_sum_custom_message _ =
+  let p =
+    Basic_ir.residual_sum_program ~name:"W7-ir-msg" ~items:[1; 2; 3]
+      ~threshold:100 ~reject_message:"too small" ()
+  in
+  let out = Basic_ir.compile_program p in
+  (match out.artifacts with
+  | None -> assert_failure "w7-ir msg expected artifacts"
+  | Some arts ->
+      assert_bool "w7-ir msg uplc non-empty" (String.length arts.uplc_text > 0);
+      (* Residual evidence survives the custom message path. *)
+      List.iter
+        (fun b ->
+          assert_bool
+            (Printf.sprintf "w7-ir msg uplc mentions %s" b)
+            (contains ~affix:b arts.uplc_text))
+        ["headList"; "mkCons"; "mkNilData"]);
+  assert_bool "w7-ir custom message no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  let ev = Basic_ir.evaluate_program p in
+  assert_bool "w7-ir custom message reject Failure"
+    (Eval_reference.is_failure ev)
+
+(** ABAS-5 W7: IR Residual_sum explain — the host-fold view lists the residual
+    sum header and outcome (accept/reject), surfacing what the on-chain walk
+    decides for teaching/explain. *)
+let test_w7_ir_residual_sum_explain _ =
+  let p_ok =
+    Basic_ir.residual_sum_program ~name:"W7-ir-expl-ok" ~items:[1; 2; 3]
+      ~threshold:6 ()
+  in
+  (match Basic_ir.explain p_ok with
+  | Error m -> assert_failure ("w7-ir explain ok: " ^ m)
+  | Ok lines ->
+      let joined = String.concat "\n" lines in
+      assert_bool "w7-ir explain: RESIDUAL SUM header"
+        (contains ~affix:"RESIDUAL SUM" joined);
+      assert_bool "w7-ir explain: accept outcome"
+        (contains ~affix:"RESIDUAL SUM accept" joined));
+  let p_bad =
+    Basic_ir.residual_sum_program ~name:"W7-ir-expl-bad" ~items:[1; 2; 3]
+      ~threshold:100 ()
+  in
+  (match Basic_ir.explain p_bad with
+  | Error m -> assert_failure ("w7-ir explain bad: " ^ m)
+  | Ok lines ->
+      let joined = String.concat "\n" lines in
+      assert_bool "w7-ir explain: reject outcome"
+        (contains ~affix:"RESIDUAL SUM reject" joined))
+
 let suite =
   "adabasic"
   >::: [
@@ -1677,6 +1807,17 @@ let suite =
          >:: test_abas4_purpose_minting;
          "ABAS-4: multi-purpose parse+pretty+source_map+Eval_reference"
          >:: test_abas4_multi_purpose_source_map;
+         (* ABAS-5 (W7): IR Residual_sum entry reaches residual path *)
+         "W7: IR Residual_sum accept → Eval_reference unit"
+         >:: test_w7_ir_residual_sum_accept_eval;
+         "W7: IR Residual_sum reject → Eval_reference Failure"
+         >:: test_w7_ir_residual_sum_reject_eval;
+         "W7: IR Residual_sum bound exceed → ABAS-RESIDUAL-BOUND"
+         >:: test_w7_ir_residual_sum_bound_exceed;
+         "W7: IR Residual_sum custom reject message"
+         >:: test_w7_ir_residual_sum_custom_message;
+         "W7: IR Residual_sum explain accept/reject"
+         >:: test_w7_ir_residual_sum_explain;
        ]
 
 let () = run_test_tt_main suite
