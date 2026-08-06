@@ -193,6 +193,7 @@ let test_lower_seq_if_left_errors _ =
             Pascard.Ast.Accept );
       purpose = None;
       spending_view = None;
+      redeemer = None;
     }
   in
   match Pascard.Lower.to_cps prog with
@@ -365,6 +366,7 @@ let test_lower_eq_unit_errors _ =
           (Pascard.Ast.Eq (Pascard.Ast.Unit, Pascard.Ast.Unit), "x");
       purpose = None;
       spending_view = None;
+      redeemer = None;
     }
   in
   match Pascard.Lower.to_cps prog with
@@ -444,6 +446,7 @@ let test_lower_unbound_var_errors _ =
       body = Pascard.Ast.Let ("x", Pascard.Ast.Var "nope", Pascard.Ast.Accept);
       purpose = None;
       spending_view = None;
+      redeemer = None;
     }
   in
   match Pascard.Lower.to_cps prog with
@@ -461,6 +464,7 @@ let test_lower_eq_with_var_errors _ =
           (Pascard.Ast.Eq (Pascard.Ast.Var "ctx", Pascard.Ast.Int 1), "x");
       purpose = None;
       spending_view = None;
+      redeemer = None;
     }
   in
   match Pascard.Lower.to_cps prog with
@@ -498,7 +502,8 @@ let test_parse_accept_string _ =
       assert_equal ~printer:purpose_printer ~msg:"default purpose None" None
         p.purpose;
       assert_bool "parse leaves spending_view None"
-        (Option.is_none p.spending_view)
+        (Option.is_none p.spending_view);
+      assert_bool "parse leaves redeemer None" (Option.is_none p.redeemer)
 
 let test_parse_default_params _ =
   let src = "program Bar\naccept\n" in
@@ -798,6 +803,188 @@ let test_cli_compile_accept_fixture _ =
   assert_equal ~printer:string_of_int ~msg:"pascard compile accept exit 0" 0
     status
 
+(* -------------------------------------------------------------------------- *)
+(* Redeemer host tag (fixture metadata, not Plutus Data)                      *)
+(* -------------------------------------------------------------------------- *)
+
+let redeemer_printer = function
+  | None -> "None"
+  | Some Pascard.Ast.Unit -> "Some Unit"
+  | Some (Pascard.Ast.Int n) -> Printf.sprintf "Some Int %d" n
+  | Some (Pascard.Ast.Bool true) -> "Some Bool true"
+  | Some (Pascard.Ast.Bool false) -> "Some Bool false"
+  | Some Pascard.Ast.Opaque -> "Some Opaque"
+
+let test_parse_redeemer_unit _ =
+  let src = "program R\nparams ctx\nredeemer unit\naccept\n" in
+  match Pascard.Parse.of_string src with
+  | Error msg -> assert_failure ("parse redeemer unit: " ^ msg)
+  | Ok p ->
+      assert_equal ~printer:redeemer_printer (Some Pascard.Ast.Unit) p.redeemer;
+      assert_artifacts_ok ~label:"compile with redeemer unit"
+        (Pascard.compile_program p)
+
+let test_parse_redeemer_variants _ =
+  let cases =
+    [
+      ("true", Some (Pascard.Ast.Bool true));
+      ("false", Some (Pascard.Ast.Bool false));
+      ("42", Some (Pascard.Ast.Int 42));
+      ("-3", Some (Pascard.Ast.Int (-3)));
+      ("opaque", Some Pascard.Ast.Opaque);
+    ]
+  in
+  List.iter
+    (fun (tok, expected) ->
+      let src =
+        Printf.sprintf "program R\nredeemer %s\nparams ctx\naccept\n" tok
+      in
+      match Pascard.Parse.of_string src with
+      | Error msg ->
+          assert_failure (Printf.sprintf "parse redeemer %s: %s" tok msg)
+      | Ok p ->
+          assert_equal ~printer:redeemer_printer ~msg:("redeemer " ^ tok)
+            expected p.redeemer)
+    cases
+
+let test_parse_redeemer_unknown _ =
+  match Pascard.Parse.of_string "program R\nredeemer unitX\naccept\n" with
+  | Error msg ->
+      assert_bool "unknown redeemer mentions redeemer"
+        (contains_substr msg "redeemer" || contains_substr msg "unitX")
+  | Ok _ -> assert_failure "expected Error for redeemer unitX"
+
+let test_parse_redeemer_duplicate _ =
+  match
+    Pascard.Parse.of_string
+      "program R\nredeemer unit\nredeemer opaque\naccept\n"
+  with
+  | Error msg ->
+      assert_bool "duplicate redeemer mentions duplicate"
+        (contains_substr msg "duplicate")
+  | Ok _ -> assert_failure "expected Error for duplicate redeemer"
+
+let test_with_redeemer_helper _ =
+  let prog = Pascard.always_accept_ast () in
+  assert_bool "fixture redeemer default None"
+    (Option.is_none (Pascard.program_redeemer prog));
+  let stamped = Pascard.with_redeemer Pascard.Ast.Opaque prog in
+  assert_equal ~printer:redeemer_printer (Some Pascard.Ast.Opaque)
+    (Pascard.program_redeemer stamped);
+  (* Metadata only: compile still succeeds (redeemer not in CPS). *)
+  assert_artifacts_ok ~label:"compile with with_redeemer Opaque"
+    (Pascard.compile_program stamped)
+
+let test_fixture_redeemer_unit _ =
+  match Pascard.Parse.of_file (fixture_path "redeemer_unit.pascard") with
+  | Error msg -> assert_failure ("fixture redeemer_unit parse: " ^ msg)
+  | Ok p ->
+      assert_equal "RedeemerUnit" p.name;
+      assert_equal ~printer:redeemer_printer (Some Pascard.Ast.Unit) p.redeemer;
+      assert_artifacts_ok ~label:"fixture redeemer_unit compile"
+        (Pascard.compile_program p)
+
+(* -------------------------------------------------------------------------- *)
+(* Surface let <id> = <int> → Ast.Let                                         *)
+(* -------------------------------------------------------------------------- *)
+
+let test_parse_let_int_accept _ =
+  let src = "program L\nparams ctx\nlet x = 42\naccept\n" in
+  match Pascard.Parse.of_string src with
+  | Error msg -> assert_failure ("parse let: " ^ msg)
+  | Ok p -> (
+      match p.body with
+      | Pascard.Ast.Let ("x", Pascard.Ast.Int 42, Pascard.Ast.Accept) ->
+          assert_artifacts_ok ~label:"compile let x = 42 accept"
+            (Pascard.compile_program p)
+      | _ -> assert_failure "parse let: expected Let (x, Int 42, Accept)")
+
+let test_parse_let_then_require_seq _ =
+  let src =
+    "program L\nparams ctx\nlet n = 1\nrequire-eq 1 1\naccept\n"
+  in
+  match Pascard.Parse.of_string src with
+  | Error msg -> assert_failure ("parse let+require: " ^ msg)
+  | Ok p -> (
+      match p.body with
+      | Pascard.Ast.Let
+          ( "n",
+            Pascard.Ast.Int 1,
+            Pascard.Ast.Seq
+              ( Pascard.Ast.Require
+                  (Pascard.Ast.Eq (Pascard.Ast.Int 1, Pascard.Ast.Int 1), _),
+                Pascard.Ast.Accept ) ) ->
+          assert_artifacts_ok ~label:"compile let+require seq"
+            (Pascard.compile_program p)
+      | _ ->
+          assert_failure
+            "parse let+require: expected Let (n, Int 1, Seq(Require, Accept))")
+
+let test_parse_let_trailing_errors _ =
+  match Pascard.Parse.of_string "program L\nlet x = 1\n" with
+  | Error msg ->
+      assert_bool "trailing let mentions body or following"
+        (contains_substr msg "following" || contains_substr msg "body"
+       || contains_substr msg "let")
+  | Ok _ -> assert_failure "expected Error for let without body"
+
+let test_fixture_let_bind _ =
+  match Pascard.Parse.of_file (fixture_path "let_bind.pascard") with
+  | Error msg -> assert_failure ("fixture let_bind parse: " ^ msg)
+  | Ok p ->
+      assert_equal "LetBind" p.name;
+      (match p.body with
+      | Pascard.Ast.Let ("x", Pascard.Ast.Int 1, Pascard.Ast.Accept) -> ()
+      | _ -> assert_failure "fixture let_bind: expected Let (x, Int 1, Accept)");
+      assert_artifacts_ok ~label:"fixture let_bind compile"
+        (Pascard.compile_program p)
+
+(* -------------------------------------------------------------------------- *)
+(* Integration: CLI compile all examples/pascard/*.pascard                     *)
+(* -------------------------------------------------------------------------- *)
+
+let examples_dir =
+  Filename.concat project_root "examples/pascard"
+
+let list_pascard_files dir =
+  if not (Sys.file_exists dir && Sys.is_directory dir) then []
+  else
+    Sys.readdir dir |> Array.to_list
+    |> List.filter (fun name ->
+           Filename.check_suffix name ".pascard")
+    |> List.map (fun name -> Filename.concat dir name)
+    |> List.sort String.compare
+
+let test_cli_compile_all_examples _ =
+  skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
+  let files = list_pascard_files examples_dir in
+  assert_bool "examples/pascard has at least one .pascard"
+    (List.length files > 0);
+  List.iter
+    (fun path ->
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s >/dev/null 2>&1"
+             (Filename.quote pascard_exe) (Filename.quote path))
+      in
+      assert_equal ~printer:string_of_int
+        ~msg:("pascard compile " ^ path) 0 status)
+    files
+
+let test_compile_program_all_examples _ =
+  let files = list_pascard_files examples_dir in
+  assert_bool "examples/pascard has at least one .pascard"
+    (List.length files > 0);
+  List.iter
+    (fun path ->
+      match Pascard.Parse.of_file path with
+      | Error msg -> assert_failure (path ^ " parse: " ^ msg)
+      | Ok p ->
+          assert_artifacts_ok
+            ~label:("examples compile " ^ Filename.basename path)
+            (Pascard.compile_program p))
+    files
+
 let suite =
   "pascard"
   >::: [
@@ -900,6 +1087,23 @@ let suite =
          "CLI pascard version exit 0" >:: test_cli_version_smoke;
          "CLI pascard compile accept fixture exit 0"
          >:: test_cli_compile_accept_fixture;
+         "parse redeemer unit + compile" >:: test_parse_redeemer_unit;
+         "parse redeemer true/false/int/opaque"
+         >:: test_parse_redeemer_variants;
+         "parse unknown redeemer → Error" >:: test_parse_redeemer_unknown;
+         "parse duplicate redeemer → Error" >:: test_parse_redeemer_duplicate;
+         "with_redeemer helper attaches tag; compile ok"
+         >:: test_with_redeemer_helper;
+         "fixture redeemer_unit.pascard parse+compile"
+         >:: test_fixture_redeemer_unit;
+         "parse let <id> = <int> accept" >:: test_parse_let_int_accept;
+         "parse let then require Seq" >:: test_parse_let_then_require_seq;
+         "parse trailing let → Error" >:: test_parse_let_trailing_errors;
+         "fixture let_bind.pascard parse+compile" >:: test_fixture_let_bind;
+         "CLI compile all examples/pascard/*.pascard"
+         >:: test_cli_compile_all_examples;
+         "library compile all examples/pascard/*.pascard"
+         >:: test_compile_program_all_examples;
        ]
 
 let () = run_test_tt_main suite

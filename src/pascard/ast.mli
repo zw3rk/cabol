@@ -52,6 +52,16 @@ type stmt =
   (** Multi-asset host [Value.leq]: build need/have via [of_lovelace] +
       [singleton] + [add], then [Value.leq need have] at lower time. *)
 
+(** Host-side redeemer tag for fixtures / tests (not Plutus [Data]).
+
+    Distinct from on-chain redeemer payload decode. Parse sets this from
+    a [redeemer …] header line; not lowered into CPS. *)
+type redeemer_tag =
+  | Unit
+  | Int of int
+  | Bool of bool
+  | Opaque
+
 type program = {
   name : string;
   params : string list;
@@ -65,4 +75,7 @@ type program = {
       (** Optional host spending view (KERN-002a). Parse leaves [None];
           [with_default_spending_view] sets the stub. Metadata only —
           not lowered into CPS / UPLC yet. *)
+  redeemer : redeemer_tag option;
+      (** Optional host redeemer tag metadata. Parse leaves [None];
+          set via [redeemer unit|true|false|<int>|opaque]. Not in CPS. *)
 }

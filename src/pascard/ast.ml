@@ -25,6 +25,12 @@ type stmt =
       message : string;
     }
 
+type redeemer_tag =
+  | Unit
+  | Int of int
+  | Bool of bool
+  | Opaque
+
 type program = {
   name : string;
   params : string list;
@@ -35,4 +41,7 @@ type program = {
   spending_view : Cabol_kernel.Spending.spending_view option;
       (** Optional host spending metadata (KERN-002a). [None] at parse;
           attach via [with_default_spending_view]. Not lowered into CPS. *)
+  redeemer : redeemer_tag option;
+      (** Optional host redeemer tag (fixture metadata). [None] at parse
+          unless [redeemer …] header. Not lowered into CPS. *)
 }

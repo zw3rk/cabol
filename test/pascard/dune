@@ -4,4 +4,8 @@
  (names test_pascard)
  (modules test_pascard)
  (libraries cabol.pascard cabol.backend cabol.kernel ounit2)
+ (deps
+  ../../src/pascard/pascard_main.exe
+  (glob_files fixtures/*.pascard)
+  (glob_files ../../examples/pascard/*.pascard))
  (package cabol))

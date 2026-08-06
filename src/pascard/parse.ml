@@ -39,34 +39,85 @@ let parse_purpose_token (tok : string) :
             rewarding | certifying | voting | proposing)"
            tok)
 
-let parse_body_line (line : string) : (Ast.stmt, string) result =
+let parse_redeemer_token (tok : string) : (Ast.redeemer_tag, string) result =
+  match lower_ascii tok with
+  | "unit" -> Ok Ast.Unit
+  | "true" -> Ok (Ast.Bool true)
+  | "false" -> Ok (Ast.Bool false)
+  | "opaque" -> Ok Ast.Opaque
+  | other -> (
+      match int_of_string_opt other with
+      | Some n -> Ok (Ast.Int n)
+      | None ->
+          Error
+            (Printf.sprintf
+               "PasCard parse: unknown redeemer %S (expected unit | true | \
+                false | <int> | opaque)"
+               tok))
+
+(** Intermediate body item before folding into [Ast.stmt]. *)
+type body_item =
+  | Bind of string * Ast.expr
+  | Stmt of Ast.stmt
+
+let is_reserved_ident (id : string) : bool =
+  match lower_ascii id with
+  | "accept" | "reject" | "require-eq" | "require-lt" | "require-true"
+  | "require-false" | "if-true-accept" | "lovelace-leq" | "require-value-leq"
+  | "let" | "params" | "purpose" | "redeemer" | "program" ->
+      true
+  | _ -> false
+
+let parse_let_id (id : string) : (string, string) result =
+  if String.trim id = "" then Error "PasCard parse: let binding empty name"
+  else if is_reserved_ident id then
+    Error
+      (Printf.sprintf "PasCard parse: let binding name %S is reserved" id)
+  else if int_of_string_opt id <> None then
+    Error
+      (Printf.sprintf "PasCard parse: let binding name %S looks like an integer"
+         id)
+  else Ok id
+
+let parse_body_line (line : string) : (body_item, string) result =
   match tokens line with
   | [] -> Error "PasCard parse: empty body line"
   | kw :: rest -> (
       match lower_ascii kw with
+      | "let" -> (
+          match rest with
+          | [ id; eq; n ] when eq = "=" -> (
+              match (parse_let_id id, parse_int ~ctx:"let" n) with
+              | Error m, _ | _, Error m -> Error m
+              | Ok name, Ok v -> Ok (Bind (name, Ast.Int v)))
+          | _ ->
+              Error
+                "PasCard parse: let expects 'let <id> = <int>' (spaces around \
+                 =)")
       | "accept" ->
           if rest <> [] then
             Error "PasCard parse: accept takes no arguments"
-          else Ok Ast.Accept
+          else Ok (Stmt Ast.Accept)
       | "reject" ->
           let msg =
             if rest = [] then "reject" else String.concat " " rest
           in
-          Ok (Ast.Reject msg)
+          Ok (Stmt (Ast.Reject msg))
       | "require-true" ->
           if rest <> [] then
             Error "PasCard parse: require-true takes no arguments"
-          else Ok (Ast.Require (Ast.Bool true, "require-true"))
+          else Ok (Stmt (Ast.Require (Ast.Bool true, "require-true")))
       | "require-false" ->
           if rest <> [] then
             Error "PasCard parse: require-false takes no arguments"
-          else Ok (Ast.Require (Ast.Bool false, "require-false"))
+          else Ok (Stmt (Ast.Require (Ast.Bool false, "require-false")))
       | "if-true-accept" ->
           if rest <> [] then
             Error "PasCard parse: if-true-accept takes no arguments"
           else
             Ok
-              (Ast.If (Ast.Bool true, Ast.Accept, Ast.Reject "else"))
+              (Stmt
+                 (Ast.If (Ast.Bool true, Ast.Accept, Ast.Reject "else")))
       | "require-eq" -> (
           match rest with
           | [ a; b ] -> (
@@ -76,8 +127,9 @@ let parse_body_line (line : string) : (Ast.stmt, string) result =
               with
               | Ok x, Ok y ->
                   Ok
-                    (Ast.Require
-                       (Ast.Eq (Ast.Int x, Ast.Int y), "require-eq"))
+                    (Stmt
+                       (Ast.Require
+                          (Ast.Eq (Ast.Int x, Ast.Int y), "require-eq")))
               | Error m, _ | _, Error m -> Error m)
           | _ ->
               Error
@@ -92,8 +144,9 @@ let parse_body_line (line : string) : (Ast.stmt, string) result =
               with
               | Ok x, Ok y ->
                   Ok
-                    (Ast.Require
-                       (Ast.Lt (Ast.Int x, Ast.Int y), "require-lt"))
+                    (Stmt
+                       (Ast.Require
+                          (Ast.Lt (Ast.Int x, Ast.Int y), "require-lt")))
               | Error m, _ | _, Error m -> Error m)
           | _ ->
               Error
@@ -108,12 +161,13 @@ let parse_body_line (line : string) : (Ast.stmt, string) result =
               with
               | Ok need, Ok have ->
                   Ok
-                    (Ast.RequireLovelaceLeq
-                       {
-                         need;
-                         have;
-                         message = "lovelace-insufficient";
-                       })
+                    (Stmt
+                       (Ast.RequireLovelaceLeq
+                          {
+                            need;
+                            have;
+                            message = "lovelace-insufficient";
+                          }))
               | Error m, _ | _, Error m -> Error m)
           | _ ->
               Error
@@ -129,14 +183,15 @@ let parse_body_line (line : string) : (Ast.stmt, string) result =
               with
               | Ok need_lovelace, Ok have_lovelace ->
                   Ok
-                    (Ast.RequireValueLeq
-                       {
-                         need_lovelace;
-                         have_lovelace;
-                         need_assets = [];
-                         have_assets = [];
-                         message = "value-insufficient";
-                       })
+                    (Stmt
+                       (Ast.RequireValueLeq
+                          {
+                            need_lovelace;
+                            have_lovelace;
+                            need_assets = [];
+                            have_assets = [];
+                            message = "value-insufficient";
+                          }))
               | Error m, _ | _, Error m -> Error m)
           | _ ->
               Error
@@ -146,41 +201,57 @@ let parse_body_line (line : string) : (Ast.stmt, string) result =
           Error
             (Printf.sprintf
                "PasCard parse: unknown body keyword %S (expected accept | \
-                reject | require-eq | require-lt | require-true | \
+                reject | let | require-eq | require-lt | require-true | \
                 require-false | if-true-accept | lovelace-leq | \
                 require-value-leq)"
                other))
 
-(** Right-fold body statements into a [Seq] chain: [s1; s2; s3] →
-    [Seq (s1, Seq (s2, s3))]. Single statement is returned as-is. *)
-let rec chain_body (stmts : Ast.stmt list) : (Ast.stmt, string) result =
-  match stmts with
+(** Fold body items: [Bind] wraps remainder as [Let]; [Stmt] right-folds
+    via [Seq]. Single statement returned as-is. *)
+let rec assemble_body (items : body_item list) : (Ast.stmt, string) result =
+  match items with
   | [] ->
       Error
-        "PasCard parse: missing body (accept | reject | require-* | \
+        "PasCard parse: missing body (accept | reject | let | require-* | \
          if-true-accept | lovelace-leq | require-value-leq)"
-  | [ s ] -> Ok s
-  | s :: rest -> (
-      match chain_body rest with
+  | [ Stmt s ] -> Ok s
+  | [ Bind (x, _) ] ->
+      Error
+        (Printf.sprintf
+           "PasCard parse: let %s = … needs a following body statement" x)
+  | Bind (x, e) :: rest -> (
+      match assemble_body rest with
+      | Error m -> Error m
+      | Ok body -> Ok (Ast.Let (x, e, body)))
+  | Stmt s :: rest -> (
+      match assemble_body rest with
       | Error m -> Error m
       | Ok tail -> Ok (Ast.Seq (s, tail)))
 
 let is_header_keyword (kw : string) : bool =
-  match lower_ascii kw with "params" | "purpose" -> true | _ -> false
+  match lower_ascii kw with
+  | "params" | "purpose" | "redeemer" -> true
+  | _ -> false
 
-(** Consume optional [params] / [purpose] header lines; return remaining
-    body lines, params list, and purpose option. Headers may appear in
-    any order, each at most once. *)
+(** Consume optional [params] / [purpose] / [redeemer] header lines; return
+    remaining body lines, params list, purpose option, redeemer option.
+    Headers may appear in any order, each at most once. *)
 let parse_headers (lines : string list) :
-    (string list * Cabol_kernel.Script_context.purpose option * string list,
-     string)
+    ( string list
+      * Cabol_kernel.Script_context.purpose option
+      * Ast.redeemer_tag option
+      * string list,
+      string )
     result =
-  let rec loop ~params ~purpose ~params_seen ~purpose_seen rest =
+  let rec loop ~params ~purpose ~redeemer ~params_seen ~purpose_seen
+      ~redeemer_seen rest =
     match rest with
-    | [] -> Ok (params, purpose, [])
+    | [] -> Ok (params, purpose, redeemer, [])
     | line :: more -> (
         match tokens line with
-        | [] -> loop ~params ~purpose ~params_seen ~purpose_seen more
+        | [] ->
+            loop ~params ~purpose ~redeemer ~params_seen ~purpose_seen
+              ~redeemer_seen more
         | kw :: args when is_header_keyword kw -> (
             match lower_ascii kw with
             | "params" ->
@@ -190,7 +261,8 @@ let parse_headers (lines : string list) :
                   let params =
                     if args = [] then [ "ctx" ] else args
                   in
-                  loop ~params ~purpose ~params_seen:true ~purpose_seen more
+                  loop ~params ~purpose ~redeemer ~params_seen:true
+                    ~purpose_seen ~redeemer_seen more
             | "purpose" -> (
                 if purpose_seen then
                   Error "PasCard parse: duplicate purpose line"
@@ -200,20 +272,37 @@ let parse_headers (lines : string list) :
                       match parse_purpose_token tok with
                       | Error m -> Error m
                       | Ok p ->
-                          loop ~params ~purpose:(Some p) ~params_seen
-                            ~purpose_seen:true more)
+                          loop ~params ~purpose:(Some p) ~redeemer
+                            ~params_seen ~purpose_seen:true ~redeemer_seen
+                            more)
                   | _ ->
                       Error
                         "PasCard parse: purpose expects one token \
                          (purpose spending|minting|...)")
+            | "redeemer" -> (
+                if redeemer_seen then
+                  Error "PasCard parse: duplicate redeemer line"
+                else
+                  match args with
+                  | [ tok ] -> (
+                      match parse_redeemer_token tok with
+                      | Error m -> Error m
+                      | Ok tag ->
+                          loop ~params ~purpose ~redeemer:(Some tag)
+                            ~params_seen ~purpose_seen ~redeemer_seen:true
+                            more)
+                  | _ ->
+                      Error
+                        "PasCard parse: redeemer expects one token \
+                         (redeemer unit|true|false|<int>|opaque)")
             | _ ->
                 Error "PasCard parse: internal header keyword mismatch")
         | _ ->
             (* First non-header line begins the body. *)
-            Ok (params, purpose, rest))
+            Ok (params, purpose, redeemer, rest))
   in
-  loop ~params:[ "ctx" ] ~purpose:None ~params_seen:false ~purpose_seen:false
-    lines
+  loop ~params:[ "ctx" ] ~purpose:None ~redeemer:None ~params_seen:false
+    ~purpose_seen:false ~redeemer_seen:false lines
 
 let of_string (src : string) : (Ast.program, string) result =
   match logical_lines src with
@@ -229,7 +318,7 @@ let of_string (src : string) : (Ast.program, string) result =
           else (
             match parse_headers rest with
             | Error m -> Error m
-            | Ok (params, purpose, body_lines) -> (
+            | Ok (params, purpose, redeemer, body_lines) -> (
                 match
                   body_lines
                   |> List.map parse_body_line
@@ -237,12 +326,12 @@ let of_string (src : string) : (Ast.program, string) result =
                        (fun acc r ->
                          match (acc, r) with
                          | Error m, _ | _, Error m -> Error m
-                         | Ok xs, Ok s -> Ok (xs @ [ s ]))
+                         | Ok xs, Ok item -> Ok (xs @ [ item ]))
                        (Ok [])
                 with
                 | Error m -> Error m
-                | Ok stmts -> (
-                    match chain_body stmts with
+                | Ok items -> (
+                    match assemble_body items with
                     | Error m -> Error m
                     | Ok body ->
                         Ok
@@ -252,6 +341,7 @@ let of_string (src : string) : (Ast.program, string) result =
                             body;
                             purpose;
                             spending_view = None;
+                            redeemer;
                           })))
       | _ ->
           Error

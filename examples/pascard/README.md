@@ -8,9 +8,10 @@ Minimal surface fixtures for the **PasCard** frontend
 | Piece | State |
 |-------|--------|
 | Host IR + lower + `compile_from_cps` | **Live** — `make test-pascard` |
-| Line-oriented surface (`.pascard`) | **Live** — multi-line `Seq`, optional `purpose` |
-| Dedicated `pascard` CLI | **Live** — `make pascard` / `dune exec -- pascard …` |
+| Line-oriented surface (`.pascard`) | **Live** — multi-line `Seq`, optional `purpose` / `redeemer`, `let` |
+| Dedicated `pascard` CLI | **Live** — `make pascard` / `dune exec -- pascard …` / `make install` |
 | `spending_view` on program | **Metadata only** — `with_default_spending_view`; not in CPS yet |
+| `redeemer` host tag | **Metadata only** — `redeemer unit\|true\|false\|<int>\|opaque`; not Plutus Data |
 | ScriptContext field access / real C01 | **Later** — see `lode/language-family/m3/PASCARD-C01-ROADMAP.md` |
 
 Golden surface samples used by tests live under
@@ -29,9 +30,11 @@ accept
 ```
 
 Headers (optional, any order after `program`): `params <id>…` (default
-`ctx`), `purpose spending|minting|…` (default none → Spending at compile).
+`ctx`), `purpose spending|minting|…` (default none → Spending at compile),
+`redeemer unit|true|false|<int>|opaque` (host tag metadata; default none).
 
-Body lines (one or more, right-folded into `Seq`): `accept`, `reject …`,
+Body lines (one or more): `let <id> = <int>` wraps the rest as `Ast.Let`;
+other lines right-fold into `Seq`: `accept`, `reject …`,
 `require-true`, `require-false`, `if-true-accept`,
 `require-eq <int> <int>`, `require-lt <int> <int>`,
 `lovelace-leq <need> <have>`,
@@ -42,6 +45,7 @@ Case-insensitive; `#` starts a comment.
 
 ```bash
 make pascard
+# public_name pascard — also installed by `make install` (dune install)
 
 dune exec -- pascard compile examples/pascard/always_accept.pascard -o /tmp/a.uplc
 dune exec -- pascard parse examples/pascard/require_chain.pascard

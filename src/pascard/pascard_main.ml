@@ -38,6 +38,15 @@ let purpose_kind (p : Cabol_kernel.Script_context.purpose option) : string =
   | Some purp ->
       "Some " ^ Cabol_kernel.Script_context.purpose_to_string purp
 
+let redeemer_kind (r : Pascard.Ast.redeemer_tag option) : string =
+  match r with
+  | None -> "None"
+  | Some Pascard.Ast.Unit -> "Some unit"
+  | Some (Pascard.Ast.Int n) -> Printf.sprintf "Some %d" n
+  | Some (Pascard.Ast.Bool true) -> "Some true"
+  | Some (Pascard.Ast.Bool false) -> "Some false"
+  | Some Pascard.Ast.Opaque -> "Some opaque"
+
 let print_diagnostics (diags : Diagnostic.t list) =
   List.iter (fun d -> prerr_endline (Diagnostic.to_string d)) diags
 
@@ -67,6 +76,7 @@ let cmd_parse path =
       Printf.printf "params: [%s]\n"
         (String.concat ", " prog.params);
       Printf.printf "purpose: %s\n" (purpose_kind prog.purpose);
+      Printf.printf "redeemer: %s\n" (redeemer_kind prog.redeemer);
       Printf.printf "body: %s\n" (body_kind prog.body);
       0
 

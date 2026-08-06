@@ -116,8 +116,10 @@ test-pascard: ## Run cabol.pascard Gate 3 (AST→lower→compile_from_cps + smok
 	@dune build @test/pascard/runtest --force
 
 .PHONY: pascard
-pascard: ## Build the pascard CLI (dune exec -- pascard …)
+pascard: ## Build the pascard CLI (public_name pascard; also via make install)
 	@dune build src/pascard/pascard_main.exe
+	@echo "Built: _build/default/src/pascard/pascard_main.exe"
+	@echo "Run:   dune exec -- pascard …   |   after 'make install': pascard …"
 
 test-adabasic: ## Run cabol.adabasic prototype smoke (Gate 4)
 	@echo "Running AdaBasic smoke tests (test/adabasic)..."
@@ -180,9 +182,10 @@ test-field-paths: ## Debug field path extraction
 		dune exec src/test_field_paths.exe -- "$(FILE)"; \
 	fi
 
-install: ## Install the cabol compiler
-	@echo "Installing cabol compiler..."
+install: ## Install cabol + public binaries (cabol, pascard, cabol-lsp, …)
+	@echo "Installing cabol package (includes public_name pascard CLI)..."
 	@dune install
+	@echo "Installed binaries include: cabol, pascard (when package cabol is installed)"
 
 clean: ## Clean build artifacts
 	@echo "Cleaning build artifacts..."

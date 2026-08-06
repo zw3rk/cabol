@@ -52,6 +52,14 @@ let program_spending_view (prog : Ast.program) :
     Cabol_kernel.Spending.spending_view option =
   prog.spending_view
 
+(** Attach host redeemer tag metadata (not CPS / not Plutus Data). *)
+let with_redeemer (tag : Ast.redeemer_tag) (prog : Ast.program) : Ast.program =
+  { prog with redeemer = Some tag }
+
+(** Accessor for [prog.redeemer]. *)
+let program_redeemer (prog : Ast.program) : Ast.redeemer_tag option =
+  prog.redeemer
+
 (** Default-ish config for PasCard smoke (pretty O1, no optional emits). *)
 let default_config () : Backend_config.t =
   let c = Backend_config.default () in
@@ -79,11 +87,25 @@ let compile_smoke ?config () : Compile.compile_outcome =
 
 let always_accept_ast ?(name = "PasCard-accept") ?(params = [ "ctx" ])
     ?(purpose = None) () : Ast.program =
-  { name; params; body = Ast.Accept; purpose; spending_view = None }
+  {
+    name;
+    params;
+    body = Ast.Accept;
+    purpose;
+    spending_view = None;
+    redeemer = None;
+  }
 
 let always_reject_ast ?(name = "PasCard-reject") ?(params = [ "ctx" ])
     ?(purpose = None) ?(message = "pascard-reject") () : Ast.program =
-  { name; params; body = Ast.Reject message; purpose; spending_view = None }
+  {
+    name;
+    params;
+    body = Ast.Reject message;
+    purpose;
+    spending_view = None;
+    redeemer = None;
+  }
 
 let if_true_accept_ast ?(name = "PasCard-if-true") ?(params = [ "ctx" ])
     ?(purpose = None) () : Ast.program =
@@ -93,6 +115,7 @@ let if_true_accept_ast ?(name = "PasCard-if-true") ?(params = [ "ctx" ])
     body = Ast.If (Ast.Bool true, Ast.Accept, Ast.Reject "unreachable");
     purpose;
     spending_view = None;
+    redeemer = None;
   }
 
 let require_true_then_accept ?(name = "PasCard-require-true")
@@ -104,6 +127,7 @@ let require_true_then_accept ?(name = "PasCard-require-true")
       Ast.Seq (Ast.Require (Ast.Bool true, "should-not-fail"), Ast.Accept);
     purpose;
     spending_view = None;
+    redeemer = None;
   }
 
 let require_false_rejects ?(name = "PasCard-require-false")
@@ -115,6 +139,7 @@ let require_false_rejects ?(name = "PasCard-require-false")
     body = Ast.Seq (Ast.Require (Ast.Bool false, message), Ast.Accept);
     purpose;
     spending_view = None;
+    redeemer = None;
   }
 
 let lovelace_leq_ok ?(name = "PasCard-lovelace-ok") ?(params = [ "ctx" ])
@@ -129,6 +154,7 @@ let lovelace_leq_ok ?(name = "PasCard-lovelace-ok") ?(params = [ "ctx" ])
           Ast.Accept );
     purpose;
     spending_view = None;
+    redeemer = None;
   }
 
 let lovelace_leq_fail ?(name = "PasCard-lovelace-fail") ?(params = [ "ctx" ])
@@ -142,6 +168,7 @@ let lovelace_leq_fail ?(name = "PasCard-lovelace-fail") ?(params = [ "ctx" ])
           Ast.Accept );
     purpose;
     spending_view = None;
+    redeemer = None;
   }
 
 let require_eq_ok ?(name = "PasCard-require-eq-ok") ?(params = [ "ctx" ])
@@ -155,6 +182,7 @@ let require_eq_ok ?(name = "PasCard-require-eq-ok") ?(params = [ "ctx" ])
           Ast.Accept );
     purpose;
     spending_view = None;
+    redeemer = None;
   }
 
 let require_eq_fail ?(name = "PasCard-require-eq-fail") ?(params = [ "ctx" ])
@@ -168,6 +196,7 @@ let require_eq_fail ?(name = "PasCard-require-eq-fail") ?(params = [ "ctx" ])
           Ast.Accept );
     purpose;
     spending_view = None;
+    redeemer = None;
   }
 
 let require_lt_ok ?(name = "PasCard-require-lt-ok") ?(params = [ "ctx" ])
@@ -181,6 +210,7 @@ let require_lt_ok ?(name = "PasCard-require-lt-ok") ?(params = [ "ctx" ])
           Ast.Accept );
     purpose;
     spending_view = None;
+    redeemer = None;
   }
 
 (** Multi-asset: need 2 of policyA/tok + 5 lovelace; have 3 of same + 10. *)
@@ -202,6 +232,7 @@ let value_leq_ok ?(name = "PasCard-value-leq-ok") ?(params = [ "ctx" ])
           Ast.Accept );
     purpose;
     spending_view = None;
+    redeemer = None;
   }
 
 (** Multi-asset fail: need more of the token than have. *)
@@ -223,6 +254,7 @@ let value_leq_fail ?(name = "PasCard-value-leq-fail") ?(params = [ "ctx" ])
           Ast.Accept );
     purpose;
     spending_view = None;
+    redeemer = None;
   }
 
 (** C01 step 4: mention program param [ctx] via opaque [Var] under [Let]
@@ -235,6 +267,7 @@ let param_ctx_mentioned_ast ?(name = "PasCard-param-ctx")
     body = Ast.Let ("x", Ast.Var "ctx", Ast.Accept);
     purpose;
     spending_view = None;
+    redeemer = None;
   }
 
 (** Effective purpose stamp for [Backend_input].

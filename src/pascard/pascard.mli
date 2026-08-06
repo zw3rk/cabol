@@ -39,12 +39,19 @@ module Ast : sig
         message : string;
       }
 
+  type redeemer_tag =
+    | Unit
+    | Int of int
+    | Bool of bool
+    | Opaque
+
   type program = {
     name : string;
     params : string list;
     body : stmt;
     purpose : Cabol_kernel.Script_context.purpose option;
     spending_view : Cabol_kernel.Spending.spending_view option;
+    redeemer : redeemer_tag option;
   }
 end
 
@@ -88,6 +95,12 @@ val with_default_spending_view : Ast.program -> Ast.program
 (** Read [prog.spending_view] (metadata accessor). *)
 val program_spending_view :
   Ast.program -> Cabol_kernel.Spending.spending_view option
+
+(** Attach [Some tag] on [prog.redeemer] (metadata only; not in CPS). *)
+val with_redeemer : Ast.redeemer_tag -> Ast.program -> Ast.program
+
+(** Read [prog.redeemer] (metadata accessor). *)
+val program_redeemer : Ast.program -> Ast.redeemer_tag option
 
 (** Default-ish [Backend_config.t] for PasCard smoke runs. *)
 val default_config : unit -> Cabol_backend.Backend_config.t

@@ -7,11 +7,15 @@
     {ul
      {- [params <id>...] — default [["ctx"]]}
      {- [purpose spending|minting|rewarding|certifying|voting|proposing]
-        — default [None] (compile treats as [Spending])}}
+        — default [None] (compile treats as [Spending])}
+     {- [redeemer unit|true|false|<int>|opaque] — host tag metadata
+        (not Plutus Data; not in CPS); default [None]}}
 
-    Body: one or more statement lines, right-folded into [Seq]:
+    Body: one or more statement lines. [let <id> = <int>] binders wrap the
+    remainder as [Ast.Let]; other lines right-fold into [Seq]:
 
     {ul
+     {- [let <id> = <int>] — desugars to [Let (id, Int n, <rest>)]}
      {- [accept]}
      {- [reject <message...>]}
      {- [require-eq <int> <int>]}
@@ -23,13 +27,16 @@
         (empty asset lists → multi-asset [RequireValueLeq])}}
 
     Parse leaves [spending_view = None]; attach via
-    [with_default_spending_view] after parse.
+    [with_default_spending_view] after parse. [redeemer] is set only when
+    a [redeemer …] header is present.
 
     Example multi-require program:
 
     {[
       program Foo
       params ctx
+      redeemer unit
+      let x = 1
       require-eq 1 1
       require-lt 0 1
       accept
