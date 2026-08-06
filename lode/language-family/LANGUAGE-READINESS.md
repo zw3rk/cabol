@@ -11,8 +11,8 @@ Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 |-----|--------|----------|---------|
 | S-SC ScriptContext fixture Data → host views | **partial→advanced** | `Sc_fixture` encode/decode + materialize; PasCard `c01_from_sc_fixture` accept/reject BE-009 | Full V3 Data CEK; richer TxInfo |
 | S-BE009 residual growth | **partial** | C00, Force/Delay, eq/lt/lte, ifThenElse, SC-fixture residual | Public suite |
-| S-036 C01 agreement PasCard↔CABOL | **partial** | Accept-path agreement log; PasCard reject vector | CABOL reject family port |
-| S-032 Class A family set | **partial→advanced** | Dedicated `test/family/cabol/c00–c06` Class A 7/7 | Deeper policy bodies in CABOL ports |
+| S-036 C01 agreement PasCard↔CABOL | **partial→advanced** | `c01-agreement.sh`: CABOL accept+reject UPLC; PasCard live SC tests; shared teaching constants | Shared SC Data vectors (still host/flat) |
+| S-032 Class A family set | **partial→advanced** | Family C00–C06 + **C01 reject** Class A **8/8** | Deeper SC-backed policy bodies |
 | S-COST product labeling | **partial** | m5 uncosted docs | Pinned cost envelopes |
 
 ## PasCard (product) — dossier PASC-*
@@ -22,7 +22,7 @@ Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 | PASC-0 syntax/grammar | **partial→advanced** | **Menhir** (`lexer.mll`+`parser.mly`) primary + RD fallback; multi-line case/if; Pretty; error corpus ≥40; `menhir_of_string` parity tests | Full dossier Pascal (records, functions, full case exhaustiveness) |
 | PASC-1 types/schemas | **partial→advanced** | `type Name enum Tags`; schema field type check vs builtins+enums; `require-schema-lock <hex>` via KERN-007a fingerprint; `schema_fingerprint` API; `c03_schema_lock.pascard` | Full records/variants; ADR-038 lock file |
 | PASC-2 PasCore scalar control | **partial→advanced** | Host If/Seq/Require/Let + residual Eq/Lt/Le; multi-line if/case; **`Host_eval`** scalar interpreter | Full definite-assignment / functions |
-| PASC-3 C01+C06 + SC eval | **partial→advanced** | Live fixtures `c01_live_sc` / `c01_live_case` / `c06_live_sc` residual on fixture Vars + BE-009 accept/reject; examples standalone; **118 OK** | Full SC Data field decode (not flat inject) |
+| PASC-3 C01+C06 + SC eval | **partial→advanced** | Live fixtures `c01_live_sc` / `c01_live_case` / `c06_live_sc` residual on fixture Vars + BE-009 accept/reject; Menhir path; **121 OK** | Full SC Data field decode (not flat inject) |
 | PASC-4 bounded collections | **open** | — | |
 | PASC-5 purposes/artifacts | **partial** | purpose + redeemer + schema headers | Six purposes full surface |
 | PASC-6 audit preview | **open** | — | |
@@ -58,9 +58,9 @@ Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 
 | Bar | Status | Evidence | Blocker |
 |-----|--------|----------|---------|
-| Dedicated C01–C06 fixtures | **partial→advanced** | `test/family/cabol/c00–c06_*.cabol`; C01 has host IF deadline+lovelace body (not empty) | Full SC redeemer reject port |
-| Class A on dedicated set | **done** (for current bodies) | Class A 7/7; C01 UPLC ~369 B | |
-| C01 vs PasCard agreement | **partial** | Accept path shared constants (500<1000, 5≤10); PasCard SC reject; CABOL reject open | Shared reject vectors |
+| Dedicated C01–C06 fixtures | **partial→advanced** | C00–C06 + **`c01_vesting_reject.cabol`** host IF bodies | Full SC redeemer shared vectors |
+| Class A on dedicated set | **done** (for current bodies) | Class A **8/8** (incl. C01 reject ~370 B) | |
+| C01 vs PasCard agreement | **partial→advanced** | Accept+reject logs via `m4/scripts/c01-agreement.sh` + PasCard PASC-3 tests | Same SC Data inputs (not yet) |
 
 ## Honest incomplete (anti-early-exit)
 
@@ -79,3 +79,4 @@ MVP bars, and real CABOL policy bodies (or explicit narrows) land.
 - 2026-08-06 (later): PASC-1 type enum + require-schema-lock fingerprint; c03_schema_lock example; test-pascard **113 OK**.
 - 2026-08-06 (later): PASC-2 `Host_eval`; PASC-3 live SC fixtures with residual fixture Vars (accept+reject); test-pascard **118 OK**.
 - 2026-08-06 (later): PASC-0 Menhir primary path (`lexer.mll`/`parser.mly`) + RD fallback; parity tests; test-pascard **121 OK**.
+- 2026-08-06 (later): Family C01 reject fixture + Class A 8/8; `c01-agreement.sh` S-036 accept/reject evidence; pascard-mvp.log 121 OK.

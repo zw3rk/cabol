@@ -9,6 +9,7 @@ mkdir -p "$OUT"
 FIXTURES=(
   "test/family/cabol/c00_always_accept.cabol"
   "test/family/cabol/c01_vesting_shape.cabol"
+  "test/family/cabol/c01_vesting_reject.cabol"
   "test/family/cabol/c02_msig_shape.cabol"
   "test/family/cabol/c03_schema_shape.cabol"
   "test/family/cabol/c04_teach_shape.cabol"
@@ -16,9 +17,10 @@ FIXTURES=(
   "test/family/cabol/c06_mint_shape.cabol"
 )
 
+EXPECTED=${#FIXTURES[@]}
 pass=0
 fail=0
-echo "=== Class A dedicated family C00–C06 ==="
+echo "=== Class A dedicated family C00–C06 + C01 reject ==="
 for f in "${FIXTURES[@]}"; do
   base=$(basename "$f" .cabol)
   be="$OUT/${base}.backend.uplc"
@@ -37,5 +39,5 @@ for f in "${FIXTURES[@]}"; do
     echo "FAIL Class A differs ($base)"; fail=$((fail+1))
   fi
 done
-echo "=== summary pass=$pass fail=$fail ==="
-[[ "$fail" -eq 0 && "$pass" -eq 7 ]]
+echo "=== summary pass=$pass fail=$fail expected=$EXPECTED ==="
+[[ "$fail" -eq 0 && "$pass" -eq "$EXPECTED" ]]
