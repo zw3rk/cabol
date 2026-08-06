@@ -40,7 +40,7 @@ let usage () =
     \  adabasic help"
 
 (** Does [src] read like a residual program (top-level [REQUIRE SUM] or
-    [FOR RESIDUAL])?
+    [FOR [EACH] RESIDUAL])?
 
     Used only to label the [compile] summary line honestly; the real routing
     happens inside [Surface.parse_and_compile] via [Basic_ir.Residual_sum] /
@@ -55,6 +55,8 @@ let looks_like_residual (src : string) : bool =
           (String.length up >= 12 && String.sub up 0 12 = "REQUIRE SUM ")
           || (String.length up >= 13
              && String.sub up 0 13 = "FOR RESIDUAL ")
+          || (String.length up >= 18
+             && String.sub up 0 18 = "FOR EACH RESIDUAL ")
         then true
         else any rest
   in

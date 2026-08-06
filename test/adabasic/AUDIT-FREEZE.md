@@ -7,15 +7,28 @@ this file is the ACL-scoped mirror (`test/adabasic/`) that sits next to the
 OUnit corpus backing every bullet, so an FE worktree always has the evidence
 map at hand.
 
-**Freeze candidate (W11):** the residual path (list-walk sum, bounded FOR,
-SC-Data lovelace, **and the new C01 product residual**) is freeze-candidate
-for the teaching prototype once the controller harvests `make test-adabasic`
-green at HEAD (106 OUnit cases). Still **not** product freeze (no CLI/LSP cost
-   suite); the teaching invoke path only). Tag line for coordinator:
+**Freeze candidate (W12):** the residual path (list-walk sum, bounded FOR,
+SC-Data lovelace, **the C01 product residual**, and the **FOR EACH RESIDUAL**
+surface alias) is freeze-candidate for the teaching prototype once the
+controller harvests `make test-adabasic` green at HEAD (108 OUnit cases).
+Still **not** product freeze (no CLI/LSP cost suite; the teaching invoke path
+only). Tag line for coordinator:
 
-`FREEZE-CANDIDATE: adabasic residual path W6–W11 (test-adabasic = 106; C01 product residual + pluc cost; Tx.Outputs FOR EACH, full BASIC, ledger costs open).`
+`FREEZE-CANDIDATE: adabasic residual path W6–W12 (test-adabasic = 108; C01 product residual + pluc cost + FOR EACH RESIDUAL alias; Tx.Outputs FOR EACH, full BASIC, ledger costs open).`
 
-**Re-run everything here:** `make test-adabasic` (106 OUnit cases at HEAD).
+**Version freeze string (ABAS-4/5):** the `adabasic version` CLI reports the
+frontend language version stamped into every `Backend_input`:
+
+```
+adabasic 0.0.0 (language_id=adabasic)
+```
+
+This is the freeze string an external reviewer reproduces — it pins the FE
+package version + language id of the emitted artifacts. It is a freeze
+**string**, not a freeze verdict: the version is still pre-1.0 (teaching
+prototype), consistent with the open gaps below.
+
+**Re-run everything here:** `make test-adabasic` (108 OUnit cases at HEAD).
 
 ---
 
@@ -130,6 +143,39 @@ when pluc is absent (PasCard `pluc_on_path` honesty convention).
 CLI: `adabasic cost FILE.abas` prints `cost: cpu=N mem=N (residual|host-fold)`,
 exit 0 on a measured cost, 1 on compile error or missing pluc.
 
+### W12 / ABAS-3 — FOR EACH RESIDUAL surface alias + bounded-loops bar
+
+The residual bounded FOR is reachable from {e two} surface forms, both routing
+to the same `Residual_for` node (the on-chain list walk over the inclusive
+range). The alias is purely syntactic — the emitted UPLC is byte-identical to
+the canonical `FOR RESIDUAL` form.
+
+- `FOR RESIDUAL i = lo TO hi >= N` (canonical, W10)
+- `FOR EACH RESIDUAL i = lo TO hi >= N` (ABAS-3 W12 alias)
+
+- `test_w12_for_each_residual_alias` — the alias parses to a `Residual_for`
+  node, emits a UPLC carrying the list builtins, reaches Eval_reference unit
+  on `1..3 >= 6`, and emits **byte-identical UPLC** to the canonical form; the
+  reject path (`>= 100`) ⇒ Failure parity.
+- `test_w12_for_each_residual_negatives` — six malformed `FOR EACH RESIDUAL`
+  inputs each fail with a non-empty located message.
+
+**Bounded-loops evidence (ABAS-3):** AdaBasic has two bounded-loop surfaces,
+both with a hard bound, documented as the ABAS-3 "bounded loops" bar:
+
+- Host-fold bounded FOR: `FOR [EACH] i = lo TO hi UP TO n … NEXT` —
+  `For_each` node; `up_to` is a hard bound; exceed ⇒ `ABAS-BOUND`. The range
+  sum is folded at compile time. (See W10/W11 inventory + `for_each_*` IR
+  fixtures.)
+- Residual bounded FOR: `FOR [EACH] RESIDUAL i = lo TO hi >= N` —
+  `Residual_for` node; range length must be ≤ `Residual.max_n` (8), else
+  `ABAS-RESIDUAL-BOUND`; the sum is decided at UPLC runtime by the on-chain
+  list walk (`REQUIRE SUM [...] >= N` is the list-literal twin).
+
+Both are **bounded** (hard `UP TO N` / `max_n` caps); neither lowers an
+unbounded fold. This is honest bounded-loop evidence, not the dossier's real
+`Tx.Outputs` FOR EACH (still open — see open gaps).
+
 ---
 
 ## Stable host message contracts (cross-referenced by tests)
@@ -210,9 +256,31 @@ Each bullet names a real registered OUnit test id and what it proves.
     non-empty `source_map_v3`, observationally evaluated.
 12. **`test_abas4_purpose_minting` + `test_abas4_multi_purpose_source_map`** —
     all six Plutus V3 purposes (IR fixture + surface `PURPOSE` parse).
-13. **`test_surface_error_corpus`** — ≥25 (currently ~50) distinct bad sources
+13. **`test_surface_error_corpus`** — ≥25 (currently ~56) distinct bad sources
     each fail with a non-empty **located** message.
 14. **`test_abas0_pretty_roundtrip_for_function_purpose`** — one program with
     PURPOSE + FUNCTION + FOR pretty-prints and round-trips.
 15. **`test_abas1_explain_for_and_function`** — `Basic_ir.explain` lists
     FUNCTION, emits CALL/FOR lines.
+16. **`test_w12_for_each_residual_alias`** (W12) — `FOR EACH RESIDUAL` surface
+    alias parses to the same `Residual_for` node, emits byte-identical UPLC to
+    the canonical `FOR RESIDUAL` form, accept/reject parity.
+17. **`test_w12_for_each_residual_negatives`** (W12) — six malformed `FOR EACH
+    RESIDUAL` inputs each fail with a non-empty located message.
+
+---
+
+## ABAS WP bar map (W12 evidence snapshot)
+
+Which ABAS work-package bars are met by the corpus (named tests), and the
+honest residual that keeps each from full dossier `done`. A WP is **partial**
+unless every residual it names is closed; "meets the evidence bar" means the
+named evidence exists, not that the WP is full DoD.
+
+| WP | Bar (full done means) | Evidence (test ids) | Residual (why not full `done`) |
+|----|-----------------------|---------------------|--------------------------------|
+| **ABAS-0** | Full keyword surface + formatter + located errors | `test_surface_error_corpus` (~56 located cases), `test_abas0_pretty_roundtrip_for_function_purpose`, `test_surface_pretty`, `test_surface_evaluate_pretty` | Not a full COBOL/BASIC keyword surface (teaching dialect); empty source-map location tables |
+| **ABAS-1** | Nominal typing, no implicits, BasicCore, explain from IR | `test_abas1_explain_for_and_function`, `test_m3_explain_control_flow`, `test_m3_coerce_reject`, `test_basic_types_*` | No nominal typing beyond INT/BOOL/ENUM host kinds; explain is host-fold teaching, not a typed IR |
+| **ABAS-3** | Choices, functions, bounded loops | `test_abas3_for_*`, `test_abas3_nested_for_*`, `test_abas3_surface_function_eval`, `test_w7_*_residual_sum_*`, `test_w10_*_residual_for_*`, `test_w12_for_each_residual_alias` | No real `Tx.Outputs` FOR EACH; bounded loops are host-fold / residual stand-in, not on-chain outputs walk |
+| **ABAS-4** | Purposes + tooling (CLI/diagnostics) | `test_abas4_purpose_minting`, `test_abas4_multi_purpose_source_map`, `adabasic` CLI (version/compile/eval/cost/check/parse) | No LSP, no blueprint emit, no full cost report (pluc teaching path only) |
+| **ABAS-5** | Audit preview pack | this file + `AUDIT-PREVIEW.md` + freeze string `adabasic version` | External review not done; not goal-complete (see open gaps) |

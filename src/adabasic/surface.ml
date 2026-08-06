@@ -479,16 +479,22 @@ let parse_for_head line :
   | _ ->
       Error "expected: FOR [EACH] i = lo TO hi UP TO n"
 
-(** Is [line] a residual-FOR opener ([FOR RESIDUAL i = lo TO hi >= N])?
+(** Is [line] a residual-FOR opener?
 
-    Defined before [is_for_opener] because that guard excludes this form.
+    Two accepted surface forms, both routed to a top-level [Residual_for] node
+    (the residual list walk):
+    - [FOR RESIDUAL i = lo TO hi >= N]
+    - [FOR EACH RESIDUAL i = lo TO hi >= N]  (ABAS-3 W12 alias)
+
+    Defined before [is_for_opener] because that guard excludes these forms.
     Distinguished from a plain host-fold [FOR i = … UP TO n … NEXT] so the
-    [build] loop can route it to a top-level [Residual_for] node (the residual
-    list walk) instead of the depth-aware FOR/NEXT path. The [FOR RESIDUAL]
-    prefix is unambiguous and never matches the regular FOR grammar. *)
+    [build] loop can route it to a top-level [Residual_for] node instead of the
+    depth-aware FOR/NEXT path. The [FOR RESIDUAL] / [FOR EACH RESIDUAL] prefix
+    is unambiguous and never matches the regular FOR grammar. *)
 let is_residual_for_opener (line : string) : bool =
   let ul = String.uppercase_ascii (trim line) in
   String.starts_with ~prefix:"FOR RESIDUAL " ul
+  || String.starts_with ~prefix:"FOR EACH RESIDUAL " ul
 
 (** Is [line] a FOR loop opener ([FOR …] or [FOR EACH …])?
 
@@ -508,7 +514,8 @@ let is_residual_sum_require (line : string) : bool =
   let ul = String.uppercase_ascii line in
   String.starts_with ~prefix:"REQUIRE SUM " ul
 
-(** Parse [FOR RESIDUAL i = lo TO hi >= N] into a [Residual_for] body-wrapping
+(** Parse [FOR RESIDUAL i = lo TO hi >= N] (or the ABAS-3 W12 alias
+    [FOR EACH RESIDUAL i = lo TO hi >= N]) into a [Residual_for] body-wrapping
     builder.
 
     Builds a [Basic_ir.Residual_for] node whose range is the inclusive
@@ -534,18 +541,21 @@ let parse_residual_for line : ((stmt -> stmt), string) result =
       match parse_int threshold_tok with
       | Error _ ->
           Error
-            (Printf.sprintf
-               "FOR RESIDUAL i = lo TO hi >= N: threshold %S is not an int"
-               threshold_tok)
+          (Printf.sprintf
+             "FOR RESIDUAL i = lo TO hi >= N: threshold %S is not an int"
+             threshold_tok)
       | Ok threshold -> (
-          (* The head before [>=] is [FOR; RESIDUAL; var; =; lo; TO; hi]. *)
+          (* The head before [>=] is either
+             [FOR; RESIDUAL; var; =; lo; TO; hi] or the alias
+             [FOR; EACH; RESIDUAL; var; =; lo; TO; hi]. *)
           let rec take_before_ge acc = function
             | [] -> List.rev acc
             | t :: _ when String.equal t ">=" -> List.rev acc
             | t :: rest -> take_before_ge (t :: acc) rest
           in
           match take_before_ge [] toks with
-          | [ "FOR"; "RESIDUAL"; var; "="; lo; "TO"; hi ] -> (
+          | [ "FOR"; "RESIDUAL"; var; "="; lo; "TO"; hi ]
+          | [ "FOR"; "EACH"; "RESIDUAL"; var; "="; lo; "TO"; hi ] -> (
               match (parse_int lo, parse_int hi) with
               | Ok l, Ok h ->
                   Ok
@@ -562,8 +572,8 @@ let parse_residual_for line : ((stmt -> stmt), string) result =
               | Error m, _ | _, Error m -> Error m)
           | _ ->
               Error
-                "expected: FOR RESIDUAL i = lo TO hi >= N (need >= and int \
-                 range)"))
+                "expected: FOR [EACH] RESIDUAL i = lo TO hi >= N (need >= and \
+                 int range)"))
   | [] -> Error "FOR RESIDUAL i = lo TO hi >= N: missing threshold"
 
 (** Parse a list literal body between [ and ]: [1, 2, 3] → [1;2;3].
