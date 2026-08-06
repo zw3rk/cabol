@@ -1,20 +1,41 @@
-# CardaLog — Audit Freeze (CLOG-7, W12)
+# CardaLog — Audit Freeze (CLOG-7, W13)
 
 This is the **freeze manifest** for the CardaLog relational frontend. It
 exists to be an honest, greppable index of what is actually shipped under
-`src/cardalog` + `test/cardalog` at the W12 freeze, with the residual
+`src/cardalog` + `test/cardalog` at the W13 freeze, with the residual
 accept/reject paths named by their OUnit case labels and the open work
 called out plainly. It is a manifest, not a finished external audit report
 (the preview narrative lives in `AUDIT-PREVIEW.md`).
 
 **Lane:** cardalog · ACL `src/cardalog` `test/cardalog` · `make test-cardalog`
-· **W12 baseline:** 95 cases, all green.
+· **W13 baseline:** 100 cases, all green.
 
 **Freeze version:** `cardalog 0.0.0` (the `language_version` embedded by
 every compiled residual — see `language_version = "0.0.0"` in
 `Relcore.compile_*`). This is the version string an external reviewer should
 quote against the artifact. It is `0.0.0` because CardaLog is a prototype,
 not a product release; bumping it is gated on closing the §4 open items.
+
+## 0. W13 CLOG WP full-bar honesty table
+
+Each CLOG-0…7 dossier work-package against the §25 / §3.3 "full bar", rated
+`full` (meets the bar at W13) or `partial` (honest gap). Evidence is one
+sentence (a shipped test or API); the open items live in §4 and §6.
+
+| WP | Bar (dossier) | Status | Evidence (one sentence) |
+|----|---------------|--------|-------------------------|
+| **CLOG-0** | Typed facts, non-recursive rules, host interpreter, explain tree | **full** | `Relcore.explain_goal` emits a finite explain tree with `decision ACCEPT`/`REJECT` + a witness line on BOTH branches, asserted by `"CLOG-0 explain_goal host tree (ACCEPT + REJECT)"` and the W13 `"CLOG-4 explain_goal witness branches"` (the witness line on each branch). |
+| **CLOG-1** | Modes + det/semidet (duplicate-derivation diagnostics if present) | **full** | `check_mode` enforces range-restriction + safe negation (`CLOG-E1004/1005`) and `check_determinism` rejects SemiDet-multi (`CLOG-E1208`) and Det-≠-1 (`CLOG-E1209`), asserted by `"CLOG-1 check_determinism"` + `"relcore mode check"`. |
+| **CLOG-2** | RelCore → CPS; vault/policy UPLC; no unbounded Prolog | **full** | `compile_recovery_vault` + `compile_signer_role` lower finite joins to CPS → UPLC and accept/reject are verified observationally with `Eval_reference` (`"CLOG-2 recovery-vault policy compile+explain"`, `"CLOG-2 signer-role policy compile + Eval_reference"`); `saturate` raises on non-convergence (no unbounded search). |
+| **CLOG-3** | Aggregates and bags (host + residual evidence) | **full** | host `count_atoms`/`sum_int_column` + bag `assert_bag_fact`/`count_bag_atoms`/`distinct_of` + W6/W7 **residual on-chain folds** that decide accept/reject by the runtime fold outcome (`"W6 residual sum-threshold (accept + reject) on-chain fold"`, `"CLOG-3 residual bag-multiplicity vs SET dedup"`); W13 adds the optional host `all_holds`/`any_holds` quantifier + `compile_quantifier`. |
+| **CLOG-4** | Stratified negation + witnesses (host NAF + residual NAF stand-in) | **partial** | host stratified NAF (`rule_safe`/`rule_eligible`, `not_holds`, trivial stratification) + the W9 residual NAF stand-in (`compile_residual_naf_stand_in`, `nullList` forbid check) + the W13 explain witness branches are full; **partial** because there is **no multi-stratum on-chain engine** — a full Datalog NAF surface (`X >= 10`, negation-as-syntax, multi-stratum scheduler) is out of scope (§4). |
+| **CLOG-5** | Bounded recursion / closure (host bound + residual decision) | **full** | `bounded_reachability`/`bounded_closure` BFS over a finite edge relation with an honest `Converged`/`HitBound` status (cycle-no-hang), and `compile_delegation_reach` lowers the bounded decision to a plain residual; a too-tight bound rejects via `"CLOG-5 delegation-reach policy compile + Eval_reference"` (depth-1 too tight). |
+| **CLOG-6** | Planner / EXPLAIN tooling surface | **partial** | `Relcore.explain_plan` emits a deterministic multi-line planner string and `Surface.explain` answers an `EXPLAIN <pred>.` directive host-side (`"CLOG-6 explain_plan planner string"`, `"W11 surface EXPLAIN tree"`); **partial** because this is a programmatic + host-text tooling surface, **not a shipped CLI or LSP** integration — a real planner/LSP driver is future work (§4). |
+| **CLOG-7** | Audit preview + AUDIT-FREEZE manifest | **partial** | this file (`AUDIT-FREEZE.md`) + `AUDIT-PREVIEW.md` are the self-authored freeze manifest and preview; **partial** because **external review is not done** — every box in the §6 external-review checklist is empty, and `pluc` cost/cardinality is deferred. |
+
+Net: CLOG-0/1/2/3/5 meet the full bar; CLOG-4/6/7 are honestly partial
+(multi-stratum engine / CLI-LSP / external sign-off respectively). No W13
+work claims a programme goal complete.
 
 ## 1. The model in one paragraph
 
@@ -112,6 +133,34 @@ the W6 fold. NAF-surface anchors (`FORBID`) and rule-surface anchors
 - `"W8 surface residual SET dedup reaches fold"`
 - `"W8 surface compile parse error raises Invalid_argument"`
 
+### 2.6 W13 additions — CLOG-4 witness branches + CLOG-3 all/any quantifier
+
+Two targeted slices advancing the CLOG-0…7 dossier bars without changing
+any frozen residual path (W6/W7/W9/W10 stay untouched):
+
+- **CLOG-4 explain witness branches.** A dedicated OUnit asserting BOTH
+  branches of the host `explain_goal` tree for the `safe`/1 and `eligible`/1
+  stratified-NAF rules: ACCEPT carries `decision ACCEPT` + a `witness
+  witness:safe(alice)` line; REJECT carries `decision REJECT` + a `witness
+  witness:missing:safe(bob)` line. The existing NAF residual tests asserted
+  only the ACCEPT decision line; this names the witness line on both branches
+  in the one place both appear together. Not a multi-stratum on-chain engine.
+- **CLOG-3 host all/any quantifier.** `all_holds` / `any_holds` reduce a
+  finite boolean-flag relation to a single bool (dossier §8.3 all/any);
+  `compile_quantifier` lowers an `` `All `` / `` `Any `` verdict to a plain
+  accept/reject residual via `compile_decision` (host-decided boolean; the
+  on-chain aggregate story stays the W6/W7 fold). Closed-world (all vacuously
+  true on empty, any vacuously false), fails loud on a non-`TBool` /
+  out-of-range column.
+
+Anchors (grep verbatim):
+
+- `"CLOG-4 explain_goal witness branches (ACCEPT witness / REJECT missing)"`
+- `"CLOG-3 all_holds (universal over finite relation)"`
+- `"CLOG-3 any_holds (existential over finite relation)"`
+- `"CLOG-3 all/any fail loud (non-TBool + out-of-range)"`
+- `"CLOG-3 quantifier policy (any accept / all reject) via Eval_reference"`
+
 ## 3. CLOG-6 planner surface (W11) — EXPLAIN
 
 `Surface.explain` answers an `EXPLAIN <pred>.` directive HOST-SIDE: it
@@ -134,16 +183,24 @@ deterministic multi-line plan over a rule set (`mode=ok` / `mode=err:CLOG-EXXXX`
 
 ## 4. Open items — NOT in this freeze
 
-These are deliberately out of scope at W12 and are the honest boundary of
-what the residual tests cover:
+These are deliberately out of scope at W13 and are the honest boundary of
+what the residual tests cover (they are why CLOG-4/6/7 are `partial` in §0):
 
-- **No multi-stratum on-chain engine.** There is no UPLC relational
-  interpreter, no recursion, no choicepoints, no `PERFORM VARYING`-style
-  on-chain loop. The W10 RULE is resolved host-side; the residual is a plain
-  W6 fold over the derived head column. Verified by
+- **No multi-stratum on-chain engine (CLOG-4 partial).** There is no UPLC
+  relational interpreter, no recursion, no choicepoints, no `PERFORM
+  VARYING`-style on-chain loop. The W10 RULE is resolved host-side; the
+  residual is a plain W6 fold over the derived head column. The W9 NAF
+  stand-in residualises negation as an allow-sum fold AND a forbid-bag
+  `nullList` check — not a stratified-negation scheduler. Verified by
   `"W10 surface RULE AUDIT-honesty (no multi-stratum engine)"` (the residual
   lacks `saturate` / `derive_rule` markers and carries only the scalar fold
   builtins). A real on-chain relational engine remains future work.
+- **No shipped CLI / LSP for the planner (CLOG-6 partial).** `explain_plan`
+  and `Surface.explain` are a programmatic + host-text tooling surface; no
+  `cardalog` CLI driver or LSP server is wired in W13.
+- **No external audit sign-off (CLOG-7 partial).** This file is a
+  self-authored manifest; the §6 checklist records, not closes, the review
+  gap. `pluc` cost/cardinality is deferred (see `lode/STATE.md`).
 - **Residual fold bound (W6/W7/W9/W10).** `compile_residual_sum_threshold`,
   `compile_residual_conservation`, `compile_residual_join_obligation`, and
   `compile_residual_naf_stand_in` unroll each list-walk/build for
@@ -161,7 +218,7 @@ what the residual tests cover:
 ## 5. Verify
 
 ```
-make test-cardalog      # 95 cases, all green at W12
+make test-cardalog      # 100 cases, all green at W13
 ```
 
 See `AUDIT-PREVIEW.md` for the narrative preview (§3.1–§3.5 residual paths,
@@ -172,7 +229,7 @@ See `AUDIT-PREVIEW.md` for the narrative preview (§3.1–§3.5 residual paths,
 This freeze is a **self-authored manifest**, not an external sign-off. The
 following checklist records what an independent Datalog/Mercury + Cardano
 reviewer must still do before this prototype can be called audited. **Every
-box is empty at W12** — recording the gap, not closing it.
+box is empty at W13** — recording the gap, not closing it.
 
 - [ ] **Semantics spec.** A written operational semantics for the finite
       RelCore join / `saturate` / closed-world NAF, reviewed against a

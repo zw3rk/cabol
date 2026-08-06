@@ -1039,6 +1039,115 @@ let test_aggregate_count_threshold_policy _ =
   assert_bool "agg count reject no compiler Error"
     (not (Diagnostic.has_error out_bad.diagnostics))
 
+(** CLOG-3 host all/any quantifiers over a finite boolean-flag relation. *)
+
+(** all_holds: true iff every atom's flag column is [TBool true]; vacuous on
+    empty; fails loud on a non-bool/out-of-range column. *)
+let test_relcore_all_holds _ =
+  let base = Relcore.fixture_gates () in
+  (* gate(a,true), gate(b,false), gate(c,true): not all true (b is false). *)
+  assert_bool "all_holds gate/1 is false (b is false)"
+    (not (Relcore.all_holds base ~pred:"gate" ~col:1));
+  (* An all-true relation vacuously/actually all-holds. *)
+  let all_true =
+    Relcore.empty_base
+    |> fun b -> Relcore.assert_fact b { Relcore.pred = "ok"; args = [ Relcore.TStr "a"; Relcore.TBool true ] }
+    |> fun b -> Relcore.assert_fact b { Relcore.pred = "ok"; args = [ Relcore.TStr "b"; Relcore.TBool true ] }
+  in
+  assert_bool "all_holds ok/1 is true" (Relcore.all_holds all_true ~pred:"ok" ~col:1);
+  (* Closed-world: empty relation → vacuously all true. *)
+  assert_bool "all_holds empty is vacuously true"
+    (Relcore.all_holds Relcore.empty_base ~pred:"nope" ~col:0)
+
+(** any_holds: true iff some atom's flag column is [TBool true]; false on
+    empty; fails loud on a non-bool/out-of-range column. *)
+let test_relcore_any_holds _ =
+  let base = Relcore.fixture_gates () in
+  (* Some true (a, c) → any true. *)
+  assert_bool "any_holds gate/1 is true (a,c true)"
+    (Relcore.any_holds base ~pred:"gate" ~col:1);
+  (* An all-false relation → any false. *)
+  let all_false =
+    Relcore.empty_base
+    |> fun b -> Relcore.assert_fact b { Relcore.pred = "no"; args = [ Relcore.TStr "a"; Relcore.TBool false ] }
+    |> fun b -> Relcore.assert_fact b { Relcore.pred = "no"; args = [ Relcore.TStr "b"; Relcore.TBool false ] }
+  in
+  assert_bool "any_holds no/1 is false" (not (Relcore.any_holds all_false ~pred:"no" ~col:1));
+  (* Closed-world: empty relation → any false. *)
+  assert_bool "any_holds empty is false"
+    (not (Relcore.any_holds Relcore.empty_base ~pred:"nope" ~col:0))
+
+(** all/any fail loud on a non-[TBool] flag column or out-of-range col. *)
+let test_relcore_all_any_fail_loud _ =
+  let bad =
+    Relcore.empty_base
+    |> fun b -> Relcore.assert_fact b { Relcore.pred = "m"; args = [ Relcore.TStr "x"; Relcore.TInt 5 ] }
+  in
+  (* col 1 is TInt, not TBool → both must raise. *)
+  (try
+     ignore (Relcore.all_holds bad ~pred:"m" ~col:1);
+     assert_failure "all_holds should fail loud on non-TBool column"
+   with Invalid_argument _ -> ());
+  (try
+     ignore (Relcore.any_holds bad ~pred:"m" ~col:1);
+     assert_failure "any_holds should fail loud on non-TBool column"
+   with Invalid_argument _ -> ());
+  (* Out-of-range column → both raise. *)
+  (try
+     ignore (Relcore.all_holds bad ~pred:"m" ~col:9);
+     assert_failure "all_holds should fail loud on out-of-range col"
+   with Invalid_argument _ -> ());
+  (try
+     ignore (Relcore.any_holds bad ~pred:"m" ~col:9);
+     assert_failure "any_holds should fail loud on out-of-range col"
+   with Invalid_argument _ -> ())
+
+(** CLOG-3 quantifier policy: host all/any → plain accept/reject residual.
+    Accept: any(gate/1) true → unit; Reject: all(gate/1) false → Failure +
+    error term. Verified via Eval_reference (host-decided boolean residual). *)
+let test_quantifier_policy _ =
+  let base = Relcore.fixture_gates () in
+  (* Accept: any_holds gate/1 is true → unit. *)
+  let out_ok =
+    Relcore.compile_quantifier ~name:"CardaLog-quant-any-ok" base ~kind:`Any
+      ~pred:"gate" ~col:1 ()
+  in
+  (match out_ok.artifacts with
+   | None ->
+    let diags =
+      String.concat "; " (List.map Diagnostic.to_string out_ok.diagnostics)
+    in
+    assert_failure ("quant any ok artifacts: " ^ diags)
+   | Some a ->
+    assert_bool "quant any ok uplc" (String.length a.uplc_text > 0);
+    assert_bool "quant any ok: accept UPLC has no error term"
+      (not (contains_substr (String.lowercase_ascii a.uplc_text) "error"));
+    let ev = Eval_reference.evaluate_validator a in
+    assert_bool
+      (Printf.sprintf "quant any ok Eval_reference unit; got %s"
+         (Eval_reference.string_of_outcome ev))
+      (Eval_reference.is_unit_success ev));
+  assert_bool "quant any ok no Error"
+    (not (Diagnostic.has_error out_ok.diagnostics));
+  (* Reject: all_holds gate/1 is false (b is false) → Failure + error term. *)
+  let out_bad =
+    Relcore.compile_quantifier ~name:"CardaLog-quant-all-bad" base ~kind:`All
+      ~pred:"gate" ~col:1 ()
+  in
+  (match out_bad.artifacts with
+   | None -> assert_failure "quant all bad still produces UPLC error term"
+   | Some a ->
+    assert_bool "quant all bad uplc" (String.length a.uplc_text > 0);
+    assert_bool "quant all bad uplc carries an error term"
+      (contains_substr (String.lowercase_ascii a.uplc_text) "error");
+    let ev = Eval_reference.evaluate_validator a in
+    assert_bool
+      (Printf.sprintf "quant all bad Eval_reference Failure; got %s"
+         (Eval_reference.string_of_outcome ev))
+      (Eval_reference.is_failure ev));
+  assert_bool "quant all bad no compiler Error"
+    (not (Diagnostic.has_error out_bad.diagnostics))
+
 (** W6 — residual sum-threshold: the accept/reject OUTCOME is decided by
     residual UPLC that folds a [List Data] of [IData] amounts and runs
     [PLte], not by a host boolean. Uses the existing payments fixture
@@ -1997,6 +2106,69 @@ let test_naf_eligible_policy _ =
   in
   assert_bool "eligible explain ACCEPT"
     (List.exists (fun l -> String.equal l "decision ACCEPT") lines)
+
+(** CLOG-4 (W13) — dedicated explain_goal witness assertion on NAF rules.
+
+    The [safe/1] and [eligible/1] stratified-NAF policies each lower a host
+    decision to a plain accept/reject residual. The WO (CLOG-4) requires a
+    dedicated OUnit that asserts BOTH branches of the host explain tree, not
+    only the ACCEPT decision line the residual tests already cover:
+
+      - ACCEPT path: [decision ACCEPT] and a [witness witness:…] line for the
+        derived atom;
+      - REJECT path: [decision REJECT] and a [witness witness:missing:…] (or
+        equivalent missing form) line.
+
+    The host explain tree is the only place both branches are named together
+    with their witness labels; the residual tests assert the ACCEPT decision
+    alone. This closes that gap. *)
+let test_naf_explain_witness_branches _ =
+  (* safe(Who) :- person(Who), not blocked(Who).
+     alice is a person and not blocked → safe(alice) ACCEPT;
+     bob is a person and blocked → safe(bob) REJECT. *)
+  let base = Relcore.fixture_safe_people () in
+  (* ACCEPT branch: safe(alice) derived (person(alice), not blocked(alice)). *)
+  let lines_ok =
+    Relcore.explain_goal base [ Relcore.rule_safe ] ~pred:"safe"
+      ~args:[ Relcore.TStr "alice" ]
+  in
+  assert_bool "safe accept: decision ACCEPT"
+    (List.exists (fun l -> String.equal l "decision ACCEPT") lines_ok);
+  assert_bool "safe accept: witness witness:safe(alice) line"
+    (List.exists
+       (fun l -> String.equal l "witness witness:safe(alice)") lines_ok);
+  (* REJECT branch: safe(bob) NOT derived (bob is blocked → NAF fails). *)
+  let lines_bad =
+    Relcore.explain_goal base [ Relcore.rule_safe ] ~pred:"safe"
+      ~args:[ Relcore.TStr "bob" ]
+  in
+  assert_bool "safe reject: decision REJECT"
+    (List.exists (fun l -> String.equal l "decision REJECT") lines_bad);
+  assert_bool "safe reject: witness witness:missing:safe(bob) line"
+    (List.exists
+       (fun l -> String.equal l "witness witness:missing:safe(bob)") lines_bad);
+  (* eligible(Who) :- member(Who), not banned(Who) — distinct fixture/predicates,
+     same two-branch shape, to prove the substrate generalizes. *)
+  let members = Relcore.fixture_members () in
+  let lines_ok2 =
+    Relcore.explain_goal members [ Relcore.rule_eligible ] ~pred:"eligible"
+      ~args:[ Relcore.TStr "alice" ]
+  in
+  assert_bool "eligible accept: decision ACCEPT"
+    (List.exists (fun l -> String.equal l "decision ACCEPT") lines_ok2);
+  assert_bool "eligible accept: witness witness:eligible(alice) line"
+    (List.exists
+       (fun l -> String.equal l "witness witness:eligible(alice)") lines_ok2);
+  let lines_bad2 =
+    Relcore.explain_goal members [ Relcore.rule_eligible ] ~pred:"eligible"
+      ~args:[ Relcore.TStr "bob" ]
+  in
+  assert_bool "eligible reject: decision REJECT"
+    (List.exists (fun l -> String.equal l "decision REJECT") lines_bad2);
+  assert_bool "eligible reject: witness witness:missing:eligible(bob) line"
+    (List.exists
+       (fun l -> String.equal l "witness witness:missing:eligible(bob)")
+       lines_bad2)
 
 (** CLOG-5 seed — bounded transitive closure on a finite delegation graph.
 
@@ -3228,6 +3400,14 @@ let suite =
          >:: test_relcore_bags;
          "CLOG-3 bag-count policy (accept + reject)"
          >:: test_obligation_bag_count_policy;
+         "CLOG-3 all_holds (universal over finite relation)"
+         >:: test_relcore_all_holds;
+         "CLOG-3 any_holds (existential over finite relation)"
+         >:: test_relcore_any_holds;
+         "CLOG-3 all/any fail loud (non-TBool + out-of-range)"
+         >:: test_relcore_all_any_fail_loud;
+         "CLOG-3 quantifier policy (any accept / all reject) via Eval_reference"
+         >:: test_quantifier_policy;
          (* W6 — residual bag/relation sum under BE-009 (list-walk fold) *)
          "W6 residual sum-threshold (accept + reject) on-chain fold"
          >:: test_residual_sum_threshold_policy;
@@ -3345,6 +3525,8 @@ let suite =
          >:: test_naf_safe_policy;
          "CLOG-4 eligible policy compile + Eval_reference (second NAF)"
          >:: test_naf_eligible_policy;
+         "CLOG-4 explain_goal witness branches (ACCEPT witness / REJECT missing)"
+         >:: test_naf_explain_witness_branches;
          (* CLOG-5 seed — bounded transitive closure on a finite graph *)
          "CLOG-5 bounded_reachability (depth + status)"
          >:: test_relcore_bounded_reachability;

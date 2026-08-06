@@ -842,6 +842,87 @@ let compile_obligation_bag_count_threshold ?config ~(name : string)
   in
   compile_decision ?config ~name ~holds ~reject_message ()
 
+(** {1 CLOG-3 — host all/any quantifiers over finite relations}
+
+    A small host quantifier over a finite relation: a boolean flag column
+    (argument index [col]) holds [TBool true]/[TBool false] per atom, and
+    [all_holds]/[any_holds] reduce the relation to a single boolean — the
+    dossier §8.3 aggregate-shape "all/any" over a typed relation.
+
+    Closed-world, finite, det: no search, no recursion. The on-chain residual
+    stays a plain accept/reject program (see [compile_quantifier]). Fails loud
+    on a non-[TBool] flag column or an out-of-range [col], matching
+    [sum_int_column]. *)
+
+(** [all_holds base ~pred ~col] iff EVERY atom of [pred] has [TBool true] at
+    [col]. Vacuously [true] on an empty relation (the closed-world reading:
+    nothing contradicts the universal). *)
+let all_holds (base : fact_base) ~(pred : pred) ~(col : int) : bool =
+  List.for_all
+    (fun (a : atom) ->
+      match List.nth_opt a.args col with
+      | None ->
+          invalid_arg
+            (Printf.sprintf
+               "CardaLog.RelCore.all_holds: pred %s col %d out of range (arity %d)"
+               pred col (List.length a.args))
+      | Some (TBool b) -> b
+      | Some other ->
+          invalid_arg
+            (Printf.sprintf
+               "CardaLog.RelCore.all_holds: pred %s col %d is not TBool (%s)"
+               pred col (term_to_string other)))
+    (pred_atoms base pred)
+
+(** [any_holds base ~pred ~col] iff SOME atom of [pred] has [TBool true] at
+    [col]. Vacuously [false] on an empty relation. Short-circuits. *)
+let any_holds (base : fact_base) ~(pred : pred) ~(col : int) : bool =
+  List.exists
+    (fun (a : atom) ->
+      match List.nth_opt a.args col with
+      | None ->
+          invalid_arg
+            (Printf.sprintf
+               "CardaLog.RelCore.any_holds: pred %s col %d out of range (arity %d)"
+               pred col (List.length a.args))
+      | Some (TBool b) -> b
+      | Some other ->
+          invalid_arg
+            (Printf.sprintf
+               "CardaLog.RelCore.any_holds: pred %s col %d is not TBool (%s)"
+               pred col (term_to_string other)))
+    (pred_atoms base pred)
+
+(** CLOG-3 all/any fixture — a finite relation of boolean flags:
+
+      gate(a, true), gate(b, false), gate(c, true)
+
+    [all_holds gate ~col:1] is [false] (b is false); [any_holds gate ~col:1]
+    is [true]. Used by the all/any host + policy tests. *)
+let fixture_gates () : fact_base =
+  empty_base
+  |> fun b -> assert_fact b { pred = "gate"; args = [ TStr "a"; TBool true ] }
+  |> fun b -> assert_fact b { pred = "gate"; args = [ TStr "b"; TBool false ] }
+  |> fun b -> assert_fact b { pred = "gate"; args = [ TStr "c"; TBool true ] }
+
+(** Host-evaluate an all/any quantifier to a boolean, then lower to a plain
+    accept/reject program via [compile_decision]. On-chain code does no
+    quantification; the host reduces the relation to a single [bool].
+
+    [kind = `All] → accept iff [all_holds]; [`Any] → accept iff [any_holds]. *)
+let compile_quantifier ?config ~(name : string) (base : fact_base)
+    ~(kind : [ `All | `Any ]) ~(pred : pred) ~(col : int) () :
+    Compile.compile_outcome =
+  let holds =
+    match kind with `All -> all_holds base ~pred ~col | `Any -> any_holds base ~pred ~col
+  in
+  let reject_message =
+    Printf.sprintf "quantifier %s %s/%d not satisfied"
+      (match kind with `All -> "all" | `Any -> "any")
+      pred col
+  in
+  compile_decision ?config ~name ~holds ~reject_message ()
+
 (** {1 W6 — residual bag/relation sum under BE-009}
 
     The CLOG-3 aggregate policies above lower a HOST-computed boolean to a
