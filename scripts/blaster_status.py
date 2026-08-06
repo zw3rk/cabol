@@ -410,6 +410,43 @@ def analyze_lift_source(raw: str) -> bool:
     return False
 
 
+def pin_success_companion_ok(bank_num: str, lift_raw: str) -> bool:
+    """If UniversalLift imports PinSpec/PinSpecModel, require companion with pin_success_to_model.
+
+    Anti-incomplete-lift: text-only UL that imports missing PinSpec would otherwise
+    count as universalLift without a tracked pin-Success lemma.
+    """
+    text = strip_lean_comments(lift_raw)
+    needs_pinspec = bool(
+        re.search(r"import\s+CabolBlaster\.PinSpec\b", text)
+        or re.search(r"\bpin_success_to_model\b", text)
+    )
+    needs_model = bool(re.search(r"import\s+CabolBlaster\.PinSpecModel\b", text))
+    if not needs_pinspec and not needs_model:
+        return True
+    d = deep_pin_dir(bank_num)
+    companions: list[Path] = []
+    if needs_pinspec:
+        companions.append(d / "PinSpec.lean")
+    if needs_model:
+        companions.append(d / "PinSpecModel.lean")
+    # bank-09 may only import PinSpecModel; bank-01..10 hybrid use PinSpec
+    found = False
+    for p in companions:
+        if not p.is_file():
+            continue
+        body = strip_lean_comments(p.read_text(encoding="utf-8"))
+        if re.search(r"theorem\s+\w*pin_success_to_model\b", body):
+            # must bind Success(pin) hyp — not model-leaf theater
+            if re.search(
+                r"hPin\s*:\s*isSuccessful",
+                body,
+            ) or re.search(r"isSuccessful\s*\([\s\S]{0,200}?DeepPinnedCtx", body):
+                found = True
+                break
+    return found
+
+
 def detect_universal_lift(bank_num: str) -> bool:
     """True only if a real theorem declares pinned→original universal lift.
 
@@ -420,6 +457,9 @@ def detect_universal_lift(bank_num: str) -> bool:
     - theorem body is not bare `sorry` / `admit`
     - residual not definitionally True or model-identity
     - pin hypothesis is bound without underscore discard and used in the body
+    - if lift imports PinSpec/PinSpecModel or calls pin_success_to_model, a
+      companion PinSpec*.lean with theorem pin_success_to_model must exist in
+      the same deep_pin tree (productized pin-Success measurement)
     """
     d = deep_pin_dir(bank_num)
     for name in ("Lift.lean", "Refinement.lean", "UniversalLift.lean"):
@@ -427,8 +467,11 @@ def detect_universal_lift(bank_num: str) -> bool:
         if not p.is_file():
             continue
         raw = p.read_text(encoding="utf-8")
-        if analyze_lift_source(raw):
-            return True
+        if not analyze_lift_source(raw):
+            continue
+        if not pin_success_companion_ok(bank_num, raw):
+            continue
+        return True
     return False
 
 
@@ -474,6 +517,10 @@ def classify_row(meta: dict) -> dict:
             "TheoremsDeep.lean",
             "Refinement.lean",
             "Lift.lean",
+            "UniversalLift.lean",
+            "PinSpec.lean",
+            "PinSpecModel.lean",
+            "PinSpecNeg.lean",
         ):
             p = d / n
             if p.is_file():
@@ -810,6 +857,24 @@ def self_test() -> int:
             ):
                 die(f"theatrical unused _hPin lift in bank-{num} {name}")
     print("ok: residual banks 01/04/05/07/08/09/10 have no theatrical lift patterns")
+
+    # Pin-Success companion: residual UniversalLift that imports PinSpec* must have
+    # tracked PinSpec*.lean with theorem pin_success_to_model (anti incomplete UL).
+    for num in ("01", "04", "05", "07", "08", "09", "10"):
+        ul = deep_pin_dir(num) / "UniversalLift.lean"
+        if not ul.is_file():
+            continue
+        raw = ul.read_text(encoding="utf-8")
+        if not analyze_lift_source(raw):
+            continue
+        if not pin_success_companion_ok(num, raw):
+            die(
+                f"incomplete lift bank-{num}: UniversalLift needs deep_pin "
+                f"PinSpec/PinSpecModel with pin_success_to_model"
+            )
+        if not detect_universal_lift(num):
+            die(f"detect_universal_lift false for bank-{num} with UL+PinSpec")
+    print("ok: residual UniversalLift has productized PinSpec pin_success_to_model")
 
     # Anti-fake-close: residual without lift cannot product-close
     reg = build_registry()

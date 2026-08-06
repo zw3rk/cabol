@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-08-06T06:35:26Z",
+  "generatedAt": "2026-08-06T06:45:39Z",
   "corpusSize": 24,
   "productClosedCount": 24,
   "fixtures": [
@@ -215,7 +215,7 @@
       "vacuousModel": false,
       "pureAcceptResidual": false,
       "procedureRejectCount": 6,
-      "pinHash": "5335b454c0e5ac547fc0d18c5873e18fc19576aa51f21bc92e09fc7039aaf0db",
+      "pinHash": "50cdc82cb9a5edf9aa68d56aad2792980225ddd1068f8cb774b8b08a419b8ab3",
       "wallClockSeconds": 210.0,
       "evidenceDigest": "b952fda5938a51a9c99914d3f8d397a3a18637b434cce9f4641e83f0a8105350",
       "openReasons": []
@@ -269,7 +269,7 @@
       "vacuousModel": false,
       "pureAcceptResidual": false,
       "procedureRejectCount": 5,
-      "pinHash": "e2fb5309d7435f6375ff1303ef0985a85afa69f6d1337d87513e98db6349a571",
+      "pinHash": "6b0f8d5ff0c050e80045528c3ec70cb4997b50bb93efc11265dcca5a07a89114",
       "wallClockSeconds": 240.0,
       "evidenceDigest": "19582c4b535f8054e46ff071f915972a69771bbfaafae8493734802c4e8aa54b",
       "openReasons": []
@@ -287,7 +287,7 @@
       "vacuousModel": false,
       "pureAcceptResidual": false,
       "procedureRejectCount": 5,
-      "pinHash": "a2c2843dbc0abd0de28d862f7e2bf0693cfe029ee0e80a884625bb4c72a79249",
+      "pinHash": "b0ec3101ac9b97bd78ed7eb468d61a3c07b88d8667375d306c0f368fa6d95e07",
       "wallClockSeconds": 120.0,
       "evidenceDigest": "3e2e32fb0e53e5d34c3a2a112a01c9c326429aa912bb206d50db22752021e4db",
       "openReasons": []
@@ -323,7 +323,7 @@
       "vacuousModel": false,
       "pureAcceptResidual": false,
       "procedureRejectCount": 6,
-      "pinHash": "a6ed9a13a276e747d36264df476d62a2277d0a71956a44a14148b59917157d8a",
+      "pinHash": "4e054dc194e9a28d79725c709b1bd4f9351d5c4f696fae3e63f7ed345baf0103",
       "wallClockSeconds": 200.0,
       "evidenceDigest": "a845635c978b56e60b3a20343fabdcdaa2c9afd3af696902d81a81bcd0eaa794",
       "openReasons": []
@@ -341,7 +341,7 @@
       "vacuousModel": false,
       "pureAcceptResidual": false,
       "procedureRejectCount": 6,
-      "pinHash": "a9e64be765adef26879cf2b4c055697a70085d7a97205916f8d91f1fbf657199",
+      "pinHash": "6d53147329ee99c2730d6049f3700003ddff52b4c27f8e6fb5e153f338001ce6",
       "wallClockSeconds": 300.0,
       "evidenceDigest": "6e0fa11b8406af122d5c67e660ac6d5ca13ac8ab7805c61da192b50775553e77",
       "openReasons": []
@@ -359,7 +359,7 @@
       "vacuousModel": false,
       "pureAcceptResidual": false,
       "procedureRejectCount": 10,
-      "pinHash": "279de2fac89229498112ea5c13b942b2faf5bbd6981ff9489fcbcc6008a3b603",
+      "pinHash": "c4fb1537b71580a9e7dbdc09c199d1a7cb830179a586e25d0cc901b3bad639c4",
       "wallClockSeconds": 797.0,
       "evidenceDigest": "5c9f9ab490f5b527b931dbfde4c6f358da72a522ba825c320d189cb0055ea968",
       "openReasons": []
@@ -377,7 +377,7 @@
       "vacuousModel": false,
       "pureAcceptResidual": false,
       "procedureRejectCount": 5,
-      "pinHash": "256d0c87b10bfb3445400b03f2c051d267ebe326e110f771a6781c83845725fe",
+      "pinHash": "5c616a46bcfd6eb5a0eece466887d5393d6c366cbe8ddaacb6545ed4ca758cea",
       "wallClockSeconds": 150.0,
       "evidenceDigest": "f727f9c661d2b5f3c64888f2aa92a2812cd9d4ba766d0f3e594261369a340d21",
       "openReasons": []

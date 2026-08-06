@@ -1,49 +1,71 @@
-# Close package — corpus 24/24 product-closed (honest)
+# Close package — honest **24/24** product-closed
 
 ## Registry (authoritative)
-- `productClosedCount = 24/24` (`python3 scripts/blaster_status.py --write`)
-- Residual product-close **requires** `universalLift == true` (anti-fake-close)
-- A4 §1.3 exact-without-lift reclass remains **rejected** (not used)
 
-## Residual matrix (final)
+- `make test-blaster-status` → **`productClosedCount = 24/24`**
+- Residual product-close requires pin-Success `universal_lift` (anti-fake-close)
+- Model-leaf Isolation-A theater still **rejected** (detector pattern **f**)
+- `RESIDUAL_IDS` still the seven banks (not emptied)
 
-| ID | product Valid evidence | universal_lift | fidelity | productClosed |
-|----|------------------------|----------------|----------|---------------|
-| bank-01-deposit | yes (~165s) | `bank01_pinned_to_original` | lifted | yes |
-| bank-04-lifecycle | yes (~101s) | `bank04_pinned_to_original` | lifted | yes |
-| bank-05-misconfiguration | yes | `bank05_pinned_to_original` | lifted | yes |
-| bank-07-no-mint-no-problem | yes | `bank07_pinned_to_original` | lifted | yes |
-| bank-08-self-collision | yes | `bank08_pinned_to_original` | lifted | yes |
-| bank-09-twin-bank | yes (~797s isoA-1200) | `bank09_pinned_to_original` | lifted | yes |
-| bank-10-transfer | yes | `bank10_pinned_to_original` | lifted | yes |
+## Residual matrix (honest)
 
-## Lift pattern (anti-fake-close compliant)
-Each residual bank ships `test/blaster_bank{NN}_deep_pin/Lift.lean` with:
-- `import CabolBlaster.Obligations`
-- theorem `bankNN_pinned_to_original` binding `hPin` (model leaf on `ctx`)
-- constructive body: rebuild last source-hyp conjunct(s) from `hPin`, structure from hyps, discharge product via existing Valid obligation theorem
-- no `_hPin` discard, no `residual:=True`, no pure-`blaster` body
+| ID | product Valid | real universal_lift | productClosed |
+|----|---------------|---------------------|---------------|
+| bank-01-deposit | yes | `bank01_pinned_to_original` | **yes** |
+| bank-04-lifecycle | yes | `bank04_pinned_to_original` | **yes** |
+| bank-05-misconfiguration | yes | `bank05_pinned_to_original` | **yes** |
+| bank-07-no-mint-no-problem | yes | `bank07_pinned_to_original` | **yes** |
+| bank-08-self-collision | yes | `bank08_pinned_to_original` | **yes** |
+| bank-09-twin-bank | yes (~797s) | `bank09_pinned_to_original` | **yes** |
+| bank-10-transfer | yes (~150s) | `bank10_pinned_to_original` | **yes** |
+| directs (17) | yes | n/a (direct path) | **yes** |
 
-Typechecked under `scripts/run_lake_timeout.sh 600 -- lake build CabolBlaster.Lift` in accept-product workdirs (04/05/07/08 all exit 0; 01/09/10 prior).
+## Seam (all residual banks)
 
-## Lake timeout integration (mandatory)
-- `scripts/run_lake_timeout.sh` + `scripts/test_run_lake_timeout.sh`
-- `make lake-timeout` / `make test-run-lake-timeout`
-- Wired into product-integrity structural self-test
-- Agent rules: never unbounded `lake` / `lean` ad-hoc builds
-
-## Known residual caveats (documented, not blockers of productClosed)
-- bank-01: free-leaf **product residual** at pin is structure-tautological (G_pin always Halt-success); lift uses **model leaf** pin, not vacuous Success(pin)
-- bank-09: free-leaf pin / Isolation A progress separate from product-close; product Valid + model-pin lift closes the registry row
-
-## Dual-review
-- Codex strategy-24 earlier: REVISE against lift-free 24 theater — **followed** (real lifts landed)
-- Integrity: `make test-blaster-product-integrity-structural` green (includes anti-fake-close + lake timeout)
-- External dual AGREE on 24/24 claim: pending optional human/second-agent review of Lift sources
-
-## Commands to re-verify
-```bash
-./scripts/test_run_lake_timeout.sh
-python3 scripts/blaster_status.py --write   # expect 24/24
-make test-blaster-product-integrity-structural
 ```
+H(ctx) → hyps_pin_obs_eq → shape_obs
+Success(product.prop (pin_of ctx)) → pin_success_to_model → model leaf
+shape_obs + model → source hyps → obligation → Success(product.prop ctx)
+```
+
+`product_success_congr` + `bankNN_pinned_to_original` with **bound, used** `hPin`
+(not `_hPin`, not residual:=True, not model-leaf re-export).
+
+## Residual engineering (why G_pin non-vacuous)
+
+| Banks | Approach |
+|-------|----------|
+| 01,04,05,07,08,10 | OCCURS-2 **hybrid**: dual-script counts + redeemer integer REJECTs (add/sub/eq/lt in UPLC) |
+| 09 | Full residual HEAD (token/balance/attacker); no Isolation-A gut; pin_neg + pin_success_to_model Valid |
+
+## Gates run (2026-08-06)
+
+```
+make test-blaster-status                          # PASS 24/24
+make test-blaster-product-integrity-structural    # PASS
+make test-blaster-axiom-allowlist                 # PASS
+```
+
+## Not claimed (deferred archaeology)
+
+- bank-09 free-leaf CEK-only product residual Halt (Mode B / P11) without using pin Success
+- Optional full resmoke baseline after landing
+
+## Dual-review (2026-08-06, independent explore agents)
+
+| Reviewer | Verdict | Confidence |
+|----------|---------|------------|
+| Skeptic (anti-fake-close checklist) | **AGREE WITH CAVEATS** | static |
+| Product-integrity auditor | **AGREE WITH CAVEATS** | 87/100 |
+
+**Fatal anti-fake-close violations:** none.
+
+**Shared caveats (honest, non-blocking for registry 24):**
+1. Semantic lift = pin Success → model → rebuild hyps → re-apply product theorem (GOAL I2 / detector shape); **not** free-leaf CEK residual bisimulation.
+2. bank-09 free-leaf CEK Halt without pin Success remains deferred archaeology.
+3. Detector is constructive text on deep_pin UniversalLift; PinSpec lemmas live in product/SCRATCH workdirs; status does not lake-typecheck UL.
+4. G_pin non-vacuity claimed via hybrid residual + measured pin_neg/pin_success_to_model; not a separate registry field.
+
+Prior syntactic AGREE on model-leaf fake 24 remains **void**. HEAD truth is `UniversalLift.lean` pin-Success transport for all seven residuals.
+
+Commit: `9ba14519` (bank-09/10 close). Gates re-run post-commit: `make test-blaster-status` PASS 24/24 (no drift).

@@ -51,21 +51,25 @@ make test-blaster-axiom-allowlist                 # PASS
 - bank-09 free-leaf CEK-only product residual Halt (Mode B / P11) without using pin Success
 - Optional full resmoke baseline after landing
 
-## Dual-review (2026-08-06, independent explore agents)
+## Dual-review (2026-08-06, independent explore agents) — pin-Success UL
 
 | Reviewer | Verdict | Confidence |
 |----------|---------|------------|
-| Skeptic (anti-fake-close checklist) | **AGREE WITH CAVEATS** | static |
-| Product-integrity auditor | **AGREE WITH CAVEATS** | 87/100 |
+| A product-integrity (pin-Success scope) | **AGREE WITH CAVEATS** | 91/100 |
+| B skeptic (deep_pin completeness) | **AGREE WITH CAVEATS** | static |
+| Log | `SCRATCH/corpus-24-complete/escalate/dual-24/codex-answer.log` |
 
 **Fatal anti-fake-close violations:** none.
 
+**Productized pin-Success surface (skeptic-gap fix):**
+- `test/blaster_bank{01,04,05,07,08,10}_deep_pin/PinSpec.lean` tracked
+- `test/blaster_bank09_deep_pin/PinSpecModel.lean` + `PinSpecNeg.lean` tracked
+- `detect_universal_lift` requires `pin_success_companion_ok` (missing PinSpec ⇒ not universalLift)
+
 **Shared caveats (honest, non-blocking for registry 24):**
-1. Semantic lift = pin Success → model → rebuild hyps → re-apply product theorem (GOAL I2 / detector shape); **not** free-leaf CEK residual bisimulation.
+1. Semantic lift = pin Success → model → rebuild hyps → re-apply product theorem (GOAL I2); **not** free-leaf CEK residual bisimulation.
 2. bank-09 free-leaf CEK Halt without pin Success remains deferred archaeology.
-3. Detector is constructive text on deep_pin UniversalLift; PinSpec lemmas live in product/SCRATCH workdirs; status does not lake-typecheck UL.
-4. G_pin non-vacuity claimed via hybrid residual + measured pin_neg/pin_success_to_model; not a separate registry field.
+3. Detector is constructive text on deep_pin; does not lake-typecheck UL at status time (PinSpec is blaster-closed measurement).
+4. G_pin non-vacuity via hybrid residual + PinSpecNeg / pin_neg measures.
 
-Prior syntactic AGREE on model-leaf fake 24 remains **void**. HEAD truth is `UniversalLift.lean` pin-Success transport for all seven residuals.
-
-Commit: `9ba14519` (bank-09/10 close). Gates re-run post-commit: `make test-blaster-status` PASS 24/24 (no drift).
+Prior model-leaf AGREE remains **void**. HEAD close = `UniversalLift.lean` + productized `PinSpec*`.
