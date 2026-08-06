@@ -4,11 +4,18 @@
     no filesystem. See PROGRAMME-PLAN §2.2 and
     [lode/language-family/m1/M1-BRIEF.md].
 
-    Sequence: reset per-call counters → admit field strategy
-    ([BE-E010] on [TSelect] under [No_fields]) → CPS optimize → CPS WF
-    → UPLC codegen → structural pre-opt → UPLC optimize → structural
-    post-opt → optional semantic validate → print → optional source
-    maps → artifacts. *)
+    Sequence: acquire compile mutex → reset per-call counters → admit
+    field strategy ([BE-E010] on [TSelect] under [No_fields]) → CPS
+    optimize → CPS WF → UPLC codegen → structural pre-opt → UPLC
+    optimize → structural post-opt → optional semantic validate →
+    print → optional source maps → artifacts → release mutex.
+
+    Concurrent safety (interim): name/span counters are still
+    process-global. [compile_from_cps] holds a process-wide [Mutex]
+    for the whole body so concurrent in-process calls cannot interleave
+    resets with [fresh_*] increments. True per-call supplies are not
+    yet implemented; see
+    [lode/language-family/m2/glm-wave3/NAME-SUPPLY-IMPL.md]. *)
 
 type compile_outcome = {
   artifacts : Backend_artifacts.t option;
@@ -24,6 +31,10 @@ val error_be_e010 :
 (** Compile a CPS program to UPLC artifacts.
 
     Invariant (BE-006): [artifacts = None] iff [diagnostics] contains at
-    least one [Error]-severity entry; artifacts are never partial. *)
+    least one [Error]-severity entry; artifacts are never partial.
+
+    Thread/domain safe via serialization: concurrent callers block on a
+    shared mutex for the duration of one compile. Sequential identical
+    [(config, input)] remain byte-deterministic. *)
 val compile_from_cps :
   Backend_config.t -> Backend_input.t -> compile_outcome

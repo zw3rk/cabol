@@ -218,6 +218,65 @@ let test_compile_determinism _ =
               (List.map Diagnostic.to_string a.diagnostics)))
   | _ -> assert_failure "determinism: asymmetric artifacts across identical calls"
 
+let test_compile_interleaved_determinism _ =
+  (* Sequential interleaving of two programs: each stream stays
+     deterministic because counters reset at the start of every call. *)
+  let config = default_config () in
+  let i1 = make_input c00_accept_program in
+  let i2 = make_input { c00_accept_program with name = "C00-ACCEPT-B" } in
+  let a1 = Compile.compile_from_cps config i1 in
+  let b1 = Compile.compile_from_cps config i2 in
+  let a2 = Compile.compile_from_cps config i1 in
+  let b2 = Compile.compile_from_cps config i2 in
+  assert_outcome_invariant ~label:"real interleaved A1" a1;
+  assert_outcome_invariant ~label:"real interleaved B1" b1;
+  (match (a1.artifacts, a2.artifacts) with
+  | Some x, Some y ->
+      assert_equal ~printer:(fun s -> s) ~msg:"stream A uplc_text"
+        x.uplc_text y.uplc_text
+  | _ -> assert_failure "real interleaved A: both must succeed");
+  match (b1.artifacts, b2.artifacts) with
+  | Some x, Some y ->
+      assert_equal ~printer:(fun s -> s) ~msg:"stream B uplc_text"
+        x.uplc_text y.uplc_text
+  | _ -> assert_failure "real interleaved B: both must succeed"
+
+let test_compile_concurrent_mutex_safety _ =
+  (* Concurrent Domain.spawn compiles: the process-wide Mutex in
+     [Compile.compile_from_cps] serializes the body so each call still
+     resets counters alone and yields sequential-equivalent artifacts.
+     This documents interim concurrent safety — not true per-call name
+     supplies. *)
+  let config = default_config () in
+  let input = make_input c00_accept_program in
+  let baseline = Compile.compile_from_cps config input in
+  let d1 = Domain.spawn (fun () -> Compile.compile_from_cps config input) in
+  let d2 = Domain.spawn (fun () -> Compile.compile_from_cps config input) in
+  let a = Domain.join d1 in
+  let b = Domain.join d2 in
+  assert_outcome_invariant ~label:"concurrent A" a;
+  assert_outcome_invariant ~label:"concurrent B" b;
+  assert_outcome_invariant ~label:"baseline" baseline;
+  match (baseline.artifacts, a.artifacts, b.artifacts) with
+  | Some base, Some aa, Some bb ->
+      assert_equal ~printer:(fun s -> s) ~msg:"concurrent A vs baseline"
+        base.uplc_text aa.uplc_text;
+      assert_equal ~printer:(fun s -> s) ~msg:"concurrent B vs baseline"
+        base.uplc_text bb.uplc_text;
+      assert_equal ~printer:(fun s -> s) ~msg:"concurrent fingerprints A"
+        base.build_fingerprint aa.build_fingerprint;
+      assert_equal ~printer:(fun s -> s) ~msg:"concurrent fingerprints B"
+        base.build_fingerprint bb.build_fingerprint
+  | _ ->
+      assert_failure
+        (Printf.sprintf
+           "concurrent mutex safety: expected success on all three; \
+            baseline diags=[%s] A diags=[%s] B diags=[%s]"
+           (String.concat "; "
+              (List.map Diagnostic.to_string baseline.diagnostics))
+           (String.concat "; " (List.map Diagnostic.to_string a.diagnostics))
+           (String.concat "; " (List.map Diagnostic.to_string b.diagnostics)))
+
 (* -------------------------------------------------------------------------- *)
 (* BE-009 MV — Eval_reference skeleton                                        *)
 (* -------------------------------------------------------------------------- *)
@@ -298,6 +357,10 @@ let suite =
          "compile: BE-E010 TSelect under No_fields" >:: test_compile_be_e010;
          "compile: C00 accept hand CPS" >:: test_compile_c00_accept;
          "compile: determinism same input×2" >:: test_compile_determinism;
+         "compile: interleaved sequential determinism"
+         >:: test_compile_interleaved_determinism;
+         "compile: concurrent Domain mutex safety"
+         >:: test_compile_concurrent_mutex_safety;
          "eval: trivial unit program" >:: test_eval_trivial_unit_program;
          "eval: C00 accept applied → unit" >:: test_eval_c00_accept_applied;
          "eval: C00 reject applied → Failure" >:: test_eval_c00_reject_applied;

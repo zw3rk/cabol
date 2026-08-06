@@ -205,8 +205,11 @@ bytes — those are outer services / assembly steps over this record.
 Repeated `compile_from_cps` with identical `(config, input)` must produce
 byte-identical `uplc_text`, `source_map_v3` (when requested and normalized),
 fingerprint, and diagnostic **code** sequence. Process-global counters are
-reset at the start of each call today; parallel in-process compiles remain
-unsafe until per-call name supply lands (`deterministic_seed`).
+reset at the start of each call. Concurrent in-process calls are **serialized**
+by a process-wide mutex around the full `compile_from_cps` body (interim
+isolation — not true per-call supplies). True independent name supplies and
+`deterministic_seed` seeding remain future work; see
+`lode/language-family/m2/glm-wave3/NAME-SUPPLY-IMPL.md`.
 
 ---
 
