@@ -993,6 +993,123 @@ let test_group_sum_residual_missing_key _ =
            (Eval_reference.string_of_outcome ev))
         (Eval_reference.is_failure ev))
 
+(** {1 W13 — KARD-3 group treasury residual + cost report}
+
+    The treasury payout residual: a payment table grouped by recipient; each
+    pool's lovelace host-summed to a per-pool total; the per-pool totals
+    residual-folded ([PAdd] + [PLte] under [TIf]) into a treasury-wide sum and
+    accepted iff it covers the treasury obligation. Distinct from a
+    single-pool group residual: this folds across {e all} pools. Plus the
+    KARD-3 pluc cost report on the group residual. *)
+
+(** Treasury residual accept: three pools (alice 2M, bob 1M+1M, carol 1M) →
+    per-pool totals [2M; 2M; 1M] → residual fold 5M ≥ 4M obligation ⇒ unit. *)
+let test_w13_treasury_residual_accept _ =
+  let tbl =
+    AC.empty
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"alice" ~lovelace:2_000_000)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"bob" ~lovelace:1_000_000)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"bob" ~lovelace:1_000_000)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"carol" ~lovelace:1_000_000)
+  in
+  let pool_totals = AC.group_pool_totals tbl in
+  assert_equal ~printer:(fun xs -> String.concat ";" (List.map string_of_int xs))
+    [ 2_000_000; 2_000_000; 1_000_000 ] pool_totals;
+  assert_bool "treasury pools cover 4M obligation"
+    (List.fold_left ( + ) 0 pool_totals >= 4_000_000);
+  let prog =
+    AC.treasury_residual_program ~name:"Karda-treasury" ~pool_totals
+      ~obligation:4_000_000 ~reject_message:"treasury short of obligation"
+  in
+  assert_bool "treasury residual has PAdd (multi-pool fold)"
+    (cps_has_primop Cps_ast.PAdd prog.body);
+  assert_bool "treasury residual has PLte"
+    (cps_has_primop Cps_ast.PLte prog.body);
+  let out =
+    AC.compile_treasury_residual ~name:"Karda-treasury" ~tbl
+      ~obligation:4_000_000 ~reject_message:"treasury short of obligation" ()
+  in
+  assert_artifacts ~label:"treasury accept" out;
+  (match out.artifacts with
+   | None -> ()
+   | Some arts ->
+       let ev = Eval_reference.evaluate_validator arts in
+       assert_bool
+         (Printf.sprintf "treasury accept unit; got %s"
+            (Eval_reference.string_of_outcome ev))
+         (Eval_reference.is_unit_success ev))
+
+(** Treasury residual reject: pools total 3M < 4M obligation ⇒ residual
+    [PLte] fails ⇒ Failure. Still multi-pool residual ([PAdd]). *)
+let test_w13_treasury_residual_reject _ =
+  let tbl =
+    AC.empty
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"alice" ~lovelace:1_000_000)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"bob" ~lovelace:2_000_000)
+  in
+  let pool_totals = AC.group_pool_totals tbl in
+  assert_bool "treasury pools short of 4M"
+    (List.fold_left ( + ) 0 pool_totals < 4_000_000);
+  let out =
+    AC.compile_treasury_residual ~name:"Karda-treasury-short" ~tbl
+      ~obligation:4_000_000 ~reject_message:"treasury short of obligation" ()
+  in
+  assert_artifacts ~label:"treasury reject" out;
+  (match out.artifacts with
+   | None -> ()
+   | Some arts ->
+       let ev = Eval_reference.evaluate_validator arts in
+       assert_bool
+         (Printf.sprintf "treasury reject Failure; got %s"
+            (Eval_reference.string_of_outcome ev))
+         (Eval_reference.is_failure ev))
+
+(** Treasury residual Minting purpose: the treasury payout models a
+    minting-policy vesting (purpose stamped; residual CPS unchanged). *)
+let test_w13_treasury_residual_minting _ =
+  let tbl =
+    AC.empty |> fun t -> AC.add t (AC.row_of_lovelace ~key:"alice" ~lovelace:1_000_000)
+  in
+  let out =
+    AC.compile_treasury_residual ~name:"Karda-treasury-mint"
+      ~purpose:(Some Script_context.Minting) ~tbl ~obligation:1_000_000
+      ~reject_message:"treasury mint" ()
+  in
+  assert_artifacts ~label:"treasury minting" out
+
+(** [string_of_pluc_cost] renders a measured cost as ["cpu=N mem=N"], ["?"]
+    fragments for partial, and ["unmeasured"] for an empty cost. Pure. *)
+let test_w13_string_of_pluc_cost _ =
+  assert_equal ~printer:(fun s -> s) "cpu=10 mem=20"
+    (AC.string_of_pluc_cost { AC.cpu = Some 10; AC.mem = Some 20 });
+  assert_equal ~printer:(fun s -> s) "cpu=10 mem=?"
+    (AC.string_of_pluc_cost { AC.cpu = Some 10; AC.mem = None });
+  assert_equal ~printer:(fun s -> s) "unmeasured"
+    (AC.string_of_pluc_cost { AC.cpu = None; AC.mem = None })
+
+(** KARD-3 cost report: a group-sum list-walk residual yields a real [pluc]
+    cost (cpu>0, mem>0) when pluc is on PATH; skips (not fails) otherwise. *)
+let test_w13_pluc_cost_of_group_residual _ =
+  if not (AC.pluc_on_path ()) then OUnit.skip_if true "pluc not on PATH";
+  let amounts = [ 1_000_000; 2_000_000 ] in
+  let r =
+    AC.pluc_cost_of_group_residual ~name:"Karda-w13-group-cost" ~key:"A"
+      ~amounts ~threshold:1 ~reject_message:"w13 group cost" ()
+  in
+  match r with
+  | Error e -> assert_failure ("W13 group pluc cost: " ^ e)
+  | Ok c ->
+      (match c.AC.cpu with
+       | None -> assert_failure "W13 group pluc: expected cpu"
+       | Some cpu -> assert_bool "W13 group cpu > 0" (cpu > 0));
+      (match c.AC.mem with
+       | None -> assert_failure "W13 group pluc: expected mem"
+       | Some mem -> assert_bool "W13 group mem > 0" (mem > 0));
+      (* The cost report string is non-degenerate for a measured cost. *)
+      let report = AC.string_of_pluc_cost c in
+      assert_bool "W13 group cost report non-empty"
+        (report <> "" && report <> "unmeasured")
+
 (** {1 M4 — bounded host join + residual sum over joined amounts (KARD-4)}
 
     Host inner equi-join of two tables → bounded joined rows → per-match int
@@ -3390,6 +3507,15 @@ let suite =
          "group sum residual reject" >:: test_group_sum_residual_reject;
          "group sum residual missing key"
            >:: test_group_sum_residual_missing_key;
+         "W13 treasury residual accept (cross-pool fold)"
+           >:: test_w13_treasury_residual_accept;
+         "W13 treasury residual reject (obligation miss)"
+           >:: test_w13_treasury_residual_reject;
+         "W13 treasury residual Minting purpose"
+           >:: test_w13_treasury_residual_minting;
+         "W13 string_of_pluc_cost rendering" >:: test_w13_string_of_pluc_cost;
+         "W13 group residual pluc cost report (measured bar)"
+           >:: test_w13_pluc_cost_of_group_residual;
          "join sum residual accept" >:: test_join_sum_residual_accept;
          "join sum residual reject" >:: test_join_sum_residual_reject;
          "join sum residual short join" >:: test_join_sum_residual_short;
