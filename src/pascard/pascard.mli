@@ -43,11 +43,18 @@ end
 val smoke_program : unit -> Cabol_cps.Cps_ast.program
 
 (** Build a [Backend_input.t] (defaults: [No_fields], purpose
-    [Some Script_context.Spending]). *)
+    [Some Script_context.Spending]).
+
+    C01 step 1: spending-purpose metadata stamp. Pass [~purpose] to
+    override (e.g. [None], or [Some Minting] for non-spending fixtures). *)
 val make_input :
   ?purpose:Cabol_kernel.Script_context.purpose option ->
   Cabol_cps.Cps_ast.program ->
   Cabol_backend.Backend_input.t
+
+(** Host spending view stub via [Spending.of_purpose Spending]
+    ([is_stub = true]). For docs/tests; not yet attached to CPS. *)
+val default_spending_view : unit -> Cabol_kernel.Spending.spending_view
 
 (** Default-ish [Backend_config.t] for PasCard smoke runs. *)
 val default_config : unit -> Cabol_backend.Backend_config.t
@@ -104,8 +111,12 @@ val lovelace_leq_fail :
 (** Compile a host [Ast.program] (lower → [compile_from_cps]).
 
     Lower failure yields [artifacts = None] + [PC-LOWER] Error diagnostic.
-    [Reject] lowers to [TError] and still compiles to UPLC (artifacts Some). *)
+    [Reject] lowers to [TError] and still compiles to UPLC (artifacts Some).
+
+    Optional [purpose] is forwarded to [make_input] (default
+    [Some Script_context.Spending]). *)
 val compile_program :
   ?config:Cabol_backend.Backend_config.t ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
   Ast.program ->
   Cabol_backend.Compile.compile_outcome

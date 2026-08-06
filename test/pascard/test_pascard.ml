@@ -199,6 +199,76 @@ let test_lower_seq_if_left_errors _ =
         (contains_substr msg "Seq left")
   | Ok _ -> assert_failure "expected Error for Seq(If, _)"
 
+(* -------------------------------------------------------------------------- *)
+(* C01 step 1: Spending purpose metadata stamp                                *)
+(* -------------------------------------------------------------------------- *)
+
+let purpose_printer = function
+  | None -> "None"
+  | Some p ->
+      "Some " ^ Cabol_kernel.Script_context.purpose_to_string p
+
+let test_make_input_default_purpose_spending _ =
+  match Pascard.Lower.to_cps (Pascard.always_accept_ast ()) with
+  | Error msg -> assert_failure ("lower always_accept: " ^ msg)
+  | Ok cps ->
+      let input = Pascard.make_input cps in
+      assert_equal ~printer:purpose_printer ~msg:"default purpose"
+        (Some Cabol_kernel.Script_context.Spending) input.purpose;
+      assert_equal ~printer:(fun s -> s) "pascard" input.language_id;
+      assert_equal ~msg:"No_fields strategy" Backend_input.No_fields
+        input.field_strategy
+
+let test_make_input_purpose_override _ =
+  match Pascard.Lower.to_cps (Pascard.always_accept_ast ()) with
+  | Error msg -> assert_failure ("lower always_accept: " ^ msg)
+  | Ok cps ->
+      let none_input = Pascard.make_input ~purpose:None cps in
+      assert_equal ~printer:purpose_printer ~msg:"~purpose:None" None
+        none_input.purpose;
+      let mint_input =
+        Pascard.make_input
+          ~purpose:(Some Cabol_kernel.Script_context.Minting) cps
+      in
+      assert_equal ~printer:purpose_printer ~msg:"~purpose:Some Minting"
+        (Some Cabol_kernel.Script_context.Minting) mint_input.purpose
+
+let test_default_spending_view_stub _ =
+  let view = Pascard.default_spending_view () in
+  assert_bool "default_spending_view is_stub" view.is_stub;
+  assert_equal ~printer:string_of_int ~msg:"stub index" 0 view.own_ref.index;
+  assert_bool "stub maybe_datum_hash is None"
+    (Option.is_none view.maybe_datum_hash);
+  (* of_purpose Spending is the sole source; equal to a second call. *)
+  assert_bool "default_spending_view stable"
+    (Cabol_kernel.Spending.equal view (Pascard.default_spending_view ()))
+
+let test_compile_program_stamps_spending_via_make_input _ =
+  (* compile_program uses make_input under the hood; assert the same
+     default by reconstructing the input path used by the compile helper. *)
+  match Pascard.Lower.to_cps (Pascard.always_accept_ast ()) with
+  | Error msg -> assert_failure ("lower: " ^ msg)
+  | Ok cps ->
+      let input = Pascard.make_input cps in
+      assert_equal ~printer:purpose_printer
+        (Some Cabol_kernel.Script_context.Spending) input.purpose;
+      (* And the full compile still succeeds with that stamp path. *)
+      let out = Pascard.compile_program (Pascard.always_accept_ast ()) in
+      assert_artifacts_ok ~label:"compile with default Spending stamp" out
+
+let test_compile_program_purpose_override _ =
+  (* Override must still compile; stamp is pass-through metadata today. *)
+  let out =
+    Pascard.compile_program
+      ~purpose:(Some Cabol_kernel.Script_context.Minting)
+      (Pascard.always_accept_ast ())
+  in
+  assert_artifacts_ok ~label:"compile ~purpose:Minting" out;
+  let out_none =
+    Pascard.compile_program ~purpose:None (Pascard.always_accept_ast ())
+  in
+  assert_artifacts_ok ~label:"compile ~purpose:None" out_none
+
 let suite =
   "pascard"
   >::: [
@@ -231,6 +301,15 @@ let suite =
          "lower lovelace fail → TError (host fold)"
          >:: test_lower_lovelace_fail_shape;
          "lower Seq(If,_) → Error" >:: test_lower_seq_if_left_errors;
+         "make_input default purpose = Some Spending"
+         >:: test_make_input_default_purpose_spending;
+         "make_input ~purpose override" >:: test_make_input_purpose_override;
+         "default_spending_view is_stub via of_purpose Spending"
+         >:: test_default_spending_view_stub;
+         "compile path stamps Spending (make_input + always_accept)"
+         >:: test_compile_program_stamps_spending_via_make_input;
+         "compile_program ~purpose override still compiles"
+         >:: test_compile_program_purpose_override;
        ]
 
 let () = run_test_tt_main suite

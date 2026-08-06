@@ -14,7 +14,8 @@ let smoke_program () : Cabol_cps.Cps_ast.program =
 
 (** Build [Backend_input.t] for a PasCard program.
 
-    Purpose is the typed kernel ADT ([Script_context.Spending] by default). *)
+    Purpose is the typed kernel ADT ([Script_context.Spending] by default).
+    C01 step 1: spending-purpose metadata stamp on the compile path. *)
 let make_input
     ?(purpose = Some Cabol_kernel.Script_context.Spending)
     (program : Cabol_cps.Cps_ast.program) : Backend_input.t =
@@ -27,6 +28,19 @@ let make_input
     purpose;
     source_map_locs = None;
   }
+
+(** Host-side spending view stub (KERN-002a) for docs/tests.
+
+    [Spending.of_purpose Spending] — [is_stub = true], empty out-ref
+    placeholders. Not yet attached to CPS; metadata only for C01 fixtures. *)
+let default_spending_view () : Cabol_kernel.Spending.spending_view =
+  match
+    Cabol_kernel.Spending.of_purpose Cabol_kernel.Script_context.Spending
+  with
+  | Ok view -> view
+  | Error _ ->
+      (* [of_purpose Spending] is total by construction (see kernel tests). *)
+      failwith "PasCard.default_spending_view: of_purpose Spending failed"
 
 (** Default-ish config for PasCard smoke (pretty O1, no optional emits). *)
 let default_config () : Backend_config.t =
@@ -113,8 +127,10 @@ let lovelace_leq_fail ?(name = "PasCard-lovelace-fail") ?(params = [ "ctx" ])
     [Compile.compile_from_cps] under [No_fields].
 
     On lower failure, returns [artifacts = None] with a single Error
-    diagnostic (code [PC-LOWER]). *)
-let compile_program ?config (prog : Ast.program) : Compile.compile_outcome =
+    diagnostic (code [PC-LOWER]). Optional [purpose] is stamped onto
+    [Backend_input] (default [Some Spending] via [make_input]). *)
+let compile_program ?config ?purpose (prog : Ast.program) :
+    Compile.compile_outcome =
   let config = Option.value config ~default:(default_config ()) in
   match Lower.to_cps prog with
   | Error msg ->
@@ -127,5 +143,5 @@ let compile_program ?config (prog : Ast.program) : Compile.compile_outcome =
           ];
       }
   | Ok cps ->
-      let input = make_input cps in
+      let input = make_input ?purpose cps in
       Compile.compile_from_cps config input

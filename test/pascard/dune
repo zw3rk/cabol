@@ -3,5 +3,5 @@
 (tests
  (names test_pascard)
  (modules test_pascard)
- (libraries cabol.pascard cabol.backend ounit2)
+ (libraries cabol.pascard cabol.backend cabol.kernel ounit2)
  (package cabol))
