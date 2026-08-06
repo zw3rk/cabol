@@ -926,6 +926,161 @@ let compile_bulk_map_sum_list_walk_residual ?config ~(name : string)
   in
   Compile.compile_from_cps config input
 
+(** {1 W10 — residual filter+map fusion list walk (fusion rung)}
+
+    Fuses the W7 filter and the W9 map into a single unrolled list walk:
+    each walked element is first **filtered on chain** ([PLte min_keep i] →
+    [keep] bool), and on the keep branch it is **mapped on chain** with
+    residual [PAdd] (per [map_mode]) before the mapped value is folded into
+    the accumulator with a second [PAdd]. The drop branch carries [acc]
+    unchanged. After the walk, a final residual [PLte threshold sum] selects
+    accept/reject. Both the filter and the map are real residual UPLC, not
+    host [List.filter] + [List.map] feeding an int chain — this is the
+    fusion rung the W7/W9 notes call out as a future step.
+
+    Same [List Data] build (via [build_int_list_data]) and the same N ≤
+    [max_bulk_residual_n] bound. The per-element [PLte] + map [PAdd] +
+    accumulator [PAdd] is the W10 bar. *)
+
+(** Build residual CPS: emit a fixed [List Data] of [IData] integers, walk it
+    with head/tail/unI, and for each element **filter then map on chain**:
+    [PLte min_keep i] → [keep] bool ([TIf] keep/drop); on keep, map [i] with
+    residual [PAdd] (per [map_mode]) → [mapped], then [PAdd acc mapped] into
+    the running sum; on drop, carry [acc] unchanged. Finally residual-compare
+    [PLte threshold sum] → halt unit / [TError].
+
+    [min_keep] is the inclusive lower bound for keeping an element
+    ([x] kept iff [min_keep ≤ x]). N ≤ [max_bulk_residual_n]. Empty
+    [amounts] filters+maps+sums to 0 (the empty list is walked zero times);
+    the threshold check runs against a literal [int 0]. The walk is unrolled
+    (no recursive letcont — codegen forbids a free recursive continuation). *)
+let bulk_filter_map_sum_list_walk_residual_program ~(name : string)
+    ~(amounts : int list) ~(min_keep : int) ~(mode : map_mode)
+    ~(threshold : int) ~(reject_message : string) : Cps_ast.program =
+  let n = List.length amounts in
+  if n > max_bulk_residual_n then
+    invalid_arg
+      (Printf.sprintf
+         "Array_core.bulk_filter_map_sum_list_walk_residual_program: N=%d \
+          exceeds bound %d"
+         n max_bulk_residual_n);
+  let sp = span_for name in
+  let halt_ok = Cps_builder.halt sp (Cps_builder.unit sp) in
+  let fail = Cps_builder.error sp reject_message in
+  (* Residual [PLte threshold sum_var] under identity-cont, then TIf. *)
+  let thr_check (sum_var : string) : Cps_ast.term =
+    let k = fresh_name "k_fle" in
+    let r = fresh_name "r_fle" in
+    Cps_builder.letcont sp k [ r ]
+      (Cps_builder.if_ sp (Cps_builder.var sp r) halt_ok fail)
+      (Cps_builder.prim sp Cps_ast.PLte
+         [ Cps_builder.int sp threshold; Cps_builder.var sp sum_var ]
+         k)
+  in
+  (* Residual map of element [i_var] → [k_mapped], per [mode]. Both modes are
+     a single [PAdd]; [Map_double] reuses [i_var] as both operands. *)
+  let map_step (i_var : string) (k_mapped : string) : Cps_ast.term =
+    match mode with
+    | Map_add_delta delta ->
+        Cps_builder.prim sp Cps_ast.PAdd
+          [ Cps_builder.var sp i_var; Cps_builder.int sp delta ]
+          k_mapped
+    | Map_double ->
+        Cps_builder.prim sp Cps_ast.PAdd
+          [ Cps_builder.var sp i_var; Cps_builder.var sp i_var ]
+          k_mapped
+  in
+  (* After [List Data] is bound to [lst_var], unroll N head/tail/unI/filter/map/
+     add steps. Each step peels one IData element, unwraps it to [i], filters
+     it ([PLte min_keep i] → [keep]), and on keep maps it ([PAdd] → [mapped])
+     and folds [mapped] into [acc]; on drop, carries [acc]. *)
+  let rec walk (lst_var : string) (acc_var : string) (remain : int) :
+      Cps_ast.term =
+    if remain = 0 then thr_check acc_var
+    else
+      let k_head = fresh_name "k_fh" in
+      let k_tail = fresh_name "k_ft" in
+      let k_uni = fresh_name "k_fu" in
+      let k_keep = fresh_name "k_fk" in
+      let k_map = fresh_name "k_fm" in
+      let k_add = fresh_name "k_fa" in
+      let hd = fresh_name "fhd" in
+      let tl = fresh_name "ftl" in
+      let i = fresh_name "fi" in
+      let keep = fresh_name "fkeep" in
+      let mapped = fresh_name "fmapped" in
+      let acc2 = fresh_name "facc" in
+      Cps_builder.letcont sp k_head [ hd ]
+        (Cps_builder.letcont sp k_tail [ tl ]
+           (Cps_builder.letcont sp k_uni [ i ]
+              (* Body of k_uni: bind k_keep (the filter continuation). *)
+              (Cps_builder.letcont sp k_keep [ keep ]
+                 (* Body of k_keep: TIf selects keep vs. drop. *)
+                 (Cps_builder.if_ sp (Cps_builder.var sp keep)
+                    (* keep: map [i] → [mapped], then add onto [acc], then walk. *)
+                    (Cps_builder.letcont sp k_map [ mapped ]
+                       (Cps_builder.letcont sp k_add [ acc2 ]
+                          (walk tl acc2 (remain - 1))
+                          (Cps_builder.prim sp Cps_ast.PAdd
+                             [ Cps_builder.var sp acc_var;
+                               Cps_builder.var sp mapped ]
+                             k_add))
+                       (map_step i k_map))
+                    (* drop: carry [acc] unchanged, walk the tail. *)
+                    (walk tl acc_var (remain - 1)))
+                 (* Rest of k_keep: compute the keep bool, jump to k_keep. *)
+                 (Cps_builder.prim sp Cps_ast.PLte
+                    [ Cps_builder.int sp min_keep; Cps_builder.var sp i ]
+                    k_keep))
+              (* Rest of k_uni: unI the head Data, jump to k_uni. *)
+              (Cps_builder.prim sp Cps_ast.PUnIData
+                 [ Cps_builder.var sp hd ] k_uni))
+           (Cps_builder.prim sp Cps_ast.PTailList
+              [ Cps_builder.var sp lst_var ] k_tail))
+        (Cps_builder.prim sp Cps_ast.PHeadList
+           [ Cps_builder.var sp lst_var ] k_head)
+  in
+  (* Build [List Data] via the shared [build_int_list_data] helper, then walk
+     it unrolled with the per-element filter+map fusion. *)
+  let body =
+    build_int_list_data sp amounts (fun list_var ->
+        Cps_builder.let_ sp "facc0" (Cps_builder.int sp 0)
+          (walk list_var "facc0" n))
+  in
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+
+(** Compile a residual filter+map fusion list-walk threshold proof (W10 rung).
+
+    [min_keep] is the inclusive lower bound for keeping an element
+    ([x] kept iff [min_keep ≤ x]); the filter is residual UPLC, not host
+    [List.filter]. [mode] selects the residual map applied to each kept
+    element ([Map_add_delta delta] or [Map_double]); the map is residual UPLC,
+    not host [List.map]. The emitted UPLC contains the list builtins
+    ([mkNilData]/[iData]/[mkCons]/[headList]/[tailList]/[unIData]), the
+    per-element filter [lessThanEqualsInteger], [ifThenElse], the per-element
+    map [addInteger], a second [addInteger] to fold into the accumulator, and
+    the final threshold [lessThanEqualsInteger]. *)
+let compile_bulk_filter_map_sum_list_walk_residual ?config ~(name : string)
+    ~(amounts : int list) ~(min_keep : int) ~(mode : map_mode)
+    ~(threshold : int) ~(reject_message : string) () : Compile.compile_outcome =
+  let config = Option.value config ~default:(default_config ()) in
+  let program =
+    bulk_filter_map_sum_list_walk_residual_program ~name ~amounts ~min_keep
+      ~mode ~threshold ~reject_message
+  in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "karda";
+      language_version = "0.0.0";
+      purpose = Some Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
 (** {1 KARD-3 — group-then-residual bulk sum (host group_by + residual)}
 
     Host may [group_by] rows and select one pool (by group key). The

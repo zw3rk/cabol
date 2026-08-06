@@ -2402,6 +2402,346 @@ let test_bulk_map_sum_bound_enforced _ =
               ~name:"Karda-map-bound" ~amounts:too_many ~mode:AC.Map_double
               ~threshold:1 ~reject_message:"bound")))
 
+(** {1 W10 — residual filter+map fusion list walk (fusion rung)}
+
+    Fuses the W7 filter and the W9 map into one unrolled list walk: each
+    element is filtered on chain ([PLte min_keep i]) and, on the keep branch,
+    mapped on chain with residual [PAdd] (per [map_mode]) before folding into
+    the accumulator; dropped elements carry [acc] unchanged. Both the filter
+    and the map are real residual UPLC. Observed under BE-009
+    [Eval_reference]. *)
+
+(** Host-side mirror of the residual filter+map fusion (expected fused sum). *)
+let host_filter_map_sum ~min_keep (mode : AC.map_mode) (amounts : int list) :
+    int =
+  let f = match mode with
+    | AC.Map_add_delta delta -> fun x -> x + delta
+    | AC.Map_double -> fun x -> x + x
+  in
+  List.fold_left (fun acc x -> if min_keep <= x then acc + f x else acc) 0
+    amounts
+
+(** Accept (double): amounts [1;2;3;10], min_keep 3 → kept [3;10], Map_double
+    → mapped 6+20=26 ≥ thr 26 → unit under BE-009. Residual CPS must contain
+    the list builtins plus the per-element filter [PLte] + [TIf], the
+    per-element map [PAdd] and the accumulator [PAdd], and the final [PLte].
+    The compiled [uplc_text] must contain a list builtin name, [addInteger]
+    (map + accumulate), and [lessThanEqualsInteger] (filter + threshold). *)
+let test_bulk_filter_map_sum_list_walk_double_accept _ =
+  let amounts = [ 1; 2; 3; 10 ] in
+  let min_keep = 3 in
+  let mode = AC.Map_double in
+  let fused = host_filter_map_sum ~min_keep mode amounts in
+  assert_equal ~printer:string_of_int 26 fused;
+  assert_bool "fused double-mapped sum 26 ≥ threshold 26" (fused >= 26);
+  let prog =
+    AC.bulk_filter_map_sum_list_walk_residual_program
+      ~name:"Karda-filter-map-sum-dbl-ok" ~amounts ~min_keep ~mode
+      ~threshold:26 ~reject_message:"filter-map-sum below threshold"
+  in
+  assert_bool "filter-map-sum residual has PMkNilData"
+    (cps_has_primop Cps_ast.PMkNilData prog.body);
+  assert_bool "filter-map-sum residual has PIData"
+    (cps_has_primop Cps_ast.PIData prog.body);
+  assert_bool "filter-map-sum residual has PMkCons"
+    (cps_has_primop Cps_ast.PMkCons prog.body);
+  assert_bool "filter-map-sum residual has PHeadList"
+    (cps_has_primop Cps_ast.PHeadList prog.body);
+  assert_bool "filter-map-sum residual has PTailList"
+    (cps_has_primop Cps_ast.PTailList prog.body);
+  assert_bool "filter-map-sum residual has PUnIData"
+    (cps_has_primop Cps_ast.PUnIData prog.body);
+  (* PAdd appears for the per-element map and the accumulator fold. *)
+  assert_bool "filter-map-sum residual has PAdd (map + accumulate)"
+    (cps_has_primop Cps_ast.PAdd prog.body);
+  assert_bool "filter-map-sum residual has PLte (filter + threshold)"
+    (cps_has_primop Cps_ast.PLte prog.body);
+  let out =
+    AC.compile_bulk_filter_map_sum_list_walk_residual
+      ~name:"Karda-filter-map-sum-dbl-ok" ~amounts ~min_keep ~mode
+      ~threshold:26 ~reject_message:"filter-map-sum below threshold" ()
+  in
+  assert_artifacts ~label:"filter-map-sum dbl ok" out;
+  assert_bool "filter-map-sum dbl ok: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      (* WO: uplc_text contains list builtins + map addInteger + filter Lte. *)
+      assert_bool
+        "filter-map-sum dbl ok: uplc_text contains a list builtin"
+        (contains_sub ~sub:"headList" arts.uplc_text
+        || contains_sub ~sub:"mkCons" arts.uplc_text
+        || contains_sub ~sub:"iData" arts.uplc_text);
+      assert_bool
+        "filter-map-sum dbl ok: uplc_text contains addInteger (map + accumulate)"
+        (contains_sub ~sub:"addInteger" arts.uplc_text);
+      assert_bool
+        "filter-map-sum dbl ok: uplc_text contains lessThanEqualsInteger \
+         (filter + threshold)"
+        (contains_sub ~sub:"lessThanEqualsInteger" arts.uplc_text));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "filter-map-sum dbl ok unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
+
+(** Reject (double): same amounts/min_keep/mode → fused 26 < thr 30 →
+    residual Failure under BE-009. The filter+map still runs on chain; it is
+    the final threshold compare that fails. *)
+let test_bulk_filter_map_sum_list_walk_double_reject _ =
+  let amounts = [ 1; 2; 3; 10 ] in
+  let min_keep = 3 in
+  let mode = AC.Map_double in
+  let fused = host_filter_map_sum ~min_keep mode amounts in
+  assert_bool "fused double-mapped sum 26 below threshold 30" (fused < 30);
+  let out =
+    AC.compile_bulk_filter_map_sum_list_walk_residual
+      ~name:"Karda-filter-map-sum-dbl-miss" ~amounts ~min_keep ~mode
+      ~threshold:30 ~reject_message:"filter-map-sum below threshold" ()
+  in
+  assert_artifacts ~label:"filter-map-sum dbl miss" out;
+  assert_bool "filter-map-sum dbl miss: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "filter-map-sum dbl miss Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** Accept (add-delta): amounts [1;2;3;10], min_keep 3 → kept [3;10],
+    Map_add_delta 10 → mapped 13+20=33 ≥ thr 33 → unit under BE-009. Distinct
+    map mode from the double path; exercises the [PAdd x delta] residual map
+    inside the fusion. *)
+let test_bulk_filter_map_sum_list_walk_delta_accept _ =
+  let amounts = [ 1; 2; 3; 10 ] in
+  let min_keep = 3 in
+  let mode = AC.Map_add_delta 10 in
+  let fused = host_filter_map_sum ~min_keep mode amounts in
+  assert_equal ~printer:string_of_int 33 fused;
+  assert_bool "fused delta-mapped sum 33 ≥ threshold 33" (fused >= 33);
+  let prog =
+    AC.bulk_filter_map_sum_list_walk_residual_program
+      ~name:"Karda-filter-map-sum-dlt-ok" ~amounts ~min_keep ~mode
+      ~threshold:33 ~reject_message:"filter-map-sum below threshold"
+  in
+  assert_bool "delta-fusion residual has PHeadList"
+    (cps_has_primop Cps_ast.PHeadList prog.body);
+  assert_bool "delta-fusion residual has PAdd (map + accumulate)"
+    (cps_has_primop Cps_ast.PAdd prog.body);
+  let out =
+    AC.compile_bulk_filter_map_sum_list_walk_residual
+      ~name:"Karda-filter-map-sum-dlt-ok" ~amounts ~min_keep ~mode
+      ~threshold:33 ~reject_message:"filter-map-sum below threshold" ()
+  in
+  assert_artifacts ~label:"filter-map-sum dlt ok" out;
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "filter-map-sum dlt ok unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
+
+(** Reject (add-delta): same amounts/min_keep/mode → fused 33 < thr 40 →
+    residual Failure under BE-009. *)
+let test_bulk_filter_map_sum_list_walk_delta_reject _ =
+  let amounts = [ 1; 2; 3; 10 ] in
+  let min_keep = 3 in
+  let mode = AC.Map_add_delta 10 in
+  let fused = host_filter_map_sum ~min_keep mode amounts in
+  assert_bool "fused delta-mapped sum 33 below threshold 40" (fused < 40);
+  let out =
+    AC.compile_bulk_filter_map_sum_list_walk_residual
+      ~name:"Karda-filter-map-sum-dlt-miss" ~amounts ~min_keep ~mode
+      ~threshold:40 ~reject_message:"filter-map-sum below threshold" ()
+  in
+  assert_artifacts ~label:"filter-map-sum dlt miss" out;
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "filter-map-sum dlt miss Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** Fusion is real (both filter and map genuine, not a no-op sum):
+    amounts [1;2;3;10], min_keep 3, Map_double.
+    - filter-only (W7, kept [3;10], no map) sums to 13;
+    - map-all (W9, all doubled, no filter) sums to 32;
+    - filter+map fusion (W10) sums to 26 (≠ 13 → map real; ≠ 32 → filter real).
+
+    Cross-checks against the W7 filter-only and W9 map-only builders prove
+    both effects are genuine residual UPLC, not a host pre-filter or pre-map:
+    - map is real: W10 fusion @ thr 26 accepts (unit), but W7 filter-only
+      (13 < 26) would reject.
+    - filter is real: W10 fusion @ thr 30 rejects (Failure), but W9 map-all
+      (32 ≥ 30) would accept. *)
+let test_filter_map_fusion_is_real _ =
+  let amounts = [ 1; 2; 3; 10 ] in
+  let min_keep = 3 in
+  let mode = AC.Map_double in
+  let fused = host_filter_map_sum ~min_keep mode amounts in
+  (* filter-only sum: kept [3;10], no map. *)
+  let filter_only = 3 + 10 in
+  (* map-all sum: all doubled, no filter. *)
+  let map_all = host_map_sum mode amounts in
+  assert_equal ~printer:string_of_int 26 fused;
+  assert_equal ~printer:string_of_int 13 filter_only;
+  assert_equal ~printer:string_of_int 32 map_all;
+  assert_bool "map is real: fused (26) ≠ filter-only (13)"
+    (fused <> filter_only);
+  assert_bool "filter is real: fused (26) ≠ map-all (32)" (fused <> map_all);
+  (* Map is real: W10 fusion @ thr 26 accepts; W7 filter-only (13) rejects. *)
+  let out_fusion_accept =
+    AC.compile_bulk_filter_map_sum_list_walk_residual
+      ~name:"Karda-fusion-real-accept" ~amounts ~min_keep ~mode ~threshold:26
+      ~reject_message:"fusion short" ()
+  in
+  assert_artifacts ~label:"fusion real accept" out_fusion_accept;
+  (match out_fusion_accept.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf
+           "fusion real: map needed — W10 fused 26 ≥ 26 accepts; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev));
+  let out_filter_only =
+    AC.compile_bulk_filter_sum_list_walk_residual
+      ~name:"Karda-fusion-real-filteronly" ~amounts ~min_keep
+      ~threshold:26 ~reject_message:"filter-only short" ()
+  in
+  assert_artifacts ~label:"fusion real filter-only" out_filter_only;
+  (match out_filter_only.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf
+           "fusion real: W7 filter-only 13 < 26 rejects (map is needed); got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev));
+  (* Filter is real: W10 fusion @ thr 30 rejects; W9 map-all (32) accepts. *)
+  let out_fusion_reject =
+    AC.compile_bulk_filter_map_sum_list_walk_residual
+      ~name:"Karda-fusion-real-reject" ~amounts ~min_keep ~mode ~threshold:30
+      ~reject_message:"fusion short" ()
+  in
+  assert_artifacts ~label:"fusion real reject" out_fusion_reject;
+  (match out_fusion_reject.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf
+           "fusion real: filter needed — W10 fused 26 < 30 rejects; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev));
+  let out_map_all =
+    AC.compile_bulk_map_sum_list_walk_residual
+      ~name:"Karda-fusion-real-mapall" ~amounts ~mode ~threshold:30
+      ~reject_message:"map-all short" ()
+  in
+  assert_artifacts ~label:"fusion real map-all" out_map_all;
+  (match out_map_all.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf
+           "fusion real: W9 map-all 32 ≥ 30 accepts (filter is needed); got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
+
+(** Empty amounts: [List Data] is the empty list via [PMkNilData]; walk runs
+    zero steps (no PHeadList); filtered+mapped+sum stays 0; threshold 1 not
+    reached → residual Failure. Documents the empty contract. *)
+let test_bulk_filter_map_sum_list_walk_empty _ =
+  let prog =
+    AC.bulk_filter_map_sum_list_walk_residual_program
+      ~name:"Karda-filter-map-empty" ~amounts:[] ~min_keep:3 ~mode:AC.Map_double
+      ~threshold:1 ~reject_message:"empty filter-map-sum below threshold"
+  in
+  assert_bool "empty filter-map-sum still builds PMkNilData"
+    (cps_has_primop Cps_ast.PMkNilData prog.body);
+  assert_bool "empty filter-map-sum has no PHeadList (zero walk steps)"
+    (not (cps_has_primop Cps_ast.PHeadList prog.body));
+  assert_bool "empty filter-map-sum still has threshold PLte"
+    (cps_has_primop Cps_ast.PLte prog.body);
+  let out =
+    AC.compile_bulk_filter_map_sum_list_walk_residual
+      ~name:"Karda-filter-map-empty" ~amounts:[] ~min_keep:3
+      ~mode:AC.Map_double ~threshold:1
+      ~reject_message:"empty filter-map-sum below threshold" ()
+  in
+  assert_artifacts ~label:"filter-map-sum empty" out;
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "filter-map-sum empty Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** Cost: [uplc_text] length grows with N for the filter+map-sum residual
+    (more cons cells + more head/tail/unI/filter-Lte/map-PAdd/accumulate-PAdd
+    steps). Honest: text-chars, not ledger-era units (no pluc yet). *)
+let test_bulk_filter_map_sum_list_walk_cost_grows _ =
+  let uplc_len amounts =
+    let out =
+      AC.compile_bulk_filter_map_sum_list_walk_residual
+        ~name:"Karda-filter-map-cost" ~amounts ~min_keep:3 ~mode:AC.Map_double
+        ~threshold:1 ~reject_message:"cost probe" ()
+    in
+    match out.artifacts with
+    | None -> assert_failure "filter-map-sum cost probe: expected artifacts"
+    | Some arts -> String.length arts.uplc_text
+  in
+  let n1 = uplc_len [ 10 ] in
+  let n2 = uplc_len [ 10; 20 ] in
+  let n3 = uplc_len [ 10; 20; 30 ] in
+  let n4 = uplc_len [ 10; 20; 30; 40 ] in
+  assert_bool (Printf.sprintf "filter-map-sum N=1 uplc_len>0 got %d" n1)
+    (n1 > 0);
+  assert_bool
+    (Printf.sprintf "filter-map-sum N=2 (%d) > N=1 (%d)" n2 n1)
+    (n2 > n1);
+  assert_bool
+    (Printf.sprintf "filter-map-sum N=3 (%d) > N=2 (%d)" n3 n2)
+    (n3 > n2);
+  assert_bool
+    (Printf.sprintf "filter-map-sum N=4 (%d) > N=3 (%d)" n4 n3)
+    (n4 > n3)
+
+(** N ≤ 8 bound: a 9-element list raises [Invalid_argument]. Documents the
+    shared bound with the other residual builders. *)
+let test_bulk_filter_map_sum_bound_enforced _ =
+  let raises_invalid_arg f =
+    try
+      ignore (f ());
+      false
+    with Invalid_argument _ -> true
+  in
+  let too_many = [ 1; 2; 3; 4; 5; 6; 7; 8; 9 ] in
+  assert_bool "9-element filter-map-sum raises Invalid_argument"
+    (raises_invalid_arg
+       (fun () ->
+         ignore
+           (AC.bulk_filter_map_sum_list_walk_residual_program
+              ~name:"Karda-filter-map-bound" ~amounts:too_many ~min_keep:1
+              ~mode:AC.Map_double ~threshold:1 ~reject_message:"bound")))
+
 (** {1 KARD-6 — axis/key diagnostic helper (seed)} *)
 
 (** Clean axis: distinct keys, no missing wants → ["axis ok"]. *)
@@ -2584,6 +2924,22 @@ let suite =
            >:: test_bulk_map_sum_list_walk_cost_grows;
          "map-sum N bound enforced"
            >:: test_bulk_map_sum_bound_enforced;
+         "filter-map-sum list walk double accept"
+           >:: test_bulk_filter_map_sum_list_walk_double_accept;
+         "filter-map-sum list walk double reject"
+           >:: test_bulk_filter_map_sum_list_walk_double_reject;
+         "filter-map-sum list walk delta accept"
+           >:: test_bulk_filter_map_sum_list_walk_delta_accept;
+         "filter-map-sum list walk delta reject"
+           >:: test_bulk_filter_map_sum_list_walk_delta_reject;
+         "filter-map-sum fusion is real (filter and map genuine)"
+           >:: test_filter_map_fusion_is_real;
+         "filter-map-sum list walk empty"
+           >:: test_bulk_filter_map_sum_list_walk_empty;
+         "filter-map-sum list walk cost grows with N"
+           >:: test_bulk_filter_map_sum_list_walk_cost_grows;
+         "filter-map-sum N bound enforced"
+           >:: test_bulk_filter_map_sum_bound_enforced;
          "axis key diagnostic clean ok" >:: test_diagnostic_axis_key_ok;
          "axis key diagnostic duplicate" >:: test_diagnostic_axis_key_duplicate;
          "axis key diagnostic missing" >:: test_diagnostic_axis_key_missing;

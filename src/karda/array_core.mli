@@ -256,6 +256,36 @@ val compile_bulk_map_sum_list_walk_residual :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** {1 W10 — residual filter+map fusion list walk (fusion rung)}
+
+    Fuses the W7 filter and the W9 map into a single unrolled list walk: each
+    element is filtered on chain ([PLte min_keep i]) and, on the keep branch,
+    mapped on chain with residual [PAdd] (per [map_mode]) before folding into
+    the accumulator; the drop branch carries [acc]. Both filter and map are
+    residual UPLC, not host [List.filter] + [List.map]. Same [List Data] build
+    and the same N ≤ [max_bulk_residual_n] bound. The per-element [PLte] + map
+    [PAdd] + accumulator [PAdd] is the W10 bar — the fusion rung. *)
+
+val bulk_filter_map_sum_list_walk_residual_program :
+  name:string ->
+  amounts:int list ->
+  min_keep:int ->
+  mode:map_mode ->
+  threshold:int ->
+  reject_message:string ->
+  Cabol_cps.Cps_ast.program
+
+val compile_bulk_filter_map_sum_list_walk_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  min_keep:int ->
+  mode:map_mode ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** {1 KARD-3 — group-then-residual bulk sum}
 
     Host [group_by] selects a pool by key; that pool's amounts feed the
