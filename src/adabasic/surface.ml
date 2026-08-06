@@ -457,15 +457,45 @@ let parse_for_head line :
   | _ ->
       Error "expected: FOR [EACH] i = lo TO hi UP TO n"
 
-(** Build a FOR body from lines between FOR and NEXT (default Accept). *)
-let build_for_body (body_lines : (int * string) list) ~line_no :
+(** Is [line] a FOR loop opener ([FOR …] or [FOR EACH …])? *)
+let is_for_opener (line : string) : bool =
+  let ul = String.uppercase_ascii line in
+  String.starts_with ~prefix:"FOR " ul
+
+(** Split lines for a FOR body up to the matching balanced [NEXT].
+
+    Each nested [FOR]/[FOR EACH] opener raises the depth; each [NEXT] lowers
+    it. The [NEXT] that brings depth back to 0 closes THIS loop and is
+    consumed. Returns (body_lines, lines_after_next). Errors when an opener
+    never finds its NEXT. [for_line] / [for_line_no] feed the error message. *)
+let take_for_body ~(for_line_no : int) (lines : (int * string) list) :
+    (((int * string) list * (int * string) list), parse_error) result =
+  let rec take depth acc = function
+    | [] -> err for_line_no "FOR needs NEXT"
+    | (ln, l) :: rest ->
+        let ul = String.uppercase_ascii (trim l) in
+        if is_for_opener l then take (depth + 1) ((ln, l) :: acc) rest
+        else if ul = "NEXT" then
+          if depth = 0 then Ok (List.rev acc, rest)
+          else take (depth - 1) ((ln, l) :: acc) rest
+        else take depth ((ln, l) :: acc) rest
+  in
+  take 0 [] lines
+
+(** Build a FOR body from lines between FOR and NEXT (default Accept).
+
+    Supports a nested [FOR … NEXT] block: an inner opener consumes its own
+    balanced body up to its matching [NEXT] and recurses into a [For_each].
+    Other body statements (ACCEPT / REJECT / REQUIRE / single- and multi-line
+    IF) behave as in the single-level case. *)
+let rec build_for_body (body_lines : (int * string) list) ~line_no :
     (stmt, parse_error) result =
   let rec build ~final = function
     | [] -> (
         match final with
         | Some s -> Ok s
         | None -> Ok Accept)
-    | (ln, line) :: xs -> (
+    | (ln, line) :: xs ->
         let ul = String.uppercase_ascii line in
         if ul = "ACCEPT" then build ~final:(Some Accept) xs
         else if String.starts_with ~prefix:"REJECT" ul then (
@@ -493,7 +523,34 @@ let build_for_body (body_lines : (int * string) list) ~line_no :
                   err ln
                     "expected: IF name >|>= int THEN ACCEPT ELSE REJECT [msg]")
           | Error m -> err ln m)
-        else err ln ("FOR body: unsupported statement: " ^ line))
+        else if is_for_opener line then (
+          (* Nested FOR: parse its head, then take its balanced body. *)
+          match parse_for_head line with
+          | Error m -> err ln m
+          | Ok (var, from_e, to_e, up_to) -> (
+              match take_for_body ~for_line_no:ln xs with
+              | Error e -> Error e
+              | Ok (inner_lines, after_inner) -> (
+                  match build_for_body inner_lines ~line_no:ln with
+                  | Error e -> Error e
+                  | Ok inner_body ->
+                      (* The inner FOR's continuation is whatever follows it
+                         in this body; fold that as the [cont] of the inner
+                         For_each. *)
+                      (match build ~final after_inner with
+                       | Error e -> Error e
+                       | Ok after_stmt ->
+                           Ok
+                             (For_each
+                                {
+                                  var;
+                                  from_e;
+                                  to_e;
+                                  up_to;
+                                  body = inner_body;
+                                  cont = after_stmt;
+                                })))))
+        else err ln ("FOR body: unsupported statement: " ^ line)
   in
   match body_lines with
   | [] -> Ok Accept
@@ -596,15 +653,10 @@ let parse_program (src : string) : (program, parse_error) result =
               then (
                 match parse_for_head line with
                 | Error m -> err line_no m
-                | Ok (var, from_e, to_e, up_to) ->
-                    let rec take_body acc = function
-                      | [] -> err line_no "FOR needs NEXT"
-                      | (_ln, l2) :: rest
-                        when String.uppercase_ascii (trim l2) = "NEXT" ->
-                          Ok (List.rev acc, rest)
-                      | x :: rest -> take_body (x :: acc) rest
-                    in
-                    (match take_body [] xs with
+                | Ok (var, from_e, to_e, up_to) -> (
+                    (* Depth-aware: a nested FOR's own NEXT must not close this
+                       loop. [take_for_body] balances openers/closers. *)
+                    match take_for_body ~for_line_no:line_no xs with
                      | Error e -> Error e
                      | Ok (body_lines, after) -> (
                          match
