@@ -455,12 +455,32 @@ def residual_fixture_id_for_bank(bank_num: str) -> str | None:
     return None
 
 
+def _log_honestly_succeeded(log_path: Path) -> bool:
+    """True if log ends with Build completed after any earlier failure."""
+    if not log_path.is_file():
+        return False
+    text = log_path.read_text(encoding="utf-8", errors="replace")
+    if "Build completed successfully" not in text and "Built CabolBlaster.UniversalLift" not in text:
+        return False
+    last_ok = max(
+        text.rfind("Build completed successfully"),
+        text.rfind("Built CabolBlaster.UniversalLift"),
+    )
+    last_fail = max(
+        text.rfind("error: build failed"),
+        text.rfind("error: Lean exited with code 1"),
+        text.rfind("Build failed"),
+    )
+    return last_ok > last_fail
+
+
 def universal_lift_build_receipt_ok(bank_num: str) -> bool:
     """Residual lifts require a recorded successful UniversalLift lake build.
 
     Text-only UniversalLift.lean that fails typecheck must not product-close.
     Receipt: test/blaster_evidence/<fixture-id>-universallift.json with
     result Build completed (or Valid) and oleanPresent true when present.
+    If logPath is set and resolvable, the log must honestly succeed (not end in failure).
     """
     fid = residual_fixture_id_for_bank(bank_num)
     if fid is None:
@@ -475,9 +495,28 @@ def universal_lift_build_receipt_ok(bank_num: str) -> bool:
     result = str(rec.get("result") or "")
     if result not in ("Build completed", "Valid", "Built"):
         return False
-    # Prefer explicit oleanPresent; if absent, require logDigest/olean path.
     if rec.get("oleanPresent") is False:
         return False
+    # Dishonest log guard: receipt cannot claim success while log ends in failure.
+    log_path = rec.get("logPath")
+    if log_path:
+        lp = Path(log_path)
+        if not lp.is_file():
+            # try repo-relative
+            lp2 = REPO / log_path
+            lp = lp2 if lp2.is_file() else lp
+        if lp.is_file() and not _log_honestly_succeeded(lp):
+            return False
+        if rec.get("logDigest") and lp.is_file():
+            if sha256_file(lp) != rec.get("logDigest"):
+                return False
+    olean = rec.get("olean")
+    if olean:
+        op = Path(olean)
+        if not op.is_file():
+            op = REPO / olean
+        if not op.is_file():
+            return False
     if rec.get("oleanPresent") is True:
         return True
     return bool(rec.get("logDigest") or rec.get("olean"))

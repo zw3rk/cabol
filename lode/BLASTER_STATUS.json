@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-08-06T09:08:55Z",
+  "generatedAt": "2026-08-06T09:20:54Z",
   "corpusSize": 24,
   "productClosedCount": 24,
   "fixtures": [
@@ -287,7 +287,7 @@
       "vacuousModel": false,
       "pureAcceptResidual": false,
       "procedureRejectCount": 5,
-      "pinHash": "b0ec3101ac9b97bd78ed7eb468d61a3c07b88d8667375d306c0f368fa6d95e07",
+      "pinHash": "74721072ad7e4e849bcb0dfe97737ae0c30478572c47093d7301207f6e6077cb",
       "wallClockSeconds": 120.0,
       "evidenceDigest": "3e2e32fb0e53e5d34c3a2a112a01c9c326429aa912bb206d50db22752021e4db",
       "openReasons": []

@@ -3,12 +3,12 @@
   "target": "CabolBlaster.UniversalLift",
   "result": "Build completed",
   "workdir": "SCRATCH/bank05-o2hybrid",
-  "logPath": "SCRATCH/bank05-o2hybrid/universallift.log",
-  "logDigest": "b2f91dff922be7949cf709d7138093143fc5a65b1f818538f0ecb304f9ab1ad9",
+  "logPath": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/grok-goal-fcd4eb8a59d9/implementer/bank-05-universallift-build.log",
+  "logDigest": "2ffc24e9ab8f49fd2f52e36edef3ed0b844a80f3d4e8331bbdb39fa329f7f5b6",
   "olean": "SCRATCH/bank05-o2hybrid/.lake/build/lib/lean/CabolBlaster/UniversalLift.olean",
   "oleanPresent": true,
-  "oleanSha256": "0702480c6966079fb62978a46ff4ccd030bd3e13d4f2a759add5d3541b15232b",
-  "recordedAt": "2026-08-06T08:44:41Z",
+  "oleanSha256": "119d530f3bdeb94a2269123fd9ecfea40a8ac3eb0337803d86b2ea37a9d8f4f6",
+  "recordedAt": "2026-08-06T09:19:47Z",
   "formalMethodsOnly": true,
-  "note": "olean present from residual campaign lake build; UniversalLift typechecked"
+  "note": "Rebuilt 2026-08-06: Obligations-derived shape_obs; lake Built UniversalLift.olean. Prior universallift.log was FAILED (dishonest receipt fixed)."
 }

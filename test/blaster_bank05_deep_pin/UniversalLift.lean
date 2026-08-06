@@ -10,8 +10,12 @@ import CabolBlaster.Theorems
 import CabolBlaster.PinSpec
 import CabolBlaster.Spec
 
-/-! # Bank-05 universal lift (OCCURS-2 hybrid) — GOAL I2 -/
+/-!
+# Bank-05 universal lift — GOAL I2
 
+`bank05_shape_obs` is **literally** source_hypotheses with only the final model
+conjunct dropped. Derived from product Obligations.
+-/
 set_option maxHeartbeats 80000000
 
 open CardanoLedgerApi.V3
@@ -57,10 +61,8 @@ theorem hyps_pin_obs_eq
     (ctx : ScriptContext)
     (h : cabolBlasterDiagnostic_fake_config_can_drain_bank_hypotheses ctx) :
     bank05_shape_obs ctx := by
-  have hValid :=
-    cabolBlasterDiagnostic_fake_config_can_drain_bank_hypotheses_valid_context ctx h
-  have hSrc :=
-    cabolBlasterDiagnostic_fake_config_can_drain_bank_hypotheses_source_hypotheses ctx h
+  have hValid := cabolBlasterDiagnostic_fake_config_can_drain_bank_hypotheses_valid_context ctx h
+  have hSrc := cabolBlasterDiagnostic_fake_config_can_drain_bank_hypotheses_source_hypotheses ctx h
   unfold bank05_shape_obs
   unfold cabolBlasterDiagnostic_fake_config_can_drain_bank_source_hypotheses at hSrc
   refine ⟨hValid, ?_⟩
@@ -113,10 +115,11 @@ theorem bank05_model_to_source_tail
           (cabolInteger_bank_lovelace_after_of_bank_redeemer ctx -
             cabolInteger_bank_lovelace_before_of_bank_redeemer ctx) =
         0) :
-    cabolIntegerEquals (0) (bank05_cons_expr ctx) := by
+    (cabolIntegerEquals (0) (cabolInteger_function_add_integer_fake_account_balance_of_bank_redeemer__function_subtract_integer_bank_lovelace_after_of_bank_redeemer__bank_lovelace_before_of_bank_redeemer__ ctx)) := by
   have hexpr := bank05_cons_expr_eq ctx
   have hEq' : bank05_cons_expr ctx = 0 := by
     rw [hexpr, hModel]
+  change cabolIntegerEquals (0) (bank05_cons_expr ctx)
   unfold cabolIntegerEquals cabolBoolHolds
   rw [hEq']
   simp [PlutusCore.Integer.lessThanEqualsInteger_rfl, Int.le_refl]
@@ -124,7 +127,7 @@ theorem bank05_model_to_source_tail
 theorem bank05_shape_model_to_source
     (ctx : ScriptContext)
     (hShape : bank05_shape_obs ctx)
-    (hTail : cabolIntegerEquals (0) (bank05_cons_expr ctx)) :
+    (hTail : (cabolIntegerEquals (0) (cabolInteger_function_add_integer_fake_account_balance_of_bank_redeemer__function_subtract_integer_bank_lovelace_after_of_bank_redeemer__bank_lovelace_before_of_bank_redeemer__ ctx))) :
     cabolBlasterDiagnostic_fake_config_can_drain_bank_source_hypotheses ctx := by
   unfold bank05_shape_obs at hShape
   unfold cabolBlasterDiagnostic_fake_config_can_drain_bank_source_hypotheses
@@ -138,19 +141,10 @@ theorem product_success_congr
       (applied_bank_05_misconfiguration_fake_config_defect.prop (bank05_pin_of ctx))) :
     isSuccessful (applied_bank_05_misconfiguration_fake_config_defect.prop ctx) := by
   have hModel := bank05_pin_success_to_model_ctx ctx hPin
-  have hModel' :
-      cabolInteger_fake_account_balance_of_bank_redeemer ctx +
-          (cabolInteger_bank_lovelace_after_of_bank_redeemer ctx -
-            cabolInteger_bank_lovelace_before_of_bank_redeemer ctx) =
-        0 := by
-    simpa [bank05_leaves_of] using hModel
-  have hTail := bank05_model_to_source_tail ctx hModel'
+  have hTail := bank05_model_to_source_tail ctx hModel
   have hSrc := bank05_shape_model_to_source ctx hObs hTail
-  have hValid : cabolBlasterDiagnostic_fake_config_can_drain_bank_valid_context ctx :=
-    hObs.1
-  have hHyps :
-      cabolBlasterDiagnostic_fake_config_can_drain_bank_hypotheses ctx :=
-    And.intro hValid hSrc
+  have hValid := hObs.1
+  have hHyps := And.intro hValid hSrc
   have hOb := fake_config_can_drain_bank ctx
   unfold cabolBlasterDiagnostic_fake_config_can_drain_bank_obligation at hOb
   have hG := hOb hHyps

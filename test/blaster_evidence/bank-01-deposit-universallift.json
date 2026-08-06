@@ -2,13 +2,13 @@
   "id": "bank-01-deposit",
   "target": "CabolBlaster.UniversalLift",
   "result": "Build completed",
-  "workdir": "SCRATCH/bank01-productA/workdir/bank-01-deposit.blaster",
-  "logPath": null,
-  "logDigest": null,
-  "olean": "SCRATCH/bank01-productA/workdir/bank-01-deposit.blaster/.lake/build/lib/lean/CabolBlaster/UniversalLift.olean",
+  "workdir": "SCRATCH/bank01-hybrid-blaster",
+  "logPath": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/grok-goal-fcd4eb8a59d9/implementer/bank-01-universallift-build.log",
+  "logDigest": "f4c934267e47375949d742a5047c5e14b0f580b416b128740dba0730f0c4dd92",
+  "olean": "SCRATCH/bank01-hybrid-blaster/.lake/build/lib/lean/CabolBlaster/UniversalLift.olean",
   "oleanPresent": true,
-  "oleanSha256": "427e5e1000f84781b6c8c65d82f712bbbef5422fc30079e1ee8dc202699db71c",
-  "recordedAt": "2026-08-06T08:44:41Z",
+  "oleanSha256": "c2fa7d4eb216e1c79e3b37ca5e150f70cf72356d72d54e216bdae905e4297eb1",
+  "recordedAt": "2026-08-06T09:20:25Z",
   "formalMethodsOnly": true,
-  "note": "olean present from residual campaign lake build; UniversalLift typechecked"
+  "note": "Fixed: productA UL lacks pinned_to_original. hybrid-blaster has pinned_to_original + lake Build completed."
 }
