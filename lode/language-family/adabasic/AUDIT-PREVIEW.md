@@ -1,77 +1,103 @@
-# AdaBasic — AUDIT-PREVIEW (ABAS-5 seed)
+# AdaBasic AUDIT-PREVIEW — ABAS-5 (preview, not freeze)
 
-**Status:** outline / seed (not full audit pack)  
-**Lane:** AdaBasic (`family/adabasic-dev`)  
-**Date:** 2026-08-06  
-**Scope:** evidence checklist for external review of the teaching FE vs dossier DoD.
+**Status:** preview evidence pack. This is **not** a goal-complete / freeze
+audit — residual items below remain open. Canonical lode audit lives outside
+this worktree's ACL (`lode/language-family/adabasic/AUDIT-PREVIEW.md`); this
+file is the ACL-scoped mirror that sits next to the OUnit corpus backing every
+bullet, so an FE worktree always has the evidence map at hand.
 
-This is a **preview outline**, not a freeze candidate. Full ABAS-5 still needs
-user-comprehension notes, broader fuzz, and a language-version proposal.
+**Re-run everything here:** `make test-adabasic` (49 OUnit cases at HEAD).
 
 ---
 
-## 1. Ten evidence bullets (current HEAD)
+## Evidence bullets (≥10)
 
-1. **Smoke vertical** — `Adabasic.compile_smoke` → UPLC artifacts, no Error
-   diagnostics (`test_compile_smoke_artifacts`).
-2. **BasicIR REQUIRE** — host-fold accept (`x=5`) and reject (`x=0`) with
-   stable `ABAS-REQUIRE:` message (`test_basic_ir_require_*`,
-   `test_basic_ir_require_fail_stable_message`).
-3. **No implicit coercion** — `DIM flag AS BOOL = 1` → `ABAS-COERCE` +
-   `artifacts = None` (`test_m3_coerce_reject`).
-4. **IF / EVALUATE surface** — multi-line IF + EVALUATE WHEN/OTHER parse,
-   pretty round-trip, host-fold accept/reject (`test_surface_if_*`,
-   `test_surface_evaluate_*`).
-5. **ABAS-2 C01 + BE-009** — Sc_fixture C01 compile with `source_map_v3 =
-   Some`; `Eval_reference.evaluate_validator` accept unit + reject Failure
-   (`test_c01_sc_fixture_accept_reject`, `test_c01_evaluate_be009_observational`).
-6. **ABAS-3 bounded FOR** — `FOR i = lo TO hi UP TO n` host-fold +
-   `Eval_reference`; bound exceed → `ABAS-BOUND` (`test_abas3_for_*`).
-7. **ABAS-3 multi-arg FUNCTION** — `FUNCTION Add2(a,b) = a + b` surface + IR
-   accept/reject via Eval_reference (`test_abas3_function_*`,
-   `test_abas3_surface_function_eval`).
-8. **ABAS-4 multi-purpose** — all six Plutus V3 purposes parse (`PURPOSE
-   SPENDING|MINTING|…`), pretty, compile to UPLC with non-empty
-   `source_map_v3` (`test_abas4_multi_purpose_source_map`).
-9. **ABAS-4 observational** — SPENDING + MINTING paths pass
-   `Eval_reference` unit success (IR + surface SPENDING)
-   (`test_abas4_multi_purpose_source_map`, `test_abas4_purpose_minting`).
-10. **Negative corpus** — located parse errors ≥20 cases including PURPOSE
-    short-forms (`SPEND`/`MINT`), unknown purpose, missing PROGRAM, malformed
-    EVALUATE/IF (`test_surface_error_corpus`).
+Each bullet names a real registered OUnit test id and what it proves.
 
-## 2. Negative / fuzz corpus (seed)
+1. **`test_compile_smoke_artifacts`** — the `cabol.adabasic` package produces
+   non-empty UPLC text from the smoke program with no `Error` diagnostics
+   (Gate 4 vertical: `Cps_builder` → `compile_from_cps` under `No_fields`).
+2. **`test_basic_ir_require_positive_ok` / `..._fail`** — host-folded
+   `Basic_ir` REQUIRE program compiles to UPLC for both the accept (`x=5`)
+   and reject (`x=0`, lowers to a UPLC `Error` term) paths; stable
+   `ABAS-REQUIRE` message asserted by `test_basic_ir_require_fail_stable_message`.
+3. **`test_basic_types_int_kernel` / `test_basic_types_enum_table`** — INT
+   surface maps to `Kernel.Types.Lovelace` (Z-backed) and the Status ENUM
+   tag table accepts known tags / rejects unknown tags (`Ok` vs `Weird`).
+4. **`test_basic_ir_typed_dim_enum_ok`** — typed INT Dim + Status ENUM Dim
+   host-folds and compiles end-to-end (typed `Dim` init checked via
+   `Basic_types.check_init`).
+5. **`test_m3_if_true_accepts` / `test_m3_if_false_rejects`** — Ada-style IF
+   host-folds the `Gt` condition and commits the THEN/ELSE branch; the ELSE
+   reject carries its raw message and still lowers to a UPLC `Error` term.
+6. **`test_m3_evaluate_ok_branches` / `test_m3_evaluate_rejects` /
+   `test_m3_c01_compile`** — EVALUATE (SELECT CASE) over a Status enum
+   scrutinee: `Ok`+positive accepts, `Ok`+zero rejects with `ABAS-REQUIRE`,
+   `Pending` and WHEN OTHER reject with arm messages; C01 fixture compiles
+   end-to-end (full `Dim` + `Evaluate` + nested `If_then` + `Require`).
+7. **`test_m3_coerce_reject` + `test_surface_typing_reject_int_from_bool` /
+   `test_surface_typing_reject_bool_from_int` /
+   `test_surface_typing_reject_eval_failure`** — no implicit coercion: the IR
+   fixture (`coerce_fail_int_into_bool`) and the **surface** path both reject
+   INT←BOOL / BOOL←INT with a stable `ABAS-COERCE` message naming both types;
+   `compile_program` yields `artifacts = None` and `parse_and_eval` is
+   `Failure` (no silent success, not a vague "parse failed").
+8. **`test_m3_explain_control_flow` + `test_abas3_nested_for_explain`** — the
+   teaching `explain` path emits IF (true/false), EVALUATE (matched/other),
+   and nested-FOR step lines without crashing (walks `If_then`, `Evaluate`,
+   and recursive `For_each`).
+9. **`test_abas3_for_accept_eval` / `..._reject_eval` /
+   `test_abas3_for_bound_exceed` + `test_abas3_function_add2_eval`** — ABAS-3
+   bounded FOR (`FOR … UP TO`) host-folds accept/reject and multi-arg pure
+   `FUNCTION` (`Add2(a,b)=a+b`) via `Eval_reference` (BE-009 observational);
+   range length > UP TO raises `ABAS-BOUND` with `artifacts = None`.
+10. **`test_abas3_nested_for_accept_eval` / `..._reject_eval` /
+    `test_abas3_nested_for_outer_var_accept`** — **nested FOR** (ABAS-3 W3):
+    an outer `For_each` whose body is an inner `For_each`; the recursive
+    `fold_stmt` exposes the outer index to the inner REQUIRE; accept/reject
+    both observationally evaluated, plus an outer-var accept proving env
+    nesting.
+11. **`test_abas3_surface_for_eval` / `test_abas3_surface_nested_for_accept` /
+    `..._reject` / `..._missing_next`** — **surface** FOR and **nested** FOR
+    (`FOR … NEXT` with depth-aware pairing so an inner NEXT closes the inner
+    loop): accept/reject via `parse_and_eval`, plus a missing-inner-NEXT
+    negative.
+12. **`test_c01_sc_fixture_accept_reject` + `test_c01_evaluate_be009_observational`
+    + `test_surface_c01_evaluate_be009` + `test_surface_if_be009`** — ABAS-2
+    C01 from `Sc_fixture` (flat params → UPLC + non-empty `source_map_v3`) and
+    the EVALUATE / multi-line IF teaching paths, all observationally evaluated
+    via `Eval_reference.evaluate_validator` (accept → unit success, reject →
+    `Failure`).
+13. **`test_abas4_purpose_minting` + `test_abas4_multi_purpose_source_map`** —
+    ABAS-4 all six Plutus V3 purposes (SPENDING/MINTING/REWARDING/CERTIFYING/
+    VOTING/PROPOSING): IR fixture + surface `PURPOSE <name>` parse, pretty +
+    round-trip, non-empty `source_map_v3`, and `Eval_reference` unit success on
+    SPENDING + MINTING.
+14. **`test_surface_error_corpus`** — negative corpus: ≥25 (currently ~50)
+    distinct bad sources each fail with a non-empty **located** message
+    (`line ≥ 1`), covering PROGRAM/DIM/REQUIRE/IF/EVALUATE/enum/PURPOSE/
+    FOR/nested-FOR/FUNCTION malformed inputs.
 
-| Bucket | Examples | Test |
-|--------|----------|------|
-| Missing PROGRAM | bare ACCEPT, empty source | `test_surface_error_corpus` |
-| DIM / REQUIRE shape | missing AS, bad literal, bad relop | same |
-| IF / EVALUATE structure | missing ELSE/END, bare WHEN | same |
-| ENUM hygiene | unknown type, bad tag | same |
-| PURPOSE (ABAS-4/5) | `SPEND`/`MINT` aliases rejected; empty PURPOSE; dual tokens; PURPOSE before PROGRAM | same (≥7 PURPOSE-related) |
+## Stable host message contracts (cross-referenced by tests)
 
-**Expansion target (residual):** property/fuzz generation of token streams;
-diagnostic code stability (`ABAS-PARSE` / `ABAS-COERCE` / `ABAS-BOUND`);
-golden dump of first-error line numbers.
+- `ABAS-REQUIRE: <user message>` — failed `Require` (`require_fail_message`).
+- `ABAS-COERCE: DIM declared <T> but init is <K> — no implicit coercion` —
+  type mismatch (`Basic_types.check_init`), surfaced from both IR and surface.
+- `ABAS-BOUND: FOR exceeds UP TO N (range length M)` — FOR range exceeds bound.
 
-## 3. What is *not* claimed yet
+## Residual (not claimed here)
 
-- Full Class-A `source_map_locs` tables (map skeleton only).
-- Real minting policy / purpose-specific ScriptContext decoding.
-- Product CLI, LSP, blueprint/manifest (ABAS-4 tooling residual).
-- User comprehension study (ABAS-5 dossier item).
-- Language version freeze proposal.
+This preview does **not** claim goal completion. Honest open items:
 
-## 4. How to re-run evidence
-
-```bash
-make test-adabasic
-# or: dune build @src/adabasic/all @test/adabasic/all && dune exec test/adabasic/test_adabasic.exe
-```
-
-## 5. Residual ABAS-5 checklist
-
-- [ ] Expand negative corpus toward ≥40 located cases (parity with PASC-6 bar).
-- [ ] One short “teaching walkthrough” of C01 EVALUATE + PURPOSE MINTING.
-- [ ] Draft `language_version` string + changelog for freeze candidate.
-- [ ] External review sign-off that AdaBasic is not merely thinner PasCard.
+- **No product CLI / LSP** — surface is a library API (`Surface.parse_program`,
+  `parse_and_compile`, `parse_and_eval`), not a `cabol-adabasic` binary.
+- **No fuzz harness ≥40** — only the static negative corpus
+  (`test_surface_error_corpus`); no randomized fuzzing target.
+- **No version freeze / changelog** — `language_version = "0.0.0"`;
+  pre-product, breaking changes still allowed.
+- **Real Tx.Outputs FOR EACH** is a dossier residual (host-folded int-range
+  FOR only; no on-chain datum list iteration).
+- **Class-A `source_map_locs`** — FE emits a valid (empty table) source map;
+  full location tables are not yet supplied by the FE.
+- Multi-session goal-complete / `FOUR-COMPLETE-STATUS` edits are out of ACL
+  (coordinator-owned).
