@@ -563,6 +563,25 @@ let fixture_path name =
 
 let examples_dir = Filename.concat project_root "examples/pascard"
 
+(** Examples that intentionally leave free Vars for Sc_fixture inject
+    (no host [let]s). Bare CLI compile cannot bind them; library paths use
+    [with_sc_fixture]. Covered by dedicated surface tests. *)
+let sc_residual_example_basenames = [ "c01_deadline_alias.pascard" ]
+
+let is_sc_residual_example path =
+  List.mem (Filename.basename path) sc_residual_example_basenames
+
+(** Compile an example program; SC residual files get accept-fixture inject. *)
+let compile_example_program path (p : Pascard.Ast.program) =
+  let p =
+    if is_sc_residual_example path then
+      Pascard.with_sc_fixture
+        (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+        p
+    else p
+  in
+  Pascard.compile_program p
+
 let test_parse_accept_string _ =
   let src = "program Foo\nparams ctx\naccept\n" in
   match Pascard.Parse.of_string src with
@@ -2251,7 +2270,7 @@ let test_menhir_only_examples_and_fixtures _ =
       | Ok p ->
           assert_artifacts_ok
             ~label:("menhir example " ^ Filename.basename path)
-            (Pascard.compile_program p))
+            (compile_example_program path p))
     examples;
   List.iter
     (fun path ->
@@ -2598,6 +2617,35 @@ let test_host_eval_after_sc_inject _ =
       assert_bool "host eval reject bad redeemer"
         (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p_bad))
 
+(** PASC-3: [examples/pascard/c01_deadline_alias.pascard] — Host_codec field
+    name [deadline] via Sc_fixture inject (no host [let]; residual only). *)
+let test_surface_c01_deadline_alias_file _ =
+  let path = Filename.concat examples_dir "c01_deadline_alias.pascard" in
+  match Pascard.Parse.of_file path with
+  | Error m -> assert_failure ("c01_deadline_alias parse: " ^ m)
+  | Ok p0 ->
+      assert_equal ~printer:(fun s -> s) "C01DeadlineAlias" p0.name;
+      let fx_ok = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+      let params = Cabol_kernel.Sc_fixture.flat_int_params fx_ok in
+      assert_equal ~printer:string_of_int 1000 (List.assoc "deadline" params);
+      assert_equal ~printer:string_of_int 1000
+        (List.assoc "deadline_ms" params);
+      let p_ok = Pascard.with_sc_fixture fx_ok p0 in
+      assert_bool "deadline alias host accept"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p_ok));
+      let out, ev = Pascard.eval_with_sc_fixture fx_ok p0 in
+      assert_artifacts_ok ~label:"c01_deadline_alias accept" out;
+      assert_bool "deadline alias BE-009 unit"
+        (Eval_reference.is_unit_success ev);
+      let fx_bad = Cabol_kernel.Sc_fixture.c01_reject_deadline_fixture () in
+      let p_bad = Pascard.with_sc_fixture fx_bad p0 in
+      assert_bool "deadline reject host"
+        (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p_bad));
+      let out_bad, ev_bad = Pascard.eval_with_sc_fixture fx_bad p0 in
+      assert_artifacts_ok ~label:"c01_deadline_alias reject compile" out_bad;
+      assert_bool "deadline reject not unit"
+        (not (Eval_reference.is_unit_success ev_bad))
+
 (** PASC-0: error corpus — each must fail parse with non-empty message.
     Target ≥ 30 cases (dossier bar). *)
 let test_parse_error_corpus _ =
@@ -2798,7 +2846,10 @@ let list_pascard_files dir =
 
 let test_cli_compile_all_examples _ =
   skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
-  let files = list_pascard_files examples_dir in
+  let files =
+    list_pascard_files examples_dir
+    |> List.filter (fun p -> not (is_sc_residual_example p))
+  in
   assert_bool "examples/pascard has at least one .pascard"
     (List.length files > 0);
   List.iter
@@ -2823,7 +2874,7 @@ let test_compile_program_all_examples _ =
       | Ok p ->
           assert_artifacts_ok
             ~label:("examples compile " ^ Filename.basename path)
-            (Pascard.compile_program p))
+            (compile_example_program path p))
     files
 
 (* -------------------------------------------------------------------------- *)
@@ -3195,6 +3246,8 @@ let suite =
          "PASC-2: host_eval scalar Let/If/Require" >:: test_host_eval_scalar;
          "PASC-2: host_eval after Sc_fixture inject"
          >:: test_host_eval_after_sc_inject;
+         "PASC-3: c01_deadline_alias.pascard SC inject accept/reject"
+         >:: test_surface_c01_deadline_alias_file;
        ]
 
 let () = run_test_tt_main suite
