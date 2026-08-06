@@ -86,6 +86,23 @@ Exact scripts: add under `lode/language-family/m3/scripts/` when Gate 3 lands.
 |------|--------|
 | 1 Shared rails | partial (briefs/ACL in this doc) |
 | 2 Wire kernel → backend | **done** (`2f567141`, typed purpose) |
-| 3 PasCard vertical smoke | **deepened** (`make test-pascard`, 8 tests: smoke + AST lower + determinism) |
-| 4 Package isolation for A/C/D | not started |
+| 3 PasCard vertical smoke | **advanced** — hand AST + lower + 8 tests; scripts for controller+B |
+| 4 Package isolation for A/C/D | **started** — cabol.adabasic/karda/cardalog smoke packages |
 | 5 Role policy in controller | documented; not operational |
+
+## How to start controller+B (experimental)
+
+```bash
+# PasCard worktree (once)
+git worktree add /Users/angerman/Projects/zw3rk/cabol-pascard family/pascard-dev
+# keep in sync with audit:
+#   cd cabol-pascard && git merge audit/2026-06-17-findings
+
+# Two-pane tmux
+./lode/language-family/m3/scripts/tmux-controller-pascard.sh
+
+# Or only PasCard TUI
+./lode/language-family/m3/scripts/zcode-pascard-tui.sh
+```
+
+Write ACL: `lode/language-family/m3/PROTOTYPE-FE-ACL.md`.
