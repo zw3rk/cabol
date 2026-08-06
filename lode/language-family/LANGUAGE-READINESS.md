@@ -1,8 +1,9 @@
 # Language readiness matrix (living)
 
-**Updated:** 2026-08-06 (aligned with GOAL-FOUR-LANGUAGES-COMPLETE reopen)
+**Updated:** 2026-08-06 (W6 full-completion rungs; NR-* still open for full DoD)
 **Full DoD:** see [`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md) — residual/seed bars are **not** full completion.  
-**Goal:** [`GOAL-LANGUAGES-AMBITIOUS.md`](./GOAL-LANGUAGES-AMBITIOUS.md)
+**Goal (full):** [`GOAL-FOUR-LANGUAGES-COMPLETE.md`](./GOAL-FOUR-LANGUAGES-COMPLETE.md)  
+**Goal (MVP, already closed):** [`GOAL-LANGUAGES-AMBITIOUS.md`](./GOAL-LANGUAGES-AMBITIOUS.md)
 
 Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 
@@ -82,10 +83,10 @@ block goal completion under §5 once the MVP rows above are `done`/`narrowed`.
 
 | ID | Residual | Why narrowed now | Re-open when |
 |----|----------|------------------|--------------|
-| **NR-CONSTR-CEK** | Constr **payload field projection** in CPS/CEK (`when Claim(amount)` binds host-doc only; tag index match ships) | Product FE forbidden TSelect; no Constr field extract in residual builder without substrate select story | Kernel exposes safe field path or host pre-projects into flat lets (document both) |
-| **NR-SC-DATA-CEK** | Full V3 ScriptContext **CEK decode** of live TxInfo Data (vs fixture→host view + flat inject) | Goal §0 allows “equivalent pre-decoded host view API fed from real fixtures”; `Sc_fixture` + inject is that path for teaching C01/C06 | Shared decode module + agreement on identical Data blobs |
-| **NR-PASC-ART** | PASC-5 source maps / blueprint / full CLI; PASC-6 audit corpus | Written deferral for M4 product polish | Audit / release train |
-| **NR-BULK-UPLC** | On-chain list fold / ArrayCore bulk UPLC | PASC-4 host inject + KARD-2 library exit | Cost model + bulk emission |
+| **NR-CONSTR-CEK** | Constr **payload field projection** in CPS/CEK (`when Claim(amount)` binds host-doc only; tag index match ships) | Product FE forbidden TSelect; host Data_project inject; residual redeemer path is SC product fields not arbitrary Constr payload when-bind | Full when-bind CEK payload + nested Constr residual |
+| **NR-SC-DATA-CEK** | Full V3 ScriptContext **CEK decode** / field use | **W6 partial:** PasCard `residual_project_redeemer` field-dependent accept/reject via `evaluate_validator_with_data`; product C01 multi-require still host/flat inject | Multi-field residual C01 + shared Data agreement for product bodies |
+| **NR-PASC-ART** | PASC-5 source maps / blueprint / full CLI; PASC-6 audit corpus | Blueprint hex via pluc when available; cost still text-chars | Ledger costs + external audit pack |
+| **NR-BULK-UPLC** | On-chain list fold / ArrayCore bulk UPLC | **W6 partial:** PasCard list-walk + Karda `bulk_sum_list_walk_*` (MkCons/Head/Tail); not full ArrayCore table kernels | map/filter/group table UPLC + ledger measurement |
 
 ---
 
