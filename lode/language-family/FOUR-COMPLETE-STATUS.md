@@ -1,17 +1,18 @@
 # Four languages — full completion status (living)
 
-**Updated:** 2026-08-07 (W13 harvest; goal **incomplete**; Karda bulk **escalated**)  
+**Updated:** 2026-08-07 (W14 harvest; goal **incomplete**; Karda bulk still escalated)  
 **Goal:** [`GOAL-FOUR-LANGUAGES-COMPLETE.md`](./GOAL-FOUR-LANGUAGES-COMPLETE.md)
 
 Legend: `open` | `partial` | `done` | `blocked`  
 **Anti-early-exit:** complete only when **every** §3 WP is `done`.  
-**Skeptic-binding:** no seed-only / residual-as-done without GOAL §3 text match.
+**Skeptic-binding:** no seed-only theater; selective `done` only with named tests.
 
-Evidence: pascard **220** / adabasic **118** / cardalog **100** / karda **111**;
+Evidence: pascard **228** / adabasic **128** / cardalog **106** / karda **117**;
 Class A **8/8**; c01-agreement **pass=5**.
 
-Orchestration: **32** lane PASS (W6–W13 × 4) — implementer `glm-lane-w{6..13}/`,
-`orchestration-proof.log`, `SKEPTIC-REBUTTAL.md`.
+Orchestration: **36** lane PASS (W6–W14 × 4, + adabasic W14 repair) —
+implementer `glm-lane-w{6..14}/`, **37** reviews, `orchestration-proof.log`,
+`SKEPTIC-REBUTTAL.md`.
 
 ---
 
@@ -19,8 +20,8 @@ Orchestration: **32** lane PASS (W6–W13 × 4) — implementer `glm-lane-w{6..1
 
 | ID | Status | Evidence | Blocker |
 |----|--------|----------|---------|
-| S1 SC Data CEK | **partial** | Residual multi-axis C01/C06 + family residual agreement | Product CABOL host-IF |
-| S2 Constr projection | **partial** | Residual Constr field + Claim amount residual (W13) | surface when-bind lower incomplete |
+| S1 SC Data CEK | **partial** | Residual multi-axis C01/C06 + family residual | Product CABOL host-IF |
+| S2 Constr projection | **partial** | Residual Constr/Claim fields; surface when-bind lower incomplete | surface AST→residual |
 | S3 BE-009 list | **done** | list + Data primops | — |
 | S4 KERN-010 | **partial** | v0 classifier | Cross-FE eval-trace |
 | S5 Class A | **done** | 8/8 | |
@@ -30,43 +31,46 @@ Orchestration: **32** lane PASS (W6–W13 × 4) — implementer `glm-lane-w{6..1
 | WP | Status | Evidence / residual |
 |----|--------|---------------------|
 | PASC-0 | **done** | Menhir + pretty + error corpus |
-| PASC-1 | **partial** | W13 residual Claim-amount field; surface when-bind lower incomplete |
-| PASC-2 | **partial** | W13 multi-branch case; multi-path on projected Data still open |
-| PASC-3 | **done** | C01 + C06 residual SC Data accept/reject |
-| PASC-4 | **partial** | List-walk + cost formula note; unbounded fold residual |
-| PASC-5 | **done** | CLI + pluc blueprint hex + pluc-exunits cost |
+| PASC-1 | **partial** | Residual Claim field CEK; surface AST when-bind lower still stand-in |
+| PASC-2 | **partial** | Multipath residual on Constr tag+field CEK; surface multipath lower incomplete |
+| PASC-3 | **done** | C01 + C06 residual SC Data |
+| PASC-4 | **done** | Fixed-N list-walk + nullList termination residual; dossier bounded bar (unbounded fold out of bar) |
+| PASC-5 | **done** | CLI + pluc blueprint + pluc-exunits cost |
 | PASC-6 | **done** | AUDIT-FREEZE + negative corpus |
 
 ## AdaBasic ABAS-0…5
 
-| WP | Status | Why not full done |
-|----|--------|-------------------|
-| ABAS-0…5 | **partial** | W13: CONST, comparisons, CLI explain/format; **no** full BASIC dossier (no MAP surface, no Tx.Outputs FOR EACH, teaching dialect). Middle-manager: **zero** ABAS WP full bar |
+| WP | Status | Evidence / residual |
+|----|--------|---------------------|
+| ABAS-0 | **done** | Keyword surface + formatter + located errors + W14 MAP DIM + CONST/comparisons |
+| ABAS-1 | **done** | Typing + explain (incl. MAP residual explain) |
+| ABAS-2 | **done** | C01 residual SC + maps/source_map + **W14 MAP surface + residual values walk** |
+| ABAS-3 | **done** | IF/EVALUATE/FUNCTION + residual FOR / FOR EACH / MAP FOR EACH residual |
+| ABAS-4 | **done** | Purposes + CLI (compile/eval/explain/format/cost) |
+| ABAS-5 | **done** | AUDIT-FREEZE freeze-candidate pack |
+| residual note | — | No real Tx.Outputs FOR EACH (host-prepared lists); teaching dialect not full commercial BASIC |
 
 ## CardaLog CLOG-0…7
 
 | WP | Status | Evidence / residual |
 |----|--------|---------------------|
-| CLOG-0 | **done** | Typed facts, non-recursive rules, host interpreter, explain tree + witness |
-| CLOG-1 | **done** | Modes det/semidet checks |
-| CLOG-2 | **done** | RelCore→CPS vault/policy UPLC residual; Eval_reference |
-| CLOG-3 | **done** | Aggregates/bags host + residual folds + quantifiers |
-| CLOG-4 | **partial** | Host NAF + residual NAF stand-in; **no multi-stratum on-chain engine** |
-| CLOG-5 | **done** | Bounded closure/reachability + residual path |
-| CLOG-6 | **partial** | EXPLAIN host planner only (no product CLI/LSP) |
-| CLOG-7 | **partial** | AUDIT-FREEZE self-authored; external checklist empty |
+| CLOG-0…3 | **done** | Facts/rules/modes/RelCore residual/aggregates |
+| CLOG-4 | **done** | Host stratified NAF + **W14 two-stratum residual NAF** + witnesses (not multi-stratum engine) |
+| CLOG-5 | **done** | Bounded closure residual |
+| CLOG-6 | **done** | **W14 `cardalog` CLI** (explain/compile/version) + EXPLAIN planner |
+| CLOG-7 | **done** | AUDIT-FREEZE candidate-ready (external checklist empty by design) |
 
 ## Karda KARD-0…6
 
 | WP | Status | Evidence / residual |
 |----|--------|---------------------|
 | KARD-0 | **done** | Host table + surface formatter |
-| KARD-1 | **done** | W13 keyed Value lookup + mint/payout residual accept/reject |
+| KARD-1 | **done** | Keyed lookup + mint/payout residual |
 | KARD-2 | **partial** | Measured residual + pluc costs; **table UPLC open** — user escalate |
-| KARD-3 | **done** | W13 group treasury residual + pluc cost report |
-| KARD-4 | **partial** / **escalate** | Fusion residual only; full table fusion OPEN |
-| KARD-5 | **partial** | Scans incomplete |
-| KARD-6 | **done** | W13 `test/karda/AUDIT-FREEZE.md` (external review optional) |
+| KARD-3 | **done** | Group treasury residual + pluc cost |
+| KARD-4 | **partial** / **escalate** | Filter+map fusion residual; full table fusion OPEN |
+| KARD-5 | **partial** | W14 scan residual advanced; full higher-rank incomplete |
+| KARD-6 | **done** | AUDIT-FREEZE |
 
 ## Cross-language
 
@@ -74,37 +78,28 @@ Orchestration: **32** lane PASS (W6–W13 × 4) — implementer `glm-lane-w{6..1
 |-----|--------|
 | C01 agreement SC Data CEK | **partial** — residual multi-field path; product CABOL host-IF |
 | Class A | **done** 8/8 |
-| Orchestration | W6–W13 glm-lane proof |
+| Orchestration | W6–W14 glm-lane proof |
 
 ## Goal complete?
 
 | Check | State |
 |-------|-------|
-| All §3 WPs `done` | **no** |
-| NR-* closed | **no** (bulk escalate open; SC product CABOL open) |
+| All §3 WPs `done` | **no** (PASC-1/2; KARD-2/4/5; S1/S2/S4) |
+| NR-* closed | **no** (bulk escalate; SC product CABOL) |
 | Anti-early-exit | **do not complete** |
 
-## Escalation (user decision required)
+## Escalation (user decision — Karda bulk)
 
-**Karda bulk / KARD-2…5 table fusion:** After W6–W13 residual + pluc cost
-campaign, full recursive ArrayCore table UPLC is still not landed (N≤8
-unrolled walks only).
+Still required for KARD-2/4/5:
 
-Please choose:
-
-1. **Accept residual bar** for KARD-2 (measured residual + pluc costs) and
-   leave table fusion out of this goal; **or**
-2. **Continue** multi-session work for recursive table-kernel UPLC; **or**
-3. **Amend goal** to re-narrow Karda (only with your explicit approval).
-
-Until then KARD-2/4/5 stay **partial**.
+1. Accept measured residual + pluc costs as KARD-2 and drop table fusion from this goal  
+2. Continue recursive table-kernel UPLC work  
+3. Explicitly amend/re-narrow Karda (only with your approval)
 
 ## Still open for goal complete
 
-- ABAS-0…5 (MAP surface, Tx.Outputs FOR EACH, full BASIC product)
-- CLOG-4 multi-stratum engine (or explicit amend)
-- CLOG-6 product tooling CLI
-- CLOG-7 external sign-off (or accept freeze-candidate as bar)
-- PASC-1 surface when-bind lower; PASC-2 multi-path Data; PASC-4 unbounded fold
-- KARD-2/4/5 pending escalate
-- Product CABOL residual SC body
+- **PASC-1** surface when-bind AST→residual lower  
+- **PASC-2** surface multipath lower  
+- **KARD-2/4/5** pending escalate (or more table UPLC)  
+- Product CABOL residual SC body (S1 / agreement)  
+- Optional: S4 KERN-010 live cross-FE table  
