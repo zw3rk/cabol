@@ -154,6 +154,174 @@ let test_basic_ir_require_fail_stable_message _ =
       assert_bool "A3 uplc non-empty" (String.length arts.uplc_text > 0));
   assert_bool "A3 no compiler Error" (not (Diagnostic.has_error out.diagnostics))
 
+(** M3 helpers — assert a host-fold outcome via [fold_reject_message]. *)
+
+(* Small stdlib-only substring helpers (no astring dependency). *)
+let starts_with ~prefix s =
+  let lp = String.length prefix in
+  String.length s >= lp && String.sub s 0 lp = prefix
+
+let contains ~affix s =
+  let la = String.length affix in
+  let ls = String.length s in
+  let rec scan i =
+    if i + la > ls then false
+    else if String.sub s i la = affix then true
+    else scan (i + 1)
+  in
+  scan 0
+let assert_accept p label =
+  match Basic_ir.fold_reject_message p with
+  | Error m -> assert_failure (label ^ ": fold error: " ^ m)
+  | Ok Some _ -> assert_failure (label ^ ": expected accept, got reject")
+  | Ok None -> ()
+
+let assert_reject p label =
+  match Basic_ir.fold_reject_message p with
+  | Error m -> assert_failure (label ^ ": fold error: " ^ m)
+  | Ok None -> assert_failure (label ^ ": expected reject, got accept")
+  | Ok (Some _) -> ()
+
+(** M3: IF x>0 with x=5 takes the THEN branch → Accept. *)
+let test_m3_if_true_accepts _ =
+  let p = Basic_ir.if_then_gate ~name:"M3-if-true" ~x:5 in
+  assert_accept p "if-true";
+  let out = Basic_ir.compile_program p in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure (Printf.sprintf "if-true: expected artifacts; diags=[%s]" diags)
+  | Some arts ->
+      assert_bool "if-true: uplc non-empty" (String.length arts.uplc_text > 0));
+  assert_bool "if-true: no Error" (not (Diagnostic.has_error out.diagnostics))
+
+(** M3: IF x>0 with x=0 takes the ELSE branch → Reject "x must be > 0". *)
+let test_m3_if_false_rejects _ =
+  let p = Basic_ir.if_then_gate ~name:"M3-if-false" ~x:0 in
+  assert_reject p "if-false";
+  (match Basic_ir.fold_reject_message p with
+  | Ok (Some msg) ->
+      assert_bool "if-false: raw reject message"
+        (String.equal msg "x must be > 0")
+  | _ -> assert_failure "if-false: expected raw reject message");
+  (* Reject still lowers to a UPLC Error term and compiles. *)
+  let out = Basic_ir.compile_program p in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure
+        (Printf.sprintf "if-false: expected artifacts; diags=[%s]" diags)
+  | Some arts ->
+      assert_bool "if-false: uplc non-empty" (String.length arts.uplc_text > 0));
+  assert_bool "if-false: no Error" (not (Diagnostic.has_error out.diagnostics))
+
+(** M3: EVALUATE s WHEN Ok branch: Ok+positive accepts, Ok+zero rejects. *)
+let test_m3_evaluate_ok_branches _ =
+  let ok_pos = Basic_ir.c01_evaluate_status_gate ~name:"M3-eval-ok-pos"
+                 ~amount:10 ~status:"Ok"
+  in
+  assert_accept ok_pos "eval-ok-pos";
+  let ok_zero = Basic_ir.c01_evaluate_status_gate ~name:"M3-eval-ok-zero"
+                  ~amount:0 ~status:"Ok"
+  in
+  assert_reject ok_zero "eval-ok-zero";
+  (match Basic_ir.fold_reject_message ok_zero with
+  | Ok (Some msg) ->
+      assert_bool "eval-ok-zero: ABAS-REQUIRE stable message"
+        (starts_with ~prefix:"ABAS-REQUIRE:" msg)
+  | _ -> assert_failure "eval-ok-zero: expected reject message")
+
+(** M3: EVALUATE Pending arm and WHEN OTHER both reject with their messages. *)
+let test_m3_evaluate_rejects _ =
+  let pending = Basic_ir.c01_evaluate_status_gate ~name:"M3-eval-pending"
+                  ~amount:10 ~status:"Pending"
+  in
+  assert_reject pending "eval-pending";
+  (match Basic_ir.fold_reject_message pending with
+  | Ok (Some msg) ->
+      assert_bool "eval-pending: message" (String.equal msg "status still pending")
+  | _ -> assert_failure "eval-pending: expected reject message");
+  let failed = Basic_ir.c01_evaluate_status_gate ~name:"M3-eval-failed"
+                 ~amount:10 ~status:"Failed"
+  in
+  assert_reject failed "eval-other";
+  (match Basic_ir.fold_reject_message failed with
+  | Ok (Some msg) ->
+      assert_bool "eval-other: message" (String.equal msg "bad status")
+  | _ -> assert_failure "eval-other: expected reject message")
+
+(** M3: C01-shaped fixture compiles end-to-end (artifacts Some, no Error). *)
+let test_m3_c01_compile _ =
+  let p =
+    Basic_ir.c01_evaluate_status_gate ~name:"M3-C01-compile" ~amount:42
+      ~status:"Ok"
+  in
+  let out = Basic_ir.compile_program p in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure
+        (Printf.sprintf "C01 compile: expected artifacts; diags=[%s]" diags)
+  | Some arts ->
+      assert_bool "C01 compile: uplc non-empty"
+        (String.length arts.uplc_text > 0));
+  assert_bool "C01 compile: no Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+(** M3: no implicit coercion — DIM flag AS BOOL = 1 fails at [to_cps] with a
+    clear ABAS-COERCE message, and [compile_program] yields [artifacts = None]
+    with a single [Error] diagnostic (no silent INT→BOOL coercion). *)
+let test_m3_coerce_reject _ =
+  let p = Basic_ir.coerce_fail_int_into_bool ~name:"M3-coerce" in
+  (match Basic_ir.to_cps p with
+  | Ok _ -> assert_failure "coerce: expected to_cps Error, got Ok"
+  | Error m ->
+      assert_bool "coerce: message mentions no-coercion"
+        (starts_with ~prefix:"ABAS-COERCE:" m));
+  let out = Basic_ir.compile_program p in
+  assert_bool "coerce: no artifacts on type mismatch"
+    (Option.is_none out.artifacts);
+  assert_bool "coerce: at least one Error diagnostic"
+    (Diagnostic.has_error out.diagnostics);
+  let joined = String.concat "; " (List.map Diagnostic.to_string out.diagnostics) in
+  assert_bool "coerce: diagnostic carries ABAS-COERCE"
+    (contains ~affix:"ABAS-COERCE" joined)
+
+(** M3: explain emits lines for IF (true/false) and EVALUATE (matched/other). *)
+let test_m3_explain_control_flow _ =
+  let if_true = Basic_ir.if_then_gate ~name:"M3-expl-if-true" ~x:5 in
+  (match Basic_ir.explain if_true with
+  | Error m -> assert_failure ("explain if-true: " ^ m)
+  | Ok lines ->
+      assert_bool "explain if-true: has IF true + ACCEPT"
+        (List.mem "IF true" lines && List.mem "ACCEPT" lines);
+      assert_bool "explain if-true: no IF false"
+        (not (List.mem "IF false" lines)));
+  let eval_other =
+    Basic_ir.c01_evaluate_status_gate ~name:"M3-expl-eval-other" ~amount:10
+      ~status:"Failed"
+  in
+  (match Basic_ir.explain eval_other with
+  | Error m -> assert_failure ("explain eval-other: " ^ m)
+  | Ok lines ->
+      assert_bool "explain eval-other: WHEN OTHER path"
+        (List.mem "EVALUATE → WHEN OTHER" lines));
+  let eval_ok =
+    Basic_ir.c01_evaluate_status_gate ~name:"M3-expl-eval-ok" ~amount:10
+      ~status:"Ok"
+  in
+  (match Basic_ir.explain eval_ok with
+  | Error m -> assert_failure ("explain eval-ok: " ^ m)
+  | Ok lines ->
+      assert_bool "explain eval-ok: WHEN matched path"
+        (List.mem "EVALUATE → WHEN matched" lines))
+
 let suite =
   "adabasic"
   >::: [
@@ -166,6 +334,15 @@ let suite =
          "basic_ir typed Dim INT+ENUM accept" >:: test_basic_ir_typed_dim_enum_ok;
          "basic_ir REQUIRE fail stable ABAS-REQUIRE message"
          >:: test_basic_ir_require_fail_stable_message;
+         (* M3 teaching vertical *)
+         "M3 IF true path accepts" >:: test_m3_if_true_accepts;
+         "M3 IF false path rejects" >:: test_m3_if_false_rejects;
+         "M3 EVALUATE Ok+pos accepts, Ok+zero rejects"
+         >:: test_m3_evaluate_ok_branches;
+         "M3 EVALUATE Pending and Other reject" >:: test_m3_evaluate_rejects;
+         "M3 C01 fixture compiles end-to-end" >:: test_m3_c01_compile;
+         "M3 no-implicit-coercion rejects INT→BOOL" >:: test_m3_coerce_reject;
+         "M3 explain lines for IF/EVALUATE" >:: test_m3_explain_control_flow;
        ]
 
 let () = run_test_tt_main suite

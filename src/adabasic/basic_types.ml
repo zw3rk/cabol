@@ -32,6 +32,14 @@ type type_table = {
 
 let empty_table : type_table = { enums = [] }
 
+(** Human label for a surface type — used in no-coercion error messages. *)
+let surface_to_string (s : surface) : string =
+  match s with Int -> "INT" | Bool -> "BOOL" | Enum n -> "ENUM " ^ n
+
+(** Human label for a folded host kind — used in no-coercion error messages. *)
+let host_kind_to_string (k : host_kind) : string =
+  match k with KInt -> "INT literal" | KBool -> "BOOL literal" | KEnum_tag t -> "ENUM tag " ^ t
+
 let declare_enum (tt : type_table) ~(name : string) ~(tags : string list) :
     (type_table, string) result =
   if String.trim name = "" then Error "Basic_types: empty enum name"
@@ -70,9 +78,17 @@ let enum_tag_ok (tt : type_table) ~(enum_name : string) ~(tag : string) : bool =
   | None -> false
   | Some e -> List.exists (String.equal tag) e.tags
 
-(** Check that a folded literal init matches a Dim surface type. *)
+(** Check that a folded literal init matches a Dim surface type.
+
+    No implicit coercion: a mismatch produces a message naming both the
+    declared (TYPE/DIM) side and the provided literal side. *)
 let check_init (tt : type_table) ~(surface : surface) ~(init_kind : host_kind)
     : (unit, string) result =
+  let no_coerce got =
+    Printf.sprintf
+      "ABAS-COERCE: DIM declared %s but init is %s — no implicit coercion"
+      (surface_to_string surface) (host_kind_to_string got)
+  in
   match (surface, init_kind) with
   | Int, KInt -> Ok ()
   | Bool, KBool -> Ok ()
@@ -81,12 +97,10 @@ let check_init (tt : type_table) ~(surface : surface) ~(init_kind : host_kind)
       else
         Error
           (Printf.sprintf
-             "Basic_types: tag %S is not a member of enum %S" tag ename)
-  | Int, _ -> Error "Basic_types: INT Dim requires integer init"
-  | Bool, _ -> Error "Basic_types: BOOL Dim requires boolean init"
-  | Enum ename, _ ->
-      Error
-        (Printf.sprintf "Basic_types: enum %S Dim requires enum tag init" ename)
+             "ABAS-COERCE: tag %S is not a member of enum %S" tag ename)
+  | Int, _ -> Error (no_coerce init_kind)
+  | Bool, _ -> Error (no_coerce init_kind)
+  | Enum _, _ -> Error (no_coerce init_kind)
 
 (** Fixture table: [Status = { Pending, Ok, Failed }]. *)
 let fixture_status_enum () : type_table =
