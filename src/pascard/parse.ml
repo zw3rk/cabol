@@ -1,4 +1,6 @@
-(** Minimal line-oriented PasCard surface — see [parse.mli]. *)
+(** PasCard line-oriented surface with multi-line case/if (PASC-0).
+
+    See [parse.mli]. Errors include [line N:] when a physical line is known. *)
 
 let strip_comment (line : string) : string =
   match String.index_opt line '#' with
@@ -15,31 +17,39 @@ let tokens (s : string) : string list =
 
 let lower_ascii (s : string) : string = String.lowercase_ascii s
 
-(** Physical lines → non-empty logical lines (comment-stripped, trimmed). *)
-let logical_lines (src : string) : string list =
-  src |> String.split_on_char '\n'
-  |> List.map (fun l -> trim (strip_comment l))
-  |> List.filter (fun l -> l <> "")
+type nline = { line : int; text : string }
 
-let parse_int ~ctx (tok : string) : (int, string) result =
+(** Physical lines → non-empty logical lines with 1-based numbers. *)
+let numbered_lines (src : string) : nline list =
+  src |> String.split_on_char '\n'
+  |> List.mapi (fun i l ->
+         { line = i + 1; text = trim (strip_comment l) })
+  |> List.filter (fun nl -> nl.text <> "")
+
+let err ?(line : int option) (msg : string) : ('a, string) result =
+  match line with
+  | None -> Error (Printf.sprintf "PasCard parse: %s" msg)
+  | Some n -> Error (Printf.sprintf "PasCard parse: line %d: %s" n msg)
+
+let parse_int ~ctx ~line (tok : string) : (int, string) result =
   match int_of_string_opt tok with
   | Some n -> Ok n
   | None ->
-      Error
-        (Printf.sprintf "PasCard parse: %s: expected integer, got %S" ctx tok)
+      err ~line (Printf.sprintf "%s: expected integer, got %S" ctx tok)
 
-let parse_purpose_token (tok : string) :
+let parse_purpose_token ~line (tok : string) :
     (Cabol_kernel.Script_context.purpose, string) result =
   match Cabol_kernel.Script_context.purpose_of_string tok with
   | Some p -> Ok p
   | None ->
-      Error
+      err ~line
         (Printf.sprintf
-           "PasCard parse: unknown purpose %S (expected spending | minting | \
-            rewarding | certifying | voting | proposing)"
+           "unknown purpose %S (expected spending | minting | rewarding | \
+            certifying | voting | proposing)"
            tok)
 
-let parse_redeemer_token (tok : string) : (Ast.redeemer_tag, string) result =
+let parse_redeemer_token ~line (tok : string) : (Ast.redeemer_tag, string) result
+    =
   match lower_ascii tok with
   | "unit" -> Ok Ast.Unit
   | "true" -> Ok (Ast.Bool true)
@@ -49,10 +59,10 @@ let parse_redeemer_token (tok : string) : (Ast.redeemer_tag, string) result =
       match int_of_string_opt other with
       | Some n -> Ok (Ast.Int n)
       | None ->
-          Error
+          err ~line
             (Printf.sprintf
-               "PasCard parse: unknown redeemer %S (expected unit | true | \
-                false | <int> | opaque)"
+               "unknown redeemer %S (expected unit | true | false | <int> | \
+                opaque)"
                tok))
 
 (** Intermediate body item before folding into [Ast.stmt]. *)
@@ -64,204 +74,170 @@ let is_reserved_ident (id : string) : bool =
   match lower_ascii id with
   | "accept" | "reject" | "require-eq" | "require-lt" | "require-le"
   | "require-true" | "require-false" | "if-true-accept" | "if-eq-accept"
-  | "lovelace-leq" | "require-value-leq" | "let" | "params" | "purpose"
-  | "redeemer" | "program" | "schema" ->
+  | "if-eq" | "if-lt" | "if-le" | "else" | "end-if" | "case" | "when"
+  | "otherwise" | "end-case" | "lovelace-leq" | "require-value-leq" | "let"
+  | "params" | "purpose" | "redeemer" | "program" | "schema" ->
       true
   | _ -> false
 
-let parse_let_id (id : string) : (string, string) result =
-  if String.trim id = "" then Error "PasCard parse: let binding empty name"
+let parse_let_id ~line (id : string) : (string, string) result =
+  if String.trim id = "" then err ~line "let binding empty name"
   else if is_reserved_ident id then
-    Error
-      (Printf.sprintf "PasCard parse: let binding name %S is reserved" id)
+    err ~line (Printf.sprintf "let binding name %S is reserved" id)
   else if int_of_string_opt id <> None then
-    Error
-      (Printf.sprintf "PasCard parse: let binding name %S looks like an integer"
-         id)
+    err ~line (Printf.sprintf "let binding name %S looks like an integer" id)
   else Ok id
 
 (** Operand for residual comparisons: integer literal or bare identifier. *)
-let parse_eq_operand ~ctx (tok : string) : (Ast.expr, string) result =
+let parse_eq_operand ~ctx ~line (tok : string) : (Ast.expr, string) result =
   match int_of_string_opt tok with
   | Some n -> Ok (Ast.Int n)
   | None -> (
-      match parse_let_id tok with
+      match parse_let_id ~line tok with
       | Ok name -> Ok (Ast.Var name)
       | Error _ ->
-          Error
-            (Printf.sprintf
-               "PasCard parse: %s: expected integer or identifier, got %S" ctx
-               tok))
+          err ~line
+            (Printf.sprintf "%s: expected integer or identifier, got %S" ctx tok))
 
-let parse_body_line (line : string) : (body_item, string) result =
-  match tokens line with
-  | [] -> Error "PasCard parse: empty body line"
+(** Single-line body statement (not let / not block openers). *)
+let parse_simple_stmt ~line (toks : string list) : (Ast.stmt, string) result =
+  match toks with
+  | [] -> err ~line "empty body line"
   | kw :: rest -> (
       match lower_ascii kw with
-      | "let" -> (
-          match rest with
-          | [ id; eq; n ] when eq = "=" -> (
-              match (parse_let_id id, parse_int ~ctx:"let" n) with
-              | Error m, _ | _, Error m -> Error m
-              | Ok name, Ok v -> Ok (Bind (name, Ast.Int v)))
-          | _ ->
-              Error
-                "PasCard parse: let expects 'let <id> = <int>' (spaces around \
-                 =)")
       | "accept" ->
-          if rest <> [] then
-            Error "PasCard parse: accept takes no arguments"
-          else Ok (Stmt Ast.Accept)
+          if rest <> [] then err ~line "accept takes no arguments"
+          else Ok Ast.Accept
       | "reject" ->
           let msg =
             if rest = [] then "reject" else String.concat " " rest
           in
-          Ok (Stmt (Ast.Reject msg))
+          Ok (Ast.Reject msg)
       | "require-true" ->
-          if rest <> [] then
-            Error "PasCard parse: require-true takes no arguments"
-          else Ok (Stmt (Ast.Require (Ast.Bool true, "require-true")))
+          if rest <> [] then err ~line "require-true takes no arguments"
+          else Ok (Ast.Require (Ast.Bool true, "require-true"))
       | "require-false" ->
-          if rest <> [] then
-            Error "PasCard parse: require-false takes no arguments"
-          else Ok (Stmt (Ast.Require (Ast.Bool false, "require-false")))
+          if rest <> [] then err ~line "require-false takes no arguments"
+          else Ok (Ast.Require (Ast.Bool false, "require-false"))
       | "if-true-accept" ->
-          if rest <> [] then
-            Error "PasCard parse: if-true-accept takes no arguments"
-          else
-            Ok
-              (Stmt
-                 (Ast.If (Ast.Bool true, Ast.Accept, Ast.Reject "else")))
+          if rest <> [] then err ~line "if-true-accept takes no arguments"
+          else Ok (Ast.If (Ast.Bool true, Ast.Accept, Ast.Reject "else"))
       | "if-eq-accept" -> (
-          (* if-eq-accept <a> <b>  → If (Eq a b, Accept, Reject "else") *)
           match rest with
           | [ a; b ] -> (
               match
-                ( parse_eq_operand ~ctx:"if-eq-accept" a,
-                  parse_eq_operand ~ctx:"if-eq-accept" b )
+                ( parse_eq_operand ~ctx:"if-eq-accept" ~line a,
+                  parse_eq_operand ~ctx:"if-eq-accept" ~line b )
               with
               | Ok left, Ok right ->
                   Ok
-                    (Stmt
-                       (Ast.If
-                          ( Ast.Eq (left, right),
-                            Ast.Accept,
-                            Ast.Reject "else" )))
+                    (Ast.If
+                       (Ast.Eq (left, right), Ast.Accept, Ast.Reject "else"))
               | Error m, _ | _, Error m -> Error m)
           | _ ->
-              Error
-                "PasCard parse: if-eq-accept expects two operands \
-                 (if-eq-accept <int|id> <int|id>)")
+              err ~line
+                "if-eq-accept expects two operands (if-eq-accept <int|id> \
+                 <int|id>)")
       | "require-eq" -> (
           match rest with
           | [ a; b ] -> (
               match
-                ( parse_eq_operand ~ctx:"require-eq" a,
-                  parse_eq_operand ~ctx:"require-eq" b )
+                ( parse_eq_operand ~ctx:"require-eq" ~line a,
+                  parse_eq_operand ~ctx:"require-eq" ~line b )
               with
               | Ok left, Ok right ->
-                  Ok
-                    (Stmt
-                       (Ast.Require (Ast.Eq (left, right), "require-eq")))
+                  Ok (Ast.Require (Ast.Eq (left, right), "require-eq"))
               | Error m, _ | _, Error m -> Error m)
           | _ ->
-              Error
-                "PasCard parse: require-eq expects two operands \
-                 (require-eq <int|id> <int|id>)")
+              err ~line
+                "require-eq expects two operands (require-eq <int|id> \
+                 <int|id>)")
       | "require-lt" -> (
           match rest with
           | [ a; b ] -> (
               match
-                ( parse_eq_operand ~ctx:"require-lt" a,
-                  parse_eq_operand ~ctx:"require-lt" b )
+                ( parse_eq_operand ~ctx:"require-lt" ~line a,
+                  parse_eq_operand ~ctx:"require-lt" ~line b )
               with
               | Ok left, Ok right ->
-                  Ok
-                    (Stmt
-                       (Ast.Require (Ast.Lt (left, right), "require-lt")))
+                  Ok (Ast.Require (Ast.Lt (left, right), "require-lt"))
               | Error m, _ | _, Error m -> Error m)
           | _ ->
-              Error
-                "PasCard parse: require-lt expects two operands \
-                 (require-lt <int|id> <int|id>)")
+              err ~line
+                "require-lt expects two operands (require-lt <int|id> \
+                 <int|id>)")
       | "require-le" -> (
           match rest with
           | [ a; b ] -> (
               match
-                ( parse_eq_operand ~ctx:"require-le" a,
-                  parse_eq_operand ~ctx:"require-le" b )
+                ( parse_eq_operand ~ctx:"require-le" ~line a,
+                  parse_eq_operand ~ctx:"require-le" ~line b )
               with
               | Ok left, Ok right ->
-                  Ok
-                    (Stmt
-                       (Ast.Require (Ast.Le (left, right), "require-le")))
+                  Ok (Ast.Require (Ast.Le (left, right), "require-le"))
               | Error m, _ | _, Error m -> Error m)
           | _ ->
-              Error
-                "PasCard parse: require-le expects two operands \
-                 (require-le <int|id> <int|id>)")
+              err ~line
+                "require-le expects two operands (require-le <int|id> \
+                 <int|id>)")
       | "lovelace-leq" -> (
           match rest with
           | [ a; b ] -> (
               match
-                ( parse_int ~ctx:"lovelace-leq" a,
-                  parse_int ~ctx:"lovelace-leq" b )
+                ( parse_int ~ctx:"lovelace-leq" ~line a,
+                  parse_int ~ctx:"lovelace-leq" ~line b )
               with
               | Ok need, Ok have ->
                   Ok
-                    (Stmt
-                       (Ast.RequireLovelaceLeq
-                          {
-                            need;
-                            have;
-                            message = "lovelace-insufficient";
-                          }))
+                    (Ast.RequireLovelaceLeq
+                       {
+                         need;
+                         have;
+                         message = "lovelace-insufficient";
+                       })
               | Error m, _ | _, Error m -> Error m)
           | _ ->
-              Error
-                "PasCard parse: lovelace-leq expects two integers \
-                 (lovelace-leq <need> <have>)")
+              err ~line
+                "lovelace-leq expects two integers (lovelace-leq <need> \
+                 <have>)")
       | "require-value-leq" -> (
-          (* Simple form: lovelace-only multi-asset node (empty asset lists). *)
           match rest with
           | [ a; b ] -> (
               match
-                ( parse_int ~ctx:"require-value-leq" a,
-                  parse_int ~ctx:"require-value-leq" b )
+                ( parse_int ~ctx:"require-value-leq" ~line a,
+                  parse_int ~ctx:"require-value-leq" ~line b )
               with
               | Ok need_lovelace, Ok have_lovelace ->
                   Ok
-                    (Stmt
-                       (Ast.RequireValueLeq
-                          {
-                            need_lovelace;
-                            have_lovelace;
-                            need_assets = [];
-                            have_assets = [];
-                            message = "value-insufficient";
-                          }))
+                    (Ast.RequireValueLeq
+                       {
+                         need_lovelace;
+                         have_lovelace;
+                         need_assets = [];
+                         have_assets = [];
+                         message = "value-insufficient";
+                       })
               | Error m, _ | _, Error m -> Error m)
           | _ ->
-              Error
-                "PasCard parse: require-value-leq expects two integers \
-                 (require-value-leq <need_lovelace> <have_lovelace>)")
+              err ~line
+                "require-value-leq expects two integers (require-value-leq \
+                 <need_lovelace> <have_lovelace>)")
       | other ->
-          Error
+          err ~line
             (Printf.sprintf
-               "PasCard parse: unknown body keyword %S (expected accept | \
-                reject | let | require-eq | require-lt | require-le | \
-                require-true | require-false | if-true-accept | \
-                if-eq-accept | lovelace-leq | require-value-leq)"
+               "unknown body keyword %S (expected accept | reject | let | \
+                require-* | if-true-accept | if-eq-accept | if-eq | if-lt | \
+                if-le | case | lovelace-leq | require-value-leq)"
                other))
 
 (** Fold body items: [Bind] wraps remainder as [Let]; [Stmt] right-folds
-    via [Seq]. Single statement returned as-is. *)
+    via [Seq]. *)
 let rec assemble_body (items : body_item list) : (Ast.stmt, string) result =
   match items with
   | [] ->
       Error
         "PasCard parse: missing body (accept | reject | let | require-* | \
-         if-true-accept | lovelace-leq | require-value-leq)"
+         if-* | case | lovelace-leq | require-value-leq)"
   | [ Stmt s ] -> Ok s
   | [ Bind (x, _) ] ->
       Error
@@ -276,13 +252,234 @@ let rec assemble_body (items : body_item list) : (Ast.stmt, string) result =
       | Error m -> Error m
       | Ok tail -> Ok (Ast.Seq (s, tail)))
 
+(** Parse a sequence of body items until a stop keyword (exclusive).
+
+    [stop] returns true for the first line that ends the sequence.
+    Used for [if]/[else]/[when]/[case] arm bodies. *)
+let rec parse_items_until ~(stop : string list -> bool) (lines : nline list) :
+    (body_item list * nline list, string) result =
+  match lines with
+  | [] -> Ok ([], [])
+  | nl :: rest -> (
+      let toks = tokens nl.text in
+      if stop toks then Ok ([], lines)
+      else
+        match toks with
+        | [] -> parse_items_until ~stop rest
+        | kw :: args -> (
+            match lower_ascii kw with
+            | "let" -> (
+                match args with
+                | [ id; eq; n ] when eq = "=" -> (
+                    match
+                      ( parse_let_id ~line:nl.line id,
+                        parse_int ~ctx:"let" ~line:nl.line n )
+                    with
+                    | Error m, _ | _, Error m -> Error m
+                    | Ok name, Ok v -> (
+                        match parse_items_until ~stop rest with
+                        | Error m -> Error m
+                        | Ok (items, more) ->
+                            Ok (Bind (name, Ast.Int v) :: items, more)))
+                | _ ->
+                    err ~line:nl.line
+                      "let expects 'let <id> = <int>' (spaces around =)")
+            | "case" -> (
+                match parse_case_block nl rest with
+                | Error m -> Error m
+                | Ok (stmt, more) -> (
+                    match parse_items_until ~stop more with
+                    | Error m -> Error m
+                    | Ok (items, more') ->
+                        Ok (Stmt stmt :: items, more')))
+            | "if-eq" | "if-lt" | "if-le" -> (
+                match parse_if_block ~kw:(lower_ascii kw) nl rest with
+                | Error m -> Error m
+                | Ok (stmt, more) -> (
+                    match parse_items_until ~stop more with
+                    | Error m -> Error m
+                    | Ok (items, more') ->
+                        Ok (Stmt stmt :: items, more')))
+            | "else" | "end-if" | "when" | "otherwise" | "end-case" ->
+                (* Stop keywords should have been caught by [stop]; if we
+                   see them here, treat as unexpected at this nesting. *)
+                if stop toks then Ok ([], lines)
+                else
+                  err ~line:nl.line
+                    (Printf.sprintf "unexpected %S (block structure error)" kw)
+            | _ -> (
+                match parse_simple_stmt ~line:nl.line toks with
+                | Error m -> Error m
+                | Ok stmt -> (
+                    match parse_items_until ~stop rest with
+                    | Error m -> Error m
+                    | Ok (items, more) -> Ok (Stmt stmt :: items, more)))))
+
+and items_to_stmt ~line (items : body_item list) : (Ast.stmt, string) result =
+  match assemble_body items with
+  | Error m ->
+      (* Prefer the caller's line if assemble fails with generic msg. *)
+      if String.starts_with ~prefix:"PasCard parse:" m then Error m
+      else err ~line m
+  | Ok s -> Ok s
+
+and parse_case_block (open_nl : nline) (rest : nline list) :
+    (Ast.stmt * nline list, string) result =
+  let toks = tokens open_nl.text in
+  match toks with
+  | kw :: [ scrut_tok ] when lower_ascii kw = "case" -> (
+      match parse_eq_operand ~ctx:"case" ~line:open_nl.line scrut_tok with
+      | Error m -> Error m
+      | Ok scrut ->
+          let rec parse_arms (lines : nline list)
+              (acc : (Ast.expr * Ast.stmt) list) (other : Ast.stmt option) :
+              (Ast.stmt * nline list, string) result =
+            match lines with
+            | [] -> err ~line:open_nl.line "case: missing end-case"
+            | nl :: more -> (
+                match tokens nl.text with
+                | k :: args when lower_ascii k = "when" -> (
+                    match args with
+                    | [ pat ] -> (
+                        match
+                          parse_eq_operand ~ctx:"when" ~line:nl.line pat
+                        with
+                        | Error m -> Error m
+                        | Ok pat_e -> (
+                            match
+                              parse_items_until
+                                ~stop:(function
+                                  | sk :: _ ->
+                                      let sk = lower_ascii sk in
+                                      sk = "when" || sk = "otherwise"
+                                      || sk = "end-case"
+                                  | [] -> false)
+                                more
+                            with
+                            | Error m -> Error m
+                            | Ok (items, after) -> (
+                                match items_to_stmt ~line:nl.line items with
+                                | Error m -> Error m
+                                | Ok body ->
+                                    parse_arms after ((pat_e, body) :: acc)
+                                      other)))
+                    | _ ->
+                        err ~line:nl.line
+                          "when expects one pattern (when <int|id>)")
+                | k :: _ when lower_ascii k = "otherwise" -> (
+                    if Option.is_some other then
+                      err ~line:nl.line "duplicate otherwise in case"
+                    else
+                      match
+                        parse_items_until
+                          ~stop:(function
+                            | sk :: _ -> lower_ascii sk = "end-case"
+                            | [] -> false)
+                          more
+                      with
+                      | Error m -> Error m
+                      | Ok (items, after) -> (
+                          match items_to_stmt ~line:nl.line items with
+                          | Error m -> Error m
+                          | Ok body -> parse_arms after acc (Some body)))
+                | k :: _ when lower_ascii k = "end-case" ->
+                    let otherwise =
+                      match other with
+                      | Some s -> s
+                      | None -> Ast.Reject "case-no-match"
+                    in
+                    if acc = [] then
+                      err ~line:open_nl.line "case needs at least one when arm"
+                    else
+                      let arms = List.rev acc in
+                      let rec nest = function
+                        | [] -> otherwise
+                        | (pat, body) :: rs ->
+                            Ast.If (Ast.Eq (scrut, pat), body, nest rs)
+                      in
+                      Ok (nest arms, more)
+                | _ ->
+                    err ~line:nl.line
+                      "case body expects when | otherwise | end-case")
+          in
+          parse_arms rest [] None)
+  | kw :: _ when lower_ascii kw = "case" ->
+      err ~line:open_nl.line "case expects 'case <int|id>'"
+  | _ -> err ~line:open_nl.line "internal: parse_case_block"
+
+and first_kw (nl : nline) : string option =
+  match tokens nl.text with
+  | k :: _ -> Some (lower_ascii k)
+  | [] -> None
+
+and parse_if_block ~kw (open_nl : nline) (rest : nline list) :
+    (Ast.stmt * nline list, string) result =
+  let toks = tokens open_nl.text in
+  match toks with
+  | _ :: a :: b :: [] -> (
+      match
+        ( parse_eq_operand ~ctx:kw ~line:open_nl.line a,
+          parse_eq_operand ~ctx:kw ~line:open_nl.line b )
+      with
+      | Error m, _ | _, Error m -> Error m
+      | Ok left, Ok right ->
+          let cond =
+            match kw with
+            | "if-eq" -> Ast.Eq (left, right)
+            | "if-lt" -> Ast.Lt (left, right)
+            | "if-le" -> Ast.Le (left, right)
+            | _ -> Ast.Eq (left, right)
+          in
+          (match
+             parse_items_until
+               ~stop:(function
+                 | k :: _ ->
+                     let k = lower_ascii k in
+                     k = "else" || k = "end-if"
+                 | [] -> false)
+               rest
+           with
+          | Error m -> Error m
+          | Ok (then_items, after_then) -> (
+              match items_to_stmt ~line:open_nl.line then_items with
+              | Error m -> Error m
+              | Ok then_s -> (
+                  match after_then with
+                  | nl :: more when first_kw nl = Some "else" -> (
+                      match
+                        parse_items_until
+                          ~stop:(function
+                            | k :: _ -> lower_ascii k = "end-if"
+                            | [] -> false)
+                          more
+                      with
+                      | Error m -> Error m
+                      | Ok (else_items, after_else) -> (
+                          match items_to_stmt ~line:nl.line else_items with
+                          | Error m -> Error m
+                          | Ok else_s -> (
+                              match after_else with
+                              | nl2 :: more2 when first_kw nl2 = Some "end-if"
+                                ->
+                                  Ok (Ast.If (cond, then_s, else_s), more2)
+                              | _ ->
+                                  err ~line:open_nl.line
+                                    (kw ^ ": missing end-if after else"))))
+                  | nl :: more when first_kw nl = Some "end-if" ->
+                      Ok (Ast.If (cond, then_s, Ast.Reject "else"), more)
+                  | _ ->
+                      err ~line:open_nl.line (kw ^ ": missing else or end-if")))))
+  | _ ->
+      err ~line:open_nl.line
+        (kw ^ " expects '" ^ kw ^ " <int|id> <int|id>'")
+
 let is_header_keyword (kw : string) : bool =
   match lower_ascii kw with
   | "params" | "purpose" | "redeemer" | "schema" -> true
   | _ -> false
 
 (** Parse [field:Type] tokens into (name, typ) pairs. *)
-let parse_schema_fields (toks : string list) :
+let parse_schema_fields ~line (toks : string list) :
     ((string * string) list, string) result =
   let rec loop acc = function
     | [] -> Ok (List.rev acc)
@@ -292,54 +489,49 @@ let parse_schema_fields (toks : string list) :
           when String.trim name <> "" && String.trim typ <> "" ->
             loop ((String.trim name, String.trim typ) :: acc) rest
         | _ ->
-            Error
-              (Printf.sprintf
-                 "PasCard parse: schema field expects name:Type, got %S" t))
+            err ~line
+              (Printf.sprintf "schema field expects name:Type, got %S" t))
   in
   loop [] toks
 
 (** Consume optional [params] / [purpose] / [redeemer] / [schema] headers. *)
-let parse_headers (lines : string list) :
+let parse_headers (lines : nline list) :
     ( string list
       * Cabol_kernel.Script_context.purpose option
       * Ast.redeemer_tag option
       * Ast.schema_decl option
-      * string list,
+      * nline list,
       string )
     result =
   let rec loop ~params ~purpose ~redeemer ~schema ~params_seen ~purpose_seen
       ~redeemer_seen ~schema_seen rest =
     match rest with
     | [] -> Ok (params, purpose, redeemer, schema, [])
-    | line :: more -> (
-        match tokens line with
+    | nl :: more -> (
+        match tokens nl.text with
         | [] ->
             loop ~params ~purpose ~redeemer ~schema ~params_seen ~purpose_seen
               ~redeemer_seen ~schema_seen more
         | kw :: args when is_header_keyword kw -> (
             match lower_ascii kw with
             | "params" ->
-                if params_seen then
-                  Error "PasCard parse: duplicate params line"
+                if params_seen then err ~line:nl.line "duplicate params line"
                 else
-                  let params =
-                    if args = [] then [ "ctx" ] else args
-                  in
+                  let params = if args = [] then [ "ctx" ] else args in
                   loop ~params ~purpose ~redeemer ~schema ~params_seen:true
                     ~purpose_seen ~redeemer_seen ~schema_seen more
             | "schema" -> (
-                if schema_seen then
-                  Error "PasCard parse: duplicate schema line"
+                if schema_seen then err ~line:nl.line "duplicate schema line"
                 else
                   match args with
                   | name :: ver :: fields -> (
                       match int_of_string_opt ver with
                       | None ->
-                          Error
-                            "PasCard parse: schema expects 'schema <Name> \
-                             <version> field:Type …'"
+                          err ~line:nl.line
+                            "schema expects 'schema <Name> <version> \
+                             field:Type …'"
                       | Some schema_version -> (
-                          match parse_schema_fields fields with
+                          match parse_schema_fields ~line:nl.line fields with
                           | Error m -> Error m
                           | Ok fl ->
                               let schema =
@@ -354,43 +546,40 @@ let parse_headers (lines : string list) :
                                 ~params_seen ~purpose_seen ~redeemer_seen
                                 ~schema_seen:true more))
                   | _ ->
-                      Error
-                        "PasCard parse: schema expects 'schema <Name> \
-                         <version> field:Type …'")
+                      err ~line:nl.line
+                        "schema expects 'schema <Name> <version> field:Type …'")
             | "purpose" -> (
-                if purpose_seen then
-                  Error "PasCard parse: duplicate purpose line"
+                if purpose_seen then err ~line:nl.line "duplicate purpose line"
                 else
                   match args with
                   | [ tok ] -> (
-                      match parse_purpose_token tok with
+                      match parse_purpose_token ~line:nl.line tok with
                       | Error m -> Error m
                       | Ok p ->
                           loop ~params ~purpose:(Some p) ~redeemer ~schema
                             ~params_seen ~purpose_seen:true ~redeemer_seen
                             ~schema_seen more)
                   | _ ->
-                      Error
-                        "PasCard parse: purpose expects one token \
-                         (purpose spending|minting|...)")
+                      err ~line:nl.line
+                        "purpose expects one token (purpose \
+                         spending|minting|...)")
             | "redeemer" -> (
                 if redeemer_seen then
-                  Error "PasCard parse: duplicate redeemer line"
+                  err ~line:nl.line "duplicate redeemer line"
                 else
                   match args with
                   | [ tok ] -> (
-                      match parse_redeemer_token tok with
+                      match parse_redeemer_token ~line:nl.line tok with
                       | Error m -> Error m
                       | Ok tag ->
                           loop ~params ~purpose ~redeemer:(Some tag) ~schema
                             ~params_seen ~purpose_seen ~redeemer_seen:true
                             ~schema_seen more)
                   | _ ->
-                      Error
-                        "PasCard parse: redeemer expects one token \
-                         (redeemer unit|true|false|<int>|opaque)")
-            | _ ->
-                Error "PasCard parse: internal header keyword mismatch")
+                      err ~line:nl.line
+                        "redeemer expects one token (redeemer \
+                         unit|true|false|<int>|opaque)")
+            | _ -> err ~line:nl.line "internal header keyword mismatch")
         | _ ->
             (* First non-header line begins the body. *)
             Ok (params, purpose, redeemer, schema, rest))
@@ -400,48 +589,46 @@ let parse_headers (lines : string list) :
     ~schema_seen:false lines
 
 let of_string (src : string) : (Ast.program, string) result =
-  match logical_lines src with
-  | [] -> Error "PasCard parse: empty source"
+  match numbered_lines src with
+  | [] -> err "empty source"
   | first :: rest -> (
-      match tokens first with
+      match tokens first.text with
       | kw :: name :: extra when lower_ascii kw = "program" ->
           if extra <> [] then
-            Error
-              "PasCard parse: program line is 'program <Name>' (one name)"
+            err ~line:first.line "program line is 'program <Name>' (one name)"
           else if String.trim name = "" then
-            Error "PasCard parse: empty program name"
+            err ~line:first.line "empty program name"
           else (
             match parse_headers rest with
             | Error m -> Error m
             | Ok (params, purpose, redeemer, schema, body_lines) -> (
                 match
-                  body_lines
-                  |> List.map parse_body_line
-                  |> List.fold_left
-                       (fun acc r ->
-                         match (acc, r) with
-                         | Error m, _ | _, Error m -> Error m
-                         | Ok xs, Ok item -> Ok (xs @ [ item ]))
-                       (Ok [])
+                  parse_items_until ~stop:(fun _ -> false) body_lines
                 with
                 | Error m -> Error m
-                | Ok items -> (
-                    match assemble_body items with
-                    | Error m -> Error m
-                    | Ok body ->
-                        Ok
-                          {
-                            Ast.name;
-                            params;
-                            body;
-                            purpose;
-                            spending_view = None;
-                            redeemer;
-                            schema;
-                          })))
+                | Ok (items, leftover) -> (
+                    match leftover with
+                    | nl :: _ ->
+                        err ~line:nl.line
+                          (Printf.sprintf
+                             "unexpected trailing line %S" nl.text)
+                    | [] -> (
+                        match assemble_body items with
+                        | Error m -> Error m
+                        | Ok body ->
+                            Ok
+                              {
+                                Ast.name;
+                                params;
+                                body;
+                                purpose;
+                                spending_view = None;
+                                redeemer;
+                                schema;
+                              }))))
       | _ ->
-          Error
-            "PasCard parse: first non-empty line must be 'program <Name>'")
+          err ~line:first.line
+            "first non-empty line must be 'program <Name>'")
 
 let of_file (path : string) : (Ast.program, string) result =
   match

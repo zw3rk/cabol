@@ -1172,6 +1172,86 @@ let test_surface_c06_mint_sc _ =
       assert_artifacts_ok ~label:"c06 surface" out;
       assert_bool "c06 eval unit" (Eval_reference.is_unit_success ev)
 
+(** PASC-0 multi-line case: desugars to nested If, compiles + SC eval. *)
+let test_parse_case_redeemer_block _ =
+  let src =
+    String.concat "\n"
+      [
+        "program CaseRedeemer";
+        "params ctx";
+        "purpose spending";
+        "redeemer 0";
+        "case redeemer_tag";
+        "when 0";
+        "  require-lt 500 1000";
+        "  lovelace-leq 5 10";
+        "  accept";
+        "when 1";
+        "  reject refund";
+        "otherwise";
+        "  reject bad-redeemer";
+        "end-case";
+        "";
+      ]
+  in
+  match Pascard.Parse.of_string src with
+  | Error m -> assert_failure m
+  | Ok p -> (
+      match p.body with
+      | Pascard.Ast.If (Pascard.Ast.Eq _, _, _) ->
+          let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+          let out, ev = Pascard.eval_with_sc_fixture fx p in
+          assert_artifacts_ok ~label:"case redeemer sc" out;
+          assert_bool "case redeemer eval unit"
+            (Eval_reference.is_unit_success ev);
+          let fx_bad = Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture () in
+          let out_bad, ev_bad = Pascard.eval_with_sc_fixture fx_bad p in
+          assert_artifacts_ok ~label:"case redeemer reject path" out_bad;
+          assert_bool "case redeemer reject not unit"
+            (not (Eval_reference.is_unit_success ev_bad))
+      | _ -> assert_failure "expected case desugar to If")
+
+(** PASC-0 multi-line if-eq / if-lt with else/end-if. *)
+let test_parse_if_eq_block _ =
+  let src =
+    "program IfBlk\nparams ctx\nlet x = 3\nif-eq x 3\naccept\nelse\nreject no\nend-if\n"
+  in
+  match Pascard.Parse.of_string src with
+  | Error m -> assert_failure m
+  | Ok p ->
+      assert_artifacts_ok ~label:"if-eq block"
+        (Pascard.compile_program p)
+
+let test_parse_if_lt_block _ =
+  let src =
+    "program IfLt\nparams ctx\nif-lt 1 2\naccept\nelse\nreject no\nend-if\n"
+  in
+  match Pascard.Parse.of_string src with
+  | Error m -> assert_failure m
+  | Ok p ->
+      assert_artifacts_ok ~label:"if-lt block" (Pascard.compile_program p)
+
+let test_parse_case_errors_located _ =
+  let src = "program P\nparams ctx\ncase x\nend-case\n" in
+  match Pascard.Parse.of_string src with
+  | Ok _ -> assert_failure "empty case should fail"
+  | Error msg ->
+      assert_bool "mentions line"
+        (contains_substr msg "line ");
+      assert_bool "mentions case/when"
+        (contains_substr msg "when" || contains_substr msg "case")
+
+let test_surface_c01_case_file _ =
+  let path = Filename.concat examples_dir "c01_case_redeemer.pascard" in
+  match Pascard.Parse.of_file path with
+  | Error m -> assert_failure m
+  | Ok p ->
+      let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+      let out, ev = Pascard.eval_with_sc_fixture fx p in
+      assert_artifacts_ok ~label:"c01_case_redeemer" out;
+      assert_bool "c01 case eval unit"
+        (Eval_reference.is_unit_success ev)
+
 (** PASC-0: error corpus — each must fail parse with non-empty message.
     Target ≥ 30 cases (dossier bar). *)
 let test_parse_error_corpus _ =
@@ -1653,10 +1733,17 @@ let suite =
          "PASC-0: schema header parse" >:: test_parse_schema_header;
          "PASC-0: if-eq-accept residual" >:: test_parse_if_eq_accept;
          "PASC-0: pretty of_program non-empty" >:: test_pretty_program;
+         "PASC-0: multi-line case redeemer + SC accept/reject"
+         >:: test_parse_case_redeemer_block;
+         "PASC-0: multi-line if-eq block" >:: test_parse_if_eq_block;
+         "PASC-0: multi-line if-lt block" >:: test_parse_if_lt_block;
+         "PASC-0: case error is located" >:: test_parse_case_errors_located;
          "PASC-3: surface c01_sc_vesting + SC fixture eval"
          >:: test_surface_c01_sc_fixture_eval;
          "PASC-3: surface c06_mint_sc parse+compile"
          >:: test_surface_c06_mint_sc;
+         "PASC-3: surface c01_case_redeemer + SC eval"
+         >:: test_surface_c01_case_file;
        ]
 
 let () = run_test_tt_main suite

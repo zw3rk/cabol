@@ -19,10 +19,10 @@ Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 
 | WP | Status | Evidence | Blocker |
 |----|--------|----------|---------|
-| PASC-0 syntax/grammar | **partial→advanced** | Line surface + `Pretty`; parse error corpus **≥40** cases; still not Menhir | Full grammar / structured `case` |
+| PASC-0 syntax/grammar | **partial→advanced** | Line surface + multi-line **`case`/`when`/`end-case`** + **`if-eq|lt|le`…`end-if`**; located `line N:` errors; Pretty; corpus ≥40; still not Menhir | Full Pascal surface / Menhir |
 | PASC-1 types/schemas | **partial** | Surface `schema Name Ver field:Type…` header + kernel fingerprint; C03 | Records/variants/enums surface |
-| PASC-2 PasCore scalar control | **partial** | Host If/Seq/Require/Let + residual Eq/Lt/Le + `if-eq-accept` | Full PasCore interpreter |
-| PASC-3 C01+C06 + SC eval | **partial→advanced** | Surface `c01_sc_vesting` + `c06_mint_sc` parse/compile + `eval_with_sc_fixture`; `make test-pascard` 103 OK | Richer SC field use in surface (not only host bind) |
+| PASC-2 PasCore scalar control | **partial→advanced** | Host If/Seq/Require/Let + residual Eq/Lt/Le; multi-line if/case desugar to nested If | Full PasCore interpreter |
+| PASC-3 C01+C06 + SC eval | **partial→advanced** | Surface `c01_sc_vesting`, `c01_case_redeemer` (accept+reject SC), `c06_mint_sc`; `make test-pascard` **108 OK** | Full SC field decode in surface |
 | PASC-4 bounded collections | **open** | — | |
 | PASC-5 purposes/artifacts | **partial** | purpose + redeemer + schema headers | Six purposes full surface |
 | PASC-6 audit preview | **open** | — | |
@@ -58,9 +58,9 @@ Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 
 | Bar | Status | Evidence | Blocker |
 |-----|--------|----------|---------|
-| Dedicated C01–C06 fixtures | **partial→advanced** | `test/family/cabol/c00–c06_*.cabol` | Real policy bodies (now always-accept stand-ins) |
-| Class A on dedicated set | **done** (for current bodies) | `make test-class-a-family` 7/7 | |
-| C01 vs PasCard agreement | **partial** | Accept path documented in c01-agreement.log | Shared reject vectors |
+| Dedicated C01–C06 fixtures | **partial→advanced** | `test/family/cabol/c00–c06_*.cabol`; C01 has host IF deadline+lovelace body (not empty) | Full SC redeemer reject port |
+| Class A on dedicated set | **done** (for current bodies) | Class A 7/7; C01 UPLC ~369 B | |
+| C01 vs PasCard agreement | **partial** | Accept path shared constants (500<1000, 5≤10); PasCard SC reject; CABOL reject open | Shared reject vectors |
 
 ## Honest incomplete (anti-early-exit)
 
@@ -75,3 +75,4 @@ MVP bars, and real CABOL policy bodies (or explicit narrows) land.
 - 2026-08-06 (later): PasCard PASC-0/1/3 slice — schema header, require-le / if-eq-accept, Pretty module, ≥40 error corpus, surface C01+C06 SC eval tests; `make test-pascard` 103 OK (`pascard-mvp.log`).
 - 2026-08-06 (later): AdaBasic ABAS-0/2 — IF surface, REQUIRE >=/=, pretty, error corpus, `c01_from_sc_fixture`; `make test-adabasic` 22 OK.
 - 2026-08-06 (later): CardaLog CLOG-2 recovery-vault policy fixture + compile/explain; 18 OK. Karda 21 OK (library-exit remains).
+- 2026-08-06 (later): PasCard multi-line `case`/`if-eq|lt|le` blocks + located errors; `c01_case_redeemer` SC accept/reject; family C01 real host IF body; test-pascard 108 OK.
