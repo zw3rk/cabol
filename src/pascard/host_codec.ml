@@ -281,3 +281,57 @@ let vesting_datum_values ~(beneficiary : string) ~(deadline_ms : int) :
     [Constr tag [I f0; I f1; …]] (integer fields only). *)
 let constr_int_payload ~(tag : int) (ints : int list) : U.data =
   U.Constr (Z.of_int tag, List.map (fun n -> U.I (Z.of_int n)) ints)
+
+(** Nested Constr product helper: [Constr outer_tag [inner; …outer_tail_ints]].
+    [inner] is typically another Constr (variant/record payload). *)
+let constr_nested ~(outer_tag : int) ~(inner : U.data)
+    ?(outer_tail : int list = []) () : U.data =
+  let tail = List.map (fun n -> U.I (Z.of_int n)) outer_tail in
+  U.Constr (Z.of_int outer_tag, inner :: tail)
+
+(** Walk nested Constr fields via [Data_project.field_at], then project the
+    leaf as [int]. [path] is 0-based field indices from the root Constr
+    (e.g. [[0; 1]] = outer.field0.field1). Empty path is rejected. *)
+let project_path_int (d : U.data) ~(path : int list) : (int, string) result =
+  match path with
+  | [] -> Error "Host_codec.project_path_int: empty path"
+  | idxs ->
+      let rec walk cur = function
+        | [] -> Error "Host_codec.project_path_int: internal empty"
+        | [ last ] -> (
+            match Cabol_kernel.Data_project.field_int cur ~index:last with
+            | Ok n -> Ok n
+            | Error e ->
+                Error
+                  (Printf.sprintf "Host_codec.project_path_int leaf: %s" e))
+        | i :: rest -> (
+            match Cabol_kernel.Data_project.field_at cur ~index:i with
+            | Error e ->
+                Error
+                  (Printf.sprintf "Host_codec.project_path_int step %d: %s" i
+                     e)
+            | Ok next -> walk next rest)
+      in
+      walk d idxs
+
+(** Project [(name, path)] integer bindings from nested Constr Data. *)
+let project_path_bindings (d : U.data) (specs : (string * int list) list) :
+    ((string * int) list, string) result =
+  let rec go acc = function
+    | [] -> Ok (List.rev acc)
+    | (name, path) :: rest -> (
+        match project_path_int d ~path with
+        | Error e ->
+            Error
+              (Printf.sprintf "Host_codec.project_path_bindings field %S: %s"
+                 name e)
+        | Ok n -> go ((name, n) :: acc) rest)
+  in
+  go [] specs
+
+(** Nested Constr / variant payload residual inject via path projection. *)
+let inject_from_nested_paths ~(fields : (string * int list) list) (d : U.data)
+    (prog : Ast.program) : (Ast.program, string) result =
+  match project_path_bindings d fields with
+  | Error e -> Error e
+  | Ok binds -> Ok (inject_int_bindings binds prog)

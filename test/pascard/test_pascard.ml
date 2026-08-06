@@ -3706,6 +3706,240 @@ let test_cli_compile_cost_report _ =
   assert_bool "CLI cost unit text-chars"
     (contains_substr text "text-chars-not-ledger")
 
+(** PASC-1 W5: nested Constr path inject (Data_project walk) + BE-009. *)
+let test_nested_constr_path_inject_eval _ =
+  (* Outer Constr 0 [ Inner Constr 0 [I amount; I fee]; I spare ] *)
+  let inner = Pascard.Host_codec.constr_int_payload ~tag:0 [ 40; 3 ] in
+  let nested =
+    Pascard.Host_codec.constr_nested ~outer_tag:0 ~inner ~outer_tail:[ 9 ] ()
+  in
+  (match Pascard.Host_codec.project_path_int nested ~path:[ 0; 0 ] with
+  | Error e -> assert_failure ("path amount: " ^ e)
+  | Ok n -> assert_equal ~printer:string_of_int 40 n);
+  (match Pascard.Host_codec.project_path_int nested ~path:[ 0; 1 ] with
+  | Error e -> assert_failure ("path fee: " ^ e)
+  | Ok n -> assert_equal ~printer:string_of_int 3 n);
+  (match Pascard.Host_codec.project_path_int nested ~path:[ 1 ] with
+  | Error e -> assert_failure ("path spare: " ^ e)
+  | Ok n -> assert_equal ~printer:string_of_int 9 n);
+  let base : Pascard.Ast.program =
+    {
+      name = "NestedClaim";
+      params = [ "ctx" ];
+      body =
+        Pascard.Ast.Seq
+          ( Pascard.Ast.Require
+              ( Pascard.Ast.Le (Pascard.Ast.Var "amount", Pascard.Ast.Int 100),
+                "amount-cap" ),
+            Pascard.Ast.Seq
+              ( Pascard.Ast.Require
+                  ( Pascard.Ast.Le (Pascard.Ast.Var "fee", Pascard.Ast.Int 10),
+                    "fee-cap" ),
+                Pascard.Ast.Accept ) );
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      spending_view = None;
+      redeemer = None;
+      schema = None;
+      types = [];
+      functions = [];
+    }
+  in
+  (match
+     Pascard.Host_codec.inject_from_nested_paths
+       ~fields:[ ("amount", [ 0; 0 ]); ("fee", [ 0; 1 ]) ]
+       nested base
+   with
+  | Error e -> assert_failure ("nested inject ok: " ^ e)
+  | Ok p_ok ->
+      assert_bool "host accept nested amount/fee"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p_ok));
+      assert_artifacts_ok ~label:"nested constr compile"
+        (Pascard.compile_program p_ok);
+      let r = eval_validator_of_program p_ok in
+      assert_bool
+        (Printf.sprintf "BE-009 nested accept; got %s"
+           (Eval_reference.string_of_outcome r))
+        (Eval_reference.is_unit_success r));
+  (* Reject: amount over cap. *)
+  let inner_bad = Pascard.Host_codec.constr_int_payload ~tag:0 [ 200; 3 ] in
+  let nested_bad =
+    Pascard.Host_codec.constr_nested ~outer_tag:0 ~inner:inner_bad ()
+  in
+  match
+    Pascard.Host_codec.inject_from_nested_paths
+      ~fields:[ ("amount", [ 0; 0 ]); ("fee", [ 0; 1 ]) ]
+      nested_bad base
+  with
+  | Error e -> assert_failure ("nested inject bad: " ^ e)
+  | Ok p_bad ->
+      assert_bool "host reject nested amount"
+        (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p_bad));
+      assert_bool "BE-009 nested reject"
+        (Eval_reference.is_failure (eval_validator_of_program p_bad))
+
+(** PASC-3 W5: residual uses fields projected from SC Data blob (not ignore). *)
+let test_sc_data_project_inject_with_data _ =
+  let fx_ok = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let ctx = Cabol_kernel.Sc_fixture.to_script_context_data fx_ok in
+  (match Pascard.project_sc_data_int_bindings ctx with
+  | Error e -> assert_failure ("project accept: " ^ e)
+  | Ok binds ->
+      assert_equal ~printer:string_of_int 0
+        (List.assoc "redeemer_tag" binds);
+      assert_equal ~printer:string_of_int 1_000
+        (List.assoc "deadline_ms" binds);
+      assert_equal ~printer:string_of_int 0
+        (List.assoc "own_ref_index" binds));
+  let base = Pascard.c01_sc_data_only_ast () in
+  (* Path A: SC Data_project inject + evaluate_validator_with_data. *)
+  let out_a, ev_a, inj_a = Pascard.eval_with_sc_data_project fx_ok base in
+  (match inj_a with
+  | Error e -> assert_failure ("with_sc_data_project: " ^ e)
+  | Ok _ -> ());
+  assert_artifacts_ok ~label:"sc data project compile" out_a;
+  assert_bool
+    (Printf.sprintf "sc-data-project with_data accept; got %s"
+       (Eval_reference.string_of_outcome ev_a))
+    (Eval_reference.is_unit_success ev_a);
+  (* Path B: flat inject still works for the same residual fields. *)
+  let flat = Pascard.with_sc_fixture fx_ok base in
+  let out_b = Pascard.compile_program flat in
+  assert_artifacts_ok ~label:"flat inject compile" out_b;
+  (match out_b.artifacts with
+  | None -> assert_failure "flat: no arts"
+  | Some arts ->
+      let ev_flat = Eval_reference.evaluate_validator arts in
+      let ev_data = Eval_reference.evaluate_validator_with_data arts ctx in
+      assert_bool "flat unit" (Eval_reference.is_unit_success ev_flat);
+      assert_bool "flat+with_data unit"
+        (Eval_reference.is_unit_success ev_data));
+  (* Reject via Data_project: bad redeemer in SC blob. *)
+  let fx_bad = Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture () in
+  let _out_r, ev_r, inj_r = Pascard.eval_with_sc_data_project fx_bad base in
+  (match inj_r with
+  | Error e -> assert_failure ("reject inject: " ^ e)
+  | Ok p ->
+      assert_bool "host reject redeemer from SC data"
+        (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p)));
+  assert_bool
+    (Printf.sprintf "sc-data-project with_data reject; got %s"
+       (Eval_reference.string_of_outcome ev_r))
+    (Eval_reference.is_failure ev_r);
+  (* Deadline reject axis. *)
+  let fx_dl = Cabol_kernel.Sc_fixture.c01_reject_deadline_fixture () in
+  let _out_d, ev_d, _ = Pascard.eval_with_sc_data_project fx_dl base in
+  assert_bool
+    (Printf.sprintf "sc-data-project deadline reject; got %s"
+       (Eval_reference.string_of_outcome ev_d))
+    (Eval_reference.is_failure ev_d)
+
+(** PASC-4 W5: list-fold unblock note documented; best residual is PAdd. *)
+let test_list_fold_unblock_and_best_residual _ =
+  let note = Pascard.Bound_coll.list_fold_unblock_note in
+  assert_bool "unblock mentions HeadList" (contains_substr note "HeadList");
+  assert_bool "unblock mentions PAdd" (contains_substr note "PAdd");
+  assert_bool "unblock mentions mkNilData" (contains_substr note "mkNilData");
+  match Pascard.Bound_coll.make ~name:"w" ~max_len:8 [ 5; 15; 20 ] with
+  | Error e -> assert_failure e
+  | Ok c ->
+      let p =
+        Pascard.Bound_coll.to_sum_threshold_program ~threshold:30 c
+      in
+      (match Pascard.Lower.to_cps p with
+      | Error m -> assert_failure m
+      | Ok cps ->
+          assert_bool "best residual has PAdd"
+            (cps_has_primop Cabol_cps.Cps_ast.PAdd cps.body);
+          assert_bool "best residual not HeadList walk"
+            (not (cps_has_primop Cabol_cps.Cps_ast.PHeadList cps.body)));
+      assert_bool "BE-009 best residual unit"
+        (Eval_reference.is_unit_success (eval_validator_of_program p))
+
+(** PASC-5 W5: CLI --blueprint emits stub JSON. *)
+let test_cli_compile_blueprint _ =
+  skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
+  let path = fixture_path "accept.pascard" in
+  let tmp =
+    Filename.concat (Filename.get_temp_dir_name ())
+      (Printf.sprintf "pascard-bp-%d.out" (Random.bits ()))
+  in
+  let cleanup () = try Sys.remove tmp with _ -> () in
+  cleanup ();
+  let status =
+    Sys.command
+      (Printf.sprintf "%s compile %s -o /dev/null --blueprint >%s 2>/dev/null"
+         (Filename.quote pascard_exe) (Filename.quote path)
+         (Filename.quote tmp))
+  in
+  assert_equal ~printer:string_of_int ~msg:"compile --blueprint exit 0" 0
+    status;
+  let text =
+    In_channel.with_open_text tmp (fun ic -> In_channel.input_all ic)
+  in
+  cleanup ();
+  assert_bool "CLI blueprint pascardStub"
+    (contains_substr text "pascardStub");
+  assert_bool "CLI blueprint preamble"
+    (contains_substr text "\"preamble\"");
+  assert_bool "CLI blueprint plutus v3"
+    (contains_substr text "\"plutusVersion\":\"v3\"")
+
+(** PASC-5 W5: cost_report always (ok path + fail); blueprint on success. *)
+let test_artifacts_api_stubs_always _ =
+  let ok = Pascard.compile_program (Pascard.always_accept_ast ()) in
+  assert_artifacts_ok ~label:"stubs ok compile" ok;
+  let report = Pascard.cost_report_json ok in
+  assert_bool "ok cost always" (contains_substr report "\"ok\":true");
+  assert_bool "ok cost version"
+    (contains_substr report Pascard.language_version);
+  (match Pascard.blueprint_stub_json ~title:"Always" ok with
+  | None -> assert_failure "blueprint always Some on success"
+  | Some bp ->
+      assert_bool "bp version" (contains_substr bp Pascard.language_version);
+      assert_bool "bp language" (contains_substr bp "pascard"));
+  let bad = Pascard.compile_source "nope\n" in
+  let bad_r = Pascard.cost_report_json bad in
+  assert_bool "fail cost always" (contains_substr bad_r "\"ok\":false");
+  assert_equal None (Pascard.blueprint_stub_json ~title:"x" bad)
+
+(** PASC-6 W5: AUDIT-FREEZE file exists + version string freeze bar. *)
+let test_audit_freeze_acceptance _ =
+  let path = Filename.concat examples_dir "AUDIT-FREEZE.md" in
+  assert_bool "AUDIT-FREEZE.md exists" (Sys.file_exists path);
+  let text =
+    In_channel.with_open_text path (fun ic -> In_channel.input_all ic)
+  in
+  assert_bool "freeze has 0.1.0-rc1" (contains_substr text "0.1.0-rc1");
+  assert_bool "freeze has language_id pascard"
+    (contains_substr text "pascard");
+  assert_bool "freeze mentions final" (contains_substr text "final");
+  assert_bool "freeze mentions PASC-6" (contains_substr text "PASC-6");
+  assert_equal ~printer:(fun s -> s) ~msg:"runtime language_version"
+    "0.1.0-rc1" Pascard.language_version;
+  assert_equal ~printer:(fun s -> s) "pascard" Pascard.language_id;
+  (* version CLI echoes freeze stamp. *)
+  skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
+  let tmp =
+    Filename.concat (Filename.get_temp_dir_name ())
+      (Printf.sprintf "pascard-ver-%d.out" (Random.bits ()))
+  in
+  let cleanup () = try Sys.remove tmp with _ -> () in
+  cleanup ();
+  let status =
+    Sys.command
+      (Printf.sprintf "%s version >%s 2>/dev/null"
+         (Filename.quote pascard_exe) (Filename.quote tmp))
+  in
+  assert_equal ~printer:string_of_int 0 status;
+  let ver =
+    In_channel.with_open_text tmp (fun ic -> In_channel.input_all ic)
+  in
+  cleanup ();
+  assert_bool "CLI version has 0.1.0-rc1"
+    (contains_substr ver "0.1.0-rc1");
+  assert_bool "CLI version has language_id"
+    (contains_substr ver "language_id=pascard")
+
 let suite =
   "pascard"
   >::: [
@@ -3898,6 +4132,18 @@ let suite =
          >:: test_cost_report_and_blueprint_stub;
          "PASC-5 CLI: compile --cost-report stdout"
          >:: test_cli_compile_cost_report;
+         "PASC-1 W5: nested Constr path inject + BE-009"
+         >:: test_nested_constr_path_inject_eval;
+         "PASC-3 W5: SC Data_project inject + with_data accept/reject"
+         >:: test_sc_data_project_inject_with_data;
+         "PASC-4 W5: list-fold unblock note + best PAdd residual"
+         >:: test_list_fold_unblock_and_best_residual;
+         "PASC-5 W5: CLI --blueprint stub JSON"
+         >:: test_cli_compile_blueprint;
+         "PASC-5 W5: artifacts API stubs always"
+         >:: test_artifacts_api_stubs_always;
+         "PASC-6 W5: AUDIT-FREEZE acceptance + version stamp"
+         >:: test_audit_freeze_acceptance;
          "PASC-0: schema header parse" >:: test_parse_schema_header;
          "PASC-0: if-eq-accept residual" >:: test_parse_if_eq_accept;
          "PASC-0: pretty of_program non-empty" >:: test_pretty_program;

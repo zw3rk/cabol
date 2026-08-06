@@ -1,46 +1,47 @@
-# PasCard — AUDIT-FREEZE (PASC-6 freeze candidate)
+# PasCard — AUDIT-FREEZE (PASC-6 W5 freeze)
 
-**Status:** freeze **candidate** (not signed off; not a programme goal-complete claim)  
-**Lane:** PasCard (`family/pascard-dev`)  
-**Date:** 2026-08-06  
-**Proposed language version:** `0.1.0-rc1` (runtime still stamps `language_version = "0.0.0"` until freeze is accepted)  
+**Status:** **final for lane W5 bar** (not external/third-party audit sign-off;
+not a multi-language goal-complete claim)
+**Lane:** PasCard (`family/pascard-dev`)
+**Date:** 2026-08-06
+**Language version:** `0.1.0-rc1` (stamped in `Pascard.language_version`)
 **Re-run evidence:** `make test-pascard`
 
-This document freezes a **reviewable snapshot** of the product FE for external /
-cross-lane audit. It is not a full dossier audit pack, LSP, or CIP-57 product
-path.
+This document freezes a **reviewable snapshot** of the product FE for cross-lane
+audit prep. It is not a full dossier audit pack, LSP, or production CIP-57 path.
 
 ---
 
-## 1. Version freeze proposal
+## 1. Version freeze
 
-| Field | Candidate value | Notes |
-|-------|-----------------|-------|
+| Field | Freeze value | Notes |
+|-------|--------------|-------|
 | `language_id` | `pascard` | Stable; stamped on `Backend_input` / config |
-| `language_version` (code today) | `0.0.0` | Skeleton stamp |
-| `language_version` (proposed freeze) | `0.1.0-rc1` | Bump only after review sign-off |
+| `language_version` | `0.1.0-rc1` | Code stamp matches this freeze |
 | Surface | Line-oriented + Menhir primary | RD fallback residual for edge forms |
 | Lower | Host fold + residual `PEq` / `PLte` / `PAdd` | `No_fields`; no TSelect |
 | Purpose default | Spending | All six Plutus V3 purposes parse |
 
 **Freeze means:** no silent surface renames of shipped keywords without a
 changelog note; negative corpus must stay green; cost-report stub shape
-keys remain stable (`ok`, `uplc_chars`, `unit`, …).
+keys remain stable (`ok`, `uplc_chars`, `unit`, …); `language_version` bump
+requires a freeze doc update.
 
 ---
 
-## 2. Evidence bullets (current HEAD)
+## 2. Evidence bullets (W5)
 
 1. **Smoke vertical** — `Pascard.compile_smoke` → UPLC artifacts, no Error diags.
 2. **Host-fold requires** — `require-eq` / `require-lt` / `lovelace-leq` / value-leq accept+reject.
-3. **Residual PEq / PLte** — `Let` + `require-eq var int`, multi-sig threshold (C02).
-4. **PASC-1 Constr inject** — `Host_codec` / `Data_project` Claim(amount) + BE-009.
-5. **PASC-3 SC surface** — C01/C06 fixtures + `evaluate_validator_with_data`.
-6. **PASC-4 residual sum** — fixed-N `PAdd` chain + threshold accept/reject.
+3. **Residual PEq / PLte / PAdd** — Let+require, multi-sig, fixed-N sum threshold.
+4. **PASC-1 Constr inject** — flat + **nested** Constr via `Data_project` / path inject + BE-009.
+5. **PASC-3 SC surface** — C01/C06 flat inject; **SC Data_project inject** + `evaluate_validator_with_data`.
+6. **PASC-4 residual sum** — fixed-N `PAdd` chain (list-walk fold blocked; see `list_fold_unblock_note`).
 7. **PASC-5 maps** — `source_map_v3 = Some`; CLI `--source-map` writes `.uplc.map`.
-8. **PASC-5 stubs** — `cost_report_json` + `blueprint_stub_json` (text sizes / CIP-57 shape).
+8. **PASC-5 stubs** — `cost_report_json` + `blueprint_stub_json`; CLI `--cost-report` / `--blueprint`.
 9. **PASC-0 pretty roundtrip** — multi-stmt program parse → pretty → parse (shape).
 10. **PASC-6 negative corpus** — ≥50 located parse errors (`test_parse_error_corpus`).
+11. **PASC-6 freeze acceptance** — this file exists + version string asserted in suite.
 
 ---
 
@@ -76,21 +77,24 @@ golden first-error line dumps.
 ## 5. What is *not* claimed
 
 - Full ISO Pascal / complete dossier surface polish.
-- Nested Constr encode, unbounded list fold / HeadList.
-- Residual programs that decode live ScriptContext Data on-chain.
+- On-chain residual that **decodes** live ScriptContext Data in CEK (host
+  `Data_project` inject is the W5 path; residual still ignores the applied arg).
+- Residual `HeadList`/`NullList` list fold (blocked: no CPS list constant +
+  BE-009 lacks `mkNilData`/`iData`/`unIData`).
 - Full Class-A `source_map_locs` tables (map skeleton only).
-- External audit sign-off or language-version freeze (this is a **candidate**).
+- External third-party audit sign-off.
 
 ---
 
 ## 6. Residual checklist (post-freeze)
 
-- [ ] Accept `0.1.0-rc1` stamp in `language_version` after review.
+- [x] Stamp `0.1.0-rc1` in `language_version` (W5).
 - [ ] Wire double-CBOR hex into blueprint stub or bridge to monorepo Cip57.
 - [ ] Expand negative corpus toward property/fuzz generation.
 - [ ] Ledger-era cost units once `pluc` is available.
 - [ ] External review pack (K / q / APL / Cardano sections).
+- [ ] CPS list constant or BE-009 Data-list build → residual HeadList fold.
 
 ---
 
-*Not a goal-complete claim. Progress only.*
+*W5 lane freeze final. Not a multi-language goal-complete claim.*

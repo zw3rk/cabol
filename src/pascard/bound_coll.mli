@@ -25,12 +25,16 @@ val to_threshold_program :
 (** Max N for residual bulk-sum (fixed-length PAdd chain). *)
 val max_sum_residual_n : int
 
+(** Why residual [HeadList]/[NullList]/[MkCons] fold is blocked; best
+    residual is [to_sum_threshold_program] (fixed-N [PAdd]). *)
+val list_fold_unblock_note : string
+
 (** Fixed-length residual sum + threshold: multi-step [PAdd] then residual
     [PLte threshold ≤ sum]. Not host-fold + inject alone.
     Accepts when [threshold ≤ sum items]. N ≤ [max_sum_residual_n].
 
-    Uses unrolled [PAdd] (not [HeadList]/[NullList] list fold): full list
-    builtins need [mkNilData]/[iData]/[unIData] beyond current BE-009. *)
+    Uses unrolled [PAdd] (not [HeadList]/[NullList] list fold): see
+    [list_fold_unblock_note]. *)
 val to_sum_threshold_program :
   ?name:string ->
   ?reject_message:string ->

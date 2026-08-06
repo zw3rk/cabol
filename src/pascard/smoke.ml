@@ -7,7 +7,9 @@
 open Cabol_backend
 
 let language_id = "pascard"
-let language_version = "0.0.0"
+
+(* W5 / PASC-6 freeze stamp (matches examples/pascard/AUDIT-FREEZE.md). *)
+let language_version = "0.1.0-rc1"
 
 (** Surface schema → kernel [Schema.t] (field order preserved). *)
 let schema_to_kernel (s : Ast.schema_decl) : Cabol_kernel.Schema.t =
@@ -698,6 +700,133 @@ let with_sc_fixture (fx : Cabol_kernel.Sc_fixture.t) (prog : Ast.program) :
     | Cabol_kernel.Sc_fixture.Minting m -> Some (Ast.Int m.redeemer_int)
   in
   { prog with body; purpose; spending_view; redeemer }
+
+(** Project residual ints from a ScriptContext [Data] blob via
+    [Data_project] (PASC-3 — uses the blob, not [flat_int_params] alone).
+
+    Paths (Plutus V3 skeleton from [Sc_fixture.to_script_context_data]):
+    - [redeemer_tag] ← SC.field1 (Integer redeemer)
+    - Spending: [own_ref_index] ← ScriptInfo.TxOutRef.index ([2;0;1])
+    - Spending: [deadline_ms]/[deadline] ← Just VestingDatum.deadline
+      ([2;1;0;1])
+    Lovelace need/have are **not** encoded in the minimal SC Data skeleton
+    (teaching flat inject only); callers that need them must still use
+    [with_sc_fixture] or host-side flat binds. *)
+let project_sc_data_int_bindings (ctx : Cabol_uplc.Uplc_ast.data) :
+    ((string * int) list, string) result =
+  match Cabol_kernel.Data_project.field_int ctx ~index:1 with
+  | Error e -> Error ("project_sc_data redeemer: " ^ e)
+  | Ok redeemer_tag -> (
+      match Cabol_kernel.Data_project.field_at ctx ~index:2 with
+      | Error e -> Error ("project_sc_data script_info: " ^ e)
+      | Ok script_info -> (
+          match Cabol_kernel.Data_project.tag_of script_info with
+          | Error e -> Error ("project_sc_data script_info tag: " ^ e)
+          | Ok tag
+            when tag = Cabol_common.Plutus_v3.ScriptInfo.spending_tag -> (
+              (* ScriptInfo Spending = Constr 1 [TxOutRef, Maybe Datum] *)
+              match
+                Host_codec.project_path_int script_info ~path:[ 0; 1 ]
+              with
+              | Error e -> Error ("project_sc_data own_ref_index: " ^ e)
+              | Ok own_ref_index -> (
+                  match
+                    Host_codec.project_path_int script_info
+                      ~path:[ 1; 0; 1 ]
+                  with
+                  | Error e -> Error ("project_sc_data deadline: " ^ e)
+                  | Ok deadline_ms ->
+                      Ok
+                        [
+                          ("redeemer_tag", redeemer_tag);
+                          ("own_ref_index", own_ref_index);
+                          ("deadline_ms", deadline_ms);
+                          ("deadline", deadline_ms);
+                        ]))
+          | Ok tag
+            when tag = Cabol_common.Plutus_v3.ScriptInfo.minting_tag ->
+              Ok [ ("redeemer_tag", redeemer_tag) ]
+          | Ok tag ->
+              Error
+                (Printf.sprintf
+                   "project_sc_data: unsupported ScriptInfo tag %d" tag)))
+
+(** Inject Lets from [to_script_context_data] via [Data_project] paths.
+    Metadata (purpose / view / redeemer tag) still stamped from the host
+    fixture record so lower inject stays consistent. *)
+let with_sc_data_project (fx : Cabol_kernel.Sc_fixture.t) (prog : Ast.program)
+    : (Ast.program, string) result =
+  let ctx = Cabol_kernel.Sc_fixture.to_script_context_data fx in
+  match project_sc_data_int_bindings ctx with
+  | Error e -> Error e
+  | Ok binds ->
+      let body =
+        List.fold_left
+          (fun body (name, n) -> Ast.Let (name, Ast.Int n, body))
+          prog.body binds
+      in
+      let purpose = Some (Cabol_kernel.Sc_fixture.purpose fx) in
+      let spending_view =
+        match fx with
+        | Cabol_kernel.Sc_fixture.Spending s ->
+            Some (Cabol_kernel.Sc_fixture.to_spending_view s)
+        | Cabol_kernel.Sc_fixture.Minting _ -> prog.spending_view
+      in
+      let redeemer =
+        match fx with
+        | Cabol_kernel.Sc_fixture.Spending s -> Some (Ast.Int s.redeemer_int)
+        | Cabol_kernel.Sc_fixture.Minting m -> Some (Ast.Int m.redeemer_int)
+      in
+      Ok { prog with body; purpose; spending_view; redeemer }
+
+(** C01-shaped residual that only uses SC-Data-projectable fields
+    (redeemer + deadline; no lovelace — those are flat-only in the
+    minimal skeleton). *)
+let c01_sc_data_only_ast ?(name = "PasCard-c01-sc-data") () : Ast.program =
+  {
+    name;
+    params = [ "ctx" ];
+    body =
+      Ast.Seq
+        ( Ast.Require
+            (Ast.Eq (Ast.Var "redeemer_tag", Ast.Int 0), "bad redeemer"),
+          Ast.Seq
+            ( Ast.Require
+                (Ast.Lt (Ast.Int 500, Ast.Var "deadline_ms"), "deadline"),
+              Ast.Accept ) );
+    purpose = None;
+    spending_view = None;
+    redeemer = None;
+    schema = None;
+    types = [];
+    functions = [];
+  }
+
+(** Compile + BE-009 with_data using SC Data_project inject (not flat). *)
+let eval_with_sc_data_project (fx : Cabol_kernel.Sc_fixture.t)
+    (prog : Ast.program) :
+    Compile.compile_outcome * Eval_reference.t * (Ast.program, string) result =
+  match with_sc_data_project fx prog with
+  | Error e as err ->
+      ( {
+          Compile.artifacts = None;
+          diagnostics =
+            [
+              Diagnostic.error ~code:"PC-SC-DATA" ~message:e
+                ~origin:Diagnostic.Lowering ~language_id ();
+            ];
+        },
+        Eval_reference.Failure e,
+        err )
+  | Ok prog' ->
+      let out = compile_program prog' in
+      let ctx = Cabol_kernel.Sc_fixture.to_script_context_data fx in
+      let ev =
+        match out.artifacts with
+        | None -> Eval_reference.Failure "compile failed"
+        | Some arts -> Eval_reference.evaluate_validator_with_data arts ctx
+      in
+      (out, ev, Ok prog')
 
 (** C01 vesting-shaped body using fixture-bound names (no host redeemer
     inject conflict): requires redeemer_tag=0, deadline_ms>500, lovelace. *)

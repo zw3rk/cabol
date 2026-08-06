@@ -72,6 +72,25 @@ let to_threshold_program ?(name = "PasCard-threshold-treasury")
 (** Bound for residual bulk-sum lists (unbounded UPLC fold still open). *)
 let max_sum_residual_n = 8
 
+(** Honest residual status for list-walk folds (PASC-4 W5).
+
+    BE-009 reduces [nullList]/[headList]/[tailList]/[mkCons] on
+    [Constant (List …)] UPLC (see [test/backend] S3). PasCard lower still
+    cannot emit those because:
+
+    1. CPS [value] has no list constant constructor ([VInt]/[VBool]/… only).
+    2. Building [List Data] via [PMkNilData]/[PIData]/[PMkCons] requires
+       BE-009 support for [mkNilData]/[iData]/[unIData] (not residual).
+    3. Substrate codegen would need a list-constant emit path for FE lower.
+
+    Unblock: CPS list constant **or** BE-009 [mkNilData]/[iData]/[unIData]
+    + FE lower that builds fixed lists. Until then [to_sum_threshold_program]
+    is the best residual bulk reduction (fixed-N [PAdd] unroll). *)
+let list_fold_unblock_note =
+  "PASC-4: residual HeadList/NullList/MkCons fold blocked — CPS has no \
+   list constant; BE-009 lacks mkNilData/iData/unIData. Ship fixed-N PAdd \
+   unroll via Bound_coll.to_sum_threshold_program."
+
 (** Fixed-length residual sum + threshold (PASC-4 on-chain-style fold).
 
     Host supplies a bounded int list (N ≤ [max_sum_residual_n]). The body
@@ -84,12 +103,8 @@ let max_sum_residual_n = 8
     compares. Accepts iff [threshold ≤ sum items].
 
     Residual shape (intentional): unrolled [PAdd] chain, **not**
-    [PHeadList]/[PNullList]/[PMkCons] list walk. BE-009 now reduces
-    [nullList]/[headList]/[tailList]/[mkCons], but a true list-fold
-    residual still needs [mkNilData]/[iData]/[unIData] (and a CPS list
-    constant path) to build [List Data] from surface ints — those are
-    outside the current residual fragment. Until then the fixed-N
-    [PAdd] unrolling is the honest on-chain-style bulk reduction. *)
+    [PHeadList]/[PNullList]/[PMkCons] list walk — see
+    [list_fold_unblock_note]. *)
 let to_sum_threshold_program ?(name = "PasCard-sum-threshold")
     ?(reject_message = "sum-threshold: below threshold") ~(threshold : int)
     (c : t) : Ast.program =

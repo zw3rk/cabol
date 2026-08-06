@@ -183,6 +183,30 @@ module Host_codec : sig
     beneficiary:string -> deadline_ms:int -> value_map
 
   val constr_int_payload : tag:int -> int list -> Cabol_uplc.Uplc_ast.data
+
+  (** Nested Constr: [Constr outer_tag [inner; I …]]. *)
+  val constr_nested :
+    outer_tag:int ->
+    inner:Cabol_uplc.Uplc_ast.data ->
+    ?outer_tail:int list ->
+    unit ->
+    Cabol_uplc.Uplc_ast.data
+
+  (** Nested Constr path project → int ([Data_project] walk). *)
+  val project_path_int :
+    Cabol_uplc.Uplc_ast.data -> path:int list -> (int, string) result
+
+  val project_path_bindings :
+    Cabol_uplc.Uplc_ast.data ->
+    (string * int list) list ->
+    ((string * int) list, string) result
+
+  (** Nested Constr residual inject (path → Let). *)
+  val inject_from_nested_paths :
+    fields:(string * int list) list ->
+    Cabol_uplc.Uplc_ast.data ->
+    Ast.program ->
+    (Ast.program, string) result
 end
 
 (** {1 Host bounded collections (PASC-4 reference)}
@@ -208,9 +232,13 @@ module Bound_coll : sig
   (** Max N for residual bulk-sum PAdd chains. *)
   val max_sum_residual_n : int
 
+  (** Why HeadList residual fold is blocked; best path is PAdd unroll. *)
+  val list_fold_unblock_note : string
+
   (** Fixed-length residual list sum + threshold ([PAdd] chain + [PLte]).
       Stronger than [to_threshold_program] (host scalar inject). Unrolled
-      [PAdd], not list-walk ([HeadList]/[NullList]) — see [Bound_coll]. *)
+      [PAdd], not list-walk ([HeadList]/[NullList]) — see
+      [list_fold_unblock_note]. *)
   val to_sum_threshold_program :
     ?name:string ->
     ?reject_message:string ->
@@ -509,6 +537,20 @@ val program_backend_input :
 val with_sc_fixture :
   Cabol_kernel.Sc_fixture.t -> Ast.program -> Ast.program
 
+(** Project residual ints from a ScriptContext [Data] blob via
+    [Data_project] (redeemer; spending own_ref + deadline). *)
+val project_sc_data_int_bindings :
+  Cabol_uplc.Uplc_ast.data -> ((string * int) list, string) result
+
+(** Inject Lets from [to_script_context_data] via [Data_project] (PASC-3).
+    Lovelace fields are not in the minimal SC skeleton — use
+    [with_sc_fixture] for those. *)
+val with_sc_data_project :
+  Cabol_kernel.Sc_fixture.t -> Ast.program -> (Ast.program, string) result
+
+(** C01 residual using only SC-Data-projectable fields (redeemer+deadline). *)
+val c01_sc_data_only_ast : ?name:string -> unit -> Ast.program
+
 (** C01 vesting-shaped program bound to fixture scalar names. *)
 val c01_from_sc_fixture : Cabol_kernel.Sc_fixture.t -> Ast.program
 
@@ -524,6 +566,15 @@ val eval_with_sc_fixture_data :
   Cabol_kernel.Sc_fixture.t ->
   Ast.program ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
+(** SC Data_project inject + compile + [evaluate_validator_with_data].
+    Returns [(outcome, eval, inject_result)]. *)
+val eval_with_sc_data_project :
+  Cabol_kernel.Sc_fixture.t ->
+  Ast.program ->
+  Cabol_backend.Compile.compile_outcome
+  * Cabol_backend.Eval_reference.t
+  * (Ast.program, string) result
 
 (** {1 PASC-5 artifact stubs (cost report + blueprint)} *)
 

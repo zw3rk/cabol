@@ -64,3 +64,29 @@ val vesting_datum_values :
 
 (** [Constr tag [I …]] helper for payload-field inject tests. *)
 val constr_int_payload : tag:int -> int list -> Cabol_uplc.Uplc_ast.data
+
+(** [Constr outer_tag [inner; I …outer_tail]] for nested Constr fixtures. *)
+val constr_nested :
+  outer_tag:int ->
+  inner:Cabol_uplc.Uplc_ast.data ->
+  ?outer_tail:int list ->
+  unit ->
+  Cabol_uplc.Uplc_ast.data
+
+(** Nested Constr walk via [Data_project.field_at] then leaf [field_int].
+    [path] is 0-based field indices from the root (non-empty). *)
+val project_path_int :
+  Cabol_uplc.Uplc_ast.data -> path:int list -> (int, string) result
+
+(** Project [(name, path)] integer bindings from nested Constr Data. *)
+val project_path_bindings :
+  Cabol_uplc.Uplc_ast.data ->
+  (string * int list) list ->
+  ((string * int) list, string) result
+
+(** Nested Constr residual inject: path-project fields → [Let]s. *)
+val inject_from_nested_paths :
+  fields:(string * int list) list ->
+  Cabol_uplc.Uplc_ast.data ->
+  Ast.program ->
+  (Ast.program, string) result
