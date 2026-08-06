@@ -404,7 +404,16 @@ let test_library_embedding_accept _ =
   in
   assert_artifacts ~label:"lib residual ok" out;
   assert_bool "lib residual ok: no Error"
-    (not (Diagnostic.has_error out.diagnostics))
+    (not (Diagnostic.has_error out.diagnostics));
+  (* BE-009 observational on scalar residual accept *)
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "lib residual ok unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
 
 (** Reject variant: stricter filter leaves only the 2 ADA row; boosted
     total (2.2 ADA) is below the 3 ADA threshold → reject residual. *)
@@ -432,7 +441,16 @@ let test_library_embedding_reject _ =
   in
   assert_artifacts ~label:"lib residual miss" out;
   assert_bool "lib residual miss: no Error"
-    (not (Diagnostic.has_error out.diagnostics))
+    (not (Diagnostic.has_error out.diagnostics));
+  (* BE-009 observational on scalar residual reject *)
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "lib residual miss Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
 
 let suite =
   "karda"
