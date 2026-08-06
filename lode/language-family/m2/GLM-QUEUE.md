@@ -61,3 +61,13 @@ Grok merges review findings into `glm-wave1/FINDINGS.md`, applies safe fixes, ru
 | W3-R14 | credential/schema review | MED | **done** |
 | W3-T15 | interval/bounds tests | MED | **done** |
 | W3-I16 | name-supply implement | HIGH | **done (mutex interim)** |
+
+## Wave 4 (wire kernel + PasCard skeleton)
+
+| ID | Status |
+|----|--------|
+| W4-purpose_of_string | in progress |
+| W4-wire backend | in progress |
+| W4-pascard package | in progress |
+| W4-FE-HOWTO | in progress |
+| W4-review wire | in progress |
