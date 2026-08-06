@@ -72,42 +72,50 @@ CLOG-0…2, KARD-0…2, CABOL family C01 + Class A + agreement) must be
 
 ---
 
-## Narrow residuals (honest, out of “MVP done”)
+## Narrow residuals — MVP closed them; **full-completion reopens**
 
-**Full-completion goal** (`GOAL-FOUR-LANGUAGES-COMPLETE.md`) **reopens** these
-as incomplete DoD — not acceptable end states until closed or user escalates.
+**Authority for full dossier DoD:** [`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md)
+(every §3 WP **partial** as of W10).  
+**MVP goal** (`GOAL-LANGUAGES-AMBITIOUS.md`) may treat rows above as
+`done`/`narrowed`. **GOAL-FOUR-LANGUAGES-COMPLETE** forbids treating the
+following as end states:
 
-
-These are **explicit narrows**, not silent incompleteness. They do **not**
-block goal completion under §5 once the MVP rows above are `done`/`narrowed`.
-
-| ID | Residual | Why narrowed now | Re-open when |
-|----|----------|------------------|--------------|
-| **NR-CONSTR-CEK** | Constr **payload field projection** in CPS/CEK | Host Data_project + **W10** residual VestingDatum field project (`eval_residual_project_constr_field`); surface when-bind still inject-heavy | Full when-bind surface→CEK without host inject |
-| **NR-SC-DATA-CEK** | Full V3 ScriptContext **CEK decode** / field use | **W6–W9:** residual redeemer, deadline, lovelace (fee teaching), three-axis combo; product C01 lower/agreement still host/flat for CABOL-shaped bodies | Product agreement on residual multi-field path; real multi-asset Value |
-| **NR-PASC-ART** | PASC-5 source maps / blueprint / full CLI; PASC-6 audit corpus | CLI flags + freeze names residual tests; cost still text-chars | Ledger costs + external audit pack |
-| **NR-BULK-UPLC** | On-chain list fold / ArrayCore bulk UPLC | **W6–W9:** list-walk sum/filter/group/map residuals (N≤8 unrolled); not full ArrayCore table fusion | table fusion UPLC + ledger measurement or escalate |
+| ID | Residual | Full-completion status (W10) | Close when |
+|----|----------|------------------------------|------------|
+| **NR-CONSTR-CEK** | Constr payload field projection in CEK | **open/partial** — residual VestingDatum field project landed; surface when-bind still inject-heavy | when-bind surface→CEK without host inject |
+| **NR-SC-DATA-CEK** | ScriptContext Data CEK field use | **open/partial** — residual multi-axis + family residual agreement; product CABOL C01 still host-IF | product bodies + multi-asset Value on shared Data |
+| **NR-PASC-ART** | maps/blueprint/CLI/cost | **open/partial** — pluc hex when available; cost still text-chars-not-ledger | ledger costs + external audit pack |
+| **NR-BULK-UPLC** | on-chain list fold / ArrayCore bulk | **open/partial** — list-walk sum/filter/map/group/fusion residuals; **not** full table UPLC; KARD-2 **NOT** done | table fusion UPLC + ledger measure **or user escalate** |
 
 ---
 
-## Goal status (anti-early-exit)
+## Goal status
+
+### Ambitious MVP (`GOAL-LANGUAGES-AMBITIOUS.md`)
 
 | Check | State |
 |-------|-------|
 | Smokes / M3 / frontends-alone as “done”? | **Forbidden** — not used |
-| PASC-0…3 | **done** (with NR-SC-DATA-CEK / NR-CONSTR-CEK narrows) |
-| PASC-4…5 | **done** MVP / **narrowed** artifacts |
-| ABAS-0…2 | **done** |
-| CLOG-0…2 | **done** |
-| KARD-0…2 | **done** / **narrowed** library exit |
-| CABOL family + Class A + C01 agreement | **done** |
-| `LANGUAGE-READINESS.md` every MVP row `done`\|`narrowed` | **yes** (this revision) |
-| Ambitious goal complete? | **yes** (2026-08-06) — verification evidence under implementer scratch |
+| PASC-0…3 | **done** MVP (NR-* still open for **full** goal) |
+| PASC-4…5 | **done** MVP / **narrowed** artifacts for MVP only |
+| ABAS-0…2 | **done** MVP |
+| CLOG-0…2 | **done** MVP |
+| KARD-0…2 | **done** MVP / **narrowed** library exit (**not** full-goal KARD-2) |
+| CABOL family + Class A + C01 agreement | **done** MVP |
+| Ambitious MVP goal complete? | **yes** (2026-08-06) |
 
-Evidence snapshot: pascard **166** / adabasic **29** / cardalog **19** /
-karda **23**; Class A **8/8**; c01-agreement **pass=5**;
-C06 reject: `Sc_fixture.c06_mint_reject_*` + live/surface BE-009 Failure;
-`verify-plan-summary.txt` + per-suite logs in goal implementer dir.
+### Full completion (`GOAL-FOUR-LANGUAGES-COMPLETE.md`)
+
+| Check | State |
+|-------|-------|
+| Every §3 WP full DoD `done`? | **no** — see `FOUR-COMPLETE-STATUS.md` (all **partial**) |
+| NR-SC-DATA-CEK / NR-CONSTR-CEK / NR-BULK-UPLC / NR-PASC-ART closed? | **no** |
+| Karda library exit as full complete? | **forbidden** — revoked |
+| Anti-early-exit | **do not complete** until §3 + §5 green |
+
+Evidence snapshot (full-completion W10): pascard **207** / adabasic **93** /
+cardalog **87** / karda **89**; Class A **8/8**; c01-agreement residual
+path 13 OUnit + script pass=5.
 
 ## Process law (do not regress)
 

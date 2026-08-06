@@ -1,40 +1,44 @@
 # KARD-2 / S5 — library exit is **interim only** (not full complete)
 
-**Date:** 2026-08-06 (W4)  
-**Status:** **interim** library path + **residual multi-step bulk sum DONE**
-at the residual Eval_reference bar (see `AUDIT-PREVIEW.md` freeze)  
-**Not:** full on-chain ArrayCore table kernels / programme four-language complete
+**Date:** 2026-08-06 (W4); **updated** 2026-08-07 (W6–W10 list-walk rungs)  
+**Status:** **interim** library path + residual bulk rungs (**not** KARD-2 full DoD)  
+**Full-completion:** KARD-2…5 remain **partial** in
+`FOUR-COMPLETE-STATUS.md`. See also `test/karda/W10-BULK-HONESTY.md`.  
+**Not:** full on-chain ArrayCore table kernels / four-language complete
 
 ## Full-goal bar vs residual bar
 
 `GOAL-FOUR-LANGUAGES-COMPLETE.md` §3.4 **revokes** treating host-fold →
 scalar `compile_decision` alone as KARD-2 full exit. Full complete still
 requires costed/bounded bulk UPLC kernels (map/filter/group/reduce over
-tables) and measurement — still **open** as a **residual kernel gap**.
+tables) and measurement — still **OPEN**.
 
-W4 residual bar (claimed in `AUDIT-PREVIEW.md`):
+### Residual rungs landed (W4–W10) — **not** full KARD-2
 
-- Host may prepare a bounded `int list` (e.g. `lovelace_amounts`,
-  `group_pool_amounts`, `join_amounts`, `matrix_row_sums`).
-- Emitted CPS residual-reduces via chained identity-cont `PAdd`, then
-  residual `PLte threshold sum` under `TIf` → halt unit / `TError`.
-- Observed under BE-009 `Eval_reference.evaluate_validator` (accept + reject).
-- Cost note: roughly linear `uplc_text` growth in N (text-length, not
-  ledger-era units); test-backed by `test_residual_cost_size_grows`.
+| Rung | Evidence |
+|------|----------|
+| Int-chain PAdd sum | W4 `bulk_sum_residual_program` |
+| List-walk sum (MkCons/Head/Tail/UnI) | W6 `bulk_sum_list_walk_*` |
+| Filter-then-sum | W7 |
+| Group-pool + tagged select | W8 |
+| Map-then-sum | W9 |
+| Filter+map fusion | W10 |
+| Cost | **text-length** of UPLC only — **not** ledger-era pluc units |
 
 Library embedding spikes remain valid interim host composition evidence;
-they are **not** a silent re-narrow to library-only forever.
+they are **not** a silent re-narrow to library-only forever, and they are
+**not** full-complete KARD-2.
 
 ## Measurement attempt (bulk UPLC)
 
-On-chain ArrayCore map/filter/group/reduce emission to UPLC is **not**
-landed. Host `Array_core` still evaluates bulk ops off-chain for library
-spikes. Residual progress is a **bounded integer fold stand-in**
-(N ≤ 8), not full list builtins over rows.
+On-chain ArrayCore **table** map/filter/group/reduce emission to UPLC is
+**not** landed. Host `Array_core` still evaluates bulk ops off-chain for
+library spikes. Residual progress is **bounded N≤8 unrolled list walks**,
+not recursive on-chain table fusion.
 
 Without full UPLC bulk table kernels, **ledger-era cost envelopes cannot
-be measured** for ArrayCore. Residual integer reduction is the next rung,
-not the ceiling.
+be measured** for ArrayCore product kernels. Escalate to user if table
+fusion remains infeasible — do **not** mark KARD-2…5 `done`.
 
 ## Non-host residual path (shipped — residual bar)
 
