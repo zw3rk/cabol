@@ -776,6 +776,35 @@ let rec cps_has_primop (target : Cps_ast.primop) = function
   | TSelect (t, _) | THalt t -> cps_has_primop target t
   | TValue _ | TVar _ | TError _ -> false
 
+(** Structural fingerprint of a CPS body: a sorted multiset of every primop
+    occurrence. Robust to fresh-name variation (the [fresh_name] counter is a
+    module-level mutable ref that increments across calls), so two programs
+    built by the same builder at different call sites have equal primop
+    multisets iff they have the same residual shape. Used by the W11
+    bridge-equivalence test to prove the bridge delegates to the W6 list-walk
+    builder rather than forking a second one. *)
+let cps_primop_counts (body : Cps_ast.term) : (Cps_ast.primop * int) list =
+  let tbl = Hashtbl.create 16 in
+  let bump op =
+    Hashtbl.replace tbl op
+      (succ (try Hashtbl.find tbl op with Not_found -> 0))
+  in
+  let rec walk = function
+    | Cps_ast.TPrimApp (op, args, _) ->
+        bump op;
+        List.iter walk args
+    | TLet (_, e, b) -> walk e; walk b
+    | TLetCont (_, _, e, b) -> walk e; walk b
+    | TApp (f, args) -> walk f; List.iter walk args
+    | TContApp (_, args) -> List.iter walk args
+    | TIf (c, t, e) -> walk c; walk t; walk e
+    | TSelect (t, _) | THalt t -> walk t
+    | TValue _ | TVar _ | TError _ -> ()
+  in
+  walk body;
+  Hashtbl.fold (fun op n acc -> (op, n) :: acc) tbl []
+  |> List.sort (fun (a, _) (b, _) -> compare a b)
+
 (** Accept: fixture inputs (2 ADA + 1 ADA) residual-sum ≥ 3 ADA threshold. *)
 let test_bulk_sum_residual_accept _ =
   let tbl = AC.fixture_inputs () in
@@ -2742,6 +2771,251 @@ let test_bulk_filter_map_sum_bound_enforced _ =
               ~name:"Karda-filter-map-bound" ~amounts:too_many ~min_keep:1
               ~mode:AC.Map_double ~threshold:1 ~reject_message:"bound")))
 
+(** {1 W11 — table→list-walk residual bridge (table bulk rung)}
+
+    The W11 builder reads a table's row lovelace amounts on the host (pure
+    OCaml, via [lovelace_amounts]) and emits the **same** W6 list-walk
+    residual UPLC over that list — a real [List Data] build
+    ([PMkNilData]/[PIData]/[PMkCons]), an unrolled [PHeadList]/[PTailList]/
+    [PUnIData]/[PAdd] fold, and a residual [PLte threshold sum] under [TIf].
+    Not a host [sum_lovelace] + [compile_decision] bool. This is the
+    table→residual bridge; full table-fusion UPLC is still OPEN (see
+    W11-TABLE-RESIDUAL.md). *)
+
+(** A small W11 fixture table: three lovelace rows summing to 6 ADA. *)
+let w11_table_fixture () : AC.t =
+  AC.empty
+  |> fun t -> AC.add t (AC.row_of_lovelace ~key:"utxo0" ~lovelace:1_000_000)
+  |> fun t -> AC.add t (AC.row_of_lovelace ~key:"utxo1" ~lovelace:2_000_000)
+  |> fun t -> AC.add t (AC.row_of_lovelace ~key:"utxo2" ~lovelace:3_000_000)
+
+(** Accept: W11 table (1+2+3 = 6 ADA) → list-walk residual sum ≥ 6 ADA
+    threshold → residual unit under BE-009 [Eval_reference]. The residual is
+    the W6 list-walk sum over the host-read lovelace amounts, so the CPS
+    carries the full list-walk primop set. *)
+let test_table_sum_list_walk_accept _ =
+  let tbl = w11_table_fixture () in
+  let amounts = AC.lovelace_amounts tbl in
+  assert_equal ~printer:string_of_int 3 (List.length amounts);
+  assert_bool "table host sum reaches 6 ADA"
+    (List.fold_left ( + ) 0 amounts >= 6_000_000);
+  let prog =
+    AC.table_sum_list_walk_residual_program ~name:"Karda-w11-ok" ~table:tbl
+      ~threshold:6_000_000 ~reject_message:"w11 table below threshold"
+  in
+  assert_bool "w11 residual has PMkNilData"
+    (cps_has_primop Cps_ast.PMkNilData prog.body);
+  assert_bool "w11 residual has PIData"
+    (cps_has_primop Cps_ast.PIData prog.body);
+  assert_bool "w11 residual has PMkCons"
+    (cps_has_primop Cps_ast.PMkCons prog.body);
+  assert_bool "w11 residual has PHeadList"
+    (cps_has_primop Cps_ast.PHeadList prog.body);
+  assert_bool "w11 residual has PTailList"
+    (cps_has_primop Cps_ast.PTailList prog.body);
+  assert_bool "w11 residual has PUnIData"
+    (cps_has_primop Cps_ast.PUnIData prog.body);
+  assert_bool "w11 residual has PAdd"
+    (cps_has_primop Cps_ast.PAdd prog.body);
+  assert_bool "w11 residual has PLte"
+    (cps_has_primop Cps_ast.PLte prog.body);
+  let out =
+    AC.compile_table_sum_list_walk_residual ~name:"Karda-w11-ok" ~table:tbl
+      ~threshold:6_000_000 ~reject_message:"w11 table below threshold" ()
+  in
+  assert_artifacts ~label:"w11 ok" out;
+  assert_bool "w11 ok: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      assert_bool
+        "w11 ok: uplc_text contains a list builtin (headList/mkCons/iData)"
+        (contains_sub ~sub:"headList" arts.uplc_text
+        || contains_sub ~sub:"mkCons" arts.uplc_text
+        || contains_sub ~sub:"iData" arts.uplc_text);
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "w11 ok unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
+
+(** Reject: same W11 table (6 ADA) vs 7 ADA threshold → list-walk residual
+    Failure under BE-009. Still real [List Data] built and walked. *)
+let test_table_sum_list_walk_reject _ =
+  let tbl = w11_table_fixture () in
+  let amounts = AC.lovelace_amounts tbl in
+  assert_bool "table host sum below 7 ADA"
+    (List.fold_left ( + ) 0 amounts < 7_000_000);
+  let out =
+    AC.compile_table_sum_list_walk_residual ~name:"Karda-w11-miss" ~table:tbl
+      ~threshold:7_000_000 ~reject_message:"w11 table below threshold" ()
+  in
+  assert_artifacts ~label:"w11 miss" out;
+  assert_bool "w11 miss: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "w11 miss Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** Empty table: [List Data] is the empty list (built via [PMkNilData]); the
+    walk runs zero steps; sum stays 0; threshold 1 not reached → residual
+    Failure. Documents the empty contract for the table bridge. *)
+let test_table_sum_list_walk_empty _ =
+  let prog =
+    AC.table_sum_list_walk_residual_program ~name:"Karda-w11-empty"
+      ~table:AC.empty ~threshold:1
+      ~reject_message:"empty w11 table below threshold"
+  in
+  assert_bool "empty w11 table still builds PMkNilData"
+    (cps_has_primop Cps_ast.PMkNilData prog.body);
+  assert_bool "empty w11 table has no PHeadList (zero steps)"
+    (not (cps_has_primop Cps_ast.PHeadList prog.body));
+  assert_bool "empty w11 table still has PLte"
+    (cps_has_primop Cps_ast.PLte prog.body);
+  let out =
+    AC.compile_table_sum_list_walk_residual ~name:"Karda-w11-empty"
+      ~table:AC.empty ~threshold:1
+      ~reject_message:"empty w11 table below threshold" ()
+  in
+  assert_artifacts ~label:"w11 empty" out;
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "w11 empty Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** Cost: [uplc_text] length grows with the table row count N for the W11
+    residual (more [PMkCons] cons cells + more [PHeadList]/[PTailList]/
+    [PUnIData]/[PAdd] steps). Honest: text-chars, not ledger-era units (see
+    the pluc-cost note in W11-TABLE-RESIDUAL.md for real cpu/mem). *)
+let test_table_sum_list_walk_cost_grows _ =
+  let uplc_len tbl =
+    let out =
+      AC.compile_table_sum_list_walk_residual ~name:"Karda-w11-cost" ~table:tbl
+        ~threshold:1 ~reject_message:"cost probe" ()
+    in
+    match out.artifacts with
+    | None -> assert_failure "w11 cost probe: expected artifacts"
+    | Some arts -> String.length arts.uplc_text
+  in
+  let n1 = uplc_len (AC.add AC.empty (AC.row_of_lovelace ~key:"a" ~lovelace:1)) in
+  let n2 =
+    uplc_len
+      (AC.empty
+       |> fun t -> AC.add t (AC.row_of_lovelace ~key:"a" ~lovelace:1)
+       |> fun t -> AC.add t (AC.row_of_lovelace ~key:"b" ~lovelace:2))
+  in
+  let n3 =
+    uplc_len
+      (AC.empty
+       |> fun t -> AC.add t (AC.row_of_lovelace ~key:"a" ~lovelace:1)
+       |> fun t -> AC.add t (AC.row_of_lovelace ~key:"b" ~lovelace:2)
+       |> fun t -> AC.add t (AC.row_of_lovelace ~key:"c" ~lovelace:3))
+  in
+  let n4 =
+    uplc_len
+      (AC.empty
+       |> fun t -> AC.add t (AC.row_of_lovelace ~key:"a" ~lovelace:1)
+       |> fun t -> AC.add t (AC.row_of_lovelace ~key:"b" ~lovelace:2)
+       |> fun t -> AC.add t (AC.row_of_lovelace ~key:"c" ~lovelace:3)
+       |> fun t -> AC.add t (AC.row_of_lovelace ~key:"d" ~lovelace:4))
+  in
+  assert_bool (Printf.sprintf "w11 N=1 uplc_len>0 got %d" n1) (n1 > 0);
+  assert_bool (Printf.sprintf "w11 N=2 (%d) > N=1 (%d)" n2 n1) (n2 > n1);
+  assert_bool (Printf.sprintf "w11 N=3 (%d) > N=2 (%d)" n3 n2) (n3 > n2);
+  assert_bool (Printf.sprintf "w11 N=4 (%d) > N=3 (%d)" n4 n3) (n4 > n3)
+
+(** Bridge equivalence: the W11 table bridge over a table with the same
+    lovelace amounts must produce the same residual shape as the W6 list-walk
+    bulk sum over the flat amount list. Compared via the structural primop
+    multiset ([cps_primop_counts]) rather than byte-equal [uplc_text], because
+    the [fresh_name] counter is a module-level mutable ref that increments
+    across calls — so two structurally-identical programs built at different
+    call sites carry different continuation names. Equal primop multisets +
+    equal BE-009 outcomes prove the bridge delegates to the W6 list-walk
+    builder rather than forking a second one. *)
+let test_table_sum_list_walk_bridge_equiv _ =
+  let tbl = w11_table_fixture () in
+  let amounts = AC.lovelace_amounts tbl in
+  let prog_table =
+    AC.table_sum_list_walk_residual_program ~name:"Karda-w11-equiv" ~table:tbl
+      ~threshold:6_000_000 ~reject_message:"equiv"
+  in
+  let prog_list =
+    AC.bulk_sum_list_walk_residual_program ~name:"Karda-w11-equiv" ~amounts
+      ~threshold:6_000_000 ~reject_message:"equiv"
+  in
+  let counts_table = cps_primop_counts prog_table.body in
+  let counts_list = cps_primop_counts prog_list.body in
+  let primop_name ((op : Cps_ast.primop), (n : int)) =
+    Printf.sprintf "%s×%d"
+      (Format.asprintf "%a" Cps_pp.pp_primop op)
+      n
+  in
+  let printer xs =
+    String.concat "; " (List.map primop_name xs)
+  in
+  assert_equal ~printer ~cmp:( = )
+    ~msg:"w11 bridge primop multiset == W6 list-walk (delegation, not fork)"
+    counts_list counts_table;
+  (* Both evaluate to the same BE-009 outcome (unit success at 6 ADA). *)
+  let out_table =
+    AC.compile_table_sum_list_walk_residual ~name:"Karda-w11-equiv-table"
+      ~table:tbl ~threshold:6_000_000 ~reject_message:"equiv" ()
+  in
+  let out_list =
+    AC.compile_bulk_sum_list_walk_residual ~name:"Karda-w11-equiv-list"
+      ~amounts ~threshold:6_000_000 ~reject_message:"equiv" ()
+  in
+  assert_artifacts ~label:"w11 equiv table" out_table;
+  assert_artifacts ~label:"w11 equiv list" out_list;
+  let outcome arts =
+    Eval_reference.string_of_outcome
+      (Eval_reference.evaluate_validator arts)
+  in
+  match (out_table.artifacts, out_list.artifacts) with
+  | Some a_t, Some a_l ->
+      assert_equal ~printer:(fun x -> x)
+        ~msg:"w11 bridge BE-009 outcome == W6 list-walk outcome"
+        (outcome a_l) (outcome a_t);
+      assert_bool "w11 bridge outcome is unit success"
+        (Eval_reference.is_unit_success
+           (Eval_reference.evaluate_validator a_t))
+  | _ -> assert_failure "w11 bridge equiv: expected artifacts on both sides"
+
+(** Bound: a 9-row table exceeds [max_bulk_residual_n] → the delegated W6
+    builder raises [Invalid_argument]. The bound is enforced through the
+    bridge, same family as the other residuals. *)
+let test_table_sum_list_walk_bound_enforced _ =
+  let raises_invalid_arg f =
+    try
+      ignore (f ());
+      false
+    with Invalid_argument _ -> true
+  in
+  let too_big =
+    let rec build i acc =
+      if i > 9 then acc
+      else build (i + 1) (AC.add acc (AC.row_of_lovelace ~key:"r" ~lovelace:i))
+    in
+    build 1 AC.empty
+  in
+  assert_bool "9-row table w11 bridge raises Invalid_argument"
+    (raises_invalid_arg
+       (fun () ->
+         ignore
+           (AC.table_sum_list_walk_residual_program ~name:"Karda-w11-bound"
+              ~table:too_big ~threshold:1 ~reject_message:"bound")))
+
 (** {1 KARD-6 — axis/key diagnostic helper (seed)} *)
 
 (** Clean axis: distinct keys, no missing wants → ["axis ok"]. *)
@@ -2940,6 +3214,17 @@ let suite =
            >:: test_bulk_filter_map_sum_list_walk_cost_grows;
          "filter-map-sum N bound enforced"
            >:: test_bulk_filter_map_sum_bound_enforced;
+         "table→list-walk bridge accept" >:: test_table_sum_list_walk_accept;
+         "table→list-walk bridge reject"
+           >:: test_table_sum_list_walk_reject;
+         "table→list-walk bridge empty"
+           >:: test_table_sum_list_walk_empty;
+         "table→list-walk bridge cost grows with N"
+           >:: test_table_sum_list_walk_cost_grows;
+         "table→list-walk bridge == W6 list-walk (delegation, not fork)"
+           >:: test_table_sum_list_walk_bridge_equiv;
+         "table→list-walk bridge N bound enforced"
+           >:: test_table_sum_list_walk_bound_enforced;
          "axis key diagnostic clean ok" >:: test_diagnostic_axis_key_ok;
          "axis key diagnostic duplicate" >:: test_diagnostic_axis_key_duplicate;
          "axis key diagnostic missing" >:: test_diagnostic_axis_key_missing;
