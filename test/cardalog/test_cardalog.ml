@@ -1551,6 +1551,214 @@ let test_residual_join_bound _ =
           max_residual_join_n"
    with Invalid_argument _ -> ())
 
+(** Assert the residual NAF builtins appear in the UPLC text: the allow
+    fold ([mkCons]/[iData]/[mkNilData]/[addInteger]/[lesstanequalsinteger])
+    AND the forbid build + null check ([nullList]). [label] tags the
+    assertion message for the accept/reject path. *)
+let assert_residual_naf_builtins ~(label : string) (uplc : string) =
+  let u = String.lowercase_ascii uplc in
+  List.iter
+    (fun b ->
+      assert_bool
+        (Printf.sprintf "residual NAF %s: %s in UPLC" label b)
+        (contains_substr u b))
+    [ "mkcons"; "idata"; "mknildata"; "addinteger";
+      "lessthanequalsinteger"; "nulllist" ]
+
+(** W9 — residual NAF stand-in: [ok :- allow-sum >= thr, not forbid(_)].
+    Both operands decided on-chain. Accept path: allow sum 200 ≥ 150 AND
+    forbid bag empty → unit. The residual carries BOTH the allow fold
+    builtins AND the forbid build + [nullList]. *)
+let test_residual_naf_stand_in_accept _ =
+  (* allow: payment/1 amounts 100,40,60 → sum 200 *)
+  let base = Relcore.fixture_payments () in
+  (* forbid: empty relation (no forbidden facts) → bag empty *)
+  let out =
+    Relcore.compile_residual_naf_stand_in ~name:"CardaLog-naf-ok" base
+      ~allow_pred:"payment" ~allow_col:1 ~threshold:150
+      ~forbid_pred:"forbidden" ~forbid_col:0 ()
+  in
+  (match out.artifacts with
+   | None ->
+    let diags =
+      String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+    in
+    assert_failure ("residual NAF ok artifacts: " ^ diags)
+   | Some a ->
+    assert_bool "residual NAF ok uplc nonempty" (String.length a.uplc_text > 0);
+    assert_residual_naf_builtins ~label:"accept" a.uplc_text;
+    let ev = Eval_reference.evaluate_validator a in
+    assert_bool
+      (Printf.sprintf "residual NAF ok Eval_reference unit; got %s"
+         (Eval_reference.string_of_outcome ev))
+      (Eval_reference.is_unit_success ev));
+  assert_bool "residual NAF ok no Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+(** W9 — reject because the allow sum is BELOW the threshold (forbid bag
+    empty, so only the sum check fails). The allow fold builtins still
+    appear on the reject path. *)
+let test_residual_naf_stand_in_reject_sum _ =
+  let base = Relcore.fixture_payments () in
+  (* sum 200 < 250 → reject on the sum check; forbid bag still empty. *)
+  let out =
+    Relcore.compile_residual_naf_stand_in ~name:"CardaLog-naf-sum-bad" base
+      ~allow_pred:"payment" ~allow_col:1 ~threshold:250
+      ~forbid_pred:"forbidden" ~forbid_col:0 ()
+  in
+  (match out.artifacts with
+   | None -> assert_failure "residual NAF sum-bad still produces UPLC"
+   | Some a ->
+    assert_bool "residual NAF sum-bad uplc" (String.length a.uplc_text > 0);
+    let u = String.lowercase_ascii a.uplc_text in
+    assert_bool "residual NAF sum-bad: addInteger in UPLC"
+      (contains_substr u "addinteger");
+    assert_bool "residual NAF sum-bad: lessThanEqualsInteger in UPLC"
+      (contains_substr u "lessthanequalsinteger");
+    assert_bool "residual NAF sum-bad carries an error term"
+      (contains_substr u "error");
+    let ev = Eval_reference.evaluate_validator a in
+    assert_bool
+      (Printf.sprintf "residual NAF sum-bad Eval_reference Failure; got %s"
+         (Eval_reference.string_of_outcome ev))
+      (Eval_reference.is_failure ev));
+  assert_bool "residual NAF sum-bad no compiler Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+(** W9 — reject because the FORBID BAG is NON-EMPTY (allow sum passes).
+    This is the residual NAF part of the stand-in: a non-empty forbidden
+    list must drive [nullList] → false → error, decided on-chain. *)
+let test_residual_naf_stand_in_reject_forbid _ =
+  let base = Relcore.fixture_payments () in
+  (* forbidden: one fact → forbid bag non-empty *)
+  let base =
+    Relcore.assert_fact base
+      { Relcore.pred = "forbidden"; args = [ Relcore.TInt 7 ] }
+  in
+  (* sum 200 ≥ 150 passes; forbid bag non-empty → [nullList] false → reject. *)
+  let out =
+    Relcore.compile_residual_naf_stand_in ~name:"CardaLog-naf-forbid-bad" base
+      ~allow_pred:"payment" ~allow_col:1 ~threshold:150
+      ~forbid_pred:"forbidden" ~forbid_col:0 ()
+  in
+  (match out.artifacts with
+   | None -> assert_failure "residual NAF forbid-bad still produces UPLC"
+   | Some a ->
+    assert_bool "residual NAF forbid-bad uplc" (String.length a.uplc_text > 0);
+    let u = String.lowercase_ascii a.uplc_text in
+    (* The forbid build + null check must appear in UPLC. *)
+    assert_bool "residual NAF forbid-bad: nullList in UPLC"
+      (contains_substr u "nulllist");
+    assert_bool "residual NAF forbid-bad: mkCons in UPLC"
+      (contains_substr u "mkcons");
+    assert_bool "residual NAF forbid-bad carries an error term"
+      (contains_substr u "error");
+    let ev = Eval_reference.evaluate_validator a in
+    assert_bool
+      (Printf.sprintf "residual NAF forbid-bad Eval_reference Failure; got %s"
+         (Eval_reference.string_of_outcome ev))
+      (Eval_reference.is_failure ev));
+  assert_bool "residual NAF forbid-bad no compiler Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+(** W9 anti-theater: SAME allow bag + threshold, but one forbid bag empty
+    and one non-empty → different outcomes. This rules out a host-decided
+    constant: the residual outcome must track the forbid bag contents via
+    the on-chain [nullList]. *)
+let test_residual_naf_stand_in_two_forbid _ =
+  let base0 = Relcore.fixture_payments () in
+  (* allow sum 200 ≥ 150 on both. forbid-empty → accept; forbid-nonempty → reject. *)
+  let out_empty =
+    Relcore.compile_residual_naf_stand_in ~name:"CardaLog-naf-forbid-empty"
+      base0 ~allow_pred:"payment" ~allow_col:1 ~threshold:150
+      ~forbid_pred:"forbidden" ~forbid_col:0 ()
+  in
+  let base_nonempty =
+    Relcore.assert_fact base0
+      { Relcore.pred = "forbidden"; args = [ Relcore.TInt 99 ] }
+  in
+  let out_nonempty =
+    Relcore.compile_residual_naf_stand_in ~name:"CardaLog-naf-forbid-nonempty"
+      base_nonempty ~allow_pred:"payment" ~allow_col:1 ~threshold:150
+      ~forbid_pred:"forbidden" ~forbid_col:0 ()
+  in
+  (match out_empty.artifacts with
+   | None -> assert_failure "residual NAF forbid-empty artifacts None"
+   | Some a ->
+    let ev = Eval_reference.evaluate_validator a in
+    assert_bool
+      (Printf.sprintf "residual NAF forbid-empty unit; got %s"
+         (Eval_reference.string_of_outcome ev))
+      (Eval_reference.is_unit_success ev));
+  (match out_nonempty.artifacts with
+   | None -> assert_failure "residual NAF forbid-nonempty artifacts None"
+   | Some a ->
+    let ev = Eval_reference.evaluate_validator a in
+    assert_bool
+      (Printf.sprintf "residual NAF forbid-nonempty Failure; got %s"
+         (Eval_reference.string_of_outcome ev))
+      (Eval_reference.is_failure ev))
+
+(** W9 — empty allow bag sums to 0 on-chain; with threshold 0 the sum
+    check passes, and an empty forbid bag keeps the program accepting.
+    Both checks still run in residual UPLC. *)
+let test_residual_naf_stand_in_empty_allow _ =
+  let base = Relcore.empty_base in
+  let out =
+    Relcore.compile_residual_naf_stand_in ~name:"CardaLog-naf-empty-allow" base
+      ~allow_pred:"payment" ~allow_col:1 ~threshold:0
+      ~forbid_pred:"forbidden" ~forbid_col:0 ()
+  in
+  (match out.artifacts with
+   | None -> assert_failure "residual NAF empty-allow artifacts None"
+   | Some a ->
+    let ev = Eval_reference.evaluate_validator a in
+    assert_bool
+      (Printf.sprintf "residual NAF empty-allow (0 ≥ 0, empty forbid) unit; got %s"
+         (Eval_reference.string_of_outcome ev))
+      (Eval_reference.is_unit_success ev))
+
+(** W9 — N > [max_residual_sum_n] on EITHER list rejects loudly
+    ([Invalid_argument]), not silently. Checks both the allow and forbid
+    over-bound cases. *)
+let test_residual_naf_stand_in_bound _ =
+  let over_n = Relcore.max_residual_sum_n + 1 in
+  (* allow over the bound, forbid empty → reject. *)
+  let base_over_allow =
+    List.fold_left
+      (fun b i ->
+        Relcore.assert_fact b
+          { Relcore.pred = "payment";
+            args = [ Relcore.TInt i; Relcore.TInt i ] })
+      Relcore.empty_base
+      (List.init over_n (fun i -> i + 1))
+  in
+  (try
+     ignore
+       (Relcore.compile_residual_naf_stand_in ~name:"CardaLog-naf-over-allow"
+          base_over_allow ~allow_pred:"payment" ~allow_col:1 ~threshold:0
+          ~forbid_pred:"forbidden" ~forbid_col:0 ());
+     assert_failure
+       "compile_residual_naf_stand_in should reject allow-N > max_residual_sum_n"
+   with Invalid_argument _ -> ());
+  (* forbid over the bound, allow empty → reject. *)
+  let base_over_forbid =
+    List.fold_left
+      (fun b i ->
+        Relcore.assert_fact b
+          { Relcore.pred = "forbidden"; args = [ Relcore.TInt i ] })
+      Relcore.empty_base
+      (List.init over_n (fun i -> i + 1))
+  in
+  (try
+     ignore
+       (Relcore.compile_residual_naf_stand_in ~name:"CardaLog-naf-over-forbid"
+          base_over_forbid ~allow_pred:"payment" ~allow_col:1 ~threshold:0
+          ~forbid_pred:"forbidden" ~forbid_col:0 ());
+     assert_failure
+       "compile_residual_naf_stand_in should reject forbid-N > max_residual_sum_n"
+   with Invalid_argument _ -> ())
+
 (** CLOG-4 seed — host [not_holds] is closed-world NAF over finite facts. *)
 let test_relcore_not_holds _ =
   let base = Relcore.fixture_safe_people () in
@@ -2425,6 +2633,19 @@ let suite =
          "W7 residual conservation/join empty relations (0 == 0 / 0 <= 0)"
          >:: test_residual_join_empty;
          "W7 residual join bound (N > max rejects)" >:: test_residual_join_bound;
+         (* W9 — residual NAF stand-in (sum-threshold AND forbid-bag null check) *)
+         "W9 residual NAF stand-in (accept) sum≥thr + empty forbid"
+         >:: test_residual_naf_stand_in_accept;
+         "W9 residual NAF stand-in reject (allow sum < threshold)"
+         >:: test_residual_naf_stand_in_reject_sum;
+         "W9 residual NAF stand-in reject (forbid bag non-empty)"
+         >:: test_residual_naf_stand_in_reject_forbid;
+         "W9 residual NAF stand-in two forbid bags (anti-theater)"
+         >:: test_residual_naf_stand_in_two_forbid;
+         "W9 residual NAF stand-in empty allow (0 ≥ 0 + empty forbid)"
+         >:: test_residual_naf_stand_in_empty_allow;
+         "W9 residual NAF stand-in bound (N > max rejects)"
+         >:: test_residual_naf_stand_in_bound;
          (* W8 — minimal surface facts → residual sum-threshold (BE-009) *)
          "W8 surface parse basic (comments/blanks/order)"
          >:: test_surface_parse_basic;
