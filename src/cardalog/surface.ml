@@ -41,6 +41,7 @@
       COLUMN <int>.                     optional: which arg column (default 0)
       FORBID <name>.                    optional: forbidden pred (selects NAF path)
       RULE <head>(<v>) :- <pred>(<v>).  optional: finite rule → residual (W10)
+      EXPLAIN <pred>.                  optional: planner explain tree (W11)
       v}
 
     WO surface residual example (W8 sum-threshold):
@@ -94,6 +95,14 @@ type stmt =
       body_var : string;
       line : int;
     }
+  (** [W11] — minimal EXPLAIN planner surface. Host-side: [EXPLAIN goal.]
+      returns the RelCore [explain_goal] tree string for the (saturated) goal,
+      plus a one-line residual-path note naming the on-chain fold path
+      [Surface.compile] would take. This is the thin text entry point for the
+      CLOG-6 planner: it does NOT compile UPLC and does NOT decide accept/reject
+      — it describes the host decision tree and the residual path (see
+      [explain]). *)
+  | Explain of { pred : string; line : int }
 
 (** A parsed surface program: statements in source order. *)
 type program = stmt list
@@ -122,6 +131,7 @@ let stmt_to_string (s : stmt) : string =
   | Forbid { name; _ } -> Printf.sprintf "FORBID %s" name
   | Rule { head; body_pred; head_var; body_var; _ } ->
     Printf.sprintf "RULE %s(%s) :- %s(%s)" head head_var body_pred body_var
+  | Explain { pred; _ } -> Printf.sprintf "EXPLAIN %s" pred
 
 (** {1 Per-line scanning helpers} *)
 
@@ -328,6 +338,28 @@ let parse_rule ~line ~raw (after : string) : (stmt, parse_error) result =
         | Ok (body_pred, body_var) ->
           Ok (Rule { head; body_pred; head_var; body_var; line })))
 
+(** {2 W11 — minimal EXPLAIN planner surface}
+
+    The W11 [EXPLAIN <pred>.] directive is the thin text entry point for the
+    CLOG-6 planner surface. It names a SINGLE predicate (the goal relation)
+    and is answered HOST-SIDE by [explain]: [Relcore.explain_goal] produces
+    the finite decision tree (saturation, rule shape, ACCEPT/REJECT, witness),
+    and [explain] appends a one-line residual-path note naming the on-chain
+    fold path [Surface.compile] would take (plain sum-threshold / NAF
+    stand-in / rule head). [EXPLAIN] does NOT compile UPLC and does NOT
+    decide accept/reject — it is a planner/LSP seed surface. The goal is the
+    0-arity form [<pred>()] so the explain tree is over the whole derived
+    relation (see [explain]). *)
+
+(** Parse [EXPLAIN <pred>] (the text after the [EXPLAIN] keyword).
+
+    The predicate is a single identifier (the goal relation to explain). *)
+let parse_explain ~line ~raw (after : string) : (stmt, parse_error) result =
+  let s = String.trim after in
+  if not (is_valid_ident s) then
+    err ~line ~raw (Printf.sprintf "EXPLAIN: expected identifier, found %S" s)
+  else Ok (Explain { pred = s; line })
+
 (** Parse one non-blank, non-comment line into a statement.
 
     [raw] is the original line text (for error messages); [trimmed] is its
@@ -357,6 +389,7 @@ let parse_statement ~line ~raw (trimmed : string) : (stmt, parse_error) result =
     | "COLUMN" -> parse_column ~line ~raw after
     | "FORBID" -> parse_forbid ~line ~raw after
     | "RULE" -> parse_rule ~line ~raw after
+    | "EXPLAIN" -> parse_explain ~line ~raw after
     | _ -> err ~line ~raw (Printf.sprintf "unknown statement keyword %S" kw)
 
 (** {1 Parse} *)
@@ -715,3 +748,107 @@ let compile ?(name = "CardaLog-surface-residual") ?config (src : string) :
       (match resolve prog with
        | Error e -> invalid_arg (parse_error_message e)
        | Ok p -> compile_policy ~name ?config p)
+
+(** {1 W11 — minimal EXPLAIN planner surface (host)}
+
+    [EXPLAIN <pred>.] is answered HOST-SIDE: it returns the RelCore
+    [explain_goal] tree (saturation, rule shape, ACCEPT/REJECT, witness) for
+    the goal relation, plus a one-line residual-path note naming the on-chain
+    fold path [Surface.compile] would take. It does NOT compile UPLC and does
+    NOT decide accept/reject — it is a planner/LSP seed surface (CLOG-6).
+
+    The explain tree and residual note are HOST-only: the on-chain code still
+    independently re-derives the decision via the fold (see [compile]). *)
+
+(** The on-chain residual path [Surface.compile] would take for a program.
+
+    Mirrors the [compile] auto-routing precedence so the EXPLAIN note is an
+    honest pointer at the path the residual fold would follow. *)
+type residual_path =
+  | RSumThreshold
+  (** W8 plain sum-threshold: [PLte threshold sum] on-chain fold (no
+      [FORBID]/[RULE]). *)
+  | RNafStandIn
+  (** W9 residual NAF stand-in: allow-sum fold AND forbid-bag [PNullList]
+      null check (a [FORBID] directive is present). *)
+  | RRuleHead
+  (** W10 finite host resolve → residual sum-threshold over the DERIVED
+      head column (a [RULE] directive is present). *)
+
+(** Deterministic short label for a residual path (used by the EXPLAIN note
+    and tests). *)
+let residual_path_label (p : residual_path) : string =
+  match p with
+  | RSumThreshold -> "sum-threshold"
+  | RNafStandIn -> "naf-stand-in"
+  | RRuleHead -> "rule-head"
+
+(** Classify a parsed program into the residual path [compile] would take.
+
+    Mirrors the [compile] auto-routing precedence exactly:
+      - [FORBID] present → [RNafStandIn];
+      - else [RULE] present → [RRuleHead];
+      - else [RSumThreshold]. *)
+let residual_path_of (prog : program) : residual_path =
+  if has_forbid prog then RNafStandIn
+  else if has_rule prog then RRuleHead
+  else RSumThreshold
+
+(** Answer an [EXPLAIN <pred>.] directive HOST-SIDE for a parsed program.
+
+    Returns the RelCore [explain_goal] decision tree (the goal relation is
+    explained at 0-arity over the saturated base — its atoms, derived by any
+    [RULE] via [Relcore.saturate], are enumerated as separate goal lines), and
+    appends a one-line residual-path note naming the on-chain fold path
+    [Surface.compile] would take.
+
+    Requires an [EXPLAIN] directive naming a predicate; the fact base is built
+    from every [FACT] statement and (if a [RULE] is present) saturated with it
+    so the goal relation reflects the finite host join. A parse/resolve error
+    raises [Invalid_argument] carrying the formatted message (consistent with
+    [compile]). The returned string is deterministic for a fixed program. *)
+let explain (src : string) : string =
+  match parse src with
+  | Error e -> invalid_arg (parse_error_message e)
+  | Ok prog ->
+    (* The (last) EXPLAIN directive names the goal relation. *)
+    let goal_pred =
+      match
+        last_directive prog (function Explain { pred; _ } -> Some pred | _ -> None)
+      with
+      | Some p -> p
+      | None ->
+        invalid_arg
+          "cardalog surface EXPLAIN: no EXPLAIN statement in program"
+    in
+    let base = build_base prog in
+    (* If a RULE is present, saturate so the goal relation reflects the finite
+       host join (same host derivation as [resolve_rule]). Nonrecursive rule ⇒
+       terminates in one step; [Relcore.saturate] caps iterations. *)
+    let rules =
+      match rule_directive prog with
+      | Some r -> [ relcore_rule_of r ]
+      | None -> []
+    in
+    let saturated = Relcore.saturate base rules in
+    let atoms = Relcore.pred_atoms saturated goal_pred in
+    (* explain_goal takes ONE ground goal; explain the relation at 0-arity by
+       emitting a goal line per atom (plus a REJECT line for an empty
+       relation, so [EXPLAIN] on a predicate with no atoms still returns a
+       non-empty, honest tree). *)
+    let rel_lines =
+      match atoms with
+      | [] ->
+        Relcore.explain_goal saturated rules ~pred:goal_pred ~args:[]
+      | xs ->
+        List.concat_map
+          (fun (a : Relcore.atom) ->
+            Relcore.explain_goal saturated rules ~pred:goal_pred ~args:a.args)
+          xs
+    in
+    let path = residual_path_of prog in
+    let note =
+      Printf.sprintf "residual-path: %s" (residual_path_label path)
+    in
+    String.concat "\n" (rel_lines @ [ note ])
+
