@@ -111,7 +111,7 @@ test-kernel: ## Run cabol.kernel unit tests (KERN-001/002a/003/004/005/006/007a/
 	@echo "Running kernel tests (test/kernel)..."
 	@dune build @test/kernel/runtest --force
 
-test-pascard: ## Run cabol.pascard smoke (Cps_builder → compile_from_cps, Gate 3)
+test-pascard: ## Run cabol.pascard Gate 3 (AST→lower→compile_from_cps + smoke)
 	@echo "Running PasCard smoke tests (test/pascard)..."
 	@dune build @test/pascard/runtest --force
 

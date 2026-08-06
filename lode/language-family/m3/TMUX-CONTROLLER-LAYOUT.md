@@ -1,13 +1,16 @@
 # Durable goal: 5-pane tmux controller + four FE zcode TUIs
 
-**Status:** Goal recorded. **Gate 2 done** (wire-kernel). **Gate 3 started** (PasCard smoke). Full 5-pane still blocked on Gates 4–5 + PasCard smoke “boring”.  
+**Status:** Goal recorded. **Gate 2 done** (wire-kernel). **Gate 3 deepened**
+(PasCard host AST → `Lower.to_cps` → `compile_from_cps` green). Full 5-pane
+still blocked on Gates 4–5 + treating Gate 3 as fully “boring”.  
 **Authority:** `PROGRAMME-PLAN.md` §M3; substrate after M1+M2a.  
 **Last updated:** 2026-08-06  
 
-**Gate 3 started:** `cabol.pascard` package + smoke exist (`src/pascard/`,
-`make test-pascard`). Full Gate 3 (smoke boring / green as the durable bar)
-and Gate 2 (typed purpose wire) still incomplete — do **not** launch four
-equal FE panes yet. See `WAVE4-PROGRESS.md`.
+**Gate 3 deepened:** `cabol.pascard` has minimal host IR (`Ast`),
+`Lower.to_cps` via `Cps_builder` only (no `TSelect`), `compile_program`,
+and `make test-pascard` (smoke + accept/reject/if/determinism). Full Gate 3
+bar (smoke boring enough to free four FE panes) still open — do **not**
+launch four equal FE panes yet. See `WAVE4-PROGRESS.md`.
 
 ## Target layout
 
@@ -36,7 +39,7 @@ Controller drives, monitors, and supervises A–D. GLM is high/max offload for i
 1. **Shared rails** — package isolation, write ACLs, frozen briefs  
 2. **Wire kernel → backend** — Wave 4 (purpose typed, `cabol.kernel` dep)  
 3. **PasCard vertical smoke** — package + Cps_builder → `compile_from_cps` green  
-   - **Started:** `src/pascard/` (`cabol.pascard`), `Pascard.compile_smoke`, `make test-pascard`  
+   - **Deepened:** host `Ast` → `Lower.to_cps` → `compile_program`; C00 `compile_smoke` kept; `make test-pascard` (8 tests)  
 4. **Package isolation** — `cabol.pascard` / `adabasic` / `karda` / `cardalog` (or worktrees)  
 5. **Role policy** — B product priority; A/C/D prototype scope only  
 
@@ -83,6 +86,6 @@ Exact scripts: add under `lode/language-family/m3/scripts/` when Gate 3 lands.
 |------|--------|
 | 1 Shared rails | partial (briefs/ACL in this doc) |
 | 2 Wire kernel → backend | **done** (`2f567141`, typed purpose) |
-| 3 PasCard vertical smoke | **started** (`make test-pascard`, 2 tests) |
+| 3 PasCard vertical smoke | **deepened** (`make test-pascard`, 8 tests: smoke + AST lower + determinism) |
 | 4 Package isolation for A/C/D | not started |
 | 5 Role policy in controller | documented; not operational |

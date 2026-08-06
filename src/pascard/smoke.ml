@@ -1,6 +1,6 @@
-(** PasCard vertical smoke: hand CPS → [Compile.compile_from_cps].
+(** PasCard vertical smoke: hand CPS / host AST → [Compile.compile_from_cps].
 
-    Gate 3 start: prove the product track can produce UPLC without the CABOL
+    Gate 3: prove the product track can produce UPLC without the CABOL
     surface frontend. No parser, no field access, no C01 semantics. *)
 
 open Cabol_backend
@@ -12,7 +12,7 @@ let language_version = "0.0.0"
 let smoke_program () : Cabol_cps.Cps_ast.program =
   Cps_builder.c00_accept ~name:"PasCard-smoke" ()
 
-(** Build [Backend_input.t] for a smoke program.
+(** Build [Backend_input.t] for a PasCard program.
 
     Purpose is the typed kernel ADT ([Script_context.Spending] by default). *)
 let make_input
@@ -48,3 +48,44 @@ let compile_smoke ?config () : Compile.compile_outcome =
   let config = Option.value config ~default:(default_config ()) in
   let input = make_input (smoke_program ()) in
   Compile.compile_from_cps config input
+
+(* -------------------------------------------------------------------------- *)
+(* Host-AST fixtures (Gate 3 deepen)                                          *)
+(* -------------------------------------------------------------------------- *)
+
+let always_accept_ast ?(name = "PasCard-accept") ?(params = [ "ctx" ]) () :
+    Ast.program =
+  { name; params; body = Ast.Accept }
+
+let always_reject_ast ?(name = "PasCard-reject") ?(params = [ "ctx" ])
+    ?(message = "pascard-reject") () : Ast.program =
+  { name; params; body = Ast.Reject message }
+
+let if_true_accept_ast ?(name = "PasCard-if-true") ?(params = [ "ctx" ]) () :
+    Ast.program =
+  {
+    name;
+    params;
+    body = Ast.If (Ast.Bool true, Ast.Accept, Ast.Reject "unreachable");
+  }
+
+(** Compile a host [Ast.program]: lower via [Lower.to_cps], then
+    [Compile.compile_from_cps] under [No_fields].
+
+    On lower failure, returns [artifacts = None] with a single Error
+    diagnostic (code [PC-LOWER]). *)
+let compile_program ?config (prog : Ast.program) : Compile.compile_outcome =
+  let config = Option.value config ~default:(default_config ()) in
+  match Lower.to_cps prog with
+  | Error msg ->
+      {
+        artifacts = None;
+        diagnostics =
+          [
+            Diagnostic.error ~code:"PC-LOWER" ~message:msg
+              ~language_id ~origin:Diagnostic.Lowering ();
+          ];
+      }
+  | Ok cps ->
+      let input = make_input cps in
+      Compile.compile_from_cps config input

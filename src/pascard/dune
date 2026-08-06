@@ -1,9 +1,9 @@
-; PasCard product-track frontend (Wave 4 Gate 3 skeleton).
-; Vertical smoke only: Cps_builder → compile_from_cps under No_fields.
+; PasCard product-track frontend (Wave 4 Gate 3).
+; Host AST → Cps_builder lower → compile_from_cps under No_fields.
 ; Full surface syntax / C01 semantics are out of scope for this package slice.
 
 (library
  (name cabol_pascard)
  (public_name cabol.pascard)
  (libraries cabol.backend cabol.cps cabol.common cabol.kernel)
- (modules pascard smoke))
+ (modules pascard ast lower smoke))

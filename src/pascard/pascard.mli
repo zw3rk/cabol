@@ -1,8 +1,9 @@
-(** PasCard frontend package — product track (Wave 4 Gate 3 skeleton).
+(** PasCard frontend package — product track (Wave 4 Gate 3).
 
-    Vertical smoke only: hand-built CPS via [Cabol_backend.Cps_builder] under
-    [Backend_input.No_fields], then [Compile.compile_from_cps]. No surface
-    syntax, no C01 semantics, no field selection. *)
+    Vertical path: minimal host AST → [Lower.to_cps] ([Cps_builder], no
+    [TSelect]) → [Compile.compile_from_cps] under [No_fields]. Also keeps
+    the C00 [compile_smoke] fixture. No surface syntax, no C01 semantics,
+    no field selection. *)
 
 (** Language id stamped into [Backend_input] / [Backend_config]. *)
 val language_id : string
@@ -10,10 +11,35 @@ val language_id : string
 (** Frontend version string for this skeleton. *)
 val language_version : string
 
+(** {1 Host IR} *)
+
+module Ast : sig
+  type expr = Unit | Bool of bool | Int of int
+
+  type stmt =
+    | Accept
+    | Reject of string
+    | If of expr * stmt * stmt
+
+  type program = {
+    name : string;
+    params : string list;
+    body : stmt;
+  }
+end
+
+(** {1 Lowering} *)
+
+module Lower : sig
+  val to_cps : Ast.program -> (Cabol_cps.Cps_ast.program, string) result
+end
+
+(** {1 Smoke / compile helpers} *)
+
 (** Minimal always-accept CPS program used by the smoke path. *)
 val smoke_program : unit -> Cabol_cps.Cps_ast.program
 
-(** Build a [Backend_input.t] for smoke (defaults: [No_fields], purpose
+(** Build a [Backend_input.t] (defaults: [No_fields], purpose
     [Some Script_context.Spending]). *)
 val make_input :
   ?purpose:Cabol_kernel.Script_context.purpose option ->
@@ -23,11 +49,36 @@ val make_input :
 (** Default-ish [Backend_config.t] for PasCard smoke runs. *)
 val default_config : unit -> Cabol_backend.Backend_config.t
 
-(** Compile the smoke program via [Compile.compile_from_cps].
+(** Compile the C00 smoke program via [Compile.compile_from_cps].
 
     Success means [artifacts = Some _] and no [Error] diagnostics
     (warnings are allowed). *)
 val compile_smoke :
   ?config:Cabol_backend.Backend_config.t ->
   unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** Host-AST fixture: always [Accept]. *)
+val always_accept_ast :
+  ?name:string -> ?params:string list -> unit -> Ast.program
+
+(** Host-AST fixture: always [Reject message]. *)
+val always_reject_ast :
+  ?name:string ->
+  ?params:string list ->
+  ?message:string ->
+  unit ->
+  Ast.program
+
+(** Host-AST fixture: [If (Bool true, Accept, Reject _)]. *)
+val if_true_accept_ast :
+  ?name:string -> ?params:string list -> unit -> Ast.program
+
+(** Compile a host [Ast.program] (lower → [compile_from_cps]).
+
+    Lower failure yields [artifacts = None] + [PC-LOWER] Error diagnostic.
+    [Reject] lowers to [TError] and still compiles to UPLC (artifacts Some). *)
+val compile_program :
+  ?config:Cabol_backend.Backend_config.t ->
+  Ast.program ->
   Cabol_backend.Compile.compile_outcome

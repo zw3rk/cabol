@@ -1,38 +1,117 @@
-(** PasCard smoke tests (Wave 4 Gate 3).
+(** PasCard smoke + host-AST tests (Wave 4 Gate 3).
 
     Asserts the product-track package can produce UPLC artifacts via
-    [Pascard.compile_smoke] with no Error-severity diagnostics. *)
+    [Pascard.compile_smoke] / [Pascard.compile_program] with no
+    Error-severity diagnostics (except intentional lower failures). *)
 
 open OUnit2
 open Cabol_backend
 open Cabol_pascard
 
-let test_compile_smoke_artifacts _ =
-  let out = Pascard.compile_smoke () in
+let contains_substr hay needle =
+  let n = String.length needle in
+  let len = String.length hay in
+  let rec loop i =
+    if i + n > len then false
+    else if String.sub hay i n = needle then true
+    else loop (i + 1)
+  in
+  loop 0
+
+let assert_artifacts_ok ~label (out : Compile.compile_outcome) =
   (match out.artifacts with
   | None ->
       let diags =
         String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
       in
       assert_failure
-        (Printf.sprintf
-           "pascard smoke: expected Some artifacts, got None; diags=[%s]" diags)
+        (Printf.sprintf "%s: expected Some artifacts, got None; diags=[%s]"
+           label diags)
   | Some arts ->
-      assert_bool "pascard smoke: uplc_text non-empty"
+      assert_bool
+        (Printf.sprintf "%s: uplc_text non-empty" label)
         (String.length arts.uplc_text > 0));
-  assert_bool "pascard smoke: no Error diagnostics"
+  assert_bool
+    (Printf.sprintf "%s: no Error diagnostics" label)
     (not (Diagnostic.has_error out.diagnostics))
+
+let test_compile_smoke_artifacts _ =
+  let out = Pascard.compile_smoke () in
+  assert_artifacts_ok ~label:"pascard smoke" out
 
 let test_smoke_program_is_named _ =
   let prog = Pascard.smoke_program () in
   assert_equal ~printer:(fun s -> s) "PasCard-smoke" prog.name;
   assert_equal ~msg:"smoke param" [ "ctx" ] prog.params
 
+let test_always_accept_ast _ =
+  let out = Pascard.compile_program (Pascard.always_accept_ast ()) in
+  assert_artifacts_ok ~label:"always_accept_ast" out
+
+let test_always_reject_ast _ =
+  (* Reject → TError; compile_from_cps still produces UPLC with an error
+     term (runtime failure), not a compile Error diagnostic. *)
+  let out = Pascard.compile_program (Pascard.always_reject_ast ()) in
+  assert_artifacts_ok ~label:"always_reject_ast" out;
+  match out.artifacts with
+  | None -> assert_failure "always_reject_ast: unreachable None after ok assert"
+  | Some arts ->
+      (* UPLC pretty-printer emits "(error)" for Error terms. *)
+      assert_bool "always_reject_ast: uplc contains error-ish term"
+        (contains_substr (String.lowercase_ascii arts.uplc_text) "error")
+
+let test_if_true_accept_ast _ =
+  let out = Pascard.compile_program (Pascard.if_true_accept_ast ()) in
+  assert_artifacts_ok ~label:"if_true_accept_ast" out
+
+let test_compile_program_determinism _ =
+  let prog = Pascard.always_accept_ast () in
+  let a = Pascard.compile_program prog in
+  let b = Pascard.compile_program prog in
+  assert_artifacts_ok ~label:"determinism A" a;
+  assert_artifacts_ok ~label:"determinism B" b;
+  match (a.artifacts, b.artifacts) with
+  | Some aa, Some bb ->
+      assert_equal ~printer:(fun s -> s) ~msg:"uplc_text identical" aa.uplc_text
+        bb.uplc_text
+  | _ -> assert_failure "determinism: missing artifacts"
+
+let test_lower_accept_shape _ =
+  match Pascard.Lower.to_cps (Pascard.always_accept_ast ()) with
+  | Error msg -> assert_failure ("lower accept: " ^ msg)
+  | Ok cps ->
+      assert_equal ~printer:(fun s -> s) "PasCard-accept" cps.name;
+      assert_equal [ "ctx" ] cps.params;
+      (match cps.body with
+      | Cabol_cps.Cps_ast.THalt (TValue VUnit) -> ()
+      | _ -> assert_failure "lower accept: expected THalt (TValue VUnit)")
+
+let test_lower_reject_shape _ =
+  match
+    Pascard.Lower.to_cps (Pascard.always_reject_ast ~message:"nope" ())
+  with
+  | Error msg -> assert_failure ("lower reject: " ^ msg)
+  | Ok cps -> (
+      match cps.body with
+      | Cabol_cps.Cps_ast.TError "nope" -> ()
+      | _ -> assert_failure "lower reject: expected TError \"nope\"")
+
 let suite =
   "pascard"
   >::: [
-         "compile_smoke → artifacts Some, no Error" >:: test_compile_smoke_artifacts;
+         "compile_smoke → artifacts Some, no Error"
+         >:: test_compile_smoke_artifacts;
          "smoke_program name/params" >:: test_smoke_program_is_named;
+         "always_accept_ast → artifacts Some, no Error"
+         >:: test_always_accept_ast;
+         "always_reject_ast → artifacts Some (TError UPLC)"
+         >:: test_always_reject_ast;
+         "if_true_accept_ast → succeeds like accept"
+         >:: test_if_true_accept_ast;
+         "compile_program determinism (same uplc_text)"
+         >:: test_compile_program_determinism;
+         "lower accept → THalt unit" >:: test_lower_accept_shape;
+         "lower reject → TError" >:: test_lower_reject_shape;
        ]
 
 let () = run_test_tt_main suite
