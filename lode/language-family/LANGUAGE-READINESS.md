@@ -16,8 +16,8 @@ CLOG-0…2, KARD-0…2, CABOL family C01 + Class A + agreement) must be
 | Bar | Status | Evidence | Residual / narrow |
 |-----|--------|----------|-------------------|
 | **S-SC** ScriptContext fixture Data → host views | **done** | `Sc_fixture` materializes Spending (+ Minting) host views from fixture Data; **Just VestingDatum** in ScriptInfo; deadline/beneficiary roundtrip ≡ `Host_codec` product Constr 0; FEs use `No_fields` / no TSelect | **Narrow residual (not S-SC bar):** full V3 ScriptContext **CEK Data decode** of live chain TxInfo (richer fields, multi-input) is **out of MVP** — see §Narrow residuals |
-| **S-BE009** residual growth | **done** | Claimed FE showcases observationally eval (PasCard C01/C06 live SC residuals; AdaBasic C01 SC fixture; CardaLog vault accept/reject; Karda scalar decision). Residuals: PEq/PLt/PLte/PAdd, Force/Delay, ifThenElse, SC-fixture Vars | **Narrow residual:** public BE-009 suite completeness / unclaimed IR classes still grow outside this goal |
-| **S-036** C01 agreement PasCard↔CABOL | **done** | `c01_teaching_vectors.md`; deadline+lovelace+redeemer reject fixtures; `m4/scripts/c01-agreement.sh` **pass=4**; Host_codec datum layout shared | **Narrow residual:** same *binary* ScriptContext Data inputs on both FE (today: flat/host constants + shared teaching vectors, not shared CEK decode) |
+| **S-BE009** residual growth | **done** | Claimed showcases call `Eval_reference.evaluate_validator`: PasCard C01/C06 live SC; **AdaBasic** C01 SC + EVALUATE (`Surface.eval_c01_sc_fixture` / `Basic_ir.evaluate_program`); **CardaLog** recovery-vault accept unit + reject Failure; **Karda** library residual accept/reject; CABOL family C01 via `test/family/test_c01_agreement`. Residuals: PEq/PLt/PLte/PAdd, Force/Delay, ifThenElse | **Narrow residual:** public BE-009 suite completeness / unclaimed IR classes still grow outside this goal |
+| **S-036** C01 agreement PasCard↔CABOL | **done** | `test/family/test_c01_agreement.ml` — both sides **Eval_reference** (accept unit + deadline reject Failure); Class A on family fixtures; `m4/scripts/c01-agreement.sh` **pass=5** (executes OUnit, not name-echo); teaching vectors doc | **Narrow residual:** same *binary* ScriptContext Data CEK inputs (NR-SC-DATA-CEK); today shared teaching constants + Sc_fixture flat inject |
 | **S-032** Class A family set | **done** | Dedicated family C00–C06 + `c01_vesting_reject`; Class A harness **8/8** backend≡legacy | Deeper SC-backed policy bodies = future corpus, not Class A identity bar |
 | **S-COST** product labeling | **done** | Product-track examples with missing envelopes labeled **uncosted** / not deployment-ready (`c04_*`, threshold host, readiness notes) | Pinned cost envelopes = later M5; not required for MVP “labeled” bar |
 
@@ -37,9 +37,9 @@ CLOG-0…2, KARD-0…2, CABOL family C01 + Class A + agreement) must be
 
 | WP | Status | Evidence | Residual / narrow |
 |----|--------|----------|-------------------|
-| **ABAS-0** surface grammar | **done** | PROGRAM/DIM/REQUIRE/ACCEPT/REJECT; multi-line IF; multi-line **EVALUATE WHEN/OTHER**; TYPE ENUM; pretty+round-trip (emits TYPE ENUM); WHEN OTHER/INT scrutinee; located errors; **28 OK** | Menhir optional (RD surface sufficient for prototype) |
+| **ABAS-0** surface grammar | **done** | PROGRAM/DIM/REQUIRE/ACCEPT/REJECT; multi-line IF; multi-line **EVALUATE WHEN/OTHER**; TYPE ENUM; pretty+round-trip (emits TYPE ENUM); WHEN OTHER/INT scrutinee; located errors; **29 OK** | Menhir optional (RD surface sufficient for prototype) |
 | **ABAS-1** typing/explain | **done** | `Basic_types` enum table + Dim checks; IR `explain` walks Require/IF/EVALUATE to ACCEPT/REJECT lines | Full surface typing of every keyword form **narrow residual** for prototype |
-| **ABAS-2** vesting UPLC+eval | **done** | Host C01 EVALUATE + `Surface.c01_from_sc_fixture` accept/reject on `Sc_fixture`; compile artifacts UPLC | Full BE-009 on every residual SC path beyond fixture host fold = future |
+| **ABAS-2** vesting UPLC+eval | **done** | C01 SC fixture + C01 EVALUATE: UPLC artifacts with **`source_map_v3` Some**; **BE-009** `Eval_reference.evaluate_validator` accept unit + reject Failure (`test_c01_sc_fixture_accept_reject`, `test_c01_evaluate_be009_observational`) | Host fold remains teaching aid; observational path is Eval_reference on compiled UPLC |
 | **ABAS-3+** | **narrowed** | — | Optional in goal; skipped with explicit narrow |
 
 ## CardaLog (prototype) — CLOG-*
@@ -48,7 +48,7 @@ CLOG-0…2, KARD-0…2, CABOL family C01 + Class A + agreement) must be
 |----|--------|----------|-------------------|
 | **CLOG-0** finite interpreter | **done** | RelCore + Facts host; `explain_goal` tree | Rich surface syntax deferred (prototype IR path) |
 | **CLOG-1** modes/det | **done** | `check_mode` Det/SemiDet + tests | Out-mode completeness deferred |
-| **CLOG-2** RelCore CPS MVP | **done** | recovery-vault **accept** + **reject error-term** UPLC; **19 OK**; no unbounded Prolog in UPLC | Extensional SC relations deferred |
+| **CLOG-2** RelCore CPS MVP | **done** | recovery-vault accept unit + reject Failure via **Eval_reference**; reject UPLC carries error term; **19 OK**; no unbounded Prolog in UPLC | Extensional SC relations deferred |
 | **CLOG-3+** | **narrowed** | — | Aggregates/negation preferred but not required; explicit skip |
 
 ## Karda (prototype) — KARD-*
@@ -57,7 +57,7 @@ CLOG-0…2, KARD-0…2, CABOL family C01 + Class A + agreement) must be
 |----|--------|----------|-------------------|
 | **KARD-0** types/ops host | **done** | table + `array_core` map/filter/reduce/group host | Dedicated surface language/formatter deferred (host package API) |
 | **KARD-1** Value/keyed | **done** | Kernel.Value multi-asset keyed lookup path in package | |
-| **KARD-2** ArrayCore CPS MVP | **narrowed** | Cost miss → **Karda-as-library**; host bulk → scalar residual UPLC; embedding spike tests accept/reject; [`KARD-2-LIBRARY-EXIT.md`](./karda/KARD-2-LIBRARY-EXIT.md); **23 OK** | Costed UPLC bulk kernels not shipped (deliberate library exit) |
+| **KARD-2** ArrayCore CPS MVP | **narrowed** | Cost miss → **Karda-as-library**; host bulk → scalar residual UPLC; embedding spike **Eval_reference** accept unit / reject Failure; [`KARD-2-LIBRARY-EXIT.md`](./karda/KARD-2-LIBRARY-EXIT.md); **23 OK** | Costed UPLC bulk kernels not shipped (deliberate library exit) |
 | **KARD-3+** / library exit | **narrowed** | Library exit documented (honest cost miss) | Product FE not claimed |
 
 ## CABOL family
@@ -66,7 +66,7 @@ CLOG-0…2, KARD-0…2, CABOL family C01 + Class A + agreement) must be
 |-----|--------|----------|-------------------|
 | Dedicated C01–C06 fixtures | **done** | `test/family/cabol/` C00–C06 + **`c01_vesting_reject.cabol`** host IF bodies | Richer SC redeemer shared vectors = future corpus |
 | Class A on dedicated set | **done** | Class A **8/8** (incl. C01 reject ~370 B) | |
-| C01 vs PasCard agreement | **done** | Shared teaching vectors; deadline+lovelace axes; `c01-agreement.sh` **pass=4** | Same *binary* SC Data CEK inputs → §Narrow residuals (host/flat agreement satisfies ADR-036 teaching bar) |
+| C01 vs PasCard agreement | **done** | `test/family/test_c01_agreement.ml` (7 observational cases); script **pass=5**; Class A + executed PasCard/AdaBasic subsets | Same *binary* SC Data CEK inputs → NR-SC-DATA-CEK |
 
 ---
 
@@ -152,3 +152,4 @@ Dispatch helpers: `m4/scripts/dispatch-four-glm.sh`, `dispatch-four-glm-short.sh
 - 2026-08-06 (later): **AdaBasic multi-line EVALUATE** merged (**25 OK**); all four FE residual slices harvested (PASC 166 / ABAS 25 / CLOG 19 / KARD 23).
 - 2026-08-06 (later): PasCard CLI gate skip for SC-residual examples (`505de5b5` merge); **readiness finalization** — every MVP row `done` or explicit `narrowed`; Constr CEK + full SC Data CEK recorded as **NR-CONSTR-CEK** / **NR-SC-DATA-CEK**.
 - 2026-08-06 (later): Harvest AdaBasic `8b53cdba` EVALUATE pretty round-trip + arm tests (**28 OK**); verification re-run: pascard 166 / adabasic 28 / cardalog 19 / karda 23; Class A 8/8; c01-agreement pass=4.
+- 2026-08-06 (skeptic fix): **ABAS-2 BE-009** — `evaluate_program` / `eval_c01_sc_fixture` + `source_map_v3`; tests observational accept/reject (**29 OK**). **S-036** — `test/family/test_c01_agreement.ml` Eval_reference both sides; `c01-agreement.sh` executes OUnit (**pass=5**). CardaLog vault + Karda embedding **Eval_reference**. Readiness rows re-evidenced honestly.

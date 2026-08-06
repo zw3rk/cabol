@@ -1,0 +1,13 @@
+; S-036 observational C01 agreement (PasCard ↔ CABOL family fixtures).
+
+(tests
+ (names test_c01_agreement)
+ (modules test_c01_agreement)
+ (libraries
+  cabol.parser
+  cabol.cps
+  cabol.backend
+  cabol.kernel
+  cabol.pascard
+  ounit2)
+ (package cabol))
