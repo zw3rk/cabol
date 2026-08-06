@@ -957,6 +957,87 @@ let test_naf_safe_policy _ =
   assert_bool "safe explain ACCEPT"
     (List.exists (fun l -> String.equal l "decision ACCEPT") lines)
 
+(** CLOG-4 second NAF policy residual — [eligible(Who) :- member(Who),
+    not banned(Who)].
+
+    A SECOND distinct stratified NAF policy (beyond [safe/1]) on its own
+    fixture, proving the substrate generalizes. Full residual path mirrors
+    [test_naf_safe_policy]:
+      Relcore.compile_eligible → artifacts → Eval_reference.evaluate_validator
+        accept (alice) → unit success; reject (bob) → Failure + error term.
+    On-chain code is still a plain decision program (no NAF VM). *)
+let test_naf_eligible_policy _ =
+  (* Accept: eligible(alice) — member and not banned. *)
+  let out_ok =
+    Relcore.compile_eligible ~name:"CardaLog-eligible-ok" ~who:"alice" ()
+  in
+  (match out_ok.artifacts with
+  | None ->
+    let diags =
+      String.concat "; " (List.map Diagnostic.to_string out_ok.diagnostics)
+    in
+    assert_failure ("eligible ok artifacts: " ^ diags)
+  | Some a ->
+    assert_bool "eligible ok uplc" (String.length a.uplc_text > 0);
+    assert_bool "eligible ok: accept UPLC has no error term"
+      (not (contains_substr (String.lowercase_ascii a.uplc_text) "error"));
+    let ev = Eval_reference.evaluate_validator a in
+    assert_bool
+      (Printf.sprintf "eligible ok Eval_reference unit; got %s"
+         (Eval_reference.string_of_outcome ev))
+      (Eval_reference.is_unit_success ev));
+  assert_bool "eligible ok no Error"
+    (not (Diagnostic.has_error out_ok.diagnostics));
+  (* Reject: eligible(bob) — bob is banned. *)
+  let out_bad =
+    Relcore.compile_eligible ~name:"CardaLog-eligible-bad" ~who:"bob" ()
+  in
+  (match out_bad.artifacts with
+  | None -> assert_failure "eligible reject still produces UPLC error term"
+  | Some a ->
+    assert_bool "eligible reject uplc" (String.length a.uplc_text > 0);
+    assert_bool "eligible reject uplc carries an error term"
+      (contains_substr (String.lowercase_ascii a.uplc_text) "error");
+    let ev = Eval_reference.evaluate_validator a in
+    assert_bool
+      (Printf.sprintf "eligible reject Eval_reference Failure; got %s"
+         (Eval_reference.string_of_outcome ev))
+      (Eval_reference.is_failure ev));
+  assert_bool "eligible reject no compiler Error"
+    (not (Diagnostic.has_error out_bad.diagnostics));
+  (* Host derive + witness on the distinct fixture. *)
+  let base =
+    Relcore.saturate (Relcore.fixture_members ()) [ Relcore.rule_eligible ]
+  in
+  assert_bool "eligible(alice) holds"
+    (Relcore.goal_holds base ~pred:"eligible" ~args:[ Relcore.TStr "alice" ]);
+  assert_bool "eligible(bob) does NOT hold"
+    (not
+       (Relcore.goal_holds base ~pred:"eligible" ~args:[ Relcore.TStr "bob" ]));
+  let hold =
+    Relcore.witness_label base ~pred:"eligible" ~args:[ Relcore.TStr "alice" ]
+  in
+  let miss =
+    Relcore.witness_label base ~pred:"eligible" ~args:[ Relcore.TStr "bob" ]
+  in
+  assert_equal ~printer:(fun s -> s) "witness:eligible(alice)" hold;
+  assert_equal ~printer:(fun s -> s) "witness:missing:eligible(bob)" miss;
+  assert_bool "recheck held eligible(alice)"
+    (Relcore.witness_recheck base ~pred:"eligible"
+       ~args:[ Relcore.TStr "alice" ] hold);
+  assert_bool "recheck missing eligible(bob) fails"
+    (not
+       (Relcore.witness_recheck base ~pred:"eligible"
+          ~args:[ Relcore.TStr "bob" ] miss));
+  (* Host explain tree on the accept path. *)
+  let lines =
+    Relcore.explain_goal (Relcore.fixture_members ())
+      [ Relcore.rule_eligible ] ~pred:"eligible"
+      ~args:[ Relcore.TStr "alice" ]
+  in
+  assert_bool "eligible explain ACCEPT"
+    (List.exists (fun l -> String.equal l "decision ACCEPT") lines)
+
 (** CLOG-5 seed — bounded transitive closure on a finite delegation graph.
 
     [bounded_reachability] is BFS over the finite [delegates/2] relation,
@@ -1195,8 +1276,9 @@ let test_delegation_reach_policy _ =
         (Eval_reference.is_failure ev))
 
 (** CLOG-6 seed — [explain_plan] produces a stable, non-empty planner
-    string naming rule heads, body goal counts, determinism, and the
-    left-to-right goal predicates. Deterministic for a fixed rule set. *)
+    string naming rule heads, body goal counts, determinism, the
+    left-to-right goal predicates, the rule NAME, and a per-rule
+    mode-check marker. Deterministic for a fixed rule set. *)
 let test_relcore_explain_plan _ =
   let plan = Relcore.explain_plan [ Relcore.rule_signer_role ] in
   assert_bool "plan non-empty" (String.length plan > 0);
@@ -1208,6 +1290,12 @@ let test_relcore_explain_plan _ =
     (contains_substr plan "signer");
   assert_bool "plan records det semidet"
     (contains_substr plan "semidet");
+  (* CLOG-6 expand: rule NAME field appears in the plan. *)
+  assert_bool "plan names rule name= signer_role"
+    (contains_substr plan "name=signer_role");
+  (* CLOG-6 expand: a well-moded rule carries a mode-ok marker. *)
+  assert_bool "plan has mode=ok for well-moded rule"
+    (contains_substr plan "mode=ok");
   (* Deterministic: same rules → identical string. *)
   let plan2 = Relcore.explain_plan [ Relcore.rule_signer_role ] in
   assert_equal ~printer:(fun s -> s) plan plan2;
@@ -1215,10 +1303,53 @@ let test_relcore_explain_plan _ =
   let plan_naf = Relcore.explain_plan [ Relcore.rule_safe ] in
   assert_bool "plan naf names not_blocked"
     (contains_substr plan_naf "not_blocked");
+  assert_bool "plan naf names rule name= safe"
+    (contains_substr plan_naf "name=safe");
+  assert_bool "plan naf has mode=ok"
+    (contains_substr plan_naf "mode=ok");
+  (* CLOG-6 expand: an intentionally UNSAFE rule carries a mode-err marker
+     (not mode=ok). Two cases: a free head var (CLOG-E1004) and an
+     unbound-only-in-neg var (CLOG-E1005). The marker must distinguish
+     fail from ok without dumping the whole message. *)
+  let bad_head : Relcore.rule =
+    {
+      name = "bad_head";
+      head = "bad_head";
+      head_args = [ Relcore.PVar "free" ];
+      body = [ Relcore.pos "q" [ Relcore.PVar "x" ] ];
+      det = Relcore.SemiDet;
+    }
+  in
+  let plan_bad_head = Relcore.explain_plan [ bad_head ] in
+  assert_bool "plan bad_head names rule name= bad_head"
+    (contains_substr plan_bad_head "name=bad_head");
+  assert_bool "plan bad_head has mode-err marker (CLOG-E1004)"
+    (contains_substr plan_bad_head "mode=err:CLOG-E1004");
+  assert_bool "plan bad_head has no mode=ok"
+    (not (contains_substr plan_bad_head "mode=ok"));
+  let bad_neg : Relcore.rule =
+    {
+      name = "bad_neg";
+      head = "bad_neg";
+      head_args = [ Relcore.PVar "x" ];
+      body =
+        [
+          Relcore.pos "person" [ Relcore.PVar "x" ];
+          Relcore.neg "blocked" [ Relcore.PVar "y" ];
+        ];
+      det = Relcore.SemiDet;
+    }
+  in
+  let plan_bad_neg = Relcore.explain_plan [ bad_neg ] in
+  assert_bool "plan bad_neg has mode-err marker (CLOG-E1005)"
+    (contains_substr plan_bad_neg "mode=err:CLOG-E1005");
+  assert_bool "plan bad_neg has no mode=ok"
+    (not (contains_substr plan_bad_neg "mode=ok"));
   (* Empty rule list still yields a non-empty header. *)
   let plan_empty = Relcore.explain_plan [] in
   assert_bool "plan empty has header"
-    (contains_substr plan_empty "plan: rules=0")
+    (contains_substr plan_empty "plan: rules=0");
+  assert_bool "plan empty is non-empty" (String.length plan_empty > 0)
 
 let suite =
   "cardalog"
@@ -1266,6 +1397,8 @@ let suite =
          "CLOG-4 safe(Who) NAF derive + witness" >:: test_relcore_naf_safe_derive;
          "CLOG-4 safe policy compile + Eval_reference"
          >:: test_naf_safe_policy;
+         "CLOG-4 eligible policy compile + Eval_reference (second NAF)"
+         >:: test_naf_eligible_policy;
          (* CLOG-5 seed — bounded transitive closure on a finite graph *)
          "CLOG-5 bounded_reachability (depth + status)"
          >:: test_relcore_bounded_reachability;
