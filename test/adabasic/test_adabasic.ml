@@ -650,9 +650,27 @@ let test_surface_error_corpus _ =
       "PROGRAM P\nPURPOSE SPENDING MINTING\nACCEPT\n";
       "PROGRAM P\nPURPOSE  \nACCEPT\n";
       "PURPOSE SPENDING\nACCEPT\n";
+      (* ABAS-3/5 FOR + nested-FOR negative cases *)
+      "PROGRAM P\nFOR\nACCEPT\n";
+      "PROGRAM P\nFOR i = 1\nACCEPT\n";
+      "PROGRAM P\nFOR i = 1 TO\nACCEPT\n";
+      "PROGRAM P\nFOR i = 1 TO 3\nACCEPT\n";
+      "PROGRAM P\nFOR i = 1 TO 3 UP TO\nACCEPT\n";
+      "PROGRAM P\nFOR i = 1 TO 3 UP TO 8\nACCEPT\n";
+      "PROGRAM P\nFOR i = 1 TO 3 UP TO 8\nREQUIRE i > 0\nACCEPT\n";
+      "PROGRAM P\nFOR i = a TO 3 UP TO 8\nNEXT\nACCEPT\n";
+      "PROGRAM P\nFOR i = 1 TO 3 UP TO -1\nNEXT\nACCEPT\n";
+      "PROGRAM P\nFOR i = 1 TO 3 UP TO 8\nNEXT\nNEXT\nACCEPT\n";
+      "PROGRAM P\nFOR i = 1 TO 3 UP TO 8\nFOR j = 1 TO 2 UP TO 8\nNEXT\nACCEPT\n";
+      (* ABAS-1/5 FUNCTION malformed cases *)
+      "PROGRAM P\nFUNCTION\nACCEPT\n";
+      "PROGRAM P\nFUNCTION F\nACCEPT\n";
+      "PROGRAM P\nFUNCTION F()\nACCEPT\n";
+      "PROGRAM P\nFUNCTION F(a)\nACCEPT\n";
+      "PROGRAM P\nFUNCTION F(a, b)\nACCEPT\n";
     ]
   in
-  assert_bool "corpus ≥ 20" (List.length cases >= 20);
+  assert_bool "corpus ≥ 25" (List.length cases >= 25);
   List.iteri
     (fun i src ->
       match Surface.parse_program src with
