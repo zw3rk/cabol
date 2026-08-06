@@ -618,6 +618,66 @@ let test_signer_role_policy _ =
   assert_bool "signer explain ACCEPT"
     (List.exists (fun l -> String.equal l "decision ACCEPT") lines)
 
+(** CLOG-2 witness recheck hardening — a label carries no trust by itself
+    (S4-WITNESS-PLACEMENT.md). [witness_recheck] must RE-DERIVE the
+    decision against the current base, not accept a well-formed label
+    string. The happy held/missing paths are covered above; these are the
+    adversarial cases that prove the recheck re-derives. *)
+let test_witness_recheck_hardening _ =
+  let holding =
+    saturate (fixture_signer_role ()) [ rule_signer_role ]
+  in
+  let ok_label =
+    witness_label holding ~pred:"signer_role"
+      ~args:[ TStr "admin"; TStr "alice" ]
+  in
+  assert_equal ~printer:(fun s -> s)
+    "witness:signer_role(admin,alice)" ok_label;
+  (* Sanity: the held label rechecks true on the holding base. *)
+  assert_bool "held label rechecks true on holding base"
+    (witness_recheck holding ~pred:"signer_role"
+       ~args:[ TStr "admin"; TStr "alice" ] ok_label);
+  (* Adversarial 1 — STALE BASE: the success label was minted against a
+     holding base, but is rechecked against a base where the goal no
+     longer holds (empty base → no signer_role derivation). Re-derivation
+     must fail; the label is not trusted. *)
+  let stale = saturate empty_base [ rule_signer_role ] in
+  assert_bool "stale base: success label NOT trusted"
+    (not
+       (witness_recheck stale ~pred:"signer_role"
+          ~args:[ TStr "admin"; TStr "alice" ] ok_label));
+  (* Adversarial 2 — WRONG ARGS: label names alice, recheck passes bob.
+     [goal_holds] runs on the args passed to [witness_recheck], not on
+     the args rendered in the label string. *)
+  assert_bool "wrong args: recheck fails for bob"
+    (not
+       (witness_recheck holding ~pred:"signer_role"
+          ~args:[ TStr "admin"; TStr "bob" ] ok_label));
+  (* Adversarial 3 — WRONG PREDICATE: a well-formed success label for a
+     different predicate must not pass recheck for [signer_role]. *)
+  assert_bool "wrong predicate label rejected"
+    (not
+       (witness_recheck holding ~pred:"signer_role"
+          ~args:[ TStr "admin"; TStr "alice" ] "witness:other(admin,alice)"));
+  (* Adversarial 4 — TAMPERED MISSING→SUCCESS: a [missing:] label cannot
+     be promoted to success by recheck, even on the holding base. *)
+  let missing_label =
+    witness_label holding ~pred:"signer_role"
+      ~args:[ TStr "admin"; TStr "bob" ]
+  in
+  assert_equal ~printer:(fun s -> s)
+    "witness:missing:signer_role(admin,bob)" missing_label;
+  assert_bool "missing label rejected on holding base"
+    (not
+       (witness_recheck holding ~pred:"signer_role"
+          ~args:[ TStr "admin"; TStr "alice" ] missing_label));
+  (* Adversarial 5 — GARBAGE: a label without the [witness:] prefix is
+     rejected outright. *)
+  assert_bool "garbage label rejected"
+    (not
+       (witness_recheck holding ~pred:"signer_role"
+          ~args:[ TStr "admin"; TStr "alice" ] "not-a-witness"))
+
 let suite =
   "cardalog"
   >::: [
@@ -646,6 +706,8 @@ let suite =
          >:: test_recovery_vault_reject_is_error_term;
          "CLOG-2 signer-role policy compile + Eval_reference"
          >:: test_signer_role_policy;
+         "CLOG-2 witness recheck hardening (label ≠ trust)"
+         >:: test_witness_recheck_hardening;
        ]
 
 let () = run_test_tt_main suite
