@@ -1850,6 +1850,27 @@ let eval_residual_project_three_axes (fx : Cabol_kernel.Sc_fixture.t) :
   in
   (out, ev)
 
+(** W11 / NR-SC-DATA-CEK (product rung): surface C01 that evaluates via the
+    **residual three-axis** path on ScriptContext [Data] —
+    [redeemer == 0 ∧ deadline_lower_bound < deadline ∧ lovelace_need ≤ have] —
+    not the flat [Host_eval] scalar inject. This compiles the same residual as
+    [eval_residual_project_three_axes] (a CPS program whose [ctx] parameter is
+    walked with [UnConstrData]/[SndPair]/[TailList]/[HeadList]/[UnIData] and
+    gated with [PEq]/[PLt]/[PLte] over the BE-009 CEK fragment) and evaluates
+    it against the fixture's ScriptContext [Data] blob via
+    [Eval_reference.evaluate_validator_with_data]. The four-way accept /
+    reject-redeemer / reject-deadline / reject-lovelace anti-theater bar holds.
+
+    This is the **residual product path**: the C01 requirement set is lowered
+    directly to residual CEK primops on SC Data. The full
+    surface-multi-require lowering (where arbitrary surface [require] chains
+    lower from the high-level AST rather than a hand-written residual CPS) is
+    still partial — do not read this as the completed
+    lower-from-surface path. *)
+let eval_c01_residual_sc_data (fx : Cabol_kernel.Sc_fixture.t) :
+    Compile.compile_outcome * Eval_reference.t =
+  eval_residual_project_three_axes fx
+
 (** W10 / NR-CONSTR-CEK: residual that takes a **Data** argument shaped like
     the VestingDatum product [Constr 0 [ B beneficiary; I deadline ]] and
     projects field 1 (the deadline integer) directly, accepting iff a
@@ -1963,11 +1984,110 @@ let eval_residual_project_constr_field (datum : Cabol_uplc.Uplc_ast.data) :
   in
   (out, ev)
 
-(** PASC-5 cost-report stub from a compile outcome.
+(** W11 / PASC-5: ledger-era execution cost via [pluc --costs-stdout].
 
-    Text-size / fingerprint measurements only — **not** ledger-era CPU or
-    memory units (those need [pluc], still deferred). Always returns a
-    compact JSON object; [ok] is false when [artifacts = None]. *)
+    Writes the program's UPLC text to a temp file and runs
+    [pluc --costs-stdout --arg '(con unit ())'] on it (a PasCard validator is
+    a one-argument [lam ctx …] function; applying [con unit ()] forces it, so
+    pluc emits a cost line for the applied program). When pluc is absent or
+    evaluation fails, returns [None] — callers then fall back to the honest
+    non-ledger text-size unit.
+
+    pluc's cost line looks like [({cpu: 64100 | mem: 500})]. We parse the two
+    integers after the [cpu:] and [mem:] labels without depending on [Str].
+    Uses the same [Sys.command] + temp-file redirection idiom as
+    [pluc_flat_encode] (no [unix] library dependency). *)
+let pluc_costs (uplc_text : string) : (int * int) option =
+  if Sys.command "command -v pluc >/dev/null 2>&1" <> 0 then None
+  else
+    let tmp_in = Filename.temp_file "pascard_cost_" ".uplc" in
+    let tmp_out = Filename.temp_file "pascard_cost_" ".out" in
+    let cleanup () =
+      (try Sys.remove tmp_in with _ -> ());
+      (try Sys.remove tmp_out with _ -> ())
+    in
+    Fun.protect ~finally:cleanup (fun () ->
+        let oc = open_out tmp_in in
+        output_string oc uplc_text;
+        close_out oc;
+        let cmd =
+          Printf.sprintf
+            "pluc --costs-stdout --arg '(con unit ())' %s > %s 2>/dev/null"
+            (Filename.quote tmp_in) (Filename.quote tmp_out)
+        in
+        let rc = Sys.command cmd in
+        if rc <> 0 || not (Sys.file_exists tmp_out) then None
+        else
+          let ic = open_in tmp_out in
+          let content =
+            Fun.protect
+              ~finally:(fun () -> close_in_noerr ic)
+              (fun () -> In_channel.input_all ic)
+          in
+          (* Find [key:] anywhere on the line, then read the following
+             digits (skipping spaces). pluc emits [({cpu: N | mem: M})], so
+             both keys can sit on one line — we locate the label itself, not
+             the first colon. *)
+          let int_after_key ~key line =
+            match String.index_opt line (String.get key 0) with
+            | None -> None
+            | Some _ -> (
+              (* Does [key] occur as a substring? *)
+              let rec find_from i =
+                if
+                  i + String.length key > String.length line
+                then None
+                else if String.sub line i (String.length key) = key then
+                  match line.[i + String.length key] with
+                  | ':' -> Some (i + String.length key + 1)
+                  | _ -> find_from (i + 1)
+                else find_from (i + 1)
+              in
+              match find_from 0 with
+              | None -> None
+              | Some start ->
+                  let rec skip i =
+                    if i >= String.length line then None
+                    else
+                      match line.[i] with
+                      | ' ' | '\t' -> skip (i + 1)
+                      | _ -> (
+                        let j = ref i in
+                        while
+                          !j < String.length line
+                          && (let c = line.[!j] in c >= '0' && c <= '9')
+                        do
+                          incr j
+                        done;
+                        if !j > i then
+                          Some (int_of_string (String.sub line i (!j - i)))
+                        else None)
+                  in
+                  skip start)
+          in
+          let lines = String.split_on_char '\n' content in
+          let find key =
+            List.fold_left
+              (fun acc line ->
+                match acc with
+                | Some _ -> acc
+                | None -> int_after_key ~key line)
+              None lines
+          in
+          match (find "cpu", find "mem") with
+          | Some c, Some m -> Some (c, m)
+          | _ -> None)
+
+(** PASC-5 cost report from a compile outcome.
+
+    Reports UPLC / source-map **character lengths** and build fingerprint, and
+    — when [pluc] is on PATH — appends ledger-era execution units
+    ([{"cpu":N,"mem":M,"unit":"pluc-exunits"}]) measured by
+    [pluc --costs-stdout]. When pluc is absent or the program fails to
+    evaluate, the report stays honest with
+    [{"unit":"text-chars-not-ledger"}] and the character counts (no fake
+    budget). Always returns a compact JSON object; [ok] is false when
+    [artifacts = None]. *)
 let cost_report_json (out : Compile.compile_outcome) : string =
   let diag_n = List.length out.diagnostics in
   let has_err = Diagnostic.has_error out.diagnostics in
@@ -1988,15 +2108,28 @@ let cost_report_json (out : Compile.compile_outcome) : string =
         | None -> (0, false)
         | Some t -> (String.length t, true)
       in
-      Printf.sprintf
-        {|{"ok":true,"language_id":"%s","language_version":"%s","uplc_chars":%d,"uplc_compact_chars":%d,"source_map_chars":%d,"has_source_map":%s,"build_fingerprint":"%s","diagnostic_count":%d,"has_error":%s,"unit":"text-chars-not-ledger"}|}
-        language_id language_version
-        (String.length arts.uplc_text)
-        compact_n map_n
-        (if has_map then "true" else "false")
-        (json_escape arts.build_fingerprint)
-        diag_n
-        (if has_err then "true" else "false")
+      (match pluc_costs arts.uplc_text with
+       | Some (cpu, mem) ->
+           Printf.sprintf
+             {|{"ok":true,"language_id":"%s","language_version":"%s","uplc_chars":%d,"uplc_compact_chars":%d,"source_map_chars":%d,"has_source_map":%s,"build_fingerprint":"%s","diagnostic_count":%d,"has_error":%s,"cpu":%d,"mem":%d,"unit":"pluc-exunits"}|}
+             language_id language_version
+             (String.length arts.uplc_text)
+             compact_n map_n
+             (if has_map then "true" else "false")
+             (json_escape arts.build_fingerprint)
+             diag_n
+             (if has_err then "true" else "false")
+             cpu mem
+       | None ->
+           Printf.sprintf
+             {|{"ok":true,"language_id":"%s","language_version":"%s","uplc_chars":%d,"uplc_compact_chars":%d,"source_map_chars":%d,"has_source_map":%s,"build_fingerprint":"%s","diagnostic_count":%d,"has_error":%s,"unit":"text-chars-not-ledger"}|}
+             language_id language_version
+             (String.length arts.uplc_text)
+             compact_n map_n
+             (if has_map then "true" else "false")
+             (json_escape arts.build_fingerprint)
+             diag_n
+             (if has_err then "true" else "false"))
 
 (** Flat-encode UPLC text via [pluc] (same approach as [cabol.ml] blueprint).
     Returns [Error] when pluc is missing or conversion fails. *)
@@ -2061,3 +2194,11 @@ let blueprint_stub_json ~(title : string) (out : Compile.compile_outcome) :
           (json_escape arts.build_fingerprint)
       in
       Some body
+
+(** W11: alias for [blueprint_stub_json]. Same implementation; the
+    [pascardStub] flag is [false] when [pluc] produces a real
+    [compiledCode]. Exposed so callers can use the non-stub spelling now that
+    pluc ledger costs and flat-encode are wired. *)
+let blueprint_json ~(title : string) (out : Compile.compile_outcome) :
+    string option =
+  blueprint_stub_json ~title out
