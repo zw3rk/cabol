@@ -20,9 +20,9 @@ Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 | WP | Status | Evidence | Blocker |
 |----|--------|----------|---------|
 | PASC-0 syntax/grammar | **partial→advanced** | **Menhir** primary: headers, case/if, types, pure+block functions, **nested if/case in blocks**, add/call, let=expr, leading `#`/blank; RD fallback; Pretty; corpus ≥40 | Full dossier Pascal (payload variants, exhaustiveness) |
-| PASC-1 types/schemas | **partial→advanced** | enum + **variant** + record; schema refs; fingerprints; Menhir+RD; examples | Constr match / field projection in CPS; ADR-038 lock file |
-| PASC-2 PasCore scalar control | **partial→advanced** | If/Seq/Require/Let; pure + block functions; residual `PAdd`; **`Host_eval`**; **definite-assignment** (`Assign.check_program` in lower) | Nested recursion; multi-path merge edge cases |
-| PASC-3 C01+C06 + SC eval | **partial→advanced** | Live SC residual C01/C06; variant/function/block/nested examples; Menhir path; **140 OK** | Full SC Data field decode (not flat inject) |
+| PASC-1 types/schemas | **partial→advanced** | enum + variant + record; schema refs; fingerprints; **`when Claim` → tag index** (Constr-style host, no TSelect); Menhir+RD | Payload Constr/Data match; field projection; ADR-038 lock file |
+| PASC-2 PasCore scalar control | **partial→advanced** | If/Seq/Require/Let; pure + block functions; residual `PAdd`; **`Host_eval`**; **definite-assignment** | Nested recursion; multi-path merge edge cases |
+| PASC-3 C01+C06 + SC eval | **partial→advanced** | Live SC residual C01/C06; variant tag when + SC accept/reject; Menhir path; **142 OK** | Full SC Data field decode (not flat inject) |
 | PASC-4 bounded collections | **open** | — | |
 | PASC-5 purposes/artifacts | **partial** | purpose + redeemer + schema headers | Six purposes full surface |
 | PASC-6 audit preview | **open** | — | |
@@ -88,3 +88,4 @@ MVP bars, and real CABOL policy bodies (or explicit narrows) land.
 - 2026-08-06 (later): Menhir block `function…end-function` (body-stream Fun items; no header S/R); test-pascard **134 OK**.
 - 2026-08-06 (later): Nested if/case inside Menhir block functions; leading newline before program; test-pascard **136 OK**.
 - 2026-08-06 (later): PASC-2 definite-assignment analysis (`assign.ml`, wired in `Lower.to_cps`); test-pascard **140 OK**.
+- 2026-08-06 (later): PASC-1 Constr-style `when Claim` tag-index resolve (host, no TSelect); c01_variant_action; test-pascard **142 OK**.

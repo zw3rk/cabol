@@ -1181,6 +1181,81 @@ let test_type_enum_header _ =
             (Pascard.compile_program p)
       | _ -> assert_failure "expected Status enum")
 
+(** PASC-1: when Claim → tag index 0 (Constr-style, no TSelect). *)
+let test_variant_when_tag_resolves _ =
+  let src =
+    String.concat "\n"
+      [
+        "program V";
+        "params ctx";
+        "type Act variant Claim Refund";
+        "let tag = 0";
+        "case tag";
+        "when Claim";
+        "accept";
+        "when Refund";
+        "reject refund";
+        "otherwise";
+        "reject other";
+        "end-case";
+        "";
+      ]
+  in
+  match Pascard.Parse.of_string src with
+  | Error m -> assert_failure m
+  | Ok p -> (
+      (* Body should desugar to If (Eq (Var tag, Int 0), …) not Var Claim. *)
+      let rec has_int_pat = function
+        | Pascard.Ast.If (Pascard.Ast.Eq (_, Pascard.Ast.Int 0), _, _) -> true
+        | Pascard.Ast.If (_, t, e) -> has_int_pat t || has_int_pat e
+        | Pascard.Ast.Seq (a, b) -> has_int_pat a || has_int_pat b
+        | Pascard.Ast.Let (_, _, b) -> has_int_pat b
+        | _ -> false
+      in
+      assert_bool "when Claim → Int 0 pattern" (has_int_pat p.body);
+      assert_bool "host accept Claim path"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+      assert_artifacts_ok ~label:"variant when Claim"
+        (Pascard.compile_program p);
+      let refund =
+        String.concat "\n"
+          [
+            "program V";
+            "params ctx";
+            "type Act variant Claim Refund";
+            "let tag = 1";
+            "case tag";
+            "when Claim";
+            "accept";
+            "when Refund";
+            "reject refund";
+            "otherwise";
+            "reject other";
+            "end-case";
+            "";
+          ]
+      in
+      (match Pascard.Parse.of_string refund with
+      | Error m -> assert_failure m
+      | Ok pr ->
+          assert_bool "host reject Refund path"
+            (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program pr))))
+
+let test_variant_when_sc_eval _ =
+  (* Surface uses when Claim with redeemer 0 (Claim index). *)
+  let path = Filename.concat examples_dir "c01_variant_action.pascard" in
+  match Pascard.Parse.of_file path with
+  | Error m -> assert_failure m
+  | Ok p ->
+      let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+      let out, ev = Pascard.eval_with_sc_fixture fx p in
+      assert_artifacts_ok ~label:"variant Claim SC" out;
+      assert_bool "Claim path unit" (Eval_reference.is_unit_success ev);
+      let fx_bad = Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture () in
+      let _, ev_bad = Pascard.eval_with_sc_fixture fx_bad p in
+      assert_bool "non-Claim redeemer rejects"
+        (not (Eval_reference.is_unit_success ev_bad))
+
 let test_type_variant_header _ =
   let src =
     "program V\nparams ctx\ntype VestingAction variant Claim Refund\nschema \
@@ -2319,6 +2394,9 @@ let suite =
          "PASC-1: require-schema-lock surface accept/reject"
          >:: test_require_schema_lock_surface;
          "PASC-1: type enum header" >:: test_type_enum_header;
+         "PASC-1: when Claim → tag index Constr-style"
+         >:: test_variant_when_tag_resolves;
+         "PASC-1: variant when + SC accept/reject" >:: test_variant_when_sc_eval;
          "PASC-1: type variant header" >:: test_type_variant_header;
          "PASC-1: Menhir variant type" >:: test_menhir_variant_type;
          "PASC-1: surface c01_variant_action + SC eval"

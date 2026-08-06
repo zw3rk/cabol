@@ -13,6 +13,56 @@ let schema_to_kernel (s : schema_decl) : Cabol_kernel.Schema.t =
          (fun (name, typ) -> { Cabol_kernel.Schema.name; typ })
          s.fields)
 
+(** Look up enum/variant constructor [tag] → 0-based index (first match). *)
+let tag_index (types : type_decl list) (tag : string) : int option =
+  let rec go = function
+    | [] -> None
+    | (Enum { tags; _ } | Variant { tags; _ }) :: rest -> (
+        let rec find i = function
+          | [] -> go rest
+          | t :: ts ->
+              if String.equal t tag then Some i else find (i + 1) ts
+        in
+        find 0 tags)
+    | _ :: rest -> go rest
+  in
+  go types
+
+(** Constr-style: rewrite [when Claim] patterns that parsed as [Var "Claim"]
+    into [Int tag_index] so nested [If (Eq (scrut, Int n), …)] residual-matches
+    without TSelect / Data Constr. Same for enum tags. *)
+let resolve_tag_patterns (p : program) : program =
+  let rec rw_expr = function
+    | Eq (scrut, Var name) as e -> (
+        match tag_index p.types name with
+        | Some i -> Eq (scrut, Int i)
+        | None -> e)
+    | Eq (a, b) -> Eq (rw_expr a, rw_expr b)
+    | Lt (a, b) -> Lt (rw_expr a, rw_expr b)
+    | Le (a, b) -> Le (rw_expr a, rw_expr b)
+    | Add (a, b) -> Add (rw_expr a, rw_expr b)
+    | Call (f, args) -> Call (f, List.map rw_expr args)
+    | other -> other
+  in
+  let rec rw_stmt = function
+    | If (c, t, e) -> If (rw_expr c, rw_stmt t, rw_stmt e)
+    | Seq (a, b) -> Seq (rw_stmt a, rw_stmt b)
+    | Let (x, e, b) -> Let (x, rw_expr e, rw_stmt b)
+    | Require (e, m) -> Require (rw_expr e, m)
+    | Call_stmt (f, args) -> Call_stmt (f, List.map rw_expr args)
+    | other -> other
+  in
+  let rw_fun (f : fun_decl) =
+    match f.fun_body with
+    | Pure e -> { f with fun_body = Pure (rw_expr e) }
+    | Block s -> { f with fun_body = Block (rw_stmt s) }
+  in
+  {
+    p with
+    body = rw_stmt p.body;
+    functions = List.map rw_fun p.functions;
+  }
+
 (** Rewrite [Require (Bool false, "schema-lock:<hex>")] using program schema. *)
 let resolve_schema_locks (p : program) : program =
   let fp_of =
@@ -55,9 +105,13 @@ let resolve_schema_locks (p : program) : program =
     | If (c, t, e) -> If (c, rw_stmt t, rw_stmt e)
     | Seq (a, b) -> Seq (rw_stmt a, rw_stmt b)
     | Let (x, e, b) -> Let (x, e, rw_stmt b)
+    | Call_stmt (f, args) -> Call_stmt (f, args)
     | other -> other
   in
   { p with body = rw_stmt p.body }
+
+let post_resolve (p : program) : program =
+  p |> resolve_schema_locks |> resolve_tag_patterns
 
 let menhir_of_string (src : string) : (program, string) result =
   let lexbuf = Lexing.from_string src in
@@ -65,7 +119,7 @@ let menhir_of_string (src : string) : (program, string) result =
     { lexbuf.lex_curr_p with pos_fname = "<input>"; pos_lnum = 1 };
   try
     let p = Parser.main Lexer.token lexbuf in
-    Ok (resolve_schema_locks p)
+    Ok (post_resolve p)
   with
   | Lexer.Error (msg, pos) ->
       Error
@@ -97,7 +151,7 @@ let of_string (src : string) : (program, string) result =
   | Error menhir_err -> (
       (* Fall back to recursive-descent for richer diagnostics / edge cases. *)
       match Parse_rd.of_string src with
-      | Ok p -> Ok (resolve_schema_locks p)
+      | Ok p -> Ok (post_resolve p)
       | Error rd_err ->
           (* Prefer RD message when it is located; else Menhir. *)
           if has_line_loc rd_err then Error rd_err else Error menhir_err)
