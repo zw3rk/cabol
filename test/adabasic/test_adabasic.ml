@@ -609,6 +609,154 @@ let test_surface_pretty _ =
       assert_bool "pretty DIM" (contains ~affix:"DIM" s);
       assert_bool "pretty REQUIRE" (contains ~affix:"REQUIRE" s)
 
+(** ABAS-0 (W13): widened comparison surface [<], [<=], [<>] in REQUIRE and IF.
+
+    Dossier §11 admits a plain readable comparison surface, not only
+    [>]/[>=]/[=]. Each operator host-folds to the expected accept/reject on
+    [x = 5] against the literal 5: [<]→reject, [<=]→accept, [<>]→reject. *)
+let test_w13_comparison_ops_eval _ =
+  let mk op =
+    String.concat "\n"
+      ["PROGRAM Cmp"; "DIM x AS INT = 5"; Printf.sprintf "REQUIRE x %s 5" op; "ACCEPT"; ""]
+  in
+  let expect op accept =
+    (match Surface.parse_program (mk op) with
+     | Error e ->
+         assert_failure (Printf.sprintf "REQUIRE %s parse failed: %s" op e.message)
+     | Ok p ->
+         let ev = Basic_ir.evaluate_program p in
+         let got = Eval_reference.is_unit_success ev in
+         assert_bool
+           (Printf.sprintf "REQUIRE %s (x=5): expected %s, got %s" op
+              (if accept then "accept" else "reject")
+              (Eval_reference.string_of_outcome ev))
+           (got = accept))
+  in
+  (* Legacy operators still fold correctly (regression guard). *)
+  expect ">" false;
+  expect ">=" true;
+  expect "=" true;
+  (* New W13 operators. *)
+  expect "<" false;
+  expect "<=" true;
+  expect "<>" false
+
+(** ABAS-0 (W13): the new comparison operators in an IF condition host-fold to
+    the right branch. [IF x < 3 THEN ACCEPT ELSE REJECT] with [x = 5] selects
+    the ELSE (reject) branch; the pretty-printer renders [x < 3]. *)
+let test_w13_comparison_ops_if _ =
+  let src =
+    String.concat "\n"
+      [
+        "PROGRAM CmpIf";
+        "DIM x AS INT = 5";
+        "IF x < 3 THEN ACCEPT ELSE REJECT too-small";
+        "";
+      ]
+  in
+  (match Surface.parse_program src with
+   | Error e -> assert_failure ("IF < parse failed: " ^ e.message)
+   | Ok p ->
+       let ev = Basic_ir.evaluate_program p in
+       assert_bool "IF x<3 (x=5): reject branch"
+         (Eval_reference.is_failure ev);
+       let pretty = Surface.pretty p in
+       assert_bool "pretty: IF x < 3" (contains ~affix:"IF x < 3" pretty))
+
+(** ABAS-0 (W13): an unsupported operator (~) is a located parse error. *)
+let test_w13_unknown_op_rejected _ =
+  let src =
+    String.concat "\n"
+      ["PROGRAM BadOp"; "DIM x AS INT = 5"; "REQUIRE x ~ 5"; "ACCEPT"; ""]
+  in
+  (match Surface.parse_program src with
+   | Ok _ -> assert_failure "unknown op ~ should not parse"
+   | Error e -> assert_bool "unknown op located message" (e.message <> ""))
+
+(** ABAS-0 (W13): CONST declarations (dossier §9 compile-time/global constant).
+
+    A CONST folds into the env so a REQUIRE naming it resolves at compile time.
+    [x = 10 >= Threshold = 6] ⇒ accept; [x = 5 >= 6] ⇒ reject. The host fold
+    commits the branch (the teaching surface does not lower a runtime read). *)
+let test_w13_const_require _ =
+  let mk x =
+    String.concat "\n"
+      [
+        "PROGRAM Const";
+        "CONST Threshold = 6";
+        Printf.sprintf "DIM x AS INT = %d" x;
+        "REQUIRE x >= Threshold";
+        "ACCEPT";
+        "";
+      ]
+  in
+  (match Surface.parse_program (mk 10) with
+   | Error e -> assert_failure ("const parse failed: " ^ e.message)
+   | Ok p ->
+       let ev = Basic_ir.evaluate_program p in
+       assert_bool "const: x=10 >= Threshold=6 accept"
+         (Eval_reference.is_unit_success ev);
+       assert_bool "const: program carries Threshold"
+         (List.mem_assoc "Threshold" p.consts));
+  (match Surface.parse_program (mk 5) with
+   | Error e -> assert_failure ("const parse failed: " ^ e.message)
+   | Ok p ->
+       let ev = Basic_ir.evaluate_program p in
+       assert_bool "const: x=5 >= Threshold=6 reject"
+         (Eval_reference.is_failure ev))
+
+(** ABAS-0 (W13): CONST used in an IF condition, and the pretty-printer renders
+    the named constant ([IF x >= Threshold]). Also explain lists the CONST. *)
+let test_w13_const_if_and_pretty _ =
+  let src =
+    String.concat "\n"
+      [
+        "PROGRAM ConstIf";
+        "CONST Threshold = 6";
+        "DIM x AS INT = 10";
+        "IF x >= Threshold THEN ACCEPT ELSE REJECT below-threshold";
+        "";
+      ]
+  in
+  (match Surface.parse_program src with
+   | Error e -> assert_failure ("const IF parse failed: " ^ e.message)
+   | Ok p ->
+       let ev = Basic_ir.evaluate_program p in
+       assert_bool "const IF: x=10 >= 6 accept"
+         (Eval_reference.is_unit_success ev);
+       let pretty = Surface.pretty p in
+       assert_bool "const pretty: CONST line" (contains ~affix:"CONST Threshold = 6" pretty);
+       assert_bool "const pretty: IF x >= Threshold"
+         (contains ~affix:"IF x >= Threshold" pretty);
+       (match Basic_ir.explain p with
+        | Error m -> assert_failure ("const explain: " ^ m)
+        | Ok lines ->
+            let joined = String.concat "\n" lines in
+            assert_bool "const explain: lists CONST"
+              (contains ~affix:"CONST Threshold = 6" joined)))
+
+(** ABAS-0 (W13): malformed CONST forms are located parse errors. *)
+let test_w13_const_negatives _ =
+  let cases =
+    [
+      "PROGRAM P\nCONST\nACCEPT\n";
+      "PROGRAM P\nCONST Five\nACCEPT\n";
+      "PROGRAM P\nCONST Five =\nACCEPT\n";
+      "PROGRAM P\nCONST Five = not-an-int\nACCEPT\n";
+    ]
+  in
+  List.iteri
+    (fun i src ->
+      (match Surface.parse_program src with
+       | Ok _ ->
+           assert_failure
+             (Printf.sprintf "const negative %d expected Error: %S" i src)
+       | Error e ->
+           assert_bool
+             (Printf.sprintf "const negative %d empty msg" i)
+             (String.trim e.message <> "")))
+    cases
+
 (** ABAS-0: parse error corpus — each fails with non-empty located message. *)
 let test_surface_error_corpus _ =
   let cases =
@@ -624,8 +772,8 @@ let test_surface_error_corpus _ =
       "PROGRAM P\nDIM x AS BOOL = maybe\nACCEPT\n";
       "PROGRAM P\nREQUIRE x\nACCEPT\n";
       "PROGRAM P\nREQUIRE x >\nACCEPT\n";
-      "PROGRAM P\nREQUIRE x > foo\nACCEPT\n";
-      "PROGRAM P\nREQUIRE x <> 1\nACCEPT\n";
+      "PROGRAM P\nREQUIRE x > 5 6\nACCEPT\n";
+      "PROGRAM P\nREQUIRE x ~ 1\nACCEPT\n";
       "PROGRAM P\nIF x\nACCEPT\n";
       "PROGRAM P\nIF x > 0 THEN ACCEPT\n";
       "PROGRAM P\nIF x > 0 THEN ACCEPT ELSE ACCEPT\n";
@@ -2776,6 +2924,82 @@ let test_w8_cli_compile_non_residual_summary _ =
     (contains ~affix:"uplc_text length:" s)
 
 (* ========================================================================== *)
+(* W13 / ABAS-4 — explain + format CLI subcommands (tooling bar)              *)
+(* ========================================================================== *)
+
+(** A teaching program exercising FUNCTION + TYPE/ENUM + Call Dim + REQUIRE, so
+    that [explain] and [format] have non-trivial structure to render. *)
+let w13_explain_format_src =
+  String.concat "\n"
+    [
+      "PROGRAM W13Tooling";
+      "FUNCTION Add2(a, b) = a + b";
+      "TYPE Status IS ENUM Ok, Pending, Failed";
+      "DIM x AS INT = Add2(3, 4)";
+      "DIM s AS Status = Ok";
+      "REQUIRE x > 0";
+      "ACCEPT";
+      "";
+    ]
+
+(** W13: the CLI binary [explain] exits 0 and emits the prose BasicIR walk —
+    purpose, declared FUNCTION, the Call Dim fold result, and ACCEPT. This is
+    the ABAS-1/ABAS-4 teaching artifact (dossier §18/§23: explain is a central
+    product feature, not docs polish). *)
+let test_w13_cli_explain _ =
+  w8_skip_if_no_binary ();
+  let status, out = w8_run_cli_stdin "explain" w13_explain_format_src in
+  let s = w8_read_file out in
+  Sys.remove out;
+  assert_equal ~printer:string_of_int ~msg:"adabasic explain exit 0" 0 status;
+  assert_bool "explain: program header" (contains ~affix:"program W13Tooling" s);
+  assert_bool "explain: lists FUNCTION" (contains ~affix:"FUNCTION Add2" s);
+  assert_bool "explain: PURPOSE" (contains ~affix:"PURPOSE Spending" s);
+  assert_bool "explain: Call fold result" (contains ~affix:"Add2 \226\134\146 7" s);
+  assert_bool "explain: ACCEPT" (contains ~affix:"ACCEPT" s)
+
+(** W13: the CLI binary [format] exits 0 and pretty-prints the canonical surface
+    (uppercase keywords, round-tripping through the parser). ABAS-0 formatter. *)
+let test_w13_cli_format _ =
+  w8_skip_if_no_binary ();
+  let status, out = w8_run_cli_stdin "format" w13_explain_format_src in
+  let s = w8_read_file out in
+  Sys.remove out;
+  assert_equal ~printer:string_of_int ~msg:"adabasic format exit 0" 0 status;
+  assert_bool "format: PROGRAM header" (contains ~affix:"PROGRAM W13Tooling" s);
+  assert_bool "format: FUNCTION line" (contains ~affix:"FUNCTION Add2(a, b) = a + b" s);
+  assert_bool "format: TYPE ENUM line" (contains ~affix:"TYPE Status IS ENUM Ok" s);
+  assert_bool "format: INT Dim" (contains ~affix:"DIM x AS INT = Add2(3, 4)" s);
+  assert_bool "format: enum Dim" (contains ~affix:"DIM s AS Status = Ok" s)
+
+(** W13: [format] output round-trips — re-parsing the pretty-printed surface
+    succeeds (no parse error). This is the ABAS-0 formatter idempotence bar. *)
+let test_w13_cli_format_roundtrip _ =
+  w8_skip_if_no_binary ();
+  let status, out = w8_run_cli_stdin "format" w13_explain_format_src in
+  let s = w8_read_file out in
+  Sys.remove out;
+  assert_equal ~printer:string_of_int ~msg:"adabasic format exit 0" 0 status;
+  (match Surface.parse_program s with
+   | Error { line; message } ->
+       assert_failure
+         (Printf.sprintf "format round-trip parse failed at line %d: %s" line
+            message)
+   | Ok _ -> ())
+
+(** W13: [explain] on a residual-sum program reports the RESIDUAL SUM accept
+    line (the host-fold explains the true runtime outcome; the UPLC makes the
+    decision). Covers explain over a residual top-level node. *)
+let test_w13_cli_explain_residual _ =
+  w8_skip_if_no_binary ();
+  let status, out = w8_run_cli_stdin "explain" w7_residual_sum_accept_src in
+  let s = w8_read_file out in
+  Sys.remove out;
+  assert_equal ~printer:string_of_int ~msg:"adabasic explain residual exit 0" 0 status;
+  assert_bool "explain residual: SUM line" (contains ~affix:"RESIDUAL SUM" s);
+  assert_bool "explain residual: accept" (contains ~affix:"accept" s)
+
+(* ========================================================================== *)
 (* W9 / NR-SC-DATA-CEK — residual lovelace axis from ScriptContext Data       *)
 (* ========================================================================== *)
 
@@ -2964,6 +3188,19 @@ let suite =
          "surface IF single-line" >:: test_surface_if_line;
          "surface IF multi-line END IF" >:: test_surface_if_multiline;
          "surface pretty" >:: test_surface_pretty;
+         (* ABAS-0 (W13): widened comparison surface *)
+         "W13: comparison ops (< <= <>) REQUIRE accept/reject"
+         >:: test_w13_comparison_ops_eval;
+         "W13: comparison op < in IF + pretty" >:: test_w13_comparison_ops_if;
+         "W13: unknown operator ~ located error"
+         >:: test_w13_unknown_op_rejected;
+         (* ABAS-0 (W13): CONST declarations *)
+         "W13: CONST in REQUIRE folds accept/reject"
+         >:: test_w13_const_require;
+         "W13: CONST in IF + pretty + explain"
+         >:: test_w13_const_if_and_pretty;
+         "W13: CONST malformed → located error"
+         >:: test_w13_const_negatives;
          "surface EVALUATE Ok accepts" >:: test_surface_evaluate_accept;
          "surface EVALUATE Pending/Other reject"
          >:: test_surface_evaluate_reject;
@@ -3132,6 +3369,15 @@ let suite =
          >:: test_w11_pluc_cost_residual_sum;
          "W11: pluc cost on C01 product residual UPLC"
          >:: test_w11_pluc_cost_c01_residual;
+         (* ABAS-4 (W13): explain + format CLI subcommands *)
+         "W13: CLI explain emits prose BasicIR walk"
+         >:: test_w13_cli_explain;
+         "W13: CLI format pretty-prints canonical surface"
+         >:: test_w13_cli_format;
+         "W13: CLI format output round-trips through parse"
+         >:: test_w13_cli_format_roundtrip;
+         "W13: CLI explain on residual sum reports accept"
+         >:: test_w13_cli_explain_residual;
        ]
 
 let () = run_test_tt_main suite

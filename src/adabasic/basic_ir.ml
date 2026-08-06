@@ -26,6 +26,12 @@ type expr =
   | Gt of expr * expr
   | Ge of expr * expr
   | Eq of expr * expr
+  (** ABAS-0 (W13): widened comparison surface [<], [<=], [<>]. Host-folded like
+      [Gt]/[Ge]/[Eq] for Require/IF conditions; dossier §11 admits a plain
+      readable comparison surface, not only [>]/[>=]/[=]. *)
+  | Lt of expr * expr
+  | Le of expr * expr
+  | Neq of expr * expr
   (** ABAS-3: host arithmetic for multi-arg FUNCTION bodies. *)
   | Add of expr * expr
   (** ABAS-3: call a declared pure multi-arg function by name. *)
@@ -128,6 +134,10 @@ type program = {
   type_table : Basic_types.type_table;
   (** ABAS-3 pure functions (host-fold Call). *)
   functions : func_def list;
+  (** ABAS-0 (W13): top-level immutable int constants (dossier §9
+      [CONST name = n]). Folded into env at the start of every fold/explain so
+      a [REQUIRE x > Threshold] where [Threshold] is a CONST resolves. *)
+  consts : (string * int) list;
   (** ABAS-4 seed: script purpose (default Spending when [None] at compile). *)
   purpose : Cabol_kernel.Script_context.purpose option;
 }
@@ -157,6 +167,15 @@ let lit_kind (e : expr) : (Basic_types.host_kind, string) result =
 
 let lookup_func (functions : func_def list) (name : string) : func_def option =
   List.find_opt (fun (f : func_def) -> String.equal f.name name) functions
+
+(** ABAS-0 (W13): build an initial env from top-level [CONST name = n] bindings.
+
+    A CONST is a compile-time/global integer (dossier §9); it is immutable and
+    folds into [env] so a [REQUIRE x > Threshold] resolves the named constant to
+    its [Lit_int] before folding the comparison. Used as the seed env for every
+    program fold/explain/to_cps entry point. *)
+let const_env (consts : (string * int) list) : env =
+  List.map (fun (n, v) -> (n, Lit_int v)) consts
 
 (** Host-fold expressions to literals when every operand is known. *)
 let rec fold_expr (functions : func_def list) (env : env) (e : expr) :
@@ -191,6 +210,25 @@ let rec fold_expr (functions : func_def list) (env : env) (e : expr) :
       | Ok _, Ok _ ->
           Error
             "AdaBasic Basic_ir: Eq requires matching Int/Bool/Enum operands")
+  | Lt (a, b) -> (
+      match (fold_expr functions env a, fold_expr functions env b) with
+      | Error m, _ | _, Error m -> Error m
+      | Ok (Lit_int x), Ok (Lit_int y) -> Ok (Lit_bool (x < y))
+      | Ok _, Ok _ -> Error "AdaBasic Basic_ir: Lt requires Int operands")
+  | Le (a, b) -> (
+      match (fold_expr functions env a, fold_expr functions env b) with
+      | Error m, _ | _, Error m -> Error m
+      | Ok (Lit_int x), Ok (Lit_int y) -> Ok (Lit_bool (x <= y))
+      | Ok _, Ok _ -> Error "AdaBasic Basic_ir: Le requires Int operands")
+  | Neq (a, b) -> (
+      match (fold_expr functions env a, fold_expr functions env b) with
+      | Error m, _ | _, Error m -> Error m
+      | Ok (Lit_int x), Ok (Lit_int y) -> Ok (Lit_bool (x <> y))
+      | Ok (Lit_bool x), Ok (Lit_bool y) -> Ok (Lit_bool (x <> y))
+      | Ok (Lit_enum x), Ok (Lit_enum y) -> Ok (Lit_bool (not (String.equal x y)))
+      | Ok _, Ok _ ->
+          Error
+            "AdaBasic Basic_ir: Neq requires matching Int/Bool/Enum operands")
   | Add (a, b) -> (
       match (fold_expr functions env a, fold_expr functions env b) with
       | Error m, _ | _, Error m -> Error m
@@ -249,7 +287,9 @@ let lit_equal (a : expr) (b : expr) : bool option =
   | Lit_bool x, Lit_bool y -> Some (x = y)
   | Lit_enum x, Lit_enum y -> Some (String.equal x y)
   | Lit_int _, _ | Lit_bool _, _ | Lit_enum _, _ -> Some false
-  | Var _, _ | Gt _, _ | Ge _, _ | Eq _, _ | Add _, _ | Call _, _ -> None
+  | Var _, _ | Gt _, _ | Ge _, _ | Eq _, _ | Lt _, _ | Le _, _ | Neq _, _
+  | Add _, _ | Call _, _ ->
+      None
 
 (** Host fold outcome: accept, or reject with the stable A3 message. *)
 type fold_outcome =
@@ -285,7 +325,8 @@ let rec fold_stmt (functions : func_def list) (tt : Basic_types.type_table)
           if n <> 0 then fold_stmt functions tt env cont
           else Ok (Fold_reject (require_fail_message message))
       | Ok
-          ( Lit_enum _ | Var _ | Gt _ | Ge _ | Eq _ | Add _ | Call _ ) ->
+          ( Lit_enum _ | Var _ | Gt _ | Ge _ | Eq _ | Lt _ | Le _ | Neq _
+          | Add _ | Call _ ) ->
           Error "AdaBasic Basic_ir: Require condition did not fold to literal")
   | If_then { cond; then_s; else_s } -> (
       match fold_expr functions env cond with
@@ -406,6 +447,12 @@ let explain (p : program) : (string list, string) result =
               (String.concat ", " f.params);
           ])
     funcs;
+  (* ABAS-0 (W13): surface declared CONSTs so explain covers the
+     compile-time/global constants a REQUIRE may name. *)
+  List.iter
+    (fun (n, v) ->
+      lines := !lines @ [ Printf.sprintf "CONST %s = %d" n v ])
+    p.consts;
   (match p.purpose with
   | None -> ()
   | Some purp ->
@@ -602,13 +649,13 @@ let explain (p : program) : (string list, string) result =
         Ok (Fold_reject msg)
       end
   in
-  match walk p.type_table [] p.body with
+  match walk p.type_table (const_env p.consts) p.body with
   | Error m -> Error m
   | Ok _ -> Ok !lines
 
 (** Host-only reject message after fold (stable for failed Require). *)
 let fold_reject_message (p : program) : (string option, string) result =
-  match fold_stmt p.functions p.type_table [] p.body with
+  match fold_stmt p.functions p.type_table (const_env p.consts) p.body with
   | Error m -> Error m
   | Ok Fold_accept -> Ok None
   | Ok (Fold_reject msg) -> Ok (Some msg)
@@ -617,7 +664,7 @@ let to_cps (p : program) : (Cabol_cps.Cps_ast.program, string) result =
   if String.trim p.name = "" then Error "AdaBasic Basic_ir: empty program name"
   else
     let sp = span_for p.name in
-    match fold_stmt p.functions p.type_table [] p.body with
+    match fold_stmt p.functions p.type_table (const_env p.consts) p.body with
     | Error m -> Error m
     | Ok Fold_accept ->
         let body = Cps_builder.halt sp (Cps_builder.unit sp) in
@@ -755,6 +802,7 @@ let require_positive ~(name : string) ~(x : int) : program =
     params = [ "ctx" ];
     type_table = Basic_types.empty_table;
     functions = [];
+    consts = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       Dim
@@ -781,6 +829,7 @@ let typed_dim_status_ok ~(name : string) ~(amount : int) : program =
     params = [ "ctx" ];
     type_table = tt;
     functions = [];
+    consts = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       Dim
@@ -817,6 +866,7 @@ let if_then_gate ~(name : string) ~(x : int) : program =
     params = [ "ctx" ];
     type_table = Basic_types.empty_table;
     functions = [];
+    consts = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       Dim
@@ -856,6 +906,7 @@ let c01_evaluate_status_gate
     params = [ "ctx" ];
     type_table = tt;
     functions = [];
+    consts = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       Dim
@@ -902,6 +953,7 @@ let coerce_fail_int_into_bool ~(name : string) : program =
     params = [ "ctx" ];
     type_table = Basic_types.empty_table;
     functions = [];
+    consts = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       Dim
@@ -933,6 +985,7 @@ let for_each_require_lt
     params = [ "ctx" ];
     type_table = Basic_types.empty_table;
     functions = [];
+    consts = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       For_each
@@ -978,6 +1031,7 @@ let for_each_nested_require
     params = [ "ctx" ];
     type_table = Basic_types.empty_table;
     functions = [];
+    consts = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       For_each
@@ -1028,6 +1082,7 @@ let for_each_nested_outer_var_require
     params = [ "ctx" ];
     type_table = Basic_types.empty_table;
     functions = [];
+    consts = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       For_each
@@ -1071,6 +1126,7 @@ let function_add2_gate ~(name : string) ~(a : int) ~(b : int) ~(expect : int) :
           body = Add (Var "a", Var "b");
         };
       ];
+    consts = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       Dim
@@ -1107,6 +1163,7 @@ let residual_sum_program ~(name : string) ~(items : int list) ~(threshold : int)
     params = [ "ctx" ];
     type_table = Basic_types.empty_table;
     functions = [];
+    consts = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body = Residual_sum { items; threshold; reject_message; cont = Accept };
   }
@@ -1132,6 +1189,7 @@ let residual_for_program ~(name : string) ~(var : string) ~from_i ~to_i
     params = [ "ctx" ];
     type_table = Basic_types.empty_table;
     functions = [];
+    consts = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       Residual_for
@@ -1150,6 +1208,7 @@ let purpose_accept ~(name : string)
     params = [ "ctx" ];
     type_table = Basic_types.empty_table;
     functions = [];
+    consts = [];
     purpose = Some purpose;
     body = Accept;
   }
