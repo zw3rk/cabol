@@ -55,6 +55,12 @@ let make ~name (items : int list) : (t, string) result =
 let span_for (name : string) : Cps_builder.span =
   Cps_builder.synthetic_span ~filename:("adabasic-residual:" ^ name) ()
 
+(** Stable default reject message — stable [ABAS-RESIDUAL:] prefix so tests and
+    explain tooling can match the reject path. Shared by
+    [compile_bounded_sum_residual], [compile_outcome] and [evaluate] so an IR
+    [Residual_sum] node can carry its own message or fall back to this. *)
+let default_reject_message = "ABAS-RESIDUAL: sum below threshold"
+
 (** Build the residual list-walk-sum CPS program.
 
     Compiles under [No_fields] with [params = ["ctx"]] so it threads through
@@ -63,7 +69,7 @@ let span_for (name : string) : Cps_builder.span =
     not a pre-folded boolean. [threshold] is the integer the summed [items]
     must reach to accept (sum ≥ threshold). [reject_message] defaults to a
     stable [ABAS-RESIDUAL:] prefix so tests/explain can match it. *)
-let compile_bounded_sum_residual ?(reject_message = "ABAS-RESIDUAL: sum below threshold")
+let compile_bounded_sum_residual ?(reject_message = default_reject_message)
     ~(threshold : int) (c : t) : Cps_ast.program =
   let sp = span_for c.name in
   let items = c.items in
@@ -179,9 +185,13 @@ let input_for (program : Cps_ast.program) : Backend_input.t =
 
     Returns the full [Compile.compile_outcome]. On success [artifacts = Some _]
     and the UPLC text will contain the list builtins (headList / mkCons /
-    mkNilData / iData) because the sum is not host-folded. *)
-let compile_outcome ~(threshold : int) (c : t) : Compile.compile_outcome =
-  let program = compile_bounded_sum_residual ~threshold c in
+    mkNilData / iData) because the sum is not host-folded. [reject_message] is
+    threaded into the CPS error term (defaults to [default_reject_message]). *)
+let compile_outcome ?(reject_message = default_reject_message) ~(threshold : int)
+    (c : t) : Compile.compile_outcome =
+  let program =
+    compile_bounded_sum_residual ~reject_message ~threshold c
+  in
   Compile.compile_from_cps (config_for c.name) (input_for program)
 
 (** BE-009 observational: compile then [Eval_reference.evaluate_validator].
@@ -189,9 +199,11 @@ let compile_outcome ~(threshold : int) (c : t) : Compile.compile_outcome =
     Accept (sum ≥ threshold) → unit success; reject (sum < threshold) →
     Failure (the error term). This is the residual counterpart of
     [Basic_ir.evaluate_program]: the decision is made by the on-chain list
-    walk, not a host fold. *)
-let evaluate ~(threshold : int) (c : t) : Eval_reference.t =
-  let out = compile_outcome ~threshold c in
+    walk, not a host fold. [reject_message] is threaded into the CPS error
+    term so a [Residual_sum] IR node can carry its own message. *)
+let evaluate ?(reject_message = default_reject_message) ~(threshold : int)
+    (c : t) : Eval_reference.t =
+  let out = compile_outcome ~reject_message ~threshold c in
   match out.artifacts with
   | None -> Eval_reference.Failure "AdaBasic residual compile failed before eval"
   | Some arts -> Eval_reference.evaluate_validator arts
