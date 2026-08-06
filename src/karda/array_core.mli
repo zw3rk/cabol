@@ -1,0 +1,115 @@
+(** Karda ArrayCore host module — M3 prototype.
+
+    Bulk algebra over keyed rows carrying [Cabol_kernel.Value.t]:
+    map / filter / group_by / reduce plus monoidal aggregation, and two
+    host proofs (C05 conservation, C02 obligation) that lower to the
+    shared accept/reject CPS path under [Backend_input.No_fields].
+
+    Host IR only — not PasCard [Ast]/[Lower], not a UPLC emitter. *)
+
+open Cabol_kernel
+
+(** {1 Row / table} *)
+
+(** One keyed row: group key + sparse multi-asset [Value.t] payload. *)
+type row = {
+  key : string;
+  value : Value.t;
+}
+
+type t = row list
+
+val empty : t
+
+val make_row : key:string -> value:Value.t -> row
+
+val row_of_lovelace : key:string -> lovelace:int -> row
+
+val asset_class : policy:string -> name:string -> Value.asset_class
+
+val row_of_value :
+  key:string -> lovelace:int -> ?assets:(string * string * int) list -> unit -> row
+
+val add : t -> row -> t
+
+(** {1 Bulk ops} *)
+
+val map : (row -> row) -> t -> t
+
+val filter : (row -> bool) -> t -> t
+
+val reduce : ('acc -> row -> 'acc) -> 'acc -> t -> 'acc
+
+(** Group rows by key, preserving first-appearance order of groups and
+    original order within each group. *)
+val group_by : (row -> string) -> t -> (string * t) list
+
+val length : t -> int
+
+(** {1 Aggregation} *)
+
+val sum_lovelace : t -> Z.t
+
+val sum_values : t -> Value.t
+
+val sum_asset : Value.asset_class -> t -> Z.t
+
+val row_lovelace_int : row -> int
+
+(** {1 Host proofs} *)
+
+val lovelace_conserved : inputs:t -> outputs:t -> bool
+
+val value_conserved : inputs:t -> outputs:t -> bool
+
+val obligation_covered : bag:Value.t -> required:Value.t -> bool
+
+(** {1 Compile decision — accept/reject CPS via shared backend}
+
+    All proof compilers reuse [Compile.compile_from_cps] under
+    [Backend_input.No_fields]; they only differ in the host [bool] that
+    selects accept vs. reject CPS. *)
+
+val compile_decision :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  accept:bool ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** C05-shaped conservation proof. [full = true] checks full multi-asset
+    value conservation; default is lovelace-only. *)
+val compile_conservation_decision :
+  ?config:Cabol_backend.Backend_config.t ->
+  ?full:bool ->
+  name:string ->
+  inputs:t ->
+  outputs:t ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** C02-shaped obligation proof: [bag] must cover [required]. *)
+val compile_obligation_decision :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  bag:Value.t ->
+  required:Value.t ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** {1 Fixtures} *)
+
+val fixture_inputs : unit -> t
+
+val fixture_outputs_conserved : unit -> t
+
+val fixture_outputs_minted : unit -> t
+
+val fixture_obligation : unit -> Value.t
+
+val fixture_covering_bag : unit -> Value.t
+
+val fixture_short_bag : unit -> Value.t
