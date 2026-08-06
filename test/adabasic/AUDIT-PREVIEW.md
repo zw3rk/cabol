@@ -10,9 +10,9 @@ bullet, so an FE worktree always has the evidence map at hand.
 for the teaching prototype once controller harvests `make test-adabasic` green
 with the W4 pretty/explain/SC suite — still **not** product freeze (no CLI/LSP,
 no version bump, residuals below). Tag line for coordinator:
-`FREEZE-CANDIDATE: adabasic ABAS-0..5 teaching prototype (test-adabasic ≥51)`.
+`FREEZE-CANDIDATE: adabasic ABAS-0..5 teaching prototype (test-adabasic ≥56)`.
 
-**Re-run everything here:** `make test-adabasic` (≥51 OUnit cases at HEAD).
+**Re-run everything here:** `make test-adabasic` (≥56 OUnit cases at HEAD).
 
 ---
 
@@ -109,8 +109,48 @@ This preview does **not** claim goal completion. Honest open items:
 - **No version freeze / changelog** — `language_version = "0.0.0"`;
   pre-product, breaking changes still allowed.
 - **Real Tx.Outputs FOR EACH** is a dossier residual (host-folded int-range
-  FOR only; no on-chain datum list iteration).
+  FOR only; no on-chain datum list iteration). **W6 progress:** a residual
+  bounded list-walk-sum stand-in now exists (see `## Residual bounded sum/FOR
+  stand-in (W6)` below) — on-chain list arithmetic, not yet real ScriptContext.
 - **Class-A `source_map_locs`** — FE emits a valid (empty table) source map;
   full location tables are not yet supplied by the FE.
 - Multi-session goal-complete / `FOUR-COMPLETE-STATUS` edits are out of ACL
   (coordinator-owned).
+
+## Residual bounded sum/FOR stand-in (W6)
+
+ABAS-3/4 toward full DoD: the host-folded `Basic_ir` FOR folds the sum at
+compile time, so its emitted UPLC carries **no** list arithmetic — not
+observational evidence of an on-chain list walk. W6 ships a residual path
+(`src/adabasic/residual.ml`) that builds a `List Data` in CPS
+(`mkNilData` / `iData` / `mkCons`) and unrolls an N≤8 walk
+(`headList` / `tailList` / `unIData`) folding with `PAdd` and thresholding
+with `PLte`. The sum is reduced at **UPLC runtime**, so BE-009
+`Eval_reference` must actually walk the list to decide accept (halt unit) vs
+reject (error term). Pattern reimplemented here from the PasCard
+`to_list_walk_sum_cps` reference (read-only sibling package, **not** imported).
+
+Evidence (all registered OUnit ids):
+
+- **`test_abas5_residual_sum_accept_eval`** — `[10;20;5]` (sum 35) ≥
+  threshold 30 ⇒ `Eval_reference` unit success (the on-chain walk reached
+  accept).
+- **`test_abas5_residual_sum_reject_eval`** — same list, threshold 100 ⇒
+  `Eval_reference` `Failure` (the on-chain `PLte` fell through to the error
+  term).
+- **`test_abas5_residual_uplc_has_list_builtins`** — asserts the compiled
+  `uplc_text` mentions `headList` **and** `mkCons` **and** `mkNilData` **and**
+  `iData` **and** `unIData` **and** `addInteger` **and**
+  `lessThanEqualsInteger` — i.e. the residual is real on-chain list
+  arithmetic, not a pre-folded boolean (contrast the host-folded FOR, which
+  emits none of these).
+- **`test_abas5_residual_bound_exceed`** — N=9 > `Residual.max_n` (8) is
+  rejected by `Residual.make` with a bound-mentioning message.
+- **`test_abas5_residual_empty_list`** — empty list (sum 0): threshold 0 ⇒
+  accept, threshold 1 ⇒ reject, exercising the empty-list branch (threshold
+  check runs directly on `acc0 = 0`, no build/walk).
+
+**Still residual (not claimed):** this is a bounded FOR/sum **stand-in**, not
+real `Tx.Outputs` FOR EACH — it walks a host-supplied `List Data`, not a
+decoded on-chain ScriptContext outputs list (blocked until the shared SC list
+decode is standard). Not a goal-complete flag.
