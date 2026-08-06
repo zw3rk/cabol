@@ -4,44 +4,45 @@
     Errors include [line N:] when a physical line is known.
 
     First non-empty line must be [program <Name>]. Optional headers (any
-    order, each at most once):
+    order; [params]/[purpose]/[redeemer]/[schema] at most once;
+    [type]/[bound] repeatable):
 
     {ul
      {- [params <id>...] — default [["ctx"]]}
      {- [purpose spending|minting|rewarding|certifying|voting|proposing]
         — default [None] (compile treats as [Spending])}
-     {- [redeemer unit|true|false|<int>|opaque] — host tag metadata
-        (not Plutus Data; not in CPS); default [None]}
-     {- [schema Name Ver field:Type …] — optional PASC-1 schema header}}
+     {- [redeemer unit|true|false|<int>|opaque] — host tag metadata}
+     {- [schema Name Ver field:Type …] — optional PASC-1 schema header}
+     {- [type Name enum|variant Tag…] / [type Name record f:T …]}
+     {- [bound Name MaxLen] — PASC-4 static collection bound}}
 
-    Body statements (single-line or multi-line blocks). [let <id> = <int>]
-    binders wrap the remainder as [Ast.Let]; other lines right-fold into
-    [Seq]:
+    Body statements. [let <id> = <expr>] binders wrap the remainder as
+    [Ast.Let]; other lines right-fold into [Seq]. Requires may be chained
+    with [and] on one line.
 
     {ul
-     {- [let <id> = <int>]}
+     {- [let <id> = <int|id|true|false|add …|call …>]}
+     {- [function] pure [= expr] or block [… end-function]; [call]}
      {- [accept] / [reject <message...>]}
-     {- [require-eq|require-lt|require-le <int|id> <int|id>]}
-     {- [require-true] / [require-false]}
-     {- [if-true-accept] / [if-eq-accept a b] — single-line}
-     {- multi-line [if-eq|if-lt|if-le a b] … [else] … [end-if]
-        (desugars to [If])}
-     {- multi-line [case scrut] [when pat] … [otherwise] … [end-case]
-        (desugars to nested [If (Eq scrut pat, …)])}
+     {- [require-eq|ne|lt|le|gt|ge <a> <b>]}
+     {- [require-between <lo> <x> <hi>] — [lo ≤ x ≤ hi]}
+     {- [require-true] / [require-false] / [require-schema-lock <hex>]}
+     {- [require-len <bound> <n>] / [threshold <need> of <present>]}
+     {- [list <bound> <int>…] — injects [<bound>_len] and [present]}
+     {- [if-*-accept] single-line; multi-line [if-eq|ne|lt|le|gt|ge]
+        … [else] … [end-if]}
+     {- [case scrut] [when pat|Tag(bind)] … [otherwise] … [end-case]}
      {- [lovelace-leq] / [require-value-leq]}}
 
-    Example with case (C01 redeemer dispatch):
+    Example (C01 teaching, residual fixture Vars after [with_sc_fixture]):
 
     {[
       program Vest
       params ctx
-      redeemer 0
-      case redeemer_tag
-      when 0
-        accept
-      otherwise
-        reject bad
-      end-case
+      purpose spending
+      require-eq redeemer_tag 0 and require-lt 500 deadline_ms
+        and require-le lovelace_need lovelace_have
+      accept
     ]}
 
     {b PASC-0 Menhir path:} primary parse uses ocamllex + Menhir

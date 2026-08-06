@@ -213,6 +213,7 @@ let check_case_exhaustiveness ~(has_otherwise : bool)
 %token FUNCTION END_FUNCTION CALL ADD
 %token ACCEPT REJECT LET
 %token REQUIRE_EQ REQUIRE_NE REQUIRE_LT REQUIRE_LE REQUIRE_GT REQUIRE_GE
+%token REQUIRE_BETWEEN
 %token REQUIRE_TRUE REQUIRE_FALSE
 %token REQUIRE_SCHEMA_LOCK
 %token IF_TRUE_ACCEPT IF_EQ_ACCEPT IF_NE_ACCEPT IF_GT_ACCEPT IF_GE_ACCEPT
@@ -459,6 +460,13 @@ simple_require:
     { Require (Lt (b, a), "require-gt") }
   | REQUIRE_GE a = operand b = operand
     { Require (Le (b, a), "require-ge") }
+  (** [lo ≤ x ≤ hi] as [require-le lo x and require-le x hi]. *)
+  | REQUIRE_BETWEEN lo = operand x = operand hi = operand
+    {
+      Seq
+        ( Require (Le (lo, x), "require-between-lo"),
+          Require (Le (x, hi), "require-between-hi") )
+    }
   | REQUIRE_SCHEMA_LOCK hex = IDENT
     { Require (Bool false, "schema-lock:" ^ String.lowercase_ascii hex) }
   | REQUIRE_LEN name = IDENT n = INT

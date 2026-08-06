@@ -1867,6 +1867,53 @@ let test_bool_operands _ =
                 (Eval_reference.is_unit_success
                    (Eval_reference.evaluate_validator a))))
 
+(* PASC-0/1: require-between lo x hi; SC injects deadline alias. *)
+let test_require_between_and_deadline_alias _ =
+  let src =
+    "program Bet\nparams ctx\nlet x = 7\nrequire-between 1 x 10\naccept\n"
+  in
+  match Pascard.Parse.menhir_of_string src with
+  | Error m -> assert_failure ("between: " ^ m)
+  | Ok p ->
+      assert_bool "host accept between"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+      assert_artifacts_ok ~label:"between compile" (Pascard.compile_program p);
+      let out = Pascard.compile_program p in
+      (match out.artifacts with
+      | None -> assert_failure "arts"
+      | Some a ->
+          assert_bool "BE-009 unit"
+            (Eval_reference.is_unit_success
+               (Eval_reference.evaluate_validator a)));
+      let bad =
+        "program Bet\nparams ctx\nlet x = 0\nrequire-between 1 x 10\naccept\n"
+      in
+      (match Pascard.Parse.menhir_of_string bad with
+      | Error m -> assert_failure m
+      | Ok p2 ->
+          assert_bool "host reject below lo"
+            (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p2)));
+      (* Host_codec field name [deadline] injected from Sc_fixture *)
+      let sc =
+        "program Vest\nparams ctx\nrequire-between 500 deadline 2000 and \
+         require-eq redeemer_tag 0\naccept\n"
+      in
+      (match Pascard.Parse.menhir_of_string sc with
+      | Error m -> assert_failure m
+      | Ok p0 ->
+          let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+          let params = Cabol_kernel.Sc_fixture.flat_int_params fx in
+          assert_equal ~printer:string_of_int 1000
+            (List.assoc "deadline" params);
+          assert_equal ~printer:string_of_int 1000
+            (List.assoc "deadline_ms" params);
+          let p_ok = Pascard.with_sc_fixture fx p0 in
+          assert_bool "deadline alias host accept"
+            (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p_ok));
+          let _out, ev = Pascard.eval_with_sc_fixture fx p0 in
+          assert_bool "deadline alias BE-009"
+            (Eval_reference.is_unit_success ev))
+
 (* PASC-0: require-gt/ge and if-gt/ge (desugar to flipped Lt/Le). *)
 let test_require_gt_ge _ =
   let src =
@@ -3125,6 +3172,8 @@ let suite =
          "PASC-0/2: require-ne + if-ne" >:: test_require_ne_and_if_ne;
          "PASC-0: true/false operands + residual Var/Bool"
          >:: test_bool_operands;
+         "PASC-0/1: require-between + deadline alias"
+         >:: test_require_between_and_deadline_alias;
          "PASC-0: require-gt/ge + if-gt/ge" >:: test_require_gt_ge;
          "PASC-0: require … and require … chain"
          >:: test_require_and_chain;

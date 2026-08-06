@@ -19,10 +19,10 @@ Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 
 | WP | Status | Evidence | Blocker |
 |----|--------|----------|---------|
-| PASC-0 syntax/grammar | **partial→advanced** | Menhir: full comparison set **eq/ne/lt/le/gt/ge**; and-chains; exhaustiveness; when Tag(bind); Menhir-only corpus; ≥40 errors | Full ISO Pascal; Constr field extract |
-| PASC-1 types/schemas | **partial→advanced** | enum/variant/record; payload surface; Host_codec; exhaustiveness | Nested Constr payload match in CEK; field projection; ADR-038 |
-| PASC-2 PasCore scalar control | **partial→advanced** | If/Seq/Require/Let; Ne; **gt/ge via flipped PLt/PLte**; residual Var/Bool 0/1; and-chain; pure+block; Host_eval; DA | Nested recursion; multi-path merge edge cases |
-| PASC-3 C01+C06 + SC eval | **partial→advanced** | Live SC C01/C06; shared reject; SC and-chain residual; Menhir-only; **164 OK** | Full SC Data field decode into CPS (still flat inject) |
+| PASC-0 syntax/grammar | **partial→advanced** | Menhir: eq/ne/lt/le/gt/ge; **require-between**; and-chains; exhaustiveness; when Tag(bind); parse.mli current; ≥40 errors | Full ISO Pascal; Constr field extract |
+| PASC-1 types/schemas | **partial→advanced** | enum/variant/record; payload; Host_codec; **SC inject `deadline` alias** for VestingDatum field name | Nested Constr payload match in CEK; field projection; ADR-038 |
+| PASC-2 PasCore scalar control | **partial→advanced** | If/Seq/Require/Let; Ne; gt/ge; residual Var/Bool 0/1; and-chain; between→Seq; pure+block; Host_eval; DA | Nested recursion; multi-path merge edge cases |
+| PASC-3 C01+C06 + SC eval | **partial→advanced** | Live SC C01/C06; shared reject; SC and-chain + **deadline alias residual**; Menhir-only; **165 OK** | Full SC Data field decode into CPS (still flat inject) |
 | PASC-4 bounded collections | **partial→advanced** | Host Bound_coll + surface **bound/require-len/list/threshold**; injects `present`+`_len`; `c04_list_threshold` uncosted | CPS bounded loops; on-chain list fold; cost formula |
 | PASC-5 purposes/artifacts | **partial→advanced** | **All six purposes** Menhir parse+compile; redeemer+schema headers | Source maps/blueprint/CLI full dossier; LSP |
 | PASC-6 audit preview | **open** | — | |
@@ -101,3 +101,4 @@ MVP bars, and real CABOL policy bodies (or explicit narrows) land.
 - 2026-08-06 (later): PASC-4 **`list name v1 v2…`** surface (host fold vs bound; injects `name_len`+`present`); example `c04_list_threshold`; test-pascard **162 OK**.
 - 2026-08-06 (later): PASC-0 **`require … and require …`** chains (Menhir+RD); Seq flatten in lower; SC fixture and-chain residual; example `c01_require_and`; test-pascard **163 OK**.
 - 2026-08-06 (later): PASC-0 **`require-gt/ge` + `if-gt/ge`** (desugar to flipped Lt/Le); error corpus bound/list/threshold; example `c01_require_gt`; test-pascard **164 OK**.
+- 2026-08-06 (later): PASC-0 **`require-between lo x hi`**; SC `deadline` alias (=deadline_ms) for Host_codec field names; parse.mli refreshed; example `c01_require_between`; test-pascard **165 OK**.

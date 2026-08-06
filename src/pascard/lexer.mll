@@ -38,6 +38,7 @@ let keywords =
       ("require-le", REQUIRE_LE);
       ("require-gt", REQUIRE_GT);
       ("require-ge", REQUIRE_GE);
+      ("require-between", REQUIRE_BETWEEN);
       ("require-true", REQUIRE_TRUE);
       ("require-false", REQUIRE_FALSE);
       ("require-schema-lock", REQUIRE_SCHEMA_LOCK);

@@ -73,7 +73,8 @@ type body_item =
 let is_reserved_ident (id : string) : bool =
   match lower_ascii id with
   | "accept" | "reject" | "require-eq" | "require-lt" | "require-le"
-  | "require-gt" | "require-ge" | "require-true" | "require-false"
+  | "require-gt" | "require-ge" | "require-between" | "require-true"
+  | "require-false"
   | "require-schema-lock" | "if-true-accept" | "if-eq-accept" | "if-ne-accept"
   | "if-gt-accept" | "if-ge-accept" | "if-eq" | "if-ne" | "if-lt" | "if-le"
   | "if-gt" | "if-ge" | "else" | "end-if" | "case" | "when" | "otherwise"
@@ -256,8 +257,9 @@ let require_chain_seg_ok (seg : string list) : bool =
   | kw :: _ -> (
       match lower_ascii kw with
       | "require-eq" | "require-ne" | "require-lt" | "require-le" | "require-gt"
-      | "require-ge" | "require-true" | "require-false" | "require-schema-lock"
-      | "require-len" | "require-value-leq" | "threshold" | "lovelace-leq" ->
+      | "require-ge" | "require-between" | "require-true" | "require-false"
+      | "require-schema-lock" | "require-len" | "require-value-leq" | "threshold"
+      | "lovelace-leq" ->
           true
       | _ -> false)
   | [] -> false
@@ -486,6 +488,24 @@ and parse_simple_stmt_one ~line ~(schema : Ast.schema_decl option)
               err ~line
                 "require-ge expects two operands (require-ge <int|id> \
                  <int|id>)")
+      | "require-between" -> (
+          match rest with
+          | [ lo; x; hi ] -> (
+              match
+                ( parse_eq_operand ~ctx:"require-between" ~line lo,
+                  parse_eq_operand ~ctx:"require-between" ~line x,
+                  parse_eq_operand ~ctx:"require-between" ~line hi )
+              with
+              | Ok loe, Ok xe, Ok hie ->
+                  Ok
+                    (Ast.Seq
+                       ( Ast.Require (Ast.Le (loe, xe), "require-between-lo"),
+                         Ast.Require (Ast.Le (xe, hie), "require-between-hi") ))
+              | Error m, _, _ | _, Error m, _ | _, _, Error m -> Error m)
+          | _ ->
+              err ~line
+                "require-between expects three operands (require-between <lo> \
+                 <x> <hi>)")
       | "lovelace-leq" -> (
           match rest with
           | [ a; b ] -> (

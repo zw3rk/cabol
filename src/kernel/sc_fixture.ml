@@ -236,7 +236,10 @@ let to_purpose_view (fx : t) : (Purpose_view.t, Rejection.t) result =
              is_stub = false;
            })
 
-(** Flat integer params FEs can inject as [Let]/params for residual checks. *)
+(** Flat integer params FEs can inject as [Let]/params for residual checks.
+
+    Spending also aliases [deadline] (= [deadline_ms]) so Host_codec
+    VestingDatum field names match fixture inject without TSelect. *)
 let flat_int_params (fx : t) : (string * int) list =
   match fx with
   | Spending s ->
@@ -244,6 +247,7 @@ let flat_int_params (fx : t) : (string * int) list =
         ("own_ref_index", s.out_index);
         ("redeemer_tag", s.redeemer_int);
         ("deadline_ms", s.deadline_posix_ms);
+        ("deadline", s.deadline_posix_ms);
         ("lovelace_have", s.lovelace_have);
         ("lovelace_need", s.lovelace_need);
       ]
