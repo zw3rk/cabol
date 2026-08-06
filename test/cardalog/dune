@@ -1,0 +1,7 @@
+; CardaLog package smoke (Gate 4): compile_from_cps under No_fields.
+
+(tests
+ (names test_cardalog)
+ (modules test_cardalog)
+ (libraries cabol.cardalog cabol.backend ounit2)
+ (package cabol))

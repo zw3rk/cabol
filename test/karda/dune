@@ -1,0 +1,7 @@
+; Karda package smoke (Gate 4): compile_from_cps under No_fields.
+
+(tests
+ (names test_karda)
+ (modules test_karda)
+ (libraries cabol.karda cabol.backend ounit2)
+ (package cabol))

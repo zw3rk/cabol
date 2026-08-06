@@ -1,0 +1,9 @@
+; AdaBasic prototype frontend (Gate 4 start).
+; Vertical smoke only: Cps_builder → compile_from_cps under No_fields.
+; Not product-complete — same shape as PasCard smoke skeleton.
+
+(library
+ (name cabol_adabasic)
+ (public_name cabol.adabasic)
+ (libraries cabol.backend cabol.cps cabol.common cabol.kernel)
+ (modules adabasic smoke))

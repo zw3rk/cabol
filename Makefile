@@ -30,7 +30,7 @@ test: ## Run all tests (dune + compile-examples)
 	@dune test
 	@$(MAKE) --no-print-directory compile-examples
 
-.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-backend test-pascard
+.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-backend test-pascard test-adabasic test-karda test-cardalog test-frontends
 
 PROPERTY_SEED ?= 0xCAB0
 PROPERTY_FAST_COUNT ?= 24
@@ -114,6 +114,25 @@ test-kernel: ## Run cabol.kernel unit tests (KERN-001/002a/003/004/005/006/007a/
 test-pascard: ## Run cabol.pascard smoke (Cps_builder → compile_from_cps, Gate 3)
 	@echo "Running PasCard smoke tests (test/pascard)..."
 	@dune build @test/pascard/runtest --force
+
+test-adabasic: ## Run cabol.adabasic prototype smoke (Gate 4)
+	@echo "Running AdaBasic smoke tests (test/adabasic)..."
+	@dune build @test/adabasic/runtest --force
+
+test-karda: ## Run cabol.karda prototype smoke (Gate 4)
+	@echo "Running Karda smoke tests (test/karda)..."
+	@dune build @test/karda/runtest --force
+
+test-cardalog: ## Run cabol.cardalog prototype smoke (Gate 4)
+	@echo "Running CardaLog smoke tests (test/cardalog)..."
+	@dune build @test/cardalog/runtest --force
+
+test-frontends: ## Run all FE smokes (pascard + adabasic + karda + cardalog)
+	@echo "Running all frontend smoke suites..."
+	@$(MAKE) --no-print-directory test-pascard
+	@$(MAKE) --no-print-directory test-adabasic
+	@$(MAKE) --no-print-directory test-karda
+	@$(MAKE) --no-print-directory test-cardalog
 
 test-integration: ## Run integration tests only
 	@echo "Running integration tests..."
