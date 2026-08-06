@@ -1,3 +1,7 @@
+## 2026-08-06 bank-01 + bank-04 product-closed — registry 19/24
+
+**bank-04 CLOSED:** OCCURS-2 + hybrid residual (counts + redeemer conservation); Theorems Valid ~240s; pin_cons_fails Valid; `bank04_pinned_to_original`.
+
 ## 2026-08-06 bank-01 product-closed — registry 18/24
 
 **bank-01 CLOSED** under anti-fake-close (real pin-Success lift):

@@ -2,13 +2,11 @@
   "id": "bank-04-lifecycle",
   "result": "Valid",
   "cabol": "test/contracts/bank_04_lifecycle_forged_account_defect.cabol",
-  "cabolHash": "a8d7c7150dd84d580da0bdd7fad0c6250dbb409edd45d609e3f590d7c2615140",
-  "wallClockSeconds": 101.0,
-  "logDigest": "35a133dca63742dbb94898b32dda63aaf51e4a336d3c6f1f578ccff961f4887d",
-  "digest": "35a133dca63742dbb94898b32dda63aaf51e4a336d3c6f1f578ccff961f4887d",
-  "recordedAt": "2026-08-05T06:45:29Z",
-  "note": "product Theorems Valid evidence retained. NOT product-closed: model-leaf Lift rebuild is Isolation-A theater (detector (f)); needs H(ctx)\u2192Success(Product(pin(ctx)))\u2192Success(Product(ctx)). Prior wallClockSeconds=101.0.",
-  "formalMethodsOnly": true,
-  "productClosedClaim": false,
-  "universalLift": false
+  "cabolHash": "a93b3ea068f4d9deb3c7351fdf2ae05da8e58c7fa008486686d61d0c88816471",
+  "wallClockSeconds": 240.0,
+  "logDigest": "19582c4b535f8054e46ff071f915972a69771bbfaafae8493734802c4e8aa54b",
+  "digest": "19582c4b535f8054e46ff071f915972a69771bbfaafae8493734802c4e8aa54b",
+  "recordedAt": "2026-08-06T05:08:56Z",
+  "note": "OCCURS-2 hybrid residual (counts + redeemer conservation). Theorems Valid. G_pin non-vacuous (pin_cons_fails). UniversalLift bank04_pinned_to_original. formalMethodsOnly.",
+  "formalMethodsOnly": true
 }
