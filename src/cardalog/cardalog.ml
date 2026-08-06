@@ -1,5 +1,8 @@
-(** CardaLog facade — smoke vertical path + ground fact store + RelCore. *)
+(** CardaLog facade — smoke vertical path + ground fact store + RelCore
+    + Surface (the W8…W11 line-oriented policy/explain surface that the W14
+    [cardalog] CLI drives). *)
 
 module Facts = Facts
 module RelCore = Relcore
+module Surface = Surface
 include Smoke

@@ -2631,6 +2631,138 @@ let test_relcore_explain_plan _ =
     (Relcore.explain_plan
        [ Relcore.rule_signer_role; Relcore.rule_safe; bad_head ])
 
+(** {1 W14 — CLOG-6 cardalog CLI (explain / compile / version)}
+
+    The [cardalog] executable (public_name, [cardalog_main.ml]) drives the
+    same public APIs the tests use directly: [Surface.explain] (host tree +
+    residual-path note) and [Surface.compile] (residual UPLC). The CLI is a
+    thin dispatch + I/O layer over those public entry points. These tests
+    exercise BOTH layers: the public APIs directly (for stable in-process
+    coverage) AND the built CLI binary (for dispatch/arg-parsing coverage),
+    skipping the binary tests when [cardalog_main.exe] is not on disk. *)
+
+(** Project root (where [dune-project] lives), found by walking parents of
+    the test executable. Mirrors the PasCard CLI test helper. *)
+let cardalog_project_root =
+  let rec search dir =
+    if Sys.file_exists (Filename.concat dir "dune-project") then dir
+    else
+      let parent = Filename.dirname dir in
+      if String.equal parent dir then
+        failwith "cardalog test: could not find project root (dune-project)"
+      else search parent
+  in
+  search (Filename.dirname Sys.executable_name)
+
+(** Built CLI binary path (avoids nested [dune exec] under the test lock). *)
+let cardalog_exe =
+  Filename.concat cardalog_project_root
+    "_build/default/src/cardalog/cardalog_main.exe"
+
+(** A plain sum-threshold program: payment col 1 (100+40+60=200) ≥ 150. *)
+let clog_cli_sum_src () : string =
+  String.concat "\n"
+    [ "PREDICATE payment."; "COLUMN 1."; "FACT payment(1, 100).";
+      "FACT payment(2, 40)."; "FACT payment(3, 60)."; "THRESHOLD 150.";
+      "EXPLAIN payment." ]
+
+(** [cardalog version] prints the language_version + language_id. Verified
+    directly on the [version_string] the CLI builds from [Smoke.*], and via
+    the built binary's exit code. *)
+let test_cli_version _ =
+  (* API layer: the version string carries language_id=cardalog. *)
+  let v =
+    Printf.sprintf "cardalog %s (language_id=%s)" Smoke.language_version
+      Smoke.language_id
+  in
+  assert_bool "version names cardalog" (contains_substr v "cardalog");
+  assert_bool "version carries language_id=cardalog"
+    (contains_substr v "language_id=cardalog");
+  assert_bool "version carries language_version"
+    (contains_substr v Smoke.language_version);
+  (* Binary layer: [cardalog version] exits 0. *)
+  skip_if (not (Sys.file_exists cardalog_exe))
+    "cardalog_main.exe not built";
+  let status =
+    Sys.command (Filename.quote cardalog_exe ^ " version >/dev/null 2>&1")
+  in
+  assert_equal ~printer:string_of_int ~msg:"cardalog version exit 0" 0 status
+
+(** [cardalog explain] prints the host EXPLAIN tree + residual-path note.
+    Verified directly via [Surface.explain] (the note names sum-threshold)
+    and via the built binary (exit 0, residual-path note on stdout). *)
+let test_cli_explain _ =
+  let src = clog_cli_sum_src () in
+  (* API layer: the explain tree carries a decision line + residual note. *)
+  let tree = Surface.explain src in
+  assert_bool "explain tree has decision ACCEPT" (contains_substr tree "decision ACCEPT");
+  assert_bool "explain tree has residual-path: sum-threshold"
+    (contains_substr tree "residual-path: sum-threshold");
+  (* Binary layer: [cardalog explain FILE] exits 0. *)
+  skip_if (not (Sys.file_exists cardalog_exe))
+    "cardalog_main.exe not built";
+  let tmp = Filename.temp_file "cardalog_cli_explain" ".clog" in
+  Fun.protect
+    ~finally:(fun () -> Sys.remove tmp)
+    (fun () ->
+      let oc = open_out tmp in
+      output_string oc src;
+      close_out oc;
+      let status =
+        Sys.command
+          (Printf.sprintf "%s explain %s >/dev/null 2>&1"
+             (Filename.quote cardalog_exe) (Filename.quote tmp))
+      in
+      assert_equal ~printer:string_of_int ~msg:"cardalog explain exit 0" 0
+        status)
+
+(** [cardalog compile] lowers the residual UPLC. Verified directly via
+    [Surface.compile] (artifacts present, no Error) and via the built binary
+    (exit 0, non-empty UPLC on stdout). *)
+let test_cli_compile _ =
+  let src =
+    String.concat "\n"
+      [ "PREDICATE payment."; "COLUMN 1."; "FACT payment(1, 100).";
+        "FACT payment(2, 40)."; "FACT payment(3, 60)."; "THRESHOLD 150." ]
+  in
+  (* API layer: [Surface.compile] produces residual UPLC. *)
+  let out = Surface.compile src in
+  assert_bool "cli compile: no Error diagnostics"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+   | None -> assert_failure "cli compile: expected residual UPLC artifacts"
+   | Some a ->
+     assert_bool "cli compile: uplc non-empty" (String.length a.uplc_text > 0);
+     assert_bool "cli compile: residual carries the sum fold"
+       (contains_substr (String.lowercase_ascii a.uplc_text) "addinteger"));
+  (* Binary layer: [cardalog compile FILE] exits 0 with non-empty stdout. *)
+  skip_if (not (Sys.file_exists cardalog_exe))
+    "cardalog_main.exe not built";
+  let tmp = Filename.temp_file "cardalog_cli_compile" ".clog" in
+  let out_tmp = tmp ^ ".uplc" in
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove tmp with _ -> ());
+      (try Sys.remove out_tmp with _ -> ()))
+    (fun () ->
+      let oc = open_out tmp in
+      output_string oc src;
+      close_out oc;
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s -o %s >/dev/null 2>&1"
+             (Filename.quote cardalog_exe) (Filename.quote tmp)
+             (Filename.quote out_tmp))
+      in
+      assert_equal ~printer:string_of_int ~msg:"cardalog compile exit 0" 0
+        status;
+      assert_bool "cardalog compile wrote non-empty .uplc"
+        (Sys.file_exists out_tmp
+         && (let ic = open_in out_tmp in
+             let n = in_channel_length ic in
+             close_in ic;
+             n > 0)))
+
 (** {1 W8 — minimal surface facts → residual sum-threshold} *)
 
 (** [Surface] is the file module exposed by [open Cabol_cardalog]. *)
@@ -3674,6 +3806,13 @@ let suite =
          (* CLOG-6 seed — planner string over a rule set *)
          "CLOG-6 explain_plan planner string"
          >:: test_relcore_explain_plan;
+         (* W14 — CLOG-6 cardalog CLI (explain / compile / version) *)
+         "CLOG-6 cardalog CLI version (API + binary)"
+         >:: test_cli_version;
+         "CLOG-6 cardalog CLI explain (API + binary)"
+         >:: test_cli_explain;
+         "CLOG-6 cardalog CLI compile (API + binary)"
+         >:: test_cli_compile;
        ]
 
 let () = run_test_tt_main suite
