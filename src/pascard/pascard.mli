@@ -94,6 +94,13 @@ val record_type_fingerprint : Ast.type_decl -> string option
 (** Constructor/tag list for [Enum]/[Variant]; [None] for [Record]. *)
 val type_tags : Ast.type_decl -> string list option
 
+(** {1 Definite assignment (PASC-2)} *)
+
+module Assign : sig
+  (** Check [body] (typically post-inject) against program params/functions. *)
+  val check_program : Ast.program -> Ast.stmt -> (unit, string) result
+end
+
 (** {1 Lowering} *)
 
 module Lower : sig

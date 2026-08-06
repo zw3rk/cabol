@@ -403,7 +403,12 @@ let to_cps (p : Ast.program) : (Cps_ast.program, string) result =
       else p.body
     in
     let body_stmt = inject_host_metadata p body_stmt in
-    match lower_stmt ~funs:p.functions p.params sp body_stmt with
+    (* PASC-2 definite assignment: every Var use must be assigned on all
+       paths (params + Let + inject metadata + function formals). *)
+    match Assign.check_program p body_stmt with
     | Error msg -> Error msg
-    | Ok body ->
-        Ok (Cps_builder.program ~name:p.name ~params:p.params ~body ())
+    | Ok () -> (
+        match lower_stmt ~funs:p.functions p.params sp body_stmt with
+        | Error msg -> Error msg
+        | Ok body ->
+            Ok (Cps_builder.program ~name:p.name ~params:p.params ~body ()))

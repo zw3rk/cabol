@@ -1536,6 +1536,59 @@ let test_menhir_parity_with_rd _ =
       | _, Error e -> assert_failure ("unified fail: " ^ e))
     samples
 
+(** PASC-2: definite assignment — unbound Var rejected at lower. *)
+let test_definite_assignment_unbound _ =
+  let src =
+    "program DA\nparams ctx\nrequire-eq unbound_x 1\naccept\n"
+  in
+  match Pascard.Parse.of_string src with
+  | Error m -> assert_failure m
+  | Ok p -> (
+      match Pascard.Lower.to_cps p with
+      | Ok _ -> assert_failure "expected DA error for unbound_x"
+      | Error msg ->
+          assert_bool "mentions unbound/assignment"
+            (contains_substr msg "unbound_x"
+            || contains_substr msg "definite-assignment"
+            || contains_substr msg "before assignment"))
+
+let test_definite_assignment_let_ok _ =
+  let src =
+    "program DA\nparams ctx\nlet x = 1\nrequire-eq x 1\naccept\n"
+  in
+  match Pascard.Parse.of_string src with
+  | Error m -> assert_failure m
+  | Ok p -> (
+      match Pascard.Lower.to_cps p with
+      | Error m -> assert_failure m
+      | Ok _ ->
+          assert_artifacts_ok ~label:"DA let ok" (Pascard.compile_program p))
+
+let test_definite_assignment_if_both_branches _ =
+  (* x assigned only in then branch — use after if is not in our surface
+     easily; instead: use in then without prior assign fails. *)
+  let src =
+    "program DA\nparams ctx\nif-eq 1 1\nrequire-eq y 0\naccept\nelse\naccept\nend-if\n"
+  in
+  match Pascard.Parse.of_string src with
+  | Error m -> assert_failure m
+  | Ok p -> (
+      match Pascard.Lower.to_cps p with
+      | Ok _ -> assert_failure "expected DA error for y"
+      | Error msg ->
+          assert_bool "mentions y"
+            (contains_substr msg "y" || contains_substr msg "assignment"))
+
+let test_definite_assignment_fun_formal _ =
+  let src =
+    "program DA\nparams ctx\nfunction id x = x\nlet y = call id 3\nrequire-eq y 3\naccept\n"
+  in
+  match Pascard.Parse.of_string src with
+  | Error m -> assert_failure m
+  | Ok p ->
+      assert_artifacts_ok ~label:"DA fun formal"
+        (Pascard.compile_program p)
+
 (** PASC-2: pure function + add + call (host + compile). *)
 let test_function_add_call _ =
   let src =
@@ -2288,6 +2341,10 @@ let suite =
          >:: test_c01_fixture_bound_vars_accept_reject;
          "PASC-3: C01 live case SC accept/reject" >:: test_c01_live_case_sc;
          "PASC-3: C06 live mint SC" >:: test_c06_live_sc;
+         "PASC-2: DA unbound Var" >:: test_definite_assignment_unbound;
+         "PASC-2: DA let binds" >:: test_definite_assignment_let_ok;
+         "PASC-2: DA if branch use" >:: test_definite_assignment_if_both_branches;
+         "PASC-2: DA function formal" >:: test_definite_assignment_fun_formal;
          "PASC-2: function add/call host+compile" >:: test_function_add_call;
          "PASC-0/2: Menhir function header" >:: test_menhir_function_header;
          "PASC-2: function arity error" >:: test_function_arity_error;
