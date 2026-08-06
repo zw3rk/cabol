@@ -55,9 +55,9 @@ Grok merges review findings into `glm-wave1/FINDINGS.md`, applies safe fixes, ru
 
 | ID | Type | Effort | Status |
 |----|------|--------|--------|
-| W3-C11 | Class A batch | HIGH | in progress |
-| W3-R12 | name-supply design | HIGH | in progress |
-| W3-D13 | wire kernel plan | MED | in progress |
-| W3-R14 | credential/schema review | MED | in progress |
-| W3-T15 | interval/bounds tests | MED | in progress |
-| W3-I16 | name-supply implement | HIGH | Grok+GLM review |
+| W3-C11 | Class A batch | HIGH | **done** |
+| W3-R12 | name-supply design | HIGH | **done** |
+| W3-D13 | wire kernel plan | MED | **done** |
+| W3-R14 | credential/schema review | MED | **done** |
+| W3-T15 | interval/bounds tests | MED | **done** |
+| W3-I16 | name-supply implement | HIGH | **done (mutex interim)** |

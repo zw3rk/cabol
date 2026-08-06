@@ -48,8 +48,8 @@ parallel implementation) is preserved under [`dossier/`](./dossier/):
 | M0 baseline | **Done** (with known fails) — see [`m0/M0-EXIT.md`](./m0/M0-EXIT.md) |
 | M1 backend extract | **In progress on `family/m1-backend-extract`** — minimum bar met; see [`m1/PROGRESS.md`](./m1/PROGRESS.md) |
 | M1 backend extract | **Merged** to `audit/2026-06-17-findings` (`d9b51a21`); see [`m1/`](./m1/)
-| M2 kernel | **In progress** on `family/m2-kernel` — M2a slices 0–6 landed (types, rejection, Value, ScriptContext, Spending, Interval, Bounds); see [`m2/PROGRESS.md`](./m2/PROGRESS.md)
-| Next work | M2a finish: KERN-006 credentials, deeper V3 decode, wire kernel into FE path; then PasCard vertical |
+| M2 kernel | **Merged** into `audit/2026-06-17-findings` (`645a4a62`); wave3 Class A + name-supply mutex; see [`m2/`](./m2/)
+| Next work | Wire kernel into backend (purpose typing); PasCard vertical; optional true name-supply threading |
 
 Dossier text is design intent; where it and `PROGRAMME-PLAN.md` differ,
 **the programme plan wins** (post-review refinements).
