@@ -587,6 +587,202 @@ let compile_bulk_filter_sum_list_walk_residual ?config ~(name : string)
   in
   Compile.compile_from_cps config input
 
+(** {1 W8 — residual-native tagged list walk (group rung, residual select)}
+
+    Distinct from the W6 list-walk bulk sum and the W7 filter-then-sum: both
+    of those sum (or filter-then-sum) a flat amount list whose contents the
+    host has already pre-selected. The W8 rung is a **residual-native
+    select**: the host emits a flat list of [(tag, amount)] pairs and the
+    residual UPLC walks it, matching each pair's tag against a [want_tag]
+    on chain with residual [PEq], and summing only the amounts whose tag
+    matches. Group selection (which pool's total reaches the threshold) is
+    therefore performed by residual UPLC, not by a host [group_pool] pick
+    feeding a flat amount list.
+
+    The [(tag, amount)] pairs are encoded as **alternating ints**
+    ([tag0; amt0; tag1; amt1; …]) in one [List Data] of [IData]. This avoids
+    [Constr]/[Pair] Data, because the CEK reference evaluator
+    ([Eval_reference]) reduces saturated [MkPairData]/[ConstrData] but does
+    not reduce saturated [PEqualsData]; the alternating-int encoding keeps
+    the whole walk CEK-evaluable with the existing primops
+    ([PMkNilData]/[PIData]/[PMkCons]/[PHeadList]/[PTailList]/[PUnIData]/
+    [PEq]/[PAdd]/[PLte] + [TIf]). The walk is unrolled for
+    pairs ≤ [max_bulk_residual_n] (same bound family). *)
+
+(** Build a flat [List Data] of [IData] integers from an already-interleaved
+    [tag0; amt0; tag1; amt1; …] list, right-to-left. This is the same shape as
+    [build_int_list_data] (and would reuse it) but takes an explicit flat int
+    list so the caller controls the interleaving. [k_done] receives the bound
+    variable name of the fully-built list. *)
+let build_flat_int_list_data (sp : Cps_builder.span) (xs : int list)
+    (k_done : string -> Cps_ast.term) : Cps_ast.term =
+  let rec build (xs : int list) (k_done : string -> Cps_ast.term) :
+      Cps_ast.term =
+    match xs with
+    | [] ->
+        let k_nil = fresh_name "k_tnil" in
+        let v = fresh_name "tnil" in
+        Cps_builder.letcont sp k_nil [ v ] (k_done v)
+          (Cps_builder.prim sp Cps_ast.PMkNilData [ Cps_builder.unit sp ] k_nil)
+    | x :: rest ->
+        let k_idata = fresh_name "k_tidata" in
+        let k_cons = fresh_name "k_tcons" in
+        let d = fresh_name "td" in
+        build rest (fun tail_var ->
+            Cps_builder.letcont sp k_idata [ d ]
+              (Cps_builder.letcont sp k_cons [ "tl" ] (k_done "tl")
+                 (Cps_builder.prim sp Cps_ast.PMkCons
+                    [ Cps_builder.var sp d; Cps_builder.var sp tail_var ]
+                    k_cons))
+              (Cps_builder.prim sp Cps_ast.PIData [ Cps_builder.int sp x ]
+                 k_idata))
+  in
+  build xs k_done
+
+(** Build residual CPS: emit a flat [List Data] of alternating [IData] ints
+    ([tag0; amt0; tag1; amt1; …]) and walk it pair-by-pair. For each pair:
+    head (tag) + tail + head (amount) + tail; unwrap the tag with [PUnIData],
+    compare [PEq want_tag tag] → [keep]; under [TIf], the keep branch adds the
+    amount ([PAdd acc amt]) and the drop branch carries [acc]; both proceed to
+    the next pair. A final residual [PLte threshold sum] selects accept/reject.
+
+    [pairs] is [(tag, amount)] with [List.length pairs ≤ max_bulk_residual_n];
+    [want_tag] is the tag the residual selects. Empty [pairs] sums to 0 (the
+    empty list is walked zero times). The walk is unrolled — no recursive
+    letcont (codegen forbids a free recursive continuation). *)
+let tagged_sum_list_walk_residual_program ~(name : string)
+    ~(pairs : (int * int) list) ~(want_tag : int) ~(threshold : int)
+    ~(reject_message : string) : Cps_ast.program =
+  let n = List.length pairs in
+  if n > max_bulk_residual_n then
+    invalid_arg
+      (Printf.sprintf
+         "Array_core.tagged_sum_list_walk_residual_program: N=%d pairs exceeds \
+          bound %d"
+         n max_bulk_residual_n);
+  let sp = span_for name in
+  let halt_ok = Cps_builder.halt sp (Cps_builder.unit sp) in
+  let fail = Cps_builder.error sp reject_message in
+  (* Residual [PLte threshold sum_var] under identity-cont, then TIf. *)
+  let thr_check (sum_var : string) : Cps_ast.term =
+    let k = fresh_name "k_tle" in
+    let r = fresh_name "r_tle" in
+    Cps_builder.letcont sp k [ r ]
+      (Cps_builder.if_ sp (Cps_builder.var sp r) halt_ok fail)
+      (Cps_builder.prim sp Cps_ast.PLte
+         [ Cps_builder.int sp threshold; Cps_builder.var sp sum_var ]
+         k)
+  in
+  (* Walk [lst_var] pair-by-pair, [remain] pairs left. Each pair peels two
+     list elements (tag, amount): head tag + tail; head amount + tail. The tag
+     is compared to [want_tag] with [PEq] under an identity-cont → [keep];
+     [TIf keep (PAdd acc amount) acc] selects whether the pair's amount is
+     added, then the next pair is walked. *)
+  let rec walk (lst_var : string) (acc_var : string) (remain : int) :
+      Cps_ast.term =
+    if remain = 0 then thr_check acc_var
+    else
+      let k_htag = fresh_name "k_htag" in
+      let k_ttag = fresh_name "k_ttag" in
+      let k_hamt = fresh_name "k_hamt" in
+      let k_tamt = fresh_name "k_tamt" in
+      let k_unitag = fresh_name "k_unitag" in
+      let k_uniamt = fresh_name "k_uniamt" in
+      let k_keep = fresh_name "k_keep" in
+      let k_added = fresh_name "k_added" in
+      let hd_tag = fresh_name "hd_tag" in
+      let tl_tag = fresh_name "tl_tag" in
+      let hd_amt = fresh_name "hd_amt" in
+      let tl_amt = fresh_name "tl_amt" in
+      let tag = fresh_name "tag" in
+      let amt = fresh_name "amt" in
+      let keep = fresh_name "keep" in
+      let acc2 = fresh_name "tacc" in
+      Cps_builder.letcont sp k_htag [ hd_tag ]
+        (Cps_builder.letcont sp k_ttag [ tl_tag ]
+           (* Peel the amount head from the tag-tail. *)
+           (Cps_builder.letcont sp k_hamt [ hd_amt ]
+              (Cps_builder.letcont sp k_tamt [ tl_amt ]
+                 (* Unwrap the tag Data → integer. *)
+                 (Cps_builder.letcont sp k_unitag [ tag ]
+                    (* Unwrap the amount Data → integer. *)
+                    (Cps_builder.letcont sp k_uniamt [ amt ]
+                       (Cps_builder.letcont sp k_keep [ keep ]
+                          (* TIf keep ⇒ add amount, drop ⇒ carry acc. *)
+                          (Cps_builder.if_ sp (Cps_builder.var sp keep)
+                             (* keep: acc + amount, then walk the next pair. *)
+                             (Cps_builder.letcont sp k_added [ acc2 ]
+                                (walk tl_amt acc2 (remain - 1))
+                                (Cps_builder.prim sp Cps_ast.PAdd
+                                   [ Cps_builder.var sp acc_var;
+                                     Cps_builder.var sp amt ]
+                                   k_added))
+                             (* drop: carry acc unchanged, walk the next pair. *)
+                             (walk tl_amt acc_var (remain - 1)))
+                          (* Compute the keep bool: PEq want_tag tag. *)
+                          (Cps_builder.prim sp Cps_ast.PEq
+                             [ Cps_builder.int sp want_tag;
+                               Cps_builder.var sp tag ]
+                             k_keep))
+                       (* Unwrap the amount Data head → integer. *)
+                       (Cps_builder.prim sp Cps_ast.PUnIData
+                          [ Cps_builder.var sp hd_amt ] k_uniamt))
+                    (* Unwrap the tag Data head → integer. *)
+                    (Cps_builder.prim sp Cps_ast.PUnIData
+                       [ Cps_builder.var sp hd_tag ] k_unitag))
+                 (* Peel the amount: tail of the tag-tail. *)
+                 (Cps_builder.prim sp Cps_ast.PTailList
+                    [ Cps_builder.var sp tl_tag ] k_tamt))
+              (* Head of the tag-tail is the amount Data. *)
+              (Cps_builder.prim sp Cps_ast.PHeadList
+                 [ Cps_builder.var sp tl_tag ] k_hamt))
+           (* Tail of the current list is the tag-tail (still has the amount). *)
+           (Cps_builder.prim sp Cps_ast.PTailList
+              [ Cps_builder.var sp lst_var ] k_ttag))
+        (* Head of the current list is the tag Data. *)
+        (Cps_builder.prim sp Cps_ast.PHeadList
+           [ Cps_builder.var sp lst_var ] k_htag)
+  in
+  (* Interleave pairs to [tag0; amt0; tag1; amt1; …] and build the list. *)
+  let flat =
+    List.concat_map (fun (tg, am) -> [ tg; am ]) pairs
+  in
+  let body =
+    build_flat_int_list_data sp flat (fun list_var ->
+        Cps_builder.let_ sp "tacc0" (Cps_builder.int sp 0)
+          (walk list_var "tacc0" n))
+  in
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+
+(** Compile a residual-native tagged list-walk threshold proof (W8 rung).
+
+    [pairs] is [(tag, amount)] with [List.length pairs ≤ max_bulk_residual_n];
+    [want_tag] is the tag the residual UPLC selects on chain. The emitted UPLC
+    contains the list builtins, the per-pair [equalsInteger] tag match,
+    [ifThenElse], [addInteger], and the final threshold [lessThanEqualsInteger].
+    This is the residual-native group-select path: the host does NOT pick the
+    pool — the residual walks the tagged list and selects the matching tag. *)
+let compile_tagged_sum_list_walk_residual ?config ~(name : string)
+    ~(pairs : (int * int) list) ~(want_tag : int) ~(threshold : int)
+    ~(reject_message : string) () : Compile.compile_outcome =
+  let config = Option.value config ~default:(default_config ()) in
+  let program =
+    tagged_sum_list_walk_residual_program ~name ~pairs ~want_tag ~threshold
+      ~reject_message
+  in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "karda";
+      language_version = "0.0.0";
+      purpose = Some Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
 (** {1 KARD-3 — group-then-residual bulk sum (host group_by + residual)}
 
     Host may [group_by] rows and select one pool (by group key). The
