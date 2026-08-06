@@ -15,16 +15,19 @@ Not a full Plutus public-suite pass certificate.
 | C00-reject | Validator hits `error` | **yes** | Failure |
 | C01-host-fold | Host-folded Require/lovelace → unit/error UPLC | **yes** (same as C00 shapes) | Success/Failure |
 | C01-residual-peq | Residual `equalsInteger` + `ifThenElse` | **yes** (PasCard redeemer_tag path) | Success when eq holds |
-| C02-msig | Multi-sig threshold over ScriptContext signatories | **blocked** | Needs Data/list builtins |
-| C03-schema | Schema lock / purpose structure | **blocked** | Needs Data + schema decode |
-| C04-teach | Teaching policy surface | **partial** | Host-fold only if lowers to C00/peq |
+| C01-sc-fixture | Sc_fixture flat inject + residual Vars C01 accept+reject | **yes** (live `c01_live_sc`, deadline/lovelace/redeemer reject) | Success/Failure |
+| C02-msig-residual | Multi-sig as residual `n_signers` + PLte (not SC list) | **yes** (PasCard `multi_sig_threshold_c02_ast`) | Success/Failure |
+| C02-msig-sc | Multi-sig threshold over ScriptContext signatories | **blocked** | Needs Data/list builtins |
+| C03-schema-residual | Schema fingerprint + purpose_tag PEq residual | **yes** (PasCard C03 AST + surface lock) | Success unit path |
+| C03-schema-sc | Full schema lock over SC Data | **blocked** | Needs Data + schema decode |
+| C04-teach | Teaching policy surface / bound_coll host inject | **partial** | Host inject + residual peq/lte |
 | C05-value | Multi-asset conservation on-chain | **blocked** | Needs Value→Data + map builtins |
-| C06-mint | Non-Spending mint policy | **yes** if host-fold/peq only | PasCard minting showcase eval unit |
-| SC-decode | Real ScriptContext Data injection | **blocked** | `evaluate_validator` uses Unit dummy |
+| C06-mint | Non-Spending mint residual (host/fixture inject) | **yes** accept+reject | PasCard C06 live+surface BE-009 unit/Failure |
+| SC-decode | Real ScriptContext Data injection into CEK | **blocked** | `evaluate_validator` uses Unit dummy; fixture→flat inject is the allowed MVP path |
 
-**Known-divergence log (exercised classes):** empty for C00-accept, C00-reject, C01-residual-peq, C06 host-fold mint showcase under Unit dummy.  
+**Known-divergence log (exercised classes):** empty for C00-accept/reject, C01 residual peq + SC-fixture residual, C02 residual PLte, C03 residual purpose_tag, C06 mint residual accept+reject under Unit dummy after flat inject.
 
-**Blocked classes:** C02/C03/C05 full, SC-decode — **no FE may claim full M3 semantic exit for those classes** until this table marks them exercised with empty divergence.
+**Blocked classes:** C02-msig-sc, C03-schema-sc, C05 full, SC-decode CEK — **no FE may claim full M3 semantic exit for those classes** until this table marks them exercised with empty divergence.
 
 ---
 
