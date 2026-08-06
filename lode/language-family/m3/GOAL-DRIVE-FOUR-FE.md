@@ -1,11 +1,10 @@
 # /goal — Drive four FE lanes to completion (Grok controller)
 
 > **Scope note (2026-08-06):** This file is the **early prototype spike**
-> (A1–A3 / C1–C3 / D1–D3 + PasCard host bridges). That bar is *not* “four
-> languages fully implemented.” For programme **M3 vertical completion** +
-> mandatory worktree isolation + GLM-only implementation, use instead:
+> (A1–A3 / C1–C3 / D1–D3 + PasCard host bridges) only.
 >
-> **`GOAL-FULL-M3-FE.md`** ← preferred full `/goal` prompt
+> - Nested M3 FE verticals: `GOAL-FULL-M3-FE.md`
+> - **Whole programme (M0→M6 residual):** `../GOAL-PROGRAMME-FULL.md` ← use this
 
 **Use:** paste the block under **Goal prompt (paste into `/goal`)** into Grok
 goal mode on this repo.  

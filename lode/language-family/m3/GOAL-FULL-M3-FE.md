@@ -1,7 +1,10 @@
 # /goal — Full M3 four-FE vertical completion (not the short spike)
 
-**Status:** Active programme goal (replaces the *short* spike goal
-`GOAL-DRIVE-FOUR-FE.md` as the definition of “lanes done”).  
+> **Superseded as programme bar:** for the **entire** language-family plan
+> (M0→M6 residual), use **`../GOAL-PROGRAMME-FULL.md`**. This file is a
+> **nested phase** only (M3 FE verticals). Completing it is not programme done.
+
+**Status:** Nested M3 FE phase (partially landed 2026-08-06 via GLM worktrees).  
 **Last updated:** 2026-08-06  
 **Authority:** `PROGRAMME-PLAN.md` §M3–M4, ADR-030; `PROTOTYPE-FE-ACL.md`;
 `dossier/07`–`10` language plans; `PARALLEL-FE-TRACKS.md` (early spikes only).

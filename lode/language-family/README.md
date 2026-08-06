@@ -44,19 +44,25 @@ parallel implementation) is preserved under [`dossier/`](./dossier/):
 | Item | Status |
 |------|--------|
 | Dossier | Imported for reference |
-| Programme plan | FINAL multi-model consensus |
-| M0 baseline | **Done** (with known fails) — see [`m0/M0-EXIT.md`](./m0/M0-EXIT.md) |
-| M1 backend extract | **In progress on `family/m1-backend-extract`** — minimum bar met; see [`m1/PROGRESS.md`](./m1/PROGRESS.md) |
-| M1 backend extract | **Merged** to `audit/2026-06-17-findings` (`d9b51a21`); see [`m1/`](./m1/)
-| M2 kernel | **Merged** into `audit/2026-06-17-findings` (`645a4a62`); wave3 Class A + name-supply mutex; see [`m2/`](./m2/)
-| Next work | Wire kernel into backend (purpose typing); PasCard vertical; optional true name-supply threading |
+| Programme plan | FINAL multi-model consensus ([`PROGRAMME-PLAN.md`](./PROGRAMME-PLAN.md)) |
+| M0 baseline | **Done** (known fails inventoried) — [`m0/M0-EXIT.md`](./m0/M0-EXIT.md) |
+| M1 backend | **Merged** (minimum bar); BE-009-CONF still partial — [`m1/`](./m1/) |
+| M2 kernel | **M2a largely merged**; M2b / KERN-010 open — [`m2/`](./m2/) |
+| M3 FE verticals | **Host verticals landed** (GLM worktrees); **true M3 semantic exit** (BE-009 observational + portfolio gate) still open — [`m3/`](./m3/) |
+| M4–M6 | **Open** |
 
 Dossier text is design intent; where it and `PROGRAMME-PLAN.md` differ,
 **the programme plan wins** (post-review refinements).
 
-## Operating goal (durable)
+## Operating goals (durable)
 
-**Five-pane tmux:** Grok controller + four zcode/glm-5.2 TUIs (AdaBasic, PasCard, Karda, CardaLog).  
-See [`m3/TMUX-CONTROLLER-LAYOUT.md`](./m3/TMUX-CONTROLLER-LAYOUT.md) for gates and progression.  
+| Goal file | Scope | When to use |
+|-----------|--------|-------------|
+| **[`GOAL-PROGRAMME-FULL.md`](./GOAL-PROGRAMME-FULL.md)** | **Whole programme residual M0→M6** | **Default long goal — prefer this** |
+| [`m3/GOAL-FULL-M3-FE.md`](./m3/GOAL-FULL-M3-FE.md) | Nested M3 FE vertical only | Phase slice inside programme |
+| [`m3/GOAL-DRIVE-FOUR-FE.md`](./m3/GOAL-DRIVE-FOUR-FE.md) | Early A1–A3 spikes | Historical / nested only |
+
+**Five-pane tmux:** Grok controller + four FE GLM worktrees.  
+See [`m3/TMUX-CONTROLLER-LAYOUT.md`](./m3/TMUX-CONTROLLER-LAYOUT.md).  
 Do **not** open the full layout until wire-kernel + PasCard smoke (documented there).
 
