@@ -31,7 +31,7 @@ Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 
 | WP | Status | Evidence | Blocker |
 |----|--------|----------|---------|
-| ABAS-0 surface grammar | **partial→advanced** | PROGRAM/DIM/REQUIRE; **IF single-line + multi-line END IF**; `pretty`; error corpus ≥20 | EVALUATE multi-line surface; Menhir |
+| ABAS-0 surface grammar | **partial→advanced** | PROGRAM/DIM/REQUIRE; IF multi-line; **EVALUATE multi-line WHEN/OTHER**; TYPE ENUM; pretty; **25 OK** | Menhir optional |
 | ABAS-1 typing/explain | **partial** | Basic_types + IR `explain` | Full surface typing |
 | ABAS-2 vesting UPLC+eval | **partial→advanced** | Host C01 EVALUATE + `Surface.c01_from_sc_fixture` accept/reject on Sc_fixture | Full BE-009 CEK on residual SC path |
 | ABAS-3+ | **open** | — | |
@@ -42,7 +42,7 @@ Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 |----|--------|----------|---------|
 | CLOG-0 finite interpreter | **partial→advanced** | RelCore + Facts host; `explain_goal` tree | Surface syntax |
 | CLOG-1 modes/det | **partial→advanced** | `check_mode` Det/SemiDet + tests | Out modes |
-| CLOG-2 RelCore CPS MVP | **partial→advanced** | recovery-vault accept + **reject error-term** UPLC; **19 OK** | Extensional SC relations |
+| CLOG-2 RelCore CPS MVP | **partial→advanced** | recovery-vault accept + reject error-term UPLC; **19 OK** | Extensional SC relations |
 | CLOG-3+ | **open** | — | |
 
 ## Karda (prototype) — KARD-*
@@ -114,3 +114,4 @@ controller cwd. Full text: project `Agents.md` + `GOAL-LANGUAGES-AMBITIOUS.md` �
 - 2026-08-06 (later): **Four concurrent GLM lanes** dispatched (ABAS/KARD/CLOG/PASC) via `m4/scripts/dispatch-four-glm.sh`; controller supervises only.
 - 2026-08-06 (later): Worktrees merged to controller HEAD; **four GLM lanes re-dispatched** (PASC/ABAS/KARD/CLOG); controller gates refreshed (pascard **166 OK**, Class A **8/8**, protos 23/18/21).
 - 2026-08-06 (later): **Harvested multi-lane residuals** — PasCard `c01_deadline_alias` SC residual (**166 OK**); CardaLog vault reject error-term (**19 OK**); Karda library embedding spike (**23 OK**); merged family/*-dev.
+- 2026-08-06 (later): **AdaBasic multi-line EVALUATE** merged (**25 OK**); all four FE residual slices harvested (PASC 166 / ABAS 25 / CLOG 19 / KARD 23).
