@@ -44,3 +44,9 @@ val c01_reject_deadline_fixture : unit -> t
 val c01_reject_lovelace_fixture : unit -> t
 
 val c06_mint_accept_fixture : unit -> t
+
+(** C06 reject: redeemer_int ≠ 0 (fails require-eq redeemer_tag 0). *)
+val c06_mint_reject_redeemer_fixture : unit -> t
+
+(** C06 reject: lovelace_need > lovelace_have. *)
+val c06_mint_reject_lovelace_fixture : unit -> t

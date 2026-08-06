@@ -317,12 +317,32 @@ let c01_reject_lovelace_fixture () : t =
       datum_beneficiary = c01_beneficiary;
     }
 
-(** C06 mint accept fixture. *)
+(** C06 mint accept fixture: redeemer 0, need ≤ have. *)
 let c06_mint_accept_fixture () : t =
   Minting
     {
       currency_symbol = "deadbeef";
       redeemer_int = 0;
       lovelace_have = 10;
+      lovelace_need = 5;
+    }
+
+(** C06 mint reject: wrong redeemer (teaching require-eq redeemer_tag 0). *)
+let c06_mint_reject_redeemer_fixture () : t =
+  Minting
+    {
+      currency_symbol = "deadbeef";
+      redeemer_int = 9;
+      lovelace_have = 10;
+      lovelace_need = 5;
+    }
+
+(** C06 mint reject: lovelace need > have (require-le lovelace_need have). *)
+let c06_mint_reject_lovelace_fixture () : t =
+  Minting
+    {
+      currency_symbol = "deadbeef";
+      redeemer_int = 0;
+      lovelace_have = 3;
       lovelace_need = 5;
     }
