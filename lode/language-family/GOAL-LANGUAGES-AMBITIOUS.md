@@ -1,10 +1,13 @@
 # /goal — Ambitious four-language completion (dossier MVP + real semantics)
 
-**Status:** **Most ambitious FE goal.** Prefer this when the user wants real
-languages, not residual checklists.  
+**Status:** **MVP complete (2026-08-06)** for §3 bars as `done`/`narrowed`
+in [`LANGUAGE-READINESS.md`](./LANGUAGE-READINESS.md). Residual CEK/Constr
+and bulk-UPLC work continues under explicit **NR-*** narrows — not silent
+open WPs. Prefer this goal doc when the user wants real languages, not
+residual checklists.  
 **Last updated:** 2026-08-06  
-**Calendar honesty:** multi-month, multi-session. Completing in a day is a
-**process failure**.  
+**Calendar honesty:** multi-session drive; early “done” via smokes alone
+remains a **process failure**.  
 **Authority:** dossier `07`–`10` work packages + `PROGRAMME-PLAN.md` M3–M6
 semantic bars + ADR-030/036/039.
 
