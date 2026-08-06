@@ -488,8 +488,22 @@ let rec pp_stmt = function
       Printf.sprintf "EVALUATE %s\n%s\nWHEN OTHER\n%s\nEND EVALUATE" scrut
         arms (pp_stmt otherwise)
 
+(** Render declared enums as [TYPE … IS ENUM …] lines (one per enum).
+
+    Emitted before the body so pretty output round-trips: an enum [DIM … AS
+    <Enum>] or [EVALUATE] over an enum Dim needs the enum in scope to parse. *)
+let pp_type_table (tt : Basic_types.type_table) : string =
+  let decls =
+    tt.enums
+    |> List.rev
+    |> List.map (fun (e : Basic_types.enum_decl) ->
+           Printf.sprintf "TYPE %s IS ENUM %s" e.name (String.concat ", " e.tags))
+  in
+  match decls with [] -> "" | _ -> String.concat "\n" decls ^ "\n"
+
 let pretty (p : program) : string =
-  Printf.sprintf "PROGRAM %s\n%s\n" p.name (pp_stmt p.body)
+  Printf.sprintf "PROGRAM %s\n%s%s\n" p.name (pp_type_table p.type_table)
+    (pp_stmt p.body)
 
 let parse_and_compile (src : string) : Compile.compile_outcome =
   match parse_program src with
