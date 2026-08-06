@@ -4096,7 +4096,9 @@ let test_artifacts_api_stubs_always _ =
   assert_bool "fail cost always" (contains_substr bad_r "\"ok\":false");
   assert_equal None (Pascard.blueprint_stub_json ~title:"x" bad)
 
-(** PASC-6 W5: AUDIT-FREEZE file exists + version string freeze bar. *)
+(** PASC-6 W5: AUDIT-FREEZE file exists + version string freeze bar.
+    W8: the freeze doc must mention the residual SC field tests by name
+    (PASC-6 audit-prep bar — corpus coverage is documented). *)
 let test_audit_freeze_acceptance _ =
   let path = Filename.concat examples_dir "AUDIT-FREEZE.md" in
   assert_bool "AUDIT-FREEZE.md exists" (Sys.file_exists path);
@@ -4108,6 +4110,14 @@ let test_audit_freeze_acceptance _ =
     (contains_substr text "pascard");
   assert_bool "freeze mentions final" (contains_substr text "final");
   assert_bool "freeze mentions PASC-6" (contains_substr text "PASC-6");
+  (* W8: residual SC field tests named in freeze doc (audit-prep bar). *)
+  assert_bool "freeze names residual redeemer accept test"
+    (contains_substr text "test_residual_project_redeemer_accept");
+  assert_bool "freeze names residual deadline accept test"
+    (contains_substr text "test_residual_project_deadline_accept");
+  assert_bool "freeze names residual redeemer+deadline accept test"
+    (contains_substr text
+       "test_residual_project_redeemer_and_deadline_accept");
   assert_equal ~printer:(fun s -> s) ~msg:"runtime language_version"
     "0.1.0-rc1" Pascard.language_version;
   assert_equal ~printer:(fun s -> s) "pascard" Pascard.language_id;

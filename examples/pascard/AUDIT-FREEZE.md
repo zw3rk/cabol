@@ -42,6 +42,15 @@ requires a freeze doc update.
 9. **PASC-0 pretty roundtrip** — multi-stmt program parse → pretty → parse (shape).
 10. **PASC-6 negative corpus** — ≥50 located parse errors (`test_parse_error_corpus`).
 11. **PASC-6 freeze acceptance** — this file exists + version string asserted in suite.
+12. **Residual SC field tests (W6–W8)** — on-chain residuals that decode live
+    ScriptContext Data in CEK via `evaluate_validator_with_data`, each named
+    and guarded in the suite:
+    - `test_residual_project_redeemer_accept` / `…_reject` (W6, redeemer==0)
+    - `test_residual_project_deadline_accept` / `…_reject` (W7, 500<deadline)
+    - `test_residual_project_redeemer_and_deadline_accept` /
+      `…_reject_redeemer` / `…_reject_deadline` (W8, redeemer∧deadline).
+    Same compiled residual, distinct SC Data blobs → opposite outcomes
+    (anti-theater bar for field-dependent CEK).
 
 ---
 
@@ -57,6 +66,7 @@ requires a freeze doc update.
 | Wave-3 extras | dual purpose tokens, bad bound/list/threshold, nested junk | same (≥10 added) |
 
 **Expansion residual:** property/fuzz token streams; stable `PC-PARSE` codes;
+golden first-error line dumps. Corpus currently 79 cases (bar ≥50).
 golden first-error line dumps.
 
 ---
@@ -77,8 +87,11 @@ golden first-error line dumps.
 ## 5. What is *not* claimed
 
 - Full ISO Pascal / complete dossier surface polish.
-- On-chain residual that **decodes** live ScriptContext Data in CEK (host
-  `Data_project` inject is the W5 path; residual still ignores the applied arg).
+- On-chain residual that **decodes** live ScriptContext Data in CEK —
+  **shipped in W6–W8** (redeemer / deadline / redeemer∧deadline residuals
+  walk `UnConstrData`→`SndPair`→`TailList`/`HeadList`→`UnIData`→`PEq`/`PLt`
+  over the applied arg via `evaluate_validator_with_data`; see §2 bullet 12).
+  The earlier W5 host `Data_project` inject path remains for flat fields.
 - Residual `HeadList`/`NullList` list fold (blocked: no CPS list constant +
   BE-009 lacks `mkNilData`/`iData`/`unIData`).
 - Full Class-A `source_map_locs` tables (map skeleton only).
@@ -89,6 +102,8 @@ golden first-error line dumps.
 ## 6. Residual checklist (post-freeze)
 
 - [x] Stamp `0.1.0-rc1` in `language_version` (W5).
+- [x] Residual SC field decoding in CEK — W6 redeemer, W7 deadline,
+      W8 redeemer∧deadline (anti-theater per §2 bullet 12).
 - [ ] Wire double-CBOR hex into blueprint stub or bridge to monorepo Cip57.
 - [ ] Expand negative corpus toward property/fuzz generation.
 - [ ] Ledger-era cost units once `pluc` is available.
