@@ -1472,6 +1472,123 @@ let eval_residual_project_redeemer_and_deadline
   in
   (out, ev)
 
+(** W9 / NR-SC-DATA-CEK: residual that projects the **lovelace_have** integer
+    from the TxInfo [fee] field of a ScriptContext Data blob and accepts iff
+    the teaching [need ≤ have] ([PLte]).
+
+    Teaching fixture convention (S1, [Sc_fixture.data_txinfo_stub]): the
+    TxInfo [fee] field is encoded as [I lovelace_have] so CEK residuals can
+    project a lovelace axis without a full multi-asset Value map decode.
+    Real chain fees are not this encoding — this is a fixture teaching
+    convention only, documented here for honesty.
+
+    Walk (depth-3 into the TxInfo field list):
+    - [PUnConstrData] ctx → pair [Pair(tag, [txInfo; redeemer; scriptInfo])]
+    - [PSndPair] → fields
+    - [PHeadList] → txInfo (field 0)
+    - [PUnConstrData] txInfo → [Pair(ti_tag, ti_fields)]
+    - [PSndPair] → ti_fields = [inputs; refInputs; outputs; fee; …]
+    - [PTailList] ×3 → skip inputs/refInputs/outputs, rest = [fee; …]
+    - [PHeadList] → fee Data ([I lovelace_have])
+    - [PUnIData] → have
+    - [PLte] [need; have] → ok (teaching [need=5])
+    - [TIf] → halt unit / [TError "lovelace"]
+
+    Uses only primops already in the BE-009 CEK fragment
+    ([UnConstrData]/[SndPair]/[HeadList]/[TailList]/[UnIData]/
+    [lessThanEqualsInteger]/[ifThenElse]). Same compiled residual, two SC
+    Data blobs with different fee fields (accept 10 / reject 3) → opposite
+    outcomes is the anti-theater bar for field-dependent CEK. *)
+let residual_project_lovelace_cps ?(name = "PasCard-project-lovelace")
+    ?(need = 5) () : Cabol_cps.Cps_ast.program =
+  let open Cabol_cps in
+  let sp = Cps_builder.synthetic_span ~filename:name () in
+  let body =
+    Cps_builder.letcont sp "k_ctx_uc" [ "pair" ]
+      (Cps_builder.letcont sp "k_sc_snd" [ "fields" ]
+         (Cps_builder.letcont sp "k_head_txinfo" [ "txinfo" ]
+            (Cps_builder.letcont sp "k_ti_uc" [ "ti_pair" ]
+               (Cps_builder.letcont sp "k_ti_snd" [ "ti_fields" ]
+                  (Cps_builder.letcont sp "k_tail1" [ "after_inputs" ]
+                     (Cps_builder.letcont sp "k_tail2" [ "after_refinputs" ]
+                        (Cps_builder.letcont sp "k_tail3" [ "after_outputs" ]
+                           (Cps_builder.letcont sp "k_fee_data" [ "fee_data" ]
+                              (Cps_builder.letcont sp "k_have" [ "have" ]
+                                 (Cps_builder.letcont sp "k_le" [ "ok" ]
+                                    (Cps_builder.if_ sp
+                                       (Cps_builder.var sp "ok")
+                                       (Cps_builder.halt sp
+                                          (Cps_builder.unit sp))
+                                       (Cps_builder.error sp "lovelace"))
+                                    (Cps_builder.prim sp Cps_ast.PLte
+                                       [
+                                         Cps_builder.int sp need;
+                                         Cps_builder.var sp "have";
+                                       ]
+                                       "k_le"))
+                                 (Cps_builder.prim sp Cps_ast.PUnIData
+                                    [ Cps_builder.var sp "fee_data" ] "k_have"))
+                              (Cps_builder.prim sp Cps_ast.PHeadList
+                                 [ Cps_builder.var sp "after_outputs" ]
+                                 "k_fee_data"))
+                           (Cps_builder.prim sp Cps_ast.PTailList
+                              [ Cps_builder.var sp "after_refinputs" ] "k_tail3"))
+                        (Cps_builder.prim sp Cps_ast.PTailList
+                           [ Cps_builder.var sp "after_inputs" ] "k_tail2"))
+                     (Cps_builder.prim sp Cps_ast.PTailList
+                        [ Cps_builder.var sp "ti_fields" ] "k_tail1"))
+                  (Cps_builder.prim sp Cps_ast.PSndPair
+                     [ Cps_builder.var sp "ti_pair" ] "k_ti_snd"))
+               (Cps_builder.prim sp Cps_ast.PUnConstrData
+                  [ Cps_builder.var sp "txinfo" ] "k_ti_uc"))
+            (Cps_builder.prim sp Cps_ast.PHeadList
+               [ Cps_builder.var sp "fields" ] "k_head_txinfo"))
+         (Cps_builder.prim sp Cps_ast.PSndPair
+            [ Cps_builder.var sp "pair" ] "k_sc_snd"))
+      (Cps_builder.prim sp Cps_ast.PUnConstrData
+         [ Cps_builder.var sp "ctx" ] "k_ctx_uc")
+  in
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+
+let compile_residual_project_lovelace ?config () :
+    Compile.compile_outcome =
+  let config =
+    Option.value config
+      ~default:
+        (let c = Backend_config.default () in
+         {
+           c with
+           language_id;
+           language_version;
+           emit_source_map = true;
+         })
+  in
+  let program = residual_project_lovelace_cps () in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id;
+      language_version;
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
+let eval_residual_project_lovelace (fx : Cabol_kernel.Sc_fixture.t) :
+    Compile.compile_outcome * Eval_reference.t =
+  let out = compile_residual_project_lovelace () in
+  let ev =
+    match out.artifacts with
+    | None -> Eval_reference.Failure "compile residual_project_lovelace failed"
+    | Some arts ->
+        let ctx = Cabol_kernel.Sc_fixture.to_script_context_data fx in
+        Eval_reference.evaluate_validator_with_data arts ctx
+  in
+  (out, ev)
+
 (** PASC-5 cost-report stub from a compile outcome.
 
     Text-size / fingerprint measurements only — **not** ledger-era CPU or

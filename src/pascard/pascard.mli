@@ -668,6 +668,25 @@ val eval_residual_project_redeemer_and_deadline :
   Cabol_kernel.Sc_fixture.t ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
+(** W9 / NR-SC-DATA-CEK: residual that projects the **lovelace_have** integer
+    from the TxInfo [fee] field (teaching convention: fee = [I lovelace_have],
+    not a real chain fee) and accepts iff [need ≤ have] via [PLte].
+
+    Walk descends depth-3 into the TxInfo field list to reach the fee field.
+    Same residual, two SC Data blobs (accept have=10 / reject have=3) →
+    opposite outcomes is the anti-theater bar for field-dependent CEK. *)
+val residual_project_lovelace_cps :
+  ?name:string -> ?need:int -> unit -> Cabol_cps.Cps_ast.program
+
+val compile_residual_project_lovelace :
+  ?config:Cabol_backend.Backend_config.t ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+val eval_residual_project_lovelace :
+  Cabol_kernel.Sc_fixture.t ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
 (** {1 PASC-5 artifact stubs (cost report + blueprint)} *)
 
 (** Compact JSON cost-report stub from a compile outcome.

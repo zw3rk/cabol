@@ -3964,6 +3964,43 @@ let test_residual_project_redeemer_and_deadline_reject_deadline _ =
        (Eval_reference.string_of_outcome ev))
     (Eval_reference.is_failure ev)
 
+(** W9 / NR-SC-DATA-CEK: the same compiled residual projects the
+    **lovelace_have** integer from the TxInfo fee field (teaching convention:
+    fee = [I lovelace_have]) and accepts iff [need ≤ have] ([need=5]). Two SC
+    Data blobs must give the anti-theater bar: accept (have=10) → unit; reject
+    lovelace (have=3) → Failure. *)
+let test_residual_project_lovelace_accept _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let out, ev = Pascard.eval_residual_project_lovelace fx in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("project-lovelace accept compile: " ^ diags)
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf
+       "project lovelace accept (have=10, need=5) → unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+let test_residual_project_lovelace_reject_lovelace _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_reject_lovelace_fixture () in
+  let out, ev = Pascard.eval_residual_project_lovelace fx in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("project-lovelace reject lovelace compile: " ^ diags)
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf
+       "project lovelace reject lovelace (have=3, need=5) → Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
 let test_blueprint_real_compiled_code_hex _ =
   let p = Pascard.always_accept_ast () in
   let out = Pascard.compile_program p in
@@ -4118,6 +4155,8 @@ let test_audit_freeze_acceptance _ =
   assert_bool "freeze names residual redeemer+deadline accept test"
     (contains_substr text
        "test_residual_project_redeemer_and_deadline_accept");
+  assert_bool "freeze names residual lovelace accept test"
+    (contains_substr text "test_residual_project_lovelace_accept");
   assert_equal ~printer:(fun s -> s) ~msg:"runtime language_version"
     "0.1.0-rc1" Pascard.language_version;
   assert_equal ~printer:(fun s -> s) "pascard" Pascard.language_id;
@@ -4486,6 +4525,10 @@ let suite =
          >:: test_residual_project_redeemer_and_deadline_reject_redeemer;
          "W8: residual project redeemer+deadline reject deadline (0, 400)"
          >:: test_residual_project_redeemer_and_deadline_reject_deadline;
+         "W9: residual project lovelace accept (have=10, need=5)"
+         >:: test_residual_project_lovelace_accept;
+         "W9: residual project lovelace reject lovelace (have=3, need=5)"
+         >:: test_residual_project_lovelace_reject_lovelace;
          "PASC-5: blueprint real double-CBOR compiledCode hex"
          >:: test_blueprint_real_compiled_code_hex;
          "PASC-4: residual list-walk sum HeadList"
