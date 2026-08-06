@@ -159,6 +159,216 @@ let test_contains_token_short _ =
   assert_bool "contains miss: no Error"
     (not (Diagnostic.has_error out.diagnostics))
 
+(** {1 M3 — ArrayCore bulk ops} *)
+
+module AC = Array_core
+
+(** map preserves count and order; transformation applied per row. *)
+let test_array_map_preserves_count _ =
+  let tbl =
+    AC.empty
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"a" ~lovelace:100)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"b" ~lovelace:200)
+  in
+  let mapped =
+    AC.map
+      (fun r ->
+        {
+          r with
+          Array_core.value =
+            Value.add r.value
+              (Value.of_lovelace (Types.Lovelace.of_z (Z.of_int 50)));
+        })
+      tbl
+  in
+  assert_equal ~printer:string_of_int 2 (AC.length mapped);
+  match AC.map (fun r -> r) mapped with
+  | r0 :: r1 :: _ ->
+      assert_equal ~printer:string_of_int 150 (AC.row_lovelace_int r0);
+      assert_equal ~printer:string_of_int 250 (AC.row_lovelace_int r1)
+  | _ -> assert_failure "map: expected two rows"
+
+(** filter keeps only rows matching the predicate, in order. *)
+let test_array_filter_drops _ =
+  let tbl =
+    AC.empty
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"rich" ~lovelace:1_000_000)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"poor" ~lovelace:50)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"mid" ~lovelace:500_000)
+  in
+  let rich = AC.filter (fun r -> AC.row_lovelace_int r >= 500_000) tbl in
+  assert_equal ~printer:string_of_int 2 (AC.length rich);
+  match rich with
+  | a :: b :: _ ->
+      assert_equal ~printer:(fun s -> s) "rich" a.key;
+      assert_equal ~printer:(fun s -> s) "mid" b.key
+  | _ -> assert_failure "filter: expected two rows"
+
+(** reduce folds lovelace into a running total. *)
+let test_array_reduce_sums _ =
+  let tbl = AC.fixture_inputs () in
+  let total = AC.reduce (fun z r -> Z.add z (Z.of_int (AC.row_lovelace_int r))) Z.zero tbl in
+  assert_equal ~printer:Z.to_string (Z.of_int 3_000_000) total
+
+(** group_by keeps first-appearance group order and intra-group order. *)
+let test_array_group_by_order _ =
+  let tbl =
+    AC.empty
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"A" ~lovelace:10)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"B" ~lovelace:20)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"A" ~lovelace:30)
+  in
+  let groups = AC.group_by (fun r -> r.key) tbl in
+  match groups with
+  | ("A", [ r1; r3 ]) :: ("B", [ _ ]) :: [] ->
+      assert_equal ~printer:string_of_int 10 (AC.row_lovelace_int r1);
+      assert_equal ~printer:string_of_int 30 (AC.row_lovelace_int r3)
+  | _ ->
+      assert_failure
+        "group_by: expected [(A,[10;30]);(B,[20])] in first-appearance order"
+
+(** sum_lovelace totals lovelace across the table. *)
+let test_array_sum_lovelace _ =
+  let tbl = AC.fixture_inputs () in
+  assert_equal ~printer:Z.to_string (Z.of_int 3_000_000) (AC.sum_lovelace tbl);
+  assert_equal ~printer:Z.to_string (Z.of_int 3_000_000)
+    (AC.sum_lovelace (AC.fixture_outputs_conserved ()));
+  assert_equal ~printer:Z.to_string (Z.of_int 4_000_000)
+    (AC.sum_lovelace (AC.fixture_outputs_minted ()))
+
+(** sum_values aggregates lovelace and every asset class. *)
+let test_array_sum_values_assets _ =
+  let asset = AC.asset_class ~policy:"deadbeef" ~name:"MyToken" in
+  let tbl =
+    AC.empty
+    |> fun t ->
+      AC.add t (AC.row_of_value ~key:"x" ~lovelace:1_000_000
+                  ~assets:[ ("deadbeef", "MyToken", 5) ] ())
+    |> fun t ->
+      AC.add t (AC.row_of_value ~key:"y" ~lovelace:2_000_000
+                  ~assets:[ ("deadbeef", "MyToken", 7) ] ())
+  in
+  let v = AC.sum_values tbl in
+  assert_equal ~printer:Z.to_string (Z.of_int 3_000_000)
+    (Types.Lovelace.to_z (Value.lovelace v));
+  assert_equal ~printer:Z.to_string (Z.of_int 12) (AC.sum_asset asset tbl)
+
+(** {1 M3 — host proofs: C05 conservation / C02 obligation} *)
+
+let assert_artifacts ~label (out : Cabol_backend.Compile.compile_outcome) =
+  match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure
+        (Printf.sprintf "%s: expected artifacts; diags=[%s]" label diags)
+  | Some arts ->
+      assert_bool (label ^ ": uplc non-empty") (String.length arts.uplc_text > 0)
+
+(** C05 lovelace conservation: 3 ADA in == 3 ADA out → accept. *)
+let test_conservation_lovelace_ok _ =
+  let inputs = AC.fixture_inputs () in
+  let outputs = AC.fixture_outputs_conserved () in
+  assert_bool "lovelace conserved"
+    (AC.lovelace_conserved ~inputs ~outputs);
+  let out =
+    AC.compile_conservation_decision ~name:"Karda-c05-love-ok" ~inputs ~outputs
+      ~reject_message:"lovelace not conserved" ()
+  in
+  assert_artifacts ~label:"c05 love ok" out;
+  assert_bool "c05 love ok: no Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+(** C05 lovelace conservation: 3 in vs 4 out → reject (but still compiles). *)
+let test_conservation_lovelace_minted _ =
+  let inputs = AC.fixture_inputs () in
+  let outputs = AC.fixture_outputs_minted () in
+  assert_bool "lovelace not conserved"
+    (not (AC.lovelace_conserved ~inputs ~outputs));
+  let out =
+    AC.compile_conservation_decision ~name:"Karda-c05-love-mint" ~inputs
+      ~outputs ~reject_message:"lovelace minted" ()
+  in
+  assert_artifacts ~label:"c05 love mint" out;
+  assert_bool "c05 love mint: no compiler Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+(** C05 full multi-asset conservation: value in == value out → accept. *)
+let test_conservation_full_ok _ =
+  let ins =
+    AC.empty
+    |> fun t ->
+      AC.add t (AC.row_of_value ~key:"in0" ~lovelace:2_000_000
+                  ~assets:[ ("deadbeef", "MyToken", 5) ] ())
+  in
+  let outs =
+    AC.empty
+    |> fun t ->
+      AC.add t (AC.row_of_value ~key:"out0" ~lovelace:2_000_000
+                  ~assets:[ ("deadbeef", "MyToken", 5) ] ())
+  in
+  assert_bool "full value conserved" (AC.value_conserved ~inputs:ins ~outputs:outs);
+  let out =
+    AC.compile_conservation_decision ~full:true ~name:"Karda-c05-full-ok"
+      ~inputs:ins ~outputs:outs ~reject_message:"value not conserved" ()
+  in
+  assert_artifacts ~label:"c05 full ok" out;
+  assert_bool "c05 full ok: no Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+(** C05 full conservation: token amounts differ → reject. *)
+let test_conservation_full_token_miss _ =
+  let ins =
+    AC.empty
+    |> fun t ->
+      AC.add t (AC.row_of_value ~key:"in0" ~lovelace:2_000_000
+                  ~assets:[ ("deadbeef", "MyToken", 5) ] ())
+  in
+  let outs =
+    AC.empty
+    |> fun t ->
+      AC.add t (AC.row_of_value ~key:"out0" ~lovelace:2_000_000
+                  ~assets:[ ("deadbeef", "MyToken", 4) ] ())
+  in
+  assert_bool "token amount breaks conservation"
+    (not (AC.value_conserved ~inputs:ins ~outputs:outs));
+  let out =
+    AC.compile_conservation_decision ~full:true ~name:"Karda-c05-full-miss"
+      ~inputs:ins ~outputs:outs ~reject_message:"token not conserved" ()
+  in
+  assert_artifacts ~label:"c05 full miss" out;
+  assert_bool "c05 full miss: no compiler Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+(** C02 obligation: covering bag ≥ required → accept. *)
+let test_obligation_covering _ =
+  let bag = AC.fixture_covering_bag () in
+  let required = AC.fixture_obligation () in
+  assert_bool "covering bag covers required"
+    (AC.obligation_covered ~bag ~required);
+  let out =
+    AC.compile_obligation_decision ~name:"Karda-c02-cover" ~bag ~required
+      ~reject_message:"obligation not covered" ()
+  in
+  assert_artifacts ~label:"c02 cover" out;
+  assert_bool "c02 cover: no Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+(** C02 obligation: short bag < required → reject (but still compiles). *)
+let test_obligation_short _ =
+  let bag = AC.fixture_short_bag () in
+  let required = AC.fixture_obligation () in
+  assert_bool "short bag does not cover required"
+    (not (AC.obligation_covered ~bag ~required));
+  let out =
+    AC.compile_obligation_decision ~name:"Karda-c02-short" ~bag ~required
+      ~reject_message:"obligation short" ()
+  in
+  assert_artifacts ~label:"c02 short" out;
+  assert_bool "c02 short: no compiler Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
 let suite =
   "karda"
   >::: [
@@ -171,6 +381,21 @@ let suite =
          "filter all → reject" >:: test_filter_all_reject;
          "contains multi-asset token ok" >:: test_contains_token_ok;
          "contains multi-asset token short" >:: test_contains_token_short;
+         "array map preserves count/order" >:: test_array_map_preserves_count;
+         "array filter drops non-matching" >:: test_array_filter_drops;
+         "array reduce sums lovelace" >:: test_array_reduce_sums;
+         "array group_by preserves order" >:: test_array_group_by_order;
+         "array sum_lovelace totals" >:: test_array_sum_lovelace;
+         "array sum_values aggregates assets"
+           >:: test_array_sum_values_assets;
+         "C05 lovelace conservation ok" >:: test_conservation_lovelace_ok;
+         "C05 lovelace conservation minted reject"
+           >:: test_conservation_lovelace_minted;
+         "C05 full value conservation ok" >:: test_conservation_full_ok;
+         "C05 full value conservation token miss"
+           >:: test_conservation_full_token_miss;
+         "C02 obligation covering accept" >:: test_obligation_covering;
+         "C02 obligation short reject" >:: test_obligation_short;
        ]
 
 let () = run_test_tt_main suite
