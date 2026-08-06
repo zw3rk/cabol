@@ -46,8 +46,50 @@ fill in:
 | `field_strategy` | **`No_fields`** | Hard requirement for new frontends (ADR-039). See §4. |
 | `language_id` | e.g. `"pascard"` | Free-form tag; surfaces in diagnostics (`BE-E010`). |
 | `language_version` | e.g. `"0.1"` | Frontend version, semver-ish string. |
-| `purpose` | `string option` | Script purpose as free-form metadata for now (typed kernel tags come later). e.g. `Some "spending"`. |
+| `purpose` | `string option` | **Currently free-form.** A typed kernel ADT (`Script_context.purpose`) already exists and is the migration target — see "On `purpose`" below. |
 | `source_map_locs` | `source_map_locs option` | Precomputed name→loc tables for Source Map v3. **`None` is fine** (emits a CPS-span-only map). |
+
+### On `purpose` — current vs. target (read before you wire)
+
+`Backend_input.purpose` is **today** a `string option` (see
+`src/backend/backend_input.mli` — comment "free-form metadata for now,
+kernel types later"). The typed target shape already exists in the kernel
+but is not yet wired into `Backend_input`:
+
+- **Current — what to put in the record now:**
+  `Script_context.purpose_to_string p`, i.e. canonical strings
+  `"Spending"` / `"Minting"` / `"Rewarding"` / `"Certifying"` /
+  `"Voting"` / `"Proposing"`. If your frontend only has the purpose as a
+  CLI/user string, pass it through as-is (it is free-form metadata today,
+  not yet validated), but prefer the canonical spelling so the cutover is
+  a no-op.
+- **Target — `Script_context.purpose` ADT** (`src/kernel/script_context.mli`):
+  six constructors `Spending | Minting | Rewarding | Certifying | Voting |
+  Proposing`, with `script_info_tag` (wire Constr tag 0..5) and a
+  case-insensitive `purpose_of_string` for the CLI-string bridge.
+
+**Why the bridge matters:** when `Backend_input.purpose` switches from
+`string option` to `Script_context.purpose option` (a near-term kernel
+migration), frontends that today emit `Some (Script_context.purpose_to_string p)`
+will change only the call-site type, not the value. Frontends that emit
+arbitrary lowercase strings will additionally need a
+`purpose_of_string` call. To stay ahead of that change, build the typed
+value in your frontend and stringify at the boundary:
+
+```ocaml
+(* preferred today — survives the upcoming typed-purpose cutover *)
+let purpose_str = Some (Script_context.purpose_to_string my_purpose) in
+... { Backend_input. purpose = purpose_str; ... }
+
+(* if you only have a CLI string, canonicalize via the kernel bridge *)
+let purpose_str = Option.map Script_context.purpose_to_string
+                    (Option.bind cli_str Script_context.purpose_of_string) in
+... { Backend_input. purpose = purpose_str; ... }
+```
+
+After the cutover, drop the `purpose_to_string` wrapper and write the
+`Script_context.purpose` value directly. This doc's §1 and §5 will be
+updated at that time to the typed form.
 
 ### On `source_map_locs` — the one ordering trap
 
@@ -222,6 +264,9 @@ in
 let locs = None (* start here; add when your lowering tracks names *) in
 
 (* ---- 3. Assemble Backend_input.t with No_fields ------------------------ *)
+(* purpose is string option today; prefer the canonical kernel string so the
+   upcoming typed-purpose cutover is a no-op (see §1 "On purpose"). *)
+let purpose_str = Some (Script_context.purpose_to_string my_purpose) in
 let input =
   { Backend_input.
     program         = prog;
@@ -229,7 +274,7 @@ let input =
     field_strategy  = No_fields;        (* <-- non-negotiable for new FE *)
     language_id     = "pascard";
     language_version= "0.1";
-    purpose         = Some "spending";
+    purpose         = purpose_str;      (* typed-ADT target noted in §1   *)
     source_map_locs = locs;
   }
 in
