@@ -1,8 +1,15 @@
-(** In-tree UPLC reference evaluator — BE-009 MV (Phase F).
+(** In-tree UPLC reference evaluator — BE-009 (programme residual).
 
-    Fragment only: unit/bool/int/bytes/string constants, named/de Bruijn
-    lambdas + application, [Error]. Everything else is [Unsupported].
-    Uncosted; step-bounded; not a conformance oracle. *)
+    Fragment for C00 and residual integer comparisons used by PasCard
+    [PEq]/[If] lowerings:
+
+    - Constants, lam/apply, Error
+    - Saturated [equalsInteger] / [lessThanInteger] / [lessThanEqualsInteger]
+    - Saturated [ifThenElse]
+    - Other builtins, Delay/Force → [Unsupported]
+
+    Uncosted; step-bounded; not a full Plutus conformance oracle. See
+    [lode/language-family/m1/BE-009-CONF.md]. *)
 
 open Cabol_uplc
 
@@ -12,13 +19,16 @@ open Cabol_uplc
 
 type env = {
   named : (string * Uplc_ast.unique * value) list;
-  (** Most-recent binder first for de Bruijn indices. *)
   stack : value list;
 }
 
 and value =
   | VConst of Uplc_ast.constant
   | VClosure of env * Uplc_ast.name * Uplc_ast.term
+  | VBuiltin of Uplc_ast.default_fun * value list
+      (** Partially applied builtin (args collected left-to-right). *)
+  | VDelay of env * Uplc_ast.term
+      (** Suspended [Delay] body (forced by [Force]). *)
 
 type t =
   | Success of value
@@ -27,8 +37,7 @@ type t =
 
 let empty_env : env = { named = []; stack = [] }
 
-(** Hard wall against accidental non-termination (Y combinators, etc.). *)
-let max_steps = 10_000
+let max_steps = 50_000
 
 (* -------------------------------------------------------------------------- *)
 (* Environment                                                                *)
@@ -38,9 +47,7 @@ let extend (env : env) (name : Uplc_ast.name) (v : value) : env =
   match name with
   | Uplc_ast.Name (s, u) ->
       { named = (s, u, v) :: env.named; stack = v :: env.stack }
-  | Uplc_ast.DeBruijn _ ->
-      (* Binders carry a dummy de Bruijn index; value is always pushed. *)
-      { env with stack = v :: env.stack }
+  | Uplc_ast.DeBruijn _ -> { env with stack = v :: env.stack }
 
 let lookup (env : env) (name : Uplc_ast.name) : (value, string) result =
   match name with
@@ -52,21 +59,78 @@ let lookup (env : env) (name : Uplc_ast.name) : (value, string) result =
       with
       | Some v -> Ok v
       | None ->
-          Error
-            (Printf.sprintf "unbound name %s#%d" s u))
+          Error (Printf.sprintf "unbound name %s#%d" s u))
   | Uplc_ast.DeBruijn i -> (
       match List.nth_opt env.stack i with
       | Some v -> Ok v
-      | None ->
-          Error (Printf.sprintf "unbound de Bruijn index %d" i))
+      | None -> Error (Printf.sprintf "unbound de Bruijn index %d" i))
 
 (* -------------------------------------------------------------------------- *)
-(* Eval                                                                       *)
+(* Builtin arities + application                                              *)
 (* -------------------------------------------------------------------------- *)
+
+let builtin_arity = function
+  | Uplc_ast.EqualsInteger | Uplc_ast.LessThanInteger
+  | Uplc_ast.LessThanEqualsInteger | Uplc_ast.AddInteger
+  | Uplc_ast.SubtractInteger | Uplc_ast.MultiplyInteger ->
+      2
+  | Uplc_ast.IfThenElse -> 3
+  | _ -> -1
+      (** unknown / unsupported for saturated reduction *)
+
+let as_integer = function
+  | VConst (Uplc_ast.Integer z) -> Some z
+  | _ -> None
+
+let as_bool = function
+  | VConst (Uplc_ast.Bool b) -> Some b
+  | _ -> None
 
 type step_err =
   | Step_fail of string
   | Step_unsup of string
+
+let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
+    (value, step_err) result =
+  match (b, args) with
+  | Uplc_ast.EqualsInteger, [ a; c ] -> (
+      match (as_integer a, as_integer c) with
+      | Some x, Some y -> Ok (VConst (Uplc_ast.Bool (Z.equal x y)))
+      | _ -> Error (Step_fail "equalsInteger: non-integer args"))
+  | Uplc_ast.LessThanInteger, [ a; c ] -> (
+      match (as_integer a, as_integer c) with
+      | Some x, Some y -> Ok (VConst (Uplc_ast.Bool (Z.lt x y)))
+      | _ -> Error (Step_fail "lessThanInteger: non-integer args"))
+  | Uplc_ast.LessThanEqualsInteger, [ a; c ] -> (
+      match (as_integer a, as_integer c) with
+      | Some x, Some y -> Ok (VConst (Uplc_ast.Bool (Z.leq x y)))
+      | _ -> Error (Step_fail "lessThanEqualsInteger: non-integer args"))
+  | Uplc_ast.AddInteger, [ a; c ] -> (
+      match (as_integer a, as_integer c) with
+      | Some x, Some y -> Ok (VConst (Uplc_ast.Integer (Z.add x y)))
+      | _ -> Error (Step_fail "addInteger: non-integer args"))
+  | Uplc_ast.SubtractInteger, [ a; c ] -> (
+      match (as_integer a, as_integer c) with
+      | Some x, Some y -> Ok (VConst (Uplc_ast.Integer (Z.sub x y)))
+      | _ -> Error (Step_fail "subtractInteger: non-integer args"))
+  | Uplc_ast.MultiplyInteger, [ a; c ] -> (
+      match (as_integer a, as_integer c) with
+      | Some x, Some y -> Ok (VConst (Uplc_ast.Integer (Z.mul x y)))
+      | _ -> Error (Step_fail "multiplyInteger: non-integer args"))
+  | Uplc_ast.IfThenElse, [ cond; th; el ] -> (
+      match as_bool cond with
+      | Some true -> Ok th
+      | Some false -> Ok el
+      | None -> Error (Step_fail "ifThenElse: non-bool condition"))
+  | _ ->
+      Error
+        (Step_unsup
+           (Printf.sprintf "Builtin %s (not in BE-009 residual fragment)"
+              (Uplc_ast.string_of_builtin b)))
+
+(* -------------------------------------------------------------------------- *)
+(* Eval                                                                       *)
+(* -------------------------------------------------------------------------- *)
 
 let rec eval (steps : int) (env : env) (term : Uplc_ast.term) :
     (value, step_err) result =
@@ -80,6 +144,7 @@ let rec eval (steps : int) (env : env) (term : Uplc_ast.term) :
         match lookup env n with
         | Ok v -> Ok v
         | Error msg -> Error (Step_fail msg))
+    | Uplc_ast.Builtin b -> Ok (VBuiltin (b, []))
     | Uplc_ast.Apply (f, x) -> (
         match eval steps env f with
         | Error e -> Error e
@@ -87,18 +152,37 @@ let rec eval (steps : int) (env : env) (term : Uplc_ast.term) :
             match eval steps env x with
             | Error e -> Error e
             | Ok xv -> eval steps (extend env' n xv) body)
+        | Ok (VBuiltin (b, acc)) -> (
+            match eval steps env x with
+            | Error e -> Error e
+            | Ok xv ->
+                let acc' = acc @ [ xv ] in
+                let ar = builtin_arity b in
+                if ar < 0 then
+                  Error
+                    (Step_unsup
+                       (Printf.sprintf
+                          "Builtin %s (not in BE-009 residual fragment)"
+                          (Uplc_ast.string_of_builtin b)))
+                else if List.length acc' < ar then Ok (VBuiltin (b, acc'))
+                else if List.length acc' = ar then reduce_builtin b acc'
+                else Error (Step_fail "builtin: over-applied"))
         | Ok (VConst _) ->
-            Error (Step_fail "applied non-function (constant)"))
+            Error (Step_fail "applied non-function (constant)")
+        | Ok (VDelay _) ->
+            Error (Step_fail "applied non-function (delay)"))
     | Uplc_ast.Error -> Error (Step_fail "error term")
-    | Uplc_ast.Delay _ ->
-        Error (Step_unsup "Delay (not in BE-009 MV fragment)")
-    | Uplc_ast.Force _ ->
-        Error (Step_unsup "Force (not in BE-009 MV fragment)")
-    | Uplc_ast.Builtin b ->
-        Error
-          (Step_unsup
-             (Printf.sprintf "Builtin %s (not in BE-009 MV fragment)"
-                (Uplc_ast.string_of_builtin b)))
+    | Uplc_ast.Delay body -> Ok (VDelay (env, body))
+    | Uplc_ast.Force t -> (
+        match eval steps env t with
+        | Error e -> Error e
+        | Ok (VDelay (env', body)) -> eval steps env' body
+        | Ok (VBuiltin _ as v) ->
+            (* Monomorphic residual fragment: Force around a builtin value is
+               identity (polymorphic instantiation no-op). *)
+            Ok v
+        | Ok (VConst _ as v) -> Ok v
+        | Ok (VClosure _ as v) -> Ok v)
 
 let of_step = function
   | Ok v -> Success v
@@ -120,9 +204,18 @@ let run_applied (program : Uplc_ast.program) (args : Uplc_ast.constant list) :
 let evaluate_artifacts (arts : Backend_artifacts.t) : t =
   run arts.uplc_program
 
+(** C00-style validator entry: apply one dummy [Unit] argument (ScriptContext
+    placeholder). Does not decode real ScriptContext Data. *)
+let evaluate_validator (arts : Backend_artifacts.t) : t =
+  run_applied arts.uplc_program [ Uplc_ast.Unit ]
+
 let is_unit_success = function
   | Success (VConst Uplc_ast.Unit) -> true
   | _ -> false
+
+let is_failure = function Failure _ -> true | _ -> false
+
+let is_unsupported = function Unsupported _ -> true | _ -> false
 
 let pp_value ppf = function
   | VConst Uplc_ast.Unit -> Format.fprintf ppf "unit"
@@ -132,6 +225,11 @@ let pp_value ppf = function
   | VConst (Uplc_ast.ByteString _) -> Format.fprintf ppf "<bytes>"
   | VConst _ -> Format.fprintf ppf "<const>"
   | VClosure _ -> Format.fprintf ppf "<closure>"
+  | VBuiltin (b, args) ->
+      Format.fprintf ppf "<builtin %s/%d>"
+        (Uplc_ast.string_of_builtin b)
+        (List.length args)
+  | VDelay _ -> Format.fprintf ppf "<delay>"
 
 let pp_outcome ppf = function
   | Success v -> Format.fprintf ppf "Success(%a)" pp_value v

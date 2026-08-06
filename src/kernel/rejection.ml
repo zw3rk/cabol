@@ -1,5 +1,6 @@
 (** KERN-009a — rejection taxonomy subset (implementation). *)
 
+(** KERN-009b — fixed variants + [Other] escape (ADR-036 categories). *)
 type category =
   | Auth
   | Value
@@ -7,6 +8,12 @@ type category =
   | Datum
   | Redeemer
   | Phase1
+  | Schema
+      (** Schema / lock identity failures (KERN-007). *)
+  | Bounds
+      (** Static/param bound violations (KERN-008). *)
+  | Purpose
+      (** Purpose mismatch at ScriptInfo boundary. *)
   | Other of string
 
 type t = {
@@ -24,6 +31,9 @@ let category_to_string = function
   | Datum -> "Datum"
   | Redeemer -> "Redeemer"
   | Phase1 -> "Phase1"
+  | Schema -> "Schema"
+  | Bounds -> "Bounds"
+  | Purpose -> "Purpose"
   | Other tag -> "Other(" ^ tag ^ ")"
 
 let category_equal a b =
@@ -33,10 +43,24 @@ let category_equal a b =
   | Time, Time
   | Datum, Datum
   | Redeemer, Redeemer
-  | Phase1, Phase1 ->
+  | Phase1, Phase1
+  | Schema, Schema
+  | Bounds, Bounds
+  | Purpose, Purpose ->
       true
   | Other x, Other y -> String.equal x y
-  | (Auth | Value | Time | Datum | Redeemer | Phase1 | Other _), _ -> false
+  | ( Auth
+    | Value
+    | Time
+    | Datum
+    | Redeemer
+    | Phase1
+    | Schema
+    | Bounds
+    | Purpose
+    | Other _ ),
+    _ ->
+      false
 
 let to_string t =
   category_to_string t.category ^ ":" ^ t.code ^ ": " ^ t.message

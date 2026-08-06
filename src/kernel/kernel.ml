@@ -5,6 +5,7 @@ module Rejection = Rejection
 module Value = Value
 module Script_context = Script_context
 module Spending = Spending
+module Purpose_view = Purpose_view
 module Interval = Interval
 module Bounds = Bounds
 module Credential = Credential

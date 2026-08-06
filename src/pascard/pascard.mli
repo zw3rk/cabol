@@ -323,6 +323,17 @@ val minting_policy_c06_ast :
   unit ->
   Ast.program
 
+(** C02-shaped multi-sig threshold using host-folded [Le threshold present].
+    Not ScriptContext signer-list decode. *)
+val multi_sig_threshold_c02_ast :
+  ?name:string ->
+  ?params:string list ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  threshold:int ->
+  present:int ->
+  unit ->
+  Ast.program
+
 (** The [Backend_input.t] that [compile_program] feeds to
     [Compile.compile_from_cps]: [Lower.to_cps] then [make_input] stamped
     with [effective_purpose]. Lower failure → [Error msg]. Use to assert

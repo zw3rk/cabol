@@ -984,6 +984,72 @@ let test_require_own_ref_index_bridge _ =
     (Pascard.compile_program p)
 
 (* -------------------------------------------------------------------------- *)
+(* BE-009 observational: Eval_reference on compiled PasCard (Phase B)         *)
+(* -------------------------------------------------------------------------- *)
+
+let eval_validator_of_program (p : Pascard.Ast.program) =
+  let out = Pascard.compile_program p in
+  match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("compile failed before eval: " ^ diags)
+  | Some arts -> Eval_reference.evaluate_validator arts
+
+let test_eval_always_accept_unit _ =
+  let r = eval_validator_of_program (Pascard.always_accept_ast ()) in
+  assert_bool
+    (Printf.sprintf "always_accept eval → unit; got %s"
+       (Eval_reference.string_of_outcome r))
+    (Eval_reference.is_unit_success r)
+
+let test_eval_always_reject_failure _ =
+  let r = eval_validator_of_program (Pascard.always_reject_ast ()) in
+  assert_bool
+    (Printf.sprintf "always_reject eval → Failure; got %s"
+       (Eval_reference.string_of_outcome r))
+    (Eval_reference.is_failure r)
+
+let test_eval_redeemer_peq_accept _ =
+  (* Residual PEq path: inject redeemer_tag=7; Require Eq(Var, Int 7). *)
+  let p = Pascard.require_redeemer_tag_ast ~tag:7 () in
+  let r = eval_validator_of_program p in
+  assert_bool
+    (Printf.sprintf "redeemer PEq accept → unit; got %s"
+       (Eval_reference.string_of_outcome r))
+    (Eval_reference.is_unit_success r)
+
+let test_eval_minting_c06_accept _ =
+  let p = Pascard.minting_policy_c06_ast () in
+  let r = eval_validator_of_program p in
+  assert_bool
+    (Printf.sprintf "minting C06 eval → unit; got %s"
+       (Eval_reference.string_of_outcome r))
+    (Eval_reference.is_unit_success r)
+
+let test_multi_sig_c02_met_compile_eval _ =
+  let p =
+    Pascard.multi_sig_threshold_c02_ast ~threshold:2 ~present:3 ()
+  in
+  assert_artifacts_ok ~label:"msig c02 met compile" (Pascard.compile_program p);
+  let r = eval_validator_of_program p in
+  assert_bool
+    (Printf.sprintf "msig met → unit; got %s"
+       (Eval_reference.string_of_outcome r))
+    (Eval_reference.is_unit_success r)
+
+let test_multi_sig_c02_short_eval_failure _ =
+  let p =
+    Pascard.multi_sig_threshold_c02_ast ~threshold:3 ~present:1 ()
+  in
+  let r = eval_validator_of_program p in
+  assert_bool
+    (Printf.sprintf "msig short → Failure; got %s"
+       (Eval_reference.string_of_outcome r))
+    (Eval_reference.is_failure r)
+
+(* -------------------------------------------------------------------------- *)
 (* Surface let <id> = <int> → Ast.Let                                         *)
 (* -------------------------------------------------------------------------- *)
 
@@ -1374,6 +1440,18 @@ let suite =
          >:: test_vesting_refund_ast_compile;
          "M3: vesting_refund.pascard example parse + compile"
          >:: test_vesting_refund_example_file;
+         "BE-009 eval: always_accept → unit"
+         >:: test_eval_always_accept_unit;
+         "BE-009 eval: always_reject → Failure"
+         >:: test_eval_always_reject_failure;
+         "BE-009 eval: residual PEq redeemer_tag accept"
+         >:: test_eval_redeemer_peq_accept;
+         "BE-009 eval: minting C06 showcase accept"
+         >:: test_eval_minting_c06_accept;
+         "M4: multi-sig C02 host-fold met compile+eval"
+         >:: test_multi_sig_c02_met_compile_eval;
+         "M4: multi-sig C02 host-fold short → Failure"
+         >:: test_multi_sig_c02_short_eval_failure;
        ]
 
 let () = run_test_tt_main suite

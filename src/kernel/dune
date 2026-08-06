@@ -8,6 +8,7 @@
   value
   script_context
   spending
+  purpose_view
   interval
   bounds
   credential

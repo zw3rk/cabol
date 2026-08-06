@@ -7,19 +7,21 @@
     This is {e not} a compiler diagnostic envelope ([Cabol_backend.Diagnostic]);
     it classifies on-chain / policy rejection outcomes.
 
-    Full taxonomy (KERN-009b) may add further fixed variants; [Other] is the
-    escape hatch for this subset. *)
+    KERN-009b fixed variants include [Schema], [Bounds], [Purpose]; [Other]
+    remains the escape hatch. *)
 
-(** Stable rejection category for C01–C03 fixtures.
+(** Stable rejection category for C01–C06 fixtures (ADR-036).
 
     - [Auth] — authorization / required signers / credential checks
     - [Value] — multi-asset / lovelace obligation failures
     - [Time] — validity interval / deadline window failures
     - [Datum] — malformed or unexpected datum
     - [Redeemer] — malformed or unexpected redeemer
-    - [Phase1] — phase-1 style structural / context decode failures
-      (malformed ScriptContext, purpose mismatch at the ledger boundary)
-    - [Other] — extension / provisional codes not yet promoted to a fixed variant *)
+    - [Phase1] — phase-1 structural / context decode failures
+    - [Schema] — schema / lock identity failures
+    - [Bounds] — static/param bound violations
+    - [Purpose] — ScriptInfo purpose mismatch
+    - [Other] — provisional codes not yet promoted *)
 type category =
   | Auth
   | Value
@@ -27,6 +29,9 @@ type category =
   | Datum
   | Redeemer
   | Phase1
+  | Schema
+  | Bounds
+  | Purpose
   | Other of string
 
 (** A typed rejection: category + machine code + human message. *)

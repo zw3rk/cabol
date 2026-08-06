@@ -38,6 +38,9 @@ module Value : module type of Value
     pending later extract from CPS. Purpose-typed spending view is [Spending]. *)
 module Script_context : module type of Script_context
 
+(** KERN-002b: purpose-local host views (Spending full; others stub). *)
+module Purpose_view : module type of Purpose_view
+
 (** KERN-002a: spending-purpose view (own out-ref + optional datum hash).
 
     Purpose-gated via [Spending.of_purpose]; no Plutus Data decode yet.

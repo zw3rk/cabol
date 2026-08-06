@@ -129,6 +129,9 @@ let test_rejection_categories_to_string _ctxt =
       (R.Datum, "Datum");
       (R.Redeemer, "Redeemer");
       (R.Phase1, "Phase1");
+      (R.Schema, "Schema");
+      (R.Bounds, "Bounds");
+      (R.Purpose, "Purpose");
       (R.Other "StateTransition", "Other(StateTransition)");
     ]
   in
@@ -946,6 +949,33 @@ let test_schema_field_order_as_given _ctxt =
           (Sch.content_fingerprint ordered)
           (Sch.content_fingerprint other_name)))
 
+let test_rejection_kern009b_categories _ctxt =
+  let schema = R.make R.Schema ~code:"SCHEMA_LOCK" ~message:"lock mismatch" in
+  let bounds = R.make R.Bounds ~code:"BOUND" ~message:"len" in
+  let purpose = R.make R.Purpose ~code:"PURPOSE" ~message:"not spending" in
+  assert_equal ~printer:(fun s -> s) "Schema" (R.category_to_string R.Schema);
+  assert_equal ~printer:(fun s -> s) "Bounds" (R.category_to_string R.Bounds);
+  assert_equal ~printer:(fun s -> s) "Purpose" (R.category_to_string R.Purpose);
+  assert_bool "schema ≠ bounds"
+    (not (R.category_equal schema.category bounds.category));
+  assert_bool "purpose printable"
+    (String.equal (R.to_string purpose) "Purpose:PURPOSE: not spending")
+
+let test_purpose_view_minting_stub _ctxt =
+  match Kernel.Purpose_view.of_purpose SC.Minting with
+  | Error e -> assert_failure ("minting view: " ^ R.to_string e)
+  | Ok v ->
+      assert_bool "minting stub" (Kernel.Purpose_view.is_stub v);
+      assert_bool "purpose Minting"
+        (SC.purpose_equal (Kernel.Purpose_view.purpose_of v) SC.Minting)
+
+let test_purpose_view_spending _ctxt =
+  match Kernel.Purpose_view.of_purpose SC.Spending with
+  | Error e -> assert_failure ("spending view: " ^ R.to_string e)
+  | Ok (Kernel.Purpose_view.Spending sp) ->
+      assert_bool "spending stub from of_purpose" sp.is_stub
+  | Ok _ -> assert_failure "expected Spending arm"
+
 (* -------------------------------------------------------------------------- *)
 (* Suite                                                                      *)
 (* -------------------------------------------------------------------------- *)
@@ -1002,6 +1032,11 @@ let suite =
          >:: test_credential_payment_script_vs_pubkey;
          "schema fingerprint stable" >:: test_schema_fingerprint_stable;
          "schema field order as-given" >:: test_schema_field_order_as_given;
+         "rejection KERN-009b Schema/Bounds/Purpose"
+         >:: test_rejection_kern009b_categories;
+         "purpose_view minting stub" >:: test_purpose_view_minting_stub;
+         "purpose_view spending via of_purpose"
+         >:: test_purpose_view_spending;
        ]
 
 let () = run_test_tt_main suite

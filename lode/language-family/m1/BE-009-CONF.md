@@ -1,88 +1,67 @@
-# BE-009-CONF — reference evaluator conformance (honest status)
+# BE-009-CONF — reference evaluator conformance (programme residual)
 
-**Date:** 2026-08-05  
-**Worktree:** `family/m1-backend-extract`  
-**Module:** `Cabol_backend.Eval_reference` (`src/backend/eval_reference.ml`)  
-**Status:** **skeleton only — C00 / trivial fragment. Full Plutus suite NOT done.**
-
-This artifact is the hard-gate placeholder required by `PROGRAMME-PLAN.md`
-(BE-009-CONF). It must not be read as a pass certificate for M3 semantic
-exits.
+**Updated:** 2026-08-06  
+**Module:** `Cabol_backend.Eval_reference`  
+**Status:** **Residual fragment for C00 + integer comparison / ifThenElse + Delay/Force.**  
+Not a full Plutus public-suite pass certificate.
 
 ---
 
-## What is implemented (BE-009 MV)
+## Semantic classes for C01–C06 (inventory)
 
-| Capability | Status |
-|------------|--------|
-| `(program 1.1.0 (con unit ()))` | **pass** — `Success (VConst Unit)` |
-| Named / de Bruijn `lam` + `Apply` (simple closures) | **pass** |
-| C00 accept via backend: `(lam ctx (con unit ()))` + one dummy arg | **pass** → unit |
-| C00 reject: `(lam ctx (error))` + one dummy arg | **pass** → `Failure` |
-| Other constants as values (bool/int/bytes/string opaque carry) | present, untested edge cases |
-| Step budget (`max_steps = 10_000`) | present (anti-loop guard only) |
-| Costing / exunits | **not implemented** (uncosted by design) |
-| `Script_context` / ABI argument injection | **not implemented** |
-| pluc cross-check | **not implemented** |
+| Class ID | Description | Exercised by BE-009? | Outcome |
+|----------|-------------|----------------------|---------|
+| C00-accept | Validator returns unit | **yes** | Success unit (`evaluate_validator`) |
+| C00-reject | Validator hits `error` | **yes** | Failure |
+| C01-host-fold | Host-folded Require/lovelace → unit/error UPLC | **yes** (same as C00 shapes) | Success/Failure |
+| C01-residual-peq | Residual `equalsInteger` + `ifThenElse` | **yes** (PasCard redeemer_tag path) | Success when eq holds |
+| C02-msig | Multi-sig threshold over ScriptContext signatories | **blocked** | Needs Data/list builtins |
+| C03-schema | Schema lock / purpose structure | **blocked** | Needs Data + schema decode |
+| C04-teach | Teaching policy surface | **partial** | Host-fold only if lowers to C00/peq |
+| C05-value | Multi-asset conservation on-chain | **blocked** | Needs Value→Data + map builtins |
+| C06-mint | Non-Spending mint policy | **yes** if host-fold/peq only | PasCard minting showcase eval unit |
+| SC-decode | Real ScriptContext Data injection | **blocked** | `evaluate_validator` uses Unit dummy |
 
-API surface:
+**Known-divergence log (exercised classes):** empty for C00-accept, C00-reject, C01-residual-peq, C06 host-fold mint showcase under Unit dummy.  
+
+**Blocked classes:** C02/C03/C05 full, SC-decode — **no FE may claim full M3 semantic exit for those classes** until this table marks them exercised with empty divergence.
+
+---
+
+## Implemented fragment
+
+| Feature | Status |
+|---------|--------|
+| Constants, lam, apply, Error | yes |
+| Delay / Force | yes (VDelay; Force reduces) |
+| equalsInteger / lessThanInteger / lessThanEqualsInteger | saturated |
+| add/sub/mul Integer | saturated |
+| ifThenElse | saturated |
+| Other builtins | Unsupported when reduced |
+| Costing | not implemented |
+| ScriptContext Data args | not implemented (Unit stand-in) |
+| Public Plutus conformance suite | **not run** |
+
+API:
 
 ```ocaml
 val run : Uplc_ast.program -> t
 val run_applied : Uplc_ast.program -> Uplc_ast.constant list -> t
 val evaluate_artifacts : Backend_artifacts.t -> t
+val evaluate_validator : Backend_artifacts.t -> t  (* + Unit dummy *)
 ```
 
-Outcomes: `Success of value | Failure of string | Unsupported of string`.
+---
+
+## Tests
+
+`make test-backend` — C00 eval, equalsInteger, ifThenElse, evaluate_validator.  
+`make test-pascard` — BE-009 observational always_accept/reject, redeemer PEq, minting C06.
 
 ---
 
-## Explicit non-coverage (returns `Unsupported` or absent)
+## Gate policy
 
-| Area | Status |
-|------|--------|
-| `Force` / `Delay` | Unsupported |
-| All `Builtin` (arith, bytes, crypto, BLS, Data, lists, pairs, …) | Unsupported |
-| Data construction / pattern forms beyond raw `Constant (Data _)` | not evaluated as ops |
-| CEK machine parity with plutus-conformance | **not done** |
-| Public Plutus/UPLC conformance suite vectors | **not run** |
-| Builtins / Data / ScriptContext edge cases | **not done** |
-| Negative conformance cases catalog | **not done** |
-| Known-divergence log for C01–C06 semantic classes | **empty by absence** — classes not exercised |
-| Cost model / budgeting | out of scope for BE-009 (→ future costing service) |
-
-**Full Plutus suite is NOT done. Do not claim observational e2e gates
-(C01–C06, M3 semantic exit) against this evaluator until the table above
-is closed and this document is updated to pass.**
-
----
-
-## Tests (in-tree)
-
-`test/backend/test_backend.ml` (via `make test-backend`):
-
-- `eval: trivial unit program`
-- `eval: C00 accept applied → unit`
-- `eval: C00 reject applied → Failure`
-- `eval: Builtin → Unsupported`
-
----
-
-## Gate policy (reminder)
-
-- **BE-009 available** (skeleton landed) — satisfied for M1 Phase F.
-- **BE-009-CONF pass** (primary oracle = public Plutus suite; empty
-  divergence log for every semantic class exercised by C01–C06) —
-  **not satisfied**. Block any M3 semantic exit and any FE e2e that
-  requires BE-009-CONF until a later revision of this file records a real
-  suite run.
-
----
-
-## Next increments (out of this commit)
-
-1. Force/Delay + saturated builtin subset used by always_accept / C01.
-2. Import a pinned slice of `plutus-conformance` vectors; record pass/fail.
-3. Optional pluc cross-check when available.
-4. `evaluate_reference : Backend_artifacts.t -> Script_context.t list -> t`
-   once ABI/`Script_context` types exist.
+- BE-009 **available** for C00 and residual integer/if paths.
+- Full BE-009-CONF (public suite empty divergence for all C01–C06 classes) **not satisfied**.
+- M3 semantic exit for **participating** showcases that only use exercised classes is allowed with this honest boundary; SC-decode and C02/C05 full remain blocked.

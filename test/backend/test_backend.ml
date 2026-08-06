@@ -327,17 +327,69 @@ let test_eval_c00_reject_applied _ =
             (Printf.sprintf "C00 reject applied → Failure; got %s"
                (Eval_reference.string_of_outcome other)))
 
-let test_eval_builtin_unsupported _ =
+let test_eval_builtin_unsaturated_unsupported_family _ =
+  (* Bare unsupported-family builtin is a value until applied. *)
   let prog =
     mk_program
-      (Cabol_uplc.Uplc_ast.Builtin Cabol_uplc.Uplc_ast.AddInteger)
+      (Cabol_uplc.Uplc_ast.Builtin Cabol_uplc.Uplc_ast.Sha2_256)
   in
   match Eval_reference.run prog with
-  | Eval_reference.Unsupported _ -> ()
+  | Eval_reference.Success _ -> ()
   | other ->
       assert_failure
-        (Printf.sprintf "expected Unsupported for builtin; got %s"
+        (Printf.sprintf "expected Success for bare builtin value; got %s"
            (Eval_reference.string_of_outcome other))
+
+let test_eval_equals_integer_saturated _ =
+  let open Cabol_uplc.Uplc_ast in
+  let term =
+    Apply
+      ( Apply (Builtin EqualsInteger, Constant (Integer (Z.of_int 3))),
+        Constant (Integer (Z.of_int 3)) )
+  in
+  match Eval_reference.run (mk_program term) with
+  | Eval_reference.Success (Eval_reference.VConst (Bool true)) -> ()
+  | other ->
+      assert_failure
+        (Printf.sprintf "equalsInteger 3 3 → true; got %s"
+           (Eval_reference.string_of_outcome other))
+
+let test_eval_if_then_else _ =
+  let open Cabol_uplc.Uplc_ast in
+  let term =
+    Apply
+      ( Apply
+          ( Apply (Builtin IfThenElse, Constant (Bool true)),
+            Constant Unit ),
+        Constant (Bool false) )
+  in
+  match Eval_reference.run (mk_program term) with
+  | Eval_reference.Success (Eval_reference.VConst Unit) -> ()
+  | other ->
+      assert_failure
+        (Printf.sprintf "ifThenElse true unit false → unit; got %s"
+           (Eval_reference.string_of_outcome other))
+
+let test_eval_validator_entry_c00_accept _ =
+  let config = default_config () in
+  let input = make_input c00_accept_program in
+  let out = Compile.compile_from_cps config input in
+  match out.artifacts with
+  | None -> assert_failure "compile C00 accept"
+  | Some arts ->
+      assert_bool "evaluate_validator C00 accept"
+        (Eval_reference.is_unit_success
+           (Eval_reference.evaluate_validator arts))
+
+let test_eval_validator_entry_c00_reject _ =
+  let config = default_config () in
+  let input = make_input c00_reject_program in
+  let out = Compile.compile_from_cps config input in
+  match out.artifacts with
+  | None -> assert_failure "compile C00 reject"
+  | Some arts ->
+      assert_bool "evaluate_validator C00 reject"
+        (Eval_reference.is_failure (Eval_reference.evaluate_validator arts))
 
 (* -------------------------------------------------------------------------- *)
 (* Suite                                                                      *)
@@ -364,7 +416,14 @@ let suite =
          "eval: trivial unit program" >:: test_eval_trivial_unit_program;
          "eval: C00 accept applied → unit" >:: test_eval_c00_accept_applied;
          "eval: C00 reject applied → Failure" >:: test_eval_c00_reject_applied;
-         "eval: Builtin → Unsupported" >:: test_eval_builtin_unsupported;
+         "eval: bare unsupported-family builtin is value"
+         >:: test_eval_builtin_unsaturated_unsupported_family;
+         "eval: saturated equalsInteger" >:: test_eval_equals_integer_saturated;
+         "eval: saturated ifThenElse" >:: test_eval_if_then_else;
+         "eval: evaluate_validator C00 accept"
+         >:: test_eval_validator_entry_c00_accept;
+         "eval: evaluate_validator C00 reject"
+         >:: test_eval_validator_entry_c00_reject;
        ]
 
 let () = run_test_tt_main suite

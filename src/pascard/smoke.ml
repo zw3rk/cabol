@@ -466,6 +466,29 @@ let minting_policy_c06_ast ?(name = "PasCard-minting-c06")
   in
   { name; params; body; purpose; spending_view = None; redeemer = Some Ast.Unit }
 
+(** C02-shaped multi-sig threshold (host-fold constants).
+
+    Models “need [threshold] of [present] signers” as
+    [Require (Ge (Int present, Int threshold), …)] host-folded at lower —
+    not ScriptContext signatory list decode (blocked on SC-decode). Compiles
+    and BE-009-evals when present ≥ threshold. *)
+let multi_sig_threshold_c02_ast ?(name = "PasCard-msig-c02")
+    ?(params = [ "ctx" ]) ?(purpose = None) ~(threshold : int)
+    ~(present : int) () : Ast.program =
+  {
+    name;
+    params;
+    body =
+      Ast.Seq
+        ( Ast.Require
+            ( Ast.Le (Ast.Int threshold, Ast.Int present),
+              "multi-sig threshold not met" ),
+          Ast.Accept );
+    purpose;
+    spending_view = None;
+    redeemer = None;
+  }
+
 (** The [Backend_input.t] that [compile_program] feeds to
     [Compile.compile_from_cps]: lower via [Lower.to_cps], then [make_input]
     stamped with [effective_purpose]. Exposed so tests can assert the
