@@ -929,6 +929,273 @@ let test_group_sum_residual_missing_key _ =
            (Eval_reference.string_of_outcome ev))
         (Eval_reference.is_failure ev))
 
+(** {1 M4 — bounded host join + residual sum over joined amounts (KARD-4)}
+
+    Host inner equi-join of two tables → bounded joined rows → per-match int
+    amounts → **same** residual [bulk_sum_residual_program] builder
+    (multi-step [PAdd] + [PLte] under [TIf]). Distinct from host-fold +
+    [compile_decision]: the CPS here is multi-step residual over the joined
+    amounts. Observed under BE-009 [Eval_reference]. Bounded by
+    [max_join_cardinality]; not on-chain join fusion. *)
+
+(** Join residual accept: left [(k1,1),(k2,2)] joins right [(k1,3),(k1,1)]
+    on key → two matches on k1; per-match amounts (1+3=4, 1+1=2) sum to 6 ≥
+    threshold 6 → unit under BE-009. Residual CPS must contain [PAdd]
+    (multi-match join) and [PLte]. *)
+let test_join_sum_residual_accept _ =
+  let left =
+    AC.empty
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"k1" ~lovelace:1)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"k2" ~lovelace:2)
+  in
+  let right =
+    AC.empty
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"k1" ~lovelace:3)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"k1" ~lovelace:1)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"k3" ~lovelace:9)
+  in
+  let joined =
+    AC.join_on ~key_of_left:(fun r -> r.key) ~key_of_right:(fun r -> r.key)
+      ~left ~right
+  in
+  (* Host-level: two matches on k1, none on k2/k3. *)
+  assert_equal ~printer:string_of_int 2 (List.length joined);
+  List.iter
+    (fun (jr : AC.joined_row) -> assert_equal ~printer:(fun s -> s) "k1" jr.join_key)
+    joined;
+  let amounts = AC.join_amounts joined in
+  (* per-match left+right: 1+3=4, 1+1=2 *)
+  assert_equal
+    ~printer:(fun xs -> "[" ^ String.concat ";" (List.map string_of_int xs) ^ "]")
+    [ 4; 2 ] amounts;
+  assert_bool "joined amounts sum to 6" (List.fold_left ( + ) 0 amounts >= 6);
+  let prog =
+    AC.join_sum_residual_program ~name:"Karda-join-ok" ~amounts ~threshold:6
+      ~reject_message:"join sum below threshold"
+  in
+  assert_bool "join residual contains PAdd (multi-match)"
+    (cps_has_primop Cps_ast.PAdd prog.body);
+  assert_bool "join residual contains PLte"
+    (cps_has_primop Cps_ast.PLte prog.body);
+  let out =
+    AC.compile_join_sum_residual ~name:"Karda-join-ok" ~amounts ~threshold:6
+      ~reject_message:"join sum below threshold" ()
+  in
+  assert_artifacts ~label:"join sum residual ok" out;
+  assert_bool "join sum residual ok: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "join sum residual ok unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
+
+(** Join residual reject: same join (sum 6) vs higher threshold 7 → residual
+    Failure under BE-009. Still multi-step residual (2 matches → [PAdd]),
+    not scalar [compile_decision]. *)
+let test_join_sum_residual_reject _ =
+  let left =
+    AC.empty |> fun t -> AC.add t (AC.row_of_lovelace ~key:"k1" ~lovelace:1)
+  in
+  let right =
+    AC.empty
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"k1" ~lovelace:3)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"k1" ~lovelace:1)
+  in
+  let amounts =
+    AC.join_amounts_on ~key_of_left:(fun r -> r.key)
+      ~key_of_right:(fun r -> r.key) ~left ~right
+  in
+  (* two matches on k1: 1+3=4, 1+1=2 → sum 6, below threshold 7. *)
+  assert_equal ~printer:string_of_int 2 (List.length amounts);
+  assert_bool "joined sum 6 below threshold 7"
+    (List.fold_left ( + ) 0 amounts < 7);
+  let prog =
+    AC.join_sum_residual_program ~name:"Karda-join-miss" ~amounts ~threshold:7
+      ~reject_message:"join sum below threshold"
+  in
+  assert_bool "join reject residual still has PAdd (multi-match)"
+    (cps_has_primop Cps_ast.PAdd prog.body);
+  let out =
+    AC.compile_join_sum_residual ~name:"Karda-join-miss" ~amounts ~threshold:7
+      ~reject_message:"join sum below threshold" ()
+  in
+  assert_artifacts ~label:"join sum residual miss" out;
+  assert_bool "join sum residual miss: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "join sum residual miss Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** Short join (no matches): [join_on] with disjoint keys → empty joined list,
+    which compiles to a residual that compares 0 ≥ threshold and rejects.
+    Documents the host-prep contract (empty join → empty amount list). *)
+let test_join_sum_residual_short _ =
+  let left =
+    AC.empty |> fun t -> AC.add t (AC.row_of_lovelace ~key:"x" ~lovelace:5)
+  in
+  let right =
+    AC.empty |> fun t -> AC.add t (AC.row_of_lovelace ~key:"y" ~lovelace:5)
+  in
+  let amounts =
+    AC.join_amounts_on ~key_of_left:(fun r -> r.key)
+      ~key_of_right:(fun r -> r.key) ~left ~right
+  in
+  assert_equal ~printer:string_of_int 0 (List.length amounts);
+  let prog =
+    AC.join_sum_residual_program ~name:"Karda-join-empty" ~amounts ~threshold:1
+      ~reject_message:"no join matches"
+  in
+  assert_bool "empty join residual has no PAdd"
+    (not (cps_has_primop Cps_ast.PAdd prog.body));
+  assert_bool "empty join residual still has PLte"
+    (cps_has_primop Cps_ast.PLte prog.body);
+  let out =
+    AC.compile_join_sum_residual ~name:"Karda-join-empty" ~amounts ~threshold:1
+      ~reject_message:"no join matches" ()
+  in
+  assert_artifacts ~label:"join sum short" out;
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "join short Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** {1 M4 — dense matrix row-sum residual (KARD-5 seed, N/M ≤ 4)}
+
+    Fixed small dense matrix of ints: host prep computes per-row sums (or one
+    selected row's cells) as a bounded [int list] of length ≤ 4, then feeds
+    the **same** residual [bulk_sum_residual_program] builder (multi-step
+    [PAdd] + [PLte] under [TIf]). Distinct from host-fold + [compile_decision]:
+    the CPS here is multi-step residual over the matrix-derived amounts.
+    Observed under BE-009 [Eval_reference]. Seed: fixed dims, not full
+    higher-rank ArrayCore matrix kernels. *)
+
+(** Matrix row-sum residual accept: 2×2 matrix [[1;2];[3;4]] row-sums [3;7]
+    sum to 10 ≥ threshold 10 → unit under BE-009. Residual CPS must contain
+    [PAdd] (two row-sums) and [PLte]. *)
+let test_matrix_row_sum_residual_accept _ =
+  let m : AC.matrix = [ [ 1; 2 ]; [ 3; 4 ] ] in
+  let amounts = AC.matrix_row_sums m in
+  (* row-sums: [3;7], total 10 *)
+  assert_equal
+    ~printer:(fun xs -> "[" ^ String.concat ";" (List.map string_of_int xs) ^ "]")
+    [ 3; 7 ] amounts;
+  assert_bool "row-sums total reaches 10"
+    (List.fold_left ( + ) 0 amounts >= 10);
+  let prog =
+    AC.matrix_row_sum_residual_program ~name:"Karda-matrix-ok" ~amounts
+      ~threshold:10 ~reject_message:"matrix row-sum below threshold"
+  in
+  assert_bool "matrix residual contains PAdd (multi row-sum)"
+    (cps_has_primop Cps_ast.PAdd prog.body);
+  assert_bool "matrix residual contains PLte"
+    (cps_has_primop Cps_ast.PLte prog.body);
+  let out =
+    AC.compile_matrix_row_sum_residual ~name:"Karda-matrix-ok" ~amounts
+      ~threshold:10 ~reject_message:"matrix row-sum below threshold" ()
+  in
+  assert_artifacts ~label:"matrix row-sum residual ok" out;
+  assert_bool "matrix row-sum residual ok: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "matrix row-sum residual ok unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
+
+(** Matrix row-sum residual reject: same matrix row-sums [3;7] (sum 10) vs
+    higher threshold 11 → residual Failure under BE-009. Still multi-step
+    residual (two row-sums → [PAdd]), not scalar [compile_decision]. *)
+let test_matrix_row_sum_residual_reject _ =
+  let m : AC.matrix = [ [ 1; 2 ]; [ 3; 4 ] ] in
+  let amounts = AC.matrix_row_sums m in
+  assert_bool "row-sums total 10 below threshold 11"
+    (List.fold_left ( + ) 0 amounts < 11);
+  let prog =
+    AC.matrix_row_sum_residual_program ~name:"Karda-matrix-miss" ~amounts
+      ~threshold:11 ~reject_message:"matrix row-sum below threshold"
+  in
+  assert_bool "matrix reject residual still has PAdd (multi row-sum)"
+    (cps_has_primop Cps_ast.PAdd prog.body);
+  let out =
+    AC.compile_matrix_row_sum_residual ~name:"Karda-matrix-miss" ~amounts
+      ~threshold:11 ~reject_message:"matrix row-sum below threshold" ()
+  in
+  assert_artifacts ~label:"matrix row-sum residual miss" out;
+  assert_bool "matrix row-sum residual miss: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "matrix row-sum residual miss Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** Matrix row-cells path: one selected 3×3 row's cells feed the residual.
+    Row index 1 of [[1;1;1];[2;2;2];[3;3;3]] → cells [2;2;2], sum 6 ≥ 6 →
+    unit under BE-009. Distinct matrix residual entry point
+    ([matrix_row_cells], not [matrix_row_sums]). *)
+let test_matrix_row_cells_residual _ =
+  let m : AC.matrix = [ [ 1; 1; 1 ]; [ 2; 2; 2 ]; [ 3; 3; 3 ] ] in
+  let amounts = AC.matrix_row_cells ~row:1 m in
+  assert_equal
+    ~printer:(fun xs -> "[" ^ String.concat ";" (List.map string_of_int xs) ^ "]")
+    [ 2; 2; 2 ] amounts;
+  let prog =
+    AC.matrix_row_sum_residual_program ~name:"Karda-matrix-row1" ~amounts
+      ~threshold:6 ~reject_message:"row 1 cells below threshold"
+  in
+  assert_bool "row-cells residual has PAdd (3 cells)"
+    (cps_has_primop Cps_ast.PAdd prog.body);
+  let out =
+    AC.compile_matrix_row_sum_residual ~name:"Karda-matrix-row1" ~amounts
+      ~threshold:6 ~reject_message:"row 1 cells below threshold" ()
+  in
+  assert_artifacts ~label:"matrix row-cells residual ok" out;
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "matrix row-cells residual ok unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
+
+(** N/M ≤ 4 enforcement: a 5-row matrix is rejected by [matrix_row_sums]
+    with [Invalid_argument]. Documents the seed bound. *)
+let test_matrix_bound_enforced _ =
+  let raises_invalid_arg f =
+    try
+      ignore (f ());
+      false
+    with Invalid_argument _ -> true
+  in
+  let too_many_rows : AC.matrix =
+    [ [ 1 ]; [ 1 ]; [ 1 ]; [ 1 ]; [ 1 ] (* 5 rows > 4 *) ]
+  in
+  assert_bool "5-row matrix raises Invalid_argument"
+    (raises_invalid_arg (fun () -> AC.matrix_row_sums too_many_rows));
+  let too_many_cols : AC.matrix = [ [ 1; 2; 3; 4; 5 ] (* 5 cols > 4 *) ] in
+  assert_bool "5-col matrix raises Invalid_argument"
+    (raises_invalid_arg (fun () -> AC.matrix_row_sums too_many_cols))
+
 (** {1 KARD-0 pretty / surface seed} *)
 
 let test_array_pretty_table _ =
@@ -1077,6 +1344,15 @@ let suite =
          "group sum residual reject" >:: test_group_sum_residual_reject;
          "group sum residual missing key"
            >:: test_group_sum_residual_missing_key;
+         "join sum residual accept" >:: test_join_sum_residual_accept;
+         "join sum residual reject" >:: test_join_sum_residual_reject;
+         "join sum residual short join" >:: test_join_sum_residual_short;
+         "matrix row-sum residual accept"
+           >:: test_matrix_row_sum_residual_accept;
+         "matrix row-sum residual reject"
+           >:: test_matrix_row_sum_residual_reject;
+         "matrix row-cells residual" >:: test_matrix_row_cells_residual;
+         "matrix N/M bound enforced" >:: test_matrix_bound_enforced;
          "array_core pretty table/decision seed" >:: test_array_pretty_table;
          "table pretty surface seed" >:: test_table_pretty_seed;
          "axis key diagnostic clean ok" >:: test_diagnostic_axis_key_ok;

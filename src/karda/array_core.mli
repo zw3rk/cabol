@@ -154,6 +154,104 @@ val compile_group_sum_residual :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** {1 KARD-4 — bounded host join + residual sum over joined amounts}
+
+    Host inner equi-join of two tables → bounded joined rows → per-match int
+    amounts → **same** residual [bulk_sum_residual_program] builder
+    (multi-step [PAdd] + [PLte] under [TIf]). Not host-fold +
+    [compile_decision] alone, and not on-chain join fusion. Bounded; full
+    on-chain join UPLC / unbounded join cardinality remain open. *)
+
+(** One joined row from an inner equi-join: the matched key + both sides. *)
+type joined_row = {
+  join_key : string;
+  left : row;
+  right : row;
+}
+
+type joined = joined_row list
+
+val max_join_cardinality : int
+
+(** Inner equi-join of [left] and [right] on key extractors. Bounded by
+    [max_join_cardinality] (raises [invalid_arg] over bound). Left-major,
+    intra-right order preserved. *)
+val join_on :
+  key_of_left:(row -> string) ->
+  key_of_right:(row -> string) ->
+  left:t ->
+  right:t ->
+  joined
+
+(** Per-match contribution rule: joined row → left lovelace + right lovelace. *)
+val join_amounts : joined -> int list
+
+(** [join_on] then [join_amounts] in one step. *)
+val join_amounts_on :
+  key_of_left:(row -> string) ->
+  key_of_right:(row -> string) ->
+  left:t ->
+  right:t ->
+  int list
+
+val join_sum_residual_program :
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  Cabol_cps.Cps_ast.program
+
+val compile_join_sum_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** {1 KARD-5 — dense matrix row-sum residual (seed, N/M ≤ 4)}
+
+    A fixed small dense matrix of ints: host prep computes per-row sums (or
+    one selected row's cells) as a bounded [int list] of length ≤ 4, then
+    feeds the **same** residual [bulk_sum_residual_program] builder
+    (multi-step [PAdd] + [PLte] under [TIf]). Not host-fold +
+    [compile_decision] alone, and not full higher-rank ArrayCore matrix
+    kernels. Seed: fixed dims only. *)
+
+(** Dense matrix of ints: rows × cols. Fixed dims (N rows, M cols), N, M ≤
+    [max_matrix_dim]. *)
+type matrix = int list list
+
+val max_matrix_dim : int
+
+(** Validate a dense matrix: rectangular, non-empty, N/M ≤ [max_matrix_dim].
+    Raises [invalid_arg] otherwise. *)
+val validate_matrix : context:string -> matrix -> unit
+
+(** Per-row sums: each row → sum of its cells. Length N. Validates first. *)
+val matrix_row_sums : matrix -> int list
+
+(** Cells of one selected row (0-indexed). Length M. Validates first and
+    bounds-checks the index. *)
+val matrix_row_cells : row:int -> matrix -> int list
+
+val matrix_row_sum_residual_program :
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  Cabol_cps.Cps_ast.program
+
+val compile_matrix_row_sum_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** {1 Pretty / surface seed (KARD-0)} *)
 
 val string_of_row : row -> string
