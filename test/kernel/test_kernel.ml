@@ -976,6 +976,38 @@ let test_purpose_view_spending _ctxt =
       assert_bool "spending stub from of_purpose" sp.is_stub
   | Ok _ -> assert_failure "expected Spending arm"
 
+let test_sc_fixture_roundtrip_spending _ctxt =
+  let fx = Kernel.Sc_fixture.c01_accept_fixture () in
+  let d = Kernel.Sc_fixture.to_script_context_data fx in
+  match Kernel.Sc_fixture.of_script_context_data d with
+  | Error e -> assert_failure ("decode: " ^ e)
+  | Ok (Kernel.Sc_fixture.Spending s) ->
+      assert_equal ~printer:string_of_int 0 s.out_index;
+      assert_equal ~printer:string_of_int 0 s.redeemer_int;
+      assert_equal ~printer:(fun x -> x) "c01tx" s.tx_id
+  | Ok _ -> assert_failure "expected Spending"
+
+let test_sc_fixture_materialize_view _ctxt =
+  let fx = Kernel.Sc_fixture.c01_accept_fixture () in
+  (match fx with
+  | Kernel.Sc_fixture.Spending s ->
+      let v = Kernel.Sc_fixture.to_spending_view s in
+      assert_bool "filled view not stub" (not v.is_stub);
+      assert_equal ~printer:string_of_int 0 v.own_ref.index
+  | _ -> assert_failure "expected Spending");
+  match Kernel.Sc_fixture.to_purpose_view fx with
+  | Error e -> assert_failure (R.to_string e)
+  | Ok pv ->
+      assert_bool "purpose Spending"
+        (SC.purpose_equal (Kernel.Purpose_view.purpose_of pv) SC.Spending)
+
+let test_sc_fixture_flat_params _ctxt =
+  let ps =
+    Kernel.Sc_fixture.flat_int_params (Kernel.Sc_fixture.c01_accept_fixture ())
+  in
+  assert_equal ~printer:string_of_int 0 (List.assoc "redeemer_tag" ps);
+  assert_equal ~printer:string_of_int 10 (List.assoc "lovelace_have" ps)
+
 (* -------------------------------------------------------------------------- *)
 (* Suite                                                                      *)
 (* -------------------------------------------------------------------------- *)
@@ -1037,6 +1069,11 @@ let suite =
          "purpose_view minting stub" >:: test_purpose_view_minting_stub;
          "purpose_view spending via of_purpose"
          >:: test_purpose_view_spending;
+         "sc_fixture Data roundtrip spending"
+         >:: test_sc_fixture_roundtrip_spending;
+         "sc_fixture materialize spending view"
+         >:: test_sc_fixture_materialize_view;
+         "sc_fixture flat int params" >:: test_sc_fixture_flat_params;
        ]
 
 let () = run_test_tt_main suite

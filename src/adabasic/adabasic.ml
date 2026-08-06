@@ -2,4 +2,5 @@
 
 module Basic_ir = Basic_ir
 module Basic_types = Basic_types
+module Surface = Surface
 include Smoke

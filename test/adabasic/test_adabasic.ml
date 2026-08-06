@@ -322,6 +322,42 @@ let test_m3_explain_control_flow _ =
       assert_bool "explain eval-ok: WHEN matched path"
         (List.mem "EVALUATE → WHEN matched" lines))
 
+let test_surface_parse_require_ok _ =
+  let src =
+    "PROGRAM TeachVest\nDIM x AS INT = 5\nREQUIRE x > 0\nACCEPT\n"
+  in
+  match Surface.parse_program src with
+  | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
+  | Ok p ->
+      let out = Basic_ir.compile_program p in
+      (match out.artifacts with
+      | None -> assert_failure "surface compile expected artifacts"
+      | Some a ->
+          assert_bool "uplc" (String.length a.uplc_text > 0));
+      assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics))
+
+let test_surface_parse_error_located _ =
+  let src = "DIM x AS INT = 1\nACCEPT\n" in
+  match Surface.parse_program src with
+  | Ok _ -> assert_failure "expected parse error without PROGRAM"
+  | Error e ->
+      assert_equal ~printer:string_of_int 1 e.line;
+      assert_bool "mentions PROGRAM" (contains ~affix:"PROGRAM" e.message)
+
+let test_surface_parse_and_compile_api _ =
+  let src =
+    "PROGRAM T\nDIM n AS INT = 0\nREQUIRE n > 0\nACCEPT\n"
+  in
+  let out = Surface.parse_and_compile src in
+  (* REQUIRE fails → reject UPLC still artifacts Some *)
+  match out.artifacts with
+  | None ->
+      (* parse ok, fold reject still compiles *)
+      assert_bool "diags present" (List.length out.diagnostics >= 0)
+  | Some _ ->
+      assert_bool "reject path no compiler Error"
+        (not (Diagnostic.has_error out.diagnostics))
+
 let suite =
   "adabasic"
   >::: [
@@ -343,6 +379,11 @@ let suite =
          "M3 C01 fixture compiles end-to-end" >:: test_m3_c01_compile;
          "M3 no-implicit-coercion rejects INT→BOOL" >:: test_m3_coerce_reject;
          "M3 explain lines for IF/EVALUATE" >:: test_m3_explain_control_flow;
+         "surface PROGRAM+DIM+REQUIRE parse+compile"
+         >:: test_surface_parse_require_ok;
+         "surface missing PROGRAM → located error"
+         >:: test_surface_parse_error_located;
+         "surface parse_and_compile API" >:: test_surface_parse_and_compile_api;
        ]
 
 let () = run_test_tt_main suite

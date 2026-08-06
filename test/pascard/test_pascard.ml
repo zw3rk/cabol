@@ -1074,6 +1074,36 @@ let test_schema_c03_lock_compile_eval _ =
        (Eval_reference.string_of_outcome r))
     (Eval_reference.is_unit_success r)
 
+(** S-SC: C01 accept/reject via Sc_fixture materialize + residual eval. *)
+let test_sc_fixture_c01_accept_eval _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let p = Pascard.c01_from_sc_fixture fx in
+  let out, ev = Pascard.eval_with_sc_fixture fx p in
+  assert_artifacts_ok ~label:"c01 sc accept compile" out;
+  assert_bool
+    (Printf.sprintf "c01 sc accept eval; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+let test_sc_fixture_c01_reject_redeemer_eval _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture () in
+  let p = Pascard.c01_from_sc_fixture fx in
+  let _out, ev = Pascard.eval_with_sc_fixture fx p in
+  assert_bool
+    (Printf.sprintf "c01 bad redeemer → Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+let test_sc_fixture_data_roundtrip_in_fe _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let d = Cabol_kernel.Sc_fixture.to_script_context_data fx in
+  match Cabol_kernel.Sc_fixture.of_script_context_data d with
+  | Error e -> assert_failure e
+  | Ok fx' ->
+      assert_equal ~printer:string_of_int 0
+        (List.assoc "redeemer_tag"
+           (Cabol_kernel.Sc_fixture.flat_int_params fx'))
+
 (* -------------------------------------------------------------------------- *)
 (* Surface let <id> = <int> → Ast.Let                                         *)
 (* -------------------------------------------------------------------------- *)
@@ -1479,6 +1509,12 @@ let suite =
          >:: test_multi_sig_c02_short_eval_failure;
          "M4: schema+purpose C03 residual compile+eval"
          >:: test_schema_c03_lock_compile_eval;
+         "S-SC: c01_from_sc_fixture accept eval"
+         >:: test_sc_fixture_c01_accept_eval;
+         "S-SC: c01_from_sc_fixture reject redeemer eval"
+         >:: test_sc_fixture_c01_reject_redeemer_eval;
+         "S-SC: fixture Data roundtrip for FE"
+         >:: test_sc_fixture_data_roundtrip_in_fe;
        ]
 
 let () = run_test_tt_main suite

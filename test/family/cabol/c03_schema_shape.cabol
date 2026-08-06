@@ -1,0 +1,23 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. FAMILY-C03-SCHEMA-SHAPE.
+       AUTHOR. "CABOL-FAMILY-FIXTURES".
+       DATE-WRITTEN. "2026-08-06".
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 CONTRACT-DATUM.
+          05 FILLER PIC X(1).
+       01 CONTRACT-REDEEMER.
+          05 FILLER PIC X(1).
+       01 CONTRACT-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      *    FAMILY C03: schema/purpose shape stand-in (always accept).
+      *
+       END CONTRACT FAMILY-C03-SCHEMA-SHAPE.

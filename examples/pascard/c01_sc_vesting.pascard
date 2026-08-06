@@ -1,0 +1,8 @@
+program C01ScVesting
+params ctx
+purpose spending
+redeemer 0
+require-eq redeemer_tag 0
+require-lt 500 1000
+lovelace-leq 5 10
+accept

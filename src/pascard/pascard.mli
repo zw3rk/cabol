@@ -347,3 +347,16 @@ val program_backend_input :
   ?purpose:Cabol_kernel.Script_context.purpose option ->
   Ast.program ->
   (Cabol_backend.Backend_input.t, string) result
+
+(** Inject [Sc_fixture] flat int params + purpose/view/redeemer metadata. *)
+val with_sc_fixture :
+  Cabol_kernel.Sc_fixture.t -> Ast.program -> Ast.program
+
+(** C01 vesting-shaped program bound to fixture scalar names. *)
+val c01_from_sc_fixture : Cabol_kernel.Sc_fixture.t -> Ast.program
+
+(** Compile fixture-injected program and BE-009-eval (Unit dummy entry). *)
+val eval_with_sc_fixture :
+  Cabol_kernel.Sc_fixture.t ->
+  Ast.program ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t

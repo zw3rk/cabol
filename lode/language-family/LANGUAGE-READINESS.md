@@ -1,6 +1,6 @@
 # Language readiness matrix (living)
 
-**Updated:** 2026-08-06  
+**Updated:** 2026-08-06 (ambitious goal drive)  
 **Goal:** [`GOAL-LANGUAGES-AMBITIOUS.md`](./GOAL-LANGUAGES-AMBITIOUS.md)
 
 Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
@@ -9,59 +9,66 @@ Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 
 | Bar | Status | Evidence | Blocker |
 |-----|--------|----------|---------|
-| S-SC ScriptContext fixture Data → host views | **open** | Unit dummy only in `evaluate_validator` | Real Data decode / materialize path |
-| S-BE009 residual growth | **partial** | C00, Force/Delay, equalsInteger, ifThenElse, PLte paths | Public suite; full builtins |
-| S-036 C01 agreement PasCard↔CABOL | **open** | — | Shared vectors + SC fixtures |
-| S-032 Class A family set | **partial** | 7 thematic stand-ins Class A | Dedicated C01–C06 family ports |
+| S-SC ScriptContext fixture Data → host views | **partial→advanced** | `Sc_fixture` encode/decode + materialize; PasCard `c01_from_sc_fixture` accept/reject BE-009 | Full V3 Data CEK; richer TxInfo |
+| S-BE009 residual growth | **partial** | C00, Force/Delay, eq/lt/lte, ifThenElse, SC-fixture residual | Public suite |
+| S-036 C01 agreement PasCard↔CABOL | **partial** | Accept-path agreement log; PasCard reject vector | CABOL reject family port |
+| S-032 Class A family set | **partial→advanced** | Dedicated `test/family/cabol/c00–c06` Class A 7/7 | Deeper policy bodies in CABOL ports |
 | S-COST product labeling | **partial** | m5 uncosted docs | Pinned cost envelopes |
 
 ## PasCard (product) — dossier PASC-*
 
 | WP | Status | Evidence | Blocker |
 |----|--------|----------|---------|
-| PASC-0 syntax/grammar | **partial** | Line surface only, not Menhir full grammar | Full surface + error corpus |
-| PASC-1 types/schemas | **partial** | Host types via kernel; no full records/variants surface | Surface + locks |
-| PASC-2 PasCore scalar control | **partial** | Host AST If/Seq/Require/Let | Full PasCore + interpreter |
-| PASC-3 C01+C06 + SC eval | **partial** | Host vesting/mint + BE-009 on Unit dummy | SC fixtures |
+| PASC-0 syntax/grammar | **partial** | Line surface + more examples; not full Menhir | Full grammar + ≥30 error corpus |
+| PASC-1 types/schemas | **partial** | Kernel Schema + C03 fixture | Surface records/variants |
+| PASC-2 PasCore scalar control | **partial** | Host If/Seq/Require/Let + residual comparisons | Full PasCore interpreter |
+| PASC-3 C01+C06 + SC eval | **partial→advanced** | `Sc_fixture` C01 accept/reject eval; C06 mint; surface `c01_sc_vesting.pascard` | Richer SC fields |
 | PASC-4 bounded collections | **open** | — | |
-| PASC-5 purposes/artifacts | **partial** | Purpose metadata; no full 6-purpose surface | |
+| PASC-5 purposes/artifacts | **partial** | purpose metadata | Six purposes surface |
 | PASC-6 audit preview | **open** | — | |
 
 ## AdaBasic (prototype) — ABAS-*
 
 | WP | Status | Evidence | Blocker |
 |----|--------|----------|---------|
-| ABAS-0 surface grammar | **partial** | Host IR only | Parser/formatter |
-| ABAS-1 typing/explain | **partial** | Basic_types + explain host | Full typing |
-| ABAS-2 vesting UPLC+eval | **partial** | C01-shaped host compile | SC + surface |
+| ABAS-0 surface grammar | **partial→advanced** | `Surface` line parser PROGRAM/DIM/REQUIRE/ACCEPT | IF/SELECT surface, formatter, 30+ errors |
+| ABAS-1 typing/explain | **partial** | Basic_types + explain | Full typing |
+| ABAS-2 vesting UPLC+eval | **partial** | Host C01 + surface compile | SC fixture path for AdaBasic |
 | ABAS-3+ | **open** | — | |
 
 ## CardaLog (prototype) — CLOG-*
 
 | WP | Status | Evidence | Blocker |
 |----|--------|----------|---------|
-| CLOG-0 finite interpreter | **partial** | facts + RelCore host | Full explain tree |
-| CLOG-1 modes/det | **partial** | mode checks in RelCore | Full diagnostics |
-| CLOG-2 RelCore CPS MVP | **partial** | policy compile host decision | Extensional context relations |
+| CLOG-0 finite interpreter | **partial** | RelCore host | Full explain tree surface |
+| CLOG-1 modes/det | **partial** | mode checks | |
+| CLOG-2 RelCore CPS MVP | **partial** | policy compile | Extensional SC relations |
 | CLOG-3+ | **open** | — | |
 
 ## Karda (prototype) — KARD-*
 
 | WP | Status | Evidence | Blocker |
 |----|--------|----------|---------|
-| KARD-0 types/ops host | **partial** | table + array_core | Formatter/surface |
-| KARD-1 Value/keyed | **partial** | Kernel.Value integration | |
-| KARD-2 ArrayCore CPS MVP | **partial** | host decision → accept/reject | Real CPS bulk lower + costs |
-| KARD-3+ / library exit | **open** | S5 note only | Cost measurement |
+| KARD-0 types/ops host | **partial** | table + array_core | Surface/formatter |
+| KARD-1 Value/keyed | **partial** | Kernel.Value | |
+| KARD-2 ArrayCore CPS MVP | **narrowed** | Host decision path; `KARD-2-LIBRARY-EXIT.md` | Costed UPLC bulk kernels |
+| KARD-3+ / library exit | **narrowed** | Library exit documented | |
 
 ## CABOL family
 
 | Bar | Status | Evidence | Blocker |
 |-----|--------|----------|---------|
-| Dedicated C01–C06 fixtures | **open** | Thematic stand-ins only | Write real family ports |
-| Class A on dedicated set | **open** | Stand-in Class A green | |
-| C01 vs PasCard agreement | **open** | — | |
+| Dedicated C01–C06 fixtures | **partial→advanced** | `test/family/cabol/c00–c06_*.cabol` | Real policy bodies (now always-accept stand-ins) |
+| Class A on dedicated set | **done** (for current bodies) | `make test-class-a-family` 7/7 | |
+| C01 vs PasCard agreement | **partial** | Accept path documented in c01-agreement.log | Shared reject vectors |
+
+## Honest incomplete (anti-early-exit)
+
+This matrix is **not** all `done`. Ambitious goal remains **in progress**.
+Do not mark goal complete until PASC-0 full grammar, deeper SC, ABAS/CLOG
+MVP bars, and real CABOL policy bodies (or explicit narrows) land.
 
 ## Session log
 
-- 2026-08-06: Matrix initialized — ambitious goal authored; almost all WPs open/partial.
+- 2026-08-06: Matrix initialized.
+- 2026-08-06: S-SC `Sc_fixture` + PasCard C01 SC eval; dedicated family C00–C06 Class A; AdaBasic `Surface` parser; Karda library-exit narrow doc.

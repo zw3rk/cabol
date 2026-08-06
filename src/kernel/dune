@@ -9,8 +9,9 @@
   script_context
   spending
   purpose_view
+  sc_fixture
   interval
   bounds
   credential
   schema)
- (libraries zarith cabol.common))
+ (libraries zarith cabol.common cabol.uplc))

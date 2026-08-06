@@ -1,0 +1,33 @@
+(** S-SC — ScriptContext-shaped fixtures (encode/decode + host materialize). *)
+
+type spending_t = {
+  tx_id : string;
+  out_index : int;
+  redeemer_int : int;
+  deadline_posix_ms : int;
+  lovelace_have : int;
+  lovelace_need : int;
+}
+
+type minting_t = {
+  currency_symbol : string;
+  redeemer_int : int;
+  lovelace_have : int;
+  lovelace_need : int;
+}
+
+type t =
+  | Spending of spending_t
+  | Minting of minting_t
+
+val to_script_context_data : t -> Cabol_uplc.Uplc_ast.data
+val of_script_context_data : Cabol_uplc.Uplc_ast.data -> (t, string) result
+
+val to_spending_view : spending_t -> Spending.spending_view
+val to_purpose_view : t -> (Purpose_view.t, Rejection.t) result
+val flat_int_params : t -> (string * int) list
+val purpose : t -> Script_context.purpose
+
+val c01_accept_fixture : unit -> t
+val c01_reject_redeemer_fixture : unit -> t
+val c06_mint_accept_fixture : unit -> t

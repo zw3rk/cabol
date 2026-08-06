@@ -554,3 +554,68 @@ let program_backend_input ?purpose (prog : Ast.program) :
   match Lower.to_cps prog with
   | Error msg -> Error msg
   | Ok cps -> Ok (make_input ~purpose:(effective_purpose ?purpose prog) cps)
+
+(** Inject [Sc_fixture.flat_int_params] as nested [Let] bindings (outermost
+    last param first) so residual Require can see fixture scalars. Also
+    attaches spending_view when fixture is Spending. *)
+let with_sc_fixture (fx : Cabol_kernel.Sc_fixture.t) (prog : Ast.program) :
+    Ast.program =
+  let params = Cabol_kernel.Sc_fixture.flat_int_params fx in
+  let body =
+    List.fold_left
+      (fun body (name, n) -> Ast.Let (name, Ast.Int n, body))
+      prog.body params
+  in
+  let purpose = Some (Cabol_kernel.Sc_fixture.purpose fx) in
+  let spending_view =
+    match fx with
+    | Cabol_kernel.Sc_fixture.Spending s ->
+        Some (Cabol_kernel.Sc_fixture.to_spending_view s)
+    | Cabol_kernel.Sc_fixture.Minting _ -> prog.spending_view
+  in
+  let redeemer =
+    match fx with
+    | Cabol_kernel.Sc_fixture.Spending s -> Some (Ast.Int s.redeemer_int)
+    | Cabol_kernel.Sc_fixture.Minting m -> Some (Ast.Int m.redeemer_int)
+  in
+  { prog with body; purpose; spending_view; redeemer }
+
+(** C01 vesting-shaped body using fixture-bound names (no host redeemer
+    inject conflict): requires redeemer_tag=0, deadline_ms>500, lovelace. *)
+let c01_from_sc_fixture (fx : Cabol_kernel.Sc_fixture.t) : Ast.program =
+  let body =
+    Ast.Seq
+      ( Ast.Require
+          (Ast.Eq (Ast.Var "redeemer_tag", Ast.Int 0), "bad redeemer"),
+        Ast.Seq
+          ( Ast.Require
+              (Ast.Lt (Ast.Int 500, Ast.Var "deadline_ms"), "deadline"),
+            Ast.Seq
+              ( Ast.Require
+                  ( Ast.Le (Ast.Var "lovelace_need", Ast.Var "lovelace_have"),
+                    "lovelace" ),
+                Ast.Accept ) ) )
+  in
+  let base : Ast.program =
+    {
+      name = "PasCard-c01-sc";
+      params = [ "ctx" ];
+      body;
+      purpose = None;
+      spending_view = None;
+      redeemer = None;
+    }
+  in
+  with_sc_fixture fx base
+
+(** Compile + BE-009 observational outcome for a fixture-backed program. *)
+let eval_with_sc_fixture (fx : Cabol_kernel.Sc_fixture.t) (prog : Ast.program)
+    : Compile.compile_outcome * Eval_reference.t =
+  let prog = with_sc_fixture fx prog in
+  let out = compile_program prog in
+  let ev =
+    match out.artifacts with
+    | None -> Eval_reference.Failure "compile failed"
+    | Some arts -> Eval_reference.evaluate_validator arts
+  in
+  (out, ev)
