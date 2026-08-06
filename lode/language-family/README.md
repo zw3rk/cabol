@@ -53,3 +53,10 @@ parallel implementation) is preserved under [`dossier/`](./dossier/):
 
 Dossier text is design intent; where it and `PROGRAMME-PLAN.md` differ,
 **the programme plan wins** (post-review refinements).
+
+## Operating goal (durable)
+
+**Five-pane tmux:** Grok controller + four zcode/glm-5.2 TUIs (AdaBasic, PasCard, Karda, CardaLog).  
+See [`m3/TMUX-CONTROLLER-LAYOUT.md`](./m3/TMUX-CONTROLLER-LAYOUT.md) for gates and progression.  
+Do **not** open the full layout until wire-kernel + PasCard smoke (documented there).
+
