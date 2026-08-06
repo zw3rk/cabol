@@ -74,6 +74,18 @@ val purpose_of_script_info_tag : int -> purpose option
 (** Stable printer for diagnostics / fixtures. *)
 val purpose_to_string : purpose -> string
 
+(** Inverse of [purpose_to_string]; [None] on unknown, never raises.
+
+    Matches the exact outputs of [purpose_to_string]
+    ({!"Spending"}, {!"Minting"}, {!"Rewarding"}, {!"Certifying"},
+    {!"Voting"}, {!"Proposing"}) case-insensitively — so
+    [purpose_of_string (purpose_to_string p) = Some p] for every [p].
+    No aliases (e.g. "spend") are accepted: the two functions are a
+    strict inverse pair, and accepting extra spellings would break
+    that roundtrip contract. Use [purpose_to_string] output as the
+    canonical spelling. *)
+val purpose_of_string : string -> purpose option
+
 (** Structural equality on [purpose]. *)
 val purpose_equal : purpose -> purpose -> bool
 

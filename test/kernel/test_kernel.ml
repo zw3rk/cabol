@@ -524,6 +524,39 @@ let test_script_context_spending_accessors _ctxt =
   | Ok _ -> assert_failure "mint should not expose maybe-datum"
   | Error _ -> ()
 
+(* purpose_of_string is the exact inverse of purpose_to_string:
+   roundtrip over all purposes, case-insensitive match, and None on
+   unknown input (including plausible aliases we deliberately reject). *)
+let test_script_context_purpose_of_string _ctxt =
+  (* Roundtrip: purpose_to_string output parses back to the same purpose. *)
+  List.iter
+    (fun p ->
+      let s = SC.purpose_to_string p in
+      match SC.purpose_of_string s with
+      | Some p' ->
+          assert_bool
+            ("roundtrip " ^ s)
+            (SC.purpose_equal p p')
+      | None ->
+          assert_failure ("purpose_of_string " ^ s ^ " should be Some"))
+    all_purposes;
+  (* Case-insensitive: all-caps, all-lower, mixed all resolve. *)
+  assert_bool "lower spending"
+    (SC.purpose_of_string "spending" = Some SC.Spending);
+  assert_bool "upper MINTING"
+    (SC.purpose_of_string "MINTING" = Some SC.Minting);
+  assert_bool "mixed ReWaRdInG"
+    (SC.purpose_of_string "ReWaRdInG" = Some SC.Rewarding);
+  (* Unknown inputs → None, never raises. *)
+  assert_bool "empty string" (SC.purpose_of_string "" = None);
+  assert_bool "garbage" (SC.purpose_of_string "not-a-purpose" = None);
+  (* Aliases are intentionally NOT accepted (documented): only exact
+     purpose_to_string spellings resolve, so the inverse pair holds. *)
+  assert_bool "alias 'spend' rejected"
+    (SC.purpose_of_string "spend" = None);
+  assert_bool "alias 'mint' rejected"
+    (SC.purpose_of_string "mint" = None)
+
 (* -------------------------------------------------------------------------- *)
 (* KERN-002a: spending purpose view                                           *)
 (* -------------------------------------------------------------------------- *)
@@ -954,6 +987,8 @@ let suite =
          >:: test_script_context_stub_construction;
          "script_context spending accessors"
          >:: test_script_context_spending_accessors;
+         "script_context purpose_of_string"
+         >:: test_script_context_purpose_of_string;
          "spending construction" >:: test_spending_construction;
          "spending of_purpose gate" >:: test_spending_of_purpose_gate;
          "interval always/never" >:: test_interval_always_never;

@@ -38,6 +38,19 @@ let purpose_to_string = function
   | Voting -> "Voting"
   | Proposing -> "Proposing"
 
+(* Case-insensitive inverse of [purpose_to_string]. Compare on the
+   lowercased string so ["spending"], ["SPENDING"], ["Spending"] all
+   resolve to [Spending]; no aliases. *)
+let purpose_of_string s =
+  match String.lowercase_ascii s with
+  | "spending" -> Some Spending
+  | "minting" -> Some Minting
+  | "rewarding" -> Some Rewarding
+  | "certifying" -> Some Certifying
+  | "voting" -> Some Voting
+  | "proposing" -> Some Proposing
+  | _ -> None
+
 let purpose_equal a b =
   match (a, b) with
   | Spending, Spending
