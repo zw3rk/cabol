@@ -1,0 +1,7 @@
+; cabol.kernel unit tests (KERN-001/002a/003/004/005/006/007a/008a/009a).
+
+(tests
+ (names test_kernel)
+ (modules test_kernel)
+ (libraries cabol.kernel cabol.common ounit2 zarith str)
+ (package cabol))

@@ -1,0 +1,874 @@
+(** cabol.kernel unit tests: KERN-001/002a/003/004/005/006/007a/008a/009a. *)
+
+open OUnit2
+open Cabol_kernel
+
+module T = Kernel.Types
+module R = Kernel.Rejection
+module V = Kernel.Value
+module SC = Kernel.Script_context
+module Sp = Kernel.Spending
+module I = Kernel.Interval
+module B = Kernel.Bounds
+module Cred = Kernel.Credential
+module Sch = Kernel.Schema
+module P = Cabol_common.Plutus_v3
+
+(* -------------------------------------------------------------------------- *)
+(* Helpers                                                                    *)
+(* -------------------------------------------------------------------------- *)
+
+(** Accepts only [Policy_id.t] — will not typecheck against other nominals. *)
+let only_policy (p : T.Policy_id.t) : string = T.Policy_id.to_string p
+
+(** Accepts only [Pub_key_hash.t]. *)
+let only_pkh (h : T.Pub_key_hash.t) : string = T.Pub_key_hash.to_string h
+
+(** Accepts only [Lovelace.t]. *)
+let only_lovelace (n : T.Lovelace.t) : string = T.Lovelace.to_string n
+
+(* -------------------------------------------------------------------------- *)
+(* KERN-001: Roundtrips                                                       *)
+(* -------------------------------------------------------------------------- *)
+
+let test_policy_id_roundtrip _ctxt =
+  let s = "aabbccddeeff00112233445566778899aabbccddeeff001122334455" in
+  let p = T.Policy_id.of_string s in
+  assert_equal ~printer:(fun x -> x) s (T.Policy_id.to_string p)
+
+let test_lovelace_roundtrip _ctxt =
+  let s = "1000000" in
+  let n = T.Lovelace.of_string s in
+  assert_equal ~printer:(fun x -> x) s (T.Lovelace.to_string n);
+  let z = T.Lovelace.to_z n in
+  assert_equal ~printer:Z.to_string (Z.of_string s) z;
+  assert_bool "of_z roundtrip"
+    (T.Lovelace.equal n (T.Lovelace.of_z z))
+
+let test_token_name_roundtrip _ctxt =
+  let s = "cafe" in
+  let t = T.Token_name.of_string s in
+  assert_equal ~printer:(fun x -> x) s (T.Token_name.to_string t)
+
+(* -------------------------------------------------------------------------- *)
+(* KERN-001: equal / compare                                                  *)
+(* -------------------------------------------------------------------------- *)
+
+let test_policy_id_equal_compare _ctxt =
+  let a = T.Policy_id.of_string "aa" in
+  let b = T.Policy_id.of_string "aa" in
+  let c = T.Policy_id.of_string "bb" in
+  assert_bool "equal" (T.Policy_id.equal a b);
+  assert_bool "not equal" (not (T.Policy_id.equal a c));
+  assert_equal ~printer:string_of_int 0 (T.Policy_id.compare a b);
+  assert_bool "aa < bb" (T.Policy_id.compare a c < 0)
+
+let test_lovelace_equal_compare _ctxt =
+  let a = T.Lovelace.of_string "10" in
+  let b = T.Lovelace.of_string "10" in
+  let c = T.Lovelace.of_string "20" in
+  assert_bool "equal" (T.Lovelace.equal a b);
+  assert_bool "not equal" (not (T.Lovelace.equal a c));
+  assert_equal ~printer:string_of_int 0 (T.Lovelace.compare a b);
+  assert_bool "10 < 20" (T.Lovelace.compare a c < 0)
+
+(* -------------------------------------------------------------------------- *)
+(* KERN-001: Nominal separation                                               *)
+(* -------------------------------------------------------------------------- *)
+
+let test_distinct_nominal_constructors _ctxt =
+  (* Separate constructors: Policy_id.of_string vs Pub_key_hash.of_string.
+     The following helpers only accept one nominal type; using the wrong
+     value is a type error (verified by this file compiling). *)
+  let pid = T.Policy_id.of_string "policy-bytes" in
+  let pkh = T.Pub_key_hash.of_string "pkh-bytes" in
+  assert_equal ~printer:(fun x -> x) "policy-bytes" (only_policy pid);
+  assert_equal ~printer:(fun x -> x) "pkh-bytes" (only_pkh pkh);
+  (* Uncommenting either of the next lines must fail to typecheck:
+       let _ = only_policy pkh
+       let _ = only_pkh pid
+  *)
+  let lov = T.Lovelace.of_string "42" in
+  assert_equal ~printer:(fun x -> x) "42" (only_lovelace lov)
+
+let test_currency_symbol_alias _ctxt =
+  (* Currency_symbol is the same type as Policy_id (Plutus synonym). *)
+  let p = T.Policy_id.of_string "sym" in
+  let c : T.Currency_symbol.t = p in
+  assert_equal ~printer:(fun x -> x) "sym" (T.Currency_symbol.to_string c)
+
+(* -------------------------------------------------------------------------- *)
+(* KERN-009a: Rejection taxonomy                                              *)
+(* -------------------------------------------------------------------------- *)
+
+let test_rejection_make_to_string _ctxt =
+  let r =
+    R.make R.Auth ~code:"MISSING_SIGNER" ~message:"required signer not present"
+  in
+  assert_bool "category Auth" (R.category_equal R.Auth r.category);
+  assert_equal ~printer:(fun x -> x) "MISSING_SIGNER" r.code;
+  assert_equal ~printer:(fun x -> x) "required signer not present" r.message;
+  assert_equal ~printer:(fun x -> x)
+    "Auth:MISSING_SIGNER: required signer not present" (R.to_string r)
+
+let test_rejection_equal _ctxt =
+  let a = R.make R.Time ~code:"BEFORE_DEADLINE" ~message:"too early" in
+  let b = R.make R.Time ~code:"BEFORE_DEADLINE" ~message:"too early" in
+  let c = R.make R.Time ~code:"AFTER_DEADLINE" ~message:"too early" in
+  let d = R.make R.Value ~code:"BEFORE_DEADLINE" ~message:"too early" in
+  assert_bool "equal same fields" (R.equal a b);
+  assert_bool "diff code" (not (R.equal a c));
+  assert_bool "diff category" (not (R.equal a d))
+
+let test_rejection_categories_to_string _ctxt =
+  let cases =
+    [
+      (R.Auth, "Auth");
+      (R.Value, "Value");
+      (R.Time, "Time");
+      (R.Datum, "Datum");
+      (R.Redeemer, "Redeemer");
+      (R.Phase1, "Phase1");
+      (R.Other "StateTransition", "Other(StateTransition)");
+    ]
+  in
+  List.iter
+    (fun (cat, expected) ->
+      assert_equal ~printer:(fun x -> x) expected (R.category_to_string cat);
+      let r = R.make cat ~code:"X" ~message:"m" in
+      assert_equal ~printer:(fun x -> x)
+        (expected ^ ":X: m") (R.to_string r))
+    cases
+
+let test_rejection_other_equal _ctxt =
+  let a = R.make (R.Other "Bound") ~code:"OVERFLOW" ~message:"too many" in
+  let b = R.make (R.Other "Bound") ~code:"OVERFLOW" ~message:"too many" in
+  let c = R.make (R.Other "Internal") ~code:"OVERFLOW" ~message:"too many" in
+  assert_bool "Other same tag equal" (R.equal a b);
+  assert_bool "Other different tag" (not (R.equal a c));
+  assert_bool "category_equal"
+    (R.category_equal (R.Other "Bound") (R.Other "Bound"));
+  assert_bool "category_not_equal"
+    (not (R.category_equal R.Auth R.Phase1))
+
+(* -------------------------------------------------------------------------- *)
+(* KERN-005: sparse Value algebra                                             *)
+(* -------------------------------------------------------------------------- *)
+
+let lov n = T.Lovelace.of_z (Z.of_int n)
+let amt n = T.Token_amount.of_z (Z.of_int n)
+
+let ac policy name : V.asset_class =
+  { policy = T.Policy_id.of_string policy; name = T.Token_name.of_string name }
+
+let test_value_zero _ctxt =
+  let z = V.zero in
+  assert_bool "zero equal zero" (V.equal z V.zero);
+  assert_bool "lovelace 0" (T.Lovelace.equal (V.lovelace z) (lov 0));
+  let ac0 = ac "p" "n" in
+  assert_bool "get missing is 0"
+    (T.Token_amount.equal (V.get z ac0) (amt 0))
+
+let test_value_lovelace_only _ctxt =
+  let v = V.of_lovelace (lov 2_000_000) in
+  assert_bool "lovelace field"
+    (T.Lovelace.equal (V.lovelace v) (lov 2_000_000));
+  (* empty policy/name is NOT lovelace — explicit field design *)
+  let ada_key = ac "" "" in
+  assert_bool "empty asset key not lovelace"
+    (T.Token_amount.equal (V.get v ada_key) (amt 0));
+  assert_bool "equal of_lovelace same"
+    (V.equal v (V.of_lovelace (lov 2_000_000)));
+  assert_bool "not equal different amount"
+    (not (V.equal v (V.of_lovelace (lov 1))))
+
+let test_value_add_commute _ctxt =
+  let a = V.add (V.of_lovelace (lov 5)) (V.singleton (ac "pol" "tok") (amt 3)) in
+  let b = V.add (V.singleton (ac "pol" "tok") (amt 3)) (V.of_lovelace (lov 5)) in
+  assert_bool "add commute" (V.equal a b);
+  assert_bool "lovelace 5" (T.Lovelace.equal (V.lovelace a) (lov 5));
+  assert_bool "token 3"
+    (T.Token_amount.equal (V.get a (ac "pol" "tok")) (amt 3))
+
+let test_value_normalize_drops_zeros _ctxt =
+  let ac1 = ac "p1" "n1" in
+  (* add equal and opposite → asset cancelled *)
+  let v =
+    V.add
+      (V.singleton ac1 (amt 10))
+      (V.singleton ac1 (amt (-10)))
+  in
+  assert_bool "cancelled asset is zero" (V.equal v V.zero);
+  assert_bool "get cancelled is 0"
+    (T.Token_amount.equal (V.get v ac1) (amt 0));
+  (* singleton zero is zero *)
+  assert_bool "singleton 0 = zero" (V.equal (V.singleton ac1 (amt 0)) V.zero);
+  (* normalize is idempotent on already-normal values *)
+  let w = V.add (V.of_lovelace (lov 1)) (V.singleton ac1 (amt 2)) in
+  assert_bool "normalize idempotent" (V.equal (V.normalize w) w)
+
+let test_value_leq _ctxt =
+  let small = V.of_lovelace (lov 10) in
+  let big = V.of_lovelace (lov 20) in
+  assert_bool "10 ≤ 20" (V.leq small big);
+  assert_bool "20 ≰ 10" (not (V.leq big small));
+  assert_bool "equal ≤" (V.leq small small);
+  let with_tok = V.add big (V.singleton (ac "p" "t") (amt 1)) in
+  assert_bool "lovelace-only ≰ multi when token required on left"
+    (not (V.leq with_tok big));
+  assert_bool "big multi ≥ lovelace-only" (V.leq big with_tok);
+  (* negative on left is ≤ zero-ish right only if right has enough *)
+  let neg = V.singleton (ac "p" "t") (amt (-5)) in
+  assert_bool "neg ≤ zero" (V.leq neg V.zero);
+  assert_bool "zero ≰ neg" (not (V.leq V.zero neg))
+
+let test_value_contains _ctxt =
+  let available =
+    V.add (V.of_lovelace (lov 100)) (V.singleton (ac "p" "t") (amt 5))
+  in
+  let required =
+    V.add (V.of_lovelace (lov 50)) (V.singleton (ac "p" "t") (amt 5))
+  in
+  let too_much_tok =
+    V.add (V.of_lovelace (lov 1)) (V.singleton (ac "p" "t") (amt 6))
+  in
+  assert_bool "covers required" (V.contains available required);
+  assert_bool "does not cover excess token"
+    (not (V.contains available too_much_tok));
+  assert_bool "contains = leq flipped"
+    (V.contains available required = V.leq required available)
+
+let test_value_multi_asset _ctxt =
+  let a1 = ac "polA" "alpha" in
+  let a2 = ac "polB" "beta" in
+  let v =
+    V.add
+      (V.add (V.of_lovelace (lov 1_000_000)) (V.singleton a1 (amt 7)))
+      (V.singleton a2 (amt 2))
+  in
+  assert_bool "lovelace" (T.Lovelace.equal (V.lovelace v) (lov 1_000_000));
+  assert_bool "a1" (T.Token_amount.equal (V.get v a1) (amt 7));
+  assert_bool "a2" (T.Token_amount.equal (V.get v a2) (amt 2));
+  assert_bool "missing" (T.Token_amount.equal (V.get v (ac "x" "y")) (amt 0));
+  (* merge same class *)
+  let v2 = V.add v (V.singleton a1 (amt 3)) in
+  assert_bool "merged a1=10"
+    (T.Token_amount.equal (V.get v2 a1) (amt 10))
+
+let test_value_negate_add_zero _ctxt =
+  let v =
+    V.add
+      (V.of_lovelace (lov 42))
+      (V.add
+         (V.singleton (ac "p" "n") (amt 9))
+         (V.singleton (ac "q" "m") (amt (-3))))
+  in
+  assert_bool "v + (-v) = 0" (V.equal (V.add v (V.negate v)) V.zero);
+  assert_bool "(-v) + v = 0" (V.equal (V.add (V.negate v) v) V.zero);
+  assert_bool "negate zero" (V.equal (V.negate V.zero) V.zero)
+
+let test_value_scale _ctxt =
+  let v =
+    V.add (V.of_lovelace (lov 10)) (V.singleton (ac "p" "t") (amt 4))
+  in
+  let twice = V.scale v (amt 2) in
+  assert_bool "scale 2 lovelace"
+    (T.Lovelace.equal (V.lovelace twice) (lov 20));
+  assert_bool "scale 2 token"
+    (T.Token_amount.equal (V.get twice (ac "p" "t")) (amt 8));
+  assert_bool "scale 0 = zero" (V.equal (V.scale v (amt 0)) V.zero);
+  let neg = V.scale v (amt (-1)) in
+  assert_bool "scale -1 = negate" (V.equal neg (V.negate v))
+
+(* Matrix row 4: add merges same class; cancel drops entry. *)
+let test_value_merge_same_class _ctxt =
+  let a = ac "aa" "TKN_A" in
+  let merged = V.add (V.singleton a (amt 4)) (V.singleton a (amt 6)) in
+  assert_bool "merged qty 10"
+    (T.Token_amount.equal (V.get merged a) (amt 10));
+  assert_bool "merged lovelace 0"
+    (T.Lovelace.equal (V.lovelace merged) (lov 0));
+  let cancelled = V.add (V.singleton a (amt 4)) (V.singleton a (amt (-4))) in
+  assert_bool "cancel → zero" (V.equal cancelled V.zero);
+  assert_bool "cancel drops asset from to_list"
+    (V.to_list cancelled = [])
+
+(* Matrix row 6: leq false when any component is strictly greater on left. *)
+let test_value_leq_false _ctxt =
+  let a = ac "aa" "TKN_A" in
+  let b = ac "bb" "TKN_B" in
+  let big =
+    V.add (V.of_lovelace (lov 100))
+      (V.add (V.singleton a (amt 5)) (V.singleton b (amt 2)))
+  in
+  let small =
+    V.add (V.of_lovelace (lov 100))
+      (V.add (V.singleton a (amt 5)) (V.singleton b (amt 1)))
+  in
+  assert_bool "small ≤ big" (V.leq small big);
+  assert_bool "big ≰ small (B: 2 ≰ 1)" (not (V.leq big small));
+  assert_bool "big ≤ big" (V.leq big big);
+  (* b-only negative on right: zero ≰ singleton A (-1) *)
+  assert_bool "zero ≰ neg-only asset"
+    (not (V.leq V.zero (V.singleton a (amt (-1)))));
+  (* positive left vs zero *)
+  assert_bool "positive ≰ zero"
+    (not (V.leq (V.of_lovelace (lov 1)) V.zero))
+
+(* Matrix row 7: negate flips signs; v + (-v) = zero. *)
+let test_value_negate_components _ctxt =
+  let a = ac "aa" "TKN_A" in
+  let b = ac "bb" "TKN_B" in
+  let v =
+    V.add (V.of_lovelace (lov 7))
+      (V.add (V.singleton a (amt 9)) (V.singleton b (amt (-2))))
+  in
+  let n = V.negate v in
+  assert_bool "neg lovelace -7"
+    (T.Lovelace.equal (V.lovelace n) (lov (-7)));
+  assert_bool "neg A -9"
+    (T.Token_amount.equal (V.get n a) (amt (-9)));
+  assert_bool "neg B +2"
+    (T.Token_amount.equal (V.get n b) (amt 2));
+  assert_bool "v + (-v) = 0" (V.equal (V.add v n) V.zero);
+  assert_bool "negate zero" (V.equal (V.negate V.zero) V.zero);
+  assert_bool "scale 0 = zero" (V.equal (V.scale v (amt 0)) V.zero);
+  assert_bool "double negate"
+    (V.equal (V.negate (V.negate v)) v)
+
+(* Observation APIs: to_list sorted by Asset_class.compare; fold assets-only. *)
+let test_value_to_list_order _ctxt =
+  let a = ac "aa" "TKN_A" in
+  let b = ac "bb" "TKN_B" in
+  (* Insert B first, then A — list order must still be compare order (A then B). *)
+  let v =
+    V.add (V.of_lovelace (lov 1_000_000))
+      (V.add (V.singleton b (amt 3)) (V.singleton a (amt 10)))
+  in
+  let lst = V.to_list v in
+  (match lst with
+  | [ (ac1, q1); (ac2, q2) ] ->
+      assert_bool "first is A (policy aa)" (V.Asset_class.equal ac1 a);
+      assert_bool "second is B (policy bb)" (V.Asset_class.equal ac2 b);
+      assert_bool "qty A 10" (T.Token_amount.equal q1 (amt 10));
+      assert_bool "qty B 3" (T.Token_amount.equal q2 (amt 3));
+      assert_bool "sorted by compare"
+        (V.Asset_class.compare ac1 ac2 < 0)
+  | _ ->
+      assert_failure
+        ("expected 2 assets, got " ^ string_of_int (List.length lst)));
+  (* lovelace-only / zero → empty list *)
+  assert_bool "of_lovelace to_list empty"
+    (V.to_list (V.of_lovelace (lov 5_000_000)) = []);
+  assert_bool "zero to_list empty" (V.to_list V.zero = []);
+  (* fold visits assets only (not lovelace), same order as to_list *)
+  let folded =
+    V.fold v ~init:[] ~f:(fun ac q acc -> acc @ [ (ac, q) ])
+  in
+  assert_bool "fold order = to_list" (folded = lst);
+  let n_assets =
+    V.fold v ~init:0 ~f:(fun _ _ n -> n + 1)
+  in
+  assert_equal ~printer:string_of_int 2 n_assets;
+  (* pp / to_string mention lovelace and both assets *)
+  let s = V.to_string v in
+  assert_bool "pp has lovelace"
+    (try
+       ignore (Str.search_forward (Str.regexp_string "lovelace=") s 0);
+       true
+     with Not_found -> false);
+  assert_bool "pp has TKN_A"
+    (try
+       ignore (Str.search_forward (Str.regexp_string "TKN_A") s 0);
+       true
+     with Not_found -> false);
+  assert_bool "pp has TKN_B"
+    (try
+       ignore (Str.search_forward (Str.regexp_string "TKN_B") s 0);
+       true
+     with Not_found -> false)
+
+(* Matrix row 1 gap: normalize zero = zero (no-op on the empty asset map). *)
+let test_value_normalize_zero _ctxt =
+  assert_bool "normalize zero = zero" (V.equal (V.normalize V.zero) V.zero);
+  assert_bool "normalize zero lovelace 0"
+    (T.Lovelace.equal (V.lovelace (V.normalize V.zero)) (lov 0))
+
+(* Matrix row 2 gap: of_lovelace 0 ≡ zero (lovelace 0 is the empty Value). *)
+let test_value_of_lovelace_zero _ctxt =
+  assert_bool "of_lovelace 0 = zero"
+    (V.equal (V.of_lovelace (lov 0)) V.zero);
+  assert_bool "of_lovelace 0 lovelace 0"
+    (T.Lovelace.equal (V.lovelace (V.of_lovelace (lov 0))) (lov 0));
+  (* positive amount is distinct from zero *)
+  assert_bool "of_lovelace 5M ≠ zero"
+    (not (V.equal (V.of_lovelace (lov 5_000_000)) V.zero))
+
+(* Matrix row 3 gap: add commutes for two pure non-ADA assets and
+   leq v1 (add v1 v2) holds componentwise (A 10≤10, B 0≤3). *)
+let test_value_add_commute_pure_assets _ctxt =
+  let a = ac "aa" "TKN_A" in
+  let b = ac "bb" "TKN_B" in
+  let v1 = V.singleton a (amt 10) in
+  let v2 = V.singleton b (amt 3) in
+  let sum_ab = V.add v1 v2 in
+  let sum_ba = V.add v2 v1 in
+  assert_bool "add commutes (pure assets)" (V.equal sum_ab sum_ba);
+  assert_bool "sum lovelace 0"
+    (T.Lovelace.equal (V.lovelace sum_ab) (lov 0));
+  assert_bool "sum get A 10"
+    (T.Token_amount.equal (V.get sum_ab a) (amt 10));
+  assert_bool "sum get B 3"
+    (T.Token_amount.equal (V.get sum_ab b) (amt 3));
+  (* v1 ≤ v1+v2: A 10≤10, B absent on the left counts as 0 ≤ 3 *)
+  assert_bool "leq v1 (v1+v2)" (V.leq v1 sum_ab);
+  assert_bool "leq v2 (v1+v2)" (V.leq v2 sum_ab)
+
+(* -------------------------------------------------------------------------- *)
+(* KERN-003: ScriptContext purpose tags + layout pin                          *)
+(* -------------------------------------------------------------------------- *)
+
+let all_purposes =
+  [
+    SC.Spending;
+    SC.Minting;
+    SC.Rewarding;
+    SC.Certifying;
+    SC.Voting;
+    SC.Proposing;
+  ]
+
+let test_script_context_purpose_tags _ctxt =
+  (* Conway ScriptInfo Constr tags (must match Cabol_common.Plutus_v3). *)
+  assert_equal ~printer:string_of_int 0 (SC.script_info_tag SC.Minting);
+  assert_equal ~printer:string_of_int 1 (SC.script_info_tag SC.Spending);
+  assert_equal ~printer:string_of_int 2 (SC.script_info_tag SC.Rewarding);
+  assert_equal ~printer:string_of_int 3 (SC.script_info_tag SC.Certifying);
+  assert_equal ~printer:string_of_int 4 (SC.script_info_tag SC.Voting);
+  assert_equal ~printer:string_of_int 5 (SC.script_info_tag SC.Proposing);
+  List.iter
+    (fun p ->
+      let tag = SC.script_info_tag p in
+      match SC.purpose_of_script_info_tag tag with
+      | None -> assert_failure "tag should roundtrip"
+      | Some p' ->
+          assert_bool
+            ("roundtrip " ^ SC.purpose_to_string p)
+            (SC.purpose_equal p p'))
+    all_purposes;
+  assert_bool "unknown tag" (SC.purpose_of_script_info_tag 99 = None)
+
+let test_script_context_layout_pins_plutus_v3 _ctxt =
+  (* Kernel Layout is a thin wrap: every constant equals Plutus_v3. *)
+  assert_equal ~printer:string_of_int P.ScriptContext.constr_tag
+    SC.Layout.ScriptContext.constr_tag;
+  assert_equal ~printer:string_of_int P.ScriptContext.txinfo_idx
+    SC.Layout.ScriptContext.txinfo_idx;
+  assert_equal ~printer:string_of_int P.ScriptContext.redeemer_idx
+    SC.Layout.ScriptContext.redeemer_idx;
+  assert_equal ~printer:string_of_int P.ScriptContext.script_info_idx
+    SC.Layout.ScriptContext.script_info_idx;
+  assert_equal ~printer:string_of_int P.ScriptInfo.spending_tag
+    SC.Layout.ScriptInfo.spending_tag;
+  assert_equal ~printer:string_of_int P.ScriptInfo.Spending.tx_out_ref_idx
+    SC.Layout.ScriptInfo.Spending.tx_out_ref_idx;
+  assert_equal ~printer:string_of_int P.ScriptInfo.Spending.maybe_datum_idx
+    SC.Layout.ScriptInfo.Spending.maybe_datum_idx;
+  assert_equal ~printer:string_of_int P.TxInfo.signatories
+    SC.Layout.TxInfo.signatories;
+  assert_equal ~printer:string_of_int P.TxInfo.mint SC.Layout.TxInfo.mint;
+  assert_bool "mint is map" (SC.Layout.txinfo_field_is_map SC.Layout.TxInfo.mint);
+  assert_bool "mint nested map"
+    (SC.Layout.txinfo_field_is_nested_map SC.Layout.TxInfo.mint);
+  assert_bool "inputs not map"
+    (not (SC.Layout.txinfo_field_is_map SC.Layout.TxInfo.inputs));
+  assert_equal
+    ~printer:(function None -> "None" | Some i -> string_of_int i)
+    (Some P.TxInfo.signatories)
+    (SC.Layout.txinfo_field_of_name "SIGNATORIES")
+
+let test_script_context_stub_construction _ctxt =
+  let ctx = SC.make_stub SC.Spending in
+  assert_bool "purpose Spending"
+    (SC.purpose_equal SC.Spending (SC.purpose ctx));
+  assert_equal ~printer:(fun x -> x) "Spending"
+    (SC.purpose_to_string (SC.purpose ctx));
+  let mint = SC.make_stub SC.Minting in
+  assert_bool "purpose Minting"
+    (SC.purpose_equal SC.Minting (SC.purpose mint));
+  assert_bool "not equal purposes"
+    (not (SC.purpose_equal (SC.purpose ctx) (SC.purpose mint)))
+
+let test_script_context_spending_accessors _ctxt =
+  let spend = SC.make_stub SC.Spending in
+  let mint = SC.make_stub SC.Minting in
+  (match SC.spending_out_ref_field spend with
+  | Ok idx ->
+      assert_equal ~printer:string_of_int SC.spending_tx_out_ref_idx idx;
+      assert_equal ~printer:string_of_int
+        P.ScriptInfo.Spending.tx_out_ref_idx idx
+  | Error e -> assert_failure e);
+  (match SC.spending_maybe_datum_field spend with
+  | Ok idx ->
+      assert_equal ~printer:string_of_int SC.spending_maybe_datum_idx idx
+  | Error e -> assert_failure e);
+  (match SC.spending_out_ref_field mint with
+  | Ok _ -> assert_failure "mint should not expose spending out-ref"
+  | Error msg ->
+      assert_bool "error mentions Minting"
+        (try
+           ignore (Str.search_forward (Str.regexp_string "Minting") msg 0);
+           true
+         with Not_found -> false));
+  match SC.spending_maybe_datum_field mint with
+  | Ok _ -> assert_failure "mint should not expose maybe-datum"
+  | Error _ -> ()
+
+(* -------------------------------------------------------------------------- *)
+(* KERN-002a: spending purpose view                                           *)
+(* -------------------------------------------------------------------------- *)
+
+let test_spending_construction _ctxt =
+  let tx = T.Tx_id.of_string "deadbeef" in
+  let oref = Sp.make_out_ref tx ~index:3 in
+  assert_bool "tx_id" (T.Tx_id.equal oref.Sp.tx_id tx);
+  assert_equal ~printer:string_of_int 3 oref.Sp.index;
+  let dh = T.Datum_hash.of_string "cafebabe" in
+  let view = Sp.make ~own_ref:oref ~maybe_datum_hash:dh () in
+  assert_bool "own_ref" (Sp.out_ref_equal view.Sp.own_ref oref);
+  assert_bool "make is not stub" (not view.Sp.is_stub);
+  (match view.Sp.maybe_datum_hash with
+  | Some h -> assert_bool "datum hash" (T.Datum_hash.equal h dh)
+  | None -> assert_failure "expected Some datum_hash");
+  let view_none = Sp.make ~own_ref:oref () in
+  assert_bool "no datum" (view_none.Sp.maybe_datum_hash = None);
+  assert_bool "make empty is not stub" (not view_none.Sp.is_stub);
+  let out =
+    Sp.make_output ~address_hint:"addr1…" ~value:(V.of_lovelace (lov 5))
+      ~datum_hash:dh ()
+  in
+  assert_bool "address hint"
+    (match out.Sp.address_hint with Some s -> s = "addr1…" | None -> false);
+  assert_bool "output value"
+    (V.equal out.Sp.value (V.of_lovelace (lov 5)));
+  assert_bool "output datum"
+    (match out.Sp.datum_hash with
+    | Some h -> T.Datum_hash.equal h dh
+    | None -> false);
+  let out2 =
+    Sp.make_output ~address_hint:"addr1…" ~value:(V.of_lovelace (lov 5))
+      ~datum_hash:dh ()
+  in
+  assert_bool "output equal" (Sp.output_equal out out2);
+  assert_bool "view equal"
+    (Sp.equal view (Sp.make ~own_ref:oref ~maybe_datum_hash:dh ()));
+  assert_bool "view not equal without hash" (not (Sp.equal view view_none))
+
+let test_spending_of_purpose_gate _ctxt =
+  (match Sp.of_purpose SC.Spending with
+  | Ok view ->
+      (* Stub: empty tx_id, index 0, no datum hash, is_stub = true *)
+      assert_equal ~printer:string_of_int 0 view.Sp.own_ref.Sp.index;
+      assert_equal ~printer:(fun x -> x) ""
+        (T.Tx_id.to_string view.Sp.own_ref.Sp.tx_id);
+      assert_bool "stub no datum" (view.Sp.maybe_datum_hash = None);
+      assert_bool "of_purpose is stub" view.Sp.is_stub;
+      (* Same field values via make → not equal (is_stub differs) *)
+      let filled_empty =
+        Sp.make
+          ~own_ref:(Sp.make_out_ref (T.Tx_id.of_string "") ~index:0)
+          ()
+      in
+      assert_bool "make empty is not stub" (not filled_empty.Sp.is_stub);
+      assert_bool "stub ≠ make empty" (not (Sp.equal view filled_empty));
+      (* Two stubs from of_purpose are equal *)
+      (match Sp.of_purpose SC.Spending with
+      | Ok view2 -> assert_bool "stub equal stub" (Sp.equal view view2)
+      | Error r -> assert_failure ("Spending should Ok: " ^ R.to_string r))
+  | Error r -> assert_failure ("Spending should Ok: " ^ R.to_string r));
+  let non_spending =
+    [
+      SC.Minting;
+      SC.Rewarding;
+      SC.Certifying;
+      SC.Voting;
+      SC.Proposing;
+    ]
+  in
+  List.iter
+    (fun p ->
+      match Sp.of_purpose p with
+      | Ok _ ->
+          assert_failure
+            ("expected Error for " ^ SC.purpose_to_string p)
+      | Error r ->
+          assert_bool
+            ("Phase1 for " ^ SC.purpose_to_string p)
+            (R.category_equal R.Phase1 r.R.category);
+          assert_equal ~printer:(fun x -> x) "PURPOSE_MISMATCH" r.R.code;
+          assert_bool "message names purpose"
+            (try
+               ignore
+                 (Str.search_forward
+                    (Str.regexp_string (SC.purpose_to_string p))
+                    r.R.message 0);
+               true
+             with Not_found -> false))
+    non_spending
+
+(* -------------------------------------------------------------------------- *)
+(* KERN-004: interval predicates                                              *)
+(* -------------------------------------------------------------------------- *)
+
+let pt n = T.Posix_time.of_z (Z.of_int n)
+
+let test_interval_always_never _ctxt =
+  let times = [ pt 0; pt 1; pt 1_700_000_000; pt (-5) ] in
+  List.iter
+    (fun t ->
+      assert_bool "always contains" (I.contains I.always t);
+      assert_bool "never empty" (not (I.contains I.never t)))
+    times;
+  assert_bool "always ≠ never" (not (I.equal I.always I.never));
+  assert_bool "always equal always" (I.equal I.always I.always)
+
+let test_interval_before_after_contains _ctxt =
+  let deadline = pt 100 in
+  let unlock = pt 50 in
+  let before = I.before deadline in
+  let after = I.after unlock in
+  (* before t = (−∞, t] *)
+  assert_bool "before contains lower" (I.contains before (pt 99));
+  assert_bool "before contains endpoint" (I.contains before deadline);
+  assert_bool "before excludes after"
+    (not (I.contains before (pt 101)));
+  (* after t = [t, +∞) *)
+  assert_bool "after contains unlock" (I.contains after unlock);
+  assert_bool "after contains later" (I.contains after (pt 1000));
+  assert_bool "after excludes earlier"
+    (not (I.contains after (pt 49)));
+  (* closed point interval [t, t] *)
+  let point = { I.lower = Some deadline; upper = Some deadline } in
+  assert_bool "point contains self" (I.contains point deadline);
+  assert_bool "point excludes other"
+    (not (I.contains point (pt 99)));
+  (* equal constructors *)
+  assert_bool "before equal"
+    (I.equal before (I.before deadline));
+  assert_bool "after not before"
+    (not (I.equal before after));
+  (* both bounds *)
+  let window = { I.lower = Some (pt 10); upper = Some (pt 20) } in
+  assert_bool "window mid" (I.contains window (pt 15));
+  assert_bool "window lo" (I.contains window (pt 10));
+  assert_bool "window hi" (I.contains window (pt 20));
+  assert_bool "window outside lo" (not (I.contains window (pt 9)));
+  assert_bool "window outside hi" (not (I.contains window (pt 21)))
+
+(* -------------------------------------------------------------------------- *)
+(* KERN-008a: static bounds                                                   *)
+(* -------------------------------------------------------------------------- *)
+
+let test_bounds_declare_check_len _ctxt =
+  let b = B.declare ~name:"SIGNATORIES" ~max_len:10 in
+  assert_equal ~printer:(fun x -> x) "SIGNATORIES" b.B.name;
+  assert_equal ~printer:string_of_int 10 b.B.max_len;
+  assert_bool "equal declare"
+    (B.equal b (B.declare ~name:"SIGNATORIES" ~max_len:10));
+  assert_bool "diff max_len"
+    (not (B.equal b (B.declare ~name:"SIGNATORIES" ~max_len:5)));
+  (match B.check_len b 0 with
+  | Ok () -> ()
+  | Error r -> assert_failure ("0 should Ok: " ^ R.to_string r));
+  (match B.check_len b 10 with
+  | Ok () -> ()
+  | Error r -> assert_failure ("max should Ok: " ^ R.to_string r));
+  (match B.check_len b 5 with
+  | Ok () -> ()
+  | Error r -> assert_failure ("mid should Ok: " ^ R.to_string r));
+  (match B.check_len b 11 with
+  | Ok () -> assert_failure "11 should exceed max_len 10"
+  | Error r ->
+      assert_bool "Other Bound"
+        (R.category_equal (R.Other "Bound") r.R.category);
+      assert_equal ~printer:(fun x -> x) "BOUND_EXCEEDED" r.R.code;
+      assert_bool "message names bound"
+        (try
+           ignore
+             (Str.search_forward (Str.regexp_string "SIGNATORIES") r.R.message 0);
+           true
+         with Not_found -> false));
+  match B.check_len b (-1) with
+  | Ok () -> assert_failure "negative len should fail"
+  | Error r ->
+      assert_equal ~printer:(fun x -> x) "BOUND_EXCEEDED" r.R.code
+
+(* -------------------------------------------------------------------------- *)
+(* KERN-006: credentials / address                                            *)
+(* -------------------------------------------------------------------------- *)
+
+let test_credential_pkh_address _ctxt =
+  let pkh = T.Pub_key_hash.of_string "pkh-alice" in
+  let pay = Cred.payment_pubkey pkh in
+  let addr = Cred.make ~payment:pay () in
+  (match addr.Cred.payment with
+  | Cred.PubKey h ->
+      assert_bool "payment pkh" (T.Pub_key_hash.equal h pkh)
+  | Cred.Script _ -> assert_failure "expected PubKey payment");
+  assert_bool "no stake" (addr.Cred.stake = None);
+  assert_bool "no network" (addr.Cred.network = None);
+  let stake = Cred.stake_pubkey (T.Pub_key_hash.of_string "pkh-stake") in
+  let addr2 = Cred.make ~payment:pay ~stake ~network:1 () in
+  assert_bool "has stake" (addr2.Cred.stake <> None);
+  assert_equal ~printer:(function None -> "None" | Some n -> string_of_int n)
+    (Some 1) addr2.Cred.network;
+  let addr2b = Cred.make ~payment:pay ~stake ~network:1 () in
+  assert_bool "address equal" (Cred.equal addr2 addr2b);
+  assert_bool "address not equal without stake" (not (Cred.equal addr addr2));
+  assert_equal ~printer:string_of_int 0 (Cred.compare addr2 addr2b)
+
+let test_credential_payment_script_vs_pubkey _ctxt =
+  let pkh = T.Pub_key_hash.of_string "same-hex-bytes" in
+  let sh = T.Script_hash.of_string "same-hex-bytes" in
+  let pk_pay = Cred.payment_pubkey pkh in
+  let sc_pay = Cred.payment_script sh in
+  assert_bool "PubKey ≠ Script payment"
+    (not (Cred.payment_credential_equal pk_pay sc_pay));
+  assert_bool "PubKey < Script" (Cred.payment_credential_compare pk_pay sc_pay < 0);
+  assert_bool "Script > PubKey" (Cred.payment_credential_compare sc_pay pk_pay > 0);
+  assert_bool "PubKey equal self"
+    (Cred.payment_credential_equal pk_pay (Cred.payment_pubkey pkh));
+  assert_bool "Script equal self"
+    (Cred.payment_credential_equal sc_pay (Cred.payment_script sh));
+  let addr_pk = Cred.make ~payment:pk_pay () in
+  let addr_sc = Cred.make ~payment:sc_pay () in
+  assert_bool "addresses distinct by payment kind"
+    (not (Cred.equal addr_pk addr_sc));
+  (* Stake role constructors are independent types. *)
+  let sk = Cred.stake_script sh in
+  let sp = Cred.stake_pubkey pkh in
+  assert_bool "stake PubKey ≠ Script"
+    (not (Cred.stake_credential_equal sk sp));
+  assert_bool "stake Script equal self"
+    (Cred.stake_credential_equal sk (Cred.stake_script sh))
+
+(* -------------------------------------------------------------------------- *)
+(* KERN-007a: schema declaration + content fingerprint                        *)
+(* -------------------------------------------------------------------------- *)
+
+let vesting_fields_as_given =
+  [
+    { Sch.name = "beneficiary"; typ = "PubKeyHash" };
+    { Sch.name = "deadline"; typ = "PosixTime" };
+  ]
+
+let test_schema_fingerprint_stable _ctxt =
+  let a =
+    Sch.make ~name:"VestingDatum" ~version:1 ~fields:vesting_fields_as_given
+  in
+  let b =
+    Sch.make ~name:"VestingDatum" ~version:1 ~fields:vesting_fields_as_given
+  in
+  let fa = Sch.content_fingerprint a in
+  let fb = Sch.content_fingerprint b in
+  assert_bool "equal schemas" (Sch.equal a b);
+  assert_equal ~printer:(fun x -> x) fa fb;
+  (* Digest hex is 32 lowercase hex chars (MD5). *)
+  assert_equal ~printer:string_of_int 32 (String.length fa);
+  assert_bool "hex charset"
+    (String.for_all
+       (function '0' .. '9' | 'a' .. 'f' -> true | _ -> false)
+       fa)
+
+let test_schema_field_order_as_given _ctxt =
+  (* Policy: fields as-given (not sorted). Reorder ⇒ different fingerprint. *)
+  let ordered =
+    Sch.make ~name:"VestingDatum" ~version:1 ~fields:vesting_fields_as_given
+  in
+  let reordered =
+    Sch.make ~name:"VestingDatum" ~version:1
+      ~fields:
+        [
+          { Sch.name = "deadline"; typ = "PosixTime" };
+          { Sch.name = "beneficiary"; typ = "PubKeyHash" };
+        ]
+  in
+  assert_bool "reorder not structurally equal" (not (Sch.equal ordered reordered));
+  assert_bool "reorder changes fingerprint"
+    (not
+       (String.equal
+          (Sch.content_fingerprint ordered)
+          (Sch.content_fingerprint reordered)));
+  (* Version and name also affect identity. *)
+  let v2 =
+    Sch.make ~name:"VestingDatum" ~version:2 ~fields:vesting_fields_as_given
+  in
+  let other_name =
+    Sch.make ~name:"OtherDatum" ~version:1 ~fields:vesting_fields_as_given
+  in
+  assert_bool "version bumps fingerprint"
+    (not
+       (String.equal
+          (Sch.content_fingerprint ordered)
+          (Sch.content_fingerprint v2)));
+  assert_bool "name changes fingerprint"
+    (not
+       (String.equal
+          (Sch.content_fingerprint ordered)
+          (Sch.content_fingerprint other_name)))
+
+(* -------------------------------------------------------------------------- *)
+(* Suite                                                                      *)
+(* -------------------------------------------------------------------------- *)
+
+let suite =
+  "cabol.kernel"
+  >::: [
+         "policy_id roundtrip" >:: test_policy_id_roundtrip;
+         "lovelace roundtrip" >:: test_lovelace_roundtrip;
+         "token_name roundtrip" >:: test_token_name_roundtrip;
+         "policy_id equal/compare" >:: test_policy_id_equal_compare;
+         "lovelace equal/compare" >:: test_lovelace_equal_compare;
+         "distinct nominal constructors" >:: test_distinct_nominal_constructors;
+         "currency_symbol alias" >:: test_currency_symbol_alias;
+         "rejection make/to_string" >:: test_rejection_make_to_string;
+         "rejection equal" >:: test_rejection_equal;
+         "rejection categories to_string" >:: test_rejection_categories_to_string;
+         "rejection Other equal" >:: test_rejection_other_equal;
+         "value zero" >:: test_value_zero;
+         "value lovelace-only" >:: test_value_lovelace_only;
+         "value add commute" >:: test_value_add_commute;
+         "value normalize drops zeros" >:: test_value_normalize_drops_zeros;
+         "value leq" >:: test_value_leq;
+         "value contains" >:: test_value_contains;
+         "value multi-asset" >:: test_value_multi_asset;
+         "value negate+add = zero" >:: test_value_negate_add_zero;
+         "value scale" >:: test_value_scale;
+         "value merge same class" >:: test_value_merge_same_class;
+         "value leq false" >:: test_value_leq_false;
+         "value negate components" >:: test_value_negate_components;
+         "value to_list order" >:: test_value_to_list_order;
+         "value normalize zero" >:: test_value_normalize_zero;
+         "value of_lovelace zero" >:: test_value_of_lovelace_zero;
+         "value add commute (pure assets)" >:: test_value_add_commute_pure_assets;
+         "script_context purpose tags" >:: test_script_context_purpose_tags;
+         "script_context layout pins Plutus_v3"
+         >:: test_script_context_layout_pins_plutus_v3;
+         "script_context stub construction"
+         >:: test_script_context_stub_construction;
+         "script_context spending accessors"
+         >:: test_script_context_spending_accessors;
+         "spending construction" >:: test_spending_construction;
+         "spending of_purpose gate" >:: test_spending_of_purpose_gate;
+         "interval always/never" >:: test_interval_always_never;
+         "interval before/after/contains"
+         >:: test_interval_before_after_contains;
+         "bounds declare/check_len" >:: test_bounds_declare_check_len;
+         "credential pkh address" >:: test_credential_pkh_address;
+         "credential payment Script vs PubKey"
+         >:: test_credential_payment_script_vs_pubkey;
+         "schema fingerprint stable" >:: test_schema_fingerprint_stable;
+         "schema field order as-given" >:: test_schema_field_order_as_given;
+       ]
+
+let () = run_test_tt_main suite

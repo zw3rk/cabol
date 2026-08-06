@@ -1,0 +1,15 @@
+(library
+ (name cabol_kernel)
+ (public_name cabol.kernel)
+ (modules
+  kernel
+  types
+  rejection
+  value
+  script_context
+  spending
+  interval
+  bounds
+  credential
+  schema)
+ (libraries zarith cabol.common))
