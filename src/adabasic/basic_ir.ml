@@ -72,6 +72,25 @@ type stmt =
       body : stmt;
       cont : stmt;
     }
+  (** ABAS-5 (W7): residual bounded list-walk sum over a fixed amount list.
+
+      [items] is the residual integer list; [threshold] is the value the
+      summed items must reach to accept (sum ≥ threshold). This node does NOT
+      host-fold the sum: [fold_stmt] reduces the item list to a literal so the
+      explain/host path can report the outcome, but [compile_program] routes a
+      top-level [Residual_sum] to [Residual.compile_outcome] — the decision is
+      made at UPLC runtime by the on-chain list walk (headList/tailList/unIData
+      + PAdd + PLte), observed via [Eval_reference]. This is the surface/IR
+      entry that reaches the residual path, not host-fold alone.
+
+      [reject_message] (defaults to [Residual.default_reject_message]) is
+      threaded into the residual CPS error term. *)
+  | Residual_sum of {
+      items : int list;          (** Fixed residual integer list. *)
+      threshold : int;           (** Accept when sum ≥ threshold. *)
+      reject_message : string option;
+      cont : stmt;               (** What the host/explain path runs after. *)
+    }
 
 type program = {
   name : string;
@@ -298,6 +317,28 @@ let rec fold_stmt (functions : func_def list) (tt : Basic_types.type_table)
             loop lo
       | Ok _, Ok _ ->
           Error "AdaBasic Basic_ir: FOR bounds must fold to Int")
+  | Residual_sum { items; threshold; reject_message = _; cont } ->
+      (* Honest host outcome for the fold/explain path: the residual walk would
+         accept when sum ≥ threshold and reject otherwise. We compute that here
+         so [fold_reject_message] / [explain] report the true accept/reject,
+         even though [compile_program] routes a top-level Residual_sum to the
+         residual path (the UPLC makes the decision at runtime). [items] must
+         be integer literals — a non-int item is a malformed program. *)
+      let rec sum_items acc = function
+        | [] -> Ok acc
+        | n :: rest -> sum_items (acc + n) rest
+      in
+      (match sum_items 0 items with
+      | Error m -> Error m
+      | Ok sum ->
+          if sum >= threshold then fold_stmt functions tt env cont
+          else
+            let msg =
+              Residual.default_reject_message
+              ^ Printf.sprintf " (sum %d < threshold %d)" sum threshold
+            in
+            Ok (Fold_reject msg))
+
 
 (** Explain-shaped host lines for a program (A3 / ABAS-1 teaching path).
 
@@ -465,6 +506,30 @@ let explain (p : program) : (string list, string) result =
               else loop lo)
         | Ok _, Ok _ ->
             Error "AdaBasic explain: FOR bounds must fold to Int")
+    | Residual_sum { items; threshold; reject_message = _; cont } ->
+        (* Explain the residual sum: list the items, the host-computed sum, the
+           threshold, and the outcome (accept → walk cont; reject → the residual
+           reject message). This is the host-fold view of what the on-chain list
+           walk decides, surfaced for teaching/explain. *)
+        let items_s =
+          items |> List.map string_of_int |> String.concat ", "
+        in
+        lines :=
+          !lines
+          @ [ Printf.sprintf "RESIDUAL SUM [%s] >= %d" items_s threshold ];
+        let sum = List.fold_left ( + ) 0 items in
+        if sum >= threshold then begin
+          lines := !lines @ [ "RESIDUAL SUM accept" ];
+          walk tt env cont
+        end
+        else begin
+          let msg =
+            Residual.default_reject_message
+            ^ Printf.sprintf " (sum %d < threshold %d)" sum threshold
+          in
+          lines := !lines @ [ "RESIDUAL SUM reject → " ^ msg ];
+          Ok (Fold_reject msg)
+        end
   in
   match walk p.type_table [] p.body with
   | Error m -> Error m
@@ -495,8 +560,44 @@ let to_cps (p : program) : (Cabol_cps.Cps_ast.program, string) result =
     Default config requests a source-map v3 skeleton ([emit_source_map =
     true]). FE does not yet supply full Class-A [source_map_locs] tables;
     with [None] locs the backend still emits a valid map JSON (empty
-    name→loc tables) so teaching C01 artifacts satisfy “UPLC + source map”. *)
+    name→loc tables) so teaching C01 artifacts satisfy “UPLC + source map”.
+
+    A program whose top-level body is [Residual_sum] is routed to the residual
+    path ([Residual.compile_outcome]) instead of the host-fold: the decision is
+    made at UPLC runtime by an on-chain list walk, not a pre-folded boolean.
+    This is the surface/IR entry that reaches the residual — not host-fold
+    alone. A non-top-level [Residual_sum] falls through to [to_cps], whose host
+    fold reduces it to a plain Accept/Reject program. *)
 let compile_program ?config (p : program) : Compile.compile_outcome =
+  (* Residual route: a top-level Residual_sum compiles to the on-chain list
+     walk (Residual.compile_outcome), not the host fold. Items beyond the
+     residual bound surface as a single ABAS-RESIDUAL-BOUND diagnostic with no
+     artifacts — the same shape as the ABAS-BOUND FOR exceed. Returns
+     [Some outcome] when a residual compile happened, [None] for a non-residual
+     program so the caller falls through to the host fold. *)
+  let try_residual () : Compile.compile_outcome option =
+    match p.body with
+    | Residual_sum { items; threshold; reject_message; cont = _ } ->
+        let name = p.name in
+        (match Residual.make ~name items with
+        | Error m ->
+            Some
+              {
+                Compile.artifacts = None;
+                diagnostics =
+                  [
+                    Diagnostic.error ~code:"ABAS-RESIDUAL-BOUND" ~message:m
+                      ~origin:Diagnostic.Lowering ~language_id:"adabasic" ();
+                  ];
+              }
+        | Ok c ->
+            Some (Residual.compile_outcome ?reject_message ~threshold c))
+    | _ -> None
+  in
+  (* [None] from try_residual means "not a residual program" → fall through. *)
+  match try_residual () with
+  | Some outcome -> outcome
+  | None -> (
   let config =
     Option.value config ~default:(
       let c = Backend_config.default () in
@@ -536,11 +637,14 @@ let compile_program ?config (p : program) : Compile.compile_outcome =
           source_map_locs = None;
         }
       in
-      Compile.compile_from_cps config input
+      Compile.compile_from_cps config input)
 
 (** BE-009 observational: compile then [Eval_reference.evaluate_validator].
 
-    Host-folded Accept → unit success; Reject → Failure (error term). *)
+    Host-folded Accept → unit success; Reject → Failure (error term). A
+    top-level [Residual_sum] routes through the residual compile path, so the
+    accept/reject decision is made by the on-chain list walk — not a host
+    fold — and is observed here via [Eval_reference]. *)
 let evaluate_program ?config (p : program) : Eval_reference.t =
   let out = compile_program ?config p in
   match out.artifacts with
@@ -886,6 +990,28 @@ let function_add2_gate ~(name : string) ~(a : int) ~(b : int) ~(expect : int) :
                 cont = Accept;
               };
         };
+  }
+
+(** ABAS-5 (W7): residual bounded list-walk sum fixture.
+
+    A top-level [Residual_sum] node. [compile_program] routes it to the
+    residual path ([Residual.compile_outcome]), so the accept/reject decision
+    is made at UPLC runtime by an on-chain list walk over [items]
+    (headList/tailList/unIData + PAdd + PLte), observed via
+    [Eval_reference] — not a host-folded boolean.
+
+    [items] length must be ≤ [Residual.max_n] (else [compile_program] emits an
+    [ABAS-RESIDUAL-BOUND] diagnostic with no artifacts). [~reject_message]
+    (optional) threads a custom message into the residual error term. *)
+let residual_sum_program ~(name : string) ~(items : int list) ~(threshold : int)
+    ?(reject_message : string option) () : program =
+  {
+    name;
+    params = [ "ctx" ];
+    type_table = Basic_types.empty_table;
+    functions = [];
+    purpose = Some Cabol_kernel.Script_context.Spending;
+    body = Residual_sum { items; threshold; reject_message; cont = Accept };
   }
 
 (** ABAS-4: always-accept program stamped with a script purpose.

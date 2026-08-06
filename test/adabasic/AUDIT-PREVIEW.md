@@ -12,7 +12,7 @@ with the W4 pretty/explain/SC suite — still **not** product freeze (no CLI/LSP
 no version bump, residuals below). Tag line for coordinator:
 `FREEZE-CANDIDATE: adabasic ABAS-0..5 teaching prototype (test-adabasic ≥56)`.
 
-**Re-run everything here:** `make test-adabasic` (≥56 OUnit cases at HEAD).
+**Re-run everything here:** `make test-adabasic` (≥65 OUnit cases at HEAD).
 
 ---
 
@@ -154,3 +154,109 @@ Evidence (all registered OUnit ids):
 real `Tx.Outputs` FOR EACH — it walks a host-supplied `List Data`, not a
 decoded on-chain ScriptContext outputs list (blocked until the shared SC list
 decode is standard). Not a goal-complete flag.
+
+## Surface/IR entry reaching the residual (W7)
+
+W7 closes the gap that the W6 residual path was reachable only via the
+`Residual` module directly — there was no `Basic_ir` / `Surface` construct that
+compiled to `Residual.compile_bounded_sum_residual` instead of the host fold.
+W7 adds two entries that reach the residual:
+
+1. **`Basic_ir.Residual_sum`** — an IR `stmt` node
+   (`Residual_sum { items; threshold; reject_message; cont }`). A program
+   whose **top-level body** is `Residual_sum` is routed by
+   `Basic_ir.compile_program` to `Residual.compile_outcome` (the on-chain list
+   walk), so `Basic_ir.evaluate_program` observes the accept/reject decision
+   made at UPLC runtime via `Eval_reference`. `fold_stmt` / `explain` still
+   report the honest host-fold outcome for teaching/explain; a non-top-level
+   `Residual_sum` (e.g. nested under a `Dim`) falls through to `to_cps`, whose
+   host fold reduces it to a plain Accept/Reject program. The
+   `residual_sum_program` fixture builder constructs the IR node. Items beyond
+   `Residual.max_n` surface as an `ABAS-RESIDUAL-BOUND` diagnostic with
+   `artifacts = None` (same shape as `ABAS-BOUND` for the host FOR).
+
+2. **`REQUIRE SUM [...] >= N`** — a surface form parsed by
+   `Surface.parse_program` into a top-level `Residual_sum` node. The WO
+   example:
+
+   ```text
+   PROGRAM ResidualSum
+     REM amounts prepared as residual list
+     REQUIRE SUM [1, 2, 3] >= 6
+     ACCEPT
+   ```
+
+   `REQUIRE SUM [int, int, …] >= N` builds a residual list walk over the int
+   list; accept when `sum ≥ N` (maps onto the residual `PLte(threshold, acc)`
+   accept check). Only `>=` is accepted — a bare `>` is rejected so it does
+   not silently match. The parsed program compiles/evals through the same
+   `Surface.parse_and_compile` / `Surface.parse_and_eval` public API every
+   other surface construct uses. (`REM ...` full-line comments are now
+   recognised, COBOL-style.)
+
+### How a user runs residual eval (CLI path)
+
+AdaBasic ships **no product binary** (library-only — see *Residual* below), so
+the CLI invoke path is exercised through the **same public API a CLI would
+call**. A future `cabol-adabasic` binary would do exactly:
+
+```ocaml
+(* The public API a CLI main() would invoke for a residual sum program. *)
+let outcome = Cabol_adabasic.Surface.parse_and_eval src in
+(* outcome : Cabol_backend.Eval_reference.t
+   — is_unit_success = accept, is_failure = reject *)
+```
+
+or, for UPLC artifacts + source map rather than just the eval verdict:
+
+```ocaml
+let out = Cabol_adabasic.Surface.parse_and_compile src in
+match out.Cabol_backend.Compile.artifacts with
+| Some a -> (* a.uplc_text, a.source_map_v3 — residual list builtins present *)
+| None -> (* out.diagnostics *)
+```
+
+The IR builder is the equivalent entry for programmatic (non-source) use:
+
+```ocaml
+let p = Cabol_adabasic.Basic_ir.residual_sum_program
+          ~name:"ResidualSum" ~items:[1;2;3] ~threshold:6 () in
+let ev = Cabol_adabasic.Basic_ir.evaluate_program p in   (* unit success *)
+let out = Cabol_adabasic.Basic_ir.compile_program p in   (* residual UPLC *)
+```
+
+Evidence (all registered OUnit ids):
+
+- **`test_w7_ir_residual_sum_accept_eval`** — IR `Residual_sum` over `[1;2;3]`
+  (sum 6), threshold 6 ⇒ host-fold accept, compiled UPLC contains the list
+  builtins (`headList`/`mkCons`/`mkNilData`/`iData`/`unIData`/`addInteger`/
+  `lessThanEqualsInteger`), and `evaluate_program` ⇒ `Eval_reference` unit
+  success (the on-chain walk reached accept).
+- **`test_w7_ir_residual_sum_reject_eval`** — same list, threshold 100 ⇒
+  host-fold reject, `evaluate_program` ⇒ `Failure`.
+- **`test_w7_ir_residual_sum_bound_exceed`** — IR `Residual_sum` with 9 items
+  (beyond `max_n`) ⇒ `ABAS-RESIDUAL-BOUND` diagnostic, `artifacts = None`.
+- **`test_w7_ir_residual_sum_custom_message`** — a custom `~reject_message`
+  threads through the residual compile path (artifacts + `Failure`).
+- **`test_w7_ir_residual_sum_explain`** — `explain` emits a `RESIDUAL SUM`
+  header plus accept/reject outcome (the host-fold view of the on-chain
+  decision).
+- **`test_w7_surface_residual_sum_accept`** — `REQUIRE SUM [1, 2, 3] >= 6`
+  parses to a top-level `Residual_sum`, compiled UPLC contains the list
+  builtins, and both `evaluate_program` (IR) and `parse_and_eval` (surface)
+  ⇒ unit success.
+- **`test_w7_surface_residual_sum_reject`** — `REQUIRE SUM [1, 2, 3] >= 100`
+  ⇒ `Failure` on both IR and surface eval entry points.
+- **`test_w7_surface_residual_sum_negatives`** — six malformed `REQUIRE SUM`
+  sources (non-int item, non-int/missing threshold, missing bracket, wrong
+  op, missing open bracket) each fail with a non-empty located message.
+- **`test_w7_surface_residual_sum_pretty`** — `pretty` round-trips the
+  residual sum program, the re-parsed program is still a top-level
+  `Residual_sum`, and it still observationally accepts.
+- Six malformed `REQUIRE SUM` cases are also folded into
+  `test_surface_error_corpus`.
+
+**Still residual (not claimed):** the residual list is still host-supplied
+(literal int list in source/IR), not a decoded on-chain ScriptContext outputs
+list. No product CLI/LSP binary. Not a goal-complete flag.
+

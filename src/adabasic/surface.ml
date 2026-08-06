@@ -484,6 +484,108 @@ let is_for_opener (line : string) : bool =
   let ul = String.uppercase_ascii line in
   String.starts_with ~prefix:"FOR " ul
 
+(** Is [line] a residual-sum REQUIRE opener ([REQUIRE SUM …])?
+
+    Distinguished from a plain [REQUIRE name >= n] so the [build] loop can
+    route [REQUIRE SUM [..] >= N] to the residual list-walk entry. Only the
+    [>=] comparison is supported (sum ≥ threshold ⇒ accept), matching the
+    [Residual.compile_bounded_sum_residual] accept contract. *)
+let is_residual_sum_require (line : string) : bool =
+  let ul = String.uppercase_ascii line in
+  String.starts_with ~prefix:"REQUIRE SUM " ul
+
+(** Parse a list literal body between [ and ]: [1, 2, 3] → [1;2;3].
+
+    Whitespace and a trailing comma are tolerated. Returns [Error] when the
+    contents are not comma-separated integer literals, or the brackets are
+    missing/malformed. [what] names the construct for error messages. *)
+let parse_int_list_literal ~(what : string) (s : string) : (int list, string) result =
+  let s = trim s in
+  let len = String.length s in
+  if len < 2 then Error (Printf.sprintf "%s needs [int, int, …]" what)
+  else if s.[0] <> '[' then Error (Printf.sprintf "%s must start with [" what)
+  else if s.[len - 1] <> ']' then Error (Printf.sprintf "%s must end with ]" what)
+  else
+    let inside = String.sub s 1 (len - 2) in
+    let toks =
+      inside |> String.split_on_char ',' |> List.map trim
+      |> List.filter (fun t -> t <> "")
+    in
+    let rec parse acc = function
+      | [] -> Ok (List.rev acc)
+      | t :: rest -> (
+          match parse_int t with
+          | Error _ -> Error (Printf.sprintf "%s item %S is not an int" what t)
+          | Ok n -> parse (n :: acc) rest)
+    in
+    parse [] toks
+
+(** Parse [REQUIRE SUM [1, 2, 3] >= N] into a [Residual_sum] body-wrapping
+    builder.
+
+    Builds a [Basic_ir.Residual_sum] node whose [items] are the int list and
+    [threshold] is N (accept when sum ≥ N). The continuation is whatever the
+    rest of the program folds (typically [Accept]); a non-empty [cont] is
+    fine because the residual route keys on a top-level [Residual_sum]. Only
+    the [>=] operator is accepted: it maps directly onto the residual
+    [PLte(threshold, acc)] accept check. A bare [>] (without [=]) is rejected
+    so it does not silently match. Returns a string error (caller adds the
+    line number), matching [parse_require]. *)
+let parse_residual_sum line :
+    ((stmt -> stmt), string) result =
+  (* Locate the [>=] operator token via whitespace tokenisation so a [>] inside
+     the int list (there is none) or a bare [>] does not mis-split. *)
+  match
+    List.fold_left
+      (fun (acc, found) tok ->
+        if found then (acc, found)
+        else if String.equal tok ">=" then (acc, true)
+        else (tok :: acc, found))
+      ([], false) (tokens line)
+    |> (fun (rev_before, found) -> (List.rev rev_before, found))
+  with
+  | (_, false) ->
+      Error "expected: REQUIRE SUM [int, int, …] >= N (need >=)"
+  | (before, true) -> (
+      (* [after] = the tokens after the [>=] operator, taken from the raw line
+         split on whitespace so the threshold is the first following token. *)
+      let after_ge =
+        (* Re-tokenise and drop everything up to and including ">=". *)
+        let rec drop = function
+          | [] -> []
+          | t :: rest when String.equal t ">=" -> rest
+          | _ :: rest -> drop rest
+        in
+        drop (tokens line)
+      in
+      match after_ge with
+      | threshold_tok :: _ -> (
+          match parse_int threshold_tok with
+          | Error _ ->
+              Error
+                (Printf.sprintf
+                   "REQUIRE SUM […] >= N: threshold %S is not an int"
+                   threshold_tok)
+          | Ok threshold -> (
+              (* before = [REQUIRE; SUM; <list tokens>] *)
+              match before with
+              | "REQUIRE" :: "SUM" :: bracket_toks -> (
+                  let bracket = String.concat " " bracket_toks in
+                  match parse_int_list_literal ~what:"REQUIRE SUM" bracket with
+                  | Error m -> Error m
+                  | Ok items ->
+                      Ok
+                        (fun cont ->
+                          Residual_sum
+                            {
+                              items;
+                              threshold;
+                              reject_message = None;
+                              cont;
+                            }))
+              | _ -> Error "expected: REQUIRE SUM [int, int, …] >= N"))
+      | [] -> Error "REQUIRE SUM […] >= N: missing threshold")
+
 (** Split lines for a FOR body up to the matching balanced [NEXT].
 
     Each nested [FOR]/[FOR EACH] opener raises the depth; each [NEXT] lowers
@@ -583,11 +685,18 @@ let rec build_for_body (body_lines : (int * string) list) ~line_no :
       | exception _ -> err line_no "FOR body parse failed")
 
 let parse_program (src : string) : (program, parse_error) result =
+  let is_comment (l : string) : bool =
+    String.starts_with ~prefix:"'" l
+    ||
+    let ul = String.uppercase_ascii l in
+    (* COBOL-style REM ... / REM<rest> full-line comments. An inline trailing
+       REM is not a comment; only a line whose first token is REM. *)
+    String.starts_with ~prefix:"REM " ul || ul = "REM"
+  in
   let lines =
     src |> String.split_on_char '\n'
     |> List.mapi (fun i l -> (i + 1, trim l))
-    |> List.filter (fun (_, l) ->
-           l <> "" && not (String.starts_with ~prefix:"'" l))
+    |> List.filter (fun (_, l) -> l <> "" && not (is_comment l))
   in
   match lines with
   | (ln, l) :: rest when String.starts_with ~prefix:"PROGRAM " l ->
@@ -662,6 +771,18 @@ let parse_program (src : string) : (program, parse_error) result =
                         match build ~tt ~functions ~purpose ~final xs with
                         | Error e -> Error e
                         | Ok p -> Ok { p with body = wrap p.body })))
+              else if is_residual_sum_require line then (
+                (* REQUIRE SUM [1, 2, 3] >= N → residual list-walk entry.
+                   Must precede the generic REQUIRE branch (also starts with
+                   "REQUIRE "). Routes to [Basic_ir.Residual_sum], which
+                   [compile_program] compiles via the residual on-chain list
+                   walk (not host-fold). *)
+                match parse_residual_sum line with
+                | Error m -> err line_no m
+                | Ok wrap -> (
+                    match build ~tt ~functions ~purpose ~final xs with
+                    | Error e -> Error e
+                    | Ok p -> Ok { p with body = wrap p.body }))
               else if String.starts_with ~prefix:"REQUIRE " ul then (
                 match parse_require line with
                 | Error m -> err line_no m
@@ -842,6 +963,15 @@ let rec pp_stmt = function
       in
       Printf.sprintf "FOR %s = %s TO %s UP TO %d\n%s\nNEXT\n%s" var lo hi
         up_to (pp_stmt body) (pp_stmt cont)
+  | Residual_sum { items; threshold; reject_message = _; cont } ->
+      (* Pretty-print in the surface REQUIRE SUM [...] >= N form so the
+         residual entry round-trips through the parser. [_] is ACCEPT unless
+         the cont is something else (teaching programs use ACCEPT). *)
+      let items_s =
+        items |> List.map string_of_int |> String.concat ", "
+      in
+      Printf.sprintf "REQUIRE SUM [%s] >= %d\n%s" items_s threshold
+        (pp_stmt cont)
 
 (** Render declared enums as [TYPE … IS ENUM …] lines (one per enum).
 
