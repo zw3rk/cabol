@@ -668,6 +668,13 @@ let test_surface_error_corpus _ =
       "PROGRAM P\nFUNCTION F()\nACCEPT\n";
       "PROGRAM P\nFUNCTION F(a)\nACCEPT\n";
       "PROGRAM P\nFUNCTION F(a, b)\nACCEPT\n";
+      (* ABAS-5 W7 REQUIRE SUM residual malformed cases *)
+      "PROGRAM P\nREQUIRE SUM [1, two, 3] >= 6\nACCEPT\n";
+      "PROGRAM P\nREQUIRE SUM [1, 2, 3] >= lots\nACCEPT\n";
+      "PROGRAM P\nREQUIRE SUM [1, 2, 3 >= 6\nACCEPT\n";
+      "PROGRAM P\nREQUIRE SUM 1, 2, 3] >= 6\nACCEPT\n";
+      "PROGRAM P\nREQUIRE SUM [1, 2, 3] > 6\nACCEPT\n";
+      "PROGRAM P\nREQUIRE SUM [1, 2, 3] >=\nACCEPT\n";
     ]
   in
   assert_bool "corpus ≥ 25" (List.length cases >= 25);
@@ -1712,6 +1719,150 @@ let test_w7_ir_residual_sum_explain _ =
       assert_bool "w7-ir explain: reject outcome"
         (contains ~affix:"RESIDUAL SUM reject" joined))
 
+(** ABAS-5 (W7): surface [REQUIRE SUM [...] >= N] is the preferred WO surface
+    entry that reaches the residual path. The parser builds a
+    [Basic_ir.Residual_sum] node; [Basic_ir.compile_program] /
+    [evaluate_program] route it to the residual on-chain list walk, and
+    [Surface.parse_and_eval] observes the accept/reject decision made at UPLC
+    runtime via Eval_reference. This is the public API a CLI would invoke. *)
+
+(** W7: surface REQUIRE SUM accept — parses [1,2,3] sum 6 ≥ threshold 6. *)
+let w7_residual_sum_accept_src =
+  String.concat "\n"
+    [
+      "PROGRAM ResidualSum";
+      "REM amounts prepared as residual list";
+      "REQUIRE SUM [1, 2, 3] >= 6";
+      "ACCEPT";
+      "";
+    ]
+
+let test_w7_surface_residual_sum_accept _ =
+  (match Surface.parse_program w7_residual_sum_accept_src with
+  | Error e ->
+      assert_failure
+        (Printf.sprintf "w7 surf accept parse: line %d: %s" e.line e.message)
+  | Ok p ->
+      (* The parsed top-level body must be a Residual_sum node. *)
+      (match p.Basic_ir.body with
+      | Basic_ir.Residual_sum _ -> ()
+      | _ -> assert_failure "w7 surf: expected top-level Residual_sum node");
+      let out = Basic_ir.compile_program p in
+      (match out.artifacts with
+      | None ->
+          let diags =
+            String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+          in
+          assert_failure ("w7 surf accept compile: " ^ diags)
+      | Some arts ->
+          assert_bool "w7 surf accept uplc non-empty"
+            (String.length arts.uplc_text > 0);
+          (* Residual evidence: real list builtins in the emitted UPLC. *)
+          List.iter
+            (fun b ->
+              assert_bool
+                (Printf.sprintf "w7 surf accept uplc mentions %s" b)
+                (contains ~affix:b arts.uplc_text))
+            ["headList"; "mkCons"; "mkNilData"; "iData"; "unIData";
+             "addInteger"; "lessThanEqualsInteger"]);
+      assert_bool "w7 surf accept no Error"
+        (not (Diagnostic.has_error out.diagnostics));
+      (* BE-009 observational accept: the on-chain walk reaches accept. *)
+      let ev_ir = Basic_ir.evaluate_program p in
+      assert_bool
+        (Printf.sprintf "w7 surf accept (IR eval) unit; got %s"
+           (Eval_reference.string_of_outcome ev_ir))
+        (Eval_reference.is_unit_success ev_ir));
+  (* Surface entry point — the same public API a CLI would invoke. *)
+  let ev_surf = Surface.parse_and_eval w7_residual_sum_accept_src in
+  assert_bool
+    (Printf.sprintf "w7 surf accept (parse_and_eval) unit; got %s"
+       (Eval_reference.string_of_outcome ev_surf))
+    (Eval_reference.is_unit_success ev_surf)
+
+(** W7: surface REQUIRE SUM reject — same list, threshold 100 ⇒ Failure. *)
+let test_w7_surface_residual_sum_reject _ =
+  let src =
+    String.concat "\n"
+      [
+        "PROGRAM ResidualSumBad";
+        "REQUIRE SUM [1, 2, 3] >= 100";
+        "ACCEPT";
+        "";
+      ]
+  in
+  (match Surface.parse_program src with
+  | Error e ->
+      assert_failure
+        (Printf.sprintf "w7 surf reject parse: line %d: %s" e.line e.message)
+  | Ok p ->
+      let ev = Basic_ir.evaluate_program p in
+      assert_bool
+        (Printf.sprintf "w7 surf reject (IR eval) Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev));
+  let ev_surf = Surface.parse_and_eval src in
+  assert_bool
+    (Printf.sprintf "w7 surf reject (parse_and_eval) Failure; got %s"
+       (Eval_reference.string_of_outcome ev_surf))
+    (Eval_reference.is_failure ev_surf)
+
+(** W7: surface REQUIRE SUM negative — a malformed sum-require is a located
+    parse error, not a silent fall-through to plain REQUIRE. *)
+let test_w7_surface_residual_sum_negatives _ =
+  let cases =
+    [
+      (* not a list literal *)
+      ("PROGRAM P\nREQUIRE SUM [1, two, 3] >= 6\nACCEPT\n", "non-int item");
+      (* missing threshold *)
+      ("PROGRAM P\nREQUIRE SUM [1, 2, 3] >=\nACCEPT\n", "missing threshold");
+      (* non-int threshold *)
+      ("PROGRAM P\nREQUIRE SUM [1, 2, 3] >= lots\nACCEPT\n", "non-int threshold");
+      (* missing closing bracket *)
+      ("PROGRAM P\nREQUIRE SUM [1, 2, 3 >= 6\nACCEPT\n", "missing close ]");
+      (* wrong operator: only >= reaches the residual *)
+      ("PROGRAM P\nREQUIRE SUM [1, 2, 3] > 6\nACCEPT\n", "wrong op");
+      (* missing opening bracket *)
+      ("PROGRAM P\nREQUIRE SUM 1, 2, 3] >= 6\nACCEPT\n", "missing open [")
+    ]
+  in
+  List.iteri
+    (fun i (src, label) ->
+      match Surface.parse_program src with
+      | Ok _ ->
+          assert_failure
+            (Printf.sprintf "w7 surf negative %d (%s): expected Error: %S" i label src)
+      | Error e ->
+          assert_bool
+            (Printf.sprintf "case %d (%s) empty msg" i label)
+            (String.trim e.message <> "");
+          assert_bool
+            (Printf.sprintf "case %d (%s) line ≥ 1" i label)
+            (e.line >= 1))
+    cases
+
+(** W7: surface REQUIRE SUM pretty round-trips through the parser and still
+    reaches the residual accept. *)
+let test_w7_surface_residual_sum_pretty _ =
+  (match Surface.parse_program w7_residual_sum_accept_src with
+  | Error e -> assert_failure ("w7 pretty parse: " ^ e.message)
+  | Ok p ->
+      let pretty = Surface.pretty p in
+      assert_bool "w7 pretty REQUIRE SUM"
+        (contains ~affix:"REQUIRE SUM" pretty);
+      assert_bool "w7 pretty >= threshold" (contains ~affix:">=" pretty);
+      (match Surface.parse_program pretty with
+      | Error e -> assert_failure ("w7 pretty round-trip: " ^ e.message)
+      | Ok p2 ->
+          (match p2.Basic_ir.body with
+          | Basic_ir.Residual_sum _ -> ()
+          | _ -> assert_failure "w7 round-trip: expected Residual_sum");
+          let ev = Basic_ir.evaluate_program p2 in
+          assert_bool
+            (Printf.sprintf "w7 pretty round-trip accept unit; got %s"
+               (Eval_reference.string_of_outcome ev))
+            (Eval_reference.is_unit_success ev)))
+
 let suite =
   "adabasic"
   >::: [
@@ -1818,6 +1969,15 @@ let suite =
          >:: test_w7_ir_residual_sum_custom_message;
          "W7: IR Residual_sum explain accept/reject"
          >:: test_w7_ir_residual_sum_explain;
+         (* ABAS-5 (W7): surface REQUIRE SUM [...] >= N reaches residual *)
+         "W7: surface REQUIRE SUM accept → Eval_reference unit"
+         >:: test_w7_surface_residual_sum_accept;
+         "W7: surface REQUIRE SUM reject → Eval_reference Failure"
+         >:: test_w7_surface_residual_sum_reject;
+         "W7: surface REQUIRE SUM malformed → located error"
+         >:: test_w7_surface_residual_sum_negatives;
+         "W7: surface REQUIRE SUM pretty round-trip"
+         >:: test_w7_surface_residual_sum_pretty;
        ]
 
 let () = run_test_tt_main suite
