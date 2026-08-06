@@ -2386,6 +2386,85 @@ let test_w11_c01_residual_redeemer_need_param _ =
     (Eval_reference.is_failure ev_reject)
 
 (* ========================================================================== *)
+(* W11 (optional) — pluc ledger-cost measurement on residual UPLC             *)
+(* ========================================================================== *)
+
+(** [pluc_cost] parser is a pure function — these run unconditionally. *)
+
+let test_w11_parse_pluc_cost_both _ =
+  let c = Residual.parse_pluc_cost "({cpu: 16100 | mem: 200})" in
+  (match c.cpu with
+   | Some n -> assert_equal ~printer:string_of_int 16100 n
+   | None -> assert_failure "W11 parse cpu: expected Some 16100");
+  (match c.mem with
+   | Some n -> assert_equal ~printer:string_of_int 200 n
+   | None -> assert_failure "W11 parse mem: expected Some 200")
+
+let test_w11_parse_pluc_cost_large _ =
+  let c = Residual.parse_pluc_cost "({cpu: 1000000 | mem: 4096})" in
+  (match c.cpu with
+   | Some n -> assert_equal ~printer:string_of_int 1_000_000 n
+   | None -> assert_failure "W11 parse cpu large: expected Some");
+  (match c.mem with
+   | Some n -> assert_equal ~printer:string_of_int 4096 n
+   | None -> assert_failure "W11 parse mem large: expected Some")
+
+let test_w11_parse_pluc_cost_garbage _ =
+  let c = Residual.parse_pluc_cost "pluc: no cost line here" in
+  assert_bool "W11 parse garbage cpu: expected None" (c.cpu = None);
+  assert_bool "W11 parse garbage mem: expected None" (c.mem = None)
+
+(** Skip wrapper: pluc-dependent tests skip (not fail) when [pluc] is not on
+    PATH, mirroring the PasCard [pluc_on_path] honesty convention. *)
+let w11_skip_if_no_pluc () =
+  if not (Residual.pluc_on_path ()) then
+    OUnit.skip_if true "pluc not on PATH"
+
+(** Helper: assert a cost field is [Some] and return its value. *)
+let w11_assert_some_cost ~label = function
+  | None -> assert_failure (label ^ ": expected Some cost")
+  | Some n -> n
+
+(** pluc measures a cost on the residual-sum UPLC. The residual sum ignores
+    [ctx] (host-built list), so its cost is a fixed constant — but a real
+    {cpu; mem} pair proves the UPLC parses + reduces under pluc, i.e. the
+    bracket notation the backend emits is real UPLC, not just text. *)
+let test_w11_pluc_cost_residual_sum _ =
+  w11_skip_if_no_pluc ();
+  let out =
+    Cabol_adabasic.Surface.parse_and_compile
+      (String.concat "\n"
+         ["PROGRAM ResidualSum"; "REQUIRE SUM [1, 2, 3] >= 6"; "ACCEPT"; ""])
+  in
+  (match out.artifacts with
+   | None -> assert_failure "W11 pluc cost: expected artifacts"
+   | Some _ -> (
+       match Residual.pluc_cost_of_outcome out with
+       | Error e -> assert_failure ("W11 pluc cost: " ^ e)
+       | Ok c ->
+           let _ = w11_assert_some_cost ~label:"residual cpu" c.cpu in
+           let _ = w11_assert_some_cost ~label:"residual mem" c.mem in
+           ()))
+
+(** pluc measures a cost on the C01 product residual UPLC too — the two-axis
+    residual (redeemer + lovelace) parses + reduces under pluc. *)
+let test_w11_pluc_cost_c01_residual _ =
+  w11_skip_if_no_pluc ();
+  let out =
+    Residual.compile_c01_outcome ~need:5
+      ~purpose:Cabol_kernel.Script_context.Spending ()
+  in
+  (match out.artifacts with
+   | None -> assert_failure "W11 pluc cost c01: expected artifacts"
+   | Some _ -> (
+       match Residual.pluc_cost_of_outcome out with
+       | Error e -> assert_failure ("W11 pluc cost c01: " ^ e)
+       | Ok c ->
+           let _ = w11_assert_some_cost ~label:"c01 cpu" c.cpu in
+           let _ = w11_assert_some_cost ~label:"c01 mem" c.mem in
+           ()))
+
+(* ========================================================================== *)
 (* W8 — product-ish CLI invoke path (adabasic_main)                            *)
 (* ========================================================================== *)
 
@@ -2929,6 +3008,17 @@ let suite =
          >:: test_w11_c01_residual_custom_message;
          "W11: C01 product residual redeemer_need parameterised"
          >:: test_w11_c01_residual_redeemer_need_param;
+         (* ABAS-5 (W11 optional): pluc ledger-cost measurement *)
+         "W11: parse_pluc_cost both axes"
+         >:: test_w11_parse_pluc_cost_both;
+         "W11: parse_pluc_cost large values"
+         >:: test_w11_parse_pluc_cost_large;
+         "W11: parse_pluc_cost garbage → None"
+         >:: test_w11_parse_pluc_cost_garbage;
+         "W11: pluc cost on residual sum UPLC"
+         >:: test_w11_pluc_cost_residual_sum;
+         "W11: pluc cost on C01 product residual UPLC"
+         >:: test_w11_pluc_cost_c01_residual;
        ]
 
 let () = run_test_tt_main suite

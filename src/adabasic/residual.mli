@@ -193,3 +193,38 @@ val eval_c01_residual_sc :
   need:int ->
   Cabol_kernel.Sc_fixture.t ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
+(* ========================================================================== *)
+(* W11 (optional) — pluc ledger-cost measurement on residual UPLC             *)
+(* ========================================================================== *)
+
+(** Ledger execution cost reported by [pluc] (CPU steps + memory units). These
+    are the Cardano execution units CABOL performance is measured in (see the
+    project [AGENTS.md] Performance Measurement). [None] fields when [pluc]
+    could not report that axis. *)
+type pluc_cost = {
+  cpu : int option;
+  mem : int option;
+}
+
+(** Is [pluc] on [PATH]? Cost measurement is only asserted when this is true;
+    pluc-dependent tests skip (not fail) without pluc, mirroring the PasCard
+    [pluc_on_path] convention. *)
+val pluc_on_path : unit -> bool
+
+(** Parse a [pluc] [--costs-stdout] line of the form
+    [({cpu: 16100 | mem: 200})] into a [pluc_cost]. Returns
+    [{cpu = None; mem = None}] when the line does not match. *)
+val parse_pluc_cost : string -> pluc_cost
+
+(** Measure the ledger cost of [uplc_text] via [pluc --costs-stdout]. Writes
+    the UPLC to a temp file, runs [pluc], and parses the trailing cost line.
+    Returns [Error] when [pluc] is missing, exits non-zero, or emits no cost
+    line — callers must guard with [pluc_on_path]. Mirrors the PasCard
+    [pluc_flat_encode] temp-file pattern (reimplemented, not imported). *)
+val pluc_cost_of_uplc : string -> (pluc_cost, string) result
+
+(** Measure the ledger cost of a residual compile outcome's UPLC via [pluc].
+    [Error] when [artifacts = None] or [pluc] fails. *)
+val pluc_cost_of_outcome :
+  Cabol_backend.Compile.compile_outcome -> (pluc_cost, string) result

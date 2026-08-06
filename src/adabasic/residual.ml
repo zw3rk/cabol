@@ -593,3 +593,104 @@ let eval_c01_residual_sc ?(reject_message = default_c01_reject_message)
         Eval_reference.evaluate_validator_with_data arts ctx
   in
   (out, ev)
+
+(* ========================================================================== *)
+(* W11 (optional) — pluc ledger-cost measurement on residual UPLC             *)
+(* ========================================================================== *)
+
+(** Ledger execution cost reported by [pluc] (CPU steps + memory units).
+
+    These are the Cardano execution units [pluc] reports via
+    [--costs-stdout] — the metric CABOL performance is measured in (see the
+    project README / [AGENTS.md] Performance Measurement). [None] fields when
+    [pluc] is absent or the output could not be parsed. *)
+type pluc_cost = {
+  cpu : int option;
+  mem : int option;
+}
+
+(** Is [pluc] on [PATH]? Honesty gate: cost measurement is only asserted when
+    this is true — pluc-dependent tests skip (not fail) on machines without
+    pluc, mirroring the PasCard [pluc_on_path] convention. *)
+let pluc_on_path () : bool =
+  Sys.command "command -v pluc >/dev/null 2>&1" = 0
+
+(** Parse a [pluc] [--costs-stdout] line of the form
+    [({cpu: 16100 | mem: 200})] into a [pluc_cost].
+
+    Returns [{cpu = None; mem = None}] when the line does not match, so callers
+    can distinguish "pluc ran but produced no costs" from a parse failure.
+    Hand-rolled (no [Str] dependency) — scans for the [cpu:] / [mem:] markers
+    and reads the following run of digits. *)
+let parse_pluc_cost (line : string) : pluc_cost =
+  let len = String.length line in
+  (* Find the integer immediately following the marker [prefix] (e.g. "cpu:").
+     Returns [Some n] when a run of ≥1 digits follows the marker, [None]
+     otherwise. *)
+  let find_int_after (prefix : string) : int option =
+    let plen = String.length prefix in
+    let rec scan i =
+      if i + plen > len then None
+      else if String.sub line i plen = prefix then begin
+        let j = ref (i + plen) in
+        while !j < len && (line.[!j] = ' ' || line.[!j] = '\t') do incr j done;
+        let start = !j in
+        while !j < len && line.[!j] >= '0' && line.[!j] <= '9' do incr j done;
+        if !j > start then Some (int_of_string (String.sub line start (!j - start)))
+        else None
+      end
+      else scan (i + 1)
+    in
+    scan 0
+  in
+  { cpu = find_int_after "cpu:"; mem = find_int_after "mem:" }
+
+(** Measure the ledger cost of [uplc_text] via [pluc --costs-stdout].
+
+    Writes the UPLC to a temp file, runs [pluc --costs-stdout], captures the
+    trailing cost line, and parses it into a [pluc_cost]. Returns
+    [Error] when [pluc] is missing, exits non-zero, or emits no cost line —
+    callers must guard with [pluc_on_path]. Mirrors the PasCard
+    [pluc_flat_encode] temp-file pattern (reimplemented under adabasic, not
+    imported). *)
+let pluc_cost_of_uplc (uplc_text : string) : (pluc_cost, string) result =
+  let tmp_in = Filename.temp_file "adabasic_cost_" ".uplc" in
+  let oc = open_out tmp_in in
+  output_string oc uplc_text;
+  close_out oc;
+  let tmp_out = Filename.temp_file "adabasic_cost_" ".out" in
+  let cmd =
+    Printf.sprintf "pluc --costs-stdout %s > %s 2>/dev/null"
+      (Filename.quote tmp_in) (Filename.quote tmp_out)
+  in
+  let rc = Sys.command cmd in
+  let cost_opt =
+    if Sys.file_exists tmp_out then (
+      let ic = open_in tmp_out in
+      let n = in_channel_length ic in
+      let s = really_input_string ic n in
+      close_in ic;
+      (* The cost line is the last non-empty line: "({cpu: N | mem: N})". *)
+      let lines = List.filter (fun l -> l <> "") (String.split_on_char '\n' s) in
+      match List.rev lines with
+      | last :: _ -> Some last
+      | [] -> None)
+    else None
+  in
+  (try Sys.remove tmp_in with _ -> ());
+  (try Sys.remove tmp_out with _ -> ());
+  match (rc, cost_opt) with
+  | 0, Some line -> Ok (parse_pluc_cost line)
+  | 0, None -> Error "pluc ran but emitted no cost line"
+  | rc, _ ->
+      Error
+        (Printf.sprintf "pluc --costs-stdout failed (exit %d); ensure pluc on PATH"
+           rc)
+
+(** Measure the ledger cost of a residual compile outcome's UPLC via [pluc].
+    [Error] when [artifacts = None] or [pluc] fails (see [pluc_cost_of_uplc]). *)
+let pluc_cost_of_outcome (out : Compile.compile_outcome) :
+    (pluc_cost, string) result =
+  match out.artifacts with
+  | None -> Error "no artifacts (compile failed before pluc)"
+  | Some arts -> pluc_cost_of_uplc arts.uplc_text

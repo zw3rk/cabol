@@ -10,12 +10,12 @@ map at hand.
 **Freeze candidate (W11):** the residual path (list-walk sum, bounded FOR,
 SC-Data lovelace, **and the new C01 product residual**) is freeze-candidate
 for the teaching prototype once the controller harvests `make test-adabasic`
-green at HEAD (101 OUnit cases). Still **not** product freeze (no CLI/LSP cost
-report, no version bump, the residuals below). Tag line for coordinator:
+green at HEAD (106 OUnit cases). Still **not** product freeze (no CLI/LSP cost
+   suite); the teaching invoke path only). Tag line for coordinator:
 
-`FREEZE-CANDIDATE: adabasic residual path W6–W11 (test-adabasic = 101; C01 product residual; Tx.Outputs FOR EACH, full BASIC, ledger costs open).`
+`FREEZE-CANDIDATE: adabasic residual path W6–W11 (test-adabasic = 106; C01 product residual + pluc cost; Tx.Outputs FOR EACH, full BASIC, ledger costs open).`
 
-**Re-run everything here:** `make test-adabasic` (101 OUnit cases at HEAD).
+**Re-run everything here:** `make test-adabasic` (106 OUnit cases at HEAD).
 
 ---
 
@@ -110,6 +110,26 @@ only on redeemer-accept does the lovelace walk (`PLte`/
   accepts a redeemer-9 fixture when `redeemer_need=9`, rejects it under the
   default 0.
 
+### W11 (optional) — pluc ledger-cost measurement on residual UPLC
+
+`pluc` (Plutus Evaluator in C) reports Cardano execution units (CPU steps +
+memory units) via `--costs-stdout`. W11 wires this into AdaBasic as a `cost`
+CLI subcommand and `Residual.pluc_cost_*` helpers. The cost output format is
+`({cpu: N | mem: N})`; the bracket UPLC the backend emits parses + reduces
+under pluc (real UPLC, not just text). pluc-dependent tests skip (not fail)
+when pluc is absent (PasCard `pluc_on_path` honesty convention).
+
+- `test_w11_parse_pluc_cost_both` — `({cpu: 16100 | mem: 200})` → `{Some 16100;
+  Some 200}` (pure parser, unconditional).
+- `test_w11_parse_pluc_cost_large` — large values parse correctly.
+- `test_w11_parse_pluc_cost_garbage` — non-matching line → `{None; None}`.
+- `test_w11_pluc_cost_residual_sum` — residual-sum UPLC → real `{Some cpu; Some
+  mem}` under pluc (skips without pluc).
+- `test_w11_pluc_cost_c01_residual` — C01 product residual UPLC → real cost too.
+
+CLI: `adabasic cost FILE.abas` prints `cost: cpu=N mem=N (residual|host-fold)`,
+exit 0 on a measured cost, 1 on compile error or missing pluc.
+
 ---
 
 ## Stable host message contracts (cross-referenced by tests)
@@ -140,12 +160,13 @@ This is **not** goal completion. Honest open items carried forward:
    It is not a full COBOL/BASIC language (no file section, no working-storage,
    no full arithmetic expressions beyond host-folded `Add`/`Gt`/`Ge`/`Eq`).
 
-3. **Ledger costs** — no `pluc`-based on-chain cost report wired into the test
-   suite. Performance for CABOL is measured in Cardano execution units
-   (CPU/memory) via `pluc`; `pluc --costs-stdout` is available on the PATH
-   (nix) and parses the bracket UPLC the backend emits, but W11 ships no cost
-   measurement integrated into `make test-adabasic` (deferred — the residual
-   UPLC is the same shape/size as the residual sum/lovelace walk).
+3. **Ledger costs** — `pluc`-based cost measurement now exists as a W11
+   **optional** slice (`adabasic cost FILE.abas` CLI + `Residual.pluc_cost_*`
+   helpers + 5 OUnit cases), but it is **not** a full ledger-era conformance
+   report: it measures the bare-program cost (the residual-sum program ignores
+   `ctx`, so its cost is a fixed constant), not an applied-to-script-context
+   validation cost, and it is not a budget/ex-budget model. See the
+   *W11 (optional) — pluc ledger-cost* inventory below.
 
 4. **No product CLI/LSP** — W8 ships a product-**ish** teaching invoke path
    (`adabasic` binary: `eval`/`compile`/`check`/`parse`), not a full product
