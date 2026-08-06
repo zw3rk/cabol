@@ -1,0 +1,7 @@
+# Multi-require body → right-folded Seq ending accept
+program MultiRequire
+params ctx
+require-eq 1 1
+require-lt 0 1
+require-true
+accept

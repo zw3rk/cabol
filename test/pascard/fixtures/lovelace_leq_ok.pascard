@@ -1,0 +1,4 @@
+# lovelace-leq need=5 have=10 → host Value.leq folds to Accept
+program LovelaceLeqOk
+params ctx
+lovelace-leq 5 10

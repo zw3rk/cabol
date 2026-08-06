@@ -1,0 +1,4 @@
+# Bare reject — default message "reject" (no free-text tokens)
+program RejectBare
+params ctx
+reject

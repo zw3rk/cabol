@@ -660,6 +660,96 @@ let test_fixture_purpose_minting _ =
       assert_artifacts_ok ~label:"fixture purpose_minting compile"
         (Pascard.compile_program p)
 
+(* -------------------------------------------------------------------------- *)
+(* Additional fixtures: reject bare, purpose minting params-first,            *)
+(* lovelace-leq ok, require-false, multi-require                               *)
+(* -------------------------------------------------------------------------- *)
+
+let test_fixture_reject_bare _ =
+  match Pascard.Parse.of_file (fixture_path "reject_bare.pascard") with
+  | Error msg -> assert_failure ("fixture reject_bare parse: " ^ msg)
+  | Ok p ->
+      assert_equal "RejectBare" p.name;
+      (match p.body with
+      | Pascard.Ast.Reject "reject" -> ()
+      | _ -> assert_failure "fixture reject_bare: expected Reject \"reject\"");
+      let out = Pascard.compile_program p in
+      assert_artifacts_ok ~label:"fixture reject_bare compile" out;
+      match out.artifacts with
+      | None -> assert_failure "fixture reject_bare: unreachable None"
+      | Some arts ->
+          assert_bool "fixture reject_bare: uplc contains error-ish term"
+            (contains_substr (String.lowercase_ascii arts.uplc_text) "error")
+
+let test_fixture_purpose_minting_params_first _ =
+  match
+    Pascard.Parse.of_file
+      (fixture_path "purpose_minting_params_first.pascard")
+  with
+  | Error msg ->
+      assert_failure ("fixture purpose_minting_params_first parse: " ^ msg)
+  | Ok p ->
+      assert_equal "PurposeMintingParamsFirst" p.name;
+      assert_equal ~printer:purpose_printer
+        (Some Cabol_kernel.Script_context.Minting) p.purpose;
+      assert_equal [ "ctx" ] p.params;
+      assert_equal Pascard.Ast.Accept p.body;
+      assert_artifacts_ok ~label:"fixture purpose_minting_params_first compile"
+        (Pascard.compile_program p)
+
+let test_fixture_lovelace_leq_ok _ =
+  match Pascard.Parse.of_file (fixture_path "lovelace_leq_ok.pascard") with
+  | Error msg -> assert_failure ("fixture lovelace_leq_ok parse: " ^ msg)
+  | Ok p ->
+      assert_equal "LovelaceLeqOk" p.name;
+      (match p.body with
+      | Pascard.Ast.RequireLovelaceLeq
+          { need = 5; have = 10; message = "lovelace-insufficient" } ->
+          ()
+      | _ ->
+          assert_failure
+            "fixture lovelace_leq_ok: expected RequireLovelaceLeq 5 10");
+      (* Host-fold → THalt unit (no residual If). *)
+      (match Pascard.Lower.to_cps p with
+      | Error msg -> assert_failure ("fixture lovelace_leq_ok lower: " ^ msg)
+      | Ok cps -> (
+          match cps.body with
+          | Cabol_cps.Cps_ast.THalt (TValue VUnit) -> ()
+          | _ ->
+              assert_failure
+                "fixture lovelace_leq_ok: expected host-folded THalt unit"));
+      assert_artifacts_ok ~label:"fixture lovelace_leq_ok compile"
+        (Pascard.compile_program p)
+
+let test_fixture_require_false _ =
+  match Pascard.Parse.of_file (fixture_path "require_false.pascard") with
+  | Error msg -> assert_failure ("fixture require_false parse: " ^ msg)
+  | Ok p ->
+      assert_equal "RequireFalse" p.name;
+      (match p.body with
+      | Pascard.Ast.Require (Pascard.Ast.Bool false, "require-false") -> ()
+      | _ ->
+          assert_failure
+            "fixture require_false: expected Require (Bool false, …)");
+      let out = Pascard.compile_program p in
+      assert_artifacts_ok ~label:"fixture require_false compile" out;
+      match out.artifacts with
+      | None -> assert_failure "fixture require_false: unreachable None"
+      | Some arts ->
+          assert_bool "fixture require_false: uplc contains error-ish term"
+            (contains_substr (String.lowercase_ascii arts.uplc_text) "error")
+
+let test_fixture_multi_require _ =
+  match Pascard.Parse.of_file (fixture_path "multi_require.pascard") with
+  | Error msg -> assert_failure ("fixture multi_require parse: " ^ msg)
+  | Ok p ->
+      assert_equal "MultiRequire" p.name;
+      assert_bool "multi_require ends Accept" (stmt_ends_accept p.body);
+      assert_bool "multi_require has nested Seq (3 requires + accept)"
+        (stmt_seq_depth p.body >= 3);
+      assert_artifacts_ok ~label:"fixture multi_require compile"
+        (Pascard.compile_program p)
+
 let test_parse_require_value_leq_simple _ =
   let src =
     "program ValLeq\nparams ctx\nrequire-value-leq 5 10\naccept\n"
@@ -795,6 +885,16 @@ let suite =
          >:: test_fixture_require_chain;
          "fixture purpose_minting.pascard parse+compile"
          >:: test_fixture_purpose_minting;
+         "fixture reject_bare.pascard parse+compile"
+         >:: test_fixture_reject_bare;
+         "fixture purpose_minting_params_first.pascard parse+compile"
+         >:: test_fixture_purpose_minting_params_first;
+         "fixture lovelace_leq_ok.pascard parse+lower+compile"
+         >:: test_fixture_lovelace_leq_ok;
+         "fixture require_false.pascard parse+compile"
+         >:: test_fixture_require_false;
+         "fixture multi_require.pascard parse+compile"
+         >:: test_fixture_multi_require;
          "parse require-value-leq simple form"
          >:: test_parse_require_value_leq_simple;
          "CLI pascard version exit 0" >:: test_cli_version_smoke;
