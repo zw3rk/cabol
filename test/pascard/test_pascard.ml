@@ -2411,6 +2411,148 @@ let test_schema_constr_field_inject_eval _ =
                (Eval_reference.string_of_outcome ev))
             (not (Eval_reference.is_unit_success ev))
 
+(** Walk CPS term for a primop (PASC-4 residual evidence). *)
+let rec cps_has_primop (target : Cabol_cps.Cps_ast.primop) = function
+  | Cabol_cps.Cps_ast.TPrimApp (op, args, _) ->
+      op = target || List.exists (cps_has_primop target) args
+  | TLet (_, e, b) -> cps_has_primop target e || cps_has_primop target b
+  | TLetCont (_, _, e, b) ->
+      cps_has_primop target e || cps_has_primop target b
+  | TApp (f, args) ->
+      cps_has_primop target f || List.exists (cps_has_primop target) args
+  | TContApp (_, args) -> List.exists (cps_has_primop target) args
+  | TIf (c, t, e) ->
+      cps_has_primop target c || cps_has_primop target t
+      || cps_has_primop target e
+  | TSelect (t, _) | THalt t -> cps_has_primop target t
+  | TValue _ | TVar _ | TError _ -> false
+
+(** PASC-4: residual fixed-length list sum (PAdd chain) + threshold accept. *)
+let test_bound_coll_sum_threshold_accept _ =
+  match Pascard.Bound_coll.make ~name:"weights" ~max_len:8 [ 10; 20; 30 ] with
+  | Error e -> assert_failure e
+  | Ok c ->
+      assert_equal ~printer:string_of_int 60 (Pascard.Bound_coll.sum c);
+      let p =
+        Pascard.Bound_coll.to_sum_threshold_program ~threshold:50 c
+      in
+      assert_bool "host accept sum≥threshold"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+      (match Pascard.Lower.to_cps p with
+      | Error m -> assert_failure ("sum threshold to_cps: " ^ m)
+      | Ok cps ->
+          assert_bool "residual CPS has PAdd"
+            (cps_has_primop Cabol_cps.Cps_ast.PAdd cps.body);
+          assert_bool "residual CPS has PLte"
+            (cps_has_primop Cabol_cps.Cps_ast.PLte cps.body));
+      assert_artifacts_ok ~label:"sum threshold accept compile"
+        (Pascard.compile_program p);
+      let r = eval_validator_of_program p in
+      assert_bool
+        (Printf.sprintf "sum threshold accept → unit; got %s"
+           (Eval_reference.string_of_outcome r))
+        (Eval_reference.is_unit_success r)
+
+(** PASC-4: residual sum below threshold → Eval_reference Failure. *)
+let test_bound_coll_sum_threshold_reject _ =
+  match Pascard.Bound_coll.make ~name:"weights" ~max_len:8 [ 10; 20; 30 ] with
+  | Error e -> assert_failure e
+  | Ok c ->
+      let p =
+        Pascard.Bound_coll.to_sum_threshold_program ~threshold:100 c
+      in
+      assert_bool "host reject sum<threshold"
+        (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p));
+      (match Pascard.Lower.to_cps p with
+      | Error m -> assert_failure m
+      | Ok cps ->
+          assert_bool "reject path still residual PAdd"
+            (cps_has_primop Cabol_cps.Cps_ast.PAdd cps.body));
+      assert_artifacts_ok ~label:"sum threshold reject compile"
+        (Pascard.compile_program p);
+      let r = eval_validator_of_program p in
+      assert_bool
+        (Printf.sprintf "sum threshold reject → Failure; got %s"
+           (Eval_reference.string_of_outcome r))
+        (Eval_reference.is_failure r)
+
+(** PASC-4: multi-step four ints residual-sum (1+2+3+4=10) ≥ 10. *)
+let test_bound_coll_sum_threshold_multi_step _ =
+  match Pascard.Bound_coll.make ~name:"xs" ~max_len:8 [ 1; 2; 3; 4 ] with
+  | Error e -> assert_failure e
+  | Ok c ->
+      let p =
+        Pascard.Bound_coll.to_sum_threshold_program ~name:"PasCard-sum-n4"
+          ~threshold:10 c
+      in
+      (match Pascard.Lower.to_cps p with
+      | Error m -> assert_failure m
+      | Ok cps ->
+          assert_bool "n4 residual PAdd"
+            (cps_has_primop Cabol_cps.Cps_ast.PAdd cps.body));
+      let r = eval_validator_of_program p in
+      assert_bool
+        (Printf.sprintf "sum n4 unit; got %s"
+           (Eval_reference.string_of_outcome r))
+        (Eval_reference.is_unit_success r)
+
+(** PASC-3: evaluate_validator_with_data + Sc_fixture Data blob accept. *)
+let test_eval_with_sc_fixture_data_accept _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let p = Pascard.c01_from_sc_fixture fx in
+  (* Fresh base without double inject: c01_from_sc_fixture already injects. *)
+  let out = Pascard.compile_program p in
+  assert_artifacts_ok ~label:"c01 sc data path compile" out;
+  match out.artifacts with
+  | None -> assert_failure "no artifacts for with_data path"
+  | Some arts ->
+      let ctx = Cabol_kernel.Sc_fixture.to_script_context_data fx in
+      let r = Eval_reference.evaluate_validator_with_data arts ctx in
+      assert_bool
+        (Printf.sprintf "with_data C01 accept unit; got %s"
+           (Eval_reference.string_of_outcome r))
+        (Eval_reference.is_unit_success r);
+      (* Helper mirrors the same path. *)
+      let base =
+        Pascard.always_accept_ast ~name:"PasCard-data-arg" ()
+      in
+      let out2, ev2 = Pascard.eval_with_sc_fixture_data fx base in
+      assert_artifacts_ok ~label:"eval_with_sc_fixture_data" out2;
+      assert_bool
+        (Printf.sprintf "helper with_data unit; got %s"
+           (Eval_reference.string_of_outcome ev2))
+        (Eval_reference.is_unit_success ev2)
+
+(** PASC-5 CLI: compile -o writes .uplc; --source-map writes .uplc.map. *)
+let test_cli_compile_source_map _ =
+  skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
+  let src = fixture_path "accept.pascard" in
+  let tmp =
+    Filename.concat (Filename.get_temp_dir_name ())
+      (Printf.sprintf "pascard-sm-%d.uplc" (Random.bits ()))
+  in
+  let map_path = tmp ^ ".map" in
+  let cleanup () =
+    (try Sys.remove tmp with _ -> ());
+    try Sys.remove map_path with _ -> ()
+  in
+  cleanup ();
+  let status =
+    Sys.command
+      (Printf.sprintf "%s compile %s -o %s --source-map >/dev/null 2>&1"
+         (Filename.quote pascard_exe) (Filename.quote src)
+         (Filename.quote tmp))
+  in
+  assert_equal ~printer:string_of_int ~msg:"compile --source-map exit 0" 0
+    status;
+  assert_bool "wrote .uplc" (Sys.file_exists tmp);
+  assert_bool "wrote .uplc.map" (Sys.file_exists map_path);
+  let uplc = In_channel.with_open_text tmp In_channel.input_all in
+  let sm = In_channel.with_open_text map_path In_channel.input_all in
+  assert_bool "uplc non-empty" (String.length uplc > 0);
+  assert_bool "source map non-empty" (String.length sm > 0);
+  cleanup ()
+
 (** PASC-5: compile path emits source_map_v3 (C01 + C06). *)
 let test_source_map_v3_c01_c06 _ =
   let check ~label (p : Pascard.Ast.program) =
@@ -3506,6 +3648,16 @@ let suite =
          >:: test_bound_require_len_threshold;
          "PASC-4: list literal + threshold residual"
          >:: test_list_literal_threshold;
+         "PASC-4: residual sum+threshold PAdd accept"
+         >:: test_bound_coll_sum_threshold_accept;
+         "PASC-4: residual sum+threshold PAdd reject"
+         >:: test_bound_coll_sum_threshold_reject;
+         "PASC-4: residual sum multi-step n4"
+         >:: test_bound_coll_sum_threshold_multi_step;
+         "PASC-3: evaluate_validator_with_data Sc_fixture accept"
+         >:: test_eval_with_sc_fixture_data_accept;
+         "PASC-5 CLI: compile -o + --source-map writes .uplc.map"
+         >:: test_cli_compile_source_map;
          "PASC-5: Menhir six purposes" >:: test_menhir_six_purposes;
          "PASC-1: when Claim(amount) payload syntax"
          >:: test_when_payload_syntax;

@@ -68,3 +68,69 @@ let to_threshold_program ?(name = "PasCard-threshold-treasury")
     types = [];
     functions = [];
   }
+
+(** Bound for residual bulk-sum lists (unbounded UPLC fold still open). *)
+let max_sum_residual_n = 8
+
+(** Fixed-length residual sum + threshold (PASC-4 on-chain-style fold).
+
+    Host supplies a bounded int list (N ≤ [max_sum_residual_n]). The body
+    is a chain of [Let]s that lower to residual [PAdd] (identity-cont),
+    then [Require (Le threshold sum)] → residual [PLte] under [TIf].
+
+    Stronger than [to_threshold_program]: that helper injects a host-folded
+    scalar only; this keeps the multi-step integer reduction in CPS/UPLC.
+    Empty list sums to 0 (no [PAdd]); singleton skips [PAdd] and residual-
+    compares. Accepts iff [threshold ≤ sum items]. *)
+let to_sum_threshold_program ?(name = "PasCard-sum-threshold")
+    ?(reject_message = "sum-threshold: below threshold") ~(threshold : int)
+    (c : t) : Ast.program =
+  let items = c.items in
+  let n = List.length items in
+  if n > max_sum_residual_n then
+    invalid_arg
+      (Printf.sprintf
+         "Bound_coll.to_sum_threshold_program: N=%d exceeds bound %d" n
+         max_sum_residual_n);
+  (* Left-associated residual sum: s0 = a0; s_{i+1} = s_i + a_{i+1}.
+     Intermediate Vars force residual [PAdd] (Int+Int would host-fold). *)
+  let rec add_chain (prev : string) (rest : int list) (i : int) : Ast.stmt =
+    match rest with
+    | [] ->
+        Ast.Seq
+          ( Ast.Require
+              ( Ast.Le (Ast.Int threshold, Ast.Var prev),
+                reject_message ),
+            Ast.Accept )
+    | x :: xs ->
+        let next = Printf.sprintf "s%d" i in
+        Ast.Let
+          ( next,
+            Ast.Add (Ast.Var prev, Ast.Int x),
+            add_chain next xs (i + 1) )
+  in
+  let body =
+    match items with
+    | [] ->
+        Ast.Let
+          ( "sum",
+            Ast.Int 0,
+            Ast.Seq
+              ( Ast.Require
+                  ( Ast.Le (Ast.Int threshold, Ast.Var "sum"),
+                    reject_message ),
+                Ast.Accept ) )
+    | a0 :: rest ->
+        Ast.Let ("s0", Ast.Int a0, add_chain "s0" rest 1)
+  in
+  {
+    name;
+    params = [ "ctx" ];
+    body;
+    purpose = Some Cabol_kernel.Script_context.Spending;
+    spending_view = None;
+    redeemer = None;
+    schema = None;
+    types = [];
+    functions = [];
+  }

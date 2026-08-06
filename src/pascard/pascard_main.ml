@@ -1,7 +1,7 @@
 (** PasCard CLI — line-oriented surface → UPLC.
 
     {[
-      pascard compile FILE.pascard [-o OUT.uplc]
+      pascard compile FILE.pascard [-o OUT.uplc] [--source-map]
       pascard check FILE.pascard
       pascard parse FILE.pascard
       pascard version
@@ -17,7 +17,7 @@ let version_string =
 let usage () =
   prerr_endline
     "Usage:\n\
-    \  pascard compile FILE.pascard [-o OUT.uplc]\n\
+    \  pascard compile FILE.pascard [-o OUT.uplc] [--source-map]\n\
     \  pascard check FILE.pascard\n\
     \  pascard parse FILE.pascard\n\
     \  pascard version\n\
@@ -53,17 +53,28 @@ let redeemer_kind (r : Pascard.Ast.redeemer_tag option) : string =
 let print_diagnostics (diags : Diagnostic.t list) =
   List.iter (fun d -> prerr_endline (Diagnostic.to_string d)) diags
 
+let write_text ~path text =
+  Out_channel.with_open_text path (fun oc ->
+      output_string oc text;
+      if text = "" || text.[String.length text - 1] <> '\n' then
+        output_char oc '\n')
+
 let write_uplc ~path_opt text =
   match path_opt with
   | None ->
       print_string text;
       if text = "" || text.[String.length text - 1] <> '\n' then
         print_newline ()
-  | Some path ->
-      Out_channel.with_open_text path (fun oc ->
-          output_string oc text;
-          if text = "" || text.[String.length text - 1] <> '\n' then
-            output_char oc '\n')
+  | Some path -> write_text ~path text
+
+(** Default .uplc path next to the input source (for file emit / maps). *)
+let default_uplc_path (src : string) : string =
+  let base =
+    if Filename.check_suffix src ".pascard" then
+      Filename.chop_suffix src ".pascard"
+    else src
+  in
+  base ^ ".uplc"
 
 let cmd_version () =
   print_endline version_string;
@@ -83,7 +94,8 @@ let cmd_parse path =
       Printf.printf "body: %s\n" (body_kind prog.body);
       0
 
-let cmd_compile path out_opt =
+(** Compile [path]; write UPLC (stdout or [-o]); optional [.map] sidecar. *)
+let cmd_compile path out_opt ~source_map =
   let out = Pascard.compile_file path in
   if Diagnostic.has_error out.diagnostics then (
     print_diagnostics out.diagnostics;
@@ -97,10 +109,37 @@ let cmd_compile path out_opt =
         print_diagnostics out.diagnostics;
         1
     | Some arts ->
-        write_uplc ~path_opt:out_opt arts.uplc_text;
-        (* Surface non-error diagnostics on stderr. *)
-        print_diagnostics out.diagnostics;
-        0
+        let uplc_path =
+          match out_opt with
+          | Some p -> Some p
+          | None when source_map -> Some (default_uplc_path path)
+          | None -> None
+        in
+        write_uplc ~path_opt:uplc_path arts.uplc_text;
+        let map_status =
+          if not source_map then Ok ()
+          else
+            match (uplc_path, arts.source_map_v3) with
+            | None, _ ->
+                Error
+                  "pascard compile: --source-map requires a file output \
+                   (-o or default .uplc path)"
+            | Some uplc, Some map_json ->
+                let map_file = uplc ^ ".map" in
+                write_text ~path:map_file map_json;
+                Ok ()
+            | Some _, None ->
+                Error
+                  "pascard compile: --source-map requested but backend \
+                   returned no source_map_v3"
+        in
+        (match map_status with
+        | Error msg ->
+            prerr_endline msg;
+            1
+        | Ok () ->
+            print_diagnostics out.diagnostics;
+            0)
 
 (** Parse + compile; print ok/fail diagnostics only (no UPLC emit). *)
 let cmd_check path =
@@ -122,26 +161,29 @@ let cmd_check path =
         print_diagnostics out.diagnostics;
         0
 
-(** Parse [compile FILE [-o OUT]] remaining argv. *)
+(** Parse [compile FILE [-o OUT] [--source-map]] remaining argv. *)
 let parse_compile_args (args : string list) :
-    (string * string option, string) result =
-  let rec loop path out = function
+    (string * string option * bool, string) result =
+  let rec loop path out source_map = function
     | [] -> (
         match path with
         | None -> Error "pascard compile: missing FILE.pascard"
-        | Some p -> Ok (p, out))
+        | Some p -> Ok (p, out, source_map))
     | "-o" :: out_path :: rest ->
         if out <> None then Error "pascard compile: duplicate -o"
-        else loop path (Some out_path) rest
+        else loop path (Some out_path) source_map rest
     | "-o" :: [] -> Error "pascard compile: -o requires an argument"
+    | "--source-map" :: rest ->
+        if source_map then Error "pascard compile: duplicate --source-map"
+        else loop path out true rest
     | flag :: _ when String.length flag > 0 && flag.[0] = '-' ->
         Error (Printf.sprintf "pascard compile: unknown flag %S" flag)
     | file :: rest ->
         if path <> None then
           Error "pascard compile: unexpected extra argument"
-        else loop (Some file) out rest
+        else loop (Some file) out source_map rest
   in
-  loop None None args
+  loop None None false args
 
 let main () =
   match Array.to_list Sys.argv with
@@ -166,7 +208,8 @@ let main () =
       | Error msg ->
           prerr_endline msg;
           1
-      | Ok (path, out_opt) -> cmd_compile path out_opt)
+      | Ok (path, out_opt, source_map) ->
+          cmd_compile path out_opt ~source_map)
   | _ :: other :: _ ->
       prerr_endline
         (Printf.sprintf "pascard: unknown command %S" other);

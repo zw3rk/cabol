@@ -204,6 +204,18 @@ module Bound_coll : sig
   val count_geq : threshold:int -> t -> int
   val threshold_met : min_weight:int -> need:int -> t -> bool
   val to_threshold_program : ?name:string -> need:int -> t -> Ast.program
+
+  (** Max N for residual bulk-sum PAdd chains. *)
+  val max_sum_residual_n : int
+
+  (** Fixed-length residual list sum + threshold ([PAdd] chain + [PLte]).
+      Stronger than [to_threshold_program] (host scalar inject). *)
+  val to_sum_threshold_program :
+    ?name:string ->
+    ?reject_message:string ->
+    threshold:int ->
+    t ->
+    Ast.program
 end
 
 (** {1 Pretty-printer (PASC-0 formatter prototype)} *)
@@ -501,6 +513,13 @@ val c01_from_sc_fixture : Cabol_kernel.Sc_fixture.t -> Ast.program
 
 (** Compile fixture-injected program and BE-009-eval (Unit dummy entry). *)
 val eval_with_sc_fixture :
+  Cabol_kernel.Sc_fixture.t ->
+  Ast.program ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
+(** Compile fixture-injected program and BE-009-eval with Sc_fixture
+    ScriptContext [Data] blob ([evaluate_validator_with_data]). *)
+val eval_with_sc_fixture_data :
   Cabol_kernel.Sc_fixture.t ->
   Ast.program ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t

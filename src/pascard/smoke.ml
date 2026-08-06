@@ -741,3 +741,18 @@ let eval_with_sc_fixture (fx : Cabol_kernel.Sc_fixture.t) (prog : Ast.program)
     | Some arts -> Eval_reference.evaluate_validator arts
   in
   (out, ev)
+
+(** Like [eval_with_sc_fixture] but apply the fixture's ScriptContext
+    [Data] blob via [evaluate_validator_with_data] (S1 / PASC-3 path).
+    Residual FE programs that ignore the arg still evaluate to unit. *)
+let eval_with_sc_fixture_data (fx : Cabol_kernel.Sc_fixture.t)
+    (prog : Ast.program) : Compile.compile_outcome * Eval_reference.t =
+  let prog = with_sc_fixture fx prog in
+  let out = compile_program prog in
+  let ctx = Cabol_kernel.Sc_fixture.to_script_context_data fx in
+  let ev =
+    match out.artifacts with
+    | None -> Eval_reference.Failure "compile failed"
+    | Some arts -> Eval_reference.evaluate_validator_with_data arts ctx
+  in
+  (out, ev)

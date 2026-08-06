@@ -21,3 +21,16 @@ val threshold_met : min_weight:int -> need:int -> t -> bool
 (** Host list → residual multi-sig threshold program ([n_signers] Let). *)
 val to_threshold_program :
   ?name:string -> need:int -> t -> Ast.program
+
+(** Max N for residual bulk-sum (fixed-length PAdd chain). *)
+val max_sum_residual_n : int
+
+(** Fixed-length residual sum + threshold: multi-step [PAdd] then residual
+    [PLte threshold ≤ sum]. Not host-fold + inject alone.
+    Accepts when [threshold ≤ sum items]. N ≤ [max_sum_residual_n]. *)
+val to_sum_threshold_program :
+  ?name:string ->
+  ?reject_message:string ->
+  threshold:int ->
+  t ->
+  Ast.program
