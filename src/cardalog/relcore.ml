@@ -842,6 +842,184 @@ let compile_obligation_bag_count_threshold ?config ~(name : string)
   in
   compile_decision ?config ~name ~holds ~reject_message ()
 
+(** {1 W6 — residual bag/relation sum under BE-009}
+
+    The CLOG-3 aggregate policies above lower a HOST-computed boolean to a
+    plain accept/reject program. That is honest but does no work on-chain:
+    the sum itself never appears in UPLC. W6 advances the residual so the
+    accept/reject OUTCOME is decided by residual UPLC that actually folds a
+    [List Data] of [IData] integers and compares the sum to a threshold.
+
+    Host may extract the amount list from a fact base (or bag); the decision
+    must come from residual [Eval_reference] on the compiled UPLC, not from a
+    host boolean. The list-walk CPS is built locally here (no [cabol.pascard]
+    dependency) using BE-009 builtins: [PMkNilData]/[PIData]/[PMkCons] to build
+    the list, [PHeadList]/[PTailList]/[PUnIData]/[PAdd] to fold it (unrolled,
+    N ≤ [max_residual_sum_n]), and [PLte] for the threshold test. *)
+
+(** Local alias so the residual builders below read like [Cps_builder.mli],
+    which already uses [Cps_ast] unqualified (it does [open Cabol_cps]).
+    This module does NOT open [Cabol_cps], so the alias scopes the name to
+    the residual section only. *)
+module Cps_ast = Cabol_cps.Cps_ast
+
+(** Hard cap on the unrolled residual list-walk fold. Mirrors the bound in
+    the WO ("unrolled N ≤ 8"); longer lists need a real on-chain engine,
+    which is out of scope (see AUDIT-PREVIEW open items). *)
+let max_residual_sum_n = 8
+
+(** Threshold test continuation: [PLte threshold sum → unit | error].
+
+    Shared by the empty-list and walked-list paths. The decision is made
+    here, in residual UPLC, not host-side. *)
+let residual_threshold_check (sp : Cps_builder.span) ~(reject_message : string)
+    ~(threshold : int) (acc_var : string) : Cps_ast.term =
+  let k_lte = "k_lte" in
+  Cps_builder.letcont sp k_lte [ "ok" ]
+    (Cps_builder.if_ sp (Cps_builder.var sp "ok")
+       (Cps_builder.halt sp (Cps_builder.unit sp))
+       (Cps_builder.error sp reject_message))
+    (Cps_builder.prim sp Cps_ast.PLte
+       [ Cps_builder.int sp threshold; Cps_builder.var sp acc_var ]
+       k_lte)
+
+(** Unrolled residual walk over a built [List Data].
+
+    Each step: [headList lst], [tailList lst], [unIData head], [add acc i].
+    No recursive letcont (codegen forbids a free recursive continuation); the
+    unroll count is the finite list length. After [remain] steps the sum is
+    in [acc_var] and we branch on the threshold. *)
+let rec residual_walk_sum (sp : Cps_builder.span) ~(reject_message : string)
+    ~(threshold : int) (lst_var : string) (acc_var : string) (remain : int) :
+    Cps_ast.term =
+  if remain = 0 then residual_threshold_check sp ~reject_message ~threshold acc_var
+  else
+    let k_head = Printf.sprintf "k_h_%d" remain in
+    let k_tail = Printf.sprintf "k_t_%d" remain in
+    let k_uni = Printf.sprintf "k_u_%d" remain in
+    let k_add = Printf.sprintf "k_a_%d" remain in
+    let hd = Printf.sprintf "hd_%d" remain in
+    let tl = Printf.sprintf "tl_%d" remain in
+    let i = Printf.sprintf "i_%d" remain in
+    let acc2 = Printf.sprintf "acc_%d" remain in
+    Cps_builder.letcont sp k_head [ hd ]
+      (Cps_builder.letcont sp k_tail [ tl ]
+         (Cps_builder.letcont sp k_uni [ i ]
+            (Cps_builder.letcont sp k_add [ acc2 ]
+               (residual_walk_sum sp ~reject_message ~threshold tl acc2
+                  (remain - 1))
+               (Cps_builder.prim sp Cps_ast.PAdd
+                  [ Cps_builder.var sp acc_var; Cps_builder.var sp i ]
+                  k_add))
+            (Cps_builder.prim sp Cps_ast.PUnIData
+               [ Cps_builder.var sp hd ] k_uni))
+         (Cps_builder.prim sp Cps_ast.PTailList
+            [ Cps_builder.var sp lst_var ] k_tail))
+      (Cps_builder.prim sp Cps_ast.PHeadList
+         [ Cps_builder.var sp lst_var ] k_head)
+
+(** Build a fixed [List Data] of [IData] integers in CPS via [PMkNilData]/
+    [PIData]/[PMkCons], then call [k_done] with the bound list variable. *)
+let rec residual_build_list (sp : Cps_builder.span) (xs : int list) (i : int)
+    (k_done : string -> Cps_ast.term) : Cps_ast.term =
+  match xs with
+  | [] ->
+      let k_nil = Printf.sprintf "k_nil_%d" i in
+      Cps_builder.letcont sp k_nil [ "nil" ] (k_done "nil")
+        (Cps_builder.prim sp Cps_ast.PMkNilData [ Cps_builder.unit sp ] k_nil)
+  | x :: rest ->
+      let k_idata = Printf.sprintf "k_idata_%d" i in
+      let k_cons = Printf.sprintf "k_cons_%d" i in
+      let d = Printf.sprintf "d%d" i in
+      residual_build_list sp rest (i + 1) (fun tail_var ->
+          Cps_builder.letcont sp k_idata [ d ]
+            (Cps_builder.letcont sp k_cons [ "l" ] (k_done "l")
+               (Cps_builder.prim sp Cps_ast.PMkCons
+                  [ Cps_builder.var sp d; Cps_builder.var sp tail_var ]
+                  k_cons))
+            (Cps_builder.prim sp Cps_ast.PIData [ Cps_builder.int sp x ]
+               k_idata))
+
+(** Build the residual list-walk sum + threshold body from an int list.
+
+    Empty list sums to 0 (no [PAdd]); non-empty builds the [List Data] then
+    unrolls the walk. The threshold comparison always runs in residual UPLC. *)
+let residual_sum_threshold_body (sp : Cps_builder.span) ~(reject_message : string)
+    ~(threshold : int) (amounts : int list) : Cps_ast.term =
+  match amounts with
+  | [] ->
+      Cps_builder.let_ sp "acc0" (Cps_builder.int sp 0)
+        (residual_threshold_check sp ~reject_message ~threshold "acc0")
+  | _ ->
+      let n = List.length amounts in
+      residual_build_list sp amounts 0 (fun list_var ->
+          Cps_builder.let_ sp "acc0" (Cps_builder.int sp 0)
+            (residual_walk_sum sp ~reject_message ~threshold list_var "acc0" n))
+
+(** Extract a finite list of integer amounts from a relation's column.
+
+    Host-side projection only — this does NOT decide the policy. The amounts
+    are handed to the residual builder so the sum + threshold test runs in
+    UPLC. Fails loud on non-[TInt] values or out-of-range columns, matching
+    [sum_int_column]. *)
+let amounts_of_column (base : fact_base) (p : pred) ~(col : int) : int list =
+  List.map
+    (fun (a : atom) ->
+      match List.nth_opt a.args col with
+      | Some (TInt n) -> n
+      | Some v ->
+          invalid_arg
+            (Printf.sprintf
+               "CardaLog.RelCore.amounts_of_column: pred %s col %d is not \
+                TInt (%s)"
+               p col (term_to_string v))
+      | None ->
+          invalid_arg
+            (Printf.sprintf
+               "CardaLog.RelCore.amounts_of_column: pred %s col %d out of \
+                range (arity %d)"
+               p col (List.length a.args)))
+    (pred_atoms base p)
+
+(** Residual bag/relation sum-threshold policy under BE-009.
+
+    The accept/reject outcome is decided by residual UPLC that folds a
+    [List Data] of [IData] amounts and runs [PLte threshold sum]. The host
+    only projects the amount column; it does NOT compute the boolean. N ≤
+    [max_residual_sum_n] (unrolled walk); longer lists raise [Invalid_argument]
+    rather than silently truncating or falling back to a host decision. *)
+let compile_residual_sum_threshold ?config ~(name : string) (base : fact_base)
+    ~(pred : pred) ~(col : int) ~(threshold : int) () : Compile.compile_outcome =
+  let amounts = amounts_of_column base pred ~col in
+  let n = List.length amounts in
+  if n > max_residual_sum_n then
+    invalid_arg
+      (Printf.sprintf
+         "CardaLog.RelCore.compile_residual_sum_threshold: N=%d exceeds \
+          residual bound %d (pred %s col %d)"
+         n max_residual_sum_n pred col);
+  let sp = span_for name in
+  let reject_message =
+    Printf.sprintf "residual sum-threshold %s/%d: sum < %d" pred col threshold
+  in
+  let body =
+    residual_sum_threshold_body sp ~reject_message ~threshold amounts
+  in
+  let program = Cps_builder.program ~name ~params:[ "ctx" ] ~body () in
+  let config = Option.value config ~default:(cardalog_config ()) in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "cardalog";
+      language_version = "0.0.0";
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
 (** {1 CLOG-4 seed — stratified NOT over finite extensional facts}
 
     Host rule with a positive enumerating goal and a negative literal
