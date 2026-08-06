@@ -3,5 +3,5 @@
 (tests
  (names test_karda)
  (modules test_karda)
- (libraries cabol.karda cabol.backend ounit2)
+ (libraries cabol.karda cabol.backend cabol.kernel ounit2)
  (package cabol))

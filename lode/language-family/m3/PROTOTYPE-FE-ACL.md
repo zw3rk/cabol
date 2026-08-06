@@ -179,6 +179,9 @@ follow review (self-review + the correctness gate above).
 
 ## Related
 
+- **`PARALLEL-FE-TRACKS.md`** — **A/C/D near-term work content** (milestones,
+  mental models, hard write rules, controller assignment vs B). Prefer this
+  over inventing full-language scope for prototypes.
 - `TMUX-CONTROLLER-LAYOUT.md` — target layout, gates, ACL table this expands.
 - `WAVE4-BRIEF.md` / `WAVE4-PROGRESS.md` — Wave 4 (Gate 2/3) status.
 - `PASCARD-SKELETON-SPEC.md` — PasCard product-track slice spec.

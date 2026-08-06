@@ -1,3 +1,4 @@
-(** CardaLog facade — re-exports the smoke vertical path. *)
+(** CardaLog facade — smoke vertical path + ground fact store. *)
 
+module Facts = Facts
 include Smoke

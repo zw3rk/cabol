@@ -28,15 +28,19 @@ FE panes yet. Prefer controller+B; four-FE script is smoke-only.
 └──────────┴──────────┴──────────┴────────────┘
 ```
 
-| Pane | Language | Programme role |
-|------|----------|----------------|
-| controller | — | Grok: plan, ACL, verify, merge, kill thrash |
-| A | AdaBasic | **prototype** |
-| B | **PasCard** | **product track** (priority) |
-| C | Karda | **prototype** |
-| D | CardaLog | **prototype** |
+| Pane | Language | Programme role | Work content |
+|------|----------|----------------|--------------|
+| controller | — | Grok: plan, ACL, verify, merge, kill thrash | gates, substrate, `make test-frontends` |
+| A | AdaBasic | **prototype** (teaches) | **`PARALLEL-FE-TRACKS.md`** §AdaBasic |
+| B | **PasCard** | **product track** (priority) | `PASCARD-C01-ROADMAP.md` / hand AST |
+| C | Karda | **prototype** (balances) | **`PARALLEL-FE-TRACKS.md`** §Karda |
+| D | CardaLog | **prototype** (infers) | **`PARALLEL-FE-TRACKS.md`** §CardaLog |
 
 Controller drives, monitors, and supervises A–D. GLM is high/max offload for in-package work; Grok owns cross-cutting `kernel`/`backend` and merges.
+
+**A/C/D work content is `PARALLEL-FE-TRACKS.md`** — distinct mental-model
+spikes (BasicIR / table+Value / facts+det query), not product-equal full
+frontends. Do not assign A/C/D “clone PasCard IR” or backend rewrites.
 
 ## Gates before full 5-pane (all required)
 
@@ -123,10 +127,12 @@ make test-karda
 make test-cardalog
 ```
 
-Write ACL: `lode/language-family/m3/PROTOTYPE-FE-ACL.md`.
+Write ACL: `lode/language-family/m3/PROTOTYPE-FE-ACL.md`.  
+A/C/D track milestones: `lode/language-family/m3/PARALLEL-FE-TRACKS.md`.
 
 ## Related
 
+- `lode/language-family/m3/PARALLEL-FE-TRACKS.md` — **A/C/D parallel prototype tracks**  
 - `lode/language-family/m2/M2-ORCHESTRATION.md` — Grok drives GLM slices  
 - `lode/language-family/m2/GLM-QUEUE.md` — job queue  
 - `lode/language-family/m2/FE-HOWTO-compile_from_cps.md`  
@@ -146,5 +152,7 @@ Write ACL: `lode/language-family/m3/PROTOTYPE-FE-ACL.md`.
 ## Next (not full 5-pane product yet)
 
 Deepen PasCard toward **C01-shaped IR** (Seq, Require, spending-shaped
-fixtures) under controller+B. Keep A/C/D as smoke packages until Gate 3 is
-boring and Gate 5 is live. See `CONTINUE.md`.
+fixtures) under controller+B. A/C/D run **parallel prototype tracks** from
+`PARALLEL-FE-TRACKS.md` (BasicIR / table+Value / facts) without competing
+with B; still not product-equal panes until Gate 3 is boring and Gate 5 is
+live. See `CONTINUE.md`.

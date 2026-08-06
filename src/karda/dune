@@ -6,4 +6,4 @@
  (name cabol_karda)
  (public_name cabol.karda)
  (libraries cabol.backend cabol.cps cabol.common cabol.kernel)
- (modules karda smoke))
+ (modules karda smoke table))
