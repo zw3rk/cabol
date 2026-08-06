@@ -1,7 +1,9 @@
 ; CardaLog package smoke (Gate 4): compile_from_cps under No_fields.
+; Dep on cardalog_main.exe so CLOG-6 CLI binary tests do not Skip (W15 skeptic).
 
 (tests
  (names test_cardalog)
  (modules test_cardalog)
  (libraries cabol.cardalog cabol.backend ounit2)
+ (deps ../../src/cardalog/cardalog_main.exe)
  (package cabol))

@@ -825,6 +825,28 @@ val pluc_cost_of_group_residual :
   unit ->
   (pluc_cost, string) result
 
+(** KARD-4: pluc cost of filter+map fusion residual (accepting thr). *)
+val pluc_cost_of_fusion_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  min_keep:int ->
+  mode:map_mode ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  (pluc_cost, string) result
+
+(** KARD-5: pluc cost of scan residual (accepting thr). *)
+val pluc_cost_of_scan_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  (pluc_cost, string) result
+
 (** Single-line cost report from a [pluc_cost] (["cpu=N mem=N"]; ["unmeasured"]
     when both [None]). Pure; pairs with [pluc_cost_of_group_residual]. *)
 val string_of_pluc_cost : pluc_cost -> string

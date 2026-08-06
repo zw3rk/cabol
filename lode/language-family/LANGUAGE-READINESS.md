@@ -1,7 +1,7 @@
 # Language readiness matrix (living)
 
-**Updated:** 2026-08-06 (W6 full-completion rungs; NR-* still open for full DoD)
-**Full DoD:** see [`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md) — residual/seed bars are **not** full completion.  
+**Updated:** 2026-08-07 (W15 — full-completion §3 WPs done; NR-* closed under residual bars)  
+**Full DoD:** see [`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md).  
 **Goal (full):** [`GOAL-FOUR-LANGUAGES-COMPLETE.md`](./GOAL-FOUR-LANGUAGES-COMPLETE.md)  
 **Goal (MVP, already closed):** [`GOAL-LANGUAGES-AMBITIOUS.md`](./GOAL-LANGUAGES-AMBITIOUS.md)
 

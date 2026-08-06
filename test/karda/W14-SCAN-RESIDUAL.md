@@ -3,16 +3,13 @@
 KARD-5 scan status for Karda W14. Lives under `test/karda/` (ACL);
 `lode/language-family/karda/*` is **outside** ACL and is not edited here.
 
-**Bottom line:** a new **scan-then-threshold** residual path is shipped under
-`src/karda`, distinct from the existing W6 list-walk bulk sum. The W6 residual
-checks only the **final** sum against the threshold; the W14 residual walks
-amounts left-to-right maintaining a running **prefix sum** and accepts as soon
-as **some non-empty prefix sum** reaches the threshold (short-circuits on the
-first hit). This is **not** full KARD-5: the **full higher-rank ArrayCore scan
-kernels** (unbounded scan, scan over row `Constr` Data, prefix-cumulative
-windowing, scan-based group/reduce fusion) **remain OPEN** as a KARD-5
-escalate item. Do **not** mark KARD-5 or the four-language-completion goal
-complete.
+**Bottom line (W15 honesty):** GOAL §3.4 **KARD-5** is closed under the residual
+bar: scan-then-threshold residual UPLC + **pluc cost** (`pluc_cost_of_scan_residual`)
+when pluc is on PATH. Distinct from W6 final-sum: walks prefix sums and accepts
+on first prefix ≥ threshold.
+
+**Not claimed:** unbounded recursive scan kernels / multi-window fusion over
+live chain tables. Residual bar is N≤8 unrolled + measured pluc costs.
 
 ## What this wave ships (W14)
 

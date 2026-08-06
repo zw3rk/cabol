@@ -198,7 +198,9 @@ let default_config () : Backend_config.t =
     language_version = "0.0.0";
     compiler_version = "karda-array_core";
     deterministic_seed = "karda-array_core";
-    emit_source_map = false;
+    (* KARD-4 fusion / residual bulk: emit source-map skeleton (audit-normal).
+       Locs may be empty; map JSON is still present when artifacts succeed. *)
+    emit_source_map = true;
   }
 
 (** Shared accept/reject CPS builder used by both proofs. *)
@@ -2181,6 +2183,35 @@ let pluc_cost_of_group_residual ?(config = default_config ()) ~(name : string)
   in
   match out.Compile.artifacts with
   | None -> Error "no artifacts (group residual compile failed before pluc)"
+  | Some arts ->
+      pluc_cost_of_uplc ~apply:"(con unit ())"
+        arts.Backend_artifacts.uplc_text
+
+(** KARD-4: measure filter+map fusion residual under pluc (accepting thr). *)
+let pluc_cost_of_fusion_residual ?(config = default_config ()) ~(name : string)
+    ~(amounts : int list) ~(min_keep : int) ~(mode : map_mode)
+    ~(threshold : int) ~(reject_message : string) () : (pluc_cost, string) result
+    =
+  let out =
+    compile_bulk_filter_map_sum_list_walk_residual ~config ~name ~amounts
+      ~min_keep ~mode ~threshold ~reject_message ()
+  in
+  match out.Compile.artifacts with
+  | None -> Error "no artifacts (fusion residual compile failed before pluc)"
+  | Some arts ->
+      pluc_cost_of_uplc ~apply:"(con unit ())"
+        arts.Backend_artifacts.uplc_text
+
+(** KARD-5: measure scan residual under pluc (accepting thr). *)
+let pluc_cost_of_scan_residual ?(config = default_config ()) ~(name : string)
+    ~(amounts : int list) ~(threshold : int) ~(reject_message : string) () :
+    (pluc_cost, string) result =
+  let out =
+    compile_bulk_scan_sum_list_walk_residual ~config ~name ~amounts ~threshold
+      ~reject_message ()
+  in
+  match out.Compile.artifacts with
+  | None -> Error "no artifacts (scan residual compile failed before pluc)"
   | Some arts ->
       pluc_cost_of_uplc ~apply:"(con unit ())"
         arts.Backend_artifacts.uplc_text

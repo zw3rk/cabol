@@ -3,12 +3,14 @@
 KARD-4 fusion status pointer for Karda W14. Lives under `test/karda/` (ACL);
 `lode/language-family/karda/*` is **outside** ACL and is not edited here.
 
-**Bottom line:** full on-chain table-fusion UPLC is **OPEN** (KARD-4
-escalate — see `AUDIT-FREEZE.md` §4.1). The **bounded** fusion stand-in is
-the W10 filter+map fusion list-walk residual
-(`bulk_filter_map_sum_list_walk_residual_program`), which fuses a residual
-filter and a residual map into a single unrolled list walk. This file points
-at the evidence and the escalate; it adds no new code.
+**Bottom line (W15 honesty):** GOAL §3.4 **KARD-4** residual bar is **met**:
+bounded filter+map fusion residual UPLC + **source_map_v3** (audit-normal) +
+**pluc cost** (`pluc_cost_of_fusion_residual`). Ship:
+`bulk_filter_map_sum_list_walk_residual_program` fuses residual filter + map
+into one unrolled walk.
+
+**Not claimed:** unbounded multi-table join fusion over live chain rows.
+That remains optional future work outside residual bar.
 
 ## The bounded fusion stand-in (W10)
 

@@ -2920,6 +2920,12 @@ let test_filter_map_fusion_is_real _ =
       ~reject_message:"fusion short" ()
   in
   assert_artifacts ~label:"fusion real accept" out_fusion_accept;
+  (* KARD-4 audit-normal: residual bulk emits source_map_v3 skeleton. *)
+  (match out_fusion_accept.artifacts with
+  | None -> ()
+  | Some arts ->
+      assert_bool "KARD-4 fusion residual has source_map_v3 Some"
+        (match arts.source_map_v3 with Some s -> String.length s > 0 | None -> false));
   (match out_fusion_accept.artifacts with
   | None -> ()
   | Some arts ->
@@ -3917,11 +3923,57 @@ let test_bulk_table_row_differs_from_flat_list_walk _ =
         (not (contains_sub ~sub:"constrData" a_f.uplc_text))
   | _ -> assert_failure "table-row vs flat: expected both artifacts")
 
-(** The KARD-2 table-shaped measured-residual bar: a 2-row [Constr 0 [IData]]
-    table-row residual yields a real [pluc] cost (cpu>0, mem>0) — proving the
-    row-shaped Data build + row walk execute under [pluc] even though the
-    in-tree [Eval_reference] cannot reduce [constrData]. Skips (not fails)
-    when [pluc] is absent. *)
+(** KARD-4: fusion residual always emits source_map_v3 (audit-normal). *)
+let test_kard4_fusion_source_map _ =
+  let amounts = [ 1; 2; 3; 10 ] in
+  let out =
+    AC.compile_bulk_filter_map_sum_list_walk_residual
+      ~name:"Karda-kard4-smap" ~amounts ~min_keep:3 ~mode:AC.Map_double
+      ~threshold:26 ~reject_message:"smap" ()
+  in
+  assert_artifacts ~label:"kard4 smap" out;
+  match out.artifacts with
+  | None -> assert_failure "kard4 smap: no artifacts"
+  | Some arts -> (
+      match arts.source_map_v3 with
+      | None -> assert_failure "KARD-4 fusion: expected Some source_map_v3"
+      | Some s ->
+          assert_bool "KARD-4 fusion source_map_v3 non-empty"
+            (String.length s > 10))
+
+(** KARD-4: pluc cost on fusion residual (when pluc on PATH). *)
+let test_kard4_fusion_pluc_cost _ =
+  w12_skip_if_no_pluc ();
+  let amounts = [ 1; 2; 3; 10 ] in
+  match
+    AC.pluc_cost_of_fusion_residual ~name:"Karda-kard4-pluc" ~amounts
+      ~min_keep:3 ~mode:AC.Map_double ~threshold:1 ~reject_message:"pluc" ()
+  with
+  | Error e -> assert_failure ("KARD-4 fusion pluc: " ^ e)
+  | Ok c -> (
+      match (c.AC.cpu, c.AC.mem) with
+      | Some cpu, Some mem ->
+          assert_bool "KARD-4 fusion cpu>0" (cpu > 0);
+          assert_bool "KARD-4 fusion mem>0" (mem > 0)
+      | _ -> assert_failure "KARD-4 fusion pluc: missing cpu/mem")
+
+(** KARD-5: pluc cost on scan residual (when pluc on PATH). *)
+let test_kard5_scan_pluc_cost _ =
+  w12_skip_if_no_pluc ();
+  let amounts = [ 1; 2; 3; 4 ] in
+  match
+    AC.pluc_cost_of_scan_residual ~name:"Karda-kard5-scan-pluc" ~amounts
+      ~threshold:1 ~reject_message:"scan pluc" ()
+  with
+  | Error e -> assert_failure ("KARD-5 scan pluc: " ^ e)
+  | Ok c -> (
+      match (c.AC.cpu, c.AC.mem) with
+      | Some cpu, Some mem ->
+          assert_bool "KARD-5 scan cpu>0" (cpu > 0);
+          assert_bool "KARD-5 scan mem>0" (mem > 0)
+      | _ -> assert_failure "KARD-5 scan pluc: missing cpu/mem")
+
+(** KARD-2 table-shaped measured residual: N=2 Constr-row residual pluc cost. *)
 let test_w15_pluc_cost_table_row_n2 _ =
   w12_skip_if_no_pluc ();
   let amounts = [ 1_000_000; 2_000_000 ] in
@@ -4174,6 +4226,12 @@ let suite =
            >:: test_w15_pluc_cost_table_row_n2;
          "W15: table-row measured cost grows with N"
            >:: test_w15_pluc_cost_table_row_grows_with_n;
+         "KARD-4 fusion residual source_map_v3 present"
+           >:: test_kard4_fusion_source_map;
+         "KARD-4 fusion residual pluc cost"
+           >:: test_kard4_fusion_pluc_cost;
+         "KARD-5 scan residual pluc cost"
+           >:: test_kard5_scan_pluc_cost;
        ]
 
 let () = run_test_tt_main suite
