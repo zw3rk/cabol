@@ -283,6 +283,32 @@ let witness_label (base : fact_base) ~(pred : pred) ~(args : term list) :
   if goal_holds base ~pred ~args then "witness:" ^ atom_s
   else "witness:missing:" ^ atom_s
 
+(** CLOG-0 explanation tree (host): finite lines describing saturation
+    decision for a goal — not source-text heuristics. *)
+let explain_goal (base : fact_base) (rules : rule list) ~(pred : pred)
+    ~(args : term list) : string list =
+  let base' = saturate base rules in
+  let holds = goal_holds base' ~pred ~args in
+  let atom_s =
+    Printf.sprintf "%s(%s)" pred
+      (String.concat "," (List.map term_to_string args))
+  in
+  let rule_lines =
+    List.mapi
+      (fun i (r : rule) ->
+        Printf.sprintf "rule[%d] %s (body goals=%d det=%s)" i r.head
+          (List.length r.body)
+          (match r.det with Det -> "det" | SemiDet -> "semidet"))
+      rules
+  in
+  [ "goal " ^ atom_s ]
+  @ rule_lines
+  @ [
+      Printf.sprintf "facts_after_saturate=%d" (List.length base');
+      (if holds then "decision ACCEPT" else "decision REJECT");
+      "witness " ^ witness_label base' ~pred ~args;
+    ]
+
 (** Host recheck invariant. Given a goal atom [(pred, args)] and the
     label produced for it, verify:
 

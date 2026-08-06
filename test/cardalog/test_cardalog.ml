@@ -392,6 +392,21 @@ let test_witness_label_stable _ =
     (Option.is_some out_ok.artifacts
     && not (Diagnostic.has_error out_ok.diagnostics))
 
+let test_relcore_explain_goal _ =
+  (* Use empty rules + empty base: goal missing → REJECT line present. *)
+  let lines =
+    Relcore.explain_goal Relcore.empty_base [] ~pred:"g"
+      ~args:[ Relcore.TInt 1 ]
+  in
+  let joined = String.concat "\n" lines in
+  assert_bool "has goal line" (String.length joined > 0);
+  assert_bool "decision REJECT"
+    (List.exists (fun l -> String.equal l "decision REJECT") lines);
+  assert_bool "witness missing"
+    (List.exists
+       (fun l -> String.length l > 8 && String.sub l 0 8 = "witness ")
+       lines)
+
 let suite =
   "cardalog"
   >::: [
@@ -413,6 +428,7 @@ let suite =
          "relcore policy accept compile" >:: test_relcore_policy_accept_compile;
          "relcore policy reject compile" >:: test_relcore_policy_reject_compile;
          "relcore witness + recheck" >:: test_relcore_witness;
+         "relcore explain_goal host tree" >:: test_relcore_explain_goal;
        ]
 
 let () = run_test_tt_main suite
