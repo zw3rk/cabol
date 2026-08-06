@@ -22,9 +22,9 @@ type expr =
   (** Host-fold when both sides fold to constant [Int] or [Bool]; residual
       [Var]/[Int] (with ≥1 [Var]) → CPS [PEq] (EqualsInteger). *)
   | Lt of expr * expr
-  (** Host-fold when both sides fold to constant [Int]; else lower error. *)
+  (** Host-fold constant [Int]; residual [Var]/[Int] → CPS [PLt]. *)
   | Le of expr * expr
-  (** Host-fold [<=] on constant [Int]; else lower error. *)
+  (** Host-fold constant [Int]; residual [Var]/[Int] → CPS [PLte]. *)
 
 type stmt =
   | Accept
@@ -64,6 +64,14 @@ type redeemer_tag =
   | Bool of bool
   | Opaque
 
+(** Optional surface schema declaration (PASC-1 stub): name + version +
+    ordered [field:type] pairs. Fingerprint via [Cabol_kernel.Schema]. *)
+type schema_decl = {
+  schema_name : string;
+  schema_version : int;
+  fields : (string * string) list;
+}
+
 type program = {
   name : string;
   params : string list;
@@ -80,4 +88,6 @@ type program = {
   redeemer : redeemer_tag option;
       (** Optional host redeemer tag metadata. Parse leaves [None];
           set via [redeemer unit|true|false|<int>|opaque]. Not in CPS. *)
+  schema : schema_decl option;
+      (** Optional [schema Name Ver field:Type …] header (PASC-1). *)
 }

@@ -19,12 +19,12 @@ Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 
 | WP | Status | Evidence | Blocker |
 |----|--------|----------|---------|
-| PASC-0 syntax/grammar | **partial** | Line surface + more examples; not full Menhir | Full grammar + ≥30 error corpus |
-| PASC-1 types/schemas | **partial** | Kernel Schema + C03 fixture | Surface records/variants |
-| PASC-2 PasCore scalar control | **partial** | Host If/Seq/Require/Let + residual comparisons | Full PasCore interpreter |
-| PASC-3 C01+C06 + SC eval | **partial→advanced** | `Sc_fixture` C01 accept/reject eval; C06 mint; surface `c01_sc_vesting.pascard` | Richer SC fields |
+| PASC-0 syntax/grammar | **partial→advanced** | Line surface + `Pretty`; parse error corpus **≥40** cases; still not Menhir | Full grammar / structured `case` |
+| PASC-1 types/schemas | **partial** | Surface `schema Name Ver field:Type…` header + kernel fingerprint; C03 | Records/variants/enums surface |
+| PASC-2 PasCore scalar control | **partial** | Host If/Seq/Require/Let + residual Eq/Lt/Le + `if-eq-accept` | Full PasCore interpreter |
+| PASC-3 C01+C06 + SC eval | **partial→advanced** | Surface `c01_sc_vesting` + `c06_mint_sc` parse/compile + `eval_with_sc_fixture`; `make test-pascard` 103 OK | Richer SC field use in surface (not only host bind) |
 | PASC-4 bounded collections | **open** | — | |
-| PASC-5 purposes/artifacts | **partial** | purpose metadata | Six purposes surface |
+| PASC-5 purposes/artifacts | **partial** | purpose + redeemer + schema headers | Six purposes full surface |
 | PASC-6 audit preview | **open** | — | |
 
 ## AdaBasic (prototype) — ABAS-*
@@ -72,3 +72,4 @@ MVP bars, and real CABOL policy bodies (or explicit narrows) land.
 
 - 2026-08-06: Matrix initialized.
 - 2026-08-06: S-SC `Sc_fixture` + PasCard C01 SC eval; dedicated family C00–C06 Class A; AdaBasic `Surface` parser; Karda library-exit narrow doc.
+- 2026-08-06 (later): PasCard PASC-0/1/3 slice — schema header, require-le / if-eq-accept, Pretty module, ≥40 error corpus, surface C01+C06 SC eval tests; `make test-pascard` 103 OK (`pascard-mvp.log`).

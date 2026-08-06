@@ -210,6 +210,7 @@ let test_lower_seq_if_left_errors _ =
       purpose = None;
       spending_view = None;
       redeemer = None;
+      schema = None;
     }
   in
   match Pascard.Lower.to_cps prog with
@@ -383,6 +384,7 @@ let test_lower_eq_unit_errors _ =
       purpose = None;
       spending_view = None;
       redeemer = None;
+      schema = None;
     }
   in
   match Pascard.Lower.to_cps prog with
@@ -463,6 +465,7 @@ let test_lower_unbound_var_errors _ =
       purpose = None;
       spending_view = None;
       redeemer = None;
+      schema = None;
     }
   in
   match Pascard.Lower.to_cps prog with
@@ -482,6 +485,7 @@ let test_lower_eq_var_int_residual_peq _ =
       purpose = None;
       spending_view = None;
       redeemer = None;
+      schema = None;
     }
   in
   match Pascard.Lower.to_cps prog with
@@ -548,6 +552,8 @@ let project_root =
 let fixture_path name =
   Filename.concat project_root
     (Filename.concat "test/pascard/fixtures" name)
+
+let examples_dir = Filename.concat project_root "examples/pascard"
 
 let test_parse_accept_string _ =
   let src = "program Foo\nparams ctx\naccept\n" in
@@ -1104,31 +1110,123 @@ let test_sc_fixture_data_roundtrip_in_fe _ =
         (List.assoc "redeemer_tag"
            (Cabol_kernel.Sc_fixture.flat_int_params fx'))
 
-(** PASC-0: error corpus — each must fail parse with non-empty message. *)
+let test_parse_schema_header _ =
+  let src =
+    "program S\nparams ctx\nschema VestingDatum 1 beneficiary:PubKeyHash \
+     deadline:PosixTime\naccept\n"
+  in
+  match Pascard.Parse.of_string src with
+  | Error m -> assert_failure m
+  | Ok p -> (
+      match p.schema with
+      | None -> assert_failure "expected schema"
+      | Some s ->
+          assert_equal ~printer:(fun x -> x) "VestingDatum" s.schema_name;
+          assert_equal ~printer:string_of_int 1 s.schema_version;
+          assert_equal ~printer:string_of_int 2 (List.length s.fields);
+          assert_artifacts_ok ~label:"schema header compile"
+            (Pascard.compile_program p))
+
+let test_parse_if_eq_accept _ =
+  let src = "program I\nparams ctx\nif-eq-accept 1 1\n" in
+  match Pascard.Parse.of_string src with
+  | Error m -> assert_failure m
+  | Ok p -> (
+      match p.body with
+      | Pascard.Ast.If (Pascard.Ast.Eq _, Pascard.Ast.Accept, _) ->
+          assert_artifacts_ok ~label:"if-eq-accept compile"
+            (Pascard.compile_program p)
+      | _ -> assert_failure "expected If (Eq …)")
+
+let test_pretty_program _ =
+  let p = Pascard.always_accept_ast () in
+  let s = Pascard.Pretty.of_program p in
+  assert_bool "pretty non-empty" (String.length s > 10);
+  assert_bool "pretty has program"
+    (String.length s >= 7 && String.sub s 0 7 = "program")
+
+let test_surface_c01_sc_fixture_eval _ =
+  (* Surface file + SC fixture bind → observational eval (PASC-3).
+     Paths via [examples_dir] (project_root), not [fixture_path]. *)
+  let path = Filename.concat examples_dir "c01_sc_vesting.pascard" in
+  match Pascard.Parse.of_file path with
+  | Error m -> assert_failure m
+  | Ok p ->
+      let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+      let out, ev = Pascard.eval_with_sc_fixture fx p in
+      assert_artifacts_ok ~label:"c01 surface sc" out;
+      assert_bool "c01 surface eval unit"
+        (Eval_reference.is_unit_success ev)
+
+let test_surface_c06_mint_sc _ =
+  let path = Filename.concat examples_dir "c06_mint_sc.pascard" in
+  match Pascard.Parse.of_file path with
+  | Error m -> assert_failure m
+  | Ok p ->
+      assert_bool "schema present" (Option.is_some p.schema);
+      (match p.purpose with
+      | Some Cabol_kernel.Script_context.Minting -> ()
+      | _ -> assert_failure "expected Minting purpose");
+      let fx = Cabol_kernel.Sc_fixture.c06_mint_accept_fixture () in
+      let out, ev = Pascard.eval_with_sc_fixture fx p in
+      assert_artifacts_ok ~label:"c06 surface" out;
+      assert_bool "c06 eval unit" (Eval_reference.is_unit_success ev)
+
+(** PASC-0: error corpus — each must fail parse with non-empty message.
+    Target ≥ 30 cases (dossier bar). *)
 let test_parse_error_corpus _ =
   let cases =
     [
+      (* header / program shape *)
       "";
       "accept\n";
       "program\naccept\n";
       "program P\n";
+      "program P Q\naccept\n";
+      "program P\nparams ctx\nparams y\naccept\n";
+      "program P\nparams ctx\npurpose\naccept\n";
+      "program P\nparams ctx\npurpose no-such\naccept\n";
+      "program P\nparams ctx\npurpose spending minting\naccept\n";
+      "program P\nparams ctx\npurpose spending\npurpose minting\naccept\n";
+      "program P\nparams ctx\nredeemer\naccept\n";
+      "program P\nparams ctx\nredeemer weird\naccept\n";
+      "program P\nparams ctx\nredeemer unit extra\naccept\n";
+      "program P\nparams ctx\nredeemer unit\nredeemer 1\naccept\n";
+      "program P\nparams ctx\nschema\naccept\n";
+      "program P\nparams ctx\nschema OnlyName\naccept\n";
+      "program P\nparams ctx\nschema S notanint f:T\naccept\n";
+      "program P\nparams ctx\nschema S 1 badfield\naccept\n";
+      "program P\nparams ctx\nschema S 1 a:T\nschema T 2 b:U\naccept\n";
+      (* body keywords / arity *)
       "program P\nparams ctx\nrequire-eq 1\naccept\n";
       "program P\nparams ctx\nrequire-eq a b c\naccept\n";
       "program P\nparams ctx\nrequire-lt onlyone\naccept\n";
-      "program P\nparams ctx\nlet = 1\naccept\n";
-      "program P\nparams ctx\nlet accept = 1\naccept\n";
-      "program P\nparams ctx\nlet 9 = 1\naccept\n";
-      "program P\nparams ctx\npurpose no-such\naccept\n";
-      "program P\nparams ctx\nredeemer weird\naccept\n";
-      "program P\nparams ctx\naccept extra\n";
-      "program P\nparams ctx\nlovelace-leq 1\naccept\n";
-      "program P\nparams ctx\nunknown-kw 1 2\naccept\n";
       "program P\nparams ctx\nrequire-le x\naccept\n";
       "program P\nparams ctx\nrequire-le\naccept\n";
+      "program P\nparams ctx\nrequire-true yes\naccept\n";
+      "program P\nparams ctx\nrequire-false extra\naccept\n";
+      "program P\nparams ctx\nif-true-accept extra\naccept\n";
+      "program P\nparams ctx\nif-eq-accept 1\naccept\n";
+      "program P\nparams ctx\nif-eq-accept\naccept\n";
+      "program P\nparams ctx\nlovelace-leq 1\naccept\n";
+      "program P\nparams ctx\nlovelace-leq a b\naccept\n";
+      "program P\nparams ctx\nrequire-value-leq 1\naccept\n";
+      "program P\nparams ctx\nrequire-value-leq x y\naccept\n";
+      "program P\nparams ctx\nunknown-kw 1 2\naccept\n";
+      "program P\nparams ctx\naccept extra\n";
+      "program P\nparams ctx\ncase x of\naccept\n";
+      (* let bindings *)
+      "program P\nparams ctx\nlet = 1\naccept\n";
+      "program P\nparams ctx\nlet accept = 1\naccept\n";
+      "program P\nparams ctx\nlet schema = 1\naccept\n";
+      "program P\nparams ctx\nlet require-le = 1\naccept\n";
+      "program P\nparams ctx\nlet 9 = 1\naccept\n";
       "program P\nparams ctx\nlet x 1\naccept\n";
+      "program P\nparams ctx\nlet x =\naccept\n";
+      "program P\nparams ctx\nlet x = notint\naccept\n";
     ]
   in
-  assert_bool "corpus size ≥ 15" (List.length cases >= 15);
+  assert_bool "corpus size ≥ 30" (List.length cases >= 30);
   List.iteri
     (fun i src ->
       match Pascard.Parse.of_string src with
@@ -1255,8 +1353,6 @@ let test_fixture_let_bind _ =
 (* -------------------------------------------------------------------------- *)
 (* Integration: CLI compile all examples/pascard/*.pascard                     *)
 (* -------------------------------------------------------------------------- *)
-
-let examples_dir = Filename.concat project_root "examples/pascard"
 
 let list_pascard_files dir =
   if not (Sys.file_exists dir && Sys.is_directory dir) then []
@@ -1554,6 +1650,13 @@ let suite =
          >:: test_sc_fixture_data_roundtrip_in_fe;
          "PASC-0: parse error corpus (≥15 located errors)"
          >:: test_parse_error_corpus;
+         "PASC-0: schema header parse" >:: test_parse_schema_header;
+         "PASC-0: if-eq-accept residual" >:: test_parse_if_eq_accept;
+         "PASC-0: pretty of_program non-empty" >:: test_pretty_program;
+         "PASC-3: surface c01_sc_vesting + SC fixture eval"
+         >:: test_surface_c01_sc_fixture_eval;
+         "PASC-3: surface c06_mint_sc parse+compile"
+         >:: test_surface_c06_mint_sc;
        ]
 
 let () = run_test_tt_main suite

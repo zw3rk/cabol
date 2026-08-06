@@ -1,0 +1,8 @@
+program C06MintSc
+params ctx
+purpose minting
+redeemer 0
+schema PolicyMeta 1 policy:CurrencySymbol amount:TokenAmount
+require-eq redeemer_tag 0
+lovelace-leq 5 10
+accept

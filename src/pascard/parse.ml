@@ -62,9 +62,10 @@ type body_item =
 
 let is_reserved_ident (id : string) : bool =
   match lower_ascii id with
-  | "accept" | "reject" | "require-eq" | "require-lt" | "require-true"
-  | "require-false" | "if-true-accept" | "lovelace-leq" | "require-value-leq"
-  | "let" | "params" | "purpose" | "redeemer" | "program" ->
+  | "accept" | "reject" | "require-eq" | "require-lt" | "require-le"
+  | "require-true" | "require-false" | "if-true-accept" | "if-eq-accept"
+  | "lovelace-leq" | "require-value-leq" | "let" | "params" | "purpose"
+  | "redeemer" | "program" | "schema" ->
       true
   | _ -> false
 
@@ -131,6 +132,26 @@ let parse_body_line (line : string) : (body_item, string) result =
             Ok
               (Stmt
                  (Ast.If (Ast.Bool true, Ast.Accept, Ast.Reject "else")))
+      | "if-eq-accept" -> (
+          (* if-eq-accept <a> <b>  → If (Eq a b, Accept, Reject "else") *)
+          match rest with
+          | [ a; b ] -> (
+              match
+                ( parse_eq_operand ~ctx:"if-eq-accept" a,
+                  parse_eq_operand ~ctx:"if-eq-accept" b )
+              with
+              | Ok left, Ok right ->
+                  Ok
+                    (Stmt
+                       (Ast.If
+                          ( Ast.Eq (left, right),
+                            Ast.Accept,
+                            Ast.Reject "else" )))
+              | Error m, _ | _, Error m -> Error m)
+          | _ ->
+              Error
+                "PasCard parse: if-eq-accept expects two operands \
+                 (if-eq-accept <int|id> <int|id>)")
       | "require-eq" -> (
           match rest with
           | [ a; b ] -> (
@@ -228,9 +249,9 @@ let parse_body_line (line : string) : (body_item, string) result =
           Error
             (Printf.sprintf
                "PasCard parse: unknown body keyword %S (expected accept | \
-                reject | let | require-eq | require-lt | require-true | \
-                require-false | if-true-accept | lovelace-leq | \
-                require-value-leq)"
+                reject | let | require-eq | require-lt | require-le | \
+                require-true | require-false | if-true-accept | \
+                if-eq-accept | lovelace-leq | require-value-leq)"
                other))
 
 (** Fold body items: [Bind] wraps remainder as [Let]; [Stmt] right-folds
@@ -257,28 +278,44 @@ let rec assemble_body (items : body_item list) : (Ast.stmt, string) result =
 
 let is_header_keyword (kw : string) : bool =
   match lower_ascii kw with
-  | "params" | "purpose" | "redeemer" -> true
+  | "params" | "purpose" | "redeemer" | "schema" -> true
   | _ -> false
 
-(** Consume optional [params] / [purpose] / [redeemer] header lines; return
-    remaining body lines, params list, purpose option, redeemer option.
-    Headers may appear in any order, each at most once. *)
+(** Parse [field:Type] tokens into (name, typ) pairs. *)
+let parse_schema_fields (toks : string list) :
+    ((string * string) list, string) result =
+  let rec loop acc = function
+    | [] -> Ok (List.rev acc)
+    | t :: rest -> (
+        match String.split_on_char ':' t with
+        | [ name; typ ]
+          when String.trim name <> "" && String.trim typ <> "" ->
+            loop ((String.trim name, String.trim typ) :: acc) rest
+        | _ ->
+            Error
+              (Printf.sprintf
+                 "PasCard parse: schema field expects name:Type, got %S" t))
+  in
+  loop [] toks
+
+(** Consume optional [params] / [purpose] / [redeemer] / [schema] headers. *)
 let parse_headers (lines : string list) :
     ( string list
       * Cabol_kernel.Script_context.purpose option
       * Ast.redeemer_tag option
+      * Ast.schema_decl option
       * string list,
       string )
     result =
-  let rec loop ~params ~purpose ~redeemer ~params_seen ~purpose_seen
-      ~redeemer_seen rest =
+  let rec loop ~params ~purpose ~redeemer ~schema ~params_seen ~purpose_seen
+      ~redeemer_seen ~schema_seen rest =
     match rest with
-    | [] -> Ok (params, purpose, redeemer, [])
+    | [] -> Ok (params, purpose, redeemer, schema, [])
     | line :: more -> (
         match tokens line with
         | [] ->
-            loop ~params ~purpose ~redeemer ~params_seen ~purpose_seen
-              ~redeemer_seen more
+            loop ~params ~purpose ~redeemer ~schema ~params_seen ~purpose_seen
+              ~redeemer_seen ~schema_seen more
         | kw :: args when is_header_keyword kw -> (
             match lower_ascii kw with
             | "params" ->
@@ -288,8 +325,38 @@ let parse_headers (lines : string list) :
                   let params =
                     if args = [] then [ "ctx" ] else args
                   in
-                  loop ~params ~purpose ~redeemer ~params_seen:true
-                    ~purpose_seen ~redeemer_seen more
+                  loop ~params ~purpose ~redeemer ~schema ~params_seen:true
+                    ~purpose_seen ~redeemer_seen ~schema_seen more
+            | "schema" -> (
+                if schema_seen then
+                  Error "PasCard parse: duplicate schema line"
+                else
+                  match args with
+                  | name :: ver :: fields -> (
+                      match int_of_string_opt ver with
+                      | None ->
+                          Error
+                            "PasCard parse: schema expects 'schema <Name> \
+                             <version> field:Type …'"
+                      | Some schema_version -> (
+                          match parse_schema_fields fields with
+                          | Error m -> Error m
+                          | Ok fl ->
+                              let schema =
+                                Some
+                                  {
+                                    Ast.schema_name = name;
+                                    schema_version;
+                                    fields = fl;
+                                  }
+                              in
+                              loop ~params ~purpose ~redeemer ~schema
+                                ~params_seen ~purpose_seen ~redeemer_seen
+                                ~schema_seen:true more))
+                  | _ ->
+                      Error
+                        "PasCard parse: schema expects 'schema <Name> \
+                         <version> field:Type …'")
             | "purpose" -> (
                 if purpose_seen then
                   Error "PasCard parse: duplicate purpose line"
@@ -299,9 +366,9 @@ let parse_headers (lines : string list) :
                       match parse_purpose_token tok with
                       | Error m -> Error m
                       | Ok p ->
-                          loop ~params ~purpose:(Some p) ~redeemer
+                          loop ~params ~purpose:(Some p) ~redeemer ~schema
                             ~params_seen ~purpose_seen:true ~redeemer_seen
-                            more)
+                            ~schema_seen more)
                   | _ ->
                       Error
                         "PasCard parse: purpose expects one token \
@@ -315,9 +382,9 @@ let parse_headers (lines : string list) :
                       match parse_redeemer_token tok with
                       | Error m -> Error m
                       | Ok tag ->
-                          loop ~params ~purpose ~redeemer:(Some tag)
+                          loop ~params ~purpose ~redeemer:(Some tag) ~schema
                             ~params_seen ~purpose_seen ~redeemer_seen:true
-                            more)
+                            ~schema_seen more)
                   | _ ->
                       Error
                         "PasCard parse: redeemer expects one token \
@@ -326,10 +393,11 @@ let parse_headers (lines : string list) :
                 Error "PasCard parse: internal header keyword mismatch")
         | _ ->
             (* First non-header line begins the body. *)
-            Ok (params, purpose, redeemer, rest))
+            Ok (params, purpose, redeemer, schema, rest))
   in
-  loop ~params:[ "ctx" ] ~purpose:None ~redeemer:None ~params_seen:false
-    ~purpose_seen:false ~redeemer_seen:false lines
+  loop ~params:[ "ctx" ] ~purpose:None ~redeemer:None ~schema:None
+    ~params_seen:false ~purpose_seen:false ~redeemer_seen:false
+    ~schema_seen:false lines
 
 let of_string (src : string) : (Ast.program, string) result =
   match logical_lines src with
@@ -345,7 +413,7 @@ let of_string (src : string) : (Ast.program, string) result =
           else (
             match parse_headers rest with
             | Error m -> Error m
-            | Ok (params, purpose, redeemer, body_lines) -> (
+            | Ok (params, purpose, redeemer, schema, body_lines) -> (
                 match
                   body_lines
                   |> List.map parse_body_line
@@ -369,6 +437,7 @@ let of_string (src : string) : (Ast.program, string) result =
                             purpose;
                             spending_view = None;
                             redeemer;
+                            schema;
                           })))
       | _ ->
           Error

@@ -90,6 +90,7 @@ let require_redeemer_tag_ast ?(name = "PasCard-redeemer-req")
      purpose = Some Cabol_kernel.Script_context.Spending;
      spending_view = None;
      redeemer = Some (Ast.Int tag);
+     schema = None;
    }
     : Ast.program)
 
@@ -108,6 +109,7 @@ let require_own_ref_index_ast ?(name = "PasCard-own-ref")
       purpose = Some Cabol_kernel.Script_context.Spending;
       spending_view = None;
       redeemer = None;
+      schema = None;
     }
   in
   with_spending_view_index ~tx_id ~index prog
@@ -149,6 +151,7 @@ let always_accept_ast ?(name = "PasCard-accept") ?(params = [ "ctx" ])
     purpose;
     spending_view = None;
     redeemer = None;
+    schema = None;
   }
 
 let always_reject_ast ?(name = "PasCard-reject") ?(params = [ "ctx" ])
@@ -160,6 +163,7 @@ let always_reject_ast ?(name = "PasCard-reject") ?(params = [ "ctx" ])
     purpose;
     spending_view = None;
     redeemer = None;
+    schema = None;
   }
 
 let if_true_accept_ast ?(name = "PasCard-if-true") ?(params = [ "ctx" ])
@@ -171,6 +175,7 @@ let if_true_accept_ast ?(name = "PasCard-if-true") ?(params = [ "ctx" ])
     purpose;
     spending_view = None;
     redeemer = None;
+    schema = None;
   }
 
 let require_true_then_accept ?(name = "PasCard-require-true")
@@ -183,6 +188,7 @@ let require_true_then_accept ?(name = "PasCard-require-true")
     purpose;
     spending_view = None;
     redeemer = None;
+    schema = None;
   }
 
 let require_false_rejects ?(name = "PasCard-require-false")
@@ -195,6 +201,7 @@ let require_false_rejects ?(name = "PasCard-require-false")
     purpose;
     spending_view = None;
     redeemer = None;
+    schema = None;
   }
 
 let lovelace_leq_ok ?(name = "PasCard-lovelace-ok") ?(params = [ "ctx" ])
@@ -210,6 +217,7 @@ let lovelace_leq_ok ?(name = "PasCard-lovelace-ok") ?(params = [ "ctx" ])
     purpose;
     spending_view = None;
     redeemer = None;
+    schema = None;
   }
 
 let lovelace_leq_fail ?(name = "PasCard-lovelace-fail") ?(params = [ "ctx" ])
@@ -224,6 +232,7 @@ let lovelace_leq_fail ?(name = "PasCard-lovelace-fail") ?(params = [ "ctx" ])
     purpose;
     spending_view = None;
     redeemer = None;
+    schema = None;
   }
 
 let require_eq_ok ?(name = "PasCard-require-eq-ok") ?(params = [ "ctx" ])
@@ -238,6 +247,7 @@ let require_eq_ok ?(name = "PasCard-require-eq-ok") ?(params = [ "ctx" ])
     purpose;
     spending_view = None;
     redeemer = None;
+    schema = None;
   }
 
 let require_eq_fail ?(name = "PasCard-require-eq-fail") ?(params = [ "ctx" ])
@@ -252,6 +262,7 @@ let require_eq_fail ?(name = "PasCard-require-eq-fail") ?(params = [ "ctx" ])
     purpose;
     spending_view = None;
     redeemer = None;
+    schema = None;
   }
 
 let require_lt_ok ?(name = "PasCard-require-lt-ok") ?(params = [ "ctx" ])
@@ -266,6 +277,7 @@ let require_lt_ok ?(name = "PasCard-require-lt-ok") ?(params = [ "ctx" ])
     purpose;
     spending_view = None;
     redeemer = None;
+    schema = None;
   }
 
 (** Multi-asset: need 2 of policyA/tok + 5 lovelace; have 3 of same + 10. *)
@@ -288,6 +300,7 @@ let value_leq_ok ?(name = "PasCard-value-leq-ok") ?(params = [ "ctx" ])
     purpose;
     spending_view = None;
     redeemer = None;
+    schema = None;
   }
 
 (** Multi-asset fail: need more of the token than have. *)
@@ -310,6 +323,7 @@ let value_leq_fail ?(name = "PasCard-value-leq-fail") ?(params = [ "ctx" ])
     purpose;
     spending_view = None;
     redeemer = None;
+    schema = None;
   }
 
 (** C01 step 4: mention program param [ctx] via opaque [Var] under [Let]
@@ -323,6 +337,7 @@ let param_ctx_mentioned_ast ?(name = "PasCard-param-ctx")
     purpose;
     spending_view = None;
     redeemer = None;
+    schema = None;
   }
 
 (** Effective purpose stamp for [Backend_input].
@@ -415,6 +430,7 @@ let require_eq_var_ok ?(name = "PasCard-require-eq-var-ok")
     purpose;
     spending_view = None;
     redeemer = None;
+    schema = None;
   }
 
 (** C01-shaped vesting/refund showcase.
@@ -442,7 +458,15 @@ let vesting_refund_ast ?(name = "PasCard-vesting-refund")
                   { need = 5; have = 10; message = "insufficient lovelace" },
                 Ast.Accept ) ) )
   in
-  { name; params; body; purpose; spending_view = None; redeemer = Some Ast.Unit }
+  {
+    name;
+    params;
+    body;
+    purpose;
+    spending_view = None;
+    redeemer = Some Ast.Unit;
+    schema = None;
+  }
 
 (** C06-shaped minting policy showcase (non-Spending purpose).
 
@@ -464,7 +488,15 @@ let minting_policy_c06_ast ?(name = "PasCard-minting-c06")
                   { need = 5; have = 10; message = "insufficient lovelace" },
                 Ast.Accept ) ) )
   in
-  { name; params; body; purpose; spending_view = None; redeemer = Some Ast.Unit }
+  {
+    name;
+    params;
+    body;
+    purpose;
+    spending_view = None;
+    redeemer = Some Ast.Unit;
+    schema = None;
+  }
 
 (** C02-shaped multi-sig threshold with **residual** comparison.
 
@@ -489,6 +521,7 @@ let multi_sig_threshold_c02_ast ?(name = "PasCard-msig-c02")
     purpose;
     spending_view = None;
     redeemer = None;
+    schema = None;
   }
 
 (** C03-shaped schema + purpose lock (host fingerprint + residual purpose tag).
@@ -541,6 +574,7 @@ let schema_purpose_lock_c03_ast ?(name = "PasCard-schema-c03")
     purpose = Some Script_context.Spending;
     spending_view = None;
     redeemer = None;
+    schema = None;
   }
 
 (** The [Backend_input.t] that [compile_program] feeds to
@@ -604,6 +638,7 @@ let c01_from_sc_fixture (fx : Cabol_kernel.Sc_fixture.t) : Ast.program =
       purpose = None;
       spending_view = None;
       redeemer = None;
+      schema = None;
     }
   in
   with_sc_fixture fx base

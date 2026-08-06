@@ -31,6 +31,12 @@ type redeemer_tag =
   | Bool of bool
   | Opaque
 
+type schema_decl = {
+  schema_name : string;
+  schema_version : int;
+  fields : (string * string) list;
+}
+
 type program = {
   name : string;
   params : string list;
@@ -44,4 +50,5 @@ type program = {
   redeemer : redeemer_tag option;
       (** Optional host redeemer tag (fixture metadata). [None] at parse
           unless [redeemer …] header. Not lowered into CPS. *)
+  schema : schema_decl option;
 }

@@ -3,4 +3,5 @@
 module Ast = Ast
 module Lower = Lower
 module Parse = Parse
+module Pretty = Pretty
 include Smoke

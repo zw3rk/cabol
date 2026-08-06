@@ -45,6 +45,12 @@ module Ast : sig
     | Bool of bool
     | Opaque
 
+  type schema_decl = {
+    schema_name : string;
+    schema_version : int;
+    fields : (string * string) list;
+  }
+
   type program = {
     name : string;
     params : string list;
@@ -52,6 +58,7 @@ module Ast : sig
     purpose : Cabol_kernel.Script_context.purpose option;
     spending_view : Cabol_kernel.Spending.spending_view option;
     redeemer : redeemer_tag option;
+    schema : schema_decl option;
   }
 end
 
@@ -66,6 +73,12 @@ end
 module Parse : sig
   val of_string : string -> (Ast.program, string) result
   val of_file : string -> (Ast.program, string) result
+end
+
+(** {1 Pretty-printer (PASC-0 formatter prototype)} *)
+
+module Pretty : sig
+  val of_program : Ast.program -> string
 end
 
 (** {1 Smoke / compile helpers} *)
