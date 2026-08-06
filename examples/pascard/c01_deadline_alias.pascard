@@ -1,0 +1,6 @@
+# PASC-3: Host_codec field name [deadline] via Sc_fixture inject alias
+program C01DeadlineAlias
+params ctx
+purpose spending
+require-between 500 deadline 2000 and require-eq redeemer_tag 0
+accept
