@@ -72,9 +72,10 @@ let lookup (env : env) (name : Uplc_ast.name) : (value, string) result =
 let builtin_arity = function
   | Uplc_ast.EqualsInteger | Uplc_ast.LessThanInteger
   | Uplc_ast.LessThanEqualsInteger | Uplc_ast.AddInteger
-  | Uplc_ast.SubtractInteger | Uplc_ast.MultiplyInteger ->
+  | Uplc_ast.SubtractInteger | Uplc_ast.MultiplyInteger | Uplc_ast.MkCons ->
       2
   | Uplc_ast.IfThenElse -> 3
+  | Uplc_ast.HeadList | Uplc_ast.TailList | Uplc_ast.NullList -> 1
   | _ -> -1
       (** unknown / unsupported for saturated reduction *)
 
@@ -84,6 +85,10 @@ let as_integer = function
 
 let as_bool = function
   | VConst (Uplc_ast.Bool b) -> Some b
+  | _ -> None
+
+let as_const_list = function
+  | VConst (Uplc_ast.List (ty, xs)) -> Some (ty, xs)
   | _ -> None
 
 type step_err =
@@ -122,6 +127,26 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
       | Some true -> Ok th
       | Some false -> Ok el
       | None -> Error (Step_fail "ifThenElse: non-bool condition"))
+  | Uplc_ast.NullList, [ xs ] -> (
+      match as_const_list xs with
+      | Some (_, []) -> Ok (VConst (Uplc_ast.Bool true))
+      | Some (_, _) -> Ok (VConst (Uplc_ast.Bool false))
+      | None -> Error (Step_fail "nullList: non-list arg"))
+  | Uplc_ast.HeadList, [ xs ] -> (
+      match as_const_list xs with
+      | Some (_, []) -> Error (Step_fail "headList: empty list")
+      | Some (_, h :: _) -> Ok (VConst h)
+      | None -> Error (Step_fail "headList: non-list arg"))
+  | Uplc_ast.TailList, [ xs ] -> (
+      match as_const_list xs with
+      | Some (_, []) -> Error (Step_fail "tailList: empty list")
+      | Some (ty, _ :: t) -> Ok (VConst (Uplc_ast.List (ty, t)))
+      | None -> Error (Step_fail "tailList: non-list arg"))
+  | Uplc_ast.MkCons, [ h; t ] -> (
+      match (h, as_const_list t) with
+      | VConst hc, Some (ty, xs) ->
+          Ok (VConst (Uplc_ast.List (ty, hc :: xs)))
+      | _ -> Error (Step_fail "mkCons: head not const or tail not list"))
   | _ ->
       Error
         (Step_unsup

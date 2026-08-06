@@ -41,6 +41,7 @@ Not a full Plutus public-suite pass certificate.
 | equalsInteger / lessThanInteger / lessThanEqualsInteger | saturated |
 | add/sub/mul Integer | saturated |
 | ifThenElse | saturated |
+| nullList / headList / tailList / mkCons | saturated (const lists) |
 | Other builtins | Unsupported when reduced |
 | Costing | not implemented |
 | ScriptContext Data args | not implemented (Unit stand-in) |

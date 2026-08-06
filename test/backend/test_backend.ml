@@ -370,6 +370,51 @@ let test_eval_if_then_else _ =
         (Printf.sprintf "ifThenElse true unit false → unit; got %s"
            (Eval_reference.string_of_outcome other))
 
+(** S3: residual list builtins for bounded folds. *)
+let test_eval_list_null_head_tail_cons _ =
+  let open Cabol_uplc.Uplc_ast in
+  let empty = Constant (List (TyInteger, [])) in
+  let one = Constant (List (TyInteger, [ Integer (Z.of_int 7) ])) in
+  (match Eval_reference.run (mk_program (Apply (Builtin NullList, empty))) with
+  | Eval_reference.Success (Eval_reference.VConst (Bool true)) -> ()
+  | other ->
+      assert_failure
+        (Printf.sprintf "nullList [] → true; got %s"
+           (Eval_reference.string_of_outcome other)));
+  (match Eval_reference.run (mk_program (Apply (Builtin NullList, one))) with
+  | Eval_reference.Success (Eval_reference.VConst (Bool false)) -> ()
+  | other ->
+      assert_failure
+        (Printf.sprintf "nullList [7] → false; got %s"
+           (Eval_reference.string_of_outcome other)));
+  (match Eval_reference.run (mk_program (Apply (Builtin HeadList, one))) with
+  | Eval_reference.Success (Eval_reference.VConst (Integer z))
+    when Z.equal z (Z.of_int 7) ->
+      ()
+  | other ->
+      assert_failure
+        (Printf.sprintf "headList [7] → 7; got %s"
+           (Eval_reference.string_of_outcome other)));
+  (match Eval_reference.run (mk_program (Apply (Builtin TailList, one))) with
+  | Eval_reference.Success (Eval_reference.VConst (List (_, []))) -> ()
+  | other ->
+      assert_failure
+        (Printf.sprintf "tailList [7] → []; got %s"
+           (Eval_reference.string_of_outcome other)));
+  let cons_term =
+    Apply
+      ( Apply (Builtin MkCons, Constant (Integer (Z.of_int 1))),
+        empty )
+  in
+  match Eval_reference.run (mk_program cons_term) with
+  | Eval_reference.Success (Eval_reference.VConst (List (_, [ Integer z ])))
+    when Z.equal z Z.one ->
+      ()
+  | other ->
+      assert_failure
+        (Printf.sprintf "mkCons 1 [] → [1]; got %s"
+           (Eval_reference.string_of_outcome other))
+
 let test_eval_validator_entry_c00_accept _ =
   let config = default_config () in
   let input = make_input c00_accept_program in
@@ -439,6 +484,8 @@ let suite =
          >:: test_eval_builtin_unsaturated_unsupported_family;
          "eval: saturated equalsInteger" >:: test_eval_equals_integer_saturated;
          "eval: saturated ifThenElse" >:: test_eval_if_then_else;
+         "eval: list null/head/tail/cons (S3)"
+         >:: test_eval_list_null_head_tail_cons;
          "eval: evaluate_validator C00 accept"
          >:: test_eval_validator_entry_c00_accept;
          "eval: evaluate_validator C00 reject"
