@@ -2,8 +2,10 @@
 
     Supports a teaching subset:
       PROGRAM name
+      TYPE Name IS ENUM tag, tag, ...           (enum declaration)
       DIM x AS INT = n
       DIM b AS BOOL = true|false
+      DIM s AS <Enum> = tag                      (enum Dim; tag must be declared)
       REQUIRE x > n | x >= n | x = n
       IF name > n THEN ACCEPT ELSE REJECT msg   (single-line IF)
       IF name >|>= n THEN                       (multi-line IF)
@@ -11,10 +13,21 @@
       ELSE
         ACCEPT | REJECT [msg]
       END IF
+      EVALUATE name                             (multi-line SELECT CASE)
+        WHEN <literal>
+          ACCEPT | REJECT [msg] | IF ... END IF
+        WHEN OTHER
+          ACCEPT | REJECT [msg] | IF ... END IF
+      END EVALUATE
       ACCEPT / REJECT [msg]
 
-    High-quality errors include line numbers. Maps into [Basic_ir].
-    EVALUATE multi-line remains host-IR only for now (ABAS-0 deferral). *)
+    [EVALUATE] scrutinises one bound variable (typically an enum Dim) and
+    dispatches on the first [WHEN] arm whose literal pattern equals the
+    folded scrutinee; [WHEN OTHER] is the catch-all. Arm bodies are a single
+    terminal statement (ACCEPT / REJECT / single- or multi-line IF). Maps
+    into [Basic_ir.Evaluate], which host-folds and lowers under [No_fields].
+
+    High-quality errors include line numbers. Maps into [Basic_ir]. *)
 
 open Basic_ir
 open Cabol_backend
@@ -33,7 +46,7 @@ let tokens (s : string) : string list =
   |> List.map trim
   |> List.filter (fun t -> t <> "")
 
-(** Split "DIM x AS INT = 5" *)
+(** Split "DIM x AS INT = 5" / "DIM s AS Status = Ok". *)
 let parse_dim line =
   match tokens line with
   | "DIM" :: name :: "AS" :: "INT" :: "=" :: n :: [] -> (
@@ -56,7 +69,52 @@ let parse_dim line =
           Ok
             (fun body ->
               Dim { name; ty = TBool; init = Lit_bool v; body }))
-  | _ -> Error "expected: DIM name AS INT|BOOL = literal"
+  | _ -> Error "expected: DIM name AS INT|BOOL|<Enum> = literal"
+
+(** Parse "TYPE Status IS ENUM Ok, Pending, Failed".
+
+    Returns a declaration that folds the new enum into the program
+    [type_table] (used by enum Dims and [EVALUATE] scrutinees). Tags are
+    comma-separated; whitespace and a trailing comma are tolerated. *)
+let parse_type_enum line :
+    ((Basic_types.type_table -> (Basic_types.type_table, string) result), string)
+    result =
+  match tokens line with
+  | "TYPE" :: name :: "IS" :: "ENUM" :: rest ->
+      let tags =
+        rest
+        |> String.concat " "
+        |> String.split_on_char ','
+        |> List.map trim
+        |> List.filter (fun t -> t <> "")
+      in
+      if String.trim name = "" then Error "TYPE needs a name"
+      else if tags = [] then Error "TYPE … IS ENUM needs at least one tag"
+      else Ok (fun tt -> Basic_types.declare_enum tt ~name ~tags)
+  | _ -> Error "expected: TYPE Name IS ENUM tag, tag, …"
+
+(** Parse "DIM s AS Status = Ok" against a declared enum type.
+
+    Returns a body-wrapping [Dim] builder, or [Error] if the enum type is
+    unknown or the tag is not a member of it. Surfaces [Basic_types] tag
+    validation so a typo'd tag is caught at parse time, not deep in a fold. *)
+let parse_dim_enum ~line_no line (tt : Basic_types.type_table) :
+    ((stmt -> stmt), parse_error) result =
+  match tokens line with
+  | "DIM" :: name :: "AS" :: enum_name :: "=" :: tag :: [] ->
+      let ty = TEnum enum_name in
+      if not (Basic_types.enum_tag_ok tt ~enum_name ~tag) then
+        (match Basic_types.lookup_enum tt enum_name with
+         | None ->
+             err line_no
+               (Printf.sprintf "DIM … AS %s: unknown enum type %S" enum_name enum_name)
+         | Some _ ->
+             err line_no
+               (Printf.sprintf "DIM … AS %s = %s: tag %S is not a member of %s"
+                  enum_name tag tag enum_name))
+      else
+        Ok (fun body -> Dim { name; ty; init = Lit_enum tag; body })
+  | _ -> err line_no "expected: DIM name AS <Enum> = tag"
 
 let parse_require line =
   match tokens line with
@@ -178,6 +236,103 @@ let parse_multiline_if ~cond ~line_no (rest : (int * string) list) :
           | [] -> err line_no "multi-line IF needs ELSE branch"))
   | [] -> err line_no "multi-line IF needs THEN body"
 
+(** Parse a [WHEN] arm literal pattern: INT, BOOL, or ENUM tag.
+
+    A pattern token that parses as an integer is [Lit_int]; "true"/"false"
+    (any case) is [Lit_bool]; anything else is an enum tag [Lit_enum]. This
+    mirrors how a Status enum Dim initialises, so [WHEN Ok] matches a
+    [DIM s AS Status = Ok] scrutinee under [Basic_ir.lit_equal]. *)
+let parse_when_literal (pat : string) : (expr, string) result =
+  match parse_int pat with
+  | Ok i -> Ok (Lit_int i)
+  | Error _ -> (
+      match String.lowercase_ascii pat with
+      | "true" -> Ok (Lit_bool true)
+      | "false" -> Ok (Lit_bool false)
+      | _ -> Ok (Lit_enum pat))
+
+(** Parse one terminal arm body from the line list.
+
+    ACCEPT / REJECT consume a single line; a single-line IF
+    [IF … THEN ACCEPT ELSE REJECT msg] consumes one line; a multi-line IF
+    [IF … THEN / ELSE / END IF] consumes four lines. Returns the parsed
+    statement plus the remaining line list. *)
+let parse_terminal_body (lines : (int * string) list) :
+    (stmt * (int * string) list, parse_error) result =
+  match lines with
+  | [] -> err 0 "EVALUATE arm body expected a statement, found end of input"
+  | (ln, line) :: rest ->
+      let ul = String.uppercase_ascii line in
+      if ul = "ACCEPT" then Ok (Accept, rest)
+      else if String.starts_with ~prefix:"REJECT" ul then
+        (match parse_accept_or_reject ~line_no:ln line with
+         | Error e -> Error e
+         | Ok s -> Ok (s, rest))
+      else if String.starts_with ~prefix:"IF " ul then (
+        match parse_if_line line with
+        | Ok s -> Ok (s, rest)
+        | Error "MULTILINE_IF" -> (
+            match parse_if_head line with
+            | Error m -> err ln m
+            | Ok (cond, []) -> parse_multiline_if ~cond ~line_no:ln rest
+            | Ok (_, _) ->
+                err ln
+                  "expected: IF name >|>= int THEN ACCEPT ELSE REJECT [msg]")
+        | Error m -> err ln m)
+      else
+        err ln
+          ("EVALUATE arm body must be ACCEPT | REJECT | IF …, got: " ^ line)
+
+(** Multi-line EVALUATE after opener [EVALUATE name]:
+
+      WHEN <literal>
+        <terminal stmt>
+      …
+      WHEN OTHER
+        <terminal stmt>
+      END EVALUATE
+
+    Collects named [WHEN] arms (in source order; first match wins at fold
+    time), a mandatory [WHEN OTHER], then the closing [END EVALUATE]. Maps
+    to [Basic_ir.Evaluate]. *)
+let parse_evaluate ~scrutinee ~line_no (rest : (int * string) list) :
+    (stmt * (int * string) list, parse_error) result =
+  let rec collect_arms acc = function
+    | [] -> err line_no "EVALUATE needs WHEN OTHER … END EVALUATE"
+    | (ln, line) :: xs -> (
+        match tokens line with
+        | "WHEN" :: "OTHER" :: [] -> collect_other acc xs
+        | "WHEN" :: pat :: [] -> (
+            match parse_when_literal pat with
+            | Error m -> err ln m
+            | Ok lit -> (
+                match parse_terminal_body xs with
+                | Error e -> Error e
+                | Ok (body, xs') -> collect_arms ((lit, body) :: acc) xs'))
+        | _ ->
+            err ln
+              ("EVALUATE expected WHEN <pattern> or WHEN OTHER, got: " ^ line))
+  and collect_other acc = function
+    | [] -> err line_no "EVALUATE WHEN OTHER needs a body and END EVALUATE"
+    | xs -> (
+        match parse_terminal_body xs with
+        | Error e -> Error e
+        | Ok (otherwise, xs') -> (
+            match xs' with
+            | (_ln, end_kw) :: xs''
+              when
+                let u = String.uppercase_ascii (trim end_kw) in
+                u = "END EVALUATE" || u = "ENDEVALUATE" || u = "END-EVALUATE" ->
+                Ok
+                  ( Evaluate
+                      { scrutinee; cases = List.rev acc; otherwise },
+                    xs'' )
+            | (ln, _) :: _ ->
+                err ln "EVALUATE expected END EVALUATE after WHEN OTHER body"
+            | [] -> err line_no "EVALUATE needs END EVALUATE"))
+  in
+  collect_arms [] rest
+
 let parse_program (src : string) : (program, parse_error) result =
   let lines =
     src |> String.split_on_char '\n'
@@ -190,45 +345,56 @@ let parse_program (src : string) : (program, parse_error) result =
       let name = String.sub l 8 (String.length l - 8) |> trim in
       if name = "" then err ln "PROGRAM needs a name"
       else
-        let rec build ~final = function
+        (* [build] threads the growing [type_table] so enum Dims and
+           EVALUATE scrutinees can validate against declared TYPE … IS
+           ENUM. The final [type_table] is stamped onto the program. *)
+        let rec build ~tt ~final = function
           | [] -> (
               match final with
-              | Some body ->
-                  Ok
-                    {
-                      name;
-                      params = [ "ctx" ];
-                      body;
-                      type_table = Basic_types.empty_table;
-                    }
+              | Some body -> Ok { name; params = [ "ctx" ]; body; type_table = tt }
               | None -> err ln "empty program body")
           | (line_no, line) :: xs -> (
               let ul = String.uppercase_ascii line in
-              if ul = "ACCEPT" then build ~final:(Some Accept) xs
+              if ul = "ACCEPT" then build ~tt ~final:(Some Accept) xs
               else if String.starts_with ~prefix:"REJECT" ul then
                 let msg =
                   if String.length line <= 6 then "reject"
                   else String.sub line 7 (String.length line - 7) |> trim
                 in
                 let msg = if msg = "" then "reject" else msg in
-                build ~final:(Some (Reject msg)) xs
-              else if String.starts_with ~prefix:"DIM " ul then (
-                match parse_dim line with
+                build ~tt ~final:(Some (Reject msg)) xs
+              else if String.starts_with ~prefix:"TYPE " ul then (
+                (* TYPE Name IS ENUM … — extend the type table in place. *)
+                match parse_type_enum line with
                 | Error m -> err line_no m
+                | Ok declare -> (
+                    match declare tt with
+                    | Error m -> err line_no m
+                    | Ok tt' -> build ~tt:tt' ~final xs))
+              else if String.starts_with ~prefix:"DIM " ul then (
+                (* INT/BOOL Dim first; fall back to a declared-enum Dim. *)
+                match parse_dim line with
                 | Ok wrap -> (
-                    match build ~final xs with
+                    match build ~tt ~final xs with
                     | Error e -> Error e
-                    | Ok p -> Ok { p with body = wrap p.body }))
+                    | Ok p -> Ok { p with body = wrap p.body })
+                | Error _ -> (
+                    match parse_dim_enum ~line_no line tt with
+                    | Error e -> Error e
+                    | Ok wrap -> (
+                        match build ~tt ~final xs with
+                        | Error e -> Error e
+                        | Ok p -> Ok { p with body = wrap p.body })))
               else if String.starts_with ~prefix:"REQUIRE " ul then (
                 match parse_require line with
                 | Error m -> err line_no m
                 | Ok wrap -> (
-                    match build ~final xs with
+                    match build ~tt ~final xs with
                     | Error e -> Error e
                     | Ok p -> Ok { p with body = wrap p.body }))
               else if String.starts_with ~prefix:"IF " ul then (
                 match parse_if_line line with
-                | Ok stmt -> build ~final:(Some stmt) xs
+                | Ok stmt -> build ~tt ~final:(Some stmt) xs
                 | Error "MULTILINE_IF" -> (
                     match parse_if_head line with
                     | Error m -> err line_no m
@@ -238,15 +404,30 @@ let parse_program (src : string) : (program, parse_error) result =
                         with
                         | Error e -> Error e
                         | Ok (stmt, rest) ->
-                            build ~final:(Some stmt) rest)
+                            build ~tt ~final:(Some stmt) rest)
                     | Ok (_, _) ->
                         err line_no
                           "expected: IF name >|>= int THEN ACCEPT ELSE \
                            REJECT [msg]")
                 | Error m -> err line_no m)
+              else if String.starts_with ~prefix:"EVALUATE " ul then (
+                match tokens line with
+                | "EVALUATE" :: scrut_name :: [] ->
+                    (* Multi-line EVALUATE … WHEN … END EVALUATE: parse the
+                       arm block, then resume [build] over the leftover
+                       lines with this Evaluate as the terminal body. *)
+                    let scrutinee = Var scrut_name in
+                    (match parse_evaluate ~scrutinee ~line_no xs with
+                     | Error e -> Error e
+                     | Ok (stmt, rest) ->
+                         build ~tt ~final:(Some stmt) rest)
+                | _ ->
+                    err line_no
+                      "expected: EVALUATE <variable> (multi-line WHEN … END \
+                       EVALUATE)")
               else err line_no ("unknown statement: " ^ line))
         in
-        build ~final:None rest
+        build ~tt:Basic_types.empty_table ~final:None rest
   | (ln, _) :: _ -> err ln "program must start with PROGRAM name"
   | [] -> err 1 "empty source"
 
@@ -259,7 +440,7 @@ let rec pp_stmt = function
         match ty with
         | TInt -> "INT"
         | TBool -> "BOOL"
-        | TEnum e -> "ENUM " ^ e
+        | TEnum e -> e
       in
       let init_s =
         match init with
@@ -288,7 +469,24 @@ let rec pp_stmt = function
       (* Prefer multi-line pretty when bodies are terminal. *)
       Printf.sprintf "IF %s THEN\n%s\nELSE\n%s\nEND IF" cond_s
         (pp_stmt then_s) (pp_stmt else_s)
-  | Evaluate _ -> "EVALUATE …"
+  | Evaluate { scrutinee; cases; otherwise } ->
+      let scrut =
+        match scrutinee with Var x -> x | _ -> "…"
+      in
+      let pp_pat = function
+        | Lit_int n -> string_of_int n
+        | Lit_bool b -> if b then "true" else "false"
+        | Lit_enum t -> t
+        | _ -> "…"
+      in
+      let arms =
+        cases
+        |> List.map (fun (pat, body) ->
+               Printf.sprintf "WHEN %s\n%s" (pp_pat pat) (pp_stmt body))
+        |> String.concat "\n"
+      in
+      Printf.sprintf "EVALUATE %s\n%s\nWHEN OTHER\n%s\nEND EVALUATE" scrut
+        arms (pp_stmt otherwise)
 
 let pretty (p : program) : string =
   Printf.sprintf "PROGRAM %s\n%s\n" p.name (pp_stmt p.body)

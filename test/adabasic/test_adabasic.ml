@@ -428,6 +428,98 @@ let test_surface_pretty _ =
       assert_bool "pretty DIM" (contains ~affix:"DIM" s);
       assert_bool "pretty REQUIRE" (contains ~affix:"REQUIRE" s)
 
+(** ABAS-0 multi-line EVALUATE — accept path (status Ok). *)
+let test_surface_evaluate_accept _ =
+  let src =
+    String.concat "\n"
+      [
+        "PROGRAM EvalOk";
+        "TYPE Status IS ENUM Ok, Pending, Failed";
+        "DIM s AS Status = Ok";
+        "EVALUATE s";
+        "WHEN Ok";
+        "ACCEPT";
+        "WHEN Pending";
+        "REJECT pending";
+        "WHEN OTHER";
+        "REJECT bad";
+        "END EVALUATE";
+        "";
+      ]
+  in
+  match Surface.parse_program src with
+  | Error e ->
+      assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
+  | Ok p ->
+      assert_accept p "surface-eval-ok";
+      let out = Basic_ir.compile_program p in
+      (match out.artifacts with
+      | None -> assert_failure "surface eval accept expected artifacts"
+      | Some a -> assert_bool "uplc" (String.length a.uplc_text > 0));
+      assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics));
+      let pretty = Surface.pretty p in
+      assert_bool "pretty EVALUATE" (contains ~affix:"EVALUATE" pretty);
+      assert_bool "pretty END EVALUATE"
+        (contains ~affix:"END EVALUATE" pretty)
+
+(** ABAS-0 multi-line EVALUATE — reject path (other status / Pending). *)
+let test_surface_evaluate_reject _ =
+  let pending =
+    String.concat "\n"
+      [
+        "PROGRAM EvalPending";
+        "TYPE Status IS ENUM Ok, Pending, Failed";
+        "DIM s AS Status = Pending";
+        "EVALUATE s";
+        "WHEN Ok";
+        "ACCEPT";
+        "WHEN Pending";
+        "REJECT pending";
+        "WHEN OTHER";
+        "REJECT bad";
+        "END EVALUATE";
+        "";
+      ]
+  in
+  (match Surface.parse_program pending with
+  | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
+  | Ok p ->
+      assert_reject p "surface-eval-pending";
+      (match Basic_ir.fold_reject_message p with
+      | Ok (Some msg) ->
+          assert_bool "pending msg" (String.equal msg "pending")
+      | _ -> assert_failure "expected reject message pending");
+      let out = Basic_ir.compile_program p in
+      (match out.artifacts with
+      | None -> assert_failure "surface eval reject expected artifacts"
+      | Some a -> assert_bool "uplc" (String.length a.uplc_text > 0));
+      assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics)));
+  let other =
+    String.concat "\n"
+      [
+        "PROGRAM EvalOther";
+        "TYPE Status IS ENUM Ok, Pending, Failed";
+        "DIM s AS Status = Failed";
+        "EVALUATE s";
+        "WHEN Ok";
+        "ACCEPT";
+        "WHEN Pending";
+        "REJECT pending";
+        "WHEN OTHER";
+        "REJECT bad";
+        "END EVALUATE";
+        "";
+      ]
+  in
+  match Surface.parse_program other with
+  | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
+  | Ok p ->
+      assert_reject p "surface-eval-other";
+      match Basic_ir.fold_reject_message p with
+      | Ok (Some msg) ->
+          assert_bool "other msg" (String.equal msg "bad")
+      | _ -> assert_failure "expected reject message bad"
+
 (** ABAS-0: parse error corpus — each fails with non-empty located message. *)
 let test_surface_error_corpus _ =
   let cases =
@@ -513,6 +605,9 @@ let suite =
          "surface IF single-line" >:: test_surface_if_line;
          "surface IF multi-line END IF" >:: test_surface_if_multiline;
          "surface pretty" >:: test_surface_pretty;
+         "surface EVALUATE Ok accepts" >:: test_surface_evaluate_accept;
+         "surface EVALUATE Pending/Other reject"
+         >:: test_surface_evaluate_reject;
          "surface error corpus ≥15" >:: test_surface_error_corpus;
          "ABAS-2 C01 Sc_fixture accept/reject"
          >:: test_c01_sc_fixture_accept_reject;
