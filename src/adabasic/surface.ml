@@ -1,12 +1,17 @@
-(** AdaBasic ABAS-0 surface: line-oriented keyword dialect.
+(** AdaBasic ABAS-0/3 surface: line-oriented keyword dialect.
 
     Supports a teaching subset:
       PROGRAM name
+      PURPOSE SPENDING|MINTING|…                (ABAS-4 seed; optional)
+      FUNCTION Name(a, b) = a + b               (ABAS-3 multi-arg pure fn)
       TYPE Name IS ENUM tag, tag, ...           (enum declaration)
-      DIM x AS INT = n
+      DIM x AS INT = n | Name(args…)
       DIM b AS BOOL = true|false
       DIM s AS <Enum> = tag                      (enum Dim; tag must be declared)
       REQUIRE x > n | x >= n | x = n
+      FOR i = lo TO hi UP TO n                  (ABAS-3 bounded loop)
+        REQUIRE …
+      NEXT
       IF name > n THEN ACCEPT ELSE REJECT msg   (single-line IF)
       IF name >|>= n THEN                       (multi-line IF)
         ACCEPT | REJECT [msg]
@@ -46,7 +51,43 @@ let tokens (s : string) : string list =
   |> List.map trim
   |> List.filter (fun t -> t <> "")
 
-(** Split "DIM x AS INT = 5" / "DIM s AS Status = Ok". *)
+(** Parse a function call "Add2(3, 4)" into [Call (name, args)].
+
+    Args are int literals only (teaching surface). *)
+let parse_call_expr (s : string) : (expr, string) result =
+  let s = trim s in
+  match String.index_opt s '(' with
+  | None -> Error "expected function call Name(…)"
+  | Some i ->
+      let fname = String.sub s 0 i |> trim in
+      if fname = "" then Error "empty function name in call"
+      else if not (String.ends_with ~suffix:")" s) then
+        Error "function call missing closing )"
+      else
+        let inside =
+          String.sub s (i + 1) (String.length s - i - 2) |> trim
+        in
+        let arg_toks =
+          if inside = "" then []
+          else
+            inside |> String.split_on_char ',' |> List.map trim
+            |> List.filter (fun t -> t <> "")
+        in
+        let rec parse_args acc = function
+          | [] -> Ok (List.rev acc)
+          | t :: rest -> (
+              match parse_int t with
+              | Error m -> Error m
+              | Ok n -> parse_args (Lit_int n :: acc) rest)
+        in
+        match parse_args [] arg_toks with
+        | Error m -> Error m
+        | Ok args ->
+            if List.length args < 1 then
+              Error "function call needs at least one argument"
+            else Ok (Call (fname, args))
+
+(** Split "DIM x AS INT = 5" / "DIM s AS Status = Ok" / "DIM x AS INT = Add2(3,4)". *)
 let parse_dim line =
   match tokens line with
   | "DIM" :: name :: "AS" :: "INT" :: "=" :: n :: [] -> (
@@ -55,6 +96,21 @@ let parse_dim line =
           Ok
             (fun body ->
               Dim { name; ty = TInt; init = Lit_int i; body })
+      | Error _ -> (
+          (* Allow call init: DIM x AS INT = Add2(3, 4) may be split oddly.
+             Fall back to reconstructing after "=". *)
+          match String.split_on_char '=' line with
+          | _lhs :: rhs :: [] -> (
+              match parse_call_expr rhs with
+              | Ok init ->
+                  Ok (fun body -> Dim { name; ty = TInt; init; body })
+              | Error m -> Error m)
+          | _ -> Error ("not an int: " ^ n)))
+  | "DIM" :: name :: "AS" :: "INT" :: "=" :: rest when rest <> [] -> (
+      (* "DIM x AS INT = Add2(3, 4)" → tokens after = may be multiple. *)
+      let rhs = String.concat " " rest in
+      match parse_call_expr rhs with
+      | Ok init -> Ok (fun body -> Dim { name; ty = TInt; init; body })
       | Error m -> Error m)
   | "DIM" :: name :: "AS" :: "BOOL" :: "=" :: b :: [] ->
       let bv =
@@ -69,7 +125,7 @@ let parse_dim line =
           Ok
             (fun body ->
               Dim { name; ty = TBool; init = Lit_bool v; body }))
-  | _ -> Error "expected: DIM name AS INT|BOOL|<Enum> = literal"
+  | _ -> Error "expected: DIM name AS INT|BOOL|<Enum> = literal|Call(…)"
 
 (** Parse "TYPE Status IS ENUM Ok, Pending, Failed".
 
@@ -333,6 +389,120 @@ let parse_evaluate ~scrutinee ~line_no (rest : (int * string) list) :
   in
   collect_arms [] rest
 
+(** Parse [FUNCTION Add2(a, b) = a + b] (exactly two params, body a + b). *)
+let parse_function_def line : (func_def, string) result =
+  let ul = String.uppercase_ascii (trim line) in
+  if not (String.starts_with ~prefix:"FUNCTION " ul) then
+    Error "expected FUNCTION …"
+  else
+    let rest = String.sub line 9 (String.length line - 9) |> trim in
+    match String.split_on_char '=' rest with
+    | sig_s :: body_s :: [] -> (
+        let sig_s = trim sig_s and body_s = trim body_s in
+        match String.index_opt sig_s '(' with
+        | None -> Error "FUNCTION needs Name(params)"
+        | Some i ->
+            let fname = String.sub sig_s 0 i |> trim in
+            if fname = "" then Error "FUNCTION needs a name"
+            else if not (String.ends_with ~suffix:")" sig_s) then
+              Error "FUNCTION signature missing )"
+            else
+              let inside =
+                String.sub sig_s (i + 1) (String.length sig_s - i - 2)
+                |> trim
+              in
+              let params =
+                if inside = "" then []
+                else
+                  inside |> String.split_on_char ',' |> List.map trim
+                  |> List.filter (fun t -> t <> "")
+              in
+              if List.length params < 2 then
+                Error "FUNCTION needs at least two parameters"
+              else
+                (* Body: p1 + p2  (first two params only for teaching Add). *)
+                let body_toks = tokens body_s in
+                match body_toks with
+                | a :: "+" :: b :: [] ->
+                    if List.mem a params && List.mem b params then
+                      Ok
+                        {
+                          name = fname;
+                          params;
+                          body = Add (Var a, Var b);
+                        }
+                    else Error "FUNCTION body vars must be parameters"
+                | _ ->
+                    Error
+                      "expected FUNCTION body: <param> + <param>")
+    | _ -> Error "expected: FUNCTION Name(a, b) = a + b"
+
+(** Parse FOR opener: [FOR i = lo TO hi UP TO n] (ints or simple names later). *)
+let parse_for_head line :
+    ((string * expr * expr * int), string) result =
+  match tokens line with
+  | "FOR" :: var :: "=" :: lo :: "TO" :: hi :: "UP" :: "TO" :: up :: [] -> (
+      match (parse_int lo, parse_int hi, parse_int up) with
+      | Ok l, Ok h, Ok u ->
+          if u < 0 then Error "UP TO N must be non-negative"
+          else Ok (var, Lit_int l, Lit_int h, u)
+      | Error m, _, _ | _, Error m, _ | _, _, Error m -> Error m)
+  | "FOR" :: "EACH" :: var :: "=" :: lo :: "TO" :: hi :: "UP" :: "TO" :: up
+    :: [] -> (
+      match (parse_int lo, parse_int hi, parse_int up) with
+      | Ok l, Ok h, Ok u ->
+          if u < 0 then Error "UP TO N must be non-negative"
+          else Ok (var, Lit_int l, Lit_int h, u)
+      | Error m, _, _ | _, Error m, _ | _, _, Error m -> Error m)
+  | _ ->
+      Error "expected: FOR [EACH] i = lo TO hi UP TO n"
+
+(** Build a FOR body from lines between FOR and NEXT (default Accept). *)
+let build_for_body (body_lines : (int * string) list) ~line_no :
+    (stmt, parse_error) result =
+  let rec build ~final = function
+    | [] -> (
+        match final with
+        | Some s -> Ok s
+        | None -> Ok Accept)
+    | (ln, line) :: xs -> (
+        let ul = String.uppercase_ascii line in
+        if ul = "ACCEPT" then build ~final:(Some Accept) xs
+        else if String.starts_with ~prefix:"REJECT" ul then (
+          match parse_accept_or_reject ~line_no:ln line with
+          | Error e -> Error e
+          | Ok s -> build ~final:(Some s) xs)
+        else if String.starts_with ~prefix:"REQUIRE " ul then (
+          match parse_require line with
+          | Error m -> err ln m
+          | Ok wrap -> (
+              match build ~final xs with
+              | Error e -> Error e
+              | Ok body -> Ok (wrap body)))
+        else if String.starts_with ~prefix:"IF " ul then (
+          match parse_if_line line with
+          | Ok stmt -> build ~final:(Some stmt) xs
+          | Error "MULTILINE_IF" -> (
+              match parse_if_head line with
+              | Error m -> err ln m
+              | Ok (cond, []) -> (
+                  match parse_multiline_if ~cond ~line_no:ln xs with
+                  | Error e -> Error e
+                  | Ok (stmt, rest) -> build ~final:(Some stmt) rest)
+              | Ok (_, _) ->
+                  err ln
+                    "expected: IF name >|>= int THEN ACCEPT ELSE REJECT [msg]")
+          | Error m -> err ln m)
+        else err ln ("FOR body: unsupported statement: " ^ line))
+  in
+  match body_lines with
+  | [] -> Ok Accept
+  | _ -> (
+      match build ~final:None body_lines with
+      | Error e -> Error e
+      | Ok s -> Ok s
+      | exception _ -> err line_no "FOR body parse failed")
+
 let parse_program (src : string) : (program, parse_error) result =
   let lines =
     src |> String.split_on_char '\n'
@@ -345,56 +515,148 @@ let parse_program (src : string) : (program, parse_error) result =
       let name = String.sub l 8 (String.length l - 8) |> trim in
       if name = "" then err ln "PROGRAM needs a name"
       else
-        (* [build] threads the growing [type_table] so enum Dims and
-           EVALUATE scrutinees can validate against declared TYPE … IS
-           ENUM. The final [type_table] is stamped onto the program. *)
-        let rec build ~tt ~final = function
+        (* [build] threads type_table, functions, purpose. *)
+        let rec build ~tt ~functions ~purpose ~final = function
           | [] -> (
               match final with
-              | Some body -> Ok { name; params = [ "ctx" ]; body; type_table = tt }
+              | Some body ->
+                  Ok
+                    {
+                      name;
+                      params = [ "ctx" ];
+                      body;
+                      type_table = tt;
+                      functions = List.rev functions;
+                      purpose;
+                    }
               | None -> err ln "empty program body")
           | (line_no, line) :: xs -> (
               let ul = String.uppercase_ascii line in
-              if ul = "ACCEPT" then build ~tt ~final:(Some Accept) xs
+              if String.starts_with ~prefix:"PURPOSE " ul then (
+                let pstr =
+                  String.sub line 8 (String.length line - 8) |> trim
+                in
+                match Cabol_kernel.Script_context.purpose_of_string pstr with
+                | None ->
+                    err line_no
+                      (Printf.sprintf
+                         "unknown PURPOSE %S (expected SPENDING|MINTING|…)"
+                         pstr)
+                | Some purp ->
+                    build ~tt ~functions ~purpose:(Some purp) ~final xs)
+              else if String.starts_with ~prefix:"FUNCTION " ul then (
+                match parse_function_def line with
+                | Error m -> err line_no m
+                | Ok fdef ->
+                    if List.length fdef.params < 2 then
+                      err line_no "FUNCTION needs at least two parameters"
+                    else
+                      build ~tt ~functions:(fdef :: functions) ~purpose ~final
+                        xs)
+              else if ul = "ACCEPT" then
+                build ~tt ~functions ~purpose ~final:(Some Accept) xs
               else if String.starts_with ~prefix:"REJECT" ul then
                 let msg =
                   if String.length line <= 6 then "reject"
                   else String.sub line 7 (String.length line - 7) |> trim
                 in
                 let msg = if msg = "" then "reject" else msg in
-                build ~tt ~final:(Some (Reject msg)) xs
+                build ~tt ~functions ~purpose ~final:(Some (Reject msg)) xs
               else if String.starts_with ~prefix:"TYPE " ul then (
-                (* TYPE Name IS ENUM … — extend the type table in place. *)
                 match parse_type_enum line with
                 | Error m -> err line_no m
                 | Ok declare -> (
                     match declare tt with
                     | Error m -> err line_no m
-                    | Ok tt' -> build ~tt:tt' ~final xs))
+                    | Ok tt' ->
+                        build ~tt:tt' ~functions ~purpose ~final xs))
               else if String.starts_with ~prefix:"DIM " ul then (
-                (* INT/BOOL Dim first; fall back to a declared-enum Dim. *)
                 match parse_dim line with
                 | Ok wrap -> (
-                    match build ~tt ~final xs with
+                    match build ~tt ~functions ~purpose ~final xs with
                     | Error e -> Error e
                     | Ok p -> Ok { p with body = wrap p.body })
                 | Error _ -> (
                     match parse_dim_enum ~line_no line tt with
                     | Error e -> Error e
                     | Ok wrap -> (
-                        match build ~tt ~final xs with
+                        match build ~tt ~functions ~purpose ~final xs with
                         | Error e -> Error e
                         | Ok p -> Ok { p with body = wrap p.body })))
               else if String.starts_with ~prefix:"REQUIRE " ul then (
                 match parse_require line with
                 | Error m -> err line_no m
                 | Ok wrap -> (
-                    match build ~tt ~final xs with
+                    match build ~tt ~functions ~purpose ~final xs with
                     | Error e -> Error e
                     | Ok p -> Ok { p with body = wrap p.body }))
+              else if
+                String.starts_with ~prefix:"FOR " ul
+                || String.starts_with ~prefix:"FOR EACH " ul
+              then (
+                match parse_for_head line with
+                | Error m -> err line_no m
+                | Ok (var, from_e, to_e, up_to) ->
+                    let rec take_body acc = function
+                      | [] -> err line_no "FOR needs NEXT"
+                      | (_ln, l2) :: rest
+                        when String.uppercase_ascii (trim l2) = "NEXT" ->
+                          Ok (List.rev acc, rest)
+                      | x :: rest -> take_body (x :: acc) rest
+                    in
+                    (match take_body [] xs with
+                     | Error e -> Error e
+                     | Ok (body_lines, after) -> (
+                         match
+                           build_for_body body_lines ~line_no
+                         with
+                         | Error e -> Error e
+                         | Ok for_body -> (
+                             match after with
+                             | [] ->
+                                 (* FOR is terminal: cont defaults to ACCEPT. *)
+                                 Ok
+                                   {
+                                     name;
+                                     params = [ "ctx" ];
+                                     type_table = tt;
+                                     functions = List.rev functions;
+                                     purpose;
+                                     body =
+                                       For_each
+                                         {
+                                           var;
+                                           from_e;
+                                           to_e;
+                                           up_to;
+                                           body = for_body;
+                                           cont = Accept;
+                                         };
+                                   }
+                             | _ -> (
+                                 match
+                                   build ~tt ~functions ~purpose ~final after
+                                 with
+                                 | Error e -> Error e
+                                 | Ok p ->
+                                     Ok
+                                       {
+                                         p with
+                                         body =
+                                           For_each
+                                             {
+                                               var;
+                                               from_e;
+                                               to_e;
+                                               up_to;
+                                               body = for_body;
+                                               cont = p.body;
+                                             };
+                                       })))))
               else if String.starts_with ~prefix:"IF " ul then (
                 match parse_if_line line with
-                | Ok stmt -> build ~tt ~final:(Some stmt) xs
+                | Ok stmt ->
+                    build ~tt ~functions ~purpose ~final:(Some stmt) xs
                 | Error "MULTILINE_IF" -> (
                     match parse_if_head line with
                     | Error m -> err line_no m
@@ -404,7 +666,8 @@ let parse_program (src : string) : (program, parse_error) result =
                         with
                         | Error e -> Error e
                         | Ok (stmt, rest) ->
-                            build ~tt ~final:(Some stmt) rest)
+                            build ~tt ~functions ~purpose ~final:(Some stmt)
+                              rest)
                     | Ok (_, _) ->
                         err line_no
                           "expected: IF name >|>= int THEN ACCEPT ELSE \
@@ -413,21 +676,20 @@ let parse_program (src : string) : (program, parse_error) result =
               else if String.starts_with ~prefix:"EVALUATE " ul then (
                 match tokens line with
                 | "EVALUATE" :: scrut_name :: [] ->
-                    (* Multi-line EVALUATE … WHEN … END EVALUATE: parse the
-                       arm block, then resume [build] over the leftover
-                       lines with this Evaluate as the terminal body. *)
                     let scrutinee = Var scrut_name in
                     (match parse_evaluate ~scrutinee ~line_no xs with
                      | Error e -> Error e
                      | Ok (stmt, rest) ->
-                         build ~tt ~final:(Some stmt) rest)
+                         build ~tt ~functions ~purpose ~final:(Some stmt)
+                           rest)
                 | _ ->
                     err line_no
                       "expected: EVALUATE <variable> (multi-line WHEN … END \
                        EVALUATE)")
               else err line_no ("unknown statement: " ^ line))
         in
-        build ~tt:Basic_types.empty_table ~final:None rest
+        build ~tt:Basic_types.empty_table ~functions:[]
+          ~purpose:(Some Cabol_kernel.Script_context.Spending) ~final:None rest
   | (ln, _) :: _ -> err ln "program must start with PROGRAM name"
   | [] -> err 1 "empty source"
 
@@ -447,6 +709,15 @@ let rec pp_stmt = function
         | Lit_int n -> string_of_int n
         | Lit_bool b -> if b then "true" else "false"
         | Lit_enum t -> t
+        | Call (f, args) ->
+            let args_s =
+              args
+              |> List.map (function
+                   | Lit_int n -> string_of_int n
+                   | _ -> "?")
+              |> String.concat ", "
+            in
+            Printf.sprintf "%s(%s)" f args_s
         | _ -> "?"
       in
       Printf.sprintf "DIM %s AS %s = %s\n%s" name ty_s init_s (pp_stmt body)
@@ -456,6 +727,7 @@ let rec pp_stmt = function
         | Gt (Var x, Lit_int n) -> Printf.sprintf "%s > %d" x n
         | Ge (Var x, Lit_int n) -> Printf.sprintf "%s >= %d" x n
         | Eq (Var x, Lit_int n) -> Printf.sprintf "%s = %d" x n
+        | Gt (Lit_int n, Var x) -> Printf.sprintf "%d > %s" n x
         | _ -> "…"
       in
       Printf.sprintf "REQUIRE %s\n%s" cond_s (pp_stmt cont)
@@ -487,6 +759,15 @@ let rec pp_stmt = function
       in
       Printf.sprintf "EVALUATE %s\n%s\nWHEN OTHER\n%s\nEND EVALUATE" scrut
         arms (pp_stmt otherwise)
+  | For_each { var; from_e; to_e; up_to; body; cont } ->
+      let lo =
+        match from_e with Lit_int n -> string_of_int n | _ -> "?"
+      in
+      let hi =
+        match to_e with Lit_int n -> string_of_int n | _ -> "?"
+      in
+      Printf.sprintf "FOR %s = %s TO %s UP TO %d\n%s\nNEXT\n%s" var lo hi
+        up_to (pp_stmt body) (pp_stmt cont)
 
 (** Render declared enums as [TYPE … IS ENUM …] lines (one per enum).
 
@@ -501,9 +782,33 @@ let pp_type_table (tt : Basic_types.type_table) : string =
   in
   match decls with [] -> "" | _ -> String.concat "\n" decls ^ "\n"
 
+let pp_functions (fs : func_def list) : string =
+  match fs with
+  | [] -> ""
+  | _ ->
+      fs
+      |> List.map (fun (f : func_def) ->
+             let params = String.concat ", " f.params in
+             let body_s =
+               match f.body with
+               | Add (Var a, Var b) -> Printf.sprintf "%s + %s" a b
+               | _ -> "…"
+             in
+             Printf.sprintf "FUNCTION %s(%s) = %s" f.name params body_s)
+      |> String.concat "\n"
+      |> fun s -> s ^ "\n"
+
+let pp_purpose (purpose : Cabol_kernel.Script_context.purpose option) : string =
+  match purpose with
+  | None -> ""
+  | Some p ->
+      "PURPOSE "
+      ^ Cabol_kernel.Script_context.purpose_to_string p
+      ^ "\n"
+
 let pretty (p : program) : string =
-  Printf.sprintf "PROGRAM %s\n%s%s\n" p.name (pp_type_table p.type_table)
-    (pp_stmt p.body)
+  Printf.sprintf "PROGRAM %s\n%s%s%s%s\n" p.name (pp_purpose p.purpose)
+    (pp_functions p.functions) (pp_type_table p.type_table) (pp_stmt p.body)
 
 let parse_and_compile (src : string) : Compile.compile_outcome =
   match parse_program src with
@@ -518,6 +823,18 @@ let parse_and_compile (src : string) : Compile.compile_outcome =
           ];
       }
   | Ok p -> compile_program p
+
+(** BE-009 observational eval of a parsed surface program.
+
+    Parses [src], compiles it, then runs [Eval_reference.evaluate_validator]
+    (one dummy [Unit] ScriptContext). A parse failure or empty program yields
+    [Failure]; otherwise the host-folded Accept lowers to a unit success and
+    a Reject lowers to a UPLC [Error] term evaluated as [Failure]. This is
+    the surface-level counterpart to [Basic_ir.evaluate_program]. *)
+let parse_and_eval (src : string) : Eval_reference.t =
+  match parse_program src with
+  | Error _ -> Eval_reference.Failure "AdaBasic surface parse failed before eval"
+  | Ok p -> evaluate_program p
 
 (** ABAS-2 teaching C01 from SC fixture flat params (host-fold, no TSelect).
 
@@ -538,6 +855,8 @@ let c01_from_sc_fixture (fx : Cabol_kernel.Sc_fixture.t) : program =
     name = "AdaBasic-C01-sc";
     params = [ "ctx" ];
     type_table = Basic_types.empty_table;
+    functions = [];
+    purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       Dim
         {

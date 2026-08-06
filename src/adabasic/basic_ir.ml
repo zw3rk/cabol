@@ -26,6 +26,17 @@ type expr =
   | Gt of expr * expr
   | Ge of expr * expr
   | Eq of expr * expr
+  (** ABAS-3: host arithmetic for multi-arg FUNCTION bodies. *)
+  | Add of expr * expr
+  (** ABAS-3: call a declared pure multi-arg function by name. *)
+  | Call of string * expr list
+
+(** ABAS-3 pure host function (multi-arg). Body is an expression over [params]. *)
+type func_def = {
+  name : string;
+  params : string list;
+  body : expr;
+}
 
 type stmt =
   | Accept
@@ -48,6 +59,19 @@ type stmt =
       cases : (expr * stmt) list;  (** each arm: (literal pattern, body) *)
       otherwise : stmt;            (** WHEN OTHER *)
     }
+  (** ABAS-3 bounded FOR loop: [FOR var = from TO to UP TO n] host-fold.
+
+      Inclusive integer range; range length must be ≤ [up_to] or fold errors
+      with [ABAS-BOUND]. Body Accept continues the next index; body Reject
+      short-circuits the whole loop; after all indices, [cont] runs. *)
+  | For_each of {
+      var : string;
+      from_e : expr;
+      to_e : expr;
+      up_to : int;
+      body : stmt;
+      cont : stmt;
+    }
 
 type program = {
   name : string;
@@ -55,6 +79,10 @@ type program = {
   body : stmt;
   (** Optional TYPE/ENUM table (A2). Empty means legacy INT/BOOL only. *)
   type_table : Basic_types.type_table;
+  (** ABAS-3 pure functions (host-fold Call). *)
+  functions : func_def list;
+  (** ABAS-4 seed: script purpose (default Spending when [None] at compile). *)
+  purpose : Cabol_kernel.Script_context.purpose option;
 }
 
 type env = (string * expr) list
@@ -80,31 +108,35 @@ let lit_kind (e : expr) : (Basic_types.host_kind, string) result =
   | Lit_enum tag -> Ok (Basic_types.KEnum_tag tag)
   | _ -> Error "AdaBasic Basic_ir: expected folded literal for type check"
 
+let lookup_func (functions : func_def list) (name : string) : func_def option =
+  List.find_opt (fun (f : func_def) -> String.equal f.name name) functions
+
 (** Host-fold expressions to literals when every operand is known. *)
-let rec fold_expr (env : env) (e : expr) : (expr, string) result =
+let rec fold_expr (functions : func_def list) (env : env) (e : expr) :
+    (expr, string) result =
   match e with
   | Lit_int _ | Lit_bool _ | Lit_enum _ -> Ok e
   | Var x -> (
       match lookup env x with
-      | Some e' -> fold_expr env e'
+      | Some e' -> fold_expr functions env e'
       | None ->
           Error
             (Printf.sprintf
                "AdaBasic Basic_ir: unbound or non-foldable variable %S" x))
   | Gt (a, b) -> (
-      match (fold_expr env a, fold_expr env b) with
+      match (fold_expr functions env a, fold_expr functions env b) with
       | Error m, _ | _, Error m -> Error m
       | Ok (Lit_int x), Ok (Lit_int y) -> Ok (Lit_bool (x > y))
       | Ok _, Ok _ ->
           Error "AdaBasic Basic_ir: Gt requires Int operands")
   | Ge (a, b) -> (
-      match (fold_expr env a, fold_expr env b) with
+      match (fold_expr functions env a, fold_expr functions env b) with
       | Error m, _ | _, Error m -> Error m
       | Ok (Lit_int x), Ok (Lit_int y) -> Ok (Lit_bool (x >= y))
       | Ok _, Ok _ ->
           Error "AdaBasic Basic_ir: Ge requires Int operands")
   | Eq (a, b) -> (
-      match (fold_expr env a, fold_expr env b) with
+      match (fold_expr functions env a, fold_expr functions env b) with
       | Error m, _ | _, Error m -> Error m
       | Ok (Lit_int x), Ok (Lit_int y) -> Ok (Lit_bool (x = y))
       | Ok (Lit_bool x), Ok (Lit_bool y) -> Ok (Lit_bool (x = y))
@@ -112,6 +144,38 @@ let rec fold_expr (env : env) (e : expr) : (expr, string) result =
       | Ok _, Ok _ ->
           Error
             "AdaBasic Basic_ir: Eq requires matching Int/Bool/Enum operands")
+  | Add (a, b) -> (
+      match (fold_expr functions env a, fold_expr functions env b) with
+      | Error m, _ | _, Error m -> Error m
+      | Ok (Lit_int x), Ok (Lit_int y) -> Ok (Lit_int (x + y))
+      | Ok _, Ok _ ->
+          Error "AdaBasic Basic_ir: Add requires Int operands")
+  | Call (fname, args) -> (
+      match lookup_func functions fname with
+      | None ->
+          Error
+            (Printf.sprintf "AdaBasic Basic_ir: unknown function %S" fname)
+      | Some f ->
+          if List.length f.params <> List.length args then
+            Error
+              (Printf.sprintf
+                 "AdaBasic Basic_ir: function %S expects %d args, got %d" fname
+                 (List.length f.params) (List.length args))
+          else
+            let rec fold_args acc = function
+              | [] -> Ok (List.rev acc)
+              | a :: rest -> (
+                  match fold_expr functions env a with
+                  | Error m -> Error m
+                  | Ok lit -> fold_args (lit :: acc) rest)
+            in
+            match fold_args [] args with
+            | Error m -> Error m
+            | Ok arg_lits ->
+                let env' =
+                  List.map2 (fun p v -> (p, v)) f.params arg_lits @ env
+                in
+                fold_expr functions env' f.body)
 
 (** A3 — stable host message for a failed Require (teaching / explain).
 
@@ -138,7 +202,7 @@ let lit_equal (a : expr) (b : expr) : bool option =
   | Lit_bool x, Lit_bool y -> Some (x = y)
   | Lit_enum x, Lit_enum y -> Some (String.equal x y)
   | Lit_int _, _ | Lit_bool _, _ | Lit_enum _, _ -> Some false
-  | Var _, _ | Gt _, _ | Ge _, _ | Eq _, _ -> None
+  | Var _, _ | Gt _, _ | Ge _, _ | Eq _, _ | Add _, _ | Call _, _ -> None
 
 (** Host fold outcome: accept, or reject with the stable A3 message. *)
 type fold_outcome =
@@ -147,13 +211,13 @@ type fold_outcome =
       (** Always [require_fail_message] for Require failures; raw for Reject. *)
 
 (** Fold a program body to Accept or Reject (host decision). *)
-let rec fold_stmt (tt : Basic_types.type_table) (env : env) (s : stmt) :
-    (fold_outcome, string) result =
+let rec fold_stmt (functions : func_def list) (tt : Basic_types.type_table)
+    (env : env) (s : stmt) : (fold_outcome, string) result =
   match s with
   | Accept -> Ok Fold_accept
   | Reject msg -> Ok (Fold_reject msg)
   | Dim { name; ty; init; body } -> (
-      match fold_expr env init with
+      match fold_expr functions env init with
       | Error m -> Error m
       | Ok init' -> (
           match lit_kind init' with
@@ -164,36 +228,37 @@ let rec fold_stmt (tt : Basic_types.type_table) (env : env) (s : stmt) :
                   ~init_kind:ik
               with
               | Error m -> Error m
-              | Ok () -> fold_stmt tt ((name, init') :: env) body)))
+              | Ok () -> fold_stmt functions tt ((name, init') :: env) body)))
   | Require { cond; message; cont } -> (
-      match fold_expr env cond with
+      match fold_expr functions env cond with
       | Error m -> Error m
-      | Ok (Lit_bool true) -> fold_stmt tt env cont
+      | Ok (Lit_bool true) -> fold_stmt functions tt env cont
       | Ok (Lit_bool false) -> Ok (Fold_reject (require_fail_message message))
       | Ok (Lit_int n) ->
-          if n <> 0 then fold_stmt tt env cont
+          if n <> 0 then fold_stmt functions tt env cont
           else Ok (Fold_reject (require_fail_message message))
-      | Ok (Lit_enum _ | Var _ | Gt _ | Ge _ | Eq _) ->
+      | Ok
+          ( Lit_enum _ | Var _ | Gt _ | Ge _ | Eq _ | Add _ | Call _ ) ->
           Error "AdaBasic Basic_ir: Require condition did not fold to literal")
   | If_then { cond; then_s; else_s } -> (
-      match fold_expr env cond with
+      match fold_expr functions env cond with
       | Error m -> Error m
       | Ok folded -> (
           match cond_truthy folded with
           | None ->
               Error
                 "AdaBasic Basic_ir: IF condition did not fold to literal"
-          | Some true -> fold_stmt tt env then_s
-          | Some false -> fold_stmt tt env else_s))
+          | Some true -> fold_stmt functions tt env then_s
+          | Some false -> fold_stmt functions tt env else_s))
   | Evaluate { scrutinee; cases; otherwise } -> (
-      match fold_expr env scrutinee with
+      match fold_expr functions env scrutinee with
       | Error m -> Error m
       | Ok target -> (
           let rec pick = function
-            | [] -> fold_stmt tt env otherwise
+            | [] -> fold_stmt functions tt env otherwise
             | (pat, body) :: rest -> (
                 (* Pattern arms must be literals — no residual matching. *)
-                match fold_expr env pat with
+                match fold_expr functions env pat with
                 | Error m -> Error m
                 | Ok pat_lit -> (
                     match lit_equal target pat_lit with
@@ -201,16 +266,45 @@ let rec fold_stmt (tt : Basic_types.type_table) (env : env) (s : stmt) :
                         Error
                           "AdaBasic Basic_ir: EVALUATE WHEN arm is not a \
                            literal"
-                    | Some true -> fold_stmt tt env body
+                    | Some true -> fold_stmt functions tt env body
                     | Some false -> pick rest))
           in
           pick cases))
+  | For_each { var; from_e; to_e; up_to; body; cont } -> (
+      match
+        ( fold_expr functions env from_e,
+          fold_expr functions env to_e )
+      with
+      | Error m, _ | _, Error m -> Error m
+      | Ok (Lit_int lo), Ok (Lit_int hi) ->
+          let count = if hi < lo then 0 else hi - lo + 1 in
+          if count > up_to then
+            Error
+              (Printf.sprintf
+                 "ABAS-BOUND: FOR exceeds UP TO %d (range length %d)" up_to
+                 count)
+          else if count = 0 then fold_stmt functions tt env cont
+          else
+            let rec loop i =
+              if i > hi then fold_stmt functions tt env cont
+              else
+                match
+                  fold_stmt functions tt ((var, Lit_int i) :: env) body
+                with
+                | Error m -> Error m
+                | Ok Fold_accept -> loop (i + 1)
+                | Ok (Fold_reject msg) -> Ok (Fold_reject msg)
+            in
+            loop lo
+      | Ok _, Ok _ ->
+          Error "AdaBasic Basic_ir: FOR bounds must fold to Int")
 
 (** Explain-shaped host lines for a program (A3 teaching path).
 
     No codegen — statement walk with folded Require outcomes only. *)
 let explain (p : program) : (string list, string) result =
   let lines = ref [ "program " ^ p.name ] in
+  let funcs = p.functions in
   let rec walk (tt : Basic_types.type_table) (env : env) (s : stmt) :
       (unit, string) result =
     match s with
@@ -228,7 +322,7 @@ let explain (p : program) : (string list, string) result =
           | TEnum e -> "ENUM " ^ e
         in
         lines := !lines @ [ Printf.sprintf "DIM %s AS %s" name ty_s ];
-        match fold_expr env init with
+        match fold_expr funcs env init with
         | Error m -> Error m
         | Ok init' -> (
             match lit_kind init' with
@@ -241,7 +335,7 @@ let explain (p : program) : (string list, string) result =
                 | Error m -> Error m
                 | Ok () -> walk tt ((name, init') :: env) body)))
     | Require { cond; message; cont } -> (
-        match fold_expr env cond with
+        match fold_expr funcs env cond with
         | Error m -> Error m
         | Ok folded -> (
             match cond_truthy folded with
@@ -256,7 +350,7 @@ let explain (p : program) : (string list, string) result =
                 lines := !lines @ [ "REQUIRE failed → " ^ m ];
                 Ok ()))
     | If_then { cond; then_s; else_s } -> (
-        match fold_expr env cond with
+        match fold_expr funcs env cond with
         | Error m -> Error m
         | Ok folded -> (
             match cond_truthy folded with
@@ -269,7 +363,7 @@ let explain (p : program) : (string list, string) result =
                 lines := !lines @ [ "IF false" ];
                 walk tt env else_s))
     | Evaluate { scrutinee; cases; otherwise } -> (
-        match fold_expr env scrutinee with
+        match fold_expr funcs env scrutinee with
         | Error m -> Error m
         | Ok target -> (
             let rec pick = function
@@ -277,7 +371,7 @@ let explain (p : program) : (string list, string) result =
                   lines := !lines @ [ "EVALUATE → WHEN OTHER" ];
                   walk tt env otherwise
               | (pat, body) :: rest -> (
-                  match fold_expr env pat with
+                  match fold_expr funcs env pat with
                   | Error m -> Error m
                   | Ok pat_lit -> (
                       match lit_equal target pat_lit with
@@ -291,6 +385,47 @@ let explain (p : program) : (string list, string) result =
                       | Some false -> pick rest))
             in
             pick cases))
+    | For_each { var; from_e; to_e; up_to; body; cont } -> (
+        match
+          ( fold_expr funcs env from_e,
+            fold_expr funcs env to_e )
+        with
+        | Error m, _ | _, Error m -> Error m
+        | Ok (Lit_int lo), Ok (Lit_int hi) ->
+            let count = if hi < lo then 0 else hi - lo + 1 in
+            if count > up_to then
+              Error
+                (Printf.sprintf
+                   "ABAS-BOUND: FOR exceeds UP TO %d (range length %d)" up_to
+                   count)
+            else (
+              lines :=
+                !lines
+                @ [
+                    Printf.sprintf "FOR %s = %d TO %d UP TO %d" var lo hi up_to;
+                  ];
+              let rec loop i =
+                if i > hi then (
+                  lines := !lines @ [ "FOR done" ];
+                  walk tt env cont)
+                else (
+                  lines := !lines @ [ Printf.sprintf "FOR step %s=%d" var i ];
+                  match
+                    fold_stmt funcs tt ((var, Lit_int i) :: env) body
+                  with
+                  | Error m -> Error m
+                  | Ok Fold_accept -> loop (i + 1)
+                  | Ok (Fold_reject msg) ->
+                      lines :=
+                        !lines @ [ "FOR reject → " ^ msg ];
+                      Ok ())
+              in
+              if count = 0 then (
+                lines := !lines @ [ "FOR empty" ];
+                walk tt env cont)
+              else loop lo)
+        | Ok _, Ok _ ->
+            Error "AdaBasic explain: FOR bounds must fold to Int")
   in
   match walk p.type_table [] p.body with
   | Error m -> Error m
@@ -298,7 +433,7 @@ let explain (p : program) : (string list, string) result =
 
 (** Host-only reject message after fold (stable for failed Require). *)
 let fold_reject_message (p : program) : (string option, string) result =
-  match fold_stmt p.type_table [] p.body with
+  match fold_stmt p.functions p.type_table [] p.body with
   | Error m -> Error m
   | Ok Fold_accept -> Ok None
   | Ok (Fold_reject msg) -> Ok (Some msg)
@@ -307,7 +442,7 @@ let to_cps (p : program) : (Cabol_cps.Cps_ast.program, string) result =
   if String.trim p.name = "" then Error "AdaBasic Basic_ir: empty program name"
   else
     let sp = span_for p.name in
-    match fold_stmt p.type_table [] p.body with
+    match fold_stmt p.functions p.type_table [] p.body with
     | Error m -> Error m
     | Ok Fold_accept ->
         let body = Cps_builder.halt sp (Cps_builder.unit sp) in
@@ -346,6 +481,11 @@ let compile_program ?config (p : program) : Compile.compile_outcome =
           ];
       }
   | Ok program ->
+      let purpose =
+        match p.purpose with
+        | Some purp -> Some purp
+        | None -> Some Cabol_kernel.Script_context.Spending
+      in
       let input : Backend_input.t =
         {
           program;
@@ -353,7 +493,7 @@ let compile_program ?config (p : program) : Compile.compile_outcome =
           field_strategy = No_fields;
           language_id = "adabasic";
           language_version = "0.0.0";
-          purpose = Some Cabol_kernel.Script_context.Spending;
+          purpose;
           source_map_locs = None;
         }
       in
@@ -374,6 +514,8 @@ let require_positive ~(name : string) ~(x : int) : program =
     name;
     params = [ "ctx" ];
     type_table = Basic_types.empty_table;
+    functions = [];
+    purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       Dim
         {
@@ -398,6 +540,8 @@ let typed_dim_status_ok ~(name : string) ~(amount : int) : program =
     name;
     params = [ "ctx" ];
     type_table = tt;
+    functions = [];
+    purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       Dim
         {
@@ -432,6 +576,8 @@ let if_then_gate ~(name : string) ~(x : int) : program =
     name;
     params = [ "ctx" ];
     type_table = Basic_types.empty_table;
+    functions = [];
+    purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       Dim
         {
@@ -469,6 +615,8 @@ let c01_evaluate_status_gate
     name;
     params = [ "ctx" ];
     type_table = tt;
+    functions = [];
+    purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       Dim
         {
@@ -513,6 +661,8 @@ let coerce_fail_int_into_bool ~(name : string) : program =
     name;
     params = [ "ctx" ];
     type_table = Basic_types.empty_table;
+    functions = [];
+    purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       Dim
         {
@@ -521,4 +671,89 @@ let coerce_fail_int_into_bool ~(name : string) : program =
           init = Lit_int 1;
           body = Accept;
         };
+  }
+
+(** ABAS-3: bounded FOR gate.
+
+    [FOR i = from_ TO to_ UP TO up_to: REQUIRE i < limit; ACCEPT after loop].
+
+    When every index satisfies [i < limit], the loop Accepts each step and
+    [cont = Accept] wins. When some index fails the REQUIRE, the loop
+    short-circuits with [ABAS-REQUIRE: …]. When range length > [up_to],
+    [to_cps] returns [ABAS-BOUND]. *)
+let for_each_require_lt
+    ~(name : string)
+    ~(from_ : int)
+    ~(to_ : int)
+    ~(up_to : int)
+    ~(limit : int)
+    : program =
+  {
+    name;
+    params = [ "ctx" ];
+    type_table = Basic_types.empty_table;
+    functions = [];
+    purpose = Some Cabol_kernel.Script_context.Spending;
+    body =
+      For_each
+        {
+          var = "i";
+          from_e = Lit_int from_;
+          to_e = Lit_int to_;
+          up_to;
+          body =
+            Require
+              {
+                cond = Gt (Lit_int limit, Var "i");
+                (* limit > i  ≡  i < limit *)
+                message =
+                  Printf.sprintf "REQUIRE i < %d failed in FOR" limit;
+                cont = Accept;
+              };
+          cont = Accept;
+        };
+  }
+
+(** ABAS-3: multi-arg FUNCTION Add2(a,b) = a + b; DIM x = Add2(a,b); REQUIRE. *)
+let function_add2_gate ~(name : string) ~(a : int) ~(b : int) ~(expect : int) :
+    program =
+  {
+    name;
+    params = [ "ctx" ];
+    type_table = Basic_types.empty_table;
+    functions =
+      [
+        {
+          name = "Add2";
+          params = [ "a"; "b" ];
+          body = Add (Var "a", Var "b");
+        };
+      ];
+    purpose = Some Cabol_kernel.Script_context.Spending;
+    body =
+      Dim
+        {
+          name = "x";
+          ty = TInt;
+          init = Call ("Add2", [ Lit_int a; Lit_int b ]);
+          body =
+            Require
+              {
+                cond = Eq (Var "x", Lit_int expect);
+                message =
+                  Printf.sprintf "REQUIRE x = %d failed" expect;
+                cont = Accept;
+              };
+        };
+  }
+
+(** ABAS-4 seed: minting-purpose always-accept program. *)
+let purpose_minting_accept ~(name : string) : program =
+  {
+    name;
+    params = [ "ctx" ];
+    type_table = Basic_types.empty_table;
+    functions = [];
+    purpose = Some Cabol_kernel.Script_context.Minting;
+    body = Accept;
   }
