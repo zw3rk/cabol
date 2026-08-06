@@ -14,6 +14,20 @@ type expr =
   (** Integer add: host-fold when both [Int]; residual → CPS [PAdd]. *)
   | Call of string * expr list
   (** Pure function call; inlined at lower / host_eval from [fun_decl]s. *)
+  | When_arm of {
+      pat_tag : int;
+      (** Declared constructor tag index ([Claim]=0, [Refund]=1, …) resolved
+          from [type … variant …] at parse time. *)
+      pat_binds : (string * int) list;
+      (** Field binds [when Tag(amount)] → [(amount, field-index)]. Index is
+          0-based into the variant payload fields. Empty for nullary tags. *)
+      pat_label : string;
+      (** Source label of the constructor ([Claim]) for diagnostics. *)
+    }
+  (** Variant constructor pattern in a [case] arm (W15 / PASC-1/2). Carries
+      the on-chain tag index + field binds so the residual lower can emit
+      [PUnConstrData] → [PFstPair] tag dispatch + field projection without
+      host injection. *)
 
 type stmt =
   | Accept
@@ -32,6 +46,11 @@ type stmt =
     }
   | Call_stmt of string * expr list
   (** Statement call: inlines a [Block] function body with param [Let]s. *)
+  | Case of { scrut : expr; arms : (expr * stmt) list; default : stmt }
+  (** Variant [case scrut when Pat … end-case]. When [pat] is a
+      [When_arm], the residual lower emits on-chain tag dispatch
+      ([PUnConstrData]→[PFstPair]→[PEq]) + field projection binds; numeric
+      / plain-operand patterns stay host-equality (legacy [nest_case]). *)
 
 type redeemer_tag =
   | Unit

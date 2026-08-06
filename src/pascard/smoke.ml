@@ -2277,44 +2277,61 @@ let eval_residual_project_claim_amount (claim : Cabol_uplc.Uplc_ast.data) :
   in
   (out, ev)
 
-(** {1 W14 / PASC-1: surface when-bind residual path} *)
+(** {1 W15 / PASC-1: real surface when-bind residual path} *)
 
-(** W14 / PASC-1: surface [when Claim(amount)] residual lower stand-in.
+(** W15 / PASC-1: surface source for the [when Claim(amount)] residual shape.
 
-    The W13 [residual_project_claim_amount_cps] projected field 0 (amount) in
-    CEK but was reachable only from a hand-written residual — the surface
-    [when Claim(amount)] bind still lowered via host inject. This is the
-    honest residual lower stand-in: it builds the CPS that the surface
-    when-bind shape [when Claim(amount)] { require-le amount MAX; accept }
-    *will* lower to once the full AST → residual lowering exists, and
-    evaluates it on a product [Data] blob of shape [Constr 0 [I amount]] via
-    BE-009.
+    The scrutinee [claim] is the program's Data parameter; the surface
+    [when Claim(amount)] arm binds field 0 of the Claim payload to [amount],
+    and [require-le amount MAX] residual-lowers to an on-chain [PLte]. This
+    is the source that [compile_surface_claim_when] parses and lowers — the
+    residual is no longer a hand-built stand-in but the real
+    parse → lower → compile path. [max_amount] is baked into the source so
+    changing it changes the residual (anti-theater). *)
+let surface_claim_when_source ?(max_amount = 100) () : string =
+  Printf.sprintf
+    "program PasCard-surface-claim-when\n\
+     params claim\n\
+     purpose spending\n\
+     type VestingAction variant Claim Refund\n\
+     case claim\n\
+     when Claim(amount)\n\
+     \  require-le amount %d\n\
+     \  accept\n\
+     when Refund\n\
+     \  reject refund\n\
+     end-case\n"
+    max_amount
 
-    Residual shape (identical to [residual_project_claim_amount_cps] so the
-    two paths share one compiled residual — the surface stand-in does not
-    fork the residual):
-{v
-claim → PUnConstrData → Pair(0, [I amount])
-       PSndPair        → [I amount]
-       PHeadList       → I amount   (field 0)
-       PUnIData        → amount
-       PLte [amount; max] → ok
-       TIf ok (halt unit) (error "surface-claim-when")
-v}
+(** W15 / PASC-1: compile the real surface [when Claim(amount)] residual.
 
-    [?surface_source] is accepted for forward-compatibility with a real
-    surface parser path (Option B in the WO); it is currently unused because
-    the honest stand-in compiles the residual rather than parsing arbitrary
-    surface text. Callers that pass a surface string should treat it as
-    documentation of intent — the residual semantics are fixed here. *)
+    Parses the surface source (built from [max_amount]) and lowers it through
+    the product [Lower] path. The residual [UnConstrData]s the applied
+    [claim] Constr, reads the tag via [PFstPair], and on tag 0 (Claim)
+    projects field 0 amount via [PSndPair]→[PHeadList]→[PUnIData], then
+    [PLte amount max] under [TIf]; tag 1 (Refund) rejects. Anti-theater:
+    [max_amount] is in the source, so a different max yields a different
+    compiled residual. *)
+let compile_surface_claim_when ?(max_amount = 100) () : Compile.compile_outcome
+    =
+  compile_source (surface_claim_when_source ~max_amount ())
+
+(** W15 / PASC-1: evaluate the real surface [when Claim(amount)] residual on a
+    product [Data] blob ([claim] is the program's sole argument). Returns the
+    compile outcome plus the CEK reference result. Accepts iff the blob is a
+    Claim (tag 0) whose field-0 amount is ≤ [max_amount] (default [100]);
+    rejects (Failure) otherwise. The optional [surface_source] is accepted
+    for callers that want to override the default source (it is parsed and
+    lowered the same way). *)
 let eval_surface_claim_when
     ?(max_amount = 100) ?surface_source
     (claim : Cabol_uplc.Uplc_ast.data) :
     Compile.compile_outcome * Eval_reference.t =
-  let _ = surface_source in
-  (* Same compiled residual as the W13 path — the surface stand-in reuses it
-     rather than forking the field-projection residual. *)
-  let out = compile_residual_project_claim_amount ~max_amount () in
+  let out =
+    match surface_source with
+    | Some src -> compile_source src
+    | None -> compile_surface_claim_when ~max_amount ()
+  in
   let ev =
     match out.artifacts with
     | None ->
@@ -2322,12 +2339,6 @@ let eval_surface_claim_when
     | Some arts -> Eval_reference.evaluate_validator_with_data arts claim
   in
   (out, ev)
-
-(** Compile-only form of the surface when-bind residual (exposed so tests can
-    assert the residual compiles independently of evaluation). *)
-let compile_surface_claim_when ?(max_amount = 100) () : Compile.compile_outcome
-    =
-  compile_residual_project_claim_amount ~max_amount ()
 
 (** {1 W14 / PASC-2: multi-path residual on projected Constr tag} *)
 

@@ -24,6 +24,10 @@ let rec free_vars_expr (e : expr) : S.t =
       List.fold_left
         (fun acc a -> S.union acc (free_vars_expr a))
         S.empty args
+  | When_arm _ ->
+      S.empty
+      (** Constructor patterns introduce binds (checked at the arm body),
+         not free-variable reads. *)
 
 let check_expr (assigned : S.t) (e : expr) : (unit, string) result =
   let free = free_vars_expr e in
@@ -100,6 +104,44 @@ let rec check_stmt ~(funs : fun_decl list) (assigned : S.t) (s : stmt) :
       match check_stmt ~funs assigned a with
       | Error m -> Error m
       | Ok a' -> check_stmt ~funs a' b)
+  | Case { scrut; arms; default } -> (
+      match check_expr assigned scrut with
+      | Error m -> Error m
+      | Ok () -> (
+          (* Each arm is checked with [assigned] extended by [When_arm] field
+             binds (operand patterns are read-only, checked for free vars).
+             The result set is the intersection across arms + default. *)
+          let check_arm (acc : (S.t, string) result) (pat, body) =
+            match acc with
+            | Error m -> Error m
+            | Ok a0 -> (
+                let assigned_pat =
+                  match pat with
+                  | When_arm { pat_binds; _ } ->
+                      Ok
+                        (List.fold_left
+                           (fun s (n, _) -> S.add n s)
+                           a0 pat_binds)
+                  | other ->
+                      (* Operand pattern: a read (check free vars) but adds no
+                         binds. *)
+                      (match check_expr a0 other with
+                       | Error m -> Error m
+                       | Ok () -> Ok a0)
+                in
+                match assigned_pat with
+                | Error m -> Error m
+                | Ok a1 -> (
+                    match check_stmt ~funs a1 body with
+                    | Error m -> Error m
+                    | Ok a2 -> Ok a2))
+          in
+          match List.fold_left check_arm (Ok assigned) arms with
+          | Error m -> Error m
+          | Ok arms_set -> (
+              match check_stmt ~funs assigned default with
+              | Error m -> Error m
+              | Ok default_set -> Ok (S.inter arms_set default_set))))
 
 (** Check pure function bodies: formals are assigned; free vars must be formals only
     (no capture of program locals — pure inlining model). *)

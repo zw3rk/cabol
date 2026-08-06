@@ -25,6 +25,11 @@ module Ast : sig
     | Le of expr * expr
     | Add of expr * expr
     | Call of string * expr list
+    | When_arm of {
+        pat_tag : int;
+        pat_binds : (string * int) list;
+        pat_label : string;
+      }
 
   type stmt =
     | Accept
@@ -42,6 +47,7 @@ module Ast : sig
         message : string;
       }
     | Call_stmt of string * expr list
+    | Case of { scrut : expr; arms : (expr * stmt) list; default : stmt }
 
   type redeemer_tag =
     | Unit
@@ -831,28 +837,34 @@ val eval_residual_project_claim_amount :
   Cabol_uplc.Uplc_ast.data ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
-(** {1 W14 / PASC-1: surface when-bind residual path} *)
+(** {1 W15 / PASC-1: real surface when-bind residual path} *)
 
-(** W14 / PASC-1: surface [when Claim(amount)] residual lower stand-in.
+(** W15 / PASC-1: surface source for the [when Claim(amount)] residual shape.
 
-    Builds the CPS that the surface when-bind shape
-    [when Claim(amount) { require-le amount MAX; accept }] will lower to
-    once the full AST → residual lowering exists, and evaluates it on a
-    product [Data] blob of shape [Constr 0 [I amount]] via BE-009. Reuses
-    the W13 field-projection residual (no forked residual). The optional
-    [surface_source] is forward-compat for a real surface parser path; it is
-    currently unused because the honest stand-in compiles the residual
-    rather than parsing arbitrary surface text. Accepts iff
-    [amount ≤ max_amount] (default [100]); rejects otherwise. *)
+    The [max_amount] is baked into the source so a different max yields a
+    different compiled residual (anti-theater). Parsed + lowered by
+    [compile_surface_claim_when]. *)
+val surface_claim_when_source : ?max_amount:int -> unit -> string
+
+(** W15 / PASC-1: compile the real surface [when Claim(amount)] residual.
+
+    Parses the surface source (built from [max_amount]) and lowers it through
+    the product [Lower] path — no hand-built residual. The residual
+    [UnConstrData]s the [claim] Constr, reads the tag, and on Claim projects
+    field 0 amount then [PLte amount max] under [TIf]. *)
+val compile_surface_claim_when :
+  ?max_amount:int -> unit -> Cabol_backend.Compile.compile_outcome
+
+(** W15 / PASC-1: evaluate the real surface [when Claim(amount)] residual on a
+    product [Data] blob ([claim] is the program's sole argument). Accepts iff
+    the blob is a Claim (tag 0) whose field-0 amount is ≤ [max_amount]
+    (default [100]); rejects otherwise. [surface_source] overrides the
+    default source (parsed + lowered the same way). *)
 val eval_surface_claim_when :
   ?max_amount:int ->
   ?surface_source:string ->
   Cabol_uplc.Uplc_ast.data ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
-
-(** Compile-only form of the surface when-bind residual. *)
-val compile_surface_claim_when :
-  ?max_amount:int -> unit -> Cabol_backend.Compile.compile_outcome
 
 (** {1 W14 / PASC-2: multi-path residual on projected Constr tag} *)
 

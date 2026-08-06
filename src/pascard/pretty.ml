@@ -17,7 +17,7 @@ let rec pp_operand (e : expr) : string =
   | Bool b -> if b then "true" else "false"
   | Int n -> string_of_int n
   | Var x -> x
-  | Eq _ | Ne _ | Lt _ | Le _ | Add _ | Call _ -> pp_expr e
+  | Eq _ | Ne _ | Lt _ | Le _ | Add _ | Call _ | When_arm _ -> pp_expr e
 
 and pp_expr (e : expr) : string =
   match e with
@@ -32,6 +32,16 @@ and pp_expr (e : expr) : string =
   | Add (a, b) -> "add " ^ pp_operand a ^ " " ^ pp_operand b
   | Call (f, args) ->
       "call " ^ f ^ " " ^ String.concat " " (List.map pp_operand args)
+  | When_arm { pat_tag; pat_binds; pat_label } ->
+      let payload =
+        if pat_binds = [] then ""
+        else
+          "("
+          ^ String.concat ","
+              (List.map (fun (n, i) -> n ^ "@" ^ string_of_int i) pat_binds)
+          ^ ")"
+      in
+      Printf.sprintf "%s%s/*tag %d*/" pat_label payload pat_tag
 
 (** Map [Require] AST back to surface keywords the parser accepts. *)
 let pp_require (e : expr) : string =
@@ -82,6 +92,16 @@ let rec pp_stmt (s : stmt) : string =
             (pp_stmt e))
   | Call_stmt (f, args) ->
       "call " ^ f ^ " " ^ String.concat " " (List.map pp_operand args)
+  | Case { scrut; arms; default } ->
+      let arms_s =
+        String.concat "\n"
+          (List.map
+             (fun (p, b) ->
+               Printf.sprintf "when %s\n%s" (pp_operand p) (pp_stmt b))
+             arms)
+      in
+      Printf.sprintf "case %s\n%s\notherwise\n%s\nend-case" (pp_operand scrut)
+        arms_s (pp_stmt default)
 
 let pp_purpose (p : Cabol_kernel.Script_context.purpose option) : string =
   match p with
