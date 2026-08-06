@@ -12,6 +12,8 @@
       adabasic cost FILE.abas
       adabasic check FILE.abas
       adabasic parse FILE.abas
+      adabasic explain FILE.abas
+      adabasic format FILE.abas
       adabasic version
       adabasic help
     ]}
@@ -19,7 +21,11 @@
     Reads a [.abas]/[.txt] file or stdin. [compile] writes the UPLC text (or
     [.uplc.map] sidecar with [--source-map]) and prints a short residual
     summary line when the program is a residual sum. [cost] measures ledger
-    execution units via [pluc --costs-stdout] (requires pluc on PATH). *)
+    execution units via [pluc --costs-stdout] (requires pluc on PATH).
+    [explain] emits the prose BasicIR walk (ABAS-1/ABAS-4 teaching artifact);
+    [format] pretty-prints the parsed surface back to canonical keyword form
+    (ABAS-0 formatter round-trip). Both parse the program before lowering, so a
+    parse error is reported with a [line N:] prefix. *)
 
 open Cabol_adabasic
 open Cabol_backend
@@ -36,6 +42,8 @@ let usage () =
     \  adabasic cost FILE.abas\n\
     \  adabasic check FILE.abas\n\
     \  adabasic parse FILE.abas\n\
+    \  adabasic explain FILE.abas\n\
+    \  adabasic format FILE.abas\n\
     \  adabasic version\n\
     \  adabasic help"
 
@@ -133,6 +141,51 @@ let cmd_parse path =
           Printf.printf "params: [%s]\n" (String.concat ", " prog.params);
           Printf.printf "purpose: %s\n" (purpose_kind prog.purpose);
           Printf.printf "body: %s\n" (body_kind prog.body);
+          0)
+
+(** Parse + explain: emit the BasicIR prose walk (ABAS-1/ABAS-4).
+
+    Dossier §18/§23 make [explain] a {e central product feature}, not docs
+    polish: it operates on the checked program and lists purpose, declared
+    functions, and the statement-by-statement accept/reject walk. A parse
+    failure is reported with a [line N:] prefix; an explain-time fold error
+    is reported with [ADABASIC-E]. Exit 0 on a printed explanation, 1 on
+    parse or explain error. *)
+let cmd_explain path =
+  match read_file path with
+  | Error msg ->
+      prerr_endline msg;
+      1
+  | Ok src -> (
+      match Surface.parse_program src with
+      | Error { line; message } ->
+          prerr_endline (Printf.sprintf "line %d: %s" line message);
+          1
+      | Ok prog -> (
+          match Basic_ir.explain prog with
+          | Error m ->
+              prerr_endline ("adabasic explain: " ^ m);
+              1
+          | Ok lines -> List.iter print_endline lines; 0))
+
+(** Parse + format: pretty-print the surface back to canonical keyword form
+    (ABAS-0 formatter).
+
+    The formatter round-trips: a pretty-printed program re-parses to the same
+    shape (tested in the OUnit corpus). A parse failure is reported with a
+    [line N:] prefix. Exit 0 on printed output, 1 on parse error. *)
+let cmd_format path =
+  match read_file path with
+  | Error msg ->
+      prerr_endline msg;
+      1
+  | Ok src -> (
+      match Surface.parse_program src with
+      | Error { line; message } ->
+          prerr_endline (Printf.sprintf "line %d: %s" line message);
+          1
+      | Ok prog ->
+          print_string (Surface.pretty prog);
           0)
 
 (** Compile [path]; write UPLC (stdout or [-o]); optional [.map] sidecar.
@@ -318,6 +371,14 @@ let main () =
   | _ :: "parse" :: path :: [] -> cmd_parse path
   | _ :: "parse" :: _ ->
       prerr_endline "Usage: adabasic parse FILE.abas";
+      1
+  | _ :: "explain" :: path :: [] -> cmd_explain path
+  | _ :: "explain" :: _ ->
+      prerr_endline "Usage: adabasic explain FILE.abas";
+      1
+  | _ :: "format" :: path :: [] -> cmd_format path
+  | _ :: "format" :: _ ->
+      prerr_endline "Usage: adabasic format FILE.abas";
       1
   | _ :: "check" :: path :: [] -> cmd_check path
   | _ :: "check" :: _ ->

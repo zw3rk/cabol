@@ -2776,6 +2776,82 @@ let test_w8_cli_compile_non_residual_summary _ =
     (contains ~affix:"uplc_text length:" s)
 
 (* ========================================================================== *)
+(* W13 / ABAS-4 — explain + format CLI subcommands (tooling bar)              *)
+(* ========================================================================== *)
+
+(** A teaching program exercising FUNCTION + TYPE/ENUM + Call Dim + REQUIRE, so
+    that [explain] and [format] have non-trivial structure to render. *)
+let w13_explain_format_src =
+  String.concat "\n"
+    [
+      "PROGRAM W13Tooling";
+      "FUNCTION Add2(a, b) = a + b";
+      "TYPE Status IS ENUM Ok, Pending, Failed";
+      "DIM x AS INT = Add2(3, 4)";
+      "DIM s AS Status = Ok";
+      "REQUIRE x > 0";
+      "ACCEPT";
+      "";
+    ]
+
+(** W13: the CLI binary [explain] exits 0 and emits the prose BasicIR walk —
+    purpose, declared FUNCTION, the Call Dim fold result, and ACCEPT. This is
+    the ABAS-1/ABAS-4 teaching artifact (dossier §18/§23: explain is a central
+    product feature, not docs polish). *)
+let test_w13_cli_explain _ =
+  w8_skip_if_no_binary ();
+  let status, out = w8_run_cli_stdin "explain" w13_explain_format_src in
+  let s = w8_read_file out in
+  Sys.remove out;
+  assert_equal ~printer:string_of_int ~msg:"adabasic explain exit 0" 0 status;
+  assert_bool "explain: program header" (contains ~affix:"program W13Tooling" s);
+  assert_bool "explain: lists FUNCTION" (contains ~affix:"FUNCTION Add2" s);
+  assert_bool "explain: PURPOSE" (contains ~affix:"PURPOSE Spending" s);
+  assert_bool "explain: Call fold result" (contains ~affix:"Add2 \226\134\146 7" s);
+  assert_bool "explain: ACCEPT" (contains ~affix:"ACCEPT" s)
+
+(** W13: the CLI binary [format] exits 0 and pretty-prints the canonical surface
+    (uppercase keywords, round-tripping through the parser). ABAS-0 formatter. *)
+let test_w13_cli_format _ =
+  w8_skip_if_no_binary ();
+  let status, out = w8_run_cli_stdin "format" w13_explain_format_src in
+  let s = w8_read_file out in
+  Sys.remove out;
+  assert_equal ~printer:string_of_int ~msg:"adabasic format exit 0" 0 status;
+  assert_bool "format: PROGRAM header" (contains ~affix:"PROGRAM W13Tooling" s);
+  assert_bool "format: FUNCTION line" (contains ~affix:"FUNCTION Add2(a, b) = a + b" s);
+  assert_bool "format: TYPE ENUM line" (contains ~affix:"TYPE Status IS ENUM Ok" s);
+  assert_bool "format: INT Dim" (contains ~affix:"DIM x AS INT = Add2(3, 4)" s);
+  assert_bool "format: enum Dim" (contains ~affix:"DIM s AS Status = Ok" s)
+
+(** W13: [format] output round-trips — re-parsing the pretty-printed surface
+    succeeds (no parse error). This is the ABAS-0 formatter idempotence bar. *)
+let test_w13_cli_format_roundtrip _ =
+  w8_skip_if_no_binary ();
+  let status, out = w8_run_cli_stdin "format" w13_explain_format_src in
+  let s = w8_read_file out in
+  Sys.remove out;
+  assert_equal ~printer:string_of_int ~msg:"adabasic format exit 0" 0 status;
+  (match Surface.parse_program s with
+   | Error { line; message } ->
+       assert_failure
+         (Printf.sprintf "format round-trip parse failed at line %d: %s" line
+            message)
+   | Ok _ -> ())
+
+(** W13: [explain] on a residual-sum program reports the RESIDUAL SUM accept
+    line (the host-fold explains the true runtime outcome; the UPLC makes the
+    decision). Covers explain over a residual top-level node. *)
+let test_w13_cli_explain_residual _ =
+  w8_skip_if_no_binary ();
+  let status, out = w8_run_cli_stdin "explain" w7_residual_sum_accept_src in
+  let s = w8_read_file out in
+  Sys.remove out;
+  assert_equal ~printer:string_of_int ~msg:"adabasic explain residual exit 0" 0 status;
+  assert_bool "explain residual: SUM line" (contains ~affix:"RESIDUAL SUM" s);
+  assert_bool "explain residual: accept" (contains ~affix:"accept" s)
+
+(* ========================================================================== *)
 (* W9 / NR-SC-DATA-CEK — residual lovelace axis from ScriptContext Data       *)
 (* ========================================================================== *)
 
@@ -3132,6 +3208,15 @@ let suite =
          >:: test_w11_pluc_cost_residual_sum;
          "W11: pluc cost on C01 product residual UPLC"
          >:: test_w11_pluc_cost_c01_residual;
+         (* ABAS-4 (W13): explain + format CLI subcommands *)
+         "W13: CLI explain emits prose BasicIR walk"
+         >:: test_w13_cli_explain;
+         "W13: CLI format pretty-prints canonical surface"
+         >:: test_w13_cli_format;
+         "W13: CLI format output round-trips through parse"
+         >:: test_w13_cli_format_roundtrip;
+         "W13: CLI explain on residual sum reports accept"
+         >:: test_w13_cli_explain_residual;
        ]
 
 let () = run_test_tt_main suite
