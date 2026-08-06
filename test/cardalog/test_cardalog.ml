@@ -1243,6 +1243,312 @@ let test_residual_sum_threshold_bound _ =
           ~threshold:0 ());
      assert_failure
        "compile_residual_sum_threshold should reject N > max_residual_sum_n"
+     with Invalid_argument _ -> ())
+
+(** W7 — residual conservation: [sum_in == sum_out] decided on-chain by a
+    [PEq] between TWO folded sums, not by a host boolean or a host constant.
+    Conservation fixture: in 100+40+60 = 200 == out 150+50 = 200 → accept. *)
+let test_residual_conservation_accept _ =
+  (* inputs:  payment/1 amounts 100,40,60 → sum 200 *)
+  let base = Relcore.fixture_payments () in
+  (* outputs: out/1 amounts 150,50 → sum 200 (conserved) *)
+  let base =
+    base
+    |> fun b ->
+      Relcore.assert_fact b
+        { Relcore.pred = "out"; args = [ Relcore.TInt 1; Relcore.TInt 150 ] }
+    |> fun b ->
+      Relcore.assert_fact b
+        { Relcore.pred = "out"; args = [ Relcore.TInt 2; Relcore.TInt 50 ] }
+  in
+  let out =
+    Relcore.compile_residual_conservation ~name:"CardaLog-conserv-ok" base
+      ~in_pred:"payment" ~in_col:1 ~out_pred:"out" ~out_col:1 ()
+  in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("residual conservation accept artifacts: " ^ diags)
+  | Some a ->
+      assert_bool "residual conservation uplc" (String.length a.uplc_text > 0);
+      (* Anti-theater: BOTH list/int builtins must appear — two list builds +
+         two walks run on-chain, then [equalsInteger] compares the two sums. *)
+      let u = String.lowercase_ascii a.uplc_text in
+      assert_bool "conservation: mkCons in UPLC" (contains_substr u "mkcons");
+      assert_bool "conservation: iData in UPLC" (contains_substr u "idata");
+      assert_bool "conservation: mkNilData in UPLC"
+        (contains_substr u "mknildata");
+      assert_bool "conservation: headList in UPLC"
+        (contains_substr u "headlist");
+      assert_bool "conservation: tailList in UPLC"
+        (contains_substr u "taillist");
+      assert_bool "conservation: unIData in UPLC"
+        (contains_substr u "unidata");
+      assert_bool "conservation: addInteger in UPLC"
+        (contains_substr u "addinteger");
+      assert_bool "conservation: equalsInteger (PEq) in UPLC"
+        (contains_substr u "equalsinteger");
+      assert_bool "conservation uplc carries an error term"
+        (contains_substr u "error");
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "conservation accept (200 == 200) unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev));
+  assert_bool "residual conservation accept no Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+(** W7 — residual conservation REJECT: totals disagree (in 200 != out 175) →
+    the [PEq] on-chain comparison fails → error. Same residual shape as the
+    accept path (same builtins), different RUNTIME outcome. *)
+let test_residual_conservation_reject _ =
+  let base = Relcore.fixture_payments () in
+  (* outputs sum to 175 ≠ inputs 200 → conservation violation. *)
+  let base =
+    base
+    |> fun b ->
+      Relcore.assert_fact b
+        { Relcore.pred = "out"; args = [ Relcore.TInt 1; Relcore.TInt 125 ] }
+    |> fun b ->
+      Relcore.assert_fact b
+        { Relcore.pred = "out"; args = [ Relcore.TInt 2; Relcore.TInt 50 ] }
+  in
+  let out =
+    Relcore.compile_residual_conservation ~name:"CardaLog-conserv-bad" base
+      ~in_pred:"payment" ~in_col:1 ~out_pred:"out" ~out_col:1 ()
+  in
+  (match out.artifacts with
+  | None -> assert_failure "residual conservation reject still produces UPLC"
+  | Some a ->
+      assert_bool "residual conservation reject uplc"
+        (String.length a.uplc_text > 0);
+      let u = String.lowercase_ascii a.uplc_text in
+      (* Same builtins present — both folds run on-chain on the reject path
+         too; the accept/reject distinction is the runtime outcome of
+         [equalsInteger], not the static text. *)
+      assert_bool "conservation reject: addInteger in UPLC"
+        (contains_substr u "addinteger");
+      assert_bool "conservation reject: equalsInteger in UPLC"
+        (contains_substr u "equalsinteger");
+      assert_bool "conservation reject uplc carries an error term"
+        (contains_substr u "error");
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "conservation reject (200 != 175) Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev));
+  assert_bool "residual conservation reject no compiler Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+(** W7 anti-theater: conservation compares TWO list-derived sums, so flipping
+    ONE list (keeping builtins + [equalsInteger]) must flip the outcome. This
+    rules out a host-decided constant hidden behind the builtin names. *)
+let test_residual_conservation_two_bags _ =
+  (* in: 100,40,60 = 200; out: 150,50 = 200 (accept) *)
+  let base_ok = Relcore.fixture_payments () in
+  let base_ok =
+    base_ok
+    |> fun b ->
+      Relcore.assert_fact b
+        { Relcore.pred = "out"; args = [ Relcore.TInt 1; Relcore.TInt 150 ] }
+    |> fun b ->
+      Relcore.assert_fact b
+        { Relcore.pred = "out"; args = [ Relcore.TInt 2; Relcore.TInt 50 ] }
+  in
+  (* Same in side; out side drops to 150 → 200 != 150 (reject). *)
+  let base_bad =
+    Relcore.empty_base
+    |> fun b ->
+      Relcore.assert_fact b
+        { Relcore.pred = "payment";
+          args = [ Relcore.TInt 1; Relcore.TInt 100 ] }
+    |> fun b ->
+      Relcore.assert_fact b
+        { Relcore.pred = "payment";
+          args = [ Relcore.TInt 2; Relcore.TInt 40 ] }
+    |> fun b ->
+      Relcore.assert_fact b
+        { Relcore.pred = "payment";
+          args = [ Relcore.TInt 3; Relcore.TInt 60 ] }
+    |> fun b ->
+      Relcore.assert_fact b
+        { Relcore.pred = "out"; args = [ Relcore.TInt 1; Relcore.TInt 150 ] }
+  in
+  let out_ok =
+    Relcore.compile_residual_conservation ~name:"CardaLog-conserv-bag-ok"
+      base_ok ~in_pred:"payment" ~in_col:1 ~out_pred:"out" ~out_col:1 ()
+  in
+  let out_bad =
+    Relcore.compile_residual_conservation ~name:"CardaLog-conserv-bag-bad"
+      base_bad ~in_pred:"payment" ~in_col:1 ~out_pred:"out" ~out_col:1 ()
+  in
+  (match out_ok.artifacts with
+  | None -> assert_failure "residual conservation bag-ok artifacts None"
+  | Some a ->
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "conservation bag-ok (200 == 200) unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev));
+  (match out_bad.artifacts with
+  | None -> assert_failure "residual conservation bag-bad artifacts None"
+  | Some a ->
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "conservation bag-bad (200 != 150) Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** W7 — residual join-obligation: [sum_obligation <= sum_out] decided
+    on-chain by [PLte] between TWO folded sums. The obligation is a second
+    amount bag (not a scalar constant). Obligation 50 ≤ out 200 → accept. *)
+let test_residual_join_obligation_accept _ =
+  let base = Relcore.fixture_payments () in
+  (* obligations: 30,20 → sum 50; outs are payments sum 200. 50 ≤ 200. *)
+  let base =
+    base
+    |> fun b ->
+      Relcore.assert_fact b
+        { Relcore.pred = "obligation";
+          args = [ Relcore.TStr "alice"; Relcore.TInt 30 ] }
+    |> fun b ->
+      Relcore.assert_fact b
+        { Relcore.pred = "obligation";
+          args = [ Relcore.TStr "bob"; Relcore.TInt 20 ] }
+  in
+  let out =
+    Relcore.compile_residual_join_obligation ~name:"CardaLog-join-ok" base
+      ~obl_pred:"obligation" ~obl_col:1 ~out_pred:"payment" ~out_col:1 ()
+  in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("residual join accept artifacts: " ^ diags)
+  | Some a ->
+      assert_bool "residual join uplc" (String.length a.uplc_text > 0);
+      let u = String.lowercase_ascii a.uplc_text in
+      assert_bool "join: mkCons in UPLC" (contains_substr u "mkcons");
+      assert_bool "join: iData in UPLC" (contains_substr u "idata");
+      assert_bool "join: addInteger in UPLC" (contains_substr u "addinteger");
+      assert_bool "join: lessThanEqualsInteger (PLte) in UPLC"
+        (contains_substr u "lessthanequalsinteger");
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "join accept (50 <= 200) unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev));
+  assert_bool "residual join accept no Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+(** W7 — residual join-obligation REJECT: obligation sum (250) > out sum (200)
+    → [PLte] on-chain comparison fails → error. The obligation is itself an
+    on-chain fold result, so this is NOT the W6 host-constant threshold. *)
+let test_residual_join_obligation_reject _ =
+  let base = Relcore.fixture_payments () in
+  (* obligations: 200,50 → sum 250 > payments sum 200 → reject. *)
+  let base =
+    base
+    |> fun b ->
+      Relcore.assert_fact b
+        { Relcore.pred = "obligation";
+          args = [ Relcore.TStr "alice"; Relcore.TInt 200 ] }
+    |> fun b ->
+      Relcore.assert_fact b
+        { Relcore.pred = "obligation";
+          args = [ Relcore.TStr "bob"; Relcore.TInt 50 ] }
+  in
+  let out =
+    Relcore.compile_residual_join_obligation ~name:"CardaLog-join-bad" base
+      ~obl_pred:"obligation" ~obl_col:1 ~out_pred:"payment" ~out_col:1 ()
+  in
+  (match out.artifacts with
+  | None -> assert_failure "residual join reject still produces UPLC"
+  | Some a ->
+      let u = String.lowercase_ascii a.uplc_text in
+      assert_bool "join reject: lessThanEqualsInteger in UPLC"
+        (contains_substr u "lessthanequalsinteger");
+      assert_bool "join reject uplc carries an error term"
+        (contains_substr u "error");
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "join reject (250 > 200) Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev));
+  assert_bool "residual join reject no compiler Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+(** W7 — both folds over empty relations: 0 == 0 (conservation accepts) and
+    0 <= 0 (join accepts). The list/int builtins for the walks are absent
+    (no [mkCons]/[headList]), but the comparison primitive still runs. *)
+let test_residual_join_empty _ =
+  let base = Relcore.empty_base in
+  (* conservation: in {} == out {} → 0 == 0 accept *)
+  let out_cons =
+    Relcore.compile_residual_conservation ~name:"CardaLog-conserv-empty" base
+      ~in_pred:"payment" ~in_col:1 ~out_pred:"out" ~out_col:1 ()
+  in
+  (* join: obligation {} <= out {} → 0 <= 0 accept *)
+  let out_join =
+    Relcore.compile_residual_join_obligation ~name:"CardaLog-join-empty" base
+      ~obl_pred:"obligation" ~obl_col:1 ~out_pred:"payment" ~out_col:1 ()
+  in
+  (match out_cons.artifacts with
+  | None -> assert_failure "residual conservation empty artifacts None"
+  | Some a ->
+      let u = String.lowercase_ascii a.uplc_text in
+      assert_bool "conservation empty: equalsInteger in UPLC"
+        (contains_substr u "equalsinteger");
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "conservation empty (0 == 0) unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev));
+  (match out_join.artifacts with
+  | None -> assert_failure "residual join empty artifacts None"
+  | Some a ->
+      let u = String.lowercase_ascii a.uplc_text in
+      assert_bool "join empty: lessThanEqualsInteger in UPLC"
+        (contains_substr u "lessthanequalsinteger");
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "join empty (0 <= 0) unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
+
+(** W7 — residual join bound: either list longer than [max_residual_join_n]
+    raises [Invalid_argument] rather than silently truncating or
+    host-deciding. *)
+let test_residual_join_bound _ =
+  let over_n = Relcore.max_residual_join_n + 1 in
+  let base =
+    List.fold_left
+      (fun b i ->
+        Relcore.assert_fact b
+          { Relcore.pred = "payment";
+            args = [ Relcore.TInt i; Relcore.TInt i ] })
+      Relcore.empty_base
+      (List.init over_n (fun i -> i + 1))
+  in
+  (* In list over the bound → reject. *)
+  (try
+     ignore
+       (Relcore.compile_residual_conservation ~name:"CardaLog-conserv-overbound"
+          base ~in_pred:"payment" ~in_col:1 ~out_pred:"out" ~out_col:1 ());
+     assert_failure
+       "compile_residual_conservation should reject in-N > max_residual_join_n"
+   with Invalid_argument _ -> ());
+  (* Obligation list over the bound → reject. *)
+  (try
+     ignore
+       (Relcore.compile_residual_join_obligation ~name:"CardaLog-join-overbound"
+          base ~obl_pred:"payment" ~obl_col:1 ~out_pred:"out" ~out_col:1 ());
+     assert_failure
+       "compile_residual_join_obligation should reject obl-N > \
+          max_residual_join_n"
    with Invalid_argument _ -> ())
 
 (** CLOG-4 seed — host [not_holds] is closed-world NAF over finite facts. *)
@@ -1820,6 +2126,20 @@ let suite =
          "W6 amounts_of_column host projection" >:: test_amounts_of_column;
          "W6 residual sum-threshold bound (N > max rejects)"
          >:: test_residual_sum_threshold_bound;
+         (* W7 — residual two-bag conservation / join-sum (two folds + PEq/PLte) *)
+         "W7 residual conservation (accept) two-fold PEq on-chain"
+         >:: test_residual_conservation_accept;
+         "W7 residual conservation (reject disagreeing totals)"
+         >:: test_residual_conservation_reject;
+         "W7 residual conservation two bags (anti-theater)"
+         >:: test_residual_conservation_two_bags;
+         "W7 residual join-obligation (accept) two-fold PLte on-chain"
+         >:: test_residual_join_obligation_accept;
+         "W7 residual join-obligation (reject) obligation > out"
+         >:: test_residual_join_obligation_reject;
+         "W7 residual conservation/join empty relations (0 == 0 / 0 <= 0)"
+         >:: test_residual_join_empty;
+         "W7 residual join bound (N > max rejects)" >:: test_residual_join_bound;
          (* CLOG-4 seed — stratified NOT on finite extensional facts *)
          "CLOG-4 not_holds closed-world NAF" >:: test_relcore_not_holds;
          "CLOG-4 safe(Who) NAF derive + witness" >:: test_relcore_naf_safe_derive;

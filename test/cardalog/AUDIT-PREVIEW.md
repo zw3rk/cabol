@@ -94,6 +94,53 @@ it does **not** depend on `cabol.pascard`.
 multi-stratum UPLC engine, and no general relational interpreter
 on-chain — only this bounded scalar sum reduction.
 
+### 3.2 Residual two-bag conservation / join-sum under BE-009 (W7)
+
+W6 folds one amount list and compares the on-chain sum to a HOST CONSTANT
+threshold. W7 advances the residual again so **both** decision operands are
+folded on-chain from two amount lists, and the accept/reject **outcome is
+decided by a residual integer comparison between those two on-chain sums** —
+not by a host boolean, and not by a host constant.
+
+- `compile_residual_conservation` (in `src/cardalog/relcore.ml`) takes two
+  amount lists (e.g. inputs vs. outputs), folds each on-chain into a separate
+  `List Data` of `IData` integers (`mkNilData`/`iData`/`mkCons` build,
+  `headList`/`tailList`/`unIData`/`addInteger` unrolled walk, N ≤
+  `max_residual_join_n`), and compares the two sums with `equalsInteger`
+  (`PEq`): accept iff `sum_in == sum_out`.
+- `compile_residual_join_obligation` generalises the W6 threshold: the
+  **obligation itself is an on-chain fold result** (a second amount bag, not a
+  scalar constant), compared to the paid-out sum with
+  `lessThanEqualsInteger` (`PLte`): accept iff `sum_obligation <= sum_out`.
+
+The host only **projects** the two amount columns (`amounts_of_column`,
+host-side extraction, fails loud on non-`TInt`); it computes no boolean and
+supplies no threshold constant. Anti-theater: both folds appear in the UPLC
+on **both** accept and reject paths (two builds + two walks + the comparison
+primitive), so the decision is the runtime outcome of `PEq`/`PLte` between
+two on-chain values. Verified with `Eval_reference`:
+- conservation **accepts** when totals match, **rejects** when they disagree
+  (`test_residual_conservation_accept`/`_reject`);
+- flipping ONE list (keeping builtins + `equalsInteger`) flips the outcome
+  (`test_residual_conservation_two_bags`);
+- join-obligation **accepts** when the folded obligation ≤ folded payout,
+  **rejects** when it exceeds it (`test_residual_join_obligation_accept`/
+  `_reject`);
+- empty relations fold to 0 on both sides (`test_residual_join_empty`).
+
+The W7 walkers are self-contained and **name-tagged** (every continuation/
+variable carries a tag `a`/`b`) so two walks in one program never collide;
+they do **not** touch the frozen W6 helpers
+(`residual_walk_sum`/`residual_build_list`/`residual_sum_threshold_body`/
+`compile_residual_sum_threshold`).
+
+**Open gap (honest):** each walk is still **unrolled** for N ≤
+`max_residual_join_n` (8, shared with W6). There is no recursive on-chain
+fold, no multi-stratum UPLC engine, and no general relational interpreter
+on-chain — only this bounded two-sum reduction. Longer lists raise
+`Invalid_argument` rather than silently truncating or falling back to a
+host decision.
+
 `witness_recheck` re-derives the decision against the current base; a
 label string carries no trust by itself (adversarial cases covered:
 stale base, wrong args, wrong predicate, tampered missing→success,
@@ -121,13 +168,14 @@ markers. Not a cost model — tooling/LSP seed surface.
   via `assert_bag_fact` (not default).
 - **Determinism.** `explain_plan` / `explain_goal` produce stable strings.
 - **Out-modes / multi / nondet.** Deferred; only `In` + Det/SemiDet seed.
-- **Residual fold bound (W6).** `compile_residual_sum_threshold` unrolls
-  the list-walk for N ≤ `max_residual_sum_n` (8). There is **no recursive
-  on-chain fold**, **no `PERFORM VARYING`-style UPLC loop**, and **no
-  multi-stratum UPLC engine**. Longer amount lists raise
-  `Invalid_argument` rather than silently truncating or falling back to a
-  host decision. A real on-chain relational/aggregation engine remains
-  future work.
+- **Residual fold bound (W6/W7).** `compile_residual_sum_threshold` (W6),
+  `compile_residual_conservation`, and `compile_residual_join_obligation`
+  (W7) unroll each list-walk for N ≤ `max_residual_sum_n` (W6) /
+  `max_residual_join_n` (W7, shared = 8). There is **no recursive on-chain
+  fold**, **no `PERFORM VARYING`-style UPLC loop**, and **no multi-stratum
+  UPLC engine**. Longer amount lists raise `Invalid_argument` rather than
+  silently truncating or falling back to a host decision. A real on-chain
+  relational/aggregation engine remains future work.
 
 ## 6. Shipped test-name anchors (CLOG-7)
 
@@ -173,5 +221,13 @@ the `suite` list). Grep these verbatim:
   - `"W6 residual sum-threshold empty relation (0 in UPLC)"`
   - `"W6 amounts_of_column host projection"`
   - `"W6 residual sum-threshold bound (N > max rejects)"`
+- **W7 — residual two-bag conservation / join-sum (two folds + PEq/PLte):**
+  - `"W7 residual conservation (accept) two-fold PEq on-chain"`
+  - `"W7 residual conservation (reject disagreeing totals)"`
+  - `"W7 residual conservation two bags (anti-theater)"`
+  - `"W7 residual join-obligation (accept) two-fold PLte on-chain"`
+  - `"W7 residual join-obligation (reject) obligation > out"`
+  - `"W7 residual conservation/join empty relations (0 == 0 / 0 <= 0)"`
+  - `"W7 residual join bound (N > max rejects)"`
 - **Witness trust (cross-cutting):**
   - `"CLOG-2 witness recheck hardening (label ≠ trust)"`
