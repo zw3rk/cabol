@@ -16,6 +16,21 @@ type host_type =
   | TBool
   | TEnum of string
       (** Enum type name; tags live in program [type_table]. *)
+  | TMap
+      (** ABAS-2 (W14): host STRING→INT map. Entries live in the program
+          [maps] table; a [Map_dim] declares the binding. See {!Map_dim}. *)
+
+(** ABAS-2 (W14): a host STRING→INT map declaration.
+
+    Entries are integer values keyed by string. This is a host-side container:
+    the on-chain program never stores the map as a runtime value. The residual
+    path extracts the integer value list and walks it at UPLC runtime
+    ([Residual_map_sum]) — exactly the existing residual list-walk, over the
+    map's values instead of a literal list. *)
+type map_decl = {
+  mname : string;
+  entries : (string * int) list;
+}
 
 type expr =
   | Lit_int of int
@@ -125,6 +140,38 @@ type stmt =
       reject_message : string option;
       cont : stmt;              (** What the host/explain path runs after. *)
     }
+  (** ABAS-2 (W14): host STRING→INT map declaration.
+
+      Declares a map binding [name] → [decl] in the program [maps] table. The
+      map is a host-side container — the on-chain program never stores it as a
+      runtime value. The residual path extracts the integer value list and walks
+      it at UPLC runtime ([Residual_map_sum]); [MAP_LOOKUP(name, key)] resolves
+      to a host integer at fold time. [_] is the continuation (typically ACCEPT). *)
+  | Map_dim of {
+      name : string;
+      decl : map_decl;
+      body : stmt;
+    }
+  (** ABAS-2/ABAS-3 (W14): residual FOR EACH over a host map's value list.
+
+      A [FOR EACH RESIDUAL v IN map] that compiles to the residual on-chain list
+      walk over the map's integer values — the same walk as [Residual_sum] /
+      [Residual_for], over [map.values] instead of a literal list or range. The
+      program accepts iff the summed map values ≥ [threshold] (decided at UPLC
+      runtime via [PLte], observed via [Eval_reference]). This is the MAP
+      counterpart of [Residual_sum]: it reuses the W6/W7 list walk, not a new
+      residual. [map.values] length must be ≤ [Residual.max_n] (else
+      [compile_program] surfaces [ABAS-RESIDUAL-BOUND]).
+
+      This is {e not} a real [Tx.Outputs] FOR EACH (it walks a host-derived
+      value list, not a decoded on-chain outputs list) — the same honest
+      residual stand-in as [Residual_for]. *)
+  | Residual_map_sum of {
+      map_name : string;        (** Declared map name (looked up in maps). *)
+      threshold : int;          (** Accept when summed map values ≥ threshold. *)
+      reject_message : string option;
+      cont : stmt;
+    }
 
 type program = {
   name : string;
@@ -138,6 +185,11 @@ type program = {
       [CONST name = n]). Folded into env at the start of every fold/explain so
       a [REQUIRE x > Threshold] where [Threshold] is a CONST resolves. *)
   consts : (string * int) list;
+  (** ABAS-2 (W14): host STRING→INT map declarations. A [Map_dim] / [DIM m AS
+      MAP OF STRING TO INT] adds a binding here. Maps are host-side containers;
+      the residual path extracts the value list and walks it at UPLC runtime
+      ([Residual_map_sum]), and [MAP_LOOKUP(name, key)] resolves to a host int. *)
+  maps : map_decl list;
   (** ABAS-4 seed: script purpose (default Spending when [None] at compile). *)
   purpose : Cabol_kernel.Script_context.purpose option;
 }
@@ -157,6 +209,12 @@ let host_type_to_surface (ty : host_type) : Basic_types.surface =
   | TInt -> Basic_types.Int
   | TBool -> Basic_types.Bool
   | TEnum name -> Basic_types.Enum name
+  | TMap ->
+      (* A host STRING→INT map has no [Basic_types.host_kind] of its own — a
+         [Map_dim] declares the binding, never type-checks an init literal, so
+         this branch is unreachable in [check_init]. Returning [Int] keeps the
+         total match honest; the real map type is carried by [map_decl]. *)
+      Basic_types.Int
 
 let lit_kind (e : expr) : (Basic_types.host_kind, string) result =
   match e with
@@ -167,6 +225,20 @@ let lit_kind (e : expr) : (Basic_types.host_kind, string) result =
 
 let lookup_func (functions : func_def list) (name : string) : func_def option =
   List.find_opt (fun (f : func_def) -> String.equal f.name name) functions
+
+(** ABAS-2 (W14): look up a declared map by name. *)
+let lookup_map (maps : map_decl list) (name : string) : map_decl option =
+  List.find_opt (fun (m : map_decl) -> String.equal m.mname name) maps
+
+(** ABAS-2 (W14): the integer value list of a map (entry values, in declaration
+    order). This is the residual list [Residual_map_sum] walks at UPLC runtime. *)
+let map_values (m : map_decl) : int list = List.map snd m.entries
+
+(** ABAS-2 (W14): look up a map key's integer value, or [None] if the key is
+    absent. Used by [MAP_LOOKUP(name, key)] host resolution. *)
+let map_lookup (m : map_decl) (key : string) : int option =
+  List.assoc_opt (String.lowercase_ascii key)
+    (List.map (fun (k, v) -> (String.lowercase_ascii k, v)) m.entries)
 
 (** ABAS-0 (W13): build an initial env from top-level [CONST name = n] bindings.
 
@@ -297,9 +369,14 @@ type fold_outcome =
   | Fold_reject of string
       (** Always [require_fail_message] for Require failures; raw for Reject. *)
 
-(** Fold a program body to Accept or Reject (host decision). *)
+(** Fold a program body to Accept or Reject (host decision).
+
+    [maps] carries the program's declared STRING→INT maps so a
+    [Residual_map_sum] node can resolve its value list. (Map_dim itself just
+    declares into [maps] — it carries the decl directly, so it needs no lookup.) *)
 let rec fold_stmt (functions : func_def list) (tt : Basic_types.type_table)
-    (env : env) (s : stmt) : (fold_outcome, string) result =
+    (maps : map_decl list) (env : env) (s : stmt) :
+    (fold_outcome, string) result =
   match s with
   | Accept -> Ok Fold_accept
   | Reject msg -> Ok (Fold_reject msg)
@@ -315,14 +392,15 @@ let rec fold_stmt (functions : func_def list) (tt : Basic_types.type_table)
                   ~init_kind:ik
               with
               | Error m -> Error m
-              | Ok () -> fold_stmt functions tt ((name, init') :: env) body)))
+              | Ok () ->
+                  fold_stmt functions tt maps ((name, init') :: env) body)))
   | Require { cond; message; cont } -> (
       match fold_expr functions env cond with
       | Error m -> Error m
-      | Ok (Lit_bool true) -> fold_stmt functions tt env cont
+      | Ok (Lit_bool true) -> fold_stmt functions tt maps env cont
       | Ok (Lit_bool false) -> Ok (Fold_reject (require_fail_message message))
       | Ok (Lit_int n) ->
-          if n <> 0 then fold_stmt functions tt env cont
+          if n <> 0 then fold_stmt functions tt maps env cont
           else Ok (Fold_reject (require_fail_message message))
       | Ok
           ( Lit_enum _ | Var _ | Gt _ | Ge _ | Eq _ | Lt _ | Le _ | Neq _
@@ -336,14 +414,14 @@ let rec fold_stmt (functions : func_def list) (tt : Basic_types.type_table)
           | None ->
               Error
                 "AdaBasic Basic_ir: IF condition did not fold to literal"
-          | Some true -> fold_stmt functions tt env then_s
-          | Some false -> fold_stmt functions tt env else_s))
+          | Some true -> fold_stmt functions tt maps env then_s
+          | Some false -> fold_stmt functions tt maps env else_s))
   | Evaluate { scrutinee; cases; otherwise } -> (
       match fold_expr functions env scrutinee with
       | Error m -> Error m
       | Ok target -> (
           let rec pick = function
-            | [] -> fold_stmt functions tt env otherwise
+            | [] -> fold_stmt functions tt maps env otherwise
             | (pat, body) :: rest -> (
                 (* Pattern arms must be literals — no residual matching. *)
                 match fold_expr functions env pat with
@@ -354,7 +432,7 @@ let rec fold_stmt (functions : func_def list) (tt : Basic_types.type_table)
                         Error
                           "AdaBasic Basic_ir: EVALUATE WHEN arm is not a \
                            literal"
-                    | Some true -> fold_stmt functions tt env body
+                    | Some true -> fold_stmt functions tt maps env body
                     | Some false -> pick rest))
           in
           pick cases))
@@ -371,13 +449,13 @@ let rec fold_stmt (functions : func_def list) (tt : Basic_types.type_table)
               (Printf.sprintf
                  "ABAS-BOUND: FOR exceeds UP TO %d (range length %d)" up_to
                  count)
-          else if count = 0 then fold_stmt functions tt env cont
+          else if count = 0 then fold_stmt functions tt maps env cont
           else
             let rec loop i =
-              if i > hi then fold_stmt functions tt env cont
+              if i > hi then fold_stmt functions tt maps env cont
               else
                 match
-                  fold_stmt functions tt ((var, Lit_int i) :: env) body
+                  fold_stmt functions tt maps ((var, Lit_int i) :: env) body
                 with
                 | Error m -> Error m
                 | Ok Fold_accept -> loop (i + 1)
@@ -400,7 +478,7 @@ let rec fold_stmt (functions : func_def list) (tt : Basic_types.type_table)
       (match sum_items 0 items with
       | Error m -> Error m
       | Ok sum ->
-          if sum >= threshold then fold_stmt functions tt env cont
+          if sum >= threshold then fold_stmt functions tt maps env cont
           else
             let msg =
               Residual.default_reject_message
@@ -418,13 +496,41 @@ let rec fold_stmt (functions : func_def list) (tt : Basic_types.type_table)
        matching the residual list-walk's empty-list branch. *)
     let range = Residual.range from_i to_i in
     let sum = List.fold_left ( + ) 0 range in
-    if sum >= threshold then fold_stmt functions tt env cont
+    if sum >= threshold then fold_stmt functions tt maps env cont
     else
       let msg =
         Residual.default_reject_message
         ^ Printf.sprintf " (sum %d < threshold %d)" sum threshold
       in
       Ok (Fold_reject msg)
+  | Map_dim { name = _; decl; body } ->
+      (* Fold the body with the map declared in the program [maps] table. A
+         [Map_dim] carries its own [decl], so the declaration is added here and
+         visible to any inner [Residual_map_sum] that names it. No init literal
+         to type-check — the map is a host STRING→INT container. The binding
+         name lives on [decl.mname]. *)
+      fold_stmt functions tt (decl :: maps) env body
+  | Residual_map_sum { map_name; threshold; reject_message = _; cont } -> (
+      (* Honest host outcome for the fold/explain path: the residual map walk
+         would accept when the summed map values ≥ threshold and reject
+         otherwise. The map is looked up by name in [maps]; its integer value
+         list is exactly the residual list [compile_program] routes to the
+         on-chain walk. A missing map is a malformed program. *)
+      match lookup_map maps map_name with
+      | None ->
+          Error
+            (Printf.sprintf
+               "AdaBasic Basic_ir: residual map %S not declared" map_name)
+      | Some m ->
+          let values = map_values m in
+          let sum = List.fold_left ( + ) 0 values in
+          if sum >= threshold then fold_stmt functions tt maps env cont
+          else
+            let msg =
+              Residual.default_reject_message
+              ^ Printf.sprintf " (map sum %d < threshold %d)" sum threshold
+            in
+            Ok (Fold_reject msg))
 
 
 (** Explain-shaped host lines for a program (A3 / ABAS-1 teaching path).
@@ -453,6 +559,18 @@ let explain (p : program) : (string list, string) result =
     (fun (n, v) ->
       lines := !lines @ [ Printf.sprintf "CONST %s = %d" n v ])
     p.consts;
+  (* ABAS-2 (W14): surface declared maps so explain covers the host
+     STRING→INT containers a residual map walk sums. *)
+  List.iter
+    (fun (m : map_decl) ->
+      let entries_s =
+        m.entries
+        |> List.map (fun (k, v) -> Printf.sprintf "%s=%d" k v)
+        |> String.concat ", "
+      in
+      lines :=
+        !lines @ [ Printf.sprintf "MAP %s {%s}" m.mname entries_s ])
+    p.maps;
   (match p.purpose with
   | None -> ()
   | Some purp ->
@@ -469,9 +587,10 @@ let explain (p : program) : (string list, string) result =
     | _ -> "?"
   in
   (* Walk returns [fold_outcome] so FOR can short-circuit on body Reject
-     while still emitting nested body explain lines. *)
-  let rec walk (tt : Basic_types.type_table) (env : env) (s : stmt) :
-      (fold_outcome, string) result =
+     while still emitting nested body explain lines. [maps] threads the
+     declared maps so a [Residual_map_sum] can resolve its value list. *)
+  let rec walk (maps : map_decl list) (tt : Basic_types.type_table)
+      (env : env) (s : stmt) : (fold_outcome, string) result =
     match s with
     | Accept ->
         lines := !lines @ [ "ACCEPT" ];
@@ -485,6 +604,7 @@ let explain (p : program) : (string list, string) result =
           | TInt -> "INT"
           | TBool -> "BOOL"
           | TEnum e -> "ENUM " ^ e
+          | TMap -> "MAP"
         in
         lines := !lines @ [ Printf.sprintf "DIM %s AS %s" name ty_s ];
         match fold_expr funcs env init with
@@ -507,7 +627,7 @@ let explain (p : program) : (string list, string) result =
                     ~init_kind:ik
                 with
                 | Error m -> Error m
-                | Ok () -> walk tt ((name, init') :: env) body)))
+                | Ok () -> walk maps tt ((name, init') :: env) body)))
     | Require { cond; message; cont } -> (
         match fold_expr funcs env cond with
         | Error m -> Error m
@@ -518,7 +638,7 @@ let explain (p : program) : (string list, string) result =
                   "AdaBasic explain: Require condition did not fold to literal"
             | Some true ->
                 lines := !lines @ [ "REQUIRE ok" ];
-                walk tt env cont
+                walk maps tt env cont
             | Some false ->
                 let m = require_fail_message message in
                 lines := !lines @ [ "REQUIRE failed → " ^ m ];
@@ -532,10 +652,10 @@ let explain (p : program) : (string list, string) result =
                 Error "AdaBasic explain: IF condition did not fold to literal"
             | Some true ->
                 lines := !lines @ [ "IF true" ];
-                walk tt env then_s
+                walk maps tt env then_s
             | Some false ->
                 lines := !lines @ [ "IF false" ];
-                walk tt env else_s))
+                walk maps tt env else_s))
     | Evaluate { scrutinee; cases; otherwise } -> (
         match fold_expr funcs env scrutinee with
         | Error m -> Error m
@@ -543,7 +663,7 @@ let explain (p : program) : (string list, string) result =
             let rec pick = function
               | [] ->
                   lines := !lines @ [ "EVALUATE → WHEN OTHER" ];
-                  walk tt env otherwise
+                  walk maps tt env otherwise
               | (pat, body) :: rest -> (
                   match fold_expr funcs env pat with
                   | Error m -> Error m
@@ -555,7 +675,7 @@ let explain (p : program) : (string list, string) result =
                              literal"
                       | Some true ->
                           lines := !lines @ [ "EVALUATE → WHEN matched" ];
-                          walk tt env body
+                          walk maps tt env body
                       | Some false -> pick rest))
             in
             pick cases))
@@ -581,12 +701,12 @@ let explain (p : program) : (string list, string) result =
               let rec loop i =
                 if i > hi then (
                   lines := !lines @ [ "FOR done" ];
-                  walk tt env cont)
+                  walk maps tt env cont)
                 else (
                   lines := !lines @ [ Printf.sprintf "FOR step %s=%d" var i ];
                   (* Walk body (not silent fold) so nested FOR / REQUIRE
                      explain lines are visible. *)
-                  match walk tt ((var, Lit_int i) :: env) body with
+                  match walk maps tt ((var, Lit_int i) :: env) body with
                   | Error m -> Error m
                   | Ok Fold_accept -> loop (i + 1)
                   | Ok (Fold_reject msg) ->
@@ -595,7 +715,7 @@ let explain (p : program) : (string list, string) result =
               in
               if count = 0 then (
                 lines := !lines @ [ "FOR empty" ];
-                walk tt env cont)
+                walk maps tt env cont)
               else loop lo)
         | Ok _, Ok _ ->
             Error "AdaBasic explain: FOR bounds must fold to Int")
@@ -613,7 +733,7 @@ let explain (p : program) : (string list, string) result =
         let sum = List.fold_left ( + ) 0 items in
         if sum >= threshold then begin
           lines := !lines @ [ "RESIDUAL SUM accept" ];
-          walk tt env cont
+          walk maps tt env cont
         end
         else begin
           let msg =
@@ -638,7 +758,7 @@ let explain (p : program) : (string list, string) result =
       let sum = List.fold_left ( + ) 0 range in
       if sum >= threshold then begin
         lines := !lines @ [ "RESIDUAL FOR accept" ];
-        walk tt env cont
+        walk maps tt env cont
       end
       else begin
         let msg =
@@ -648,14 +768,60 @@ let explain (p : program) : (string list, string) result =
         lines := !lines @ [ "RESIDUAL FOR reject → " ^ msg ];
         Ok (Fold_reject msg)
       end
+    | Map_dim { name; decl; body } ->
+      (* Explain a map declaration: list the entries, then walk the body with
+         the map declared. Surfaces the host STRING→INT container a residual
+         map walk sums. *)
+      let entries_s =
+        decl.entries
+        |> List.map (fun (k, v) -> Printf.sprintf "%s=%d" k v)
+        |> String.concat ", "
+      in
+      lines :=
+        !lines @ [ Printf.sprintf "DIM %s AS MAP {%s}" name entries_s ];
+      walk (decl :: maps) tt env body
+    | Residual_map_sum { map_name; threshold; reject_message = _; cont } -> (
+        (* Explain the residual map walk: list the map's values, the
+           host-computed sum, the threshold, and the outcome. This is the
+           host-fold view of what the on-chain list walk decides over the map's
+           values, surfaced for teaching. A missing map is a malformed program. *)
+        match lookup_map maps map_name with
+        | None ->
+            Error
+              (Printf.sprintf
+                 "AdaBasic explain: residual map %S not declared" map_name)
+        | Some m ->
+            let values = map_values m in
+            let values_s =
+              values |> List.map string_of_int |> String.concat ", "
+            in
+            lines :=
+              !lines
+              @ [
+                  Printf.sprintf "RESIDUAL MAP %s [%s] >= %d" map_name values_s
+                    threshold;
+                ];
+            let sum = List.fold_left ( + ) 0 values in
+            if sum >= threshold then begin
+              lines := !lines @ [ "RESIDUAL MAP accept" ];
+              walk maps tt env cont
+            end
+            else begin
+              let msg =
+                Residual.default_reject_message
+                ^ Printf.sprintf " (map sum %d < threshold %d)" sum threshold
+              in
+              lines := !lines @ [ "RESIDUAL MAP reject → " ^ msg ];
+              Ok (Fold_reject msg)
+            end)
   in
-  match walk p.type_table (const_env p.consts) p.body with
+  match walk p.maps p.type_table (const_env p.consts) p.body with
   | Error m -> Error m
   | Ok _ -> Ok !lines
 
 (** Host-only reject message after fold (stable for failed Require). *)
 let fold_reject_message (p : program) : (string option, string) result =
-  match fold_stmt p.functions p.type_table (const_env p.consts) p.body with
+  match fold_stmt p.functions p.type_table p.maps (const_env p.consts) p.body with
   | Error m -> Error m
   | Ok Fold_accept -> Ok None
   | Ok (Fold_reject msg) -> Ok (Some msg)
@@ -664,7 +830,7 @@ let to_cps (p : program) : (Cabol_cps.Cps_ast.program, string) result =
   if String.trim p.name = "" then Error "AdaBasic Basic_ir: empty program name"
   else
     let sp = span_for p.name in
-    match fold_stmt p.functions p.type_table (const_env p.consts) p.body with
+    match fold_stmt p.functions p.type_table p.maps (const_env p.consts) p.body with
     | Error m -> Error m
     | Ok Fold_accept ->
         let body = Cps_builder.halt sp (Cps_builder.unit sp) in
@@ -687,14 +853,24 @@ let to_cps (p : program) : (Cabol_cps.Cps_ast.program, string) result =
     alone. A non-top-level [Residual_sum] falls through to [to_cps], whose host
     fold reduces it to a plain Accept/Reject program. *)
 let compile_program ?config (p : program) : Compile.compile_outcome =
-  (* Residual route: a top-level Residual_sum compiles to the on-chain list
-     walk (Residual.compile_outcome), not the host fold. Items beyond the
-     residual bound surface as a single ABAS-RESIDUAL-BOUND diagnostic with no
-     artifacts — the same shape as the ABAS-BOUND FOR exceed. Returns
-     [Some outcome] when a residual compile happened, [None] for a non-residual
-     program so the caller falls through to the host fold. *)
+  (* Peel a top-level [Map_dim] wrapper: a [DIM m AS MAP …] is a pure host
+     declaration (no runtime effect), so the residual route looks through it to
+     reach an inner [Residual_map_sum]. This lets a surface [DIM m AS MAP …]
+     followed by [REQUIRE MAP_SUM m >= N] route to the on-chain values walk
+     even though the [Map_dim] syntactically wraps the residual node. Returns
+     the inner body, or the original body when it is not a Map_dim. *)
+  let peel_map_dim (s : stmt) : stmt =
+    match s with Map_dim { body; _ } -> body | _ -> s
+  in
+  (* Residual route: a top-level Residual_sum (or a Residual_map_sum under a
+     top-level Map_dim) compiles to the on-chain list walk
+     (Residual.compile_outcome), not the host fold. Items beyond the residual
+     bound surface as a single ABAS-RESIDUAL-BOUND diagnostic with no artifacts
+     — the same shape as the ABAS-BOUND FOR exceed. Returns [Some outcome] when
+     a residual compile happened, [None] for a non-residual program so the
+     caller falls through to the host fold. *)
   let try_residual () : Compile.compile_outcome option =
-    match p.body with
+    match peel_map_dim p.body with
     | Residual_sum { items; threshold; reject_message; cont = _ } ->
         let name = p.name in
         (match Residual.make ~name items with
@@ -736,6 +912,46 @@ let compile_program ?config (p : program) : Compile.compile_outcome =
               walk over the range — [compile_bounded_for_residual] is the named
               CPS-level entry that backs this. *)
            Some (Residual.compile_outcome ?reject_message ~threshold c))
+    | Residual_map_sum { map_name; threshold; reject_message; cont = _ } ->
+        (* Residual map route: the declared map's integer value list becomes the
+           residual list, walked at UPLC runtime by the same on-chain list walk.
+           The map is looked up by name in [p.maps] (a [Map_dim] declares it).
+           Value-list length beyond the residual bound surfaces as a single
+           ABAS-RESIDUAL-BOUND diagnostic with no artifacts — the same shape as
+           Residual_sum / Residual_for. A missing map is a malformed program
+           (surface parse rejects it; this is a defensive lower-layer guard). *)
+        let name = p.name in
+        (match lookup_map p.maps map_name with
+         | None ->
+             Some
+               {
+                 Compile.artifacts = None;
+                 diagnostics =
+                   [
+                     Diagnostic.error
+                       ~code:"ABAS-RESIDUAL-MAP"
+                       ~message:
+                         (Printf.sprintf
+                            "AdaBasic residual map %S not declared" map_name)
+                       ~origin:Diagnostic.Lowering ~language_id:"adabasic" ();
+                   ];
+               }
+         | Some m ->
+             let values = map_values m in
+             (match Residual.make ~name values with
+              | Error mmsg ->
+                  Some
+                    {
+                      Compile.artifacts = None;
+                      diagnostics =
+                        [
+                          Diagnostic.error ~code:"ABAS-RESIDUAL-BOUND"
+                            ~message:mmsg ~origin:Diagnostic.Lowering
+                            ~language_id:"adabasic" ();
+                        ];
+                    }
+              | Ok c ->
+                  Some (Residual.compile_outcome ?reject_message ~threshold c)))
     | _ -> None
   in
   (* [None] from try_residual means "not a residual program" → fall through. *)
@@ -803,6 +1019,7 @@ let require_positive ~(name : string) ~(x : int) : program =
     type_table = Basic_types.empty_table;
     functions = [];
     consts = [];
+    maps = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       Dim
@@ -830,6 +1047,7 @@ let typed_dim_status_ok ~(name : string) ~(amount : int) : program =
     type_table = tt;
     functions = [];
     consts = [];
+    maps = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       Dim
@@ -867,6 +1085,7 @@ let if_then_gate ~(name : string) ~(x : int) : program =
     type_table = Basic_types.empty_table;
     functions = [];
     consts = [];
+    maps = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       Dim
@@ -907,6 +1126,7 @@ let c01_evaluate_status_gate
     type_table = tt;
     functions = [];
     consts = [];
+    maps = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       Dim
@@ -954,6 +1174,7 @@ let coerce_fail_int_into_bool ~(name : string) : program =
     type_table = Basic_types.empty_table;
     functions = [];
     consts = [];
+    maps = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       Dim
@@ -986,6 +1207,7 @@ let for_each_require_lt
     type_table = Basic_types.empty_table;
     functions = [];
     consts = [];
+    maps = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       For_each
@@ -1032,6 +1254,7 @@ let for_each_nested_require
     type_table = Basic_types.empty_table;
     functions = [];
     consts = [];
+    maps = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       For_each
@@ -1083,6 +1306,7 @@ let for_each_nested_outer_var_require
     type_table = Basic_types.empty_table;
     functions = [];
     consts = [];
+    maps = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       For_each
@@ -1127,6 +1351,7 @@ let function_add2_gate ~(name : string) ~(a : int) ~(b : int) ~(expect : int) :
         };
       ];
     consts = [];
+    maps = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       Dim
@@ -1164,6 +1389,7 @@ let residual_sum_program ~(name : string) ~(items : int list) ~(threshold : int)
     type_table = Basic_types.empty_table;
     functions = [];
     consts = [];
+    maps = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body = Residual_sum { items; threshold; reject_message; cont = Accept };
   }
@@ -1190,10 +1416,38 @@ let residual_for_program ~(name : string) ~(var : string) ~from_i ~to_i
     type_table = Basic_types.empty_table;
     functions = [];
     consts = [];
+    maps = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       Residual_for
         { var; from_i; to_i; threshold; reject_message; cont = Accept };
+  }
+
+(** ABAS-2/ABAS-3 (W14): residual FOR EACH over a host map's value list.
+
+    A top-level [Residual_map_sum] node over a declared map [map_name]. The
+    map's integer value list is walked at UPLC runtime by the same on-chain
+    list walk as [Residual_sum] / [Residual_for] — observed via
+    [Eval_reference], not a host-folded boolean. The map is carried in the
+    program [maps] table.
+
+    [map_name] must resolve to a [map_decl] in [~map]'s entries. The value-list
+    length must be ≤ [Residual.max_n] (else [compile_program] emits an
+    [ABAS-RESIDUAL-BOUND] diagnostic with no artifacts). [~reject_message]
+    (optional) threads a custom message into the residual error term. *)
+let residual_map_sum_program ~(name : string) ~(map_name : string)
+    ~(map : map_decl) ~(threshold : int) ?(reject_message : string option) ()
+    : program =
+  {
+    name;
+    params = [ "ctx" ];
+    type_table = Basic_types.empty_table;
+    functions = [];
+    consts = [];
+    maps = [ map ];
+    purpose = Some Cabol_kernel.Script_context.Spending;
+    body =
+      Residual_map_sum { map_name; threshold; reject_message; cont = Accept };
   }
 
 (** ABAS-4: always-accept program stamped with a script purpose.
@@ -1209,6 +1463,7 @@ let purpose_accept ~(name : string)
     type_table = Basic_types.empty_table;
     functions = [];
     consts = [];
+    maps = [];
     purpose = Some purpose;
     body = Accept;
   }

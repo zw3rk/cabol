@@ -120,6 +120,8 @@ let body_kind (s : Basic_ir.stmt) : string =
   | For_each _ -> "for"
   | Residual_sum _ -> "residual-sum"
   | Residual_for _ -> "residual-for"
+  | Map_dim _ -> "map"
+  | Residual_map_sum _ -> "residual-map-sum"
 
 let purpose_kind (p : Cabol_kernel.Script_context.purpose option) : string =
   match p with

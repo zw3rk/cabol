@@ -1,4 +1,4 @@
-# AdaBasic AUDIT-FREEZE — W13 freeze-candidate (not goal-complete)
+# AdaBasic AUDIT-FREEZE — W14 freeze-candidate (not goal-complete)
 
 **Status:** freeze-**candidate** evidence pack. This is **not** a goal-complete /
 freeze audit — the residual items below remain open. Canonical lode audit lives
@@ -7,16 +7,16 @@ this file is the ACL-scoped mirror (`test/adabasic/`) that sits next to the
 OUnit corpus backing every bullet, so an FE worktree always has the evidence
 map at hand.
 
-**Freeze candidate (W13):** the residual path (list-walk sum, bounded FOR,
-SC-Data lovelace, **the C01 product residual**, and the **FOR EACH RESIDUAL**
-surface alias) plus the **W13 tooling/surface close** (`explain` + `format`
-CLI subcommands wired; `CONST` declarations; widened comparison surface
+**Freeze candidate (W14):** the residual path (list-walk sum, bounded FOR,
+SC-Data lovelace, **the C01 product residual**, **FOR EACH RESIDUAL** surface
+alias, and the **MAP surface** residual values walk) plus the **W13
+tooling/surface close** (`explain` + `format` CLI; `CONST`; widened comparisons
 `<`/`<=`/`<>`) is freeze-candidate for the teaching prototype once the
-controller harvests `make test-adabasic` green at HEAD (118 OUnit cases).
+controller harvests `make test-adabasic` green at HEAD (128 OUnit cases).
 Still **not** product freeze (no LSP/blueprint cost suite; the teaching invoke
 path only). Tag line for coordinator:
 
-`FREEZE-CANDIDATE: adabasic residual path W6–W13 (test-adabasic = 118; C01 product residual + pluc cost + FOR EACH RESIDUAL alias + explain/format CLI + CONST + widened comparisons; Tx.Outputs FOR EACH, full BASIC, ledger costs open).`
+`FREEZE-CANDIDATE: adabasic residual path W6–W14 (test-adabasic = 128; C01 product residual + pluc cost + FOR EACH RESIDUAL alias + MAP DIM/MAP_SUM/MAP_LOOKUP + explain/format CLI + CONST + widened comparisons; Tx.Outputs FOR EACH, full BASIC, ledger costs open).`
 
 **Version freeze string (ABAS-4/5):** the `adabasic version` CLI reports the
 frontend language version stamped into every `Backend_input`:
@@ -30,7 +30,7 @@ package version + language id of the emitted artifacts. It is a freeze
 **string**, not a freeze verdict: the version is still pre-1.0 (teaching
 prototype), consistent with the open gaps below.
 
-**Re-run everything here:** `make test-adabasic` (118 OUnit cases at HEAD).
+**Re-run everything here:** `make test-adabasic` (128 OUnit cases at HEAD).
 
 ---
 
@@ -215,6 +215,49 @@ Named tests (10 new OUnit cases, 108 → 118):
   `CONST Threshold = 6` + `IF x >= Threshold`; explain lists CONST.
 - `test_w13_const_negatives` — four malformed `CONST` forms each fail located.
 
+### W14 / ABAS-2 MAP surface + ABAS-3 residual map values walk
+
+Host STRING→INT map declaration + residual on-chain walk over the map's
+**value list** (reuses the W6/W7 list walk — not a new residual engine). Map is
+a host-side container (`program.maps` / `Map_dim`); `MAP_LOOKUP` resolves at
+fold time; `MAP_SUM` / `FOR EACH RESIDUAL v IN map` compile to
+`Residual_map_sum` → `Residual.make` over `map_values`.
+
+Surface (minimal, dossier-shaped):
+
+```text
+DIM m AS MAP OF STRING TO INT = { "a" = 1, "b" = 5 }
+REQUIRE MAP_SUM m >= 6
+REM or: FOR EACH RESIDUAL v IN m >= 6
+REQUIRE MAP_LOOKUP(m, "a") = 1
+```
+
+Named tests (10 new OUnit cases, 118 → 128):
+
+- `test_w14_map_parse` — `Map_dim` + `Residual_map_sum`; map lands in `p.maps`.
+- `test_w14_map_residual_accept_eval` — values `[1;5]` sum 6 ≥ 6 ⇒ unit + list
+  builtins in UPLC; `parse_and_eval` parity.
+- `test_w14_map_residual_reject_eval` — threshold 100 ⇒ Failure (genuine residual).
+- `test_w14_map_residual_bound_exceed` — 9 entries ⇒ `ABAS-RESIDUAL-BOUND`.
+- `test_w14_map_lookup_eval` — host `MAP_LOOKUP` accept + reject.
+- `test_w14_map_lookup_negatives` — missing map/key/op/bad RHS → located errors.
+- `test_w14_map_for_each_residual_alias` — `FOR EACH RESIDUAL v IN m >= N`
+  byte-identical UPLC to `REQUIRE MAP_SUM`.
+- `test_w14_map_pretty` — pretty + round-trip.
+- `test_w14_map_explain` — explain reports `RESIDUAL MAP accept`.
+- `test_w14_map_negatives` — malformed MAP_SUM / FOR EACH / DIM forms located.
+
+**ABAS WP honesty after W14:**
+
+| WP | Bar | Status after W14 |
+|----|-----|------------------|
+| ABAS-0 | keyword surface + formatter + located errors | **met** (teaching dialect; MAP + CONST + six ops + CLI format) |
+| ABAS-1 | type/explain path | **met** for teaching (explain covers MAP residual; enums/DIM coerce) |
+| ABAS-2 | vesting C01 UPLC + **maps** + BE-009 | **met** for teaching MAP surface + residual values walk; C01 vesting already on residual path. Not a Plutus `Map` builtin product surface. |
+| ABAS-3 | choices, functions, **bounded loops** | **partial → advanced**: residual FOR / FOR EACH / MAP values walk all bounded by `max_n`; **still no** real `Tx.Outputs` FOR EACH |
+| ABAS-4 | purpose / tooling CLI | **met** for teaching CLI (`eval`/`compile`/`check`/`parse`/`explain`/`format`/`cost`/`version`) |
+| ABAS-5 | audit freeze | **freeze-candidate** only (this file); not product freeze |
+
 ---
 
 ## Stable host message contracts (cross-referenced by tests)
@@ -223,8 +266,9 @@ Named tests (10 new OUnit cases, 108 → 118):
 - `ABAS-COERCE: DIM declared <T> but init is <K> — no implicit coercion` —
   type mismatch (`Basic_types.check_init`), surfaced from both IR and surface.
 - `ABAS-BOUND: FOR exceeds UP TO N (range length M)` — FOR range exceeds bound.
-- `ABAS-RESIDUAL-BOUND: …` — residual list/range exceeds `Residual.max_n` (8).
+- `ABAS-RESIDUAL-BOUND: …` — residual list/range/map-values exceeds `Residual.max_n` (8).
 - `ABAS-RESIDUAL: …` — residual reject (sum/lovelace/C01 product error term).
+- `ABAS-RESIDUAL-MAP: …` — residual map named but not declared (defensive lower guard).
 
 ---
 
@@ -233,17 +277,19 @@ Named tests (10 new OUnit cases, 108 → 118):
 This is **not** goal completion. Honest open items carried forward:
 
 1. **Tx.Outputs FOR EACH** — still a dossier residual. Every residual path
-   (`Residual_sum`, `Residual_for`, lovelace, **C01 product**) walks a
-   host-derived datum: a literal int list, an integer range, or a single SC
-   field (fee / redeemer). Real `FOR EACH` over a decoded on-chain
-   `TxInfo.outputs` list (output Value map → lovelace) is blocked until the
-   shared SC list decode is standard. The W11 C01 residual projects single
-   fields, not an outputs walk.
+   (`Residual_sum`, `Residual_for`, `Residual_map_sum`, lovelace, **C01 product**)
+   walks a host-derived datum: a literal int list, an integer range, a host
+   map's value list, or a single SC field (fee / redeemer). Real `FOR EACH`
+   over a decoded on-chain `TxInfo.outputs` list (output Value map → lovelace)
+   is blocked until the shared SC list decode is standard. The W11 C01 residual
+   projects single fields, not an outputs walk. W14 MAP is the same class of
+   residual stand-in (host values → list walk).
 
 2. **Full BASIC** — the AdaBasic surface is a teaching dialect (host-folded
-   `REQUIRE`/`IF`/`EVALUATE`/`FOR`, residual `REQUIRE SUM` / `FOR RESIDUAL`).
-   It is not a full COBOL/BASIC language (no file section, no working-storage,
-   no full arithmetic expressions beyond host-folded `Add`/`Gt`/`Ge`/`Eq`).
+   `REQUIRE`/`IF`/`EVALUATE`/`FOR`, residual `REQUIRE SUM` / `FOR RESIDUAL` /
+   `MAP_SUM`). It is not a full COBOL/BASIC language (no file section, no
+   working-storage, no full arithmetic expressions beyond host-folded
+   `Add`/`Gt`/`Ge`/`Eq`; no runtime `SET m(k) = v` mutation).
 
 3. **Ledger costs** — `pluc`-based cost measurement now exists as a W11
    **optional** slice (`adabasic cost FILE.abas` CLI + `Residual.pluc_cost_*`
