@@ -293,6 +293,81 @@ let test_m3_coerce_reject _ =
   assert_bool "coerce: diagnostic carries ABAS-COERCE"
     (contains ~affix:"ABAS-COERCE" joined)
 
+(** ABAS-1: surface typing reject for INT ← BOOL.
+
+    [DIM x AS INT = true] is NOT a parse failure: the parser builds the Dim
+    with a typed mismatch (INT declared, BOOL literal init) and the compile
+    path surfaces a stable [ABAS-COERCE] reject naming both sides. The message
+    mentions coercion/types — not a vague "parse failed". *)
+let test_surface_typing_reject_int_from_bool _ =
+  let src = "PROGRAM T\nDIM x AS INT = true\nACCEPT\n" in
+  (match Surface.parse_program src with
+  | Error e ->
+      assert_failure
+        (Printf.sprintf "INT←BOOL: parse should accept (typing reject at compile); got line %d: %s"
+           e.line e.message)
+  | Ok p ->
+      (* The mismatched Dim must fail to compile with ABAS-COERCE. *)
+      (match Basic_ir.to_cps p with
+      | Ok _ -> assert_failure "INT←BOOL: expected to_cps ABAS-COERCE Error"
+      | Error m ->
+          assert_bool "INT←BOOL: message names coercion"
+            (contains ~affix:"ABAS-COERCE" m);
+          assert_bool "INT←BOOL: message names declared INT"
+            (contains ~affix:"INT" m);
+          assert_bool "INT←BOOL: message names BOOL literal"
+            (contains ~affix:"BOOL" m));
+      let out = Surface.parse_and_compile src in
+      assert_bool "INT←BOOL: no artifacts on typing mismatch"
+        (Option.is_none out.artifacts);
+      assert_bool "INT←BOOL: at least one Error diagnostic"
+        (Diagnostic.has_error out.diagnostics);
+      let joined =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_bool "INT←BOOL: diagnostic carries ABAS-COERCE"
+        (contains ~affix:"ABAS-COERCE" joined))
+
+(** ABAS-1: surface typing reject for BOOL ← INT (mirror of the IR fixture). *)
+let test_surface_typing_reject_bool_from_int _ =
+  let src = "PROGRAM T\nDIM flag AS BOOL = 1\nACCEPT\n" in
+  (match Surface.parse_program src with
+  | Error e ->
+      assert_failure
+        (Printf.sprintf "BOOL←INT: parse should accept (typing reject at compile); got line %d: %s"
+           e.line e.message)
+  | Ok p ->
+      (match Basic_ir.to_cps p with
+      | Ok _ -> assert_failure "BOOL←INT: expected to_cps ABAS-COERCE Error"
+      | Error m ->
+          assert_bool "BOOL←INT: message names coercion"
+            (contains ~affix:"ABAS-COERCE" m);
+          assert_bool "BOOL←INT: message names declared BOOL"
+            (contains ~affix:"BOOL" m);
+          assert_bool "BOOL←INT: message names INT literal"
+            (contains ~affix:"INT" m));
+      let out = Surface.parse_and_compile src in
+      assert_bool "BOOL←INT: no artifacts on typing mismatch"
+        (Option.is_none out.artifacts);
+      assert_bool "BOOL←INT: at least one Error diagnostic"
+        (Diagnostic.has_error out.diagnostics);
+      let joined =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_bool "BOOL←INT: diagnostic carries ABAS-COERCE"
+        (contains ~affix:"ABAS-COERCE" joined))
+
+(** ABAS-1: surface typing reject is not a silent success through
+    [parse_and_eval] — the mismatched program compiles to no artifacts and
+    evaluates as Failure (not a parse failure). *)
+let test_surface_typing_reject_eval_failure _ =
+  let src = "PROGRAM T\nDIM flag AS BOOL = 1\nACCEPT\n" in
+  let ev = Surface.parse_and_eval src in
+  assert_bool
+    (Printf.sprintf "BOOL←INT parse_and_eval must be Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
 (** M3: explain emits lines for IF (true/false) and EVALUATE (matched/other). *)
 let test_m3_explain_control_flow _ =
   let if_true = Basic_ir.if_then_gate ~name:"M3-expl-if-true" ~x:5 in
@@ -1280,6 +1355,12 @@ let suite =
          "M3 EVALUATE Pending and Other reject" >:: test_m3_evaluate_rejects;
          "M3 C01 fixture compiles end-to-end" >:: test_m3_c01_compile;
          "M3 no-implicit-coercion rejects INT→BOOL" >:: test_m3_coerce_reject;
+         "ABAS-1: surface typing reject INT←BOOL (ABAS-COERCE)"
+         >:: test_surface_typing_reject_int_from_bool;
+         "ABAS-1: surface typing reject BOOL←INT (ABAS-COERCE)"
+         >:: test_surface_typing_reject_bool_from_int;
+         "ABAS-1: surface typing reject → parse_and_eval Failure"
+         >:: test_surface_typing_reject_eval_failure;
          "M3 explain lines for IF/EVALUATE" >:: test_m3_explain_control_flow;
          "surface PROGRAM+DIM+REQUIRE parse+compile"
          >:: test_surface_parse_require_ok;

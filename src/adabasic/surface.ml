@@ -87,7 +87,18 @@ let parse_call_expr (s : string) : (expr, string) result =
               Error "function call needs at least one argument"
             else Ok (Call (fname, args))
 
-(** Split "DIM x AS INT = 5" / "DIM s AS Status = Ok" / "DIM x AS INT = Add2(3,4)". *)
+(** Is [tok] a BOOL literal (any case)? *)
+let is_bool_literal (tok : string) : bool =
+  match String.lowercase_ascii tok with "true" | "false" -> true | _ -> false
+
+(** Split "DIM x AS INT = 5" / "DIM s AS Status = Ok" / "DIM x AS INT = Add2(3,4)".
+
+    Type mismatch between the declared [AS <ty>] and the init literal is NOT a
+    parse failure: the Dim is built with the literal as-is ([ty=TInt;
+    init=Lit_bool true], or [ty=TBool; init=Lit_int n]) and the mismatch is
+    surfaced as a stable [ABAS-COERCE] typing reject by [Basic_ir.to_cps] /
+    [Basic_types.check_init] at compile time. This gives a typed reject that
+    names both sides rather than a vague "parse failed". *)
 let parse_dim line =
   match tokens line with
   | "DIM" :: name :: "AS" :: "INT" :: "=" :: n :: [] -> (
@@ -96,6 +107,12 @@ let parse_dim line =
           Ok
             (fun body ->
               Dim { name; ty = TInt; init = Lit_int i; body })
+      | Error _ when is_bool_literal n ->
+          (* INT ← BOOL: build the mismatched Dim; ABAS-COERCE at to_cps. *)
+          let b = String.lowercase_ascii n = "true" in
+          Ok
+            (fun body ->
+              Dim { name; ty = TInt; init = Lit_bool b; body })
       | Error _ -> (
           (* Allow call init: DIM x AS INT = Add2(3, 4) may be split oddly.
              Fall back to reconstructing after "=". *)
@@ -112,19 +129,24 @@ let parse_dim line =
       match parse_call_expr rhs with
       | Ok init -> Ok (fun body -> Dim { name; ty = TInt; init; body })
       | Error m -> Error m)
-  | "DIM" :: name :: "AS" :: "BOOL" :: "=" :: b :: [] ->
-      let bv =
-        match String.lowercase_ascii b with
-        | "true" -> Ok true
-        | "false" -> Ok false
-        | _ -> Error "BOOL init must be true/false"
-      in
-      (match bv with
-      | Error m -> Error m
-      | Ok v ->
+  | "DIM" :: name :: "AS" :: "BOOL" :: "=" :: b :: [] -> (
+      match String.lowercase_ascii b with
+      | "true" ->
           Ok
             (fun body ->
-              Dim { name; ty = TBool; init = Lit_bool v; body }))
+              Dim { name; ty = TBool; init = Lit_bool true; body })
+      | "false" ->
+          Ok
+            (fun body ->
+              Dim { name; ty = TBool; init = Lit_bool false; body })
+      | _ -> (
+          (* BOOL ← INT: build the mismatched Dim; ABAS-COERCE at to_cps. *)
+          match parse_int b with
+          | Ok i ->
+              Ok
+                (fun body ->
+                  Dim { name; ty = TBool; init = Lit_int i; body })
+          | Error _ -> Error "BOOL init must be true/false"))
   | _ -> Error "expected: DIM name AS INT|BOOL|<Enum> = literal|Call(…)"
 
 (** Parse "TYPE Status IS ENUM Ok, Pending, Failed".
