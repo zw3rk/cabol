@@ -21,8 +21,8 @@ Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 |----|--------|----------|---------|
 | PASC-0 syntax/grammar | **partial→advanced** | **Menhir** (`lexer.mll`+`parser.mly`) primary + RD fallback; multi-line case/if; Pretty; error corpus ≥40; `menhir_of_string` parity tests | Full dossier Pascal (records, functions, full case exhaustiveness) |
 | PASC-1 types/schemas | **partial→advanced** | enum + **variant** + record; schema refs; `record_type_fingerprint` / `type_tags`; Menhir+RD; `c01_record_schema` / `c01_variant_action` | Constr match / field projection in CPS; ADR-038 lock file |
-| PASC-2 PasCore scalar control | **partial→advanced** | Host If/Seq/Require/Let + residual Eq/Lt/Le; multi-line if/case; **`Host_eval`** scalar interpreter | Full definite-assignment / functions |
-| PASC-3 C01+C06 + SC eval | **partial→advanced** | Live SC residual C01/C06 + variant-action example SC eval; Menhir path; **127 OK** | Full SC Data field decode (not flat inject) |
+| PASC-2 PasCore scalar control | **partial→advanced** | If/Seq/Require/Let; **`function` / `add` / `call`** pure expr functions (inline); residual `PAdd`; **`Host_eval`** | Definite-assignment; multi-stmt functions; Menhir function headers |
+| PASC-3 C01+C06 + SC eval | **partial→advanced** | Live SC residual C01/C06; variant/function examples; Menhir path; **130 OK** | Full SC Data field decode (not flat inject) |
 | PASC-4 bounded collections | **open** | — | |
 | PASC-5 purposes/artifacts | **partial** | purpose + redeemer + schema headers | Six purposes full surface |
 | PASC-6 audit preview | **open** | — | |
@@ -82,3 +82,4 @@ MVP bars, and real CABOL policy bodies (or explicit narrows) land.
 - 2026-08-06 (later): Family C01 reject fixture + Class A 8/8; `c01-agreement.sh` S-036 accept/reject evidence; pascard-mvp.log 121 OK.
 - 2026-08-06 (later): PASC-1 record types (`type Name record …`) + fingerprint API; test-pascard **124 OK**.
 - 2026-08-06 (later): PASC-1 variant types (`type Name variant …`) + c01_variant_action SC eval; test-pascard **127 OK**.
+- 2026-08-06 (later): PASC-2 pure `function`/`add`/`call` + residual PAdd; c01_function_threshold; test-pascard **130 OK**.

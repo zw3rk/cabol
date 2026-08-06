@@ -8,6 +8,10 @@ type expr =
   | Eq of expr * expr
   | Lt of expr * expr
   | Le of expr * expr
+  | Add of expr * expr
+  (** Integer add: host-fold when both [Int]; residual → CPS [PAdd]. *)
+  | Call of string * expr list
+  (** Pure function call; inlined at lower / host_eval from [fun_decl]s. *)
 
 type stmt =
   | Accept
@@ -47,6 +51,13 @@ type type_decl =
   | Variant of { name : string; tags : string list }
   | Record of { name : string; fields : (string * string) list }
 
+(** Pure expression function (PASC-2): [function name p… = <expr>]. *)
+type fun_decl = {
+  fun_name : string;
+  fun_params : string list;
+  fun_body : expr;
+}
+
 type program = {
   name : string;
   params : string list;
@@ -63,4 +74,6 @@ type program = {
   schema : schema_decl option;
   types : type_decl list;
       (** [type Name enum|variant|record …] (PASC-1). *)
+  functions : fun_decl list;
+      (** [function name p… = <expr>] pure functions (PASC-2). *)
 }

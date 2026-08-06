@@ -77,7 +77,7 @@ let is_reserved_ident (id : string) : bool =
   | "if-eq-accept" | "if-eq" | "if-lt" | "if-le" | "else" | "end-if" | "case"
   | "when" | "otherwise" | "end-case" | "lovelace-leq" | "require-value-leq"
   | "let" | "params" | "purpose" | "redeemer" | "program" | "schema" | "type"
-  | "enum" ->
+  | "enum" | "variant" | "record" | "function" | "call" | "add" ->
       true
   | _ -> false
 
@@ -99,6 +99,42 @@ let parse_eq_operand ~ctx ~line (tok : string) : (Ast.expr, string) result =
       | Error _ ->
           err ~line
             (Printf.sprintf "%s: expected integer or identifier, got %S" ctx tok))
+
+(** Parse a scalar expression (int | id | add a b | call f args…).
+    Annotate results as [expr] — [Int]/[Bool] also inhabit [redeemer_tag]. *)
+let parse_expr ~line (toks : string list) : (Ast.expr, string) result =
+  let atom (t : string) : (Ast.expr, string) result =
+    match int_of_string_opt t with
+    | Some n -> Ok (Ast.Int n : Ast.expr)
+    | None -> (
+        match parse_let_id ~line t with
+        | Ok name -> Ok (Ast.Var name : Ast.expr)
+        | Error m -> Error m)
+  in
+  match toks with
+  | [] -> err ~line "expected expression"
+  | [ t ] -> atom t
+  | "add" :: a :: b :: [] -> (
+      match (atom a, atom b) with
+      | Ok ea, Ok eb -> Ok (Ast.Add (ea, eb) : Ast.expr)
+      | Error m, _ | _, Error m -> Error m)
+  | "call" :: f :: args -> (
+      match parse_let_id ~line f with
+      | Error m -> Error m
+      | Ok fname ->
+          let rec go (acc : Ast.expr list) = function
+            | [] -> Ok (List.rev acc)
+            | t :: ts -> (
+                match atom t with
+                | Error m -> Error m
+                | Ok e -> go (e :: acc) ts)
+          in
+          (match go [] args with
+          | Error m -> Error m
+          | Ok es -> Ok (Ast.Call (fname, es) : Ast.expr)))
+  | _ ->
+      err ~line
+        "expected expression (int | id | add a b | call f args…)"
 
 (** Builtin nominal types allowed in schema field types (PASC-1). *)
 let builtin_type_names =
@@ -328,20 +364,20 @@ let rec parse_items_until ~(schema : Ast.schema_decl option)
             match lower_ascii kw with
             | "let" -> (
                 match args with
-                | [ id; eq; n ] when eq = "=" -> (
+                | id :: eq :: rhs when eq = "=" -> (
                     match
                       ( parse_let_id ~line:nl.line id,
-                        parse_int ~ctx:"let" ~line:nl.line n )
+                        parse_expr ~line:nl.line rhs )
                     with
                     | Error m, _ | _, Error m -> Error m
-                    | Ok name, Ok v -> (
+                    | Ok name, Ok e -> (
                         match parse_items_until ~schema ~stop rest with
                         | Error m -> Error m
                         | Ok (items, more) ->
-                            Ok (Bind (name, Ast.Int v) :: items, more)))
+                            Ok (Bind (name, e) :: items, more)))
                 | _ ->
                     err ~line:nl.line
-                      "let expects 'let <id> = <int>' (spaces around =)")
+                      "let expects 'let <id> = <expr>' (spaces around =)")
             | "case" -> (
                 match parse_case_block ~schema nl rest with
                 | Error m -> Error m
@@ -533,7 +569,8 @@ and parse_if_block ~(schema : Ast.schema_decl option) ~kw (open_nl : nline)
 
 let is_header_keyword (kw : string) : bool =
   match lower_ascii kw with
-  | "params" | "purpose" | "redeemer" | "schema" | "type" -> true
+  | "params" | "purpose" | "redeemer" | "schema" | "type" | "function" ->
+      true
   | _ -> false
 
 (** Parse [field:Type] tokens into (name, typ) pairs. *)
@@ -584,28 +621,62 @@ let parse_headers (lines : nline list) :
       * Ast.redeemer_tag option
       * Ast.schema_decl option
       * Ast.type_decl list
+      * Ast.fun_decl list
       * nline list,
       string )
     result =
-  let rec loop ~params ~purpose ~redeemer ~schema ~types ~params_seen
-      ~purpose_seen ~redeemer_seen ~schema_seen rest =
+  let rec loop ~params ~purpose ~redeemer ~schema ~types ~functions
+      ~params_seen ~purpose_seen ~redeemer_seen ~schema_seen rest =
     match rest with
-    | [] -> Ok (params, purpose, redeemer, schema, List.rev types, [])
+    | [] ->
+        Ok
+          ( params,
+            purpose,
+            redeemer,
+            schema,
+            List.rev types,
+            List.rev functions,
+            [] )
     | nl :: more -> (
         match tokens nl.text with
         | [] ->
-            loop ~params ~purpose ~redeemer ~schema ~types ~params_seen
-              ~purpose_seen ~redeemer_seen ~schema_seen more
+            loop ~params ~purpose ~redeemer ~schema ~types ~functions
+              ~params_seen ~purpose_seen ~redeemer_seen ~schema_seen more
         | kw :: args when is_header_keyword kw -> (
             match lower_ascii kw with
             | "params" ->
                 if params_seen then err ~line:nl.line "duplicate params line"
                 else
                   let params = if args = [] then [ "ctx" ] else args in
-                  loop ~params ~purpose ~redeemer ~schema ~types
+                  loop ~params ~purpose ~redeemer ~schema ~types ~functions
                     ~params_seen:true ~purpose_seen ~redeemer_seen
                     ~schema_seen more
+            | "function" -> (
+                (* function name p1 p2 = <expr> *)
+                let rec split_eq acc = function
+                  | [] -> Error "function expects '=' before body expression"
+                  | "=" :: rhs -> Ok (List.rev acc, rhs)
+                  | x :: xs -> split_eq (x :: acc) xs
+                in
+                match split_eq [] args with
+                | Error m -> err ~line:nl.line m
+                | Ok ([], _) -> err ~line:nl.line "function needs a name"
+                | Ok (name :: fparams, rhs) -> (
+                    match parse_expr ~line:nl.line rhs with
+                    | Error m -> Error m
+                    | Ok body ->
+                        let fd =
+                          {
+                            Ast.fun_name = name;
+                            fun_params = fparams;
+                            fun_body = body;
+                          }
+                        in
+                        loop ~params ~purpose ~redeemer ~schema ~types
+                          ~functions:(fd :: functions) ~params_seen
+                          ~purpose_seen ~redeemer_seen ~schema_seen more))
             | "type" -> (
+
                 (* type Name enum|variant Tag…  |  type Name record f:T … *)
                 let type_named n =
                   List.exists
@@ -624,7 +695,7 @@ let parse_headers (lines : nline list) :
                         (Printf.sprintf "duplicate type %S" name)
                     else
                       let td = Ast.Enum { name; tags } in
-                      loop ~params ~purpose ~redeemer ~schema
+                      loop ~params ~purpose ~redeemer ~schema ~functions
                         ~types:(td :: types) ~params_seen ~purpose_seen
                         ~redeemer_seen ~schema_seen more
                 | name :: kind :: tags
@@ -634,7 +705,7 @@ let parse_headers (lines : nline list) :
                         (Printf.sprintf "duplicate type %S" name)
                     else
                       let td = Ast.Variant { name; tags } in
-                      loop ~params ~purpose ~redeemer ~schema
+                      loop ~params ~purpose ~redeemer ~schema ~functions
                         ~types:(td :: types) ~params_seen ~purpose_seen
                         ~redeemer_seen ~schema_seen more
                 | name :: kind :: field_toks
@@ -647,7 +718,7 @@ let parse_headers (lines : nline list) :
                       | Error m -> Error m
                       | Ok fields ->
                           let td = Ast.Record { name; fields } in
-                          loop ~params ~purpose ~redeemer ~schema
+                          loop ~params ~purpose ~redeemer ~schema ~functions
                             ~types:(td :: types) ~params_seen ~purpose_seen
                             ~redeemer_seen ~schema_seen more)
                 | _ ->
@@ -682,7 +753,7 @@ let parse_headers (lines : nline list) :
                                         fields = fl;
                                       }
                                   in
-                                  loop ~params ~purpose ~redeemer ~schema
+                                  loop ~params ~purpose ~redeemer ~schema ~functions
                                     ~types ~params_seen ~purpose_seen
                                     ~redeemer_seen ~schema_seen:true more)))
                   | _ ->
@@ -696,7 +767,7 @@ let parse_headers (lines : nline list) :
                       match parse_purpose_token ~line:nl.line tok with
                       | Error m -> Error m
                       | Ok p ->
-                          loop ~params ~purpose:(Some p) ~redeemer ~schema
+                          loop ~params ~purpose:(Some p) ~redeemer ~schema ~functions
                             ~types ~params_seen ~purpose_seen:true
                             ~redeemer_seen ~schema_seen more)
                   | _ ->
@@ -712,7 +783,7 @@ let parse_headers (lines : nline list) :
                       match parse_redeemer_token ~line:nl.line tok with
                       | Error m -> Error m
                       | Ok tag ->
-                          loop ~params ~purpose ~redeemer:(Some tag) ~schema
+                          loop ~params ~purpose ~redeemer:(Some tag) ~schema ~functions
                             ~types ~params_seen ~purpose_seen
                             ~redeemer_seen:true ~schema_seen more)
                   | _ ->
@@ -721,10 +792,10 @@ let parse_headers (lines : nline list) :
                          unit|true|false|<int>|opaque)")
             | _ -> err ~line:nl.line "internal header keyword mismatch")
         | _ ->
-            Ok (params, purpose, redeemer, schema, List.rev types, rest))
+            Ok (params, purpose, redeemer, schema, List.rev types, List.rev functions, rest))
   in
   loop ~params:[ "ctx" ] ~purpose:None ~redeemer:None ~schema:None ~types:[]
-    ~params_seen:false ~purpose_seen:false ~redeemer_seen:false
+    ~functions:[] ~params_seen:false ~purpose_seen:false ~redeemer_seen:false
     ~schema_seen:false lines
 
 let of_string (src : string) : (Ast.program, string) result =
@@ -740,7 +811,8 @@ let of_string (src : string) : (Ast.program, string) result =
           else (
             match parse_headers rest with
             | Error m -> Error m
-            | Ok (params, purpose, redeemer, schema, types, body_lines) -> (
+            | Ok (params, purpose, redeemer, schema, types, functions, body_lines)
+              -> (
                 match
                   parse_items_until ~schema ~stop:(fun _ -> false) body_lines
                 with
@@ -765,6 +837,7 @@ let of_string (src : string) : (Ast.program, string) result =
                                 redeemer;
                                 schema;
                                 types;
+                                functions;
                               }))))
       | _ ->
           err ~line:first.line

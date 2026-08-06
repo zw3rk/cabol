@@ -22,6 +22,8 @@ module Ast : sig
     | Eq of expr * expr
     | Lt of expr * expr
     | Le of expr * expr
+    | Add of expr * expr
+    | Call of string * expr list
 
   type stmt =
     | Accept
@@ -56,6 +58,12 @@ module Ast : sig
     | Variant of { name : string; tags : string list }
     | Record of { name : string; fields : (string * string) list }
 
+  type fun_decl = {
+    fun_name : string;
+    fun_params : string list;
+    fun_body : expr;
+  }
+
   type program = {
     name : string;
     params : string list;
@@ -65,6 +73,7 @@ module Ast : sig
     redeemer : redeemer_tag option;
     schema : schema_decl option;
     types : type_decl list;
+    functions : fun_decl list;
   }
 end
 

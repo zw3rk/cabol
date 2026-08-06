@@ -212,6 +212,7 @@ let test_lower_seq_if_left_errors _ =
       redeemer = None;
       schema = None;
     types = [];
+    functions = [];
     }
   in
   match Pascard.Lower.to_cps prog with
@@ -387,6 +388,7 @@ let test_lower_eq_unit_errors _ =
       redeemer = None;
       schema = None;
     types = [];
+    functions = [];
     }
   in
   match Pascard.Lower.to_cps prog with
@@ -469,6 +471,7 @@ let test_lower_unbound_var_errors _ =
       redeemer = None;
       schema = None;
     types = [];
+    functions = [];
     }
   in
   match Pascard.Lower.to_cps prog with
@@ -490,6 +493,7 @@ let test_lower_eq_var_int_residual_peq _ =
       redeemer = None;
       schema = None;
     types = [];
+    functions = [];
     }
   in
   match Pascard.Lower.to_cps prog with
@@ -1532,6 +1536,46 @@ let test_menhir_parity_with_rd _ =
       | _, Error e -> assert_failure ("unified fail: " ^ e))
     samples
 
+(** PASC-2: pure function + add + call (host + compile). *)
+let test_function_add_call _ =
+  let src =
+    "program F\nparams ctx\nfunction double x = add x x\nlet y = call double \
+     3\nrequire-eq y 6\naccept\n"
+  in
+  match Pascard.Parse.of_string src with
+  | Error m -> assert_failure m
+  | Ok p ->
+      assert_equal 1 (List.length p.functions);
+      assert_bool "host accept"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+      assert_artifacts_ok ~label:"function compile"
+        (Pascard.compile_program p)
+
+let test_function_arity_error _ =
+  let src =
+    "program F\nparams ctx\nfunction id x = x\nlet y = call id 1 2\naccept\n"
+  in
+  match Pascard.Parse.of_string src with
+  | Error _ -> () (* may fail at parse or later *)
+  | Ok p -> (
+      match Pascard.Lower.to_cps p with
+      | Ok _ -> assert_failure "expected arity error"
+      | Error msg ->
+          assert_bool "mentions function/args"
+            (contains_substr msg "function" || contains_substr msg "args"
+            || contains_substr msg "arity" || contains_substr msg "expects"))
+
+let test_surface_function_threshold_file _ =
+  let path = Filename.concat examples_dir "c01_function_threshold.pascard" in
+  match Pascard.Parse.of_file path with
+  | Error m -> assert_failure m
+  | Ok p ->
+      assert_bool "has functions" (List.length p.functions >= 2);
+      assert_bool "host ok"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+      assert_artifacts_ok ~label:"function threshold"
+        (Pascard.compile_program p)
+
 (** PASC-2: host interpreter scalar Let/If/Require (no UPLC). *)
 let test_host_eval_scalar _ =
   let src =
@@ -1615,7 +1659,8 @@ let test_parse_error_corpus _ =
       "program P\nparams ctx\nlet 9 = 1\naccept\n";
       "program P\nparams ctx\nlet x 1\naccept\n";
       "program P\nparams ctx\nlet x =\naccept\n";
-      "program P\nparams ctx\nlet x = notint\naccept\n";
+      "program P\nparams ctx\nlet x = add 1\naccept\n";
+      "program P\nparams ctx\nlet x = call\naccept\n";
     ]
   in
   assert_bool "corpus size ≥ 30" (List.length cases >= 30);
@@ -2076,6 +2121,10 @@ let suite =
          >:: test_c01_fixture_bound_vars_accept_reject;
          "PASC-3: C01 live case SC accept/reject" >:: test_c01_live_case_sc;
          "PASC-3: C06 live mint SC" >:: test_c06_live_sc;
+         "PASC-2: function add/call host+compile" >:: test_function_add_call;
+         "PASC-2: function arity error" >:: test_function_arity_error;
+         "PASC-2: surface c01_function_threshold file"
+         >:: test_surface_function_threshold_file;
          "PASC-0: Menhir primary accept+compile" >:: test_menhir_primary_accept;
          "PASC-0: Menhir case+schema" >:: test_menhir_case_and_schema;
          "PASC-0: Menhir parity samples" >:: test_menhir_parity_with_rd;

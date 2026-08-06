@@ -28,22 +28,33 @@ let fresh (prefix : string) : string =
   incr name_counter;
   Printf.sprintf "%s_%d" prefix !name_counter
 
-(** Recursively host-fold comparisons when both sides are constant
-    [Int]/[Bool]. Residual [Eq] of [Var]/[Int] (with at least one
-    [Var]) is kept for CPS [PEq]. Other non-constant comparisons
-    (incl. residual [Lt]/[Le] with [Var]) are errors. [Var] itself is
-    left residual for [lower_expr]. *)
-let rec fold_expr (e : Ast.expr) : (Ast.expr, string) result =
+(** Substitute [Var] names in [e] using [subst] (for function inlining). *)
+let rec subst_expr (subst : (string * Ast.expr) list) (e : Ast.expr) : Ast.expr =
+  match e with
+  | Ast.Unit | Ast.Bool _ | Ast.Int _ -> e
+  | Ast.Var x -> (
+      match List.assoc_opt x subst with Some e' -> e' | None -> Ast.Var x)
+  | Ast.Eq (a, b) -> Ast.Eq (subst_expr subst a, subst_expr subst b)
+  | Ast.Lt (a, b) -> Ast.Lt (subst_expr subst a, subst_expr subst b)
+  | Ast.Le (a, b) -> Ast.Le (subst_expr subst a, subst_expr subst b)
+  | Ast.Add (a, b) -> Ast.Add (subst_expr subst a, subst_expr subst b)
+  | Ast.Call (f, args) ->
+      Ast.Call (f, List.map (subst_expr subst) args)
+
+(** Recursively host-fold comparisons / add when both sides constant.
+    Residual [Eq]/[Lt]/[Le]/[Add] of [Var]/[Int] kept for CPS prims.
+    [Call] is inlined from [funs] then folded. *)
+let rec fold_expr ~(funs : Ast.fun_decl list) (e : Ast.expr) :
+    (Ast.expr, string) result =
   match e with
   | Ast.Unit | Ast.Bool _ | Ast.Int _ | Ast.Var _ -> Ok e
   | Ast.Eq (a, b) -> (
-      match (fold_expr a, fold_expr b) with
+      match (fold_expr ~funs a, fold_expr ~funs b) with
       | Error msg, _ | _, Error msg -> Error msg
       | Ok (Ast.Int x), Ok (Ast.Int y) -> Ok (Ast.Bool (x = y))
       | Ok (Ast.Bool x), Ok (Ast.Bool y) -> Ok (Ast.Bool (x = y))
       | Ok ((Ast.Int _ | Ast.Var _) as a'),
         Ok ((Ast.Int _ | Ast.Var _) as b') ->
-          (* Residual path: both Int caught above, so ≥1 Var. *)
           Ok (Ast.Eq (a', b'))
       | Ok _, Ok _ ->
           Error
@@ -51,7 +62,7 @@ let rec fold_expr (e : Ast.expr) : (Ast.expr, string) result =
              Var/Int residual (CPS PEq); mixed Bool/Unit/opaque not \
              foldable")
   | Ast.Lt (a, b) -> (
-      match (fold_expr a, fold_expr b) with
+      match (fold_expr ~funs a, fold_expr ~funs b) with
       | Error msg, _ | _, Error msg -> Error msg
       | Ok (Ast.Int x), Ok (Ast.Int y) -> Ok (Ast.Bool (x < y))
       | Ok ((Ast.Int _ | Ast.Var _) as a'),
@@ -62,7 +73,7 @@ let rec fold_expr (e : Ast.expr) : (Ast.expr, string) result =
             "PasCard lower: Lt requires Int constants (host-fold) or \
              Var/Int residual (CPS PLt)")
   | Ast.Le (a, b) -> (
-      match (fold_expr a, fold_expr b) with
+      match (fold_expr ~funs a, fold_expr ~funs b) with
       | Error msg, _ | _, Error msg -> Error msg
       | Ok (Ast.Int x), Ok (Ast.Int y) -> Ok (Ast.Bool (x <= y))
       | Ok ((Ast.Int _ | Ast.Var _) as a'),
@@ -72,6 +83,35 @@ let rec fold_expr (e : Ast.expr) : (Ast.expr, string) result =
           Error
             "PasCard lower: Le requires Int constants (host-fold) or \
              Var/Int residual (CPS PLte)")
+  | Ast.Add (a, b) -> (
+      match (fold_expr ~funs a, fold_expr ~funs b) with
+      | Error msg, _ | _, Error msg -> Error msg
+      | Ok (Ast.Int x), Ok (Ast.Int y) -> Ok (Ast.Int (x + y))
+      | Ok ((Ast.Int _ | Ast.Var _) as a'),
+        Ok ((Ast.Int _ | Ast.Var _) as b') ->
+          Ok (Ast.Add (a', b'))
+      | Ok _, Ok _ ->
+          Error
+            "PasCard lower: Add requires Int constants (host-fold) or \
+             Var/Int residual (CPS PAdd)")
+  | Ast.Call (name, args) -> (
+      match
+        List.find_opt
+          (fun (f : Ast.fun_decl) -> String.equal f.fun_name name)
+          funs
+      with
+      | None ->
+          Error
+            (Printf.sprintf "PasCard lower: unknown function %S" name)
+      | Some f ->
+          if List.length args <> List.length f.fun_params then
+            Error
+              (Printf.sprintf
+                 "PasCard lower: function %S expects %d args, got %d" name
+                 (List.length f.fun_params) (List.length args))
+          else
+            let subst = List.combine f.fun_params args in
+            fold_expr ~funs (subst_expr subst f.fun_body))
 
 (** Lower atomic [Int]/[Var] for residual prim operands (already folded). *)
 let lower_atomic (env : string list) (sp : Cps_builder.span) (e : Ast.expr) :
@@ -111,9 +151,12 @@ let lower_residual_lt env sp a b =
 let lower_residual_le env sp a b =
   lower_residual_bin env sp ~op:Cps_ast.PLte ~tag:"le" a b
 
-let lower_expr (env : string list) (sp : Cps_builder.span) (e : Ast.expr) :
-    (Cps_ast.term, string) result =
-  match fold_expr e with
+let lower_residual_add env sp a b =
+  lower_residual_bin env sp ~op:Cps_ast.PAdd ~tag:"add" a b
+
+let lower_expr ~(funs : Ast.fun_decl list) (env : string list)
+    (sp : Cps_builder.span) (e : Ast.expr) : (Cps_ast.term, string) result =
+  match fold_expr ~funs e with
   | Error msg -> Error msg
   | Ok Ast.Unit -> Ok (Cps_builder.unit sp)
   | Ok (Ast.Bool b) -> Ok (Cps_builder.bool sp b)
@@ -126,13 +169,16 @@ let lower_expr (env : string list) (sp : Cps_builder.span) (e : Ast.expr) :
   | Ok (Ast.Eq (a, b)) -> lower_residual_eq env sp a b
   | Ok (Ast.Lt (a, b)) -> lower_residual_lt env sp a b
   | Ok (Ast.Le (a, b)) -> lower_residual_le env sp a b
+  | Ok (Ast.Add (a, b)) -> lower_residual_add env sp a b
+  | Ok (Ast.Call _) ->
+      Error "PasCard lower: Call should have been inlined (internal)"
 
 (** Rewrite [Require] so success continues as [success], failure rejects.
     Folds constant [Eq]/[Lt]/[Le] to Bool; residual comparisons become
     [If (…, success, Reject msg)] for CPS [PEq]/[PLt]/[PLte]. *)
-let desugar_require (e : Ast.expr) (msg : string) (success : Ast.stmt) :
-    (Ast.stmt, string) result =
-  match fold_expr e with
+let desugar_require ~(funs : Ast.fun_decl list) (e : Ast.expr) (msg : string)
+    (success : Ast.stmt) : (Ast.stmt, string) result =
+  match fold_expr ~funs e with
   | Error m -> Error m
   | Ok Ast.Unit -> Ok (Ast.Reject "require unit")
   | Ok (Ast.Bool b) -> Ok (Ast.If (Ast.Bool b, success, Ast.Reject msg))
@@ -145,6 +191,9 @@ let desugar_require (e : Ast.expr) (msg : string) (success : Ast.stmt) :
   | Ok (Ast.Eq _ as eq) -> Ok (Ast.If (eq, success, Ast.Reject msg))
   | Ok (Ast.Lt _ as lt) -> Ok (Ast.If (lt, success, Ast.Reject msg))
   | Ok (Ast.Le _ as le) -> Ok (Ast.If (le, success, Ast.Reject msg))
+  | Ok (Ast.Add _ | Ast.Call _) ->
+      Error
+        "PasCard lower: Require condition did not fold to Bool/Int (Add/Call)"
 
 (** Host-evaluate lovelace leq; success continues as [success]. *)
 let desugar_lovelace_leq ~(need : int) ~(have : int) ~(message : string)
@@ -188,47 +237,47 @@ let desugar_value_leq ~(need_lovelace : int) ~(have_lovelace : int)
   in
   if Value.leq need_v have_v then success else Ast.Reject message
 
-let rec lower_stmt (env : string list) (sp : Cps_builder.span) (s : Ast.stmt)
-    : (Cps_ast.term, string) result =
+let rec lower_stmt ~(funs : Ast.fun_decl list) (env : string list)
+    (sp : Cps_builder.span) (s : Ast.stmt) : (Cps_ast.term, string) result =
   match s with
   | Ast.Accept -> Ok (Cps_builder.halt sp (Cps_builder.unit sp))
   | Ast.Reject msg -> Ok (Cps_builder.error sp msg)
   | Ast.If (cond, then_s, else_s) -> (
       match
-        ( lower_expr env sp cond,
-          lower_stmt env sp then_s,
-          lower_stmt env sp else_s )
+        ( lower_expr ~funs env sp cond,
+          lower_stmt ~funs env sp then_s,
+          lower_stmt ~funs env sp else_s )
       with
       | Ok c, Ok t, Ok e -> Ok (Cps_builder.if_ sp c t e)
       | Error msg, _, _ | _, Error msg, _ | _, _, Error msg -> Error msg)
   | Ast.Let (x, e, body) -> (
-      match lower_expr env sp e with
+      match lower_expr ~funs env sp e with
       | Error msg -> Error msg
       | Ok e_term -> (
-          match lower_stmt (x :: env) sp body with
+          match lower_stmt ~funs (x :: env) sp body with
           | Error msg -> Error msg
           | Ok body_term -> Ok (Cps_builder.let_ sp x e_term body_term)))
   | Ast.Require (e, msg) -> (
-      (* Standalone: success → Accept *)
-      match desugar_require e msg Ast.Accept with
+      match desugar_require ~funs e msg Ast.Accept with
       | Error m -> Error m
-      | Ok s' -> lower_stmt env sp s')
+      | Ok s' -> lower_stmt ~funs env sp s')
   | Ast.RequireLovelaceLeq { need; have; message } ->
-      lower_stmt env sp
+      lower_stmt ~funs env sp
         (desugar_lovelace_leq ~need ~have ~message Ast.Accept)
   | Ast.RequireValueLeq
       { need_lovelace; have_lovelace; need_assets; have_assets; message } ->
-      lower_stmt env sp
+      lower_stmt ~funs env sp
         (desugar_value_leq ~need_lovelace ~have_lovelace ~need_assets
            ~have_assets ~message Ast.Accept)
   | Ast.Seq (a, b) -> (
       match a with
       | Ast.Require (e, msg) -> (
-          match desugar_require e msg b with
+          match desugar_require ~funs e msg b with
           | Error m -> Error m
-          | Ok s' -> lower_stmt env sp s')
+          | Ok s' -> lower_stmt ~funs env sp s')
       | Ast.RequireLovelaceLeq { need; have; message } ->
-          lower_stmt env sp (desugar_lovelace_leq ~need ~have ~message b)
+          lower_stmt ~funs env sp
+            (desugar_lovelace_leq ~need ~have ~message b)
       | Ast.RequireValueLeq
           {
             need_lovelace;
@@ -237,11 +286,11 @@ let rec lower_stmt (env : string list) (sp : Cps_builder.span) (s : Ast.stmt)
             have_assets;
             message;
           } ->
-          lower_stmt env sp
+          lower_stmt ~funs env sp
             (desugar_value_leq ~need_lovelace ~have_lovelace ~need_assets
                ~have_assets ~message b)
-      | Ast.Accept -> lower_stmt env sp Ast.Accept (* ignore b *)
-      | Ast.Reject m -> lower_stmt env sp (Ast.Reject m)
+      | Ast.Accept -> lower_stmt ~funs env sp Ast.Accept
+      | Ast.Reject m -> lower_stmt ~funs env sp (Ast.Reject m)
       | Ast.If _ | Ast.Seq _ | Ast.Let _ ->
           Error
             "PasCard lower: Seq left must be Require*|Accept|Reject for now")
@@ -291,7 +340,7 @@ let to_cps (p : Ast.program) : (Cps_ast.program, string) result =
       else p.body
     in
     let body_stmt = inject_host_metadata p body_stmt in
-    match lower_stmt p.params sp body_stmt with
+    match lower_stmt ~funs:p.functions p.params sp body_stmt with
     | Error msg -> Error msg
     | Ok body ->
         Ok (Cps_builder.program ~name:p.name ~params:p.params ~body ())

@@ -25,6 +25,10 @@ type expr =
   (** Host-fold constant [Int]; residual [Var]/[Int] → CPS [PLt]. *)
   | Le of expr * expr
   (** Host-fold constant [Int]; residual [Var]/[Int] → CPS [PLte]. *)
+  | Add of expr * expr
+  (** Integer add; host-fold [Int]; residual → CPS [PAdd]. *)
+  | Call of string * expr list
+  (** Pure function application; inlined from [fun_decl]s. *)
 
 type stmt =
   | Accept
@@ -80,6 +84,12 @@ type type_decl =
   | Variant of { name : string; tags : string list }
   | Record of { name : string; fields : (string * string) list }
 
+type fun_decl = {
+  fun_name : string;
+  fun_params : string list;
+  fun_body : expr;
+}
+
 type program = {
   name : string;
   params : string list;
@@ -99,5 +109,7 @@ type program = {
   schema : schema_decl option;
       (** Optional [schema Name Ver field:Type …] header (PASC-1). *)
   types : type_decl list;
-      (** [type Name enum Tag…] headers (PASC-1 nominal types). *)
+      (** [type Name enum|variant|record …] (PASC-1). *)
+  functions : fun_decl list;
+      (** [function name p… = <expr>] pure functions (PASC-2). *)
 }

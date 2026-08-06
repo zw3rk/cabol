@@ -140,6 +140,7 @@ program:
         redeemer;
         schema;
         types;
+        functions = [];
       }
     }
   ;

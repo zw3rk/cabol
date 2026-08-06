@@ -14,6 +14,9 @@ let rec pp_expr (e : expr) : string =
   | Eq (a, b) -> pp_expr a ^ " = " ^ pp_expr b
   | Lt (a, b) -> pp_expr a ^ " < " ^ pp_expr b
   | Le (a, b) -> pp_expr a ^ " <= " ^ pp_expr b
+  | Add (a, b) -> "add " ^ pp_expr a ^ " " ^ pp_expr b
+  | Call (f, args) ->
+      "call " ^ f ^ " " ^ String.concat " " (List.map pp_expr args)
 
 let rec pp_stmt (s : stmt) : string =
   match s with
@@ -76,8 +79,17 @@ let pp_types (ts : type_decl list) : string =
              Printf.sprintf "type %s record %s\n" name fs)
        ts)
 
+let pp_functions (fs : fun_decl list) : string =
+  String.concat ""
+    (List.map
+       (fun (f : fun_decl) ->
+         Printf.sprintf "function %s %s = %s\n" f.fun_name
+           (String.concat " " f.fun_params)
+           (pp_expr f.fun_body))
+       fs)
+
 let of_program (p : program) : string =
   let params = String.concat " " p.params in
-  Printf.sprintf "program %s\nparams %s\n%s%s%s%s%s\n" p.name params
+  Printf.sprintf "program %s\nparams %s\n%s%s%s%s%s%s\n" p.name params
     (pp_purpose p.purpose) (pp_redeemer p.redeemer) (pp_types p.types)
-    (pp_schema p.schema) (pp_stmt p.body)
+    (pp_functions p.functions) (pp_schema p.schema) (pp_stmt p.body)
