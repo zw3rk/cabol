@@ -2205,6 +2205,114 @@ let test_w10_host_fold_for_not_residual _ =
             "w10 host-fold: expected top-level For_each (not Residual_for)"))
 
 (* ========================================================================== *)
+(* W12 / ABAS-3 — FOR EACH RESIDUAL surface alias + bounded-loops evidence     *)
+(* ========================================================================== *)
+
+(** W12: the [FOR EACH RESIDUAL i = lo TO hi >= N] surface form is an alias
+    for [FOR RESIDUAL …] — it parses to the same [Residual_for] node, reaches
+    the on-chain list walk, and accepts/rejects identically. This closes the
+    ABAS-3 "FOR EACH surface alias residual" item. *)
+let test_w12_for_each_residual_alias _ =
+  let accept_src =
+    String.concat "\n"
+      ["PROGRAM ForEachRes"; "FOR EACH RESIDUAL i = 1 TO 3 >= 6"; "ACCEPT"; ""]
+  in
+  (match Surface.parse_program accept_src with
+  | Error e ->
+      assert_failure
+        (Printf.sprintf "w12 alias accept parse: line %d: %s" e.line e.message)
+  | Ok p ->
+      (match p.Basic_ir.body with
+      | Basic_ir.Residual_for
+          { from_i = 1; to_i = 3; threshold = 6; _ } -> ()
+      | _ ->
+          assert_failure
+            "w12 alias: expected top-level Residual_for {1..3; >=6}");
+      let out = Basic_ir.compile_program p in
+      (match out.artifacts with
+      | None ->
+          let diags =
+            String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+          in
+          assert_failure ("w12 alias accept compile: " ^ diags)
+      | Some arts ->
+          assert_bool "w12 alias uplc non-empty"
+            (String.length arts.uplc_text > 0);
+          List.iter
+            (fun b ->
+              assert_bool
+                (Printf.sprintf "w12 alias uplc mentions %s" b)
+                (contains ~affix:b arts.uplc_text))
+            ["headList"; "mkCons"; "iData"; "unIData"; "addInteger";
+             "lessThanEqualsInteger"]);
+      assert_bool "w12 alias accept no Error"
+        (not (Diagnostic.has_error out.diagnostics));
+      let ev = Basic_ir.evaluate_program p in
+      assert_bool
+        (Printf.sprintf "w12 alias accept unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev);
+      (* Same UPLC text as the canonical FOR RESIDUAL form — the alias is
+         purely syntactic, so the emitted UPLC must be byte-identical. *)
+      (match Surface.parse_program w10_residual_for_accept_src with
+      | Error e ->
+          assert_failure
+            (Printf.sprintf "w12 canonical parse: line %d: %s" e.line e.message)
+      | Ok pc ->
+          let oc = Basic_ir.compile_program pc in
+          (match (oc.artifacts, out.artifacts) with
+          | Some ac, Some a ->
+              assert_equal ~printer:(fun s -> s) ac.uplc_text a.uplc_text
+          | _ -> assert_failure "w12: expected artifacts on both forms")));
+  (* Reject parity: threshold 100 ⇒ Failure, identical to the canonical form. *)
+  let reject_src =
+    String.concat "\n"
+      ["PROGRAM ForEachResBad"; "FOR EACH RESIDUAL i = 1 TO 3 >= 100"; "ACCEPT"; ""]
+  in
+  let ev_reject = Surface.parse_and_eval reject_src in
+  assert_bool
+    (Printf.sprintf "w12 alias reject Failure; got %s"
+       (Eval_reference.string_of_outcome ev_reject))
+    (Eval_reference.is_failure ev_reject)
+
+(** W12: malformed [FOR EACH RESIDUAL …] inputs each fail with a non-empty
+    located message (mirrors the W10 FOR RESIDUAL negative suite). *)
+let test_w12_for_each_residual_negatives _ =
+  let cases =
+    [
+      (* missing threshold *)
+      ("PROGRAM P\nFOR EACH RESIDUAL i = 1 TO 3 >=\nACCEPT\n",
+       "missing threshold");
+      (* non-int threshold *)
+      ("PROGRAM P\nFOR EACH RESIDUAL i = 1 TO 3 >= lots\nACCEPT\n",
+       "non-int threshold");
+      (* wrong op: only >= reaches the residual *)
+      ("PROGRAM P\nFOR EACH RESIDUAL i = 1 TO 3 > 6\nACCEPT\n", "wrong op");
+      (* non-int range *)
+      ("PROGRAM P\nFOR EACH RESIDUAL i = a TO 3 >= 6\nACCEPT\n", "non-int lo");
+      (* malformed head: missing TO *)
+      ("PROGRAM P\nFOR EACH RESIDUAL i = 1 3 >= 6\nACCEPT\n", "missing TO");
+      (* malformed head: missing = *)
+      ("PROGRAM P\nFOR EACH RESIDUAL i 1 TO 3 >= 6\nACCEPT\n", "missing =")
+    ]
+  in
+  List.iteri
+    (fun i (src, label) ->
+      match Surface.parse_program src with
+      | Ok _ ->
+          assert_failure
+            (Printf.sprintf "w12 alias negative %d (%s): expected Error: %S"
+               i label src)
+      | Error e ->
+          assert_bool
+            (Printf.sprintf "w12 alias case %d (%s) empty msg" i label)
+            (String.trim e.message <> "");
+          assert_bool
+            (Printf.sprintf "w12 alias case %d (%s) line ≥ 1" i label)
+            (e.line >= 1))
+    cases
+
+(* ========================================================================== *)
 (* W11 / NR-SC-DATA-CEK product — C01 residual: redeemer AND lovelace axes    *)
 (* ========================================================================== *)
 
@@ -2991,6 +3099,11 @@ let suite =
          >:: test_w10_surface_residual_for_pretty;
          "W10: host-fold FOR … UP TO … NEXT not residual"
          >:: test_w10_host_fold_for_not_residual;
+         (* ABAS-3 (W12): FOR EACH RESIDUAL surface alias *)
+         "W12: FOR EACH RESIDUAL alias → Residual_for accept+reject parity"
+         >:: test_w12_for_each_residual_alias;
+         "W12: FOR EACH RESIDUAL malformed → located error"
+         >:: test_w12_for_each_residual_negatives;
          (* ABAS-5 (W11): C01 product residual — redeemer AND lovelace axes *)
          "W11: C01 product residual accept (redeemer 0, need 5 ≤ have 10)"
          >:: test_w11_c01_residual_accept;
