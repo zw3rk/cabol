@@ -3913,6 +3913,57 @@ let test_residual_project_deadline_reject _ =
        (Eval_reference.string_of_outcome ev))
     (Eval_reference.is_failure ev)
 
+(** W8 / NR-SC-DATA-CEK: the same compiled residual projects **both** the
+    redeemer and the vesting deadline from one SC Data blob and accepts iff
+    [redeemer == 0] **and** [500 < deadline]. Three SC Data blobs must give
+    the three-way anti-theater bar: accept (0, 1000) → unit; reject redeemer
+    (9, 1000) → Failure; reject deadline (0, 400) → Failure. *)
+let test_residual_project_redeemer_and_deadline_accept _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let out, ev = Pascard.eval_residual_project_redeemer_and_deadline fx in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure
+        ("project-redeemer-and-deadline accept compile: " ^ diags)
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf
+       "project redeemer+deadline accept (redeemer 0, deadline 1000) → unit; \
+        got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+let test_residual_project_redeemer_and_deadline_reject_redeemer _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture () in
+  let out, ev = Pascard.eval_residual_project_redeemer_and_deadline fx in
+  (match out.artifacts with
+  | None ->
+      assert_failure "project-redeemer-and-deadline reject redeemer compile"
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf
+       "project redeemer+deadline reject redeemer (redeemer 9, deadline 1000) \
+        → Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+let test_residual_project_redeemer_and_deadline_reject_deadline _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_reject_deadline_fixture () in
+  let out, ev = Pascard.eval_residual_project_redeemer_and_deadline fx in
+  (match out.artifacts with
+  | None ->
+      assert_failure "project-redeemer-and-deadline reject deadline compile"
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf
+       "project redeemer+deadline reject deadline (redeemer 0, deadline 400) \
+        → Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
 let test_blueprint_real_compiled_code_hex _ =
   let p = Pascard.always_accept_ast () in
   let out = Pascard.compile_program p in
@@ -4419,6 +4470,12 @@ let suite =
          >:: test_residual_project_deadline_accept;
          "W7: residual project deadline from SC Data reject (deadline 400)"
          >:: test_residual_project_deadline_reject;
+         "W8: residual project redeemer+deadline accept (0, 1000)"
+         >:: test_residual_project_redeemer_and_deadline_accept;
+         "W8: residual project redeemer+deadline reject redeemer (9, 1000)"
+         >:: test_residual_project_redeemer_and_deadline_reject_redeemer;
+         "W8: residual project redeemer+deadline reject deadline (0, 400)"
+         >:: test_residual_project_redeemer_and_deadline_reject_deadline;
          "PASC-5: blueprint real double-CBOR compiledCode hex"
          >:: test_blueprint_real_compiled_code_hex;
          "PASC-4: residual list-walk sum HeadList"
