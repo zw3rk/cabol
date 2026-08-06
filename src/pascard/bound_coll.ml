@@ -91,6 +91,34 @@ let list_fold_unblock_note =
    list constant; BE-009 lacks mkNilData/iData/unIData. Ship fixed-N PAdd \
    unroll via Bound_coll.to_sum_threshold_program."
 
+(** W13 / PASC-4: cost-formula note for the residual list-walk fold
+    ([to_list_walk_sum_cps]) and the fixed-N [PAdd] sum
+    ([to_sum_threshold_program]).
+
+    The residual bulk reductions are unrolled to a fixed length
+    [N ≤ max_sum_residual_n]: [to_sum_threshold_program] lowers to a chain of
+    N−1 residual [PAdd]s, and [to_list_walk_sum_cps] walks an N-element list
+    with N [HeadList]/[TailList]/[UnIData]/[PAdd] steps after building it with
+    N [IData]/[MkCons] steps. The on-chain cost therefore scales **linearly**
+    in N (one primop step per list element) — these are bounded, not recursive,
+    so there is no iteration-count surprise: the budget is fixed at compile
+    time by the declared [max_len].
+
+    Era / costing honesty: when [pluc] is on PATH, [Pascard.pluc_costs] can
+    measure the applied validator's cpu/mem exunits for a given N
+    (wired into [cost_report_json] as [{cpu; mem; unit:"pluc-exunits"}]).
+    Those numbers are [pluc]'s costing model, **not** a wired Cardano ledger
+    era budget — the residual is labelled [uncosted-ledger-era] until a real
+    era cost model is wired through. The linear-in-N scaling holds regardless
+    of the costing backend: doubling N roughly doubles the residual step
+    count. *)
+let list_walk_cost_formula_note =
+  "PASC-4: residual bulk reductions (to_sum_threshold_program / \
+   to_list_walk_sum_cps) are fixed-N unrolls — cost scales linearly in N \
+   (one primop step per list element, N <= max_sum_residual_n). pluc \
+   measures cpu/mem exunits when on PATH; uncosted-ledger-era until a real \
+   Cardano era cost model is wired."
+
 (** Fixed-length residual sum + threshold (PASC-4 on-chain-style fold).
 
     Host supplies a bounded int list (N ≤ [max_sum_residual_n]). The body

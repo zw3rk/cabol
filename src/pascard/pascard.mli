@@ -235,6 +235,11 @@ module Bound_coll : sig
   (** Why HeadList residual fold is blocked; best path is PAdd unroll. *)
   val list_fold_unblock_note : string
 
+  (** W13 / PASC-4: cost-formula note for the residual list-walk fold and
+      fixed-N PAdd sum (linear in N; [uncosted-ledger-era] until a real
+      Cardano era cost model is wired). *)
+  val list_walk_cost_formula_note : string
+
   (** Fixed-length residual list sum + threshold ([PAdd] chain + [PLte]).
       Stronger than [to_threshold_program] (host scalar inject). Unrolled
       [PAdd], not list-walk ([HeadList]/[NullList]) — see
@@ -793,6 +798,29 @@ val compile_residual_project_constr_field :
 (** Apply the W10 Constr-field residual to a bare product [Data] blob
     ([datum] is the program's sole argument). *)
 val eval_residual_project_constr_field :
+  Cabol_uplc.Uplc_ast.data ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
+(** W13 / PASC-1: residual [when Claim(amount)]-style Constr field bind.
+
+    The residual counterpart to the host-only [Host_codec.inject_from_constr_fields]
+    path: takes a Claim-payload [Data] blob of shape [Constr 0 [I amount]] and
+    projects field 0 (amount) **in CEK** via BE-009 Data primops, accepting iff
+    [amount ≤ max_amount] (default [100]). Shallowest field projection over
+    [UnConstrData]→[SndPair]→[HeadList]→[UnIData]→[PLte]→[TIf]. Same compiled
+    residual, two payload blobs (amount 50 accept / 200 reject) → opposite
+    outcomes (anti-theater for field-dependent CEK at the variant-payload rung). *)
+val residual_project_claim_amount_cps :
+  ?name:string -> ?max_amount:int -> unit -> Cabol_cps.Cps_ast.program
+
+val compile_residual_project_claim_amount :
+  ?config:Cabol_backend.Backend_config.t ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** Apply the W13 Claim-amount residual to a variant-payload [Data] blob
+    ([claim] is the program's sole argument). *)
+val eval_residual_project_claim_amount :
   Cabol_uplc.Uplc_ast.data ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
