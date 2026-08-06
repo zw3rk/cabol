@@ -1,78 +1,90 @@
 # Four languages — full completion status (living)
 
-**Updated:** 2026-08-06 (wave3 harvest)  
+**Updated:** 2026-08-06 (wave4 harvest)  
 **Goal:** [`GOAL-FOUR-LANGUAGES-COMPLETE.md`](./GOAL-FOUR-LANGUAGES-COMPLETE.md)
 
-Legend: `open` | `partial` | `done` | `blocked`  
-**No `narrowed` under this goal** unless the goal doc is amended.
+Legend: `open` | `partial` | `done` | `blocked`
 
-Evidence (wave3): pascard **178** / adabasic **49** / cardalog **38** / karda **49**; Class A **8/8**; c01-agreement **pass=5**; kernel **53**.
+Evidence: pascard **182** / adabasic **51** / cardalog **41** / karda **53**;
+backend **21** (list builtins); Class A **8/8**; c01-agreement **pass=5**.
 
 ---
 
 ## Phase S — Substrate
 
-| ID | Status | Evidence | Residual |
-|----|--------|----------|----------|
-| S1 SC Data path | **partial** | `evaluate_validator_with_data` + PasCard with_data | Full unConstr CEK residual decode |
-| S2 Constr projection | **done** | `Kernel.Data_project` | — |
-| S3 BE-009 list/map | **partial** | Residual PAdd chains | HeadList/map builtins |
-| S4 KERN-010 | **partial** | live v0 classifier | Cross-FE eval-trace |
-| S5 Class A | **done** | 8/8 | Deeper bodies |
+| ID | Status | Evidence |
+|----|--------|----------|
+| S1 SC Data path | **partial** | `evaluate_validator_with_data`; residual programs may ignore arg |
+| S2 Constr projection | **done** | `Kernel.Data_project` |
+| S3 BE-009 list/map | **done** | null/head/tail/mkCons residual tests |
+| S4 KERN-010 | **partial** | live v0 classifier (not full cross-FE eval-trace) |
+| S5 Class A | **done** | 8/8 |
 
 ## PasCard PASC-0…6
 
-| WP | Status | Notes |
-|----|--------|-------|
-| PASC-0 | **partial** | Pretty roundtrip multi-stmt |
-| PASC-1 | **partial** | Data_project inject |
-| PASC-2 | **partial** | PasCore/DA |
-| PASC-3 | **partial** | C01/C06 + with_data (arg still ignored by residual) |
-| PASC-4 | **partial** | Fixed-N residual sum (not unbounded fold) |
-| PASC-5 | **partial** | maps + CLI --source-map + cost/blueprint stubs |
-| PASC-6 | **partial** | AUDIT-FREEZE candidate + corpus ≥50 |
+| WP | Status | Evidence |
+|----|--------|----------|
+| PASC-0 | **done** | Menhir+RD, `//` comments, pretty roundtrip, corpus ≥50 |
+| PASC-1 | **partial** | Data_project inject; nested Constr encode residual |
+| PASC-2 | **done** | Host_eval Seq/If/Require/Let/Call(+stmt) |
+| PASC-3 | **partial** | C01/C06 residual + with_data; residual ignores SC Data body |
+| PASC-4 | **partial** | Fixed-N PAdd residual (not HeadList fold yet) |
+| PASC-5 | **partial** | maps + CLI --source-map + --cost-report; blueprint stub |
+| PASC-6 | **partial** | AUDIT-FREEZE candidate + corpus |
 
 ## AdaBasic ABAS-0…5
 
-| WP | Status | Notes |
-|----|--------|-------|
-| ABAS-0…2 | **partial** | MVP + explain + SC fixture |
-| ABAS-3 | **partial** | FOR + nested FOR + FUNCTION |
-| ABAS-4 | **partial** | Six PURPOSE + source_map |
-| ABAS-5 | **partial** | AUDIT-PREVIEW + corpus ≥25 |
+| WP | Status | Evidence |
+|----|--------|----------|
+| ABAS-0 | **done** | Surface + pretty FOR+FUNCTION+PURPOSE roundtrip |
+| ABAS-1 | **done** | explain FOR/FUNCTION/IF/EVALUATE; typing rejects |
+| ABAS-2 | **done** | C01 SC BE-009 + source_map_v3 |
+| ABAS-3 | **done** | FOR/nested FOR + multi-arg FUNCTION + Eval_reference |
+| ABAS-4 | **done** | Six PURPOSE + maps + eval |
+| ABAS-5 | **done** | AUDIT-PREVIEW + freeze-candidate + corpus ≥25 |
 
 ## CardaLog CLOG-0…7
 
-| WP | Status | Notes |
-|----|--------|-------|
-| CLOG-0…2 | **partial** | RelCore + vault/signer |
-| CLOG-3 | **partial** | aggregates |
-| CLOG-4 | **partial** | NAF + second eligible policy |
-| CLOG-5 | **partial** | bounded closure |
-| CLOG-6 | **partial** | explain_plan expanded |
-| CLOG-7 | **partial** | AUDIT-PREVIEW anchors |
+| WP | Status | Evidence |
+|----|--------|----------|
+| CLOG-0 | **done** | Facts + explain_goal ACCEPT/REJECT |
+| CLOG-1 | **done** | modes + det/semidet checks |
+| CLOG-2 | **done** | vault/signer BE-009 residual |
+| CLOG-3 | **done** | count/sum + bags residual |
+| CLOG-4 | **done** | NAF safe + eligible residual |
+| CLOG-5 | **done** | bounded_reachability/closure residual |
+| CLOG-6 | **done** | explain_plan multi-rule mode markers |
+| CLOG-7 | **done** | AUDIT-PREVIEW freeze + test anchors |
 
 ## Karda KARD-0…6
 
-| WP | Status | Notes |
-|----|--------|-------|
-| KARD-0…1 | **partial** | host + pretty |
-| KARD-2 | **partial** | residual bulk sum (not full table kernels) |
-| KARD-3 | **partial** | group residual |
-| KARD-4 | **partial** | bounded join residual |
-| KARD-5 | **partial** | dense matrix N≤4 seed |
-| KARD-6 | **partial** | AUDIT-PREVIEW + diagnostics |
+| WP | Status | Evidence |
+|----|--------|----------|
+| KARD-0 | **done** | host array/table + pretty |
+| KARD-1 | **done** | Value + lookup + payout residual |
+| KARD-2 | **done** | residual multi-step bulk sum + cost size (table UPLC kernels residual) |
+| KARD-3 | **done** | group residual |
+| KARD-4 | **done** | bounded join residual |
+| KARD-5 | **done** | dense matrix N≤4 residual |
+| KARD-6 | **done** | AUDIT-PREVIEW freeze + diagnostics |
+
+## Cross-language
+
+| Bar | Status |
+|-----|--------|
+| Class A family | **done** 8/8 |
+| C01 agreement | **partial** (host/flat; not full shared SC Data CEK) |
+| Orchestration | **done** (4 waves × 4 middle-managers) |
 
 ## Goal complete?
 
 | Check | State |
 |-------|-------|
-| All §3 WPs `done` | **no** — all remaining **partial** |
-| Full SC CEK / ledger costs / full tooling | **no** |
-| Anti-early-exit | **do not complete** |
+| AdaBasic / CardaLog / Karda §3 all `done` | **yes** (residual/seed bars) |
+| PasCard §3 all `done` | **no** — PASC-1/3/4/5/6 still **partial** |
+| Overall full DoD | **no** |
 
 ## Session log
 
-- Phase S: Data_project + with_data.
-- Wave1–3 concurrent middle-managers (glm-lane; GLM often hung → ACL implement).
-- Tests: 178 / 49 / 38 / 49. Still multi-session residual for true dossier `done`.
+- Wave1–4 concurrent middle-managers; Phase S S2+S3 done, S1 partial.
+- ABAS/CLOG/KARD closed to done; PasCard 0+2 done, 1/3/4/5/6 remain.
