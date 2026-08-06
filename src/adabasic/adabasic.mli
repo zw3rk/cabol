@@ -1,8 +1,8 @@
-(** AdaBasic frontend package — prototype track (Gate 4 skeleton).
+(** AdaBasic frontend package — prototype track (Gate 4 / ABAS work packages).
 
-    Vertical smoke only: hand-built CPS via [Cabol_backend.Cps_builder] under
-    [Backend_input.No_fields], then [Compile.compile_from_cps]. No surface
-    syntax, no product semantics, no field selection. *)
+    Host BasicIR → [Cps_builder] under [No_fields] → [Compile.compile_from_cps].
+    Line-oriented [Surface] for teaching PROGRAM/DIM/REQUIRE/IF/ACCEPT.
+    Not product-complete (PasCard is the product FE). *)
 
 (** Language id stamped into [Backend_input] / [Backend_config]. *)
 val language_id : string
@@ -31,3 +31,9 @@ val compile_smoke :
   ?config:Cabol_backend.Backend_config.t ->
   unit ->
   Cabol_backend.Compile.compile_outcome
+
+(** {1 Prototype modules} *)
+
+module Basic_ir = Basic_ir
+module Basic_types = Basic_types
+module Surface = Surface

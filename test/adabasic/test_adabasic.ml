@@ -358,6 +358,89 @@ let test_surface_parse_and_compile_api _ =
       assert_bool "reject path no compiler Error"
         (not (Diagnostic.has_error out.diagnostics))
 
+(** ABAS-0: single-line IF surface. *)
+let test_surface_if_line _ =
+  let src =
+    "PROGRAM Gate\nDIM x AS INT = 5\nIF x > 0 THEN ACCEPT ELSE REJECT bad\n"
+  in
+  match Surface.parse_program src with
+  | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
+  | Ok p ->
+      assert_accept p "surface-if";
+      let out = Basic_ir.compile_program p in
+      (match out.artifacts with
+      | None -> assert_failure "surface if expected artifacts"
+      | Some a -> assert_bool "uplc" (String.length a.uplc_text > 0));
+      assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics))
+
+let test_surface_pretty _ =
+  let src =
+    "PROGRAM P\nDIM x AS INT = 1\nREQUIRE x > 0\nACCEPT\n"
+  in
+  match Surface.parse_program src with
+  | Error e -> assert_failure e.message
+  | Ok p ->
+      let s = Surface.pretty p in
+      assert_bool "pretty PROGRAM" (starts_with ~prefix:"PROGRAM" s);
+      assert_bool "pretty DIM" (contains ~affix:"DIM" s);
+      assert_bool "pretty REQUIRE" (contains ~affix:"REQUIRE" s)
+
+(** ABAS-0: parse error corpus — each fails with non-empty located message. *)
+let test_surface_error_corpus _ =
+  let cases =
+    [
+      "";
+      "ACCEPT\n";
+      "PROGRAM\nACCEPT\n";
+      "PROGRAM \nACCEPT\n";
+      "PROGRAM P\n";
+      "PROGRAM P\nDIM x\nACCEPT\n";
+      "PROGRAM P\nDIM x AS INT\nACCEPT\n";
+      "PROGRAM P\nDIM x AS INT = foo\nACCEPT\n";
+      "PROGRAM P\nDIM x AS BOOL = maybe\nACCEPT\n";
+      "PROGRAM P\nREQUIRE x\nACCEPT\n";
+      "PROGRAM P\nREQUIRE x >\nACCEPT\n";
+      "PROGRAM P\nREQUIRE x > foo\nACCEPT\n";
+      "PROGRAM P\nREQUIRE x <> 1\nACCEPT\n";
+      "PROGRAM P\nIF x\nACCEPT\n";
+      "PROGRAM P\nIF x > 0 THEN ACCEPT\n";
+      "PROGRAM P\nIF x > 0 THEN ACCEPT ELSE ACCEPT\n";
+      "PROGRAM P\nUNKNOWN 1\nACCEPT\n";
+      "PROGRAM P\nDIM x AS INT = 1\nGARBAGE\nACCEPT\n";
+      "not a program\n";
+      "PROGRAM P\nREQUIRE x >= \nACCEPT\n";
+    ]
+  in
+  assert_bool "corpus ≥ 15" (List.length cases >= 15);
+  List.iteri
+    (fun i src ->
+      match Surface.parse_program src with
+      | Ok _ ->
+          assert_failure
+            (Printf.sprintf "error corpus %d expected Error: %S" i src)
+      | Error e ->
+          assert_bool
+            (Printf.sprintf "case %d empty msg" i)
+            (String.trim e.message <> "");
+          assert_bool
+            (Printf.sprintf "case %d line ≥ 1" i)
+            (e.line >= 1))
+    cases
+
+(** ABAS-2: C01 from Sc_fixture flat params → host fold accept/reject. *)
+let test_c01_sc_fixture_accept_reject _ =
+  let fx_ok = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let p_ok = Surface.c01_from_sc_fixture fx_ok in
+  assert_accept p_ok "c01-sc-accept";
+  let out = Surface.compile_c01_sc_fixture fx_ok in
+  (match out.artifacts with
+  | None -> assert_failure "c01 sc accept expected artifacts"
+  | Some a -> assert_bool "uplc" (String.length a.uplc_text > 0));
+  assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics));
+  let fx_bad = Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture () in
+  let p_bad = Surface.c01_from_sc_fixture fx_bad in
+  assert_reject p_bad "c01-sc-reject"
+
 let suite =
   "adabasic"
   >::: [
@@ -384,6 +467,11 @@ let suite =
          "surface missing PROGRAM → located error"
          >:: test_surface_parse_error_located;
          "surface parse_and_compile API" >:: test_surface_parse_and_compile_api;
+         "surface IF single-line" >:: test_surface_if_line;
+         "surface pretty" >:: test_surface_pretty;
+         "surface error corpus ≥15" >:: test_surface_error_corpus;
+         "ABAS-2 C01 Sc_fixture accept/reject"
+         >:: test_c01_sc_fixture_accept_reject;
        ]
 
 let () = run_test_tt_main suite

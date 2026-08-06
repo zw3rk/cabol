@@ -31,9 +31,9 @@ Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 
 | WP | Status | Evidence | Blocker |
 |----|--------|----------|---------|
-| ABAS-0 surface grammar | **partial→advanced** | `Surface` line parser PROGRAM/DIM/REQUIRE/ACCEPT | IF/SELECT surface, formatter, 30+ errors |
-| ABAS-1 typing/explain | **partial** | Basic_types + explain | Full typing |
-| ABAS-2 vesting UPLC+eval | **partial** | Host C01 + surface compile | SC fixture path for AdaBasic |
+| ABAS-0 surface grammar | **partial→advanced** | PROGRAM/DIM/REQUIRE/IF single-line/ACCEPT; `pretty`; error corpus ≥20 located | Multi-line IF/EVALUATE surface, Menhir |
+| ABAS-1 typing/explain | **partial** | Basic_types + IR `explain` | Full surface typing |
+| ABAS-2 vesting UPLC+eval | **partial→advanced** | Host C01 EVALUATE + `Surface.c01_from_sc_fixture` accept/reject on Sc_fixture | Full BE-009 CEK on residual SC path |
 | ABAS-3+ | **open** | — | |
 
 ## CardaLog (prototype) — CLOG-*
@@ -73,3 +73,4 @@ MVP bars, and real CABOL policy bodies (or explicit narrows) land.
 - 2026-08-06: Matrix initialized.
 - 2026-08-06: S-SC `Sc_fixture` + PasCard C01 SC eval; dedicated family C00–C06 Class A; AdaBasic `Surface` parser; Karda library-exit narrow doc.
 - 2026-08-06 (later): PasCard PASC-0/1/3 slice — schema header, require-le / if-eq-accept, Pretty module, ≥40 error corpus, surface C01+C06 SC eval tests; `make test-pascard` 103 OK (`pascard-mvp.log`).
+- 2026-08-06 (later): AdaBasic ABAS-0/2 — IF surface, REQUIRE >=/=, pretty, error corpus, `c01_from_sc_fixture`; `make test-adabasic` 22 OK. CardaLog 17 OK / Karda 21 OK (existing MVP spikes; not dossier-complete).
