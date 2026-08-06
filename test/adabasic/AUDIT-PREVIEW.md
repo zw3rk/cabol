@@ -6,7 +6,13 @@ this worktree's ACL (`lode/language-family/adabasic/AUDIT-PREVIEW.md`); this
 file is the ACL-scoped mirror that sits next to the OUnit corpus backing every
 bullet, so an FE worktree always has the evidence map at hand.
 
-**Re-run everything here:** `make test-adabasic` (49 OUnit cases at HEAD).
+**Freeze candidate (W4):** ABAS-0…5 dossier surface is **freeze-candidate**
+for the teaching prototype once controller harvests `make test-adabasic` green
+with the W4 pretty/explain/SC suite — still **not** product freeze (no CLI/LSP,
+no version bump, residuals below). Tag line for coordinator:
+`FREEZE-CANDIDATE: adabasic ABAS-0..5 teaching prototype (test-adabasic ≥51)`.
+
+**Re-run everything here:** `make test-adabasic` (≥51 OUnit cases at HEAD).
 
 ---
 
@@ -77,6 +83,13 @@ Each bullet names a real registered OUnit test id and what it proves.
     distinct bad sources each fail with a non-empty **located** message
     (`line ≥ 1`), covering PROGRAM/DIM/REQUIRE/IF/EVALUATE/enum/PURPOSE/
     FOR/nested-FOR/FUNCTION malformed inputs.
+15. **`test_abas0_pretty_roundtrip_for_function_purpose`** — ABAS-0 W4:
+    one program with **PURPOSE + FUNCTION + FOR** pretty-prints and
+    round-trips through the parser (purpose, Add2, FOR_each preserved);
+    host-fold + `Eval_reference` unit + non-empty `source_map_v3`.
+16. **`test_abas1_explain_for_and_function`** — ABAS-1 W4: `Basic_ir.explain`
+    lists `FUNCTION Add2(…)`, emits `CALL Add2 → 7`, walks `FOR i = …` /
+    `FOR step` / `FOR done`, and covers the surface combo (PURPOSE+FUNCTION+FOR).
 
 ## Stable host message contracts (cross-referenced by tests)
 

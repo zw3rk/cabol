@@ -1182,6 +1182,133 @@ let test_abas3_surface_function_eval _ =
        (Eval_reference.string_of_outcome ev_bad))
     (Eval_reference.is_failure ev_bad)
 
+(** ABAS-0 (W4): pretty round-trip for a single program that combines
+    PURPOSE + FUNCTION + FOR.
+
+    Parses a multi-construct teaching source, pretty-prints it, re-parses the
+    pretty text, and asserts the second parse still carries purpose, the
+    function, a FOR_each, and host-folds + Eval_reference accepts. *)
+let combo_for_fn_purpose_src =
+  String.concat "\n"
+    [
+      "PROGRAM ComboW4";
+      "PURPOSE MINTING";
+      "FUNCTION Add2(a, b) = a + b";
+      "DIM x AS INT = Add2(3, 4)";
+      "FOR i = 1 TO 2 UP TO 8";
+      "REQUIRE i > 0";
+      "NEXT";
+      "REQUIRE x = 7";
+      "ACCEPT";
+      "";
+    ]
+
+let test_abas0_pretty_roundtrip_for_function_purpose _ =
+  (match Surface.parse_program combo_for_fn_purpose_src with
+  | Error e ->
+      assert_failure
+        (Printf.sprintf "combo parse: line %d: %s" e.line e.message)
+  | Ok p ->
+      (match p.purpose with
+      | Some Cabol_kernel.Script_context.Minting -> ()
+      | _ -> assert_failure "combo: PURPOSE MINTING not set");
+      assert_equal ~printer:string_of_int 1 (List.length p.functions);
+      assert_equal ~printer:(fun s -> s) "Add2" (List.hd p.functions).name;
+      let pretty = Surface.pretty p in
+      assert_bool "pretty PURPOSE" (contains ~affix:"PURPOSE" pretty);
+      assert_bool "pretty FUNCTION" (contains ~affix:"FUNCTION" pretty);
+      assert_bool "pretty Add2" (contains ~affix:"Add2" pretty);
+      assert_bool "pretty FOR" (contains ~affix:"FOR" pretty);
+      assert_bool "pretty NEXT" (contains ~affix:"NEXT" pretty);
+      assert_bool "pretty DIM" (contains ~affix:"DIM" pretty);
+      (* Round-trip: pretty output parses again with the same surface shape. *)
+      (match Surface.parse_program pretty with
+      | Error e ->
+          assert_failure
+            (Printf.sprintf "pretty round-trip: line %d: %s" e.line e.message)
+      | Ok p2 ->
+          (match p2.purpose with
+          | Some Cabol_kernel.Script_context.Minting -> ()
+          | _ -> assert_failure "round-trip: PURPOSE MINTING lost");
+          assert_equal ~printer:string_of_int 1 (List.length p2.functions);
+          assert_equal ~printer:(fun s -> s) "Add2"
+            (List.hd p2.functions).name;
+          assert_accept p2 "combo-pretty-roundtrip-fold");
+      assert_accept p "combo-fold";
+      let ev = Basic_ir.evaluate_program p in
+      assert_bool
+        (Printf.sprintf "combo Eval_reference unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev);
+      let out = Basic_ir.compile_program p in
+      (match out.artifacts with
+      | None -> assert_failure "combo expected artifacts"
+      | Some a ->
+          assert_bool "combo uplc" (String.length a.uplc_text > 0);
+          assert_bool "combo source_map_v3"
+            (match a.source_map_v3 with
+            | Some sm -> String.length sm > 0
+            | None -> false));
+      assert_bool "combo no Error" (not (Diagnostic.has_error out.diagnostics)));
+  (* Surface entry point also accepts. *)
+  let ev_s = Surface.parse_and_eval combo_for_fn_purpose_src in
+  assert_bool
+    (Printf.sprintf "combo parse_and_eval unit; got %s"
+       (Eval_reference.string_of_outcome ev_s))
+    (Eval_reference.is_unit_success ev_s)
+
+(** ABAS-1 (W4): explain covers FOR and FUNCTION.
+
+    - IR [function_add2_gate] explain lists [FUNCTION Add2(a, b)], emits
+      [CALL Add2 → 7], and [REQUIRE ok] / [ACCEPT].
+    - IR [for_each_require_lt] explain lists [FOR i = …], [FOR step],
+      [REQUIRE ok], [FOR done], [ACCEPT].
+    - Surface combo (PURPOSE+FUNCTION+FOR) explain covers all three. *)
+let test_abas1_explain_for_and_function _ =
+  (* FUNCTION path via IR fixture. *)
+  let p_fn =
+    Basic_ir.function_add2_gate ~name:"ABAS1-fn-expl" ~a:3 ~b:4 ~expect:7
+  in
+  (match Basic_ir.explain p_fn with
+  | Error m -> assert_failure ("explain FUNCTION: " ^ m)
+  | Ok lines ->
+      let joined = String.concat "\n" lines in
+      assert_bool "explain lists FUNCTION Add2"
+        (contains ~affix:"FUNCTION Add2" joined);
+      assert_bool "explain CALL Add2" (contains ~affix:"CALL Add2" joined);
+      assert_bool "explain CALL result" (contains ~affix:"→ 7" joined);
+      assert_bool "explain REQUIRE ok after Call" (List.mem "REQUIRE ok" lines);
+      assert_bool "explain ACCEPT after Call" (List.mem "ACCEPT" lines));
+  (* FOR path via IR fixture. *)
+  let p_for =
+    Basic_ir.for_each_require_lt ~name:"ABAS1-for-expl" ~from_:1 ~to_:2
+      ~up_to:16 ~limit:4
+  in
+  (match Basic_ir.explain p_for with
+  | Error m -> assert_failure ("explain FOR: " ^ m)
+  | Ok lines ->
+      let joined = String.concat "\n" lines in
+      assert_bool "explain FOR header" (contains ~affix:"FOR i =" joined);
+      assert_bool "explain FOR step" (contains ~affix:"FOR step i=" joined);
+      assert_bool "explain FOR done" (List.mem "FOR done" lines);
+      assert_bool "explain ACCEPT after FOR" (List.mem "ACCEPT" lines));
+  (* Combined surface: PURPOSE + FUNCTION + FOR. *)
+  (match Surface.parse_program combo_for_fn_purpose_src with
+  | Error e -> assert_failure ("combo explain parse: " ^ e.message)
+  | Ok p -> (
+      match Basic_ir.explain p with
+      | Error m -> assert_failure ("combo explain: " ^ m)
+      | Ok lines ->
+          let joined = String.concat "\n" lines in
+          assert_bool "combo explain FUNCTION"
+            (contains ~affix:"FUNCTION Add2" joined);
+          assert_bool "combo explain CALL"
+            (contains ~affix:"CALL Add2" joined);
+          assert_bool "combo explain FOR" (contains ~affix:"FOR i =" joined);
+          assert_bool "combo explain PURPOSE"
+            (contains ~affix:"PURPOSE" joined);
+          assert_bool "combo explain ACCEPT" (List.mem "ACCEPT" lines)))
+
 (** ABAS-4 seed: PURPOSE MINTING parse+compile. *)
 let test_abas4_purpose_minting _ =
   let p_ir = Basic_ir.purpose_minting_accept ~name:"ABAS4-mint" in
@@ -1429,6 +1556,10 @@ let suite =
          >:: test_abas3_surface_nested_for_missing_next;
          "ABAS-3: surface FUNCTION accept+reject"
          >:: test_abas3_surface_function_eval;
+         "ABAS-0 W4: pretty round-trip FOR+FUNCTION+PURPOSE"
+         >:: test_abas0_pretty_roundtrip_for_function_purpose;
+         "ABAS-1 W4: explain covers FOR and FUNCTION"
+         >:: test_abas1_explain_for_and_function;
          "ABAS-4 seed: PURPOSE MINTING parse+compile"
          >:: test_abas4_purpose_minting;
          "ABAS-4: multi-purpose parse+pretty+source_map+Eval_reference"

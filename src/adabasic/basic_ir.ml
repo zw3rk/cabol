@@ -299,21 +299,52 @@ let rec fold_stmt (functions : func_def list) (tt : Basic_types.type_table)
       | Ok _, Ok _ ->
           Error "AdaBasic Basic_ir: FOR bounds must fold to Int")
 
-(** Explain-shaped host lines for a program (A3 teaching path).
+(** Explain-shaped host lines for a program (A3 / ABAS-1 teaching path).
 
-    No codegen — statement walk with folded Require outcomes only. *)
+    No codegen — statement walk with folded Require/FOR/FUNCTION outcomes.
+    Declared [FUNCTION]s are listed up front; [Call] Dim inits emit a
+    [CALL name → value] line; [For_each] walks the body so nested FOR /
+    REQUIRE lines appear (not only a silent host fold). *)
 let explain (p : program) : (string list, string) result =
   let lines = ref [ "program " ^ p.name ] in
   let funcs = p.functions in
+  (* ABAS-1: surface declared FUNCTIONs so explain covers FUNCTION, not
+     only the control-flow constructs that host-fold through them. *)
+  List.iter
+    (fun (f : func_def) ->
+      lines :=
+        !lines
+        @ [
+            Printf.sprintf "FUNCTION %s(%s)" f.name
+              (String.concat ", " f.params);
+          ])
+    funcs;
+  (match p.purpose with
+  | None -> ()
+  | Some purp ->
+      lines :=
+        !lines
+        @ [
+            "PURPOSE "
+            ^ Cabol_kernel.Script_context.purpose_to_string purp;
+          ]);
+  let lit_explain = function
+    | Lit_int n -> string_of_int n
+    | Lit_bool b -> if b then "true" else "false"
+    | Lit_enum t -> t
+    | _ -> "?"
+  in
+  (* Walk returns [fold_outcome] so FOR can short-circuit on body Reject
+     while still emitting nested body explain lines. *)
   let rec walk (tt : Basic_types.type_table) (env : env) (s : stmt) :
-      (unit, string) result =
+      (fold_outcome, string) result =
     match s with
     | Accept ->
         lines := !lines @ [ "ACCEPT" ];
-        Ok ()
+        Ok Fold_accept
     | Reject msg ->
         lines := !lines @ [ "REJECT " ^ msg ];
-        Ok ()
+        Ok (Fold_reject msg)
     | Dim { name; ty; init; body } -> (
         let ty_s =
           match ty with
@@ -325,6 +356,15 @@ let explain (p : program) : (string list, string) result =
         match fold_expr funcs env init with
         | Error m -> Error m
         | Ok init' -> (
+            (match init with
+            | Call (fname, _) ->
+                lines :=
+                  !lines
+                  @ [
+                      Printf.sprintf "CALL %s → %s" fname
+                        (lit_explain init');
+                    ]
+            | _ -> ());
             match lit_kind init' with
             | Error m -> Error m
             | Ok ik -> (
@@ -348,7 +388,7 @@ let explain (p : program) : (string list, string) result =
             | Some false ->
                 let m = require_fail_message message in
                 lines := !lines @ [ "REQUIRE failed → " ^ m ];
-                Ok ()))
+                Ok (Fold_reject m)))
     | If_then { cond; then_s; else_s } -> (
         match fold_expr funcs env cond with
         | Error m -> Error m
@@ -410,15 +450,14 @@ let explain (p : program) : (string list, string) result =
                   walk tt env cont)
                 else (
                   lines := !lines @ [ Printf.sprintf "FOR step %s=%d" var i ];
-                  match
-                    fold_stmt funcs tt ((var, Lit_int i) :: env) body
-                  with
+                  (* Walk body (not silent fold) so nested FOR / REQUIRE
+                     explain lines are visible. *)
+                  match walk tt ((var, Lit_int i) :: env) body with
                   | Error m -> Error m
                   | Ok Fold_accept -> loop (i + 1)
                   | Ok (Fold_reject msg) ->
-                      lines :=
-                        !lines @ [ "FOR reject → " ^ msg ];
-                      Ok ())
+                      lines := !lines @ [ "FOR reject → " ^ msg ];
+                      Ok (Fold_reject msg))
               in
               if count = 0 then (
                 lines := !lines @ [ "FOR empty" ];
@@ -429,7 +468,7 @@ let explain (p : program) : (string list, string) result =
   in
   match walk p.type_table [] p.body with
   | Error m -> Error m
-  | Ok () -> Ok !lines
+  | Ok _ -> Ok !lines
 
 (** Host-only reject message after fold (stable for failed Require). *)
 let fold_reject_message (p : program) : (string option, string) result =
