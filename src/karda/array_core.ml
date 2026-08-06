@@ -240,6 +240,40 @@ let fresh_name =
     incr c;
     Printf.sprintf "%s_%d" prefix !c
 
+(** Build a [List Data] of [IData] integers right-to-left: start from
+    [PMkNilData] (empty list), then for each int (innermost-first) wrap with
+    [PIData] (int→Data) + [PMkCons] (cons cell). [k_done] receives the variable
+    name of the fully-built list. Shared by the W6 bulk-sum and W7
+    filter-then-sum list-walk builders.
+
+    Each [PMkCons] uses the literal continuation name ["l"] for the bound cons
+    cell, which is then threaded as [tail_var] / passed to [k_done]. The
+    continuation names for the empty list and each iData cell are freshened. *)
+let build_int_list_data (sp : Cps_builder.span) (xs : int list)
+    (k_done : string -> Cps_ast.term) : Cps_ast.term =
+  let rec build (xs : int list) (k_done : string -> Cps_ast.term) :
+      Cps_ast.term =
+    match xs with
+    | [] ->
+        let k_nil = fresh_name "k_nil" in
+        let v = fresh_name "nil" in
+        Cps_builder.letcont sp k_nil [ v ] (k_done v)
+          (Cps_builder.prim sp Cps_ast.PMkNilData [ Cps_builder.unit sp ] k_nil)
+    | x :: rest ->
+        let k_idata = fresh_name "k_idata" in
+        let k_cons = fresh_name "k_cons" in
+        let d = fresh_name "d" in
+        build rest (fun tail_var ->
+            Cps_builder.letcont sp k_idata [ d ]
+              (Cps_builder.letcont sp k_cons [ "l" ] (k_done "l")
+                 (Cps_builder.prim sp Cps_ast.PMkCons
+                    [ Cps_builder.var sp d; Cps_builder.var sp tail_var ]
+                    k_cons))
+              (Cps_builder.prim sp Cps_ast.PIData [ Cps_builder.int sp x ]
+                 k_idata))
+  in
+  build xs k_done
+
 (** Host prep only: extract each row's lovelace as [int] (fixtures stay small). *)
 let lovelace_amounts (tbl : t) : int list = List.map row_lovelace_int tbl
 
@@ -386,32 +420,10 @@ let bulk_sum_list_walk_residual_program ~(name : string) ~(amounts : int list)
         (Cps_builder.prim sp Cps_ast.PHeadList
            [ Cps_builder.var sp lst_var ] k_head)
   in
-  (* Build [List Data] right-to-left: start from mkNilData [], then for each
-     amount (innermost-first) wrap with iData + mkCons. [k_done] receives
-     the variable name of the fully-built list. *)
-  let rec build_list (xs : int list) (k_done : string -> Cps_ast.term) :
-      Cps_ast.term =
-    match xs with
-    | [] ->
-        let k_nil = fresh_name "k_nil" in
-        let v = fresh_name "nil" in
-        Cps_builder.letcont sp k_nil [ v ] (k_done v)
-          (Cps_builder.prim sp Cps_ast.PMkNilData [ Cps_builder.unit sp ] k_nil)
-    | x :: rest ->
-        let k_idata = fresh_name "k_idata" in
-        let k_cons = fresh_name "k_cons" in
-        let d = fresh_name "d" in
-        build_list rest (fun tail_var ->
-            Cps_builder.letcont sp k_idata [ d ]
-              (Cps_builder.letcont sp k_cons [ "l" ] (k_done "l")
-                 (Cps_builder.prim sp Cps_ast.PMkCons
-                    [ Cps_builder.var sp d; Cps_builder.var sp tail_var ]
-                    k_cons))
-              (Cps_builder.prim sp Cps_ast.PIData [ Cps_builder.int sp x ]
-                 k_idata))
-  in
+  (* Build [List Data] via the shared [build_int_list_data] helper, then walk
+     it unrolled. *)
   let body =
-    build_list amounts (fun list_var ->
+    build_int_list_data sp amounts (fun list_var ->
         Cps_builder.let_ sp "acc0" (Cps_builder.int sp 0)
           (walk list_var "acc0" n))
   in
@@ -429,6 +441,138 @@ let compile_bulk_sum_list_walk_residual ?config ~(name : string)
   let program =
     bulk_sum_list_walk_residual_program ~name ~amounts ~threshold
       ~reject_message
+  in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "karda";
+      language_version = "0.0.0";
+      purpose = Some Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
+(** {1 W7 — residual filter-then-sum list walk (map/filter rung)}
+
+    Stronger than the W6 [bulk_sum_list_walk_residual_program]: instead of
+    unconditionally summing every walked element, this builder **filters on
+    chain** — each element is compared against [min_keep] with residual
+    [PLte min_keep i], and added to the accumulator only when it passes
+    ([TIf] selects [PAdd acc i] vs. the old accumulator). The filter is real
+    residual UPLC, not a host [List.filter] feeding an int chain. After the
+    walk, a final residual [PLte threshold sum] selects accept/reject.
+
+    Same [List Data] build (via [build_int_list_data]) and the same N ≤
+    [max_bulk_residual_n] bound. The per-element [PLte min_keep] + [TIf] is
+    the W7 bar — the filter bulk rung. *)
+
+(** Build residual CPS: emit a fixed [List Data] of [IData] integers, walk
+    it with head/tail/unI, **filter** each element against [min_keep]
+    ([PLte min_keep i] → [TIf]: keep ⇒ add, drop ⇒ carry), then residual-
+    compare [PLte threshold sum] → halt unit / [TError].
+
+    [min_keep] is the inclusive lower bound for keeping an element: an
+    element [x] is kept iff [min_keep ≤ x]. N ≤ [max_bulk_residual_n]. The
+    walk is unrolled (no recursive letcont — codegen forbids a free
+    recursive continuation). Empty [amounts] sums to 0 (empty list walked
+    zero times) and the threshold check runs against a literal [int 0]. *)
+let bulk_filter_sum_list_walk_residual_program ~(name : string)
+    ~(amounts : int list) ~(min_keep : int) ~(threshold : int)
+    ~(reject_message : string) : Cps_ast.program =
+  let n = List.length amounts in
+  if n > max_bulk_residual_n then
+    invalid_arg
+      (Printf.sprintf
+         "Array_core.bulk_filter_sum_list_walk_residual_program: N=%d exceeds \
+          bound %d"
+         n max_bulk_residual_n);
+  let sp = span_for name in
+  let halt_ok = Cps_builder.halt sp (Cps_builder.unit sp) in
+  let fail = Cps_builder.error sp reject_message in
+  (* Residual [PLte threshold sum_var] under identity-cont, then TIf. *)
+  let thr_check (sum_var : string) : Cps_ast.term =
+    let k = fresh_name "k_le" in
+    let r = fresh_name "r_le" in
+    Cps_builder.letcont sp k [ r ]
+      (Cps_builder.if_ sp (Cps_builder.var sp r) halt_ok fail)
+      (Cps_builder.prim sp Cps_ast.PLte
+         [ Cps_builder.int sp threshold; Cps_builder.var sp sum_var ]
+         k)
+  in
+  (* After [List Data] is bound to [lst_var], unroll N head/tail/unI steps.
+     Each step peels one IData element, unwraps it to an integer, and
+     **filters**: [PLte min_keep i] under identity-cont → [keep] bool, then
+     [TIf keep (PAdd acc i) acc]: the keep branch computes [acc+i] and
+     proceeds; the drop branch carries [acc] unchanged. Both branches reach
+     the next step, so dropped elements do not affect the running sum. *)
+  let rec walk (lst_var : string) (acc_var : string) (remain : int) :
+      Cps_ast.term =
+    if remain = 0 then thr_check acc_var
+    else
+      let k_head = fresh_name "k_h" in
+      let k_tail = fresh_name "k_t" in
+      let k_uni = fresh_name "k_u" in
+      let k_keep = fresh_name "k_kp" in
+      let k_added = fresh_name "k_ad" in
+      let hd = fresh_name "hd" in
+      let tl = fresh_name "tl" in
+      let i = fresh_name "i" in
+      let keep = fresh_name "keep" in
+      let acc2 = fresh_name "acc2" in
+      Cps_builder.letcont sp k_head [ hd ]
+        (Cps_builder.letcont sp k_tail [ tl ]
+           (Cps_builder.letcont sp k_uni [ i ]
+              (* Body of k_uni: bind k_keep (the filter continuation). *)
+              (Cps_builder.letcont sp k_keep [ keep ]
+                 (* Body of k_keep: TIf selects keep vs. drop. *)
+                 (Cps_builder.if_ sp (Cps_builder.var sp keep)
+                    (* keep: compute acc+i, bind [acc2], then walk the tail. *)
+                    (Cps_builder.letcont sp k_added [ acc2 ]
+                       (walk tl acc2 (remain - 1))
+                       (Cps_builder.prim sp Cps_ast.PAdd
+                          [ Cps_builder.var sp acc_var; Cps_builder.var sp i ]
+                          k_added))
+                    (* drop: carry [acc] unchanged, walk the tail. *)
+                    (walk tl acc_var (remain - 1)))
+                 (* Rest of k_keep: compute the keep bool, jump to k_keep. *)
+                 (Cps_builder.prim sp Cps_ast.PLte
+                    [ Cps_builder.int sp min_keep; Cps_builder.var sp i ]
+                    k_keep))
+              (* Rest of k_uni: unI the head Data, jump to k_uni. *)
+              (Cps_builder.prim sp Cps_ast.PUnIData
+                 [ Cps_builder.var sp hd ] k_uni))
+           (Cps_builder.prim sp Cps_ast.PTailList
+              [ Cps_builder.var sp lst_var ] k_tail))
+        (Cps_builder.prim sp Cps_ast.PHeadList
+           [ Cps_builder.var sp lst_var ] k_head)
+  in
+  (* Build [List Data] via the shared [build_int_list_data] helper, then walk
+     it unrolled with the per-element filter. *)
+  let body =
+    build_int_list_data sp amounts (fun list_var ->
+        Cps_builder.let_ sp "acc0" (Cps_builder.int sp 0)
+          (walk list_var "acc0" n))
+  in
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+
+(** Compile a residual filter-then-sum list-walk threshold proof (W7 rung).
+
+    [min_keep] is the inclusive lower bound for keeping an element
+    ([x] kept iff [min_keep ≤ x]); the filter is residual UPLC, not host
+    [List.filter]. Same signature shape as [compile_bulk_sum_list_walk_residual]
+    plus [min_keep]; the emitted UPLC contains list builtins, the per-element
+    [lessThanEqualsInteger] filter, [ifThenElse], [addInteger], and the final
+    threshold [lessThanEqualsInteger]. *)
+let compile_bulk_filter_sum_list_walk_residual ?config ~(name : string)
+    ~(amounts : int list) ~(min_keep : int) ~(threshold : int)
+    ~(reject_message : string) () : Compile.compile_outcome =
+  let config = Option.value config ~default:(default_config ()) in
+  let program =
+    bulk_filter_sum_list_walk_residual_program ~name ~amounts ~min_keep
+      ~threshold ~reject_message
   in
   let input : Backend_input.t =
     {
