@@ -1656,6 +1656,33 @@ let test_surface_block_function_file _ =
       assert_artifacts_ok ~label:"block function file"
         (Pascard.compile_program p)
 
+(** PASC-0/2: Menhir parses block functions without RD fallback. *)
+let test_menhir_block_function _ =
+  let src =
+    String.concat "\n"
+      [
+        "program MBF";
+        "params ctx";
+        "function check need have";
+        "require-le need have";
+        "accept";
+        "end-function";
+        "call check 2 9";
+        "accept";
+        "";
+      ]
+  in
+  match Pascard.Parse.menhir_of_string src with
+  | Error m -> assert_failure ("menhir block: " ^ m)
+  | Ok p -> (
+      match p.functions with
+      | [ { fun_name = "check"; fun_body = Pascard.Ast.Block _; _ } ] ->
+          assert_bool "host accept"
+            (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+          assert_artifacts_ok ~label:"menhir block compile"
+            (Pascard.compile_program p)
+      | _ -> assert_failure "expected Menhir block function check")
+
 (** PASC-2: host interpreter scalar Let/If/Require (no UPLC). *)
 let test_host_eval_scalar _ =
   let src =
@@ -2207,6 +2234,7 @@ let suite =
          "PASC-2: surface c01_function_threshold file"
          >:: test_surface_function_threshold_file;
          "PASC-2: block function + call stmt" >:: test_block_function_call_stmt;
+         "PASC-0/2: Menhir block function" >:: test_menhir_block_function;
          "PASC-2: surface c01_block_function file"
          >:: test_surface_block_function_file;
          "PASC-0: Menhir primary accept+compile" >:: test_menhir_primary_accept;

@@ -19,10 +19,10 @@ Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 
 | WP | Status | Evidence | Blocker |
 |----|--------|----------|---------|
-| PASC-0 syntax/grammar | **partial→advanced** | **Menhir** primary (headers, case/if, type/schema, **function**/add/call, let=expr) + RD fallback; Pretty; corpus ≥40; parity tests | Full dossier Pascal (payload variants, multi-stmt fns, exhaustiveness) |
+| PASC-0 syntax/grammar | **partial→advanced** | **Menhir** primary (headers, case/if, type/schema, pure+**block** `function`/`end-function`, add/call, let=expr) + RD fallback; Pretty; corpus ≥40 | Full dossier Pascal (payload variants, exhaustiveness, nested blocks in Menhir) |
 | PASC-1 types/schemas | **partial→advanced** | enum + **variant** + record; schema refs; fingerprints; Menhir+RD; examples | Constr match / field projection in CPS; ADR-038 lock file |
-| PASC-2 PasCore scalar control | **partial→advanced** | If/Seq/Require/Let; pure + **block functions** (`end-function`, stmt `call`); residual `PAdd`; **`Host_eval`** | Definite-assignment analysis; nested recursion |
-| PASC-3 C01+C06 + SC eval | **partial→advanced** | Live SC residual C01/C06; variant/function/block examples; Menhir path; **133 OK** | Full SC Data field decode (not flat inject) |
+| PASC-2 PasCore scalar control | **partial→advanced** | If/Seq/Require/Let; pure + block functions (Menhir+RD); residual `PAdd`; **`Host_eval`** | Definite-assignment analysis; nested recursion |
+| PASC-3 C01+C06 + SC eval | **partial→advanced** | Live SC residual C01/C06; variant/function/block examples; Menhir path; **134 OK** | Full SC Data field decode (not flat inject) |
 | PASC-4 bounded collections | **open** | — | |
 | PASC-5 purposes/artifacts | **partial** | purpose + redeemer + schema headers | Six purposes full surface |
 | PASC-6 audit preview | **open** | — | |
@@ -85,3 +85,4 @@ MVP bars, and real CABOL policy bodies (or explicit narrows) land.
 - 2026-08-06 (later): PASC-2 pure `function`/`add`/`call` + residual PAdd; c01_function_threshold; test-pascard **130 OK**.
 - 2026-08-06 (later): Menhir function headers + let=expr; lexer hex/keyword fix for `add`/`call`; test-pascard **131 OK**.
 - 2026-08-06 (later): PASC-2 multi-stmt block functions + statement call; c01_block_function; test-pascard **133 OK**.
+- 2026-08-06 (later): Menhir block `function…end-function` (body-stream Fun items; no header S/R); test-pascard **134 OK**.

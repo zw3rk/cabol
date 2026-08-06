@@ -6,15 +6,28 @@ open Ast
 type body_item =
   | Bind of string * expr
   | Stmt of stmt
+  | Fun of fun_decl
+  (** Block function declared in the body stream ([function]…[end-function]). *)
 
 let rec assemble_body = function
   | [] -> failwith "PasCard parse: missing body"
+  | Fun _ :: rest -> assemble_body rest (* skip — collected separately *)
   | [ Stmt s ] -> s
   | [ Bind (x, _) ] ->
       failwith
         (Printf.sprintf "PasCard parse: let %s = … needs a following body" x)
   | Bind (x, e) :: rest -> Let (x, e, assemble_body rest)
   | Stmt s :: rest -> Seq (s, assemble_body rest)
+
+(** Split body stream into statement items and block [Fun] decls (doc order). *)
+let partition_body_items (items : body_item list) :
+    body_item list * fun_decl list =
+  let rec go stmts funs = function
+    | [] -> (List.rev stmts, List.rev funs)
+    | Fun f :: rest -> go stmts (f :: funs) rest
+    | item :: rest -> go (item :: stmts) funs rest
+  in
+  go [] [] items
 
 let nest_case scrut arms otherwise =
   let rec nest = function
@@ -29,7 +42,8 @@ type hdr =
   | HRedeemer of redeemer_tag
   | HSchema of schema_decl
   | HType of type_decl
-  | HFun of fun_decl
+  (** Functions are body-stream only ([Fun] items) to avoid FUNCTION
+      shift/reduce between headers and body. *)
 
 let apply_headers (hs : hdr list) =
   let params = ref [ "ctx" ] in
@@ -37,7 +51,6 @@ let apply_headers (hs : hdr list) =
   let redeemer = ref None in
   let schema = ref None in
   let types = ref [] in
-  let functions = ref [] in
   let params_seen = ref false in
   let purpose_seen = ref false in
   let redeemer_seen = ref false in
@@ -63,10 +76,9 @@ let apply_headers (hs : hdr list) =
             failwith "PasCard parse: duplicate schema line";
           schema_seen := true;
           schema := Some s
-      | HType t -> types := t :: !types
-      | HFun f -> functions := f :: !functions)
+      | HType t -> types := t :: !types)
     hs;
-  (!params, !purpose, !redeemer, !schema, List.rev !types, List.rev !functions)
+  (!params, !purpose, !redeemer, !schema, List.rev !types)
 
 let builtins =
   [
@@ -117,9 +129,7 @@ main:
 program:
   | PROGRAM name = IDENT nl headers = headers items = body_items
     {
-      let params, purpose, redeemer, schema, types, functions =
-        apply_headers headers
-      in
+      let params, purpose, redeemer, schema, types = apply_headers headers in
       (* Validate schema field types against declared enums + builtins. *)
       (match schema with
       | None -> ()
@@ -132,10 +142,11 @@ program:
                      "PasCard parse: schema field %S has unknown type %S"
                      fname typ))
             s.fields);
+      let stmt_items, body_funs = partition_body_items items in
       let body =
-        match items with
+        match stmt_items with
         | [] -> failwith "PasCard parse: missing body"
-        | _ -> assemble_body items
+        | _ -> assemble_body stmt_items
       in
       {
         name;
@@ -146,7 +157,7 @@ program:
         redeemer;
         schema;
         types;
-        functions;
+        functions = body_funs;
       }
     }
   ;
@@ -189,15 +200,6 @@ header:
     {
       HSchema
         { schema_name = name; schema_version = ver; fields }
-    }
-  | FUNCTION name = IDENT fparams = idents EQ body = expr
-    {
-      HFun
-        {
-          fun_name = name;
-          fun_params = fparams;
-          fun_body = Pure body;
-        }
     }
   ;
 
@@ -248,6 +250,41 @@ body_items:
 body_item:
   | LET id = IDENT EQ e = expr { Bind (id, e) }
   | s = stmt { Stmt s }
+  (** Pure expression function (same line as [=]). *)
+  | FUNCTION name = IDENT fparams = idents EQ e = expr
+    {
+      Fun
+        {
+          fun_name = name;
+          fun_params = fparams;
+          fun_body = Pure e;
+        }
+    }
+  (** Multi-stmt block function. *)
+  | FUNCTION name = IDENT fparams = idents nl items = fun_block_items
+    END_FUNCTION
+    {
+      let body = assemble_body items in
+      Fun
+        {
+          fun_name = name;
+          fun_params = fparams;
+          fun_body = Block body;
+        }
+    }
+  ;
+
+(** Block function body: ≥1 simple items (no empty rule — avoids S/R that
+    reduces empty before [require-*] and demands [end-function] early). *)
+fun_block_items:
+  | item = fun_block_item NEWLINE rest = fun_block_items { item :: rest }
+  | item = fun_block_item NEWLINE { [ item ] }
+  | item = fun_block_item { [ item ] }
+  ;
+
+fun_block_item:
+  | LET id = IDENT EQ e = expr { Bind (id, e) }
+  | s = simple_stmt { Stmt s }
   ;
 
 (** Scalar expressions for let RHS and function bodies. *)
