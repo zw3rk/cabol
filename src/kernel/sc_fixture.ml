@@ -73,10 +73,14 @@ let data_script_info_spending ~(tx_id : string) ~(index : int)
 let data_script_info_minting ~(currency_symbol : string) : U.data =
   constr P.ScriptInfo.minting_tag [ b currency_symbol ]
 
-(** Minimal TxInfo stub: 16 fields, mostly empty; signatories empty. *)
-let data_txinfo_stub () : U.data =
+(** Minimal TxInfo stub: 16 fields, mostly empty; signatories empty.
+
+    Teaching residual path (NR-SC-DATA-CEK): the [fee] field carries
+    [lovelace_have] as [I n] so CEK residuals can project a lovelace axis
+    without a full multi-asset Value map decode. Real chain fees are not
+    this encoding — document as fixture teaching convention only. *)
+let data_txinfo_stub ~(lovelace_have : int) : U.data =
   let empty_list = list [] in
-  let zero = i 0 in
   constr P.TxInfo.constr_tag
     [
       empty_list;
@@ -85,8 +89,8 @@ let data_txinfo_stub () : U.data =
       (* ref inputs *)
       empty_list;
       (* outputs *)
-      zero;
-      (* fee *)
+      i lovelace_have;
+      (* fee — teaching stand-in for lovelace_have (see above) *)
       empty_list;
       (* mint map stand-in *)
       empty_list;
@@ -111,7 +115,7 @@ let to_script_context_data (fx : t) : U.data =
   | Spending s ->
       constr P.ScriptContext.constr_tag
         [
-          data_txinfo_stub ();
+          data_txinfo_stub ~lovelace_have:s.lovelace_have;
           i s.redeemer_int;
           data_script_info_spending ~tx_id:s.tx_id ~index:s.out_index
             ~beneficiary:s.datum_beneficiary ~deadline_ms:s.deadline_posix_ms;
@@ -119,7 +123,7 @@ let to_script_context_data (fx : t) : U.data =
   | Minting m ->
       constr P.ScriptContext.constr_tag
         [
-          data_txinfo_stub ();
+          data_txinfo_stub ~lovelace_have:m.lovelace_have;
           i m.redeemer_int;
           data_script_info_minting ~currency_symbol:m.currency_symbol;
         ]

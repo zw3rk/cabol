@@ -22,6 +22,11 @@ type t =
   | Spending of spending_t
   | Minting of minting_t
 
+(** Encode fixture to ScriptContext Data.
+
+    Teaching convention: TxInfo [fee] field is [I lovelace_have] so residual
+    CEK paths can project a lovelace axis without full multi-asset Value
+    decode (NR-SC-DATA-CEK rung). Not a claim about real chain fee layout. *)
 val to_script_context_data : t -> Cabol_uplc.Uplc_ast.data
 val of_script_context_data : Cabol_uplc.Uplc_ast.data -> (t, string) result
 

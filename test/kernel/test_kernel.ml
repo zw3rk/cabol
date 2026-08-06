@@ -1025,6 +1025,24 @@ let test_sc_fixture_shared_data_blob _ctxt =
       assert_equal ~printer:string_of_int 1000 s.deadline_posix_ms
   | Ok _ -> assert_failure "expected Spending"
 
+(** S1 teaching: TxInfo fee field carries lovelace_have for residual CEK. *)
+let test_sc_fixture_lovelace_in_txinfo_fee _ctxt =
+  let open Cabol_uplc.Uplc_ast in
+  let fx_ok = Kernel.Sc_fixture.c01_accept_fixture () in
+  let fx_bad = Kernel.Sc_fixture.c01_reject_lovelace_fixture () in
+  let fee_of d =
+    match d with
+    | Constr (_, [ Constr (_, tx_fields); _; _ ]) -> (
+        match List.nth_opt tx_fields 3 with
+        | Some (I z) -> Z.to_int z
+        | _ -> assert_failure "fee field not I")
+    | _ -> assert_failure "expected SC Constr [txinfo;redeemer;scriptInfo]"
+  in
+  assert_equal ~printer:string_of_int 10
+    (fee_of (Kernel.Sc_fixture.to_script_context_data fx_ok));
+  assert_equal ~printer:string_of_int 3
+    (fee_of (Kernel.Sc_fixture.to_script_context_data fx_bad))
+
 (** S2: Data_project extracts VestingDatum fields without TSelect. *)
 let test_data_project_vesting_fields _ctxt =
   let d =
@@ -1236,6 +1254,8 @@ let suite =
          "sc_fixture flat int params" >:: test_sc_fixture_flat_params;
          "S1: sc_fixture shared Data blob roundtrip"
          >:: test_sc_fixture_shared_data_blob;
+         "S1: sc_fixture lovelace_have in TxInfo fee (teaching)"
+         >:: test_sc_fixture_lovelace_in_txinfo_fee;
          "S2: Data_project vesting Constr fields"
          >:: test_data_project_vesting_fields;
          "KERN-010 suite skeleton fixture table"
