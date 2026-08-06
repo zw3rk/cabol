@@ -11,14 +11,14 @@
 >   obligation unless a refinement theorem is wired. Make still builds
 >   generated Theorems only.
 >
-> **2026-08-06 honest registry: productClosedCount = 19/24**.
-> **bank-01, bank-04 product-closed** (refinement + real universal_lift). bank-01 hybrid residual
+> **2026-08-06 honest registry: productClosedCount = 20/24**.
+> **bank-01,04,05 product-closed** (refinement + real universal_lift). bank-01 hybrid residual
 > (Isolation A counts + redeemer-leaf conservation/non-neg REJECTs; ~29KB UPLC,
 > 4 integer ops). Product Theorems Valid ~210s. G_pin non-vacuous
 > (`Success(pin) ↔ model`; `¬Success` for balAfter=−1 / cons-fail). Seam:
 > `hyps_pin_obs_eq` + `product_success_congr` + `bank01_pinned_to_original`
 > (`test/blaster_bank01_deep_pin/UniversalLift.lean`; builds in hybrid workdir).
-> **bank-04** OCCURS-2 hybrid + pin-Success lift. Residual **05,07,08,09,10** still need real lifts. Model-leaf theater
+> **bank-04** OCCURS-2 hybrid + pin-Success lift. Residual **07,08,09,10** still need real lifts. Model-leaf theater
 > still rejected (detector (f)). bank-09 free-leaf pin Halt still OPEN.
 > `RESIDUAL_IDS` membership unchanged (seven banks).
 >

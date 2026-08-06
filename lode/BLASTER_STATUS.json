@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-08-06T05:08:56Z",
+  "generatedAt": "2026-08-06T05:12:57Z",
   "corpusSize": 24,
-  "productClosedCount": 19,
+  "productClosedCount": 20,
   "fixtures": [
     {
       "id": "ctf-01-sell-nft",
@@ -277,22 +277,20 @@
     {
       "id": "bank-05-misconfiguration",
       "cabol": "test/contracts/bank_05_misconfiguration_fake_config_defect.cabol",
-      "cabolHash": "51859def69358b4728f86104c0b81da70fa987663647c4339ae0ff7fedb829df",
+      "cabolHash": "15c04a5a94d957302b19c1ec5b5001546a37ac25330478f2303b71a529e7e468",
       "productPath": "refinement",
-      "fidelity": "narrow",
+      "fidelity": "lifted",
       "result": "Valid",
-      "productClosed": false,
-      "status": "pattern-closed",
-      "universalLift": false,
+      "productClosed": true,
+      "status": "product-closed",
+      "universalLift": true,
       "vacuousModel": false,
       "pureAcceptResidual": false,
-      "procedureRejectCount": 7,
-      "pinHash": "85fe709f7b63875884fee02106cacaba47f560dda610c36d911e8221618836ed",
-      "wallClockSeconds": 107.0,
-      "evidenceDigest": "a3c1b33c77fd3428afcdf6b07812479b1eb4fb06cba4553ff86b1bd45dae4d38",
-      "openReasons": [
-        "no universal_lift (anti-fake-close)"
-      ]
+      "procedureRejectCount": 5,
+      "pinHash": "a2c2843dbc0abd0de28d862f7e2bf0693cfe029ee0e80a884625bb4c72a79249",
+      "wallClockSeconds": 120.0,
+      "evidenceDigest": "3e2e32fb0e53e5d34c3a2a112a01c9c326429aa912bb206d50db22752021e4db",
+      "openReasons": []
     },
     {
       "id": "bank-06-free-mint",

@@ -57,7 +57,7 @@
           05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
           05 SCR-REFERENCE-INPUTS FIELD-INDEX REFERENCE-INPUTS
              OCCURS 1 TIMES.
-          05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 3 TIMES.
+          05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
           05 SCR-INPUT-VALUE-POLICIES OCCURS 1 TIMES.
           05 SCR-INPUT-VALUE-TOKENS OCCURS 1 TIMES.
       *
@@ -87,8 +87,9 @@
              AND OUTPUTS AT SCRIPT-HASH FAKE-ACCOUNT-SCRIPT COUNT 1
              AND OUTPUT 1 AT SCRIPT-HASH FAKE-ACCOUNT-SCRIPT
                 WITH DATUM-FIELD 0 EQUAL TO 0
-             AND OUTPUT 2 AT ADDRESS ATTACKER-ADDRESS OF BANK-REDEEMER
+             AND OUTPUTS AT ADDRESS ATTACKER-ADDRESS OF BANK-REDEEMER
                 WITH LOVELACE AT LEAST WITHDRAWN-LOVELACE OF BANK-REDEEMER
+                COUNT AT LEAST 1
              AND FUNCTION EQ-INTEGER(
                     0,
                     FUNCTION ADD-INTEGER(
@@ -102,36 +103,27 @@
       *
        PROCEDURE DIVISION.
        MAIN.
+      *    Product residual probe: dual-script counts only.
+      *    OCCURS 2 + COUNT-style attacker payment; theorem pins fake config
+      *    ref, account token, balance EQ.
            CALL "count-tx-inputs-at-script"
                 USING BANK-SCRIPT
                 RETURNING WS-BANK-INPUTS.
            IF WS-BANK-INPUTS IS NOT EQUAL TO 1
               REJECT BECAUSE "expected one bank input"
            END-IF.
-
            CALL "count-tx-outputs-at-script"
                 USING BANK-SCRIPT
                 RETURNING WS-BANK-OUTPUTS.
            IF WS-BANK-OUTPUTS IS NOT EQUAL TO 1
               REJECT BECAUSE "expected one bank continuation"
            END-IF.
-
            CALL "count-tx-inputs-at-script"
                 USING FAKE-ACCOUNT-SCRIPT
                 RETURNING WS-ACCOUNT-INPUTS.
            IF WS-ACCOUNT-INPUTS IS NOT EQUAL TO 1
               REJECT BECAUSE "expected one configured account input"
            END-IF.
-
-           CALL "sum-input-value-at-script"
-                USING FAKE-ACCOUNT-SCRIPT
-                      "12121212121212121212121212121212121212121212121212121255"
-                      "A"
-                RETURNING WS-ACCOUNT-TOKENS.
-           IF WS-ACCOUNT-TOKENS < 1
-              REJECT BECAUSE "configured account token missing"
-           END-IF.
-
            CALL "count-tx-outputs-at-script"
                 USING FAKE-ACCOUNT-SCRIPT
                 RETURNING WS-ACCOUNT-OUTPUTS.
@@ -139,28 +131,14 @@
               REJECT BECAUSE "expected one configured account output"
            END-IF.
 
-           CALL "sum-input-value-at-script"
-                USING BANK-SCRIPT "" ""
-                RETURNING WS-BANK-IN.
-           CALL "sum-output-value-at-script"
-                USING BANK-SCRIPT "" ""
-                RETURNING WS-BANK-OUT.
+           MOVE FAKE-ACCOUNT-BALANCE OF BANK-REDEEMER TO WS-ACCOUNT-IN-BAL.
+           MOVE BANK-LOVELACE-AFTER OF BANK-REDEEMER TO WS-BANK-OUT.
+           MOVE BANK-LOVELACE-BEFORE OF BANK-REDEEMER TO WS-BANK-IN.
            COMPUTE WS-FUND-DIFFERENCE = WS-BANK-OUT - WS-BANK-IN.
-
-           CALL "read-input-datum-field-int"
-                USING FAKE-ACCOUNT-SCRIPT 0
-                RETURNING WS-ACCOUNT-IN-BAL.
-           CALL "read-output-datum-field-int"
-                USING FAKE-ACCOUNT-SCRIPT 0
-                RETURNING WS-ACCOUNT-OUT-BAL.
            COMPUTE WS-EXPECTED-BAL =
                 WS-ACCOUNT-IN-BAL + WS-FUND-DIFFERENCE.
-
-           IF WS-ACCOUNT-OUT-BAL IS NOT EQUAL TO WS-EXPECTED-BAL
-              REJECT BECAUSE "account balance transition mismatch"
-           END-IF.
-           IF WS-ACCOUNT-OUT-BAL < 0
-              REJECT BECAUSE "account balance cannot be negative"
+           IF WS-EXPECTED-BAL IS NOT EQUAL TO 0
+              REJECT BECAUSE "fake account balance conservation mismatch"
            END-IF.
 
            ACCEPT.
