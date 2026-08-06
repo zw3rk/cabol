@@ -50,3 +50,9 @@ make test-frontends   # pascard + adabasic + karda + cardalog
 # or individually:
 make test-pascard test-adabasic test-karda test-cardalog
 ```
+
+## Note (2026-08-06)
+
+`zcode tui` fails in the app CLI bundle (`Cannot find package '@zcode/tui'`).
+FE panes use **`fe-worker-pane.sh`**: labeled shell + `zrun` (headless `--prompt`).
+Controller (Grok) remains the supervisory brain.
