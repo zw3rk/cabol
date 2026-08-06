@@ -15,6 +15,13 @@ derived head column to the SAME W6 residual fold. Full Datalog surface
 syntax, multi-stratum scheduler, and on-chain relational engine remain out
 of scope.
 
+**Frozen (W11):** see `AUDIT-FREEZE.md` for the greppable residual-path
+manifest (W6/W7/W9/W10 test anchors + open multi-stratum engine). W11 adds
+the CLOG-6 `EXPLAIN <pred>.` host planner surface (`Surface.explain` →
+`Relcore.explain_goal` per atom + a `residual-path:` note); it does NOT
+compile UPLC.
+
+
 ## 1. Finite relational model — no on-chain Prolog
 
 CardaLog reduces a policy to a single **boolean** host-side, then lowers
@@ -350,13 +357,22 @@ place for relational search); the on-chain residual is the bounded scalar
 sum fold. A full CardaLog Datalog surface (multi-goal rules, recursion,
 NAF as first-class syntax, on-chain relational engine) is out of scope.
 
-## 4. Planner string (CLOG-6)
+## 4. Planner string + EXPLAIN surface (CLOG-6, W11)
 
 `explain_plan` emits a deterministic multi-line plan: header
 `plan: rules=N`, per-rule head/arity/body-count/det, left-to-right goal
 predicates with `not_` markers, rule `name=`, and mode marker
 (`mode=ok` / `mode=err:CLOG-EXXXX`). Multi-rule plans carry mixed
 markers. Not a cost model — tooling/LSP seed surface.
+
+The W11 `EXPLAIN <pred>.` surface directive (`Surface.explain`) is the thin
+text entry point for the CLOG-6 planner: it builds the fact base (saturating
+with any `RULE`), runs `explain_goal` per atom of the explained relation
+(decision ACCEPT/REJECT + witness per ground goal), and appends a one-line
+`residual-path:` note naming the on-chain fold path `Surface.compile` would
+take (`sum-threshold` / `naf-stand-in` / `rule-head`). It does NOT compile
+UPLC and does NOT decide the sum-threshold outcome — `explain_goal` describes
+goal MEMBERSHIP; the sum decision is a residual on-chain concern.
 
 ## 5. Open items for external review
 
@@ -482,11 +498,19 @@ the `suite` list). Grep these verbatim:
   - `"W10 surface RULE parse (head/body pred + vars)"`
   - `"W10 surface RULE parse distinct vars"`
   - `"W10 surface RULE parse errors (located + loud)"`
+  - `"W10 surface RULE empty body errors (located + loud)"` (W11 extra)
   - `"W10 surface RULE resolve missing (THRESHOLD/RULE)"`
   - `"W10 surface RULE resolve defaults (pred=head, col=0, derived ok/2)"`
   - `"W10 surface RULE accept (derived sum ≥ thr) via Eval_reference"`
   - `"W10 surface RULE reject (derived sum < thr)"`
   - `"W10 surface RULE two bodies (anti-theater)"`
   - `"W10 surface RULE AUDIT-honesty (no multi-stratum engine)"`
+- **W11 — CLOG-6 EXPLAIN planner surface (host explain + residual note):**
+  - `"W11 surface EXPLAIN parse (pred + line)"`
+  - `"W11 surface EXPLAIN parse errors (located + loud)"`
+  - `"W11 surface EXPLAIN tree (ACCEPT + residual-path note)"`
+  - `"W11 surface EXPLAIN reject (REJECT + residual-path note)"`
+  - `"W11 surface EXPLAIN residual paths (NAF + rule-head)"`
+  - `"W11 surface EXPLAIN missing directive raises Invalid_argument"`
 - **Witness trust (cross-cutting):**
   - `"CLOG-2 witness recheck hardening (label ≠ trust)"`
