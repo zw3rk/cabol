@@ -3681,6 +3681,296 @@ let test_w12_pluc_cost_grows_with_n _ =
     (Printf.sprintf "W12 cpu grows N=2(%d) < N=4(%d)" c2 c4)
     (c4 > c2)
 
+(** {1 W15 — table-row Constr residual (KARD-2 table-shaped bulk)}
+
+    The W15 table-row residual emits a [List Data] of [Constr 0 [IData
+    lovelace]] rows and walks each row on chain via
+    [headList]→[unConstrData]→[sndPair]→[headList]→[unIData]→[addInteger],
+    unlike the W6 list-walk residual which walks a flat [List Data] of [IData]
+    integers. This is the KARD-2 {b table-shaped} measured-residual rung.
+
+    {b Honest CEK note:} the in-tree [Eval_reference] implements the walk
+    builtins but does {e not} implement [constrData] (it falls to
+    [Unsupported]). So the residual is [Unsupported] under [Eval_reference],
+    not unit/Failure — the tests assert [is_unsupported] honestly and never
+    fake a unit outcome. [pluc] (0.2.0) supports [constrData] and measures the
+    residual in real ledger units (the measured bar). *)
+
+(** Build: the residual emits real row-shaped Data — [PConstrData] (tag 0)
+    wrapping a one-element [PMkCons]/[PIData] field list, consed with
+    [PMkCons] from [PMkNilData]. The walk destructures each row on chain via
+    [PUnConstrData]/[PSndPair]/[PHeadList]/[PUnIData] and folds with
+    [PAdd]. Accept config ([7] ≥ 1); under [Eval_reference] the residual is
+    [Unsupported] (no [constrData]), asserted honestly — not unit. *)
+let test_bulk_table_row_sum_residual_accept_build _ =
+  let amounts = [ 7 ] in
+  let prog =
+    AC.bulk_table_row_sum_residual_program ~name:"Karda-trow-ok" ~amounts
+      ~threshold:1 ~reject_message:"table-row below threshold"
+  in
+  assert_bool "table-row residual has PConstrData (row build)"
+    (cps_has_primop Cps_ast.PConstrData prog.body);
+  assert_bool "table-row residual has PIData (lovelace→Data field)"
+    (cps_has_primop Cps_ast.PIData prog.body);
+  assert_bool "table-row residual has PMkCons (field list + row list)"
+    (cps_has_primop Cps_ast.PMkCons prog.body);
+  assert_bool "table-row residual has PMkNilData (empty field/list seeds)"
+    (cps_has_primop Cps_ast.PMkNilData prog.body);
+  assert_bool "table-row residual has PHeadList (row + field peel)"
+    (cps_has_primop Cps_ast.PHeadList prog.body);
+  assert_bool "table-row residual has PTailList (row list peel)"
+    (cps_has_primop Cps_ast.PTailList prog.body);
+  assert_bool "table-row residual has PUnConstrData (row→Pair tag fields)"
+    (cps_has_primop Cps_ast.PUnConstrData prog.body);
+  assert_bool "table-row residual has PSndPair (Pair→fields)"
+    (cps_has_primop Cps_ast.PSndPair prog.body);
+  assert_bool "table-row residual has PUnIData (field→integer)"
+    (cps_has_primop Cps_ast.PUnIData prog.body);
+  assert_bool "table-row residual still has PAdd (fold)"
+    (cps_has_primop Cps_ast.PAdd prog.body);
+  assert_bool "table-row residual has PLte (threshold)"
+    (cps_has_primop Cps_ast.PLte prog.body);
+  let out =
+    AC.compile_bulk_table_row_sum_residual ~name:"Karda-trow-ok" ~amounts
+      ~threshold:1 ~reject_message:"table-row below threshold" ()
+  in
+  assert_artifacts ~label:"table-row ok" out;
+  assert_bool "table-row ok: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (* WO: uplc_text contains constrData (row build) and unConstrData (walk). *)
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      assert_bool
+        "table-row ok: uplc_text contains constrData (row-shaped Data build)"
+        (contains_sub ~sub:"constrData" arts.uplc_text);
+      assert_bool
+        "table-row ok: uplc_text contains unConstrData (row walk)"
+        (contains_sub ~sub:"unConstrData" arts.uplc_text);
+      assert_bool
+        "table-row ok: uplc_text contains sndPair (field-list select)"
+        (contains_sub ~sub:"sndPair" arts.uplc_text);
+      assert_bool
+        "table-row ok: uplc_text contains headList (row/field peel)"
+        (contains_sub ~sub:"headList" arts.uplc_text));
+  (* Honest CEK: [Eval_reference] has no [constrData], so the residual is
+     [Unsupported] — not unit. We assert [is_unsupported] rather than fake a
+     unit outcome (WO §3: "do not fake"). *)
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf
+           "table-row ok Unsupported (no constrData in CEK — honest, not \
+            faked); got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unsupported ev))
+
+(** Reject config ([3] < 6): the residual still builds the row list and walks
+    it, but the fold sum (3) < threshold (6) ⇒ [TError]. Under
+    [Eval_reference] the residual is [Unsupported] (no [constrData]) before it
+    can reach the threshold check — asserted honestly. *)
+let test_bulk_table_row_sum_residual_reject_build _ =
+  let amounts = [ 3 ] in
+  let out =
+    AC.compile_bulk_table_row_sum_residual ~name:"Karda-trow-miss" ~amounts
+      ~threshold:6 ~reject_message:"table-row below threshold" ()
+  in
+  assert_artifacts ~label:"table-row miss" out;
+  assert_bool "table-row miss: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      assert_bool "table-row miss: uplc_text contains constrData"
+        (contains_sub ~sub:"constrData" arts.uplc_text);
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf
+           "table-row miss Unsupported (no constrData in CEK); got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unsupported ev))
+
+(** Empty amounts: [List Data] is the empty list via [PMkNilData]; walk runs
+    zero steps (no [PHeadList]); threshold check runs against literal [int 0]
+    ⇒ reject. The row-list build still emits [PConstrData] count 0 (no rows),
+    so the empty residual has [PMkNilData] but no [PConstrData]/[PHeadList]. *)
+let test_bulk_table_row_sum_residual_empty _ =
+  let prog =
+    AC.bulk_table_row_sum_residual_program ~name:"Karda-trow-empty"
+      ~amounts:[] ~threshold:1 ~reject_message:"empty table-row below threshold"
+  in
+  assert_bool "empty table-row still builds PMkNilData"
+    (cps_has_primop Cps_ast.PMkNilData prog.body);
+  assert_bool "empty table-row has no PConstrData (zero rows built)"
+    (not (cps_has_primop Cps_ast.PConstrData prog.body));
+  assert_bool "empty table-row has no PHeadList (zero walk steps)"
+    (not (cps_has_primop Cps_ast.PHeadList prog.body));
+  assert_bool "empty table-row still has PLte (literal 0 check)"
+    (cps_has_primop Cps_ast.PLte prog.body);
+  let out =
+    AC.compile_bulk_table_row_sum_residual ~name:"Karda-trow-empty" ~amounts:[]
+      ~threshold:1 ~reject_message:"empty table-row below threshold" ()
+  in
+  assert_artifacts ~label:"table-row empty" out;
+  (* Empty residual has no constrData row to block, but the empty-list walk
+     uses mkNilData (CEK-supported); the literal-0 threshold check rejects. *)
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "table-row empty Failure (no rows); got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** Cost: [uplc_text] length grows with N for the table-row residual (more
+    [PMkCons]/[PConstrData] row cells + more [PHeadList]/[PTailList]/
+    [PUnConstrData]/[PSndPair]/[PUnIData]/[PAdd] walk steps). Honest:
+    text-chars, not ledger-era units. *)
+let test_bulk_table_row_sum_residual_cost_grows _ =
+  let uplc_len amounts =
+    let out =
+      AC.compile_bulk_table_row_sum_residual ~name:"Karda-trow-cost" ~amounts
+        ~threshold:1 ~reject_message:"cost probe" ()
+    in
+    match out.artifacts with
+    | None -> assert_failure "table-row cost probe: expected artifacts"
+    | Some arts -> String.length arts.uplc_text
+  in
+  let n1 = uplc_len [ 1 ] in
+  let n2 = uplc_len [ 1; 2 ] in
+  let n3 = uplc_len [ 1; 2; 3 ] in
+  let n4 = uplc_len [ 1; 2; 3; 4 ] in
+  assert_bool (Printf.sprintf "table-row N=1 uplc_len>0 got %d" n1) (n1 > 0);
+  assert_bool
+    (Printf.sprintf "table-row N=2 (%d) > N=1 (%d)" n2 n1)
+    (n2 > n1);
+  assert_bool
+    (Printf.sprintf "table-row N=3 (%d) > N=2 (%d)" n3 n2)
+    (n3 > n2);
+  assert_bool
+    (Printf.sprintf "table-row N=4 (%d) > N=3 (%d)" n4 n3)
+    (n4 > n3)
+
+(** N bound enforced: 9-element amounts raise [Invalid_argument]. Same bound
+    family as the other bulk residuals ([max_bulk_residual_n] = 8). *)
+let test_bulk_table_row_sum_bound_enforced _ =
+  let raises_invalid_arg f =
+    try
+      ignore (f ());
+      false
+    with Invalid_argument _ -> true
+  in
+  let too_many = [ 1; 2; 3; 4; 5; 6; 7; 8; 9 ] in
+  assert_bool "9-element table-row raises Invalid_argument"
+    (raises_invalid_arg
+       (fun () ->
+         ignore
+           (AC.bulk_table_row_sum_residual_program ~name:"Karda-trow-bound"
+              ~amounts:too_many ~threshold:1 ~reject_message:"bound")))
+
+(** The W15 table-row residual is genuinely different from the W6 flat
+    list-walk residual: its CPS body contains [PConstrData]/[PUnConstrData]/
+    [PSndPair] (row shape) which the W6 body does not, and the W6 body reduces
+    to unit under [Eval_reference] while the W15 body is [Unsupported]
+    (no [constrData]). Decisive anti-theater: the W15 residual is not a rename
+    of the W6 flat walk. *)
+let test_bulk_table_row_differs_from_flat_list_walk _ =
+  let amounts = [ 7 ] in
+  let prog_trow =
+    AC.bulk_table_row_sum_residual_program ~name:"Karda-trow-vs-flat"
+      ~amounts ~threshold:1 ~reject_message:"trow"
+  in
+  let prog_flat =
+    AC.bulk_sum_list_walk_residual_program ~name:"Karda-flat-vs-trow" ~amounts
+      ~threshold:1 ~reject_message:"flat"
+  in
+  assert_bool "table-row residual has PConstrData (row shape)"
+    (cps_has_primop Cps_ast.PConstrData prog_trow.body);
+  assert_bool "flat list-walk has NO PConstrData"
+    (not (cps_has_primop Cps_ast.PConstrData prog_flat.body));
+  assert_bool "table-row residual has PUnConstrData (row destructure)"
+    (cps_has_primop Cps_ast.PUnConstrData prog_trow.body);
+  assert_bool "flat list-walk has NO PUnConstrData"
+    (not (cps_has_primop Cps_ast.PUnConstrData prog_flat.body));
+  assert_bool "table-row residual has PSndPair (field-list select)"
+    (cps_has_primop Cps_ast.PSndPair prog_trow.body);
+  assert_bool "flat list-walk has NO PSndPair"
+    (not (cps_has_primop Cps_ast.PSndPair prog_flat.body));
+  (* CEK outcomes genuinely differ: flat walk → unit (CEK has the walk
+     builtins), table-row walk → Unsupported (no constrData). *)
+  let out_trow =
+    AC.compile_bulk_table_row_sum_residual ~name:"Karda-trow-vs-flat" ~amounts
+      ~threshold:1 ~reject_message:"trow" ()
+  in
+  let out_flat =
+    AC.compile_bulk_sum_list_walk_residual ~name:"Karda-flat-vs-trow" ~amounts
+      ~threshold:1 ~reject_message:"flat" ()
+  in
+  (match (out_trow.artifacts, out_flat.artifacts) with
+  | Some a_t, Some a_f ->
+      let ev_t = Eval_reference.evaluate_validator a_t in
+      let ev_f = Eval_reference.evaluate_validator a_f in
+      assert_bool
+        (Printf.sprintf "table-row Unsupported; got %s"
+           (Eval_reference.string_of_outcome ev_t))
+        (Eval_reference.is_unsupported ev_t);
+      assert_bool
+        (Printf.sprintf "flat walk unit (control); got %s"
+           (Eval_reference.string_of_outcome ev_f))
+        (Eval_reference.is_unit_success ev_f)
+  | _ -> assert_failure "table-row vs flat: expected both artifacts")
+
+(** The KARD-2 table-shaped measured-residual bar: a 2-row [Constr 0 [IData]]
+    table-row residual yields a real [pluc] cost (cpu>0, mem>0) — proving the
+    row-shaped Data build + row walk execute under [pluc] even though the
+    in-tree [Eval_reference] cannot reduce [constrData]. Skips (not fails)
+    when [pluc] is absent. *)
+let test_w15_pluc_cost_table_row_n2 _ =
+  w12_skip_if_no_pluc ();
+  let amounts = [ 1_000_000; 2_000_000 ] in
+  let r =
+    AC.pluc_cost_of_table_row_residual ~name:"Karda-w15-trow-n2" ~amounts
+      ~threshold:1 ~reject_message:"w15 trow cost" ()
+  in
+  match r with
+  | Error e -> assert_failure ("W15 pluc cost trow n2: " ^ e)
+  | Ok c ->
+      (match c.AC.cpu with
+       | None -> assert_failure "W15 pluc cost trow n2: expected cpu"
+       | Some cpu ->
+           assert_bool "W15 cpu > 0 for N=2 table-row residual" (cpu > 0));
+      (match c.AC.mem with
+       | None -> assert_failure "W15 pluc cost trow n2: expected mem"
+       | Some mem ->
+           assert_bool "W15 mem > 0 for N=2 table-row residual" (mem > 0))
+
+(** The measured table-row cost grows with N: the N=4 table-row residual
+    costs strictly more CPU than N=2 (more [constrData] row cells + more row
+    walk steps). Real ledger units via [pluc]. Skips when [pluc] absent. *)
+let test_w15_pluc_cost_table_row_grows_with_n _ =
+  w12_skip_if_no_pluc ();
+  let mk n =
+    let rec build i acc = if i > n then acc else build (i + 1) (i * 1_000_000 :: acc)
+    in
+    build 1 []
+  in
+  let cost n =
+    match
+      AC.pluc_cost_of_table_row_residual ~name:"Karda-w15-trow-grow"
+        ~amounts:(mk n) ~threshold:1 ~reject_message:"w15 trow grow" ()
+    with
+    | Error e ->
+        assert_failure ("W15 pluc cost trow grow N=" ^ string_of_int n ^ ": " ^ e)
+    | Ok c -> Option.value c.AC.cpu ~default:0
+  in
+  let c2, c4 = cost 2, cost 4 in
+  assert_bool
+    (Printf.sprintf "W15 trow cpu grows N=2(%d) < N=4(%d)" c2 c4)
+    (c4 > c2)
+
 let suite =
 
   "karda"
@@ -3875,6 +4165,21 @@ let suite =
          "W12: pluc cost of N=2 table residual (measured bar)"
            >:: test_w12_pluc_cost_residual_n2;
          "W12: measured cost grows with N" >:: test_w12_pluc_cost_grows_with_n;
+         "table-row residual accept build (row shape + honest Unsupported)"
+           >:: test_bulk_table_row_sum_residual_accept_build;
+         "table-row residual reject build (honest Unsupported)"
+           >:: test_bulk_table_row_sum_residual_reject_build;
+         "table-row residual empty (no rows)"
+           >:: test_bulk_table_row_sum_residual_empty;
+         "table-row residual cost grows with N"
+           >:: test_bulk_table_row_sum_residual_cost_grows;
+         "table-row N bound enforced" >:: test_bulk_table_row_sum_bound_enforced;
+         "table-row residual differs from flat list-walk (anti-theater)"
+           >:: test_bulk_table_row_differs_from_flat_list_walk;
+         "W15: pluc cost of N=2 table-row residual (table-shaped bar)"
+           >:: test_w15_pluc_cost_table_row_n2;
+         "W15: table-row measured cost grows with N"
+           >:: test_w15_pluc_cost_table_row_grows_with_n;
        ]
 
 let () = run_test_tt_main suite
