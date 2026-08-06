@@ -1,29 +1,59 @@
-(** PasCard surface pretty-printer (PASC-0 formatter prototype). *)
+(** PasCard surface pretty-printer (PASC-0 formatter prototype).
+
+    Emits text that the line-oriented / Menhir surface can re-parse for
+    the core multi-stmt subset (params, purpose, redeemer, let, require-*,
+    lovelace-leq, accept/reject). Full control-form fidelity (multi-line
+    if-eq/case) is best-effort. *)
 
 open Ast
 
 (* Annotate matches: [Unit]/[Int]/[Bool] are shared by [expr] and
    [redeemer_tag]; without types OCaml collapses the wrong sum. *)
 
-let rec pp_expr (e : expr) : string =
+(** Operand pretty for surface forms that take [int|id|true|false]. *)
+let rec pp_operand (e : expr) : string =
   match e with
   | Unit -> "unit"
   | Bool b -> if b then "true" else "false"
   | Int n -> string_of_int n
   | Var x -> x
-  | Eq (a, b) -> pp_expr a ^ " = " ^ pp_expr b
-  | Ne (a, b) -> pp_expr a ^ " <> " ^ pp_expr b
-  | Lt (a, b) -> pp_expr a ^ " < " ^ pp_expr b
-  | Le (a, b) -> pp_expr a ^ " <= " ^ pp_expr b
-  | Add (a, b) -> "add " ^ pp_expr a ^ " " ^ pp_expr b
+  | Eq _ | Ne _ | Lt _ | Le _ | Add _ | Call _ -> pp_expr e
+
+and pp_expr (e : expr) : string =
+  match e with
+  | Unit -> "unit"
+  | Bool b -> if b then "true" else "false"
+  | Int n -> string_of_int n
+  | Var x -> x
+  | Eq (a, b) -> pp_operand a ^ " = " ^ pp_operand b
+  | Ne (a, b) -> pp_operand a ^ " <> " ^ pp_operand b
+  | Lt (a, b) -> pp_operand a ^ " < " ^ pp_operand b
+  | Le (a, b) -> pp_operand a ^ " <= " ^ pp_operand b
+  | Add (a, b) -> "add " ^ pp_operand a ^ " " ^ pp_operand b
   | Call (f, args) ->
-      "call " ^ f ^ " " ^ String.concat " " (List.map pp_expr args)
+      "call " ^ f ^ " " ^ String.concat " " (List.map pp_operand args)
+
+(** Map [Require] AST back to surface keywords the parser accepts. *)
+let pp_require (e : expr) : string =
+  match e with
+  | Bool true -> "require-true"
+  | Bool false -> "require-false"
+  | Eq (a, b) ->
+      Printf.sprintf "require-eq %s %s" (pp_operand a) (pp_operand b)
+  | Ne (a, b) ->
+      Printf.sprintf "require-ne %s %s" (pp_operand a) (pp_operand b)
+  | Lt (a, b) ->
+      Printf.sprintf "require-lt %s %s" (pp_operand a) (pp_operand b)
+  | Le (a, b) ->
+      Printf.sprintf "require-le %s %s" (pp_operand a) (pp_operand b)
+  | other -> "require " ^ pp_expr other
 
 let rec pp_stmt (s : stmt) : string =
   match s with
   | Accept -> "accept"
-  | Reject msg -> "reject " ^ msg
-  | Require (e, _) -> "require " ^ pp_expr e
+  | Reject msg ->
+      if String.trim msg = "" then "reject" else "reject " ^ msg
+  | Require (e, _) -> pp_require e
   | RequireLovelaceLeq { need; have; _ } ->
       Printf.sprintf "lovelace-leq %d %d" need have
   | RequireValueLeq { need_lovelace; have_lovelace; _ } ->
@@ -31,17 +61,37 @@ let rec pp_stmt (s : stmt) : string =
   | Let (x, e, body) ->
       Printf.sprintf "let %s = %s\n%s" x (pp_expr e) (pp_stmt body)
   | Seq (a, b) -> pp_stmt a ^ "\n" ^ pp_stmt b
-  | If (c, t, e) ->
-      Printf.sprintf "if %s then %s else %s" (pp_expr c) (pp_stmt t)
-        (pp_stmt e)
+  | If (c, t, e) -> (
+      (* Prefer multi-line if-eq / if-lt / … surface when condition is a
+         binary compare on operands; else fall back to a one-liner. *)
+      match c with
+      | Eq (a, b) ->
+          Printf.sprintf "if-eq %s %s\n%s\nelse\n%s\nend-if" (pp_operand a)
+            (pp_operand b) (pp_stmt t) (pp_stmt e)
+      | Ne (a, b) ->
+          Printf.sprintf "if-ne %s %s\n%s\nelse\n%s\nend-if" (pp_operand a)
+            (pp_operand b) (pp_stmt t) (pp_stmt e)
+      | Lt (a, b) ->
+          Printf.sprintf "if-lt %s %s\n%s\nelse\n%s\nend-if" (pp_operand a)
+            (pp_operand b) (pp_stmt t) (pp_stmt e)
+      | Le (a, b) ->
+          Printf.sprintf "if-le %s %s\n%s\nelse\n%s\nend-if" (pp_operand a)
+            (pp_operand b) (pp_stmt t) (pp_stmt e)
+      | other ->
+          Printf.sprintf "if %s then %s else %s" (pp_expr other) (pp_stmt t)
+            (pp_stmt e))
   | Call_stmt (f, args) ->
-      "call " ^ f ^ " " ^ String.concat " " (List.map pp_expr args)
+      "call " ^ f ^ " " ^ String.concat " " (List.map pp_operand args)
 
 let pp_purpose (p : Cabol_kernel.Script_context.purpose option) : string =
   match p with
   | None -> ""
   | Some pur ->
-      "purpose " ^ Cabol_kernel.Script_context.purpose_to_string pur ^ "\n"
+      (* Lowercase matches surface docs; parser is case-insensitive. *)
+      "purpose "
+      ^ String.lowercase_ascii
+          (Cabol_kernel.Script_context.purpose_to_string pur)
+      ^ "\n"
 
 let pp_redeemer (r : redeemer_tag option) : string =
   match r with

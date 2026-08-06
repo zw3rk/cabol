@@ -756,3 +756,85 @@ let eval_with_sc_fixture_data (fx : Cabol_kernel.Sc_fixture.t)
     | Some arts -> Eval_reference.evaluate_validator_with_data arts ctx
   in
   (out, ev)
+
+(* -------------------------------------------------------------------------- *)
+(* PASC-5: cost report stub + CIP-57 blueprint stub (PasCard-native JSON)     *)
+(* -------------------------------------------------------------------------- *)
+
+(** Escape a string for JSON double-quoted contexts (minimal). *)
+let json_escape (s : string) : string =
+  let buf = Buffer.create (String.length s + 8) in
+  String.iter
+    (fun c ->
+      match c with
+      | '"' -> Buffer.add_string buf "\\\""
+      | '\\' -> Buffer.add_string buf "\\\\"
+      | '\n' -> Buffer.add_string buf "\\n"
+      | '\r' -> Buffer.add_string buf "\\r"
+      | '\t' -> Buffer.add_string buf "\\t"
+      | c when Char.code c < 0x20 ->
+          Buffer.add_string buf (Printf.sprintf "\\u%04x" (Char.code c))
+      | c -> Buffer.add_char buf c)
+    s;
+  Buffer.contents buf
+
+(** PASC-5 cost-report stub from a compile outcome.
+
+    Text-size / fingerprint measurements only — **not** ledger-era CPU or
+    memory units (those need [pluc], still deferred). Always returns a
+    compact JSON object; [ok] is false when [artifacts = None]. *)
+let cost_report_json (out : Compile.compile_outcome) : string =
+  let diag_n = List.length out.diagnostics in
+  let has_err = Diagnostic.has_error out.diagnostics in
+  match out.artifacts with
+  | None ->
+      Printf.sprintf
+        {|{"ok":false,"language_id":"%s","language_version":"%s","uplc_chars":0,"uplc_compact_chars":0,"source_map_chars":0,"has_source_map":false,"build_fingerprint":null,"diagnostic_count":%d,"has_error":%s,"unit":"text-chars-not-ledger"}|}
+        language_id language_version diag_n
+        (if has_err then "true" else "false")
+  | Some arts ->
+      let compact_n =
+        match arts.uplc_compact_text with
+        | None -> 0
+        | Some t -> String.length t
+      in
+      let map_n, has_map =
+        match arts.source_map_v3 with
+        | None -> (0, false)
+        | Some t -> (String.length t, true)
+      in
+      Printf.sprintf
+        {|{"ok":true,"language_id":"%s","language_version":"%s","uplc_chars":%d,"uplc_compact_chars":%d,"source_map_chars":%d,"has_source_map":%s,"build_fingerprint":"%s","diagnostic_count":%d,"has_error":%s,"unit":"text-chars-not-ledger"}|}
+        language_id language_version
+        (String.length arts.uplc_text)
+        compact_n map_n
+        (if has_map then "true" else "false")
+        (json_escape arts.build_fingerprint)
+        diag_n
+        (if has_err then "true" else "false")
+
+(** PASC-5 CIP-57-shaped blueprint **stub** (not full monorepo [Cip57]).
+
+    Monorepo [Cabol_common.Cip57] expects CABOL surface [Ast.program]
+    (identification / LINKAGE records). PasCard host AST has no such
+    fields, so this emits a minimal hand-built JSON document suitable as
+    a tooling placeholder. [compiledCode] is empty until a double-CBOR
+    hex path is wired; [hash] is omitted. Returns [None] when compile
+    produced no artifacts. *)
+let blueprint_stub_json ~(title : string) (out : Compile.compile_outcome) :
+    string option =
+  match out.artifacts with
+  | None -> None
+  | Some arts ->
+      let uplc_chars = String.length arts.uplc_text in
+      let body =
+        Printf.sprintf
+          {|{"preamble":{"title":"%s","description":"PasCard CIP-57 stub (not full Cip57; no double-CBOR hex yet)","version":"%s","plutusVersion":"v3","license":"Apache-2.0","language":"%s"},"validators":[{"title":"%s","compiledCode":"","compiledCodeNote":"stub: UPLC text present (%d chars); hex envelope deferred","sourceMapPresent":%s}],"definitions":{},"pascardStub":true,"buildFingerprint":"%s"}|}
+          (json_escape title) language_version language_id (json_escape title)
+          uplc_chars
+          (match arts.source_map_v3 with
+          | Some _ -> "true"
+          | None -> "false")
+          (json_escape arts.build_fingerprint)
+      in
+      Some body

@@ -3117,9 +3117,30 @@ let test_parse_error_corpus _ =
       "program P\nparams ctx\nwhen Claim\naccept\n";
       "program P\nparams ctx\nend-case\naccept\n";
       "program P\nparams ctx\nrequire-schema-lock\naccept\n";
+      (* PASC-6 wave3 freeze: ≥10 more negative / located-error cases *)
+      "program P\nparams ctx\nrequire-between 1 2\naccept\n";
+      "program P\nparams ctx\nrequire-between a b c d\naccept\n";
+      "program P\nparams ctx\nrequire-ne 1\naccept\n";
+      "program P\nparams ctx\nbound signers notint\naccept\n";
+      "program P\nparams ctx\nbound signers 3\nrequire-len other 1\naccept\n";
+      "program P\nparams ctx\nlist signers a b\naccept\n";
+      "program P\nparams ctx\nthreshold of 2\naccept\n";
+      "program P\nparams ctx\nif-lt 1\naccept\nelse\nreject\nend-if\n";
+      "program P\nparams ctx\nif-le x y z\naccept\nend-if\n";
+      "program P\nparams ctx\nelse\naccept\n";
+      "program P\nparams ctx\nend-if\naccept\n";
+      "program P\nparams ctx\nfunction Foo\naccept\n";
+      "program P\nparams ctx\ntype Act enum\naccept\n";
+      "program P\nparams ctx\ntype R record\naccept\n";
+      "program P\nparams ctx\nschema S 1 a:\naccept\n";
+      "program P\nparams ctx\ncall\naccept\n";
+      "program P\nparams ctx\nlet x = call\naccept\n";
+      "program P\nparams ctx\nlet x = add 1\naccept\n";
+      "\n\nprogram\n";
+      "program P\npurpose spending minting rewarding\naccept\n";
     ]
   in
-  assert_bool "corpus size ≥ 40" (List.length cases >= 40);
+  assert_bool "corpus size ≥ 50" (List.length cases >= 50);
   List.iteri
     (fun i src ->
       match Pascard.Parse.of_string src with
@@ -3378,6 +3399,128 @@ let test_vesting_refund_example_file _ =
       assert_artifacts_ok ~label:"vesting_refund example compile"
         (Pascard.compile_program p)
 
+(** Structural stmt equality ignoring Require/Reject message strings
+    (pretty drops custom messages; re-parse uses keyword defaults). *)
+let rec expr_equal (a : Pascard.Ast.expr) (b : Pascard.Ast.expr) : bool =
+  match (a, b) with
+  | Unit, Unit -> true
+  | Bool x, Bool y -> x = y
+  | Int x, Int y -> x = y
+  | Var x, Var y -> String.equal x y
+  | Eq (a1, a2), Eq (b1, b2)
+  | Ne (a1, a2), Ne (b1, b2)
+  | Lt (a1, a2), Lt (b1, b2)
+  | Le (a1, a2), Le (b1, b2)
+  | Add (a1, a2), Add (b1, b2) ->
+      expr_equal a1 b1 && expr_equal a2 b2
+  | Call (f, xs), Call (g, ys) ->
+      String.equal f g
+      && List.length xs = List.length ys
+      && List.for_all2 expr_equal xs ys
+  | _ -> false
+
+let rec stmt_shape_equal (a : Pascard.Ast.stmt) (b : Pascard.Ast.stmt) : bool =
+  match (a, b) with
+  | Accept, Accept -> true
+  | Reject _, Reject _ -> true
+  | Require (e1, _), Require (e2, _) -> expr_equal e1 e2
+  | ( RequireLovelaceLeq { need = n1; have = h1; _ },
+      RequireLovelaceLeq { need = n2; have = h2; _ } ) ->
+      n1 = n2 && h1 = h2
+  | ( RequireValueLeq { need_lovelace = n1; have_lovelace = h1; _ },
+      RequireValueLeq { need_lovelace = n2; have_lovelace = h2; _ } ) ->
+      n1 = n2 && h1 = h2
+  | Let (x, e1, b1), Let (y, e2, b2) ->
+      String.equal x y && expr_equal e1 e2 && stmt_shape_equal b1 b2
+  | Seq (a1, a2), Seq (b1, b2) ->
+      stmt_shape_equal a1 b1 && stmt_shape_equal a2 b2
+  | If (c1, t1, e1), If (c2, t2, e2) ->
+      expr_equal c1 c2 && stmt_shape_equal t1 t2 && stmt_shape_equal e1 e2
+  | Call_stmt (f, xs), Call_stmt (g, ys) ->
+      String.equal f g
+      && List.length xs = List.length ys
+      && List.for_all2 expr_equal xs ys
+  | _ -> false
+
+(** PASC-0: pretty-print roundtrip for one multi-stmt program. *)
+let test_pretty_roundtrip_multi_stmt _ =
+  let src =
+    String.concat "\n"
+      [
+        "program MultiRound";
+        "purpose spending";
+        "params ctx";
+        "redeemer unit";
+        "let n = 7";
+        "require-eq n 7";
+        "require-lt 0 1";
+        "lovelace-leq 5 10";
+        "accept";
+        "";
+      ]
+  in
+  match Pascard.Parse.of_string src with
+  | Error msg -> assert_failure ("parse multi-stmt: " ^ msg)
+  | Ok p1 -> (
+      let pretty = Pascard.Pretty.of_program p1 in
+      assert_bool "pretty mentions require-eq"
+        (contains_substr pretty "require-eq");
+      assert_bool "pretty mentions lovelace-leq"
+        (contains_substr pretty "lovelace-leq");
+      match Pascard.Parse.of_string pretty with
+      | Error msg ->
+          assert_failure
+            (Printf.sprintf "pretty re-parse failed: %s\n--- pretty ---\n%s"
+               msg pretty)
+      | Ok p2 ->
+          assert_equal ~printer:(fun s -> s) ~msg:"name" p1.name p2.name;
+          assert_equal ~msg:"params" p1.params p2.params;
+          assert_equal ~printer:purpose_printer ~msg:"purpose" p1.purpose
+            p2.purpose;
+          assert_equal ~printer:redeemer_printer ~msg:"redeemer" p1.redeemer
+            p2.redeemer;
+          assert_bool "body shape equal after roundtrip"
+            (stmt_shape_equal p1.body p2.body);
+          assert_artifacts_ok ~label:"roundtrip compile p2"
+            (Pascard.compile_program p2))
+
+(** PASC-5: cost_report_json + blueprint_stub_json on compile outcome. *)
+let test_cost_report_and_blueprint_stub _ =
+  let out =
+    Pascard.compile_source
+      "program CostStub\nparams ctx\nrequire-eq 1 1\naccept\n"
+  in
+  assert_artifacts_ok ~label:"cost stub compile" out;
+  let report = Pascard.cost_report_json out in
+  assert_bool "cost report has ok:true" (contains_substr report "\"ok\":true");
+  assert_bool "cost report has uplc_chars"
+    (contains_substr report "\"uplc_chars\":");
+  assert_bool "cost report unit is text-chars"
+    (contains_substr report "text-chars-not-ledger");
+  assert_bool "cost report language_id pascard"
+    (contains_substr report "\"language_id\":\"pascard\"");
+  (match out.artifacts with
+  | None -> assert_failure "unreachable"
+  | Some arts ->
+      assert_bool "uplc_chars reflects artifact length"
+        (contains_substr report
+           (Printf.sprintf "\"uplc_chars\":%d" (String.length arts.uplc_text))));
+  (match Pascard.blueprint_stub_json ~title:"CostStub" out with
+  | None -> assert_failure "blueprint_stub expected Some"
+  | Some bp ->
+      assert_bool "blueprint preamble" (contains_substr bp "\"preamble\"");
+      assert_bool "blueprint validators" (contains_substr bp "\"validators\"");
+      assert_bool "blueprint marks stub" (contains_substr bp "pascardStub");
+      assert_bool "blueprint plutus v3"
+        (contains_substr bp "\"plutusVersion\":\"v3\""));
+  (* Failure path: cost report still JSON with ok:false. *)
+  let bad = Pascard.compile_source "not a program\n" in
+  assert_bool "bad compile has error" (Diagnostic.has_error bad.diagnostics);
+  let bad_report = Pascard.cost_report_json bad in
+  assert_bool "bad cost ok:false" (contains_substr bad_report "\"ok\":false");
+  assert_equal ~msg:"blueprint None on fail" None
+    (Pascard.blueprint_stub_json ~title:"x" bad)
+
 let suite =
   "pascard"
   >::: [
@@ -3560,8 +3703,12 @@ let suite =
          >:: test_sc_data_to_c01_eval_path;
          "PASC-4: bound_coll threshold treasury host+residual"
          >:: test_bound_coll_threshold_treasury;
-         "PASC-0/PASC-6: parse error corpus (≥40 located errors)"
+         "PASC-0/PASC-6: parse error corpus (≥50 located errors)"
          >:: test_parse_error_corpus;
+         "PASC-0: pretty multi-stmt roundtrip"
+         >:: test_pretty_roundtrip_multi_stmt;
+         "PASC-5: cost_report_json + blueprint_stub_json"
+         >:: test_cost_report_and_blueprint_stub;
          "PASC-0: schema header parse" >:: test_parse_schema_header;
          "PASC-0: if-eq-accept residual" >:: test_parse_if_eq_accept;
          "PASC-0: pretty of_program non-empty" >:: test_pretty_program;

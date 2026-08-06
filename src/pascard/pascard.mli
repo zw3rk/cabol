@@ -523,3 +523,21 @@ val eval_with_sc_fixture_data :
   Cabol_kernel.Sc_fixture.t ->
   Ast.program ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
+(** {1 PASC-5 artifact stubs (cost report + blueprint)} *)
+
+(** Compact JSON cost-report stub from a compile outcome.
+
+    Reports UPLC / source-map **character lengths** and build fingerprint.
+    Not ledger-era CPU/memory units. Always returns a JSON object; [ok]
+    is [false] when [artifacts = None]. *)
+val cost_report_json : Cabol_backend.Compile.compile_outcome -> string
+
+(** CIP-57-shaped blueprint **stub** JSON for a successful compile.
+
+    Monorepo [Cabol_common.Cip57] targets CABOL surface AST (identification /
+    LINKAGE); PasCard emits a native minimal stub instead. [None] when
+    compile produced no artifacts. [compiledCode] is empty until double-CBOR
+    hex is wired. *)
+val blueprint_stub_json :
+  title:string -> Cabol_backend.Compile.compile_outcome -> string option
