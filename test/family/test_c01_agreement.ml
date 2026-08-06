@@ -144,6 +144,93 @@ let test_agreement_deadline_reject_both_fail _ =
   assert_bool "PasCard deadline reject Failure"
     (Eval_reference.is_failure pascard)
 
+(** NR-SC-DATA-CEK residual path: **identical residual UPLC**, different shared
+    ScriptContext **Data** blobs → opposite CEK outcomes (field-dependent).
+
+    Uses [eval_residual_project_three_axes] (redeemer ∧ deadline ∧ lovelace)
+    with [evaluate_validator_with_data] — not host flat inject. *)
+let test_residual_sc_data_three_axis_accept _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let out, ev =
+    Cabol_pascard.Pascard.eval_residual_project_three_axes fx
+  in
+  (match out.artifacts with
+  | None -> assert_failure "three-axis residual compile failed"
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf "three-axis accept → unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+let test_residual_sc_data_three_axis_reject_redeemer _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture () in
+  let _, ev =
+    Cabol_pascard.Pascard.eval_residual_project_three_axes fx
+  in
+  assert_bool
+    (Printf.sprintf "three-axis redeemer reject → Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+let test_residual_sc_data_three_axis_reject_deadline _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_reject_deadline_fixture () in
+  let _, ev =
+    Cabol_pascard.Pascard.eval_residual_project_three_axes fx
+  in
+  assert_bool
+    (Printf.sprintf "three-axis deadline reject → Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+let test_residual_sc_data_three_axis_reject_lovelace _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_reject_lovelace_fixture () in
+  let _, ev =
+    Cabol_pascard.Pascard.eval_residual_project_three_axes fx
+  in
+  assert_bool
+    (Printf.sprintf "three-axis lovelace reject → Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+(** Shared Data blob identity: accept vs reject-redeemer fixtures produce
+    different binary Data; same residual program branches on that Data. *)
+let test_residual_sc_data_blob_differs_by_fixture _ =
+  let open Cabol_uplc.Uplc_ast in
+  let d_ok =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+  in
+  let d_bad =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      (Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture ())
+  in
+  assert_bool "accept and reject-redeemer Data must differ" (d_ok <> d_bad);
+  (* Redeemer field is second SC field as I n *)
+  match (d_ok, d_bad) with
+  | Constr (_, [ _; I z0; _ ]), Constr (_, [ _; I z1; _ ]) ->
+      assert_equal ~printer:Z.to_string Z.zero z0;
+      assert_bool "reject redeemer ≠ 0" (not (Z.equal z1 Z.zero))
+  | _ -> assert_failure "expected SC Constr [txinfo; I redeemer; scriptInfo]"
+
+(** AdaBasic residual lovelace axis on the same shared Data fixtures. *)
+let test_adabasic_residual_lovelace_shared_data _ =
+  let fx_ok = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let fx_bad = Cabol_kernel.Sc_fixture.c01_reject_lovelace_fixture () in
+  let _, ev_ok =
+    Cabol_adabasic.Adabasic.Residual.eval_lovelace ~need:5 fx_ok
+  in
+  let _, ev_bad =
+    Cabol_adabasic.Adabasic.Residual.eval_lovelace ~need:5 fx_bad
+  in
+  assert_bool
+    (Printf.sprintf "AdaBasic residual lovelace accept; got %s"
+       (Eval_reference.string_of_outcome ev_ok))
+    (Eval_reference.is_unit_success ev_ok);
+  assert_bool
+    (Printf.sprintf "AdaBasic residual lovelace reject; got %s"
+       (Eval_reference.string_of_outcome ev_bad))
+    (Eval_reference.is_failure ev_bad)
+
 let suite =
   "c01-agreement"
   >::: [
@@ -161,6 +248,18 @@ let suite =
          >:: test_agreement_accept_both_unit;
          "agreement deadline reject both Failure"
          >:: test_agreement_deadline_reject_both_fail;
+         "residual SC Data three-axis accept"
+         >:: test_residual_sc_data_three_axis_accept;
+         "residual SC Data three-axis reject redeemer"
+         >:: test_residual_sc_data_three_axis_reject_redeemer;
+         "residual SC Data three-axis reject deadline"
+         >:: test_residual_sc_data_three_axis_reject_deadline;
+         "residual SC Data three-axis reject lovelace"
+         >:: test_residual_sc_data_three_axis_reject_lovelace;
+         "residual SC Data blob differs by fixture"
+         >:: test_residual_sc_data_blob_differs_by_fixture;
+         "AdaBasic residual lovelace shared SC Data"
+         >:: test_adabasic_residual_lovelace_shared_data;
        ]
 
 let () = run_test_tt_main suite

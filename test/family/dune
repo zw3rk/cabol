@@ -9,5 +9,6 @@
   cabol.backend
   cabol.kernel
   cabol.pascard
+  cabol.adabasic
   ounit2)
  (package cabol))

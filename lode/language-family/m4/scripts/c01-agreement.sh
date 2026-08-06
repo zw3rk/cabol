@@ -9,8 +9,9 @@
 #   - AdaBasic (optional gate): ABAS-2 BE-009 C01 SC fixture tests
 #
 # Shared vectors: test/family/shared/c01_teaching_vectors.md
-# Narrow residual: not identical live ScriptContext Data blobs (flat/host
-# constants + Sc_fixture); NR-SC-DATA-CEK in LANGUAGE-READINESS.md.
+# Residual multi-field SC Data CEK (PasCard three-axis + AdaBasic lovelace)
+# uses identical residual UPLC + different Sc_fixture Data blobs.
+# Product CABOL C01 bodies remain host-IF teaching (not residual SC decode).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../../../.." && pwd)"
 cd "$ROOT"
@@ -140,8 +141,11 @@ echo
 echo "Agreement summary:"
 echo "  ACCEPT: CABOL c01_vesting_shape + PasCard Sc_fixture.c01_accept → unit"
 echo "  REJECT: CABOL c01_vesting_reject + PasCard deadline/lovelace axes → Failure"
-echo "  Eval path: Eval_reference.evaluate_validator (BE-009 residual)"
-echo "  Narrow: not identical binary ScriptContext Data (NR-SC-DATA-CEK)"
+echo "  Eval path (product teaching): Eval_reference.evaluate_validator (host inject)"
+echo "  Residual SC Data CEK: PasCard three-axis + AdaBasic lovelace on shared"
+echo "    Sc_fixture Data blobs (evaluate_validator_with_data; same residual UPLC,"
+echo "    different Data → opposite outcomes) — see test_c01_agreement residual cases"
+echo "  Open residual: product CABOL C01 body still host-IF, not residual SC decode"
 echo
 echo "=== summary pass=$pass fail=$fail ==="
 [[ "$fail" -eq 0 ]]
