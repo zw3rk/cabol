@@ -2137,6 +2137,271 @@ let test_tagged_sum_bound_enforced _ =
               ~name:"Karda-tagged-bound" ~pairs:too_many ~want_tag:1
               ~threshold:1 ~reject_message:"bound")))
 
+(** {1 W9 — residual map-then-sum list walk (transform rung)}
+
+    Stronger than the W6 list-walk bulk sum, the W7 filter-then-sum, and the
+    W8 tagged select: instead of summing / filtering / selecting, the residual
+    **transforms each walked element on chain** with a map function
+    ([PAdd] — either [f(x)=x+delta] or [f(x)=x+x]) before accumulating into the
+    running sum. The map is real residual UPLC, not host [List.map] feeding an
+    int chain. Observed under BE-009 [Eval_reference] (which reduces the list
+    builtins + addInteger + lessThanEqualsInteger on constant inputs). *)
+
+(** Host-side mirror of the residual map (to compute the expected mapped sum). *)
+let host_map_sum (mode : AC.map_mode) (amounts : int list) : int =
+  let f = match mode with
+    | AC.Map_add_delta delta -> fun x -> x + delta
+    | AC.Map_double -> fun x -> x + x
+  in
+  List.fold_left (fun acc x -> acc + f x) 0 amounts
+
+(** Accept (double): amounts [1;2;3], Map_double → mapped 2+4+6=12 ≥ thr 12
+    → unit under BE-009. Residual CPS must contain the list builtins
+    (PMkNilData/PIData/PMkCons/PHeadList/PTailList/PUnIData) plus the per-element
+    map PAdd and the accumulator PAdd, and the final PLte. The compiled
+    [uplc_text] must contain a list builtin name and [addInteger] (the map +
+    accumulate). *)
+let test_bulk_map_sum_list_walk_double_accept _ =
+  let amounts = [ 1; 2; 3 ] in
+  let mode = AC.Map_double in
+  let mapped_sum = host_map_sum mode amounts in
+  assert_equal ~printer:string_of_int 12 mapped_sum;
+  assert_bool "double-mapped sum 12 ≥ threshold 12" (mapped_sum >= 12);
+  let prog =
+    AC.bulk_map_sum_list_walk_residual_program ~name:"Karda-map-sum-dbl-ok"
+      ~amounts ~mode ~threshold:12
+      ~reject_message:"map-sum below threshold"
+  in
+  assert_bool "map-sum residual has PMkNilData"
+    (cps_has_primop Cps_ast.PMkNilData prog.body);
+  assert_bool "map-sum residual has PIData"
+    (cps_has_primop Cps_ast.PIData prog.body);
+  assert_bool "map-sum residual has PMkCons"
+    (cps_has_primop Cps_ast.PMkCons prog.body);
+  assert_bool "map-sum residual has PHeadList"
+    (cps_has_primop Cps_ast.PHeadList prog.body);
+  assert_bool "map-sum residual has PTailList"
+    (cps_has_primop Cps_ast.PTailList prog.body);
+  assert_bool "map-sum residual has PUnIData"
+    (cps_has_primop Cps_ast.PUnIData prog.body);
+  (* PAdd appears both for the per-element map and the accumulator fold. *)
+  assert_bool "map-sum residual has PAdd (map + accumulate)"
+    (cps_has_primop Cps_ast.PAdd prog.body);
+  assert_bool "map-sum residual has PLte"
+    (cps_has_primop Cps_ast.PLte prog.body);
+  let out =
+    AC.compile_bulk_map_sum_list_walk_residual ~name:"Karda-map-sum-dbl-ok"
+      ~amounts ~mode ~threshold:12
+      ~reject_message:"map-sum below threshold" ()
+  in
+  assert_artifacts ~label:"map-sum dbl ok" out;
+  assert_bool "map-sum dbl ok: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      (* WO: uplc_text contains list builtins + map addInteger. *)
+      assert_bool
+        "map-sum dbl ok: uplc_text contains a list builtin (headList/mkCons/iData)"
+        (contains_sub ~sub:"headList" arts.uplc_text
+        || contains_sub ~sub:"mkCons" arts.uplc_text
+        || contains_sub ~sub:"iData" arts.uplc_text);
+      assert_bool
+        "map-sum dbl ok: uplc_text contains addInteger (map + accumulate)"
+        (contains_sub ~sub:"addInteger" arts.uplc_text));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "map-sum dbl ok unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
+
+(** Reject (double): same amounts + Map_double → mapped 12 < thr 20 → map-sum
+    residual Failure under BE-009. The map still runs on chain (mapped 12); it
+    is the final threshold compare that fails. *)
+let test_bulk_map_sum_list_walk_double_reject _ =
+  let amounts = [ 1; 2; 3 ] in
+  let mode = AC.Map_double in
+  let mapped_sum = host_map_sum mode amounts in
+  assert_bool "double-mapped sum 12 below threshold 20" (mapped_sum < 20);
+  let out =
+    AC.compile_bulk_map_sum_list_walk_residual ~name:"Karda-map-sum-dbl-miss"
+      ~amounts ~mode ~threshold:20
+      ~reject_message:"map-sum below threshold" ()
+  in
+  assert_artifacts ~label:"map-sum dbl miss" out;
+  assert_bool "map-sum dbl miss: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "map-sum dbl miss Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** Accept (add-delta): amounts [1;2;3], Map_add_delta 10 → mapped
+    11+12+13=36 ≥ thr 36 → unit under BE-009. Distinct map mode from the
+    double path; exercises the [PAdd x delta] residual form. *)
+let test_bulk_map_sum_list_walk_delta_accept _ =
+  let amounts = [ 1; 2; 3 ] in
+  let mode = AC.Map_add_delta 10 in
+  let mapped_sum = host_map_sum mode amounts in
+  assert_equal ~printer:string_of_int 36 mapped_sum;
+  assert_bool "delta-mapped sum 36 ≥ threshold 36" (mapped_sum >= 36);
+  let prog =
+    AC.bulk_map_sum_list_walk_residual_program ~name:"Karda-map-sum-dlt-ok"
+      ~amounts ~mode ~threshold:36
+      ~reject_message:"map-sum below threshold"
+  in
+  assert_bool "delta-map residual has PHeadList"
+    (cps_has_primop Cps_ast.PHeadList prog.body);
+  assert_bool "delta-map residual has PAdd (map + accumulate)"
+    (cps_has_primop Cps_ast.PAdd prog.body);
+  let out =
+    AC.compile_bulk_map_sum_list_walk_residual ~name:"Karda-map-sum-dlt-ok"
+      ~amounts ~mode ~threshold:36
+      ~reject_message:"map-sum below threshold" ()
+  in
+  assert_artifacts ~label:"map-sum dlt ok" out;
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "map-sum dlt ok unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
+
+(** Reject (add-delta): same amounts + Map_add_delta 10 → mapped 36 < thr 40
+    → map-sum residual Failure under BE-009. *)
+let test_bulk_map_sum_list_walk_delta_reject _ =
+  let amounts = [ 1; 2; 3 ] in
+  let mode = AC.Map_add_delta 10 in
+  let mapped_sum = host_map_sum mode amounts in
+  assert_bool "delta-mapped sum 36 below threshold 40" (mapped_sum < 40);
+  let out =
+    AC.compile_bulk_map_sum_list_walk_residual ~name:"Karda-map-sum-dlt-miss"
+      ~amounts ~mode ~threshold:40
+      ~reject_message:"map-sum below threshold" ()
+  in
+  assert_artifacts ~label:"map-sum dlt miss" out;
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "map-sum dlt miss Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** Map is real (not a no-op sum): Map_double on [1;2;3] maps to 12, but the
+    raw (unmapped) sum is only 6. With threshold 10, the mapped sum 12 ≥ 10
+    accepts while the raw sum 6 < 10 would reject — proving the residual map
+    actually transforms each element. *)
+let test_map_sum_transforms_elements _ =
+  let amounts = [ 1; 2; 3 ] in
+  let raw = List.fold_left ( + ) 0 amounts in
+  let mapped = host_map_sum AC.Map_double amounts in
+  assert_equal ~printer:string_of_int 6 raw;
+  assert_equal ~printer:string_of_int 12 mapped;
+  assert_bool "raw sum 6 < threshold 10 (would reject)" (raw < 10);
+  assert_bool "mapped sum 12 ≥ threshold 10 (accepts)" (mapped >= 10);
+  let out =
+    AC.compile_bulk_map_sum_list_walk_residual ~name:"Karda-map-real"
+      ~amounts ~mode:AC.Map_double ~threshold:10
+      ~reject_message:"map short" ()
+  in
+  assert_artifacts ~label:"map real" out;
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "map real unit (mapped 12 ≥ 10, raw 6 would reject); got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
+
+(** Empty amounts: [List Data] is the empty list via [PMkNilData]; walk runs
+    zero steps (no PHeadList); mapped+sum stays 0; threshold 1 not reached →
+    residual Failure. Documents the empty contract. *)
+let test_bulk_map_sum_list_walk_empty _ =
+  let prog =
+    AC.bulk_map_sum_list_walk_residual_program ~name:"Karda-map-empty"
+      ~amounts:[] ~mode:AC.Map_double ~threshold:1
+      ~reject_message:"empty map-sum below threshold"
+  in
+  assert_bool "empty map-sum still builds PMkNilData"
+    (cps_has_primop Cps_ast.PMkNilData prog.body);
+  assert_bool "empty map-sum has no PHeadList (zero walk steps)"
+    (not (cps_has_primop Cps_ast.PHeadList prog.body));
+  assert_bool "empty map-sum still has threshold PLte"
+    (cps_has_primop Cps_ast.PLte prog.body);
+  let out =
+    AC.compile_bulk_map_sum_list_walk_residual ~name:"Karda-map-empty"
+      ~amounts:[] ~mode:AC.Map_double ~threshold:1
+      ~reject_message:"empty map-sum below threshold" ()
+  in
+  assert_artifacts ~label:"map-sum empty" out;
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "map-sum empty Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** Cost: [uplc_text] length grows with N for the map-sum residual (more cons
+    cells + more head/tail/unI/map-PAdd/accumulate-PAdd steps). Honest:
+    text-chars, not ledger-era units (no pluc yet). *)
+let test_bulk_map_sum_list_walk_cost_grows _ =
+  let uplc_len amounts =
+    let out =
+      AC.compile_bulk_map_sum_list_walk_residual ~name:"Karda-map-cost"
+        ~amounts ~mode:AC.Map_double ~threshold:1
+        ~reject_message:"cost probe" ()
+    in
+    match out.artifacts with
+    | None -> assert_failure "map-sum cost probe: expected artifacts"
+    | Some arts -> String.length arts.uplc_text
+  in
+  let n1 = uplc_len [ 1 ] in
+  let n2 = uplc_len [ 1; 2 ] in
+  let n3 = uplc_len [ 1; 2; 3 ] in
+  let n4 = uplc_len [ 1; 2; 3; 4 ] in
+  assert_bool (Printf.sprintf "map-sum N=1 uplc_len>0 got %d" n1) (n1 > 0);
+  assert_bool
+    (Printf.sprintf "map-sum N=2 (%d) > N=1 (%d)" n2 n1)
+    (n2 > n1);
+  assert_bool
+    (Printf.sprintf "map-sum N=3 (%d) > N=2 (%d)" n3 n2)
+    (n3 > n2);
+  assert_bool
+    (Printf.sprintf "map-sum N=4 (%d) > N=3 (%d)" n4 n3)
+    (n4 > n3)
+
+(** N ≤ 8 bound: a 9-element list raises [Invalid_argument]. Documents the
+    shared bound with the other residual builders. *)
+let test_bulk_map_sum_bound_enforced _ =
+  let raises_invalid_arg f =
+    try
+      ignore (f ());
+      false
+    with Invalid_argument _ -> true
+  in
+  let too_many = [ 1; 2; 3; 4; 5; 6; 7; 8; 9 ] in
+  assert_bool "9-element map-sum raises Invalid_argument"
+    (raises_invalid_arg
+       (fun () ->
+         ignore
+           (AC.bulk_map_sum_list_walk_residual_program
+              ~name:"Karda-map-bound" ~amounts:too_many ~mode:AC.Map_double
+              ~threshold:1 ~reject_message:"bound")))
+
 (** {1 KARD-6 — axis/key diagnostic helper (seed)} *)
 
 (** Clean axis: distinct keys, no missing wants → ["axis ok"]. *)
@@ -2303,6 +2568,22 @@ let suite =
          "tagged list walk empty" >:: test_tagged_sum_list_walk_empty;
          "tagged list walk N bound enforced"
            >:: test_tagged_sum_bound_enforced;
+         "map-sum list walk double accept"
+           >:: test_bulk_map_sum_list_walk_double_accept;
+         "map-sum list walk double reject"
+           >:: test_bulk_map_sum_list_walk_double_reject;
+         "map-sum list walk delta accept"
+           >:: test_bulk_map_sum_list_walk_delta_accept;
+         "map-sum list walk delta reject"
+           >:: test_bulk_map_sum_list_walk_delta_reject;
+         "map-sum transforms elements (not a no-op sum)"
+           >:: test_map_sum_transforms_elements;
+         "map-sum list walk empty"
+           >:: test_bulk_map_sum_list_walk_empty;
+         "map-sum list walk cost grows with N"
+           >:: test_bulk_map_sum_list_walk_cost_grows;
+         "map-sum N bound enforced"
+           >:: test_bulk_map_sum_bound_enforced;
          "axis key diagnostic clean ok" >:: test_diagnostic_axis_key_ok;
          "axis key diagnostic duplicate" >:: test_diagnostic_axis_key_duplicate;
          "axis key diagnostic missing" >:: test_diagnostic_axis_key_missing;
