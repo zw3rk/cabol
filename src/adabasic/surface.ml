@@ -580,3 +580,8 @@ let c01_from_sc_fixture (fx : Cabol_kernel.Sc_fixture.t) : program =
 let compile_c01_sc_fixture (fx : Cabol_kernel.Sc_fixture.t) :
     Compile.compile_outcome =
   compile_program (c01_from_sc_fixture fx)
+
+(** ABAS-2 / BE-009: compile C01 SC fixture program and observationally
+    eval via [Eval_reference.evaluate_validator] (dummy Unit ScriptContext). *)
+let eval_c01_sc_fixture (fx : Cabol_kernel.Sc_fixture.t) : Eval_reference.t =
+  evaluate_program (c01_from_sc_fixture fx)

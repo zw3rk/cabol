@@ -585,7 +585,8 @@ let test_surface_error_corpus _ =
             (e.line >= 1))
     cases
 
-(** ABAS-2: C01 from Sc_fixture flat params → host fold accept/reject. *)
+(** ABAS-2: C01 from Sc_fixture → UPLC + source map + BE-009 observational
+    accept/reject via [Eval_reference.evaluate_validator] (not host-fold alone). *)
 let test_c01_sc_fixture_accept_reject _ =
   let fx_ok = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
   let p_ok = Surface.c01_from_sc_fixture fx_ok in
@@ -593,11 +594,62 @@ let test_c01_sc_fixture_accept_reject _ =
   let out = Surface.compile_c01_sc_fixture fx_ok in
   (match out.artifacts with
   | None -> assert_failure "c01 sc accept expected artifacts"
-  | Some a -> assert_bool "uplc" (String.length a.uplc_text > 0));
+  | Some a ->
+      assert_bool "uplc" (String.length a.uplc_text > 0);
+      (match a.source_map_v3 with
+      | None -> assert_failure "c01 sc accept expected source_map_v3 Some"
+      | Some sm ->
+          assert_bool "source_map_v3 non-empty" (String.length sm > 0)));
   assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics));
+  (* BE-009 observational accept path *)
+  let ev_ok = Surface.eval_c01_sc_fixture fx_ok in
+  assert_bool
+    (Printf.sprintf "c01-sc accept Eval_reference unit; got %s"
+       (Eval_reference.string_of_outcome ev_ok))
+    (Eval_reference.is_unit_success ev_ok);
   let fx_bad = Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture () in
   let p_bad = Surface.c01_from_sc_fixture fx_bad in
-  assert_reject p_bad "c01-sc-reject"
+  assert_reject p_bad "c01-sc-reject";
+  let out_bad = Surface.compile_c01_sc_fixture fx_bad in
+  (match out_bad.artifacts with
+  | None -> assert_failure "c01 sc reject expected artifacts"
+  | Some a ->
+      assert_bool "reject uplc" (String.length a.uplc_text > 0);
+      assert_bool "reject source_map"
+        (match a.source_map_v3 with Some sm -> String.length sm > 0 | None -> false));
+  (* BE-009 observational reject path *)
+  let ev_bad = Surface.eval_c01_sc_fixture fx_bad in
+  assert_bool
+    (Printf.sprintf "c01-sc reject Eval_reference Failure; got %s"
+       (Eval_reference.string_of_outcome ev_bad))
+    (Eval_reference.is_failure ev_bad)
+
+(** ABAS-2: teaching C01 EVALUATE path also BE-009-evals accept + reject. *)
+let test_c01_evaluate_be009_observational _ =
+  let p_ok =
+    Basic_ir.c01_evaluate_status_gate ~name:"C01-eval-ok" ~amount:5
+      ~status:"Ok"
+  in
+  let ev_ok = Basic_ir.evaluate_program p_ok in
+  assert_bool
+    (Printf.sprintf "C01 EVALUATE accept unit; got %s"
+       (Eval_reference.string_of_outcome ev_ok))
+    (Eval_reference.is_unit_success ev_ok);
+  let out = Basic_ir.compile_program p_ok in
+  (match out.artifacts with
+  | None -> assert_failure "expected artifacts"
+  | Some a ->
+      assert_bool "source_map on C01 EVALUATE"
+        (match a.source_map_v3 with Some sm -> String.length sm > 0 | None -> false));
+  let p_bad =
+    Basic_ir.c01_evaluate_status_gate ~name:"C01-eval-bad" ~amount:5
+      ~status:"Pending"
+  in
+  let ev_bad = Basic_ir.evaluate_program p_bad in
+  assert_bool
+    (Printf.sprintf "C01 EVALUATE reject Failure; got %s"
+       (Eval_reference.string_of_outcome ev_bad))
+    (Eval_reference.is_failure ev_bad)
 
 let suite =
   "adabasic"
@@ -637,8 +689,10 @@ let suite =
          "surface EVALUATE INT scrutinee accepts"
          >:: test_surface_evaluate_int_scrutinee;
          "surface error corpus ≥15" >:: test_surface_error_corpus;
-         "ABAS-2 C01 Sc_fixture accept/reject"
+         "ABAS-2: C01 SC fixture BE-009 eval + source map"
          >:: test_c01_sc_fixture_accept_reject;
+         "ABAS-2: C01 EVALUATE BE-009 observational"
+         >:: test_c01_evaluate_be009_observational;
        ]
 
 let () = run_test_tt_main suite

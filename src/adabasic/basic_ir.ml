@@ -316,7 +316,12 @@ let to_cps (p : program) : (Cabol_cps.Cps_ast.program, string) result =
         let body = Cps_builder.error sp msg in
         Ok (Cps_builder.program ~name:p.name ~params:p.params ~body ())
 
-(** Compile a fully host-folded BasicIR program through the pure backend. *)
+(** Compile a fully host-folded BasicIR program through the pure backend.
+
+    Default config requests a source-map v3 skeleton ([emit_source_map =
+    true]). FE does not yet supply full Class-A [source_map_locs] tables;
+    with [None] locs the backend still emits a valid map JSON (empty
+    name→loc tables) so teaching C01 artifacts satisfy “UPLC + source map”. *)
 let compile_program ?config (p : program) : Compile.compile_outcome =
   let config =
     Option.value config ~default:(
@@ -327,7 +332,7 @@ let compile_program ?config (p : program) : Compile.compile_outcome =
         language_version = "0.0.0";
         compiler_version = "adabasic-basic-ir";
         deterministic_seed = "adabasic-basic-ir";
-        emit_source_map = false;
+        emit_source_map = true;
       })
   in
   match to_cps p with
@@ -353,6 +358,15 @@ let compile_program ?config (p : program) : Compile.compile_outcome =
         }
       in
       Compile.compile_from_cps config input
+
+(** BE-009 observational: compile then [Eval_reference.evaluate_validator].
+
+    Host-folded Accept → unit success; Reject → Failure (error term). *)
+let evaluate_program ?config (p : program) : Eval_reference.t =
+  let out = compile_program ?config p in
+  match out.artifacts with
+  | None -> Eval_reference.Failure "AdaBasic compile failed before eval"
+  | Some arts -> Eval_reference.evaluate_validator arts
 
 (** Fixture: [DIM x AS INT = n; REQUIRE x > 0; ACCEPT]. *)
 let require_positive ~(name : string) ~(x : int) : program =
