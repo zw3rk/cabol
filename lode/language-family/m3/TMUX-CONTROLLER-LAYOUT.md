@@ -38,6 +38,10 @@ FE panes yet. Prefer controller+B; four-FE script is smoke-only.
 
 Controller drives, monitors, and supervises A–D. GLM is high/max offload for in-package work; Grok owns cross-cutting `kernel`/`backend` and merges.
 
+**Autonomous drive goal:** pasteable `/goal` prompt in
+`GOAL-DRIVE-FOUR-FE.md` (monitor + instruct + steer GLM via zcode panes
+until A3/C3/D3 + PasCard post-surface bars are green).
+
 **A/C/D work content is `PARALLEL-FE-TRACKS.md`** — distinct mental-model
 spikes (BasicIR / table+Value / facts+det query), not product-equal full
 frontends. Do not assign A/C/D “clone PasCard IR” or backend rewrites.

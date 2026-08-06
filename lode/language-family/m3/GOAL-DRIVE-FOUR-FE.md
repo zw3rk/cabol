@@ -1,0 +1,213 @@
+# /goal — Drive four FE lanes to completion (Grok controller)
+
+**Use:** paste the block under **Goal prompt (paste into `/goal`)** into Grok
+goal mode on this repo.  
+**Role of this session:** Grok is the **controller** only — monitor, instruct,
+steer GLM via zcode in panes A–D; land substrate yourself; verify; commit.  
+**Last updated:** 2026-08-06  
+**Authority:** `PARALLEL-FE-TRACKS.md`, `PROTOTYPE-FE-ACL.md`,
+`TMUX-CONTROLLER-LAYOUT.md`, `PASCARD-C01-ROADMAP.md`, `PROGRAMME-PLAN.md`.
+
+---
+
+## Goal prompt (paste into `/goal`)
+
+```
+GOAL: Drive all four CABOL language-family frontend lanes to their defined
+completion bars, in parallel, without conflating product and prototype.
+
+You are Grok in the CONTROLLER pane of the CABOL monorepo
+(/Users/angerman/Projects/zw3rk/cabol, branch audit/2026-06-17-findings or
+current family branch). You do NOT personally implement every FE spike.
+You orchestrate: monitor tmux FE panes, instruct GLM-5.2 via headless
+zcode (zrun / send-keys), steer mid-flight, verify with make, commit on
+the controller tree, and implement only cross-cutting substrate work
+yourself.
+
+═══════════════════════════════════════════════════════════════════════
+LANES (fixed roles — never reassign)
+═══════════════════════════════════════════════════════════════════════
+
+| Pane | Lang      | Role        | Completion bar (definition of done) |
+|------|-----------|-------------|-------------------------------------|
+| A    | AdaBasic  | prototype   | PARALLEL-FE A1+A2+A3 green; distinct Basic_ir/Basic_types; no PasCard clone |
+| B    | PasCard   | PRODUCT     | C01 product track: post-surface items in PASCARD-C01-ROADMAP (prims/ScriptContext bridge, redeemer host, spending_view param bridge) + make test-pascard + make check-pascard green; Class A still holds if backend touched |
+| C    | Karda     | prototype   | PARALLEL-FE C1+C2+C3 green; Table+Kernel.Value host; filter/decision CPS; multi-asset contains |
+| D    | CardaLog  | prototype   | PARALLEL-FE D1+D2+D3 green; facts+one Horn+witness label host-only; no Prolog VM |
+
+B is priority when substrate capacity is scarce. A/C/D never block B.
+A/C/D are NOT product-equal frontends — stop when their three milestones
+are green + a one-line spike note; do not invent full grammars.
+
+═══════════════════════════════════════════════════════════════════════
+WRITE ACL (hard)
+═══════════════════════════════════════════════════════════════════════
+
+FE workers (GLM in panes) may write ONLY:
+  A: src/adabasic/  test/adabasic/  (optional lode/language-family/adabasic/)
+  B: src/pascard/   test/pascard/   examples/pascard/  (optional lode/.../pascard/)
+  C: src/karda/     test/karda/
+  D: src/cardalog/  test/cardalog/
+
+FE workers MUST NOT write: src/kernel src/backend src/common src/cps src/uplc
+src/midnight goldens Blaster flake.nix dune-project root Makefile other FEs.
+
+Controller (you) owns: substrate merges, Makefile targets if needed, docs under
+lode/language-family/m3/, commits, verification, killing thrash.
+
+Compile path for all FEs: host-fold / host-eval → Cps_builder Accept/Reject
+(or C00) → Compile.compile_from_cps under No_fields. No TSelect.
+
+═══════════════════════════════════════════════════════════════════════
+LAYOUT / STEERING
+═══════════════════════════════════════════════════════════════════════
+
+Preferred layout (if not already up):
+  ./lode/language-family/m3/scripts/tmux-controller-four-fe.sh
+  # or reuse current window: controller top, A|B|C|D bottom
+  # FE panes use fe-worker-pane.sh (headless zrun; TUI broken — see ZCODE-TUI-DIAGNOSIS.md)
+
+Steer a pane:
+  1) Capture pane id: tmux list-panes -F '#{pane_index} #{pane_id} #{pane_current_command}'
+  2) Send a bounded WORK ORDER via tmux send-keys into that pane's shell,
+     preferably as:  zrun '…single-milestone prompt…'
+  3) Or implement small FE slices yourself if zcode is down — still respect ACL.
+
+Every WORK ORDER must include:
+  - WORKTREE/CWD only (no find /)
+  - WRITE ACL paths for that pane only
+  - Exact milestone id (A3 / B-next / C3 / D3) and named tests to add
+  - Bar: make test-<lang> green; commit message style; NO Co-authored-by; NO push
+  - MAX tool budget / stop conditions (stop on green + commit; stop if substrate needed)
+  - READ: PARALLEL-FE-TRACKS.md §lane or PASCARD-C01-ROADMAP.md for B
+
+If GLM proposes kernel/backend edits: REJECT in-pane; queue to controller;
+you implement substrate after review; re-dispatch FE.
+
+═══════════════════════════════════════════════════════════════════════
+OPERATING LOOP (repeat until all lanes Done)
+═══════════════════════════════════════════════════════════════════════
+
+1. STATUS — Read PARALLEL-FE-TRACKS.md + PASCARD-C01-ROADMAP.md; run
+   make test-frontends (and make check-pascard). Map each lane:
+   Done / In progress / Blocked / Idle. update_goal with a short progress line.
+
+2. DISPATCH — For every Idle or ready-next lane, send ONE milestone WORK ORDER
+   to its pane (or implement if pane dead). Prefer parallel A+C+D while B runs
+   product depth. Never four unbounded "build a compiler" prompts.
+
+3. MONITOR — Poll panes (tmux capture-pane -p -t %ID | tail), git status,
+   dune/test output. Detect thrash: same error ≥3×, find /, writing outside ACL,
+   editing goldens, inventing full grammar, cloning PasCard Ast/Lower names
+   into A/C/D. On thrash: send STOP + narrow re-prompt or kill process.
+
+4. VERIFY — After each claimed ship: make test-<lang>; for B also check-pascard.
+   Controller may run make test-frontends after multi-lane landings.
+   If red: re-instruct same lane with failing test names; do not "fix" tests
+   to match broken code.
+
+5. COMMIT — Semantically meaningful commits on controller tree (or FE
+   worktree if used). No push unless user explicitly asks. No Co-authored-by.
+   Update PARALLEL-FE-TRACKS / C01 roadmap "in-tree now" lines when milestones land.
+
+6. SUBSTRATE — Only controller lands src/kernel or src/backend changes. Keep
+   Class A (backend ≡ legacy maps path) if backend touched. Prefer FE-local
+   host solutions first.
+
+7. CONTINUE — Do not stop after one milestone. Cycle STATUS→DISPATCH→MONITOR
+   until completion criteria below. Brief the user only on: all Done, hard
+   block after 3 genuine substrate attempts, or ACL/policy decision needed.
+
+═══════════════════════════════════════════════════════════════════════
+COMPLETION CRITERIA (goal done when ALL true)
+═══════════════════════════════════════════════════════════════════════
+
+A DONE: A1+A2+A3 tests green; Basic_types + explain/Require messages; make test-adabasic OK.
+B DONE: Post-surface C01 items from PASCARD-C01-ROADMAP that are in-scope without
+        full Plutus Data ScriptContext decode — at least: (i) residual/prim path for
+        non-host-fold Require where specified, (ii) redeemer host binding usable in
+        Require, (iii) spending_view fixture→param/prim bridge design landed or
+        documented with tests for host attach; make test-pascard + check-pascard OK.
+C DONE: C1+C2+C3 green; Value.contains multi-asset obligation; make test-karda OK.
+D DONE: D1+D2+D3 green; witness label on reject; make test-cardalog OK.
+ALL:    make test-frontends green; DRIVE-LOG or PARALLEL-FE-TRACKS updated;
+        update_goal completed=true with summary of commits + remaining later items
+        (full dossier grammar, full ScriptContext decode, product A/C/D — out of scope).
+
+Out of scope for this goal (do not chase):
+  - Full dossier PasCard / AdaBasic / Karda / CardaLog surface grammars
+  - Product-track promotion of A/C/D (M4 portfolio gate)
+  - Full on-chain ScriptContext Data decode
+  - Fixing @zcode/tui upstream (use headless zrun; note only)
+  - Push / force-push / main merge of prototype spikes without user ask
+
+═══════════════════════════════════════════════════════════════════════
+START NOW
+═══════════════════════════════════════════════════════════════════════
+
+1. Establish pane map (tmux list-panes / list-windows).
+2. make test-frontends → baseline green/red matrix.
+3. Read PARALLEL-FE-TRACKS + PASCARD-C01-ROADMAP; list next milestone per lane.
+4. Dispatch WORK ORDERs to A, B, C, D for their next incomplete milestones.
+5. Enter the operating loop; do not idle waiting for the user.
+```
+
+---
+
+## Quick reference (controller)
+
+### Docs
+
+| Lane | Brief |
+|------|--------|
+| All | `PARALLEL-FE-TRACKS.md`, `PROTOTYPE-FE-ACL.md` |
+| B   | `PASCARD-C01-ROADMAP.md`, `PASCARD-HAND-AST.md` |
+| Layout | `TMUX-CONTROLLER-LAYOUT.md`, `scripts/README.md` |
+| Zcode | `ZCODE-TUI-DIAGNOSIS.md` — headless `zrun` only for now |
+
+### Verify
+
+```bash
+make test-frontends
+make test-pascard test-adabasic test-karda test-cardalog
+make check-pascard   # B product bar
+```
+
+### Example WORK ORDER skeleton (send into pane via zrun)
+
+```text
+WORKTREE ONLY under CABOL cwd. MAX 20 tools. No push. No Co-authored-by.
+WRITE only: <ACL paths>. READ-only elsewhere.
+Milestone: <A3|C3|D3|B-item>. Tests to add: <names>.
+Bar: make test-<lang> green; stop. If you need kernel/backend, STOP and report.
+Do not invent a full grammar. Host-fold → Cps_builder → compile_from_cps No_fields.
+```
+
+### Milestone snapshot (update as work lands)
+
+| | M1 | M2 | M3 |
+|--|----|----|-----|
+| A | BasicIR Require | Basic_types ENUM | Explain diagnostics |
+| B | C01 host+surface+CLI | Prim/ScriptContext bridge | Redeemer + spending_view bridge |
+| C | Table+Value leq | Filter→CPS | Multi-asset contains |
+| D | Facts query | Horn rule | Witness label |
+
+*(As of 2026-08-06: A1–A2, C1–C2, D1–D2 shipped; A3/C3/D3 + B post-surface open.)*
+
+---
+
+## How to invoke
+
+In this Grok session (controller):
+
+```text
+/goal <paste the Goal prompt block above>
+```
+
+Or:
+
+```text
+/goal Drive four FE lanes per lode/language-family/m3/GOAL-DRIVE-FOUR-FE.md
+```
+
+Then let goal mode run the operating loop; use `/goal status` to inspect.

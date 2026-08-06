@@ -179,6 +179,7 @@ else reject.
 
 ## Related
 
+- **`GOAL-DRIVE-FOUR-FE.md`** — pasteable `/goal` for Grok controller to drive A–D  
 - `PROTOTYPE-FE-ACL.md` — write ACL and product vs prototype roles  
 - `TMUX-CONTROLLER-LAYOUT.md` — panes, gates, scripts  
 - `PASCARD-C01-ROADMAP.md` / `PASCARD-HAND-AST.md` — **B only**  
