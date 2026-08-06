@@ -57,4 +57,8 @@ type program = {
   params : string list;
       (** Parameter names (e.g. [["ctx"]]). *)
   body : stmt;
+  purpose : Cabol_kernel.Script_context.purpose option;
+      (** Optional script purpose stamp. [None] means default
+          [Spending] when compiling unless [compile_program ~purpose]
+          overrides. Metadata only for C01 (not ScriptContext decode). *)
 }

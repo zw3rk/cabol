@@ -1,7 +1,7 @@
 (** PasCard vertical smoke: hand CPS / host AST / line surface →
     [Compile.compile_from_cps].
 
-    Gate 3 + C01 steps 1–5: product track produces UPLC without the CABOL
+    Gate 3 + C01 steps 1–5+: product track produces UPLC without the CABOL
     surface frontend. Line-oriented [Parse] only; no field access. *)
 
 open Cabol_backend
@@ -68,41 +68,45 @@ let compile_smoke ?config () : Compile.compile_outcome =
 (* Host-AST fixtures (Gate 3 deepen)                                          *)
 (* -------------------------------------------------------------------------- *)
 
-let always_accept_ast ?(name = "PasCard-accept") ?(params = [ "ctx" ]) () :
-    Ast.program =
-  { name; params; body = Ast.Accept }
+let always_accept_ast ?(name = "PasCard-accept") ?(params = [ "ctx" ])
+    ?(purpose = None) () : Ast.program =
+  { name; params; body = Ast.Accept; purpose }
 
 let always_reject_ast ?(name = "PasCard-reject") ?(params = [ "ctx" ])
-    ?(message = "pascard-reject") () : Ast.program =
-  { name; params; body = Ast.Reject message }
+    ?(purpose = None) ?(message = "pascard-reject") () : Ast.program =
+  { name; params; body = Ast.Reject message; purpose }
 
-let if_true_accept_ast ?(name = "PasCard-if-true") ?(params = [ "ctx" ]) () :
-    Ast.program =
+let if_true_accept_ast ?(name = "PasCard-if-true") ?(params = [ "ctx" ])
+    ?(purpose = None) () : Ast.program =
   {
     name;
     params;
     body = Ast.If (Ast.Bool true, Ast.Accept, Ast.Reject "unreachable");
+    purpose;
   }
 
 let require_true_then_accept ?(name = "PasCard-require-true")
-    ?(params = [ "ctx" ]) () : Ast.program =
+    ?(params = [ "ctx" ]) ?(purpose = None) () : Ast.program =
   {
     name;
     params;
     body =
       Ast.Seq (Ast.Require (Ast.Bool true, "should-not-fail"), Ast.Accept);
+    purpose;
   }
 
 let require_false_rejects ?(name = "PasCard-require-false")
-    ?(params = [ "ctx" ]) ?(message = "require-false") () : Ast.program =
+    ?(params = [ "ctx" ]) ?(purpose = None) ?(message = "require-false") ()
+    : Ast.program =
   {
     name;
     params;
     body = Ast.Seq (Ast.Require (Ast.Bool false, message), Ast.Accept);
+    purpose;
   }
 
-let lovelace_leq_ok ?(name = "PasCard-lovelace-ok") ?(params = [ "ctx" ]) () :
-    Ast.program =
+let lovelace_leq_ok ?(name = "PasCard-lovelace-ok") ?(params = [ "ctx" ])
+    ?(purpose = None) () : Ast.program =
   {
     name;
     params;
@@ -111,10 +115,11 @@ let lovelace_leq_ok ?(name = "PasCard-lovelace-ok") ?(params = [ "ctx" ]) () :
         ( Ast.RequireLovelaceLeq
             { need = 5; have = 10; message = "lovelace-insufficient" },
           Ast.Accept );
+    purpose;
   }
 
 let lovelace_leq_fail ?(name = "PasCard-lovelace-fail") ?(params = [ "ctx" ])
-    ?(message = "lovelace-insufficient") () : Ast.program =
+    ?(purpose = None) ?(message = "lovelace-insufficient") () : Ast.program =
   {
     name;
     params;
@@ -122,10 +127,11 @@ let lovelace_leq_fail ?(name = "PasCard-lovelace-fail") ?(params = [ "ctx" ])
       Ast.Seq
         ( Ast.RequireLovelaceLeq { need = 10; have = 5; message },
           Ast.Accept );
+    purpose;
   }
 
-let require_eq_ok ?(name = "PasCard-require-eq-ok") ?(params = [ "ctx" ]) () :
-    Ast.program =
+let require_eq_ok ?(name = "PasCard-require-eq-ok") ?(params = [ "ctx" ])
+    ?(purpose = None) () : Ast.program =
   {
     name;
     params;
@@ -133,10 +139,11 @@ let require_eq_ok ?(name = "PasCard-require-eq-ok") ?(params = [ "ctx" ]) () :
       Ast.Seq
         ( Ast.Require (Ast.Eq (Ast.Int 1, Ast.Int 1), "ne"),
           Ast.Accept );
+    purpose;
   }
 
 let require_eq_fail ?(name = "PasCard-require-eq-fail") ?(params = [ "ctx" ])
-    ?(message = "ne") () : Ast.program =
+    ?(purpose = None) ?(message = "ne") () : Ast.program =
   {
     name;
     params;
@@ -144,10 +151,11 @@ let require_eq_fail ?(name = "PasCard-require-eq-fail") ?(params = [ "ctx" ])
       Ast.Seq
         ( Ast.Require (Ast.Eq (Ast.Int 1, Ast.Int 2), message),
           Ast.Accept );
+    purpose;
   }
 
-let require_lt_ok ?(name = "PasCard-require-lt-ok") ?(params = [ "ctx" ]) () :
-    Ast.program =
+let require_lt_ok ?(name = "PasCard-require-lt-ok") ?(params = [ "ctx" ])
+    ?(purpose = None) () : Ast.program =
   {
     name;
     params;
@@ -155,11 +163,12 @@ let require_lt_ok ?(name = "PasCard-require-lt-ok") ?(params = [ "ctx" ]) () :
       Ast.Seq
         ( Ast.Require (Ast.Lt (Ast.Int 1, Ast.Int 2), "bad"),
           Ast.Accept );
+    purpose;
   }
 
 (** Multi-asset: need 2 of policyA/tok + 5 lovelace; have 3 of same + 10. *)
-let value_leq_ok ?(name = "PasCard-value-leq-ok") ?(params = [ "ctx" ]) () :
-    Ast.program =
+let value_leq_ok ?(name = "PasCard-value-leq-ok") ?(params = [ "ctx" ])
+    ?(purpose = None) () : Ast.program =
   {
     name;
     params;
@@ -174,11 +183,12 @@ let value_leq_ok ?(name = "PasCard-value-leq-ok") ?(params = [ "ctx" ]) () :
               message = "value-insufficient";
             },
           Ast.Accept );
+    purpose;
   }
 
 (** Multi-asset fail: need more of the token than have. *)
 let value_leq_fail ?(name = "PasCard-value-leq-fail") ?(params = [ "ctx" ])
-    ?(message = "value-insufficient") () : Ast.program =
+    ?(purpose = None) ?(message = "value-insufficient") () : Ast.program =
   {
     name;
     params;
@@ -193,24 +203,40 @@ let value_leq_fail ?(name = "PasCard-value-leq-fail") ?(params = [ "ctx" ])
               message;
             },
           Ast.Accept );
+    purpose;
   }
 
 (** C01 step 4: mention program param [ctx] via opaque [Var] under [Let]
     (no [TSelect]; binds then accept). *)
 let param_ctx_mentioned_ast ?(name = "PasCard-param-ctx")
-    ?(params = [ "ctx" ]) () : Ast.program =
+    ?(params = [ "ctx" ]) ?(purpose = None) () : Ast.program =
   {
     name;
     params;
     body = Ast.Let ("x", Ast.Var "ctx", Ast.Accept);
+    purpose;
   }
+
+(** Effective purpose stamp for [Backend_input].
+
+    - Explicit [~purpose] on [compile_program] wins (including [None]).
+    - Else [Option.value prog.purpose ~default:Spending] wrapped as
+      [Some _]. *)
+let effective_purpose ?purpose (prog : Ast.program) :
+    Cabol_kernel.Script_context.purpose option =
+  match purpose with
+  | Some override -> override
+  | None ->
+      Some
+        (Option.value prog.purpose
+           ~default:Cabol_kernel.Script_context.Spending)
 
 (** Compile a host [Ast.program]: lower via [Lower.to_cps], then
     [Compile.compile_from_cps] under [No_fields].
 
     On lower failure, returns [artifacts = None] with a single Error
-    diagnostic (code [PC-LOWER]). Optional [purpose] is stamped onto
-    [Backend_input] (default [Some Spending] via [make_input]). *)
+    diagnostic (code [PC-LOWER]). Purpose stamp: program field (default
+    [Spending]) unless [~purpose] overrides. *)
 let compile_program ?config ?purpose (prog : Ast.program) :
     Compile.compile_outcome =
   let config = Option.value config ~default:(default_config ()) in
@@ -225,7 +251,8 @@ let compile_program ?config ?purpose (prog : Ast.program) :
           ];
       }
   | Ok cps ->
-      let input = make_input ?purpose cps in
+      let purpose = effective_purpose ?purpose prog in
+      let input = make_input ~purpose cps in
       Compile.compile_from_cps config input
 
 (** C01 step 5: parse line-oriented source, then [compile_program].
@@ -244,4 +271,3 @@ let compile_source ?config ?purpose (src : string) :
           ];
       }
   | Ok prog -> compile_program ?config ?purpose prog
-

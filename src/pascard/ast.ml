@@ -29,4 +29,7 @@ type program = {
   name : string;
   params : string list;
   body : stmt;
+  purpose : Cabol_kernel.Script_context.purpose option;
+      (** [None] → [Spending] at compile when [compile_program] purpose
+          not overridden. *)
 }

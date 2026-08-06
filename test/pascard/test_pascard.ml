@@ -191,6 +191,7 @@ let test_lower_seq_if_left_errors _ =
           ( Pascard.Ast.If
               (Pascard.Ast.Bool true, Pascard.Ast.Accept, Pascard.Ast.Accept),
             Pascard.Ast.Accept );
+      purpose = None;
     }
   in
   match Pascard.Lower.to_cps prog with
@@ -342,6 +343,7 @@ let test_lower_eq_unit_errors _ =
       body =
         Pascard.Ast.Require
           (Pascard.Ast.Eq (Pascard.Ast.Unit, Pascard.Ast.Unit), "x");
+      purpose = None;
     }
   in
   match Pascard.Lower.to_cps prog with
@@ -419,6 +421,7 @@ let test_lower_unbound_var_errors _ =
       name = "PasCard-unbound";
       params = [ "ctx" ];
       body = Pascard.Ast.Let ("x", Pascard.Ast.Var "nope", Pascard.Ast.Accept);
+      purpose = None;
     }
   in
   match Pascard.Lower.to_cps prog with
@@ -434,6 +437,7 @@ let test_lower_eq_with_var_errors _ =
       body =
         Pascard.Ast.Require
           (Pascard.Ast.Eq (Pascard.Ast.Var "ctx", Pascard.Ast.Int 1), "x");
+      purpose = None;
     }
   in
   match Pascard.Lower.to_cps prog with
@@ -467,7 +471,9 @@ let test_parse_accept_string _ =
   | Ok p ->
       assert_equal ~printer:(fun s -> s) "Foo" p.name;
       assert_equal [ "ctx" ] p.params;
-      assert_equal Pascard.Ast.Accept p.body
+      assert_equal Pascard.Ast.Accept p.body;
+      assert_equal ~printer:purpose_printer ~msg:"default purpose None" None
+        p.purpose
 
 let test_parse_default_params _ =
   let src = "program Bar\naccept\n" in
@@ -528,6 +534,127 @@ let test_fixture_require_eq_ok _ =
       | _ -> assert_failure "fixture require_eq_ok: unexpected body");
       assert_artifacts_ok ~label:"fixture require_eq_ok compile"
         (Pascard.compile_program p)
+
+(* -------------------------------------------------------------------------- *)
+(* Multi-line body + purpose on program (CLI / C01 product step)              *)
+(* -------------------------------------------------------------------------- *)
+
+let test_parse_multi_require_seq _ =
+  let src =
+    "program Foo\nparams ctx\nrequire-eq 1 1\nrequire-lt 0 1\naccept\n"
+  in
+  match Pascard.Parse.of_string src with
+  | Error msg -> assert_failure ("parse multi require: " ^ msg)
+  | Ok p -> (
+      assert_equal "Foo" p.name;
+      match p.body with
+      | Pascard.Ast.Seq
+          ( Pascard.Ast.Require
+              (Pascard.Ast.Eq (Pascard.Ast.Int 1, Pascard.Ast.Int 1), _),
+            Pascard.Ast.Seq
+              ( Pascard.Ast.Require
+                  (Pascard.Ast.Lt (Pascard.Ast.Int 0, Pascard.Ast.Int 1), _),
+                Pascard.Ast.Accept ) ) ->
+          ()
+      | _ -> assert_failure "parse multi: expected Seq(req-eq, Seq(req-lt, Accept))")
+
+let test_compile_multi_require_seq _ =
+  let out =
+    Pascard.compile_source
+      "program Multi\nparams ctx\nrequire-eq 1 1\nrequire-lt 0 1\naccept\n"
+  in
+  assert_artifacts_ok ~label:"compile multi require seq" out
+
+let test_parse_purpose_spending _ =
+  let src = "program P\npurpose spending\nparams ctx\naccept\n" in
+  match Pascard.Parse.of_string src with
+  | Error msg -> assert_failure ("parse purpose spending: " ^ msg)
+  | Ok p ->
+      assert_equal ~printer:purpose_printer
+        (Some Cabol_kernel.Script_context.Spending) p.purpose
+
+let test_parse_purpose_minting_after_params _ =
+  let src = "program P\nparams ctx\npurpose minting\naccept\n" in
+  match Pascard.Parse.of_string src with
+  | Error msg -> assert_failure ("parse purpose minting: " ^ msg)
+  | Ok p ->
+      assert_equal ~printer:purpose_printer
+        (Some Cabol_kernel.Script_context.Minting) p.purpose
+
+let test_parse_purpose_unknown _ =
+  match Pascard.Parse.of_string "program P\npurpose spend\naccept\n" with
+  | Error msg ->
+      assert_bool "unknown purpose mentions purpose"
+        (contains_substr msg "purpose" || contains_substr msg "spend")
+  | Ok _ -> assert_failure "expected Error for purpose spend (no alias)"
+
+let test_effective_purpose_from_program _ =
+  let prog =
+    Pascard.always_accept_ast
+      ~purpose:(Some Cabol_kernel.Script_context.Minting) ()
+  in
+  assert_equal ~printer:purpose_printer
+    (Some Cabol_kernel.Script_context.Minting)
+    (Pascard.effective_purpose prog);
+  let none_prog = Pascard.always_accept_ast () in
+  assert_equal ~printer:purpose_printer
+    (Some Cabol_kernel.Script_context.Spending)
+    (Pascard.effective_purpose none_prog);
+  assert_equal ~printer:purpose_printer ~msg:"explicit override None"
+    None
+    (Pascard.effective_purpose ~purpose:None none_prog)
+
+let rec stmt_ends_accept = function
+  | Pascard.Ast.Accept -> true
+  | Pascard.Ast.Seq (_, t) -> stmt_ends_accept t
+  | _ -> false
+
+let rec stmt_seq_depth = function
+  | Pascard.Ast.Seq (_, t) -> 1 + stmt_seq_depth t
+  | _ -> 0
+
+let test_fixture_require_chain _ =
+  match Pascard.Parse.of_file (fixture_path "require_chain.pascard") with
+  | Error msg -> assert_failure ("fixture require_chain parse: " ^ msg)
+  | Ok p ->
+      assert_equal "RequireChain" p.name;
+      assert_bool "require_chain ends Accept" (stmt_ends_accept p.body);
+      assert_bool "require_chain has nested Seq (3 requires + accept)"
+        (stmt_seq_depth p.body >= 3);
+      assert_artifacts_ok ~label:"fixture require_chain compile"
+        (Pascard.compile_program p)
+
+let test_fixture_purpose_minting _ =
+  match Pascard.Parse.of_file (fixture_path "purpose_minting.pascard") with
+  | Error msg -> assert_failure ("fixture purpose_minting parse: " ^ msg)
+  | Ok p ->
+      assert_equal ~printer:purpose_printer
+        (Some Cabol_kernel.Script_context.Minting) p.purpose;
+      assert_artifacts_ok ~label:"fixture purpose_minting compile"
+        (Pascard.compile_program p)
+
+(** Built CLI binary (avoid nested [dune exec] under the test runner lock). *)
+let pascard_exe =
+  Filename.concat project_root
+    "_build/default/src/pascard/pascard_main.exe"
+
+let test_cli_version_smoke _ =
+  skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
+  let status =
+    Sys.command (Filename.quote pascard_exe ^ " version >/dev/null 2>&1")
+  in
+  assert_equal ~printer:string_of_int ~msg:"pascard version exit 0" 0 status
+
+let test_cli_compile_accept_fixture _ =
+  skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
+  let path = fixture_path "accept.pascard" in
+  let status =
+    Sys.command
+      (Printf.sprintf "%s compile %s >/dev/null 2>&1"
+         (Filename.quote pascard_exe) (Filename.quote path))
+  in
+  assert_equal ~printer:string_of_int ~msg:"pascard compile accept exit 0" 0
+    status
 
 let suite =
   "pascard"
@@ -602,6 +729,21 @@ let suite =
          "fixture reject.pascard parse+compile" >:: test_fixture_reject;
          "fixture require_eq_ok.pascard parse+compile"
          >:: test_fixture_require_eq_ok;
+         "parse multi-require Seq chain" >:: test_parse_multi_require_seq;
+         "compile multi-require Seq chain" >:: test_compile_multi_require_seq;
+         "parse purpose spending" >:: test_parse_purpose_spending;
+         "parse purpose minting (after params)"
+         >:: test_parse_purpose_minting_after_params;
+         "parse unknown purpose → Error" >:: test_parse_purpose_unknown;
+         "effective_purpose from program / override"
+         >:: test_effective_purpose_from_program;
+         "fixture require_chain.pascard parse+compile"
+         >:: test_fixture_require_chain;
+         "fixture purpose_minting.pascard parse+compile"
+         >:: test_fixture_purpose_minting;
+         "CLI pascard version exit 0" >:: test_cli_version_smoke;
+         "CLI pascard compile accept fixture exit 0"
+         >:: test_cli_compile_accept_fixture;
        ]
 
 let () = run_test_tt_main suite

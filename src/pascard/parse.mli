@@ -1,8 +1,15 @@
-(** Minimal line-oriented PasCard surface (C01 step 5).
+(** Minimal line-oriented PasCard surface (C01 step 5+).
 
     Keywords are case-insensitive. Blank lines and [#] comments are skipped.
-    First non-empty line must be [program <Name>]. Optional [params <id>...]
-    (default [["ctx"]]). Exactly one body statement for v1:
+    First non-empty line must be [program <Name>]. Optional headers (any
+    order, each at most once):
+
+    {ul
+     {- [params <id>...] — default [["ctx"]]}
+     {- [purpose spending|minting|rewarding|certifying|voting|proposing]
+        — default [None] (compile treats as [Spending])}}
+
+    Body: one or more statement lines, right-folded into [Seq]:
 
     {ul
      {- [accept]}
@@ -12,6 +19,16 @@
      {- [require-true] / [require-false]}
      {- [if-true-accept]}
      {- [lovelace-leq <need> <have>]}}
+
+    Example multi-require program:
+
+    {[
+      program Foo
+      params ctx
+      require-eq 1 1
+      require-lt 0 1
+      accept
+    ]}
 
     Not the dossier Pascal-like surface — just enough for golden smoke. *)
 

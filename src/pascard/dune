@@ -7,3 +7,9 @@
  (public_name cabol.pascard)
  (libraries cabol.backend cabol.cps cabol.common cabol.kernel zarith)
  (modules pascard ast lower parse smoke))
+
+(executable
+ (public_name pascard)
+ (name pascard_main)
+ (libraries cabol.pascard cabol.backend cabol.kernel)
+ (modules pascard_main))

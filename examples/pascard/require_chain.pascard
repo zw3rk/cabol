@@ -1,0 +1,7 @@
+# Sequential host-fold requires then accept
+program RequireChain
+params ctx
+require-eq 1 1
+require-lt 0 1
+lovelace-leq 5 10
+accept

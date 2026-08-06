@@ -2,7 +2,8 @@
 
 **Date:** 2026-08-06  
 **Baseline:** host AST with Accept/Reject/If/Seq/Require/RequireLovelaceLeq/
-RequireValueLeq + Eq/Lt/Le expr host-fold; Cps_builder; compile_from_cps.
+RequireValueLeq + Eq/Lt/Le expr host-fold; Cps_builder; compile_from_cps;
+line-oriented multi-body `Seq`; optional `purpose` on program; CLI `pascard`.
 
 ## Next five testable steps
 
@@ -14,9 +15,17 @@ RequireValueLeq + Eq/Lt/Le expr host-fold; Cps_builder; compile_from_cps.
 | 4 | **Param binding** — body may refer to param `ctx` as opaque var (still no TSelect) | lower shape has param in program.params | ✅ shipped (`Var`/`Let`, `param_ctx_mentioned_ast`) |
 | 5 | **Minimal surface syntax** (optional) — line-oriented accept/reject/if for one file | golden small `.pascard` → UPLC | ✅ shipped (`Parse.of_string`/`of_file`, fixtures under `test/pascard/fixtures/`) |
 
+## Shipped beyond step 5 (product track)
+
+| Item | Notes |
+|------|--------|
+| **CLI `pascard`** | `compile FILE [-o OUT]`, `parse FILE`, `version` — `dune exec -- pascard …` / `make pascard` |
+| **Multi-line body** | Sequential `require-*` / `lovelace-leq` lines fold to nested `Seq` ending `accept`/`reject` |
+| **`purpose` on program** | `Ast.program.purpose : Script_context.purpose option`; surface `purpose spending\|minting\|…`; compile defaults `None` → `Spending` |
+
 ## Explicitly later
 
-- Full Plutus Data ScriptContext decode
+- Full Plutus Data ScriptContext decode (**next major semantic step**)
 - Real field access (must stay No_fields / pre-lowered prims)
 - Parser for dossier PasCard surface
 - Equal product work on A/C/D
@@ -61,7 +70,7 @@ a host let/param binds `redeemer_tag`; unbound residual `Eq` still errors.
 
 | Today | Gap |
 |-------|-----|
-| `make_input` stamps `purpose = Some Spending` | Purpose is metadata only — not in CPS body |
+| `make_input` stamps `purpose = Some Spending` (from program field or default) | Purpose is metadata only — not in CPS body |
 | `default_spending_view` = `Spending.of_purpose Spending` (`is_stub = true`) | **Not attached** to program / lower / UPLC |
 | `Spending.make ~own_ref …` builds filled views (`is_stub = false`) | No FE API yet to thread view fields into params or prim loads |
 

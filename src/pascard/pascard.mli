@@ -43,6 +43,7 @@ module Ast : sig
     name : string;
     params : string list;
     body : stmt;
+    purpose : Cabol_kernel.Script_context.purpose option;
   }
 end
 
@@ -52,7 +53,7 @@ module Lower : sig
   val to_cps : Ast.program -> (Cabol_cps.Cps_ast.program, string) result
 end
 
-(** {1 Line-oriented surface (C01 step 5)} *)
+(** {1 Line-oriented surface (C01 step 5+)} *)
 
 module Parse : sig
   val of_string : string -> (Ast.program, string) result
@@ -92,83 +93,127 @@ val compile_smoke :
 
 (** Host-AST fixture: always [Accept]. *)
 val always_accept_ast :
-  ?name:string -> ?params:string list -> unit -> Ast.program
+  ?name:string ->
+  ?params:string list ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  unit ->
+  Ast.program
 
 (** Host-AST fixture: always [Reject message]. *)
 val always_reject_ast :
   ?name:string ->
   ?params:string list ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
   ?message:string ->
   unit ->
   Ast.program
 
 (** Host-AST fixture: [If (Bool true, Accept, Reject _)]. *)
 val if_true_accept_ast :
-  ?name:string -> ?params:string list -> unit -> Ast.program
+  ?name:string ->
+  ?params:string list ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  unit ->
+  Ast.program
 
 (** [Seq (Require (Bool true, _), Accept)]. *)
 val require_true_then_accept :
-  ?name:string -> ?params:string list -> unit -> Ast.program
+  ?name:string ->
+  ?params:string list ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  unit ->
+  Ast.program
 
 (** [Seq (Require (Bool false, message), Accept)] — lowers to reject path. *)
 val require_false_rejects :
   ?name:string ->
   ?params:string list ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
   ?message:string ->
   unit ->
   Ast.program
 
 (** Host lovelace check [need=5 ≤ have=10] then [Accept]. *)
 val lovelace_leq_ok :
-  ?name:string -> ?params:string list -> unit -> Ast.program
+  ?name:string ->
+  ?params:string list ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  unit ->
+  Ast.program
 
 (** Host lovelace check [need=10 ≤ have=5] fails → [Reject message]. *)
 val lovelace_leq_fail :
   ?name:string ->
   ?params:string list ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
   ?message:string ->
   unit ->
   Ast.program
 
 (** [Seq (Require (Eq (Int 1, Int 1), "ne"), Accept)] — host-folds true. *)
 val require_eq_ok :
-  ?name:string -> ?params:string list -> unit -> Ast.program
+  ?name:string ->
+  ?params:string list ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  unit ->
+  Ast.program
 
 (** [Seq (Require (Eq (Int 1, Int 2), message), Accept)] — host-folds false. *)
 val require_eq_fail :
   ?name:string ->
   ?params:string list ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
   ?message:string ->
   unit ->
   Ast.program
 
 (** [Seq (Require (Lt (Int 1, Int 2), "bad"), Accept)] — host-folds true. *)
 val require_lt_ok :
-  ?name:string -> ?params:string list -> unit -> Ast.program
+  ?name:string ->
+  ?params:string list ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  unit ->
+  Ast.program
 
 (** Multi-asset [RequireValueLeq] success (need ≤ have for lovelace + token). *)
 val value_leq_ok :
-  ?name:string -> ?params:string list -> unit -> Ast.program
+  ?name:string ->
+  ?params:string list ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  unit ->
+  Ast.program
 
 (** Multi-asset [RequireValueLeq] fail (token need > have). *)
 val value_leq_fail :
   ?name:string ->
   ?params:string list ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
   ?message:string ->
   unit ->
   Ast.program
 
 (** C01 step 4: [Let ("x", Var "ctx", Accept)] with [params=["ctx"]]. *)
 val param_ctx_mentioned_ast :
-  ?name:string -> ?params:string list -> unit -> Ast.program
+  ?name:string ->
+  ?params:string list ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  unit ->
+  Ast.program
+
+(** Resolve purpose stamp: explicit [~purpose] wins; else
+    [Some (Option.value prog.purpose ~default:Spending)]. *)
+val effective_purpose :
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  Ast.program ->
+  Cabol_kernel.Script_context.purpose option
 
 (** Compile a host [Ast.program] (lower → [compile_from_cps]).
 
     Lower failure yields [artifacts = None] + [PC-LOWER] Error diagnostic.
     [Reject] lowers to [TError] and still compiles to UPLC (artifacts Some).
 
-    Optional [purpose] is forwarded to [make_input] (default
-    [Some Script_context.Spending]). *)
+    Purpose: [~purpose] override if given; else program field defaulting
+    to [Spending]. *)
 val compile_program :
   ?config:Cabol_backend.Backend_config.t ->
   ?purpose:Cabol_kernel.Script_context.purpose option ->

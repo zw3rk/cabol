@@ -28,6 +28,17 @@ let parse_int ~ctx (tok : string) : (int, string) result =
       Error
         (Printf.sprintf "PasCard parse: %s: expected integer, got %S" ctx tok)
 
+let parse_purpose_token (tok : string) :
+    (Cabol_kernel.Script_context.purpose, string) result =
+  match Cabol_kernel.Script_context.purpose_of_string tok with
+  | Some p -> Ok p
+  | None ->
+      Error
+        (Printf.sprintf
+           "PasCard parse: unknown purpose %S (expected spending | minting | \
+            rewarding | certifying | voting | proposing)"
+           tok)
+
 let parse_body_line (line : string) : (Ast.stmt, string) result =
   match tokens line with
   | [] -> Error "PasCard parse: empty body line"
@@ -116,6 +127,70 @@ let parse_body_line (line : string) : (Ast.stmt, string) result =
                 require-false | if-true-accept | lovelace-leq)"
                other))
 
+(** Right-fold body statements into a [Seq] chain: [s1; s2; s3] →
+    [Seq (s1, Seq (s2, s3))]. Single statement is returned as-is. *)
+let rec chain_body (stmts : Ast.stmt list) : (Ast.stmt, string) result =
+  match stmts with
+  | [] ->
+      Error
+        "PasCard parse: missing body (accept | reject | require-* | \
+         if-true-accept | lovelace-leq)"
+  | [ s ] -> Ok s
+  | s :: rest -> (
+      match chain_body rest with
+      | Error m -> Error m
+      | Ok tail -> Ok (Ast.Seq (s, tail)))
+
+let is_header_keyword (kw : string) : bool =
+  match lower_ascii kw with "params" | "purpose" -> true | _ -> false
+
+(** Consume optional [params] / [purpose] header lines; return remaining
+    body lines, params list, and purpose option. Headers may appear in
+    any order, each at most once. *)
+let parse_headers (lines : string list) :
+    (string list * Cabol_kernel.Script_context.purpose option * string list,
+     string)
+    result =
+  let rec loop ~params ~purpose ~params_seen ~purpose_seen rest =
+    match rest with
+    | [] -> Ok (params, purpose, [])
+    | line :: more -> (
+        match tokens line with
+        | [] -> loop ~params ~purpose ~params_seen ~purpose_seen more
+        | kw :: args when is_header_keyword kw -> (
+            match lower_ascii kw with
+            | "params" ->
+                if params_seen then
+                  Error "PasCard parse: duplicate params line"
+                else
+                  let params =
+                    if args = [] then [ "ctx" ] else args
+                  in
+                  loop ~params ~purpose ~params_seen:true ~purpose_seen more
+            | "purpose" -> (
+                if purpose_seen then
+                  Error "PasCard parse: duplicate purpose line"
+                else
+                  match args with
+                  | [ tok ] -> (
+                      match parse_purpose_token tok with
+                      | Error m -> Error m
+                      | Ok p ->
+                          loop ~params ~purpose:(Some p) ~params_seen
+                            ~purpose_seen:true more)
+                  | _ ->
+                      Error
+                        "PasCard parse: purpose expects one token \
+                         (purpose spending|minting|...)")
+            | _ ->
+                Error "PasCard parse: internal header keyword mismatch")
+        | _ ->
+            (* First non-header line begins the body. *)
+            Ok (params, purpose, rest))
+  in
+  loop ~params:[ "ctx" ] ~purpose:None ~params_seen:false ~purpose_seen:false
+    lines
+
 let of_string (src : string) : (Ast.program, string) result =
   match logical_lines src with
   | [] -> Error "PasCard parse: empty source"
@@ -127,30 +202,25 @@ let of_string (src : string) : (Ast.program, string) result =
               "PasCard parse: program line is 'program <Name>' (one name)"
           else if String.trim name = "" then
             Error "PasCard parse: empty program name"
-          else
-            let params, body_lines =
-              match rest with
-              | maybe_params :: body_rest -> (
-                  match tokens maybe_params with
-                  | pkw :: ids when lower_ascii pkw = "params" ->
-                      if ids = [] then ([ "ctx" ], body_rest)
-                      else (ids, body_rest)
-                  | _ -> ([ "ctx" ], rest))
-              | [] -> ([ "ctx" ], [])
-            in
-            (* v1: exactly one body statement. *)
-            (match body_lines with
-            | [] ->
-                Error
-                  "PasCard parse: missing body (accept | reject | \
-                   require-* | if-true-accept | lovelace-leq)"
-            | _ :: _ :: _ ->
-                Error
-                  "PasCard parse: v1 allows exactly one body statement"
-            | [ body_line ] -> (
-                match parse_body_line body_line with
+          else (
+            match parse_headers rest with
+            | Error m -> Error m
+            | Ok (params, purpose, body_lines) -> (
+                match
+                  body_lines
+                  |> List.map parse_body_line
+                  |> List.fold_left
+                       (fun acc r ->
+                         match (acc, r) with
+                         | Error m, _ | _, Error m -> Error m
+                         | Ok xs, Ok s -> Ok (xs @ [ s ]))
+                       (Ok [])
+                with
                 | Error m -> Error m
-                | Ok body -> Ok { Ast.name; params; body }))
+                | Ok stmts -> (
+                    match chain_body stmts with
+                    | Error m -> Error m
+                    | Ok body -> Ok { Ast.name; params; body; purpose })))
       | _ ->
           Error
             "PasCard parse: first non-empty line must be 'program <Name>'")

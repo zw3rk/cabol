@@ -1,0 +1,144 @@
+(** PasCard CLI — line-oriented surface → UPLC.
+
+    {[
+      pascard compile FILE.pascard [-o OUT.uplc]
+      pascard parse FILE.pascard
+      pascard version
+    ]} *)
+
+open Cabol_pascard
+open Cabol_backend
+
+let version_string =
+  Printf.sprintf "pascard %s (language_id=%s)" Pascard.language_version
+    Pascard.language_id
+
+let usage () =
+  prerr_endline
+    "Usage:\n\
+    \  pascard compile FILE.pascard [-o OUT.uplc]\n\
+    \  pascard parse FILE.pascard\n\
+    \  pascard version\n\
+    \  pascard help"
+
+let body_kind (s : Pascard.Ast.stmt) : string =
+  match s with
+  | Pascard.Ast.Accept -> "accept"
+  | Pascard.Ast.Reject _ -> "reject"
+  | Pascard.Ast.If _ -> "if"
+  | Pascard.Ast.Seq _ -> "seq"
+  | Pascard.Ast.Let _ -> "let"
+  | Pascard.Ast.Require _ -> "require"
+  | Pascard.Ast.RequireLovelaceLeq _ -> "require-lovelace-leq"
+  | Pascard.Ast.RequireValueLeq _ -> "require-value-leq"
+
+let purpose_kind (p : Cabol_kernel.Script_context.purpose option) : string =
+  match p with
+  | None -> "None (default Spending at compile)"
+  | Some purp ->
+      "Some " ^ Cabol_kernel.Script_context.purpose_to_string purp
+
+let print_diagnostics (diags : Diagnostic.t list) =
+  List.iter (fun d -> prerr_endline (Diagnostic.to_string d)) diags
+
+let write_uplc ~path_opt text =
+  match path_opt with
+  | None ->
+      print_string text;
+      if text = "" || text.[String.length text - 1] <> '\n' then
+        print_newline ()
+  | Some path ->
+      Out_channel.with_open_text path (fun oc ->
+          output_string oc text;
+          if text = "" || text.[String.length text - 1] <> '\n' then
+            output_char oc '\n')
+
+let cmd_version () =
+  print_endline version_string;
+  0
+
+let cmd_parse path =
+  match Pascard.Parse.of_file path with
+  | Error msg ->
+      prerr_endline msg;
+      1
+  | Ok prog ->
+      Printf.printf "name: %s\n" prog.name;
+      Printf.printf "params: [%s]\n"
+        (String.concat ", " prog.params);
+      Printf.printf "purpose: %s\n" (purpose_kind prog.purpose);
+      Printf.printf "body: %s\n" (body_kind prog.body);
+      0
+
+let cmd_compile path out_opt =
+  match Pascard.Parse.of_file path with
+  | Error msg ->
+      prerr_endline msg;
+      1
+  | Ok prog -> (
+      let out = Pascard.compile_program prog in
+      if Diagnostic.has_error out.diagnostics then (
+        print_diagnostics out.diagnostics;
+        1)
+      else
+        match out.artifacts with
+        | None ->
+            prerr_endline
+              "pascard: compile produced no artifacts without Error \
+               diagnostics (internal)";
+            print_diagnostics out.diagnostics;
+            1
+        | Some arts ->
+            write_uplc ~path_opt:out_opt arts.uplc_text;
+            (* Surface non-error diagnostics on stderr. *)
+            print_diagnostics out.diagnostics;
+            0)
+
+(** Parse [compile FILE [-o OUT]] remaining argv. *)
+let parse_compile_args (args : string list) :
+    (string * string option, string) result =
+  let rec loop path out = function
+    | [] -> (
+        match path with
+        | None -> Error "pascard compile: missing FILE.pascard"
+        | Some p -> Ok (p, out))
+    | "-o" :: out_path :: rest ->
+        if out <> None then Error "pascard compile: duplicate -o"
+        else loop path (Some out_path) rest
+    | "-o" :: [] -> Error "pascard compile: -o requires an argument"
+    | flag :: _ when String.length flag > 0 && flag.[0] = '-' ->
+        Error (Printf.sprintf "pascard compile: unknown flag %S" flag)
+    | file :: rest ->
+        if path <> None then
+          Error "pascard compile: unexpected extra argument"
+        else loop (Some file) out rest
+  in
+  loop None None args
+
+let main () =
+  match Array.to_list Sys.argv with
+  | [] | [ _ ] ->
+      usage ();
+      1
+  | _ :: "help" :: _ | _ :: "-h" :: _ | _ :: "--help" :: _ ->
+      usage ();
+      0
+  | _ :: "version" :: _ | _ :: "--version" :: _ | _ :: "-v" :: _ ->
+      cmd_version ()
+  | _ :: "parse" :: path :: [] -> cmd_parse path
+  | _ :: "parse" :: _ ->
+      prerr_endline "Usage: pascard parse FILE.pascard";
+      1
+  | _ :: "compile" :: rest -> (
+      match parse_compile_args rest with
+      | Error msg ->
+          prerr_endline msg;
+          1
+      | Ok (path, out_opt) -> cmd_compile path out_opt)
+  | _ :: other :: _ ->
+      prerr_endline
+        (Printf.sprintf "pascard: unknown command %S" other);
+      usage ();
+      1
+
+let () = exit (main ())

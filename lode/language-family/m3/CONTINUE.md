@@ -8,7 +8,7 @@
 | Piece | Status |
 |-------|--------|
 | Gate 2 wire-kernel | Done — typed purpose, `cabol.kernel` → backend |
-| Gate 3 PasCard smoke | **Advanced** — host hand AST (`Accept` / `Reject` / `If`) → `Lower.to_cps` → `compile_from_cps`; `make test-pascard` |
+| Gate 3 PasCard smoke | **Advanced** — host hand AST → `Lower.to_cps` → `compile_from_cps`; multi-line Seq; `purpose` on program; **CLI `pascard`** |
 | Gate 4 FE packages | **Exist** — `src/{pascard,adabasic,karda,cardalog}/` smokes; `make test-frontends` |
 | Controller + B tmux | `scripts/tmux-controller-pascard.sh` + `zcode-pascard-tui.sh` |
 | Four FE zcode wrappers | `zcode-{adabasic,karda,cardalog}-tui.sh` (cwd = main repo; `CABOL_FE_PANE`) |
@@ -17,21 +17,34 @@
 ## What is not ready
 
 - **Full 5-pane product layout** — Gate 3 not fully “boring”; Gate 5 role policy not operational. Do not treat A/C/D as product peers of B.
-- **Seq / Require / RequireLovelaceLeq** — **live** in `src/pascard` (17 tests); see `PASCARD-HAND-AST.md`.
-- **C01 spending validator** — next IR shape, not shipped.
+- **Real ScriptContext decode** — purpose is still metadata only (no Plutus Data field access).
 - Dedicated A/C/D worktrees — optional; smokes run on main checkout.
 
 ## Next focus (recommended)
 
-1. **C01-shaped IR under controller+B** — next: Spending metadata, Int Eq, multi-asset leq, param binding (see `PASCARD-C01-ROADMAP.md`).
+1. **Real ScriptContext decode** still later — stay on host-fold / No_fields product path until C01 decode is designed.
 2. Keep A/C/D at smoke / narrow prototype spikes only.
 3. Prefer `tmux-controller-pascard.sh` over four-FE until Gate 3 is boring-green.
+
+## CLI
+
+```bash
+make pascard   # or: dune build src/pascard/pascard_main.exe
+
+dune exec -- pascard version
+dune exec -- pascard parse test/pascard/fixtures/accept.pascard
+dune exec -- pascard compile test/pascard/fixtures/accept.pascard
+dune exec -- pascard compile examples/pascard/require_chain.pascard -o /tmp/rc.uplc
+```
 
 ## Verify
 
 ```bash
+make build
 make test-pascard
 make test-frontends
+make test-backend
+make test-kernel
 ```
 
 ## Authority
@@ -39,9 +52,12 @@ make test-frontends
 - Gates & layout: `TMUX-CONTROLLER-LAYOUT.md`
 - Scripts: `scripts/README.md`
 - Write ACL: `PROTOTYPE-FE-ACL.md`
+- Roadmap: `PASCARD-C01-ROADMAP.md`
 
 **Update 2026-08-06:** PasCard IR now includes Seq/Require/RequireLovelaceLeq (17 tests). See PASCARD-C01-ROADMAP.md.
 
 **Update:** C01 roadmap steps **1–3 shipped** (`3060be0a`): Spending stamp, Eq/Lt/Le host-fold, multi-asset `RequireValueLeq`. PasCard tests **33**. Next: step 4 param binding / step 5 surface syntax.
 
 **Update:** C01 steps **1–5 shipped** (`753bf18b`): Var/Let params + line-oriented `.pascard` surface. PasCard tests **44**.
+
+**Update:** **CLI + multi-line + purpose on program** shipped: `pascard` executable; body lines fold to `Seq`; `Ast.program.purpose` + `purpose <name>` header; examples under `examples/pascard/`. Next = real ScriptContext decode still later.

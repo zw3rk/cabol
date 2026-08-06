@@ -115,6 +115,10 @@ test-pascard: ## Run cabol.pascard Gate 3 (AST→lower→compile_from_cps + smok
 	@echo "Running PasCard smoke tests (test/pascard)..."
 	@dune build @test/pascard/runtest --force
 
+.PHONY: pascard
+pascard: ## Build the pascard CLI (dune exec -- pascard …)
+	@dune build src/pascard/pascard_main.exe
+
 test-adabasic: ## Run cabol.adabasic prototype smoke (Gate 4)
 	@echo "Running AdaBasic smoke tests (test/adabasic)..."
 	@dune build @test/adabasic/runtest --force
