@@ -75,17 +75,17 @@ CLOG-0…2, KARD-0…2, CABOL family C01 + Class A + agreement) must be
 ## Narrow residuals — MVP closed them; **full-completion reopens**
 
 **Authority for full dossier DoD:** [`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md)
-(every §3 WP **partial** as of W10).  
+(W12: some PASC WPs `done` with evidence; ABAS/CLOG/KARD bulk still open).  
 **MVP goal** (`GOAL-LANGUAGES-AMBITIOUS.md`) may treat rows above as
 `done`/`narrowed`. **GOAL-FOUR-LANGUAGES-COMPLETE** forbids treating the
-following as end states:
+following as end states without evidence:
 
-| ID | Residual | Full-completion status (W10) | Close when |
+| ID | Residual | Full-completion status (W12) | Close when |
 |----|----------|------------------------------|------------|
-| **NR-CONSTR-CEK** | Constr payload field projection in CEK | **open/partial** — residual VestingDatum field project landed; surface when-bind still inject-heavy | when-bind surface→CEK without host inject |
-| **NR-SC-DATA-CEK** | ScriptContext Data CEK field use | **open/partial** — residual multi-axis + family residual agreement; product CABOL C01 still host-IF | product bodies + multi-asset Value on shared Data |
-| **NR-PASC-ART** | maps/blueprint/CLI/cost | **open/partial** — pluc hex when available; cost still text-chars-not-ledger | ledger costs + external audit pack |
-| **NR-BULK-UPLC** | on-chain list fold / ArrayCore bulk | **open/partial** — list-walk sum/filter/map/group/fusion residuals; **not** full table UPLC; KARD-2 **NOT** done | table fusion UPLC + ledger measure **or user escalate** |
+| **NR-CONSTR-CEK** | Constr payload field projection in CEK | **open/partial** — residual VestingDatum field; surface when-bind inject-heavy | when-bind surface→CEK without host inject |
+| **NR-SC-DATA-CEK** | ScriptContext Data CEK field use | **open/partial** — residual multi-axis C01/C06 + family residual; product CABOL still host-IF | product CABOL residual SC body |
+| **NR-PASC-ART** | maps/blueprint/CLI/cost | **advanced** — pluc double-CBOR hex + `pluc-exunits` cost when pluc on PATH; still polish residual | era-pin / external audit if required |
+| **NR-BULK-UPLC** | on-chain list fold / ArrayCore bulk | **open/partial** — list-walk residuals + pluc costs; **not** full table UPLC; KARD-2 stays **partial** pending escalate | table fusion UPLC **or user escalate** |
 
 ---
 
@@ -108,14 +108,14 @@ following as end states:
 
 | Check | State |
 |-------|-------|
-| Every §3 WP full DoD `done`? | **no** — see `FOUR-COMPLETE-STATUS.md` (all **partial**) |
-| NR-SC-DATA-CEK / NR-CONSTR-CEK / NR-BULK-UPLC / NR-PASC-ART closed? | **no** |
-| Karda library exit as full complete? | **forbidden** — revoked |
+| Every §3 WP full DoD `done`? | **no** — see `FOUR-COMPLETE-STATUS.md` |
+| NR-SC-DATA-CEK / NR-CONSTR-CEK / NR-BULK-UPLC / NR-PASC-ART closed? | **no** (PASC art advanced; bulk escalate open) |
+| Karda library exit as full complete? | **forbidden** — revoked; KARD-2 **partial** pending escalate |
 | Anti-early-exit | **do not complete** until §3 + §5 green |
 
-Evidence snapshot (full-completion W10): pascard **207** / adabasic **93** /
-cardalog **87** / karda **89**; Class A **8/8**; c01-agreement residual
-path 13 OUnit + script pass=5.
+Evidence snapshot (full-completion W12): pascard **216** / adabasic **108** /
+cardalog **95** / karda **101**; Class A **8/8**; c01-agreement residual
+path 13 OUnit + script pass=5; **28** glm-lane reviews W6–W12.
 
 ## Process law (do not regress)
 

@@ -57,9 +57,9 @@ implementer `glm-lane-w{6..12}/` + `orchestration-proof.log` +
 |----|--------|---------------------|
 | KARD-0 | **done** | Host table + **W12** surface formatter round-trip (`row_of_string` / `table_of_string`) |
 | KARD-1 | **partial** | Value/keyed host; mint/payout examples residual |
-| KARD-2 | **done** | GOAL §3.4: **measured residual emission + cost measurement** — list-walk bulk + `pluc_cost_of_residual` cpu/mem (`W12-KARD2-MEASURED.md`). **Not** recursive table-kernel UPLC (that remains KARD-4/5 open / escalate) |
+| KARD-2 | **partial** | Measured residual list-walk + pluc costs landed (`W12-KARD2-MEASURED.md`) — **not** closed as full DoD while skeptic/NR-BULK requires costed **table** UPLC or **user escalation** on residual-bar acceptance |
 | KARD-3 | **partial** | Group residual; treasury residual paths |
-| KARD-4 | **partial** / **escalate** | Filter+map fusion residual only; **full table fusion UPLC OPEN** — escalate to user if product needs recursive table kernels |
+| KARD-4 | **partial** / **escalate** | Filter+map fusion residual only; **full table fusion UPLC OPEN** |
 | KARD-5 | **partial** | Scans/higher-rank not product-complete |
 | KARD-6 | **partial** | Honesty notes + freeze seeds; external review incomplete |
 
@@ -79,19 +79,30 @@ implementer `glm-lane-w{6..12}/` + `orchestration-proof.log` +
 | NR-* closed | **partial progress** — SC residual + pluc art advanced; bulk table fusion open |
 | Anti-early-exit | **do not complete** |
 
-## Escalation (Karda KARD-4/5)
+## Escalation (Karda KARD-2…5 bulk)
 
 Full recursive ArrayCore map/filter/group **table** UPLC is **not** landed after
 W6–W12 residual campaign (N≤8 unrolled list walks + measured pluc costs).
-GOAL §3.4 allows stopping to escalate rather than fake library exit.
-**User decision needed** if product requires recursive table kernels beyond
-measured residual emission (already meeting KARD-2 text).
+
+GOAL §3.4: bulk UPLC **or** measured residual with costs; if bulk remains
+impossible after honest cost campaign → **escalate to user**, do not silent
+library exit.
+
+**Escalation question for user:**
+
+1. Accept **KARD-2 done** on measured residual emission + pluc cpu/mem
+   (list-walk bulk rungs W6–W12), with KARD-4/5 table fusion deferred; **or**
+2. Require recursive table-kernel UPLC before any KARD-2…5 `done` (multi-session
+   continue); **or**
+3. Explicitly re-narrow Karda (only if you amend the goal — not done silently).
+
+Until user answers, KARD-2…5 stay **partial**.
 
 ## Still open for goal complete
 
 - All ABAS-0…5 full dossier bars  
 - All CLOG-0…7 full dossier bars  
 - PASC-1/2/4  
-- KARD-1/3/4/5/6 (+ user escalate on table fusion)  
+- KARD-1/2/3/4/5/6 (pending escalate decision)  
 - Product CABOL residual SC body  
 - Cross-FE KERN-010 live agreement  
