@@ -208,6 +208,19 @@ let check_mode (rule : rule) : (unit, string) result =
          rule.name (String.concat "," unbound_neg))
   else Ok ()
 
+(** Structural equality on ground atoms (predicate + args). *)
+let atom_eq (a : atom) (b : atom) : bool =
+  String.equal a.pred b.pred
+  && List.length a.args = List.length b.args
+  && List.for_all2 term_eq a.args b.args
+
+(** Deduplicate a list of atoms (SET projection). Order is reverse-stable
+    insert order — first occurrence wins relative to fold direction. *)
+let distinct_atoms_list (atoms : atom list) : atom list =
+  List.fold_left
+    (fun acc a -> if List.exists (atom_eq a) acc then acc else a :: acc)
+    [] atoms
+
 (** {1 Finite join plan} *)
 
 (** A substitution: variable → ground term. *)
@@ -301,7 +314,8 @@ let rec join_all (base : fact_base) (s : subst) : goal list -> subst list =
       let next = join_goal base s g in
       List.concat_map (fun s' -> join_all base s' rest) next
 
-(** Derive the head atoms for one rule against [base]. Finitely many. *)
+(** Derive the head atoms for one rule against [base]. Finitely many.
+    Results are SET-projected (duplicate head propositions collapse). *)
 let derive_rule (base : fact_base) (rule : rule) : atom list =
   match check_mode rule with
   | Error msg ->
@@ -311,13 +325,47 @@ let derive_rule (base : fact_base) (rule : rule) : atom list =
       []
   | Ok () ->
       let substs = join_all base [] rule.body in
-      List.filter_map
-        (fun s ->
-          let args = List.filter_map (resolve s) rule.head_args in
-          if List.length args = List.length rule.head_args then
-            Some { pred = rule.head; args }
-          else None)
-        substs
+      let raw =
+        List.filter_map
+          (fun s ->
+            let args = List.filter_map (resolve s) rule.head_args in
+            if List.length args = List.length rule.head_args then
+              Some { pred = rule.head; args }
+            else None)
+          substs
+      in
+      distinct_atoms_list raw
+
+(** CLOG-1 — determinism check against a finite base (dossier §7.2/§7.3).
+
+    After a successful mode check, derive the head solutions and compare
+    the DISTINCT head-atom count to the declared [det]:
+
+      - [SemiDet]: zero or one distinct solution (CLOG-E1208 if > 1)
+      - [Det]: exactly one distinct solution (CLOG-E1209 if 0 or > 1)
+
+    This is the host-side duplicate-derivation guard: a rule declared
+    [semidet] that invents two different head atoms on a base is rejected
+    rather than silently treating the predicate as multi/nondet. Set
+    projection in [derive_rule] already collapses identical propositions;
+    this check fires only on genuinely distinct solutions. *)
+let check_determinism (base : fact_base) (rule : rule) : (unit, string) result =
+  match check_mode rule with
+  | Error e -> Error e
+  | Ok () ->
+      let n = List.length (derive_rule base rule) in
+      match rule.det with
+      | SemiDet when n > 1 ->
+          Error
+            (Printf.sprintf
+               "CLOG-E1208 rule %s: declared semidet but %d distinct solutions"
+               rule.name n)
+      | Det when n <> 1 ->
+          Error
+            (Printf.sprintf
+               "CLOG-E1209 rule %s: declared det but got %d solutions" rule.name
+               n)
+      | Det | SemiDet -> Ok ()
 
 (** {1 Fixpoint — but bounded to nonrecursive layers} *)
 
@@ -420,6 +468,34 @@ let sum_int_column (base : fact_base) (p : pred) ~(col : int) : int =
                "CardaLog.RelCore.sum_int_column: pred %s col %d is not TInt (%s)"
                p col (term_to_string other)))
     0 (pred_atoms base p)
+
+(** {1 CLOG-3 bags — explicit multiset relations (dossier §8.2)}
+
+    Default relations have SET semantics ([assert_fact] dedups). When
+    multiplicity is the subject of a rule (e.g. three identical payment
+    obligations), use [assert_bag_fact]: each insert appends even if a
+    duplicate tuple already exists. [count_bag_atoms] counts with
+    multiplicity; [distinct_of] projects a bag back to a set (the
+    explicit bag→set conversion the dossier names). Aggregates over a
+    bag base ([sum_int_column], [count_bag_atoms]) see every row.
+
+    Residual still lowers via [compile_decision] — bag evaluation is
+    host-side only. *)
+
+(** Insert an atom under BAG semantics (always append; duplicates kept). *)
+let assert_bag_fact (base : fact_base) (a : atom) : fact_base =
+  (a.pred, a :: pred_atoms base a.pred) :: base
+
+(** Cardinality under bag semantics — counts duplicate tuples. On a SET
+    base this equals [count_atoms]; after [assert_bag_fact] dups inflate
+    the count. *)
+let count_bag_atoms (base : fact_base) (p : pred) : int =
+  List.length (pred_atoms base p)
+
+(** Project the bag for [pred] to a SET (distinct tuples). Explicit
+    bag→set conversion; has its own cost in a future cost model. *)
+let distinct_of (base : fact_base) (p : pred) : atom list =
+  distinct_atoms_list (pred_atoms base p)
 
 (** {1 Witness — host derivation label} *)
 
@@ -732,6 +808,37 @@ let compile_payment_count_threshold ?config ~(name : string) ~(needed : int) ()
   let holds = n >= needed in
   let reject_message =
     Printf.sprintf "payment count %d below needed %d" n needed
+  in
+  compile_decision ?config ~name ~holds ~reject_message ()
+
+(** Fixture: a finite BAG of payment obligations with multiplicity.
+
+      obligation(alice, 10) × 3, obligation(bob, 20) × 1
+
+    Bag count of [obligation] = 4; distinct count = 2; bag sum of col 1
+    = 10+10+10+20 = 50. Used by the CLOG-3 bag residual. *)
+let fixture_obligation_bag () : fact_base =
+  let row who amt =
+    { pred = "obligation"; args = [ TStr who; TInt amt ] }
+  in
+  empty_base
+  |> fun b -> assert_bag_fact b (row "alice" 10)
+  |> fun b -> assert_bag_fact b (row "alice" 10)
+  |> fun b -> assert_bag_fact b (row "alice" 10)
+  |> fun b -> assert_bag_fact b (row "bob" 20)
+
+(** Bag-count threshold policy: accept iff bag cardinality ≥ [needed].
+
+    Host evaluates [count_bag_atoms] over [fixture_obligation_bag]; the
+    residual is a plain [compile_decision] program (no bag engine in
+    UPLC). *)
+let compile_obligation_bag_count_threshold ?config ~(name : string)
+    ~(needed : int) () : Compile.compile_outcome =
+  let base = fixture_obligation_bag () in
+  let n = count_bag_atoms base "obligation" in
+  let holds = n >= needed in
+  let reject_message =
+    Printf.sprintf "obligation bag count %d below needed %d" n needed
   in
   compile_decision ?config ~name ~holds ~reject_message ()
 

@@ -431,20 +431,128 @@ let test_witness_label_stable _ =
     (Option.is_some out_ok.artifacts
     && not (Diagnostic.has_error out_ok.diagnostics))
 
+(** CLOG-0 — host explain tree covers both REJECT and ACCEPT decisions,
+    names the goal atom, lists rule heads with det, and carries a
+    witness line. This is the dedicated CLOG-0 evidence (not only the
+    nested ACCEPT checks inside policy residuals). *)
 let test_relcore_explain_goal _ =
-  (* Use empty rules + empty base: goal missing → REJECT line present. *)
-  let lines =
+  (* REJECT: empty rules + empty base → goal missing. *)
+  let lines_miss =
     Relcore.explain_goal Relcore.empty_base [] ~pred:"g"
       ~args:[ Relcore.TInt 1 ]
   in
-  let joined = String.concat "\n" lines in
+  let joined = String.concat "\n" lines_miss in
   assert_bool "has goal line" (String.length joined > 0);
+  assert_bool "goal atom named"
+    (List.exists (fun l -> String.equal l "goal g(1)") lines_miss);
   assert_bool "decision REJECT"
-    (List.exists (fun l -> String.equal l "decision REJECT") lines);
+    (List.exists (fun l -> String.equal l "decision REJECT") lines_miss);
   assert_bool "witness missing"
     (List.exists
        (fun l -> String.length l > 8 && String.sub l 0 8 = "witness ")
-       lines)
+       lines_miss);
+  (* ACCEPT: signer_role fixture + rule → decision ACCEPT + rule line. *)
+  let lines_ok =
+    Relcore.explain_goal (Relcore.fixture_signer_role ())
+      [ Relcore.rule_signer_role ] ~pred:"signer_role"
+      ~args:[ Relcore.TStr "admin"; Relcore.TStr "alice" ]
+  in
+  assert_bool "goal named with args"
+    (List.exists
+       (fun l -> String.equal l "goal signer_role(admin,alice)") lines_ok);
+  assert_bool "rule line present"
+    (List.exists
+       (fun l -> contains_substr l "rule[0] signer_role") lines_ok);
+  assert_bool "det marker on rule line"
+    (List.exists (fun l -> contains_substr l "det=semidet") lines_ok);
+  assert_bool "decision ACCEPT"
+    (List.exists (fun l -> String.equal l "decision ACCEPT") lines_ok);
+  assert_bool "witness success form"
+    (List.exists
+       (fun l -> contains_substr l "witness witness:signer_role(admin,alice)")
+       lines_ok);
+  assert_bool "facts_after_saturate line"
+    (List.exists
+       (fun l -> contains_substr l "facts_after_saturate=") lines_ok)
+
+(** CLOG-1 — check_determinism against a finite base.
+
+    SemiDet with one solution is ok; SemiDet inventing two distinct head
+    atoms is CLOG-E1208; Det with zero solutions is CLOG-E1209. Mode
+    errors still surface first (CLOG-E1004). *)
+let test_relcore_check_determinism _ =
+  let base = Relcore.fixture_signer_role () in
+  (* Happy: rule_signer_role is SemiDet and yields exactly one head. *)
+  (match Relcore.check_determinism base Relcore.rule_signer_role with
+  | Ok () -> ()
+  | Error e ->
+      assert_failure ("signer_role should be well-det on fixture: " ^ e));
+  (* Multi-solution rule declared SemiDet → CLOG-E1208.
+     body: person(X) only; head h(X) → one solution per person. *)
+  let multi : Relcore.rule =
+    {
+      name = "multi_h";
+      head = "h";
+      head_args = [ Relcore.PVar "x" ];
+      body = [ Relcore.pos "person" [ Relcore.PVar "x" ] ];
+      det = Relcore.SemiDet;
+    }
+  in
+  let multi_base =
+    Relcore.empty_base
+    |> fun b ->
+    Relcore.assert_fact b
+      { Relcore.pred = "person"; args = [ Relcore.TStr "a" ] }
+    |> fun b ->
+    Relcore.assert_fact b
+      { Relcore.pred = "person"; args = [ Relcore.TStr "b" ] }
+  in
+  (match Relcore.check_determinism multi_base multi with
+  | Ok () -> assert_failure "two solutions should fail SemiDet check"
+  | Error e ->
+      assert_bool ("CLOG-E1208 multi; got: " ^ e)
+        (contains_substr e "CLOG-E1208"));
+  (* Det with zero solutions → CLOG-E1209. *)
+  let det_miss : Relcore.rule =
+    {
+      name = "det_miss";
+      head = "det_miss";
+      head_args = [ Relcore.PVar "x" ];
+      body = [ Relcore.pos "missing_rel" [ Relcore.PVar "x" ] ];
+      det = Relcore.Det;
+    }
+  in
+  (match Relcore.check_determinism Relcore.empty_base det_miss with
+  | Ok () -> assert_failure "Det with 0 solutions should fail"
+  | Error e ->
+      assert_bool ("CLOG-E1209 zero; got: " ^ e)
+        (contains_substr e "CLOG-E1209"));
+  (* Det with exactly one solution on a single-person base is ok. *)
+  let det_ok : Relcore.rule = { multi with name = "det_ok"; det = Relcore.Det } in
+  let one_person =
+    Relcore.empty_base
+    |> fun b ->
+    Relcore.assert_fact b
+      { Relcore.pred = "person"; args = [ Relcore.TStr "a" ] }
+  in
+  (match Relcore.check_determinism one_person det_ok with
+  | Ok () -> ()
+  | Error e -> assert_failure ("Det one solution should pass: " ^ e));
+  (* Mode error still wins over det check. *)
+  let bad_mode : Relcore.rule =
+    {
+      name = "bad";
+      head = "bad";
+      head_args = [ Relcore.PVar "free" ];
+      body = [ Relcore.pos "q" [ Relcore.PVar "x" ] ];
+      det = Relcore.SemiDet;
+    }
+  in
+  (match Relcore.check_determinism Relcore.empty_base bad_mode with
+  | Ok () -> assert_failure "unbound head should fail before det"
+  | Error e ->
+      assert_bool ("CLOG-E1004 first; got: " ^ e)
+        (contains_substr e "CLOG-E1004"))
 
 (** CLOG-2: recovery-vault policy compiles accept (alice@v1) / reject (bob@v2).
 
@@ -817,6 +925,79 @@ let test_aggregate_sum_threshold_policy _ =
            (Eval_reference.string_of_outcome ev))
         (Eval_reference.is_failure ev));
   assert_bool "agg sum reject no compiler Error"
+    (not (Diagnostic.has_error out_bad.diagnostics))
+
+(** CLOG-3 bags — assert_bag_fact keeps multiplicity; count_bag_atoms
+    counts dups; distinct_of projects bag→set. *)
+let test_relcore_bags _ =
+  let base = Relcore.fixture_obligation_bag () in
+  assert_equal ~msg:"bag count obligation = 4"
+    ~printer:(fun n -> string_of_int n) 4
+    (Relcore.count_bag_atoms base "obligation");
+  assert_equal ~msg:"distinct obligation = 2"
+    ~printer:(fun n -> string_of_int n) 2
+    (List.length (Relcore.distinct_of base "obligation"));
+  (* Bag sum sees every row: 10+10+10+20 = 50. *)
+  assert_equal ~msg:"bag sum col1 = 50" ~printer:(fun n -> string_of_int n)
+    50 (Relcore.sum_int_column base "obligation" ~col:1);
+  (* SET assert does not inflate; bag assert does. *)
+  let one =
+    Relcore.empty_base
+    |> fun b ->
+    Relcore.assert_fact b
+      { Relcore.pred = "p"; args = [ Relcore.TInt 1 ] }
+  in
+  let set_dup =
+    Relcore.assert_fact one { Relcore.pred = "p"; args = [ Relcore.TInt 1 ] }
+  in
+  let bag_dup =
+    Relcore.assert_bag_fact one
+      { Relcore.pred = "p"; args = [ Relcore.TInt 1 ] }
+  in
+  assert_equal ~msg:"set assert keeps 1" ~printer:(fun n -> string_of_int n)
+    1 (Relcore.count_atoms set_dup "p");
+  assert_equal ~msg:"bag assert yields 2" ~printer:(fun n -> string_of_int n)
+    2 (Relcore.count_bag_atoms bag_dup "p")
+
+(** CLOG-3 bag-count residual: accept (4 ≥ 4) / reject (4 < 5) via
+    Eval_reference. Host bag eval only; residual is plain decision. *)
+let test_obligation_bag_count_policy _ =
+  let out_ok =
+    Relcore.compile_obligation_bag_count_threshold
+      ~name:"CardaLog-bag-count-ok" ~needed:4 ()
+  in
+  (match out_ok.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out_ok.diagnostics)
+      in
+      assert_failure ("bag count ok artifacts: " ^ diags)
+  | Some a ->
+      assert_bool "bag count ok uplc" (String.length a.uplc_text > 0);
+      assert_bool "bag count ok: no error term"
+        (not (contains_substr (String.lowercase_ascii a.uplc_text) "error"));
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "bag count ok Eval_reference unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev));
+  assert_bool "bag count ok no Error"
+    (not (Diagnostic.has_error out_ok.diagnostics));
+  let out_bad =
+    Relcore.compile_obligation_bag_count_threshold
+      ~name:"CardaLog-bag-count-bad" ~needed:5 ()
+  in
+  (match out_bad.artifacts with
+  | None -> assert_failure "bag count reject still produces UPLC"
+  | Some a ->
+      assert_bool "bag count reject error term"
+        (contains_substr (String.lowercase_ascii a.uplc_text) "error");
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "bag count reject Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev));
+  assert_bool "bag count reject no compiler Error"
     (not (Diagnostic.has_error out_bad.diagnostics))
 
 (** CLOG-3 count-threshold policy: accept (3 ≥ 3) / reject (3 < 4). *)
@@ -1349,7 +1530,31 @@ let test_relcore_explain_plan _ =
   let plan_empty = Relcore.explain_plan [] in
   assert_bool "plan empty has header"
     (contains_substr plan_empty "plan: rules=0");
-  assert_bool "plan empty is non-empty" (String.length plan_empty > 0)
+  assert_bool "plan empty is non-empty" (String.length plan_empty > 0);
+  (* Multi-rule plan: header counts, each rule line present, mixed
+     mode markers (ok + err) coexist. *)
+  let plan_multi =
+    Relcore.explain_plan
+      [ Relcore.rule_signer_role; Relcore.rule_safe; bad_head ]
+  in
+  assert_bool "multi plan header rules=3"
+    (contains_substr plan_multi "plan: rules=3");
+  assert_bool "multi plan has rule[0]"
+    (contains_substr plan_multi "rule[0]");
+  assert_bool "multi plan has rule[1]"
+    (contains_substr plan_multi "rule[1]");
+  assert_bool "multi plan has rule[2]"
+    (contains_substr plan_multi "rule[2]");
+  assert_bool "multi plan mode=ok for signer"
+    (contains_substr plan_multi "name=signer_role mode=ok");
+  assert_bool "multi plan mode=ok for safe"
+    (contains_substr plan_multi "name=safe mode=ok");
+  assert_bool "multi plan mode-err for bad_head"
+    (contains_substr plan_multi "name=bad_head mode=err:CLOG-E1004");
+  (* Deterministic multi-rule string. *)
+  assert_equal ~printer:(fun s -> s) plan_multi
+    (Relcore.explain_plan
+       [ Relcore.rule_signer_role; Relcore.rule_safe; bad_head ])
 
 let suite =
   "cardalog"
@@ -1372,7 +1577,10 @@ let suite =
          "relcore policy accept compile" >:: test_relcore_policy_accept_compile;
          "relcore policy reject compile" >:: test_relcore_policy_reject_compile;
          "relcore witness + recheck" >:: test_relcore_witness;
-         "relcore explain_goal host tree" >:: test_relcore_explain_goal;
+         "CLOG-0 explain_goal host tree (ACCEPT + REJECT)"
+         >:: test_relcore_explain_goal;
+         "CLOG-1 check_determinism (SemiDet multi + Det zero)"
+         >:: test_relcore_check_determinism;
          "CLOG-2 recovery-vault policy compile+explain"
          >:: test_recovery_vault_policy;
          "CLOG-2 recovery-vault reject → error term in UPLC"
@@ -1392,6 +1600,10 @@ let suite =
          >:: test_aggregate_sum_threshold_policy;
          "CLOG-3 aggregate count-threshold policy (accept + reject)"
          >:: test_aggregate_count_threshold_policy;
+         "CLOG-3 bags (multiset count + distinct_of)"
+         >:: test_relcore_bags;
+         "CLOG-3 bag-count policy (accept + reject)"
+         >:: test_obligation_bag_count_policy;
          (* CLOG-4 seed — stratified NOT on finite extensional facts *)
          "CLOG-4 not_holds closed-world NAF" >:: test_relcore_not_holds;
          "CLOG-4 safe(Who) NAF derive + witness" >:: test_relcore_naf_safe_derive;
