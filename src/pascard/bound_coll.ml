@@ -81,7 +81,15 @@ let max_sum_residual_n = 8
     Stronger than [to_threshold_program]: that helper injects a host-folded
     scalar only; this keeps the multi-step integer reduction in CPS/UPLC.
     Empty list sums to 0 (no [PAdd]); singleton skips [PAdd] and residual-
-    compares. Accepts iff [threshold ≤ sum items]. *)
+    compares. Accepts iff [threshold ≤ sum items].
+
+    Residual shape (intentional): unrolled [PAdd] chain, **not**
+    [PHeadList]/[PNullList]/[PMkCons] list walk. BE-009 now reduces
+    [nullList]/[headList]/[tailList]/[mkCons], but a true list-fold
+    residual still needs [mkNilData]/[iData]/[unIData] (and a CPS list
+    constant path) to build [List Data] from surface ints — those are
+    outside the current residual fragment. Until then the fixed-N
+    [PAdd] unrolling is the honest on-chain-style bulk reduction. *)
 let to_sum_threshold_program ?(name = "PasCard-sum-threshold")
     ?(reject_message = "sum-threshold: below threshold") ~(threshold : int)
     (c : t) : Ast.program =

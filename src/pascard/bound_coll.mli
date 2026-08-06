@@ -27,7 +27,10 @@ val max_sum_residual_n : int
 
 (** Fixed-length residual sum + threshold: multi-step [PAdd] then residual
     [PLte threshold ≤ sum]. Not host-fold + inject alone.
-    Accepts when [threshold ≤ sum items]. N ≤ [max_sum_residual_n]. *)
+    Accepts when [threshold ≤ sum items]. N ≤ [max_sum_residual_n].
+
+    Uses unrolled [PAdd] (not [HeadList]/[NullList] list fold): full list
+    builtins need [mkNilData]/[iData]/[unIData] beyond current BE-009. *)
 val to_sum_threshold_program :
   ?name:string ->
   ?reject_message:string ->

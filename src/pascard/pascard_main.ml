@@ -1,7 +1,7 @@
 (** PasCard CLI — line-oriented surface → UPLC.
 
     {[
-      pascard compile FILE.pascard [-o OUT.uplc] [--source-map]
+      pascard compile FILE.pascard [-o OUT.uplc] [--source-map] [--cost-report]
       pascard check FILE.pascard
       pascard parse FILE.pascard
       pascard version
@@ -17,7 +17,7 @@ let version_string =
 let usage () =
   prerr_endline
     "Usage:\n\
-    \  pascard compile FILE.pascard [-o OUT.uplc] [--source-map]\n\
+    \  pascard compile FILE.pascard [-o OUT.uplc] [--source-map] [--cost-report]\n\
     \  pascard check FILE.pascard\n\
     \  pascard parse FILE.pascard\n\
     \  pascard version\n\
@@ -94,11 +94,14 @@ let cmd_parse path =
       Printf.printf "body: %s\n" (body_kind prog.body);
       0
 
-(** Compile [path]; write UPLC (stdout or [-o]); optional [.map] sidecar. *)
-let cmd_compile path out_opt ~source_map =
+(** Compile [path]; write UPLC (stdout or [-o]); optional [.map] sidecar.
+    When [~cost_report], emit one [cost_report_json] line on stdout after
+    UPLC (PASC-5). *)
+let cmd_compile path out_opt ~source_map ~cost_report =
   let out = Pascard.compile_file path in
   if Diagnostic.has_error out.diagnostics then (
     print_diagnostics out.diagnostics;
+    if cost_report then print_endline (Pascard.cost_report_json out);
     1)
   else
     match out.artifacts with
@@ -107,6 +110,7 @@ let cmd_compile path out_opt ~source_map =
           "pascard: compile produced no artifacts without Error \
            diagnostics (internal)";
         print_diagnostics out.diagnostics;
+        if cost_report then print_endline (Pascard.cost_report_json out);
         1
     | Some arts ->
         let uplc_path =
@@ -138,6 +142,7 @@ let cmd_compile path out_opt ~source_map =
             prerr_endline msg;
             1
         | Ok () ->
+            if cost_report then print_endline (Pascard.cost_report_json out);
             print_diagnostics out.diagnostics;
             0)
 
@@ -161,29 +166,32 @@ let cmd_check path =
         print_diagnostics out.diagnostics;
         0
 
-(** Parse [compile FILE [-o OUT] [--source-map]] remaining argv. *)
+(** Parse [compile FILE [-o OUT] [--source-map] [--cost-report]] argv. *)
 let parse_compile_args (args : string list) :
-    (string * string option * bool, string) result =
-  let rec loop path out source_map = function
+    (string * string option * bool * bool, string) result =
+  let rec loop path out source_map cost_report = function
     | [] -> (
         match path with
         | None -> Error "pascard compile: missing FILE.pascard"
-        | Some p -> Ok (p, out, source_map))
+        | Some p -> Ok (p, out, source_map, cost_report))
     | "-o" :: out_path :: rest ->
         if out <> None then Error "pascard compile: duplicate -o"
-        else loop path (Some out_path) source_map rest
+        else loop path (Some out_path) source_map cost_report rest
     | "-o" :: [] -> Error "pascard compile: -o requires an argument"
     | "--source-map" :: rest ->
         if source_map then Error "pascard compile: duplicate --source-map"
-        else loop path out true rest
+        else loop path out true cost_report rest
+    | "--cost-report" :: rest ->
+        if cost_report then Error "pascard compile: duplicate --cost-report"
+        else loop path out source_map true rest
     | flag :: _ when String.length flag > 0 && flag.[0] = '-' ->
         Error (Printf.sprintf "pascard compile: unknown flag %S" flag)
     | file :: rest ->
         if path <> None then
           Error "pascard compile: unexpected extra argument"
-        else loop (Some file) out source_map rest
+        else loop (Some file) out source_map cost_report rest
   in
-  loop None None false args
+  loop None None false false args
 
 let main () =
   match Array.to_list Sys.argv with
@@ -208,8 +216,8 @@ let main () =
       | Error msg ->
           prerr_endline msg;
           1
-      | Ok (path, out_opt, source_map) ->
-          cmd_compile path out_opt ~source_map)
+      | Ok (path, out_opt, source_map, cost_report) ->
+          cmd_compile path out_opt ~source_map ~cost_report)
   | _ :: other :: _ ->
       prerr_endline
         (Printf.sprintf "pascard: unknown command %S" other);

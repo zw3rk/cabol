@@ -2,10 +2,23 @@
 
     See [parse.mli]. Errors include [line N:] when a physical line is known. *)
 
+(** Strip trailing line comments: [# …] or [// …] (earliest wins). *)
 let strip_comment (line : string) : string =
-  match String.index_opt line '#' with
-  | None -> line
-  | Some i -> String.sub line 0 i
+  let cut_at i = String.sub line 0 i in
+  let hash = String.index_opt line '#' in
+  let slash =
+    let len = String.length line in
+    let rec loop i =
+      if i + 1 >= len then None
+      else if line.[i] = '/' && line.[i + 1] = '/' then Some i
+      else loop (i + 1)
+    in
+    loop 0
+  in
+  match (hash, slash) with
+  | None, None -> line
+  | Some i, None | None, Some i -> cut_at i
+  | Some h, Some s -> cut_at (min h s)
 
 let trim = String.trim
 

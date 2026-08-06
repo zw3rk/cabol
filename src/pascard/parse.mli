@@ -1,6 +1,7 @@
 (** PasCard line-oriented surface (PASC-0 progressive grammar).
 
-    Keywords are case-insensitive. Blank lines and [#] comments are skipped.
+    Keywords are case-insensitive. Blank lines and [#]/[//] line comments are
+    skipped.
     Errors include [line N:] when a physical line is known.
 
     First non-empty line must be [program <Name>]. Optional headers (any

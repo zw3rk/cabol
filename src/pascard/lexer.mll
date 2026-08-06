@@ -96,6 +96,8 @@ rule token = parse
   | ws+           { token lexbuf }
   | '\n'          { update_loc lexbuf; NEWLINE }
   | '#' [^ '\n']* { token lexbuf }
+  (* PASC-0: C++/JS-style line comments (alongside [#]). *)
+  | "//" [^ '\n']* { token lexbuf }
   (* Longest match: hex-looking runs (incl. pure digits with a-f later)
      vs pure integers. Pure digits → INT; anything with a-f → IDENT
      (schema lock fingerprints). *)

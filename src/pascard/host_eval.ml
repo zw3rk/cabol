@@ -1,7 +1,9 @@
 (** PasCore-style host interpreter for scalar PasCard IR (PASC-2).
 
-    Evaluates [Let]/[If]/[Require]/[Seq]/[Accept]/[Reject],
-    comparisons, [Add], and pure [Call] inlining — without UPLC. *)
+    Covers statement forms: [Seq], [If], [Require] (+ lovelace/value
+    variants), [Let], [Call_stmt] (block functions), [Accept], [Reject].
+    Expression forms: comparisons, [Add], pure [Call] inlining — without
+    UPLC. Used for scalar unit tests and SC-inject checks. *)
 
 open Ast
 

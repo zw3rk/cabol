@@ -209,7 +209,8 @@ module Bound_coll : sig
   val max_sum_residual_n : int
 
   (** Fixed-length residual list sum + threshold ([PAdd] chain + [PLte]).
-      Stronger than [to_threshold_program] (host scalar inject). *)
+      Stronger than [to_threshold_program] (host scalar inject). Unrolled
+      [PAdd], not list-walk ([HeadList]/[NullList]) — see [Bound_coll]. *)
   val to_sum_threshold_program :
     ?name:string ->
     ?reject_message:string ->

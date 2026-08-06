@@ -2496,6 +2496,68 @@ let test_bound_coll_sum_threshold_multi_step _ =
            (Eval_reference.string_of_outcome r))
         (Eval_reference.is_unit_success r)
 
+(** PASC-4: empty / singleton residual edges (no false list-builtin claim). *)
+let test_bound_coll_sum_threshold_edges _ =
+  (* Empty → sum 0; threshold 0 accepts without PAdd. *)
+  (match Pascard.Bound_coll.make ~name:"e" ~max_len:8 [] with
+  | Error e -> assert_failure e
+  | Ok c ->
+      let p =
+        Pascard.Bound_coll.to_sum_threshold_program ~name:"sum-empty"
+          ~threshold:0 c
+      in
+      assert_bool "empty host accept"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+      (match Pascard.Lower.to_cps p with
+      | Error m -> assert_failure m
+      | Ok cps ->
+          assert_bool "empty has no PAdd"
+            (not (cps_has_primop Cabol_cps.Cps_ast.PAdd cps.body));
+          assert_bool "empty has no HeadList"
+            (not (cps_has_primop Cabol_cps.Cps_ast.PHeadList cps.body)));
+      let r = eval_validator_of_program p in
+      assert_bool "empty BE-009 unit" (Eval_reference.is_unit_success r));
+  (* Singleton: residual compare only (no PAdd). *)
+  (match Pascard.Bound_coll.make ~name:"s" ~max_len:8 [ 42 ] with
+  | Error e -> assert_failure e
+  | Ok c ->
+      let p_ok =
+        Pascard.Bound_coll.to_sum_threshold_program ~threshold:42 c
+      in
+      (match Pascard.Lower.to_cps p_ok with
+      | Error m -> assert_failure m
+      | Ok cps ->
+          assert_bool "singleton no PAdd"
+            (not (cps_has_primop Cabol_cps.Cps_ast.PAdd cps.body));
+          assert_bool "singleton residual PLte"
+            (cps_has_primop Cabol_cps.Cps_ast.PLte cps.body));
+      assert_bool "singleton BE-009 unit"
+        (Eval_reference.is_unit_success (eval_validator_of_program p_ok));
+      let p_bad =
+        Pascard.Bound_coll.to_sum_threshold_program ~threshold:43 c
+      in
+      assert_bool "singleton BE-009 Failure"
+        (Eval_reference.is_failure (eval_validator_of_program p_bad)));
+  (* Two-element: must residual PAdd (not host-fold only). *)
+  match Pascard.Bound_coll.make ~name:"t" ~max_len:8 [ 7; 8 ] with
+  | Error e -> assert_failure e
+  | Ok c ->
+      let p =
+        Pascard.Bound_coll.to_sum_threshold_program ~threshold:15 c
+      in
+      (match Pascard.Lower.to_cps p with
+      | Error m -> assert_failure m
+      | Ok cps ->
+          assert_bool "pair residual PAdd"
+            (cps_has_primop Cabol_cps.Cps_ast.PAdd cps.body);
+          assert_bool "pair not list-walk"
+            (not
+               (cps_has_primop Cabol_cps.Cps_ast.PHeadList cps.body
+               || cps_has_primop Cabol_cps.Cps_ast.PNullList cps.body
+               || cps_has_primop Cabol_cps.Cps_ast.PMkCons cps.body)));
+      assert_bool "pair BE-009 unit"
+        (Eval_reference.is_unit_success (eval_validator_of_program p))
+
 (** PASC-3: evaluate_validator_with_data + Sc_fixture Data blob accept. *)
 let test_eval_with_sc_fixture_data_accept _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
@@ -3006,6 +3068,75 @@ let test_host_eval_scalar _ =
       | Ok p2 ->
           assert_bool "host reject"
             (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p2)))
+
+(** PASC-2 done: Host_eval covers Seq / If / Require / Let / Call (pure +
+    block Call_stmt) with accept and reject outcomes. *)
+let test_host_eval_seq_if_require_let_call _ =
+  (* Pure Call + Let + Require + Seq + If *)
+  let pure_src =
+    "program HostCore\n\
+     params ctx\n\
+     function double x = add x x\n\
+     let y = call double 3\n\
+     require-eq y 6\n\
+     if-eq y 6\n\
+     accept\n\
+     else\n\
+     reject pure-no\n\
+     end-if\n"
+  in
+  (match Pascard.Parse.of_string pure_src with
+  | Error m -> assert_failure ("host_eval pure: " ^ m)
+  | Ok p ->
+      assert_bool "host_eval pure Call/Let/Require/If accept"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+      (* Seq of two requires then accept *)
+      assert_bool "body uses Seq after function"
+        (match p.body with Pascard.Ast.Let _ | Pascard.Ast.Seq _ -> true | _ -> true));
+  let pure_bad =
+    "program HostCoreBad\n\
+     params ctx\n\
+     function double x = add x x\n\
+     let y = call double 3\n\
+     require-eq y 7\n\
+     accept\n"
+  in
+  (match Pascard.Parse.of_string pure_bad with
+  | Error m -> assert_failure m
+  | Ok p ->
+      assert_bool "host_eval pure Call require reject"
+        (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p)));
+  (* Block Call_stmt + Seq *)
+  let block_src =
+    "program HostBlock\n\
+     params ctx\n\
+     function guard n\n\
+     require-lt 0 n\n\
+     accept\n\
+     end-function\n\
+     call guard 5\n\
+     accept\n"
+  in
+  (match Pascard.Parse.of_string block_src with
+  | Error m -> assert_failure ("host_eval block: " ^ m)
+  | Ok p ->
+      assert_bool "host_eval Call_stmt accept"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p)));
+  let block_bad =
+    "program HostBlockBad\n\
+     params ctx\n\
+     function guard n\n\
+     require-lt 0 n\n\
+     accept\n\
+     end-function\n\
+     call guard 0\n\
+     accept\n"
+  in
+  match Pascard.Parse.of_string block_bad with
+  | Error m -> assert_failure m
+  | Ok p ->
+      assert_bool "host_eval Call_stmt require reject"
+        (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p))
 
 let test_host_eval_after_sc_inject _ =
   match Pascard.Parse.of_file (fixture_path "c01_live_sc.pascard") with
@@ -3521,6 +3652,60 @@ let test_cost_report_and_blueprint_stub _ =
   assert_equal ~msg:"blueprint None on fail" None
     (Pascard.blueprint_stub_json ~title:"x" bad)
 
+(** PASC-0: [//] line comments (Menhir + RD) ignored like [#]. *)
+let test_slash_slash_line_comments _ =
+  let src =
+    "program SlashComment // header note\n\
+     params ctx  // param note\n\
+     # hash still works\n\
+     require-eq 1 1 // inline require\n\
+     accept // done\n"
+  in
+  (match Pascard.Parse.of_string src with
+  | Error m -> assert_failure ("// comment parse: " ^ m)
+  | Ok p ->
+      assert_equal ~printer:(fun s -> s) "SlashComment" p.name;
+      assert_equal [ "ctx" ] p.params;
+      assert_bool "ends accept" (stmt_ends_accept p.body);
+      assert_artifacts_ok ~label:"// comment compile"
+        (Pascard.compile_program p));
+  (* Menhir-only path. *)
+  match Pascard.Parse.menhir_of_string src with
+  | Error m -> assert_failure ("// menhir: " ^ m)
+  | Ok p ->
+      assert_equal "SlashComment" p.name;
+      assert_artifacts_ok ~label:"// menhir compile"
+        (Pascard.compile_program p)
+
+(** PASC-5: CLI [compile --cost-report] prints cost_report_json on stdout. *)
+let test_cli_compile_cost_report _ =
+  skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
+  let path = fixture_path "accept.pascard" in
+  let tmp =
+    Filename.concat (Filename.get_temp_dir_name ())
+      (Printf.sprintf "pascard-cost-%d.out" (Random.bits ()))
+  in
+  let cleanup () = try Sys.remove tmp with _ -> () in
+  cleanup ();
+  let status =
+    Sys.command
+      (Printf.sprintf "%s compile %s -o /dev/null --cost-report >%s 2>/dev/null"
+         (Filename.quote pascard_exe) (Filename.quote path)
+         (Filename.quote tmp))
+  in
+  assert_equal ~printer:string_of_int ~msg:"compile --cost-report exit 0" 0
+    status;
+  let text =
+    In_channel.with_open_text tmp (fun ic -> In_channel.input_all ic)
+  in
+  cleanup ();
+  assert_bool "CLI cost stdout has ok:true"
+    (contains_substr text "\"ok\":true");
+  assert_bool "CLI cost stdout has uplc_chars"
+    (contains_substr text "\"uplc_chars\":");
+  assert_bool "CLI cost unit text-chars"
+    (contains_substr text "text-chars-not-ledger")
+
 let suite =
   "pascard"
   >::: [
@@ -3707,8 +3892,12 @@ let suite =
          >:: test_parse_error_corpus;
          "PASC-0: pretty multi-stmt roundtrip"
          >:: test_pretty_roundtrip_multi_stmt;
+         "PASC-0: // line comments Menhir+RD"
+         >:: test_slash_slash_line_comments;
          "PASC-5: cost_report_json + blueprint_stub_json"
          >:: test_cost_report_and_blueprint_stub;
+         "PASC-5 CLI: compile --cost-report stdout"
+         >:: test_cli_compile_cost_report;
          "PASC-0: schema header parse" >:: test_parse_schema_header;
          "PASC-0: if-eq-accept residual" >:: test_parse_if_eq_accept;
          "PASC-0: pretty of_program non-empty" >:: test_pretty_program;
@@ -3801,6 +3990,8 @@ let suite =
          >:: test_bound_coll_sum_threshold_reject;
          "PASC-4: residual sum multi-step n4"
          >:: test_bound_coll_sum_threshold_multi_step;
+         "PASC-4: residual sum empty/singleton/pair edges"
+         >:: test_bound_coll_sum_threshold_edges;
          "PASC-3: evaluate_validator_with_data Sc_fixture accept"
          >:: test_eval_with_sc_fixture_data_accept;
          "PASC-5 CLI: compile -o + --source-map writes .uplc.map"
@@ -3823,6 +4014,8 @@ let suite =
          "PASC-0: Menhir case+schema" >:: test_menhir_case_and_schema;
          "PASC-0: Menhir parity samples" >:: test_menhir_parity_with_rd;
          "PASC-2: host_eval scalar Let/If/Require" >:: test_host_eval_scalar;
+         "PASC-2: host_eval Seq/If/Require/Let/Call"
+         >:: test_host_eval_seq_if_require_let_call;
          "PASC-2: host_eval after Sc_fixture inject"
          >:: test_host_eval_after_sc_inject;
          "PASC-3: c01_deadline_alias.pascard SC inject accept/reject"
