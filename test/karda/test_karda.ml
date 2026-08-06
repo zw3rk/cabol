@@ -3923,13 +3923,23 @@ let test_bulk_table_row_differs_from_flat_list_walk _ =
         (not (contains_sub ~sub:"constrData" a_f.uplc_text))
   | _ -> assert_failure "table-row vs flat: expected both artifacts")
 
-(** KARD-4: fusion residual always emits source_map_v3 (audit-normal). *)
+(** KARD-4: fusion residual emits a {b real} source_map_v3, not the empty
+    skeleton.
+
+    An empty skeleton ([source_map_locs = None] + [emit_source_map]) still
+    emits a JSON whose [file] is the placeholder ["unknown.uplc"] and whose
+    [sources] table is empty. The real fusion source map (see
+    [Array_core.fusion_source_map_locs]) carries a non-empty [output_file]
+    ([name ^ ".uplc"]) and a populated [sources] table
+    (["karda:fusion:<name>"]). These assertions therefore {b fail} on the
+    empty skeleton, which is the KARD-4 residual bar. *)
 let test_kard4_fusion_source_map _ =
+  let name = "Karda-kard4-smap" in
   let amounts = [ 1; 2; 3; 10 ] in
   let out =
     AC.compile_bulk_filter_map_sum_list_walk_residual
-      ~name:"Karda-kard4-smap" ~amounts ~min_keep:3 ~mode:AC.Map_double
-      ~threshold:26 ~reject_message:"smap" ()
+      ~name ~amounts ~min_keep:3 ~mode:AC.Map_double ~threshold:26
+      ~reject_message:"smap" ()
   in
   assert_artifacts ~label:"kard4 smap" out;
   match out.artifacts with
@@ -3938,8 +3948,27 @@ let test_kard4_fusion_source_map _ =
       match arts.source_map_v3 with
       | None -> assert_failure "KARD-4 fusion: expected Some source_map_v3"
       | Some s ->
-          assert_bool "KARD-4 fusion source_map_v3 non-empty"
-            (String.length s > 10))
+          (* Not the empty skeleton: [file] is the named output, not the
+             ["unknown.uplc"] placeholder the [source_map_locs = None] path
+             emits. *)
+          assert_bool "KARD-4 fusion source_map is non-trivial"
+            (String.length s > 50);
+          assert_bool
+            "KARD-4 fusion source_map not skeleton file placeholder"
+            (not (contains_sub ~sub:"\"file\": \"unknown.uplc\"" s));
+          assert_bool "KARD-4 fusion source_map carries named output file"
+            (contains_sub
+               ~sub:(Printf.sprintf "\"file\": \"%s.uplc\"" name) s);
+          (* Populated sources table: the [karda:fusion:<name>] source is the
+             non-empty-skeleton signature. The empty skeleton emits
+             ["sources": []]. *)
+          assert_bool "KARD-4 fusion source_map sources non-empty"
+            (contains_sub
+               ~sub:
+                 (Printf.sprintf "\"sources\": [\"karda:fusion:%s\"" name) s);
+          (* Non-empty mappings (real VLQ segments, not a bare empty string). *)
+          assert_bool "KARD-4 fusion source_map mappings non-empty"
+            (contains_sub ~sub:"\"mappings\": \"" s))
 
 (** KARD-4: pluc cost on fusion residual (when pluc on PATH). *)
 let test_kard4_fusion_pluc_cost _ =

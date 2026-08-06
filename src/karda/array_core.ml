@@ -1133,6 +1133,46 @@ let bulk_filter_map_sum_list_walk_residual_program ~(name : string)
   in
   Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
 
+(** KARD-4: real fusion source-map loc tables.
+
+    Unlike the empty skeleton ([source_map_locs = None]) that still emits a
+    Source Map v3 JSON with empty [sources]/[loc_map], this builds a
+    [Backend_input.source_map_locs] carrying **named fusion sites** with real
+    [Cabol_common.Ast.loc] records. The three sites mirror the W10 fusion
+    structure: the per-element filter ([filter_keep]), the residual map
+    ([map_apply]), and the accumulator fold ([acc_add]); a synthetic
+    [_program] entry anchors the root [Program] span (the backend looks up
+    ["_program"] for the program-level loc). Filenames are namespaced as
+    [karda:fusion:<name>] so the emitted map's [sources] is non-empty and the
+    site names reach the map's [names] table. This is the residual bar for
+    KARD-4: a real, populated fusion source map, not a length>10 skeleton. *)
+let fusion_source_map_locs ~(name : string) :
+    Backend_input.source_map_locs =
+  let file = "karda:fusion:" ^ name in
+  (* Distinct line/col per fusion site; the [_program] entry anchors the root
+     Program span. *)
+  let loc ~line ~col : Cabol_common.Ast.loc =
+    {
+      Cabol_common.Ast.filename = file;
+      line_start = line;
+      line_end = line;
+      col_start = col;
+      col_end = col + 1;
+    }
+  in
+  let filter_keep = ("filter_keep", loc ~line:1 ~col:4) in
+  let map_apply = ("map_apply", loc ~line:2 ~col:4) in
+  let acc_add = ("acc_add", loc ~line:3 ~col:4) in
+  let program_anchor = ("_program", loc ~line:0 ~col:0) in
+  let site_names = [ "filter_keep"; "map_apply"; "acc_add" ] in
+  let loc_map = [ program_anchor; filter_keep; map_apply; acc_add ] in
+  {
+    loc_map;
+    use_locs = [ filter_keep; map_apply; acc_add ];
+    use_site_names = site_names;
+    output_file = name ^ ".uplc";
+  }
+
 (** Compile a residual filter+map fusion list-walk threshold proof (W10 rung).
 
     [min_keep] is the inclusive lower bound for keeping an element
@@ -1143,7 +1183,11 @@ let bulk_filter_map_sum_list_walk_residual_program ~(name : string)
     ([mkNilData]/[iData]/[mkCons]/[headList]/[tailList]/[unIData]), the
     per-element filter [lessThanEqualsInteger], [ifThenElse], the per-element
     map [addInteger], a second [addInteger] to fold into the accumulator, and
-    the final threshold [lessThanEqualsInteger]. *)
+    the final threshold [lessThanEqualsInteger].
+
+    KARD-4: threads real fusion [source_map_locs] (see
+    [fusion_source_map_locs]) so the emitted Source Map v3 carries populated
+    [sources]/[names] tables, not the empty skeleton. *)
 let compile_bulk_filter_map_sum_list_walk_residual ?config ~(name : string)
     ~(amounts : int list) ~(min_keep : int) ~(mode : map_mode)
     ~(threshold : int) ~(reject_message : string) () : Compile.compile_outcome =
@@ -1160,7 +1204,7 @@ let compile_bulk_filter_map_sum_list_walk_residual ?config ~(name : string)
       language_id = "karda";
       language_version = "0.0.0";
       purpose = Some Script_context.Spending;
-      source_map_locs = None;
+      source_map_locs = Some (fusion_source_map_locs ~name);
     }
   in
   Compile.compile_from_cps config input
