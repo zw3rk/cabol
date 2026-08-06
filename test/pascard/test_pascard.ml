@@ -2260,6 +2260,188 @@ let test_when_payload_syntax _ =
         (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
       assert_artifacts_ok ~label:"payload when" (Pascard.compile_program p)
 
+(** PASC-1 / S2: [when Claim(amount)] residual ints from Constr Data via
+    [Host_codec] → [Data_project]; BE-009 Eval_reference accept + reject. *)
+let test_constr_field_bind_claim_amount_eval _ =
+  (* Program uses [amount] without a surface Let — inject from Constr. *)
+  let src_base =
+    String.concat "\n"
+      [
+        "program Pay";
+        "params ctx";
+        "purpose spending";
+        "type Act variant Claim Refund";
+        "let tag = 0";
+        "case tag";
+        "when Claim(amount)";
+        "require-le amount 100";
+        "require-ne amount 0";
+        "accept";
+        "when Refund";
+        "reject refund";
+        "end-case";
+        "";
+      ]
+  in
+  match Pascard.Parse.menhir_of_string src_base with
+  | Error m -> assert_failure ("constr field base parse: " ^ m)
+  | Ok base -> (
+      (* Accept: Claim payload Constr 0 [I 50] → amount=50 ≤ 100. *)
+      let d_ok = Pascard.Host_codec.constr_int_payload ~tag:0 [ 50 ] in
+      (match Pascard.Host_codec.project_field_int d_ok ~index:0 with
+      | Error e -> assert_failure ("Data_project amount: " ^ e)
+      | Ok n -> assert_equal ~printer:string_of_int 50 n);
+      (match
+         Pascard.Host_codec.inject_from_constr_fields
+           ~fields:[ ("amount", 0) ] d_ok base
+       with
+      | Error e -> assert_failure ("inject ok: " ^ e)
+      | Ok p_ok ->
+          assert_bool "host accept amount=50"
+            (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p_ok));
+          let out = Pascard.compile_program p_ok in
+          assert_artifacts_ok ~label:"claim amount inject compile" out;
+          (match out.artifacts with
+          | None -> assert_failure "claim amount: no artifacts"
+          | Some arts ->
+              let ev = Eval_reference.evaluate_validator arts in
+              assert_bool
+                (Printf.sprintf "BE-009 accept amount=50; got %s"
+                   (Eval_reference.string_of_outcome ev))
+                (Eval_reference.is_unit_success ev)));
+      (* Reject: amount=200 fails require-le amount 100. *)
+      let d_bad = Pascard.Host_codec.constr_int_payload ~tag:0 [ 200 ] in
+      match
+        Pascard.Host_codec.inject_from_constr_fields
+          ~fields:[ ("amount", 0) ] d_bad base
+      with
+      | Error e -> assert_failure ("inject bad: " ^ e)
+      | Ok p_bad ->
+          assert_bool "host reject amount=200"
+            (Pascard.Host_eval.is_reject
+               (Pascard.Host_eval.eval_program p_bad));
+          let out_bad = Pascard.compile_program p_bad in
+          assert_artifacts_ok ~label:"claim amount reject compile" out_bad;
+          match out_bad.artifacts with
+          | None -> assert_failure "claim amount reject: no artifacts"
+          | Some arts ->
+              let ev = Eval_reference.evaluate_validator arts in
+              assert_bool
+                (Printf.sprintf "BE-009 reject amount=200; got %s"
+                   (Eval_reference.string_of_outcome ev))
+                (not (Eval_reference.is_unit_success ev)))
+
+(** PASC-1: schema product Constr → Data_project/Host_codec inject + BE-009. *)
+let test_schema_constr_field_inject_eval _ =
+  let sch =
+    {
+      Pascard.Ast.schema_name = "PayParams";
+      schema_version = 1;
+      fields = [ ("need", "Int"); ("have", "Int") ];
+    }
+  in
+  let values =
+    [
+      ("need", Pascard.Host_codec.VInt 5);
+      ("have", Pascard.Host_codec.VInt 10);
+    ]
+  in
+  let d = Pascard.Host_codec.encode_or_fail sch values in
+  (* Data_project field indices match schema order. *)
+  (match Cabol_kernel.Data_project.field_int d ~index:0 with
+  | Error e -> assert_failure e
+  | Ok n -> assert_equal ~printer:string_of_int 5 n);
+  (match Cabol_kernel.Data_project.field_int d ~index:1 with
+  | Error e -> assert_failure e
+  | Ok n -> assert_equal ~printer:string_of_int 10 n);
+  let base : Pascard.Ast.program =
+    {
+      name = "SchemaInject";
+      params = [ "ctx" ];
+      body =
+        Pascard.Ast.Seq
+          ( Pascard.Ast.Require
+              ( Pascard.Ast.Le (Pascard.Ast.Var "need", Pascard.Ast.Var "have"),
+                "budget" ),
+            Pascard.Ast.Accept );
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      spending_view = None;
+      redeemer = None;
+      schema = Some sch;
+      types = [];
+      functions = [];
+    }
+  in
+  (match Pascard.Host_codec.inject_from_data sch d base with
+  | Error e -> assert_failure e
+  | Ok p_ok ->
+      assert_bool "host accept need≤have"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p_ok));
+      let out = Pascard.compile_program p_ok in
+      assert_artifacts_ok ~label:"schema inject compile" out;
+      (match out.artifacts with
+      | None -> assert_failure "schema inject: no artifacts"
+      | Some arts ->
+          let ev = Eval_reference.evaluate_validator arts in
+          assert_bool
+            (Printf.sprintf "BE-009 schema inject accept; got %s"
+               (Eval_reference.string_of_outcome ev))
+            (Eval_reference.is_unit_success ev)));
+  (* Reject: need=20 > have=10 *)
+  let d_bad =
+    Pascard.Host_codec.encode_or_fail sch
+      [
+        ("need", Pascard.Host_codec.VInt 20);
+        ("have", Pascard.Host_codec.VInt 10);
+      ]
+  in
+  match Pascard.Host_codec.inject_from_data sch d_bad base with
+  | Error e -> assert_failure e
+  | Ok p_bad ->
+      assert_bool "host reject need>have"
+        (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p_bad));
+      let out_bad = Pascard.compile_program p_bad in
+      assert_artifacts_ok ~label:"schema inject reject compile" out_bad;
+      match out_bad.artifacts with
+      | None -> assert_failure "schema inject reject: no artifacts"
+      | Some arts ->
+          let ev = Eval_reference.evaluate_validator arts in
+          assert_bool
+            (Printf.sprintf "BE-009 schema inject reject; got %s"
+               (Eval_reference.string_of_outcome ev))
+            (not (Eval_reference.is_unit_success ev))
+
+(** PASC-5: compile path emits source_map_v3 (C01 + C06). *)
+let test_source_map_v3_c01_c06 _ =
+  let check ~label (p : Pascard.Ast.program) =
+    let out = Pascard.compile_program p in
+    assert_artifacts_ok ~label out;
+    match out.artifacts with
+    | None -> assert_failure (label ^ ": no artifacts")
+    | Some a -> (
+        match a.source_map_v3 with
+        | None -> assert_failure (label ^ ": expected source_map_v3 Some")
+        | Some sm ->
+            assert_bool
+              (label ^ ": source_map_v3 non-empty")
+              (String.length sm > 0))
+  in
+  check ~label:"C01 always_accept" (Pascard.always_accept_ast ());
+  check ~label:"C01 from sc fixture"
+    (Pascard.c01_from_sc_fixture
+       (Cabol_kernel.Sc_fixture.c01_accept_fixture ()));
+  check ~label:"C06 minting_policy"
+    (Pascard.minting_policy_c06_ast ());
+  (* Surface files *)
+  let c01_path = Filename.concat examples_dir "c01_variant_action.pascard" in
+  (match Pascard.Parse.of_file c01_path with
+  | Error m -> assert_failure ("c01 file: " ^ m)
+  | Ok p -> check ~label:"C01 variant_action file" p);
+  let c06_path = Filename.concat examples_dir "minting_policy_c06.pascard" in
+  match Pascard.Parse.of_file c06_path with
+  | Error m -> assert_failure ("c06 file: " ^ m)
+  | Ok p -> check ~label:"C06 minting_policy file" p
+
 (* PASC-0: nested if inside case arm (full stmt in arm_body). *)
 let test_menhir_nested_if_in_case_arm _ =
   let src =
@@ -2725,8 +2907,8 @@ let test_surface_c01_deadline_alias_file _ =
       assert_bool "deadline reject not unit"
         (not (Eval_reference.is_unit_success ev_bad))
 
-(** PASC-0: error corpus — each must fail parse with non-empty message.
-    Target ≥ 30 cases (dossier bar). *)
+(** PASC-0/PASC-6: error corpus — each must fail parse with non-empty message.
+    Target ≥ 40 cases (full-completion / dossier bar). *)
 let test_parse_error_corpus _ =
   let cases =
     [
@@ -2784,9 +2966,18 @@ let test_parse_error_corpus _ =
       "program P\nparams ctx\nlet x =\naccept\n";
       "program P\nparams ctx\nlet x = add 1\naccept\n";
       "program P\nparams ctx\nlet x = call\naccept\n";
+      (* PASC-6 seed: extra negative/fuzz cases (located errors) *)
+      "program P\nparams ctx\ntype\naccept\n";
+      "program P\nparams ctx\ntype Act variant\naccept\n";
+      "program P\nparams ctx\nfunction\naccept\n";
+      "program P\nparams ctx\ncase\nwhen 0\naccept\nend-case\n";
+      "program P\nparams ctx\nif-eq x\naccept\nelse\nreject\nend-if\n";
+      "program P\nparams ctx\nwhen Claim\naccept\n";
+      "program P\nparams ctx\nend-case\naccept\n";
+      "program P\nparams ctx\nrequire-schema-lock\naccept\n";
     ]
   in
-  assert_bool "corpus size ≥ 30" (List.length cases >= 30);
+  assert_bool "corpus size ≥ 40" (List.length cases >= 40);
   List.iteri
     (fun i src ->
       match Pascard.Parse.of_string src with
@@ -3227,7 +3418,7 @@ let suite =
          >:: test_sc_data_to_c01_eval_path;
          "PASC-4: bound_coll threshold treasury host+residual"
          >:: test_bound_coll_threshold_treasury;
-         "PASC-0: parse error corpus (≥15 located errors)"
+         "PASC-0/PASC-6: parse error corpus (≥40 located errors)"
          >:: test_parse_error_corpus;
          "PASC-0: schema header parse" >:: test_parse_schema_header;
          "PASC-0: if-eq-accept residual" >:: test_parse_if_eq_accept;
@@ -3318,6 +3509,12 @@ let suite =
          "PASC-5: Menhir six purposes" >:: test_menhir_six_purposes;
          "PASC-1: when Claim(amount) payload syntax"
          >:: test_when_payload_syntax;
+         "PASC-1/S2: Constr Claim(amount) Data_project inject + BE-009"
+         >:: test_constr_field_bind_claim_amount_eval;
+         "PASC-1/S2: schema Constr field inject + BE-009"
+         >:: test_schema_constr_field_inject_eval;
+         "PASC-5: source_map_v3 Some on C01/C06 compile"
+         >:: test_source_map_v3_c01_c06;
          "PASC-0: Menhir nested if in case arm"
          >:: test_menhir_nested_if_in_case_arm;
          "PASC-0/1: Menhir case exhaustiveness"

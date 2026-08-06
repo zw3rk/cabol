@@ -5,8 +5,11 @@
     order (KERN-007a ABI). Field types are provisional name strings; values
     are host scalars ([VInt] / [VBytes] / [VBool]).
 
-    Not a full Plutus CEK decoder and not used in CPS (No_fields). Intended
-    for golden fixtures, roundtrip tests, and Let-inject of integer fields. *)
+    Constr field projection for residual inject uses
+    [Cabol_kernel.Data_project] (S2 substrate; no FE TSelect / CPS field
+    select). Not a full Plutus CEK decoder. Intended for golden fixtures,
+    roundtrip tests, and Let-inject of integer fields from Constr Data
+    (including [when Claim(amount)] payload binds). *)
 
 module U = Cabol_uplc.Uplc_ast
 
@@ -209,6 +212,53 @@ let inject_lets (values : value_map) (prog : Ast.program) : Ast.program =
   in
   { prog with body }
 
+(** Inject pre-projected [(name, int)] bindings as nested residual [Let]s. *)
+let inject_int_bindings (binds : (string * int) list) (prog : Ast.program) :
+    Ast.program =
+  let body =
+    List.fold_left
+      (fun body (name, n) -> Ast.Let (name, Ast.Int n, body))
+      prog.body binds
+  in
+  { prog with body }
+
+(** Project one Constr field as [int] via [Cabol_kernel.Data_project]. *)
+let project_field_int (d : U.data) ~(index : int) : (int, string) result =
+  Cabol_kernel.Data_project.field_int d ~index
+
+(** Project named integer Constr fields by index (variant payload / product).
+    Order of [specs] is preserved; first error aborts. *)
+let project_int_bindings (d : U.data) (specs : (string * int) list) :
+    ((string * int) list, string) result =
+  let rec go acc = function
+    | [] -> Ok (List.rev acc)
+    | (name, idx) :: rest -> (
+        match Cabol_kernel.Data_project.field_int d ~index:idx with
+        | Error e ->
+            Error
+              (Printf.sprintf "Host_codec.project_int_bindings field %S: %s"
+                 name e)
+        | Ok n -> go ((name, n) :: acc) rest)
+  in
+  go [] specs
+
+(** [when Claim(amount)] residual path: Constr payload fields → Lets.
+    [fields] is [(bind_name, constr_index)] (e.g. [[("amount", 0)]]). *)
+let inject_from_constr_fields ~(fields : (string * int) list) (d : U.data)
+    (prog : Ast.program) : (Ast.program, string) result =
+  match project_int_bindings d fields with
+  | Error e -> Error e
+  | Ok binds -> Ok (inject_int_bindings binds prog)
+
+(** Decode schema product Constr (via [decode]) then inject int-like Lets.
+    Prefer this over hand-built value maps when the residual is driven by
+    fixture/shared Plutus Data blobs. *)
+let inject_from_data (schema : Ast.schema_decl) (d : U.data)
+    (prog : Ast.program) : (Ast.program, string) result =
+  match decode schema d with
+  | Error e -> Error e
+  | Ok values -> Ok (inject_lets values prog)
+
 (** Convenience: encode [values], require roundtrip, return Data. *)
 let encode_or_fail (schema : Ast.schema_decl) (values : value_map) : U.data =
   match encode schema values with
@@ -226,3 +276,8 @@ let vesting_datum_schema : Ast.schema_decl =
 let vesting_datum_values ~(beneficiary : string) ~(deadline_ms : int) :
     value_map =
   [ ("beneficiary", VBytes beneficiary); ("deadline", VInt deadline_ms) ]
+
+(** Build a variant payload Constr for host inject tests:
+    [Constr tag [I f0; I f1; …]] (integer fields only). *)
+let constr_int_payload ~(tag : int) (ints : int list) : U.data =
+  U.Constr (Z.of_int tag, List.map (fun n -> U.I (Z.of_int n)) ints)

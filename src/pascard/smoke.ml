@@ -164,7 +164,8 @@ let default_config () : Backend_config.t =
     language_version;
     compiler_version = "pascard-dev";
     deterministic_seed = "pascard-smoke";
-    emit_source_map = false;
+    (* PASC-5: emit source-map v3 skeleton (empty locs tables ok). *)
+    emit_source_map = true;
   }
 
 (** Compile the C00-style smoke program through the pure backend.
