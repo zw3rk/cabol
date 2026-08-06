@@ -1,14 +1,26 @@
-(** CardaLog surface — minimal line-oriented facts → residual sum-threshold.
+(** CardaLog surface — minimal line-oriented facts → residual sum-threshold
+    (W8) and residual NAF stand-in (W9).
 
     This is NOT a full Datalog surface grammar (see [AUDIT-PREVIEW] open
     items). It is a deliberately tiny line-oriented reader that loads ground
-    integer facts, picks a predicate + column, and wires the result to the
-    W6 RESIDUAL path ([Relcore.compile_residual_sum_threshold]): the
-    accept/reject outcome is decided by residual UPLC that folds a [List
-    Data] of [IData] amounts on-chain and runs [PLte threshold sum] — NOT by
-    a host boolean. The host-decided paths ([Facts.compile_decision] /
+    integer facts, picks a predicate + column, and wires the result to a
+    RESIDUAL path. Two residual paths ship:
+
+    - **W8 plain sum-threshold** ([Relcore.compile_residual_sum_threshold]):
+      the accept/reject outcome is decided by residual UPLC that folds a
+      [List Data] of [IData] amounts on-chain and runs [PLte threshold sum]
+      — NOT by a host boolean. Reached when NO [FORBID] directive is present.
+    - **W9 residual NAF stand-in** ([Relcore.compile_residual_naf_stand_in]):
+      the outcome is decided on-chain by the CONJUNCTION of the allow-sum
+      fold ([PLte threshold sum]) AND a forbid-bag [PNullList] null check
+      (accept iff the forbidden bag is empty). Reached when a [FORBID]
+      directive is present. This is the stand-in for a Datalog rule like
+      [ok :- payment(X), X >= 10, not forbidden(_).] (no rule/variable
+      surface shipped — see [AUDIT-PREVIEW] §5).
+
+    The host-decided paths ([Facts.compile_decision] /
     [Relcore.compile_payment_sum_threshold]) are deliberately NOT used here;
-    this surface is the thin text entry point for the on-chain fold.
+    this surface is the thin text entry point for the on-chain folds.
 
     Grammar (one statement per line; blank lines and [%]/[#] comments
     ignored; statements end with a period):
@@ -18,9 +30,10 @@
       THRESHOLD <int>.                  required: on-chain sum must reach this
       PREDICATE <name>.                 optional: which pred to sum (else first FACT)
       COLUMN <int>.                     optional: which arg column (default 0)
+      FORBID <name>.                    optional: forbidden pred (selects NAF path)
       v}
 
-    WO surface residual example:
+    WO surface residual example (W8 sum-threshold):
 
       {v
       FACT payment(10).
@@ -29,8 +42,10 @@
       v}
 
     Sums to 30 ≥ 25 → accept, decided by the on-chain fold (N=2 ≤
-    [Relcore.max_residual_sum_n]). See [compile] for the one-shot path and
-    [parse]/[resolve]/[compile_policy] for the staged path. *)
+    [Relcore.max_residual_sum_n]). See [compile] for the one-shot path
+    (auto-routes to NAF when [FORBID] is present) and
+    [parse]/[resolve]/[compile_policy] for the staged sum-threshold path,
+    or [resolve_naf]/[compile_naf] for the staged NAF path. *)
 
 open Cabol_backend
 
@@ -43,6 +58,7 @@ type stmt =
   | Threshold of { value : int; line : int }
   | Predicate of { name : string; line : int }
   | Column of { index : int; line : int }
+  | Forbid of { name : string; line : int }
 
 (** A parsed surface program: statements in source order. *)
 type program = stmt list
@@ -68,6 +84,7 @@ let stmt_to_string (s : stmt) : string =
   | Threshold { value; _ } -> Printf.sprintf "THRESHOLD %d" value
   | Predicate { name; _ } -> Printf.sprintf "PREDICATE %s" name
   | Column { index; _ } -> Printf.sprintf "COLUMN %d" index
+  | Forbid { name; _ } -> Printf.sprintf "FORBID %s" name
 
 (** {1 Per-line scanning helpers} *)
 
@@ -174,6 +191,16 @@ let parse_column ~line ~raw (after : string) : (stmt, parse_error) result =
     else Ok (Column { index = n; line })
   | None -> err ~line ~raw (Printf.sprintf "COLUMN: expected integer, found %S" s)
 
+(** Parse [FORBID <name>] — the forbidden predicate for the residual NAF
+    stand-in (see [Relcore.compile_residual_naf_stand_in]). The forbid
+    column defaults to 0; only ground integer facts under this predicate
+    are projected as the forbid bag. *)
+let parse_forbid ~line ~raw (after : string) : (stmt, parse_error) result =
+  let s = String.trim after in
+  if not (is_valid_ident s) then
+    err ~line ~raw (Printf.sprintf "FORBID: expected identifier, found %S" s)
+  else Ok (Forbid { name = s; line })
+
 (** Parse one non-blank, non-comment line into a statement.
 
     [raw] is the original line text (for error messages); [trimmed] is its
@@ -201,6 +228,7 @@ let parse_statement ~line ~raw (trimmed : string) : (stmt, parse_error) result =
     | "THRESHOLD" -> parse_threshold ~line ~raw after
     | "PREDICATE" -> parse_predicate ~line ~raw after
     | "COLUMN" -> parse_column ~line ~raw after
+    | "FORBID" -> parse_forbid ~line ~raw after
     | _ -> err ~line ~raw (Printf.sprintf "unknown statement keyword %S" kw)
 
 (** {1 Parse} *)
@@ -251,6 +279,19 @@ let last_directive (prog : program) (pick : stmt -> 'a option) : 'a option =
   let acc = List.filter_map pick prog in
   match List.rev acc with x :: _ -> Some x | [] -> None
 
+(** Build a fact base from every [FACT] statement (SET semantics via
+    [Relcore.assert_fact], so duplicate tuples collapse). Shared by
+    [resolve] and [resolve_naf]. *)
+let build_base (prog : program) : Relcore.fact_base =
+  List.fold_left
+    (fun b stmt ->
+      match stmt with
+      | Fact { pred; args; _ } ->
+        Relcore.assert_fact b
+          { Relcore.pred; args = List.map (fun n -> Relcore.TInt n) args }
+      | _ -> b)
+    Relcore.empty_base prog
+
 (** Resolve a parsed program into a residual-sum-threshold policy.
 
     Requires a [THRESHOLD] and a predicate (a [PREDICATE] directive or at
@@ -273,16 +314,7 @@ let resolve (prog : program) : (policy, parse_error) result =
   | None, _ -> prog_err 0 "no THRESHOLD statement in program"
   | _, None -> prog_err 0 "no predicate (add a FACT or PREDICATE statement)"
   | Some threshold, Some pred ->
-    let base =
-      List.fold_left
-        (fun b stmt ->
-          match stmt with
-          | Fact { pred; args; _ } ->
-            Relcore.assert_fact b
-              { Relcore.pred; args = List.map (fun n -> Relcore.TInt n) args }
-          | _ -> b)
-        Relcore.empty_base prog
-    in
+    let base = build_base prog in
     let col =
       match
         last_directive prog (function Column { index; _ } -> Some index | _ -> None)
@@ -307,16 +339,129 @@ let compile_policy ?(name = "CardaLog-surface-residual") ?config
   Relcore.compile_residual_sum_threshold ?config ~name p.base ~pred:p.pred
     ~col:p.col ~threshold:p.threshold ()
 
-(** One-shot parse → resolve → compile_residual_sum_threshold.
+(** {1 W9 — residual NAF stand-in surface}
 
-    A malformed surface program (parse or resolve error) raises
-    [Invalid_argument] carrying the formatted parse-error message. This is
-    the thin text entry point for the W8 surface residual. *)
+    A [FORBID <pred>] directive selects the residual NAF stand-in path
+    ([Relcore.compile_residual_naf_stand_in]) instead of the W6 plain
+    sum-threshold. The allow predicate + column come from the same
+    [PREDICATE]/[COLUMN]/first-[FACT] defaults as [resolve]; the forbid
+    predicate comes from [FORBID]; the forbid column defaults to 0.
+
+    The accept/reject outcome is decided ON-CHAIN by the CONJUNCTION of an
+    allow-sum fold ([PLte threshold sum]) and a forbid-bag [PNullList]
+    null check. The host only projects the two columns; it computes no
+    boolean and supplies no membership verdict. *)
+
+(** A resolved residual-NAF-stand-in policy ready for the on-chain fold +
+    null check. *)
+type policy_naf = {
+  naf_pred : string;
+  naf_col : int;
+  naf_threshold : int;
+  naf_forbid : string;
+  naf_forbid_col : int;
+  naf_base : Relcore.fact_base;
+}
+
+(** Deterministic one-line pretty form of a resolved NAF policy. *)
+let policy_naf_to_string (p : policy_naf) : string =
+  let n_allow = List.length (Relcore.pred_atoms p.naf_base p.naf_pred) in
+  let n_forbid = List.length (Relcore.pred_atoms p.naf_base p.naf_forbid) in
+  Printf.sprintf "surface NAF policy: allow=%s/%d threshold=%d forbid=%s/%d \
+                  allow_facts=%d forbid_facts=%d"
+    p.naf_pred p.naf_col p.naf_threshold p.naf_forbid p.naf_forbid_col n_allow
+    n_forbid
+
+(** Resolve a parsed program with a [FORBID] directive into a residual-NAF
+    policy.
+
+    Requires a [THRESHOLD], an allow predicate (a [PREDICATE] directive or
+    at least one [FACT]), and a [FORBID] predicate. [COLUMN] defaults the
+    allow column to 0; the forbid column is always 0 (the stand-in projects
+    a single integer column from the forbid relation). *)
+let resolve_naf (prog : program) : (policy_naf, parse_error) result =
+  let prog_err line msg = Error { line; msg; raw = "<program>" } in
+  let threshold =
+    last_directive prog (function Threshold { value; _ } -> Some value | _ -> None)
+  in
+  let pred_opt =
+    match
+      last_directive prog (function Predicate { name; _ } -> Some name | _ -> None)
+    with
+    | Some _ as some -> some
+    | None -> List.find_map (function Fact { pred; _ } -> Some pred | _ -> None) prog
+  in
+  let forbid_opt =
+    last_directive prog (function Forbid { name; _ } -> Some name | _ -> None)
+  in
+  match (threshold, pred_opt, forbid_opt) with
+  | None, _, _ -> prog_err 0 "no THRESHOLD statement in program"
+  | _, None, _ -> prog_err 0 "no allow predicate (add a FACT or PREDICATE statement)"
+  | _, _, None -> prog_err 0 "no FORBID predicate (add a FORBID statement)"
+  | Some threshold, Some pred, Some forbid ->
+    let base = build_base prog in
+    let col =
+      match
+        last_directive prog (function Column { index; _ } -> Some index | _ -> None)
+      with
+      | Some c -> c
+      | None -> 0
+    in
+    Ok
+      {
+        naf_pred = pred;
+        naf_col = col;
+        naf_threshold = threshold;
+        naf_forbid = forbid;
+        naf_forbid_col = 0;
+        naf_base = base;
+      }
+
+(** Compile a resolved NAF policy to residual UPLC via
+    [Relcore.compile_residual_naf_stand_in].
+
+    The accept/reject outcome is decided ON-CHAIN by the conjunction of an
+    allow-sum fold ([PLte threshold sum]) and a forbid-bag [PNullList] null
+    check. The host only projected the two columns; it computes no boolean.
+    Longer lists (N > [Relcore.max_residual_sum_n], 8) raise
+    [Invalid_argument] (from the residual builder) rather than silently
+    truncating — consistent with the W6/W9 bound. *)
+let compile_naf ?(name = "CardaLog-surface-naf") ?config
+    (p : policy_naf) : Compile.compile_outcome =
+  Relcore.compile_residual_naf_stand_in ?config ~name p.naf_base
+    ~allow_pred:p.naf_pred ~allow_col:p.naf_col ~threshold:p.naf_threshold
+    ~forbid_pred:p.naf_forbid ~forbid_col:p.naf_forbid_col ()
+
+(** Does a parsed program carry a [FORBID] directive? Used by the one-shot
+    [compile] to auto-route to the NAF stand-in when a [FORBID] is present. *)
+let has_forbid (prog : program) : bool =
+  List.exists (function Forbid _ -> true | _ -> false) prog
+
+(** One-shot parse → resolve → compile.
+
+    Auto-routes to the residual NAF stand-in
+    ([resolve_naf] → [compile_naf]) when a [FORBID] directive is present,
+    else to the W8 plain sum-threshold ([resolve] → [compile_policy]). A
+    malformed surface program (parse or resolve error) raises
+    [Invalid_argument] carrying the formatted parse-error message. *)
 let compile ?(name = "CardaLog-surface-residual") ?config (src : string) :
     Compile.compile_outcome =
   match parse src with
   | Error e -> invalid_arg (parse_error_message e)
   | Ok prog ->
-    (match resolve prog with
-     | Error e -> invalid_arg (parse_error_message e)
-     | Ok p -> compile_policy ~name ?config p)
+    if has_forbid prog then
+      (* NAF stand-in path: [FORBID] present → resolve_naf → compile_naf. *)
+      (match resolve_naf prog with
+       | Error e -> invalid_arg (parse_error_message e)
+       | Ok p ->
+        (* Use a NAF-specific default name unless the caller overrode it. *)
+        let naf_name =
+          if name = "CardaLog-surface-residual" then "CardaLog-surface-naf"
+          else name
+        in
+        compile_naf ~name:naf_name ?config p)
+    else
+      (* W8 plain sum-threshold path. *)
+      (match resolve prog with
+       | Error e -> invalid_arg (parse_error_message e)
+       | Ok p -> compile_policy ~name ?config p)
