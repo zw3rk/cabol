@@ -108,10 +108,10 @@ following as end states without evidence:
 
 | Check | State |
 |-------|-------|
-| Every §3 WP full DoD `done`? | **no** — KARD-4/5 **partial** until worktree fusion `source_map_locs` + MM review |
+| Every §3 WP full DoD `done`? | **yes** — see `FOUR-COMPLETE-STATUS.md` (W16 KARD-4/5 worktree close) |
 | NR-SC-DATA-CEK / NR-CONSTR-CEK / NR-PASC-ART | **closed** under residual bars |
-| NR-BULK-UPLC / KARD-4 real fusion maps | **open** until cabol-karda WO lands real locs (not empty skeleton) |
-| Anti-early-exit | **do not complete** while KARD-4/5 partial |
+| NR-BULK-UPLC / KARD-4 real fusion maps | **closed** — `source_map_locs = Some (fusion_source_map_locs …)` on worktree tip `c2091a2e` |
+| Anti-early-exit | verification ready |
 
 Evidence snapshot (full-completion W15): pascard **230** / adabasic **138** /
 cardalog **106** / karda **125**; Class A **8/8**; c01 residual suite;
