@@ -62,6 +62,28 @@ make test-pascard-examples
 This builds the `pascard` CLI, then for each `examples/pascard/*.pascard`
 runs `pascard compile … -o /tmp/pascard_ex_<name>.uplc` and prints `OK`.
 
+## M3 vertical showcases
+
+Two examples exercise the **M3 product vertical** end-to-end
+(`No_fields`, no ScriptContext field access):
+
+- **`vesting_refund.pascard`** — C01-shaped vesting/refund showcase:
+  `redeemer unit` host metadata is injected as `Let redeemer_tag = 0`,
+  so `require-eq redeemer_tag 0` residual-lowers to a CPS `PEq`
+  (`equalsInteger` in the generated UPLC). The deadline
+  (`require-lt 500 1000`) and lovelace sufficiency (`lovelace-leq 5 10`)
+  checks are host-folded constants. The generated UPLC contains
+  `ifThenElse` around the residual `equalsInteger` redeemer check.
+- **`minting_policy_c06.pascard`** — non-Spending purpose showcase
+  (C06-shaped minting policy): same require chain, but `purpose minting`
+  is stamped on the compile path. The purpose reaches
+  `Backend_input.purpose` via `Pascard.program_backend_input`, proving a
+  non-Spending fixture compiles green under `No_fields`.
+
+Both are covered by `make test-pascard`
+(`test_vesting_refund_*`, `test_minting_policy_c06_*`,
+`test_non_spending_purpose_reaches_backend_input`).
+
 Also:
 
 ```bash

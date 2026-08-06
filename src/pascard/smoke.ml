@@ -416,3 +416,64 @@ let require_eq_var_ok ?(name = "PasCard-require-eq-var-ok")
     spending_view = None;
     redeemer = None;
   }
+
+(** C01-shaped vesting/refund showcase.
+
+    Models a vesting-style require chain with host-folded deadline and
+    amount constants plus a redeemer-tag residual [PEq] — exercises the
+    full M3 vertical ([No_fields]) without ScriptContext field access:
+    - [redeemer = Some Unit] → [Lower.inject_host_metadata] emits
+      [Let redeemer_tag = 0] around the body;
+    - [Eq (Var "redeemer_tag", Int 0)] → residual [PEq] (redeemer in Require);
+    - [Lt (500, 1000)] → host-folded true (deadline-shaped constant check);
+    - [RequireLovelaceLeq {need=5; have=10}] → host-fold true (sufficient funds).
+    Then [Accept]. Compiles green under [No_fields]. *)
+let vesting_refund_ast ?(name = "PasCard-vesting-refund")
+    ?(params = [ "ctx" ]) ?(purpose = None) () : Ast.program =
+  let body =
+    Ast.Seq
+      ( Ast.Require
+          (Ast.Eq (Ast.Var "redeemer_tag", Ast.Int 0), "bad redeemer tag"),
+        Ast.Seq
+          ( Ast.Require
+              (Ast.Lt (Ast.Int 500, Ast.Int 1000), "deadline not reached"),
+            Ast.Seq
+              ( Ast.RequireLovelaceLeq
+                  { need = 5; have = 10; message = "insufficient lovelace" },
+                Ast.Accept ) ) )
+  in
+  { name; params; body; purpose; spending_view = None; redeemer = Some Ast.Unit }
+
+(** C06-shaped minting policy showcase (non-Spending purpose).
+
+    Same require-chain shape as [vesting_refund_ast] but stamped
+    [purpose = Some Minting] — a non-Spending fixture that still compiles
+    green under [No_fields]. Used to assert purpose Minting reaches the
+    [Backend_input] path. *)
+let minting_policy_c06_ast ?(name = "PasCard-minting-c06")
+    ?(params = [ "ctx" ]) ?(purpose = Some Cabol_kernel.Script_context.Minting)
+    () : Ast.program =
+  let body =
+    Ast.Seq
+      ( Ast.Require
+          (Ast.Eq (Ast.Var "redeemer_tag", Ast.Int 0), "bad redeemer tag"),
+        Ast.Seq
+          ( Ast.Require (Ast.Lt (Ast.Int 0, Ast.Int 1), "deadline not reached"),
+            Ast.Seq
+              ( Ast.RequireLovelaceLeq
+                  { need = 5; have = 10; message = "insufficient lovelace" },
+                Ast.Accept ) ) )
+  in
+  { name; params; body; purpose; spending_view = None; redeemer = Some Ast.Unit }
+
+(** The [Backend_input.t] that [compile_program] feeds to
+    [Compile.compile_from_cps]: lower via [Lower.to_cps], then [make_input]
+    stamped with [effective_purpose]. Exposed so tests can assert the
+    purpose stamp actually reaches the backend input on non-Spending
+    fixtures (the real compile path, not just the parsed program field).
+    Lower failure → [Error msg]. *)
+let program_backend_input ?purpose (prog : Ast.program) :
+    (Backend_input.t, string) result =
+  match Lower.to_cps prog with
+  | Error msg -> Error msg
+  | Ok cps -> Ok (make_input ~purpose:(effective_purpose ?purpose prog) cps)

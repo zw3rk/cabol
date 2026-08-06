@@ -299,3 +299,36 @@ val require_eq_var_ok :
   ?n:int ->
   unit ->
   Ast.program
+
+(** M3 vertical C01-shaped vesting/refund showcase: redeemer-tag residual
+    [PEq] + host-folded deadline ([Lt]) + host-folded lovelace sufficiency,
+    then [Accept]. [redeemer = Some Unit] so [Lower.inject_host_metadata]
+    emits the [Let redeemer_tag = 0] binding the body compares against.
+    Compiles green under [No_fields]. *)
+val vesting_refund_ast :
+  ?name:string ->
+  ?params:string list ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  unit ->
+  Ast.program
+
+(** M3 vertical non-Spending purpose showcase (C06-shaped minting policy).
+    Same require-chain shape as [vesting_refund_ast] but stamped
+    [purpose = Some Minting] — exercises a non-Spending fixture that
+    still compiles green under [No_fields]. *)
+val minting_policy_c06_ast :
+  ?name:string ->
+  ?params:string list ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  unit ->
+  Ast.program
+
+(** The [Backend_input.t] that [compile_program] feeds to
+    [Compile.compile_from_cps]: [Lower.to_cps] then [make_input] stamped
+    with [effective_purpose]. Lower failure → [Error msg]. Use to assert
+    the purpose stamp reaches the backend input on non-Spending fixtures
+    (the real compile path, not just the parsed program field). *)
+val program_backend_input :
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  Ast.program ->
+  (Cabol_backend.Backend_input.t, string) result

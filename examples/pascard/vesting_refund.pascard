@@ -1,0 +1,13 @@
+# C01-shaped vesting/refund showcase (M3 vertical, No_fields).
+# Redeemer tag is host metadata (redeemer unit → injected as
+# Let redeemer_tag = 0); the require-eq redeemer_tag 0 then residual-
+# lowers to CPS PEq. The deadline and lovelace checks are host-folded
+# constants (no ScriptContext field access yet).
+program VestingRefund
+purpose spending
+params ctx
+redeemer unit
+require-eq redeemer_tag 0
+require-lt 500 1000
+lovelace-leq 5 10
+accept

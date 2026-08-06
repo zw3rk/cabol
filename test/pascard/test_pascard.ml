@@ -1098,8 +1098,7 @@ let test_fixture_let_bind _ =
 (* Integration: CLI compile all examples/pascard/*.pascard                     *)
 (* -------------------------------------------------------------------------- *)
 
-let examples_dir =
-  Filename.concat project_root "examples/pascard"
+let examples_dir = Filename.concat project_root "examples/pascard"
 
 let list_pascard_files dir =
   if not (Sys.file_exists dir && Sys.is_directory dir) then []
@@ -1139,6 +1138,95 @@ let test_compile_program_all_examples _ =
             ~label:("examples compile " ^ Filename.basename path)
             (Pascard.compile_program p))
     files
+
+(* -------------------------------------------------------------------------- *)
+(* M3 vertical: non-Spending purpose reaches Backend_input + C01 showcase      *)
+(* -------------------------------------------------------------------------- *)
+
+let test_non_spending_purpose_reaches_backend_input _ =
+  (* The parsed program field says Minting, but the real assertion is
+     that [compile_program]'s path (program_backend_input → make_input)
+     stamps Minting on Backend_input.purpose, not just the program record. *)
+  match
+    Pascard.Parse.of_file (fixture_path "purpose_minting.pascard")
+  with
+  | Error msg -> assert_failure ("non-spending parse: " ^ msg)
+  | Ok p ->
+      (match Pascard.program_backend_input p with
+       | Error m -> assert_failure ("non-spending backend_input: " ^ m)
+       | Ok input ->
+           assert_equal ~printer:purpose_printer
+             ~msg:"backend input purpose = Minting"
+             (Some Cabol_kernel.Script_context.Minting) input.purpose;
+           assert_equal ~msg:"No_fields strategy" Backend_input.No_fields
+             input.field_strategy);
+      (* Compile path stays green under non-Spending purpose. *)
+      assert_artifacts_ok ~label:"non-spending compile (purpose_minting)"
+        (Pascard.compile_program p)
+
+let test_minting_policy_c06_ast_backend_input _ =
+  let p = Pascard.minting_policy_c06_ast () in
+  (* AST helper defaults to purpose Some Minting. *)
+  assert_equal ~printer:purpose_printer
+    (Some Cabol_kernel.Script_context.Minting)
+    (Pascard.effective_purpose p);
+  (match Pascard.program_backend_input p with
+   | Error m -> assert_failure ("minting_c06 backend_input: " ^ m)
+   | Ok input ->
+       assert_equal ~printer:purpose_printer
+         ~msg:"C06 backend input purpose = Minting"
+         (Some Cabol_kernel.Script_context.Minting) input.purpose);
+  assert_artifacts_ok ~label:"minting_policy_c06_ast compile" (Pascard.compile_program p)
+
+let test_minting_policy_c06_example_file _ =
+  (* examples/pascard/minting_policy_c06.pascard parses with purpose
+     Minting and compiles green under No_fields. *)
+  let path = Filename.concat examples_dir "minting_policy_c06.pascard" in
+  skip_if (not (Sys.file_exists path)) "minting_policy_c06.pascard missing";
+  match Pascard.Parse.of_file path with
+  | Error msg -> assert_failure ("minting_policy_c06 parse: " ^ msg)
+  | Ok p ->
+      assert_equal ~printer:purpose_printer
+        ~msg:"example purpose = Minting"
+        (Some Cabol_kernel.Script_context.Minting) p.purpose;
+      (match Pascard.program_backend_input p with
+       | Error m -> assert_failure ("minting_policy_c06 backend_input: " ^ m)
+       | Ok input ->
+           assert_equal ~printer:purpose_printer
+             (Some Cabol_kernel.Script_context.Minting) input.purpose);
+      assert_artifacts_ok ~label:"minting_policy_c06 example compile"
+        (Pascard.compile_program p)
+
+let test_vesting_refund_ast_compile _ =
+  let p = Pascard.vesting_refund_ast () in
+  (* redeemer tag metadata present; body Eq(Lt) redeemer_tag 0 residual PEq. *)
+  assert_equal ~printer:redeemer_printer (Some Pascard.Ast.Unit)
+    (Pascard.program_redeemer p);
+  assert_artifacts_ok ~label:"vesting_refund_ast compile"
+    (Pascard.compile_program p);
+  (* Lower shape: outer Let redeemer_tag = 0; inner TIf (PEq …) then the
+     host-folded deadline/lovelace checks collapse to Accept on success. *)
+  (match Pascard.Lower.to_cps p with
+   | Error m -> assert_failure ("vesting_refund lower: " ^ m)
+   | Ok cps -> (
+       (* Redeemer Unit injects Let redeemer_tag = 0 (Int 0). *)
+       match cps.body with
+       | Cabol_cps.Cps_ast.TLet
+           ("redeemer_tag", TValue (VInt 0), _) -> ()
+       | _ ->
+           assert_failure
+             "vesting_refund lower: expected outer Let redeemer_tag = 0"))
+
+let test_vesting_refund_example_file _ =
+  let path = Filename.concat examples_dir "vesting_refund.pascard" in
+  skip_if (not (Sys.file_exists path)) "vesting_refund.pascard missing";
+  match Pascard.Parse.of_file path with
+  | Error msg -> assert_failure ("vesting_refund parse: " ^ msg)
+  | Ok p ->
+      assert_equal "VestingRefund" p.name;
+      assert_equal ~printer:redeemer_printer (Some Pascard.Ast.Unit) p.redeemer;
+      assert_artifacts_ok ~label:"vesting_refund example compile"
+        (Pascard.compile_program p)
 
 let suite =
   "pascard"
@@ -1276,6 +1364,16 @@ let suite =
          >:: test_cli_compile_all_examples;
          "library compile all examples/pascard/*.pascard"
          >:: test_compile_program_all_examples;
+         "M3: non-Spending purpose reaches Backend_input (purpose_minting)"
+         >:: test_non_spending_purpose_reaches_backend_input;
+         "M3: minting_policy_c06_ast Backend_input purpose + compile"
+         >:: test_minting_policy_c06_ast_backend_input;
+         "M3: minting_policy_c06.pascard example purpose Minting + compile"
+         >:: test_minting_policy_c06_example_file;
+         "M3: vesting_refund_ast compile (redeemer + deadline + lovelace)"
+         >:: test_vesting_refund_ast_compile;
+         "M3: vesting_refund.pascard example parse + compile"
+         >:: test_vesting_refund_example_file;
        ]
 
 let () = run_test_tt_main suite
