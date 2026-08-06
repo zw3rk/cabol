@@ -125,6 +125,10 @@ examples-pascard: pascard ## Compile every examples/pascard/*.pascard via pascar
 	@echo "Compiling examples/pascard/..."
 	@for f in examples/pascard/*.pascard; do \
 		base=$$(basename "$$f"); \
+		case "$$base" in \
+		  c01_deadline_alias.pascard) \
+		    echo "  SKIP (SC-residual: bound by with_sc_fixture, not bare CLI): $$f"; continue;; \
+		esac; \
 		echo "  $$f → /tmp/pascard_ex_$${base}.uplc"; \
 		dune exec -- pascard compile "$$f" -o "/tmp/pascard_ex_$${base}.uplc" || exit 1; \
 	done
