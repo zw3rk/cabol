@@ -57,6 +57,17 @@ requires a freeze doc update.
       (W9, redeemer∧deadline∧lovelace combined over one SC Data blob).
     Same compiled residual, distinct SC Data blobs → opposite outcomes
     (anti-theater bar for field-dependent CEK).
+    - **W12 C06 minting residual (NR-SC-DATA-CEK, product rung)**:
+      `test_c06_residual_sc_data_accept` /
+      `…_reject_redeemer` / `…_reject_lovelace` project the redeemer and
+      lovelace_have (TxInfo fee) integer axes from a **Minting-shaped** SC
+      Data blob (stamped `purpose = Minting`) and accept iff
+      `redeemer == 0 ∧ lovelace_need ≤ have`. Same BE-009 CEK fragment; the
+      minting SC shares the `[txInfo; redeemer; scriptInfo]` prefix with
+      Spending. The currency-symbol field (a Plutus `ByteString`) is **not**
+      decoded — BE-009 CEK lacks `UnBData`/`equalsByteString` — so the
+      residual gates on the two integer axes only. Three-way accept /
+      reject-redeemer / reject-lovelace anti-theater bar on C06 fixtures.
 13. **W10 Constr-product Data field residual (NR-CONSTR-CEK)** —
     `test_residual_project_constr_field_accept` / `…_reject` take a bare
     product Data arg `Constr 0 [B beneficiary; I deadline]`
@@ -98,10 +109,10 @@ golden first-error line dumps.
 |----------|--------|
 | UPLC text | shipped |
 | Source map v3 skeleton | shipped (`emit_source_map=true`) |
-| Cost report | **stub JSON** (`cost_report_json`) — char lengths only; explicit `unit:"text-chars-not-ledger"`, no budget/cpu_mem field. `pluc` can emit ledger costs (`--costs-stdout`) but they are **not** wired; the report does not claim them. |
+| Cost report | **`cost_report_json`** — when `pluc` is on PATH it emits ledger-era costs from `pluc --costs-stdout` (`unit:"pluc-exunits"`, real `cpu`/`mem` asserted by `test_cost_report_pluc_ledger_costs`); otherwise it falls back to the honest non-ledger `unit:"text-chars-not-ledger"` (char lengths only, no fake cpu/mem). No silent ledger-cost claim without `pluc`. |
 | CIP-57 blueprint | `blueprint_stub_json` emits a real double-CBOR `compiledCode` (`pascardStub:false`) when `pluc` is on PATH; an honest empty `compiledCode` / `pascardStub:true` stub otherwise. Monorepo `Cabol_common.Cip57` CABOL-surface linkage path is **not** wired. |
 | LSP / manifest | not shipped |
-| Ledger cost via `pluc` | deferred (no claim until wired) |
+| Ledger cost via `pluc` | **wired** (`pluc_costs` → `cost_report_json` `cpu`/`mem`/`unit:"pluc-exunits"` when `pluc` on PATH; pluc-guarded `test_cost_report_pluc_ledger_costs`). |
 
 ---
 
@@ -125,14 +136,16 @@ golden first-error line dumps.
 - [x] Stamp `0.1.0-rc1` in `language_version` (W5).
 - [x] Residual SC field decoding in CEK — W6 redeemer, W7 deadline,
       W8 redeemer∧deadline, W9 lovelace + three-axes (anti-theater per
-      §2 bullet 12); W10 Constr-product field (§2 bullet 13).
+      §2 bullet 12); W10 Constr-product field (§2 bullet 13); W12 C06
+      minting residual (redeemer∧lovelace on Minting SC Data, §2 bullet 12).
 - [x] Wire double-CBOR hex into blueprint stub when `pluc` on PATH;
       honest `pascardStub` flag + pluc-guarded test (W10, §2 bullet 14).
       Monorepo Cip57 CABOL-surface linkage still **not** wired.
+- [x] Ledger-era cost units wired into the cost report (W11): `pluc_costs`
+      feeds `cpu`/`mem`/`unit:"pluc-exunits"` when `pluc` is on PATH, with
+      the honest `text-chars-not-ledger` fallback otherwise
+      (`test_cost_report_pluc_ledger_costs`, §4).
 - [ ] Expand negative corpus toward property/fuzz generation.
-- [ ] Ledger-era cost units: `pluc` can emit costs (`--costs-stdout`) but
-      they are **not** wired into the cost report; report stays
-      `text-chars-not-ledger` (honest, §4) until wired. No claim until then.
 - [ ] External review pack (K / q / APL / Cardano sections).
 - [ ] CPS list constant or BE-009 Data-list build → residual HeadList fold.
 
