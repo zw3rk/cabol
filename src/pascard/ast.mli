@@ -61,4 +61,8 @@ type program = {
       (** Optional script purpose stamp. [None] means default
           [Spending] when compiling unless [compile_program ~purpose]
           overrides. Metadata only for C01 (not ScriptContext decode). *)
+  spending_view : Cabol_kernel.Spending.spending_view option;
+      (** Optional host spending view (KERN-002a). Parse leaves [None];
+          [with_default_spending_view] sets the stub. Metadata only —
+          not lowered into CPS / UPLC yet. *)
 }

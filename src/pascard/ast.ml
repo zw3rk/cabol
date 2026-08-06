@@ -32,4 +32,7 @@ type program = {
   purpose : Cabol_kernel.Script_context.purpose option;
       (** [None] → [Spending] at compile when [compile_program] purpose
           not overridden. *)
+  spending_view : Cabol_kernel.Spending.spending_view option;
+      (** Optional host spending metadata (KERN-002a). [None] at parse;
+          attach via [with_default_spending_view]. Not lowered into CPS. *)
 }

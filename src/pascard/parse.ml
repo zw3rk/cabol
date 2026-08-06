@@ -119,12 +119,36 @@ let parse_body_line (line : string) : (Ast.stmt, string) result =
               Error
                 "PasCard parse: lovelace-leq expects two integers \
                  (lovelace-leq <need> <have>)")
+      | "require-value-leq" -> (
+          (* Simple form: lovelace-only multi-asset node (empty asset lists). *)
+          match rest with
+          | [ a; b ] -> (
+              match
+                ( parse_int ~ctx:"require-value-leq" a,
+                  parse_int ~ctx:"require-value-leq" b )
+              with
+              | Ok need_lovelace, Ok have_lovelace ->
+                  Ok
+                    (Ast.RequireValueLeq
+                       {
+                         need_lovelace;
+                         have_lovelace;
+                         need_assets = [];
+                         have_assets = [];
+                         message = "value-insufficient";
+                       })
+              | Error m, _ | _, Error m -> Error m)
+          | _ ->
+              Error
+                "PasCard parse: require-value-leq expects two integers \
+                 (require-value-leq <need_lovelace> <have_lovelace>)")
       | other ->
           Error
             (Printf.sprintf
                "PasCard parse: unknown body keyword %S (expected accept | \
                 reject | require-eq | require-lt | require-true | \
-                require-false | if-true-accept | lovelace-leq)"
+                require-false | if-true-accept | lovelace-leq | \
+                require-value-leq)"
                other))
 
 (** Right-fold body statements into a [Seq] chain: [s1; s2; s3] →
@@ -134,7 +158,7 @@ let rec chain_body (stmts : Ast.stmt list) : (Ast.stmt, string) result =
   | [] ->
       Error
         "PasCard parse: missing body (accept | reject | require-* | \
-         if-true-accept | lovelace-leq)"
+         if-true-accept | lovelace-leq | require-value-leq)"
   | [ s ] -> Ok s
   | s :: rest -> (
       match chain_body rest with
@@ -220,7 +244,15 @@ let of_string (src : string) : (Ast.program, string) result =
                 | Ok stmts -> (
                     match chain_body stmts with
                     | Error m -> Error m
-                    | Ok body -> Ok { Ast.name; params; body; purpose })))
+                    | Ok body ->
+                        Ok
+                          {
+                            Ast.name;
+                            params;
+                            body;
+                            purpose;
+                            spending_view = None;
+                          })))
       | _ ->
           Error
             "PasCard parse: first non-empty line must be 'program <Name>'")

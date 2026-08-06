@@ -44,6 +44,7 @@ module Ast : sig
     params : string list;
     body : stmt;
     purpose : Cabol_kernel.Script_context.purpose option;
+    spending_view : Cabol_kernel.Spending.spending_view option;
   }
 end
 
@@ -78,6 +79,15 @@ val make_input :
 (** Host spending view stub via [Spending.of_purpose Spending]
     ([is_stub = true]). For docs/tests; not yet attached to CPS. *)
 val default_spending_view : unit -> Cabol_kernel.Spending.spending_view
+
+(** Attach [Some (default_spending_view ())] on [prog.spending_view].
+    Does not change [purpose] or body; not used by [compile_program]
+    CPS lower yet. *)
+val with_default_spending_view : Ast.program -> Ast.program
+
+(** Read [prog.spending_view] (metadata accessor). *)
+val program_spending_view :
+  Ast.program -> Cabol_kernel.Spending.spending_view option
 
 (** Default-ish [Backend_config.t] for PasCard smoke runs. *)
 val default_config : unit -> Cabol_backend.Backend_config.t

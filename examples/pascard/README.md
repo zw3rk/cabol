@@ -10,6 +10,7 @@ Minimal surface fixtures for the **PasCard** frontend
 | Host IR + lower + `compile_from_cps` | **Live** — `make test-pascard` |
 | Line-oriented surface (`.pascard`) | **Live** — multi-line `Seq`, optional `purpose` |
 | Dedicated `pascard` CLI | **Live** — `make pascard` / `dune exec -- pascard …` |
+| `spending_view` on program | **Metadata only** — `with_default_spending_view`; not in CPS yet |
 | ScriptContext field access / real C01 | **Later** — see `lode/language-family/m3/PASCARD-C01-ROADMAP.md` |
 
 Golden surface samples used by tests live under
@@ -33,17 +34,25 @@ Headers (optional, any order after `program`): `params <id>…` (default
 Body lines (one or more, right-folded into `Seq`): `accept`, `reject …`,
 `require-true`, `require-false`, `if-true-accept`,
 `require-eq <int> <int>`, `require-lt <int> <int>`,
-`lovelace-leq <need> <have>`. Case-insensitive; `#` starts a comment.
+`lovelace-leq <need> <have>`,
+`require-value-leq <need_lovelace> <have_lovelace>` (simple form, empty assets).
+Case-insensitive; `#` starts a comment.
 
 ## CLI
 
 ```bash
 make pascard
 
+dune exec -- pascard compile examples/pascard/always_accept.pascard -o /tmp/a.uplc
+dune exec -- pascard parse examples/pascard/require_chain.pascard
+```
+
+Also:
+
+```bash
 dune exec -- pascard version
+dune exec -- pascard compile examples/pascard/reject.pascard
 dune exec -- pascard parse examples/pascard/always_accept.pascard
-dune exec -- pascard compile examples/pascard/always_accept.pascard
-dune exec -- pascard compile examples/pascard/require_chain.pascard -o /tmp/rc.uplc
 ```
 
 ## Library path
@@ -61,6 +70,11 @@ match out.artifacts with
 | None ->
     List.iter print_endline
       (List.map Cabol_backend.Diagnostic.to_string out.diagnostics)
+
+(* Optional host spending metadata (not in CPS yet): *)
+let prog = Result.get_ok (Pascard.Parse.of_string "program X\naccept\n") in
+let prog = Pascard.with_default_spending_view prog in
+assert (Option.is_some (Pascard.program_spending_view prog))
 ```
 
 ## Related docs

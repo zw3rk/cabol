@@ -18,7 +18,12 @@
      {- [require-lt <int> <int>]}
      {- [require-true] / [require-false]}
      {- [if-true-accept]}
-     {- [lovelace-leq <need> <have>]}}
+     {- [lovelace-leq <need> <have>]}
+     {- [require-value-leq <need_lovelace> <have_lovelace>] — simple form
+        (empty asset lists → multi-asset [RequireValueLeq])}}
+
+    Parse leaves [spending_view = None]; attach via
+    [with_default_spending_view] after parse.
 
     Example multi-require program:
 

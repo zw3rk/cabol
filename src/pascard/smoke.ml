@@ -43,6 +43,15 @@ let default_spending_view () : Cabol_kernel.Spending.spending_view =
       (* [of_purpose Spending] is total by construction (see kernel tests). *)
       failwith "PasCard.default_spending_view: of_purpose Spending failed"
 
+(** Attach default stub spending view on program metadata (not CPS). *)
+let with_default_spending_view (prog : Ast.program) : Ast.program =
+  { prog with spending_view = Some (default_spending_view ()) }
+
+(** Accessor for [prog.spending_view]. *)
+let program_spending_view (prog : Ast.program) :
+    Cabol_kernel.Spending.spending_view option =
+  prog.spending_view
+
 (** Default-ish config for PasCard smoke (pretty O1, no optional emits). *)
 let default_config () : Backend_config.t =
   let c = Backend_config.default () in
@@ -70,11 +79,11 @@ let compile_smoke ?config () : Compile.compile_outcome =
 
 let always_accept_ast ?(name = "PasCard-accept") ?(params = [ "ctx" ])
     ?(purpose = None) () : Ast.program =
-  { name; params; body = Ast.Accept; purpose }
+  { name; params; body = Ast.Accept; purpose; spending_view = None }
 
 let always_reject_ast ?(name = "PasCard-reject") ?(params = [ "ctx" ])
     ?(purpose = None) ?(message = "pascard-reject") () : Ast.program =
-  { name; params; body = Ast.Reject message; purpose }
+  { name; params; body = Ast.Reject message; purpose; spending_view = None }
 
 let if_true_accept_ast ?(name = "PasCard-if-true") ?(params = [ "ctx" ])
     ?(purpose = None) () : Ast.program =
@@ -83,6 +92,7 @@ let if_true_accept_ast ?(name = "PasCard-if-true") ?(params = [ "ctx" ])
     params;
     body = Ast.If (Ast.Bool true, Ast.Accept, Ast.Reject "unreachable");
     purpose;
+    spending_view = None;
   }
 
 let require_true_then_accept ?(name = "PasCard-require-true")
@@ -93,6 +103,7 @@ let require_true_then_accept ?(name = "PasCard-require-true")
     body =
       Ast.Seq (Ast.Require (Ast.Bool true, "should-not-fail"), Ast.Accept);
     purpose;
+    spending_view = None;
   }
 
 let require_false_rejects ?(name = "PasCard-require-false")
@@ -103,6 +114,7 @@ let require_false_rejects ?(name = "PasCard-require-false")
     params;
     body = Ast.Seq (Ast.Require (Ast.Bool false, message), Ast.Accept);
     purpose;
+    spending_view = None;
   }
 
 let lovelace_leq_ok ?(name = "PasCard-lovelace-ok") ?(params = [ "ctx" ])
@@ -116,6 +128,7 @@ let lovelace_leq_ok ?(name = "PasCard-lovelace-ok") ?(params = [ "ctx" ])
             { need = 5; have = 10; message = "lovelace-insufficient" },
           Ast.Accept );
     purpose;
+    spending_view = None;
   }
 
 let lovelace_leq_fail ?(name = "PasCard-lovelace-fail") ?(params = [ "ctx" ])
@@ -128,6 +141,7 @@ let lovelace_leq_fail ?(name = "PasCard-lovelace-fail") ?(params = [ "ctx" ])
         ( Ast.RequireLovelaceLeq { need = 10; have = 5; message },
           Ast.Accept );
     purpose;
+    spending_view = None;
   }
 
 let require_eq_ok ?(name = "PasCard-require-eq-ok") ?(params = [ "ctx" ])
@@ -140,6 +154,7 @@ let require_eq_ok ?(name = "PasCard-require-eq-ok") ?(params = [ "ctx" ])
         ( Ast.Require (Ast.Eq (Ast.Int 1, Ast.Int 1), "ne"),
           Ast.Accept );
     purpose;
+    spending_view = None;
   }
 
 let require_eq_fail ?(name = "PasCard-require-eq-fail") ?(params = [ "ctx" ])
@@ -152,6 +167,7 @@ let require_eq_fail ?(name = "PasCard-require-eq-fail") ?(params = [ "ctx" ])
         ( Ast.Require (Ast.Eq (Ast.Int 1, Ast.Int 2), message),
           Ast.Accept );
     purpose;
+    spending_view = None;
   }
 
 let require_lt_ok ?(name = "PasCard-require-lt-ok") ?(params = [ "ctx" ])
@@ -164,6 +180,7 @@ let require_lt_ok ?(name = "PasCard-require-lt-ok") ?(params = [ "ctx" ])
         ( Ast.Require (Ast.Lt (Ast.Int 1, Ast.Int 2), "bad"),
           Ast.Accept );
     purpose;
+    spending_view = None;
   }
 
 (** Multi-asset: need 2 of policyA/tok + 5 lovelace; have 3 of same + 10. *)
@@ -184,6 +201,7 @@ let value_leq_ok ?(name = "PasCard-value-leq-ok") ?(params = [ "ctx" ])
             },
           Ast.Accept );
     purpose;
+    spending_view = None;
   }
 
 (** Multi-asset fail: need more of the token than have. *)
@@ -204,6 +222,7 @@ let value_leq_fail ?(name = "PasCard-value-leq-fail") ?(params = [ "ctx" ])
             },
           Ast.Accept );
     purpose;
+    spending_view = None;
   }
 
 (** C01 step 4: mention program param [ctx] via opaque [Var] under [Let]
@@ -215,6 +234,7 @@ let param_ctx_mentioned_ast ?(name = "PasCard-param-ctx")
     params;
     body = Ast.Let ("x", Ast.Var "ctx", Ast.Accept);
     purpose;
+    spending_view = None;
   }
 
 (** Effective purpose stamp for [Backend_input].

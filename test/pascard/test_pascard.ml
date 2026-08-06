@@ -192,6 +192,7 @@ let test_lower_seq_if_left_errors _ =
               (Pascard.Ast.Bool true, Pascard.Ast.Accept, Pascard.Ast.Accept),
             Pascard.Ast.Accept );
       purpose = None;
+      spending_view = None;
     }
   in
   match Pascard.Lower.to_cps prog with
@@ -243,6 +244,25 @@ let test_default_spending_view_stub _ =
   (* of_purpose Spending is the sole source; equal to a second call. *)
   assert_bool "default_spending_view stable"
     (Cabol_kernel.Spending.equal view (Pascard.default_spending_view ()))
+
+let test_with_default_spending_view_on_program _ =
+  let prog = Pascard.always_accept_ast () in
+  assert_bool "parse/fixture default spending_view is None"
+    (Option.is_none (Pascard.program_spending_view prog));
+  let stamped = Pascard.with_default_spending_view prog in
+  (match Pascard.program_spending_view stamped with
+  | None -> assert_failure "with_default_spending_view: expected Some view"
+  | Some view ->
+      assert_bool "attached spending_view is_stub" view.is_stub;
+      assert_bool "attached view equals default_spending_view"
+        (Cabol_kernel.Spending.equal view (Pascard.default_spending_view ())));
+  (* Purpose stamp path unchanged: still default Spending. *)
+  assert_equal ~printer:purpose_printer ~msg:"purpose still Spending"
+    (Some Cabol_kernel.Script_context.Spending)
+    (Pascard.effective_purpose stamped);
+  (* Metadata only: compile still succeeds (view not in CPS). *)
+  assert_artifacts_ok ~label:"compile with attached spending_view"
+    (Pascard.compile_program stamped)
 
 let test_compile_program_stamps_spending_via_make_input _ =
   (* compile_program uses make_input under the hood; assert the same
@@ -344,6 +364,7 @@ let test_lower_eq_unit_errors _ =
         Pascard.Ast.Require
           (Pascard.Ast.Eq (Pascard.Ast.Unit, Pascard.Ast.Unit), "x");
       purpose = None;
+      spending_view = None;
     }
   in
   match Pascard.Lower.to_cps prog with
@@ -422,6 +443,7 @@ let test_lower_unbound_var_errors _ =
       params = [ "ctx" ];
       body = Pascard.Ast.Let ("x", Pascard.Ast.Var "nope", Pascard.Ast.Accept);
       purpose = None;
+      spending_view = None;
     }
   in
   match Pascard.Lower.to_cps prog with
@@ -438,6 +460,7 @@ let test_lower_eq_with_var_errors _ =
         Pascard.Ast.Require
           (Pascard.Ast.Eq (Pascard.Ast.Var "ctx", Pascard.Ast.Int 1), "x");
       purpose = None;
+      spending_view = None;
     }
   in
   match Pascard.Lower.to_cps prog with
@@ -473,7 +496,9 @@ let test_parse_accept_string _ =
       assert_equal [ "ctx" ] p.params;
       assert_equal Pascard.Ast.Accept p.body;
       assert_equal ~printer:purpose_printer ~msg:"default purpose None" None
-        p.purpose
+        p.purpose;
+      assert_bool "parse leaves spending_view None"
+        (Option.is_none p.spending_view)
 
 let test_parse_default_params _ =
   let src = "program Bar\naccept\n" in
@@ -630,8 +655,35 @@ let test_fixture_purpose_minting _ =
   | Ok p ->
       assert_equal ~printer:purpose_printer
         (Some Cabol_kernel.Script_context.Minting) p.purpose;
+      assert_bool "fixture purpose_minting spending_view None"
+        (Option.is_none p.spending_view);
       assert_artifacts_ok ~label:"fixture purpose_minting compile"
         (Pascard.compile_program p)
+
+let test_parse_require_value_leq_simple _ =
+  let src =
+    "program ValLeq\nparams ctx\nrequire-value-leq 5 10\naccept\n"
+  in
+  match Pascard.Parse.of_string src with
+  | Error msg -> assert_failure ("parse require-value-leq: " ^ msg)
+  | Ok p -> (
+      match p.body with
+      | Pascard.Ast.Seq
+          ( Pascard.Ast.RequireValueLeq
+              {
+                need_lovelace = 5;
+                have_lovelace = 10;
+                need_assets = [];
+                have_assets = [];
+                message = "value-insufficient";
+              },
+            Pascard.Ast.Accept ) ->
+          assert_artifacts_ok ~label:"compile require-value-leq simple"
+            (Pascard.compile_program p)
+      | _ ->
+          assert_failure
+            "parse require-value-leq: expected Seq(RequireValueLeq empty \
+             assets, Accept)")
 
 (** Built CLI binary (avoid nested [dune exec] under the test runner lock). *)
 let pascard_exe =
@@ -693,6 +745,8 @@ let suite =
          "make_input ~purpose override" >:: test_make_input_purpose_override;
          "default_spending_view is_stub via of_purpose Spending"
          >:: test_default_spending_view_stub;
+         "with_default_spending_view attaches stub; purpose Spending"
+         >:: test_with_default_spending_view_on_program;
          "compile path stamps Spending (make_input + always_accept)"
          >:: test_compile_program_stamps_spending_via_make_input;
          "compile_program ~purpose override still compiles"
@@ -741,6 +795,8 @@ let suite =
          >:: test_fixture_require_chain;
          "fixture purpose_minting.pascard parse+compile"
          >:: test_fixture_purpose_minting;
+         "parse require-value-leq simple form"
+         >:: test_parse_require_value_leq_simple;
          "CLI pascard version exit 0" >:: test_cli_version_smoke;
          "CLI pascard compile accept fixture exit 0"
          >:: test_cli_compile_accept_fixture;
