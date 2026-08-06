@@ -961,6 +961,95 @@ let eval_residual_use_sc_data (fx : Cabol_kernel.Sc_fixture.t) :
   in
   (out, ev)
 
+(** W6 / NR-SC-DATA-CEK: residual that **projects the redeemer field** from a
+    ScriptContext Data blob and accepts iff it equals [0].
+
+    Unlike [residual_use_sc_data_cps] (which only proves the [ctx] arg is
+    forced via a single [UnConstrData] then halts), this walks the
+    ScriptContext product to the redeemer integer and branches on its value:
+
+    - [PUnConstrData] ctx → pair [Pair(tag, fields)]
+    - [PSndPair] → fields = [txInfo; redeemer; scriptInfo]
+    - [PTailList] → rest, skipping txInfo
+    - [PHeadList] → redeemer Data ([I redeemer_int])
+    - [PUnIData] → redeemer_int
+    - [PEq] vs [0] → bool
+    - [TIf] → halt unit / [TError "redeemer"]
+
+    Uses only primops already in the BE-009 CEK fragment
+    ([UnConstrData]/[SndPair]/[TailList]/[HeadList]/[UnIData]/[equalsInteger]/
+    [ifThenElse]); mirrors the field-access chains in
+    [Transform_validate] ([ValidateTimeAfter]). Same compiled residual, two
+    different SC Data blobs → opposite outcomes is the anti-theater bar for
+    field-dependent CEK. *)
+let residual_project_redeemer_cps ?(name = "PasCard-project-redeemer") () :
+    Cabol_cps.Cps_ast.program =
+  let open Cabol_cps in
+  let sp = Cps_builder.synthetic_span ~filename:name () in
+  let body =
+    Cps_builder.letcont sp "k_uc" [ "pair" ]
+      (Cps_builder.letcont sp "k_snd" [ "fields" ]
+         (Cps_builder.letcont sp "k_tail" [ "rest" ]
+            (Cps_builder.letcont sp "k_head" [ "rdata" ]
+               (Cps_builder.letcont sp "k_uni" [ "rint" ]
+                  (Cps_builder.letcont sp "k_eq" [ "is_zero" ]
+                     (Cps_builder.if_ sp (Cps_builder.var sp "is_zero")
+                        (Cps_builder.halt sp (Cps_builder.unit sp))
+                        (Cps_builder.error sp "redeemer"))
+                     (Cps_builder.prim sp Cps_ast.PEq
+                        [ Cps_builder.var sp "rint"; Cps_builder.int sp 0 ]
+                        "k_eq"))
+                  (Cps_builder.prim sp Cps_ast.PUnIData
+                     [ Cps_builder.var sp "rdata" ] "k_uni"))
+               (Cps_builder.prim sp Cps_ast.PHeadList
+                  [ Cps_builder.var sp "rest" ] "k_head"))
+            (Cps_builder.prim sp Cps_ast.PTailList
+               [ Cps_builder.var sp "fields" ] "k_tail"))
+         (Cps_builder.prim sp Cps_ast.PSndPair
+            [ Cps_builder.var sp "pair" ] "k_snd"))
+      (Cps_builder.prim sp Cps_ast.PUnConstrData
+         [ Cps_builder.var sp "ctx" ] "k_uc")
+  in
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+
+let compile_residual_project_redeemer ?config () : Compile.compile_outcome =
+  let config =
+    Option.value config
+      ~default:
+        (let c = Backend_config.default () in
+         {
+           c with
+           language_id;
+           language_version;
+           emit_source_map = true;
+         })
+  in
+  let program = residual_project_redeemer_cps () in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id;
+      language_version;
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
+let eval_residual_project_redeemer (fx : Cabol_kernel.Sc_fixture.t) :
+    Compile.compile_outcome * Eval_reference.t =
+  let out = compile_residual_project_redeemer () in
+  let ev =
+    match out.artifacts with
+    | None -> Eval_reference.Failure "compile residual_project_redeemer failed"
+    | Some arts ->
+        let ctx = Cabol_kernel.Sc_fixture.to_script_context_data fx in
+        Eval_reference.evaluate_validator_with_data arts ctx
+  in
+  (out, ev)
+
 (** PASC-5 cost-report stub from a compile outcome.
 
     Text-size / fingerprint measurements only — **not** ledger-era CPU or

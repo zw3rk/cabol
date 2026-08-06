@@ -604,6 +604,24 @@ val eval_residual_use_sc_data :
   Cabol_kernel.Sc_fixture.t ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
+(** W6 / NR-SC-DATA-CEK: residual that projects the redeemer integer from a
+    ScriptContext Data blob and accepts iff it is [0]. Walks
+    [UnConstrData]→[SndPair]→[TailList]→[HeadList]→[UnIData]→[PEq]→[TIf],
+    using only BE-009 CEK primops. Same residual, two SC Data blobs with
+    different redeemer fields → opposite outcomes (anti-theater for
+    field-dependent CEK). *)
+val residual_project_redeemer_cps :
+  ?name:string -> unit -> Cabol_cps.Cps_ast.program
+
+val compile_residual_project_redeemer :
+  ?config:Cabol_backend.Backend_config.t ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+val eval_residual_project_redeemer :
+  Cabol_kernel.Sc_fixture.t ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
 (** {1 PASC-5 artifact stubs (cost report + blueprint)} *)
 
 (** Compact JSON cost-report stub from a compile outcome.
