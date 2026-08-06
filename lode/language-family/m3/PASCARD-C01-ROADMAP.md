@@ -94,3 +94,13 @@ Either host-fold decisions at lower time or pass flattened host values.
 ## Operating mode
 
 Controller + pane B (`zcode-pascard-tui.sh`); keep A/C/D smoke-only until steps 1–3 green in daily use.
+
+## M3 vertical (2026-08-06, GLM on family/pascard-dev)
+
+| Item | Status |
+|------|--------|
+| Non-Spending purpose (minting C06-shaped) | ✅ `examples/pascard/minting_policy_c06.pascard` + tests |
+| C01-shaped vesting/refund showcase | ✅ `examples/pascard/vesting_refund.pascard` + host AST |
+| Redeemer-in-Require residual PEq | ✅ (prior + vesting path) |
+| spending_view own_ref_index bridge | ✅ (prior host inject) |
+| `make test-pascard` / `check-pascard` | ✅ after merge to integration |

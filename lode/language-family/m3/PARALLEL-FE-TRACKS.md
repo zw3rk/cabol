@@ -98,6 +98,9 @@ lower via `Cps_builder` only.
   typed Dim program still host-folds
 - **A3 done:** stable `ABAS-REQUIRE:` fail message + `explain` host lines;
   reject path still compiles under No_fields
+- **M3 teaching vertical done (GLM / family/adabasic-dev):** `If_then`,
+  `Evaluate` (SELECT CASE), C01 evaluate-status fixture, no-implicit-coercion
+  diagnostics, `lode/language-family/adabasic/M3-SPIKE.md`
 
 ---
 
@@ -134,6 +137,9 @@ CPS only after host proof.
 - **C2 done:** `compile_filter_decision` Any/All → accept/reject CPS + tests
 - **C3 done:** multi-asset `Value.contains` / token obligation +
   `compile_contains_decision`
+- **M3 ArrayCore done (GLM / family/karda-dev):** `array_core.ml` map/filter/
+  group/reduce + reduced C05/C02 decision path;
+  `lode/language-family/karda/S5-FEASIBILITY.md`
 
 ---
 
@@ -166,6 +172,9 @@ else reject.
 - **D1 done:** ground facts + `query_holds` + accept/reject compile
 - **D2 done:** one Horn rule `allowed(X) :- authorized(X), active(X)` host-side
 - **D3 done:** stable `witness:` / `witness:missing:` labels + reject message embed
+- **M3 RelCore done (GLM / family/cardalog-dev):** `relcore.ml` typed facts,
+  moded Horn, finite join, policy compile, witness recheck;
+  `lode/language-family/cardalog/S4-WITNESS-PLACEMENT.md`
 
 ---
 
