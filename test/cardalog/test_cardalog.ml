@@ -2561,6 +2561,187 @@ let test_surface_compile_parse_error_raises _ =
      assert_bool "parse-error msg mentions line"
        (contains_substr msg "cardalog surface line"))
 
+(** {1 W9 — surface residual NAF stand-in (FORBID directive)} *)
+
+(** W9 example: allow sum 10+20=30 ≥ 25 AND forbid bag empty → accept. *)
+let w9_example_src () : string =
+  "FACT payment(10).\nFACT payment(20).\nTHRESHOLD 25.\nFORBID forbidden.\n"
+
+(** Assert the surface NAF builtins (allow fold + forbid null check) appear
+    in the UPLC text. *)
+let surface_assert_naf_builtins ~(label : string) (uplc : string) =
+  let u = String.lowercase_ascii uplc in
+  List.iter
+    (fun b ->
+      assert_bool
+        (Printf.sprintf "surface NAF %s: %s in UPLC" label b)
+        (contains_substr u b))
+    [ "mkcons"; "idata"; "mknildata"; "addinteger";
+      "lessthanequalsinteger"; "nulllist" ]
+
+(** FORBID parses to its statement form (keyword + identifier). *)
+let test_surface_naf_parse_forbid _ =
+  let prog =
+    match Surface.parse "FACT payment(10).\nFORBID forbidden.\nTHRESHOLD 5.\n" with
+    | Ok p -> p
+    | Error e -> assert_failure (Surface.parse_error_message e)
+  in
+  (match prog with
+   | [ Fact { pred = "payment"; args = [ 10 ]; _ };
+       Forbid { name = "forbidden"; _ };
+       Threshold { value = 5; _ } ] ->
+     ()
+   | _ ->
+     assert_failure
+       ("surface NAF parse shape wrong: "
+        ^ String.concat "; " (List.map Surface.stmt_to_string prog)))
+
+(** FORBID with a non-identifier is a located, loud parse error. *)
+let test_surface_naf_parse_forbid_error _ =
+  let prog = Surface.parse "FORBID 123bad.\n" in
+  (match prog with
+   | Ok _ -> assert_failure "FORBID 123bad should be a parse error"
+   | Error e ->
+     let msg = Surface.parse_error_message e in
+     assert_bool "FORBID error mentions line" (contains_substr msg "line 1");
+     assert_bool "FORBID error mentions FORBID" (contains_substr msg "FORBID"))
+
+(** resolve_naf requires THRESHOLD, an allow predicate, and FORBID. *)
+let test_surface_naf_resolve_missing _ =
+  (* Missing FORBID → error. *)
+  let no_forbid =
+    match Surface.parse "FACT payment(10).\nTHRESHOLD 5.\n" with
+    | Ok p -> p
+    | Error e -> assert_failure (Surface.parse_error_message e)
+  in
+  (match Surface.resolve_naf no_forbid with
+   | Ok _ -> assert_failure "resolve_naf without FORBID should error"
+   | Error e ->
+     assert_bool "resolve_naf missing FORBID message"
+       (contains_substr (Surface.parse_error_message e) "FORBID"));
+  (* Missing THRESHOLD → error. *)
+  let no_thr =
+    match Surface.parse "FACT payment(10).\nFORBID forbidden.\n" with
+    | Ok p -> p
+    | Error e -> assert_failure (Surface.parse_error_message e)
+  in
+  (match Surface.resolve_naf no_thr with
+   | Ok _ -> assert_failure "resolve_naf without THRESHOLD should error"
+   | Error e ->
+     assert_bool "resolve_naf missing THRESHOLD message"
+       (contains_substr (Surface.parse_error_message e) "THRESHOLD"));
+  (* Missing allow predicate → error. *)
+  let no_allow =
+    match Surface.parse "THRESHOLD 5.\nFORBID forbidden.\n" with
+    | Ok p -> p
+    | Error e -> assert_failure (Surface.parse_error_message e)
+  in
+  (match Surface.resolve_naf no_allow with
+   | Ok _ -> assert_failure "resolve_naf without allow pred should error"
+   | Error e ->
+     assert_bool "resolve_naf missing allow message"
+       (contains_substr (Surface.parse_error_message e) "allow predicate"))
+
+(** resolve_naf picks defaults (allow = first FACT, col = 0, forbid-col = 0)
+    and the FORBID directive override. *)
+let test_surface_naf_resolve_defaults _ =
+  let prog =
+    match Surface.parse (w9_example_src ()) with
+    | Ok p -> p
+    | Error e -> assert_failure (Surface.parse_error_message e)
+  in
+  (match Surface.resolve_naf prog with
+   | Error e -> assert_failure (Surface.parse_error_message e)
+   | Ok p ->
+     assert_equal ~msg:"naf allow pred" ~printer:(fun s -> s) "payment"
+       p.Surface.naf_pred;
+     assert_equal ~msg:"naf allow col" ~printer:string_of_int 0 p.Surface.naf_col;
+     assert_equal ~msg:"naf threshold" ~printer:string_of_int 25
+       p.Surface.naf_threshold;
+     assert_equal ~msg:"naf forbid pred" ~printer:(fun s -> s) "forbidden"
+       p.Surface.naf_forbid;
+     assert_equal ~msg:"naf forbid col" ~printer:string_of_int 0
+       p.Surface.naf_forbid_col)
+
+(** Full NAF surface path: Surface.compile (auto-route via FORBID) →
+    artifacts → Eval_reference. Accept: allow sum 30 ≥ 25 AND forbid bag
+    empty → unit. The residual carries BOTH the allow fold builtins AND
+    the forbid build + [nullList]. *)
+let test_surface_naf_accept _ =
+  let out = Surface.compile ~name:"CardaLog-surface-naf-ok" (w9_example_src ()) in
+  (match out.artifacts with
+   | None ->
+    let diags =
+      String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+    in
+    assert_failure ("surface naf ok artifacts: " ^ diags)
+   | Some a ->
+    assert_bool "surface naf ok uplc nonempty" (String.length a.uplc_text > 0);
+    surface_assert_naf_builtins ~label:"accept" a.uplc_text;
+    let ev = Eval_reference.evaluate_validator a in
+    assert_bool
+      (Printf.sprintf "surface naf ok Eval_reference unit; got %s"
+         (Eval_reference.string_of_outcome ev))
+      (Eval_reference.is_unit_success ev));
+  assert_bool "surface naf ok no Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+(** Surface NAF reject: a non-empty forbid bag (one FACT forbidden(7).)
+    drives the on-chain [nullList] to false → error, even though the allow
+    sum passes. *)
+let test_surface_naf_reject_forbid _ =
+  let src =
+    "FACT payment(10).\nFACT payment(20).\nTHRESHOLD 25.\n\
+     FORBID forbidden.\nFACT forbidden(7).\n"
+  in
+  let out = Surface.compile ~name:"CardaLog-surface-naf-forbid-bad" src in
+  (match out.artifacts with
+   | None -> assert_failure "surface naf forbid-bad still produces UPLC"
+   | Some a ->
+    assert_bool "surface naf forbid-bad uplc" (String.length a.uplc_text > 0);
+    surface_assert_naf_builtins ~label:"reject-forbid" a.uplc_text;
+    assert_bool "surface naf forbid-bad carries an error term"
+      (contains_substr (String.lowercase_ascii a.uplc_text) "error");
+    let ev = Eval_reference.evaluate_validator a in
+    assert_bool
+      (Printf.sprintf "surface naf forbid-bad Eval_reference Failure; got %s"
+         (Eval_reference.string_of_outcome ev))
+      (Eval_reference.is_failure ev));
+  assert_bool "surface naf forbid-bad no compiler Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+(** Surface NAF anti-theater: SAME allow facts + threshold, but one program
+    has an empty forbid bag (accept) and one a non-empty forbid bag
+    (reject). The auto-routed [Surface.compile] outcome must track the
+    forbid bag contents. *)
+let test_surface_naf_two_forbid _ =
+  let out_empty =
+    Surface.compile ~name:"CardaLog-surface-naf-fe" (w9_example_src ())
+  in
+  let src_nonempty =
+    "FACT payment(10).\nFACT payment(20).\nTHRESHOLD 25.\n\
+     FORBID forbidden.\nFACT forbidden(99).\n"
+  in
+  let out_nonempty =
+    Surface.compile ~name:"CardaLog-surface-naf-fn" src_nonempty
+  in
+  (match out_empty.artifacts with
+   | None -> assert_failure "surface naf forbid-empty artifacts None"
+   | Some a ->
+    let ev = Eval_reference.evaluate_validator a in
+    assert_bool
+      (Printf.sprintf "surface naf forbid-empty unit; got %s"
+         (Eval_reference.string_of_outcome ev))
+      (Eval_reference.is_unit_success ev));
+  (match out_nonempty.artifacts with
+   | None -> assert_failure "surface naf forbid-nonempty artifacts None"
+   | Some a ->
+    let ev = Eval_reference.evaluate_validator a in
+    assert_bool
+      (Printf.sprintf "surface naf forbid-nonempty Failure; got %s"
+         (Eval_reference.string_of_outcome ev))
+      (Eval_reference.is_failure ev))
+
 let suite =
   "cardalog"
   >::: [
@@ -2669,6 +2850,20 @@ let suite =
          >:: test_surface_residual_set_dedup;
          "W8 surface compile parse error raises Invalid_argument"
          >:: test_surface_compile_parse_error_raises;
+         (* W9 — surface residual NAF stand-in (FORBID directive) *)
+         "W9 surface NAF parse FORBID" >:: test_surface_naf_parse_forbid;
+         "W9 surface NAF parse FORBID error (non-ident)"
+         >:: test_surface_naf_parse_forbid_error;
+         "W9 surface NAF resolve missing (THRESHOLD/allow/FORBID)"
+         >:: test_surface_naf_resolve_missing;
+         "W9 surface NAF resolve defaults (allow=first FACT, forbid-col=0)"
+         >:: test_surface_naf_resolve_defaults;
+         "W9 surface NAF accept (sum≥thr + empty forbid) via Eval_reference"
+         >:: test_surface_naf_accept;
+         "W9 surface NAF reject (forbid bag non-empty)"
+         >:: test_surface_naf_reject_forbid;
+         "W9 surface NAF two forbid bags (anti-theater)"
+         >:: test_surface_naf_two_forbid;
          (* CLOG-4 seed — stratified NOT on finite extensional facts *)
          "CLOG-4 not_holds closed-world NAF" >:: test_relcore_not_holds;
          "CLOG-4 safe(Who) NAF derive + witness" >:: test_relcore_naf_safe_derive;
