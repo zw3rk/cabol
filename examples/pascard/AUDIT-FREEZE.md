@@ -42,13 +42,19 @@ requires a freeze doc update.
 9. **PASC-0 pretty roundtrip** — multi-stmt program parse → pretty → parse (shape).
 10. **PASC-6 negative corpus** — ≥50 located parse errors (`test_parse_error_corpus`).
 11. **PASC-6 freeze acceptance** — this file exists + version string asserted in suite.
-12. **Residual SC field tests (W6–W8)** — on-chain residuals that decode live
+12. **Residual SC field tests (W6–W9)** — on-chain residuals that decode live
     ScriptContext Data in CEK via `evaluate_validator_with_data`, each named
     and guarded in the suite:
     - `test_residual_project_redeemer_accept` / `…_reject` (W6, redeemer==0)
     - `test_residual_project_deadline_accept` / `…_reject` (W7, 500<deadline)
     - `test_residual_project_redeemer_and_deadline_accept` /
       `…_reject_redeemer` / `…_reject_deadline` (W8, redeemer∧deadline).
+    - `test_residual_project_lovelace_accept` /
+      `…_reject_lovelace` (W9, need≤have via TxInfo fee field; teaching
+      convention: fee = `I lovelace_have`, not a real chain fee).
+    - `test_residual_project_three_axes_accept` /
+      `…_reject_redeemer` / `…_reject_deadline` / `…_reject_lovelace`
+      (W9, redeemer∧deadline∧lovelace combined over one SC Data blob).
     Same compiled residual, distinct SC Data blobs → opposite outcomes
     (anti-theater bar for field-dependent CEK).
 

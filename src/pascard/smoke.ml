@@ -1472,6 +1472,384 @@ let eval_residual_project_redeemer_and_deadline
   in
   (out, ev)
 
+(** W9 / NR-SC-DATA-CEK: residual that projects the **lovelace_have** integer
+    from the TxInfo [fee] field of a ScriptContext Data blob and accepts iff
+    the teaching [need ≤ have] ([PLte]).
+
+    Teaching fixture convention (S1, [Sc_fixture.data_txinfo_stub]): the
+    TxInfo [fee] field is encoded as [I lovelace_have] so CEK residuals can
+    project a lovelace axis without a full multi-asset Value map decode.
+    Real chain fees are not this encoding — this is a fixture teaching
+    convention only, documented here for honesty.
+
+    Walk (depth-3 into the TxInfo field list):
+    - [PUnConstrData] ctx → pair [Pair(tag, [txInfo; redeemer; scriptInfo])]
+    - [PSndPair] → fields
+    - [PHeadList] → txInfo (field 0)
+    - [PUnConstrData] txInfo → [Pair(ti_tag, ti_fields)]
+    - [PSndPair] → ti_fields = [inputs; refInputs; outputs; fee; …]
+    - [PTailList] ×3 → skip inputs/refInputs/outputs, rest = [fee; …]
+    - [PHeadList] → fee Data ([I lovelace_have])
+    - [PUnIData] → have
+    - [PLte] [need; have] → ok (teaching [need=5])
+    - [TIf] → halt unit / [TError "lovelace"]
+
+    Uses only primops already in the BE-009 CEK fragment
+    ([UnConstrData]/[SndPair]/[HeadList]/[TailList]/[UnIData]/
+    [lessThanEqualsInteger]/[ifThenElse]). Same compiled residual, two SC
+    Data blobs with different fee fields (accept 10 / reject 3) → opposite
+    outcomes is the anti-theater bar for field-dependent CEK. *)
+let residual_project_lovelace_cps ?(name = "PasCard-project-lovelace")
+    ?(need = 5) () : Cabol_cps.Cps_ast.program =
+  let open Cabol_cps in
+  let sp = Cps_builder.synthetic_span ~filename:name () in
+  let body =
+    Cps_builder.letcont sp "k_ctx_uc" [ "pair" ]
+      (Cps_builder.letcont sp "k_sc_snd" [ "fields" ]
+         (Cps_builder.letcont sp "k_head_txinfo" [ "txinfo" ]
+            (Cps_builder.letcont sp "k_ti_uc" [ "ti_pair" ]
+               (Cps_builder.letcont sp "k_ti_snd" [ "ti_fields" ]
+                  (Cps_builder.letcont sp "k_tail1" [ "after_inputs" ]
+                     (Cps_builder.letcont sp "k_tail2" [ "after_refinputs" ]
+                        (Cps_builder.letcont sp "k_tail3" [ "after_outputs" ]
+                           (Cps_builder.letcont sp "k_fee_data" [ "fee_data" ]
+                              (Cps_builder.letcont sp "k_have" [ "have" ]
+                                 (Cps_builder.letcont sp "k_le" [ "ok" ]
+                                    (Cps_builder.if_ sp
+                                       (Cps_builder.var sp "ok")
+                                       (Cps_builder.halt sp
+                                          (Cps_builder.unit sp))
+                                       (Cps_builder.error sp "lovelace"))
+                                    (Cps_builder.prim sp Cps_ast.PLte
+                                       [
+                                         Cps_builder.int sp need;
+                                         Cps_builder.var sp "have";
+                                       ]
+                                       "k_le"))
+                                 (Cps_builder.prim sp Cps_ast.PUnIData
+                                    [ Cps_builder.var sp "fee_data" ] "k_have"))
+                              (Cps_builder.prim sp Cps_ast.PHeadList
+                                 [ Cps_builder.var sp "after_outputs" ]
+                                 "k_fee_data"))
+                           (Cps_builder.prim sp Cps_ast.PTailList
+                              [ Cps_builder.var sp "after_refinputs" ] "k_tail3"))
+                        (Cps_builder.prim sp Cps_ast.PTailList
+                           [ Cps_builder.var sp "after_inputs" ] "k_tail2"))
+                     (Cps_builder.prim sp Cps_ast.PTailList
+                        [ Cps_builder.var sp "ti_fields" ] "k_tail1"))
+                  (Cps_builder.prim sp Cps_ast.PSndPair
+                     [ Cps_builder.var sp "ti_pair" ] "k_ti_snd"))
+               (Cps_builder.prim sp Cps_ast.PUnConstrData
+                  [ Cps_builder.var sp "txinfo" ] "k_ti_uc"))
+            (Cps_builder.prim sp Cps_ast.PHeadList
+               [ Cps_builder.var sp "fields" ] "k_head_txinfo"))
+         (Cps_builder.prim sp Cps_ast.PSndPair
+            [ Cps_builder.var sp "pair" ] "k_sc_snd"))
+      (Cps_builder.prim sp Cps_ast.PUnConstrData
+         [ Cps_builder.var sp "ctx" ] "k_ctx_uc")
+  in
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+
+let compile_residual_project_lovelace ?config () :
+    Compile.compile_outcome =
+  let config =
+    Option.value config
+      ~default:
+        (let c = Backend_config.default () in
+         {
+           c with
+           language_id;
+           language_version;
+           emit_source_map = true;
+         })
+  in
+  let program = residual_project_lovelace_cps () in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id;
+      language_version;
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
+let eval_residual_project_lovelace (fx : Cabol_kernel.Sc_fixture.t) :
+    Compile.compile_outcome * Eval_reference.t =
+  let out = compile_residual_project_lovelace () in
+  let ev =
+    match out.artifacts with
+    | None -> Eval_reference.Failure "compile residual_project_lovelace failed"
+    | Some arts ->
+        let ctx = Cabol_kernel.Sc_fixture.to_script_context_data fx in
+        Eval_reference.evaluate_validator_with_data arts ctx
+  in
+  (out, ev)
+
+(** W9 / NR-SC-DATA-CEK: combined residual that projects **all three** residual
+    axes — redeemer integer, vesting deadline integer, and lovelace_have
+    integer (from the TxInfo fee field) — from a single ScriptContext Data
+    blob and accepts iff [redeemer == 0] **and** [teaching lower-bound
+    500 < deadline] **and** [teaching need ≤ have].
+
+    Composition is a three-way short-circuit conjunction over the BE-009 CEK
+    fragment: the redeemer walk gates the deadline descent (as in
+    [residual_project_redeemer_and_deadline_cps]), and the deadline descent's
+    success branch gates a fresh lovelace descent. Each axis re-projects from
+    [ctx] (the program parameter, an independent field axis) using its own
+    disjoint continuation names
+    ([k_uc]/[k_snd]/… redeemer vs [k_ctx_uc]/[k_sc_snd]/… deadline vs
+    [k_lv_ctx_uc]/[k_lv_sc_snd]/… lovelace), so no [letcont] scope shadows.
+
+    The lovelace descent walks into the TxInfo field list (Head txInfo →
+    UnConstr → Snd → Tail×3 → Head → UnIData) to reach the fee field, which
+    carries [I lovelace_have] under the S1 teaching convention (not a real
+    chain fee — see [Sc_fixture.data_txinfo_stub]).
+
+    Same compiled residual, four SC Data blobs give the four-way anti-theater
+    bar for combined field-dependent CEK: accept (0, 1000, have=10) → unit;
+    reject redeemer (9, …) → Failure; reject deadline (0, 400, …) → Failure;
+    reject lovelace (0, 1000, have=3) → Failure. *)
+let residual_project_three_axes_cps
+    ?(name = "PasCard-project-three-axes")
+    ?(deadline_lower_bound = 500) ?(lovelace_need = 5) () :
+    Cabol_cps.Cps_ast.program =
+  let open Cabol_cps in
+  let sp = Cps_builder.synthetic_span ~filename:name () in
+  (* Lovelace descent: a fresh continuation chain (names prefixed [k_lv_…],
+     disjoint from the redeemer and deadline chains) that re-projects [ctx]
+     into the TxInfo fee field and accepts iff [lovelace_need ≤ have]. This
+     whole chain becomes the success branch of the deadline [TIf]. *)
+  let lovelace_descent =
+    Cps_builder.letcont sp "k_lv_ctx_uc" [ "pair" ]
+      (Cps_builder.letcont sp "k_lv_sc_snd" [ "fields" ]
+         (Cps_builder.letcont sp "k_lv_head_txinfo" [ "txinfo" ]
+            (Cps_builder.letcont sp "k_lv_ti_uc" [ "ti_pair" ]
+               (Cps_builder.letcont sp "k_lv_ti_snd" [ "ti_fields" ]
+                  (Cps_builder.letcont sp "k_lv_tail1" [ "after_inputs" ]
+                     (Cps_builder.letcont sp "k_lv_tail2"
+                        [ "after_refinputs" ]
+                        (Cps_builder.letcont sp "k_lv_tail3"
+                           [ "after_outputs" ]
+                           (Cps_builder.letcont sp "k_lv_fee_data"
+                              [ "fee_data" ]
+                              (Cps_builder.letcont sp "k_lv_have" [ "have" ]
+                                 (Cps_builder.letcont sp "k_lv_le" [ "ok" ]
+                                    (Cps_builder.if_ sp
+                                       (Cps_builder.var sp "ok")
+                                       (Cps_builder.halt sp
+                                          (Cps_builder.unit sp))
+                                       (Cps_builder.error sp "lovelace"))
+                                    (Cps_builder.prim sp Cps_ast.PLte
+                                       [
+                                         Cps_builder.int sp lovelace_need;
+                                         Cps_builder.var sp "have";
+                                       ]
+                                       "k_lv_le"))
+                                 (Cps_builder.prim sp Cps_ast.PUnIData
+                                    [ Cps_builder.var sp "fee_data" ]
+                                    "k_lv_have"))
+                              (Cps_builder.prim sp Cps_ast.PHeadList
+                                 [ Cps_builder.var sp "after_outputs" ]
+                                 "k_lv_fee_data"))
+                           (Cps_builder.prim sp Cps_ast.PTailList
+                              [ Cps_builder.var sp "after_refinputs" ]
+                              "k_lv_tail3"))
+                        (Cps_builder.prim sp Cps_ast.PTailList
+                           [ Cps_builder.var sp "after_inputs" ] "k_lv_tail2"))
+                     (Cps_builder.prim sp Cps_ast.PTailList
+                        [ Cps_builder.var sp "ti_fields" ] "k_lv_tail1"))
+                  (Cps_builder.prim sp Cps_ast.PSndPair
+                     [ Cps_builder.var sp "ti_pair" ] "k_lv_ti_snd"))
+               (Cps_builder.prim sp Cps_ast.PUnConstrData
+                  [ Cps_builder.var sp "txinfo" ] "k_lv_ti_uc"))
+            (Cps_builder.prim sp Cps_ast.PHeadList
+               [ Cps_builder.var sp "fields" ] "k_lv_head_txinfo"))
+         (Cps_builder.prim sp Cps_ast.PSndPair
+            [ Cps_builder.var sp "pair" ] "k_lv_sc_snd"))
+      (Cps_builder.prim sp Cps_ast.PUnConstrData
+         [ Cps_builder.var sp "ctx" ] "k_lv_ctx_uc")
+  in
+  (* Deadline descent: a fresh continuation chain that re-projects [ctx] into
+     the vesting deadline integer; on [deadline_lower_bound < deadline] it
+     descends into the lovelace axis above, otherwise rejects. *)
+  let deadline_descent =
+    Cps_builder.letcont sp "k_ctx_uc" [ "sc_pair" ]
+      (Cps_builder.letcont sp "k_sc_snd" [ "sc_fields" ]
+         (Cps_builder.letcont sp "k_skip_txinfo" [ "after_txinfo" ]
+            (Cps_builder.letcont sp "k_skip_redeemer" [ "just_script_info" ]
+               (Cps_builder.letcont sp "k_script_info" [ "script_info" ]
+                  (Cps_builder.letcont sp "k_si_uc" [ "si_pair" ]
+                     (Cps_builder.letcont sp "k_si_snd" [ "si_fields" ]
+                        (Cps_builder.letcont sp "k_skip_outref"
+                           [ "after_outref" ]
+                           (Cps_builder.letcont sp "k_maybe" [ "maybe_datum" ]
+                              (Cps_builder.letcont sp "k_mb_uc" [ "mb_pair" ]
+                                 (Cps_builder.letcont sp "k_mb_snd"
+                                    [ "mb_fields" ]
+                                    (Cps_builder.letcont sp "k_datum"
+                                       [ "datum" ]
+                                       (Cps_builder.letcont sp "k_vd_uc"
+                                          [ "vd_pair" ]
+                                          (Cps_builder.letcont sp "k_vd_snd"
+                                             [ "vd_fields" ]
+                                             (Cps_builder.letcont sp
+                                                "k_skip_beneficiary"
+                                                [ "after_ben" ]
+                                                (Cps_builder.letcont sp
+                                                   "k_ddl_data" [ "ddl_data" ]
+                                                   (Cps_builder.letcont sp
+                                                      "k_ddl_int"
+                                                      [ "ddl_int" ]
+                                                      (Cps_builder.letcont sp
+                                                         "k_lt" [ "ok" ]
+                                                         (Cps_builder.if_ sp
+                                                            (Cps_builder.var sp
+                                                               "ok")
+                                                            (* deadline ok →
+                                                               require the
+                                                               lovelace axis
+                                                               too *)
+                                                            lovelace_descent
+                                                            (Cps_builder.error
+                                                               sp "deadline"))
+                                                         (Cps_builder.prim sp
+                                                            Cps_ast.PLt
+                                                            [
+                                                              Cps_builder.int sp
+                                                                deadline_lower_bound;
+                                                              Cps_builder.var sp
+                                                                "ddl_int";
+                                                            ]
+                                                            "k_lt"))
+                                                      (Cps_builder.prim sp
+                                                         Cps_ast.PUnIData
+                                                         [
+                                                           Cps_builder.var sp
+                                                             "ddl_data";
+                                                         ]
+                                                         "k_ddl_int"))
+                                                   (Cps_builder.prim sp
+                                                      Cps_ast.PHeadList
+                                                      [
+                                                        Cps_builder.var sp
+                                                          "after_ben";
+                                                      ]
+                                                      "k_ddl_data"))
+                                                (Cps_builder.prim sp
+                                                   Cps_ast.PTailList
+                                                   [
+                                                     Cps_builder.var sp
+                                                       "vd_fields";
+                                                   ]
+                                                   "k_skip_beneficiary"))
+                                          (Cps_builder.prim sp Cps_ast.PSndPair
+                                             [ Cps_builder.var sp "vd_pair" ]
+                                             "k_vd_snd"))
+                                       (Cps_builder.prim sp
+                                          Cps_ast.PUnConstrData
+                                          [ Cps_builder.var sp "datum" ]
+                                          "k_vd_uc"))
+                                    (Cps_builder.prim sp Cps_ast.PHeadList
+                                       [ Cps_builder.var sp "mb_fields" ]
+                                       "k_datum"))
+                                 (Cps_builder.prim sp Cps_ast.PSndPair
+                                    [ Cps_builder.var sp "mb_pair" ] "k_mb_snd"))
+                              (Cps_builder.prim sp Cps_ast.PUnConstrData
+                                 [ Cps_builder.var sp "maybe_datum" ] "k_mb_uc"))
+                           (Cps_builder.prim sp Cps_ast.PHeadList
+                              [ Cps_builder.var sp "after_outref" ] "k_maybe"))
+                        (Cps_builder.prim sp Cps_ast.PTailList
+                           [ Cps_builder.var sp "si_fields" ] "k_skip_outref"))
+                     (Cps_builder.prim sp Cps_ast.PSndPair
+                        [ Cps_builder.var sp "si_pair" ] "k_si_snd"))
+                  (Cps_builder.prim sp Cps_ast.PUnConstrData
+                     [ Cps_builder.var sp "script_info" ] "k_si_uc"))
+               (Cps_builder.prim sp Cps_ast.PHeadList
+                  [ Cps_builder.var sp "just_script_info" ] "k_script_info"))
+            (Cps_builder.prim sp Cps_ast.PTailList
+               [ Cps_builder.var sp "after_txinfo" ] "k_skip_redeemer"))
+         (Cps_builder.prim sp Cps_ast.PTailList
+            [ Cps_builder.var sp "sc_fields" ] "k_skip_txinfo"))
+      (Cps_builder.prim sp Cps_ast.PSndPair
+         [ Cps_builder.var sp "sc_pair" ] "k_sc_snd"))
+      (Cps_builder.prim sp Cps_ast.PUnConstrData
+         [ Cps_builder.var sp "ctx" ] "k_ctx_uc")
+  in
+  (* Redeemer walk: project the redeemer integer and, iff it is 0, descend
+     into the deadline axis (which in turn gates the lovelace axis);
+     otherwise reject. Continuation/variable names ([k_uc]/[pair]/…) are
+     disjoint from the deadline and lovelace chains above. *)
+  let body =
+    Cps_builder.letcont sp "k_uc" [ "pair" ]
+      (Cps_builder.letcont sp "k_snd" [ "fields" ]
+         (Cps_builder.letcont sp "k_tail" [ "rest" ]
+            (Cps_builder.letcont sp "k_head" [ "rdata" ]
+               (Cps_builder.letcont sp "k_uni" [ "rint" ]
+                  (Cps_builder.letcont sp "k_eq" [ "is_zero" ]
+                     (Cps_builder.if_ sp
+                        (Cps_builder.var sp "is_zero")
+                        (* redeemer ok → require the deadline axis too *)
+                        deadline_descent
+                        (Cps_builder.error sp "redeemer"))
+                     (Cps_builder.prim sp Cps_ast.PEq
+                        [ Cps_builder.var sp "rint"; Cps_builder.int sp 0 ]
+                        "k_eq"))
+                  (Cps_builder.prim sp Cps_ast.PUnIData
+                     [ Cps_builder.var sp "rdata" ] "k_uni"))
+               (Cps_builder.prim sp Cps_ast.PHeadList
+                  [ Cps_builder.var sp "rest" ] "k_head"))
+            (Cps_builder.prim sp Cps_ast.PTailList
+               [ Cps_builder.var sp "fields" ] "k_tail"))
+         (Cps_builder.prim sp Cps_ast.PSndPair
+            [ Cps_builder.var sp "pair" ] "k_snd"))
+      (Cps_builder.prim sp Cps_ast.PUnConstrData
+         [ Cps_builder.var sp "ctx" ] "k_uc")
+  in
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+
+let compile_residual_project_three_axes ?config () :
+    Compile.compile_outcome =
+  let config =
+    Option.value config
+      ~default:
+        (let c = Backend_config.default () in
+         {
+           c with
+           language_id;
+           language_version;
+           emit_source_map = true;
+         })
+  in
+  let program = residual_project_three_axes_cps () in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id;
+      language_version;
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
+let eval_residual_project_three_axes (fx : Cabol_kernel.Sc_fixture.t) :
+    Compile.compile_outcome * Eval_reference.t =
+  let out = compile_residual_project_three_axes () in
+  let ev =
+    match out.artifacts with
+    | None -> Eval_reference.Failure "compile residual_project_three_axes failed"
+    | Some arts ->
+        let ctx = Cabol_kernel.Sc_fixture.to_script_context_data fx in
+        Eval_reference.evaluate_validator_with_data arts ctx
+  in
+  (out, ev)
+
 (** PASC-5 cost-report stub from a compile outcome.
 
     Text-size / fingerprint measurements only — **not** ledger-era CPU or
