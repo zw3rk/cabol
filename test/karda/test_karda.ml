@@ -1609,6 +1609,48 @@ let test_group_sum_list_walk_accept _ =
            (Eval_reference.string_of_outcome ev))
         (Eval_reference.is_unit_success ev))
 
+(** Group list-walk residual REJECT: pool "A" amounts (2+1=3 ADA) feed the
+    list-walk builder but against a 4 ADA threshold → kept sum 3 < 4 → residual
+    Failure under BE-009. Documents the accept/reject contract for the group
+    pool list-walk residual (W8: accept/reject for group pool residual). Still
+    real [List Data] built and walked. *)
+let test_group_sum_list_walk_reject _ =
+  let tbl =
+    AC.empty
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"A" ~lovelace:2_000_000)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"B" ~lovelace:9_000_000)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"A" ~lovelace:1_000_000)
+  in
+  let amounts = AC.group_pool_amounts ~key:"A" tbl in
+  (* Pool A = [2_000_000; 1_000_000], sum 3 ADA; B's 9 ADA is in a different pool. *)
+  assert_equal ~printer:string_of_int 2 (List.length amounts);
+  assert_bool "group A pool sums to only 3 ADA (below 4 ADA threshold)"
+    (List.fold_left ( + ) 0 amounts < 4_000_000);
+  let prog =
+    AC.group_sum_list_walk_residual_program ~name:"Karda-group-A-list-miss" ~key:"A"
+      ~amounts ~threshold:4_000_000 ~reject_message:"group pool A short"
+  in
+  assert_bool "group list-walk reject still has PHeadList"
+    (cps_has_primop Cps_ast.PHeadList prog.body);
+  assert_bool "group list-walk reject still has PLte"
+    (cps_has_primop Cps_ast.PLte prog.body);
+  let out =
+    AC.compile_group_sum_list_walk_residual ~name:"Karda-group-A-list-miss"
+      ~key:"A" ~amounts ~threshold:4_000_000
+      ~reject_message:"group pool A short" ()
+  in
+  assert_artifacts ~label:"group list-walk miss" out;
+  assert_bool "group list-walk miss: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "group list-walk miss Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
 (** Join list-walk residual: joined amounts feed the list-walk builder.
     Accept when the joined sum reaches the threshold → unit under BE-009. *)
 let test_join_sum_list_walk_accept _ =
@@ -1898,6 +1940,203 @@ let test_bulk_filter_sum_bound_enforced _ =
               ~name:"Karda-filter-bound" ~amounts:too_many ~min_keep:1
               ~threshold:1 ~reject_message:"bound")))
 
+(** {1 W8 — residual-native tagged list walk (group rung, residual select)}
+
+    Distinct from W6 list-walk sum and W7 filter-then-sum: the host emits a flat
+    list of [(tag, amount)] pairs encoded as alternating ints, and the residual
+    UPLC walks it, matching each pair's tag against [want_tag] with residual
+    [PEq] and summing only the matching amounts. Group selection is residual
+    UPLC, not a host [group_pool] pick feeding a flat amount list. Observed
+    under BE-009 [Eval_reference] (which reduces the list builtins +
+    equalsInteger + ifThenElse + addInteger on constant inputs). *)
+
+(** Accept: pairs [(1,10);(1,20);(2,30)], want_tag=1, threshold=30 → matching
+    tag-1 amounts (10+20=30) ≥ 30 → unit under BE-009. Residual CPS must
+    contain the list builtins (PMkNilData/PIData/PMkCons/PHeadList/PTailList/
+    PUnIData) plus the per-pair tag-match PEq, the conditional TIf, PAdd, and
+    the final PLte. The compiled [uplc_text] must contain a list builtin name
+    and [equalsInteger] (the residual tag compare). *)
+let test_tagged_sum_list_walk_accept _ =
+  let pairs = [ (1, 10); (1, 20); (2, 30) ] in
+  let want_tag = 1 in
+  let matched =
+    List.fold_left ( + ) 0
+      (List.map snd (List.filter (fun (t, _) -> t = want_tag) pairs))
+  in
+  assert_equal ~printer:string_of_int 30 matched;
+  assert_bool "matched tag-1 sum 30 ≥ threshold 30" (matched >= 30);
+  let prog =
+    AC.tagged_sum_list_walk_residual_program ~name:"Karda-tagged-ok" ~pairs
+      ~want_tag ~threshold:30 ~reject_message:"tagged sum below threshold"
+  in
+  assert_bool "tagged residual has PMkNilData"
+    (cps_has_primop Cps_ast.PMkNilData prog.body);
+  assert_bool "tagged residual has PIData"
+    (cps_has_primop Cps_ast.PIData prog.body);
+  assert_bool "tagged residual has PMkCons"
+    (cps_has_primop Cps_ast.PMkCons prog.body);
+  assert_bool "tagged residual has PHeadList"
+    (cps_has_primop Cps_ast.PHeadList prog.body);
+  assert_bool "tagged residual has PTailList"
+    (cps_has_primop Cps_ast.PTailList prog.body);
+  assert_bool "tagged residual has PUnIData"
+    (cps_has_primop Cps_ast.PUnIData prog.body);
+  assert_bool "tagged residual has PAdd"
+    (cps_has_primop Cps_ast.PAdd prog.body);
+  assert_bool "tagged residual has PEq (per-pair tag match)"
+    (cps_has_primop Cps_ast.PEq prog.body);
+  assert_bool "tagged residual has PLte"
+    (cps_has_primop Cps_ast.PLte prog.body);
+  let out =
+    AC.compile_tagged_sum_list_walk_residual ~name:"Karda-tagged-ok" ~pairs
+      ~want_tag ~threshold:30 ~reject_message:"tagged sum below threshold" ()
+  in
+  assert_artifacts ~label:"tagged ok" out;
+  assert_bool "tagged ok: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      assert_bool
+        "tagged ok: uplc_text contains a list builtin (headList/mkCons/iData)"
+        (contains_sub ~sub:"headList" arts.uplc_text
+        || contains_sub ~sub:"mkCons" arts.uplc_text
+        || contains_sub ~sub:"iData" arts.uplc_text);
+      assert_bool
+        "tagged ok: uplc_text contains equalsInteger (residual tag match)"
+        (contains_sub ~sub:"equalsInteger" arts.uplc_text));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "tagged ok unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
+
+(** Reject: same pairs + want_tag vs a higher threshold 40 → matched sum 30 <
+    40 → tagged residual Failure under BE-009. The residual tag-select still
+    runs on chain (matched tag-1 amounts 10+20=30); it is the final threshold
+    compare that fails. *)
+let test_tagged_sum_list_walk_reject _ =
+  let pairs = [ (1, 10); (1, 20); (2, 30) ] in
+  let want_tag = 1 in
+  let matched =
+    List.fold_left ( + ) 0
+      (List.map snd (List.filter (fun (t, _) -> t = want_tag) pairs))
+  in
+  assert_bool "matched tag-1 sum 30 below threshold 40" (matched < 40);
+  let out =
+    AC.compile_tagged_sum_list_walk_residual ~name:"Karda-tagged-miss" ~pairs
+      ~want_tag ~threshold:40 ~reject_message:"tagged sum below threshold" ()
+  in
+  assert_artifacts ~label:"tagged miss" out;
+  assert_bool "tagged miss: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "tagged miss Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** Tag selectivity: a tagged list where want_tag=2 selects a DIFFERENT sum
+    than want_tag=1 proves the residual tag match is real, not a no-op that
+    sums everything. [(1,10);(2,30);(2,5)] with want_tag=2 → matched 30+5=35 ≥
+    30 → accept; but want_tag=1 would match only 10 < 30 → reject. Both run
+    the same residual shape; only [want_tag] differs. *)
+let test_tagged_sum_list_walk_tag_selectivity _ =
+  let pairs = [ (1, 10); (2, 30); (2, 5) ] in
+  let matched_of tag =
+    List.fold_left ( + ) 0
+      (List.map snd (List.filter (fun (t, _) -> t = tag) pairs))
+  in
+  assert_equal ~printer:string_of_int 35 (matched_of 2);
+  assert_equal ~printer:string_of_int 10 (matched_of 1);
+  assert_bool "want_tag=2 matches 35 ≥ 30" (matched_of 2 >= 30);
+  assert_bool "want_tag=1 matches only 10 < 30" (matched_of 1 < 30);
+  (* want_tag=2 → accept. *)
+  let out2 =
+    AC.compile_tagged_sum_list_walk_residual ~name:"Karda-tag-sel-2" ~pairs
+      ~want_tag:2 ~threshold:30 ~reject_message:"tag-2 short" ()
+  in
+  assert_artifacts ~label:"tag sel 2" out2;
+  (match out2.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "tag sel 2 unit (matched 35 ≥ 30); got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev));
+  (* want_tag=1 → reject. *)
+  let out1 =
+    AC.compile_tagged_sum_list_walk_residual ~name:"Karda-tag-sel-1" ~pairs
+      ~want_tag:1 ~threshold:30 ~reject_message:"tag-1 short" ()
+  in
+  assert_artifacts ~label:"tag sel 1" out1;
+  (match out1.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "tag sel 1 Failure (matched 10 < 30); got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** Empty pairs: the empty list is built via [PMkNilData] and walked zero
+    times; matched sum stays 0; threshold 1 not reached → Failure. Documents
+    the empty contract: no walk builtins ([PHeadList]) are emitted (zero pairs
+    walked); the final threshold [PLte] is always present. *)
+let test_tagged_sum_list_walk_empty _ =
+  let prog =
+    AC.tagged_sum_list_walk_residual_program ~name:"Karda-tagged-empty" ~pairs:[]
+      ~want_tag:1 ~threshold:1
+      ~reject_message:"empty tagged sum below threshold"
+  in
+  assert_bool "empty tagged still builds PMkNilData"
+    (cps_has_primop Cps_ast.PMkNilData prog.body);
+  assert_bool "empty tagged has no PHeadList (zero walk steps)"
+    (not (cps_has_primop Cps_ast.PHeadList prog.body));
+  assert_bool "empty tagged still has threshold PLte"
+    (cps_has_primop Cps_ast.PLte prog.body);
+  let out =
+    AC.compile_tagged_sum_list_walk_residual ~name:"Karda-tagged-empty"
+      ~pairs:[] ~want_tag:1 ~threshold:1
+      ~reject_message:"empty tagged sum below threshold" ()
+  in
+  assert_artifacts ~label:"tagged empty" out;
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "tagged empty Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** N ≤ 8 bound: a 9-pair list raises [Invalid_argument]. Documents the shared
+    bound with the other residual builders. *)
+let test_tagged_sum_bound_enforced _ =
+  let raises_invalid_arg f =
+    try
+      ignore (f ());
+      false
+    with Invalid_argument _ -> true
+  in
+  let too_many =
+    [ (1, 1); (1, 2); (1, 3); (1, 4); (1, 5); (1, 6); (1, 7); (1, 8); (1, 9) ]
+  in
+  assert_bool "9-pair tagged raises Invalid_argument"
+    (raises_invalid_arg
+       (fun () ->
+         ignore
+           (AC.tagged_sum_list_walk_residual_program
+              ~name:"Karda-tagged-bound" ~pairs:too_many ~want_tag:1
+              ~threshold:1 ~reject_message:"bound")))
+
 (** {1 KARD-6 — axis/key diagnostic helper (seed)} *)
 
 (** Clean axis: distinct keys, no missing wants → ["axis ok"]. *)
@@ -2038,6 +2277,8 @@ let suite =
            >:: test_bulk_sum_list_walk_cost_grows;
          "group list-walk residual accept"
            >:: test_group_sum_list_walk_accept;
+         "group list-walk residual reject"
+           >:: test_group_sum_list_walk_reject;
          "join list-walk residual accept" >:: test_join_sum_list_walk_accept;
          "matrix list-walk residual accept"
            >:: test_matrix_sum_list_walk_accept;
@@ -2053,6 +2294,15 @@ let suite =
            >:: test_bulk_filter_sum_list_walk_empty;
          "filter-sum N bound enforced"
            >:: test_bulk_filter_sum_bound_enforced;
+         "tagged list walk accept (residual-native group select)"
+           >:: test_tagged_sum_list_walk_accept;
+         "tagged list walk reject (threshold miss)"
+           >:: test_tagged_sum_list_walk_reject;
+         "tagged list walk tag selectivity"
+           >:: test_tagged_sum_list_walk_tag_selectivity;
+         "tagged list walk empty" >:: test_tagged_sum_list_walk_empty;
+         "tagged list walk N bound enforced"
+           >:: test_tagged_sum_bound_enforced;
          "axis key diagnostic clean ok" >:: test_diagnostic_axis_key_ok;
          "axis key diagnostic duplicate" >:: test_diagnostic_axis_key_duplicate;
          "axis key diagnostic missing" >:: test_diagnostic_axis_key_missing;

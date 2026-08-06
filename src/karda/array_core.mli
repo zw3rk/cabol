@@ -188,6 +188,40 @@ val compile_bulk_filter_sum_list_walk_residual :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** {1 W8 — residual-native tagged list walk (group rung, residual select)}
+
+    Distinct from the W6 list-walk bulk sum and the W7 filter-then-sum:
+    both sum (or filter-then-sum) a flat amount list the host has already
+    pre-selected. The W8 rung is a **residual-native select**: the host emits
+    a flat list of [(tag, amount)] pairs encoded as alternating ints, and the
+    residual UPLC walks it, matching each pair's tag against [want_tag] on
+    chain with residual [PEq] and summing only the matching amounts. Group
+    selection is therefore performed by residual UPLC, not a host
+    [group_pool] pick feeding a flat amount list.
+
+    The alternating-int encoding (not Constr/Pair Data) keeps the whole walk
+    CEK-evaluable with existing primops. Same [List Data] build and the same
+    N ≤ [max_bulk_residual_n] bound (on pairs). The per-pair [PEq] tag match +
+    [TIf] is the W8 bar — the residual-native group-select rung. *)
+
+val tagged_sum_list_walk_residual_program :
+  name:string ->
+  pairs:(int * int) list ->
+  want_tag:int ->
+  threshold:int ->
+  reject_message:string ->
+  Cabol_cps.Cps_ast.program
+
+val compile_tagged_sum_list_walk_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  pairs:(int * int) list ->
+  want_tag:int ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** {1 KARD-3 — group-then-residual bulk sum}
 
     Host [group_by] selects a pool by key; that pool's amounts feed the
