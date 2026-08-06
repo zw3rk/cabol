@@ -665,6 +665,60 @@ let test_interval_before_after_contains _ctxt =
   assert_bool "window outside lo" (not (I.contains window (pt 9)));
   assert_bool "window outside hi" (not (I.contains window (pt 21)))
 
+(* Edge cases: open ends (None = ±∞), never at its own boundary,
+   before/after closed-boundary inclusivity, and that a distinct empty
+   shape need not [equal never] (per interval.mli). *)
+let test_interval_edges _ctxt =
+  (* Open lower end: None admits arbitrarily far-negative times. *)
+  let open_lower = { I.lower = None; upper = Some (pt 100) } in
+  assert_bool "open lower admits far-negative"
+    (I.contains open_lower (pt (-1_000_000_000_000)));
+  assert_bool "open lower admits upper endpoint"
+    (I.contains open_lower (pt 100));
+  assert_bool "open lower rejects just-above upper"
+    (not (I.contains open_lower (pt 101)));
+  (* Open upper end: None admits arbitrarily large times. *)
+  let open_upper = { I.lower = Some (pt 100); upper = None } in
+  assert_bool "open upper admits far-large"
+    (I.contains open_upper (pt 1_000_000_000_000));
+  assert_bool "open upper admits lower endpoint"
+    (I.contains open_upper (pt 100));
+  assert_bool "open upper rejects just-below lower"
+    (not (I.contains open_upper (pt 99)));
+  (* Both-open is exactly [always]. *)
+  assert_bool "both-open = always"
+    (I.equal { I.lower = None; upper = None } I.always);
+  (* [never] contains nothing — including its own canonical endpoint
+     bounds (0 and 1). *)
+  assert_bool "never excludes 0" (not (I.contains I.never (pt 0)));
+  assert_bool "never excludes 1" (not (I.contains I.never (pt 1)));
+  (* A distinct empty shape (inverted finite bounds) also contains
+     nothing but is not structurally [equal never]. *)
+  let other_empty = { I.lower = Some (pt 100); upper = Some (pt 50) } in
+  assert_bool "inverted empty at mid"
+    (not (I.contains other_empty (pt 75)));
+  assert_bool "inverted empty at both endpoints"
+    (not (I.contains other_empty (pt 100)) && not (I.contains other_empty (pt 50)));
+  assert_bool "distinct empty ≠ never"
+    (not (I.equal other_empty I.never));
+  (* before/after boundary is closed (inclusive at the endpoint). *)
+  let deadline = pt 100 in
+  let before = I.before deadline in
+  assert_bool "before closed at endpoint"
+    (I.contains before deadline);
+  assert_bool "before excludes endpoint+1"
+    (not (I.contains before (pt 101)));
+  assert_bool "before open lower admits far-negative"
+    (I.contains before (pt (-1_000_000_000_000)));
+  let unlock = pt 50 in
+  let after = I.after unlock in
+  assert_bool "after closed at endpoint"
+    (I.contains after unlock);
+  assert_bool "after excludes endpoint-1"
+    (not (I.contains after (pt 49)));
+  assert_bool "after open upper admits far-large"
+    (I.contains after (pt 1_000_000_000_000))
+
 (* -------------------------------------------------------------------------- *)
 (* KERN-008a: static bounds                                                   *)
 (* -------------------------------------------------------------------------- *)
@@ -702,6 +756,48 @@ let test_bounds_declare_check_len _ctxt =
   | Ok () -> assert_failure "negative len should fail"
   | Error r ->
       assert_equal ~printer:(fun x -> x) "BOUND_EXCEEDED" r.R.code
+
+(* Edge cases: len 0, len = max, len = max+1, negative len, and a
+   negative-max bound (stored as-is) that rejects every non-negative length. *)
+let test_bounds_edges _ctxt =
+  let b = B.declare ~name:"OCCURS" ~max_len:3 in
+  (* len 0 is the minimum and is accepted. *)
+  (match B.check_len b 0 with
+  | Ok () -> ()
+  | Error r -> assert_failure ("len 0 should Ok: " ^ R.to_string r));
+  (* len = max_len is the inclusive upper bound — accepted. *)
+  (match B.check_len b 3 with
+  | Ok () -> ()
+  | Error r -> assert_failure ("len = max_len should Ok: " ^ R.to_string r));
+  (* len = max_len + 1 just exceeds — rejected with the bound category. *)
+  (match B.check_len b 4 with
+  | Ok () -> assert_failure "max_len+1 should exceed"
+  | Error r ->
+      assert_bool "Other Bound category"
+        (R.category_equal (R.Other "Bound") r.R.category);
+      assert_equal ~printer:(fun x -> x) "BOUND_EXCEEDED" r.R.code);
+  (* negative len is always rejected. *)
+  (match B.check_len b (-1) with
+  | Ok () -> assert_failure "negative len should fail"
+  | Error r ->
+      assert_equal ~printer:(fun x -> x) "BOUND_EXCEEDED" r.R.code);
+  (* negative max_len is stored as-is and rejects every non-negative len,
+     so the bound is effectively vacuous. *)
+  let negb = B.declare ~name:"NEG" ~max_len:(-1) in
+  assert_equal ~printer:string_of_int (-1) negb.B.max_len;
+  (match B.check_len negb 0 with
+  | Ok () -> assert_failure "neg-max should reject len 0"
+  | Error r ->
+      assert_equal ~printer:(fun x -> x) "BOUND_EXCEEDED" r.R.code);
+  (match B.check_len negb (-1) with
+  | Ok () -> assert_failure "neg-max should reject negative len"
+  | Error r ->
+      assert_equal ~printer:(fun x -> x) "BOUND_EXCEEDED" r.R.code);
+  (* len = max_int against a finite bound is well beyond it. *)
+  (match B.check_len b max_int with
+  | Ok () -> assert_failure "max_int should exceed finite bound"
+  | Error r ->
+      assert_equal ~printer:(fun x -> x) "BOUND_EXCEEDED" r.R.code)
 
 (* -------------------------------------------------------------------------- *)
 (* KERN-006: credentials / address                                            *)
@@ -863,7 +959,9 @@ let suite =
          "interval always/never" >:: test_interval_always_never;
          "interval before/after/contains"
          >:: test_interval_before_after_contains;
+         "interval edges" >:: test_interval_edges;
          "bounds declare/check_len" >:: test_bounds_declare_check_len;
+         "bounds edges" >:: test_bounds_edges;
          "credential pkh address" >:: test_credential_pkh_address;
          "credential payment Script vs PubKey"
          >:: test_credential_payment_script_vs_pubkey;
