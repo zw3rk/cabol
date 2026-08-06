@@ -161,7 +161,7 @@ is the same unrolled `PAdd` chain.
 **Honest scope:** these are **text-length** measurements, not ledger-era
 CPU/memory units (which need `pluc`, still deferred). The residual is bounded
 (N ≤ 4 for the matrix seed), so this is a fixed-length unrolled chain, not an
-unbounded on-china matrix fold. Full ArrayCore matrix kernels (on-chain
+unbounded on-chain matrix fold. Full ArrayCore matrix kernels (on-chain
 matrix reduce/scan) remain **open** — this does not measure those because
 they do not exist yet.
 
