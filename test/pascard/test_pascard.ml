@@ -1551,6 +1551,23 @@ let test_function_add_call _ =
       assert_artifacts_ok ~label:"function compile"
         (Pascard.compile_program p)
 
+(** PASC-0/2: Menhir path parses function headers without RD fallback. *)
+let test_menhir_function_header _ =
+  let src =
+    "program MF\nparams ctx\nfunction double x = add x x\nlet y = call double \
+     4\nrequire-eq y 8\naccept\n"
+  in
+  match Pascard.Parse.menhir_of_string src with
+  | Error m -> assert_failure ("menhir function: " ^ m)
+  | Ok p ->
+      assert_equal ~msg:"one function" 1 (List.length p.functions);
+      assert_equal ~printer:(fun s -> s) "double"
+        (List.hd p.functions).fun_name;
+      assert_bool "host accept"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+      assert_artifacts_ok ~label:"menhir function compile"
+        (Pascard.compile_program p)
+
 let test_function_arity_error _ =
   let src =
     "program F\nparams ctx\nfunction id x = x\nlet y = call id 1 2\naccept\n"
@@ -2122,6 +2139,7 @@ let suite =
          "PASC-3: C01 live case SC accept/reject" >:: test_c01_live_case_sc;
          "PASC-3: C06 live mint SC" >:: test_c06_live_sc;
          "PASC-2: function add/call host+compile" >:: test_function_add_call;
+         "PASC-0/2: Menhir function header" >:: test_menhir_function_header;
          "PASC-2: function arity error" >:: test_function_arity_error;
          "PASC-2: surface c01_function_threshold file"
          >:: test_surface_function_threshold_file;

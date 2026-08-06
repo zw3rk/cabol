@@ -19,10 +19,10 @@ Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 
 | WP | Status | Evidence | Blocker |
 |----|--------|----------|---------|
-| PASC-0 syntax/grammar | **partial→advanced** | **Menhir** (`lexer.mll`+`parser.mly`) primary + RD fallback; multi-line case/if; Pretty; error corpus ≥40; `menhir_of_string` parity tests | Full dossier Pascal (records, functions, full case exhaustiveness) |
-| PASC-1 types/schemas | **partial→advanced** | enum + **variant** + record; schema refs; `record_type_fingerprint` / `type_tags`; Menhir+RD; `c01_record_schema` / `c01_variant_action` | Constr match / field projection in CPS; ADR-038 lock file |
-| PASC-2 PasCore scalar control | **partial→advanced** | If/Seq/Require/Let; **`function` / `add` / `call`** pure expr functions (inline); residual `PAdd`; **`Host_eval`** | Definite-assignment; multi-stmt functions; Menhir function headers |
-| PASC-3 C01+C06 + SC eval | **partial→advanced** | Live SC residual C01/C06; variant/function examples; Menhir path; **130 OK** | Full SC Data field decode (not flat inject) |
+| PASC-0 syntax/grammar | **partial→advanced** | **Menhir** primary (headers, case/if, type/schema, **function**/add/call, let=expr) + RD fallback; Pretty; corpus ≥40; parity tests | Full dossier Pascal (payload variants, multi-stmt fns, exhaustiveness) |
+| PASC-1 types/schemas | **partial→advanced** | enum + **variant** + record; schema refs; fingerprints; Menhir+RD; examples | Constr match / field projection in CPS; ADR-038 lock file |
+| PASC-2 PasCore scalar control | **partial→advanced** | If/Seq/Require/Let; **`function`/`add`/`call`** (Menhir+RD); residual `PAdd`; **`Host_eval`** | Definite-assignment; multi-stmt functions |
+| PASC-3 C01+C06 + SC eval | **partial→advanced** | Live SC residual C01/C06; variant/function examples; Menhir path; **131 OK** | Full SC Data field decode (not flat inject) |
 | PASC-4 bounded collections | **open** | — | |
 | PASC-5 purposes/artifacts | **partial** | purpose + redeemer + schema headers | Six purposes full surface |
 | PASC-6 audit preview | **open** | — | |
@@ -83,3 +83,4 @@ MVP bars, and real CABOL policy bodies (or explicit narrows) land.
 - 2026-08-06 (later): PASC-1 record types (`type Name record …`) + fingerprint API; test-pascard **124 OK**.
 - 2026-08-06 (later): PASC-1 variant types (`type Name variant …`) + c01_variant_action SC eval; test-pascard **127 OK**.
 - 2026-08-06 (later): PASC-2 pure `function`/`add`/`call` + residual PAdd; c01_function_threshold; test-pascard **130 OK**.
+- 2026-08-06 (later): Menhir function headers + let=expr; lexer hex/keyword fix for `add`/`call`; test-pascard **131 OK**.

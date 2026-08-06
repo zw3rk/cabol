@@ -29,6 +29,7 @@ type hdr =
   | HRedeemer of redeemer_tag
   | HSchema of schema_decl
   | HType of type_decl
+  | HFun of fun_decl
 
 let apply_headers (hs : hdr list) =
   let params = ref [ "ctx" ] in
@@ -36,6 +37,7 @@ let apply_headers (hs : hdr list) =
   let redeemer = ref None in
   let schema = ref None in
   let types = ref [] in
+  let functions = ref [] in
   let params_seen = ref false in
   let purpose_seen = ref false in
   let redeemer_seen = ref false in
@@ -61,9 +63,10 @@ let apply_headers (hs : hdr list) =
             failwith "PasCard parse: duplicate schema line";
           schema_seen := true;
           schema := Some s
-      | HType t -> types := t :: !types)
+      | HType t -> types := t :: !types
+      | HFun f -> functions := f :: !functions)
     hs;
-  (!params, !purpose, !redeemer, !schema, List.rev !types)
+  (!params, !purpose, !redeemer, !schema, List.rev !types, List.rev !functions)
 
 let builtins =
   [
@@ -91,6 +94,7 @@ let known_type types typ =
 %token <int> INT
 %token <string> IDENT
 %token PROGRAM PARAMS PURPOSE REDEEMER SCHEMA TYPE ENUM VARIANT RECORD
+%token FUNCTION CALL ADD
 %token ACCEPT REJECT LET
 %token REQUIRE_EQ REQUIRE_LT REQUIRE_LE REQUIRE_TRUE REQUIRE_FALSE
 %token REQUIRE_SCHEMA_LOCK
@@ -113,7 +117,9 @@ main:
 program:
   | PROGRAM name = IDENT nl headers = headers items = body_items
     {
-      let params, purpose, redeemer, schema, types = apply_headers headers in
+      let params, purpose, redeemer, schema, types, functions =
+        apply_headers headers
+      in
       (* Validate schema field types against declared enums + builtins. *)
       (match schema with
       | None -> ()
@@ -140,7 +146,7 @@ program:
         redeemer;
         schema;
         types;
-        functions = [];
+        functions;
       }
     }
   ;
@@ -183,6 +189,11 @@ header:
     {
       HSchema
         { schema_name = name; schema_version = ver; fields }
+    }
+  | FUNCTION name = IDENT fparams = idents EQ body = expr
+    {
+      HFun
+        { fun_name = name; fun_params = fparams; fun_body = body }
     }
   ;
 
@@ -231,8 +242,21 @@ body_items:
   ;
 
 body_item:
-  | LET id = IDENT EQ n = INT { Bind (id, Int n) }
+  | LET id = IDENT EQ e = expr { Bind (id, e) }
   | s = stmt { Stmt s }
+  ;
+
+(** Scalar expressions for let RHS and function bodies. *)
+expr:
+  | n = INT { Int n }
+  | id = IDENT { Var id }
+  | ADD a = operand b = operand { Add (a, b) }
+  | CALL f = IDENT args = call_args { Call (f, args) }
+  ;
+
+call_args:
+  | { [] }
+  | a = operand rest = call_args { a :: rest }
   ;
 
 stmt:
@@ -326,7 +350,7 @@ arm_items:
   ;
 
 simple_item:
-  | LET id = IDENT EQ n = INT { Bind (id, Int n) }
+  | LET id = IDENT EQ e = expr { Bind (id, e) }
   | s = simple_stmt { Stmt s }
   ;
 

@@ -28,6 +28,9 @@ let keywords =
       ("accept", ACCEPT);
       ("reject", REJECT);
       ("let", LET);
+      ("function", FUNCTION);
+      ("call", CALL);
+      ("add", ADD);
       ("require-eq", REQUIRE_EQ);
       ("require-lt", REQUIRE_LT);
       ("require-le", REQUIRE_LE);
@@ -79,12 +82,17 @@ rule token = parse
   (* Longest match: hex-looking runs (incl. pure digits with a-f later)
      vs pure integers. Pure digits → INT; anything with a-f → IDENT
      (schema lock fingerprints). *)
+  (* Hex runs (incl. MD5 fingerprints) — must still honor keywords such as
+     [add]/[call] (letters a–f), which would otherwise become bare IDENT. *)
   | hexdigit+ as h
     {
-      let pure_digits =
-        String.for_all (function '0' .. '9' -> true | _ -> false) h
-      in
-      if pure_digits then INT (int_of_string h) else IDENT h
+      match Hashtbl.find_opt keywords (String.lowercase_ascii h) with
+      | Some tok -> tok
+      | None ->
+          let pure_digits =
+            String.for_all (function '0' .. '9' -> true | _ -> false) h
+          in
+          if pure_digits then INT (int_of_string h) else IDENT h
     }
   | alpha alnum* as id { ident_or_kw id }
   | '='           { EQ }
