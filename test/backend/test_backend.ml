@@ -391,6 +391,25 @@ let test_eval_validator_entry_c00_reject _ =
       assert_bool "evaluate_validator C00 reject"
         (Eval_reference.is_failure (Eval_reference.evaluate_validator arts))
 
+(** S1: C00 accept still unit when applied with real ScriptContext Data blob
+    (program ignores arg; proves Data application path is live). *)
+let test_eval_validator_with_sc_data_blob _ =
+  let config = default_config () in
+  let input = make_input c00_accept_program in
+  let out = Compile.compile_from_cps config input in
+  match out.artifacts with
+  | None -> assert_failure "compile C00 accept for Data path"
+  | Some arts ->
+      let ctx =
+        Cabol_kernel.Sc_fixture.to_script_context_data
+          (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+      in
+      let r = Eval_reference.evaluate_validator_with_data arts ctx in
+      assert_bool
+        (Printf.sprintf "with_data C00 accept unit; got %s"
+           (Eval_reference.string_of_outcome r))
+        (Eval_reference.is_unit_success r)
+
 (* -------------------------------------------------------------------------- *)
 (* Suite                                                                      *)
 (* -------------------------------------------------------------------------- *)
@@ -424,6 +443,8 @@ let suite =
          >:: test_eval_validator_entry_c00_accept;
          "eval: evaluate_validator C00 reject"
          >:: test_eval_validator_entry_c00_reject;
+         "eval: evaluate_validator_with_data SC blob C00 accept"
+         >:: test_eval_validator_with_sc_data_blob;
        ]
 
 let () = run_test_tt_main suite

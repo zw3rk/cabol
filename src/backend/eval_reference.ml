@@ -209,6 +209,13 @@ let evaluate_artifacts (arts : Backend_artifacts.t) : t =
 let evaluate_validator (arts : Backend_artifacts.t) : t =
   run_applied arts.uplc_program [ Uplc_ast.Unit ]
 
+(** S1: apply a real Plutus [Data] ScriptContext (or any Data arg) as the
+    sole validator argument. Residual FE programs that ignore the arg still
+    evaluate; programs that pattern-match Data need BE-009 Data builtins. *)
+let evaluate_validator_with_data (arts : Backend_artifacts.t)
+    (ctx : Uplc_ast.data) : t =
+  run_applied arts.uplc_program [ Uplc_ast.Data ctx ]
+
 let is_unit_success = function
   | Success (VConst Uplc_ast.Unit) -> true
   | _ -> false

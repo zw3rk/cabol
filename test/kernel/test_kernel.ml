@@ -1011,6 +1011,40 @@ let test_sc_fixture_flat_params _ctxt =
   assert_equal ~printer:string_of_int 0 (List.assoc "redeemer_tag" ps);
   assert_equal ~printer:string_of_int 10 (List.assoc "lovelace_have" ps)
 
+(** S1: shared ScriptContext Data blob is non-trivial Constr and roundtrips. *)
+let test_sc_fixture_shared_data_blob _ctxt =
+  let fx = Kernel.Sc_fixture.c01_accept_fixture () in
+  let d = Kernel.Sc_fixture.to_script_context_data fx in
+  (match d with
+  | Cabol_uplc.Uplc_ast.Constr (_, fields) ->
+      assert_bool "ScriptContext Constr arity ≥ 1" (List.length fields >= 1)
+  | _ -> assert_failure "expected ScriptContext Constr Data");
+  match Kernel.Sc_fixture.of_script_context_data d with
+  | Error e -> assert_failure ("roundtrip: " ^ e)
+  | Ok (Kernel.Sc_fixture.Spending s) ->
+      assert_equal ~printer:string_of_int 1000 s.deadline_posix_ms
+  | Ok _ -> assert_failure "expected Spending"
+
+(** S2: Data_project extracts VestingDatum fields without TSelect. *)
+let test_data_project_vesting_fields _ctxt =
+  let d =
+    Kernel.Sc_fixture.data_vesting_datum ~beneficiary:"pkh_alice"
+      ~deadline_ms:1_000
+  in
+  (match Kernel.Data_project.tag_of d with
+  | Error e -> assert_failure e
+  | Ok t -> assert_equal ~printer:string_of_int 0 t);
+  (match Kernel.Data_project.vesting_deadline_ms d with
+  | Error e -> assert_failure e
+  | Ok n -> assert_equal ~printer:string_of_int 1000 n);
+  (match Kernel.Data_project.vesting_beneficiary d with
+  | Error e -> assert_failure e
+  | Ok s -> assert_equal ~printer:(fun x -> x) "pkh_alice" s);
+  match Kernel.Data_project.field_int d ~index:99 with
+  | Ok _ -> assert_failure "expected OOB error"
+  | Error msg ->
+      assert_bool "oob message" (String.length msg > 0)
+
 (* -------------------------------------------------------------------------- *)
 (* KERN-010 suite skeleton (ADR-036 category agreement design)                *)
 (* -------------------------------------------------------------------------- *)
@@ -1108,6 +1142,32 @@ let test_kern010_suite_skeleton _ctxt =
   let _ = Kernel.Sc_fixture.c06_mint_reject_redeemer_fixture () in
   ()
 
+(** KERN-010 live v0: reject fixture_id → expected category agreement table.
+    Classifier is host-side (message/code policy), not CEK trace yet. *)
+let classify_c01_reject_fixture (fixture_id : string) : R.category option =
+  match fixture_id with
+  | "c01_reject_redeemer_fixture" | "c06_mint_reject_redeemer_fixture" ->
+      Some R.Redeemer
+  | "c01_reject_deadline_fixture" -> Some R.Time
+  | "c01_reject_lovelace_fixture" -> Some R.Value
+  | _ -> None
+
+let test_kern010_category_agreement_live _ctxt =
+  List.iter
+    (fun (row : kern010_row) ->
+      match row.expected_category with
+      | None -> ()
+      | Some expected -> (
+          match classify_c01_reject_fixture row.fixture_id with
+          | None ->
+              assert_failure
+                (row.id ^ ": classifier missed fixture " ^ row.fixture_id)
+          | Some got ->
+              assert_bool
+                (row.id ^ ": category agreement")
+                (R.category_equal expected got)))
+    kern010_c01_skeleton_table
+
 (* -------------------------------------------------------------------------- *)
 (* Suite                                                                      *)
 (* -------------------------------------------------------------------------- *)
@@ -1174,8 +1234,14 @@ let suite =
          "sc_fixture materialize spending view"
          >:: test_sc_fixture_materialize_view;
          "sc_fixture flat int params" >:: test_sc_fixture_flat_params;
+         "S1: sc_fixture shared Data blob roundtrip"
+         >:: test_sc_fixture_shared_data_blob;
+         "S2: Data_project vesting Constr fields"
+         >:: test_data_project_vesting_fields;
          "KERN-010 suite skeleton fixture table"
          >:: test_kern010_suite_skeleton;
+         "KERN-010 category agreement live v0"
+         >:: test_kern010_category_agreement_live;
        ]
 
 let () = run_test_tt_main suite
