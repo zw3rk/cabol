@@ -1,12 +1,32 @@
-# PasCard hand AST — Accept / Reject / If lowering to Cps_builder
+# PasCard hand AST — Accept / Reject / If / Require / Seq lowering to Cps_builder
 
-**Status:** Spec (target for implementers). No hand-AST code exists yet —
-`src/pascard/` today ships only the `c00_accept` fixture smoke
-(`smoke_program` → `Cps_builder.c00_accept`). This document defines the
-minimal statement-level AST and its lowering rules for **Gate 3 deepen**:
-moving the smoke past the always-accept fixture to exercise real CPS
-control shapes (`TIf`, `TError`, `THalt`) without waiting for the full
-Menhir parser / PasCore (PASC-0..2).
+**Status:** Product-track host IR is **live** in `src/pascard/ast.ml` +
+`lower.ml` (not the original `hand_ast.ml` sketch name). Gate 3 deepen
+ships `Accept` / `Reject` / `If` / `Seq` / `Require` / `RequireLovelaceLeq`
+with smoke fixtures and `make test-pascard` coverage. This document still
+carries the longer PasCore-oriented design notes below; treat §2–5 as
+historical target sketch where they diverge from the committed AST.
+
+**Implemented (2026-08-06 product track):**
+
+| Node | Lowering |
+|------|----------|
+| `Accept` | `THalt unit` |
+| `Reject msg` | `TError msg` |
+| `If (c,t,e)` | `TIf` via `Cps_builder` |
+| `Require (e,msg)` | desugar → `If` (Bool/Int≠0) or `Reject "require unit"`; standalone success = `Accept` |
+| `RequireLovelaceLeq {need;have;message}` | **host-time** `Value.leq` on `Types.Lovelace` fixtures → `Accept` or `Reject` (no residual Value in CPS) |
+| `Seq (a,b)` | left must be `Require*` / `Accept` / `Reject`; `Require` left becomes `If(e,b,Reject msg)` |
+
+Fixtures: `require_true_then_accept`, `require_false_rejects`,
+`lovelace_leq_ok` (5≤10), `lovelace_leq_fail` (10≰5).
+
+---
+
+**Original status note (superseded by the table above):** Spec (target for
+implementers). Early `src/pascard/` shipped only the `c00_accept` fixture
+smoke. The rest of this file defined the minimal statement-level AST for
+**Gate 3 deepen** before the product-track AST landed.
 
 **Authority:** `dossier/07-PASCARD-LANGUAGE-PLAN.md` §10 (statements),
 §19 (PasCore sketch), §20 (lowering strategy);

@@ -20,6 +20,9 @@ module Ast : sig
     | Accept
     | Reject of string
     | If of expr * stmt * stmt
+    | Seq of stmt * stmt
+    | Require of expr * string
+    | RequireLovelaceLeq of { need : int; have : int; message : string }
 
   type program = {
     name : string;
@@ -73,6 +76,30 @@ val always_reject_ast :
 (** Host-AST fixture: [If (Bool true, Accept, Reject _)]. *)
 val if_true_accept_ast :
   ?name:string -> ?params:string list -> unit -> Ast.program
+
+(** [Seq (Require (Bool true, _), Accept)]. *)
+val require_true_then_accept :
+  ?name:string -> ?params:string list -> unit -> Ast.program
+
+(** [Seq (Require (Bool false, message), Accept)] — lowers to reject path. *)
+val require_false_rejects :
+  ?name:string ->
+  ?params:string list ->
+  ?message:string ->
+  unit ->
+  Ast.program
+
+(** Host lovelace check [need=5 ≤ have=10] then [Accept]. *)
+val lovelace_leq_ok :
+  ?name:string -> ?params:string list -> unit -> Ast.program
+
+(** Host lovelace check [need=10 ≤ have=5] fails → [Reject message]. *)
+val lovelace_leq_fail :
+  ?name:string ->
+  ?params:string list ->
+  ?message:string ->
+  unit ->
+  Ast.program
 
 (** Compile a host [Ast.program] (lower → [compile_from_cps]).
 

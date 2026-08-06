@@ -96,6 +96,109 @@ let test_lower_reject_shape _ =
       | Cabol_cps.Cps_ast.TError "nope" -> ()
       | _ -> assert_failure "lower reject: expected TError \"nope\"")
 
+let test_require_true_then_accept _ =
+  let out = Pascard.compile_program (Pascard.require_true_then_accept ()) in
+  assert_artifacts_ok ~label:"require_true_then_accept" out
+
+let test_require_false_rejects _ =
+  let out =
+    Pascard.compile_program
+      (Pascard.require_false_rejects ~message:"require-false" ())
+  in
+  assert_artifacts_ok ~label:"require_false_rejects" out;
+  match out.artifacts with
+  | None -> assert_failure "require_false_rejects: unreachable None"
+  | Some arts ->
+      assert_bool "require_false_rejects: uplc contains error-ish term"
+        (contains_substr (String.lowercase_ascii arts.uplc_text) "error")
+
+let test_lovelace_leq_ok _ =
+  let out = Pascard.compile_program (Pascard.lovelace_leq_ok ()) in
+  assert_artifacts_ok ~label:"lovelace_leq_ok" out
+
+let test_lovelace_leq_fail _ =
+  let out =
+    Pascard.compile_program
+      (Pascard.lovelace_leq_fail ~message:"lovelace-insufficient" ())
+  in
+  assert_artifacts_ok ~label:"lovelace_leq_fail" out;
+  match out.artifacts with
+  | None -> assert_failure "lovelace_leq_fail: unreachable None"
+  | Some arts ->
+      assert_bool "lovelace_leq_fail: uplc contains error-ish term"
+        (contains_substr (String.lowercase_ascii arts.uplc_text) "error")
+
+let test_lower_require_true_shape _ =
+  match Pascard.Lower.to_cps (Pascard.require_true_then_accept ()) with
+  | Error msg -> assert_failure ("lower require true: " ^ msg)
+  | Ok cps -> (
+      match cps.body with
+      | Cabol_cps.Cps_ast.TIf
+          ( TValue (VBool true),
+            THalt (TValue VUnit),
+            TError "should-not-fail" ) ->
+          ()
+      | _ ->
+          assert_failure
+            "lower require true: expected TIf (true, THalt unit, TError)")
+
+let test_lower_require_false_shape _ =
+  match
+    Pascard.Lower.to_cps
+      (Pascard.require_false_rejects ~message:"require-false" ())
+  with
+  | Error msg -> assert_failure ("lower require false: " ^ msg)
+  | Ok cps -> (
+      match cps.body with
+      | Cabol_cps.Cps_ast.TIf
+          (TValue (VBool false), THalt (TValue VUnit), TError "require-false")
+        ->
+          ()
+      | _ ->
+          assert_failure
+            "lower require false: expected TIf (false, THalt unit, TError)")
+
+let test_lower_lovelace_ok_shape _ =
+  match Pascard.Lower.to_cps (Pascard.lovelace_leq_ok ()) with
+  | Error msg -> assert_failure ("lower lovelace ok: " ^ msg)
+  | Ok cps -> (
+      match cps.body with
+      | Cabol_cps.Cps_ast.THalt (TValue VUnit) -> ()
+      | _ ->
+          assert_failure
+            "lower lovelace ok: expected host-folded THalt unit (no residual If)")
+
+let test_lower_lovelace_fail_shape _ =
+  match
+    Pascard.Lower.to_cps
+      (Pascard.lovelace_leq_fail ~message:"lovelace-insufficient" ())
+  with
+  | Error msg -> assert_failure ("lower lovelace fail: " ^ msg)
+  | Ok cps -> (
+      match cps.body with
+      | Cabol_cps.Cps_ast.TError "lovelace-insufficient" -> ()
+      | _ ->
+          assert_failure
+            "lower lovelace fail: expected host-folded TError message")
+
+let test_lower_seq_if_left_errors _ =
+  let prog : Pascard.Ast.program =
+    {
+      name = "PasCard-bad-seq";
+      params = [ "ctx" ];
+      body =
+        Pascard.Ast.Seq
+          ( Pascard.Ast.If
+              (Pascard.Ast.Bool true, Pascard.Ast.Accept, Pascard.Ast.Accept),
+            Pascard.Ast.Accept );
+    }
+  in
+  match Pascard.Lower.to_cps prog with
+  | Error msg ->
+      assert_bool "seq If left error mentions Seq"
+        (contains_substr msg "Seq left")
+  | Ok _ -> assert_failure "expected Error for Seq(If, _)"
+
 let suite =
   "pascard"
   >::: [
@@ -108,10 +211,26 @@ let suite =
          >:: test_always_reject_ast;
          "if_true_accept_ast → succeeds like accept"
          >:: test_if_true_accept_ast;
+         "require_true_then_accept → artifacts Some"
+         >:: test_require_true_then_accept;
+         "require_false_rejects → artifacts Some (TError UPLC)"
+         >:: test_require_false_rejects;
+         "lovelace_leq_ok → artifacts Some" >:: test_lovelace_leq_ok;
+         "lovelace_leq_fail → artifacts Some (TError UPLC)"
+         >:: test_lovelace_leq_fail;
          "compile_program determinism (same uplc_text)"
          >:: test_compile_program_determinism;
          "lower accept → THalt unit" >:: test_lower_accept_shape;
          "lower reject → TError" >:: test_lower_reject_shape;
+         "lower require true → TIf true/halt/error"
+         >:: test_lower_require_true_shape;
+         "lower require false → TIf false/halt/error"
+         >:: test_lower_require_false_shape;
+         "lower lovelace ok → THalt unit (host fold)"
+         >:: test_lower_lovelace_ok_shape;
+         "lower lovelace fail → TError (host fold)"
+         >:: test_lower_lovelace_fail_shape;
+         "lower Seq(If,_) → Error" >:: test_lower_seq_if_left_errors;
        ]
 
 let () = run_test_tt_main suite

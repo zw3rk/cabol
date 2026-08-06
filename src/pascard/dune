@@ -5,5 +5,5 @@
 (library
  (name cabol_pascard)
  (public_name cabol.pascard)
- (libraries cabol.backend cabol.cps cabol.common cabol.kernel)
+ (libraries cabol.backend cabol.cps cabol.common cabol.kernel zarith)
  (modules pascard ast lower smoke))

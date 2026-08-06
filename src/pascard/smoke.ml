@@ -69,6 +69,46 @@ let if_true_accept_ast ?(name = "PasCard-if-true") ?(params = [ "ctx" ]) () :
     body = Ast.If (Ast.Bool true, Ast.Accept, Ast.Reject "unreachable");
   }
 
+let require_true_then_accept ?(name = "PasCard-require-true")
+    ?(params = [ "ctx" ]) () : Ast.program =
+  {
+    name;
+    params;
+    body =
+      Ast.Seq (Ast.Require (Ast.Bool true, "should-not-fail"), Ast.Accept);
+  }
+
+let require_false_rejects ?(name = "PasCard-require-false")
+    ?(params = [ "ctx" ]) ?(message = "require-false") () : Ast.program =
+  {
+    name;
+    params;
+    body = Ast.Seq (Ast.Require (Ast.Bool false, message), Ast.Accept);
+  }
+
+let lovelace_leq_ok ?(name = "PasCard-lovelace-ok") ?(params = [ "ctx" ]) () :
+    Ast.program =
+  {
+    name;
+    params;
+    body =
+      Ast.Seq
+        ( Ast.RequireLovelaceLeq
+            { need = 5; have = 10; message = "lovelace-insufficient" },
+          Ast.Accept );
+  }
+
+let lovelace_leq_fail ?(name = "PasCard-lovelace-fail") ?(params = [ "ctx" ])
+    ?(message = "lovelace-insufficient") () : Ast.program =
+  {
+    name;
+    params;
+    body =
+      Ast.Seq
+        ( Ast.RequireLovelaceLeq { need = 10; have = 5; message },
+          Ast.Accept );
+  }
+
 (** Compile a host [Ast.program]: lower via [Lower.to_cps], then
     [Compile.compile_from_cps] under [No_fields].
 
