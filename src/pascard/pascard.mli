@@ -645,6 +645,29 @@ val eval_residual_project_deadline :
   Cabol_kernel.Sc_fixture.t ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
+(** W8 / NR-SC-DATA-CEK: combined residual that projects **both** the
+    redeemer integer and the vesting deadline integer from one
+    ScriptContext Data blob and accepts iff
+    [redeemer == 0] **and** [teaching lower-bound 500 < deadline].
+
+    The redeemer walk gates the deadline descent as a short-circuit
+    conjunction over the BE-009 CEK fragment (the deadline chain re-projects
+    from [ctx] using its own disjoint continuation names). Same compiled
+    residual, three SC Data blobs (accept / reject redeemer / reject
+    deadline) → opposite outcomes is the three-way anti-theater bar for
+    field-dependent CEK. *)
+val residual_project_redeemer_and_deadline_cps :
+  ?name:string -> ?lower_bound:int -> unit -> Cabol_cps.Cps_ast.program
+
+val compile_residual_project_redeemer_and_deadline :
+  ?config:Cabol_backend.Backend_config.t ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+val eval_residual_project_redeemer_and_deadline :
+  Cabol_kernel.Sc_fixture.t ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
 (** {1 PASC-5 artifact stubs (cost report + blueprint)} *)
 
 (** Compact JSON cost-report stub from a compile outcome.
