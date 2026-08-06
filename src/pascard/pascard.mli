@@ -711,6 +711,22 @@ val eval_residual_project_three_axes :
   Cabol_kernel.Sc_fixture.t ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
+(** W11 / NR-SC-DATA-CEK (product rung): surface C01 that evaluates via the
+    **residual three-axis** path on ScriptContext [Data]
+    ([redeemer == 0 ∧ deadline_lower_bound < deadline ∧ lovelace_need ≤ have])
+    rather than the flat [Host_eval] scalar inject. Compiles the same residual
+    as {!eval_residual_project_three_axes} and evaluates it against the
+    fixture's SC [Data] blob via
+    {!Eval_reference.evaluate_validator_with_data}. The four-way accept /
+    reject-redeemer / reject-deadline / reject-lovelace anti-theater bar holds.
+
+    This is the **residual product path** (C01 requirements lowered directly
+    to residual CEK primops on SC Data); the full lower-from-surface
+    multi-require lowering is still partial. *)
+val eval_c01_residual_sc_data :
+  Cabol_kernel.Sc_fixture.t ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
 (** W10 / NR-CONSTR-CEK: residual that takes a bare product [Data] argument
     shaped [Constr 0 [ B beneficiary; I deadline ]] (e.g.
     [Sc_fixture.data_vesting_datum]) and projects field 1 (the deadline
@@ -738,20 +754,43 @@ val eval_residual_project_constr_field :
   Cabol_uplc.Uplc_ast.data ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
-(** {1 PASC-5 artifact stubs (cost report + blueprint)} *)
+(** {1 PASC-5 artifacts (cost report + blueprint)} *)
 
-(** Compact JSON cost-report stub from a compile outcome.
+(** Ledger-era execution units via [pluc --costs-stdout].
+
+    Writes the program UPLC text to a temp file and runs
+    [pluc --costs-stdout --arg '(con unit ())'] on it. Returns
+    [Some (cpu, mem)] when pluc parses a [({cpu: N | mem: M})] cost line, or
+    [None] when pluc is absent / the program fails to evaluate. Callers use
+    [None] to fall back to the honest non-ledger text-size unit. *)
+val pluc_costs : string -> (int * int) option
+
+(** Compact JSON cost report from a compile outcome.
 
     Reports UPLC / source-map **character lengths** and build fingerprint.
-    Not ledger-era CPU/memory units. Always returns a JSON object; [ok]
-    is [false] when [artifacts = None]. *)
+    When [pluc] is on PATH, also appends ledger-era execution units as
+    [{"cpu":N,"mem":M,"unit":"pluc-exunits"}] (measured by
+    [pluc --costs-stdout]); when pluc is absent or the program fails to
+    evaluate, the report stays honest with
+    [{"unit":"text-chars-not-ledger"}] and the character counts (no fake
+    budget). Always returns a JSON object; [ok] is [false] when
+    [artifacts = None]. *)
 val cost_report_json : Cabol_backend.Compile.compile_outcome -> string
 
-(** CIP-57-shaped blueprint **stub** JSON for a successful compile.
+(** CIP-57-shaped blueprint JSON for a successful compile.
 
     Monorepo [Cabol_common.Cip57] targets CABOL surface AST (identification /
     LINKAGE); PasCard emits a native minimal stub instead. [None] when
-    compile produced no artifacts. [compiledCode] is empty until double-CBOR
-    hex is wired. *)
+    compile produced no artifacts. [compiledCode] is the real double-CBOR
+    hex via [pluc] flat-encode when pluc is present; [pascardStub] is
+    [false] then. Without pluc, [compiledCode] is empty and
+    [pascardStub] is [true]. The {Js {blueprint_json}} name below aliases
+    this function for callers that want the non-stub spelling once pluc is
+    wired. *)
 val blueprint_stub_json :
+  title:string -> Cabol_backend.Compile.compile_outcome -> string option
+
+(** Alias for [blueprint_stub_json]. Same implementation; the stub flag
+    ([pascardStub]) is [false] when [pluc] produces a real [compiledCode]. *)
+val blueprint_json :
   title:string -> Cabol_backend.Compile.compile_outcome -> string option

@@ -3634,8 +3634,12 @@ let test_cost_report_and_blueprint_stub _ =
   assert_bool "cost report has ok:true" (contains_substr report "\"ok\":true");
   assert_bool "cost report has uplc_chars"
     (contains_substr report "\"uplc_chars\":");
-  assert_bool "cost report unit is text-chars"
-    (contains_substr report "text-chars-not-ledger");
+  (if pluc_on_path () then
+     assert_bool "cost report unit is pluc-exunits (pluc on PATH)"
+       (contains_substr report "\"unit\":\"pluc-exunits\"")
+   else
+     assert_bool "cost report unit is text-chars (no pluc)"
+       (contains_substr report "text-chars-not-ledger"));
   assert_bool "cost report language_id pascard"
     (contains_substr report "\"language_id\":\"pascard\"");
   (match out.artifacts with
@@ -3660,22 +3664,94 @@ let test_cost_report_and_blueprint_stub _ =
   assert_equal ~msg:"blueprint None on fail" None
     (Pascard.blueprint_stub_json ~title:"x" bad)
 
-(** PASC-5 honesty (W10): the cost-report stub must **not** claim ledger-era
-    CPU/memory units. It reports UPLC / source-map character lengths only, so
-    it must carry the explicit [unit:"text-chars-not-ledger"] marker and must
-    not advertise a budget/cpu/mem field. [pluc] can emit ledger costs
-    ([--costs-stdout]) but wiring them is deferred — until then the report is
-    honest about being non-ledger. *)
+(** PASC-5 honesty (W11): the cost report's [unit] field must reflect what
+    actually backed the numbers. When [pluc] is on PATH, [cost_report_json]
+    runs [pluc --costs-stdout] and reports ledger-era
+    [{"cpu":N,"mem":M,"unit":"pluc-exunits"}] (cpu/mem strictly positive for a
+    program that reduces). When pluc is absent, the report stays honest with
+    [{"unit":"text-chars-not-ledger"}] and never advertises a fake budget — so
+    it must not carry a ["unit":"pluc-exunits"] lie without pluc. *)
 let test_cost_report_non_ledger_honesty _ =
   let out = Pascard.compile_program (Pascard.always_accept_ast ()) in
   assert_artifacts_ok ~label:"cost honesty compile" out;
   let report = Pascard.cost_report_json out in
-  assert_bool "cost report flags text-chars-not-ledger"
-    (contains_substr report "\"unit\":\"text-chars-not-ledger\"");
-  assert_bool "cost report must not claim cpu_mem_units"
-    (not (contains_substr report "cpu_mem_units"));
-  assert_bool "cost report must not claim budget"
-    (not (contains_substr report "\"budget\""))
+  if pluc_on_path () then (
+    assert_bool "cost report (pluc) unit pluc-exunits"
+      (contains_substr report "\"unit\":\"pluc-exunits\"");
+    assert_bool "cost report (pluc) must not claim text-chars fallback"
+      (not (contains_substr report "\"unit\":\"text-chars-not-ledger\""));
+    (* cpu/mem must be present and strictly positive for a reducing program. *)
+    assert_bool "cost report (pluc) has cpu"
+      (contains_substr report "\"cpu\":");
+    assert_bool "cost report (pluc) has mem"
+      (contains_substr report "\"mem\":"))
+  else (
+    assert_bool "cost report (no pluc) flags text-chars-not-ledger"
+      (contains_substr report "\"unit\":\"text-chars-not-ledger\"");
+    assert_bool
+      "cost report (no pluc) must not claim pluc-exunits without pluc"
+      (not (contains_substr report "\"unit\":\"pluc-exunits\""));
+    assert_bool "cost report (no pluc) must not claim budget"
+      (not (contains_substr report "\"budget\"")))
+
+(** PASC-5 W11: ledger-era cost via [pluc --costs-stdout]. When pluc is on
+    PATH, [cost_report_json] of a simple residual (require-eq 1 1; accept)
+    carries ["unit":"pluc-exunits"] with strictly-positive [cpu] and [mem]
+    numbers (the program reduces under a [con unit ()] arg, so pluc emits a
+    real cost line). When pluc is missing, the report is honest text-chars. *)
+let test_cost_report_pluc_ledger_costs _ =
+  let out =
+    Pascard.compile_source
+      "program CostStub\nparams ctx\nrequire-eq 1 1\naccept\n"
+  in
+  assert_artifacts_ok ~label:"pluc cost stub compile" out;
+  let report = Pascard.cost_report_json out in
+  if not (pluc_on_path ()) then
+    skip_if true "pluc not on PATH — text-chars honesty covered elsewhere"
+  else begin
+    assert_bool "pluc cost report unit pluc-exunits"
+      (contains_substr report "\"unit\":\"pluc-exunits\"");
+    (* Extract the cpu number and assert it is strictly positive. *)
+    let int_after_key ~key s =
+      let rec find i =
+        if i + String.length key > String.length s then None
+        else if String.sub s i (String.length key) = key then
+          match s.[i + String.length key] with
+          | ':' -> Some (i + String.length key + 1)
+          | _ -> find (i + 1)
+        else find (i + 1)
+      in
+      match find 0 with
+      | None -> None
+      | Some start ->
+          let rec skip j =
+            if j >= String.length s then None
+            else
+              match s.[j] with
+              | ' ' | '\t' -> skip (j + 1)
+              | _ -> (
+                let k = ref j in
+                while
+                  !k < String.length s
+                  && (let c = s.[!k] in c >= '0' && c <= '9')
+                do
+                  incr k
+                done;
+                if !k > j then
+                  Some (int_of_string (String.sub s j (!k - j)))
+                else None)
+          in
+          skip start
+    in
+    let cpu = int_after_key ~key:"\"cpu\"" report in
+    let mem = int_after_key ~key:"\"mem\"" report in
+    (match cpu with
+     | Some n -> assert_bool "pluc cpu > 0" (n > 0)
+     | None -> assert_failure "pluc cost report missing cpu number");
+    (match mem with
+     | Some n -> assert_bool "pluc mem > 0" (n > 0)
+     | None -> assert_failure "pluc cost report missing mem number")
+  end
 
 (** PASC-0: [//] line comments (Menhir + RD) ignored like [#]. *)
 let test_slash_slash_line_comments _ =
@@ -3728,8 +3804,12 @@ let test_cli_compile_cost_report _ =
     (contains_substr text "\"ok\":true");
   assert_bool "CLI cost stdout has uplc_chars"
     (contains_substr text "\"uplc_chars\":");
-  assert_bool "CLI cost unit text-chars"
-    (contains_substr text "text-chars-not-ledger")
+  if pluc_on_path () then
+    assert_bool "CLI cost unit pluc-exunits (pluc on PATH)"
+      (contains_substr text "\"unit\":\"pluc-exunits\"")
+  else
+    assert_bool "CLI cost unit text-chars (no pluc)"
+      (contains_substr text "text-chars-not-ledger")
 
 (** PASC-1 W5: nested Constr path inject (Data_project walk) + BE-009. *)
 let test_nested_constr_path_inject_eval _ =
@@ -4088,6 +4168,67 @@ let test_residual_project_three_axes_reject_lovelace _ =
        (Eval_reference.string_of_outcome ev))
     (Eval_reference.is_failure ev)
 
+(** W11 / NR-SC-DATA-CEK (product rung): the surface entry
+    [eval_c01_residual_sc_data] compiles the residual three-axis
+    ([redeemer == 0 ∧ 500 < deadline ∧ 5 ≤ have]) and evaluates it via
+    [evaluate_validator_with_data] on ScriptContext [Data] — the residual CEK
+    product path, not the flat [Host_eval] inject. The four-way anti-theater
+    bar (accept / reject redeemer / reject deadline / reject lovelace) must
+    hold through the surface name too. This is residual product path only;
+    full lower-from-surface multi-require is still partial. *)
+let test_c01_residual_sc_data_accept _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let out, ev = Pascard.eval_c01_residual_sc_data fx in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("c01_residual_sc_data accept compile: " ^ diags)
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf
+       "c01_residual_sc_data accept (0, 1000, have 10) → unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+let test_c01_residual_sc_data_reject_redeemer _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture () in
+  let out, ev = Pascard.eval_c01_residual_sc_data fx in
+  (match out.artifacts with
+  | None -> assert_failure "c01_residual_sc_data reject redeemer compile"
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf
+       "c01_residual_sc_data reject redeemer (9, …) → Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+let test_c01_residual_sc_data_reject_deadline _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_reject_deadline_fixture () in
+  let out, ev = Pascard.eval_c01_residual_sc_data fx in
+  (match out.artifacts with
+  | None -> assert_failure "c01_residual_sc_data reject deadline compile"
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf
+       "c01_residual_sc_data reject deadline (0, 400, …) → Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+let test_c01_residual_sc_data_reject_lovelace _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_reject_lovelace_fixture () in
+  let out, ev = Pascard.eval_c01_residual_sc_data fx in
+  (match out.artifacts with
+  | None -> assert_failure "c01_residual_sc_data reject lovelace compile"
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf
+       "c01_residual_sc_data reject lovelace (0, 1000, have 3) → Failure; \
+        got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
 (** W10 / NR-CONSTR-CEK: the same compiled residual takes a bare product
     [Data] argument shaped [Constr 0 [ B beneficiary; I deadline ]] (built
     via [Sc_fixture.data_vesting_datum]) and projects field 1 (the deadline
@@ -4199,6 +4340,35 @@ let test_blueprint_real_compiled_code_hex _ =
       else
         assert_bool "pascardStub:true when pluc absent (honest stub)"
           (has_stub 0)
+
+(** PASC-5 W11: [blueprint_json] is an alias for [blueprint_stub_json] — same
+    implementation, same output. The [pascardStub] flag is [false] iff pluc
+    produces a real [compiledCode]; the alias must agree with the stub-named
+    entry on both the JSON body and the stub flag. *)
+let test_blueprint_json_alias _ =
+  let out = Pascard.compile_program (Pascard.always_accept_ast ()) in
+  assert_artifacts_ok ~label:"blueprint alias compile" out;
+  let via_stub =
+    match Pascard.blueprint_stub_json ~title:"Alias" out with
+    | Some s -> s
+    | None -> assert_failure "blueprint_stub_json expected Some"
+  in
+  let via_alias =
+    match Pascard.blueprint_json ~title:"Alias" out with
+    | Some s -> s
+    | None -> assert_failure "blueprint_json expected Some"
+  in
+  assert_equal ~printer:(fun s -> s) via_stub via_alias;
+  assert_bool "blueprint alias has preamble"
+    (contains_substr via_alias "\"preamble\"");
+  assert_bool "blueprint alias has pascardStub flag"
+    (contains_substr via_alias "pascardStub");
+  if pluc_on_path () then
+    assert_bool "blueprint alias pascardStub false with pluc"
+      (contains_substr via_alias "\"pascardStub\":false")
+  else
+    assert_bool "blueprint alias pascardStub true without pluc"
+      (contains_substr via_alias "\"pascardStub\":true")
 
 let test_list_walk_sum_residual_accept_reject _ =
   match Pascard.Bound_coll.make ~name:"xs" ~max_len:8 [ 10; 20; 5 ] with
@@ -4540,6 +4710,8 @@ let suite =
          >:: test_cost_report_and_blueprint_stub;
          "PASC-5 W10: cost report non-ledger honesty"
          >:: test_cost_report_non_ledger_honesty;
+         "PASC-5 W11: pluc --costs-stdout ledger cpu/mem"
+         >:: test_cost_report_pluc_ledger_costs;
          "PASC-5 CLI: compile --cost-report stdout"
          >:: test_cli_compile_cost_report;
          "PASC-1 W5: nested Constr path inject + BE-009"
@@ -4704,12 +4876,22 @@ let suite =
          >:: test_residual_project_three_axes_reject_deadline;
          "W9: residual project three-axes reject lovelace (0, 1000, have=3)"
          >:: test_residual_project_three_axes_reject_lovelace;
+         "W11: c01_residual_sc_data accept (0, 1000, have 10)"
+         >:: test_c01_residual_sc_data_accept;
+         "W11: c01_residual_sc_data reject redeemer (9, …)"
+         >:: test_c01_residual_sc_data_reject_redeemer;
+         "W11: c01_residual_sc_data reject deadline (0, 400, …)"
+         >:: test_c01_residual_sc_data_reject_deadline;
+         "W11: c01_residual_sc_data reject lovelace (0, 1000, have 3)"
+         >:: test_c01_residual_sc_data_reject_lovelace;
          "W10: residual project constr-field accept (deadline 1000)"
          >:: test_residual_project_constr_field_accept;
          "W10: residual project constr-field reject (deadline 400)"
          >:: test_residual_project_constr_field_reject;
          "PASC-5: blueprint real double-CBOR compiledCode hex"
          >:: test_blueprint_real_compiled_code_hex;
+         "PASC-5: blueprint_json alias == blueprint_stub_json"
+         >:: test_blueprint_json_alias;
          "PASC-4: residual list-walk sum HeadList"
          >:: test_list_walk_sum_residual_accept_reject;
        ]
