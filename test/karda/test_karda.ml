@@ -452,6 +452,94 @@ let test_library_embedding_reject _ =
            (Eval_reference.string_of_outcome ev))
         (Eval_reference.is_failure ev))
 
+(** {1 M4 — group-pooled obligation embedding spike (KARD-2)} *)
+
+(** Host-fold: pool rows by group key, aggregate each pool's full
+    multi-asset [Value.t] via [sum_values], then ask whether ANY single
+    pool covers [required].
+
+    This is a distinct KARD-2 library composition from the filter/map/
+    sum_lovelace spike above: it folds value *within* each group_key pool
+    and decides on a multi-asset obligation. Only the resulting scalar
+    [bool] is compiled via [compile_decision]; no bulk UPLC fold is
+    emitted. See [KARD-2-LIBRARY-EXIT.md]. *)
+let any_pool_covers ~required (tbl : AC.t) : bool =
+  let pools = AC.group_by (fun r -> r.key) tbl in
+  List.exists
+    (fun (_, rows) ->
+      let bag = AC.sum_values rows in
+      AC.obligation_covered ~bag ~required)
+    pools
+
+(** Group-pooled obligation accept: pool "A" aggregates to 2 ADA + 5 tokens
+    (covers the 2 ADA + 3 token obligation); pool "B" stays short. Any-pool
+    cover → scalar accept residual, evaluated to unit under BE-009. *)
+let test_library_group_pool_accept _ =
+  let required = AC.fixture_obligation () in
+  let tbl =
+    AC.empty
+    |> fun t ->
+      AC.add t (AC.row_of_value ~key:"A" ~lovelace:1_000_000
+                  ~assets:[ ("deadbeef", "MyToken", 2) ] ())
+    |> fun t ->
+      AC.add t (AC.row_of_value ~key:"B" ~lovelace:1_000_000
+                  ~assets:[ ("deadbeef", "MyToken", 1) ] ())
+    |> fun t ->
+      AC.add t (AC.row_of_value ~key:"A" ~lovelace:1_000_000
+                  ~assets:[ ("deadbeef", "MyToken", 3) ] ())
+  in
+  let accept = any_pool_covers ~required tbl in
+  assert_bool "group pool A covers required obligation" accept;
+  let out =
+    AC.compile_decision ~name:"Karda-lib-pool-ok" ~accept
+      ~reject_message:"no pool covers obligation" ()
+  in
+  assert_artifacts ~label:"lib pool ok" out;
+  assert_bool "lib pool ok: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (* BE-009 observational on group-pooled accept *)
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "lib pool ok unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
+
+(** Group-pooled obligation reject: every pool is individually short (1 ADA +
+    1 token each vs. the 2 ADA + 3 token obligation), so no pool covers →
+    scalar reject residual, evaluated to Failure under BE-009. *)
+let test_library_group_pool_reject _ =
+  let required = AC.fixture_obligation () in
+  let tbl =
+    AC.empty
+    |> fun t ->
+      AC.add t (AC.row_of_value ~key:"A" ~lovelace:1_000_000
+                  ~assets:[ ("deadbeef", "MyToken", 1) ] ())
+    |> fun t ->
+      AC.add t (AC.row_of_value ~key:"B" ~lovelace:1_000_000
+                  ~assets:[ ("deadbeef", "MyToken", 1) ] ())
+  in
+  let accept = any_pool_covers ~required tbl in
+  assert_bool "no pool covers required obligation" (not accept);
+  let out =
+    AC.compile_decision ~name:"Karda-lib-pool-miss" ~accept
+      ~reject_message:"no pool covers obligation" ()
+  in
+  assert_artifacts ~label:"lib pool miss" out;
+  assert_bool "lib pool miss: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (* BE-009 observational on group-pooled reject *)
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "lib pool miss Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
 let suite =
   "karda"
   >::: [
@@ -483,6 +571,10 @@ let suite =
            >:: test_library_embedding_accept;
          "library embedding scalar residual reject"
            >:: test_library_embedding_reject;
+         "library group-pooled obligation accept"
+           >:: test_library_group_pool_accept;
+         "library group-pooled obligation reject"
+           >:: test_library_group_pool_reject;
        ]
 
 let () = run_test_tt_main suite
