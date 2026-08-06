@@ -1257,6 +1257,130 @@ let compile_residual_join_obligation ?config ~(name : string)
   in
   Compile.compile_from_cps config input
 
+(** {1 W9 — residual NAF stand-in (sum-threshold AND forbidden-bag null check)}
+
+    W6/W7 residual paths each test ONE property on-chain. A real Datalog
+    negation-as-failure rule like [ok :- payment(X), X >= 10, not
+    forbidden(_).] would require a full rule/variable surface (see
+    AUDIT-PREVIEW §5 open items: no rule syntax [:-], no variables, no
+    multi-stratum scheduler, no on-chain relational engine). Rather than
+    ship a partial Datalog surface, this slice stands the rule's TWO
+    decision operands in as residual checks and decides BOTH on-chain:
+
+      1. **Allow bag sum ≥ threshold** — a W6-style fold ([PLte threshold
+         sum]) over the projected allow column, exactly as
+         [compile_residual_sum_threshold].
+      2. **Forbidden bag is empty** — a second [List Data] build of the
+         projected forbid column followed by a [PNullList] null check:
+         accept iff the list is empty (closed-world "not forbidden"
+         membership test, residualised as a list null test).
+
+    The accept/reject outcome is decided by the CONJUNCTION of the two
+    residual checks. Neither operand is host-side: the host only projects
+    the two columns ([amounts_of_column]); it computes no boolean, decides
+    no membership. Anti-theater: the allow fold builtins AND the forbid
+    build + [PNullList] appear on both accept and reject paths (the
+    decision is the runtime outcome of the two residual checks).
+
+    The forbid null check reuses [PNullList] ([nullList] → [Bool] true
+    iff the list is empty), verified with [Eval_reference]. This is a
+    SECOND LIST WALK of a different bag than W7's two-sum comparison: it
+    proves a list is empty rather than comparing two sums.
+
+    Each list is capped at [max_residual_sum_n] (unrolled walk/build);
+    longer lists raise [Invalid_argument] rather than silently truncating
+    or falling back to a host decision. *)
+
+(** Build a tagged [List Data] of the forbid amounts then run [PNullList]
+    on it: accept iff empty, else [error]. Uses the name-tagged builder
+    [residual_build_list_tagged] so a forbid build never collides with
+    the allow walk's ["a"]-tagged names. Empty list builds [nil] then
+    null-checks it (the build + [nullList] still appear in UPLC). *)
+let residual_forbid_null_check (sp : Cps_builder.span) ~(reject_message : string)
+    (forbids : int list) : Cps_ast.term =
+  match forbids with
+  | [] ->
+    Cps_builder.letcont sp "k_fn" [ "fb0" ]
+      (Cps_builder.letcont sp "k_null" [ "ok_forbid" ]
+         (Cps_builder.if_ sp (Cps_builder.var sp "ok_forbid")
+            (Cps_builder.halt sp (Cps_builder.unit sp))
+            (Cps_builder.error sp reject_message))
+         (Cps_builder.prim sp Cps_ast.PNullList
+            [ Cps_builder.var sp "fb0" ] "k_null"))
+      (Cps_builder.prim sp Cps_ast.PMkNilData [ Cps_builder.unit sp ] "k_fn")
+  | _ ->
+    residual_build_list_tagged sp "f" forbids 0 (fun forbid_var ->
+        Cps_builder.letcont sp "k_null" [ "ok_forbid" ]
+          (Cps_builder.if_ sp (Cps_builder.var sp "ok_forbid")
+             (Cps_builder.halt sp (Cps_builder.unit sp))
+             (Cps_builder.error sp reject_message))
+          (Cps_builder.prim sp Cps_ast.PNullList
+             [ Cps_builder.var sp forbid_var ] "k_null"))
+
+(** Residual NAF stand-in under BE-009.
+
+    Accepts iff [sum_allow >= threshold] AND [forbid bag is empty], where
+    BOTH the allow-sum and the forbid-emptiness are decided ON-CHAIN: the
+    allow column is folded via the tagged W6-style walker
+    ([residual_fold_one] tag ["a"]) + [PLte threshold sum], and on the
+    sum-pass branch the forbid column is built as a [List Data] and tested
+    with [PNullList]. The host only projects the two columns; it computes
+    no boolean and supplies no membership verdict.
+
+    Each list is capped at [max_residual_sum_n] (unrolled walk/build);
+    longer lists raise [Invalid_argument] rather than silently truncating
+    or falling back to a host decision. *)
+let compile_residual_naf_stand_in ?config ~(name : string) (base : fact_base)
+    ~(allow_pred : pred) ~(allow_col : int) ~(threshold : int)
+    ~(forbid_pred : pred) ~(forbid_col : int) () : Compile.compile_outcome =
+  let allows = amounts_of_column base allow_pred ~col:allow_col in
+  let forbids = amounts_of_column base forbid_pred ~col:forbid_col in
+  let check_len label p c n =
+    if n > max_residual_sum_n then
+      invalid_arg
+        (Printf.sprintf
+           "CardaLog.RelCore.compile_residual_naf_stand_in: %s list N=%d \
+            exceeds residual bound %d (pred %s col %d)"
+           label n max_residual_sum_n p c)
+  in
+  check_len "allow" allow_pred allow_col (List.length allows);
+  check_len "forbid" forbid_pred forbid_col (List.length forbids);
+  let sp = span_for name in
+  let reject_sum =
+    Printf.sprintf "residual NAF sum %s/%d < %d" allow_pred allow_col threshold
+  in
+  let reject_forbid =
+    Printf.sprintf "residual NAF forbid-bag non-empty %s/%d" forbid_pred forbid_col
+  in
+  (* Fold the allow bag on-chain into [sum_a]; on the [PLte threshold sum]
+     pass-branch, build + null-check the forbid bag (conjunction); on the
+     fail-branch, reject. [residual_fold_one] handles the empty-allow case
+     (sum 0) uniformly. *)
+  let body =
+    residual_fold_one sp "a" allows (fun sum_a ->
+        let k_lte = "k_lte_naf" in
+        Cps_builder.letcont sp k_lte [ "ok_sum" ]
+          (Cps_builder.if_ sp (Cps_builder.var sp "ok_sum")
+             (residual_forbid_null_check sp ~reject_message:reject_forbid forbids)
+             (Cps_builder.error sp reject_sum))
+          (Cps_builder.prim sp Cps_ast.PLte
+             [ Cps_builder.int sp threshold; Cps_builder.var sp sum_a ] k_lte))
+  in
+  let program = Cps_builder.program ~name ~params:[ "ctx" ] ~body () in
+  let config = Option.value config ~default:(cardalog_config ()) in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "cardalog";
+      language_version = "0.0.0";
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
 (** {1 CLOG-4 seed — stratified NOT over finite extensional facts}
 
     Host rule with a positive enumerating goal and a negative literal

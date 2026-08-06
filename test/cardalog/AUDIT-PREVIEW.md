@@ -192,6 +192,97 @@ label string carries no trust by itself (adversarial cases covered:
 stale base, wrong args, wrong predicate, tampered missing→success,
 garbage).
 
+### 3.4 Residual NAF stand-in (W9) — sum-threshold AND forbidden-bag null check
+
+W6/W7/W8 each residualise ONE decision operand on-chain (a sum vs a host
+threshold, or two sums vs each other). A real Datalog
+negation-as-failure rule like
+
+    ok :- payment(X), X >= 10, not forbidden(_).
+
+would need a full rule/variable surface (rule syntax `:-`, variables,
+multi-stratum scheduler, on-chain relational engine — all listed as
+open in §5). Rather than ship a partial Datalog surface, W9 stands the
+rule's TWO decision operands in as residual checks and decides BOTH
+on-chain, by CONJUNCTION:
+
+1. **Allow bag sum ≥ threshold** — a W6-style tagged fold (`PLte
+   threshold sum`) over the projected allow column
+   (`compile_residual_naf_stand_in` in `src/cardalog/relcore.ml`,
+   reusing `residual_fold_one` tag `a`).
+2. **Forbidden bag is empty** — a SECOND `List Data` build (tag `f`) of
+   the projected forbid column followed by a `PNullList` null check:
+   accept iff the list is empty. `nullList` returns `Bool true` iff the
+   list is empty (closed-world "not forbidden" membership test,
+   residualised as a list null test).
+
+The host only projects the two columns (`amounts_of_column`); it
+computes no boolean and supplies no membership verdict. Anti-theater:
+the allow fold builtins AND the forbid build + `nullList` appear on both
+accept and reject paths — the decision is the runtime outcome of the two
+residual checks. Verified with `Eval_reference`:
+
+- allow sum 200 ≥ 150 AND forbid bag empty → unit
+  (`test_residual_naf_stand_in_accept`);
+- allow sum 200 < 250 (forbid empty) → `Failure` + error term, the allow
+  fold builtins still on the reject path
+  (`test_residual_naf_stand_in_reject_sum`);
+- allow sum passes BUT forbid bag non-empty → `Failure`, driven by the
+  on-chain `nullList` → false (`test_residual_naf_stand_in_reject_forbid`);
+- SAME allow bag + threshold, one forbid bag empty (accept) and one
+  non-empty (reject) → different outcomes, driven by the forbid list
+  contents (`test_residual_naf_stand_in_two_forbid`, anti-theater);
+- empty allow bag sums to 0 on-chain; threshold 0 + empty forbid → unit
+  (`test_residual_naf_stand_in_empty_allow`);
+- N > `max_residual_sum_n` on EITHER list raises `Invalid_argument`, not
+  silent truncation (`test_residual_naf_stand_in_bound`).
+
+The forbid null check is a SECOND LIST WALK of a different bag than W7's
+two-sum comparison: it proves a list is empty rather than comparing two
+sums. It reuses the W7 tagged builder (`residual_build_list_tagged`)
+with tag `f` so three builds in one program never collide.
+
+The W9 surface entry point is a `FORBID <name>.` directive
+(`src/cardalog/surface.ml`):
+
+- `Surface.parse` recognises `FORBID` (a located, loud parse error on a
+  non-identifier).
+- `Surface.resolve_naf` builds a `policy_naf` (requires `THRESHOLD`,
+  allow predicate, `FORBID`; allow column from `COLUMN` default 0, forbid
+  column always 0). `Surface.compile_naf` hands it to
+  `compile_residual_naf_stand_in`.
+- `Surface.compile` AUTO-ROUTES: a `FORBID` present → NAF stand-in
+  (`resolve_naf` → `compile_naf`); no `FORBID` → W8 plain sum-threshold
+  (`resolve` → `compile_policy`). The W8 path stays frozen.
+
+WO surface NAF example:
+
+    FACT payment(10).
+    FACT payment(20).
+    THRESHOLD 25.
+    FORBID forbidden.
+
+Sums to 30 ≥ 25 AND forbid bag empty → accept, decided by the on-chain
+fold + null check (N=2 ≤ `max_residual_sum_n`). Verified end-to-end via
+`Surface.compile` → `Eval_reference`:
+- accept (sum ≥ threshold, empty forbid) → unit
+  (`test_surface_naf_accept`);
+- a non-empty forbid bag (`FACT forbidden(7).`) → `Failure` even though
+  the allow sum passes (`test_surface_naf_reject_forbid`);
+- same allow facts + threshold, one empty forbid (accept) and one
+  non-empty (reject) → different outcomes
+  (`test_surface_naf_two_forbid`, anti-theater);
+- parse/resolve/defaults covered (`test_surface_naf_parse_forbid`,
+  `test_surface_naf_parse_forbid_error`, `test_surface_naf_resolve_*`).
+
+**Open gap (honest):** this is a stand-in, NOT a Datalog surface. There
+is no rule syntax (`:-`), no variables, no `X >= 10` comparison, no
+multi-stratum scheduler, and no on-chain relational engine. The
+allow-side comparison is still a sum-vs-host-threshold fold (W6 shape),
+and the forbid side is a list-emptiness test, not a general negated
+goal. A full CardaLog Datalog surface (rules, recursion, NAF as
+first-class syntax) remains future work; see §5.
+
 ## 4. Planner string (CLOG-6)
 
 `explain_plan` emits a deterministic multi-line plan: header
@@ -214,20 +305,29 @@ markers. Not a cost model — tooling/LSP seed surface.
   via `assert_bag_fact` (not default).
 - **Determinism.** `explain_plan` / `explain_goal` produce stable strings.
 - **Out-modes / multi / nondet.** Deferred; only `In` + Det/SemiDet seed.
-- **Residual fold bound (W6/W7).** `compile_residual_sum_threshold` (W6),
-  `compile_residual_conservation`, and `compile_residual_join_obligation`
-  (W7) unroll each list-walk for N ≤ `max_residual_sum_n` (W6) /
-  `max_residual_join_n` (W7, shared = 8). There is **no recursive on-chain
-  fold**, **no `PERFORM VARYING`-style UPLC loop**, and **no multi-stratum
-  UPLC engine**. Longer amount lists raise `Invalid_argument` rather than
-  silently truncating or falling back to a host decision. A real on-chain
+- **Residual fold bound (W6/W7/W9).** `compile_residual_sum_threshold`
+  (W6), `compile_residual_conservation`, and
+  `compile_residual_join_obligation` (W7), and
+  `compile_residual_naf_stand_in` (W9) unroll each list-walk/build for
+  N ≤ `max_residual_sum_n` (W6) / `max_residual_join_n` (W7, shared =
+  8). W9 applies the same bound to BOTH the allow fold AND the forbid
+  build. There is **no recursive on-chain fold**, **no `PERFORM
+  VARYING`-style UPLC loop**, and **no multi-stratum UPLC engine**.
+  Longer amount lists raise `Invalid_argument` rather than silently
+  truncating or falling back to a host decision. A real on-chain
   relational/aggregation engine remains future work.
-- **Surface grammar scope (W8).** `Surface` (`src/cardalog/surface.ml`) is a
-  deliberately tiny line-oriented **facts-only** reader: `FACT`/`THRESHOLD`/
-  `PREDICATE`/`COLUMN`, no rule syntax (`:-`), no variables, no recursion,
-  no aggregates-as-syntax. It reaches exactly the W6 bounded scalar sum
-  residual. A full CardaLog Datalog surface (rules, multi-stratum
-  scheduler, on-chain relational engine) is out of scope.
+- **Surface grammar scope (W8/W9).** `Surface`
+  (`src/cardalog/surface.ml`) is a deliberately tiny line-oriented
+  **facts-only** reader: `FACT`/`THRESHOLD`/`PREDICATE`/`COLUMN`
+  (W8) plus `FORBID` (W9), no rule syntax (`:-`), no variables, no
+  recursion, no aggregates-as-syntax. W8 reaches exactly the W6
+  bounded scalar sum residual; W9 adds a `FORBID` directive that
+  auto-routes to the NAF stand-in (§3.4) — a conjunction of an
+  allow-sum fold and a forbid-bag `PNullList` null check. This is a
+  stand-in for a Datalog NAF rule, NOT a Datalog surface (no `X >= 10`
+  comparison, no negated goal as syntax). A full CardaLog Datalog
+  surface (rules, multi-stratum scheduler, on-chain relational engine)
+  is out of scope.
 
 ## 6. Shipped test-name anchors (CLOG-7)
 
@@ -294,5 +394,20 @@ the `suite` list). Grep these verbatim:
   - `"W8 surface residual COLUMN directive on-chain fold"`
   - `"W8 surface residual SET dedup reaches fold"`
   - `"W8 surface compile parse error raises Invalid_argument"`
+- **W9 — residual NAF stand-in (sum-threshold AND forbid-bag null check):**
+  - `"W9 residual NAF stand-in (accept) sum≥thr + empty forbid"`
+  - `"W9 residual NAF stand-in reject (allow sum < threshold)"`
+  - `"W9 residual NAF stand-in reject (forbid bag non-empty)"`
+  - `"W9 residual NAF stand-in two forbid bags (anti-theater)"`
+  - `"W9 residual NAF stand-in empty allow (0 ≥ 0 + empty forbid)"`
+  - `"W9 residual NAF stand-in bound (N > max rejects)"`
+- **W9 — surface residual NAF stand-in (FORBID directive):**
+  - `"W9 surface NAF parse FORBID"`
+  - `"W9 surface NAF parse FORBID error (non-ident)"`
+  - `"W9 surface NAF resolve missing (THRESHOLD/allow/FORBID)"`
+  - `"W9 surface NAF resolve defaults (allow=first FACT, forbid-col=0)"`
+  - `"W9 surface NAF accept (sum≥thr + empty forbid) via Eval_reference"`
+  - `"W9 surface NAF reject (forbid bag non-empty)"`
+  - `"W9 surface NAF two forbid bags (anti-theater)"`
 - **Witness trust (cross-cutting):**
   - `"CLOG-2 witness recheck hardening (label ≠ trust)"`
