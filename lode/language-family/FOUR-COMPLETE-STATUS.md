@@ -1,19 +1,17 @@
 # Four languages — full completion status (living)
 
-**Updated:** 2026-08-07 (W12 harvest — selective WP `done` with evidence; goal **incomplete**)  
+**Updated:** 2026-08-07 (W13 harvest; goal **incomplete**; Karda bulk **escalated**)  
 **Goal:** [`GOAL-FOUR-LANGUAGES-COMPLETE.md`](./GOAL-FOUR-LANGUAGES-COMPLETE.md)
 
 Legend: `open` | `partial` | `done` | `blocked`  
-**Anti-early-exit:** goal complete only when **every** §3 WP is `done`.  
-**Skeptic-binding:** no seed-only `done`. W12 promotes only WPs with named
-shipped-API evidence against GOAL §3 full bars.
+**Anti-early-exit:** complete only when **every** §3 WP is `done`.  
+**Skeptic-binding:** no seed-only / residual-as-done without GOAL §3 text match.
 
-Evidence: pascard **216** / adabasic **108** / cardalog **95** / karda **101**;
-Class A **8/8**; c01-agreement **pass=5** (+ residual SC suite).
+Evidence: pascard **220** / adabasic **118** / cardalog **100** / karda **111**;
+Class A **8/8**; c01-agreement **pass=5**.
 
-Orchestration: **28** lane PASS (W6–W12 × 4) — `SCRATCH/full-w{6..12}/` +
-implementer `glm-lane-w{6..12}/` + `orchestration-proof.log` +
-`SKEPTIC-REBUTTAL.md`.
+Orchestration: **32** lane PASS (W6–W13 × 4) — implementer `glm-lane-w{6..13}/`,
+`orchestration-proof.log`, `SKEPTIC-REBUTTAL.md`.
 
 ---
 
@@ -21,8 +19,8 @@ implementer `glm-lane-w{6..12}/` + `orchestration-proof.log` +
 
 | ID | Status | Evidence | Blocker |
 |----|--------|----------|---------|
-| S1 SC Data CEK | **partial** | Residual multi-axis C01/C06 + family residual agreement | Product CABOL host-IF body |
-| S2 Constr projection | **partial** | Host + residual VestingDatum field | when-bind surface→CEK |
+| S1 SC Data CEK | **partial** | Residual multi-axis C01/C06 + family residual agreement | Product CABOL host-IF |
+| S2 Constr projection | **partial** | Residual Constr field + Claim amount residual (W13) | surface when-bind lower incomplete |
 | S3 BE-009 list | **done** | list + Data primops | — |
 | S4 KERN-010 | **partial** | v0 classifier | Cross-FE eval-trace |
 | S5 Class A | **done** | 8/8 | |
@@ -31,78 +29,82 @@ implementer `glm-lane-w{6..12}/` + `orchestration-proof.log` +
 
 | WP | Status | Evidence / residual |
 |----|--------|---------------------|
-| PASC-0 | **done** | Menhir primary + pretty + error corpus ≥50 (`test_parse_error_corpus`); freeze corpus ≥79 |
-| PASC-1 | **partial** | Constr residual field; surface when-bind incomplete |
-| PASC-2 | **partial** | Host_eval/functions; multi-path edges residual |
-| PASC-3 | **done** | C01 residual SC Data + **W12 C06 residual SC Data** (`eval_c06_residual_sc_data` accept/reject-redeemer/reject-lovelace via `evaluate_validator_with_data`) |
-| PASC-4 | **partial** | List-walk residual; unbounded fold residual |
-| PASC-5 | **done** | CLI maps/blueprint; pluc double-CBOR hex; **pluc-exunits** cost_report (`test_cost_report_pluc_ledger_costs`) |
-| PASC-6 | **done** | AUDIT-FREEZE freeze-candidate + negative corpus (external third-party sign-off optional/out of package) |
+| PASC-0 | **done** | Menhir + pretty + error corpus |
+| PASC-1 | **partial** | W13 residual Claim-amount field; surface when-bind lower incomplete |
+| PASC-2 | **partial** | W13 multi-branch case; multi-path on projected Data still open |
+| PASC-3 | **done** | C01 + C06 residual SC Data accept/reject |
+| PASC-4 | **partial** | List-walk + cost formula note; unbounded fold residual |
+| PASC-5 | **done** | CLI + pluc blueprint hex + pluc-exunits cost |
+| PASC-6 | **done** | AUDIT-FREEZE + negative corpus |
 
 ## AdaBasic ABAS-0…5
 
 | WP | Status | Why not full done |
 |----|--------|-------------------|
-| ABAS-0…5 | **partial** | Teaching surface + residual paths + CLI + AUDIT-FREEZE; not full BASIC product dossier bar (W12 middle-manager: **no** ABAS WP full bar) |
+| ABAS-0…5 | **partial** | W13: CONST, comparisons, CLI explain/format; **no** full BASIC dossier (no MAP surface, no Tx.Outputs FOR EACH, teaching dialect). Middle-manager: **zero** ABAS WP full bar |
 
 ## CardaLog CLOG-0…7
 
-| WP | Status | Why not full done |
-|----|--------|-------------------|
-| CLOG-0…7 | **partial** | Surface FACT/RULE/FORBID/EXPLAIN + residual bag/conservation/NAF; **no** multi-stratum engine; freeze self-authored without external sign-off (W12: **no** CLOG WP full bar) |
+| WP | Status | Evidence / residual |
+|----|--------|---------------------|
+| CLOG-0 | **done** | Typed facts, non-recursive rules, host interpreter, explain tree + witness |
+| CLOG-1 | **done** | Modes det/semidet checks |
+| CLOG-2 | **done** | RelCore→CPS vault/policy UPLC residual; Eval_reference |
+| CLOG-3 | **done** | Aggregates/bags host + residual folds + quantifiers |
+| CLOG-4 | **partial** | Host NAF + residual NAF stand-in; **no multi-stratum on-chain engine** |
+| CLOG-5 | **done** | Bounded closure/reachability + residual path |
+| CLOG-6 | **partial** | EXPLAIN host planner only (no product CLI/LSP) |
+| CLOG-7 | **partial** | AUDIT-FREEZE self-authored; external checklist empty |
 
 ## Karda KARD-0…6
 
 | WP | Status | Evidence / residual |
 |----|--------|---------------------|
-| KARD-0 | **done** | Host table + **W12** surface formatter round-trip (`row_of_string` / `table_of_string`) |
-| KARD-1 | **partial** | Value/keyed host; mint/payout examples residual |
-| KARD-2 | **partial** | Measured residual list-walk + pluc costs landed (`W12-KARD2-MEASURED.md`) — **not** closed as full DoD while skeptic/NR-BULK requires costed **table** UPLC or **user escalation** on residual-bar acceptance |
-| KARD-3 | **partial** | Group residual; treasury residual paths |
-| KARD-4 | **partial** / **escalate** | Filter+map fusion residual only; **full table fusion UPLC OPEN** |
-| KARD-5 | **partial** | Scans/higher-rank not product-complete |
-| KARD-6 | **partial** | Honesty notes + freeze seeds; external review incomplete |
+| KARD-0 | **done** | Host table + surface formatter |
+| KARD-1 | **done** | W13 keyed Value lookup + mint/payout residual accept/reject |
+| KARD-2 | **partial** | Measured residual + pluc costs; **table UPLC open** — user escalate |
+| KARD-3 | **done** | W13 group treasury residual + pluc cost report |
+| KARD-4 | **partial** / **escalate** | Fusion residual only; full table fusion OPEN |
+| KARD-5 | **partial** | Scans incomplete |
+| KARD-6 | **done** | W13 `test/karda/AUDIT-FREEZE.md` (external review optional) |
 
 ## Cross-language
 
 | Bar | Status |
 |-----|--------|
-| C01 agreement shared SC Data CEK | **partial** — residual multi-field path; product CABOL host-IF |
+| C01 agreement SC Data CEK | **partial** — residual multi-field path; product CABOL host-IF |
 | Class A | **done** 8/8 |
-| Orchestration | W6–W12 glm-lane proof in implementer SCRATCH |
+| Orchestration | W6–W13 glm-lane proof |
 
 ## Goal complete?
 
 | Check | State |
 |-------|-------|
-| All §3 WPs full DoD `done` | **no** (ABAS/CLOG all partial; PasCard 1/2/4; Karda 1/3/4/5/6) |
-| NR-* closed | **partial progress** — SC residual + pluc art advanced; bulk table fusion open |
+| All §3 WPs `done` | **no** |
+| NR-* closed | **no** (bulk escalate open; SC product CABOL open) |
 | Anti-early-exit | **do not complete** |
 
-## Escalation (Karda KARD-2…5 bulk)
+## Escalation (user decision required)
 
-Full recursive ArrayCore map/filter/group **table** UPLC is **not** landed after
-W6–W12 residual campaign (N≤8 unrolled list walks + measured pluc costs).
+**Karda bulk / KARD-2…5 table fusion:** After W6–W13 residual + pluc cost
+campaign, full recursive ArrayCore table UPLC is still not landed (N≤8
+unrolled walks only).
 
-GOAL §3.4: bulk UPLC **or** measured residual with costs; if bulk remains
-impossible after honest cost campaign → **escalate to user**, do not silent
-library exit.
+Please choose:
 
-**Escalation question for user:**
+1. **Accept residual bar** for KARD-2 (measured residual + pluc costs) and
+   leave table fusion out of this goal; **or**
+2. **Continue** multi-session work for recursive table-kernel UPLC; **or**
+3. **Amend goal** to re-narrow Karda (only with your explicit approval).
 
-1. Accept **KARD-2 done** on measured residual emission + pluc cpu/mem
-   (list-walk bulk rungs W6–W12), with KARD-4/5 table fusion deferred; **or**
-2. Require recursive table-kernel UPLC before any KARD-2…5 `done` (multi-session
-   continue); **or**
-3. Explicitly re-narrow Karda (only if you amend the goal — not done silently).
-
-Until user answers, KARD-2…5 stay **partial**.
+Until then KARD-2/4/5 stay **partial**.
 
 ## Still open for goal complete
 
-- All ABAS-0…5 full dossier bars  
-- All CLOG-0…7 full dossier bars  
-- PASC-1/2/4  
-- KARD-1/2/3/4/5/6 (pending escalate decision)  
-- Product CABOL residual SC body  
-- Cross-FE KERN-010 live agreement  
+- ABAS-0…5 (MAP surface, Tx.Outputs FOR EACH, full BASIC product)
+- CLOG-4 multi-stratum engine (or explicit amend)
+- CLOG-6 product tooling CLI
+- CLOG-7 external sign-off (or accept freeze-candidate as bar)
+- PASC-1 surface when-bind lower; PASC-2 multi-path Data; PASC-4 unbounded fold
+- KARD-2/4/5 pending escalate
+- Product CABOL residual SC body
