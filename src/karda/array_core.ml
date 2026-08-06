@@ -453,6 +453,107 @@ let compile_join_sum_residual ?config ~(name : string) ~(amounts : int list)
   in
   Compile.compile_from_cps config input
 
+(** {1 KARD-5 — dense matrix row-sum residual (seed, N/M ≤ 4)}
+
+    A fixed **small dense matrix** of ints (lovelace or plain amounts):
+    host prep computes per-row sums (or one selected row's cells) as a bounded
+    [int list] of length ≤ 4, then feeds the **existing**
+    [bulk_sum_residual_program] residual builder (multi-step [PAdd] + [PLte]
+    threshold under [TIf]). This reuses the bulk-sum residual builder rather
+    than forking a second CPS builder, and is deliberately stronger than
+    [compile_decision] after a host fold.
+
+    This is a **seed**: fixed dimensions, not unbounded; not full higher-rank
+    ArrayCore matrix kernels. N/M ≤ [max_matrix_dim] = 4 enforced by
+    [matrix_row_sums] / [matrix_row_cells]. *)
+
+(** Dense matrix of ints: rows × cols. Fixed dims (N rows, M cols) with
+    N, M ≤ [max_matrix_dim]. *)
+type matrix = int list list
+
+(** Bound for matrix dimensions (rows and cols). *)
+let max_matrix_dim = 4
+
+(** Validate a fixed dense matrix: rectangular, N rows ≤ [max_matrix_dim],
+    M cols ≤ [max_matrix_dim]. Raises [invalid_arg] with a precise message
+    otherwise. Empty matrix ([]) is rejected (no residual to build). *)
+let validate_matrix ~(context : string) (m : matrix) : unit =
+  let n = List.length m in
+  if n = 0 then
+    invalid_arg
+      (Printf.sprintf "Array_core.%s: empty matrix (no rows)" context);
+  if n > max_matrix_dim then
+    invalid_arg
+      (Printf.sprintf "Array_core.%s: %d rows exceed bound %d" context n
+         max_matrix_dim);
+  let cols = List.length (List.hd m) in
+  if cols > max_matrix_dim then
+    invalid_arg
+      (Printf.sprintf "Array_core.%s: %d cols exceed bound %d" context cols
+         max_matrix_dim);
+  List.iteri
+    (fun i row ->
+      let c = List.length row in
+      if c <> cols then
+        invalid_arg
+          (Printf.sprintf
+             "Array_core.%s: row %d has %d cols, expected %d (not rectangular)"
+             context i c cols))
+    m
+
+(** Per-row sums of a dense matrix: each row → sum of its cells.
+    Returns an [int list] of length N (rows). Validates the matrix first
+    (N, M ≤ [max_matrix_dim], rectangular, non-empty). *)
+let matrix_row_sums (m : matrix) : int list =
+  validate_matrix ~context:"matrix_row_sums" m;
+  List.map (List.fold_left ( + ) 0) m
+
+(** Cells of one selected row (0-indexed) of a dense matrix. Validates the
+    matrix first, then bounds-checks the row index. Returns the row's cells
+    as an [int list] of length M. *)
+let matrix_row_cells ~(row : int) (m : matrix) : int list =
+  validate_matrix ~context:"matrix_row_cells" m;
+  let n = List.length m in
+  if row < 0 || row >= n then
+    invalid_arg
+      (Printf.sprintf
+         "Array_core.matrix_row_cells: row index %d out of bounds [0,%d)" row n);
+  List.nth m row
+
+(** Build residual CPS for a matrix row-sum (or row-cells) proof: reuses
+    [bulk_sum_residual_program] over the prepared amount list. The residual
+    program is named [name:matrix] so the compiled artifact is self-describing
+    about the matrix residual path. *)
+let matrix_row_sum_residual_program ~(name : string) ~(amounts : int list)
+    ~(threshold : int) ~(reject_message : string) : Cps_ast.program =
+  bulk_sum_residual_program
+    ~name:(Printf.sprintf "%s:matrix" name)
+    ~amounts ~threshold ~reject_message
+
+(** Compile a matrix row-sum residual threshold proof.
+    [amounts] is the per-row-sum list (e.g. from [matrix_row_sums]) or one
+    row's cells (e.g. from [matrix_row_cells]). Residual CPS is the same
+    multi-step [PAdd] + [PLte] chain as the flat bulk sum — not host-fold +
+    [compile_decision] alone. *)
+let compile_matrix_row_sum_residual ?config ~(name : string) ~(amounts : int list)
+    ~(threshold : int) ~(reject_message : string) () : Compile.compile_outcome =
+  let config = Option.value config ~default:(default_config ()) in
+  let program =
+    matrix_row_sum_residual_program ~name ~amounts ~threshold ~reject_message
+  in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "karda";
+      language_version = "0.0.0";
+      purpose = Some Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
 (** {1 Pretty / surface seed (KARD-0)} *)
 
 (** One-line pretty for a row (key + lovelace). *)
