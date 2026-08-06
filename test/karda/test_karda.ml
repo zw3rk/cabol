@@ -3689,12 +3689,8 @@ let test_w12_pluc_cost_grows_with_n _ =
     unlike the W6 list-walk residual which walks a flat [List Data] of [IData]
     integers. This is the KARD-2 {b table-shaped} measured-residual rung.
 
-    {b Honest CEK note:} the in-tree [Eval_reference] implements the walk
-    builtins but does {e not} implement [constrData] (it falls to
-    [Unsupported]). So the residual is [Unsupported] under [Eval_reference],
-    not unit/Failure — the tests assert [is_unsupported] honestly and never
-    fake a unit outcome. [pluc] (0.2.0) supports [constrData] and measures the
-    residual in real ledger units (the measured bar). *)
+    Substrate W15: [Eval_reference] reduces [constrData], so accept/reject
+    are observational under BE-009. [pluc] measures ledger cpu/mem. *)
 
 (** Build: the residual emits real row-shaped Data — [PConstrData] (tag 0)
     wrapping a one-element [PMkCons]/[PIData] field list, consed with
@@ -3753,24 +3749,20 @@ let test_bulk_table_row_sum_residual_accept_build _ =
       assert_bool
         "table-row ok: uplc_text contains headList (row/field peel)"
         (contains_sub ~sub:"headList" arts.uplc_text));
-  (* Honest CEK: [Eval_reference] has no [constrData], so the residual is
-     [Unsupported] — not unit. We assert [is_unsupported] rather than fake a
-     unit outcome (WO §3: "do not fake"). *)
+  (* W15 substrate: [Eval_reference] reduces [constrData] so the residual
+     runs to unit under BE-009 (accept). *)
   (match out.artifacts with
   | None -> ()
   | Some arts ->
       let ev = Eval_reference.evaluate_validator arts in
       assert_bool
         (Printf.sprintf
-           "table-row ok Unsupported (no constrData in CEK — honest, not \
-            faked); got %s"
+           "table-row ok → unit (constrData CEK); got %s"
            (Eval_reference.string_of_outcome ev))
-        (Eval_reference.is_unsupported ev))
+        (Eval_reference.is_unit_success ev))
 
-(** Reject config ([3] < 6): the residual still builds the row list and walks
-    it, but the fold sum (3) < threshold (6) ⇒ [TError]. Under
-    [Eval_reference] the residual is [Unsupported] (no [constrData]) before it
-    can reach the threshold check — asserted honestly. *)
+(** Reject config ([3] < 6): residual builds row list, walks, fold sum (3) <
+    threshold (6) ⇒ [TError] / Failure under BE-009. *)
 let test_bulk_table_row_sum_residual_reject_build _ =
   let amounts = [ 3 ] in
   let out =
@@ -3788,9 +3780,9 @@ let test_bulk_table_row_sum_residual_reject_build _ =
       let ev = Eval_reference.evaluate_validator arts in
       assert_bool
         (Printf.sprintf
-           "table-row miss Unsupported (no constrData in CEK); got %s"
+           "table-row miss → Failure (sum < thr); got %s"
            (Eval_reference.string_of_outcome ev))
-        (Eval_reference.is_unsupported ev))
+        (Eval_reference.is_failure ev))
 
 (** Empty amounts: [List Data] is the empty list via [PMkNilData]; walk runs
     zero steps (no [PHeadList]); threshold check runs against literal [int 0]
@@ -3873,10 +3865,9 @@ let test_bulk_table_row_sum_bound_enforced _ =
 
 (** The W15 table-row residual is genuinely different from the W6 flat
     list-walk residual: its CPS body contains [PConstrData]/[PUnConstrData]/
-    [PSndPair] (row shape) which the W6 body does not, and the W6 body reduces
-    to unit under [Eval_reference] while the W15 body is [Unsupported]
-    (no [constrData]). Decisive anti-theater: the W15 residual is not a rename
-    of the W6 flat walk. *)
+    [PSndPair] (row shape) which the W6 body does not. Anti-theater: W15 is not
+    a rename of the W6 flat walk. Both reduce to unit under CEK after
+    [constrData] landed in [Eval_reference]. *)
 let test_bulk_table_row_differs_from_flat_list_walk _ =
   let amounts = [ 7 ] in
   let prog_trow =
@@ -3899,8 +3890,6 @@ let test_bulk_table_row_differs_from_flat_list_walk _ =
     (cps_has_primop Cps_ast.PSndPair prog_trow.body);
   assert_bool "flat list-walk has NO PSndPair"
     (not (cps_has_primop Cps_ast.PSndPair prog_flat.body));
-  (* CEK outcomes genuinely differ: flat walk → unit (CEK has the walk
-     builtins), table-row walk → Unsupported (no constrData). *)
   let out_trow =
     AC.compile_bulk_table_row_sum_residual ~name:"Karda-trow-vs-flat" ~amounts
       ~threshold:1 ~reject_message:"trow" ()
@@ -3914,13 +3903,18 @@ let test_bulk_table_row_differs_from_flat_list_walk _ =
       let ev_t = Eval_reference.evaluate_validator a_t in
       let ev_f = Eval_reference.evaluate_validator a_f in
       assert_bool
-        (Printf.sprintf "table-row Unsupported; got %s"
+        (Printf.sprintf "table-row unit; got %s"
            (Eval_reference.string_of_outcome ev_t))
-        (Eval_reference.is_unsupported ev_t);
+        (Eval_reference.is_unit_success ev_t);
       assert_bool
         (Printf.sprintf "flat walk unit (control); got %s"
            (Eval_reference.string_of_outcome ev_f))
-        (Eval_reference.is_unit_success ev_f)
+        (Eval_reference.is_unit_success ev_f);
+      (* UPLC shapes differ (constrData only on table-row). *)
+      assert_bool "table-row UPLC has constrData"
+        (contains_sub ~sub:"constrData" a_t.uplc_text);
+      assert_bool "flat UPLC has no constrData"
+        (not (contains_sub ~sub:"constrData" a_f.uplc_text))
   | _ -> assert_failure "table-row vs flat: expected both artifacts")
 
 (** The KARD-2 table-shaped measured-residual bar: a 2-row [Constr 0 [IData]]
@@ -4165,9 +4159,9 @@ let suite =
          "W12: pluc cost of N=2 table residual (measured bar)"
            >:: test_w12_pluc_cost_residual_n2;
          "W12: measured cost grows with N" >:: test_w12_pluc_cost_grows_with_n;
-         "table-row residual accept build (row shape + honest Unsupported)"
+         "table-row residual accept build (row shape + CEK unit)"
            >:: test_bulk_table_row_sum_residual_accept_build;
-         "table-row residual reject build (honest Unsupported)"
+         "table-row residual reject build (CEK Failure)"
            >:: test_bulk_table_row_sum_residual_reject_build;
          "table-row residual empty (no rows)"
            >:: test_bulk_table_row_sum_residual_empty;

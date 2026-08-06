@@ -79,8 +79,10 @@ let builtin_arity = function
   | Uplc_ast.IData | Uplc_ast.UnIData | Uplc_ast.MkNilData
   | Uplc_ast.UnConstrData | Uplc_ast.FstPair | Uplc_ast.SndPair ->
       1
+  | Uplc_ast.ConstrData -> 2
+      (* Integer tag → List Data → Constr Data (W15 table-row residual) *)
   | _ -> -1
-      (** unknown / unsupported for saturated reduction *)
+      (* unknown / unsupported for saturated reduction *)
 
 let as_integer = function
   | VConst (Uplc_ast.Integer z) -> Some z
@@ -159,6 +161,21 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
   | Uplc_ast.UnIData, [ VConst (Uplc_ast.Data (Uplc_ast.I z)) ] ->
       Ok (VConst (Uplc_ast.Integer z))
   | Uplc_ast.UnIData, _ -> Error (Step_fail "unIData: expected I Data")
+  | Uplc_ast.ConstrData, [ tag_v; fields_v ] -> (
+      match (as_integer tag_v, as_const_list fields_v) with
+      | Some tag, Some (Uplc_ast.TyData, xs) ->
+          let rec to_data acc = function
+            | [] -> Ok (List.rev acc)
+            | Uplc_ast.Data d :: rest -> to_data (d :: acc) rest
+            | _ -> Error (Step_fail "constrData: field list not all Data")
+          in
+          (match to_data [] xs with
+          | Error e -> Error e
+          | Ok fields ->
+              Ok (VConst (Uplc_ast.Data (Uplc_ast.Constr (tag, fields)))))
+      | Some _, Some _ ->
+          Error (Step_fail "constrData: expected list of Data")
+      | _ -> Error (Step_fail "constrData: expected integer tag and list"))
   | Uplc_ast.UnConstrData, [ VConst (Uplc_ast.Data (Uplc_ast.Constr (tag, fields))) ]
     ->
       (* Pair Integer (List Data) as constant Pair *)
