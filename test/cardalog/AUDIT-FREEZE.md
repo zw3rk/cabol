@@ -8,7 +8,7 @@ called out plainly. It is a manifest, not a finished external audit report
 (the preview narrative lives in `AUDIT-PREVIEW.md`).
 
 **Lane:** cardalog · ACL `src/cardalog` `test/cardalog` · `make test-cardalog`
-· **W14 baseline:** 103 cases, all green (W13 was 100; +3 CLOG-4 witness
+· **W14 baseline:** 106 cases, all green (W13 was 100; +3 CLOG-4 witness
 field tests, +3 CLOG-6 CLI tests at W14).
 
 **Freeze version:** `cardalog 0.0.0` (the `language_version` embedded by
@@ -31,11 +31,11 @@ sentence (a shipped test or API); the open items live in §4 and §6.
 | **CLOG-3** | Aggregates and bags (host + residual evidence) | **full** | host `count_atoms`/`sum_int_column` + bag `assert_bag_fact`/`count_bag_atoms`/`distinct_of` + W6/W7 **residual on-chain folds** that decide accept/reject by the runtime fold outcome (`"W6 residual sum-threshold (accept + reject) on-chain fold"`, `"CLOG-3 residual bag-multiplicity vs SET dedup"`); W13 adds the optional host `all_holds`/`any_holds` quantifier + `compile_quantifier`. |
 | **CLOG-4** | Stratified negation + witnesses (host NAF + residual NAF stand-in) | **partial** | host stratified NAF (`rule_safe`/`rule_eligible`, `not_holds`, trivial stratification) + the W9 residual NAF stand-in (`compile_residual_naf_stand_in`) now explicitly named as a **two-stratum stand-in** at W14: stratum 0 = allow-bag sum fold (`addInteger`/`lessThanEqualsInteger`), stratum 1 = forbid-bag `nullList` NAF check. The W14 witness-field tests prove EACH stratum drives the outcome independently. **partial** because there is **no multi-stratum on-chain engine** — a full Datalog NAF surface (`X >= 10`, negation-as-syntax, multi-stratum scheduler) is out of scope (§4). |
 | **CLOG-5** | Bounded recursion / closure (host bound + residual decision) | **full** | `bounded_reachability`/`bounded_closure` BFS over a finite edge relation with an honest `Converged`/`HitBound` status (cycle-no-hang), and `compile_delegation_reach` lowers the bounded decision to a plain residual; a too-tight bound rejects via `"CLOG-5 delegation-reach policy compile + Eval_reference"` (depth-1 too tight). |
-| **CLOG-6** | Planner / EXPLAIN tooling surface | **partial** | `Relcore.explain_plan` emits a deterministic multi-line planner string and `Surface.explain` answers an `EXPLAIN <pred>.` directive host-side (`"CLOG-6 explain_plan planner string"`, `"W11 surface EXPLAIN tree"`); **partial** because this is a programmatic + host-text tooling surface, **not a shipped CLI or LSP** integration — a real planner/LSP driver is future work (§4). |
-| **CLOG-7** | Audit preview + AUDIT-FREEZE manifest | **partial** | this file (`AUDIT-FREEZE.md`) + `AUDIT-PREVIEW.md` are the self-authored freeze manifest and preview; **partial** because **external review is not done** — every box in the §6 external-review checklist is empty, and `pluc` cost/cardinality is deferred. |
+| **CLOG-6** | Planner / EXPLAIN tooling surface | **partial** | `Relcore.explain_plan` emits a deterministic multi-line planner string and `Surface.explain` answers an `EXPLAIN <pred>.` directive host-side (`"CLOG-6 explain_plan planner string"`, `"W11 surface EXPLAIN tree"`); W14 ships a real **`cardalog` CLI** (`public_name`, `cardalog_main.ml`) with `explain`/`compile`/`version` driving those APIs, asserted by `"CLOG-6 cardalog CLI version/explain/compile (API + binary)"`; **partial** because this is a programmatic + CLI tooling surface, **not an LSP** integration — a language-server driver is future work (§4). |
+| **CLOG-7** | Audit preview + AUDIT-FREEZE manifest | **partial** | this file (`AUDIT-FREEZE.md`) + `AUDIT-PREVIEW.md` are the self-authored freeze manifest and preview; W14 declares the freeze a **review candidate** (`external review: candidate ready` below) per the dossier bar (full external sign-off still open). **partial** because **external review is not done** — every box in the §6 external-review checklist is empty, and `pluc` cost/cardinality is deferred. |
 
 Net: CLOG-0/1/2/3/5 meet the full bar; CLOG-4/6/7 are honestly partial
-(multi-stratum engine / CLI-LSP / external sign-off respectively). No W13
+(multi-stratum engine / CLI-not-LSP / external sign-off respectively). No W14
 work claims a programme goal complete.
 
 ## 1. The model in one paragraph
@@ -210,9 +210,35 @@ deterministic multi-line plan over a rule set (`mode=ok` / `mode=err:CLOG-EXXXX`
 - `"W11 surface EXPLAIN residual paths (NAF + rule-head)"`
 - `"W11 surface EXPLAIN missing directive raises Invalid_argument"`
 
+### 3.1 W14 — `cardalog` CLI (CLOG-6 tooling driver)
+
+A real `cardalog` executable (`public_name cardalog`, `cardalog_main.ml`)
+drives the same public APIs the tests use directly. It is a thin dispatch +
+I/O layer over `Surface.explain` (host tree) and `Surface.compile` (residual
+UPLC); the residual's accept/reject outcome is still decided on-chain by the
+fold, never a host constant. Three subcommands:
+
+```text
+cardalog explain FILE                # host EXPLAIN tree + residual-path note
+cardalog compile FILE [-o OUT.uplc]  # residual UPLC (stdout or -o)
+             [--source-map]
+cardalog version
+```
+
+`explain` is a planner/diagnostic surface: it prints the `Surface.explain`
+decision tree (ACCEPT/REJECT + witness per goal, `residual-path:` note). It
+does NOT compile UPLC and does NOT decide the on-chain sum-threshold outcome.
+`compile` runs `Surface.compile` and writes the residual UPLC. A parse /
+resolve error prints a located message and exits non-zero (`Invalid_argument`
+convention). This is NOT an LSP — a language-server driver is future work (§4).
+
+- `"CLOG-6 cardalog CLI version (API + binary)"`
+- `"CLOG-6 cardalog CLI explain (API + binary)"`
+- `"CLOG-6 cardalog CLI compile (API + binary)"`
+
 ## 4. Open items — NOT in this freeze
 
-These are deliberately out of scope at W13 and are the honest boundary of
+These are deliberately out of scope at W14 and are the honest boundary of
 what the residual tests cover (they are why CLOG-4/6/7 are `partial` in §0):
 
 - **No multi-stratum on-chain engine (CLOG-4 partial).** There is no UPLC
@@ -228,12 +254,14 @@ what the residual tests cover (they are why CLOG-4/6/7 are `partial` in §0):
   the scalar fold builtins). A real on-chain relational engine and a
   multi-stratum scheduler remain future work; the two-stratum stand-in is
   the dossier bar, not full Prolog.
-- **No shipped CLI / LSP for the planner (CLOG-6 partial).** `explain_plan`
-  and `Surface.explain` are a programmatic + host-text tooling surface; no
-  `cardalog` CLI driver or LSP server is wired in W13.
+- **No LSP for the planner (CLOG-6 partial).** `explain_plan`,
+  `Surface.explain`, and the W14 `cardalog` CLI (§3.1) are a programmatic +
+  CLI tooling surface; no language-server (LSP) driver is wired at W14.
 - **No external audit sign-off (CLOG-7 partial).** This file is a
-  self-authored manifest; the §6 checklist records, not closes, the review
-  gap. `pluc` cost/cardinality is deferred (see `lode/STATE.md`).
+  self-authored manifest; at W14 it declares the freeze a **review
+  candidate** (per the dossier bar), but the §6 checklist still records,
+  not closes, the external-review gap. `pluc` cost/cardinality is deferred
+  (see `lode/STATE.md`).
 - **Residual fold bound (W6/W7/W9/W10).** `compile_residual_sum_threshold`,
   `compile_residual_conservation`, `compile_residual_join_obligation`, and
   `compile_residual_naf_stand_in` unroll each list-walk/build for
@@ -251,18 +279,27 @@ what the residual tests cover (they are why CLOG-4/6/7 are `partial` in §0):
 ## 5. Verify
 
 ```
-make test-cardalog      # 103 cases, all green at W14
+make test-cardalog      # 106 cases, all green at W14
 ```
 
 See `AUDIT-PREVIEW.md` for the narrative preview (§3.1–§3.5 residual paths,
 §4 planner, §5 open items, §6 full test-name anchors).
 
-## 6. External review checklist — empty
+## 6. External review checklist — candidate ready, sign-off open
+
+**External review: candidate ready (W14).** This freeze meets the dossier
+CLOG-7 bar as a **review candidate**: every residual path has accept/reject
++ anti-theater + bound coverage verified observationally with
+`Eval_reference` (§2), the two-stratum NAF stand-in is named by witness
+fields (§2.7), and the `cardalog` CLI exposes the planner/compile surface
+(§3.1). Full independent sign-off is **not yet done** — the dossier bar is
+the freeze-candidate, not external sign-off, and the boxes below remain
+empty until that review lands.
 
 This freeze is a **self-authored manifest**, not an external sign-off. The
 following checklist records what an independent Datalog/Mercury + Cardano
 reviewer must still do before this prototype can be called audited. **Every
-box is empty at W13** — recording the gap, not closing it.
+box is empty at W14** — recording the gap, not closing it.
 
 - [ ] **Semantics spec.** A written operational semantics for the finite
       RelCore join / `saturate` / closed-world NAF, reviewed against a
