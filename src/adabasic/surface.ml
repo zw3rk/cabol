@@ -87,7 +87,18 @@ let parse_call_expr (s : string) : (expr, string) result =
               Error "function call needs at least one argument"
             else Ok (Call (fname, args))
 
-(** Split "DIM x AS INT = 5" / "DIM s AS Status = Ok" / "DIM x AS INT = Add2(3,4)". *)
+(** Is [tok] a BOOL literal (any case)? *)
+let is_bool_literal (tok : string) : bool =
+  match String.lowercase_ascii tok with "true" | "false" -> true | _ -> false
+
+(** Split "DIM x AS INT = 5" / "DIM s AS Status = Ok" / "DIM x AS INT = Add2(3,4)".
+
+    Type mismatch between the declared [AS <ty>] and the init literal is NOT a
+    parse failure: the Dim is built with the literal as-is ([ty=TInt;
+    init=Lit_bool true], or [ty=TBool; init=Lit_int n]) and the mismatch is
+    surfaced as a stable [ABAS-COERCE] typing reject by [Basic_ir.to_cps] /
+    [Basic_types.check_init] at compile time. This gives a typed reject that
+    names both sides rather than a vague "parse failed". *)
 let parse_dim line =
   match tokens line with
   | "DIM" :: name :: "AS" :: "INT" :: "=" :: n :: [] -> (
@@ -96,6 +107,12 @@ let parse_dim line =
           Ok
             (fun body ->
               Dim { name; ty = TInt; init = Lit_int i; body })
+      | Error _ when is_bool_literal n ->
+          (* INT ← BOOL: build the mismatched Dim; ABAS-COERCE at to_cps. *)
+          let b = String.lowercase_ascii n = "true" in
+          Ok
+            (fun body ->
+              Dim { name; ty = TInt; init = Lit_bool b; body })
       | Error _ -> (
           (* Allow call init: DIM x AS INT = Add2(3, 4) may be split oddly.
              Fall back to reconstructing after "=". *)
@@ -112,19 +129,24 @@ let parse_dim line =
       match parse_call_expr rhs with
       | Ok init -> Ok (fun body -> Dim { name; ty = TInt; init; body })
       | Error m -> Error m)
-  | "DIM" :: name :: "AS" :: "BOOL" :: "=" :: b :: [] ->
-      let bv =
-        match String.lowercase_ascii b with
-        | "true" -> Ok true
-        | "false" -> Ok false
-        | _ -> Error "BOOL init must be true/false"
-      in
-      (match bv with
-      | Error m -> Error m
-      | Ok v ->
+  | "DIM" :: name :: "AS" :: "BOOL" :: "=" :: b :: [] -> (
+      match String.lowercase_ascii b with
+      | "true" ->
           Ok
             (fun body ->
-              Dim { name; ty = TBool; init = Lit_bool v; body }))
+              Dim { name; ty = TBool; init = Lit_bool true; body })
+      | "false" ->
+          Ok
+            (fun body ->
+              Dim { name; ty = TBool; init = Lit_bool false; body })
+      | _ -> (
+          (* BOOL ← INT: build the mismatched Dim; ABAS-COERCE at to_cps. *)
+          match parse_int b with
+          | Ok i ->
+              Ok
+                (fun body ->
+                  Dim { name; ty = TBool; init = Lit_int i; body })
+          | Error _ -> Error "BOOL init must be true/false"))
   | _ -> Error "expected: DIM name AS INT|BOOL|<Enum> = literal|Call(…)"
 
 (** Parse "TYPE Status IS ENUM Ok, Pending, Failed".
@@ -457,15 +479,45 @@ let parse_for_head line :
   | _ ->
       Error "expected: FOR [EACH] i = lo TO hi UP TO n"
 
-(** Build a FOR body from lines between FOR and NEXT (default Accept). *)
-let build_for_body (body_lines : (int * string) list) ~line_no :
+(** Is [line] a FOR loop opener ([FOR …] or [FOR EACH …])? *)
+let is_for_opener (line : string) : bool =
+  let ul = String.uppercase_ascii line in
+  String.starts_with ~prefix:"FOR " ul
+
+(** Split lines for a FOR body up to the matching balanced [NEXT].
+
+    Each nested [FOR]/[FOR EACH] opener raises the depth; each [NEXT] lowers
+    it. The [NEXT] that brings depth back to 0 closes THIS loop and is
+    consumed. Returns (body_lines, lines_after_next). Errors when an opener
+    never finds its NEXT. [for_line] / [for_line_no] feed the error message. *)
+let take_for_body ~(for_line_no : int) (lines : (int * string) list) :
+    (((int * string) list * (int * string) list), parse_error) result =
+  let rec take depth acc = function
+    | [] -> err for_line_no "FOR needs NEXT"
+    | (ln, l) :: rest ->
+        let ul = String.uppercase_ascii (trim l) in
+        if is_for_opener l then take (depth + 1) ((ln, l) :: acc) rest
+        else if ul = "NEXT" then
+          if depth = 0 then Ok (List.rev acc, rest)
+          else take (depth - 1) ((ln, l) :: acc) rest
+        else take depth ((ln, l) :: acc) rest
+  in
+  take 0 [] lines
+
+(** Build a FOR body from lines between FOR and NEXT (default Accept).
+
+    Supports a nested [FOR … NEXT] block: an inner opener consumes its own
+    balanced body up to its matching [NEXT] and recurses into a [For_each].
+    Other body statements (ACCEPT / REJECT / REQUIRE / single- and multi-line
+    IF) behave as in the single-level case. *)
+let rec build_for_body (body_lines : (int * string) list) ~line_no :
     (stmt, parse_error) result =
   let rec build ~final = function
     | [] -> (
         match final with
         | Some s -> Ok s
         | None -> Ok Accept)
-    | (ln, line) :: xs -> (
+    | (ln, line) :: xs ->
         let ul = String.uppercase_ascii line in
         if ul = "ACCEPT" then build ~final:(Some Accept) xs
         else if String.starts_with ~prefix:"REJECT" ul then (
@@ -493,7 +545,34 @@ let build_for_body (body_lines : (int * string) list) ~line_no :
                   err ln
                     "expected: IF name >|>= int THEN ACCEPT ELSE REJECT [msg]")
           | Error m -> err ln m)
-        else err ln ("FOR body: unsupported statement: " ^ line))
+        else if is_for_opener line then (
+          (* Nested FOR: parse its head, then take its balanced body. *)
+          match parse_for_head line with
+          | Error m -> err ln m
+          | Ok (var, from_e, to_e, up_to) -> (
+              match take_for_body ~for_line_no:ln xs with
+              | Error e -> Error e
+              | Ok (inner_lines, after_inner) -> (
+                  match build_for_body inner_lines ~line_no:ln with
+                  | Error e -> Error e
+                  | Ok inner_body ->
+                      (* The inner FOR's continuation is whatever follows it
+                         in this body; fold that as the [cont] of the inner
+                         For_each. *)
+                      (match build ~final after_inner with
+                       | Error e -> Error e
+                       | Ok after_stmt ->
+                           Ok
+                             (For_each
+                                {
+                                  var;
+                                  from_e;
+                                  to_e;
+                                  up_to;
+                                  body = inner_body;
+                                  cont = after_stmt;
+                                })))))
+        else err ln ("FOR body: unsupported statement: " ^ line)
   in
   match body_lines with
   | [] -> Ok Accept
@@ -596,15 +675,10 @@ let parse_program (src : string) : (program, parse_error) result =
               then (
                 match parse_for_head line with
                 | Error m -> err line_no m
-                | Ok (var, from_e, to_e, up_to) ->
-                    let rec take_body acc = function
-                      | [] -> err line_no "FOR needs NEXT"
-                      | (_ln, l2) :: rest
-                        when String.uppercase_ascii (trim l2) = "NEXT" ->
-                          Ok (List.rev acc, rest)
-                      | x :: rest -> take_body (x :: acc) rest
-                    in
-                    (match take_body [] xs with
+                | Ok (var, from_e, to_e, up_to) -> (
+                    (* Depth-aware: a nested FOR's own NEXT must not close this
+                       loop. [take_for_body] balances openers/closers. *)
+                    match take_for_body ~for_line_no:line_no xs with
                      | Error e -> Error e
                      | Ok (body_lines, after) -> (
                          match

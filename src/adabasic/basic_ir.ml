@@ -714,6 +714,108 @@ let for_each_require_lt
         };
   }
 
+(** ABAS-3 nested FOR: an outer [For_each i] whose body is an inner [For_each j].
+
+    The host fold is already recursive in [fold_stmt] — the inner [For_each] is
+    folded with [j] bound on top of the still-in-scope [i], so an inner REQUIRE
+    may reference either loop variable through the accumulated env. This fixture
+    drives the accept path (every inner [j < inner_limit] holds → both loops
+    complete → ACCEPT) and the reject path (some inner [j] fails → the inner
+    loop short-circuits with [ABAS-REQUIRE], which propagates out of the outer
+    loop). Distinct from the single-level [for_each_require_lt]. *)
+let for_each_nested_require
+    ~(name : string)
+    ~(outer_from : int)
+    ~(outer_to : int)
+    ~(outer_up : int)
+    ~(inner_from : int)
+    ~(inner_to : int)
+    ~(inner_up : int)
+    ~(inner_limit : int)
+    : program =
+  {
+    name;
+    params = [ "ctx" ];
+    type_table = Basic_types.empty_table;
+    functions = [];
+    purpose = Some Cabol_kernel.Script_context.Spending;
+    body =
+      For_each
+        {
+          var = "i";
+          from_e = Lit_int outer_from;
+          to_e = Lit_int outer_to;
+          up_to = outer_up;
+          body =
+            For_each
+              {
+                var = "j";
+                from_e = Lit_int inner_from;
+                to_e = Lit_int inner_to;
+                up_to = inner_up;
+                body =
+                  Require
+                    {
+                      (* inner_limit > j  ≡  j < inner_limit *)
+                      cond = Gt (Lit_int inner_limit, Var "j");
+                      message =
+                        Printf.sprintf
+                          "REQUIRE j < %d failed in nested FOR" inner_limit;
+                      cont = Accept;
+                    };
+                cont = Accept;
+              };
+          cont = Accept;
+        };
+  }
+
+(** ABAS-3 nested FOR reject via the OUTER loop variable: the inner REQUIRE
+    references [i] (bound by the enclosing [For_each]) rather than [j]. Proves
+    the nested env exposes the outer index to the inner body. When [outer_min]
+    is large enough that [i > 0] always holds the loop accepts; otherwise the
+    inner REQUIRE fails and the outer loop short-circuits. *)
+let for_each_nested_outer_var_require
+    ~(name : string)
+    ~(outer_from : int)
+    ~(outer_to : int)
+    ~(outer_up : int)
+    ~(inner_from : int)
+    ~(inner_to : int)
+    ~(inner_up : int)
+    : program =
+  {
+    name;
+    params = [ "ctx" ];
+    type_table = Basic_types.empty_table;
+    functions = [];
+    purpose = Some Cabol_kernel.Script_context.Spending;
+    body =
+      For_each
+        {
+          var = "i";
+          from_e = Lit_int outer_from;
+          to_e = Lit_int outer_to;
+          up_to = outer_up;
+          body =
+            For_each
+              {
+                var = "j";
+                from_e = Lit_int inner_from;
+                to_e = Lit_int inner_to;
+                up_to = inner_up;
+                body =
+                  Require
+                    {
+                      cond = Gt (Var "i", Lit_int 0);
+                      message = "REQUIRE i > 0 failed in nested FOR";
+                      cont = Accept;
+                    };
+                cont = Accept;
+              };
+          cont = Accept;
+        };
+  }
+
 (** ABAS-3: multi-arg FUNCTION Add2(a,b) = a + b; DIM x = Add2(a,b); REQUIRE. *)
 let function_add2_gate ~(name : string) ~(a : int) ~(b : int) ~(expect : int) :
     program =

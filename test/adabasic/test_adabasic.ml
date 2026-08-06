@@ -293,6 +293,81 @@ let test_m3_coerce_reject _ =
   assert_bool "coerce: diagnostic carries ABAS-COERCE"
     (contains ~affix:"ABAS-COERCE" joined)
 
+(** ABAS-1: surface typing reject for INT ← BOOL.
+
+    [DIM x AS INT = true] is NOT a parse failure: the parser builds the Dim
+    with a typed mismatch (INT declared, BOOL literal init) and the compile
+    path surfaces a stable [ABAS-COERCE] reject naming both sides. The message
+    mentions coercion/types — not a vague "parse failed". *)
+let test_surface_typing_reject_int_from_bool _ =
+  let src = "PROGRAM T\nDIM x AS INT = true\nACCEPT\n" in
+  (match Surface.parse_program src with
+  | Error e ->
+      assert_failure
+        (Printf.sprintf "INT←BOOL: parse should accept (typing reject at compile); got line %d: %s"
+           e.line e.message)
+  | Ok p ->
+      (* The mismatched Dim must fail to compile with ABAS-COERCE. *)
+      (match Basic_ir.to_cps p with
+      | Ok _ -> assert_failure "INT←BOOL: expected to_cps ABAS-COERCE Error"
+      | Error m ->
+          assert_bool "INT←BOOL: message names coercion"
+            (contains ~affix:"ABAS-COERCE" m);
+          assert_bool "INT←BOOL: message names declared INT"
+            (contains ~affix:"INT" m);
+          assert_bool "INT←BOOL: message names BOOL literal"
+            (contains ~affix:"BOOL" m));
+      let out = Surface.parse_and_compile src in
+      assert_bool "INT←BOOL: no artifacts on typing mismatch"
+        (Option.is_none out.artifacts);
+      assert_bool "INT←BOOL: at least one Error diagnostic"
+        (Diagnostic.has_error out.diagnostics);
+      let joined =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_bool "INT←BOOL: diagnostic carries ABAS-COERCE"
+        (contains ~affix:"ABAS-COERCE" joined))
+
+(** ABAS-1: surface typing reject for BOOL ← INT (mirror of the IR fixture). *)
+let test_surface_typing_reject_bool_from_int _ =
+  let src = "PROGRAM T\nDIM flag AS BOOL = 1\nACCEPT\n" in
+  (match Surface.parse_program src with
+  | Error e ->
+      assert_failure
+        (Printf.sprintf "BOOL←INT: parse should accept (typing reject at compile); got line %d: %s"
+           e.line e.message)
+  | Ok p ->
+      (match Basic_ir.to_cps p with
+      | Ok _ -> assert_failure "BOOL←INT: expected to_cps ABAS-COERCE Error"
+      | Error m ->
+          assert_bool "BOOL←INT: message names coercion"
+            (contains ~affix:"ABAS-COERCE" m);
+          assert_bool "BOOL←INT: message names declared BOOL"
+            (contains ~affix:"BOOL" m);
+          assert_bool "BOOL←INT: message names INT literal"
+            (contains ~affix:"INT" m));
+      let out = Surface.parse_and_compile src in
+      assert_bool "BOOL←INT: no artifacts on typing mismatch"
+        (Option.is_none out.artifacts);
+      assert_bool "BOOL←INT: at least one Error diagnostic"
+        (Diagnostic.has_error out.diagnostics);
+      let joined =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_bool "BOOL←INT: diagnostic carries ABAS-COERCE"
+        (contains ~affix:"ABAS-COERCE" joined))
+
+(** ABAS-1: surface typing reject is not a silent success through
+    [parse_and_eval] — the mismatched program compiles to no artifacts and
+    evaluates as Failure (not a parse failure). *)
+let test_surface_typing_reject_eval_failure _ =
+  let src = "PROGRAM T\nDIM flag AS BOOL = 1\nACCEPT\n" in
+  let ev = Surface.parse_and_eval src in
+  assert_bool
+    (Printf.sprintf "BOOL←INT parse_and_eval must be Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
 (** M3: explain emits lines for IF (true/false) and EVALUATE (matched/other). *)
 let test_m3_explain_control_flow _ =
   let if_true = Basic_ir.if_then_gate ~name:"M3-expl-if-true" ~x:5 in
@@ -575,9 +650,27 @@ let test_surface_error_corpus _ =
       "PROGRAM P\nPURPOSE SPENDING MINTING\nACCEPT\n";
       "PROGRAM P\nPURPOSE  \nACCEPT\n";
       "PURPOSE SPENDING\nACCEPT\n";
+      (* ABAS-3/5 FOR + nested-FOR negative cases *)
+      "PROGRAM P\nFOR\nACCEPT\n";
+      "PROGRAM P\nFOR i = 1\nACCEPT\n";
+      "PROGRAM P\nFOR i = 1 TO\nACCEPT\n";
+      "PROGRAM P\nFOR i = 1 TO 3\nACCEPT\n";
+      "PROGRAM P\nFOR i = 1 TO 3 UP TO\nACCEPT\n";
+      "PROGRAM P\nFOR i = 1 TO 3 UP TO 8\nACCEPT\n";
+      "PROGRAM P\nFOR i = 1 TO 3 UP TO 8\nREQUIRE i > 0\nACCEPT\n";
+      "PROGRAM P\nFOR i = a TO 3 UP TO 8\nNEXT\nACCEPT\n";
+      "PROGRAM P\nFOR i = 1 TO 3 UP TO -1\nNEXT\nACCEPT\n";
+      "PROGRAM P\nFOR i = 1 TO 3 UP TO 8\nNEXT\nNEXT\nACCEPT\n";
+      "PROGRAM P\nFOR i = 1 TO 3 UP TO 8\nFOR j = 1 TO 2 UP TO 8\nNEXT\nACCEPT\n";
+      (* ABAS-1/5 FUNCTION malformed cases *)
+      "PROGRAM P\nFUNCTION\nACCEPT\n";
+      "PROGRAM P\nFUNCTION F\nACCEPT\n";
+      "PROGRAM P\nFUNCTION F()\nACCEPT\n";
+      "PROGRAM P\nFUNCTION F(a)\nACCEPT\n";
+      "PROGRAM P\nFUNCTION F(a, b)\nACCEPT\n";
     ]
   in
-  assert_bool "corpus ≥ 20" (List.length cases >= 20);
+  assert_bool "corpus ≥ 25" (List.length cases >= 25);
   List.iteri
     (fun i src ->
       match Surface.parse_program src with
@@ -866,6 +959,82 @@ let test_abas3_function_add2_eval _ =
   | Some a -> assert_bool "uplc" (String.length a.uplc_text > 0));
   assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics))
 
+(** ABAS-3 nested FOR accept: outer i=1..2, inner j=1..2, REQUIRE j < 5 holds
+    for every (i,j) → both loops complete → host-fold Accept, and
+    [Eval_reference.evaluate_validator] reports unit success. Proves [fold_stmt]
+    recursion handles a [For_each] whose body is another [For_each]. *)
+let test_abas3_nested_for_accept_eval _ =
+  let p =
+    Basic_ir.for_each_nested_require ~name:"ABAS3-nest-ok" ~outer_from:1
+      ~outer_to:2 ~outer_up:8 ~inner_from:1 ~inner_to:2 ~inner_up:8
+      ~inner_limit:5
+  in
+  assert_accept p "nest-accept";
+  let ev = Basic_ir.evaluate_program p in
+  assert_bool
+    (Printf.sprintf "nested FOR accept Eval_reference unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev);
+  let out = Basic_ir.compile_program p in
+  (match out.artifacts with
+  | None -> assert_failure "nested FOR accept expected artifacts"
+  | Some a -> assert_bool "uplc" (String.length a.uplc_text > 0));
+  assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics))
+
+(** ABAS-3 nested FOR reject: outer i=1..2, inner j=1..2, REQUIRE j < 1 fails
+    for every (i,j) → inner loop short-circuits on the first j with
+    [ABAS-REQUIRE], which propagates out of the outer loop → host-fold Reject,
+    [Eval_reference] Failure. *)
+let test_abas3_nested_for_reject_eval _ =
+  let p =
+    Basic_ir.for_each_nested_require ~name:"ABAS3-nest-bad" ~outer_from:1
+      ~outer_to:2 ~outer_up:8 ~inner_from:1 ~inner_to:2 ~inner_up:8
+      ~inner_limit:1
+  in
+  assert_reject p "nest-reject";
+  (match Basic_ir.fold_reject_message p with
+  | Ok (Some msg) ->
+      assert_bool "ABAS-REQUIRE in nested reject"
+        (starts_with ~prefix:"ABAS-REQUIRE:" msg)
+  | _ -> assert_failure "nest-reject: expected reject message");
+  let ev = Basic_ir.evaluate_program p in
+  assert_bool
+    (Printf.sprintf "nested FOR reject Eval_reference Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+(** ABAS-3 nested FOR references the OUTER index from the inner body: inner
+    REQUIRE i > 0 holds for outer i=1..2 → nested accept + unit success.
+    Proves the nested env exposes the enclosing loop variable to the inner
+    REQUIRE (not just the inner j). *)
+let test_abas3_nested_for_outer_var_accept _ =
+  let p =
+    Basic_ir.for_each_nested_outer_var_require ~name:"ABAS3-nest-outer-ok"
+      ~outer_from:1 ~outer_to:2 ~outer_up:8 ~inner_from:1 ~inner_to:2
+      ~inner_up:8
+  in
+  assert_accept p "nest-outer-accept";
+  let ev = Basic_ir.evaluate_program p in
+  assert_bool
+    (Printf.sprintf "nested FOR outer-var accept unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+(** ABAS-3 nested FOR explain: nested [For_each] walks without crash and emits
+    nested step lines (the inner loop body folds inside the outer step). *)
+let test_abas3_nested_for_explain _ =
+  let p =
+    Basic_ir.for_each_nested_require ~name:"ABAS3-nest-expl" ~outer_from:1
+      ~outer_to:1 ~outer_up:8 ~inner_from:1 ~inner_to:1 ~inner_up:8
+      ~inner_limit:5
+  in
+  (match Basic_ir.explain p with
+  | Error m -> assert_failure ("nested explain: " ^ m)
+  | Ok lines ->
+      let joined = String.concat "\n" lines in
+      assert_bool "nested explain: outer FOR line" (contains ~affix:"FOR i" joined);
+      assert_bool "nested explain: ACCEPT present" (List.mem "ACCEPT" lines))
+
 (** ABAS-3 surface: FOR … UP TO … NEXT accept+reject via parse_and_eval. *)
 let for_surface_src ~to_ ~req_gt =
   String.concat "\n"
@@ -901,6 +1070,77 @@ let test_abas3_surface_for_eval _ =
         (Printf.sprintf "surface FOR reject; got %s"
            (Eval_reference.string_of_outcome ev))
         (Eval_reference.is_failure ev))
+
+(** ABAS-3 surface nested FOR: a [FOR … NEXT] whose body opens another
+    [FOR … NEXT]. The depth-aware [take_for_body] must pair each opener with
+    its own NEXT so the inner NEXT closes the inner loop and the outer NEXT
+    closes the outer loop. Accept path: i=1..2, j=1..2, REQUIRE j > 0 holds
+    everywhere → unit success. *)
+let nested_for_surface_src ~inner_req_gt =
+  String.concat "\n"
+    [
+      "PROGRAM NestSurf";
+      "FOR i = 1 TO 2 UP TO 8";
+      "FOR j = 1 TO 2 UP TO 8";
+      Printf.sprintf "REQUIRE j > %d" inner_req_gt;
+      "NEXT";
+      "NEXT";
+      "ACCEPT";
+      "";
+    ]
+
+let test_abas3_surface_nested_for_accept _ =
+  let src = nested_for_surface_src ~inner_req_gt:0 in
+  (match Surface.parse_program src with
+  | Error e -> assert_failure (Printf.sprintf "nest surf ok: line %d: %s" e.line e.message)
+  | Ok p ->
+      assert_accept p "surf-nest-ok";
+      let ev = Surface.parse_and_eval src in
+      assert_bool
+        (Printf.sprintf "surface nested FOR accept; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev);
+      let out = Basic_ir.compile_program p in
+      (match out.artifacts with
+      | None -> assert_failure "surface nested FOR expected artifacts"
+      | Some a -> assert_bool "uplc" (String.length a.uplc_text > 0));
+      assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics)))
+
+(** ABAS-3 surface nested FOR reject: inner REQUIRE j > 5 fails for every
+    (i,j) → inner loop short-circuits → outer loop propagates reject →
+    [parse_and_eval] Failure. *)
+let test_abas3_surface_nested_for_reject _ =
+  let src = nested_for_surface_src ~inner_req_gt:5 in
+  (match Surface.parse_program src with
+  | Error e -> assert_failure (Printf.sprintf "nest surf bad: line %d: %s" e.line e.message)
+  | Ok p ->
+      assert_reject p "surf-nest-bad";
+      let ev = Surface.parse_and_eval src in
+      assert_bool
+        (Printf.sprintf "surface nested FOR reject; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** ABAS-3 surface nested FOR rejects a missing inner NEXT: the outer NEXT is
+    consumed by the inner opener, leaving the outer loop unterminated. *)
+let test_abas3_surface_nested_for_missing_next _ =
+  let src =
+    String.concat "\n"
+      [
+        "PROGRAM NestBad";
+        "FOR i = 1 TO 2 UP TO 8";
+        "FOR j = 1 TO 2 UP TO 8";
+        "REQUIRE j > 0";
+        "NEXT";
+        "ACCEPT";
+        "";
+      ]
+  in
+  (match Surface.parse_program src with
+  | Error e ->
+      assert_bool "missing inner NEXT located" (e.line >= 1);
+      assert_bool "missing inner NEXT message" (String.trim e.message <> "")
+  | Ok _ -> assert_failure "expected nested FOR missing-NEXT parse error")
 
 (** ABAS-3 surface: FUNCTION Add2(a,b) = a + b + DIM call. *)
 let test_abas3_surface_function_eval _ =
@@ -1133,6 +1373,12 @@ let suite =
          "M3 EVALUATE Pending and Other reject" >:: test_m3_evaluate_rejects;
          "M3 C01 fixture compiles end-to-end" >:: test_m3_c01_compile;
          "M3 no-implicit-coercion rejects INT→BOOL" >:: test_m3_coerce_reject;
+         "ABAS-1: surface typing reject INT←BOOL (ABAS-COERCE)"
+         >:: test_surface_typing_reject_int_from_bool;
+         "ABAS-1: surface typing reject BOOL←INT (ABAS-COERCE)"
+         >:: test_surface_typing_reject_bool_from_int;
+         "ABAS-1: surface typing reject → parse_and_eval Failure"
+         >:: test_surface_typing_reject_eval_failure;
          "M3 explain lines for IF/EVALUATE" >:: test_m3_explain_control_flow;
          "surface PROGRAM+DIM+REQUIRE parse+compile"
          >:: test_surface_parse_require_ok;
@@ -1165,8 +1411,22 @@ let suite =
          "ABAS-3: FOR UP TO bound exceed" >:: test_abas3_for_bound_exceed;
          "ABAS-3: FUNCTION Add2 Eval_reference"
          >:: test_abas3_function_add2_eval;
+         "ABAS-3: nested FOR accept Eval_reference"
+         >:: test_abas3_nested_for_accept_eval;
+         "ABAS-3: nested FOR reject Eval_reference"
+         >:: test_abas3_nested_for_reject_eval;
+         "ABAS-3: nested FOR outer-var accept"
+         >:: test_abas3_nested_for_outer_var_accept;
+         "ABAS-3: nested FOR explain walks inner body"
+         >:: test_abas3_nested_for_explain;
          "ABAS-3: surface FOR accept+reject"
          >:: test_abas3_surface_for_eval;
+         "ABAS-3: surface nested FOR accept"
+         >:: test_abas3_surface_nested_for_accept;
+         "ABAS-3: surface nested FOR reject"
+         >:: test_abas3_surface_nested_for_reject;
+         "ABAS-3: surface nested FOR missing inner NEXT"
+         >:: test_abas3_surface_nested_for_missing_next;
          "ABAS-3: surface FUNCTION accept+reject"
          >:: test_abas3_surface_function_eval;
          "ABAS-4 seed: PURPOSE MINTING parse+compile"
