@@ -40,19 +40,19 @@ Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 
 | WP | Status | Evidence | Blocker |
 |----|--------|----------|---------|
-| CLOG-0 finite interpreter | **partial** | RelCore host | Full explain tree surface |
-| CLOG-1 modes/det | **partial** | mode checks | |
-| CLOG-2 RelCore CPS MVP | **partial** | policy compile | Extensional SC relations |
+| CLOG-0 finite interpreter | **partial→advanced** | RelCore + Facts host; `explain_goal` tree | Surface syntax |
+| CLOG-1 modes/det | **partial→advanced** | `check_mode` Det/SemiDet + tests | Out modes |
+| CLOG-2 RelCore CPS MVP | **partial→advanced** | policy compile + **recovery-vault** fixture UPLC | Extensional SC relations |
 | CLOG-3+ | **open** | — | |
 
 ## Karda (prototype) — KARD-*
 
 | WP | Status | Evidence | Blocker |
 |----|--------|----------|---------|
-| KARD-0 types/ops host | **partial** | table + array_core | Surface/formatter |
-| KARD-1 Value/keyed | **partial** | Kernel.Value | |
+| KARD-0 types/ops host | **partial→advanced** | table + array_core map/filter/reduce/group | Surface/formatter |
+| KARD-1 Value/keyed | **partial→advanced** | Kernel.Value multi-asset | |
 | KARD-2 ArrayCore CPS MVP | **narrowed** | Host decision path; `KARD-2-LIBRARY-EXIT.md` | Costed UPLC bulk kernels |
-| KARD-3+ / library exit | **narrowed** | Library exit documented | |
+| KARD-3+ / library exit | **narrowed** | Library exit documented (honest cost miss) | |
 
 ## CABOL family
 
@@ -73,4 +73,5 @@ MVP bars, and real CABOL policy bodies (or explicit narrows) land.
 - 2026-08-06: Matrix initialized.
 - 2026-08-06: S-SC `Sc_fixture` + PasCard C01 SC eval; dedicated family C00–C06 Class A; AdaBasic `Surface` parser; Karda library-exit narrow doc.
 - 2026-08-06 (later): PasCard PASC-0/1/3 slice — schema header, require-le / if-eq-accept, Pretty module, ≥40 error corpus, surface C01+C06 SC eval tests; `make test-pascard` 103 OK (`pascard-mvp.log`).
-- 2026-08-06 (later): AdaBasic ABAS-0/2 — IF surface, REQUIRE >=/=, pretty, error corpus, `c01_from_sc_fixture`; `make test-adabasic` 22 OK. CardaLog 17 OK / Karda 21 OK (existing MVP spikes; not dossier-complete).
+- 2026-08-06 (later): AdaBasic ABAS-0/2 — IF surface, REQUIRE >=/=, pretty, error corpus, `c01_from_sc_fixture`; `make test-adabasic` 22 OK.
+- 2026-08-06 (later): CardaLog CLOG-2 recovery-vault policy fixture + compile/explain; 18 OK. Karda 21 OK (library-exit remains).

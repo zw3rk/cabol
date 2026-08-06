@@ -457,3 +457,42 @@ let fixture_even_double () : fact_base =
   |> fun b -> assert_fact b { pred = "even"; args = [ TInt 4 ] }
   |> fun b -> assert_fact b { pred = "double"; args = [ TInt 2; TInt 4 ] }
   |> fun b -> assert_fact b { pred = "double"; args = [ TInt 4; TInt 8 ] }
+
+(** CLOG-2 recovery-vault style policy (host finite join → CPS).
+
+    [vault_recover(Vault, Who)] holds when:
+      authorized(Vault, Who) ∧ recovery_open(Vault)
+
+    Facts encode a teaching recovery vault: vault [v1] open for [alice]
+    only; [bob] authorized on a closed vault does not recover. *)
+let rule_vault_recover : rule =
+  {
+    name = "vault_recover";
+    head = "vault_recover";
+    head_args = [ PVar "v"; PVar "w" ];
+    body =
+      [
+        { g_pred = "authorized"; g_args = [ PVar "v"; PVar "w" ] };
+        { g_pred = "recovery_open"; g_args = [ PVar "v" ] };
+      ];
+    det = SemiDet;
+  }
+
+let fixture_recovery_vault () : fact_base =
+  empty_base
+  |> fun b ->
+  assert_fact b
+    { pred = "authorized"; args = [ TStr "v1"; TStr "alice" ] }
+  |> fun b ->
+  assert_fact b
+    { pred = "authorized"; args = [ TStr "v2"; TStr "bob" ] }
+  |> fun b ->
+  assert_fact b { pred = "recovery_open"; args = [ TStr "v1" ] }
+
+(** Compile the recovery-vault accept policy for [(Vault, Who)]. *)
+let compile_recovery_vault ?config ~(name : string) ~(vault : string)
+    ~(who : string) () : Compile.compile_outcome =
+  let base = fixture_recovery_vault () in
+  compile_policy_with_witness ?config ~name base [ rule_vault_recover ]
+    ~goal_pred:"vault_recover"
+    ~goal_args:[ TStr vault; TStr who ]

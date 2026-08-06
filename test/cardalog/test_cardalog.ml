@@ -407,6 +407,42 @@ let test_relcore_explain_goal _ =
        (fun l -> String.length l > 8 && String.sub l 0 8 = "witness ")
        lines)
 
+(** CLOG-2: recovery-vault policy compiles accept (alice@v1) / reject (bob@v2). *)
+let test_recovery_vault_policy _ =
+  let out_ok =
+    Relcore.compile_recovery_vault ~name:"CardaLog-vault-ok" ~vault:"v1"
+      ~who:"alice" ()
+  in
+  (match out_ok.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out_ok.diagnostics)
+      in
+      assert_failure ("vault ok artifacts: " ^ diags)
+  | Some a ->
+      assert_bool "vault ok uplc" (String.length a.uplc_text > 0));
+  assert_bool "vault ok no Error"
+    (not (Diagnostic.has_error out_ok.diagnostics));
+  let out_bad =
+    Relcore.compile_recovery_vault ~name:"CardaLog-vault-bad" ~vault:"v2"
+      ~who:"bob" ()
+  in
+  (match out_bad.artifacts with
+  | None -> assert_failure "vault reject still produces UPLC error term"
+  | Some a ->
+      assert_bool "vault reject uplc" (String.length a.uplc_text > 0));
+  assert_bool "vault reject no compiler Error"
+    (not (Diagnostic.has_error out_bad.diagnostics));
+  (* Host explain tree on accept path. *)
+  let base = Relcore.fixture_recovery_vault () in
+  let lines =
+    Relcore.explain_goal base [ Relcore.rule_vault_recover ]
+      ~pred:"vault_recover"
+      ~args:[ Relcore.TStr "v1"; Relcore.TStr "alice" ]
+  in
+  assert_bool "vault explain ACCEPT"
+    (List.exists (fun l -> String.equal l "decision ACCEPT") lines)
+
 let suite =
   "cardalog"
   >::: [
@@ -429,6 +465,8 @@ let suite =
          "relcore policy reject compile" >:: test_relcore_policy_reject_compile;
          "relcore witness + recheck" >:: test_relcore_witness;
          "relcore explain_goal host tree" >:: test_relcore_explain_goal;
+         "CLOG-2 recovery-vault policy compile+explain"
+         >:: test_recovery_vault_policy;
        ]
 
 let () = run_test_tt_main suite
