@@ -416,6 +416,112 @@ let test_surface_if_multiline _ =
       | Error e -> assert_failure e.message
       | Ok p2 -> assert_reject p2 "surface-if-multi-reject")
 
+(** ABAS-0 EVALUATE surface: shared Status-enum program source. Declares
+    [TYPE Status IS ENUM Ok, Pending, Failed], binds [s] to a status, and
+    [EVALUATE s WHEN Ok => ACCEPT WHEN Pending => REJECT WHEN OTHER =>
+    REJECT bad-status]. Parsed into [Basic_ir.Evaluate] and host-folded. *)
+let evaluate_src ~status =
+  String.concat "\n"
+    [
+      "PROGRAM Ev";
+      "TYPE Status IS ENUM Ok, Pending, Failed";
+      "DIM s AS Status = " ^ status;
+      "EVALUATE s";
+      "WHEN Ok";
+      "ACCEPT";
+      "WHEN Pending";
+      "REJECT status still pending";
+      "WHEN OTHER";
+      "REJECT bad status";
+      "END EVALUATE";
+      "";
+    ]
+
+(** EVALUATE Ok arm → ACCEPT (host fold accept), compiles to UPLC. *)
+let test_surface_evaluate_accept _ =
+  match Surface.parse_program (evaluate_src ~status:"Ok") with
+  | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
+  | Ok p ->
+      assert_accept p "surface-eval-accept";
+      let out = Basic_ir.compile_program p in
+      (match out.artifacts with
+      | None -> assert_failure "evaluate accept expected artifacts"
+      | Some a -> assert_bool "uplc non-empty" (String.length a.uplc_text > 0));
+      assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics))
+
+(** EVALUATE Pending arm → REJECT (host fold reject) with the arm message. *)
+let test_surface_evaluate_reject _ =
+  match Surface.parse_program (evaluate_src ~status:"Pending") with
+  | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
+  | Ok p ->
+      assert_reject p "surface-eval-reject";
+      (match Basic_ir.fold_reject_message p with
+      | Ok (Some msg) ->
+          assert_bool "eval-reject: arm message"
+            (String.equal msg "status still pending")
+      | _ -> assert_failure "eval-reject: expected reject message");
+      (* Reject path still compiles to a UPLC Error term. *)
+      let out = Basic_ir.compile_program p in
+      (match out.artifacts with
+      | None -> assert_failure "evaluate reject expected artifacts"
+      | Some a -> assert_bool "uplc non-empty" (String.length a.uplc_text > 0));
+      assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics))
+
+(** EVALUATE Failed (no named arm) → WHEN OTHER → REJECT "bad status". *)
+let test_surface_evaluate_other _ =
+  match Surface.parse_program (evaluate_src ~status:"Failed") with
+  | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
+  | Ok p ->
+      assert_reject p "surface-eval-other";
+      (match Basic_ir.fold_reject_message p with
+      | Ok (Some msg) ->
+          assert_bool "eval-other: WHEN OTHER message"
+            (String.equal msg "bad status")
+      | _ -> assert_failure "eval-other: expected reject message")
+
+(** EVALUATE pretty-prints back to a readable multi-line form, and the
+    pretty output round-trips through the parser. *)
+let test_surface_evaluate_pretty _ =
+  match Surface.parse_program (evaluate_src ~status:"Ok") with
+  | Error e -> assert_failure e.message
+  | Ok p ->
+      let pretty = Surface.pretty p in
+      assert_bool "pretty EVALUATE" (contains ~affix:"EVALUATE" pretty);
+      assert_bool "pretty WHEN" (contains ~affix:"WHEN" pretty);
+      assert_bool "pretty WHEN OTHER" (contains ~affix:"WHEN OTHER" pretty);
+      assert_bool "pretty END EVALUATE"
+        (contains ~affix:"END EVALUATE" pretty);
+      (* Round-trip: pretty output parses again to an accepting program. *)
+      (match Surface.parse_program pretty with
+      | Error e -> assert_failure ("pretty round-trip: " ^ e.message)
+      | Ok p2 -> assert_accept p2 "surface-eval-pretty-roundtrip")
+
+(** EVALUATE over an INT scrutinee: WHEN 5 matches a literal int pattern. *)
+let test_surface_evaluate_int_scrutinee _ =
+  let src =
+    String.concat "\n"
+      [
+        "PROGRAM EvI";
+        "DIM n AS INT = 5";
+        "EVALUATE n";
+        "WHEN 5";
+        "ACCEPT";
+        "WHEN OTHER";
+        "REJECT not five";
+        "END EVALUATE";
+        "";
+      ]
+  in
+  match Surface.parse_program src with
+  | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
+  | Ok p ->
+      assert_accept p "surface-eval-int";
+      let out = Basic_ir.compile_program p in
+      (match out.artifacts with
+      | None -> assert_failure "evaluate int expected artifacts"
+      | Some a -> assert_bool "uplc non-empty" (String.length a.uplc_text > 0));
+      assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics))
+
 let test_surface_pretty _ =
   let src =
     "PROGRAM P\nDIM x AS INT = 1\nREQUIRE x > 0\nACCEPT\n"
@@ -427,98 +533,6 @@ let test_surface_pretty _ =
       assert_bool "pretty PROGRAM" (starts_with ~prefix:"PROGRAM" s);
       assert_bool "pretty DIM" (contains ~affix:"DIM" s);
       assert_bool "pretty REQUIRE" (contains ~affix:"REQUIRE" s)
-
-(** ABAS-0 multi-line EVALUATE — accept path (status Ok). *)
-let test_surface_evaluate_accept _ =
-  let src =
-    String.concat "\n"
-      [
-        "PROGRAM EvalOk";
-        "TYPE Status IS ENUM Ok, Pending, Failed";
-        "DIM s AS Status = Ok";
-        "EVALUATE s";
-        "WHEN Ok";
-        "ACCEPT";
-        "WHEN Pending";
-        "REJECT pending";
-        "WHEN OTHER";
-        "REJECT bad";
-        "END EVALUATE";
-        "";
-      ]
-  in
-  match Surface.parse_program src with
-  | Error e ->
-      assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
-  | Ok p ->
-      assert_accept p "surface-eval-ok";
-      let out = Basic_ir.compile_program p in
-      (match out.artifacts with
-      | None -> assert_failure "surface eval accept expected artifacts"
-      | Some a -> assert_bool "uplc" (String.length a.uplc_text > 0));
-      assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics));
-      let pretty = Surface.pretty p in
-      assert_bool "pretty EVALUATE" (contains ~affix:"EVALUATE" pretty);
-      assert_bool "pretty END EVALUATE"
-        (contains ~affix:"END EVALUATE" pretty)
-
-(** ABAS-0 multi-line EVALUATE — reject path (other status / Pending). *)
-let test_surface_evaluate_reject _ =
-  let pending =
-    String.concat "\n"
-      [
-        "PROGRAM EvalPending";
-        "TYPE Status IS ENUM Ok, Pending, Failed";
-        "DIM s AS Status = Pending";
-        "EVALUATE s";
-        "WHEN Ok";
-        "ACCEPT";
-        "WHEN Pending";
-        "REJECT pending";
-        "WHEN OTHER";
-        "REJECT bad";
-        "END EVALUATE";
-        "";
-      ]
-  in
-  (match Surface.parse_program pending with
-  | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
-  | Ok p ->
-      assert_reject p "surface-eval-pending";
-      (match Basic_ir.fold_reject_message p with
-      | Ok (Some msg) ->
-          assert_bool "pending msg" (String.equal msg "pending")
-      | _ -> assert_failure "expected reject message pending");
-      let out = Basic_ir.compile_program p in
-      (match out.artifacts with
-      | None -> assert_failure "surface eval reject expected artifacts"
-      | Some a -> assert_bool "uplc" (String.length a.uplc_text > 0));
-      assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics)));
-  let other =
-    String.concat "\n"
-      [
-        "PROGRAM EvalOther";
-        "TYPE Status IS ENUM Ok, Pending, Failed";
-        "DIM s AS Status = Failed";
-        "EVALUATE s";
-        "WHEN Ok";
-        "ACCEPT";
-        "WHEN Pending";
-        "REJECT pending";
-        "WHEN OTHER";
-        "REJECT bad";
-        "END EVALUATE";
-        "";
-      ]
-  in
-  match Surface.parse_program other with
-  | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
-  | Ok p ->
-      assert_reject p "surface-eval-other";
-      match Basic_ir.fold_reject_message p with
-      | Ok (Some msg) ->
-          assert_bool "other msg" (String.equal msg "bad")
-      | _ -> assert_failure "expected reject message bad"
 
 (** ABAS-0: parse error corpus — each fails with non-empty located message. *)
 let test_surface_error_corpus _ =
@@ -544,6 +558,15 @@ let test_surface_error_corpus _ =
       "PROGRAM P\nDIM x AS INT = 1\nGARBAGE\nACCEPT\n";
       "not a program\n";
       "PROGRAM P\nREQUIRE x >= \nACCEPT\n";
+      (* EVALUATE malformed cases *)
+      "PROGRAM P\nEVALUATE\nEND EVALUATE\n";
+      "PROGRAM P\nEVALUATE s\nEND EVALUATE\n";
+      "PROGRAM P\nEVALUATE s\nWHEN Ok\nACCEPT\nEND EVALUATE\n";
+      "PROGRAM P\nEVALUATE s\nWHEN Ok\nACCEPT\nWHEN OTHER\nACCEPT\n";
+      "PROGRAM P\nEVALUATE s\nWHEN\nACCEPT\nWHEN OTHER\nACCEPT\nEND EVALUATE\n";
+      (* enum DIM against an undeclared enum type *)
+      "PROGRAM P\nDIM s AS Status = Ok\nACCEPT\n";
+      "PROGRAM P\nTYPE Status IS ENUM Ok\nDIM s AS Status = Nope\nACCEPT\n";
     ]
   in
   assert_bool "corpus ≥ 15" (List.length cases >= 15);
@@ -608,6 +631,11 @@ let suite =
          "surface EVALUATE Ok accepts" >:: test_surface_evaluate_accept;
          "surface EVALUATE Pending/Other reject"
          >:: test_surface_evaluate_reject;
+         "surface EVALUATE WHEN OTHER rejects" >:: test_surface_evaluate_other;
+         "surface EVALUATE pretty + round-trip"
+         >:: test_surface_evaluate_pretty;
+         "surface EVALUATE INT scrutinee accepts"
+         >:: test_surface_evaluate_int_scrutinee;
          "surface error corpus ≥15" >:: test_surface_error_corpus;
          "ABAS-2 C01 Sc_fixture accept/reject"
          >:: test_c01_sc_fixture_accept_reject;
