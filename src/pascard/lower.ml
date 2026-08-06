@@ -44,7 +44,16 @@ let rec subst_expr (subst : (string * Ast.expr) list) (e : Ast.expr) : Ast.expr 
 
 (** Recursively host-fold comparisons / add when both sides constant.
     Residual [Eq]/[Lt]/[Le]/[Add] of [Var]/[Int] kept for CPS prims.
-    [Call] is inlined from [funs] then folded. *)
+    [Call] is inlined from [funs] then folded.
+
+    Bool residual equality uses integer 0/1 encoding (Plutus [PEq] is
+    integer-only); [as_int_residual] coerces [Bool] → [Int 0|1]. *)
+let as_int_residual (e : Ast.expr) : Ast.expr option =
+  match e with
+  | Ast.Int _ | Ast.Var _ -> Some e
+  | Ast.Bool b -> Some (Ast.Int (if b then 1 else 0))
+  | _ -> None
+
 let rec fold_expr ~(funs : Ast.fun_decl list) (e : Ast.expr) :
     (Ast.expr, string) result =
   match e with
@@ -54,27 +63,27 @@ let rec fold_expr ~(funs : Ast.fun_decl list) (e : Ast.expr) :
       | Error msg, _ | _, Error msg -> Error msg
       | Ok (Ast.Int x), Ok (Ast.Int y) -> Ok (Ast.Bool (x = y))
       | Ok (Ast.Bool x), Ok (Ast.Bool y) -> Ok (Ast.Bool (x = y))
-      | Ok ((Ast.Int _ | Ast.Var _) as a'),
-        Ok ((Ast.Int _ | Ast.Var _) as b') ->
-          Ok (Ast.Eq (a', b'))
-      | Ok _, Ok _ ->
-          Error
-            "PasCard lower: Eq requires Int/Bool constants (host-fold) or \
-             Var/Int residual (CPS PEq); mixed Bool/Unit/opaque not \
-             foldable")
+      | Ok a', Ok b' -> (
+          (* Residual PEq is integer: coerce Bool → 0/1 so [let f = true;
+             require-eq f true] works under No_fields. *)
+          match (as_int_residual a', as_int_residual b') with
+          | Some a'', Some b'' -> Ok (Ast.Eq (a'', b''))
+          | _ ->
+              Error
+                "PasCard lower: Eq requires Int/Bool constants (host-fold) or \
+                 Var/Int residual (CPS PEq); Unit/opaque not foldable"))
   | Ast.Ne (a, b) -> (
       match (fold_expr ~funs a, fold_expr ~funs b) with
       | Error msg, _ | _, Error msg -> Error msg
       | Ok (Ast.Int x), Ok (Ast.Int y) -> Ok (Ast.Bool (x <> y))
       | Ok (Ast.Bool x), Ok (Ast.Bool y) -> Ok (Ast.Bool (x <> y))
-      | Ok ((Ast.Int _ | Ast.Var _) as a'),
-        Ok ((Ast.Int _ | Ast.Var _) as b') ->
-          (* Keep as Ne for residual invert-via-If at Require/If site. *)
-          Ok (Ast.Ne (a', b'))
-      | Ok _, Ok _ ->
-          Error
-            "PasCard lower: Ne requires Int/Bool constants (host-fold) or \
-             Var/Int residual")
+      | Ok a', Ok b' -> (
+          match (as_int_residual a', as_int_residual b') with
+          | Some a'', Some b'' -> Ok (Ast.Ne (a'', b''))
+          | _ ->
+              Error
+                "PasCard lower: Ne requires Int/Bool constants (host-fold) or \
+                 Var/Int residual"))
   | Ast.Lt (a, b) -> (
       match (fold_expr ~funs a, fold_expr ~funs b) with
       | Error msg, _ | _, Error msg -> Error msg
@@ -333,12 +342,21 @@ let rec lower_stmt ~(funs : Ast.fun_decl list) (env : string list)
           | Ok c, Ok t, Ok e -> Ok (Cps_builder.if_ sp c t e)
           | Error msg, _, _ | _, Error msg, _ | _, _, Error msg -> Error msg))
   | Ast.Let (x, e, body) -> (
-      match lower_expr ~funs env sp e with
+      (* Bind bool constants as 0/1 so residual [require-eq flag true] → PEq. *)
+      match fold_expr ~funs e with
       | Error msg -> Error msg
-      | Ok e_term -> (
+      | Ok (Ast.Bool b) -> (
+          let e_term = Cps_builder.int sp (if b then 1 else 0) in
           match lower_stmt ~funs (x :: env) sp body with
           | Error msg -> Error msg
-          | Ok body_term -> Ok (Cps_builder.let_ sp x e_term body_term)))
+          | Ok body_term -> Ok (Cps_builder.let_ sp x e_term body_term))
+      | Ok e' -> (
+          match lower_expr ~funs env sp e' with
+          | Error msg -> Error msg
+          | Ok e_term -> (
+              match lower_stmt ~funs (x :: env) sp body with
+              | Error msg -> Error msg
+              | Ok body_term -> Ok (Cps_builder.let_ sp x e_term body_term))))
   | Ast.Require (e, msg) -> (
       match desugar_require ~funs e msg Ast.Accept with
       | Error m -> Error m
@@ -398,7 +416,9 @@ let inject_host_metadata (p : Ast.program) (body : Ast.stmt) : Ast.stmt =
   let body =
     match p.redeemer with
     | Some (Ast.Int n) -> Ast.Let ("redeemer_tag", Ast.Int n, body)
-    | Some (Ast.Bool b) -> Ast.Let ("redeemer_tag", Ast.Bool b, body)
+    | Some (Ast.Bool b) ->
+        (* 0/1 int so residual PEq matches [require-eq redeemer_tag true]. *)
+        Ast.Let ("redeemer_tag", Ast.Int (if b then 1 else 0), body)
     | Some Ast.Unit -> Ast.Let ("redeemer_tag", Ast.Int 0, body)
     | Some Ast.Opaque | None -> body
   in

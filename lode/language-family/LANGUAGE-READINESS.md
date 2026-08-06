@@ -19,12 +19,12 @@ Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 
 | WP | Status | Evidence | Blocker |
 |----|--------|----------|---------|
-| PASC-0 syntax/grammar | **partial→advanced** | Menhir: nested arms; exhaustiveness; **`require-ne`/`if-ne`**; **true/false** operands; **`when Tag(bind)`**; Menhir-only corpus; Pretty; ≥40 errors | Full ISO Pascal; Constr field extract |
-| PASC-1 types/schemas | **partial→advanced** | enum/variant/record; tag when + **payload surface** `Claim(amount)`; Host_codec; exhaustiveness | Nested Constr payload match in CEK; field projection; ADR-038 |
-| PASC-2 PasCore scalar control | **partial→advanced** | If/Seq/Require/Let; **Ne**; pure+block fns; residual PAdd/PEq invert; Host_eval; DA | Nested recursion; multi-path merge edge cases |
-| PASC-3 C01+C06 + SC eval | **partial→advanced** | Live SC C01/C06; shared reject axes; datum≡Host_codec; Menhir-only; **159 OK** | Full SC Data field decode into CPS (still flat inject) |
+| PASC-0 syntax/grammar | **partial→advanced** | Menhir: nested arms; exhaustiveness; ne/bool; **`when Tag(bind)`**; Menhir-only corpus; Pretty; ≥40 errors | Full ISO Pascal; Constr field extract |
+| PASC-1 types/schemas | **partial→advanced** | enum/variant/record; payload surface; Host_codec; exhaustiveness | Nested Constr payload match in CEK; field projection; ADR-038 |
+| PASC-2 PasCore scalar control | **partial→advanced** | If/Seq/Require/Let; **Ne**; **residual Var/Bool via 0/1 PEq**; pure+block; Host_eval; DA | Nested recursion; multi-path merge edge cases |
+| PASC-3 C01+C06 + SC eval | **partial→advanced** | Live SC C01/C06; shared reject axes; datum≡Host_codec; Menhir-only; **160 OK** | Full SC Data field decode into CPS (still flat inject) |
 | PASC-4 bounded collections | **partial** | `Bound_coll` host max-len list + map/filter/sum/threshold; residual `to_threshold_program`; `c04_threshold_host` uncosted | Surface list syntax; CPS bounded loops; cost formula |
-| PASC-5 purposes/artifacts | **partial** | purpose + redeemer + schema headers | Six purposes full surface |
+| PASC-5 purposes/artifacts | **partial→advanced** | **All six purposes** Menhir parse+compile; redeemer+schema headers | Source maps/blueprint/CLI full dossier; LSP |
 | PASC-6 audit preview | **open** | — | |
 
 ## AdaBasic (prototype) — ABAS-*

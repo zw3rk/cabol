@@ -1838,7 +1838,7 @@ let test_require_ne_and_if_ne _ =
           assert_bool "host reject when equal"
             (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p2)))
 
-(* PASC-0: true/false operands (host-fold constants; residual Bool+Var deferred). *)
+(* PASC-0: true/false operands + residual Var/Bool via 0/1 PEq encoding. *)
 let test_bool_operands _ =
   let src =
     "program B\nparams ctx\nrequire-eq true true\nrequire-ne false true\nif-ne-accept false true\n"
@@ -1849,7 +1849,6 @@ let test_bool_operands _ =
       assert_bool "host accept bool"
         (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
       assert_artifacts_ok ~label:"bool operands" (Pascard.compile_program p);
-      (* let flag = true parses; host_eval folds; residual Var/Bool not yet *)
       let with_let =
         "program B\nparams ctx\nlet flag = true\nrequire-eq flag true\naccept\n"
       in
@@ -1857,7 +1856,47 @@ let test_bool_operands _ =
       | Error m -> assert_failure ("let true: " ^ m)
       | Ok p2 ->
           assert_bool "host_eval let true"
-            (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p2)))
+            (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p2));
+          assert_artifacts_ok ~label:"residual Var/Bool eq"
+            (Pascard.compile_program p2);
+          let out = Pascard.compile_program p2 in
+          (match out.artifacts with
+          | None -> assert_failure "arts"
+          | Some a ->
+              assert_bool "BE-009 unit residual bool"
+                (Eval_reference.is_unit_success
+                   (Eval_reference.evaluate_validator a))))
+
+(* PASC-5 partial: all six purposes parse+compile via Menhir. *)
+let test_menhir_six_purposes _ =
+  let purposes =
+    [
+      "spending";
+      "minting";
+      "rewarding";
+      "certifying";
+      "voting";
+      "proposing";
+    ]
+  in
+  List.iter
+    (fun pur ->
+      let src =
+        Printf.sprintf
+          "program P\nparams ctx\npurpose %s\nrequire-true\naccept\n" pur
+      in
+      match Pascard.Parse.menhir_of_string src with
+      | Error m -> assert_failure (pur ^ ": " ^ m)
+      | Ok p -> (
+          match p.purpose with
+          | None -> assert_failure (pur ^ " purpose None")
+          | Some pur' ->
+              assert_equal ~printer:(fun s -> s) pur
+                (String.lowercase_ascii
+                   (Cabol_kernel.Script_context.purpose_to_string pur'));
+              assert_artifacts_ok ~label:("purpose " ^ pur)
+                (Pascard.compile_program p)))
+    purposes
 
 (* PASC-1: when Claim(amount) payload syntax (tag match; bind surface-only). *)
 let test_when_payload_syntax _ =
@@ -2888,7 +2927,9 @@ let suite =
                ());
          "PASC-0: Menhir primary accept+compile" >:: test_menhir_primary_accept;
          "PASC-0/2: require-ne + if-ne" >:: test_require_ne_and_if_ne;
-         "PASC-0: true/false operands" >:: test_bool_operands;
+         "PASC-0: true/false operands + residual Var/Bool"
+         >:: test_bool_operands;
+         "PASC-5: Menhir six purposes" >:: test_menhir_six_purposes;
          "PASC-1: when Claim(amount) payload syntax"
          >:: test_when_payload_syntax;
          "PASC-0: Menhir nested if in case arm"
