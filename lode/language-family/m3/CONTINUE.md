@@ -43,3 +43,5 @@ make test-frontends
 **Update 2026-08-06:** PasCard IR now includes Seq/Require/RequireLovelaceLeq (17 tests). See PASCARD-C01-ROADMAP.md.
 
 **Update:** C01 roadmap steps **1–3 shipped** (`3060be0a`): Spending stamp, Eq/Lt/Le host-fold, multi-asset `RequireValueLeq`. PasCard tests **33**. Next: step 4 param binding / step 5 surface syntax.
+
+**Update:** C01 steps **1–5 shipped** (`753bf18b`): Var/Let params + line-oriented `.pascard` surface. PasCard tests **44**.
