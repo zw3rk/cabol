@@ -70,6 +70,59 @@ let test_facts_query_miss_reject _ =
   assert_bool "facts reject: no compiler Error"
     (not (Diagnostic.has_error out.diagnostics))
 
+(** D2: Horn rule allowed(X) :- authorized(X), active(X) — host derive. *)
+let test_rule_derive_allowed _ =
+  let store = Facts.fixture_allowed_rule () in
+  assert_bool "alice allowed after rule"
+    (Facts.query_holds store ~pred:"allowed" ~args:[ "alice" ]);
+  assert_bool "bob not allowed (no active)"
+    (not (Facts.query_holds store ~pred:"allowed" ~args:[ "bob" ]));
+  let base =
+    Facts.empty
+    |> fun s -> Facts.assert_fact s ~pred:"authorized" ~args:[ "alice" ]
+    |> fun s -> Facts.assert_fact s ~pred:"active" ~args:[ "alice" ]
+  in
+  assert_bool "body holds for alice"
+    (Facts.body_holds base Facts.rule_allowed.body ~args:[ "alice" ]);
+  let out =
+    Facts.compile_from_rule ~name:"CardaLog-rule-ok" base Facts.rule_allowed
+      ~args:[ "alice" ] ~reject_message:"not allowed"
+  in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure
+        (Printf.sprintf "rule accept: expected artifacts; diags=[%s]" diags)
+  | Some arts ->
+      assert_bool "rule accept: uplc non-empty"
+        (String.length arts.uplc_text > 0));
+  assert_bool "rule accept: no Error" (not (Diagnostic.has_error out.diagnostics))
+
+(** D2: rule body incomplete → reject compile. *)
+let test_rule_miss_reject _ =
+  let base =
+    Facts.empty
+    |> fun s -> Facts.assert_fact s ~pred:"authorized" ~args:[ "bob" ]
+  in
+  let out =
+    Facts.compile_from_rule ~name:"CardaLog-rule-miss" base Facts.rule_allowed
+      ~args:[ "bob" ] ~reject_message:"not allowed"
+  in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure
+        (Printf.sprintf "rule reject: expected artifacts; diags=[%s]" diags)
+  | Some arts ->
+      assert_bool "rule reject: uplc non-empty"
+        (String.length arts.uplc_text > 0));
+  assert_bool "rule reject: no compiler Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
 let suite =
   "cardalog"
   >::: [
@@ -77,6 +130,8 @@ let suite =
          "smoke_program name/params" >:: test_smoke_program_is_named;
          "facts query holds → accept" >:: test_facts_query_holds_accept;
          "facts query miss → reject" >:: test_facts_query_miss_reject;
+         "rule allowed(X) derive → accept" >:: test_rule_derive_allowed;
+         "rule body miss → reject" >:: test_rule_miss_reject;
        ]
 
 let () = run_test_tt_main suite

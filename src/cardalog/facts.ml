@@ -72,3 +72,46 @@ let compile_query ?config ~(name : string) (store : store) ~(pred : string)
 (** Fixture store: [authorized("alice")]. *)
 let fixture_authorized_alice () : store =
   assert_fact empty ~pred:"authorized" ~args:[ "alice" ]
+
+(** D2 — one nonrecursive Horn rule evaluated on the host.
+
+    Rule shape: [head(args) :- body1(args), body2(args), ... ]
+    (same arity on every atom; shared arg vector — finite, det, no search). *)
+
+type rule = {
+  head : string;
+  body : string list;
+      (** Body predicate names; each applied to the same [args] as the head. *)
+}
+
+(** Does every body atom hold for [args] in [store]? *)
+let body_holds (store : store) (body : string list) ~(args : string list) : bool
+    =
+  List.for_all (fun pred -> query_holds store ~pred ~args) body
+
+(** Derive [head(args)] when the rule body holds; otherwise leave store. *)
+let apply_rule (store : store) (rule : rule) ~(args : string list) : store =
+  if body_holds store rule.body ~args then
+    assert_fact store ~pred:rule.head ~args
+  else store
+
+(** Fixed rule: [allowed(X) :- authorized(X), active(X)]. *)
+let rule_allowed : rule = { head = "allowed"; body = [ "authorized"; "active" ] }
+
+(** Fixture: alice authorized+active → derive allowed(alice);
+    bob authorized only → allowed(bob) does not hold. *)
+let fixture_allowed_rule () : store =
+  let s =
+    empty
+    |> fun s -> assert_fact s ~pred:"authorized" ~args:[ "alice" ]
+    |> fun s -> assert_fact s ~pred:"active" ~args:[ "alice" ]
+    |> fun s -> assert_fact s ~pred:"authorized" ~args:[ "bob" ]
+  in
+  let s = apply_rule s rule_allowed ~args:[ "alice" ] in
+  apply_rule s rule_allowed ~args:[ "bob" ]
+
+(** Compile from a derived (or missing) head after applying [rule]. *)
+let compile_from_rule ?config ~(name : string) (store : store) (rule : rule)
+    ~(args : string list) ~(reject_message : string) : Compile.compile_outcome =
+  let store' = apply_rule store rule ~args in
+  compile_query ?config ~name store' ~pred:rule.head ~args ~reject_message

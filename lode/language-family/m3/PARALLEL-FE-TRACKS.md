@@ -92,8 +92,10 @@ lower via `Cps_builder` only.
 | A2 | **TYPE/ENUM host stubs** — map surface INT/BOOL (and one ENUM tag) onto `Kernel.Types` or local nominal wrappers; no parser | Type-table tests; one program using typed Dim still host-folds |
 | A3 | **Explain-shaped diagnostics** — host messages for failed Require (string only; no backend diagnostic redesign) | Failed Require carries stable message; still No_fields compile |
 
-### In-tree now (A1 start)
-- `src/adabasic/basic_ir.ml` + tests in `test/adabasic/`
+### In-tree now
+- **A1 done:** `src/adabasic/basic_ir.ml` + REQUIRE fold/compile tests
+- **A2 done:** `src/adabasic/basic_types.ml` — INT→`Types.Lovelace`, Status ENUM,
+  typed Dim program still host-folds
 
 ---
 
@@ -125,8 +127,9 @@ CPS only after host proof.
 | C2 | **Filter → decision** — filter rows by Value predicate; if any/all hold → accept else reject CPS | 2 compile cases from host table fixture |
 | C3 | **Multi-asset contains** — use `Value.contains` / asset singletons on rows | Host tests for token obligation; one compile path |
 
-### In-tree now (C1 start)
-- `src/karda/table.ml` + tests in `test/karda/`
+### In-tree now
+- **C1 done:** `src/karda/table.ml` — row/Value, lovelace_leq, map/filter stubs
+- **C2 done:** `compile_filter_decision` Any/All → accept/reject CPS + tests
 
 ---
 
@@ -155,8 +158,9 @@ else reject.
 | D2 | **One Horn rule (host)** — single nonrecursive rule evaluated on host; still det | Rule fixture tests; compile from derived fact |
 | D3 | **Witness label (host only)** — query returns proof label string (not on-chain yet); message on reject | Label stable in tests; No_fields still |
 
-### In-tree now (D1 start)
-- `src/cardalog/facts.ml` + tests in `test/cardalog/`
+### In-tree now
+- **D1 done:** ground facts + `query_holds` + accept/reject compile
+- **D2 done:** one Horn rule `allowed(X) :- authorized(X), active(X)` host-side
 
 ---
 

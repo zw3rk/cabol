@@ -64,6 +64,49 @@ let test_table_filter_map_stubs _ =
   | [ r ] -> assert_equal ~printer:string_of_int 110 (Table.row_lovelace_int r)
   | _ -> assert_failure "expected one mapped row"
 
+(** C2: any row covers 1 ADA → accept compile. *)
+let test_filter_any_accept _ =
+  let tbl = Table.fixture_two_outputs () in
+  let pred = Table.row_lovelace_leq ~need:1_000_000 in
+  assert_bool "any covers 1 ADA" (Table.rows_decide Table.Any pred tbl);
+  let out =
+    Table.compile_filter_decision ~name:"Karda-any-ok" ~mode:Table.Any ~pred
+      ~reject_message:"no output covers need" tbl
+  in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure
+        (Printf.sprintf "filter any: expected artifacts; diags=[%s]" diags)
+  | Some arts ->
+      assert_bool "filter any: uplc non-empty" (String.length arts.uplc_text > 0));
+  assert_bool "filter any: no Error" (not (Diagnostic.has_error out.diagnostics))
+
+(** C2: all rows cover 1 ADA → reject (poor row fails). *)
+let test_filter_all_reject _ =
+  let tbl = Table.fixture_two_outputs () in
+  let pred = Table.row_lovelace_leq ~need:1_000_000 in
+  assert_bool "not all cover 1 ADA" (not (Table.rows_decide Table.All pred tbl));
+  let out =
+    Table.compile_filter_decision ~name:"Karda-all-miss" ~mode:Table.All ~pred
+      ~reject_message:"not every output covers need" tbl
+  in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure
+        (Printf.sprintf
+           "filter all reject: expected artifacts; diags=[%s]" diags)
+  | Some arts ->
+      assert_bool "filter all reject: uplc non-empty"
+        (String.length arts.uplc_text > 0));
+  assert_bool "filter all reject: no compiler Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
 let suite =
   "karda"
   >::: [
@@ -72,6 +115,8 @@ let suite =
          "table lovelace_leq ok" >:: test_table_lovelace_leq_ok;
          "table lovelace_leq short" >:: test_table_lovelace_leq_short;
          "table filter/map stubs" >:: test_table_filter_map_stubs;
+         "filter any → accept" >:: test_filter_any_accept;
+         "filter all → reject" >:: test_filter_all_reject;
        ]
 
 let () = run_test_tt_main suite

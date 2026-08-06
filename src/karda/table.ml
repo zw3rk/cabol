@@ -47,3 +47,67 @@ let filter_rows (f : row -> bool) (tbl : t) : t = List.filter f tbl
     test fixtures use small amounts). *)
 let row_lovelace_int (r : row) : int =
   Z.to_int (Types.Lovelace.to_z (Value.lovelace r.value))
+
+(** C2 — host decision from filtered rows → Accept/Reject CPS.
+
+    [mode = `Any]: accept if at least one row passes [pred].
+    [mode = `All]: accept if table non-empty and every row passes [pred].
+    Empty table under [`All] rejects (no proof of coverage). *)
+
+open Cabol_backend
+
+type decision_mode = Any | All
+
+let span_for (name : string) : Cps_builder.span =
+  Cps_builder.synthetic_span ~filename:("karda:" ^ name) ()
+
+let decision_program ~(name : string) ~(accept : bool) ~(reject_message : string)
+    : Cabol_cps.Cps_ast.program =
+  let sp = span_for name in
+  let body =
+    if accept then Cps_builder.halt sp (Cps_builder.unit sp)
+    else Cps_builder.error sp reject_message
+  in
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+
+let rows_decide (mode : decision_mode) (pred : row -> bool) (tbl : t) : bool =
+  match mode with
+  | Any -> List.exists pred tbl
+  | All -> tbl <> [] && List.for_all pred tbl
+
+(** Filter-shaped host proof: if decision holds, accept CPS else reject. *)
+let compile_filter_decision ?config ~(name : string) ~(mode : decision_mode)
+    ~(pred : row -> bool) ~(reject_message : string) (tbl : t) :
+    Compile.compile_outcome =
+  let config =
+    Option.value config ~default:(
+      let c = Backend_config.default () in
+      {
+        c with
+        language_id = "karda";
+        language_version = "0.0.0";
+        compiler_version = "karda-table";
+        deterministic_seed = "karda-table";
+        emit_source_map = false;
+      })
+  in
+  let accept = rows_decide mode pred tbl in
+  let program = decision_program ~name ~accept ~reject_message in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "karda";
+      language_version = "0.0.0";
+      purpose = Some Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
+(** Fixture: two lovelace rows (rich + poor). *)
+let fixture_two_outputs () : t =
+  empty
+  |> fun t -> add_row t (row_of_lovelace ~id:"rich" ~lovelace:2_000_000)
+  |> fun t -> add_row t (row_of_lovelace ~id:"poor" ~lovelace:100_000)

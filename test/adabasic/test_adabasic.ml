@@ -71,6 +71,51 @@ let test_basic_ir_require_positive_fail _ =
   assert_bool "basic_ir fail: no Error diagnostics from compiler"
     (not (Diagnostic.has_error out.diagnostics))
 
+(** A2: INT surface maps to Kernel.Types.Lovelace (Z-backed). *)
+let test_basic_types_int_kernel _ =
+  let l = Basic_types.int_to_kernel_lovelace 42 in
+  assert_equal ~printer:string_of_int 42 (Basic_types.lovelace_to_int l);
+  match Basic_types.map_surface Basic_types.empty_table Basic_types.Int with
+  | Ok Basic_types.KInt -> ()
+  | Ok _ -> assert_failure "expected KInt"
+  | Error m -> assert_failure m
+
+(** A2: Status ENUM tags; unknown tag rejected. *)
+let test_basic_types_enum_table _ =
+  let tt = Basic_types.fixture_status_enum () in
+  assert_bool "Ok in Status"
+    (Basic_types.enum_tag_ok tt ~enum_name:"Status" ~tag:"Ok");
+  assert_bool "Weird not in Status"
+    (not (Basic_types.enum_tag_ok tt ~enum_name:"Status" ~tag:"Weird"));
+  (match Basic_types.map_surface tt (Basic_types.Enum "Status") with
+  | Ok (Basic_types.KEnum_tag "Status") -> ()
+  | Ok _ -> assert_failure "expected KEnum_tag Status"
+  | Error m -> assert_failure m);
+  match
+    Basic_types.check_init tt ~surface:(Basic_types.Enum "Status")
+      ~init_kind:(Basic_types.KEnum_tag "Weird")
+  with
+  | Ok () -> assert_failure "expected tag check to fail"
+  | Error _ -> ()
+
+(** A2: typed Dim INT + Status ENUM still host-folds and compiles. *)
+let test_basic_ir_typed_dim_enum_ok _ =
+  let p = Basic_ir.typed_dim_status_ok ~name:"AdaBasic-typed-ok" ~amount:7 in
+  (match Basic_ir.to_cps p with
+  | Error m -> assert_failure ("to_cps: " ^ m)
+  | Ok cps -> assert_equal ~printer:(fun s -> s) "AdaBasic-typed-ok" cps.name);
+  let out = Basic_ir.compile_program p in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure
+        (Printf.sprintf "typed dim: expected artifacts; diags=[%s]" diags)
+  | Some arts ->
+      assert_bool "typed dim: uplc non-empty" (String.length arts.uplc_text > 0));
+  assert_bool "typed dim: no Error" (not (Diagnostic.has_error out.diagnostics))
+
 let suite =
   "adabasic"
   >::: [
@@ -78,6 +123,9 @@ let suite =
          "smoke_program name/params" >:: test_smoke_program_is_named;
          "basic_ir REQUIRE x>0 (x=5) accept" >:: test_basic_ir_require_positive_ok;
          "basic_ir REQUIRE x>0 (x=0) reject" >:: test_basic_ir_require_positive_fail;
+         "basic_types INT → Kernel.Lovelace" >:: test_basic_types_int_kernel;
+         "basic_types Status ENUM table" >:: test_basic_types_enum_table;
+         "basic_ir typed Dim INT+ENUM accept" >:: test_basic_ir_typed_dim_enum_ok;
        ]
 
 let () = run_test_tt_main suite
