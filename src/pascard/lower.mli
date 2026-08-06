@@ -23,7 +23,7 @@
           via identity-cont ([TLetCont k [r] (TVar r) (TPrimApp …)])}
        {- other mixes (Unit, residual Bool, …) → [Error]}}
     - [Lt]/[Le]: host-fold constant [Int] only; residual [Var] → [Error]
-      (no [PLt]/[PLte] path yet)
+      residual [Lt]/[Le] (Var/Int) → [PLt]/[PLte]
     - [Require (e, msg)] (alone) → fold [e], then desugar to [If]/[Reject]
       with success = [Accept]
       ([Unit] → [Reject "require unit"]; [Int n] truthy iff [n <> 0];

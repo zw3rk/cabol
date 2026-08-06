@@ -323,8 +323,8 @@ val minting_policy_c06_ast :
   unit ->
   Ast.program
 
-(** C02-shaped multi-sig threshold using host-folded [Le threshold present].
-    Not ScriptContext signer-list decode. *)
+(** C02 residual multi-sig: [Let n_signers] + [Require (Le threshold Var)]
+    → CPS [PLte]. Not ScriptContext signer-list decode. *)
 val multi_sig_threshold_c02_ast :
   ?name:string ->
   ?params:string list ->
@@ -333,6 +333,10 @@ val multi_sig_threshold_c02_ast :
   present:int ->
   unit ->
   Ast.program
+
+(** C03 schema fingerprint host-fold + residual purpose_tag [PEq]. *)
+val schema_purpose_lock_c03_ast :
+  ?name:string -> ?params:string list -> unit -> Ast.program
 
 (** The [Backend_input.t] that [compile_program] feeds to
     [Compile.compile_from_cps]: [Lower.to_cps] then [make_input] stamped

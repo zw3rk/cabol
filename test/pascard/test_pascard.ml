@@ -1032,6 +1032,16 @@ let test_multi_sig_c02_met_compile_eval _ =
   let p =
     Pascard.multi_sig_threshold_c02_ast ~threshold:2 ~present:3 ()
   in
+  (* Residual shape: Let n_signers + If (PLte …). *)
+  (match Pascard.Lower.to_cps p with
+  | Error m -> assert_failure ("msig to_cps: " ^ m)
+  | Ok cps -> (
+      match cps.body with
+      | Cabol_cps.Cps_ast.TLet ("n_signers", TValue (VInt 3), TIf _) -> ()
+      | Cabol_cps.Cps_ast.TLet ("n_signers", TValue (VInt 3), _) -> ()
+      | _ ->
+          assert_failure
+            "expected Let n_signers + residual If (PLte) for C02 multi-sig"));
   assert_artifacts_ok ~label:"msig c02 met compile" (Pascard.compile_program p);
   let r = eval_validator_of_program p in
   assert_bool
@@ -1048,6 +1058,21 @@ let test_multi_sig_c02_short_eval_failure _ =
     (Printf.sprintf "msig short → Failure; got %s"
        (Eval_reference.string_of_outcome r))
     (Eval_reference.is_failure r)
+
+let test_schema_c03_lock_compile_eval _ =
+  let p = Pascard.schema_purpose_lock_c03_ast () in
+  assert_artifacts_ok ~label:"schema c03 compile" (Pascard.compile_program p);
+  (match Pascard.Lower.to_cps p with
+  | Error m -> assert_failure m
+  | Ok cps -> (
+      match cps.body with
+      | Cabol_cps.Cps_ast.TLet ("purpose_tag", TValue (VInt 0), _) -> ()
+      | _ -> assert_failure "expected Let purpose_tag residual for C03"));
+  let r = eval_validator_of_program p in
+  assert_bool
+    (Printf.sprintf "schema c03 → unit; got %s"
+       (Eval_reference.string_of_outcome r))
+    (Eval_reference.is_unit_success r)
 
 (* -------------------------------------------------------------------------- *)
 (* Surface let <id> = <int> → Ast.Let                                         *)
@@ -1448,10 +1473,12 @@ let suite =
          >:: test_eval_redeemer_peq_accept;
          "BE-009 eval: minting C06 showcase accept"
          >:: test_eval_minting_c06_accept;
-         "M4: multi-sig C02 host-fold met compile+eval"
+         "M4: multi-sig C02 residual PLte met compile+eval"
          >:: test_multi_sig_c02_met_compile_eval;
-         "M4: multi-sig C02 host-fold short → Failure"
+         "M4: multi-sig C02 residual short → Failure"
          >:: test_multi_sig_c02_short_eval_failure;
+         "M4: schema+purpose C03 residual compile+eval"
+         >:: test_schema_c03_lock_compile_eval;
        ]
 
 let () = run_test_tt_main suite

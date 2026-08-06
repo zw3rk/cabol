@@ -13,10 +13,11 @@
 
 ## Evidence anchors
 
-- PasCard package tests include multi-contract progression (C01 vesting, C06 mint, C02 host multi-sig fixture when landed)
-- BE-009 observational tests for accept/reject on exercised classes
+- PasCard multi-contract progression: C01 vesting, **C02 residual PLte multi-sig** (`Let n_signers` + `Require Le`), **C03 schema fingerprint + purpose_tag PEq**, C06 mint
+- CABOL family Class A set (7 thematic fixtures) via `make test-class-a-family` — see `CABOL-FAMILY-FIXTURES.md`
+- BE-009 observational accept/reject on exercised classes
 - M3 gate kept A/C/D as prototypes
 
 ## Revisit
 
-Full C02 ScriptContext multi-sig observational eval after SC-decode; then re-open M4 depth gate.
+Full C02 ScriptContext multi-sig observational eval after SC-decode; dedicated CABOL C01–C06 ports (current set is thematic stand-ins).

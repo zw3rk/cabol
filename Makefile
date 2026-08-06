@@ -158,6 +158,12 @@ test-frontends: ## Run all FE smokes (pascard + adabasic + karda + cardalog)
 	@$(MAKE) --no-print-directory test-karda
 	@$(MAKE) --no-print-directory test-cardalog
 
+.PHONY: test-class-a-family
+test-class-a-family: ## Class A UPLC identity on CABOL family fixture set (M4)
+	@echo "Running Class A family fixtures (backend ≡ legacy)..."
+	@bash lode/language-family/m4/scripts/class-a-family-fixtures.sh \
+		"$${CLASS_A_OUT:-.scratch/class-a-family}"
+
 test-integration: ## Run integration tests only
 	@echo "Running integration tests..."
 	@dune test test/integration

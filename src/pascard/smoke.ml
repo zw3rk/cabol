@@ -466,12 +466,11 @@ let minting_policy_c06_ast ?(name = "PasCard-minting-c06")
   in
   { name; params; body; purpose; spending_view = None; redeemer = Some Ast.Unit }
 
-(** C02-shaped multi-sig threshold (host-fold constants).
+(** C02-shaped multi-sig threshold with **residual** comparison.
 
-    Models “need [threshold] of [present] signers” as
-    [Require (Ge (Int present, Int threshold), …)] host-folded at lower —
-    not ScriptContext signatory list decode (blocked on SC-decode). Compiles
-    and BE-009-evals when present ≥ threshold. *)
+    Binds [n_signers = present] then [Require (Le (threshold, Var n_signers))]
+    so lower emits CPS [PLte] (not host-fold of two constants). Still not
+    ScriptContext signatory-list decode (SC-decode blocked). *)
 let multi_sig_threshold_c02_ast ?(name = "PasCard-msig-c02")
     ?(params = [ "ctx" ]) ?(purpose = None) ~(threshold : int)
     ~(present : int) () : Ast.program =
@@ -479,12 +478,67 @@ let multi_sig_threshold_c02_ast ?(name = "PasCard-msig-c02")
     name;
     params;
     body =
-      Ast.Seq
-        ( Ast.Require
-            ( Ast.Le (Ast.Int threshold, Ast.Int present),
-              "multi-sig threshold not met" ),
-          Ast.Accept );
+      Ast.Let
+        ( "n_signers",
+          Ast.Int present,
+          Ast.Seq
+            ( Ast.Require
+                ( Ast.Le (Ast.Int threshold, Ast.Var "n_signers"),
+                  "multi-sig threshold not met" ),
+              Ast.Accept ) );
     purpose;
+    spending_view = None;
+    redeemer = None;
+  }
+
+(** C03-shaped schema + purpose lock (host fingerprint + residual purpose tag).
+
+    Host-folds [Schema.content_fingerprint] equality for the declared layout;
+    residual [Eq (Var "purpose_tag", Int 0)] for Spending tag injection
+    (0 = Spending stand-in). Not full ADR-038 deploy lock. *)
+let schema_purpose_lock_c03_ast ?(name = "PasCard-schema-c03")
+    ?(params = [ "ctx" ]) () : Ast.program =
+  let open Cabol_kernel in
+  let expected =
+    Schema.make ~name:"VestingDatum" ~version:1
+      ~fields:
+        [
+          { Schema.name = "beneficiary"; typ = "PubKeyHash" };
+          { Schema.name = "deadline"; typ = "PosixTime" };
+        ]
+  in
+  let actual =
+    Schema.make ~name:"VestingDatum" ~version:1
+      ~fields:
+        [
+          { Schema.name = "beneficiary"; typ = "PubKeyHash" };
+          { Schema.name = "deadline"; typ = "PosixTime" };
+        ]
+  in
+  let fp_ok =
+    String.equal
+      (Schema.content_fingerprint expected)
+      (Schema.content_fingerprint actual)
+  in
+  let body =
+    Ast.Let
+      ( "purpose_tag",
+        Ast.Int 0,
+        (* Spending stand-in *)
+        Ast.Seq
+          ( Ast.Require
+              (Ast.Bool fp_ok, "schema fingerprint mismatch"),
+            Ast.Seq
+              ( Ast.Require
+                  ( Ast.Eq (Ast.Var "purpose_tag", Ast.Int 0),
+                    "purpose not Spending" ),
+                Ast.Accept ) ) )
+  in
+  {
+    name;
+    params;
+    body;
+    purpose = Some Script_context.Spending;
     spending_view = None;
     redeemer = None;
   }
