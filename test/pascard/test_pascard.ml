@@ -1691,7 +1691,15 @@ let test_surface_c06_mint_sc _ =
       let fx = Cabol_kernel.Sc_fixture.c06_mint_accept_fixture () in
       let out, ev = Pascard.eval_with_sc_fixture fx p in
       assert_artifacts_ok ~label:"c06 surface" out;
-      assert_bool "c06 eval unit" (Eval_reference.is_unit_success ev)
+      assert_bool "c06 eval unit" (Eval_reference.is_unit_success ev);
+      (* PASC-3: C06 reject observational (redeemer axis) *)
+      let fx_bad = Cabol_kernel.Sc_fixture.c06_mint_reject_redeemer_fixture () in
+      let out_bad, ev_bad = Pascard.eval_with_sc_fixture fx_bad p in
+      assert_artifacts_ok ~label:"c06 surface reject" out_bad;
+      assert_bool
+        (Printf.sprintf "c06 surface reject Failure; got %s"
+           (Eval_reference.string_of_outcome ev_bad))
+        (Eval_reference.is_failure ev_bad)
 
 (** PASC-0 multi-line case: desugars to nested If, compiles + SC eval. *)
 let test_parse_case_redeemer_block _ =
@@ -1826,7 +1834,22 @@ let test_c06_live_sc _ =
       let fx = Cabol_kernel.Sc_fixture.c06_mint_accept_fixture () in
       let out, ev = Pascard.eval_with_sc_fixture fx p in
       assert_artifacts_ok ~label:"c06 live" out;
-      assert_bool "c06 accept" (Eval_reference.is_unit_success ev)
+      assert_bool "c06 accept" (Eval_reference.is_unit_success ev);
+      (* PASC-3: live SC residual reject — redeemer + lovelace axes *)
+      let fx_red = Cabol_kernel.Sc_fixture.c06_mint_reject_redeemer_fixture () in
+      let out_red, ev_red = Pascard.eval_with_sc_fixture fx_red p in
+      assert_artifacts_ok ~label:"c06 live reject redeemer" out_red;
+      assert_bool
+        (Printf.sprintf "c06 live redeemer reject Failure; got %s"
+           (Eval_reference.string_of_outcome ev_red))
+        (Eval_reference.is_failure ev_red);
+      let fx_lov = Cabol_kernel.Sc_fixture.c06_mint_reject_lovelace_fixture () in
+      let out_lov, ev_lov = Pascard.eval_with_sc_fixture fx_lov p in
+      assert_artifacts_ok ~label:"c06 live reject lovelace" out_lov;
+      assert_bool
+        (Printf.sprintf "c06 live lovelace reject Failure; got %s"
+           (Eval_reference.string_of_outcome ev_lov))
+        (Eval_reference.is_failure ev_lov)
 
 (** PASC-0: Menhir path accepts core surface without RD fallback. *)
 (* PASC-0/2: require-ne + if-ne residual invert PEq. *)
