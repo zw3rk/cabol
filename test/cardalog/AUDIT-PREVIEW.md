@@ -1,9 +1,14 @@
-# CardaLog — Audit Preview (CLOG-7 seed)
+# CardaLog — Audit Preview (CLOG-7)
 
 This is a **preview outline** for an external Datalog/Cardano review of the
 CardaLog relational frontend. It is deliberately short: it states the
 model, points at the shipped code, and lists open items. It is NOT a
 finished audit report.
+
+**Freeze candidate (W4):** CLOG-0…7 dossier **seed bar** closed under
+`src/cardalog` + `test/cardalog` with residual accept/reject via
+`Eval_reference`. Full surface syntax, multi-stratum scheduler, and
+on-chain relational engine remain out of scope.
 
 ## 1. Finite relational model — no on-chain Prolog
 
@@ -22,87 +27,102 @@ interpreter on-chain**.
   accept → unit success, reject → `Failure` + an `error` term in the
   UPLC text (see `test_*_policy` residual tests).
 
-## 2. Stratified NAF seed, aggregates, bounded closure
+## 2. Modes, det, stratified NAF, aggregates, bags, bounded closure
 
+- **Modes + det (CLOG-1).** `check_mode` enforces range-restriction and
+  safe negation (`CLOG-E1004` / `CLOG-E1005`). `check_determinism` checks
+  declared `Det` / `SemiDet` against distinct head solutions on a finite
+  base (`CLOG-E1208` multi under SemiDet, `CLOG-E1209` Det ≠ 1). One mode
+  (`In`) only — out-modes deferred.
 - **Stratified negation-as-failure (CLOG-4).** A negated literal
   (`not pred(args)`) is a single closed-world membership test. Mode
-  check (`check_mode`, errors `CLOG-E1004`/`CLOG-E1005`) enforces that
-  every variable in a negated literal is bound by an earlier positive
-  goal, so negation ranges only over extensional facts — never over an
-  intensional head derived in the same stratum. No recursion through
-  negation. See `rule_safe`, `not_holds`.
-- **Aggregates (CLOG-3).** `count_atoms` and `sum_int_column` evaluate
-  host-side over a finite relation; the residual stays a plain
-  accept/reject program. `sum_int_column` fails LOUD on type/arity
-  mismatch (no silent skipping).
-- **Bounded transitive closure (CLOG-5).** The ONE intentionally
-  recursive form: BFS over a finite `edge_pred/2` relation, hard-capped
-  at `max_depth` (`bounded_reachability`, `bounded_closure`). Recursion
-  ranges only over nodes already present in a finite extensional edge
-  relation; the cap is a hard stop, not an error. The status flag
-  (`Converged` / `HitBound`) is **honest**: `HitBound` is reported only
-  when the last frontier still leads to an undiscovered node.
+  check enforces that every variable in a negated literal is bound by an
+  earlier positive goal. No recursion through negation. See `rule_safe`,
+  `not_holds`.
+- **Aggregates + bags (CLOG-3).** `count_atoms` / `sum_int_column` over
+  SET relations; `assert_bag_fact` / `count_bag_atoms` / `distinct_of`
+  for multiset multiplicity (dossier §8.2). Residual stays plain
+  accept/reject. `sum_int_column` fails LOUD on type/arity mismatch.
+- **Bounded transitive closure (CLOG-5).** BFS over finite `edge_pred/2`,
+  hard-capped at `max_depth` (`bounded_reachability`, `bounded_closure`).
+  Status (`Converged` / `HitBound`) is honest.
 
 ## 3. Residual accept/reject + Eval_reference
 
 Every host policy funnels through `compile_decision` / `compile_policy`
 / `compile_policy_with_witness`. The residual UPLC carries no policy
-logic — it is a decision program. Each shipped policy has a residual
-test asserting the accept/reject outcome both ways:
+logic — it is a decision program. Shipped residual paths:
 
-- `compile_decision` directly (aggregates, bounded closure),
-- `compile_policy_with_witness` (joins, NAF) — embeds the witness
-  label in the reject message.
+- vault / signer (CLOG-2 joins)
+- aggregate sum/count thresholds + bag-count threshold (CLOG-3)
+- `safe` / `eligible` NAF (CLOG-4)
+- delegation reachability (CLOG-5)
 
 `witness_recheck` re-derives the decision against the current base; a
 label string carries no trust by itself (adversarial cases covered:
 stale base, wrong args, wrong predicate, tampered missing→success,
 garbage).
 
-## 4. Open items for external review
+## 4. Planner string (CLOG-6)
 
-- **Bounded closure soundness.** Confirm the `HitBound` status honestly
-  reflects "more reachable nodes may exist past the cap" and never
-  overclaims `Converged`. Review the cycle-termination argument
-  (expanded-set dedup) on pathological graphs.
-- **Stratification completeness.** The seed enforces trivial
-  stratification (negation only over extensional facts). A future
-  multi-stratum scheduler is out of scope; review whether any realistic
-  policy could need negation over a derived head.
-- **Witness trust boundary.** Confirm `witness_recheck` is the sole
-  authority for label trust and that no on-chain path accepts a label
-  without re-derivation.
-- **Aggregate semantics.** `sum_int_column` fails loud; review whether a
-  silent-skip alternative is ever wanted for partial schemas.
-- **Determinism.** `explain_plan` and `explain_goal` produce stable
-  strings; confirm output ordering is fully determined for tooling use.
+`explain_plan` emits a deterministic multi-line plan: header
+`plan: rules=N`, per-rule head/arity/body-count/det, left-to-right goal
+predicates with `not_` markers, rule `name=`, and mode marker
+(`mode=ok` / `mode=err:CLOG-EXXXX`). Multi-rule plans carry mixed
+markers. Not a cost model — tooling/LSP seed surface.
 
-## 5. Shipped test-name anchors (CLOG-7)
+## 5. Open items for external review
 
-The OUnit case labels in `test/cardalog/test_cardalog.ml` (the strings in
-the `suite` list) that back the claims above. An external reader can grep
-these verbatim:
+- **Bounded closure soundness.** Confirm `HitBound` never overclaims
+  `Converged`. Cycle-termination (expanded-set dedup) on pathological
+  graphs.
+- **Stratification completeness.** Seed enforces trivial stratification
+  (negation only over extensional facts). Multi-stratum scheduler out of
+  scope.
+- **Witness trust boundary.** `witness_recheck` sole authority for label
+  trust; no on-chain path accepts a label without re-derivation.
+- **Aggregate semantics.** `sum_int_column` fails loud; bags are explicit
+  via `assert_bag_fact` (not default).
+- **Determinism.** `explain_plan` / `explain_goal` produce stable strings.
+- **Out-modes / multi / nondet.** Deferred; only `In` + Det/SemiDet seed.
 
-- **CLOG-4 — stratified NAF over finite facts:**
-  - `"CLOG-4 not_holds closed-world NAF"` — host `not_holds` membership.
-  - `"CLOG-4 safe(Who) NAF derive + witness"` — `safe/1` host derivation.
-  - `"CLOG-4 safe policy compile + Eval_reference"` — `safe` residual
-    accept/reject via `Eval_reference`.
-  - `"CLOG-4 eligible policy compile + Eval_reference (second NAF)"` —
-    the second distinct NAF policy (`eligible/1`) residual.
-- **CLOG-5 — bounded transitive closure:**
-  - `"CLOG-5 bounded_reachability (depth + status)"`,
-    `"CLOG-5 bounded_reachability HitBound honest"`,
-    `"CLOG-5 bounded_closure materializes reachable/2"`,
-    `"CLOG-5 bounded_closure HitBound honest"`,
-    `"CLOG-5 bounded_reachability cycle (no hang)"`,
-    `"CLOG-5 delegation-reach policy compile + Eval_reference"`.
+## 6. Shipped test-name anchors (CLOG-7)
+
+OUnit case labels in `test/cardalog/test_cardalog.ml` (the strings in
+the `suite` list). Grep these verbatim:
+
+- **CLOG-0 — explain tree:**
+  - `"CLOG-0 explain_goal host tree (ACCEPT + REJECT)"`
+- **CLOG-1 — modes + det:**
+  - `"relcore mode check (accept + reject)"`
+  - `"CLOG-1 check_determinism (SemiDet multi + Det zero)"`
+- **CLOG-2 — RelCore → CPS / vault / witness:**
+  - `"CLOG-2 recovery-vault policy compile+explain"`
+  - `"CLOG-2 recovery-vault reject → error term in UPLC"`
+  - `"CLOG-2 signer-role policy compile + Eval_reference"`
+  - `"CLOG-2 witness recheck hardening (label ≠ trust)"`
+- **CLOG-3 — aggregates + bags:**
+  - `"CLOG-3 count_atoms (SET cardinality)"`
+  - `"CLOG-3 count_atoms set semantics"`
+  - `"CLOG-3 sum_int_column (finite sum)"`
+  - `"CLOG-3 sum_int_column fails loud"`
+  - `"CLOG-3 aggregate sum-threshold policy (accept + reject)"`
+  - `"CLOG-3 aggregate count-threshold policy (accept + reject)"`
+  - `"CLOG-3 bags (multiset count + distinct_of)"`
+  - `"CLOG-3 bag-count policy (accept + reject)"`
+- **CLOG-4 — stratified NAF:**
+  - `"CLOG-4 not_holds closed-world NAF"`
+  - `"CLOG-4 safe(Who) NAF derive + witness"`
+  - `"CLOG-4 safe policy compile + Eval_reference"`
+  - `"CLOG-4 eligible policy compile + Eval_reference (second NAF)"`
+- **CLOG-5 — bounded closure:**
+  - `"CLOG-5 bounded_reachability (depth + status)"`
+  - `"CLOG-5 bounded_reachability HitBound honest"`
+  - `"CLOG-5 bounded_closure materializes reachable/2"`
+  - `"CLOG-5 bounded_closure HitBound honest"`
+  - `"CLOG-5 bounded_reachability cycle (no hang)"`
+  - `"CLOG-5 delegation-reach policy compile + Eval_reference"`
 - **CLOG-6 — planner string:**
-  - `"CLOG-6 explain_plan planner string"` — name + mode-check markers.
-- **CLOG-3 — aggregates:** `"CLOG-3 count_atoms (SET cardinality)"`,
-  `"CLOG-3 sum_int_column (finite sum)"`,
-  `"CLOG-3 aggregate sum-threshold policy (accept + reject)"`,
-  `"CLOG-3 aggregate count-threshold policy (accept + reject)"`.
+  - `"CLOG-6 explain_plan planner string"` (incl. multi-rule + mode-err)
 - **Witness trust (cross-cutting):**
-  - `"CLOG-2 witness recheck hardening (label ≠ trust)"` — adversarial
-    re-derivation cases (stale base, wrong args/predicate, tampering).
+  - `"CLOG-2 witness recheck hardening (label ≠ trust)"`
