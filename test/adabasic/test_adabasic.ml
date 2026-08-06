@@ -716,6 +716,71 @@ let test_surface_c01_evaluate_be009 _ =
            (Eval_reference.string_of_outcome ev_other))
         (Eval_reference.is_failure ev_other)
 
+(** ABAS-M4: BE-009 on a *parsed* multi-line IF surface program.
+
+    The IF construct had surface parse/compile coverage but no observational
+    eval — this closes that gap as the WO's "additional surface teaching path
+    with BE-009 accept+reject". A multi-line [IF … THEN / ELSE / END IF] over
+    a positive-amount gate is parsed, then evaluated via both
+    [Basic_ir.evaluate_program] (on the parsed program) and [Surface.parse_and_eval]
+    (on source). THEN-branch (x=5 > 0) → unit success; ELSE-branch (x=0) → Failure. *)
+let if_gate_surface_src ~x =
+  String.concat "\n"
+    [
+      "PROGRAM IfGateSurf";
+      "DIM x AS INT = " ^ string_of_int x;
+      "IF x > 0 THEN";
+      "ACCEPT";
+      "ELSE";
+      "REJECT x must be > 0";
+      "END IF";
+      "";
+    ]
+
+let test_surface_if_be009 _ =
+  (* THEN branch: x = 5 > 0 → ACCEPT → unit success on both entry points. *)
+  let p_ok =
+    match Surface.parse_program (if_gate_surface_src ~x:5) with
+    | Ok p -> p
+    | Error e -> assert_failure (Printf.sprintf "if parse ok: line %d: %s" e.line e.message)
+  in
+  assert_accept p_ok "surface-if-accept-fold";
+  let ev_ok_ir = Basic_ir.evaluate_program p_ok in
+  assert_bool
+    (Printf.sprintf "surface IF accept (IR eval) unit; got %s"
+       (Eval_reference.string_of_outcome ev_ok_ir))
+    (Eval_reference.is_unit_success ev_ok_ir);
+  let ev_ok_surf = Surface.parse_and_eval (if_gate_surface_src ~x:5) in
+  assert_bool
+    (Printf.sprintf "surface IF accept (parse_and_eval) unit; got %s"
+       (Eval_reference.string_of_outcome ev_ok_surf))
+    (Eval_reference.is_unit_success ev_ok_surf);
+  let out = Basic_ir.compile_program p_ok in
+  (match out.artifacts with
+  | None -> assert_failure "surface IF accept expected artifacts"
+  | Some a ->
+      assert_bool "uplc non-empty" (String.length a.uplc_text > 0);
+      assert_bool "source_map on surface IF"
+        (match a.source_map_v3 with Some sm -> String.length sm > 0 | None -> false));
+  assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics));
+  (* ELSE branch: x = 0 → REJECT → Failure on both entry points. *)
+  let p_bad =
+    match Surface.parse_program (if_gate_surface_src ~x:0) with
+    | Ok p -> p
+    | Error e -> assert_failure (Printf.sprintf "if parse bad: line %d: %s" e.line e.message)
+  in
+  assert_reject p_bad "surface-if-reject-fold";
+  let ev_bad_ir = Basic_ir.evaluate_program p_bad in
+  assert_bool
+    (Printf.sprintf "surface IF reject (IR eval) Failure; got %s"
+       (Eval_reference.string_of_outcome ev_bad_ir))
+    (Eval_reference.is_failure ev_bad_ir);
+  let ev_bad_surf = Surface.parse_and_eval (if_gate_surface_src ~x:0) in
+  assert_bool
+    (Printf.sprintf "surface IF reject (parse_and_eval) Failure; got %s"
+       (Eval_reference.string_of_outcome ev_bad_surf))
+    (Eval_reference.is_failure ev_bad_surf)
+
 let suite =
   "adabasic"
   >::: [
@@ -760,6 +825,8 @@ let suite =
          >:: test_c01_evaluate_be009_observational;
          "ABAS: surface C01 EVALUATE BE-009 accept+reject"
          >:: test_surface_c01_evaluate_be009;
+         "ABAS-M4: surface multi-line IF BE-009 accept+reject"
+         >:: test_surface_if_be009;
        ]
 
 let () = run_test_tt_main suite
