@@ -78,9 +78,65 @@ let is_reserved_ident (id : string) : bool =
   | "else" | "end-if" | "case" | "when" | "otherwise" | "end-case"
   | "lovelace-leq" | "require-value-leq" | "require-ne" | "let" | "params"
   | "purpose" | "redeemer" | "program" | "schema" | "type" | "enum" | "variant"
-  | "record" | "function" | "end-function" | "call" | "add" | "true" | "false" ->
+  | "record" | "function" | "end-function" | "call" | "add" | "true" | "false"
+  | "bound" | "require-len" | "threshold" | "of" ->
       true
   | _ -> false
+
+(** Bounds from [bound name max] headers (PASC-4); used by require-len. *)
+let current_bounds_rd : (string * int) list ref = ref []
+
+(** Types for case exhaustiveness (set while parsing headers). *)
+let current_types_rd : Ast.type_decl list ref = ref []
+
+let check_case_exhaustiveness_rd ~line ~(has_otherwise : bool)
+    (arms : (Ast.expr * Ast.stmt) list) : (unit, string) result =
+  let pat_names =
+    List.filter_map
+      (function Ast.Var name, _ -> Some name | _ -> None)
+      arms
+  in
+  if pat_names = [] then Ok ()
+  else
+    let tags_of = function
+      | Ast.Enum { tags; _ } | Ast.Variant { tags; _ } -> Some tags
+      | Ast.Record _ -> None
+    in
+    let rec find_owning = function
+      | [] -> None
+      | td :: rest -> (
+          match tags_of td with
+          | None -> find_owning rest
+          | Some tags ->
+              if List.exists (fun p -> List.exists (String.equal p) tags) pat_names
+              then Some tags
+              else find_owning rest)
+    in
+    match find_owning !current_types_rd with
+    | None -> Ok ()
+    | Some all_tags ->
+        let rec dups seen = function
+          | [] -> None
+          | x :: xs ->
+              if List.exists (String.equal x) seen then Some x
+              else dups (x :: seen) xs
+        in
+        (match dups [] pat_names with
+        | Some d ->
+            err ~line (Printf.sprintf "duplicate when %s in case" d)
+        | None ->
+            let missing =
+              List.filter
+                (fun t -> not (List.exists (String.equal t) pat_names))
+                all_tags
+            in
+            if missing <> [] && not has_otherwise then
+              err ~line
+                (Printf.sprintf
+                   "case not exhaustive (missing when %s; add otherwise or \
+                    cover all tags)"
+                   (String.concat ", " missing))
+            else Ok ())
 
 let parse_let_id ~line (id : string) : (string, string) result =
   if String.trim id = "" then err ~line "let binding empty name"
@@ -366,13 +422,54 @@ let parse_simple_stmt ~line ~(schema : Ast.schema_decl option)
               err ~line
                 "require-value-leq expects two integers (require-value-leq \
                  <need_lovelace> <have_lovelace>)")
+      | "require-len" -> (
+          match rest with
+          | [ name; ntok ] -> (
+              match parse_int ~ctx:"require-len" ~line ntok with
+              | Error m -> Error m
+              | Ok n -> (
+                  match List.assoc_opt name !current_bounds_rd with
+                  | None ->
+                      err ~line
+                        (Printf.sprintf
+                           "require-len unknown bound %S (declare with 'bound \
+                            %s <max>')"
+                           name name)
+                  | Some max_len ->
+                      if n < 0 then
+                        err ~line "require-len length must be ≥ 0"
+                      else if n > max_len then
+                        Ok
+                          (Ast.Require
+                             ( Ast.Bool false,
+                               Printf.sprintf
+                                 "BOUND_EXCEEDED: %s len %d > max %d" name n
+                                 max_len ))
+                      else Ok (Ast.Require (Ast.Bool true, "require-len"))))
+          | _ ->
+              err ~line "require-len expects 'require-len <name> <len>'")
+      | "threshold" -> (
+          (* threshold <need> of <present> *)
+          match rest with
+          | [ need_tok; "of"; present_tok ] | [ need_tok; "OF"; present_tok ]
+            -> (
+              match
+                ( parse_eq_operand ~ctx:"threshold" ~line need_tok,
+                  parse_eq_operand ~ctx:"threshold" ~line present_tok )
+              with
+              | Ok need, Ok present ->
+                  Ok (Ast.Require (Ast.Le (need, present), "threshold"))
+              | Error m, _ | _, Error m -> Error m)
+          | _ ->
+              err ~line
+                "threshold expects 'threshold <need> of <present>'")
       | other ->
           err ~line
             (Printf.sprintf
                "unknown body keyword %S (expected accept | reject | let | \
                 require-* | require-schema-lock | if-true-accept | \
                 if-eq-accept | if-eq | if-lt | if-le | case | lovelace-leq | \
-                require-value-leq)"
+                require-value-leq | require-len | threshold)"
                other))
 
 (** Fold body items: [Bind] wraps remainder as [Let]; [Stmt] right-folds
@@ -553,67 +650,83 @@ and parse_case_block ~(schema : Ast.schema_decl option)
             | [] -> err ~line:open_nl.line "case: missing end-case"
             | nl :: more -> (
                 match tokens nl.text with
-                | k :: args when lower_ascii k = "when" -> (
-                    match args with
-                    | [ pat ] -> (
-                        match parse_when_pat ~line:nl.line pat with
-                        | Error m -> Error m
-                        | Ok pat_e -> (
-                            match
-                              parse_items_until ~schema ~functions
-                                ~stop:(function
-                                  | sk :: _ ->
-                                      let sk = lower_ascii sk in
-                                      sk = "when" || sk = "otherwise"
-                                      || sk = "end-case"
-                                  | [] -> false)
-                                more
-                            with
+                | [] ->
+                    err ~line:nl.line
+                      "case body expects when | otherwise | end-case"
+                | k :: args -> (
+                    match lower_ascii k with
+                    | "when" -> (
+                        match args with
+                        | [ pat ] -> (
+                            match parse_when_pat ~line:nl.line pat with
                             | Error m -> Error m
-                            | Ok (items, after) -> (
-                                match items_to_stmt ~line:nl.line items with
+                            | Ok pat_e -> (
+                                match
+                                  parse_items_until ~schema ~functions
+                                    ~stop:(function
+                                      | sk :: _ ->
+                                          let sk = lower_ascii sk in
+                                          sk = "when" || sk = "otherwise"
+                                          || sk = "end-case"
+                                      | [] -> false)
+                                    more
+                                with
                                 | Error m -> Error m
-                                | Ok body ->
-                                    parse_arms after ((pat_e, body) :: acc)
-                                      other)))
+                                | Ok (items, after) -> (
+                                    match items_to_stmt ~line:nl.line items with
+                                    | Error m -> Error m
+                                    | Ok body ->
+                                        parse_arms after
+                                          ((pat_e, body) :: acc) other)))
+                        | _ ->
+                            err ~line:nl.line
+                              "when expects one pattern (when \
+                               <int|id|Tag(bind)>)")
+                    | "otherwise" -> (
+                        if Option.is_some other then
+                          err ~line:nl.line "duplicate otherwise in case"
+                        else
+                          match
+                            parse_items_until ~schema ~functions
+                              ~stop:(function
+                                | sk :: _ -> lower_ascii sk = "end-case"
+                                | [] -> false)
+                              more
+                          with
+                          | Error m -> Error m
+                          | Ok (items, after) -> (
+                              match items_to_stmt ~line:nl.line items with
+                              | Error m -> Error m
+                              | Ok body ->
+                                  parse_arms after acc (Some body)))
+                    | "end-case" ->
+                        let otherwise =
+                          match other with
+                          | Some s -> s
+                          | None -> Ast.Reject "case-no-match"
+                        in
+                        if acc = [] then
+                          err ~line:open_nl.line
+                            "case needs at least one when arm"
+                        else
+                          let arms = List.rev acc in
+                          let has_otherwise = Option.is_some other in
+                          (match
+                             check_case_exhaustiveness_rd ~line:open_nl.line
+                               ~has_otherwise arms
+                           with
+                          | Error m -> Error m
+                          | Ok () ->
+                              let rec nest = function
+                                | [] -> otherwise
+                                | (pat, body) :: rs ->
+                                    Ast.If
+                                      (Ast.Eq (scrut, pat), body, nest rs)
+                              in
+                              Ok (nest arms, more))
                     | _ ->
                         err ~line:nl.line
-                          "when expects one pattern (when <int|id|Tag(bind)>)")
-                | k :: _ when lower_ascii k = "otherwise" -> (
-                    if Option.is_some other then
-                      err ~line:nl.line "duplicate otherwise in case"
-                    else
-                      match
-                        parse_items_until ~schema ~functions
-                          ~stop:(function
-                            | sk :: _ -> lower_ascii sk = "end-case"
-                            | [] -> false)
-                          more
-                      with
-                      | Error m -> Error m
-                      | Ok (items, after) -> (
-                          match items_to_stmt ~line:nl.line items with
-                          | Error m -> Error m
-                          | Ok body -> parse_arms after acc (Some body)))
-                | k :: _ when lower_ascii k = "end-case" ->
-                    let otherwise =
-                      match other with
-                      | Some s -> s
-                      | None -> Ast.Reject "case-no-match"
-                    in
-                    if acc = [] then
-                      err ~line:open_nl.line "case needs at least one when arm"
-                    else
-                      let arms = List.rev acc in
-                      let rec nest = function
-                        | [] -> otherwise
-                        | (pat, body) :: rs ->
-                            Ast.If (Ast.Eq (scrut, pat), body, nest rs)
-                      in
-                      Ok (nest arms, more)
-                | _ ->
-                    err ~line:nl.line
-                      "case body expects when | otherwise | end-case")
+                          "case body expects when | otherwise | end-case"))
           in
           parse_arms rest [] None)
   | kw :: _ when lower_ascii kw = "case" ->
@@ -690,7 +803,8 @@ and parse_if_block ~(schema : Ast.schema_decl option)
 
 let is_header_keyword (kw : string) : bool =
   match lower_ascii kw with
-  | "params" | "purpose" | "redeemer" | "schema" | "type" | "function" ->
+  | "params" | "purpose" | "redeemer" | "schema" | "type" | "function" | "bound"
+    ->
       true
   | _ -> false
 
@@ -735,7 +849,7 @@ let validate_schema_field_types ~line (types : Ast.type_decl list)
   in
   loop fields
 
-(** Consume optional headers: params/purpose/redeemer/schema/type. *)
+(** Consume optional headers: params/purpose/redeemer/schema/type/bound. *)
 let parse_headers (lines : nline list) :
     ( string list
       * Cabol_kernel.Script_context.purpose option
@@ -746,10 +860,12 @@ let parse_headers (lines : nline list) :
       * nline list,
       string )
     result =
-  let rec loop ~params ~purpose ~redeemer ~schema ~types ~functions
+  let rec loop ~params ~purpose ~redeemer ~schema ~types ~functions ~bounds
       ~params_seen ~purpose_seen ~redeemer_seen ~schema_seen rest =
     match rest with
     | [] ->
+        current_bounds_rd := List.rev bounds;
+        current_types_rd := List.rev types;
         Ok
           ( params,
             purpose,
@@ -761,7 +877,7 @@ let parse_headers (lines : nline list) :
     | nl :: more -> (
         match tokens nl.text with
         | [] ->
-            loop ~params ~purpose ~redeemer ~schema ~types ~functions
+            loop ~params ~purpose ~redeemer ~schema ~types ~functions ~bounds
               ~params_seen ~purpose_seen ~redeemer_seen ~schema_seen more
         | kw :: args when is_header_keyword kw -> (
             match lower_ascii kw with
@@ -770,7 +886,7 @@ let parse_headers (lines : nline list) :
                 else
                   let params = if args = [] then [ "ctx" ] else args in
                   loop ~params ~purpose ~redeemer ~schema ~types ~functions
-                    ~params_seen:true ~purpose_seen ~redeemer_seen
+                    ~bounds ~params_seen:true ~purpose_seen ~redeemer_seen
                     ~schema_seen more
             | "function" -> (
                 (* Pure: function name p… = <expr>
@@ -804,7 +920,7 @@ let parse_headers (lines : nline list) :
                           }
                         in
                         loop ~params ~purpose ~redeemer ~schema ~types
-                          ~functions:(fd :: functions) ~params_seen
+                          ~functions:(fd :: functions) ~bounds ~params_seen
                           ~purpose_seen ~redeemer_seen ~schema_seen more))
             | "type" -> (
 
@@ -827,7 +943,7 @@ let parse_headers (lines : nline list) :
                     else
                       let td = Ast.Enum { name; tags } in
                       loop ~params ~purpose ~redeemer ~schema ~functions
-                        ~types:(td :: types) ~params_seen ~purpose_seen
+                        ~types:(td :: types) ~bounds ~params_seen ~purpose_seen
                         ~redeemer_seen ~schema_seen more
                 | name :: kind :: tags
                   when lower_ascii kind = "variant" && tags <> [] ->
@@ -837,7 +953,7 @@ let parse_headers (lines : nline list) :
                     else
                       let td = Ast.Variant { name; tags } in
                       loop ~params ~purpose ~redeemer ~schema ~functions
-                        ~types:(td :: types) ~params_seen ~purpose_seen
+                        ~types:(td :: types) ~bounds ~params_seen ~purpose_seen
                         ~redeemer_seen ~schema_seen more
                 | name :: kind :: field_toks
                   when lower_ascii kind = "record" && field_toks <> [] -> (
@@ -850,7 +966,7 @@ let parse_headers (lines : nline list) :
                       | Ok fields ->
                           let td = Ast.Record { name; fields } in
                           loop ~params ~purpose ~redeemer ~schema ~functions
-                            ~types:(td :: types) ~params_seen ~purpose_seen
+                            ~types:(td :: types) ~bounds ~params_seen ~purpose_seen
                             ~redeemer_seen ~schema_seen more)
                 | _ ->
                     err ~line:nl.line
@@ -885,11 +1001,32 @@ let parse_headers (lines : nline list) :
                                       }
                                   in
                                   loop ~params ~purpose ~redeemer ~schema ~functions
-                                    ~types ~params_seen ~purpose_seen
+                                    ~types ~bounds ~params_seen ~purpose_seen
                                     ~redeemer_seen ~schema_seen:true more)))
                   | _ ->
                       err ~line:nl.line
                         "schema expects 'schema <Name> <version> field:Type …'")
+            | "bound" -> (
+                match args with
+                | [ name; max_tok ] -> (
+                    match int_of_string_opt max_tok with
+                    | None ->
+                        err ~line:nl.line
+                          "bound expects 'bound <name> <max_len>'"
+                    | Some max_len ->
+                        if max_len < 0 then
+                          err ~line:nl.line "bound max_len must be ≥ 0"
+                        else if List.exists (fun (n, _) -> String.equal n name) bounds
+                        then
+                          err ~line:nl.line
+                            (Printf.sprintf "duplicate bound %S" name)
+                        else
+                          loop ~params ~purpose ~redeemer ~schema ~types
+                            ~functions ~bounds:((name, max_len) :: bounds)
+                            ~params_seen ~purpose_seen ~redeemer_seen
+                            ~schema_seen more)
+                | _ ->
+                    err ~line:nl.line "bound expects 'bound <name> <max_len>'")
             | "purpose" -> (
                 if purpose_seen then err ~line:nl.line "duplicate purpose line"
                 else
@@ -899,7 +1036,7 @@ let parse_headers (lines : nline list) :
                       | Error m -> Error m
                       | Ok p ->
                           loop ~params ~purpose:(Some p) ~redeemer ~schema ~functions
-                            ~types ~params_seen ~purpose_seen:true
+                            ~types ~bounds ~params_seen ~purpose_seen:true
                             ~redeemer_seen ~schema_seen more)
                   | _ ->
                       err ~line:nl.line
@@ -915,7 +1052,7 @@ let parse_headers (lines : nline list) :
                       | Error m -> Error m
                       | Ok tag ->
                           loop ~params ~purpose ~redeemer:(Some tag) ~schema ~functions
-                            ~types ~params_seen ~purpose_seen
+                            ~types ~bounds ~params_seen ~purpose_seen
                             ~redeemer_seen:true ~schema_seen more)
                   | _ ->
                       err ~line:nl.line
@@ -923,11 +1060,13 @@ let parse_headers (lines : nline list) :
                          unit|true|false|<int>|opaque)")
             | _ -> err ~line:nl.line "internal header keyword mismatch")
         | _ ->
+            current_bounds_rd := List.rev bounds;
+            current_types_rd := List.rev types;
             Ok (params, purpose, redeemer, schema, List.rev types, List.rev functions, rest))
   in
   loop ~params:[ "ctx" ] ~purpose:None ~redeemer:None ~schema:None ~types:[]
-    ~functions:[] ~params_seen:false ~purpose_seen:false ~redeemer_seen:false
-    ~schema_seen:false lines
+    ~functions:[] ~bounds:[] ~params_seen:false ~purpose_seen:false
+    ~redeemer_seen:false ~schema_seen:false lines
 
 let of_string (src : string) : (Ast.program, string) result =
   match numbered_lines src with

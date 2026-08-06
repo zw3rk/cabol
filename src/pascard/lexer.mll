@@ -54,6 +54,10 @@ let keywords =
       ("end-case", END_CASE);
       ("lovelace-leq", LOVELACE_LEQ);
       ("require-value-leq", REQUIRE_VALUE_LEQ);
+      ("bound", BOUND);
+      ("require-len", REQUIRE_LEN);
+      ("threshold", THRESHOLD);
+      ("of", OF);
       ("spending", SPENDING);
       ("minting", MINTING);
       ("rewarding", REWARDING);

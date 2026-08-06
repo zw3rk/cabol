@@ -5,9 +5,9 @@ params ctx
 purpose spending
 function double x = add x x
 function add2 a b = add a b
-let threshold = call double 5
+let need = call double 5
 let present = 12
-require-le threshold present
+require-le need present
 let sum = call add2 3 4
 require-eq sum 7
 accept

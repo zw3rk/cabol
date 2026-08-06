@@ -1867,6 +1867,51 @@ let test_bool_operands _ =
                 (Eval_reference.is_unit_success
                    (Eval_reference.evaluate_validator a))))
 
+(* PASC-4: bound + require-len + threshold surface. *)
+let test_bound_require_len_threshold _ =
+  let src =
+    String.concat "\n"
+      [
+        "program T";
+        "params ctx";
+        "bound signers 8";
+        "require-len signers 5";
+        "threshold 3 of 5";
+        "accept";
+        "";
+      ]
+  in
+  match Pascard.Parse.menhir_of_string src with
+  | Error m -> assert_failure m
+  | Ok p ->
+      assert_bool "host accept bound+threshold"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+      assert_artifacts_ok ~label:"bound threshold compile"
+        (Pascard.compile_program p);
+      let out = Pascard.compile_program p in
+      (match out.artifacts with
+      | None -> assert_failure "arts"
+      | Some a ->
+          assert_bool "BE-009 unit"
+            (Eval_reference.is_unit_success
+               (Eval_reference.evaluate_validator a)));
+      let over =
+        "program T\nparams ctx\nbound signers 2\nrequire-len signers 5\naccept\n"
+      in
+      (match Pascard.Parse.menhir_of_string over with
+      | Error m -> assert_failure m
+      | Ok p2 ->
+          assert_bool "host reject over bound"
+            (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p2)));
+      let miss =
+        "program T\nparams ctx\nrequire-len signers 1\naccept\n"
+      in
+      (match Pascard.Parse.menhir_of_string miss with
+      | Ok _ -> assert_failure "unknown bound should fail"
+      | Error msg ->
+          assert_bool "mentions bound/signers"
+            (contains_substr msg "bound" || contains_substr msg "signers"))
+
 (* PASC-5 partial: all six purposes parse+compile via Menhir. *)
 let test_menhir_six_purposes _ =
   let purposes =
@@ -2929,6 +2974,8 @@ let suite =
          "PASC-0/2: require-ne + if-ne" >:: test_require_ne_and_if_ne;
          "PASC-0: true/false operands + residual Var/Bool"
          >:: test_bool_operands;
+         "PASC-4: bound + require-len + threshold"
+         >:: test_bound_require_len_threshold;
          "PASC-5: Menhir six purposes" >:: test_menhir_six_purposes;
          "PASC-1: when Claim(amount) payload syntax"
          >:: test_when_payload_syntax;

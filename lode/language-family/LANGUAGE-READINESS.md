@@ -22,8 +22,8 @@ Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 | PASC-0 syntax/grammar | **partial→advanced** | Menhir: nested arms; exhaustiveness; ne/bool; **`when Tag(bind)`**; Menhir-only corpus; Pretty; ≥40 errors | Full ISO Pascal; Constr field extract |
 | PASC-1 types/schemas | **partial→advanced** | enum/variant/record; payload surface; Host_codec; exhaustiveness | Nested Constr payload match in CEK; field projection; ADR-038 |
 | PASC-2 PasCore scalar control | **partial→advanced** | If/Seq/Require/Let; **Ne**; **residual Var/Bool via 0/1 PEq**; pure+block; Host_eval; DA | Nested recursion; multi-path merge edge cases |
-| PASC-3 C01+C06 + SC eval | **partial→advanced** | Live SC C01/C06; shared reject axes; datum≡Host_codec; Menhir-only; **160 OK** | Full SC Data field decode into CPS (still flat inject) |
-| PASC-4 bounded collections | **partial** | `Bound_coll` host max-len list + map/filter/sum/threshold; residual `to_threshold_program`; `c04_threshold_host` uncosted | Surface list syntax; CPS bounded loops; cost formula |
+| PASC-3 C01+C06 + SC eval | **partial→advanced** | Live SC C01/C06; shared reject axes; datum≡Host_codec; Menhir-only; **161 OK** | Full SC Data field decode into CPS (still flat inject) |
+| PASC-4 bounded collections | **partial→advanced** | Host `Bound_coll` + surface **`bound`/`require-len`/`threshold need of present`**; RD exhaustiveness parity; `c04_bound_threshold` uncosted | List literals; CPS bounded loops; cost formula |
 | PASC-5 purposes/artifacts | **partial→advanced** | **All six purposes** Menhir parse+compile; redeemer+schema headers | Source maps/blueprint/CLI full dossier; LSP |
 | PASC-6 audit preview | **open** | — | |
 
@@ -97,3 +97,4 @@ MVP bars, and real CABOL policy bodies (or explicit narrows) land.
 - 2026-08-06 (later): ABAS-0 multi-line **IF … THEN / ELSE / END IF** surface; test-adabasic **23 OK**.
 - 2026-08-06 (later): PASC-0/1/2 **`Ne`/`require-ne`/`if-ne`**, bool operands, **`when Claim(amount)`** payload surface (tag match; bind host-doc); example `c01_payload_when`; test-pascard **159 OK**.
 - 2026-08-06 (later): residual **Var/Bool PEq** via 0/1 int encoding; Menhir **six purposes** compile; test-pascard **160 OK**.
+- 2026-08-06 (later): PASC-4 surface **`bound`/`require-len`/`threshold … of …`**; RD case exhaustiveness parity; test-pascard **161 OK**.

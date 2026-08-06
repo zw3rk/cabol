@@ -42,6 +42,8 @@ type hdr =
   | HRedeemer of redeemer_tag
   | HSchema of schema_decl
   | HType of type_decl
+  | HBound of string * int
+  (** PASC-4 static collection bound [bound name max_len]. *)
   (** Functions are body-stream only ([Fun] items) to avoid FUNCTION
       shift/reduce between headers and body. *)
 
@@ -51,6 +53,7 @@ let apply_headers (hs : hdr list) =
   let redeemer = ref None in
   let schema = ref None in
   let types = ref [] in
+  let bounds = ref [] in
   let params_seen = ref false in
   let purpose_seen = ref false in
   let redeemer_seen = ref false in
@@ -76,9 +79,18 @@ let apply_headers (hs : hdr list) =
             failwith "PasCard parse: duplicate schema line";
           schema_seen := true;
           schema := Some s
-      | HType t -> types := t :: !types)
+      | HType t -> types := t :: !types
+      | HBound (name, max_len) ->
+          if List.exists (fun (n, _) -> String.equal n name) !bounds then
+            failwith
+              (Printf.sprintf "PasCard parse: duplicate bound %S" name);
+          if max_len < 0 then
+            failwith
+              (Printf.sprintf "PasCard parse: bound %S max_len must be ≥ 0"
+                 name);
+          bounds := (name, max_len) :: !bounds)
     hs;
-  (!params, !purpose, !redeemer, !schema, List.rev !types)
+  (!params, !purpose, !redeemer, !schema, List.rev !types, List.rev !bounds)
 
 let builtins =
   [
@@ -105,6 +117,10 @@ let known_type types typ =
 (** Types from the current program header (set in [program] production).
     Used for Constr-style [when Tag] exhaustiveness on enum/variant. *)
 let current_types : type_decl list ref = ref []
+
+(** Static bounds from [bound name max] headers (PASC-4); used by
+    [require-len]. *)
+let current_bounds : (string * int) list ref = ref []
 
 let tags_of_type_decl = function
   | Enum { tags; _ } | Variant { tags; _ } -> Some tags
@@ -170,6 +186,7 @@ let check_case_exhaustiveness ~(has_otherwise : bool)
 %token IF_EQ IF_NE IF_LT IF_LE ELSE END_IF
 %token CASE WHEN OTHERWISE END_CASE
 %token LOVELACE_LEQ REQUIRE_VALUE_LEQ
+%token BOUND REQUIRE_LEN THRESHOLD OF
 %token SPENDING MINTING REWARDING CERTIFYING VOTING PROPOSING
 %token UNIT TRUE FALSE OPAQUE
 %token EQ COLON LPAREN RPAREN
@@ -184,20 +201,23 @@ main:
   | nl p = program EOF { p }
   ;
 
-(** Headers + install [current_types] before body items are reduced. *)
+(** Headers + install [current_types]/[current_bounds] before body items. *)
 program_prep:
   | headers = headers
     {
-      let params, purpose, redeemer, schema, types = apply_headers headers in
+      let params, purpose, redeemer, schema, types, bounds =
+        apply_headers headers
+      in
       current_types := types;
-      (params, purpose, redeemer, schema, types)
+      current_bounds := bounds;
+      (params, purpose, redeemer, schema, types, bounds)
     }
   ;
 
 program:
   | PROGRAM name = IDENT nl prep = program_prep items = body_items
     {
-      let params, purpose, redeemer, schema, types = prep in
+      let params, purpose, redeemer, schema, types, _bounds = prep in
       (* Validate schema field types against declared enums + builtins. *)
       (match schema with
       | None -> ()
@@ -269,6 +289,7 @@ header:
       HSchema
         { schema_name = name; schema_version = ver; fields }
     }
+  | BOUND name = IDENT max_len = INT { HBound (name, max_len) }
   ;
 
 purpose_tok:
@@ -387,6 +408,30 @@ stmt:
     { Require (Le (a, b), "require-le") }
   | REQUIRE_SCHEMA_LOCK hex = IDENT
     { Require (Bool false, "schema-lock:" ^ String.lowercase_ascii hex) }
+  | REQUIRE_LEN name = IDENT n = INT
+    {
+      match List.assoc_opt name !current_bounds with
+      | None ->
+          failwith
+            (Printf.sprintf
+               "PasCard parse: require-len unknown bound %S (declare with \
+                'bound %s <max>')"
+               name name)
+      | Some max_len ->
+          if n < 0 then
+            failwith "PasCard parse: require-len length must be ≥ 0"
+          else if n > max_len then
+            Require
+              ( Bool false,
+                Printf.sprintf "BOUND_EXCEEDED: %s len %d > max %d" name n
+                  max_len )
+          else Require (Bool true, "require-len")
+    }
+  | THRESHOLD need = operand OF present = operand
+    {
+      (* Multi-sig / treasury: need ≤ present (residual PLte when Vars). *)
+      Require (Le (need, present), "threshold")
+    }
   | IF_TRUE_ACCEPT { If (Bool true, Accept, Reject "else") }
   | IF_EQ_ACCEPT a = operand b = operand
     { If (Eq (a, b), Accept, Reject "else") }
