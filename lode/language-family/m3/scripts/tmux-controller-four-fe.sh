@@ -19,11 +19,15 @@ echo
 SESSION="${FAMILY_TMUX_SESSION:-cabol-family}"
 ROOT_CTRL="${CABOL_CTRL_ROOT:-/Users/angerman/Projects/zw3rk/cabol}"
 ROOT_PC="${CABOL_PASCARD_ROOT:-/Users/angerman/Projects/zw3rk/cabol-pascard}"
-# A/C/D default to main repo when no dedicated worktree is set
-ROOT_AB="${CABOL_ADABASIC_ROOT:-$ROOT_CTRL}"
-ROOT_KA="${CABOL_KARDA_ROOT:-$ROOT_CTRL}"
-ROOT_CL="${CABOL_CARDALOG_ROOT:-$ROOT_CTRL}"
+# Prefer dedicated worktrees (GOAL-FULL-M3-FE.md). Fallback to main only if missing.
+ROOT_AB="${CABOL_ADABASIC_ROOT:-/Users/angerman/Projects/zw3rk/cabol-adabasic}"
+ROOT_KA="${CABOL_KARDA_ROOT:-/Users/angerman/Projects/zw3rk/cabol-karda}"
+ROOT_CL="${CABOL_CARDALOG_ROOT:-/Users/angerman/Projects/zw3rk/cabol-cardalog}"
+[[ -d "$ROOT_AB" ]] || ROOT_AB="$ROOT_CTRL"
+[[ -d "$ROOT_KA" ]] || ROOT_KA="$ROOT_CTRL"
+[[ -d "$ROOT_CL" ]] || ROOT_CL="$ROOT_CTRL"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+echo "cwd map: A=$ROOT_AB B=$ROOT_PC C=$ROOT_KA D=$ROOT_CL"
 
 if tmux has-session -t "$SESSION" 2>/dev/null; then
   echo "session $SESSION exists; attach: tmux attach -t $SESSION"

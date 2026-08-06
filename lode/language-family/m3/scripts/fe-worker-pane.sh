@@ -7,20 +7,32 @@ ROOT="${CABOL_CTRL_ROOT:-/Users/angerman/Projects/zw3rk/cabol}"
 ZAPP="${ZCODE_ELECTRON:-/Applications/ZCode.app/Contents/MacOS/ZCode}"
 ZJS="${ZCODE_CJS:-/Applications/ZCode.app/Contents/Resources/glm/zcode.cjs}"
 
+# Prefer dedicated worktrees so parallel GLM panes never share one cwd.
+# Setup: see GOAL-FULL-M3-FE.md (family/*-dev branches under cabol-*).
 case "$PANE" in
   pascard)
     CWD="${CABOL_PASCARD_ROOT:-/Users/angerman/Projects/zw3rk/cabol-pascard}"
     ROLE=product
-    ACL="src/pascard test/pascard lode/language-family/m3"
+    ACL="src/pascard test/pascard examples/pascard"
     ;;
   adabasic)
-    CWD="$ROOT"; ROLE=prototype; ACL="src/adabasic test/adabasic"
+    CWD="${CABOL_ADABASIC_ROOT:-/Users/angerman/Projects/zw3rk/cabol-adabasic}"
+    # Fallback to main repo only if worktree not created yet
+    if [[ ! -d "$CWD" ]]; then CWD="$ROOT"; fi
+    ROLE=prototype
+    ACL="src/adabasic test/adabasic"
     ;;
   karda)
-    CWD="$ROOT"; ROLE=prototype; ACL="src/karda test/karda"
+    CWD="${CABOL_KARDA_ROOT:-/Users/angerman/Projects/zw3rk/cabol-karda}"
+    if [[ ! -d "$CWD" ]]; then CWD="$ROOT"; fi
+    ROLE=prototype
+    ACL="src/karda test/karda"
     ;;
   cardalog)
-    CWD="$ROOT"; ROLE=prototype; ACL="src/cardalog test/cardalog"
+    CWD="${CABOL_CARDALOG_ROOT:-/Users/angerman/Projects/zw3rk/cabol-cardalog}"
+    if [[ ! -d "$CWD" ]]; then CWD="$ROOT"; fi
+    ROLE=prototype
+    ACL="src/cardalog test/cardalog"
     ;;
   *)
     echo "unknown pane: $PANE" >&2; exit 1
