@@ -1664,6 +1664,240 @@ let test_matrix_sum_list_walk_accept _ =
            (Eval_reference.string_of_outcome ev))
         (Eval_reference.is_unit_success ev))
 
+(** {1 W7 — residual filter-then-sum list walk (map/filter rung)}
+
+    Stronger than the W6 list-walk bulk sum: instead of summing every walked
+    element, the residual **filters on chain** — each element is compared
+    against [min_keep] with residual [PLte min_keep i] and added only when it
+    passes ([TIf] keep ⇒ [PAdd acc i], drop ⇒ carry [acc]). The filter is real
+    residual UPLC, not host [List.filter]. Observed under BE-009
+    [Eval_reference] (which reduces the list builtins + lessThanEqualsInteger
+    + ifThenElse + addInteger on constant inputs). *)
+
+(** Accept: amounts [1;5;3;8], min_keep=5, threshold=10 → kept 5+8=13 ≥ 10
+    → unit under BE-009. Residual CPS must contain the list builtins
+    (PMkNilData/PIData/PMkCons/PHeadList/PTailList/PUnIData) plus the
+    per-element filter PLte, the conditional TIf (ifThenElse), PAdd, and the
+    final PLte. The compiled [uplc_text] must contain a list builtin name
+    and [lessThanEqualsInteger] (the compare). *)
+let test_bulk_filter_sum_list_walk_accept _ =
+  let amounts = [ 1; 5; 3; 8 ] in
+  let kept = List.filter (fun x -> x >= 5) amounts in
+  let kept_sum = List.fold_left ( + ) 0 kept in
+  assert_equal ~printer:(fun xs -> "[" ^ String.concat ";" (List.map string_of_int xs) ^ "]")
+    [ 5; 8 ] kept;
+  assert_equal ~printer:string_of_int 13 kept_sum;
+  assert_bool "kept sum 13 ≥ threshold 10" (kept_sum >= 10);
+  let prog =
+    AC.bulk_filter_sum_list_walk_residual_program ~name:"Karda-filter-sum-ok"
+      ~amounts ~min_keep:5 ~threshold:10
+      ~reject_message:"filter-sum below threshold"
+  in
+  assert_bool "filter-sum residual has PMkNilData"
+    (cps_has_primop Cps_ast.PMkNilData prog.body);
+  assert_bool "filter-sum residual has PIData"
+    (cps_has_primop Cps_ast.PIData prog.body);
+  assert_bool "filter-sum residual has PMkCons"
+    (cps_has_primop Cps_ast.PMkCons prog.body);
+  assert_bool "filter-sum residual has PHeadList"
+    (cps_has_primop Cps_ast.PHeadList prog.body);
+  assert_bool "filter-sum residual has PTailList"
+    (cps_has_primop Cps_ast.PTailList prog.body);
+  assert_bool "filter-sum residual has PUnIData"
+    (cps_has_primop Cps_ast.PUnIData prog.body);
+  assert_bool "filter-sum residual has PAdd"
+    (cps_has_primop Cps_ast.PAdd prog.body);
+  (* PLte appears both for the filter and the threshold check. *)
+  assert_bool "filter-sum residual has PLte"
+    (cps_has_primop Cps_ast.PLte prog.body);
+  let out =
+    AC.compile_bulk_filter_sum_list_walk_residual ~name:"Karda-filter-sum-ok"
+      ~amounts ~min_keep:5 ~threshold:10
+      ~reject_message:"filter-sum below threshold" ()
+  in
+  assert_artifacts ~label:"filter-sum ok" out;
+  assert_bool "filter-sum ok: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      (* WO: uplc_text contains list builtins + compare. *)
+      assert_bool
+        "filter-sum ok: uplc_text contains a list builtin (headList/mkCons/iData)"
+        (contains_sub ~sub:"headList" arts.uplc_text
+        || contains_sub ~sub:"mkCons" arts.uplc_text
+        || contains_sub ~sub:"iData" arts.uplc_text);
+      assert_bool
+        "filter-sum ok: uplc_text contains compare (lessThanEqualsInteger)"
+        (contains_sub ~sub:"lessThanEqualsInteger" arts.uplc_text));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "filter-sum ok unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
+
+(** Reject: same amounts + min_keep vs a higher threshold 20 → kept sum 13 <
+    20 → filter-sum residual Failure under BE-009. The filter still runs on
+    chain (kept 5+8=13); it is the final threshold compare that fails. *)
+let test_bulk_filter_sum_list_walk_reject _ =
+  let amounts = [ 1; 5; 3; 8 ] in
+  let kept_sum =
+    List.fold_left ( + ) 0 (List.filter (fun x -> x >= 5) amounts)
+  in
+  assert_bool "kept sum 13 below threshold 20" (kept_sum < 20);
+  let out =
+    AC.compile_bulk_filter_sum_list_walk_residual ~name:"Karda-filter-sum-miss"
+      ~amounts ~min_keep:5 ~threshold:20
+      ~reject_message:"filter-sum below threshold" ()
+  in
+  assert_artifacts ~label:"filter-sum miss" out;
+  assert_bool "filter-sum miss: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "filter-sum miss Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** Filter-all-rejected: min_keep=100 drops every element → kept sum 0 < 10
+    → filter-sum residual Failure. Documents that the on-chain filter
+    actually drops (an unfiltered sum would be 1+5+3+8=17 ≥ 10 and accept). *)
+let test_bulk_filter_sum_list_walk_all_dropped _ =
+  let amounts = [ 1; 5; 3; 8 ] in
+  let unfiltered = List.fold_left ( + ) 0 amounts in
+  let kept_sum =
+    List.fold_left ( + ) 0 (List.filter (fun x -> x >= 100) amounts)
+  in
+  assert_bool "unfiltered sum 17 ≥ threshold 10" (unfiltered >= 10);
+  assert_equal ~printer:string_of_int 0 kept_sum;
+  assert_bool "kept sum 0 below threshold 10" (kept_sum < 10);
+  let out =
+    AC.compile_bulk_filter_sum_list_walk_residual
+      ~name:"Karda-filter-sum-all-drop" ~amounts ~min_keep:100 ~threshold:10
+      ~reject_message:"filter-sum all dropped" ()
+  in
+  assert_artifacts ~label:"filter-sum all-drop" out;
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "filter-sum all-drop Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** Cost: [uplc_text] length grows with N for the filter-sum residual (more
+    cons cells + more head/tail/unI/PLte-filter/TIf/PAdd steps). Honest:
+    text-chars, not ledger-era units (no pluc yet). *)
+let test_bulk_filter_sum_list_walk_cost_grows _ =
+  let uplc_len amounts =
+    let out =
+      AC.compile_bulk_filter_sum_list_walk_residual ~name:"Karda-filter-cost"
+        ~amounts ~min_keep:1 ~threshold:1 ~reject_message:"cost probe" ()
+    in
+    match out.artifacts with
+    | None -> assert_failure "filter-sum cost probe: expected artifacts"
+    | Some arts -> String.length arts.uplc_text
+  in
+  let n1 = uplc_len [ 1 ] in
+  let n2 = uplc_len [ 1; 2 ] in
+  let n3 = uplc_len [ 1; 2; 3 ] in
+  let n4 = uplc_len [ 1; 2; 3; 4 ] in
+  assert_bool (Printf.sprintf "filter-sum N=1 uplc_len>0 got %d" n1) (n1 > 0);
+  assert_bool
+    (Printf.sprintf "filter-sum N=2 (%d) > N=1 (%d)" n2 n1)
+    (n2 > n1);
+  assert_bool
+    (Printf.sprintf "filter-sum N=3 (%d) > N=2 (%d)" n3 n2)
+    (n3 > n2);
+  assert_bool
+    (Printf.sprintf "filter-sum N=4 (%d) > N=3 (%d)" n4 n3)
+    (n4 > n3)
+
+(** Filter is stronger than plain sum: filter-sum N=2 (with min_keep=1 so all
+    kept) costs more than plain list-walk sum N=2, because each element adds a
+    PLte-filter + TIf. Documents the W7 rung is the genuine filter path, not
+    the W6 sum. *)
+let test_filter_sum_stronger_than_plain_sum _ =
+  let amounts = [ 4; 2 ] in
+  let plain =
+    AC.compile_bulk_sum_list_walk_residual ~name:"Karda-strength-plain"
+      ~amounts ~threshold:1 ~reject_message:"plain" ()
+  in
+  let filt =
+    AC.compile_bulk_filter_sum_list_walk_residual ~name:"Karda-strength-filter"
+      ~amounts ~min_keep:1 ~threshold:1 ~reject_message:"filter" ()
+  in
+  let plain_len =
+    match plain.artifacts with
+    | None -> assert_failure "plain sum: expected artifacts"
+    | Some arts -> String.length arts.uplc_text
+  in
+  let filt_len =
+    match filt.artifacts with
+    | None -> assert_failure "filter sum: expected artifacts"
+    | Some arts -> String.length arts.uplc_text
+  in
+  assert_bool
+    (Printf.sprintf "filter-sum N=2 (%d) > plain list-walk sum N=2 (%d)"
+       filt_len plain_len)
+    (filt_len > plain_len)
+
+(** Empty amounts: filter-sum over the empty list walks zero steps; kept sum
+    stays 0; threshold 1 not reached → Failure. The empty list is still built
+    via [PMkNilData]; no walk builtins ([PHeadList]) are emitted (zero steps).
+    The final threshold [PLte] is always present. *)
+let test_bulk_filter_sum_list_walk_empty _ =
+  let prog =
+    AC.bulk_filter_sum_list_walk_residual_program ~name:"Karda-filter-empty"
+      ~amounts:[] ~min_keep:5 ~threshold:1
+      ~reject_message:"empty filter-sum below threshold"
+  in
+  assert_bool "empty filter-sum still builds PMkNilData"
+    (cps_has_primop Cps_ast.PMkNilData prog.body);
+  assert_bool "empty filter-sum has no PHeadList (zero walk steps)"
+    (not (cps_has_primop Cps_ast.PHeadList prog.body));
+  assert_bool "empty filter-sum still has threshold PLte"
+    (cps_has_primop Cps_ast.PLte prog.body);
+  let out =
+    AC.compile_bulk_filter_sum_list_walk_residual ~name:"Karda-filter-empty"
+      ~amounts:[] ~min_keep:5 ~threshold:1
+      ~reject_message:"empty filter-sum below threshold" ()
+  in
+  assert_artifacts ~label:"filter-sum empty" out;
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "filter-sum empty Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** N ≤ 8 bound: a 9-element list raises [Invalid_argument]. Documents the
+    shared bound with the other residual builders. *)
+let test_bulk_filter_sum_bound_enforced _ =
+  let raises_invalid_arg f =
+    try
+      ignore (f ());
+      false
+    with Invalid_argument _ -> true
+  in
+  let too_many = [ 1; 2; 3; 4; 5; 6; 7; 8; 9 ] in
+  assert_bool "9-element filter-sum raises Invalid_argument"
+    (raises_invalid_arg
+       (fun () ->
+         ignore
+           (AC.bulk_filter_sum_list_walk_residual_program
+              ~name:"Karda-filter-bound" ~amounts:too_many ~min_keep:1
+              ~threshold:1 ~reject_message:"bound")))
+
 (** {1 KARD-6 — axis/key diagnostic helper (seed)} *)
 
 (** Clean axis: distinct keys, no missing wants → ["axis ok"]. *)
@@ -1807,6 +2041,18 @@ let suite =
          "join list-walk residual accept" >:: test_join_sum_list_walk_accept;
          "matrix list-walk residual accept"
            >:: test_matrix_sum_list_walk_accept;
+         "filter-sum list walk accept" >:: test_bulk_filter_sum_list_walk_accept;
+         "filter-sum list walk reject" >:: test_bulk_filter_sum_list_walk_reject;
+         "filter-sum list walk all dropped"
+           >:: test_bulk_filter_sum_list_walk_all_dropped;
+         "filter-sum list walk cost grows with N"
+           >:: test_bulk_filter_sum_list_walk_cost_grows;
+         "filter-sum stronger than plain sum"
+           >:: test_filter_sum_stronger_than_plain_sum;
+         "filter-sum list walk empty"
+           >:: test_bulk_filter_sum_list_walk_empty;
+         "filter-sum N bound enforced"
+           >:: test_bulk_filter_sum_bound_enforced;
          "axis key diagnostic clean ok" >:: test_diagnostic_axis_key_ok;
          "axis key diagnostic duplicate" >:: test_diagnostic_axis_key_duplicate;
          "axis key diagnostic missing" >:: test_diagnostic_axis_key_missing;

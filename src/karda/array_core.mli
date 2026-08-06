@@ -161,6 +161,33 @@ val compile_bulk_sum_list_walk_residual :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** {1 W7 — residual filter-then-sum list walk (map/filter rung)}
+
+    Stronger than the W6 list-walk bulk sum: instead of summing every walked
+    element, this builder **filters on chain** — each element is compared
+    against [min_keep] with residual [PLte min_keep i] and added only when it
+    passes ([TIf] keep ⇒ [PAdd acc i], drop ⇒ carry [acc]). The filter is real
+    residual UPLC, not host [List.filter]. Same N ≤ [max_bulk_residual_n]
+    bound; the per-element [PLte] + [TIf] is the W7 bar (the filter rung). *)
+
+val bulk_filter_sum_list_walk_residual_program :
+  name:string ->
+  amounts:int list ->
+  min_keep:int ->
+  threshold:int ->
+  reject_message:string ->
+  Cabol_cps.Cps_ast.program
+
+val compile_bulk_filter_sum_list_walk_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  min_keep:int ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** {1 KARD-3 — group-then-residual bulk sum}
 
     Host [group_by] selects a pool by key; that pool's amounts feed the
