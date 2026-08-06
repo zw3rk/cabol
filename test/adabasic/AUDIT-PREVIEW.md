@@ -12,7 +12,7 @@ with the W4 pretty/explain/SC suite — still **not** product freeze (no CLI/LSP
 no version bump, residuals below). Tag line for coordinator:
 `FREEZE-CANDIDATE: adabasic ABAS-0..5 teaching prototype (test-adabasic ≥56)`.
 
-**Re-run everything here:** `make test-adabasic` (≥65 OUnit cases at HEAD).
+**Re-run everything here:** `make test-adabasic` (≥74 OUnit cases at HEAD).
 
 ---
 
@@ -103,7 +103,10 @@ Each bullet names a real registered OUnit test id and what it proves.
 This preview does **not** claim goal completion. Honest open items:
 
 - **No product CLI / LSP** — surface is a library API (`Surface.parse_program`,
-  `parse_and_compile`, `parse_and_eval`), not a `cabol-adabasic` binary.
+  `parse_and_compile`, `parse_and_eval`). **W8 progress:** a product-ish
+  `adabasic` CLI binary now exists (see *Product-ish CLI invoke path (W8)*
+  below) — it is a teaching invoke path, not a full product binary, and there
+  is still no LSP.
 - **No fuzz harness ≥40** — only the static negative corpus
   (`test_surface_error_corpus`); no randomized fuzzing target.
 - **No version freeze / changelog** — `language_version = "0.0.0"`;
@@ -196,12 +199,42 @@ W7 adds two entries that reach the residual:
 
 ### How a user runs residual eval (CLI path)
 
-AdaBasic ships **no product binary** (library-only — see *Residual* below), so
-the CLI invoke path is exercised through the **same public API a CLI would
-call**. A future `cabol-adabasic` binary would do exactly:
+W8 ships a product-ish `adabasic` CLI binary (`src/adabasic/adabasic_main.ml`,
+`public_name adabasic`) whose `eval` mode is the residual-sum eval path. It
+reads a `.abas`/`.txt` file or stdin (use `-` for stdin) and prints the BE-009
+observational verdict:
+
+```text
+$ printf 'PROGRAM ResidualSum\n  REQUIRE SUM [1, 2, 3] >= 6\n  ACCEPT\n' \
+  | dune exec -- adabasic eval -
+eval: accept (Success(unit))            # exit 0
+
+$ printf 'PROGRAM ResidualSum\n  REQUIRE SUM [1, 2, 3] >= 100\n  ACCEPT\n' \
+  | dune exec -- adabasic eval -
+eval: reject (Failure("error term"))    # exit 2
+```
+
+`compile` writes UPLC (stdout or `-o`) with an optional `.uplc.map` sidecar
+(`--source-map`) and prints a one-line summary that names the uplc_text
+length, honestly prefixed `residual` only when the program is a residual sum:
+
+```text
+$ printf 'PROGRAM ResidualSum\n  REQUIRE SUM [1, 2, 3] >= 6\n  ACCEPT\n' \
+  | dune exec -- adabasic compile - 2>/dev/null | tail -1
+residual uplc_text length: 1812 ok      # residual: large (list walk)
+
+$ printf 'PROGRAM Hello\n  DIM x AS INT = 5\n  REQUIRE x > 0\n  ACCEPT\n' \
+  | dune exec -- adabasic compile - 2>/dev/null | tail -1
+uplc_text length: 41 ok                 # host-folded accept: tiny
+```
+
+`check` parses + compiles and prints ok/fail only; `parse` prints a teaching
+summary (name/purpose/body kind); `version`/`help`/`--help` round out the
+commands. The library API is the programmatic equivalent (and the path the
+CLI's `eval`/`compile` modes call internally):
 
 ```ocaml
-(* The public API a CLI main() would invoke for a residual sum program. *)
+(* The public API the CLI main() invokes for a residual sum program. *)
 let outcome = Cabol_adabasic.Surface.parse_and_eval src in
 (* outcome : Cabol_backend.Eval_reference.t
    — is_unit_success = accept, is_failure = reject *)
@@ -258,5 +291,67 @@ Evidence (all registered OUnit ids):
 
 **Still residual (not claimed):** the residual list is still host-supplied
 (literal int list in source/IR), not a decoded on-chain ScriptContext outputs
-list. No product CLI/LSP binary. Not a goal-complete flag.
+list. No full product CLI/LSP binary (W8 ships a teaching invoke path — see
+*Product-ish CLI invoke path (W8)* below). Not a goal-complete flag.
+
+## Product-ish CLI invoke path (W8)
+
+W8 closes the "no CLI" gap noted above — but only as a product-**ish** (teaching)
+invoke path, not a full product binary like PasCard. It adds
+`src/adabasic/adabasic_main.ml` (`public_name adabasic`), mirroring the PasCard
+CLI shape, with `eval` as the standout residual-sum eval mode.
+
+Commands:
+
+- `adabasic eval FILE` (or `-` for stdin) — parse + compile + run
+  `Eval_reference.evaluate_validator`; print `eval: accept|reject (...)`. Exit
+  0 on accept, 2 on reject, 1 on read error. This is the residual-sum eval
+  path: for a `REQUIRE SUM [...] >= N` program the verdict is decided at UPLC
+  runtime by the on-chain list walk.
+- `adabasic compile FILE [-o OUT.uplc] [--source-map]` — write UPLC text
+  (stdout or `-o`), optional `.uplc.map` sidecar, and print a one-line
+  summary. The summary is honestly prefixed `residual uplc_text length:` only
+  when the source looks like a `REQUIRE SUM` program; otherwise plain
+  `uplc_text length:` (a host-folded accept is ~41 bytes; the residual walk is
+  ~1.8 KB).
+- `adabasic check FILE` — parse + compile, print `ok:`/`fail:` only.
+- `adabasic parse FILE` — teaching summary (name/params/purpose/body kind).
+- `adabasic version` / `adabasic help` / `--help`.
+
+The CLI's `eval`/`compile` modes call the same public API (`Surface.parse_and_eval`
+/ `Surface.parse_and_compile`) that every other surface construct uses, so a
+binary invocation and a library invocation are observationally the same path.
+
+Evidence (all registered OUnit ids; `make test-adabasic` ≥74 at HEAD):
+
+- **`test_w8_cli_version`** — `adabasic version` exits 0 and the captured
+  stdout contains `adabasic 0.0.0`.
+- **`test_w8_cli_help`** — `adabasic --help` exits 0 and the usage banner
+  lists `compile` and `eval`.
+- **`test_w8_eval_mode_accept_via_api`** — the public API the CLI `eval` mode
+  invokes (`Surface.parse_and_eval`) on `[1,2,3] >= 6` ⇒ `Eval_reference` unit
+  success.
+- **`test_w8_eval_mode_reject_via_api`** — same API, threshold 100 ⇒
+  `Failure`.
+- **`test_w8_compile_mode_residual_via_api`** — `Surface.parse_and_compile`
+  on the residual-sum source emits UPLC containing the list builtins
+  (`headList`/`mkCons`/`mkNilData`/`iData`/`unIData`/`addInteger`/
+  `lessThanEqualsInteger`) — i.e. the `compile` summary line is backed by real
+  on-chain list arithmetic.
+- **`test_w8_cli_eval_accept_stdin`** — the built binary, fed the residual-sum
+  accept source on stdin (`eval -`), exits 0 and prints `accept`.
+- **`test_w8_cli_eval_reject_stdin`** — the built binary on the reject source
+  exits 2 (reject verdict) and prints `reject`.
+- **`test_w8_cli_compile_residual_summary`** — the built binary `compile` on
+  the residual-sum source (stdin) prints the `residual uplc_text length:` …
+  `ok` summary line.
+- **`test_w8_cli_compile_non_residual_summary`** — a non-residual program's
+  `compile` summary never claims `residual` (plain `uplc_text length:`) — the
+  residual label is honest, not unconditional.
+
+**Still residual (not claimed):** this is a product-**ish** teaching invoke
+path, not a full product binary — there is no LSP, no cost report, no blueprint
+emit (PasCard's product features). The residual list is still host-supplied
+(literal int list in source), not a decoded on-chain ScriptContext outputs
+list. Not a goal-complete flag.
 
