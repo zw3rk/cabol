@@ -984,7 +984,10 @@ let test_sc_fixture_roundtrip_spending _ctxt =
   | Ok (Kernel.Sc_fixture.Spending s) ->
       assert_equal ~printer:string_of_int 0 s.out_index;
       assert_equal ~printer:string_of_int 0 s.redeemer_int;
-      assert_equal ~printer:(fun x -> x) "c01tx" s.tx_id
+      assert_equal ~printer:(fun x -> x) "c01tx" s.tx_id;
+      assert_equal ~printer:string_of_int 1000 s.deadline_posix_ms;
+      assert_bool "datum beneficiary recovered"
+        (String.length s.datum_beneficiary > 0)
   | Ok _ -> assert_failure "expected Spending"
 
 let test_sc_fixture_materialize_view _ctxt =

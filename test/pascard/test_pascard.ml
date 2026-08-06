@@ -1153,7 +1153,49 @@ let test_sc_fixture_data_roundtrip_in_fe _ =
   | Ok fx' ->
       assert_equal ~printer:string_of_int 0
         (List.assoc "redeemer_tag"
-           (Cabol_kernel.Sc_fixture.flat_int_params fx'))
+           (Cabol_kernel.Sc_fixture.flat_int_params fx'));
+      (* S-SC: deadline recovered from Just VestingDatum in ScriptInfo *)
+      assert_equal ~printer:string_of_int 1000
+        (List.assoc "deadline_ms"
+           (Cabol_kernel.Sc_fixture.flat_int_params fx'));
+      (match fx' with
+      | Cabol_kernel.Sc_fixture.Spending s ->
+          assert_bool "beneficiary non-empty"
+            (String.length s.datum_beneficiary > 0)
+      | _ -> assert_failure "expected Spending")
+
+(** S-SC + PASC-1: Sc_fixture inline datum matches Host_codec VestingDatum. *)
+let test_sc_fixture_datum_matches_host_codec _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  match fx with
+  | Cabol_kernel.Sc_fixture.Minting _ -> assert_failure "expected Spending"
+  | Cabol_kernel.Sc_fixture.Spending s -> (
+      let host_d =
+        Pascard.Host_codec.encode_or_fail Pascard.Host_codec.vesting_datum_schema
+          (Pascard.Host_codec.vesting_datum_values
+             ~beneficiary:s.datum_beneficiary ~deadline_ms:s.deadline_posix_ms)
+      in
+      let kernel_d =
+        Cabol_kernel.Sc_fixture.data_vesting_datum
+          ~beneficiary:s.datum_beneficiary ~deadline_ms:s.deadline_posix_ms
+      in
+      (match (host_d, kernel_d) with
+      | ( Cabol_uplc.Uplc_ast.Constr (t1, [ Cabol_uplc.Uplc_ast.B b1; Cabol_uplc.Uplc_ast.I d1 ]),
+          Cabol_uplc.Uplc_ast.Constr (t2, [ Cabol_uplc.Uplc_ast.B b2; Cabol_uplc.Uplc_ast.I d2 ]) )
+        ->
+          assert_bool "same Constr 0" (Z.equal t1 t2 && Z.equal t1 Z.zero);
+          assert_equal ~printer:(fun x -> x) (Bytes.to_string b1)
+            (Bytes.to_string b2);
+          assert_bool "same deadline" (Z.equal d1 d2)
+      | _ -> assert_failure "expected Constr 0 [B; I]");
+      match Pascard.Host_codec.decode Pascard.Host_codec.vesting_datum_schema host_d
+      with
+      | Error e -> assert_failure e
+      | Ok m ->
+          assert_equal ~printer:string_of_int s.deadline_posix_ms
+            (match List.assoc "deadline" m with
+            | Pascard.Host_codec.VInt n -> n
+            | _ -> assert_failure "deadline not int"))
 
 let test_schema_fingerprint_api _ =
   let p = Pascard.schema_purpose_lock_c03_ast () in
@@ -2538,6 +2580,8 @@ let suite =
          >:: test_c01_shared_vectors_host_codec;
          "S-SC: fixture Data roundtrip for FE"
          >:: test_sc_fixture_data_roundtrip_in_fe;
+         "S-SC+PASC-1: fixture datum ≡ Host_codec VestingDatum"
+         >:: test_sc_fixture_datum_matches_host_codec;
          "PASC-0: parse error corpus (≥15 located errors)"
          >:: test_parse_error_corpus;
          "PASC-0: schema header parse" >:: test_parse_schema_header;

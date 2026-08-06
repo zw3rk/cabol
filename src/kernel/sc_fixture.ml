@@ -19,9 +19,11 @@ type spending_t = {
   redeemer_int : int;
   (** Stand-in redeemer as integer tag (not full Data). *)
   deadline_posix_ms : int;
-  (** Host-folded deadline constant used by FE fixtures. *)
+  (** Host-folded deadline; also encoded into inline VestingDatum. *)
   lovelace_have : int;
   lovelace_need : int;
+  datum_beneficiary : string;
+  (** PubKeyHash stand-in embedded as [Just (Constr 0 [B; I deadline])]. *)
 }
 
 type minting_t = {
@@ -44,16 +46,28 @@ let b s = U.B (Bytes.of_string s)
 let constr tag fields = U.Constr (Z.of_int tag, fields)
 let list xs = U.DataList xs
 
-let nothing = constr P.Maybe.nothing_tag []
+let _nothing = constr P.Maybe.nothing_tag []
+let just (d : U.data) = constr P.Maybe.just_tag [ d ]
+
+(** VestingDatum product (matches PasCard Host_codec / KERN-007a order):
+    [Constr 0 [ B beneficiary; I deadline_ms ]]. *)
+let data_vesting_datum ~(beneficiary : string) ~(deadline_ms : int) : U.data =
+  constr 0 [ b beneficiary; i deadline_ms ]
 
 (** TxOutRef = Constr 0 [TxId, Integer] (simplified: TxId as bytes). *)
 let data_tx_out_ref ~(tx_id : string) ~(index : int) : U.data =
   constr 0 [ b tx_id; i index ]
 
-(** ScriptInfo Spending = Constr 1 [TxOutRef, Maybe Datum] *)
-let data_script_info_spending ~(tx_id : string) ~(index : int) : U.data =
+(** ScriptInfo Spending = Constr 1 [TxOutRef, Maybe Datum].
+    Datum is [Just VestingDatum] when [beneficiary] non-empty or always
+    for teaching fixtures (Just with fields). *)
+let data_script_info_spending ~(tx_id : string) ~(index : int)
+    ~(beneficiary : string) ~(deadline_ms : int) : U.data =
+  let maybe_datum =
+    just (data_vesting_datum ~beneficiary ~deadline_ms)
+  in
   constr P.ScriptInfo.spending_tag
-    [ data_tx_out_ref ~tx_id ~index; nothing ]
+    [ data_tx_out_ref ~tx_id ~index; maybe_datum ]
 
 (** ScriptInfo Minting = Constr 0 [CurrencySymbol as bytes] *)
 let data_script_info_minting ~(currency_symbol : string) : U.data =
@@ -99,7 +113,8 @@ let to_script_context_data (fx : t) : U.data =
         [
           data_txinfo_stub ();
           i s.redeemer_int;
-          data_script_info_spending ~tx_id:s.tx_id ~index:s.out_index;
+          data_script_info_spending ~tx_id:s.tx_id ~index:s.out_index
+            ~beneficiary:s.datum_beneficiary ~deadline_ms:s.deadline_posix_ms;
         ]
   | Minting m ->
       constr P.ScriptContext.constr_tag
@@ -133,6 +148,22 @@ let decode_spending_out_ref (d : U.data) :
       Ok ("", Z.to_int idx)
   | _ -> Error "Spending ScriptInfo: expected Constr 1 [TxOutRef, Maybe]"
 
+(** Extract [Just (Constr 0 [B ben; I deadline])] from Spending ScriptInfo. *)
+let decode_spending_datum (d : U.data) : (string * int, string) result =
+  match d with
+  | U.Constr (tag, [ _out_ref; maybe_d ])
+    when Z.to_int tag = P.ScriptInfo.spending_tag -> (
+      match maybe_d with
+      | U.Constr (mt, []) when Z.to_int mt = P.Maybe.nothing_tag -> Ok ("", 0)
+      | U.Constr (mt, [ U.Constr (dt, [ U.B ben; U.I dl ]) ])
+        when Z.to_int mt = P.Maybe.just_tag && Z.equal dt Z.zero ->
+          Ok (Bytes.to_string ben, Z.to_int dl)
+      | U.Constr (mt, [ U.Constr (dt, [ U.I _; U.I dl ]) ])
+        when Z.to_int mt = P.Maybe.just_tag && Z.equal dt Z.zero ->
+          Ok ("", Z.to_int dl)
+      | _ -> Error "Spending Maybe Datum: expected Nothing or Just VestingDatum")
+  | _ -> Error "Spending ScriptInfo for datum: expected Constr 1"
+
 let of_script_context_data (d : U.data) : (t, string) result =
   match d with
   | U.Constr (tag, [ _txinfo; redeemer; script_info ])
@@ -146,15 +177,21 @@ let of_script_context_data (d : U.data) : (t, string) result =
               let redeemer_int =
                 match redeemer with U.I z -> Z.to_int z | _ -> 0
               in
+              let datum_beneficiary, deadline_posix_ms =
+                match decode_spending_datum script_info with
+                | Ok pair -> pair
+                | Error _ -> ("", 0)
+              in
               Ok
                 (Spending
                    {
                      tx_id;
                      out_index;
                      redeemer_int;
-                     deadline_posix_ms = 0;
+                     deadline_posix_ms;
                      lovelace_have = 0;
                      lovelace_need = 0;
+                     datum_beneficiary;
                    }))
       | Ok Script_context.Minting -> (
           match script_info with
@@ -220,6 +257,8 @@ let flat_int_params (fx : t) : (string * int) list =
 let purpose (fx : t) : Script_context.purpose =
   match fx with Spending _ -> Spending | Minting _ -> Minting
 
+let c01_beneficiary = "c01_beneficiary_pkh"
+
 (** Canonical C01 accept fixture: redeemer 0, enough lovelace, deadline ok. *)
 let c01_accept_fixture () : t =
   Spending
@@ -230,6 +269,7 @@ let c01_accept_fixture () : t =
       deadline_posix_ms = 1_000;
       lovelace_have = 10;
       lovelace_need = 5;
+      datum_beneficiary = c01_beneficiary;
     }
 
 (** C01 reject: redeemer wrong. *)
@@ -242,6 +282,7 @@ let c01_reject_redeemer_fixture () : t =
       deadline_posix_ms = 1_000;
       lovelace_have = 10;
       lovelace_need = 5;
+      datum_beneficiary = c01_beneficiary;
     }
 
 (** C01 reject: deadline fails teaching check [500 < deadline_ms]
@@ -256,6 +297,7 @@ let c01_reject_deadline_fixture () : t =
       deadline_posix_ms = 400;
       lovelace_have = 10;
       lovelace_need = 5;
+      datum_beneficiary = c01_beneficiary;
     }
 
 (** C01 reject: lovelace need > have (mirrors CABOL lovelace-insufficient). *)
@@ -268,6 +310,7 @@ let c01_reject_lovelace_fixture () : t =
       deadline_posix_ms = 1_000;
       lovelace_have = 3;
       lovelace_need = 5;
+      datum_beneficiary = c01_beneficiary;
     }
 
 (** C06 mint accept fixture. *)

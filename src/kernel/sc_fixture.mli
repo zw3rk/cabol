@@ -7,6 +7,8 @@ type spending_t = {
   deadline_posix_ms : int;
   lovelace_have : int;
   lovelace_need : int;
+  (** Inline datum beneficiary (PubKeyHash stand-in); encoded as Just Datum. *)
+  datum_beneficiary : string;
 }
 
 type minting_t = {
@@ -22,6 +24,10 @@ type t =
 
 val to_script_context_data : t -> Cabol_uplc.Uplc_ast.data
 val of_script_context_data : Cabol_uplc.Uplc_ast.data -> (t, string) result
+
+(** VestingDatum product [Constr 0 [B ben; I deadline]] (Host_codec-aligned). *)
+val data_vesting_datum :
+  beneficiary:string -> deadline_ms:int -> Cabol_uplc.Uplc_ast.data
 
 val to_spending_view : spending_t -> Spending.spending_view
 val to_purpose_view : t -> (Purpose_view.t, Rejection.t) result
