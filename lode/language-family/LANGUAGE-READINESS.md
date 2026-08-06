@@ -19,10 +19,10 @@ Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 
 | WP | Status | Evidence | Blocker |
 |----|--------|----------|---------|
-| PASC-0 syntax/grammar | **partial→advanced** | **Menhir** primary: headers, case/if, types, pure+block functions, **nested if/case in blocks**, add/call, let=expr, leading `#`/blank; RD fallback; Pretty; corpus ≥40 | Full dossier Pascal (payload variants, exhaustiveness) |
-| PASC-1 types/schemas | **partial→advanced** | enum + variant + record; schema refs; fingerprints; **`when Claim` → tag index**; **`Host_codec`** Constr-0 encode/decode + Let inject + vesting fixture roundtrip; Menhir+RD | Nested Constr payload match; CPS field projection; ADR-038 lock file |
+| PASC-0 syntax/grammar | **partial→advanced** | **Menhir** primary: nested **if in case arms**; **case exhaustiveness** (enum/variant tags); Menhir-only examples+fixtures corpus; pure+block fns; Pretty; error corpus ≥40 | Payload variants `when C(x)`; full ISO Pascal |
+| PASC-1 types/schemas | **partial→advanced** | enum + variant + record; fingerprints; tag-index when; **exhaustiveness**; **`Host_codec`** Constr-0; Menhir+RD | Nested Constr payload match; CPS field projection; ADR-038 lock file |
 | PASC-2 PasCore scalar control | **partial→advanced** | If/Seq/Require/Let; pure + block functions; residual `PAdd`; **`Host_eval`**; **definite-assignment** | Nested recursion; multi-path merge edge cases |
-| PASC-3 C01+C06 + SC eval | **partial→advanced** | Live SC residual C01/C06; shared reject axes; datum≡Host_codec; Menhir path; **151 OK** | Full SC Data field decode into CPS (still flat inject) |
+| PASC-3 C01+C06 + SC eval | **partial→advanced** | Live SC residual C01/C06; shared reject axes; datum≡Host_codec; Menhir-only sources; **156 OK** | Full SC Data field decode into CPS (still flat inject) |
 | PASC-4 bounded collections | **partial** | `Bound_coll` host max-len list + map/filter/sum/threshold; residual `to_threshold_program`; `c04_threshold_host` uncosted | Surface list syntax; CPS bounded loops; cost formula |
 | PASC-5 purposes/artifacts | **partial** | purpose + redeemer + schema headers | Six purposes full surface |
 | PASC-6 audit preview | **open** | — | |
@@ -93,3 +93,4 @@ MVP bars, and real CABOL policy bodies (or explicit narrows) land.
 - 2026-08-06 (later): S-036 shared C01 teaching vectors + `c01_reject_deadline`/`lovelace` fixtures; agreement pass=4; test-pascard **150 OK**.
 - 2026-08-06 (later): S-SC embed **Just VestingDatum** in Spending ScriptInfo; decode recovers deadline/beneficiary; Host_codec layout agreement; test-pascard **151 OK**.
 - 2026-08-06 (later): PASC-4 **`Bound_coll`** host bounded lists + threshold-treasury residual; Data→c01 eval path; test-pascard **153 OK**; example `c04_threshold_host` labeled uncosted.
+- 2026-08-06 (later): PASC-0 Menhir **nested if in case arms** + **variant/enum exhaustiveness**; Menhir-only examples+fixtures corpus; test-pascard **156 OK**.

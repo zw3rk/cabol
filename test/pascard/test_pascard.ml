@@ -1810,6 +1810,107 @@ let test_c06_live_sc _ =
       assert_bool "c06 accept" (Eval_reference.is_unit_success ev)
 
 (** PASC-0: Menhir path accepts core surface without RD fallback. *)
+(* PASC-0: nested if inside case arm (full stmt in arm_body). *)
+let test_menhir_nested_if_in_case_arm _ =
+  let src =
+    String.concat "\n"
+      [
+        "program NestCase";
+        "params ctx";
+        "let tag = 0";
+        "let x = 1";
+        "case tag";
+        "when 0";
+        "if-eq x 1";
+        "accept";
+        "else";
+        "reject no";
+        "end-if";
+        "when 1";
+        "reject other";
+        "otherwise";
+        "reject fall";
+        "end-case";
+        "";
+      ]
+  in
+  match Pascard.Parse.menhir_of_string src with
+  | Error m -> assert_failure ("nested if in case: " ^ m)
+  | Ok p ->
+      assert_artifacts_ok ~label:"nested if in case"
+        (Pascard.compile_program p);
+      assert_bool "host accept"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p))
+
+(* PASC-0/1: case exhaustiveness on variant tags (Menhir). *)
+let test_menhir_case_exhaustiveness _ =
+  let incomplete =
+    "program E\nparams ctx\ntype Act variant Claim Refund\nlet tag = 0\n\
+     case tag\nwhen Claim\naccept\nend-case\n"
+  in
+  (match Pascard.Parse.menhir_of_string incomplete with
+  | Ok _ -> assert_failure "incomplete case should fail Menhir"
+  | Error msg ->
+      assert_bool "mentions exhaustive/missing"
+        (contains_substr msg "exhaustive" || contains_substr msg "missing"
+        || contains_substr msg "Refund"));
+  let complete =
+    "program E\nparams ctx\ntype Act variant Claim Refund\nlet tag = 0\n\
+     case tag\nwhen Claim\naccept\nwhen Refund\nreject r\nend-case\n"
+  in
+  (match Pascard.Parse.menhir_of_string complete with
+  | Error m -> assert_failure ("complete case: " ^ m)
+  | Ok p ->
+      assert_bool "host accept Claim"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p)));
+  let with_other =
+    "program E\nparams ctx\ntype Act variant Claim Refund\nlet tag = 0\n\
+     case tag\nwhen Claim\naccept\notherwise\nreject o\nend-case\n"
+  in
+  match Pascard.Parse.menhir_of_string with_other with
+  | Error m -> assert_failure ("otherwise covers: " ^ m)
+  | Ok _ -> ()
+
+(* PASC-0: every shipped example/fixture parses via Menhir (no RD fallback).
+   Standalone examples also compile; live SC fixtures only need parse (Vars
+   injected by with_sc_fixture in PASC-3 tests). *)
+let test_menhir_only_examples_and_fixtures _ =
+  let list_pascard dir =
+    try
+      Sys.readdir dir |> Array.to_list
+      |> List.filter (fun f -> Filename.check_suffix f ".pascard")
+      |> List.map (Filename.concat dir)
+    with Sys_error _ -> []
+  in
+  let fixtures_dir =
+    Filename.concat project_root "test/pascard/fixtures"
+  in
+  let examples = list_pascard examples_dir in
+  let fixtures = list_pascard fixtures_dir in
+  assert_bool "found examples" (List.length examples >= 5);
+  assert_bool "found fixtures" (List.length fixtures >= 1);
+  List.iter
+    (fun path ->
+      let src = In_channel.with_open_text path In_channel.input_all in
+      match Pascard.Parse.menhir_of_string src with
+      | Error m ->
+          assert_failure
+            (Printf.sprintf "Menhir-only fail %s: %s" path m)
+      | Ok p ->
+          assert_artifacts_ok
+            ~label:("menhir example " ^ Filename.basename path)
+            (Pascard.compile_program p))
+    examples;
+  List.iter
+    (fun path ->
+      let src = In_channel.with_open_text path In_channel.input_all in
+      match Pascard.Parse.menhir_of_string src with
+      | Error m ->
+          assert_failure
+            (Printf.sprintf "Menhir fixture fail %s: %s" path m)
+      | Ok _ -> ())
+    fixtures
+
 let test_menhir_primary_accept _ =
   let src =
     "program M\nparams ctx\npurpose spending\nredeemer 0\nrequire-eq 1 1\naccept\n"
@@ -2710,6 +2811,12 @@ let suite =
                (* Menhir-only after strip is covered by test_menhir_block_nested_if_case *)
                ());
          "PASC-0: Menhir primary accept+compile" >:: test_menhir_primary_accept;
+         "PASC-0: Menhir nested if in case arm"
+         >:: test_menhir_nested_if_in_case_arm;
+         "PASC-0/1: Menhir case exhaustiveness"
+         >:: test_menhir_case_exhaustiveness;
+         "PASC-0: Menhir-only examples+fixtures corpus"
+         >:: test_menhir_only_examples_and_fixtures;
          "PASC-0: Menhir case+schema" >:: test_menhir_case_and_schema;
          "PASC-0: Menhir parity samples" >:: test_menhir_parity_with_rd;
          "PASC-2: host_eval scalar Let/If/Require" >:: test_host_eval_scalar;

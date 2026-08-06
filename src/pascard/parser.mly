@@ -101,6 +101,62 @@ let known_type types typ =
          | Enum { name; _ } | Variant { name; _ } | Record { name; _ } ->
              String.equal name typ)
        types
+
+(** Types from the current program header (set in [program] production).
+    Used for Constr-style [when Tag] exhaustiveness on enum/variant. *)
+let current_types : type_decl list ref = ref []
+
+let tags_of_type_decl = function
+  | Enum { tags; _ } | Variant { tags; _ } -> Some tags
+  | Record _ -> None
+
+(** If [pat_names] are constructor tags of one declared enum/variant, require
+    every constructor appears or [has_otherwise]. Numeric [when] arms skip. *)
+let check_case_exhaustiveness ~(has_otherwise : bool)
+    (arms : (expr * stmt) list) : unit =
+  let pat_names =
+    List.filter_map
+      (function Var name, _ -> Some name | _ -> None)
+      arms
+  in
+  if pat_names = [] then ()
+  else
+    let rec find_owning = function
+      | [] -> None
+      | td :: rest -> (
+          match tags_of_type_decl td with
+          | None -> find_owning rest
+          | Some tags ->
+              if List.exists (fun p -> List.exists (String.equal p) tags) pat_names
+              then Some tags
+              else find_owning rest)
+    in
+    match find_owning !current_types with
+    | None -> ()
+    | Some all_tags ->
+        (* Duplicates *)
+        let rec dups seen = function
+          | [] -> None
+          | x :: xs ->
+              if List.exists (String.equal x) seen then Some x
+              else dups (x :: seen) xs
+        in
+        (match dups [] pat_names with
+        | Some d ->
+            failwith
+              (Printf.sprintf "PasCard parse: duplicate when %s in case" d)
+        | None -> ());
+        let missing =
+          List.filter
+            (fun t -> not (List.exists (String.equal t) pat_names))
+            all_tags
+        in
+        if missing <> [] && not has_otherwise then
+          failwith
+            (Printf.sprintf
+               "PasCard parse: case not exhaustive (missing when %s; add \
+                otherwise or cover all tags)"
+               (String.concat ", " missing))
 %}
 
 %token <int> INT
@@ -127,10 +183,20 @@ main:
   | nl p = program EOF { p }
   ;
 
-program:
-  | PROGRAM name = IDENT nl headers = headers items = body_items
+(** Headers + install [current_types] before body items are reduced. *)
+program_prep:
+  | headers = headers
     {
       let params, purpose, redeemer, schema, types = apply_headers headers in
+      current_types := types;
+      (params, purpose, redeemer, schema, types)
+    }
+  ;
+
+program:
+  | PROGRAM name = IDENT nl prep = program_prep items = body_items
+    {
+      let params, purpose, redeemer, schema, types = prep in
       (* Validate schema field types against declared enums + builtins. *)
       (match schema with
       | None -> ()
@@ -351,6 +417,8 @@ stmt:
     {
       if arms = [] then
         failwith "PasCard parse: case needs at least one when arm";
+      let has_otherwise = match other with Some _ -> true | None -> false in
+      check_case_exhaustiveness ~has_otherwise arms;
       let o =
         match other with Some s -> s | None -> Reject "case-no-match"
       in
@@ -369,13 +437,9 @@ otherwise_opt:
   | OTHERWISE nl body = arm_body { Some body }
   ;
 
-(* Arm bodies: one or more body_items until a block closer (parsed by
-   stopping at ELSE/END_IF/WHEN/OTHERWISE/END_CASE via greedy item list
-   that only allows simple items — multi-stmt via repeated body_item nl).
-
-   For nested structure, arm_body is a non-empty list of simple stmts/lets
-   (not nested case/if for v1 Menhir — nested if-eq blocks still work as
-   stmt). *)
+(* Arm bodies: non-empty list of lets + full [stmt] (nested if/case allowed).
+   Closers ELSE / END_IF / WHEN / OTHERWISE / END_CASE remain for the parent
+   because they are not valid [arm_item] starts. *)
 arm_body:
   | items = arm_items
     {
@@ -388,49 +452,15 @@ arm_body:
 (* Prefer multi-item list; allow trailing newline after last item so
    WHEN/OTHERWISE/ELSE/END_* closers remain for the parent. *)
 arm_items:
-  | item = simple_item NEWLINE rest = arm_items { item :: rest }
-  | item = simple_item NEWLINE { [ item ] }
-  | item = simple_item { [ item ] }
+  | item = arm_item NEWLINE rest = arm_items { item :: rest }
+  | item = arm_item NEWLINE { [ item ] }
+  | item = arm_item { [ item ] }
   ;
 
-simple_item:
+(** Nested control uses full [stmt] (if-eq/case blocks), not only scalars. *)
+arm_item:
   | LET id = IDENT EQ e = expr { Bind (id, e) }
-  | s = simple_stmt { Stmt s }
-  ;
-
-simple_stmt:
-  | ACCEPT { Accept }
-  | REJECT msg = reject_words { Reject msg }
-  | CALL f = IDENT args = call_args { Call_stmt (f, args) }
-  | REQUIRE_TRUE { Require (Bool true, "require-true") }
-  | REQUIRE_FALSE { Require (Bool false, "require-false") }
-  | REQUIRE_EQ a = operand b = operand
-    { Require (Eq (a, b), "require-eq") }
-  | REQUIRE_LT a = operand b = operand
-    { Require (Lt (a, b), "require-lt") }
-  | REQUIRE_LE a = operand b = operand
-    { Require (Le (a, b), "require-le") }
-  | REQUIRE_SCHEMA_LOCK hex = IDENT
-    { Require (Bool false, "schema-lock:" ^ String.lowercase_ascii hex) }
-  | IF_TRUE_ACCEPT { If (Bool true, Accept, Reject "else") }
-  | IF_EQ_ACCEPT a = operand b = operand
-    { If (Eq (a, b), Accept, Reject "else") }
-  | LOVELACE_LEQ need = INT have = INT
-    {
-      RequireLovelaceLeq
-        { need; have; message = "lovelace-insufficient" }
-    }
-  | REQUIRE_VALUE_LEQ need = INT have = INT
-    {
-      RequireValueLeq
-        {
-          need_lovelace = need;
-          have_lovelace = have;
-          need_assets = [];
-          have_assets = [];
-          message = "value-insufficient";
-        }
-    }
+  | s = stmt { Stmt s }
   ;
 
 operand:
