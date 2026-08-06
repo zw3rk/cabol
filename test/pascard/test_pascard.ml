@@ -4596,6 +4596,160 @@ let test_residual_multi_branch_soundness _ =
            (Eval_reference.string_of_outcome ev))
         (Eval_reference.is_failure ev)
 
+(** W14 / PASC-1: surface when-bind residual path — accept.
+
+    The surface [when Claim(amount)] shape lowers (via the honest residual
+    stand-in) to a CEK field-projection: amount is read from the applied
+    product [Data] blob [Constr 0 [I amount]], not host-injected. Amount 50
+    ≤ 100 → unit success on the CEK reference evaluator. The surface_source
+    documents the intent (real surface parser path is forward-compat). *)
+let test_surface_claim_when_accept _ =
+  let claim_ok = Pascard.Host_codec.constr_int_payload ~tag:0 [ 50 ] in
+  let out, ev =
+    Pascard.eval_surface_claim_when ~surface_source:"when Claim(amount)" claim_ok
+  in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("surface claim-when accept compile: " ^ diags)
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf
+       "surface claim-when accept (amount 50 ≤ 100) → unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+(** W14 / PASC-1: surface when-bind residual path — reject.
+
+    Same compiled residual, amount 200 > 100 → Failure. Opposite outcome on
+    the same residual proves the amount is projected on-chain (anti-theater). *)
+let test_surface_claim_when_reject _ =
+  let claim_bad = Pascard.Host_codec.constr_int_payload ~tag:0 [ 200 ] in
+  let out, ev = Pascard.eval_surface_claim_when claim_bad in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("surface claim-when reject compile: " ^ diags)
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf
+       "surface claim-when reject (amount 200 > 100) → Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+(** W14 / PASC-2: residual Claim/Refund multipath on Constr tag — accept.
+
+    The residual [UnConstrData]s the applied blob, reads the tag via
+    [PFstPair], and dispatches via residual [PEq] under [TIf]. Claim blob
+    (tag 0, amount 50 ≤ 100) → the Claim branch projects field 0 and accepts.
+    Same compiled residual, three different blobs → three outcomes
+    (anti-theater: the branch is selected on-chain from the tag). *)
+let test_residual_claim_refund_multipath_claim_accept _ =
+  let claim = Pascard.Host_codec.constr_int_payload ~tag:0 [ 50 ] in
+  let out, ev = Pascard.eval_residual_claim_refund_multipath claim in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("multipath claim-accept compile: " ^ diags)
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf
+       "multipath Claim (tag 0, amount 50) → unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+(** W14 / PASC-2: residual Claim/Refund multipath — Claim amount too high
+    rejects. Proves the Claim branch's [PLte] runs on-chain. *)
+let test_residual_claim_refund_multipath_claim_reject _ =
+  let claim = Pascard.Host_codec.constr_int_payload ~tag:0 [ 200 ] in
+  let out, ev = Pascard.eval_residual_claim_refund_multipath claim in
+  assert_artifacts_ok ~label:"multipath claim-reject compile" out;
+  assert_bool
+    (Printf.sprintf
+       "multipath Claim (tag 0, amount 200) → Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+(** W14 / PASC-2: residual Claim/Refund multipath — Refund rejects.
+
+    Refund blob (tag 1) → the residual's [PEq tag 0] is false → the Refund
+    branch (always reject) runs. Different tag, different outcome than the
+    Claim-accept blob on the *same compiled residual* — proves tag dispatch
+    is on-chain, not a host-folded constant. *)
+let test_residual_claim_refund_multipath_refund_reject _ =
+  let refund = Pascard.Host_codec.constr_int_payload ~tag:1 [ 50 ] in
+  let out, ev = Pascard.eval_residual_claim_refund_multipath refund in
+  assert_artifacts_ok ~label:"multipath refund-reject compile" out;
+  assert_bool
+    (Printf.sprintf
+       "multipath Refund (tag 1) → Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+(** W14 / PASC-4: residual [PNullList] termination — empty list accepts.
+
+    Proves BE-009 reduces [PNullList] and the residual branches on
+    list-emptiness on-chain. Empty list ([List (TyData, [])]) → [PNullList]
+    true → halt unit. Applied as a raw [List] constant (BE-009 reduces
+    [NullList] on a [List], not on [Data (List)] — see the helper doc). *)
+let test_residual_nulllist_termination_empty_accept _ =
+  let empty = Cabol_uplc.Uplc_ast.List (Cabol_uplc.Uplc_ast.TyData, []) in
+  let out, ev = Pascard.eval_residual_nulllist_termination empty in
+  assert_artifacts_ok ~label:"nullList empty compile" out;
+  assert_bool
+    (Printf.sprintf
+       "nullList empty list → unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+(** W14 / PASC-4: residual [PNullList] termination — non-empty rejects.
+
+    Same compiled residual, non-empty list ([List (TyData, [Data (I 1)])]) →
+    [PNullList] false → error "list-nonempty". Opposite outcome on the same
+    residual proves the [PNullList] primop is a live termination test. *)
+let test_residual_nulllist_termination_nonempty_reject _ =
+  let nonempty =
+    Cabol_uplc.Uplc_ast.List
+      (Cabol_uplc.Uplc_ast.TyData, [ Cabol_uplc.Uplc_ast.Data (Cabol_uplc.Uplc_ast.I Z.one) ])
+  in
+  let out, ev = Pascard.eval_residual_nulllist_termination nonempty in
+  assert_artifacts_ok ~label:"nullList nonempty compile" out;
+  assert_bool
+    (Printf.sprintf
+       "nullList non-empty list → Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+(** W14 / PASC-4: bounded-collections full-bar note honesty.
+
+    The note must (a) name fixed-N unroll as the full bar, (b) state that
+    recursive/nullList-driven unbounded fold is out of bar, and (c) note
+    BE-009 reduces [PNullList]. Combined with the nullList residual tests
+    above, this is the W14 PASC-4 evidence rung. *)
+let test_bounded_collections_full_bar_note _ =
+  let note = Pascard.Bound_coll.bounded_collections_full_bar_note in
+  assert_bool "full-bar note names fixed-N unroll"
+    (contains_substr note "fixed-N");
+  assert_bool "full-bar note names out-of-bar unbounded fold"
+    (contains_substr note "OUT OF BAR");
+  assert_bool "full-bar note mentions PNullList"
+    (contains_substr note "PNullList");
+  (* The fixed-N list-walk residual still compiles + BE-009 accepts when met. *)
+  match Pascard.Bound_coll.make ~name:"signers" ~max_len:8 [ 1; 1; 1; 0; 1 ] with
+  | Error e -> assert_failure e
+  | Ok c ->
+      let p = Pascard.Bound_coll.to_sum_threshold_program ~threshold:3 c in
+      assert_artifacts_ok ~label:"full-bar fixed-N sum compile"
+        (Pascard.compile_program p);
+      assert_bool "full-bar fixed-N sum BE-009 unit"
+        (Eval_reference.is_unit_success (eval_validator_of_program p))
+
 (** W13 / PASC-4: cost-formula note honesty + threshold treasury residual.
 
     The residual bulk reductions ([to_sum_threshold_program] / [to_list_walk_sum_cps])
@@ -5113,6 +5267,22 @@ let suite =
          >:: test_residual_multi_branch_soundness;
          "W13/PASC-4: list-walk cost-formula note + treasury residual"
          >:: test_list_walk_cost_formula_note;
+         "W14/PASC-1: surface when-bind residual accept (amount 50)"
+         >:: test_surface_claim_when_accept;
+         "W14/PASC-1: surface when-bind residual reject (amount 200)"
+         >:: test_surface_claim_when_reject;
+         "W14/PASC-2: multipath Claim accept (tag 0, amount 50)"
+         >:: test_residual_claim_refund_multipath_claim_accept;
+         "W14/PASC-2: multipath Claim reject (tag 0, amount 200)"
+         >:: test_residual_claim_refund_multipath_claim_reject;
+         "W14/PASC-2: multipath Refund reject (tag 1)"
+         >:: test_residual_claim_refund_multipath_refund_reject;
+         "W14/PASC-4: nullList termination empty list accept"
+         >:: test_residual_nulllist_termination_empty_accept;
+         "W14/PASC-4: nullList termination non-empty list reject"
+         >:: test_residual_nulllist_termination_nonempty_reject;
+         "W14/PASC-4: bounded-collections full-bar note + fixed-N sum"
+         >:: test_bounded_collections_full_bar_note;
        ]
 
 let () = run_test_tt_main suite

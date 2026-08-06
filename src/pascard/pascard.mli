@@ -240,6 +240,12 @@ module Bound_coll : sig
       Cardano era cost model is wired). *)
   val list_walk_cost_formula_note : string
 
+  (** W14 / PASC-4: full bar statement for dossier bounded collections.
+      Fixed-N unroll is the full bar; recursive/nullList-driven unbounded
+      fold is out of bar (UPLC has no recursion; FE does not lower [PERFORM
+      VARYING] to a fixed-N residual loop). BE-009 reduces [PNullList]. *)
+  val bounded_collections_full_bar_note : string
+
   (** Fixed-length residual list sum + threshold ([PAdd] chain + [PLte]).
       Stronger than [to_threshold_program] (host scalar inject). Unrolled
       [PAdd], not list-walk ([HeadList]/[NullList]) — see
@@ -815,6 +821,7 @@ val residual_project_claim_amount_cps :
 
 val compile_residual_project_claim_amount :
   ?config:Cabol_backend.Backend_config.t ->
+  ?max_amount:int ->
   unit ->
   Cabol_backend.Compile.compile_outcome
 
@@ -822,6 +829,83 @@ val compile_residual_project_claim_amount :
     ([claim] is the program's sole argument). *)
 val eval_residual_project_claim_amount :
   Cabol_uplc.Uplc_ast.data ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
+(** {1 W14 / PASC-1: surface when-bind residual path} *)
+
+(** W14 / PASC-1: surface [when Claim(amount)] residual lower stand-in.
+
+    Builds the CPS that the surface when-bind shape
+    [when Claim(amount) { require-le amount MAX; accept }] will lower to
+    once the full AST → residual lowering exists, and evaluates it on a
+    product [Data] blob of shape [Constr 0 [I amount]] via BE-009. Reuses
+    the W13 field-projection residual (no forked residual). The optional
+    [surface_source] is forward-compat for a real surface parser path; it is
+    currently unused because the honest stand-in compiles the residual
+    rather than parsing arbitrary surface text. Accepts iff
+    [amount ≤ max_amount] (default [100]); rejects otherwise. *)
+val eval_surface_claim_when :
+  ?max_amount:int ->
+  ?surface_source:string ->
+  Cabol_uplc.Uplc_ast.data ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
+(** Compile-only form of the surface when-bind residual. *)
+val compile_surface_claim_when :
+  ?max_amount:int -> unit -> Cabol_backend.Compile.compile_outcome
+
+(** {1 W14 / PASC-2: multi-path residual on projected Constr tag} *)
+
+(** W14 / PASC-2: residual Claim/Refund multipath on Constr tag + field.
+
+    [UnConstrData]s the applied [Data], reads the tag via [PFstPair], and
+    dispatches: tag 0 (Claim) projects field 0 amount via
+    [PSndPair]→[PHeadList]→[PUnIData] and accepts iff [amount ≤ max_amount]
+    (default [100]); any other tag (Refund) rejects. Tag dispatch is a
+    residual [PEq] ([equalsInteger]) under [TIf] — no host branch selection.
+    The same compiled residual applied to different blobs yields different
+    outcomes (anti-theater). *)
+val residual_claim_refund_multipath_cps :
+  ?name:string -> ?max_amount:int -> unit -> Cabol_cps.Cps_ast.program
+
+val compile_residual_claim_refund_multipath :
+  ?config:Cabol_backend.Backend_config.t ->
+  ?max_amount:int ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** Apply the W14 Claim/Refund multipath residual to a variant [Data] blob
+    ([claim] is the program's sole argument). *)
+val eval_residual_claim_refund_multipath :
+  Cabol_uplc.Uplc_ast.data ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
+(** {1 W14 / PASC-4: nullList termination residual} *)
+
+(** W14 / PASC-4: residual [PNullList] termination residual.
+
+    Proves BE-009 reduces [PNullList] and that a residual can branch on
+    list-emptiness on-chain: [xs → PNullList → is_empty → TIf is_empty (halt
+    unit) (error "list-nonempty")]. Same compiled residual applied to an
+    empty ([ListData []]) vs non-empty ([ListData [I 1]]) list yields
+    opposite outcomes (anti-theater). Recursive/nullList-driven unbounded
+    fold remains out of bar — see {!Bound_coll.bounded_collections_full_bar_note}. *)
+val residual_nulllist_termination_cps :
+  ?name:string -> unit -> Cabol_cps.Cps_ast.program
+
+val compile_residual_nulllist_termination :
+  ?config:Cabol_backend.Backend_config.t ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** Apply the W14 nullList-termination residual to a raw list constant
+    ([xs] is applied directly as a [List] constant via [run_applied]).
+    BE-009 reduces [NullList] on a [List] constant but not [UnListData], so
+    the residual must receive a [List], not [Data (List)]. Pass e.g.
+    [List (TyData, [])] (empty → accept) or
+    [List (TyData, [Data (I 1)])] (non-empty → reject). *)
+val eval_residual_nulllist_termination :
+  Cabol_uplc.Uplc_ast.constant ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
 (** {1 PASC-5 artifacts (cost report + blueprint)} *)
