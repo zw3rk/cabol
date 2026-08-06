@@ -1867,6 +1867,44 @@ let test_bool_operands _ =
                 (Eval_reference.is_unit_success
                    (Eval_reference.evaluate_validator a))))
 
+(* PASC-0: require-gt/ge and if-gt/ge (desugar to flipped Lt/Le). *)
+let test_require_gt_ge _ =
+  let src =
+    "program Gt\nparams ctx\nlet x = 10\nrequire-gt x 5 and require-ge x 10\n\
+     if-gt x 9\naccept\nelse\nreject no\nend-if\n"
+  in
+  match Pascard.Parse.menhir_of_string src with
+  | Error m -> assert_failure ("gt/ge: " ^ m)
+  | Ok p ->
+      assert_bool "host accept gt/ge"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+      assert_artifacts_ok ~label:"gt/ge compile" (Pascard.compile_program p);
+      let out = Pascard.compile_program p in
+      (match out.artifacts with
+      | None -> assert_failure "arts"
+      | Some a ->
+          assert_bool "BE-009 unit"
+            (Eval_reference.is_unit_success
+               (Eval_reference.evaluate_validator a)));
+      let bad =
+        "program Gt\nparams ctx\nlet x = 3\nrequire-gt x 5\naccept\n"
+      in
+      (match Pascard.Parse.menhir_of_string bad with
+      | Error m -> assert_failure m
+      | Ok p2 ->
+          assert_bool "host reject require-gt"
+            (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p2)));
+      (match
+         Pascard.Parse.menhir_of_string
+           "program G\nparams ctx\nif-ge-accept 5 5\n"
+       with
+      | Error m -> assert_failure ("if-ge-accept: " ^ m)
+      | Ok p3 ->
+          assert_bool "if-ge-accept host"
+            (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p3));
+          assert_artifacts_ok ~label:"if-ge-accept"
+            (Pascard.compile_program p3))
+
 (* PASC-0: require-eq … and require-le … chain (nested Seq). *)
 let test_require_and_chain _ =
   let src =
@@ -2544,6 +2582,12 @@ let test_parse_error_corpus _ =
       "program P\nparams ctx\nrequire-lt onlyone\naccept\n";
       "program P\nparams ctx\nrequire-le x\naccept\n";
       "program P\nparams ctx\nrequire-le\naccept\n";
+      "program P\nparams ctx\nrequire-gt 1\naccept\n";
+      "program P\nparams ctx\nrequire-ge\naccept\n";
+      "program P\nparams ctx\nbound signers\naccept\n";
+      "program P\nparams ctx\nrequire-len signers 1\naccept\n";
+      "program P\nparams ctx\nlist signers\naccept\n";
+      "program P\nparams ctx\nthreshold 1 of\naccept\n";
       "program P\nparams ctx\nrequire-true yes\naccept\n";
       "program P\nparams ctx\nrequire-false extra\naccept\n";
       "program P\nparams ctx\nif-true-accept extra\naccept\n";
@@ -3081,6 +3125,7 @@ let suite =
          "PASC-0/2: require-ne + if-ne" >:: test_require_ne_and_if_ne;
          "PASC-0: true/false operands + residual Var/Bool"
          >:: test_bool_operands;
+         "PASC-0: require-gt/ge + if-gt/ge" >:: test_require_gt_ge;
          "PASC-0: require … and require … chain"
          >:: test_require_and_chain;
          "PASC-4: bound + require-len + threshold"

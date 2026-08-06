@@ -212,10 +212,11 @@ let check_case_exhaustiveness ~(has_otherwise : bool)
 %token PROGRAM PARAMS PURPOSE REDEEMER SCHEMA TYPE ENUM VARIANT RECORD
 %token FUNCTION END_FUNCTION CALL ADD
 %token ACCEPT REJECT LET
-%token REQUIRE_EQ REQUIRE_NE REQUIRE_LT REQUIRE_LE REQUIRE_TRUE REQUIRE_FALSE
+%token REQUIRE_EQ REQUIRE_NE REQUIRE_LT REQUIRE_LE REQUIRE_GT REQUIRE_GE
+%token REQUIRE_TRUE REQUIRE_FALSE
 %token REQUIRE_SCHEMA_LOCK
-%token IF_TRUE_ACCEPT IF_EQ_ACCEPT IF_NE_ACCEPT
-%token IF_EQ IF_NE IF_LT IF_LE ELSE END_IF
+%token IF_TRUE_ACCEPT IF_EQ_ACCEPT IF_NE_ACCEPT IF_GT_ACCEPT IF_GE_ACCEPT
+%token IF_EQ IF_NE IF_LT IF_LE IF_GT IF_GE ELSE END_IF
 %token CASE WHEN OTHERWISE END_CASE
 %token LOVELACE_LEQ REQUIRE_VALUE_LEQ
 %token BOUND REQUIRE_LEN LIST THRESHOLD OF AND
@@ -453,6 +454,11 @@ simple_require:
     { Require (Lt (a, b), "require-lt") }
   | REQUIRE_LE a = operand b = operand
     { Require (Le (a, b), "require-le") }
+  (** [a > b] ≡ [b < a]; [a ≥ b] ≡ [b ≤ a] (residual PLt/PLte only). *)
+  | REQUIRE_GT a = operand b = operand
+    { Require (Lt (b, a), "require-gt") }
+  | REQUIRE_GE a = operand b = operand
+    { Require (Le (b, a), "require-ge") }
   | REQUIRE_SCHEMA_LOCK hex = IDENT
     { Require (Bool false, "schema-lock:" ^ String.lowercase_ascii hex) }
   | REQUIRE_LEN name = IDENT n = INT
@@ -513,6 +519,10 @@ stmt:
     { If (Eq (a, b), Accept, Reject "else") }
   | IF_NE_ACCEPT a = operand b = operand
     { If (Ne (a, b), Accept, Reject "else") }
+  | IF_GT_ACCEPT a = operand b = operand
+    { If (Lt (b, a), Accept, Reject "else") }
+  | IF_GE_ACCEPT a = operand b = operand
+    { If (Le (b, a), Accept, Reject "else") }
   | IF_EQ a = operand b = operand nl th = arm_body ELSE nl el = arm_body END_IF
     { If (Eq (a, b), th, el) }
   | IF_EQ a = operand b = operand nl th = arm_body END_IF
@@ -529,6 +539,14 @@ stmt:
     { If (Le (a, b), th, el) }
   | IF_LE a = operand b = operand nl th = arm_body END_IF
     { If (Le (a, b), th, Reject "else") }
+  | IF_GT a = operand b = operand nl th = arm_body ELSE nl el = arm_body END_IF
+    { If (Lt (b, a), th, el) }
+  | IF_GT a = operand b = operand nl th = arm_body END_IF
+    { If (Lt (b, a), th, Reject "else") }
+  | IF_GE a = operand b = operand nl th = arm_body ELSE nl el = arm_body END_IF
+    { If (Le (b, a), th, el) }
+  | IF_GE a = operand b = operand nl th = arm_body END_IF
+    { If (Le (b, a), th, Reject "else") }
   | CASE scrut = operand nl arms = when_arms other = otherwise_opt END_CASE
     {
       if arms = [] then

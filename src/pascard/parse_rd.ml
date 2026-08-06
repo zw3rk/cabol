@@ -73,13 +73,14 @@ type body_item =
 let is_reserved_ident (id : string) : bool =
   match lower_ascii id with
   | "accept" | "reject" | "require-eq" | "require-lt" | "require-le"
-  | "require-true" | "require-false" | "require-schema-lock" | "if-true-accept"
-  | "if-eq-accept" | "if-ne-accept" | "if-eq" | "if-ne" | "if-lt" | "if-le"
-  | "else" | "end-if" | "case" | "when" | "otherwise" | "end-case"
-  | "lovelace-leq" | "require-value-leq" | "require-ne" | "let" | "params"
-  | "purpose" | "redeemer" | "program" | "schema" | "type" | "enum" | "variant"
-  | "record" | "function" | "end-function" | "call" | "add" | "true" | "false"
-  | "bound" | "require-len" | "list" | "threshold" | "of" | "and" ->
+  | "require-gt" | "require-ge" | "require-true" | "require-false"
+  | "require-schema-lock" | "if-true-accept" | "if-eq-accept" | "if-ne-accept"
+  | "if-gt-accept" | "if-ge-accept" | "if-eq" | "if-ne" | "if-lt" | "if-le"
+  | "if-gt" | "if-ge" | "else" | "end-if" | "case" | "when" | "otherwise"
+  | "end-case" | "lovelace-leq" | "require-value-leq" | "require-ne" | "let"
+  | "params" | "purpose" | "redeemer" | "program" | "schema" | "type" | "enum"
+  | "variant" | "record" | "function" | "end-function" | "call" | "add" | "true"
+  | "false" | "bound" | "require-len" | "list" | "threshold" | "of" | "and" ->
       true
   | _ -> false
 
@@ -254,9 +255,9 @@ let require_chain_seg_ok (seg : string list) : bool =
   match seg with
   | kw :: _ -> (
       match lower_ascii kw with
-      | "require-eq" | "require-ne" | "require-lt" | "require-le"
-      | "require-true" | "require-false" | "require-schema-lock" | "require-len"
-      | "require-value-leq" | "threshold" | "lovelace-leq" ->
+      | "require-eq" | "require-ne" | "require-lt" | "require-le" | "require-gt"
+      | "require-ge" | "require-true" | "require-false" | "require-schema-lock"
+      | "require-len" | "require-value-leq" | "threshold" | "lovelace-leq" ->
           true
       | _ -> false)
   | [] -> false
@@ -367,6 +368,38 @@ and parse_simple_stmt_one ~line ~(schema : Ast.schema_decl option)
               err ~line
                 "if-ne-accept expects two operands (if-ne-accept <int|id> \
                  <int|id>)")
+      | "if-gt-accept" -> (
+          match rest with
+          | [ a; b ] -> (
+              match
+                ( parse_eq_operand ~ctx:"if-gt-accept" ~line a,
+                  parse_eq_operand ~ctx:"if-gt-accept" ~line b )
+              with
+              | Ok left, Ok right ->
+                  Ok
+                    (Ast.If
+                       (Ast.Lt (right, left), Ast.Accept, Ast.Reject "else"))
+              | Error m, _ | _, Error m -> Error m)
+          | _ ->
+              err ~line
+                "if-gt-accept expects two operands (if-gt-accept <int|id> \
+                 <int|id>)")
+      | "if-ge-accept" -> (
+          match rest with
+          | [ a; b ] -> (
+              match
+                ( parse_eq_operand ~ctx:"if-ge-accept" ~line a,
+                  parse_eq_operand ~ctx:"if-ge-accept" ~line b )
+              with
+              | Ok left, Ok right ->
+                  Ok
+                    (Ast.If
+                       (Ast.Le (right, left), Ast.Accept, Ast.Reject "else"))
+              | Error m, _ | _, Error m -> Error m)
+          | _ ->
+              err ~line
+                "if-ge-accept expects two operands (if-ge-accept <int|id> \
+                 <int|id>)")
       | "require-eq" -> (
           match rest with
           | [ a; b ] -> (
@@ -422,6 +455,36 @@ and parse_simple_stmt_one ~line ~(schema : Ast.schema_decl option)
           | _ ->
               err ~line
                 "require-le expects two operands (require-le <int|id> \
+                 <int|id>)")
+      | "require-gt" -> (
+          match rest with
+          | [ a; b ] -> (
+              match
+                ( parse_eq_operand ~ctx:"require-gt" ~line a,
+                  parse_eq_operand ~ctx:"require-gt" ~line b )
+              with
+              | Ok left, Ok right ->
+                  (* a > b ≡ b < a *)
+                  Ok (Ast.Require (Ast.Lt (right, left), "require-gt"))
+              | Error m, _ | _, Error m -> Error m)
+          | _ ->
+              err ~line
+                "require-gt expects two operands (require-gt <int|id> \
+                 <int|id>)")
+      | "require-ge" -> (
+          match rest with
+          | [ a; b ] -> (
+              match
+                ( parse_eq_operand ~ctx:"require-ge" ~line a,
+                  parse_eq_operand ~ctx:"require-ge" ~line b )
+              with
+              | Ok left, Ok right ->
+                  (* a ≥ b ≡ b ≤ a *)
+                  Ok (Ast.Require (Ast.Le (right, left), "require-ge"))
+              | Error m, _ | _, Error m -> Error m)
+          | _ ->
+              err ~line
+                "require-ge expects two operands (require-ge <int|id> \
                  <int|id>)")
       | "lovelace-leq" -> (
           match rest with
@@ -701,7 +764,7 @@ let rec parse_items_until ~(schema : Ast.schema_decl option)
                     | Error m -> Error m
                     | Ok (items, more') ->
                         Ok (Stmt stmt :: items, more')))
-            | "if-eq" | "if-ne" | "if-lt" | "if-le" -> (
+            | "if-eq" | "if-ne" | "if-lt" | "if-le" | "if-gt" | "if-ge" -> (
                 match
                   parse_if_block ~schema ~functions ~kw:(lower_ascii kw) nl
                     rest
@@ -855,6 +918,8 @@ and parse_if_block ~(schema : Ast.schema_decl option)
             | "if-ne" -> Ast.Ne (left, right)
             | "if-lt" -> Ast.Lt (left, right)
             | "if-le" -> Ast.Le (left, right)
+            | "if-gt" -> Ast.Lt (right, left)
+            | "if-ge" -> Ast.Le (right, left)
             | _ -> Ast.Eq (left, right)
           in
           (match
