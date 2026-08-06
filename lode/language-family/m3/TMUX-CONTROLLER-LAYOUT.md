@@ -42,6 +42,11 @@ Controller drives, monitors, and supervises A–D. GLM is high/max offload for i
 `GOAL-DRIVE-FOUR-FE.md` (monitor + instruct + steer GLM via zcode panes
 until A3/C3/D3 + PasCard post-surface bars are green).
 
+**Live session (2026-08-06):** window `0:13` named `ctrl+ABCD` —
+controller `%23`, A `%30`, B `%31` (cwd `cabol-pascard`), C `%32`, D `%33`.
+Grok **supervises only**; FE code is always GLM via `zrun` in those panes.
+Controller-side FE implementation is a process bug, not a fallback.
+
 **A/C/D work content is `PARALLEL-FE-TRACKS.md`** — distinct mental-model
 spikes (BasicIR / table+Value / facts+det query), not product-equal full
 frontends. Do not assign A/C/D “clone PasCard IR” or backend rewrites.

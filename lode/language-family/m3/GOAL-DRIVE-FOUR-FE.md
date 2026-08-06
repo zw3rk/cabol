@@ -2,11 +2,25 @@
 
 **Use:** paste the block under **Goal prompt (paste into `/goal`)** into Grok
 goal mode on this repo.  
-**Role of this session:** Grok is the **controller** only — monitor, instruct,
-steer GLM via zcode in panes A–D; land substrate yourself; verify; commit.  
+**Role of this session:** Grok is the **controller only** — monitor, instruct,
+steer GLM-5.2 via `zrun` in panes A–D, verify, commit. **Do not implement FE
+code yourself.** Substrate (`kernel`/`backend`) is the only code Grok may
+edit.  
 **Last updated:** 2026-08-06  
 **Authority:** `PARALLEL-FE-TRACKS.md`, `PROTOTYPE-FE-ACL.md`,
 `TMUX-CONTROLLER-LAYOUT.md`, `PASCARD-C01-ROADMAP.md`, `PROGRAMME-PLAN.md`.
+
+### Live pane map (session `0`, window `13:ctrl+ABCD`)
+
+| Role | tmux pane_id | idx | cwd | FE |
+|------|--------------|-----|-----|-----|
+| controller (Grok) | `%23` | 1 | `…/cabol` | — |
+| **A** AdaBasic | `%30` | 2 | `…/cabol` | `zrun` → glm-5.2 |
+| **B** PasCard | `%31` | 3 | `…/cabol-pascard` | `zrun` → glm-5.2 |
+| **C** Karda | `%32` | 4 | `…/cabol` | `zrun` → glm-5.2 |
+| **D** CardaLog | `%33` | 5 | `…/cabol` | `zrun` → glm-5.2 |
+
+Re-resolve if panes recreate: `tmux list-panes -t 0:13 -F '#{pane_id} #{pane_index} #{pane_current_path}'`.
 
 ---
 
@@ -18,11 +32,22 @@ completion bars, in parallel, without conflating product and prototype.
 
 You are Grok in the CONTROLLER pane of the CABOL monorepo
 (/Users/angerman/Projects/zw3rk/cabol, branch audit/2026-06-17-findings or
-current family branch). You do NOT personally implement every FE spike.
-You orchestrate: monitor tmux FE panes, instruct GLM-5.2 via headless
-zcode (zrun / send-keys), steer mid-flight, verify with make, commit on
-the controller tree, and implement only cross-cutting substrate work
-yourself.
+current family branch).
+
+HARD ROLE SPLIT:
+- You SUPERVISE / COORDINATE only. You do NOT write FE implementation
+  (no edits under src/adabasic, src/pascard, src/karda, src/cardalog or
+  matching test/ except to fix controller-owned merge conflicts).
+- FE implementation is ALWAYS via GLM-5.2 in the A/B/C/D tmux panes
+  (headless zcode: zrun '…') using tmux send-keys into those panes.
+- You MAY edit only: substrate (src/kernel, src/backend when required),
+  lode/language-family/m3/ controller docs, root verify/commits.
+- If zcode fails: diagnose, re-prompt, or kill thrash — do NOT take over
+  FE coding. Report blocked only after 3 genuine zrun failures per lane.
+
+Live layout (re-check pane ids each session):
+  window 0:13 ctrl+ABCD — controller %23; A %30; B %31; C %32; D %33
+  (paths: A/C/D → cabol; B → cabol-pascard)
 
 ═══════════════════════════════════════════════════════════════════════
 LANES (fixed roles — never reassign)
@@ -62,16 +87,15 @@ Compile path for all FEs: host-fold / host-eval → Cps_builder Accept/Reject
 LAYOUT / STEERING
 ═══════════════════════════════════════════════════════════════════════
 
-Preferred layout (if not already up):
-  ./lode/language-family/m3/scripts/tmux-controller-four-fe.sh
-  # or reuse current window: controller top, A|B|C|D bottom
-  # FE panes use fe-worker-pane.sh (headless zrun; TUI broken — see ZCODE-TUI-DIAGNOSIS.md)
+Live layout: tmux window 0:13 (ctrl+ABCD) — controller + A B C D already
+running fe-worker-pane.sh (zrun). Do NOT invent a second layout or assume
+panes are missing because list-panes was run on a different window.
 
-Steer a pane:
-  1) Capture pane id: tmux list-panes -F '#{pane_index} #{pane_id} #{pane_current_command}'
-  2) Send a bounded WORK ORDER via tmux send-keys into that pane's shell,
-     preferably as:  zrun '…single-milestone prompt…'
-  3) Or implement small FE slices yourself if zcode is down — still respect ACL.
+Steer a pane (required path for ALL FE code):
+  1) Resolve ids: tmux list-panes -t 0:13 -F '#{pane_id} #{pane_index} #{pane_current_path}'
+  2) WORK ORDER via: tmux send-keys -t %30 "zrun '…'" C-m   (A=%30 B=%31 C=%32 D=%33)
+  3) NEVER implement FE slices in the controller session. If zcode is down:
+     diagnose (capture-pane, zrun error), re-dispatch, or escalate — not DIY.
 
 Every WORK ORDER must include:
   - WORKTREE/CWD only (no find /)
@@ -93,8 +117,8 @@ OPERATING LOOP (repeat until all lanes Done)
    Done / In progress / Blocked / Idle. update_goal with a short progress line.
 
 2. DISPATCH — For every Idle or ready-next lane, send ONE milestone WORK ORDER
-   to its pane (or implement if pane dead). Prefer parallel A+C+D while B runs
-   product depth. Never four unbounded "build a compiler" prompts.
+   to its pane via zrun. Prefer parallel A+C+D while B runs product depth.
+   Never four unbounded "build a compiler" prompts. Never DIY FE code.
 
 3. MONITOR — Poll panes (tmux capture-pane -p -t %ID | tail), git status,
    dune/test output. Detect thrash: same error ≥3×, find /, writing outside ACL,
