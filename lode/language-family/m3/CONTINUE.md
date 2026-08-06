@@ -39,3 +39,5 @@ make test-frontends
 - Gates & layout: `TMUX-CONTROLLER-LAYOUT.md`
 - Scripts: `scripts/README.md`
 - Write ACL: `PROTOTYPE-FE-ACL.md`
+
+**Update 2026-08-06:** PasCard IR now includes Seq/Require/RequireLovelaceLeq (17 tests). See PASCARD-C01-ROADMAP.md.
