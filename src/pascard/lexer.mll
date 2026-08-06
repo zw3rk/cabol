@@ -33,6 +33,7 @@ let keywords =
       ("call", CALL);
       ("add", ADD);
       ("require-eq", REQUIRE_EQ);
+      ("require-ne", REQUIRE_NE);
       ("require-lt", REQUIRE_LT);
       ("require-le", REQUIRE_LE);
       ("require-true", REQUIRE_TRUE);
@@ -40,7 +41,9 @@ let keywords =
       ("require-schema-lock", REQUIRE_SCHEMA_LOCK);
       ("if-true-accept", IF_TRUE_ACCEPT);
       ("if-eq-accept", IF_EQ_ACCEPT);
+      ("if-ne-accept", IF_NE_ACCEPT);
       ("if-eq", IF_EQ);
+      ("if-ne", IF_NE);
       ("if-lt", IF_LT);
       ("if-le", IF_LE);
       ("else", ELSE);
@@ -98,6 +101,8 @@ rule token = parse
   | alpha alnum* as id { ident_or_kw id }
   | '='           { EQ }
   | ':'           { COLON }
+  | '('           { LPAREN }
+  | ')'           { RPAREN }
   | eof           { EOF }
   | _ as c
     {

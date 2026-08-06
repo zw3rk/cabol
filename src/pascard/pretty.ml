@@ -12,6 +12,7 @@ let rec pp_expr (e : expr) : string =
   | Int n -> string_of_int n
   | Var x -> x
   | Eq (a, b) -> pp_expr a ^ " = " ^ pp_expr b
+  | Ne (a, b) -> pp_expr a ^ " <> " ^ pp_expr b
   | Lt (a, b) -> pp_expr a ^ " < " ^ pp_expr b
   | Le (a, b) -> pp_expr a ^ " <= " ^ pp_expr b
   | Add (a, b) -> "add " ^ pp_expr a ^ " " ^ pp_expr b

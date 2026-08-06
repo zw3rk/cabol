@@ -6,6 +6,8 @@ type expr =
   | Int of int
   | Var of string
   | Eq of expr * expr
+  | Ne of expr * expr
+  (** Inequality; host-fold or residual as inverted [PEq] path. *)
   | Lt of expr * expr
   | Le of expr * expr
   | Add of expr * expr

@@ -38,6 +38,7 @@ let resolve_tag_patterns (p : program) : program =
         | Some i -> Eq (scrut, Int i)
         | None -> e)
     | Eq (a, b) -> Eq (rw_expr a, rw_expr b)
+    | Ne (a, b) -> Ne (rw_expr a, rw_expr b)
     | Lt (a, b) -> Lt (rw_expr a, rw_expr b)
     | Le (a, b) -> Le (rw_expr a, rw_expr b)
     | Add (a, b) -> Add (rw_expr a, rw_expr b)
@@ -131,10 +132,13 @@ let menhir_of_string (src : string) : (program, string) result =
       else Error (Printf.sprintf "PasCard parse: %s" msg)
   | Parser.Error ->
       let pos = lexbuf.lex_curr_p in
+      let col = pos.pos_cnum - pos.pos_bol in
       Error
         (Printf.sprintf
-           "PasCard parse: line %d: syntax error near offset %d"
-           pos.pos_lnum (pos.pos_cnum - pos.pos_bol))
+           "PasCard parse: line %d: syntax error near column %d (unexpected \
+            token or incomplete construct; check if/case/function closers, \
+            require-*/when patterns)"
+           pos.pos_lnum col)
 
 let has_line_loc (msg : string) : bool =
   let n = String.length msg in

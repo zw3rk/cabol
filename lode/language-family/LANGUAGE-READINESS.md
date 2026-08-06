@@ -19,10 +19,10 @@ Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 
 | WP | Status | Evidence | Blocker |
 |----|--------|----------|---------|
-| PASC-0 syntax/grammar | **partial→advanced** | **Menhir** primary: nested **if in case arms**; **case exhaustiveness** (enum/variant tags); Menhir-only examples+fixtures corpus; pure+block fns; Pretty; error corpus ≥40 | Payload variants `when C(x)`; full ISO Pascal |
-| PASC-1 types/schemas | **partial→advanced** | enum + variant + record; fingerprints; tag-index when; **exhaustiveness**; **`Host_codec`** Constr-0; Menhir+RD | Nested Constr payload match; CPS field projection; ADR-038 lock file |
-| PASC-2 PasCore scalar control | **partial→advanced** | If/Seq/Require/Let; pure + block functions; residual `PAdd`; **`Host_eval`**; **definite-assignment** | Nested recursion; multi-path merge edge cases |
-| PASC-3 C01+C06 + SC eval | **partial→advanced** | Live SC residual C01/C06; shared reject axes; datum≡Host_codec; Menhir-only sources; **156 OK** | Full SC Data field decode into CPS (still flat inject) |
+| PASC-0 syntax/grammar | **partial→advanced** | Menhir: nested arms; exhaustiveness; **`require-ne`/`if-ne`**; **true/false** operands; **`when Tag(bind)`**; Menhir-only corpus; Pretty; ≥40 errors | Full ISO Pascal; Constr field extract |
+| PASC-1 types/schemas | **partial→advanced** | enum/variant/record; tag when + **payload surface** `Claim(amount)`; Host_codec; exhaustiveness | Nested Constr payload match in CEK; field projection; ADR-038 |
+| PASC-2 PasCore scalar control | **partial→advanced** | If/Seq/Require/Let; **Ne**; pure+block fns; residual PAdd/PEq invert; Host_eval; DA | Nested recursion; multi-path merge edge cases |
+| PASC-3 C01+C06 + SC eval | **partial→advanced** | Live SC C01/C06; shared reject axes; datum≡Host_codec; Menhir-only; **159 OK** | Full SC Data field decode into CPS (still flat inject) |
 | PASC-4 bounded collections | **partial** | `Bound_coll` host max-len list + map/filter/sum/threshold; residual `to_threshold_program`; `c04_threshold_host` uncosted | Surface list syntax; CPS bounded loops; cost formula |
 | PASC-5 purposes/artifacts | **partial** | purpose + redeemer + schema headers | Six purposes full surface |
 | PASC-6 audit preview | **open** | — | |
@@ -95,3 +95,4 @@ MVP bars, and real CABOL policy bodies (or explicit narrows) land.
 - 2026-08-06 (later): PASC-4 **`Bound_coll`** host bounded lists + threshold-treasury residual; Data→c01 eval path; test-pascard **153 OK**; example `c04_threshold_host` labeled uncosted.
 - 2026-08-06 (later): PASC-0 Menhir **nested if in case arms** + **variant/enum exhaustiveness**; Menhir-only examples+fixtures corpus; test-pascard **156 OK**.
 - 2026-08-06 (later): ABAS-0 multi-line **IF … THEN / ELSE / END IF** surface; test-adabasic **23 OK**.
+- 2026-08-06 (later): PASC-0/1/2 **`Ne`/`require-ne`/`if-ne`**, bool operands, **`when Claim(amount)`** payload surface (tag match; bind host-doc); example `c01_payload_when`; test-pascard **159 OK**.

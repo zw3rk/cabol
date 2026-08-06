@@ -22,6 +22,7 @@ let rec subst_expr (subst : (string * expr) list) (e : expr) : expr =
   | Var x -> (
       match List.assoc_opt x subst with Some e' -> e' | None -> Var x)
   | Eq (a, b) -> Eq (subst_expr subst a, subst_expr subst b)
+  | Ne (a, b) -> Ne (subst_expr subst a, subst_expr subst b)
   | Lt (a, b) -> Lt (subst_expr subst a, subst_expr subst b)
   | Le (a, b) -> Le (subst_expr subst a, subst_expr subst b)
   | Add (a, b) -> Add (subst_expr subst a, subst_expr subst b)
@@ -43,6 +44,13 @@ let rec fold_expr ~(funs : fun_decl list) (env : env) (e : expr) :
       | Ok (Bool x), Ok (Bool y) -> Ok (Bool (x = y))
       | Ok _, Ok _ ->
           Error "PasCard host_eval: Eq requires Int/Bool after fold")
+  | Ne (a, b) -> (
+      match (fold_expr ~funs env a, fold_expr ~funs env b) with
+      | Error m, _ | _, Error m -> Error m
+      | Ok (Int x), Ok (Int y) -> Ok (Bool (x <> y))
+      | Ok (Bool x), Ok (Bool y) -> Ok (Bool (x <> y))
+      | Ok _, Ok _ ->
+          Error "PasCard host_eval: Ne requires Int/Bool after fold")
   | Lt (a, b) -> (
       match (fold_expr ~funs env a, fold_expr ~funs env b) with
       | Error m, _ | _, Error m -> Error m

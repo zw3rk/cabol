@@ -35,6 +35,7 @@ let rec subst_expr (subst : (string * Ast.expr) list) (e : Ast.expr) : Ast.expr 
   | Ast.Var x -> (
       match List.assoc_opt x subst with Some e' -> e' | None -> Ast.Var x)
   | Ast.Eq (a, b) -> Ast.Eq (subst_expr subst a, subst_expr subst b)
+  | Ast.Ne (a, b) -> Ast.Ne (subst_expr subst a, subst_expr subst b)
   | Ast.Lt (a, b) -> Ast.Lt (subst_expr subst a, subst_expr subst b)
   | Ast.Le (a, b) -> Ast.Le (subst_expr subst a, subst_expr subst b)
   | Ast.Add (a, b) -> Ast.Add (subst_expr subst a, subst_expr subst b)
@@ -61,6 +62,19 @@ let rec fold_expr ~(funs : Ast.fun_decl list) (e : Ast.expr) :
             "PasCard lower: Eq requires Int/Bool constants (host-fold) or \
              Var/Int residual (CPS PEq); mixed Bool/Unit/opaque not \
              foldable")
+  | Ast.Ne (a, b) -> (
+      match (fold_expr ~funs a, fold_expr ~funs b) with
+      | Error msg, _ | _, Error msg -> Error msg
+      | Ok (Ast.Int x), Ok (Ast.Int y) -> Ok (Ast.Bool (x <> y))
+      | Ok (Ast.Bool x), Ok (Ast.Bool y) -> Ok (Ast.Bool (x <> y))
+      | Ok ((Ast.Int _ | Ast.Var _) as a'),
+        Ok ((Ast.Int _ | Ast.Var _) as b') ->
+          (* Keep as Ne for residual invert-via-If at Require/If site. *)
+          Ok (Ast.Ne (a', b'))
+      | Ok _, Ok _ ->
+          Error
+            "PasCard lower: Ne requires Int/Bool constants (host-fold) or \
+             Var/Int residual")
   | Ast.Lt (a, b) -> (
       match (fold_expr ~funs a, fold_expr ~funs b) with
       | Error msg, _ | _, Error msg -> Error msg
@@ -175,6 +189,10 @@ let lower_expr ~(funs : Ast.fun_decl list) (env : string list)
         Error
           (Printf.sprintf "PasCard lower: unbound variable %S" x)
   | Ok (Ast.Eq (a, b)) -> lower_residual_eq env sp a b
+  | Ok (Ast.Ne _) ->
+      (* Residual Ne not a prim: invert at control sites only. *)
+      Error
+        "PasCard lower: residual Ne only valid under Require/If (internal)"
   | Ok (Ast.Lt (a, b)) -> lower_residual_lt env sp a b
   | Ok (Ast.Le (a, b)) -> lower_residual_le env sp a b
   | Ok (Ast.Add (a, b)) -> lower_residual_add env sp a b
@@ -182,8 +200,9 @@ let lower_expr ~(funs : Ast.fun_decl list) (env : string list)
       Error "PasCard lower: Call should have been inlined (internal)"
 
 (** Rewrite [Require] so success continues as [success], failure rejects.
-    Folds constant [Eq]/[Lt]/[Le] to Bool; residual comparisons become
-    [If (…, success, Reject msg)] for CPS [PEq]/[PLt]/[PLte]. *)
+    Folds constant [Eq]/[Ne]/[Lt]/[Le] to Bool; residual comparisons become
+    [If (…, success, Reject msg)] for CPS [PEq]/[PLt]/[PLte].
+    Residual [Ne] becomes [If (Eq, Reject, success)]. *)
 let desugar_require ~(funs : Ast.fun_decl list) (e : Ast.expr) (msg : string)
     (success : Ast.stmt) : (Ast.stmt, string) result =
   match fold_expr ~funs e with
@@ -197,6 +216,8 @@ let desugar_require ~(funs : Ast.fun_decl list) (e : Ast.expr) (msg : string)
         "PasCard lower: Require condition must fold to Bool/Int/Unit or \
          residual comparison (Var alone not truthy yet)"
   | Ok (Ast.Eq _ as eq) -> Ok (Ast.If (eq, success, Ast.Reject msg))
+  | Ok (Ast.Ne (a, b)) ->
+      Ok (Ast.If (Ast.Eq (a, b), Ast.Reject msg, success))
   | Ok (Ast.Lt _ as lt) -> Ok (Ast.If (lt, success, Ast.Reject msg))
   | Ok (Ast.Le _ as le) -> Ok (Ast.If (le, success, Ast.Reject msg))
   | Ok (Ast.Add _ | Ast.Call _) ->
@@ -298,13 +319,19 @@ let rec lower_stmt ~(funs : Ast.fun_decl list) (env : string list)
   | Ast.Accept -> Ok (Cps_builder.halt sp (Cps_builder.unit sp))
   | Ast.Reject msg -> Ok (Cps_builder.error sp msg)
   | Ast.If (cond, then_s, else_s) -> (
-      match
-        ( lower_expr ~funs env sp cond,
-          lower_stmt ~funs env sp then_s,
-          lower_stmt ~funs env sp else_s )
-      with
-      | Ok c, Ok t, Ok e -> Ok (Cps_builder.if_ sp c t e)
-      | Error msg, _, _ | _, Error msg, _ | _, _, Error msg -> Error msg)
+      match fold_expr ~funs cond with
+      | Error msg -> Error msg
+      | Ok (Ast.Ne (a, b)) ->
+          (* Invert: [if a <> b then T else E] ≡ [if a = b then E else T]. *)
+          lower_stmt ~funs env sp (Ast.If (Ast.Eq (a, b), else_s, then_s))
+      | Ok cond' -> (
+          match
+            ( lower_expr ~funs env sp cond',
+              lower_stmt ~funs env sp then_s,
+              lower_stmt ~funs env sp else_s )
+          with
+          | Ok c, Ok t, Ok e -> Ok (Cps_builder.if_ sp c t e)
+          | Error msg, _, _ | _, Error msg, _ | _, _, Error msg -> Error msg))
   | Ast.Let (x, e, body) -> (
       match lower_expr ~funs env sp e with
       | Error msg -> Error msg

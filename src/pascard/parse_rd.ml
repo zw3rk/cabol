@@ -74,11 +74,11 @@ let is_reserved_ident (id : string) : bool =
   match lower_ascii id with
   | "accept" | "reject" | "require-eq" | "require-lt" | "require-le"
   | "require-true" | "require-false" | "require-schema-lock" | "if-true-accept"
-  | "if-eq-accept" | "if-eq" | "if-lt" | "if-le" | "else" | "end-if" | "case"
-  | "when" | "otherwise" | "end-case" | "lovelace-leq" | "require-value-leq"
-  | "let" | "params" | "purpose" | "redeemer" | "program" | "schema" | "type"
-  | "enum" | "variant" | "record" | "function" | "end-function" | "call"
-  | "add" ->
+  | "if-eq-accept" | "if-ne-accept" | "if-eq" | "if-ne" | "if-lt" | "if-le"
+  | "else" | "end-if" | "case" | "when" | "otherwise" | "end-case"
+  | "lovelace-leq" | "require-value-leq" | "require-ne" | "let" | "params"
+  | "purpose" | "redeemer" | "program" | "schema" | "type" | "enum" | "variant"
+  | "record" | "function" | "end-function" | "call" | "add" | "true" | "false" ->
       true
   | _ -> false
 
@@ -90,16 +90,34 @@ let parse_let_id ~line (id : string) : (string, string) result =
     err ~line (Printf.sprintf "let binding name %S looks like an integer" id)
   else Ok id
 
-(** Operand for residual comparisons: integer literal or bare identifier. *)
+(** Operand for residual comparisons: int | id | true | false. *)
 let parse_eq_operand ~ctx ~line (tok : string) : (Ast.expr, string) result =
   match int_of_string_opt tok with
   | Some n -> Ok (Ast.Int n)
   | None -> (
-      match parse_let_id ~line tok with
-      | Ok name -> Ok (Ast.Var name)
-      | Error _ ->
-          err ~line
-            (Printf.sprintf "%s: expected integer or identifier, got %S" ctx tok))
+      match lower_ascii tok with
+      | "true" -> Ok (Ast.Bool true)
+      | "false" -> Ok (Ast.Bool false)
+      | _ -> (
+          match parse_let_id ~line tok with
+          | Ok name -> Ok (Ast.Var name)
+          | Error _ ->
+              err ~line
+                (Printf.sprintf
+                   "%s: expected integer, identifier, or true/false, got %S" ctx
+                   tok)))
+
+(** [when Claim] or [when Claim(amount)] (payload bind ignored for CPS). *)
+let parse_when_pat ~line (tok : string) : (Ast.expr, string) result =
+  let len = String.length tok in
+  if len >= 3 && tok.[len - 1] = ')' then
+    match String.index_opt tok '(' with
+    | None -> parse_eq_operand ~ctx:"when" ~line tok
+    | Some i when i > 0 ->
+        let tag = String.sub tok 0 i in
+        parse_eq_operand ~ctx:"when" ~line tag
+    | Some _ -> parse_eq_operand ~ctx:"when" ~line tok
+  else parse_eq_operand ~ctx:"when" ~line tok
 
 (** Parse a scalar expression (int | id | add a b | call f args…).
     Annotate results as [expr] — [Int]/[Bool] also inhabit [redeemer_tag]. *)
@@ -108,9 +126,13 @@ let parse_expr ~line (toks : string list) : (Ast.expr, string) result =
     match int_of_string_opt t with
     | Some n -> Ok (Ast.Int n : Ast.expr)
     | None -> (
-        match parse_let_id ~line t with
-        | Ok name -> Ok (Ast.Var name : Ast.expr)
-        | Error m -> Error m)
+        match lower_ascii t with
+        | "true" -> Ok (Ast.Bool true : Ast.expr)
+        | "false" -> Ok (Ast.Bool false : Ast.expr)
+        | _ -> (
+            match parse_let_id ~line t with
+            | Ok name -> Ok (Ast.Var name : Ast.expr)
+            | Error m -> Error m))
   in
   match toks with
   | [] -> err ~line "expected expression"
@@ -230,6 +252,22 @@ let parse_simple_stmt ~line ~(schema : Ast.schema_decl option)
               err ~line
                 "if-eq-accept expects two operands (if-eq-accept <int|id> \
                  <int|id>)")
+      | "if-ne-accept" -> (
+          match rest with
+          | [ a; b ] -> (
+              match
+                ( parse_eq_operand ~ctx:"if-ne-accept" ~line a,
+                  parse_eq_operand ~ctx:"if-ne-accept" ~line b )
+              with
+              | Ok left, Ok right ->
+                  Ok
+                    (Ast.If
+                       (Ast.Ne (left, right), Ast.Accept, Ast.Reject "else"))
+              | Error m, _ | _, Error m -> Error m)
+          | _ ->
+              err ~line
+                "if-ne-accept expects two operands (if-ne-accept <int|id> \
+                 <int|id>)")
       | "require-eq" -> (
           match rest with
           | [ a; b ] -> (
@@ -243,6 +281,20 @@ let parse_simple_stmt ~line ~(schema : Ast.schema_decl option)
           | _ ->
               err ~line
                 "require-eq expects two operands (require-eq <int|id> \
+                 <int|id>)")
+      | "require-ne" -> (
+          match rest with
+          | [ a; b ] -> (
+              match
+                ( parse_eq_operand ~ctx:"require-ne" ~line a,
+                  parse_eq_operand ~ctx:"require-ne" ~line b )
+              with
+              | Ok left, Ok right ->
+                  Ok (Ast.Require (Ast.Ne (left, right), "require-ne"))
+              | Error m, _ | _, Error m -> Error m)
+          | _ ->
+              err ~line
+                "require-ne expects two operands (require-ne <int|id> \
                  <int|id>)")
       | "require-lt" -> (
           match rest with
@@ -453,7 +505,7 @@ let rec parse_items_until ~(schema : Ast.schema_decl option)
                     | Error m -> Error m
                     | Ok (items, more') ->
                         Ok (Stmt stmt :: items, more')))
-            | "if-eq" | "if-lt" | "if-le" -> (
+            | "if-eq" | "if-ne" | "if-lt" | "if-le" -> (
                 match
                   parse_if_block ~schema ~functions ~kw:(lower_ascii kw) nl
                     rest
@@ -504,9 +556,7 @@ and parse_case_block ~(schema : Ast.schema_decl option)
                 | k :: args when lower_ascii k = "when" -> (
                     match args with
                     | [ pat ] -> (
-                        match
-                          parse_eq_operand ~ctx:"when" ~line:nl.line pat
-                        with
+                        match parse_when_pat ~line:nl.line pat with
                         | Error m -> Error m
                         | Ok pat_e -> (
                             match
@@ -528,7 +578,7 @@ and parse_case_block ~(schema : Ast.schema_decl option)
                                       other)))
                     | _ ->
                         err ~line:nl.line
-                          "when expects one pattern (when <int|id>)")
+                          "when expects one pattern (when <int|id|Tag(bind)>)")
                 | k :: _ when lower_ascii k = "otherwise" -> (
                     if Option.is_some other then
                       err ~line:nl.line "duplicate otherwise in case"
@@ -590,6 +640,7 @@ and parse_if_block ~(schema : Ast.schema_decl option)
           let cond =
             match kw with
             | "if-eq" -> Ast.Eq (left, right)
+            | "if-ne" -> Ast.Ne (left, right)
             | "if-lt" -> Ast.Lt (left, right)
             | "if-le" -> Ast.Le (left, right)
             | _ -> Ast.Eq (left, right)

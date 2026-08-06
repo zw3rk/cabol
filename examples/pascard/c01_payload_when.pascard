@@ -1,0 +1,16 @@
+# PASC-1: when Tag(bind) surface — Constr-style tag match; payload bind is
+# host name documentation (bind must be Let-assigned; no TSelect yet).
+program C01PayloadWhen
+params ctx
+purpose spending
+type VestingAction variant Claim Refund
+let tag = 0
+let amount = 50
+case tag
+when Claim(amount)
+  require-le amount 100
+  require-ne amount 0
+  accept
+when Refund
+  reject refund
+end-case

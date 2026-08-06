@@ -164,14 +164,15 @@ let check_case_exhaustiveness ~(has_otherwise : bool)
 %token PROGRAM PARAMS PURPOSE REDEEMER SCHEMA TYPE ENUM VARIANT RECORD
 %token FUNCTION END_FUNCTION CALL ADD
 %token ACCEPT REJECT LET
-%token REQUIRE_EQ REQUIRE_LT REQUIRE_LE REQUIRE_TRUE REQUIRE_FALSE
+%token REQUIRE_EQ REQUIRE_NE REQUIRE_LT REQUIRE_LE REQUIRE_TRUE REQUIRE_FALSE
 %token REQUIRE_SCHEMA_LOCK
-%token IF_TRUE_ACCEPT IF_EQ_ACCEPT IF_EQ IF_LT IF_LE ELSE END_IF
+%token IF_TRUE_ACCEPT IF_EQ_ACCEPT IF_NE_ACCEPT
+%token IF_EQ IF_NE IF_LT IF_LE ELSE END_IF
 %token CASE WHEN OTHERWISE END_CASE
 %token LOVELACE_LEQ REQUIRE_VALUE_LEQ
 %token SPENDING MINTING REWARDING CERTIFYING VOTING PROPOSING
 %token UNIT TRUE FALSE OPAQUE
-%token EQ COLON
+%token EQ COLON LPAREN RPAREN
 %token NEWLINE
 %token EOF
 
@@ -359,6 +360,8 @@ fun_block_item:
 expr:
   | n = INT { Int n }
   | id = IDENT { Var id }
+  | TRUE { Bool true }
+  | FALSE { Bool false }
   | ADD a = operand b = operand { Add (a, b) }
   | CALL f = IDENT args = call_args { Call (f, args) }
   ;
@@ -376,6 +379,8 @@ stmt:
   | REQUIRE_FALSE { Require (Bool false, "require-false") }
   | REQUIRE_EQ a = operand b = operand
     { Require (Eq (a, b), "require-eq") }
+  | REQUIRE_NE a = operand b = operand
+    { Require (Ne (a, b), "require-ne") }
   | REQUIRE_LT a = operand b = operand
     { Require (Lt (a, b), "require-lt") }
   | REQUIRE_LE a = operand b = operand
@@ -385,6 +390,8 @@ stmt:
   | IF_TRUE_ACCEPT { If (Bool true, Accept, Reject "else") }
   | IF_EQ_ACCEPT a = operand b = operand
     { If (Eq (a, b), Accept, Reject "else") }
+  | IF_NE_ACCEPT a = operand b = operand
+    { If (Ne (a, b), Accept, Reject "else") }
   | LOVELACE_LEQ need = INT have = INT
     {
       RequireLovelaceLeq
@@ -405,6 +412,10 @@ stmt:
     { If (Eq (a, b), th, el) }
   | IF_EQ a = operand b = operand nl th = arm_body END_IF
     { If (Eq (a, b), th, Reject "else") }
+  | IF_NE a = operand b = operand nl th = arm_body ELSE nl el = arm_body END_IF
+    { If (Ne (a, b), th, el) }
+  | IF_NE a = operand b = operand nl th = arm_body END_IF
+    { If (Ne (a, b), th, Reject "else") }
   | IF_LT a = operand b = operand nl th = arm_body ELSE nl el = arm_body END_IF
     { If (Lt (a, b), th, el) }
   | IF_LT a = operand b = operand nl th = arm_body END_IF
@@ -426,9 +437,16 @@ stmt:
     }
   ;
 
+(** Pattern: int | var | tag | [tag(bind)] payload form (bind is host name;
+    Constr field extract still deferred — body may use [bind] if Let-injected). *)
+when_pat:
+  | p = operand { p }
+  | tag = IDENT LPAREN _bind = IDENT RPAREN { Var tag }
+  ;
+
 when_arms:
   | { [] }
-  | WHEN pat = operand nl body = arm_body rest = when_arms
+  | WHEN pat = when_pat nl body = arm_body rest = when_arms
     { (pat, body) :: rest }
   ;
 
@@ -466,6 +484,8 @@ arm_item:
 operand:
   | n = INT { Int n }
   | id = IDENT { Var id }
+  | TRUE { Bool true }
+  | FALSE { Bool false }
   ;
 
 reject_words:

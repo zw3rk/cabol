@@ -1810,6 +1810,82 @@ let test_c06_live_sc _ =
       assert_bool "c06 accept" (Eval_reference.is_unit_success ev)
 
 (** PASC-0: Menhir path accepts core surface without RD fallback. *)
+(* PASC-0/2: require-ne + if-ne residual invert PEq. *)
+let test_require_ne_and_if_ne _ =
+  let src =
+    "program Ne\nparams ctx\nlet x = 1\nrequire-ne x 0\nif-ne x 2\naccept\nelse\nreject no\nend-if\n"
+  in
+  match Pascard.Parse.menhir_of_string src with
+  | Error m -> assert_failure m
+  | Ok p ->
+      assert_bool "host accept ne"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+      assert_artifacts_ok ~label:"require-ne compile"
+        (Pascard.compile_program p);
+      let out = Pascard.compile_program p in
+      (match out.artifacts with
+      | None -> assert_failure "arts"
+      | Some a ->
+          assert_bool "BE-009 unit"
+            (Eval_reference.is_unit_success
+               (Eval_reference.evaluate_validator a)));
+      let bad =
+        "program Ne\nparams ctx\nlet x = 0\nrequire-ne x 0\naccept\n"
+      in
+      (match Pascard.Parse.of_string bad with
+      | Error m -> assert_failure m
+      | Ok p2 ->
+          assert_bool "host reject when equal"
+            (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p2)))
+
+(* PASC-0: true/false operands (host-fold constants; residual Bool+Var deferred). *)
+let test_bool_operands _ =
+  let src =
+    "program B\nparams ctx\nrequire-eq true true\nrequire-ne false true\nif-ne-accept false true\n"
+  in
+  match Pascard.Parse.menhir_of_string src with
+  | Error m -> assert_failure ("bool ops: " ^ m)
+  | Ok p ->
+      assert_bool "host accept bool"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+      assert_artifacts_ok ~label:"bool operands" (Pascard.compile_program p);
+      (* let flag = true parses; host_eval folds; residual Var/Bool not yet *)
+      let with_let =
+        "program B\nparams ctx\nlet flag = true\nrequire-eq flag true\naccept\n"
+      in
+      (match Pascard.Parse.menhir_of_string with_let with
+      | Error m -> assert_failure ("let true: " ^ m)
+      | Ok p2 ->
+          assert_bool "host_eval let true"
+            (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p2)))
+
+(* PASC-1: when Claim(amount) payload syntax (tag match; bind surface-only). *)
+let test_when_payload_syntax _ =
+  let src =
+    String.concat "\n"
+      [
+        "program Pay";
+        "params ctx";
+        "type Act variant Claim Refund";
+        "let tag = 0";
+        "let amount = 50";
+        "case tag";
+        "when Claim(amount)";
+        "require-le amount 100";
+        "accept";
+        "when Refund";
+        "reject refund";
+        "end-case";
+        "";
+      ]
+  in
+  match Pascard.Parse.menhir_of_string src with
+  | Error m -> assert_failure ("payload when: " ^ m)
+  | Ok p ->
+      assert_bool "host accept Claim(amount)"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+      assert_artifacts_ok ~label:"payload when" (Pascard.compile_program p)
+
 (* PASC-0: nested if inside case arm (full stmt in arm_body). *)
 let test_menhir_nested_if_in_case_arm _ =
   let src =
@@ -2811,6 +2887,10 @@ let suite =
                (* Menhir-only after strip is covered by test_menhir_block_nested_if_case *)
                ());
          "PASC-0: Menhir primary accept+compile" >:: test_menhir_primary_accept;
+         "PASC-0/2: require-ne + if-ne" >:: test_require_ne_and_if_ne;
+         "PASC-0: true/false operands" >:: test_bool_operands;
+         "PASC-1: when Claim(amount) payload syntax"
+         >:: test_when_payload_syntax;
          "PASC-0: Menhir nested if in case arm"
          >:: test_menhir_nested_if_in_case_arm;
          "PASC-0/1: Menhir case exhaustiveness"

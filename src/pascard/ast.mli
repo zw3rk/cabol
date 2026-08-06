@@ -21,6 +21,8 @@ type expr =
   | Eq of expr * expr
   (** Host-fold when both sides fold to constant [Int] or [Bool]; residual
       [Var]/[Int] (with ≥1 [Var]) → CPS [PEq] (EqualsInteger). *)
+  | Ne of expr * expr
+  (** Inequality; host-fold or residual inverted [PEq] via [If]. *)
   | Lt of expr * expr
   (** Host-fold constant [Int]; residual [Var]/[Int] → CPS [PLt]. *)
   | Le of expr * expr
