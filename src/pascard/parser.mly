@@ -119,8 +119,40 @@ let known_type types typ =
 let current_types : type_decl list ref = ref []
 
 (** Static bounds from [bound name max] headers (PASC-4); used by
-    [require-len]. *)
+    [require-len] / [list]. *)
 let current_bounds : (string * int) list ref = ref []
+
+(** Expand [list name v1 v2 …] into binds + optional BOUND_EXCEEDED require.
+    Injects [name_len] and [present] (count of non-zero weights) for threshold. *)
+let list_body_items ~(name : string) (vals : int list) : body_item list =
+  let len = List.length vals in
+  let present =
+    List.fold_left (fun acc x -> if x <> 0 then acc + 1 else acc) 0 vals
+  in
+  match List.assoc_opt name !current_bounds with
+  | None ->
+      failwith
+        (Printf.sprintf
+           "PasCard parse: list unknown bound %S (declare with 'bound %s \
+            <max>')"
+           name name)
+  | Some max_len ->
+      if len > max_len then
+        [
+          Bind (name ^ "_len", Int len);
+          Bind ("present", Int present);
+          Stmt
+            (Require
+               ( Bool false,
+                 Printf.sprintf "BOUND_EXCEEDED: %s len %d > max %d" name len
+                   max_len ));
+        ]
+      else
+        [
+          Bind (name ^ "_len", Int len);
+          Bind ("present", Int present);
+          Stmt (Require (Bool true, "list-ok"));
+        ]
 
 let tags_of_type_decl = function
   | Enum { tags; _ } | Variant { tags; _ } -> Some tags
@@ -186,7 +218,7 @@ let check_case_exhaustiveness ~(has_otherwise : bool)
 %token IF_EQ IF_NE IF_LT IF_LE ELSE END_IF
 %token CASE WHEN OTHERWISE END_CASE
 %token LOVELACE_LEQ REQUIRE_VALUE_LEQ
-%token BOUND REQUIRE_LEN THRESHOLD OF
+%token BOUND REQUIRE_LEN LIST THRESHOLD OF
 %token SPENDING MINTING REWARDING CERTIFYING VOTING PROPOSING
 %token UNIT TRUE FALSE OPAQUE
 %token EQ COLON LPAREN RPAREN
@@ -334,6 +366,23 @@ schema_fields:
 body_items:
   | { [] }
   | item = body_item nl rest = body_items { item :: rest }
+  | items = list_line nl rest = body_items { items @ rest }
+  ;
+
+(** [list name v1 v2 …] — host int list against [bound]; injects [name_len]
+    and [present] (non-zero count) for threshold residual. *)
+list_line:
+  | LIST name = IDENT vals = int_list
+    {
+      if vals = [] then
+        failwith "PasCard parse: list expects at least one integer";
+      list_body_items ~name vals
+    }
+  ;
+
+int_list:
+  | n = INT { [ n ] }
+  | n = INT rest = int_list { n :: rest }
   ;
 
 body_item:

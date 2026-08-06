@@ -1867,6 +1867,67 @@ let test_bool_operands _ =
                 (Eval_reference.is_unit_success
                    (Eval_reference.evaluate_validator a))))
 
+(* PASC-4: list name ints… against bound → present + threshold residual. *)
+let test_list_literal_threshold _ =
+  let src =
+    String.concat "\n"
+      [
+        "program L";
+        "params ctx";
+        "bound signers 8";
+        "list signers 1 1 1 0 1";
+        "threshold 3 of present";
+        "accept";
+        "";
+      ]
+  in
+  match Pascard.Parse.menhir_of_string src with
+  | Error m -> assert_failure ("list: " ^ m)
+  | Ok p ->
+      assert_bool "host accept list+threshold"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+      assert_artifacts_ok ~label:"list threshold" (Pascard.compile_program p);
+      let out = Pascard.compile_program p in
+      (match out.artifacts with
+      | None -> assert_failure "arts"
+      | Some a ->
+          assert_bool "BE-009 unit"
+            (Eval_reference.is_unit_success
+               (Eval_reference.evaluate_validator a)));
+      (* present = 4 non-zero; need 5 → reject *)
+      let short =
+        String.concat "\n"
+          [
+            "program L";
+            "params ctx";
+            "bound signers 8";
+            "list signers 1 1 0 0";
+            "threshold 5 of present";
+            "accept";
+            "";
+          ]
+      in
+      (match Pascard.Parse.menhir_of_string short with
+      | Error m -> assert_failure m
+      | Ok p2 ->
+          assert_bool "host reject short list"
+            (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p2)));
+      (* over bound *)
+      let over =
+        "program L\nparams ctx\nbound signers 2\nlist signers 1 1 1\naccept\n"
+      in
+      (match Pascard.Parse.menhir_of_string over with
+      | Error m -> assert_failure m
+      | Ok p3 ->
+          assert_bool "host reject over bound list"
+            (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p3)));
+      let path = Filename.concat examples_dir "c04_list_threshold.pascard" in
+      (match Pascard.Parse.of_file path with
+      | Error m -> assert_failure m
+      | Ok p4 ->
+          assert_artifacts_ok ~label:"c04 list file"
+            (Pascard.compile_program p4))
+
 (* PASC-4: bound + require-len + threshold surface. *)
 let test_bound_require_len_threshold _ =
   let src =
@@ -2976,6 +3037,8 @@ let suite =
          >:: test_bool_operands;
          "PASC-4: bound + require-len + threshold"
          >:: test_bound_require_len_threshold;
+         "PASC-4: list literal + threshold residual"
+         >:: test_list_literal_threshold;
          "PASC-5: Menhir six purposes" >:: test_menhir_six_purposes;
          "PASC-1: when Claim(amount) payload syntax"
          >:: test_when_payload_syntax;

@@ -79,7 +79,7 @@ let is_reserved_ident (id : string) : bool =
   | "lovelace-leq" | "require-value-leq" | "require-ne" | "let" | "params"
   | "purpose" | "redeemer" | "program" | "schema" | "type" | "enum" | "variant"
   | "record" | "function" | "end-function" | "call" | "add" | "true" | "false"
-  | "bound" | "require-len" | "threshold" | "of" ->
+  | "bound" | "require-len" | "list" | "threshold" | "of" ->
       true
   | _ -> false
 
@@ -512,6 +512,62 @@ let rec parse_items_until ~(schema : Ast.schema_decl option)
         | [] -> parse_items_until ~schema ~functions ~stop rest
         | kw :: args -> (
             match lower_ascii kw with
+            | "list" -> (
+                (* list name v1 v2 … → binds name_len, present + require-len fold *)
+                match args with
+                | [] -> err ~line:nl.line "list needs a bound name"
+                | name :: val_toks -> (
+                    let rec parse_ints acc = function
+                      | [] -> Ok (List.rev acc)
+                      | t :: ts -> (
+                          match int_of_string_opt t with
+                          | Some n -> parse_ints (n :: acc) ts
+                          | None ->
+                              err ~line:nl.line
+                                (Printf.sprintf
+                                   "list expects integers, got %S" t))
+                    in
+                    match parse_ints [] val_toks with
+                    | Error m -> Error m
+                    | Ok [] ->
+                        err ~line:nl.line "list expects at least one integer"
+                    | Ok vals -> (
+                        let len = List.length vals in
+                        let present =
+                          List.fold_left
+                            (fun a x -> if x <> 0 then a + 1 else a)
+                            0 vals
+                        in
+                        match List.assoc_opt name !current_bounds_rd with
+                        | None ->
+                            err ~line:nl.line
+                              (Printf.sprintf
+                                 "list unknown bound %S (declare with 'bound \
+                                  %s <max>')"
+                                 name name)
+                        | Some max_len ->
+                            let req =
+                              if len > max_len then
+                                Ast.Require
+                                  ( Ast.Bool false,
+                                    Printf.sprintf
+                                      "BOUND_EXCEEDED: %s len %d > max %d" name
+                                      len max_len )
+                              else Ast.Require (Ast.Bool true, "list-ok")
+                            in
+                            let items =
+                              [
+                                Bind (name ^ "_len", Ast.Int len);
+                                Bind ("present", Ast.Int present);
+                                Stmt req;
+                              ]
+                            in
+                            match
+                              parse_items_until ~schema ~functions ~stop rest
+                            with
+                            | Error m -> Error m
+                            | Ok (more_items, leftover) ->
+                                Ok (items @ more_items, leftover))))
             | "let" -> (
                 match args with
                 | id :: eq :: rhs when eq = "=" -> (

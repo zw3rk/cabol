@@ -56,6 +56,7 @@ let keywords =
       ("require-value-leq", REQUIRE_VALUE_LEQ);
       ("bound", BOUND);
       ("require-len", REQUIRE_LEN);
+      ("list", LIST);
       ("threshold", THRESHOLD);
       ("of", OF);
       ("spending", SPENDING);
