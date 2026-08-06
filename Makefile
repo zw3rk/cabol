@@ -30,7 +30,7 @@ test: ## Run all tests (dune + compile-examples)
 	@dune test
 	@$(MAKE) --no-print-directory compile-examples
 
-.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-backend
+.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-backend test-pascard
 
 PROPERTY_SEED ?= 0xCAB0
 PROPERTY_FAST_COUNT ?= 24
@@ -110,6 +110,10 @@ test-backend: ## Run cabol.backend tests (Mock + compile_from_cps fixtures)
 test-kernel: ## Run cabol.kernel unit tests (KERN-001/002a/003/004/005/006/007a/008a/009a)
 	@echo "Running kernel tests (test/kernel)..."
 	@dune build @test/kernel/runtest --force
+
+test-pascard: ## Run cabol.pascard smoke (Cps_builder → compile_from_cps, Gate 3)
+	@echo "Running PasCard smoke tests (test/pascard)..."
+	@dune build @test/pascard/runtest --force
 
 test-integration: ## Run integration tests only
 	@echo "Running integration tests..."

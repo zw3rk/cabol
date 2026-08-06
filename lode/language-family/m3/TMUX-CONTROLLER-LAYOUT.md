@@ -2,7 +2,12 @@
 
 **Status:** Goal recorded; **not ready to run full layout yet**.  
 **Authority:** `PROGRAMME-PLAN.md` §M3; substrate after M1+M2a.  
-**Last updated:** 2026-08-06
+**Last updated:** 2026-08-06  
+
+**Gate 3 started:** `cabol.pascard` package + smoke exist (`src/pascard/`,
+`make test-pascard`). Full Gate 3 (smoke boring / green as the durable bar)
+and Gate 2 (typed purpose wire) still incomplete — do **not** launch four
+equal FE panes yet. See `WAVE4-PROGRESS.md`.
 
 ## Target layout
 
@@ -31,10 +36,11 @@ Controller drives, monitors, and supervises A–D. GLM is high/max offload for i
 1. **Shared rails** — package isolation, write ACLs, frozen briefs  
 2. **Wire kernel → backend** — Wave 4 (purpose typed, `cabol.kernel` dep)  
 3. **PasCard vertical smoke** — package + Cps_builder → `compile_from_cps` green  
+   - **Started:** `src/pascard/` (`cabol.pascard`), `Pascard.compile_smoke`, `make test-pascard`  
 4. **Package isolation** — `cabol.pascard` / `adabasic` / `karda` / `cardalog` (or worktrees)  
 5. **Role policy** — B product priority; A/C/D prototype scope only  
 
-Until Gate 3: use **controller + optional B only**, not four equal FEs.
+Until Gate 3 is fully clear: use **controller + optional B only**, not four equal FEs.
 
 ## Suggested progression
 

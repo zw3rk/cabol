@@ -1,0 +1,7 @@
+; PasCard package smoke (Wave 4 Gate 3): compile_from_cps under No_fields.
+
+(tests
+ (names test_pascard)
+ (modules test_pascard)
+ (libraries cabol.pascard cabol.backend ounit2)
+ (package cabol))
