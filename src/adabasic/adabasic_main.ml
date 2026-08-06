@@ -9,6 +9,7 @@
     {[
       adabasic compile FILE.abas [-o OUT.uplc] [--source-map]
       adabasic eval FILE.abas
+      adabasic cost FILE.abas
       adabasic check FILE.abas
       adabasic parse FILE.abas
       adabasic version
@@ -17,7 +18,8 @@
 
     Reads a [.abas]/[.txt] file or stdin. [compile] writes the UPLC text (or
     [.uplc.map] sidecar with [--source-map]) and prints a short residual
-    summary line when the program is a residual sum. *)
+    summary line when the program is a residual sum. [cost] measures ledger
+    execution units via [pluc --costs-stdout] (requires pluc on PATH). *)
 
 open Cabol_adabasic
 open Cabol_backend
@@ -31,6 +33,7 @@ let usage () =
     "Usage:\n\
     \  adabasic compile FILE.abas [-o OUT.uplc] [--source-map]\n\
     \  adabasic eval FILE.abas\n\
+    \  adabasic cost FILE.abas\n\
     \  adabasic check FILE.abas\n\
     \  adabasic parse FILE.abas\n\
     \  adabasic version\n\
@@ -239,6 +242,44 @@ let cmd_eval path =
       else if Eval_reference.is_failure ev then 2
       else 3
 
+(** Cost: parse + compile + measure ledger cost via [pluc --costs-stdout].
+
+    Reports Cardano execution units (CPU steps + memory units) — the metric
+    CABOL performance is measured in. Requires [pluc] on PATH (nix develop).
+    Exits 0 on a measured cost, 1 on compile error or missing [pluc]. *)
+let cmd_cost path =
+  match read_file path with
+  | Error msg ->
+      prerr_endline msg;
+      1
+  | Ok src ->
+      let out = Surface.parse_and_compile src in
+      if Diagnostic.has_error out.diagnostics then (
+        print_diagnostics out.diagnostics;
+        1)
+      else
+        match out.artifacts with
+        | None ->
+            prerr_endline
+              "adabasic cost: no artifacts without Error diagnostics (internal)";
+            print_diagnostics out.diagnostics;
+            1
+        | Some _ -> (
+            if not (Residual.pluc_on_path ()) then (
+              prerr_endline "adabasic cost: pluc not found on PATH (enter nix develop shell)";
+              1)
+            else
+              match Residual.pluc_cost_of_outcome out with
+              | Error msg ->
+                  prerr_endline ("adabasic cost: " ^ msg);
+                  1
+              | Ok { cpu; mem } ->
+                  let cpu_s = match cpu with Some n -> string_of_int n | None -> "?" in
+                  let mem_s = match mem with Some n -> string_of_int n | None -> "?" in
+                  Printf.printf "cost: cpu=%s mem=%s (%s)\n" cpu_s mem_s
+                    (if looks_like_residual src then "residual" else "host-fold");
+                  0)
+
 (** Parse [compile FILE [-o OUT] [--source-map]]. *)
 let parse_compile_args (args : string list) :
     (string * string option * bool, string) result =
@@ -283,6 +324,10 @@ let main () =
   | _ :: "eval" :: path :: [] -> cmd_eval path
   | _ :: "eval" :: _ ->
       prerr_endline "Usage: adabasic eval FILE.abas";
+      1
+  | _ :: "cost" :: path :: [] -> cmd_cost path
+  | _ :: "cost" :: _ ->
+      prerr_endline "Usage: adabasic cost FILE.abas";
       1
   | _ :: "compile" :: rest -> (
       match parse_compile_args rest with

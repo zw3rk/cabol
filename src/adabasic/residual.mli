@@ -124,3 +124,107 @@ val eval_lovelace :
   need:int ->
   Cabol_kernel.Sc_fixture.t ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
+(* ========================================================================== *)
+(* W11 / NR-SC-DATA-CEK product — C01 residual: redeemer AND lovelace axes    *)
+(* ========================================================================== *)
+
+(** Stable default reject message for the C01 product residual (prefix
+    [ABAS-RESIDUAL:]). Shared by the lovelace and redeemer reject paths so the
+    two axes report a single stable message (the on-chain [error] term is
+    message-less anyway). *)
+val default_c01_reject_message : string
+
+(** Build the residual C01 product CPS program (W11).
+
+    This is the product counterpart of [compile_lovelace_residual_cps]: instead
+    of a single lovelace axis, it projects **both** the redeemer integer (SC
+    field 1) and the [lovelace_have] integer (TxInfo fee field) from the
+    ScriptContext [Data] blob and accepts iff **both** hold:
+
+    - redeemer_int = [redeemer_need] (default 0 — the C01 require-eq contract),
+    - [need ≤ have] (the lovelace require-le contract).
+
+    Both axes are reduced at UPLC runtime via the same primop fragment as the
+    W9 lovelace residual ([UnConstrData]/[SndPair]/[HeadList]/[TailList]/
+    [UnIData]/[lessThanEqualsInteger]) plus [equalsInteger] and a nested
+    [ifThenElse]. Nothing is host-folded, so four SC Data blobs covering the
+    accept×/reject quadrants (redeemer ok×lovelace ok, redeemer bad, lovelace
+    bad, both bad) yield the right accept/reject on each — the anti-theater bar
+    for a **product** SC-Data residual.
+
+    Teaching convention: the redeemer is encoded as [I redeemer_int] (SC field
+    1) and TxInfo [fee] as [I lovelace_have] (see [Kernel.Sc_fixture]). Works
+    for Spending and Minting fixtures. [redeemer_need] defaults to [0] (the
+    C01 contract); [need] is the required lovelace amount. *)
+val compile_c01_residual_cps :
+  ?name:string ->
+  ?reject_message:string ->
+  ?redeemer_need:int ->
+  need:int ->
+  unit ->
+  Cabol_cps.Cps_ast.program
+
+(** Compile the residual C01 product program through the pure backend
+    ([No_fields]). Returns the full [Compile.compile_outcome]. On success
+    [artifacts = Some _] and the UPLC text contains the projection builtins
+    ([unConstrData]/[sndPair]/[headList]/[tailList]/[unIData]/
+    [lessThanEqualsInteger]/[equalsInteger]). *)
+val compile_c01_outcome :
+  ?reject_message:string ->
+  ?redeemer_need:int ->
+  need:int ->
+  purpose:Cabol_kernel.Script_context.purpose ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** BE-009 observational (C01 product residual): compile then evaluate against
+    a ScriptContext [Data] blob via [Eval_reference.evaluate_validator_with_data].
+
+    Accepts iff the fixture's redeemer = [redeemer_need] (default 0) **and**
+    [need ≤ lovelace_have], both projected at UPLC runtime. Returns both the
+    compile outcome and the CEK result. This is the C01 product path:
+    [c01_from_sc_fixture] is host-folded (it injects concrete ints as DIMs),
+    whereas this residual reads both axes off the SC [Data] blob at UPLC
+    runtime — the anti-theater upgrade for the C01 contract. *)
+val eval_c01_residual_sc :
+  ?reject_message:string ->
+  ?redeemer_need:int ->
+  need:int ->
+  Cabol_kernel.Sc_fixture.t ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
+(* ========================================================================== *)
+(* W11 (optional) — pluc ledger-cost measurement on residual UPLC             *)
+(* ========================================================================== *)
+
+(** Ledger execution cost reported by [pluc] (CPU steps + memory units). These
+    are the Cardano execution units CABOL performance is measured in (see the
+    project [AGENTS.md] Performance Measurement). [None] fields when [pluc]
+    could not report that axis. *)
+type pluc_cost = {
+  cpu : int option;
+  mem : int option;
+}
+
+(** Is [pluc] on [PATH]? Cost measurement is only asserted when this is true;
+    pluc-dependent tests skip (not fail) without pluc, mirroring the PasCard
+    [pluc_on_path] convention. *)
+val pluc_on_path : unit -> bool
+
+(** Parse a [pluc] [--costs-stdout] line of the form
+    [({cpu: 16100 | mem: 200})] into a [pluc_cost]. Returns
+    [{cpu = None; mem = None}] when the line does not match. *)
+val parse_pluc_cost : string -> pluc_cost
+
+(** Measure the ledger cost of [uplc_text] via [pluc --costs-stdout]. Writes
+    the UPLC to a temp file, runs [pluc], and parses the trailing cost line.
+    Returns [Error] when [pluc] is missing, exits non-zero, or emits no cost
+    line — callers must guard with [pluc_on_path]. Mirrors the PasCard
+    [pluc_flat_encode] temp-file pattern (reimplemented, not imported). *)
+val pluc_cost_of_uplc : string -> (pluc_cost, string) result
+
+(** Measure the ledger cost of a residual compile outcome's UPLC via [pluc].
+    [Error] when [artifacts = None] or [pluc] fails. *)
+val pluc_cost_of_outcome :
+  Cabol_backend.Compile.compile_outcome -> (pluc_cost, string) result
