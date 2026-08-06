@@ -96,3 +96,4 @@ MVP bars, and real CABOL policy bodies (or explicit narrows) land.
 - 2026-08-06 (later): PASC-0 Menhir **nested if in case arms** + **variant/enum exhaustiveness**; Menhir-only examples+fixtures corpus; test-pascard **156 OK**.
 - 2026-08-06 (later): ABAS-0 multi-line **IF … THEN / ELSE / END IF** surface; test-adabasic **23 OK**.
 - 2026-08-06 (later): PASC-0/1/2 **`Ne`/`require-ne`/`if-ne`**, bool operands, **`when Claim(amount)`** payload surface (tag match; bind host-doc); example `c01_payload_when`; test-pascard **159 OK**.
+- 2026-08-06 (later): residual **Var/Bool PEq** via 0/1 int encoding; Menhir **six purposes** compile; test-pascard **160 OK**.
