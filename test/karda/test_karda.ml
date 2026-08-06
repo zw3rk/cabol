@@ -369,6 +369,71 @@ let test_obligation_short _ =
   assert_bool "c02 short: no compiler Error"
     (not (Diagnostic.has_error out.diagnostics))
 
+(** {1 M4 — library embedding spike (KARD-2)} *)
+
+(** Host bulk ops → scalar → compile scalar residual accept/reject.
+
+    This is the KARD-2 library path: Array_core bulk algebra (filter +
+    map + sum) runs off-chain to derive a scalar [bool]; only the scalar
+    accept/reject residual is compiled via [compile_decision] — no bulk
+    UPLC fold is emitted. See [KARD-2-LIBRARY-EXIT.md].
+
+    Accept variant: rows covering ≥ 1 ADA survive, boosted 10%, total
+    (3.3 ADA) reaches the 3 ADA threshold. *)
+let test_library_embedding_accept _ =
+  let tbl = AC.fixture_inputs () in
+  let rich = AC.filter (fun r -> AC.row_lovelace_int r >= 1_000_000) tbl in
+  let boosted =
+    AC.map
+      (fun r ->
+        let l = AC.row_lovelace_int r in
+        {
+          r with
+          Array_core.value =
+            Value.add r.value
+              (Value.of_lovelace (Types.Lovelace.of_z (Z.of_int (l / 10))));
+        })
+      rich
+  in
+  let total = AC.sum_lovelace boosted in
+  let accept = Z.compare total (Z.of_int 3_000_000) >= 0 in
+  assert_bool "host-derived scalar reaches threshold" accept;
+  let out =
+    AC.compile_decision ~name:"Karda-lib-residual-ok" ~accept
+      ~reject_message:"aggregated total below threshold" ()
+  in
+  assert_artifacts ~label:"lib residual ok" out;
+  assert_bool "lib residual ok: no Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+(** Reject variant: stricter filter leaves only the 2 ADA row; boosted
+    total (2.2 ADA) is below the 3 ADA threshold → reject residual. *)
+let test_library_embedding_reject _ =
+  let tbl = AC.fixture_inputs () in
+  let rich = AC.filter (fun r -> AC.row_lovelace_int r >= 2_000_000) tbl in
+  let boosted =
+    AC.map
+      (fun r ->
+        let l = AC.row_lovelace_int r in
+        {
+          r with
+          Array_core.value =
+            Value.add r.value
+              (Value.of_lovelace (Types.Lovelace.of_z (Z.of_int (l / 10))));
+        })
+      rich
+  in
+  let total = AC.sum_lovelace boosted in
+  let accept = Z.compare total (Z.of_int 3_000_000) >= 0 in
+  assert_bool "host-derived scalar below threshold" (not accept);
+  let out =
+    AC.compile_decision ~name:"Karda-lib-residual-miss" ~accept
+      ~reject_message:"aggregated total below threshold" ()
+  in
+  assert_artifacts ~label:"lib residual miss" out;
+  assert_bool "lib residual miss: no Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
 let suite =
   "karda"
   >::: [
@@ -396,6 +461,10 @@ let suite =
            >:: test_conservation_full_token_miss;
          "C02 obligation covering accept" >:: test_obligation_covering;
          "C02 obligation short reject" >:: test_obligation_short;
+         "library embedding scalar residual accept"
+           >:: test_library_embedding_accept;
+         "library embedding scalar residual reject"
+           >:: test_library_embedding_reject;
        ]
 
 let () = run_test_tt_main suite
