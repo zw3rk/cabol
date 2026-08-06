@@ -240,6 +240,40 @@ let fresh_name =
     incr c;
     Printf.sprintf "%s_%d" prefix !c
 
+(** Build a [List Data] of [IData] integers right-to-left: start from
+    [PMkNilData] (empty list), then for each int (innermost-first) wrap with
+    [PIData] (int→Data) + [PMkCons] (cons cell). [k_done] receives the variable
+    name of the fully-built list. Shared by the W6 bulk-sum and W7
+    filter-then-sum list-walk builders.
+
+    Each [PMkCons] uses the literal continuation name ["l"] for the bound cons
+    cell, which is then threaded as [tail_var] / passed to [k_done]. The
+    continuation names for the empty list and each iData cell are freshened. *)
+let build_int_list_data (sp : Cps_builder.span) (xs : int list)
+    (k_done : string -> Cps_ast.term) : Cps_ast.term =
+  let rec build (xs : int list) (k_done : string -> Cps_ast.term) :
+      Cps_ast.term =
+    match xs with
+    | [] ->
+        let k_nil = fresh_name "k_nil" in
+        let v = fresh_name "nil" in
+        Cps_builder.letcont sp k_nil [ v ] (k_done v)
+          (Cps_builder.prim sp Cps_ast.PMkNilData [ Cps_builder.unit sp ] k_nil)
+    | x :: rest ->
+        let k_idata = fresh_name "k_idata" in
+        let k_cons = fresh_name "k_cons" in
+        let d = fresh_name "d" in
+        build rest (fun tail_var ->
+            Cps_builder.letcont sp k_idata [ d ]
+              (Cps_builder.letcont sp k_cons [ "l" ] (k_done "l")
+                 (Cps_builder.prim sp Cps_ast.PMkCons
+                    [ Cps_builder.var sp d; Cps_builder.var sp tail_var ]
+                    k_cons))
+              (Cps_builder.prim sp Cps_ast.PIData [ Cps_builder.int sp x ]
+                 k_idata))
+  in
+  build xs k_done
+
 (** Host prep only: extract each row's lovelace as [int] (fixtures stay small). *)
 let lovelace_amounts (tbl : t) : int list = List.map row_lovelace_int tbl
 
@@ -386,32 +420,10 @@ let bulk_sum_list_walk_residual_program ~(name : string) ~(amounts : int list)
         (Cps_builder.prim sp Cps_ast.PHeadList
            [ Cps_builder.var sp lst_var ] k_head)
   in
-  (* Build [List Data] right-to-left: start from mkNilData [], then for each
-     amount (innermost-first) wrap with iData + mkCons. [k_done] receives
-     the variable name of the fully-built list. *)
-  let rec build_list (xs : int list) (k_done : string -> Cps_ast.term) :
-      Cps_ast.term =
-    match xs with
-    | [] ->
-        let k_nil = fresh_name "k_nil" in
-        let v = fresh_name "nil" in
-        Cps_builder.letcont sp k_nil [ v ] (k_done v)
-          (Cps_builder.prim sp Cps_ast.PMkNilData [ Cps_builder.unit sp ] k_nil)
-    | x :: rest ->
-        let k_idata = fresh_name "k_idata" in
-        let k_cons = fresh_name "k_cons" in
-        let d = fresh_name "d" in
-        build_list rest (fun tail_var ->
-            Cps_builder.letcont sp k_idata [ d ]
-              (Cps_builder.letcont sp k_cons [ "l" ] (k_done "l")
-                 (Cps_builder.prim sp Cps_ast.PMkCons
-                    [ Cps_builder.var sp d; Cps_builder.var sp tail_var ]
-                    k_cons))
-              (Cps_builder.prim sp Cps_ast.PIData [ Cps_builder.int sp x ]
-                 k_idata))
-  in
+  (* Build [List Data] via the shared [build_int_list_data] helper, then walk
+     it unrolled. *)
   let body =
-    build_list amounts (fun list_var ->
+    build_int_list_data sp amounts (fun list_var ->
         Cps_builder.let_ sp "acc0" (Cps_builder.int sp 0)
           (walk list_var "acc0" n))
   in
