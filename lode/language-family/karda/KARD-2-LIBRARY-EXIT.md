@@ -35,6 +35,19 @@ via `Array_core.compile_decision` — no bulk UPLC fold is emitted.
 Names recorded here as required by the WORK ORDER (document working spike
 with a test name).
 
+### Second spike (M4 WO-PROGRAMME-KARDA) — group-pooled obligation
+
+A second, distinct embedding composition: `group_by` pools rows by key,
+`sum_values` aggregates each pool's full multi-asset `Value.t`, and
+`obligation_covered` asks whether ANY single pool covers the required
+obligation. Only the resulting scalar `bool` is compiled via
+`compile_decision`; both accept/reject residuals are observed under
+BE-009 `Eval_reference` (unit + Failure).
+
+- accept: `test_library_group_pool_accept` — pool "A" (2 ADA + 5 tokens)
+  covers the 2 ADA + 3 token obligation
+- reject: `test_library_group_pool_reject` — every pool short, no cover
+
 ## Decision
 
 - Keep **Karda as prototype package** with host ArrayCore.
