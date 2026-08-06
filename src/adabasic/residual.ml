@@ -414,3 +414,182 @@ let eval_lovelace ?(reject_message = default_lovelace_reject_message) ~need
         Eval_reference.evaluate_validator_with_data arts ctx
   in
   (out, ev)
+
+(* ========================================================================== *)
+(* W11 / NR-SC-DATA-CEK product — C01 residual: redeemer AND lovelace axes    *)
+(* ========================================================================== *)
+
+(** Default reject message for the C01 product residual — stable
+    [ABAS-RESIDUAL:] prefix, consistent with the lovelace and sum defaults. *)
+let default_c01_reject_message = "ABAS-RESIDUAL: C01 product (redeemer/lovelace) failed"
+
+(** Build the residual C01 product CPS program (W11).
+
+    This is the product counterpart of [compile_lovelace_residual_cps]: it
+    projects **both** the redeemer integer (SC field 1) and the
+    [lovelace_have] integer (TxInfo fee field) off the ScriptContext [Data]
+    blob and accepts iff both hold. The redeemer axis is checked first; only on
+    redeemer-accept does the lovelace walk run — a genuine nested [ifThenElse]
+    over two SC-Data projections, not two independent residuals.
+
+    Primop walk (tags from [Kernel.Plutus_v3] via sc_fixture; SC = Constr 0
+    [txInfo; redeemer; scriptInfo], redeemer = I redeemer_int, TxInfo fee =
+    I lovelace_have):
+
+{v
+PUnConstrData ctx → Pair(0, [txInfo; redeemer; scriptInfo])
+PSndPair           → [txInfo; redeemer; scriptInfo]   = sc_fields
+   redeemer axis (sc_fields still in scope):
+     PTailList sc_fields → [redeemer; scriptInfo]
+     PHeadList           → redeemer (I redeemer_int)
+     PUnIData            → redeemer_int
+     PEq [redeemer_need; redeemer_int] → ok_red
+     if ok_red then (lovelace axis) else error
+   lovelace axis (sc_fields still in scope):
+     PHeadList sc_fields → txInfo
+     PUnConstrData       → Pair(0, [inputs; refInputs; outputs; fee; …])
+     PSndPair            → [inputs; refInputs; outputs; fee; …]
+     PTailList ×3        → [fee; …]
+     PHeadList           → fee (I lovelace_have)
+     PUnIData            → have
+     PLte [need; have]   → ok_lov
+     if ok_lov then halt unit else error
+v}
+
+    Only primops in the BE-009 CEK fragment ([UnConstrData]/[SndPair]/
+    [HeadList]/[TailList]/[UnIData]/[equalsInteger]/
+    [lessThanEqualsInteger]/[ifThenElse]) — the same fragment the W9 lovelace
+    residual relies on, plus [equalsInteger] for the redeemer axis. Works for
+    Spending and Minting fixtures because the walk only touches TxInfo (SC
+    field 0) and redeemer (SC field 1). *)
+let compile_c01_residual_cps
+    ?(name = "AdaBasic-residual-c01")
+    ?(reject_message = default_c01_reject_message) ?(redeemer_need = 0) ~need ()
+    : Cps_ast.program =
+  let sp = span_for name in
+  (* lovelace axis: given sc_fields, project txInfo → fee → have and accept iff
+     need ≤ have. [sc_fields_var] is the SC fields list (in scope from the
+     enclosing k_sc_snd continuation). *)
+  let lovelace_axis (sc_fields_var : string) : Cps_ast.term =
+    (* txInfo = HeadList sc_fields *)
+    Cps_builder.letcont sp "k_c01_txinfo" [ "txinfo" ]
+      (* txinfo → Pair(0, [inputs; refInputs; outputs; fee; …]) *)
+      (Cps_builder.letcont sp "k_c01_ti_uc" [ "ti_pair" ]
+         (* ti_pair → [inputs; refInputs; outputs; fee; …] *)
+         (Cps_builder.letcont sp "k_c01_ti_snd" [ "ti_fields" ]
+            (* skip inputs → [refInputs; outputs; fee; …] *)
+            (Cps_builder.letcont sp "k_c01_skip_in" [ "after_inputs" ]
+               (* skip refInputs → [outputs; fee; …] *)
+               (Cps_builder.letcont sp "k_c01_skip_ref" [ "after_refins" ]
+                  (* skip outputs → [fee; …] *)
+                  (Cps_builder.letcont sp "k_c01_skip_out" [ "after_outputs" ]
+                     (* fee = I lovelace_have *)
+                     (Cps_builder.letcont sp "k_c01_fee_data" [ "fee_data" ]
+                        (* fee Data → Integer *)
+                        (Cps_builder.letcont sp "k_c01_fee_int" [ "have" ]
+                           (* accept iff need ≤ have *)
+                           (Cps_builder.letcont sp "k_c01_le" [ "ok_lov" ]
+                              (Cps_builder.if_ sp
+                                 (Cps_builder.var sp "ok_lov")
+                                 (Cps_builder.halt sp (Cps_builder.unit sp))
+                                 (Cps_builder.error sp reject_message))
+                              (Cps_builder.prim sp Cps_ast.PLte
+                                 [ Cps_builder.int sp need;
+                                   Cps_builder.var sp "have" ]
+                                 "k_c01_le"))
+                           (Cps_builder.prim sp Cps_ast.PUnIData
+                              [ Cps_builder.var sp "fee_data" ] "k_c01_fee_int"))
+                        (Cps_builder.prim sp Cps_ast.PHeadList
+                           [ Cps_builder.var sp "after_outputs" ]
+                           "k_c01_fee_data"))
+                     (Cps_builder.prim sp Cps_ast.PTailList
+                        [ Cps_builder.var sp "after_refins" ] "k_c01_skip_out"))
+                  (Cps_builder.prim sp Cps_ast.PTailList
+                     [ Cps_builder.var sp "after_inputs" ] "k_c01_skip_ref"))
+               (Cps_builder.prim sp Cps_ast.PTailList
+                  [ Cps_builder.var sp "ti_fields" ] "k_c01_skip_in"))
+            (Cps_builder.prim sp Cps_ast.PSndPair
+               [ Cps_builder.var sp "ti_pair" ] "k_c01_ti_snd"))
+         (Cps_builder.prim sp Cps_ast.PUnConstrData
+            [ Cps_builder.var sp "txinfo" ] "k_c01_ti_uc"))
+      (Cps_builder.prim sp Cps_ast.PHeadList
+         [ Cps_builder.var sp sc_fields_var ] "k_c01_txinfo")
+  in
+  (* Top-level chain: project SC, then redeemer axis (checked first), then —
+     only on redeemer-accept — the lovelace axis. [sc_fields] is bound by
+     [k_sc_snd] and stays in scope through the nested redeemer letconts and into
+     [lovelace_axis], which re-projects txInfo from it. *)
+  let body =
+    (* ctx → Pair(0, [txInfo; redeemer; scriptInfo]) *)
+    Cps_builder.letcont sp "k_sc_uc" [ "sc_pair" ]
+      (* sc_pair → [txInfo; redeemer; scriptInfo] = sc_fields *)
+      (Cps_builder.letcont sp "k_sc_snd" [ "sc_fields" ]
+         (* redeemer axis: TailList sc_fields → [redeemer; scriptInfo] *)
+         (Cps_builder.letcont sp "k_red_tail" [ "after_txinfo" ]
+            (* HeadList → redeemer (I redeemer_int) *)
+            (Cps_builder.letcont sp "k_red_head" [ "redeemer_data" ]
+               (* redeemer Data → Integer *)
+               (Cps_builder.letcont sp "k_red_int" [ "redeemer_int" ]
+                  (* redeemer ok iff redeemer_need = redeemer_int *)
+                  (Cps_builder.letcont sp "k_red_eq" [ "ok_red" ]
+                     (* if redeemer ok → lovelace axis (sc_fields in scope)
+                        else error *)
+                     (Cps_builder.if_ sp (Cps_builder.var sp "ok_red")
+                        (lovelace_axis "sc_fields")
+                        (Cps_builder.error sp reject_message))
+                     (Cps_builder.prim sp Cps_ast.PEq
+                        [ Cps_builder.int sp redeemer_need;
+                          Cps_builder.var sp "redeemer_int" ]
+                        "k_red_eq"))
+                  (Cps_builder.prim sp Cps_ast.PUnIData
+                     [ Cps_builder.var sp "redeemer_data" ] "k_red_int"))
+            (Cps_builder.prim sp Cps_ast.PHeadList
+               [ Cps_builder.var sp "after_txinfo" ] "k_red_head"))
+         (Cps_builder.prim sp Cps_ast.PTailList
+            [ Cps_builder.var sp "sc_fields" ] "k_red_tail"))
+      (Cps_builder.prim sp Cps_ast.PSndPair
+         [ Cps_builder.var sp "sc_pair" ] "k_sc_snd"))
+      (Cps_builder.prim sp Cps_ast.PUnConstrData
+         [ Cps_builder.var sp "ctx" ] "k_sc_uc")
+  in
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+
+(** Compile the residual C01 product program through the pure backend
+    ([No_fields]) under an explicit purpose. Mirrors [compile_lovelace_outcome]
+    but for the two-axis C01 residual. On success [artifacts = Some _] and the
+    UPLC text contains the projection builtins ([unConstrData]/[sndPair]/
+    [headList]/[tailList]/[unIData]/[lessThanEqualsInteger]/[equalsInteger]). *)
+let compile_c01_outcome
+    ?(reject_message = default_c01_reject_message) ?(redeemer_need = 0) ~need
+    ~(purpose : Cabol_kernel.Script_context.purpose) () : Compile.compile_outcome
+  =
+  let program =
+    compile_c01_residual_cps ~reject_message ~redeemer_need ~need ()
+  in
+  Compile.compile_from_cps (config_for "AdaBasic-residual-c01")
+    (input_for_purpose ~purpose program)
+
+(** BE-009 observational (C01 product residual): compile then evaluate against a
+    ScriptContext [Data] blob via [Eval_reference.evaluate_validator_with_data].
+
+    Accepts iff the fixture's redeemer = [redeemer_need] (default 0) **and**
+    [need ≤ lovelace_have], both projected at UPLC runtime. Returns both the
+    compile outcome and the CEK result. This is the C01 product path: unlike the
+    host-folded [Surface.c01_from_sc_fixture] (which injects concrete ints as
+    DIMs), this residual reads both the redeemer and lovelace axes off the SC
+    [Data] blob at UPLC runtime — the anti-theater upgrade for C01. *)
+let eval_c01_residual_sc ?(reject_message = default_c01_reject_message)
+    ?(redeemer_need = 0) ~need (fx : Cabol_kernel.Sc_fixture.t) :
+    Compile.compile_outcome * Eval_reference.t =
+  let out =
+    compile_c01_outcome ~reject_message ~redeemer_need ~need
+      ~purpose:(Cabol_kernel.Sc_fixture.purpose fx) ()
+  in
+  let ev =
+    match out.artifacts with
+    | None -> Eval_reference.Failure "AdaBasic C01 residual compile failed"
+    | Some arts ->
+        let ctx = Cabol_kernel.Sc_fixture.to_script_context_data fx in
+        Eval_reference.evaluate_validator_with_data arts ctx
+  in
+  (out, ev)

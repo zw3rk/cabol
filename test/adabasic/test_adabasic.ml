@@ -2205,6 +2205,187 @@ let test_w10_host_fold_for_not_residual _ =
             "w10 host-fold: expected top-level For_each (not Residual_for)"))
 
 (* ========================================================================== *)
+(* W11 / NR-SC-DATA-CEK product — C01 residual: redeemer AND lovelace axes    *)
+(* ========================================================================== *)
+
+(** Shared helper: assert the C01 product residual compiles to artifacts (no
+    Error diagnostics) and return the outcome for CEK checks. Mirrors the W9
+    lovelace helper, but for the two-axis residual. *)
+let w11_assert_c01_compiles ~label ~need fx =
+  let out =
+    Residual.compile_c01_outcome ~need
+      ~purpose:(Cabol_kernel.Sc_fixture.purpose fx) ()
+  in
+  (match out.artifacts with
+   | None ->
+       let diags =
+         String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+       in
+       assert_failure (label ^ ": expected artifacts; diags=[" ^ diags ^ "]")
+   | Some _ ->
+       assert_bool (label ^ ": no Error diagnostics")
+         (not (Diagnostic.has_error out.diagnostics)));
+  out
+
+(** W11: C01 product residual — accept (redeemer 0 AND need 5 ≤ have 10).
+
+    The c01_accept_fixture (redeemer 0, lovelace_have 10). Both axes are
+    projected at UPLC runtime, so unit success is observational evidence the
+    on-chain program reads {e both} the redeemer and lovelace off the SC Data
+    blob — the anti-theater upgrade over the host-folded
+    [Surface.c01_from_sc_fixture]. *)
+let test_w11_c01_residual_accept _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let _ = w11_assert_c01_compiles ~label:"W11 accept" ~need:5 fx in
+  let out, ev = Residual.eval_c01_residual_sc ~need:5 fx in
+  (match out.artifacts with
+   | None -> assert_failure "W11 accept: expected artifacts"
+   | Some _ ->
+       assert_bool
+         (Printf.sprintf "W11 accept unit; got %s"
+            (Eval_reference.string_of_outcome ev))
+         (Eval_reference.is_unit_success ev))
+
+(** W11: C01 product residual — reject on bad redeemer (redeemer 9 ≠ 0).
+
+    The c01_reject_redeemer_fixture (redeemer 9, lovelace_have 10 — enough).
+    The redeemer axis fails at UPLC runtime, so the program rejects before the
+    lovelace walk even runs. Same compiled residual, different SC Data blob —
+    the redeemer field really drives the outcome. *)
+let test_w11_c01_residual_reject_redeemer _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture () in
+  let _ = w11_assert_c01_compiles ~label:"W11 redeemer reject" ~need:5 fx in
+  let _out, ev = Residual.eval_c01_residual_sc ~need:5 fx in
+  assert_bool
+    (Printf.sprintf "W11 redeemer reject Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+(** W11: C01 product residual — reject on bad lovelace (need 5 > have 3).
+
+    The c01_reject_lovelace_fixture (redeemer 0 — ok, lovelace_have 3). The
+    redeemer axis passes but the lovelace axis fails at UPLC runtime. Proves the
+    lovelace walk really runs after the redeemer check (the nested ifThenElse is
+    genuine). *)
+let test_w11_c01_residual_reject_lovelace _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_reject_lovelace_fixture () in
+  let _ = w11_assert_c01_compiles ~label:"W11 lovelace reject" ~need:5 fx in
+  let _out, ev = Residual.eval_c01_residual_sc ~need:5 fx in
+  assert_bool
+    (Printf.sprintf "W11 lovelace reject Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+(** W11: C01 product residual — Minting accept (c06_mint_accept_fixture).
+
+    The walk only touches TxInfo (SC field 0) and redeemer (SC field 1), so the
+    same compiled residual accepts a Minting fixture too. Exercises the shared
+    SC layout across purposes for the product residual. *)
+let test_w11_c01_residual_minting_accept _ =
+  let fx = Cabol_kernel.Sc_fixture.c06_mint_accept_fixture () in
+  let _ = w11_assert_c01_compiles ~label:"W11 mint accept" ~need:5 fx in
+  let _out, ev = Residual.eval_c01_residual_sc ~need:5 fx in
+  assert_bool
+    (Printf.sprintf "W11 minting accept unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+(** W11: emitted UPLC carries the product SC-Data projection builtins. The C01
+    residual must mention unConstrData/sndPair/headList/tailList/unIData/
+    lessThanEqualsInteger (lovelace axis) **and** equalsInteger (redeemer axis)
+    — i.e. the on-chain program really walks both SC-Data axes. *)
+let test_w11_c01_residual_uplc_has_builtins _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let out =
+    Residual.compile_c01_outcome ~need:5
+      ~purpose:(Cabol_kernel.Sc_fixture.purpose fx) ()
+  in
+  (match out.artifacts with
+   | None ->
+       let diags =
+         String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+       in
+       assert_failure ("W11 builtin evidence: expected artifacts; diags=[" ^ diags ^ "]")
+   | Some arts ->
+       assert_bool "uplc non-empty" (String.length arts.uplc_text > 0);
+       List.iter
+         (fun b ->
+           assert_bool
+             (Printf.sprintf "uplc mentions %s" b)
+             (contains ~affix:b arts.uplc_text))
+         ["unConstrData"; "sndPair"; "headList"; "tailList"; "unIData";
+          "lessThanEqualsInteger"; "equalsInteger"; "ifThenElse"])
+
+(** W11: CPS program carries both the redeemer and lovelace primop chains. The
+    redeemer axis adds [PEq] (equalsInteger); the lovelace axis carries the
+    [PLte] threshold. Both must be present — a single-axis residual would lack
+    one. *)
+let test_w11_c01_residual_cps_has_both_axes _ =
+  let prog = Residual.compile_c01_residual_cps ~need:5 () in
+  let open Cabol_cps.Cps_ast in
+  let rec has_prim p term =
+    match term with
+    | TPrimApp (q, _, _) -> q = p
+    | TLetCont (_, _, body, in_) -> has_prim p body || has_prim p in_
+    | TLet (_, body, in_) -> has_prim p body || has_prim p in_
+    | TIf (c, t, e) -> has_prim p c || has_prim p t || has_prim p e
+    | THalt _ | TError _ | TValue _ | TVar _ | TApp _ | TContApp _
+    | TSelect _ -> false
+  in
+  (* redeemer axis: PUnConstrData + PSndPair + PTailList + PHeadList + PUnIData + PEq *)
+  assert_bool "cps redeemer axis has PUnConstrData"
+    (has_prim PUnConstrData prog.body);
+  assert_bool "cps redeemer axis has PSndPair" (has_prim PSndPair prog.body);
+  assert_bool "cps redeemer axis has PTailList" (has_prim PTailList prog.body);
+  assert_bool "cps redeemer axis has PHeadList" (has_prim PHeadList prog.body);
+  assert_bool "cps redeemer axis has PUnIData" (has_prim PUnIData prog.body);
+  assert_bool "cps redeemer axis has PEq" (has_prim PEq prog.body);
+  (* lovelace axis: PLte threshold *)
+  assert_bool "cps lovelace axis has PLte" (has_prim PLte prog.body)
+
+(** W11: custom reject message threads into the product residual error term.
+    Mirrors the W9 lovelace custom-message contract: the reject path still
+    yields Failure and the residual evidence survives the compile. *)
+let test_w11_c01_residual_custom_message _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture () in
+  let out, ev =
+    Residual.eval_c01_residual_sc ~need:5
+      ~reject_message:"ABAS-RESIDUAL-W11: custom C01 product" fx
+  in
+  assert_bool "W11 custom reject Failure" (Eval_reference.is_failure ev);
+  (match out.artifacts with
+   | None -> assert_failure "W11 custom message: expected artifacts"
+   | Some arts ->
+       assert_bool "W11 custom message: uplc non-empty"
+         (String.length arts.uplc_text > 0);
+       List.iter
+         (fun b ->
+           assert_bool
+             (Printf.sprintf "W11 custom msg uplc mentions %s" b)
+             (contains ~affix:b arts.uplc_text))
+         ["unConstrData"; "headList"; "lessThanEqualsInteger"; "equalsInteger"])
+
+(** W11: non-default redeemer_need — accepts a fixture whose redeemer matches a
+    non-zero need, rejects the same fixture under the default (0). Proves the
+    redeemer axis is parameterised by [redeemer_need], not hard-coded to 0. *)
+let test_w11_c01_residual_redeemer_need_param _ =
+  (* c01_reject_redeemer_fixture has redeemer 9; accept iff redeemer_need = 9. *)
+  let fx = Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture () in
+  let _out, ev_accept =
+    Residual.eval_c01_residual_sc ~need:5 ~redeemer_need:9 fx
+  in
+  assert_bool
+    (Printf.sprintf "W11 redeemer_need=9 accept on redeemer-9 fixture; got %s"
+       (Eval_reference.string_of_outcome ev_accept))
+    (Eval_reference.is_unit_success ev_accept);
+  (* Same fixture under default redeemer_need 0 must reject (redeemer 9 ≠ 0). *)
+  let _out2, ev_reject = Residual.eval_c01_residual_sc ~need:5 fx in
+  assert_bool
+    (Printf.sprintf "W11 default redeemer_need=0 reject on redeemer-9; got %s"
+       (Eval_reference.string_of_outcome ev_reject))
+    (Eval_reference.is_failure ev_reject)
+
+(* ========================================================================== *)
 (* W8 — product-ish CLI invoke path (adabasic_main)                            *)
 (* ========================================================================== *)
 
@@ -2731,6 +2912,23 @@ let suite =
          >:: test_w10_surface_residual_for_pretty;
          "W10: host-fold FOR … UP TO … NEXT not residual"
          >:: test_w10_host_fold_for_not_residual;
+         (* ABAS-5 (W11): C01 product residual — redeemer AND lovelace axes *)
+         "W11: C01 product residual accept (redeemer 0, need 5 ≤ have 10)"
+         >:: test_w11_c01_residual_accept;
+         "W11: C01 product residual reject on bad redeemer"
+         >:: test_w11_c01_residual_reject_redeemer;
+         "W11: C01 product residual reject on bad lovelace"
+         >:: test_w11_c01_residual_reject_lovelace;
+         "W11: C01 product residual Minting accept"
+         >:: test_w11_c01_residual_minting_accept;
+         "W11: C01 product residual UPLC has SC-Data + redeemer builtins"
+         >:: test_w11_c01_residual_uplc_has_builtins;
+         "W11: C01 product residual CPS has both axes"
+         >:: test_w11_c01_residual_cps_has_both_axes;
+         "W11: C01 product residual custom reject message"
+         >:: test_w11_c01_residual_custom_message;
+         "W11: C01 product residual redeemer_need parameterised"
+         >:: test_w11_c01_residual_redeemer_need_param;
        ]
 
 let () = run_test_tt_main suite
