@@ -3848,6 +3848,36 @@ let test_residual_use_sc_data_with_blob _ =
        (Eval_reference.string_of_outcome ev))
     (Eval_reference.is_unit_success ev)
 
+(** W6 / NR-SC-DATA-CEK: the same compiled residual projects the redeemer
+    field from the ScriptContext Data blob and accepts iff it is 0. Two
+    different SC Data blobs (accept redeemer 0 / reject redeemer 9) must give
+    opposite outcomes — the anti-theater bar for field-dependent CEK. *)
+let test_residual_project_redeemer_accept _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let out, ev = Pascard.eval_residual_project_redeemer fx in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("project-redeemer accept compile: " ^ diags)
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf "project redeemer accept (redeemer 0) → unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+let test_residual_project_redeemer_reject _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture () in
+  let out, ev = Pascard.eval_residual_project_redeemer fx in
+  (match out.artifacts with
+  | None -> assert_failure "project-redeemer reject compile"
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf "project redeemer reject (redeemer 9) → Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
 let test_blueprint_real_compiled_code_hex _ =
   let p = Pascard.always_accept_ast () in
   let out = Pascard.compile_program p in
@@ -4346,6 +4376,10 @@ let suite =
          >:: test_surface_c01_deadline_alias_file;
          "PASC-3: residual UnConstrData uses SC Data arg"
          >:: test_residual_use_sc_data_with_blob;
+         "W6: residual project redeemer from SC Data accept (redeemer 0)"
+         >:: test_residual_project_redeemer_accept;
+         "W6: residual project redeemer from SC Data reject (redeemer 9)"
+         >:: test_residual_project_redeemer_reject;
          "PASC-5: blueprint real double-CBOR compiledCode hex"
          >:: test_blueprint_real_compiled_code_hex;
          "PASC-4: residual list-walk sum HeadList"
