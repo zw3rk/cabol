@@ -1998,6 +1998,69 @@ let test_naf_eligible_policy _ =
   assert_bool "eligible explain ACCEPT"
     (List.exists (fun l -> String.equal l "decision ACCEPT") lines)
 
+(** CLOG-4 (W13) — dedicated explain_goal witness assertion on NAF rules.
+
+    The [safe/1] and [eligible/1] stratified-NAF policies each lower a host
+    decision to a plain accept/reject residual. The WO (CLOG-4) requires a
+    dedicated OUnit that asserts BOTH branches of the host explain tree, not
+    only the ACCEPT decision line the residual tests already cover:
+
+      - ACCEPT path: [decision ACCEPT] and a [witness witness:…] line for the
+        derived atom;
+      - REJECT path: [decision REJECT] and a [witness witness:missing:…] (or
+        equivalent missing form) line.
+
+    The host explain tree is the only place both branches are named together
+    with their witness labels; the residual tests assert the ACCEPT decision
+    alone. This closes that gap. *)
+let test_naf_explain_witness_branches _ =
+  (* safe(Who) :- person(Who), not blocked(Who).
+     alice is a person and not blocked → safe(alice) ACCEPT;
+     bob is a person and blocked → safe(bob) REJECT. *)
+  let base = Relcore.fixture_safe_people () in
+  (* ACCEPT branch: safe(alice) derived (person(alice), not blocked(alice)). *)
+  let lines_ok =
+    Relcore.explain_goal base [ Relcore.rule_safe ] ~pred:"safe"
+      ~args:[ Relcore.TStr "alice" ]
+  in
+  assert_bool "safe accept: decision ACCEPT"
+    (List.exists (fun l -> String.equal l "decision ACCEPT") lines_ok);
+  assert_bool "safe accept: witness witness:safe(alice) line"
+    (List.exists
+       (fun l -> String.equal l "witness witness:safe(alice)") lines_ok);
+  (* REJECT branch: safe(bob) NOT derived (bob is blocked → NAF fails). *)
+  let lines_bad =
+    Relcore.explain_goal base [ Relcore.rule_safe ] ~pred:"safe"
+      ~args:[ Relcore.TStr "bob" ]
+  in
+  assert_bool "safe reject: decision REJECT"
+    (List.exists (fun l -> String.equal l "decision REJECT") lines_bad);
+  assert_bool "safe reject: witness witness:missing:safe(bob) line"
+    (List.exists
+       (fun l -> String.equal l "witness witness:missing:safe(bob)") lines_bad);
+  (* eligible(Who) :- member(Who), not banned(Who) — distinct fixture/predicates,
+     same two-branch shape, to prove the substrate generalizes. *)
+  let members = Relcore.fixture_members () in
+  let lines_ok2 =
+    Relcore.explain_goal members [ Relcore.rule_eligible ] ~pred:"eligible"
+      ~args:[ Relcore.TStr "alice" ]
+  in
+  assert_bool "eligible accept: decision ACCEPT"
+    (List.exists (fun l -> String.equal l "decision ACCEPT") lines_ok2);
+  assert_bool "eligible accept: witness witness:eligible(alice) line"
+    (List.exists
+       (fun l -> String.equal l "witness witness:eligible(alice)") lines_ok2);
+  let lines_bad2 =
+    Relcore.explain_goal members [ Relcore.rule_eligible ] ~pred:"eligible"
+      ~args:[ Relcore.TStr "bob" ]
+  in
+  assert_bool "eligible reject: decision REJECT"
+    (List.exists (fun l -> String.equal l "decision REJECT") lines_bad2);
+  assert_bool "eligible reject: witness witness:missing:eligible(bob) line"
+    (List.exists
+       (fun l -> String.equal l "witness witness:missing:eligible(bob)")
+       lines_bad2)
+
 (** CLOG-5 seed — bounded transitive closure on a finite delegation graph.
 
     [bounded_reachability] is BFS over the finite [delegates/2] relation,
@@ -3345,6 +3408,8 @@ let suite =
          >:: test_naf_safe_policy;
          "CLOG-4 eligible policy compile + Eval_reference (second NAF)"
          >:: test_naf_eligible_policy;
+         "CLOG-4 explain_goal witness branches (ACCEPT witness / REJECT missing)"
+         >:: test_naf_explain_witness_branches;
          (* CLOG-5 seed — bounded transitive closure on a finite graph *)
          "CLOG-5 bounded_reachability (depth + status)"
          >:: test_relcore_bounded_reachability;
