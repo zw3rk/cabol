@@ -46,50 +46,38 @@ fill in:
 | `field_strategy` | **`No_fields`** | Hard requirement for new frontends (ADR-039). See §4. |
 | `language_id` | e.g. `"pascard"` | Free-form tag; surfaces in diagnostics (`BE-E010`). |
 | `language_version` | e.g. `"0.1"` | Frontend version, semver-ish string. |
-| `purpose` | `string option` | **Currently free-form.** A typed kernel ADT (`Script_context.purpose`) already exists and is the migration target — see "On `purpose`" below. |
+| `purpose` | `Cabol_kernel.Script_context.purpose option` | Typed Plutus V3 purpose (KERN-003). Construct the ADT directly — see "On `purpose`" below. |
 | `source_map_locs` | `source_map_locs option` | Precomputed name→loc tables for Source Map v3. **`None` is fine** (emits a CPS-span-only map). |
 
-### On `purpose` — current vs. target (read before you wire)
+### On `purpose` — typed kernel ADT (wired)
 
-`Backend_input.purpose` is **today** a `string option` (see
-`src/backend/backend_input.mli` — comment "free-form metadata for now,
-kernel types later"). The typed target shape already exists in the kernel
-but is not yet wired into `Backend_input`:
+`Backend_input.purpose` is
+`Cabol_kernel.Script_context.purpose option` (six constructors:
+`Spending | Minting | Rewarding | Certifying | Voting | Proposing`).
+The backend depends on `cabol.kernel` for this type. Pass-through metadata
+today — `compile_from_cps` does not yet read the field — but the type
+prevents inventing a seventh purpose.
 
-- **Current — what to put in the record now:**
-  `Script_context.purpose_to_string p`, i.e. canonical strings
-  `"Spending"` / `"Minting"` / `"Rewarding"` / `"Certifying"` /
-  `"Voting"` / `"Proposing"`. If your frontend only has the purpose as a
-  CLI/user string, pass it through as-is (it is free-form metadata today,
-  not yet validated), but prefer the canonical spelling so the cutover is
-  a no-op.
-- **Target — `Script_context.purpose` ADT** (`src/kernel/script_context.mli`):
-  six constructors `Spending | Minting | Rewarding | Certifying | Voting |
-  Proposing`, with `script_info_tag` (wire Constr tag 0..5) and a
-  case-insensitive `purpose_of_string` for the CLI-string bridge.
-
-**Why the bridge matters:** when `Backend_input.purpose` switches from
-`string option` to `Script_context.purpose option` (a near-term kernel
-migration), frontends that today emit `Some (Script_context.purpose_to_string p)`
-will change only the call-site type, not the value. Frontends that emit
-arbitrary lowercase strings will additionally need a
-`purpose_of_string` call. To stay ahead of that change, build the typed
-value in your frontend and stringify at the boundary:
+- **Preferred (typed):** construct the ADT in your frontend:
+  `purpose = Some Script_context.Spending`.
+- **String edges (CLI/config):**
+  `purpose = Script_context.purpose_of_string s` — case-insensitive
+  inverse of `purpose_to_string` (accepts `"spending"` / `"SPENDING"` /
+  `"Spending"`; **no aliases** like `"spend"`; `None` on unknown — never
+  raises; surface a diagnostic yourself).
+- Wire tags: `script_info_tag` / `purpose_of_script_info_tag` (Constr 0..5).
 
 ```ocaml
-(* preferred today — survives the upcoming typed-purpose cutover *)
-let purpose_str = Some (Script_context.purpose_to_string my_purpose) in
-... { Backend_input. purpose = purpose_str; ... }
+module SC = Cabol_kernel.Script_context
 
-(* if you only have a CLI string, canonicalize via the kernel bridge *)
-let purpose_str = Option.map Script_context.purpose_to_string
-                    (Option.bind cli_str Script_context.purpose_of_string) in
-... { Backend_input. purpose = purpose_str; ... }
+(* preferred — frontend already knows the purpose *)
+let purpose = Some SC.Spending in
+... { Backend_input. purpose; ... }
+
+(* CLI / config string edge *)
+let purpose = SC.purpose_of_string cli_str in  (* already option *)
+... { Backend_input. purpose; ... }
 ```
-
-After the cutover, drop the `purpose_to_string` wrapper and write the
-`Script_context.purpose` value directly. This doc's §1 and §5 will be
-updated at that time to the typed form.
 
 ### On `source_map_locs` — the one ordering trap
 
@@ -182,6 +170,20 @@ type compile_outcome = {
 }
 ```
 
+### `Diagnostic.t` vs `Kernel.Rejection.t` — do not conflate them
+
+| | `Backend.Diagnostic.t` | `Kernel.Rejection.t` |
+|---|---|---|
+| **Classifies** | compile-time diagnostics (parser/resolver/typing/lowering/backend/artifact) | on-chain / policy rejection *outcomes* |
+| **Returned by** | `Compile.compile_from_cps` (`diagnostics` field) | kernel slices (`Bounds`, `Spending`, …) as `(…, Rejection.t) result` |
+| **Example** | `BE-E010` TSelect-under-No_fields | `Auth`/`BOUND_EXCEEDED`, `Phase1`/`PURPOSE_MISMATCH` |
+
+`Rejection` is **not** a compile error. Do not map policy failures into the
+`diagnostics` list, and do not reach for `Rejection` when you mean a compile
+`Diagnostic`. `compile_from_cps` still returns only `Diagnostic.t` for
+compile failures; a future optional `rejections` outcome field may carry
+policy outcomes once a frontend threads kernel checks through compile.
+
 ### Outcome invariant (BE-006)
 
 ```
@@ -264,9 +266,6 @@ in
 let locs = None (* start here; add when your lowering tracks names *) in
 
 (* ---- 3. Assemble Backend_input.t with No_fields ------------------------ *)
-(* purpose is string option today; prefer the canonical kernel string so the
-   upcoming typed-purpose cutover is a no-op (see §1 "On purpose"). *)
-let purpose_str = Some (Script_context.purpose_to_string my_purpose) in
 let input =
   { Backend_input.
     program         = prog;
@@ -274,7 +273,8 @@ let input =
     field_strategy  = No_fields;        (* <-- non-negotiable for new FE *)
     language_id     = "pascard";
     language_version= "0.1";
-    purpose         = purpose_str;      (* typed-ADT target noted in §1   *)
+    purpose         = Some Cabol_kernel.Script_context.Spending;
+    (* string edges: Script_context.purpose_of_string "spending" *)
     source_map_locs = locs;
   }
 in

@@ -1,34 +1,32 @@
-# Wave 4 progress
+# Wave 4 progress — wire kernel + PasCard skeleton
 
-**Last updated:** 2026-08-06  
-**Authority:** `WAVE4-BRIEF.md`, `TMUX-CONTROLLER-LAYOUT.md` gates 2–3.
+**Date:** 2026-08-06  
+**Scope:** Gate 2 (`cabol.kernel` → backend consumers) + Gate 3 start (PasCard smoke).
 
-## Status
+## Done
 
-| Item | State |
-|------|--------|
-| Gate 2 — wire kernel → backend (typed purpose, `cabol.kernel` dep) | in progress (other slices) |
-| Gate 3 — PasCard vertical smoke | **started** |
-| `src/pascard/` public_name `cabol.pascard` | **exists** |
-| Smoke: `Cps_builder` + `No_fields` → `compile_from_cps` | **green** (`make test-pascard`) |
+| Item | Status | Notes |
+|------|--------|-------|
+| `Script_context.purpose_of_string` | **done** | Case-insensitive inverse of `purpose_to_string`; no aliases; `None` on unknown. Commit `106a5465` + kernel tests. |
+| `src/backend/dune` → `cabol.kernel` | **done** | Backend libraries: `… cabol.common cabol.kernel zarith`. |
+| `Backend_input.purpose` typed | **done** | `Cabol_kernel.Script_context.purpose option` (was `string option`). |
+| Call-site migration | **done** | CLI (`cabol.ml`), batch, LSP, backend tests: `purpose = None` (type-only change). PasCard smoke: `Some Script_context.Spending`. |
+| FE-HOWTO typed purpose | **done** | §1 table + "On purpose" rewrite; §5 pseudocode uses ADT; §3 Diagnostic≠Rejection note. |
+| PasCard package smoke | **present** | `src/pascard/` + `test/pascard/` vertical path via `Cps_builder` + `No_fields` + `compile_from_cps`. |
 
-## PasCard package (Gate 3 start)
+## Explicit non-goals (still deferred)
 
-- Library: `src/pascard/` → `cabol.pascard`
-- Modules: `pascard` facade, `smoke` (C00-style accept via `Cps_builder.c00_accept`)
-- Input: `field_strategy = No_fields`, `language_id = "pascard"`, purpose `Some Script_context.Spending`
-- Test: `test/pascard/test_pascard.ml` — artifacts `Some`, no Error diagnostics
-- Make: `make test-pascard`
+- Full PasCard syntax / C01 semantics
+- `rejections : Rejection.t list` on compile outcome
+- Migrating live CPS ScriptContext decode into the kernel
+- Four-language FE split, Blaster/Midnight
 
-## Non-goals (still)
-
-Full PasCard syntax, C01 semantics, four-language split, Blaster/Midnight.
-
-## How to run smoke
+## Verify
 
 ```bash
 make build
+make test-backend
+make test-kernel
+# optional Gate 3:
 make test-pascard
-# or:
-dune build @test/pascard/runtest --force
 ```

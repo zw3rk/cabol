@@ -22,6 +22,6 @@ type t = {
   field_strategy : field_strategy;
   language_id : string;
   language_version : string;
-  purpose : string option;
+  purpose : Cabol_kernel.Script_context.purpose option;
   source_map_locs : source_map_locs option;
 }

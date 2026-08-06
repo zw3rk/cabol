@@ -1,7 +1,7 @@
 (library
  (name cabol_backend)
  (public_name cabol.backend)
- (libraries cabol.cps cabol.uplc cabol.common zarith)
+ (libraries cabol.cps cabol.uplc cabol.common cabol.kernel zarith)
  (modules
   backend_config
   backend_input

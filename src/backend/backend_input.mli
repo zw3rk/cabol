@@ -38,7 +38,14 @@ type t = {
   field_strategy : field_strategy;
   language_id : string;
   language_version : string;
-  (** Script purpose tag as free-form metadata for now (kernel types later). *)
-  purpose : string option;
+  (** Script purpose tag — kernel types (KERN-003).
+
+      Prefer constructing the ADT directly
+      ([Some Cabol_kernel.Script_context.Spending]). For CLI/config string
+      edges use [Cabol_kernel.Script_context.purpose_of_string] (case-
+      insensitive inverse of [purpose_to_string]; [None] on unknown).
+      Pass-through metadata only today — [Compile.compile_from_cps] does
+      not yet read this field. *)
+  purpose : Cabol_kernel.Script_context.purpose option;
   source_map_locs : source_map_locs option;
 }
