@@ -1,8 +1,8 @@
-# Karda — Audit Freeze (KARD-6, W13)
+# Karda — Audit Freeze (KARD-6, W14)
 
 This is the **freeze manifest** for the Karda ArrayCore/table frontend. It
 exists to be an honest, greppable index of what is actually shipped under
-`src/karda` + `test/karda` at the W13 freeze, with the residual accept/reject
+`src/karda` + `test/karda` at the W14 freeze, with the residual accept/reject
 paths named by their OUnit case labels and the open work called out plainly.
 It is a manifest, not a finished external audit report (the W4 narrative
 lives outside this worktree's ACL in
@@ -11,7 +11,7 @@ mirror under `test/karda/` that sits next to the OUnit corpus backing every
 bullet, so an FE worktree always has the evidence map at hand).
 
 **Lane:** karda · ACL `src/karda` `test/karda` · `make test-karda`
-· **W13 baseline:** 111 cases, all green.
+· **W14 baseline:** 117 cases, all green.
 
 **Freeze version:** `karda 0.0.0` (the `language_version` embedded by every
 compiled residual — see `language_version = "0.0.0"` in
@@ -20,9 +20,11 @@ should quote against the artifact. It is `0.0.0` because Karda is a prototype,
 not a product release; bumping it is gated on closing the §4 open items.
 
 ```
-FREEZE-CANDIDATE: karda residual path W6–W13 (test-karda = 111;
+FREEZE-CANDIDATE: karda residual path W6–W14 (test-karda = 117;
                   KARD-1 keyed Value + mint/payout; KARD-3 treasury + pluc
-                  cost; KARD-2 measured residual; full table fusion UPLC OPEN).
+                  cost; KARD-2 measured residual; KARD-4 filter+map fusion
+                  evidence; KARD-5 scan-then-threshold residual; full table
+                  fusion UPLC OPEN).
 ```
 
 This is **not** goal-complete. KARD-2/4/5 remain **partial** — see the open
@@ -140,6 +142,27 @@ measurable in real Cardano execution units via `pluc --costs-stdout`
   cpu>0 mem>0 (skips without pluc).
 - `"W12: measured cost grows with N"` — cpu(N=4) > cpu(N=2) (real ledger units).
 
+### 2.5b W14 — KARD-5 scan-then-threshold list-walk residual (scan rung)
+
+A new residual path distinct from the W6 list-walk bulk sum: walk amounts
+left-to-right maintaining a running **prefix sum**, and accept as soon as
+**some non-empty prefix sum** reaches the threshold (short-circuits on the
+first hit). Genuinely different from W6 (final-only) — with negative amounts
+a mid-list prefix can hit while the final sum falls short
+(`bulk_scan_sum_list_walk_residual_program` / `compile_bulk_scan_sum_list_walk_residual`).
+
+- `"scan list-walk residual accept"` — `[5;5;5]` @ thr 8 → prefix 10≥8 ⇒ unit
+  (Eval_reference).
+- `"scan list-walk residual reject"` — `[5;5]` @ thr 12 → prefixes [5;10]
+  all <12 ⇒ Failure.
+- `"scan list-walk residual empty"` — `[]` → empty `List Data` built, zero
+  walk steps, no per-step `PLte`, direct `TError` ⇒ Failure.
+- `"scan list-walk cost grows with N"` — uplc_text length grows N=1→4.
+- `"scan N bound enforced"` — 9-element amounts ⇒ `Invalid_argument`.
+- `"scan prefix-threshold accept (mid-list hit)"` — `[10;-8;3]` @ thr 9 →
+  prefix 10≥9 ⇒ unit under W14, while the W6 final-only residual (final 5<9)
+  rejects as the control (scan differs from bulk sum).
+
 ### 2.6 KARD-6 — axis/key diagnostic (seed)
 
 Pure-string diagnostics over a `group_by` axis (missing key, duplicate key,
@@ -154,7 +177,7 @@ empty axis). Seed only — not a compiler `Diagnostic` list, not a plan viewer.
 - `"KARD-0 pretty round-trip (string_of_table ↔ table_of_string)"` —
   lovelace-only schema round-trips; malformed cells rejected.
 
-## 3. KARD WP bar map (W13 evidence snapshot)
+## 3. KARD WP bar map (W14 evidence snapshot)
 
 Which KARD work-package bars are met by the corpus (named tests), and the
 honest residual that keeps each from full dossier `done`. A WP is **partial**
@@ -165,10 +188,10 @@ named evidence exists, not that the WP is full DoD.
 |----|-----------------------|---------------------|--------------------------------|
 | **KARD-0** | Array/table host + surface/formatter | `test_array_*`, `test_array_pretty_table`, `test_table_pretty_seed`, `test_array_pretty_round_trip` | Host ArrayCore only (no real on-chain table kernel); pretty is lovelace-only single-line |
 | **KARD-1** | Value + keyed lookup; mint/payout example | `test_keyed_lookup`, `test_w13_keyed_value_lookup`, `test_payout_residual_*`, `test_conservation_lovelace_*`, `test_w13_mint_payout_residual_*`, `test_contains_*`, `test_obligation_*` | Residual walks a host-prepared lovelace list, not a decoded on-chain `Value` map; keyed due read is host-side |
-| **KARD-2** | ArrayCore → CPS bulk or measured residual + cost measurement | `test_bulk_sum_residual_*`, `test_bulk_sum_list_walk_*`, `test_residual_cost_size_grows`, `test_w12_parse_pluc_cost_*`, `test_w12_pluc_cost_*` | **No unbounded UPLC fold** (unrolled N ≤ 8); **no on-chain table rows as Data**; pluc cost is provisional 0.2.0, not a budget model |
+| **KARD-2** | ArrayCore → CPS bulk or measured residual + cost measurement | `test_bulk_sum_residual_*`, `test_bulk_sum_list_walk_*`, `test_residual_cost_size_grows`, `test_w12_parse_pluc_cost_*`, `test_w12_pluc_cost_*`, `test_bulk_scan_sum_list_walk_*` | **No unbounded UPLC fold** (unrolled N ≤ 8); **no on-chain table rows as Data**; pluc cost is provisional 0.2.0, not a budget model — **measured residual bar met (W12); full recursive table-kernel UPLC still escalate** |
 | **KARD-3** | Group/keyed tables; treasury payout; cost report | `test_group_sum_residual_*`, `test_group_sum_list_walk_*`, `test_w13_treasury_residual_*`, `test_w13_pluc_cost_of_group_residual`, `test_payout_residual_*` | Host `group_by` + host per-pool summation; residual folds a flat per-pool-total list, not on-chain group/table fusion |
-| **KARD-4** | Bounded joins + fusion; audit-normal; source maps for fusion | `test_join_sum_residual_*`, `test_join_sum_list_walk_*`, `test_bulk_filter_map_sum_*`, `test_filter_map_fusion_is_real` | Host inner equi-join; on-chain join/group/table **fusion UPLC OPEN**; empty source-map location tables |
-| **KARD-5** | Scans/higher-rank only with cost evidence | `test_matrix_row_sum_residual_*`, `test_matrix_sum_list_walk_*`, `test_matrix_bound_enforced` | Dense matrix seed only (N/M ≤ 4); no higher-rank ArrayCore kernels; no scan primitive |
+| **KARD-4** | Bounded joins + fusion; audit-normal; source maps for fusion | `test_join_sum_residual_*`, `test_join_sum_list_walk_*`, `test_bulk_filter_map_sum_*`, `test_filter_map_fusion_is_real` (W10 filter+map fusion = **bounded fusion evidence**; see `W14-FUSION-EVIDENCE.md`) | Host inner equi-join; on-chain join/group/table **fusion UPLC OPEN**; empty source-map location tables |
+| **KARD-5** | Scans/higher-rank only with cost evidence | `test_matrix_row_sum_residual_*`, `test_matrix_sum_list_walk_*`, `test_matrix_bound_enforced`, `test_bulk_scan_sum_list_walk_*` (W14 scan-then-threshold residual = **scan rung**; see `W14-SCAN-RESIDUAL.md`) | Dense matrix seed only (N/M ≤ 4); scan **rung** landed (some-prefix walk, N ≤ 8) but no higher-rank ArrayCore scan kernels / unbounded scan / scan over row `Constr` Data |
 | **KARD-6** | Tooling + audit preview | this file + `AUDIT-PREVIEW.md` + `test_diagnostic_axis_key_*` + `test_axis_findings_structured` | External review not done; no product plan viewer / CLI cost suite; axis diagnostics are pure-string seed |
 
 ## 4. Open gaps (the escalate table fusion — NOT claimed by this freeze)
@@ -184,22 +207,28 @@ Full recursive ArrayCore table-kernel UPLC is **not landed**:
 
 1. **No unbounded UPLC fold.** Every list-walk residual is unrolled to
    N ≤ `max_bulk_residual_n` (8). A recursive on-chain fold
-   (`PChooseList` / recursive `letcont`) is still open. W13 does not change
-   this.
+   (`PChooseList` / recursive `letcont`) is still open. **W14 ships a scan
+   residual** (`bulk_scan_sum_list_walk_residual_program`, the KARD-5 scan
+   rung) but it is likewise unrolled N ≤ 8; the unbounded scan/fold is still
+   open.
 2. **No table-fusion UPLC kernels.** The measured/walked residuals walk a
    **host-prepared flat lovelace list** (per-row, per-pool-total, or
    per-join-match). Full on-chain ArrayCore map/filter/group/reduce over
    table rows (real row `Constr` Data, multi-column schema, table-level
    fusion) is not landed. W13's treasury residual host-sums each pool and
    residual-folds the per-pool totals — it does not walk table rows as Data
-   on chain.
+   on chain. **W14's scan residual walks a host-prepared flat `int` list,
+   not row `Constr` Data; the W10 filter+map fusion is the bounded fusion
+   stand-in, not a full table-fusion kernel.**
 3. **No on-chain join/group kernel.** `join_on` is a host inner equi-join;
    the residual folds a flat per-match amount list. On-chain join/group
    fusion UPLC is open (KARD-4).
 4. **`pluc` cost model is provisional.** `pluc` 0.2.0 units are recorded and
    asserted directionally (cpu>0, mem>0, cost grows with N), but are not a
    final cost model and are not asserted at absolute thresholds. A production
-   cost gate (fixed-unit budgets) remains open.
+   cost gate (fixed-unit budgets) remains open. **The W14 scan residual cost
+   is asserted by `uplc_text` length growth, not yet by `pluc` real ledger
+   units.**
 
 ### 4.2 Other open items
 
@@ -218,16 +247,19 @@ Full recursive ArrayCore table-kernel UPLC is **not landed**:
 
 - Do **not** claim KARD-2/4/5 fully done — only evidence bars are met; the
   escalate table fusion (§4.1) is open and awaits the user escalate decision.
+  W14 lands the KARD-5 scan rung and cites the W10 filter+map fusion as
+  bounded KARD-4 fusion evidence, but neither closes the escalate.
 - Do **not** claim the library exit is full complete.
 - Do **not** claim on-chain table/join/group fusion or recursive table fold
   shipped.
 - Do **not** mark the four-language-completion goal complete. This is one
-  wave of KARD-1/3 advancement + the KARD-6 audit freeze; the goal remains
-  open.
+  wave of KARD-5 scan-residual advancement + KARD-4 fusion evidence; the
+  goal remains open.
 
 ## 6. Re-run
 
-`make test-karda` — 111 OUnit cases at HEAD, all green. `pluc` 0.2.0 is on
-PATH in the W13 environment, so the pluc-dependent cost tests
+`make test-karda` — 117 OUnit cases at HEAD, all green. `pluc` 0.2.0 is on
+PATH in the W13/W14 environment, so the pluc-dependent cost tests
 (`test_w12_pluc_cost_*`, `test_w13_pluc_cost_of_group_residual`) **measure**
-(not skip); they skip (not fail) on machines without `pluc`.
+(not skip); they skip (not fail) on machines without `pluc`. The W14 scan
+residual cost is asserted by `uplc_text` length growth, not by `pluc`.

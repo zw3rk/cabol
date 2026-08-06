@@ -3300,6 +3300,234 @@ let test_table_sum_list_walk_bound_enforced _ =
            (AC.table_sum_list_walk_residual_program ~name:"Karda-w11-bound"
               ~table:too_big ~threshold:1 ~reject_message:"bound")))
 
+(** {1 W14 — residual scan-then-threshold list walk (scan rung, KARD-5)}
+
+    The W14 scan residual: walk [amounts] left-to-right maintaining a running
+    prefix sum, and accept iff {b some non-empty prefix sum} reaches
+    [threshold] (short-circuit on first hit). Genuinely different from the W6
+    list-walk bulk sum (which checks only the final sum): the per-step prefix
+    check is real residual UPLC, and the outcome is the runtime result of the
+    walk, never a host [compile_decision] bool. Observed under BE-009
+    [Eval_reference]. *)
+
+(** Host oracle for the scan residual: prefix sums of [amounts], and the
+    some-prefix-hits decision ([any prefix ≥ threshold]). Pure OCaml, used to
+    predict the on-chain outcome so the test can assert it observationally. *)
+let host_prefix_sums (amounts : int list) : int list =
+  let rec go acc = function
+    | [] -> List.rev acc
+    | x :: rest ->
+        let s = match acc with [] -> x | p :: _ -> p + x in
+        go (s :: acc) rest
+  in
+  go [] amounts
+
+let host_scan_hits ~threshold (amounts : int list) : bool =
+  List.exists (fun p -> p >= threshold) (host_prefix_sums amounts)
+
+(** Accept: amounts [5; 5; 5], threshold 8 → prefix sums [5; 10; 15]; the
+    second prefix (10) ≥ 8 → unit under BE-009. Residual CPS must contain the
+    list builtins (PMkNilData/PIData/PMkCons/PHeadList/PTailList/PUnIData)
+    plus the per-step PAdd (running prefix) and PLte (per-step threshold
+    check), and the compiled [uplc_text] must contain a list builtin name and
+    [lessThanEqualsInteger]. *)
+let test_bulk_scan_sum_list_walk_accept _ =
+  let amounts = [ 5; 5; 5 ] in
+  let threshold = 8 in
+  let prefixes = host_prefix_sums amounts in
+  assert_equal ~printer:string_of_int 3 (List.length prefixes);
+  assert_bool "host scan hits threshold 8 at some prefix"
+    (host_scan_hits ~threshold amounts);
+  let prog =
+    AC.bulk_scan_sum_list_walk_residual_program ~name:"Karda-scan-ok" ~amounts
+      ~threshold ~reject_message:"scan below threshold"
+  in
+  assert_bool "scan residual has PMkNilData"
+    (cps_has_primop Cps_ast.PMkNilData prog.body);
+  assert_bool "scan residual has PIData"
+    (cps_has_primop Cps_ast.PIData prog.body);
+  assert_bool "scan residual has PMkCons"
+    (cps_has_primop Cps_ast.PMkCons prog.body);
+  assert_bool "scan residual has PHeadList"
+    (cps_has_primop Cps_ast.PHeadList prog.body);
+  assert_bool "scan residual has PTailList"
+    (cps_has_primop Cps_ast.PTailList prog.body);
+  assert_bool "scan residual has PUnIData"
+    (cps_has_primop Cps_ast.PUnIData prog.body);
+  assert_bool "scan residual has PAdd (running prefix)"
+    (cps_has_primop Cps_ast.PAdd prog.body);
+  assert_bool "scan residual has PLte (per-step prefix check)"
+    (cps_has_primop Cps_ast.PLte prog.body);
+  let out =
+    AC.compile_bulk_scan_sum_list_walk_residual ~name:"Karda-scan-ok" ~amounts
+      ~threshold ~reject_message:"scan below threshold" ()
+  in
+  assert_artifacts ~label:"scan ok" out;
+  assert_bool "scan ok: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      assert_bool
+        "scan ok: uplc_text contains a list builtin (headList/mkCons/iData)"
+        (contains_sub ~sub:"headList" arts.uplc_text
+        || contains_sub ~sub:"mkCons" arts.uplc_text
+        || contains_sub ~sub:"iData" arts.uplc_text);
+      assert_bool
+        "scan ok: uplc_text contains compare (lessThanEqualsInteger)"
+        (contains_sub ~sub:"lessThanEqualsInteger" arts.uplc_text));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "scan ok unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
+
+(** Reject: amounts [5; 5], threshold 12 → prefix sums [5; 10]; neither ≥ 12 →
+    residual Failure under BE-009. Still real [List Data] built and walked. *)
+let test_bulk_scan_sum_list_walk_reject _ =
+  let amounts = [ 5; 5 ] in
+  let threshold = 12 in
+  assert_bool "host scan misses threshold 12 (all prefixes < 12)"
+    (not (host_scan_hits ~threshold amounts));
+  let out =
+    AC.compile_bulk_scan_sum_list_walk_residual ~name:"Karda-scan-miss"
+      ~amounts ~threshold ~reject_message:"scan below threshold" ()
+  in
+  assert_artifacts ~label:"scan miss" out;
+  assert_bool "scan miss: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "scan miss Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** Empty amounts: [List Data] is the empty list via [PMkNilData]; walk runs
+    zero steps (no PHeadList, no per-step PLte — there are no non-empty
+    prefixes to check) → reject directly via [TError]. Documents the empty
+    contract: the empty list is still built, but nothing is scanned. Honest:
+    an empty list has no non-empty prefix, so it rejects without any
+    comparison, unlike the W6 bulk-sum empty case which still runs a final
+    PLte against the literal 0. *)
+let test_bulk_scan_sum_list_walk_empty _ =
+  let prog =
+    AC.bulk_scan_sum_list_walk_residual_program ~name:"Karda-scan-empty"
+      ~amounts:[] ~threshold:1 ~reject_message:"empty scan below threshold"
+  in
+  assert_bool "empty scan still builds PMkNilData"
+    (cps_has_primop Cps_ast.PMkNilData prog.body);
+  assert_bool "empty scan has no PHeadList (zero walk steps)"
+    (not (cps_has_primop Cps_ast.PHeadList prog.body));
+  assert_bool "empty scan has no PLte (no non-empty prefix to check)"
+    (not (cps_has_primop Cps_ast.PLte prog.body));
+  let out =
+    AC.compile_bulk_scan_sum_list_walk_residual ~name:"Karda-scan-empty"
+      ~amounts:[] ~threshold:1 ~reject_message:"empty scan below threshold" ()
+  in
+  assert_artifacts ~label:"scan empty" out;
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "scan empty Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** Cost: [uplc_text] length grows with N for the scan residual (more cons
+    cells + more head/tail/unI/prefix-add/per-step-Lte steps). Honest:
+    text-chars, not ledger-era units. *)
+let test_bulk_scan_sum_list_walk_cost_grows _ =
+  let uplc_len amounts =
+    let out =
+      AC.compile_bulk_scan_sum_list_walk_residual ~name:"Karda-scan-cost"
+        ~amounts ~threshold:1 ~reject_message:"cost probe" ()
+    in
+    match out.artifacts with
+    | None -> assert_failure "scan cost probe: expected artifacts"
+    | Some arts -> String.length arts.uplc_text
+  in
+  let n1 = uplc_len [ 1 ] in
+  let n2 = uplc_len [ 1; 2 ] in
+  let n3 = uplc_len [ 1; 2; 3 ] in
+  let n4 = uplc_len [ 1; 2; 3; 4 ] in
+  assert_bool (Printf.sprintf "scan N=1 uplc_len>0 got %d" n1) (n1 > 0);
+  assert_bool (Printf.sprintf "scan N=2 (%d) > N=1 (%d)" n2 n1) (n2 > n1);
+  assert_bool (Printf.sprintf "scan N=3 (%d) > N=2 (%d)" n3 n2) (n3 > n2);
+  assert_bool (Printf.sprintf "scan N=4 (%d) > N=3 (%d)" n4 n3) (n4 > n3)
+
+(** N bound enforced: 9-element amounts raise [Invalid_argument]. Same bound
+    family as the other bulk residuals ([max_bulk_residual_n] = 8). *)
+let test_bulk_scan_sum_bound_enforced _ =
+  let raises_invalid_arg f =
+    try
+      ignore (f ());
+      false
+    with Invalid_argument _ -> true
+  in
+  let too_many = [ 1; 2; 3; 4; 5; 6; 7; 8; 9 ] in
+  assert_bool "9-element scan raises Invalid_argument"
+    (raises_invalid_arg
+       (fun () ->
+         ignore
+           (AC.bulk_scan_sum_list_walk_residual_program
+              ~name:"Karda-scan-bound" ~amounts:too_many ~threshold:1
+              ~reject_message:"bound")))
+
+(** Mid-list hit: amounts [10; -8; 3], threshold 9 → prefix sums [10; 2; 5];
+    the first prefix (10) ≥ 9 hits mid-walk → unit. This is the decisive
+    scan-vs-bulk-sum distinction: the final sum (5) < 9, so the W6 final-only
+    residual rejects, but the W14 some-prefix residual accepts. Proves the
+    scan residual computes per-step prefixes on chain, not a host-precomputed
+    bool. *)
+let test_bulk_scan_sum_list_walk_mid_list_hit _ =
+  let amounts = [ 10; -8; 3 ] in
+  let threshold = 9 in
+  let prefixes = host_prefix_sums amounts in
+  let final_sum = List.hd (List.rev prefixes) in
+  assert_equal ~printer:string_of_int 5 final_sum;
+  assert_bool "final sum (5) < threshold (9) — final-only would reject"
+    (final_sum < threshold);
+  assert_bool "some prefix (10) ≥ threshold (9) — scan accepts"
+    (host_scan_hits ~threshold amounts);
+  let out_scan =
+    AC.compile_bulk_scan_sum_list_walk_residual ~name:"Karda-scan-midlist"
+      ~amounts ~threshold ~reject_message:"scan mid-list miss" ()
+  in
+  assert_artifacts ~label:"scan mid-list hit" out_scan;
+  (match out_scan.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf
+           "scan mid-list hit unit (prefix 10 ≥ 9, final 5 < 9); got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev));
+  (* Control: the W6 final-only residual over the same amounts rejects — the
+     scan residual is genuinely different from the bulk-sum residual. *)
+  let out_bulk =
+    AC.compile_bulk_sum_list_walk_residual ~name:"Karda-bulk-midlist-ctrl"
+      ~amounts ~threshold ~reject_message:"bulk mid-list miss" ()
+  in
+  assert_artifacts ~label:"bulk mid-list control" out_bulk;
+  (match out_bulk.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf
+           "scan mid-list control: W6 final-only 5 < 9 rejects (scan differs); \
+            got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
 (** {1 KARD-6 — axis/key diagnostic helper (seed)} *)
 
 (** Clean axis: distinct keys, no missing wants → ["axis ok"]. *)
@@ -3622,6 +3850,17 @@ let suite =
            >:: test_table_sum_list_walk_bridge_equiv;
          "table→list-walk bridge N bound enforced"
            >:: test_table_sum_list_walk_bound_enforced;
+         "scan list-walk residual accept"
+           >:: test_bulk_scan_sum_list_walk_accept;
+         "scan list-walk residual reject"
+           >:: test_bulk_scan_sum_list_walk_reject;
+         "scan list-walk residual empty"
+           >:: test_bulk_scan_sum_list_walk_empty;
+         "scan list-walk cost grows with N"
+           >:: test_bulk_scan_sum_list_walk_cost_grows;
+         "scan N bound enforced" >:: test_bulk_scan_sum_bound_enforced;
+         "scan prefix-threshold accept (mid-list hit)"
+           >:: test_bulk_scan_sum_list_walk_mid_list_hit;
          "axis key diagnostic clean ok" >:: test_diagnostic_axis_key_ok;
          "axis key diagnostic duplicate" >:: test_diagnostic_axis_key_duplicate;
          "axis key diagnostic missing" >:: test_diagnostic_axis_key_missing;
