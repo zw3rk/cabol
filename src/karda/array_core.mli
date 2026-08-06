@@ -137,6 +137,30 @@ val compile_bulk_sum_residual :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** {1 W6 — list-walk bulk sum residual (NR-BULK-UPLC rung)}
+
+    Stronger than the int-chain residual: emits a real [List Data] via
+    [PMkNilData]/[PIData]/[PMkCons] and folds it with [PHeadList]/
+    [PTailList]/[PUnIData]/[PAdd], then residual [PLte] under [TIf]. Same
+    N ≤ [max_bulk_residual_n] bound; the int-chain builder is retained for
+    compatibility. This is the W6 bar. *)
+
+val bulk_sum_list_walk_residual_program :
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  Cabol_cps.Cps_ast.program
+
+val compile_bulk_sum_list_walk_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** {1 KARD-3 — group-then-residual bulk sum}
 
     Host [group_by] selects a pool by key; that pool's amounts feed the
@@ -156,6 +180,26 @@ val group_sum_residual_program :
   Cabol_cps.Cps_ast.program
 
 val compile_group_sum_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  key:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** W6 list-walk group variant: pool amounts feed the list-walk residual
+    builder instead of the int-chain builder. Named [name:group=<key>:list]. *)
+val group_sum_list_walk_residual_program :
+  name:string ->
+  key:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  Cabol_cps.Cps_ast.program
+
+val compile_group_sum_list_walk_residual :
   ?config:Cabol_backend.Backend_config.t ->
   name:string ->
   key:string ->
@@ -221,6 +265,24 @@ val compile_join_sum_residual :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** W6 list-walk join variant: joined amounts feed the list-walk residual
+    builder instead of the int-chain builder. Named [name:join:list]. *)
+val join_sum_list_walk_residual_program :
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  Cabol_cps.Cps_ast.program
+
+val compile_join_sum_list_walk_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** {1 KARD-5 — dense matrix row-sum residual (seed, N/M ≤ 4)}
 
     A fixed small dense matrix of ints: host prep computes per-row sums (or
@@ -255,6 +317,24 @@ val matrix_row_sum_residual_program :
   Cabol_cps.Cps_ast.program
 
 val compile_matrix_row_sum_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** W6 list-walk matrix variant: row-sums/cells feed the list-walk residual
+    builder instead of the int-chain builder. Named [name:matrix:list]. *)
+val matrix_row_sum_list_walk_residual_program :
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  Cabol_cps.Cps_ast.program
+
+val compile_matrix_row_sum_list_walk_residual :
   ?config:Cabol_backend.Backend_config.t ->
   name:string ->
   amounts:int list ->
