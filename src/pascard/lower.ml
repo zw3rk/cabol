@@ -184,7 +184,20 @@ let to_cps (p : Ast.program) : (Cabol_cps.Cps_ast.program, string) result =
   if String.trim p.name = "" then Error "PasCard lower: empty program name"
   else
     let sp = span_for p.name in
-    match lower_stmt p.params sp p.body with
+    (* Bare [Accept] alone with param [ctx]: lower as
+       [Let ("_", Var "ctx", Accept)] so the program param is mentioned
+       at CPS level (always_accept_ast / surface [accept] fixtures).
+       Only when [params] contains ["ctx"]; nested Accept (If/Require
+       tails) stays a plain halt. UPLC DCE may still drop a pure unused
+       let — structural unused-ctx warnings remain non-fatal. *)
+    let body_stmt =
+      if mem_name p.params "ctx" then
+        match p.body with
+        | Ast.Accept -> Ast.Let ("_", Ast.Var "ctx", Ast.Accept)
+        | other -> other
+      else p.body
+    in
+    match lower_stmt p.params sp body_stmt with
     | Error msg -> Error msg
     | Ok body ->
         Ok (Cps_builder.program ~name:p.name ~params:p.params ~body ())

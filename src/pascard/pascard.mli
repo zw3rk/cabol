@@ -114,7 +114,11 @@ val compile_smoke :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
-(** Host-AST fixture: always [Accept]. *)
+(** Host-AST fixture: always [Accept].
+
+    When [params] includes ["ctx"] (the default), lower rewrites bare
+    [Accept] to [Let ("_", Var "ctx", Accept)] so the param is mentioned
+    at CPS. *)
 val always_accept_ast :
   ?name:string ->
   ?params:string list ->

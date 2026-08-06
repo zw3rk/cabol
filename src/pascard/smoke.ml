@@ -85,6 +85,9 @@ let compile_smoke ?config () : Compile.compile_outcome =
 (* Host-AST fixtures (Gate 3 deepen)                                          *)
 (* -------------------------------------------------------------------------- *)
 
+(** Host-AST always-accept. Body stays bare [Accept]; when [params]
+    contains ["ctx"], [Lower.to_cps] rewrites to
+    [Let ("_", Var "ctx", Accept)] so the default fixture mentions [ctx]. *)
 let always_accept_ast ?(name = "PasCard-accept") ?(params = [ "ctx" ])
     ?(purpose = None) () : Ast.program =
   {

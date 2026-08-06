@@ -82,9 +82,25 @@ let test_lower_accept_shape _ =
   | Ok cps ->
       assert_equal ~printer:(fun s -> s) "PasCard-accept" cps.name;
       assert_equal [ "ctx" ] cps.params;
+      (* Bare Accept + params ctx → Let ("_", Var ctx, Accept) so ctx is
+         mentioned at CPS (surface accept / always_accept_ast). *)
       (match cps.body with
+      | Cabol_cps.Cps_ast.TLet ("_", TVar "ctx", THalt (TValue VUnit)) -> ()
+      | _ ->
+          assert_failure
+            "lower accept: expected TLet (\"_\", TVar ctx, THalt unit)")
+
+let test_lower_accept_without_ctx_param_stays_halt _ =
+  match
+    Pascard.Lower.to_cps (Pascard.always_accept_ast ~params:[ "other" ] ())
+  with
+  | Error msg -> assert_failure ("lower accept no-ctx: " ^ msg)
+  | Ok cps -> (
+      match cps.body with
       | Cabol_cps.Cps_ast.THalt (TValue VUnit) -> ()
-      | _ -> assert_failure "lower accept: expected THalt (TValue VUnit)")
+      | _ ->
+          assert_failure
+            "lower accept without ctx param: expected bare THalt unit")
 
 let test_lower_reject_shape _ =
   match
@@ -1006,7 +1022,10 @@ let suite =
          >:: test_lovelace_leq_fail;
          "compile_program determinism (same uplc_text)"
          >:: test_compile_program_determinism;
-         "lower accept → THalt unit" >:: test_lower_accept_shape;
+         "lower accept → TLet (_, ctx, THalt unit) when params has ctx"
+         >:: test_lower_accept_shape;
+         "lower accept without ctx param → bare THalt"
+         >:: test_lower_accept_without_ctx_param_stays_halt;
          "lower reject → TError" >:: test_lower_reject_shape;
          "lower require true → TIf true/halt/error"
          >:: test_lower_require_true_shape;

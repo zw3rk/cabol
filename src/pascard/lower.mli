@@ -6,7 +6,10 @@
 
     {1 Rules}
 
-    - [Accept] → [THalt] unit
+    - [Accept] → [THalt] unit; when the program body is bare [Accept]
+      and [params] contains ["ctx"], rewritten first as
+      [Let ("_", Var "ctx", Accept)] so the default accept fixture
+      mentions [ctx] at CPS (nested Accept tails are plain halt)
     - [Reject msg] → [TError msg]
     - [If (c, t, e)] → [TIf] with lowered condition and branches
     - [Var x] → [TVar x] if [x] is a program param or [Let]-bound name;
