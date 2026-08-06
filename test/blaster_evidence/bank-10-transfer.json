@@ -2,13 +2,11 @@
   "id": "bank-10-transfer",
   "result": "Valid",
   "cabol": "test/contracts/bank_10_transfer_negative_second_output_defect.cabol",
-  "cabolHash": "662bd291c3e61a62d56508fa2a64df52481544a13279d9d352dfc343b4efb6fb",
-  "wallClockSeconds": 90.0,
-  "logDigest": "a5f23b907cdb1c72d5470507a502a8b870497fefc0eeac8d844ef927c789382b",
-  "digest": "a5f23b907cdb1c72d5470507a502a8b870497fefc0eeac8d844ef927c789382b",
-  "recordedAt": "2026-08-05T06:51:15Z",
-  "note": "product Theorems Valid (accept-product rebuild ~849ms olean path; occurs2 cold Theorems ~90s also Valid). NOT product-closed: no real pin-Success universal_lift (model-leaf rebuild rejected by detector). G_pin/obs-congr OPEN. wallClockSeconds set to occurs2 cold Theorems ~90s (not 0.849 replay).",
-  "formalMethodsOnly": true,
-  "productClosedClaim": false,
-  "universalLift": false
+  "cabolHash": "a0199e8b7d7bd03dd96094a56280caf8fa81e9c2e368582470609902341d5ba0",
+  "wallClockSeconds": 150.0,
+  "logDigest": "f727f9c661d2b5f3c64888f2aa92a2812cd9d4ba766d0f3e594261369a340d21",
+  "digest": "f727f9c661d2b5f3c64888f2aa92a2812cd9d4ba766d0f3e594261369a340d21",
+  "recordedAt": "2026-08-06T05:35:33Z",
+  "note": "OCCURS-2 hybrid residual (counts + negativeBal < 0). Theorems Valid. bank10_pinned_to_original. formalMethodsOnly.",
+  "formalMethodsOnly": true
 }

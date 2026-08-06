@@ -8,19 +8,13 @@ import CardanoLedgerApi.V1.Scripts
 import CardanoLedgerApi.V1.Value
 import CardanoLedgerApi.IsData.Class
 import PlutusCore.UPLC.Term
+import PlutusCore.UPLC.Utils
 import PlutusCore.Data
 import PlutusCore.Integer
 import PlutusCore.ByteString
 import CabolBlaster.Spec
 
-/-!
-Deep pin for bank-10 transfer negative-second-output defect.
-
-Structure-concrete: 1 bank in/out, 2 account ins/outs with ASCII policy
-asset "A". Free leaves: negativeBal, bankLovelace.
-PROCEDURE only checks counts + bank lovelace conservation; negative
-second account balance is the exploit (unchecked).
--/
+/-! Deep pin for bank-10. Free leaf: negativeBal. Hybrid residual checks counts + neg < 0. -/
 
 open CardanoLedgerApi.V3
 open CardanoLedgerApi.V3.Contexts
@@ -31,6 +25,7 @@ open CardanoLedgerApi.V1.Scripts
 open CardanoLedgerApi.V1.Value
 open CardanoLedgerApi.IsData.Class
 open PlutusCore.UPLC.Term
+open PlutusCore.UPLC.Utils
 open PlutusCore.Data (Data)
 open PlutusCore.Integer (Integer)
 open PlutusCore.ByteString (ByteString)
@@ -73,15 +68,15 @@ abbrev bank10MkScriptIn
   { txInInfoOutRef := ref
     txInInfoResolved := bank10MkScriptOut sh value datum }
 
-/-- Transfer deep pin. Leaves: negativeBal, bankLovelace. -/
-abbrev bank10DeepPinnedSpendingInputs
-    (negativeBal bankLovelace : Integer)
-    (base : ScriptContext) : List Term :=
+/-- Hybrid residual pin: free leaf negativeBal. -/
+def bank10DeepPinnedCtx
+    (negativeBal : Integer)
+    (base : ScriptContext) : ScriptContext :=
   let bankInDatum : Data := Data.Constr 0 []
+  let bankLovelace : Integer := (1000 : Integer)
   let bankIn :=
     bank10MkScriptIn bank10BankInRef cabolScriptHash_bank_script
       (lovelaceValue bankLovelace) bankInDatum
-  -- Two account inputs (token A qty 1 each).
   let acctIn0 :=
     bank10MkScriptIn bank10AcctInRef0 cabolScriptHash_account_script
       (bank10AcctValue (0 : Integer) 1) (Data.Constr 0 [Data.I 0])
@@ -91,14 +86,12 @@ abbrev bank10DeepPinnedSpendingInputs
   let out0 :=
     bank10MkScriptOut cabolScriptHash_bank_script
       (lovelaceValue bankLovelace) (Data.Constr 0 [])
-  -- Inflated positive first account out; negative second (exploit).
   let out1 :=
     bank10MkScriptOut cabolScriptHash_account_script
       (bank10AcctValue (1000 : Integer) 1) (Data.Constr 0 [Data.I 1000])
   let out2 :=
     bank10MkScriptOut cabolScriptHash_account_script
       (bank10AcctValue negativeBal 1) (Data.Constr 0 [Data.I negativeBal])
-  -- Redeemer: ATTACKER-PKH, NEGATIVE-BALANCE, BANK-LOVELACE.
   let redeemer : Data :=
     Data.Constr 0
       [Data.B bank10AttackerPk, Data.I negativeBal, Data.I bankLovelace]
@@ -110,8 +103,6 @@ abbrev bank10DeepPinnedSpendingInputs
       txInfoReferenceInputs := []
       txInfoSignatories := [bank10AttackerPk]
       txInfoFee := (1 : Integer) }
-  let pinnedCtx : ScriptContext :=
-    { scriptContextTxInfo := pinnedInfo
-      scriptContextRedeemer := redeemer
-      scriptContextScriptInfo := ScriptInfo.SpendingScript bank10BankInRef (some bankInDatum) }
-  [toTerm pinnedCtx]
+  { scriptContextTxInfo := pinnedInfo
+    scriptContextRedeemer := redeemer
+    scriptContextScriptInfo := ScriptInfo.SpendingScript bank10BankInRef (some bankInDatum) }

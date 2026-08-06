@@ -11,16 +11,18 @@
 >   obligation unless a refinement theorem is wired. Make still builds
 >   generated Theorems only.
 >
-> **2026-08-06 honest registry: productClosedCount = 22/24**.
-> **bank-01,04,05,07,08 product-closed** (refinement + real universal_lift). bank-01 hybrid residual
-> (Isolation A counts + redeemer-leaf conservation/non-neg REJECTs; ~29KB UPLC,
-> 4 integer ops). Product Theorems Valid ~210s. G_pin non-vacuous
-> (`Success(pin) ↔ model`; `¬Success` for balAfter=−1 / cons-fail). Seam:
-> `hyps_pin_obs_eq` + `product_success_congr` + `bank01_pinned_to_original`
-> (`test/blaster_bank01_deep_pin/UniversalLift.lean`; builds in hybrid workdir).
-> **bank-04** OCCURS-2 hybrid + pin-Success lift. Residual **09,10** still need real lifts. Model-leaf theater
-> still rejected (detector (f)). bank-09 free-leaf pin Halt still OPEN.
-> `RESIDUAL_IDS` membership unchanged (seven banks).
+> **2026-08-06 honest registry: productClosedCount = 24/24**.
+> All seven residual banks product-closed under anti-fake-close (refinement +
+> real pin-Success `universal_lift`). Seam family: `hyps_pin_obs_eq` +
+> `product_success_congr` + `bankNN_pinned_to_original` in
+> `test/blaster_bank{01,04,05,07,08,09,10}_deep_pin/UniversalLift.lean`.
+> **01/04/05/07/08/10:** OCCURS-2 hybrid residual (dual-script counts +
+> redeemer-leaf model ops) so G_pin non-vacuous; product Theorems Valid.
+> **09:** full residual HEAD (no Isolation-A gut); pin_neg + pin_success_to_model
+> Valid (o5-retry); same pin-Success transport lift. Model-leaf theater still
+> rejected (detector (f)). `RESIDUAL_IDS` membership unchanged (seven banks).
+> Gates: `make test-blaster-status`, `test-blaster-product-integrity-structural`,
+> `test-blaster-axiom-allowlist` PASS at 24/24.
 >
 
 > **Product landings (2026-07-30):** `useRootRewriteCache` default **false** and
@@ -42,9 +44,10 @@
 > inputs**; bank-10 deep-pin model is **non-vacuous** (`negativeBal < 0`);
 > product path for bank-10 is direct Isolation A (not deep-pin wire).
 >
-> **Pattern-closed residual set:** bank-01,04,05,07,08,09,10 under
-> `test/blaster_bank{…}_deep_pin/`. Isolation A Valid is measured progress only.
-> Bank-09 O5 pinned→original OPEN — do not product-wire.
+> **Residual set (all product-closed via refinement):** bank-01,04,05,07,08,09,10
+> under `test/blaster_bank{…}_deep_pin/` with UniversalLift. Isolation A Valid
+> alone remains only measured progress — product-close still requires real
+> pin-Success transport (now landed for all seven).
 >
 >
 > **Path A (2026-08-02, Opus+Codex dual review):** Isolation A residual was
@@ -65,8 +68,9 @@
 >
 > | result | fixtures |
 > |--------|----------|
-> | Valid / product-closed (direct) | bank-00,02,03,06,11,12,13; ctf-01..10 (**17/24**) |
-> | Valid evidence, not product-closed (no real lift) | bank-01,04,05,07,08,09,10 |
+> | Valid / product-closed (direct) | bank-00,02,03,06,11,12,13; ctf-01..10 (**17**) |
+> | Valid / product-closed (refinement + universal_lift) | bank-01,04,05,07,08,09,10 (**7**) |
+> | **Total product-closed** | **24/24** |
 >
 > **ctf-06 (2026-07-31):** product-closed — tip+junk residual; omit HAS-DATUM.
 >

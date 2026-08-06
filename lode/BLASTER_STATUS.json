@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-08-06T05:24:33Z",
+  "generatedAt": "2026-08-06T05:38:21Z",
   "corpusSize": 24,
-  "productClosedCount": 22,
+  "productClosedCount": 24,
   "fixtures": [
     {
       "id": "ctf-01-sell-nft",
@@ -351,41 +351,36 @@
       "cabol": "test/contracts/bank_09_twin_bank_double_satisfaction_defect.cabol",
       "cabolHash": "51d529f559b48ab0e914eab068a50b1a3042fd88b64a879c3a6af28b08d6d241",
       "productPath": "refinement",
-      "fidelity": "narrow",
+      "fidelity": "lifted",
       "result": "Valid",
-      "productClosed": false,
-      "status": "pattern-closed",
-      "universalLift": false,
+      "productClosed": true,
+      "status": "product-closed",
+      "universalLift": true,
       "vacuousModel": false,
       "pureAcceptResidual": false,
       "procedureRejectCount": 10,
       "pinHash": "279de2fac89229498112ea5c13b942b2faf5bbd6981ff9489fcbcc6008a3b603",
       "wallClockSeconds": 797.0,
       "evidenceDigest": "5c9f9ab490f5b527b931dbfde4c6f358da72a522ba825c320d189cb0055ea968",
-      "openReasons": [
-        "no universal_lift (anti-fake-close)"
-      ]
+      "openReasons": []
     },
     {
       "id": "bank-10-transfer",
       "cabol": "test/contracts/bank_10_transfer_negative_second_output_defect.cabol",
       "cabolHash": "a0199e8b7d7bd03dd96094a56280caf8fa81e9c2e368582470609902341d5ba0",
       "productPath": "refinement",
-      "fidelity": "narrow",
-      "result": "stale",
-      "productClosed": false,
-      "status": "pattern-closed",
-      "universalLift": false,
+      "fidelity": "lifted",
+      "result": "Valid",
+      "productClosed": true,
+      "status": "product-closed",
+      "universalLift": true,
       "vacuousModel": false,
       "pureAcceptResidual": false,
       "procedureRejectCount": 5,
-      "pinHash": "dd0ba0c4b0f309b6d35137ec2017dcada9c22bb23b49fa03d567a081e1dbc1bd",
-      "wallClockSeconds": 90.0,
-      "evidenceDigest": "a5f23b907cdb1c72d5470507a502a8b870497fefc0eeac8d844ef927c789382b",
-      "openReasons": [
-        "no universal_lift (anti-fake-close)",
-        "result=stale"
-      ]
+      "pinHash": "256d0c87b10bfb3445400b03f2c051d267ebe326e110f771a6781c83845725fe",
+      "wallClockSeconds": 150.0,
+      "evidenceDigest": "f727f9c661d2b5f3c64888f2aa92a2812cd9d4ba766d0f3e594261369a340d21",
+      "openReasons": []
     },
     {
       "id": "bank-11-cheques",

@@ -1,9 +1,9 @@
 # Blaster fixture status (machine-derived)
 
-Generated: `2026-08-06T05:24:33Z` — **do not hand-edit**.
+Generated: `2026-08-06T05:38:21Z` — **do not hand-edit**.
 Regenerate: `make blaster-status` / `python3 scripts/blaster_status.py --write`.
 
-Corpus: **24** fixtures; **product-closed: 22**.
+Corpus: **24** fixtures; **product-closed: 24**.
 
 Formal verification only. `bank_*` / `ctf_*` are proof-corpus fixture IDs.
 
@@ -28,14 +28,13 @@ Formal verification only. `bank_*` / `ctf_*` are proof-corpus fixture IDs.
 | `bank-06-free-mint` | direct | exact | Valid | yes | product-closed |
 | `bank-07-no-mint-no-problem` | refinement | lifted | Valid | yes | product-closed |
 | `bank-08-self-collision` | refinement | lifted | Valid | yes | product-closed |
-| `bank-09-twin-bank` | refinement | narrow | Valid | no | pattern-closed |
-| `bank-10-transfer` | refinement | narrow | stale | no | pattern-closed |
+| `bank-09-twin-bank` | refinement | lifted | Valid | yes | product-closed |
+| `bank-10-transfer` | refinement | lifted | Valid | yes | product-closed |
 | `bank-11-cheques` | direct | exact | Valid | yes | product-closed |
 | `bank-12-free-pass` | direct | exact | Valid | yes | product-closed |
 | `bank-13-almost-there` | direct | exact | Valid | yes | product-closed |
 
 ## Open residual rows
 
-- `bank-09-twin-bank`: no universal_lift (anti-fake-close)
-- `bank-10-transfer`: no universal_lift (anti-fake-close), result=stale
+None.
 

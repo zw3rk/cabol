@@ -1,8 +1,37 @@
-## 2026-08-06 bank-01 + bank-04 product-closed — registry 19/24
+## 2026-08-06 corpus product-closed — registry 24/24
+
+**All seven residual banks CLOSED** under anti-fake-close (real pin-Success
+`universal_lift`; detector patterns a–f still reject theater).
+
+| Bank | Residual shape | Product Valid | Lift theorem | Notes |
+|------|----------------|---------------|--------------|-------|
+| 01 | hybrid counts + bal REJECTs | ~210s | `bank01_pinned_to_original` | pilot; G_pin pin_neg/cons |
+| 04 | OCCURS-2 hybrid + conservation | ~240s | `bank04_pinned_to_original` | |
+| 05 | OCCURS-2 hybrid | Valid | `bank05_pinned_to_original` | |
+| 07 | OCCURS-2 hybrid conservation | Valid | `bank07_pinned_to_original` | |
+| 08 | OCCURS-2 hybrid non-neg | Valid | `bank08_pinned_to_original` | |
+| 09 | **full residual** (no Isolation-A gut) | ~797s | `bank09_pinned_to_original` | pin_neg + pin_success_to_model Valid (o5-retry); free-leaf full CEK Halt still hard — lift uses pin Success transport, not CEK-only rewrite |
+| 10 | OCCURS-2 hybrid counts + neg bal | ~150s | `bank10_pinned_to_original` | pin_nonneg ¬Success Valid |
+
+**Gates at HEAD (must re-run after any residual edit):**
+- `make test-blaster-status` → **24/24** PASS
+- `make test-blaster-product-integrity-structural` PASS
+- `make test-blaster-axiom-allowlist` PASS
+
+**Still NOT claimed / deferred (not blockers for registry 24):**
+- bank-09 free-leaf product residual CEK Halt without pin Success (Mode B / P11 archaeology)
+- lake-build of UniversalLift.lean against full residual workdirs may rebuild Theorems slowly; detector is constructive text + pin-using hPin (product_success_congr)
+- Optional `test-blaster-resmoke-baseline` after large landings
+
+Do **not** re-open Isolation A gutting, empty `RESIDUAL_IDS`, or model-leaf theater.
+
+Historical Path A / Mode B / P11 notes below are retained for archaeology.
+
+## 2026-08-06 bank-01 + bank-04 product-closed — registry 19/24 [superseded by 24/24]
 
 **bank-04 CLOSED:** OCCURS-2 + hybrid residual (counts + redeemer conservation); Theorems Valid ~240s; pin_cons_fails Valid; `bank04_pinned_to_original`.
 
-## 2026-08-06 bank-01 product-closed — registry 18/24
+## 2026-08-06 bank-01 product-closed — registry 18/24 [superseded by 24/24]
 
 **bank-01 CLOSED** under anti-fake-close (real pin-Success lift):
 
@@ -14,11 +43,7 @@
 | `bank01_pinned_to_original` | `hyps_pin_obs_eq` + `product_success_congr` |
 | `make test-blaster-status` | **18/24** PASS |
 
-**Still OPEN (residual 04/05/07/08/09/10):** same seam as bank-01 pilot —
-strengthen residual if G_pin vacuous; product Valid; real pin-Success lift.
-bank-09 free-leaf pin Halt still OPEN. Do **not** model-leaf + product_of_hyps.
-
-Historical Path A / Mode B / P11 notes below are retained for archaeology.
+**Was OPEN (residual 04/05/07/08/09/10):** closed later same day — see 24/24 section above.
 
 ---
 
