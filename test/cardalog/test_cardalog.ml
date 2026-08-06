@@ -2988,6 +2988,139 @@ let test_surface_rule_audit_no_engine _ =
   assert_bool "surface rule audit no Error"
     (not (Diagnostic.has_error out.diagnostics))
 
+(** {1 W11 — minimal EXPLAIN planner surface (host explain tree + residual note)} *)
+
+(** [EXPLAIN <pred>.] parses to its statement form. *)
+let test_surface_explain_parse _ =
+  let prog =
+    match
+      Surface.parse "FACT payment(10).\nFACT payment(20).\nTHRESHOLD 25.\n\
+                     EXPLAIN payment.\n"
+    with
+    | Ok p -> p
+    | Error e -> assert_failure (Surface.parse_error_message e)
+  in
+  (* The EXPLAIN statement is the last one (line 4). *)
+  (match List.rev prog with
+   | Surface.Explain { pred = "payment"; line = 4 } :: _ -> ()
+   | _ ->
+     assert_failure
+       ("surface EXPLAIN parse shape wrong: "
+        ^ String.concat "; " (List.map Surface.stmt_to_string prog)));
+  (* stmt_to_string renders the canonical one-line form. *)
+  assert_bool "EXPLAIN stmt_to_string"
+    (contains_substr (Surface.stmt_to_string (List.hd (List.rev prog)))
+       "EXPLAIN payment")
+
+(** [EXPLAIN] requires a single identifier predicate; non-idents error. *)
+let test_surface_explain_parse_errors _ =
+  (* Missing predicate (empty). *)
+  (match Surface.parse "EXPLAIN .\n" with
+   | Ok _ -> assert_failure "EXPLAIN with empty pred should error"
+   | Error e ->
+    assert_bool "EXPLAIN empty-pred line 1"
+      (contains_substr (Surface.parse_error_message e) "line 1");
+    assert_bool "EXPLAIN empty-pred mentions identifier"
+      (contains_substr e.Surface.msg "identifier"));
+  (* Non-identifier predicate (starts with a digit). *)
+  (match Surface.parse "EXPLAIN 1bad.\n" with
+   | Ok _ -> assert_failure "EXPLAIN non-ident pred should error"
+   | Error e ->
+    assert_bool "EXPLAIN non-ident line 1"
+      (contains_substr (Surface.parse_error_message e) "line 1"));
+  (* EXPLAIN is on the right line (error on line 2). *)
+  (match Surface.parse "FACT payment(10).\nEXPLAIN 1bad.\n" with
+   | Ok _ -> assert_failure "EXPLAIN non-ident (line 2) should error"
+   | Error e ->
+    assert_bool "EXPLAIN non-ident line 2"
+      (contains_substr (Surface.parse_error_message e) "line 2"))
+
+(** [EXPLAIN] produces a non-empty host explain tree: the goal atom line, an
+    ACCEPT/REJECT decision, a witness line, and a residual-path note. *)
+let test_surface_explain_tree _ =
+  (* Sum 30 ≥ 25 → ACCEPT. The explain tree should name the goal, record
+     ACCEPT, and point at the sum-threshold residual path. *)
+  let tree =
+    Surface.explain
+      "FACT payment(10).\nFACT payment(20).\nTHRESHOLD 25.\nEXPLAIN payment.\n"
+  in
+  assert_bool "explain tree non-empty" (String.length tree > 0);
+  assert_bool "explain names goal payment"
+    (contains_substr tree "payment");
+  assert_bool "explain records ACCEPT" (contains_substr tree "ACCEPT");
+  assert_bool "explain has residual-path note"
+    (contains_substr tree "residual-path:");
+  assert_bool "explain points at sum-threshold path"
+    (contains_substr tree "sum-threshold")
+
+(** [EXPLAIN] on a relation with NO atoms (closed-world: the predicate is
+    unknown / empty) → the explain tree records REJECT (goal membership fails),
+    still with the residual-path note. Note: the explain tree describes goal
+    MEMBERSHIP, NOT the sum-threshold outcome — the sum decision is a residual
+    (on-chain) concern named by the residual-path note. *)
+let test_surface_explain_reject _ =
+  (* EXPLAIN a predicate with no FACTs: the relation is empty → membership
+     REJECT. (A relation that DOES have atoms shows ACCEPT per atom — see
+     [test_surface_explain_tree].) *)
+  let tree =
+    Surface.explain "THRESHOLD 5.\nEXPLAIN nope.\n"
+  in
+  assert_bool "explain reject non-empty" (String.length tree > 0);
+  assert_bool "explain reject records REJECT"
+    (contains_substr tree "REJECT");
+  assert_bool "explain reject has residual-path note"
+    (contains_substr tree "residual-path:")
+
+(** [EXPLAIN] with a [FORBID] directive points at the NAF stand-in residual
+    path; with a [RULE] directive it points at the rule-head path (and the
+    derived head relation is explained via the finite host join). *)
+let test_surface_explain_residual_paths _ =
+  (* FORBID present → NAF stand-in residual path. *)
+  let tree_naf =
+    Surface.explain
+      "FACT payment(10).\nFORBID forbidden.\nTHRESHOLD 5.\nEXPLAIN payment.\n"
+  in
+  assert_bool "explain naf path" (contains_substr tree_naf "naf-stand-in");
+  (* RULE present → rule-head residual path; the derived [ok] relation is
+     populated host-side (2 atoms from payment(5), payment(15)) and explained. *)
+  let tree_rule =
+    Surface.explain
+      "FACT payment(5).\nFACT payment(15).\nRULE ok(X) :- payment(X).\n\
+       THRESHOLD 10.\nEXPLAIN ok.\n"
+  in
+  assert_bool "explain rule-head path"
+    (contains_substr tree_rule "rule-head");
+  assert_bool "explain rule names derived goal ok"
+    (contains_substr tree_rule "ok(")
+
+(** [EXPLAIN] requires an EXPLAIN directive (no directive → loud error), and
+    raises [Invalid_argument] consistent with [Surface.compile]. *)
+let test_surface_explain_missing_directive _ =
+  (try
+     ignore
+       (Surface.explain "FACT payment(10).\nFACT payment(20).\nTHRESHOLD 25.\n");
+     assert_failure "Surface.explain should raise without EXPLAIN"
+   with Invalid_argument _ -> ());
+  (* A parse error inside explain also raises Invalid_argument. *)
+  (try
+     ignore (Surface.explain "FACT payment(10)\nEXPLAIN payment.\n");
+     assert_failure "Surface.explain should raise on parse error"
+   with Invalid_argument _ -> ())
+
+(** {1 W10+ — extra RULE negative parse test (missing body after ':-')} *)
+
+(** A [RULE] with an empty body after the [:-] neck errors loudly. The W10
+    error suite covers the missing neck / lone ':' / missing '(' / bad pred
+    cases; this closes the residual "empty body" gap. *)
+let test_surface_rule_parse_empty_body _ =
+  (match Surface.parse "RULE ok(X) :- .\n" with
+   | Ok _ -> assert_failure "RULE with empty body should error"
+   | Error e ->
+    assert_bool "RULE empty-body line 1"
+      (contains_substr (Surface.parse_error_message e) "line 1");
+    assert_bool "RULE empty-body mentions body"
+      (contains_substr e.Surface.msg "body"))
+
 let suite =
   "cardalog"
   >::: [
@@ -3129,6 +3262,21 @@ let suite =
          >:: test_surface_rule_two_bodies;
          "W10 surface RULE AUDIT-honesty (no multi-stratum engine)"
          >:: test_surface_rule_audit_no_engine;
+         "W10 surface RULE empty body errors (located + loud)"
+         >:: test_surface_rule_parse_empty_body;
+         (* W11 — minimal EXPLAIN planner surface (host explain + residual note) *)
+         "W11 surface EXPLAIN parse (pred + line)"
+         >:: test_surface_explain_parse;
+         "W11 surface EXPLAIN parse errors (located + loud)"
+         >:: test_surface_explain_parse_errors;
+         "W11 surface EXPLAIN tree (ACCEPT + residual-path note)"
+         >:: test_surface_explain_tree;
+         "W11 surface EXPLAIN reject (REJECT + residual-path note)"
+         >:: test_surface_explain_reject;
+         "W11 surface EXPLAIN residual paths (NAF + rule-head)"
+         >:: test_surface_explain_residual_paths;
+         "W11 surface EXPLAIN missing directive raises Invalid_argument"
+         >:: test_surface_explain_missing_directive;
          (* CLOG-4 seed — stratified NOT on finite extensional facts *)
          "CLOG-4 not_holds closed-world NAF" >:: test_relcore_not_holds;
          "CLOG-4 safe(Who) NAF derive + witness" >:: test_relcore_naf_safe_derive;
