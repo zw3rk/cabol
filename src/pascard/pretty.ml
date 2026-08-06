@@ -33,6 +33,8 @@ let rec pp_stmt (s : stmt) : string =
   | If (c, t, e) ->
       Printf.sprintf "if %s then %s else %s" (pp_expr c) (pp_stmt t)
         (pp_stmt e)
+  | Call_stmt (f, args) ->
+      "call " ^ f ^ " " ^ String.concat " " (List.map pp_expr args)
 
 let pp_purpose (p : Cabol_kernel.Script_context.purpose option) : string =
   match p with
@@ -83,9 +85,13 @@ let pp_functions (fs : fun_decl list) : string =
   String.concat ""
     (List.map
        (fun (f : fun_decl) ->
-         Printf.sprintf "function %s %s = %s\n" f.fun_name
-           (String.concat " " f.fun_params)
-           (pp_expr f.fun_body))
+         let ps = String.concat " " f.fun_params in
+         match f.fun_body with
+         | Pure e ->
+             Printf.sprintf "function %s %s = %s\n" f.fun_name ps (pp_expr e)
+         | Block s ->
+             Printf.sprintf "function %s %s\n%s\nend-function\n" f.fun_name ps
+               (pp_stmt s))
        fs)
 
 let of_program (p : program) : string =

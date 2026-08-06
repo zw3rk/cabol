@@ -28,6 +28,8 @@ type stmt =
       have_assets : (string * string * int) list;
       message : string;
     }
+  | Call_stmt of string * expr list
+  (** Statement call: inlines a [Block] function body with param [Let]s. *)
 
 type redeemer_tag =
   | Unit
@@ -51,11 +53,17 @@ type type_decl =
   | Variant of { name : string; tags : string list }
   | Record of { name : string; fields : (string * string) list }
 
-(** Pure expression function (PASC-2): [function name p… = <expr>]. *)
+(** Function body (PASC-2): pure expression or multi-stmt block. *)
+type fun_body =
+  | Pure of expr
+  (** [function name p… = <expr>] *)
+  | Block of stmt
+  (** [function name p…] … [end-function] statement block. *)
+
 type fun_decl = {
   fun_name : string;
   fun_params : string list;
-  fun_body : expr;
+  fun_body : fun_body;
 }
 
 type program = {
@@ -75,5 +83,5 @@ type program = {
   types : type_decl list;
       (** [type Name enum|variant|record …] (PASC-1). *)
   functions : fun_decl list;
-      (** [function name p… = <expr>] pure functions (PASC-2). *)
+      (** Pure and/or block functions (PASC-2). *)
 }

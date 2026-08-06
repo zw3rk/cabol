@@ -103,15 +103,23 @@ let rec fold_expr ~(funs : Ast.fun_decl list) (e : Ast.expr) :
       | None ->
           Error
             (Printf.sprintf "PasCard lower: unknown function %S" name)
-      | Some f ->
+      | Some f -> (
           if List.length args <> List.length f.fun_params then
             Error
               (Printf.sprintf
                  "PasCard lower: function %S expects %d args, got %d" name
                  (List.length f.fun_params) (List.length args))
           else
-            let subst = List.combine f.fun_params args in
-            fold_expr ~funs (subst_expr subst f.fun_body))
+            match f.fun_body with
+            | Ast.Block _ ->
+                Error
+                  (Printf.sprintf
+                     "PasCard lower: block function %S cannot be used as \
+                      expression (use statement call)"
+                     name)
+            | Ast.Pure body ->
+                let subst = List.combine f.fun_params args in
+                fold_expr ~funs (subst_expr subst body)))
 
 (** Lower atomic [Int]/[Var] for residual prim operands (already folded). *)
 let lower_atomic (env : string list) (sp : Cps_builder.span) (e : Ast.expr) :
@@ -237,6 +245,53 @@ let desugar_value_leq ~(need_lovelace : int) ~(have_lovelace : int)
   in
   if Value.leq need_v have_v then success else Ast.Reject message
 
+(** Replace terminal [Accept] paths with [cont]; keep [Reject] as-is. *)
+let rec continue_after (body : Ast.stmt) (cont : Ast.stmt) : Ast.stmt =
+  match body with
+  | Ast.Accept -> cont
+  | Ast.Reject _ as r -> r
+  | Ast.Let (x, e, b) -> Ast.Let (x, e, continue_after b cont)
+  | Ast.Seq (a, b) -> Ast.Seq (a, continue_after b cont)
+  | Ast.If (c, t, e) ->
+      Ast.If (c, continue_after t cont, continue_after e cont)
+  | Ast.Require (e, m) -> Ast.Seq (Ast.Require (e, m), cont)
+  | Ast.RequireLovelaceLeq r -> Ast.Seq (Ast.RequireLovelaceLeq r, cont)
+  | Ast.RequireValueLeq r -> Ast.Seq (Ast.RequireValueLeq r, cont)
+  | Ast.Call_stmt (n, a) -> Ast.Seq (Ast.Call_stmt (n, a), cont)
+
+(** Inline statement [call f args] → param [Let]s + block body. *)
+let inline_call_stmt ~(funs : Ast.fun_decl list) (name : string)
+    (args : Ast.expr list) : (Ast.stmt, string) result =
+  match
+    List.find_opt
+      (fun (f : Ast.fun_decl) -> String.equal f.fun_name name)
+      funs
+  with
+  | None ->
+      Error (Printf.sprintf "PasCard lower: unknown function %S" name)
+  | Some f -> (
+      if List.length args <> List.length f.fun_params then
+        Error
+          (Printf.sprintf
+             "PasCard lower: function %S expects %d args, got %d" name
+             (List.length f.fun_params) (List.length args))
+      else
+        match f.fun_body with
+        | Ast.Pure _ ->
+            Error
+              (Printf.sprintf
+                 "PasCard lower: pure function %S cannot be statement-called \
+                  (use let x = call …)"
+                 name)
+        | Ast.Block body ->
+            let rec bind ps es =
+              match (ps, es) with
+              | [], [] -> body
+              | p :: ps', e :: es' -> Ast.Let (p, e, bind ps' es')
+              | _ -> body
+            in
+            Ok (bind f.fun_params args))
+
 let rec lower_stmt ~(funs : Ast.fun_decl list) (env : string list)
     (sp : Cps_builder.span) (s : Ast.stmt) : (Cps_ast.term, string) result =
   match s with
@@ -259,6 +314,10 @@ let rec lower_stmt ~(funs : Ast.fun_decl list) (env : string list)
           | Ok body_term -> Ok (Cps_builder.let_ sp x e_term body_term)))
   | Ast.Require (e, msg) -> (
       match desugar_require ~funs e msg Ast.Accept with
+      | Error m -> Error m
+      | Ok s' -> lower_stmt ~funs env sp s')
+  | Ast.Call_stmt (name, args) -> (
+      match inline_call_stmt ~funs name args with
       | Error m -> Error m
       | Ok s' -> lower_stmt ~funs env sp s')
   | Ast.RequireLovelaceLeq { need; have; message } ->
@@ -291,6 +350,10 @@ let rec lower_stmt ~(funs : Ast.fun_decl list) (env : string list)
                ~have_assets ~message b)
       | Ast.Accept -> lower_stmt ~funs env sp Ast.Accept
       | Ast.Reject m -> lower_stmt ~funs env sp (Ast.Reject m)
+      | Ast.Call_stmt (name, args) -> (
+          match inline_call_stmt ~funs name args with
+          | Error m -> Error m
+          | Ok s' -> lower_stmt ~funs env sp (continue_after s' b))
       | Ast.If _ | Ast.Seq _ | Ast.Let _ ->
           Error
             "PasCard lower: Seq left must be Require*|Accept|Reject for now")

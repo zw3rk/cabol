@@ -1593,6 +1593,69 @@ let test_surface_function_threshold_file _ =
       assert_artifacts_ok ~label:"function threshold"
         (Pascard.compile_program p)
 
+(** PASC-2: multi-stmt block function + statement call. *)
+let test_block_function_call_stmt _ =
+  let src =
+    String.concat "\n"
+      [
+        "program BF";
+        "params ctx";
+        "function check need have";
+        "require-le need have";
+        "accept";
+        "end-function";
+        "call check 3 5";
+        "accept";
+        "";
+      ]
+  in
+  match Pascard.Parse.of_string src with
+  | Error m -> assert_failure m
+  | Ok p -> (
+      match p.functions with
+      | [ { fun_name = "check"; fun_body = Pascard.Ast.Block _; _ } ] ->
+          assert_bool "host accept"
+            (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+          assert_artifacts_ok ~label:"block function compile"
+            (Pascard.compile_program p);
+          (* Reject path: need > have *)
+          let bad =
+            String.concat "\n"
+              [
+                "program BF";
+                "params ctx";
+                "function check need have";
+                "require-le need have";
+                "accept";
+                "end-function";
+                "call check 9 2";
+                "accept";
+                "";
+              ]
+          in
+          (match Pascard.Parse.of_string bad with
+          | Error m -> assert_failure m
+          | Ok pbad ->
+              assert_bool "host reject"
+                (Pascard.Host_eval.is_reject
+                   (Pascard.Host_eval.eval_program pbad)))
+      | _ -> assert_failure "expected one block function check")
+
+let test_surface_block_function_file _ =
+  let path = Filename.concat examples_dir "c01_block_function.pascard" in
+  match Pascard.Parse.of_file path with
+  | Error m -> assert_failure m
+  | Ok p ->
+      assert_bool "has block fn"
+        (List.exists
+           (fun (f : Pascard.Ast.fun_decl) ->
+             match f.fun_body with Pascard.Ast.Block _ -> true | _ -> false)
+           p.functions);
+      assert_bool "host ok"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+      assert_artifacts_ok ~label:"block function file"
+        (Pascard.compile_program p)
+
 (** PASC-2: host interpreter scalar Let/If/Require (no UPLC). *)
 let test_host_eval_scalar _ =
   let src =
@@ -2143,6 +2206,9 @@ let suite =
          "PASC-2: function arity error" >:: test_function_arity_error;
          "PASC-2: surface c01_function_threshold file"
          >:: test_surface_function_threshold_file;
+         "PASC-2: block function + call stmt" >:: test_block_function_call_stmt;
+         "PASC-2: surface c01_block_function file"
+         >:: test_surface_block_function_file;
          "PASC-0: Menhir primary accept+compile" >:: test_menhir_primary_accept;
          "PASC-0: Menhir case+schema" >:: test_menhir_case_and_schema;
          "PASC-0: Menhir parity samples" >:: test_menhir_parity_with_rd;

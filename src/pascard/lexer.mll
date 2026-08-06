@@ -29,6 +29,7 @@ let keywords =
       ("reject", REJECT);
       ("let", LET);
       ("function", FUNCTION);
+      ("end-function", END_FUNCTION);
       ("call", CALL);
       ("add", ADD);
       ("require-eq", REQUIRE_EQ);

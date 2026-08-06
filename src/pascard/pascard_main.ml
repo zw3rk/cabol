@@ -33,6 +33,7 @@ let body_kind (s : Pascard.Ast.stmt) : string =
   | Pascard.Ast.Require _ -> "require"
   | Pascard.Ast.RequireLovelaceLeq _ -> "require-lovelace-leq"
   | Pascard.Ast.RequireValueLeq _ -> "require-value-leq"
+  | Pascard.Ast.Call_stmt _ -> "call"
 
 let purpose_kind (p : Cabol_kernel.Script_context.purpose option) : string =
   match p with

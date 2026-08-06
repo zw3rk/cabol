@@ -77,7 +77,8 @@ let is_reserved_ident (id : string) : bool =
   | "if-eq-accept" | "if-eq" | "if-lt" | "if-le" | "else" | "end-if" | "case"
   | "when" | "otherwise" | "end-case" | "lovelace-leq" | "require-value-leq"
   | "let" | "params" | "purpose" | "redeemer" | "program" | "schema" | "type"
-  | "enum" | "variant" | "record" | "function" | "call" | "add" ->
+  | "enum" | "variant" | "record" | "function" | "end-function" | "call"
+  | "add" ->
       true
   | _ -> false
 
@@ -350,8 +351,8 @@ let rec assemble_body (items : body_item list) : (Ast.stmt, string) result =
     Used for [if]/[else]/[when]/[case] arm bodies.
     [schema] enables [require-schema-lock]. *)
 let rec parse_items_until ~(schema : Ast.schema_decl option)
-    ~(stop : string list -> bool) (lines : nline list) :
-    (body_item list * nline list, string) result =
+    ~(functions : Ast.fun_decl list ref) ~(stop : string list -> bool)
+    (lines : nline list) : (body_item list * nline list, string) result =
   match lines with
   | [] -> Ok ([], [])
   | nl :: rest -> (
@@ -359,7 +360,7 @@ let rec parse_items_until ~(schema : Ast.schema_decl option)
       if stop toks then Ok ([], lines)
       else
         match toks with
-        | [] -> parse_items_until ~schema ~stop rest
+        | [] -> parse_items_until ~schema ~functions ~stop rest
         | kw :: args -> (
             match lower_ascii kw with
             | "let" -> (
@@ -371,28 +372,95 @@ let rec parse_items_until ~(schema : Ast.schema_decl option)
                     with
                     | Error m, _ | _, Error m -> Error m
                     | Ok name, Ok e -> (
-                        match parse_items_until ~schema ~stop rest with
+                        match
+                          parse_items_until ~schema ~functions ~stop rest
+                        with
                         | Error m -> Error m
                         | Ok (items, more) ->
                             Ok (Bind (name, e) :: items, more)))
                 | _ ->
                     err ~line:nl.line
                       "let expects 'let <id> = <expr>' (spaces around =)")
+            | "function" -> (
+                (* Block: function name p1 p2 \n <body> \n end-function *)
+                match args with
+                | [] -> err ~line:nl.line "function needs a name"
+                | name :: fparams -> (
+                    match
+                      parse_items_until ~schema ~functions
+                        ~stop:(function
+                          | k :: _ when lower_ascii k = "end-function" ->
+                              true
+                          | _ -> false)
+                        rest
+                    with
+                    | Error m -> Error m
+                    | Ok (items, after) -> (
+                        match after with
+                        | end_nl :: more
+                          when match tokens end_nl.text with
+                               | k :: _ when lower_ascii k = "end-function" ->
+                                   true
+                               | _ -> false -> (
+                            match assemble_body items with
+                            | Error m -> Error m
+                            | Ok body ->
+                                let fd =
+                                  {
+                                    Ast.fun_name = name;
+                                    fun_params = fparams;
+                                    fun_body = Ast.Block body;
+                                  }
+                                in
+                                functions := !functions @ [ fd ];
+                                parse_items_until ~schema ~functions ~stop more)
+                        | _ ->
+                            err ~line:nl.line
+                              ("function " ^ name ^ ": missing end-function"))))
+            | "call" -> (
+                (* Statement call: call f a b … *)
+                match args with
+                | [] -> err ~line:nl.line "call needs a function name"
+                | f :: arg_toks -> (
+                    match parse_let_id ~line:nl.line f with
+                    | Error m -> Error m
+                    | Ok fname -> (
+                        let rec go acc = function
+                          | [] -> Ok (List.rev acc)
+                          | t :: ts -> (
+                              match
+                                parse_eq_operand ~ctx:"call" ~line:nl.line t
+                              with
+                              | Error m -> Error m
+                              | Ok e -> go (e :: acc) ts)
+                        in
+                        match go [] arg_toks with
+                        | Error m -> Error m
+                        | Ok es -> (
+                            match
+                              parse_items_until ~schema ~functions ~stop rest
+                            with
+                            | Error m -> Error m
+                            | Ok (items, more) ->
+                                Ok
+                                  ( Stmt (Ast.Call_stmt (fname, es)) :: items,
+                                    more )))))
             | "case" -> (
-                match parse_case_block ~schema nl rest with
+                match parse_case_block ~schema ~functions nl rest with
                 | Error m -> Error m
                 | Ok (stmt, more) -> (
-                    match parse_items_until ~schema ~stop more with
+                    match parse_items_until ~schema ~functions ~stop more with
                     | Error m -> Error m
                     | Ok (items, more') ->
                         Ok (Stmt stmt :: items, more')))
             | "if-eq" | "if-lt" | "if-le" -> (
                 match
-                  parse_if_block ~schema ~kw:(lower_ascii kw) nl rest
+                  parse_if_block ~schema ~functions ~kw:(lower_ascii kw) nl
+                    rest
                 with
                 | Error m -> Error m
                 | Ok (stmt, more) -> (
-                    match parse_items_until ~schema ~stop more with
+                    match parse_items_until ~schema ~functions ~stop more with
                     | Error m -> Error m
                     | Ok (items, more') ->
                         Ok (Stmt stmt :: items, more')))
@@ -405,7 +473,7 @@ let rec parse_items_until ~(schema : Ast.schema_decl option)
                 match parse_simple_stmt ~line:nl.line ~schema toks with
                 | Error m -> Error m
                 | Ok stmt -> (
-                    match parse_items_until ~schema ~stop rest with
+                    match parse_items_until ~schema ~functions ~stop rest with
                     | Error m -> Error m
                     | Ok (items, more) -> Ok (Stmt stmt :: items, more)))))
 
@@ -417,7 +485,8 @@ and items_to_stmt ~line (items : body_item list) : (Ast.stmt, string) result =
       else err ~line m
   | Ok s -> Ok s
 
-and parse_case_block ~(schema : Ast.schema_decl option) (open_nl : nline)
+and parse_case_block ~(schema : Ast.schema_decl option)
+    ~(functions : Ast.fun_decl list ref) (open_nl : nline)
     (rest : nline list) : (Ast.stmt * nline list, string) result =
   let toks = tokens open_nl.text in
   match toks with
@@ -441,7 +510,7 @@ and parse_case_block ~(schema : Ast.schema_decl option) (open_nl : nline)
                         | Error m -> Error m
                         | Ok pat_e -> (
                             match
-                              parse_items_until ~schema
+                              parse_items_until ~schema ~functions
                                 ~stop:(function
                                   | sk :: _ ->
                                       let sk = lower_ascii sk in
@@ -465,7 +534,7 @@ and parse_case_block ~(schema : Ast.schema_decl option) (open_nl : nline)
                       err ~line:nl.line "duplicate otherwise in case"
                     else
                       match
-                        parse_items_until ~schema
+                        parse_items_until ~schema ~functions
                           ~stop:(function
                             | sk :: _ -> lower_ascii sk = "end-case"
                             | [] -> false)
@@ -506,7 +575,8 @@ and first_kw (nl : nline) : string option =
   | k :: _ -> Some (lower_ascii k)
   | [] -> None
 
-and parse_if_block ~(schema : Ast.schema_decl option) ~kw (open_nl : nline)
+and parse_if_block ~(schema : Ast.schema_decl option)
+    ~(functions : Ast.fun_decl list ref) ~kw (open_nl : nline)
     (rest : nline list) : (Ast.stmt * nline list, string) result =
   let toks = tokens open_nl.text in
   match toks with
@@ -525,7 +595,7 @@ and parse_if_block ~(schema : Ast.schema_decl option) ~kw (open_nl : nline)
             | _ -> Ast.Eq (left, right)
           in
           (match
-             parse_items_until ~schema
+             parse_items_until ~schema ~functions
                ~stop:(function
                  | k :: _ ->
                      let k = lower_ascii k in
@@ -541,7 +611,7 @@ and parse_if_block ~(schema : Ast.schema_decl option) ~kw (open_nl : nline)
                   match after_then with
                   | nl :: more when first_kw nl = Some "else" -> (
                       match
-                        parse_items_until ~schema
+                        parse_items_until ~schema ~functions
                           ~stop:(function
                             | k :: _ -> lower_ascii k = "end-if"
                             | [] -> false)
@@ -652,14 +722,24 @@ let parse_headers (lines : nline list) :
                     ~params_seen:true ~purpose_seen ~redeemer_seen
                     ~schema_seen more
             | "function" -> (
-                (* function name p1 p2 = <expr> *)
+                (* Pure: function name p… = <expr>
+                   Block: function name p…   (body until end-function; not a header) *)
                 let rec split_eq acc = function
-                  | [] -> Error "function expects '=' before body expression"
+                  | [] -> Error "no-eq"
                   | "=" :: rhs -> Ok (List.rev acc, rhs)
                   | x :: xs -> split_eq (x :: acc) xs
                 in
                 match split_eq [] args with
-                | Error m -> err ~line:nl.line m
+                | Error _ ->
+                    (* No '=': block function starts in body stream, not header. *)
+                    Ok
+                      ( params,
+                        purpose,
+                        redeemer,
+                        schema,
+                        List.rev types,
+                        List.rev functions,
+                        nl :: more )
                 | Ok ([], _) -> err ~line:nl.line "function needs a name"
                 | Ok (name :: fparams, rhs) -> (
                     match parse_expr ~line:nl.line rhs with
@@ -669,7 +749,7 @@ let parse_headers (lines : nline list) :
                           {
                             Ast.fun_name = name;
                             fun_params = fparams;
-                            fun_body = body;
+                            fun_body = Ast.Pure body;
                           }
                         in
                         loop ~params ~purpose ~redeemer ~schema ~types
@@ -813,8 +893,10 @@ let of_string (src : string) : (Ast.program, string) result =
             | Error m -> Error m
             | Ok (params, purpose, redeemer, schema, types, functions, body_lines)
               -> (
+                let functions_ref = ref functions in
                 match
-                  parse_items_until ~schema ~stop:(fun _ -> false) body_lines
+                  parse_items_until ~schema ~functions:functions_ref
+                    ~stop:(fun _ -> false) body_lines
                 with
                 | Error m -> Error m
                 | Ok (items, leftover) -> (
@@ -837,7 +919,7 @@ let of_string (src : string) : (Ast.program, string) result =
                                 redeemer;
                                 schema;
                                 types;
-                                functions;
+                                functions = !functions_ref;
                               }))))
       | _ ->
           err ~line:first.line

@@ -70,14 +70,21 @@ let rec fold_expr ~(funs : fun_decl list) (env : env) (e : expr) :
       | None ->
           Error
             (Printf.sprintf "PasCard host_eval: unknown function %S" name)
-      | Some f ->
+      | Some f -> (
           if List.length args <> List.length f.fun_params then
             Error
               (Printf.sprintf
                  "PasCard host_eval: function %S arity mismatch" name)
           else
-            let subst = List.combine f.fun_params args in
-            fold_expr ~funs env (subst_expr subst f.fun_body))
+            match f.fun_body with
+            | Block _ ->
+                Error
+                  (Printf.sprintf
+                     "PasCard host_eval: block function %S not an expression"
+                     name)
+            | Pure body ->
+                let subst = List.combine f.fun_params args in
+                fold_expr ~funs env (subst_expr subst body)))
 
 let truthy (e : expr) : bool option =
   match e with
@@ -118,6 +125,38 @@ let rec eval_stmt ~(funs : fun_decl list) (env : env) (s : stmt) :
   | RequireValueLeq { need_lovelace; have_lovelace; message; _ } ->
       if need_lovelace <= have_lovelace then Ok Accept
       else Ok (Reject message)
+  | Call_stmt (name, args) -> (
+      match
+        List.find_opt
+          (fun (f : fun_decl) -> String.equal f.fun_name name)
+          funs
+      with
+      | None ->
+          Error
+            (Printf.sprintf "PasCard host_eval: unknown function %S" name)
+      | Some f -> (
+          if List.length args <> List.length f.fun_params then
+            Error
+              (Printf.sprintf
+                 "PasCard host_eval: function %S arity mismatch" name)
+          else
+            match f.fun_body with
+            | Pure _ ->
+                Error
+                  (Printf.sprintf
+                     "PasCard host_eval: pure function %S needs let-binding"
+                     name)
+            | Block body ->
+                let rec bind env' ps es =
+                  match (ps, es) with
+                  | [], [] -> eval_stmt ~funs env' body
+                  | p :: ps', e :: es' -> (
+                      match fold_expr ~funs env e with
+                      | Error m -> Error m
+                      | Ok e' -> bind ((p, e') :: env') ps' es')
+                  | _ -> Error "internal arity"
+                in
+                bind env f.fun_params args))
   | Seq (a, b) -> (
       match eval_stmt ~funs env a with
       | Error m -> Error m

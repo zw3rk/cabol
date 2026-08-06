@@ -40,6 +40,7 @@ module Ast : sig
         have_assets : (string * string * int) list;
         message : string;
       }
+    | Call_stmt of string * expr list
 
   type redeemer_tag =
     | Unit
@@ -58,10 +59,14 @@ module Ast : sig
     | Variant of { name : string; tags : string list }
     | Record of { name : string; fields : (string * string) list }
 
+  type fun_body =
+    | Pure of expr
+    | Block of stmt
+
   type fun_decl = {
     fun_name : string;
     fun_params : string list;
-    fun_body : expr;
+    fun_body : fun_body;
   }
 
   type program = {

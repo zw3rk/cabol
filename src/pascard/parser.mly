@@ -94,7 +94,7 @@ let known_type types typ =
 %token <int> INT
 %token <string> IDENT
 %token PROGRAM PARAMS PURPOSE REDEEMER SCHEMA TYPE ENUM VARIANT RECORD
-%token FUNCTION CALL ADD
+%token FUNCTION END_FUNCTION CALL ADD
 %token ACCEPT REJECT LET
 %token REQUIRE_EQ REQUIRE_LT REQUIRE_LE REQUIRE_TRUE REQUIRE_FALSE
 %token REQUIRE_SCHEMA_LOCK
@@ -193,7 +193,11 @@ header:
   | FUNCTION name = IDENT fparams = idents EQ body = expr
     {
       HFun
-        { fun_name = name; fun_params = fparams; fun_body = body }
+        {
+          fun_name = name;
+          fun_params = fparams;
+          fun_body = Pure body;
+        }
     }
   ;
 
@@ -262,6 +266,7 @@ call_args:
 stmt:
   | ACCEPT { Accept }
   | REJECT msg = reject_words { Reject msg }
+  | CALL f = IDENT args = call_args { Call_stmt (f, args) }
   | REQUIRE_TRUE { Require (Bool true, "require-true") }
   | REQUIRE_FALSE { Require (Bool false, "require-false") }
   | REQUIRE_EQ a = operand b = operand
@@ -357,6 +362,7 @@ simple_item:
 simple_stmt:
   | ACCEPT { Accept }
   | REJECT msg = reject_words { Reject msg }
+  | CALL f = IDENT args = call_args { Call_stmt (f, args) }
   | REQUIRE_TRUE { Require (Bool true, "require-true") }
   | REQUIRE_FALSE { Require (Bool false, "require-false") }
   | REQUIRE_EQ a = operand b = operand
