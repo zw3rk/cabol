@@ -1,5 +1,52 @@
 # CLAUDE.md - CABOL Implementation Project
 
+## Language-family controller vs GLM (hard law — do not regress)
+
+**Authority:** `lode/language-family/GOAL-LANGUAGES-AMBITIOUS.md` §4,
+`GOAL-PROGRAMME-FULL.md` ROLE SPLIT, `m3/scripts/fe-worker-pane.sh`.
+
+| Role | Cwd | Owns |
+|------|-----|------|
+| **Controller** (this agent in `…/cabol`) | main repo | Substrate (`src/kernel`, `src/backend`, harness), gates (Class A, S-036, BE-009 evidence), merges, `LANGUAGE-READINESS.md`, WORK ORDERs |
+| **GLM FE** | **isolated worktrees only** | All FE implementation |
+
+| Pane | Worktree | Branch | ACL (write only) |
+|------|----------|--------|------------------|
+| B PasCard | `/Users/angerman/Projects/zw3rk/cabol-pascard` | `family/pascard-dev` | `src/pascard` `test/pascard` `examples/pascard` |
+| A AdaBasic | `…/cabol-adabasic` | `family/adabasic-dev` | `src/adabasic` `test/adabasic` |
+| C Karda | `…/cabol-karda` | `family/karda-dev` | `src/karda` `test/karda` |
+| D CardaLog | `…/cabol-cardalog` | `family/cardalog-dev` | `src/cardalog` `test/cardalog` |
+
+### Always
+
+- **Dispatch** FE work as a bounded WORK ORDER to the matching worktree via
+  headless zcode/`zrun` (see `lode/language-family/m3/scripts/fe-worker-pane.sh`):
+  ```bash
+  ELECTRON_RUN_AS_NODE=1 /Applications/ZCode.app/Contents/MacOS/ZCode \
+    /Applications/ZCode.app/Contents/Resources/glm/zcode.cjs \
+    --cwd /Users/angerman/Projects/zw3rk/cabol-pascard \
+    --mode yolo --prompt "$(cat path/to/WORK-ORDER.md)"
+  ```
+  Setup: `bash lode/language-family/m3/scripts/setup-fe-worktrees.sh`.
+- **Supervise:** review GLM commits/tests/logs; merge into controller branch;
+  update `lode/language-family/LANGUAGE-READINESS.md`.
+- **Controller may implement substrate only** (kernel/backend/family harness
+  scripts that are not FE packages).
+
+### Never
+
+- **Never implement** `src/{pascard,adabasic,karda,cardalog}/`,
+  `test/{pascard,adabasic,karda,cardalog}/`, or `examples/{pascard,…}/`
+  **in the controller cwd** “because GLM is slow / zcode is hard.”
+- **Never** run four FE agents on one shared cwd.
+- **Never** treat controller DIY FE as goal progress that replaces GLM
+  worktrees (document as process failure if it happens; fix by
+  re-routing remaining FE to worktrees).
+
+**2026-08-06 regression:** ambitious-goal session implemented large PasCard
+surface slices in-controller. That violated this law. Do not repeat.
+Encode WORK ORDERs and offload; controller coordinates.
+
 ## Read first — current state of play
 
 The implementation has moved significantly past the "early stages"
@@ -271,3 +318,10 @@ Consult these before starting work on any feature or fix. Update them when the s
 5. Our parser should always produce high quality error messages that are easy to understand, and point to the exact location of the issue.
 6. Our compiler must always produce good code (uplc), and the sourcemap (uplc.map) alongside. Compilation errors must be easy to understand, and act upon.
 7. This project is not public yet, we can make breaking changes, if necessary. For breaking changes ask the user for review and confirmation. Then note them down.
+
+## Language-family multi-agent layout (goal)
+
+Target: tmux with Grok controller + four zcode/glm-5.2 FE panes (AdaBasic, PasCard product, Karda, CardaLog).  
+Durable gates/progression: `lode/language-family/m3/TMUX-CONTROLLER-LAYOUT.md`.  
+Until wire-kernel + PasCard smoke: do not run four equal implementers.
+
