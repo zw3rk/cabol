@@ -32,6 +32,20 @@ type map_decl = {
   entries : (string * int) list;
 }
 
+(** ABAS-3 (W15): a host [Tx.Outputs] stand-in — a named list of output lovelace
+    ints.
+
+    This is the same class of residual stand-in as [map_decl]: a host-prepared
+    integer list that the residual path walks at UPLC runtime
+    ([Residual_tx_outputs]). It is {e not} a real decoded on-chain
+    [TxInfo.outputs] list — it stands in for the host-prepared "each output's
+    lovelace amount" list that a real outputs walk would decode (output Value
+    map → lovelace). See the open-gaps note in [Residual_tx_outputs]. *)
+type tx_output_decl = {
+  txoname : string;
+  amounts : int list;
+}
+
 type expr =
   | Lit_int of int
   | Lit_bool of bool
@@ -172,6 +186,40 @@ type stmt =
       reject_message : string option;
       cont : stmt;
     }
+  (** ABAS-3 (W15): host [Tx.Outputs] stand-in declaration.
+
+      Declares a [Tx.Outputs] stand-in binding [name] → [decl] in the program
+      [tx_outputs] table. The stand-in is a host-prepared list of output
+      lovelace ints (what a real outputs walk would decode); the residual path
+      extracts that integer list and walks it at UPLC runtime
+      ([Residual_tx_outputs]). [_] is the continuation (typically ACCEPT). *)
+  | Tx_output_dim of {
+      name : string;
+      decl : tx_output_decl;
+      body : stmt;
+    }
+  (** ABAS-3 (W15): residual FOR EACH over a host [Tx.Outputs] stand-in's amount
+      list.
+
+      A [FOR EACH RESIDUAL o IN tx_outputs] that compiles to the residual
+      on-chain list walk over the stand-in's output lovelace ints — the same
+      walk as [Residual_sum] / [Residual_for] / [Residual_map_sum], over the
+      host-prepared amounts instead of a literal list, range, or map values.
+      The program accepts iff the summed output amounts ≥ [threshold] (decided
+      at UPLC runtime via [PLte], observed via [Eval_reference]). This reuses
+      the W6/W7 list walk, not a new residual. [amounts] length must be ≤
+      [Residual.max_n] (else [compile_program] surfaces [ABAS-RESIDUAL-BOUND]).
+
+      This is the closest residual stand-in to the dossier's real
+      [Tx.Outputs] FOR EACH: it documents the host-prepared outputs list →
+      residual list walk, and is honest that a real decoded on-chain
+      [TxInfo.outputs] walk (output Value map → lovelace) is still open. *)
+  | Residual_tx_outputs of {
+      txo_name : string;        (** Declared stand-in name (looked up in tx_outputs). *)
+      threshold : int;          (** Accept when summed output amounts ≥ threshold. *)
+      reject_message : string option;
+      cont : stmt;
+    }
 
 type program = {
   name : string;
@@ -190,6 +238,13 @@ type program = {
       the residual path extracts the value list and walks it at UPLC runtime
       ([Residual_map_sum]), and [MAP_LOOKUP(name, key)] resolves to a host int. *)
   maps : map_decl list;
+  (** ABAS-3 (W15): host [Tx.Outputs] stand-in declarations. A [Tx_output_dim] /
+      [DIM outs AS TX_OUTPUTS = [..]] adds a binding here. Stand-ins are
+      host-prepared integer lists (output lovelace amounts); the residual path
+      extracts the amount list and walks it at UPLC runtime
+      ([Residual_tx_outputs]). This is {e not} a real decoded on-chain
+      [TxInfo.outputs] list — see the open-gaps note. *)
+  tx_outputs : tx_output_decl list;
   (** ABAS-4 seed: script purpose (default Spending when [None] at compile). *)
   purpose : Cabol_kernel.Script_context.purpose option;
 }
@@ -239,6 +294,18 @@ let map_values (m : map_decl) : int list = List.map snd m.entries
 let map_lookup (m : map_decl) (key : string) : int option =
   List.assoc_opt (String.lowercase_ascii key)
     (List.map (fun (k, v) -> (String.lowercase_ascii k, v)) m.entries)
+
+(** ABAS-3 (W15): look up a declared [Tx.Outputs] stand-in by name. *)
+let lookup_tx_outputs (xs : tx_output_decl list) (name : string)
+  : tx_output_decl option =
+  List.find_opt
+    (fun (d : tx_output_decl) -> String.equal d.txoname name)
+    xs
+
+(** ABAS-3 (W15): the output lovelace amount list of a [Tx.Outputs] stand-in
+    (in declaration order). This is the residual list [Residual_tx_outputs]
+    walks at UPLC runtime. *)
+let tx_output_amounts (d : tx_output_decl) : int list = d.amounts
 
 (** ABAS-0 (W13): build an initial env from top-level [CONST name = n] bindings.
 
@@ -375,8 +442,8 @@ type fold_outcome =
     [Residual_map_sum] node can resolve its value list. (Map_dim itself just
     declares into [maps] — it carries the decl directly, so it needs no lookup.) *)
 let rec fold_stmt (functions : func_def list) (tt : Basic_types.type_table)
-    (maps : map_decl list) (env : env) (s : stmt) :
-    (fold_outcome, string) result =
+    (maps : map_decl list) (tx_outputs : tx_output_decl list) (env : env)
+    (s : stmt) : (fold_outcome, string) result =
   match s with
   | Accept -> Ok Fold_accept
   | Reject msg -> Ok (Fold_reject msg)
@@ -393,14 +460,15 @@ let rec fold_stmt (functions : func_def list) (tt : Basic_types.type_table)
               with
               | Error m -> Error m
               | Ok () ->
-                  fold_stmt functions tt maps ((name, init') :: env) body)))
+                  fold_stmt functions tt maps tx_outputs ((name, init') :: env)
+                    body)))
   | Require { cond; message; cont } -> (
       match fold_expr functions env cond with
       | Error m -> Error m
-      | Ok (Lit_bool true) -> fold_stmt functions tt maps env cont
+      | Ok (Lit_bool true) -> fold_stmt functions tt maps tx_outputs env cont
       | Ok (Lit_bool false) -> Ok (Fold_reject (require_fail_message message))
       | Ok (Lit_int n) ->
-          if n <> 0 then fold_stmt functions tt maps env cont
+          if n <> 0 then fold_stmt functions tt maps tx_outputs env cont
           else Ok (Fold_reject (require_fail_message message))
       | Ok
           ( Lit_enum _ | Var _ | Gt _ | Ge _ | Eq _ | Lt _ | Le _ | Neq _
@@ -414,14 +482,14 @@ let rec fold_stmt (functions : func_def list) (tt : Basic_types.type_table)
           | None ->
               Error
                 "AdaBasic Basic_ir: IF condition did not fold to literal"
-          | Some true -> fold_stmt functions tt maps env then_s
-          | Some false -> fold_stmt functions tt maps env else_s))
+          | Some true -> fold_stmt functions tt maps tx_outputs env then_s
+          | Some false -> fold_stmt functions tt maps tx_outputs env else_s))
   | Evaluate { scrutinee; cases; otherwise } -> (
       match fold_expr functions env scrutinee with
       | Error m -> Error m
       | Ok target -> (
           let rec pick = function
-            | [] -> fold_stmt functions tt maps env otherwise
+            | [] -> fold_stmt functions tt maps tx_outputs env otherwise
             | (pat, body) :: rest -> (
                 (* Pattern arms must be literals — no residual matching. *)
                 match fold_expr functions env pat with
@@ -432,7 +500,7 @@ let rec fold_stmt (functions : func_def list) (tt : Basic_types.type_table)
                         Error
                           "AdaBasic Basic_ir: EVALUATE WHEN arm is not a \
                            literal"
-                    | Some true -> fold_stmt functions tt maps env body
+                    | Some true -> fold_stmt functions tt maps tx_outputs env body
                     | Some false -> pick rest))
           in
           pick cases))
@@ -449,13 +517,14 @@ let rec fold_stmt (functions : func_def list) (tt : Basic_types.type_table)
               (Printf.sprintf
                  "ABAS-BOUND: FOR exceeds UP TO %d (range length %d)" up_to
                  count)
-          else if count = 0 then fold_stmt functions tt maps env cont
+          else if count = 0 then fold_stmt functions tt maps tx_outputs env cont
           else
             let rec loop i =
-              if i > hi then fold_stmt functions tt maps env cont
+              if i > hi then fold_stmt functions tt maps tx_outputs env cont
               else
                 match
-                  fold_stmt functions tt maps ((var, Lit_int i) :: env) body
+                  fold_stmt functions tt maps tx_outputs
+                    ((var, Lit_int i) :: env) body
                 with
                 | Error m -> Error m
                 | Ok Fold_accept -> loop (i + 1)
@@ -478,7 +547,7 @@ let rec fold_stmt (functions : func_def list) (tt : Basic_types.type_table)
       (match sum_items 0 items with
       | Error m -> Error m
       | Ok sum ->
-          if sum >= threshold then fold_stmt functions tt maps env cont
+          if sum >= threshold then fold_stmt functions tt maps tx_outputs env cont
           else
             let msg =
               Residual.default_reject_message
@@ -496,7 +565,7 @@ let rec fold_stmt (functions : func_def list) (tt : Basic_types.type_table)
        matching the residual list-walk's empty-list branch. *)
     let range = Residual.range from_i to_i in
     let sum = List.fold_left ( + ) 0 range in
-    if sum >= threshold then fold_stmt functions tt maps env cont
+    if sum >= threshold then fold_stmt functions tt maps tx_outputs env cont
     else
       let msg =
         Residual.default_reject_message
@@ -509,7 +578,7 @@ let rec fold_stmt (functions : func_def list) (tt : Basic_types.type_table)
          visible to any inner [Residual_map_sum] that names it. No init literal
          to type-check — the map is a host STRING→INT container. The binding
          name lives on [decl.mname]. *)
-      fold_stmt functions tt (decl :: maps) env body
+      fold_stmt functions tt (decl :: maps) tx_outputs env body
   | Residual_map_sum { map_name; threshold; reject_message = _; cont } -> (
       (* Honest host outcome for the fold/explain path: the residual map walk
          would accept when the summed map values ≥ threshold and reject
@@ -524,11 +593,43 @@ let rec fold_stmt (functions : func_def list) (tt : Basic_types.type_table)
       | Some m ->
           let values = map_values m in
           let sum = List.fold_left ( + ) 0 values in
-          if sum >= threshold then fold_stmt functions tt maps env cont
+          if sum >= threshold then fold_stmt functions tt maps tx_outputs env cont
           else
             let msg =
               Residual.default_reject_message
               ^ Printf.sprintf " (map sum %d < threshold %d)" sum threshold
+            in
+            Ok (Fold_reject msg))
+  | Tx_output_dim { name = _; decl; body } ->
+      (* Fold the body with the [Tx.Outputs] stand-in declared in the program
+         [tx_outputs] table. A [Tx_output_dim] carries its own [decl], so the
+         declaration is added here and visible to any inner
+         [Residual_tx_outputs] that names it. No init literal to type-check —
+         the stand-in is a host-prepared integer list. The binding name lives
+         on [decl.txoname]. *)
+      fold_stmt functions tt maps (decl :: tx_outputs) env body
+  | Residual_tx_outputs { txo_name; threshold; reject_message = _; cont } -> (
+      (* Honest host outcome for the fold/explain path: the residual outputs
+         walk would accept when the summed output amounts ≥ threshold and
+         reject otherwise. The stand-in is looked up by name in [tx_outputs];
+         its integer amount list is exactly the residual list [compile_program]
+         routes to the on-chain walk. A missing stand-in is a malformed
+         program. *)
+      match lookup_tx_outputs tx_outputs txo_name with
+      | None ->
+          Error
+            (Printf.sprintf
+               "AdaBasic Basic_ir: residual Tx.Outputs stand-in %S not declared"
+               txo_name)
+      | Some d ->
+          let amounts = tx_output_amounts d in
+          let sum = List.fold_left ( + ) 0 amounts in
+          if sum >= threshold then fold_stmt functions tt maps tx_outputs env cont
+          else
+            let msg =
+              Residual.default_reject_message
+              ^ Printf.sprintf
+                  " (outputs sum %d < threshold %d)" sum threshold
             in
             Ok (Fold_reject msg))
 
@@ -589,8 +690,9 @@ let explain (p : program) : (string list, string) result =
   (* Walk returns [fold_outcome] so FOR can short-circuit on body Reject
      while still emitting nested body explain lines. [maps] threads the
      declared maps so a [Residual_map_sum] can resolve its value list. *)
-  let rec walk (maps : map_decl list) (tt : Basic_types.type_table)
-      (env : env) (s : stmt) : (fold_outcome, string) result =
+  let rec walk (maps : map_decl list) (tx_outputs : tx_output_decl list)
+      (tt : Basic_types.type_table) (env : env) (s : stmt) :
+      (fold_outcome, string) result =
     match s with
     | Accept ->
         lines := !lines @ [ "ACCEPT" ];
@@ -627,7 +729,7 @@ let explain (p : program) : (string list, string) result =
                     ~init_kind:ik
                 with
                 | Error m -> Error m
-                | Ok () -> walk maps tt ((name, init') :: env) body)))
+                | Ok () -> walk maps tx_outputs tt ((name, init') :: env) body)))
     | Require { cond; message; cont } -> (
         match fold_expr funcs env cond with
         | Error m -> Error m
@@ -638,7 +740,7 @@ let explain (p : program) : (string list, string) result =
                   "AdaBasic explain: Require condition did not fold to literal"
             | Some true ->
                 lines := !lines @ [ "REQUIRE ok" ];
-                walk maps tt env cont
+                walk maps tx_outputs tt env cont
             | Some false ->
                 let m = require_fail_message message in
                 lines := !lines @ [ "REQUIRE failed → " ^ m ];
@@ -652,10 +754,10 @@ let explain (p : program) : (string list, string) result =
                 Error "AdaBasic explain: IF condition did not fold to literal"
             | Some true ->
                 lines := !lines @ [ "IF true" ];
-                walk maps tt env then_s
+                walk maps tx_outputs tt env then_s
             | Some false ->
                 lines := !lines @ [ "IF false" ];
-                walk maps tt env else_s))
+                walk maps tx_outputs tt env else_s))
     | Evaluate { scrutinee; cases; otherwise } -> (
         match fold_expr funcs env scrutinee with
         | Error m -> Error m
@@ -663,7 +765,7 @@ let explain (p : program) : (string list, string) result =
             let rec pick = function
               | [] ->
                   lines := !lines @ [ "EVALUATE → WHEN OTHER" ];
-                  walk maps tt env otherwise
+                  walk maps tx_outputs tt env otherwise
               | (pat, body) :: rest -> (
                   match fold_expr funcs env pat with
                   | Error m -> Error m
@@ -675,7 +777,7 @@ let explain (p : program) : (string list, string) result =
                              literal"
                       | Some true ->
                           lines := !lines @ [ "EVALUATE → WHEN matched" ];
-                          walk maps tt env body
+                          walk maps tx_outputs tt env body
                       | Some false -> pick rest))
             in
             pick cases))
@@ -701,12 +803,12 @@ let explain (p : program) : (string list, string) result =
               let rec loop i =
                 if i > hi then (
                   lines := !lines @ [ "FOR done" ];
-                  walk maps tt env cont)
+                  walk maps tx_outputs tt env cont)
                 else (
                   lines := !lines @ [ Printf.sprintf "FOR step %s=%d" var i ];
                   (* Walk body (not silent fold) so nested FOR / REQUIRE
                      explain lines are visible. *)
-                  match walk maps tt ((var, Lit_int i) :: env) body with
+                  match walk maps tx_outputs tt ((var, Lit_int i) :: env) body with
                   | Error m -> Error m
                   | Ok Fold_accept -> loop (i + 1)
                   | Ok (Fold_reject msg) ->
@@ -715,7 +817,7 @@ let explain (p : program) : (string list, string) result =
               in
               if count = 0 then (
                 lines := !lines @ [ "FOR empty" ];
-                walk maps tt env cont)
+                walk maps tx_outputs tt env cont)
               else loop lo)
         | Ok _, Ok _ ->
             Error "AdaBasic explain: FOR bounds must fold to Int")
@@ -733,7 +835,7 @@ let explain (p : program) : (string list, string) result =
         let sum = List.fold_left ( + ) 0 items in
         if sum >= threshold then begin
           lines := !lines @ [ "RESIDUAL SUM accept" ];
-          walk maps tt env cont
+          walk maps tx_outputs tt env cont
         end
         else begin
           let msg =
@@ -758,7 +860,7 @@ let explain (p : program) : (string list, string) result =
       let sum = List.fold_left ( + ) 0 range in
       if sum >= threshold then begin
         lines := !lines @ [ "RESIDUAL FOR accept" ];
-        walk maps tt env cont
+        walk maps tx_outputs tt env cont
       end
       else begin
         let msg =
@@ -779,7 +881,7 @@ let explain (p : program) : (string list, string) result =
       in
       lines :=
         !lines @ [ Printf.sprintf "DIM %s AS MAP {%s}" name entries_s ];
-      walk (decl :: maps) tt env body
+      walk (decl :: maps) tx_outputs tt env body
     | Residual_map_sum { map_name; threshold; reject_message = _; cont } -> (
         (* Explain the residual map walk: list the map's values, the
            host-computed sum, the threshold, and the outcome. This is the
@@ -804,7 +906,7 @@ let explain (p : program) : (string list, string) result =
             let sum = List.fold_left ( + ) 0 values in
             if sum >= threshold then begin
               lines := !lines @ [ "RESIDUAL MAP accept" ];
-              walk maps tt env cont
+              walk maps tx_outputs tt env cont
             end
             else begin
               let msg =
@@ -814,14 +916,62 @@ let explain (p : program) : (string list, string) result =
               lines := !lines @ [ "RESIDUAL MAP reject → " ^ msg ];
               Ok (Fold_reject msg)
             end)
+    | Tx_output_dim { name; decl; body } ->
+        (* Explain a [Tx.Outputs] stand-in declaration: list the amounts, then
+           walk the body with the stand-in declared. Surfaces the host-prepared
+           output lovelace list a residual outputs walk sums. *)
+        let amounts_s =
+          decl.amounts |> List.map string_of_int |> String.concat ", "
+        in
+        lines :=
+          !lines
+          @ [ Printf.sprintf "DIM %s AS TX_OUTPUTS [%s]" name amounts_s ];
+        walk maps (decl :: tx_outputs) tt env body
+    | Residual_tx_outputs { txo_name; threshold; reject_message = _; cont } -> (
+        (* Explain the residual outputs walk: list the amounts, the
+           host-computed sum, the threshold, and the outcome. This is the
+           host-fold view of what the on-chain list walk decides over the
+           stand-in's amounts, surfaced for teaching. A missing stand-in is a
+           malformed program. *)
+        match lookup_tx_outputs tx_outputs txo_name with
+        | None ->
+            Error
+              (Printf.sprintf
+                 "AdaBasic explain: residual Tx.Outputs stand-in %S not declared"
+                 txo_name)
+        | Some d ->
+            let amounts = tx_output_amounts d in
+            let amounts_s =
+              amounts |> List.map string_of_int |> String.concat ", "
+            in
+            lines :=
+              !lines
+              @ [
+                  Printf.sprintf "RESIDUAL TX_OUTPUTS %s [%s] >= %d" txo_name
+                    amounts_s threshold;
+                ];
+            let sum = List.fold_left ( + ) 0 amounts in
+            if sum >= threshold then begin
+              lines := !lines @ [ "RESIDUAL TX_OUTPUTS accept" ];
+              walk maps tx_outputs tt env cont
+            end
+            else begin
+              let msg =
+                Residual.default_reject_message
+                ^ Printf.sprintf
+                    " (outputs sum %d < threshold %d)" sum threshold
+              in
+              lines := !lines @ [ "RESIDUAL TX_OUTPUTS reject → " ^ msg ];
+              Ok (Fold_reject msg)
+            end)
   in
-  match walk p.maps p.type_table (const_env p.consts) p.body with
+  match walk p.maps p.tx_outputs p.type_table (const_env p.consts) p.body with
   | Error m -> Error m
   | Ok _ -> Ok !lines
 
 (** Host-only reject message after fold (stable for failed Require). *)
 let fold_reject_message (p : program) : (string option, string) result =
-  match fold_stmt p.functions p.type_table p.maps (const_env p.consts) p.body with
+  match fold_stmt p.functions p.type_table p.maps p.tx_outputs (const_env p.consts) p.body with
   | Error m -> Error m
   | Ok Fold_accept -> Ok None
   | Ok (Fold_reject msg) -> Ok (Some msg)
@@ -830,7 +980,7 @@ let to_cps (p : program) : (Cabol_cps.Cps_ast.program, string) result =
   if String.trim p.name = "" then Error "AdaBasic Basic_ir: empty program name"
   else
     let sp = span_for p.name in
-    match fold_stmt p.functions p.type_table p.maps (const_env p.consts) p.body with
+    match fold_stmt p.functions p.type_table p.maps p.tx_outputs (const_env p.consts) p.body with
     | Error m -> Error m
     | Ok Fold_accept ->
         let body = Cps_builder.halt sp (Cps_builder.unit sp) in
@@ -853,14 +1003,20 @@ let to_cps (p : program) : (Cabol_cps.Cps_ast.program, string) result =
     alone. A non-top-level [Residual_sum] falls through to [to_cps], whose host
     fold reduces it to a plain Accept/Reject program. *)
 let compile_program ?config (p : program) : Compile.compile_outcome =
-  (* Peel a top-level [Map_dim] wrapper: a [DIM m AS MAP …] is a pure host
-     declaration (no runtime effect), so the residual route looks through it to
-     reach an inner [Residual_map_sum]. This lets a surface [DIM m AS MAP …]
-     followed by [REQUIRE MAP_SUM m >= N] route to the on-chain values walk
-     even though the [Map_dim] syntactically wraps the residual node. Returns
-     the inner body, or the original body when it is not a Map_dim. *)
+  (* Peel a top-level host-declaration wrapper ([Map_dim] / [Tx_output_dim]):
+     a [DIM m AS MAP …] / [DIM outs AS TX_OUTPUTS …] is a pure host declaration
+     (no runtime effect), so the residual route looks through it to reach an
+     inner [Residual_map_sum] / [Residual_tx_outputs]. This lets a surface
+     [DIM m AS MAP …] followed by [REQUIRE MAP_SUM m >= N] (or a [DIM outs AS
+     TX_OUTPUTS …] followed by [REQUIRE TX_OUTPUT_SUM outs >= N]) route to the
+     on-chain values walk even though the host declaration syntactically wraps
+     the residual node. Returns the inner body, or the original body when it is
+     neither wrapper. *)
   let peel_map_dim (s : stmt) : stmt =
-    match s with Map_dim { body; _ } -> body | _ -> s
+    match s with
+    | Map_dim { body; _ } -> body
+    | Tx_output_dim { body; _ } -> body
+    | _ -> s
   in
   (* Residual route: a top-level Residual_sum (or a Residual_map_sum under a
      top-level Map_dim) compiles to the on-chain list walk
@@ -952,6 +1108,50 @@ let compile_program ?config (p : program) : Compile.compile_outcome =
                     }
               | Ok c ->
                   Some (Residual.compile_outcome ?reject_message ~threshold c)))
+    | Residual_tx_outputs { txo_name; threshold; reject_message; cont = _ } ->
+        (* Residual Tx.Outputs route: the declared stand-in's output lovelace
+           amount list becomes the residual list, walked at UPLC runtime by the
+           same on-chain list walk. The stand-in is looked up by name in
+           [p.tx_outputs] (a [Tx_output_dim] declares it). Amount-list length
+           beyond the residual bound surfaces as a single ABAS-RESIDUAL-BOUND
+           diagnostic with no artifacts — the same shape as the other residual
+           routes. A missing stand-in is a malformed program (surface parse
+           rejects it; this is a defensive lower-layer guard) and surfaces a
+           distinct [ABAS-RESIDUAL-TX_OUTPUTS] code. *)
+        let name = p.name in
+        (match lookup_tx_outputs p.tx_outputs txo_name with
+         | None ->
+             Some
+               {
+                 Compile.artifacts = None;
+                 diagnostics =
+                   [
+                     Diagnostic.error
+                       ~code:"ABAS-RESIDUAL-TX_OUTPUTS"
+                       ~message:
+                         (Printf.sprintf
+                            "AdaBasic residual Tx.Outputs stand-in %S not \
+                             declared"
+                            txo_name)
+                       ~origin:Diagnostic.Lowering ~language_id:"adabasic" ();
+                   ];
+               }
+         | Some d ->
+             let amounts = tx_output_amounts d in
+             (match Residual.make ~name amounts with
+              | Error mmsg ->
+                  Some
+                    {
+                      Compile.artifacts = None;
+                      diagnostics =
+                        [
+                          Diagnostic.error ~code:"ABAS-RESIDUAL-BOUND"
+                            ~message:mmsg ~origin:Diagnostic.Lowering
+                            ~language_id:"adabasic" ();
+                        ];
+                    }
+              | Ok c ->
+                  Some (Residual.compile_outcome ?reject_message ~threshold c)))
     | _ -> None
   in
   (* [None] from try_residual means "not a residual program" → fall through. *)
@@ -1020,6 +1220,7 @@ let require_positive ~(name : string) ~(x : int) : program =
     functions = [];
     consts = [];
     maps = [];
+    tx_outputs = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       Dim
@@ -1048,6 +1249,7 @@ let typed_dim_status_ok ~(name : string) ~(amount : int) : program =
     functions = [];
     consts = [];
     maps = [];
+    tx_outputs = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       Dim
@@ -1086,6 +1288,7 @@ let if_then_gate ~(name : string) ~(x : int) : program =
     functions = [];
     consts = [];
     maps = [];
+    tx_outputs = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       Dim
@@ -1127,6 +1330,7 @@ let c01_evaluate_status_gate
     functions = [];
     consts = [];
     maps = [];
+    tx_outputs = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       Dim
@@ -1175,6 +1379,7 @@ let coerce_fail_int_into_bool ~(name : string) : program =
     functions = [];
     consts = [];
     maps = [];
+    tx_outputs = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       Dim
@@ -1208,6 +1413,7 @@ let for_each_require_lt
     functions = [];
     consts = [];
     maps = [];
+    tx_outputs = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       For_each
@@ -1255,6 +1461,7 @@ let for_each_nested_require
     functions = [];
     consts = [];
     maps = [];
+    tx_outputs = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       For_each
@@ -1307,6 +1514,7 @@ let for_each_nested_outer_var_require
     functions = [];
     consts = [];
     maps = [];
+    tx_outputs = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       For_each
@@ -1352,6 +1560,7 @@ let function_add2_gate ~(name : string) ~(a : int) ~(b : int) ~(expect : int) :
       ];
     consts = [];
     maps = [];
+    tx_outputs = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       Dim
@@ -1390,6 +1599,7 @@ let residual_sum_program ~(name : string) ~(items : int list) ~(threshold : int)
     functions = [];
     consts = [];
     maps = [];
+    tx_outputs = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body = Residual_sum { items; threshold; reject_message; cont = Accept };
   }
@@ -1417,6 +1627,7 @@ let residual_for_program ~(name : string) ~(var : string) ~from_i ~to_i
     functions = [];
     consts = [];
     maps = [];
+    tx_outputs = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       Residual_for
@@ -1445,9 +1656,40 @@ let residual_map_sum_program ~(name : string) ~(map_name : string)
     functions = [];
     consts = [];
     maps = [ map ];
+    tx_outputs = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       Residual_map_sum { map_name; threshold; reject_message; cont = Accept };
+  }
+
+(** ABAS-3 (W15): residual FOR EACH over a host [Tx.Outputs] stand-in's amount
+    list.
+
+    A top-level [Residual_tx_outputs] node over a declared stand-in
+    [txo_name]. The stand-in's output lovelace amount list is walked at UPLC
+    runtime by the same on-chain list walk as [Residual_sum] /
+    [Residual_for] / [Residual_map_sum] — observed via [Eval_reference], not a
+    host-folded boolean. The stand-in is carried in the program [tx_outputs]
+    table.
+
+    [txo_name] must resolve to the [~tx_outputs] [tx_output_decl]. The
+    amount-list length must be ≤ [Residual.max_n] (else [compile_program] emits
+    an [ABAS-RESIDUAL-BOUND] diagnostic with no artifacts). [~reject_message]
+    (optional) threads a custom message into the residual error term. *)
+let residual_tx_outputs_program ~(name : string) ~(txo_name : string)
+    ~(txo : tx_output_decl) ~(threshold : int)
+    ?(reject_message : string option) () : program =
+  {
+    name;
+    params = [ "ctx" ];
+    type_table = Basic_types.empty_table;
+    functions = [];
+    consts = [];
+    maps = [];
+    tx_outputs = [ txo ];
+    purpose = Some Cabol_kernel.Script_context.Spending;
+    body =
+      Residual_tx_outputs { txo_name; threshold; reject_message; cont = Accept };
   }
 
 (** ABAS-4: always-accept program stamped with a script purpose.
@@ -1464,6 +1706,7 @@ let purpose_accept ~(name : string)
     functions = [];
     consts = [];
     maps = [];
+    tx_outputs = [];
     purpose = Some purpose;
     body = Accept;
   }

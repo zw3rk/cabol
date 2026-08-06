@@ -1117,6 +1117,373 @@ let test_w14_map_negatives _ =
              (e.line >= 1)))
     cases
 
+(* ========================================================================== *)
+(* W15 / ABAS-3 — Tx.Outputs stand-in: host outputs list → residual walk       *)
+(* ========================================================================== *)
+
+(** W15 fixture: a host [Tx.Outputs] stand-in with two outputs (1, 5 ada) summed
+    residually. The amounts are the host-prepared "each output's lovelace" list
+    that a real on-chain outputs walk would decode; here it stands in for that
+    decode and is walked at UPLC runtime. *)
+let w15_tx_outputs_src =
+  String.concat "\n"
+    [
+      "PROGRAM TxOuts";
+      "DIM outs AS TX_OUTPUTS = [ 1, 5 ]";
+      "REQUIRE TX_OUTPUT_SUM outs >= 6";
+      "ACCEPT";
+      "";
+    ]
+
+(** W15: parse a TX_OUTPUTS DIM + REQUIRE TX_OUTPUT_SUM into the right IR nodes.
+
+    The DIM must build a [Tx_output_dim] whose decl carries the amounts; the
+    REQUIRE TX_OUTPUT_SUM must build a [Residual_tx_outputs] node naming the
+    stand-in. The stand-in must land in the program [tx_outputs] table. *)
+let test_w15_tx_outputs_parse _ =
+  (match Surface.parse_program w15_tx_outputs_src with
+   | Error e ->
+       assert_failure
+         (Printf.sprintf "w15 tx_outputs parse: line %d: %s" e.line e.message)
+   | Ok p ->
+       (* The stand-in must be in the program tx_outputs table. *)
+       (match p.Basic_ir.tx_outputs with
+        | [ { Basic_ir.txoname = "outs"; _ } ] -> ()
+        | xs ->
+            assert_failure
+              (Printf.sprintf "w15 tx_outputs: expected one stand-in 'outs'; got %s"
+                 (String.concat ", "
+                    (List.map
+                       (fun (d : Basic_ir.tx_output_decl) -> d.txoname)
+                       xs))));
+       (* The body is a Tx_output_dim wrapping a Residual_tx_outputs. *)
+       (match p.Basic_ir.body with
+        | Tx_output_dim
+            { name = "outs";
+              decl = { Basic_ir.txoname = "outs"; _ };
+              body = Residual_tx_outputs { txo_name = "outs"; threshold = 6; _ };
+            } -> ()
+        | _ ->
+            assert_failure
+              "w15 tx_outputs: expected Tx_output_dim { outs } wrapping \
+               Residual_tx_outputs { outs, 6 }"))
+
+(** W15: residual Tx.Outputs accept — amounts [1; 5] sum 6 ≥ 6 ⇒ Eval_reference
+    unit.
+
+    The stand-in's amount list is walked at UPLC runtime by the on-chain list
+    walk (headList/tailList/unIData + PAdd + PLte), observed via
+    [Eval_reference] — not a host-folded boolean. This is genuine residual
+    evidence the on-chain program walks the prepared outputs list. *)
+let test_w15_tx_outputs_residual_accept_eval _ =
+  (match Surface.parse_program w15_tx_outputs_src with
+   | Error e ->
+       assert_failure
+         (Printf.sprintf "w15 tx_outputs accept parse: line %d: %s" e.line
+            e.message)
+   | Ok p ->
+       let out = Basic_ir.compile_program p in
+       (match out.artifacts with
+        | None ->
+            let diags =
+              String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+            in
+            assert_failure ("w15 tx_outputs accept compile: " ^ diags)
+        | Some arts ->
+            assert_bool "w15 tx_outputs accept uplc non-empty"
+              (String.length arts.uplc_text > 0);
+            (* Residual evidence: real list builtins in the emitted UPLC. *)
+            List.iter
+              (fun b ->
+                assert_bool
+                  (Printf.sprintf "w15 tx_outputs accept uplc mentions %s" b)
+                  (contains ~affix:b arts.uplc_text))
+              [ "headList"; "mkCons"; "iData"; "unIData"; "addInteger";
+                "lessThanEqualsInteger" ]);
+       assert_bool "w15 tx_outputs accept no Error"
+         (not (Diagnostic.has_error out.diagnostics));
+       let ev = Basic_ir.evaluate_program p in
+       assert_bool
+         (Printf.sprintf "w15 tx_outputs accept unit; got %s"
+            (Eval_reference.string_of_outcome ev))
+         (Eval_reference.is_unit_success ev);
+       (* Surface entry point — the same public API a CLI would invoke. *)
+       let ev_surf = Surface.parse_and_eval w15_tx_outputs_src in
+       assert_bool
+         (Printf.sprintf "w15 tx_outputs accept (parse_and_eval) unit; got %s"
+            (Eval_reference.string_of_outcome ev_surf))
+         (Eval_reference.is_unit_success ev_surf))
+
+(** W15: residual Tx.Outputs reject — same stand-in, threshold 100 ⇒ Failure.
+
+    Proves the walk really sums the amounts at UPLC runtime (a threshold of 100
+    cannot be met by amounts summing 6), so the reject path is genuine residual. *)
+let test_w15_tx_outputs_residual_reject_eval _ =
+  let src =
+    String.concat "\n"
+      [
+        "PROGRAM TxOutsBad";
+        "DIM outs AS TX_OUTPUTS = [ 1, 5 ]";
+        "REQUIRE TX_OUTPUT_SUM outs >= 100";
+        "ACCEPT";
+        "";
+      ]
+  in
+  let ev = Surface.parse_and_eval src in
+  assert_bool
+    (Printf.sprintf "w15 tx_outputs reject Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+(** W15: residual Tx.Outputs bound exceed — > max_n (8) amounts ⇒
+    ABAS-RESIDUAL-BOUND.
+
+    A stand-in with 9 outputs exceeds the residual unroll bound, so
+    [compile_program] surfaces a single ABAS-RESIDUAL-BOUND diagnostic with no
+    artifacts. *)
+let test_w15_tx_outputs_residual_bound_exceed _ =
+  let src =
+    String.concat "\n"
+      [
+        "PROGRAM TxOutsBound";
+        "DIM outs AS TX_OUTPUTS = [ 1, 1, 1, 1, 1, 1, 1, 1, 1 ]";
+        "REQUIRE TX_OUTPUT_SUM outs >= 9";
+        "ACCEPT";
+        "";
+      ]
+  in
+  (match Surface.parse_program src with
+   | Error e ->
+       assert_failure
+         (Printf.sprintf "w15 tx_outputs bound parse: line %d: %s" e.line
+            e.message)
+   | Ok p ->
+       let out = Basic_ir.compile_program p in
+       assert_bool "w15 tx_outputs bound: expected no artifacts"
+         (Option.is_none out.artifacts);
+       let diag_str =
+         String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+       in
+       assert_bool
+         (Printf.sprintf
+            "w15 tx_outputs bound: expected ABAS-RESIDUAL-BOUND; diags=[%s]"
+            diag_str)
+         (List.exists
+            (fun (d : Diagnostic.t) -> d.Diagnostic.code = "ABAS-RESIDUAL-BOUND")
+            out.diagnostics))
+
+(** W15: FOR EACH RESIDUAL o IN outs >= N — the FOR EACH alias of REQUIRE
+    TX_OUTPUT_SUM.
+
+    Parses to a [Residual_tx_outputs] node, emits UPLC carrying the list
+    builtins, reaches Eval_reference unit on amounts [1;5] sum 6 ≥ 6, and is
+    byte-identical to the canonical REQUIRE TX_OUTPUT_SUM form (the alias is
+    purely syntactic). *)
+let test_w15_tx_outputs_for_each_residual_alias _ =
+  let for_each_src =
+    String.concat "\n"
+      [
+        "PROGRAM ForEachTxOuts";
+        "DIM outs AS TX_OUTPUTS = [ 1, 5 ]";
+        "FOR EACH RESIDUAL o IN outs >= 6";
+        "ACCEPT";
+        "";
+      ]
+  in
+  (match Surface.parse_program for_each_src with
+   | Error e ->
+       assert_failure
+         (Printf.sprintf "w15 for-each parse: line %d: %s" e.line e.message)
+   | Ok p ->
+       (match p.Basic_ir.body with
+        | Tx_output_dim
+            { body = Residual_tx_outputs { txo_name = "outs"; threshold = 6; _ };
+              _ } -> ()
+        | _ ->
+            assert_failure
+              "w15 for-each: expected Tx_output_dim wrapping \
+               Residual_tx_outputs { outs, 6 }");
+       let out = Basic_ir.compile_program p in
+       (match out.artifacts with
+        | None ->
+            let diags =
+              String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+            in
+            assert_failure ("w15 for-each compile: " ^ diags)
+        | Some arts ->
+            assert_bool "w15 for-each uplc mentions headList"
+              (contains ~affix:"headList" arts.uplc_text);
+            assert_bool "w15 for-each uplc mentions addInteger"
+              (contains ~affix:"addInteger" arts.uplc_text));
+       let ev = Basic_ir.evaluate_program p in
+       assert_bool
+         (Printf.sprintf "w15 for-each accept unit; got %s"
+            (Eval_reference.string_of_outcome ev))
+         (Eval_reference.is_unit_success ev);
+       (* Same UPLC text as the canonical REQUIRE TX_OUTPUT_SUM form — the alias
+          is purely syntactic, so the emitted UPLC must be byte-identical. *)
+       (match Surface.parse_program w15_tx_outputs_src with
+        | Error e ->
+            assert_failure
+              (Printf.sprintf "w15 canonical parse: line %d: %s" e.line e.message)
+        | Ok pc ->
+            let oc = Basic_ir.compile_program pc in
+            (match (oc.artifacts, out.artifacts) with
+             | Some ac, Some a ->
+                 assert_equal ~printer:(fun s -> s) ac.uplc_text a.uplc_text
+             | _ -> assert_failure "w15: expected artifacts on both forms")))
+
+(** W15: FOR EACH RESIDUAL over a MAP container still routes to
+    Residual_map_sum (regression guard for the kind-resolving parser).
+
+    The FOR EACH RESIDUAL v IN <name> form resolves the container kind at build
+    time: a declared MAP → Residual_map_sum, a declared TX_OUTPUTS →
+    Residual_tx_outputs. This guards that the map kind is still reached after
+    the W15 kind-resolving change. *)
+let test_w15_for_each_map_kind_regression _ =
+  let src =
+    String.concat "\n"
+      [
+        "PROGRAM ForEachMapKind";
+        "DIM m AS MAP OF STRING TO INT = { \"a\" = 1, \"b\" = 5 }";
+        "FOR EACH RESIDUAL v IN m >= 6";
+        "ACCEPT";
+        "";
+      ]
+  in
+  (match Surface.parse_program src with
+   | Error e ->
+       assert_failure
+         (Printf.sprintf "w15 map-kind parse: line %d: %s" e.line e.message)
+   | Ok p ->
+       (match p.Basic_ir.body with
+        | Map_dim
+            { body = Residual_map_sum { map_name = "m"; threshold = 6; _ }; _ }
+          -> ()
+        | _ ->
+            assert_failure
+              "w15 map-kind: expected Map_dim wrapping Residual_map_sum { m, 6 }"))
+
+(** W15: FOR EACH RESIDUAL v IN <undeclared> is a located parse error.
+
+    A container name that is neither a declared TX_OUTPUTS nor a declared MAP is
+    rejected with a non-empty located message. *)
+let test_w15_for_each_undeclared_container _ =
+  let src =
+    String.concat "\n"
+      [
+        "PROGRAM ForEachUndecl";
+        "FOR EACH RESIDUAL v IN nope >= 6";
+        "ACCEPT";
+        "";
+      ]
+  in
+  (match Surface.parse_program src with
+   | Ok _ ->
+       assert_failure
+         (Printf.sprintf "w15 undeclared container: expected Error: %S" src)
+   | Error e ->
+       assert_bool "w15 undeclared container empty msg"
+         (String.trim e.message <> "");
+       assert_bool "w15 undeclared container line ≥ 1" (e.line >= 1))
+
+(** W15: TX_OUTPUTS pretty round-trip — the DIM … AS TX_OUTPUTS … form
+    round-trips through the parser, and REQUIRE TX_OUTPUT_SUM renders
+    canonically. *)
+let test_w15_tx_outputs_pretty _ =
+  (match Surface.parse_program w15_tx_outputs_src with
+   | Error e ->
+       assert_failure
+         (Printf.sprintf "w15 pretty parse: line %d: %s" e.line e.message)
+   | Ok p ->
+       let pretty = Surface.pretty p in
+       assert_bool "w15 pretty mentions TX_OUTPUTS"
+         (contains ~affix:"TX_OUTPUTS" pretty);
+       assert_bool "w15 pretty mentions TX_OUTPUT_SUM"
+         (contains ~affix:"TX_OUTPUT_SUM" pretty);
+       (* Round-trip: the pretty output re-parses to the same shape. *)
+       (match Surface.parse_program pretty with
+        | Error e ->
+            assert_failure
+              (Printf.sprintf "w15 pretty round-trip: line %d: %s" e.line
+                 e.message)
+        | Ok p2 -> (
+            (* Round-tripped stand-in carries the same amounts and threshold. *)
+            (match p2.Basic_ir.tx_outputs with
+             | [ { Basic_ir.txoname = "outs"; amounts = [ 1; 5 ] } ] -> ()
+             | _ ->
+                 assert_failure
+                   "w15 pretty round-trip: expected tx_outputs [outs = [1;5]]");
+            (match p2.Basic_ir.body with
+             | Tx_output_dim
+                 { body = Residual_tx_outputs { txo_name = "outs"; threshold = 6; _ };
+                   _ } -> ()
+             | _ ->
+                 assert_failure
+                   "w15 pretty round-trip: expected Residual_tx_outputs { outs, 6 }"))))
+
+(** W15: explain reports the residual Tx.Outputs walk (host amounts → outcome). *)
+let test_w15_tx_outputs_explain _ =
+  (match Surface.parse_program w15_tx_outputs_src with
+   | Error e ->
+       assert_failure
+         (Printf.sprintf "w15 explain parse: line %d: %s" e.line e.message)
+   | Ok p ->
+       (match Basic_ir.explain p with
+        | Error m -> assert_failure ("w15 explain error: " ^ m)
+        | Ok lines ->
+            let joined = String.concat "\n" lines in
+            assert_bool "w15 explain mentions TX_OUTPUTS outs"
+              (contains ~affix:"TX_OUTPUTS outs" joined);
+            assert_bool "w15 explain mentions RESIDUAL TX_OUTPUTS"
+              (contains ~affix:"RESIDUAL TX_OUTPUTS" joined);
+            assert_bool "w15 explain mentions RESIDUAL TX_OUTPUTS accept"
+              (contains ~affix:"RESIDUAL TX_OUTPUTS accept" joined)))
+
+(** W15: malformed TX_OUTPUTS surface forms each fail with a non-empty located
+    message. *)
+let test_w15_tx_outputs_negatives _ =
+  let cases =
+    [
+      (* TX_OUTPUT_SUM: non-int threshold *)
+      ( "PROGRAM P\nDIM outs AS TX_OUTPUTS = [ 1 ]\nREQUIRE TX_OUTPUT_SUM outs >= lots\nACCEPT\n",
+        "non-int threshold" );
+      (* TX_OUTPUT_SUM: wrong op *)
+      ( "PROGRAM P\nDIM outs AS TX_OUTPUTS = [ 1 ]\nREQUIRE TX_OUTPUT_SUM outs > 1\nACCEPT\n",
+        "wrong op" );
+      (* TX_OUTPUT_SUM: missing threshold *)
+      ( "PROGRAM P\nDIM outs AS TX_OUTPUTS = [ 1 ]\nREQUIRE TX_OUTPUT_SUM outs >=\nACCEPT\n",
+        "missing threshold" );
+      (* TX_OUTPUTS DIM: non-int amount *)
+      ( "PROGRAM P\nDIM outs AS TX_OUTPUTS = [ 1, x ]\nACCEPT\n",
+        "non-int amount" );
+      (* TX_OUTPUTS DIM: missing = and amounts *)
+      ( "PROGRAM P\nDIM outs AS TX_OUTPUTS\nACCEPT\n",
+        "missing amounts" );
+      (* TX_OUTPUTS DIM: malformed (no brackets) *)
+      ( "PROGRAM P\nDIM outs AS TX_OUTPUTS = 1, 5\nACCEPT\n",
+        "no brackets" );
+      (* FOR EACH RESIDUAL o IN outs: missing IN *)
+      ( "PROGRAM P\nDIM outs AS TX_OUTPUTS = [ 1 ]\nFOR EACH RESIDUAL o outs >= 1\nACCEPT\n",
+        "missing IN" );
+    ]
+  in
+  List.iteri
+    (fun i (src, label) ->
+      (match Surface.parse_program src with
+       | Ok _ ->
+           assert_failure
+             (Printf.sprintf "w15 tx_outputs negative %d (%s): expected Error: %S"
+                i label src)
+       | Error e ->
+           assert_bool
+             (Printf.sprintf "w15 tx_outputs case %d (%s) empty msg" i label)
+             (String.trim e.message <> "");
+           assert_bool
+             (Printf.sprintf "w15 tx_outputs case %d (%s) line ≥ 1" i label)
+             (e.line >= 1)))
+    cases
+
 (** ABAS-0: parse error corpus — each fails with non-empty located message. *)
 let test_surface_error_corpus _ =
   let cases =
@@ -3759,6 +4126,27 @@ let suite =
          >:: test_w14_map_explain;
          "W14: MAP malformed → located error"
          >:: test_w14_map_negatives;
+         (* ABAS-3 (W15): Tx.Outputs stand-in (host outputs list → residual walk) *)
+         "W15: TX_OUTPUTS DIM + REQUIRE TX_OUTPUT_SUM parse"
+         >:: test_w15_tx_outputs_parse;
+         "W15: residual Tx.Outputs accept → Eval_reference unit"
+         >:: test_w15_tx_outputs_residual_accept_eval;
+         "W15: residual Tx.Outputs reject → Eval_reference Failure"
+         >:: test_w15_tx_outputs_residual_reject_eval;
+         "W15: residual Tx.Outputs bound exceed → ABAS-RESIDUAL-BOUND"
+         >:: test_w15_tx_outputs_residual_bound_exceed;
+         "W15: FOR EACH RESIDUAL o IN outs alias (byte-identical UPLC)"
+         >:: test_w15_tx_outputs_for_each_residual_alias;
+         "W15: FOR EACH RESIDUAL over MAP still routes Residual_map_sum"
+         >:: test_w15_for_each_map_kind_regression;
+         "W15: FOR EACH RESIDUAL v IN undeclared → located error"
+         >:: test_w15_for_each_undeclared_container;
+         "W15: TX_OUTPUTS pretty round-trip"
+         >:: test_w15_tx_outputs_pretty;
+         "W15: explain reports RESIDUAL TX_OUTPUTS accept"
+         >:: test_w15_tx_outputs_explain;
+         "W15: malformed TX_OUTPUTS → located error"
+         >:: test_w15_tx_outputs_negatives;
        ]
 
 let () = run_test_tt_main suite

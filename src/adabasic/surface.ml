@@ -959,6 +959,164 @@ let parse_residual_map_for line : ((stmt -> stmt), string) result =
                 "expected: FOR EACH RESIDUAL v IN map >= N (need IN and >=)"))
   | [] -> Error "FOR EACH RESIDUAL v IN map >= N: missing threshold"
 
+(* ========================================================================== *)
+(* W15 / ABAS-3 — Tx.Outputs stand-in: host outputs list → residual walk        *)
+(* ========================================================================== *)
+
+(** Is [line] a [Tx.Outputs] stand-in DIM opener
+    ([DIM name AS TX_OUTPUTS …])?
+
+    Distinguished from [DIM name AS MAP …] and a plain scalar [DIM name AS
+    INT|BOOL|<Enum>] so the [build] loop routes the declaration to
+    [Tx_output_dim] (host-prepared output lovelace list). *)
+let is_tx_output_dim (line : string) : bool =
+  let ul = String.uppercase_ascii line in
+  String.starts_with ~prefix:"DIM " ul
+  &&
+  let toks = tokens line in
+  (match toks with
+   | "DIM" :: _ :: "AS" :: ty :: _ ->
+       String.uppercase_ascii ty = "TX_OUTPUTS"
+   | _ -> false)
+
+(** Parse [DIM name AS TX_OUTPUTS = [int, int, …]] into a [Tx_output_dim]
+    body-wrapping builder plus a [tx_output_decl].
+
+    Returns [(decl, wrap)] where [decl] is the host [Tx.Outputs] stand-in (a
+    named list of output lovelace ints) and [wrap] builds a [Tx_output_dim]
+    node wrapping the continuation. The amount list is a bracketed int list
+    (reuses [parse_int_list_literal]); each int stands in for one output's
+    lovelace amount. Returns a string error (caller adds the line number). *)
+let parse_tx_output_dim line
+    : ((Basic_ir.tx_output_decl * (stmt -> stmt)), string) result =
+  match String.index_opt line '=' with
+  | None ->
+      Error "expected: DIM name AS TX_OUTPUTS = [int, int, …]"
+  | Some i -> (
+      let rhs = String.sub line (i + 1) (String.length line - i - 1) in
+      match parse_int_list_literal ~what:"TX_OUTPUTS" rhs with
+      | Error m -> Error m
+      | Ok amounts -> (
+          match tokens line with
+          | "DIM" :: tname :: "AS" :: _ ->
+              let decl = { Basic_ir.txoname = tname; amounts } in
+              Ok
+                ( decl,
+                  (fun body -> Tx_output_dim { name = tname; decl; body }) )
+          | _ ->
+              Error "expected: DIM name AS TX_OUTPUTS = [int, int, …]"))
+
+(** Is [line] a residual [Tx.Outputs] REQUIRE
+    ([REQUIRE TX_OUTPUT_SUM outs >= N])?
+
+    Distinguished from [REQUIRE MAP_SUM …], [REQUIRE SUM [..] …] and plain
+    [REQUIRE name >= N] so the [build] loop routes a outputs residual to
+    [Residual_tx_outputs] — the on-chain list walk over the declared stand-in's
+    amounts. *)
+let is_residual_tx_output_sum_require (line : string) : bool =
+  let ul = String.uppercase_ascii line in
+  String.starts_with ~prefix:"REQUIRE TX_OUTPUT_SUM " ul
+
+(** Parse [REQUIRE TX_OUTPUT_SUM outs >= N] into a [Residual_tx_outputs]
+    body-wrapping builder.
+
+    Builds a [Basic_ir.Residual_tx_outputs] node whose [txo_name] is [outs] and
+    [threshold] is N (accept when summed output amounts ≥ N). The stand-in must
+    be declared by an earlier [DIM outs AS TX_OUTPUTS = [..]]; it is looked up
+    at fold / compile time, so this parser does not validate it exists (a
+    missing stand-in surfaces as [ABAS-RESIDUAL-TX_OUTPUTS] at compile). Only
+    the [>=] operator is accepted: it maps onto the residual [PLte(threshold,
+    acc)] accept check (same contract as [REQUIRE MAP_SUM]). *)
+let parse_residual_tx_output_sum line : ((stmt -> stmt), string) result =
+  match tokens line with
+  | "REQUIRE" :: "TX_OUTPUT_SUM" :: tname :: ">=" :: thr :: [] -> (
+      match parse_int thr with
+      | Error _ ->
+          Error
+            (Printf.sprintf
+               "REQUIRE TX_OUTPUT_SUM outs >= N: threshold %S is not an int" thr)
+      | Ok threshold ->
+          Ok
+            (fun cont ->
+              Residual_tx_outputs
+                { txo_name = tname; threshold; reject_message = None; cont }))
+  | _ -> Error "expected: REQUIRE TX_OUTPUT_SUM outs >= N"
+
+(** Resolve a [FOR EACH RESIDUAL v IN <container> >= N] to the right residual
+    node by container kind.
+
+    A [FOR EACH RESIDUAL v IN name >= N] form names a container declared by an
+    earlier [DIM … AS TX_OUTPUTS …] or [DIM … AS MAP …]. Both route to the same
+    on-chain list walk (the residual sums the container's integer list); this
+    decides only which table holds the container. A [name] that is neither a
+    declared [Tx.Outputs] stand-in nor a declared map is a located error.
+
+    Returns [Ok wrap] where [wrap] builds the [Residual_tx_outputs] or
+    [Residual_map_sum] node wrapping the continuation. The threshold is parsed
+    here; a non-int threshold is a located error. *)
+let parse_residual_for_each_in ~(maps : Basic_ir.map_decl list)
+    ~(tx_outputs : Basic_ir.tx_output_decl list) (line : string)
+    : ((stmt -> stmt), string) result =
+  let toks = tokens line in
+  let rec drop_ge = function
+    | [] -> []
+    | t :: rest when String.equal t ">=" -> rest
+    | _ :: rest -> drop_ge rest
+  in
+  match drop_ge toks with
+  | thr_tok :: _ -> (
+      match parse_int thr_tok with
+      | Error _ ->
+          Error
+            (Printf.sprintf
+               "FOR EACH RESIDUAL v IN container >= N: threshold %S is not an \
+                int"
+               thr_tok)
+      | Ok threshold -> (
+          let rec take_before_ge acc = function
+            | [] -> List.rev acc
+            | t :: _ when String.equal t ">=" -> List.rev acc
+            | t :: rest -> take_before_ge (t :: acc) rest
+          in
+          match take_before_ge [] toks with
+          | [ "FOR"; "EACH"; "RESIDUAL"; _v; "IN"; cname ] -> (
+              (* Resolve the container kind: a Tx.Outputs stand-in wins over a
+                 map of the same name (defensive; names should not clash). *)
+              match Basic_ir.lookup_tx_outputs tx_outputs cname with
+              | Some _ ->
+                  Ok
+                    (fun cont ->
+                      Residual_tx_outputs
+                        {
+                          txo_name = cname;
+                          threshold;
+                          reject_message = None;
+                          cont;
+                        })
+              | None -> (
+                  match Basic_ir.lookup_map maps cname with
+                  | Some _ ->
+                      Ok
+                        (fun cont ->
+                          Residual_map_sum
+                            {
+                              map_name = cname;
+                              threshold;
+                              reject_message = None;
+                              cont;
+                            })
+                  | None ->
+                      Error
+                        (Printf.sprintf
+                           "FOR EACH RESIDUAL v IN %S: %S is not a declared \
+                            TX_OUTPUTS or MAP container"
+                           cname cname)))
+          | _ ->
+              Error
+                "expected: FOR EACH RESIDUAL v IN container >= N (need IN and \
+                 >=)"))
+  | [] -> Error "FOR EACH RESIDUAL v IN container >= N: missing threshold"
+
 (** Split lines for a FOR body up to the matching balanced [NEXT].
 
     Each nested [FOR]/[FOR EACH] opener raises the depth; each [NEXT] lowers
@@ -1077,7 +1235,8 @@ let parse_program (src : string) : (program, parse_error) result =
       if name = "" then err ln "PROGRAM needs a name"
       else
         (* [build] threads type_table, functions, consts, maps, purpose. *)
-        let rec build ~tt ~functions ~consts ~maps ~purpose ~final = function
+        let rec build ~tt ~functions ~consts ~maps ~tx_outputs ~purpose ~final
+            = function
           | [] -> (
               match final with
               | Some body ->
@@ -1090,6 +1249,7 @@ let parse_program (src : string) : (program, parse_error) result =
                       functions = List.rev functions;
                       consts = List.rev consts;
                       maps = List.rev maps;
+                      tx_outputs = List.rev tx_outputs;
                       purpose;
                     }
               | None -> err ln "empty program body")
@@ -1106,7 +1266,8 @@ let parse_program (src : string) : (program, parse_error) result =
                          "unknown PURPOSE %S (expected SPENDING|MINTING|…)"
                          pstr)
                 | Some purp ->
-                    build ~tt ~functions ~consts ~maps ~purpose:(Some purp) ~final xs)
+                    build ~tt ~functions ~consts ~maps
+                      ~tx_outputs ~purpose:(Some purp) ~final xs)
               else if String.starts_with ~prefix:"FUNCTION " ul then (
                 match parse_function_def line with
                 | Error m -> err line_no m
@@ -1114,24 +1275,24 @@ let parse_program (src : string) : (program, parse_error) result =
                     if List.length fdef.params < 2 then
                       err line_no "FUNCTION needs at least two parameters"
                     else
-                      build ~tt ~functions:(fdef :: functions) ~consts ~maps ~purpose
-                        ~final xs)
+                      build ~tt ~functions:(fdef :: functions) ~consts ~maps
+                        ~tx_outputs ~purpose ~final xs)
               else if ul = "ACCEPT" then
-                build ~tt ~functions ~consts ~maps ~purpose ~final:(Some Accept) xs
+                build ~tt ~functions ~consts ~maps ~tx_outputs ~purpose ~final:(Some Accept) xs
               else if String.starts_with ~prefix:"REJECT" ul then
                 let msg =
                   if String.length line <= 6 then "reject"
                   else String.sub line 7 (String.length line - 7) |> trim
                 in
                 let msg = if msg = "" then "reject" else msg in
-                build ~tt ~functions ~consts ~maps ~purpose ~final:(Some (Reject msg))
+                build ~tt ~functions ~consts ~maps ~tx_outputs ~purpose ~final:(Some (Reject msg))
                   xs
               else if String.starts_with ~prefix:"CONST " ul then (
                 match parse_const line with
                 | Error m -> err line_no m
                 | Ok c ->
-                    build ~tt ~functions ~consts:(c :: consts) ~maps ~purpose ~final
-                      xs)
+                    build ~tt ~functions ~consts:(c :: consts) ~maps
+                      ~tx_outputs ~purpose ~final xs)
               else if String.starts_with ~prefix:"TYPE " ul then (
                 match parse_type_enum line with
                 | Error m -> err line_no m
@@ -1139,7 +1300,24 @@ let parse_program (src : string) : (program, parse_error) result =
                     match declare tt with
                     | Error m -> err line_no m
                     | Ok tt' ->
-                        build ~tt:tt' ~functions ~consts ~maps ~purpose ~final xs))
+                        build ~tt:tt' ~functions ~consts ~maps ~tx_outputs
+                          ~purpose ~final xs))
+              else if is_tx_output_dim line then (
+                (* DIM name AS TX_OUTPUTS = [..] → host [Tx.Outputs] stand-in
+                   declaration. Routes to [Basic_ir.Tx_output_dim] (a
+                   host-prepared output lovelace list); a later
+                   [REQUIRE TX_OUTPUT_SUM] / [FOR EACH RESIDUAL o IN outs]
+                   walks its amounts at UPLC runtime. Must precede the MAP DIM
+                   and generic DIM branches. *)
+                match parse_tx_output_dim line with
+                | Error m -> err line_no m
+                | Ok (decl, wrap) -> (
+                    match
+                      build ~tt ~functions ~consts ~maps
+                        ~tx_outputs:(decl :: tx_outputs) ~purpose ~final xs
+                    with
+                    | Error e -> Error e
+                    | Ok p -> Ok { p with body = wrap p.body }))
               else if is_map_dim line then (
                 (* DIM name AS MAP OF STRING TO INT = { … } → host map
                    declaration. Routes to [Basic_ir.Map_dim] (host STRING→INT
@@ -1149,21 +1327,23 @@ let parse_program (src : string) : (program, parse_error) result =
                 match parse_map_dim line with
                 | Error m -> err line_no m
                 | Ok (decl, wrap) -> (
-                    match build ~tt ~functions ~consts ~maps:(decl :: maps)
-                      ~purpose ~final xs with
+                    match
+                      build ~tt ~functions ~consts ~maps:(decl :: maps)
+                        ~tx_outputs ~purpose ~final xs
+                    with
                     | Error e -> Error e
                     | Ok p -> Ok { p with body = wrap p.body }))
               else if String.starts_with ~prefix:"DIM " ul then (
                 match parse_dim line with
                 | Ok wrap -> (
-                    match build ~tt ~functions ~consts ~maps ~purpose ~final xs with
+                    match build ~tt ~functions ~consts ~maps ~tx_outputs ~purpose ~final xs with
                     | Error e -> Error e
                     | Ok p -> Ok { p with body = wrap p.body })
                 | Error _ -> (
                     match parse_dim_enum ~line_no line tt with
                     | Error e -> Error e
                     | Ok wrap -> (
-                        match build ~tt ~functions ~consts ~maps ~purpose ~final xs with
+                        match build ~tt ~functions ~consts ~maps ~tx_outputs ~purpose ~final xs with
                         | Error e -> Error e
                         | Ok p -> Ok { p with body = wrap p.body })))
               else if is_map_lookup_require line then (
@@ -1175,7 +1355,19 @@ let parse_program (src : string) : (program, parse_error) result =
                 match parse_map_lookup_require ~maps line with
                 | Error m -> err line_no m
                 | Ok wrap -> (
-                    match build ~tt ~functions ~consts ~maps ~purpose ~final xs with
+                    match build ~tt ~functions ~consts ~maps ~tx_outputs ~purpose ~final xs with
+                    | Error e -> Error e
+                    | Ok p -> Ok { p with body = wrap p.body }))
+              else if is_residual_tx_output_sum_require line then (
+                (* REQUIRE TX_OUTPUT_SUM outs >= N → residual outputs walk.
+                   Must precede the generic REQUIRE / REQUIRE SUM / REQUIRE
+                   MAP_SUM branches. Routes to [Basic_ir.Residual_tx_outputs],
+                   which [compile_program] compiles via the on-chain list walk
+                   over the declared stand-in's amounts (not host-fold). *)
+                match parse_residual_tx_output_sum line with
+                | Error m -> err line_no m
+                | Ok wrap -> (
+                    match build ~tt ~functions ~consts ~maps ~tx_outputs ~purpose ~final xs with
                     | Error e -> Error e
                     | Ok p -> Ok { p with body = wrap p.body }))
               else if is_residual_map_sum_require line then (
@@ -1187,19 +1379,23 @@ let parse_program (src : string) : (program, parse_error) result =
                 match parse_residual_map_sum line with
                 | Error m -> err line_no m
                 | Ok wrap -> (
-                    match build ~tt ~functions ~consts ~maps ~purpose ~final xs with
+                    match build ~tt ~functions ~consts ~maps ~tx_outputs ~purpose ~final xs with
                     | Error e -> Error e
                     | Ok p -> Ok { p with body = wrap p.body }))
               else if is_residual_map_for_opener line then (
-                (* FOR EACH RESIDUAL v IN map >= N → residual map values walk
-                   (the FOR EACH alias of REQUIRE MAP_SUM). Must precede the
-                   FOR RESIDUAL / FOR EACH branches. Routes to
-                   [Basic_ir.Residual_map_sum], which [compile_program] compiles
-                   via the on-chain list walk over the declared map's values. *)
-                match parse_residual_map_for line with
+                (* FOR EACH RESIDUAL v IN container >= N → residual values walk
+                   (the FOR EACH alias of REQUIRE MAP_SUM / REQUIRE
+                   TX_OUTPUT_SUM). Must precede the FOR RESIDUAL / FOR EACH
+                   branches. The container kind (map vs Tx.Outputs stand-in) is
+                   resolved at build time against the declared maps and
+                   tx_outputs; both route to the same on-chain list walk over
+                   the container's integer list. *)
+                match
+                  parse_residual_for_each_in ~maps ~tx_outputs line
+                with
                 | Error m -> err line_no m
                 | Ok wrap -> (
-                    match build ~tt ~functions ~consts ~maps ~purpose ~final xs with
+                    match build ~tt ~functions ~consts ~maps ~tx_outputs ~purpose ~final xs with
                     | Error e -> Error e
                     | Ok p -> Ok { p with body = wrap p.body }))
               else if is_residual_sum_require line then (
@@ -1211,14 +1407,14 @@ let parse_program (src : string) : (program, parse_error) result =
                 match parse_residual_sum line with
                 | Error m -> err line_no m
                 | Ok wrap -> (
-                    match build ~tt ~functions ~consts ~maps ~purpose ~final xs with
+                    match build ~tt ~functions ~consts ~maps ~tx_outputs ~purpose ~final xs with
                     | Error e -> Error e
                     | Ok p -> Ok { p with body = wrap p.body }))
               else if String.starts_with ~prefix:"REQUIRE " ul then (
                 match parse_require line with
                 | Error m -> err line_no m
                 | Ok wrap -> (
-                    match build ~tt ~functions ~consts ~maps ~purpose ~final xs with
+                    match build ~tt ~functions ~consts ~maps ~tx_outputs ~purpose ~final xs with
                     | Error e -> Error e
                     | Ok p -> Ok { p with body = wrap p.body }))
               else if is_residual_for_opener line then (
@@ -1231,7 +1427,7 @@ let parse_program (src : string) : (program, parse_error) result =
                 match parse_residual_for line with
                 | Error m -> err line_no m
                 | Ok wrap -> (
-                    match build ~tt ~functions ~consts ~maps ~purpose ~final xs with
+                    match build ~tt ~functions ~consts ~maps ~tx_outputs ~purpose ~final xs with
                     | Error e -> Error e
                     | Ok p -> Ok { p with body = wrap p.body }))
               else if
@@ -1262,6 +1458,7 @@ let parse_program (src : string) : (program, parse_error) result =
                                      functions = List.rev functions;
                                      consts = List.rev consts;
                                      maps = List.rev maps;
+                                     tx_outputs = List.rev tx_outputs;
                                      purpose;
                                      body =
                                        For_each
@@ -1276,7 +1473,7 @@ let parse_program (src : string) : (program, parse_error) result =
                                    }
                              | _ -> (
                                  match
-                                   build ~tt ~functions ~consts ~maps ~purpose ~final after
+                                   build ~tt ~functions ~consts ~maps ~tx_outputs ~purpose ~final after
                                  with
                                  | Error e -> Error e
                                  | Ok p ->
@@ -1297,7 +1494,7 @@ let parse_program (src : string) : (program, parse_error) result =
               else if String.starts_with ~prefix:"IF " ul then (
                 match parse_if_line line with
                 | Ok stmt ->
-                    build ~tt ~functions ~consts ~maps ~purpose ~final:(Some stmt) xs
+                    build ~tt ~functions ~consts ~maps ~tx_outputs ~purpose ~final:(Some stmt) xs
                 | Error "MULTILINE_IF" -> (
                     match parse_if_head line with
                     | Error m -> err line_no m
@@ -1307,7 +1504,7 @@ let parse_program (src : string) : (program, parse_error) result =
                         with
                         | Error e -> Error e
                         | Ok (stmt, rest) ->
-                            build ~tt ~functions ~consts ~maps ~purpose ~final:(Some stmt)
+                            build ~tt ~functions ~consts ~maps ~tx_outputs ~purpose ~final:(Some stmt)
                               rest)
                     | Ok (_, _) ->
                         err line_no
@@ -1321,7 +1518,7 @@ let parse_program (src : string) : (program, parse_error) result =
                     (match parse_evaluate ~scrutinee ~line_no xs with
                      | Error e -> Error e
                      | Ok (stmt, rest) ->
-                         build ~tt ~functions ~consts ~maps ~purpose ~final:(Some stmt)
+                         build ~tt ~functions ~consts ~maps ~tx_outputs ~purpose ~final:(Some stmt)
                            rest)
                 | _ ->
                     err line_no
@@ -1330,7 +1527,8 @@ let parse_program (src : string) : (program, parse_error) result =
               else err line_no ("unknown statement: " ^ line))
         in
         build ~tt:Basic_types.empty_table ~functions:[] ~consts:[] ~maps:[]
-          ~purpose:(Some Cabol_kernel.Script_context.Spending) ~final:None rest
+          ~tx_outputs:[] ~purpose:(Some Cabol_kernel.Script_context.Spending)
+          ~final:None rest
   | (ln, _) :: _ -> err ln "program must start with PROGRAM name"
   | [] -> err 1 "empty source"
 
@@ -1451,6 +1649,21 @@ let rec pp_stmt = function
          is something else (teaching programs use ACCEPT). *)
       Printf.sprintf "REQUIRE MAP_SUM %s >= %d\n%s" map_name threshold
         (pp_stmt cont)
+  | Tx_output_dim { name; decl; body } ->
+      (* Pretty-print in the surface DIM … AS TX_OUTPUTS = [..] form so the
+         declaration round-trips through the parser. Amounts are comma-separated
+         ints (each output's lovelace). *)
+      let amounts_s =
+        decl.amounts |> List.map string_of_int |> String.concat ", "
+      in
+      Printf.sprintf "DIM %s AS TX_OUTPUTS = [ %s ]\n%s" name amounts_s
+        (pp_stmt body)
+  | Residual_tx_outputs { txo_name; threshold; reject_message = _; cont } ->
+      (* Pretty-print in the surface REQUIRE TX_OUTPUT_SUM … >= N form so the
+         residual outputs entry round-trips through the parser. [_] is ACCEPT
+         unless the cont is something else (teaching programs use ACCEPT). *)
+      Printf.sprintf "REQUIRE TX_OUTPUT_SUM %s >= %d\n%s" txo_name threshold
+        (pp_stmt cont)
 
 (** Render declared enums as [TYPE … IS ENUM …] lines (one per enum).
 
@@ -1556,6 +1769,7 @@ let c01_from_sc_fixture (fx : Cabol_kernel.Sc_fixture.t) : program =
     functions = [];
     consts = [];
     maps = [];
+    tx_outputs = [];
     purpose = Some Cabol_kernel.Script_context.Spending;
     body =
       Dim

@@ -7,16 +7,17 @@ this file is the ACL-scoped mirror (`test/adabasic/`) that sits next to the
 OUnit corpus backing every bullet, so an FE worktree always has the evidence
 map at hand.
 
-**Freeze candidate (W14):** the residual path (list-walk sum, bounded FOR,
+**Freeze candidate (W15):** the residual path (list-walk sum, bounded FOR,
 SC-Data lovelace, **the C01 product residual**, **FOR EACH RESIDUAL** surface
-alias, and the **MAP surface** residual values walk) plus the **W13
-tooling/surface close** (`explain` + `format` CLI; `CONST`; widened comparisons
+alias, the **MAP surface** residual values walk, and the **W15
+Tx.Outputs stand-in** residual outputs walk) plus the **W13 tooling/surface
+close** (`explain` + `format` CLI; `CONST`; widened comparisons
 `<`/`<=`/`<>`) is freeze-candidate for the teaching prototype once the
-controller harvests `make test-adabasic` green at HEAD (128 OUnit cases).
+controller harvests `make test-adabasic` green at HEAD (138 OUnit cases).
 Still **not** product freeze (no LSP/blueprint cost suite; the teaching invoke
 path only). Tag line for coordinator:
 
-`FREEZE-CANDIDATE: adabasic residual path W6–W14 (test-adabasic = 128; C01 product residual + pluc cost + FOR EACH RESIDUAL alias + MAP DIM/MAP_SUM/MAP_LOOKUP + explain/format CLI + CONST + widened comparisons; Tx.Outputs FOR EACH, full BASIC, ledger costs open).`
+`FREEZE-CANDIDATE: adabasic residual path W6–W15 (test-adabasic = 138; C01 product residual + pluc cost + FOR EACH RESIDUAL alias + MAP DIM/MAP_SUM/MAP_LOOKUP + Tx.Outputs stand-in TX_OUTPUTS DIM/TX_OUTPUT_SUM/FOR EACH RESIDUAL o IN outs + explain/format CLI + CONST + widened comparisons; real Tx.Outputs FOR EACH, full BASIC, ledger costs open).`
 
 **Version freeze string (ABAS-4/5):** the `adabasic version` CLI reports the
 frontend language version stamped into every `Backend_input`:
@@ -30,7 +31,7 @@ package version + language id of the emitted artifacts. It is a freeze
 **string**, not a freeze verdict: the version is still pre-1.0 (teaching
 prototype), consistent with the open gaps below.
 
-**Re-run everything here:** `make test-adabasic` (128 OUnit cases at HEAD).
+**Re-run everything here:** `make test-adabasic` (138 OUnit cases at HEAD).
 
 ---
 
@@ -254,9 +255,58 @@ Named tests (10 new OUnit cases, 118 → 128):
 | ABAS-0 | keyword surface + formatter + located errors | **met** (teaching dialect; MAP + CONST + six ops + CLI format) |
 | ABAS-1 | type/explain path | **met** for teaching (explain covers MAP residual; enums/DIM coerce) |
 | ABAS-2 | vesting C01 UPLC + **maps** + BE-009 | **met** for teaching MAP surface + residual values walk; C01 vesting already on residual path. Not a Plutus `Map` builtin product surface. |
-| ABAS-3 | choices, functions, **bounded loops** | **partial → advanced**: residual FOR / FOR EACH / MAP values walk all bounded by `max_n`; **still no** real `Tx.Outputs` FOR EACH |
+| ABAS-3 | choices, functions, **bounded loops** | **partial → advanced**: residual FOR / FOR EACH / MAP values walk / Tx.Outputs stand-in walk all bounded by `max_n`; **still no** real decoded `Tx.Outputs` FOR EACH |
 | ABAS-4 | purpose / tooling CLI | **met** for teaching CLI (`eval`/`compile`/`check`/`parse`/`explain`/`format`/`cost`/`version`) |
 | ABAS-5 | audit freeze | **freeze-candidate** only (this file); not product freeze |
+
+### W15 / ABAS-3 — Tx.Outputs stand-in residual outputs walk
+
+The closest residual stand-in to the dossier's real `Tx.Outputs` FOR EACH. A
+host-prepared named list of output lovelace ints is declared as a stand-in
+(`DIM outs AS TX_OUTPUTS = [..]`); the residual path extracts that integer
+list and walks it at UPLC runtime — the same on-chain list walk as
+`Residual_sum`/`Residual_for`/`Residual_map_sum`, over the host-prepared
+amounts instead of a literal list, range, or map values. This documents the
+host-prepared outputs list → residual list walk, and is honest that a real
+decoded on-chain `TxInfo.outputs` walk (output Value map → lovelace) is still
+open.
+
+Surface (minimal, dossier-shaped):
+
+```text
+DIM outs AS TX_OUTPUTS = [ 1, 5 ]
+REQUIRE TX_OUTPUT_SUM outs >= 6
+REM or: FOR EACH RESIDUAL o IN outs >= 6
+```
+
+The `FOR EACH RESIDUAL v IN <name>` form resolves its container kind at build
+time (a declared `TX_OUTPUTS` stand-in → `Residual_tx_outputs`; a declared
+`MAP` → `Residual_map_sum`); a name that is neither is a located parse error.
+
+Named tests (10 new OUnit cases, 128 → 138):
+
+- `test_w15_tx_outputs_parse` — `Tx_output_dim` + `Residual_tx_outputs`;
+  stand-in lands in `p.tx_outputs`.
+- `test_w15_tx_outputs_residual_accept_eval` — amounts `[1;5]` sum 6 ≥ 6 ⇒ unit
+  + list builtins in UPLC; `parse_and_eval` parity.
+- `test_w15_tx_outputs_residual_reject_eval` — threshold 100 ⇒ Failure
+  (genuine residual).
+- `test_w15_tx_outputs_residual_bound_exceed` — 9 amounts ⇒
+  `ABAS-RESIDUAL-BOUND`.
+- `test_w15_tx_outputs_for_each_residual_alias` — `FOR EACH RESIDUAL o IN outs
+  >= N` byte-identical UPLC to `REQUIRE TX_OUTPUT_SUM`.
+- `test_w15_for_each_map_kind_regression` — `FOR EACH RESIDUAL v IN <map>` still
+  routes to `Residual_map_sum` (guard for the kind-resolving parser).
+- `test_w15_for_each_undeclared_container` — `FOR EACH RESIDUAL v IN <undeclared>`
+  ⇒ located error.
+- `test_w15_tx_outputs_pretty` — pretty + round-trip.
+- `test_w15_tx_outputs_explain` — explain reports `RESIDUAL TX_OUTPUTS accept`.
+- `test_w15_tx_outputs_negatives` — malformed `TX_OUTPUT_SUM` / `DIM … AS
+  TX_OUTPUTS` / `FOR EACH RESIDUAL o IN outs` forms located.
+
+**ABAS WP honesty after W15:** the table above is updated — ABAS-3 now covers
+the Tx.Outputs stand-in walk too, but a real decoded `Tx.Outputs` FOR EACH is
+still open (see open gaps).
 
 ---
 
@@ -266,9 +316,10 @@ Named tests (10 new OUnit cases, 118 → 128):
 - `ABAS-COERCE: DIM declared <T> but init is <K> — no implicit coercion` —
   type mismatch (`Basic_types.check_init`), surfaced from both IR and surface.
 - `ABAS-BOUND: FOR exceeds UP TO N (range length M)` — FOR range exceeds bound.
-- `ABAS-RESIDUAL-BOUND: …` — residual list/range/map-values exceeds `Residual.max_n` (8).
+- `ABAS-RESIDUAL-BOUND: …` — residual list/range/map-values/outputs exceeds `Residual.max_n` (8).
 - `ABAS-RESIDUAL: …` — residual reject (sum/lovelace/C01 product error term).
 - `ABAS-RESIDUAL-MAP: …` — residual map named but not declared (defensive lower guard).
+- `ABAS-RESIDUAL-TX_OUTPUTS: …` — residual Tx.Outputs stand-in named but not declared (defensive lower guard, W15).
 
 ---
 
@@ -277,19 +328,23 @@ Named tests (10 new OUnit cases, 118 → 128):
 This is **not** goal completion. Honest open items carried forward:
 
 1. **Tx.Outputs FOR EACH** — still a dossier residual. Every residual path
-   (`Residual_sum`, `Residual_for`, `Residual_map_sum`, lovelace, **C01 product**)
-   walks a host-derived datum: a literal int list, an integer range, a host
-   map's value list, or a single SC field (fee / redeemer). Real `FOR EACH`
-   over a decoded on-chain `TxInfo.outputs` list (output Value map → lovelace)
-   is blocked until the shared SC list decode is standard. The W11 C01 residual
-   projects single fields, not an outputs walk. W14 MAP is the same class of
-   residual stand-in (host values → list walk).
+   (`Residual_sum`, `Residual_for`, `Residual_map_sum`, `Residual_tx_outputs`,
+   lovelace, **C01 product**) walks a host-derived datum: a literal int list,
+   an integer range, a host map's value list, a host-prepared outputs amount
+   list, or a single SC field (fee / redeemer). Real `FOR EACH` over a decoded
+   on-chain `TxInfo.outputs` list (output Value map → lovelace) is blocked
+   until the shared SC list decode is standard. The W11 C01 residual projects
+   single fields, not an outputs walk. W14 MAP and **W15 Tx.Outputs stand-in**
+   are the same class of residual stand-in (host values → list walk) — W15 is
+   the closest to the dossier `Tx.Outputs` FOR EACH (it names a list of output
+   lovelace ints), but it still stands in for the host-prepared amounts, not a
+   real decoded outputs list.
 
 2. **Full BASIC** — the AdaBasic surface is a teaching dialect (host-folded
    `REQUIRE`/`IF`/`EVALUATE`/`FOR`, residual `REQUIRE SUM` / `FOR RESIDUAL` /
-   `MAP_SUM`). It is not a full COBOL/BASIC language (no file section, no
-   working-storage, no full arithmetic expressions beyond host-folded
-   `Add`/`Gt`/`Ge`/`Eq`; no runtime `SET m(k) = v` mutation).
+   `MAP_SUM` / `TX_OUTPUT_SUM`). It is not a full COBOL/BASIC language (no file
+   section, no working-storage, no full arithmetic expressions beyond
+   host-folded `Add`/`Gt`/`Ge`/`Eq`; no runtime `SET m(k) = v` mutation).
 
 3. **Ledger costs** — `pluc`-based cost measurement now exists as a W11
    **optional** slice (`adabasic cost FILE.abas` CLI + `Residual.pluc_cost_*`
@@ -377,6 +432,6 @@ named evidence exists, not that the WP is full DoD.
 |----|-----------------------|---------------------|--------------------------------|
 | **ABAS-0** | Full keyword surface + formatter + located errors | `test_surface_error_corpus` (~56 located cases), `test_abas0_pretty_roundtrip_for_function_purpose`, `test_surface_pretty`, `test_surface_evaluate_pretty`, **`test_w13_const_*`** (CONST dossier §9), **`test_w13_comparison_ops_eval`** (`<`/`<=`/`<>` dossier §11) | Not a full COBOL/BASIC keyword surface (teaching dialect); no record/CHOICE/`END TYPE` block forms; empty source-map location tables |
 | **ABAS-1** | Nominal typing, no implicits, BasicCore, explain from IR | `test_abas1_explain_for_and_function`, `test_m3_explain_control_flow`, `test_m3_coerce_reject`, `test_basic_types_*`, explain covers all 9 IR constructors + lists CONST (W13) | No nominal typing beyond INT/BOOL/ENUM host kinds; explain is host-fold teaching, not a typed IR |
-| **ABAS-3** | Choices, functions, bounded loops | `test_abas3_for_*`, `test_abas3_nested_for_*`, `test_abas3_surface_function_eval`, `test_w7_*_residual_sum_*`, `test_w10_*_residual_for_*`, `test_w12_for_each_residual_alias` | No real `Tx.Outputs` FOR EACH; bounded loops are host-fold / residual stand-in, not on-chain outputs walk |
+| **ABAS-3** | Choices, functions, bounded loops | `test_abas3_for_*`, `test_abas3_nested_for_*`, `test_abas3_surface_function_eval`, `test_w7_*_residual_sum_*`, `test_w10_*_residual_for_*`, `test_w12_for_each_residual_alias`, `test_w14_map_*` (MAP values walk), **`test_w15_tx_outputs_*`** (W15 Tx.Outputs stand-in walk) | No real decoded `Tx.Outputs` FOR EACH; bounded loops are host-fold / residual stand-in (incl. W15 outputs stand-in), not on-chain outputs walk |
 | **ABAS-4** | Purposes + tooling (CLI/diagnostics) | `test_abas4_purpose_minting`, `test_abas4_multi_purpose_source_map`, `adabasic` CLI (**version/compile/eval/cost/check/parse/explain/format**; **`test_w13_cli_*`**) | No LSP, no blueprint emit, no full cost report (pluc teaching path only); `explain`+`format` were the missing dossier-listed tooling subcommands, now wired |
 | **ABAS-5** | Audit preview pack | this file + `AUDIT-PREVIEW.md` + freeze string `adabasic version` | External review not done; not goal-complete (see open gaps) |
