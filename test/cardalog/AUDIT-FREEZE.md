@@ -1,14 +1,20 @@
-# CardaLog — Audit Freeze (CLOG-7, W11)
+# CardaLog — Audit Freeze (CLOG-7, W12)
 
 This is the **freeze manifest** for the CardaLog relational frontend. It
 exists to be an honest, greppable index of what is actually shipped under
-`src/cardalog` + `test/cardalog` at the W11 freeze, with the residual
+`src/cardalog` + `test/cardalog` at the W12 freeze, with the residual
 accept/reject paths named by their OUnit case labels and the open work
 called out plainly. It is a manifest, not a finished external audit report
 (the preview narrative lives in `AUDIT-PREVIEW.md`).
 
 **Lane:** cardalog · ACL `src/cardalog` `test/cardalog` · `make test-cardalog`
-· **W11 baseline:** 94 cases, all green.
+· **W12 baseline:** 95 cases, all green.
+
+**Freeze version:** `cardalog 0.0.0` (the `language_version` embedded by
+every compiled residual — see `language_version = "0.0.0"` in
+`Relcore.compile_*`). This is the version string an external reviewer should
+quote against the artifact. It is `0.0.0` because CardaLog is a prototype,
+not a product release; bumping it is gated on closing the §4 open items.
 
 ## 1. The model in one paragraph
 
@@ -45,6 +51,10 @@ Outcome decided on-chain by `List Data` fold + `PLte threshold sum`.
 - `"W6 residual sum-threshold empty relation (0 in UPLC)"`
 - `"W6 amounts_of_column host projection"` (host projection only)
 - `"W6 residual sum-threshold bound (N > max rejects)"`
+- `"CLOG-3 residual bag-multiplicity vs SET dedup (on-chain fold)`
+  (W12 — identical tuples under BAG vs SET semantics reach different
+  on-chain fold outcomes; multiset cardinality is not lost at the
+  `amounts_of_column` projection boundary)
 
 ### 2.2 W7 — residual two-bag conservation / join-sum (two folds + PEq/PLte)
 
@@ -124,7 +134,7 @@ deterministic multi-line plan over a rule set (`mode=ok` / `mode=err:CLOG-EXXXX`
 
 ## 4. Open items — NOT in this freeze
 
-These are deliberately out of scope at W11 and are the honest boundary of
+These are deliberately out of scope at W12 and are the honest boundary of
 what the residual tests cover:
 
 - **No multi-stratum on-chain engine.** There is no UPLC relational
@@ -151,8 +161,36 @@ what the residual tests cover:
 ## 5. Verify
 
 ```
-make test-cardalog      # 94 cases, all green at W11
+make test-cardalog      # 95 cases, all green at W12
 ```
 
 See `AUDIT-PREVIEW.md` for the narrative preview (§3.1–§3.5 residual paths,
 §4 planner, §5 open items, §6 full test-name anchors).
+
+## 6. External review checklist — empty
+
+This freeze is a **self-authored manifest**, not an external sign-off. The
+following checklist records what an independent Datalog/Mercury + Cardano
+reviewer must still do before this prototype can be called audited. **Every
+box is empty at W12** — recording the gap, not closing it.
+
+- [ ] **Semantics spec.** A written operational semantics for the finite
+      RelCore join / `saturate` / closed-world NAF, reviewed against a
+      reference Datalog or Mercury semantics (dossier §25 CLOG-7).
+- [ ] **No on-chain Prolog.** Independent confirmation that the residual is
+      only `halt unit`/`error` or a bounded list-walk fold, with no
+      relational engine / recursion / choicepoint stack on-chain (§1 claim).
+- [ ] **Stratified negation.** Review that all negation is ground and ranges
+      only over extensional facts; no recursion through negation (§2.3, §4).
+- [ ] **Modes + determinism.** Review `check_mode` (`CLOG-E1004/1005`) and
+      `check_determinism` (`CLOG-E1208/1209`) against the declared modes.
+- [ ] **Witness ≠ trust.** Review `witness_recheck` adversarial suite
+      (stale base, wrong args, wrong predicate, missing→success, garbage)
+      — a label carries no trust by itself.
+- [ ] **Bounded folds.** Review that residual folds unroll for N ≤ 8 and
+      raise `Invalid_argument` beyond it (no silent truncation, no host
+      fallback).
+- [ ] **Cost / cardinality.** Residual cost + join-cardinality report under
+      `pluc` once available (currently deferred — see `lode/STATE.md`).
+- [ ] **Fuzzing / adversarial corpus.** Witness + residual adversarial
+      corpus beyond the OUnit anchors (dossier §25 CLOG-7).
