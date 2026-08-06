@@ -123,7 +123,236 @@ let test_rule_miss_reject _ =
   assert_bool "rule reject: no compiler Error"
     (not (Diagnostic.has_error out.diagnostics))
 
-(** D3: witness label stable on hold and miss. *)
+(** M3 — Relational Core (RelCore) host module.
+
+    [Relcore] is the file module exposed by [open Cabol_cardalog]; we
+    open it so the M3 tests read cleanly. *)
+open Relcore
+
+(** M3: set semantics — asserting a duplicate fact does not grow the base. *)
+let test_relcore_set_semantics _ =
+  let b =
+    empty_base
+    |> fun b -> assert_fact b { pred = "p"; args = [ TStr "a" ] }
+  in
+  let one = List.length (pred_atoms b "p") in
+  let b' =
+    assert_fact b { pred = "p"; args = [ TStr "a" ] (* duplicate *) }
+  in
+  let two = List.length (pred_atoms b' "p") in
+  assert_equal ~msg:"first insert adds one" ~printer:(fun n -> string_of_int n)
+    1 one;
+  assert_equal ~msg:"duplicate is deduped (set semantics)"
+    ~printer:(fun n -> string_of_int n) 1 two;
+  (* distinct value added *)
+  let b'' = assert_fact b' { pred = "p"; args = [ TStr "b" ] } in
+  assert_equal ~msg:"distinct value added" ~printer:(fun n -> string_of_int n)
+    2 (List.length (pred_atoms b'' "p"))
+
+(** M3: mode checker accepts a range-restricted rule and rejects an
+    unsafe one whose head variable is not bound by any body atom. *)
+let test_relcore_mode_check _ =
+  (* rule_signer_role is range-restricted: both head vars r, w appear in
+     the positive body. *)
+  (match check_mode rule_signer_role with
+  | Ok () -> ()
+  | Error e ->
+      assert_failure ("rule_signer_role should be well-moded: " ^ e));
+  (* rule_even_double is range-restricted too. *)
+  (match check_mode rule_even_double with
+  | Ok () -> ()
+  | Error e ->
+      assert_failure ("rule_even_double should be well-moded: " ^ e));
+  (* Unsafe: head var "free" never occurs in the body. *)
+  let bad : rule =
+    {
+      name = "bad";
+      head = "bad";
+      head_args = [ PVar "free" ];
+      body = [ { g_pred = "q"; g_args = [ PVar "x" ] } ];
+      det = SemiDet;
+    }
+  in
+  (match check_mode bad with
+  | Ok () -> assert_failure "unbound head var should fail mode check"
+  | Error e -> assert_bool "CLOG-E1004 unbound head" (String.length e > 0));
+  (* Safe despite left-to-right ordering: every goal enumerates its own
+     finite relation, so x and y are both bound by their atoms. *)
+  let ok_cross : rule =
+    {
+      name = "ok_cross";
+      head = "ok_cross";
+      head_args = [ PVar "x" ];
+      body =
+        [
+          { g_pred = "q"; g_args = [ PVar "x" ] };
+          { g_pred = "r"; g_args = [ PVar "y" ] };
+        ];
+      det = SemiDet;
+    }
+  in
+  (match check_mode ok_cross with
+  | Ok () -> ()
+  | Error e ->
+      assert_failure ("ok_cross should be well-moded (x bound by body): " ^ e))
+
+(** M3: finite join termination — [join_all] returns a finite list for
+    a two-goal join sharing a variable. *)
+let test_relcore_join_terminates _ =
+  let base = fixture_signer_role () in
+  (* Manually exercise the join plan on the rule body. *)
+  let goals = rule_signer_role.body in
+  let substs = join_all base [] goals in
+  (* alice binds w and satisfies signer; bob does not. So exactly one
+     substitution: { r -> admin, w -> alice }. *)
+  assert_equal ~msg:"join yields one satisfying substitution"
+    ~printer:(fun n -> string_of_int n) 1 (List.length substs);
+  let s = List.hd substs in
+  (match lookup_subst s "w" with
+  | Some (TStr who) -> assert_equal ~printer:(fun x -> x) "alice" who
+  | _ -> assert_failure "expected w -> alice");
+  (* Termination guard: an empty body returns the empty substitution
+     exactly once. *)
+  assert_equal ~msg:"empty body → one empty subst" ~printer:(fun n ->
+      string_of_int n) 1 (List.length (join_all base [] []))
+
+(** M3: derivation — [signer_role(admin, alice)] derives, bob does not. *)
+let test_relcore_derive_join _ =
+  let base = fixture_signer_role () in
+  let derived = derive_rule base rule_signer_role in
+  (* Exactly one derived head atom: signer_role(admin, alice). *)
+  assert_equal ~msg:"one derivation for fixture" ~printer:(fun n ->
+      string_of_int n) 1 (List.length derived);
+  let a = List.hd derived in
+  assert_equal ~printer:(fun x -> x) "signer_role" a.pred;
+  assert_equal ~msg:"derived args [admin; alice]"
+    ~printer:(fun xs -> String.concat "," (List.map term_to_string xs))
+    [ TStr "admin"; TStr "alice" ] a.args;
+  (* goal_holds on the saturated base. *)
+  let saturated = saturate base [ rule_signer_role ] in
+  assert_bool "signer_role(admin, alice) holds after saturation"
+    (goal_holds saturated ~pred:"signer_role"
+       ~args:[ TStr "admin"; TStr "alice" ]);
+  assert_bool "signer_role(admin, bob) does NOT hold"
+    (not
+       (goal_holds saturated ~pred:"signer_role"
+          ~args:[ TStr "admin"; TStr "bob" ]))
+
+(** M3: det integer-keyed join — even_double(2,4) and (4,8) derive. *)
+let test_relcore_derive_int_join _ =
+  let base = fixture_even_double () in
+  let saturated = saturate base [ rule_even_double ] in
+  assert_bool "even_double(2,4) holds"
+    (goal_holds saturated ~pred:"even_double" ~args:[ TInt 2; TInt 4 ]);
+  assert_bool "even_double(4,8) holds"
+    (goal_holds saturated ~pred:"even_double" ~args:[ TInt 4; TInt 8 ]);
+  assert_bool "even_double(2,8) does NOT hold (no such double)"
+    (not
+       (goal_holds saturated ~pred:"even_double" ~args:[ TInt 2; TInt 8 ]));
+  (* Set semantics: exactly 2 derived atoms under even_double. *)
+  assert_equal ~msg:"two even_double atoms" ~printer:(fun n -> string_of_int n)
+    2 (List.length (pred_atoms saturated "even_double"))
+
+(** M3: saturate terminates (fixpoint reached) on nonrecursive rules. *)
+let test_relcore_saturate_terminates _ =
+  let base = fixture_signer_role () in
+  (* Nonrecursive: saturate returns immediately after one productive
+     step + one no-op. No exception. *)
+  let saturated = saturate base [ rule_signer_role ] in
+  (* A second saturation is a no-op: same atom count. *)
+  let saturated2 = saturate saturated [ rule_signer_role ] in
+  assert_equal ~msg:"re-saturation is a no-op" ~printer:(fun n ->
+      string_of_int n)
+    (List.length (pred_atoms saturated "signer_role"))
+    (List.length (pred_atoms saturated2 "signer_role"))
+
+(** M3: relational accept policy compiles an accept program when the goal
+    holds, via [compile_from_cps] under No_fields. *)
+let test_relcore_policy_accept_compile _ =
+  let base = fixture_signer_role () in
+  let out =
+    compile_policy ~name:"CardaLog-relcore-accept" base [ rule_signer_role ]
+      ~goal_pred:"signer_role"
+      ~goal_args:[ TStr "admin"; TStr "alice" ]
+      ~reject_message:"not authorized via signer_role"
+  in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure
+        (Printf.sprintf "relcore accept: expected artifacts; diags=[%s]" diags)
+  | Some arts ->
+      assert_bool "relcore accept: uplc non-empty"
+        (String.length arts.uplc_text > 0));
+  assert_bool "relcore accept: no Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+(** M3: relational reject policy compiles a reject program when the goal
+    does not hold. *)
+let test_relcore_policy_reject_compile _ =
+  let base = fixture_signer_role () in
+  let out =
+    compile_policy ~name:"CardaLog-relcore-reject" base [ rule_signer_role ]
+      ~goal_pred:"signer_role"
+      ~goal_args:[ TStr "admin"; TStr "bob" ]
+      ~reject_message:"not authorized via signer_role"
+  in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure
+        (Printf.sprintf "relcore reject: expected artifacts; diags=[%s]" diags)
+  | Some arts ->
+      assert_bool "relcore reject: uplc non-empty"
+        (String.length arts.uplc_text > 0));
+  assert_bool "relcore reject: no Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+(** M3: witness label on typed terms + recheck invariant. *)
+let test_relcore_witness _ =
+  let base = saturate (fixture_signer_role ()) [ rule_signer_role ] in
+  let hold =
+    witness_label base ~pred:"signer_role"
+      ~args:[ TStr "admin"; TStr "alice" ]
+  in
+  let miss =
+    witness_label base ~pred:"signer_role"
+      ~args:[ TStr "admin"; TStr "bob" ]
+  in
+  assert_equal ~printer:(fun s -> s) "witness:signer_role(admin,alice)" hold;
+  assert_equal ~printer:(fun s -> s) "witness:missing:signer_role(admin,bob)"
+    miss;
+  (* Recheck: a held label rechecks true; a missing label rechecks false. *)
+  assert_bool "recheck held label"
+    (witness_recheck base ~pred:"signer_role"
+       ~args:[ TStr "admin"; TStr "alice" ] hold);
+  assert_bool "missing label fails recheck"
+    (not
+       (witness_recheck base ~pred:"signer_role"
+          ~args:[ TStr "admin"; TStr "bob" ] miss));
+  (* compile_policy_with_witness embeds the label on reject. *)
+  let out =
+    compile_policy_with_witness ~name:"CardaLog-relcore-witness-miss" base
+      [ rule_signer_role ]
+      ~goal_pred:"signer_role"
+      ~goal_args:[ TStr "admin"; TStr "bob" ]
+  in
+  assert_bool "witness miss compiles"
+    (Option.is_some out.artifacts
+    && not (Diagnostic.has_error out.diagnostics));
+  let out_ok =
+    compile_policy_with_witness ~name:"CardaLog-relcore-witness-ok" base
+      [ rule_signer_role ]
+      ~goal_pred:"signer_role"
+      ~goal_args:[ TStr "admin"; TStr "alice" ]
+  in
+  assert_bool "witness ok compiles"
+    (Option.is_some out_ok.artifacts
+    && not (Diagnostic.has_error out_ok.diagnostics))
 let test_witness_label_stable _ =
   let store = Facts.fixture_authorized_alice () in
   let hold = Facts.witness_label store ~pred:"authorized" ~args:[ "alice" ] in
@@ -173,6 +402,17 @@ let suite =
          "rule allowed(X) derive → accept" >:: test_rule_derive_allowed;
          "rule body miss → reject" >:: test_rule_miss_reject;
          "witness label stable + reject compile" >:: test_witness_label_stable;
+         (* M3 — Relational Core *)
+         "relcore set semantics (dedup)" >:: test_relcore_set_semantics;
+         "relcore mode check (accept + reject)" >:: test_relcore_mode_check;
+         "relcore join terminates + finite" >:: test_relcore_join_terminates;
+         "relcore derive shared-var join" >:: test_relcore_derive_join;
+         "relcore det int join" >:: test_relcore_derive_int_join;
+         "relcore saturate terminates (fixpoint)" >::
+         test_relcore_saturate_terminates;
+         "relcore policy accept compile" >:: test_relcore_policy_accept_compile;
+         "relcore policy reject compile" >:: test_relcore_policy_reject_compile;
+         "relcore witness + recheck" >:: test_relcore_witness;
        ]
 
 let () = run_test_tt_main suite

@@ -6,4 +6,4 @@
  (name cabol_cardalog)
  (public_name cabol.cardalog)
  (libraries cabol.backend cabol.cps cabol.common cabol.kernel)
- (modules cardalog smoke facts))
+ (modules cardalog smoke facts relcore))

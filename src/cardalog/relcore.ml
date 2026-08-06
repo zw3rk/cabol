@@ -1,0 +1,433 @@
+(** CardaLog Relational Core — M3 host prototype.
+
+    A *finite, terminating* relational evaluator: typed ground facts,
+    nonrecursive Horn rules over moded variables, one mode ([In]), and
+    explicit det/set semantics. This is NOT a Prolog VM — there is no
+    trail, no choicepoint stack, no search over unbound domains, and
+    no on-chain interpreter (see S4-WITNESS-PLACEMENT.md and the
+    dossier's §21.3 "No generic Prolog engine").
+
+    What it does, host-side, to compile an accept/reject policy:
+      1. evaluate a fixed, acyclic rule set against a finite fact base
+         (extensional relations) by nested-loop join, deriving the
+         intensional relations — terminating because every join ranges
+         over an existing finite relation;
+      2. reduce a goal relation to a boolean (holds / does-not-hold);
+      3. hand the boolean to [Facts.decision_program] → CPS → UPLC via
+         [Compile.compile_from_cps] under [No_fields].
+
+    FORBIDDEN here: unbounded search, recursion, stratified-negation
+    engine in UPLC/CPS. Negation-as-failure appears only as a host
+    membership check on a fully-derived finite relation. *)
+
+open Cabol_backend
+
+(** {1 Types} *)
+
+(** Typed ground term. Values are the small closed set the prototype
+    reasons over; richer types arrive with the surface frontend. *)
+type term =
+  | TInt of int
+  | TStr of string
+  | TBool of bool
+
+(** Pretty form used in witness labels and reject messages. *)
+let term_to_string = function
+  | TInt n -> string_of_int n
+  | TStr s -> s
+  | TBool true -> "true"
+  | TBool false -> "false"
+
+(** Structural equality on [term]. *)
+let term_eq (a : term) (b : term) : bool =
+  match (a, b) with
+  | TInt x, TInt y -> x = y
+  | TStr x, TStr y -> String.equal x y
+  | TBool x, TBool y -> x = y
+  | _ -> false
+
+(** Predicate/policy name. *)
+type pred = string
+
+(** A ground atom: predicate applied to ground terms. *)
+type atom = {
+  pred : pred;
+  args : term list;
+}
+
+(** Variable id used inside rule bodies/heads. *)
+type var = string
+
+(** A term position in a rule body: a ground constant or a variable. *)
+type pattern =
+  | PConst of term
+  | PVar of var
+
+type mode = In [@@warning "-37"]
+(** Only [In] in M3: every body variable must be bound to a ground value
+    by the time its atom is evaluated. There is no [Out] yet. *)
+
+type determinism =
+  | Det        (** exactly one solution, cannot fail *)
+  | SemiDet    (** zero or one solution *)
+
+(** One body goal: predicate applied to patterns. *)
+type goal = {
+  g_pred : pred;
+  g_args : pattern list;
+}
+
+(** A nonrecursive Horn rule: [head :- g1, g2, … ].
+    Same arity on head and every goal that shares a variable. *)
+type rule = {
+  name : string;
+  head : pred;
+  head_args : pattern list;
+  body : goal list;
+  det : determinism;
+}
+
+(** Extensional fact base: predicate name → set of ground atoms.
+    Stored as an association list; [pred_atoms] returns [] for unknown
+    predicates, so the closed-world assumption holds by construction. *)
+type fact_base = (pred * atom list) list
+
+let empty_base : fact_base = []
+
+let pred_atoms (base : fact_base) (p : pred) : atom list =
+  match List.assoc_opt p base with Some xs -> xs | None -> []
+
+(** Insert an atom honouring SET semantics (no duplicate tuples). *)
+let assert_fact (base : fact_base) (a : atom) : fact_base =
+  let exists =
+    List.exists
+      (fun (x : atom) ->
+        String.equal x.pred a.pred
+        && List.length x.args = List.length a.args
+        && List.for_all2 term_eq x.args a.args)
+      (pred_atoms base a.pred)
+  in
+  if exists then base
+  else (a.pred, a :: pred_atoms base a.pred) :: base
+
+(** {1 Mode / well-formedness} *)
+
+(** M3 mode / range-restriction check.
+
+    With one mode ([In]) and every body goal an enumerating call over a
+    finite extensional relation, the sound safety condition is classical
+    Datalog {e range-restriction}: every variable that appears in the
+    [head] must also appear in a positive body atom. A variable that
+    only appears in the head would let the rule invent values out of
+    thin air — that is the M3-forbidden "unbound" case.
+
+    (Left-to-right groundness ordering is a join-{e plan} concern, not
+    a mode-correctness concern: the join plan in [join_all] binds a
+    variable from whichever goal enumerates it first, then consumes it
+    in the rest. The plan is finite because every goal ranges over a
+    finite relation.) *)
+let check_mode (rule : rule) : (unit, string) result =
+  let head_vars =
+    List.filter_map
+      (function PVar v -> Some v | _ -> None)
+      rule.head_args
+  in
+  let body_vars =
+    List.concat_map
+      (fun (g : goal) ->
+        List.filter_map (function PVar v -> Some v | _ -> None) g.g_args)
+      rule.body
+  in
+  let free_head =
+    List.filter (fun v -> not (List.mem v body_vars)) head_vars
+  in
+  if free_head = [] then Ok ()
+  else
+    Error
+      (Printf.sprintf "CLOG-E1004 rule %s: head variable(s) %s not bound by body"
+         rule.name (String.concat "," free_head))
+
+(** {1 Finite join plan} *)
+
+(** A substitution: variable → ground term. *)
+type subst = (var * term) list
+
+let lookup_subst (s : subst) (v : var) : term option = List.assoc_opt v s
+
+(** Resolve a pattern against a substitution, if fully bound. *)
+let resolve (s : subst) : pattern -> term option = function
+  | PConst t -> Some t
+  | PVar v -> lookup_subst s v
+
+(** Evaluate a single goal against a finite relation under [subst],
+    producing zero or more extended substitutions (nested-loop semijoin).
+
+    Termination: the relation is finite, so this yields a finite list. *)
+let join_goal (base : fact_base) (s : subst) (g : goal) : subst list =
+  List.filter_map
+    (fun (fact : atom) ->
+      (* Predicate name must match. *)
+      if not (String.equal fact.pred g.g_pred) then None
+      else if List.length fact.args <> List.length g.g_args then None
+      else
+        (* Unify each pattern against the fact's ground term, extending
+           [subst]. A variable already bound must match. *)
+        let rec unify s2 = function
+          | [] -> Some s2
+          | (pat, t) :: rest -> (
+              match pat with
+              | PConst c ->
+                  if term_eq c t then unify s2 rest else None
+              | PVar v -> (
+                  match lookup_subst s2 v with
+                  | Some bound ->
+                      if term_eq bound t then unify s2 rest else None
+                  | None -> unify ((v, t) :: s2) rest))
+        in
+        match unify s (List.combine g.g_args fact.args) with
+        | Some s' -> Some s'
+        | None -> None)
+    (pred_atoms base g.g_pred)
+
+(** Full nested-loop join over a goal list. Returns the set of
+    satisfying substitutions. Finitely terminating by induction on
+    goal list length (each step ranges over a finite relation). *)
+let rec join_all (base : fact_base) (s : subst) : goal list -> subst list =
+  function
+  | [] -> [ s ]
+  | g :: rest ->
+      let next = join_goal base s g in
+      List.concat_map (fun s' -> join_all base s' rest) next
+
+(** Derive the head atoms for one rule against [base]. Finitely many. *)
+let derive_rule (base : fact_base) (rule : rule) : atom list =
+  match check_mode rule with
+  | Error msg ->
+      (* Mode errors make a rule derive nothing — surface in tests via
+         [check_mode] directly. Keep derivation total. *)
+      ignore msg;
+      []
+  | Ok () ->
+      let substs = join_all base [] rule.body in
+      List.filter_map
+        (fun s ->
+          let args = List.filter_map (resolve s) rule.head_args in
+          if List.length args = List.length rule.head_args then
+            Some { pred = rule.head; args }
+          else None)
+        substs
+
+(** {1 Fixpoint — but bounded to nonrecursive layers} *)
+
+(** One saturation step: derive head atoms for every rule and add them
+    to the base (set semantics). Returns [base, added] where [added] is
+    the count of new atoms — used to prove termination. *)
+let saturate_step (base : fact_base) (rules : rule list) :
+    fact_base * int =
+  List.fold_left
+    (fun (b, count) rule ->
+      let derived = derive_rule b rule in
+      let b' = List.fold_left assert_fact b derived in
+      let new_count =
+        List.length (pred_atoms b' rule.head)
+        - List.length (pred_atoms b rule.head)
+      in
+      (b', count + new_count))
+    (base, 0) rules
+
+(** Saturate the base by repeating [saturate_step] until a fixpoint.
+
+    For NONRECURSIVE rules this terminates in one step with [added = 0]
+    on the second. We cap iterations at [max_steps] as a hard
+    termination guard; a recursive rule set that does not converge
+    raises — this is the FORBIDDEN case (see S4 note). *)
+let saturate ?(max_steps = 64) (base : fact_base) (rules : rule list) :
+    fact_base =
+  let rec loop n b =
+    if n <= 0 then
+      (* Exceeded the iteration cap: a recursive/stratified engine is
+         out of scope for M3. Fail loud rather than emit a partial
+         derivation. *)
+      failwith
+        "CardaLog.RelCore.saturate: did not converge within max_steps \
+         (recursive rule set? M3 forbids this — see S4-WITNESS-PLACEMENT)"
+    else
+      let b', added = saturate_step b rules in
+      if added = 0 then b' else loop (n - 1) b'
+  in
+  loop max_steps base
+
+(** {1 Goal relation / decision} *)
+
+(** Holds query on a (possibly saturated) base: membership with SET
+    semantics. *)
+let goal_holds (base : fact_base) ~(pred : pred) ~(args : term list) : bool =
+  List.exists
+    (fun (a : atom) ->
+      String.equal a.pred pred
+      && List.length a.args = List.length args
+      && List.for_all2 term_eq a.args args)
+    (pred_atoms base pred)
+
+(** {1 Witness — host derivation label} *)
+
+(** Build the stable witness label string for a goal atom against a
+    saturated base. Mirrors [Facts.witness_label] but on typed terms.
+
+      [witness:<pred>(a,b)]            when the atom holds
+      [witness:missing:<pred>(a,b)]    when it does not *)
+let witness_label (base : fact_base) ~(pred : pred) ~(args : term list) :
+    string =
+  let args_s = String.concat "," (List.map term_to_string args) in
+  let atom_s = Printf.sprintf "%s(%s)" pred args_s in
+  if goal_holds base ~pred ~args then "witness:" ^ atom_s
+  else "witness:missing:" ^ atom_s
+
+(** Host recheck invariant. Given a goal atom [(pred, args)] and the
+    label produced for it, verify:
+
+      - the label is the success form [witness:P(..)] (not [missing:]);
+      - and [P(args)] currently holds in [base].
+
+    This is the host-side statement of dossier §12.2 "On-chain witness":
+    a label never carries trust by itself — acceptance is backed by a
+    real derivation in the current base. The on-chain code re-derives
+    the decision independently (see S4-WITNESS-PLACEMENT.md). *)
+let witness_recheck (base : fact_base) ~(pred : pred) ~(args : term list)
+    (label : string) : bool =
+  let success_prefix = "witness:" in
+  if not
+       (String.length label > String.length success_prefix
+       && String.starts_with ~prefix:success_prefix label)
+  then false
+  else
+    let rest = String.sub label (String.length success_prefix)
+        (String.length label - String.length success_prefix)
+    in
+    (* A "missing:" label is an explicit failure claim. *)
+    if String.starts_with ~prefix:"missing:" rest then false
+    else
+      (* The label must name the same predicate we are rechecking, and
+         the atom must actually hold. The full term rendering in the
+         label is for humans; correctness rests on [goal_holds]. *)
+      let label_pred =
+        match String.index_opt rest '(' with
+        | Some i -> String.sub rest 0 i
+        | None -> rest
+      in
+      String.equal label_pred pred && goal_holds base ~pred ~args
+
+(** {1 Relational accept policy → CPS} *)
+
+let span_for (name : string) : Cps_builder.span =
+  Cps_builder.synthetic_span ~filename:("cardalog-relcore:" ^ name) ()
+
+let cardalog_config () : Backend_config.t =
+  let c = Backend_config.default () in
+  {
+    c with
+    language_id = "cardalog";
+    language_version = "0.0.0";
+    compiler_version = "cardalog-relcore";
+    deterministic_seed = "cardalog-relcore";
+    emit_source_map = false;
+  }
+
+(** Compile an accept/reject decision from a saturated base and a goal.
+
+    This is the C01/C02-style relational accept policy: the goal
+    relation is derived host-side from the fact base + rule set, then a
+    plain accept/reject program is compiled via [Fps_builder] under
+    [No_fields]. On-chain code does no relational search. *)
+let compile_policy ?config ~(name : string) (base : fact_base) (rules : rule list)
+    ~(goal_pred : pred) ~(goal_args : term list)
+    ~(reject_message : string) : Compile.compile_outcome =
+  let base' = saturate base rules in
+  let holds = goal_holds base' ~pred:goal_pred ~args:goal_args in
+  let program =
+    let sp = span_for name in
+    let body =
+      if holds then Cps_builder.halt sp (Cps_builder.unit sp)
+      else Cps_builder.error sp reject_message
+    in
+    Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+  in
+  let config = Option.value config ~default:(cardalog_config ()) in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "cardalog";
+      language_version = "0.0.0";
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
+(** Same as [compile_policy] but the reject message embeds the witness
+    label for the missing goal. *)
+let compile_policy_with_witness ?config ~(name : string) (base : fact_base)
+    (rules : rule list) ~(goal_pred : pred) ~(goal_args : term list) :
+    Compile.compile_outcome =
+  let base' = saturate base rules in
+  let holds = goal_holds base' ~pred:goal_pred ~args:goal_args in
+  let reject =
+    if holds then ""
+    else "not proven: " ^ witness_label base' ~pred:goal_pred ~args:goal_args
+  in
+  compile_policy ?config ~name base rules ~goal_pred ~goal_args
+    ~reject_message:reject
+
+(** {1 M3 fixtures} *)
+
+(** A two-body join rule with a SHARED variable — the M3 distinguishing
+    feature over D2's single-arg-vector shape.
+
+      signer_role(Role, Who) :- role_holder(Role, Who), signer(Who).
+
+    [Who] is bound by the first goal and consumed by the second; this
+    is a genuine (nested-loop, finite) join. *)
+let rule_signer_role : rule =
+  {
+    name = "signer_role";
+    head = "signer_role";
+    head_args = [ PVar "r"; PVar "w" ];
+    body =
+      [
+        { g_pred = "role_holder"; g_args = [ PVar "r"; PVar "w" ] };
+        { g_pred = "signer"; g_args = [ PVar "w" ] };
+      ];
+    det = SemiDet;
+  }
+
+(** Fact base fixture: alice holds admin and is a signer; bob holds
+    admin but is NOT a signer → [signer_role(admin, alice)] derives,
+    [signer_role(admin, bob)] does not. *)
+let fixture_signer_role () : fact_base =
+  empty_base
+  |> fun b -> assert_fact b { pred = "role_holder"; args = [ TStr "admin"; TStr "alice" ] }
+  |> fun b -> assert_fact b { pred = "role_holder"; args = [ TStr "admin"; TStr "bob" ] }
+  |> fun b -> assert_fact b { pred = "signer"; args = [ TStr "alice" ] }
+
+(** A det rule (exactly one solution) over an integer-keyed relation. *)
+let rule_even_double : rule =
+  {
+    name = "even_double";
+    head = "even_double";
+    head_args = [ PVar "x"; PVar "y" ];
+    body =
+      [
+        { g_pred = "even"; g_args = [ PVar "x" ] };
+        { g_pred = "double"; g_args = [ PVar "x"; PVar "y" ] };
+      ];
+    det = Det;
+  }
+
+let fixture_even_double () : fact_base =
+  empty_base
+  |> fun b -> assert_fact b { pred = "even"; args = [ TInt 2 ] }
+  |> fun b -> assert_fact b { pred = "even"; args = [ TInt 4 ] }
+  |> fun b -> assert_fact b { pred = "double"; args = [ TInt 2; TInt 4 ] }
+  |> fun b -> assert_fact b { pred = "double"; args = [ TInt 4; TInt 8 ] }
