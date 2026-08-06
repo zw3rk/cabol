@@ -1850,6 +1850,119 @@ let eval_residual_project_three_axes (fx : Cabol_kernel.Sc_fixture.t) :
   in
   (out, ev)
 
+(** W10 / NR-CONSTR-CEK: residual that takes a **Data** argument shaped like
+    the VestingDatum product [Constr 0 [ B beneficiary; I deadline ]] and
+    projects field 1 (the deadline integer) directly, accepting iff a
+    teaching lower-bound (default [500]) is strictly less than the deadline.
+
+    Unlike the W6–W9 residuals, the program parameter is the product [Data]
+    itself — not a full ScriptContext blob — so the walk is the shallowest
+    possible field projection:
+
+{v
+datum            = Constr 0 [ B beneficiary; I deadline ]   (program param)
+PUnConstrData    → Pair(0, [B ben; I deadline])
+PSndPair         → [B ben; I deadline]
+PTailList        → [I deadline]        (skip field 0 = beneficiary)
+PHeadList        → I deadline          (field 1 = deadline, as Data)
+PUnIData         → deadline            (Integer)
+PLt [lb; deadline]→ ok                 (accept iff lower_bound < deadline)
+TIf ok (halt unit) (error "deadline-field")
+v}
+
+    Uses only primops already in the BE-009 CEK fragment
+    ([UnConstrData]/[SndPair]/[TailList]/[HeadList]/[UnIData]/
+    [lessThanInteger]/[ifThenElse]) — the same fragment the W7 deadline
+    residual relies on, but applied to the bare product rather than the
+    nested ScriptContext. Same compiled residual, two product Data blobs
+    with different deadline fields (accept 1000 / reject 400) → opposite
+    outcomes (anti-theater for field-dependent CEK at the Constr-product
+    rung). *)
+let residual_project_constr_field_cps
+    ?(name = "PasCard-project-constr-field")
+    ?(lower_bound = 500) () : Cabol_cps.Cps_ast.program =
+  let open Cabol_cps in
+  let sp = Cps_builder.synthetic_span ~filename:name () in
+  (* The program parameter is the product Data itself ([datum]), not a
+     ScriptContext. Each continuation binds a distinct variable so each
+     primop reads the variable produced by the step immediately above. *)
+  let body =
+    (* datum → Pair(0, [B ben; I deadline]) *)
+    Cps_builder.letcont sp "k_uc" [ "pair" ]
+      (* pair → [B ben; I deadline] *)
+      (Cps_builder.letcont sp "k_snd" [ "fields" ]
+         (* skip field 0 (beneficiary) → [I deadline] *)
+         (Cps_builder.letcont sp "k_skip_ben" [ "after_ben" ]
+            (* field 1 = deadline Data (I deadline) *)
+            (Cps_builder.letcont sp "k_ddl_data" [ "ddl_data" ]
+               (* deadline Data → Integer *)
+               (Cps_builder.letcont sp "k_ddl_int" [ "ddl_int" ]
+                  (* accept iff lower_bound < deadline *)
+                  (Cps_builder.letcont sp "k_lt" [ "ok" ]
+                     (Cps_builder.if_ sp
+                        (Cps_builder.var sp "ok")
+                        (Cps_builder.halt sp (Cps_builder.unit sp))
+                        (Cps_builder.error sp "deadline-field"))
+                     (Cps_builder.prim sp Cps_ast.PLt
+                        [
+                          Cps_builder.int sp lower_bound;
+                          Cps_builder.var sp "ddl_int";
+                        ]
+                        "k_lt"))
+                  (Cps_builder.prim sp Cps_ast.PUnIData
+                     [ Cps_builder.var sp "ddl_data" ] "k_ddl_int"))
+               (Cps_builder.prim sp Cps_ast.PHeadList
+                  [ Cps_builder.var sp "after_ben" ] "k_ddl_data"))
+            (Cps_builder.prim sp Cps_ast.PTailList
+               [ Cps_builder.var sp "fields" ] "k_skip_ben"))
+         (Cps_builder.prim sp Cps_ast.PSndPair
+            [ Cps_builder.var sp "pair" ] "k_snd"))
+      (Cps_builder.prim sp Cps_ast.PUnConstrData
+         [ Cps_builder.var sp "datum" ] "k_uc")
+  in
+  Cps_builder.program ~name ~params:[ "datum" ] ~body ()
+
+let compile_residual_project_constr_field ?config () :
+    Compile.compile_outcome =
+  let config =
+    Option.value config
+      ~default:
+        (let c = Backend_config.default () in
+         {
+           c with
+           language_id;
+           language_version;
+           emit_source_map = true;
+         })
+  in
+  let program = residual_project_constr_field_cps () in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id;
+      language_version;
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
+(** Apply the W10 Constr-field residual to a bare product [Data] blob
+    (e.g. [Sc_fixture.data_vesting_datum]); [datum] is the program's sole
+    argument. Returns the compile outcome plus the CEK reference result. *)
+let eval_residual_project_constr_field (datum : Cabol_uplc.Uplc_ast.data) :
+    Compile.compile_outcome * Eval_reference.t =
+  let out = compile_residual_project_constr_field () in
+  let ev =
+    match out.artifacts with
+    | None ->
+        Eval_reference.Failure "compile residual_project_constr_field failed"
+    | Some arts -> Eval_reference.evaluate_validator_with_data arts datum
+  in
+  (out, ev)
+
 (** PASC-5 cost-report stub from a compile outcome.
 
     Text-size / fingerprint measurements only — **not** ledger-era CPU or

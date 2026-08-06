@@ -4063,6 +4063,61 @@ let test_residual_project_three_axes_reject_lovelace _ =
        (Eval_reference.string_of_outcome ev))
     (Eval_reference.is_failure ev)
 
+(** W10 / NR-CONSTR-CEK: the same compiled residual takes a bare product
+    [Data] argument shaped [Constr 0 [ B beneficiary; I deadline ]] (built
+    via [Sc_fixture.data_vesting_datum]) and projects field 1 (the deadline
+    integer) directly, accepting iff the teaching lower-bound 500 is
+    strictly less than the deadline. Two different product Data blobs
+    (accept deadline 1000 / reject deadline 400) must give opposite
+    outcomes — the anti-theater bar for field-dependent CEK at the
+    Constr-product rung (shallower than the W7 ScriptContext deadline
+    walk). The beneficiary bytes are irrelevant to the walk (field 0 is
+    skipped) so a local stand-in is used; [src/kernel] is outside the
+    PasCard ACL and [c01_beneficiary] is not exposed in
+    [Sc_fixture.mli]. *)
+let test_residual_project_constr_field_accept _ =
+  (* PubKeyHash stand-in; datum shape matches Sc_fixture.data_vesting_datum. *)
+  let beneficiary = "c01_beneficiary_pkh" in
+  let datum =
+    Cabol_kernel.Sc_fixture.data_vesting_datum
+      ~beneficiary ~deadline_ms:1_000
+  in
+  let out, ev = Pascard.eval_residual_project_constr_field datum in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("project-constr-field accept compile: " ^ diags)
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf
+       "project constr-field accept (deadline 1000, lower_bound 500) → unit; \
+        got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+let test_residual_project_constr_field_reject _ =
+  let beneficiary = "c01_beneficiary_pkh" in
+  let datum =
+    Cabol_kernel.Sc_fixture.data_vesting_datum
+      ~beneficiary ~deadline_ms:400
+  in
+  let out, ev = Pascard.eval_residual_project_constr_field datum in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("project-constr-field reject compile: " ^ diags)
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf
+       "project constr-field reject (deadline 400, lower_bound 500) → \
+        Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
 let test_blueprint_real_compiled_code_hex _ =
   let p = Pascard.always_accept_ast () in
   let out = Pascard.compile_program p in
@@ -4601,6 +4656,10 @@ let suite =
          >:: test_residual_project_three_axes_reject_deadline;
          "W9: residual project three-axes reject lovelace (0, 1000, have=3)"
          >:: test_residual_project_three_axes_reject_lovelace;
+         "W10: residual project constr-field accept (deadline 1000)"
+         >:: test_residual_project_constr_field_accept;
+         "W10: residual project constr-field reject (deadline 400)"
+         >:: test_residual_project_constr_field_reject;
          "PASC-5: blueprint real double-CBOR compiledCode hex"
          >:: test_blueprint_real_compiled_code_hex;
          "PASC-4: residual list-walk sum HeadList"

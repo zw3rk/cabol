@@ -711,6 +711,33 @@ val eval_residual_project_three_axes :
   Cabol_kernel.Sc_fixture.t ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
+(** W10 / NR-CONSTR-CEK: residual that takes a bare product [Data] argument
+    shaped [Constr 0 [ B beneficiary; I deadline ]] (e.g.
+    [Sc_fixture.data_vesting_datum]) and projects field 1 (the deadline
+    integer) directly, accepting iff a teaching lower-bound (default [500])
+    is strictly less than the deadline.
+
+    Unlike the W6–W9 residuals the program parameter is the product [Data]
+    itself, not a full ScriptContext blob — the shallowest possible field
+    projection over the BE-009 CEK fragment
+    ([UnConstrData]→[SndPair]→[TailList]→[HeadList]→[UnIData]→[PLt]→[TIf]).
+    Same compiled residual, two product Data blobs with different deadline
+    fields (accept 1000 / reject 400) → opposite outcomes (anti-theater for
+    field-dependent CEK at the Constr-product rung). *)
+val residual_project_constr_field_cps :
+  ?name:string -> ?lower_bound:int -> unit -> Cabol_cps.Cps_ast.program
+
+val compile_residual_project_constr_field :
+  ?config:Cabol_backend.Backend_config.t ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** Apply the W10 Constr-field residual to a bare product [Data] blob
+    ([datum] is the program's sole argument). *)
+val eval_residual_project_constr_field :
+  Cabol_uplc.Uplc_ast.data ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
 (** {1 PASC-5 artifact stubs (cost report + blueprint)} *)
 
 (** Compact JSON cost-report stub from a compile outcome.
