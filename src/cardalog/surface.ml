@@ -1,15 +1,16 @@
 (** CardaLog surface — minimal line-oriented facts → residual sum-threshold
-    (W8) and residual NAF stand-in (W9).
+    (W8), residual NAF stand-in (W9), and minimal RULE surface (W10).
 
     This is NOT a full Datalog surface grammar (see [AUDIT-PREVIEW] open
     items). It is a deliberately tiny line-oriented reader that loads ground
     integer facts, picks a predicate + column, and wires the result to a
-    RESIDUAL path. Two residual paths ship:
+    RESIDUAL path. Three residual paths ship:
 
     - **W8 plain sum-threshold** ([Relcore.compile_residual_sum_threshold]):
       the accept/reject outcome is decided by residual UPLC that folds a
       [List Data] of [IData] amounts on-chain and runs [PLte threshold sum]
-      — NOT by a host boolean. Reached when NO [FORBID] directive is present.
+      — NOT by a host boolean. Reached when NO [FORBID]/[RULE] directive is
+      present.
     - **W9 residual NAF stand-in** ([Relcore.compile_residual_naf_stand_in]):
       the outcome is decided on-chain by the CONJUNCTION of the allow-sum
       fold ([PLte threshold sum]) AND a forbid-bag [PNullList] null check
@@ -17,6 +18,14 @@
       directive is present. This is the stand-in for a Datalog rule like
       [ok :- payment(X), X >= 10, not forbidden(_).] (no rule/variable
       surface shipped — see [AUDIT-PREVIEW] §5).
+    - **W10 minimal RULE surface** ([compile_rule]): a [RULE head :-
+      pred(var).] directive is resolved HOST-SIDE by the finite RelCore join
+      engine ([Relcore.saturate] derives the head atoms over a finite
+      extensional relation), then the DERIVED head predicate's amount column
+      feeds the SAME W6 residual sum-threshold fold. Reached when a [RULE]
+      directive is present (and no [FORBID]). The rule is a SINGLE positive
+      enumerating goal — trivially stratified, terminating, no negation, no
+      recursion, no multi-stratum scheduler (see [AUDIT-PREVIEW] §3.5/§5).
 
     The host-decided paths ([Facts.compile_decision] /
     [Relcore.compile_payment_sum_threshold]) are deliberately NOT used here;
@@ -31,6 +40,7 @@
       PREDICATE <name>.                 optional: which pred to sum (else first FACT)
       COLUMN <int>.                     optional: which arg column (default 0)
       FORBID <name>.                    optional: forbidden pred (selects NAF path)
+      RULE <head>(<v>) :- <pred>(<v>).  optional: finite rule → residual (W10)
       v}
 
     WO surface residual example (W8 sum-threshold):
@@ -42,10 +52,23 @@
       v}
 
     Sums to 30 ≥ 25 → accept, decided by the on-chain fold (N=2 ≤
-    [Relcore.max_residual_sum_n]). See [compile] for the one-shot path
-    (auto-routes to NAF when [FORBID] is present) and
-    [parse]/[resolve]/[compile_policy] for the staged sum-threshold path,
-    or [resolve_naf]/[compile_naf] for the staged NAF path. *)
+    [Relcore.max_residual_sum_n]). WO surface RULE residual example (W10):
+
+      {v
+      FACT payment(5).
+      FACT payment(15).
+      RULE ok(X) :- payment(X).
+      THRESHOLD 10.
+      v}
+
+    Host derives [ok(X)] for X in {5, 15} via the finite RelCore join, then
+    sums the DERIVED [ok] amounts (5 + 15 = 20 ≥ 10) → accept, decided by
+    the on-chain fold over the projected head column. See [compile] for the
+    one-shot path (auto-routes to NAF when [FORBID] is present, to the rule
+    path when [RULE] is present) and [parse]/[resolve]/[compile_policy] for
+    the staged sum-threshold path, [resolve_naf]/[compile_naf] for the
+    staged NAF path, or [resolve_rule]/[compile_rule] for the staged rule
+    path. *)
 
 open Cabol_backend
 
@@ -59,6 +82,18 @@ type stmt =
   | Predicate of { name : string; line : int }
   | Column of { index : int; line : int }
   | Forbid of { name : string; line : int }
+  (** [W10] — minimal finite rule surface. Host-resolved by the RelCore join
+      engine, then the derived head column feeds the W6 residual fold (see
+      [compile_rule]). The body is exactly ONE positive enumerating goal — a
+      single [pred(var)] literal (no negation, no multi-body recursion, no
+      comparison; see [AUDIT-PREVIEW] §3.5). *)
+  | Rule of {
+      head : string;
+      body_pred : string;
+      head_var : string;
+      body_var : string;
+      line : int;
+    }
 
 (** A parsed surface program: statements in source order. *)
 type program = stmt list
@@ -85,6 +120,8 @@ let stmt_to_string (s : stmt) : string =
   | Predicate { name; _ } -> Printf.sprintf "PREDICATE %s" name
   | Column { index; _ } -> Printf.sprintf "COLUMN %d" index
   | Forbid { name; _ } -> Printf.sprintf "FORBID %s" name
+  | Rule { head; body_pred; head_var; body_var; _ } ->
+    Printf.sprintf "RULE %s(%s) :- %s(%s)" head head_var body_pred body_var
 
 (** {1 Per-line scanning helpers} *)
 
@@ -201,6 +238,96 @@ let parse_forbid ~line ~raw (after : string) : (stmt, parse_error) result =
     err ~line ~raw (Printf.sprintf "FORBID: expected identifier, found %S" s)
   else Ok (Forbid { name = s; line })
 
+(** {2 W10 — minimal RULE surface grammar}
+
+    The W10 rule is a deliberately tiny slice of the Datalog rule shape:
+
+      {v RULE <head>(<head_var>) :- <body_pred>(<body_var>). v}
+
+    Constraints (see [AUDIT-PREVIEW] §3.5 open items): exactly ONE body
+    goal, exactly ONE head variable and ONE body variable, the body is a
+    POSITIVE enumerating literal (no negation, no [not]), no comparison
+    ([X >= 10]), and no recursion / multi-stratum scheduler. The shared
+    variable is the head variable bound by the single body goal: a rule
+    like [RULE ok(X) :- payment(X)] has [body_var = head_var = "X"], which
+    is the finite single-arg-vector join shape. Distinct variable names
+    ([ok(Y) :- payment(X)]) are also accepted: the body binds [X] and the
+    head keeps [Y] in lockstep — but since there is no join across goals,
+    [Y] must be the same as [X] for the head to be derivable (otherwise
+    the head is unsafe and derives nothing; the rule is still well-formed
+    and lowers to an empty derived relation). This parser is structural;
+    [Relcore.check_mode] is the authority on rule safety. *)
+
+(** Split the text after [RULE] into head and body around the [:-] neck.
+
+    [after] is the statement body with the trailing period already stripped
+    (the caller [parse_statement] handles the period). Returns [Ok (head,
+    body)] or a located error. Exactly one [:-] is required. *)
+let split_rule_neck ~line ~raw (after : string) :
+    (string * string, parse_error) result =
+  let s = String.trim after in
+  match String.index_opt s ':' with
+  | None -> err ~line ~raw "RULE: expected ':-' (form: RULE head(V) :- body(V).)"
+  | Some colon ->
+    (* The neck is the two chars [:-]; a lone [:] (e.g. [RULE a : b]) is
+       rejected so the Datalog neck is unambiguous. *)
+    if colon + 1 >= String.length s || s.[colon + 1] <> '-' then
+      err ~line ~raw "RULE: expected ':-' neck, found lone ':'"
+    else
+      let head = String.trim (String.sub s 0 colon) in
+      let body = String.trim (String.sub s (colon + 2) (String.length s - colon - 2)) in
+      if head = "" then err ~line ~raw "RULE: missing head before ':-'"
+      else if body = "" then err ~line ~raw "RULE: missing body after ':-'"
+      else Ok (head, body)
+
+(** Parse [<pred>(<var>)] — a single-variable predicate application.
+
+    Used for BOTH the head and the body of a W10 rule (they share the
+    shape). Returns the predicate name and the variable name (a nonempty
+    identifier). Errors point at the offending construct. *)
+let parse_unary_pred ~line ~raw ~kw (s : string) :
+    (string * string, parse_error) result =
+  match String.index_opt s '(' with
+  | None ->
+    err ~line ~raw
+      (Printf.sprintf "RULE %s: expected '(' (form: %s(V))" kw kw)
+  | Some lp ->
+    let pred = String.trim (String.sub s 0 lp) in
+    if pred = "" then
+      err ~line ~raw (Printf.sprintf "RULE %s: missing predicate name before '('" kw)
+    else if not (is_valid_ident pred) then
+      err ~line ~raw (Printf.sprintf "RULE %s: invalid predicate name %S" kw pred)
+    else
+      let n = String.length s in
+      if n < lp + 1 || s.[n - 1] <> ')' then
+        err ~line ~raw
+          (Printf.sprintf "RULE %s: expected ')' closing the argument" kw)
+      else
+        let var = String.trim (String.sub s (lp + 1) (n - lp - 2)) in
+        if var = "" then
+          err ~line ~raw (Printf.sprintf "RULE %s: missing variable in (...)" kw)
+        else if not (is_valid_ident var) then
+          err ~line ~raw (Printf.sprintf "RULE %s: invalid variable %S" kw var)
+        else Ok (pred, var)
+
+(** Parse [RULE head(V) :- body(V).] (the text after the [RULE] keyword).
+
+    The W10 slice accepts exactly one body goal [body_pred(body_var)] and
+    one head [head(head_var)], both single-variable. No negation, no
+    comparison, no multi-goal body — a full Datalog surface remains future
+    work (see [AUDIT-PREVIEW] §5). *)
+let parse_rule ~line ~raw (after : string) : (stmt, parse_error) result =
+  match split_rule_neck ~line ~raw after with
+  | Error e -> Error e
+  | Ok (head_s, body_s) ->
+    (match parse_unary_pred ~line ~raw ~kw:"head" head_s with
+     | Error e -> Error e
+     | Ok (head, head_var) ->
+       (match parse_unary_pred ~line ~raw ~kw:"body" body_s with
+        | Error e -> Error e
+        | Ok (body_pred, body_var) ->
+          Ok (Rule { head; body_pred; head_var; body_var; line })))
+
 (** Parse one non-blank, non-comment line into a statement.
 
     [raw] is the original line text (for error messages); [trimmed] is its
@@ -229,6 +356,7 @@ let parse_statement ~line ~raw (trimmed : string) : (stmt, parse_error) result =
     | "PREDICATE" -> parse_predicate ~line ~raw after
     | "COLUMN" -> parse_column ~line ~raw after
     | "FORBID" -> parse_forbid ~line ~raw after
+    | "RULE" -> parse_rule ~line ~raw after
     | _ -> err ~line ~raw (Printf.sprintf "unknown statement keyword %S" kw)
 
 (** {1 Parse} *)
@@ -432,17 +560,129 @@ let compile_naf ?(name = "CardaLog-surface-naf") ?config
     ~allow_pred:p.naf_pred ~allow_col:p.naf_col ~threshold:p.naf_threshold
     ~forbid_pred:p.naf_forbid ~forbid_col:p.naf_forbid_col ()
 
+(** {1 W10 — minimal RULE surface → finite host resolve → residual}
+
+    A [RULE head(V) :- body_pred(V).] directive is resolved HOST-SIDE by the
+    finite RelCore join engine: [Relcore.saturate] derives the head atoms
+    ([Relcore.derive_rule], a nested-loop join over a finite extensional
+    relation), then the DERIVED head predicate's amount column feeds the SAME
+    W6 residual sum-threshold fold ([compile_residual_sum_threshold]).
+
+    This is "host resolve finite → residual": the host does the (terminating,
+    finite) relational derivation, and the accept/reject OUTCOME is still
+    decided on-chain by the fold + [PLte]. The rule is a SINGLE positive
+    enumerating goal — trivially stratified, no negation, no recursion, no
+    multi-stratum scheduler (see [AUDIT-PREVIEW] §3.5/§5). *)
+
+(** A parsed W10 surface rule ([head] derived from a single [body_pred] goal
+    over one shared variable). [body_var] may differ from [head_var]; when it
+    does, the head variable is not bound by the body and [Relcore.check_mode]
+    (CLOG-E1004) makes the rule derive nothing — a well-formed but empty
+    derivation, lowered honestly to an empty head relation. *)
+type surface_rule = {
+  r_head : string;
+  r_body_pred : string;
+  r_head_var : string;
+  r_body_var : string;
+}
+
+(** The (last) [RULE] directive in a program, if any. Used by the one-shot
+    [compile] to auto-route to the W10 rule path when a [RULE] is present. *)
+let rule_directive (prog : program) : surface_rule option =
+  last_directive prog (function
+    | Rule { head; body_pred; head_var; body_var; _ } ->
+      Some { r_head = head; r_body_pred = body_pred; r_head_var = head_var;
+             r_body_var = body_var }
+    | _ -> None)
+
+(** Build a [Relcore.rule] from a surface rule.
+
+    The body is exactly ONE positive enumerating goal ([Relcore.pos]); the
+    head carries its single variable as a [PVar]. Determinism is declared
+    [SemiDet] but is NOT enforced here: a surface rule like [ok(X) :-
+    payment(X)] is a finite enumerator that legitimately derives as many head
+    atoms as the body relation has rows, so [Relcore.check_determinism]
+    (which caps SemiDet at ≤1 solution) does not apply to the surface slice.
+    [Relcore.derive_rule] runs [Relcore.check_mode] (range-restriction /
+    safe-negation) regardless, so an unsafe rule (head var unbound by the
+    single body goal) derives nothing — see [AUDIT-PREVIEW] §3.5. *)
+let relcore_rule_of (r : surface_rule) : Relcore.rule =
+  {
+    name = "surface-rule-" ^ r.r_head;
+    head = r.r_head;
+    head_args = [ Relcore.PVar r.r_head_var ];
+    body = [ Relcore.pos r.r_body_pred [ Relcore.PVar r.r_body_var ] ];
+    det = Relcore.SemiDet;
+  }
+
+(** Resolve a parsed program with a [RULE] directive into a residual
+    sum-threshold policy over the DERIVED head predicate.
+
+    Requires a [THRESHOLD] and a [RULE]. The fact base is built from every
+    [FACT] statement, then SATURATED with the rule ([Relcore.saturate]) so the
+    head relation is populated host-side by the finite join. The sum predicate
+    is the rule HEAD (the derived relation); [COLUMN] defaults the head column
+    to 0. The returned [policy.base] is the saturated base — the host did the
+    finite derivation; [compile_rule] hands the derived head column to the W6
+    residual fold, which decides accept/reject on-chain. *)
+let resolve_rule (prog : program) : (policy, parse_error) result =
+  let prog_err line msg = Error { line; msg; raw = "<program>" } in
+  let threshold =
+    last_directive prog (function Threshold { value; _ } -> Some value | _ -> None)
+  in
+  match (threshold, rule_directive prog) with
+  | None, _ -> prog_err 0 "no THRESHOLD statement in program"
+  | _, None -> prog_err 0 "no RULE statement in program"
+  | Some threshold, Some r ->
+    let base = build_base prog in
+    let rule = relcore_rule_of r in
+    (* Finite host derivation: saturate the base with the single rule. The
+       rule is nonrecursive (one positive goal), so this terminates in one
+       step; [Relcore.saturate] caps iterations as a hard guard. *)
+    let saturated = Relcore.saturate base [ rule ] in
+    let col =
+      match
+        last_directive prog (function Column { index; _ } -> Some index | _ -> None)
+      with
+      | Some c -> c
+      | None -> 0
+    in
+    Ok { pred = r.r_head; col; threshold; base = saturated }
+
+(** Compile a resolved W10 rule policy to residual UPLC via
+    [Relcore.compile_residual_sum_threshold].
+
+    The accept/reject outcome is decided ON-CHAIN by the W6 fold + [PLte
+    threshold sum] over the DERIVED head column. The host did the finite
+    relational derivation during [resolve_rule]; it computes NO boolean. The
+    derived head amounts must fit the residual bound (N ≤
+    [Relcore.max_residual_sum_n], 8) or the residual builder raises
+    [Invalid_argument] rather than silently truncating. *)
+let compile_rule ?(name = "CardaLog-surface-rule") ?config (p : policy) :
+    Compile.compile_outcome =
+  Relcore.compile_residual_sum_threshold ?config ~name p.base ~pred:p.pred
+    ~col:p.col ~threshold:p.threshold ()
+
 (** Does a parsed program carry a [FORBID] directive? Used by the one-shot
     [compile] to auto-route to the NAF stand-in when a [FORBID] is present. *)
 let has_forbid (prog : program) : bool =
   List.exists (function Forbid _ -> true | _ -> false) prog
 
+(** Does a parsed program carry a [RULE] directive? Used by the one-shot
+    [compile] to auto-route to the W10 rule path when a [RULE] is present. *)
+let has_rule (prog : program) : bool =
+  List.exists (function Rule _ -> true | _ -> false) prog
+
 (** One-shot parse → resolve → compile.
 
-    Auto-routes to the residual NAF stand-in
-    ([resolve_naf] → [compile_naf]) when a [FORBID] directive is present,
-    else to the W8 plain sum-threshold ([resolve] → [compile_policy]). A
-    malformed surface program (parse or resolve error) raises
+    Auto-routing precedence (a program carries at most one of these in
+    practice; if both appear, [FORBID] wins so the NAF stand-in is reached):
+      - [FORBID] present → residual NAF stand-in ([resolve_naf] → [compile_naf]);
+      - else [RULE] present → W10 finite host resolve → residual
+        ([resolve_rule] → [compile_rule]);
+      - else W8 plain sum-threshold ([resolve] → [compile_policy]).
+
+    A malformed surface program (parse or resolve error) raises
     [Invalid_argument] carrying the formatted parse-error message. *)
 let compile ?(name = "CardaLog-surface-residual") ?config (src : string) :
     Compile.compile_outcome =
@@ -460,6 +700,16 @@ let compile ?(name = "CardaLog-surface-residual") ?config (src : string) :
           else name
         in
         compile_naf ~name:naf_name ?config p)
+    else if has_rule prog then
+      (* W10 rule path: [RULE] present → resolve_rule → compile_rule. *)
+      (match resolve_rule prog with
+       | Error e -> invalid_arg (parse_error_message e)
+       | Ok p ->
+        let rule_name =
+          if name = "CardaLog-surface-residual" then "CardaLog-surface-rule"
+          else name
+        in
+        compile_rule ~name:rule_name ?config p)
     else
       (* W8 plain sum-threshold path. *)
       (match resolve prog with

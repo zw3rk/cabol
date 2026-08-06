@@ -8,8 +8,12 @@ finished audit report.
 **Freeze candidate (W4):** CLOG-0…7 dossier **seed bar** closed under
 `src/cardalog` + `test/cardalog` with residual accept/reject via
 `Eval_reference`; W8 adds a minimal facts-only text surface that reaches
-the W6 residual fold. Full Datalog surface syntax, multi-stratum
-scheduler, and on-chain relational engine remain out of scope.
+the W6 residual fold; W9 adds a `FORBID` directive that auto-routes to a
+residual NAF stand-in; W10 adds a minimal `RULE head(V) :- pred(V).`
+surface that the host resolves via the finite RelCore join, then feeds the
+derived head column to the SAME W6 residual fold. Full Datalog surface
+syntax, multi-stratum scheduler, and on-chain relational engine remain out
+of scope.
 
 ## 1. Finite relational model — no on-chain Prolog
 
@@ -283,6 +287,69 @@ and the forbid side is a list-emptiness test, not a general negated
 goal. A full CardaLog Datalog surface (rules, recursion, NAF as
 first-class syntax) remains future work; see §5.
 
+### 3.5 Minimal RULE surface → finite host resolve → residual (W10)
+
+W8/W9 reach the residual fold from ground facts directly (`FACT` → column
+projection → W6 fold). W10 adds a tiny **rule** to the surface so the
+residual fold runs over a **host-derived** relation, not just asserted
+facts:
+
+- `Surface.parse` recognises `RULE <head>(<v>) :- <body_pred>(<v>).` — a
+  single-variable head and a SINGLE positive enumerating body goal sharing
+  one variable (the Datalog neck `:-`, no negation, no comparison, no
+  multi-goal body). Parse errors are located and loud (missing `:-`, lone
+  `:`, missing `(`/`)`, bad predicate/variable names).
+- `Surface.resolve_rule` builds a `Relcore.fact_base` from every `FACT`,
+  constructs a `Relcore.rule` (one `Relcore.pos` body goal), and
+  **saturates** the base with it (`Relcore.saturate` → `derive_rule`,
+  a finite nested-loop join over the extensional relation). The rule is
+  nonrecursive (one positive goal), so this terminates in one step. The
+  sum predicate is the rule **HEAD** (the derived relation); `COLUMN`
+  defaults the head column to 0.
+- `Surface.compile_rule` hands the saturated base + derived head pred to
+  the **SAME frozen W6 fold** (`Relcore.compile_residual_sum_threshold`):
+  `mkNilData`/`iData`/`mkCons` build + unrolled
+  `headList`/`tailList`/`unIData`/`addInteger` walk + `lessThanEqualsInteger`
+  decision, N ≤ `max_residual_sum_n`. The host did the finite relational
+  derivation; it computes NO boolean. The accept/reject OUTCOME is decided
+  on-chain by the fold over the DERIVED head column.
+- `Surface.compile` AUTO-ROUTES: a `FORBID` present → NAF stand-in
+  (§3.4); else a `RULE` present → W10 rule path (`resolve_rule` →
+  `compile_rule`); else W8 plain sum-threshold. The W8/W9 paths stay
+  frozen.
+
+This is "host resolve finite → residual": the relational work (join,
+derivation) happens host-side over a finite relation (the one place a
+search is permitted — see §1), and the residual stays a plain scalar sum
+fold carrying no rule engine. Anti-theater: the residual fold builtins
+appear in the UPLC on **both** accept and reject paths (the decision is
+the runtime outcome of the fold over the derived head column). Verified
+with `Eval_reference`:
+- WO example `FACT payment(5). FACT payment(15). RULE ok(X) :- payment(X).
+  THRESHOLD 10.` derives `ok(5), ok(15)` host-side, sums the derived `ok`
+  column to 20 ≥ 10 → unit (`test_surface_rule_accept`);
+- same rule + body but `THRESHOLD 100` → `Failure` + error term, the fold
+  builtins still on the reject path (`test_surface_rule_reject`);
+- SAME rule, body `{5,15}` (derived sum 20 ≥ 10 accept) vs. body `{5}`
+  (derived sum 5 < 10 reject) → different outcomes driven by the derived
+  head column via the finite host join (`test_surface_rule_two_bodies`,
+  anti-theater);
+- parse/resolve/defaults covered (`test_surface_rule_parse`,
+  `test_surface_rule_parse_distinct_vars`, `test_surface_rule_parse_errors`,
+  `test_surface_rule_resolve_missing`, `test_surface_rule_resolve_defaults`).
+- AUDIT-honesty (`test_surface_rule_audit_no_engine`): the residual is
+  structurally a W6 scalar fold — it carries the list/int builtins but no
+  `saturate`/`derive_rule`/choicepoint machinery. There is no on-chain
+  relational engine.
+
+**Open gap (honest):** this is a single-goal, single-variable, positive
+rule slice — **not a Datalog surface**. There is no multi-body join, no
+negation, no comparison (`X >= 10`), no recursion, and no multi-stratum
+scheduler. The host derivation is the finite RelCore join (the permitted
+place for relational search); the on-chain residual is the bounded scalar
+sum fold. A full CardaLog Datalog surface (multi-goal rules, recursion,
+NAF as first-class syntax, on-chain relational engine) is out of scope.
+
 ## 4. Planner string (CLOG-6)
 
 `explain_plan` emits a deterministic multi-line plan: header
@@ -316,18 +383,20 @@ markers. Not a cost model — tooling/LSP seed surface.
   Longer amount lists raise `Invalid_argument` rather than silently
   truncating or falling back to a host decision. A real on-chain
   relational/aggregation engine remains future work.
-- **Surface grammar scope (W8/W9).** `Surface`
-  (`src/cardalog/surface.ml`) is a deliberately tiny line-oriented
-  **facts-only** reader: `FACT`/`THRESHOLD`/`PREDICATE`/`COLUMN`
-  (W8) plus `FORBID` (W9), no rule syntax (`:-`), no variables, no
-  recursion, no aggregates-as-syntax. W8 reaches exactly the W6
-  bounded scalar sum residual; W9 adds a `FORBID` directive that
-  auto-routes to the NAF stand-in (§3.4) — a conjunction of an
-  allow-sum fold and a forbid-bag `PNullList` null check. This is a
-  stand-in for a Datalog NAF rule, NOT a Datalog surface (no `X >= 10`
-  comparison, no negated goal as syntax). A full CardaLog Datalog
-  surface (rules, multi-stratum scheduler, on-chain relational engine)
-  is out of scope.
+- **Surface grammar scope (W8/W9/W10).** `Surface`
+  (`src/cardalog/surface.ml`) is a deliberately tiny line-oriented reader:
+  `FACT`/`THRESHOLD`/`PREDICATE`/`COLUMN` (W8) plus `FORBID` (W9) plus a
+  single-goal `RULE head(V) :- pred(V).` (W10), no multi-body joins, no
+  negation as syntax, no recursion, no aggregates-as-syntax. W8 reaches
+  exactly the W6 bounded scalar sum residual; W9 adds a `FORBID` directive
+  that auto-routes to the NAF stand-in (§3.4) — a conjunction of an
+  allow-sum fold and a forbid-bag `PNullList` null check; W10 adds a
+  single-variable positive rule that the host resolves via the finite
+  RelCore join, then feeds the derived head column to the SAME W6 fold
+  (§3.5). These are stand-ins / slices, NOT a full Datalog surface (no `X
+  >= 10` comparison, no negated goal as syntax, no multi-goal body, no
+  recursion). A full CardaLog Datalog surface (rules, multi-stratum
+  scheduler, on-chain relational engine) is out of scope.
 
 ## 6. Shipped test-name anchors (CLOG-7)
 
@@ -409,5 +478,15 @@ the `suite` list). Grep these verbatim:
   - `"W9 surface NAF accept (sum≥thr + empty forbid) via Eval_reference"`
   - `"W9 surface NAF reject (forbid bag non-empty)"`
   - `"W9 surface NAF two forbid bags (anti-theater)"`
+- **W10 — minimal RULE surface → finite host resolve → residual:**
+  - `"W10 surface RULE parse (head/body pred + vars)"`
+  - `"W10 surface RULE parse distinct vars"`
+  - `"W10 surface RULE parse errors (located + loud)"`
+  - `"W10 surface RULE resolve missing (THRESHOLD/RULE)"`
+  - `"W10 surface RULE resolve defaults (pred=head, col=0, derived ok/2)"`
+  - `"W10 surface RULE accept (derived sum ≥ thr) via Eval_reference"`
+  - `"W10 surface RULE reject (derived sum < thr)"`
+  - `"W10 surface RULE two bodies (anti-theater)"`
+  - `"W10 surface RULE AUDIT-honesty (no multi-stratum engine)"`
 - **Witness trust (cross-cutting):**
   - `"CLOG-2 witness recheck hardening (label ≠ trust)"`
