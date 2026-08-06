@@ -436,6 +436,52 @@ val compile_bulk_scan_sum_list_walk_residual :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** {1 W15 — table-row Constr residual (KARD-2 table-shaped bulk)}
+
+    Stronger table-shaped evidence than the W6 list-walk bulk sum: instead of
+    walking a flat [List Data] of [IData] integers, this builder emits a
+    [List Data] of {b row-shaped Data} — each row is
+    [Constr 0 [IData lovelace]] built via [PConstrData] (tag 0) over a
+    one-element field list ([PMkCons]/[PIData]/[PMkNilData]). The walk then
+    destructures each row on chain — [PHeadList]→[PUnConstrData]→[PSndPair]
+    →[PHeadList]→[PUnIData]→[PAdd] — and a final [PLte threshold sum] selects
+    accept/reject under [TIf]. N ≤ [max_bulk_residual_n].
+
+    The in-tree reference evaluator ([Eval_reference]) implements the walk
+    builtins but does {e not} implement [ConstrData]; so a residual built here
+    evaluates to [Unsupported] under [Eval_reference], not unit. It is still
+    real UPLC — [pluc] (0.2.0) supports [constrData] and measures the residual
+    in real Cardano execution units (the KARD-2 table-shaped measured-residual
+    bar). Do {e not} fake unit/Failure under the in-tree CEK; assert
+    [is_unsupported]. Full recursive ArrayCore table kernels (unbounded fold,
+    multi-column schema, table-level fusion) remain OPEN (KARD-4/5). *)
+
+(** Build a W15 table-row residual CPS program: emit a real [List Data] of
+    [Constr 0 [IData lovelace]] rows, walk it unrolled destructuring each row
+    on chain, and accept iff [threshold ≤ sum]. Empty [amounts] sums to 0.
+    Raises [invalid_arg] when N > [max_bulk_residual_n]. *)
+val bulk_table_row_sum_residual_program :
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  Cabol_cps.Cps_ast.program
+
+(** Compile a W15 table-row Constr residual threshold proof. The emitted UPLC
+    contains the row builtins ([mkNilData]/[iData]/[mkCons]/[constrData] for
+    the build; [headList]/[tailList]/[unConstrData]/[sndPair]/[unIData] for
+    the walk), a residual [addInteger] fold, and the [PLte] check. The in-tree
+    [Eval_reference] returns [Unsupported] (no [constrData]); [pluc] measures
+    it in real ledger units. *)
+val compile_bulk_table_row_sum_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** {1 KARD-3 — group-then-residual bulk sum}
 
     Host [group_by] selects a pool by key; that pool's amounts feed the
@@ -729,6 +775,28 @@ val pluc_cost_of_uplc :
     (see [pluc_cost_of_uplc]). This is the measured-residual-emission
     evidence bar. *)
 val pluc_cost_of_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  (pluc_cost, string) result
+
+(** {2 W15 table-row cost report (pluc)}
+
+    The measured ledger cost of the W15 table-row residual via
+    [pluc --costs-stdout] — the KARD-2 {b table-shaped} measured-residual
+    bar. Mirrors [pluc_cost_of_residual] (W12, KARD-2) but measures the
+    [Constr 0 [IData lovelace]] row walk. [pluc] (0.2.0) supports
+    [constrData], so the residual measures even though the in-tree
+    [Eval_reference] does not reduce [constrData]. *)
+
+(** Measure the ledger cost of a W15 table-row residual via
+    [pluc --costs-stdout]. pluc-dependent: guard with [pluc_on_path]; [Error]
+    when pluc is missing or the residual rejects. Use an accepting
+    [threshold]. *)
+val pluc_cost_of_table_row_residual :
   ?config:Cabol_backend.Backend_config.t ->
   name:string ->
   amounts:int list ->

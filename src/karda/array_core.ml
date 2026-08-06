@@ -1352,6 +1352,216 @@ let compile_bulk_scan_sum_list_walk_residual ?config ~(name : string)
   in
   Compile.compile_from_cps config input
 
+(** {1 W15 — table-row Constr residual (KARD-2 table-shaped bulk)}
+
+    Stronger table-shaped evidence than [bulk_sum_list_walk_residual_program]:
+    instead of walking a flat [List Data] of [IData] integers, this builder
+    emits a [List Data] of {b row-shaped Data} — each row is
+    [Constr 0 [IData lovelace]] via [PConstrData] (tag 0) over a one-element
+    field list ([PMkCons]/[PIData]/[PMkNilData]). The walk then destructures
+    each row on chain — [PHeadList] peels a row, [PUnConstrData] splits it to
+    [Pair tag (List Data fields)], [PSndPair] selects the fields list,
+    [PHeadList] peels the first field, [PUnIData] unwraps it to an integer,
+    and [PAdd] folds it into the accumulator. A final [PLte threshold sum]
+    selects accept/reject under [TIf].
+
+    This is the W15 table-row residual: the lovelace travels through real
+    row-shaped [Constr] Data on chain, not a flat int list. N ≤
+    [max_bulk_residual_n].
+
+    {b Honest CEK note:} the in-tree reference evaluator
+    ([Eval_reference]) implements the {e walk} builtins
+    ([UnConstrData]/[SndPair]/[HeadList]/[UnIData]) but does {e not}
+    implement [ConstrData] (it falls to [Unsupported]); so a residual built
+    here evaluates to [Unsupported] under [Eval_reference], not unit. The
+    residual is still real UPLC — [pluc] (0.2.0) supports [constrData] and
+    measures the residual in real Cardano execution units (the KARD-2
+    table-shaped measured-residual bar). Do {e not} fake unit/Failure under
+    the in-tree CEK; assert [is_unsupported]. *)
+
+(** Build a [List Data] of row-shaped Data: each row is
+    [Constr 0 [IData x]]. Right-to-left: start from [PMkNilData] (empty list),
+    then for each lovelace [x] (innermost-first) build the one-element field
+    list [mkCons (iData x) mkNilData], wrap it as a [Constr 0] row with
+    [PConstrData], and cons it onto the running tail with [PMkCons]. [k_done]
+    receives the bound variable name of the fully-built list.
+
+    Each [PMkCons] uses the literal continuation name ["trow"] for the bound
+    cons cell, threaded as [tail_var] / passed to [k_done]; continuation names
+    for the empty list, the inner field list, the idata, and each constr row
+    are freshened. Tag is the literal [0]. *)
+let build_constr_rows_data (sp : Cps_builder.span) (xs : int list)
+    (k_done : string -> Cps_ast.term) : Cps_ast.term =
+  (* Build one [Constr 0 [IData x]] row bound to [row_k]; a fresh
+     [k_done] receives the bound row variable. The row is [constrData 0
+     (mkCons (iData x) mkNilData)]. *)
+  let build_row (x : int) (k_done : string -> Cps_ast.term) : Cps_ast.term =
+    (* mkNilData → empty field list. *)
+    let k_fnil = fresh_name "k_tfnil" in
+    let fv = fresh_name "tfnil" in
+    let k_idata = fresh_name "k_tidata" in
+    let d = fresh_name "td" in
+    (* mkCons (iData x) mkNilData → one-element field list bound to [fl]. *)
+    let k_fcons = fresh_name "k_tfcons" in
+    let fl = fresh_name "tfl" in
+    (* constrData 0 fl → row Data bound to [row]. *)
+    let k_constr = fresh_name "k_tconstr" in
+    let row = fresh_name "trow_data" in
+    Cps_builder.letcont sp k_fnil [ fv ]
+      (Cps_builder.letcont sp k_idata [ d ]
+         (Cps_builder.letcont sp k_fcons [ fl ]
+            (Cps_builder.letcont sp k_constr [ row ] (k_done row)
+               (Cps_builder.prim sp Cps_ast.PConstrData
+                  [ Cps_builder.int sp 0; Cps_builder.var sp fl ]
+                  k_constr))
+            (Cps_builder.prim sp Cps_ast.PMkCons
+               [ Cps_builder.var sp d; Cps_builder.var sp fv ]
+               k_fcons))
+         (Cps_builder.prim sp Cps_ast.PIData [ Cps_builder.int sp x ] k_idata))
+      (Cps_builder.prim sp Cps_ast.PMkNilData [ Cps_builder.unit sp ] k_fnil)
+  in
+  (* Cons rows right-to-left onto the tail; the outer cons cell uses the
+     literal continuation name ["trow"] for the bound list, matching
+     [build_int_list_data]'s "l" convention. *)
+  let rec build (xs : int list) (k_done : string -> Cps_ast.term) :
+      Cps_ast.term =
+    match xs with
+    | [] ->
+        let k_nil = fresh_name "k_rownil" in
+        let v = fresh_name "rownil" in
+        Cps_builder.letcont sp k_nil [ v ] (k_done v)
+          (Cps_builder.prim sp Cps_ast.PMkNilData [ Cps_builder.unit sp ] k_nil)
+    | x :: rest ->
+        let k_cons = fresh_name "k_rowcons" in
+        build rest (fun tail_var ->
+            Cps_builder.letcont sp k_cons [ "trow" ] (k_done "trow")
+              (build_row x (fun row_var ->
+                   Cps_builder.prim sp Cps_ast.PMkCons
+                     [ Cps_builder.var sp row_var;
+                       Cps_builder.var sp tail_var ]
+                     k_cons)))
+  in
+  build xs k_done
+
+(** Build residual CPS: emit a [List Data] of [Constr 0 [IData lovelace]] rows,
+    walk it unrolled, destructuring each row on chain
+    ([headList]→[unConstrData]→[sndPair]→[headList]→[unIData]→[addInteger]),
+    then residual-compare [PLte threshold sum] → halt unit / [TError].
+
+    Empty [amounts] sums to 0 (the built empty list is walked zero times, so
+    the threshold check runs against a literal [int 0]). N ≤
+    [max_bulk_residual_n]. The walk is unrolled (no recursive letcont —
+    codegen forbids a free recursive continuation). *)
+let bulk_table_row_sum_residual_program ~(name : string) ~(amounts : int list)
+    ~(threshold : int) ~(reject_message : string) : Cps_ast.program =
+  let n = List.length amounts in
+  if n > max_bulk_residual_n then
+    invalid_arg
+      (Printf.sprintf
+         "Array_core.bulk_table_row_sum_residual_program: N=%d exceeds bound %d"
+         n max_bulk_residual_n);
+  let sp = span_for name in
+  let halt_ok = Cps_builder.halt sp (Cps_builder.unit sp) in
+  let fail = Cps_builder.error sp reject_message in
+  (* Residual [PLte threshold sum_var] under identity-cont, then TIf. *)
+  let thr_check (sum_var : string) : Cps_ast.term =
+    let k = fresh_name "k_trle" in
+    let r = fresh_name "r_trle" in
+    Cps_builder.letcont sp k [ r ]
+      (Cps_builder.if_ sp (Cps_builder.var sp r) halt_ok fail)
+      (Cps_builder.prim sp Cps_ast.PLte
+         [ Cps_builder.int sp threshold; Cps_builder.var sp sum_var ]
+         k)
+  in
+  (* Walk [lst_var] row-by-row, [remain] rows left. Each row:
+     headList lst → row; tailList lst → rest; unConstrData row →
+     Pair tag fields; sndPair pair → fields; headList fields → field0;
+     unIData field0 → i; addInteger acc i → acc2; walk rest acc2. *)
+  let rec walk (lst_var : string) (acc_var : string) (remain : int) :
+      Cps_ast.term =
+    if remain = 0 then thr_check acc_var
+    else
+      let k_head = fresh_name "k_trh" in
+      let k_tail = fresh_name "k_trt" in
+      let k_unconstr = fresh_name "k_truc" in
+      let k_fields = fresh_name "k_trflds" in
+      let k_field0 = fresh_name "k_trf0" in
+      let k_uni = fresh_name "k_truni" in
+      let k_add = fresh_name "k_tradd" in
+      let row = fresh_name "trrow" in
+      let rest = fresh_name "trrest" in
+      let pair = fresh_name "trpair" in
+      let fields = fresh_name "trfields" in
+      let field0 = fresh_name "trfield0" in
+      let i = fresh_name "tri" in
+      let acc2 = fresh_name "tracc" in
+      Cps_builder.letcont sp k_head [ row ]
+        (Cps_builder.letcont sp k_tail [ rest ]
+           (Cps_builder.letcont sp k_unconstr [ pair ]
+              (Cps_builder.letcont sp k_fields [ fields ]
+                 (Cps_builder.letcont sp k_field0 [ field0 ]
+                    (Cps_builder.letcont sp k_uni [ i ]
+                       (Cps_builder.letcont sp k_add [ acc2 ]
+                          (walk rest acc2 (remain - 1))
+                          (Cps_builder.prim sp Cps_ast.PAdd
+                             [ Cps_builder.var sp acc_var;
+                               Cps_builder.var sp i ]
+                             k_add))
+                       (* unIData field0 → i. *)
+                       (Cps_builder.prim sp Cps_ast.PUnIData
+                          [ Cps_builder.var sp field0 ] k_uni))
+                    (* headList fields → field0. *)
+                    (Cps_builder.prim sp Cps_ast.PHeadList
+                       [ Cps_builder.var sp fields ] k_field0))
+                 (* sndPair pair → fields. *)
+                 (Cps_builder.prim sp Cps_ast.PSndPair
+                    [ Cps_builder.var sp pair ] k_fields))
+              (* unConstrData row → pair. *)
+              (Cps_builder.prim sp Cps_ast.PUnConstrData
+                 [ Cps_builder.var sp row ] k_unconstr))
+           (* tailList lst → rest. *)
+           (Cps_builder.prim sp Cps_ast.PTailList
+              [ Cps_builder.var sp lst_var ] k_tail))
+        (* headList lst → row. *)
+        (Cps_builder.prim sp Cps_ast.PHeadList
+           [ Cps_builder.var sp lst_var ] k_head)
+  in
+  (* Build the row list via the shared [build_constr_rows_data] helper, then
+     walk it unrolled. *)
+  let body =
+    build_constr_rows_data sp amounts (fun list_var ->
+        Cps_builder.let_ sp "tracc0" (Cps_builder.int sp 0)
+          (walk list_var "tracc0" n))
+  in
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+
+(** Compile a W15 table-row Constr residual threshold proof. The emitted UPLC
+    contains real row builtins ([mkNilData]/[iData]/[mkCons]/[constrData] for
+    the row build; [headList]/[tailList]/[unConstrData]/[sndPair]/[unIData]
+    for the walk), a residual [addInteger] fold, and the [PLte] check. The
+    in-tree [Eval_reference] does not reduce [constrData], so the residual is
+    [Unsupported] there; [pluc] (0.2.0) measures it in real ledger units. *)
+let compile_bulk_table_row_sum_residual ?config ~(name : string)
+    ~(amounts : int list) ~(threshold : int) ~(reject_message : string) () :
+    Compile.compile_outcome =
+  let config = Option.value config ~default:(default_config ()) in
+  let program =
+    bulk_table_row_sum_residual_program ~name ~amounts ~threshold
+      ~reject_message
+  in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "karda";
+      language_version = "0.0.0";
+      purpose = Some Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
 (** {1 KARD-3 — group-then-residual bulk sum (host group_by + residual)}
 
     Host may [group_by] rows and select one pool (by group key). The
@@ -1915,6 +2125,36 @@ let pluc_cost_of_residual ?(config = default_config ()) ~(name : string)
   in
   match out.Compile.artifacts with
   | None -> Error "no artifacts (residual compile failed before pluc)"
+  | Some arts ->
+      pluc_cost_of_uplc ~apply:"(con unit ())"
+        arts.Backend_artifacts.uplc_text
+
+(** {2 W15 table-row cost report (pluc)}
+
+    The measured ledger cost of the W15 table-row residual in real Cardano
+    execution units via [pluc --costs-stdout] — the KARD-2 {b table-shaped}
+    measured-residual bar. Mirrors [pluc_cost_of_residual] (W12, KARD-2) but
+    measures the [Constr 0 [IData lovelace]] table-row walk, not the flat
+    int-list walk. [pluc] (0.2.0) supports [constrData], so the residual
+    measures even though the in-tree [Eval_reference] does not reduce
+    [constrData]. *)
+
+(** Measure the ledger cost of a W15 table-row residual built from
+    [amounts]/[threshold] (same builder as
+    [bulk_table_row_sum_residual_program]). The residual is
+    [program (lam ctx body)], so pluc is given [--arg '(con unit ())'] to
+    force the row build + walk to execute. Use an accepting [threshold] so the
+    walk returns unit rather than hitting [TError] (pluc exits non-zero on
+    [TError]). [Error] when the residual fails to compile or [pluc] fails. *)
+let pluc_cost_of_table_row_residual ?(config = default_config ()) ~(name : string)
+    ~(amounts : int list) ~(threshold : int) ~(reject_message : string) () :
+    (pluc_cost, string) result =
+  let out =
+    compile_bulk_table_row_sum_residual ~config ~name ~amounts ~threshold
+      ~reject_message ()
+  in
+  match out.Compile.artifacts with
+  | None -> Error "no artifacts (table-row residual compile failed before pluc)"
   | Some arts ->
       pluc_cost_of_uplc ~apply:"(con unit ())"
         arts.Backend_artifacts.uplc_text
