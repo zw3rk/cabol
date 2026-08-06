@@ -288,6 +288,68 @@ let compile_bulk_sum_residual ?config ~(name : string) ~(amounts : int list)
   in
   Compile.compile_from_cps config input
 
+(** {1 KARD-3 — group-then-residual bulk sum (host group_by + residual)}
+
+    Host may [group_by] rows and select one pool (by group key). The
+    selected pool's lovelace amounts feed the **same** [bulk_sum_residual_program]
+    residual builder — a bounded multi-step [PAdd] chain + [PLte] threshold
+    under [TIf]. This reuses the bulk-sum residual builder rather than
+    forking a second CPS builder, and is deliberately stronger than
+    [compile_decision] after a host fold. *)
+
+(** Select one pool from a [group_by] result by group key.
+
+    Returns the rows of the first matching group (insertion order), or []
+    if no such key is present. *)
+let group_pool ~(groups : (string * t) list) ~(key : string) : t =
+  match List.assoc_opt key groups with
+  | Some rows -> rows
+  | None -> []
+
+(** Host prep: [group_by] a table, select the [key] pool, and extract each
+    of its rows' lovelace as [int] (the bounded per-group amount list for
+    the residual builder). Empty pool → empty amount list. *)
+let group_pool_amounts ~(key : string) (tbl : t) : int list =
+  let groups = group_by (fun (r : row) -> r.key) tbl in
+  let pool = group_pool ~groups ~key in
+  List.map row_lovelace_int pool
+
+(** Build residual CPS for a grouped pool: reuses
+    [bulk_sum_residual_program] over the selected pool's amounts. The
+    residual program is named [name:group=<key>] so the compiled artifact
+    is self-describing about which pool was summed. *)
+let group_sum_residual_program ~(name : string) ~(key : string) ~(amounts : int list)
+    ~(threshold : int) ~(reject_message : string) : Cps_ast.program =
+  bulk_sum_residual_program
+    ~name:(Printf.sprintf "%s:group=%s" name key)
+    ~amounts ~threshold ~reject_message
+
+(** Compile a group-then-residual bulk-sum threshold proof.
+
+    [key] selects the host [group_by] pool; [amounts] is that pool's
+    per-row lovelace list (e.g. from [group_pool_amounts]). Residual CPS
+    is the same multi-step [PAdd] + [PLte] chain as the flat bulk sum —
+    not host-fold + [compile_decision] alone. *)
+let compile_group_sum_residual ?config ~(name : string) ~(key : string)
+    ~(amounts : int list) ~(threshold : int) ~(reject_message : string) () :
+    Compile.compile_outcome =
+  let config = Option.value config ~default:(default_config ()) in
+  let program =
+    group_sum_residual_program ~name ~key ~amounts ~threshold ~reject_message
+  in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "karda";
+      language_version = "0.0.0";
+      purpose = Some Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
 (** {1 Pretty / surface seed (KARD-0)} *)
 
 (** One-line pretty for a row (key + lovelace). *)
@@ -303,6 +365,83 @@ let string_of_table (tbl : t) : string =
 (** Decision label pretty (accept/reject residual tag). *)
 let string_of_decision ~(name : string) ~(accept : bool) : string =
   Printf.sprintf "%s → %s" name (if accept then "ACCEPT" else "REJECT")
+
+(** {1 KARD-6 — axis/key diagnostic helper (seed)}
+
+    A pure-string diagnostic over a [group_by] axis: surfaces missing-key,
+    duplicate-key, and empty-axis conditions a plan viewer / audit pack
+    would want to flag. Not a compiler [Diagnostic] yet — seed only. *)
+
+(** Diagnostic severity for an axis/key finding. *)
+type axis_severity = Axis_info | Axis_warn
+
+let string_of_axis_severity = function
+  | Axis_info -> "INFO"
+  | Axis_warn -> "WARN"
+
+(** One axis/key diagnostic finding: severity + human-readable message. *)
+type axis_finding = {
+  severity : axis_severity;
+  message : string;
+}
+
+(** Build axis/key findings for a table grouped by [key_of].
+
+    Reports, in order:
+    - empty axis (no rows)
+    - duplicate keys (a group with more than one row) — one finding per
+      such key, keyed WARN
+    - missing key (a [want] key absent from the axis) — one finding per
+      such key, keyed WARN *)
+let axis_findings ?(want : string list = []) ~(key_of : row -> string)
+    (tbl : t) : axis_finding list =
+  let groups = group_by key_of tbl in
+  let present_keys = List.map fst groups in
+  let has_dup =
+    List.filter_map
+      (fun (k, rs) ->
+        if List.length rs > 1 then
+          Some
+            {
+              severity = Axis_warn;
+              message =
+                Printf.sprintf "duplicate key %S: %d rows" k (List.length rs);
+            }
+        else None)
+      groups
+  in
+  let missing =
+    List.filter_map
+      (fun k ->
+        if List.mem k present_keys then None
+        else
+          Some
+            {
+              severity = Axis_warn;
+              message = Printf.sprintf "missing key %S" k;
+            })
+      want
+  in
+  let empty_axis =
+    if groups = [] then
+      [ { severity = Axis_info; message = "empty axis: no rows" } ]
+    else []
+  in
+  empty_axis @ has_dup @ missing
+
+(** Single-line axis/key diagnostic summary: [severity: message] lines joined
+    by ["; "], or ["axis ok"] when there are no findings. *)
+let diagnostic_axis_key ?(want : string list = []) ~(key_of : row -> string)
+    (tbl : t) : string =
+  let findings = axis_findings ~want ~key_of tbl in
+  if findings = [] then "axis ok"
+  else
+    String.concat "; "
+      (List.map
+         (fun f ->
+           Printf.sprintf "%s: %s" (string_of_axis_severity f.severity)
+             f.message)
+         findings)
 
 (** {1 Fixtures} *)
 
