@@ -23,7 +23,8 @@
   smoke
   pretty
   host_eval
-  host_codec))
+  host_codec
+  bound_coll))
 
 (executable
  (public_name pascard)

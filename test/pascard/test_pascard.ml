@@ -1165,6 +1165,54 @@ let test_sc_fixture_data_roundtrip_in_fe _ =
       | _ -> assert_failure "expected Spending")
 
 (** S-SC + PASC-1: Sc_fixture inline datum matches Host_codec VestingDatum. *)
+(* PASC-4: host bound list + threshold residual compile/eval. *)
+let test_bound_coll_threshold_treasury _ =
+  match Pascard.Bound_coll.make ~name:"signers" ~max_len:8 [ 1; 1; 1; 0; 1 ] with
+  | Error e -> assert_failure e
+  | Ok c ->
+      assert_equal ~printer:string_of_int 5 (Pascard.Bound_coll.length c);
+      assert_equal ~printer:string_of_int 4
+        (Pascard.Bound_coll.count_geq ~threshold:1 c);
+      assert_bool "threshold met host"
+        (Pascard.Bound_coll.threshold_met ~min_weight:1 ~need:3 c);
+      assert_bool "threshold not met host"
+        (not (Pascard.Bound_coll.threshold_met ~min_weight:1 ~need:5 c));
+      let p = Pascard.Bound_coll.to_threshold_program ~need:3 c in
+      assert_bool "host eval accept"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+      assert_artifacts_ok ~label:"threshold treasury residual"
+        (Pascard.compile_program p);
+      let out = Pascard.compile_program p in
+      (match out.artifacts with
+      | None -> assert_failure "compile"
+      | Some arts ->
+          assert_bool "BE-009 unit"
+            (Eval_reference.is_unit_success
+               (Eval_reference.evaluate_validator arts)));
+      (* Bound exceeded *)
+      (match
+         Pascard.Bound_coll.make ~name:"signers" ~max_len:2 [ 1; 1; 1 ]
+       with
+      | Ok _ -> assert_failure "expected bound exceed"
+      | Error msg ->
+          assert_bool "bound message"
+            (contains_substr msg "BOUND" || contains_substr msg "bound"
+            || contains_substr msg "exceed"))
+
+(* S-SC: ScriptContext Data → of_script_context → c01 residual eval. *)
+let test_sc_data_to_c01_eval_path _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let d = Cabol_kernel.Sc_fixture.to_script_context_data fx in
+  match Cabol_kernel.Sc_fixture.of_script_context_data d with
+  | Error e -> assert_failure e
+  | Ok fx' ->
+      let p = Pascard.c01_from_sc_fixture fx' in
+      let _out, ev = Pascard.eval_with_sc_fixture fx' p in
+      assert_bool
+        (Printf.sprintf "Data→host→eval unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev)
+
 let test_sc_fixture_datum_matches_host_codec _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
   match fx with
@@ -2582,6 +2630,10 @@ let suite =
          >:: test_sc_fixture_data_roundtrip_in_fe;
          "S-SC+PASC-1: fixture datum ≡ Host_codec VestingDatum"
          >:: test_sc_fixture_datum_matches_host_codec;
+         "S-SC: Data → of_script_context → c01 eval"
+         >:: test_sc_data_to_c01_eval_path;
+         "PASC-4: bound_coll threshold treasury host+residual"
+         >:: test_bound_coll_threshold_treasury;
          "PASC-0: parse error corpus (≥15 located errors)"
          >:: test_parse_error_corpus;
          "PASC-0: schema header parse" >:: test_parse_schema_header;

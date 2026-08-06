@@ -160,6 +160,27 @@ module Host_codec : sig
     beneficiary:string -> deadline_ms:int -> value_map
 end
 
+(** {1 Host bounded collections (PASC-4 reference)}
+
+    Static max-len lists; host map/filter/fold; residual threshold program. *)
+
+module Bound_coll : sig
+  type t
+
+  val make : name:string -> max_len:int -> int list -> (t, string) result
+  val length : t -> int
+  val items : t -> int list
+  val max_len : t -> int
+  val bound_name : t -> string
+  val map : (int -> int) -> t -> (t, string) result
+  val filter : (int -> bool) -> t -> (t, string) result
+  val fold : (int -> int -> int) -> int -> t -> int
+  val sum : t -> int
+  val count_geq : threshold:int -> t -> int
+  val threshold_met : min_weight:int -> need:int -> t -> bool
+  val to_threshold_program : ?name:string -> need:int -> t -> Ast.program
+end
+
 (** {1 Pretty-printer (PASC-0 formatter prototype)} *)
 
 module Pretty : sig
