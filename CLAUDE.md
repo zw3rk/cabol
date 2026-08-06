@@ -28,6 +28,9 @@
     --mode yolo --prompt "$(cat path/to/WORK-ORDER.md)"
   ```
   Setup: `bash lode/language-family/m3/scripts/setup-fe-worktrees.sh`.
+- **Concurrent four-lane FE:** 
+  `bash lode/language-family/m4/scripts/dispatch-four-glm.sh [logdir]`
+  with WOs `m4/WO-{PASCARD,ADABASIC,KARDA,CARDALOG}-*.md` (one GLM per cwd).
 - **Supervise:** review GLM commits/tests/logs; merge into controller branch;
   update `lode/language-family/LANGUAGE-READINESS.md`.
 - **Controller may implement substrate only** (kernel/backend/family harness
