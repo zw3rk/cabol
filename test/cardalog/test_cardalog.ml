@@ -4,6 +4,18 @@ open OUnit2
 open Cabol_backend
 open Cabol_cardalog
 
+(** Substring test, mirroring the PasCard FE helper so reject-path UPLC
+    can be asserted to contain an [error] term (not merely be non-empty). *)
+let contains_substr hay needle =
+  let n = String.length needle in
+  let len = String.length hay in
+  let rec loop i =
+    if i + n > len then false
+    else if String.sub hay i n = needle then true
+    else loop (i + 1)
+  in
+  loop 0
+
 let test_compile_smoke_artifacts _ =
   let out = Cardalog.compile_smoke () in
   (match out.artifacts with
@@ -443,6 +455,38 @@ let test_recovery_vault_policy _ =
   assert_bool "vault explain ACCEPT"
     (List.exists (fun l -> String.equal l "decision ACCEPT") lines)
 
+(** CLOG-2: negative case — goal fails → reject UPLC carries an error term.
+
+    The accept path halts on [unit]; the reject path lowers to [TError],
+    whose UPLC pretty-printer emits [(error)]. Asserting [error] is
+    present distinguishes a genuine reject from a non-empty-but-halting
+    accept program. We use the uncovered failure path: an OPEN vault
+    ([v1]) with an UNAUTHORIZED user ([bob]) — [authorized(v1,bob)] is
+    absent, so the rule body fails on the first conjunct. *)
+let test_recovery_vault_reject_is_error_term _ =
+  let out_bad =
+    Relcore.compile_recovery_vault ~name:"CardaLog-vault-reject-term"
+      ~vault:"v1" ~who:"bob" ()
+  in
+  (match out_bad.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out_bad.diagnostics)
+      in
+      assert_failure
+        (Printf.sprintf
+           "vault reject-term: expected artifacts for reject program; diags=[%s]"
+           diags)
+  | Some a ->
+      assert_bool "vault reject-term: uplc non-empty"
+        (String.length a.uplc_text > 0);
+      assert_bool "vault reject-term: uplc carries an error term"
+        (contains_substr (String.lowercase_ascii a.uplc_text) "error"));
+  (* No compiler Error diagnostic: reject is a runtime error term, not a
+     compile failure (matches the always-reject pattern in sibling FEs). *)
+  assert_bool "vault reject-term: no compiler Error"
+    (not (Diagnostic.has_error out_bad.diagnostics))
+
 let suite =
   "cardalog"
   >::: [
@@ -467,6 +511,8 @@ let suite =
          "relcore explain_goal host tree" >:: test_relcore_explain_goal;
          "CLOG-2 recovery-vault policy compile+explain"
          >:: test_recovery_vault_policy;
+         "CLOG-2 recovery-vault reject → error term in UPLC"
+         >:: test_recovery_vault_reject_is_error_term;
        ]
 
 let () = run_test_tt_main suite
