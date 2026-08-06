@@ -147,6 +147,28 @@ let lookup_lovelace ?(key_of : row -> string = fun r -> r.key) ~(key : string)
   | Some r -> Some (row_lovelace_int r)
   | None -> None
 
+(** Full multi-asset [Value.t] of the first matching row, or [None].
+
+    This is the keyed {b Value} lookup host: unlike [lookup_lovelace] (lovelace
+    only), it returns the entire sparse multi-asset bag at [key], so a
+    mint/payout example can read a recipient's token obligation — not just
+    lovelace — off a keyed table. Missing key is explicit [None]. *)
+let lookup_value ?(key_of : row -> string = fun r -> r.key) ~(key : string)
+    (tbl : t) : Value.t option =
+  match lookup ~key_of ~key tbl with
+  | Some r -> Some r.value
+  | None -> None
+
+(** Amount of one asset class at [key], via [lookup_value], as [int] (or
+    [None] when the key is absent). Used by the mint/payout residual to read a
+    keyed token due off a multi-asset table. *)
+let lookup_token_amount ?(key_of : row -> string = fun r -> r.key) ~(key : string)
+    ~(asset_class : Value.asset_class) (tbl : t) : int option =
+  match lookup_value ~key_of ~key tbl with
+  | Some v ->
+      Some (Z.to_int (Types.Token_amount.to_z (Value.get v asset_class)))
+  | None -> None
+
 (** {1 Host proofs: conservation (C05-shaped) / obligation (C02-shaped)} *)
 
 (** C05 lovelace conservation: total lovelace in == total lovelace out. *)
@@ -341,6 +363,66 @@ let compile_bulk_sum_residual ?config ~(name : string) ~(amounts : int list)
       language_id = "karda";
       language_version = "0.0.0";
       purpose = Some Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
+(** {1 KARD-1 — mint/payout example residual (keyed Value lookup host)}
+
+    A self-contained mint/payout example: the {b due} for recipient [key] is
+    read off a keyed table via the host [lookup_lovelace] / [lookup_value] (the
+    KARD-1 keyed lookup host), and the {b paid} amounts are residual-folded
+    ([PAdd] + [PLte] under [TIf]) and accepted iff the on-chain sum reaches the
+    keyed due. This packages the KARD-1 example as one builder rather than
+    leaving it inline in a test, and threads [Script_context.purpose] so the
+    same example models a {b Minting} policy payout (not only Spending).
+
+    The residual itself is the existing [bulk_sum_residual_program] (multi-step
+    [PAdd] + [PLte threshold sum]); the KARD-1 contribution is the keyed-lookup
+    host read of the threshold and the named, purpose-parameterised wrapper. *)
+
+(** Build the KARD-1 mint/payout residual CPS: fold [paid_amounts] with
+    residual [PAdd], then residual [PLte due sum] under [TIf]. The [due] is
+    expected to come from a keyed [lookup_lovelace] read (the caller does the
+    host lookup; this builder is pure CPS over the two int lists). *)
+let mint_payout_residual_program ~(name : string) ~(key : string)
+    ~(paid_amounts : int list) ~(due : int) ~(reject_message : string) :
+    Cabol_cps.Cps_ast.program =
+  bulk_sum_residual_program
+    ~name:(Printf.sprintf "%s:mint-payout=%s" name key)
+    ~amounts:paid_amounts ~threshold:due ~reject_message
+
+(** Compile a KARD-1 mint/payout example residual. [due_tbl] + [key] select the
+    keyed due via [lookup_lovelace] (the host keyed lookup); [paid_amounts] are
+    the per-payment lovelace folded at UPLC runtime. [purpose] defaults to
+    [Spending] but may be [Minting] to model a minting-policy payout. Raises
+    [invalid_arg] when [key] is absent from [due_tbl]. *)
+let compile_mint_payout_residual ?config ?(purpose : Script_context.purpose option =
+                                             Some Script_context.Spending)
+    ~(name : string) ~(key : string) ~(due_tbl : t) ~(paid_amounts : int list)
+    ~(reject_message : string) () : Compile.compile_outcome =
+  let due =
+    match lookup_lovelace ~key due_tbl with
+    | Some n -> n
+    | None ->
+        invalid_arg
+          (Printf.sprintf
+             "Array_core.compile_mint_payout_residual: key %S absent from due_tbl"
+             key)
+  in
+  let config = Option.value config ~default:(default_config ()) in
+  let program =
+    mint_payout_residual_program ~name ~key ~paid_amounts ~due ~reject_message
+  in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "karda";
+      language_version = "0.0.0";
+      purpose;
       source_map_locs = None;
     }
   in
@@ -1225,6 +1307,68 @@ let compile_group_sum_list_walk_residual ?config ~(name : string) ~(key : string
   in
   Compile.compile_from_cps config input
 
+(** {1 KARD-3 — group treasury residual + cost report}
+
+    The {b treasury payout} residual: a payment table is grouped by recipient
+    (host [group_by]); each pool's lovelace is summed on the host into a
+    per-pool total; the per-pool totals are then residual-folded
+    ([PAdd] + [PLte] under [TIf]) into a single treasury-wide sum and accepted
+    iff it covers the treasury [obligation]. This is the KARD-3 treasury
+    scenario — distinct from a single-pool [group_sum_residual_program] in that
+    it folds across {e all} grouped pools, not one selected pool.
+
+    The host per-pool summation is permitted (rows carry [Value.t]; summing a
+    pool is pure OCaml, not a host fold that replaces the residual). The
+    residual fold over per-pool totals is the on-chain decision term. Full
+    on-chain group/table fusion remains OPEN (see KARD-4/5). *)
+
+(** Host prep for the treasury residual: group [tbl] by [row.key], and for each
+    pool (in first-appearance order) return its total lovelace as [int]. This
+    is the bounded per-pool-total list the residual folds on chain. *)
+let group_pool_totals (tbl : t) : int list =
+  group_by (fun (r : row) -> r.key) tbl
+  |> List.map (fun (_, rows) -> Z.to_int (sum_lovelace rows))
+
+(** Build the KARD-3 treasury residual CPS: residual-fold [pool_totals]
+    ([PAdd]) and accept iff the on-chain sum covers [obligation]
+    ([PLte obligation sum] under [TIf]). The host has already collapsed each
+    pool to one total; the residual is the cross-pool treasury decision. *)
+let treasury_residual_program ~(name : string) ~(pool_totals : int list)
+    ~(obligation : int) ~(reject_message : string) : Cps_ast.program =
+  bulk_sum_residual_program
+    ~name:(Printf.sprintf "%s:treasury" name)
+    ~amounts:pool_totals ~threshold:obligation ~reject_message
+
+(** Compile a KARD-3 group treasury residual. [tbl] is grouped by key; each
+    pool's lovelace is host-summed to a total; the per-pool totals are
+    residual-folded and accepted iff their sum ≥ [obligation]. [purpose]
+    defaults to [Spending]. *)
+let compile_treasury_residual ?config
+    ?(purpose : Script_context.purpose option = Some Script_context.Spending)
+    ~(name : string) ~(tbl : t) ~(obligation : int) ~(reject_message : string) () :
+    Compile.compile_outcome =
+  let pool_totals = group_pool_totals tbl in
+  let config = Option.value config ~default:(default_config ()) in
+  let program =
+    treasury_residual_program ~name ~pool_totals ~obligation ~reject_message
+  in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "karda";
+      language_version = "0.0.0";
+      purpose;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
+(** The KARD-3 cost report helpers ([pluc_cost_of_group_residual],
+    [string_of_pluc_cost]) are defined after the [pluc_cost] type below (W12),
+    since they return [pluc_cost]. *)
+
 (** {1 KARD-4 — bounded host join + residual sum over joined amounts}
 
     Host **inner equi-join** of two tables on key extractors produces a bounded
@@ -1636,6 +1780,43 @@ let pluc_cost_of_residual ?(config = default_config ()) ~(name : string)
   | Some arts ->
       pluc_cost_of_uplc ~apply:"(con unit ())"
         arts.Backend_artifacts.uplc_text
+
+(** {2 KARD-3 cost report (pluc)}
+
+    The measured ledger cost of the KARD-3 group residual in real Cardano
+    execution units via [pluc --costs-stdout] — the KARD-3 "cost report".
+    Mirrors [pluc_cost_of_residual] (W12, KARD-2) but measures the list-walk
+    group residual (the W11 bridge residual the group pool delegates to). *)
+
+(** Measure the ledger cost of a group-sum list-walk residual built from
+    [amounts]/[threshold] (same builder as
+    [group_sum_list_walk_residual_program]). The residual is
+    [program (lam ctx body)], so pluc is given [--arg '(con unit ())'] to
+    force the walk to execute. Use an accepting [threshold]. [Error] when the
+    residual fails to compile or [pluc] fails. *)
+let pluc_cost_of_group_residual ?(config = default_config ()) ~(name : string)
+    ~(key : string) ~(amounts : int list) ~(threshold : int)
+    ~(reject_message : string) () : (pluc_cost, string) result =
+  let out =
+    compile_group_sum_list_walk_residual ~config ~name ~key ~amounts ~threshold
+      ~reject_message ()
+  in
+  match out.Compile.artifacts with
+  | None -> Error "no artifacts (group residual compile failed before pluc)"
+  | Some arts ->
+      pluc_cost_of_uplc ~apply:"(con unit ())"
+        arts.Backend_artifacts.uplc_text
+
+(** Render a single-line KARD-3 cost report from a [pluc_cost]: the form an
+    audit pack / plan viewer prints. ["cpu=N mem=N"] when both present,
+    ["cpu=N mem=?"] / ["?"] fragments when partial, ["unmeasured"] when both
+    [None]. Pure (no pluc call); pairs with
+    [pluc_cost_of_group_residual]. *)
+let string_of_pluc_cost (c : pluc_cost) : string =
+  let cpu = match c.cpu with Some n -> string_of_int n | None -> "?" in
+  let mem = match c.mem with Some n -> string_of_int n | None -> "?" in
+  if c.cpu = None && c.mem = None then "unmeasured"
+  else Printf.sprintf "cpu=%s mem=%s" cpu mem
 
 (** {1 KARD-6 — axis/key diagnostic helper (seed)}
 

@@ -67,6 +67,20 @@ val lookup_all : ?key_of:(row -> string) -> key:string -> t -> t
 
 val lookup_lovelace : ?key_of:(row -> string) -> key:string -> t -> int option
 
+(** Full multi-asset [Value.t] at [key] (the keyed {b Value} lookup host, KARD-1).
+    [None] when the key is absent. Pairs with [lookup_lovelace] for token
+    obligations in a mint/payout example. *)
+val lookup_value : ?key_of:(row -> string) -> key:string -> t -> Value.t option
+
+(** Amount of one asset class at [key] as [int], or [None] (keyed token read
+    via [lookup_value]). *)
+val lookup_token_amount :
+  ?key_of:(row -> string) ->
+  key:string ->
+  asset_class:Value.asset_class ->
+  t ->
+  int option
+
 (** {1 Host proofs} *)
 
 val lovelace_conserved : inputs:t -> outputs:t -> bool
@@ -107,6 +121,40 @@ val compile_obligation_decision :
   name:string ->
   bag:Value.t ->
   required:Value.t ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** {1 KARD-1 — mint/payout example residual (keyed Value lookup host)}
+
+    A self-contained mint/payout example: the {b due} for [key] is read off a
+    keyed table via the host [lookup_lovelace] (KARD-1 keyed lookup host), and
+    the {b paid} amounts are residual-folded ([PAdd] + [PLte] under [TIf]) and
+    accepted iff the on-chain sum reaches the keyed due. Threads
+    [Script_context.purpose] so the example can model a {b Minting} policy
+    payout, not only Spending. The residual is the existing
+    [bulk_sum_residual_program]; the KARD-1 contribution is the keyed host read
+    of the threshold and the named, purpose-parameterised wrapper. *)
+
+val mint_payout_residual_program :
+  name:string ->
+  key:string ->
+  paid_amounts:int list ->
+  due:int ->
+  reject_message:string ->
+  Cabol_cps.Cps_ast.program
+
+(** Compile a KARD-1 mint/payout example residual. [due_tbl] + [key] select the
+    keyed due via [lookup_lovelace]; [paid_amounts] are folded at UPLC runtime.
+    [purpose] defaults to [Spending]; pass [Some Minting] to model a minting
+    payout. Raises [invalid_arg] when [key] is absent from [due_tbl]. *)
+val compile_mint_payout_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  name:string ->
+  key:string ->
+  due_tbl:t ->
+  paid_amounts:int list ->
   reject_message:string ->
   unit ->
   Cabol_backend.Compile.compile_outcome
@@ -386,6 +434,44 @@ val compile_group_sum_list_walk_residual :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** {1 KARD-3 — group treasury residual + cost report}
+
+    The {b treasury payout} residual: a payment table is grouped by recipient
+    (host [group_by]); each pool's lovelace is host-summed to a per-pool total;
+    the per-pool totals are residual-folded ([PAdd] + [PLte] under [TIf]) into a
+    treasury-wide sum and accepted iff it covers the treasury [obligation].
+    Distinct from a single-pool [group_sum_residual_program]: folds across {e
+    all} grouped pools, not one selected pool. Full on-chain group/table fusion
+    remains OPEN (KARD-4/5). *)
+
+(** Host prep: group [tbl] by [row.key] and return each pool's total lovelace
+    as [int] (first-appearance order). The per-pool-total list the treasury
+    residual folds on chain. *)
+val group_pool_totals : t -> int list
+
+val treasury_residual_program :
+  name:string ->
+  pool_totals:int list ->
+  obligation:int ->
+  reject_message:string ->
+  Cabol_cps.Cps_ast.program
+
+(** Compile a KARD-3 group treasury residual. [tbl] is grouped by key; each
+    pool's lovelace is host-summed; the per-pool totals are residual-folded and
+    accepted iff their sum ≥ [obligation]. *)
+val compile_treasury_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  name:string ->
+  tbl:t ->
+  obligation:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** KARD-3 cost report (pluc) signatures appear after the [pluc_cost] type
+    declaration in the W12 section below. *)
+
 (** {1 KARD-4 — bounded host join + residual sum over joined amounts}
 
     Host inner equi-join of two tables → bounded joined rows → per-match int
@@ -600,6 +686,30 @@ val pluc_cost_of_residual :
   reject_message:string ->
   unit ->
   (pluc_cost, string) result
+
+(** {2 KARD-3 cost report (pluc)}
+
+    The measured ledger cost of the KARD-3 group residual via
+    [pluc --costs-stdout] — the KARD-3 cost report. Mirrors
+    [pluc_cost_of_residual] (W12, KARD-2) but measures the list-walk group
+    residual. *)
+
+(** Measure the ledger cost of a group-sum list-walk residual via
+    [pluc --costs-stdout]. pluc-dependent: guard with [pluc_on_path]; [Error]
+    when pluc is missing or the residual rejects. *)
+val pluc_cost_of_group_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  key:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  (pluc_cost, string) result
+
+(** Single-line cost report from a [pluc_cost] (["cpu=N mem=N"]; ["unmeasured"]
+    when both [None]). Pure; pairs with [pluc_cost_of_group_residual]. *)
+val string_of_pluc_cost : pluc_cost -> string
 
 (** {1 KARD-6 — axis/key diagnostic helper (seed)}
 
