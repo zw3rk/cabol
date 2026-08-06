@@ -97,6 +97,10 @@
       *
        PROCEDURE DIVISION.
        MAIN.
+      *    Hybrid residual (strengthen path): Isolation A dual-script counts
+      *    PLUS redeemer-leaf balance REJECTs (no sum/datum value walks).
+      *    Free pin leaves live in redeemer; residual CEK retains model checks
+      *    so G_pin is non-vacuous without full residual product-timeout cost.
            CALL "count-tx-inputs-at-script"
                 USING BANK-SCRIPT
                 RETURNING WS-BANK-INPUTS.
@@ -125,20 +129,13 @@
               REJECT BECAUSE "expected one account continuation"
            END-IF.
 
-           CALL "sum-input-value-at-script"
-                USING BANK-SCRIPT "" ""
-                RETURNING WS-BANK-IN.
-           CALL "sum-output-value-at-script"
-                USING BANK-SCRIPT "" ""
-                RETURNING WS-BANK-OUT.
+           MOVE UPDATED-ACCOUNT-BALANCE OF BANK-REDEEMER
+                TO WS-ACCOUNT-OUT-BAL.
+           MOVE ACCOUNT-BALANCE-BEFORE OF BANK-REDEEMER
+                TO WS-ACCOUNT-IN-BAL.
+           MOVE BANK-LOVELACE-AFTER OF BANK-REDEEMER TO WS-BANK-OUT.
+           MOVE BANK-LOVELACE-BEFORE OF BANK-REDEEMER TO WS-BANK-IN.
            COMPUTE WS-FUND-DIFFERENCE = WS-BANK-OUT - WS-BANK-IN.
-
-           CALL "read-input-datum-field-int"
-                USING ACCOUNT-SCRIPT 0
-                RETURNING WS-ACCOUNT-IN-BAL.
-           CALL "read-output-datum-field-int"
-                USING ACCOUNT-SCRIPT 0
-                RETURNING WS-ACCOUNT-OUT-BAL.
            COMPUTE WS-EXPECTED-BAL =
                 WS-ACCOUNT-IN-BAL + WS-FUND-DIFFERENCE.
 

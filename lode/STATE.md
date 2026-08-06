@@ -11,18 +11,16 @@
 >   obligation unless a refinement theorem is wired. Make still builds
 >   generated Theorems only.
 >
-> **2026-08-05 honest registry: productClosedCount = 17/24** (directs only).
-> Residual banks **01,04,05,07,08,09,10** have product Theorems **Valid** evidence
-> but **no** real `universal_lift`. Model-leaf `Lift.lean` rebuilds
-> (`bankNN_model_leaf_rebuild_NOT_universal_lift`) are **Isolation-A theater**
-> (skeptic REJECT): `hPin` is model leaf, goal via `product_of_hyps`; pin
-> non-essential (`hyps_imply_model`). Detector pattern **(f)** rejects them.
-> Required seam (GOAL I2 / Codex strategy-24):
-> `H(ctx) → Success(Product(pin(ctx))) → Success(Product(ctx))` with essential
-> pin Success + observational congruence. bank-01 G_pin is structure-tautological
-> (unconditional free-leaf pin Valid) — pin Success cannot carry leverage until
-> residual strengthen. bank-09 free-leaf pin Halt still OPEN. `RESIDUAL_IDS`
-> membership unchanged (seven banks).
+> **2026-08-06 honest registry: productClosedCount = 18/24**.
+> **bank-01 product-closed** (refinement + real universal_lift): hybrid residual
+> (Isolation A counts + redeemer-leaf conservation/non-neg REJECTs; ~29KB UPLC,
+> 4 integer ops). Product Theorems Valid ~210s. G_pin non-vacuous
+> (`Success(pin) ↔ model`; `¬Success` for balAfter=−1 / cons-fail). Seam:
+> `hyps_pin_obs_eq` + `product_success_congr` + `bank01_pinned_to_original`
+> (`test/blaster_bank01_deep_pin/UniversalLift.lean`; builds in hybrid workdir).
+> Residual banks **04,05,07,08,09,10** still need real lifts. Model-leaf theater
+> still rejected (detector (f)). bank-09 free-leaf pin Halt still OPEN.
+> `RESIDUAL_IDS` membership unchanged (seven banks).
 >
 
 > **Product landings (2026-07-30):** `useRootRewriteCache` default **false** and

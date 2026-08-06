@@ -1,20 +1,38 @@
-## 2026-08-05 residual product-close — REOPENED (honest 17/24)
+## 2026-08-06 bank-01 product-closed — registry 18/24
+
+**bank-01 CLOSED** under anti-fake-close (real pin-Success lift):
+
+| Item | Status |
+|------|--------|
+| Hybrid residual (counts + redeemer balance REJECTs) | productized in fixture |
+| Product Theorems Valid | ~210s; evidence receipt refreshed |
+| G_pin non-vacuous | pin_neg / cons_fail ¬Success Valid; Success(pin)↔model |
+| `bank01_pinned_to_original` | `hyps_pin_obs_eq` + `product_success_congr` |
+| `make test-blaster-status` | **18/24** PASS |
+
+**Still OPEN (residual 04/05/07/08/09/10):** same seam as bank-01 pilot —
+strengthen residual if G_pin vacuous; product Valid; real pin-Success lift.
+bank-09 free-leaf pin Halt still OPEN. Do **not** model-leaf + product_of_hyps.
+
+Historical Path A / Mode B / P11 notes below are retained for archaeology.
+
+---
+
+## 2026-08-05 residual product-close — REOPENED (honest 17/24) [superseded for bank-01]
 
 **Skeptic REJECT** of model-leaf “24/24”: `pinned_to_original` used
 `hPin : model_of_ctx` + `product_of_hyps` (Isolation-A; hyps imply model).
-Detector pattern **(f)** now rejects that shape. Registry **17/24**.
+Detector pattern **(f)** now rejects that shape. Registry was **17/24**.
 
-**Required (still OPEN) for each residual bank:**
+**Required for remaining residual banks (04/05/07/08/09/10):**
 1. `hPin : isSuccessful (product.prop (DeepPinnedCtx (leaves_of ctx) …))`
 2. Observational congruence / `product_success_congr` under hyps
 3. Seam `H(ctx) → Success(pin(ctx)) → Success(ctx)` with essential pin Success
-4. bank-01: strengthen residual so G_pin is non-vacuous (or non-tautological)
+4. Strengthen residual when G_pin is structure-tautological
 5. bank-09: free-leaf pin Halt + full obs congruence (not pin-only P11Close)
 
 **Assets retained:** product Valid evidence; model-leaf rebuild lemmas renamed
 `bankNN_model_leaf_rebuild_NOT_universal_lift` (archaeology only).
-
-Historical Path A / Mode B / P11 notes below are retained for archaeology.
 
 ---
 

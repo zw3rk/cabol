@@ -74,11 +74,12 @@ def bank01DeepPinnedCtx
   let attacker : Address :=
     { addressCredential := Credential.PubKeyCredential bank01AttackerPk
       addressStakingCredential := none }
-  -- Redeemer: VICTIM-OWNER, ATTACKER-OWNER, UPDATED-BAL, BANK-AFTER, ACCOUNT-BEFORE
+  -- Redeemer field order matches CABOL BANK-REDEEMER:
+  -- VICTIM, ATTACKER, UPDATED-BAL, BANK-AFTER, ACCOUNT-BEFORE, BANK-BEFORE
   let redeemer : Data :=
     Data.Constr 0
       [IsData.toData attacker, IsData.toData attacker, Data.I balAfter, Data.I bankAfter,
-       Data.I balBefore]
+       Data.I balBefore, Data.I bankBefore]
   let info := base.scriptContextTxInfo
   let pinnedInfo : TxInfo :=
     { info with
