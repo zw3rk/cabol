@@ -53,6 +53,7 @@ module Ast : sig
 
   type type_decl =
     | Enum of { name : string; tags : string list }
+    | Variant of { name : string; tags : string list }
     | Record of { name : string; fields : (string * string) list }
 
   type program = {
@@ -75,6 +76,9 @@ val schema_fingerprint : Ast.program -> string option
 
 (** Host fingerprint of a [Record] type decl (KERN-007a layout), if record. *)
 val record_type_fingerprint : Ast.type_decl -> string option
+
+(** Constructor/tag list for [Enum]/[Variant]; [None] for [Record]. *)
+val type_tags : Ast.type_decl -> string list option
 
 (** {1 Lowering} *)
 

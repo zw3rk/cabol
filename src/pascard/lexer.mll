@@ -23,6 +23,7 @@ let keywords =
       ("schema", SCHEMA);
       ("type", TYPE);
       ("enum", ENUM);
+      ("variant", VARIANT);
       ("record", RECORD);
       ("accept", ACCEPT);
       ("reject", REJECT);

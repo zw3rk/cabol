@@ -1,0 +1,17 @@
+# PASC-1: variant type for vesting action (Claim | Refund).
+# Case still matches int tags (0=Claim stand-in); Constr match deferred.
+program C01VariantAction
+params ctx
+purpose spending
+type VestingAction variant Claim Refund
+schema ActionLock 1 action:VestingAction
+redeemer 0
+case redeemer_tag
+when 0
+  require-lt 500 1000
+  accept
+when 1
+  reject refund
+otherwise
+  reject bad-action
+end-case

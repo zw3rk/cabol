@@ -65,6 +65,9 @@ let pp_types (ts : type_decl list) : string =
          | Enum { name; tags } ->
              Printf.sprintf "type %s enum %s\n" name
                (String.concat " " tags)
+         | Variant { name; tags } ->
+             Printf.sprintf "type %s variant %s\n" name
+               (String.concat " " tags)
          | Record { name; fields } ->
              let fs =
                String.concat " "

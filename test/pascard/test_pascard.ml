@@ -1177,6 +1177,53 @@ let test_type_enum_header _ =
             (Pascard.compile_program p)
       | _ -> assert_failure "expected Status enum")
 
+let test_type_variant_header _ =
+  let src =
+    "program V\nparams ctx\ntype VestingAction variant Claim Refund\nschema \
+     S 1 action:VestingAction\naccept\n"
+  in
+  match Pascard.Parse.of_string src with
+  | Error m -> assert_failure m
+  | Ok p -> (
+      match p.types with
+      | [ Pascard.Ast.Variant { name = "VestingAction"; tags } ] ->
+          assert_equal [ "Claim"; "Refund" ] tags;
+          (match Pascard.type_tags (List.hd p.types) with
+          | Some t -> assert_equal [ "Claim"; "Refund" ] t
+          | None -> assert_failure "type_tags");
+          assert_artifacts_ok ~label:"type variant compile"
+            (Pascard.compile_program p)
+      | _ -> assert_failure "expected VestingAction variant")
+
+let test_menhir_variant_type _ =
+  let src =
+    "program MV\nparams ctx\ntype Act variant A B C\nschema S 1 a:Act\naccept\n"
+  in
+  match Pascard.Parse.menhir_of_string src with
+  | Error m -> assert_failure ("menhir variant: " ^ m)
+  | Ok p -> (
+      match p.types with
+      | [ Pascard.Ast.Variant { name = "Act"; tags } ] ->
+          assert_equal 3 (List.length tags);
+          assert_artifacts_ok ~label:"menhir variant"
+            (Pascard.compile_program p)
+      | _ -> assert_failure "expected Act variant")
+
+let test_surface_c01_variant_action_file _ =
+  let path = Filename.concat examples_dir "c01_variant_action.pascard" in
+  match Pascard.Parse.of_file path with
+  | Error m -> assert_failure m
+  | Ok p ->
+      assert_bool "has variant"
+        (List.exists
+           (function Pascard.Ast.Variant _ -> true | _ -> false)
+           p.types);
+      let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+      let out, ev = Pascard.eval_with_sc_fixture fx p in
+      assert_artifacts_ok ~label:"c01 variant action" out;
+      assert_bool "c01 variant accept unit"
+        (Eval_reference.is_unit_success ev)
+
 let test_type_record_header _ =
   let src =
     "program R\nparams ctx\ntype VestingDatum record beneficiary:PubKeyHash \
@@ -2007,6 +2054,10 @@ let suite =
          "PASC-1: require-schema-lock surface accept/reject"
          >:: test_require_schema_lock_surface;
          "PASC-1: type enum header" >:: test_type_enum_header;
+         "PASC-1: type variant header" >:: test_type_variant_header;
+         "PASC-1: Menhir variant type" >:: test_menhir_variant_type;
+         "PASC-1: surface c01_variant_action + SC eval"
+         >:: test_surface_c01_variant_action_file;
          "PASC-1: type record header + fingerprint" >:: test_type_record_header;
          "PASC-1: Menhir record type" >:: test_menhir_record_type;
          "PASC-1: surface c01_record_schema file"

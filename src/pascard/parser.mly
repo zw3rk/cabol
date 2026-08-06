@@ -83,13 +83,14 @@ let known_type types typ =
   List.exists (String.equal typ) builtins
   || List.exists
        (function
-         | Enum { name; _ } | Record { name; _ } -> String.equal name typ)
+         | Enum { name; _ } | Variant { name; _ } | Record { name; _ } ->
+             String.equal name typ)
        types
 %}
 
 %token <int> INT
 %token <string> IDENT
-%token PROGRAM PARAMS PURPOSE REDEEMER SCHEMA TYPE ENUM RECORD
+%token PROGRAM PARAMS PURPOSE REDEEMER SCHEMA TYPE ENUM VARIANT RECORD
 %token ACCEPT REJECT LET
 %token REQUIRE_EQ REQUIRE_LT REQUIRE_LE REQUIRE_TRUE REQUIRE_FALSE
 %token REQUIRE_SCHEMA_LOCK
@@ -163,6 +164,12 @@ header:
       if tags = [] then
         failwith "PasCard parse: type expects 'type <Name> enum <Tag>…'";
       HType (Enum { name; tags })
+    }
+  | TYPE name = IDENT VARIANT tags = idents
+    {
+      if tags = [] then
+        failwith "PasCard parse: type expects 'type <Name> variant <Tag>…'";
+      HType (Variant { name; tags })
     }
   | TYPE name = IDENT RECORD fields = schema_fields
     {

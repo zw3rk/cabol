@@ -28,7 +28,7 @@ let schema_fingerprint (p : Ast.program) : string option =
     schema, for lock experiments against record layouts). *)
 let record_type_fingerprint (td : Ast.type_decl) : string option =
   match td with
-  | Ast.Enum _ -> None
+  | Ast.Enum _ | Ast.Variant _ -> None
   | Ast.Record { name; fields } ->
       let s =
         {
@@ -39,6 +39,12 @@ let record_type_fingerprint (td : Ast.type_decl) : string option =
       in
       Some
         (Cabol_kernel.Schema.content_fingerprint (schema_to_kernel s))
+
+(** Tag list for enum/variant type decls (None for records). *)
+let type_tags (td : Ast.type_decl) : string list option =
+  match td with
+  | Ast.Enum { tags; _ } | Ast.Variant { tags; _ } -> Some tags
+  | Ast.Record _ -> None
 
 (** Minimal always-accept CPS via [Cps_builder] (safe under [No_fields]). *)
 let smoke_program () : Cabol_cps.Cps_ast.program =

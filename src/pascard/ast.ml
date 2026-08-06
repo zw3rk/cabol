@@ -37,12 +37,14 @@ type schema_decl = {
   fields : (string * string) list;
 }
 
-(** Surface type declaration (PASC-1): enums and records for nominal types.
+(** Surface type declaration (PASC-1): enums, variants, records.
 
-    Records declare ordered [field:Type] layouts (host/schema identity only —
-    no field select in CPS under [No_fields]). *)
+    Records declare ordered [field:Type] layouts. Variants declare named
+    constructors (tags). Host/schema identity only — no field select /
+    Constr match in CPS under [No_fields] yet. *)
 type type_decl =
   | Enum of { name : string; tags : string list }
+  | Variant of { name : string; tags : string list }
   | Record of { name : string; fields : (string * string) list }
 
 type program = {
@@ -60,5 +62,5 @@ type program = {
           unless [redeemer …] header. Not lowered into CPS. *)
   schema : schema_decl option;
   types : type_decl list;
-      (** [type Name enum …] / [type Name record field:Type …] (PASC-1). *)
+      (** [type Name enum|variant|record …] (PASC-1). *)
 }

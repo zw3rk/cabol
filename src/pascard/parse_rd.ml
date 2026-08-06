@@ -556,7 +556,9 @@ let known_type_name (types : Ast.type_decl list) (typ : string) : bool =
   List.exists (String.equal typ) builtin_type_names
   || List.exists
        (function
-         | Ast.Enum { name; _ } | Ast.Record { name; _ } ->
+         | Ast.Enum { name; _ }
+         | Ast.Variant { name; _ }
+         | Ast.Record { name; _ } ->
              String.equal name typ)
        types
 
@@ -604,11 +606,13 @@ let parse_headers (lines : nline list) :
                     ~params_seen:true ~purpose_seen ~redeemer_seen
                     ~schema_seen more
             | "type" -> (
-                (* type Name enum Tag…  |  type Name record f:T … *)
+                (* type Name enum|variant Tag…  |  type Name record f:T … *)
                 let type_named n =
                   List.exists
                     (function
-                      | Ast.Enum { name; _ } | Ast.Record { name; _ } ->
+                      | Ast.Enum { name; _ }
+                      | Ast.Variant { name; _ }
+                      | Ast.Record { name; _ } ->
                           String.equal name n)
                     types
                 in
@@ -620,6 +624,16 @@ let parse_headers (lines : nline list) :
                         (Printf.sprintf "duplicate type %S" name)
                     else
                       let td = Ast.Enum { name; tags } in
+                      loop ~params ~purpose ~redeemer ~schema
+                        ~types:(td :: types) ~params_seen ~purpose_seen
+                        ~redeemer_seen ~schema_seen more
+                | name :: kind :: tags
+                  when lower_ascii kind = "variant" && tags <> [] ->
+                    if type_named name then
+                      err ~line:nl.line
+                        (Printf.sprintf "duplicate type %S" name)
+                    else
+                      let td = Ast.Variant { name; tags } in
                       loop ~params ~purpose ~redeemer ~schema
                         ~types:(td :: types) ~params_seen ~purpose_seen
                         ~redeemer_seen ~schema_seen more
@@ -638,8 +652,8 @@ let parse_headers (lines : nline list) :
                             ~redeemer_seen ~schema_seen more)
                 | _ ->
                     err ~line:nl.line
-                      "type expects 'type <Name> enum <Tag>…' or 'type <Name> \
-                       record field:Type …'")
+                      "type expects 'type <Name> enum|variant <Tag>…' or \
+                       'type <Name> record field:Type …'");
             | "schema" -> (
                 if schema_seen then err ~line:nl.line "duplicate schema line"
                 else
