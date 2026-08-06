@@ -1927,6 +1927,130 @@ let test_residual_naf_stand_in_bound _ =
        "compile_residual_naf_stand_in should reject forbid-N > max_residual_sum_n"
    with Invalid_argument _ -> ())
 
+(** {2 W14 — CLOG-4 stratified-negation witness FIELDS (residual stand-in)}
+
+    The residual NAF stand-in ([compile_residual_naf_stand_in]) encodes a
+    TWO-STRATUM decision as two on-chain witness FIELDS, neither of which is
+    a host-decided boolean:
+
+    - **stratum 0 — allow-bag sum.** the allow column is folded on-chain via
+      [mkCons]/[iData]/[addInteger] and compared with [lessThanEqualsInteger]
+      against the threshold. This is the positive-stratum witness.
+    - **stratum 1 — forbid-bag NAF null-check.** the forbid column is built
+      as a [List Data] and tested with [nullList] (accept iff the bag is
+      empty — closed-world negation-as-failure). This is the negative-stratum
+      witness.
+
+    These tests name BOTH witness fields on the residual so the two-stratum
+    structure is greppable, and prove the decision is driven by EACH stratum
+    independently (flipping only the forbid bag flips the outcome while the
+    allow sum is held constant, and vice-versa). This is the dossier CLOG-4
+    bar met by host stratified + residual NAF — NOT a multi-stratum engine. *)
+
+(** The residual NAF stand-in carries BOTH stratum witness FIELDS in UPLC:
+    stratum 0 ([addInteger] + [lessThanEqualsInteger], the allow-sum fold)
+    AND stratum 1 ([nullList], the forbid-bag NAF null-check). Naming both
+    fields makes the two-stratum structure explicit and greppable. *)
+let test_residual_naf_two_strata_witness_fields _ =
+  let base = Relcore.fixture_payments () in
+  let out =
+    Relcore.compile_residual_naf_stand_in ~name:"CardaLog-naf-2strata" base
+      ~allow_pred:"payment" ~allow_col:1 ~threshold:150
+      ~forbid_pred:"forbidden" ~forbid_col:0 ()
+  in
+  (match out.artifacts with
+   | None ->
+    let diags =
+      String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+    in
+    assert_failure ("residual NAF 2strata artifacts: " ^ diags)
+   | Some a ->
+    assert_bool "residual NAF 2strata uplc nonempty"
+      (String.length a.uplc_text > 0);
+    let u = String.lowercase_ascii a.uplc_text in
+    (* stratum 0 — allow-bag sum witness field (positive stratum). *)
+    assert_bool "stratum 0 witness: addInteger (allow-sum fold)" (contains_substr u "addinteger");
+    assert_bool "stratum 0 witness: lessThanEqualsInteger (sum≤thr)"
+      (contains_substr u "lessthanequalsinteger");
+    (* stratum 1 — forbid-bag NAF null-check witness field (negative stratum). *)
+    assert_bool "stratum 1 witness: nullList (forbid-bag NAF)" (contains_substr u "nulllist");
+    assert_bool "stratum 1 witness: mkCons (forbid-bag build)" (contains_substr u "mkcons"));
+  assert_bool "residual NAF 2strata no Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+(** Stratum-1 NAF witness is INDEPENDENT of stratum-0 sum: with the allow sum
+    HELD CONSTANT (200 ≥ 150 passes), a single forbidden fact makes the
+    forbid-bag non-empty → [nullList] false → REJECT. This proves the forbid
+    null-check is a live witness field that drives the outcome, not dead code. *)
+let test_residual_naf_stratum1_witness_drives_reject _ =
+  let base = Relcore.fixture_payments () in
+  (* allow sum 200 ≥ 150 passes stratum 0; forbid empty → stratum 1 passes → ACCEPT. *)
+  let out_ok =
+    Relcore.compile_residual_naf_stand_in ~name:"CardaLog-naf-s1-ok" base
+      ~allow_pred:"payment" ~allow_col:1 ~threshold:150
+      ~forbid_pred:"forbidden" ~forbid_col:0 ()
+  in
+  (* SAME allow bag + threshold; add ONE forbidden fact → forbid non-empty → REJECT. *)
+  let base_nonempty =
+    Relcore.assert_fact base
+      { Relcore.pred = "forbidden"; args = [ Relcore.TInt 7 ] }
+  in
+  let out_bad =
+    Relcore.compile_residual_naf_stand_in ~name:"CardaLog-naf-s1-bad" base_nonempty
+      ~allow_pred:"payment" ~allow_col:1 ~threshold:150
+      ~forbid_pred:"forbidden" ~forbid_col:0 ()
+  in
+  let ev_of (out : Cabol_backend.Compile.compile_outcome) =
+    match out.artifacts with
+    | None -> assert_failure "stratum1 witness: expected UPLC artifacts"
+    | Some a -> Eval_reference.evaluate_validator a
+  in
+  let ev_ok = ev_of out_ok in
+  let ev_bad = ev_of out_bad in
+  assert_bool
+    (Printf.sprintf "stratum1 witness: empty forbid ACCEPT; got %s"
+       (Eval_reference.string_of_outcome ev_ok))
+    (Eval_reference.is_unit_success ev_ok);
+  assert_bool
+    (Printf.sprintf "stratum1 witness: non-empty forbid REJECT; got %s"
+       (Eval_reference.string_of_outcome ev_bad))
+    (Eval_reference.is_failure ev_bad)
+
+(** Stratum-0 sum witness is INDEPENDENT of stratum-1 NAF: with the forbid bag
+    HELD EMPTY (stratum 1 passes), lowering the threshold so the allow sum
+    (200) is now BELOW it flips the outcome to REJECT. This proves the allow-sum
+    fold is a live witness field, not a host constant masked by the null check. *)
+let test_residual_naf_stratum0_witness_drives_reject _ =
+  let base = Relcore.fixture_payments () in
+  (* allow sum 200 ≥ 150, forbid empty → ACCEPT. *)
+  let out_ok =
+    Relcore.compile_residual_naf_stand_in ~name:"CardaLog-naf-s0-ok" base
+      ~allow_pred:"payment" ~allow_col:1 ~threshold:150
+      ~forbid_pred:"forbidden" ~forbid_col:0 ()
+  in
+  (* SAME forbid bag (empty); RAISE threshold to 250 → 200 < 250 → REJECT on
+     stratum 0, even though stratum 1 still passes. *)
+  let out_bad =
+    Relcore.compile_residual_naf_stand_in ~name:"CardaLog-naf-s0-bad" base
+      ~allow_pred:"payment" ~allow_col:1 ~threshold:250
+      ~forbid_pred:"forbidden" ~forbid_col:0 ()
+  in
+  let ev_of (out : Cabol_backend.Compile.compile_outcome) =
+    match out.artifacts with
+    | None -> assert_failure "stratum0 witness: expected UPLC artifacts"
+    | Some a -> Eval_reference.evaluate_validator a
+  in
+  let ev_ok = ev_of out_ok in
+  let ev_bad = ev_of out_bad in
+  assert_bool
+    (Printf.sprintf "stratum0 witness: sum≥thr ACCEPT; got %s"
+       (Eval_reference.string_of_outcome ev_ok))
+    (Eval_reference.is_unit_success ev_ok);
+  assert_bool
+    (Printf.sprintf "stratum0 witness: sum<thr REJECT; got %s"
+       (Eval_reference.string_of_outcome ev_bad))
+    (Eval_reference.is_failure ev_bad)
+
 (** CLOG-4 seed — host [not_holds] is closed-world NAF over finite facts. *)
 let test_relcore_not_holds _ =
   let base = Relcore.fixture_safe_people () in
@@ -3447,6 +3571,13 @@ let suite =
          >:: test_residual_naf_stand_in_empty_allow;
          "W9 residual NAF stand-in bound (N > max rejects)"
          >:: test_residual_naf_stand_in_bound;
+         (* W14 — CLOG-4 stratified-negation witness FIELDS (two-stratum stand-in) *)
+         "CLOG-4 residual NAF two-strata witness fields (stratum0 + stratum1)"
+         >:: test_residual_naf_two_strata_witness_fields;
+         "CLOG-4 residual NAF stratum-1 witness drives reject (sum held)"
+         >:: test_residual_naf_stratum1_witness_drives_reject;
+         "CLOG-4 residual NAF stratum-0 witness drives reject (forbid held)"
+         >:: test_residual_naf_stratum0_witness_drives_reject;
          (* W8 — minimal surface facts → residual sum-threshold (BE-009) *)
          "W8 surface parse basic (comments/blanks/order)"
          >:: test_surface_parse_basic;
