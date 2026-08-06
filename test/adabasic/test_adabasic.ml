@@ -567,9 +567,17 @@ let test_surface_error_corpus _ =
       (* enum DIM against an undeclared enum type *)
       "PROGRAM P\nDIM s AS Status = Ok\nACCEPT\n";
       "PROGRAM P\nTYPE Status IS ENUM Ok\nDIM s AS Status = Nope\nACCEPT\n";
+      (* ABAS-4/5 PURPOSE + tooling negative expansion (≥5 new cases) *)
+      "PROGRAM P\nPURPOSE\nACCEPT\n";
+      "PROGRAM P\nPURPOSE SPEND\nACCEPT\n";
+      "PROGRAM P\nPURPOSE MINT\nACCEPT\n";
+      "PROGRAM P\nPURPOSE not-a-purpose\nACCEPT\n";
+      "PROGRAM P\nPURPOSE SPENDING MINTING\nACCEPT\n";
+      "PROGRAM P\nPURPOSE  \nACCEPT\n";
+      "PURPOSE SPENDING\nACCEPT\n";
     ]
   in
-  assert_bool "corpus ≥ 15" (List.length cases >= 15);
+  assert_bool "corpus ≥ 20" (List.length cases >= 20);
   List.iteri
     (fun i src ->
       match Surface.parse_program src with
@@ -943,7 +951,10 @@ let test_abas4_purpose_minting _ =
   let out = Basic_ir.compile_program p_ir in
   (match out.artifacts with
   | None -> assert_failure "minting purpose expected artifacts"
-  | Some a -> assert_bool "uplc" (String.length a.uplc_text > 0));
+  | Some a ->
+      assert_bool "uplc" (String.length a.uplc_text > 0);
+      assert_bool "minting source_map_v3"
+        (match a.source_map_v3 with Some sm -> String.length sm > 0 | None -> false));
   assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics));
   let ev = Basic_ir.evaluate_program p_ir in
   assert_bool "minting accept unit" (Eval_reference.is_unit_success ev);
@@ -960,8 +971,147 @@ let test_abas4_purpose_minting _ =
       let out2 = Basic_ir.compile_program p in
       (match out2.artifacts with
       | None -> assert_failure "surface minting artifacts"
-      | Some a -> assert_bool "uplc" (String.length a.uplc_text > 0));
+      | Some a ->
+          assert_bool "uplc" (String.length a.uplc_text > 0);
+          assert_bool "surface minting source_map_v3"
+            (match a.source_map_v3 with
+            | Some sm -> String.length sm > 0
+            | None -> false));
       assert_bool "no Error" (not (Diagnostic.has_error out2.diagnostics))
+
+(** ABAS-4: multi-purpose parse + pretty + UPLC + source_map_v3.
+
+    For each of the six Plutus V3 purposes:
+    - IR fixture [purpose_accept] compiles with non-empty [source_map_v3];
+    - surface [PURPOSE <name>] parses, stamps purpose, compiles with map;
+    - pretty emits PURPOSE line and round-trips through the parser.
+
+    At least SPENDING and MINTING (and all six) are required. Eval_reference
+    unit success is asserted on SPENDING and MINTING paths. *)
+let test_abas4_multi_purpose_source_map _ =
+  (* Uppercase surface tokens (teaching style); parser is case-insensitive. *)
+  let surface_token = function
+    | Cabol_kernel.Script_context.Spending -> "SPENDING"
+    | Cabol_kernel.Script_context.Minting -> "MINTING"
+    | Cabol_kernel.Script_context.Rewarding -> "REWARDING"
+    | Cabol_kernel.Script_context.Certifying -> "CERTIFYING"
+    | Cabol_kernel.Script_context.Voting -> "VOTING"
+    | Cabol_kernel.Script_context.Proposing -> "PROPOSING"
+  in
+  List.iter
+    (fun purp ->
+      let purp_s = Cabol_kernel.Script_context.purpose_to_string purp in
+      let p_ir =
+        Basic_ir.purpose_accept ~name:("ABAS4-ir-" ^ purp_s) ~purpose:purp
+      in
+      (match p_ir.purpose with
+      | Some p when Cabol_kernel.Script_context.purpose_equal p purp -> ()
+      | _ ->
+          assert_failure
+            (Printf.sprintf "IR purpose %s not stamped" purp_s));
+      let out = Basic_ir.compile_program p_ir in
+      (match out.artifacts with
+      | None ->
+          assert_failure
+            (Printf.sprintf "IR %s: expected artifacts" purp_s)
+      | Some a ->
+          assert_bool
+            (Printf.sprintf "IR %s: uplc non-empty" purp_s)
+            (String.length a.uplc_text > 0);
+          assert_bool
+            (Printf.sprintf "IR %s: source_map_v3 Some non-empty" purp_s)
+            (match a.source_map_v3 with
+            | Some sm -> String.length sm > 0
+            | None -> false));
+      assert_bool
+        (Printf.sprintf "IR %s: no Error" purp_s)
+        (not (Diagnostic.has_error out.diagnostics));
+      (* Surface parse of PURPOSE TOKEN + ACCEPT. *)
+      let src =
+        String.concat "\n"
+          [
+            "PROGRAM Purp" ^ purp_s;
+            "PURPOSE " ^ surface_token purp;
+            "ACCEPT";
+            "";
+          ]
+      in
+      (match Surface.parse_program src with
+      | Error e ->
+          assert_failure
+            (Printf.sprintf "surface %s parse: %s" purp_s e.message)
+      | Ok p ->
+          (match p.purpose with
+          | Some p0 when Cabol_kernel.Script_context.purpose_equal p0 purp ->
+              ()
+          | _ ->
+              assert_failure
+                (Printf.sprintf "surface PURPOSE %s not set" purp_s));
+          let pretty = Surface.pretty p in
+          assert_bool
+            (Printf.sprintf "pretty %s has PURPOSE" purp_s)
+            (contains ~affix:"PURPOSE" pretty);
+          assert_bool
+            (Printf.sprintf "pretty %s has %s" purp_s purp_s)
+            (contains ~affix:purp_s pretty);
+          (match Surface.parse_program pretty with
+          | Error e ->
+              assert_failure
+                (Printf.sprintf "pretty round-trip %s: %s" purp_s e.message)
+          | Ok p2 ->
+              (match p2.purpose with
+              | Some p0 when Cabol_kernel.Script_context.purpose_equal p0 purp
+                ->
+                  ()
+              | _ ->
+                  assert_failure
+                    (Printf.sprintf "round-trip purpose %s" purp_s)));
+          let out_s = Basic_ir.compile_program p in
+          (match out_s.artifacts with
+          | None ->
+              assert_failure
+                (Printf.sprintf "surface %s: expected artifacts" purp_s)
+          | Some a ->
+              assert_bool
+                (Printf.sprintf "surface %s: uplc" purp_s)
+                (String.length a.uplc_text > 0);
+              assert_bool
+                (Printf.sprintf "surface %s: source_map_v3" purp_s)
+                (match a.source_map_v3 with
+                | Some sm -> String.length sm > 0
+                | None -> false));
+          assert_bool
+            (Printf.sprintf "surface %s: no Error" purp_s)
+            (not (Diagnostic.has_error out_s.diagnostics))))
+    Basic_ir.all_script_purposes;
+  (* Eval_reference on SPENDING + MINTING (ABAS-4 observational path). *)
+  let spend =
+    Basic_ir.purpose_accept ~name:"ABAS4-eval-spend"
+      ~purpose:Cabol_kernel.Script_context.Spending
+  in
+  let mint =
+    Basic_ir.purpose_accept ~name:"ABAS4-eval-mint"
+      ~purpose:Cabol_kernel.Script_context.Minting
+  in
+  let ev_s = Basic_ir.evaluate_program spend in
+  assert_bool
+    (Printf.sprintf "SPENDING Eval_reference unit; got %s"
+       (Eval_reference.string_of_outcome ev_s))
+    (Eval_reference.is_unit_success ev_s);
+  let ev_m = Basic_ir.evaluate_program mint in
+  assert_bool
+    (Printf.sprintf "MINTING Eval_reference unit; got %s"
+       (Eval_reference.string_of_outcome ev_m))
+    (Eval_reference.is_unit_success ev_m);
+  (* Surface PURPOSE SPENDING also observationally accepts. *)
+  let src_spend =
+    "PROGRAM SpendPol\nPURPOSE SPENDING\nACCEPT\n"
+  in
+  let ev_surf = Surface.parse_and_eval src_spend in
+  assert_bool
+    (Printf.sprintf "surface SPENDING Eval_reference unit; got %s"
+       (Eval_reference.string_of_outcome ev_surf))
+    (Eval_reference.is_unit_success ev_surf)
 
 let suite =
   "adabasic"
@@ -1021,6 +1171,8 @@ let suite =
          >:: test_abas3_surface_function_eval;
          "ABAS-4 seed: PURPOSE MINTING parse+compile"
          >:: test_abas4_purpose_minting;
+         "ABAS-4: multi-purpose parse+pretty+source_map+Eval_reference"
+         >:: test_abas4_multi_purpose_source_map;
        ]
 
 let () = run_test_tt_main suite

@@ -1,8 +1,8 @@
-(** AdaBasic ABAS-0/3 surface: line-oriented keyword dialect.
+(** AdaBasic ABAS-0/4 surface: line-oriented keyword dialect.
 
     Supports a teaching subset:
       PROGRAM name
-      PURPOSE SPENDING|MINTING|…                (ABAS-4 seed; optional)
+      PURPOSE SPENDING|MINTING|REWARDING|…      (ABAS-4; optional; six purposes)
       FUNCTION Name(a, b) = a + b               (ABAS-3 multi-arg pure fn)
       TYPE Name IS ENUM tag, tag, ...           (enum declaration)
       DIM x AS INT = n | Name(args…)
