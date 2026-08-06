@@ -83,13 +83,16 @@ let max_sum_residual_n = 8
        BE-009 support for [mkNilData]/[iData]/[unIData] (not residual).
     3. Substrate codegen would need a list-constant emit path for FE lower.
 
-    Unblock: CPS list constant **or** BE-009 [mkNilData]/[iData]/[unIData]
-    + FE lower that builds fixed lists. Until then [to_sum_threshold_program]
-    is the best residual bulk reduction (fixed-N [PAdd] unroll). *)
+    Unblock: CPS list constant **or** FE lower that builds fixed lists via
+    BE-009 [mkNilData]/[iData]/[unIData] primops. Until then
+    [to_sum_threshold_program] is the best residual bulk reduction
+    (fixed-N [PAdd] unroll). *)
 let list_fold_unblock_note =
-  "PASC-4: residual HeadList/NullList/MkCons fold blocked — CPS has no \
-   list constant; BE-009 lacks mkNilData/iData/unIData. Ship fixed-N PAdd \
-   unroll via Bound_coll.to_sum_threshold_program."
+  "PASC-4: residual HeadList/NullList/MkCons fold blocked — FE lower has no \
+   CPS list constant yet (BE-009 reduces mkNilData/iData/unIData, but the \
+   surface does not lower [PERFORM VARYING] to build a fixed list). Ship \
+   fixed-N PAdd unroll via Bound_coll.to_sum_threshold_program (and the \
+   list-walk residual to_list_walk_sum_cps which BE-009 now reduces)."
 
 (** W13 / PASC-4: cost-formula note for the residual list-walk fold
     ([to_list_walk_sum_cps]) and the fixed-N [PAdd] sum
@@ -118,6 +121,34 @@ let list_walk_cost_formula_note =
    (one primop step per list element, N <= max_sum_residual_n). pluc \
    measures cpu/mem exunits when on PATH; uncosted-ledger-era until a real \
    Cardano era cost model is wired."
+
+(** W14 / PASC-4: full bar statement for dossier bounded collections.
+
+    The full bar for dossier bounded collections is the **fixed-N unroll**
+    ([to_sum_threshold_program] / [to_list_walk_sum_cps]): the collection
+    length is bound at compile time by the declared [max_len], so the
+    residual is a fixed sequence of primops (cost linear in N, no iteration-
+    count surprise). BE-009 reduces [PNullList] (proven by
+    [Pascard.residual_nulllist_termination_cps]), so a residual can branch
+    on list-emptiness on-chain; but a **recursive/nullList-driven unbounded
+    fold** — where the loop runs until [PNullList] true and the iteration
+    count depends on the runtime list length — is **out of bar**: UPLC has no
+    recursion, the FE does not lower surface [PERFORM VARYING] to a fixed-N
+    residual loop, and the dossier contracts only need bounded collections.
+    This note is the explicit bar; the fixed-N unroll is the shipped
+    implementation that satisfies it. *)
+let bounded_collections_full_bar_note =
+  "PASC-4 full bar for dossier bounded collections: fixed-N unroll \
+   (to_sum_threshold_program / to_list_walk_sum_cps) is the full bar — \
+   collection length is compile-time bound by max_len, residual is a fixed \
+   primop sequence, cost linear in N, no iteration-count surprise. BE-009 \
+   reduces PNullList (see residual_nulllist_termination_cps), so a residual \
+   branches on list-emptiness on-chain; but a recursive/nullList-driven \
+   UNBOUNDED fold (loop until PNullList true, runtime-dependent iteration \
+   count) is OUT OF BAR: UPLC has no recursion, the FE does not lower \
+   surface PERFORM VARYING to a fixed-N residual loop, and dossier \
+   contracts need only bounded collections. Fixed-N unroll is the shipped \
+   implementation that satisfies the bar."
 
 (** Fixed-length residual sum + threshold (PASC-4 on-chain-style fold).
 

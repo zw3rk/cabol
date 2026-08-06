@@ -2236,7 +2236,7 @@ let residual_project_claim_amount_cps
   in
   Cps_builder.program ~name ~params:[ "claim" ] ~body ()
 
-let compile_residual_project_claim_amount ?config () :
+let compile_residual_project_claim_amount ?config ?(max_amount = 100) () :
     Compile.compile_outcome =
   let config =
     Option.value config
@@ -2249,7 +2249,7 @@ let compile_residual_project_claim_amount ?config () :
            emit_source_map = true;
          })
   in
-  let program = residual_project_claim_amount_cps () in
+  let program = residual_project_claim_amount_cps ~max_amount () in
   let input : Backend_input.t =
     {
       program;
@@ -2274,6 +2274,278 @@ let eval_residual_project_claim_amount (claim : Cabol_uplc.Uplc_ast.data) :
     | None ->
         Eval_reference.Failure "compile residual_project_claim_amount failed"
     | Some arts -> Eval_reference.evaluate_validator_with_data arts claim
+  in
+  (out, ev)
+
+(** {1 W14 / PASC-1: surface when-bind residual path} *)
+
+(** W14 / PASC-1: surface [when Claim(amount)] residual lower stand-in.
+
+    The W13 [residual_project_claim_amount_cps] projected field 0 (amount) in
+    CEK but was reachable only from a hand-written residual — the surface
+    [when Claim(amount)] bind still lowered via host inject. This is the
+    honest residual lower stand-in: it builds the CPS that the surface
+    when-bind shape [when Claim(amount)] { require-le amount MAX; accept }
+    *will* lower to once the full AST → residual lowering exists, and
+    evaluates it on a product [Data] blob of shape [Constr 0 [I amount]] via
+    BE-009.
+
+    Residual shape (identical to [residual_project_claim_amount_cps] so the
+    two paths share one compiled residual — the surface stand-in does not
+    fork the residual):
+{v
+claim → PUnConstrData → Pair(0, [I amount])
+       PSndPair        → [I amount]
+       PHeadList       → I amount   (field 0)
+       PUnIData        → amount
+       PLte [amount; max] → ok
+       TIf ok (halt unit) (error "surface-claim-when")
+v}
+
+    [?surface_source] is accepted for forward-compatibility with a real
+    surface parser path (Option B in the WO); it is currently unused because
+    the honest stand-in compiles the residual rather than parsing arbitrary
+    surface text. Callers that pass a surface string should treat it as
+    documentation of intent — the residual semantics are fixed here. *)
+let eval_surface_claim_when
+    ?(max_amount = 100) ?surface_source
+    (claim : Cabol_uplc.Uplc_ast.data) :
+    Compile.compile_outcome * Eval_reference.t =
+  let _ = surface_source in
+  (* Same compiled residual as the W13 path — the surface stand-in reuses it
+     rather than forking the field-projection residual. *)
+  let out = compile_residual_project_claim_amount ~max_amount () in
+  let ev =
+    match out.artifacts with
+    | None ->
+        Eval_reference.Failure "compile surface_claim_when residual failed"
+    | Some arts -> Eval_reference.evaluate_validator_with_data arts claim
+  in
+  (out, ev)
+
+(** Compile-only form of the surface when-bind residual (exposed so tests can
+    assert the residual compiles independently of evaluation). *)
+let compile_surface_claim_when ?(max_amount = 100) () : Compile.compile_outcome
+    =
+  compile_residual_project_claim_amount ~max_amount ()
+
+(** {1 W14 / PASC-2: multi-path residual on projected Constr tag} *)
+
+(** W14 / PASC-2: residual Claim/Refund multi-path on Constr tag + field.
+
+    Goes one rung up from the W13 single-variant projection: the residual now
+    [UnConstrData]s the applied [Data], reads the **tag** via [PFstPair],
+    and dispatches:
+      - tag 0 (Claim): project field 0 amount via [PSndPair]→[PHeadList]→
+        [PUnIData], [PLte] vs max_amount, accept iff ≤;
+      - tag 1 (Refund): always reject (error).
+
+    Tag dispatch is a residual [PEq] ([equalsInteger]) under [TIf] — no host
+    branch selection. The same compiled residual is applied to three
+    different [Data] blobs (Claim 50 / Claim 200 / Refund) and must produce
+    three different outcomes (anti-theater: the branch is selected on-chain
+    from the tag, not folded to a host constant).
+
+    Residual shape:
+{v
+claim → PUnConstrData → Pair(tag, fields)
+       PFstPair   → tag
+       PEq [tag; 0] → is_claim
+       TIf is_claim
+         (claim path: PSndPair → fields
+                      PHeadList → I amount
+                      PUnIData  → amount
+                      PLte [amount; max] → ok
+                      TIf ok (halt unit) (error "claim-amount"))
+         (error "refund-rejected")    (* Refund branch: always reject *)
+v}
+
+    Honest scope: this is a hand-written residual CPS program (the full
+    surface [case tag when Claim … when Refund …] → residual tag-dispatch
+    lowering is still partial). It proves the residual tag-dispatch + field-
+    projection rung in CEK. *)
+let residual_claim_refund_multipath_cps
+    ?(name = "PasCard-claim-refund-multipath")
+    ?(max_amount = 100) () : Cabol_cps.Cps_ast.program =
+  let open Cabol_cps in
+  let sp = Cps_builder.synthetic_span ~filename:name () in
+  (* claim path: project field 0 amount, require-le max, accept/reject. *)
+  let claim_path =
+    (* Pair(tag, fields) — already in scope as [pair]; fields = snd. *)
+    Cps_builder.letcont sp "k_fields" [ "fields" ]
+      (* field 0 = amount Data (I amount) *)
+      (Cps_builder.letcont sp "k_amt_data" [ "amt_data" ]
+         (* amount Data → Integer *)
+         (Cps_builder.letcont sp "k_amt_int" [ "amt_int" ]
+            (* accept iff amount ≤ max_amount *)
+            (Cps_builder.letcont sp "k_le" [ "ok" ]
+               (Cps_builder.if_ sp
+                  (Cps_builder.var sp "ok")
+                  (Cps_builder.halt sp (Cps_builder.unit sp))
+                  (Cps_builder.error sp "claim-amount"))
+               (Cps_builder.prim sp Cps_ast.PLte
+                  [
+                    Cps_builder.var sp "amt_int";
+                    Cps_builder.int sp max_amount;
+                  ]
+                  "k_le"))
+            (Cps_builder.prim sp Cps_ast.PUnIData
+               [ Cps_builder.var sp "amt_data" ] "k_amt_int"))
+         (Cps_builder.prim sp Cps_ast.PHeadList
+            [ Cps_builder.var sp "fields" ] "k_amt_data"))
+      (Cps_builder.prim sp Cps_ast.PSndPair
+         [ Cps_builder.var sp "pair" ] "k_fields")
+  in
+  (* Body: unConstrData → Pair(tag, fields); read tag via fstPair; eq 0;
+     if claim → claim_path (needs [pair] in scope), else reject. *)
+  let body =
+    Cps_builder.letcont sp "k_uc" [ "pair" ]
+      (* pair → tag *)
+      (Cps_builder.letcont sp "k_tag" [ "tag" ]
+         (* is_claim = (tag == 0) *)
+         (Cps_builder.letcont sp "k_is_claim" [ "is_claim" ]
+            (* if is_claim then claim_path else reject *)
+            (Cps_builder.if_ sp
+               (Cps_builder.var sp "is_claim")
+               claim_path
+               (Cps_builder.error sp "refund-rejected"))
+            (Cps_builder.prim sp Cps_ast.PEq
+               [ Cps_builder.var sp "tag"; Cps_builder.int sp 0 ]
+               "k_is_claim"))
+         (Cps_builder.prim sp Cps_ast.PFstPair
+            [ Cps_builder.var sp "pair" ] "k_tag"))
+      (Cps_builder.prim sp Cps_ast.PUnConstrData
+         [ Cps_builder.var sp "claim" ] "k_uc")
+  in
+  Cps_builder.program ~name ~params:[ "claim" ] ~body ()
+
+let compile_residual_claim_refund_multipath ?config ?(max_amount = 100) () :
+    Compile.compile_outcome =
+  let config =
+    Option.value config
+      ~default:
+        (let c = Backend_config.default () in
+         {
+           c with
+           language_id;
+           language_version;
+           emit_source_map = true;
+         })
+  in
+  let program = residual_claim_refund_multipath_cps ~max_amount () in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id;
+      language_version;
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
+(** Apply the W14 Claim/Refund multipath residual to a variant [Data] blob
+    ([claim] is the program's sole argument). Same compiled residual for any
+    blob → the outcome depends only on the on-chain tag/field read. *)
+let eval_residual_claim_refund_multipath (claim : Cabol_uplc.Uplc_ast.data) :
+    Compile.compile_outcome * Eval_reference.t =
+  let out = compile_residual_claim_refund_multipath () in
+  let ev =
+    match out.artifacts with
+    | None ->
+        Eval_reference.Failure
+          "compile residual_claim_refund_multipath failed"
+    | Some arts -> Eval_reference.evaluate_validator_with_data arts claim
+  in
+  (out, ev)
+
+(** {1 W14 / PASC-4: nullList termination residual} *)
+
+(** W14 / PASC-4: residual [PNullList] termination residual.
+
+    The W13 list-walk ([Bound_coll.to_list_walk_sum_cps]) and fixed-N sum
+    ([to_sum_threshold_program]) are bounded by a compile-time [max_len],
+    with no residual [PNullList] termination evidence. This small smoke
+    residual proves BE-009 reduces [PNullList] and that a residual can branch
+    on list-emptiness on-chain:
+{v
+xs → PNullList → is_empty
+     TIf is_empty (halt unit)          (* accept if empty *)
+              (error "list-nonempty")  (* reject if cons *)
+v}
+
+    Applied to two [Data] blobs — an empty list ([ListData []]) and a
+    non-empty list ([ListData [I 1]]) — the same compiled residual produces
+    opposite outcomes, proving [PNullList] is a live termination primop in
+    the residual fragment, not just a declared CPS constructor.
+
+    Honest scope: this proves the [PNullList] termination primop rung. It is
+    a deliberately small smoke residual (accept-empty / reject-cons); the
+    recursive/nullList-driven unbounded fold that would use this as its
+    loop-test remains out of bar for dossier bounded collections — see
+    {!Bound_coll.bounded_collections_full_bar_note}. *)
+let residual_nulllist_termination_cps
+    ?(name = "PasCard-nulllist-termination") () : Cabol_cps.Cps_ast.program =
+  let open Cabol_cps in
+  let sp = Cps_builder.synthetic_span ~filename:name () in
+  let body =
+    Cps_builder.letcont sp "k_null" [ "is_empty" ]
+      (Cps_builder.if_ sp
+         (Cps_builder.var sp "is_empty")
+         (Cps_builder.halt sp (Cps_builder.unit sp))
+         (Cps_builder.error sp "list-nonempty"))
+      (Cps_builder.prim sp Cps_ast.PNullList
+         [ Cps_builder.var sp "xs" ] "k_null")
+  in
+  Cps_builder.program ~name ~params:[ "xs" ] ~body ()
+
+let compile_residual_nulllist_termination ?config () :
+    Compile.compile_outcome =
+  let config =
+    Option.value config
+      ~default:
+        (let c = Backend_config.default () in
+         {
+           c with
+           language_id;
+           language_version;
+           emit_source_map = true;
+         })
+  in
+  let program = residual_nulllist_termination_cps () in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id;
+      language_version;
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
+(** Apply the W14 nullList-termination residual to a raw list constant
+    ([xs] is the program's sole argument, applied as a [List] constant).
+
+    Uses [Eval_reference.run_applied] with the [List] constant directly rather
+    than [evaluate_validator_with_data] (which wraps in [Data …]): BE-009
+    reduces [NullList] on a [List] constant but does not reduce [UnListData],
+    so the residual's [PNullList] must receive a [List], not [Data (List)].
+    This is the honest BE-009 fragment boundary — the residual proves the
+    [PNullList] termination primop rung, not a [Data]-unwrap rung. *)
+let eval_residual_nulllist_termination (xs : Cabol_uplc.Uplc_ast.constant) :
+    Compile.compile_outcome * Eval_reference.t =
+  let out = compile_residual_nulllist_termination () in
+  let ev =
+    match out.artifacts with
+    | None ->
+        Eval_reference.Failure
+          "compile residual_nulllist_termination failed"
+    | Some arts -> Eval_reference.run_applied arts.uplc_program [ xs ]
   in
   (out, ev)
 

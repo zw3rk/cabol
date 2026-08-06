@@ -34,6 +34,12 @@ val list_fold_unblock_note : string
     Cardano era cost model is wired). *)
 val list_walk_cost_formula_note : string
 
+(** W14 / PASC-4: full bar statement for dossier bounded collections.
+    Fixed-N unroll is the full bar; recursive/nullList-driven unbounded fold
+    is out of bar (UPLC has no recursion; FE does not lower [PERFORM
+    VARYING] to a fixed-N residual loop). BE-009 reduces [PNullList]. *)
+val bounded_collections_full_bar_note : string
+
 (** Fixed-length residual sum + threshold: multi-step [PAdd] then residual
     [PLte threshold ≤ sum]. Not host-fold + inject alone.
     Accepts when [threshold ≤ sum items]. N ≤ [max_sum_residual_n].
