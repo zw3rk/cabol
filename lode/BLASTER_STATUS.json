@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-08-06T06:45:40Z",
+  "generatedAt": "2026-08-06T09:20:55Z",
   "corpusSize": 24,
   "productClosedCount": 24,
   "fixtures": [
@@ -287,7 +287,7 @@
       "vacuousModel": false,
       "pureAcceptResidual": false,
       "procedureRejectCount": 5,
-      "pinHash": "b0ec3101ac9b97bd78ed7eb468d61a3c07b88d8667375d306c0f368fa6d95e07",
+      "pinHash": "74721072ad7e4e849bcb0dfe97737ae0c30478572c47093d7301207f6e6077cb",
       "wallClockSeconds": 120.0,
       "evidenceDigest": "3e2e32fb0e53e5d34c3a2a112a01c9c326429aa912bb206d50db22752021e4db",
       "openReasons": []
@@ -359,7 +359,7 @@
       "vacuousModel": false,
       "pureAcceptResidual": false,
       "procedureRejectCount": 10,
-      "pinHash": "c4fb1537b71580a9e7dbdc09c199d1a7cb830179a586e25d0cc901b3bad639c4",
+      "pinHash": "d511a2cfab5f68dab081a484d2303234ca0ed9ef6fd120976f3aa14122ccf3b1",
       "wallClockSeconds": 797.0,
       "evidenceDigest": "5c9f9ab490f5b527b931dbfde4c6f358da72a522ba825c320d189cb0055ea968",
       "openReasons": []
@@ -367,7 +367,7 @@
     {
       "id": "bank-10-transfer",
       "cabol": "test/contracts/bank_10_transfer_negative_second_output_defect.cabol",
-      "cabolHash": "a0199e8b7d7bd03dd96094a56280caf8fa81e9c2e368582470609902341d5ba0",
+      "cabolHash": "1bf6e32d73b9a2499ea1ebc9789514e3b18f916081c4e21a85b9eb00401c8c36",
       "productPath": "refinement",
       "fidelity": "lifted",
       "result": "Valid",
@@ -377,9 +377,9 @@
       "vacuousModel": false,
       "pureAcceptResidual": false,
       "procedureRejectCount": 5,
-      "pinHash": "5c616a46bcfd6eb5a0eece466887d5393d6c366cbe8ddaacb6545ed4ca758cea",
+      "pinHash": "4d74f9765a6cb8d05e676a2270e0010dece11bab3128004b7fafae3f71816708",
       "wallClockSeconds": 150.0,
-      "evidenceDigest": "f727f9c661d2b5f3c64888f2aa92a2812cd9d4ba766d0f3e594261369a340d21",
+      "evidenceDigest": "204f07b3fb92b8eb367c4c02e5907a4469cd0886316b19abc1b699a47c662f9e",
       "openReasons": []
     },
     {

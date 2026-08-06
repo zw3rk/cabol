@@ -452,6 +452,272 @@ let test_library_embedding_reject _ =
            (Eval_reference.string_of_outcome ev))
         (Eval_reference.is_failure ev))
 
+(** {1 M4 — group-pooled obligation embedding spike (KARD-2)} *)
+
+(** Host-fold: pool rows by group key, aggregate each pool's full
+    multi-asset [Value.t] via [sum_values], then ask whether ANY single
+    pool covers [required].
+
+    This is a distinct KARD-2 library composition from the filter/map/
+    sum_lovelace spike above: it folds value *within* each group_key pool
+    and decides on a multi-asset obligation. Only the resulting scalar
+    [bool] is compiled via [compile_decision]; no bulk UPLC fold is
+    emitted. See [KARD-2-LIBRARY-EXIT.md]. *)
+let any_pool_covers ~required (tbl : AC.t) : bool =
+  let pools = AC.group_by (fun r -> r.key) tbl in
+  List.exists
+    (fun (_, rows) ->
+      let bag = AC.sum_values rows in
+      AC.obligation_covered ~bag ~required)
+    pools
+
+(** Group-pooled obligation accept: pool "A" aggregates to 2 ADA + 5 tokens
+    (covers the 2 ADA + 3 token obligation); pool "B" stays short. Any-pool
+    cover → scalar accept residual, evaluated to unit under BE-009. *)
+let test_library_group_pool_accept _ =
+  let required = AC.fixture_obligation () in
+  let tbl =
+    AC.empty
+    |> fun t ->
+      AC.add t (AC.row_of_value ~key:"A" ~lovelace:1_000_000
+                  ~assets:[ ("deadbeef", "MyToken", 2) ] ())
+    |> fun t ->
+      AC.add t (AC.row_of_value ~key:"B" ~lovelace:1_000_000
+                  ~assets:[ ("deadbeef", "MyToken", 1) ] ())
+    |> fun t ->
+      AC.add t (AC.row_of_value ~key:"A" ~lovelace:1_000_000
+                  ~assets:[ ("deadbeef", "MyToken", 3) ] ())
+  in
+  let accept = any_pool_covers ~required tbl in
+  assert_bool "group pool A covers required obligation" accept;
+  let out =
+    AC.compile_decision ~name:"Karda-lib-pool-ok" ~accept
+      ~reject_message:"no pool covers obligation" ()
+  in
+  assert_artifacts ~label:"lib pool ok" out;
+  assert_bool "lib pool ok: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (* BE-009 observational on group-pooled accept *)
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "lib pool ok unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
+
+(** Group-pooled obligation reject: every pool is individually short (1 ADA +
+    1 token each vs. the 2 ADA + 3 token obligation), so no pool covers →
+    scalar reject residual, evaluated to Failure under BE-009. *)
+let test_library_group_pool_reject _ =
+  let required = AC.fixture_obligation () in
+  let tbl =
+    AC.empty
+    |> fun t ->
+      AC.add t (AC.row_of_value ~key:"A" ~lovelace:1_000_000
+                  ~assets:[ ("deadbeef", "MyToken", 1) ] ())
+    |> fun t ->
+      AC.add t (AC.row_of_value ~key:"B" ~lovelace:1_000_000
+                  ~assets:[ ("deadbeef", "MyToken", 1) ] ())
+  in
+  let accept = any_pool_covers ~required tbl in
+  assert_bool "no pool covers required obligation" (not accept);
+  let out =
+    AC.compile_decision ~name:"Karda-lib-pool-miss" ~accept
+      ~reject_message:"no pool covers obligation" ()
+  in
+  assert_artifacts ~label:"lib pool miss" out;
+  assert_bool "lib pool miss: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (* BE-009 observational on group-pooled reject *)
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "lib pool miss Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** {1 M4 — multi-asset conservation residual embedding spike (KARD-2)} *)
+
+(** Host bulk: [filter] dust rows, [map] key rewrite, [sum_values] on
+    inputs vs outputs → multi-asset [value_conserved] scalar.
+
+    Distinct from the filter/map/sum_lovelace and group-pooled obligation
+    spikes: this is a C05-shaped library residual where both sides of the
+    conservation check are derived by host ArrayCore algebra; only the
+    resulting [bool] is compiled via [compile_decision]. No bulk UPLC
+    fold is emitted. See [KARD-2-LIBRARY-EXIT.md]. *)
+
+(** Drop dust rows (< 100 lovelace) then rewrite keys for a stable bag. *)
+let prepare_bag (tbl : AC.t) : AC.t =
+  let cleaned = AC.filter (fun r -> AC.row_lovelace_int r >= 100) tbl in
+  AC.map (fun r -> { r with Array_core.key = "bag:" ^ r.key }) cleaned
+
+(** Multi-asset conservation accept: filter+map on both sides leaves
+    2 ADA + 5 tokens in == out (different row split) → scalar accept,
+    evaluated to unit under BE-009. *)
+let test_library_conservation_accept _ =
+  let raw_in =
+    AC.empty
+    |> fun t ->
+      AC.add t (AC.row_of_value ~key:"in0" ~lovelace:1_000_000
+                  ~assets:[ ("deadbeef", "MyToken", 2) ] ())
+    |> fun t ->
+      AC.add t (AC.row_of_value ~key:"in1" ~lovelace:1_000_000
+                  ~assets:[ ("deadbeef", "MyToken", 3) ] ())
+    |> fun t ->
+      (* dust row filtered out of both sides *)
+      AC.add t (AC.row_of_lovelace ~key:"dust-in" ~lovelace:50)
+  in
+  let raw_out =
+    AC.empty
+    |> fun t ->
+      AC.add t (AC.row_of_value ~key:"out0" ~lovelace:2_000_000
+                  ~assets:[ ("deadbeef", "MyToken", 5) ] ())
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"dust-out" ~lovelace:50)
+  in
+  let inputs = prepare_bag raw_in in
+  let outputs = prepare_bag raw_out in
+  assert_equal ~printer:string_of_int 2 (AC.length inputs);
+  assert_equal ~printer:string_of_int 1 (AC.length outputs);
+  let accept = AC.value_conserved ~inputs ~outputs in
+  assert_bool "host-derived multi-asset conserved after filter+map" accept;
+  let out =
+    AC.compile_decision ~name:"Karda-lib-c05-ok" ~accept
+      ~reject_message:"value not conserved" ()
+  in
+  assert_artifacts ~label:"lib c05 ok" out;
+  assert_bool "lib c05 ok: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "lib c05 ok unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
+
+(** Multi-asset conservation reject: outputs short one token after the
+    same host filter+map pipeline → scalar reject residual, evaluated
+    to Failure under BE-009. *)
+let test_library_conservation_reject _ =
+  let raw_in =
+    AC.empty
+    |> fun t ->
+      AC.add t (AC.row_of_value ~key:"in0" ~lovelace:2_000_000
+                  ~assets:[ ("deadbeef", "MyToken", 5) ] ())
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"dust-in" ~lovelace:50)
+  in
+  let raw_out =
+    AC.empty
+    |> fun t ->
+      AC.add t (AC.row_of_value ~key:"out0" ~lovelace:2_000_000
+                  ~assets:[ ("deadbeef", "MyToken", 4) ] ())
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"dust-out" ~lovelace:50)
+  in
+  let inputs = prepare_bag raw_in in
+  let outputs = prepare_bag raw_out in
+  let accept = AC.value_conserved ~inputs ~outputs in
+  assert_bool "token short breaks conservation" (not accept);
+  let out =
+    AC.compile_decision ~name:"Karda-lib-c05-miss" ~accept
+      ~reject_message:"value not conserved" ()
+  in
+  assert_artifacts ~label:"lib c05 miss" out;
+  assert_bool "lib c05 miss: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "lib c05 miss Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** {1 M4 — reduce-derived obligation residual embedding spike (KARD-2)} *)
+
+(** Host bulk: [reduce] folds row values monoidally into a bag (same
+    as [sum_values] but via the generic reduce combinator), then
+    [obligation_covered] yields the scalar residual.
+
+    Distinct composition: uses [reduce] rather than [group_by] or
+    [sum_lovelace]; multi-asset C02-shaped library residual compiled
+    via [compile_decision] only. See [KARD-2-LIBRARY-EXIT.md]. *)
+let reduce_bag (tbl : AC.t) : Value.t =
+  AC.reduce (fun acc r -> Value.add acc r.value) Value.zero tbl
+
+(** Reduce-derived obligation accept: reduced bag covers required
+    (3 ADA + 5 tokens ≥ 2 ADA + 3 tokens) → unit under BE-009. *)
+let test_library_reduce_obligation_accept _ =
+  let required = AC.fixture_obligation () in
+  let tbl =
+    AC.empty
+    |> fun t ->
+      AC.add t (AC.row_of_value ~key:"a" ~lovelace:1_000_000
+                  ~assets:[ ("deadbeef", "MyToken", 2) ] ())
+    |> fun t ->
+      AC.add t (AC.row_of_value ~key:"b" ~lovelace:2_000_000
+                  ~assets:[ ("deadbeef", "MyToken", 3) ] ())
+  in
+  let bag = reduce_bag tbl in
+  (* Cross-check reduce against the named monoidal sum. *)
+  assert_bool "reduce bag equals sum_values"
+    (Value.equal bag (AC.sum_values tbl));
+  let accept = AC.obligation_covered ~bag ~required in
+  assert_bool "reduce-derived bag covers obligation" accept;
+  let out =
+    AC.compile_decision ~name:"Karda-lib-reduce-c02-ok" ~accept
+      ~reject_message:"obligation not covered" ()
+  in
+  assert_artifacts ~label:"lib reduce c02 ok" out;
+  assert_bool "lib reduce c02 ok: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "lib reduce c02 ok unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
+
+(** Reduce-derived obligation reject: reduced bag is short → Failure
+    under BE-009. *)
+let test_library_reduce_obligation_reject _ =
+  let required = AC.fixture_obligation () in
+  let tbl =
+    AC.empty
+    |> fun t ->
+      AC.add t (AC.row_of_value ~key:"a" ~lovelace:500_000
+                  ~assets:[ ("deadbeef", "MyToken", 1) ] ())
+    |> fun t ->
+      AC.add t (AC.row_of_value ~key:"b" ~lovelace:400_000
+                  ~assets:[ ("deadbeef", "MyToken", 1) ] ())
+  in
+  let bag = reduce_bag tbl in
+  let accept = AC.obligation_covered ~bag ~required in
+  assert_bool "reduce-derived bag does not cover obligation" (not accept);
+  let out =
+    AC.compile_decision ~name:"Karda-lib-reduce-c02-miss" ~accept
+      ~reject_message:"obligation not covered" ()
+  in
+  assert_artifacts ~label:"lib reduce c02 miss" out;
+  assert_bool "lib reduce c02 miss: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "lib reduce c02 miss Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
 let suite =
   "karda"
   >::: [
@@ -483,6 +749,18 @@ let suite =
            >:: test_library_embedding_accept;
          "library embedding scalar residual reject"
            >:: test_library_embedding_reject;
+         "library group-pooled obligation accept"
+           >:: test_library_group_pool_accept;
+         "library group-pooled obligation reject"
+           >:: test_library_group_pool_reject;
+         "library multi-asset conservation residual accept"
+           >:: test_library_conservation_accept;
+         "library multi-asset conservation residual reject"
+           >:: test_library_conservation_reject;
+         "library reduce-derived obligation accept"
+           >:: test_library_reduce_obligation_accept;
+         "library reduce-derived obligation reject"
+           >:: test_library_reduce_obligation_reject;
        ]
 
 let () = run_test_tt_main suite

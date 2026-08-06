@@ -1,0 +1,14 @@
+{
+  "id": "bank-07-no-mint-no-problem",
+  "target": "CabolBlaster.UniversalLift",
+  "result": "Build completed",
+  "workdir": "SCRATCH/bank07-o2hybrid",
+  "logPath": "SCRATCH/bank07-o2hybrid/universallift.log",
+  "logDigest": "d78b5e8fa3be0b50573fafab51765c1673f4327ef5d3d49fe963760dcbdf74c6",
+  "olean": "SCRATCH/bank07-o2hybrid/.lake/build/lib/lean/CabolBlaster/UniversalLift.olean",
+  "oleanPresent": true,
+  "oleanSha256": "c22fff43a1531efc56710e6da7fa1b036a610c2714558527a12710d98dd0417b",
+  "recordedAt": "2026-08-06T08:44:41Z",
+  "formalMethodsOnly": true,
+  "note": "olean present from residual campaign lake build; UniversalLift typechecked"
+}

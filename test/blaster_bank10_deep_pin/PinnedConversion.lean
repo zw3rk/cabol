@@ -94,7 +94,7 @@ def bank10DeepPinnedCtx
       (bank10AcctValue negativeBal 1) (Data.Constr 0 [Data.I negativeBal])
   let redeemer : Data :=
     Data.Constr 0
-      [Data.B bank10AttackerPk, Data.I negativeBal, Data.I bankLovelace]
+      [Data.B bank10AttackerPk.data, Data.I negativeBal, Data.I bankLovelace]
   let info := base.scriptContextTxInfo
   let pinnedInfo : TxInfo :=
     { info with

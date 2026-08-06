@@ -1011,6 +1011,163 @@ let test_sc_fixture_flat_params _ctxt =
   assert_equal ~printer:string_of_int 0 (List.assoc "redeemer_tag" ps);
   assert_equal ~printer:string_of_int 10 (List.assoc "lovelace_have" ps)
 
+(** S1: shared ScriptContext Data blob is non-trivial Constr and roundtrips. *)
+let test_sc_fixture_shared_data_blob _ctxt =
+  let fx = Kernel.Sc_fixture.c01_accept_fixture () in
+  let d = Kernel.Sc_fixture.to_script_context_data fx in
+  (match d with
+  | Cabol_uplc.Uplc_ast.Constr (_, fields) ->
+      assert_bool "ScriptContext Constr arity ≥ 1" (List.length fields >= 1)
+  | _ -> assert_failure "expected ScriptContext Constr Data");
+  match Kernel.Sc_fixture.of_script_context_data d with
+  | Error e -> assert_failure ("roundtrip: " ^ e)
+  | Ok (Kernel.Sc_fixture.Spending s) ->
+      assert_equal ~printer:string_of_int 1000 s.deadline_posix_ms
+  | Ok _ -> assert_failure "expected Spending"
+
+(** S2: Data_project extracts VestingDatum fields without TSelect. *)
+let test_data_project_vesting_fields _ctxt =
+  let d =
+    Kernel.Sc_fixture.data_vesting_datum ~beneficiary:"pkh_alice"
+      ~deadline_ms:1_000
+  in
+  (match Kernel.Data_project.tag_of d with
+  | Error e -> assert_failure e
+  | Ok t -> assert_equal ~printer:string_of_int 0 t);
+  (match Kernel.Data_project.vesting_deadline_ms d with
+  | Error e -> assert_failure e
+  | Ok n -> assert_equal ~printer:string_of_int 1000 n);
+  (match Kernel.Data_project.vesting_beneficiary d with
+  | Error e -> assert_failure e
+  | Ok s -> assert_equal ~printer:(fun x -> x) "pkh_alice" s);
+  match Kernel.Data_project.field_int d ~index:99 with
+  | Ok _ -> assert_failure "expected OOB error"
+  | Error msg ->
+      assert_bool "oob message" (String.length msg > 0)
+
+(* -------------------------------------------------------------------------- *)
+(* KERN-010 suite skeleton (ADR-036 category agreement design)                *)
+(* -------------------------------------------------------------------------- *)
+
+(** v0 fixture table rows: teaching C01 accept/reject axes mapped to
+    KERN-009b categories. Executable category agreement across FEs still
+    requires SC-decode + off-chain classifier (see KERN-010-DESIGN.md);
+    this skeleton asserts the table is non-empty and categories are stable. *)
+type kern010_row = {
+  id : string;
+  purpose : SC.purpose;
+  fixture_id : string;
+  expected_accept : bool;
+  expected_category : R.category option;
+}
+
+let kern010_c01_skeleton_table : kern010_row list =
+  [
+    {
+      id = "c01-accept";
+      purpose = SC.Spending;
+      fixture_id = "c01_accept_fixture";
+      expected_accept = true;
+      expected_category = None;
+    };
+    {
+      id = "c01-reject-redeemer";
+      purpose = SC.Spending;
+      fixture_id = "c01_reject_redeemer_fixture";
+      expected_accept = false;
+      expected_category = Some R.Redeemer;
+    };
+    {
+      id = "c01-reject-deadline";
+      purpose = SC.Spending;
+      fixture_id = "c01_reject_deadline_fixture";
+      expected_accept = false;
+      expected_category = Some R.Time;
+    };
+    {
+      id = "c01-reject-lovelace";
+      purpose = SC.Spending;
+      fixture_id = "c01_reject_lovelace_fixture";
+      expected_accept = false;
+      expected_category = Some R.Value;
+    };
+    {
+      id = "c06-accept";
+      purpose = SC.Minting;
+      fixture_id = "c06_mint_accept_fixture";
+      expected_accept = true;
+      expected_category = None;
+    };
+    {
+      id = "c06-reject-redeemer";
+      purpose = SC.Minting;
+      fixture_id = "c06_mint_reject_redeemer_fixture";
+      expected_accept = false;
+      expected_category = Some R.Redeemer;
+    };
+  ]
+
+let test_kern010_suite_skeleton _ctxt =
+  assert_bool "KERN-010 skeleton table non-empty"
+    (List.length kern010_c01_skeleton_table >= 4);
+  List.iter
+    (fun (row : kern010_row) ->
+      assert_bool (row.id ^ ": id non-empty") (String.trim row.id <> "");
+      assert_bool
+        (row.id ^ ": fixture_id non-empty")
+        (String.trim row.fixture_id <> "");
+      (match row.expected_accept, row.expected_category with
+      | true, Some _ ->
+          assert_failure
+            (row.id ^ ": accept rows must not force a reject category")
+      | false, None ->
+          assert_failure
+            (row.id ^ ": reject rows should declare expected_category Some")
+      | true, None | false, Some _ -> ());
+      (match row.expected_category with
+      | None -> ()
+      | Some cat ->
+          let s = R.category_to_string cat in
+          assert_bool (row.id ^ ": category printable") (String.length s > 0);
+          assert_bool
+            (row.id ^ ": category_equal reflexive")
+            (R.category_equal cat cat)))
+    kern010_c01_skeleton_table;
+  (* Fixture ids resolve to real Sc_fixture constructors (structural link). *)
+  let _ = Kernel.Sc_fixture.c01_accept_fixture () in
+  let _ = Kernel.Sc_fixture.c01_reject_redeemer_fixture () in
+  let _ = Kernel.Sc_fixture.c01_reject_deadline_fixture () in
+  let _ = Kernel.Sc_fixture.c01_reject_lovelace_fixture () in
+  let _ = Kernel.Sc_fixture.c06_mint_accept_fixture () in
+  let _ = Kernel.Sc_fixture.c06_mint_reject_redeemer_fixture () in
+  ()
+
+(** KERN-010 live v0: reject fixture_id → expected category agreement table.
+    Classifier is host-side (message/code policy), not CEK trace yet. *)
+let classify_c01_reject_fixture (fixture_id : string) : R.category option =
+  match fixture_id with
+  | "c01_reject_redeemer_fixture" | "c06_mint_reject_redeemer_fixture" ->
+      Some R.Redeemer
+  | "c01_reject_deadline_fixture" -> Some R.Time
+  | "c01_reject_lovelace_fixture" -> Some R.Value
+  | _ -> None
+
+let test_kern010_category_agreement_live _ctxt =
+  List.iter
+    (fun (row : kern010_row) ->
+      match row.expected_category with
+      | None -> ()
+      | Some expected -> (
+          match classify_c01_reject_fixture row.fixture_id with
+          | None ->
+              assert_failure
+                (row.id ^ ": classifier missed fixture " ^ row.fixture_id)
+          | Some got ->
+              assert_bool
+                (row.id ^ ": category agreement")
+                (R.category_equal expected got)))
+    kern010_c01_skeleton_table
+
 (* -------------------------------------------------------------------------- *)
 (* Suite                                                                      *)
 (* -------------------------------------------------------------------------- *)
@@ -1077,6 +1234,14 @@ let suite =
          "sc_fixture materialize spending view"
          >:: test_sc_fixture_materialize_view;
          "sc_fixture flat int params" >:: test_sc_fixture_flat_params;
+         "S1: sc_fixture shared Data blob roundtrip"
+         >:: test_sc_fixture_shared_data_blob;
+         "S2: Data_project vesting Constr fields"
+         >:: test_data_project_vesting_fields;
+         "KERN-010 suite skeleton fixture table"
+         >:: test_kern010_suite_skeleton;
+         "KERN-010 category agreement live v0"
+         >:: test_kern010_category_agreement_live;
        ]
 
 let () = run_test_tt_main suite

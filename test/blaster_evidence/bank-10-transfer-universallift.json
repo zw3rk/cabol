@@ -1,0 +1,12 @@
+{
+  "id": "bank-10-transfer",
+  "target": "CabolBlaster.UniversalLift",
+  "result": "Build completed",
+  "workdir": "SCRATCH/bank10-o2hybrid",
+  "logPath": "implementer/bank-10-universallift-build.log",
+  "logDigest": "ea3eb59cc3938759b867f5538020289d1d5017d15d57613d261c7117765f4e82",
+  "olean": "SCRATCH/bank10-o2hybrid/.lake/build/lib/lean/CabolBlaster/UniversalLift.olean",
+  "oleanPresent": true,
+  "recordedAt": "2026-08-06T08:44:41Z",
+  "formalMethodsOnly": true
+}

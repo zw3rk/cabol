@@ -1,0 +1,14 @@
+{
+  "id": "bank-08-self-collision",
+  "target": "CabolBlaster.UniversalLift",
+  "result": "Build completed",
+  "workdir": "SCRATCH/bank08-o2hybrid",
+  "logPath": "SCRATCH/bank08-o2hybrid/universallift.log",
+  "logDigest": "760dfd2b724e998331a4b4e9c4fb4f64fdb8e96a1f1dfa191c4a63a5f66a4a20",
+  "olean": "SCRATCH/bank08-o2hybrid/.lake/build/lib/lean/CabolBlaster/UniversalLift.olean",
+  "oleanPresent": true,
+  "oleanSha256": "4f88387ca5439e1b5ab4865691c14c9719de1e13f7c822efd477c3eb07f0b9e1",
+  "recordedAt": "2026-08-06T08:44:41Z",
+  "formalMethodsOnly": true,
+  "note": "olean present from residual campaign lake build; UniversalLift typechecked"
+}

@@ -1,9 +1,3 @@
-/-!
-# Pin-Success measurement (bank-09 productized)
-
-PinSpecModel: Success(pin)→model; PinSpecNeg: G_pin non-vacuity.
--/
-
 import Blaster
 import PlutusCore.Integer
 import PlutusCore.Data
@@ -14,6 +8,7 @@ import CabolBlaster.Prepared
 import CabolBlaster.PinnedConversion
 import CabolBlaster.Spec
 
+/-! G_pin measures for bank-09. -/
 set_option maxHeartbeats 80000000
 open CardanoLedgerApi.V3
 open CardanoLedgerApi.V3.Contexts
@@ -31,14 +26,12 @@ def bank09EmptyBase : ScriptContext :=
     scriptContextRedeemer := Data.Constr 0 []
     scriptContextScriptInfo := ScriptInfo.SpendingScript bank09BankInRef0 (some (Data.Constr 0 [])) }
 
--- model-ok: balAfter >= 0
 theorem bank09_pin_model_ok :
     isSuccessful
       (applied_bank_09_twin_bank_double_satisfaction_defect.prop
         (bank09DeepPinnedCtx (0 : Integer) (1 : Integer) (0 : Integer) bank09EmptyBase)) := by
   blaster (timeout: 180)
 
--- non-neg fail: balAfter = -1
 theorem bank09_pin_neg_fails :
     ¬ isSuccessful
       (applied_bank_09_twin_bank_double_satisfaction_defect.prop

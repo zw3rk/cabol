@@ -31,6 +31,9 @@ val evaluate_artifacts : Backend_artifacts.t -> t
 val evaluate_validator : Backend_artifacts.t -> t
 (** Apply one dummy [Unit] as ScriptContext stand-in (C00-style entry). *)
 
+val evaluate_validator_with_data : Backend_artifacts.t -> Uplc_ast.data -> t
+(** Apply a Plutus [Data] argument (S1 shared ScriptContext fixture blob). *)
+
 val is_unit_success : t -> bool
 val is_failure : t -> bool
 val is_unsupported : t -> bool

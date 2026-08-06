@@ -447,6 +447,81 @@ def pin_success_companion_ok(bank_num: str, lift_raw: str) -> bool:
     return found
 
 
+def residual_fixture_id_for_bank(bank_num: str) -> str | None:
+    """Map deep_pin bank number to residual fixture id."""
+    for fid, num in DEEP_PIN_BANK.items():
+        if num == bank_num and fid in RESIDUAL_IDS:
+            return fid
+    return None
+
+
+def _log_honestly_succeeded(log_path: Path) -> bool:
+    """True if log ends with Build completed after any earlier failure."""
+    if not log_path.is_file():
+        return False
+    text = log_path.read_text(encoding="utf-8", errors="replace")
+    if "Build completed successfully" not in text and "Built CabolBlaster.UniversalLift" not in text:
+        return False
+    last_ok = max(
+        text.rfind("Build completed successfully"),
+        text.rfind("Built CabolBlaster.UniversalLift"),
+    )
+    last_fail = max(
+        text.rfind("error: build failed"),
+        text.rfind("error: Lean exited with code 1"),
+        text.rfind("Build failed"),
+    )
+    return last_ok > last_fail
+
+
+def universal_lift_build_receipt_ok(bank_num: str) -> bool:
+    """Residual lifts require a recorded successful UniversalLift lake build.
+
+    Text-only UniversalLift.lean that fails typecheck must not product-close.
+    Receipt: test/blaster_evidence/<fixture-id>-universallift.json with
+    result Build completed (or Valid) and oleanPresent true when present.
+    If logPath is set and resolvable, the log must honestly succeed (not end in failure).
+    """
+    fid = residual_fixture_id_for_bank(bank_num)
+    if fid is None:
+        return True  # non-residual deep pins not gated here
+    path = EVIDENCE_DIR / f"{fid}-universallift.json"
+    if not path.is_file():
+        return False
+    try:
+        rec = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return False
+    result = str(rec.get("result") or "")
+    if result not in ("Build completed", "Valid", "Built"):
+        return False
+    if rec.get("oleanPresent") is False:
+        return False
+    # Dishonest log guard: receipt cannot claim success while log ends in failure.
+    log_path = rec.get("logPath")
+    if log_path:
+        lp = Path(log_path)
+        if not lp.is_file():
+            # try repo-relative
+            lp2 = REPO / log_path
+            lp = lp2 if lp2.is_file() else lp
+        if lp.is_file() and not _log_honestly_succeeded(lp):
+            return False
+        if rec.get("logDigest") and lp.is_file():
+            if sha256_file(lp) != rec.get("logDigest"):
+                return False
+    olean = rec.get("olean")
+    if olean:
+        op = Path(olean)
+        if not op.is_file():
+            op = REPO / olean
+        if not op.is_file():
+            return False
+    if rec.get("oleanPresent") is True:
+        return True
+    return bool(rec.get("logDigest") or rec.get("olean"))
+
+
 def detect_universal_lift(bank_num: str) -> bool:
     """True only if a real theorem declares pinned→original universal lift.
 
@@ -460,6 +535,8 @@ def detect_universal_lift(bank_num: str) -> bool:
     - if lift imports PinSpec/PinSpecModel or calls pin_success_to_model, a
       companion PinSpec*.lean with theorem pin_success_to_model must exist in
       the same deep_pin tree (productized pin-Success measurement)
+    - residual banks: recorded successful CabolBlaster.UniversalLift lake build
+      receipt under test/blaster_evidence/<id>-universallift.json
     """
     d = deep_pin_dir(bank_num)
     for name in ("Lift.lean", "Refinement.lean", "UniversalLift.lean"):
@@ -470,6 +547,8 @@ def detect_universal_lift(bank_num: str) -> bool:
         if not analyze_lift_source(raw):
             continue
         if not pin_success_companion_ok(bank_num, raw):
+            continue
+        if not universal_lift_build_receipt_ok(bank_num):
             continue
         return True
     return False
@@ -875,6 +954,21 @@ def self_test() -> int:
         if not detect_universal_lift(num):
             die(f"detect_universal_lift false for bank-{num} with UL+PinSpec")
     print("ok: residual UniversalLift has productized PinSpec pin_success_to_model")
+
+    # Residual UL build receipts required (anti text-only untypechecked UL)
+    for num in ("01", "04", "05", "07", "08", "09", "10"):
+        ul = deep_pin_dir(num) / "UniversalLift.lean"
+        if not ul.is_file():
+            continue
+        if analyze_lift_source(ul.read_text(encoding="utf-8")) and pin_success_companion_ok(
+            num, ul.read_text(encoding="utf-8")
+        ):
+            if not universal_lift_build_receipt_ok(num):
+                die(
+                    f"incomplete UL build receipt bank-{num}: need "
+                    f"test/blaster_evidence/*-universallift.json with Build completed"
+                )
+    print("ok: residual UniversalLift build receipts present")
 
     # Anti-fake-close: residual without lift cannot product-close
     reg = build_registry()
