@@ -67,6 +67,20 @@ val lookup_all : ?key_of:(row -> string) -> key:string -> t -> t
 
 val lookup_lovelace : ?key_of:(row -> string) -> key:string -> t -> int option
 
+(** Full multi-asset [Value.t] at [key] (the keyed {b Value} lookup host, KARD-1).
+    [None] when the key is absent. Pairs with [lookup_lovelace] for token
+    obligations in a mint/payout example. *)
+val lookup_value : ?key_of:(row -> string) -> key:string -> t -> Value.t option
+
+(** Amount of one asset class at [key] as [int], or [None] (keyed token read
+    via [lookup_value]). *)
+val lookup_token_amount :
+  ?key_of:(row -> string) ->
+  key:string ->
+  asset_class:Value.asset_class ->
+  t ->
+  int option
+
 (** {1 Host proofs} *)
 
 val lovelace_conserved : inputs:t -> outputs:t -> bool
@@ -107,6 +121,40 @@ val compile_obligation_decision :
   name:string ->
   bag:Value.t ->
   required:Value.t ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** {1 KARD-1 — mint/payout example residual (keyed Value lookup host)}
+
+    A self-contained mint/payout example: the {b due} for [key] is read off a
+    keyed table via the host [lookup_lovelace] (KARD-1 keyed lookup host), and
+    the {b paid} amounts are residual-folded ([PAdd] + [PLte] under [TIf]) and
+    accepted iff the on-chain sum reaches the keyed due. Threads
+    [Script_context.purpose] so the example can model a {b Minting} policy
+    payout, not only Spending. The residual is the existing
+    [bulk_sum_residual_program]; the KARD-1 contribution is the keyed host read
+    of the threshold and the named, purpose-parameterised wrapper. *)
+
+val mint_payout_residual_program :
+  name:string ->
+  key:string ->
+  paid_amounts:int list ->
+  due:int ->
+  reject_message:string ->
+  Cabol_cps.Cps_ast.program
+
+(** Compile a KARD-1 mint/payout example residual. [due_tbl] + [key] select the
+    keyed due via [lookup_lovelace]; [paid_amounts] are folded at UPLC runtime.
+    [purpose] defaults to [Spending]; pass [Some Minting] to model a minting
+    payout. Raises [invalid_arg] when [key] is absent from [due_tbl]. *)
+val compile_mint_payout_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  name:string ->
+  key:string ->
+  due_tbl:t ->
+  paid_amounts:int list ->
   reject_message:string ->
   unit ->
   Cabol_backend.Compile.compile_outcome

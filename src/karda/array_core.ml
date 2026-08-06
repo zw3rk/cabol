@@ -147,6 +147,28 @@ let lookup_lovelace ?(key_of : row -> string = fun r -> r.key) ~(key : string)
   | Some r -> Some (row_lovelace_int r)
   | None -> None
 
+(** Full multi-asset [Value.t] of the first matching row, or [None].
+
+    This is the keyed {b Value} lookup host: unlike [lookup_lovelace] (lovelace
+    only), it returns the entire sparse multi-asset bag at [key], so a
+    mint/payout example can read a recipient's token obligation — not just
+    lovelace — off a keyed table. Missing key is explicit [None]. *)
+let lookup_value ?(key_of : row -> string = fun r -> r.key) ~(key : string)
+    (tbl : t) : Value.t option =
+  match lookup ~key_of ~key tbl with
+  | Some r -> Some r.value
+  | None -> None
+
+(** Amount of one asset class at [key], via [lookup_value], as [int] (or
+    [None] when the key is absent). Used by the mint/payout residual to read a
+    keyed token due off a multi-asset table. *)
+let lookup_token_amount ?(key_of : row -> string = fun r -> r.key) ~(key : string)
+    ~(asset_class : Value.asset_class) (tbl : t) : int option =
+  match lookup_value ~key_of ~key tbl with
+  | Some v ->
+      Some (Z.to_int (Types.Token_amount.to_z (Value.get v asset_class)))
+  | None -> None
+
 (** {1 Host proofs: conservation (C05-shaped) / obligation (C02-shaped)} *)
 
 (** C05 lovelace conservation: total lovelace in == total lovelace out. *)
@@ -341,6 +363,66 @@ let compile_bulk_sum_residual ?config ~(name : string) ~(amounts : int list)
       language_id = "karda";
       language_version = "0.0.0";
       purpose = Some Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
+(** {1 KARD-1 — mint/payout example residual (keyed Value lookup host)}
+
+    A self-contained mint/payout example: the {b due} for recipient [key] is
+    read off a keyed table via the host [lookup_lovelace] / [lookup_value] (the
+    KARD-1 keyed lookup host), and the {b paid} amounts are residual-folded
+    ([PAdd] + [PLte] under [TIf]) and accepted iff the on-chain sum reaches the
+    keyed due. This packages the KARD-1 example as one builder rather than
+    leaving it inline in a test, and threads [Script_context.purpose] so the
+    same example models a {b Minting} policy payout (not only Spending).
+
+    The residual itself is the existing [bulk_sum_residual_program] (multi-step
+    [PAdd] + [PLte threshold sum]); the KARD-1 contribution is the keyed-lookup
+    host read of the threshold and the named, purpose-parameterised wrapper. *)
+
+(** Build the KARD-1 mint/payout residual CPS: fold [paid_amounts] with
+    residual [PAdd], then residual [PLte due sum] under [TIf]. The [due] is
+    expected to come from a keyed [lookup_lovelace] read (the caller does the
+    host lookup; this builder is pure CPS over the two int lists). *)
+let mint_payout_residual_program ~(name : string) ~(key : string)
+    ~(paid_amounts : int list) ~(due : int) ~(reject_message : string) :
+    Cabol_cps.Cps_ast.program =
+  bulk_sum_residual_program
+    ~name:(Printf.sprintf "%s:mint-payout=%s" name key)
+    ~amounts:paid_amounts ~threshold:due ~reject_message
+
+(** Compile a KARD-1 mint/payout example residual. [due_tbl] + [key] select the
+    keyed due via [lookup_lovelace] (the host keyed lookup); [paid_amounts] are
+    the per-payment lovelace folded at UPLC runtime. [purpose] defaults to
+    [Spending] but may be [Minting] to model a minting-policy payout. Raises
+    [invalid_arg] when [key] is absent from [due_tbl]. *)
+let compile_mint_payout_residual ?config ?(purpose : Script_context.purpose option =
+                                             Some Script_context.Spending)
+    ~(name : string) ~(key : string) ~(due_tbl : t) ~(paid_amounts : int list)
+    ~(reject_message : string) () : Compile.compile_outcome =
+  let due =
+    match lookup_lovelace ~key due_tbl with
+    | Some n -> n
+    | None ->
+        invalid_arg
+          (Printf.sprintf
+             "Array_core.compile_mint_payout_residual: key %S absent from due_tbl"
+             key)
+  in
+  let config = Option.value config ~default:(default_config ()) in
+  let program =
+    mint_payout_residual_program ~name ~key ~paid_amounts ~due ~reject_message
+  in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "karda";
+      language_version = "0.0.0";
+      purpose;
       source_map_locs = None;
     }
   in

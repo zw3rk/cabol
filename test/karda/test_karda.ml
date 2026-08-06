@@ -1418,6 +1418,131 @@ let test_payout_residual_reject _ =
            (Eval_reference.string_of_outcome ev))
         (Eval_reference.is_failure ev))
 
+(** {1 W13 — KARD-1 keyed Value lookup host + mint/payout example residual}
+
+    KARD-1's keyed lookup host is extended beyond lovelace to the full
+    multi-asset [Value.t]: [lookup_value] returns a recipient's entire bag at a
+    key, and [lookup_token_amount] reads one asset class. The mint/payout
+    example residual ([compile_mint_payout_residual]) packages the keyed-due
+    read + residual-folded proof, and threads [purpose] so the same example
+    models a Minting-policy payout. *)
+
+(** Keyed Value lookup: full multi-asset bag at a key + per-asset-class read. *)
+let test_w13_keyed_value_lookup _ =
+  let ac = AC.asset_class ~policy:"policy" ~name:"KARDA" in
+  let tbl =
+    AC.empty
+    |> fun t ->
+         AC.add t
+           (AC.row_of_value ~key:"alice" ~lovelace:1_000_000 ~assets:[ ("policy", "KARDA", 7) ] ())
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"bob" ~lovelace:2_000_000)
+  in
+  (* Full Value at alice: 1 ADA + 7 KARDA. *)
+  let alice_v = AC.lookup_value ~key:"alice" tbl in
+  assert_bool "lookup_value alice present" (alice_v <> None);
+  (match alice_v with
+   | None -> ()
+   | Some v ->
+       assert_equal ~printer:string_of_int 1_000_000
+         (Types.Lovelace.to_z (Value.lovelace v) |> Z.to_int);
+       assert_equal ~printer:string_of_int 7
+         (Types.Token_amount.to_z (Value.get v ac) |> Z.to_int));
+  (* Per-asset-class keyed read: 7 KARDA at alice, 0 at bob. *)
+  assert_equal ~printer:string_of_int 7
+    (Option.value (AC.lookup_token_amount ~key:"alice" ~asset_class:ac tbl) ~default:(-1));
+  assert_equal ~printer:string_of_int 0
+    (Option.value (AC.lookup_token_amount ~key:"bob" ~asset_class:ac tbl) ~default:(-1));
+  (* Missing key → None for both lookups. *)
+  assert_bool "lookup_value missing → None"
+    (AC.lookup_value ~key:"carol" tbl = None);
+  assert_bool "lookup_token_amount missing → None"
+    (AC.lookup_token_amount ~key:"carol" ~asset_class:ac tbl = None)
+
+(** KARD-1 mint/payout example residual accept: alice due 3 ADA (keyed lookup),
+    paid 2 ADA + 1 ADA (residual fold) → on-chain [PLte 3_000_000 sum] ⇒ unit. *)
+let test_w13_mint_payout_residual_accept _ =
+  let due_tbl =
+    AC.empty
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"alice" ~lovelace:3_000_000)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"bob" ~lovelace:1_000_000)
+  in
+  let paid_amounts = [ 2_000_000; 1_000_000 ] in
+  (* The due is the keyed lookup host read — the KARD-1 contribution. *)
+  let due = Option.value (AC.lookup_lovelace ~key:"alice" due_tbl) ~default:0 in
+  assert_equal ~printer:string_of_int 3_000_000 due;
+  let prog =
+    AC.mint_payout_residual_program ~name:"Karda-mint-payout" ~key:"alice"
+      ~paid_amounts ~due ~reject_message:"alice mint payout short"
+  in
+  assert_bool "mint-payout residual has PAdd" (cps_has_primop Cps_ast.PAdd prog.body);
+  assert_bool "mint-payout residual has PLte" (cps_has_primop Cps_ast.PLte prog.body);
+  let out =
+    AC.compile_mint_payout_residual ~name:"Karda-mint-payout" ~key:"alice"
+      ~due_tbl ~paid_amounts ~reject_message:"alice mint payout short" ()
+  in
+  assert_artifacts ~label:"mint-payout accept" out;
+  (match out.artifacts with
+   | None -> ()
+   | Some arts ->
+       let ev = Eval_reference.evaluate_validator arts in
+       assert_bool
+         (Printf.sprintf "mint-payout accept unit; got %s"
+            (Eval_reference.string_of_outcome ev))
+         (Eval_reference.is_unit_success ev))
+
+(** KARD-1 mint/payout example residual reject: alice due 3 ADA, paid 1 ADA +
+    0.5 ADA (residual fold 1.5 ADA) ⇒ on-chain [PLte] fails ⇒ Failure. *)
+let test_w13_mint_payout_residual_reject _ =
+  let due_tbl =
+    AC.empty |> fun t -> AC.add t (AC.row_of_lovelace ~key:"alice" ~lovelace:3_000_000)
+  in
+  let paid_amounts = [ 1_000_000; 500_000 ] in
+  let due = Option.value (AC.lookup_lovelace ~key:"alice" due_tbl) ~default:0 in
+  assert_bool "paid short of due" (List.fold_left ( + ) 0 paid_amounts < due);
+  let out =
+    AC.compile_mint_payout_residual ~name:"Karda-mint-payout-short" ~key:"alice"
+      ~due_tbl ~paid_amounts ~reject_message:"alice mint payout short" ()
+  in
+  assert_artifacts ~label:"mint-payout reject" out;
+  (match out.artifacts with
+   | None -> ()
+   | Some arts ->
+       let ev = Eval_reference.evaluate_validator arts in
+       assert_bool
+         (Printf.sprintf "mint-payout reject Failure; got %s"
+            (Eval_reference.string_of_outcome ev))
+         (Eval_reference.is_failure ev))
+
+(** KARD-1 mint/payout residual under [Minting] purpose: the example models a
+    minting-policy payout (not only Spending). The purpose is stamped into the
+    [Backend_input]; the residual CPS is unchanged. *)
+let test_w13_mint_payout_residual_minting _ =
+  let due_tbl =
+    AC.empty |> fun t -> AC.add t (AC.row_of_lovelace ~key:"alice" ~lovelace:1_000_000)
+  in
+  let out =
+    AC.compile_mint_payout_residual ~name:"Karda-mint-payout-mint"
+      ~purpose:(Some Script_context.Minting) ~key:"alice" ~due_tbl
+      ~paid_amounts:[ 1_000_000 ] ~reject_message:"mint payout" ()
+  in
+  assert_artifacts ~label:"mint-payout minting" out
+
+(** KARD-1 missing-key guard: [compile_mint_payout_residual] raises
+    [Invalid_argument] when the key is absent from the due table (no ambient
+    null; missing due is a host error). *)
+let test_w13_mint_payout_missing_key _ =
+  let due_tbl =
+    AC.empty |> fun t -> AC.add t (AC.row_of_lovelace ~key:"alice" ~lovelace:1_000_000)
+  in
+  let raised = ref false in
+  (try
+     ignore
+       (AC.compile_mint_payout_residual ~name:"Karda-mint-payout-missing"
+          ~key:"carol" ~due_tbl ~paid_amounts:[ 1 ]
+          ~reject_message:"missing key" ())
+   with Invalid_argument _ -> raised := true);
+  assert_bool "missing key → Invalid_argument" !raised
+
 (** {1 Residual cost size probe (KARD-2..5 cost note — test-backed)}
 
     Compiled [uplc_text] length of bulk-sum residual for N = 1..4 is
@@ -3283,6 +3408,16 @@ let suite =
            >:: test_payout_residual_accept;
          "payout residual reject (lookup+group)"
            >:: test_payout_residual_reject;
+         "W13 keyed Value lookup (multi-asset bag + token)"
+           >:: test_w13_keyed_value_lookup;
+         "W13 mint/payout residual accept (keyed due)"
+           >:: test_w13_mint_payout_residual_accept;
+         "W13 mint/payout residual reject (short)"
+           >:: test_w13_mint_payout_residual_reject;
+         "W13 mint/payout residual Minting purpose"
+           >:: test_w13_mint_payout_residual_minting;
+         "W13 mint/payout missing key raises"
+           >:: test_w13_mint_payout_missing_key;
          "residual cost size grows + shared builder"
            >:: test_residual_cost_size_grows;
          "list-walk bulk sum accept" >:: test_bulk_sum_list_walk_accept;
