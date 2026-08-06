@@ -68,6 +68,14 @@ This matrix is **not** all `done`. Ambitious goal remains **in progress**.
 Do not mark goal complete until PASC-0 full grammar, deeper SC, ABAS/CLOG
 MVP bars, and real CABOL policy bodies (or explicit narrows) land.
 
+## Process law (do not regress)
+
+Controller coordinates only for FE: WORK ORDER → GLM on
+`cabol-{pascard,adabasic,karda,cardalog}` via headless zcode/`zrun`
+(`m3/scripts/fe-worker-pane.sh`). **Never** implement FE packages in
+controller cwd. Full text: project `Agents.md` + `GOAL-LANGUAGES-AMBITIOUS.md` §4.
+2026-08-06: in-controller PasCard DIY = process failure; resume via GLM WO.
+
 ## Session log
 
 - 2026-08-06: Matrix initialized.
@@ -102,3 +110,4 @@ MVP bars, and real CABOL policy bodies (or explicit narrows) land.
 - 2026-08-06 (later): PASC-0 **`require … and require …`** chains (Menhir+RD); Seq flatten in lower; SC fixture and-chain residual; example `c01_require_and`; test-pascard **163 OK**.
 - 2026-08-06 (later): PASC-0 **`require-gt/ge` + `if-gt/ge`** (desugar to flipped Lt/Le); error corpus bound/list/threshold; example `c01_require_gt`; test-pascard **164 OK**.
 - 2026-08-06 (later): PASC-0 **`require-between lo x hi`**; SC `deadline` alias (=deadline_ms) for Host_codec field names; parse.mli refreshed; example `c01_require_between`; test-pascard **165 OK**.
+- 2026-08-06 (later): **Process fix** — encoded controller≠FE / GLM worktree law in `Agents.md`, GOAL-LANGUAGES-AMBITIOUS §4, GOAL-PROGRAMME-FULL; remaining FE via WORK ORDER to `cabol-pascard` (no more controller DIY surface).

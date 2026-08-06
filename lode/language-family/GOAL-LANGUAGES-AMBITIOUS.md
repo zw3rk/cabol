@@ -111,17 +111,41 @@ These block “language done” claims that depend on chain context:
 
 ---
 
-## 4. Worktree + GLM discipline
+## 4. Worktree + GLM discipline (hard — anti-regression)
 
 | Role | Path | Implements |
 |------|------|------------|
-| Controller (Grok) | `…/cabol` | S-SC, S-BE009, S-036, S-032, merges, gates, readiness reports |
+| Controller (Grok) | `…/cabol` | S-SC, S-BE009, S-036, S-032, merges, gates, readiness reports, WORK ORDERs |
 | B PasCard | `…/cabol-pascard` `family/pascard-dev` | PASC-* via GLM |
 | A AdaBasic | `…/cabol-adabasic` | ABAS-* via GLM |
 | C Karda | `…/cabol-karda` | KARD-* via GLM |
 | D CardaLog | `…/cabol-cardalog` | CLOG-* via GLM |
 
-Controller does **not** implement FE surfaces. Substrate first if SC path missing.
+### Always
+
+1. FE code lands **only** in the matching worktree under the pane ACL.
+2. Controller **writes WORK ORDERs** (acceptance tests + paths + non-goals)
+   and **dispatches** via headless zcode in that cwd:
+   `m3/scripts/fe-worker-pane.sh` defines `zrun`; one-shot:
+   ```bash
+   ELECTRON_RUN_AS_NODE=1 /Applications/ZCode.app/Contents/MacOS/ZCode \
+     /Applications/ZCode.app/Contents/Resources/glm/zcode.cjs \
+     --cwd "$CABOL_PASCARD_ROOT" --mode yolo --prompt "…"
+   ```
+3. Controller **merges** after green `make test-<fe>` and updates
+   `LANGUAGE-READINESS.md`.
+4. Substrate gaps that block FE claims: controller implements first, then WO.
+
+### Never
+
+1. **Never** implement `src/pascard|adabasic|karda|cardalog` (or their
+   tests/examples) in the controller tree as a shortcut.
+2. **Never** four GLMs on one cwd. Setup: `m3/scripts/setup-fe-worktrees.sh`.
+3. **Never** mark ambitious goal progress based only on controller DIY FE.
+
+**Mirrored in project `Agents.md`** (“Language-family controller vs GLM”).
+**2026-08-06:** session regressed by implementing PasCard surface in
+controller; treat as process failure; resume via WORK ORDER + GLM only.
 
 ---
 

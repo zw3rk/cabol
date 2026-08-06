@@ -184,15 +184,18 @@ ROLE SPLIT
 
 GROK (controller, …/cabol on audit/2026-06-17-findings):
   - Plan, STATUS, gates, merges, substrate (src/kernel, src/backend),
-    CABOL ADR-032, corpus harness ownership, docs
+    CABOL ADR-032, corpus harness ownership, docs, WORK ORDERs
   - NEVER implement FE packages (src/{pascard,adabasic,karda,cardalog})
+  - NEVER “just finish PasCard in controller” — see Agents.md hard law
+    and GOAL-LANGUAGES-AMBITIOUS §4 (2026-08-06 regression note)
 
-GLM (worktrees via headless zcode --cwd):
+GLM (worktrees via headless zcode --cwd / fe-worker-pane.sh zrun):
   - ALL FE implementation on family/*-dev worktrees
   - Optional kernel/backend slices only if controller assigns substrate WO
 
 Isolation: cabol-adabasic / cabol-pascard / cabol-karda / cabol-cardalog.
 Never four agents on one cwd. setup-fe-worktrees.sh if missing.
+Dispatch: ELECTRON_RUN_AS_NODE=1 ZCode zcode.cjs --cwd <worktree> --mode yolo --prompt '…'
 
 ═══════════════════════════════════════════════════════════════════════
 PHASE ORDER (do not skip gates)
