@@ -506,6 +506,62 @@ let test_recovery_vault_reject_is_error_term _ =
   assert_bool "vault reject-term: no compiler Error"
     (not (Diagnostic.has_error out_bad.diagnostics))
 
+(** CLOG-2 second finite policy — signer-role two-body join.
+
+    A distinct policy on the shipped compile path (not the recovery-vault
+    fixture): [signer_role(admin, alice)] holds via a shared-variable join,
+    [signer_role(admin, bob)] fails because bob is not a signer. Both paths
+    exercise [compile_policy_with_witness] → [compile_from_cps], then are
+    observationally evaluated with [Eval_reference] (BE-009): accept → unit,
+    reject → Failure. *)
+let test_signer_role_policy _ =
+  (* Accept: signer_role(admin, alice) — role_holder + signer both hold. *)
+  let out_ok =
+    Relcore.compile_signer_role ~name:"CardaLog-signer-ok" ~role:"admin"
+      ~who:"alice" ()
+  in
+  (match out_ok.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out_ok.diagnostics)
+      in
+      assert_failure ("signer ok artifacts: " ^ diags)
+  | Some a ->
+      assert_bool "signer ok uplc" (String.length a.uplc_text > 0);
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "signer ok Eval_reference unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev));
+  assert_bool "signer ok no Error"
+    (not (Diagnostic.has_error out_ok.diagnostics));
+  (* Reject: signer_role(admin, bob) — bob holds no signer fact. *)
+  let out_bad =
+    Relcore.compile_signer_role ~name:"CardaLog-signer-bad" ~role:"admin"
+      ~who:"bob" ()
+  in
+  (match out_bad.artifacts with
+  | None -> assert_failure "signer reject still produces UPLC error term"
+  | Some a ->
+      assert_bool "signer reject uplc" (String.length a.uplc_text > 0);
+      assert_bool "signer reject uplc carries an error term"
+        (contains_substr (String.lowercase_ascii a.uplc_text) "error");
+      let ev = Eval_reference.evaluate_validator a in
+      assert_bool
+        (Printf.sprintf "signer reject Eval_reference Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev));
+  assert_bool "signer reject no compiler Error"
+    (not (Diagnostic.has_error out_bad.diagnostics));
+  (* Host explain tree confirms the accept decision on the join path. *)
+  let base = Relcore.fixture_signer_role () in
+  let lines =
+    Relcore.explain_goal base [ Relcore.rule_signer_role ] ~pred:"signer_role"
+      ~args:[ Relcore.TStr "admin"; Relcore.TStr "alice" ]
+  in
+  assert_bool "signer explain ACCEPT"
+    (List.exists (fun l -> String.equal l "decision ACCEPT") lines)
+
 let suite =
   "cardalog"
   >::: [
@@ -532,6 +588,8 @@ let suite =
          >:: test_recovery_vault_policy;
          "CLOG-2 recovery-vault reject → error term in UPLC"
          >:: test_recovery_vault_reject_is_error_term;
+         "CLOG-2 signer-role policy compile + Eval_reference"
+         >:: test_signer_role_policy;
        ]
 
 let () = run_test_tt_main suite

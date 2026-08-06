@@ -496,3 +496,19 @@ let compile_recovery_vault ?config ~(name : string) ~(vault : string)
   compile_policy_with_witness ?config ~name base [ rule_vault_recover ]
     ~goal_pred:"vault_recover"
     ~goal_args:[ TStr vault; TStr who ]
+
+(** CLOG-2 second finite policy — signer-role two-body join.
+
+    A SECOND distinct policy on the shipped compile path, proving the
+    substrate generalizes beyond the single recovery-vault fixture:
+    [signer_role(Role, Who)] holds when [role_holder(Role, Who)] and
+    [signer(Who)] both hold. This is the M3 distinguishing shape — a
+    genuine nested-loop join with a SHARED variable ([Who]) bound by the
+    first goal and consumed by the second. Accept/reject are compiled by
+    the same [compile_policy_with_witness] lowering used for the vault. *)
+let compile_signer_role ?config ~(name : string) ~(role : string)
+    ~(who : string) () : Compile.compile_outcome =
+  let base = fixture_signer_role () in
+  compile_policy_with_witness ?config ~name base [ rule_signer_role ]
+    ~goal_pred:"signer_role"
+    ~goal_args:[ TStr role; TStr who ]
