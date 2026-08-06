@@ -3878,6 +3878,41 @@ let test_residual_project_redeemer_reject _ =
        (Eval_reference.string_of_outcome ev))
     (Eval_reference.is_failure ev)
 
+(** W7 / NR-SC-DATA-CEK: the same compiled residual projects the vesting
+    deadline integer from deep inside the ScriptContext Data blob (Spending)
+    and accepts iff the teaching lower-bound 500 is strictly less than the
+    deadline. Two different SC Data blobs (accept deadline 1000 / reject
+    deadline 400) must give opposite outcomes — the anti-theater bar for
+    field-dependent CEK at greater depth than the redeemer residual. *)
+let test_residual_project_deadline_accept _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let out, ev = Pascard.eval_residual_project_deadline fx in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("project-deadline accept compile: " ^ diags)
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf
+       "project deadline accept (deadline 1000, lower_bound 500) → unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+let test_residual_project_deadline_reject _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_reject_deadline_fixture () in
+  let out, ev = Pascard.eval_residual_project_deadline fx in
+  (match out.artifacts with
+  | None -> assert_failure "project-deadline reject compile"
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf
+       "project deadline reject (deadline 400, lower_bound 500) → Failure; \
+        got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
 let test_blueprint_real_compiled_code_hex _ =
   let p = Pascard.always_accept_ast () in
   let out = Pascard.compile_program p in
@@ -4380,6 +4415,10 @@ let suite =
          >:: test_residual_project_redeemer_accept;
          "W6: residual project redeemer from SC Data reject (redeemer 9)"
          >:: test_residual_project_redeemer_reject;
+         "W7: residual project deadline from SC Data accept (deadline 1000)"
+         >:: test_residual_project_deadline_accept;
+         "W7: residual project deadline from SC Data reject (deadline 400)"
+         >:: test_residual_project_deadline_reject;
          "PASC-5: blueprint real double-CBOR compiledCode hex"
          >:: test_blueprint_real_compiled_code_hex;
          "PASC-4: residual list-walk sum HeadList"

@@ -1050,6 +1050,221 @@ let eval_residual_project_redeemer (fx : Cabol_kernel.Sc_fixture.t) :
   in
   (out, ev)
 
+(** W7 / NR-SC-DATA-CEK: residual that projects the vesting deadline integer
+    from a ScriptContext Data blob (Spending) and accepts iff a teaching
+    lower-bound [500] is strictly less than the deadline.
+
+    The deadline lives deep inside the SC Data blob:
+
+{v
+ScriptContext = Constr 0 [ txInfo; redeemer; scriptInfo ]
+scriptInfo (Spending) = Constr 1 [ txOutRef; maybeDatum ]
+maybeDatum (Just) = Constr 0 [ VestingDatum ]
+VestingDatum = Constr 0 [ B beneficiary; I deadline ]
+v}
+
+    Each [Constr] is opened with [UnConstrData] (yielding a
+    [Pair(Integer, List Data)]) whose second component is the field list; the
+    field list is then walked with [TailList]/[HeadList]. All tags and indices
+    come from [Cabol_kernel.Plutus] ([Script_context]/[ScriptInfo]/[Maybe])
+    and [Sc_fixture] — not guessed.
+
+    Primop walk (the redeemer residual is the first two lines; the deadline
+    residual continues past redeemer into [scriptInfo]):
+
+{v
+PUnConstrData ctx   → pair            -- Pair(0, [txInfo; redeemer; scriptInfo])
+PSndPair            → fields          -- [txInfo; redeemer; scriptInfo]
+PTailList           → [redeemer; scriptInfo]   (skip txInfo)
+PTailList           → [scriptInfo]             (skip redeemer)
+PHeadList           → scriptInfo       -- Constr 1 [txOutRef; maybeDatum]
+PUnConstrData       → Pair(1, [txOutRef; maybeDatum])
+PSndPair            → [txOutRef; maybeDatum]
+PTailList           → [maybeDatum]     (skip txOutRef)
+PHeadList           → maybeDatum       -- Constr 0 [VestingDatum]  (Just)
+PUnConstrData       → Pair(0, [VestingDatum])
+PSndPair            → [VestingDatum]
+PHeadList           → VestingDatum     -- Constr 0 [B beneficiary; I deadline]
+PUnConstrData       → Pair(0, [B beneficiary; I deadline])
+PSndPair            → [B beneficiary; I deadline]
+PTailList           → [I deadline]     (skip beneficiary)
+PHeadList           → ddeadline        -- Data (I deadline)
+PUnIData            → deadline         -- Integer
+PLt [500; deadline] → ok               -- accept iff 500 < deadline
+TIf ok (halt unit) (error "deadline")
+v}
+
+    Uses only primops already in the BE-009 CEK fragment
+    ([UnConstrData]/[SndPair]/[TailList]/[HeadList]/[UnIData]/
+    [lessThanInteger]/[ifThenElse]); the same fragment the redeemer residual
+    relies on. Same compiled residual, two SC Data blobs with different
+    deadline fields → opposite outcomes (anti-theater for field-dependent
+    CEK). The teaching constant [500] sits between the accept fixture
+    (deadline 1000) and the reject fixture (deadline 400). *)
+let residual_project_deadline_cps
+    ?(name = "PasCard-project-deadline")
+    ?(lower_bound = 500) () : Cabol_cps.Cps_ast.program =
+  let open Cabol_cps in
+  let sp = Cps_builder.synthetic_span ~filename:name () in
+  (* Nested continuation chain mirroring [residual_project_redeemer_cps] but
+     continued past the redeemer field into [scriptInfo], then down the
+     Spending [Constr 1] → Maybe Just → [VestingDatum] constructors to reach
+     the deadline integer. Every continuation binds a distinct variable so
+     each primop reads the variable produced by the step immediately above. *)
+  let body =
+    (* ctx → Pair(tag, [txInfo; redeemer; scriptInfo]) *)
+    Cps_builder.letcont sp "k_ctx_uc" [ "sc_pair" ]
+      (* sc_pair → [txInfo; redeemer; scriptInfo] *)
+      (Cps_builder.letcont sp "k_sc_snd" [ "sc_fields" ]
+         (* skip txInfo → [redeemer; scriptInfo] *)
+         (Cps_builder.letcont sp "k_skip_txinfo" [ "after_txinfo" ]
+            (* skip redeemer → [scriptInfo] *)
+            (Cps_builder.letcont sp "k_skip_redeemer" [ "just_script_info" ]
+               (* scriptInfo = Constr 1 [txOutRef; maybeDatum] *)
+               (Cps_builder.letcont sp "k_script_info" [ "script_info" ]
+                  (* scriptInfo → Pair(1, [txOutRef; maybeDatum]) *)
+                  (Cps_builder.letcont sp "k_si_uc" [ "si_pair" ]
+                     (* si_pair → [txOutRef; maybeDatum] *)
+                     (Cps_builder.letcont sp "k_si_snd" [ "si_fields" ]
+                        (* skip txOutRef → [maybeDatum] *)
+                        (Cps_builder.letcont sp "k_skip_outref" [ "after_outref" ]
+                           (* maybeDatum = Constr 0 [VestingDatum]  (Just) *)
+                           (Cps_builder.letcont sp "k_maybe" [ "maybe_datum" ]
+                              (* maybeDatum → Pair(0, [VestingDatum]) *)
+                              (Cps_builder.letcont sp "k_mb_uc" [ "mb_pair" ]
+                                 (* mb_pair → [VestingDatum] *)
+                                 (Cps_builder.letcont sp "k_mb_snd" [ "mb_fields" ]
+                                    (* VestingDatum = Constr 0 [B ben; I deadline] *)
+                                    (Cps_builder.letcont sp "k_datum" [ "datum" ]
+                                       (* VestingDatum → Pair(0, [B ben; I deadline]) *)
+                                       (Cps_builder.letcont sp "k_vd_uc" [ "vd_pair" ]
+                                          (* vd_pair → [B ben; I deadline] *)
+                                          (Cps_builder.letcont sp "k_vd_snd"
+                                             [ "vd_fields" ]
+                                             (* skip beneficiary → [I deadline] *)
+                                             (Cps_builder.letcont sp
+                                                "k_skip_beneficiary"
+                                                [ "after_ben" ]
+                                                (* deadline Data (I deadline) *)
+                                                (Cps_builder.letcont sp
+                                                   "k_ddl_data" [ "ddl_data" ]
+                                                   (* deadline Data → Integer *)
+                                                   (Cps_builder.letcont sp
+                                                      "k_ddl_int" [ "ddl_int" ]
+                                                      (* accept iff
+                                                         lower_bound < deadline *)
+                                                      (Cps_builder.letcont sp
+                                                         "k_lt" [ "ok" ]
+                                                         (Cps_builder.if_ sp
+                                                            (Cps_builder.var sp
+                                                               "ok")
+                                                            (Cps_builder.halt sp
+                                                               (Cps_builder.unit
+                                                                  sp))
+                                                            (Cps_builder.error sp
+                                                               "deadline"))
+                                                         (Cps_builder.prim sp
+                                                            Cps_ast.PLt
+                                                            [
+                                                              Cps_builder.int sp
+                                                                lower_bound;
+                                                              Cps_builder.var sp
+                                                                "ddl_int";
+                                                            ]
+                                                            "k_lt"))
+                                                      (Cps_builder.prim sp
+                                                         Cps_ast.PUnIData
+                                                         [
+                                                           Cps_builder.var sp
+                                                             "ddl_data";
+                                                         ]
+                                                         "k_ddl_int"))
+                                                   (Cps_builder.prim sp
+                                                      Cps_ast.PHeadList
+                                                      [
+                                                        Cps_builder.var sp
+                                                          "after_ben";
+                                                      ]
+                                                      "k_ddl_data"))
+                                                (Cps_builder.prim sp
+                                                   Cps_ast.PTailList
+                                                   [
+                                                     Cps_builder.var sp
+                                                       "vd_fields";
+                                                   ]
+                                                   "k_skip_beneficiary"))
+                                          (Cps_builder.prim sp Cps_ast.PSndPair
+                                             [ Cps_builder.var sp "vd_pair" ]
+                                             "k_vd_snd"))
+                                       (Cps_builder.prim sp Cps_ast.PUnConstrData
+                                          [ Cps_builder.var sp "datum" ]
+                                          "k_vd_uc"))
+                                    (Cps_builder.prim sp Cps_ast.PHeadList
+                                       [ Cps_builder.var sp "mb_fields" ]
+                                       "k_datum"))
+                                 (Cps_builder.prim sp Cps_ast.PSndPair
+                                    [ Cps_builder.var sp "mb_pair" ] "k_mb_snd"))
+                              (Cps_builder.prim sp Cps_ast.PUnConstrData
+                                 [ Cps_builder.var sp "maybe_datum" ] "k_mb_uc"))
+                           (Cps_builder.prim sp Cps_ast.PHeadList
+                              [ Cps_builder.var sp "after_outref" ] "k_maybe"))
+                        (Cps_builder.prim sp Cps_ast.PTailList
+                           [ Cps_builder.var sp "si_fields" ] "k_skip_outref"))
+                     (Cps_builder.prim sp Cps_ast.PSndPair
+                        [ Cps_builder.var sp "si_pair" ] "k_si_snd"))
+                  (Cps_builder.prim sp Cps_ast.PUnConstrData
+                     [ Cps_builder.var sp "script_info" ] "k_si_uc"))
+               (Cps_builder.prim sp Cps_ast.PHeadList
+                  [ Cps_builder.var sp "just_script_info" ] "k_script_info"))
+            (Cps_builder.prim sp Cps_ast.PTailList
+               [ Cps_builder.var sp "after_txinfo" ] "k_skip_redeemer"))
+         (Cps_builder.prim sp Cps_ast.PTailList
+            [ Cps_builder.var sp "sc_fields" ] "k_skip_txinfo"))
+      (Cps_builder.prim sp Cps_ast.PSndPair
+         [ Cps_builder.var sp "sc_pair" ] "k_sc_snd"))
+      (Cps_builder.prim sp Cps_ast.PUnConstrData
+         [ Cps_builder.var sp "ctx" ] "k_ctx_uc")
+  in
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+
+let compile_residual_project_deadline ?config () : Compile.compile_outcome =
+  let config =
+    Option.value config
+      ~default:
+        (let c = Backend_config.default () in
+         {
+           c with
+           language_id;
+           language_version;
+           emit_source_map = true;
+         })
+  in
+  let program = residual_project_deadline_cps () in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id;
+      language_version;
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
+let eval_residual_project_deadline (fx : Cabol_kernel.Sc_fixture.t) :
+    Compile.compile_outcome * Eval_reference.t =
+  let out = compile_residual_project_deadline () in
+  let ev =
+    match out.artifacts with
+    | None -> Eval_reference.Failure "compile residual_project_deadline failed"
+    | Some arts ->
+        let ctx = Cabol_kernel.Sc_fixture.to_script_context_data fx in
+        Eval_reference.evaluate_validator_with_data arts ctx
+  in
+  (out, ev)
+
 (** PASC-5 cost-report stub from a compile outcome.
 
     Text-size / fingerprint measurements only — **not** ledger-era CPU or
