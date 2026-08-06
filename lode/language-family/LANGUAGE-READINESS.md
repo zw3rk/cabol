@@ -84,9 +84,9 @@ block goal completion under §5 once the MVP rows above are `done`/`narrowed`.
 | ID | Residual | Why narrowed now | Re-open when |
 |----|----------|------------------|--------------|
 | **NR-CONSTR-CEK** | Constr **payload field projection** in CPS/CEK (`when Claim(amount)` binds host-doc only; tag index match ships) | Product FE forbidden TSelect; host Data_project inject; residual redeemer path is SC product fields not arbitrary Constr payload when-bind | Full when-bind CEK payload + nested Constr residual |
-| **NR-SC-DATA-CEK** | Full V3 ScriptContext **CEK decode** / field use | **W6 partial:** PasCard `residual_project_redeemer` field-dependent accept/reject via `evaluate_validator_with_data`; product C01 multi-require still host/flat inject | Multi-field residual C01 + shared Data agreement for product bodies |
-| **NR-PASC-ART** | PASC-5 source maps / blueprint / full CLI; PASC-6 audit corpus | Blueprint hex via pluc when available; cost still text-chars | Ledger costs + external audit pack |
-| **NR-BULK-UPLC** | On-chain list fold / ArrayCore bulk UPLC | **W6 partial:** PasCard list-walk + Karda `bulk_sum_list_walk_*` (MkCons/Head/Tail); not full ArrayCore table kernels | map/filter/group table UPLC + ledger measurement |
+| **NR-SC-DATA-CEK** | Full V3 ScriptContext **CEK decode** / field use | **W6–W9:** residual redeemer, deadline, lovelace (fee teaching), three-axis combo; product C01 lower/agreement still host/flat for CABOL-shaped bodies | Product agreement on residual multi-field path; real multi-asset Value |
+| **NR-PASC-ART** | PASC-5 source maps / blueprint / full CLI; PASC-6 audit corpus | CLI flags + freeze names residual tests; cost still text-chars | Ledger costs + external audit pack |
+| **NR-BULK-UPLC** | On-chain list fold / ArrayCore bulk UPLC | **W6–W9:** list-walk sum/filter/group/map residuals (N≤8 unrolled); not full ArrayCore table fusion | table fusion UPLC + ledger measurement or escalate |
 
 ---
 
