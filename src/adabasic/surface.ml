@@ -8,12 +8,12 @@
       DIM x AS INT = n | Name(args…)
       DIM b AS BOOL = true|false
       DIM s AS <Enum> = tag                      (enum Dim; tag must be declared)
-      REQUIRE x > n | x >= n | x = n
+      REQUIRE x > n | x >= n | x = n | x < n | x <= n | x <> n
       FOR i = lo TO hi UP TO n                  (ABAS-3 bounded loop)
         REQUIRE …
       NEXT
       IF name > n THEN ACCEPT ELSE REJECT msg   (single-line IF)
-      IF name >|>= n THEN                       (multi-line IF)
+      IF name >|>=|=|<|<=|<> n THEN             (multi-line IF)
         ACCEPT | REJECT [msg]
       ELSE
         ACCEPT | REJECT [msg]
@@ -232,7 +232,43 @@ let parse_require line =
                   cont;
                 })
       | Error m -> Error m)
-  | _ -> Error "expected: REQUIRE name >|>=|= int"
+  | "REQUIRE" :: name :: "<" :: n :: [] -> (
+      match parse_int n with
+      | Ok i ->
+          Ok
+            (fun cont ->
+              Require
+                {
+                  cond = Lt (Var name, Lit_int i);
+                  message = Printf.sprintf "REQUIRE %s < %d failed" name i;
+                  cont;
+                })
+      | Error m -> Error m)
+  | "REQUIRE" :: name :: "<=" :: n :: [] -> (
+      match parse_int n with
+      | Ok i ->
+          Ok
+            (fun cont ->
+              Require
+                {
+                  cond = Le (Var name, Lit_int i);
+                  message = Printf.sprintf "REQUIRE %s <= %d failed" name i;
+                  cont;
+                })
+      | Error m -> Error m)
+  | "REQUIRE" :: name :: "<>" :: n :: [] -> (
+      match parse_int n with
+      | Ok i ->
+          Ok
+            (fun cont ->
+              Require
+                {
+                  cond = Neq (Var name, Lit_int i);
+                  message = Printf.sprintf "REQUIRE %s <> %d failed" name i;
+                  cont;
+                })
+      | Error m -> Error m)
+  | _ -> Error "expected: REQUIRE name >|>=|=|<|<=|<> int"
 
 let parse_accept_or_reject ~line_no line : (stmt, parse_error) result =
   let ul = String.uppercase_ascii line in
@@ -245,7 +281,7 @@ let parse_accept_or_reject ~line_no line : (stmt, parse_error) result =
     Ok (Reject (if msg = "" then "reject" else msg))
   else err line_no ("expected ACCEPT or REJECT, got: " ^ line)
 
-(** Condition head: IF name >|>= n THEN → (cond, remaining tokens after THEN). *)
+(** Condition head: IF name >|>=|=|<|<=|<> n THEN → (cond, remaining tokens). *)
 let parse_if_head line :
     ((expr * string list), string) result =
   match tokens line with
@@ -257,7 +293,23 @@ let parse_if_head line :
       match parse_int n with
       | Error m -> Error m
       | Ok i -> Ok (Ge (Var name, Lit_int i), rest))
-  | _ -> Error "expected: IF name >|>= int THEN …"
+  | "IF" :: name :: "=" :: n :: "THEN" :: rest -> (
+      match parse_int n with
+      | Error m -> Error m
+      | Ok i -> Ok (Eq (Var name, Lit_int i), rest))
+  | "IF" :: name :: "<" :: n :: "THEN" :: rest -> (
+      match parse_int n with
+      | Error m -> Error m
+      | Ok i -> Ok (Lt (Var name, Lit_int i), rest))
+  | "IF" :: name :: "<=" :: n :: "THEN" :: rest -> (
+      match parse_int n with
+      | Error m -> Error m
+      | Ok i -> Ok (Le (Var name, Lit_int i), rest))
+  | "IF" :: name :: "<>" :: n :: "THEN" :: rest -> (
+      match parse_int n with
+      | Error m -> Error m
+      | Ok i -> Ok (Neq (Var name, Lit_int i), rest))
+  | _ -> Error "expected: IF name >|>=|=|<|<=|<> int THEN …"
 
 (** Single-line: IF name > n THEN ACCEPT ELSE REJECT msg… *)
 let parse_if_line line =
@@ -275,7 +327,7 @@ let parse_if_line line =
           Error "MULTILINE_IF"
       | _ ->
           Error
-            "expected: IF name >|>= int THEN ACCEPT ELSE REJECT [msg] \
+            "expected: IF name >|>=|=|<|<=|<> int THEN ACCEPT ELSE REJECT [msg] \
              (or multi-line IF … THEN / ELSE / END IF)")
 
 (** Multi-line IF after opener [IF … THEN]:
@@ -355,7 +407,7 @@ let parse_terminal_body (lines : (int * string) list) :
             | Ok (cond, []) -> parse_multiline_if ~cond ~line_no:ln rest
             | Ok (_, _) ->
                 err ln
-                  "expected: IF name >|>= int THEN ACCEPT ELSE REJECT [msg]")
+                  "expected: IF name >|>=|=|<|<=|<> int THEN ACCEPT ELSE REJECT [msg]")
         | Error m -> err ln m)
       else
         err ln
@@ -727,7 +779,7 @@ let rec build_for_body (body_lines : (int * string) list) ~line_no :
                   | Ok (stmt, rest) -> build ~final:(Some stmt) rest)
               | Ok (_, _) ->
                   err ln
-                    "expected: IF name >|>= int THEN ACCEPT ELSE REJECT [msg]")
+                    "expected: IF name >|>=|=|<|<=|<> int THEN ACCEPT ELSE REJECT [msg]")
           | Error m -> err ln m)
         else if is_for_opener line then (
           (* Nested FOR: parse its head, then take its balanced body. *)
@@ -960,8 +1012,8 @@ let parse_program (src : string) : (program, parse_error) result =
                               rest)
                     | Ok (_, _) ->
                         err line_no
-                          "expected: IF name >|>= int THEN ACCEPT ELSE \
-                           REJECT [msg]")
+                          "expected: IF name >|>=|=|<|<=|<> int THEN ACCEPT \
+                           ELSE REJECT [msg]")
                 | Error m -> err line_no m)
               else if String.starts_with ~prefix:"EVALUATE " ul then (
                 match tokens line with
@@ -1017,6 +1069,9 @@ let rec pp_stmt = function
         | Gt (Var x, Lit_int n) -> Printf.sprintf "%s > %d" x n
         | Ge (Var x, Lit_int n) -> Printf.sprintf "%s >= %d" x n
         | Eq (Var x, Lit_int n) -> Printf.sprintf "%s = %d" x n
+        | Lt (Var x, Lit_int n) -> Printf.sprintf "%s < %d" x n
+        | Le (Var x, Lit_int n) -> Printf.sprintf "%s <= %d" x n
+        | Neq (Var x, Lit_int n) -> Printf.sprintf "%s <> %d" x n
         | Gt (Lit_int n, Var x) -> Printf.sprintf "%d > %s" n x
         | _ -> "…"
       in
@@ -1026,6 +1081,10 @@ let rec pp_stmt = function
         match cond with
         | Gt (Var x, Lit_int n) -> Printf.sprintf "%s > %d" x n
         | Ge (Var x, Lit_int n) -> Printf.sprintf "%s >= %d" x n
+        | Eq (Var x, Lit_int n) -> Printf.sprintf "%s = %d" x n
+        | Lt (Var x, Lit_int n) -> Printf.sprintf "%s < %d" x n
+        | Le (Var x, Lit_int n) -> Printf.sprintf "%s <= %d" x n
+        | Neq (Var x, Lit_int n) -> Printf.sprintf "%s <> %d" x n
         | _ -> "…"
       in
       (* Prefer multi-line pretty when bodies are terminal. *)

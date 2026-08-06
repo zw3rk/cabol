@@ -26,6 +26,12 @@ type expr =
   | Gt of expr * expr
   | Ge of expr * expr
   | Eq of expr * expr
+  (** ABAS-0 (W13): widened comparison surface [<], [<=], [<>]. Host-folded like
+      [Gt]/[Ge]/[Eq] for Require/IF conditions; dossier §11 admits a plain
+      readable comparison surface, not only [>]/[>=]/[=]. *)
+  | Lt of expr * expr
+  | Le of expr * expr
+  | Neq of expr * expr
   (** ABAS-3: host arithmetic for multi-arg FUNCTION bodies. *)
   | Add of expr * expr
   (** ABAS-3: call a declared pure multi-arg function by name. *)
@@ -191,6 +197,25 @@ let rec fold_expr (functions : func_def list) (env : env) (e : expr) :
       | Ok _, Ok _ ->
           Error
             "AdaBasic Basic_ir: Eq requires matching Int/Bool/Enum operands")
+  | Lt (a, b) -> (
+      match (fold_expr functions env a, fold_expr functions env b) with
+      | Error m, _ | _, Error m -> Error m
+      | Ok (Lit_int x), Ok (Lit_int y) -> Ok (Lit_bool (x < y))
+      | Ok _, Ok _ -> Error "AdaBasic Basic_ir: Lt requires Int operands")
+  | Le (a, b) -> (
+      match (fold_expr functions env a, fold_expr functions env b) with
+      | Error m, _ | _, Error m -> Error m
+      | Ok (Lit_int x), Ok (Lit_int y) -> Ok (Lit_bool (x <= y))
+      | Ok _, Ok _ -> Error "AdaBasic Basic_ir: Le requires Int operands")
+  | Neq (a, b) -> (
+      match (fold_expr functions env a, fold_expr functions env b) with
+      | Error m, _ | _, Error m -> Error m
+      | Ok (Lit_int x), Ok (Lit_int y) -> Ok (Lit_bool (x <> y))
+      | Ok (Lit_bool x), Ok (Lit_bool y) -> Ok (Lit_bool (x <> y))
+      | Ok (Lit_enum x), Ok (Lit_enum y) -> Ok (Lit_bool (not (String.equal x y)))
+      | Ok _, Ok _ ->
+          Error
+            "AdaBasic Basic_ir: Neq requires matching Int/Bool/Enum operands")
   | Add (a, b) -> (
       match (fold_expr functions env a, fold_expr functions env b) with
       | Error m, _ | _, Error m -> Error m
@@ -249,7 +274,9 @@ let lit_equal (a : expr) (b : expr) : bool option =
   | Lit_bool x, Lit_bool y -> Some (x = y)
   | Lit_enum x, Lit_enum y -> Some (String.equal x y)
   | Lit_int _, _ | Lit_bool _, _ | Lit_enum _, _ -> Some false
-  | Var _, _ | Gt _, _ | Ge _, _ | Eq _, _ | Add _, _ | Call _, _ -> None
+  | Var _, _ | Gt _, _ | Ge _, _ | Eq _, _ | Lt _, _ | Le _, _ | Neq _, _
+  | Add _, _ | Call _, _ ->
+      None
 
 (** Host fold outcome: accept, or reject with the stable A3 message. *)
 type fold_outcome =
@@ -285,7 +312,8 @@ let rec fold_stmt (functions : func_def list) (tt : Basic_types.type_table)
           if n <> 0 then fold_stmt functions tt env cont
           else Ok (Fold_reject (require_fail_message message))
       | Ok
-          ( Lit_enum _ | Var _ | Gt _ | Ge _ | Eq _ | Add _ | Call _ ) ->
+          ( Lit_enum _ | Var _ | Gt _ | Ge _ | Eq _ | Lt _ | Le _ | Neq _
+          | Add _ | Call _ ) ->
           Error "AdaBasic Basic_ir: Require condition did not fold to literal")
   | If_then { cond; then_s; else_s } -> (
       match fold_expr functions env cond with

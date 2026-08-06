@@ -609,6 +609,70 @@ let test_surface_pretty _ =
       assert_bool "pretty DIM" (contains ~affix:"DIM" s);
       assert_bool "pretty REQUIRE" (contains ~affix:"REQUIRE" s)
 
+(** ABAS-0 (W13): widened comparison surface [<], [<=], [<>] in REQUIRE and IF.
+
+    Dossier §11 admits a plain readable comparison surface, not only
+    [>]/[>=]/[=]. Each operator host-folds to the expected accept/reject on
+    [x = 5] against the literal 5: [<]→reject, [<=]→accept, [<>]→reject. *)
+let test_w13_comparison_ops_eval _ =
+  let mk op =
+    String.concat "\n"
+      ["PROGRAM Cmp"; "DIM x AS INT = 5"; Printf.sprintf "REQUIRE x %s 5" op; "ACCEPT"; ""]
+  in
+  let expect op accept =
+    (match Surface.parse_program (mk op) with
+     | Error e ->
+         assert_failure (Printf.sprintf "REQUIRE %s parse failed: %s" op e.message)
+     | Ok p ->
+         let ev = Basic_ir.evaluate_program p in
+         let got = Eval_reference.is_unit_success ev in
+         assert_bool
+           (Printf.sprintf "REQUIRE %s (x=5): expected %s, got %s" op
+              (if accept then "accept" else "reject")
+              (Eval_reference.string_of_outcome ev))
+           (got = accept))
+  in
+  (* Legacy operators still fold correctly (regression guard). *)
+  expect ">" false;
+  expect ">=" true;
+  expect "=" true;
+  (* New W13 operators. *)
+  expect "<" false;
+  expect "<=" true;
+  expect "<>" false
+
+(** ABAS-0 (W13): the new comparison operators in an IF condition host-fold to
+    the right branch. [IF x < 3 THEN ACCEPT ELSE REJECT] with [x = 5] selects
+    the ELSE (reject) branch; the pretty-printer renders [x < 3]. *)
+let test_w13_comparison_ops_if _ =
+  let src =
+    String.concat "\n"
+      [
+        "PROGRAM CmpIf";
+        "DIM x AS INT = 5";
+        "IF x < 3 THEN ACCEPT ELSE REJECT too-small";
+        "";
+      ]
+  in
+  (match Surface.parse_program src with
+   | Error e -> assert_failure ("IF < parse failed: " ^ e.message)
+   | Ok p ->
+       let ev = Basic_ir.evaluate_program p in
+       assert_bool "IF x<3 (x=5): reject branch"
+         (Eval_reference.is_failure ev);
+       let pretty = Surface.pretty p in
+       assert_bool "pretty: IF x < 3" (contains ~affix:"IF x < 3" pretty))
+
+(** ABAS-0 (W13): an unsupported operator (~) is a located parse error. *)
+let test_w13_unknown_op_rejected _ =
+  let src =
+    String.concat "\n"
+      ["PROGRAM BadOp"; "DIM x AS INT = 5"; "REQUIRE x ~ 5"; "ACCEPT"; ""]
+  in
+  (match Surface.parse_program src with
+   | Ok _ -> assert_failure "unknown op ~ should not parse"
+   | Error e -> assert_bool "unknown op located message" (e.message <> ""))
+
 (** ABAS-0: parse error corpus — each fails with non-empty located message. *)
 let test_surface_error_corpus _ =
   let cases =
@@ -625,7 +689,7 @@ let test_surface_error_corpus _ =
       "PROGRAM P\nREQUIRE x\nACCEPT\n";
       "PROGRAM P\nREQUIRE x >\nACCEPT\n";
       "PROGRAM P\nREQUIRE x > foo\nACCEPT\n";
-      "PROGRAM P\nREQUIRE x <> 1\nACCEPT\n";
+      "PROGRAM P\nREQUIRE x ~ 1\nACCEPT\n";
       "PROGRAM P\nIF x\nACCEPT\n";
       "PROGRAM P\nIF x > 0 THEN ACCEPT\n";
       "PROGRAM P\nIF x > 0 THEN ACCEPT ELSE ACCEPT\n";
@@ -3040,6 +3104,12 @@ let suite =
          "surface IF single-line" >:: test_surface_if_line;
          "surface IF multi-line END IF" >:: test_surface_if_multiline;
          "surface pretty" >:: test_surface_pretty;
+         (* ABAS-0 (W13): widened comparison surface *)
+         "W13: comparison ops (< <= <>) REQUIRE accept/reject"
+         >:: test_w13_comparison_ops_eval;
+         "W13: comparison op < in IF + pretty" >:: test_w13_comparison_ops_if;
+         "W13: unknown operator ~ located error"
+         >:: test_w13_unknown_op_rejected;
          "surface EVALUATE Ok accepts" >:: test_surface_evaluate_accept;
          "surface EVALUATE Pending/Other reject"
          >:: test_surface_evaluate_reject;
