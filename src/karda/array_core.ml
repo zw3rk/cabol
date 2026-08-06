@@ -312,6 +312,137 @@ let compile_bulk_sum_residual ?config ~(name : string) ~(amounts : int list)
   in
   Compile.compile_from_cps config input
 
+(** {1 W6 — list-walk bulk sum residual (NR-BULK-UPLC rung)}
+
+    Stronger than [bulk_sum_residual_program]: instead of chaining integer
+    constants with [PAdd] only, this builder first emits a real [List Data]
+    via [PMkNilData] + [PIData] + [PMkCons], then folds it with unrolled
+    [PHeadList] / [PTailList] / [PUnIData] / [PAdd], and finally residual-
+    compares [PLte threshold sum] under [TIf]. The amount integers therefore
+    travel through Plutus list Data on-chain (the NR-BULK-UPLC rung).
+
+    Same bound as the int-chain residual: N ≤ [max_bulk_residual_n] = 8.
+    The int-chain [bulk_sum_residual_program] is kept for compatibility;
+    this list-walk builder is the W6 bar. Reimplemented under karda from
+    the PasCard [Bound_coll.to_list_walk_sum_cps] pattern (read-only
+    reference), not imported. *)
+
+(** Build residual CPS: emit a fixed [List Data] of [IData] integers, walk
+    it with head/tail/unI and accumulate with [PAdd], then residual-compare
+    [PLte threshold sum] → halt unit / [TError].
+
+    Empty [amounts] sums to 0 (the built empty list is walked zero times,
+    so the threshold check runs against a literal [int 0]). N ≤
+    [max_bulk_residual_n]. The walk is unrolled (no recursive letcont —
+    codegen forbids a free recursive continuation). *)
+let bulk_sum_list_walk_residual_program ~(name : string) ~(amounts : int list)
+    ~(threshold : int) ~(reject_message : string) : Cps_ast.program =
+  let n = List.length amounts in
+  if n > max_bulk_residual_n then
+    invalid_arg
+      (Printf.sprintf
+         "Array_core.bulk_sum_list_walk_residual_program: N=%d exceeds bound %d"
+         n max_bulk_residual_n);
+  let sp = span_for name in
+  let halt_ok = Cps_builder.halt sp (Cps_builder.unit sp) in
+  let fail = Cps_builder.error sp reject_message in
+  (* Residual [PLte threshold sum_var] under identity-cont, then TIf. *)
+  let thr_check (sum_var : string) : Cps_ast.term =
+    let k = fresh_name "k_le" in
+    let r = fresh_name "r_le" in
+    Cps_builder.letcont sp k [ r ]
+      (Cps_builder.if_ sp (Cps_builder.var sp r) halt_ok fail)
+      (Cps_builder.prim sp Cps_ast.PLte
+         [ Cps_builder.int sp threshold; Cps_builder.var sp sum_var ]
+         k)
+  in
+  (* After [List Data] is bound to [lst_var], unroll N head/tail/unI/add
+     steps. Each step peels one IData element, unwraps it to an integer,
+     and adds it onto [acc_var]. *)
+  let rec walk (lst_var : string) (acc_var : string) (remain : int) :
+      Cps_ast.term =
+    if remain = 0 then thr_check acc_var
+    else
+      let k_head = fresh_name "k_h" in
+      let k_tail = fresh_name "k_t" in
+      let k_uni = fresh_name "k_u" in
+      let k_add = fresh_name "k_a" in
+      let hd = fresh_name "hd" in
+      let tl = fresh_name "tl" in
+      let i = fresh_name "i" in
+      let acc2 = fresh_name "acc" in
+      Cps_builder.letcont sp k_head [ hd ]
+        (Cps_builder.letcont sp k_tail [ tl ]
+           (Cps_builder.letcont sp k_uni [ i ]
+              (Cps_builder.letcont sp k_add [ acc2 ]
+                 (walk tl acc2 (remain - 1))
+                 (Cps_builder.prim sp Cps_ast.PAdd
+                    [ Cps_builder.var sp acc_var; Cps_builder.var sp i ]
+                    k_add))
+              (Cps_builder.prim sp Cps_ast.PUnIData
+                 [ Cps_builder.var sp hd ] k_uni))
+           (Cps_builder.prim sp Cps_ast.PTailList
+              [ Cps_builder.var sp lst_var ] k_tail))
+        (Cps_builder.prim sp Cps_ast.PHeadList
+           [ Cps_builder.var sp lst_var ] k_head)
+  in
+  (* Build [List Data] right-to-left: start from mkNilData [], then for each
+     amount (innermost-first) wrap with iData + mkCons. [k_done] receives
+     the variable name of the fully-built list. *)
+  let rec build_list (xs : int list) (k_done : string -> Cps_ast.term) :
+      Cps_ast.term =
+    match xs with
+    | [] ->
+        let k_nil = fresh_name "k_nil" in
+        let v = fresh_name "nil" in
+        Cps_builder.letcont sp k_nil [ v ] (k_done v)
+          (Cps_builder.prim sp Cps_ast.PMkNilData [ Cps_builder.unit sp ] k_nil)
+    | x :: rest ->
+        let k_idata = fresh_name "k_idata" in
+        let k_cons = fresh_name "k_cons" in
+        let d = fresh_name "d" in
+        build_list rest (fun tail_var ->
+            Cps_builder.letcont sp k_idata [ d ]
+              (Cps_builder.letcont sp k_cons [ "l" ] (k_done "l")
+                 (Cps_builder.prim sp Cps_ast.PMkCons
+                    [ Cps_builder.var sp d; Cps_builder.var sp tail_var ]
+                    k_cons))
+              (Cps_builder.prim sp Cps_ast.PIData [ Cps_builder.int sp x ]
+                 k_idata))
+  in
+  let body =
+    build_list amounts (fun list_var ->
+        Cps_builder.let_ sp "acc0" (Cps_builder.int sp 0)
+          (walk list_var "acc0" n))
+  in
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+
+(** Compile a list-walk bulk-sum threshold proof (NR-BULK-UPLC rung).
+
+    Same signature shape as [compile_bulk_sum_residual]; the emitted UPLC
+    contains real list builtins ([mkNilData]/[iData]/[mkCons]/[headList]/
+    [tailList]/[unIData]) plus the residual [PAdd] fold and [PLte] check. *)
+let compile_bulk_sum_list_walk_residual ?config ~(name : string)
+    ~(amounts : int list) ~(threshold : int) ~(reject_message : string) () :
+    Compile.compile_outcome =
+  let config = Option.value config ~default:(default_config ()) in
+  let program =
+    bulk_sum_list_walk_residual_program ~name ~amounts ~threshold
+      ~reject_message
+  in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "karda";
+      language_version = "0.0.0";
+      purpose = Some Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
 (** {1 KARD-3 — group-then-residual bulk sum (host group_by + residual)}
 
     Host may [group_by] rows and select one pool (by group key). The
@@ -360,6 +491,37 @@ let compile_group_sum_residual ?config ~(name : string) ~(key : string)
   let config = Option.value config ~default:(default_config ()) in
   let program =
     group_sum_residual_program ~name ~key ~amounts ~threshold ~reject_message
+  in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "karda";
+      language_version = "0.0.0";
+      purpose = Some Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
+(** W6 list-walk group variant: the selected pool's amounts feed
+    [bulk_sum_list_walk_residual_program] (real [List Data] walk) instead of
+    the int-chain [bulk_sum_residual_program]. Named [name:group=<key>:list]. *)
+let group_sum_list_walk_residual_program ~(name : string) ~(key : string)
+    ~(amounts : int list) ~(threshold : int) ~(reject_message : string) :
+    Cps_ast.program =
+  bulk_sum_list_walk_residual_program
+    ~name:(Printf.sprintf "%s:group=%s:list" name key)
+    ~amounts ~threshold ~reject_message
+
+let compile_group_sum_list_walk_residual ?config ~(name : string) ~(key : string)
+    ~(amounts : int list) ~(threshold : int) ~(reject_message : string) () :
+    Compile.compile_outcome =
+  let config = Option.value config ~default:(default_config ()) in
+  let program =
+    group_sum_list_walk_residual_program ~name ~key ~amounts ~threshold
+      ~reject_message
   in
   let input : Backend_input.t =
     {
@@ -477,6 +639,36 @@ let compile_join_sum_residual ?config ~(name : string) ~(amounts : int list)
   in
   Compile.compile_from_cps config input
 
+(** W6 list-walk join variant: the joined amounts feed
+    [bulk_sum_list_walk_residual_program] (real [List Data] walk) instead of
+    the int-chain [bulk_sum_residual_program]. Named [name:join:list]. *)
+let join_sum_list_walk_residual_program ~(name : string) ~(amounts : int list)
+    ~(threshold : int) ~(reject_message : string) : Cps_ast.program =
+  bulk_sum_list_walk_residual_program
+    ~name:(Printf.sprintf "%s:join:list" name)
+    ~amounts ~threshold ~reject_message
+
+let compile_join_sum_list_walk_residual ?config ~(name : string)
+    ~(amounts : int list) ~(threshold : int) ~(reject_message : string) () :
+    Compile.compile_outcome =
+  let config = Option.value config ~default:(default_config ()) in
+  let program =
+    join_sum_list_walk_residual_program ~name ~amounts ~threshold
+      ~reject_message
+  in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "karda";
+      language_version = "0.0.0";
+      purpose = Some Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
 (** {1 KARD-5 — dense matrix row-sum residual (seed, N/M ≤ 4)}
 
     A fixed **small dense matrix** of ints (lovelace or plain amounts):
@@ -564,6 +756,37 @@ let compile_matrix_row_sum_residual ?config ~(name : string) ~(amounts : int lis
   let config = Option.value config ~default:(default_config ()) in
   let program =
     matrix_row_sum_residual_program ~name ~amounts ~threshold ~reject_message
+  in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "karda";
+      language_version = "0.0.0";
+      purpose = Some Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
+(** W6 list-walk matrix variant: the row-sums/cells feed
+    [bulk_sum_list_walk_residual_program] (real [List Data] walk) instead of
+    the int-chain [bulk_sum_residual_program]. Named [name:matrix:list]. *)
+let matrix_row_sum_list_walk_residual_program ~(name : string)
+    ~(amounts : int list) ~(threshold : int) ~(reject_message : string) :
+    Cps_ast.program =
+  bulk_sum_list_walk_residual_program
+    ~name:(Printf.sprintf "%s:matrix:list" name)
+    ~amounts ~threshold ~reject_message
+
+let compile_matrix_row_sum_list_walk_residual ?config ~(name : string)
+    ~(amounts : int list) ~(threshold : int) ~(reject_message : string) () :
+    Compile.compile_outcome =
+  let config = Option.value config ~default:(default_config ()) in
+  let program =
+    matrix_row_sum_list_walk_residual_program ~name ~amounts ~threshold
+      ~reject_message
   in
   let input : Backend_input.t =
     {

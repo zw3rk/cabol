@@ -1418,7 +1418,13 @@ let test_residual_cost_size_grows _ =
   in
   near_n2 ~label:"matrix" matrix_len
 
-(** {1 KARD-6 — axis/key diagnostic helper (seed)} *)
+(** {1 W6 — list-walk bulk sum residual (NR-BULK-UPLC rung)}
+
+    Real [List Data] built via [PMkNilData]/[PIData]/[PMkCons] and walked via
+    [PHeadList]/[PTailList]/[PUnIData]/[PAdd] + [PLte]. Stronger than the
+    int-chain residual: the amounts travel through Plutus list Data on-chain.
+    Observed under BE-009 [Eval_reference] (which reduces mkNilData/iData/
+    mkCons/headList/tailList/unIData on constant lists). *)
 
 (** Pure-OCaml substring test (no external dep): true if [sub] occurs in [s]. *)
 let contains_sub ~(sub : string) (s : string) : bool =
@@ -1432,6 +1438,233 @@ let contains_sub ~(sub : string) (s : string) : bool =
       else loop (i + 1)
     in
     loop 0
+
+(** Accept: fixture inputs (2 ADA + 1 ADA) → [List Data] walk sum ≥ 3 ADA
+    threshold → unit under BE-009. Residual CPS must contain the list builtins
+    ([PHeadList]/[PMkCons]/[PIData]/[PMkNilData]/[PUnIData]) in addition to
+    [PAdd]/[PLte], and the compiled [uplc_text] must contain a list builtin
+    name. *)
+let test_bulk_sum_list_walk_accept _ =
+  let tbl = AC.fixture_inputs () in
+  let amounts = AC.lovelace_amounts tbl in
+  assert_equal ~printer:string_of_int 2 (List.length amounts);
+  assert_bool "host sum reaches 3 ADA"
+    (List.fold_left ( + ) 0 amounts >= 3_000_000);
+  let prog =
+    AC.bulk_sum_list_walk_residual_program ~name:"Karda-list-walk-ok" ~amounts
+      ~threshold:3_000_000 ~reject_message:"list-walk below threshold"
+  in
+  assert_bool "list-walk residual has PMkNilData"
+    (cps_has_primop Cps_ast.PMkNilData prog.body);
+  assert_bool "list-walk residual has PIData"
+    (cps_has_primop Cps_ast.PIData prog.body);
+  assert_bool "list-walk residual has PMkCons"
+    (cps_has_primop Cps_ast.PMkCons prog.body);
+  assert_bool "list-walk residual has PHeadList"
+    (cps_has_primop Cps_ast.PHeadList prog.body);
+  assert_bool "list-walk residual has PTailList"
+    (cps_has_primop Cps_ast.PTailList prog.body);
+  assert_bool "list-walk residual has PUnIData"
+    (cps_has_primop Cps_ast.PUnIData prog.body);
+  assert_bool "list-walk residual still has PAdd"
+    (cps_has_primop Cps_ast.PAdd prog.body);
+  assert_bool "list-walk residual has PLte"
+    (cps_has_primop Cps_ast.PLte prog.body);
+  let out =
+    AC.compile_bulk_sum_list_walk_residual ~name:"Karda-list-walk-ok" ~amounts
+      ~threshold:3_000_000 ~reject_message:"list-walk below threshold" ()
+  in
+  assert_artifacts ~label:"list-walk ok" out;
+  assert_bool "list-walk ok: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (* WO: uplc_text matches headList or mkCons or iData *)
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      assert_bool
+        "list-walk ok: uplc_text contains a list builtin (headList/mkCons/iData)"
+        (contains_sub ~sub:"headList" arts.uplc_text
+        || contains_sub ~sub:"mkCons" arts.uplc_text
+        || contains_sub ~sub:"iData" arts.uplc_text));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "list-walk ok unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
+
+(** Reject: same amounts vs 4 ADA threshold → list-walk residual Failure
+    under BE-009. Still real [List Data] built and walked. *)
+let test_bulk_sum_list_walk_reject _ =
+  let amounts = AC.lovelace_amounts (AC.fixture_inputs ()) in
+  assert_bool "host sum below 4 ADA"
+    (List.fold_left ( + ) 0 amounts < 4_000_000);
+  let out =
+    AC.compile_bulk_sum_list_walk_residual ~name:"Karda-list-walk-miss" ~amounts
+      ~threshold:4_000_000 ~reject_message:"list-walk below threshold" ()
+  in
+  assert_artifacts ~label:"list-walk miss" out;
+  assert_bool "list-walk miss: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "list-walk miss Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** Empty amounts: [List Data] is the empty list; walk runs zero steps; sum
+    stays 0; threshold 1 not reached → residual Failure. Documents the empty
+    contract: the empty list is still built via [PMkNilData]. *)
+let test_bulk_sum_list_walk_empty _ =
+  let prog =
+    AC.bulk_sum_list_walk_residual_program ~name:"Karda-list-walk-empty" ~amounts:[]
+      ~threshold:1 ~reject_message:"empty list-walk below threshold"
+  in
+  assert_bool "empty list-walk still builds PMkNilData"
+    (cps_has_primop Cps_ast.PMkNilData prog.body);
+  assert_bool "empty list-walk has no PHeadList (zero steps)"
+    (not (cps_has_primop Cps_ast.PHeadList prog.body));
+  assert_bool "empty list-walk still has PLte"
+    (cps_has_primop Cps_ast.PLte prog.body);
+  let out =
+    AC.compile_bulk_sum_list_walk_residual ~name:"Karda-list-walk-empty"
+      ~amounts:[] ~threshold:1
+      ~reject_message:"empty list-walk below threshold" ()
+  in
+  assert_artifacts ~label:"list-walk empty" out;
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "list-walk empty Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** Cost: [uplc_text] length grows with N for the list-walk residual (more
+    [PMkCons] cons cells + more [PHeadList]/[PTailList]/[PUnIData]/[PAdd]
+    steps). Honest: text-chars, not ledger-era units (no pluc yet). *)
+let test_bulk_sum_list_walk_cost_grows _ =
+  let uplc_len amounts =
+    let out =
+      AC.compile_bulk_sum_list_walk_residual ~name:"Karda-list-walk-cost"
+        ~amounts ~threshold:1 ~reject_message:"cost probe" ()
+    in
+    match out.artifacts with
+    | None -> assert_failure "list-walk cost probe: expected artifacts"
+    | Some arts -> String.length arts.uplc_text
+  in
+  let n1 = uplc_len [ 1 ] in
+  let n2 = uplc_len [ 1; 2 ] in
+  let n3 = uplc_len [ 1; 2; 3 ] in
+  let n4 = uplc_len [ 1; 2; 3; 4 ] in
+  assert_bool (Printf.sprintf "list-walk N=1 uplc_len>0 got %d" n1) (n1 > 0);
+  assert_bool
+    (Printf.sprintf "list-walk N=2 (%d) > N=1 (%d)" n2 n1)
+    (n2 > n1);
+  assert_bool
+    (Printf.sprintf "list-walk N=3 (%d) > N=2 (%d)" n3 n2)
+    (n3 > n2);
+  assert_bool
+    (Printf.sprintf "list-walk N=4 (%d) > N=3 (%d)" n4 n3)
+    (n4 > n3)
+
+(** Group list-walk residual: pool "A" amounts feed the list-walk builder.
+    Accept when the pool sum reaches the threshold → unit under BE-009. *)
+let test_group_sum_list_walk_accept _ =
+  let tbl =
+    AC.empty
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"A" ~lovelace:2_000_000)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"B" ~lovelace:1_000_000)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"A" ~lovelace:1_000_000)
+  in
+  let amounts = AC.group_pool_amounts ~key:"A" tbl in
+  assert_bool "group A pool sums to 3 ADA"
+    (List.fold_left ( + ) 0 amounts >= 3_000_000);
+  let prog =
+    AC.group_sum_list_walk_residual_program ~name:"Karda-group-A-list-ok" ~key:"A"
+      ~amounts ~threshold:3_000_000 ~reject_message:"group pool A short"
+  in
+  assert_bool "group list-walk has PHeadList"
+    (cps_has_primop Cps_ast.PHeadList prog.body);
+  assert_bool "group list-walk has PMkCons"
+    (cps_has_primop Cps_ast.PMkCons prog.body);
+  let out =
+    AC.compile_group_sum_list_walk_residual ~name:"Karda-group-A-list-ok"
+      ~key:"A" ~amounts ~threshold:3_000_000
+      ~reject_message:"group pool A short" ()
+  in
+  assert_artifacts ~label:"group list-walk ok" out;
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "group list-walk ok unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
+
+(** Join list-walk residual: joined amounts feed the list-walk builder.
+    Accept when the joined sum reaches the threshold → unit under BE-009. *)
+let test_join_sum_list_walk_accept _ =
+  let amounts = [ 4; 2 ] in
+  assert_bool "joined amounts sum to 6" (List.fold_left ( + ) 0 amounts >= 6);
+  let prog =
+    AC.join_sum_list_walk_residual_program ~name:"Karda-join-list-ok" ~amounts
+      ~threshold:6 ~reject_message:"join list short"
+  in
+  assert_bool "join list-walk has PHeadList"
+    (cps_has_primop Cps_ast.PHeadList prog.body);
+  assert_bool "join list-walk has PMkCons"
+    (cps_has_primop Cps_ast.PMkCons prog.body);
+  let out =
+    AC.compile_join_sum_list_walk_residual ~name:"Karda-join-list-ok" ~amounts
+      ~threshold:6 ~reject_message:"join list short" ()
+  in
+  assert_artifacts ~label:"join list-walk ok" out;
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "join list-walk ok unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
+
+(** Matrix list-walk residual: row-sums feed the list-walk builder. Accept
+    when the row-sums total reaches the threshold → unit under BE-009. *)
+let test_matrix_sum_list_walk_accept _ =
+  let amounts = [ 3; 7 ] in
+  assert_bool "row-sums total reaches 10"
+    (List.fold_left ( + ) 0 amounts >= 10);
+  let prog =
+    AC.matrix_row_sum_list_walk_residual_program ~name:"Karda-matrix-list-ok"
+      ~amounts ~threshold:10 ~reject_message:"matrix list short"
+  in
+  assert_bool "matrix list-walk has PHeadList"
+    (cps_has_primop Cps_ast.PHeadList prog.body);
+  assert_bool "matrix list-walk has PMkCons"
+    (cps_has_primop Cps_ast.PMkCons prog.body);
+  let out =
+    AC.compile_matrix_row_sum_list_walk_residual ~name:"Karda-matrix-list-ok"
+      ~amounts ~threshold:10 ~reject_message:"matrix list short" ()
+  in
+  assert_artifacts ~label:"matrix list-walk ok" out;
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "matrix list-walk ok unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
+
+(** {1 KARD-6 — axis/key diagnostic helper (seed)} *)
 
 (** Clean axis: distinct keys, no missing wants → ["axis ok"]. *)
 let test_diagnostic_axis_key_ok _ =
@@ -1564,6 +1797,16 @@ let suite =
            >:: test_payout_residual_reject;
          "residual cost size grows + shared builder"
            >:: test_residual_cost_size_grows;
+         "list-walk bulk sum accept" >:: test_bulk_sum_list_walk_accept;
+         "list-walk bulk sum reject" >:: test_bulk_sum_list_walk_reject;
+         "list-walk bulk sum empty" >:: test_bulk_sum_list_walk_empty;
+         "list-walk cost grows with N"
+           >:: test_bulk_sum_list_walk_cost_grows;
+         "group list-walk residual accept"
+           >:: test_group_sum_list_walk_accept;
+         "join list-walk residual accept" >:: test_join_sum_list_walk_accept;
+         "matrix list-walk residual accept"
+           >:: test_matrix_sum_list_walk_accept;
          "axis key diagnostic clean ok" >:: test_diagnostic_axis_key_ok;
          "axis key diagnostic duplicate" >:: test_diagnostic_axis_key_duplicate;
          "axis key diagnostic missing" >:: test_diagnostic_axis_key_missing;
