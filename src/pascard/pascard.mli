@@ -622,6 +622,29 @@ val eval_residual_project_redeemer :
   Cabol_kernel.Sc_fixture.t ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
+(** W7 / NR-SC-DATA-CEK: residual that projects the vesting deadline integer
+    from a ScriptContext Data blob (Spending) and accepts iff a teaching
+    lower-bound (default [500]) is strictly less than the deadline. Walks
+    [UnConstrData]→[SndPair]→[TailList]→[HeadList] past redeemer into
+    [scriptInfo], then descends Spending [Constr 1] → Maybe Just →
+    [VestingDatum] to reach the deadline integer, and compares with [PLt]
+    ([lessThanInteger], in the BE-009 CEK fragment). All tags/indices come
+    from [Cabol_kernel.Plutus]/[Sc_fixture]; the deadline field is
+    [VestingDatum]'s second field. Same residual, two SC Data blobs with
+    different deadline fields (accept 1000 / reject 400) → opposite outcomes
+    (anti-theater for field-dependent CEK). *)
+val residual_project_deadline_cps :
+  ?name:string -> ?lower_bound:int -> unit -> Cabol_cps.Cps_ast.program
+
+val compile_residual_project_deadline :
+  ?config:Cabol_backend.Backend_config.t ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+val eval_residual_project_deadline :
+  Cabol_kernel.Sc_fixture.t ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
 (** {1 PASC-5 artifact stubs (cost report + blueprint)} *)
 
 (** Compact JSON cost-report stub from a compile outcome.
