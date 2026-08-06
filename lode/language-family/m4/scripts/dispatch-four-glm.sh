@@ -32,8 +32,9 @@ Do not mark the ambitious multi-language goal complete.
 
 ${prompt}"
   echo "=== dispatch $pane → $cwd ===" | tee -a "$LOGDIR/dispatch.log"
+  # Line-buffer so supervisors see progress (zcode often fully buffers otherwise).
   (
-    ELECTRON_RUN_AS_NODE=1 "$ZAPP" "$ZJS" \
+    stdbuf -oL -eL env ELECTRON_RUN_AS_NODE=1 "$ZAPP" "$ZJS" \
       --cwd "$cwd" \
       --mode yolo \
       --prompt "$prompt"
