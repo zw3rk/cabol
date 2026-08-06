@@ -5,10 +5,21 @@
 **Authority:** `lode/language-family/GOAL-LANGUAGES-AMBITIOUS.md` §4,
 `GOAL-PROGRAMME-FULL.md` ROLE SPLIT, `m3/scripts/fe-worker-pane.sh`.
 
+**Middle-manager skill:** `~/.grok/skills/glm-lane/SKILL.md` (also
+`.grok/skills/glm-lane/` in this repo). Coordinator spawns one subagent per
+lane; that subagent **dispatches GLM** via `glm-dispatch.sh`, **waits**,
+**reviews** (`glm-review-prep.sh` + `make test-<lane>`), then reports.
+Do not skip review. Slash: `/glm-lane`.
+
+**Full four-language completion goal:**
+`lode/language-family/GOAL-FOUR-LANGUAGES-COMPLETE.md` + living
+`FOUR-COMPLETE-STATUS.md` (closes MVP NR-*; all dossier WPs done).
+
 | Role | Cwd | Owns |
 |------|-----|------|
 | **Controller** (this agent in `…/cabol`) | main repo | Substrate (`src/kernel`, `src/backend`, harness), gates (Class A, S-036, BE-009 evidence), merges, `LANGUAGE-READINESS.md`, WORK ORDERs |
-| **GLM FE** | **isolated worktrees only** | All FE implementation |
+| **Lane middle-manager** (subagent) | worktree | WO → GLM offload → review → report (skill `glm-lane`) |
+| **GLM FE** | **isolated worktrees only** | Implementation under ACL (heavy lifting) |
 
 | Pane | Worktree | Branch | ACL (write only) |
 |------|----------|--------|------------------|

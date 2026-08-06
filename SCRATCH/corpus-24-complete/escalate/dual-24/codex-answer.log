@@ -23,3 +23,11 @@ VERDICT: AGREE WITH CAVEATS
 ## Combined
 AGREE WITH CAVEATS ×2 — no REJECT; no pure AGREE YES overclaim.
 Prior Codex AGREE on model-leaf CLOSE-PACKAGE remains VOID.
+
+## Bank-10 skeptic fix (2026-08-06)
+- PinSpec.lean now lake-builds EXIT 0 with only Valid theorems:
+  bank10_pin_success_to_model ✅ Valid, bank10_pin_nonneg_fails ✅ Valid
+- Removed Falsified model_to_pin / pin_model_ok free-leaf forward claims from the module
+  (structure-dependent; CE negativeBal=-1 without full pin Success).
+- Real lake log: implementer/bank-10-pinspec-valid.log (Build completed successfully)
+- Theorems: implementer/bank-10-valid.log Build completed successfully on SCRATCH/bank10-o2hybrid

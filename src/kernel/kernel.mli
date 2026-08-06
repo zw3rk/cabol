@@ -44,6 +44,9 @@ module Purpose_view : module type of Purpose_view
 (** S-SC: ScriptContext-shaped fixtures (Data skeleton + host materialize). *)
 module Sc_fixture : module type of Sc_fixture
 
+(** S2: Constr field projection from Plutus Data (host; no FE TSelect). *)
+module Data_project : module type of Data_project
+
 (** KERN-002a: spending-purpose view (own out-ref + optional datum hash).
 
     Purpose-gated via [Spending.of_purpose]; no Plutus Data decode yet.

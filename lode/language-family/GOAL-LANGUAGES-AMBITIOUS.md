@@ -221,9 +221,12 @@ Or paste the full §6 fence.
 
 | Doc | Use |
 |------|-----|
-| **GOAL-LANGUAGES-AMBITIOUS.md** | **This** — real languages |
+| **GOAL-LANGUAGES-AMBITIOUS.md** | **This** — dossier **MVP** |
+| [`GOAL-FOUR-LANGUAGES-COMPLETE.md`](./GOAL-FOUR-LANGUAGES-COMPLETE.md) | **Full** PASC/ABAS/CLOG/KARD dossier completion (closes NR-*) |
 | `GOAL-PROGRAMME-FULL.md` | Full M0–M6 programme residual (broader, easier to over-claim FE “done”) |
 | `m3/GOAL-FULL-M3-FE.md` | Nested M3 vertical only |
 | `m3/GOAL-DRIVE-FOUR-FE.md` | Nested early spikes only |
 
-When the user wants **ambitious languages**, always use **this** file.
+When the user wants **ambitious languages (MVP)**, use **this** file.  
+When the user wants to **finish all four completely**, use
+**GOAL-FOUR-LANGUAGES-COMPLETE.md**.

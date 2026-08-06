@@ -23,7 +23,8 @@ Not a full Plutus public-suite pass certificate.
 | C04-teach | Teaching policy surface / bound_coll host inject | **partial** | Host inject + residual peq/lte |
 | C05-value | Multi-asset conservation on-chain | **blocked** | Needs Value→Data + map builtins |
 | C06-mint | Non-Spending mint residual (host/fixture inject) | **yes** accept+reject | PasCard C06 live+surface BE-009 unit/Failure |
-| SC-decode | Real ScriptContext Data injection into CEK | **blocked** | `evaluate_validator` uses Unit dummy; fixture→flat inject is the allowed MVP path |
+| SC-decode | Real ScriptContext Data injection into CEK | **partial** | `evaluate_validator_with_data` applies shared fixture Data blob; residual FE programs may still ignore arg; full unConstr in CEK still limited |
+| S2-constr-project | Host Constr field projection | **yes** | `Kernel.Data_project` field_int/bytes/tag (no FE TSelect) |
 
 **Known-divergence log (exercised classes):** empty for C00-accept/reject, C01 residual peq + SC-fixture residual, C02 residual PLte, C03 residual purpose_tag, C06 mint residual accept+reject under Unit dummy after flat inject.
 

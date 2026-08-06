@@ -12,8 +12,9 @@ import CabolBlaster.Spec
 /-!
 # Bank-10 universal lift — GOAL I2
 
-Hybrid residual: counts + redeemer negativeBal < 0.
-Measured: pin_success_to_model Valid; pin_nonneg ¬Success Valid (G_pin non-vacuous for ≥0).
+`bank10_shape_obs` is **literally** source_hypotheses with only the final model
+conjunct dropped (`cabolBoolHolds (lessThanInteger negativeBal 0)`).
+Derived from product Obligations (not hand-invented OCCURS peels).
 -/
 set_option maxHeartbeats 80000000
 open CardanoLedgerApi.V3

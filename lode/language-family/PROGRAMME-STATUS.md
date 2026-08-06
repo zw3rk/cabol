@@ -74,3 +74,7 @@ Through M4: **CABOL + PasCard** product; A/C/D **prototypes** (M3+M4 gates).
 - 2026-08-06: Fix — residual PLt/PLte, C03 schema fixture, Class A family harness.
 - 2026-08-06: Ambitious four-language MVP (dossier) + C06 reject BE-009; readiness NR-*.
 - 2026-08-06 (this drive): Refresh status for programme residual; concurrent four-lane GLM WOs for M4 FE residual slices.
+- 2026-08-06 (harvest): Four concurrent FE lanes merged —
+  PasCard C02 surface msig (**168 OK**); AdaBasic surface EVALUATE BE-009 (**30 OK**);
+  Karda library conservation/obligation spikes (**29 OK**); CardaLog signer_role + vault residual (**20 OK**).
+  Gates: Class A 8/8; c01-agreement pass=5; kernel 50 (KERN-010 skeleton); portfolio gates + M6 maintenance cost.

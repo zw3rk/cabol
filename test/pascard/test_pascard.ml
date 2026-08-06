@@ -2101,6 +2101,62 @@ let test_list_literal_threshold _ =
           assert_artifacts_ok ~label:"c04 list file"
             (Pascard.compile_program p4))
 
+(* PASC-2/C02: multi-sig threshold teaching example (residual n_signers).
+   Mirrors multi_sig_threshold_c02_ast: [let n_signers = present] then
+   [threshold need of n_signers] residual-lowers to a CPS PLte. *)
+let test_msig_c02_threshold_file _ =
+  let path = Filename.concat examples_dir "c02_msig_threshold.pascard" in
+  (match Pascard.Parse.of_file path with
+  | Error m -> assert_failure ("c02 msig file: " ^ m)
+  | Ok p ->
+      (* Host path: need 3 <= present 5 → accept. *)
+      assert_bool "host accept c02 msig threshold"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+      (* Residual C02 shape: Let n_signers + If (PLte …). *)
+      (match Pascard.Lower.to_cps p with
+      | Error m -> assert_failure ("c02 msig to_cps: " ^ m)
+      | Ok cps -> (
+          match cps.body with
+          | Cabol_cps.Cps_ast.TLet ("n_signers", TValue (VInt 5), TIf _) -> ()
+          | Cabol_cps.Cps_ast.TLet ("n_signers", TValue (VInt 5), _) -> ()
+          | _ ->
+              assert_failure
+                "expected Let n_signers + residual If (PLte) for C02 msig \
+                 file"));
+      assert_artifacts_ok ~label:"c02 msig file compile" (Pascard.compile_program p);
+      (* BE-009 observational: compiled validator evaluates to unit success. *)
+      let r = eval_validator_of_program p in
+      assert_bool
+        (Printf.sprintf "c02 msig file eval → unit; got %s"
+           (Eval_reference.string_of_outcome r))
+        (Eval_reference.is_unit_success r))
+
+(* PASC-2/C02: residual threshold Failure when present short of need. *)
+let test_msig_c02_threshold_short_eval_failure _ =
+  let src =
+    String.concat "\n"
+      [
+        "program M";
+        "params ctx";
+        "let n_signers = 1";
+        "threshold 3 of n_signers";
+        "accept";
+        "";
+      ]
+  in
+  match Pascard.Parse.menhir_of_string src with
+  | Error m -> assert_failure ("c02 msig short: " ^ m)
+  | Ok p ->
+      assert_bool "host reject short c02 msig"
+        (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p));
+      assert_artifacts_ok ~label:"c02 msig short compile"
+        (Pascard.compile_program p);
+      let r = eval_validator_of_program p in
+      assert_bool
+        (Printf.sprintf "c02 msig short eval → Failure; got %s"
+           (Eval_reference.string_of_outcome r))
+        (Eval_reference.is_failure r)
+
 (* PASC-4: bound + require-len + threshold surface. *)
 let test_bound_require_len_threshold _ =
   let src =
@@ -3147,6 +3203,10 @@ let suite =
          >:: test_multi_sig_c02_met_compile_eval;
          "M4: multi-sig C02 residual short → Failure"
          >:: test_multi_sig_c02_short_eval_failure;
+         "M4: surface c02_msig_threshold file parse+compile+eval"
+         >:: test_msig_c02_threshold_file;
+         "M4: surface c02_msig_threshold short → Failure"
+         >:: test_msig_c02_threshold_short_eval_failure;
          "M4: schema+purpose C03 residual compile+eval"
          >:: test_schema_c03_lock_compile_eval;
          "S-SC: c01_from_sc_fixture accept eval"

@@ -9,6 +9,14 @@ hosted in the CABOL monorepo: **CABOL**, **PasCard**, **AdaBasic**,
 - **[`PROGRAMME-PLAN.md`](./PROGRAMME-PLAN.md)** — multi-model consensus
   plan (v5.1 FINAL: Opus + Qwen3.8-Max + Codex). Start here for
   implementation sequencing (M0–M6), ADRs, and gates.
+- **[`GOAL-FOUR-LANGUAGES-COMPLETE.md`](./GOAL-FOUR-LANGUAGES-COMPLETE.md)** —
+  **full** completion of PasCard + AdaBasic + CardaLog + Karda (all dossier
+  WPs; closes MVP NR-*); four concurrent middle-managers × GLM via
+  `glm-lane` skill. Living matrix:
+  [`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md).
+- [`GOAL-LANGUAGES-AMBITIOUS.md`](./GOAL-LANGUAGES-AMBITIOUS.md) — dossier
+  **MVP** only (already largely landed).
+- [`GOAL-PROGRAMME-FULL.md`](./GOAL-PROGRAMME-FULL.md) — M0–M6 programme residual.
 
 ## Design dossier
 
