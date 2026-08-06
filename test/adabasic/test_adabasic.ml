@@ -651,6 +651,71 @@ let test_c01_evaluate_be009_observational _ =
        (Eval_reference.string_of_outcome ev_bad))
     (Eval_reference.is_failure ev_bad)
 
+(** ABAS deepen: surface-driven C01 EVALUATE → BE-009 observational.
+    Parses multi-line EVALUATE source (Status enum + amount gate), then
+    [Basic_ir.evaluate_program] for accept unit and reject Failure — not
+    host-fold alone. Covers Ok+positive accept and Pending reject. *)
+let c01_evaluate_surface_src ~amount ~status =
+  String.concat "\n"
+    [
+      "PROGRAM C01-surface";
+      "TYPE Status IS ENUM Ok, Pending, Failed";
+      "DIM n AS INT = " ^ string_of_int amount;
+      "DIM s AS Status = " ^ status;
+      "EVALUATE s";
+      "WHEN Ok";
+      "IF n > 0 THEN ACCEPT ELSE REJECT amount must be > 0";
+      "WHEN Pending";
+      "REJECT status still pending";
+      "WHEN OTHER";
+      "REJECT bad status";
+      "END EVALUATE";
+      "";
+    ]
+
+let test_surface_c01_evaluate_be009 _ =
+  (match Surface.parse_program (c01_evaluate_surface_src ~amount:10 ~status:"Ok") with
+  | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
+  | Ok p_ok ->
+      assert_accept p_ok "surface-c01-eval-accept-fold";
+      let ev_ok = Basic_ir.evaluate_program p_ok in
+      assert_bool
+        (Printf.sprintf "surface C01 EVALUATE accept unit; got %s"
+           (Eval_reference.string_of_outcome ev_ok))
+        (Eval_reference.is_unit_success ev_ok);
+      let out = Basic_ir.compile_program p_ok in
+      (match out.artifacts with
+      | None -> assert_failure "surface C01 EVALUATE accept expected artifacts"
+      | Some a ->
+          assert_bool "uplc non-empty" (String.length a.uplc_text > 0);
+          assert_bool "source_map_v3"
+            (match a.source_map_v3 with
+            | Some sm -> String.length sm > 0
+            | None -> false));
+      assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics)));
+  (match
+     Surface.parse_program (c01_evaluate_surface_src ~amount:10 ~status:"Pending")
+   with
+  | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
+  | Ok p_bad ->
+      assert_reject p_bad "surface-c01-eval-reject-fold";
+      let ev_bad = Basic_ir.evaluate_program p_bad in
+      assert_bool
+        (Printf.sprintf "surface C01 EVALUATE reject Failure; got %s"
+           (Eval_reference.string_of_outcome ev_bad))
+        (Eval_reference.is_failure ev_bad));
+  (* WHEN OTHER arm also observationally fails (Failed status). *)
+  match Surface.parse_program (c01_evaluate_surface_src ~amount:10 ~status:"Failed")
+  with
+  | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
+  | Ok p_other ->
+      assert_reject p_other "surface-c01-eval-other-fold";
+      let ev_other = Basic_ir.evaluate_program p_other in
+      assert_bool
+        (Printf.sprintf "surface C01 EVALUATE OTHER Failure; got %s"
+           (Eval_reference.string_of_outcome ev_other))
+        (Eval_reference.is_failure ev_other)
+
 let suite =
   "adabasic"
   >::: [
@@ -693,6 +758,8 @@ let suite =
          >:: test_c01_sc_fixture_accept_reject;
          "ABAS-2: C01 EVALUATE BE-009 observational"
          >:: test_c01_evaluate_be009_observational;
+         "ABAS: surface C01 EVALUATE BE-009 accept+reject"
+         >:: test_surface_c01_evaluate_be009;
        ]
 
 let () = run_test_tt_main suite
