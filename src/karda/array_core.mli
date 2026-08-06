@@ -56,6 +56,17 @@ val sum_asset : Value.asset_class -> t -> Z.t
 
 val row_lovelace_int : row -> int
 
+(** {1 Keyed lookup (KARD-1)}
+
+    First-match / all-match by key. Missing keys are explicit [None] / [].
+    Default extractor is [fun r -> r.key]. *)
+
+val lookup : ?key_of:(row -> string) -> key:string -> t -> row option
+
+val lookup_all : ?key_of:(row -> string) -> key:string -> t -> t
+
+val lookup_lovelace : ?key_of:(row -> string) -> key:string -> t -> int option
+
 (** {1 Host proofs} *)
 
 val lovelace_conserved : inputs:t -> outputs:t -> bool

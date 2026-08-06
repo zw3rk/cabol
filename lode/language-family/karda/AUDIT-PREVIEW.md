@@ -1,181 +1,145 @@
-# KARD-6 — Audit preview (SEED only, not full tooling)
+# KARD-6 — Audit preview (W4 freeze)
 
-**Date:** 2026-08-06
-**Status:** **seed** — axis/key diagnostic helper + plan/intent sketch. **Not**
-full KARD-6 tooling, not a LSP, not a plan viewer.
-**Not:** goal complete; not a programme FOUR-COMPLETE claim.
+**Date:** 2026-08-06  
+**Status:** **AUDIT complete (W4 freeze)** for residual-bar KARD-0…6  
+**Re-run:** `make test-karda` (53 OUnit cases at freeze tip)  
+**Not:** full four-language goal complete; not full on-chain ArrayCore table
+kernels; not a product LSP / plan viewer.
 
-## Intent
+```
+FREEZE: karda residual-bar KARD-0..6  date=2026-08-06  tests=53
+        make test-karda OK · BE-009 Eval_reference residual paths shipped
+        full table UPLC kernels / on-chain join fusion / ledger costs = RESIDUAL
+```
 
-KARD-6 targets an audit/review surface for Karda ArrayCore tables: a way to
-**see** what a residual proof is doing over a keyed axis before (or after) it
-compiles — which pools are summed, which keys are missing/duplicated, whether
-the axis is empty, and (eventually) what the emitted residual UPLC costs.
+---
 
-The realistic end state (out of scope here) is a plan viewer + an external
-review pack. This document seeds the intent and ships one small, tested
-building block; everything marked *(stub)* below is a placeholder, not built.
+## WP status (residual bar — claim DONE only with evidence)
 
-## Axis/key diagnostic intent
+| WP | Status | Evidence (tests + notes) |
+|----|--------|--------------------------|
+| **KARD-0** | **done** | Host ArrayCore/Table map/filter/reduce/group + pretty; `test_array_*`, `test_array_pretty_table`, `test_table_pretty_seed` |
+| **KARD-1** | **done** | Value + keyed lookup + mint/payout residual eval; `test_keyed_lookup`, `test_conservation_lovelace_*` (Eval_reference mint), `test_payout_residual_*`, multi-asset `test_contains_*` / `test_obligation_*` |
+| **KARD-2** | **done** | Residual multi-step `PAdd` bulk sum + cost note; `test_bulk_sum_residual_*`, `test_residual_cost_size_grows`; library spikes interim (not sole path) |
+| **KARD-3** | **done** | Group-then-residual pool sum + Eval_reference; `test_group_sum_residual_*`, payout composition `test_payout_residual_*`; cost = shared bulk builder |
+| **KARD-4** | **done** | Bounded host join + residual sum + Eval_reference; `test_join_sum_residual_*`; fusion note below; cost near bulk N |
+| **KARD-5** | **done** | Dense matrix row-sum/cells residual N/M≤4 + Eval_reference + cost; `test_matrix_*`, `test_residual_cost_size_grows` |
+| **KARD-6** | **done** | This AUDIT freeze + axis diagnostics; `test_diagnostic_axis_key_*`, `test_axis_findings_structured` |
 
-A table grouped by a key extractor forms an **axis** (the set of group keys).
-For an audit preview, the cheap, useful signals are:
+**Honesty:** “done” here is the **residual Eval_reference bar** of
+`WO-FULL-KARDA-W4` (bounded residual `PAdd` chains under BE-009), **not** the
+full dossier ceiling of unlimited on-chain ArrayCore UPLC kernels / source-map
+fusion / ledger-era cost units. Those remain **residuals** (kernel gap) —
+library exit is **interim only** and is **not** a silent re-narrow.
 
-- **empty axis** — no rows at all (the proof reduces to a 0-vs-threshold
-  compare; almost certainly a wiring mistake).
-- **duplicate key** — a group with more than one row. This is *expected* for
-  pool-summing proofs (e.g. KARD-3 group residual sums multiple rows under one
-  key), but worth surfacing so a reviewer understands the axis is *not*
-  one-row-per-key.
-- **missing key** — a key the caller declared as `want` (e.g. an expected pool)
-  that is absent from the table — a likely fixture/integration error.
+---
 
-### Shipped helper (seed)
+## Residual test inventory (BE-009 `Eval_reference`)
 
-`Array_core` (under ACL) exposes a pure-string diagnostic over a `group_by`
-axis — no compiler `Diagnostic` list yet, no LSP:
+Every name below is a registered OUnit case in `test/karda/test_karda.ml`.
 
-- `type axis_severity = Axis_info | Axis_warn`
-- `type axis_finding = { severity; message }`
-- `axis_findings ?want ~key_of tbl` — structured findings: empty-axis (INFO),
-  one duplicate-key (WARN) per multi-row group, one missing-key (WARN) per
-  absent `want` key.
-- `diagnostic_axis_key ?want ~key_of tbl` — single-line `"SEVERITY: msg; …"`
-  summary, or `"axis ok"` when there are no findings.
+### KARD-2 — bulk residual (`PAdd` + `PLte` under `TIf`)
 
-Tests (`make test-karda`): clean axis → `"axis ok"`; duplicate group "A" →
-WARN naming the key; absent wanted key "Z" → WARN missing; empty table → INFO
-empty axis; `axis_findings` returns structured non-empty messages.
+| Test | Outcome |
+|------|---------|
+| `test_bulk_sum_residual_accept` | unit (2+1 ADA ≥ 3 ADA) |
+| `test_bulk_sum_residual_reject` | Failure (same vs 4 ADA) |
+| `test_bulk_sum_residual_multi_step` | unit (`[1;2;3;4]` ≥ 10) |
+| `test_residual_cost_size_grows` | uplc_text grows N=1..4; group/join/matrix near bulk N=2 |
 
-This is deliberately a **string helper**, not a residual-CPS reimplementation.
-A future plan viewer would render these findings alongside the compiled
-residual (see KARD-3 group sum) rather than as a separate IR.
+### KARD-2 — library embedding spikes (interim; host-fold + scalar residual)
 
-## Plan viewer (stub)
+| Test | Outcome |
+|------|---------|
+| `test_library_embedding_accept` / `_reject` | unit / Failure |
+| `test_library_group_pool_accept` / `_reject` | unit / Failure |
+| `test_library_conservation_accept` / `_reject` | unit / Failure |
+| `test_library_reduce_obligation_accept` / `_reject` | unit / Failure |
 
-*(Not implemented.)* Intended: render a Karda ArrayCore table as a grouped
-view (axis keys → pools → row amounts), overlay the selected pool/threshold
-for a group residual proof, and annotate with `axis_findings`. The shipped
-`string_of_table` / `diagnostic_axis_key` are the textual floor this would
-build on; a real viewer needs a structured (HTML/terminal) renderer and is
-deferred.
+### KARD-3 — group residual
 
-## External review pack placeholders
+| Test | Outcome |
+|------|---------|
+| `test_group_sum_residual_accept` | unit (pool A 2+1 ADA ≥ 3) |
+| `test_group_sum_residual_reject` | Failure (pool A short) |
+| `test_group_sum_residual_missing_key` | Failure (empty pool) |
 
-*(Not implemented.)* KARD-6 would eventually emit a review pack for external
-audit. Placeholder sections, not built:
+### KARD-1 / KARD-3 — mint + treasury payout residual
 
-- **K (kernel correctness)** — residual proof lowers the intended host
-  decision faithfully; under BE-009 `Eval_reference` the accept/reject
-  outcomes match the host predicate. *(Seed evidence exists: KARD-2/3
-  `Eval_reference` accept/reject tests.)*
-- **q (quantitative / cost)** — residual UPLC size / execution-unit growth vs
-  input size N. *(Seed measurement below; not ledger-era cost units.)*
-- **APL (audit policy / language)** — surface grammar + axis semantics review.
-  *(Not started; KARD-0 surface is pretty-only.)*
-- **Cardano** — on-chain feasibility: is the bounded residual within script
-  limits for realistic N? *(Open; full ArrayCore UPLC kernels not landed.)*
+| Test | Outcome |
+|------|---------|
+| `test_conservation_lovelace_ok` | unit (conserved) |
+| `test_conservation_lovelace_minted` | Failure (mint example) |
+| `test_obligation_covering` / `test_obligation_short` | unit / Failure |
+| `test_payout_residual_accept` | unit (lookup due + group paid ≥ due) |
+| `test_payout_residual_reject` | Failure (paid short) |
 
-## Fusion note (KARD-4 seed)
+### KARD-4 — join residual
 
-KARD-4's goal is a **join** of two tables on a key, then a residual decision
-over the joined rows. This WO ships the **host-join → joined residual** path
-only; full on-chain join fusion + source maps remain open. The two fusion
-shapes worth distinguishing for an audit preview:
+| Test | Outcome |
+|------|---------|
+| `test_join_sum_residual_accept` | unit (joined amounts 4+2 ≥ 6) |
+| `test_join_sum_residual_reject` | Failure (sum 6 vs thr 7) |
+| `test_join_sum_residual_short` | Failure (empty join) |
 
-- **Joined residual (this WO):** `Array_core.join_on` runs a **host** inner
-  equi-join of two tables on key extractors → a bounded list of joined rows
-  (cardinality ≤ `max_join_cardinality` = 8). Each match contributes one int
-  amount (`left lovelace + right lovelace` via `join_amounts`) to a **single**
-  residual `bulk_sum_residual_program` `PAdd` chain + `PLte threshold sum`
-  under `TIf`. One script, one residual, summing the joined contributions.
-  This is what `compile_join_sum_residual` emits.
-- **Separate residuals (not shipped):** run a residual on the left pool and a
-  *separate* residual on the right pool, each with its own threshold, then
-  combine the two decisions. This is **not fused** — it is two scripts / two
-  independent decisions over the unfused sides.
+### KARD-5 — matrix residual
 
-**Honesty:** the host `join_on` is **not** on-chain join fusion. There is no
-source-map fusion, no audit-normal IR, and no true map/filter/reduce fusion
-pass yet. Joining happens off-chain in the host; only the bounded per-match
-amount list lowers to residual UPLC. Full KARD-4 fusion — on-chain join UPLC,
-unbounded join cardinality, and source maps linking joined residuals to their
-origin rows — is still **open**. This note records the joined-vs-separate
-distinction so a future fusion IR has a target to lower to.
+| Test | Outcome |
+|------|---------|
+| `test_matrix_row_sum_residual_accept` | unit (row-sums [3;7] ≥ 10) |
+| `test_matrix_row_sum_residual_reject` | Failure (vs thr 11) |
+| `test_matrix_row_cells_residual` | unit (row-1 cells [2;2;2] ≥ 6) |
+| `test_matrix_bound_enforced` | Invalid_argument N/M > 4 |
 
-For residual cost, the join path with 2 matches (`amounts = [4;2]`, sum 6)
-compiles to **329 `uplc_text` chars** (196 CPS body chars) — consistent with
-the N=2 row of the bulk-sum cost table, as expected, since the join residual
-*reuses* `bulk_sum_residual_program` (no second CPS builder). See the
-KARD-5 matrix cost note below for the per-N residual-size shape.
+### KARD-0 / KARD-1 host + pretty + lookup (no residual required for host)
 
-## KARD-5 seed — dense matrix row-sum residual (N/M ≤ 4)
+| Test | Proves |
+|------|--------|
+| `test_array_map_preserves_count` / `test_array_filter_drops` / `test_array_reduce_sums` / `test_array_group_by_order` | bulk host ops |
+| `test_array_sum_lovelace` / `test_array_sum_values_assets` | Value aggregation |
+| `test_keyed_lookup` | first/all/missing keyed lookup |
+| `test_array_pretty_table` / `test_table_pretty_seed` | surface pretty |
+| `test_table_lovelace_leq_*` / `test_contains_*` / `test_filter_*` | Table/Value host |
 
-KARD-5 targets higher-rank ArrayCore: matrix/table-shaped data. This WO ships
-a **seed only** — fixed small dense matrices (N rows, M cols, both ≤ 4) of
-ints, host-prepped into a bounded amount list, then fed to the **same**
-`bulk_sum_residual_program` residual builder. Two host-prep entry points:
+### KARD-6 — axis diagnostics
 
-- `matrix_row_sums m` — per-row sums, an `int list` of length N (one amount
-  per row). Validates the matrix first (rectangular, non-empty, N/M ≤ 4).
-- `matrix_row_cells ~row m` — one selected row's cells, an `int list` of
-  length M (0-indexed `row`).
-- `compile_matrix_row_sum_residual` — residual `PAdd` + `PLte` chain over the
-  prepared amounts (reuses `bulk_sum_residual_program`; no second builder).
+| Test | Proves |
+|------|--------|
+| `test_diagnostic_axis_key_ok` | clean axis → `"axis ok"` |
+| `test_diagnostic_axis_key_duplicate` | WARN duplicate key |
+| `test_diagnostic_axis_key_missing` | WARN missing want key |
+| `test_diagnostic_axis_key_empty` | INFO empty axis |
+| `test_axis_findings_structured` | structured findings list |
 
-Tests (`make test-karda`): 2×2 row-sums `[3;7]` ≥ 10 → accept (unit under
-BE-009); same row-sums vs 11 → reject (Failure); 3×3 row-1 cells `[2;2;2]`
-≥ 6 → accept; N/M ≤ 4 enforcement (5-row and 5-col matrices raise
-`Invalid_argument`). Residual CPS contains `PAdd` when the amount list has
-length > 1, `PLte` throughout.
+---
 
-**Honesty:** this is a **seed**, not full KARD-5. Fixed dimensions only;
-no unbounded scans; no on-chain matrix kernels; no higher-rank reduction.
-The matrix is host-prepped; only the bounded amount list lowers to residual
-UPLC. Full higher-rank ArrayCore remains open.
+## Axis/key diagnostic (shipped)
 
-### Cost note — matrix row-sum residual size vs N
+`Array_core` pure-string diagnostic over a `group_by` axis:
 
-*(Ad-hoc measurement from compiled artifacts; honest scope below.)*
+- `axis_findings ?want ~key_of tbl` — empty / duplicate / missing
+- `diagnostic_axis_key ?want ~key_of tbl` — single-line summary or `"axis ok"`
 
-Measured the **compiled `uplc_text` character length** and CPS body length of
-a matrix row-sum residual (`matrix_row_sum_residual_program`, which reuses
-`bulk_sum_residual_program`) for N = 1..4 rows, with 2 cells/row so the
-row-sums are `[2;4;6;8]`. Fixed config, threshold 1, no external services.
+Not a compiler `Diagnostic` list, not an LSP.
 
-| N (rows) | row-sums | cps_body_chars | uplc_chars |
-|----------|----------|----------------|------------|
-| 1        | [2]      | 135            | 235        |
-| 2        | [2;4]    | 190            | 329        |
-| 3        | [2;4;6]  | 257            | 427        |
-| 4        | [2;4;6;8]| 316            | 531        |
+---
 
-**Growth shape:** roughly **linear in N** — each extra row adds one
-identity-cont `PAdd` block plus one integer literal (~95–105 `uplc_text`
-chars/step, ~55–67 CPS chars/step). This matches the bulk-sum cost table
-(the matrix residual *is* the bulk-sum residual over a host-prepared list),
-confirming the seed adds **no** per-step matrix overhead beyond the shared
-residual builder. The matrix row-sum happens in the host; the on-chain term
-is the same unrolled `PAdd` chain.
+## Fusion note (KARD-4)
 
-**Honest scope:** these are **text-length** measurements, not ledger-era
-CPU/memory units (which need `pluc`, still deferred). The residual is bounded
-(N ≤ 4 for the matrix seed), so this is a fixed-length unrolled chain, not an
-unbounded on-chain matrix fold. Full ArrayCore matrix kernels (on-chain
-matrix reduce/scan) remain **open** — this does not measure those because
-they do not exist yet.
+- **Joined residual (shipped):** host `join_on` → bounded joined amounts →
+  single residual `bulk_sum_residual_program` `PAdd` chain + `PLte`.
+- **Separate residuals (not shipped):** residual on left pool + residual on
+  right pool independently (two scripts / two decisions).
+- **Honesty:** host join is **not** on-chain join fusion; no source-map fusion,
+  no audit-normal IR. Full on-chain join UPLC remains open.
 
-## Cost note — residual bulk sum size vs N
+---
 
-*(Ad-hoc measurement from compiled artifacts; honest scope below.)*
+## Cost notes (text-length; not ledger-era units)
 
-Measured the **compiled `uplc_text` character length** of a residual bulk-sum
-threshold proof (`bulk_sum_residual_program`, the same builder KARD-3 group
-residual reuses) for N = 1..8 amounts, plus the CPS body character length.
+Shared residual builder = same growth shape for bulk / group / join / matrix.
 
-Method: shipped entry points only; amounts `[(i+1)*1_000_000 for i in 0..N-1]`,
-threshold 1, fixed config. No external services. Numbers are **character
-counts of textual UPLC / CPS**, not ledger-era execution units.
+### Bulk residual size vs N (`bulk_sum_residual_program`)
 
 | N  | cps_chars | uplc_chars | Δ from N=1 |
 |----|-----------|------------|------------|
@@ -188,39 +152,60 @@ counts of textual UPLC / CPS**, not ledger-era execution units.
 | 7  | 533       | 969        | +728       |
 | 8  | 598       | 1109       | +868       |
 
-**Growth shape:** roughly **linear in N** to first order. Each additional
-amount contributes one identity-cont `PAdd` block plus one integer literal;
-the per-step increment is ~100–115 `uplc_text` chars for most steps (the
-larger jumps at N=7/8 are dominated by longer integer-literal encodings for
-bigger lovelace values, not non-linear term growth). The CPS body grows
-~65–67 chars per step, consistent with a fixed-size `PAdd` continuation block.
+**Growth:** roughly linear in N (unrolled `PAdd` chain). Bound
+`max_bulk_residual_n = 8`. Test-backed: `test_residual_cost_size_grows`.
 
-**Honest scope:**
+### Matrix residual size vs N rows (2 cells/row)
 
-- These are **text-length** measurements, not ledger-era CPU/memory cost
-  units (which need `pluc` execution, still deferred).
-- The residual is **bounded** by `max_bulk_residual_n = 8`; this is a
-  fixed-length unrolled chain, **not** an unbounded on-chain fold. Linear
-  growth here is therefore a property of the unroll, not of a general list
-  builtin.
-- **Full ArrayCore UPLC kernels** (on-chain map/filter/group/reduce over
-  rows) remain **open** — this cost note does not measure those because they
-  do not exist yet. See `KARD-2-LIBRARY-EXIT.md`.
+| N (rows) | row-sums | cps_body_chars | uplc_chars |
+|----------|----------|----------------|------------|
+| 1        | [2]      | 135            | 235        |
+| 2        | [2;4]    | 190            | 329        |
+| 3        | [2;4;6]  | 257            | 427        |
+| 4        | [2;4;6;8]| 316            | 531        |
 
-## Honest status
+### Group / join
 
-- **Seed shipped:** `axis_findings` / `diagnostic_axis_key` (tested string
-  helper) + this intent document + residual-size cost probes.
-- **KARD-4 progress (seed):** bounded **host** join + residual sum over joined
-  amounts (`join_on` / `join_amounts` / `compile_join_sum_residual`) with
-  accept/reject tests under BE-009 `Eval_reference`. See the fusion note above:
-  this is host-join feeding a residual, **not** on-chain join fusion.
-- **KARD-5 progress (seed):** fixed dense matrix row-sum / row-cells residual
-  (N/M ≤ 4) via `matrix_row_sums` / `matrix_row_cells` /
-  `compile_matrix_row_sum_residual`, with accept/reject + bound-enforcement
-  tests. Not full higher-rank ArrayCore.
-- **Not shipped:** plan viewer, LSP, structured renderer, external review
-  pack, ledger-era cost units, full ArrayCore UPLC kernels, full on-chain
-  join UPLC / unbounded join cardinality, true map/filter/reduce fusion IR +
-  source maps.
-- KARD-4/5/6 are **not** complete; this is progress + intent, not a claim.
+- Group residual N=2 amounts ≈ bulk N=2 (shared builder).
+- Join residual 2 matches (`[4;2]`) ≈ bulk N=2 (~329 uplc chars; name band).
+
+**Honest scope:** character counts of textual UPLC/CPS, not `pluc` CPU/memory.
+Full ArrayCore UPLC table kernels (on-chain map/filter/group/reduce over rows)
+are **open** — this does not measure them because they do not exist yet. See
+`KARD-2-LIBRARY-EXIT.md`.
+
+---
+
+## Plan viewer / external review pack
+
+| Item | State |
+|------|-------|
+| Plan viewer (HTML/terminal grouped view) | **stub** — not built |
+| External review pack (K / q / APL / Cardano) | **placeholders** |
+| Axis diagnostic string helper | **shipped** (seed tooling for KARD-6) |
+
+---
+
+## Residuals (kernel / product — not claimed done under full dossier ceiling)
+
+1. **Full ArrayCore UPLC kernels** — on-chain map/filter/group/reduce over
+   row tables (not host-prep + residual int chain). **Kernel gap.**
+2. **On-chain join fusion + source maps** — KARD-4 fusion IR / audit-normal.
+3. **Unbounded scans / higher-rank ArrayCore** — beyond N/M ≤ 4 matrix seed.
+4. **Ledger-era cost units** — need `pluc`; text-length only today.
+5. **Product surface grammar / LSP / plan viewer** — pretty + diagnostics only.
+6. **Cross-FE ArrayCore extract** — still package-local under ACL.
+
+**Library exit** remains **interim**: valid for host embedding spikes; **not**
+a re-narrow of the full-completion goal. Residual bulk `PAdd` path is the
+KARD-2…5 bar claimed here.
+
+---
+
+## Honest status (W4)
+
+- **Claimed done (residual bar):** KARD-0…6 with residual Eval_reference
+  evidence + this freeze inventory + cost notes.
+- **Not claimed:** four-language goal complete; full table UPLC; ledger costs;
+  product tooling beyond axis diagnostic seed.
+- Coordinator updates `FOUR-COMPLETE-STATUS.md` out of FE ACL.

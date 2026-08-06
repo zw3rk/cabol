@@ -266,7 +266,8 @@ let assert_artifacts ~label (out : Cabol_backend.Compile.compile_outcome) =
   | Some arts ->
       assert_bool (label ^ ": uplc non-empty") (String.length arts.uplc_text > 0)
 
-(** C05 lovelace conservation: 3 ADA in == 3 ADA out → accept. *)
+(** C05 lovelace conservation: 3 ADA in == 3 ADA out → accept.
+    Residual evaluated to unit under BE-009 [Eval_reference]. *)
 let test_conservation_lovelace_ok _ =
   let inputs = AC.fixture_inputs () in
   let outputs = AC.fixture_outputs_conserved () in
@@ -278,9 +279,19 @@ let test_conservation_lovelace_ok _ =
   in
   assert_artifacts ~label:"c05 love ok" out;
   assert_bool "c05 love ok: no Error"
-    (not (Diagnostic.has_error out.diagnostics))
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "c05 love ok unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
 
-(** C05 lovelace conservation: 3 in vs 4 out → reject (but still compiles). *)
+(** C05 lovelace conservation: 3 in vs 4 out → mint residual reject.
+    Residual evaluated to Failure under BE-009 [Eval_reference]
+    (KARD-1 mint example). *)
 let test_conservation_lovelace_minted _ =
   let inputs = AC.fixture_inputs () in
   let outputs = AC.fixture_outputs_minted () in
@@ -292,7 +303,15 @@ let test_conservation_lovelace_minted _ =
   in
   assert_artifacts ~label:"c05 love mint" out;
   assert_bool "c05 love mint: no compiler Error"
-    (not (Diagnostic.has_error out.diagnostics))
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "c05 love mint Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
 
 (** C05 full multi-asset conservation: value in == value out → accept. *)
 let test_conservation_full_ok _ =
@@ -341,7 +360,7 @@ let test_conservation_full_token_miss _ =
   assert_bool "c05 full miss: no compiler Error"
     (not (Diagnostic.has_error out.diagnostics))
 
-(** C02 obligation: covering bag ≥ required → accept. *)
+(** C02 obligation: covering bag ≥ required → accept (Eval_reference unit). *)
 let test_obligation_covering _ =
   let bag = AC.fixture_covering_bag () in
   let required = AC.fixture_obligation () in
@@ -353,9 +372,17 @@ let test_obligation_covering _ =
   in
   assert_artifacts ~label:"c02 cover" out;
   assert_bool "c02 cover: no Error"
-    (not (Diagnostic.has_error out.diagnostics))
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "c02 cover unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
 
-(** C02 obligation: short bag < required → reject (but still compiles). *)
+(** C02 obligation: short bag < required → reject (Eval_reference Failure). *)
 let test_obligation_short _ =
   let bag = AC.fixture_short_bag () in
   let required = AC.fixture_obligation () in
@@ -367,7 +394,15 @@ let test_obligation_short _ =
   in
   assert_artifacts ~label:"c02 short" out;
   assert_bool "c02 short: no compiler Error"
-    (not (Diagnostic.has_error out.diagnostics))
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "c02 short Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
 
 (** {1 M4 — library embedding spike (KARD-2)} *)
 
@@ -1216,6 +1251,173 @@ let test_table_pretty_seed _ =
   assert_bool "table pretty non-empty" (String.length s > 0);
   assert_equal ~printer:(fun x -> x) "(empty)" (Table.string_of_table Table.empty)
 
+(** {1 KARD-1 — keyed lookup + mint/payout residual examples} *)
+
+(** Keyed lookup: first-match / all-match / missing key is explicit [None]/[]. *)
+let test_keyed_lookup _ =
+  let tbl =
+    AC.empty
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"alice" ~lovelace:1_000_000)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"bob" ~lovelace:2_000_000)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"alice" ~lovelace:500_000)
+  in
+  (match AC.lookup ~key:"alice" tbl with
+  | Some r -> assert_equal ~printer:string_of_int 1_000_000 (AC.row_lovelace_int r)
+  | None -> assert_failure "lookup alice: expected first row");
+  assert_equal ~printer:string_of_int 2 (List.length (AC.lookup_all ~key:"alice" tbl));
+  assert_equal ~printer:string_of_int 1_000_000
+    (Option.value (AC.lookup_lovelace ~key:"alice" tbl) ~default:(-1));
+  assert_bool "missing key → None" (AC.lookup ~key:"carol" tbl = None);
+  assert_equal ~printer:string_of_int 0 (List.length (AC.lookup_all ~key:"carol" tbl));
+  assert_bool "missing lovelace → None" (AC.lookup_lovelace ~key:"carol" tbl = None)
+
+(** Treasury payout residual (KARD-1 / KARD-3 composition): host keyed lookup
+    of the due amount for recipient "alice", host [group_pool_amounts] of
+    payments under the same key, residual multi-step [PAdd]+[PLte] ≥ due.
+    Observed under BE-009 [Eval_reference] → unit. *)
+let test_payout_residual_accept _ =
+  let due_tbl =
+    AC.empty
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"alice" ~lovelace:3_000_000)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"bob" ~lovelace:1_000_000)
+  in
+  let paid_tbl =
+    AC.empty
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"alice" ~lovelace:2_000_000)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"bob" ~lovelace:1_000_000)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"alice" ~lovelace:1_000_000)
+  in
+  let due =
+    match AC.lookup_lovelace ~key:"alice" due_tbl with
+    | Some n -> n
+    | None -> assert_failure "due alice missing"
+  in
+  assert_equal ~printer:string_of_int 3_000_000 due;
+  let amounts = AC.group_pool_amounts ~key:"alice" paid_tbl in
+  assert_equal ~printer:string_of_int 2 (List.length amounts);
+  assert_bool "paid alice covers due" (List.fold_left ( + ) 0 amounts >= due);
+  let prog =
+    AC.group_sum_residual_program ~name:"Karda-payout-alice" ~key:"alice"
+      ~amounts ~threshold:due ~reject_message:"alice payout short"
+  in
+  assert_bool "payout residual has PAdd" (cps_has_primop Cps_ast.PAdd prog.body);
+  assert_bool "payout residual has PLte" (cps_has_primop Cps_ast.PLte prog.body);
+  let out =
+    AC.compile_group_sum_residual ~name:"Karda-payout-alice" ~key:"alice"
+      ~amounts ~threshold:due ~reject_message:"alice payout short" ()
+  in
+  assert_artifacts ~label:"payout residual ok" out;
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "payout residual ok unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
+
+(** Treasury payout residual reject: alice paid 1.5 ADA vs due 3 ADA → Failure. *)
+let test_payout_residual_reject _ =
+  let due_tbl =
+    AC.empty |> fun t -> AC.add t (AC.row_of_lovelace ~key:"alice" ~lovelace:3_000_000)
+  in
+  let paid_tbl =
+    AC.empty
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"alice" ~lovelace:1_000_000)
+    |> fun t -> AC.add t (AC.row_of_lovelace ~key:"alice" ~lovelace:500_000)
+  in
+  let due =
+    match AC.lookup_lovelace ~key:"alice" due_tbl with
+    | Some n -> n
+    | None -> assert_failure "due alice missing"
+  in
+  let amounts = AC.group_pool_amounts ~key:"alice" paid_tbl in
+  assert_bool "paid alice short of due" (List.fold_left ( + ) 0 amounts < due);
+  let out =
+    AC.compile_group_sum_residual ~name:"Karda-payout-alice-short" ~key:"alice"
+      ~amounts ~threshold:due ~reject_message:"alice payout short" ()
+  in
+  assert_artifacts ~label:"payout residual miss" out;
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "payout residual miss Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** {1 Residual cost size probe (KARD-2..5 cost note — test-backed)}
+
+    Compiled [uplc_text] length of bulk-sum residual for N = 1..4 is
+    non-decreasing and strictly grows for each extra amount. Honest:
+    text-length, not ledger-era units. Shared builder → group/join/matrix
+    residuals inherit the same growth shape. *)
+let test_residual_cost_size_grows _ =
+  let uplc_len amounts =
+    let out =
+      AC.compile_bulk_sum_residual ~name:"Karda-cost-probe" ~amounts
+        ~threshold:1 ~reject_message:"cost probe" ()
+    in
+    match out.artifacts with
+    | None -> assert_failure "cost probe: expected artifacts"
+    | Some arts -> String.length arts.uplc_text
+  in
+  let n1 = uplc_len [ 1 ] in
+  let n2 = uplc_len [ 1; 2 ] in
+  let n3 = uplc_len [ 1; 2; 3 ] in
+  let n4 = uplc_len [ 1; 2; 3; 4 ] in
+  assert_bool (Printf.sprintf "N=1 uplc_len>0 got %d" n1) (n1 > 0);
+  assert_bool
+    (Printf.sprintf "N=2 (%d) > N=1 (%d)" n2 n1)
+    (n2 > n1);
+  assert_bool
+    (Printf.sprintf "N=3 (%d) > N=2 (%d)" n3 n2)
+    (n3 > n2);
+  assert_bool
+    (Printf.sprintf "N=4 (%d) > N=3 (%d)" n4 n3)
+    (n4 > n3);
+  (* Shared residual builder: group/join/matrix N=2 sizes sit near bulk N=2.
+     Names can add a few chars to [uplc_text]; allow a small band. *)
+  let near_n2 ~label len =
+    let delta = abs (len - n2) in
+    assert_bool
+      (Printf.sprintf
+         "%s residual size %d near bulk N=2 (%d), |Δ|=%d ≤ 40" label len n2
+         delta)
+      (delta <= 40)
+  in
+  let join_out =
+    AC.compile_join_sum_residual ~name:"Karda-cost-join" ~amounts:[ 4; 2 ]
+      ~threshold:1 ~reject_message:"cost join" ()
+  in
+  let join_len =
+    match join_out.artifacts with
+    | None -> assert_failure "cost join: expected artifacts"
+    | Some arts -> String.length arts.uplc_text
+  in
+  near_n2 ~label:"join" join_len;
+  let group_out =
+    AC.compile_group_sum_residual ~name:"Karda-cost-group" ~key:"A"
+      ~amounts:[ 1; 2 ] ~threshold:1 ~reject_message:"cost group" ()
+  in
+  let group_len =
+    match group_out.artifacts with
+    | None -> assert_failure "cost group: expected artifacts"
+    | Some arts -> String.length arts.uplc_text
+  in
+  near_n2 ~label:"group" group_len;
+  let matrix_out =
+    AC.compile_matrix_row_sum_residual ~name:"Karda-cost-matrix"
+      ~amounts:[ 3; 7 ] ~threshold:1 ~reject_message:"cost matrix" ()
+  in
+  let matrix_len =
+    match matrix_out.artifacts with
+    | None -> assert_failure "cost matrix: expected artifacts"
+    | Some arts -> String.length arts.uplc_text
+  in
+  near_n2 ~label:"matrix" matrix_len
+
 (** {1 KARD-6 — axis/key diagnostic helper (seed)} *)
 
 (** Pure-OCaml substring test (no external dep): true if [sub] occurs in [s]. *)
@@ -1355,6 +1557,13 @@ let suite =
          "matrix N/M bound enforced" >:: test_matrix_bound_enforced;
          "array_core pretty table/decision seed" >:: test_array_pretty_table;
          "table pretty surface seed" >:: test_table_pretty_seed;
+         "keyed lookup first/all/missing" >:: test_keyed_lookup;
+         "payout residual accept (lookup+group)"
+           >:: test_payout_residual_accept;
+         "payout residual reject (lookup+group)"
+           >:: test_payout_residual_reject;
+         "residual cost size grows + shared builder"
+           >:: test_residual_cost_size_grows;
          "axis key diagnostic clean ok" >:: test_diagnostic_axis_key_ok;
          "axis key diagnostic duplicate" >:: test_diagnostic_axis_key_duplicate;
          "axis key diagnostic missing" >:: test_diagnostic_axis_key_missing;

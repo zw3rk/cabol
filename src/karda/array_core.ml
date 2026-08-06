@@ -123,6 +123,30 @@ let sum_asset (ac : Value.asset_class) (tbl : t) : Z.t =
 let row_lovelace_int (r : row) : int =
   Z.to_int (Types.Lovelace.to_z (Value.lovelace r.value))
 
+(** {1 Keyed lookup (KARD-1)}
+
+    Tables are keyed rows; lookup is first-match / all-match by [row.key]
+    (or a custom extractor). Missing keys are explicit [None] / empty list —
+    no ambient null. *)
+
+(** First row whose [key_of] equals [key], or [None]. Default key is
+    [row.key]. *)
+let lookup ?(key_of : row -> string = fun r -> r.key) ~(key : string) (tbl : t) :
+    row option =
+  List.find_opt (fun r -> String.equal (key_of r) key) tbl
+
+(** All rows whose [key_of] equals [key], preserving table order. *)
+let lookup_all ?(key_of : row -> string = fun r -> r.key) ~(key : string)
+    (tbl : t) : t =
+  List.filter (fun r -> String.equal (key_of r) key) tbl
+
+(** Lovelace of the first matching row, or [None] if the key is absent. *)
+let lookup_lovelace ?(key_of : row -> string = fun r -> r.key) ~(key : string)
+    (tbl : t) : int option =
+  match lookup ~key_of ~key tbl with
+  | Some r -> Some (row_lovelace_int r)
+  | None -> None
+
 (** {1 Host proofs: conservation (C05-shaped) / obligation (C02-shaped)} *)
 
 (** C05 lovelace conservation: total lovelace in == total lovelace out. *)
