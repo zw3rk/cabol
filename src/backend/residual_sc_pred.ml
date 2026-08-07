@@ -155,33 +155,67 @@ let eval_vault_deadline_eq ~(deadline : int) (datum : Cabol_uplc.Uplc_ast.data)
   let out = compile_program (residual_vault_deadline_eq ~deadline ()) in
   (out, eval_with_sc out datum)
 
-(** W6-001 residual: accept if head signatory equals [pkh] (teaching first-signer). *)
-let residual_signer_head_eq ~(pkh : string)
-    ?(reject = "W6-001: signer head mismatch") () : Cps_ast.program =
-  let name = "CABOL-residual-w6-signer-head" in
+(** W6-001 residual: accept iff [pkh] is a member of TxInfo.signatories.
+
+    Z-combinator walk over the signatories list (not head-only):
+    [null → reject; head equals pkh → accept; else self (tail)]. *)
+let residual_signer_member ~(pkh : string)
+    ?(reject = "W6-001: pkh not in signatories") () : Cps_ast.program =
+  let name = "CABOL-residual-w6-signer-member" in
   let sp = span_for name in
   let pkh_bs = Bytes.of_string pkh in
+  let walk_body : Cps_ast.term =
+    Cps_builder.letcont sp "k_null" [ "is_nil" ]
+      (Cps_builder.if_ sp (Cps_builder.var sp "is_nil")
+         (Cps_builder.error sp reject)
+         (Cps_builder.letcont sp "k_hd" [ "hd" ]
+            (Cps_builder.letcont sp "k_bs" [ "bs" ]
+               (Cps_builder.letcont sp "k_eq" [ "ok" ]
+                  (Cps_builder.if_ sp (Cps_builder.var sp "ok")
+                     (Cps_builder.halt sp (Cps_builder.unit sp))
+                     (Cps_builder.letcont sp "k_tl" [ "tl" ]
+                        (Cps_ast.TApp
+                           (Cps_ast.TVar "self", [ Cps_builder.var sp "tl" ]))
+                        (Cps_builder.prim sp Cps_ast.PTailList
+                           [ Cps_builder.var sp "xs" ] "k_tl")))
+                  (Cps_builder.prim sp Cps_ast.PEqualsByteString
+                     [
+                       Cps_builder.value sp (Cps_ast.VByteString pkh_bs);
+                       Cps_builder.var sp "bs";
+                     ]
+                     "k_eq"))
+               (Cps_builder.prim sp Cps_ast.PUnBData
+                  [ Cps_builder.var sp "hd" ] "k_bs"))
+            (Cps_builder.prim sp Cps_ast.PHeadList
+               [ Cps_builder.var sp "xs" ] "k_hd")))
+      (Cps_builder.prim sp Cps_ast.PNullList
+         [ Cps_builder.var sp "xs" ] "k_null")
+  in
+  let fix_term : Cps_ast.term =
+    Cps_ast.TApp
+      ( Cps_ast.TValue (Cps_ast.VBuiltin "fix"),
+        [
+          Cps_ast.TApp
+            ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
+              [
+                Cps_ast.TVar "self";
+                Cps_ast.TApp
+                  ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
+                    [ Cps_ast.TVar "xs"; walk_body ] );
+              ] );
+        ] )
+  in
   let body =
     with_ti_fields sp
       (Cps_builder.letcont sp "k_at8" [ "at8" ]
          (Cps_builder.letcont sp "k_sig_d" [ "sig_data" ]
             (Cps_builder.letcont sp "k_sig_l" [ "sig_list" ]
-               (Cps_builder.letcont sp "k_head" [ "head_d" ]
-                  (Cps_builder.letcont sp "k_head_b" [ "head_bs" ]
-                     (Cps_builder.letcont sp "k_ok" [ "ok" ]
-                        (Cps_builder.if_ sp (Cps_builder.var sp "ok")
-                           (Cps_builder.halt sp (Cps_builder.unit sp))
-                           (Cps_builder.error sp reject))
-                        (Cps_builder.prim sp Cps_ast.PEqualsByteString
-                           [
-                             Cps_builder.value sp (Cps_ast.VByteString pkh_bs);
-                             Cps_builder.var sp "head_bs";
-                           ]
-                           "k_ok"))
-                     (Cps_builder.prim sp Cps_ast.PUnBData
-                        [ Cps_builder.var sp "head_d" ] "k_head_b"))
-                  (Cps_builder.prim sp Cps_ast.PHeadList
-                     [ Cps_builder.var sp "sig_list" ] "k_head"))
+               (Cps_ast.TLet
+                  ( "loop",
+                    fix_term,
+                    Cps_ast.TApp
+                      ( Cps_ast.TVar "loop",
+                        [ Cps_builder.var sp "sig_list" ] ) ))
                (Cps_builder.prim sp Cps_ast.PUnListData
                   [ Cps_builder.var sp "sig_data" ] "k_sig_l"))
             (Cps_builder.prim sp Cps_ast.PHeadList
@@ -190,108 +224,144 @@ let residual_signer_head_eq ~(pkh : string)
   in
   Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
 
-let eval_signer_head_eq ~(pkh : string) (sc : Cabol_uplc.Uplc_ast.data) :
+let eval_signer_member ~(pkh : string) (sc : Cabol_uplc.Uplc_ast.data) :
     Compile.compile_outcome * Eval_reference.t =
-  let out = compile_program (residual_signer_head_eq ~pkh ()) in
+  let out = compile_program (residual_signer_member ~pkh ()) in
   (out, eval_with_sc out sc)
 
-(** W6-003 residual: first output address match → lovelace >= need. *)
-let residual_first_out_paid_ge ~(addr : string) ~(need : int)
-    ?(reject = "W6-003: first-out paid below need") () : Cps_ast.program =
-  let name = "CABOL-residual-w6-paid-first" in
+(** Alias: full membership (not head-only). *)
+let eval_signer_head_eq = eval_signer_member
+
+(** Project teaching TxOut [Constr [B addr; Constr0 [I lov]; …]] into
+    (addr_bytes_var, lov_var) then continue. *)
+let with_txout_addr_lov sp ~(out_var : string) ~(k_done : string) :
+    Cps_ast.term =
+  Cps_builder.letcont sp "k_ouc" [ "op" ]
+    (Cps_builder.letcont sp "k_of" [ "of" ]
+       (Cps_builder.letcont sp "k_ad" [ "addr_d" ]
+          (Cps_builder.letcont sp "k_ab" [ "addr_b" ]
+             (Cps_builder.letcont sp "k_rest" [ "rest" ]
+                (Cps_builder.letcont sp "k_vd" [ "val_d" ]
+                   (Cps_builder.letcont sp "k_vuc" [ "val_p" ]
+                      (Cps_builder.letcont sp "k_vf" [ "val_f" ]
+                         (Cps_builder.letcont sp "k_ld" [ "lov_d" ]
+                            (Cps_builder.letcont sp "k_lv" [ "lov" ]
+                               (Cps_builder.cont_app sp k_done
+                                  [
+                                    Cps_builder.var sp "addr_b";
+                                    Cps_builder.var sp "lov";
+                                  ])
+                               (Cps_builder.prim sp Cps_ast.PUnIData
+                                  [ Cps_builder.var sp "lov_d" ] "k_lv"))
+                            (Cps_builder.prim sp Cps_ast.PHeadList
+                               [ Cps_builder.var sp "val_f" ] "k_ld"))
+                         (Cps_builder.prim sp Cps_ast.PSndPair
+                            [ Cps_builder.var sp "val_p" ] "k_vf"))
+                      (Cps_builder.prim sp Cps_ast.PUnConstrData
+                         [ Cps_builder.var sp "val_d" ] "k_vuc"))
+                   (Cps_builder.prim sp Cps_ast.PHeadList
+                      [ Cps_builder.var sp "rest" ] "k_vd"))
+                (Cps_builder.prim sp Cps_ast.PTailList
+                   [ Cps_builder.var sp "of" ] "k_rest"))
+             (Cps_builder.prim sp Cps_ast.PUnBData
+                [ Cps_builder.var sp "addr_d" ] "k_ab"))
+          (Cps_builder.prim sp Cps_ast.PHeadList
+             [ Cps_builder.var sp "of" ] "k_ad"))
+       (Cps_builder.prim sp Cps_ast.PSndPair
+          [ Cps_builder.var sp "op" ] "k_of"))
+    (Cps_builder.prim sp Cps_ast.PUnConstrData
+       [ Cps_builder.var sp out_var ] "k_ouc")
+
+(** W6-003 residual: sum lovelace of all outputs whose address equals [addr];
+    accept iff sum ≥ [need]. Z-combinator list fold (not first-out only). *)
+let residual_value_paid_to_ge ~(addr : string) ~(need : int)
+    ?(reject = "W6-003: valuePaidTo below need") () : Cps_ast.program =
+  let name = "CABOL-residual-w6-value-paid-to" in
   let sp = span_for name in
   let addr_bs = Bytes.of_string addr in
+  (* walk_body: self xs acc → if null then (need <= acc ? halt : err)
+     else project head; if addr match then self tail (acc+lov) else self tail acc *)
+  let walk_body : Cps_ast.term =
+    Cps_builder.letcont sp "k_null" [ "is_nil" ]
+      (Cps_builder.if_ sp (Cps_builder.var sp "is_nil")
+         (Cps_builder.letcont sp "k_ge" [ "ok" ]
+            (Cps_builder.if_ sp (Cps_builder.var sp "ok")
+               (Cps_builder.halt sp (Cps_builder.unit sp))
+               (Cps_builder.error sp reject))
+            (Cps_builder.prim sp Cps_ast.PLte
+               [ Cps_builder.int sp need; Cps_builder.var sp "acc" ]
+               "k_ge"))
+         (Cps_builder.letcont sp "k_hd" [ "hd" ]
+            (Cps_builder.letcont sp "k_proj" [ "addr_b"; "lov" ]
+               (Cps_builder.letcont sp "k_eq" [ "ok_addr" ]
+                  (Cps_builder.letcont sp "k_tl" [ "tl" ]
+                     (Cps_builder.if_ sp (Cps_builder.var sp "ok_addr")
+                        (Cps_builder.letcont sp "k_add" [ "acc2" ]
+                           (Cps_ast.TApp
+                              ( Cps_ast.TVar "self",
+                                [
+                                  Cps_builder.var sp "tl";
+                                  Cps_builder.var sp "acc2";
+                                ] ))
+                           (Cps_builder.prim sp Cps_ast.PAdd
+                              [
+                                Cps_builder.var sp "acc";
+                                Cps_builder.var sp "lov";
+                              ]
+                              "k_add"))
+                        (Cps_ast.TApp
+                           ( Cps_ast.TVar "self",
+                             [
+                               Cps_builder.var sp "tl";
+                               Cps_builder.var sp "acc";
+                             ] )))
+                     (Cps_builder.prim sp Cps_ast.PTailList
+                        [ Cps_builder.var sp "xs" ] "k_tl"))
+                  (Cps_builder.prim sp Cps_ast.PEqualsByteString
+                     [
+                       Cps_builder.value sp (Cps_ast.VByteString addr_bs);
+                       Cps_builder.var sp "addr_b";
+                     ]
+                     "k_eq"))
+               (with_txout_addr_lov sp ~out_var:"hd" ~k_done:"k_proj"))
+            (Cps_builder.prim sp Cps_ast.PHeadList
+               [ Cps_builder.var sp "xs" ] "k_hd")))
+      (Cps_builder.prim sp Cps_ast.PNullList
+         [ Cps_builder.var sp "xs" ] "k_null")
+  in
+  let fix_term : Cps_ast.term =
+    Cps_ast.TApp
+      ( Cps_ast.TValue (Cps_ast.VBuiltin "fix"),
+        [
+          Cps_ast.TApp
+            ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
+              [
+                Cps_ast.TVar "self";
+                Cps_ast.TApp
+                  ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
+                    [
+                      Cps_ast.TVar "xs";
+                      Cps_ast.TApp
+                        ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
+                          [ Cps_ast.TVar "acc"; walk_body ] );
+                    ] );
+              ] );
+        ] )
+  in
   let body =
     with_ti_fields sp
       (Cps_builder.letcont sp "k_at2" [ "at2" ]
          (Cps_builder.letcont sp "k_outs_d" [ "outs_d" ]
             (Cps_builder.letcont sp "k_outs" [ "outs" ]
-               (Cps_builder.letcont sp "k_o0" [ "o0" ]
-                  (Cps_builder.letcont sp "k_o0_uc" [ "o0p" ]
-                     (Cps_builder.letcont sp "k_o0_f" [ "o0f" ]
-                        (Cps_builder.letcont sp "k_addr_d" [ "addr_d" ]
-                           (Cps_builder.letcont sp "k_addr_b" [ "addr_b" ]
-                              (Cps_builder.letcont sp "k_eq" [ "ok_addr" ]
-                                 (Cps_builder.if_ sp
-                                    (Cps_builder.var sp "ok_addr")
-                                    (Cps_builder.letcont sp "k_rest" [ "rest" ]
-                                       (Cps_builder.letcont sp "k_val_d"
-                                          [ "val_d" ]
-                                          (Cps_builder.letcont sp "k_val_uc"
-                                             [ "val_p" ]
-                                             (Cps_builder.letcont sp "k_val_f"
-                                                [ "val_f" ]
-                                                (Cps_builder.letcont sp
-                                                   "k_lov_d" [ "lov_d" ]
-                                                   (Cps_builder.letcont sp
-                                                      "k_lov" [ "lov" ]
-                                                      (Cps_builder.letcont sp
-                                                         "k_ok" [ "ok" ]
-                                                         (Cps_builder.if_ sp
-                                                            (Cps_builder.var sp
-                                                               "ok")
-                                                            (Cps_builder.halt
-                                                               sp
-                                                               (Cps_builder
-                                                                .unit sp))
-                                                            (Cps_builder.error
-                                                               sp reject))
-                                                         (Cps_builder.prim sp
-                                                            Cps_ast.PLte
-                                                            [
-                                                              Cps_builder.int
-                                                                sp need;
-                                                              Cps_builder.var
-                                                                sp "lov";
-                                                            ]
-                                                            "k_ok"))
-                                                      (Cps_builder.prim sp
-                                                         Cps_ast.PUnIData
-                                                         [
-                                                           Cps_builder.var sp
-                                                             "lov_d";
-                                                         ]
-                                                         "k_lov"))
-                                                   (Cps_builder.prim sp
-                                                      Cps_ast.PHeadList
-                                                      [
-                                                        Cps_builder.var sp
-                                                          "val_f";
-                                                      ]
-                                                      "k_lov_d"))
-                                                (Cps_builder.prim sp
-                                                   Cps_ast.PSndPair
-                                                   [
-                                                     Cps_builder.var sp "val_p";
-                                                   ]
-                                                   "k_val_f"))
-                                             (Cps_builder.prim sp
-                                                Cps_ast.PUnConstrData
-                                                [ Cps_builder.var sp "val_d" ]
-                                                "k_val_uc"))
-                                          (Cps_builder.prim sp Cps_ast.PHeadList
-                                             [ Cps_builder.var sp "rest" ]
-                                             "k_val_d"))
-                                       (Cps_builder.prim sp Cps_ast.PTailList
-                                          [ Cps_builder.var sp "o0f" ] "k_rest"))
-                                    (Cps_builder.error sp reject))
-                                 (Cps_builder.prim sp Cps_ast.PEqualsByteString
-                                    [
-                                      Cps_builder.value sp
-                                        (Cps_ast.VByteString addr_bs);
-                                      Cps_builder.var sp "addr_b";
-                                    ]
-                                    "k_eq"))
-                              (Cps_builder.prim sp Cps_ast.PUnBData
-                                 [ Cps_builder.var sp "addr_d" ] "k_addr_b"))
-                           (Cps_builder.prim sp Cps_ast.PHeadList
-                              [ Cps_builder.var sp "o0f" ] "k_addr_d"))
-                        (Cps_builder.prim sp Cps_ast.PSndPair
-                           [ Cps_builder.var sp "o0p" ] "k_o0_f"))
-                     (Cps_builder.prim sp Cps_ast.PUnConstrData
-                        [ Cps_builder.var sp "o0" ] "k_o0_uc"))
-                  (Cps_builder.prim sp Cps_ast.PHeadList
-                     [ Cps_builder.var sp "outs" ] "k_o0"))
+               (Cps_ast.TLet
+                  ( "loop",
+                    fix_term,
+                    Cps_ast.TApp
+                      ( Cps_ast.TVar "loop",
+                        [
+                          Cps_builder.var sp "outs";
+                          Cps_builder.int sp 0;
+                        ] ) ))
                (Cps_builder.prim sp Cps_ast.PUnListData
                   [ Cps_builder.var sp "outs_d" ] "k_outs"))
             (Cps_builder.prim sp Cps_ast.PHeadList
@@ -300,8 +370,11 @@ let residual_first_out_paid_ge ~(addr : string) ~(need : int)
   in
   Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
 
-let eval_first_out_paid_ge ~(addr : string) ~(need : int)
+let eval_value_paid_to_ge ~(addr : string) ~(need : int)
     (sc : Cabol_uplc.Uplc_ast.data) :
     Compile.compile_outcome * Eval_reference.t =
-  let out = compile_program (residual_first_out_paid_ge ~addr ~need ()) in
+  let out = compile_program (residual_value_paid_to_ge ~addr ~need ()) in
   (out, eval_with_sc out sc)
+
+(** Alias for address-filtered sum residual. *)
+let eval_first_out_paid_ge = eval_value_paid_to_ge

@@ -697,19 +697,32 @@ let test_eval_validator_with_sc_data_blob _ =
 (* -------------------------------------------------------------------------- *)
 
 
-(** Wave-6 residual SC predicates (BE-009). *)
+(** Wave-6 residual SC predicates (BE-009).
+
+    Counterexamples that head/first-only residuals would fail:
+    - signer [cust; ben] with pkh=ben (non-head membership)
+    - outputs [(other,100); (ben,50)] with need=40 (non-first sum) *)
 let test_w6_001_residual_signer _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  let sc_ok =
+  (* Head match still works *)
+  let sc_head =
     Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ "ben"; "x" ]
       fx
+  in
+  (* Non-head membership — skeptic counterexample *)
+  let sc_tail =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "cust"; "ben" ] fx
   in
   let sc_bad =
     Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ "other" ] fx
   in
-  let _, ev_ok = Residual_sc_pred.eval_signer_head_eq ~pkh:"ben" sc_ok in
-  let _, ev_bad = Residual_sc_pred.eval_signer_head_eq ~pkh:"ben" sc_bad in
-  assert_bool "signer accept" (Eval_reference.is_unit_success ev_ok);
+  let _, ev_head = Residual_sc_pred.eval_signer_member ~pkh:"ben" sc_head in
+  let _, ev_tail = Residual_sc_pred.eval_signer_member ~pkh:"ben" sc_tail in
+  let _, ev_bad = Residual_sc_pred.eval_signer_member ~pkh:"ben" sc_bad in
+  assert_bool "signer head accept" (Eval_reference.is_unit_success ev_head);
+  assert_bool "signer non-head (cust,ben) accept"
+    (Eval_reference.is_unit_success ev_tail);
   assert_bool "signer reject" (Eval_reference.is_failure ev_bad)
 
 let test_w6_002_residual_validity _ =
@@ -729,22 +742,42 @@ let test_w6_002_residual_validity _ =
 
 let test_w6_003_residual_paid _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  let sc_ok =
+  let sc_head =
     Cabol_kernel.Sc_fixture.to_script_context_data
       ~output_addrs:[ ("ben", 50) ] fx
   in
+  (* Non-first matching output + sum — skeptic counterexample *)
+  let sc_sum =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~output_addrs:[ ("other", 100); ("ben", 50) ] fx
+  in
+  (* Multi-output sum to same address *)
+  let sc_multi =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~output_addrs:[ ("ben", 20); ("other", 5); ("ben", 25) ] fx
+  in
   let sc_bad =
     Cabol_kernel.Sc_fixture.to_script_context_data
-      ~output_addrs:[ ("ben", 5) ] fx
+      ~output_addrs:[ ("other", 100); ("ben", 5) ] fx
   in
-  let _, ev_ok =
-    Residual_sc_pred.eval_first_out_paid_ge ~addr:"ben" ~need:40 sc_ok
+  let _, ev_head =
+    Residual_sc_pred.eval_value_paid_to_ge ~addr:"ben" ~need:40 sc_head
+  in
+  let _, ev_sum =
+    Residual_sc_pred.eval_value_paid_to_ge ~addr:"ben" ~need:40 sc_sum
+  in
+  let _, ev_multi =
+    Residual_sc_pred.eval_value_paid_to_ge ~addr:"ben" ~need:40 sc_multi
   in
   let _, ev_bad =
-    Residual_sc_pred.eval_first_out_paid_ge ~addr:"ben" ~need:40 sc_bad
+    Residual_sc_pred.eval_value_paid_to_ge ~addr:"ben" ~need:40 sc_bad
   in
-  assert_bool "paid accept" (Eval_reference.is_unit_success ev_ok);
-  assert_bool "paid reject" (Eval_reference.is_failure ev_bad)
+  assert_bool "paid first-out accept" (Eval_reference.is_unit_success ev_head);
+  assert_bool "paid non-first (other,ben) accept"
+    (Eval_reference.is_unit_success ev_sum);
+  assert_bool "paid multi-ben sum 45 accept"
+    (Eval_reference.is_unit_success ev_multi);
+  assert_bool "paid reject sum 5" (Eval_reference.is_failure ev_bad)
 
 let test_w6_004_residual_vault_dl _ =
   let d_ok =
@@ -805,11 +838,11 @@ let suite =
          >:: test_w5_014_residual_c01_mode;
          "W5-014: Residual_list_rec residual_mode=Residual"
          >:: test_w5_014_list_rec_mode;
-         "W6-001 residual signer head"
+         "W6-001 residual signer membership (incl non-head)"
          >:: test_w6_001_residual_signer;
          "W6-002 residual validity lower"
          >:: test_w6_002_residual_validity;
-         "W6-003 residual first-out paid"
+         "W6-003 residual valuePaidTo sum (incl non-first)"
          >:: test_w6_003_residual_paid;
          "W6-004 residual vault deadline"
          >:: test_w6_004_residual_vault_dl;

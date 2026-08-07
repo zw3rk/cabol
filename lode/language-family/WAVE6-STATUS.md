@@ -12,11 +12,11 @@ Legend: `open` | `partial` | `done` | `wontfix`
 
 | ID | Status | Evidence |
 |----|--------|----------|
-| W6-001 Signatories | **done** | `Sc_predicates.has_signed_by` + residual signer head BE-009 |
+| W6-001 Signatories | **done** | host `has_signed_by` + residual **membership** Z-walk (`eval_signer_member`); tests non-head `[cust;ben]` |
 | W6-002 Validity lower | **done** | host project + residual validity lower BE-009 |
-| W6-003 valuePaidTo | **done** | host + residual first-out paid BE-009 |
+| W6-003 valuePaidTo | **done** | host sum + residual **address-filtered sum** Z-fold (`eval_value_paid_to_ge`); tests non-first + multi-ben |
 | W6-004 Vault datum | **done** | `data_vault_datum` / project + residual deadline eq |
-| W6-005 Residual IR notes | **done** | `residual/residual-ir-nodes.md` |
+| W6-005 Residual IR notes | **done** | `residual/residual-ir-nodes.md` (honest member/sum claims) |
 
 ## Dual-parse first milestones
 
@@ -77,3 +77,4 @@ Legend: `open` | `partial` | `done` | `wontfix`
 - 6A: Sc_predicates + Residual_sc_pred + EqualsByteString BE-009.
 - FE MMs: adabasic/karda/cardalog PASS; pascard hung GLM → coordinator finished comment dual-parse from in-progress worktree.
 - Vault S1 demos + site page; residual SC via suite tests.
+- Skeptic fix: W6-001 residual membership walk + W6-003 address-filtered sum fold; non-head/non-first BE-009 tests.
