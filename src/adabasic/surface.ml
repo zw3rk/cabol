@@ -294,11 +294,28 @@ let parse_if_line line =
             "expected: IF name >|>=|=|<|<=|<> int THEN ACCEPT ELSE REJECT [msg] \
              (or multi-line IF … THEN / ELSE / END IF)")
 
+(** Is a line an [END IF] terminator (any of [END IF], [ENDIF], [END-IF])?
+
+    Used by the dual-parse multi-line IF (W6-020): the terminator is
+    *optional*, so callers test the next line with [is_end_if] and consume
+    it only when present. Both the terminated and the terse (no [END IF])
+    form parse to the same [If_then]. *)
+let is_end_if (line : string) : bool =
+  let u = String.uppercase_ascii (trim line) in
+  u = "END IF" || u = "ENDIF" || u = "END-IF"
+
 (** Multi-line IF after opener [IF … THEN]:
+
       then_line
       ELSE
       else_line
-      END IF *)
+      [END IF]                      (W6-020: END IF is optional)
+
+    The closing [END IF] (also [ENDIF], [END-IF]) is optional: the terse
+    four-line form (no terminator) parses to the same [If_then] as the
+    terminated five-line form. A following line that is not an [END IF]
+    terminator is left unconsumed. This is the W6-020 dual-parse — both
+    forms compile, no silent break of the canonical terminated form. *)
 let parse_multiline_if ~cond ~line_no (rest : (int * string) list) :
     (stmt * (int * string) list, parse_error) result =
   match rest with
@@ -313,18 +330,16 @@ let parse_multiline_if ~cond ~line_no (rest : (int * string) list) :
               | (ln_el, else_line) :: xs3 -> (
                   match parse_accept_or_reject ~line_no:ln_el else_line with
                   | Error e -> Error e
-                  | Ok else_s -> (
-                      match xs3 with
-                      | (_ln, end_kw) :: xs4
-                        when
-                          let u = String.uppercase_ascii (trim end_kw) in
-                          u = "END IF" || u = "ENDIF" || u = "END-IF" ->
-                          Ok
-                            ( If_then { cond; then_s; else_s },
-                              xs4 )
-                      | (ln, _) :: _ ->
-                          err ln "expected END IF after multi-line IF else"
-                      | [] -> err ln_el "multi-line IF needs END IF"))
+                  | Ok else_s ->
+                      (* W6-020: END IF is optional. Consume it if present,
+                         otherwise the multi-line IF ends after the else
+                         branch and the next line is left to the caller. *)
+                      let after =
+                        match xs3 with
+                        | (_ln, end_kw) :: xs4 when is_end_if end_kw -> xs4
+                        | _ -> xs3
+                      in
+                      Ok (If_then { cond; then_s; else_s }, after))
               | [] -> err ln_e "ELSE needs a statement")
           | (ln, _) :: _ -> err ln "expected ELSE in multi-line IF"
           | [] -> err line_no "multi-line IF needs ELSE branch"))
