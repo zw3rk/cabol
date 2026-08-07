@@ -60,10 +60,13 @@ In `lode/BLASTER_STATUS.json`, `productPath: "direct"` is the **direct product p
 universal_lift path** (was `fidelity: "lifted"`). It does **not** mean
 byte-equivalent Aiken residual. The former overloaded `fidelity` field is **removed**
 (2026-08-07 honesty pass); the quality states it carried (narrow/vacuous/gutted) now
-surface only via `status`/`openReasons`. Two new machine fields carry residual
-strength: `residualRejectCount` (REJECT keyword count; renamed from
-`procedureRejectCount`, same value) and `residualFidelity` (none/thin/moderate/strong
-reject-count band — **not** the subjective grade below). Prose **High / Medium / Low**
+surface only via `status`/`openReasons`. Three machine fields carry residual strength
+and localization: `residualRejectCount` (REJECT keyword count; renamed from
+`procedureRejectCount`, same value), `residualFidelity` (none/thin/moderate/strong
+reject-count band — **not** the subjective grade below), and **`bugInResidual`**
+(yes/partial/no — where the exploit is actually enforced, sourced from
+`lode/BLASTER_HYP_RESIDUAL.md`; R4 hybrid banks 01/04/05/07/08 are permanently
+`partial`). Prose **High / Medium / Low**
 grades below remain the subjective residual-fidelity assessment.
 
 ### Matching methodology (all 24)
@@ -303,7 +306,8 @@ CABOL paths are under `test/contracts/`. Wall times from evidence `wallClockSeco
 **Sources:** `test/contracts/bank_01_deposit_owner_takeover_defect.cabol` ←
 `bank_01_deposit_vulnerability/validators/bank.ak`  
 **Theorem:** `DEPOSIT-CAN-REASSIGN-ACCOUNT-OWNER` · **REJECT:** 6 · **Path:** refinement · **Wall:** 210s  
-**UL:** `bank01_pinned_to_original` + PinSpec + `bank-01-deposit-universallift.json`
+**UL:** `bank01_pinned_to_original` + PinSpec + `bank-01-deposit-universallift.json`  
+**bugInResidual:** `partial` (machine + R4 label) — owner reassignment is **not** re-checked by residual CEK
 
 | # | Answer |
 |---|--------|
@@ -352,7 +356,8 @@ CABOL paths are under `test/contracts/`. Wall times from evidence `wallClockSeco
 **Sources:** `test/contracts/bank_04_lifecycle_forged_account_defect.cabol` ←
 `bank_04_lifecycle/validators/bank.ak`  
 **Theorem:** `FORGED-ACCOUNT-CAN-DRAIN-BANK` · **REJECT:** 5 · **Path:** refinement · **Wall:** 240s  
-**UL:** `bank04_pinned_to_original` + PinSpec conservation
+**UL:** `bank04_pinned_to_original` + PinSpec conservation  
+**bugInResidual:** `partial` (machine + R4 label) — forged-at-birth lifecycle authenticity is **not** re-checked by residual CEK
 
 | # | Answer |
 |---|--------|
@@ -369,7 +374,8 @@ CABOL paths are under `test/contracts/`. Wall times from evidence `wallClockSeco
 **Sources:** `test/contracts/bank_05_misconfiguration_fake_config_defect.cabol` ←
 `bank_05_misconfiguration/validators/bank.ak`  
 **Theorem:** `FAKE-CONFIG-CAN-DRAIN-BANK` · **REJECT:** 5 · **Path:** refinement · **Wall:** 120s  
-**UL:** `bank05_pinned_to_original`; PinSpec `fakeBal+(after−before)=0`
+**UL:** `bank05_pinned_to_original`; PinSpec `fakeBal+(after−before)=0`  
+**bugInResidual:** `partial` (machine + R4 label) — config UTxO authenticity is **not** re-checked by residual CEK
 
 | # | Answer |
 |---|--------|
@@ -402,7 +408,8 @@ CABOL paths are under `test/contracts/`. Wall times from evidence `wallClockSeco
 **Sources:** `test/contracts/bank_07_no_mint_no_problem_token_escape_defect.cabol` ←
 `bank_07_no_mint_no_problem/validators/bank.ak`  
 **Theorem:** `ACCOUNT-TOKEN-CAN-LEAVE-CONTINUING-ACCOUNT` · **REJECT:** 6 · **Path:** refinement · **Wall:** 200s  
-**UL:** + PinSpec conservation/non-neg
+**UL:** + PinSpec conservation/non-neg  
+**bugInResidual:** `partial` (machine + R4 label) — token presence on the continuing account output is **not** re-checked by residual CEK
 
 | # | Answer |
 |---|--------|
@@ -419,7 +426,8 @@ CABOL paths are under `test/contracts/`. Wall times from evidence `wallClockSeco
 **Sources:** `test/contracts/bank_08_self_collision_token_escape_defect.cabol` ←
 `bank_08_self_collision/validators/bank.ak`  
 **Theorem:** `SELF-COLLISION-CAN-ESCAPE-ACCOUNT-TOKEN` · **REJECT:** 6 · **Path:** refinement · **Wall:** 300s  
-**UL:** + PinSpec
+**UL:** + PinSpec  
+**bugInResidual:** `partial` (machine + R4 label) — the multi-input token-escape shape is **not** re-checked by residual CEK
 
 | # | Answer |
 |---|--------|
@@ -549,6 +557,32 @@ For **bank-01,04,05,07,08,10**, product residual was **OCCURS-2 hybrid**-enginee
 - Drop full ledger sum/datum/owner walks present in pre-hybrid / full residual variants.
 
 That is **legitimate proof residualization** under GOAL I2 anti-fake-close, **not** Isolation-A empty residual. It is **not** “the residual CEK is the full original bank bug check.”
+
+### R4 hybrid partial labeling (2026-08-07)
+
+The five R4 hybrid banks — **bank-01, 04, 05, 07, 08** — are **permanently
+labeled `bugInResidual: partial`** in the machine registry
+(`lode/BLASTER_STATUS.json`, field `bugInResidual`), the hyp-vs-residual census
+(`lode/BLASTER_HYP_RESIDUAL.md`), and this writeup. This is a **deliberate
+labeling decision, not a residual-strengthening**: for each of these banks the
+residual CEK does **not** fully re-check the named attack semantics —
+
+| Bank | Named attack (lives mainly in theorem hyps) | What the hybrid residual *does* check |
+|------|---------------------------------------------|---------------------------------------|
+| bank-01 | account **owner** reassignment (victim → attacker datum) | dual-script counts + redeemer balance conservation/non-neg |
+| bank-04 | **forged-at-birth** account lifecycle authenticity | hybrid counts + redeemer conservation |
+| bank-05 | **fake config** UTxO authenticity | structure + conservation |
+| bank-07 | validity **token leaving** the continuing account output | counts + conservation/non-neg |
+| bank-08 | **self-collision** token escape across two account inputs | hybrid structural counts |
+
+Strengthening the residual toward any of these named attacks would require the
+PROCEDURE CEK to re-walk owner fields / lifecycle authenticity / config origin /
+token-on-output / multi-account find — which risks SMT timeout or Isolation-A
+gutting, and is explicitly **out of scope** for R4 (see `lode/BLASTER_NEXT.md`).
+The residualRejectCount floors and anti-fake-close gates are unchanged; only the
+localization label is made honest and machine-enforced. `bank-10` is likewise
+`partial` (output-datum CEK walk improved it but positional residualization
+remains); `bank-09` remains the lone `yes` among the seven residual banks.
 
 **bank-09** remains the best residual fidelity among the seven.
 

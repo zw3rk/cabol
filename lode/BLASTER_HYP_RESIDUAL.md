@@ -38,6 +38,13 @@ Every closed fixture proves:
 - **bank-06:** thin residual (1 REJECT); mint quantity mainly hyp-carried → **partial**.
 - This table is **not** localization of a missing Aiken source line, and **not** residual ≡ full production policy.
 
+**R4 machine lock (2026-08-07):** the `bugInResidual` column of this table is now
+also a machine field in `lode/BLASTER_STATUS.json` (declared in
+`scripts/blaster_status.py` `BUG_IN_RESIDUAL`). R4 hybrid banks 01/04/05/07/08
+are locked `partial` there via the `R4_HYBRID_PARTIAL` set + `make
+test-blaster-status` self-test, so the labeling is enforced on every regeneration
+and cannot drift from this census.
+
 ---
 
 ## Master table (24/24)

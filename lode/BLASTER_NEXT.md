@@ -29,7 +29,7 @@ empty residuals, model-leaf theater, or pure-ACCEPT bank close.
 | R1 | **bank-10:** residual checks second account **output datum** (or rename theorem/claim to redeemer-neg only) | No semantic gap between theorem and residual; evidence re-Valid + UL if residual bank |
 | R2 | **bank-06:** residual encodes mint-quantity / free-mint story (or explicit Low badge + writeup lock) | Mint qty not “theorem-only” unless status says so |
 | R3 | **ctf-02:** add ≥1 meaningful non-attack REJECT without breaking early-unlock Valid | `procedureRejectCount ≥ 1`; still Valid; not pure-ACCEPT theater |
-| R4 | Hybrid banks **01,04,05,07,08:** either strengthen residual toward named bug, or mark `bugInResidual: partial` permanently in status | Honest labeling or stronger residual for each |
+| R4 | Hybrid banks **01,04,05,07,08:** either strengthen residual toward named bug, or mark `bugInResidual: partial` permanently in status | Honest labeling or stronger residual for each | **DONE 2026-08-07** — chose honest labeling. Machine `bugInResidual` field added to `scripts/blaster_status.py` (`BUG_IN_RESIDUAL` dict, 24 rows) + `BLASTER_STATUS.{json,md}`; R4 banks 01/04/05/07/08 locked `partial` via `R4_HYBRID_PARTIAL` set + self-test (flip to `yes` requires deliberate residual strengthening + fresh Valid evidence). Writeup sections + hyp-vs-residual census carry matching `partial` tags. No residual PROCEDUREs changed; floors + anti-fake-close gates preserved. |
 
 ---
 
