@@ -1,0 +1,107 @@
+# Blaster + CABOL — next work backlog
+
+**As of:** 2026-08-07  
+**Context:** productClosed **24/24** under anti-fake-close; Qwen 3.8-max review in
+`lode/critical-review/qwen38-blaster-review.md`; snapshot in
+`lode/STATE_OF_PLAY-2026-08-07.md`.
+
+Hard rule for all items: **formal honesty only** — no Isolation-A gutting,
+empty residuals, model-leaf theater, or pure-ACCEPT bank close.
+
+---
+
+## P0 — Docs / status honesty (low risk, high clarity)
+
+| ID | Item | Done when |
+|----|------|-----------|
+| D1 | Rename registry field `fidelity` → `productPath` (`exact`/`lifted`) in `scripts/blaster_status.py` + regenerate `BLASTER_STATUS.*` | Schema + generated status use new name; writeup/SoP updated |
+| D2 | Add machine fields: `residualRejectCount`, optional `residualFidelity` / `bugInResidual` | Status table shows residual strength, not only product path |
+| D3 | Publish **hyp-vs-residual enforcement table** (all 24) | One table (or CSV/md) lists which attack preds are PROCEDURE-enforced vs THEOREM-only |
+| D4 | Keep SoP / writeup / Qwen reviews under `lode/` (not SCRATCH-only) | This commit baseline |
+
+---
+
+## P1 — Residual semantic hardening (highest value)
+
+| ID | Item | Done when |
+|----|------|-----------|
+| R1 | **bank-10:** residual checks second account **output datum** (or rename theorem/claim to redeemer-neg only) | No semantic gap between theorem and residual; evidence re-Valid + UL if residual bank |
+| R2 | **bank-06:** residual encodes mint-quantity / free-mint story (or explicit Low badge + writeup lock) | Mint qty not “theorem-only” unless status says so |
+| R3 | **ctf-02:** add ≥1 meaningful non-attack REJECT without breaking early-unlock Valid | `procedureRejectCount ≥ 1`; still Valid; not pure-ACCEPT theater |
+| R4 | Hybrid banks **01,04,05,07,08:** either strengthen residual toward named bug, or mark `bugInResidual: partial` permanently in status | Honest labeling or stronger residual for each |
+
+---
+
+## P2 — Refinement path durability
+
+| ID | Item | Done when |
+|----|------|-----------|
+| U1 | `make test-blaster-universal-lift-rebuild` (clean-checkout UL for residual banks) | CI/local target rebuilds UL oleans + receipts without SCRATCH archaeology |
+| U2 | Durable UL logs/receipts in-repo (or hashed archive), not only SCRATCH workdirs | Residual banks rebuildable from HEAD alone |
+| U3 | **bank-09** free-leaf CEK Halt at pin (no `Success(pin)` hyp) | Documented attempt + Valid or explicit deferred with evidence of hang/limit |
+| U4 | **bank-10** forward PinSpec / concrete `Success(pin)` inhabitance | Forward path productized or permanently reverse-only with status flag |
+
+---
+
+## P3 — Gates & regression hygiene
+
+| ID | Item | Done when |
+|----|------|-----------|
+| G1 | Re-run triad after any residual edit: `test-blaster-status`, `test-blaster-product-integrity-structural`, `test-blaster-axiom-allowlist` | All PASS at 24/24 |
+| G2 | Optional `test-blaster-resmoke-baseline` after large landings | Fresh + stale-upgrade still Valid for spot fixtures |
+| G3 | Keep anti-fake-close detectors armed (patterns a–f, pure-ACCEPT bank block) | No regression of Isolation-A / model-leaf close |
+
+---
+
+## P4 — Localization & multi-script (honest stretch)
+
+| ID | Item | Done when |
+|----|------|-----------|
+| L1 | Manual CABOL↔Aiken check map for each fixture (predicate → upstream check) | Table checked against `SCRATCH/cardano-ctf-upstream` or `CARDANO_CTF_DIR` |
+| L2 | Multi-script product theorems where CTF needs two validators (e.g. treasury+multisig) | At least one multi-script end-to-end Valid case, or explicit “out of product scope” |
+| L3 | Do **not** claim automatic source-line localization until tooling exists | Claim boundary unchanged until then |
+
+---
+
+## P5 — CABOL compiler / language-family (parallel track)
+
+Not Blaster registry work; do not block 24/24 honesty items.
+
+| ID | Item | Done when |
+|----|------|-----------|
+| C1 | Language-family residual CEK waves (Pascard / Adabasic / Karda / Cardalog) | Per-family acceptance in m4/m3 status docs |
+| C2 | Sourcemap quality / golden fixes (`fix-sourcemaps` skill) | Goldens green |
+| C3 | `pluc` execution-unit measurement when ready | Cost baselines for sample contracts |
+| C4 | Midnight ZKIR / other backends per ROADMAP | As prioritized separately |
+
+---
+
+## P6 — External review ops
+
+| ID | Item | Done when |
+|----|------|-----------|
+| X1 | Optional `/multi-review` (Opus + Sol) on residual bank CABOL diffs only | Aggregate todos filed |
+| X2 | Re-run qwen3.8-max after P1 residual changes | New review artifact under `lode/critical-review/` |
+| X3 | Model fleet skills stay wired (`/qwen-lane`, `/deepseek-lane`, `/gpt-sol`, …) | Skills load; smoke scripts green |
+
+---
+
+## Suggested execution order
+
+```text
+D1–D3  (status honesty)
+  → R1 bank-10
+  → R2 bank-06, R3 ctf-02
+  → R4 hybrid labels or strengthen
+  → U1–U2 UL durability
+  → U3–U4 free-leaf / forward pin (hard)
+  → L1 localization table
+  → C* compiler track as capacity allows
+```
+
+## Explicit non-goals
+
+- Re-opening Isolation-A / empty residual / model-leaf product-close  
+- Inflating 24/24 by thinning residuals further  
+- Claiming “bugs localized” or “Aiken-equivalent” without new evidence  
+- Pushing without explicit permission  

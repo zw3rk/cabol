@@ -67,9 +67,16 @@ The implementation has moved significantly past the "early stages"
 described later in this file. Before treating the staged sections
 below as the current shape of the project, read the live snapshots:
 
+- `lode/STATE_OF_PLAY-2026-08-07.md` — **dated CABOL + Blaster snapshot**
+  (24/24 product-closed claim boundary, Qwen 3.8-max review, next moves).
+  Best cold-start for “where are we?” on compiler + formal corpus.
+- `lode/BLASTER_NEXT.md` — prioritized backlog after 24/24 (honesty + hardening).
+- `lode/BLASTER_CORPUS_WRITEUP.md` — per-fixture match / bug / prove / missing.
+- `lode/BLASTER_STATUS.{json,md}` — machine-derived productClosed registry.
+- `lode/critical-review/` — archived external reviews (Qwen, …).
 - `lode/STATE.md` — feature status matrix and current corpus snapshot
   (suite count, contract count, recently-shipped commits). **Always
-  authoritative over this document.**
+  authoritative over this document for long-form history.**
 - `lode/ROADMAP.md` — deferred items, "recently shipped (was
   deferred)", and the future-contract-categories backlog.
 - `lode/GAPS.md` — active open items by severity (CRITICAL / HIGH /
