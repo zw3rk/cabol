@@ -195,6 +195,51 @@ let parse_dim_enum ~line_no line (tt : Basic_types.type_table) :
         Ok (fun body -> Dim { name; ty; init = Lit_enum tag; body })
   | _ -> err line_no "expected: DIM name AS <Enum> = tag"
 
+(** [is_let_assign line]: is this a [LET name = value] assign (W6-022)?
+
+    [LET] is optional BASIC assign sugar: [LET name = value] desugars to a
+    type-inferred [DIM name AS <T> = value], where [<T>] is [TInt] for an int
+    literal or a [FUNCTION] call, and [TBool] for a [true]/[false] literal.
+    The type is read off the RHS so the teaching surface stays terse —
+    [LET x = 5] is exactly [DIM x AS INT = 5]. *)
+let is_let_assign (line : string) : bool =
+  String.uppercase_ascii (trim line) = "LET"
+  || String.starts_with
+       ~prefix:"LET "
+       (String.uppercase_ascii (trim line))
+
+(** [parse_let_assign line]: desugar [LET name = value] into a type-inferred
+    [Dim] builder (W6-022). Returns the same [stmt -> stmt] shape as [parse_dim]
+    so the build loop can route both through the generic DIM branch. The type
+    is inferred from the RHS:
+
+      - int literal [n]              → [TInt],   init [Lit_int n]
+      - [true]/[false]               → [TBool],  init [Lit_bool b]
+      - a [Name(args…)] function call → [TInt],   init [Call …]
+
+    This is host-fold sugar only — it binds a compile-time constant exactly as
+    [DIM] does; it is not a mutable on-chain store. *)
+let parse_let_assign line :
+    ((stmt -> stmt), string) result =
+  let toks = tokens line in
+  match toks with
+  | "LET" :: name :: "=" :: rhs_toks when rhs_toks <> [] -> (
+      let rhs = String.concat " " rhs_toks in
+      match parse_int rhs with
+      | Ok i -> Ok (fun body -> Dim { name; ty = TInt; init = Lit_int i; body })
+      | Error _ -> (
+          match String.lowercase_ascii rhs with
+          | "true" ->
+              Ok (fun body -> Dim { name; ty = TBool; init = Lit_bool true; body })
+          | "false" ->
+              Ok (fun body -> Dim { name; ty = TBool; init = Lit_bool false; body })
+          | _ -> (
+              (* Function call init: LET x = Add2(3, 4). *)
+              match parse_call_expr rhs with
+              | Ok init -> Ok (fun body -> Dim { name; ty = TInt; init; body })
+              | Error m -> Error m)))
+  | _ -> Error "expected: LET name = int|true|false|Call(…)"
+
 (** RHS operand for a REQUIRE/IF comparison: an int literal, or a bare
     identifier (a [Var] that folds against [DIM]/[CONST] bindings at compile
     time). A non-int, non-identifier token is rejected. *)
@@ -1402,6 +1447,17 @@ let parse_program (src : string) : (program, parse_error) result =
                       build ~tt ~functions ~consts ~maps:(decl :: maps)
                         ~tx_outputs ~purpose ~final xs
                     with
+                    | Error e -> Error e
+                    | Ok p -> Ok { p with body = wrap p.body }))
+              else if is_let_assign line then (
+                (* LET name = value → type-inferred DIM (W6-022 assign sugar).
+                   Routes to the same Dim node as the generic DIM branch, so a
+                   [LET x = 5] binds [x] exactly as [DIM x AS INT = 5] would.
+                   Must precede the generic DIM branch. *)
+                match parse_let_assign line with
+                | Error m -> err line_no m
+                | Ok wrap -> (
+                    match build ~tt ~functions ~consts ~maps ~tx_outputs ~purpose ~final xs with
                     | Error e -> Error e
                     | Ok p -> Ok { p with body = wrap p.body }))
               else if String.starts_with ~prefix:"DIM " ul then (
