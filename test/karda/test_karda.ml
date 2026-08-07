@@ -4046,6 +4046,206 @@ let test_w15_pluc_cost_table_row_grows_with_n _ =
     (Printf.sprintf "W15 trow cpu grows N=2(%d) < N=4(%d)" c2 c4)
     (c4 > c2)
 
+(** {1 K3 — surface parse / pretty / residual compile} *)
+
+(** The WO example program (TABLE t / ROW a 10 / ROW b 20 / THRESHOLD 25). *)
+let k3_wo_src () : string =
+  String.concat "\n"
+    [ "TABLE t"; "ROW a 10"; "ROW b 20"; "THRESHOLD 25" ]
+
+let test_surface_parse_wo _ =
+  match Surface.parse (k3_wo_src ()) with
+  | Error msg ->
+      assert_failure (Printf.sprintf "surface parse WO: %s" msg)
+  | Ok p ->
+      assert_equal ~printer:(fun s -> s) "t" p.Surface.table_name;
+      assert_equal ~printer:string_of_int 2 (List.length p.Surface.rows);
+      assert_equal
+        ~printer:(fun pair -> fst pair ^ ":" ^ string_of_int (snd pair))
+        ("a", 10) (List.hd p.Surface.rows);
+      assert_equal ~printer:string_of_int 25 p.Surface.threshold
+
+(** Comments, blank lines, and CRLF must be skipped without error. *)
+let test_surface_parse_ignores_comments_blanks _ =
+  let src =
+    String.concat "\n"
+      [ "# a comment"; ""; "% pct comment"; "TABLE t2"; "\tROW a 1 ";
+        "ROW b 2"; "THRESHOLD 3" ]
+  in
+  match Surface.parse src with
+  | Error msg ->
+      assert_failure (Printf.sprintf "surface parse comments: %s" msg)
+  | Ok p ->
+      assert_equal ~printer:(fun s -> s) "t2" p.Surface.table_name;
+      assert_equal ~printer:string_of_int 2 (List.length p.Surface.rows);
+      assert_equal ~printer:string_of_int 3 p.Surface.threshold
+
+(** Empty table (no ROW) is a well-formed program — the residual walks an
+    empty list and rejects. *)
+let test_surface_parse_empty_table _ =
+  let src = String.concat "\n" [ "TABLE e"; "THRESHOLD 1" ] in
+  match Surface.parse src with
+  | Error msg ->
+      assert_failure (Printf.sprintf "surface parse empty table: %s" msg)
+  | Ok p -> assert_equal ~printer:string_of_int 0 (List.length p.Surface.rows)
+
+(** Missing TABLE is a whole-program parse error. *)
+let test_surface_parse_missing_table _ =
+  let src = String.concat "\n" [ "ROW a 1"; "THRESHOLD 2" ] in
+  (match Surface.parse src with
+   | Ok _ -> assert_failure "surface parse: expected missing-TABLE error"
+   | Error msg -> assert_bool "missing-TABLE names TABLE" (contains_sub ~sub:"TABLE" msg))
+
+(** Missing THRESHOLD is a whole-program parse error. *)
+let test_surface_parse_missing_threshold _ =
+  let src = String.concat "\n" [ "TABLE t"; "ROW a 1" ] in
+  (match Surface.parse src with
+   | Ok _ -> assert_failure "surface parse: expected missing-THRESHOLD error"
+   | Error msg ->
+     assert_bool "missing-THRESHOLD names THRESHOLD" (contains_sub ~sub:"THRESHOLD" msg))
+
+(** A bad statement keyword is a located parse error naming the line. *)
+let test_surface_parse_unknown_statement _ =
+  let src = String.concat "\n" [ "TABLE t"; "GROUP a 1"; "THRESHOLD 2" ] in
+  (match Surface.parse src with
+   | Ok _ -> assert_failure "surface parse: expected unknown-statement error"
+   | Error msg ->
+     assert_bool "unknown statement names the keyword"
+       (contains_sub ~sub:"GROUP" msg);
+     assert_bool "unknown statement carries line 2"
+       (contains_sub ~sub:"line 2" msg))
+
+(** pretty round-trips: parse (pretty p) = p for a well-formed program. *)
+let test_surface_pretty_round_trip _ =
+  match Surface.parse (k3_wo_src ()) with
+  | Error msg -> assert_failure (Printf.sprintf "surface round-trip parse: %s" msg)
+  | Ok p ->
+    let again = Surface.pretty p |> Surface.parse in
+    (match again with
+     | Error msg ->
+         assert_failure (Printf.sprintf "surface round-trip re-parse: %s" msg)
+     | Ok p2 ->
+         assert_equal ~printer:(fun s -> s) p.Surface.table_name
+           p2.Surface.table_name;
+         assert_equal ~printer:string_of_int p.Surface.threshold
+           p2.Surface.threshold;
+         assert_equal
+           ~printer:(fun xs -> String.concat "; " (List.map (fun (k, v) -> k ^ ":" ^ string_of_int v) xs))
+           p.Surface.rows p2.Surface.rows)
+
+(** The WO program compiles to residual UPLC (artifacts present, no Error).
+    The residual carries the list-walk sum fold (addInteger), not a host
+    boolean — the W11 table→list-walk bridge. *)
+let test_surface_compile_wo_residual _ =
+  match Surface.parse (k3_wo_src ()) with
+  | Error msg -> assert_failure (Printf.sprintf "surface compile parse: %s" msg)
+  | Ok p ->
+    let out = Surface.compile p in
+    assert_artifacts ~label:"surface WO" out;
+    assert_bool "surface WO: no Error"
+      (not (Diagnostic.has_error out.diagnostics));
+    (match out.artifacts with
+     | None -> ()
+     | Some a ->
+         assert_bool "surface WO: uplc carries the sum fold (addInteger)"
+           (contains_sub ~sub:"addinteger"
+              (String.lowercase_ascii a.uplc_text)))
+
+(** A rejecting program (sum < threshold) still compiles to residual UPLC;
+    the residual fold executes and reaches [TError] on-chain. *)
+let test_surface_compile_reject_still_emits _ =
+  let src = String.concat "\n" [ "TABLE t"; "ROW a 1"; "THRESHOLD 100" ] in
+  match Surface.parse src with
+  | Error msg -> assert_failure (Printf.sprintf "surface reject parse: %s" msg)
+  | Ok p ->
+    let out = Surface.compile p in
+    assert_artifacts ~label:"surface reject" out;
+    assert_bool "surface reject: no Error"
+      (not (Diagnostic.has_error out.diagnostics))
+
+(** {1 K4 — karda CLI (version / compile / eval / cost)} *)
+
+(** Project root (where [dune-project] lives), found by walking parents of the
+    test executable. Mirrors the cardalog CLI test helper. *)
+let karda_project_root =
+  let rec search dir =
+    if Sys.file_exists (Filename.concat dir "dune-project") then dir
+    else
+      let parent = Filename.dirname dir in
+      if String.equal parent dir then
+        failwith "karda test: could not find project root (dune-project)"
+      else search parent
+  in
+  search (Filename.dirname Sys.executable_name)
+
+(** Built CLI binary path (avoids nested [dune exec] under the test lock). *)
+let karda_exe =
+  Filename.concat karda_project_root "_build/default/src/karda/karda_main.exe"
+
+(** [karda version] prints language_version + language_id. Verified on the
+    [version_string] the CLI builds from [Smoke.*], and via the built binary's
+    exit code. *)
+let test_cli_version _ =
+  let v =
+    Printf.sprintf "karda %s (language_id=%s)" Smoke.language_version
+      Smoke.language_id
+  in
+  assert_bool "version names karda" (contains_sub ~sub:"karda" v);
+  assert_bool "version carries language_id=karda"
+    (contains_sub ~sub:"language_id=karda" v);
+  assert_bool "version carries language_version"
+    (contains_sub ~sub:Smoke.language_version v);
+  skip_if (not (Sys.file_exists karda_exe)) "karda_main.exe not built";
+  let status =
+    Sys.command (Filename.quote karda_exe ^ " version >/dev/null 2>&1")
+  in
+  assert_equal ~printer:string_of_int ~msg:"karda version exit 0" 0 status
+
+(** [karda compile FILE] lowers residual UPLC. Verified via [Surface.compile]
+    directly (artifacts present, no Error) and via the built binary
+    (exit 0, non-empty [.uplc]). *)
+let test_cli_compile _ =
+  let src = k3_wo_src () in
+  (* API layer: [Surface.compile] produces residual UPLC. *)
+  (match Surface.parse src with
+   | Error msg -> assert_failure (Printf.sprintf "cli compile parse: %s" msg)
+   | Ok p ->
+     let out = Surface.compile p in
+     assert_bool "cli compile: no Error diagnostics"
+       (not (Diagnostic.has_error out.diagnostics));
+     (match out.artifacts with
+      | None -> assert_failure "cli compile: expected residual UPLC artifacts"
+      | Some a ->
+          assert_bool "cli compile: uplc non-empty" (String.length a.uplc_text > 0);
+          assert_bool "cli compile: residual carries the sum fold"
+            (contains_sub ~sub:"addinteger"
+               (String.lowercase_ascii a.uplc_text))));
+  (* Binary layer: [karda compile FILE -o OUT] exits 0 with non-empty output. *)
+  skip_if (not (Sys.file_exists karda_exe)) "karda_main.exe not built";
+  let tmp = Filename.temp_file "karda_cli_compile" ".karda" in
+  let out_tmp = tmp ^ ".uplc" in
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove tmp with _ -> ());
+      (try Sys.remove out_tmp with _ -> ()))
+    (fun () ->
+      let oc = open_out tmp in
+      output_string oc src;
+      close_out oc;
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s -o %s >/dev/null 2>&1"
+             (Filename.quote karda_exe) (Filename.quote tmp)
+             (Filename.quote out_tmp))
+      in
+      assert_equal ~printer:string_of_int ~msg:"karda compile exit 0" 0 status;
+      assert_bool "karda compile wrote non-empty .uplc"
+        (Sys.file_exists out_tmp
+         && (let ic = open_in out_tmp in
+             let n = in_channel_length ic in
+             close_in ic;
+             n > 0)))
+
 let suite =
 
   "karda"
@@ -4261,6 +4461,28 @@ let suite =
            >:: test_kard4_fusion_pluc_cost;
          "KARD-5 scan residual pluc cost"
            >:: test_kard5_scan_pluc_cost;
+         "K3: surface parse WO (TABLE/ROW/THRESHOLD)"
+           >:: test_surface_parse_wo;
+         "K3: surface parse ignores comments/blanks"
+           >:: test_surface_parse_ignores_comments_blanks;
+         "K3: surface parse empty table"
+           >:: test_surface_parse_empty_table;
+         "K3: surface parse missing TABLE errors"
+           >:: test_surface_parse_missing_table;
+         "K3: surface parse missing THRESHOLD errors"
+           >:: test_surface_parse_missing_threshold;
+         "K3: surface parse unknown statement errors (located)"
+           >:: test_surface_parse_unknown_statement;
+         "K3: surface pretty round-trips parse ∘ pretty"
+           >:: test_surface_pretty_round_trip;
+         "K3: surface compile WO residual (addInteger, no Error)"
+           >:: test_surface_compile_wo_residual;
+         "K3: surface compile reject still emits residual"
+           >:: test_surface_compile_reject_still_emits;
+         "K4: karda CLI version (API + binary)"
+           >:: test_cli_version;
+         "K4: karda CLI compile (API + binary)"
+           >:: test_cli_compile;
        ]
 
 let () = run_test_tt_main suite

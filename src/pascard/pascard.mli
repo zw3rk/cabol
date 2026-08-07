@@ -704,6 +704,31 @@ val eval_residual_project_lovelace :
   Cabol_kernel.Sc_fixture.t ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
+(** Tier-12 / W1 / X2: residual that projects the **lovelace of the first TxInfo
+    output** from the outputs list (field 2 of TxInfo), rather than the legacy
+    fee field (field 3) that {!residual_project_lovelace_cps} walks. Consumes
+    the X2 shared [Sc_fixture] materialization (TxInfo field 2 = [DataList] of
+    teaching TxOut carrying [lovelace_have]). Accepts iff [need ≤ have] via
+    [PLte].
+
+    With BE-009 residual CEK reducing [UnListData]/[ListData], evaluating the
+    compiled residual yields full anti-theater: accept (have=10, need=5) → unit;
+    reject lovelace (have=3, need=5) → Failure. The residual also compiles
+    green; the X2 host projector
+    [Sc_fixture.project_output_lovelaces_from_ctx] agrees with fixture lovelace
+    on both blobs as dual evidence. *)
+val residual_project_output_lovelace_cps :
+  ?name:string -> ?need:int -> unit -> Cabol_cps.Cps_ast.program
+
+val compile_residual_project_output_lovelace :
+  ?config:Cabol_backend.Backend_config.t ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+val eval_residual_project_output_lovelace :
+  Cabol_kernel.Sc_fixture.t ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
 (** W9 / NR-SC-DATA-CEK: combined residual that projects **all three** axes —
     redeemer, vesting deadline, and lovelace_have (TxInfo fee field) — and
     accepts iff [redeemer == 0] **and** [deadline_lower_bound < deadline]
