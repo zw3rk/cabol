@@ -84,7 +84,7 @@ subjective residual-fidelity assessment.
 | ID | Path | CABOL source | Upstream | Theorem | REJECT | Wall (s) |
 |----|------|--------------|----------|---------|--------|----------|
 | ctf-01-sell-nft | direct | `ctf_01_sell_nft_shared_payment_defect.cabol` | `01_sell_nft` | `ONE-PAYMENT-CAN-WITNESS-SALE` | 1 | 158 |
-| ctf-02-vesting | direct | `ctf_02_vesting_defect.cabol` | `02_vesting` | `EARLY-WINDOW-CAN-UNLOCK` | 0 | 149 |
+| ctf-02-vesting | direct | `ctf_02_vesting_defect.cabol` | `02_vesting` | `EARLY-WINDOW-CAN-UNLOCK` | 1 | 149 |
 | ctf-03-multisig-treasury | direct | `ctf_03_multisig_treasury_forged_multisig_defect.cabol` | `03_multisig_treasury` | `FORGED-MULTISIG-INPUT-CAN-UNLOCK-TREASURY` | 5 | 240 |
 | ctf-04-tipjar | direct | `ctf_04_tipjar_unbounded_message_defect.cabol` | `04_tipjar` | `UNBOUNDED-MESSAGE-CAN-CONTINUE-TIPJAR` | 2 | 220 |
 | ctf-05-purchase-offer | direct | `ctf_05_purchase_offer_shared_sale_defect.cabol` | `05_purchase_offer` | `ONE-SALE-OUTPUT-CAN-WITNESS-OFFER` | 1 | 203 |
@@ -99,7 +99,7 @@ subjective residual-fidelity assessment.
 | bank-03-increase-balance | direct | `bank_03_increase_balance_without_deposit_defect.cabol` | `bank_03_increase_balance` | `INCREASE-BRANCH-CAN-MINT-ACCOUNT-BALANCE` | 3 | 504 |
 | bank-04-lifecycle | refinement | `bank_04_lifecycle_forged_account_defect.cabol` | `bank_04_lifecycle` | `FORGED-ACCOUNT-CAN-DRAIN-BANK` | 5 | 240 |
 | bank-05-misconfiguration | refinement | `bank_05_misconfiguration_fake_config_defect.cabol` | `bank_05_misconfiguration` | `FAKE-CONFIG-CAN-DRAIN-BANK` | 5 | 120 |
-| bank-06-free-mint | direct | `bank_06_free_mint_extra_account_token_defect.cabol` | `bank_06_free_mint` | `BANK-INPUT-CAN-MINT-EXTRA-ACCOUNT-TOKEN` | 1 | 156 |
+| bank-06-free-mint | direct | `bank_06_free_mint_extra_account_token_defect.cabol` | `bank_06_free_mint` | `BANK-INPUT-CAN-MINT-EXTRA-ACCOUNT-TOKEN` | 2 | 156 |
 | bank-07-no-mint-no-problem | refinement | `bank_07_no_mint_no_problem_token_escape_defect.cabol` | `bank_07_no_mint_no_problem` | `ACCOUNT-TOKEN-CAN-LEAVE-CONTINUING-ACCOUNT` | 6 | 200 |
 | bank-08-self-collision | refinement | `bank_08_self_collision_token_escape_defect.cabol` | `bank_08_self_collision` | `SELF-COLLISION-CAN-ESCAPE-ACCOUNT-TOKEN` | 6 | 300 |
 | bank-09-twin-bank | refinement | `bank_09_twin_bank_double_satisfaction_defect.cabol` | `bank_09_twin_bank` | `TWIN-BANK-CAN-DOUBLE-SATISFY-WITHDRAWAL` | 10 | 797 |
@@ -134,15 +134,15 @@ CABOL paths are under `test/contracts/`. Wall times from evidence `wallClockSeco
 
 **Sources:** `test/contracts/ctf_02_vesting_defect.cabol` ←
 `02_vesting/validators/vesting.ak`  
-**Theorem:** `EARLY-WINDOW-CAN-UNLOCK` · **REJECT:** 0 · **Path:** direct · **Wall:** 149s
+**Theorem:** `EARLY-WINDOW-CAN-UNLOCK` · **REJECT:** 1 · **Path:** direct · **Wall:** 149s
 
 | # | Answer |
 |---|--------|
-| **1. Match** | **High** for the time-window bug; residual uses `VALIDATE` (no `REJECT` keyword). |
+| **1. Match** | **High** for the time-window bug. Residual now has a real REJECT keyword (signatory count ≥1) in addition to `VALIDATE`. |
 | **2. Original bug** | Vesting checks validity-range **end after lock**, not **start after lock** — early unlock with far-future `valid-to`. |
-| **3. CABOL exhibits bug** | **Yes.** Theorem requires START **before** lock **and** END **after** lock ⇒ ACCEPT. Residual only validates signature + END after lock. |
+| **3. CABOL exhibits bug** | **Yes.** Theorem requires START **before** lock **and** END **after** lock ⇒ ACCEPT. Residual validates signature + END after lock and REJECTs zero-signatory transactions, but still does not require START after lock. |
 | **4. Proved** | Direct Valid. |
-| **5. Missing** | **`procedureRejectCount: 0` pure-ACCEPT (keyword sense)** — grandfathered for CTFs; weaker anti-gutting than banks. No START-after-lock residual REJECT (that would be the fix). |
+| **5. Missing** | **REJECT ≥1** — the pure-ACCEPT CTF grandfather is lifted for this fixture (signatory-count structural REJECT). The early-window attack stays open: no START-after-lock residual REJECT (that would be the fix). |
 
 ---
 
@@ -379,15 +379,15 @@ CABOL paths are under `test/contracts/`. Wall times from evidence `wallClockSeco
 
 **Sources:** `test/contracts/bank_06_free_mint_extra_account_token_defect.cabol` ←
 `bank_06_free_mint/validators/account.ak` (mint branch)  
-**Theorem:** `BANK-INPUT-CAN-MINT-EXTRA-ACCOUNT-TOKEN` · **REJECT:** 1 · **Path:** direct · **Wall:** 156s
+**Theorem:** `BANK-INPUT-CAN-MINT-EXTRA-ACCOUNT-TOKEN` · **REJECT:** 2 · **Path:** direct · **Wall:** 156s
 
 | # | Answer |
 |---|--------|
 | **1. Match** | **Medium** (was graded High for mint-branch story; residual is too thin for High). |
 | **2. Original bug** | Mint policy proves “bank validator ran” but not “exactly one account token mint for legitimate create.” Extra account tokens free-mintable. |
-| **3. CABOL exhibits bug** | **Yes (thin residual).** Theorem mint qty 2. Residual REJECTs only “expected bank input” (1) then ACCEPT — **does not check mint quantity**. Attack qty lives in hyps. |
+| **3. CABOL exhibits bug** | **Yes (thin residual).** Theorem mint qty 2. Residual now REJECTs missing bank input **and** non-positive mint quantity (2) — it checks the mint qty is positive but does not pin it to exactly one, so the attack (qty 2) still ACCEPTs. |
 | **4. Proved** | Direct Valid. |
-| **5. Missing** | Exact mint quantity residual; create-account-only mint rule in residual. |
+| **5. Missing** | Residual now checks **positive mint qty (not exact-one)**; exact-one / create-account-only mint rule would close the free-mint and is still absent — Low residual, still thin. |
 
 ---
 
@@ -531,7 +531,7 @@ CABOL paths are under `test/contracts/`. Wall times from evidence `wallClockSeco
 | Free-leaf CEK Halt of product residual at pin (no Success(pin) hyp) | bank-09 (hard); others deferred |
 | Free-leaf Success(pin) inhabitance | bank-10 (forward Falsified history) |
 | Multi-script end-to-end CTF transactions | Most multi-validator levels |
-| ctf-02 pure-ACCEPT (0 REJECT keyword) strength | ctf-02 grandfathered |
+| ctf-02 residual still lacks START-after-lock (has ≥1 structural REJECT) | ctf-02 early-window open |
 | Blaster oracle soundness | All Valid |
 | Durable UL olean rebuild from clean checkout | Residual banks (SCRATCH workdirs) |
 
@@ -552,7 +552,7 @@ That is **legitimate proof residualization** under GOAL I2 anti-fake-close, **no
 |-------|----------|
 | **High** match + residual | ctf-01..05,07..10; bank-00,02,03,11,12,13; bank-09 residual content |
 | **Medium** (theorem full, residual thinner) | bank-01,04,05,06,07,08,10 (hybrid or thin mint residual); ctf-06 Isolation residual |
-| **Low residual strength** | ctf-02 pure ACCEPT keyword; bank-06 single REJECT residual (mint qty not residual-checked) |
+| **Low residual strength** | ctf-02 structural signatory REJECT only (no START-after-lock); bank-06 positive mint-qty REJECT only (not exact-one) |
 
 ## Critical-review consensus (session)
 
@@ -561,7 +561,7 @@ Independent review (explore agents + GLM) agreed:
 - **24/24 product-closed** is real under stated product definition.
 - Valid proofs show **exploit reproduction under authored hyps**, **not** automatic “bug is on line N.”
 - Hybrid residuals + UL re-apply product theorem; they do not upgrade residual semantics to full Aiken validators.
-- Weakest residual story: **ctf-02** (0 REJECT), **bank-06** (1 REJECT), hybrid banks especially **bank-10** (redeemer-neg vs second-account datum).
+- Weakest residual story: **ctf-02** (1 structural REJECT, no START-after-lock), **bank-06** (2 REJECTs, mint qty not exact-one), hybrid banks especially **bank-10** (redeemer-neg vs second-account datum).
 
 ---
 
