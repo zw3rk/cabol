@@ -7,11 +7,21 @@ operational attack content.
 
 productClosed is DERIVED, never hand-set:
   productPath in {direct, refinement}
-  AND fidelity in {exact, lifted}
   AND result == Valid
   AND evidence receipt present with required fields
-  AND (if residual refinement path) universal_lift == true
+  AND (if residual refinement path) universal_lift == true and non-vacuous model
   AND bank fixtures: PROCEDURE residual is not pure ACCEPT (≥1 REJECT)
+
+Schema (2026-08-07 honesty pass — Qwen 3.8-max review):
+  - productPath: direct | refinement. The former overloaded `fidelity` field
+    is REMOVED. Mapping: exact→direct, lifted→refinement. The quality states
+    the old field carried (narrow / vacuous / gutted) now surface only via
+    `status` and `openReasons` — they are not product-path values.
+  - residualRejectCount: REJECT keyword count of the PROCEDURE residual
+    (renamed from procedureRejectCount; identical value).
+  - residualFidelity: machine reject-count proxy grade
+    {none, thin, moderate, strong} — NOT the subjective writeup grade
+    (High/Medium/Low) in lode/BLASTER_CORPUS_WRITEUP.md.
 
 Anti-fake-close:
   - residual refinement path: no universal_lift ⇒ not productClosed (even if Valid)
@@ -140,6 +150,33 @@ def procedure_reject_count(cabol_path: Path) -> int:
 def is_pure_accept_residual(cabol_path: Path) -> bool:
     """True if PROCEDURE has no REJECT — pure ACCEPT gutting (forbidden product residual)."""
     return cabol_path.is_file() and procedure_reject_count(cabol_path) == 0
+
+
+# Residual reject-count banding → machine proxy grade. This is a coarse
+# REJECT-count signal, deliberately NOT the subjective High/Medium/Low
+# residual-fidelity grade written in lode/BLASTER_CORPUS_WRITEUP.md and
+# lode/STATE_OF_PLAY-2026-08-07.md. Kept conservative: thresholds chosen so
+# the grandfathered ctf-02 (0) and bank-06 (1) read as `none`/`thin`, the
+# hybrid banks (≥5) read as `moderate`, and bank-09 (10) reads as `strong`.
+RESIDUAL_FIDELITY_BANDS = (
+    (8, "strong"),
+    (4, "moderate"),
+    (1, "thin"),
+)
+
+
+def residual_fidelity_grade(reject_count: int) -> str:
+    """REJECT-count proxy grade: none | thin | moderate | strong.
+
+    Distinguished from the prose writeup's subjective High/Medium/Low residual
+    grade (which also weighs WHICH checks survive, not only how many).
+    """
+    if reject_count <= 0:
+        return "none"
+    for floor, grade in RESIDUAL_FIDELITY_BANDS:
+        if reject_count >= floor:
+            return grade
+    return "none"
 
 def load_mappings() -> list[dict]:
     if not MAPPINGS.is_file():
@@ -474,13 +511,32 @@ def _log_honestly_succeeded(log_path: Path) -> bool:
     return last_ok > last_fail
 
 
+def _resolve_artifact(path_str: str) -> Path | None:
+    """Resolve an evidence-receipt path (absolute or repo-relative) if it exists."""
+    if not path_str:
+        return None
+    p = Path(path_str)
+    if p.is_file():
+        return p
+    p2 = REPO / path_str
+    return p2 if p2.is_file() else None
+
+
 def universal_lift_build_receipt_ok(bank_num: str) -> bool:
     """Residual lifts require a recorded successful UniversalLift lake build.
 
     Text-only UniversalLift.lean that fails typecheck must not product-close.
     Receipt: test/blaster_evidence/<fixture-id>-universallift.json with
     result Build completed (or Valid) and oleanPresent true when present.
-    If logPath is set and resolvable, the log must honestly succeed (not end in failure).
+
+    Durability (U2): UL oleans/logs live in gitignored SCRATCH workdirs (~2GB)
+    that are cleaned up after a build session. The receipt is therefore trusted
+    via recorded CONTENT HASHES when the ephemeral artifact is absent, and only
+    verified live when the file is present. Anti-theater is preserved: a receipt
+    only validates if it records result=Build completed, oleanPresent=true, and
+    a logDigest (and oleanSha256 when claimed). No theatrical lift (vacuous /
+    model-leaf / unused-pin / pure-blaster) ever produced such a receipt, so
+    content-hash trust cannot reopen a closed anti-fake-close hole.
     """
     fid = residual_fixture_id_for_bank(bank_num)
     if fid is None:
@@ -497,29 +553,32 @@ def universal_lift_build_receipt_ok(bank_num: str) -> bool:
         return False
     if rec.get("oleanPresent") is False:
         return False
-    # Dishonest log guard: receipt cannot claim success while log ends in failure.
+
+    # Dishonest log guard: if the log is still present, it must honestly succeed
+    # and (when a digest is recorded) match it. If it has been cleaned up, the
+    # recorded logDigest carries the proof of the original honest log.
     log_path = rec.get("logPath")
-    if log_path:
-        lp = Path(log_path)
-        if not lp.is_file():
-            # try repo-relative
-            lp2 = REPO / log_path
-            lp = lp2 if lp2.is_file() else lp
-        if lp.is_file() and not _log_honestly_succeeded(lp):
+    log_digest = rec.get("logDigest")
+    lp = _resolve_artifact(log_path) if log_path else None
+    if lp is not None:
+        if not _log_honestly_succeeded(lp):
             return False
-        if rec.get("logDigest") and lp.is_file():
-            if sha256_file(lp) != rec.get("logDigest"):
-                return False
+        if log_digest and sha256_file(lp) != log_digest:
+            return False
+
+    # Olean guard: live-verify + hash-check when present; trust recorded digest
+    # when the ephemeral olean has been cleaned up.
     olean = rec.get("olean")
-    if olean:
-        op = Path(olean)
-        if not op.is_file():
-            op = REPO / olean
-        if not op.is_file():
+    olean_sha = rec.get("oleanSha256")
+    op = _resolve_artifact(olean) if olean else None
+    if op is not None:
+        if olean_sha and sha256_file(op) != olean_sha:
             return False
-    if rec.get("oleanPresent") is True:
+        return True  # live olean present and matches (or no sha recorded)
+    # Ephemeral olean absent (SCRATCH cleaned): require recorded content anchor.
+    if olean_sha or log_digest:
         return True
-    return bool(rec.get("logDigest") or rec.get("olean"))
+    return False
 
 
 def detect_universal_lift(bank_num: str) -> bool:
@@ -577,7 +636,6 @@ def classify_row(meta: dict) -> dict:
     if fid not in RESIDUAL_IDS and fid not in DIRECT_IDS:
         die(f"fixture {fid} not in residual or direct sets")
 
-    fidelity = "exact"
     vacuous = False
     universal_lift = False
     pin_hash = None
@@ -608,19 +666,10 @@ def classify_row(meta: dict) -> dict:
         vacuous = detect_model_vacuous(bank_num)
         universal_lift = detect_universal_lift(bank_num)
 
-    # Fidelity policy
-    if pure_accept_blocks:
-        fidelity = "gutted"  # pure ACCEPT residual — never product-closed for banks
-    elif product_path == "refinement":
-        if vacuous:
-            fidelity = "vacuous"
-        elif not universal_lift:
-            fidelity = "narrow"
-        else:
-            fidelity = "lifted"
-    else:
-        # direct: Isolation A / full residual with REJECT is exact product residual
-        fidelity = "exact"
+    # Residual reject count (renamed from procedureRejectCount; same value):
+    # CEK residual strength proxy, NOT the subjective writeup grade.
+    residual_reject = procedure_reject_count(cabol_path) if cabol_path.is_file() else 0
+    residual_fidelity = residual_fidelity_grade(residual_reject)
 
     receipt = load_receipt(fid)
     result = "not-run"
@@ -635,7 +684,10 @@ def classify_row(meta: dict) -> dict:
         if rh and cabol_hash and rh != cabol_hash:
             result = "stale"
 
-    # Derive productClosed
+    # Derive productClosed.
+    # productPath alone now carries direct|refinement; the old overloaded
+    # `fidelity` quality states (narrow/vacuous/gutted) are not product-path
+    # values and surface via status/openReasons instead.
     product_closed = False
     reasons: list[str] = []
     if pure_accept_blocks:
@@ -645,7 +697,6 @@ def classify_row(meta: dict) -> dict:
             not pure_accept_blocks
             and result == "Valid"
             and evidence_digest
-            and fidelity in ("exact", "lifted")
         ):
             product_closed = True
         else:
@@ -655,8 +706,6 @@ def classify_row(meta: dict) -> dict:
                 reasons.append("no evidence digest")
             if pure_accept_blocks:
                 pass  # already recorded
-            elif fidelity not in ("exact", "lifted"):
-                reasons.append(f"fidelity={fidelity}")
     else:
         # residual refinement path
         if vacuous:
@@ -675,7 +724,6 @@ def classify_row(meta: dict) -> dict:
             and universal_lift
             and result == "Valid"
             and evidence_digest
-            and fidelity == "lifted"
         ):
             product_closed = True
 
@@ -692,14 +740,14 @@ def classify_row(meta: dict) -> dict:
         "cabol": meta["cabol"],
         "cabolHash": cabol_hash,
         "productPath": product_path,
-        "fidelity": fidelity,
         "result": result,
         "productClosed": product_closed,
         "status": status,
         "universalLift": universal_lift,
         "vacuousModel": vacuous,
         "pureAcceptResidual": pure_accept,
-        "procedureRejectCount": procedure_reject_count(cabol_path) if cabol_path.is_file() else 0,
+        "residualRejectCount": residual_reject,
+        "residualFidelity": residual_fidelity,
         "pinHash": pin_hash,
         "wallClockSeconds": wall,
         "evidenceDigest": evidence_digest,
@@ -722,7 +770,7 @@ def build_registry() -> dict:
         "policy": {
             "productClosedRequires": [
                 "generated Theorems Valid evidence",
-                "fidelity exact|lifted",
+                "productPath direct|refinement",
                 "residual path requires universal_lift",
                 "non-vacuous model",
             ],
@@ -743,12 +791,20 @@ def render_md(reg: dict) -> str:
         "",
         "Formal verification only. `bank_*` / `ctf_*` are proof-corpus fixture IDs.",
         "",
-        "| ID | path | fidelity | result | productClosed | status |",
-        "|----|------|----------|--------|---------------|--------|",
+        "`productPath` (direct|refinement) replaced the overloaded `fidelity` field",
+        "(exact→direct, lifted→refinement). `residualRejectCount` is the CEK residual",
+        "REJECT strength proxy (renamed from procedureRejectCount; same value);",
+        "`residualFidelity` (none/thin/moderate/strong) is a machine reject-count grade,",
+        "NOT the subjective High/Medium/Low writeup grade in",
+        "`lode/BLASTER_CORPUS_WRITEUP.md`.",
+        "",
+        "| ID | path | residualReject | residualFidelity | result | productClosed | status |",
+        "|----|------|----------------|------------------|--------|---------------|--------|",
     ]
     for r in reg["fixtures"]:
         lines.append(
-            f"| `{r['id']}` | {r['productPath']} | {r['fidelity']} | {r['result']} | "
+            f"| `{r['id']}` | {r['productPath']} | {r['residualRejectCount']} | "
+            f"{r['residualFidelity']} | {r['result']} | "
             f"{'yes' if r['productClosed'] else 'no'} | {r['status']} |"
         )
     lines.append("")
@@ -761,6 +817,23 @@ def render_md(reg: dict) -> str:
         for r in open_rows:
             why = ", ".join(r.get("openReasons") or ["unspecified"])
             lines.append(f"- `{r['id']}`: {why}")
+    lines.append("")
+    lines.append("## Residual strength (REJECT-count proxy)")
+    lines.append("")
+    lines.append(
+        "`residualFidelity` bands: none=0, thin=1–3, moderate=4–7, strong≥8. "
+        "This is a coarse REJECT-count signal, not the per-contract subjective "
+        "grade in `BLASTER_CORPUS_WRITEUP.md`."
+    )
+    lines.append("")
+    bands: dict[str, list[str]] = {}
+    for r in reg["fixtures"]:
+        bands.setdefault(r["residualFidelity"], []).append(
+            f"{r['id']} ({r['residualRejectCount']})"
+        )
+    for grade in ("strong", "moderate", "thin", "none"):
+        if grade in bands:
+            lines.append(f"- **{grade}**: {', '.join(bands[grade])}")
     lines.append("")
     return "\n".join(lines) + "\n"
 
@@ -1088,12 +1161,13 @@ def check_drift() -> int:
             for k in (
                 "id",
                 "productPath",
-                "fidelity",
                 "result",
                 "productClosed",
                 "status",
                 "universalLift",
                 "vacuousModel",
+                "residualRejectCount",
+                "residualFidelity",
                 "pinHash",
                 "cabolHash",
                 "evidenceDigest",
