@@ -116,14 +116,21 @@ let data_teaching_txout ~(address : string) ~(lovelace : int)
     - outputs = field 2 of TxInfo fields list (after UnConstr+Snd)
     - fee = field 3 (legacy lovelace_have) *)
 let data_txinfo_stub ~(lovelace_have : int) ?(token_amount : int option = None)
-    () : U.data =
+    ?output_lovelaces () : U.data =
   let empty_list = list [] in
+  let lovelace_list =
+    match output_lovelaces with
+    | None | Some [] -> [ lovelace_have ]
+    | Some xs -> xs
+  in
   let outputs =
     list
-      [
-        data_teaching_txout ~address:"out_addr0" ~lovelace:lovelace_have
-          ~token_amount ();
-      ]
+      (List.mapi
+         (fun i lov ->
+           data_teaching_txout
+             ~address:(Printf.sprintf "out_addr%d" i)
+             ~lovelace:lov ~token_amount ())
+         lovelace_list)
   in
   constr P.TxInfo.constr_tag
     [
@@ -132,7 +139,7 @@ let data_txinfo_stub ~(lovelace_have : int) ?(token_amount : int option = None)
       empty_list;
       (* 1 ref inputs *)
       outputs;
-      (* 2 outputs — X2 list materialization *)
+      (* 2 outputs — X2 list materialization (1+ teaching TxOut) *)
       i lovelace_have;
       (* 3 fee — legacy lovelace_have stand-in *)
       empty_list;
@@ -190,13 +197,17 @@ let project_output_lovelaces_from_ctx (ctx : U.data) : (int list, string) result
   | U.Constr (_, txinfo :: _) -> project_output_lovelaces txinfo
   | _ -> Error "ScriptContext: expected Constr [TxInfo; …]"
 
-(** ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo] *)
-let to_script_context_data (fx : t) : U.data =
+(** ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo].
+
+    Optional [~output_lovelaces] materializes multiple teaching TxOut rows in
+    TxInfo.outputs (Tier-12 A1 FOR EACH / sum fold). Default: single output
+    with [lovelace_have]. Fee field remains [I lovelace_have]. *)
+let to_script_context_data ?output_lovelaces (fx : t) : U.data =
   match fx with
   | Spending s ->
       constr P.ScriptContext.constr_tag
         [
-          data_txinfo_stub ~lovelace_have:s.lovelace_have ();
+          data_txinfo_stub ~lovelace_have:s.lovelace_have ?output_lovelaces ();
           i s.redeemer_int;
           data_script_info_spending ~tx_id:s.tx_id ~index:s.out_index
             ~beneficiary:s.datum_beneficiary ~deadline_ms:s.deadline_posix_ms;
@@ -204,7 +215,7 @@ let to_script_context_data (fx : t) : U.data =
   | Minting m ->
       constr P.ScriptContext.constr_tag
         [
-          data_txinfo_stub ~lovelace_have:m.lovelace_have ();
+          data_txinfo_stub ~lovelace_have:m.lovelace_have ?output_lovelaces ();
           i m.redeemer_int;
           data_script_info_minting ~currency_symbol:m.currency_symbol;
         ]
@@ -424,6 +435,23 @@ let c01_reject_lovelace_fixture () : t =
       lovelace_need = 5;
       datum_beneficiary = c01_beneficiary;
     }
+
+(** A1 multi-output teaching vectors (sum fold / FOR EACH residual).
+
+    Accept: outputs [6; 4] (sum 10), fee lovelace_have = 10.
+    Reject: outputs [2; 1] (sum 3), fee lovelace_have = 3. *)
+let a1_multi_output_accept_lovelaces = [ 6; 4 ]
+let a1_multi_output_reject_lovelaces = [ 2; 1 ]
+
+let a1_multi_output_accept_ctx () : U.data =
+  to_script_context_data
+    ~output_lovelaces:a1_multi_output_accept_lovelaces
+    (c01_accept_fixture ())
+
+let a1_multi_output_reject_ctx () : U.data =
+  to_script_context_data
+    ~output_lovelaces:a1_multi_output_reject_lovelaces
+    (c01_reject_lovelace_fixture ())
 
 (** C06 mint accept fixture: redeemer 0, need ≤ have. *)
 let c06_mint_accept_fixture () : t =

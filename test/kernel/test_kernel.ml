@@ -1082,6 +1082,27 @@ let test_sc_fixture_outputs_list_x2 _ctxt =
       assert_equal ~printer:Z.to_string (Z.of_int 7) z_lov;
       assert_equal ~printer:Z.to_string (Z.of_int 42) z_tok
   | _ -> assert_failure "teaching multi-asset TxOut shape");
+  (* Multi-output list (A1 FOR EACH substrate) *)
+  (match
+     Kernel.Sc_fixture.project_output_lovelaces_from_ctx
+       (Kernel.Sc_fixture.a1_multi_output_accept_ctx ())
+   with
+  | Error e -> assert_failure ("multi-out accept: " ^ e)
+  | Ok [ 6; 4 ] -> ()
+  | Ok xs ->
+      assert_failure
+        (Printf.sprintf "multi-out expected [6;4], got [%s]"
+           (String.concat ";" (List.map string_of_int xs))));
+  (match
+     Kernel.Sc_fixture.project_output_lovelaces_from_ctx
+       (Kernel.Sc_fixture.a1_multi_output_reject_ctx ())
+   with
+  | Error e -> assert_failure ("multi-out reject: " ^ e)
+  | Ok [ 2; 1 ] -> ()
+  | Ok xs ->
+      assert_failure
+        (Printf.sprintf "multi-out expected [2;1], got [%s]"
+           (String.concat ";" (List.map string_of_int xs))));
   (* Round-trip recovers lovelace_have from outputs *)
   match Kernel.Sc_fixture.of_script_context_data d_ok with
   | Error e -> assert_failure ("roundtrip: " ^ e)

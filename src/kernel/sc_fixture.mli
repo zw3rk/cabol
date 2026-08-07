@@ -26,9 +26,12 @@ type t =
 
     - TxInfo [outputs] (field 2): DataList of teaching TxOut with Value
       [Constr 0 [I lovelace]] (Tier-12 X2 list materialization).
+    - Optional [~output_lovelaces]: multiple teaching TxOut rows for A1
+      FOR EACH / sum fold (default: single [lovelace_have]).
     - TxInfo [fee] (field 3): still [I lovelace_have] for legacy residual walks.
     Not full multi-asset Map Value layout. *)
-val to_script_context_data : t -> Cabol_uplc.Uplc_ast.data
+val to_script_context_data :
+  ?output_lovelaces:int list -> t -> Cabol_uplc.Uplc_ast.data
 val of_script_context_data : Cabol_uplc.Uplc_ast.data -> (t, string) result
 
 (** Project lovelace amounts from TxInfo outputs teaching list. *)
@@ -64,6 +67,14 @@ val c01_reject_deadline_fixture : unit -> t
 
 (** Lovelace teaching reject: need 5 > have 3. *)
 val c01_reject_lovelace_fixture : unit -> t
+
+(** A1 multi-output teaching lovelace lists ([6;4] sum 10 / [2;1] sum 3). *)
+val a1_multi_output_accept_lovelaces : int list
+val a1_multi_output_reject_lovelaces : int list
+
+(** Full ScriptContext Data with multi-output teaching TxOut list. *)
+val a1_multi_output_accept_ctx : unit -> Cabol_uplc.Uplc_ast.data
+val a1_multi_output_reject_ctx : unit -> Cabol_uplc.Uplc_ast.data
 
 val c06_mint_accept_fixture : unit -> t
 
