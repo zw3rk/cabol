@@ -9,6 +9,7 @@ distinct verdict paths it produces.
 | Example | Surface | Verdict decided by | Compiled UPLC |
 |---------|---------|--------------------|---------------|
 | `hello_gate.abas` | `DIM` + `REQUIRE` + `ACCEPT` | **host fold** (compiler) | tiny `~41` B |
+| `vault_host_fold.abas` | `LET` + multi-line `IF` (W6-020/022) | **host fold** (compiler) | tiny `~41` B |
 | `map_sum.abas` | `MAP OF STRING TO INT` + `REQUIRE MAP_SUM` | **on-chain residual walk** | `~1.5` KB |
 | `sc_outputs_sum.abas` | `FOR EACH RESIDUAL o IN SC.OUTPUTS >= N` | **on-chain ScriptContext decode + walk** | `~5.7` KB |
 | `tx_outputs_host.abas` | `TX_OUTPUTS` stand-in + `REQUIRE TX_OUTPUT_SUM` | **on-chain residual walk** | `~1.5` KB |
@@ -96,6 +97,7 @@ fails the build if any sample does not compile. It is wired into
 
 ```
 PROGRAM Name
+LET name = int|true|false|Name(args…)   ' W6-022 optional assign sugar → DIM (type inferred)
 DIM x AS INT = n | Name(args…)          ' int / call init
 DIM b AS BOOL = true|false
 DIM s AS <Enum> = tag                   ' tag must be a declared enum
@@ -110,6 +112,11 @@ REQUIRE SC_OUTPUTS_SUM >= N             ' residual real-ScriptContext outputs wa
 FOR EACH RESIDUAL v IN m|outs >= N      ' alias of the two REQUIRE … SUM forms above
 FOR EACH RESIDUAL o IN SC.OUTPUTS >= N  ' alias of REQUIRE SC_OUTPUTS_SUM (real SC)
 IF x > n THEN ACCEPT ELSE REJECT msg    ' single-line IF (host-folded)
+IF x > n THEN                           ' multi-line IF (W6-020: END IF optional)
+  ACCEPT | REJECT [msg]
+ELSE
+  ACCEPT | REJECT [msg]
+[END IF]
 ACCEPT | REJECT [msg]
 ```
 
