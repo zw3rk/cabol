@@ -1,6 +1,6 @@
 # Blaster fixture status (machine-derived)
 
-Generated: `2026-08-07T02:31:55Z` — **do not hand-edit**.
+Generated: `2026-08-07T02:41:37Z` — **do not hand-edit**.
 Regenerate: `make blaster-status` / `python3 scripts/blaster_status.py --write`.
 
 Corpus: **24** fixtures; **product-closed: 24**.
@@ -17,7 +17,7 @@ NOT the subjective High/Medium/Low writeup grade in
 | ID | path | residualReject | residualFidelity | result | productClosed | status |
 |----|------|----------------|------------------|--------|---------------|--------|
 | `ctf-01-sell-nft` | direct | 1 | thin | Valid | yes | product-closed |
-| `ctf-02-vesting` | direct | 0 | none | Valid | yes | product-closed |
+| `ctf-02-vesting` | direct | 1 | thin | Valid | yes | product-closed |
 | `ctf-03-multisig-treasury` | direct | 5 | moderate | Valid | yes | product-closed |
 | `ctf-04-tipjar` | direct | 2 | thin | Valid | yes | product-closed |
 | `ctf-05-purchase-offer` | direct | 1 | thin | Valid | yes | product-closed |
@@ -32,11 +32,11 @@ NOT the subjective High/Medium/Low writeup grade in
 | `bank-03-increase-balance` | direct | 3 | thin | Valid | yes | product-closed |
 | `bank-04-lifecycle` | refinement | 5 | moderate | Valid | yes | product-closed |
 | `bank-05-misconfiguration` | refinement | 5 | moderate | Valid | yes | product-closed |
-| `bank-06-free-mint` | direct | 1 | thin | Valid | yes | product-closed |
+| `bank-06-free-mint` | direct | 2 | thin | Valid | yes | product-closed |
 | `bank-07-no-mint-no-problem` | refinement | 6 | moderate | Valid | yes | product-closed |
 | `bank-08-self-collision` | refinement | 6 | moderate | Valid | yes | product-closed |
 | `bank-09-twin-bank` | refinement | 10 | strong | Valid | yes | product-closed |
-| `bank-10-transfer` | refinement | 5 | moderate | Valid | yes | product-closed |
+| `bank-10-transfer` | refinement | 7 | moderate | Valid | yes | product-closed |
 | `bank-11-cheques` | direct | 5 | moderate | Valid | yes | product-closed |
 | `bank-12-free-pass` | direct | 6 | moderate | Valid | yes | product-closed |
 | `bank-13-almost-there` | direct | 8 | strong | Valid | yes | product-closed |
@@ -50,7 +50,6 @@ None.
 `residualFidelity` bands: none=0, thin=1–3, moderate=4–7, strong≥8. This is a coarse REJECT-count signal, not the per-contract subjective grade in `BLASTER_CORPUS_WRITEUP.md`.
 
 - **strong**: bank-09-twin-bank (10), bank-13-almost-there (8)
-- **moderate**: ctf-03-multisig-treasury (5), ctf-06-tipjar-v2 (4), ctf-07-multisig-treasury-v2 (5), ctf-09-multisig-treasury-v3 (4), bank-00-core-invariant (4), bank-01-deposit (6), bank-04-lifecycle (5), bank-05-misconfiguration (5), bank-07-no-mint-no-problem (6), bank-08-self-collision (6), bank-10-transfer (5), bank-11-cheques (5), bank-12-free-pass (6)
-- **thin**: ctf-01-sell-nft (1), ctf-04-tipjar (2), ctf-05-purchase-offer (1), ctf-08-lending (3), ctf-10-king-of-cardano (3), bank-02-mutual-exclusion (3), bank-03-increase-balance (3), bank-06-free-mint (1)
-- **none**: ctf-02-vesting (0)
+- **moderate**: ctf-03-multisig-treasury (5), ctf-06-tipjar-v2 (4), ctf-07-multisig-treasury-v2 (5), ctf-09-multisig-treasury-v3 (4), bank-00-core-invariant (4), bank-01-deposit (6), bank-04-lifecycle (5), bank-05-misconfiguration (5), bank-07-no-mint-no-problem (6), bank-08-self-collision (6), bank-10-transfer (7), bank-11-cheques (5), bank-12-free-pass (6)
+- **thin**: ctf-01-sell-nft (1), ctf-02-vesting (1), ctf-04-tipjar (2), ctf-05-purchase-offer (1), ctf-08-lending (3), ctf-10-king-of-cardano (3), bank-02-mutual-exclusion (3), bank-03-increase-balance (3), bank-06-free-mint (2)
 
