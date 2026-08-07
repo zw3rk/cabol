@@ -1,4 +1,4 @@
-.PHONY: help build test clean repl doc fmt lint setup test-kernel test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict test-blaster-nix test-blaster-smoke-strict test-blaster-smoke-strict-nix test-blaster-ctf-strict test-blaster-ctf-nix test-blaster-ctf-prep-cek-nix test-blaster-ctf-prep-cek-legacy-list-nix test-blaster-ctf-01-nix test-blaster-ctf-02-nix test-blaster-ctf-03-nix test-blaster-ctf-04-nix test-blaster-ctf-05-nix test-blaster-ctf-06-nix test-blaster-ctf-07-nix test-blaster-ctf-08-nix test-blaster-ctf-09-nix test-blaster-ctf-10-nix test-blaster-bank-00-nix test-blaster-bank-01-nix test-blaster-bank-02-nix test-blaster-bank-03-nix test-blaster-bank-04-nix test-blaster-bank-05-nix test-blaster-bank-06-nix test-blaster-bank-07-nix test-blaster-bank-08-nix test-blaster-bank-09-nix test-blaster-bank-10-nix test-blaster-bank-11-nix test-blaster-bank-12-nix test-blaster-bank-13-nix test-blaster-ctf-obligations test-blaster-ctf-obligations-nix test-blaster-ctf-optimize test-blaster-ctf-optimize-nix test-blaster-ctf-driver test-blaster-manifest-runner test-blaster-manifest-validator test-blaster-product-optimize test-blaster-product-integrity-structural test-blaster-axiom-allowlist test-blaster-residual-bridges test-blaster-product-path-demo test-blaster-resmoke-baseline test-blaster-print-axioms blaster-status test-blaster-status lake-timeout test-run-lake-timeout test-blaster-pin-fidelity test-blaster-direct-matrix-nix audit-cardano-ctf audit-cardano-ctf-upstream compare-ctf06-aiken test-compare-ctf06-aiken compile-aiken-refs test-equivalence compile-examples
+.PHONY: help build test clean repl doc fmt lint setup test-kernel test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict test-blaster-nix test-blaster-smoke-strict test-blaster-smoke-strict-nix test-blaster-ctf-strict test-blaster-ctf-nix test-blaster-ctf-prep-cek-nix test-blaster-ctf-prep-cek-legacy-list-nix test-blaster-ctf-01-nix test-blaster-ctf-02-nix test-blaster-ctf-03-nix test-blaster-ctf-04-nix test-blaster-ctf-05-nix test-blaster-ctf-06-nix test-blaster-ctf-07-nix test-blaster-ctf-08-nix test-blaster-ctf-09-nix test-blaster-ctf-10-nix test-blaster-bank-00-nix test-blaster-bank-01-nix test-blaster-bank-02-nix test-blaster-bank-03-nix test-blaster-bank-04-nix test-blaster-bank-05-nix test-blaster-bank-06-nix test-blaster-bank-07-nix test-blaster-bank-08-nix test-blaster-bank-09-nix test-blaster-bank-10-nix test-blaster-bank-11-nix test-blaster-bank-12-nix test-blaster-bank-13-nix test-blaster-ctf-obligations test-blaster-ctf-obligations-nix test-blaster-ctf-optimize test-blaster-ctf-optimize-nix test-blaster-ctf-driver test-blaster-manifest-runner test-blaster-manifest-validator test-blaster-product-optimize test-blaster-product-integrity-structural test-blaster-axiom-allowlist test-blaster-residual-bridges test-blaster-product-path-demo test-blaster-resmoke-baseline test-blaster-print-axioms blaster-status test-blaster-status test-blaster-universal-lift-rebuild test-blaster-universal-lift-rebuild-nix lake-timeout test-run-lake-timeout test-blaster-pin-fidelity test-blaster-direct-matrix-nix audit-cardano-ctf audit-cardano-ctf-upstream compare-ctf06-aiken test-compare-ctf06-aiken compile-aiken-refs test-equivalence compile-examples
 
 # Default target
 help: ## Show this help message
@@ -537,6 +537,18 @@ blaster-status: ## Regenerate machine-derived lode/BLASTER_STATUS.{json,md}
 
 test-blaster-status: ## Status registry + anti-fake-close + vacuity + drift
 	@./scripts/test_blaster_status.sh
+
+test-blaster-universal-lift-rebuild: ## Durable UniversalLift rebuild for residual banks (U1); pass BANKS="01 04" for subset
+	@dune build src/cabol.exe
+	@bash ./scripts/rebuild_blaster_universal_lift.sh $(BANKS)
+
+test-blaster-universal-lift-rebuild-nix: ## U1 rebuild reusing nix-built Lean deps + proof tools (no network)
+	@dune build src/cabol.exe
+	@DEPS=$$(nix build .#blaster-lean-deps --no-link --print-out-paths) ; \
+	 TOOLS=$$(nix build .#blaster-proof-tools --no-link --print-out-paths) ; \
+	 echo "nix Lean deps  : $$DEPS" ; echo "nix proof tools: $$TOOLS" ; \
+	 CABOL_BLASTER_LEAN_DEPS="$$DEPS" CABOL_BLASTER_PROOF_TOOLS="$$TOOLS" \
+	 bash ./scripts/rebuild_blaster_universal_lift.sh $(BANKS)
 
 # Ad-hoc lake/lean in a workdir with hard wall-clock kill (never unbounded Theorems thrash).
 # Usage: make lake-timeout WD=path/to/foo.blaster TARGET=CabolBlaster.Theorems SECS=900

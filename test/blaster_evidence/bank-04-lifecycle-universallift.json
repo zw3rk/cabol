@@ -2,13 +2,13 @@
   "id": "bank-04-lifecycle",
   "target": "CabolBlaster.UniversalLift",
   "result": "Build completed",
-  "workdir": "SCRATCH/bank04-o2hybrid",
-  "logPath": "SCRATCH/bank04-o2hybrid/universallift.log",
-  "logDigest": "e178c53299282ba896bece826a452af6c7e5cf4afc74f2d2afab110f4c9343cc",
-  "olean": "SCRATCH/bank04-o2hybrid/.lake/build/lib/lean/CabolBlaster/UniversalLift.olean",
+  "workdir": "/tmp/cabol-ul-rebuild/bank-04-lifecycle.blaster",
+  "logPath": "/tmp/cabol-ul-rebuild/oleans/bank-04-lifecycle-universallift.log",
+  "logDigest": "9c8a2b13a1e33ce11650ed48bc4aa74dcc2fe297683719a122dfa56fb59dcadc",
+  "olean": "/tmp/cabol-ul-rebuild/oleans/bank-04-lifecycle.UniversalLift.olean",
   "oleanPresent": true,
   "oleanSha256": "4809ba06d8787f9c533a8315eed815c23eafe279214666757bcecc2455e1cdea",
-  "recordedAt": "2026-08-06T08:44:41Z",
+  "recordedAt": "2026-08-07T07:11:43Z",
   "formalMethodsOnly": true,
-  "note": "olean present from residual campaign lake build; UniversalLift typechecked"
+  "note": "Durable U1 rebuild: clean-checkout cabol compile + committed deep_pin + nix deps lake build of CabolBlaster.UniversalLift. Olean reproduced from HEAD (no SCRATCH dependency)."
 }

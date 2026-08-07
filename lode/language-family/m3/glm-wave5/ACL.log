@@ -1,0 +1,13 @@
+Done. Wrote `lode/language-family/m3/PROTOTYPE-FE-ACL.md` and committed it.
+
+**What's in it** (per-pane write ACL for A/B/C/D, product vs prototype, controller duties):
+
+- **§1 Roles** — A/C/D prototype, B PasCard product-priority, controller orchestrator.
+- **§2 Owned paths** — each FE writes only `src/<lang>/`, `test/<lang>/`, `lode/language-family/<lang>/`; package-boundary changes still need controller sign-off.
+- **§3 Shared substrate off-limits** — `src/{kernel,backend,common,midnight,parser,cps,uplc,...}`, top-level glue, `test/golden/`, Blaster PIN dirs, root build files; plus cross-FE isolation (no `libraries cabol.<other>`, no writing another FE's tree). Rationale tied to `src/pascard/dune` deps on the shared rails.
+- **§4 Product vs prototype** — B gets priority lane + main-merge path + goldens-may-add (never-edit-to-pass) with boring-green smoke bar; A/C/D are spike-only in own worktrees, no `main` merges, never block B.
+- **§5 Package layout skeleton** — the pascard smoke shape for the other three, with `language_id` + `make test-<lang>` table and `make test-frontends`.
+- **§6 Activation** — draft until Gate 3 boring-green AND Gate 4 isolation; until then controller + optional B only.
+- **§7 Controller duties** — plan/assign, own substrate, ACL enforcement, merge gate, correctness gate, kill lake/Lean thrash, cross-FE arbitration.
+
+Note: the file already existed from a prior session — I merged its content (package layout, make targets) with the operational detail rather than discarding it. Committed `9032b767` on `audit/2026-06-17-findings`, no push, no attribution trailers. Stopping.

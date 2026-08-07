@@ -49,3 +49,14 @@ Goal complete; full TxInfo inputs list; ISO Pascal.
 ## Verify
 
 `make test-pascard`
+
+## Layout facts (from sc_fixture — use these indices)
+
+- ScriptContext Constr0: fields [txInfo; redeemer; scriptInfo]
+- After UnConstr+SndPair: fields list
+- scriptInfo = Head(Tail(Tail(fields)))  # skip txInfo, skip redeemer
+- Spending ScriptInfo Constr1: [outRef; maybeDatum]
+- Just VestingDatum: Maybe Just tag + Constr0 [B ben; I deadline]
+- Tags: read Cabol_kernel Plutus / Script_context / sc_fixture constants — do not hardcode wrong Maybe tags
+
+Teaching check: accept deadline_ms=1000, reject fixture deadline_ms=400 with lower bound 500 (500 < deadline).

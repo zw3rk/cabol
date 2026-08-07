@@ -18,7 +18,7 @@ empty residuals, model-leaf theater, or pure-ACCEPT bank close.
 | D2 | Add machine fields: `residualRejectCount`, optional `residualFidelity` / `bugInResidual` | Status table shows residual strength, not only product path | **DONE 2026-08-07** — `residualRejectCount` (renamed from procedureRejectCount, same value) + `residualFidelity` (none/thin/moderate/strong reject-count band) emitted. |
 | D3 | Publish **hyp-vs-residual enforcement table** (all 24) | One table (or CSV/md) lists which attack preds are PROCEDURE-enforced vs THEOREM-only | **DONE 2026-08-07** — `lode/BLASTER_HYP_RESIDUAL.md` (all 24; theorem / PROCEDURE-enforced / THEOREM-only / reject band). |
 | D4 | Keep SoP / writeup / Qwen reviews under `lode/` (not SCRATCH-only) | This commit baseline | **DONE** |
-| U2 | Durable UL logs/receipts in-repo (or hashed archive), not only SCRATCH workdirs | Residual banks rebuildable from HEAD alone | **DONE 2026-08-07** — `universal_lift_build_receipt_ok` now trusts recorded `oleanSha256`/`logDigest` when the ephemeral SCRATCH/temp artifact is absent; live-verify + hash-check still apply when present. `make test-blaster-status` hermetic at 24/24. (Rebuild target U1 still open.) |
+| U2 | Durable UL logs/receipts in-repo (or hashed archive), not only SCRATCH workdirs | Residual banks rebuildable from HEAD alone | **DONE 2026-08-07** — `universal_lift_build_receipt_ok` now trusts recorded `oleanSha256`/`logDigest` when the ephemeral SCRATCH/temp artifact is absent; live-verify + hash-check still apply when present. `make test-blaster-status` hermetic at 24/24. (Rebuild target U1 now done — see P2.) |
 
 ---
 
@@ -35,12 +35,12 @@ empty residuals, model-leaf theater, or pure-ACCEPT bank close.
 
 ## P2 — Refinement path durability
 
-| ID | Item | Done when |
-|----|------|-----------|
-| U1 | `make test-blaster-universal-lift-rebuild` (clean-checkout UL for residual banks) | CI/local target rebuilds UL oleans + receipts without SCRATCH archaeology |
-| U2 | Durable UL logs/receipts in-repo (or hashed archive), not only SCRATCH workdirs | Residual banks rebuildable from HEAD alone |
-| U3 | **bank-09** free-leaf CEK Halt at pin (no `Success(pin)` hyp) | Documented attempt + Valid or explicit deferred with evidence of hang/limit |
-| U4 | **bank-10** forward PinSpec / concrete `Success(pin)` inhabitance | Forward path productized or permanently reverse-only with status flag |
+| ID | Item | Done when | Status |
+|----|------|-----------|--------|
+| U1 | `make test-blaster-universal-lift-rebuild` (clean-checkout UL for residual banks) | CI/local target rebuilds UL oleans + receipts without SCRATCH archaeology | **DONE 2026-08-07** — `scripts/rebuild_blaster_universal_lift.sh` + Makefile targets `test-blaster-universal-lift-rebuild` / `-nix`. Rebuilds CabolBlaster.UniversalLift from committed CABOL + deep_pin + nix Lean deps (no network). 6/7 residual banks (01/04/05/07/08/10) rebuilt E2E with bit-for-bit stable oleanSha256; receipts carry live per-bank oleans + logDigest. bank-09 deferred (heavy UL hangs the shared-workspace lake build past the wall-clock cap; trusted-digest receipt preserved). Side fix: deep_pin PinSpec (bank 01/04/07/08) import-before-docstring blocked clean-checkout build on Lean v4.24.0. |
+| U2 | Durable UL logs/receipts in-repo (or hashed archive), not only SCRATCH workdirs | Residual banks rebuildable from HEAD alone | **DONE 2026-08-07** — (P0 duplicate.) `universal_lift_build_receipt_ok` trusts recorded `oleanSha256`/`logDigest` when the ephemeral artifact is absent; live-verify + hash-check apply when present. U1 rebuild now writes stable per-bank olean copies so a receipt path is never clobbered by a later bank's shared-workspace build. |
+| U3 | **bank-09** free-leaf CEK Halt at pin (no `Success(pin)` hyp) | Documented attempt + Valid or explicit deferred with evidence of hang/limit | **DEFERRED** — bank-09 UniversalLift lake build hangs (0% CPU, no progress past job 304/308) in the shared workspace; its trusted-digest receipt (oleanSha256 111e91f8…) still validates via U2. Honest record; rerun U1 to retry. |
+| U4 | **bank-10** forward PinSpec / concrete `Success(pin)` inhabitance | Forward path productized or permanently reverse-only with status flag | (open) |
 
 ---
 
