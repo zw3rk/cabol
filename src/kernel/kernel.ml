@@ -8,6 +8,7 @@ module Spending = Spending
 module Purpose_view = Purpose_view
 module Sc_fixture = Sc_fixture
 module Data_project = Data_project
+module Sc_predicates = Sc_predicates
 module Interval = Interval
 module Bounds = Bounds
 module Credential = Credential

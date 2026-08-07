@@ -1394,6 +1394,60 @@ let test_kern010_category_agreement_live _ctxt =
 (* Suite                                                                      *)
 (* -------------------------------------------------------------------------- *)
 
+
+(** Wave-6 SC predicates (host). *)
+let test_w6_001_has_signed_by _ctxt =
+  let fx = Kernel.Sc_fixture.c01_accept_fixture () in
+  let sc =
+    Kernel.Sc_fixture.to_script_context_data ~signatories:[ "ben"; "cust" ] fx
+  in
+  (match Kernel.Sc_predicates.has_signed_by ~sc ~pkh:"ben" with
+  | Ok true -> ()
+  | Ok false -> assert_failure "ben should sign"
+  | Error e -> assert_failure e);
+  match Kernel.Sc_predicates.has_signed_by ~sc ~pkh:"other" with
+  | Ok false -> ()
+  | Ok true -> assert_failure "other must not sign"
+  | Error e -> assert_failure e
+
+let test_w6_002_validity_lower _ctxt =
+  let fx = Kernel.Sc_fixture.c01_accept_fixture () in
+  let sc = Kernel.Sc_fixture.to_script_context_data ~validity_lower:2000 fx in
+  match Kernel.Sc_predicates.project_validity_lower_from_ctx sc with
+  | Ok 2000 -> ()
+  | Ok n -> assert_failure (Printf.sprintf "expected 2000, got %d" n)
+  | Error e -> assert_failure e
+
+let test_w6_003_value_paid_to _ctxt =
+  let fx = Kernel.Sc_fixture.c01_accept_fixture () in
+  let sc =
+    Kernel.Sc_fixture.to_script_context_data
+      ~output_addrs:[ ("ben", 40); ("other", 10) ]
+      fx
+  in
+  (match Kernel.Sc_predicates.value_paid_to ~sc ~address:"ben" with
+  | Ok 40 -> ()
+  | Ok n -> assert_failure (Printf.sprintf "ben paid expected 40, got %d" n)
+  | Error e -> assert_failure e);
+  match Kernel.Sc_predicates.value_paid_to ~sc ~address:"nobody" with
+  | Ok 0 -> ()
+  | Ok n -> assert_failure (Printf.sprintf "nobody expected 0, got %d" n)
+  | Error e -> assert_failure e
+
+let test_w6_004_vault_datum _ctxt =
+  let d =
+    Kernel.Sc_predicates.data_vault_datum ~beneficiary:"b" ~custodian:"c"
+      ~deadline_ms:1000 ~min_payout:50
+  in
+  match Kernel.Sc_predicates.project_vault_datum d with
+  | Ok v ->
+      assert_equal ~printer:(fun x -> x) "b" v.beneficiary;
+      assert_equal ~printer:(fun x -> x) "c" v.custodian;
+      assert_equal ~printer:string_of_int 1000 v.deadline_ms;
+      assert_equal ~printer:string_of_int 50 v.min_payout
+  | Error e -> assert_failure e
+
+
 let suite =
   "cabol.kernel"
   >::: [
@@ -1476,6 +1530,14 @@ let suite =
          >:: test_def025_inputs_policy;
          "DEF-028: fee field legacy I lovelace_have"
          >:: test_def028_fee_field_legacy;
+         "W6-001: has_signed_by host"
+         >:: test_w6_001_has_signed_by;
+         "W6-002: validity lower host"
+         >:: test_w6_002_validity_lower;
+         "W6-003: value_paid_to host"
+         >:: test_w6_003_value_paid_to;
+         "W6-004: vault datum project"
+         >:: test_w6_004_vault_datum;
          "S2: Data_project vesting Constr fields"
          >:: test_data_project_vesting_fields;
          "KERN-010 suite skeleton fixture table"

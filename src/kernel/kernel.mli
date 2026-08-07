@@ -47,6 +47,9 @@ module Sc_fixture : module type of Sc_fixture
 (** S2: Constr field projection from Plutus Data (host; no FE TSelect). *)
 module Data_project : module type of Data_project
 
+(** Wave-6: SC predicate projectors (signers, validity, valuePaidTo, vault datum). *)
+module Sc_predicates : module type of Sc_predicates
+
 (** KERN-002a: spending-purpose view (own out-ref + optional datum hash).
 
     Purpose-gated via [Spending.of_purpose]; no Plutus Data decode yet.

@@ -132,18 +132,23 @@ let data_teaching_txin ~(tx_id : string) ~(index : int) ~(lovelace : int)
         ~value_encoding ();
     ]
 
-(** Minimal TxInfo stub: 16 fields.
+(** Teaching validRange stand-in: [Constr 0 [I lower; I upper]] (W6-002).
 
-    - [outputs] (index 2): [DataList] of teaching TxOut carrying lovelace_have
-      (Tier-12 X2 — real list materialization for residual FOR EACH / folds).
-    - [fee] (index 3): still [I lovelace_have] for backward-compatible residual
-      walks that project the fee teaching axis (W9–W11 PasCard/AdaBasic).
+    Residual/host walk: UnConstr → Snd → Head → UnI for lower bound. *)
+let data_teaching_valid_range ~(lower : int) ?(upper : int = lower + 1_000_000)
+    () : U.data =
+  constr 0 [ i lower; i upper ]
 
-    Documented residual indices for FE walkers (Spending/Minting TxInfo):
-    - outputs = field 2 of TxInfo fields list (after UnConstr+Snd)
-    - fee = field 3 (legacy lovelace_have) *)
+(** Teaching signatories: DataList of [B pkh] (W6-001). *)
+let data_teaching_signatories (pkhs : string list) : U.data =
+  list (List.map b pkhs)
+
+(** Minimal TxInfo stub (Conway field layout).
+
+    - [outputs] (2), [fee] (3), [valid_range] (7), [signatories] (8). *)
 let data_txinfo_stub ~(lovelace_have : int) ?(token_amount : int option = None)
-    ?output_lovelaces ?input_lovelaces
+    ?output_lovelaces ?input_lovelaces ?output_addrs
+    ?(signatories : string list = []) ?(validity_lower : int = 0)
     ?(value_encoding : value_encoding = Teaching_constr) () : U.data =
   let empty_list = list [] in
   let lovelace_list outs_opt =
@@ -152,13 +157,22 @@ let data_txinfo_stub ~(lovelace_have : int) ?(token_amount : int option = None)
   let out_loves = lovelace_list output_lovelaces in
   let in_loves = lovelace_list input_lovelaces in
   let outputs =
-    list
-      (List.mapi
-         (fun i lov ->
-           data_teaching_txout
-             ~address:(Printf.sprintf "out_addr%d" i)
-             ~lovelace:lov ~token_amount ~value_encoding ())
-         out_loves)
+    match output_addrs with
+    | Some pairs when pairs <> [] ->
+        list
+          (List.map
+             (fun (addr, lov) ->
+               data_teaching_txout ~address:addr ~lovelace:lov ~token_amount
+                 ~value_encoding ())
+             pairs)
+    | _ ->
+        list
+          (List.mapi
+             (fun i lov ->
+               data_teaching_txout
+                 ~address:(Printf.sprintf "out_addr%d" i)
+                 ~lovelace:lov ~token_amount ~value_encoding ())
+             out_loves)
   in
   let inputs =
     list
@@ -181,15 +195,19 @@ let data_txinfo_stub ~(lovelace_have : int) ?(token_amount : int option = None)
       empty_list;
       (* 4 mint *)
       empty_list;
+      (* 5 tx_certs *)
       empty_list;
+      (* 6 wdrl *)
+      data_teaching_valid_range ~lower:validity_lower ();
+      (* 7 valid_range — W6-002 *)
+      data_teaching_signatories signatories;
+      (* 8 signatories — W6-001 *)
       empty_list;
-      (* valid range stub *)
+      (* 9 redeemers *)
       empty_list;
-      (* signatories *)
+      (* 10 datums *)
       empty_list;
-      empty_list;
-      empty_list;
-      (* tx id placeholder *)
+      (* 11 tx id placeholder *)
       empty_list;
       empty_list;
       empty_list;
@@ -254,14 +272,16 @@ let project_input_lovelaces_from_ctx (ctx : U.data) : (int list, string) result
     Optional [~output_lovelaces] materializes multiple teaching TxOut rows in
     TxInfo.outputs (Tier-12 A1 FOR EACH / sum fold). Default: single output
     with [lovelace_have]. Fee field remains [I lovelace_have]. *)
-let to_script_context_data ?output_lovelaces ?input_lovelaces
+let to_script_context_data ?output_lovelaces ?input_lovelaces ?output_addrs
+    ?(signatories : string list = []) ?(validity_lower : int = 0)
     ?(value_encoding : value_encoding = Teaching_constr) (fx : t) : U.data =
   match fx with
   | Spending s ->
       constr P.ScriptContext.constr_tag
         [
           data_txinfo_stub ~lovelace_have:s.lovelace_have ?output_lovelaces
-            ?input_lovelaces ~value_encoding ();
+            ?input_lovelaces ?output_addrs ~signatories ~validity_lower
+            ~value_encoding ();
           i s.redeemer_int;
           data_script_info_spending ~tx_id:s.tx_id ~index:s.out_index
             ~beneficiary:s.datum_beneficiary ~deadline_ms:s.deadline_posix_ms;
@@ -270,7 +290,8 @@ let to_script_context_data ?output_lovelaces ?input_lovelaces
       constr P.ScriptContext.constr_tag
         [
           data_txinfo_stub ~lovelace_have:m.lovelace_have ?output_lovelaces
-            ?input_lovelaces ~value_encoding ();
+            ?input_lovelaces ?output_addrs ~signatories ~validity_lower
+            ~value_encoding ();
           i m.redeemer_int;
           data_script_info_minting ~currency_symbol:m.currency_symbol;
         ]

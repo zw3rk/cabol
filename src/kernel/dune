@@ -11,6 +11,7 @@
   purpose_view
   sc_fixture
   data_project
+  sc_predicates
   interval
   bounds
   credential

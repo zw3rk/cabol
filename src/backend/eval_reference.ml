@@ -72,7 +72,8 @@ let lookup (env : env) (name : Uplc_ast.name) : (value, string) result =
 let builtin_arity = function
   | Uplc_ast.EqualsInteger | Uplc_ast.LessThanInteger
   | Uplc_ast.LessThanEqualsInteger | Uplc_ast.AddInteger
-  | Uplc_ast.SubtractInteger | Uplc_ast.MultiplyInteger | Uplc_ast.MkCons ->
+  | Uplc_ast.SubtractInteger | Uplc_ast.MultiplyInteger | Uplc_ast.MkCons
+  | Uplc_ast.EqualsByteString | Uplc_ast.EqualsData ->
       2
   | Uplc_ast.IfThenElse -> 3
   (* DEF-027: chooseList xs a b — empty → a, non-empty → b (Plutus order). *)
@@ -174,6 +175,17 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
   (* DEF-008: BData/UnBData so multicol B-key row residuals are CEK-observable. *)
   | Uplc_ast.BData, [ VConst (Uplc_ast.ByteString bs) ] ->
       Ok (VConst (Uplc_ast.Data (Uplc_ast.B bs)))
+  (* W6-001/003: byte and Data equality for SC address/signer residual walks. *)
+  | Uplc_ast.EqualsByteString, [ a; c ] -> (
+      match (a, c) with
+      | VConst (Uplc_ast.ByteString x), VConst (Uplc_ast.ByteString y) ->
+          Ok (VConst (Uplc_ast.Bool (Bytes.equal x y)))
+      | _ -> Error (Step_fail "equalsByteString: non-bytestring args"))
+  | Uplc_ast.EqualsData, [ a; c ] -> (
+      match (a, c) with
+      | VConst (Uplc_ast.Data x), VConst (Uplc_ast.Data y) ->
+          Ok (VConst (Uplc_ast.Bool (x = y)))
+      | _ -> Error (Step_fail "equalsData: non-Data args"))
   | Uplc_ast.BData, _ -> Error (Step_fail "bData: expected bytestring")
   | Uplc_ast.UnBData, [ VConst (Uplc_ast.Data (Uplc_ast.B bs)) ] ->
       Ok (VConst (Uplc_ast.ByteString bs))

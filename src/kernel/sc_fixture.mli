@@ -33,16 +33,27 @@ type value_encoding =
 
     - TxInfo [outputs] (field 2): DataList of teaching TxOut.
     - TxInfo [inputs] (field 0): DataList of teaching TxIn (DEF-011).
-    - Optional [~output_lovelaces] / [~input_lovelaces].
+    - Optional [~output_lovelaces] / [~input_lovelaces] /
+      [~output_addrs] (address, lovelace) pairs for W6-003.
+    - Optional [~signatories] (W6-001), [~validity_lower] (W6-002).
     - [~value_encoding]: teaching Constr vs Map ADA (DEF-002).
     - TxInfo [fee] (field 3): still [I lovelace_have] for legacy walks. *)
 val to_script_context_data :
   ?output_lovelaces:int list ->
   ?input_lovelaces:int list ->
+  ?output_addrs:(string * int) list ->
+  ?signatories:string list ->
+  ?validity_lower:int ->
   ?value_encoding:value_encoding ->
   t ->
   Cabol_uplc.Uplc_ast.data
 val of_script_context_data : Cabol_uplc.Uplc_ast.data -> (t, string) result
+
+(** Teaching helpers for Wave-6 SC predicates. *)
+val data_teaching_valid_range :
+  lower:int -> ?upper:int -> unit -> Cabol_uplc.Uplc_ast.data
+
+val data_teaching_signatories : string list -> Cabol_uplc.Uplc_ast.data
 
 (** Project lovelace from teaching Constr or Map ADA Value. *)
 val project_lovelace_from_value :

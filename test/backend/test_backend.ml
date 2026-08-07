@@ -696,6 +696,71 @@ let test_eval_validator_with_sc_data_blob _ =
 (* Suite                                                                      *)
 (* -------------------------------------------------------------------------- *)
 
+
+(** Wave-6 residual SC predicates (BE-009). *)
+let test_w6_001_residual_signer _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let sc_ok =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ "ben"; "x" ]
+      fx
+  in
+  let sc_bad =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ "other" ] fx
+  in
+  let _, ev_ok = Residual_sc_pred.eval_signer_head_eq ~pkh:"ben" sc_ok in
+  let _, ev_bad = Residual_sc_pred.eval_signer_head_eq ~pkh:"ben" sc_bad in
+  assert_bool "signer accept" (Eval_reference.is_unit_success ev_ok);
+  assert_bool "signer reject" (Eval_reference.is_failure ev_bad)
+
+let test_w6_002_residual_validity _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let sc_ok =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~validity_lower:2000 fx
+  in
+  let sc_bad =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~validity_lower:100 fx
+  in
+  let _, ev_ok = Residual_sc_pred.eval_validity_lower_ok ~deadline:1000 sc_ok in
+  let _, ev_bad =
+    Residual_sc_pred.eval_validity_lower_ok ~deadline:1000 sc_bad
+  in
+  assert_bool "validity accept" (Eval_reference.is_unit_success ev_ok);
+  assert_bool "validity reject" (Eval_reference.is_failure ev_bad)
+
+let test_w6_003_residual_paid _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let sc_ok =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~output_addrs:[ ("ben", 50) ] fx
+  in
+  let sc_bad =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~output_addrs:[ ("ben", 5) ] fx
+  in
+  let _, ev_ok =
+    Residual_sc_pred.eval_first_out_paid_ge ~addr:"ben" ~need:40 sc_ok
+  in
+  let _, ev_bad =
+    Residual_sc_pred.eval_first_out_paid_ge ~addr:"ben" ~need:40 sc_bad
+  in
+  assert_bool "paid accept" (Eval_reference.is_unit_success ev_ok);
+  assert_bool "paid reject" (Eval_reference.is_failure ev_bad)
+
+let test_w6_004_residual_vault_dl _ =
+  let d_ok =
+    Cabol_kernel.Sc_predicates.data_vault_datum ~beneficiary:"b" ~custodian:"c"
+      ~deadline_ms:900 ~min_payout:1
+  in
+  let d_bad =
+    Cabol_kernel.Sc_predicates.data_vault_datum ~beneficiary:"b" ~custodian:"c"
+      ~deadline_ms:100 ~min_payout:1
+  in
+  let _, ev_ok = Residual_sc_pred.eval_vault_deadline_eq ~deadline:900 d_ok in
+  let _, ev_bad = Residual_sc_pred.eval_vault_deadline_eq ~deadline:900 d_bad in
+  assert_bool "vault dl accept" (Eval_reference.is_unit_success ev_ok);
+  assert_bool "vault dl reject" (Eval_reference.is_failure ev_bad)
+
+
 let suite =
   "backend"
   >::: [
@@ -740,6 +805,14 @@ let suite =
          >:: test_w5_014_residual_c01_mode;
          "W5-014: Residual_list_rec residual_mode=Residual"
          >:: test_w5_014_list_rec_mode;
+         "W6-001 residual signer head"
+         >:: test_w6_001_residual_signer;
+         "W6-002 residual validity lower"
+         >:: test_w6_002_residual_validity;
+         "W6-003 residual first-out paid"
+         >:: test_w6_003_residual_paid;
+         "W6-004 residual vault deadline"
+         >:: test_w6_004_residual_vault_dl;
          "DEF-018: Residual_c01 product multi-axis BE-009"
          >:: test_def018_residual_c01_product_multi_axis;
          "DEF-027: chooseList empty/non-empty deterministic"
