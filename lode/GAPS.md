@@ -1,3 +1,27 @@
+## 2026-08-07 R4 hybrid partial labeling — banks 01/04/05/07/08
+
+Chose **honest labeling** over residual strengthening for the five R4 hybrid
+banks. The machine registry now carries a declared per-fixture `bugInResidual`
+grade (`yes`/`partial`/`no`) in `scripts/blaster_status.py` (`BUG_IN_RESIDUAL`
+dict, 24 rows) → `BLASTER_STATUS.{json,md}`. The REJECT count is a *strength*
+proxy, not a localization claim; `bugInResidual` states where the exploit is
+actually enforced.
+
+- **bank-01/04/05/07/08** locked `bugInResidual: partial` via `R4_HYBRID_PARTIAL`
+  set + self-test. Their residual CEK does **not** fully re-check the named
+  attack (owner reassignment / forged lifecycle / fake config / token-leave /
+  self-collision); those semantics live mainly in theorem hyps.
+- Flip to `yes` requires a **deliberate residual strengthening + fresh Valid
+  evidence**, not an accidental dict edit (self-test blocks it).
+- No residual PROCEDUREs changed; `residualRejectCount` floors, anti-fake-close,
+  and pure-ACCEPT gates are all preserved. Only the localization label is
+  machine-enforced and made honest.
+- Strengthening toward the named attacks risks SMT timeout / Isolation-A
+  gutting → explicitly out of R4 scope (see `lode/BLASTER_NEXT.md` R4).
+
+`bank-10` is likewise `partial` (positional residualization); `bank-09` stays the
+lone `yes` among the seven residual banks.
+
 ## 2026-08-07 thin-fixture hardening — bank-06 + ctf-02
 
 Direct-path residuals hardened to lift pure/thin anti-gutting without closing
