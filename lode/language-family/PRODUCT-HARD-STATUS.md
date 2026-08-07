@@ -30,7 +30,7 @@ Legend: `open` | `partial` | `done` | `wontfix`
 | DEF-009 CardaLog N>8 X6 | **done** | `4662b912`; N=12 recursive fold; suite-cardalog | — |
 | DEF-010 Generic recursive fold API | **done** | `b8aa4fb5`; `eval_recursive_fold`; suite-backend | — |
 | DEF-011 Teaching inputs list | **done** | `b8aa4fb5`; `project_input_lovelaces*`; suite-kernel | — |
-| DEF-012 source_map honesty | **done** | residual_c01/list_rec/adabasic residual emit_source_map=false; `test_def012_*_no_empty_map`; cardalog docs | no empty skeleton on product residuals |
+| DEF-012 source_map honesty | **done** | residual_c01/list_rec/adabasic residual + PasCard bound_coll recursive/list-walk + smoke residual residual: emit_source_map=false; tests `test_def012_*_no_empty_source_map` (pascard) + backend `test_def012_*_no_empty_map` | no empty skeleton on product residuals |
 | DEF-013 A5 non-stub when pluc | **done** | `7227681f`; CLI blueprint pluc non-stub / skip_if absent | — |
 
 ## LOW (014–017)

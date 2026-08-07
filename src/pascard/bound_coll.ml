@@ -317,7 +317,8 @@ let compile_list_walk_sum ?config ?(name = "PasCard-list-walk-sum")
            c with
            language_id = "pascard";
            language_version = "0.1.0-rc1";
-           emit_source_map = true;
+           (* DEF-012: hand residual has no source_map_locs — no empty skeleton. *)
+           emit_source_map = false;
          })
   in
   let program = to_list_walk_sum_cps ~name ~threshold c in
@@ -470,7 +471,8 @@ let compile_recursive_sum ?config ?(name = "PasCard-recursive-sum")
            c with
            language_id = "pascard";
            language_version = "0.1.0-rc1";
-           emit_source_map = true;
+           (* DEF-012: hand residual (locs=None) — no empty source_map_v3. *)
+           emit_source_map = false;
          })
   in
   let program =

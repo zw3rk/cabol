@@ -5145,6 +5145,47 @@ let test_surface_recursive_sum_cps_is_recursive _ =
       assert_bool "surface recursive sum mentions nullList (recursive loop)"
         (contains_substr arts.uplc_text "nullList"))
 
+(** DEF-012: product residual recursive sum does not emit empty source_map_v3.
+    Hand residual has [source_map_locs = None]; [emit_source_map] must be false
+    so compile does not produce an empty-map skeleton theater. *)
+let test_def012_recursive_sum_no_empty_source_map _ =
+  match
+    Bound_coll.make ~name:"d12-rec" ~max_len:12 (List.init 12 succ)
+  with
+  | Error e -> assert_failure e
+  | Ok c -> (
+      let out = Bound_coll.compile_recursive_sum ~threshold:50 c in
+      match out.artifacts with
+      | None -> assert_failure "DEF-012 recursive sum compile"
+      | Some arts ->
+          assert_bool
+            "DEF-012 recursive sum: source_map_v3 must be None (no empty theater)"
+            (arts.source_map_v3 = None))
+
+(** DEF-012: list-walk residual (unrolled teaching) also has no empty map. *)
+let test_def012_list_walk_sum_no_empty_source_map _ =
+  match Bound_coll.make ~name:"d12-walk" ~max_len:4 [ 1; 2; 3; 4 ] with
+  | Error e -> assert_failure e
+  | Ok c -> (
+      let out = Bound_coll.compile_list_walk_sum ~threshold:5 c in
+      match out.artifacts with
+      | None -> assert_failure "DEF-012 list-walk compile"
+      | Some arts ->
+          assert_bool "DEF-012 list-walk: source_map_v3 None"
+            (arts.source_map_v3 = None))
+
+(** DEF-012: public surface recursive sum path inherits no-empty-map policy. *)
+let test_def012_surface_recursive_no_empty_source_map _ =
+  let out =
+    Pascard.compile_surface_recursive_sum ~threshold:50
+      ~items:(List.init 12 succ) ()
+  in
+  match out.artifacts with
+  | None -> assert_failure "DEF-012 surface recursive compile"
+  | Some arts ->
+      assert_bool "DEF-012 surface recursive: source_map_v3 None"
+        (arts.source_map_v3 = None)
+
 (** DEF-007 product-hard P1: public surface recursive sum accepts N=9.
 
     N=9 is one past the fixed-N unroll cap ([max_sum_residual_n] = 8). The
@@ -5733,6 +5774,12 @@ let suite =
          >:: test_surface_recursive_sum_n12_reject;
          "DEF-007/P1: public surface recursive sum is recursive (not unroll)"
          >:: test_surface_recursive_sum_cps_is_recursive;
+         "DEF-012: recursive sum no empty source_map_v3"
+         >:: test_def012_recursive_sum_no_empty_source_map;
+         "DEF-012: list-walk sum no empty source_map_v3"
+         >:: test_def012_list_walk_sum_no_empty_source_map;
+         "DEF-012: surface recursive sum no empty source_map_v3"
+         >:: test_def012_surface_recursive_no_empty_source_map;
          "DEF-007/P1: public surface recursive sum accepts N=9 past unroll cap"
          >:: test_surface_recursive_sum_beyond_unroll_cap;
          "DEF-007/P1: public recursive path keeps N<=8 unrolled teaching green"

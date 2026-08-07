@@ -932,7 +932,7 @@ let compile_residual_use_sc_data ?config () : Compile.compile_outcome =
            c with
            language_id;
            language_version;
-           emit_source_map = true;
+           (* DEF-012: hand residual locs=None — no empty map *) emit_source_map = false;
          })
   in
   let program = residual_use_sc_data_cps () in
@@ -1021,7 +1021,7 @@ let compile_residual_project_redeemer ?config () : Compile.compile_outcome =
            c with
            language_id;
            language_version;
-           emit_source_map = true;
+           (* DEF-012: hand residual locs=None — no empty map *) emit_source_map = false;
          })
   in
   let program = residual_project_redeemer_cps () in
@@ -1236,7 +1236,7 @@ let compile_residual_project_deadline ?config () : Compile.compile_outcome =
            c with
            language_id;
            language_version;
-           emit_source_map = true;
+           (* DEF-012: hand residual locs=None — no empty map *) emit_source_map = false;
          })
   in
   let program = residual_project_deadline_cps () in
@@ -1440,7 +1440,7 @@ let compile_residual_project_redeemer_and_deadline ?config () :
            c with
            language_id;
            language_version;
-           emit_source_map = true;
+           (* DEF-012: hand residual locs=None — no empty map *) emit_source_map = false;
          })
   in
   let program = residual_project_redeemer_and_deadline_cps () in
@@ -1560,7 +1560,7 @@ let compile_residual_project_lovelace ?config () :
            c with
            language_id;
            language_version;
-           emit_source_map = true;
+           (* DEF-012: hand residual locs=None — no empty map *) emit_source_map = false;
          })
   in
   let program = residual_project_lovelace_cps () in
@@ -1787,7 +1787,7 @@ let compile_residual_project_output_lovelace ?config () :
            c with
            language_id;
            language_version;
-           emit_source_map = true;
+           (* DEF-012: hand residual locs=None — no empty map *) emit_source_map = false;
          })
   in
   let program = residual_project_output_lovelace_cps () in
@@ -2058,7 +2058,7 @@ let compile_residual_project_three_axes ?config () :
            c with
            language_id;
            language_version;
-           emit_source_map = true;
+           (* DEF-012: hand residual locs=None — no empty map *) emit_source_map = false;
          })
   in
   let program = residual_project_three_axes_cps () in
@@ -2237,7 +2237,7 @@ let compile_residual_project_mint_axes ?config () :
            c with
            language_id;
            language_version;
-           emit_source_map = true;
+           (* DEF-012: hand residual locs=None — no empty map *) emit_source_map = false;
          })
   in
   let program = residual_project_mint_axes_cps () in
@@ -2366,7 +2366,7 @@ let compile_residual_project_constr_field ?config () :
            c with
            language_id;
            language_version;
-           emit_source_map = true;
+           (* DEF-012: hand residual locs=None — no empty map *) emit_source_map = false;
          })
   in
   let program = residual_project_constr_field_cps () in
@@ -2483,7 +2483,7 @@ let compile_residual_project_claim_amount ?config ?(max_amount = 100) () :
            c with
            language_id;
            language_version;
-           emit_source_map = true;
+           (* DEF-012: hand residual locs=None — no empty map *) emit_source_map = false;
          })
   in
   let program = residual_project_claim_amount_cps ~max_amount () in
@@ -2677,7 +2677,7 @@ let compile_residual_claim_refund_multipath ?config ?(max_amount = 100) () :
            c with
            language_id;
            language_version;
-           emit_source_map = true;
+           (* DEF-012: hand residual locs=None — no empty map *) emit_source_map = false;
          })
   in
   let program = residual_claim_refund_multipath_cps ~max_amount () in
@@ -2759,7 +2759,7 @@ let compile_residual_nulllist_termination ?config () :
            c with
            language_id;
            language_version;
-           emit_source_map = true;
+           (* DEF-012: hand residual locs=None — no empty map *) emit_source_map = false;
          })
   in
   let program = residual_nulllist_termination_cps () in
