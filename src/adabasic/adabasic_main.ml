@@ -7,7 +7,8 @@
     (headList/tailList/unIData + PAdd + PLte), not a host-folded boolean.
 
     {[
-      adabasic compile FILE.abas [-o OUT.uplc] [--source-map] [--blueprint]
+      adabasic compile FILE.abas [-o OUT.uplc] [--source-map] [--blueprint] \
+        [--mode=host|residual]
       adabasic eval FILE.abas
       adabasic cost FILE.abas
       adabasic check FILE.abas
@@ -38,7 +39,7 @@ let usage () =
   prerr_endline
     "Usage:\n\
     \  adabasic compile FILE.abas [-o OUT.uplc] [--source-map] \
-     [--blueprint]\n\
+     [--blueprint] [--mode=host|residual]\n\
     \  adabasic eval FILE.abas\n\
     \  adabasic cost FILE.abas\n\
     \  adabasic check FILE.abas\n\
@@ -46,33 +47,55 @@ let usage () =
     \  adabasic explain FILE.abas\n\
     \  adabasic format FILE.abas\n\
     \  adabasic version\n\
-    \  adabasic help"
-
-(** Does [src] read like a residual program (top-level [REQUIRE SUM] or
-    [FOR [EACH] RESIDUAL])?
-
-    Used only to label the [compile] summary line honestly; the real routing
-    happens inside [Surface.parse_and_compile] via [Basic_ir.Residual_sum] /
-    [Basic_ir.Residual_for]. *)
-let looks_like_residual (src : string) : bool =
-  let rec any = function
-    | [] -> false
-    | line :: rest ->
-        let t = String.trim line in
-        let up = String.uppercase_ascii t in
-        if
-          (String.length up >= 12 && String.sub up 0 12 = "REQUIRE SUM ")
-          || (String.length up >= 13
-             && String.sub up 0 13 = "FOR RESIDUAL ")
-          || (String.length up >= 18
-             && String.sub up 0 18 = "FOR EACH RESIDUAL ")
-        then true
-        else any rest
-  in
-  any (String.split_on_char '\n' src)
+    \  adabasic help\n\
+    \n\
+    \  compile --mode  filter by residual-honesty mode: [host] admits only\n\
+    \               host-fold programs, [residual] only on-chain residual\n\
+    \               walks; omitted reports the program's own mode"
 
 let print_diagnostics (diags : Diagnostic.t list) =
   List.iter (fun d -> prerr_endline (Diagnostic.to_string d)) diags
+
+(** W5-008: the [--mode=host|residual] filter selects which residual-honesty
+    mode [compile] reports/admits.
+
+    - [Mode_host] — the compiler decides accept/reject (host fold); only a
+      [Host_fold] artifact satisfies it.
+    - [Mode_residual] — the on-chain CEK decides via a primop list walk; only a
+      [Residual] artifact satisfies it.
+    - [Mode_any] — default: no filter, any artifact reports its own mode. *)
+type mode_filter = Mode_host | Mode_residual | Mode_any
+
+let mode_filter_of_string = function
+  | "host" | "host-fold" -> Ok Mode_host
+  | "residual" -> Ok Mode_residual
+  | _ -> Error "adabasic compile --mode: expected host|residual"
+
+(** Map a stamped artifact [residual_mode] to the honest short label printed
+    on the compile/cost summary line. Falls back to ["host-fold"] for legacy
+    artifacts that predate W5-014 (the [None] case): a residual program is
+    always stamped [Some Residual] by [Residual.config_for], so [None] can
+    only be a host fold. *)
+let mode_label (arts : Backend_artifacts.t) : string =
+  match arts.residual_mode with
+  | Some Backend_artifacts.Host_fold -> "host-fold"
+  | Some Backend_artifacts.Residual -> "residual"
+  | Some Backend_artifacts.Fixture_residual -> "fixture-residual"
+  | None -> "host-fold"
+
+(** Does [filter] admit [arts]'s stamped residual mode?
+
+    - [Mode_host] admits [Host_fold] (and legacy [None], which is a host fold)
+      but {e rejects} a genuine [Residual] artifact.
+    - [Mode_residual] admits [Residual] only.
+    - [Mode_any] admits anything (no filter). *)
+let mode_admits (filter : mode_filter) (arts : Backend_artifacts.t) : bool =
+  match (filter, arts.residual_mode) with
+  | Mode_any, _ -> true
+  | Mode_host, Some Residual -> false
+  | Mode_host, _ -> true
+  | Mode_residual, Some Residual -> true
+  | Mode_residual, _ -> false
 
 let write_text ~path text =
   Out_channel.with_open_text path (fun oc ->
@@ -199,17 +222,19 @@ let cmd_format path =
     after the UPLC (A5). When [~blueprint] and compile produced no artifacts,
     emit a one-line error marker (mirrors PasCard [cmd_compile]).
 
-    Prints a one-line residual summary after the UPLC when the source looks
-    like a residual-sum program (the line names the uplc_text length and an
-    [ok]/[fail] verdict). Honest: a non-residual program never claims the
-    residual walk. *)
-let cmd_compile path out_opt ~source_map ~blueprint =
+    W5-008: prints a [mode=<host-fold|residual|fixture-residual>] label on the
+    summary line, read from the artifact's stamped [residual_mode] — not from a
+    source-text heuristic. So [REQUIRE MAP_SUM]/[REQUIRE TX_OUTPUT_SUM] (which
+    look like plain REQUIRE lines but route to the on-chain walk) report
+    [mode=residual], while a constant [REQUIRE x > 0] host-fold reports
+    [mode=host-fold]. When [--mode=host|residual] is set, a program whose
+    stamped mode does not match is rejected with exit 1. *)
+let cmd_compile path out_opt ~source_map ~blueprint ~mode =
   match read_file path with
   | Error msg ->
       prerr_endline msg;
       1
   | Ok src ->
-      let is_residual = looks_like_residual src in
       let out = Surface.parse_and_compile src in
       let emit_blueprint () =
         if blueprint then
@@ -234,43 +259,59 @@ let cmd_compile path out_opt ~source_map ~blueprint =
             emit_blueprint ();
             1
         | Some arts ->
-            let uplc_path =
-              match out_opt with
-              | Some p -> Some p
-              | None when source_map -> Some (default_uplc_path path)
-              | None -> None
-            in
-            write_uplc ~path_opt:uplc_path arts.uplc_text;
-            let map_status =
-              if not source_map then Ok ()
-              else
-                match (uplc_path, arts.source_map_v3) with
-                | None, _ ->
-                    Error
-                      "adabasic compile: --source-map requires a file output \
-                       (-o or default .uplc path)"
-                | Some uplc, Some map_json ->
-                    let map_file = uplc ^ ".map" in
-                    write_text ~path:map_file map_json;
-                    Ok ()
-                | Some _, None ->
-                    Error
-                      "adabasic compile: --source-map requested but backend \
-                       returned no source_map_v3"
-            in
-            (match map_status with
-            | Error msg ->
-                prerr_endline msg;
-                1
-            | Ok () ->
-                if is_residual then
-                  Printf.printf "residual uplc_text length: %d ok\n"
-                    (String.length arts.uplc_text)
-                else Printf.printf "uplc_text length: %d ok\n"
-                  (String.length arts.uplc_text);
-                emit_blueprint ();
-                print_diagnostics out.diagnostics;
-                0)
+            let lbl = mode_label arts in
+            (* W5-008 [--mode] filter: reject a program whose stamped mode does
+               not match {e before} writing any UPLC, so a rejected program
+               leaves no half-written artifact. The filter is checked against
+               the artifact's real mode, not a source-text guess. *)
+            if not (mode_admits mode arts) then begin
+              Printf.eprintf
+                "adabasic compile: --mode=%s rejects this program \
+                 (stamped mode=%s)\n"
+                (match mode with
+                 | Mode_host -> "host"
+                 | Mode_residual -> "residual"
+                 | Mode_any -> "any")
+                lbl;
+              print_diagnostics out.diagnostics;
+              1
+            end
+            else begin
+              let uplc_path =
+                match out_opt with
+                | Some p -> Some p
+                | None when source_map -> Some (default_uplc_path path)
+                | None -> None
+              in
+              write_uplc ~path_opt:uplc_path arts.uplc_text;
+              let map_status =
+                if not source_map then Ok ()
+                else
+                  match (uplc_path, arts.source_map_v3) with
+                  | None, _ ->
+                      Error
+                        "adabasic compile: --source-map requires a file output \
+                         (-o or default .uplc path)"
+                  | Some uplc, Some map_json ->
+                      let map_file = uplc ^ ".map" in
+                      write_text ~path:map_file map_json;
+                      Ok ()
+                  | Some _, None ->
+                      Error
+                        "adabasic compile: --source-map requested but backend \
+                         returned no source_map_v3"
+              in
+              (match map_status with
+              | Error msg ->
+                  prerr_endline msg;
+                  1
+              | Ok () ->
+                  Printf.printf "uplc_text length: %d mode=%s ok\n"
+                    (String.length arts.uplc_text) lbl;
+                  emit_blueprint ();
+                  print_diagnostics out.diagnostics;
+                  0)
+            end
 
 (** Parse + compile; print ok/fail diagnostics only (no UPLC emit). *)
 let cmd_check path =
@@ -340,7 +381,7 @@ let cmd_cost path =
               "adabasic cost: no artifacts without Error diagnostics (internal)";
             print_diagnostics out.diagnostics;
             1
-        | Some _ -> (
+        | Some arts -> (
             if not (Residual.pluc_on_path ()) then (
               prerr_endline "adabasic cost: pluc not found on PATH (enter nix develop shell)";
               1)
@@ -352,35 +393,57 @@ let cmd_cost path =
               | Ok { cpu; mem } ->
                   let cpu_s = match cpu with Some n -> string_of_int n | None -> "?" in
                   let mem_s = match mem with Some n -> string_of_int n | None -> "?" in
-                  Printf.printf "cost: cpu=%s mem=%s (%s)\n" cpu_s mem_s
-                    (if looks_like_residual src then "residual" else "host-fold");
+                  Printf.printf "cost: cpu=%s mem=%s (mode=%s)\n" cpu_s mem_s
+                    (mode_label arts);
                   0)
 
-(** Parse [compile FILE [-o OUT] [--source-map] [--blueprint]]. *)
+(** Parse [compile FILE [-o OUT] [--source-map] [--blueprint] [--mode=HOST|RESIDUAL]].
+
+    [--mode] filters by the artifact's stamped residual-honesty mode (W5-008):
+    [host] admits only host-fold programs; [residual] admits only residual
+    programs. Omitted ⇒ [Mode_any] (report the program's own mode, no filter). *)
 let parse_compile_args (args : string list) :
-    (string * string option * bool * bool, string) result =
-  let rec loop path out source_map blueprint = function
+    (string * string option * bool * bool * mode_filter, string) result =
+  let rec loop path out source_map blueprint mode = function
     | [] -> (
         match path with
         | None -> Error "adabasic compile: missing FILE.abas"
-        | Some p -> Ok (p, out, source_map, blueprint))
+        | Some p -> Ok (p, out, source_map, blueprint, mode))
     | "-o" :: out_path :: rest ->
         if out <> None then Error "adabasic compile: duplicate -o"
-        else loop path (Some out_path) source_map blueprint rest
+        else loop path (Some out_path) source_map blueprint mode rest
     | "-o" :: [] -> Error "adabasic compile: -o requires an argument"
     | "--source-map" :: rest ->
         if source_map then Error "adabasic compile: duplicate --source-map"
-        else loop path out true blueprint rest
+        else loop path out true blueprint mode rest
     | "--blueprint" :: rest ->
         if blueprint then Error "adabasic compile: duplicate --blueprint"
-        else loop path out source_map true rest
+        else loop path out source_map true mode rest
+    | "--mode" :: m :: rest -> (
+        if mode <> Mode_any then Error "adabasic compile: duplicate --mode"
+        else
+          match mode_filter_of_string (String.lowercase_ascii m) with
+          | Error _ as e -> e
+          | Ok mf -> loop path out source_map blueprint mf rest)
+    | "--mode" :: [] ->
+        Error "adabasic compile: --mode requires an argument"
+    | flag :: rest
+      when String.length flag > 7 && String.sub flag 0 7 = "--mode=" -> (
+        let m = String.sub flag 7 (String.length flag - 7) in
+        if mode <> Mode_any then Error "adabasic compile: duplicate --mode"
+        else
+          match mode_filter_of_string (String.lowercase_ascii m) with
+          | Error _ as e -> e
+          | Ok mf -> loop path out source_map blueprint mf rest)
+    | "--mode=" :: _ ->
+        Error "adabasic compile: --mode requires an argument (host|residual)"
     | flag :: _ when String.length flag > 1 && flag.[0] = '-' ->
         Error (Printf.sprintf "adabasic compile: unknown flag %S" flag)
     | file :: rest ->
         if path <> None then Error "adabasic compile: unexpected extra argument"
-        else loop (Some file) out source_map blueprint rest
+        else loop (Some file) out source_map blueprint mode rest
   in
-  loop None None false false args
+  loop None None false false Mode_any args
 
 let main () =
   match Array.to_list Sys.argv with
@@ -421,8 +484,8 @@ let main () =
       | Error msg ->
           prerr_endline msg;
           1
-      | Ok (path, out_opt, source_map, blueprint) ->
-          cmd_compile path out_opt ~source_map ~blueprint)
+      | Ok (path, out_opt, source_map, blueprint, mode) ->
+          cmd_compile path out_opt ~source_map ~blueprint ~mode)
   | _ :: other :: _ ->
       prerr_endline (Printf.sprintf "adabasic: unknown command %S" other);
       usage ();

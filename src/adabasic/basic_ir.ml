@@ -1206,6 +1206,11 @@ let compile_program ?config (p : program) : Compile.compile_outcome =
         compiler_version = "adabasic-basic-ir";
         deterministic_seed = "adabasic-basic-ir";
         emit_source_map = true;
+        (* W5-008: a host-folded BasicIR program decides accept/reject at
+           compile time (this [fold_stmt] path), so stamp [Host_fold]. The
+           residual routes above ([try_residual]) already stamp [Residual]
+           inside their own [Backend_config] (see {!Residual.config_for}). *)
+        residual_mode = Some Backend_artifacts.Host_fold;
       })
   in
   match to_cps p with
