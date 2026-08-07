@@ -491,6 +491,149 @@ let test_surface_if_multiline _ =
       | Error e -> assert_failure e.message
       | Ok p2 -> assert_reject p2 "surface-if-multi-reject")
 
+(** W6-020 dual-parse: multi-line IF without the trailing [END IF] (terse
+    four-line form) parses to the same [If_then] as the canonical terminated
+    five-line form. No silent break of either shape. The accept branch wins
+    here (x = 5 > 0). *)
+let test_surface_if_multiline_no_endif _ =
+  let src =
+    String.concat "\n"
+      [
+        "PROGRAM MultiTerse";
+        "DIM x AS INT = 5";
+        "IF x > 0 THEN";
+        "ACCEPT";
+        "ELSE";
+        "REJECT not-positive";
+        "";
+      ]
+  in
+  match Surface.parse_program src with
+  | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
+  | Ok p ->
+      assert_accept p "surface-if-multi-no-endif";
+      let out = Basic_ir.compile_program p in
+      (match out.artifacts with
+       | None -> assert_failure "terse multi if expected artifacts"
+       | Some a -> assert_bool "uplc" (String.length a.uplc_text > 0));
+      assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics))
+
+(** W6-020 dual-parse: the terse (no [END IF]) multi-line IF resolves the
+    correct reject branch (x = 0, not > 0), matching the terminated form's
+    verdict. *)
+let test_surface_if_multiline_no_endif_reject _ =
+  let src =
+    String.concat "\n"
+      [
+        "PROGRAM MultiTerseRej";
+        "DIM x AS INT = 0";
+        "IF x > 0 THEN";
+        "ACCEPT";
+        "ELSE";
+        "REJECT not-positive";
+        "";
+      ]
+  in
+  match Surface.parse_program src with
+  | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
+  | Ok p -> assert_reject p "surface-if-multi-no-endif-reject"
+
+(** W6-020 dual-parse: the [ENDIF] and [END-IF] spellings of the optional
+    terminator still terminate a multi-line IF (regression guard for the
+    optional-terminator change). *)
+let test_surface_if_multiline_endif_spellings _ =
+  let check suffix =
+    let src =
+      String.concat "\n"
+        [
+          "PROGRAM Spell";
+          "DIM x AS INT = 5";
+          "IF x > 0 THEN";
+          "ACCEPT";
+          "ELSE";
+          "REJECT no";
+          suffix;
+          "ACCEPT";
+          "";
+        ]
+    in
+    match Surface.parse_program src with
+    | Error e ->
+        assert_failure
+          (Printf.sprintf "%s: line %d: %s" suffix e.line e.message)
+    | Ok p -> assert_accept p ("surface-if-endif-" ^ suffix)
+  in
+  check "END IF";
+  check "ENDIF";
+  check "END-IF"
+
+(** W6-022 optional [LET] assign sugar: [LET x = 5] binds [x] as an INT exactly
+    like [DIM x AS INT = 5], so a subsequent [REQUIRE x > 0] host-folds to
+    accept. This is host-fold sugar, not a mutable on-chain store. *)
+let test_surface_let_assign_int _ =
+  let src =
+    String.concat "\n"
+      [
+        "PROGRAM LetInt";
+        "LET x = 5";
+        "REQUIRE x > 0";
+        "ACCEPT";
+        "";
+      ]
+  in
+  match Surface.parse_program src with
+  | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
+  | Ok p ->
+      assert_accept p "surface-let-int";
+      let out = Basic_ir.compile_program p in
+      (match out.artifacts with
+       | None -> assert_failure "LET int expected artifacts"
+       | Some a -> assert_bool "uplc" (String.length a.uplc_text > 0));
+      assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics))
+
+(** W6-022: [LET] folds to the same verdict as the equivalent [DIM]. A
+    [LET x = 0] followed by [REQUIRE x > 0] host-folds to reject (the bound
+    constant fails the gate), mirroring [DIM x AS INT = 0]. *)
+let test_surface_let_assign_fold_reject _ =
+  let src =
+    String.concat "\n"
+      [
+        "PROGRAM LetRej";
+        "LET x = 0";
+        "REQUIRE x > 0";
+        "ACCEPT";
+        "";
+      ]
+  in
+  match Surface.parse_program src with
+  | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
+  | Ok p -> assert_reject p "surface-let-fold-reject"
+
+(** W6-022: [LET name = Call(args…)] infers INT from a [FUNCTION] call init,
+    desugaring to [DIM name AS INT = Call(args…)]. The bound value folds to the
+    call result so [REQUIRE] can compare it. *)
+let test_surface_let_assign_call _ =
+  let src =
+    String.concat "\n"
+      [
+        "PROGRAM LetCall";
+        "FUNCTION Add2(a, b) = a + b";
+        "LET x = Add2(3, 4)";
+        "REQUIRE x = 7";
+        "ACCEPT";
+        "";
+      ]
+  in
+  match Surface.parse_program src with
+  | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
+  | Ok p ->
+      assert_accept p "surface-let-call";
+      let out = Basic_ir.compile_program p in
+      (match out.artifacts with
+       | None -> assert_failure "LET call expected artifacts"
+       | Some a -> assert_bool "uplc" (String.length a.uplc_text > 0));
+      assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics))
+
 (** ABAS-0 EVALUATE surface: shared Status-enum program source. Declares
     [TYPE Status IS ENUM Ok, Pending, Failed], binds [s] to a status, and
     [EVALUATE s WHEN Ok => ACCEPT WHEN Pending => REJECT WHEN OTHER =>
@@ -4727,6 +4870,17 @@ let suite =
          "surface parse_and_compile API" >:: test_surface_parse_and_compile_api;
          "surface IF single-line" >:: test_surface_if_line;
          "surface IF multi-line END IF" >:: test_surface_if_multiline;
+         "surface IF multi-line no END IF (W6-020)"
+           >:: test_surface_if_multiline_no_endif;
+         "surface IF multi-line no END IF reject (W6-020)"
+           >:: test_surface_if_multiline_no_endif_reject;
+         "surface IF multi-line ENDIF spellings (W6-020)"
+           >:: test_surface_if_multiline_endif_spellings;
+         "surface LET assign int (W6-022)" >:: test_surface_let_assign_int;
+         "surface LET assign fold reject (W6-022)"
+           >:: test_surface_let_assign_fold_reject;
+         "surface LET assign call init (W6-022)"
+           >:: test_surface_let_assign_call;
          "surface pretty" >:: test_surface_pretty;
          (* ABAS-0 (W13): widened comparison surface *)
          "W13: comparison ops (< <= <>) REQUIRE accept/reject"

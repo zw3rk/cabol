@@ -195,6 +195,51 @@ let parse_dim_enum ~line_no line (tt : Basic_types.type_table) :
         Ok (fun body -> Dim { name; ty; init = Lit_enum tag; body })
   | _ -> err line_no "expected: DIM name AS <Enum> = tag"
 
+(** [is_let_assign line]: is this a [LET name = value] assign (W6-022)?
+
+    [LET] is optional BASIC assign sugar: [LET name = value] desugars to a
+    type-inferred [DIM name AS <T> = value], where [<T>] is [TInt] for an int
+    literal or a [FUNCTION] call, and [TBool] for a [true]/[false] literal.
+    The type is read off the RHS so the teaching surface stays terse —
+    [LET x = 5] is exactly [DIM x AS INT = 5]. *)
+let is_let_assign (line : string) : bool =
+  String.uppercase_ascii (trim line) = "LET"
+  || String.starts_with
+       ~prefix:"LET "
+       (String.uppercase_ascii (trim line))
+
+(** [parse_let_assign line]: desugar [LET name = value] into a type-inferred
+    [Dim] builder (W6-022). Returns the same [stmt -> stmt] shape as [parse_dim]
+    so the build loop can route both through the generic DIM branch. The type
+    is inferred from the RHS:
+
+      - int literal [n]              → [TInt],   init [Lit_int n]
+      - [true]/[false]               → [TBool],  init [Lit_bool b]
+      - a [Name(args…)] function call → [TInt],   init [Call …]
+
+    This is host-fold sugar only — it binds a compile-time constant exactly as
+    [DIM] does; it is not a mutable on-chain store. *)
+let parse_let_assign line :
+    ((stmt -> stmt), string) result =
+  let toks = tokens line in
+  match toks with
+  | "LET" :: name :: "=" :: rhs_toks when rhs_toks <> [] -> (
+      let rhs = String.concat " " rhs_toks in
+      match parse_int rhs with
+      | Ok i -> Ok (fun body -> Dim { name; ty = TInt; init = Lit_int i; body })
+      | Error _ -> (
+          match String.lowercase_ascii rhs with
+          | "true" ->
+              Ok (fun body -> Dim { name; ty = TBool; init = Lit_bool true; body })
+          | "false" ->
+              Ok (fun body -> Dim { name; ty = TBool; init = Lit_bool false; body })
+          | _ -> (
+              (* Function call init: LET x = Add2(3, 4). *)
+              match parse_call_expr rhs with
+              | Ok init -> Ok (fun body -> Dim { name; ty = TInt; init; body })
+              | Error m -> Error m)))
+  | _ -> Error "expected: LET name = int|true|false|Call(…)"
+
 (** RHS operand for a REQUIRE/IF comparison: an int literal, or a bare
     identifier (a [Var] that folds against [DIM]/[CONST] bindings at compile
     time). A non-int, non-identifier token is rejected. *)
@@ -294,11 +339,28 @@ let parse_if_line line =
             "expected: IF name >|>=|=|<|<=|<> int THEN ACCEPT ELSE REJECT [msg] \
              (or multi-line IF … THEN / ELSE / END IF)")
 
+(** Is a line an [END IF] terminator (any of [END IF], [ENDIF], [END-IF])?
+
+    Used by the dual-parse multi-line IF (W6-020): the terminator is
+    *optional*, so callers test the next line with [is_end_if] and consume
+    it only when present. Both the terminated and the terse (no [END IF])
+    form parse to the same [If_then]. *)
+let is_end_if (line : string) : bool =
+  let u = String.uppercase_ascii (trim line) in
+  u = "END IF" || u = "ENDIF" || u = "END-IF"
+
 (** Multi-line IF after opener [IF … THEN]:
+
       then_line
       ELSE
       else_line
-      END IF *)
+      [END IF]                      (W6-020: END IF is optional)
+
+    The closing [END IF] (also [ENDIF], [END-IF]) is optional: the terse
+    four-line form (no terminator) parses to the same [If_then] as the
+    terminated five-line form. A following line that is not an [END IF]
+    terminator is left unconsumed. This is the W6-020 dual-parse — both
+    forms compile, no silent break of the canonical terminated form. *)
 let parse_multiline_if ~cond ~line_no (rest : (int * string) list) :
     (stmt * (int * string) list, parse_error) result =
   match rest with
@@ -313,18 +375,16 @@ let parse_multiline_if ~cond ~line_no (rest : (int * string) list) :
               | (ln_el, else_line) :: xs3 -> (
                   match parse_accept_or_reject ~line_no:ln_el else_line with
                   | Error e -> Error e
-                  | Ok else_s -> (
-                      match xs3 with
-                      | (_ln, end_kw) :: xs4
-                        when
-                          let u = String.uppercase_ascii (trim end_kw) in
-                          u = "END IF" || u = "ENDIF" || u = "END-IF" ->
-                          Ok
-                            ( If_then { cond; then_s; else_s },
-                              xs4 )
-                      | (ln, _) :: _ ->
-                          err ln "expected END IF after multi-line IF else"
-                      | [] -> err ln_el "multi-line IF needs END IF"))
+                  | Ok else_s ->
+                      (* W6-020: END IF is optional. Consume it if present,
+                         otherwise the multi-line IF ends after the else
+                         branch and the next line is left to the caller. *)
+                      let after =
+                        match xs3 with
+                        | (_ln, end_kw) :: xs4 when is_end_if end_kw -> xs4
+                        | _ -> xs3
+                      in
+                      Ok (If_then { cond; then_s; else_s }, after))
               | [] -> err ln_e "ELSE needs a statement")
           | (ln, _) :: _ -> err ln "expected ELSE in multi-line IF"
           | [] -> err line_no "multi-line IF needs ELSE branch"))
@@ -1387,6 +1447,17 @@ let parse_program (src : string) : (program, parse_error) result =
                       build ~tt ~functions ~consts ~maps:(decl :: maps)
                         ~tx_outputs ~purpose ~final xs
                     with
+                    | Error e -> Error e
+                    | Ok p -> Ok { p with body = wrap p.body }))
+              else if is_let_assign line then (
+                (* LET name = value → type-inferred DIM (W6-022 assign sugar).
+                   Routes to the same Dim node as the generic DIM branch, so a
+                   [LET x = 5] binds [x] exactly as [DIM x AS INT = 5] would.
+                   Must precede the generic DIM branch. *)
+                match parse_let_assign line with
+                | Error m -> err line_no m
+                | Ok wrap -> (
+                    match build ~tt ~functions ~consts ~maps ~tx_outputs ~purpose ~final xs with
                     | Error e -> Error e
                     | Ok p -> Ok { p with body = wrap p.body }))
               else if String.starts_with ~prefix:"DIM " ul then (
