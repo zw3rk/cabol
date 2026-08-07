@@ -32,6 +32,7 @@
        DATA DIVISION.
        WORKING-STORAGE SECTION.
        77 WS-BANK-INPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-MINT-QTY    PIC S9(18) USAGE COMP-5 VALUE 0.
        LINKAGE SECTION.
        01 ACCOUNT-REDEEMER.
           05 FILLER PIC X(1).
@@ -57,6 +58,18 @@
                 RETURNING WS-BANK-INPUTS.
            IF WS-BANK-INPUTS < 1
               REJECT BECAUSE "expected bank input for account mint"
+           END-IF.
+      *
+      *    Residual hardening: the mint must carry a positive quantity
+      *    of the account-token asset. This rejects zero / burn-only
+      *    mints but does NOT pin the quantity to exactly one, so the
+      *    free-mint-extra-token attack (theorem: mint qty 2) still
+      *    ACCEPTs.
+           CALL "value-of-mint-asset"
+                USING CURRENT-POLICY-ID "A"
+                RETURNING WS-MINT-QTY.
+           IF WS-MINT-QTY < 1
+              REJECT BECAUSE "account mint quantity must be positive"
            END-IF.
 
            ACCEPT.
