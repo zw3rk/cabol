@@ -224,6 +224,8 @@ frozen residual path (W6/W7/W9/W10 stay untouched):
   residual measures a real `{cpu; mem}` pair (the UPLC parses + reduces under
   pluc — real UPLC, not just bracket text). Mirrors the PasCard / AdaBasic /
   Karda `pluc_cost` shape so the four lanes share one cost-line grammar.
+  **REPAIR1:** when pluc is present, `l5_assert_some_cost` now requires
+  `cpu > 0` AND `mem > 0` (not merely `Some`), matching the family bar.
 
 Anchors (grep verbatim):
 

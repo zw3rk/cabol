@@ -2804,10 +2804,18 @@ let test_l5_string_of_pluc_cost _ =
 let l5_skip_if_no_pluc () =
   if not (Relcore.pluc_on_path ()) then OUnit2.skip_if true "pluc not on PATH"
 
-(** Helper: assert a cost field is [Some] and return its value. *)
+(** Helper: assert a cost field is [Some n] with [n > 0].
+
+    Mirrors the PasCard / Karda family bar: a measured pluc cost must be
+    strictly positive on BOTH axes, not merely present. A zero would mean
+    pluc reported no work done — i.e. the residual did not actually reduce —
+    which is a stronger failure than a missing [Some]. *)
 let l5_assert_some_cost ~label = function
   | None -> assert_failure (label ^ ": expected Some cost")
-  | Some n -> n
+  | Some n ->
+      if n <= 0 then
+        assert_failure (Printf.sprintf "%s: expected cost > 0, got %d" label n);
+      n
 
 (** pluc measures a cost on the residual conservation UPLC (the canonical
     CardaLog residual sum/conservation program for L5). The residual is a
