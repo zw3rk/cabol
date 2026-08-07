@@ -450,6 +450,43 @@ let test_eval_idata_mkNil_unidata _ =
         (Printf.sprintf "unIData (I 4); got %s"
            (Eval_reference.string_of_outcome other))
 
+(** Tier-12: UnListData / ListData for SC outputs residual (X2 consumers). *)
+let test_eval_unlist_list_data _ =
+  let open Cabol_uplc.Uplc_ast in
+  let dlist = DataList [ I (Z.of_int 10); I (Z.of_int 3) ] in
+  let unlist =
+    Apply (Builtin UnListData, Constant (Data dlist))
+  in
+  (match Eval_reference.run (mk_program unlist) with
+  | Eval_reference.Success
+      (Eval_reference.VConst
+         (List (TyData, [ Data (I z0); Data (I z1) ])))
+    when Z.equal z0 (Z.of_int 10) && Z.equal z1 (Z.of_int 3) ->
+      ()
+  | other ->
+      assert_failure
+        (Printf.sprintf "unListData; got %s"
+           (Eval_reference.string_of_outcome other)));
+  (* Round-trip ListData on a Data list constant *)
+  let listed =
+    Apply
+      ( Builtin ListData,
+        Constant
+          (List
+             ( TyData,
+               [ Data (I (Z.of_int 7)); Data (I (Z.of_int 1)) ] )) )
+  in
+  match Eval_reference.run (mk_program listed) with
+  | Eval_reference.Success
+      (Eval_reference.VConst
+         (Data (DataList [ I z0; I z1 ])))
+    when Z.equal z0 (Z.of_int 7) && Z.equal z1 (Z.of_int 1) ->
+      ()
+  | other ->
+      assert_failure
+        (Printf.sprintf "listData; got %s"
+           (Eval_reference.string_of_outcome other))
+
 let test_eval_validator_entry_c00_accept _ =
   let config = default_config () in
   let input = make_input c00_accept_program in
@@ -523,6 +560,8 @@ let suite =
          >:: test_eval_list_null_head_tail_cons;
          "eval: iData/mkNilData/unIData"
          >:: test_eval_idata_mkNil_unidata;
+         "eval: unListData/listData (T12 outputs residual)"
+         >:: test_eval_unlist_list_data;
          "eval: evaluate_validator C00 accept"
          >:: test_eval_validator_entry_c00_accept;
          "eval: evaluate_validator C00 reject"
