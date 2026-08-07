@@ -44,6 +44,7 @@ let success_artifacts ~(config : Backend_config.t) ~(input : Backend_input.t) :
     structural_report =
       { pre_opt_ok = true; post_opt_ok = true; messages = [ "mock: ok" ] };
     build_fingerprint = fake_fingerprint ~config ~input ~uplc_text;
+    residual_mode = config.residual_mode;
   }
 
 (** Collect [TSelect] field names (same walk shape as [Compile]). *)

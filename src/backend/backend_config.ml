@@ -14,6 +14,7 @@ type t = {
   language_version : string;
   compiler_version : string;
   deterministic_seed : string;
+  residual_mode : Backend_artifacts.residual_mode option;
 }
 
 let default () =
@@ -29,4 +30,5 @@ let default () =
     language_version = "0.0.0";
     compiler_version = "dev";
     deterministic_seed = "";
+    residual_mode = None;
   }

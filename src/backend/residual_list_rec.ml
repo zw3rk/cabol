@@ -133,6 +133,7 @@ let config () : Backend_config.t =
     pretty = true;
     (* DEF-012: no empty source-map skeleton — locs are None for hand residual. *)
     emit_source_map = false;
+    residual_mode = Some Backend_artifacts.Residual;
   }
 
 let input_of (program : Cps_ast.program) : Backend_input.t =

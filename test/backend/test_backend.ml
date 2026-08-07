@@ -582,6 +582,31 @@ let test_def012_list_rec_no_empty_map _ =
       assert_bool "DEF-012 list_rec: source_map_v3 None"
         (arts.source_map_v3 = None)
 
+(** W5-014: Residual_c01 stamps residual_mode = Residual on artifacts. *)
+let test_w5_014_residual_c01_mode _ =
+  let out = Residual_c01.compile_c01 ~need:5 () in
+  match out.artifacts with
+  | None -> assert_failure "W5-014 Residual_c01 compile"
+  | Some arts -> (
+      match arts.residual_mode with
+      | Some Backend_artifacts.Residual -> ()
+      | Some m ->
+          assert_failure
+            (Printf.sprintf "expected Residual mode, got %s"
+               (Backend_artifacts.string_of_residual_mode m))
+      | None -> assert_failure "W5-014 residual_mode must be Some Residual")
+
+(** W5-014: Residual_list_rec stamps Residual mode. *)
+let test_w5_014_list_rec_mode _ =
+  let out =
+    Residual_list_rec.compile_recursive_fold ~threshold:1 ~items:[ 1 ] ()
+  in
+  match out.artifacts with
+  | None -> assert_failure "W5-014 list_rec compile"
+  | Some arts ->
+      assert_bool "list_rec residual mode"
+        (arts.residual_mode = Some Backend_artifacts.Residual)
+
 (** DEF-018: product residual path is Residual_c01 multi-axis BE-009, not
     language_id stamp alone. Same residual, opposite fixtures → opposite CEK. *)
 let test_def018_residual_c01_product_multi_axis _ =
@@ -711,6 +736,10 @@ let suite =
          >:: test_def010_recursive_fold_api;
          "DEF-002: UnMapData Map ADA Value"
          >:: test_def002_unmap_data;
+         "W5-014: Residual_c01 residual_mode=Residual"
+         >:: test_w5_014_residual_c01_mode;
+         "W5-014: Residual_list_rec residual_mode=Residual"
+         >:: test_w5_014_list_rec_mode;
          "DEF-018: Residual_c01 product multi-axis BE-009"
          >:: test_def018_residual_c01_product_multi_axis;
          "DEF-027: chooseList empty/non-empty deterministic"

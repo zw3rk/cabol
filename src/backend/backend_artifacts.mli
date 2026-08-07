@@ -9,6 +9,16 @@ type structural_report = {
   messages : string list;
 }
 
+(** W5-014 residual honesty label.
+
+    - [Host_fold] — compiler decided accept/reject; residual walk absent
+    - [Residual] — on-chain CEK decides via primop walk
+    - [Fixture_residual] — residual vars host-injected from Sc_fixture
+      ([with_sc_fixture]); not pure surface SC Data decode alone *)
+type residual_mode = Host_fold | Residual | Fixture_residual
+
+val string_of_residual_mode : residual_mode -> string
+
 type t = {
   uplc_program : Cabol_uplc.Uplc_ast.program;
   uplc_text : string;
@@ -17,4 +27,6 @@ type t = {
   source_map_v3 : string option;
   structural_report : structural_report;
   build_fingerprint : string;
+  (** [None] = legacy/unknown (pre-W5-014). Prefer explicit labels. *)
+  residual_mode : residual_mode option;
 }

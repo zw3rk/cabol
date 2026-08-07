@@ -363,6 +363,7 @@ let compile_from_cps_body (config : Backend_config.t)
                     source_map_v3;
                     structural_report;
                     build_fingerprint = fingerprint_of uplc_text;
+                    residual_mode = config.residual_mode;
                   }
                 in
                 outcome_ok ~artifacts !diags_acc

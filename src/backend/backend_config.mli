@@ -25,6 +25,8 @@ type t = {
   compiler_version : string;
   deterministic_seed : string;
   (** Reserved for per-call name supply seeding once globals are removed. *)
+  residual_mode : Backend_artifacts.residual_mode option;
+  (** W5-014 residual honesty mode stamped onto artifacts ([None] = unknown). *)
 }
 
 (** Default Cardano V3 config: O1, pretty print, no optional emits. *)
