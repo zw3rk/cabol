@@ -5068,6 +5068,134 @@ let test_recursive_path_keeps_unrolled_teaching_green _ =
       assert_bool "list-walk BE-009 unit"
         (Eval_reference.is_unit_success ev_walk)
 
+(** DEF-007 product-hard P1: public surface recursive sum accepts, N=12.
+
+    Exercises the {e public} facade entry
+    ([Pascard.compile_surface_recursive_sum] / [Pascard.eval_surface_recursive_sum])
+    rather than [Pascard.Bound_coll.compile_recursive_sum]. The residual walks
+    the list with a recursive Z-combinator loop; sum(1..12)=78 ≥ 50 → unit. This
+    is the anti-theater pair with [test_surface_recursive_sum_n12_reject] on the
+    same compiled residual. *)
+let test_surface_recursive_sum_n12_accept _ =
+  let out, ev =
+    Pascard.eval_surface_recursive_sum
+      ~threshold:50 ~items:(List.init 12 succ) ()
+  in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("surface recursive sum accept compile: " ^ diags)
+  | Some arts ->
+      assert_bool "surface recursive sum uplc non-empty"
+        (String.length arts.uplc_text > 0);
+      (* The public path lowers the recursive Z-combinator residual, not a
+         fixed-N unroll — so the compiled UPLC mentions nullList (the loop
+         test of the recursive walk). *)
+      assert_bool "surface recursive sum mentions nullList"
+        (contains_substr arts.uplc_text "nullList"));
+  assert_bool
+    (Printf.sprintf "surface recursive sum N=12 accept unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+(** DEF-007 product-hard P1: public surface recursive sum rejects, N=12.
+
+    Same public facade entry as the accept case, but the threshold (100) exceeds
+    the sum (78) → the recursive walk ends with a [PNullList]-true error branch.
+    Opposite outcome on the same compiled residual is the anti-theater bar for
+    the public recursive path. *)
+let test_surface_recursive_sum_n12_reject _ =
+  let out, ev =
+    Pascard.eval_surface_recursive_sum
+      ~threshold:100 ~items:(List.init 12 succ) ()
+  in
+  (match out.artifacts with
+  | None -> assert_failure "surface recursive sum reject compile"
+  | Some arts ->
+      assert_bool "surface recursive sum reject uplc non-empty"
+        (String.length arts.uplc_text > 0));
+  assert_bool
+    (Printf.sprintf "surface recursive sum N=12 reject Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+(** DEF-007 product-hard P1: public recursive path is genuinely recursive.
+
+    The public entry must compile a residual carrying the [VBuiltin "fix"]
+    Z-combinator and a single [PNullList] loop test (the walk body), not the
+    N-deep unrolled [PHeadList]/[PTailList] chain that the fixed-N list-walk
+    emits. Asserting on the compiled UPLC text (nullList mention) is the
+    product-hard evidence that the public path does not degrade to an unroll. *)
+let test_surface_recursive_sum_cps_is_recursive _ =
+  let out =
+    Pascard.compile_surface_recursive_sum
+      ~threshold:50 ~items:(List.init 12 succ) ()
+  in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("surface recursive sum compile: " ^ diags)
+  | Some arts ->
+      assert_bool "surface recursive sum uplc non-empty"
+        (String.length arts.uplc_text > 0);
+      assert_bool "surface recursive sum mentions nullList (recursive loop)"
+        (contains_substr arts.uplc_text "nullList"))
+
+(** DEF-007 product-hard P1: public surface recursive sum accepts N=9.
+
+    N=9 is one past the fixed-N unroll cap ([max_sum_residual_n] = 8). The
+    public recursive path must accept it (sum(1..9)=45 ≥ 30), proving the
+    public entry is not bounded by the unroll cap. This is the core
+    product-hard deliverable: a public list fold not limited to N≤8. *)
+let test_surface_recursive_sum_beyond_unroll_cap _ =
+  let out, ev =
+    Pascard.eval_surface_recursive_sum
+      ~threshold:30 ~items:(List.init 9 succ) ()
+  in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("surface recursive sum N=9 compile: " ^ diags)
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf
+       "surface recursive sum N=9 (>max_sum_residual_n=8) accept unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+(** DEF-007 product-hard P1: N≤8 unrolled teaching paths stay green alongside
+    the public recursive path.
+
+    The public recursive path is additive — the fixed-N unrolled residuals
+    ([Bound_coll.to_sum_threshold_program] / [Bound_coll.compile_list_walk_sum])
+    must keep working as teaching paths. Guards the non-goal: do not break N≤8
+    unrolled teaching paths. *)
+let test_surface_recursive_keeps_unrolled_teaching_green _ =
+  match Pascard.Bound_coll.make ~name:"xs" ~max_len:8 [ 10; 20; 5 ] with
+  | Error e -> assert_failure e
+  | Ok c ->
+      (* Fixed-N PAdd unroll. *)
+      let p_unroll =
+        Pascard.Bound_coll.to_sum_threshold_program ~threshold:30 c
+      in
+      assert_bool "unrolled sum BE-009 unit"
+        (Eval_reference.is_unit_success (eval_validator_of_program p_unroll));
+      (* Fixed-N list-walk residual. *)
+      let out_walk = Pascard.Bound_coll.compile_list_walk_sum ~threshold:30 c in
+      let ev_walk =
+        match out_walk.artifacts with
+        | None -> assert_failure "list-walk still compiles"
+        | Some arts -> Eval_reference.evaluate_validator arts
+      in
+      assert_bool "list-walk BE-009 unit"
+        (Eval_reference.is_unit_success ev_walk)
+
 (** PASC-5 W5: CLI --blueprint emits stub JSON. *)
 let test_cli_compile_blueprint _ =
   skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
@@ -5599,6 +5727,16 @@ let suite =
          >:: test_recursive_sum_cps_is_z_combinator;
          "T12/P1: recursive path keeps N<=8 unrolled teaching green"
          >:: test_recursive_path_keeps_unrolled_teaching_green;
+         "DEF-007/P1: public surface recursive sum N=12 accept"
+         >:: test_surface_recursive_sum_n12_accept;
+         "DEF-007/P1: public surface recursive sum N=12 reject (anti-theater)"
+         >:: test_surface_recursive_sum_n12_reject;
+         "DEF-007/P1: public surface recursive sum is recursive (not unroll)"
+         >:: test_surface_recursive_sum_cps_is_recursive;
+         "DEF-007/P1: public surface recursive sum accepts N=9 past unroll cap"
+         >:: test_surface_recursive_sum_beyond_unroll_cap;
+         "DEF-007/P1: public recursive path keeps N<=8 unrolled teaching green"
+         >:: test_surface_recursive_keeps_unrolled_teaching_green;
        ]
 
 let () = run_test_tt_main suite

@@ -2797,6 +2797,75 @@ let eval_residual_nulllist_termination (xs : Cabol_uplc.Uplc_ast.constant) :
   in
   (out, ev)
 
+(** {1 Tier-12 / DEF-007: product-hard public recursive sum path} *)
+
+(** Tier-12 / DEF-007 product-hard P1: compile a recursive Z-combinator list-sum
+    residual through the {e public} PasCard facade, without callers digging into
+    the [Bound_coll] module internals.
+
+    This is the first-class product surface for the recursive P1 path
+    ([Bound_coll.compile_recursive_sum]): callers pass a raw [items] list and a
+    [threshold], and get back a stamped ([language_id = "pascard"]) compiled
+    validator whose residual folds the list with a recursive Z-combinator loop
+    ([VBuiltin "fix"] + [PNullList]/[PHeadList]/[PTailList]/[PUnIData]/[PAdd]),
+    then accepts iff [threshold ≤ sum items].
+
+    The [max_len] for the internal [Bound_coll.make] is sized to the items
+    length (at least 1) so any list is admissible — unlike the fixed-N unrolled
+    teaching paths ([Bound_coll.to_sum_threshold_program] /
+    [Bound_coll.to_list_walk_sum_cps]), the recursive residual has no N≤8 cap.
+
+    Honest residual scope: this path lowers the recursive Z-combinator fold
+    residual (the substrate X6 shape), {e not} the full surface [PERFORM
+    VARYING] parse → recursive-residual lowering. The FE does not yet lower
+    surface [PERFORM VARYING] / [FOR EACH] to this recursive residual — see
+    {!Bound_coll.bounded_collections_full_bar_note}. This public path is the
+    product-hard entry for the recursive P1 residual so callers no longer reach
+    into [Bound_coll.compile_recursive_sum]. *)
+let compile_surface_recursive_sum
+    ?(name = "PasCard-surface-recursive-sum")
+    ?(reject_message = "surface-recursive-sum: below threshold") ~(threshold : int)
+    ~(items : int list) () : Compile.compile_outcome =
+  let max_len = max (List.length items) 1 in
+  match Bound_coll.make ~name ~max_len items with
+  | Error msg ->
+      ({
+         artifacts = None;
+         diagnostics =
+           [
+             Diagnostic.error ~code:"PC-SURFACE-RECURSIVE-SUM"
+               ~message:msg
+               ~language_id ~origin:Diagnostic.Lowering ();
+           ];
+       }
+        : Compile.compile_outcome)
+  | Ok c ->
+      Bound_coll.compile_recursive_sum ~name ~reject_message ~threshold c
+
+(** Tier-12 / DEF-007 product-hard P1: compile + BE-009 evaluate the public
+    recursive sum residual on the shipped compile artifacts.
+
+    Compiles via {!compile_surface_recursive_sum} (no [Bound_coll] internals)
+    and evaluates the resulting validator with [Eval_reference.evaluate_validator]
+    (the validator closes over the list constant, so no Data argument is
+    applied). Accepts iff [threshold ≤ sum items]; otherwise [Failure].
+
+    Asserting on the returned [Eval_reference.t] — not a hardcoded constant —
+    is the anti-theater bar: the same compiled residual applied to accept vs
+    reject thresholds yields opposite outcomes. *)
+let eval_surface_recursive_sum
+    ?(reject_message = "surface-recursive-sum: below threshold")
+    ~(threshold : int) ~(items : int list) () :
+    Compile.compile_outcome * Eval_reference.t =
+  let out = compile_surface_recursive_sum ~reject_message ~threshold ~items () in
+  let ev =
+    match out.artifacts with
+    | None ->
+        Eval_reference.Failure "compile surface_recursive_sum failed"
+    | Some arts -> Eval_reference.evaluate_validator arts
+  in
+  (out, ev)
+
 (** W11 / PASC-5: ledger-era execution cost via [pluc --costs-stdout].
 
     Writes the program's UPLC text to a temp file and runs

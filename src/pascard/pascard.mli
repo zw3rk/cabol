@@ -970,6 +970,51 @@ val eval_residual_nulllist_termination :
   Cabol_uplc.Uplc_ast.constant ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
+(** {1 Tier-12 / DEF-007: product-hard public recursive sum path} *)
+
+(** Tier-12 / DEF-007 product-hard P1: compile a recursive Z-combinator list-sum
+    residual through the {e public} PasCard facade (not [Bound_coll] internals).
+
+    This is the first-class product surface for the recursive P1 path: callers
+    pass a raw [items] list and a [threshold], and get back a stamped
+    ([language_id = "pascard"]) compiled validator whose residual folds the list
+    with a recursive Z-combinator loop ([VBuiltin "fix"] + [PNullList]/
+    [PHeadList]/[PTailList]/[PUnIData]/[PAdd]), then accepts iff
+    [threshold ≤ sum items]. The compiled UPLC is O(1) in list length; only the
+    CEK step count scales O(N).
+
+    Unlike the fixed-N unrolled teaching paths
+    ({!Bound_coll.to_sum_threshold_program} / {!Bound_coll.to_list_walk_sum_cps}),
+    the recursive residual has no N≤8 cap — it is the product bulk residual for
+    N>8; the unrolled N≤8 teaching paths remain. The internal [max_len] is sized
+    to the items length (at least 1) so any list is admissible.
+
+    Honest residual cap: this path lowers the recursive Z-combinator fold
+    residual (substrate X6 shape), {e not} the full surface [PERFORM VARYING]
+    parse → recursive-residual lowering. The FE does not yet lower surface
+    [PERFORM VARYING] / [FOR EACH] to this recursive residual — see
+    {!Bound_coll.bounded_collections_full_bar_note}. *)
+val compile_surface_recursive_sum :
+  ?name:string ->
+  ?reject_message:string ->
+  threshold:int ->
+  items:int list ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** Tier-12 / DEF-007 product-hard P1: compile + BE-009 evaluate the public
+    recursive sum residual via {!compile_surface_recursive_sum} (no
+    [Bound_coll] internals). Accepts iff [threshold ≤ sum items]; otherwise the
+    [Eval_reference.t] is [Failure]. Assert on the returned reference (not a
+    hardcoded constant) for anti-theater: accept vs reject thresholds on the
+    same residual yield opposite outcomes. *)
+val eval_surface_recursive_sum :
+  ?reject_message:string ->
+  threshold:int ->
+  items:int list ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
 (** {1 PASC-5 artifacts (cost report + blueprint)} *)
 
 (** Ledger-era execution units via [pluc --costs-stdout].
