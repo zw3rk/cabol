@@ -1,107 +1,129 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AdaBasic · CABOL family</title>
-    <link rel="stylesheet" href="assets/site.css">
-    <link rel="stylesheet" href="assets/highlight.js">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AdaBasic — CABOL Family</title>
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/highlight.js" defer></script>
 </head>
 <body>
 <header class="site-header">
-    <div class="header-inner">
-        <span class="product-name">AdaBasic</span>
-        <nav class="header-nav">
-            <a href="#proto">prototype→product</a>
-            <a href="#cli">CLI full</a>
-            <a href="#residual">residual mapping</a>
-            <a href="#examples">examples</a>
-            <a href="#suite">suite ~158</a>
-        </nav>
-        <div class="lang-links">
-            <a href="pascard.html">PAS</a>
-            <span>·</span>
-            <a href="adabasic.html">EN</a>
-            <span>·</span>
-            <a href="karda.html">KARDA</a>
-            <span>·</span>
-            <a href="cardalog.html">LOG</a>
-        </div>
-    </div>
+  <div class="container">
+    <a class="brand" href="index.html">CABOL <span>λ</span></a>
+    <nav class="main-nav" aria-label="Main">
+      <a href="index.html">Languages</a>
+      <a href="matrix.html">Matrix</a>
+      <a href="adabasic.html" class="active">AdaBasic</a>
+    </nav>
+  </div>
 </header>
 
-<div class="disclaimer-bar">
-    <span>⚠ research / evaluation only · no LSP · no commercial claims</span>
-    <span class="disclaimer-date">residual hard-bar 2026-08-07</span>
-</div>
+<main class="container">
+  <section class="disclaimer-banner" role="note">
+    <strong>Prototype → product residual.</strong> Examples from <code>test/adabasic</code> (surface suite). No FE LSP. <code>examples/adabasic/</code> still thin — backlog DEF-021.
+  </section>
 
-<main>
-    <section id="proto" class="hero">
-        <h1>AdaBasic — <span class="badge-proto">prototype→product</span></h1>
-        <p class="tagline">cardano scripting that started as a prototype, now on a product track.</p>
-        <p>AdaBasic evolved from a minimal script tool into a structured residual-aware language. It emits blueprint / pluc when configured. Full CLI below.</p>
-    </section>
+  <section class="page-hero">
+    <h1>AdaBasic <span class="badge proto">Prototype→product</span></h1>
+    <p class="tagline">BASIC/COBOL-flavored teaching dialect with real residual lowers: MAP sum, SC outputs FOR EACH sugar, C01 SC residual, CIP-57 blueprint when pluc is on PATH.</p>
+    <nav class="lang-subnav">
+      <a href="pascard.html">PasCard</a>
+      <a href="adabasic.html" class="active">AdaBasic</a>
+      <a href="karda.html">Karda</a>
+      <a href="cardalog.html">CardaLog</a>
+    </nav>
+  </section>
 
-    <section id="cli">
-        <h2>CLI — complete list</h2>
-        <pre><code class="language-bash">adabasic compile    [OPTIONS] input.adb
-adabasic check      [OPTIONS] input.adb
-adabasic parse      [OPTIONS] input.adb
-adabasic map-residual [OPTIONS] input.adb   # emit residual table
-adabasic blueprint  [OPTIONS] input.adb     # generate pluc when --pluc</code></pre>
-        <table>
-            <tr><th>option</th><th>description</th></tr>
-            <tr><td><code>--pluc</code></td><td>emit blueprint (requires pluc backend)</td></tr>
-            <tr><td><code>--map-only</code></td><td>only print residual mappings</td></tr>
-            <tr><td><code>--strict-c01</code></td><td>enforce C01 residual trace</td></tr>
-            <tr><td><code>--output-dir</code></td><td>target build directory</td></tr>
-            <tr><td><code>--json</code></td><td>machine readable residual dump</td></tr>
-        </table>
-    </section>
+  <section class="section">
+    <h2>CLI</h2>
+    <div class="cli-box">
+      adabasic compile FILE.abas [-o OUT.uplc] [--source-map] [--blueprint]<br>
+      adabasic eval FILE.abas<br>
+      adabasic cost FILE.abas<br>
+      adabasic check FILE.abas<br>
+      adabasic parse FILE.abas<br>
+      adabasic explain FILE.abas<br>
+      adabasic format FILE.abas<br>
+      adabasic version
+    </div>
+    <p class="small" style="margin-top:0.75rem;color:var(--text-dim)">Suite ~158 OK · language_id=adabasic</p>
+  </section>
 
-    <section id="residual">
-        <h2>FOR EACH RESIDUAL o IN SC.OUTPUTS</h2>
-        <p class="mono-block">let residual = map_outputs(o);<br>
-        let c01 = residual_to_c01(residual);<br>
-        let blueprint = if pluc_enabled() then generate_blueprint(o);</p>
-        <p>This per-output mapping is the core of AdaBasic residual product. We map every output, not just the first.</p>
-        <div class="residual-spec">
-            <span class="residual-chip">C01 residual</span>
-            <span class="residual-chip">outputs↔map</span>
-            <span class="residual-chip">blueprint when pluc</span>
-        </div>
-    </section>
+  <section class="section">
+    <h2>Surface highlights</h2>
+    <ul class="fact-list">
+      <li>✅ PROGRAM / DIM / REQUIRE / ACCEPT / REJECT · multi-line IF / EVALUATE</li>
+      <li>✅ MAP OF STRING TO INT · MAP_SUM · MAP_LOOKUP</li>
+      <li>✅ REQUIRE SC_OUTPUTS_SUM · FOR EACH RESIDUAL o IN SC.OUTPUTS (alias)</li>
+      <li>✅ residual sum over closed lists · C01 SC residual BE-009</li>
+      <li>🟡 blueprint non-stub when pluc present; stub when absent</li>
+      <li>⬜ FE LSP · thin examples/ directory</li>
+    </ul>
+  </section>
 
-    <section id="examples">
-        <h2>examples — <code>language-adabasic</code></h2>
-        <pre><code class="language-adabasic">-- simple spending
-program Pay
-params ctx
-let min_ada = 2_000_000
-let addr = 0x1a2b...
-require (tx_out >= min_ada) and (addr_is_valid addr)
-accept</code></pre>
-        <pre><code class="language-adabasic">-- residual pattern
-program Collect
-params ctx
-let total = sum(map outputs)
-require (total > 8) and (total < 1000)
-accept</code></pre>
-    </section>
+  <section class="section">
+    <h2>Example contracts</h2>
+    <div class="example-stack">
+      <div>
+        <div class="example-caption">DEF-006 — FOR EACH sugar over real SC.OUTPUTS (alias of SC_OUTPUTS_SUM)</div>
+        <pre><code class="language-adabasic">PROGRAM Def006ScOut
+FOR EACH RESIDUAL o IN SC.OUTPUTS >= 9
+ACCEPT</code></pre>
+      </div>
 
-    <section id="suite">
-        <h2>suite ~158 ✓</h2>
-        <p class="suite-note">All tests pass · residual outputs over every SC output · no LSP.</p>
-        <div class="tool-matrix">
-            <span>compiles to pluc ✔</span>
-            <span>residual per output ✔</span>
-            <span>no LSP ✖</span>
-        </div>
-    </section>
+      <div>
+        <div class="example-caption">A1 — named residual requirement (same residual lower)</div>
+        <pre><code class="language-adabasic">PROGRAM A1ScOut
+REQUIRE SC_OUTPUTS_SUM >= 9
+ACCEPT</code></pre>
+      </div>
+
+      <div>
+        <div class="example-caption">W14 — MAP residual sum (byte-identical UPLC to MAP_SUM path)</div>
+        <pre><code class="language-adabasic">PROGRAM MapRes
+DIM m AS MAP OF STRING TO INT = { "a" = 1, "b" = 5 }
+REQUIRE MAP_SUM m >= 6
+ACCEPT</code></pre>
+      </div>
+
+      <div>
+        <div class="example-caption">MAP_LOOKUP residual require</div>
+        <pre><code class="language-adabasic">PROGRAM MapLookup
+DIM m AS MAP OF STRING TO INT = { "a" = 1, "b" = 5 }
+REQUIRE MAP_LOOKUP(m, "a") = 1
+ACCEPT</code></pre>
+      </div>
+
+      <div>
+        <div class="example-caption">Teaching gate — host IF surface</div>
+        <pre><code class="language-adabasic">PROGRAM Gate
+DIM x AS INT = 5
+IF x > 0 THEN ACCEPT ELSE REJECT bad
+</code></pre>
+      </div>
+
+      <div>
+        <div class="example-caption">FOR EACH RESIDUAL over TX_OUTPUTS stand-in list</div>
+        <pre><code class="language-adabasic">PROGRAM ForEachOuts
+DIM outs AS TX_OUTPUTS = [ 1, 2, 3 ]
+FOR EACH RESIDUAL o IN outs >= 6
+ACCEPT</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Honesty</h2>
+    <p class="tagline">FOR EACH is residual sugar (on-chain list fold), not host iteration. SC.OUTPUTS uses ScriptContext fixtures under BE-009 — not a full commercial multi-asset Map Value product alone (Map_ada exists on kernel).</p>
+    <p><a class="button" href="matrix.html">Feature matrix →</a></p>
+  </section>
 </main>
 
 <footer class="site-footer">
-    <p>CABOL family · <a href="pascard.html">pascard</a> · <a href="karda.html">karda</a> · <a href="cardalog.html">cardalog</a></p>
+  <div class="container">
+    <p>AdaBasic · CABOL language family · residual product-hard bar 2026-08-07</p>
+  </div>
 </footer>
 </body>
 </html>

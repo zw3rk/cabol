@@ -1,80 +1,112 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CardaLog · CABOL family</title>
-    <link rel="stylesheet" href="assets/site.css">
-    <link rel="stylesheet" href="assets/highlight.js">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CardaLog — CABOL Family</title>
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/highlight.js" defer></script>
 </head>
 <body>
 <header class="site-header">
-    <div class="header-inner">
-        <span class="product-name">CardaLog</span>
-        <nav class="header-nav">
-            <a href="#facts">FACT/RULE</a>
-            <a href="#threshold">THRESHOLD</a>
-            <a href="#explain">EXPLAIN</a>
-            <a href="#cli">CLI</a>
-            <a href="#suite">suite ~121</a>
-        </nav>
-        <div class="lang-links">
-            <a href="pascard.html">PAS</a>
-            <span>·</span>
-            <a href="adabasic.html">ADA</a>
-            <span>·</span>
-            <a href="karda.html">KARDA</a>
-            <span>·</span>
-            <a href="cardalog.html">EN</a>
-        </div>
-    </div>
+  <div class="container">
+    <a class="brand" href="index.html">CABOL <span>λ</span></a>
+    <nav class="main-nav" aria-label="Main">
+      <a href="index.html">Languages</a>
+      <a href="matrix.html">Matrix</a>
+      <a href="cardalog.html" class="active">CardaLog</a>
+    </nav>
+  </div>
 </header>
 
-<div class="disclaimer-bar">
-    <span>⚠ honest research · no LSP · source_map often None</span>
-    <span class="disclaimer-date">residual hard-bar 2026-08-07</span>
-</div>
+<main class="container">
+  <section class="disclaimer-banner" role="note">
+    <strong>Prototype residual.</strong> Finite facts/rules host-side; residual UPLC decides accept/reject. SC <em>outputs-list</em> residual is product-hard (not redeemer-only). No FE LSP.
+  </section>
 
-<main>
-    <section class="hero" id="facts">
-        <h1>CardaLog — <span class="badge-logic">FACT / RULE / EXPLAIN</span></h1>
-        <p>Language track with EXPLAIN tree — for cardano residual sum over SC outputs.</p>
-    </section>
+  <section class="page-hero">
+    <h1>CardaLog <span class="badge proto">Prototype residual</span></h1>
+    <p class="tagline">Finite Datalog/Horn surface for Cardano policies: FACT bags, THRESHOLD residual sum, RULE derivation → residual, FORBID NAF stand-in, explain tree, SC outputs lovelace SUM.</p>
+    <nav class="lang-subnav">
+      <a href="pascard.html">PasCard</a>
+      <a href="adabasic.html">AdaBasic</a>
+      <a href="karda.html">Karda</a>
+      <a href="cardalog.html" class="active">CardaLog</a>
+    </nav>
+  </section>
 
-    <section id="threshold">
-        <h2>residual aggregates (not redeemer-only)</h2>
-        <p>We sum over SC outputs — all outputs, not just the redeemer. The recursive sum works when N&gt;8.</p>
-        <pre><code class="language-cardalog">FACT total_value = sum(outputs)
-THRESHOLD total_value > 100
-RULE output_addr(X) :- X in outputs, X.value > 0
-EXPLAIN output_addr(_)</code></pre>
-    </section>
+  <section class="section">
+    <h2>CLI</h2>
+    <div class="cli-box">
+      cardalog explain FILE<br>
+      cardalog compile FILE [-o OUT.uplc] [--source-map]<br>
+      cardalog version
+    </div>
+    <p class="small" style="margin-top:0.75rem;color:var(--text-dim)">
+      Suite ~121 OK · residual compiles often use emit_source_map=false (honest None)
+    </p>
+  </section>
 
-    <section id="explain">
-        <h2>host explain tree</h2>
-        <p>Use <code>explain</code> to get a trace of residual decisions. Source_map is often <code>None</code> — we are honest about this limitation.</p>
-    </section>
+  <section class="section">
+    <h2>Surface highlights</h2>
+    <ul class="fact-list">
+      <li>✅ FACT pred(ints). · THRESHOLD · residual sum fold</li>
+      <li>✅ RULE head(V) :- body(V). → host derive + residual on derived column</li>
+      <li>✅ FORBID pred. → residual NAF stand-in (allow sum ∧ empty forbid bag)</li>
+      <li>✅ residual SC outputs-list lovelace SUM (DEF-003 product-hard)</li>
+      <li>✅ N&gt;8 recursive fold (DEF-009 / X6)</li>
+      <li>✅ explain planner tree (host)</li>
+      <li>⬜ unbounded Prolog in UPLC · FE LSP · thin examples/cardalog/</li>
+    </ul>
+  </section>
 
-    <section id="cli">
-        <h2>CLI</h2>
-        <pre><code class="language-bash">cardalog explain   input.clog   --tree
-cardalog compile   input.clog   --residual-all
-cardalog threshold input.clog   --set 1000</code></pre>
-    </section>
+  <section class="section">
+    <h2>Example contracts</h2>
+    <div class="example-stack">
+      <div>
+        <div class="example-caption">W8 sum-threshold residual — 10+20 ≥ 25</div>
+        <pre><code class="language-cardalog">FACT payment(10).
+FACT payment(20).
+THRESHOLD 25.</code></pre>
+      </div>
 
-    <section id="suite">
-        <h2>suite ~121 ✓</h2>
-        <p>All tests pass · no LSP · honest source_map omission.</p>
-        <div class="residual-spec">
-            <span class="residual-chip">SC output sum</span>
-            <span class="residual-chip">N&gt;8 recursion</span>
-            <span class="residual-chip">source_map none</span>
-        </div>
-    </section>
+      <div>
+        <div class="example-caption">W10 RULE residual — derive ok(X) then sum derived column</div>
+        <pre><code class="language-cardalog">FACT payment(5).
+FACT payment(15).
+RULE ok(X) :- payment(X).
+THRESHOLD 10.</code></pre>
+      </div>
+
+      <div>
+        <div class="example-caption">W9 NAF stand-in — FORBID bag must be empty on-chain</div>
+        <pre><code class="language-cardalog">FACT payment(10).
+FACT payment(20).
+THRESHOLD 25.
+FORBID forbidden.</code></pre>
+      </div>
+
+      <div>
+        <div class="example-caption">API residual (not surface file) — SC outputs lovelace SUM (DEF-003)</div>
+        <pre><code class="language-cardalog"># Package API:
+# Relcore.eval_residual_sc_outputs_sum ~name ~threshold
+# UnConstrData → TxInfo outputs → UnListData → recursive lovelace sum
+# multi-blob accept/reject under BE-009 — NOT redeemer-only</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Honesty</h2>
+    <p class="tagline">Host resolves finite facts/rules; residual UPLC owns the on-chain accept/reject. This is not ISO Datalog and not unbounded resolution on-chain. Redeemer-only residual is obsolete for SC claims — outputs-list residual is the product path.</p>
+    <p><a class="button" href="matrix.html">Feature matrix →</a></p>
+  </section>
 </main>
 
 <footer class="site-footer">
-    <p>CABOL family · <a href="pascard.html">pascard</a> · <a href="adabasic.html">adabasic</a> · <a href="karda.html">karda</a></p>
+  <div class="container">
+    <p>CardaLog · CABOL language family · residual product-hard bar 2026-08-07</p>
+  </div>
 </footer>
 </body>
 </html>

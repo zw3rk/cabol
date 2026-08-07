@@ -1,104 +1,145 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PasCard · CABOL family</title>
-    <link rel="stylesheet" href="assets/site.css">
-    <link rel="stylesheet" href="assets/highlight.js">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PasCard — CABOL Family</title>
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/highlight.js" defer></script>
 </head>
 <body>
-<!-- sticky header -->
 <header class="site-header">
-    <div class="header-inner">
-        <span class="product-name">PasCard</span>
-        <nav class="header-nav">
-            <a href="#overview">Overview</a>
-            <a href="#surface">Surface sketch</a>
-            <a href="#cli">CLI</a>
-            <a href="#residual">Residual</a>
-            <a href="#examples">Contracts</a>
-            <a href="#matrix">Matrix</a>
-            <a href="#suite">Suite ~249 ✓</a>
-        </nav>
-        <div class="lang-links">
-            <a href="pascard.html">EN</a>
-            <span>·</span>
-            <a href="adabasic.html">ADA</a>
-            <span>·</span>
-            <a href="karda.html">KARDA</a>
-            <span>·</span>
-            <a href="cardalog.html">LOG</a>
-        </div>
-    </div>
+  <div class="container">
+    <a class="brand" href="index.html">CABOL <span>λ</span></a>
+    <nav class="main-nav" aria-label="Main">
+      <a href="index.html">Languages</a>
+      <a href="matrix.html">Matrix</a>
+      <a href="pascard.html" class="active">PasCard</a>
+    </nav>
+  </div>
 </header>
 
-<!-- disclaimer banner -->
-<div class="disclaimer-bar">
-    <span>⚠ evaluation / research use — no commercial product claim · no LSP features</span>
-    <span class="disclaimer-date">residual hard-bar 2026-08-07</span>
-</div>
+<main class="container">
+  <section class="disclaimer-banner" role="note">
+    <strong>Product track · pre-release.</strong> Examples from <code>examples/pascard/</code> and <code>test/pascard/fixtures/</code>. No FE LSP.
+  </section>
 
-<main>
-    <section class="hero" id="overview">
-        <h1>PasCard — <span class="badge-product">product track</span></h1>
-        <p class="tagline">cardano smart contract surface with focused residual guarantees.</p>
-        <p>PasCard is a compact, typed cardano contract language that compiles to blueprint / pluc. It tracks residual values precisely, with recursive sums bounded by explicit thresholds. No LSP – minimal pragmatic tooling.</p>
-    </section>
+  <section class="page-hero">
+    <h1>PasCard <span class="badge product">Product track</span></h1>
+    <p class="tagline">Pascal-ish line surface → UPLC via shared backend. Live residual SC (C01/C06), case/variant, bounded lists, recursive sum N&gt;8, CLI with blueprint and pluc costs.</p>
+    <nav class="lang-subnav" aria-label="Languages">
+      <a href="pascard.html" class="active">PasCard</a>
+      <a href="adabasic.html">AdaBasic</a>
+      <a href="karda.html">Karda</a>
+      <a href="cardalog.html">CardaLog</a>
+    </nav>
+  </section>
 
-    <section id="surface">
-        <h2>surface sketch</h2>
-        <div class="surface-grid">
-            <div class="surface-block">
-                <h3>core constructs</h3>
-                <ul>
-                    <li><code>program</code> + <code>params</code></li>
-                    <li><code>purpose</code> (spending / minting)</li>
-                    <li>let-binding with literals</li>
-                    <li>require-chain: <code>require-eq</code>, <code>require-lt</code>, <code>require-le</code> with boolean <code>and</code></li>
-                    <li><code>accept</code> final</li>
-                </ul>
-            </div>
-            <div class="surface-block">
-                <h3>residual discipline</h3>
-                <ul>
-                    <li>residual product bar: C01 / C06 simple</li>
-                    <li>recursive sum allowed for N &gt; 8 (depth-bounded)</li>
-                    <li>no hidden queries – sum only via explicit threshold</li>
-                    <li>static residual map emitted at compile</li>
-                </ul>
-            </div>
-        </div>
-    </section>
+  <section class="section">
+    <h2>CLI</h2>
+    <div class="cli-box">
+      pascard compile FILE.pascard [-o OUT.uplc] [--source-map] [--cost-report] [--blueprint]<br>
+      pascard check FILE.pascard<br>
+      pascard parse FILE.pascard<br>
+      pascard version
+    </div>
+    <p class="small" style="margin-top:0.75rem;color:var(--text-dim)">
+      Build: <code>make pascard</code> · examples: <code>make examples-pascard</code> · suite ~249 OK
+    </p>
+  </section>
 
-    <section id="cli">
-        <h2>CLI — <code>pascard</code></h2>
-        <pre><code class="language-bash">pascard compile   input.card.psc   --out-dir ./build
-pascard check     contract.psc      --strict-residual
-pascard parse     snippet.psc       --pretty-errors</code></pre>
-        <table class="cli-flags">
-            <tr><th>flag</th><th>effect</th></tr>
-            <tr><td><code>--residual-min</code></td><td>enforce minimum residual sum</td></tr>
-            <tr><td><code>--max-recursion N</code></td><td>override N&gt;8 recursion guard</td></tr>
-            <tr><td><code>--emit-blueprint</code></td><td>produce pluc blueprint json</td></tr>
-            <tr><td><code>--quiet</code></td><td>suppress non-warning output</td></tr>
-        </table>
-    </section>
+  <section class="section">
+    <h2>Surface highlights</h2>
+    <ul class="fact-list">
+      <li>✅ Menhir + RD fallback · require chains · multi-line case/if</li>
+      <li>✅ enum / variant / record · schema fingerprint lock</li>
+      <li>✅ C01 residual SC + C06 mint residual (fixture-bound paths)</li>
+      <li>✅ bound / list / threshold · recursive sum API (N&gt;8)</li>
+      <li>✅ six purposes parse+compile · blueprint / pluc when present</li>
+      <li>⬜ FE LSP · some residuals honest <code>source_map_v3=None</code></li>
+    </ul>
+  </section>
 
-    <section id="residual" class="residual-bar">
-        <h2>residual product bar (hard)</h2>
-        <div class="residual-spec">
-            <span class="residual-chip">C01/C06 SC</span>
-            <span class="residual-chip">recursive sum N&gt;8</span>
-            <span class="residual-chip">no LSP claims</span>
-        </div>
-        <p>All PasCard contracts must emit residual map compliant with C01 / C06 simple contract category. Recursive closures allowed only when N &gt; 8, enforced statically.</p>
-    </section>
+  <section class="section">
+    <h2>Example contracts</h2>
+    <div class="example-stack">
+      <div>
+        <div class="example-caption">examples/pascard/c01_case_redeemer.pascard — case + lovelace gate</div>
+        <pre><code class="language-pascard"># C01 case redeemer showcase (standalone host folds for CLI).
+# Fixture-bound residual path: test/pascard/fixtures/c01_live_case.pascard
+program C01CaseRedeemer
+params ctx
+purpose spending
+redeemer 0
+case redeemer_tag
+when 0
+  require-lt 500 1000
+  lovelace-leq 5 10
+  accept
+when 1
+  reject refund
+otherwise
+  reject bad-redeemer
+end-case</code></pre>
+      </div>
 
-    <section id="examples">
-        <h2>example contracts — <code>language-pascard</code></h2>
-        <div class="code-example">
-            <pre><code class="language-pascard">program C01RequireAnd
+      <div>
+        <div class="example-caption">examples/pascard/c01_variant_action.pascard — variant tags as case arms</div>
+        <pre><code class="language-pascard">program C01VariantAction
+params ctx
+purpose spending
+type VestingAction variant Claim Refund
+schema ActionLock 1 action:VestingAction
+redeemer 0
+case redeemer_tag
+when Claim
+  require-lt 500 1000
+  accept
+when Refund
+  reject refund
+otherwise
+  reject bad-action
+end-case</code></pre>
+      </div>
+
+      <div>
+        <div class="example-caption">examples/pascard/c06_mint_sc.pascard — minting purpose + schema</div>
+        <pre><code class="language-pascard">program C06MintSc
+params ctx
+purpose minting
+redeemer 0
+schema PolicyMeta 1 policy:CurrencySymbol amount:TokenAmount
+require-eq redeemer_tag 0
+lovelace-leq 5 10
+accept</code></pre>
+      </div>
+
+      <div>
+        <div class="example-caption">examples/pascard/c04_list_threshold.pascard — bound list (host fold; uncosted teaching)</div>
+        <pre><code class="language-pascard">program C04ListThreshold
+params ctx
+purpose spending
+bound signers 8
+list signers 1 1 1 0 1
+threshold 3 of present
+accept</code></pre>
+      </div>
+
+      <div>
+        <div class="example-caption">test/pascard/fixtures/c01_live_sc.pascard — residual SC vars (fixture inject, not bare CLI)</div>
+        <pre><code class="language-pascard"># Live SC: residual checks on with_sc_fixture flat params.
+program C01LiveSc
+params ctx
+purpose spending
+require-eq redeemer_tag 0
+require-lt 500 deadline_ms
+require-le lovelace_need lovelace_have
+accept</code></pre>
+      </div>
+
+      <div>
+        <div class="example-caption">examples/pascard/c01_require_and.pascard — require chain</div>
+        <pre><code class="language-pascard">program C01RequireAnd
 params ctx
 purpose spending
 let redeemer_tag = 0
@@ -107,35 +148,21 @@ let lovelace_need = 5
 let lovelace_have = 10
 require-eq redeemer_tag 0 and require-lt 500 deadline_ms and require-le lovelace_need lovelace_have
 accept</code></pre>
-        </div>
-        <div class="code-example">
-            <pre><code class="language-pascard">program simpleMint
-params ctx
-purpose minting
-let policy_id = 0xaff0
-let amount = 100
-require-eq policy_id 0xaff0 and require-eq amount 100
-accept</code></pre>
-        </div>
-    </section>
+      </div>
+    </div>
+  </section>
 
-    <section id="matrix">
-        <h2>tooling mini-matrix</h2>
-        <table class="matrix">
-            <tr><th>capability</th><th>pascard</th></tr>
-            <tr><td>compile to blueprint</td><td>✔</td></tr>
-            <tr><td>residual analysis</td><td>✔ static</td></tr>
-            <tr><td>LSP / IDE</td><td>✖ (no)</td></tr>
-            <tr><td>recursion guard N&gt;8</td><td>✔</td></tr>
-            <tr><td>suite passes</td><td>✔ 249 tests</td></tr>
-        </table>
-        <p class="suite-note"><strong>suite ~249 ✓</strong> · all examples validated · no LSP.</p>
-    </section>
+  <section class="section">
+    <h2>Honesty</h2>
+    <p class="tagline">Recursive bulk (P1) is a public API path; fixed N≤8 unrolls remain teaching. Live SC uses fixture injection / residual CEK — not full on-chain TxInfo decode of every Plutus V3 field.</p>
+    <p><a class="button" href="matrix.html">Feature matrix →</a></p>
+  </section>
 </main>
 
 <footer class="site-footer">
-    <p>CABOL family · <a href="adabasic.html">adabasic</a> · <a href="karda.html">karda</a> · <a href="cardalog.html">cardalog</a></p>
-    <p class="footer-residual">residual product hard-bar · 2026-08-07</p>
+  <div class="container">
+    <p>PasCard · CABOL language family · residual product-hard bar 2026-08-07</p>
+  </div>
 </footer>
 </body>
 </html>

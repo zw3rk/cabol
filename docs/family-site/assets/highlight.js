@@ -2,11 +2,31 @@ document.addEventListener('DOMContentLoaded', function () {
   const codeBlocks = document.querySelectorAll('pre code.language-pascard, pre code.language-adabasic, pre code.language-karda, pre code.language-cardalog, pre code.language-cabol');
 
   const keywords = {
-    pascard: ['program', 'params', 'purpose', 'spending', 'minting', 'let', 'require-eq', 'require-lt', 'require-le', 'require-gt', 'require-ge', 'require-ne', 'require-between', 'require-and', 'accept', 'reject', 'and', 'if', 'case', 'when', 'type', 'function'],
-    adabasic: ['PROGRAM', 'DIM', 'AS', 'INT', 'BOOL', 'MAP', 'OF', 'STRING', 'TO', 'REQUIRE', 'ACCEPT', 'REJECT', 'FOR', 'EACH', 'RESIDUAL', 'IN', 'SC.OUTPUTS', 'THEN', 'ELSE', 'END', 'IF', 'EVALUATE', 'WHEN', 'OTHER', 'TYPE', 'ENUM', 'CONST'],
+    pascard: [
+      'program', 'params', 'purpose', 'spending', 'minting', 'certifying',
+      'rewarding', 'voting', 'proposing', 'let', 'redeemer', 'schema',
+      'require-eq', 'require-lt', 'require-le', 'require-gt', 'require-ge',
+      'require-ne', 'require-between', 'require-and', 'require-len',
+      'lovelace-leq', 'accept', 'reject', 'and', 'if', 'case', 'when',
+      'otherwise', 'end-case', 'type', 'variant', 'record', 'function',
+      'end-function', 'bound', 'list', 'threshold', 'of', 'present'
+    ],
+    adabasic: [
+      'PROGRAM', 'DIM', 'AS', 'INT', 'BOOL', 'MAP', 'OF', 'STRING', 'TO',
+      'TX_OUTPUTS', 'REQUIRE', 'ACCEPT', 'REJECT', 'FOR', 'EACH', 'RESIDUAL',
+      'IN', 'SC.OUTPUTS', 'THEN', 'ELSE', 'END', 'IF', 'EVALUATE', 'WHEN',
+      'OTHER', 'TYPE', 'ENUM', 'CONST', 'MAP_SUM', 'MAP_LOOKUP',
+      'SC_OUTPUTS_SUM'
+    ],
     karda: ['TABLE', 'ROW', 'THRESHOLD', 'GROUP'],
-    cardalog: ['FACT', 'RULE', 'THRESHOLD', 'FORBID', 'EXPLAIN', 'COLUMN'],
-    cabol: ['IDENTIFICATION', 'DIVISION', 'PROCEDURE', 'CONTRACT', 'REQUIRE', 'ACCEPT', 'REJECT', 'MOVE', 'SET']
+    cardalog: ['FACT', 'RULE', 'THRESHOLD', 'FORBID', 'EXPLAIN', 'COLUMN', 'PREDICATE'],
+    cabol: [
+      'IDENTIFICATION', 'DIVISION', 'ENVIRONMENT', 'DATA', 'WORKING-STORAGE',
+      'LINKAGE', 'PROCEDURE', 'CONFIGURATION', 'SECTION', 'CONTRACT-ID',
+      'SCRIPT-PURPOSE', 'SPENDING', 'MINTING', 'REQUIRE', 'ACCEPT', 'REJECT',
+      'BECAUSE', 'MOVE', 'SET', 'IF', 'NOT', 'END-IF', 'PIC', 'VALUE',
+      'COMPILER-TARGET', 'MAIN-LOGIC', 'AUTHOR', 'DATE-WRITTEN'
+    ]
   };
 
   function escapeHtml(text) {

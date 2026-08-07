@@ -1,77 +1,121 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Karda · CABOL family</title>
-    <link rel="stylesheet" href="assets/site.css">
-    <link rel="stylesheet" href="assets/highlight.js">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Karda — CABOL Family</title>
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/highlight.js" defer></script>
 </head>
 <body>
 <header class="site-header">
-    <div class="header-inner">
-        <span class="product-name">Karda</span>
-        <nav class="header-nav">
-            <a href="#surface">minimal surface</a>
-            <a href="#syntax">TABLE/ROW</a>
-            <a href="#cli">CLI</a>
-            <a href="#suite">suite ~156</a>
-        </nav>
-        <div class="lang-links">
-            <a href="pascard.html">PAS</a>
-            <span>·</span>
-            <a href="adabasic.html">ADA</a>
-            <span>·</span>
-            <a href="karda.html">EN</a>
-            <span>·</span>
-            <a href="cardalog.html">LOG</a>
-        </div>
-    </div>
+  <div class="container">
+    <a class="brand" href="index.html">CABOL <span>λ</span></a>
+    <nav class="main-nav" aria-label="Main">
+      <a href="index.html">Languages</a>
+      <a href="matrix.html">Matrix</a>
+      <a href="karda.html" class="active">Karda</a>
+    </nav>
+  </div>
 </header>
 
-<div class="disclaimer-bar">
-    <span>⚠ research tool · no LSP · no commercial claims</span>
-    <span class="disclaimer-date">residual hard-bar 2026-08-07</span>
-</div>
+<main class="container">
+  <section class="disclaimer-banner" role="note">
+    <strong>Library + minimal surface.</strong> TABLE/ROW/THRESHOLD surface is real; Constr-row recursive bulk and biloc B+I live primarily as package APIs. No FE LSP. Docs may lag (DEF-014).
+  </section>
 
-<main>
-    <section class="hero" id="surface">
-        <h1>Karda — <span class="badge-minimal">minimal surface</span></h1>
-        <p class="tagline">TABLE / ROW / THRESHOLD — recursive bulk with a single idea.</p>
-    </section>
+  <section class="page-hero">
+    <h1>Karda <span class="badge lib">Library + surface</span></h1>
+    <p class="tagline">Finite table bulk for Cardano residuals: line-oriented TABLE surface for sum-threshold, plus ArrayCore Constr-row recursive walks and multi-column biloc rows under product-hard bar.</p>
+    <nav class="lang-subnav">
+      <a href="pascard.html">PasCard</a>
+      <a href="adabasic.html">AdaBasic</a>
+      <a href="karda.html" class="active">Karda</a>
+      <a href="cardalog.html">CardaLog</a>
+    </nav>
+  </section>
 
-    <section id="syntax">
-        <h2>core : TABLE / ROW / THRESHOLD</h2>
-        <p>Constr-row recursive bulk with biloc (B+I) semantics. Minimal syntax that maps to constrained residual sums.</p>
-        <pre><code class="language-karda">TABLE tx_outputs AS rows
-ROW r IN rows
-THRESHOLD sum(r.value) > 8
-CHECK r.address = 0x00ab
-ACCEPT</code></pre>
-        <p>Recursive bulk is expressed via <code>ROW</code> plus <code>THRESHOLD</code> — depth automatically bounded.</p>
-    </section>
+  <section class="section">
+    <h2>CLI</h2>
+    <div class="cli-box">
+      karda version<br>
+      karda compile FILE [-o OUT.uplc]<br>
+      karda eval FILE<br>
+      karda cost FILE
+    </div>
+    <p class="small" style="margin-top:0.75rem;color:var(--text-dim)">
+      Suite ~156 OK · <code>cost</code> uses pluc when on PATH (optional)
+    </p>
+  </section>
 
-    <section id="cli">
-        <h2>CLI — karda</h2>
-        <pre><code class="language-bash">karda compile   input.karda   --out-dir build
-karda eval      input.karda   --residual-dump
-karda cost      input.karda   --budget-check</code></pre>
-    </section>
+  <section class="section">
+    <h2>Surface + API highlights</h2>
+    <ul class="fact-list">
+      <li>✅ TABLE / ROW id amount / THRESHOLD (K3 surface)</li>
+      <li>✅ residual list-walk sum (outcome on-chain, not host constant)</li>
+      <li>✅ Constr-row recursive bulk N≥9 (DEF-004 API)</li>
+      <li>✅ biloc Constr [BData key; IData lov] multicol (DEF-008)</li>
+      <li>🟡 fusion source maps on residual paths; package docs lag</li>
+      <li>⬜ unbounded recursive multi-column commercial kernels not claimed</li>
+      <li>⬜ FE LSP · thin examples/karda/</li>
+    </ul>
+  </section>
 
-    <section id="suite">
-        <h2>suite ~156 ✓</h2>
-        <p>Every test passes · recursive bulk (N&gt;8) guarded · no LSP.</p>
-        <div class="residual-spec">
-            <span class="residual-chip">constr-row</span>
-            <span class="residual-chip">biloc B+I</span>
-            <span class="residual-chip">recursive N&gt;8</span>
-        </div>
-        <p class="lib-history">Library history honest: minimal by design – only row+threshold constructs.</p>
-    </section>
+  <section class="section">
+    <h2>Example contracts</h2>
+    <div class="example-stack">
+      <div>
+        <div class="example-caption">K3 WO surface — sum 10+20 ≥ 25 → accept residual</div>
+        <pre><code class="language-karda">TABLE t
+ROW a 10
+ROW b 20
+THRESHOLD 25</code></pre>
+      </div>
+
+      <div>
+        <div class="example-caption">Comments + whitespace tolerated by surface parser</div>
+        <pre><code class="language-karda"># treasury table
+TABLE t2
+ROW a 1
+ROW b 2
+THRESHOLD 3</code></pre>
+      </div>
+
+      <div>
+        <div class="example-caption">Empty table is well-formed (walk zero rows; threshold decides)</div>
+        <pre><code class="language-karda">TABLE e
+THRESHOLD 1</code></pre>
+      </div>
+
+      <div>
+        <div class="example-caption">API shape (not surface) — Constr-row recursive residual (DEF-004)</div>
+        <pre><code class="language-karda"># Package API (OCaml), not TABLE surface:
+# Array_core.compile_constr_row_recursive_sum_residual
+#   ~name ~amounts:[1;2;...;9] ~threshold
+# walks Constr 0 [I amount] rows with Z-combinator (N≥9)</code></pre>
+      </div>
+
+      <div>
+        <div class="example-caption">API shape — biloc multicol B+I (DEF-008)</div>
+        <pre><code class="language-karda"># Package API:
+# Array_core.compile_bulk_table_row_biloc_sum_residual
+#   rows = (key_bytes, lovelace) list
+# Constr 0 [BData key; IData lov] unrolled residual project</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Honesty</h2>
+    <p class="tagline">Do not call flat IData residual “table recursive.” Product-hard K1 is Constr-row recursive; flat fold remains a teaching alias. Surface does not yet express biloc/recursive schemas — those are package APIs.</p>
+    <p><a class="button" href="matrix.html">Feature matrix →</a></p>
+  </section>
 </main>
 
 <footer class="site-footer">
-    <p>CABOL family · <a href="pascard.html">pascard</a> · <a href="adabasic.html">adabasic</a> · <a href="cardalog.html">cardalog</a></p>
+  <div class="container">
+    <p>Karda · CABOL language family · residual product-hard bar 2026-08-07</p>
+  </div>
 </footer>
 </body>
 </html>
