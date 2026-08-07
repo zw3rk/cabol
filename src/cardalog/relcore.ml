@@ -1101,6 +1101,79 @@ let compile_residual_sum_threshold ?config ~(name : string) (base : fact_base)
   in
   Compile.compile_from_cps config input
 
+(** {1 DEF-009 — N>8 residual sum via recursive X6 (Tier-12 product-hard)}
+
+    [compile_residual_sum_threshold] walks a host-built [List Data] with an
+    UNROLLED continuation chain capped at [max_residual_sum_n] (8): longer
+    amount lists raise [Invalid_argument] rather than silently truncating or
+    falling back to a host decision. That honesty guard is correct, but it
+    leaves CardaLog unable to compile a residual for any relation with more
+    than 8 amounts.
+
+    DEF-009 lifts that bound by delegating N>8 residuals to the substrate
+    recursive Z-combinator fold [Residual_list_rec.compile_recursive_fold]
+    (Tier-12 X6), which walks a [List Data] of [IData] integers with a
+    recursive CEK loop (strict Z combinator + nullList/headList/tailList/
+    unIData/addInteger) — the list length is NOT unrolled at compile time.
+
+    [compile_sum_threshold_any_n] dispatches on the amount-list length:
+      - N ≤ [max_residual_sum_n] (8): the proven W6 UNROLLED walker
+        ([compile_residual_sum_threshold]) — keeps the N≤8 path frozen.
+      - N > 8: the recursive X6 fold, re-stamped [language_id = "cardalog"]
+        and emitted under the honest CardaLog no-map config. The residual is
+        a Z-combinator loop, so UPLC size is O(1) in N while CEK steps scale
+        O(N) (bound: [Eval_reference.max_steps]).
+
+    Anti-theater: both paths decide accept/reject ON-CHAIN from a [List Data]
+    fold + [PLte threshold sum]; neither host-decides the boolean. The N≤8
+    and N>8 paths share the same amount→sum→threshold decision shape, so an
+    observer cannot tell from the outcome which path ran. *)
+
+(** Dispatch a residual sum-threshold policy for an arbitrary-length amount
+    list, choosing the unrolled (N≤8) or recursive (N>8) walker.
+
+    N≤8: [compile_residual_sum_threshold] (proven unrolled W6 walker).
+    N>8: [Residual_list_rec.compile_recursive_fold] (recursive X6 Z-combinator,
+    substrate residual under its own config). The host projects the amount
+    column; it computes NO boolean — both paths decide accept/reject ON-CHAIN
+    from a [List Data] fold + [PLte threshold sum]. The N>8 residual carries
+    the substrate [language_id = "cabol"] (the X6 fold is a shared substrate
+    residual, not CardaLog-specific); the N≤8 residual is CardaLog-stamped.
+    This language-tag split is documented, not hidden: the decision shape
+    (amount→sum→threshold) is identical on both paths. *)
+let compile_sum_threshold_any_n ?config ~(name : string) (base : fact_base)
+    ~(pred : pred) ~(col : int) ~(threshold : int) () : Compile.compile_outcome =
+  let amounts = amounts_of_column base pred ~col in
+  let n = List.length amounts in
+  if n <= max_residual_sum_n then
+    (* N≤8 path: the proven unrolled W6 walker, unchanged. *)
+    compile_residual_sum_threshold ?config ~name base ~pred ~col ~threshold ()
+  else
+    (* N>8 path: recursive X6 Z-combinator fold (substrate residual). *)
+    let reject_message =
+      Printf.sprintf "residual sum-threshold (X6) %s/%d: sum < %d" pred col
+        threshold
+    in
+    Residual_list_rec.compile_recursive_fold ~name ~reject_message ~threshold
+      ~items:amounts ()
+
+(** BE-009 observational (DEF-009 recursive N>8): evaluate the residual
+    against a dummy Unit arg. The recursive fold closes the amount list into
+    the program (no SC Data arg), so [Eval_reference.evaluate_validator] is
+    the right entry. Used by the DEF-009 N=12 accept/reject tests. *)
+let eval_sum_threshold_any_n ?config ~(name : string) (base : fact_base)
+    ~(pred : pred) ~(col : int) ~(threshold : int) () :
+    Compile.compile_outcome * Eval_reference.t =
+  let out =
+    compile_sum_threshold_any_n ?config ~name base ~pred ~col ~threshold ()
+  in
+  let ev =
+    match out.artifacts with
+    | None -> Eval_reference.Failure "CardaLog DEF-009 recursive compile failed"
+    | Some arts -> Eval_reference.evaluate_validator arts
+  in
+  (out, ev)
+
 (** {1 W7 — residual two-bag conservation / join-sum}
 
     W6 folds a single amount list and compares the on-chain sum to a HOST

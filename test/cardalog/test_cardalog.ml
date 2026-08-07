@@ -3036,6 +3036,114 @@ let test_def003_not_redeemer_only _ =
   assert_bool "DEF-003 NOT redeemer-only: same redeemer, reject"
     (Eval_reference.is_failure ev_bad)
 
+(** {1 DEF-009 — N>8 residual sum via recursive X6 fold}
+
+    [compile_residual_sum_threshold] refuses any amount list longer than
+    [max_residual_sum_n] (8) with [Invalid_argument] — that honesty guard
+    prevents silent truncation or host-deciding the boolean. DEF-009 lifts
+    the bound: [compile_sum_threshold_any_n] dispatches on the list length
+    and delegates N>8 lists to the substrate recursive Z-combinator fold
+    ([Residual_list_rec.compile_recursive_fold]), which walks a [List Data]
+    with a CEK loop instead of an unrolled continuation chain.
+
+    N=12 exercise: twelve 5's sum to 60. Threshold 55 → accept (60 ≥ 55);
+    threshold 65 → reject (60 < 65). The N>8 recursive path must decide the
+    outcome ON-CHAIN from the folded list (not a host boolean), and the
+    N≤8 unrolled path must still work for short lists. *)
+
+(** Build an N-row [obligation]/amount bag from an int list (col 1 = amount). *)
+let def009_bag_of (amounts : int list) : Relcore.fact_base =
+  List.fold_left
+    (fun b amt ->
+      Relcore.assert_bag_fact b
+        { Relcore.pred = "obligation";
+          args = [ Relcore.TStr "alice"; Relcore.TInt amt ] })
+    Relcore.empty_base amounts
+
+(** Twelve rows of 5 → sum 60. N=12 exceeds the unrolled bound (8), so the
+    dispatch routes to the recursive X6 fold. Accept: 60 ≥ 55 → unit. *)
+let test_def009_recursive_n12_accept _ =
+  let base = def009_bag_of (List.init 12 (fun _ -> 5)) in
+  let out, ev =
+    Relcore.eval_sum_threshold_any_n ~name:"CardaLog-DEF009-n12-ok" base
+      ~pred:"obligation" ~col:1 ~threshold:55 ()
+  in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("DEF-009 n12 accept artifacts: " ^ diags)
+  | Some a ->
+      assert_bool "DEF-009 n12 accept uplc non-empty"
+        (String.length a.uplc_text > 0);
+      (* Anti-theater: the recursive fold uses the same list/int builtins as
+         the unrolled walker, plus the fix/lambda Z-combinator. *)
+      let u = String.lowercase_ascii a.uplc_text in
+      assert_bool "DEF-009: addInteger in UPLC" (contains_substr u "addinteger");
+      assert_bool "DEF-009: lessThanEqualsInteger in UPLC"
+        (contains_substr u "lessthanequalsinteger");
+      assert_bool "DEF-009: nullList in UPLC" (contains_substr u "nulllist");
+      assert_bool "DEF-009: headList in UPLC" (contains_substr u "headlist");
+      assert_bool "DEF-009: tailList in UPLC" (contains_substr u "taillist");
+      assert_bool "DEF-009: unIData in UPLC" (contains_substr u "unidata"));
+  assert_bool
+    (Printf.sprintf "DEF-009 n12 (sum 60 ≥ 55) accept; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev);
+  assert_bool "DEF-009 n12 accept no compiler Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+(** Same N=12 bag (sum 60), threshold 65 → 60 < 65 → Failure. Same residual
+    shape, opposite runtime outcome driven by the on-chain fold. *)
+let test_def009_recursive_n12_reject _ =
+  let base = def009_bag_of (List.init 12 (fun _ -> 5)) in
+  let out, ev =
+    Relcore.eval_sum_threshold_any_n ~name:"CardaLog-DEF009-n12-bad" base
+      ~pred:"obligation" ~col:1 ~threshold:65 ()
+  in
+  (match out.artifacts with
+  | None -> assert_failure "DEF-009 n12 reject still produces UPLC"
+  | Some a ->
+      assert_bool "DEF-009 n12 reject uplc non-empty"
+        (String.length a.uplc_text > 0);
+      let u = String.lowercase_ascii a.uplc_text in
+      assert_bool "DEF-009 reject: addInteger in UPLC"
+        (contains_substr u "addinteger");
+      assert_bool "DEF-009 reject uplc carries an error term"
+        (contains_substr u "error"));
+  assert_bool
+    (Printf.sprintf "DEF-009 n12 (sum 60 < 65) reject Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev);
+  assert_bool "DEF-009 n12 reject no compiler Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+(** DEF-009 keeps the N≤8 path frozen: a short list (4 rows) still routes
+    through the unrolled [compile_residual_sum_threshold] walker. This guards
+    against the dispatch accidentally regressing the proven N≤8 path. *)
+let test_def009_dispatch_short_list_uses_unrolled _ =
+  let base = def009_bag_of [ 10; 10; 10; 20 ] in
+  (* Sum 50 ≥ 45 → accept on the N≤8 unrolled path. *)
+  let out, ev =
+    Relcore.eval_sum_threshold_any_n ~name:"CardaLog-DEF009-short-ok" base
+      ~pred:"obligation" ~col:1 ~threshold:45 ()
+  in
+  (match out.artifacts with
+  | None -> assert_failure "DEF-009 short artifacts None"
+  | Some a ->
+      assert_bool "DEF-009 short uplc non-empty"
+        (String.length a.uplc_text > 0);
+      let u = String.lowercase_ascii a.uplc_text in
+      assert_bool "DEF-009 short: mkCons in UPLC (unrolled builder)"
+        (contains_substr u "mkcons");
+      assert_bool "DEF-009 short: lessThanEqualsInteger in UPLC"
+        (contains_substr u "lessthanequalsinteger"));
+  assert_bool
+    (Printf.sprintf "DEF-009 short (sum 50 ≥ 45) accept; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
 (** {1 W8 — minimal surface facts → residual sum-threshold} *)
 
 (** [Surface] is the file module exposed by [open Cabol_cardalog]. *)
@@ -4113,6 +4221,13 @@ let suite =
          >:: test_def003_sc_outputs_sum_flip;
          "DEF-003 NOT redeemer-only (same redeemer, outputs-driven)"
          >:: test_def003_not_redeemer_only;
+         (* DEF-009 — N>8 residual sum via recursive X6 fold *)
+         "DEF-009 recursive N=12 accept (sum 60 ≥ 55)"
+         >:: test_def009_recursive_n12_accept;
+         "DEF-009 recursive N=12 reject (sum 60 < 65)"
+         >:: test_def009_recursive_n12_reject;
+         "DEF-009 dispatch keeps N≤8 unrolled path"
+         >:: test_def009_dispatch_short_list_uses_unrolled;
        ]
 
 let () = run_test_tt_main suite
