@@ -1,10 +1,3 @@
-/-!
-# Pin-Success measurement (productized from residual campaign workdir)
-
-Blaster-closed pin_success_to_model / model_to_pin for free leaves.
-Imported by UniversalLift; not a product-final (TheoremsDeep) closer.
--/
-
 import Blaster
 import PlutusCore.Integer
 import PlutusCore.Data
@@ -14,6 +7,13 @@ import CardanoLedgerApi.V3.Contexts
 import CabolBlaster.Prepared
 import CabolBlaster.PinnedConversion
 import CabolBlaster.Spec
+
+/-!
+# Pin-Success measurement (productized from residual campaign workdir)
+
+Blaster-closed pin_success_to_model / model_to_pin for free leaves.
+Imported by UniversalLift; not a product-final (TheoremsDeep) closer.
+-/
 set_option maxHeartbeats 80000000
 open CardanoLedgerApi.V3
 open CardanoLedgerApi.V3.Contexts
