@@ -30,7 +30,7 @@ test: ## Run all tests (dune + compile-examples)
 	@dune test
 	@$(MAKE) --no-print-directory compile-examples
 
-.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-backend test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic examples-adabasic test-adabasic-examples test-karda test-karda-examples examples-karda test-cardalog test-frontends
+.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-backend test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic examples-adabasic test-adabasic-examples test-karda test-karda-examples examples-karda test-cardalog cardalog examples-cardalog test-frontends
 
 PROPERTY_SEED ?= 0xCAB0
 PROPERTY_FAST_COUNT ?= 24
@@ -175,9 +175,25 @@ examples-karda: ## Compile every examples/karda/*.karda via karda CLI
 
 test-karda-examples: examples-karda ## Gate: examples/karda compile (depends on examples-karda)
 
-test-cardalog: ## Run cabol.cardalog prototype smoke (Gate 4)
+test-cardalog: ## Run cabol.cardalog prototype smoke (Gate 4) + examples compile
 	@echo "Running CardaLog smoke tests (test/cardalog)..."
 	@dune build @test/cardalog/runtest --force
+	@$(MAKE) --no-print-directory examples-cardalog
+
+.PHONY: cardalog
+cardalog: ## Build the cardalog CLI (public_name cardalog; also via make install)
+	@dune build src/cardalog/cardalog_main.exe
+	@echo "Built: _build/default/src/cardalog/cardalog_main.exe"
+	@echo "Run:   dune exec -- cardalog …   |   after 'make install': cardalog …"
+
+examples-cardalog: cardalog ## Compile every examples/cardalog/*.clog via cardalog CLI
+	@echo "Compiling examples/cardalog/..."
+	@for f in examples/cardalog/*.clog; do \
+		base=$$(basename "$$f"); \
+		echo "  $$f → /tmp/cardalog_ex_$${base}.uplc"; \
+		dune exec -- cardalog compile "$$f" -o "/tmp/cardalog_ex_$${base}.uplc" || exit 1; \
+	done
+	@echo OK
 
 test-frontends: ## Run all FE smokes (pascard + adabasic + karda + cardalog)
 	@echo "Running all frontend smoke suites..."

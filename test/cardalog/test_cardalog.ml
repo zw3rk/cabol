@@ -3989,6 +3989,99 @@ let test_surface_rule_parse_empty_body _ =
     assert_bool "RULE empty-body mentions body"
       (contains_substr e.Surface.msg "body"))
 
+(** {1 DEF-021 — examples/cardalog/ compile via Surface.compile}
+
+    Each human-facing example under [examples/cardalog/] is compiled through
+    the public one-shot [Surface.compile] entry point and asserted to: produce
+    non-empty residual UPLC, carry the residual fold builtins for its routed
+    path (anti-theater), classify into the EXPECTED residual path, and reach
+    an ACCEPT outcome under [Eval_reference] (the on-chain fold decides). The
+    source text is read from disk so the test guards the shipped file, not an
+    inline copy. The binary-layer compile is covered separately by
+    [make examples-cardalog] (wired into [make test-cardalog]). *)
+
+(** Read an [examples/cardalog/<name>.clog] file from the project root
+    (found by the CLI test helper). [name] is without extension. *)
+let read_cardalog_example (name : string) : string =
+  let path =
+    Filename.concat
+      (Filename.concat cardalog_project_root "examples/cardalog")
+      (name ^ ".clog")
+  in
+  let ic = open_in path in
+  Fun.protect ~finally:(fun () -> close_in_noerr ic) (fun () ->
+      let len = in_channel_length ic in
+      let buf = Bytes.create len in
+      really_input ic buf 0 len;
+      Bytes.sub_string buf 0 len)
+
+(** Compile the named example, then assert the residual path label and the
+    expected on-chain outcome (accept/reject). Reuses the W8/W9/W10 builtin
+    assertions above so each example's anti-theater surface is checked. *)
+let assert_cardalog_example ~(label : string) (name : string)
+    ~(expect_path : Surface.residual_path)
+    ~(expect_accept : bool) =
+  let src = read_cardalog_example name in
+  let out = Surface.compile ~name:label src in
+  assert_bool
+    (Printf.sprintf "%s: no Error diagnostics" label)
+    (not (Diagnostic.has_error out.diagnostics));
+  let a =
+    match out.artifacts with
+    | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure (Printf.sprintf "%s: expected residual UPLC artifacts: %s"
+                       label diags)
+    | Some a -> a
+  in
+  assert_bool (Printf.sprintf "%s: uplc non-empty" label)
+    (String.length a.uplc_text > 0);
+  (* Anti-theater: the residual fold builtins for the routed path appear. *)
+  (match expect_path with
+   | Surface.RNafStandIn -> surface_assert_naf_builtins ~label a.uplc_text
+   | Surface.RSumThreshold | Surface.RRuleHead ->
+     surface_assert_rule_builtins ~label a.uplc_text);
+  (* Classify and assert the routed path (mirrors compile precedence). *)
+  let prog =
+    match Surface.parse src with
+    | Ok p -> p
+    | Error e -> assert_failure (Surface.parse_error_message e)
+  in
+  assert_equal ~msg:(label ^ ": residual path")
+    ~printer:Surface.residual_path_label expect_path
+    (Surface.residual_path_of prog);
+  (* The on-chain fold decides the outcome. *)
+  let ev = Eval_reference.evaluate_validator a in
+  if expect_accept then
+    assert_bool
+      (Printf.sprintf "%s: Eval_reference unit (accept); got %s" label
+         (Eval_reference.string_of_outcome ev))
+      (Eval_reference.is_unit_success ev)
+  else
+    assert_bool
+      (Printf.sprintf "%s: Eval_reference Failure (reject); got %s" label
+         (Eval_reference.string_of_outcome ev))
+      (Eval_reference.is_failure ev)
+
+(** examples/cardalog/payment_threshold.clog — W8 sum-threshold (accept). *)
+let test_example_payment_threshold _ =
+  assert_cardalog_example ~label:"example-payment-threshold"
+    "payment_threshold" ~expect_path:Surface.RSumThreshold ~expect_accept:true
+
+(** examples/cardalog/payment_rule.clog — W10 finite host-resolve → residual
+    (accept; derived ok sums 5 + 15 = 20 ≥ 10). *)
+let test_example_payment_rule _ =
+  assert_cardalog_example ~label:"example-payment-rule" "payment_rule"
+    ~expect_path:Surface.RRuleHead ~expect_accept:true
+
+(** examples/cardalog/payment_forbid.clog — W9 residual NAF stand-in
+    (accept; allow sum 30 ≥ 25 ∧ forbid bag empty). *)
+let test_example_payment_forbid _ =
+  assert_cardalog_example ~label:"example-payment-forbid" "payment_forbid"
+    ~expect_path:Surface.RNafStandIn ~expect_accept:true
+
 let suite =
   "cardalog"
   >::: [
@@ -4162,6 +4255,13 @@ let suite =
          >:: test_surface_explain_residual_paths;
          "W11 surface EXPLAIN missing directive raises Invalid_argument"
          >:: test_surface_explain_missing_directive;
+         (* DEF-021 — examples/cardalog/ compile via Surface.compile *)
+         "DEF-021 example payment_threshold.clog (W8 sum-threshold accept)"
+         >:: test_example_payment_threshold;
+         "DEF-021 example payment_rule.clog (W10 rule-head accept)"
+         >:: test_example_payment_rule;
+         "DEF-021 example payment_forbid.clog (W9 naf-stand-in accept)"
+         >:: test_example_payment_forbid;
          (* CLOG-4 seed — stratified NOT on finite extensional facts *)
          "CLOG-4 not_holds closed-world NAF" >:: test_relcore_not_holds;
          "CLOG-4 safe(Who) NAF derive + witness" >:: test_relcore_naf_safe_derive;
