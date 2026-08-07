@@ -84,6 +84,69 @@ DIRECT_IDS = {
 }
 
 
+# bugInResidual — R4 honesty field (2026-08-07). Declared per fixture to match
+# the audited hyp-vs-residual census in lode/BLASTER_HYP_RESIDUAL.md, so the
+# machine registry carries the same "where the attack actually lives" answer as
+# the prose table rather than a re-derive from REJECT count alone (REJECT count
+# is a *strength* proxy, not a localization claim).
+#
+#   yes     — PROCEDURE residual re-encodes the defective policy / its omission;
+#             attack path is admitted by residual CEK, not only by theorem hyps.
+#   partial — hybrid / thin residual: structural or conservation REJECTs exist,
+#             but core attack semantics live mainly in theorem hyps. R4 labels
+#             hybrid banks 01/04/05/07/08 as partial permanently (strengthening
+#             toward the named bug risks SMT timeout / Isolation-A gutting).
+#   no      — residual is structure-only or pure ACCEPT; attack lives almost
+#             only in hyps.
+#
+# Source of truth for these values: BLASTER_HYP_RESIDUAL.md master table (rows
+# per fixture). Do not hand-wave a row to `yes` to weaken an R4 label.
+BUG_IN_RESIDUAL: dict[str, str] = {
+    # CTF (direct)
+    "ctf-01-sell-nft": "yes",
+    "ctf-02-vesting": "yes",
+    "ctf-03-multisig-treasury": "yes",
+    "ctf-04-tipjar": "partial",
+    "ctf-05-purchase-offer": "yes",
+    "ctf-06-tipjar-v2": "partial",
+    "ctf-07-multisig-treasury-v2": "yes",
+    "ctf-08-lending": "yes",
+    "ctf-09-multisig-treasury-v3": "yes",
+    "ctf-10-king-of-cardano": "yes",
+    # Bank (direct)
+    "bank-00-core-invariant": "yes",
+    "bank-02-mutual-exclusion": "yes",
+    "bank-03-increase-balance": "yes",
+    "bank-06-free-mint": "partial",
+    "bank-11-cheques": "yes",
+    "bank-12-free-pass": "yes",
+    "bank-13-almost-there": "partial",
+    # Bank (refinement + UL) — R4 hybrid banks 01/04/05/07/08 partial; 09 strong yes; 10 semantic gap partial
+    "bank-01-deposit": "partial",
+    "bank-04-lifecycle": "partial",
+    "bank-05-misconfiguration": "partial",
+    "bank-07-no-mint-no-problem": "partial",
+    "bank-08-self-collision": "partial",
+    "bank-09-twin-bank": "yes",
+    "bank-10-transfer": "partial",
+}
+
+# The five R4 hybrid banks: bugInResidual is permanently `partial`. Strengthening
+# toward the named bug (owner reassignment / forged lifecycle / fake config /
+# token escape / self-collision) would require residual CEK to re-check those
+# semantics and risks SMT timeout or Isolation-A gutting; honest labeling is the
+# chosen product state. A regression that flips any of these to `yes` must be a
+# deliberate residual strengthening with fresh Valid evidence, not an accidental
+# dict edit.
+R4_HYBRID_PARTIAL = {
+    "bank-01-deposit",
+    "bank-04-lifecycle",
+    "bank-05-misconfiguration",
+    "bank-07-no-mint-no-problem",
+    "bank-08-self-collision",
+}
+
+
 # Fixture erosion floor: residual banks must retain defect-bearing PROCEDURE content.
 # Isolation A counts-only gutting still has ≥4 REJECT and passes pure-ACCEPT gate.
 FIXTURE_EROSION = {
@@ -636,6 +699,14 @@ def classify_row(meta: dict) -> dict:
     if fid not in RESIDUAL_IDS and fid not in DIRECT_IDS:
         die(f"fixture {fid} not in residual or direct sets")
 
+    # bugInResidual: declared localization grade (R4 honesty field). Sourced from
+    # the audited hyp-vs-residual census, not re-derived from REJECT count.
+    if fid not in BUG_IN_RESIDUAL:
+        die(f"fixture {fid} missing bugInResidual declaration")
+    bug_in_residual = BUG_IN_RESIDUAL[fid]
+    if bug_in_residual not in ("yes", "partial", "no"):
+        die(f"fixture {fid} bad bugInResidual value {bug_in_residual!r}")
+
     vacuous = False
     universal_lift = False
     pin_hash = None
@@ -748,6 +819,7 @@ def classify_row(meta: dict) -> dict:
         "pureAcceptResidual": pure_accept,
         "residualRejectCount": residual_reject,
         "residualFidelity": residual_fidelity,
+        "bugInResidual": bug_in_residual,
         "pinHash": pin_hash,
         "wallClockSeconds": wall,
         "evidenceDigest": evidence_digest,
@@ -796,15 +868,19 @@ def render_md(reg: dict) -> str:
         "REJECT strength proxy (renamed from procedureRejectCount; same value);",
         "`residualFidelity` (none/thin/moderate/strong) is a machine reject-count grade,",
         "NOT the subjective High/Medium/Low writeup grade in",
-        "`lode/BLASTER_CORPUS_WRITEUP.md`.",
+        "`lode/BLASTER_CORPUS_WRITEUP.md`. `bugInResidual` (yes/partial/no) is the",
+        "declared attack-localization grade from `lode/BLASTER_HYP_RESIDUAL.md`",
+        "(where the exploit is actually enforced): hybrid residual banks 01/04/05/07/08",
+        "are **partial** — their residual CEK does not fully re-check owner/forge/",
+        "config/token-escape semantics; those live mainly in theorem hyps (R4 label).",
         "",
-        "| ID | path | residualReject | residualFidelity | result | productClosed | status |",
-        "|----|------|----------------|------------------|--------|---------------|--------|",
+        "| ID | path | residualReject | residualFidelity | bugInResidual | result | productClosed | status |",
+        "|----|------|----------------|------------------|---------------|--------|---------------|--------|",
     ]
     for r in reg["fixtures"]:
         lines.append(
             f"| `{r['id']}` | {r['productPath']} | {r['residualRejectCount']} | "
-            f"{r['residualFidelity']} | {r['result']} | "
+            f"{r['residualFidelity']} | {r['bugInResidual']} | {r['result']} | "
             f"{'yes' if r['productClosed'] else 'no'} | {r['status']} |"
         )
     lines.append("")
@@ -1145,6 +1221,36 @@ def self_test() -> int:
                 die(f"fixture erosion: {rid} missing required content {s!r}")
     print("ok: fixture erosion floor (residual banks full residual content)")
 
+    # R4 hybrid honesty: banks 01/04/05/07/08 are permanently bugInResidual=partial.
+    # Strengthening toward the named bug must be a deliberate residual change with
+    # fresh Valid evidence, not an accidental dict edit. Lock the label here.
+    for rid in R4_HYBRID_PARTIAL:
+        if BUG_IN_RESIDUAL.get(rid) != "partial":
+            die(
+                f"R4 regression: {rid} bugInResidual must be 'partial' "
+                f"(got {BUG_IN_RESIDUAL.get(rid)!r}); strengthen residual + refresh "
+                f"evidence before flipping"
+            )
+        row = next(r for r in reg["fixtures"] if r["id"] == rid)
+        if row["bugInResidual"] != "partial":
+            die(f"R4 regression: {rid} registry bugInResidual != partial")
+    print("ok: R4 hybrid banks 01/04/05/07/08 locked bugInResidual=partial")
+
+    # Full coverage + match: every fixture's registry bugInResidual equals the
+    # declared dict (anti silent drift between declaration and classification).
+    for r in reg["fixtures"]:
+        rid = r["id"]
+        if rid not in BUG_IN_RESIDUAL:
+            die(f"bugInResidual coverage: {rid} not declared")
+        if r["bugInResidual"] != BUG_IN_RESIDUAL[rid]:
+            die(
+                f"bugInResidual drift: {rid} registry={r['bugInResidual']!r} "
+                f"declared={BUG_IN_RESIDUAL[rid]!r}"
+            )
+    if len(BUG_IN_RESIDUAL) != 24:
+        die(f"bugInResidual coverage: {len(BUG_IN_RESIDUAL)} rows (expected 24)")
+    print("ok: bugInResidual declared for all 24 (no drift)")
+
     return 0
 
 
@@ -1168,6 +1274,7 @@ def check_drift() -> int:
                 "vacuousModel",
                 "residualRejectCount",
                 "residualFidelity",
+                "bugInResidual",
                 "pinHash",
                 "cabolHash",
                 "evidenceDigest",

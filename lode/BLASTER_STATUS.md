@@ -1,6 +1,6 @@
 # Blaster fixture status (machine-derived)
 
-Generated: `2026-08-07T02:41:37Z` — **do not hand-edit**.
+Generated: `2026-08-07T05:31:11Z` — **do not hand-edit**.
 Regenerate: `make blaster-status` / `python3 scripts/blaster_status.py --write`.
 
 Corpus: **24** fixtures; **product-closed: 24**.
@@ -12,34 +12,38 @@ Formal verification only. `bank_*` / `ctf_*` are proof-corpus fixture IDs.
 REJECT strength proxy (renamed from procedureRejectCount; same value);
 `residualFidelity` (none/thin/moderate/strong) is a machine reject-count grade,
 NOT the subjective High/Medium/Low writeup grade in
-`lode/BLASTER_CORPUS_WRITEUP.md`.
+`lode/BLASTER_CORPUS_WRITEUP.md`. `bugInResidual` (yes/partial/no) is the
+declared attack-localization grade from `lode/BLASTER_HYP_RESIDUAL.md`
+(where the exploit is actually enforced): hybrid residual banks 01/04/05/07/08
+are **partial** — their residual CEK does not fully re-check owner/forge/
+config/token-escape semantics; those live mainly in theorem hyps (R4 label).
 
-| ID | path | residualReject | residualFidelity | result | productClosed | status |
-|----|------|----------------|------------------|--------|---------------|--------|
-| `ctf-01-sell-nft` | direct | 1 | thin | Valid | yes | product-closed |
-| `ctf-02-vesting` | direct | 1 | thin | Valid | yes | product-closed |
-| `ctf-03-multisig-treasury` | direct | 5 | moderate | Valid | yes | product-closed |
-| `ctf-04-tipjar` | direct | 2 | thin | Valid | yes | product-closed |
-| `ctf-05-purchase-offer` | direct | 1 | thin | Valid | yes | product-closed |
-| `ctf-06-tipjar-v2` | direct | 4 | moderate | Valid | yes | product-closed |
-| `ctf-07-multisig-treasury-v2` | direct | 5 | moderate | Valid | yes | product-closed |
-| `ctf-08-lending` | direct | 3 | thin | Valid | yes | product-closed |
-| `ctf-09-multisig-treasury-v3` | direct | 4 | moderate | Valid | yes | product-closed |
-| `ctf-10-king-of-cardano` | direct | 3 | thin | Valid | yes | product-closed |
-| `bank-00-core-invariant` | direct | 4 | moderate | Valid | yes | product-closed |
-| `bank-01-deposit` | refinement | 6 | moderate | Valid | yes | product-closed |
-| `bank-02-mutual-exclusion` | direct | 3 | thin | Valid | yes | product-closed |
-| `bank-03-increase-balance` | direct | 3 | thin | Valid | yes | product-closed |
-| `bank-04-lifecycle` | refinement | 5 | moderate | Valid | yes | product-closed |
-| `bank-05-misconfiguration` | refinement | 5 | moderate | Valid | yes | product-closed |
-| `bank-06-free-mint` | direct | 2 | thin | Valid | yes | product-closed |
-| `bank-07-no-mint-no-problem` | refinement | 6 | moderate | Valid | yes | product-closed |
-| `bank-08-self-collision` | refinement | 6 | moderate | Valid | yes | product-closed |
-| `bank-09-twin-bank` | refinement | 10 | strong | Valid | yes | product-closed |
-| `bank-10-transfer` | refinement | 7 | moderate | Valid | yes | product-closed |
-| `bank-11-cheques` | direct | 5 | moderate | Valid | yes | product-closed |
-| `bank-12-free-pass` | direct | 6 | moderate | Valid | yes | product-closed |
-| `bank-13-almost-there` | direct | 8 | strong | Valid | yes | product-closed |
+| ID | path | residualReject | residualFidelity | bugInResidual | result | productClosed | status |
+|----|------|----------------|------------------|---------------|--------|---------------|--------|
+| `ctf-01-sell-nft` | direct | 1 | thin | yes | Valid | yes | product-closed |
+| `ctf-02-vesting` | direct | 1 | thin | yes | Valid | yes | product-closed |
+| `ctf-03-multisig-treasury` | direct | 5 | moderate | yes | Valid | yes | product-closed |
+| `ctf-04-tipjar` | direct | 2 | thin | partial | Valid | yes | product-closed |
+| `ctf-05-purchase-offer` | direct | 1 | thin | yes | Valid | yes | product-closed |
+| `ctf-06-tipjar-v2` | direct | 4 | moderate | partial | Valid | yes | product-closed |
+| `ctf-07-multisig-treasury-v2` | direct | 5 | moderate | yes | Valid | yes | product-closed |
+| `ctf-08-lending` | direct | 3 | thin | yes | Valid | yes | product-closed |
+| `ctf-09-multisig-treasury-v3` | direct | 4 | moderate | yes | Valid | yes | product-closed |
+| `ctf-10-king-of-cardano` | direct | 3 | thin | yes | Valid | yes | product-closed |
+| `bank-00-core-invariant` | direct | 4 | moderate | yes | Valid | yes | product-closed |
+| `bank-01-deposit` | refinement | 6 | moderate | partial | Valid | yes | product-closed |
+| `bank-02-mutual-exclusion` | direct | 3 | thin | yes | Valid | yes | product-closed |
+| `bank-03-increase-balance` | direct | 3 | thin | yes | Valid | yes | product-closed |
+| `bank-04-lifecycle` | refinement | 5 | moderate | partial | Valid | yes | product-closed |
+| `bank-05-misconfiguration` | refinement | 5 | moderate | partial | Valid | yes | product-closed |
+| `bank-06-free-mint` | direct | 2 | thin | partial | Valid | yes | product-closed |
+| `bank-07-no-mint-no-problem` | refinement | 6 | moderate | partial | Valid | yes | product-closed |
+| `bank-08-self-collision` | refinement | 6 | moderate | partial | Valid | yes | product-closed |
+| `bank-09-twin-bank` | refinement | 10 | strong | yes | Valid | yes | product-closed |
+| `bank-10-transfer` | refinement | 7 | moderate | partial | Valid | yes | product-closed |
+| `bank-11-cheques` | direct | 5 | moderate | yes | Valid | yes | product-closed |
+| `bank-12-free-pass` | direct | 6 | moderate | yes | Valid | yes | product-closed |
+| `bank-13-almost-there` | direct | 8 | strong | partial | Valid | yes | product-closed |
 
 ## Open residual rows
 
