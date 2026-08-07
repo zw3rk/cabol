@@ -1,13 +1,29 @@
-(** Karda frontend package — prototype track (Gate 4 skeleton).
+(** Karda frontend package — line-oriented surface + residual bulk algebra.
 
-    Vertical smoke only: hand-built CPS via [Cabol_backend.Cps_builder] under
-    [Backend_input.No_fields], then [Compile.compile_from_cps]. No surface
-    syntax, no product semantics, no field selection. *)
+    The package has three layers, all compiling through the shared CPS path
+    ([Compile.compile_from_cps] under [Backend_input.No_fields]):
+
+    - [Smoke] — vertical smoke (hand-built always-accept CPS); proves the
+      prototype track emits UPLC.
+    - [Surface] — the {.karda} line-oriented surface: [TABLE]/[ROW]/
+      [THRESHOLD] (see [src/karda/surface.ml]). The compiled residual walks
+      the row lovelace amounts as an on-chain [List Data] fold
+      ([addInteger] + [lessThanEqualsInteger]); the host only reads amounts.
+      Example fixtures live under [examples/karda/] and compile via
+      [make examples-karda].
+    - [Array_core] — the bulk host algebra (map/filter/group/scan/join +
+      recursive table-sum, constr-row recursive, multi-column/biloc rows).
+      These are package APIs exercised by [make test-karda]; the richer
+      recursive / multi-column residuals are NOT reachable from the
+      [TABLE]/[ROW]/[THRESHOLD] surface.
+
+    The earlier "No surface syntax" note is superseded: the [Surface] module
+    is a real, documented entry point. *)
 
 (** Language id stamped into [Backend_input] / [Backend_config]. *)
 val language_id : string
 
-(** Frontend version string for this skeleton. *)
+(** Frontend version string for this track. *)
 val language_version : string
 
 (** Minimal always-accept CPS program used by the smoke path. *)

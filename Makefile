@@ -30,7 +30,7 @@ test: ## Run all tests (dune + compile-examples)
 	@dune test
 	@$(MAKE) --no-print-directory compile-examples
 
-.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-backend test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic test-karda test-cardalog test-frontends
+.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-backend test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic test-karda test-karda-examples examples-karda test-cardalog test-frontends
 
 PROPERTY_SEED ?= 0xCAB0
 PROPERTY_FAST_COUNT ?= 24
@@ -150,6 +150,18 @@ test-adabasic: ## Run cabol.adabasic prototype smoke (Gate 4)
 test-karda: ## Run cabol.karda prototype smoke (Gate 4)
 	@echo "Running Karda smoke tests (test/karda)..."
 	@dune build @test/karda/runtest --force
+
+examples-karda: ## Compile every examples/karda/*.karda via karda CLI
+	@echo "Compiling examples/karda/..."
+	@dune build src/karda/karda_main.exe
+	@for f in examples/karda/*.karda; do \
+		base=$$(basename "$$f"); \
+		echo "  $$f → /tmp/karda_ex_$${base}.uplc"; \
+		dune exec -- karda compile "$$f" -o "/tmp/karda_ex_$${base}.uplc" || exit 1; \
+	done
+	@echo OK
+
+test-karda-examples: examples-karda ## Gate: examples/karda compile (depends on examples-karda)
 
 test-cardalog: ## Run cabol.cardalog prototype smoke (Gate 4)
 	@echo "Running CardaLog smoke tests (test/cardalog)..."
