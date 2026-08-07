@@ -115,15 +115,30 @@ resolve_nix_tools() {
 # Write a SUCCESS receipt ONLY for a genuine Build completed with a live olean.
 # This is the canonical test/blaster_evidence/<fid>-universallift.json that the
 # status registry validates. Never call this for a deferred/failed outcome.
+#
+# The built olean is COPIED to a stable per-bank path ($WORKDIR/oleans/<fid>.olean)
+# before hashing, because run_blaster_manifest.sh builds every fixture in ONE
+# shared lake workspace and swaps in each fixture's CabolBlaster/ — so the
+# workspace olean path is overwritten by the next bank's build. Pointing a
+# receipt at the mutable workspace path would make it mismatch as soon as a
+# later bank rebuilds. The per-bank copy is stable and not overwritten.
 # Args: fid olean_path log_path workdir note
 write_success_receipt() {
   local fid=$1 olean=$2 log=$3 workdir=$4 note=$5
-  local olean_sha="" log_digest=""
+  local log_digest=""
   [ -f "$olean" ] || { warn "write_success_receipt: olean missing ($olean)"; return 1; }
-  olean_sha=$(shasum -a 256 "$olean" | cut -d' ' -f1)
-  [ -f "$log" ] && log_digest=$(shasum -a 256 "$log" | cut -d' ' -f1)
+  # Stable per-bank olean copy (not overwritten by subsequent shared-workspace builds).
+  local stable_dir="$WORKDIR/oleans"
+  mkdir -p "$stable_dir"
+  local stable_olean="$stable_dir/$fid.UniversalLift.olean"
+  cp "$olean" "$stable_olean"
+  local olean_sha; olean_sha=$(shasum -a 256 "$stable_olean" | cut -d' ' -f1)
+  # Stable per-bank log copy (same reason).
+  local stable_log="$stable_dir/$fid-universallift.log"
+  cp "$log" "$stable_log"
+  [ -f "$stable_log" ] && log_digest=$(shasum -a 256 "$stable_log" | cut -d' ' -f1)
   python3 - "$EVIDENCE/$fid-universallift.json" "$fid" \
-    "$olean" "$olean_sha" "$log" "$log_digest" \
+    "$stable_olean" "$olean_sha" "$stable_log" "$log_digest" \
     "$workdir" "$note" <<'PY'
 import json, sys
 from datetime import datetime, timezone
