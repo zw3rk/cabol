@@ -77,7 +77,8 @@ let builtin_arity = function
   | Uplc_ast.IfThenElse -> 3
   | Uplc_ast.HeadList | Uplc_ast.TailList | Uplc_ast.NullList
   | Uplc_ast.IData | Uplc_ast.UnIData | Uplc_ast.MkNilData
-  | Uplc_ast.UnConstrData | Uplc_ast.FstPair | Uplc_ast.SndPair ->
+  | Uplc_ast.UnConstrData | Uplc_ast.FstPair | Uplc_ast.SndPair
+  | Uplc_ast.UnListData | Uplc_ast.ListData ->
       1
   | Uplc_ast.ConstrData -> 2
       (* Integer tag → List Data → Constr Data (W15 table-row residual) *)
@@ -161,6 +162,24 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
   | Uplc_ast.UnIData, [ VConst (Uplc_ast.Data (Uplc_ast.I z)) ] ->
       Ok (VConst (Uplc_ast.Integer z))
   | Uplc_ast.UnIData, _ -> Error (Step_fail "unIData: expected I Data")
+  (* Tier-12: UnListData unwraps DataList into a walkable List Data (outputs
+     residual / A1 FOR EACH). ListData is the inverse for residual builders. *)
+  | Uplc_ast.UnListData, [ VConst (Uplc_ast.Data (Uplc_ast.DataList ds)) ] ->
+      let consts = List.map (fun d -> Uplc_ast.Data d) ds in
+      Ok (VConst (Uplc_ast.List (Uplc_ast.TyData, consts)))
+  | Uplc_ast.UnListData, _ ->
+      Error (Step_fail "unListData: expected Data (DataList _)")
+  | Uplc_ast.ListData, [ VConst (Uplc_ast.List (Uplc_ast.TyData, xs)) ] ->
+      let rec to_data acc = function
+        | [] -> Ok (List.rev acc)
+        | Uplc_ast.Data d :: rest -> to_data (d :: acc) rest
+        | _ -> Error (Step_fail "listData: list elements not all Data")
+      in
+      (match to_data [] xs with
+      | Error e -> Error e
+      | Ok ds -> Ok (VConst (Uplc_ast.Data (Uplc_ast.DataList ds))))
+  | Uplc_ast.ListData, _ ->
+      Error (Step_fail "listData: expected List Data")
   | Uplc_ast.ConstrData, [ tag_v; fields_v ] -> (
       match (as_integer tag_v, as_const_list fields_v) with
       | Some tag, Some (Uplc_ast.TyData, xs) ->
