@@ -41,6 +41,30 @@ Evidence `cabolHash` refreshed; bank-06 + ctf-02 stay `productClosed` via
 still fail on pre-existing residual-bank UL olean/self-test issues outside this
 lane ACL (controller substrate) — not caused by these two fixtures.
 
+## 2026-08-07 residual-deep lane — START-after-lock / exact-mint are logical ceilings (closed, Path B)
+
+residual-deep REPAIR 1 (Path B honest blocked) ran for **both** weak-residual
+fixtures. Verdict: **no honest residual source change exists**, by fixture
+logic — not by thrash or tooling limits.
+
+- **ctf-02 START-after-lock:** the defect *is* the omitted `start > lock` check.
+  Adding `IF SCR-RANGE-START >= LOCK-UNTIL-TIMESTAMP THEN REJECT` models the
+  **fixed** validator, which REJECTs the `EARLY-WINDOW-CAN-UNLOCK` hyp set
+  (START **before** lock) → theorem **Falsifies** → product-close breaks.
+  Non-attack REJECT ceiling reached (signatory count).
+- **bank-06 exact-mint:** attack hyp asserts mint **qty 2**. An `!= 1` /
+  `> 1` REJECT would reject qty 2 → `BANK-INPUT-CAN-MINT-EXTRA-ACCOUNT-TOKEN`
+  **Falsifies** → product-close breaks. No integer is both `== 1` (fix) and
+  `== 2` (attack). Positive-qty gate is the maximal non-attack mint REJECT.
+  `bugInResidual: partial` is correct by construction.
+
+Both therefore live in theorem hyps by design — R2/R3 are **closed as logical
+ceilings**, not deferred for retry. No CABOL source changed; no lake proof
+re-run (no delta to re-prove; baseline re-run is thrash per the lane hard
+rule). `make test-blaster-status` PASS at 24/24. Per-fixture reasoning recorded
+in `lode/BLASTER_CORPUS_WRITEUP.md` (ctf-02, bank-06, and the residual-deep
+note above the fidelity scorecard).
+
 ## 2026-08-06 corpus product-closed — registry 24/24
 
 **All seven residual banks CLOSED** under anti-fake-close (real pin-Success

@@ -153,6 +153,19 @@ CABOL paths are under `test/contracts/`. Wall times from evidence `wallClockSeco
 | **4. Proved** | Direct Valid. |
 | **5. Missing** | **REJECT ≥1** — the pure-ACCEPT CTF grandfather is lifted for this fixture (signatory-count structural REJECT). The early-window attack stays open: no START-after-lock residual REJECT (that would be the fix). |
 
+**Why START-after-lock cannot deepen the residual (residual-deep lane, 2026-08-07).**
+The named defect *is* the omission of the `validity_range.start > lock_until`
+check. Adding a residual `IF SCR-RANGE-START >= LOCK-UNTIL-TIMESTAMP THEN
+REJECT` would model the **fixed** upstream validator, not the defective one —
+the residual would then REJECT exactly the `EARLY-WINDOW-CAN-UNLOCK` hyp set
+(START **before** lock), so the theorem would **Falsify** instead of ACCEPT and
+the product-close (attack admission) would break. The non-attack REJECT ceiling
+for *this* defective policy is therefore the existing signatory-count gate; any
+further REJECT on the validity range contradicts the fixture. This is an honest
+logical ceiling, not a tooling gap. No residual source change was made; the
+`make test-blaster-ctf-02-nix` proof was **not** re-run (no source delta to
+re-prove — re-running baseline is thrash, per the lane hard rule).
+
 ---
 
 ## ctf-03-multisig-treasury
@@ -401,6 +414,22 @@ CABOL paths are under `test/contracts/`. Wall times from evidence `wallClockSeco
 | **4. Proved** | Direct Valid. |
 | **5. Missing** | Residual now checks **positive mint qty (not exact-one)**; exact-one / create-account-only mint rule would close the free-mint and is still absent — Low residual, still thin. |
 
+**Why exact-one-mint cannot deepen the residual (residual-deep lane, 2026-08-07).**
+The attack hyp `MINT CONTAINING ASSET CURRENT-POLICY-ID "A" TOTAL-QUANTITY 2`
+asserts the very quantity that the "exact-one" fix would forbid. A residual
+`IF WS-MINT-QTY != 1 THEN REJECT` (or `IF WS-MINT-QTY > 1 THEN REJECT`) would
+REJECT qty 2, so `BANK-INPUT-CAN-MINT-EXTRA-ACCOUNT-TOKEN` would **Falsify**
+instead of ACCEPT and the product-close (attack admission) would break. "Closer
+to exact-one while qty-2 still ACCEPTs" is a contradiction in this fixture:
+there is no integer that is both `== 1` (fix) and `== 2` (attack). The
+positive-qty gate (`WS-MINT-QTY < 1 → REJECT`) is already the maximal
+non-attack REJECT on the mint quantity; it rejects zero/burn-only mints without
+contradicting qty-2. The free-mint-extra-token story therefore lives in theorem
+hyps by construction — hence `bugInResidual: partial`. No residual source change
+was made; the `make test-blaster-bank-06-nix` proof was **not** re-run (no
+source delta to re-prove — re-running baseline is thrash, per the lane hard
+rule).
+
 ---
 
 ## bank-07-no-mint-no-problem (refinement + UL)
@@ -585,6 +614,14 @@ localization label is made honest and machine-enforced. `bank-10` is likewise
 remains); `bank-09` remains the lone `yes` among the seven residual banks.
 
 **bank-09** remains the best residual fidelity among the seven.
+
+**residual-deep lane (2026-08-07):** the two "Low residual strength" rows
+(ctf-02 START-after-lock, bank-06 exact-mint) are **logical ceilings, not open
+tooling gaps.** Each named deepen would model the *fix* (START>lock /
+mint==1), so the residual would REJECT the attack hyp set and the theorem would
+Falsify instead of ACCEPT — breaking the product-close. See the per-fixture
+"why not deepened" blocks in the ctf-02 and bank-06 sections. No source delta;
+no proof re-run.
 
 ## Fidelity scorecard (subjective)
 
