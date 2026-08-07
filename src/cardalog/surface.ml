@@ -103,15 +103,18 @@ type stmt =
       — it describes the host decision tree and the residual path (see
       [explain]). *)
   | Explain of { pred : string; line : int }
-  (** [W6-030] — bare Horn goal directive [:- pred(args).]. This is the
-      Prolog/Datalog query form. It is a PARTIAL surface in this slice: the
-      goal is parsed (so a bare [:- pred(args).] line is accepted, not
-      rejected as an unknown keyword), but it does NOT on its own drive a
-      residual compile path. CardaLog residuals are decided by THRESHOLD /
-      RULE / FORBID; a goal alone carries no threshold and no rule neck, so
-      [resolve] still requires a THRESHOLD and [compile] routes as usual. A
-      future slice may map a ground goal to the EXPLAIN host-query path. *)
-  | Goal of { pred : string; line : int }
+  (** [W6-030/W6-031] — bare Horn goal directive [:- pred(args).]. This is the
+      Prolog/Datalog query form.
+
+      The predicate [threshold] is special-cased by W6-031: a goal
+      [:- threshold(N).] drives a residual sum-threshold compile path on its
+      own (it carries the threshold N; the facts name the relation to sum),
+      so it is NOT partial. Any other predicate is accepted by the parser
+      (so a bare [:- pred(args).] line is not rejected as an unknown keyword)
+      and parsed into its integer args, but does NOT on its own drive a
+      residual path — [resolve_goal_threshold] only matches [threshold].
+      A future slice may map a ground goal to the EXPLAIN host-query path. *)
+  | Goal of { pred : string; args : int list; line : int }
 
 (** A parsed surface program: statements in source order. *)
 type program = stmt list
@@ -141,7 +144,9 @@ let stmt_to_string (s : stmt) : string =
   | Rule { head; body_pred; head_var; body_var; _ } ->
     Printf.sprintf "RULE %s(%s) :- %s(%s)" head head_var body_pred body_var
   | Explain { pred; _ } -> Printf.sprintf "EXPLAIN %s" pred
-  | Goal { pred; _ } -> Printf.sprintf ":- %s" pred
+  | Goal { pred; args; _ } ->
+    Printf.sprintf ":- %s(%s)" pred
+      (String.concat ", " (List.map string_of_int args))
 
 (** {1 Per-line scanning helpers} *)
 
@@ -393,14 +398,15 @@ let parse_explain ~line ~raw (after : string) : (stmt, parse_error) result =
 (** Parse a [:- <pred>(<args>).] goal directive (the text after the [:-] neck,
     which the caller has already split off).
 
-    The W6-030 goal slice is PARTIAL: the directive is PARSED (so a bare goal
-    line is accepted rather than rejected as an unknown keyword) but does not
-    drive a residual compile path. This reads a single predicate application
-    [pred(int,...)] — the same ground-fact shape as [parse_fact] but without
-    the [FACT] keyword — and records the predicate name. The arguments are
-    validated as integers for parity with [parse_fact], but only the predicate
-    name is kept (a goal is a query, not a stored tuple). A future slice may
-    map a ground goal to the EXPLAIN host-query path. *)
+    Reads a single predicate application [pred(int,...)] — the same
+    ground-fact shape as [parse_fact] but without the [FACT] keyword — and
+    records the predicate name AND its integer arguments. W6-030 parses the
+    directive so a bare [:- pred(args).] line is accepted rather than rejected
+    as an unknown keyword; W6-031 makes the goal DRIVE a residual path when
+    the predicate is [threshold] (see [resolve_goal_threshold]). For any other
+    predicate the goal is still parsed (name + args kept) but does not on its
+    own select a residual path — a future slice may map a ground goal to the
+    EXPLAIN host-query path. *)
 let parse_goal ~line ~raw (after : string) : (stmt, parse_error) result =
   let s = String.trim after in
   match String.index_opt s '(' with
@@ -417,16 +423,16 @@ let parse_goal ~line ~raw (after : string) : (stmt, parse_error) result =
         err ~line ~raw "goal ':-': expected ')' closing the argument list"
       else
         let args_str = String.sub s (lp + 1) (n - lp - 2) in
-        (if String.trim args_str = "" then Ok (Goal { pred; line })
-         else
-           (* Validate integer args for parity with [parse_fact], then drop
-              them — a goal keeps only its predicate name. *)
-           match
-             parse_int_args ~line ~raw ~pred []
-               (String.split_on_char ',' args_str)
-           with
-           | Error e -> Error e
-           | Ok _ -> Ok (Goal { pred; line }))
+        if String.trim args_str = "" then Ok (Goal { pred; args = []; line })
+        else
+          (* Validate integer args for parity with [parse_fact]; the args are
+             kept (a [threshold(N)] goal needs its threshold value). *)
+          match
+            parse_int_args ~line ~raw ~pred []
+              (String.split_on_char ',' args_str)
+          with
+          | Error e -> Error e
+          | Ok args -> Ok (Goal { pred; args; line })
 
 (** Parse one non-blank, non-comment line into a statement.
 
@@ -799,6 +805,98 @@ let compile_rule ?(name = "CardaLog-surface-rule") ?config (p : policy) :
   Relcore.compile_residual_sum_threshold ?config ~name p.base ~pred:p.pred
     ~col:p.col ~threshold:p.threshold ()
 
+(** {1 W6-031 — goal directive `:-` drives the residual sum-threshold path}
+
+    A bare goal directive [:- threshold(N).] carries the threshold N. The
+    facts in the program name the relation to sum (the first [FACT] by
+    default, or a [PREDICATE] directive); [COLUMN] defaults the summed column
+    to 0. The goal thus DRIVES a residual sum-threshold compile path on its
+    own — no separate [THRESHOLD] directive is needed, because the goal IS
+    the threshold. This closes W6-031: Wave 6 only PARSED goals; now a goal
+    directive actually drives residual accept/reject.
+
+    The lowered residual is the SAME W6 [List Data] fold + [PLte threshold
+    sum] shape as [compile_policy] / [compile_rule] — the accept/reject
+    OUTCOME is decided ON-CHAIN (residual_mode = Residual), not by a host
+    boolean. Only the predicate [threshold] drives the path; any other goal
+    predicate is parsed but does not select this path (a future slice may map
+    it to the EXPLAIN host-query path). *)
+
+(** The residual-threshold goal predicate. A goal [:- threshold(N).] carries
+    the threshold value N that drives the residual sum-threshold fold. Any
+    other goal predicate is parsed but does not drive this path. *)
+let goal_threshold_pred = "threshold"
+
+(** Does a parsed program carry a goal directive [:- threshold(N).] that
+    drives the residual sum-threshold path? A [threshold] goal with a single
+    integer argument qualifies; any other goal shape (other predicate, wrong
+    arity, missing arg) does not. Used by the one-shot [compile] to auto-route
+    to the goal-drive path. *)
+let has_goal_threshold (prog : program) : bool =
+  List.exists
+    (function
+      | Goal { pred; args = [ _ ]; _ } -> String.equal pred goal_threshold_pred
+      | _ -> false)
+    prog
+
+(** The (last) [:- threshold(N).] goal directive in a program, if any.
+    Returns the threshold value N. *)
+let goal_threshold_value (prog : program) : int option =
+  last_directive prog (function
+    | Goal { pred; args = [ n ]; _ } when String.equal pred goal_threshold_pred ->
+      Some n
+    | _ -> None)
+
+(** Resolve a parsed program with a [:- threshold(N).] goal directive into a
+    residual sum-threshold policy.
+
+    The goal supplies the threshold N; the relation to sum is the [PREDICATE]
+    directive or the first [FACT] (same default as [resolve]); [COLUMN]
+    defaults the summed column to 0. Requires at least one [FACT] so there is
+    a relation to sum. The fact base is built from every [FACT] statement (SET
+    semantics via [Relcore.assert_fact], so duplicate tuples collapse). *)
+let resolve_goal_threshold (prog : program) : (policy, parse_error) result =
+  let prog_err line msg = Error { line; msg; raw = "<program>" } in
+  match goal_threshold_value prog with
+  | None ->
+    prog_err 0
+      "no :- threshold(N). goal directive in program (W6-031 goal-drive path)"
+  | Some threshold ->
+    let pred_opt =
+      match
+        last_directive prog (function Predicate { name; _ } -> Some name | _ -> None)
+      with
+      | Some _ as some -> some
+      | None -> List.find_map (function Fact { pred; _ } -> Some pred | _ -> None) prog
+    in
+    (match pred_opt with
+     | None ->
+      prog_err 0 "no predicate (add a FACT to name the relation to sum)"
+     | Some pred ->
+      let base = build_base prog in
+      let col =
+        match
+          last_directive prog (function Column { index; _ } -> Some index | _ -> None)
+        with
+        | Some c -> c
+        | None -> 0
+      in
+      Ok { pred; col; threshold; base })
+
+(** Compile a resolved goal-drive policy to residual UPLC via
+    [Relcore.compile_residual_sum_threshold].
+
+    The accept/reject outcome is decided ON-CHAIN by a [List Data] fold +
+    [PLte threshold sum] — residual_mode = Residual. The host only projected
+    the amount column during [resolve_goal_threshold]; it computes no boolean.
+    Longer amount lists (N > [Relcore.max_residual_sum_n], 8) raise
+    [Invalid_argument] (from the residual builder) rather than silently
+    truncating — consistent with the W6 bound. *)
+let compile_goal_threshold ?(name = "CardaLog-surface-goal") ?config
+    (p : policy) : Compile.compile_outcome =
+  Relcore.compile_residual_sum_threshold ?config ~name p.base ~pred:p.pred
+    ~col:p.col ~threshold:p.threshold ()
+
 (** Does a parsed program carry a [FORBID] directive? Used by the one-shot
     [compile] to auto-route to the NAF stand-in when a [FORBID] is present. *)
 let has_forbid (prog : program) : bool =
@@ -812,10 +910,13 @@ let has_rule (prog : program) : bool =
 (** One-shot parse → resolve → compile.
 
     Auto-routing precedence (a program carries at most one of these in
-    practice; if both appear, [FORBID] wins so the NAF stand-in is reached):
+    practice; if several appear, the earlier rule wins):
       - [FORBID] present → residual NAF stand-in ([resolve_naf] → [compile_naf]);
       - else [RULE] present → W10 finite host resolve → residual
         ([resolve_rule] → [compile_rule]);
+      - else a [:- threshold(N).] goal directive present → W6-031 goal-drive
+        residual sum-threshold ([resolve_goal_threshold] →
+        [compile_goal_threshold]);
       - else W8 plain sum-threshold ([resolve] → [compile_policy]).
 
     A malformed surface program (parse or resolve error) raises
@@ -846,11 +947,151 @@ let compile ?(name = "CardaLog-surface-residual") ?config (src : string) :
           else name
         in
         compile_rule ~name:rule_name ?config p)
+    else if has_goal_threshold prog then
+      (* W6-031 goal-drive path: [:- threshold(N).] present →
+         resolve_goal_threshold → compile_goal_threshold. *)
+      (match resolve_goal_threshold prog with
+       | Error e -> invalid_arg (parse_error_message e)
+       | Ok p ->
+        let goal_name =
+          if name = "CardaLog-surface-residual" then "CardaLog-surface-goal"
+          else name
+        in
+        compile_goal_threshold ~name:goal_name ?config p)
     else
       (* W8 plain sum-threshold path. *)
       (match resolve prog with
        | Error e -> invalid_arg (parse_error_message e)
        | Ok p -> compile_policy ~name ?config p)
+
+(** {1 W6-033 — context-fact inject (host facts before residual)}
+
+    A host (CLI, library caller, or future SC-binding layer) often holds
+    FINITE facts that are not in the `.clog` source — e.g. the transaction's
+    signers, a redeemer datum, or projected outputs. W6-033 adds a surface
+    API to INJECT such a fact bag into the program's fact base BEFORE the
+    residual compile runs, so the on-chain fold can sum over a relation that
+    mixes source facts and injected host facts.
+
+    [compile_with_context] takes the source text PLUS a list of context
+    atoms (typed ground facts), parses the source, then unions the context
+    atoms into the fact base built from the [FACT] statements before
+    resolving and compiling. The inject is honest and observable: the
+    context atoms reach the SAME residual [List Data] fold (they are not a
+    host-decided boolean), so the on-chain accept/reject outcome genuinely
+    depends on them. This is the minimal slice — there is no new surface
+    syntax; the inject is a library/CLI affordance (W6-033 explicitly allows
+    "API or surface to inject"). *)
+
+(** A context atom: a typed ground fact to inject into the program's fact
+    base before the residual compile. Wraps [Relcore.atom] so a caller does
+    not need to construct [Relcore] values directly for the common
+    integer-fact case. *)
+type context_atom = {
+  ca_pred : string;
+  ca_args : Relcore.term list;
+}
+
+(** Build a [Relcore.atom] from a context atom. *)
+let relcore_atom_of_context (ca : context_atom) : Relcore.atom =
+  { Relcore.pred = ca.ca_pred; args = ca.ca_args }
+
+(** Inject a list of context atoms into a fact base (after the source [FACT]s
+    have been asserted). SET semantics apply ([Relcore.assert_fact] dedups),
+    so a context atom that duplicates a source fact collapses to one tuple. *)
+let inject_context (base : Relcore.fact_base) (cx : context_atom list) :
+    Relcore.fact_base =
+  List.fold_left
+    (fun b ca -> Relcore.assert_fact b (relcore_atom_of_context ca))
+    base cx
+
+(** Compile a source program with a context-fact bag INJECTED into the fact
+    base before the residual compile.
+
+    The context atoms are unioned into the base built from the source [FACT]
+    statements (SET semantics), then the program is resolved and compiled
+    along the SAME auto-routing precedence as [compile]. The accept/reject
+    OUTCOME is still decided ON-CHAIN by the residual fold — the injected
+    facts genuinely feed the [List Data] the on-chain code walks, so the
+    outcome depends on them (anti-theater: flipping the injected amounts
+    flips the runtime verdict).
+
+    Each routing path rebuilds its base from the ENRICHED base (source facts
+    ∪ context atoms) so the injected facts participate in the host-side
+    projection / saturation that the residual fold consumes:
+
+      - W8 / W6-031 goal-drive / W10 rule: the enriched base is handed
+        directly to [Relcore.compile_residual_sum_threshold] (the rule path
+        saturates the enriched base first, so injected body facts derive new
+        head atoms that feed the fold);
+      - W9 NAF stand-in: the NAF policy is resolved for routing config, then
+        its base is replaced by the enriched base.
+
+    This is the minimal W6-033 inject: a library API. A malformed surface
+    program (parse or resolve error) raises [Invalid_argument] carrying the
+    formatted message (consistent with [compile]). *)
+let compile_with_context ?(name = "CardaLog-surface-residual") ?config
+    ~(context : context_atom list) (src : string) : Compile.compile_outcome =
+  match parse src with
+  | Error e -> invalid_arg (parse_error_message e)
+  | Ok prog ->
+    let base = inject_context (build_base prog) context in
+    (* Fold over the (possibly saturated) enriched base — the residual fold
+       decides accept/reject ON-CHAIN. [saturate] is a no-op over an empty
+       rule list, so this is safe for the non-rule paths. *)
+    let compile_sum ~(pred : string) ~(col : int) ~(threshold : int)
+        (b : Relcore.fact_base) (n : string) =
+      Relcore.compile_residual_sum_threshold ?config ~name:n b ~pred ~col
+        ~threshold ()
+    in
+    if has_forbid prog then
+      (match resolve_naf prog with
+       | Error e -> invalid_arg (parse_error_message e)
+       | Ok p ->
+        let naf_name =
+          if name = "CardaLog-surface-residual" then "CardaLog-surface-naf"
+          else name
+        in
+        compile_naf ?config ~name:naf_name { p with naf_base = base })
+    else if has_rule prog then
+      (* RULE present ⇒ saturate the enriched base with the rule, then fold
+         the derived head column (injected body facts derive new heads). *)
+      let r = Option.value (rule_directive prog) ~default:{ r_head = "";
+        r_body_pred = ""; r_head_var = "X"; r_body_var = "X" } in
+      let rule = relcore_rule_of r in
+      let saturated = Relcore.saturate base [ rule ] in
+      let col =
+        match
+          last_directive prog (function Column { index; _ } -> Some index | _ -> None)
+        with
+        | Some c -> c
+        | None -> 0
+      in
+      let threshold =
+        Option.value
+          (last_directive prog (function Threshold { value; _ } -> Some value
+                              | _ -> None))
+          ~default:0
+      in
+      let rule_name =
+        if name = "CardaLog-surface-residual" then "CardaLog-surface-rule"
+        else name
+      in
+      compile_sum ~pred:r.r_head ~col ~threshold saturated rule_name
+    else if has_goal_threshold prog then
+      (match resolve_goal_threshold prog with
+       | Error e -> invalid_arg (parse_error_message e)
+       | Ok p ->
+        let goal_name =
+          if name = "CardaLog-surface-residual" then "CardaLog-surface-goal"
+          else name
+        in
+        compile_sum ~pred:p.pred ~col:p.col ~threshold:p.threshold base
+          goal_name)
+    else
+      (match resolve prog with
+       | Error e -> invalid_arg (parse_error_message e)
+       | Ok p -> compile_sum ~pred:p.pred ~col:p.col ~threshold:p.threshold base name)
 
 (** {1 W11 — minimal EXPLAIN planner surface (host)}
 
@@ -877,6 +1118,9 @@ type residual_path =
   | RRuleHead
   (** W10 finite host resolve → residual sum-threshold over the DERIVED
       head column (a [RULE] directive is present). *)
+  | RGoalThreshold
+  (** W6-031 goal-drive: a [:- threshold(N).] goal directive drives the
+      residual sum-threshold fold (the goal IS the threshold). *)
 
 (** Deterministic short label for a residual path (used by the EXPLAIN note
     and tests). *)
@@ -885,16 +1129,19 @@ let residual_path_label (p : residual_path) : string =
   | RSumThreshold -> "sum-threshold"
   | RNafStandIn -> "naf-stand-in"
   | RRuleHead -> "rule-head"
+  | RGoalThreshold -> "goal-threshold"
 
 (** Classify a parsed program into the residual path [compile] would take.
 
     Mirrors the [compile] auto-routing precedence exactly:
       - [FORBID] present → [RNafStandIn];
       - else [RULE] present → [RRuleHead];
+      - else a [:- threshold(N).] goal present → [RGoalThreshold];
       - else [RSumThreshold]. *)
 let residual_path_of (prog : program) : residual_path =
   if has_forbid prog then RNafStandIn
   else if has_rule prog then RRuleHead
+  else if has_goal_threshold prog then RGoalThreshold
   else RSumThreshold
 
 (** Answer an [EXPLAIN <pred>.] directive HOST-SIDE for a parsed program.

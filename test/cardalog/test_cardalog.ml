@@ -4230,7 +4230,7 @@ let test_surface_bare_goal_parses _ =
     | Error e -> assert_failure (Surface.parse_error_message e)
   in
   (match prog with
-   | [ Goal { pred = "payment"; line = 1 } ] -> ()
+   | [ Goal { pred = "payment"; args = [ 5 ]; line = 1 } ] -> ()
    | _ ->
      assert_failure
        ("surface bare goal shape wrong: "
@@ -4250,10 +4250,306 @@ let test_surface_bare_goal_parse_error _ =
     bare path reuses [parse_fact], so it inherits the same loud discipline. *)
 let test_surface_bare_fact_bad_arg _ =
   (match Surface.parse "payment(abc).\n" with
-   | Ok _ -> assert_failure "bare fact with non-int arg should error"
-   | Error e ->
+  | Ok _ -> assert_failure "bare fact with non-int arg should error"
+  | Error e ->
     assert_bool "bare fact error mentions integer"
       (contains_substr e.Surface.msg "integer"))
+
+(** {1 W6-031 — goal directive `:-` drives the residual sum-threshold path}
+
+    Wave 6 only PARSED goals ([test_surface_bare_goal_parses]). W6-031 makes
+    a goal directive actually DRIVE residual accept/reject: [:- threshold(N).]
+    carries the threshold N and the facts name the relation to sum, so the
+    on-chain fold decides the outcome WITHOUT a separate [THRESHOLD]
+    directive (the goal IS the threshold). Parse-only was FAIL. *)
+
+(** A [:- threshold(N).] goal parses to [Goal] carrying its threshold arg. *)
+let test_surface_goal_threshold_parse _ =
+  let prog =
+    match Surface.parse ":- threshold(25).\n" with
+    | Ok p -> p
+    | Error e -> assert_failure (Surface.parse_error_message e)
+  in
+  (match prog with
+   | [ Goal { pred = "threshold"; args = [ 25 ]; line = 1 } ] -> ()
+   | _ ->
+     assert_failure
+       ("surface goal-threshold parse shape wrong: "
+        ^ String.concat "; " (List.map Surface.stmt_to_string prog)))
+
+(** A [threshold] goal with the wrong arity (0 or 2+ args) is parsed but does
+    NOT drive the goal-threshold path ([has_goal_threshold] is false). *)
+let test_surface_goal_threshold_wrong_arity_not_drive _ =
+  let assert_not_drive src =
+    match Surface.parse src with
+    | Ok prog ->
+      assert_bool
+        (Printf.sprintf "goal-threshold: wrong-arity goal should not drive: %s"
+           src)
+        (not (Surface.has_goal_threshold prog))
+    | Error _ ->
+      assert_failure
+        (Printf.sprintf "goal-threshold: wrong-arity goal should still parse: %s"
+           src)
+  in
+  (* 0-arity and 2-arity are both parsed but neither drives the path. *)
+  List.iter assert_not_drive [ ":- threshold().\n"; ":- threshold(1, 2).\n" ];
+  (* A non-threshold predicate never drives the goal-threshold path. *)
+  assert_not_drive ":- payment_sum(25).\n"
+
+(** A goal-threshold program resolves to a policy with the goal's threshold
+    (no separate [THRESHOLD] directive needed) and the first [FACT] predicate. *)
+let test_surface_goal_threshold_resolve _ =
+  let src = "payment(10).\npayment(20).\n:- threshold(25).\n" in
+  let prog =
+    match Surface.parse src with
+    | Ok p -> p
+    | Error e -> assert_failure (Surface.parse_error_message e)
+  in
+  (match Surface.resolve_goal_threshold prog with
+   | Ok { Surface.pred; col; threshold; base } ->
+     assert_equal ~msg:"goal-threshold pred=first FACT" ~printer:(fun x -> x)
+       "payment" pred;
+     assert_equal ~msg:"goal-threshold col default 0" ~printer:string_of_int 0 col;
+     assert_equal ~msg:"goal-threshold from goal arg" ~printer:string_of_int 25
+       threshold;
+     assert_bool "goal-threshold base has 2 facts"
+       (List.length (Relcore.pred_atoms base "payment") = 2)
+   | Error e -> assert_failure (Surface.parse_error_message e))
+
+(** A program WITHOUT a [:- threshold(N).] goal fails to resolve on the
+    goal-threshold path with a located error. *)
+let test_surface_goal_threshold_missing _ =
+  let prog =
+    match Surface.parse "payment(10).\nTHRESHOLD 25.\n" with
+    | Ok p -> p
+    | Error e -> assert_failure (Surface.parse_error_message e)
+  in
+  (match Surface.resolve_goal_threshold prog with
+   | Ok _ -> assert_failure "goal-threshold resolve should fail without goal"
+   | Error e ->
+    assert_bool "goal-threshold missing mentions goal"
+      (contains_substr e.Surface.msg "goal"))
+
+(** W6-031 goal-drive ACCEPT: facts sum 30 >= threshold 25 (carried by the
+    goal) → the on-chain fold decides unit. This is the BE-009 observational
+    test: the outcome comes from [Eval_reference] on the residual UPLC, NOT
+    from a host boolean, and there is NO separate [THRESHOLD] directive. *)
+let test_surface_goal_threshold_accept _ =
+  let src = "payment(10).\npayment(20).\n:- threshold(25).\n" in
+  let out = Surface.compile ~name:"CardaLog-surface-goal-ok" src in
+  assert_bool "goal-threshold accept no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  let a =
+    match out.artifacts with
+    | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("goal-threshold accept artifacts: " ^ diags)
+    | Some a -> a
+  in
+  assert_bool "goal-threshold accept uplc nonempty"
+    (String.length a.uplc_text > 0);
+  (* Anti-theater: the residual fold builtins decide on-chain. *)
+  surface_assert_residual_builtins ~label:"goal-accept" a.uplc_text;
+  let ev = Eval_reference.evaluate_validator a in
+  assert_bool
+    (Printf.sprintf "goal-threshold accept (30>=25) unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+(** W6-031 goal-drive REJECT: same facts, higher threshold (carried by goal)
+    → the on-chain fold fails. Same residual shape (anti-theater: the
+    accept/reject distinction is the runtime fold outcome). *)
+let test_surface_goal_threshold_reject _ =
+  let src = "payment(10).\npayment(20).\n:- threshold(100).\n" in
+  let out = Surface.compile ~name:"CardaLog-surface-goal-bad" src in
+  assert_bool "goal-threshold reject no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  let a =
+    match out.artifacts with
+    | None -> assert_failure "goal-threshold reject still produces UPLC"
+    | Some a -> a
+  in
+  surface_assert_residual_builtins ~label:"goal-reject" a.uplc_text;
+  assert_bool "goal-threshold reject uplc carries an error term"
+    (contains_substr (String.lowercase_ascii a.uplc_text) "error");
+  let ev = Eval_reference.evaluate_validator a in
+  assert_bool
+    (Printf.sprintf "goal-threshold reject (30<100) Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+(** W6-031 goal-drive routes via [residual_path_of] to [RGoalThreshold], and
+    [compile] selects the goal-threshold path over the plain W8 path when a
+    goal is present (mirrors the auto-routing precedence). *)
+let test_surface_goal_threshold_path _ =
+  let src = "payment(10).\n:- threshold(5).\n" in
+  let prog =
+    match Surface.parse src with
+    | Ok p -> p
+    | Error e -> assert_failure (Surface.parse_error_message e)
+  in
+  assert_equal ~msg:"goal-threshold residual path" ~printer:Surface.residual_path_label
+    Surface.RGoalThreshold (Surface.residual_path_of prog);
+  assert_bool "goal-threshold label"
+    (String.equal (Surface.residual_path_label Surface.RGoalThreshold)
+       "goal-threshold")
+
+(** {1 W6-033 — context-fact inject (host facts before residual)}
+
+    A host may hold finite facts (signer/redeemer/projected outputs) not in
+    the `.clog` source. [compile_with_context] INJECTS them into the fact base
+    before the residual compile, so the on-chain fold genuinely sums over
+    source facts ∪ injected host facts (anti-theater: flipping the injected
+    amounts flips the runtime verdict). *)
+
+(** Injecting context facts raises the on-chain sum and flips ACCEPT: source
+    facts sum 10 < 25 (reject), but adding an injected context fact of 20
+    makes the residual sum 30 >= 25 (accept). The injected fact reaches the
+    SAME residual fold. *)
+let test_surface_context_inject_drives_accept _ =
+  let src = "payment(10).\nTHRESHOLD 25.\n" in
+  (* Without inject: sum 10 < 25 → reject. *)
+  let out_no_inject = Surface.compile ~name:"CardaLog-ctx-none" src in
+  (match out_no_inject.artifacts with
+   | Some a ->
+     let ev = Eval_reference.evaluate_validator a in
+     assert_bool
+       (Printf.sprintf "ctx no-inject (10<25) Failure; got %s"
+          (Eval_reference.string_of_outcome ev))
+       (Eval_reference.is_failure ev)
+   | None -> assert_failure "ctx no-inject artifacts None");
+  (* With inject: add payment(20) → sum 30 >= 25 → accept. *)
+  let cx = [ { Surface.ca_pred = "payment"; ca_args = [ Relcore.TInt 20 ] } ] in
+  let out =
+    Surface.compile_with_context ~name:"CardaLog-ctx-inject" ~context:cx src
+  in
+  assert_bool "ctx inject no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  let a =
+    match out.artifacts with
+    | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("ctx inject artifacts: " ^ diags)
+    | Some a -> a
+  in
+  surface_assert_residual_builtins ~label:"ctx-inject" a.uplc_text;
+  let ev = Eval_reference.evaluate_validator a in
+  assert_bool
+    (Printf.sprintf "ctx inject (30>=25) unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+(** Anti-theater for context inject: the residual fold depends on the
+    injected amounts. Injecting 20 accepts (30 >= 25); injecting 5 still
+    rejects (10+5=15 < 25). Same residual shape, different runtime outcome. *)
+let test_surface_context_inject_anti_theater _ =
+  let src = "payment(10).\nTHRESHOLD 25.\n" in
+  (* Inject 5 → sum 15 < 25 → reject. *)
+  let cx_low = [ { Surface.ca_pred = "payment"; ca_args = [ Relcore.TInt 5 ] } ] in
+  let out_low =
+    Surface.compile_with_context ~name:"CardaLog-ctx-low" ~context:cx_low src
+  in
+  (match out_low.artifacts with
+   | Some a ->
+     let ev = Eval_reference.evaluate_validator a in
+     assert_bool
+       (Printf.sprintf "ctx inject low (15<25) Failure; got %s"
+          (Eval_reference.string_of_outcome ev))
+       (Eval_reference.is_failure ev)
+   | None -> assert_failure "ctx inject low artifacts None");
+  (* Inject 20 → sum 30 >= 25 → accept. *)
+  let cx_hi = [ { Surface.ca_pred = "payment"; ca_args = [ Relcore.TInt 20 ] } ] in
+  let out_hi =
+    Surface.compile_with_context ~name:"CardaLog-ctx-hi" ~context:cx_hi src
+  in
+  (match out_hi.artifacts with
+   | Some a ->
+     let ev = Eval_reference.evaluate_validator a in
+     assert_bool
+       (Printf.sprintf "ctx inject hi (30>=25) unit; got %s"
+          (Eval_reference.string_of_outcome ev))
+       (Eval_reference.is_unit_success ev)
+   | None -> assert_failure "ctx inject hi artifacts None")
+
+(** Context inject dedups with source facts under SET semantics: injecting a
+    fact that duplicates a source fact collapses to one tuple, so the residual
+    list-walk sees the dedup'd count. payment(10) + inject payment(10) ⇒ one
+    10, sum 10 < 25 → reject (the inject did NOT double-count). *)
+let test_surface_context_inject_dedup _ =
+  let src = "payment(10).\nTHRESHOLD 25.\n" in
+  let cx =
+    [ { Surface.ca_pred = "payment"; ca_args = [ Relcore.TInt 10 ] (* dup *) } ]
+  in
+  let out =
+    Surface.compile_with_context ~name:"CardaLog-ctx-dedup" ~context:cx src
+  in
+  (match out.artifacts with
+   | Some a ->
+     (* sum 10 (dedup'd, not 20) < 25 → reject. *)
+     let ev = Eval_reference.evaluate_validator a in
+     assert_bool
+       (Printf.sprintf "ctx inject dedup (10<25) Failure; got %s"
+          (Eval_reference.string_of_outcome ev))
+       (Eval_reference.is_failure ev)
+   | None -> assert_failure "ctx inject dedup artifacts None")
+
+(** Context inject works with the W6-031 goal-drive path: a [:- threshold(N).]
+    goal carries the threshold, and injected facts raise the summed relation. *)
+let test_surface_context_inject_goal_drive _ =
+  let src = "payment(10).\n:- threshold(25).\n" in
+  let cx = [ { Surface.ca_pred = "payment"; ca_args = [ Relcore.TInt 20 ] } ] in
+  let out =
+    Surface.compile_with_context ~name:"CardaLog-ctx-goal" ~context:cx src
+  in
+  assert_bool "ctx inject goal-drive no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  let a =
+    match out.artifacts with
+    | None -> assert_failure "ctx inject goal-drive artifacts None"
+    | Some a -> a
+  in
+  (* sum 30 >= 25 → accept, decided by the on-chain fold over source+inject. *)
+  let ev = Eval_reference.evaluate_validator a in
+  assert_bool
+    (Printf.sprintf "ctx inject goal-drive (30>=25) unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+(** Context inject works with the W10 RULE path: injected body facts derive
+    new head atoms that feed the residual fold. payment(5) + inject payment(15)
+    ⇒ derived ok sums 20 >= 10 → accept. *)
+let test_surface_context_inject_rule _ =
+  let src = "payment(5).\nok(X) :- payment(X).\nTHRESHOLD 10.\n" in
+  (* Without inject: derived ok sums 5 < 10 → reject. *)
+  let out_no_inject = Surface.compile ~name:"CardaLog-ctx-rule-none" src in
+  (match out_no_inject.artifacts with
+   | Some a ->
+     let ev = Eval_reference.evaluate_validator a in
+     assert_bool
+       (Printf.sprintf "ctx rule no-inject (5<10) Failure; got %s"
+          (Eval_reference.string_of_outcome ev))
+       (Eval_reference.is_failure ev)
+   | None -> assert_failure "ctx rule no-inject artifacts None");
+  (* With inject payment(15): derived ok sums 5+15=20 >= 10 → accept. *)
+  let cx = [ { Surface.ca_pred = "payment"; ca_args = [ Relcore.TInt 15 ] } ] in
+  let out =
+    Surface.compile_with_context ~name:"CardaLog-ctx-rule" ~context:cx src
+  in
+  (match out.artifacts with
+   | Some a ->
+     surface_assert_rule_builtins ~label:"ctx-rule" a.uplc_text;
+     let ev = Eval_reference.evaluate_validator a in
+     assert_bool
+       (Printf.sprintf "ctx rule inject (20>=10) unit; got %s"
+          (Eval_reference.string_of_outcome ev))
+       (Eval_reference.is_unit_success ev)
+   | None -> assert_failure "ctx rule inject artifacts None")
+
 
 (** {1 DEF-021 — examples/cardalog/ compile via Surface.compile}
 
@@ -4307,7 +4603,7 @@ let assert_cardalog_example ~(label : string) (name : string)
   (* Anti-theater: the residual fold builtins for the routed path appear. *)
   (match expect_path with
    | Surface.RNafStandIn -> surface_assert_naf_builtins ~label a.uplc_text
-   | Surface.RSumThreshold | Surface.RRuleHead ->
+   | Surface.RSumThreshold | Surface.RRuleHead | Surface.RGoalThreshold ->
      surface_assert_rule_builtins ~label a.uplc_text);
   (* Classify and assert the routed path (mirrors compile precedence). *)
   let prog =
@@ -4354,6 +4650,16 @@ let test_example_payment_forbid _ =
 let test_example_payment_bare _ =
   assert_cardalog_example ~label:"example-payment-bare" "payment_bare"
     ~expect_path:Surface.RRuleHead ~expect_accept:true
+
+(** examples/cardalog/vault_fixture_residual.clog — W6-052 vested-vault stage
+    S2 fixture-residual. Claim amounts (valuePaidTo stand-in) feed the W8
+    sum-threshold residual fold; min_payout is the threshold. Accept: derived
+    claim_paid sums 60 + 40 = 100 ≥ 50 (decided on-chain). This is stage S2
+    (flat inject + residual compares), NOT the full S3 residual SC vault. *)
+let test_example_vault_fixture_residual _ =
+  assert_cardalog_example ~label:"example-vault-fixture-residual"
+    "vault_fixture_residual" ~expect_path:Surface.RSumThreshold
+    ~expect_accept:true
 
 let suite =
   "cardalog"
@@ -4536,6 +4842,32 @@ let suite =
          >:: test_surface_bare_goal_parse_error;
          "W6-030 bare fact bad arg errors (integer)"
          >:: test_surface_bare_fact_bad_arg;
+         (* W6-031 — goal directive `:-` drives the residual sum-threshold path *)
+         "W6-031 goal threshold parses (pred + arg kept)"
+         >:: test_surface_goal_threshold_parse;
+         "W6-031 goal wrong arity / non-threshold does not drive"
+         >:: test_surface_goal_threshold_wrong_arity_not_drive;
+         "W6-031 goal resolve (threshold from goal, pred=first FACT)"
+         >:: test_surface_goal_threshold_resolve;
+         "W6-031 goal missing → resolve error (mentions goal)"
+         >:: test_surface_goal_threshold_missing;
+         "W6-031 goal-drive ACCEPT (30>=25) via Eval_reference"
+         >:: test_surface_goal_threshold_accept;
+         "W6-031 goal-drive REJECT (30<100) via Eval_reference"
+         >:: test_surface_goal_threshold_reject;
+         "W6-031 goal-drive residual path (RGoalThreshold)"
+         >:: test_surface_goal_threshold_path;
+         (* W6-033 — context-fact inject (host facts before residual) *)
+         "W6-033 context inject drives accept (10+20>=25)"
+         >:: test_surface_context_inject_drives_accept;
+         "W6-033 context inject anti-theater (low reject / hi accept)"
+         >:: test_surface_context_inject_anti_theater;
+         "W6-033 context inject dedup (SET semantics, no double-count)"
+         >:: test_surface_context_inject_dedup;
+         "W6-033 context inject + goal-drive (W6-031)"
+         >:: test_surface_context_inject_goal_drive;
+         "W6-033 context inject + RULE (derived head from injected body)"
+         >:: test_surface_context_inject_rule;
          (* W11 — minimal EXPLAIN planner surface (host explain + residual note) *)
          "W11 surface EXPLAIN parse (pred + line)"
          >:: test_surface_explain_parse;
@@ -4563,6 +4895,8 @@ let suite =
          >:: test_example_payment_forbid;
          "W6-030 example payment_bare.clog (bare Horn rule-head accept)"
          >:: test_example_payment_bare;
+         "W6-052 example vault_fixture_residual.clog (S2 fixture-residual accept)"
+         >:: test_example_vault_fixture_residual;
          (* CLOG-4 seed — stratified NOT on finite extensional facts *)
          "CLOG-4 not_holds closed-world NAF" >:: test_relcore_not_holds;
          "CLOG-4 safe(Who) NAF derive + witness" >:: test_relcore_naf_safe_derive;

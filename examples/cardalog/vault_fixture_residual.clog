@@ -1,0 +1,28 @@
+% vault_fixture_residual.clog — CardaLog vested-vault stage S2 (W6-052).
+%
+% Vested vault (VAULT-VESTED-SPEC.md), staged:
+%   S1  teaching host-fold     — constants/flags; residual_mode host-fold
+%   S2  fixture-residual       — flat inject + residual compares; WARN  <- this file
+%   S3  residual SC            — Sc_predicates + Residual_sc_pred (6A)
+%
+% This file is stage S2: the claim's valuePaidTo(beneficiary) amount is
+% modeled as ground integer FACTs that feed a residual UPLC program whose
+% accept/reject OUTCOME is decided ON-CHAIN by a bounded list-walk fold +
+% [PLte threshold sum]. The SC signature/validity checks are NOT compiled
+% into the residual here — they are host-side / teaching-stage (S1) fixtures.
+% The residual carries the MIN_PAYOUT threshold honestly: it sums the claim
+% amounts and accepts iff sum >= min_payout. That is a fixture-residual
+% (flat inject), NOT the full S3 residual SC vault.
+%
+%   FACT claim_paid(60).    a paid claim of 60 lovelace (valuePaidTo stand-in)
+%   FACT claim_paid(40).    a paid claim of 40 lovelace
+%   THRESHOLD 50.           min_payout: on-chain sum must reach this
+%
+% Host projects the amount column; the on-chain fold sums [60, 40] = 100 and
+% runs [100 >= 50] -> ACCEPT (decided by the residual UPLC, not a host boolean).
+
+PREDICATE claim_paid.
+COLUMN 0.
+FACT claim_paid(60).
+FACT claim_paid(40).
+THRESHOLD 50.

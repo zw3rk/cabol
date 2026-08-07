@@ -18,7 +18,8 @@ verdict.
 | `RULE head(V) :- body(V).` | **Live** — W10 finite host-resolve → residual fold |
 | `FORBID <pred>` | **Live** — W9 residual NAF stand-in (allow-sum ∧ null forbid bag) |
 | Bare Horn dual-parse (`payment(5).`, `h(X) :- b(X).`) | **Live** — W6-030; same statements as `FACT`/`RULE` |
-| `:- pred(args).` goal directive | **Partial** — parsed; does not drive a residual path yet |
+| `:- threshold(N).` goal directive | **Live** — W6-031; the goal IS the threshold, drives the residual sum-threshold fold (no separate `THRESHOLD` needed) |
+| Context-fact inject (`Surface.compile_with_context`) | **Live** — W6-033; inject host facts (signer/redeemer/outputs) into the base before the residual fold |
 | `EXPLAIN <pred>` | **Planner/host only** — `cardalog explain`; does NOT compile |
 | Dedicated `cardalog` CLI | **Live** — `make cardalog` / `dune exec -- cardalog …` |
 
@@ -52,11 +53,36 @@ syntactic sugar that lowers to the **same** statements as the keyword forms:
 ```clog
 payment(10).              % same as  FACT payment(10).
 ok(X) :- payment(X).      % same as  RULE ok(X) :- payment(X).
-:- payment(10).           % goal directive (partial — parsed, not yet a residual path)
+:- threshold(25).         % goal directive: the goal IS the threshold (W6-031)
 ```
 
 Bare facts, bare rules, and the keyword directives may be freely mixed in
 one program. See `payment_bare.clog`.
+
+### Goal directive `:-` drives the residual (W6-031)
+
+A `:- threshold(N).` goal directive **drives** the residual sum-threshold
+path: it carries the threshold `N`, and the facts name the relation to sum.
+No separate `THRESHOLD` directive is needed — the goal *is* the threshold.
+The accept/reject outcome is still decided on-chain by the same `[List Data]`
+fold + `PLte threshold sum`. Other goal predicates are parsed but do not yet
+select a residual path.
+
+```clog
+payment(10).
+payment(20).
+:- threshold(25).         % on-chain sum 10 + 20 = 30 ≥ 25 → accept
+```
+
+### Context-fact inject (W6-033)
+
+A host (CLI/library/future SC-binding) may hold finite facts not in the
+`.clog` source — e.g. signers, a redeemer, or projected outputs.
+`Surface.compile_with_context ~context src` injects those facts into the
+base **before** the residual compile, so the on-chain fold genuinely sums
+over source facts ∪ injected host facts (anti-theater: flipping the injected
+amounts flips the runtime verdict). There is no new surface syntax — it is a
+library affordance.
 
 ### Three residual paths (`cardalog compile` auto-routes)
 
@@ -68,6 +94,7 @@ appear, `FORBID` wins so the NAF stand-in is reached):
 | `THRESHOLD` (+ facts)   | `sum-threshold`| `PLte threshold sum` on a folded `[List Data]` of amounts |
 | `FORBID`                | `naf-stand-in` | allow-sum fold **∧** `PNullList` null check on forbid bag |
 | `RULE`                  | `rule-head`    | sum-threshold fold over the **derived** head column      |
+| `:- threshold(N)`       | `goal-threshold`| sum-threshold fold where the goal **is** the threshold  |
 
 Longer amount lists (N > `Relcore.max_residual_sum_n`, 8) raise
 `Invalid_argument` rather than silently truncating.
@@ -80,6 +107,7 @@ Longer amount lists (N > `Relcore.max_residual_sum_n`, 8) raise
 | `payment_rule.clog`      | W10 finite host-resolve → residual | derived `ok` sums `5 + 15 = 20 ≥ 10` → **accept** |
 | `payment_forbid.clog`    | W9 residual NAF stand-in | allow sum `30 ≥ 25` ∧ forbid bag **empty** → **accept** |
 | `payment_bare.clog`      | W6-030 bare Horn → W10 rule-head | bare facts + bare rule; derived `ok` sums `5 + 15 = 20 ≥ 10` → **accept** |
+| `vault_fixture_residual.clog` | W6-052 vested-vault **stage S2** fixture-residual | claim `claim_paid` sums `60 + 40 = 100 ≥ 50` (`min_payout`) → **accept** |
 
 ## CLI
 
