@@ -10,6 +10,21 @@ empty residuals, model-leaf theater, or pure-ACCEPT bank close.
 
 ---
 
+## 2026-08-07 bank-09 prep-hang science (I1–I5) — promote A1, hard-defer free-leaf prep
+
+Diagnostics characterized the bank-09 `#prep_uplc … 10000` stall. Dossier +
+raw evidence: `lode/critical-review/bank09-prep-diagnostics-2026-08-07/`.
+
+- It is a **super-linear blowup** (cliff between fuel 600 and 800; product fuel
+  10000 unreachable), **not** a deadlock: state `R`, ~97% CPU, RSS 1.1→4.0 GB.
+- Single-prep `PreparedComposed` builds in **<1s** (no second prep) once
+  `Prepared` exists → **promote A1** as the product-side lift path.
+- **Hard-defer** free-leaf full-residual prep until a residualizer fast path
+  (`BLASTER_LAKE_PREP_CEK` / checkpoint-chunk / specialized CEK) clears the
+  cliff, or a staged pin-context prep lands. Free-leaf Halt stays OPEN/blocked.
+
+---
+
 ## P0 — Docs / status honesty (low risk, high clarity)
 
 | ID | Item | Done when | Status |

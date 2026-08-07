@@ -1,3 +1,25 @@
+## 2026-08-07 bank-09 prep-hang diagnostics (I1–I5) — blowup, not deadlock; promote A1
+
+`SCRATCH/bank09-diag/` probes (bounded wall-clock) characterized the bank-09
+product `#prep_uplc … spendingInputs 10000` stall. Full dossier + raw evidence:
+`lode/critical-review/bank09-prep-diagnostics-2026-08-07/`.
+
+- **I1 (process sampling):** it is a **CPU-bound, memory-growing blowup**, not a
+  hang/deadlock. Lean child state `R`, avg **96.8% CPU**, RSS climbs
+  **~1.1 GB → ~4.0 GB** over ~280s; 0% progress past the lean invocation.
+- **I2 (fuel ladder):** cost is super-linear with a **cliff between fuel 600
+  and 800**. complete@6s(50,200) → 21s(400) → 94s(600) → timeout>240s(800,1000).
+  Product fuel 10000 is ~12.5× past the cliff → unreachable honestly.
+- **I3:** single-prep `PreparedComposed` builds in **<1s** once `Prepared` exists
+  (no second `#prep_uplc`). The entire deep-pin cost is that one product prep.
+- **I4:** bank-09 is the only residual bank (reject=10, `bugInResidual:yes`) that
+  hangs at fuel 10000; the other six (reject 5–7) rebuild E2E. Correlational.
+- **I5 recommendation:** **promote A1** (single-prep / `PreparedComposed`) as the
+  product-side lift path; **hard-defer** free-leaf full-residual prep until the
+  residualizer gets a fast path (`BLASTER_LAKE_PREP_CEK`/checkpoint-chunk) or a
+  staged pin-context prep lands. A1 is a compositional bridge, **not** a
+  free-leaf Halt (which stays OPEN/blocked). bank-09 stays pattern-closed.
+
 ## 2026-08-07 R4 hybrid partial labeling — banks 01/04/05/07/08
 
 Chose **honest labeling** over residual strengthening for the five R4 hybrid
