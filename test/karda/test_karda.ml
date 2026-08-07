@@ -4795,6 +4795,195 @@ let test_surface_compile_reject_still_emits _ =
     assert_bool "surface reject: no Error"
       (not (Diagnostic.has_error out.diagnostics))
 
+(** {1 W6-040 / W6-042 — SCHEMA header + CONSTRAINT dual-parse} *)
+
+(** A [SCHEMA] header line is accepted and recorded on the program; the
+    threshold is still set by [THRESHOLD], so [constraint_name] is [None]. *)
+let test_w6_schema_header_parsed _ =
+  let src =
+    String.concat "\n" [ "SCHEMA vault"; "TABLE t"; "ROW a 10"; "THRESHOLD 5" ]
+  in
+  match Surface.parse src with
+  | Error msg -> assert_failure (Printf.sprintf "W6 schema parse: %s" msg)
+  | Ok p ->
+    assert_equal ~printer:(fun o -> Option.value ~default:"<none>" o)
+      (Some "vault") p.Surface.schema_name;
+    assert_equal ~printer:(fun s -> s) "t" p.Surface.table_name;
+    assert_equal ~printer:string_of_int 5 p.Surface.threshold;
+    assert_bool "W6 schema: no constraint name" (p.Surface.constraint_name = None)
+
+(** A duplicate [SCHEMA] is a whole-program error. *)
+let test_w6_schema_duplicate_errors _ =
+  let src =
+    String.concat "\n"
+      [ "SCHEMA a"; "SCHEMA b"; "TABLE t"; "ROW a 1"; "THRESHOLD 1" ]
+  in
+  (match Surface.parse src with
+   | Ok _ -> assert_failure "W6 schema dup: expected duplicate-SCHEMA error"
+   | Error msg ->
+       assert_bool "W6 schema dup names SCHEMA" (contains_sub ~sub:"SCHEMA" msg);
+       assert_bool "W6 schema dup names duplicate" (contains_sub ~sub:"duplicate" msg))
+
+(** A bad [SCHEMA] name is a located parse error. *)
+let test_w6_schema_bad_name_errors _ =
+  let src = String.concat "\n" [ "SCHEMA 1bad"; "TABLE t"; "THRESHOLD 1" ] in
+  (match Surface.parse src with
+   | Ok _ -> assert_failure "W6 schema bad name: expected parse error"
+   | Error msg ->
+       assert_bool "W6 schema bad name names SCHEMA" (contains_sub ~sub:"SCHEMA" msg);
+       assert_bool "W6 schema bad name carries line 1"
+         (contains_sub ~sub:"line 1" msg))
+
+(** [CONSTRAINT name IS SUM >= N] parses to the same threshold as [THRESHOLD N],
+    and carries the named label. *)
+let test_w6_constraint_sum_geq_form _ =
+  let src =
+    String.concat "\n"
+      [ "TABLE t"; "ROW a 10"; "ROW b 20"; "CONSTRAINT enough IS SUM >= 25" ]
+  in
+  match Surface.parse src with
+  | Error msg -> assert_failure (Printf.sprintf "W6 constraint sum>=: %s" msg)
+  | Ok p ->
+    assert_equal ~printer:string_of_int 25 p.Surface.threshold;
+    assert_equal ~printer:(fun o -> Option.value ~default:"<none>" o)
+      (Some "enough") p.Surface.constraint_name;
+    assert_equal ~printer:string_of_int 2 (List.length p.Surface.rows)
+
+(** The unicode [≥] separator is accepted in the SUM-form CONSTRAINT. *)
+let test_w6_constraint_sum_geq_unicode _ =
+  let src =
+    String.concat "\n" [ "TABLE t"; "ROW a 5"; "CONSTRAINT enough IS SUM ≥ 5" ]
+  in
+  match Surface.parse src with
+  | Error msg -> assert_failure (Printf.sprintf "W6 constraint ≥: %s" msg)
+  | Ok p -> assert_equal ~printer:string_of_int 5 p.Surface.threshold
+
+(** [CONSTRAINT name IS N] (short form) also aliases [THRESHOLD N]. *)
+let test_w6_constraint_short_form _ =
+  let src =
+    String.concat "\n" [ "TABLE t"; "ROW a 7"; "CONSTRAINT enough IS 7" ]
+  in
+  match Surface.parse src with
+  | Error msg -> assert_failure (Printf.sprintf "W6 constraint short: %s" msg)
+  | Ok p ->
+    assert_equal ~printer:string_of_int 7 p.Surface.threshold;
+    assert_equal ~printer:(fun o -> Option.value ~default:"<none>" o)
+      (Some "enough") p.Surface.constraint_name
+
+(** A non-integer threshold after [SUM >=] is a located parse error. *)
+let test_w6_constraint_bad_threshold_errors _ =
+  let src =
+    String.concat "\n" [ "TABLE t"; "ROW a 1"; "CONSTRAINT c IS SUM >= x" ]
+  in
+  (match Surface.parse src with
+   | Ok _ -> assert_failure "W6 constraint bad threshold: expected error"
+   | Error msg ->
+       assert_bool "W6 constraint bad threshold names CONSTRAINT"
+         (contains_sub ~sub:"CONSTRAINT" msg);
+       assert_bool "W6 constraint bad threshold carries line"
+         (contains_sub ~sub:"line 3" msg))
+
+(** A numeric CONSTRAINT name is a located parse error. *)
+let test_w6_constraint_numeric_name_errors _ =
+  let src = String.concat "\n" [ "TABLE t"; "ROW a 1"; "CONSTRAINT 42 IS 1" ] in
+  (match Surface.parse src with
+   | Ok _ -> assert_failure "W6 constraint numeric name: expected error"
+   | Error msg ->
+       assert_bool "W6 constraint numeric name names CONSTRAINT"
+         (contains_sub ~sub:"CONSTRAINT" msg))
+
+(** [THRESHOLD] and [CONSTRAINT] together is a duplicate-threshold error. *)
+let test_w6_threshold_and_constraint_errors _ =
+  let src =
+    String.concat "\n"
+      [ "TABLE t"; "ROW a 1"; "THRESHOLD 1"; "CONSTRAINT c IS 2" ]
+  in
+  (match Surface.parse src with
+   | Ok _ -> assert_failure "W6 thr+constraint: expected duplicate error"
+   | Error msg ->
+       assert_bool "W6 thr+constraint names duplicate"
+         (contains_sub ~sub:"duplicate" msg))
+
+(** A program with [CONSTRAINT] but no [THRESHOLD] is well-formed (the
+    CONSTRAINT sets the threshold); two CONSTRAINTs is a duplicate error. *)
+let test_w6_two_constraints_errors _ =
+  let src =
+    String.concat "\n"
+      [ "TABLE t"; "ROW a 1"; "CONSTRAINT c1 IS 1"; "CONSTRAINT c2 IS 2" ]
+  in
+  (match Surface.parse src with
+   | Ok _ -> assert_failure "W6 two constraints: expected duplicate error"
+   | Error msg -> assert_bool "W6 two constraints names duplicate"
+       (contains_sub ~sub:"duplicate" msg))
+
+(** A [CONSTRAINT] program with no [THRESHOLD] still resolves the threshold
+    (CONSTRAINT alone satisfies the threshold requirement). *)
+let test_w6_constraint_alone_sets_threshold _ =
+  let src =
+    String.concat "\n" [ "TABLE t"; "ROW a 10"; "CONSTRAINT enough IS 5" ]
+  in
+  match Surface.parse src with
+  | Error msg -> assert_failure (Printf.sprintf "W6 constraint alone: %s" msg)
+  | Ok p -> assert_equal ~printer:string_of_int 5 p.Surface.threshold
+
+(** A program with neither [THRESHOLD] nor [CONSTRAINT] is a whole-program
+    error. *)
+let test_w6_missing_threshold_or_constraint_errors _ =
+  let src = String.concat "\n" [ "TABLE t"; "ROW a 1" ] in
+  (match Surface.parse src with
+   | Ok _ -> assert_failure "W6 missing threshold: expected error"
+   | Error msg ->
+       assert_bool "W6 missing threshold names THRESHOLD or CONSTRAINT"
+         (contains_sub ~sub:"THRESHOLD" msg || contains_sub ~sub:"CONSTRAINT" msg))
+
+(** pretty round-trips a [SCHEMA] + [CONSTRAINT] program: re-parsing the
+    canonical text yields the same schema name, table name, threshold, and
+    constraint label. *)
+let test_w6_pretty_round_trip_schema_constraint _ =
+  let src =
+    String.concat "\n"
+      [ "SCHEMA vault"; "TABLE t"; "ROW a 10"; "CONSTRAINT enough IS SUM >= 5" ]
+  in
+  match Surface.parse src with
+  | Error msg -> assert_failure (Printf.sprintf "W6 round-trip parse: %s" msg)
+  | Ok p ->
+    let again = Surface.pretty p |> Surface.parse in
+    (match again with
+     | Error msg ->
+         assert_failure (Printf.sprintf "W6 round-trip re-parse: %s" msg)
+     | Ok p2 ->
+         assert_equal ~printer:(fun o -> Option.value ~default:"<none>" o)
+           p.Surface.schema_name p2.Surface.schema_name;
+         assert_equal ~printer:(fun s -> s)
+           p.Surface.table_name p2.Surface.table_name;
+         assert_equal ~printer:string_of_int p.Surface.threshold
+           p2.Surface.threshold;
+         assert_equal ~printer:(fun o -> Option.value ~default:"<none>" o)
+           p.Surface.constraint_name p2.Surface.constraint_name)
+
+(** A [CONSTRAINT]-set threshold compiles to the same residual UPLC as a
+    [THRESHOLD]-set one: artifacts present, no Error, the addInteger sum fold
+    is in the UPLC. The CONSTRAINT name is residual-irrelevant — it does not
+    change the fold. *)
+let test_w6_constraint_compiles_residual _ =
+  let src =
+    String.concat "\n"
+      [ "TABLE t"; "ROW a 10"; "ROW b 20"; "CONSTRAINT enough IS SUM >= 25" ]
+  in
+  match Surface.parse src with
+  | Error msg -> assert_failure (Printf.sprintf "W6 constraint compile parse: %s" msg)
+  | Ok p ->
+    let out = Surface.compile p in
+    assert_artifacts ~label:"W6 constraint" out;
+    assert_bool "W6 constraint: no Error"
+      (not (Diagnostic.has_error out.diagnostics));
+    (match out.artifacts with
+     | None -> ()
+     | Some a ->
+         assert_bool "W6 constraint: uplc carries the sum fold (addInteger)"
+           (contains_sub ~sub:"addinteger"
+              (String.lowercase_ascii a.uplc_text)))
+
 (** {1 W5-009 — eval readability (Surface.eval_summary)} *)
 
 (** The accept case: sum 30 ≥ threshold 25 → ACCEPT, delta +5, and the
@@ -4957,15 +5146,16 @@ let test_cli_compile _ =
     than re-typing their source. *)
 let examples_dir = Filename.concat karda_project_root "examples/karda"
 
-(** The four shipped example files, each tagged with whether it has ≥1 row.
+(** The shipped example files, each tagged with whether it has ≥1 row.
     Each must parse + compile to residual UPLC (artifacts present, no Error).
-    The accept/reject outcome is decided by the on-chain fold, so all four —
+    The accept/reject outcome is decided by the on-chain fold, so all of them —
     including the reject/empty cases — must EMIT residual UPLC. Non-empty
     tables additionally carry the [addInteger] sum fold; the empty table
     folds to [sum = 0] with no additions (just [lessThanEqualsInteger thr 0]). *)
 let example_files =
   [ "table_threshold.karda", true; "table_reject.karda", true;
-    "table_empty.karda", false; "table_multi.karda", true ]
+    "table_empty.karda", false; "table_multi.karda", true;
+    "schema_constraint.karda", true ]
 
 let read_text (path : string) : string =
   let ic = open_in path in
@@ -5281,6 +5471,34 @@ let suite =
            >:: test_surface_compile_wo_residual;
          "K3: surface compile reject still emits residual"
            >:: test_surface_compile_reject_still_emits;
+         "W6-040: SCHEMA header parsed and recorded"
+           >:: test_w6_schema_header_parsed;
+         "W6-040: duplicate SCHEMA errors"
+           >:: test_w6_schema_duplicate_errors;
+         "W6-040: bad SCHEMA name errors (located)"
+           >:: test_w6_schema_bad_name_errors;
+         "W6-042: CONSTRAINT name IS SUM >= N (threshold alias)"
+           >:: test_w6_constraint_sum_geq_form;
+         "W6-042: CONSTRAINT name IS SUM ≥ N (unicode)"
+           >:: test_w6_constraint_sum_geq_unicode;
+         "W6-042: CONSTRAINT name IS N (short form alias)"
+           >:: test_w6_constraint_short_form;
+         "W6-042: CONSTRAINT bad threshold errors (located)"
+           >:: test_w6_constraint_bad_threshold_errors;
+         "W6-042: CONSTRAINT numeric name errors"
+           >:: test_w6_constraint_numeric_name_errors;
+         "W6-042: THRESHOLD + CONSTRAINT duplicate errors"
+           >:: test_w6_threshold_and_constraint_errors;
+         "W6-042: two CONSTRAINTs duplicate errors"
+           >:: test_w6_two_constraints_errors;
+         "W6-042: CONSTRAINT alone sets threshold"
+           >:: test_w6_constraint_alone_sets_threshold;
+         "W6-042: missing THRESHOLD or CONSTRAINT errors"
+           >:: test_w6_missing_threshold_or_constraint_errors;
+         "W6-042: pretty round-trips SCHEMA + CONSTRAINT"
+           >:: test_w6_pretty_round_trip_schema_constraint;
+         "W6-042: CONSTRAINT compiles same residual (addInteger)"
+           >:: test_w6_constraint_compiles_residual;
          "W5-009: eval summary accept (sum/threshold/delta)"
            >:: test_w5_009_eval_summary_accept;
          "W5-009: eval summary reject (sum/threshold/delta/reason)"

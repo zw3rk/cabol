@@ -14,10 +14,20 @@
     statements do NOT carry a trailing period — unlike CardaLog):
 
       {v
-      TABLE <name>            required: table name (identifier)
-      ROW <id> <lovelace>     one row: identifier key + non-negative lovelace
-      THRESHOLD <lovelace>    required: on-chain sum must reach this
+      SCHEMA <name>                 optional header (W6-040): identifier, ignored
+                                   by the residual — stored only so the source
+                                   round-trips through [pretty]
+      TABLE <name>                  required: table name (identifier)
+      ROW <id> <lovelace>           one row: identifier key + non-negative lovelace
+      THRESHOLD <lovelace>          threshold: on-chain sum must reach this
+      CONSTRAINT <name> IS SUM >= N named threshold alias (W6-042): <name> is an
+                 | CONSTRAINT <name> IS N  identifier label; semantically identical
+                                   to [THRESHOLD N] (same residual fold + PLte)
       v}
+
+    A program sets its on-chain sum bound with exactly one of [THRESHOLD] or
+    [CONSTRAINT]; supplying both (or two of either) is a duplicate-threshold
+    error. [SCHEMA] is an optional, residual-irrelevant header.
 
     WO surface residual example:
 
@@ -38,19 +48,29 @@ open Cabol_backend
 (** {1 AST} *)
 
 (** A parsed surface program: exactly one [TABLE], zero-or-more [ROW]s in
-    source order, and one [THRESHOLD]. [rows] are [(id, lovelace)] pairs. *)
+    source order, and exactly one threshold — set by either a [THRESHOLD]
+    statement or a [CONSTRAINT … IS …] alias (W6-042). [rows] are
+    [(id, lovelace)] pairs. [schema_name] is the optional [SCHEMA] header
+    (W6-040): a parsed-but-residual-irrelevant identifier, kept for
+    round-trip and future column work. [constraint_name] is the optional
+    [CONSTRAINT] label ([None] when the threshold came from a bare
+    [THRESHOLD]). *)
 type program = {
+  schema_name : string option;
   table_name : string;
   rows : (string * int) list;
   threshold : int;
+  constraint_name : string option;
 }
 
 (** A parsed surface statement. [line] is the 1-based source line, kept for
     error reporting and deterministic pretty-printing. *)
 type stmt =
+  | SchemaStmt of { name : string; line : int }
   | TableStmt of { name : string; line : int }
   | RowStmt of { id : string; amount : int; line : int }
   | ThresholdStmt of { value : int; line : int }
+  | ConstraintStmt of { name : string; value : int; line : int }
 
 (** Parse error: 1-based [line] ([0] for a whole-program missing-directive
     error), human [msg], and the [raw] line text ([""] when not line-scoped). *)
@@ -138,6 +158,10 @@ let errf ~line ~raw fmt = Printf.ksprintf (fun msg -> Error { line; msg; raw }) 
 let parse_statement ~line ~raw (toks : string list) :
     (stmt, parse_error) result =
   match toks with
+  | "SCHEMA" :: rest -> (match rest with
+    | [ name ] when is_valid_ident name -> Ok (SchemaStmt { name; line })
+    | [ name ] -> errf ~line ~raw "SCHEMA name %S is not a valid identifier" name
+    | _ -> err ~line ~raw "SCHEMA expects exactly one name: `SCHEMA <name>`")
   | "TABLE" :: rest -> (match rest with
     | [ name ] when is_valid_ident name -> Ok (TableStmt { name; line })
     | [ name ] -> errf ~line ~raw "TABLE name %S is not a valid identifier" name
@@ -153,8 +177,38 @@ let parse_statement ~line ~raw (toks : string list) :
       | Some n -> Ok (ThresholdStmt { value = n; line })
       | None -> errf ~line ~raw "THRESHOLD %S is not a non-negative integer" amt)
     | _ -> err ~line ~raw "THRESHOLD expects one integer: `THRESHOLD <lovelace>`")
+  (* CONSTRAINT <name> IS SUM >= N  —  W6-042 named threshold alias.
+     Two spellings are accepted, both semantically identical to
+     [THRESHOLD N]:
+       CONSTRAINT <name> IS SUM >= N   (explicit sum-form; "SUM" and ">=" are
+                                        keywords, N a non-negative integer)
+       CONSTRAINT <name> IS N          (short form: just the threshold)
+     The [<name>] is an identifier label carried on [program.constraint_name];
+     it does not change the residual. Any other shape is a located error. *)
+  | "CONSTRAINT" :: rest -> (match rest with
+    | name :: "IS" :: after_is -> (match parse_uint name, after_is with
+      | Some _, _ ->
+          errf ~line ~raw "CONSTRAINT name %S looks like a number; expected an \
+                           identifier" name
+      | None, sum_part -> (match sum_part with
+        | [ "SUM"; ">="; n ] | [ "SUM"; "≥"; n ] -> (match parse_uint n with
+          | Some v -> Ok (ConstraintStmt { name; value = v; line })
+          | None ->
+              errf ~line ~raw "CONSTRAINT threshold %S is not a non-negative \
+                               integer" n)
+        | [ n ] -> (match parse_uint n with
+          | Some v -> Ok (ConstraintStmt { name; value = v; line })
+          | None ->
+              errf ~line ~raw "CONSTRAINT short form expects an integer: \
+                               `CONSTRAINT %s IS <lovelace>`" name)
+        | _ ->
+            err ~line ~raw
+              "CONSTRAINT expects `IS SUM >= <lovelace>` or `IS <lovelace>`"))
+    | _ -> err ~line ~raw
+      "CONSTRAINT expects `<name> IS SUM >= <lovelace>` or `<name> IS <lovelace>`")
   | kw :: _ -> errf ~line ~raw
-    "unknown statement %S (expected TABLE / ROW / THRESHOLD)" kw
+    "unknown statement %S (expected SCHEMA / TABLE / ROW / THRESHOLD / CONSTRAINT)"
+      kw
   | [] -> err ~line ~raw "empty statement"
 
 (** Parse the source into a statement list (source order), or the first
@@ -177,19 +231,52 @@ let parse_stmts (src : string) : (stmt list, parse_error) result =
   in
   loop 0 [] lines
 
-(** Resolve a statement list into a [program]: exactly one [TABLE], at most
-    one [THRESHOLD], and rows in source order. Missing/duplicate [TABLE] or
-    [THRESHOLD] is a whole-program error ([line = 0]). *)
+(** Resolve a statement list into a [program]: at most one [SCHEMA] header,
+    exactly one [TABLE], zero-or-more [ROW]s in source order, and exactly one
+    threshold set by either [THRESHOLD] or [CONSTRAINT] (W6-042). A second
+    [SCHEMA], a second [TABLE], or a second threshold statement (two
+    [THRESHOLD]s, two [CONSTRAINT]s, or one of each) is a whole-program error
+    ([line = 0]). Missing [TABLE] or threshold is likewise a whole-program
+    error. *)
 let resolve (stmts : stmt list) : (program, parse_error) result =
+  let schema_name = ref None in
   let table_name = ref None in
-  let threshold = ref None in
+  (* threshold_kind records which statement set the threshold, so that a
+     THRESHOLD+CONSTRAINT mix is reported as a duplicate rather than silently
+     overwritten. *)
+  let threshold_value = ref None in
+  let threshold_kind = ref None in
+  let constraint_name = ref None in
   let rows_rev = ref [] in
   let bad = ref None in
   let set_bad e = if !bad = None then bad := Some e in
+  let set_threshold ?(kind : string = "THRESHOLD") ?(cname : string option = None)
+      value =
+    if !threshold_kind <> None then
+      set_bad
+        {
+          line = 0;
+          raw = "";
+          msg =
+            Printf.sprintf "duplicate threshold (%s after %s)"
+              kind (Option.get !threshold_kind);
+        }
+    else begin
+      threshold_value := Some value;
+      threshold_kind := Some kind;
+      Option.iter (fun n -> constraint_name := Some n) cname
+    end
+  in
   List.iter
     (fun s ->
       if !bad = None then
         match s with
+        | SchemaStmt { name; _ } ->
+          if !schema_name <> None then
+            set_bad { line = 0; raw = "";
+              msg = Printf.sprintf "duplicate SCHEMA (previous: %s)"
+                (Option.get !schema_name) }
+          else schema_name := Some name
         | TableStmt { name; _ } ->
           if !table_name <> None then
             set_bad { line = 0; raw = "";
@@ -199,26 +286,34 @@ let resolve (stmts : stmt list) : (program, parse_error) result =
         | RowStmt { id; amount; _ } ->
           rows_rev := (id, amount) :: !rows_rev
         | ThresholdStmt { value; _ } ->
-          if !threshold <> None then
-            set_bad { line = 0; raw = "";
-              msg = Printf.sprintf "duplicate THRESHOLD (previous: %d)"
-                (Option.get !threshold) }
-          else threshold := Some value)
+          set_threshold ~kind:"THRESHOLD" value
+        | ConstraintStmt { name; value; _ } ->
+          set_threshold ~kind:"CONSTRAINT" ~cname:(Some name) value)
     stmts;
   match !bad with
   | Some e -> Error e
   | None ->
-    (match (!table_name, !threshold) with
+    (match (!table_name, !threshold_value) with
      | None, _ -> Error { line = 0; raw = ""; msg = "missing TABLE statement" }
-     | _, None -> Error { line = 0; raw = ""; msg = "missing THRESHOLD statement" }
+     | _, None ->
+         Error
+           { line = 0; raw = "";
+             msg = "missing threshold (THRESHOLD or CONSTRAINT)" }
      | Some name, Some thr ->
-       Ok { table_name = name; rows = List.rev !rows_rev; threshold = thr })
+       Ok
+         {
+           schema_name = !schema_name;
+           table_name = name;
+           rows = List.rev !rows_rev;
+           threshold = thr;
+           constraint_name = !constraint_name;
+         })
 
 (** Parse a Karda surface program from source text.
 
-    Returns [Ok program] on a well-formed [TABLE]/[ROW]/[THRESHOLD] program,
-    or [Error msg] with a located human-readable message
-    (see [parse_error_message]). *)
+    Returns [Ok program] on a well-formed [SCHEMA]?/[TABLE]/[ROW]…/[THRESHOLD]
+    or [CONSTRAINT] program, or [Error msg] with a located human-readable
+    message (see [parse_error_message]). *)
 let parse (src : string) : (program, string) result =
   match parse_stmts src with
   | Error e -> Error (parse_error_message e)
@@ -230,12 +325,18 @@ let parse (src : string) : (program, string) result =
 
 (** Deterministic canonical text form of a [program], one statement per line,
     newline-terminated. [parse (pretty p) = p] for any well-formed [p]
-    (round-trip identity). *)
+    (round-trip identity). A [SCHEMA] header (when present) is emitted first;
+    a [CONSTRAINT]-set threshold round-trips as [CONSTRAINT <name> IS N] (the
+    short form), and a bare [THRESHOLD] as [THRESHOLD N]. *)
 let pretty (p : program) : string =
   let buf = Buffer.create 64 in
+  Option.iter (fun n -> Printf.bprintf buf "SCHEMA %s\n" n) p.schema_name;
   Printf.bprintf buf "TABLE %s\n" p.table_name;
   List.iter (fun (id, amt) -> Printf.bprintf buf "ROW %s %d\n" id amt) p.rows;
-  Printf.bprintf buf "THRESHOLD %d\n" p.threshold;
+  (match p.constraint_name with
+   | None -> Printf.bprintf buf "THRESHOLD %d\n" p.threshold
+   | Some name ->
+       Printf.bprintf buf "CONSTRAINT %s IS %d\n" name p.threshold);
   Buffer.contents buf
 
 (** {1 Eval readability (W5-009)} *)
