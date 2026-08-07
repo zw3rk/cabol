@@ -103,6 +103,15 @@ type stmt =
       — it describes the host decision tree and the residual path (see
       [explain]). *)
   | Explain of { pred : string; line : int }
+  (** [W6-030] — bare Horn goal directive [:- pred(args).]. This is the
+      Prolog/Datalog query form. It is a PARTIAL surface in this slice: the
+      goal is parsed (so a bare [:- pred(args).] line is accepted, not
+      rejected as an unknown keyword), but it does NOT on its own drive a
+      residual compile path. CardaLog residuals are decided by THRESHOLD /
+      RULE / FORBID; a goal alone carries no threshold and no rule neck, so
+      [resolve] still requires a THRESHOLD and [compile] routes as usual. A
+      future slice may map a ground goal to the EXPLAIN host-query path. *)
+  | Goal of { pred : string; line : int }
 
 (** A parsed surface program: statements in source order. *)
 type program = stmt list
@@ -132,6 +141,7 @@ let stmt_to_string (s : stmt) : string =
   | Rule { head; body_pred; head_var; body_var; _ } ->
     Printf.sprintf "RULE %s(%s) :- %s(%s)" head head_var body_pred body_var
   | Explain { pred; _ } -> Printf.sprintf "EXPLAIN %s" pred
+  | Goal { pred; _ } -> Printf.sprintf ":- %s" pred
 
 (** {1 Per-line scanning helpers} *)
 
@@ -360,6 +370,64 @@ let parse_explain ~line ~raw (after : string) : (stmt, parse_error) result =
     err ~line ~raw (Printf.sprintf "EXPLAIN: expected identifier, found %S" s)
   else Ok (Explain { pred = s; line })
 
+(** {2 W6-030 — bare Horn dual-parse}
+
+    CardaLog accepts TWO surface shapes for ground facts and Horn rules:
+    the keyword form ([FACT payment(5).] / [RULE ok(X) :- payment(X).]) and
+    the bare Prolog/Datalog form ([payment(5).] / [ok(X) :- payment(X).]).
+    Both lower to the SAME [stmt] variants ([Fact]/[Rule]) so [resolve] and
+    [compile] are unchanged — the bare form is pure syntactic sugar.
+
+    The dual-parse is structurally a dispatch inside [parse_statement]: when
+    the leading token is not a known directive keyword (FACT/THRESHOLD/...),
+    the line is re-read as bare Horn. Three sub-shapes are accepted:
+
+      - bare FACT  : [pred(int,...).]        (no [:-]) → [Fact]
+      - bare RULE  : [head(V) :- body(V).]   (contains [:-]) → [Rule]
+      - bare GOAL  : [:- pred(args).]        (leading [:-]) → [Goal] (partial)
+
+    A bare line that is neither a well-formed fact nor a rule neck form is a
+    located parse error (same loud-error discipline as the keyword parsers).
+    A leading [:-] is the Prolog goal directive; see [parse_goal]. *)
+
+(** Parse a [:- <pred>(<args>).] goal directive (the text after the [:-] neck,
+    which the caller has already split off).
+
+    The W6-030 goal slice is PARTIAL: the directive is PARSED (so a bare goal
+    line is accepted rather than rejected as an unknown keyword) but does not
+    drive a residual compile path. This reads a single predicate application
+    [pred(int,...)] — the same ground-fact shape as [parse_fact] but without
+    the [FACT] keyword — and records the predicate name. The arguments are
+    validated as integers for parity with [parse_fact], but only the predicate
+    name is kept (a goal is a query, not a stored tuple). A future slice may
+    map a ground goal to the EXPLAIN host-query path. *)
+let parse_goal ~line ~raw (after : string) : (stmt, parse_error) result =
+  let s = String.trim after in
+  match String.index_opt s '(' with
+  | None ->
+    err ~line ~raw "goal ':-': expected '(' (form: :- pred(args).)"
+  | Some lp ->
+    let pred = String.trim (String.sub s 0 lp) in
+    if pred = "" then err ~line ~raw "goal ':-': missing predicate name before '('"
+    else if not (is_valid_ident pred) then
+      err ~line ~raw (Printf.sprintf "goal ':-': invalid predicate name %S" pred)
+    else
+      let n = String.length s in
+      if n < lp + 1 || s.[n - 1] <> ')' then
+        err ~line ~raw "goal ':-': expected ')' closing the argument list"
+      else
+        let args_str = String.sub s (lp + 1) (n - lp - 2) in
+        (if String.trim args_str = "" then Ok (Goal { pred; line })
+         else
+           (* Validate integer args for parity with [parse_fact], then drop
+              them — a goal keeps only its predicate name. *)
+           match
+             parse_int_args ~line ~raw ~pred []
+               (String.split_on_char ',' args_str)
+           with
+           | Error e -> Error e
+           | Ok _ -> Ok (Goal { pred; line }))
+
 (** Parse one non-blank, non-comment line into a statement.
 
     [raw] is the original line text (for error messages); [trimmed] is its
@@ -390,7 +458,42 @@ let parse_statement ~line ~raw (trimmed : string) : (stmt, parse_error) result =
     | "FORBID" -> parse_forbid ~line ~raw after
     | "RULE" -> parse_rule ~line ~raw after
     | "EXPLAIN" -> parse_explain ~line ~raw after
-    | _ -> err ~line ~raw (Printf.sprintf "unknown statement keyword %S" kw)
+    | _ -> (
+      (* W6-030 — bare Horn dual-parse. When the leading token is NOT a known
+         directive keyword, the line is re-read as bare Horn syntax (Prolog /
+         Datalog sugar). Three sub-shapes are dispatched:
+
+           - a leading [:-] (the whole body starts with [:-]) is a goal
+             directive [:- pred(args).] → [parse_goal];
+           - a body containing a [:-] neck is a bare RULE [head :- body] →
+             [parse_rule] (which already parses the post-[RULE] text, so the
+             whole bare body — minus nothing — is handed to it);
+           - otherwise it is a bare FACT [pred(int,...)] → [parse_fact].
+
+         Both bare forms lower to the SAME [Fact]/[Rule] variants as the
+         keyword forms, so [resolve]/[compile] are unchanged. A bare line
+         that fits neither shape is a located parse error. *)
+      let starts_with_goal_neck =
+        String.length body >= 2 && body.[0] = ':' && body.[1] = '-'
+      in
+      let has_rule_neck = String.index_opt body ':' <> None in
+      if starts_with_goal_neck then
+        (* [:- pred(args).] — goal directive. Hand [parse_goal] the text
+           after the leading [:-] neck. *)
+        let after_neck =
+          String.trim (String.sub body 2 (String.length body - 2))
+        in
+        parse_goal ~line ~raw after_neck
+      else if has_rule_neck then
+        (* bare [head(V) :- body(V).] — same parser as [RULE head :- body],
+           reusing [parse_rule] on the whole bare body. [parse_rule] handles
+           the [:-] neck split and both unary-pred applications. *)
+        parse_rule ~line ~raw body
+      else
+        (* bare [pred(int,...).] — same parser as [FACT pred(args)], reusing
+           [parse_fact] on the whole bare body. [parse_fact] parses
+           [pred(args)] after the keyword; the bare body is exactly that. *)
+        parse_fact ~line ~raw body)
 
 (** {1 Parse} *)
 

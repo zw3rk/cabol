@@ -4075,6 +4075,186 @@ let test_surface_rule_parse_empty_body _ =
     assert_bool "RULE empty-body mentions body"
       (contains_substr e.Surface.msg "body"))
 
+(** {1 W6-030 — bare Horn dual-parse (Prolog/Datalog sugar)}
+
+    CardaLog accepts TWO surface shapes for ground facts and Horn rules: the
+    keyword form ([FACT payment(5).] / [RULE ok(X) :- payment(X).]) and the
+    bare Prolog/Datalog form ([payment(5).] / [ok(X) :- payment(X).]). Both
+    lower to the SAME [stmt] variants ([Fact]/[Rule]) so [resolve] and
+    [compile] are unchanged — the bare form is pure syntactic sugar. A leading
+    [:- pred(args).] goal directive is also parsed (partial surface). These
+    tests pin the dual-parse: bare forms parse to the same [stmt] shapes,
+    keyword forms still parse, and bare + keyword mix in one program. *)
+
+(** A bare fact [payment(5).] parses to the SAME [Fact] variant as
+    [FACT payment(5).] — pure syntactic sugar. *)
+let test_surface_bare_fact_parses_as_fact _ =
+  let prog =
+    match Surface.parse "payment(5).\n" with
+    | Ok p -> p
+    | Error e -> assert_failure (Surface.parse_error_message e)
+  in
+  (match prog with
+   | [ Fact { pred = "payment"; args = [ 5 ]; line = 1 } ] -> ()
+   | _ ->
+     assert_failure
+       ("surface bare fact shape wrong: "
+        ^ String.concat "; " (List.map Surface.stmt_to_string prog)))
+
+(** A bare multi-arg fact [payment(1, 100).] parses to the SAME [Fact]
+    variant with the full arg list — dual-parse is not arity-limited. *)
+let test_surface_bare_fact_multi_arg _ =
+  let prog =
+    match Surface.parse "payment(1, 100).\n" with
+    | Ok p -> p
+    | Error e -> assert_failure (Surface.parse_error_message e)
+  in
+  (match prog with
+   | [ Fact { pred = "payment"; args = [ 1; 100 ]; _ } ] -> ()
+   | _ ->
+     assert_failure
+       ("surface bare fact multi-arg shape wrong: "
+        ^ String.concat "; " (List.map Surface.stmt_to_string prog)))
+
+(** A bare 0-arity fact [foo().] parses to a [Fact] with an empty arg list. *)
+let test_surface_bare_fact_zero_arity _ =
+  let prog =
+    match Surface.parse "foo().\n" with
+    | Ok p -> p
+    | Error e -> assert_failure (Surface.parse_error_message e)
+  in
+  (match prog with
+   | [ Fact { pred = "foo"; args = []; _ } ] -> ()
+   | _ ->
+     assert_failure
+       ("surface bare 0-arity shape wrong: "
+        ^ String.concat "; " (List.map Surface.stmt_to_string prog)))
+
+(** A bare rule [ok(X) :- payment(X).] parses to the SAME [Rule] variant as
+    the [RULE ok(X) :- payment(X).] keyword form. *)
+let test_surface_bare_rule_parses_as_rule _ =
+  let prog =
+    match Surface.parse "ok(X) :- payment(X).\n" with
+    | Ok p -> p
+    | Error e -> assert_failure (Surface.parse_error_message e)
+  in
+  (match prog with
+   | [ Rule { head = "ok"; body_pred = "payment"; head_var = "X";
+              body_var = "X"; line = 1 } ] ->
+     ()
+   | _ ->
+     assert_failure
+       ("surface bare rule shape wrong: "
+        ^ String.concat "; " (List.map Surface.stmt_to_string prog)))
+
+(** A bare rule with distinct head/body variable names parses (mode/safety
+    is a [Relcore.check_mode] concern, not a parser concern). *)
+let test_surface_bare_rule_distinct_vars _ =
+  let prog =
+    match Surface.parse "ok(Y) :- payment(X).\n" with
+    | Ok p -> p
+    | Error e -> assert_failure (Surface.parse_error_message e)
+  in
+  (match prog with
+   | [ Rule { head = "ok"; body_pred = "payment"; head_var = "Y";
+              body_var = "X"; _ } ] ->
+     ()
+   | _ ->
+     assert_failure
+       ("surface bare rule distinct-vars shape wrong: "
+        ^ String.concat "; " (List.map Surface.stmt_to_string prog)))
+
+(** Bare + keyword forms coexist in one program and lower through the full
+    residual path. This is the W8 example rewritten with bare facts:
+    [payment(10).\npayment(20).\nTHRESHOLD 25.] compiles and the on-chain
+    fold decides accept (sum 30 ≥ 25). *)
+let test_surface_bare_and_keyword_mix_compile _ =
+  let src = "payment(10).\npayment(20).\nTHRESHOLD 25.\n" in
+  let out = Surface.compile ~name:"CardaLog-surface-bare-mix" src in
+  (match out.artifacts with
+   | None ->
+    let diags =
+      String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+    in
+    assert_failure ("surface bare-mix artifacts: " ^ diags)
+   | Some a ->
+    assert_bool "surface bare-mix uplc nonempty" (String.length a.uplc_text > 0);
+    surface_assert_residual_builtins ~label:"bare-mix" a.uplc_text;
+    let ev = Eval_reference.evaluate_validator a in
+    assert_bool
+      (Printf.sprintf "surface bare-mix Eval_reference unit; got %s"
+         (Eval_reference.string_of_outcome ev))
+      (Eval_reference.is_unit_success ev));
+  assert_bool "surface bare-mix no Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+(** A bare rule program (no [RULE] keyword) routes to the W10 rule-head
+    residual path and the on-chain fold decides accept over the DERIVED head
+    column. Bare facts + bare rule + keyword THRESHOLD. *)
+let test_surface_bare_rule_residual_accept _ =
+  let src = "payment(5).\npayment(15).\nok(X) :- payment(X).\nTHRESHOLD 10.\n" in
+  let prog =
+    match Surface.parse src with
+    | Ok p -> p
+    | Error e -> assert_failure (Surface.parse_error_message e)
+  in
+  (* The bare program classifies as the rule-head residual path. *)
+  assert_equal ~msg:"bare rule residual path"
+    ~printer:Surface.residual_path_label Surface.RRuleHead
+    (Surface.residual_path_of prog);
+  let out = Surface.compile ~name:"CardaLog-surface-bare-rule" src in
+  (match out.artifacts with
+   | None ->
+    let diags =
+      String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+    in
+    assert_failure ("surface bare-rule artifacts: " ^ diags)
+   | Some a ->
+    assert_bool "surface bare-rule uplc nonempty"
+      (String.length a.uplc_text > 0);
+    surface_assert_rule_builtins ~label:"bare-rule" a.uplc_text;
+    let ev = Eval_reference.evaluate_validator a in
+    assert_bool
+      (Printf.sprintf "surface bare-rule Eval_reference unit (derived 5+15≥10); got %s"
+         (Eval_reference.string_of_outcome ev))
+      (Eval_reference.is_unit_success ev));
+  assert_bool "surface bare-rule no Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+(** A bare goal directive [:- payment(5).] parses to a [Goal] statement
+    (partial surface — parsed, does not drive a residual path on its own). *)
+let test_surface_bare_goal_parses _ =
+  let prog =
+    match Surface.parse ":- payment(5).\n" with
+    | Ok p -> p
+    | Error e -> assert_failure (Surface.parse_error_message e)
+  in
+  (match prog with
+   | [ Goal { pred = "payment"; line = 1 } ] -> ()
+   | _ ->
+     assert_failure
+       ("surface bare goal shape wrong: "
+        ^ String.concat "; " (List.map Surface.stmt_to_string prog)))
+
+(** A bare goal with a bad predicate name is a located, loud parse error. *)
+let test_surface_bare_goal_parse_error _ =
+  (match Surface.parse ":- 1bad(5).\n" with
+   | Ok _ -> assert_failure "bare goal with bad pred should error"
+   | Error e ->
+    assert_bool "bare goal error mentions line"
+      (contains_substr (Surface.parse_error_message e) "line 1");
+    assert_bool "bare goal error mentions goal"
+      (contains_substr e.Surface.msg "goal"))
+
+(** A bare fact with a non-integer argument is a located parse error — the
+    bare path reuses [parse_fact], so it inherits the same loud discipline. *)
+let test_surface_bare_fact_bad_arg _ =
+  (match Surface.parse "payment(abc).\n" with
+   | Ok _ -> assert_failure "bare fact with non-int arg should error"
+   | Error e ->
+    assert_bool "bare fact error mentions integer"
+      (contains_substr e.Surface.msg "integer"))
+
 (** {1 DEF-021 — examples/cardalog/ compile via Surface.compile}
 
     Each human-facing example under [examples/cardalog/] is compiled through
@@ -4328,6 +4508,27 @@ let suite =
          >:: test_surface_rule_audit_no_engine;
          "W10 surface RULE empty body errors (located + loud)"
          >:: test_surface_rule_parse_empty_body;
+         (* W6-030 — bare Horn dual-parse (Prolog/Datalog sugar) *)
+         "W6-030 bare fact parses as Fact"
+         >:: test_surface_bare_fact_parses_as_fact;
+         "W6-030 bare fact multi-arg parses as Fact"
+         >:: test_surface_bare_fact_multi_arg;
+         "W6-030 bare 0-arity fact parses as Fact"
+         >:: test_surface_bare_fact_zero_arity;
+         "W6-030 bare rule parses as Rule"
+         >:: test_surface_bare_rule_parses_as_rule;
+         "W6-030 bare rule distinct vars parses as Rule"
+         >:: test_surface_bare_rule_distinct_vars;
+         "W6-030 bare + keyword mix compile (W8 accept)"
+         >:: test_surface_bare_and_keyword_mix_compile;
+         "W6-030 bare rule program → rule-head residual (accept)"
+         >:: test_surface_bare_rule_residual_accept;
+         "W6-030 bare goal directive parses as Goal"
+         >:: test_surface_bare_goal_parses;
+         "W6-030 bare goal bad pred errors (located + loud)"
+         >:: test_surface_bare_goal_parse_error;
+         "W6-030 bare fact bad arg errors (integer)"
+         >:: test_surface_bare_fact_bad_arg;
          (* W11 — minimal EXPLAIN planner surface (host explain + residual note) *)
          "W11 surface EXPLAIN parse (pred + line)"
          >:: test_surface_explain_parse;
