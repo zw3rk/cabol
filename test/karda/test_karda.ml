@@ -4984,6 +4984,328 @@ let test_w6_constraint_compiles_residual _ =
            (contains_sub ~sub:"addinteger"
               (String.lowercase_ascii a.uplc_text)))
 
+(** {1 W7-040 — SCHEMA column declaration + named-column residual} *)
+
+(** A column-declaring [SCHEMA T = { id : INT, val : INT }] parses and records
+    the columns; the threshold is set by [CONSTRAINT … IS SUM(val) >= N] which
+    names the projected amount column. The residual projects [val] on chain. *)
+let test_w7_schema_columns_parsed _ =
+  let src =
+    String.concat "\n"
+      [ "SCHEMA T = { id : INT, val : INT }"; "TABLE t"; "ROW 1 10"; "ROW 2 20";
+        "CONSTRAINT enough IS SUM(val) >= 25" ]
+  in
+  match Surface.parse src with
+  | Error msg -> assert_failure (Printf.sprintf "W7 schema cols parse: %s" msg)
+  | Ok p ->
+      assert_equal ~printer:(fun o -> Option.value ~default:"<none>" o)
+        (Some "T") p.Surface.schema_name;
+      assert_equal
+        ~printer:(fun xs -> "[" ^ String.concat "; " xs ^ "]")
+        [ "id"; "val" ] p.Surface.columns;
+      assert_equal ~printer:string_of_int 2 (List.length p.Surface.column_rows);
+      assert_equal ~printer:string_of_int 25 p.Surface.threshold;
+      assert_equal ~printer:(fun o -> Option.value ~default:"<none>" o)
+        (Some "val") p.Surface.amount_column
+
+(** The WO residual-true example: SCHEMA columns + TABLE + ROW + CONSTRAINT
+    SUM(val) >= 25, summing val=10+20=30 >= 25 → accept, decided by the on-chain
+    column-projection fold. The residual carries constrData (row build),
+    unConstrData/sndPair/tailList/headList/unIData (column walk), addInteger,
+    and lessThanEqualsInteger. CEK: unit (constrData reduced under BE-009). *)
+let test_w7_schema_columns_residual_accept _ =
+  let src =
+    String.concat "\n"
+      [ "SCHEMA T = { id : INT, val : INT }"; "TABLE t"; "ROW 1 10"; "ROW 2 20";
+        "CONSTRAINT enough IS SUM(val) >= 25" ]
+  in
+  match Surface.parse src with
+  | Error msg -> assert_failure (Printf.sprintf "W7 schema accept parse: %s" msg)
+  | Ok p ->
+      let out = Surface.compile p in
+      assert_artifacts ~label:"W7 schema accept" out;
+      assert_bool "W7 schema accept: no Error"
+        (not (Diagnostic.has_error out.diagnostics));
+      (match out.artifacts with
+       | None -> ()
+       | Some a ->
+           let low = String.lowercase_ascii a.uplc_text in
+           assert_bool "W7 schema: constrData row build" (contains_sub ~sub:"constrdata" low);
+           assert_bool "W7 schema: unConstrData walk" (contains_sub ~sub:"unconstrdata" low);
+           assert_bool "W7 schema: addInteger fold" (contains_sub ~sub:"addinteger" low);
+           assert_bool "W7 schema: threshold check"
+             (contains_sub ~sub:"lessthanequalsinteger" low);
+           let ev = Eval_reference.evaluate_validator a in
+           assert_bool
+             (Printf.sprintf "W7 schema accept → unit (constrData CEK); got %s"
+                (Eval_reference.string_of_outcome ev))
+             (Eval_reference.is_unit_success ev))
+
+(** The same SCHEMA columns but a rejecting threshold: SUM(val)=30 < 100 →
+    residual [PLte 100 30] false → TError → Failure under BE-009. *)
+let test_w7_schema_columns_residual_reject _ =
+  let src =
+    String.concat "\n"
+      [ "SCHEMA T = { id : INT, val : INT }"; "TABLE t"; "ROW 1 10"; "ROW 2 20";
+        "CONSTRAINT enough IS SUM(val) >= 100" ]
+  in
+  match Surface.parse src with
+  | Error msg -> assert_failure (Printf.sprintf "W7 schema reject parse: %s" msg)
+  | Ok p ->
+      let out = Surface.compile p in
+      assert_artifacts ~label:"W7 schema reject" out;
+      assert_bool "W7 schema reject: no Error"
+        (not (Diagnostic.has_error out.diagnostics));
+      (match out.artifacts with
+       | None -> ()
+       | Some a ->
+           let ev = Eval_reference.evaluate_validator a in
+           assert_bool
+             (Printf.sprintf "W7 schema reject → Failure; got %s"
+                (Eval_reference.string_of_outcome ev))
+             (Eval_reference.is_failure ev))
+
+(** Column selectivity: SUM(id) projects the FIRST column (1+2=3), so a
+    threshold of 3 accepts but a threshold of 4 rejects. The residual must
+    project [id], not [val]. This is the anti-theater test that the named
+    column genuinely selects a different fold than the default last column. *)
+let test_w7_schema_columns_select_id _ =
+  let src_acc =
+    String.concat "\n"
+      [ "SCHEMA T = { id : INT, val : INT }"; "TABLE t"; "ROW 1 10"; "ROW 2 20";
+        "CONSTRAINT cid IS SUM(id) >= 3" ]
+  in
+  let src_rej =
+    String.concat "\n"
+      [ "SCHEMA T = { id : INT, val : INT }"; "TABLE t"; "ROW 1 10"; "ROW 2 20";
+        "CONSTRAINT cid IS SUM(id) >= 4" ]
+  in
+  (* SUM(id) = 1+2 = 3: >= 3 accepts, >= 4 rejects. If the residual wrongly
+     summed [val] (10+20=30), both would accept — the reject case proves the
+     residual projects [id]. *)
+  (match Surface.parse src_rej with
+   | Error msg -> assert_failure (Printf.sprintf "W7 select id reject parse: %s" msg)
+   | Ok p ->
+       let out = Surface.compile p in
+       (match out.artifacts with
+        | None -> ()
+        | Some a ->
+            let ev = Eval_reference.evaluate_validator a in
+            assert_bool
+              (Printf.sprintf "W7 SUM(id)>=4 → Failure (projects id, not val); got %s"
+                 (Eval_reference.string_of_outcome ev))
+              (Eval_reference.is_failure ev)));
+  match Surface.parse src_acc with
+  | Error msg -> assert_failure (Printf.sprintf "W7 select id accept parse: %s" msg)
+  | Ok p ->
+      let out = Surface.compile p in
+      (match out.artifacts with
+       | None -> ()
+       | Some a ->
+           let ev = Eval_reference.evaluate_validator a in
+           assert_bool
+             (Printf.sprintf "W7 SUM(id)>=3 → unit; got %s"
+                (Eval_reference.string_of_outcome ev))
+             (Eval_reference.is_unit_success ev))
+
+(** A SCHEMA with three columns projects a non-edge middle column: SUM(b) of
+    rows [1,10,100]/[2,20,200] = 10+20 = 30 >= 25 → accept. Proves the
+    [tailList]-skip projection reaches a middle column, not just first/last. *)
+let test_w7_schema_three_columns_middle _ =
+  let src =
+    String.concat "\n"
+      [ "SCHEMA T = { a : INT, b : INT, c : INT }"; "TABLE t"; "ROW 1 10 100";
+        "ROW 2 20 200"; "CONSTRAINT cb IS SUM(b) >= 25" ]
+  in
+  match Surface.parse src with
+  | Error msg -> assert_failure (Printf.sprintf "W7 3-col parse: %s" msg)
+  | Ok p ->
+      assert_equal
+        ~printer:(fun xs -> "[" ^ String.concat "; " xs ^ "]")
+        [ "a"; "b"; "c" ] p.Surface.columns;
+      let out = Surface.compile p in
+      assert_artifacts ~label:"W7 3-col middle" out;
+      (match out.artifacts with
+       | None -> ()
+       | Some a ->
+           let ev = Eval_reference.evaluate_validator a in
+           assert_bool
+             (Printf.sprintf "W7 3-col SUM(b)>=25 → unit (middle column); got %s"
+                (Eval_reference.string_of_outcome ev))
+             (Eval_reference.is_unit_success ev))
+
+(** Default column: without [SUM(col)], the LAST declared column is summed.
+    [SCHEMA T = { id, val }] with [CONSTRAINT c IS SUM >= 25] sums [val]
+    (last) = 30 >= 25 → accept. Documents the default-projection rule. *)
+let test_w7_schema_default_last_column _ =
+  let src =
+    String.concat "\n"
+      [ "SCHEMA T = { id : INT, val : INT }"; "TABLE t"; "ROW 1 10"; "ROW 2 20";
+        "CONSTRAINT c IS SUM >= 25" ]
+  in
+  match Surface.parse src with
+  | Error msg -> assert_failure (Printf.sprintf "W7 default col parse: %s" msg)
+  | Ok p ->
+      assert_bool "W7 default: no amount_column" (p.Surface.amount_column = None);
+      let out = Surface.compile p in
+      (match out.artifacts with
+       | None -> ()
+       | Some a ->
+           let ev = Eval_reference.evaluate_validator a in
+           assert_bool
+             (Printf.sprintf "W7 default last-col SUM>=25 → unit; got %s"
+                (Eval_reference.string_of_outcome ev))
+             (Eval_reference.is_unit_success ev))
+
+(** Row arity mismatch: a ROW with the wrong number of cells is a located
+    parse error naming the line. *)
+let test_w7_schema_row_arity_errors _ =
+  let src =
+    String.concat "\n"
+      [ "SCHEMA T = { id : INT, val : INT }"; "TABLE t"; "ROW 1 10 99";
+        "CONSTRAINT c IS SUM(val) >= 1" ]
+  in
+  (match Surface.parse src with
+   | Ok _ -> assert_failure "W7 arity: expected row-arity error"
+   | Error msg ->
+       assert_bool "W7 arity names ROW/SCHEMA"
+         (contains_sub ~sub:"ROW" msg || contains_sub ~sub:"SCHEMA" msg))
+
+(** [SUM(undeclared)] is a located error: the column is not in the schema. *)
+let test_w7_schema_undeclared_column_errors _ =
+  let src =
+    String.concat "\n"
+      [ "SCHEMA T = { id : INT, val : INT }"; "TABLE t"; "ROW 1 10";
+        "CONSTRAINT c IS SUM(nope) >= 1" ]
+  in
+  (match Surface.parse src with
+   | Ok _ -> assert_failure "W7 undeclared col: expected error"
+   | Error msg -> assert_bool "W7 undeclared col names the column"
+       (contains_sub ~sub:"nope" msg))
+
+(** A non-INT column type is a located parse error. *)
+let test_w7_schema_non_int_type_errors _ =
+  let src =
+    String.concat "\n"
+      [ "SCHEMA T = { id : TEXT, val : INT }"; "TABLE t"; "ROW 1 10";
+        "CONSTRAINT c IS SUM(val) >= 1" ]
+  in
+  (match Surface.parse src with
+   | Ok _ -> assert_failure "W7 non-INT type: expected error"
+   | Error msg -> assert_bool "W7 non-INT type names INT"
+       (contains_sub ~sub:"INT" msg))
+
+(** pretty round-trips a column-declaring SCHEMA program: re-parsing the
+    canonical text reproduces the columns, column-rows, threshold, and amount
+    column. *)
+let test_w7_schema_pretty_round_trip _ =
+  let src =
+    String.concat "\n"
+      [ "SCHEMA T = { id : INT, val : INT }"; "TABLE t"; "ROW 1 10"; "ROW 2 20";
+        "CONSTRAINT enough IS SUM(val) >= 25" ]
+  in
+  match Surface.parse src with
+  | Error msg -> assert_failure (Printf.sprintf "W7 round-trip parse: %s" msg)
+  | Ok p ->
+      let again = Surface.pretty p |> Surface.parse in
+      (match again with
+       | Error msg ->
+           assert_failure (Printf.sprintf "W7 round-trip re-parse: %s" msg)
+       | Ok p2 ->
+           assert_equal
+             ~printer:(fun xs -> "[" ^ String.concat "; " xs ^ "]")
+             p.Surface.columns p2.Surface.columns;
+           assert_equal ~printer:(fun s -> s)
+             p.Surface.table_name p2.Surface.table_name;
+           assert_equal ~printer:string_of_int p.Surface.threshold
+             p2.Surface.threshold;
+           assert_equal ~printer:(fun o -> Option.value ~default:"<none>" o)
+             p.Surface.amount_column p2.Surface.amount_column)
+
+(** {1 W7-043 — ASSERT alias} *)
+
+(** [ASSERT SUM >= 25] is an anonymous alias of [CONSTRAINT … IS SUM >= 25]:
+    same threshold, same residual fold, [threshold_kind = `Assert]. *)
+let test_w7_assert_sum_anonymous _ =
+  let src =
+    String.concat "\n"
+      [ "TABLE t"; "ROW a 10"; "ROW b 20"; "ASSERT SUM >= 25" ]
+  in
+  match Surface.parse src with
+  | Error msg -> assert_failure (Printf.sprintf "W7 assert anon parse: %s" msg)
+  | Ok p ->
+      assert_equal ~printer:string_of_int 25 p.Surface.threshold;
+      assert_bool "W7 assert anon: no constraint name"
+        (p.Surface.constraint_name = None)
+
+(** [ASSERT c SUM >= 25] carries the named label [c]. *)
+let test_w7_assert_named _ =
+  let src =
+    String.concat "\n" [ "TABLE t"; "ROW a 10"; "ASSERT c SUM >= 25" ]
+  in
+  match Surface.parse src with
+  | Error msg -> assert_failure (Printf.sprintf "W7 assert named parse: %s" msg)
+  | Ok p ->
+      assert_equal ~printer:string_of_int 25 p.Surface.threshold;
+      assert_equal ~printer:(fun o -> Option.value ~default:"<none>" o)
+        (Some "c") p.Surface.constraint_name
+
+(** [ASSERT c] (bare name, no sum/threshold) is rejected: ASSERT needs a
+    threshold value. *)
+let test_w7_assert_bare_name_errors _ =
+  let src = String.concat "\n" [ "TABLE t"; "ROW a 1"; "ASSERT c" ] in
+  (match Surface.parse src with
+   | Ok _ -> assert_failure "W7 assert bare name: expected error"
+   | Error msg -> assert_bool "W7 assert bare names ASSERT" (contains_sub ~sub:"ASSERT" msg))
+
+(** [ASSERT 25] (anonymous short form) sets the threshold to 25. *)
+let test_w7_assert_short_anonymous _ =
+  let src = String.concat "\n" [ "TABLE t"; "ROW a 30"; "ASSERT 25" ] in
+  match Surface.parse src with
+  | Error msg -> assert_failure (Printf.sprintf "W7 assert short parse: %s" msg)
+  | Ok p ->
+      assert_equal ~printer:string_of_int 25 p.Surface.threshold;
+      assert_bool "W7 assert short: no constraint name"
+        (p.Surface.constraint_name = None)
+
+(** [ASSERT SUM(val) >= 25] with a SCHEMA projects the named column and
+    compiles to the same residual as [CONSTRAINT … IS SUM(val) >= 25]. CEK
+    accept: val=30 >= 25 → unit. *)
+let test_w7_assert_column_residual _ =
+  let src =
+    String.concat "\n"
+      [ "SCHEMA T = { id : INT, val : INT }"; "TABLE t"; "ROW 1 10"; "ROW 2 20";
+        "ASSERT SUM(val) >= 25" ]
+  in
+  match Surface.parse src with
+  | Error msg -> assert_failure (Printf.sprintf "W7 assert col parse: %s" msg)
+  | Ok p ->
+      assert_equal ~printer:(fun o -> Option.value ~default:"<none>" o)
+        (Some "val") p.Surface.amount_column;
+      let out = Surface.compile p in
+      assert_artifacts ~label:"W7 assert col" out;
+      assert_bool "W7 assert col: no Error"
+        (not (Diagnostic.has_error out.diagnostics));
+      (match out.artifacts with
+       | None -> ()
+       | Some a ->
+           let ev = Eval_reference.evaluate_validator a in
+           assert_bool
+             (Printf.sprintf "W7 assert col → unit; got %s"
+                (Eval_reference.string_of_outcome ev))
+             (Eval_reference.is_unit_success ev))
+
+(** THRESHOLD + ASSERT together is a duplicate-threshold error (ASSERT is a
+    threshold alias). *)
+let test_w7_threshold_and_assert_errors _ =
+  let src =
+    String.concat "\n" [ "TABLE t"; "ROW a 1"; "THRESHOLD 1"; "ASSERT 2" ]
+  in
+  (match Surface.parse src with
+   | Ok _ -> assert_failure "W7 thr+assert: expected duplicate error"
+   | Error msg -> assert_bool "W7 thr+assert names duplicate"
+       (contains_sub ~sub:"duplicate" msg))
+
 (** {1 W5-009 — eval readability (Surface.eval_summary)} *)
 
 (** The accept case: sum 30 ≥ threshold 25 → ACCEPT, delta +5, and the
@@ -5155,7 +5477,8 @@ let examples_dir = Filename.concat karda_project_root "examples/karda"
 let example_files =
   [ "table_threshold.karda", true; "table_reject.karda", true;
     "table_empty.karda", false; "table_multi.karda", true;
-    "schema_constraint.karda", true ]
+    "schema_constraint.karda", true;
+    "vault_fixture_residual.karda", true ]
 
 let read_text (path : string) : string =
   let ic = open_in path in
@@ -5499,6 +5822,38 @@ let suite =
            >:: test_w6_pretty_round_trip_schema_constraint;
          "W6-042: CONSTRAINT compiles same residual (addInteger)"
            >:: test_w6_constraint_compiles_residual;
+         "W7-040: SCHEMA columns parsed + recorded"
+           >:: test_w7_schema_columns_parsed;
+         "W7-040: SCHEMA columns residual accept (constrData CEK unit)"
+           >:: test_w7_schema_columns_residual_accept;
+         "W7-040: SCHEMA columns residual reject (CEK Failure)"
+           >:: test_w7_schema_columns_residual_reject;
+         "W7-040: SCHEMA column selectivity (SUM(id), anti-theater)"
+           >:: test_w7_schema_columns_select_id;
+         "W7-040: SCHEMA three columns middle projection"
+           >:: test_w7_schema_three_columns_middle;
+         "W7-040: SCHEMA default last-column projection"
+           >:: test_w7_schema_default_last_column;
+         "W7-040: SCHEMA row arity mismatch errors (located)"
+           >:: test_w7_schema_row_arity_errors;
+         "W7-040: SCHEMA undeclared SUM column errors"
+           >:: test_w7_schema_undeclared_column_errors;
+         "W7-040: SCHEMA non-INT column type errors"
+           >:: test_w7_schema_non_int_type_errors;
+         "W7-040: pretty round-trips SCHEMA columns + SUM(col)"
+           >:: test_w7_schema_pretty_round_trip;
+         "W7-043: ASSERT SUM >= N (anonymous alias)"
+           >:: test_w7_assert_sum_anonymous;
+         "W7-043: ASSERT name SUM >= N (named)"
+           >:: test_w7_assert_named;
+         "W7-043: ASSERT bare name errors (needs threshold)"
+           >:: test_w7_assert_bare_name_errors;
+         "W7-043: ASSERT N (anonymous short form)"
+           >:: test_w7_assert_short_anonymous;
+         "W7-043: ASSERT SUM(col) >= N residual (column + CEK unit)"
+           >:: test_w7_assert_column_residual;
+         "W7-043: THRESHOLD + ASSERT duplicate errors"
+           >:: test_w7_threshold_and_assert_errors;
          "W5-009: eval summary accept (sum/threshold/delta)"
            >:: test_w5_009_eval_summary_accept;
          "W5-009: eval summary reject (sum/threshold/delta/reason)"

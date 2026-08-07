@@ -7,10 +7,12 @@ Minimal surface fixtures for the **Karda** frontend
 
 | Piece | State |
 |-------|--------|
-| Host IR + `compile_from_cps` smoke | **Live** — `make test-karda` (175 tests) |
+| Host IR + `compile_from_cps` smoke | **Live** — `make test-karda` (191 tests) |
 | Line-oriented surface (`.karda`) | **Live** — `TABLE` / `ROW` / `THRESHOLD` |
 | `SCHEMA` header (W6-040) | **Live** — parsed + recorded, residual-irrelevant |
+| `SCHEMA` column declaration (W6-040) | **Live** — `SCHEMA T = { c : INT, … }` + `SUM(col)` residual |
 | `CONSTRAINT` named threshold alias (W6-042) | **Live** — alias of `THRESHOLD` |
+| `ASSERT` alias (W6-043) | **Live** — anonymous/named alias of `CONSTRAINT`/`THRESHOLD` |
 | Dedicated `karda` CLI | **Live** — `make` (auto) / `dune exec -- karda …` |
 | Residual table-sum list-walk | **Live** — on-chain `addInteger` fold + `lessThanEqualsInteger` |
 | Unbounded recursive multi-column kernels | **Not in surface** — see *Scope & honesty* below |
@@ -21,28 +23,49 @@ Karda's surface is deliberately tiny — one statement per line, blank lines
 and `#` / `%` comments ignored (no trailing period):
 
 ```
-SCHEMA <name>           optional header (W6-040): identifier, residual-irrelevant
-TABLE <name>            required: table name (identifier)
-ROW <id> <lovelace>     one row: identifier key + non-negative lovelace
-THRESHOLD <lovelace>    threshold: on-chain sum must reach this
-CONSTRAINT <name> IS SUM >= <lovelace>   named threshold alias (W6-042)
-          | CONSTRAINT <name> IS <lovelace>
+SCHEMA <name>                       optional header (W6-040): identifier only,
+|   SCHEMA <name> = { c0 : INT, … }   OR a column declaration naming the
+                                      residual table's columns (ROWs then carry
+                                      per-column integer cells and SUM(col)
+                                      projects one column)
+TABLE <name>                        required: table name (identifier)
+ROW <id> <lovelace>                 legacy row: identifier key + amount
+ROW <c0> <c1> …                     column row: one non-negative int per column
+THRESHOLD <lovelace>                threshold: on-chain sum must reach this
+CONSTRAINT <name>? IS SUM(col)? >= <lovelace>   named threshold alias (W6-042)
+ASSERT <name>? SUM(col)? >= <lovelace>           anonymous/named alias (W6-043)
 ```
 
-A program sets its on-chain sum bound with exactly one of `THRESHOLD` or
-`CONSTRAINT`; supplying both (or two of either) is a duplicate-threshold
-error. `CONSTRAINT name IS SUM >= N` and `CONSTRAINT name IS N` both compile
-to the same residual fold + `lessThanEqualsInteger` as `THRESHOLD N` — the
-name is a label, not a different computation. `SCHEMA` is an optional header
-that parses and round-trips but does not change the emitted UPLC (column
-projection is a later milestone, W6-040).
+A program sets its on-chain sum bound with exactly one of `THRESHOLD`,
+`CONSTRAINT`, or `ASSERT`; supplying two (of any kind) is a duplicate-
+threshold error. `SUM(col)` must name a declared column when a column schema
+is present; without one it names no projection (the legacy fold of the row
+amount). The `<name>?` on `CONSTRAINT`/`ASSERT` is an optional label.
+
+### Column schema (W6-040)
+
+When a `SCHEMA T = { id : INT, val : INT }` declares columns, `ROW`s carry
+one integer cell per column, and `SUM(col)` names the column the residual
+projects on chain:
+
+```
+SCHEMA T = { id : INT, val : INT }
+TABLE t
+ROW 1 10
+ROW 2 20
+CONSTRAINT enough IS SUM(val) >= 25
+```
+
+The compiled residual carries each row as a real multi-field `Constr` row
+(`constrData`), projects the named `val` column on chain (`tailList`-skip +
+`headList` + `unIData`), folds it with `addInteger`, and decides with
+`lessThanEqualsInteger`. The host only reads the row cell integers; the
+column projection + sum + threshold check is residual UPLC. Without a
+column schema, the residual is the W11 `List Data` list-walk fold.
 
 The compiled residual does **not** bake the accept/reject answer in as a
-host constant. The host only reads each row's lovelace amount into a
-bounded list; the on-chain residual walks that `List Data` of `IData`
-amounts (`addInteger`) and decides with `lessThanEqualsInteger threshold
-sum`. The number of rows is bounded by `Array_core.max_bulk_residual_n`
-(= 8).
+host constant. The number of rows is bounded by
+`Array_core.max_bulk_residual_n` (= 8).
 
 ## Examples
 
@@ -53,6 +76,7 @@ sum`. The number of rows is bounded by `Array_core.max_bulk_residual_n`
 | `table_empty.karda`     | (none) → 0     | 1   | **reject** (0 < 1) |
 | `table_multi.karda`     | alice 10, bob 20, carol 15, dave 25 → 70 | 60 | **accept** (70 ≥ 60) |
 | `schema_constraint.karda` | SCHEMA vault; alice 10, bob 20 → 30 | `CONSTRAINT enough IS SUM >= 25` (=25) | **accept** (30 ≥ 25) |
+| `vault_fixture_residual.karda` | SCHEMA vault `{id,val}`; (1,10),(2,20) → val=30 | `ASSERT SUM(val) >= 25` | **accept** (30 ≥ 25, column fold) |
 
 ## CLI
 
@@ -108,17 +132,22 @@ both are reached only through `Array_core` calls in `make test-karda`.
 
 The surface is deliberately minimal and is **not** a SQL engine or a full
 relational table algebra. Concretely, the `TABLE` / `ROW` / `THRESHOLD`
-surface does **not** provide:
+surface offers one bounded **named-column** projection (`SCHEMA T = { … }` +
+`SUM(col)`, W6-040) and **does not** provide:
 
-- no `SELECT`, `JOIN`, `WHERE`, `GROUP BY`, or column projection;
-- no arbitrary multi-column projection or ad-hoc queries;
+- no `SELECT`, `JOIN`, `WHERE`, `GROUP BY`;
+- no arbitrary ad-hoc column projection or multi-aggregate queries (only the
+  single named `SUM(col)` fold over declared columns);
 - no unbounded on-chain recursion (surface rows are bounded by
   `Array_core.max_bulk_residual_n` = 8);
 - no surface verb for map / filter / group / scan / join.
 
 The honest one-line claim is: **the `TABLE` / `ROW` / `THRESHOLD` surface
-compiles to a real, bounded on-chain list-walk fold (`addInteger` +
-`lessThanEqualsInteger`); richer recursive and multi-column residuals are
+compiles to a real, bounded on-chain fold — either a `List Data` list-walk
+(`addInteger` + `lessThanEqualsInteger`) or, with a `SCHEMA T = { … }`
+column declaration, a `Constr`-row column-projection fold
+(`constrData`/`unConstrData`/`tailList`/`headList`/`unIData` + `addInteger`
++ `lessThanEqualsInteger`); richer recursive and multi-column residuals are
 package APIs covered by `make test-karda`, not by example files.**
 
 The earlier package-doc line "No surface syntax" is corrected in

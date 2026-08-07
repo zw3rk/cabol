@@ -1,0 +1,27 @@
+% Karda example — vault stage S2 (W6-052): residual column-schema vault.
+%
+% HONESTY LABEL: this is a real on-chain residual vault fixture, not a
+% host-fold stand-in. The SCHEMA declares two integer columns [id] and [val];
+% the residual UPLC carries each row as a real multi-field Constr row
+% (constrData), projects the named [val] column on chain (tailList-skip +
+% headList + unIData), folds it with addInteger, and accepts iff the on-chain
+% sum reaches the threshold (lessThanEqualsInteger). The host only reads the
+% row cell integers; the column projection + sum + threshold check is the
+% residual.
+%
+% Models a beneficiary-payout vault: rows are (beneficiary-id, paid-amount)
+% pairs and the residual enforces valuePaidTo total >= min. ASSERT is the
+% W6-043 anonymous alias of CONSTRAINT/THRESHOLD.
+%
+% Sums val = 10 + 20 = 30 >= 25 -> accept, decided by the on-chain column
+% fold. Contrast vault_host_fold.karda (S1), which is a host-fold teaching
+% stand-in (CONSTRAINT residual only, no column schema).
+%
+%   karda compile examples/karda/vault_fixture_residual.karda -o /tmp/vault_s2.uplc
+%   karda eval   examples/karda/vault_fixture_residual.karda          # -> Success
+
+SCHEMA vault = { id : INT, val : INT }
+TABLE beneficiary_payouts
+ROW 1 10
+ROW 2 20
+ASSERT SUM(val) >= 25

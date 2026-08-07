@@ -1,35 +1,44 @@
-(** Karda surface — minimal line-oriented TABLE/ROW/THRESHOLD reader →
-    residual table-sum list-walk.
+(** Karda surface — line-oriented TABLE/ROW/THRESHOLD reader → residual
+    table-sum fold, with an optional column-declaring SCHEMA.
 
-    This is deliberately tiny: one [TABLE], zero-or-more [ROW]s (id +
-    lovelace), one [THRESHOLD]. The accept/reject outcome is decided by
-    RESIDUAL UPLC that walks a [List Data] of [IData] lovelace amounts
-    on-chain and runs [PLte threshold sum] — NOT by a host boolean (see
-    [Array_core.compile_table_sum_list_walk_residual], the W11 table→list-walk
-    bridge). The host only reads each row's lovelace into a bounded [int list]
-    ([Array_core.lovelace_amounts]); the sum + threshold check is the residual
-    fold. Same N ≤ [Array_core.max_bulk_residual_n] bound as W11.
+    One [TABLE], zero-or-more [ROW]s, and one threshold ([THRESHOLD] /
+    [CONSTRAINT] / [ASSERT]). The accept/reject outcome is decided by RESIDUAL
+    UPLC — never a host boolean. Two residual paths, selected by whether the
+    optional [SCHEMA] declares columns:
+
+    - **Bare schema** (no declared columns): the residual walks a [List Data]
+      of [IData] lovelace amounts on-chain and runs [PLte threshold sum] (the
+      W11 table→list-walk bridge; [Array_core.compile_table_sum_list_walk_residual]).
+    - **Column schema** (W6-040, [SCHEMA T = { id : INT, val : INT }]): the
+      residual emits a [List Data] of N-field [Constr 0 […]] rows and projects
+      the named amount column on chain ([tailList]*amount_col + [headList] +
+      [unIData]), then folds with [addInteger] and checks [PLte threshold sum]
+      ([Array_core.compile_ncol_column_sum_residual]). [SUM(col)] names the
+      projected column; without it the last declared column is summed.
 
     Grammar (one statement per line; blank lines and [%]/[#] comments ignored;
     statements do NOT carry a trailing period — unlike CardaLog):
 
       {v
-      SCHEMA <name>                 optional header (W6-040): identifier, ignored
-                                   by the residual — stored only so the source
-                                   round-trips through [pretty]
-      TABLE <name>                  required: table name (identifier)
-      ROW <id> <lovelace>           one row: identifier key + non-negative lovelace
-      THRESHOLD <lovelace>          threshold: on-chain sum must reach this
-      CONSTRAINT <name> IS SUM >= N named threshold alias (W6-042): <name> is an
-                 | CONSTRAINT <name> IS N  identifier label; semantically identical
-                                   to [THRESHOLD N] (same residual fold + PLte)
+      SCHEMA <name>                       optional header (W6-040): identifier only,
+      |   SCHEMA <name> = { c0 : INT, … }   OR a column declaration naming the
+                                            residual table's columns (ROWs then
+                                            carry per-column integer cells and
+                                            SUM(col) projects one column)
+      TABLE <name>                        required: table name (identifier)
+      ROW <id> <lovelace>                 legacy row: identifier key + amount
+      ROW <c0> <c1> …                     column row: one non-negative int per column
+      THRESHOLD <lovelace>                threshold: on-chain sum must reach this
+      CONSTRAINT <name>? IS SUM(col)? >= N named threshold alias (W6-042)
+      ASSERT <name>? SUM(col)? >= N        anonymous/named alias of CONSTRAINT (W6-043)
       v}
 
-    A program sets its on-chain sum bound with exactly one of [THRESHOLD] or
-    [CONSTRAINT]; supplying both (or two of either) is a duplicate-threshold
-    error. [SCHEMA] is an optional, residual-irrelevant header.
+    A program sets its on-chain sum bound with exactly one of [THRESHOLD],
+    [CONSTRAINT], or [ASSERT]; supplying two (of any kind) is a
+    duplicate-threshold error. [SUM(col)] must name a declared column when a
+    column schema is present; without one it names no projection (legacy fold).
 
-    WO surface residual example:
+    WO surface residual example (bare schema):
 
       {v
       TABLE t
@@ -38,10 +47,19 @@
       THRESHOLD 25
       v}
 
-    Sums to 30 ≥ 25 → accept, decided by the on-chain fold (N=2 ≤
-    [Array_core.max_bulk_residual_n]). The surface is a thin text entry point
-    over the existing residual; it is not a full Karda grammar (no
-    map/filter/group surface — see [AUDIT-FREEZE.md]). *)
+    WO column-schema example:
+
+      {v
+      SCHEMA T = { id : INT, val : INT }
+      TABLE t
+      ROW 1 10
+      ROW 2 20
+      CONSTRAINT enough IS SUM(val) >= 25
+      v}
+
+    Both sum to 30 ≥ 25 → accept, decided by the on-chain fold. The surface is
+    a thin text entry point over the residual builders; it is not a full Karda
+    grammar (no map/filter/group surface — see [AUDIT-FREEZE.md]). *)
 
 open Cabol_backend
 
@@ -49,28 +67,48 @@ open Cabol_backend
 
 (** A parsed surface program: exactly one [TABLE], zero-or-more [ROW]s in
     source order, and exactly one threshold — set by either a [THRESHOLD]
-    statement or a [CONSTRAINT … IS …] alias (W6-042). [rows] are
-    [(id, lovelace)] pairs. [schema_name] is the optional [SCHEMA] header
-    (W6-040): a parsed-but-residual-irrelevant identifier, kept for
-    round-trip and future column work. [constraint_name] is the optional
-    [CONSTRAINT] label ([None] when the threshold came from a bare
-    [THRESHOLD]). *)
+    statement, a [CONSTRAINT … IS …] alias (W6-042), or an [ASSERT …] alias
+    (W6-043). [rows] are [(id, lovelace)] pairs for the legacy bare-schema
+    shape (no declared columns). [column_rows] holds full integer cell lists
+    when a column-declaring [SCHEMA] is present (W6-040); [columns] is the
+    declared column names ([] when no column schema). [schema_name] is the
+    optional [SCHEMA] header name. [constraint_name] is the optional
+    [CONSTRAINT]/[ASSERT] label ([None] when the threshold came from a bare
+    [THRESHOLD] or anonymous [ASSERT]). [threshold_kind] records which keyword
+    set the threshold so [pretty] can round-trip the keyword. [amount_column]
+    is the optional named amount column for [SUM(col)] projection ([None] →
+    last column / legacy amount). *)
 type program = {
   schema_name : string option;
+  columns : string list;
   table_name : string;
   rows : (string * int) list;
+  column_rows : int list list;
   threshold : int;
   constraint_name : string option;
+  threshold_kind : [ `Threshold | `Constraint | `Assert ];
+  amount_column : string option;
 }
 
 (** A parsed surface statement. [line] is the 1-based source line, kept for
     error reporting and deterministic pretty-printing. *)
 type stmt =
-  | SchemaStmt of { name : string; line : int }
+  | SchemaStmt of { name : string; columns : string list; line : int }
   | TableStmt of { name : string; line : int }
-  | RowStmt of { id : string; amount : int; line : int }
+  | RowStmt of { cells : string list; line : int }
   | ThresholdStmt of { value : int; line : int }
-  | ConstraintStmt of { name : string; value : int; line : int }
+  | ConstraintStmt of {
+      name : string option;
+      value : int;
+      amount_col : string option;
+      line : int;
+    }
+  | AssertStmt of {
+      name : string option;
+      value : int;
+      amount_col : string option;
+      line : int;
+    }
 
 (** Parse error: 1-based [line] ([0] for a whole-program missing-directive
     error), human [msg], and the [raw] line text ([""] when not line-scoped). *)
@@ -103,6 +141,16 @@ let is_valid_ident (s : string) : bool =
   let n = String.length s in
   let rec loop i = i >= n || (is_ident_rest s.[i] && loop (i + 1)) in
   loop 1
+
+(** [index_of_opt x xs]: 0-based index of the first occurrence of [x] in [xs],
+    or [None]. (Local [List.index_of_opt] is not available in this OCaml base.) *)
+let index_of_opt (x : string) (xs : string list) : int option =
+  let rec loop i = function
+    | [] -> None
+    | y :: _ when String.equal x y -> Some i
+    | _ :: rest -> loop (i + 1) rest
+  in
+  loop 0 xs
 
 (** Parse a non-negative integer literal: all digits, in [int] range.
     [None] when empty, signed, non-digit, or out of range. *)
@@ -146,11 +194,160 @@ let tokenize (line : string) : string list =
   flush ();
   List.rev !toks
 
-(** {1 Parsing} *)
-
+(** Located parse-error constructors shared by all parsers. Defined early so
+    the [SCHEMA] column parser ([parse_schema_columns]) can use them. *)
 let err ~line ~raw msg = Error { line; msg; raw }
 
 let errf ~line ~raw fmt = Printf.ksprintf (fun msg -> Error { line; msg; raw }) fmt
+
+(** Tokenize a [SCHEMA … { col : TYPE, … }] line into column/type tokens.
+
+    Splits the raw [SCHEMA] line on the structural punctuation [`{`], [`}`],
+    [`:`], and [`,`], then whitespace-tokenizes each piece and discards the
+    punctuation tokens themselves (their meaning is positional). Returns the
+    list of column/type tokens in source order, so a caller can walk them as
+    [col0; type0; col1; type1; …]. Used by the column-declaring [SCHEMA]
+    parser. *)
+let tokenize_schema_columns (raw : string) : string list =
+  let buf = Buffer.create 16 in
+  let toks = ref [] in
+  let flush () =
+    if Buffer.length buf > 0 then begin
+      toks := Buffer.contents buf :: !toks;
+      Buffer.clear buf
+    end
+  in
+  let n = String.length raw in
+  for i = 0 to n - 1 do
+    let c = raw.[i] in
+    match c with
+    | '{' | '}' | ':' | ',' -> flush ()
+    | ' ' | '\t' -> flush ()
+    | _ -> Buffer.add_char buf c
+  done;
+  flush ();
+  List.rev !toks
+
+(** Parse a [SCHEMA T = { col0 : TYPE, col1 : TYPE, … }] column declaration
+    list from the raw line text (after the [`SCHEMA`] keyword). Returns
+    [Ok (name, [col0; col1; …])] when the declaration is well-formed, or a
+    located [parse_error] otherwise.
+
+    The accepted column [TYPE] is [INT] only (the surface amount column is an
+    integer; other types are out of scope — W6-040 column-declaring form).
+    Whitespace and the structural punctuation [`{`]/[`}`]/[`:`]/[`,`] are
+    ignored; column names must be valid identifiers. *)
+let parse_schema_columns ~line ~raw (after_schema : string) :
+    (string * string list, parse_error) result =
+  let cols_toks = tokenize_schema_columns after_schema in
+  (* cols_toks is [name; "="; col0; "INT"; col1; "INT"; …]. *)
+  match cols_toks with
+  | name :: "=" :: rest when is_valid_ident name ->
+      (* rest is [col0; type0; col1; type1; …]; pair them up, each type must
+         be INT. *)
+      let rec pair acc = function
+        | [] -> Ok (List.rev acc)
+        | col :: ty :: more when is_valid_ident col ->
+            if String.equal ty "INT" then pair (col :: acc) more
+            else
+              errf ~line ~raw
+                "SCHEMA column %S has type %S; only INT columns are supported"
+                col ty
+        | col :: _ ->
+            errf ~line ~raw "SCHEMA column %S is not a valid identifier" col
+      in
+      (match pair [] rest with
+       | Error _ as e -> e
+       | Ok cols ->
+           if cols = [] then err ~line ~raw "SCHEMA column declaration is empty"
+           else Ok (name, cols))
+  | name :: "=" :: _ ->
+      errf ~line ~raw "SCHEMA name %S is not a valid identifier" name
+  | _ ->
+      err ~line ~raw
+        "SCHEMA expects `<name> = { <col> : INT, … }` (column declaration)"
+
+(** {1 Parsing} *)
+
+(** Parse the threshold right-hand side shared by [CONSTRAINT] and [ASSERT]:
+    [rhs] is the token list after the keyword (and, for CONSTRAINT, after
+    [IS]). Accepted shapes:
+
+      {v
+      SUM >= <N>            anonymous sum-form
+      SUM(col) >= <N>       named-column sum-form (W6-040 column projection)
+      SUM(col) <N>          (>= optional on a bare integer — see note)
+      <N>                   anonymous short form
+      v}
+
+    Returns a [ConstraintStmt] or [AssertStmt] per [kw]. The [>=] separator is
+    optional in the sum-form ([SUM 25] == [SUM >= 25]) to keep the surface
+    forgiving; [≥] is also accepted. [SUM(col)] names the amount column to
+    project when a column schema is present (W6-040); the column name must be
+    a valid identifier and is carried as [amount_col]. *)
+let threshold_rhs ~line ~raw ~kw ~name (rhs : string list) :
+    (stmt, parse_error) result =
+  (* Strip an optional leading [>=] / [≥] separator — kept permissive so
+     [SUM 25] and [SUM >= 25] both parse. Returns [Some n] when a non-negative
+     integer remains. *)
+  let mk ?(amount_col : string option = None) value : stmt =
+    match kw with
+    | "CONSTRAINT" -> ConstraintStmt { name; value; amount_col; line }
+    | "ASSERT" -> AssertStmt { name; value; amount_col; line }
+    | _ -> assert false
+  in
+  (* The whitespace tokenizer leaves [SUM(col)] as one token when there are no
+     internal spaces. Normalise: split a leading [SUM(col)] into
+     [["SUM"; "("; col; ")"]] so the match below handles both spellings. *)
+  let normalised_rhs =
+    match rhs with
+    | tok :: more
+      when String.length tok >= 5 && String.sub tok 0 4 = "SUM("
+           && String.get tok (String.length tok - 1) = ')' ->
+        let inner = String.sub tok 4 (String.length tok - 5) in
+        if is_valid_ident inner then "SUM" :: "(" :: inner :: ")" :: more
+        else rhs
+    | _ -> rhs
+  in
+  match normalised_rhs with
+  | "SUM" :: rest ->
+      (* SUM(col)? >=? N  — optional column name in parens, optional [>=]. *)
+      (match rest with
+       | "(" :: col :: ")" :: more when is_valid_ident col ->
+           (match more with
+            | [ ">="; n ] | [ "≥"; n ] -> (match parse_uint n with
+              | Some v -> Ok (mk ~amount_col:(Some col) v)
+              | None ->
+                  errf ~line ~raw "%s threshold %S is not a non-negative integer"
+                    kw n)
+            | [ n ] -> (match parse_uint n with
+              | Some v -> Ok (mk ~amount_col:(Some col) v)
+              | None ->
+                  errf ~line ~raw "%s threshold %S is not a non-negative integer"
+                    kw n)
+            | _ ->
+                errf ~line ~raw "%s expects `SUM(%s) >= <lovelace>`" kw col)
+       | "(" :: _ | _ :: "(" :: _ ->
+           err ~line ~raw
+             (Printf.sprintf
+                "%s SUM column must be a parenthesized identifier: `SUM(<col>)`"
+                kw)
+       | ">=" :: n :: [] | "≥" :: n :: [] -> (match parse_uint n with
+         | Some v -> Ok (mk v)
+         | None ->
+             errf ~line ~raw "%s threshold %S is not a non-negative integer" kw n)
+       | n :: [] -> (match parse_uint n with
+         | Some v -> Ok (mk v)
+         | None -> errf ~line ~raw "%s threshold %S is not a non-negative integer" kw n)
+       | _ -> errf ~line ~raw "%s expects `SUM(col)? >= <lovelace>` or `<lovelace>`" kw)
+  | [ ">="; n ] | [ "≥"; n ] -> (match parse_uint n with
+    | Some v -> Ok (mk v)
+    | None -> errf ~line ~raw "%s threshold %S is not a non-negative integer" kw n)
+  | [ n ] -> (match parse_uint n with
+    | Some v -> Ok (mk v)
+    | None -> errf ~line ~raw "%s expects a non-negative integer threshold" kw)
+  | _ -> errf ~line ~raw
+    "%s expects `SUM(col)? >= <lovelace>` or `<lovelace>`" kw
 
 (** Parse one non-empty, non-comment line into a [stmt], or a located
     [parse_error]. The line number and raw (trimmed) text are threaded for
@@ -158,56 +355,89 @@ let errf ~line ~raw fmt = Printf.ksprintf (fun msg -> Error { line; msg; raw }) 
 let parse_statement ~line ~raw (toks : string list) :
     (stmt, parse_error) result =
   match toks with
+  (* SCHEMA <name>                     — residual-irrelevant header (W6-040)
+     SCHEMA <name> = { c0 : INT, … }   — column-declaring form (W6-040): names
+                                          the residual table's columns, so
+                                          [ROW]s carry per-column integer cells
+                                          and [SUM(col)] projects one column. *)
   | "SCHEMA" :: rest -> (match rest with
-    | [ name ] when is_valid_ident name -> Ok (SchemaStmt { name; line })
+    | [ name ] when is_valid_ident name -> Ok (SchemaStmt { name; columns = []; line })
     | [ name ] -> errf ~line ~raw "SCHEMA name %S is not a valid identifier" name
-    | _ -> err ~line ~raw "SCHEMA expects exactly one name: `SCHEMA <name>`")
+    | _ ->
+        (* Column-declaring form: re-tokenize the raw text after the keyword to
+           recover the structural punctuation, then parse the column list. *)
+        let after_schema =
+          String.sub raw 6 (String.length raw - 6)
+          (* drop "SCHEMA" prefix; the rest is `<name> = { … }` *)
+        in
+        (match parse_schema_columns ~line ~raw after_schema with
+         | Error _ as e -> e
+         | Ok (name, cols) -> Ok (SchemaStmt { name; columns = cols; line })))
   | "TABLE" :: rest -> (match rest with
     | [ name ] when is_valid_ident name -> Ok (TableStmt { name; line })
     | [ name ] -> errf ~line ~raw "TABLE name %S is not a valid identifier" name
     | _ -> err ~line ~raw "TABLE expects exactly one name: `TABLE <name>`")
   | "ROW" :: rest -> (match rest with
-    | [ id; amt ] when is_valid_ident id -> (match parse_uint amt with
-      | Some n -> Ok (RowStmt { id; amount = n; line })
-      | None -> errf ~line ~raw "ROW amount %S is not a non-negative integer" amt)
-    | [ id; _ ] -> errf ~line ~raw "ROW id %S is not a valid identifier" id
-    | _ -> err ~line ~raw "ROW expects `<id> <lovelace>`")
+    | [] -> err ~line ~raw "ROW expects `<id> <lovelace>` or `<c0> <c1> …`"
+    | cells ->
+        (* Two row shapes share one keyword:
+           - Legacy `<id> <lovelace>`: first cell an identifier, second a uint.
+           - Column `<c0> <c1> …`: every cell a non-negative integer (a
+             column-declaring SCHEMA has integer columns). Distinguish by whether
+             the first cell parses as an identifier; if not, require all-uint. *)
+        (match cells with
+         | id :: amt :: [] when is_valid_ident id ->
+             (* Legacy shape: `ROW <id> <lovelace>` — id + single amount. The
+                cells are stored as raw tokens; resolve re-validates and folds
+                them when there is no column schema. *)
+             (match parse_uint amt with
+              | Some _ -> Ok (RowStmt { cells = [ id; amt ]; line })
+              | None ->
+                  errf ~line ~raw "ROW amount %S is not a non-negative integer" amt)
+         | _ ->
+             (* Column shape: `ROW <c0> <c1> …` — every cell a non-negative int. *)
+             let parse_all = List.map parse_uint cells in
+             if List.for_all Option.is_some parse_all then
+               Ok (RowStmt { cells; line })
+             else
+               errf ~line ~raw
+                 "ROW id %S is not a valid identifier and not all cells are \
+                  non-negative integers"
+                 (match cells with c :: _ -> c | [] -> "")))
   | "THRESHOLD" :: rest -> (match rest with
     | [ amt ] -> (match parse_uint amt with
       | Some n -> Ok (ThresholdStmt { value = n; line })
       | None -> errf ~line ~raw "THRESHOLD %S is not a non-negative integer" amt)
     | _ -> err ~line ~raw "THRESHOLD expects one integer: `THRESHOLD <lovelace>`")
-  (* CONSTRAINT <name> IS SUM >= N  —  W6-042 named threshold alias.
-     Two spellings are accepted, both semantically identical to
-     [THRESHOLD N]:
-       CONSTRAINT <name> IS SUM >= N   (explicit sum-form; "SUM" and ">=" are
-                                        keywords, N a non-negative integer)
-       CONSTRAINT <name> IS N          (short form: just the threshold)
-     The [<name>] is an identifier label carried on [program.constraint_name];
-     it does not change the residual. Any other shape is a located error. *)
+  (* CONSTRAINT <name>? IS SUM(col)? >= N  |  CONSTRAINT <name>? IS N
+     |  CONSTRAINT <name>? IS SUM(col)? >= N
+     — W6-042 named threshold alias. Semantically identical to [THRESHOLD N]:
+     the sum is the same residual fold (of the amount column, defaulting to the
+     last column when no column schema), compared with [PLte]. The [<name>] is
+     an optional identifier label ([None] ⇒ anonymous). [SUM(col)] names the
+     amount column to project when a column schema is present (W6-040). *)
   | "CONSTRAINT" :: rest -> (match rest with
-    | name :: "IS" :: after_is -> (match parse_uint name, after_is with
-      | Some _, _ ->
-          errf ~line ~raw "CONSTRAINT name %S looks like a number; expected an \
-                           identifier" name
-      | None, sum_part -> (match sum_part with
-        | [ "SUM"; ">="; n ] | [ "SUM"; "≥"; n ] -> (match parse_uint n with
-          | Some v -> Ok (ConstraintStmt { name; value = v; line })
-          | None ->
-              errf ~line ~raw "CONSTRAINT threshold %S is not a non-negative \
-                               integer" n)
-        | [ n ] -> (match parse_uint n with
-          | Some v -> Ok (ConstraintStmt { name; value = v; line })
-          | None ->
-              errf ~line ~raw "CONSTRAINT short form expects an integer: \
-                               `CONSTRAINT %s IS <lovelace>`" name)
-        | _ ->
-            err ~line ~raw
-              "CONSTRAINT expects `IS SUM >= <lovelace>` or `IS <lovelace>`"))
+    | name :: "IS" :: after_is when is_valid_ident name ->
+        threshold_rhs ~line ~raw ~kw:"CONSTRAINT" ~name:(Some name) after_is
+    | "IS" :: after_is ->
+        threshold_rhs ~line ~raw ~kw:"CONSTRAINT" ~name:None after_is
     | _ -> err ~line ~raw
-      "CONSTRAINT expects `<name> IS SUM >= <lovelace>` or `<name> IS <lovelace>`")
+      "CONSTRAINT expects `<name>? IS SUM(col)? >= <lovelace>` or `IS <lovelace>`")
+  (* ASSERT <name>? SUM(col)? >= N  |  ASSERT <name>? N  |  ASSERT <name>?
+     — W6-043 anonymous/named alias of CONSTRAINT/THRESHOLD. Same residual.
+     [ASSERT SUM >= N] and [ASSERT c] both select the same threshold fold +
+     [PLte]. The [<name>] is an optional identifier label. *)
+  | "ASSERT" :: rest -> (match rest with
+    | name :: sum_part
+      when is_valid_ident name && not (String.equal name "SUM") && sum_part <> [] ->
+        (* Named: [ASSERT <name> SUM(col)? >= N] / [ASSERT <name> N]. [SUM] is a
+           keyword, so it is never a name — [ASSERT SUM >= N] falls through to
+           the anonymous branch below. *)
+        threshold_rhs ~line ~raw ~kw:"ASSERT" ~name:(Some name) sum_part
+    | sum_part -> threshold_rhs ~line ~raw ~kw:"ASSERT" ~name:None sum_part)
   | kw :: _ -> errf ~line ~raw
-    "unknown statement %S (expected SCHEMA / TABLE / ROW / THRESHOLD / CONSTRAINT)"
+    "unknown statement %S (expected SCHEMA / TABLE / ROW / THRESHOLD / \
+     CONSTRAINT / ASSERT)"
       kw
   | [] -> err ~line ~raw "empty statement"
 
@@ -233,62 +463,128 @@ let parse_stmts (src : string) : (stmt list, parse_error) result =
 
 (** Resolve a statement list into a [program]: at most one [SCHEMA] header,
     exactly one [TABLE], zero-or-more [ROW]s in source order, and exactly one
-    threshold set by either [THRESHOLD] or [CONSTRAINT] (W6-042). A second
-    [SCHEMA], a second [TABLE], or a second threshold statement (two
-    [THRESHOLD]s, two [CONSTRAINT]s, or one of each) is a whole-program error
-    ([line = 0]). Missing [TABLE] or threshold is likewise a whole-program
-    error. *)
+    threshold set by [THRESHOLD], [CONSTRAINT], or [ASSERT]. A second
+    [SCHEMA]/[TABLE], or a second threshold statement, is a whole-program
+    error ([line = 0]). Missing [TABLE] or threshold is likewise a whole-program
+    error.
+
+    When a column-declaring [SCHEMA] is present, every [ROW] must carry exactly
+    [ncols] integer cells (validated against the schema); [SUM(col)] must name a
+    declared column. When no column schema is present, [ROW]s keep the legacy
+    `<id> <lovelace>` shape and [SUM(col)] names no projection. *)
 let resolve (stmts : stmt list) : (program, parse_error) result =
   let schema_name = ref None in
+  let columns = ref [] in
   let table_name = ref None in
   (* threshold_kind records which statement set the threshold, so that a
-     THRESHOLD+CONSTRAINT mix is reported as a duplicate rather than silently
-     overwritten. *)
+     THRESHOLD/CONSTRAINT/ASSERT mix is reported as a duplicate rather than
+     silently overwritten. *)
   let threshold_value = ref None in
-  let threshold_kind = ref None in
+  let threshold_kind = ref (None : [ `Threshold | `Constraint | `Assert ] option) in
   let constraint_name = ref None in
-  let rows_rev = ref [] in
+  let amount_column = ref None in
+  let rows_rev = ref [] in            (* legacy (id, amount) rows *)
+  let column_rows_rev = ref [] in     (* full cell-list rows, column schema *)
   let bad = ref None in
   let set_bad e = if !bad = None then bad := Some e in
-  let set_threshold ?(kind : string = "THRESHOLD") ?(cname : string option = None)
-      value =
+  let has_col_schema () = !columns <> [] in
+  let ncols () = List.length !columns in
+  let set_threshold
+      ?(kind : [ `Threshold | `Constraint | `Assert ] = `Threshold)
+      ~(cname : string option) ~(col : string option) value =
     if !threshold_kind <> None then
+      let kind_str = function `Threshold -> "THRESHOLD" | `Constraint -> "CONSTRAINT"
+        | `Assert -> "ASSERT" in
       set_bad
         {
           line = 0;
           raw = "";
           msg =
             Printf.sprintf "duplicate threshold (%s after %s)"
-              kind (Option.get !threshold_kind);
+              (kind_str kind) (kind_str (Option.get !threshold_kind));
         }
     else begin
       threshold_value := Some value;
       threshold_kind := Some kind;
-      Option.iter (fun n -> constraint_name := Some n) cname
+      Option.iter (fun n -> constraint_name := Some n) cname;
+      Option.iter (fun c -> amount_column := Some c) col
     end
   in
   List.iter
     (fun s ->
       if !bad = None then
         match s with
-        | SchemaStmt { name; _ } ->
-          if !schema_name <> None then
-            set_bad { line = 0; raw = "";
-              msg = Printf.sprintf "duplicate SCHEMA (previous: %s)"
-                (Option.get !schema_name) }
-          else schema_name := Some name
+        | SchemaStmt { name; columns = cols; _ } ->
+            if !schema_name <> None then
+              set_bad { line = 0; raw = "";
+                msg = Printf.sprintf "duplicate SCHEMA (previous: %s)"
+                  (Option.get !schema_name) }
+            else begin
+              schema_name := Some name;
+              columns := cols
+            end
         | TableStmt { name; _ } ->
-          if !table_name <> None then
-            set_bad { line = 0; raw = "";
-              msg = Printf.sprintf "duplicate TABLE (previous: %s)"
-                (Option.get !table_name) }
-          else table_name := Some name
-        | RowStmt { id; amount; _ } ->
-          rows_rev := (id, amount) :: !rows_rev
+            if !table_name <> None then
+              set_bad { line = 0; raw = "";
+                msg = Printf.sprintf "duplicate TABLE (previous: %s)"
+                  (Option.get !table_name) }
+            else table_name := Some name
+        | RowStmt { cells; line; _ } ->
+            (* Validate the row against the (optional) column schema. With a
+               column schema, every cell must be a uint and there must be
+               exactly [ncols] cells. Without, the legacy [id amount] shape is
+               required (id ident + single amount). *)
+            if has_col_schema () then begin
+              let parsed = List.map parse_uint cells in
+              if not (List.for_all Option.is_some parsed) then
+                set_bad
+                  { line; raw = "";
+                    msg =
+                      Printf.sprintf
+                        "ROW has a non-integer cell; SCHEMA declares %d INT \
+                         columns" (ncols ()) }
+              else if List.length cells <> ncols () then
+                set_bad
+                  { line; raw = "";
+                    msg =
+                      Printf.sprintf "ROW has %d cells; SCHEMA declares %d columns"
+                        (List.length cells) (ncols ()) }
+              else
+                column_rows_rev :=
+                  List.map Option.get parsed :: !column_rows_rev
+            end else begin
+              (* Legacy shape: [id amount]. *)
+              (match cells with
+               | [ id; amt ] when is_valid_ident id ->
+                   (match parse_uint amt with
+                    | Some n -> rows_rev := (id, n) :: !rows_rev
+                    | None ->
+                        set_bad { line; raw = "";
+                          msg = "ROW amount is not a non-negative integer" })
+               | _ ->
+                   set_bad { line; raw = "";
+                     msg = "ROW expects `<id> <lovelace>` (no column schema)" })
+            end
         | ThresholdStmt { value; _ } ->
-          set_threshold ~kind:"THRESHOLD" value
-        | ConstraintStmt { name; value; _ } ->
-          set_threshold ~kind:"CONSTRAINT" ~cname:(Some name) value)
+            set_threshold ~kind:`Threshold ~cname:None ~col:None value
+        | ConstraintStmt { name; value; amount_col; line; _ } ->
+            (* Validate [SUM(col)] names a declared column when a column schema
+               is present. *)
+            (match amount_col with
+             | Some col when has_col_schema () && not (List.mem col !columns) ->
+                 set_bad { line; raw = "";
+                   msg = Printf.sprintf "CONSTRAINT SUM(%s): column %S not declared \
+                                          by SCHEMA" col col }
+             | _ -> ());
+            set_threshold ~kind:`Constraint ~cname:name ~col:amount_col value
+        | AssertStmt { name; value; amount_col; line; _ } ->
+            (match amount_col with
+             | Some col when has_col_schema () && not (List.mem col !columns) ->
+                 set_bad { line; raw = "";
+                   msg = Printf.sprintf "ASSERT SUM(%s): column %S not declared \
+                                          by SCHEMA" col col }
+             | _ -> ());
+            set_threshold ~kind:`Assert ~cname:name ~col:amount_col value)
     stmts;
   match !bad with
   | Some e -> Error e
@@ -298,16 +594,23 @@ let resolve (stmts : stmt list) : (program, parse_error) result =
      | _, None ->
          Error
            { line = 0; raw = "";
-             msg = "missing threshold (THRESHOLD or CONSTRAINT)" }
+             msg = "missing threshold (THRESHOLD, CONSTRAINT, or ASSERT)" }
      | Some name, Some thr ->
-       Ok
-         {
-           schema_name = !schema_name;
-           table_name = name;
-           rows = List.rev !rows_rev;
-           threshold = thr;
-           constraint_name = !constraint_name;
-         })
+         let default_kind =
+           Option.value !threshold_kind ~default:`Threshold
+         in
+         Ok
+           {
+             schema_name = !schema_name;
+             columns = !columns;
+             table_name = name;
+             rows = List.rev !rows_rev;
+             column_rows = List.rev !column_rows_rev;
+             threshold = thr;
+             constraint_name = !constraint_name;
+             threshold_kind = default_kind;
+             amount_column = !amount_column;
+           })
 
 (** Parse a Karda surface program from source text.
 
@@ -325,28 +628,82 @@ let parse (src : string) : (program, string) result =
 
 (** Deterministic canonical text form of a [program], one statement per line,
     newline-terminated. [parse (pretty p) = p] for any well-formed [p]
-    (round-trip identity). A [SCHEMA] header (when present) is emitted first;
-    a [CONSTRAINT]-set threshold round-trips as [CONSTRAINT <name> IS N] (the
-    short form), and a bare [THRESHOLD] as [THRESHOLD N]. *)
+    (round-trip identity). A column-declaring [SCHEMA] round-trips its column
+    list; a [CONSTRAINT]/[ASSERT]-set threshold round-trips in its short form
+    ([CONSTRAINT <name> IS N] / [ASSERT <name> N]), and a bare [THRESHOLD] as
+    [THRESHOLD N]. A column-schema program emits [ROW <c0> <c1> …] rows; a
+    bare-schema program emits [ROW <id> <amount>] rows. *)
 let pretty (p : program) : string =
   let buf = Buffer.create 64 in
-  Option.iter (fun n -> Printf.bprintf buf "SCHEMA %s\n" n) p.schema_name;
+  (match p.schema_name with
+   | None -> ()
+   | Some n ->
+       if p.columns = [] then Printf.bprintf buf "SCHEMA %s\n" n
+       else
+         let cols =
+           String.concat ", " (List.map (fun c -> c ^ " : INT") p.columns)
+         in
+         Printf.bprintf buf "SCHEMA %s = { %s }\n" n cols);
   Printf.bprintf buf "TABLE %s\n" p.table_name;
-  List.iter (fun (id, amt) -> Printf.bprintf buf "ROW %s %d\n" id amt) p.rows;
-  (match p.constraint_name with
-   | None -> Printf.bprintf buf "THRESHOLD %d\n" p.threshold
-   | Some name ->
-       Printf.bprintf buf "CONSTRAINT %s IS %d\n" name p.threshold);
+  if p.columns = [] then
+    List.iter (fun (id, amt) -> Printf.bprintf buf "ROW %s %d\n" id amt) p.rows
+  else
+    List.iter
+      (fun cells ->
+        Printf.bprintf buf "ROW %s\n"
+          (String.concat " " (List.map string_of_int cells)))
+      p.column_rows;
+  (* Round-trip the threshold in its short form, preserving the keyword. A
+     named [SUM(col)] projection is re-emitted as `IS SUM(col) N` /
+     `ASSERT name SUM(col) N`; an anonymous sum-form with a column is
+     `IS SUM(col) N`. *)
+  let col_suffix = match p.amount_column with
+    | Some c -> Printf.sprintf "SUM(%s) " c
+    | None -> "SUM " in
+  (match (p.threshold_kind, p.constraint_name, p.amount_column) with
+   | `Threshold, _, _ -> Printf.bprintf buf "THRESHOLD %d\n" p.threshold
+   | `Constraint, Some name, Some _ ->
+       Printf.bprintf buf "CONSTRAINT %s IS %s>= %d\n" name col_suffix p.threshold
+   | `Constraint, Some name, None ->
+       Printf.bprintf buf "CONSTRAINT %s IS %d\n" name p.threshold
+   | `Constraint, None, Some _ ->
+       Printf.bprintf buf "CONSTRAINT IS %s>= %d\n" col_suffix p.threshold
+   | `Constraint, None, None ->
+       Printf.bprintf buf "CONSTRAINT IS %d\n" p.threshold
+   | `Assert, Some name, Some _ ->
+       Printf.bprintf buf "ASSERT %s %s>= %d\n" name col_suffix p.threshold
+   | `Assert, Some name, None ->
+       Printf.bprintf buf "ASSERT %s %d\n" name p.threshold
+   | `Assert, None, Some _ ->
+       Printf.bprintf buf "ASSERT %s>= %d\n" col_suffix p.threshold
+   | `Assert, None, None ->
+       Printf.bprintf buf "ASSERT %d\n" p.threshold);
   Buffer.contents buf
 
 (** {1 Eval readability (W5-009)} *)
 
-(** Sum of the [ROW] lovelace amounts. This is the same value the on-chain
-    residual fold computes from the [List Data] of [IData] amounts; computing
-    it on the host is only for a human-readable eval line, never for the
-    accept/reject decision (that is always the residual [PLte threshold sum]). *)
+(** Sum of the [ROW] amounts. With a column schema this sums the
+    [amount_column] (or the last declared column when [amount_column] is
+    [None]); without a schema it sums the legacy lovelace amounts. This is the
+    same value the on-chain residual fold computes; computing it on the host is
+    only for a human-readable eval line, never for the accept/reject decision
+    (that is always the residual [PLte threshold sum]). *)
 let row_sum (p : program) : int =
-  List.fold_left (fun acc (_, amt) -> acc + amt) 0 p.rows
+  if p.columns = [] then
+    List.fold_left (fun acc (_, amt) -> acc + amt) 0 p.rows
+  else
+    (* Default to the last declared column when no SUM(col) projection. *)
+    let col_idx =
+      match p.amount_column with
+      | Some c -> index_of_opt c p.columns
+      | None -> Some (List.length p.columns - 1)
+    in
+    match col_idx with
+    | None -> 0
+    | Some i ->
+        List.fold_left
+          (fun acc cells -> acc + List.nth cells i)
+          0 p.column_rows
 
 (** One-line human-readable summary of an evaluation: the row sum, the
     threshold, the delta ([sum - threshold]), and an accept/reject reason.
@@ -371,24 +728,55 @@ let eval_summary ?(reject_message = "karda: below threshold") (p : program) :
 
 (** {1 Compile} *)
 
-(** Compile a [program] to residual UPLC via the W11 table→list-walk bridge.
+(** Resolve the projected amount column index for a column-schema program.
+    [amount_column] (a named [SUM(col)]) selects the column; otherwise the last
+    declared column is summed. Returns the 0-based column index. *)
+let amount_col_index (p : program) : int =
+  match p.amount_column with
+  | Some c ->
+      (match index_of_opt c p.columns with
+       | Some i -> i
+       | None ->
+           (* resolve already rejects SUM(col) for an undeclared column, so this
+              is unreachable from the surface. Default to the last column. *)
+           List.length p.columns - 1)
+  | None -> List.length p.columns - 1
 
-    Builds an [Array_core.t] from the program rows (host reads each row's
-    lovelace), then delegates to
-    [Array_core.compile_table_sum_list_walk_residual]: the accept/reject
-    outcome is decided on-chain by a [List Data] walk + residual
-    [PLte threshold sum] — NOT by a host boolean. The residual uses its
-    built-in [Array_core.default_config] ([language_id=karda]). Raises
-    [Invalid_argument] when the table has more than
-    [Array_core.max_bulk_residual_n] rows. *)
+(** Compile a [program] to residual UPLC.
+
+    Two residual paths, selected by the presence of a column-declaring
+    [SCHEMA]:
+
+    - **Column schema** (W6-040): delegates to
+      [Array_core.compile_ncol_column_sum_residual] — a [List Data] of N-field
+      [Constr 0 […]] rows walked unrolled, projecting the named amount column
+      on chain ([tailList]*amount_col + [headList] + [unIData]) and folding with
+      [addInteger], then residual [PLte threshold sum]. The host only reads the
+      row cell integers; the projection + sum is residual UPLC.
+
+    - **Bare schema** (legacy): builds an [Array_core.t] from the program rows
+      (host reads each row's lovelace) and delegates to
+      [Array_core.compile_table_sum_list_walk_residual] — the W11 table→list-
+      walk bridge.
+
+    In both paths the accept/reject outcome is decided on-chain by residual
+    UPLC — NOT by a host boolean. Raises [Invalid_argument] when the table has
+    more than [Array_core.max_bulk_residual_n] rows. *)
 let compile ?(name = "Karda-surface-residual") (p : program) :
     Compile.compile_outcome =
-  let table =
-    List.fold_left
-      (fun tbl (id, amt) ->
-        Array_core.add tbl (Array_core.row_of_lovelace ~key:id ~lovelace:amt))
-      Array_core.empty p.rows
-  in
-  Array_core.compile_table_sum_list_walk_residual ~name ~table
-    ~threshold:p.threshold
-    ~reject_message:("karda: " ^ p.table_name ^ " below threshold") ()
+  let reject_message = "karda: " ^ p.table_name ^ " below threshold" in
+  if p.columns = [] then begin
+    let table =
+      List.fold_left
+        (fun tbl (id, amt) ->
+          Array_core.add tbl (Array_core.row_of_lovelace ~key:id ~lovelace:amt))
+        Array_core.empty p.rows
+    in
+    Array_core.compile_table_sum_list_walk_residual ~name ~table
+      ~threshold:p.threshold ~reject_message ()
+  end else begin
+    let ncols = List.length p.columns in
+    let amount_col = amount_col_index p in
+    Array_core.compile_ncol_column_sum_residual ~name ~ncols ~amount_col
+      ~rows:p.column_rows ~threshold:p.threshold ~reject_message ()
+  end
