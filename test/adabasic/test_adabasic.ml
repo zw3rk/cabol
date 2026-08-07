@@ -4756,6 +4756,324 @@ let test_def006_for_each_sc_outputs_eval _ =
 
 
 (* ========================================================================== *)
+(* W6-021 — FOR EACH o IN SC.OUTPUTS … NEXT o dual-parse (residual sugar)       *)
+(* ========================================================================== *)
+
+(** Shared canonical [REQUIRE SC_OUTPUTS_SUM >= N] source — the byte-identical
+    reference the two W6-021 dual-parse spellings must match. *)
+let w6_021_canonical_src =
+  "PROGRAM W6Canonical\nREQUIRE SC_OUTPUTS_SUM >= 9\nACCEPT\n"
+
+(** W6-021: [FOR EACH o IN SC.OUTPUTS >= N … NEXT o] (inline threshold, the
+    AdaBasic idiom form WITHOUT the [RESIDUAL] keyword) parses to the same
+    [Residual_sc_outputs_foreach] node as [REQUIRE SC_OUTPUTS_SUM >= N]. *)
+let test_w6_021_for_each_sc_outputs_inline_parse _ =
+  let src =
+    String.concat "\n"
+      [ "PROGRAM W6Inline"; "FOR EACH o IN SC.OUTPUTS >= 9"; "NEXT o"; "ACCEPT"; "" ]
+  in
+  (match Surface.parse_program src with
+   | Error e ->
+       assert_failure (Printf.sprintf "w6-021 inline parse: line %d: %s" e.line e.message)
+   | Ok p ->
+       (match p.Basic_ir.body with
+        | Residual_sc_outputs_foreach { threshold = 9; cont = Accept; _ } -> ()
+        | other ->
+            assert_failure
+              (Printf.sprintf
+                 "w6-021 inline: expected Residual_sc_outputs_foreach, got %s"
+                 (match other with
+                  | Accept -> "Accept"
+                  | Residual_tx_outputs _ -> "Residual_tx_outputs"
+                  | Residual_map_sum _ -> "Residual_map_sum"
+                  | _ -> "other"))))
+
+(** W6-021: [FOR EACH o IN SC.OUTPUTS … NEXT o REQUIRE Total >= N] (deferred
+    threshold, the residual-sum form) parses to the same
+    [Residual_sc_outputs_foreach] node. *)
+let test_w6_021_for_each_sc_outputs_deferred_parse _ =
+  let src =
+    String.concat "\n"
+      [
+        "PROGRAM W6Deferred";
+        "FOR EACH o IN SC.OUTPUTS";
+        "NEXT o";
+        "REQUIRE Total >= 9";
+        "ACCEPT";
+        "";
+      ]
+  in
+  (match Surface.parse_program src with
+   | Error e ->
+       assert_failure
+         (Printf.sprintf "w6-021 deferred parse: line %d: %s" e.line e.message)
+   | Ok p ->
+       (match p.Basic_ir.body with
+        | Residual_sc_outputs_foreach { threshold = 9; cont = Accept; _ } -> ()
+        | other ->
+            assert_failure
+              (Printf.sprintf
+                 "w6-021 deferred: expected Residual_sc_outputs_foreach, got %s"
+                 (match other with
+                  | Accept -> "Accept"
+                  | Residual_tx_outputs _ -> "Residual_tx_outputs"
+                  | Residual_map_sum _ -> "Residual_map_sum"
+                  | _ -> "other"))))
+
+(** W6-021: both dual-parse spellings emit byte-identical UPLC to the canonical
+    [REQUIRE SC_OUTPUTS_SUM >= N] form and stamp [residual_mode=Residual]. The
+    FOR EACH idiom is purely syntactic sugar over the residual walk. *)
+let test_w6_021_for_each_sc_outputs_byte_identical _ =
+  let inline_src =
+    String.concat "\n"
+      [ "PROGRAM W6Inline"; "FOR EACH o IN SC.OUTPUTS >= 9"; "NEXT o"; "ACCEPT"; "" ]
+  in
+  let deferred_src =
+    String.concat "\n"
+      [
+        "PROGRAM W6Deferred";
+        "FOR EACH o IN SC.OUTPUTS";
+        "NEXT o";
+        "REQUIRE Total >= 9";
+        "ACCEPT";
+        "";
+      ]
+  in
+  let compile_uplc src =
+    match Surface.parse_program src with
+    | Error e -> assert_failure (Printf.sprintf "parse: line %d: %s" e.line e.message)
+    | Ok p -> (
+        let out = Basic_ir.compile_program p in
+        match out.artifacts with
+        | None ->
+            let diags =
+              String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+            in
+            assert_failure ("compile: " ^ diags)
+        | Some arts ->
+            assert_bool "w6-021 stamps Residual mode"
+              (arts.residual_mode = Some Backend_artifacts.Residual);
+            arts.uplc_text)
+  in
+  let inline = compile_uplc inline_src in
+  let deferred = compile_uplc deferred_src in
+  let canonical =
+    match Surface.parse_program w6_021_canonical_src with
+    | Error e -> assert_failure (Printf.sprintf "canonical parse: line %d: %s" e.line e.message)
+    | Ok p -> (
+        match (Basic_ir.compile_program p).artifacts with
+        | None -> assert_failure "canonical compile: no artifacts"
+        | Some a -> a.uplc_text)
+  in
+  assert_equal ~printer:(fun s -> s) canonical inline;
+  assert_equal ~printer:(fun s -> s) canonical deferred
+
+(** W6-021: the dual-parse SC outputs walk compiles and flips on the same
+    multi-output accept/reject ScriptContext fixtures as the canonical form. *)
+let test_w6_021_for_each_sc_outputs_eval _ =
+  let src =
+    String.concat "\n"
+      [
+        "PROGRAM W6Eval";
+        "FOR EACH o IN SC.OUTPUTS";
+        "NEXT o";
+        "REQUIRE Total >= 9";
+        "ACCEPT";
+        "";
+      ]
+  in
+  (match Surface.parse_program src with
+   | Error e ->
+       assert_failure (Printf.sprintf "w6-021 eval parse: line %d: %s" e.line e.message)
+   | Ok p -> (
+       let out = Basic_ir.compile_program p in
+       match out.artifacts with
+       | None ->
+           let diags =
+             String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+           in
+           assert_failure ("w6-021 eval compile: " ^ diags)
+       | Some arts ->
+           let d_ok = Cabol_kernel.Sc_fixture.a1_multi_output_accept_ctx () in
+           let d_bad = Cabol_kernel.Sc_fixture.a1_multi_output_reject_ctx () in
+           let ev_ok = Eval_reference.evaluate_validator_with_data arts d_ok in
+           let ev_bad = Eval_reference.evaluate_validator_with_data arts d_bad in
+           assert_bool
+             (Printf.sprintf "w6-021 accept unit; got %s"
+                (Eval_reference.string_of_outcome ev_ok))
+             (Eval_reference.is_unit_success ev_ok);
+           assert_bool
+             (Printf.sprintf "w6-021 reject Failure; got %s"
+                (Eval_reference.string_of_outcome ev_bad))
+             (Eval_reference.is_failure ev_bad)))
+
+(** W6-021 negative: a deferred-threshold [FOR EACH o IN SC.OUTPUTS … NEXT o]
+    with no following [REQUIRE Total >= N] is a located parse error. *)
+let test_w6_021_deferred_missing_threshold _ =
+  let src =
+    String.concat "\n"
+      [ "PROGRAM W6NoTotal"; "FOR EACH o IN SC.OUTPUTS"; "NEXT o"; "ACCEPT"; "" ]
+  in
+  (match Surface.parse_program src with
+   | Error e ->
+       assert_bool "w6-021 missing-threshold located" (e.line >= 1);
+       assert_bool "w6-021 missing-threshold message"
+         (contains ~affix:"REQUIRE Total >= N" e.message)
+   | Ok _ -> assert_failure "w6-021: expected missing-threshold parse error")
+
+(** W6-021 regression: the legacy [FOR EACH RESIDUAL o IN SC.OUTPUTS >= N] form
+    still parses to [Residual_sc_outputs_foreach] (the W6-021 dual-parse must
+    not shadow it). *)
+let test_w6_021_legacy_residual_still_green _ =
+  let src =
+    "PROGRAM W6Legacy\nFOR EACH RESIDUAL o IN SC.OUTPUTS >= 9\nACCEPT\n"
+  in
+  (match Surface.parse_program src with
+   | Error e ->
+       assert_failure (Printf.sprintf "w6-021 legacy parse: line %d: %s" e.line e.message)
+   | Ok p ->
+       (match p.Basic_ir.body with
+        | Residual_sc_outputs_foreach { threshold = 9; cont = Accept; _ } -> ()
+        | _ -> assert_failure "w6-021 legacy: expected Residual_sc_outputs_foreach"))
+
+
+(* ========================================================================== *)
+(* W6-023 — SELECT CASE … CASE … CASE ELSE … END SELECT (EVALUATE sugar)        *)
+(* ========================================================================== *)
+
+(** Shared Status-enum [SELECT CASE] source — the [WHEN]/[CASE OTHER] shape that
+    maps to the same [Basic_ir.Evaluate] node as [EVALUATE]. *)
+let select_case_src ~status =
+  String.concat "\n"
+    [
+      "PROGRAM Sc";
+      "TYPE Status IS ENUM Ok, Pending, Failed";
+      "DIM s AS Status = " ^ status;
+      "SELECT CASE s";
+      "CASE \"Ok\"";
+      "ACCEPT";
+      "CASE \"Pending\"";
+      "REJECT status still pending";
+      "CASE ELSE";
+      "REJECT bad status";
+      "END SELECT";
+      "";
+    ]
+
+(** W6-023: [SELECT CASE] parses to the same [Evaluate] node as [EVALUATE] —
+    CASE → WHEN, CASE ELSE → WHEN OTHER, quoted-string pattern → enum tag. *)
+let test_w6_023_select_case_parse _ =
+  (match Surface.parse_program (select_case_src ~status:"Ok") with
+   | Error e -> assert_failure (Printf.sprintf "w6-023 parse: line %d: %s" e.line e.message)
+   | Ok p ->
+       (match p.Basic_ir.body with
+        | Dim { body = Evaluate { scrutinee = Var "s"; _ }; _ } -> ()
+        | _ -> assert_failure "w6-023: expected Dim wrapping Evaluate"))
+
+(** W6-023: [SELECT CASE] is byte-identical UPLC to the equivalent [EVALUATE]
+    program — the keyword spelling is the only difference. *)
+let test_w6_023_select_case_byte_identical _ =
+  let select_out =
+    match Surface.parse_program (select_case_src ~status:"Ok") with
+    | Error e -> assert_failure (Printf.sprintf "w6-023 parse: line %d: %s" e.line e.message)
+    | Ok p -> Basic_ir.compile_program p
+  in
+  let eval_src =
+    String.concat "\n"
+      [
+        "PROGRAM Sc";
+        "TYPE Status IS ENUM Ok, Pending, Failed";
+        "DIM s AS Status = Ok";
+        "EVALUATE s";
+        "WHEN Ok";
+        "ACCEPT";
+        "WHEN Pending";
+        "REJECT status still pending";
+        "WHEN OTHER";
+        "REJECT bad status";
+        "END EVALUATE";
+        "";
+      ]
+  in
+  let eval_out =
+    match Surface.parse_program eval_src with
+    | Error e -> assert_failure (Printf.sprintf "eval parse: line %d: %s" e.line e.message)
+    | Ok p -> Basic_ir.compile_program p
+  in
+  match (select_out.artifacts, eval_out.artifacts) with
+  | Some sa, Some ea ->
+      assert_equal ~printer:(fun s -> s) ea.uplc_text sa.uplc_text
+  | _ -> assert_failure "w6-023: expected artifacts on both forms"
+
+(** W6-023: [SELECT CASE] Pending arm → host-fold reject with the arm message. *)
+let test_w6_023_select_case_reject _ =
+  (match Surface.parse_program (select_case_src ~status:"Pending") with
+   | Error e -> assert_failure (Printf.sprintf "w6-023 reject parse: line %d: %s" e.line e.message)
+   | Ok p ->
+       assert_reject p "w6-023-pending";
+       (match Basic_ir.fold_reject_message p with
+        | Ok (Some msg) ->
+            assert_bool "w6-023 Pending arm message"
+              (String.equal msg "status still pending")
+        | _ -> assert_failure "w6-023: expected Pending reject message"))
+
+(** W6-023: [SELECT CASE] CASE ELSE catches an unmatched scrutinee (Failed). *)
+let test_w6_023_select_case_else _ =
+  (match Surface.parse_program (select_case_src ~status:"Failed") with
+   | Error e -> assert_failure (Printf.sprintf "w6-023 else parse: line %d: %s" e.line e.message)
+   | Ok p ->
+       assert_reject p "w6-023-else";
+       (match Basic_ir.fold_reject_message p with
+        | Ok (Some msg) ->
+            assert_bool "w6-023 CASE ELSE message"
+              (String.equal msg "bad status")
+        | _ -> assert_failure "w6-023: expected CASE ELSE reject message"))
+
+(** W6-023: [SELECT CASE] over an INT scrutinee matches a literal-int CASE arm,
+    and the bare [CASE 5] pattern (no quotes) parses like [WHEN 5]. *)
+let test_w6_023_select_case_int_scrutinee _ =
+  let src =
+    String.concat "\n"
+      [
+        "PROGRAM ScI";
+        "DIM n AS INT = 5";
+        "SELECT CASE n";
+        "CASE 5";
+        "ACCEPT";
+        "CASE ELSE";
+        "REJECT not five";
+        "END SELECT";
+        "";
+      ]
+  in
+  (match Surface.parse_program src with
+   | Error e -> assert_failure (Printf.sprintf "w6-023 int parse: line %d: %s" e.line e.message)
+   | Ok p -> assert_accept p "w6-023-int")
+
+(** W6-023 negative: [SELECT CASE] without [END SELECT] is a located error. *)
+let test_w6_023_missing_end_select _ =
+  let src =
+    String.concat "\n"
+      [
+        "PROGRAM Sc";
+        "DIM n AS INT = 5";
+        "SELECT CASE n";
+        "CASE 5";
+        "ACCEPT";
+        "CASE ELSE";
+        "ACCEPT";
+        "";
+      ]
+  in
+  (match Surface.parse_program src with
+   | Error e ->
+       assert_bool "w6-023 missing END SELECT located" (e.line >= 1);
+       assert_bool "w6-023 missing END SELECT message"
+         (contains ~affix:"END SELECT" e.message)
+   | Ok _ -> assert_failure "w6-023: expected missing END SELECT error")
+
+
+(* ========================================================================== *)
 (* NB-W1 / DEF-021 — examples/adabasic/ samples compile via shipped APIs        *)
 (* ========================================================================== *)
 
@@ -5120,6 +5438,32 @@ let suite =
          >:: test_def006_for_each_sc_outputs_parse;
          "DEF-006: FOR EACH RESIDUAL o IN SC.OUTPUTS CEK multi-output"
          >:: test_def006_for_each_sc_outputs_eval;
+         (* W6-021: FOR EACH o IN SC.OUTPUTS … NEXT o dual-parse (residual sugar) *)
+         "W6-021: FOR EACH o IN SC.OUTPUTS >= N … NEXT o parse → sc residual"
+         >:: test_w6_021_for_each_sc_outputs_inline_parse;
+         "W6-021: FOR EACH o IN SC.OUTPUTS … NEXT o REQUIRE Total parse"
+         >:: test_w6_021_for_each_sc_outputs_deferred_parse;
+         "W6-021: both dual-parse spellings byte-identical + Residual mode"
+         >:: test_w6_021_for_each_sc_outputs_byte_identical;
+         "W6-021: dual-parse SC.OUTPUTS walk CEK multi-output accept/reject"
+         >:: test_w6_021_for_each_sc_outputs_eval;
+         "W6-021: deferred form without REQUIRE Total → located error"
+         >:: test_w6_021_deferred_missing_threshold;
+         "W6-021: legacy FOR EACH RESIDUAL … SC.OUTPUTS still green"
+         >:: test_w6_021_legacy_residual_still_green;
+         (* W6-023: SELECT CASE … CASE … CASE ELSE … END SELECT (EVALUATE sugar) *)
+         "W6-023: SELECT CASE parses to Evaluate"
+         >:: test_w6_023_select_case_parse;
+         "W6-023: SELECT CASE byte-identical UPLC to EVALUATE"
+         >:: test_w6_023_select_case_byte_identical;
+         "W6-023: SELECT CASE Pending arm → reject message"
+         >:: test_w6_023_select_case_reject;
+         "W6-023: SELECT CASE ELSE catches unmatched scrutinee"
+         >:: test_w6_023_select_case_else;
+         "W6-023: SELECT CASE over INT scrutinee accepts"
+         >:: test_w6_023_select_case_int_scrutinee;
+         "W6-023: SELECT CASE missing END SELECT → located error"
+         >:: test_w6_023_missing_end_select;
          "T12: Tx.Outputs residual custom reject message"
          >:: test_t12_tx_outputs_custom_message;
          (* ABAS-4 (W13): explain + format CLI subcommands *)

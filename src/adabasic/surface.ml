@@ -25,6 +25,17 @@
         WHEN OTHER
           ACCEPT | REJECT [msg] | IF ... END IF
       END EVALUATE
+      SELECT CASE name                          (W6-023: EVALUATE sugar)
+        CASE "tag" | n | true | false
+          ACCEPT | REJECT [msg] | IF ... END IF
+        CASE ELSE
+          ACCEPT | REJECT [msg] | IF ... END IF
+      END SELECT
+      FOR EACH o IN SC.OUTPUTS >= N             (W6-021: residual sugar, no RESIDUAL kw)
+      NEXT o                                    (lowers to Residual_sc_outputs_foreach)
+      FOR EACH o IN SC.OUTPUTS                  (W6-021: deferred-threshold residual form)
+      NEXT o
+      REQUIRE Total >= N                        (Total = the loop's running sum)
       ACCEPT / REJECT [msg]
 
     [EVALUATE] scrutinises one bound variable (typically an enum Dim) and
@@ -32,6 +43,15 @@
     folded scrutinee; [WHEN OTHER] is the catch-all. Arm bodies are a single
     terminal statement (ACCEPT / REJECT / single- or multi-line IF). Maps
     into [Basic_ir.Evaluate], which host-folds and lowers under [No_fields].
+    [SELECT CASE] (W6-023) is the Ada/COBOL-syntax sugar for [EVALUATE]:
+    CASE → WHEN, CASE ELSE → WHEN OTHER, END SELECT → END EVALUATE; it maps
+    to the same [Evaluate] node (byte-identical UPLC).
+    [FOR EACH o IN SC.OUTPUTS … NEXT o] (W6-021) is the dual-parse idiom of
+    [FOR EACH RESIDUAL o IN SC.OUTPUTS >= N] — the COBOL/Ada loop shape
+    WITHOUT the [RESIDUAL] keyword. It lowers to the same
+    [Residual_sc_outputs_foreach] node (byte-identical UPLC to
+    [REQUIRE SC_OUTPUTS_SUM >= N]); the threshold is inline ([>= N]) or
+    deferred to a [REQUIRE Total >= N] line after [NEXT o].
 
     High-quality errors include line numbers. Maps into [Basic_ir]. *)
 
@@ -484,6 +504,79 @@ let parse_evaluate ~scrutinee ~line_no (rest : (int * string) list) :
             | (ln, _) :: _ ->
                 err ln "EVALUATE expected END EVALUATE after WHEN OTHER body"
             | [] -> err line_no "EVALUATE needs END EVALUATE"))
+  in
+  collect_arms [] rest
+
+(** Parse a CASE arm pattern: a quoted string literal ([CASE "X"]) or a bare
+    literal token ([CASE Open], [CASE 3], [CASE true]).
+
+    [SELECT CASE] (W6-023) is the Ada/COBOL-syntax sugar for [EVALUATE] and maps
+    into the same [Basic_ir.Evaluate] node, so CASE patterns must parse into the
+    same literal shapes [WHEN] patterns do. A quoted string names an enum tag
+    (the teaching surface has no STRING value type), so [CASE "Open"] becomes
+    [Lit_enum "Open"] — the honest match against an enum Dim scrutinee. *)
+let parse_case_literal (pat : string) : (expr, string) result =
+  let pat = trim pat in
+  let len = String.length pat in
+  if len >= 2 && pat.[0] = '"' && pat.[len - 1] = '"' then
+    let inner = String.sub pat 1 (len - 2) in
+    if inner = "" then Error "CASE pattern: empty quoted string"
+    else Ok (Lit_enum inner)
+  else parse_when_literal pat
+
+(** Multi-line [SELECT CASE] (W6-023) — the Ada/COBOL-syntax sugar for
+    [EVALUATE]:
+
+      SELECT CASE <scrutinee>
+        CASE <pattern>
+          <terminal stmt>
+        …
+        CASE ELSE
+          <terminal stmt>
+      END SELECT
+
+    Collects named [CASE] arms (in source order; first match wins at fold time),
+    a mandatory [CASE ELSE], then the closing [END SELECT]. Maps to the same
+    [Basic_ir.Evaluate] node [EVALUATE] produces — the only difference is the
+    keyword spelling, so a [SELECT CASE] program lowers to byte-identical UPLC
+    as the equivalent [EVALUATE]. [END SELECT] / [ENDSELECT] / [END-SELECT] are
+    all accepted. *)
+let parse_select_case ~scrutinee ~line_no (rest : (int * string) list) :
+    (stmt * (int * string) list, parse_error) result =
+  let is_end_select (l : string) : bool =
+    let u = String.uppercase_ascii (trim l) in
+    u = "END SELECT" || u = "ENDSELECT" || u = "END-SELECT"
+  in
+  let rec collect_arms acc = function
+    | [] -> err line_no "SELECT CASE needs CASE ELSE … END SELECT"
+    | (ln, line) :: xs -> (
+        match tokens line with
+        | "CASE" :: "ELSE" :: [] -> collect_else acc xs
+        | "CASE" :: pat :: [] -> (
+            match parse_case_literal pat with
+            | Error m -> err ln m
+            | Ok lit -> (
+                match parse_terminal_body xs with
+                | Error e -> Error e
+                | Ok (body, xs') -> collect_arms ((lit, body) :: acc) xs'))
+        | _ ->
+            err ln
+              ("SELECT CASE expected CASE <pattern> or CASE ELSE, got: " ^ line))
+  and collect_else acc = function
+    | [] -> err line_no "SELECT CASE CASE ELSE needs a body and END SELECT"
+    | xs -> (
+        match parse_terminal_body xs with
+        | Error e -> Error e
+        | Ok (otherwise, xs') -> (
+            match xs' with
+            | (_ln, end_kw) :: xs'' when is_end_select end_kw ->
+                Ok
+                  ( Evaluate
+                      { scrutinee; cases = List.rev acc; otherwise },
+                    xs'' )
+            | (ln, _) :: _ ->
+                err ln "SELECT CASE expected END SELECT after CASE ELSE body"
+            | [] -> err line_no "SELECT CASE needs END SELECT"))
   in
   collect_arms [] rest
 
@@ -1233,6 +1326,114 @@ let parse_residual_for_each_in ~(maps : Basic_ir.map_decl list)
                  >=)"))
   | [] -> Error "FOR EACH RESIDUAL v IN container >= N: missing threshold"
 
+(** W6-021: is [line] the dual-parse [FOR EACH o IN SC.OUTPUTS] opener (the
+    AdaBasic idiom form WITHOUT the [RESIDUAL] keyword)?
+
+    Two spellings are accepted, both routing to a top-level
+    [Residual_sc_outputs_foreach] (the real on-chain ScriptContext outputs walk):
+    - [FOR EACH o IN SC.OUTPUTS >= N]   (inline threshold; NEXT o closes)
+    - [FOR EACH o IN SC.OUTPUTS]        (threshold deferred to a following
+      [REQUIRE Total >= N] line; NEXT o closes)
+
+    This is the COBOL/Ada idiom shape the W6-021 surface wants: a loop over the
+    ScriptContext outputs that reads as a plain iteration but lowers to the
+    same residual sum as [REQUIRE SC_OUTPUTS_SUM]. Defined before the generic
+    [FOR EACH] branch so the build loop routes it to the residual node instead
+    of the host-fold [For_each] (whose grammar needs [= lo TO hi UP TO n] and
+    so would otherwise reject it). The legacy [FOR EACH RESIDUAL o IN
+    SC.OUTPUTS >= N] form is still matched first by [is_residual_map_for_opener]
+    in the build loop, so it stays green. *)
+let is_for_each_in_sc_outputs (line : string) : bool =
+  let ul = String.uppercase_ascii (trim line) in
+  String.starts_with ~prefix:"FOR EACH " ul
+  &&
+  (let toks = tokens line in
+   match toks with
+   | "FOR" :: "EACH" :: _ :: "IN" :: cname :: _ -> is_sc_outputs_container cname
+   | _ -> false)
+
+(** W6-021: parse [FOR EACH o IN SC.OUTPUTS >= N] (inline threshold) into a
+    [Residual_sc_outputs_foreach] body-wrapping builder.
+
+    The threshold may be omitted on the FOR line and deferred to a following
+    [REQUIRE Total >= N] line (the residual sum form). This helper parses only
+    the inline [>= N] case; a [None] return means "no inline threshold, look
+    for REQUIRE Total after NEXT". Returns [Ok (Some threshold, wrap)] when the
+    inline form carries a threshold, [Ok (None, id)] when the FOR line has no
+    [>= N] (the body/NEXT/REQUIRE form), and [Error] only on a malformed
+    inline threshold (non-int after [>=]). *)
+let parse_for_each_sc_outputs_head line
+    : (int option * (stmt -> stmt), string) result =
+  let toks = tokens line in
+  let rec drop_ge = function
+    | [] -> []
+    | t :: rest when String.equal t ">=" -> rest
+    | _ :: rest -> drop_ge rest
+  in
+  match drop_ge toks with
+  | [] -> Ok (None, fun cont -> cont)
+  | thr_tok :: _ -> (
+      match parse_int thr_tok with
+      | Error _ ->
+          Error
+          (Printf.sprintf
+             "FOR EACH o IN SC.OUTPUTS >= N: threshold %S is not an int" thr_tok)
+      | Ok threshold ->
+          Ok
+            ( Some threshold,
+              fun cont ->
+                Residual_sc_outputs_foreach
+                  { threshold; reject_message = None; cont } ))
+
+(** W6-021: split lines for a [FOR EACH o IN … NEXT o] body up to the matching
+    [NEXT <var>] (or bare [NEXT]).
+
+    Each nested [FOR]/[FOR EACH] opener raises the depth; a [NEXT] (bare or
+    with the loop var) lowers it. The [NEXT] that brings depth back to 0 closes
+    THIS loop and is consumed. Returns (body_lines, lines_after_next).
+    [for_var] is the loop variable name (the closer may repeat it as [NEXT o]);
+    [for_line_no] feeds the error message. *)
+let take_for_each_in_body ~(for_var : string) ~(for_line_no : int)
+    (lines : (int * string) list)
+    : (((int * string) list * (int * string) list), parse_error) result =
+  let is_closer (l : string) =
+    let toks = tokens (String.uppercase_ascii (trim l)) in
+    match toks with
+    | "NEXT" :: [] -> true
+    | "NEXT" :: v :: [] -> String.uppercase_ascii v = String.uppercase_ascii for_var
+    | _ -> false
+  in
+  let rec take depth acc = function
+    | [] -> err for_line_no "FOR EACH needs NEXT"
+    | (ln, l) :: rest ->
+        if is_for_opener l then take (depth + 1) ((ln, l) :: acc) rest
+        else if is_closer l then
+          if depth = 0 then Ok (List.rev acc, rest)
+          else take (depth - 1) ((ln, l) :: acc) rest
+        else take depth ((ln, l) :: acc) rest
+  in
+  take 0 [] lines
+
+(** W6-021: parse the deferred-residual-sum threshold line
+    [REQUIRE Total >= N] (or [REQUIRE total >= N], case-folded).
+
+    [Total] is the virtual accumulator the residual SC-outputs walk sums into;
+    only the [>=] operator is meaningful (sum ≥ threshold ⇒ accept), matching
+    the residual [PLte(threshold, acc)] accept contract. The accumulator name
+    is accepted in any case ([Total], [total], [TOTAL]) and is otherwise
+    unconstrained — it names the loop's running sum, not a declared binding. *)
+let parse_deferred_total_require (line : string) : (int, string) result =
+  match tokens line with
+  | "REQUIRE" :: accum :: ">=" :: n :: []
+    when String.uppercase_ascii accum = "TOTAL" -> (
+      match parse_int n with
+      | Error _ ->
+          Error
+          (Printf.sprintf
+             "REQUIRE Total >= N: threshold %S is not an int" n)
+      | Ok threshold -> Ok threshold)
+  | _ -> Error "expected: REQUIRE Total >= N"
+
 (** Split lines for a FOR body up to the matching balanced [NEXT].
 
     Each nested [FOR]/[FOR EACH] opener raises the depth; each [NEXT] lowers
@@ -1565,6 +1766,80 @@ let parse_program (src : string) : (program, parse_error) result =
                     match build ~tt ~functions ~consts ~maps ~tx_outputs ~purpose ~final xs with
                     | Error e -> Error e
                     | Ok p -> Ok { p with body = wrap p.body }))
+              else if is_for_each_in_sc_outputs line then (
+                (* W6-021: [FOR EACH o IN SC.OUTPUTS >= N … NEXT o] is the
+                   AdaBasic idiom dual-parse of [FOR EACH RESIDUAL o IN
+                   SC.OUTPUTS >= N] (the COBOL/Ada shape WITHOUT the RESIDUAL
+                   keyword). Must precede the generic FOR branch (also starts
+                   with "FOR EACH ") and follow the legacy [FOR EACH RESIDUAL …]
+                   route. It lowers to a top-level [Residual_sc_outputs_foreach]
+                   — the real on-chain ScriptContext outputs walk — so the
+                   lowered UPLC and the stamped [residual_mode=Residual] are
+                   byte-identical to [REQUIRE SC_OUTPUTS_SUM >= N].
+
+                   The threshold is read either inline ([>= N] on the FOR line)
+                   or deferred to a [REQUIRE Total >= N] line that follows
+                   [NEXT o] (the residual-sum form). The loop body (between FOR
+                   and NEXT) is folded away: the residual walk sums {e all}
+                   ScriptContext outputs regardless of the per-element body, so
+                   any body statements are accepted-but-ignored for the
+                   residual verdict. *)
+                let for_var =
+                  match tokens line with
+                  | "FOR" :: "EACH" :: v :: _ -> v
+                  | _ -> "o"
+                in
+                (match parse_for_each_sc_outputs_head line with
+                 | Error m -> err line_no m
+                 | Ok (Some _threshold, inline_wrap) -> (
+                     (* Inline [>= N]: consume the body up to NEXT then wrap.
+                        The residual node's continuation is whatever the rest
+                        of the program folds (typically ACCEPT). *)
+                     match take_for_each_in_body ~for_var ~for_line_no:line_no xs
+                     with
+                     | Error e -> Error e
+                     | Ok (_body_lines, after) ->
+                         match
+                           build ~tt ~functions ~consts ~maps ~tx_outputs
+                             ~purpose ~final after
+                         with
+                         | Error e -> Error e
+                         | Ok p -> Ok { p with body = inline_wrap p.body })
+                 | Ok (None, _id) -> (
+                     (* No inline threshold: the threshold is deferred to a
+                        [REQUIRE Total >= N] line after NEXT. Take the body up
+                        to NEXT, then expect the REQUIRE form. *)
+                     match take_for_each_in_body ~for_var ~for_line_no:line_no xs
+                     with
+                     | Error e -> Error e
+                     | Ok (_body_lines, after) -> (
+                         match after with
+                         | (rln, rline) :: rest
+                           when
+                             String.starts_with ~prefix:"REQUIRE "
+                               (String.uppercase_ascii rline)
+                           -> (
+                             match parse_deferred_total_require rline with
+                             | Error m -> err rln m
+                             | Ok threshold ->
+                                 let wrap cont =
+                                   Residual_sc_outputs_foreach
+                                     { threshold; reject_message = None; cont }
+                                 in
+                                 (match
+                                    build ~tt ~functions ~consts ~maps
+                                      ~tx_outputs ~purpose ~final rest
+                                  with
+                                  | Error e -> Error e
+                                  | Ok p -> Ok { p with body = wrap p.body }))
+                         | (rln, _) :: _ ->
+                             err rln
+                               "FOR EACH o IN SC.OUTPUTS … NEXT o needs a \
+                                REQUIRE Total >= N threshold"
+                         | [] ->
+                             err line_no
+                               "FOR EACH o IN SC.OUTPUTS … NEXT o needs a \
+                                following REQUIRE Total >= N"))))
               else if
                 String.starts_with ~prefix:"FOR " ul
                 || String.starts_with ~prefix:"FOR EACH " ul
@@ -1659,6 +1934,25 @@ let parse_program (src : string) : (program, parse_error) result =
                     err line_no
                       "expected: EVALUATE <variable> (multi-line WHEN … END \
                        EVALUATE)")
+              else if String.starts_with ~prefix:"SELECT CASE " ul then (
+                (* W6-023: SELECT CASE <variable> is the Ada/COBOL-syntax sugar
+                   for EVALUATE. It maps into the same [Basic_ir.Evaluate] node
+                   (CASE → WHEN, CASE ELSE → WHEN OTHER, END SELECT → END
+                   EVALUATE), so the lowered UPLC is byte-identical to the
+                   equivalent EVALUATE program. Routed right after the EVALUATE
+                   branch. *)
+                match tokens line with
+                | "SELECT" :: "CASE" :: scrut_name :: [] ->
+                    let scrutinee = Var scrut_name in
+                    (match parse_select_case ~scrutinee ~line_no xs with
+                     | Error e -> Error e
+                     | Ok (stmt, rest) ->
+                         build ~tt ~functions ~consts ~maps ~tx_outputs
+                           ~purpose ~final:(Some stmt) rest)
+                | _ ->
+                    err line_no
+                      "expected: SELECT CASE <variable> (multi-line CASE … END \
+                       SELECT)")
               else err line_no ("unknown statement: " ^ line))
         in
         build ~tt:Basic_types.empty_table ~functions:[] ~consts:[] ~maps:[]

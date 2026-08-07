@@ -10,6 +10,7 @@ distinct verdict paths it produces.
 |---------|---------|--------------------|---------------|
 | `hello_gate.abas` | `DIM` + `REQUIRE` + `ACCEPT` | **host fold** (compiler) | tiny `~41` B |
 | `vault_host_fold.abas` | `LET` + multi-line `IF` (W6-020/022) | **host fold** (compiler) | tiny `~41` B |
+| `vault_fixture_residual.abas` | `FOR EACH o IN SC.OUTPUTS … NEXT o REQUIRE Total` (W6-021) | **on-chain ScriptContext decode + walk** | `~5.7` KB |
 | `map_sum.abas` | `MAP OF STRING TO INT` + `REQUIRE MAP_SUM` | **on-chain residual walk** | `~1.5` KB |
 | `sc_outputs_sum.abas` | `FOR EACH RESIDUAL o IN SC.OUTPUTS >= N` | **on-chain ScriptContext decode + walk** | `~5.7` KB |
 | `tx_outputs_host.abas` | `TX_OUTPUTS` stand-in + `REQUIRE TX_OUTPUT_SUM` | **on-chain residual walk** | `~1.5` KB |
@@ -48,6 +49,24 @@ teaching point of this directory:
   it leaves only the SUM + threshold check residual (~1.5 KB, no Data decode).
   This is the honest "intermediate step": the list walk is real, the output
   decode is hosted.
+
+### Vault stage progression (S1 → S2)
+
+The vault examples trace the two verdict paths through the *same* check (locked
+amount must reach a threshold):
+
+- **S1 `vault_host_fold.abas`** — host fold. `LET amount = 150` / `LET threshold
+  = 100` are folded by the compiler; the emitted UPLC bakes the accept verdict
+  in (`~41` B, `mode=host-fold`). This is a teaching stub, not a real gate.
+- **S2 `vault_fixture_residual.abas`** — residual. `FOR EACH o IN SC.OUTPUTS …
+  NEXT o REQUIRE Total >= N` (W6-021 dual-parse idiom) lowers to the real
+  on-chain ScriptContext outputs decode + sum (`~5.7` KB, `mode=residual`). The
+  verdict depends on the actual on-chain outputs — a real vault gate.
+
+  The S2 form is the COBOL/Ada loop shape *without* the `[RESIDUAL]` keyword:
+  it lowers to byte-identical UPLC as `FOR EACH RESIDUAL o IN SC.OUTPUTS >= N`
+  and `REQUIRE SC_OUTPUTS_SUM >= N` (all three are sugar for the same residual
+  walk).
 
 > **Note on `adabasic eval` for `sc_outputs_sum`:** the CLI `eval` path runs
 > the compiled UPLC against a *dummy* `(con unit ())` ScriptContext, not a
@@ -111,12 +130,23 @@ REQUIRE TX_OUTPUT_SUM outs >= N         ' residual tx-outputs stand-in walk
 REQUIRE SC_OUTPUTS_SUM >= N             ' residual real-ScriptContext outputs walk
 FOR EACH RESIDUAL v IN m|outs >= N      ' alias of the two REQUIRE … SUM forms above
 FOR EACH RESIDUAL o IN SC.OUTPUTS >= N  ' alias of REQUIRE SC_OUTPUTS_SUM (real SC)
+FOR EACH o IN SC.OUTPUTS >= N           ' W6-021: dual-parse idiom (no RESIDUAL kw)
+NEXT o                                  '   …lowers to the same residual SC walk
+FOR EACH o IN SC.OUTPUTS                ' W6-021: deferred-threshold residual form
+NEXT o
+REQUIRE Total >= N                      '   (Total = the loop's running sum)
 IF x > n THEN ACCEPT ELSE REJECT msg    ' single-line IF (host-folded)
 IF x > n THEN                           ' multi-line IF (W6-020: END IF optional)
   ACCEPT | REJECT [msg]
 ELSE
   ACCEPT | REJECT [msg]
 [END IF]
+SELECT CASE s                           ' W6-023: EVALUATE sugar (Ada/COBOL CASE)
+  CASE "tag" | n | true                 '   maps to EVALUATE / WHEN / WHEN OTHER
+  ACCEPT | REJECT [msg] | IF …
+  CASE ELSE
+  ACCEPT | REJECT [msg] | IF …
+END SELECT
 ACCEPT | REJECT [msg]
 ```
 
