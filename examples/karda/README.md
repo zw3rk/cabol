@@ -7,8 +7,10 @@ Minimal surface fixtures for the **Karda** frontend
 
 | Piece | State |
 |-------|--------|
-| Host IR + `compile_from_cps` smoke | **Live** — `make test-karda` (158 tests) |
+| Host IR + `compile_from_cps` smoke | **Live** — `make test-karda` (175 tests) |
 | Line-oriented surface (`.karda`) | **Live** — `TABLE` / `ROW` / `THRESHOLD` |
+| `SCHEMA` header (W6-040) | **Live** — parsed + recorded, residual-irrelevant |
+| `CONSTRAINT` named threshold alias (W6-042) | **Live** — alias of `THRESHOLD` |
 | Dedicated `karda` CLI | **Live** — `make` (auto) / `dune exec -- karda …` |
 | Residual table-sum list-walk | **Live** — on-chain `addInteger` fold + `lessThanEqualsInteger` |
 | Unbounded recursive multi-column kernels | **Not in surface** — see *Scope & honesty* below |
@@ -19,10 +21,21 @@ Karda's surface is deliberately tiny — one statement per line, blank lines
 and `#` / `%` comments ignored (no trailing period):
 
 ```
+SCHEMA <name>           optional header (W6-040): identifier, residual-irrelevant
 TABLE <name>            required: table name (identifier)
 ROW <id> <lovelace>     one row: identifier key + non-negative lovelace
-THRESHOLD <lovelace>    required: on-chain sum must reach this
+THRESHOLD <lovelace>    threshold: on-chain sum must reach this
+CONSTRAINT <name> IS SUM >= <lovelace>   named threshold alias (W6-042)
+          | CONSTRAINT <name> IS <lovelace>
 ```
+
+A program sets its on-chain sum bound with exactly one of `THRESHOLD` or
+`CONSTRAINT`; supplying both (or two of either) is a duplicate-threshold
+error. `CONSTRAINT name IS SUM >= N` and `CONSTRAINT name IS N` both compile
+to the same residual fold + `lessThanEqualsInteger` as `THRESHOLD N` — the
+name is a label, not a different computation. `SCHEMA` is an optional header
+that parses and round-trips but does not change the emitted UPLC (column
+projection is a later milestone, W6-040).
 
 The compiled residual does **not** bake the accept/reject answer in as a
 host constant. The host only reads each row's lovelace amount into a
@@ -39,6 +52,7 @@ sum`. The number of rows is bounded by `Array_core.max_bulk_residual_n`
 | `table_reject.karda`    | alice 1 → 1    | 100 | **reject** (1 < 100) |
 | `table_empty.karda`     | (none) → 0     | 1   | **reject** (0 < 1) |
 | `table_multi.karda`     | alice 10, bob 20, carol 15, dave 25 → 70 | 60 | **accept** (70 ≥ 60) |
+| `schema_constraint.karda` | SCHEMA vault; alice 10, bob 20 → 30 | `CONSTRAINT enough IS SUM >= 25` (=25) | **accept** (30 ≥ 25) |
 
 ## CLI
 
