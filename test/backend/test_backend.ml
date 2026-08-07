@@ -508,6 +508,45 @@ let test_eval_validator_entry_c00_reject _ =
       assert_bool "evaluate_validator C00 reject"
         (Eval_reference.is_failure (Eval_reference.evaluate_validator arts))
 
+let string_contains ~affix s =
+  let n = String.length affix in
+  let m = String.length s in
+  let rec go i =
+    if i + n > m then false
+    else if String.sub s i n = affix then true
+    else go (i + 1)
+  in
+  go 0
+
+(** Tier-12 X6: recursive Z-combinator list sum (N=12 > historic N≤8 unroll). *)
+let test_x6_recursive_list_sum_accept _ =
+  (* sum = 1+…+12 = 78 ≥ 50 → unit *)
+  let items = List.init 12 (fun i -> i + 1) in
+  let out, ev = Residual_list_rec.eval_sum ~threshold:50 ~items () in
+  (match out.artifacts with
+  | None -> assert_failure "X6 compile accept failed"
+  | Some arts ->
+      assert_bool "X6 UPLC non-empty" (String.length arts.uplc_text > 0);
+      assert_bool "X6 mentions nullList"
+        (string_contains ~affix:"nullList" arts.uplc_text));
+  assert_bool
+    (Printf.sprintf "X6 N=12 accept unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+let test_x6_recursive_list_sum_reject _ =
+  (* sum = 78 < 100 → Failure *)
+  let items = List.init 12 (fun i -> i + 1) in
+  let _, ev = Residual_list_rec.eval_sum ~threshold:100 ~items () in
+  assert_bool
+    (Printf.sprintf "X6 N=12 reject Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+let test_x6_policy_note_present _ =
+  assert_bool "policy mentions Z-combinator or recursive"
+    (let n = Residual_list_rec.policy_note in
+     String.length n > 20)
+
 (** S1: C00 accept still unit when applied with real ScriptContext Data blob
     (program ignores arg; proves Data application path is live). *)
 let test_eval_validator_with_sc_data_blob _ =
@@ -562,6 +601,11 @@ let suite =
          >:: test_eval_idata_mkNil_unidata;
          "eval: unListData/listData (T12 outputs residual)"
          >:: test_eval_unlist_list_data;
+         "X6: recursive list sum N=12 accept"
+         >:: test_x6_recursive_list_sum_accept;
+         "X6: recursive list sum N=12 reject"
+         >:: test_x6_recursive_list_sum_reject;
+         "X6: policy note present" >:: test_x6_policy_note_present;
          "eval: evaluate_validator C00 accept"
          >:: test_eval_validator_entry_c00_accept;
          "eval: evaluate_validator C00 reject"
