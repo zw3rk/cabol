@@ -217,10 +217,9 @@ val default_tx_outputs_reject_message : string
 
     Teaching shape (see [Kernel.Sc_fixture.data_teaching_txout] / X2): the head
     TxOut is [Constr 0 [B address; Value; Nothing; Nothing]] and Value is
-    [Constr 0 [I lovelace]]. Reuses the W9 primop fragment
-    ([UnConstrData]/[SndPair]/[HeadList]/[TailList]/[UnIData]/
-    [lessThanEqualsInteger]) — the same fragment the W9 lovelace and W11 C01
-    residuals rely on. Works for Spending and Minting fixtures because the walk
+    [Constr 0 [I lovelace]]. Reuses the W9 primop fragment plus [PUnListData]
+    to unwrap TxInfo.outputs [Data (DataList …)] (BE-009 reduces UnListData as
+    of backend T12). Works for Spending and Minting fixtures because the walk
     only touches TxInfo (SC field 0). [need] is the integer lovelace amount the
     residual requires. *)
 val compile_tx_outputs_residual_cps :
@@ -233,9 +232,9 @@ val compile_tx_outputs_residual_cps :
 (** Compile the residual Tx.Outputs program through the pure backend
     ([No_fields]). Returns the full [Compile.compile_outcome]. On success
     [artifacts = Some _] and the UPLC text contains the projection builtins
-    ([unConstrData]/[sndPair]/[headList]/[tailList]/[unIData]/
-    [lessThanEqualsInteger]). The walk only touches TxInfo, so [purpose] may be
-    Spending or Minting. *)
+    ([unConstrData]/[sndPair]/[headList]/[tailList]/[unListData]/
+    [unIData]/[lessThanEqualsInteger]). The walk only touches TxInfo, so
+    [purpose] may be Spending or Minting. *)
 val compile_tx_outputs_outcome :
   ?reject_message:string ->
   need:int ->

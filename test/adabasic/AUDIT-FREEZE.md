@@ -7,17 +7,18 @@ this file is the ACL-scoped mirror (`test/adabasic/`) that sits next to the
 OUnit corpus backing every bullet, so an FE worktree always has the evidence
 map at hand.
 
-**Freeze candidate (W15):** the residual path (list-walk sum, bounded FOR,
+**Freeze candidate (W15+T12/A1):** the residual path (list-walk sum, bounded FOR,
 SC-Data lovelace, **the C01 product residual**, **FOR EACH RESIDUAL** surface
-alias, the **MAP surface** residual values walk, and the **W15
-Tx.Outputs stand-in** residual outputs walk) plus the **W13 tooling/surface
-close** (`explain` + `format` CLI; `CONST`; widened comparisons
-`<`/`<=`/`<>`) is freeze-candidate for the teaching prototype once the
-controller harvests `make test-adabasic` green at HEAD (138 OUnit cases).
-Still **not** product freeze (no LSP/blueprint cost suite; the teaching invoke
-path only). Tag line for coordinator:
+alias, the **MAP surface** residual values walk, the **W15 Tx.Outputs stand-in**,
+and the **T12/A1 real Tx.Outputs residual** from SC Data via
+`evaluate_validator_with_data`) plus the **W13 tooling/surface close**
+(`explain` + `format` CLI; `CONST`; widened comparisons `<`/`<=`/`<>`) is
+freeze-candidate for the teaching prototype once the controller harvests
+`make test-adabasic` green at HEAD (144 OUnit cases). Still **not** product
+freeze (no LSP/blueprint cost suite; the teaching invoke path only). Tag line
+for coordinator:
 
-`FREEZE-CANDIDATE: adabasic residual path W6–W15 (test-adabasic = 138; C01 product residual + pluc cost + FOR EACH RESIDUAL alias + MAP DIM/MAP_SUM/MAP_LOOKUP + Tx.Outputs stand-in TX_OUTPUTS DIM/TX_OUTPUT_SUM/FOR EACH RESIDUAL o IN outs + explain/format CLI + CONST + widened comparisons; real Tx.Outputs FOR EACH, full BASIC, ledger costs open).`
+`FREEZE-CANDIDATE: adabasic residual path W6–W15+T12/A1 (test-adabasic = 144; C01 product residual + pluc cost + FOR EACH RESIDUAL alias + MAP + W15 TX_OUTPUTS stand-in + T12 SC-Data Tx.Outputs residual (UnListData) + explain/format CLI + CONST + widened comparisons; multi-output FOR EACH fold, full BASIC, ledger costs open).`
 
 **Version freeze string (ABAS-4/5):** the `adabasic version` CLI reports the
 frontend language version stamped into every `Backend_input`:
@@ -31,7 +32,7 @@ package version + language id of the emitted artifacts. It is a freeze
 **string**, not a freeze verdict: the version is still pre-1.0 (teaching
 prototype), consistent with the open gaps below.
 
-**Re-run everything here:** `make test-adabasic` (138 OUnit cases at HEAD).
+**Re-run everything here:** `make test-adabasic` (144 OUnit cases at HEAD).
 
 ---
 
@@ -255,21 +256,16 @@ Named tests (10 new OUnit cases, 118 → 128):
 | ABAS-0 | keyword surface + formatter + located errors | **met** (teaching dialect; MAP + CONST + six ops + CLI format) |
 | ABAS-1 | type/explain path | **met** for teaching (explain covers MAP residual; enums/DIM coerce) |
 | ABAS-2 | vesting C01 UPLC + **maps** + BE-009 | **met** for teaching MAP surface + residual values walk; C01 vesting already on residual path. Not a Plutus `Map` builtin product surface. |
-| ABAS-3 | choices, functions, **bounded loops** | **partial → advanced**: residual FOR / FOR EACH / MAP values walk / Tx.Outputs stand-in walk all bounded by `max_n`; **still no** real decoded `Tx.Outputs` FOR EACH |
+| ABAS-3 | choices, functions, **bounded loops** | **advanced (A1)**: residual FOR / FOR EACH / MAP / W15 stand-in + **T12 SC-Data Tx.Outputs residual** (head TxOut Value via UnListData); multi-output FOR EACH fold still open |
 | ABAS-4 | purpose / tooling CLI | **met** for teaching CLI (`eval`/`compile`/`check`/`parse`/`explain`/`format`/`cost`/`version`) |
 | ABAS-5 | audit freeze | **freeze-candidate** only (this file); not product freeze |
 
 ### W15 / ABAS-3 — Tx.Outputs stand-in residual outputs walk
 
-The closest residual stand-in to the dossier's real `Tx.Outputs` FOR EACH. A
-host-prepared named list of output lovelace ints is declared as a stand-in
-(`DIM outs AS TX_OUTPUTS = [..]`); the residual path extracts that integer
-list and walks it at UPLC runtime — the same on-chain list walk as
-`Residual_sum`/`Residual_for`/`Residual_map_sum`, over the host-prepared
-amounts instead of a literal list, range, or map values. This documents the
-host-prepared outputs list → residual list walk, and is honest that a real
-decoded on-chain `TxInfo.outputs` walk (output Value map → lovelace) is still
-open.
+Host-prepared named list of output lovelace ints (`DIM outs AS TX_OUTPUTS =
+[..]`); residual path walks that list at UPLC runtime. **Deprecated as sole A1
+evidence** after T12 — keep for surface/syntax demos; real SC-Data residual is
+`eval_tx_outputs_residual` (see T12/A1 below).
 
 Surface (minimal, dossier-shaped):
 
@@ -304,9 +300,36 @@ Named tests (10 new OUnit cases, 128 → 138):
 - `test_w15_tx_outputs_negatives` — malformed `TX_OUTPUT_SUM` / `DIM … AS
   TX_OUTPUTS` / `FOR EACH RESIDUAL o IN outs` forms located.
 
-**ABAS WP honesty after W15:** the table above is updated — ABAS-3 now covers
-the Tx.Outputs stand-in walk too, but a real decoded `Tx.Outputs` FOR EACH is
-still open (see open gaps).
+**ABAS WP honesty after W15:** the table above is updated — ABAS-3 covers the
+Tx.Outputs stand-in walk. **T12/A1 supersedes the stand-in as sole evidence**
+for a real SC-Data outputs residual (see next section).
+
+### T12 / A1 — real Tx.Outputs residual from SC Data (BE-009 CEK)
+
+**W15 host `DIM outs AS TX_OUTPUTS = [..]` is deprecated as sole A1 evidence.**
+The A1 residual is `Residual.compile_tx_outputs_residual_cps` /
+`eval_tx_outputs_residual`: UPLC walks ScriptContext → TxInfo field 2
+(outputs DataList) → **unListData** → head teaching TxOut → Value
+`Constr 0 [I lovelace]` → `need ≤ have` via `PLte`, evaluated with
+`Eval_reference.evaluate_validator_with_data` on `Sc_fixture` blobs.
+
+Named tests (6 OUnit cases; suite 138 → 144):
+
+- `test_t12_tx_outputs_residual_accept` — accept fixture head lovelace 10,
+  need 5 → unit (CEK).
+- `test_t12_tx_outputs_residual_reject` — reject fixture head lovelace 3,
+  need 5 → Failure (CEK anti-theater).
+- `test_t12_tx_outputs_uplc_has_builtins` — UPLC has unListData + projection
+  chain.
+- `test_t12_tx_outputs_cps_has_walk` — CPS has PUnListData + PLte chain.
+- `test_t12_tx_outputs_host_projection_matches` — host
+  `project_output_lovelaces_from_ctx` = [10] / [3].
+- `test_t12_tx_outputs_custom_message` — custom reject path still Failure +
+  unListData evidence.
+
+Depends on substrate: X2 outputs list materialization + BE-009 UnListData
+reducer. Multi-output sum / FOR EACH over the full list remains open (head
+only).
 
 ---
 
@@ -327,18 +350,13 @@ still open (see open gaps).
 
 This is **not** goal completion. Honest open items carried forward:
 
-1. **Tx.Outputs FOR EACH** — still a dossier residual. Every residual path
-   (`Residual_sum`, `Residual_for`, `Residual_map_sum`, `Residual_tx_outputs`,
-   lovelace, **C01 product**) walks a host-derived datum: a literal int list,
-   an integer range, a host map's value list, a host-prepared outputs amount
-   list, or a single SC field (fee / redeemer). Real `FOR EACH` over a decoded
-   on-chain `TxInfo.outputs` list (output Value map → lovelace) is blocked
-   until the shared SC list decode is standard. The W11 C01 residual projects
-   single fields, not an outputs walk. W14 MAP and **W15 Tx.Outputs stand-in**
-   are the same class of residual stand-in (host values → list walk) — W15 is
-   the closest to the dossier `Tx.Outputs` FOR EACH (it names a list of output
-   lovelace ints), but it still stands in for the host-prepared amounts, not a
-   real decoded outputs list.
+1. **Tx.Outputs multi-output FOR EACH / sum fold** — **A1 head residual is
+   shipped** (`eval_tx_outputs_residual`: SC Data → UnListData → head TxOut
+   Value). Remaining: residual sum/FOR EACH over **multiple** teaching TxOut
+   rows (bounded walk), multi-asset Map Value decode, and surface `FOR EACH`
+   over decoded outputs (not only the API residual). W15 host `TX_OUTPUTS`
+   stand-in remains useful for surface syntax demos but is **not** sole A1
+   evidence.
 
 2. **Full BASIC** — the AdaBasic surface is a teaching dialect (host-folded
    `REQUIRE`/`IF`/`EVALUATE`/`FOR`, residual `REQUIRE SUM` / `FOR RESIDUAL` /

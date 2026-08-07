@@ -646,18 +646,14 @@ v}
 
     Uses the W9 primop fragment ([UnConstrData]/[SndPair]/[HeadList]/
     [TailList]/[UnIData]/[lessThanEqualsInteger]/[ifThenElse]) — the same
-    fragment the W9 lovelace and W11 C01 residuals rely on — **plus** one
+    fragment the W9 lovelace and W11 C01 residuals rely on — **plus**
     [PUnListData] ([unListData]) to unwrap the [outputs] field from
     [Data (DataList …)] into a walkable raw [List]. This mirrors how real
-    Plutus validators decode [txInfo.outputs] (a [List Data] under the Data
-    wrapper). [PUnListData] is a genuine on-chain builtin (UPLC/Plutus), so the
-    emitted program is a correct outputs residual; the BE-009 reference CEK
-    fragment does not yet reduce [UnListData] (see {!eval_tx_outputs_residual}
-    note + [test/adabasic/AUDIT-FREEZE.md]). Adding the 4-line reducer to
-    [src/backend/eval_reference.ml] flips the residual's CEK outcome green with
-    no FE change. Works for Spending and Minting fixtures because the walk only
-    touches TxInfo (SC field 0). [need] is the integer lovelace amount the
-    residual requires. *)
+    Plutus validators decode [txInfo.outputs]. BE-009 reduces [UnListData] as
+    of backend T12, so [eval_tx_outputs_residual] is full CEK observational
+    (accept/reject on fixtures that differ on head-output lovelace). Works for
+    Spending and Minting fixtures because the walk only touches TxInfo (SC
+    field 0). [need] is the integer lovelace amount the residual requires. *)
 let compile_tx_outputs_residual_cps
     ?(name = "AdaBasic-residual-tx-outputs")
     ?(reject_message = default_tx_outputs_reject_message) ~need () :
