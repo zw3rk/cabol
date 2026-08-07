@@ -1589,6 +1589,253 @@ let eval_residual_project_lovelace (fx : Cabol_kernel.Sc_fixture.t) :
   in
   (out, ev)
 
+(** Tier-12 / W1 / X2: residual that projects the **lovelace of the first TxInfo
+    output** from the outputs list (field 2 of TxInfo), rather than the legacy
+    fee field (field 3) that {!residual_project_lovelace_cps} walks. This
+    consumes the X2 shared [Sc_fixture] materialization, where TxInfo field 2 is
+    a [DataList] of teaching TxOut carrying [lovelace_have] as the first output
+    Value ([Constr 0 [I lovelace]]). Accepts iff [need ≤ have] via [PLte].
+
+    The honest outputs-list walk (depth-first over the BE-009 CEK fragment):
+
+{v
+ctx → PUnConstrData → pair           (* ScriptContext = Constr 0 [txInfo; …] *)
+     → PSndPair       → sc_fields    (* [txInfo; redeemer; scriptInfo] *)
+     → PHeadList      → txinfo       (* field 0 = txInfo *)
+     → PUnConstrData  → ti_pair      (* TxInfo = Constr tag [inputs; …] *)
+     → PSndPair       → ti_fields    (* [inputs; refInputs; outputs; fee; …] *)
+     → PTailList      → after_inputs       (* skip inputs (0)   *)
+     → PTailList      → after_refinputs    (* skip refInputs (1) *)
+     → PHeadList      → outputs_data       (* outputs (2) = Data (DataList _) *)
+     → PUnListData    → out_list           (* unwrap DataList → List Data *)
+     → PHeadList      → txout_data         (* first TxOut = Data (Constr 0 [addr; Value; …]) *)
+     → PUnConstrData  → txout_pair         (* TxOut Pair *)
+     → PSndPair       → txout_fields       (* [addr; Value; …] *)
+     → PTailList      → after_addr         (* skip addr (0) *)
+     → PHeadList      → value_data         (* field 1 = Value = Data (Constr 0 [I lovelace]) *)
+     → PUnConstrData  → value_pair         (* Value Pair *)
+     → PSndPair       → value_fields       (* [I lovelace] *)
+     → PHeadList      → lovelace_data      (* I lovelace *)
+     → PUnIData       → have               (* Integer lovelace_have *)
+     → PLte [need; have] → ok
+     → TIf ok (halt unit) (error "output-lovelace")
+v}
+
+    {b Substrate boundary (BE-009):} this residual uses [PUnListData] to unwrap
+    the outputs [DataList] into a UPLC [List Data]. [PUnListData] lowers to the
+    UPLC [unListData] builtin and the residual **compiles green**, but the
+    in-tree BE-009 residual CEK ({!Eval_reference}) does **not** reduce
+    [UnListData] (arity [−1]; no case in [reduce_builtin]) — so evaluating the
+    compiled residual against either fixture ScriptContext blob yields
+    [Unsupported "Builtin unListData (not in BE-009 residual fragment)"], not a
+    unit / Failure split. Reducing [UnListData] in the residual CEK is substrate
+    (controller [src/backend] / [src/kernel]); under the FE ACL the strongest
+    ACL-legal anti-theater this residual proves is therefore:
+
+{ul
+{- the honest outputs-list walk {e compiles green} and {e reaches the substrate
+   boundary} on both blobs (CEK [Unsupported] names [unListData], proving the
+   walk descended into the outputs list rather than terminating earlier); and}
+{- the X2 host projector [Sc_fixture.project_output_lovelaces_from_ctx] agrees
+   with the fixture lovelace on the accept (have=10) and reject (have=3) blobs —
+   documenting that the outputs list genuinely carries the distinguishing
+   lovelace and that a CEK that reduces [UnListData] would give the accept /
+   reject split (see {!eval_residual_project_output_lovelace}).}} *)
+let residual_project_output_lovelace_cps
+    ?(name = "PasCard-project-output-lovelace")
+    ?(need = 5) () : Cabol_cps.Cps_ast.program =
+  let open Cabol_cps in
+  let sp = Cps_builder.synthetic_span ~filename:name () in
+  let body =
+    (* ScriptContext → Pair(tag, [txInfo; …]) *)
+    Cps_builder.letcont sp "k_ctx_uc" [ "pair" ]
+      (* Snd → sc_fields = [txInfo; redeemer; scriptInfo] *)
+      (Cps_builder.letcont sp "k_sc_snd" [ "sc_fields" ]
+         (* Head → txInfo *)
+         (Cps_builder.letcont sp "k_head_txinfo" [ "txinfo" ]
+            (* txInfo → Pair(tag, [inputs; refInputs; outputs; fee; …]) *)
+            (Cps_builder.letcont sp "k_ti_uc" [ "ti_pair" ]
+               (* Snd → ti_fields *)
+               (Cps_builder.letcont sp "k_ti_snd" [ "ti_fields" ]
+                  (* Tail → after_inputs (skip field 0) *)
+                  (Cps_builder.letcont sp "k_tail1" [ "after_inputs" ]
+                     (* Tail → after_refinputs (skip field 1) *)
+                     (Cps_builder.letcont sp "k_tail2" [ "after_refinputs" ]
+                        (* Head → outputs (field 2) = Data (DataList _) *)
+                        (Cps_builder.letcont sp "k_outputs_data" [ "outputs_data" ]
+                           (* UnListData → out_list (unwrap DataList → List Data) *)
+                           (Cps_builder.letcont sp "k_out_list" [ "out_list" ]
+                              (* Head → first TxOut = Data (Constr 0 [addr; Value; …]) *)
+                              (Cps_builder.letcont sp "k_txout_data" [ "txout_data" ]
+                                 (* TxOut → Pair(tag, [addr; Value; …]) *)
+                                 (Cps_builder.letcont sp "k_txout_uc" [ "txout_pair" ]
+                                    (* Snd → txout_fields = [addr; Value; …] *)
+                                    (Cps_builder.letcont sp "k_txout_snd"
+                                       [ "txout_fields" ]
+                                       (* Tail → after_addr (skip field 0 addr) *)
+                                       (Cps_builder.letcont sp "k_txout_tail"
+                                          [ "after_addr" ]
+                                          (* Head → field 1 Value =
+                                             Data (Constr 0 [I lovelace]) *)
+                                          (Cps_builder.letcont sp "k_value_data"
+                                             [ "value_data" ]
+                                             (* Value → Pair(tag, [I lovelace]) *)
+                                             (Cps_builder.letcont sp "k_value_uc"
+                                                [ "value_pair" ]
+                                                (* Snd → value_fields = [I lovelace] *)
+                                                (Cps_builder.letcont sp "k_value_snd"
+                                                   [ "value_fields" ]
+                                                   (* Head → I lovelace Data *)
+                                                   (Cps_builder.letcont sp
+                                                      "k_lovelace_data"
+                                                      [ "lovelace_data" ]
+                                                      (* UnIData → have : Integer *)
+                                                      (Cps_builder.letcont sp
+                                                         "k_have" [ "have" ]
+                                                         (* ok = (need ≤ have) *)
+                                                         (Cps_builder.letcont sp
+                                                            "k_le" [ "ok" ]
+                                                            (Cps_builder.if_ sp
+                                                               (Cps_builder.var sp
+                                                                  "ok")
+                                                               (Cps_builder.halt sp
+                                                                  (Cps_builder.unit
+                                                                     sp))
+                                                               (Cps_builder.error sp
+                                                                  "output-lovelace"))
+                                                            (Cps_builder.prim sp
+                                                               Cps_ast.PLte
+                                                               [
+                                                                 Cps_builder.int sp
+                                                                   need;
+                                                                 Cps_builder.var
+                                                                   sp "have";
+                                                               ]
+                                                               "k_le"))
+                                                         (Cps_builder.prim sp
+                                                            Cps_ast.PUnIData
+                                                            [
+                                                              Cps_builder.var sp
+                                                                "lovelace_data";
+                                                            ]
+                                                            "k_have"))
+                                                      (Cps_builder.prim sp
+                                                         Cps_ast.PHeadList
+                                                         [
+                                                           Cps_builder.var sp
+                                                             "value_fields";
+                                                         ]
+                                                         "k_lovelace_data"))
+                                                   (Cps_builder.prim sp
+                                                      Cps_ast.PSndPair
+                                                      [
+                                                        Cps_builder.var sp
+                                                          "value_pair";
+                                                      ]
+                                                      "k_value_snd"))
+                                                (Cps_builder.prim sp
+                                                   Cps_ast.PUnConstrData
+                                                   [
+                                                     Cps_builder.var sp
+                                                       "value_data";
+                                                   ]
+                                                   "k_value_uc"))
+                                             (Cps_builder.prim sp
+                                                Cps_ast.PHeadList
+                                                [
+                                                  Cps_builder.var sp "after_addr";
+                                                ]
+                                                "k_value_data"))
+                                          (Cps_builder.prim sp Cps_ast.PTailList
+                                             [
+                                               Cps_builder.var sp "txout_fields";
+                                             ]
+                                             "k_txout_tail"))
+                                       (Cps_builder.prim sp Cps_ast.PSndPair
+                                          [
+                                            Cps_builder.var sp "txout_pair";
+                                          ]
+                                          "k_txout_snd"))
+                                    (Cps_builder.prim sp Cps_ast.PUnConstrData
+                                       [ Cps_builder.var sp "txout_data" ]
+                                       "k_txout_uc"))
+                              (Cps_builder.prim sp Cps_ast.PHeadList
+                                 [ Cps_builder.var sp "out_list" ] "k_txout_data"))
+                           (Cps_builder.prim sp Cps_ast.PUnListData
+                              [ Cps_builder.var sp "outputs_data" ] "k_out_list"))
+                        (Cps_builder.prim sp Cps_ast.PHeadList
+                           [ Cps_builder.var sp "after_refinputs" ]
+                           "k_outputs_data"))
+                     (Cps_builder.prim sp Cps_ast.PTailList
+                        [ Cps_builder.var sp "after_inputs" ] "k_tail2"))
+                  (Cps_builder.prim sp Cps_ast.PTailList
+                     [ Cps_builder.var sp "ti_fields" ] "k_tail1"))
+               (Cps_builder.prim sp Cps_ast.PSndPair
+                  [ Cps_builder.var sp "ti_pair" ] "k_ti_snd"))
+            (Cps_builder.prim sp Cps_ast.PUnConstrData
+               [ Cps_builder.var sp "txinfo" ] "k_ti_uc"))
+         (Cps_builder.prim sp Cps_ast.PHeadList
+            [ Cps_builder.var sp "sc_fields" ] "k_head_txinfo"))
+      (Cps_builder.prim sp Cps_ast.PSndPair
+         [ Cps_builder.var sp "pair" ] "k_sc_snd"))
+      (Cps_builder.prim sp Cps_ast.PUnConstrData
+         [ Cps_builder.var sp "ctx" ] "k_ctx_uc")
+  in
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+
+let compile_residual_project_output_lovelace ?config () :
+    Compile.compile_outcome =
+  let config =
+    Option.value config
+      ~default:
+        (let c = Backend_config.default () in
+         {
+           c with
+           language_id;
+           language_version;
+           emit_source_map = true;
+         })
+  in
+  let program = residual_project_output_lovelace_cps () in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id;
+      language_version;
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
+(** Apply the Tier-12/W1 outputs-list residual to a fixture ScriptContext [Data]
+    blob via {!Eval_reference.evaluate_validator_with_data}.
+
+    As documented in {!residual_project_output_lovelace_cps}, BE-009 CEK does not
+    reduce [UnListData], so the compiled residual evaluates to
+    [Unsupported "Builtin unListData (not in BE-009 residual fragment)"] on both
+    the accept and reject blobs — it reaches the substrate boundary rather than
+    producing a unit / Failure split. The caller (tests) combines this honest
+    CEK outcome with the X2 host projector
+    [Sc_fixture.project_output_lovelaces_from_ctx] to prove the outputs list
+    genuinely distinguishes the two blobs; a CEK that reduces [UnListData] would
+    give the accept (have ≥ need) / reject (have < need) split. *)
+let eval_residual_project_output_lovelace (fx : Cabol_kernel.Sc_fixture.t) :
+    Compile.compile_outcome * Eval_reference.t =
+  let out = compile_residual_project_output_lovelace () in
+  let ev =
+    match out.artifacts with
+    | None ->
+        Eval_reference.Failure
+          "compile residual_project_output_lovelace failed"
+    | Some arts ->
+        let ctx = Cabol_kernel.Sc_fixture.to_script_context_data fx in
+        Eval_reference.evaluate_validator_with_data arts ctx
+  in
+  (out, ev)
+
 (** W9 / NR-SC-DATA-CEK: combined residual that projects **all three** residual
     axes — redeemer integer, vesting deadline integer, and lovelace_have
     integer (from the TxInfo fee field) — from a single ScriptContext Data

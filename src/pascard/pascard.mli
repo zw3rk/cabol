@@ -704,6 +704,35 @@ val eval_residual_project_lovelace :
   Cabol_kernel.Sc_fixture.t ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
+(** Tier-12 / W1 / X2: residual that projects the **lovelace of the first TxInfo
+    output** from the outputs list (field 2 of TxInfo), rather than the legacy
+    fee field (field 3) that {!residual_project_lovelace_cps} walks. Consumes
+    the X2 shared [Sc_fixture] materialization (TxInfo field 2 = [DataList] of
+    teaching TxOut carrying [lovelace_have]). Accepts iff [need ≤ have] via
+    [PLte].
+
+    The residual compiles green, but the BE-009 residual CEK
+    ({!Eval_reference}) does not reduce [UnListData] (arity [−1]; no
+    [reduce_builtin] case), so evaluating the compiled residual on either
+    fixture yields [Unsupported "Builtin unListData …"], not a unit / Failure
+    split. Reducing [UnListData] in CEK is substrate (controller
+    [src/backend]); under the FE ACL the strongest ACL-legal anti-theater this
+    residual proves is that the honest outputs-list walk compiles green and
+    reaches the substrate boundary on both blobs, paired with the X2 host
+    projector [Sc_fixture.project_output_lovelaces_from_ctx] agreeing with the
+    fixture lovelace on accept (have=10) / reject (have=3) blobs. *)
+val residual_project_output_lovelace_cps :
+  ?name:string -> ?need:int -> unit -> Cabol_cps.Cps_ast.program
+
+val compile_residual_project_output_lovelace :
+  ?config:Cabol_backend.Backend_config.t ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+val eval_residual_project_output_lovelace :
+  Cabol_kernel.Sc_fixture.t ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
 (** W9 / NR-SC-DATA-CEK: combined residual that projects **all three** axes —
     redeemer, vesting deadline, and lovelace_have (TxInfo fee field) — and
     accepts iff [redeemer == 0] **and** [deadline_lower_bound < deadline]
