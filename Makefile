@@ -30,7 +30,7 @@ test: ## Run all tests (dune + compile-examples)
 	@dune test
 	@$(MAKE) --no-print-directory compile-examples
 
-.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-backend test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic test-karda test-cardalog test-frontends
+.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-backend test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic examples-adabasic test-adabasic-examples test-karda test-cardalog test-frontends
 
 PROPERTY_SEED ?= 0xCAB0
 PROPERTY_FAST_COUNT ?= 24
@@ -143,9 +143,21 @@ check-pascard: pascard ## pascard check all test/pascard/fixtures/*.pascard
 
 test-pascard-examples: examples-pascard ## Gate: examples/pascard compile (depends on examples-pascard)
 
-test-adabasic: ## Run cabol.adabasic prototype smoke (Gate 4)
+examples-adabasic: ## Compile every examples/adabasic/*.abas via adabasic CLI
+	@echo "Compiling examples/adabasic/..."
+	@for f in examples/adabasic/*.abas; do \
+		base=$$(basename "$$f"); \
+		echo "  $$f → /tmp/adabasic_ex_$${base}.uplc"; \
+		dune exec -- adabasic compile "$$f" -o "/tmp/adabasic_ex_$${base}.uplc" || exit 1; \
+	done
+	@echo OK
+
+test-adabasic-examples: examples-adabasic ## Gate: examples/adabasic compile (depends on examples-adabasic)
+
+test-adabasic: ## Run cabol.adabasic prototype smoke + examples (Gate 4)
 	@echo "Running AdaBasic smoke tests (test/adabasic)..."
 	@dune build @test/adabasic/runtest --force
+	@$(MAKE) --no-print-directory examples-adabasic
 
 test-karda: ## Run cabol.karda prototype smoke (Gate 4)
 	@echo "Running Karda smoke tests (test/karda)..."

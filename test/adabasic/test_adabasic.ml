@@ -4385,6 +4385,87 @@ let test_def006_for_each_sc_outputs_eval _ =
             (Eval_reference.is_failure ev_bad))
 
 
+(* ========================================================================== *)
+(* NB-W1 / DEF-021 — examples/adabasic/ samples compile via shipped APIs        *)
+(* ========================================================================== *)
+
+(** Directory of AdaBasic examples, located relative to the project root
+    (same [w8_project_root] walk used by the CLI tests). *)
+let nb_w1_examples_dir =
+  Filename.concat w8_project_root "examples/adabasic"
+
+(** The minimum set of samples a complete DEF-021 examples/ must ship. Each
+    must exist on disk and round-trip through [Surface.parse_program] +
+    [Basic_ir.compile_program]. Sorted for stable test output. *)
+let nb_w1_required_samples = [ "hello_gate"; "map_sum"; "sc_outputs_sum" ]
+
+let nb_w1_sample_path name = Filename.concat nb_w1_examples_dir (name ^ ".abas")
+
+(** Enumerate the actual [.abas] files shipped under examples/adabasic/. *)
+let nb_w1_list_abas () =
+  Sys.readdir nb_w1_examples_dir
+  |> Array.to_list
+  |> List.filter (fun f -> Filename.check_suffix f ".abas")
+  |> List.sort compare
+
+(** Parse + compile one example via the shipped surface/IR APIs (the same path
+    the CLI takes), returning [Ok uplc_text] on success or [Error msg] on a
+    parse failure / compile failure (no artifacts). *)
+let nb_w1_compile name =
+  let path = nb_w1_sample_path name in
+  let src = In_channel.with_open_text path In_channel.input_all in
+  match Surface.parse_program src with
+  | Error e -> Error (Printf.sprintf "line %d: %s" e.Surface.line e.message)
+  | Ok p -> (
+      let out = Basic_ir.compile_program p in
+      match out.artifacts with
+      | None ->
+          let diags =
+            String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+          in
+          Error (Printf.sprintf "no artifacts; diags=[%s]" diags)
+      | Some arts -> Ok arts.uplc_text)
+
+(** DEF-021: examples/adabasic/ ships at least the three required samples
+    (hello_gate, map_sum, sc_outputs_sum) plus a README. Guards against an
+    accidental deletion or rename of a fixture. *)
+let test_nb_w1_examples_present _ =
+  assert_bool "examples/adabasic/ directory exists"
+    (Sys.is_directory nb_w1_examples_dir);
+  assert_bool "examples/adabasic/README.md exists"
+    (Sys.file_exists (Filename.concat nb_w1_examples_dir "README.md"));
+  List.iter
+    (fun name ->
+      assert_bool
+        (Printf.sprintf "examples/adabasic/%s.abas exists" name)
+        (Sys.file_exists (nb_w1_sample_path name)))
+    nb_w1_required_samples;
+  let n = List.length (nb_w1_list_abas ()) in
+  assert_bool
+    (Printf.sprintf "examples/adabasic/ ships >=3 .abas samples (got %d)" n)
+    (n >= 3)
+
+(** DEF-021: every shipped [.abas] under examples/adabasic/ parses and
+    compiles to non-empty UPLC via the shipped APIs ([Surface.parse_program]
+    + [Basic_ir.compile_program]). A deleted, renamed, or uncompilable sample
+    fails the test with the sample name. *)
+let test_nb_w1_examples_compile _ =
+  let abas = nb_w1_list_abas () in
+  assert_bool "examples/adabasic/ has at least one .abas" (abas <> []);
+  List.iter
+    (fun f ->
+      let name = Filename.chop_suffix f ".abas" in
+      match nb_w1_compile name with
+      | Error msg ->
+          assert_failure
+            (Printf.sprintf "examples/adabasic/%s.abas: %s" name msg)
+      | Ok uplc ->
+          assert_bool
+            (Printf.sprintf "examples/adabasic/%s.abas: non-empty uplc" name)
+            (String.length uplc > 0))
+    abas
+
+
 let suite =
   "adabasic"
   >::: [
@@ -4695,6 +4776,11 @@ let suite =
          >:: test_a5_blueprint_none_on_failure;
          "A5: CLI compile --blueprint emits CIP-57 JSON"
          >:: test_a5_cli_compile_blueprint;
+         (* NB-W1 / DEF-021: examples/adabasic/ samples compile via shipped APIs *)
+         "NB-W1: examples/adabasic/ exists with >=3 .abas samples"
+         >:: test_nb_w1_examples_present;
+         "NB-W1: every examples/adabasic/*.abas parses+compiles"
+         >:: test_nb_w1_examples_compile;
        ]
 
 let () = run_test_tt_main suite
