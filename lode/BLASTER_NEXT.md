@@ -25,6 +25,22 @@ raw evidence: `lode/critical-review/bank09-prep-diagnostics-2026-08-07/`.
 
 ---
 
+
+## 2026-08-07 residual-pilot + bank-10 second-output (wave-4 pilots)
+
+- **C1 residual-pilot (bank-05):** attempted account **input-datum** CEK-walk
+  (read-input-datum-field-int on FAKE-ACCOUNT-SCRIPT field 0 vs redeemer balance).
+  Theorems timed out at 600s and 1200s; baseline without residual Valid
+  (Prepared 273s, Theorems 412s). **No-go — residual not landed.** See GAPS +
+  writeup bank-05. Other hybrids untouched; bugInResidual remains partial.
+- **C2 bank-10 second-output:** true second account-output datum residual is
+  **substrate-impossible** at HEAD (first-match-only datum reads). Evidence
+  test/blaster_evidence/bank-10-transfer-second-output-feasibility.json.
+  pinSpecDirection reverse-only-by-proof not re-opened.
+
+Wave-4 coordinator merges: Lane A 5448d91d, Lane C 72dc5374, Lane B b8f00c4a.
+make test-blaster-status 24/24.
+
 ## P0 — Docs / status honesty (low risk, high clarity)
 
 | ID | Item | Done when | Status |
