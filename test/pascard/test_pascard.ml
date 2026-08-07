@@ -3861,6 +3861,62 @@ let test_slash_slash_line_comments _ =
       assert_artifacts_ok ~label:"// menhir compile"
         (Pascard.compile_program p)
 
+(** W6-013: brace/paren block comments (Menhir + RD) ignored like [#]/[//];
+    multi-line block comment + unterminated → located error. *)
+let test_block_comments_w6_013 _ =
+  let src =
+    "program BlockComment (* paren comment, single-line *)\n\
+     params ctx  // line comment still works\n\
+     # hash still works\n\
+     {\n\
+       brace block comment —\n\
+       may span multiple lines\n\
+     }\n\
+     require-eq 1 1  { inline brace note }\n\
+     accept  (* trailing paren note *)\n"
+  in
+  (match Pascard.Parse.of_string src with
+  | Error m -> assert_failure ("block comment parse: " ^ m)
+  | Ok p ->
+      assert_equal ~printer:(fun s -> s) "BlockComment" p.name;
+      assert_equal [ "ctx" ] p.params;
+      assert_bool "ends accept" (stmt_ends_accept p.body);
+      assert_artifacts_ok ~label:"block comment compile"
+        (Pascard.compile_program p));
+  (* Menhir-only path must also accept the block comments. *)
+  match Pascard.Parse.menhir_of_string src with
+  | Error m -> assert_failure ("block comment menhir: " ^ m)
+  | Ok p ->
+      assert_equal "BlockComment" p.name;
+      assert_bool "menhir ends accept" (stmt_ends_accept p.body);
+      assert_artifacts_ok ~label:"block comment menhir compile"
+        (Pascard.compile_program p);
+  (* Unterminated block comment → located error mentioning a line. *)
+  (match Pascard.Parse.menhir_of_string "program U\nparams ctx\naccept { never closed\n"
+   with
+  | Error m -> assert_bool "unterminated mentions a line" (contains_substr m "line ")
+  | Ok _ -> assert_failure "unterminated { comment should not parse");
+  (match Pascard.Parse.menhir_of_string
+         "program U2\nparams ctx\naccept (* never closed\n"
+   with
+  | Error m -> assert_bool "unterminated (* mentions a line"
+              (contains_substr m "line ")
+  | Ok _ -> assert_failure "unterminated (* comment should not parse")
+
+(** W6-013: wirth_accept.pascard (all four comment forms) compiles green via
+    current Menhir+RD parser; same accept AST as always_accept. Real Wirth
+    [begin…end.] dual-parse is W6-010 (deferred). *)
+let test_wirth_accept_example_file _ =
+  let path = Filename.concat examples_dir "wirth_accept.pascard" in
+  match Pascard.Parse.of_file path with
+  | Error m -> assert_failure ("wirth_accept parse: " ^ m)
+  | Ok p ->
+      assert_equal ~printer:(fun s -> s) "WirthAccept" p.name;
+      assert_equal [ "ctx" ] p.params;
+      assert_bool "wirth_accept ends accept" (stmt_ends_accept p.body);
+      assert_artifacts_ok ~label:"wirth_accept compile"
+        (compile_example_program path p)
+
 (** PASC-5: CLI [compile --cost-report] prints cost_report_json on stdout. *)
 let test_cli_compile_cost_report _ =
   skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
@@ -5616,6 +5672,10 @@ let suite =
          >:: test_pretty_roundtrip_multi_stmt;
          "PASC-0: // line comments Menhir+RD"
          >:: test_slash_slash_line_comments;
+         "W6-013: brace/paren block comments Menhir+RD + unterminated error"
+         >:: test_block_comments_w6_013;
+         "W6-013: wirth_accept.pascard (4 comment forms) compiles green"
+         >:: test_wirth_accept_example_file;
          "PASC-5: cost_report_json + blueprint_stub_json"
          >:: test_cost_report_and_blueprint_stub;
          "PASC-5 W10: cost report non-ledger honesty"

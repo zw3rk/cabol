@@ -98,6 +98,12 @@ rule token = parse
   | '#' [^ '\n']* { token lexbuf }
   (* PASC-0: C++/JS-style line comments (alongside [#]). *)
   | "//" [^ '\n']* { token lexbuf }
+  (* W6-013: Pascal/COBOL-style block comments (single-level, no nesting).
+     May span multiple lines. Longest-match places the two-char paren
+     opener ahead of the single-char [(] (LPAREN) rule, so the paren
+     token is not shadowed. *)
+  | "(*" { block_paren lexbuf }
+  | '{'  { block_brace lexbuf }
   (* Longest match: hex-looking runs (incl. pure digits with a-f later)
      vs pure integers. Pure digits → INT; anything with a-f → IDENT
      (schema lock fingerprints). *)
@@ -127,3 +133,19 @@ rule token = parse
            ( Printf.sprintf "unexpected character %C" c,
              lexbuf.lex_curr_p ))
     }
+
+(* W6-013: consume a paren-delimited block comment, tracking line numbers,
+   then resume. Unterminated comment → located [Error] at the opener. *)
+and block_paren = parse
+  | "*)"   { token lexbuf }
+  | '\n'   { update_loc lexbuf; block_paren lexbuf }
+  | eof    { raise (Error ("unterminated (* comment (expected *)", lexbuf.lex_curr_p)) }
+  | _      { block_paren lexbuf }
+
+(* W6-013: consume a brace-delimited block comment, tracking line numbers,
+   then resume. Unterminated comment → located [Error] at the opener. *)
+and block_brace = parse
+  | '}'    { token lexbuf }
+  | '\n'   { update_loc lexbuf; block_brace lexbuf }
+  | eof    { raise (Error ("unterminated { comment (expected })", lexbuf.lex_curr_p)) }
+  | _      { block_brace lexbuf }

@@ -2,8 +2,58 @@
 
     See [parse.mli]. Errors include [line N:] when a physical line is known. *)
 
-(** Strip trailing line comments: [# …] or [// …] (earliest wins). *)
+(** Remove the first single-line block comment found on [line] (a [{…}] or
+    paren-delimited span that opens and closes on the same line) and return
+    the rejoined remainder. Returns [None] when there is nothing to strip.
+    Multi-line block comments are handled by the Menhir lexer (primary path);
+    this RD fallback only needs the single-line inline case. *)
+let strip_one_block_comment (line : string) : string option =
+  let len = String.length line in
+  let find_opener () =
+    (* Returns [Some (open_i, body_i, closer)] where [closer] is either
+       [Brace] (single-char ['}']) or [Paren] (two-char ['*'])'). *)
+    let rec scan i =
+      if i >= len then None
+      else if i + 1 < len && line.[i] = '(' && line.[i + 1] = '*' then
+        Some (i, i + 2, `Paren)
+      else if line.[i] = '{' then Some (i, i + 1, `Brace)
+      else scan (i + 1)
+    in
+    scan 0
+  in
+  match find_opener () with
+  | None -> None
+  | Some (open_i, body_i, closer) ->
+      let splice from_i =
+        Some
+          (String.concat ""
+             [ String.sub line 0 open_i;
+               String.sub line from_i (len - from_i) ])
+      in
+      let rec scan_body i =
+        if i >= len then None (* unterminated on this line — leave as-is *)
+        else match closer with
+          | `Brace ->
+              if line.[i] = '}' then splice (i + 1) else scan_body (i + 1)
+          | `Paren ->
+              if i + 1 < len && line.[i] = '*' && line.[i + 1] = ')' then
+                splice (i + 2)
+              else scan_body (i + 1)
+      in
+      scan_body body_i
+
+(** Strip a single-line block comment (W6-013) first, then cut any trailing
+    line comment ([# …] or [// …], earliest wins) on what remains. Block
+    comments are removed repeatedly so multiple inline spans on one line all
+    drop; unterminated/multi-line spans are left untouched for the Menhir
+    primary path. *)
 let strip_comment (line : string) : string =
+  let rec drop_blocks acc =
+    match strip_one_block_comment acc with
+    | Some s -> drop_blocks s
+    | None -> acc
+  in
+  let line = drop_blocks line in
   let cut_at i = String.sub line 0 i in
   let hash = String.index_opt line '#' in
   let slash =
