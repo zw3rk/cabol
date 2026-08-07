@@ -17,6 +17,8 @@ verdict.
 | `FACT` / `THRESHOLD` / `PREDICATE` / `COLUMN` | **Live** — W8 plain sum-threshold residual |
 | `RULE head(V) :- body(V).` | **Live** — W10 finite host-resolve → residual fold |
 | `FORBID <pred>` | **Live** — W9 residual NAF stand-in (allow-sum ∧ null forbid bag) |
+| Bare Horn dual-parse (`payment(5).`, `h(X) :- b(X).`) | **Live** — W6-030; same statements as `FACT`/`RULE` |
+| `:- pred(args).` goal directive | **Partial** — parsed; does not drive a residual path yet |
 | `EXPLAIN <pred>` | **Planner/host only** — `cardalog explain`; does NOT compile |
 | Dedicated `cardalog` CLI | **Live** — `make cardalog` / `dune exec -- cardalog …` |
 
@@ -42,6 +44,20 @@ RULE ok(X) :- payment(X).   % optional: finite rule -> residual
 EXPLAIN ok.                 % optional: host planner tree (no UPLC)
 ```
 
+### Bare Horn dual-parse (W6-030)
+
+CardaLog also accepts the bare Prolog/Datalog surface forms — pure
+syntactic sugar that lowers to the **same** statements as the keyword forms:
+
+```clog
+payment(10).              % same as  FACT payment(10).
+ok(X) :- payment(X).      % same as  RULE ok(X) :- payment(X).
+:- payment(10).           % goal directive (partial — parsed, not yet a residual path)
+```
+
+Bare facts, bare rules, and the keyword directives may be freely mixed in
+one program. See `payment_bare.clog`.
+
 ### Three residual paths (`cardalog compile` auto-routes)
 
 Precedence (a program carries at most one of these in practice; if both
@@ -63,6 +79,7 @@ Longer amount lists (N > `Relcore.max_residual_sum_n`, 8) raise
 | `payment_threshold.clog` | W8 sum-threshold | `10 + 20 = 30 ≥ 25` → **accept** |
 | `payment_rule.clog`      | W10 finite host-resolve → residual | derived `ok` sums `5 + 15 = 20 ≥ 10` → **accept** |
 | `payment_forbid.clog`    | W9 residual NAF stand-in | allow sum `30 ≥ 25` ∧ forbid bag **empty** → **accept** |
+| `payment_bare.clog`      | W6-030 bare Horn → W10 rule-head | bare facts + bare rule; derived `ok` sums `5 + 15 = 20 ≥ 10` → **accept** |
 
 ## CLI
 
