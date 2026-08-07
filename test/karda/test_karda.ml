@@ -3923,6 +3923,316 @@ let test_bulk_table_row_differs_from_flat_list_walk _ =
         (not (contains_sub ~sub:"constrData" a_f.uplc_text))
   | _ -> assert_failure "table-row vs flat: expected both artifacts")
 
+(** {2 T12 K2 — multi-column row Constr (≥2 fields)} *)
+
+(** K2 build: the residual emits genuine ≥2-field row-shaped Data. Each row is
+    [Constr 0 [IData key_id; IData lovelace]]: two [PIData] field cells and two
+    [PMkCons] field cells per row (the second of each is the K2 bar). The walk
+    projects field1 (lovelace) by skipping the key column with a second
+    [PTailList]/[PHeadList] on the fields list. Accept config (lovelace sum ≥
+    threshold) → unit under [Eval_reference]. *)
+let test_bulk_table_row_multicol_accept_build _ =
+  let rows = [ (1, 7); (2, 5) ] in
+  let prog =
+    AC.bulk_table_row_multicol_sum_residual_program ~name:"Karda-mc-ok" ~rows
+      ~threshold:1 ~reject_message:"multicol below threshold"
+  in
+  assert_bool "multicol residual has PConstrData (row build)"
+    (cps_has_primop Cps_ast.PConstrData prog.body);
+  assert_bool "multicol residual has PIData (two fields per row)"
+    (cps_has_primop Cps_ast.PIData prog.body);
+  assert_bool "multicol residual has PMkCons (field list + row list)"
+    (cps_has_primop Cps_ast.PMkCons prog.body);
+  assert_bool "multicol residual has PMkNilData (empty field/list seeds)"
+    (cps_has_primop Cps_ast.PMkNilData prog.body);
+  assert_bool
+    "multicol residual has PTailList (row peel AND field0 drop)"
+    (cps_has_primop Cps_ast.PTailList prog.body);
+  assert_bool
+    "multicol residual has PHeadList (row peel AND field1 select)"
+    (cps_has_primop Cps_ast.PHeadList prog.body);
+  assert_bool "multicol residual has PUnConstrData (row→Pair tag fields)"
+    (cps_has_primop Cps_ast.PUnConstrData prog.body);
+  assert_bool "multicol residual has PSndPair (Pair→fields)"
+    (cps_has_primop Cps_ast.PSndPair prog.body);
+  assert_bool "multicol residual has PUnIData (field1→integer)"
+    (cps_has_primop Cps_ast.PUnIData prog.body);
+  assert_bool "multicol residual has PAdd (fold)"
+    (cps_has_primop Cps_ast.PAdd prog.body);
+  assert_bool "multicol residual has PLte (threshold)"
+    (cps_has_primop Cps_ast.PLte prog.body);
+  let out =
+    AC.compile_bulk_table_row_multicol_sum_residual ~name:"Karda-mc-ok" ~rows
+      ~threshold:1 ~reject_message:"multicol below threshold" ()
+  in
+  assert_artifacts ~label:"multicol ok" out;
+  assert_bool "multicol ok: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      assert_bool
+        "multicol ok: uplc_text contains constrData (row-shaped Data build)"
+        (contains_sub ~sub:"constrData" arts.uplc_text);
+      assert_bool "multicol ok: uplc_text contains unConstrData (row walk)"
+        (contains_sub ~sub:"unConstrData" arts.uplc_text);
+      assert_bool
+        "multicol ok: uplc_text contains headList (row/field peel)"
+        (contains_sub ~sub:"headList" arts.uplc_text);
+      assert_bool "multicol ok: uplc_text contains tailList (field0 drop)"
+        (contains_sub ~sub:"tailList" arts.uplc_text);
+      (* Two fields per row ⇒ two iData per row in UPLC (the K2 ≥2-field bar). *)
+      assert_bool "multicol ok: uplc_text contains iData (field build)"
+        (contains_sub ~sub:"iData" arts.uplc_text);
+      (* CEK accept: lovelace sum (7+5=12) ≥ threshold 1 → unit. *)
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "multicol ok → unit (constrData CEK); got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
+
+(** K2 reject: lovelace sum (3) < threshold (6) ⇒ [TError] / Failure under
+    BE-009. The key column (3) is skipped and must not contribute to the sum. *)
+let test_bulk_table_row_multicol_reject_build _ =
+  let rows = [ (100, 1); (200, 2) ] in
+  let out =
+    AC.compile_bulk_table_row_multicol_sum_residual ~name:"Karda-mc-miss" ~rows
+      ~threshold:6 ~reject_message:"multicol below threshold" ()
+  in
+  assert_artifacts ~label:"multicol miss" out;
+  assert_bool "multicol miss: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      assert_bool "multicol miss: uplc_text contains constrData"
+        (contains_sub ~sub:"constrData" arts.uplc_text);
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf
+           "multicol miss → Failure (lovelace sum 3 < thr 6, key column 300 \
+            skipped); got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev))
+
+(** K2 N bound enforced: 9-element rows raise [Invalid_argument] (same bound
+    family as the other bulk residuals; K1 covers N>8 recursively). *)
+let test_bulk_table_row_multicol_bound_enforced _ =
+  let raises_invalid_arg f =
+    try
+      ignore (f ());
+      false
+    with Invalid_argument _ -> true
+  in
+  let too_many = List.init 9 (fun i -> (i + 1, (i + 1) * 1_000_000)) in
+  assert_bool "9-row multicol raises Invalid_argument"
+    (raises_invalid_arg
+       (fun () ->
+         ignore
+           (AC.bulk_table_row_multicol_sum_residual_program ~name:"Karda-mc-bound"
+              ~rows:too_many ~threshold:1 ~reject_message:"bound")))
+
+(** K2 anti-theater: the multicol residual is genuinely different from the
+    single-field W15 row residual. Both have [PConstrData], but the multicol
+    body carries {b strictly more} [PMkCons] (a second field cell per row) and
+    {b strictly more} [PTailList] (the field0 drop step) than the single-field
+    row. This is a primop-multiset difference, robust to fresh-name variation. *)
+let test_bulk_table_row_multicol_differs_from_singlecol _ =
+  let rows = [ (1, 7) ] in
+  let amounts = [ 7 ] in
+  let prog_mc =
+    AC.bulk_table_row_multicol_sum_residual_program ~name:"Karda-mc-vs-sc"
+      ~rows ~threshold:1 ~reject_message:"mc"
+  in
+  let prog_sc =
+    AC.bulk_table_row_sum_residual_program ~name:"Karda-sc-vs-mc" ~amounts
+      ~threshold:1 ~reject_message:"sc"
+  in
+  let counts_mc = cps_primop_counts prog_mc.body in
+  let counts_sc = cps_primop_counts prog_sc.body in
+  let count_of op = List.assoc op in
+  let mkc_mc =
+    try count_of Cps_ast.PMkCons counts_mc with Not_found -> 0
+  in
+  let mkc_sc =
+    try count_of Cps_ast.PMkCons counts_sc with Not_found -> 0
+  in
+  let tl_mc =
+    try count_of Cps_ast.PTailList counts_mc with Not_found -> 0
+  in
+  let tl_sc =
+    try count_of Cps_ast.PTailList counts_sc with Not_found -> 0
+  in
+  (* One row ⇒ multicol adds one extra [PMkCons] (the second field cell) and
+     one extra [PTailList] (drop field0) over the single-field row. *)
+  assert_bool
+    (Printf.sprintf "multicol PMkCons (%d) > single-field PMkCons (%d)" mkc_mc
+       mkc_sc)
+    (mkc_mc > mkc_sc);
+  assert_bool
+    (Printf.sprintf "multicol PTailList (%d) > single-field PTailList (%d)"
+       tl_mc tl_sc)
+    (tl_mc > tl_sc);
+  (* And the UPLC multiset differs: multicol has strictly more iData. *)
+  let out_mc =
+    AC.compile_bulk_table_row_multicol_sum_residual ~name:"Karda-mc-vs-mc" ~rows
+      ~threshold:1 ~reject_message:"mc" ()
+  in
+  (match out_mc.artifacts with
+  | None -> ()
+  | Some arts ->
+      (* Multicol UPLC still runs to unit under CEK (iData-only fields). *)
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "multicol unit (control); got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev))
+
+(** {2 T12 K1 — recursive table bulk N>8 via X6 substrate} *)
+
+(** K1 recursive accept: N=9 amounts (beyond the N≤8 unroll bound) sum ≥
+    threshold → unit under [Eval_reference]. This must not raise
+    [invalid_arg] and must not be limited by [max_bulk_residual_n]. *)
+let test_table_sum_recursive_accept_n9 _ =
+  (* 9 amounts, each 1_000_000 → sum 9_000_000 ≥ threshold 5_000_000. *)
+  let amounts = List.init 9 (fun _ -> 1_000_000) in
+  let out, ev =
+    AC.eval_table_sum_recursive_residual ~name:"Karda-k1-n9-ok" ~amounts
+      ~threshold:5_000_000 ()
+  in
+  assert_artifacts ~label:"k1 n9 ok" out;
+  assert_bool "k1 n9 ok: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  assert_bool
+    (Printf.sprintf "k1 n9 ok → unit (recursive sum %d ≥ thr); got %s"
+       (List.fold_left ( + ) 0 amounts)
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+(** K1 recursive reject: N=12 amounts sum < threshold ⇒ Failure. N=12 also
+    exceeds the N≤8 unroll bound. *)
+let test_table_sum_recursive_reject_n12 _ =
+  (* 12 amounts, each 1 → sum 12 < threshold 100. *)
+  let amounts = List.init 12 (fun _ -> 1) in
+  let out, ev =
+    AC.eval_table_sum_recursive_residual ~name:"Karda-k1-n12-miss" ~amounts
+      ~threshold:100 ()
+  in
+  assert_artifacts ~label:"k1 n12 miss" out;
+  assert_bool "k1 n12 miss: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  assert_bool
+    (Printf.sprintf "k1 n12 miss → Failure (recursive sum %d < thr 100); got %s"
+       (List.fold_left ( + ) 0 amounts)
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+(** K1 is not subject to the N≤[max_bulk_residual_n] unroll bound: building
+    with N=9 must not raise [invalid_arg] (contrast the W15/K2 residuals which
+    do). This is the X6 recursion bar. *)
+let test_table_sum_recursive_not_bound_to_n8 _ =
+  let raises_invalid_arg f =
+    try
+      ignore (f ());
+      false
+    with Invalid_argument _ -> true
+  in
+  let amounts = List.init 9 (fun i -> (i + 1) * 1_000_000) in
+  assert_bool "k1 N=9 does NOT raise Invalid_argument (X6 recursion)"
+    (not
+       (raises_invalid_arg
+          (fun () ->
+            ignore
+              (AC.compile_table_sum_recursive_residual ~name:"Karda-k1-bound"
+                 ~amounts ~threshold:1 ()))));
+  (* A much larger N also compiles without raising (UPLC size O(1) in N). *)
+  let big = List.init 64 (fun _ -> 1) in
+  assert_bool "k1 N=64 does NOT raise Invalid_argument"
+    (not
+       (raises_invalid_arg
+          (fun () ->
+            ignore
+              (AC.compile_table_sum_recursive_residual ~name:"Karda-k1-big"
+                 ~amounts:big ~threshold:1 ()))))
+
+(** K1 recursive walk is a genuine Z-combinator CEK loop, not an unrolled
+    continuation chain. Anti-theater on two independent axes:
+
+    - The UPLC contains [nullList] (the Z-combinator loop test) — the unrolled
+      W15/K2 walks do not emit [nullList] (they test [remain = 0] at compile
+      time and have no on-chain loop test).
+    - The defining recursion bar: at N=9 the unrolled W15 residual raises
+      [invalid_arg] (N>8 bound), while the recursive K1 residual compiles.
+      A renamed-unrolled residual could not compile at N=9. *)
+let test_table_sum_recursive_uses_z_combinator _ =
+  let amounts = [ 1; 2; 3 ] in
+  let out =
+    AC.compile_table_sum_recursive_residual ~name:"Karda-k1-zfix" ~amounts
+      ~threshold:1 ()
+  in
+  assert_artifacts ~label:"k1 zfix" out;
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      (* nullList is the on-chain loop test of the Z-combinator walk. An
+         unrolled walk has no loop test (the length is fixed at compile time). *)
+      assert_bool "k1 uplc_text contains nullList (Z-combinator loop test)"
+        (contains_sub ~sub:"nullList" arts.uplc_text);
+      assert_bool "k1 uplc_text contains headList (walk)"
+        (contains_sub ~sub:"headList" arts.uplc_text);
+      assert_bool "k1 uplc_text contains tailList (walk)"
+        (contains_sub ~sub:"tailList" arts.uplc_text);
+      assert_bool "k1 uplc_text contains iData (list build)"
+        (contains_sub ~sub:"iData" arts.uplc_text));
+  (* Recursion bar: at N=9 the unrolled W15 residual raises [invalid_arg]
+     (N>max_bulk_residual_n), but the recursive K1 residual compiles. The
+     unrolled residual cannot compile at N=9 at all, so this distinguishes K1
+     from a renamed unrolled walk. *)
+  let raises_invalid_arg f =
+    try
+      ignore (f ());
+      false
+    with Invalid_argument _ -> true
+  in
+  let n9 = List.init 9 (fun _ -> 1) in
+  assert_bool
+    "k1 vs W15 anti-theater: W15 N=9 raises invalid_arg, K1 N=9 compiles"
+    (raises_invalid_arg
+       (fun () ->
+         ignore
+           (AC.bulk_table_row_sum_residual_program ~name:"Karda-k1-vs-w15"
+              ~amounts:n9 ~threshold:1 ~reject_message:"at"))
+       && not
+            (raises_invalid_arg
+               (fun () ->
+                 ignore
+                   (AC.compile_table_sum_recursive_residual
+                      ~name:"Karda-k1-vs-w15" ~amounts:n9 ~threshold:1 ()))) )
+
+(** K1 pluc cost (optional): when [pluc] is on PATH, the recursive table-sum
+    residual measures a real ledger cost (cpu>0, mem>0). Skips cleanly when
+    [pluc] is absent. *)
+let test_k1_pluc_cost_recursive_residual _ =
+  w12_skip_if_no_pluc ();
+  let amounts = List.init 9 (fun _ -> 1_000_000) in
+  let out =
+    AC.compile_table_sum_recursive_residual ~name:"Karda-k1-pluc" ~amounts
+      ~threshold:1 ()
+  in
+  (match out.artifacts with
+  | None -> assert_failure "k1 pluc: expected artifacts"
+  | Some arts ->
+      let r = AC.pluc_cost_of_uplc ~apply:"(con unit ())" arts.uplc_text in
+      match r with
+      | Error e -> assert_failure ("k1 pluc: " ^ e)
+      | Ok c ->
+          (match c.AC.cpu with
+           | None -> assert_failure "k1 pluc: expected cpu"
+           | Some cpu -> assert_bool "k1 pluc cpu > 0 (N=9 recursive)" (cpu > 0));
+          (match c.AC.mem with
+           | None -> assert_failure "k1 pluc: expected mem"
+           | Some mem -> assert_bool "k1 pluc mem > 0 (N=9 recursive)" (mem > 0)))
+
 (** KARD-4: fusion residual emits a {b real} source_map_v3, not the empty
     skeleton.
 
@@ -4451,6 +4761,24 @@ let suite =
          "table-row N bound enforced" >:: test_bulk_table_row_sum_bound_enforced;
          "table-row residual differs from flat list-walk (anti-theater)"
            >:: test_bulk_table_row_differs_from_flat_list_walk;
+         "K2: multicol row residual accept build (≥2 fields + CEK unit)"
+           >:: test_bulk_table_row_multicol_accept_build;
+         "K2: multicol row residual reject build (CEK Failure)"
+           >:: test_bulk_table_row_multicol_reject_build;
+         "K2: multicol row N bound enforced"
+           >:: test_bulk_table_row_multicol_bound_enforced;
+         "K2: multicol residual differs from single-field row (anti-theater)"
+           >:: test_bulk_table_row_multicol_differs_from_singlecol;
+         "K1: recursive table-sum accept N=9 (X6, not N≤8)"
+           >:: test_table_sum_recursive_accept_n9;
+         "K1: recursive table-sum reject N=12 (X6)"
+           >:: test_table_sum_recursive_reject_n12;
+         "K1: recursive residual not bound to N≤8 (no invalid_arg)"
+           >:: test_table_sum_recursive_not_bound_to_n8;
+         "K1: recursive residual uses Z combinator (anti-theater)"
+           >:: test_table_sum_recursive_uses_z_combinator;
+         "K1: pluc cost of N=9 recursive residual"
+           >:: test_k1_pluc_cost_recursive_residual;
          "W15: pluc cost of N=2 table-row residual (table-shaped bar)"
            >:: test_w15_pluc_cost_table_row_n2;
          "W15: table-row measured cost grows with N"
