@@ -181,3 +181,17 @@ Dispatch helpers: `m4/scripts/dispatch-four-glm.sh`, `dispatch-four-glm-short.sh
 
 Reopen only under a dedicated tooling goal. Do not claim FE IDE parity.
 
+## W5-027 PasCard / FE LSP — explicit multi-year deferral (Wave 5)
+
+**Status (2026-08-07):** **wontfix / deferred** for product residual + spirit wave gating.
+
+| Claim | Reality |
+|-------|---------|
+| CABOL `.cabol` LSP | **shipped** (`make lsp` / `cabol-lsp`) |
+| PasCard LSP beachhead (parse + hover/completion) | **not shipped** this wave |
+| AdaBasic / Karda / CardaLog LSP | **absent** |
+
+**Forbidden claims:** FE IDE parity, “PasCard has LSP”, multi-language language servers.
+
+Reopen only under a dedicated tooling goal with W5-027 skeleton scope. Spirit/ergonomics work proceeds via CLI diagnostics + residual honesty labels.
+
