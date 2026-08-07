@@ -3857,7 +3857,8 @@ let test_w8_cli_eval_reject_stdin _ =
   assert_bool "adabasic eval reject verdict" (contains ~affix:"reject" s)
 
 (** W8: the CLI binary [compile] on a residual-sum program via stdin emits the
-    residual summary line ([residual uplc_text length: ... ok]). *)
+    stamped [mode=residual] summary line (W5-008). The honest label is read
+    from the artifact's [residual_mode], not a source-text guess. *)
 let test_w8_cli_compile_residual_summary _ =
   w8_skip_if_no_binary ();
   let status, out = w8_run_cli_stdin "compile" w7_residual_sum_accept_src in
@@ -3866,12 +3867,14 @@ let test_w8_cli_compile_residual_summary _ =
   assert_equal ~printer:string_of_int
     ~msg:"adabasic compile residual exit 0" 0 status;
   assert_bool "adabasic compile residual summary line"
-    (contains ~affix:"residual uplc_text length:" s);
+    (contains ~affix:"uplc_text length:" s);
+  assert_bool "adabasic compile residual mode=residual"
+    (contains ~affix:"mode=residual" s);
   assert_bool "adabasic compile residual ok suffix"
     (contains ~affix:" ok\n" s)
 
-(** W8: the CLI binary [compile] on a {e non-residual} program emits the plain
-    [uplc_text length: ... ok] line — never claims the residual walk. *)
+(** W8: the CLI binary [compile] on a {e non-residual} program emits the
+    [mode=host-fold] summary line — never claims the residual walk. *)
 let test_w8_cli_compile_non_residual_summary _ =
   w8_skip_if_no_binary ();
   let src =
@@ -3884,13 +3887,237 @@ let test_w8_cli_compile_non_residual_summary _ =
   assert_equal ~printer:string_of_int
     ~msg:"adabasic compile non-residual exit 0" 0 status;
   assert_bool "adabasic compile non-residual: no residual claim"
-    (not (contains ~affix:"residual" s));
+    (not (contains ~affix:"mode=residual" s));
+  assert_bool "adabasic compile non-residual mode=host-fold"
+    (contains ~affix:"mode=host-fold" s);
   assert_bool "adabasic compile non-residual plain summary"
     (contains ~affix:"uplc_text length:" s)
 
 (* ========================================================================== *)
-(* W13 / ABAS-4 — explain + format CLI subcommands (tooling bar)              *)
+(* W5-008 — residual-honesty mode labels (artifact-stamped, not text heuristic) *)
 (* ========================================================================== *)
+
+(** W5-008: a constant [REQUIRE x > 0] program host-folds and the compiled
+    artifact carries [residual_mode = Some Host_fold]. The honest label is read
+    from the artifact, not a source-text guess. *)
+let test_w5_008_host_fold_stamped _ =
+  let src =
+    String.concat "\n"
+      ["PROGRAM HelloGate"; "DIM x AS INT = 5"; "REQUIRE x > 0"; "ACCEPT"; ""]
+  in
+  let out = Surface.parse_and_compile src in
+  (match out.artifacts with
+   | None ->
+       assert_failure
+         (Printf.sprintf "W5-008 host-fold: no artifacts; diags=[%s]"
+            (String.concat "; " (List.map Diagnostic.to_string out.diagnostics)))
+   | Some arts ->
+       assert_equal
+         ~msg:"W5-008 host-fold residual_mode"
+         (Some Backend_artifacts.Host_fold) arts.residual_mode)
+
+(** W5-008: a [REQUIRE SUM [1,2,3] >= 6] program routes to the residual list
+    walk, so the compiled artifact carries [residual_mode = Some Residual]. *)
+let test_w5_008_residual_stamped _ =
+  let out = Surface.parse_and_compile w7_residual_sum_accept_src in
+  (match out.artifacts with
+   | None ->
+       assert_failure
+         (Printf.sprintf "W5-008 residual: no artifacts; diags=[%s]"
+            (String.concat "; " (List.map Diagnostic.to_string out.diagnostics)))
+   | Some arts ->
+       assert_equal
+         ~msg:"W5-008 residual residual_mode"
+         (Some Backend_artifacts.Residual) arts.residual_mode)
+
+(** W5-008: a [REQUIRE MAP_SUM m >= 6] program is a genuine residual walk even
+    though the surface line reads like a plain REQUIRE. The text heuristic in
+    the old CLI ([looks_like_residual]) missed it; the stamped artifact does
+    not — it carries [Some Residual]. This is the regression the W5-008
+    artifact-stamp fixes. *)
+let test_w5_008_map_sum_stamped _ =
+  let src =
+    String.concat "\n"
+      [
+        "PROGRAM MapSum";
+        "DIM m AS MAP OF STRING TO INT = { \"a\" = 1, \"b\" = 5 }";
+        "REQUIRE MAP_SUM m >= 6";
+        "ACCEPT";
+        "";
+      ]
+  in
+  let out = Surface.parse_and_compile src in
+  (match out.artifacts with
+   | None ->
+       assert_failure
+         (Printf.sprintf "W5-008 map-sum: no artifacts; diags=[%s]"
+            (String.concat "; " (List.map Diagnostic.to_string out.diagnostics)))
+   | Some arts ->
+       assert_equal
+         ~msg:"W5-008 map-sum residual_mode"
+         (Some Backend_artifacts.Residual) arts.residual_mode)
+
+(** W5-008: a [REQUIRE TX_OUTPUT_SUM outs >= 6] program is a genuine residual
+    walk over a host stand-in's amounts. The text heuristic missed it; the
+    stamped artifact carries [Some Residual]. *)
+let test_w5_008_tx_outputs_stamped _ =
+  let src =
+    String.concat "\n"
+      [
+        "PROGRAM TxOutputsHost";
+        "DIM outs AS TX_OUTPUTS = [ 1, 5 ]";
+        "REQUIRE TX_OUTPUT_SUM outs >= 6";
+        "ACCEPT";
+        "";
+      ]
+  in
+  let out = Surface.parse_and_compile src in
+  (match out.artifacts with
+   | None ->
+       assert_failure
+         (Printf.sprintf "W5-008 tx-outputs: no artifacts; diags=[%s]"
+            (String.concat "; " (List.map Diagnostic.to_string out.diagnostics)))
+   | Some arts ->
+       assert_equal
+         ~msg:"W5-008 tx-outputs residual_mode"
+         (Some Backend_artifacts.Residual) arts.residual_mode)
+
+(** W5-008: the CLI [compile] on a [REQUIRE MAP_SUM] program prints
+    [mode=residual] — the regression that the old [looks_like_residual] text
+    heuristic missed (a MAP_SUM line is not "REQUIRE SUM"/"FOR RESIDUAL"). *)
+let test_w5_008_cli_map_sum_mode_label _ =
+  w8_skip_if_no_binary ();
+  let src =
+    String.concat "\n"
+      [
+        "PROGRAM MapSum";
+        "DIM m AS MAP OF STRING TO INT = { \"a\" = 1, \"b\" = 5 }";
+        "REQUIRE MAP_SUM m >= 6";
+        "ACCEPT";
+        "";
+      ]
+  in
+  let status, out = w8_run_cli_stdin "compile" src in
+  let s = w8_read_file out in
+  Sys.remove out;
+  assert_equal ~printer:string_of_int
+    ~msg:"W5-008 CLI map-sum exit 0" 0 status;
+  assert_bool "W5-008 CLI map-sum mode=residual"
+    (contains ~affix:"mode=residual" s)
+
+(** W5-008: the CLI [compile] on a [REQUIRE TX_OUTPUT_SUM] program prints
+    [mode=residual] — same text-heuristic regression the stamp fixes. *)
+let test_w5_008_cli_tx_outputs_mode_label _ =
+  w8_skip_if_no_binary ();
+  let src =
+    String.concat "\n"
+      [
+        "PROGRAM TxOutputsHost";
+        "DIM outs AS TX_OUTPUTS = [ 1, 5 ]";
+        "REQUIRE TX_OUTPUT_SUM outs >= 6";
+        "ACCEPT";
+        "";
+      ]
+  in
+  let status, out = w8_run_cli_stdin "compile" src in
+  let s = w8_read_file out in
+  Sys.remove out;
+  assert_equal ~printer:string_of_int
+    ~msg:"W5-008 CLI tx-outputs exit 0" 0 status;
+  assert_bool "W5-008 CLI tx-outputs mode=residual"
+    (contains ~affix:"mode=residual" s)
+
+(** W5-008: [--mode=residual] admits a residual-sum program (exit 0). *)
+let test_w5_008_cli_mode_filter_residual_admit _ =
+  w8_skip_if_no_binary ();
+  let status, out =
+    w8_run_cli_stdin
+      "compile --mode=residual" w7_residual_sum_accept_src
+  in
+  let s = w8_read_file out in
+  Sys.remove out;
+  assert_equal ~printer:string_of_int
+    ~msg:"W5-008 --mode=residual admits residual exit 0" 0 status;
+  assert_bool "W5-008 --mode=residual admits residual mode label"
+    (contains ~affix:"mode=residual" s)
+
+(** W5-008: [--mode=host] rejects a residual-sum program (exit 1) {e before}
+    writing UPLC — the captured stdout must contain no UPLC text and no ok
+    summary line. *)
+let test_w5_008_cli_mode_filter_residual_reject _ =
+  w8_skip_if_no_binary ();
+  let status, out =
+    w8_run_cli_stdin
+      "compile --mode=host" w7_residual_sum_accept_src
+  in
+  let s = w8_read_file out in
+  Sys.remove out;
+  assert_equal ~printer:string_of_int
+    ~msg:"W5-008 --mode=host rejects residual exit 1" 1 status;
+  assert_bool "W5-008 --mode=host rejects residual: no ok summary"
+    (not (contains ~affix:" ok\n" s));
+  assert_bool "W5-008 --mode=host rejects residual: no uplc"
+    (not (contains ~affix:"(program" s))
+
+(** W5-008: [--mode=residual] rejects a host-fold program (exit 1) before
+    writing UPLC. *)
+let test_w5_008_cli_mode_filter_host_reject _ =
+  w8_skip_if_no_binary ();
+  let src =
+    String.concat "\n"
+      ["PROGRAM Hello"; "DIM x AS INT = 5"; "REQUIRE x > 0"; "ACCEPT"; ""]
+  in
+  let status, out = w8_run_cli_stdin "compile --mode=residual" src in
+  let s = w8_read_file out in
+  Sys.remove out;
+  assert_equal ~printer:string_of_int
+    ~msg:"W5-008 --mode=residual rejects host exit 1" 1 status;
+  assert_bool "W5-008 --mode=residual rejects host: no ok summary"
+    (not (contains ~affix:" ok\n" s));
+  assert_bool "W5-008 --mode=residual rejects host: no uplc"
+    (not (contains ~affix:"(program" s))
+
+(** W5-008: [--mode=host] admits a host-fold program (exit 0). *)
+let test_w5_008_cli_mode_filter_host_admit _ =
+  w8_skip_if_no_binary ();
+  let src =
+    String.concat "\n"
+      ["PROGRAM Hello"; "DIM x AS INT = 5"; "REQUIRE x > 0"; "ACCEPT"; ""]
+  in
+  let status, out = w8_run_cli_stdin "compile --mode=host" src in
+  let s = w8_read_file out in
+  Sys.remove out;
+  assert_equal ~printer:string_of_int
+    ~msg:"W5-008 --mode=host admits host exit 0" 0 status;
+  assert_bool "W5-008 --mode=host admits host mode label"
+    (contains ~affix:"mode=host-fold" s)
+
+(** W5-008: an invalid [--mode] value is rejected with exit 1 and a clear
+    message (high-quality diagnostics — memory #5). The message is printed on
+    stderr, so merge it into the capture. *)
+let test_w5_008_cli_mode_filter_invalid _ =
+  w8_skip_if_no_binary ();
+  let status, out =
+    w8_run_cli_merge
+      ["compile"; "examples/adabasic/hello_gate.abas"; "--mode=bogus"]
+  in
+  let s = w8_read_file out in
+  Sys.remove out;
+  assert_equal ~printer:string_of_int
+    ~msg:"W5-008 --mode=bogus exit 1" 1 status;
+  assert_bool "W5-008 --mode=bogus message"
+    (contains ~affix:"--mode" s)
+
+(** W5-008: the [--help] usage banner documents [--mode]. *)
+let test_w5_008_cli_help_documents_mode _ =
+  w8_skip_if_no_binary ();
+  let status, out = w8_run_cli_merge ["--help"] in
+  let s = w8_read_file out in
+  Sys.remove out;
+  assert_equal ~printer:string_of_int
+    ~msg:"W5-008 --help exit 0" 0 status;
+  assert_bool "W5-008 --help documents --mode"
+    (contains ~affix:"--mode" s)
 
 (** A teaching program exercising FUNCTION + TYPE/ENUM + Call Dim + REQUIRE, so
     that [explain] and [format] have non-trivial structure to render. *)
@@ -4609,6 +4836,31 @@ let suite =
          >:: test_w8_cli_compile_residual_summary;
          "W8: CLI compile non-residual plain summary"
          >:: test_w8_cli_compile_non_residual_summary;
+         (* W5-008: residual-honesty mode labels (artifact-stamped) *)
+         "W5-008: host-fold artifact stamps Host_fold"
+         >:: test_w5_008_host_fold_stamped;
+         "W5-008: residual-sum artifact stamps Residual"
+         >:: test_w5_008_residual_stamped;
+         "W5-008: MAP_SUM artifact stamps Residual (text-heuristic regression)"
+         >:: test_w5_008_map_sum_stamped;
+         "W5-008: TX_OUTPUT_SUM artifact stamps Residual"
+         >:: test_w5_008_tx_outputs_stamped;
+         "W5-008: CLI MAP_SUM prints mode=residual"
+         >:: test_w5_008_cli_map_sum_mode_label;
+         "W5-008: CLI TX_OUTPUT_SUM prints mode=residual"
+         >:: test_w5_008_cli_tx_outputs_mode_label;
+         "W5-008: CLI --mode=residual admits residual"
+         >:: test_w5_008_cli_mode_filter_residual_admit;
+         "W5-008: CLI --mode=host rejects residual (no uplc)"
+         >:: test_w5_008_cli_mode_filter_residual_reject;
+         "W5-008: CLI --mode=residual rejects host (no uplc)"
+         >:: test_w5_008_cli_mode_filter_host_reject;
+         "W5-008: CLI --mode=host admits host"
+         >:: test_w5_008_cli_mode_filter_host_admit;
+         "W5-008: CLI --mode=bogus rejected (clear message)"
+         >:: test_w5_008_cli_mode_filter_invalid;
+         "W5-008: CLI --help documents --mode"
+         >:: test_w5_008_cli_help_documents_mode;
          (* ABAS-5 (W9): residual lovelace axis from SC Data (NR-SC-DATA-CEK) *)
          "W9: residual lovelace Spending accept → Eval_reference unit"
          >:: test_w9_residual_lovelace_spending_accept;

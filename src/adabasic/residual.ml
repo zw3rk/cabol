@@ -168,6 +168,12 @@ let config_for (name : string) : Backend_config.t =
     deterministic_seed = "adabasic-residual-" ^ name;
     (* DEF-012: hand residual has no source_map_locs — do not emit empty map. *)
     emit_source_map = false;
+    (* W5-008: every residual route ([compile_outcome] / [compile_lovelace_outcome]
+       / [compile_c01_outcome] / [compile_tx_outputs_outcome] /
+       [compile_tx_outputs_foreach_outcome]) reaches [config_for], so the
+       emitted artifacts carry [Residual] — the accept/reject verdict is
+       decided at UPLC runtime by the on-chain list walk, not a host fold. *)
+    residual_mode = Some Backend_artifacts.Residual;
   }
 
 (** Build a [Backend_input.t] for a residual program (No_fields, Spending). *)
