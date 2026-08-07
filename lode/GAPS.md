@@ -1,3 +1,19 @@
+## 2026-08-07 thin-fixture hardening — bank-06 + ctf-02
+
+Direct-path residuals hardened to lift pure/thin anti-gutting without closing
+the defects (both stay `result: Valid`, defect attack path still ACCEPTs):
+
+- **bank-06-free-mint:** added `WS-MINT-QTY` + `value-of-mint-asset` positive
+  mint-qty REJECT (rejects zero/burn-only). Does NOT pin exact-one, so the
+  free-mint-extra-token theorem (qty 2) still ACCEPTs. `procedureRejectCount`
+  1 → 2.
+- **ctf-02-vesting:** added `WS-SIG-COUNT` + `LENGTH OF SCR-SIGNATORIES`
+  structural REJECT (≥1 signatory). Early-window attack still open (no
+  START-after-lock check). `procedureRejectCount` 0 → 1; the CTF
+  pure-ACCEPT grandfather is lifted for this fixture.
+
+Evidence `cabolHash` refreshed; `make test-blaster-status` stays 24/24.
+
 ## 2026-08-06 corpus product-closed — registry 24/24
 
 **All seven residual banks CLOSED** under anti-fake-close (real pin-Success
