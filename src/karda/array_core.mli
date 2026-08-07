@@ -553,6 +553,75 @@ val compile_bulk_table_row_biloc_sum_residual :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** {1 W7 SCHEMA — named-column N-field Constr row residual}
+
+    The W6-040 SCHEMA residual: rows carry {e named columns}, and the residual
+    UPLC projects a {b named amount column} on chain by skipping the leading
+    columns with [tailList], then summing the projected field with [addInteger]
+    and comparing with [lessThanEqualsInteger]. This generalises the K2
+    two-field / DEF-008 B+I residuals from a fixed two-field shape to {e N}
+    columns with a selected projection index — the on-chain sum folds the named
+    amount column, not the implicit last column.
+
+    Two-or-more integer columns keep the residual CEK-reducible, so accept
+    (sum≥thr → unit) and reject (sum<thr → Failure) are observable under
+    BE-009 — the same honesty as K2/DEF-008. N rows bounded by
+    [max_bulk_residual_n]; projection index [amount_col] ∈ [0, ncols). *)
+
+(** Build the field list [c0; …; c_{n-1}] as a right fold of [IData] cells
+    consed onto [mkNilData] (innermost-first, leaving the declared order in
+    the final list). [k_done] receives the bound variable name of the
+    fully-built field list. One [PIData] + one [PMkCons] per cell. *)
+val build_ncol_field_list :
+  Cabol_backend.Cps_builder.span ->
+  int list ->
+  (string -> Cabol_cps.Cps_ast.term) ->
+  Cabol_cps.Cps_ast.term
+
+(** Build a [List Data] of N-field row Data: each row is
+    [Constr 0 [IData c0; …; IData c_{ncols-1}]]. [k_done] receives the bound
+    variable name of the fully-built row list. [ncols] must be ≥ 1 (raises
+    [invalid_arg] otherwise). *)
+val build_constr_ncol_rows_data :
+  Cabol_backend.Cps_builder.span ->
+  ncols:int ->
+  int list list ->
+  (string -> Cabol_cps.Cps_ast.term) ->
+  Cabol_cps.Cps_ast.term
+
+(** Build residual CPS for the named-column N-field SCHEMA residual: a
+    [List Data] of N-field [Constr 0 […]] rows walked unrolled, projecting the
+    [amount_col]-th column on chain and accepting iff [threshold ≤ sum] of that
+    column. Empty [rows] sums to 0. Raises [invalid_arg] on a bad
+    [amount_col] / row arity / N > [max_bulk_residual_n]. *)
+val ncol_column_sum_residual_program :
+  name:string ->
+  ncols:int ->
+  amount_col:int ->
+  rows:int list list ->
+  threshold:int ->
+  reject_message:string ->
+  Cabol_cps.Cps_ast.program
+
+(** Compile a named-column N-field SCHEMA residual threshold proof. The emitted
+    UPLC carries real N-field row builtins ([ncols] [iData]/[mkCons] field
+    cells + [constrData] per row for the build;
+    [headList]/[tailList]/[unConstrData]/[sndPair]/[tailList]*[amount_col]/
+    [headList]/[unIData] for the amount-column projection walk) + a residual
+    [addInteger] fold + [PLte] check. Accept (sum≥thr → unit) and reject
+    (sum<thr → Failure) are observable under BE-009 (integer columns). N rows ≤
+    [max_bulk_residual_n]. *)
+val compile_ncol_column_sum_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  ncols:int ->
+  amount_col:int ->
+  rows:int list list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** {1 T12 K1 — recursive table bulk N>8 via X6 substrate}
 
     A recursive table-sum residual that is {e not} subject to the N≤

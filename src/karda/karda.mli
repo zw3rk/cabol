@@ -22,11 +22,12 @@
            selects them.}}
       {ul {- {e Anti-claim}: the surface is {e not} a SQL engine and does not
            offer a full table algebra. There is no [SELECT]/[JOIN]/[GROUP BY],
-           no arbitrary column projection, and no unbounded recursion on the
-           surface. The [TABLE]/[ROW]/[THRESHOLD] reader compiles one
-           bounded list-walk fold; the bulk algebra above is a library of
-           residuals reached only through the package API (tests), not from
-           a [.karda] file.}}
+           and no unbounded recursion on the surface. The surface offers a
+           bounded {e named-column} projection ([SCHEMA T = { … }] +
+           [SUM(col)], W6-040) on top of the [TABLE]/[ROW]/[THRESHOLD] reader;
+           beyond that one bounded column fold, the bulk algebra above is a
+           library of residuals reached only through the package API (tests),
+           not from a [.karda] file.}}
 
     The earlier "No surface syntax" note is superseded: the [Surface] module
     is a real, documented entry point. *)

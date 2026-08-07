@@ -2067,6 +2067,278 @@ let compile_bulk_table_row_biloc_sum_residual ?config ~(name : string)
   in
   Compile.compile_from_cps config input
 
+(** {1 W7 SCHEMA — named-column N-field Constr row residual (column projection)}
+
+    The W6-040 SCHEMA residual: the surface [SCHEMA T = { id : INT, val : INT }]
+    declares {e named columns}; the residual UPLC carries each row as a real
+    multi-field [Constr 0 [IData c0; IData c1; …]] row and projects a {e named
+    amount column} on chain by skipping the preceding columns with
+    [PTailList]. This generalises the K2 two-field / DEF-008 B+I residuals from
+    a fixed two-field shape to {e N} columns with a selected projection index,
+    so the on-chain sum folds the {e named} amount column rather than the
+    implicit last column. The residual is therefore genuinely column-aware, not
+    a renamed last-column fold.
+
+    Two integer columns are CEK-reducible ([Eval_reference] reduces [iData]/
+    [mkCons]/[constrData]/[headList]/[tailList]/[unConstrData]/[sndPair]/
+    [unIData]), so accept (sum≥thr → unit) and reject (sum<thr → Failure) are
+    observable under BE-009 — the same honesty as K2/DEF-008. N rows bounded by
+    [max_bulk_residual_n] (the surface bound family); projection index
+    [amount_col] ∈ [0, ncols). *)
+
+(** Build the field list [c0; c1; …; c_{n-1}] as a right fold of [IData]
+    cells consed onto [mkNilData]. The cells are consed innermost-first
+    (innermost cell first, outermost cell last) so the resulting field list has
+    the declared order [c0; c1; …]. [k_done] receives the bound variable name
+    of the fully-built field list. Emits one [PIData] + one [PMkCons] per cell. *)
+let build_ncol_field_list (sp : Cps_builder.span) (cells : int list)
+    (k_done : string -> Cps_ast.term) : Cps_ast.term =
+  (* Bind the empty field list [fv], then cons cells right-to-left onto it. *)
+  let k_fnil = fresh_name "k_ncfn" in
+  let fv = fresh_name "ncfn" in
+  (* [cons_cells remaining tail_var k_next]: cons each cell of [remaining]
+     (already innermost-first, i.e. reversed) onto [tail_var], threading the
+     newly-bound field-list var; when exhausted, call [k_next] with the final
+     field-list var. *)
+  let rec cons_cells (remaining : int list) (tail_var : string)
+      (k_next : string -> Cps_ast.term) : Cps_ast.term =
+    match remaining with
+    | [] -> k_next tail_var
+    | x :: xs ->
+        let k_idata = fresh_name "k_ncid" in
+        let d = fresh_name "ncd" in
+        let k_cons = fresh_name "k_nccs" in
+        let fl = fresh_name "ncfl" in
+        Cps_builder.letcont sp k_idata [ d ]
+          (Cps_builder.letcont sp k_cons [ fl ]
+             (cons_cells xs fl k_next)
+             (Cps_builder.prim sp Cps_ast.PMkCons
+                [ Cps_builder.var sp d; Cps_builder.var sp tail_var ] k_cons))
+          (Cps_builder.prim sp Cps_ast.PIData [ Cps_builder.int sp x ] k_idata)
+  in
+  (* Cells are innermost-first: reverse the declared order so the first cell
+     consed is the {e last} declared column, leaving the declared order in the
+     final list. *)
+  Cps_builder.letcont sp k_fnil [ fv ]
+    (cons_cells (List.rev cells) fv k_done)
+    (Cps_builder.prim sp Cps_ast.PMkNilData [ Cps_builder.unit sp ] k_fnil)
+
+(** Build a [List Data] of N-field row Data: each row is
+    [Constr 0 [IData c0; …; IData c_{ncols-1}]]. For each row, build the field
+    list with [build_ncol_field_list], wrap it as a [Constr 0] row with
+    [PConstrData], and cons it onto the running tail with [PMkCons]. [k_done]
+    receives the bound variable name of the fully-built row list. The N-field
+    build emits [ncols] [PIData] + [ncols] [PMkCons] field cells per row. *)
+let build_constr_ncol_rows_data (sp : Cps_builder.span) ~(ncols : int)
+    (rows : int list list) (k_done : string -> Cps_ast.term) : Cps_ast.term =
+  if ncols < 1 then
+    invalid_arg "Array_core.build_constr_ncol_rows_data: ncols < 1";
+  let build_row (cells : int list) (k_done : string -> Cps_ast.term) :
+      Cps_ast.term =
+    build_ncol_field_list sp cells (fun fl ->
+        let k_constr = fresh_name "k_ncconstr" in
+        let row = fresh_name "ncrow" in
+        Cps_builder.letcont sp k_constr [ row ] (k_done row)
+          (Cps_builder.prim sp Cps_ast.PConstrData
+             [ Cps_builder.int sp 0; Cps_builder.var sp fl ] k_constr))
+  in
+  let rec build (rs : int list list) (k_done : string -> Cps_ast.term) :
+      Cps_ast.term =
+    match rs with
+    | [] ->
+        let k_nil = fresh_name "k_ncrownil" in
+        let v = fresh_name "ncrownil" in
+        Cps_builder.letcont sp k_nil [ v ] (k_done v)
+          (Cps_builder.prim sp Cps_ast.PMkNilData [ Cps_builder.unit sp ] k_nil)
+    | r :: rest ->
+        let k_cons = fresh_name "k_ncrowcons" in
+        build rest (fun tail_var ->
+            Cps_builder.letcont sp k_cons [ "ncrow" ] (k_done "ncrow")
+              (build_row r (fun row_var ->
+                   Cps_builder.prim sp Cps_ast.PMkCons
+                     [ Cps_builder.var sp row_var;
+                       Cps_builder.var sp tail_var ]
+                     k_cons)))
+  in
+  build rows k_done
+
+(** Build residual CPS for the named-column N-field SCHEMA residual: emit a
+    [List Data] of N-field [Constr 0 [IData c0; …; IData c_{ncols-1}]] rows,
+    walk it unrolled, and for each row {b project the amount column} on chain.
+    The projection does [amount_col] [PTailList]s to skip the leading columns,
+    then [PHeadList] takes the amount field, [PUnIData] unwraps it to an int,
+    and [PAdd] folds it into the accumulator. A final [PLte threshold sum]
+    selects accept/reject under [TIf].
+
+    [rows] are full row cell lists (length [ncols] each); [amount_col] is the
+    0-indexed column whose integer value is summed (must be in [0, ncols)).
+    Empty [rows] sums to 0 (the built empty list is walked zero times, so the
+    threshold check runs against a literal [int 0]). N rows ≤
+    [max_bulk_residual_n]. The walk is unrolled (no recursive letcont — codegen
+    forbids a free recursive continuation). Raises [invalid_arg] on a bad
+    [amount_col] or when any row does not have exactly [ncols] cells. *)
+let ncol_column_sum_residual_program ~(name : string) ~(ncols : int)
+    ~(amount_col : int) ~(rows : int list list) ~(threshold : int)
+    ~(reject_message : string) : Cps_ast.program =
+  if ncols < 1 then
+    invalid_arg
+      (Printf.sprintf "Array_core.ncol_column_sum_residual_program: ncols=%d < 1"
+         ncols);
+  if amount_col < 0 || amount_col >= ncols then
+    invalid_arg
+      (Printf.sprintf
+         "Array_core.ncol_column_sum_residual_program: amount_col=%d out of \
+          range [0,%d) (ncols=%d)"
+         amount_col ncols ncols);
+  List.iteri
+    (fun i r ->
+      let len = List.length r in
+      if len <> ncols then
+        invalid_arg
+          (Printf.sprintf
+             "Array_core.ncol_column_sum_residual_program: row %d has %d cells, \
+              expected %d"
+             i len ncols))
+    rows;
+  let n = List.length rows in
+  if n > max_bulk_residual_n then
+    invalid_arg
+      (Printf.sprintf
+         "Array_core.ncol_column_sum_residual_program: N=%d rows exceeds bound %d"
+         n max_bulk_residual_n);
+  let sp = span_for name in
+  let halt_ok = Cps_builder.halt sp (Cps_builder.unit sp) in
+  let fail = Cps_builder.error sp reject_message in
+  (* Residual [PLte threshold sum_var] under identity-cont, then TIf. *)
+  let thr_check (sum_var : string) : Cps_ast.term =
+    let k = fresh_name "k_ncle" in
+    let r = fresh_name "r_ncle" in
+    Cps_builder.letcont sp k [ r ]
+      (Cps_builder.if_ sp (Cps_builder.var sp r) halt_ok fail)
+      (Cps_builder.prim sp Cps_ast.PLte
+         [ Cps_builder.int sp threshold; Cps_builder.var sp sum_var ] k)
+  in
+  (* Project the amount column from [fields_var] by doing [amount_col]
+     [tailList]s (skip leading columns) then a final [headList] (take the
+     amount field). The field variable is produced by [sndPair] of the
+     [unConstrData] pair. Binds the projected field, then [unIData]→int. *)
+  let project_amount ~(k_field : string -> Cps_ast.term) (fields_var : string) :
+      Cps_ast.term =
+    (* Skip [amount_col] leading columns with [tailList], binding a fresh
+       field-list var each step; then [headList] takes the amount field. *)
+    let rec skip i (fv : string) (k_rest : string -> Cps_ast.term) =
+      if i = 0 then k_rest fv
+      else
+        let k_t = fresh_name "k_nctf" in
+        let rest_fields = fresh_name "ncrestf" in
+        Cps_builder.letcont sp k_t [ rest_fields ]
+          (skip (i - 1) rest_fields k_rest)
+          (Cps_builder.prim sp Cps_ast.PTailList
+             [ Cps_builder.var sp fv ] k_t)
+    in
+    let k_f0 = fresh_name "k_ncf" in
+    let field0 = fresh_name "ncfield" in
+    let k_head_field fv =
+      Cps_builder.letcont sp k_f0 [ field0 ]
+        (k_field field0)
+        (Cps_builder.prim sp Cps_ast.PHeadList
+           [ Cps_builder.var sp fv ] k_f0)
+    in
+    skip amount_col fields_var k_head_field
+  in
+  (* Walk [lst_var] row-by-row, [remain] rows left. Each row:
+     headList lst → row; tailList lst → rest; unConstrData row → Pair tag
+     fields; sndPair pair → fields; project the amount column; unIData → i;
+     addInteger acc i → acc2; walk rest acc2. *)
+  let rec walk (lst_var : string) (acc_var : string) (remain : int) :
+      Cps_ast.term =
+    if remain = 0 then thr_check acc_var
+    else
+      let k_head = fresh_name "k_ncth" in
+      let k_tail = fresh_name "k_nctt" in
+      let k_unconstr = fresh_name "k_nctuc" in
+      let k_fields = fresh_name "k_nctflds" in
+      let k_uni = fresh_name "k_nctuni" in
+      let k_add = fresh_name "k_nctadd" in
+      let row = fresh_name "nctrow" in
+      let rest = fresh_name "nctrest" in
+      let pair = fresh_name "nctpair" in
+      let fields = fresh_name "nctfields" in
+      let i = fresh_name "nci" in
+      let acc2 = fresh_name "ncacc" in
+      (* Inner continuation after the amount field is bound to [field0]:
+         unIData → i; addInteger acc i → acc2; walk rest acc2. *)
+      let after_field (field0 : string) : Cps_ast.term =
+        Cps_builder.letcont sp k_uni [ i ]
+          (Cps_builder.letcont sp k_add [ acc2 ]
+             (walk rest acc2 (remain - 1))
+             (Cps_builder.prim sp Cps_ast.PAdd
+                [ Cps_builder.var sp acc_var; Cps_builder.var sp i ] k_add))
+          (Cps_builder.prim sp Cps_ast.PUnIData
+             [ Cps_builder.var sp field0 ] k_uni)
+      in
+      Cps_builder.letcont sp k_head [ row ]
+        (Cps_builder.letcont sp k_tail [ rest ]
+           (Cps_builder.letcont sp k_unconstr [ pair ]
+              (Cps_builder.letcont sp k_fields [ fields ]
+                 (project_amount ~k_field:after_field fields)
+                 (* sndPair pair → fields. *)
+                 (Cps_builder.prim sp Cps_ast.PSndPair
+                    [ Cps_builder.var sp pair ] k_fields))
+              (* unConstrData row → pair. *)
+              (Cps_builder.prim sp Cps_ast.PUnConstrData
+                 [ Cps_builder.var sp row ] k_unconstr))
+           (* tailList lst → rest. *)
+           (Cps_builder.prim sp Cps_ast.PTailList
+              [ Cps_builder.var sp lst_var ] k_tail))
+        (* headList lst → row. *)
+        (Cps_builder.prim sp Cps_ast.PHeadList
+           [ Cps_builder.var sp lst_var ] k_head)
+  in
+  let body =
+    build_constr_ncol_rows_data sp ~ncols rows (fun list_var ->
+        Cps_builder.let_ sp "ncacc0" (Cps_builder.int sp 0)
+          (walk list_var "ncacc0" n))
+  in
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+
+(** Compile a named-column N-field SCHEMA residual threshold proof. The emitted
+    UPLC contains real N-field row builtins ([ncols] [iData]/[mkCons] field
+    cells + [constrData] per row for the build;
+    [headList]/[tailList]/[unConstrData]/[sndPair]/[tailList]*[amount_col]/
+    [headList]/[unIData] for the amount-column projection walk), a residual
+    [addInteger] fold, and the [PLte] check. Two-or-more integer columns keep
+    the residual CEK-reducible ([bData] is not in [Eval_reference]); accept
+    (sum≥thr → unit) and reject (sum<thr → Failure) are observable under
+    BE-009. N rows ≤ [max_bulk_residual_n]. *)
+let compile_ncol_column_sum_residual ?config ~(name : string) ~(ncols : int)
+    ~(amount_col : int) ~(rows : int list list) ~(threshold : int)
+    ~(reject_message : string) () : Compile.compile_outcome =
+  (* DEF-012: hand residual has no locs — do not emit empty source-map skeleton. *)
+  let config =
+    match config with
+    | Some c -> c
+    | None ->
+        let c = default_config () in
+        { c with emit_source_map = false }
+  in
+  let program =
+    ncol_column_sum_residual_program ~name ~ncols ~amount_col ~rows ~threshold
+      ~reject_message
+  in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "karda";
+      language_version = "0.0.0";
+      purpose = Some Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
 (** {1 T12 K1 — recursive table bulk N>8 via X6 substrate (TEACHING ALIAS)}
 
     {b This flat K1 is a teaching alias / X6 substrate adapter, kept for
