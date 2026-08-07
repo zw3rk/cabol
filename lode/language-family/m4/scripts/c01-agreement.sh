@@ -9,9 +9,10 @@
 #   - AdaBasic (optional gate): ABAS-2 BE-009 C01 SC fixture tests
 #
 # Shared vectors: test/family/shared/c01_teaching_vectors.md
-# Residual multi-field SC Data CEK (PasCard three-axis + AdaBasic lovelace)
-# uses identical residual UPLC + different Sc_fixture Data blobs.
-# Product CABOL C01 bodies remain host-IF teaching (not residual SC decode).
+# Residual multi-field SC Data CEK:
+#   - PasCard three-axis + AdaBasic lovelace on shared Sc_fixture Data
+#   - Product CABOL residual C01 (Residual_c01, language_id=cabol) redeemer+lovelace
+# Host-IF CABOL c01_vesting_*.cabol bodies remain optional teaching parallel path.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../../../.." && pwd)"
 cd "$ROOT"
@@ -141,11 +142,11 @@ echo
 echo "Agreement summary:"
 echo "  ACCEPT: CABOL c01_vesting_shape + PasCard Sc_fixture.c01_accept → unit"
 echo "  REJECT: CABOL c01_vesting_reject + PasCard deadline/lovelace axes → Failure"
-echo "  Eval path (product teaching): Eval_reference.evaluate_validator (host inject)"
-echo "  Residual SC Data CEK: PasCard three-axis + AdaBasic lovelace on shared"
-echo "    Sc_fixture Data blobs (evaluate_validator_with_data; same residual UPLC,"
-echo "    different Data → opposite outcomes) — see test_c01_agreement residual cases"
-echo "  Open residual: product CABOL C01 body still host-IF, not residual SC decode"
+echo "  Eval path (product teaching host-IF): Eval_reference.evaluate_validator"
+echo "  Residual SC Data CEK (evaluate_validator_with_data, field-dependent):"
+echo "    - CABOL Residual_c01 (language_id=cabol) redeemer+lovelace — Tier-12 X1"
+echo "    - PasCard three-axis + AdaBasic lovelace on shared Sc_fixture Data"
+echo "  Teaching parallel: host-IF c01_vesting_*.cabol still present, optional"
 echo
 echo "=== summary pass=$pass fail=$fail ==="
 [[ "$fail" -eq 0 ]]

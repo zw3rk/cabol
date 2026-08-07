@@ -231,6 +231,38 @@ let test_adabasic_residual_lovelace_shared_data _ =
        (Eval_reference.string_of_outcome ev_bad))
     (Eval_reference.is_failure ev_bad)
 
+(** Tier-12 X1: product CABOL residual SC C01 (language_id=cabol) via
+    [Residual_c01.eval_c01] + [evaluate_validator_with_data] — not host-IF
+    teaching body alone. Same residual UPLC, different Sc_fixture Data. *)
+let test_cabol_residual_sc_c01_accept _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let out, ev = Residual_c01.eval_c01 ~need:5 fx in
+  (match out.artifacts with
+  | None -> assert_failure "CABOL residual C01 compile failed"
+  | Some arts ->
+      assert_bool "residual UPLC non-empty"
+        (String.length arts.uplc_text > 0));
+  assert_bool
+    (Printf.sprintf "CABOL residual C01 accept → unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+let test_cabol_residual_sc_c01_reject_redeemer _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture () in
+  let _, ev = Residual_c01.eval_c01 ~need:5 fx in
+  assert_bool
+    (Printf.sprintf "CABOL residual C01 redeemer reject → Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+let test_cabol_residual_sc_c01_reject_lovelace _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_reject_lovelace_fixture () in
+  let _, ev = Residual_c01.eval_c01 ~need:5 fx in
+  assert_bool
+    (Printf.sprintf "CABOL residual C01 lovelace reject → Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
 let suite =
   "c01-agreement"
   >::: [
@@ -260,6 +292,12 @@ let suite =
          >:: test_residual_sc_data_blob_differs_by_fixture;
          "AdaBasic residual lovelace shared SC Data"
          >:: test_adabasic_residual_lovelace_shared_data;
+         "CABOL residual SC C01 accept (X1)"
+         >:: test_cabol_residual_sc_c01_accept;
+         "CABOL residual SC C01 reject redeemer (X1)"
+         >:: test_cabol_residual_sc_c01_reject_redeemer;
+         "CABOL residual SC C01 reject lovelace (X1)"
+         >:: test_cabol_residual_sc_c01_reject_lovelace;
        ]
 
 let () = run_test_tt_main suite
