@@ -238,6 +238,36 @@ let pretty (p : program) : string =
   Printf.bprintf buf "THRESHOLD %d\n" p.threshold;
   Buffer.contents buf
 
+(** {1 Eval readability (W5-009)} *)
+
+(** Sum of the [ROW] lovelace amounts. This is the same value the on-chain
+    residual fold computes from the [List Data] of [IData] amounts; computing
+    it on the host is only for a human-readable eval line, never for the
+    accept/reject decision (that is always the residual [PLte threshold sum]). *)
+let row_sum (p : program) : int =
+  List.fold_left (fun acc (_, amt) -> acc + amt) 0 p.rows
+
+(** One-line human-readable summary of an evaluation: the row sum, the
+    threshold, the delta ([sum - threshold]), and an accept/reject reason.
+
+    Accept when [sum >= threshold]; otherwise the reason quotes the
+    [reject_message] the residual would emit on-chain (the same
+    "karda: <table> below threshold" string used by [compile]). The outcome
+    the on-chain fold reaches — never a host boolean baked into the residual
+    — is reflected here only so a human reading [karda eval] output can see
+    why the script accepted or rejected. One line, newline-terminated. *)
+let eval_summary ?(reject_message = "karda: below threshold") (p : program) :
+    string =
+  let sum = row_sum p in
+  let delta = sum - p.threshold in
+  if sum >= p.threshold then
+    Printf.sprintf "ACCEPT  sum=%d  threshold=%d  delta=+%d  (sum >= threshold)\n"
+      sum p.threshold delta
+  else
+    Printf.sprintf
+      "REJECT  sum=%d  threshold=%d  delta=%d  (%s)\n"
+      sum p.threshold delta reject_message
+
 (** {1 Compile} *)
 
 (** Compile a [program] to residual UPLC via the W11 table→list-walk bridge.
