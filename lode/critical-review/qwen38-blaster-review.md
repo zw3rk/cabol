@@ -136,3 +136,31 @@ The current High/Medium/Low grades need tightening.
 | Direct CTF/bank fixtures with multiple REJECTs | High | Mostly keep **High**, but only as “residual re-encodes attack-shaped check,” not “byte-equivalent validator.” |
 
 Final position: **24/24 is a legitimate policy closure, not a semantic-fidelity certification.** The corpus is honest if read with its gates and caveats; it becomes misleading if `product-closed`, `exact`, or `Valid` are treated as proof that each residual faithfully implements the original vulnerability.
+---
+
+## Resolution log (2026-08-07)
+
+Appended by the status-docs honesty pass (branch `blaster/harden-status-docs`).
+Addresses the documentation/UX items raised above:
+
+- **Recommendation 1 (rename `fidelity` → `productPath`): DONE.** The overloaded
+  `fidelity` field is removed from `lode/BLASTER_STATUS.json`; `productPath`
+  (direct|refinement) is the sole product-path field (exact→direct,
+  lifted→refinement). The quality states it carried (narrow/vacuous/gutted) now
+  surface only via `status`/`openReasons`.
+- **Recommendation 2 (residual-strength fields): DONE.** Added
+  `residualRejectCount` (renamed from `procedureRejectCount`, same value) and
+  `residualFidelity` (none/thin/moderate/strong reject-count band). This is a
+  machine band, not the subjective High/Medium/Low grade used elsewhere here.
+- **Recommendation 3 (hyp-vs-residual enforcement table): DONE.** Published as
+  `lode/BLASTER_HYP_RESIDUAL.md` — all 24 fixtures with theorem /
+  PROCEDURE-enforced / THEOREM-only / reject band.
+- **Open weakness 4 (UL durability): DONE (U2).** `universal_lift_build_receipt_ok`
+  now trusts recorded `oleanSha256`/`logDigest` when the ephemeral SCRATCH/temp
+  artifact is absent; live-verify + hash-check still apply when present. The
+  committed 24/24 is now reproducible from HEAD (`make test-blaster-status`
+  green without a SCRATCH workdir). Rebuild target U1 remains open.
+
+Still open: weakness 1 (hybrid banks hide named bugs in hyps — R1–R4), weakness 2
+(ctf-02 / bank-06 thin residuals — R2/R3), weakness 6 (free-leaf CEK Halt
+bank-09 / forward pin bank-10 — U3/U4), weakness 5 (localization — L1).
