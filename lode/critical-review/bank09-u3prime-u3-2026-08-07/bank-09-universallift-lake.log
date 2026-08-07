@@ -1,0 +1,8 @@
+[1;33mskip product Optimize landings; Blaster package not present:[0m /Users/angerman/.cache/cabol-blaster/ws-8948b6fa1d32330f/.lake/packages/Blaster
+[1;33mskip residual bridges; packages not present:[0m /Users/angerman/.cache/cabol-blaster/ws-8948b6fa1d32330f/.lake/packages
+⚠ [258/308] Replayed PlutusCore.UPLC.CekMachine
+warning: PlutusCore/UPLC/CekMachine.lean:312:4: declaration uses 'sorry'
+✔ [302/308] Built CabolBlaster.Spec (2.8s)
+✔ [303/308] Built CabolBlaster.PinnedConversion (600ms)
+✔ [304/308] Built CabolBlaster.Obligations (876ms)
+[0;31mBlaster Lake build CabolBlaster.UniversalLift timed out after 1500s:[0m /nix/store/9yqfk4j4ax9npy258c7sf0jmwipz36dv-cabol-blaster-proof-tools/bin/lake build CabolBlaster.UniversalLift
