@@ -798,9 +798,13 @@ let residual_path_of (prog : program) : residual_path =
 
     Returns the RelCore [explain_goal] decision tree (the goal relation is
     explained at 0-arity over the saturated base — its atoms, derived by any
-    [RULE] via [Relcore.saturate], are enumerated as separate goal lines), and
-    appends a one-line residual-path note naming the on-chain fold path
-    [Surface.compile] would take.
+    [RULE] via [Relcore.saturate], are enumerated as separate goal lines),
+    optionally a FORBID line naming the forbidden predicate + NAF stand-in
+    path when a [FORBID] is present (W5-010), a one-line honesty note
+    ("finite RelCore; residual fold on-chain") that documents the FACT/RULE →
+    residual fold mapping WITHOUT claiming Prolog/unbounded resolution
+    (W5-004), and finally a one-line residual-path note naming the on-chain
+    fold path [Surface.compile] would take.
 
     Requires an [EXPLAIN] directive naming a predicate; the fact base is built
     from every [FACT] statement and (if a [RULE] is present) saturated with it
@@ -847,8 +851,26 @@ let explain (src : string) : string =
           xs
     in
     let path = residual_path_of prog in
+    (* W5-010 — when a FORBID directive is present, name the forbidden
+       predicate and the NAF stand-in residual path (allow-sum fold AND
+       forbid-bag [PNullList] null check) so the explain output traces the
+       forbidden path, not just the residual-path label. *)
+    let forbid_lines =
+      match
+        last_directive prog (function Forbid { name; _ } -> Some name | _ -> None)
+      with
+      | None -> []
+      | Some fname ->
+        [ Printf.sprintf "forbid: predicate %s; naf stand-in (allow-sum ∧ forbid-bag null)" fname ]
+    in
+    (* W5-004 — one-line honesty note: the decision tree is derived over a
+       FINITE RelCore (ground atoms + single positive RULE, no recursion), and
+       the accept/reject OUTCOME is decided on-chain by the residual fold. This
+       explicitly documents the FACT/RULE → fold mapping WITHOUT claiming
+       Prolog-style unbounded resolution or a generic logic engine. *)
+    let honesty = "finite RelCore; residual fold on-chain" in
     let note =
       Printf.sprintf "residual-path: %s" (residual_path_label path)
     in
-    String.concat "\n" (rel_lines @ [ note ])
+    String.concat "\n" (rel_lines @ forbid_lines @ [ honesty; note ])
 

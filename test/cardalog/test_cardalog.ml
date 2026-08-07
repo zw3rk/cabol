@@ -3975,6 +3975,92 @@ let test_surface_explain_missing_directive _ =
      assert_failure "Surface.explain should raise on parse error"
    with Invalid_argument _ -> ())
 
+(** W5-004 — explain documents the FACT/RULE → residual fold mapping WITHOUT
+    claiming Prolog / unbounded resolution. Every explain tree carries a
+    one-line "finite RelCore; residual fold on-chain" honesty note, on all
+    three residual paths (sum-threshold, rule-head, naf-stand-in). The note
+    explicitly names the finite engine and the on-chain fold; it must NOT use
+    the Prolog vocabulary (no "prolog", no "unbounded resolution"). *)
+let test_surface_explain_w5_004_honesty _ =
+  (* Plain sum-threshold path. *)
+  let tree_sum =
+    Surface.explain
+      "FACT payment(10).\nFACT payment(20).\nTHRESHOLD 25.\nEXPLAIN payment.\n"
+  in
+  assert_bool "sum explain: finite RelCore honesty note"
+    (contains_substr tree_sum "finite RelCore");
+  assert_bool "sum explain: residual fold on-chain note"
+    (contains_substr tree_sum "residual fold on-chain");
+  (* RULE path: the Horn-rule shape is mapped to the finite fold, not to a
+     logic-engine resolution. *)
+  let tree_rule =
+    Surface.explain
+      "FACT payment(5).\nFACT payment(15).\nRULE ok(X) :- payment(X).\n\
+       THRESHOLD 10.\nEXPLAIN ok.\n"
+  in
+  assert_bool "rule explain: finite RelCore honesty note"
+    (contains_substr tree_rule "finite RelCore");
+  assert_bool "rule explain: residual fold on-chain note"
+    (contains_substr tree_rule "residual fold on-chain");
+  (* NAF path also carries the honesty note. *)
+  let tree_naf =
+    Surface.explain
+      "FACT payment(10).\nFORBID forbidden.\nTHRESHOLD 5.\nEXPLAIN payment.\n"
+  in
+  assert_bool "naf explain: finite RelCore honesty note"
+    (contains_substr tree_naf "finite RelCore");
+  (* Honesty anti-claim: the explain output must NOT use Prolog vocabulary. *)
+  let lc_sum = String.lowercase_ascii tree_sum in
+  let lc_rule = String.lowercase_ascii tree_rule in
+  let lc_naf = String.lowercase_ascii tree_naf in
+  assert_bool "sum explain: no prolog claim" (not (contains_substr lc_sum "prolog"));
+  assert_bool "rule explain: no prolog claim"
+    (not (contains_substr lc_rule "prolog"));
+  assert_bool "naf explain: no prolog claim" (not (contains_substr lc_naf "prolog"));
+  assert_bool "rule explain: no unbounded resolution claim"
+    (not (contains_substr lc_rule "unbounded resolution"))
+
+(** W5-010 — when a FORBID directive is present, explain traces the forbidden
+    predicate and the NAF stand-in residual path. The forbid line names the
+    forbidden predicate and points at the allow-sum ∧ forbid-bag null path. A
+    program WITHOUT a FORBID must NOT emit a forbid line. *)
+let test_surface_explain_w5_010_forbid _ =
+  (* FORBID present → forbid line names the predicate + NAF path. *)
+  let tree =
+    Surface.explain
+      "FACT payment(10).\nFORBID forbidden.\nTHRESHOLD 5.\nEXPLAIN payment.\n"
+  in
+  assert_bool "forbid line names the predicate"
+    (contains_substr tree "forbid: predicate forbidden");
+  assert_bool "forbid line names NAF stand-in"
+    (contains_substr tree "naf stand-in");
+  assert_bool "forbid line names the null-check path"
+    (contains_substr tree "forbid-bag null");
+  (* The residual-path label still points at NAF (the two notes agree). *)
+  assert_bool "forbid residual-path is naf-stand-in"
+    (contains_substr tree "residual-path: naf-stand-in");
+  (* A different forbidden predicate name flows through the forbid line. *)
+  let tree2 =
+    Surface.explain
+      "FACT payment(10).\nFORBID blocked.\nTHRESHOLD 5.\nEXPLAIN payment.\n"
+  in
+  assert_bool "forbid line names the 'blocked' predicate"
+    (contains_substr tree2 "forbid: predicate blocked");
+  (* WITHOUT a FORBID directive, no forbid line is emitted (sum-threshold). *)
+  let tree_noforbid =
+    Surface.explain
+      "FACT payment(10).\nTHRESHOLD 5.\nEXPLAIN payment.\n"
+  in
+  assert_bool "no FORBID → no forbid line"
+    (not (contains_substr tree_noforbid "forbid:"));
+  (* WITHOUT a FORBID directive, no forbid line even on the RULE path. *)
+  let tree_rule_noforbid =
+    Surface.explain
+      "FACT payment(5).\nRULE ok(X) :- payment(X).\nTHRESHOLD 5.\nEXPLAIN ok.\n"
+  in
+  assert_bool "RULE without FORBID → no forbid line"
+    (not (contains_substr tree_rule_noforbid "forbid:"))
+
 (** {1 W10+ — extra RULE negative parse test (missing body after ':-')} *)
 
 (** A [RULE] with an empty body after the [:-] neck errors loudly. The W10
@@ -4255,6 +4341,11 @@ let suite =
          >:: test_surface_explain_residual_paths;
          "W11 surface EXPLAIN missing directive raises Invalid_argument"
          >:: test_surface_explain_missing_directive;
+         (* W5-004/010 — explain Horn/FORBID honesty *)
+         "W5-004 explain Horn honesty (finite RelCore; no Prolog claim)"
+         >:: test_surface_explain_w5_004_honesty;
+         "W5-010 explain FORBID trace (predicate + NAF path note)"
+         >:: test_surface_explain_w5_010_forbid;
          (* DEF-021 — examples/cardalog/ compile via Surface.compile *)
          "DEF-021 example payment_threshold.clog (W8 sum-threshold accept)"
          >:: test_example_payment_threshold;
