@@ -1462,6 +1462,124 @@ let compile_residual_naf_stand_in ?config ~(name : string) (base : fact_base)
   in
   Compile.compile_from_cps config input
 
+(** {1 L2 — SC-residual sum-threshold under BE-009 (Tier-12 W1)}
+
+    The W6/W7/W9 residuals fold a HOST-BUILT [List Data] of integers and
+    decide accept/reject on-chain. That is honest but the amount list is a
+    host constant: the residual never reads the [ScriptContext]. L2 advances
+    the residual to project the SC redeemer axis (a fixture field) out of the
+    shared [Sc_fixture] ScriptContext Data blob AT UPLC RUNTIME and compare
+    it to a threshold — the decision term reads the redeemer off the Data via
+    BE-009 primops, so two SC blobs with different redeemer fields yield
+    opposite outcomes (the anti-theater bar for field-dependent CEK). This is
+    the CardaLog SC residual relations path (parity with the AdaBasic
+    C01-residual-SC and the CABOL product [Residual_c01], but stamped
+    [language_id = "cardalog"] and shaped as a CardaLog sum-threshold).
+
+    Teaching convention (see [Kernel.Sc_fixture.to_script_context_data] /
+    Tier-12 X1): SC = [Constr 0 [TxInfo; redeemer; scriptInfo]], redeemer =
+    [I redeemer_int]. Primop walk (BE-009 fragment only):
+
+{v
+PUnConstrData ctx → Pair(0, [txInfo; redeemer; scriptInfo])
+PSndPair           → [txInfo; redeemer; scriptInfo]
+PTailList          → [redeemer; scriptInfo]        skip txInfo
+PHeadList          → redeemer = I redeemer_int
+PUnIData           → redeemer_int : Integer
+PLte [threshold; redeemer_int] → ok   accept iff threshold ≤ redeemer
+TIf ok (halt unit) (error reject_message)
+v}
+
+    Uses only primops already in the BE-009 CEK fragment
+    ([UnConstrData]/[SndPair]/[HeadList]/[TailList]/[UnIData]/
+    [lessThanEqualsInteger]/[ifThenElse]) — the same fragment the W6/W7
+    folds and the CABOL product [Residual_c01] rely on. Accept iff the
+    fixture's redeemer reaches [threshold] (a CardaLog sum-threshold shape
+    where the single projected integer is the "sum" of the redeemer column). *)
+
+(** Build the SC-redeemer-residual CPS body. Accept iff the redeemer integer
+    projected from the SC Data blob at UPLC runtime satisfies
+    [threshold ≤ redeemer_int]. *)
+
+let residual_sc_redeemer_body (sp : Cps_builder.span) ~(reject_message : string)
+    ~(threshold : int) : Cps_ast.term =
+  Cps_builder.letcont sp "k_l2_sc_uc" [ "sc_pair" ]
+    (* sc_pair → [txInfo; redeemer; scriptInfo] *)
+    (Cps_builder.letcont sp "k_l2_sc_snd" [ "sc_fields" ]
+       (* skip txInfo → [redeemer; scriptInfo] *)
+       (Cps_builder.letcont sp "k_l2_skip_txinfo" [ "after_txinfo" ]
+          (* redeemer = I redeemer_int *)
+          (Cps_builder.letcont sp "k_l2_red_data" [ "redeemer_data" ]
+             (* redeemer Data → Integer *)
+             (Cps_builder.letcont sp "k_l2_red_int" [ "have" ]
+                (* accept iff threshold ≤ redeemer_int *)
+                (Cps_builder.letcont sp "k_l2_le" [ "ok" ]
+                   (Cps_builder.if_ sp (Cps_builder.var sp "ok")
+                      (Cps_builder.halt sp (Cps_builder.unit sp))
+                      (Cps_builder.error sp reject_message))
+                   (Cps_builder.prim sp Cps_ast.PLte
+                      [ Cps_builder.int sp threshold;
+                        Cps_builder.var sp "have" ]
+                      "k_l2_le"))
+                (Cps_builder.prim sp Cps_ast.PUnIData
+                   [ Cps_builder.var sp "redeemer_data" ] "k_l2_red_int"))
+             (Cps_builder.prim sp Cps_ast.PHeadList
+                [ Cps_builder.var sp "after_txinfo" ] "k_l2_red_data"))
+          (Cps_builder.prim sp Cps_ast.PTailList
+             [ Cps_builder.var sp "sc_fields" ] "k_l2_skip_txinfo"))
+       (Cps_builder.prim sp Cps_ast.PSndPair
+          [ Cps_builder.var sp "sc_pair" ] "k_l2_sc_snd"))
+    (Cps_builder.prim sp Cps_ast.PUnConstrData
+       [ Cps_builder.var sp "ctx" ] "k_l2_sc_uc")
+
+(** Compile a residual that projects the redeemer off the shared SC Data blob
+    AT UPLC RUNTIME and accepts iff [threshold ≤ redeemer_int]. The host does
+    NOT fold the redeemer; the decision term is residual (every primop is
+    reduced by BE-009 [Eval_reference]). Stamped [language_id = "cardalog"]. *)
+let compile_residual_sc_sum_threshold ?config ~(name : string) ~(threshold : int)
+    () : Compile.compile_outcome =
+  let sp = span_for name in
+  let reject_message =
+    Printf.sprintf "residual sc-redeemer: redeemer < threshold %d" threshold
+  in
+  let body = residual_sc_redeemer_body sp ~reject_message ~threshold in
+  let program = Cps_builder.program ~name ~params:[ "ctx" ] ~body () in
+  let config = Option.value config ~default:(cardalog_config ()) in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "cardalog";
+      language_version = "0.0.0";
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
+(** BE-009 observational (L2 SC residual relations): compile the SC-redeemer
+    residual then evaluate it against a [Sc_fixture.t] ScriptContext [Data]
+    blob via [Eval_reference.evaluate_validator_with_data].
+
+    Accept iff the fixture's redeemer reaches [threshold], both projected at
+    UPLC runtime. Returns the compile outcome and the CEK result. Unlike the
+    host-folded W6 sum-threshold (which builds a [List Data] of host
+    integers), this residual reads the redeemer off the SC [Data] blob at
+    UPLC runtime — the CardaLog SC residual relations path. *)
+let eval_residual_sc_sum_threshold ?config ~(name : string) ~(threshold : int)
+    (fx : Cabol_kernel.Sc_fixture.t) :
+    Compile.compile_outcome * Eval_reference.t =
+  let out = compile_residual_sc_sum_threshold ?config ~name ~threshold () in
+  let ev =
+    match out.artifacts with
+    | None -> Eval_reference.Failure "CardaLog SC residual compile failed"
+    | Some arts ->
+        let ctx = Cabol_kernel.Sc_fixture.to_script_context_data fx in
+        Eval_reference.evaluate_validator_with_data arts ctx
+  in
+  (out, ev)
+
 (** {1 CLOG-4 seed — stratified NOT over finite extensional facts}
 
     Host rule with a positive enumerating goal and a negative literal
@@ -1789,3 +1907,145 @@ let explain_plan (rules : rule list) : string =
       rules
   in
   String.concat "\n" (header :: lines)
+
+(* ========================================================================== *)
+(* {1 L5 — pluc ledger-cost measurement on residual UPLC (Tier-12 W1)}        *)
+(* ========================================================================== *)
+
+(** Ledger execution cost reported by [pluc] (CPU steps + memory units).
+
+    These are the Cardano execution units [pluc] reports via
+    [--costs-stdout] — the metric CABOL performance is measured in (see
+    [AGENTS.md] Performance Measurement: CPU steps + memory units, not
+    wall-clock compile time). [None] fields when [pluc] is absent or the
+    output could not be parsed. Mirrors the PasCard / AdaBasic / Karda
+    [pluc_cost] conventions so the four-family lanes share one shape. *)
+type pluc_cost = {
+  cpu : int option;
+  mem : int option;
+}
+
+(** Is [pluc] on [PATH]? Honesty gate: cost measurement is only asserted when
+    this is true — pluc-dependent tests skip (not fail) on machines without
+    pluc, mirroring the family [pluc_on_path] convention. *)
+let pluc_on_path () : bool =
+  Sys.command "command -v pluc >/dev/null 2>&1" = 0
+
+(** Parse a [pluc] [--costs-stdout] line of the form [({cpu: N | mem: N})]
+    into a [pluc_cost].
+
+    Returns [{cpu = None; mem = None}] when the line does not match, so
+    callers can tell "pluc ran but produced no costs" from a parse failure.
+    Hand-rolled (no [Str] dependency) — scans for the [cpu:] / [mem:]
+    markers and reads the following run of digits. *)
+let parse_pluc_cost (line : string) : pluc_cost =
+  let len = String.length line in
+  let find_int_after (prefix : string) : int option =
+    let plen = String.length prefix in
+    let rec scan i =
+      if i + plen > len then None
+      else if String.sub line i plen = prefix then begin
+        let j = ref (i + plen) in
+        while !j < len && (line.[!j] = ' ' || line.[!j] = '\t') do incr j done;
+        let start = !j in
+        while !j < len && line.[!j] >= '0' && line.[!j] <= '9' do incr j done;
+        if !j > start then
+          Some (int_of_string (String.sub line start (!j - start)))
+        else None
+      end
+      else scan (i + 1)
+    in
+    scan 0
+  in
+  { cpu = find_int_after "cpu:"; mem = find_int_after "mem:" }
+
+(** Measure the ledger cost of [uplc_text] via [pluc --costs-stdout].
+
+    Writes the UPLC to a temp file, runs [pluc --costs-stdout], captures the
+    trailing cost line, and parses it into a [pluc_cost]. The residual is a
+    [program (lam ctx body)], so pluc is given [--arg '(con unit ())'] — a
+    dummy argument to run the walk (the host-built-list residual ignores
+    [ctx]; the SC-residual below reads a Data blob but pluc supplies a unit
+    arg, which still parses + reduces the constant builtins). Returns
+    [Error] when [pluc] is missing, exits non-zero, or emits no cost line —
+    callers must guard with [pluc_on_path]. Mirrors the Karda / AdaBasic
+    temp-file pattern (reimplemented under cardalog, not imported). *)
+let pluc_cost_of_uplc ?(apply : string option) (uplc_text : string) :
+    (pluc_cost, string) result =
+  let tmp_in = Filename.temp_file "cardalog_cost_" ".uplc" in
+  let oc = open_out tmp_in in
+  output_string oc uplc_text;
+  close_out oc;
+  let tmp_out = Filename.temp_file "cardalog_cost_" ".out" in
+  let arg_flag =
+    match apply with
+    | None -> ""
+    | Some a -> Printf.sprintf " --arg '%s'" a
+  in
+  let cmd =
+    Printf.sprintf "pluc --costs-stdout%s %s > %s 2>/dev/null" arg_flag
+      (Filename.quote tmp_in) (Filename.quote tmp_out)
+  in
+  let rc = Sys.command cmd in
+  let cost_opt =
+    if Sys.file_exists tmp_out then (
+      let ic = open_in tmp_out in
+      let n = in_channel_length ic in
+      let s = really_input_string ic n in
+      close_in ic;
+      (* The cost line is the last non-empty line: "({cpu: N | mem: N})". *)
+      let lines = List.filter (fun l -> l <> "") (String.split_on_char '\n' s) in
+      match List.rev lines with last :: _ -> Some last | [] -> None)
+    else None
+  in
+  (try Sys.remove tmp_in with _ -> ());
+  (try Sys.remove tmp_out with _ -> ());
+  match (rc, cost_opt) with
+  | 0, Some line -> Ok (parse_pluc_cost line)
+  | 0, None -> Error "pluc ran but emitted no cost line"
+  | rc, _ ->
+      Error
+        (Printf.sprintf "pluc --costs-stdout failed (exit %d); ensure pluc on PATH"
+           rc)
+
+(** Measure the ledger cost of a residual compile outcome's UPLC via [pluc].
+
+    The residual is [program (lam ctx body)] so the unit apply-arg is passed
+    (matches the family convention). [Error] when [artifacts = None] or
+    [pluc] fails (see [pluc_cost_of_uplc]). *)
+let pluc_cost_of_outcome ?(apply : string option) (out : Compile.compile_outcome)
+    : (pluc_cost, string) result =
+  match out.artifacts with
+  | None -> Error "no artifacts (compile failed before pluc)"
+  | Some arts ->
+      let apply = Option.value apply ~default:"(con unit ())" in
+      pluc_cost_of_uplc ~apply arts.uplc_text
+
+(** Measure the ledger cost of the CardaLog residual {b conservation} policy —
+    the canonical residual sum/conservation program for L5. Compiles the
+    two-bag conservation residual (W7 shape: two on-chain folds compared
+    with [PEq]) and measures it under [pluc]. This is the L5 deliverable:
+    a measured {cpu; mem} pair for a residual sum/conservation program,
+    proving the UPLC the backend emits parses + reduces under pluc (real
+    UPLC, not just bracket text). Mirrors [pluc_cost_of_residual] in Karda /
+    AdaBasic. Returns [Error] when [pluc] is missing or the compile failed. *)
+let pluc_cost_of_residual ?name ?(apply : string option) (base : fact_base)
+    ~(in_pred : pred) ~(in_col : int) ~(out_pred : pred) ~(out_col : int) () :
+    (pluc_cost, string) result =
+  let name = Option.value name ~default:"cardalog-L5-conservation" in
+  let out =
+    compile_residual_conservation ~name base ~in_pred ~in_col ~out_pred
+      ~out_col ()
+  in
+  let apply = Option.value apply ~default:"(con unit ())" in
+  pluc_cost_of_outcome ~apply out
+
+(** Render a measured cost as ["cpu=N mem=N"], or ["?"] when both axes are
+    [None] (when both are [None]). Pure; pairs with [pluc_cost_of_residual].
+    Mirrors [string_of_pluc_cost] in Karda / AdaBasic. *)
+let string_of_pluc_cost (c : pluc_cost) : string =
+  match (c.cpu, c.mem) with
+  | Some cpu, Some mem -> Printf.sprintf "cpu=%d mem=%d" cpu mem
+  | Some cpu, None -> Printf.sprintf "cpu=%d mem=?" cpu
+  | None, Some mem -> Printf.sprintf "cpu=? mem=%d" mem
+  | None, None -> "?"
