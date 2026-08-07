@@ -101,7 +101,8 @@ let config () : Backend_config.t =
     language_id;
     language_version;
     pretty = true;
-    emit_source_map = true;
+    (* DEF-012: no empty source-map skeleton — locs are None for hand residual. *)
+    emit_source_map = false;
   }
 
 let input_of (program : Cps_ast.program) : Backend_input.t =

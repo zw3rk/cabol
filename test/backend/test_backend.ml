@@ -562,6 +562,26 @@ let test_def010_recursive_fold_api _ =
   assert_bool "DEF-010 fold reject Failure" (Eval_reference.is_failure ev_bad);
   assert_bool "cek bound positive" (Residual_list_rec.cek_step_bound > 0)
 
+(** DEF-012: Residual_c01 does not emit empty source_map skeleton. *)
+let test_def012_residual_c01_no_empty_map _ =
+  let out = Residual_c01.compile_c01 ~need:5 () in
+  match out.artifacts with
+  | None -> assert_failure "Residual_c01 compile"
+  | Some arts ->
+      assert_bool "DEF-012: source_map_v3 must be None (no empty theater)"
+        (arts.source_map_v3 = None)
+
+(** DEF-012: Residual_list_rec does not emit empty source_map skeleton. *)
+let test_def012_list_rec_no_empty_map _ =
+  let out =
+    Residual_list_rec.compile_recursive_fold ~threshold:1 ~items:[ 1; 2 ] ()
+  in
+  match out.artifacts with
+  | None -> assert_failure "list_rec compile"
+  | Some arts ->
+      assert_bool "DEF-012 list_rec: source_map_v3 None"
+        (arts.source_map_v3 = None)
+
 (** DEF-002: UnMapData reduces Map ADA Value. *)
 let test_def002_unmap_data _ =
   let open Cabol_uplc.Uplc_ast in
@@ -646,6 +666,10 @@ let suite =
          >:: test_def010_recursive_fold_api;
          "DEF-002: UnMapData Map ADA Value"
          >:: test_def002_unmap_data;
+         "DEF-012: Residual_c01 no empty source map"
+         >:: test_def012_residual_c01_no_empty_map;
+         "DEF-012: Residual_list_rec no empty source map"
+         >:: test_def012_list_rec_no_empty_map;
          "eval: evaluate_validator C00 accept"
          >:: test_eval_validator_entry_c00_accept;
          "eval: evaluate_validator C00 reject"

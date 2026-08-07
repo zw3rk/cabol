@@ -166,7 +166,8 @@ let config_for (name : string) : Backend_config.t =
     language_version = "0.0.0";
     compiler_version = "adabasic-residual";
     deterministic_seed = "adabasic-residual-" ^ name;
-    emit_source_map = true;
+    (* DEF-012: hand residual has no source_map_locs — do not emit empty map. *)
+    emit_source_map = false;
   }
 
 (** Build a [Backend_input.t] for a residual program (No_fields, Spending). *)

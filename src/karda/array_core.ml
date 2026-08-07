@@ -1844,12 +1844,10 @@ let compile_bulk_table_row_multicol_sum_residual ?config ~(name : string)
     key) on chain: [tailList fields] drops the key column, then [headList]
     takes lovelace → [unIData] → [addInteger].
 
-    {b CEK honesty:} the in-tree [Eval_reference] does {e not} reduce [bData]
-    (it falls to [Unsupported]), so a B+I residual is [Unsupported] there, not
-    unit/Failure. The residual is still real UPLC — [pluc] (0.2.0) supports
-    [bData] and measures it in real ledger units. Do {e not} fake unit/Failure
-    under the in-tree CEK; assert [is_unsupported] and the real UPLC shape
-    ([bData]/[constrData]/[tailList] field drop). *)
+    Product-hard bar (DEF-008): BE-009 reduces [bData], so the residual is
+    observational under [Eval_reference] — accept (sum ≥ threshold) → unit,
+    reject → Failure. Walk projects field1 (lovelace) after [tailList] drops
+    the byte key column. *)
 
 (** Build a [List Data] of two-field row Data: each row is
     [Constr 0 [BData key_bytes; IData lovelace]]. Right-to-left: start from
@@ -2039,15 +2037,19 @@ let bulk_table_row_biloc_sum_residual_program ~(name : string)
     [headList]/[tailList]/[unConstrData]/[sndPair]/[tailList]/[headList]/
     [unIData] — plus a residual [addInteger] fold and the [PLte] check.
 
-    {b CEK honesty:} [bData] is not reduced by the in-tree [Eval_reference],
-    so the residual is [Unsupported] there. The residual is still real UPLC
-    ([pluc] 0.2.0 measures it). Do not fake unit/Failure under the in-tree
-    CEK; assert [is_unsupported] and the UPLC shape instead. N ≤
-    [max_bulk_residual_n]. *)
+    BE-009 reduces [bData] (DEF-008 product-hard): observational accept/reject
+    under [Eval_reference]. N ≤ [max_bulk_residual_n]. *)
 let compile_bulk_table_row_biloc_sum_residual ?config ~(name : string)
     ~(rows : (string * int) list) ~(threshold : int) ~(reject_message : string) () :
     Compile.compile_outcome =
-  let config = Option.value config ~default:(default_config ()) in
+  (* DEF-012: hand residual has no locs — do not emit empty source-map skeleton. *)
+  let config =
+    match config with
+    | Some c -> c
+    | None ->
+        let c = default_config () in
+        { c with emit_source_map = false }
+  in
   let program =
     bulk_table_row_biloc_sum_residual_program ~name ~rows ~threshold
       ~reject_message
@@ -2277,7 +2279,14 @@ let constr_row_recursive_sum_residual_program ~(name : string)
 let compile_constr_row_recursive_sum_residual ?config ~(name : string)
     ~(amounts : int list) ~(threshold : int) ~(reject_message : string) () :
     Compile.compile_outcome =
-  let config = Option.value config ~default:(default_config ()) in
+  (* DEF-012: hand residual, no locs — no empty source-map skeleton. *)
+  let config =
+    match config with
+    | Some c -> c
+    | None ->
+        let c = default_config () in
+        { c with emit_source_map = false }
+  in
   let program =
     constr_row_recursive_sum_residual_program ~name ~amounts ~threshold
       ~reject_message

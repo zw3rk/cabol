@@ -79,7 +79,7 @@ let builtin_arity = function
   | Uplc_ast.IData | Uplc_ast.UnIData | Uplc_ast.MkNilData
   | Uplc_ast.UnConstrData | Uplc_ast.FstPair | Uplc_ast.SndPair
   | Uplc_ast.UnListData | Uplc_ast.ListData | Uplc_ast.UnMapData
-  | Uplc_ast.MapData ->
+  | Uplc_ast.MapData | Uplc_ast.BData | Uplc_ast.UnBData ->
       1
   | Uplc_ast.ConstrData -> 2
       (* Integer tag → List Data → Constr Data (W15 table-row residual) *)
@@ -163,7 +163,13 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
   | Uplc_ast.UnIData, [ VConst (Uplc_ast.Data (Uplc_ast.I z)) ] ->
       Ok (VConst (Uplc_ast.Integer z))
   | Uplc_ast.UnIData, _ -> Error (Step_fail "unIData: expected I Data")
-  (* Tier-12: UnListData unwraps DataList into a walkable List Data (outputs
+  (* DEF-008: BData/UnBData so multicol B-key row residuals are CEK-observable. *)
+  | Uplc_ast.BData, [ VConst (Uplc_ast.ByteString bs) ] ->
+      Ok (VConst (Uplc_ast.Data (Uplc_ast.B bs)))
+  | Uplc_ast.BData, _ -> Error (Step_fail "bData: expected bytestring")
+  | Uplc_ast.UnBData, [ VConst (Uplc_ast.Data (Uplc_ast.B bs)) ] ->
+      Ok (VConst (Uplc_ast.ByteString bs))
+  | Uplc_ast.UnBData, _ -> Error (Step_fail "unBData: expected B Data")  (* Tier-12: UnListData unwraps DataList into a walkable List Data (outputs
      residual / A1 FOR EACH). ListData is the inverse for residual builders. *)
   | Uplc_ast.UnListData, [ VConst (Uplc_ast.Data (Uplc_ast.DataList ds)) ] ->
       let consts = List.map (fun d -> Uplc_ast.Data d) ds in

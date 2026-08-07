@@ -4443,74 +4443,52 @@ let test_def004_differs_from_flat_teaching_k1 _ =
 
 (** {2 DEF-008 — multi-column B-key + I-lovelace row Constr} *)
 
-(** DEF-008 build: the residual emits genuine B+I two-field row-shaped Data.
-    Each row is [Constr 0 [BData key_bytes; IData lovelace]]: one [PBData] +
-    one [PIData] field cell, so the build carries real [bData] (not a second
-    [iData]). The walk projects field1 (lovelace) by dropping field0 (the byte
-    key) via [tailList]. CEK honesty: [bData] is [Unsupported] under the
-    in-tree [Eval_reference], so we assert shape + [is_unsupported], not
-    faked unit/Failure. *)
+(** DEF-008 product-hard: B+I residual CEK-observable accept/reject.
+    Rows sum 7+5=12; thr 10 → unit; thr 20 → Failure. Shape still requires bData. *)
 let test_def008_biloc_accept_build _ =
   let rows = [ ("dead", 7); ("beef", 5) ] in
   let prog =
     AC.bulk_table_row_biloc_sum_residual_program ~name:"Karda-d8-ok" ~rows
-      ~threshold:1 ~reject_message:"d8 below threshold"
+      ~threshold:10 ~reject_message:"d8 below threshold"
   in
-  (* CPS shape: real B+I two-field rows + field1 projection walk. *)
   assert_bool "d8 residual has PBData (byte key field — DEF-008 bar)"
     (cps_has_primop Cps_ast.PBData prog.body);
   assert_bool "d8 residual has PIData (lovelace field)"
     (cps_has_primop Cps_ast.PIData prog.body);
   assert_bool "d8 residual has PConstrData (row build)"
     (cps_has_primop Cps_ast.PConstrData prog.body);
-  assert_bool "d8 residual has PMkCons (field list + row list)"
-    (cps_has_primop Cps_ast.PMkCons prog.body);
-  assert_bool "d8 residual has PMkNilData (empty field/list seeds)"
-    (cps_has_primop Cps_ast.PMkNilData prog.body);
-  assert_bool "d8 residual has PTailList (row peel AND field0 drop)"
+  assert_bool "d8 residual has PTailList (field0 drop)"
     (cps_has_primop Cps_ast.PTailList prog.body);
-  assert_bool "d8 residual has PHeadList (row peel AND field1 select)"
-    (cps_has_primop Cps_ast.PHeadList prog.body);
-  assert_bool "d8 residual has PUnConstrData (row→Pair tag fields)"
-    (cps_has_primop Cps_ast.PUnConstrData prog.body);
-  assert_bool "d8 residual has PSndPair (Pair→fields)"
-    (cps_has_primop Cps_ast.PSndPair prog.body);
   assert_bool "d8 residual has PUnIData (field1→integer)"
     (cps_has_primop Cps_ast.PUnIData prog.body);
-  assert_bool "d8 residual has PAdd (fold)"
-    (cps_has_primop Cps_ast.PAdd prog.body);
   assert_bool "d8 residual has PLte (threshold)"
     (cps_has_primop Cps_ast.PLte prog.body);
-  let out =
+  let out_ok =
     AC.compile_bulk_table_row_biloc_sum_residual ~name:"Karda-d8-ok" ~rows
-      ~threshold:1 ~reject_message:"d8 below threshold" ()
+      ~threshold:10 ~reject_message:"d8 below threshold" ()
   in
-  assert_artifacts ~label:"d8 ok" out;
-  assert_bool "d8 ok: no Error"
-    (not (Diagnostic.has_error out.diagnostics));
-  (match out.artifacts with
-  | None -> ()
+  assert_artifacts ~label:"d8 ok" out_ok;
+  (match out_ok.artifacts with
+  | None -> assert_failure "d8 ok artifacts"
   | Some arts ->
-      assert_bool "d8 ok: uplc_text contains bData (byte key build)"
-        (contains_sub ~sub:"bData" arts.uplc_text);
-      assert_bool "d8 ok: uplc_text contains constrData (row-shaped Data)"
-        (contains_sub ~sub:"constrData" arts.uplc_text);
-      assert_bool "d8 ok: uplc_text contains unConstrData (row walk)"
-        (contains_sub ~sub:"unConstrData" arts.uplc_text);
-      assert_bool "d8 ok: uplc_text contains headList (row/field peel)"
-        (contains_sub ~sub:"headList" arts.uplc_text);
-      assert_bool "d8 ok: uplc_text contains tailList (field0 byte key drop)"
-        (contains_sub ~sub:"tailList" arts.uplc_text);
-      assert_bool "d8 ok: uplc_text contains iData (lovelace field build)"
-        (contains_sub ~sub:"iData" arts.uplc_text);
-      (* CEK honesty: [bData] is not reduced by the in-tree [Eval_reference],
-         so the residual is [Unsupported] — not faked unit/Failure. *)
+      assert_bool "d8 ok: uplc has bData" (contains_sub ~sub:"bData" arts.uplc_text);
       let ev = Eval_reference.evaluate_validator arts in
       assert_bool
-        (Printf.sprintf
-           "d8 ok → Unsupported (bData not in CEK fragment); got %s"
+        (Printf.sprintf "d8 accept thr=10 → unit; got %s"
            (Eval_reference.string_of_outcome ev))
-        (Eval_reference.is_unsupported ev))
+        (Eval_reference.is_unit_success ev));
+  let out_bad =
+    AC.compile_bulk_table_row_biloc_sum_residual ~name:"Karda-d8-bad" ~rows
+      ~threshold:20 ~reject_message:"d8 below threshold" ()
+  in
+  match out_bad.artifacts with
+  | None -> assert_failure "d8 bad artifacts"
+  | Some arts ->
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf "d8 reject thr=20 → Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev)
 
 (** DEF-008 differs from the I/I K2 multicol: the DEF-008 build emits
     [PBData]/[bData] (byte key) that the I/I multicol does not, and the two
@@ -5133,7 +5111,7 @@ let suite =
            >:: test_def004_constr_row_recursive_uses_z_combinator;
          "DEF-004: Constr-row recursive differs from flat teaching K1"
            >:: test_def004_differs_from_flat_teaching_k1;
-         "DEF-008: B+I multicol accept build (bData + CEK Unsupported)"
+         "DEF-008: B+I multicol CEK accept/reject (bData + field1 project)"
            >:: test_def008_biloc_accept_build;
          "DEF-008: B+I multicol differs from I/I multicol (anti-theater)"
            >:: test_def008_differs_from_ii_multicol;

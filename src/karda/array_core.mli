@@ -524,10 +524,8 @@ val compile_bulk_table_row_multicol_sum_residual :
     The build emits genuine [bData] (not a second [iData]); the walk projects
     field1 (lovelace) by dropping the byte key on chain ([tailList fields]).
 
-    {b CEK honesty:} [bData] is not reduced by the in-tree [Eval_reference],
-    so the residual is [Unsupported] there (assert [is_unsupported] + the
-    UPLC shape, not faked unit/Failure). [pluc] (0.2.0) measures it. N ≤
-    [max_bulk_residual_n]. *)
+    BE-009 reduces [bData]: observational accept (sum ≥ thr → unit) / reject
+    (Failure). N ≤ [max_bulk_residual_n]. *)
 
 (** Build residual CPS for the DEF-008 B-key + I-lovelace multi-column row
     Constr residual: [List Data] of [Constr 0 [BData key_bytes; IData
@@ -544,8 +542,8 @@ val bulk_table_row_biloc_sum_residual_program :
     emitted UPLC carries one [bData] + one [iData] + two [mkCons] per row +
     [constrData] (build), and the [headList]/[tailList]/[unConstrData]/
     [sndPair]/[tailList]/[headList]/[unIData] field1-projection walk, plus a
-    residual [addInteger] fold and [PLte] check. [bData] is [Unsupported] under
-    the in-tree [Eval_reference]; [pluc] measures it. *)
+    residual [addInteger] fold and [PLte] check. Observational under BE-009
+    (unit / Failure). *)
 val compile_bulk_table_row_biloc_sum_residual :
   ?config:Cabol_backend.Backend_config.t ->
   name:string ->
