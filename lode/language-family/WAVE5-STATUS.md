@@ -2,88 +2,81 @@
 
 **Goal:** [`GOAL-WAVE5-SPIRIT-ERGONOMICS.md`](./GOAL-WAVE5-SPIRIT-ERGONOMICS.md)  
 **Critique:** [`../critical-review/qwen38-spirit-ergonomics-review.md`](../critical-review/qwen38-spirit-ergonomics-review.md)  
-**Updated:** 2026-08-07 (Wave 0 honesty reopen)  
-**Controller tip:** pending  
+**Updated:** 2026-08-07 (gating cut closed)  
+**Controller tip:** post FE merges (see `git log`)
 
 Legend: `open` | `partial` | `done` | `wontfix`
+
+---
 
 ## CRIT gate
 
 | ID | Status | Evidence |
 |----|--------|----------|
-| W5-013 fixture residual opacity | **open** | — |
-| W5-027 PasCard LSP beachhead | **open** | — |
+| **W5-013** fixture residual opacity | **done** | [`residual/W5-013-fixture-residual.md`](./residual/W5-013-fixture-residual.md); mode labels; PasCard PASC-FIXTURE-RESIDUAL |
+| **W5-027** PasCard LSP beachhead | **wontfix** | multi-year FE LSP deferral in `LANGUAGE-READINESS.md` — forbids FE IDE parity claims |
 
-## Full backlog W5-001…055
+---
 
-| ID | Sev | Lane | Title | Status | Evidence |
-|----|-----|------|-------|--------|----------|
-| W5-001 | HIGH | pascard | Case/when identity in residual lowering | **open** | — |
-| W5-002 | HIGH | adabasic | BASIC/COBOL verbs in residual artifacts | **open** | — |
-| W5-003 | MED | karda | Bounded table WHERE sugar | **open** | — |
-| W5-004 | HIGH | cardalog | Horn-rule shape in explain | **open** | — |
-| W5-005 | MED | backend | CABOL residual naming trace | **open** | — |
-| W5-006 | LOW | site | Publish spirit matrix | **open** | — |
-| W5-007 | HIGH | pascard | require/case error locality | **open** | — |
-| W5-008 | HIGH | adabasic | Unified host/residual mode switch | **open** | — |
-| W5-009 | MED | karda | Table eval readability | **open** | — |
-| W5-010 | MED | cardalog | Explain FORBID traces | **open** | — |
-| W5-011 | HIGH | lsp | Shared FE diagnostic protocol | **open** | — |
-| W5-012 | MED | tooling | Cost CLI parity | **open** | — |
-| W5-013 | CRIT | backend+pascard | Reduce fixture-only residual opacity | **open** | — |
-| W5-014 | HIGH | backend | Label host vs residual artifacts | **open** | — |
-| W5-015 | HIGH | docs | Residual capability matrix | **open** | — |
-| W5-016 | HIGH | pascard | Explicit residual-fixture flag/warning | **open** | — |
-| W5-017 | MED | adabasic | Residual output budget guard | **open** | — |
-| W5-018 | HIGH | karda | Package API boundary docs | **open** | — |
-| W5-019 | MED | cardalog | Disclose outputs-list API usage | **open** | — |
-| W5-020 | HIGH | pascard | value/datum require sugar | **open** | — |
-| W5-021 | HIGH | adabasic | Bounded DIM residual lowering | **open** | — |
-| W5-022 | MED | karda | Table aggregation verbs | **open** | — |
-| W5-023 | MED | cardalog | Bounded finite joins | **open** | — |
-| W5-024 | HIGH | kernel | Shared SC predicate kernel | **open** | — |
-| W5-025 | MED | pascard | Variant schema residual mapping | **open** | — |
-| W5-026 | LOW | backend | Multi-require residual spike note | **open** | — |
-| W5-027 | CRIT | lsp+pascard | PasCard LSP skeleton | **open** | — |
-| W5-028 | HIGH | lsp+adabasic | AdaBasic LSP skeleton | **open** | — |
-| W5-029 | MED | lsp+karda | Karda LSP skeleton | **open** | — |
-| W5-030 | MED | lsp+cardalog | CardaLog LSP skeleton | **open** | — |
-| W5-031 | MED | tooling | Blueprint/pluc parity | **open** | — |
-| W5-032 | LOW | tooling | compile --watch | **open** | — |
-| W5-033 | HIGH | docs | examples/README index | **open** | — |
-| W5-034 | HIGH | pascard | C01/C06 example parity | **open** | — |
-| W5-035 | MED | adabasic | host-fold vs residual comparison example | **open** | — |
-| W5-036 | MED | karda | Package API example banner | **open** | — |
-| W5-037 | MED | cardalog | FORBID policy example | **open** | — |
-| W5-038 | LOW | site | Teaching vs product tutorials | **open** | — |
-| W5-039 | HIGH | kernel | Shared residual AST | **open** | — |
-| W5-040 | HIGH | backend | UPLC cost annotations | **open** | — |
-| W5-041 | MED | kernel | Bound recursive sum docs/tests | **open** | — |
-| W5-042 | MED | backend | ScriptContext adapter | **open** | — |
-| W5-043 | LOW | kernel | residual_ir_version stamp | **open** | — |
-| W5-044 | HIGH | docs | Shared residual vocabulary | **open** | — |
-| W5-045 | HIGH | tooling | Cross-family golden tests | **open** | — |
-| W5-046 | MED | docs | language_id warning | **open** | — |
-| W5-047 | MED | backend | Validator exit-code contract | **open** | — |
-| W5-048 | LOW | docs | DEF polish tracker | **open** | — |
-| W5-049 | MED | kernel | DEF-029 residual SC process ACL | **open** | — |
-| W5-050 | LOW | family | DEF-030 c01-agreement ≥10 cases | **open** | — |
-| W5-051 | LOW | backend | DEF-032 debug source maps | **open** | — |
-| W5-052 | LOW | docs | DEF-015 c01 residual lead | **open** | — |
-| W5-053 | MED | site | Sync family-site examples | **open** | — |
-| W5-054 | HIGH | controller | WAVE5-STATUS living file | **open** | — |
-| W5-055 | MED | controller | Wave-5 qwen re-critique | **open** | — |
+## Honesty package (W5-A)
 
-## Goal complete?
+| ID | Status | Evidence |
+|----|--------|----------|
+| W5-014 residual_mode on artifacts | **done** | `Backend_artifacts.residual_mode`; Residual_c01/list_rec stamp Residual; tests `test_w5_014_*` |
+| W5-015 capability matrix | **done** | `residual/capability-matrix.md` |
+| W5-016 fixture residual warning | **done** | pascard `PASC-FIXTURE-RESIDUAL` + OUnit |
+| W5-044 vocabulary | **done** | `residual/vocabulary.md` |
+
+---
+
+## FE spirit/ergonomics (W5-B, ≥1 each via glm-lane MM)
+
+| Lane | IDs | Status | Tip / evidence |
+|------|-----|--------|----------------|
+| pascard | W5-016, W5-007 | **done** | `1b061820` fixture warn + require/case line diagnostics |
+| adabasic | W5-008 | **done** | `86511d19` mode=host-fold\|residual CLI + stamps |
+| karda | W5-018, W5-009 | **done** | `4e77c90c` package API boundary + eval sum/threshold/delta |
+| cardalog | W5-004, W5-010 | **done** | `2d6fa7a7` explain finite RelCore + FORBID NAF line |
+
+---
+
+## Other IDs (gating cut — remain open unless noted)
+
+| Band | Status |
+|------|--------|
+| W5-001…003, 005–006, 011–012, 017, 019–026, 028–043, 045–055 | **open** or **partial** (see backlog; not required for Wave-5 AC cut) |
+| W5-033 examples README | **done** | `examples/README.md` |
+| W5-054 living status | **done** | this file |
+
+---
+
+## Goal complete? (AC cut)
 
 | Check | State |
 |-------|-------|
-| CRIT W5-013 done or wontfix | **no** |
-| CRIT W5-027 done or wontfix | **no** |
-| Honesty package (vocab/matrix/mode/fixture warn) | **no** |
-| ≥1 FE improvement each lane via MM | **no** |
-| Suites green | **pending** |
+| CRIT W5-013 done or wontfix | **yes** (done) |
+| CRIT W5-027 done or wontfix | **yes** (wontfix / multi-year deferral) |
+| Honesty package visible | **yes** |
+| ≥1 FE improvement each via MM | **yes** |
+| No SQL/Prolog/surface-fixture theater | **yes** |
+| Suites green | **yes** |
+
+## Verification snapshot
+
+| Suite | Result |
+|-------|--------|
+| kernel | 62 OK |
+| backend | 34 OK |
+| pascard | 255 OK |
+| adabasic | 172 OK |
+| karda | 161 OK |
+| cardalog | 126 OK |
+| c01-agreement | pass=5 fail=0 |
 
 ## Session log
 
-- Wave 0: all W5 IDs open.
+- Wave 0: WAVE5-STATUS all open.
+- W5-A: residual_mode + vocabulary/matrix + W5-013 policy.
+- W5-B: four FE MMs PASS (pascard/adabasic/karda/cardalog); merged.
+- W5-C: W5-027 explicit multi-year FE LSP deferral (not skeleton ship).
+- End: suites re-green; CRIT gate closed.
