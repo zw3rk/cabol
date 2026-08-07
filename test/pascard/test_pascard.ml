@@ -1126,6 +1126,62 @@ let test_sc_fixture_c01_accept_eval _ =
        (Eval_reference.string_of_outcome ev))
     (Eval_reference.is_unit_success ev)
 
+(** W5-016: [with_sc_fixture] / [eval_with_sc_fixture] emit the stable
+    [PASC-FIXTURE-RESIDUAL] Warning stating this is fixture-residual mode
+    (host injects flat ints; not pure surface SC Data residual alone). *)
+let test_w5_fixture_residual_warning_eval _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let p = Pascard.c01_from_sc_fixture fx in
+  (* The warning must be queryable after the compile/eval path that uses
+     with_sc_fixture. *)
+  let out, _ev = Pascard.eval_with_sc_fixture fx p in
+  assert_bool "fixture-residual warning present after eval_with_sc_fixture"
+    (Pascard.has_fixture_residual_warning out.diagnostics);
+  (* No Error diagnostics — the Warning must not flip the outcome to failure. *)
+  assert_artifacts_ok ~label:"W5 fixture-residual warning eval" out
+
+(** W5-016: the warning is also emitted on [eval_with_sc_fixture_data]
+    (with_sc_fixture flat inject is still in effect alongside the SC blob). *)
+let test_w5_fixture_residual_warning_data _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let p = Pascard.c01_from_sc_fixture fx in
+  let out, _ev = Pascard.eval_with_sc_fixture_data fx p in
+  assert_bool "fixture-residual warning present after eval_with_sc_fixture_data"
+    (Pascard.has_fixture_residual_warning out.diagnostics);
+  assert_artifacts_ok ~label:"W5 fixture-residual warning data" out
+
+(** W5-016: the emitted warning carries the exact stable code, severity, and a
+    message that names fixture-residual / with_sc_fixture. *)
+let test_w5_fixture_residual_warning_shape _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let p = Pascard.c01_from_sc_fixture fx in
+  let out, _ev = Pascard.eval_with_sc_fixture fx p in
+  let w =
+    List.find_opt
+      (fun (d : Diagnostic.t) ->
+        String.equal d.code Pascard.fixture_residual_warning_code)
+      out.diagnostics
+  in
+  match w with
+  | None -> assert_failure "PASC-FIXTURE-RESIDUAL diagnostic not found"
+  | Some d ->
+      assert_equal ~msg:"warning severity" Diagnostic.Warning d.severity;
+      assert_equal ~printer:(fun s -> s)
+        ~msg:"warning code"
+        Pascard.fixture_residual_warning_code d.code;
+      assert_bool "message mentions fixture-residual"
+        (contains_substr d.message "fixture-residual");
+      assert_bool "message mentions with_sc_fixture"
+        (contains_substr d.message "with_sc_fixture")
+
+(** W5-016: a plain [compile_program] (no with_sc_fixture) must NOT carry the
+    fixture-residual warning — the warning is specific to the fixture path. *)
+let test_w5_no_fixture_residual_warning_plain_compile _ =
+  let p = Pascard.always_accept_ast () in
+  let out = Pascard.compile_program p in
+  assert_bool "plain compile has no fixture-residual warning"
+    (not (Pascard.has_fixture_residual_warning out.diagnostics))
+
 let test_sc_fixture_c01_reject_redeemer_eval _ =
   let fx = Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture () in
   let p = Pascard.c01_from_sc_fixture fx in
@@ -1777,6 +1833,34 @@ let test_parse_case_errors_located _ =
         (contains_substr msg "line ");
       assert_bool "mentions case/when"
         (contains_substr msg "when" || contains_substr msg "case")
+
+(** W5-007: a bad [require-*] arity error must name the source line of the bad
+    require (so the programmer can jump straight to it). The bad require is on
+    physical line 3. *)
+let test_parse_bad_require_located _ =
+  (* require-eq on line 3 is missing its second operand. *)
+  let src = "program P\nparams ctx\nrequire-eq 1\naccept\n" in
+  match Pascard.Parse.of_string src with
+  | Ok _ -> assert_failure "bad require-eq arity should fail"
+  | Error msg ->
+      assert_bool "bad require mentions a line"
+        (contains_substr msg "line ");
+      assert_bool "bad require points at line 3"
+        (contains_substr msg "line 3")
+
+(** W5-007: a bad [case] arm (missing [when] before end-case) must name the
+    line of the malformed construct. The [case]/[end-case] is on lines 3–4. *)
+let test_parse_bad_case_when_located _ =
+  let src =
+    "program P\nparams ctx\ncase tag\nend-case\naccept\n"
+  in
+  match Pascard.Parse.of_string src with
+  | Ok _ -> assert_failure "case with no when should fail"
+  | Error msg ->
+      assert_bool "bad case mentions a line"
+        (contains_substr msg "line ");
+      assert_bool "bad case points at line 3 or 4"
+        (contains_substr msg "line 3" || contains_substr msg "line 4")
 
 let test_surface_c01_case_file _ =
   let path = Filename.concat examples_dir "c01_case_redeemer.pascard" in
@@ -5502,6 +5586,14 @@ let suite =
          >:: test_schema_c03_lock_compile_eval;
          "S-SC: c01_from_sc_fixture accept eval"
          >:: test_sc_fixture_c01_accept_eval;
+         "W5-016: fixture-residual warning on eval_with_sc_fixture"
+         >:: test_w5_fixture_residual_warning_eval;
+         "W5-016: fixture-residual warning on eval_with_sc_fixture_data"
+         >:: test_w5_fixture_residual_warning_data;
+         "W5-016: fixture-residual warning shape (code/severity/message)"
+         >:: test_w5_fixture_residual_warning_shape;
+         "W5-016: plain compile has no fixture-residual warning"
+         >:: test_w5_no_fixture_residual_warning_plain_compile;
          "S-SC: c01_from_sc_fixture reject redeemer eval"
          >:: test_sc_fixture_c01_reject_redeemer_eval;
          "S-036: shared deadline reject axis"
@@ -5552,6 +5644,10 @@ let suite =
          "PASC-0: multi-line if-eq block" >:: test_parse_if_eq_block;
          "PASC-0: multi-line if-lt block" >:: test_parse_if_lt_block;
          "PASC-0: case error is located" >:: test_parse_case_errors_located;
+         "W5-007: bad require-eq error names source line"
+         >:: test_parse_bad_require_located;
+         "W5-007: bad case/when error names source line"
+         >:: test_parse_bad_case_when_located;
          "PASC-1: schema_fingerprint API" >:: test_schema_fingerprint_api;
          "PASC-1: host_codec vesting Constr roundtrip"
          >:: test_host_codec_vesting_roundtrip;

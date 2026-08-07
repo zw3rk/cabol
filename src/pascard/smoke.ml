@@ -676,6 +676,49 @@ let program_backend_input ?purpose (prog : Ast.program) :
   | Error msg -> Error msg
   | Ok cps -> Ok (make_input ~purpose:(effective_purpose ?purpose prog) cps)
 
+(** Stable code for the fixture-residual warning (W5-016 / PASC-FIXTURE-RESIDUAL).
+
+    [with_sc_fixture] / [eval_with_sc_fixture] inject fixture scalars as flat
+    host [Let] int bindings — the host injects flat ints directly, this is
+    {e not} pure surface [Data] residual alone (use [eval_with_sc_data_project]
+    for the SC-Data-projected path). The warning makes that residual-honesty
+    distinction observable on the compile outcome diagnostics. *)
+let fixture_residual_warning_code = "PASC-FIXTURE-RESIDUAL"
+
+(** Human-readable fixture-residual warning message (W5-016). Mentions
+    [with_sc_fixture] / fixture-residual mode by name. *)
+let fixture_residual_warning_message : string =
+  "fixture-residual mode: with_sc_fixture injects flat host int bindings; \
+   this is not pure surface ScriptContext Data residual alone \
+   (use eval_with_sc_data_project for the SC-Data-projected path)"
+
+(** Build the stable [PASC-FIXTURE-RESIDUAL] Warning diagnostic emitted by
+    the [with_sc_fixture] / [eval_with_sc_fixture*] paths. *)
+let fixture_residual_warning : Diagnostic.t =
+  Diagnostic.warning ~code:fixture_residual_warning_code
+    ~message:fixture_residual_warning_message
+    ~help:
+      "remove with_sc_fixture for a pure surface program, or accept this \
+       residual-injection mode for host-bound scalars"
+    ~origin:Diagnostic.Lowering ~language_id ()
+
+(** [true] iff [diags] carries the fixture-residual Warning (W5-016).
+    Queryable from tests after [eval_with_sc_fixture] /
+    [eval_with_sc_fixture_data]. *)
+let has_fixture_residual_warning (diags : Diagnostic.t list) : bool =
+  List.exists
+    (fun d ->
+      d.Diagnostic.severity = Diagnostic.Warning
+      && String.equal d.Diagnostic.code fixture_residual_warning_code)
+    diags
+
+(** Append the fixture-residual warning to a compile outcome's diagnostics
+    (W5-016). Warnings never change [artifacts]; they only annotate the
+    outcome so callers/tests can observe fixture-residual mode. *)
+let with_fixture_residual_warning (out : Compile.compile_outcome) :
+    Compile.compile_outcome =
+  { out with diagnostics = out.diagnostics @ [ fixture_residual_warning ] }
+
 (** Inject [Sc_fixture.flat_int_params] as nested [Let] bindings (outermost
     last param first) so residual Require can see fixture scalars. Also
     attaches spending_view when fixture is Spending. *)
@@ -859,11 +902,16 @@ let c01_from_sc_fixture (fx : Cabol_kernel.Sc_fixture.t) : Ast.program =
   in
   with_sc_fixture fx base
 
-(** Compile + BE-009 observational outcome for a fixture-backed program. *)
+(** Compile + BE-009 observational outcome for a fixture-backed program.
+
+    Emits the stable [PASC-FIXTURE-RESIDUAL] Warning (W5-016) on the returned
+    outcome's diagnostics — [with_sc_fixture] injects flat host int bindings,
+    this is not pure surface ScriptContext Data residual alone. *)
 let eval_with_sc_fixture (fx : Cabol_kernel.Sc_fixture.t) (prog : Ast.program)
     : Compile.compile_outcome * Eval_reference.t =
   let prog = with_sc_fixture fx prog in
   let out = compile_program prog in
+  let out = with_fixture_residual_warning out in
   let ev =
     match out.artifacts with
     | None -> Eval_reference.Failure "compile failed"
@@ -873,11 +921,16 @@ let eval_with_sc_fixture (fx : Cabol_kernel.Sc_fixture.t) (prog : Ast.program)
 
 (** Like [eval_with_sc_fixture] but apply the fixture's ScriptContext
     [Data] blob via [evaluate_validator_with_data] (S1 / PASC-3 path).
-    Residual FE programs that ignore the arg still evaluate to unit. *)
+    Residual FE programs that ignore the arg still evaluate to unit.
+
+    Emits the stable [PASC-FIXTURE-RESIDUAL] Warning (W5-016) — the flat
+    host [Let] inject from [with_sc_fixture] is still in effect alongside
+    the SC-Data blob. *)
 let eval_with_sc_fixture_data (fx : Cabol_kernel.Sc_fixture.t)
     (prog : Ast.program) : Compile.compile_outcome * Eval_reference.t =
   let prog = with_sc_fixture fx prog in
   let out = compile_program prog in
+  let out = with_fixture_residual_warning out in
   let ctx = Cabol_kernel.Sc_fixture.to_script_context_data fx in
   let ev =
     match out.artifacts with
