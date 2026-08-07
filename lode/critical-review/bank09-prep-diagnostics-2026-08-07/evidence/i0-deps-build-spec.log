@@ -1,0 +1,5 @@
+⚠ [104/301] Replayed PlutusCore.UPLC.CekMachine
+warning: PlutusCore/UPLC/CekMachine.lean:312:4: declaration uses 'sorry'
+✔ [300/301] Built PlutusCore.Integer.Lemmas (176ms)
+✔ [301/301] Built CabolBlaster.Spec (3.1s)
+Build completed successfully (301 jobs).

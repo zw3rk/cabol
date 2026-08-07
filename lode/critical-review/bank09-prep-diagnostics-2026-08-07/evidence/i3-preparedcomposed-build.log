@@ -1,0 +1,7 @@
+⚠ [268/304] Replayed PlutusCore.UPLC.CekMachine
+warning: PlutusCore/UPLC/CekMachine.lean:312:4: declaration uses 'sorry'
+ℹ [302/304] Replayed CabolBlaster.Prepared
+info: CabolBlaster/Prepared.lean:16:0: Successfully decoded single CBOR hex 'artifacts/bank_09_twin_bank_double_satisfaction_defect.single-cbor.hex'
+✔ [303/304] Built CabolBlaster.PinnedConversion (2.2s)
+✔ [304/304] Built CabolBlaster.PreparedComposed (861ms)
+Build completed successfully (304 jobs).
