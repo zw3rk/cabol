@@ -1,0 +1,15 @@
+% Karda example — multi-row accept near the N<=8 bound.
+%
+% Four rows summing to 70, threshold 60 -> accept. Stays well within the
+% bulk-residual row bound (Array_core.max_bulk_residual_n = 8). Demonstrates
+% that the on-chain fold handles several contributors, not just one or two.
+%
+%   karda compile examples/karda/table_multi.karda -o /tmp/multi.uplc
+%   karda eval   examples/karda/table_multi.karda              # -> Success
+
+TABLE treasury
+ROW alice 10
+ROW bob   20
+ROW carol 15
+ROW dave  25
+THRESHOLD 60

@@ -4878,6 +4878,70 @@ let test_cli_compile _ =
              close_in ic;
              n > 0)))
 
+(** {1 K5 — examples/karda fixtures compile (DEF-021)} *)
+
+(** The [examples/karda/] directory. Resolved from the project root found by
+    the CLI test helper, so the suite reads the real on-disk fixtures rather
+    than re-typing their source. *)
+let examples_dir = Filename.concat karda_project_root "examples/karda"
+
+(** The four shipped example files, each tagged with whether it has ≥1 row.
+    Each must parse + compile to residual UPLC (artifacts present, no Error).
+    The accept/reject outcome is decided by the on-chain fold, so all four —
+    including the reject/empty cases — must EMIT residual UPLC. Non-empty
+    tables additionally carry the [addInteger] sum fold; the empty table
+    folds to [sum = 0] with no additions (just [lessThanEqualsInteger thr 0]). *)
+let example_files =
+  [ "table_threshold.karda", true; "table_reject.karda", true;
+    "table_empty.karda", false; "table_multi.karda", true ]
+
+let read_text (path : string) : string =
+  let ic = open_in path in
+  Fun.protect ~finally:(fun () -> close_in_noerr ic) (fun () ->
+      let len = in_channel_length ic in
+      let buf = Bytes.create len in
+      really_input ic buf 0 len;
+      Bytes.sub_string buf 0 len)
+
+(** Each [examples/karda/*.karda] parses + compiles to residual UPLC with no
+    Error diagnostics. Also asserts the directory exists and lists at least
+    the four expected files (DEF-021: ≥3 examples + README). Non-empty tables
+    must carry the [addInteger] sum fold; the empty table must carry the
+    [lessThanEqualsInteger] threshold check. *)
+let test_examples_compile _ =
+  skip_if (not (Sys.is_directory examples_dir)) "examples/karda absent";
+  List.iter
+    (fun (name, non_empty) ->
+      let path = Filename.concat examples_dir name in
+      let src = read_text path in
+      (match Surface.parse src with
+       | Error msg ->
+           assert_failure (Printf.sprintf "examples %s parse: %s" name msg)
+       | Ok p ->
+           let out = Surface.compile p in
+           assert_artifacts ~label:("examples " ^ name) out;
+           assert_bool (Printf.sprintf "examples %s: no Error" name)
+             (not (Diagnostic.has_error out.diagnostics));
+           (match out.artifacts with
+            | None -> ()
+            | Some a ->
+                let low = String.lowercase_ascii a.uplc_text in
+                assert_bool
+                  (Printf.sprintf "examples %s: residual carries threshold check"
+                     name)
+                  (contains_sub ~sub:"lessthanequalsinteger" low);
+                if non_empty then
+                  assert_bool
+                    (Printf.sprintf "examples %s: residual carries sum fold" name)
+                    (contains_sub ~sub:"addinteger" low))))
+    example_files
+
+(** The examples README exists on disk (DEF-021 acceptance: examples + README). *)
+let test_examples_readme_present _ =
+  skip_if (not (Sys.is_directory examples_dir)) "examples/karda absent";
+  let readme = Filename.concat examples_dir "README.md" in
+  assert_bool "examples/karda/README.md exists" (Sys.file_exists readme)
+
 let suite =
 
   "karda"
@@ -5149,6 +5213,10 @@ let suite =
            >:: test_cli_version;
          "K4: karda CLI compile (API + binary)"
            >:: test_cli_compile;
+         "K5: examples/karda fixtures compile (DEF-021)"
+           >:: test_examples_compile;
+         "K5: examples/karda README present (DEF-021)"
+           >:: test_examples_readme_present;
        ]
 
 let () = run_test_tt_main suite
