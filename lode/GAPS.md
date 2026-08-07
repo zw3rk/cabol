@@ -449,7 +449,7 @@ not near-term. Artifacts: `SCRATCH/corpus-24-complete/`.
 | bank-01 hyps→model | **proved** (LiftObs pure Lean) |
 | bank-01 reverse pin_spec `Success→model` | **Falsified** (CE: balAfter=−1; residual weaker than model) |
 | bank-01 `pinned_to_original` / congruence | **OPEN** — hPin always True so pin cannot carry leverage; need obs congr or criterion/strengthen |
-| bank-04/05/07/08 product Valid | historical occurs2 Valid; fresh rebuild may hang |
+| bank-04/05/07/08 product Valid | historical occurs2 Valid; **U1 verified rebuild 2026-08-07** (`make test-blaster-universal-lift-rebuild`) — fresh UniversalLift builds from HEAD with stable oleanSha256; bank-09 still hangs (see U3) |
 | bank-09 | timeout product Theorems; pin Valid only |
 | Integrity gates | `test-blaster-status` / product-integrity / axiom-allowlist **PASS** @17/24 |
 
