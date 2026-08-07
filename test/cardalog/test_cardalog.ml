@@ -4348,6 +4348,13 @@ let test_example_payment_forbid _ =
   assert_cardalog_example ~label:"example-payment-forbid" "payment_forbid"
     ~expect_path:Surface.RNafStandIn ~expect_accept:true
 
+(** examples/cardalog/payment_bare.clog — W6-030 bare Horn dual-parse
+    (accept; bare facts + bare rule route to the W10 rule-head residual;
+    derived ok sums 5 + 15 = 20 ≥ 10). *)
+let test_example_payment_bare _ =
+  assert_cardalog_example ~label:"example-payment-bare" "payment_bare"
+    ~expect_path:Surface.RRuleHead ~expect_accept:true
+
 let suite =
   "cardalog"
   >::: [
@@ -4554,6 +4561,8 @@ let suite =
          >:: test_example_payment_rule;
          "DEF-021 example payment_forbid.clog (W9 naf-stand-in accept)"
          >:: test_example_payment_forbid;
+         "W6-030 example payment_bare.clog (bare Horn rule-head accept)"
+         >:: test_example_payment_bare;
          (* CLOG-4 seed — stratified NOT on finite extensional facts *)
          "CLOG-4 not_holds closed-world NAF" >:: test_relcore_not_holds;
          "CLOG-4 safe(Who) NAF derive + witness" >:: test_relcore_naf_safe_derive;
