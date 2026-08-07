@@ -277,6 +277,31 @@ module Bound_coll : sig
     threshold:int ->
     t ->
     Cabol_backend.Compile.compile_outcome
+
+  (** Tier-12 X6 / P1: recursive Z-combinator list-sum residual (NOT N≤8 unroll).
+
+      Unlike the fixed-N unrolls above, this residual walks the list with a
+      {e recursive} Z-combinator loop ([VBuiltin "fix"] + [PNullList]/
+      [PHeadList]/[PTailList]/[PUnIData]/[PAdd]); the compiled UPLC is O(1) in
+      list length, only CEK steps scale O(N). PasCard-stamped adaptation of the
+      substrate X6 residual ([Cabol_backend.Residual_list_rec]); no
+      [max_sum_residual_n] guard. Accepts iff [threshold ≤ sum items]. *)
+  val to_recursive_sum_cps :
+    ?name:string ->
+    ?reject_message:string ->
+    threshold:int ->
+    t ->
+    Cabol_cps.Cps_ast.program
+
+  (** Compile {!to_recursive_sum_cps} stamped [language_id = "pascard"]
+      (recursive Z-combinator; no N≤8 guard). *)
+  val compile_recursive_sum :
+    ?config:Cabol_backend.Backend_config.t ->
+    ?name:string ->
+    ?reject_message:string ->
+    threshold:int ->
+    t ->
+    Cabol_backend.Compile.compile_outcome
 end
 
 (** {1 Pretty-printer (PASC-0 formatter prototype)} *)

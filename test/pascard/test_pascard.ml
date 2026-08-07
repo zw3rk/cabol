@@ -2414,6 +2414,26 @@ let rec cps_has_primop (target : Cabol_cps.Cps_ast.primop) = function
   | TSelect (t, _) | THalt t -> cps_has_primop target t
   | TValue _ | TVar _ | TError _ -> false
 
+(** Whether a CPS term contains a [TValue (VBuiltin name)] (e.g. the
+    Z-combinator [VBuiltin "fix"]). Used by the Tier-12 X6 / P1 recursive-sum
+    test to assert the residual lowers a genuine recursive loop. *)
+let rec cps_has_value_builtin (name : string) = function
+  | Cabol_cps.Cps_ast.TValue (Cabol_cps.Cps_ast.VBuiltin n) when n = name -> true
+  | TPrimApp (_, args, _) -> List.exists (cps_has_value_builtin name) args
+  | TLet (_, e, b) ->
+      cps_has_value_builtin name e || cps_has_value_builtin name b
+  | TLetCont (_, _, e, b) ->
+      cps_has_value_builtin name e || cps_has_value_builtin name b
+  | TApp (f, args) ->
+      cps_has_value_builtin name f
+      || List.exists (cps_has_value_builtin name) args
+  | TContApp (_, args) -> List.exists (cps_has_value_builtin name) args
+  | TIf (c, t, e) ->
+      cps_has_value_builtin name c || cps_has_value_builtin name t
+      || cps_has_value_builtin name e
+  | TSelect (t, _) | THalt t -> cps_has_value_builtin name t
+  | TValue _ | TVar _ | TError _ -> false
+
 (** PASC-4: residual fixed-length list sum (PAdd chain) + threshold accept. *)
 let test_bound_coll_sum_threshold_accept _ =
   match Pascard.Bound_coll.make ~name:"weights" ~max_len:8 [ 10; 20; 30 ] with
@@ -4897,6 +4917,157 @@ let test_list_walk_cost_formula_note _ =
       assert_bool "treasury BE-009 unit"
         (Eval_reference.is_unit_success (eval_validator_of_program p))
 
+(** Tier-12 X6 / P1: recursive Z-combinator list sum, N=12 (> N≤8 unroll bound).
+
+    The recursive path ([Pascard.Bound_coll.compile_recursive_sum]) walks the
+    list with a Z-combinator loop, not an unrolled [PAdd]/[HeadList] chain — so
+    N is not bounded by [Pascard.Bound_coll.max_sum_residual_n]. This is the
+    pascard-stamped adaptation of the substrate X6 residual
+    ([Cabol_backend.Residual_list_rec]): same recursive shape, stamped
+    [language_id = "pascard"]. Accept case: sum(1..12)=78 ≥ 50 → unit. *)
+let test_recursive_sum_n12_accept _ =
+  match Pascard.Bound_coll.make ~name:"xs" ~max_len:12 (List.init 12 succ) with
+  | Error e -> assert_failure e
+  | Ok c ->
+      let out = Pascard.Bound_coll.compile_recursive_sum ~threshold:50 c in
+      (match out.artifacts with
+      | None ->
+          let diags =
+            String.concat "; "
+              (List.map Diagnostic.to_string out.diagnostics)
+          in
+          assert_failure ("recursive sum accept compile: " ^ diags)
+      | Some arts ->
+          assert_bool "recursive sum uplc non-empty"
+            (String.length arts.uplc_text > 0);
+          (* Recursive walk drives PNullList at the loop test, not a fixed-N
+             unroll — so the compiled UPLC mentions nullList. *)
+          assert_bool "recursive sum mentions nullList"
+            (contains_substr arts.uplc_text "nullList"));
+      let ev =
+        match out.artifacts with
+        | None -> assert_failure "recursive sum accept: no artifacts"
+        | Some arts -> Eval_reference.evaluate_validator arts
+      in
+      assert_bool
+        (Printf.sprintf "recursive sum N=12 accept unit; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unit_success ev)
+
+(** Tier-12 X6 / P1: recursive Z-combinator list sum reject, N=12.
+
+    Same compiled residual as the accept case applied to the same list, but the
+    threshold (100) exceeds the sum (78) → the recursive walk ends with a
+    [PNullList]-true branch that errors. Opposite outcome on the same residual
+    is the anti-theater bar for the recursive path. *)
+let test_recursive_sum_n12_reject _ =
+  match Pascard.Bound_coll.make ~name:"xs" ~max_len:12 (List.init 12 succ) with
+  | Error e -> assert_failure e
+  | Ok c ->
+      let out = Pascard.Bound_coll.compile_recursive_sum ~threshold:100 c in
+      (match out.artifacts with
+      | None -> assert_failure "recursive sum reject compile"
+      | Some arts ->
+          assert_bool "recursive sum reject uplc non-empty"
+            (String.length arts.uplc_text > 0));
+      let ev =
+        match out.artifacts with
+        | None -> assert_failure "recursive sum reject: no artifacts"
+        | Some arts -> Eval_reference.evaluate_validator arts
+      in
+      assert_bool
+        (Printf.sprintf "recursive sum N=12 reject Failure; got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_failure ev)
+
+(** Tier-12 X6 / P1: recursive residual accepts beyond the N≤8 unroll bound.
+
+    The historic fixed-N unrolls are bounded by [max_sum_residual_n] (8); the
+    recursive path must accept N=9 (one past the unroll cap) and N=12 (well
+    past). This is the core X6 deliverable: a list fold not limited to
+    max_n=8. Accepts because sum(1..9)=45 ≥ 30 and sum(1..12)=78 ≥ 30. *)
+let test_recursive_sum_beyond_unroll_cap _ =
+  let beyond_unroll = [ 9; 12 ] in
+  List.iter
+    (fun n ->
+      match
+        Pascard.Bound_coll.make
+          ~name:(Printf.sprintf "rec%d" n)
+          ~max_len:n (List.init n succ)
+      with
+      | Error e -> assert_failure e
+      | Ok c ->
+          let out =
+            Pascard.Bound_coll.compile_recursive_sum ~threshold:30 c
+          in
+          let ev =
+            match out.artifacts with
+            | None ->
+                let diags =
+                  String.concat "; "
+                    (List.map Diagnostic.to_string out.diagnostics)
+                in
+                assert_failure
+                  (Printf.sprintf "recursive N=%d compile: %s" n diags)
+            | Some arts -> Eval_reference.evaluate_validator arts
+          in
+          assert_bool
+            (Printf.sprintf
+               "recursive N=%d (>max_sum_residual_n=8) accept unit; got %s" n
+               (Eval_reference.string_of_outcome ev))
+            (Eval_reference.is_unit_success ev))
+    beyond_unroll
+
+(** Tier-12 X6 / P1: recursive CPS carries the Z-combinator loop, not an unroll.
+
+    The recursive residual ([to_recursive_sum_cps]) must lower the [VBuiltin
+    "fix"] Z-combinator and a single [PNullList] loop test (the walk body),
+    not the N-deep unrolled [PHeadList]/[PTailList] chain that
+    [to_list_walk_sum_cps] emits. This is the compile-shape evidence that the
+    path is genuinely recursive (O(1) UPLC body) rather than a disguised
+    unroll. *)
+let test_recursive_sum_cps_is_z_combinator _ =
+  match Pascard.Bound_coll.make ~name:"xs" ~max_len:12 (List.init 12 succ) with
+  | Error e -> assert_failure e
+  | Ok c ->
+      let cps =
+        Pascard.Bound_coll.to_recursive_sum_cps ~threshold:50 c
+      in
+      assert_bool "recursive CPS has Z-combinator (VBuiltin fix)"
+        (cps_has_value_builtin "fix" cps.body);
+      (* The loop body is fixed-size: exactly one PNullList at the loop test.
+         A fixed-N unroll of N=12 would have many PHeadList/PNullList sites. *)
+      assert_bool "recursive CPS has PNullList loop test"
+        (cps_has_primop Cabol_cps.Cps_ast.PNullList cps.body);
+      assert_bool "recursive CPS has PHeadList in the cons branch"
+        (cps_has_primop Cabol_cps.Cps_ast.PHeadList cps.body)
+
+(** Tier-12 X6 / P1: N≤8 unrolled teaching paths stay green alongside recursive.
+
+    The recursive path is additive — the fixed-N unrolled residuals
+    ([to_sum_threshold_program] / [to_list_walk_sum_cps]) must keep working as
+    teaching paths. This guards deliverable #3 (keep existing N≤8 unrolled
+    residual green). *)
+let test_recursive_path_keeps_unrolled_teaching_green _ =
+  match Pascard.Bound_coll.make ~name:"xs" ~max_len:8 [ 10; 20; 5 ] with
+  | Error e -> assert_failure e
+  | Ok c ->
+      (* Fixed-N PAdd unroll. *)
+      let p_unroll = Pascard.Bound_coll.to_sum_threshold_program ~threshold:30 c in
+      assert_bool "unrolled sum BE-009 unit"
+        (Eval_reference.is_unit_success (eval_validator_of_program p_unroll));
+      (* Fixed-N list-walk residual. *)
+      let out_walk =
+        Pascard.Bound_coll.compile_list_walk_sum ~threshold:30 c
+      in
+      let ev_walk =
+        match out_walk.artifacts with
+        | None -> assert_failure "list-walk still compiles"
+        | Some arts -> Eval_reference.evaluate_validator arts
+      in
+      assert_bool "list-walk BE-009 unit"
+        (Eval_reference.is_unit_success ev_walk)
+
 (** PASC-5 W5: CLI --blueprint emits stub JSON. *)
 let test_cli_compile_blueprint _ =
   skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
@@ -5418,6 +5589,16 @@ let suite =
          >:: test_residual_nulllist_termination_nonempty_reject;
          "W14/PASC-4: bounded-collections full-bar note + fixed-N sum"
          >:: test_bounded_collections_full_bar_note;
+         "T12/P1: recursive Z-combinator sum N=12 accept (not N<=8)"
+         >:: test_recursive_sum_n12_accept;
+         "T12/P1: recursive Z-combinator sum N=12 reject (anti-theater)"
+         >:: test_recursive_sum_n12_reject;
+         "T12/P1: recursive sum accepts N=9 and N=12 beyond unroll cap"
+         >:: test_recursive_sum_beyond_unroll_cap;
+         "T12/P1: recursive CPS carries Z-combinator loop (not unroll)"
+         >:: test_recursive_sum_cps_is_z_combinator;
+         "T12/P1: recursive path keeps N<=8 unrolled teaching green"
+         >:: test_recursive_path_keeps_unrolled_teaching_green;
        ]
 
 let () = run_test_tt_main suite
