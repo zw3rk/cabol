@@ -14,7 +14,17 @@ import PlutusCore.Integer
 import PlutusCore.ByteString
 import CabolBlaster.Spec
 
-/-! Deep pin for bank-10. Free leaf: negativeBal. Hybrid residual checks counts + neg < 0. -/
+/-! Deep pin for bank-10. Free leaf: negativeBal.
+
+The residual CEK-walks the FIRST account output datum field 0 (via
+`read-output-datum-field-int`) and ties it to the redeemer's
+negativeBal leaf. The transfer theorem pins only that AT LEAST one
+account output carries the negative datum — not which position — so
+this pin orders the negative account output FIRST (out1) and the
+1000-continuation SECOND (out2). This makes the residual's
+first-output datum read observe the negative leaf, which is a sound
+constructive witness for the reverse pin-Success transport; it is not
+a claim that the on-chain order is fixed. -/
 
 open CardanoLedgerApi.V3
 open CardanoLedgerApi.V3.Contexts
@@ -88,10 +98,10 @@ def bank10DeepPinnedCtx
       (lovelaceValue bankLovelace) (Data.Constr 0 [])
   let out1 :=
     bank10MkScriptOut cabolScriptHash_account_script
-      (bank10AcctValue (1000 : Integer) 1) (Data.Constr 0 [Data.I 1000])
+      (bank10AcctValue negativeBal 1) (Data.Constr 0 [Data.I negativeBal])
   let out2 :=
     bank10MkScriptOut cabolScriptHash_account_script
-      (bank10AcctValue negativeBal 1) (Data.Constr 0 [Data.I negativeBal])
+      (bank10AcctValue (1000 : Integer) 1) (Data.Constr 0 [Data.I 1000])
   let redeemer : Data :=
     Data.Constr 0
       [Data.B bank10AttackerPk.data, Data.I negativeBal, Data.I bankLovelace]
