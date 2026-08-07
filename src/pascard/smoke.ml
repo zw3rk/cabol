@@ -1621,26 +1621,20 @@ ctx → PUnConstrData → pair           (* ScriptContext = Constr 0 [txInfo; �
      → TIf ok (halt unit) (error "output-lovelace")
 v}
 
-    {b Substrate boundary (BE-009):} this residual uses [PUnListData] to unwrap
-    the outputs [DataList] into a UPLC [List Data]. [PUnListData] lowers to the
-    UPLC [unListData] builtin and the residual **compiles green**, but the
-    in-tree BE-009 residual CEK ({!Eval_reference}) does **not** reduce
-    [UnListData] (arity [−1]; no case in [reduce_builtin]) — so evaluating the
-    compiled residual against either fixture ScriptContext blob yields
-    [Unsupported "Builtin unListData (not in BE-009 residual fragment)"], not a
-    unit / Failure split. Reducing [UnListData] in the residual CEK is substrate
-    (controller [src/backend] / [src/kernel]); under the FE ACL the strongest
-    ACL-legal anti-theater this residual proves is therefore:
+    {b Full CEK anti-theater (BE-009 + UnListData):} this residual uses
+    [PUnListData] to unwrap the outputs [DataList] into a UPLC [List Data].
+    [PUnListData] lowers to the UPLC [unListData] builtin; with BE-009 residual
+    CEK reducing [UnListData]/[ListData], the same compiled residual yields a
+    unit / Failure split on the two SC Data blobs:
 
 {ul
-{- the honest outputs-list walk {e compiles green} and {e reaches the substrate
-   boundary} on both blobs (CEK [Unsupported] names [unListData], proving the
-   walk descended into the outputs list rather than terminating earlier); and}
+{- accept (have=10 ≥ need=5) → unit success;}
+{- reject lovelace (have=3 < need=5) → Failure;}
+{- the residual also {e compiles green} on both blobs; and}
 {- the X2 host projector [Sc_fixture.project_output_lovelaces_from_ctx] agrees
-   with the fixture lovelace on the accept (have=10) and reject (have=3) blobs —
-   documenting that the outputs list genuinely carries the distinguishing
-   lovelace and that a CEK that reduces [UnListData] would give the accept /
-   reject split (see {!eval_residual_project_output_lovelace}).}} *)
+   with the fixture lovelace on accept (have=10) / reject (have=3) as dual
+   evidence that the outputs list carries the distinguishing lovelace (see
+   {!eval_residual_project_output_lovelace}).}} *)
 let residual_project_output_lovelace_cps
     ?(name = "PasCard-project-output-lovelace")
     ?(need = 5) () : Cabol_cps.Cps_ast.program =
@@ -1813,15 +1807,11 @@ let compile_residual_project_output_lovelace ?config () :
 (** Apply the Tier-12/W1 outputs-list residual to a fixture ScriptContext [Data]
     blob via {!Eval_reference.evaluate_validator_with_data}.
 
-    As documented in {!residual_project_output_lovelace_cps}, BE-009 CEK does not
-    reduce [UnListData], so the compiled residual evaluates to
-    [Unsupported "Builtin unListData (not in BE-009 residual fragment)"] on both
-    the accept and reject blobs — it reaches the substrate boundary rather than
-    producing a unit / Failure split. The caller (tests) combines this honest
-    CEK outcome with the X2 host projector
-    [Sc_fixture.project_output_lovelaces_from_ctx] to prove the outputs list
-    genuinely distinguishes the two blobs; a CEK that reduces [UnListData] would
-    give the accept (have ≥ need) / reject (have < need) split. *)
+    With BE-009 residual CEK reducing [UnListData], the compiled residual yields
+    full accept / reject: accept fixture (have ≥ need) → unit; reject-lovelace
+    fixture (have < need) → Failure. Callers also use the X2 host projector
+    [Sc_fixture.project_output_lovelaces_from_ctx] as dual evidence that the
+    outputs list carries the distinguishing lovelace. *)
 let eval_residual_project_output_lovelace (fx : Cabol_kernel.Sc_fixture.t) :
     Compile.compile_outcome * Eval_reference.t =
   let out = compile_residual_project_output_lovelace () in

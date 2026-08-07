@@ -4085,26 +4085,17 @@ let test_residual_project_lovelace_reject_lovelace _ =
        (Eval_reference.string_of_outcome ev))
     (Eval_reference.is_failure ev)
 
-(** Tier-12 / W1 / X2 (BE-009 anti-theater, outputs-list axis): the residual
-    [eval_residual_project_output_lovelace] projects the first TxInfo output's
-    lovelace from the outputs list (field 2) via an honest
-    [UnConstrData]/[SndPair]/[HeadList]/[TailList]/[UnListData]/[HeadList] walk.
-    The residual {e compiles green} (artifacts [Some]) on both the accept and
-    reject blobs — this is the X2 outputs-list walk encoded in FE CPS.
-
-    BE-009 residual CEK does not reduce [UnListData] (arity [−1], no
-    [reduce_builtin] case), so the compiled residual evaluates to
-    [Unsupported "Builtin unListData (not in BE-009 residual fragment)"] on
-    {b both} blobs — it reaches the substrate boundary rather than producing a
-    unit / Failure split. That honest [Unsupported] outcome, naming [unListData]
-    specifically, is the anti-theater evidence that the walk descended into the
-    outputs [DataList] (not an early halt / unrelated failure). Reducing
-    [UnListData] in CEK is substrate (controller [src/backend]) — outside the
-    PasCard ACL. The X2 host projector
-    [Sc_fixture.project_output_lovelaces_from_ctx] is asserted separately
-    (below) to document that the outputs list genuinely distinguishes the two
-    blobs (accept have=10 / reject have=3), so a CEK that reduced [UnListData]
-    would give the accept / reject split. *)
+(** Tier-12 / W1 / X2 (BE-009 + UnListData CEK anti-theater, outputs-list axis):
+    the residual [eval_residual_project_output_lovelace] projects the first
+    TxInfo output's lovelace from the outputs list (field 2) via an honest
+    [UnConstrData]/[SndPair]/[HeadList]/[TailList]/[UnListData]/[HeadList]
+    walk. With BE-009 [UnListData]/[ListData] reduced in residual CEK, the same
+    compiled residual yields full accept / reject on the two SC Data blobs:
+    accept (have=10, need=5) → unit; reject lovelace (have=3, need=5) → Failure.
+    The residual also {e compiles green} (artifacts [Some]) on both blobs. The
+    X2 host projector [Sc_fixture.project_output_lovelaces_from_ctx] is asserted
+    separately (below) as dual evidence that the outputs list carries the
+    distinguishing lovelace. *)
 let test_residual_project_output_lovelace_accept_compile_green _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
   let out, _ = Pascard.eval_residual_project_output_lovelace fx in
@@ -4127,11 +4118,9 @@ let test_residual_project_output_lovelace_reject_compile_green _ =
       assert_failure ("project-output-lovelace reject compile: " ^ diags)
   | Some _ -> ()
 
-(** The compiled outputs-list residual reaches the [UnListData] substrate
-    boundary on both blobs — [Unsupported] naming [unListData] (not an early
-    halt, not a unit / Failure split). This is the honest BE-009 CEK outcome
-    for a residual that needs [unListData]; reducing that builtin is substrate. *)
-let test_residual_project_output_lovelace_accept_cek_unlistdata_boundary _ =
+(** Full CEK anti-theater: outputs-list residual on accept fixture (have=10 ≥
+    need=5) → unit success. *)
+let test_residual_project_output_lovelace_accept_cek _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
   let out, ev = Pascard.eval_residual_project_output_lovelace fx in
   (match out.artifacts with
@@ -4141,20 +4130,15 @@ let test_residual_project_output_lovelace_accept_cek_unlistdata_boundary _ =
       in
       assert_failure ("project-output-lovelace accept compile: " ^ diags)
   | Some _ -> ());
-  match ev with
-  | Eval_reference.Unsupported msg ->
-      assert_bool
-        (Printf.sprintf
-           "expected unListData substrate boundary; got Unsupported(%S)" msg)
-        (contains_substr msg "unListData")
-  | _ ->
-      assert_failure
-        (Printf.sprintf
-           "project-output-lovelace accept expected Unsupported unListData; \
-            got %s"
-           (Eval_reference.string_of_outcome ev))
+  assert_bool
+    (Printf.sprintf
+       "project-output-lovelace accept (have=10, need=5) → unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
 
-let test_residual_project_output_lovelace_reject_cek_unlistdata_boundary _ =
+(** Full CEK anti-theater: outputs-list residual on reject-lovelace fixture
+    (have=3 < need=5) → Failure. *)
+let test_residual_project_output_lovelace_reject_cek _ =
   let fx = Cabol_kernel.Sc_fixture.c01_reject_lovelace_fixture () in
   let out, ev = Pascard.eval_residual_project_output_lovelace fx in
   (match out.artifacts with
@@ -4164,27 +4148,17 @@ let test_residual_project_output_lovelace_reject_cek_unlistdata_boundary _ =
       in
       assert_failure ("project-output-lovelace reject compile: " ^ diags)
   | Some _ -> ());
-  match ev with
-  | Eval_reference.Unsupported msg ->
-      assert_bool
-        (Printf.sprintf
-           "expected unListData substrate boundary; got Unsupported(%S)" msg)
-        (contains_substr msg "unListData")
-  | _ ->
-      assert_failure
-        (Printf.sprintf
-           "project-output-lovelace reject expected Unsupported unListData; \
-            got %s"
-           (Eval_reference.string_of_outcome ev))
+  assert_bool
+    (Printf.sprintf
+       "project-output-lovelace reject (have=3, need=5) → Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
 
-(** X2 consumption evidence: the host projector
+(** X2 dual evidence: the host projector
     [Sc_fixture.project_output_lovelaces_from_ctx] agrees with the fixture
-    lovelace on the accept (have=10) and reject (have=3) blobs. This documents
-    that the outputs list genuinely carries the distinguishing lovelace — i.e. a
-    CEK that reduced [UnListData] would give the accept / reject split. Not a
-    substitute for residual CEK eval (the residual still reaches the substrate
-    boundary); it is the strongest ACL-legal X2-distinguishing evidence under
-    BE-009. *)
+    lovelace on the accept (have=10) and reject (have=3) blobs — the outputs
+    list genuinely carries the distinguishing lovelace that the residual CEK
+    accept / reject split observes. *)
 let test_residual_project_output_lovelace_host_projector_accept _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
   let ctx = Cabol_kernel.Sc_fixture.to_script_context_data fx in
@@ -5376,10 +5350,10 @@ let suite =
          >:: test_residual_project_output_lovelace_accept_compile_green;
          "T12-W1: project-output-lovelace reject compiles green (X2 walk)"
          >:: test_residual_project_output_lovelace_reject_compile_green;
-         "T12-W1: project-output-lovelace accept CEK reaches unListData boundary"
-         >:: test_residual_project_output_lovelace_accept_cek_unlistdata_boundary;
-         "T12-W1: project-output-lovelace reject CEK reaches unListData boundary"
-         >:: test_residual_project_output_lovelace_reject_cek_unlistdata_boundary;
+         "T12-W1: project-output-lovelace accept CEK unit (have=10, need=5)"
+         >:: test_residual_project_output_lovelace_accept_cek;
+         "T12-W1: project-output-lovelace reject CEK Failure (have=3, need=5)"
+         >:: test_residual_project_output_lovelace_reject_cek;
          "T12-W1: project-output-lovelace host projector accept (have=10)"
          >:: test_residual_project_output_lovelace_host_projector_accept;
          "T12-W1: project-output-lovelace host projector reject (have=3)"

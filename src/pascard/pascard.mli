@@ -711,16 +711,12 @@ val eval_residual_project_lovelace :
     teaching TxOut carrying [lovelace_have]). Accepts iff [need ≤ have] via
     [PLte].
 
-    The residual compiles green, but the BE-009 residual CEK
-    ({!Eval_reference}) does not reduce [UnListData] (arity [−1]; no
-    [reduce_builtin] case), so evaluating the compiled residual on either
-    fixture yields [Unsupported "Builtin unListData …"], not a unit / Failure
-    split. Reducing [UnListData] in CEK is substrate (controller
-    [src/backend]); under the FE ACL the strongest ACL-legal anti-theater this
-    residual proves is that the honest outputs-list walk compiles green and
-    reaches the substrate boundary on both blobs, paired with the X2 host
-    projector [Sc_fixture.project_output_lovelaces_from_ctx] agreeing with the
-    fixture lovelace on accept (have=10) / reject (have=3) blobs. *)
+    With BE-009 residual CEK reducing [UnListData]/[ListData], evaluating the
+    compiled residual yields full anti-theater: accept (have=10, need=5) → unit;
+    reject lovelace (have=3, need=5) → Failure. The residual also compiles
+    green; the X2 host projector
+    [Sc_fixture.project_output_lovelaces_from_ctx] agrees with fixture lovelace
+    on both blobs as dual evidence. *)
 val residual_project_output_lovelace_cps :
   ?name:string -> ?need:int -> unit -> Cabol_cps.Cps_ast.program
 
