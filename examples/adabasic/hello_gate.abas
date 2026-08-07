@@ -1,0 +1,13 @@
+' hello_gate.abas — minimal AdaBasic teaching program.
+'
+' Binds an integer, gates it with a REQUIRE, then accepts. This is the
+' ABAS-0 "host-folded" path: the accept/reject verdict is decided by the
+' COMPILER (Basic_ir folds the constant), NOT by an on-chain decision. The
+' emitted UPLC is tiny (a (con unit ()) body) because there is nothing left
+' for the validator to compute. See README.md for why this differs from the
+' residual examples (map_sum, sc_outputs_sum).
+
+PROGRAM HelloGate
+DIM amount AS INT = 5
+REQUIRE amount > 0
+ACCEPT
