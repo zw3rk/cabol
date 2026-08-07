@@ -19,8 +19,11 @@ actually enforced.
 - Strengthening toward the named attacks risks SMT timeout / Isolation-A
   gutting → explicitly out of R4 scope (see `lode/BLASTER_NEXT.md` R4).
 
-`bank-10` is likewise `partial` (positional residualization); `bank-09` stays the
-lone `yes` among the seven residual banks.
+`bank-10` is likewise `partial` (positional residualization) and now
+`pinSpecDirection: reverse-only` **by proof** — its forward model→Success(pin)
+transport was attempted (U4, 2026-08-07) and measured lake-Falsified
+(CE `negativeBal = -1`; see `test/blaster_evidence/bank-10-transfer-pinspec-falsified.json`).
+`bank-09` stays the lone `yes` among the seven residual banks.
 
 ## 2026-08-07 thin-fixture hardening — bank-06 + ctf-02
 
@@ -54,7 +57,7 @@ lane ACL (controller substrate) — not caused by these two fixtures.
 | 07 | OCCURS-2 hybrid conservation | Valid | `bank07_pinned_to_original` | |
 | 08 | OCCURS-2 hybrid non-neg | Valid | `bank08_pinned_to_original` | |
 | 09 | **full residual** (no Isolation-A gut) | ~797s | `bank09_pinned_to_original` | pin_neg + pin_success_to_model Valid (o5-retry); free-leaf full CEK Halt still hard — lift uses pin Success transport, not CEK-only rewrite |
-| 10 | OCCURS-2 hybrid counts + first-account output datum CEK-walk | ~150s | `bank10_pinned_to_original` | pin_nonneg ¬Success Valid |
+| 10 | OCCURS-2 hybrid counts + first-account output datum CEK-walk | ~150s | `bank10_pinned_to_original` | pin_nonneg ¬Success Valid; reverse `pin_success_to_model` Valid; **forward model→Success Falsified** (U4, CE `negativeBal=-1`); `pinSpecDirection: reverse-only` by proof |
 
 **Gates at HEAD (must re-run after any residual edit):**
 - `make test-blaster-status` → **24/24** PASS
@@ -466,6 +469,7 @@ not near-term. Artifacts: `SCRATCH/corpus-24-complete/`.
 | Note | residual Valid evidence kept; product-close still requires universal_lift |
 | bank-01 product Theorems | **Valid** (~165s HEAD residual; evidence receipt) |
 | bank-10 product Theorems | **Valid** (evidence receipt) |
+| bank-10 forward PinSpec (U4) | **Falsified** — CE `negativeBal = -1`; `pinSpecDirection: reverse-only` by proof (2026-08-07) |
 | bank-01 `bank01DeepPinnedCtx` + PreparedComposed | landed |
 | bank-01 closed-pin product residual | **Valid** (LiftKernel blasterProven) |
 | bank-01 free-leaf product-at-pin under model | **Valid** (`bank01_product_at_pin_of_model`) |

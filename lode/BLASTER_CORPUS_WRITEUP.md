@@ -461,15 +461,16 @@ CABOL paths are under `test/contracts/`. Wall times from evidence `wallClockSeco
 **Sources:** `test/contracts/bank_10_transfer_negative_second_output_defect.cabol` ←
 `bank_10_transfer/validators/bank.ak`  
 **Theorem:** `TRANSFER-CAN-CREATE-NEGATIVE-SECOND-ACCOUNT` · **REJECT:** 7 · **Path:** refinement · **Wall:** 150s  
-**UL:** `bank10_pinned_to_original`; PinSpec **reverse-only** (`Success→neg` + `pin_nonneg_fails`)
+**UL:** `bank10_pinned_to_original`; PinSpec **reverse-only by proof** (`Success→neg` + `pin_nonneg_fails`; forward Falsified — U4)
+**pinSpecDirection:** `reverse-only` (machine field; forward model→Success is **Falsified**, counterexample `negativeBal = -1`)
 
 | # | Answer |
 |---|--------|
 | **1. Match** | **Medium–high.** Upstream: transfer path applies non-neg check only to **first** account output. CABOL theorem pins two accounts + negative datum + assets; residual now CEK-walks the first account output datum field 0 (not redeemer-only). |
 | **2. Original bug** | Transfer between two accounts; non-negative balance enforced only for one selected output → second account can be negative / later withdraw against inflated first. |
 | **3. CABOL exhibits bug** | **Partial (improved).** Theorem has rich hyps. Residual REJECTs dual counts + redeemer LT + an **on-chain output datum** CEK-walk: `read-output-datum-field-int` on the first account output, tied to the redeemer `NEGATIVE-BALANCE` and `< 0` (7). This closes the prior redeemer-vs-output semantic gap. The CABOL primitive reads the **first** output at a script hash (no substrate-level indexed second-output datum read); the transfer theorem pins only that **at least one** account output carries the negative datum (existential, not positional), so the deep pin orders the negative account output first — a documented residualization, not a fix. |
-| **4. Proved** | Product Valid. `CabolBlaster.Theorems` + `CabolBlaster.PinSpec` (both lemmas `✅ Valid`) + `CabolBlaster.UniversalLift` lake exit 0 from committed files (308 jobs). UL reverse PinSpec only (`Success→neg` + `pin_nonneg_fails`); forward free-leaf `model→Success` not productized; module reports no Falsified theorems. |
-| **5. Missing** | Concrete free-leaf `Success(pin)` witness (G_pin inhabitance); substrate-level indexed second-output datum read (would let the residual pin the literal second account output without pin-order residualization); free-leaf CEK Halt; forward PinSpec. |
+| **4. Proved** | Product Valid. `CabolBlaster.Theorems` + `CabolBlaster.PinSpec` (reverse `bank10_pin_success_to_model` + G_pin `bank10_pin_nonneg_fails` both `✅ Valid`) + `CabolBlaster.UniversalLift` lake exit 0 from committed files. UL reverse PinSpec transport only. The forward `model→Success(pin)` direction was attempted (U4, 2026-08-07) and measured **lake-Falsified**: counterexample `negativeBal = -1` (`base.scriptContextTxInfo` still carries free fields, so residual CEK Success is not determined by `negativeBal` alone). Recorded in `test/blaster_evidence/bank-10-transfer-pinspec-falsified.json`; machine registry carries `pinSpecDirection: reverse-only`. |
+| **5. Missing** | Substrate-level indexed second-output datum read (would let the residual pin the literal second account output without pin-order residualization); free-leaf CEK Halt. Forward PinSpec is **closed by counterexample** (Falsified, not deferred) — a forward transport would need a pin that fixes the residual context more fully than `bank10DeepPinnedCtx` does. |
 
 ---
 
@@ -543,7 +544,7 @@ CABOL paths are under `test/contracts/`. Wall times from evidence `wallClockSeco
 | Byte-identical Aiken↔CABOL | All 24 |
 | Residual ≡ full original validator policy | Many (esp. hybrid residual banks 01,04,05,07,08,10) |
 | Free-leaf CEK Halt of product residual at pin (no Success(pin) hyp) | bank-09 (hard); others deferred |
-| Free-leaf Success(pin) inhabitance | bank-10 (forward Falsified history) |
+| Free-leaf Success(pin) inhabitance | bank-10 — **forward Falsified by proof** (U4, 2026-08-07); `pinSpecDirection: reverse-only`; counterexample `negativeBal = -1` |
 | Multi-script end-to-end CTF transactions | Most multi-validator levels |
 | ctf-02 residual still lacks START-after-lock (has ≥1 structural REJECT) | ctf-02 early-window open |
 | Blaster oracle soundness | All Valid |
@@ -600,6 +601,15 @@ remains); `bank-09` remains the lone `yes` among the seven residual banks.
 > count 5 → 7. Still Medium: the primitive reads the *first* output, and the
 > theorem's negative-datum constraint is existential, so the deep pin orders
 > the negative account output first (documented residualization).
+>
+> **bank-10 forward PinSpec (U4, 2026-08-07):** the forward model→Success(pin)
+> transport was attempted and measured **lake-Falsified** — counterexample
+> `negativeBal = -1` (`base.scriptContextTxInfo` still carries free fields, so
+> residual CEK Success is not determined by `negativeBal` alone). bank-10 is
+> therefore `pinSpecDirection: reverse-only` **by proof**, not an untried gap.
+> Reverse `bank10_pin_success_to_model` + G_pin `bank10_pin_nonneg_fails`
+> remain `✅ Valid`; the counterexample is recorded in
+> `test/blaster_evidence/bank-10-transfer-pinspec-falsified.json`.
 
 ## Critical-review consensus (session)
 
