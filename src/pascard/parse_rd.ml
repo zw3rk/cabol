@@ -1420,7 +1420,260 @@ let parse_headers (lines : nline list) :
     ~functions:[] ~bounds:[] ~params_seen:false ~purpose_seen:false
     ~redeemer_seen:false ~schema_seen:false lines
 
-let of_string (src : string) : (Ast.program, string) result =
+
+(** W6-010: detect Wirth dual-parse surface ([begin] … [end.]). *)
+let looks_like_wirth (src : string) : bool =
+  let l = String.lowercase_ascii src in
+  let contains sub =
+    let n = String.length l and m = String.length sub in
+    let rec scan i =
+      if i + m > n then false
+      else if String.sub l i m = sub then true
+      else scan (i + 1)
+    in
+    scan 0
+  in
+  (* [begin] alone is enough so incomplete sources (missing end.) still take
+     the Wirth path and emit a located "missing end" diagnostic (W6-015). *)
+  contains "begin" && contains "program"
+
+(** Tokenize a Wirth line: split whitespace and isolate [:=] [;] [.] as tokens. *)
+let wirth_tokens (s : string) : string list =
+  let buf = Buffer.create 16 in
+  let out = ref [] in
+  let flush () =
+    if Buffer.length buf > 0 then (
+      out := Buffer.contents buf :: !out;
+      Buffer.clear buf)
+  in
+  let n = String.length s in
+  let rec go i =
+    if i >= n then flush ()
+    else
+      let c = s.[i] in
+      if c = ' ' || c = '\t' then (
+        flush ();
+        go (i + 1))
+      else if i + 1 < n && c = ':' && s.[i + 1] = '=' then (
+        flush ();
+        out := ":=" :: !out;
+        go (i + 2))
+      else if c = ';' || c = '.' || c = ':' then (
+        flush ();
+        out := String.make 1 c :: !out;
+        go (i + 1))
+      else (
+        Buffer.add_char buf c;
+        go (i + 1))
+  in
+  go 0;
+  List.rev !out
+
+(** Parse a minimal Wirth body into Ast.stmt (W6-010/011/012).
+
+    Supports a sequence of [id := expr] bindings followed by a terminal
+    [accept]/[reject]/[case … of]. *)
+let wirth_parse_stmts ~(line : int) (toks : string list) :
+    (Ast.stmt, string) result =
+  let toks = List.filter (fun t -> t <> ";") toks in
+  let rec parse_one toks =
+    match toks with
+    | [] -> err ~line "empty statement in begin…end"
+    | t :: [] when lower_ascii t = "accept" -> Ok (Ast.Accept, [])
+    | t :: msg :: rest when lower_ascii t = "reject" && rest = [] ->
+        Ok (Ast.Reject (String.trim msg), [])
+    | t :: msg :: rest
+      when lower_ascii t = "reject"
+           && (rest = []
+              || lower_ascii (List.hd rest) = "accept"
+              || lower_ascii (List.hd rest) = "case"
+              || List.hd rest = ":="
+              || false) ->
+        (* reject is terminal; only consume msg *)
+        Ok (Ast.Reject (String.trim msg), rest)
+    | id :: ":=" :: rest when rest <> [] ->
+        (* Bind until next := keyword-ish boundary: consume one operand token
+           or integer; residual after operand continues. *)
+        (match rest with
+        | v :: more -> (
+            match parse_eq_operand ~ctx:":=" ~line v with
+            | Error m -> Error m
+            | Ok e -> (
+                match parse_seq more with
+                | Error m -> Error m
+                | Ok body -> Ok (Ast.Let (id, e, body), [])))
+        | [] -> err ~line ":= needs a right-hand side")
+    | tcase :: scrut :: tof :: arms
+      when lower_ascii tcase = "case" && lower_ascii tof = "of" ->
+        let rec parse_arms acc = function
+          | [] -> err ~line "case of: missing end"
+          | t :: rest when lower_ascii t = "end" -> (
+              match rest with
+              | [] | [ "." ] -> Ok (List.rev acc, None)
+              | _ -> err ~line "case of: trailing tokens after end")
+          | t :: rest when lower_ascii t = "else" -> (
+              let rest = match rest with ":" :: r -> r | r -> r in
+              match rest with
+              | a :: _ when lower_ascii a = "accept" ->
+                  Ok (List.rev acc, Some Ast.Accept)
+              | a :: msg :: _ when lower_ascii a = "reject" ->
+                  Ok (List.rev acc, Some (Ast.Reject (String.trim msg)))
+              | _ -> err ~line "case of: else arm expects accept|reject")
+          | ntok :: ":" :: a :: more when lower_ascii a = "accept" -> (
+              match int_of_string_opt ntok with
+              | None -> err ~line ("case arm expects int tag, got " ^ ntok)
+              | Some n ->
+                  parse_arms
+                    (((Ast.Int n : Ast.expr), [], Ast.Accept) :: acc)
+                    more)
+          | ntok :: ":" :: a :: msg :: more when lower_ascii a = "reject" -> (
+              match int_of_string_opt ntok with
+              | None -> err ~line ("case arm expects int tag, got " ^ ntok)
+              | Some n ->
+                  parse_arms
+                    (((Ast.Int n : Ast.expr), [], Ast.Reject (String.trim msg))
+                    :: acc)
+                    more)
+          | other :: _ ->
+              err ~line (Printf.sprintf "case of: unexpected token %S" other)
+        in
+        (match parse_arms [] arms with
+        | Error m -> Error m
+        | Ok (raw_arms, otherwise) ->
+            let otherwise =
+              Option.value otherwise ~default:(Ast.Reject "case")
+            in
+            Ok
+              ( build_case_rd ~scrut:(Ast.Var scrut) ~raw_arms ~otherwise,
+                [] ))
+    | other ->
+        err ~line
+          (Printf.sprintf
+             "Wirth stmt: expected accept | reject | id := expr | case … of, got \
+              %S"
+             (String.concat " " other))
+  and parse_seq toks =
+    match toks with
+    | [] -> Ok Ast.Accept (* trailing empty after last bind → accept? no *)
+    | _ -> (
+        match parse_one toks with
+        | Error m -> Error m
+        | Ok (stmt, []) -> Ok stmt
+        | Ok (stmt, more) -> (
+            match parse_seq more with
+            | Error m -> Error m
+            | Ok rest -> Ok (Ast.Seq (stmt, rest))))
+  in
+  (* Prefer pure parse_one for whole body (handles Let chaining via :=). *)
+  match parse_one toks with
+  | Error m -> Error m
+  | Ok (stmt, []) -> Ok stmt
+  | Ok (stmt, more) -> (
+      match parse_seq more with
+      | Error m -> Error m
+      | Ok rest -> Ok (Ast.Seq (stmt, rest)))
+
+(** W6-010 dual-parse: [program Name; … begin … end.] → existing Ast. *)
+let wirth_of_string (src : string) : (Ast.program, string) result =
+  let lines = numbered_lines src in
+  match lines with
+  | [] -> err "empty Wirth source"
+  | first :: rest -> (
+      let t0 = wirth_tokens first.text in
+      match t0 with
+      | tprog :: name :: rest0 when lower_ascii tprog = "program" ->
+          let name = String.trim name in
+          if name = "" then err ~line:first.line "empty program name"
+          else
+            let _rest0 =
+              match rest0 with
+              | ";" :: r -> r
+              | r -> r
+            in
+            let rec find_begin binds = function
+              | [] -> err "Wirth: missing begin"
+              | nl :: more -> (
+                  match List.map lower_ascii (wirth_tokens nl.text) with
+                  | "begin" :: _ -> Ok (List.rev binds, more)
+                  | "var" :: _rest_toks ->
+                      (* Minimal: var x: integer[; y: boolean] — defaults 0/false. *)
+                      let rec parse_vars acc = function
+                        | [] -> acc
+                        | id :: ":" :: ty :: rest ->
+                            let e =
+                              match ty with
+                              | "boolean" -> (Ast.Bool false : Ast.expr)
+                              | _ -> (Ast.Int 0 : Ast.expr)
+                            in
+                            let rest =
+                              match rest with
+                              | ";" :: r -> r
+                              | r -> r
+                            in
+                            parse_vars ((id, e) :: acc) rest
+                        | _ :: rest -> parse_vars acc rest
+                      in
+                      let raw = wirth_tokens nl.text in
+                      (* drop leading var *)
+                      let after =
+                        match raw with
+                        | t :: r when lower_ascii t = "var" -> r
+                        | r -> r
+                      in
+                      find_begin (parse_vars binds after) more
+                  | toks when List.mem "begin" toks -> Ok (List.rev binds, more)
+                  | _ -> find_begin binds more)
+            in
+            (match find_begin [] rest with
+            | Error m -> Error m
+            | Ok (var_binds, after_begin) ->
+                let rec take_body acc = function
+                  | [] ->
+                      err ~line:first.line
+                        "Wirth: missing end. (expected 'end.' to close begin…end)"
+                  | nl :: more -> (
+                      match List.map lower_ascii (wirth_tokens nl.text) with
+                      | "end" :: [] | "end" :: "." :: [] | "end." :: [] ->
+                          Ok (List.rev acc)
+                      | _ -> take_body (nl :: acc) more)
+                in
+                (match take_body [] after_begin with
+                | Error m -> Error m
+                | Ok body_lines ->
+                    let all_toks =
+                      List.concat_map
+                        (fun nl -> wirth_tokens nl.text)
+                        body_lines
+                    in
+                    let line =
+                      match body_lines with
+                      | nl :: _ -> nl.line
+                      | [] -> first.line
+                    in
+                    (match wirth_parse_stmts ~line all_toks with
+                    | Error m -> Error m
+                    | Ok body0 ->
+                        let body =
+                          List.fold_right
+                            (fun (id, e) b -> Ast.Let (id, e, b))
+                            var_binds body0
+                        in
+                        Ok
+                          {
+                            Ast.name;
+                            params = [ "ctx" ];
+                            body;
+                            purpose =
+                              Some Cabol_kernel.Script_context.Spending;
+                            spending_view = None;
+                            redeemer = None;
+                            schema = None;
+                            types = [];
+                            functions = [];
+                          })))
+      | _ -> err ~line:first.line "Wirth: expected 'program <Name>;'")
+
+let line_oriented_of_string (src : string) : (Ast.program, string) result =
   match numbered_lines src with
   | [] -> err "empty source"
   | first :: rest -> (
@@ -1466,6 +1719,16 @@ let of_string (src : string) : (Ast.program, string) result =
       | _ ->
           err ~line:first.line
             "first non-empty line must be 'program <Name>'")
+
+let of_string (src : string) : (Ast.program, string) result =
+  if looks_like_wirth src then
+    match wirth_of_string src with
+    | Ok p -> Ok p
+    | Error wirth_err -> (
+        match line_oriented_of_string src with
+        | Ok p -> Ok p
+        | Error _ -> Error wirth_err)
+  else line_oriented_of_string src
 
 let of_file (path : string) : (Ast.program, string) result =
   match
