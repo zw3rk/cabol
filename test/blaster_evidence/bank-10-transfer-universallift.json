@@ -9,6 +9,7 @@
   "oleanPresent": true,
   "oleanSha256": "5401f62bf90f7f8a1502f927ec49aa28d1b89267bb46a9c215ac51fadb47632d",
   "recordedAt": "2026-08-07T07:46:45Z",
+  "reverifiedAt": "2026-08-07T16:21:00Z",
   "formalMethodsOnly": true,
-  "note": "Durable U1 rebuild: clean-checkout cabol compile + committed deep_pin + nix deps lake build of CabolBlaster.UniversalLift. Olean reproduced from HEAD (no SCRATCH dependency)."
+  "note": "Durable U1 rebuild: clean-checkout cabol compile + committed deep_pin + nix deps lake build of CabolBlaster.UniversalLift. Olean reproduced from HEAD (no SCRATCH dependency). Re-verified 2026-08-07 (U4): after the bank-10 forward PinSpec was measured lake-Falsified (CE negativeBal=-1; see bank-10-transfer-pinspec-falsified.json) and the theorem reverted to reverse-only, a fresh isolated lake build of CabolBlaster.UniversalLift from committed deep_pin reproduced the IDENTICAL olean (oleanSha256 5401f62b… bit-for-bit stable — the reverse transport theorem is unchanged). The shared-workspace U1 rebuild hit a SIGTERM at CabolBlaster.Prepared (same shared-workspace flakiness as bank-09 U3); the canonical receipt is unchanged because the olean content hash still matches."
 }

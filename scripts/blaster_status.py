@@ -241,6 +241,79 @@ def residual_fidelity_grade(reject_count: int) -> str:
             return grade
     return "none"
 
+
+# PinSpec direction — which transport lemma directions a residual bank's
+# PinSpec companion actually declares. Sourced from the deep_pin PinSpec*.lean
+# source, NOT from a claim: we scan for declared `theorem` headers (comments /
+# docstrings do not count) and classify the binder→conclusion shape.
+#
+#   both         — reverse (Success(pin) → model) AND forward (model →
+#                  Success(pin)) theorems declared. Hybrid banks 01/04/05/07/08.
+#   reverse-only — reverse transport declared; no forward theorem. bank-10
+#                  (forward is Falsified by proof; counterexample recorded).
+#   forward-only — forward declared; no reverse (not currently used).
+#   none         — no direction-declaring theorem (e.g. bank-09 uses PinSpecModel
+#                  reverse + PinSpecNeg non-vacuity; reported as reverse-only
+#                  because its productized transport is the reverse lemma).
+#
+# bank-10 is the only residual bank whose forward direction is Falsified (U4,
+# 2026-08-07); its reverse-only label is by-proof, not an untried gap. See
+# test/blaster_evidence/bank-10-transfer-pinspec-falsified.json.
+def _pinspec_has_reverse(text: str) -> bool:
+    """A reverse theorem: Success(pin) → model.
+
+    Match `theorem <name>pin_success_to_model` / `...pin_model...` whose
+    conclusion is an arithmetic/model leaf (not isSuccessful).
+    """
+    # Named reverse transport (hybrid banks): bankNN_pin_success_to_model
+    if re.search(r"\btheorem\s+\w*pin_success_to_model\b", text):
+        return True
+    # bank-09 PinSpecModel: bank09_pin_success_to_model (same shape)
+    if re.search(r"\btheorem\s+\w*pin_success_to_model\w*\b", text):
+        return True
+    return False
+
+
+def _pinspec_has_forward(text: str) -> bool:
+    """A forward theorem: model → Success(pin).
+
+    Named forward transport (hybrid banks): bankNN_model_to_pin_success.
+    """
+    if re.search(r"\btheorem\s+\w*model_to_pin_success\w*\b", text):
+        return True
+    if re.search(r"\btheorem\s+\w*model_to_\w*success\w*\b", text):
+        return True
+    return False
+
+
+def pin_spec_direction(bank_num: str) -> str:
+    """Derive forward/reverse/both/none from declared PinSpec theorems.
+
+    Scans PinSpec*.lean for declared (non-comment) transport theorems. Comments
+    and docstrings are stripped first, so a documented-but-not-declared forward
+    theorem (e.g. bank-10's Falsified direction) does not count as present.
+    """
+    d = deep_pin_dir(bank_num)
+    has_fwd = False
+    has_rev = False
+    for name in ("PinSpec.lean", "PinSpecModel.lean", "PinSpecNeg.lean"):
+        p = d / name
+        if not p.is_file():
+            continue
+        text = strip_lean_comments(p.read_text(encoding="utf-8"))
+        if _pinspec_has_reverse(text):
+            has_rev = True
+        if _pinspec_has_forward(text):
+            has_fwd = True
+    if has_fwd and has_rev:
+        return "both"
+    if has_rev:
+        return "reverse-only"
+    if has_fwd:
+        return "forward-only"
+    return "none"
+
+
 def load_mappings() -> list[dict]:
     if not MAPPINGS.is_file():
         die(f"missing mappings {MAPPINGS}")
@@ -710,6 +783,7 @@ def classify_row(meta: dict) -> dict:
     vacuous = False
     universal_lift = False
     pin_hash = None
+    pin_direction = "none"
     pure_accept = is_pure_accept_residual(cabol_path)
     # Pure ACCEPT forbids product-close for bank fixtures (anti gutting of residual
     # banks). Historical CTF pure-ACCEPT residuals (ctf-02) are grandfathered
@@ -736,6 +810,7 @@ def classify_row(meta: dict) -> dict:
         pin_hash = sha256_text("|".join(parts)) if parts else None
         vacuous = detect_model_vacuous(bank_num)
         universal_lift = detect_universal_lift(bank_num)
+        pin_direction = pin_spec_direction(bank_num)
 
     # Residual reject count (renamed from procedureRejectCount; same value):
     # CEK residual strength proxy, NOT the subjective writeup grade.
@@ -820,6 +895,7 @@ def classify_row(meta: dict) -> dict:
         "residualRejectCount": residual_reject,
         "residualFidelity": residual_fidelity,
         "bugInResidual": bug_in_residual,
+        "pinSpecDirection": pin_direction,
         "pinHash": pin_hash,
         "wallClockSeconds": wall,
         "evidenceDigest": evidence_digest,
@@ -873,14 +949,18 @@ def render_md(reg: dict) -> str:
         "(where the exploit is actually enforced): hybrid residual banks 01/04/05/07/08",
         "are **partial** — their residual CEK does not fully re-check owner/forge/",
         "config/token-escape semantics; those live mainly in theorem hyps (R4 label).",
+        "`pinSpecDirection` (both|reverse-only|forward-only|none) is the declared",
+        "PinSpec transport direction set: `both` for hybrid banks, `reverse-only`",
+        "for bank-10 (forward is Falsified by proof; counterexample recorded in",
+        "`test/blaster_evidence/bank-10-transfer-pinspec-falsified.json`) and bank-09.",
         "",
-        "| ID | path | residualReject | residualFidelity | bugInResidual | result | productClosed | status |",
-        "|----|------|----------------|------------------|---------------|--------|---------------|--------|",
+        "| ID | path | residualReject | residualFidelity | bugInResidual | pinSpecDir | result | productClosed | status |",
+        "|----|------|----------------|------------------|---------------|------------|--------|---------------|--------|",
     ]
     for r in reg["fixtures"]:
         lines.append(
             f"| `{r['id']}` | {r['productPath']} | {r['residualRejectCount']} | "
-            f"{r['residualFidelity']} | {r['bugInResidual']} | {r['result']} | "
+            f"{r['residualFidelity']} | {r['bugInResidual']} | {r.get('pinSpecDirection', 'none')} | {r['result']} | "
             f"{'yes' if r['productClosed'] else 'no'} | {r['status']} |"
         )
     lines.append("")
@@ -1167,6 +1247,27 @@ def self_test() -> int:
             die(f"vacuity: {r['id']} productClosed with vacuous model")
     print("ok: vacuity (vacuous models not product-closed)")
 
+    # pinSpecDirection (U4): bank-10 forward is Falsified by proof, so its
+    # machine direction is reverse-only — not an untried gap. Hybrid banks
+    # declare both directions; bank-09 reverse-only (PinSpecModel); directs none.
+    dir_of = {r["id"]: r.get("pinSpecDirection", "none") for r in reg["fixtures"]}
+    for rid in ("bank-01-deposit", "bank-04-lifecycle", "bank-05-misconfiguration",
+                "bank-07-no-mint-no-problem", "bank-08-self-collision"):
+        if dir_of.get(rid) != "both":
+            die(f"pinSpecDirection: {rid} expected 'both', got {dir_of.get(rid)!r}")
+    if dir_of.get("bank-09-twin-bank") != "reverse-only":
+        die(f"pinSpecDirection: bank-09 expected 'reverse-only', got {dir_of.get('bank-09-twin-bank')!r}")
+    if dir_of.get("bank-10-transfer") != "reverse-only":
+        die(
+            f"pinSpecDirection: bank-10 expected 'reverse-only' (forward Falsified), "
+            f"got {dir_of.get('bank-10-transfer')!r}"
+        )
+    # Direct fixtures have no PinSpec companion.
+    for rid in DIRECT_IDS:
+        if dir_of.get(rid) not in ("none",):
+            die(f"pinSpecDirection: direct {rid} expected 'none', got {dir_of.get(rid)!r}")
+    print("ok: pinSpecDirection (bank-10 reverse-only-by-proof; hybrid banks both)")
+
     # Count 24
     if reg["corpusSize"] != 24 or len(reg["fixtures"]) != 24:
         die("corpus size not 24")
@@ -1275,6 +1376,7 @@ def check_drift() -> int:
                 "residualRejectCount",
                 "residualFidelity",
                 "bugInResidual",
+                "pinSpecDirection",
                 "pinHash",
                 "cabolHash",
                 "evidenceDigest",

@@ -1,0 +1,25 @@
+{
+  "id": "bank-10-transfer",
+  "target": "CabolBlaster.PinSpec",
+  "theorem": "bank10_model_to_pin_success",
+  "direction": "forward",
+  "statement": "negativeBal < 0 -> isSuccessful (applied_bank_10_transfer_negative_second_output_defect.prop (bank10DeepPinnedCtx negativeBal base))",
+  "result": "Falsified",
+  "counterexample": {
+    "negativeBal": -1
+  },
+  "reason": "The deep pin (bank10DeepPinnedCtx) fixes inputs/outputs/signatories/fee and the first account output datum field 0, but base.scriptContextTxInfo still carries the free fields of the original context. Residual CEK Success is therefore not determined by negativeBal alone; the blaster tactic finds negativeBal = -1 with a base context under which the residual CEK does not succeed.",
+  "reverseLemma": {
+    "theorem": "bank10_pin_success_to_model",
+    "result": "Valid",
+    "note": "Success(pin) -> negativeBal < 0 holds; this is the GOAL I2 transport lemma used by product_success_congr in UniversalLift."
+  },
+  "gPinNonVacuity": {
+    "theorem": "bank10_pin_nonneg_fails",
+    "result": "Valid"
+  },
+  "verdict": "bank-10 PinSpec is reverse-only by proof. Forward model->Success is Falsified, not deferred. Machine registry carries pinSpecDirection: reverse-only.",
+  "toolchain": "Lean 4.24.0 (lake 5.0.0-src+797c613) via cabol-blaster-proof-tools; Blaster SMT",
+  "recordedAt": "2026-08-07T00:00:00Z",
+  "formalMethodsOnly": true
+}
