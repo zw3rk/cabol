@@ -111,5 +111,16 @@ Phase S = Semantic freeze, evidence hardening, no new features.
 
 | Lane | Phase S objective | Exit evidence |
 |---|---|---|
-| controller | Freeze completion claim. Enforce evidence matrix. Remove optional SKIP and N/A rows. | Signed revised milestone status; no Tier-1+2 complete claim. |
-| kernel | Close Map Value decode and FOR EACH sugar. Add source_map_locs requirement. | Map Value conformance suite passes; source loc
+| controller | Freeze completion claim. Enforce evidence matrix. Remove optional SKIP and N/A rows. | Revised milestone status; no Tier-1+2 complete claim. |
+| kernel | Map Value decode; inputs list; source_map_locs honesty. | Conformance suite green. |
+| backend | Non-stub A5 path when pluc; converge X1 host-IF; pluc calibration. | Artifacts + tests. |
+| pascard | P1 product surface recursive + multi-output value cases. | make test-pascard demos. |
+| adabasic | FOR EACH o IN SC.OUTPUTS sugar; A5 non-stub when pluc. | make test-adabasic demos. |
+| karda | Constr-row recursive bulk (not flat IData); multicol bytes. | make test-karda demos. |
+| cardalog | SC outputs residual; X6 bulk N parity. | make test-cardalog demos. |
+
+**Next doc:** `lode/language-family/GOAL-PRODUCT-HARD-PARITY.md` (six-lane /goal).
+
+---
+
+*qwen3.8-max via Token Plan; max_tokens truncated original §7 mid-cell — completed for usability.*
