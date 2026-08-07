@@ -452,7 +452,7 @@ CABOL paths are under `test/contracts/`. Wall times from evidence `wallClockSeco
 | **2. Original bug** | Assumes single bank UTxO; second bank UTxO enables **double satisfaction** of withdrawal across two bank scripts. |
 | **3. CABOL exhibits bug** | **Yes (strong).** Residual enforces single-account structure/tokens/balances/attacker payment but allows multi-bank-input attack story in hyps. |
 | **4. Proved** | Product Valid. UL: pin-Success transport; PinSpecModel `Success→0≤balAfter`; PinSpecNeg pin_neg. |
-| **5. Missing** | Free-leaf **CEK Halt** of product residual at pin without assuming `Success(pin)` (historical hang; deferred). Model tail of lift is only non-neg (thinner than full residual). Full multi-bank CE. |
+| **5. Missing** | Free-leaf **CEK Halt** of product residual at pin without assuming `Success(pin)` (historical hang; deferred). Model tail of lift is only non-neg (thinner than full residual). Full multi-bank CE. **Wave-3 (2026-08-07):** re-attempted — clean-HEAD UL rebuild (`rebuild_blaster_universal_lift.sh 09`, 1500s) + isolated `lake build CabolBlaster.Prepared` (300s) both hang in the `#prep_uplc applied_bank_09_deep … 10000` residualization at 0% progress (evidence: `lode/critical-review/bank09-u3prime-u3-2026-08-07/`). Free-leaf genuinely blocked by the residualization trampoline, not unattempted. |
 
 ---
 
