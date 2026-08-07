@@ -482,6 +482,72 @@ val compile_bulk_table_row_sum_residual :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** {1 T12 K2 — multi-column row Constr (≥2 fields)}
+
+    A K2 row is [Constr 0 [IData key_id; IData lovelace]] — a genuine ≥2-field
+    Constr row. The walk projects field1 (lovelace) by skipping the key column
+    via a second [tailList]/[headList] on the field list. Two integer fields
+    (not [bData]) keep the residual CEK-reducible, so accept/reject are
+    observable as unit/Failure under [Eval_reference] (BE-009). *)
+
+(** Build a K2 multi-column table-row residual CPS program: emit a real
+    [List Data] of two-field [Constr 0 [IData key_id; IData lovelace]] rows,
+    walk it unrolled projecting field1 on chain, and accept iff
+    [threshold ≤ sum] of lovelace. Empty [rows] sums to 0. Raises
+    [invalid_arg] when N > [max_bulk_residual_n]. *)
+val bulk_table_row_multicol_sum_residual_program :
+  name:string ->
+  rows:(int * int) list ->
+  threshold:int ->
+  reject_message:string ->
+  Cabol_cps.Cps_ast.program
+
+(** Compile a K2 multi-column row Constr residual threshold proof. The emitted
+    UPLC has two [iData]/[mkCons] field cells per row + [constrData] for the
+    build and [headList]/[tailList]/[unConstrData]/[sndPair]/[tailList]/
+    [headList]/[unIData] for the field1 projection walk, plus a residual
+    [addInteger] fold and [PLte] check. Accept (sum≥thr → unit) and reject
+    (sum<thr → Failure) are both observable under BE-009. *)
+val compile_bulk_table_row_multicol_sum_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  rows:(int * int) list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** {1 T12 K1 — recursive table bulk N>8 via X6 substrate}
+
+    A recursive table-sum residual that is {e not} subject to the N≤
+    [max_bulk_residual_n] unroll bound. The walk is a Z-combinator CEK loop
+    (X6 substrate [Cabol_backend.Residual_list_rec]), so [amounts] may carry
+    9, 12, or more lovelace values without raising [invalid_arg]. The CEK step
+    budget ([Eval_reference.max_steps]) bounds the actual walk. *)
+
+(** Compile a K1 recursive table-sum residual: accept iff sum(amounts) ≥
+    threshold. [amounts] may exceed N≤8. The list is a flat [List Data] of
+    [IData] ints (no [constrData] row shape); the recursion bar is the
+    Z-combinator walk, not multi-column schema. *)
+val compile_table_sum_recursive_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  ?name:string ->
+  ?reject_message:string ->
+  amounts:int list ->
+  threshold:int ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** Compile + BE-009 evaluate the K1 recursive table-sum residual (Unit arg;
+    the list is closed in the program). [amounts] may exceed N≤8. *)
+val eval_table_sum_recursive_residual :
+  ?name:string ->
+  ?reject_message:string ->
+  amounts:int list ->
+  threshold:int ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
 (** {1 KARD-3 — group-then-residual bulk sum}
 
     Host [group_by] selects a pool by key; that pool's amounts feed the
