@@ -1068,6 +1068,19 @@ let parse_residual_tx_output_sum line : ((stmt -> stmt), string) result =
                 { txo_name = tname; threshold; reject_message = None; cont }))
   | _ -> Error "expected: REQUIRE TX_OUTPUT_SUM outs >= N"
 
+(** The distinguished real-ScriptContext outputs container name.
+
+    [SC.OUTPUTS] (and its underscore alias [SC_OUTPUTS]) is not a host stand-in
+    declared by a [DIM … AS TX_OUTPUTS]: it names the on-chain
+    [ScriptContext → TxInfo.outputs] Data blob walked at UPLC runtime. A
+    [FOR EACH RESIDUAL v IN SC.OUTPUTS >= N] is the FOR EACH sugar of
+    [REQUIRE SC_OUTPUTS_SUM >= N] and routes to the same node,
+    [Residual_sc_outputs_foreach]. Case-folded so the keyword works in any
+    case ([sc.outputs], [Sc.Outputs], …), mirroring the rest of the surface. *)
+let is_sc_outputs_container (cname : string) : bool =
+  let uc = String.uppercase_ascii cname in
+  String.equal uc "SC.OUTPUTS" || String.equal uc "SC_OUTPUTS"
+
 (** Resolve a [FOR EACH RESIDUAL v IN <container> >= N] to the right residual
     node by container kind.
 
@@ -1077,9 +1090,14 @@ let parse_residual_tx_output_sum line : ((stmt -> stmt), string) result =
     decides only which table holds the container. A [name] that is neither a
     declared [Tx.Outputs] stand-in nor a declared map is a located error.
 
-    Returns [Ok wrap] where [wrap] builds the [Residual_tx_outputs] or
-    [Residual_map_sum] node wrapping the continuation. The threshold is parsed
-    here; a non-int threshold is a located error. *)
+    The distinguished container [SC.OUTPUTS] (alias [SC_OUTPUTS]) is resolved
+    first: it is not a host stand-in but the real ScriptContext outputs Data
+    blob, so it routes to [Residual_sc_outputs_foreach] — the same node
+    [REQUIRE SC_OUTPUTS_SUM >= N] produces.
+
+    Returns [Ok wrap] where [wrap] builds the [Residual_sc_outputs_foreach],
+    [Residual_tx_outputs] or [Residual_map_sum] node wrapping the continuation.
+    The threshold is parsed here; a non-int threshold is a located error. *)
 let parse_residual_for_each_in ~(maps : Basic_ir.map_decl list)
     ~(tx_outputs : Basic_ir.tx_output_decl list) (line : string)
     : ((stmt -> stmt), string) result =
@@ -1106,37 +1124,49 @@ let parse_residual_for_each_in ~(maps : Basic_ir.map_decl list)
           in
           match take_before_ge [] toks with
           | [ "FOR"; "EACH"; "RESIDUAL"; _v; "IN"; cname ] -> (
-              (* Resolve the container kind: a Tx.Outputs stand-in wins over a
-                 map of the same name (defensive; names should not clash). *)
-              match Basic_ir.lookup_tx_outputs tx_outputs cname with
-              | Some _ ->
-                  Ok
-                    (fun cont ->
-                      Residual_tx_outputs
-                        {
-                          txo_name = cname;
-                          threshold;
-                          reject_message = None;
-                          cont;
-                        })
-              | None -> (
-                  match Basic_ir.lookup_map maps cname with
-                  | Some _ ->
-                      Ok
-                        (fun cont ->
-                          Residual_map_sum
-                            {
-                              map_name = cname;
-                              threshold;
-                              reject_message = None;
-                              cont;
-                            })
-                  | None ->
-                      Error
-                        (Printf.sprintf
-                           "FOR EACH RESIDUAL v IN %S: %S is not a declared \
-                            TX_OUTPUTS or MAP container"
-                           cname cname)))
+              (* The distinguished SC.OUTPUTS container names the real
+                 ScriptContext outputs Data blob (not a host stand-in), so it
+                 routes to [Residual_sc_outputs_foreach] — the same node
+                 [REQUIRE SC_OUTPUTS_SUM >= N] produces. Resolve it before the
+                 declared-container lookups (which would reject it as
+                 undeclared). *)
+              if is_sc_outputs_container cname then
+                Ok
+                  (fun cont ->
+                    Residual_sc_outputs_foreach
+                      { threshold; reject_message = None; cont })
+              else
+                (* Resolve the container kind: a Tx.Outputs stand-in wins over a
+                   map of the same name (defensive; names should not clash). *)
+                match Basic_ir.lookup_tx_outputs tx_outputs cname with
+                | Some _ ->
+                    Ok
+                      (fun cont ->
+                        Residual_tx_outputs
+                          {
+                            txo_name = cname;
+                            threshold;
+                            reject_message = None;
+                            cont;
+                          })
+                | None -> (
+                    match Basic_ir.lookup_map maps cname with
+                    | Some _ ->
+                        Ok
+                          (fun cont ->
+                            Residual_map_sum
+                              {
+                                map_name = cname;
+                                threshold;
+                                reject_message = None;
+                                cont;
+                              })
+                    | None ->
+                        Error
+                          (Printf.sprintf
+                             "FOR EACH RESIDUAL v IN %S: %S is not a declared \
+                              TX_OUTPUTS or MAP container"
+                             cname cname)))
           | _ ->
               Error
                 "expected: FOR EACH RESIDUAL v IN container >= N (need IN and \
@@ -1699,6 +1729,10 @@ let rec pp_stmt = function
       Printf.sprintf "REQUIRE TX_OUTPUT_SUM %s >= %d\n%s" txo_name threshold
         (pp_stmt cont)
   | Residual_sc_outputs_foreach { threshold; reject_message = _; cont } ->
+      (* Pretty-print in the [REQUIRE SC_OUTPUTS_SUM] form (not the FOR EACH
+         sugar) so the node round-trips: both [REQUIRE SC_OUTPUTS_SUM >= N]
+         and [FOR EACH RESIDUAL o IN SC.OUTPUTS >= N] lower to this same node,
+         so this is intentionally asymmetric with the FOR EACH sugar. *)
       Printf.sprintf "REQUIRE SC_OUTPUTS_SUM >= %d\n%s" threshold (pp_stmt cont)
 
 (** Render declared enums as [TYPE … IS ENUM …] lines (one per enum).

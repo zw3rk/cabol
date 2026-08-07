@@ -4195,8 +4195,11 @@ let test_a5_blueprint_none_on_failure _ =
         (Option.is_none (Adabasic.blueprint_stub_json ~title:"bad" out))
 
 (** A5: the CLI [compile FILE --blueprint] emits a blueprint JSON line on
-    stdout with [plutusVersion] and [validators]. No Skip — the test dune
-    already depends on [adabasic_main.exe]. *)
+    stdout with [plutusVersion] and [validators]. DEF-013 honesty: when pluc is
+    on PATH the CLI blueprint carries a real double-CBOR [compiledCode]
+    (non-empty) and [adabasicStub:false]; when pluc is absent we skip only that
+    non-stub case (shape keys above stay asserted) — never a false green
+    claiming hex without pluc. *)
 let test_a5_cli_compile_blueprint _ =
   w8_skip_if_no_binary ();
   let tmp = Filename.temp_file "a5_bp" ".abas" in
@@ -4216,7 +4219,17 @@ let test_a5_cli_compile_blueprint _ =
   assert_bool "A5 cli blueprint: validators"
     (contains ~affix:"\"validators\"" s);
   assert_bool "A5 cli blueprint: adabasicStub"
-    (contains ~affix:"\"adabasicStub\"" s)
+    (contains ~affix:"\"adabasicStub\"" s);
+  (* DEF-013 pluc-gated honesty: assert non-stub + non-empty compiledCode only
+     when pluc actually produced the hex; otherwise skip just this case. *)
+  if Residual.pluc_on_path () then begin
+    assert_bool "A5 cli blueprint (pluc): adabasicStub:false"
+      (contains ~affix:"\"adabasicStub\":false" s);
+    assert_bool "A5 cli blueprint (pluc): non-empty compiledCode"
+      (not (contains ~affix:"\"compiledCode\":\"\"" s))
+  end
+  else
+    OUnit.skip_if true "A5 cli blueprint: pluc not on PATH — skip non-stub case"
 
 
 (** A1: multi-output FOR EACH sum residual — accept [6;4] sum=10 ≥ need 9. *)
@@ -4307,6 +4320,67 @@ let test_a1_surface_sc_outputs_sum_eval _ =
             (Eval_reference.is_unit_success ev_ok);
           assert_bool
             (Printf.sprintf "surface reject Failure; got %s"
+               (Eval_reference.string_of_outcome ev_bad))
+            (Eval_reference.is_failure ev_bad))
+
+(** DEF-006 (A1 surface): [FOR EACH RESIDUAL o IN SC.OUTPUTS >= N] is the FOR
+    EACH sugar of [REQUIRE SC_OUTPUTS_SUM >= N] — it parses to the same
+    [Residual_sc_outputs_foreach] node (no DIM stand-in needed, since
+    [SC.OUTPUTS] is the distinguished real-ScriptContext outputs container). *)
+let test_def006_for_each_sc_outputs_parse _ =
+  let src =
+    "PROGRAM Def006ScOut\nFOR EACH RESIDUAL o IN SC.OUTPUTS >= 9\nACCEPT\n"
+  in
+  match Surface.parse_program src with
+  | Error e ->
+      assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
+  | Ok p -> (
+      match p.body with
+      | Residual_sc_outputs_foreach { threshold = 9; cont = Accept; _ } -> ()
+      | other ->
+          assert_failure
+            (Printf.sprintf
+               "expected Residual_sc_outputs_foreach from FOR EACH sugar, got %s"
+               (match other with
+                | Accept -> "Accept"
+                | Residual_tx_outputs _ -> "Residual_tx_outputs"
+                | Residual_map_sum _ -> "Residual_map_sum"
+                | _ -> "other")))
+
+(** DEF-006 (A1 surface): the [FOR EACH RESIDUAL o IN SC.OUTPUTS >= N] sugar
+    compiles via the shipped compile path and flips on the same multi-output
+    accept/reject ScriptContext fixtures as [REQUIRE SC_OUTPUTS_SUM >= N]. *)
+let test_def006_for_each_sc_outputs_eval _ =
+  let src =
+    "PROGRAM Def006ScOutEval\nFOR EACH RESIDUAL o IN SC.OUTPUTS >= 9\nACCEPT\n"
+  in
+  match Surface.parse_program src with
+  | Error e ->
+      assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
+  | Ok p -> (
+      let out = Basic_ir.compile_program p in
+      match out.artifacts with
+      | None ->
+          let diags =
+            String.concat "; "
+              (List.map Diagnostic.to_string out.diagnostics)
+          in
+          assert_failure ("compile FOR EACH SC.OUTPUTS sugar: " ^ diags)
+      | Some arts ->
+          let d_ok = Cabol_kernel.Sc_fixture.a1_multi_output_accept_ctx () in
+          let d_bad = Cabol_kernel.Sc_fixture.a1_multi_output_reject_ctx () in
+          let ev_ok =
+            Eval_reference.evaluate_validator_with_data arts d_ok
+          in
+          let ev_bad =
+            Eval_reference.evaluate_validator_with_data arts d_bad
+          in
+          assert_bool
+            (Printf.sprintf "FOR EACH SC.OUTPUTS accept unit; got %s"
+               (Eval_reference.string_of_outcome ev_ok))
+            (Eval_reference.is_unit_success ev_ok);
+          assert_bool
+            (Printf.sprintf "FOR EACH SC.OUTPUTS reject Failure; got %s"
                (Eval_reference.string_of_outcome ev_bad))
             (Eval_reference.is_failure ev_bad))
 
@@ -4555,6 +4629,10 @@ let suite =
          >:: test_a1_surface_sc_outputs_sum_parse;
          "A1: surface SC_OUTPUTS_SUM CEK multi-output accept/reject"
          >:: test_a1_surface_sc_outputs_sum_eval;
+         "DEF-006: FOR EACH RESIDUAL o IN SC.OUTPUTS parse → sc residual"
+         >:: test_def006_for_each_sc_outputs_parse;
+         "DEF-006: FOR EACH RESIDUAL o IN SC.OUTPUTS CEK multi-output"
+         >:: test_def006_for_each_sc_outputs_eval;
          "T12: Tx.Outputs residual custom reject message"
          >:: test_t12_tx_outputs_custom_message;
          (* ABAS-4 (W13): explain + format CLI subcommands *)
