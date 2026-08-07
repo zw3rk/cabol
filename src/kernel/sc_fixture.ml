@@ -75,34 +75,61 @@ let data_script_info_minting ~(currency_symbol : string) : U.data =
 
 (** Teaching Value stand-in for residual CEK (Tier-12 X2).
 
-    Real Plutus Value is [Map CurrencySymbol (Map TokenName Integer)]. Residual
-    CEK may lack full [UnMapData] walks; fixtures encode:
-
     - primary: [Constr 0 [ I lovelace ]] — residual: UnConstr → Snd → Head → UnI
     - optional multi-asset teaching: [Constr 0 [ I lovelace; I token_amount ]]
 
-    Not a claim about on-chain Value layout. *)
+    Prefer [data_map_value_ada] when claiming Map-shaped Value (DEF-002). *)
 let data_teaching_value ~(lovelace : int) ?(token_amount : int option = None) ()
     : U.data =
   match token_amount with
   | None -> constr 0 [ i lovelace ]
   | Some tok -> constr 0 [ i lovelace; i tok ]
 
+(** Plutus-shaped ADA-only Value: [Map CurrencySymbol (Map TokenName Integer)].
+
+    Empty policy [B ""] maps to a single empty token-name entry holding
+    lovelace. Residual walk: UnMapData → Head → SndPair → UnMapData → Head →
+    SndPair → UnIData. Distinct from teaching Constr 0 [I] (DEF-002). *)
+let data_map_value_ada ~(lovelace : int) : U.data =
+  let tn_map =
+    U.Map [ (U.B (Bytes.of_string ""), U.I (Z.of_int lovelace)) ]
+  in
+  U.Map [ (U.B (Bytes.of_string ""), tn_map) ]
+
+(** Project lovelace from a Value that is either teaching Constr or Map ADA. *)
+let project_lovelace_from_value (v : U.data) : (int, string) result =
+  match v with
+  | U.Constr (_, U.I z :: _) -> Ok (Z.to_int z)
+  | U.Map [ (U.B _, U.Map [ (U.B _, U.I z) ]) ] -> Ok (Z.to_int z)
+  | U.Map [ (_, U.Map [ (_, U.I z) ]) ] -> Ok (Z.to_int z)
+  | _ -> Error "Value: expected teaching Constr [I …] or Map ADA"
+
+type value_encoding = Teaching_constr | Map_ada
+
 (** Teaching TxOut: [Constr 0 [ B address; Value; Nothing; Nothing ]].
 
-    Aligns with Plutus_v3 TxOut field count (address, value, datum, refScript)
-    using Nothing for optional tails. Residual path to lovelace:
-
-    outputs list → HeadList → UnConstr → SndPair → TailList (skip addr) →
-    HeadList (value) → UnConstr → Snd → Head → UnIData. *)
+    [~value_encoding] selects teaching Constr Value vs Map ADA Value. *)
 let data_teaching_txout ~(address : string) ~(lovelace : int)
-    ?(token_amount : int option = None) () : U.data =
-  constr P.TxOut.constr_tag
+    ?(token_amount : int option = None)
+    ?(value_encoding : value_encoding = Teaching_constr) () : U.data =
+  let value =
+    match value_encoding with
+    | Teaching_constr -> data_teaching_value ~lovelace ~token_amount ()
+    | Map_ada -> data_map_value_ada ~lovelace
+  in
+  constr P.TxOut.constr_tag [ b address; value; _nothing; _nothing ]
+
+(** Teaching TxIn stand-in: [Constr 0 [ B tx_id; I index; TxOut ]].
+
+    Not full Plutus TxIn; enough for residual list walks over inputs (DEF-011). *)
+let data_teaching_txin ~(tx_id : string) ~(index : int) ~(lovelace : int)
+    ?(value_encoding : value_encoding = Teaching_constr) () : U.data =
+  constr 0
     [
-      b address;
-      data_teaching_value ~lovelace ~token_amount ();
-      _nothing;
-      _nothing;
+      b tx_id;
+      i index;
+      data_teaching_txout ~address:("in_addr_" ^ string_of_int index) ~lovelace
+        ~value_encoding ();
     ]
 
 (** Minimal TxInfo stub: 16 fields.
@@ -116,26 +143,35 @@ let data_teaching_txout ~(address : string) ~(lovelace : int)
     - outputs = field 2 of TxInfo fields list (after UnConstr+Snd)
     - fee = field 3 (legacy lovelace_have) *)
 let data_txinfo_stub ~(lovelace_have : int) ?(token_amount : int option = None)
-    ?output_lovelaces () : U.data =
+    ?output_lovelaces ?input_lovelaces
+    ?(value_encoding : value_encoding = Teaching_constr) () : U.data =
   let empty_list = list [] in
-  let lovelace_list =
-    match output_lovelaces with
-    | None | Some [] -> [ lovelace_have ]
-    | Some xs -> xs
+  let lovelace_list outs_opt =
+    match outs_opt with None | Some [] -> [ lovelace_have ] | Some xs -> xs
   in
+  let out_loves = lovelace_list output_lovelaces in
+  let in_loves = lovelace_list input_lovelaces in
   let outputs =
     list
       (List.mapi
          (fun i lov ->
            data_teaching_txout
              ~address:(Printf.sprintf "out_addr%d" i)
-             ~lovelace:lov ~token_amount ())
-         lovelace_list)
+             ~lovelace:lov ~token_amount ~value_encoding ())
+         out_loves)
+  in
+  let inputs =
+    list
+      (List.mapi
+         (fun i lov ->
+           data_teaching_txin ~tx_id:"in_tx" ~index:i ~lovelace:lov
+             ~value_encoding ())
+         in_loves)
   in
   constr P.TxInfo.constr_tag
     [
-      empty_list;
-      (* 0 inputs *)
+      inputs;
+      (* 0 inputs — DEF-011 teaching list *)
       empty_list;
       (* 1 ref inputs *)
       outputs;
@@ -164,31 +200,41 @@ let data_txinfo_stub ~(lovelace_have : int) ?(token_amount : int option = None)
 
     Returns [Error] if shape is not the teaching encoding above. Used by tests
     and FE host inject helpers without TSelect. *)
-let project_output_lovelaces (txinfo : U.data) : (int list, string) result =
+let project_txout_lovelace (o : U.data) : (int, string) result =
+  match o with
+  | U.Constr (_, _addr :: value :: _) -> project_lovelace_from_value value
+  | _ -> Error "TxOut: expected Constr [addr; Value; …]"
+
+let project_list_field_lovelaces (txinfo : U.data) ~(field_idx : int) :
+    (int list, string) result =
   match txinfo with
   | U.Constr (_, fields) -> (
-      match List.nth_opt fields 2 with
-      | Some (U.DataList outs) ->
-          let one = function
-            | U.Constr (_, [ _addr; U.Constr (_, U.I z :: _); _; _ ]) ->
-                Ok (Z.to_int z)
-            | U.Constr (_, [ _addr; U.Constr (_, U.I z :: _); _ ]) ->
-                Ok (Z.to_int z)
-            | U.Constr (_, [ _addr; U.Constr (_, [ U.I z ]) ]) ->
-                Ok (Z.to_int z)
-            | _ -> Error "TxOut: expected teaching Constr [addr; Value; …]"
-          in
+      match List.nth_opt fields field_idx with
+      | Some (U.DataList xs) ->
           let rec go acc = function
             | [] -> Ok (List.rev acc)
             | o :: rest -> (
-                match one o with
-                | Error e -> Error e
+                match project_txout_lovelace o with
+                | Error e -> (
+                    (* TxIn: Constr 0 [B; I; TxOut] *)
+                    match o with
+                    | U.Constr (_, [ _; _; txout ]) -> (
+                        match project_txout_lovelace txout with
+                        | Error e2 -> Error e2
+                        | Ok n -> go (n :: acc) rest)
+                    | _ -> Error e)
                 | Ok n -> go (n :: acc) rest)
           in
-          go [] outs
-      | Some _ -> Error "TxInfo.outputs: expected DataList"
-      | None -> Error "TxInfo: missing outputs field (index 2)")
+          go [] xs
+      | Some _ -> Error "TxInfo field: expected DataList"
+      | None -> Error (Printf.sprintf "TxInfo: missing field index %d" field_idx))
   | _ -> Error "TxInfo: expected Constr"
+
+let project_output_lovelaces (txinfo : U.data) : (int list, string) result =
+  project_list_field_lovelaces txinfo ~field_idx:2
+
+let project_input_lovelaces (txinfo : U.data) : (int list, string) result =
+  project_list_field_lovelaces txinfo ~field_idx:0
 
 (** Project output lovelaces from a full ScriptContext Data blob. *)
 let project_output_lovelaces_from_ctx (ctx : U.data) : (int list, string) result
@@ -197,17 +243,25 @@ let project_output_lovelaces_from_ctx (ctx : U.data) : (int list, string) result
   | U.Constr (_, txinfo :: _) -> project_output_lovelaces txinfo
   | _ -> Error "ScriptContext: expected Constr [TxInfo; …]"
 
+let project_input_lovelaces_from_ctx (ctx : U.data) : (int list, string) result
+    =
+  match ctx with
+  | U.Constr (_, txinfo :: _) -> project_input_lovelaces txinfo
+  | _ -> Error "ScriptContext: expected Constr [TxInfo; …]"
+
 (** ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo].
 
     Optional [~output_lovelaces] materializes multiple teaching TxOut rows in
     TxInfo.outputs (Tier-12 A1 FOR EACH / sum fold). Default: single output
     with [lovelace_have]. Fee field remains [I lovelace_have]. *)
-let to_script_context_data ?output_lovelaces (fx : t) : U.data =
+let to_script_context_data ?output_lovelaces ?input_lovelaces
+    ?(value_encoding : value_encoding = Teaching_constr) (fx : t) : U.data =
   match fx with
   | Spending s ->
       constr P.ScriptContext.constr_tag
         [
-          data_txinfo_stub ~lovelace_have:s.lovelace_have ?output_lovelaces ();
+          data_txinfo_stub ~lovelace_have:s.lovelace_have ?output_lovelaces
+            ?input_lovelaces ~value_encoding ();
           i s.redeemer_int;
           data_script_info_spending ~tx_id:s.tx_id ~index:s.out_index
             ~beneficiary:s.datum_beneficiary ~deadline_ms:s.deadline_posix_ms;
@@ -215,7 +269,8 @@ let to_script_context_data ?output_lovelaces (fx : t) : U.data =
   | Minting m ->
       constr P.ScriptContext.constr_tag
         [
-          data_txinfo_stub ~lovelace_have:m.lovelace_have ?output_lovelaces ();
+          data_txinfo_stub ~lovelace_have:m.lovelace_have ?output_lovelaces
+            ?input_lovelaces ~value_encoding ();
           i m.redeemer_int;
           data_script_info_minting ~currency_symbol:m.currency_symbol;
         ]

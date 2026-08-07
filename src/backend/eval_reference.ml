@@ -78,7 +78,8 @@ let builtin_arity = function
   | Uplc_ast.HeadList | Uplc_ast.TailList | Uplc_ast.NullList
   | Uplc_ast.IData | Uplc_ast.UnIData | Uplc_ast.MkNilData
   | Uplc_ast.UnConstrData | Uplc_ast.FstPair | Uplc_ast.SndPair
-  | Uplc_ast.UnListData | Uplc_ast.ListData ->
+  | Uplc_ast.UnListData | Uplc_ast.ListData | Uplc_ast.UnMapData
+  | Uplc_ast.MapData ->
       1
   | Uplc_ast.ConstrData -> 2
       (* Integer tag → List Data → Constr Data (W15 table-row residual) *)
@@ -180,6 +181,34 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
       | Ok ds -> Ok (VConst (Uplc_ast.Data (Uplc_ast.DataList ds))))
   | Uplc_ast.ListData, _ ->
       Error (Step_fail "listData: expected List Data")
+  (* DEF-002: UnMapData / MapData for Plutus-shaped Value residuals. *)
+  | Uplc_ast.UnMapData, [ VConst (Uplc_ast.Data (Uplc_ast.Map pairs)) ] ->
+      let pair_consts =
+        List.map
+          (fun (k, v) ->
+            Uplc_ast.Pair
+              (Uplc_ast.TyData, Uplc_ast.TyData, Uplc_ast.Data k, Uplc_ast.Data v))
+          pairs
+      in
+      Ok
+        (VConst
+           (Uplc_ast.List
+              (Uplc_ast.TyPair (Uplc_ast.TyData, Uplc_ast.TyData), pair_consts)))
+  | Uplc_ast.UnMapData, _ ->
+      Error (Step_fail "unMapData: expected Data (Map _)")
+  | Uplc_ast.MapData, [ VConst (Uplc_ast.List (Uplc_ast.TyPair (TyData, TyData), xs)) ]
+    ->
+      let rec to_pairs acc = function
+        | [] -> Ok (List.rev acc)
+        | Uplc_ast.Pair (_, _, Uplc_ast.Data k, Uplc_ast.Data v) :: rest ->
+            to_pairs ((k, v) :: acc) rest
+        | _ -> Error (Step_fail "mapData: expected list of Data pairs")
+      in
+      (match to_pairs [] xs with
+      | Error e -> Error e
+      | Ok pairs -> Ok (VConst (Uplc_ast.Data (Uplc_ast.Map pairs))))
+  | Uplc_ast.MapData, _ ->
+      Error (Step_fail "mapData: expected List (Pair Data Data)")
   | Uplc_ast.ConstrData, [ tag_v; fields_v ] -> (
       match (as_integer tag_v, as_const_list fields_v) with
       | Some tag, Some (Uplc_ast.TyData, xs) ->

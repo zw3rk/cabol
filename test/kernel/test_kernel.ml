@@ -1110,6 +1110,47 @@ let test_sc_fixture_outputs_list_x2 _ctxt =
       assert_equal ~printer:string_of_int 10 s.lovelace_have
   | Ok _ -> assert_failure "expected Spending"
 
+(** DEF-002: Map ADA Value projects lovelace without fee-field alone. *)
+let test_sc_fixture_map_value_def002 _ctxt =
+  let open Cabol_uplc.Uplc_ast in
+  let v = Kernel.Sc_fixture.data_map_value_ada ~lovelace:42 in
+  (match Kernel.Sc_fixture.project_lovelace_from_value v with
+  | Ok 42 -> ()
+  | Ok n -> assert_failure (Printf.sprintf "map value expected 42, got %d" n)
+  | Error e -> assert_failure e);
+  let fx = Kernel.Sc_fixture.c01_accept_fixture () in
+  let d =
+    Kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada fx
+  in
+  (match Kernel.Sc_fixture.project_output_lovelaces_from_ctx d with
+  | Ok [ 10 ] -> ()
+  | Ok xs ->
+      assert_failure
+        (Printf.sprintf "map outputs expected [10], got [%s]"
+           (String.concat ";" (List.map string_of_int xs)))
+  | Error e -> assert_failure ("map outputs: " ^ e));
+  (* Must not be teaching Constr alone as sole path: Map shape present *)
+  match d with
+  | Constr (_, Constr (_, fields) :: _) -> (
+      match List.nth_opt fields 2 with
+      | Some (DataList (Constr (_, _ :: Map _ :: _) :: _)) -> ()
+      | _ -> assert_failure "expected Map Value inside TxOut")
+  | _ -> assert_failure "SC shape"
+
+(** DEF-011: teaching inputs list materialization. *)
+let test_sc_fixture_inputs_list_def011 _ctxt =
+  let fx = Kernel.Sc_fixture.c01_accept_fixture () in
+  let d =
+    Kernel.Sc_fixture.to_script_context_data ~input_lovelaces:[ 7; 3 ] fx
+  in
+  match Kernel.Sc_fixture.project_input_lovelaces_from_ctx d with
+  | Ok [ 7; 3 ] -> ()
+  | Ok xs ->
+      assert_failure
+        (Printf.sprintf "inputs expected [7;3], got [%s]"
+           (String.concat ";" (List.map string_of_int xs)))
+  | Error e -> assert_failure ("inputs: " ^ e)
+
 (** S2: Data_project extracts VestingDatum fields without TSelect. *)
 let test_data_project_vesting_fields _ctxt =
   let d =
@@ -1325,6 +1366,10 @@ let suite =
          >:: test_sc_fixture_lovelace_in_txinfo_fee;
          "T12-X2: sc_fixture outputs list + project lovelaces"
          >:: test_sc_fixture_outputs_list_x2;
+         "DEF-002: sc_fixture Map ADA Value project"
+         >:: test_sc_fixture_map_value_def002;
+         "DEF-011: sc_fixture inputs list project"
+         >:: test_sc_fixture_inputs_list_def011;
          "S2: Data_project vesting Constr fields"
          >:: test_data_project_vesting_fields;
          "KERN-010 suite skeleton fixture table"

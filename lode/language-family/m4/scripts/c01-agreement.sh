@@ -140,13 +140,11 @@ fi
 
 echo
 echo "Agreement summary:"
-echo "  ACCEPT: CABOL c01_vesting_shape + PasCard Sc_fixture.c01_accept → unit"
-echo "  REJECT: CABOL c01_vesting_reject + PasCard deadline/lovelace axes → Failure"
-echo "  Eval path (product teaching host-IF): Eval_reference.evaluate_validator"
-echo "  Residual SC Data CEK (evaluate_validator_with_data, field-dependent):"
-echo "    - CABOL Residual_c01 (language_id=cabol) redeemer+lovelace — Tier-12 X1"
-echo "    - PasCard three-axis + AdaBasic lovelace on shared Sc_fixture Data"
-echo "  Teaching parallel: host-IF c01_vesting_*.cabol still present, optional"
+echo "  PRODUCT residual SC (DEF-001 / X1): CABOL Residual_c01 on Sc_fixture Data"
+echo "    → evaluate_validator_with_data accept/reject (redeemer+lovelace)"
+echo "  Peer residual: PasCard three-axis + AdaBasic lovelace/A1 on shared fixtures"
+echo "  Teaching parallel only: host-IF c01_vesting_*.cabol (not residual SC product path)"
+echo "  Class A / observational host-IF still exercised above for teaching parity"
 echo
 echo "=== summary pass=$pass fail=$fail ==="
 [[ "$fail" -eq 0 ]]

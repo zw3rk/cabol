@@ -162,3 +162,8 @@ let eval_sum ?(reject_message = default_reject) ~threshold ~items () :
     | Some arts -> Eval_reference.evaluate_validator arts
   in
   (out, ev)
+
+let cek_step_bound = Eval_reference.max_steps
+
+let compile_recursive_fold = compile_sum
+let eval_recursive_fold = eval_sum

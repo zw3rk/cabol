@@ -22,31 +22,63 @@ type t =
   | Spending of spending_t
   | Minting of minting_t
 
+(** Value encoding for fixtures (DEF-002). *)
+type value_encoding =
+  | Teaching_constr
+      (** Constr 0 [I lovelace] — residual-friendly, not Plutus Map. *)
+  | Map_ada
+      (** Nested Map CurrencySymbol→TokenName→Integer for ADA-only. *)
+
 (** Encode fixture to ScriptContext Data.
 
-    - TxInfo [outputs] (field 2): DataList of teaching TxOut with Value
-      [Constr 0 [I lovelace]] (Tier-12 X2 list materialization).
-    - Optional [~output_lovelaces]: multiple teaching TxOut rows for A1
-      FOR EACH / sum fold (default: single [lovelace_have]).
-    - TxInfo [fee] (field 3): still [I lovelace_have] for legacy residual walks.
-    Not full multi-asset Map Value layout. *)
+    - TxInfo [outputs] (field 2): DataList of teaching TxOut.
+    - TxInfo [inputs] (field 0): DataList of teaching TxIn (DEF-011).
+    - Optional [~output_lovelaces] / [~input_lovelaces].
+    - [~value_encoding]: teaching Constr vs Map ADA (DEF-002).
+    - TxInfo [fee] (field 3): still [I lovelace_have] for legacy walks. *)
 val to_script_context_data :
-  ?output_lovelaces:int list -> t -> Cabol_uplc.Uplc_ast.data
+  ?output_lovelaces:int list ->
+  ?input_lovelaces:int list ->
+  ?value_encoding:value_encoding ->
+  t ->
+  Cabol_uplc.Uplc_ast.data
 val of_script_context_data : Cabol_uplc.Uplc_ast.data -> (t, string) result
 
-(** Project lovelace amounts from TxInfo outputs teaching list. *)
+(** Project lovelace from teaching Constr or Map ADA Value. *)
+val project_lovelace_from_value :
+  Cabol_uplc.Uplc_ast.data -> (int, string) result
+
+(** Project lovelace amounts from TxInfo outputs list. *)
 val project_output_lovelaces :
   Cabol_uplc.Uplc_ast.data -> (int list, string) result
 
-(** Project output lovelaces from full ScriptContext Data. *)
 val project_output_lovelaces_from_ctx :
   Cabol_uplc.Uplc_ast.data -> (int list, string) result
+
+(** Project lovelace amounts from TxInfo inputs list (DEF-011). *)
+val project_input_lovelaces :
+  Cabol_uplc.Uplc_ast.data -> (int list, string) result
+
+val project_input_lovelaces_from_ctx :
+  Cabol_uplc.Uplc_ast.data -> (int list, string) result
+
+(** Plutus-shaped ADA-only Map Value. *)
+val data_map_value_ada : lovelace:int -> Cabol_uplc.Uplc_ast.data
 
 (** Teaching TxOut Constr for residual walkers / tests. *)
 val data_teaching_txout :
   address:string ->
   lovelace:int ->
   ?token_amount:int option ->
+  ?value_encoding:value_encoding ->
+  unit ->
+  Cabol_uplc.Uplc_ast.data
+
+val data_teaching_txin :
+  tx_id:string ->
+  index:int ->
+  lovelace:int ->
+  ?value_encoding:value_encoding ->
   unit ->
   Cabol_uplc.Uplc_ast.data
 

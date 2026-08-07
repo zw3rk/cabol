@@ -547,6 +547,42 @@ let test_x6_policy_note_present _ =
     (let n = Residual_list_rec.policy_note in
      String.length n > 20)
 
+(** DEF-010: generic recursive fold API alias. *)
+let test_def010_recursive_fold_api _ =
+  let items = List.init 9 (fun i -> i + 1) in
+  (* sum 1..9 = 45 ≥ 40 accept; 45 < 50 reject *)
+  let _, ev_ok =
+    Residual_list_rec.eval_recursive_fold ~threshold:40 ~items ()
+  in
+  let _, ev_bad =
+    Residual_list_rec.eval_recursive_fold ~threshold:50 ~items ()
+  in
+  assert_bool "DEF-010 fold accept unit"
+    (Eval_reference.is_unit_success ev_ok);
+  assert_bool "DEF-010 fold reject Failure" (Eval_reference.is_failure ev_bad);
+  assert_bool "cek bound positive" (Residual_list_rec.cek_step_bound > 0)
+
+(** DEF-002: UnMapData reduces Map ADA Value. *)
+let test_def002_unmap_data _ =
+  let open Cabol_uplc.Uplc_ast in
+  let map_v = Cabol_kernel.Sc_fixture.data_map_value_ada ~lovelace:99 in
+  let term =
+    Apply
+      ( Builtin SndPair,
+        Apply
+          ( Builtin HeadList,
+            Apply (Builtin UnMapData, Constant (Data map_v)) ) )
+  in
+  match Eval_reference.run (mk_program term) with
+  | Eval_reference.Success
+      (Eval_reference.VConst (Data (Map [ (B _, I z) ])))
+    when Z.equal z (Z.of_int 99) ->
+      ()
+  | other ->
+      assert_failure
+        (Printf.sprintf "unMapData ADA map; got %s"
+           (Eval_reference.string_of_outcome other))
+
 (** S1: C00 accept still unit when applied with real ScriptContext Data blob
     (program ignores arg; proves Data application path is live). *)
 let test_eval_validator_with_sc_data_blob _ =
@@ -606,6 +642,10 @@ let suite =
          "X6: recursive list sum N=12 reject"
          >:: test_x6_recursive_list_sum_reject;
          "X6: policy note present" >:: test_x6_policy_note_present;
+         "DEF-010: recursive fold API N=9 accept/reject"
+         >:: test_def010_recursive_fold_api;
+         "DEF-002: UnMapData Map ADA Value"
+         >:: test_def002_unmap_data;
          "eval: evaluate_validator C00 accept"
          >:: test_eval_validator_entry_c00_accept;
          "eval: evaluate_validator C00 reject"

@@ -22,6 +22,9 @@ type t =
 
 val empty_env : env
 
+(** CEK step budget (recursive residual bound, DEF-010). *)
+val max_steps : int
+
 val run : Uplc_ast.program -> t
 
 val run_applied : Uplc_ast.program -> Uplc_ast.constant list -> t

@@ -1,11 +1,13 @@
-(** Product CABOL residual C01 on ScriptContext [Data] (Tier-12 X1).
+(** Product CABOL **family residual** C01 on ScriptContext [Data] (DEF-001 / X1).
 
-    Builds a minimal CPS program stamped [language_id = "cabol"] that projects
-    redeemer + lovelace (TxInfo fee teaching axis) via BE-009 primops and
-    evaluates with [Eval_reference.evaluate_validator_with_data].
+    This is the product residual path for CABOL-language_id C01 observational
+    agreement: same residual UPLC, different [Sc_fixture] Data blobs → opposite
+    CEK outcomes via [evaluate_validator_with_data].
 
-    Not surface CABOL multi-require lowering — residual product path for family
-    agreement / anti-theater field-dependent CEK. *)
+    Host-IF [c01_vesting_*.cabol] bodies remain an optional teaching parallel
+    path only — they are not the residual SC product path.
+
+    Not full surface multi-require lowering from arbitrary CABOL AST. *)
 
 (** Accept iff fixture redeemer = [redeemer_need] (default 0) and
     [need ≤ lovelace_have] projected from SC Data at UPLC runtime. *)

@@ -35,3 +35,23 @@ val eval_sum :
 
 (** Policy note for docs / status. *)
 val policy_note : string
+
+(** BE-009 CEK step budget (recursive walk bound). *)
+val cek_step_bound : int
+
+(** DEF-010 product name: generic recursive int-list fold with threshold.
+    Same implementation as [compile_sum] — not N≤8 unroll. *)
+val compile_recursive_fold :
+  ?name:string ->
+  ?reject_message:string ->
+  threshold:int ->
+  items:int list ->
+  unit ->
+  Compile.compile_outcome
+
+val eval_recursive_fold :
+  ?reject_message:string ->
+  threshold:int ->
+  items:int list ->
+  unit ->
+  Compile.compile_outcome * Eval_reference.t
