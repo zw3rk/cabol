@@ -531,7 +531,7 @@ CABOL paths are under `test/contracts/`. Wall times from evidence `wallClockSeco
 | Free-leaf CEK Halt of product residual at pin (no Success(pin) hyp) | bank-09 (hard); others deferred |
 | Free-leaf Success(pin) inhabitance | bank-10 (forward Falsified history) |
 | Multi-script end-to-end CTF transactions | Most multi-validator levels |
-| ctf-02 pure-ACCEPT (0 REJECT keyword) strength | ctf-02 grandfathered |
+| ctf-02 residual still lacks START-after-lock (has ≥1 structural REJECT) | ctf-02 early-window open |
 | Blaster oracle soundness | All Valid |
 | Durable UL olean rebuild from clean checkout | Residual banks (SCRATCH workdirs) |
 
@@ -552,7 +552,7 @@ That is **legitimate proof residualization** under GOAL I2 anti-fake-close, **no
 |-------|----------|
 | **High** match + residual | ctf-01..05,07..10; bank-00,02,03,11,12,13; bank-09 residual content |
 | **Medium** (theorem full, residual thinner) | bank-01,04,05,06,07,08,10 (hybrid or thin mint residual); ctf-06 Isolation residual |
-| **Low residual strength** | ctf-02 pure ACCEPT keyword; bank-06 single REJECT residual (mint qty not residual-checked) |
+| **Low residual strength** | ctf-02 structural signatory REJECT only (no START-after-lock); bank-06 positive mint-qty REJECT only (not exact-one) |
 
 ## Critical-review consensus (session)
 
@@ -561,7 +561,7 @@ Independent review (explore agents + GLM) agreed:
 - **24/24 product-closed** is real under stated product definition.
 - Valid proofs show **exploit reproduction under authored hyps**, **not** automatic “bug is on line N.”
 - Hybrid residuals + UL re-apply product theorem; they do not upgrade residual semantics to full Aiken validators.
-- Weakest residual story: **ctf-02** (0 REJECT), **bank-06** (1 REJECT), hybrid banks especially **bank-10** (redeemer-neg vs second-account datum).
+- Weakest residual story: **ctf-02** (1 structural REJECT, no START-after-lock), **bank-06** (2 REJECTs, mint qty not exact-one), hybrid banks especially **bank-10** (redeemer-neg vs second-account datum).
 
 ---
 

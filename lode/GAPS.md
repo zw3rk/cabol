@@ -12,7 +12,10 @@ the defects (both stay `result: Valid`, defect attack path still ACCEPTs):
   START-after-lock check). `procedureRejectCount` 0 → 1; the CTF
   pure-ACCEPT grandfather is lifted for this fixture.
 
-Evidence `cabolHash` refreshed; `make test-blaster-status` stays 24/24.
+Evidence `cabolHash` refreshed; bank-06 + ctf-02 stay `productClosed` via
+`classify_row` (Valid + hash match). Note: full `make test-blaster-status` may
+still fail on pre-existing residual-bank UL olean/self-test issues outside this
+lane ACL (controller substrate) — not caused by these two fixtures.
 
 ## 2026-08-06 corpus product-closed — registry 24/24
 
