@@ -594,6 +594,24 @@ val program_backend_input :
 val with_sc_fixture :
   Cabol_kernel.Sc_fixture.t -> Ast.program -> Ast.program
 
+(** {1 W5-016: fixture-residual warning (PASC-FIXTURE-RESIDUAL)} *)
+
+(** Stable diagnostic code for the fixture-residual Warning emitted by the
+    [with_sc_fixture] / [eval_with_sc_fixture*] paths. *)
+val fixture_residual_warning_code : string
+
+(** Human-readable fixture-residual warning message (mentions [with_sc_fixture]
+    and fixture-residual mode). *)
+val fixture_residual_warning_message : string
+
+(** The stable [PASC-FIXTURE-RESIDUAL] Warning diagnostic. *)
+val fixture_residual_warning : Cabol_backend.Diagnostic.t
+
+(** [true] iff [diags] carries the fixture-residual Warning. Queryable after
+    [eval_with_sc_fixture] / [eval_with_sc_fixture_data]. *)
+val has_fixture_residual_warning :
+  Cabol_backend.Diagnostic.t list -> bool
+
 (** Project residual ints from a ScriptContext [Data] blob via
     [Data_project] (redeemer; spending own_ref + deadline). *)
 val project_sc_data_int_bindings :
@@ -611,14 +629,18 @@ val c01_sc_data_only_ast : ?name:string -> unit -> Ast.program
 (** C01 vesting-shaped program bound to fixture scalar names. *)
 val c01_from_sc_fixture : Cabol_kernel.Sc_fixture.t -> Ast.program
 
-(** Compile fixture-injected program and BE-009-eval (Unit dummy entry). *)
+(** Compile fixture-injected program and BE-009-eval (Unit dummy entry).
+    Emits the stable [PASC-FIXTURE-RESIDUAL] Warning (W5-016) on the
+    outcome's diagnostics — [with_sc_fixture] injects flat host int
+    bindings, not pure surface SC Data residual alone. *)
 val eval_with_sc_fixture :
   Cabol_kernel.Sc_fixture.t ->
   Ast.program ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
 (** Compile fixture-injected program and BE-009-eval with Sc_fixture
-    ScriptContext [Data] blob ([evaluate_validator_with_data]). *)
+    ScriptContext [Data] blob ([evaluate_validator_with_data]). Emits the
+    stable [PASC-FIXTURE-RESIDUAL] Warning (W5-016). *)
 val eval_with_sc_fixture_data :
   Cabol_kernel.Sc_fixture.t ->
   Ast.program ->
