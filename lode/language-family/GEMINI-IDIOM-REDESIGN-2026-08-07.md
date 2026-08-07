@@ -1,6 +1,7 @@
 # Gemini idiom redesign review — family response
 
 **Date:** 2026-08-07  
+**Gemini source (verbatim):** [`../critical-review/gemini-idiom-redesign-2026-08-07.md`](../critical-review/gemini-idiom-redesign-2026-08-07.md)
 **Source:** External Gemini design critique (user-forwarded)  
 **Baseline today:** residual product-hard + Wave 5 honesty/ergonomics cut  
 **Living follow-on:** [`GOAL-WAVE6-IDIOM-SURFACES.md`](./GOAL-WAVE6-IDIOM-SURFACES.md)
