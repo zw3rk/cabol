@@ -254,6 +254,75 @@ let compile_bounded_for_residual ?(reject_message = default_reject_message)
   compile_bounded_sum_residual ~reject_message ~threshold c
 
 (* ========================================================================== *)
+(* T12 / X6 — recursive (Z-combinator) FOR residual path (N may exceed 8)      *)
+(* ========================================================================== *)
+
+(** Default reject message for the X6 recursive FOR residual — stable
+    [ABAS-RESIDUAL:] prefix so tests/explain can match the reject path,
+    consistent with the W6/W9/C01/T12 defaults. The substrate X6 walk has its
+    own [CABOL-RESIDUAL-LIST-REC:] default; this FE default keeps the
+    [ABAS-RESIDUAL:] prefix when an AdaBasic caller does not pass one. *)
+let default_for_rec_reject_message = "ABAS-RESIDUAL: FOR rec sum below threshold"
+
+(** Compile the X6 recursive FOR residual through substrate X6.
+
+    This is the {e recursive} counterpart of [compile_bounded_for_residual]
+    (W10, N≤8 unroll): instead of an unrolled left-nested continuation chain,
+    it lowers through the substrate X6 Z-combinator walk
+    ([Cabol_backend.Residual_list_rec.compile_sum]) so the emitted UPLC walks
+    the inclusive range [from_i..to_i] with a single recursive
+    ([VBuiltin "fix"]) loop. N may exceed the historic [max_n = 8] unroll bound
+    — that is the point of X6. The range list is built with the same [range]
+    helper the W10 unrolled path uses.
+
+    {b Language id (honesty note):} the walk body is substrate X6, whose
+    backend [config] stamps [language_id = "cabol"] (see
+    [Residual_list_rec]). This FE wrapper does {e not} re-stamp: re-stamping
+    would require a backend edit, because X6 builds its own
+    [Backend_config.t] internally and [recursive_sum_program] is not exposed
+    in the backend [.mli] for FE-side re-config. The emitted artifacts
+    therefore carry [language_id = "cabol"] on the walk body. Documented
+    honestly here rather than silently stamped [adabasic].
+
+    Returns the full [Compile.compile_outcome]. On success [artifacts = Some _]
+    and the UPLC text mentions the recursive-walk markers ([nullList] and
+    [headList]/[tailList]) because the fold is a Z-combinator loop, not an
+    unroll — the same markers the backend X6 tests assert. [threshold] is the
+    integer the summed range must reach to accept (sum ≥ threshold). This path
+    is {e separate} from the W10 unrolled [compile_bounded_for_residual] and
+    does not touch [max_n]. *)
+let compile_for_residual_rec
+    ?(reject_message = default_for_rec_reject_message)
+    ?(name = "AdaBasic-residual-for-rec") ~(threshold : int) ~(from_i : int)
+    ~(to_i : int) () : Compile.compile_outcome =
+  let items = range from_i to_i in
+  Cabol_backend.Residual_list_rec.compile_sum ~name ~reject_message ~threshold
+    ~items ()
+
+(** BE-009 observational (X6 recursive FOR residual): compile + evaluate.
+
+    Mirrors the backend [Residual_list_rec.eval_sum] structure, but routes the
+    compile through [compile_for_residual_rec] so [?name] / [?reject_message]
+    thread through both the compile and the eval. Accept
+    (sum(range) ≥ threshold) → unit success; reject (sum < threshold) →
+    [Failure]. N may exceed the W10 [max_n = 8] bound. Returns both the compile
+    outcome and the CEK result. The walk body is substrate X6 (see the
+    [compile_for_residual_rec] honesty note on [language_id]). *)
+let eval_for_residual_rec
+    ?(reject_message = default_for_rec_reject_message)
+    ?(name = "AdaBasic-residual-for-rec") ~(threshold : int) ~(from_i : int)
+    ~(to_i : int) () : Compile.compile_outcome * Eval_reference.t =
+  let out =
+    compile_for_residual_rec ~reject_message ~name ~threshold ~from_i ~to_i ()
+  in
+  let ev =
+    match out.artifacts with
+    | None -> Eval_reference.Failure "AdaBasic X6 FOR residual compile failed"
+    | Some arts -> Eval_reference.evaluate_validator arts
+  in
+  (out, ev)
+
+(* ========================================================================== *)
 (* W9 / NR-SC-DATA-CEK — residual lovelace axis from ScriptContext Data       *)
 (* ========================================================================== *)
 

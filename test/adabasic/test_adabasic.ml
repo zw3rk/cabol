@@ -3080,6 +3080,78 @@ let test_w10_host_fold_for_not_residual _ =
             "w10 host-fold: expected top-level For_each (not Residual_for)"))
 
 (* ========================================================================== *)
+(* T12 / X6 — optional recursive (Z-combinator) FOR residual path (N > 8)      *)
+(* ========================================================================== *)
+
+(** T12/X6 (optional): the recursive FOR residual walks an inclusive range
+    with a Z-combinator loop via substrate X6
+    ([Cabol_backend.Residual_list_rec.compile_sum]), {e not} the W6/W10 N≤8
+    unroll. N may exceed [Residual.max_n] (8) — that is the point of X6.
+
+    The range [1..12] sums to 78 (= 12·13/2). threshold 78 (or ≤ 78) ⇒ accept;
+    threshold > 78 ⇒ reject. This is separate from the W10 unrolled
+    [compile_bounded_for_residual] path and does not touch [max_n]. *)
+
+(** T12/X6: recursive FOR residual — N=12 range 1..12 sum 78, threshold 78 ⇒
+    Eval_reference unit success. The walk runs through substrate X6's
+    [VBuiltin "fix"] Z-combinator, so the emitted UPLC is recursive
+    ([nullList]/[headList]), not an N≤8 unroll. *)
+let test_t12_x6_for_residual_accept _ =
+  (* sum = 1+…+12 = 78 ≥ 78 → unit *)
+  let _out, ev =
+    Residual.eval_for_residual_rec ~threshold:78 ~from_i:1 ~to_i:12 ()
+  in
+  assert_bool
+    (Printf.sprintf "T12/X6 FOR rec N=12 accept unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+(** T12/X6: recursive FOR residual — same range, threshold > 78 ⇒ Failure.
+    The range cannot sum past 78, so the reject path is a genuine X6 CEK
+    reject (sum 78 < threshold), not a host-folded constant. *)
+let test_t12_x6_for_residual_reject _ =
+  (* sum = 78 < 100 → Failure *)
+  let _out, ev =
+    Residual.eval_for_residual_rec ~threshold:100 ~from_i:1 ~to_i:12 ()
+  in
+  assert_bool
+    (Printf.sprintf "T12/X6 FOR rec N=12 reject Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+(** T12/X6: emitted UPLC is non-empty and carries the recursive-walk markers.
+
+    The X6 Z-combinator loop emits [nullList] (the loop guard) and
+    [headList]/[tailList] (the step) — the same markers the backend X6 tests
+    assert. These are present for an N=12 range that the W10 unrolled path
+    would refuse ([max_n = 8]), proving this is the recursive, not unrolled,
+    walk. *)
+let test_t12_x6_for_residual_uplc_has_rec_markers _ =
+  let out =
+    Residual.compile_for_residual_rec ~threshold:78 ~from_i:1 ~to_i:12 ()
+  in
+  (match out.artifacts with
+   | None ->
+       let diags =
+         String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+       in
+       assert_failure
+         ("T12/X6 FOR rec markers: expected artifacts; diags=[" ^ diags ^ "]")
+   | Some arts ->
+       assert_bool "T12/X6 FOR rec uplc non-empty"
+         (String.length arts.uplc_text > 0);
+       (* Recursive-walk markers: nullList (loop guard), headList/tailList
+          (step). These are the X6 backend evidence markers — an unrolled
+          W10 walk also emits headList, but only X6 emits nullList as a loop
+          guard for the recursive fold. *)
+       List.iter
+         (fun b ->
+           assert_bool
+             (Printf.sprintf "T12/X6 FOR rec uplc mentions %s" b)
+             (contains ~affix:b arts.uplc_text))
+         ["nullList"; "headList"; "tailList"])
+
+(* ========================================================================== *)
 (* W12 / ABAS-3 — FOR EACH RESIDUAL surface alias + bounded-loops evidence     *)
 (* ========================================================================== *)
 
@@ -4329,6 +4401,13 @@ let suite =
          >:: test_w10_surface_residual_for_pretty;
          "W10: host-fold FOR … UP TO … NEXT not residual"
          >:: test_w10_host_fold_for_not_residual;
+         (* T12 (X6, optional): recursive Z-combinator FOR residual (N > 8) *)
+         "T12/X6: recursive FOR residual N=12 accept (sum 78 ≥ 78) → unit"
+         >:: test_t12_x6_for_residual_accept;
+         "T12/X6: recursive FOR residual N=12 reject (sum 78 < 100) → Failure"
+         >:: test_t12_x6_for_residual_reject;
+         "T12/X6: recursive FOR residual UPLC has nullList/headList markers"
+         >:: test_t12_x6_for_residual_uplc_has_rec_markers;
          (* ABAS-3 (W12): FOR EACH RESIDUAL surface alias *)
          "W12: FOR EACH RESIDUAL alias → Residual_for accept+reject parity"
          >:: test_w12_for_each_residual_alias;
