@@ -1,14 +1,16 @@
 # /goal — Product-hard residual parity (post Tier-12 honesty reopen)
 
-**Status:** **OPEN**  
+**Status:** **CLOSED** (product-hard CRIT/HIGH + MED 006–013; LOW 014–017 out of AC)  
 **Created:** 2026-08-07  
+**Closed:** 2026-08-07 (tip `b4e560f9`; verify suites + c01-agreement re-green)  
 **Calendar honesty:** multi-session. One-day “all green status matrix” without
 semantic close = process failure.  
 **Baseline (done, do not re-litigate):** residual-bar §3 (W6–W16) + Tier-12
 **process-closed** scaffolding in [`TIER12-RESIDUAL-STATUS.md`](./TIER12-RESIDUAL-STATUS.md).  
 **Honesty source:**  
 [`../critical-review/qwen38-t12-residual-review.md`](../critical-review/qwen38-t12-residual-review.md)  
-+ defect list [`T12-DEFECTS-2026-08-07.md`](./T12-DEFECTS-2026-08-07.md)
++ defect list [`T12-DEFECTS-2026-08-07.md`](./T12-DEFECTS-2026-08-07.md)  
+**Living close-out:** [`PRODUCT-HARD-STATUS.md`](./PRODUCT-HARD-STATUS.md)
 
 **Living status for this goal:** create/maintain
 [`PRODUCT-HARD-STATUS.md`](./PRODUCT-HARD-STATUS.md) with every DEF ID
