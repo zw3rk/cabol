@@ -1151,6 +1151,102 @@ let test_sc_fixture_inputs_list_def011 _ctxt =
            (String.concat ";" (List.map string_of_int xs)))
   | Error e -> assert_failure ("inputs: " ^ e)
 
+(** DEF-020: empty Map Value is not a silent lovelace project success. *)
+let test_def020_map_empty_project _ctxt =
+  let open Cabol_uplc.Uplc_ast in
+  (match Kernel.Sc_fixture.project_lovelace_from_value (Map []) with
+  | Error _ -> ()
+  | Ok n ->
+      assert_failure
+        (Printf.sprintf "empty Map must not project lovelace %d" n));
+  (* Outer map with empty inner map — not ADA lovelace shape *)
+  match
+    Kernel.Sc_fixture.project_lovelace_from_value
+      (Map [ (B (Bytes.of_string ""), Map []) ])
+  with
+  | Error _ -> ()
+  | Ok n ->
+      assert_failure
+        (Printf.sprintf "empty token map must not project %d" n)
+
+(** DEF-020: nested Map ADA (CurrencySymbol → TokenName → Integer) depth-2
+    projects; UnMapData walk is two maps deep (not flat Constr). *)
+let test_def020_map_nested_depth _ctxt =
+  let open Cabol_uplc.Uplc_ast in
+  let v = Kernel.Sc_fixture.data_map_value_ada ~lovelace:77 in
+  (match v with
+  | Map [ (B _, Map [ (B _, I z) ]) ] when Z.equal z (Z.of_int 77) -> ()
+  | _ -> assert_failure "DEF-020 expected nested Map depth 2");
+  match Kernel.Sc_fixture.project_lovelace_from_value v with
+  | Ok 77 -> ()
+  | Ok n -> assert_failure (Printf.sprintf "expected 77, got %d" n)
+  | Error e -> assert_failure e
+
+(** DEF-020: duplicate CurrencySymbol keys — last-wins is not required;
+    project must not crash; Data construction is explicit single-entry ADA. *)
+let test_def020_map_dup_keys_shape _ctxt =
+  let open Cabol_uplc.Uplc_ast in
+  let cs = B (Bytes.of_string "") in
+  let tn = B (Bytes.of_string "") in
+  let dup =
+    Map
+      [
+        (cs, Map [ (tn, I (Z.of_int 1)) ]);
+        (cs, Map [ (tn, I (Z.of_int 2)) ]);
+      ]
+  in
+  (* project_lovelace_from_value only matches single outer entry *)
+  match Kernel.Sc_fixture.project_lovelace_from_value dup with
+  | Error _ -> () (* honest: multi-entry Map not ADA teaching shape *)
+  | Ok n ->
+      (* If implementation later picks first/last, still a defined int *)
+      assert_bool "dup map project is int" (n = 1 || n = 2)
+
+(** DEF-025: inputs list policy — absent optional uses default single;
+    empty explicit list materializes default path via lovelace_list. *)
+let test_def025_inputs_policy _ctxt =
+  let fx = Kernel.Sc_fixture.c01_accept_fixture () in
+  (* Default (no ~input_lovelaces): one teaching input with lovelace_have *)
+  let d0 = Kernel.Sc_fixture.to_script_context_data fx in
+  (match Kernel.Sc_fixture.project_input_lovelaces_from_ctx d0 with
+  | Ok [ 10 ] -> ()
+  | Ok xs ->
+      assert_failure
+        (Printf.sprintf "default inputs expected [10], got [%s]"
+           (String.concat ";" (List.map string_of_int xs)))
+  | Error e -> assert_failure ("default inputs: " ^ e));
+  (* Explicit multi-input *)
+  let d1 =
+    Kernel.Sc_fixture.to_script_context_data ~input_lovelaces:[ 1; 2; 3 ] fx
+  in
+  (match Kernel.Sc_fixture.project_input_lovelaces_from_ctx d1 with
+  | Ok [ 1; 2; 3 ] -> ()
+  | Ok xs ->
+      assert_failure
+        (Printf.sprintf "multi inputs expected [1;2;3], got [%s]"
+           (String.concat ";" (List.map string_of_int xs)))
+  | Error e -> assert_failure ("multi inputs: " ^ e));
+  (* Malformed: bare ctx Constr without TxInfo list → Error *)
+  match
+    Kernel.Sc_fixture.project_input_lovelaces_from_ctx
+      (Cabol_uplc.Uplc_ast.I (Z.of_int 0))
+  with
+  | Error msg -> assert_bool "malformed message" (String.length msg > 0)
+  | Ok _ -> assert_failure "malformed ctx must Error"
+
+(** DEF-028 / DEF-017: fee field is legacy I lovelace_have stand-in (field 3). *)
+let test_def028_fee_field_legacy _ctxt =
+  let open Cabol_uplc.Uplc_ast in
+  let fx = Kernel.Sc_fixture.c01_accept_fixture () in
+  let d = Kernel.Sc_fixture.to_script_context_data fx in
+  match d with
+  | Constr (_, Constr (_, fields) :: _) -> (
+      match List.nth_opt fields 3 with
+      | Some (I z) when Z.equal z (Z.of_int 10) -> ()
+      | Some _ -> assert_failure "fee field 3 expected I 10, got non-I or wrong"
+      | None -> assert_failure "TxInfo missing fee field 3")
+  | _ -> assert_failure "ScriptContext shape"
+
 (** S2: Data_project extracts VestingDatum fields without TSelect. *)
 let test_data_project_vesting_fields _ctxt =
   let d =
@@ -1370,6 +1466,16 @@ let suite =
          >:: test_sc_fixture_map_value_def002;
          "DEF-011: sc_fixture inputs list project"
          >:: test_sc_fixture_inputs_list_def011;
+         "DEF-020: empty Map Value project fails"
+         >:: test_def020_map_empty_project;
+         "DEF-020: nested Map ADA depth-2"
+         >:: test_def020_map_nested_depth;
+         "DEF-020: dup CurrencySymbol Map shape"
+         >:: test_def020_map_dup_keys_shape;
+         "DEF-025: inputs residual policy"
+         >:: test_def025_inputs_policy;
+         "DEF-028: fee field legacy I lovelace_have"
+         >:: test_def028_fee_field_legacy;
          "S2: Data_project vesting Constr fields"
          >:: test_data_project_vesting_fields;
          "KERN-010 suite skeleton fixture table"

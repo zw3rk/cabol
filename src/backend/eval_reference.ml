@@ -75,6 +75,8 @@ let builtin_arity = function
   | Uplc_ast.SubtractInteger | Uplc_ast.MultiplyInteger | Uplc_ast.MkCons ->
       2
   | Uplc_ast.IfThenElse -> 3
+  (* DEF-027: chooseList xs a b — empty → a, non-empty → b (Plutus order). *)
+  | Uplc_ast.ChooseList -> 3
   | Uplc_ast.HeadList | Uplc_ast.TailList | Uplc_ast.NullList
   | Uplc_ast.IData | Uplc_ast.UnIData | Uplc_ast.MkNilData
   | Uplc_ast.UnConstrData | Uplc_ast.FstPair | Uplc_ast.SndPair
@@ -134,6 +136,12 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
       | Some true -> Ok th
       | Some false -> Ok el
       | None -> Error (Step_fail "ifThenElse: non-bool condition"))
+  (* DEF-027: deterministic list branch selection (empty vs non-empty). *)
+  | Uplc_ast.ChooseList, [ xs; if_nil; if_cons ] -> (
+      match as_const_list xs with
+      | Some (_, []) -> Ok if_nil
+      | Some (_, _) -> Ok if_cons
+      | None -> Error (Step_fail "chooseList: non-list arg"))
   | Uplc_ast.NullList, [ xs ] -> (
       match as_const_list xs with
       | Some (_, []) -> Ok (VConst (Uplc_ast.Bool true))

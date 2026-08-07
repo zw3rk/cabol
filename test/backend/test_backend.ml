@@ -582,6 +582,51 @@ let test_def012_list_rec_no_empty_map _ =
       assert_bool "DEF-012 list_rec: source_map_v3 None"
         (arts.source_map_v3 = None)
 
+(** DEF-018: product residual path is Residual_c01 multi-axis BE-009, not
+    language_id stamp alone. Same residual, opposite fixtures → opposite CEK. *)
+let test_def018_residual_c01_product_multi_axis _ =
+  let fx_ok = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let fx_bad_r = Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture () in
+  let fx_bad_l = Cabol_kernel.Sc_fixture.c01_reject_lovelace_fixture () in
+  let out_ok, ev_ok = Residual_c01.eval_c01 ~need:5 fx_ok in
+  let _, ev_r = Residual_c01.eval_c01 ~need:5 fx_bad_r in
+  let _, ev_l = Residual_c01.eval_c01 ~need:5 fx_bad_l in
+  (match out_ok.artifacts with
+  | None -> assert_failure "DEF-018 Residual_c01 compile"
+  | Some arts ->
+      assert_bool "DEF-018 residual UPLC non-empty"
+        (String.length arts.uplc_text > 0));
+  assert_bool "DEF-018 accept unit" (Eval_reference.is_unit_success ev_ok);
+  assert_bool "DEF-018 redeemer reject" (Eval_reference.is_failure ev_r);
+  assert_bool "DEF-018 lovelace reject" (Eval_reference.is_failure ev_l)
+
+(** DEF-027: chooseList xs a b — empty → a, non-empty → b (deterministic). *)
+let test_def027_choose_list _ =
+  let open Cabol_uplc.Uplc_ast in
+  let empty = Constant (List (TyInteger, [])) in
+  let one = Constant (List (TyInteger, [ Integer (Z.of_int 1) ])) in
+  let nil_branch = Constant (Integer (Z.of_int 10)) in
+  let cons_branch = Constant (Integer (Z.of_int 20)) in
+  let choose xs =
+    Apply (Apply (Apply (Builtin ChooseList, xs), nil_branch), cons_branch)
+  in
+  (match Eval_reference.run (mk_program (choose empty)) with
+  | Eval_reference.Success (Eval_reference.VConst (Integer z))
+    when Z.equal z (Z.of_int 10) ->
+      ()
+  | other ->
+      assert_failure
+        (Printf.sprintf "chooseList [] → 10; got %s"
+           (Eval_reference.string_of_outcome other)));
+  match Eval_reference.run (mk_program (choose one)) with
+  | Eval_reference.Success (Eval_reference.VConst (Integer z))
+    when Z.equal z (Z.of_int 20) ->
+      ()
+  | other ->
+      assert_failure
+        (Printf.sprintf "chooseList [1] → 20; got %s"
+           (Eval_reference.string_of_outcome other))
+
 (** DEF-002: UnMapData reduces Map ADA Value. *)
 let test_def002_unmap_data _ =
   let open Cabol_uplc.Uplc_ast in
@@ -666,6 +711,10 @@ let suite =
          >:: test_def010_recursive_fold_api;
          "DEF-002: UnMapData Map ADA Value"
          >:: test_def002_unmap_data;
+         "DEF-018: Residual_c01 product multi-axis BE-009"
+         >:: test_def018_residual_c01_product_multi_axis;
+         "DEF-027: chooseList empty/non-empty deterministic"
+         >:: test_def027_choose_list;
          "DEF-012: Residual_c01 no empty source map"
          >:: test_def012_residual_c01_no_empty_map;
          "DEF-012: Residual_list_rec no empty source map"
