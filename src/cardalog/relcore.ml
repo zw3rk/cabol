@@ -576,6 +576,20 @@ let witness_recheck (base : fact_base) ~(pred : pred) ~(args : term list)
 let span_for (name : string) : Cps_builder.span =
   Cps_builder.synthetic_span ~filename:("cardalog-relcore:" ^ name) ()
 
+(** CardaLog residual compile config. [emit_source_map = false] is the honest
+    default: every residual in this module is hand-built with [Cps_builder]
+    (see [span_for] → [synthetic_span]), so there is no source-text location
+    table to emit — a Class-A source map would be empty theater. DEF-012:
+
+    - [Backend_input.source_map_locs = None] on each residual compile is
+      INTENTIONAL for the same reason — the residual CPS terms carry no
+      real source positions, so [None] says "no map" honestly rather than
+      fabricating an empty one.
+    - Prefer [emit_source_map = true] only when a real source map exists
+      (e.g. the substrate [Residual_list_rec] config sets it [true] under
+      its own config; the DEF-009 N>8 path inherits that). Do NOT flip this
+      to [true] for the hand-built residuals here without first supplying
+      real [source_map_locs]. *)
 let cardalog_config () : Backend_config.t =
   let c = Backend_config.default () in
   {
@@ -586,6 +600,25 @@ let cardalog_config () : Backend_config.t =
     deterministic_seed = "cardalog-relcore";
     emit_source_map = false;
   }
+
+(** {1 Source-map honesty policy (DEF-012)
+
+    Every residual compile in this module builds its CPS term with
+    [Cps_builder] under a [synthetic_span] (see [span_for]): the terms are
+    assembled programmatically, not lowered from CardaLog source text.
+    Consequently the residuals carry NO Class-A source-position table.
+
+    Honesty rules (applied uniformly below):
+    - [Backend_input.source_map_locs] is set to [None] — not an empty map —
+      so the compiler is told "there is no source map" rather than handed
+      an empty one. An empty map would be theater: it would look like a
+      source map (so a reviewer might trust it) but map nothing.
+    - [cardalog_config] sets [emit_source_map = false] to match: emitting a
+      map from synthetic spans would misrepresent the residual's origin.
+    - When a real source map IS available — e.g. a substrate residual with
+      its own config like [Residual_list_rec] (used by the DEF-009 N>8
+      path) — [emit_source_map = true] is the right choice. The rule is
+      "emit iff the locations are real", not "always/never". *)
 
 (** Lower a host-derived boolean decision to a plain accept/reject CPS
     program and compile it.
@@ -614,6 +647,9 @@ let compile_decision ?config ~(name : string) ~(holds : bool)
       language_id = "cardalog";
       language_version = "0.0.0";
       purpose = Some Cabol_kernel.Script_context.Spending;
+      (* DEF-012: [None], not an empty map — the residual CPS is hand-built
+         (synthetic spans), so there is no Class-A source map to emit. See
+         the "Source-map honesty policy" section above. *)
       source_map_locs = None;
     }
   in
