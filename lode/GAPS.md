@@ -47,6 +47,20 @@ transport was attempted (U4, 2026-08-07) and measured lake-Falsified
 (CE `negativeBal = -1`; see `test/blaster_evidence/bank-10-transfer-pinspec-falsified.json`).
 `bank-09` stays the lone `yes` among the seven residual banks.
 
+**bank-10 C2 true second-output (2026-08-07, feasibility):** the residual
+cannot CEK-walk a *true second* account-output datum at HEAD. The only
+procedure-datum primitive (`read-output-datum-field-{int,bytes,data}`,
+`(script-hash, field-index) -> field`) returns the **first** script-hash match
+and is terminal on that match (`src/cps/transform.ml:3221`,
+`transform_v3_helpers.ml:4468,4520`); it has no output ordinal. Positional
+OCCURS reads index the **absolute**, attacker-ordered outputs list, not a
+script-filtered sublist (`transform_expr.ml:349`, `transform_v3_helpers.ml:766`),
+and the dispatch table has no nth/second/skip/positional datum primitive.
+Closing it needs a new controller-substrate primitive (script-filtered indexed
+datum read), not an in-lane FE edit. Impossibility note + anchors:
+`test/blaster_evidence/bank-10-transfer-second-output-feasibility.json`.
+`pinSpecDirection: reverse-only-by-proof` is **not** re-labeled open/untried.
+
 ## 2026-08-07 thin-fixture hardening — bank-06 + ctf-02
 
 Direct-path residuals hardened to lift pure/thin anti-gutting without closing
