@@ -1,3 +1,39 @@
+## 2026-08-07 residual-pilot bank-05 — residual CEK no-go (SMT-blocked, Path B)
+
+Attempted to strengthen bank-05's named bug (**fake config** / account-input
+datum) into the residual CEK, analogous to bank-10's output-datum CEK-walk.
+**Verdict: no-go — SMT/lake thrash, not landed.** Product `Valid` retained by
+*not* shipping the residual source change.
+
+- **Choice:** bank-05-misconfiguration (refinement + UL).
+- **Attempted residual:** account **input-datum** CEK-walk — added
+  `WS-IN-DATUM-FIELD` + `CALL "read-input-datum-field-int" USING
+  FAKE-ACCOUNT-SCRIPT 0 RETURNING WS-IN-DATUM-FIELD`, then `REJECT` unless it
+  equals `FAKE-ACCOUNT-BALANCE OF BANK-REDEEMER`. This upgrades the residual
+  from redeemer-only to an on-chain account input datum check (input-side
+  mirror of bank-10's output-datum walk).
+- **Commands:** compile + `BLASTER_LAKE_REUSE=1 BLASTER_LAKE_TIMEOUT_SECONDS=1200 \
+  scripts/run_blaster_manifest.sh <workdir> CabolBlaster.Theorems`.
+- **Outcome (logs under `/tmp/bank05-reprove/`, not git-tracked):**
+  - Modified residual: `CabolBlaster.Theorems` **timed out** at 600s
+    (`reuse-theorems.log`) and again at 1200s (`reuse-theorems2.log`) —
+    thrashing past `[303/305] Built Obligations` with no Theorems progress.
+  - Baseline (stash/revert of the residual delta): `CabolBlaster.Prepared`
+    **273s OK** (`baseline-reuse-prepared.log`); `CabolBlaster.Theorems`
+    **412s → ✅ Valid** (`baseline-reuse-theorems.log`).
+- **Conclusion:** this residual CEK slice is **Falsified/SMT-blocked** — the
+  input-datum walk inflates the SMT goal past the lake/SMT budget even at the
+  raised 1200s wall. Product `Valid` evidence is **retained by discarding the
+  residual source change** (reverted `test/contracts/bank_05_*`; `bugInResidual`
+  stays `partial` by R4 design). No lake re-run beyond the baseline re-prove
+  above (no unbounded Theorems thrash — per the lake hard rule).
+- **Status:** `make test-blaster-status` PASS at 24/24 product-closed; bank-05
+  evidence still `Valid`, hash `15c04a5a…` unchanged. See the per-fixture block
+  in `lode/BLASTER_CORPUS_WRITEUP.md` (bank-05 section).
+
+This is the same pattern as the residual-deep lane (ctf-02, bank-06) and
+bank-10 U4 pin-spec: an honest measured no-go, not a deferred retry.
+
 ## 2026-08-07 R4 hybrid partial labeling — banks 01/04/05/07/08
 
 Chose **honest labeling** over residual strengthening for the five R4 hybrid

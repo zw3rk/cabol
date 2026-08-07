@@ -398,6 +398,25 @@ re-prove — re-running baseline is thrash, per the lane hard rule).
 | **4. Proved** | Product Valid. UL olean lake-built; shape_obs Obligations-derived. |
 | **5. Missing** | Config-origin residual; free-leaf CEK; full multi-validator config+bank+account. |
 
+**Residual CEK no-go (residual-pilot, 2026-08-07):** attempted to add an
+**account input-datum** CEK-walk — `CALL "read-input-datum-field-int" USING
+FAKE-ACCOUNT-SCRIPT 0 RETURNING WS-IN-DATUM-FIELD`, `REJECT` unless it equals
+`FAKE-ACCOUNT-BALANCE OF BANK-REDEEMER`. This is the input-side mirror of
+bank-10's output-datum walk and would have closed the redeemer-vs-account-input
+semantic gap. **Outcome: no-go — SMT/lake thrash.**
+
+- `BLASTER_LAKE_REUSE=1 BLASTER_LAKE_TIMEOUT_SECONDS=1200 scripts/run_blaster_manifest.sh
+  <workdir> CabolBlaster.Theorems` → Theorems **timed out** at both 600s and
+  1200s (thrash past `Built CabolBlaster.Obligations`, no Theorems progress).
+  Baseline (residual delta reverted): Prepared **273s OK**, Theorems **412s →
+  ✅ Valid**. Logs under `/tmp/bank05-reprove/` (not git-tracked).
+- The input-datum walk inflates the SMT goal past the lake/SMT budget. Product
+  `Valid` is **retained by not landing the residual source change** — bank-05
+  reverted to `cabolHash 15c04a5a…`, evidence `bank-05-misconfiguration.json`
+  unchanged, `bugInResidual` stays `partial` by R4 design. `make test-blaster-status`
+  PASS at 24/24. Same pattern as the residual-deep lane (ctf-02, bank-06) and
+  bank-10 U4 pin-spec: a measured no-go, not a deferred retry.
+
 ---
 
 ## bank-06-free-mint (direct)
