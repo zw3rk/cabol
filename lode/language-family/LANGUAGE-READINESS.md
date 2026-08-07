@@ -169,3 +169,15 @@ Dispatch helpers: `m4/scripts/dispatch-four-glm.sh`, `dispatch-four-glm-short.sh
 - 2026-08-06 (later): Harvest AdaBasic `8b53cdba` EVALUATE pretty round-trip + arm tests (**28 OK**); verification re-run: pascard 166 / adabasic 28 / cardalog 19 / karda 23; Class A 8/8; c01-agreement pass=4.
 - 2026-08-06 (skeptic fix): **ABAS-2 BE-009** — `evaluate_program` / `eval_c01_sc_fixture` + `source_map_v3`; tests observational accept/reject (**29 OK**). **S-036** — `test/family/test_c01_agreement.ml` Eval_reference both sides; `c01-agreement.sh` executes OUnit (**pass=5**). CardaLog vault + Karda embedding **Eval_reference**. Readiness rows re-evidenced honestly.
 - 2026-08-06 (skeptic fix): **PASC-3 C06 reject** — `c06_mint_reject_redeemer_fixture` + `c06_mint_reject_lovelace_fixture`; live `c06_live_sc` + surface `c06_mint_sc` BE-009 Failure; readiness footer **29 / pass=5**.
+
+## FE LSP (DEF-022 / G5) — multi-year deferral
+
+**Status (2026-08-07):** **deferred** — not product residual bar.
+
+| Language | LSP |
+|----------|-----|
+| CABOL `.cabol` | **shipped** (`cabol-lsp`) |
+| PasCard / AdaBasic / Karda / CardaLog | **absent** — no FE language server this year |
+
+Reopen only under a dedicated tooling goal. Do not claim FE IDE parity.
+
