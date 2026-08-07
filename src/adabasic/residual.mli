@@ -73,6 +73,59 @@ val compile_bounded_for_residual :
   ?reject_message:string -> threshold:int -> t -> Cabol_cps.Cps_ast.program
 
 (* ========================================================================== *)
+(* T12 / X6 — recursive (Z-combinator) FOR residual path (N may exceed 8)      *)
+(* ========================================================================== *)
+
+(** Stable default reject message for the X6 recursive FOR residual (prefix
+    [ABAS-RESIDUAL:]). The substrate X6 walk has its own
+    [CABOL-RESIDUAL-LIST-REC:] default; this FE default keeps the
+    [ABAS-RESIDUAL:] prefix when an AdaBasic caller does not pass one. *)
+val default_for_rec_reject_message : string
+
+(** Compile the X6 recursive FOR residual through substrate X6.
+
+    The {e recursive} counterpart of [compile_bounded_for_residual] (W10,
+    N≤8 unroll): lowers through the substrate X6 Z-combinator walk
+    ([Cabol_backend.Residual_list_rec.compile_sum]) so the emitted UPLC walks
+    the inclusive range [from_i..to_i] with a single recursive
+    ([VBuiltin "fix"]) loop. N may exceed the historic [max_n = 8] unroll
+    bound — that is the point of X6.
+
+    The walk body is substrate X6, whose backend [config] stamps
+    [language_id = "cabol"] (see [Residual_list_rec]). This FE wrapper does
+    {e not} re-stamp: re-stamping would require a backend edit, because X6
+    builds its own [Backend_config.t] internally and
+    [recursive_sum_program] is not exposed for FE-side re-config. The emitted
+    artifacts therefore carry [language_id = "cabol"] on the walk body —
+    documented honestly here rather than silently stamped [adabasic]. This
+    path is {e separate} from the W10 unrolled [compile_bounded_for_residual]
+    and does not touch [max_n]. [threshold] is the integer the summed range
+    must reach to accept (sum ≥ threshold). *)
+val compile_for_residual_rec :
+  ?reject_message:string ->
+  ?name:string ->
+  threshold:int ->
+  from_i:int ->
+  to_i:int ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** BE-009 observational (X6 recursive FOR residual): compile + evaluate.
+
+    Accept (sum(range) ≥ threshold) → unit success; reject (sum < threshold)
+    → [Failure]. N may exceed the W10 [max_n = 8] bound. Returns both the
+    compile outcome and the CEK result. The walk body is substrate X6 (see the
+    [compile_for_residual_rec] honesty note on [language_id]). *)
+val eval_for_residual_rec :
+  ?reject_message:string ->
+  ?name:string ->
+  threshold:int ->
+  from_i:int ->
+  to_i:int ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
+(* ========================================================================== *)
 (* W9 / NR-SC-DATA-CEK — residual lovelace axis from ScriptContext Data       *)
 (* ========================================================================== *)
 
