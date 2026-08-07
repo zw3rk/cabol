@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-08-07T05:31:11Z",
+  "generatedAt": "2026-08-07T07:52:14Z",
   "corpusSize": 24,
   "productClosedCount": 24,
   "fixtures": [
@@ -227,7 +227,7 @@
       "residualRejectCount": 6,
       "residualFidelity": "moderate",
       "bugInResidual": "partial",
-      "pinHash": "50cdc82cb9a5edf9aa68d56aad2792980225ddd1068f8cb774b8b08a419b8ab3",
+      "pinHash": "9f318f4e0a02ac7b5a466fa75e64768ac1d12250b47e58dbdb05d930d6cabc30",
       "wallClockSeconds": 210.0,
       "evidenceDigest": "b952fda5938a51a9c99914d3f8d397a3a18637b434cce9f4641e83f0a8105350",
       "openReasons": []
@@ -284,7 +284,7 @@
       "residualRejectCount": 5,
       "residualFidelity": "moderate",
       "bugInResidual": "partial",
-      "pinHash": "6b0f8d5ff0c050e80045528c3ec70cb4997b50bb93efc11265dcca5a07a89114",
+      "pinHash": "7ee5b83cd6e289013fc09b9bcdbda9d480fd29580a65292558c4ba9b262ec284",
       "wallClockSeconds": 240.0,
       "evidenceDigest": "19582c4b535f8054e46ff071f915972a69771bbfaafae8493734802c4e8aa54b",
       "openReasons": []
@@ -341,7 +341,7 @@
       "residualRejectCount": 6,
       "residualFidelity": "moderate",
       "bugInResidual": "partial",
-      "pinHash": "4e054dc194e9a28d79725c709b1bd4f9351d5c4f696fae3e63f7ed345baf0103",
+      "pinHash": "d9d61aba4d68ce62390641d9980833e4fa60b8aba9914aa0b8fb6cec1268511e",
       "wallClockSeconds": 200.0,
       "evidenceDigest": "a845635c978b56e60b3a20343fabdcdaa2c9afd3af696902d81a81bcd0eaa794",
       "openReasons": []
@@ -360,7 +360,7 @@
       "residualRejectCount": 6,
       "residualFidelity": "moderate",
       "bugInResidual": "partial",
-      "pinHash": "6d53147329ee99c2730d6049f3700003ddff52b4c27f8e6fb5e153f338001ce6",
+      "pinHash": "6c3c2724373234b1eac9aa4fcde656d6578aec06ea499292cbc8a6050ebe41f1",
       "wallClockSeconds": 300.0,
       "evidenceDigest": "6e0fa11b8406af122d5c67e660ac6d5ca13ac8ab7805c61da192b50775553e77",
       "openReasons": []
