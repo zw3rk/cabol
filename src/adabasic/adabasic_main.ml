@@ -7,7 +7,7 @@
     (headList/tailList/unIData + PAdd + PLte), not a host-folded boolean.
 
     {[
-      adabasic compile FILE.abas [-o OUT.uplc] [--source-map]
+      adabasic compile FILE.abas [-o OUT.uplc] [--source-map] [--blueprint]
       adabasic eval FILE.abas
       adabasic cost FILE.abas
       adabasic check FILE.abas
@@ -37,7 +37,8 @@ let version_string =
 let usage () =
   prerr_endline
     "Usage:\n\
-    \  adabasic compile FILE.abas [-o OUT.uplc] [--source-map]\n\
+    \  adabasic compile FILE.abas [-o OUT.uplc] [--source-map] \
+     [--blueprint]\n\
     \  adabasic eval FILE.abas\n\
     \  adabasic cost FILE.abas\n\
     \  adabasic check FILE.abas\n\
@@ -193,12 +194,15 @@ let cmd_format path =
           0)
 
 (** Compile [path]; write UPLC (stdout or [-o]); optional [.map] sidecar.
+    When [~blueprint], emit one [Adabasic.blueprint_stub_json] line on stdout
+    after the UPLC (A5). When [~blueprint] and compile produced no artifacts,
+    emit a one-line error marker (mirrors PasCard [cmd_compile]).
 
     Prints a one-line residual summary after the UPLC when the source looks
     like a residual-sum program (the line names the uplc_text length and an
     [ok]/[fail] verdict). Honest: a non-residual program never claims the
     residual walk. *)
-let cmd_compile path out_opt ~source_map =
+let cmd_compile path out_opt ~source_map ~blueprint =
   match read_file path with
   | Error msg ->
       prerr_endline msg;
@@ -206,8 +210,18 @@ let cmd_compile path out_opt ~source_map =
   | Ok src ->
       let is_residual = looks_like_residual src in
       let out = Surface.parse_and_compile src in
+      let emit_blueprint () =
+        if blueprint then
+          match Adabasic.blueprint_stub_json ~title:(Filename.basename path) out
+          with
+          | Some bp -> print_endline bp
+          | None ->
+              print_endline
+                {|{"ok":false,"adabasicStub":true,"error":"no artifacts"}|}
+      in
       if Diagnostic.has_error out.diagnostics then (
         print_diagnostics out.diagnostics;
+        emit_blueprint ();
         1)
       else
         match out.artifacts with
@@ -216,6 +230,7 @@ let cmd_compile path out_opt ~source_map =
               "adabasic: compile produced no artifacts without Error \
                diagnostics (internal)";
             print_diagnostics out.diagnostics;
+            emit_blueprint ();
             1
         | Some arts ->
             let uplc_path =
@@ -252,6 +267,7 @@ let cmd_compile path out_opt ~source_map =
                     (String.length arts.uplc_text)
                 else Printf.printf "uplc_text length: %d ok\n"
                   (String.length arts.uplc_text);
+                emit_blueprint ();
                 print_diagnostics out.diagnostics;
                 0)
 
@@ -339,28 +355,31 @@ let cmd_cost path =
                     (if looks_like_residual src then "residual" else "host-fold");
                   0)
 
-(** Parse [compile FILE [-o OUT] [--source-map]]. *)
+(** Parse [compile FILE [-o OUT] [--source-map] [--blueprint]]. *)
 let parse_compile_args (args : string list) :
-    (string * string option * bool, string) result =
-  let rec loop path out source_map = function
+    (string * string option * bool * bool, string) result =
+  let rec loop path out source_map blueprint = function
     | [] -> (
         match path with
         | None -> Error "adabasic compile: missing FILE.abas"
-        | Some p -> Ok (p, out, source_map))
+        | Some p -> Ok (p, out, source_map, blueprint))
     | "-o" :: out_path :: rest ->
         if out <> None then Error "adabasic compile: duplicate -o"
-        else loop path (Some out_path) source_map rest
+        else loop path (Some out_path) source_map blueprint rest
     | "-o" :: [] -> Error "adabasic compile: -o requires an argument"
     | "--source-map" :: rest ->
         if source_map then Error "adabasic compile: duplicate --source-map"
-        else loop path out true rest
+        else loop path out true blueprint rest
+    | "--blueprint" :: rest ->
+        if blueprint then Error "adabasic compile: duplicate --blueprint"
+        else loop path out source_map true rest
     | flag :: _ when String.length flag > 1 && flag.[0] = '-' ->
         Error (Printf.sprintf "adabasic compile: unknown flag %S" flag)
     | file :: rest ->
         if path <> None then Error "adabasic compile: unexpected extra argument"
-        else loop (Some file) out source_map rest
+        else loop (Some file) out source_map blueprint rest
   in
-  loop None None false args
+  loop None None false false args
 
 let main () =
   match Array.to_list Sys.argv with
@@ -401,7 +420,8 @@ let main () =
       | Error msg ->
           prerr_endline msg;
           1
-      | Ok (path, out_opt, source_map) -> cmd_compile path out_opt ~source_map)
+      | Ok (path, out_opt, source_map, blueprint) ->
+          cmd_compile path out_opt ~source_map ~blueprint)
   | _ :: other :: _ ->
       prerr_endline (Printf.sprintf "adabasic: unknown command %S" other);
       usage ();

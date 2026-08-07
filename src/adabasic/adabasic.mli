@@ -32,6 +32,30 @@ val compile_smoke :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** {1 A5: CIP-57-shaped blueprint path} *)
+
+(** Escape a string for JSON double-quoted contexts (minimal). *)
+val json_escape : string -> string
+
+(** Flat-encode UPLC text via [pluc] (real [compiledCode] hex when pluc is
+    on PATH). Returns [Error] when pluc is missing or conversion fails. *)
+val pluc_flat_encode : string -> (bytes, string) result
+
+(** CIP-57-shaped blueprint JSON for a successful compile.
+
+    AdaBasic emits a native minimal stub mirroring the PasCard blueprint.
+    [None] when compile produced no artifacts ([out.artifacts = None]).
+    [compiledCode] is the real double-CBOR hex via [pluc] flat-encode when
+    pluc is present; [adabasicStub] is [false] then. Without pluc,
+    [compiledCode] is empty and [adabasicStub] is [true]. *)
+val blueprint_stub_json :
+  title:string -> Cabol_backend.Compile.compile_outcome -> string option
+
+(** Alias for [blueprint_stub_json]. Same implementation; the stub flag
+    ([adabasicStub]) is [false] when [pluc] produces a real [compiledCode]. *)
+val blueprint_json :
+  title:string -> Cabol_backend.Compile.compile_outcome -> string option
+
 (** {1 Prototype modules} *)
 
 module Basic_ir = Basic_ir

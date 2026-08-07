@@ -20,6 +20,12 @@ for coordinator:
 
 `FREEZE-CANDIDATE: adabasic residual path W6–W15+T12/A1 (test-adabasic = 144; C01 product residual + pluc cost + FOR EACH RESIDUAL alias + MAP + W15 TX_OUTPUTS stand-in + T12 SC-Data Tx.Outputs residual (UnListData) + explain/format CLI + CONST + widened comparisons; multi-output FOR EACH fold, full BASIC, ledger costs open).`
 
+**A5 (T12) wired:** CIP-57-shaped blueprint path is now live —
+`Adabasic.blueprint_stub_json`/`blueprint_json` (smoke.ml) +
+`adabasic compile FILE --blueprint` CLI (real double-CBOR `compiledCode` via
+pluc flat-encode; `adabasicStub:false` when pluc present, `true` + empty code
++ honest note otherwise) + 4 OUnit cases (`test_a5_*`, suite now 148).
+
 **Version freeze string (ABAS-4/5):** the `adabasic version` CLI reports the
 frontend language version stamped into every `Backend_input`:
 
@@ -374,7 +380,9 @@ This is **not** goal completion. Honest open items carried forward:
 
 4. **No product CLI/LSP** — W8 ships a product-**ish** teaching invoke path
    (`adabasic` binary: `eval`/`compile`/`check`/`parse`), not a full product
-   binary (no LSP, no cost report, no blueprint emit).
+   binary (no LSP, no cost report). The CIP-57 blueprint emit (A5) is now
+   wired (`compile --blueprint`); it is a single-validator CIP-57-shaped
+   stub, not a full commercial multi-validator product.
 
 5. **Class-A `source_map_locs`** — FE emits a valid (empty table) source map;
    full location tables are not yet supplied by the FE.
@@ -451,5 +459,5 @@ named evidence exists, not that the WP is full DoD.
 | **ABAS-0** | Full keyword surface + formatter + located errors | `test_surface_error_corpus` (~56 located cases), `test_abas0_pretty_roundtrip_for_function_purpose`, `test_surface_pretty`, `test_surface_evaluate_pretty`, **`test_w13_const_*`** (CONST dossier §9), **`test_w13_comparison_ops_eval`** (`<`/`<=`/`<>` dossier §11) | Not a full COBOL/BASIC keyword surface (teaching dialect); no record/CHOICE/`END TYPE` block forms; empty source-map location tables |
 | **ABAS-1** | Nominal typing, no implicits, BasicCore, explain from IR | `test_abas1_explain_for_and_function`, `test_m3_explain_control_flow`, `test_m3_coerce_reject`, `test_basic_types_*`, explain covers all 9 IR constructors + lists CONST (W13) | No nominal typing beyond INT/BOOL/ENUM host kinds; explain is host-fold teaching, not a typed IR |
 | **ABAS-3** | Choices, functions, bounded loops | `test_abas3_for_*`, `test_abas3_nested_for_*`, `test_abas3_surface_function_eval`, `test_w7_*_residual_sum_*`, `test_w10_*_residual_for_*`, `test_w12_for_each_residual_alias`, `test_w14_map_*` (MAP values walk), **`test_w15_tx_outputs_*`** (W15 Tx.Outputs stand-in walk) | No real decoded `Tx.Outputs` FOR EACH; bounded loops are host-fold / residual stand-in (incl. W15 outputs stand-in), not on-chain outputs walk |
-| **ABAS-4** | Purposes + tooling (CLI/diagnostics) | `test_abas4_purpose_minting`, `test_abas4_multi_purpose_source_map`, `adabasic` CLI (**version/compile/eval/cost/check/parse/explain/format**; **`test_w13_cli_*`**) | No LSP, no blueprint emit, no full cost report (pluc teaching path only); `explain`+`format` were the missing dossier-listed tooling subcommands, now wired |
+| **ABAS-4** | Purposes + tooling (CLI/diagnostics) | `test_abas4_purpose_minting`, `test_abas4_multi_purpose_source_map`, `adabasic` CLI (**version/compile/eval/cost/check/parse/explain/format**; **`test_w13_cli_*`**), **`test_a5_*`** (`compile --blueprint` CIP-57 stub, A5) | No LSP, no full cost report (pluc teaching path only); blueprint emit is now wired (A5, single-validator CIP-57 stub); `explain`+`format` were the missing dossier-listed tooling subcommands, now wired |
 | **ABAS-5** | Audit preview pack | this file + `AUDIT-PREVIEW.md` + freeze string `adabasic version` | External review not done; not goal-complete (see open gaps) |
