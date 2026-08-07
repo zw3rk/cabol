@@ -3917,6 +3917,153 @@ let test_wirth_accept_example_file _ =
       assert_artifacts_ok ~label:"wirth_accept compile"
         (compile_example_program path p)
 
+(* -------------------------------------------------------------------------- *)
+(* W6-010/011/012/015: Wirth dual-parse (begin/end, var/:=, case of, diags)    *)
+(* -------------------------------------------------------------------------- *)
+
+(** W6-010: [program P; begin accept end.] → existing Ast Accept (Menhir + RD). *)
+let test_w6_010_wirth_begin_end _ =
+  let cases =
+    [
+      "program P;\nbegin\naccept\nend.\n";
+      "program P;\nbegin accept end.\n";
+      "program P begin\naccept\nend.\n";
+    ]
+  in
+  List.iter
+    (fun src ->
+      (match Pascard.Parse.menhir_of_string src with
+      | Error m -> assert_failure ("w6-010 menhir: " ^ m)
+      | Ok p ->
+          assert_equal ~printer:(fun s -> s) "P" p.name;
+          assert_equal ~msg:"w6-010 menhir body Accept" Pascard.Ast.Accept
+            p.body);
+      (match Pascard.Parse.of_string src with
+      | Error m -> assert_failure ("w6-010 dual: " ^ m)
+      | Ok p ->
+          assert_equal ~printer:(fun s -> s) "P" p.name;
+          assert_equal ~msg:"w6-010 dual body Accept" Pascard.Ast.Accept
+            p.body;
+          assert_artifacts_ok ~label:"w6-010 compile" (Pascard.compile_program p)))
+    cases
+
+(** W6-010: multi-stmt [begin … end.] desugars to the same Seq as line form. *)
+let test_w6_010_wirth_seq _ =
+  let src =
+    "program Seq;\nbegin\nrequire-eq 1 1\nrequire-lt 0 1\naccept\nend.\n"
+  in
+  match Pascard.Parse.of_string src with
+  | Error m -> assert_failure ("w6-010 seq parse: " ^ m)
+  | Ok p ->
+      assert_bool "w6-010 seq ends accept" (stmt_ends_accept p.body);
+      assert_bool "w6-010 seq has nested Seq" (stmt_seq_depth p.body >= 2);
+      assert_artifacts_ok ~label:"w6-010 seq compile" (Pascard.compile_program p)
+
+(** W6-010: missing [end.] after [begin] is a located error. *)
+let test_w6_010_wirth_missing_end _ =
+  (* [begin] with no closing [end.] → located parse error. *)
+  (match
+     Pascard.Parse.menhir_of_string "program P;\nbegin\naccept\n"
+   with
+  | Error m -> assert_bool "missing end. mentions a line" (contains_substr m "line ")
+  | Ok _ -> assert_failure "w6-010 missing end. should not parse");
+  (match Pascard.Parse.of_string "program P;\nbegin\naccept\n" with
+  | Error m -> assert_bool "missing end. (dual) mentions a line"
+                (contains_substr m "line ")
+  | Ok _ -> assert_failure "w6-010 missing end. (dual) should not parse")
+
+(** W6-011: [let x := 1] dual-parse for [let x = 1]. *)
+let test_w6_011_let_assign _ =
+  let src = "program A\nparams ctx\nlet x := 1\naccept\n" in
+  match Pascard.Parse.of_string src with
+  | Error m -> assert_failure ("w6-011 let := parse: " ^ m)
+  | Ok p ->
+      (match p.body with
+      | Pascard.Ast.Let ("x", Pascard.Ast.Int 1, Pascard.Ast.Accept) -> ()
+      | _ -> assert_failure "w6-011 let := expected Let (x, Int 1, Accept)");
+      assert_artifacts_ok ~label:"w6-011 let := compile" (Pascard.compile_program p)
+
+(** W6-011: [var x: integer; begin x := 1; accept end.] → Let+Accept. *)
+let test_w6_011_var_assign _ =
+  let src =
+    String.concat "\n"
+      [
+        "program V;";
+        "var x: integer;";
+        "begin";
+        "x := 1;";
+        "accept";
+        "end.";
+        "";
+      ]
+  in
+  match Pascard.Parse.of_string src with
+  | Error m -> assert_failure ("w6-011 var := parse: " ^ m)
+  | Ok p ->
+      (* Body is Let (x, Int 0 [var default], Let (x, Int 1 [assign], Accept)). *)
+      let is_let_chain = function
+        | Pascard.Ast.Let ("x", _, Pascard.Ast.Let ("x", Pascard.Ast.Int 1, Pascard.Ast.Accept))
+          ->
+            true
+        | _ -> false
+      in
+      assert_bool "w6-011 var+assign → nested Let x" (is_let_chain p.body);
+      assert_artifacts_ok ~label:"w6-011 var := compile" (Pascard.compile_program p)
+
+(** W6-012: [case r of 0: accept; 1: reject r; else reject bad; end] →
+    existing If(Eq)/nest_case AST. *)
+let test_w6_012_case_of _ =
+  let src =
+    String.concat "\n"
+      [
+        "program C;";
+        "var r: integer;";
+        "begin";
+        "case r of";
+        "0: accept;";
+        "1: reject r;";
+        "else reject bad;";
+        "end;";
+        "end.";
+        "";
+      ]
+  in
+  match Pascard.Parse.of_string src with
+  | Error m -> assert_failure ("w6-012 case of parse: " ^ m)
+  | Ok p ->
+      (* Desugars to a nested If (Eq (Var r, Int 0), Accept, …) chain. *)
+      let rec has_int0_pat = function
+        | Pascard.Ast.If (Pascard.Ast.Eq (_, Pascard.Ast.Int 0), _, _) -> true
+        | Pascard.Ast.If (_, t, e) -> has_int0_pat t || has_int0_pat e
+        | Pascard.Ast.Seq (a, b) -> has_int0_pat a || has_int0_pat b
+        | Pascard.Ast.Let (_, _, b) -> has_int0_pat b
+        | _ -> false
+      in
+      assert_bool "w6-012 case of → Int 0 pattern arm" (has_int0_pat p.body);
+      (* r defaults to 0 (var integer), so host eval follows the accept arm. *)
+      assert_bool "w6-012 host accept r=0"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+      assert_artifacts_ok ~label:"w6-012 case of compile" (Pascard.compile_program p)
+
+(** W6-015: a stray [;] (bad punctuation) in line-oriented source yields a
+    located diagnostic. *)
+let test_w6_015_bad_punct_diag _ =
+  (* Line-oriented source with a stray [;] → located error mentioning a line. *)
+  (match Pascard.Parse.menhir_of_string "program P\nparams ctx\n;\naccept\n" with
+  | Error m -> assert_bool "bad ; mentions a line" (contains_substr m "line ")
+  | Ok _ -> assert_failure "w6-015 bad ; should not parse");
+  (match Pascard.Parse.of_string "program P\nparams ctx\n;\naccept\n" with
+  | Error m -> assert_bool "bad ; (dual) mentions a line" (contains_substr m "line ")
+  | Ok _ -> assert_failure "w6-015 bad ; (dual) should not parse")
+
+(** W6-015: missing [end-if] / truncated if-block yields a located diagnostic. *)
+let test_w6_015_missing_closer_diag _ =
+  (match
+     Pascard.Parse.of_string "program P\nparams ctx\nif-eq 1 1\naccept\n"
+   with
+  | Error m -> assert_bool "missing end-if mentions a line" (contains_substr m "line ")
+  | Ok _ -> assert_failure "w6-015 missing end-if should not parse")
+
 (** PASC-5: CLI [compile --cost-report] prints cost_report_json on stdout. *)
 let test_cli_compile_cost_report _ =
   skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
@@ -5476,6 +5623,34 @@ let test_audit_freeze_acceptance _ =
   assert_bool "CLI version has language_id"
     (contains_substr ver "language_id=pascard")
 
+
+(** W6-010 example file. *)
+let test_wirth_begin_end_example_file _ =
+  let path = Filename.concat examples_dir "wirth_begin_end.pascard" in
+  match Pascard.Parse.of_file path with
+  | Error m -> assert_failure ("wirth_begin_end parse: " ^ m)
+  | Ok p -> (
+      match p.body with
+      | Pascard.Ast.Accept ->
+          assert_artifacts_ok ~label:"wirth_begin_end compile"
+            (compile_example_program path p)
+      | _ -> assert_failure "wirth_begin_end body not Accept")
+
+(** W6-052 vault S2 fixture-residual example: host teaching + fixture warning. *)
+let test_example_vault_fixture_residual _ =
+  let path = Filename.concat examples_dir "vault_fixture_residual.pascard" in
+  match Pascard.Parse.of_file path with
+  | Error m -> assert_failure ("vault_fixture_residual parse: " ^ m)
+  | Ok p ->
+      let out = compile_example_program path p in
+      assert_artifacts_ok ~label:"vault_fixture_residual compile" out;
+      (* S2 honesty: bare compile is host-fold; fixture path stamps warning. *)
+      let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+      let out_fx, _ev = Pascard.eval_with_sc_fixture fx p in
+      assert_bool "W6-052 fixture-residual warning present"
+        (Pascard.has_fixture_residual_warning out_fx.diagnostics);
+      assert_artifacts_ok ~label:"vault_fixture_residual fixture eval" out_fx
+
 let suite =
   "pascard"
   >::: [
@@ -5676,6 +5851,26 @@ let suite =
          >:: test_block_comments_w6_013;
          "W6-013: wirth_accept.pascard (4 comment forms) compiles green"
          >:: test_wirth_accept_example_file;
+         "W6-010: Wirth begin/end accept (Menhir + RD)"
+         >:: test_w6_010_wirth_begin_end;
+         "W6-010: Wirth begin/end multi-stmt Seq"
+         >:: test_w6_010_wirth_seq;
+         "W6-010: Wirth missing end. located diagnostic"
+         >:: test_w6_010_wirth_missing_end;
+         "W6-011: let x := 1 dual-parse"
+         >:: test_w6_011_let_assign;
+         "W6-011: var x: integer; begin x := 1 end"
+         >:: test_w6_011_var_assign;
+         "W6-012: case … of … end dual-parse"
+         >:: test_w6_012_case_of;
+         "W6-015: bad ; punctuation located diagnostic"
+         >:: test_w6_015_bad_punct_diag;
+         "W6-015: missing if closer located diagnostic"
+         >:: test_w6_015_missing_closer_diag;
+         "W6-010: wirth_begin_end.pascard example"
+         >:: test_wirth_begin_end_example_file;
+         "W6-052: vault_fixture_residual.pascard"
+         >:: test_example_vault_fixture_residual;
          "PASC-5: cost_report_json + blueprint_stub_json"
          >:: test_cost_report_and_blueprint_stub;
          "PASC-5 W10: cost report non-ledger honesty"

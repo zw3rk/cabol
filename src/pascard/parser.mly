@@ -269,6 +269,39 @@ let build_case ~(scrut : expr)
       List.map (fun (p, _binds, b) -> (p, b)) raw_arms
     in
     nest_case scrut arms otherwise
+
+(** Build a [program] record from shared header prep + a body statement and
+    the function decls collected from the body stream. Used by both the
+    line-oriented [program] and the Wirth [wirth_program] forms so they
+    produce structurally identical AST. *)
+let finish_program ~(name : string)
+    ~(prep : string list * Cabol_kernel.Script_context.purpose option
+             * redeemer_tag option * schema_decl option * type_decl list
+             * (string * int) list)
+    ~(body : stmt) ~(body_funs : fun_decl list) : program =
+  let params, purpose, redeemer, schema, types, _bounds = prep in
+  (match schema with
+   | None -> ()
+   | Some s ->
+       List.iter
+         (fun (fname, typ) ->
+           if not (known_type types typ) then
+             failwith
+               (Printf.sprintf
+                  "PasCard parse: schema field %S has unknown type %S"
+                  fname typ))
+         s.fields);
+  {
+    name;
+    params;
+    body;
+    purpose;
+    spending_view = None;
+    redeemer;
+    schema;
+    types;
+    functions = body_funs;
+  }
 %}
 
 %token <int> INT
@@ -283,11 +316,14 @@ let build_case ~(scrut : expr)
 %token IF_TRUE_ACCEPT IF_EQ_ACCEPT IF_NE_ACCEPT IF_GT_ACCEPT IF_GE_ACCEPT
 %token IF_EQ IF_NE IF_LT IF_LE IF_GT IF_GE ELSE END_IF
 %token CASE WHEN OTHERWISE END_CASE
+%token BEGIN_KW END_KW
+%token VAR_KW INTEGER_KW BOOLEAN_KW
 %token LOVELACE_LEQ REQUIRE_VALUE_LEQ
 %token BOUND REQUIRE_LEN LIST THRESHOLD OF AND
 %token SPENDING MINTING REWARDING CERTIFYING VOTING PROPOSING
 %token UNIT TRUE FALSE OPAQUE
 %token EQ COLON LPAREN RPAREN COMMA
+%token ASSIGN SEMI DOT
 %token NEWLINE
 %token EOF
 
@@ -297,6 +333,10 @@ let build_case ~(scrut : expr)
 main:
   | p = program EOF { p }
   | nl p = program EOF { p }
+  | wp = wirth_program EOF { wp }
+  | wp = wirth_program nl EOF { wp }
+  | nl wp = wirth_program EOF { wp }
+  | nl wp = wirth_program nl EOF { wp }
   ;
 
 (** Headers + install [current_types]/[current_bounds] before body items. *)
@@ -315,37 +355,93 @@ program_prep:
 program:
   | PROGRAM name = IDENT nl prep = program_prep items = body_items
     {
-      let params, purpose, redeemer, schema, types, _bounds = prep in
-      (* Validate schema field types against declared enums + builtins. *)
-      (match schema with
-      | None -> ()
-      | Some s ->
-          List.iter
-            (fun (fname, typ) ->
-              if not (known_type types typ) then
-                failwith
-                  (Printf.sprintf
-                     "PasCard parse: schema field %S has unknown type %S"
-                     fname typ))
-            s.fields);
       let stmt_items, body_funs = partition_body_items items in
       let body =
         match stmt_items with
         | [] -> failwith "PasCard parse: missing body"
         | _ -> assemble_body stmt_items
       in
-      {
-        name;
-        params;
-        body;
-        purpose;
-        spending_view = None;
-        redeemer;
-        schema;
-        types;
-        functions = body_funs;
-      }
+      finish_program ~name ~prep ~body ~body_funs
     }
+  ;
+
+(** W6-010: Wirth dual-parse form — [program P; begin … end.].
+
+    Same AST as the line-oriented [program]; only the surface delimiter
+    differs ([;]/[begin]/[end.] instead of newlines). Optional [;] after
+    the program name, an optional [var] decl block (W6-011), then a
+    [begin]/[end.] compound body whose statements are separated by [;]
+    or newlines. [end.] (DOT) terminates the whole program. *)
+wirth_program:
+  (** [opt_sep] after the program name so [program P;\nvar …] / [program P;\nbegin]
+      consumes the newline that empty [headers] would otherwise leave for [var]/[begin]. *)
+  | PROGRAM name = IDENT opt_semi opt_sep prep = program_prep var = var_decl_opt
+    opt_sep BEGIN_KW opt_sep items = semi_body_items END_KW DOT
+    {
+      let stmt_items, body_funs = partition_body_items (var @ items) in
+      let body =
+        match stmt_items with
+        | [] -> failwith "PasCard parse: missing body"
+        | _ -> assemble_body stmt_items
+      in
+      finish_program ~name ~prep ~body ~body_funs
+    }
+  ;
+
+(** Optional [;] after [program Name] in the Wirth form. *)
+opt_semi:
+  | { () }
+  | SEMI { () }
+  ;
+
+(** Non-empty separator inside a Wirth compound: newline and/or [;].
+    Must not be nullable — an empty [sep] cycles with [semi_body_items]. *)
+sep:
+  | nl { () }
+  | SEMI { () }
+  | SEMI nl { () }
+  | nl SEMI { () }
+  | nl SEMI nl { () }
+  ;
+
+(** Optional separator (nullable) — only at program/begin boundaries. *)
+opt_sep:
+  | { () }
+  | sep { () }
+  ;
+
+(** W6-011: optional [var x: integer; y: integer; …] declaration block.
+
+    The declared names become [Bind (name, default)] items prepended to the
+    body so residual references lower to [TVar]. [integer] defaults to 0,
+    [boolean] to false. The block is purely host sugar — there is no
+    mutable on-chain store. *)
+var_decl_opt:
+  | { [] }
+  | VAR_KW decls = var_decls { decls }
+  ;
+
+var_decls:
+  | d = var_decl { d }
+  | d = var_decl seps rest = var_decls { d @ rest }
+  ;
+
+var_decl:
+  | ids = separated_nonempty_list(COMMA, IDENT) COLON t = var_type
+    {
+      (* Qualify Ast.* — redeemer_tag also has Int/Bool constructors. *)
+      let init : expr =
+        match t with
+        | `Integer -> Ast.Int 0
+        | `Boolean -> Ast.Bool false
+      in
+      List.map (fun n -> Bind (n, init)) ids
+    }
+  ;
+
+var_type:
+  | INTEGER_KW { `Integer }
+  | BOOLEAN_KW { `Boolean }
   ;
 
 (* One or more newlines (blank lines already skipped by lexer mostly). *)
@@ -453,6 +549,8 @@ int_list:
 
 body_item:
   | LET id = IDENT EQ e = expr { Bind (id, e) }
+  (** W6-011: Pascal-style [let x := e] dual-parse for [let x = e]. *)
+  | LET id = IDENT ASSIGN e = expr { Bind (id, e) }
   | s = stmt { Stmt s }
   (** Pure expression function (same line as [=]). *)
   | FUNCTION name = IDENT fparams = idents EQ e = expr
@@ -476,6 +574,34 @@ body_item:
           fun_body = Block body;
         }
     }
+  ;
+
+(** W6-010: Wirth [begin … end.] body items — [semi_body_item] separated by
+    one or more [;]/newline separators, with an optional trailing separator.
+    [END_KW] (the closing [end]) is not a valid [semi_body_item] start, so the
+    list terminates naturally there. An empty body yields a [missing body]
+    error via [assemble_body]. Mirrors the existing [fun_block_items] shape to
+    avoid empty-rules that reduce before body keywords. *)
+semi_body_items:
+  | { [] }
+  | item = semi_body_item seps rest = semi_body_items { item :: rest }
+  | item = semi_body_item { [ item ] }
+  ;
+
+(** One or more [;]/newline separators between two items. A single separator
+    suffices; extras (e.g. [;;]) collapse harmlessly because empty bodies are
+    caught later as [missing body]. *)
+seps:
+  | sep { () }
+  | sep seps { () }
+  ;
+
+(** W6-011: bare Pascal assignment [x := e] inside a [begin … end] block
+    desugars to the same [Bind] as [let x = e] (the remainder is wrapped as
+    [Let (x, e, body)]). Otherwise identical to [body_item]. *)
+semi_body_item:
+  | item = body_item { item }
+  | id = IDENT ASSIGN e = expr { Bind (id, e) }
   ;
 
 (** Block function body: ≥1 items (lets + full [stmt], so nested if/case).
@@ -634,6 +760,44 @@ stmt:
       in
       build_case ~scrut ~raw_arms:arms ~otherwise:o
     }
+  (** W6-012: Wirth [case scrut of pat: stmt; … else stmt; end] dual-parse.
+      Arms are [pat : stmt] separated by [;]/newlines; an optional
+      [else stmt] arm is the default; the construct closes with bare [end]
+      ([END_KW]). Uses token [OF] (same as threshold-of) — not a second [of]
+      keyword. Same AST as the [case]/[when]/[end-case] form. *)
+  | CASE scrut = operand OF opt_sep arms = of_arms opt_sep other = of_else_opt
+    opt_sep END_KW
+    {
+      if arms = [] then
+        failwith "PasCard parse: case needs at least one arm";
+      let has_otherwise = match other with Some _ -> true | None -> false in
+      let arms_for_check =
+        List.map (fun (p, _binds, b) -> (p, b)) arms
+      in
+      check_case_exhaustiveness ~has_otherwise arms_for_check;
+      let o =
+        match other with Some s -> s | None -> Reject "case-no-match"
+      in
+      build_case ~scrut ~raw_arms:arms ~otherwise:o
+    }
+  ;
+
+(** W6-012: [pat : stmt] arms for [case … of … end], separated by [;]/nl.
+      The pattern reuses [when_pat] (int | var | Tag(bind)). *)
+of_arm:
+  | pat = when_pat COLON body = arm_body { let (pe, binds) = pat in (pe, binds, body) }
+  ;
+
+of_arms:
+  | { [] }
+  | a = of_arm seps rest = of_arms { a :: rest }
+  | a = of_arm { [ a ] }
+  ;
+
+of_else_opt:
+  | { None }
+  | ELSE seps body = arm_body { Some body }
+  | ELSE body = arm_body { Some body }
   ;
 
 (** Pattern: int | var | tag | [tag(bind,bind,…)] payload form. Binds are

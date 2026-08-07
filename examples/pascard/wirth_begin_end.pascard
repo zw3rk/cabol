@@ -1,0 +1,9 @@
+# W6-010: real Wirth `program P; begin accept end.` dual-parse.
+# Same accept AST as always_accept; the surface uses the Pascal
+# `program …; begin … end.` delimiter (`;`/`begin`/`end.`) instead of the
+# line-oriented form. Both Menhir and the recursive-descent fallback parse
+# this to Ast Accept.
+program WirthBeginEnd;
+begin
+  accept
+end.

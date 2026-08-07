@@ -59,6 +59,12 @@ let keywords =
       ("when", WHEN);
       ("otherwise", OTHERWISE);
       ("end-case", END_CASE);
+      ("begin", BEGIN_KW);
+      ("end", END_KW);
+      (* "of" stays as OF (threshold of / case of share one token). *)
+      ("var", VAR_KW);
+      ("integer", INTEGER_KW);
+      ("boolean", BOOLEAN_KW);
       ("lovelace-leq", LOVELACE_LEQ);
       ("require-value-leq", REQUIRE_VALUE_LEQ);
       ("bound", BOUND);
@@ -121,6 +127,9 @@ rule token = parse
     }
   | alpha alnum* as id { ident_or_kw id }
   | '='           { EQ }
+  | ":="          { ASSIGN }
+  | ';'           { SEMI }
+  | '.'           { DOT }
   | ':'           { COLON }
   | '('           { LPAREN }
   | ')'           { RPAREN }

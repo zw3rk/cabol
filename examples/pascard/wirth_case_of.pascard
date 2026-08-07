@@ -1,0 +1,10 @@
+(* W6-012: Wirth [case … of … end] dual-parse.
+   Host-fold int scrutinee so the example compiles green (CLI/library corpus).
+   Residual Var scrutinee is covered by unit tests. *)
+program WirthCaseOf;
+begin
+  case 0 of
+  0: accept
+  else reject bad
+  end
+end.
