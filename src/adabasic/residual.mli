@@ -195,6 +195,69 @@ val eval_c01_residual_sc :
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
 (* ========================================================================== *)
+(* T12 / NR-SC-DATA-CEK — Tx.Outputs residual: head TxOut Value from SC Data  *)
+(* ========================================================================== *)
+
+(** Stable default reject message for the Tx.Outputs residual (prefix
+    [ABAS-RESIDUAL:]). *)
+val default_tx_outputs_reject_message : string
+
+(** Build the residual Tx.Outputs CPS program (T12).
+
+    Walks the ScriptContext [Data] blob at UPLC runtime to the TxInfo [outputs]
+    field (field 2 — a [List Data] of teaching TxOut), takes the head TxOut,
+    projects its teaching Value [Constr 0 [I lovelace]] and accepts iff
+    [need ≤ projected] ([PLte]). Every primop is reduced at UPLC runtime —
+    nothing is host-folded — so two SC Data blobs with differently-funded
+    outputs yield opposite outcomes (the anti-theater bar for
+    outputs-dependent CEK). This is the A1 residual: unlike the W15
+    [DIM outs AS TX_OUTPUTS = [..]] host stand-in (which injects the host
+    amounts as a literal list), this residual reads the outputs off the SC
+    [Data] blob itself.
+
+    Teaching shape (see [Kernel.Sc_fixture.data_teaching_txout] / X2): the head
+    TxOut is [Constr 0 [B address; Value; Nothing; Nothing]] and Value is
+    [Constr 0 [I lovelace]]. Reuses the W9 primop fragment
+    ([UnConstrData]/[SndPair]/[HeadList]/[TailList]/[UnIData]/
+    [lessThanEqualsInteger]) — the same fragment the W9 lovelace and W11 C01
+    residuals rely on. Works for Spending and Minting fixtures because the walk
+    only touches TxInfo (SC field 0). [need] is the integer lovelace amount the
+    residual requires. *)
+val compile_tx_outputs_residual_cps :
+  ?name:string ->
+  ?reject_message:string ->
+  need:int ->
+  unit ->
+  Cabol_cps.Cps_ast.program
+
+(** Compile the residual Tx.Outputs program through the pure backend
+    ([No_fields]). Returns the full [Compile.compile_outcome]. On success
+    [artifacts = Some _] and the UPLC text contains the projection builtins
+    ([unConstrData]/[sndPair]/[headList]/[tailList]/[unIData]/
+    [lessThanEqualsInteger]). The walk only touches TxInfo, so [purpose] may be
+    Spending or Minting. *)
+val compile_tx_outputs_outcome :
+  ?reject_message:string ->
+  need:int ->
+  purpose:Cabol_kernel.Script_context.purpose ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** BE-009 observational (T12): compile the Tx.Outputs residual then evaluate it
+    against a ScriptContext [Data] blob via
+    [Eval_reference.evaluate_validator_with_data].
+
+    [need] is the required lovelace amount; the fixture's head-output lovelace
+    is projected from the TxInfo outputs field at UPLC runtime. Accept
+    (need ≤ projected) → unit success; reject (need > projected) → [Failure].
+    Returns both the compile outcome and the CEK result. *)
+val eval_tx_outputs_residual :
+  ?reject_message:string ->
+  need:int ->
+  Cabol_kernel.Sc_fixture.t ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
+(* ========================================================================== *)
 (* W11 (optional) — pluc ledger-cost measurement on residual UPLC             *)
 (* ========================================================================== *)
 

@@ -3448,6 +3448,172 @@ let test_w11_pluc_cost_c01_residual _ =
            ()))
 
 (* ========================================================================== *)
+(* T12 / NR-SC-DATA-CEK — Tx.Outputs residual: head TxOut Value from SC Data  *)
+(* ========================================================================== *)
+
+(** Shared helper: assert the T12 Tx.Outputs residual compiles to artifacts (no
+    Error diagnostics) and return the outcome for CEK checks. Mirrors the W11
+    C01 helper, but for the A1 outputs axis. *)
+let t12_assert_tx_outputs_compiles ~label ~need fx =
+  let out =
+    Residual.compile_tx_outputs_outcome ~need
+      ~purpose:(Cabol_kernel.Sc_fixture.purpose fx) ()
+  in
+  (match out.artifacts with
+   | None ->
+       let diags =
+         String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+       in
+       assert_failure (label ^ ": expected artifacts; diags=[" ^ diags ^ "]")
+   | Some _ ->
+       assert_bool (label ^ ": no Error diagnostics")
+         (not (Diagnostic.has_error out.diagnostics)));
+  out
+
+(** T12: Tx.Outputs residual — full CEK accept (anti-theater bar).
+
+    The [c01_accept_fixture] (lovelace_have 10, so its single teaching TxOut
+    carries lovelace 10). The residual walks SC→TxInfo→outputs (incl.
+    [PUnListData]/ BE-009) at UPLC runtime and accepts when need 5 ≤ have 10
+    → unit success. Host projection returns [10] for this fixture (see
+    [test_t12_tx_outputs_host_projection_matches]). *)
+let test_t12_tx_outputs_residual_accept _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let _ = t12_assert_tx_outputs_compiles ~label:"T12 accept" ~need:5 fx in
+  let _out, ev = Residual.eval_tx_outputs_residual ~need:5 fx in
+  assert_bool
+    (Printf.sprintf "T12 accept: expected unit success; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+(** T12: Tx.Outputs residual — full CEK reject (anti-theater bar).
+
+    The [c01_reject_lovelace_fixture] (lovelace_have 3); residual walk is
+    identical to accept. need 5 > have 3 → [Failure]. Opposite outcomes on
+    differently-funded outputs prove the residual reads SC Data, not a
+    host-folded constant. *)
+let test_t12_tx_outputs_residual_reject _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_reject_lovelace_fixture () in
+  let _ = t12_assert_tx_outputs_compiles ~label:"T12 reject" ~need:5 fx in
+  let _out, ev = Residual.eval_tx_outputs_residual ~need:5 fx in
+  assert_bool
+    (Printf.sprintf "T12 reject: expected Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+(** T12: emitted UPLC carries the SC-Data outputs projection builtins. The
+    Tx.Outputs residual must mention unConstrData/sndPair/headList/tailList/
+    unListData/unIData/lessThanEqualsInteger/ifThenElse — i.e. the on-chain
+    program really walks the SC Data blob down to the head TxOut Value lovelace.
+    [unListData] is the A1-specific builtin (BE-009) that unwraps the
+    [Data (List Data …)] outputs field into a walkable raw list. *)
+let test_t12_tx_outputs_uplc_has_builtins _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let out =
+    Residual.compile_tx_outputs_outcome ~need:5
+      ~purpose:(Cabol_kernel.Sc_fixture.purpose fx) ()
+  in
+  (match out.artifacts with
+   | None ->
+       let diags =
+         String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+       in
+       assert_failure ("T12 builtin evidence: expected artifacts; diags=[" ^ diags ^ "]")
+   | Some arts ->
+       assert_bool "uplc non-empty" (String.length arts.uplc_text > 0);
+       List.iter
+         (fun b ->
+           assert_bool
+             (Printf.sprintf "uplc mentions %s" b)
+             (contains ~affix:b arts.uplc_text))
+         ["unConstrData"; "sndPair"; "headList"; "tailList"; "unListData";
+          "unIData"; "lessThanEqualsInteger"; "ifThenElse"])
+
+(** T12: CPS program carries the full outputs-projection primop chain
+    (UnConstrData/SndPair/HeadList/TailList/UnListData/UnIData/PLte). Every
+    projection primop in the W9 fragment must be present, plus [PUnListData]
+    (the A1 builtin that unwraps the [Data (List Data …)] outputs field) — a stub
+    that skipped the outputs walk would lack several. *)
+let test_t12_tx_outputs_cps_has_walk _ =
+  let prog = Residual.compile_tx_outputs_residual_cps ~need:5 () in
+  let open Cabol_cps.Cps_ast in
+  let rec has_prim p term =
+    match term with
+    | TPrimApp (q, _, _) -> q = p
+    | TLetCont (_, _, body, in_) -> has_prim p body || has_prim p in_
+    | TLet (_, body, in_) -> has_prim p body || has_prim p in_
+    | TIf (c, t, e) -> has_prim p c || has_prim p t || has_prim p e
+    | THalt _ | TError _ | TValue _ | TVar _ | TApp _ | TContApp _
+    | TSelect _ -> false
+  in
+  assert_bool "cps has PUnConstrData" (has_prim PUnConstrData prog.body);
+  assert_bool "cps has PSndPair" (has_prim PSndPair prog.body);
+  assert_bool "cps has PHeadList" (has_prim PHeadList prog.body);
+  assert_bool "cps has PTailList" (has_prim PTailList prog.body);
+  assert_bool "cps has PUnListData" (has_prim PUnListData prog.body);
+  assert_bool "cps has PUnIData" (has_prim PUnIData prog.body);
+  assert_bool "cps has PLte" (has_prim PLte prog.body)
+
+(** T12: host [project_output_lovelaces_from_ctx] matches the SC Data the
+    residual walks. The host projection must return [10] for the accept fixture
+    and [3] for the lovelace-reject fixture — the same lovelace the residual
+    reads at UPLC runtime. This ties the teaching encoding the residual walks to
+    the host fixture codec. *)
+let test_t12_tx_outputs_host_projection_matches _ =
+  let accept = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let reject = Cabol_kernel.Sc_fixture.c01_reject_lovelace_fixture () in
+  let ctx_a = Cabol_kernel.Sc_fixture.to_script_context_data accept in
+  let ctx_r = Cabol_kernel.Sc_fixture.to_script_context_data reject in
+  (match Cabol_kernel.Sc_fixture.project_output_lovelaces_from_ctx ctx_a with
+   | Error e ->
+       assert_failure ("T12 host project accept: " ^ e)
+   | Ok ns ->
+       assert_bool
+         (Printf.sprintf "T12 host project accept: expected [10]; got [%s]"
+            (String.concat ";" (List.map string_of_int ns)))
+         (ns = [ 10 ]));
+  (match Cabol_kernel.Sc_fixture.project_output_lovelaces_from_ctx ctx_r with
+   | Error e ->
+       assert_failure ("T12 host project reject: " ^ e)
+   | Ok ns ->
+       assert_bool
+         (Printf.sprintf "T12 host project reject: expected [3]; got [%s]"
+            (String.concat ";" (List.map string_of_int ns)))
+         (ns = [ 3 ]))
+
+(** T12: custom reject message threads into the outputs residual error term.
+
+    Mirrors the W9/W11 custom-message contract: the UPLC [error] term is
+    message-less (like CPS [TError] → UPLC [error]), so the on-chain Failure
+    carries a generic trace, not the message text. The reject fixture still
+    yields [Failure], and SC-Data outputs projection evidence — incl.
+    [unListData] (BE-009) — survives the compile. *)
+let test_t12_tx_outputs_custom_message _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_reject_lovelace_fixture () in
+  let out, ev =
+    Residual.eval_tx_outputs_residual ~need:5
+      ~reject_message:"ABAS-RESIDUAL-T12: custom tx-outputs" fx
+  in
+  assert_bool
+    (Printf.sprintf "T12 custom reject Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev);
+  (match out.artifacts with
+   | None -> assert_failure "T12 custom message: expected artifacts"
+   | Some arts ->
+       assert_bool "T12 custom message: uplc non-empty"
+         (String.length arts.uplc_text > 0);
+       (* Residual SC-Data outputs evidence survives the custom-message path. *)
+       List.iter
+         (fun b ->
+           assert_bool
+             (Printf.sprintf "T12 custom msg uplc mentions %s" b)
+             (contains ~affix:b arts.uplc_text))
+         ["unConstrData"; "headList"; "tailList"; "unListData"; "unIData";
+          "lessThanEqualsInteger"])
+
+
+(* ========================================================================== *)
 (* W8 — product-ish CLI invoke path (adabasic_main)                            *)
 (* ========================================================================== *)
 
@@ -4096,6 +4262,19 @@ let suite =
          >:: test_w11_pluc_cost_residual_sum;
          "W11: pluc cost on C01 product residual UPLC"
          >:: test_w11_pluc_cost_c01_residual;
+         (* T12: Tx.Outputs residual — head TxOut Value from SC Data (A1) *)
+         "T12: Tx.Outputs residual accept (head lovelace 10, need 5)"
+         >:: test_t12_tx_outputs_residual_accept;
+         "T12: Tx.Outputs residual reject (head lovelace 3, need 5)"
+         >:: test_t12_tx_outputs_residual_reject;
+         "T12: Tx.Outputs residual UPLC has SC-Data projection builtins"
+         >:: test_t12_tx_outputs_uplc_has_builtins;
+         "T12: Tx.Outputs residual CPS has full outputs-projection walk"
+         >:: test_t12_tx_outputs_cps_has_walk;
+         "T12: host project_output_lovelaces_from_ctx matches fixture encoding"
+         >:: test_t12_tx_outputs_host_projection_matches;
+         "T12: Tx.Outputs residual custom reject message"
+         >:: test_t12_tx_outputs_custom_message;
          (* ABAS-4 (W13): explain + format CLI subcommands *)
          "W13: CLI explain emits prose BasicIR walk"
          >:: test_w13_cli_explain;

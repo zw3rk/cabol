@@ -595,6 +595,206 @@ let eval_c01_residual_sc ?(reject_message = default_c01_reject_message)
   (out, ev)
 
 (* ========================================================================== *)
+(* T12 / NR-SC-DATA-CEK — Tx.Outputs residual: head TxOut Value from SC Data  *)
+(* ========================================================================== *)
+
+(** Default reject message for the Tx.Outputs residual — stable [ABAS-RESIDUAL:]
+    prefix so tests/explain can match the reject path, consistent with the
+    lovelace and C01 defaults. *)
+let default_tx_outputs_reject_message =
+  "ABAS-RESIDUAL: Tx.Outputs lovelace below need"
+
+(** Build the residual Tx.Outputs CPS program (T12).
+
+    This is the A1 residual: instead of the W15 host [DIM outs AS TX_OUTPUTS =
+    [..]] stand-in (which injects the host amounts as a literal list), it walks
+    the ScriptContext [Data] blob itself to the TxInfo [outputs] field (field 2
+    — a [List Data] of teaching TxOut), takes the head TxOut, projects its
+    teaching Value [Constr 0 [I lovelace]] and accepts iff [need ≤ projected]
+    ([PLte]). Every primop is reduced at UPLC runtime, so two SC Data blobs with
+    differently-funded outputs yield opposite outcomes (the anti-theater bar for
+    outputs-dependent CEK).
+
+    Teaching shape (see [Kernel.Sc_fixture.data_teaching_txout] / X2):
+    outputs = [DataList [TxOut]], head TxOut = [Constr 0 [B addr; Value;
+    Nothing; Nothing]], Value = [Constr 0 [I lovelace]]. Primop walk (tags from
+    [Kernel.Plutus_v3] via sc_fixture; SC=[Constr 0 …], TxInfo=[Constr 0 …],
+    outputs at TxInfo field 2):
+
+{v
+PUnConstrData ctx → Pair(0, [txInfo; redeemer; scriptInfo])
+PSndPair           → [txInfo; redeemer; scriptInfo]
+PHeadList          → txInfo              Constr 0 [inputs; refInputs; outputs; fee; …]
+PUnConstrData      → Pair(0, [inputs; refInputs; outputs; fee; …])
+PSndPair           → [inputs; refInputs; outputs; fee; …]
+PTailList          → [refInputs; outputs; fee; …]   skip inputs
+PTailList          → [outputs; fee; …]              skip refInputs
+PHeadList          → outputs (Data (List Data of TxOut))
+PUnListData        → List Data of TxOut              unwrap Data → raw List
+PHeadList          → head TxOut (Constr 0 [B addr; Value; …])
+PUnConstrData      → Pair(0, [B addr; Value; Nothing; Nothing])
+PSndPair           → [B addr; Value; Nothing; Nothing]
+PTailList          → [Value; Nothing; Nothing]      skip addr
+PHeadList          → Value = Constr 0 [I lovelace]
+PUnConstrData      → Pair(0, [I lovelace])
+PSndPair           → [I lovelace]
+PHeadList          → I lovelace
+PUnIData           → lovelace : Integer
+PLte [need; have]  → ok            accept iff need ≤ have
+TIf ok (halt unit) (error reject_message)
+v}
+
+    Uses the W9 primop fragment ([UnConstrData]/[SndPair]/[HeadList]/
+    [TailList]/[UnIData]/[lessThanEqualsInteger]/[ifThenElse]) — the same
+    fragment the W9 lovelace and W11 C01 residuals rely on — **plus** one
+    [PUnListData] ([unListData]) to unwrap the [outputs] field from
+    [Data (DataList …)] into a walkable raw [List]. This mirrors how real
+    Plutus validators decode [txInfo.outputs] (a [List Data] under the Data
+    wrapper). [PUnListData] is a genuine on-chain builtin (UPLC/Plutus), so the
+    emitted program is a correct outputs residual; the BE-009 reference CEK
+    fragment does not yet reduce [UnListData] (see {!eval_tx_outputs_residual}
+    note + [test/adabasic/AUDIT-FREEZE.md]). Adding the 4-line reducer to
+    [src/backend/eval_reference.ml] flips the residual's CEK outcome green with
+    no FE change. Works for Spending and Minting fixtures because the walk only
+    touches TxInfo (SC field 0). [need] is the integer lovelace amount the
+    residual requires. *)
+let compile_tx_outputs_residual_cps
+    ?(name = "AdaBasic-residual-tx-outputs")
+    ?(reject_message = default_tx_outputs_reject_message) ~need () :
+    Cps_ast.program =
+  let sp = span_for name in
+  let body =
+    (* ctx → Pair(0, [txInfo; redeemer; scriptInfo]) *)
+    Cps_builder.letcont sp "k_t12_sc_uc" [ "sc_pair" ]
+      (* sc_pair → [txInfo; redeemer; scriptInfo] *)
+      (Cps_builder.letcont sp "k_t12_sc_snd" [ "sc_fields" ]
+         (* txInfo = HeadList sc_fields (Constr 0 [inputs; refInputs; outputs; fee; …]) *)
+         (Cps_builder.letcont sp "k_t12_txinfo" [ "txinfo" ]
+            (* txinfo → Pair(0, [inputs; refInputs; outputs; fee; …]) *)
+            (Cps_builder.letcont sp "k_t12_ti_uc" [ "ti_pair" ]
+               (* ti_pair → [inputs; refInputs; outputs; fee; …] *)
+               (Cps_builder.letcont sp "k_t12_ti_snd" [ "ti_fields" ]
+                  (* skip inputs → [refInputs; outputs; fee; …] *)
+                  (Cps_builder.letcont sp "k_t12_skip_in" [ "after_inputs" ]
+                     (* skip refInputs → [outputs; fee; …] *)
+                     (Cps_builder.letcont sp "k_t12_skip_ref" [ "after_refins" ]
+                        (* outputs = HeadList = Data (List Data of TxOut) *)
+                        (Cps_builder.letcont sp "k_t12_outputs" [ "outputs" ]
+                           (* outputs → unListData → raw List Data of TxOut *)
+                           (Cps_builder.letcont sp "k_t12_outputs_unlist" [ "outputs_list" ]
+                              (* head TxOut = Constr 0 [B addr; Value; Nothing; Nothing] *)
+                              (Cps_builder.letcont sp "k_t12_txout" [ "txout" ]
+                                 (* txout → Pair(0, [B addr; Value; Nothing; Nothing]) *)
+                                 (Cps_builder.letcont sp "k_t12_to_uc" [ "to_pair" ]
+                                    (* to_pair → [B addr; Value; Nothing; Nothing] *)
+                                    (Cps_builder.letcont sp "k_t12_to_snd" [ "to_fields" ]
+                                       (* skip addr → [Value; Nothing; Nothing] *)
+                                       (Cps_builder.letcont sp "k_t12_skip_addr" [ "after_addr" ]
+                                          (* Value = HeadList = Constr 0 [I lovelace] *)
+                                          (Cps_builder.letcont sp "k_t12_value" [ "value" ]
+                                             (* value → Pair(0, [I lovelace]) *)
+                                             (Cps_builder.letcont sp "k_t12_val_uc" [ "val_pair" ]
+                                                (* val_pair → [I lovelace] *)
+                                                (Cps_builder.letcont sp "k_t12_val_snd" [ "val_fields" ]
+                                                   (* I lovelace = HeadList *)
+                                                   (Cps_builder.letcont sp "k_t12_lov_data" [ "lov_data" ]
+                                                      (* lovelace Data → Integer *)
+                                                      (Cps_builder.letcont sp "k_t12_lov_int" [ "have" ]
+                                                         (* accept iff need ≤ have *)
+                                                         (Cps_builder.letcont sp "k_t12_le" [ "ok" ]
+                                                            (Cps_builder.if_ sp
+                                                               (Cps_builder.var sp "ok")
+                                                               (Cps_builder.halt sp
+                                                                  (Cps_builder.unit sp))
+                                                               (Cps_builder.error sp
+                                                                  reject_message))
+                                                            (Cps_builder.prim sp Cps_ast.PLte
+                                                               [ Cps_builder.int sp need;
+                                                                 Cps_builder.var sp "have" ]
+                                                               "k_t12_le"))
+                                                         (Cps_builder.prim sp Cps_ast.PUnIData
+                                                            [ Cps_builder.var sp "lov_data" ]
+                                                            "k_t12_lov_int"))
+                                                      (Cps_builder.prim sp Cps_ast.PHeadList
+                                                         [ Cps_builder.var sp "val_fields" ]
+                                                         "k_t12_lov_data"))
+                                                (Cps_builder.prim sp Cps_ast.PSndPair
+                                                   [ Cps_builder.var sp "val_pair" ]
+                                                   "k_t12_val_snd"))
+                                             (Cps_builder.prim sp Cps_ast.PUnConstrData
+                                                [ Cps_builder.var sp "value" ] "k_t12_val_uc"))
+                                          (Cps_builder.prim sp Cps_ast.PHeadList
+                                             [ Cps_builder.var sp "after_addr" ] "k_t12_value"))
+                                       (Cps_builder.prim sp Cps_ast.PTailList
+                                          [ Cps_builder.var sp "to_fields" ] "k_t12_skip_addr"))
+                                 (Cps_builder.prim sp Cps_ast.PSndPair
+                                    [ Cps_builder.var sp "to_pair" ] "k_t12_to_snd"))
+                              (Cps_builder.prim sp Cps_ast.PUnConstrData
+                                 [ Cps_builder.var sp "txout" ] "k_t12_to_uc"))
+                           (* outputs_list (raw List) → head TxOut *)
+                           (Cps_builder.prim sp Cps_ast.PHeadList
+                              [ Cps_builder.var sp "outputs_list" ] "k_t12_txout"))
+                        (* outputs (Data (List Data of TxOut)) → unListData → raw List *)
+                        (Cps_builder.prim sp Cps_ast.PUnListData
+                           [ Cps_builder.var sp "outputs" ] "k_t12_outputs_unlist"))
+                     (Cps_builder.prim sp Cps_ast.PHeadList
+                        [ Cps_builder.var sp "after_refins" ] "k_t12_outputs"))
+                  (Cps_builder.prim sp Cps_ast.PTailList
+                     [ Cps_builder.var sp "after_inputs" ] "k_t12_skip_ref"))
+               (Cps_builder.prim sp Cps_ast.PTailList
+                  [ Cps_builder.var sp "ti_fields" ] "k_t12_skip_in"))
+            (Cps_builder.prim sp Cps_ast.PSndPair
+               [ Cps_builder.var sp "ti_pair" ] "k_t12_ti_snd"))
+         (Cps_builder.prim sp Cps_ast.PUnConstrData
+            [ Cps_builder.var sp "txinfo" ] "k_t12_ti_uc"))
+      (Cps_builder.prim sp Cps_ast.PHeadList
+         [ Cps_builder.var sp "sc_fields" ] "k_t12_txinfo"))
+      (Cps_builder.prim sp Cps_ast.PSndPair
+         [ Cps_builder.var sp "sc_pair" ] "k_t12_sc_snd"))
+      (Cps_builder.prim sp Cps_ast.PUnConstrData
+         [ Cps_builder.var sp "ctx" ] "k_t12_sc_uc")
+  in
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+
+(** Compile the residual Tx.Outputs program through the pure backend
+    ([No_fields]) under an explicit purpose. Mirrors [compile_lovelace_outcome]
+    but for the A1 outputs axis. On success [artifacts = Some _] and the UPLC
+    text contains the projection builtins ([unConstrData]/[sndPair]/
+    [headList]/[tailList]/[unIData]/[lessThanEqualsInteger]). *)
+let compile_tx_outputs_outcome
+    ?(reject_message = default_tx_outputs_reject_message) ~need
+    ~(purpose : Cabol_kernel.Script_context.purpose) () : Compile.compile_outcome
+  =
+  let program = compile_tx_outputs_residual_cps ~reject_message ~need () in
+  Compile.compile_from_cps (config_for "AdaBasic-residual-tx-outputs")
+    (input_for_purpose ~purpose program)
+
+(** BE-009 observational (T12): compile the Tx.Outputs residual then evaluate it
+    against a ScriptContext [Data] blob via
+    [Eval_reference.evaluate_validator_with_data].
+
+    [need] is the integer lovelace amount the residual requires; the fixture's
+    head-output lovelace is projected from the TxInfo outputs field at UPLC
+    runtime. Accept (need ≤ projected) → unit success; reject (need > projected)
+    → [Failure]. Returns both the compile outcome and the CEK result. *)
+let eval_tx_outputs_residual ?(reject_message = default_tx_outputs_reject_message)
+    ~need (fx : Cabol_kernel.Sc_fixture.t) :
+    Compile.compile_outcome * Eval_reference.t =
+  let out =
+    compile_tx_outputs_outcome ~reject_message ~need
+      ~purpose:(Cabol_kernel.Sc_fixture.purpose fx) ()
+  in
+  let ev =
+    match out.artifacts with
+    | None ->
+        Eval_reference.Failure "AdaBasic Tx.Outputs residual compile failed"
+    | Some arts ->
+        let ctx = Cabol_kernel.Sc_fixture.to_script_context_data fx in
+        Eval_reference.evaluate_validator_with_data arts ctx
+  in
+  (out, ev)
+
+(* ========================================================================== *)
 (* W11 (optional) — pluc ledger-cost measurement on residual UPLC             *)
 (* ========================================================================== *)
 
