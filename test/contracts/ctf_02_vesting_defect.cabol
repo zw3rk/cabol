@@ -16,6 +16,8 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
 
        DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 WS-SIG-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
        LINKAGE SECTION.
        01 VESTING-DATUM.
           05 LOCK-UNTIL-TIMESTAMP PIC S9(18) USAGE COMP-5.
@@ -45,6 +47,14 @@
       *
        PROCEDURE DIVISION.
        MAIN.
+      *    Structural guard: a vesting unlock must witness at least one
+      *    signatory. This does not close the early-window attack (the
+      *    theorem supplies the beneficiary signature), so the
+      *    EARLY-WINDOW-CAN-UNLOCK path still ACCEPTs.
+           COMPUTE WS-SIG-COUNT = LENGTH OF SCR-SIGNATORIES.
+           IF WS-SIG-COUNT < 1
+              REJECT BECAUSE "expected at least one signatory"
+           END-IF.
            VALIDATE SIGNATURE OF BENEFICIARY-PKH.
            VALIDATE VALIDITY-RANGE END IS AFTER LOCK-UNTIL-TIMESTAMP.
            ACCEPT.

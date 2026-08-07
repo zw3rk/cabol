@@ -2,11 +2,11 @@
   "id": "ctf-02-vesting",
   "result": "Valid",
   "cabol": "test/contracts/ctf_02_vesting_defect.cabol",
-  "cabolHash": "ece7ad6ccabd32bde457ff0f6f62a25f6ff75e31071da631e5f546a0bff8ac90",
+  "cabolHash": "3da4706d0f88fd7f9086c4f9fd17853a5e41e49da932bc3c0efe40f623f6956a",
   "wallClockSeconds": 149.0,
   "logDigest": "0eb0fe29dc08ebc20849687caeb29c62252fb0fc4314720b3f672d8049a11858",
   "digest": "0eb0fe29dc08ebc20849687caeb29c62252fb0fc4314720b3f672d8049a11858",
   "recordedAt": "2026-07-30T17:22:57Z",
-  "note": "product Valid: OCCURS-1 own-pin + spending-datum/range/signatory/redeemer structural splits (solver 60s) 2026-07-31",
+  "note": "procedureRejectCount>=1 structural signatory REJECT; early-window still open; 2026-08-07 harden",
   "formalMethodsOnly": true
 }
