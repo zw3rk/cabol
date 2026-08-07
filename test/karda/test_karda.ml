@@ -4795,6 +4795,38 @@ let test_surface_compile_reject_still_emits _ =
     assert_bool "surface reject: no Error"
       (not (Diagnostic.has_error out.diagnostics))
 
+(** {1 W5-009 — eval readability (Surface.eval_summary)} *)
+
+(** The accept case: sum 30 ≥ threshold 25 → ACCEPT, delta +5, and the
+    summary line names the sum and the threshold. *)
+let test_w5_009_eval_summary_accept _ =
+  match Surface.parse (k3_wo_src ()) with
+  | Error msg -> assert_failure (Printf.sprintf "W5-009 accept parse: %s" msg)
+  | Ok p ->
+    let s = Surface.eval_summary p in
+    assert_bool "W5-009 accept: ACCEPT line"
+      (contains_sub ~sub:"ACCEPT" s);
+    assert_bool "W5-009 accept: sum=30 present" (contains_sub ~sub:"sum=30" s);
+    assert_bool "W5-009 accept: threshold=25 present"
+      (contains_sub ~sub:"threshold=25" s);
+    assert_bool "W5-009 accept: delta=+5 present"
+      (contains_sub ~sub:"delta=+5" s)
+
+(** The reject case: sum 1 < threshold 100 → REJECT, delta -99, and the
+    summary line carries the reject message the residual would emit. *)
+let test_w5_009_eval_summary_reject _ =
+  let src = String.concat "\n" [ "TABLE t"; "ROW a 1"; "THRESHOLD 100" ] in
+  match Surface.parse src with
+  | Error msg -> assert_failure (Printf.sprintf "W5-009 reject parse: %s" msg)
+  | Ok p ->
+    let s = Surface.eval_summary p in
+    assert_bool "W5-009 reject: REJECT line" (contains_sub ~sub:"REJECT" s);
+    assert_bool "W5-009 reject: sum=1 present" (contains_sub ~sub:"sum=1" s);
+    assert_bool "W5-009 reject: threshold=100 present"
+      (contains_sub ~sub:"threshold=100" s);
+    assert_bool "W5-009 reject: delta=-99 present"
+      (contains_sub ~sub:"delta=-99" s)
+
 (** {1 K4 — karda CLI (version / compile / eval / cost)} *)
 
 (** Project root (where [dune-project] lives), found by walking parents of the
@@ -4813,6 +4845,46 @@ let karda_project_root =
 (** Built CLI binary path (avoids nested [dune exec] under the test lock). *)
 let karda_exe =
   Filename.concat karda_project_root "_build/default/src/karda/karda_main.exe"
+
+(** [karda eval] on the table_threshold fixture prints a summary line that
+    contains the sum (30) and threshold (25) numbers, plus the ACCEPT tag.
+    This is the binary-layer half of the W5-009 DoD; the formatter unit tests
+    above are the pure half. *)
+let test_w5_009_cli_eval_summary_numbers _ =
+  let src =
+    String.concat "\n" [ "TABLE t"; "ROW alice 10"; "ROW bob 20"; "THRESHOLD 25" ]
+  in
+  skip_if (not (Sys.file_exists karda_exe)) "karda_main.exe not built";
+  let tmp = Filename.temp_file "karda_cli_eval" ".karda" in
+  let out_tmp = tmp ^ ".out" in
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove tmp with _ -> ());
+      (try Sys.remove out_tmp with _ -> ()))
+    (fun () ->
+      let oc = open_out tmp in
+      output_string oc src;
+      close_out oc;
+      let status =
+        Sys.command
+          (Printf.sprintf "%s eval %s >%s 2>&1"
+             (Filename.quote karda_exe) (Filename.quote tmp)
+             (Filename.quote out_tmp))
+      in
+      assert_equal ~printer:string_of_int
+        ~msg:"W5-009 cli eval: accept exits 0" 0 status;
+      let ic = open_in out_tmp in
+      let len = in_channel_length ic in
+      let buf = Bytes.create len in
+      really_input ic buf 0 len;
+      close_in ic;
+      let out = Bytes.sub_string buf 0 len in
+      assert_bool "W5-009 cli eval: ACCEPT line"
+        (contains_sub ~sub:"ACCEPT" out);
+      assert_bool "W5-009 cli eval: sum=30 present"
+        (contains_sub ~sub:"sum=30" out);
+      assert_bool "W5-009 cli eval: threshold=25 present"
+        (contains_sub ~sub:"threshold=25" out))
 
 (** [karda version] prints language_version + language_id. Verified on the
     [version_string] the CLI builds from [Smoke.*], and via the built binary's
@@ -5209,6 +5281,12 @@ let suite =
            >:: test_surface_compile_wo_residual;
          "K3: surface compile reject still emits residual"
            >:: test_surface_compile_reject_still_emits;
+         "W5-009: eval summary accept (sum/threshold/delta)"
+           >:: test_w5_009_eval_summary_accept;
+         "W5-009: eval summary reject (sum/threshold/delta/reason)"
+           >:: test_w5_009_eval_summary_reject;
+         "W5-009: karda CLI eval prints sum/threshold numbers"
+           >:: test_w5_009_cli_eval_summary_numbers;
          "K4: karda CLI version (API + binary)"
            >:: test_cli_version;
          "K4: karda CLI compile (API + binary)"

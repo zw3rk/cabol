@@ -46,9 +46,14 @@ sum`. The number of rows is bounded by `Array_core.max_bulk_residual_n`
 # karda CLI is built by the default `dune build` (public_name karda).
 dune exec -- karda version
 dune exec -- karda compile examples/karda/table_threshold.karda -o /tmp/threshold.uplc
-dune exec -- karda eval   examples/karda/table_threshold.karda     # -> Success
+dune exec -- karda eval   examples/karda/table_threshold.karda     # -> ACCEPT sum=30 threshold=25 ... + Success(unit)
 dune exec -- karda cost   examples/karda/table_threshold.karda     # needs pluc on PATH
 ```
+
+`karda eval` prints a one-line human-readable summary (row sum, threshold,
+delta = sum − threshold, and an accept/reject reason — W5-009) followed by
+the in-tree CEK outcome. The summary mirrors the residual's on-chain
+decision; it is for the reader, not a host constant baked into the residual.
 
 ### Compile all examples
 
@@ -61,27 +66,48 @@ This builds the `karda` CLI, then for each `examples/karda/*.karda` runs
 
 ## Scope & honesty
 
+### Package API boundary (W5-018)
+
 Karda's **surface** is the `TABLE` / `ROW` / `THRESHOLD` reader above
-(`src/karda/surface.ml`). Several richer capabilities exist as **package
-APIs** under `src/karda/array_core.ml` but are **not** reachable from this
-surface syntax — they are exercised directly by the test suite, not by
-`.karda` files:
+(`src/karda/surface.ml`) — one statement per line, no trailing period,
+three keywords. Several richer capabilities exist as **package APIs** under
+`src/karda/array_core.ml` but are **not** reachable from this surface
+syntax — they are exercised directly by the test suite, not by `.karda`
+files:
 
 - **Constr-row recursive table-sum** (DEF-004 / K1) — an unbounded
   recursive fold over `Constr`-shaped rows that is *not* bound to the
   `N ≤ 8` row limit. This is a package-level residual
   (`Array_core.compile_table_sum_recursive_residual`), reached from tests,
   not from a `TABLE` file.
-- **Multi-column / biloc rows** (K2 / DEF-008) — rows carrying more than
-  one field (bytes + integer), compiled via
+- **Multi-column / biloc rows (B+I)** (K2 / DEF-008) — rows carrying more
+  than one field (bytes + integer), compiled via
   `compile_table_row_sum_residual` shapes. Again a package API, not surface.
 - **Map / filter / group / scan / join residuals** (W6–W15) — the bulk
   algebra lives in `Array_core`; none of it has a `TABLE`-file keyword.
 
-So: the honest claim is "the `TABLE`/`ROW`/`THRESHOLD` surface compiles to a
-real on-chain list-walk fold; richer recursive and multi-column residuals
-are package APIs covered by `make test-karda`, not by example files." The
-earlier package-doc line "No surface syntax" is corrected in
+**These are package APIs, not surface syntax.** There is no `.karda`
+keyword that selects the constr-row recursive or the B+I biloc residual;
+both are reached only through `Array_core` calls in `make test-karda`.
+
+### Anti-claim: not a SQL engine, not a full table algebra
+
+The surface is deliberately minimal and is **not** a SQL engine or a full
+relational table algebra. Concretely, the `TABLE` / `ROW` / `THRESHOLD`
+surface does **not** provide:
+
+- no `SELECT`, `JOIN`, `WHERE`, `GROUP BY`, or column projection;
+- no arbitrary multi-column projection or ad-hoc queries;
+- no unbounded on-chain recursion (surface rows are bounded by
+  `Array_core.max_bulk_residual_n` = 8);
+- no surface verb for map / filter / group / scan / join.
+
+The honest one-line claim is: **the `TABLE` / `ROW` / `THRESHOLD` surface
+compiles to a real, bounded on-chain list-walk fold (`addInteger` +
+`lessThanEqualsInteger`); richer recursive and multi-column residuals are
+package APIs covered by `make test-karda`, not by example files.**
+
+The earlier package-doc line "No surface syntax" is corrected in
 `src/karda/karda.mli`.
 
 See `test/karda/AUDIT-FREEZE.md` for the full residual-path freeze manifest.

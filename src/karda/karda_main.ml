@@ -15,7 +15,9 @@
 
     [compile] runs [Surface.parse] → [Surface.compile] and writes the UPLC
     residual (stdout or [-o]). [eval] additionally runs the in-tree
-    [Eval_reference] reference evaluator on the artifacts. [cost] shells out
+    [Eval_reference] reference evaluator on the artifacts, and first prints a
+    one-line human-readable summary (sum / threshold / delta / accept-or-reject
+    reason, W5-009) derived from the parsed program. [cost] shells out
     to [pluc --costs-stdout] (skipped with exit 0 + a note when pluc is not
     on PATH). *)
 
@@ -113,9 +115,12 @@ let cmd_compile (path : string) (out_opt : string option) : int =
 
 (** [karda eval FILE] — parse → residual compile → run the in-tree
     [Eval_reference] reference evaluator on the artifacts (applies a dummy
-    [Unit] as ScriptContext stand-in). Prints the CEK outcome (Success unit /
-    Failure …). The residual walk executes; a rejecting program (sum <
-    threshold) yields a [TError] Failure. *)
+    [Unit] as ScriptContext stand-in). Prints a one-line human-readable
+    summary (sum / threshold / delta / accept-or-reject reason, W5-009)
+    followed by the CEK outcome (Success unit / Failure …). The residual
+    walk executes; a rejecting program (sum < threshold) yields a [TError]
+    Failure. The summary's accept/reject mirrors the residual's decision —
+    it is for the human reader, not a host constant baked into the residual. *)
 let cmd_eval (path : string) : int =
   let src = read_file path in
   match parse_and_compile src with
@@ -133,6 +138,17 @@ let cmd_eval (path : string) : int =
              diagnostics (internal)";
           1
       | Some a ->
+          (* Human-readable summary from the parsed program (W5-009). The
+             accept/reject decision is the residual's; this line only restates
+             it for the reader. Re-parse to recover the [Surface.program]. *)
+          (match Surface.parse src with
+           | Ok p ->
+               print_string
+                 (Surface.eval_summary ~reject_message:("karda: "
+                   ^ p.Surface.table_name ^ " below threshold") p)
+           | Error _ ->
+               (* Unreachable here: parse_and_compile already succeeded. *)
+               ());
           let ev = Eval_reference.evaluate_validator a in
           print_endline (Eval_reference.string_of_outcome ev);
           if Eval_reference.is_unit_success ev then 0

@@ -13,9 +13,20 @@
       [make examples-karda].
     - [Array_core] — the bulk host algebra (map/filter/group/scan/join +
       recursive table-sum, constr-row recursive, multi-column/biloc rows).
-      These are package APIs exercised by [make test-karda]; the richer
-      recursive / multi-column residuals are NOT reachable from the
-      [TABLE]/[ROW]/[THRESHOLD] surface.
+      These are {e package APIs} exercised by [make test-karda]; the richer
+      recursive / multi-column residuals are {e NOT} reachable from the
+      [TABLE]/[ROW]/[THRESHOLD] surface. In particular:
+      {ul {- **Constr-row recursive table-sum** ([Array_core.compile_table_sum_recursive_residual])
+           and **biloc B+I (bytes+integer) multi-column rows** are package
+           APIs, not surface syntax — there is no [.karda] keyword that
+           selects them.}}
+      {ul {- {e Anti-claim}: the surface is {e not} a SQL engine and does not
+           offer a full table algebra. There is no [SELECT]/[JOIN]/[GROUP BY],
+           no arbitrary column projection, and no unbounded recursion on the
+           surface. The [TABLE]/[ROW]/[THRESHOLD] reader compiles one
+           bounded list-walk fold; the bulk algebra above is a library of
+           residuals reached only through the package API (tests), not from
+           a [.karda] file.}}
 
     The earlier "No surface syntax" note is superseded: the [Surface] module
     is a real, documented entry point. *)
