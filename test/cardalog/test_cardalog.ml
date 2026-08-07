@@ -2763,6 +2763,161 @@ let test_cli_compile _ =
              close_in ic;
              n > 0)))
 
+(** {1 Tier-12 W1 — L5 pluc ledger-cost measurement on residual UPLC} *)
+
+(** [pluc_cost] parser is a pure function — these run unconditionally. The
+    shape mirrors the PasCard / AdaBasic / Karda [parse_pluc_cost] so the
+    four-family lanes share one cost-line grammar. *)
+let test_l5_parse_pluc_cost_both _ =
+  let c = Relcore.parse_pluc_cost "({cpu: 16100 | mem: 200})" in
+  (match c.cpu with
+   | Some n -> assert_equal ~printer:string_of_int 16100 n
+   | None -> assert_failure "L5 parse cpu: expected Some 16100");
+  (match c.mem with
+   | Some n -> assert_equal ~printer:string_of_int 200 n
+   | None -> assert_failure "L5 parse mem: expected Some 200")
+
+let test_l5_parse_pluc_cost_large _ =
+  let c = Relcore.parse_pluc_cost "({cpu: 1000000 | mem: 4096})" in
+  (match c.cpu with
+   | Some n -> assert_equal ~printer:string_of_int 1_000_000 n
+   | None -> assert_failure "L5 parse cpu large: expected Some");
+  (match c.mem with
+   | Some n -> assert_equal ~printer:string_of_int 4096 n
+   | None -> assert_failure "L5 parse mem large: expected Some")
+
+let test_l5_parse_pluc_cost_garbage _ =
+  let c = Relcore.parse_pluc_cost "pluc: no cost line here" in
+  assert_bool "L5 parse garbage cpu: expected None" (c.cpu = None);
+  assert_bool "L5 parse garbage mem: expected None" (c.mem = None)
+
+let test_l5_string_of_pluc_cost _ =
+  assert_equal ~printer:(fun s -> s) "cpu=10 mem=20"
+    (Relcore.string_of_pluc_cost { Relcore.cpu = Some 10; Relcore.mem = Some 20 });
+  assert_equal ~printer:(fun s -> s) "cpu=10 mem=?"
+    (Relcore.string_of_pluc_cost { Relcore.cpu = Some 10; Relcore.mem = None });
+  assert_equal ~printer:(fun s -> s) "?"
+    (Relcore.string_of_pluc_cost { Relcore.cpu = None; Relcore.mem = None })
+
+(** Skip wrapper: pluc-dependent tests skip (not fail) when [pluc] is not on
+    PATH, mirroring the family [pluc_on_path] honesty convention. *)
+let l5_skip_if_no_pluc () =
+  if not (Relcore.pluc_on_path ()) then OUnit2.skip_if true "pluc not on PATH"
+
+(** Helper: assert a cost field is [Some] and return its value. *)
+let l5_assert_some_cost ~label = function
+  | None -> assert_failure (label ^ ": expected Some cost")
+  | Some n -> n
+
+(** pluc measures a cost on the residual conservation UPLC (the canonical
+    CardaLog residual sum/conservation program for L5). The residual is a
+    two-fold conservation body; a measured {cpu; mem} pair proves the UPLC
+    parses + reduces under pluc, i.e. the bracket notation the backend emits
+    is real UPLC, not just text. *)
+let test_l5_pluc_cost_of_residual _ =
+  l5_skip_if_no_pluc ();
+  (* conservation fixture: in 100+40+60 = 200 == out 150+50 = 200 (accept) *)
+  let base = Relcore.fixture_payments () in
+  let base =
+    base
+    |> fun b ->
+      Relcore.assert_fact b
+        { Relcore.pred = "out"; args = [ Relcore.TInt 1; Relcore.TInt 150 ] }
+    |> fun b ->
+      Relcore.assert_fact b
+        { Relcore.pred = "out"; args = [ Relcore.TInt 2; Relcore.TInt 50 ] }
+  in
+  (match
+     Relcore.pluc_cost_of_residual ~name:"cardalog-L5-cost" base ~in_pred:"payment"
+       ~in_col:1 ~out_pred:"out" ~out_col:1 ()
+   with
+  | Error e -> assert_failure ("L5 pluc cost residual: " ^ e)
+  | Ok c ->
+      let _ = l5_assert_some_cost ~label:"residual cpu" c.Relcore.cpu in
+      let _ = l5_assert_some_cost ~label:"residual mem" c.Relcore.mem in
+      ())
+
+(** {1 Tier-12 W1 — L2 SC residual relations (field-dependent CEK)} *)
+
+(** L2: the SC-redeemer residual projects the redeemer off the shared SC Data
+    blob AT UPLC RUNTIME and accepts iff [threshold ≤ redeemer_int]. Two SC
+    blobs with different redeemer fields yield opposite outcomes (the
+    anti-theater bar). Uses the shared [Kernel.Sc_fixture] fixtures. *)
+let test_l2_sc_residual_accept_reject _ =
+  (* accept: redeemer 0 ≥ threshold 0 (c01_accept redeemer_int = 0). *)
+  let _out, ev_accept =
+    Relcore.eval_residual_sc_sum_threshold ~name:"CardaLog-L2-sc-accept"
+      ~threshold:0
+      (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+  in
+  assert_bool
+    (Printf.sprintf "L2 SC residual accept (redeemer 0 ≥ 0); got %s"
+       (Eval_reference.string_of_outcome ev_accept))
+    (Eval_reference.is_unit_success ev_accept);
+  (* reject: c01_reject_redeemer redeemer_int = 9 < threshold 10. *)
+  let _out, ev_reject =
+    Relcore.eval_residual_sc_sum_threshold ~name:"CardaLog-L2-sc-reject"
+      ~threshold:10
+      (Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture ())
+  in
+  assert_bool
+    (Printf.sprintf "L2 SC residual reject (redeemer 9 < 10); got %s"
+       (Eval_reference.string_of_outcome ev_reject))
+    (Eval_reference.is_failure ev_reject)
+
+(** Anti-theater: the SC-redeemer residual reads the redeemer off the Data
+    blob at UPLC runtime — same compiled residual, opposite fixture redeemer
+    flips the outcome. This is the field-dependent-CEK bar for L2. *)
+let test_l2_sc_residual_flip_on_redeemer _ =
+  (* The accept fixture (redeemer 0) under threshold 10 must REJECT. *)
+  let _out, ev_reject =
+    Relcore.eval_residual_sc_sum_threshold ~name:"CardaLog-L2-flip-reject"
+      ~threshold:10
+      (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+  in
+  assert_bool
+    (Printf.sprintf "L2 SC flip: redeemer 0 < 10 rejects; got %s"
+       (Eval_reference.string_of_outcome ev_reject))
+    (Eval_reference.is_failure ev_reject);
+  (* The reject fixture (redeemer 9) under threshold 5 must ACCEPT. *)
+  let _out, ev_accept =
+    Relcore.eval_residual_sc_sum_threshold ~name:"CardaLog-L2-flip-accept"
+      ~threshold:5
+      (Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture ())
+  in
+  assert_bool
+    (Printf.sprintf "L2 SC flip: redeemer 9 ≥ 5 accepts; got %s"
+       (Eval_reference.string_of_outcome ev_accept))
+    (Eval_reference.is_unit_success ev_accept)
+
+(** The SC-redeemer residual UPLC carries the BE-009 projection builtins
+    (no host-folded redeemer constant): unConstrData/sndPair/headList/
+    tailList/unIData/lessThanEqualsInteger + an error term. *)
+let test_l2_sc_residual_uplc_no_host_constant _ =
+  let out =
+    Relcore.compile_residual_sc_sum_threshold ~name:"CardaLog-L2-uplc"
+      ~threshold:7 ()
+  in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("L2 SC residual compile artifacts: " ^ diags)
+  | Some a ->
+      let u = String.lowercase_ascii a.uplc_text in
+      assert_bool "L2 SC: unConstrData in UPLC"
+        (contains_substr u "unconstrdata");
+      assert_bool "L2 SC: sndPair in UPLC" (contains_substr u "sndpair");
+      assert_bool "L2 SC: headList in UPLC" (contains_substr u "headlist");
+      assert_bool "L2 SC: tailList in UPLC" (contains_substr u "taillist");
+      assert_bool "L2 SC: unIData in UPLC" (contains_substr u "unidata");
+      assert_bool "L2 SC: lessThanEqualsInteger in UPLC"
+        (contains_substr u "lessthanequalsinteger");
+      assert_bool "L2 SC uplc carries an error term"
+        (contains_substr u "error"));
+  assert_bool "L2 SC residual no Error" (not (Diagnostic.has_error out.diagnostics))
+
 (** {1 W8 — minimal surface facts → residual sum-threshold} *)
 
 (** [Surface] is the file module exposed by [open Cabol_cardalog]. *)
@@ -3813,6 +3968,24 @@ let suite =
          >:: test_cli_explain;
          "CLOG-6 cardalog CLI compile (API + binary)"
          >:: test_cli_compile;
+         (* Tier-12 W1 — L5 pluc ledger-cost measurement on residual UPLC *)
+         "L5 parse pluc cost (both axes)"
+         >:: test_l5_parse_pluc_cost_both;
+         "L5 parse pluc cost (large values)"
+         >:: test_l5_parse_pluc_cost_large;
+         "L5 parse pluc cost garbage → None"
+         >:: test_l5_parse_pluc_cost_garbage;
+         "L5 string_of_pluc_cost rendering"
+         >:: test_l5_string_of_pluc_cost;
+         "L5 pluc cost of residual conservation (skip if no pluc)"
+         >:: test_l5_pluc_cost_of_residual;
+         (* Tier-12 W1 — L2 SC residual relations (field-dependent CEK) *)
+         "L2 SC residual accept/reject via evaluate_validator_with_data"
+         >:: test_l2_sc_residual_accept_reject;
+         "L2 SC residual flips on redeemer (anti-theater)"
+         >:: test_l2_sc_residual_flip_on_redeemer;
+         "L2 SC residual UPLC no host constant (BE-009 builtins)"
+         >:: test_l2_sc_residual_uplc_no_host_constant;
        ]
 
 let () = run_test_tt_main suite

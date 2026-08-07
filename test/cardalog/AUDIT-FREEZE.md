@@ -10,6 +10,8 @@ called out plainly. It is a manifest, not a finished external audit report
 **Lane:** cardalog · ACL `src/cardalog` `test/cardalog` · `make test-cardalog`
 · **W14 baseline:** 106 cases, all green (W13 was 100; +3 CLOG-4 witness
 field tests, +3 CLOG-6 CLI tests at W14).
+· **Tier-12 W1:** 114 cases, all green (W14 was 106; +5 L5 pluc-cost, +3 L2
+SC-residual).
 
 **Freeze version:** `cardalog 0.0.0` (the `language_version` embedded by
 every compiled residual — see `language_version = "0.0.0"` in
@@ -190,6 +192,50 @@ Anchors (grep verbatim):
 - `"CLOG-4 residual NAF stratum-1 witness drives reject (sum held)"`
 - `"CLOG-4 residual NAF stratum-0 witness drives reject (forbid held)"`
 
+### 2.8 Tier-12 W1 — L2 SC residual relations + L5 pluc costs
+
+A targeted slice advancing the Tier-1/2 residual goal WITHOUT changing any
+frozen residual path (W6/W7/W9/W10 stay untouched):
+
+- **L2 — SC residual relations (field-dependent CEK).** A new residual
+  `Relcore.compile_residual_sc_sum_threshold` / `eval_residual_sc_sum_threshold`
+  projects the **redeemer** off the shared `Kernel.Sc_fixture` ScriptContext
+  `Data` blob **AT UPLC RUNTIME** (via BE-009 `unConstrData`/`sndPair`/
+  `headList`/`tailList`/`unIData`/`lessThanEqualsInteger`) and accepts iff
+  `threshold ≤ redeemer_int`. This advances the W6/W7 residuals past the
+  host-built `[List Data]`: the decision term no longer folds a host constant
+  but reads a fixture field off the SC blob, so two SC blobs with different
+  redeemer fields yield opposite outcomes under
+  `Eval_reference.evaluate_validator_with_data` (the anti-theater bar for
+  field-dependent CEK). Stamped `language_id = "cardalog"`. This is the
+  CardaLog SC residual relations path; it uses the BE-009 fragment only
+  (no on-chain relational engine). The full L2 bar (multi-field / list-walk
+  over SC outputs) is **partial** until the BE-009 `unListData`/`chooseData`
+  fragment lands, since the SC `outputs` list is `Data (DataList …)` not a
+  walkable `List` constant; the redeemer axis is the residual that ships now.
+- **L5 — pluc ledger-cost measurement on residual UPLC.** `Relcore.pluc_cost`
+  (`{cpu; mem}`) + `pluc_on_path` / `parse_pluc_cost` / `pluc_cost_of_uplc`
+  / `pluc_cost_of_outcome` / `pluc_cost_of_residual` / `string_of_pluc_cost`
+  measure Cardano execution units via `pluc --costs-stdout` — the metric CABOL
+  performance is measured in (CPU steps + memory units, not wall-clock compile
+  time). `pluc_cost_of_residual` measures the canonical W7 conservation
+  residual; pluc-dependent tests **skip (not fail)** when `pluc` is absent
+  (family honesty convention). On a machine with pluc, the conservation
+  residual measures a real `{cpu; mem}` pair (the UPLC parses + reduces under
+  pluc — real UPLC, not just bracket text). Mirrors the PasCard / AdaBasic /
+  Karda `pluc_cost` shape so the four lanes share one cost-line grammar.
+
+Anchors (grep verbatim):
+
+- `"L2 SC residual accept/reject via evaluate_validator_with_data"`
+- `"L2 SC residual flips on redeemer (anti-theater)"`
+- `"L2 SC residual UPLC no host constant (BE-009 builtins)"`
+- `"L5 parse pluc cost (both axes)"`
+- `"L5 parse pluc cost (large values)"`
+- `"L5 parse pluc cost garbage → None"`
+- `"L5 string_of_pluc_cost rendering"`
+- `"L5 pluc cost of residual conservation (skip if no pluc)"`
+
 ## 3. CLOG-6 planner surface (W11) — EXPLAIN
 
 `Surface.explain` answers an `EXPLAIN <pred>.` directive HOST-SIDE: it
@@ -279,7 +325,7 @@ what the residual tests cover (they are why CLOG-4/6/7 are `partial` in §0):
 ## 5. Verify
 
 ```
-make test-cardalog      # 106 cases, all green at W14
+make test-cardalog      # 114 cases, all green at Tier-12 W1 (was 106 at W14)
 ```
 
 See `AUDIT-PREVIEW.md` for the narrative preview (§3.1–§3.5 residual paths,
@@ -317,7 +363,11 @@ box is empty at W14** — recording the gap, not closing it.
 - [ ] **Bounded folds.** Review that residual folds unroll for N ≤ 8 and
       raise `Invalid_argument` beyond it (no silent truncation, no host
       fallback).
-- [ ] **Cost / cardinality.** Residual cost + join-cardinality report under
-      `pluc` once available (currently deferred — see `lode/STATE.md`).
+- [ ] **Cost / cardinality.** Residual cost measured under `pluc` for the W7
+      conservation residual (`pluc_cost_of_residual`, Tier-12 W1 L5); pluc-
+      dependent tests skip when `pluc` is absent. **Join-cardinality** report
+      and per-path cost across all residual shapes (W6/W7/W9/W10/SC) remains
+      future work — L5 ships the cost-measurement surface, not a full
+      cardinality/cost-budget report.
 - [ ] **Fuzzing / adversarial corpus.** Witness + residual adversarial
       corpus beyond the OUnit anchors (dossier §25 CLOG-7).
