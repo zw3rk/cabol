@@ -2926,6 +2926,224 @@ let test_l2_sc_residual_uplc_no_host_constant _ =
         (contains_substr u "error"));
   assert_bool "L2 SC residual no Error" (not (Diagnostic.has_error out.diagnostics))
 
+(** {1 DEF-003 — residual SC outputs-list LOVELACE SUM} *)
+
+(** DEF-003: the SC outputs-list SUM residual projects the TxInfo outputs list
+    (field 2) off the shared SC Data blob AT UPLC RUNTIME, folds every output's
+    lovelace with a recursive Z-combinator walk, and accepts iff
+    [need ≤ sum_outs]. Accept multi-output [6;4] (sum 10 ≥ need 5); reject [2;1]
+    (sum 3 < need 5). NOT redeemer-only: the distinguishing axis is the
+    outputs-list sum, not the redeemer. *)
+let test_def003_sc_outputs_sum_accept _ =
+  (* Accept: outputs [6;4] sum 10 ≥ threshold 5 → unit. *)
+  let out, ev =
+    Relcore.eval_residual_sc_outputs_sum ~name:"CardaLog-DEF003-ok" ~threshold:5
+      (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+      ~output_lovelaces:Cabol_kernel.Sc_fixture.a1_multi_output_accept_lovelaces
+  in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("DEF-003 accept artifacts: " ^ diags)
+  | Some a ->
+      assert_bool "DEF-003 accept uplc non-empty" (String.length a.uplc_text > 0);
+      (* The recursive outputs fold lowers to these UPLC builtins. *)
+      let u = String.lowercase_ascii a.uplc_text in
+      assert_bool "DEF-003: unListData in UPLC" (contains_substr u "unlistdata");
+      assert_bool "DEF-003: nullList in UPLC" (contains_substr u "nulllist");
+      assert_bool "DEF-003: addInteger in UPLC" (contains_substr u "addinteger");
+      assert_bool "DEF-003: lessThanEqualsInteger in UPLC"
+        (contains_substr u "lessthanequalsinteger"));
+  assert_bool
+    (Printf.sprintf "DEF-003 accept [6;4] sum 10 ≥ 5 unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev);
+  assert_bool "DEF-003 accept no compiler Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+let test_def003_sc_outputs_sum_reject _ =
+  (* Reject: outputs [2;1] sum 3 < threshold 5 → Failure. *)
+  let out, ev =
+    Relcore.eval_residual_sc_outputs_sum ~name:"CardaLog-DEF003-bad" ~threshold:5
+      (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+      ~output_lovelaces:Cabol_kernel.Sc_fixture.a1_multi_output_reject_lovelaces
+  in
+  (match out.artifacts with
+  | None -> assert_failure "DEF-003 reject still produces UPLC"
+  | Some a ->
+      assert_bool "DEF-003 reject uplc non-empty" (String.length a.uplc_text > 0);
+      let u = String.lowercase_ascii a.uplc_text in
+      assert_bool "DEF-003 reject: addInteger in UPLC"
+        (contains_substr u "addinteger");
+      assert_bool "DEF-003 reject uplc carries an error term"
+        (contains_substr u "error"));
+  assert_bool
+    (Printf.sprintf "DEF-003 reject [2;1] sum 3 < 5 Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev);
+  assert_bool "DEF-003 reject no compiler Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+(** Anti-theater: same compiled residual, same threshold, opposite multi-output
+    lists flip the outcome — proving the decision is the runtime outputs-list
+    fold, not a host constant or redeemer axis. *)
+let test_def003_sc_outputs_sum_flip _ =
+  (* [6;4] under threshold 10: sum 10 ≥ 10 → accept. *)
+  let _out_a, ev_a =
+    Relcore.eval_residual_sc_outputs_sum ~name:"CardaLog-DEF003-flipA"
+      ~threshold:10
+      (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+      ~output_lovelaces:Cabol_kernel.Sc_fixture.a1_multi_output_accept_lovelaces
+  in
+  assert_bool
+    (Printf.sprintf "DEF-003 flip: [6;4] sum 10 ≥ 10 accept; got %s"
+       (Eval_reference.string_of_outcome ev_a))
+    (Eval_reference.is_unit_success ev_a);
+  (* [2;1] under the SAME threshold 10: sum 3 < 10 → reject. *)
+  let _out_b, ev_b =
+    Relcore.eval_residual_sc_outputs_sum ~name:"CardaLog-DEF003-flipB"
+      ~threshold:10
+      (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+      ~output_lovelaces:Cabol_kernel.Sc_fixture.a1_multi_output_reject_lovelaces
+  in
+  assert_bool
+    (Printf.sprintf "DEF-003 flip: [2;1] sum 3 < 10 reject; got %s"
+       (Eval_reference.string_of_outcome ev_b))
+    (Eval_reference.is_failure ev_b)
+
+(** NOT redeemer-only: the accept/reject fixtures for DEF-003 have the SAME
+    redeemer (c01_accept redeemer_int = 0) but different outputs lists. The
+    outcomes track the outputs list sum, not the redeemer axis. This is the
+    distinguishing property between DEF-003 (outputs-list sum) and L2
+    (redeemer-only). *)
+let test_def003_not_redeemer_only _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  (* The redeemer axis is identical; only output_lovelaces differ. *)
+  let _out_ok, ev_ok =
+    Relcore.eval_residual_sc_outputs_sum ~name:"CardaLog-DEF003-nored-ok"
+      ~threshold:5 fx
+      ~output_lovelaces:Cabol_kernel.Sc_fixture.a1_multi_output_accept_lovelaces
+  in
+  let _out_bad, ev_bad =
+    Relcore.eval_residual_sc_outputs_sum ~name:"CardaLog-DEF003-nored-bad"
+      ~threshold:5 fx
+      ~output_lovelaces:Cabol_kernel.Sc_fixture.a1_multi_output_reject_lovelaces
+  in
+  assert_bool "DEF-003 NOT redeemer-only: same redeemer, accept"
+    (Eval_reference.is_unit_success ev_ok);
+  assert_bool "DEF-003 NOT redeemer-only: same redeemer, reject"
+    (Eval_reference.is_failure ev_bad)
+
+(** {1 DEF-009 — N>8 residual sum via recursive X6 fold}
+
+    [compile_residual_sum_threshold] refuses any amount list longer than
+    [max_residual_sum_n] (8) with [Invalid_argument] — that honesty guard
+    prevents silent truncation or host-deciding the boolean. DEF-009 lifts
+    the bound: [compile_sum_threshold_any_n] dispatches on the list length
+    and delegates N>8 lists to the substrate recursive Z-combinator fold
+    ([Residual_list_rec.compile_recursive_fold]), which walks a [List Data]
+    with a CEK loop instead of an unrolled continuation chain.
+
+    N=12 exercise: twelve 5's sum to 60. Threshold 55 → accept (60 ≥ 55);
+    threshold 65 → reject (60 < 65). The N>8 recursive path must decide the
+    outcome ON-CHAIN from the folded list (not a host boolean), and the
+    N≤8 unrolled path must still work for short lists. *)
+
+(** Build an N-row [obligation]/amount bag from an int list (col 1 = amount). *)
+let def009_bag_of (amounts : int list) : Relcore.fact_base =
+  List.fold_left
+    (fun b amt ->
+      Relcore.assert_bag_fact b
+        { Relcore.pred = "obligation";
+          args = [ Relcore.TStr "alice"; Relcore.TInt amt ] })
+    Relcore.empty_base amounts
+
+(** Twelve rows of 5 → sum 60. N=12 exceeds the unrolled bound (8), so the
+    dispatch routes to the recursive X6 fold. Accept: 60 ≥ 55 → unit. *)
+let test_def009_recursive_n12_accept _ =
+  let base = def009_bag_of (List.init 12 (fun _ -> 5)) in
+  let out, ev =
+    Relcore.eval_sum_threshold_any_n ~name:"CardaLog-DEF009-n12-ok" base
+      ~pred:"obligation" ~col:1 ~threshold:55 ()
+  in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("DEF-009 n12 accept artifacts: " ^ diags)
+  | Some a ->
+      assert_bool "DEF-009 n12 accept uplc non-empty"
+        (String.length a.uplc_text > 0);
+      (* Anti-theater: the recursive fold uses the same list/int builtins as
+         the unrolled walker, plus the fix/lambda Z-combinator. *)
+      let u = String.lowercase_ascii a.uplc_text in
+      assert_bool "DEF-009: addInteger in UPLC" (contains_substr u "addinteger");
+      assert_bool "DEF-009: lessThanEqualsInteger in UPLC"
+        (contains_substr u "lessthanequalsinteger");
+      assert_bool "DEF-009: nullList in UPLC" (contains_substr u "nulllist");
+      assert_bool "DEF-009: headList in UPLC" (contains_substr u "headlist");
+      assert_bool "DEF-009: tailList in UPLC" (contains_substr u "taillist");
+      assert_bool "DEF-009: unIData in UPLC" (contains_substr u "unidata"));
+  assert_bool
+    (Printf.sprintf "DEF-009 n12 (sum 60 ≥ 55) accept; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev);
+  assert_bool "DEF-009 n12 accept no compiler Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+(** Same N=12 bag (sum 60), threshold 65 → 60 < 65 → Failure. Same residual
+    shape, opposite runtime outcome driven by the on-chain fold. *)
+let test_def009_recursive_n12_reject _ =
+  let base = def009_bag_of (List.init 12 (fun _ -> 5)) in
+  let out, ev =
+    Relcore.eval_sum_threshold_any_n ~name:"CardaLog-DEF009-n12-bad" base
+      ~pred:"obligation" ~col:1 ~threshold:65 ()
+  in
+  (match out.artifacts with
+  | None -> assert_failure "DEF-009 n12 reject still produces UPLC"
+  | Some a ->
+      assert_bool "DEF-009 n12 reject uplc non-empty"
+        (String.length a.uplc_text > 0);
+      let u = String.lowercase_ascii a.uplc_text in
+      assert_bool "DEF-009 reject: addInteger in UPLC"
+        (contains_substr u "addinteger");
+      assert_bool "DEF-009 reject uplc carries an error term"
+        (contains_substr u "error"));
+  assert_bool
+    (Printf.sprintf "DEF-009 n12 (sum 60 < 65) reject Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev);
+  assert_bool "DEF-009 n12 reject no compiler Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+(** DEF-009 keeps the N≤8 path frozen: a short list (4 rows) still routes
+    through the unrolled [compile_residual_sum_threshold] walker. This guards
+    against the dispatch accidentally regressing the proven N≤8 path. *)
+let test_def009_dispatch_short_list_uses_unrolled _ =
+  let base = def009_bag_of [ 10; 10; 10; 20 ] in
+  (* Sum 50 ≥ 45 → accept on the N≤8 unrolled path. *)
+  let out, ev =
+    Relcore.eval_sum_threshold_any_n ~name:"CardaLog-DEF009-short-ok" base
+      ~pred:"obligation" ~col:1 ~threshold:45 ()
+  in
+  (match out.artifacts with
+  | None -> assert_failure "DEF-009 short artifacts None"
+  | Some a ->
+      assert_bool "DEF-009 short uplc non-empty"
+        (String.length a.uplc_text > 0);
+      let u = String.lowercase_ascii a.uplc_text in
+      assert_bool "DEF-009 short: mkCons in UPLC (unrolled builder)"
+        (contains_substr u "mkcons");
+      assert_bool "DEF-009 short: lessThanEqualsInteger in UPLC"
+        (contains_substr u "lessthanequalsinteger"));
+  assert_bool
+    (Printf.sprintf "DEF-009 short (sum 50 ≥ 45) accept; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
 (** {1 W8 — minimal surface facts → residual sum-threshold} *)
 
 (** [Surface] is the file module exposed by [open Cabol_cardalog]. *)
@@ -3994,6 +4212,22 @@ let suite =
          >:: test_l2_sc_residual_flip_on_redeemer;
          "L2 SC residual UPLC no host constant (BE-009 builtins)"
          >:: test_l2_sc_residual_uplc_no_host_constant;
+         (* DEF-003 — residual SC outputs-list lovelace sum *)
+         "DEF-003 SC outputs-list sum accept [6;4] ≥ 5"
+         >:: test_def003_sc_outputs_sum_accept;
+         "DEF-003 SC outputs-list sum reject [2;1] < 5"
+         >:: test_def003_sc_outputs_sum_reject;
+         "DEF-003 SC outputs-list sum flips on outputs (anti-theater)"
+         >:: test_def003_sc_outputs_sum_flip;
+         "DEF-003 NOT redeemer-only (same redeemer, outputs-driven)"
+         >:: test_def003_not_redeemer_only;
+         (* DEF-009 — N>8 residual sum via recursive X6 fold *)
+         "DEF-009 recursive N=12 accept (sum 60 ≥ 55)"
+         >:: test_def009_recursive_n12_accept;
+         "DEF-009 recursive N=12 reject (sum 60 < 65)"
+         >:: test_def009_recursive_n12_reject;
+         "DEF-009 dispatch keeps N≤8 unrolled path"
+         >:: test_def009_dispatch_short_list_uses_unrolled;
        ]
 
 let () = run_test_tt_main suite
