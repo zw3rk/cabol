@@ -4085,6 +4085,104 @@ let test_residual_project_lovelace_reject_lovelace _ =
        (Eval_reference.string_of_outcome ev))
     (Eval_reference.is_failure ev)
 
+(** Tier-12 / W1 / X2 (BE-009 + UnListData CEK anti-theater, outputs-list axis):
+    the residual [eval_residual_project_output_lovelace] projects the first
+    TxInfo output's lovelace from the outputs list (field 2) via an honest
+    [UnConstrData]/[SndPair]/[HeadList]/[TailList]/[UnListData]/[HeadList]
+    walk. With BE-009 [UnListData]/[ListData] reduced in residual CEK, the same
+    compiled residual yields full accept / reject on the two SC Data blobs:
+    accept (have=10, need=5) → unit; reject lovelace (have=3, need=5) → Failure.
+    The residual also {e compiles green} (artifacts [Some]) on both blobs. The
+    X2 host projector [Sc_fixture.project_output_lovelaces_from_ctx] is asserted
+    separately (below) as dual evidence that the outputs list carries the
+    distinguishing lovelace. *)
+let test_residual_project_output_lovelace_accept_compile_green _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let out, _ = Pascard.eval_residual_project_output_lovelace fx in
+  match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("project-output-lovelace accept compile: " ^ diags)
+  | Some _ -> ()
+
+let test_residual_project_output_lovelace_reject_compile_green _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_reject_lovelace_fixture () in
+  let out, _ = Pascard.eval_residual_project_output_lovelace fx in
+  match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("project-output-lovelace reject compile: " ^ diags)
+  | Some _ -> ()
+
+(** Full CEK anti-theater: outputs-list residual on accept fixture (have=10 ≥
+    need=5) → unit success. *)
+let test_residual_project_output_lovelace_accept_cek _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let out, ev = Pascard.eval_residual_project_output_lovelace fx in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("project-output-lovelace accept compile: " ^ diags)
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf
+       "project-output-lovelace accept (have=10, need=5) → unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+(** Full CEK anti-theater: outputs-list residual on reject-lovelace fixture
+    (have=3 < need=5) → Failure. *)
+let test_residual_project_output_lovelace_reject_cek _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_reject_lovelace_fixture () in
+  let out, ev = Pascard.eval_residual_project_output_lovelace fx in
+  (match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure ("project-output-lovelace reject compile: " ^ diags)
+  | Some _ -> ());
+  assert_bool
+    (Printf.sprintf
+       "project-output-lovelace reject (have=3, need=5) → Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+(** X2 dual evidence: the host projector
+    [Sc_fixture.project_output_lovelaces_from_ctx] agrees with the fixture
+    lovelace on the accept (have=10) and reject (have=3) blobs — the outputs
+    list genuinely carries the distinguishing lovelace that the residual CEK
+    accept / reject split observes. *)
+let test_residual_project_output_lovelace_host_projector_accept _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let ctx = Cabol_kernel.Sc_fixture.to_script_context_data fx in
+  match Cabol_kernel.Sc_fixture.project_output_lovelaces_from_ctx ctx with
+  | Error e -> assert_failure ("host projector accept: " ^ e)
+  | Ok (n :: _) ->
+      assert_bool
+        (Printf.sprintf
+           "host projector accept first output lovelace: expected 10, got %d" n)
+        (n = 10)
+  | Ok [] -> assert_failure "host projector accept: empty outputs list"
+
+let test_residual_project_output_lovelace_host_projector_reject _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_reject_lovelace_fixture () in
+  let ctx = Cabol_kernel.Sc_fixture.to_script_context_data fx in
+  match Cabol_kernel.Sc_fixture.project_output_lovelaces_from_ctx ctx with
+  | Error e -> assert_failure ("host projector reject: " ^ e)
+  | Ok (n :: _) ->
+      assert_bool
+        (Printf.sprintf
+           "host projector reject first output lovelace: expected 3, got %d" n)
+        (n = 3)
+  | Ok [] -> assert_failure "host projector reject: empty outputs list"
+
 (** W9 / NR-SC-DATA-CEK: the same compiled residual projects **all three**
     axes from one SC Data blob and accepts iff
     [redeemer == 0 ∧ 500 < deadline ∧ 5 ≤ have]. Four SC Data blobs give the
@@ -5248,6 +5346,18 @@ let suite =
          >:: test_residual_project_lovelace_accept;
          "W9: residual project lovelace reject lovelace (have=3, need=5)"
          >:: test_residual_project_lovelace_reject_lovelace;
+         "T12-W1: project-output-lovelace accept compiles green (X2 walk)"
+         >:: test_residual_project_output_lovelace_accept_compile_green;
+         "T12-W1: project-output-lovelace reject compiles green (X2 walk)"
+         >:: test_residual_project_output_lovelace_reject_compile_green;
+         "T12-W1: project-output-lovelace accept CEK unit (have=10, need=5)"
+         >:: test_residual_project_output_lovelace_accept_cek;
+         "T12-W1: project-output-lovelace reject CEK Failure (have=3, need=5)"
+         >:: test_residual_project_output_lovelace_reject_cek;
+         "T12-W1: project-output-lovelace host projector accept (have=10)"
+         >:: test_residual_project_output_lovelace_host_projector_accept;
+         "T12-W1: project-output-lovelace host projector reject (have=3)"
+         >:: test_residual_project_output_lovelace_host_projector_reject;
          "W9: residual project three-axes accept (0, 1000, have=10)"
          >:: test_residual_project_three_axes_accept;
          "W9: residual project three-axes reject redeemer (9, …)"
