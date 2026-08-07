@@ -4233,6 +4233,350 @@ let test_k1_pluc_cost_recursive_residual _ =
            | None -> assert_failure "k1 pluc: expected mem"
            | Some mem -> assert_bool "k1 pluc mem > 0 (N=9 recursive)" (mem > 0)))
 
+(** {2 DEF-004 — product-hard Constr-row recursive bulk (Z combinator)} *)
+
+(** DEF-004 accept: N=9 amounts (beyond the N≤8 unroll bound) as [Constr 0
+    [IData lovelace]] rows, walked by a Z-combinator CEK loop, sum ≥ threshold
+    → unit under [Eval_reference]. The lovelace travels inside real
+    row-shaped [Constr] Data, not a flat [IData] list. *)
+let test_def004_constr_row_recursive_accept_n9 _ =
+  (* 9 amounts, each 1_000_000 → sum 9_000_000 ≥ threshold 5_000_000. *)
+  let amounts = List.init 9 (fun _ -> 1_000_000) in
+  let out, ev =
+    AC.eval_constr_row_recursive_sum_residual ~name:"Karda-d4-n9-ok" ~amounts
+      ~threshold:5_000_000 ~reject_message:"d4 below threshold" ()
+  in
+  assert_artifacts ~label:"d4 n9 ok" out;
+  assert_bool "d4 n9 ok: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  assert_bool
+    (Printf.sprintf "d4 n9 ok → unit (recursive Constr-row sum %d ≥ thr); got %s"
+       (List.fold_left ( + ) 0 amounts)
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+(** DEF-004 reject: N=12 amounts as Constr rows, sum < threshold ⇒ Failure.
+    N=12 also exceeds the N≤8 unroll bound. *)
+let test_def004_constr_row_recursive_reject_n12 _ =
+  (* 12 amounts, each 1 → sum 12 < threshold 100. *)
+  let amounts = List.init 12 (fun _ -> 1) in
+  let out, ev =
+    AC.eval_constr_row_recursive_sum_residual ~name:"Karda-d4-n12-miss" ~amounts
+      ~threshold:100 ~reject_message:"d4 below threshold" ()
+  in
+  assert_artifacts ~label:"d4 n12 miss" out;
+  assert_bool "d4 n12 miss: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  assert_bool
+    (Printf.sprintf "d4 n12 miss → Failure (Constr-row sum %d < thr 100); got %s"
+       (List.fold_left ( + ) 0 amounts)
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+(** DEF-004 is not subject to the N≤[max_bulk_residual_n] unroll bound:
+    building with N=9 must not raise [invalid_arg] (contrast the W15/K2
+    residuals which do). The walk is a Z-combinator loop, so even N=64
+    compiles without raising. *)
+let test_def004_constr_row_recursive_not_bound_to_n8 _ =
+  let raises_invalid_arg f =
+    try
+      ignore (f ());
+      false
+    with Invalid_argument _ -> true
+  in
+  let amounts = List.init 9 (fun i -> (i + 1) * 1_000_000) in
+  assert_bool "d4 N=9 does NOT raise Invalid_argument (Z combinator)"
+    (not
+       (raises_invalid_arg
+          (fun () ->
+            ignore
+              (AC.compile_constr_row_recursive_sum_residual
+                 ~name:"Karda-d4-bound" ~amounts ~threshold:1
+                 ~reject_message:"d4" ()))));
+  (* A much larger N also compiles without raising (UPLC size O(1) in N). *)
+  let big = List.init 64 (fun _ -> 1) in
+  assert_bool "d4 N=64 does NOT raise Invalid_argument"
+    (not
+       (raises_invalid_arg
+          (fun () ->
+            ignore
+              (AC.compile_constr_row_recursive_sum_residual
+                 ~name:"Karda-d4-big" ~amounts:big ~threshold:1
+                 ~reject_message:"d4" ()))));
+  (* Both N=9 and N=64 emit nullList (Z-combinator walk body is shared).
+     Closed list constants grow with N (honest O(N) compile size for the
+     constant Data); the walk itself is not N-unrolled. *)
+  let out_9 =
+    AC.compile_constr_row_recursive_sum_residual ~name:"Karda-d4-size9"
+      ~amounts:(List.init 9 (fun _ -> 1)) ~threshold:1 ~reject_message:"d4" ()
+  in
+  let out_64 =
+    AC.compile_constr_row_recursive_sum_residual ~name:"Karda-d4-size64"
+      ~amounts:big ~threshold:1 ~reject_message:"d4" ()
+  in
+  (match (out_9.artifacts, out_64.artifacts) with
+  | Some a9, Some a64 ->
+      assert_bool "d4 N=9 uplc has nullList (Z walk)"
+        (contains_sub ~sub:"nullList" a9.uplc_text);
+      assert_bool "d4 N=64 uplc has nullList (same Z walk)"
+        (contains_sub ~sub:"nullList" a64.uplc_text);
+      assert_bool "d4 N=9 uplc has constrData (row build)"
+        (contains_sub ~sub:"constrData" a9.uplc_text);
+      assert_bool "d4 N=64 uplc has constrData (row build)"
+        (contains_sub ~sub:"constrData" a64.uplc_text)
+  | _ -> assert_failure "d4 size: expected both artifacts")
+
+(** DEF-004 anti-theater: the recursive Constr-row residual is a genuine
+    Z-combinator CEK loop over row-shaped Data, not a renamed flat IData walk
+    and not an unrolled continuation chain. Three independent axes:
+
+    - The UPLC contains [nullList] (the Z-combinator loop test) — unrolled
+      W15/K2 walks test [remain = 0] at compile time and have no on-chain loop
+      test.
+    - The UPLC contains [constrData] (row build) and [unConstrData] (row walk)
+      — the flat K1 list-walk has neither (lovelace is a bare [IData]).
+    - The defining recursion bar: at N=9 the unrolled W15 residual raises
+      [invalid_arg] (N>8 bound), but the DEF-004 recursive residual compiles. *)
+let test_def004_constr_row_recursive_uses_z_combinator _ =
+  let amounts = [ 1; 2; 3 ] in
+  let prog =
+    AC.constr_row_recursive_sum_residual_program ~name:"Karda-d4-zfix" ~amounts
+      ~threshold:1 ~reject_message:"d4"
+  in
+  (* CPS shape: genuine Z-combinator walk over Constr rows. *)
+  assert_bool "d4 residual has PNullList (Z-combinator loop test)"
+    (cps_has_primop Cps_ast.PNullList prog.body);
+  assert_bool "d4 residual has PHeadList (walk)"
+    (cps_has_primop Cps_ast.PHeadList prog.body);
+  assert_bool "d4 residual has PTailList (walk)"
+    (cps_has_primop Cps_ast.PTailList prog.body);
+  assert_bool "d4 residual has PConstrData (row build)"
+    (cps_has_primop Cps_ast.PConstrData prog.body);
+  assert_bool "d4 residual has PUnConstrData (row destructure)"
+    (cps_has_primop Cps_ast.PUnConstrData prog.body);
+  assert_bool "d4 residual has PSndPair (Pair→fields)"
+    (cps_has_primop Cps_ast.PSndPair prog.body);
+  assert_bool "d4 residual has PUnIData (field0→integer)"
+    (cps_has_primop Cps_ast.PUnIData prog.body);
+  assert_bool "d4 residual has PAdd (fold)"
+    (cps_has_primop Cps_ast.PAdd prog.body);
+  assert_bool "d4 residual has PLte (threshold)"
+    (cps_has_primop Cps_ast.PLte prog.body);
+  let out =
+    AC.compile_constr_row_recursive_sum_residual ~name:"Karda-d4-zfix" ~amounts
+      ~threshold:1 ~reject_message:"d4" ()
+  in
+  assert_artifacts ~label:"d4 zfix" out;
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      (* nullList is the on-chain loop test of the Z-combinator walk. An
+         unrolled walk has no loop test (length is fixed at compile time). *)
+      assert_bool "d4 uplc_text contains nullList (Z-combinator loop test)"
+        (contains_sub ~sub:"nullList" arts.uplc_text);
+      assert_bool "d4 uplc_text contains headList (walk)"
+        (contains_sub ~sub:"headList" arts.uplc_text);
+      assert_bool "d4 uplc_text contains tailList (walk)"
+        (contains_sub ~sub:"tailList" arts.uplc_text);
+      assert_bool "d4 uplc_text contains constrData (row build)"
+        (contains_sub ~sub:"constrData" arts.uplc_text);
+      assert_bool "d4 uplc_text contains unConstrData (row walk)"
+        (contains_sub ~sub:"unConstrData" arts.uplc_text));
+  (* Recursion bar: at N=9 the unrolled W15 residual raises [invalid_arg]
+     (N>max_bulk_residual_n), but the DEF-004 recursive residual compiles. The
+     unrolled residual cannot compile at N=9 at all, so this distinguishes
+     DEF-004 from a renamed unrolled walk. *)
+  let raises_invalid_arg f =
+    try
+      ignore (f ());
+      false
+    with Invalid_argument _ -> true
+  in
+  let n9 = List.init 9 (fun _ -> 1) in
+  assert_bool
+    "d4 vs W15 anti-theater: W15 N=9 raises invalid_arg, d4 N=9 compiles"
+    (raises_invalid_arg
+       (fun () ->
+         ignore
+           (AC.bulk_table_row_sum_residual_program ~name:"Karda-d4-vs-w15"
+              ~amounts:n9 ~threshold:1 ~reject_message:"at"))
+       && not
+            (raises_invalid_arg
+               (fun () ->
+                 ignore
+                   (AC.compile_constr_row_recursive_sum_residual
+                      ~name:"Karda-d4-vs-w15" ~amounts:n9 ~threshold:1
+                      ~reject_message:"at" ()))))
+
+(** DEF-004 vs flat teaching K1 anti-theater: both are recursive Z-combinator
+    walks (both emit [nullList]), but DEF-004 walks row-shaped Data
+    ([constrData]/[unConstrData]) while flat K1 walks a bare [IData] list.
+    The DEF-004 UPLC multiset strictly has [constrData]/[unConstrData] that
+    flat K1 lacks — so DEF-004 is not a rename of the teaching K1. *)
+let test_def004_differs_from_flat_teaching_k1 _ =
+  let amounts = [ 1; 2; 3 ] in
+  let prog_d4 =
+    AC.constr_row_recursive_sum_residual_program ~name:"Karda-d4-vs-flat"
+      ~amounts ~threshold:1 ~reject_message:"d4"
+  in
+  let out_flat =
+    AC.compile_table_sum_recursive_residual ~name:"Karda-flat-vs-d4" ~amounts
+      ~threshold:1 ()
+  in
+  (* DEF-004 CPS carries row-shape primops the flat K1 list-walk does not. *)
+  assert_bool "d4 has PConstrData (flat K1 does not)"
+    (cps_has_primop Cps_ast.PConstrData prog_d4.body);
+  assert_bool "d4 has PUnConstrData (flat K1 does not)"
+    (cps_has_primop Cps_ast.PUnConstrData prog_d4.body);
+  assert_bool "d4 has PSndPair (flat K1 does not)"
+    (cps_has_primop Cps_ast.PSndPair prog_d4.body);
+  assert_artifacts ~label:"d4 vs flat" out_flat;
+  (match out_flat.artifacts with
+  | None -> ()
+  | Some arts_flat ->
+      (* The flat K1 UPLC has no constrData (lovelace is a bare iData). *)
+      assert_bool "flat K1 UPLC has no constrData (bare IData list)"
+        (not (contains_sub ~sub:"constrData" arts_flat.uplc_text));
+      (* Both emit nullList (both are Z-combinator loops). *)
+      assert_bool "flat K1 UPLC has nullList (also Z-combinator)"
+        (contains_sub ~sub:"nullList" arts_flat.uplc_text))
+
+(** {2 DEF-008 — multi-column B-key + I-lovelace row Constr} *)
+
+(** DEF-008 build: the residual emits genuine B+I two-field row-shaped Data.
+    Each row is [Constr 0 [BData key_bytes; IData lovelace]]: one [PBData] +
+    one [PIData] field cell, so the build carries real [bData] (not a second
+    [iData]). The walk projects field1 (lovelace) by dropping field0 (the byte
+    key) via [tailList]. CEK honesty: [bData] is [Unsupported] under the
+    in-tree [Eval_reference], so we assert shape + [is_unsupported], not
+    faked unit/Failure. *)
+let test_def008_biloc_accept_build _ =
+  let rows = [ ("dead", 7); ("beef", 5) ] in
+  let prog =
+    AC.bulk_table_row_biloc_sum_residual_program ~name:"Karda-d8-ok" ~rows
+      ~threshold:1 ~reject_message:"d8 below threshold"
+  in
+  (* CPS shape: real B+I two-field rows + field1 projection walk. *)
+  assert_bool "d8 residual has PBData (byte key field — DEF-008 bar)"
+    (cps_has_primop Cps_ast.PBData prog.body);
+  assert_bool "d8 residual has PIData (lovelace field)"
+    (cps_has_primop Cps_ast.PIData prog.body);
+  assert_bool "d8 residual has PConstrData (row build)"
+    (cps_has_primop Cps_ast.PConstrData prog.body);
+  assert_bool "d8 residual has PMkCons (field list + row list)"
+    (cps_has_primop Cps_ast.PMkCons prog.body);
+  assert_bool "d8 residual has PMkNilData (empty field/list seeds)"
+    (cps_has_primop Cps_ast.PMkNilData prog.body);
+  assert_bool "d8 residual has PTailList (row peel AND field0 drop)"
+    (cps_has_primop Cps_ast.PTailList prog.body);
+  assert_bool "d8 residual has PHeadList (row peel AND field1 select)"
+    (cps_has_primop Cps_ast.PHeadList prog.body);
+  assert_bool "d8 residual has PUnConstrData (row→Pair tag fields)"
+    (cps_has_primop Cps_ast.PUnConstrData prog.body);
+  assert_bool "d8 residual has PSndPair (Pair→fields)"
+    (cps_has_primop Cps_ast.PSndPair prog.body);
+  assert_bool "d8 residual has PUnIData (field1→integer)"
+    (cps_has_primop Cps_ast.PUnIData prog.body);
+  assert_bool "d8 residual has PAdd (fold)"
+    (cps_has_primop Cps_ast.PAdd prog.body);
+  assert_bool "d8 residual has PLte (threshold)"
+    (cps_has_primop Cps_ast.PLte prog.body);
+  let out =
+    AC.compile_bulk_table_row_biloc_sum_residual ~name:"Karda-d8-ok" ~rows
+      ~threshold:1 ~reject_message:"d8 below threshold" ()
+  in
+  assert_artifacts ~label:"d8 ok" out;
+  assert_bool "d8 ok: no Error"
+    (not (Diagnostic.has_error out.diagnostics));
+  (match out.artifacts with
+  | None -> ()
+  | Some arts ->
+      assert_bool "d8 ok: uplc_text contains bData (byte key build)"
+        (contains_sub ~sub:"bData" arts.uplc_text);
+      assert_bool "d8 ok: uplc_text contains constrData (row-shaped Data)"
+        (contains_sub ~sub:"constrData" arts.uplc_text);
+      assert_bool "d8 ok: uplc_text contains unConstrData (row walk)"
+        (contains_sub ~sub:"unConstrData" arts.uplc_text);
+      assert_bool "d8 ok: uplc_text contains headList (row/field peel)"
+        (contains_sub ~sub:"headList" arts.uplc_text);
+      assert_bool "d8 ok: uplc_text contains tailList (field0 byte key drop)"
+        (contains_sub ~sub:"tailList" arts.uplc_text);
+      assert_bool "d8 ok: uplc_text contains iData (lovelace field build)"
+        (contains_sub ~sub:"iData" arts.uplc_text);
+      (* CEK honesty: [bData] is not reduced by the in-tree [Eval_reference],
+         so the residual is [Unsupported] — not faked unit/Failure. *)
+      let ev = Eval_reference.evaluate_validator arts in
+      assert_bool
+        (Printf.sprintf
+           "d8 ok → Unsupported (bData not in CEK fragment); got %s"
+           (Eval_reference.string_of_outcome ev))
+        (Eval_reference.is_unsupported ev))
+
+(** DEF-008 differs from the I/I K2 multicol: the DEF-008 build emits
+    [PBData]/[bData] (byte key) that the I/I multicol does not, and the two
+    UPLC shapes differ accordingly. Anti-theater: DEF-008 is not a rename of
+    the I/I K2 multicol. *)
+let test_def008_differs_from_ii_multicol _ =
+  let rows_bi = [ ("dead", 7); ("beef", 5) ] in
+  let rows_ii = [ (1, 7); (2, 5) ] in
+  let prog_bi =
+    AC.bulk_table_row_biloc_sum_residual_program ~name:"Karda-d8-vs-ii" ~rows:rows_bi
+      ~threshold:1 ~reject_message:"d8"
+  in
+  let prog_ii =
+    AC.bulk_table_row_multicol_sum_residual_program ~name:"Karda-ii-vs-d8"
+      ~rows:rows_ii ~threshold:1 ~reject_message:"ii"
+  in
+  (* DEF-008 B+I build carries PBData; I/I multicol carries none. *)
+  assert_bool "d8 B+I residual has PBData (byte key)"
+    (cps_has_primop Cps_ast.PBData prog_bi.body);
+  assert_bool "I/I multicol residual has NO PBData"
+    (not (cps_has_primop Cps_ast.PBData prog_ii.body));
+  (* Both still project field1 (both are ≥2-field row walks). *)
+  assert_bool "d8 B+I residual has PTailList (field0 drop)"
+    (cps_has_primop Cps_ast.PTailList prog_bi.body);
+  assert_bool "I/I multicol residual has PTailList (field0 drop)"
+    (cps_has_primop Cps_ast.PTailList prog_ii.body);
+  let out_bi =
+    AC.compile_bulk_table_row_biloc_sum_residual ~name:"Karda-d8-vs-ii" ~rows:rows_bi
+      ~threshold:1 ~reject_message:"d8" ()
+  in
+  let out_ii =
+    AC.compile_bulk_table_row_multicol_sum_residual ~name:"Karda-ii-vs-d8"
+      ~rows:rows_ii ~threshold:1 ~reject_message:"ii" ()
+  in
+  (match (out_bi.artifacts, out_ii.artifacts) with
+  | Some a_bi, Some a_ii ->
+      (* UPLC shapes differ: DEF-008 has [bData], I/I multicol does not. *)
+      assert_bool "d8 B+I UPLC has bData"
+        (contains_sub ~sub:"bData" a_bi.uplc_text);
+      assert_bool "I/I multicol UPLC has no bData"
+        (not (contains_sub ~sub:"bData" a_ii.uplc_text));
+      (* Both carry constrData (both are row-shaped). *)
+      assert_bool "d8 B+I UPLC has constrData"
+        (contains_sub ~sub:"constrData" a_bi.uplc_text);
+      assert_bool "I/I multicol UPLC has constrData"
+        (contains_sub ~sub:"constrData" a_ii.uplc_text)
+  | _ -> assert_failure "d8 vs ii: expected both artifacts")
+
+(** DEF-008 N bound enforced: 9-row B+I residual raises [Invalid_argument]
+    (same N≤[max_bulk_residual_n] bound family as the W15/K2 unrolled
+    residuals — the DEF-008 walk is unrolled, not recursive). *)
+let test_def008_biloc_bound_enforced _ =
+  let raises_invalid_arg f =
+    try
+      ignore (f ());
+      false
+    with Invalid_argument _ -> true
+  in
+  let too_many = List.init 9 (fun i -> (string_of_int i, i + 1)) in
+  assert_bool "9-row B+I raises Invalid_argument (N≤8 unroll)"
+    (raises_invalid_arg
+       (fun () ->
+         ignore
+           (AC.bulk_table_row_biloc_sum_residual_program ~name:"Karda-d8-bound"
+              ~rows:too_many ~threshold:1 ~reject_message:"bound")))
+
 (** KARD-4: fusion residual emits a {b real} source_map_v3, not the empty
     skeleton.
 
@@ -4779,6 +5123,22 @@ let suite =
            >:: test_table_sum_recursive_uses_z_combinator;
          "K1: pluc cost of N=9 recursive residual"
            >:: test_k1_pluc_cost_recursive_residual;
+         "DEF-004: Constr-row recursive accept N=9 (Z combinator)"
+           >:: test_def004_constr_row_recursive_accept_n9;
+         "DEF-004: Constr-row recursive reject N=12 (Z combinator)"
+           >:: test_def004_constr_row_recursive_reject_n12;
+         "DEF-004: Constr-row recursive not bound to N≤8 (no invalid_arg)"
+           >:: test_def004_constr_row_recursive_not_bound_to_n8;
+         "DEF-004: Constr-row recursive uses Z combinator (anti-theater)"
+           >:: test_def004_constr_row_recursive_uses_z_combinator;
+         "DEF-004: Constr-row recursive differs from flat teaching K1"
+           >:: test_def004_differs_from_flat_teaching_k1;
+         "DEF-008: B+I multicol accept build (bData + CEK Unsupported)"
+           >:: test_def008_biloc_accept_build;
+         "DEF-008: B+I multicol differs from I/I multicol (anti-theater)"
+           >:: test_def008_differs_from_ii_multicol;
+         "DEF-008: B+I multicol N bound enforced"
+           >:: test_def008_biloc_bound_enforced;
          "W15: pluc cost of N=2 table-row residual (table-shaped bar)"
            >:: test_w15_pluc_cost_table_row_n2;
          "W15: table-row measured cost grows with N"

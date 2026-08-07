@@ -1834,7 +1834,246 @@ let compile_bulk_table_row_multicol_sum_residual ?config ~(name : string)
   in
   Compile.compile_from_cps config input
 
-(** {1 T12 K1 — recursive table bulk N>8 via X6 substrate}
+(** {1 DEF-008 MED — multi-column B-key + I-lovelace row Constr}
+
+    The K2 multicol above is two integer fields ([Constr 0 [IData key_id; IData
+    lovelace]]) — both fields are [IData]. DEF-008 is the byte-key variant: a
+    row is [Constr 0 [BData key_bytes; IData lovelace]] — the key column is a
+    real {b byte string}, so the build emits genuine [bData] (not a second
+    [iData]). The walk projects field1 (lovelace) by dropping field0 (the byte
+    key) on chain: [tailList fields] drops the key column, then [headList]
+    takes lovelace → [unIData] → [addInteger].
+
+    {b CEK honesty:} the in-tree [Eval_reference] does {e not} reduce [bData]
+    (it falls to [Unsupported]), so a B+I residual is [Unsupported] there, not
+    unit/Failure. The residual is still real UPLC — [pluc] (0.2.0) supports
+    [bData] and measures it in real ledger units. Do {e not} fake unit/Failure
+    under the in-tree CEK; assert [is_unsupported] and the real UPLC shape
+    ([bData]/[constrData]/[tailList] field drop). *)
+
+(** Build a [List Data] of two-field row Data: each row is
+    [Constr 0 [BData key_bytes; IData lovelace]]. Right-to-left: start from
+    [PMkNilData], then for each (innermost-first) pair build the field list
+    [mkCons (bData key_bytes) (mkCons (iData lovelace) mkNilData)], wrap it as
+    a [Constr 0] row with [PConstrData], and cons it onto the running tail with
+    [PMkCons]. [k_done] receives the bound variable name of the fully-built
+    list. The two-field B+I build emits one [PBData] + one [PIData] + two
+    [PMkCons] field cells per row (the [PBData] is the DEF-008 bar). *)
+let build_constr_b_iloc_rows_data (sp : Cps_builder.span)
+    (rows : (string * int) list) (k_done : string -> Cps_ast.term) :
+    Cps_ast.term =
+  (* Build one [Constr 0 [BData key_bytes; IData lovelace]] row; a fresh
+     [k_done] receives the bound row variable. The field list is the right
+     fold to produce [key_bytes; lovelace]:
+     mkCons (bData key_bytes) (mkCons (iData lovelace) mkNilData). *)
+  let build_row (key_bytes, lovelace) (k_done : string -> Cps_ast.term) :
+      Cps_ast.term =
+    let k_fnil = fresh_name "k_bifn" in
+    let fv = fresh_name "bifn" in
+    (* field list build, innermost-first: [lovelace] then cons key_bytes on top. *)
+    let k_idata_love = fresh_name "k_biidlo" in
+    let d_love = fresh_name "biidlo" in
+    let k_cons_love = fresh_name "k_bicslo" in
+    let fl_love = fresh_name "biifllo" in
+    let k_bdata_key = fresh_name "k_bibdkey" in
+    let d_key = fresh_name "biibdkey" in
+    let k_cons_key = fresh_name "k_bicskey" in
+    let fl = fresh_name "biifl" in
+    (* constrData 0 fl → row Data *)
+    let k_constr = fresh_name "k_biconstr" in
+    let row = fresh_name "birow" in
+    Cps_builder.letcont sp k_fnil [ fv ]
+      (Cps_builder.letcont sp k_idata_love [ d_love ]
+         (Cps_builder.letcont sp k_cons_love [ fl_love ]
+            (Cps_builder.letcont sp k_bdata_key [ d_key ]
+               (Cps_builder.letcont sp k_cons_key [ fl ]
+                  (Cps_builder.letcont sp k_constr [ row ] (k_done row)
+                     (Cps_builder.prim sp Cps_ast.PConstrData
+                        [ Cps_builder.int sp 0; Cps_builder.var sp fl ]
+                        k_constr))
+                  (* mkCons (bData key_bytes) fl_love → [key_bytes; lovelace]
+                     bound [fl]. Field0 = key_bytes (dropped by the walk);
+                     field1 = lovelace (projected). *)
+                  (Cps_builder.prim sp Cps_ast.PMkCons
+                     [ Cps_builder.var sp d_key; Cps_builder.var sp fl_love ]
+                     k_cons_key))
+               (* bData key_bytes → Data bound [d_key] (DEF-008 byte key bar). *)
+               (Cps_builder.prim sp Cps_ast.PBData
+                  [ Cps_builder.value sp
+                      (Cps_ast.VByteString (Bytes.of_string key_bytes))
+                  ]
+                  k_bdata_key))
+            (* mkCons (iData lovelace) mkNilData → [lovelace] bound [fl_love]. *)
+            (Cps_builder.prim sp Cps_ast.PMkCons
+               [ Cps_builder.var sp d_love; Cps_builder.var sp fv ]
+               k_cons_love))
+         (Cps_builder.prim sp Cps_ast.PIData
+            [ Cps_builder.int sp lovelace ] k_idata_love))
+      (Cps_builder.prim sp Cps_ast.PMkNilData [ Cps_builder.unit sp ] k_fnil)
+  in
+  let rec build (rs : (string * int) list) (k_done : string -> Cps_ast.term) :
+      Cps_ast.term =
+    match rs with
+    | [] ->
+        let k_nil = fresh_name "k_birownil" in
+        let v = fresh_name "birownil" in
+        Cps_builder.letcont sp k_nil [ v ] (k_done v)
+          (Cps_builder.prim sp Cps_ast.PMkNilData [ Cps_builder.unit sp ] k_nil)
+    | r :: rest ->
+        let k_cons = fresh_name "k_birowcons" in
+        build rest (fun tail_var ->
+            Cps_builder.letcont sp k_cons [ "birow" ] (k_done "birow")
+              (build_row r (fun row_var ->
+                   Cps_builder.prim sp Cps_ast.PMkCons
+                     [ Cps_builder.var sp row_var;
+                       Cps_builder.var sp tail_var ]
+                     k_cons)))
+  in
+  build rows k_done
+
+(** Build residual CPS: emit a [List Data] of two-field
+    [Constr 0 [BData key_bytes; IData lovelace]] rows, walk it unrolled, and
+    for each row {b project field1 (lovelace)} by dropping field0 (the byte key)
+    on chain ([unConstrData]→[sndPair]→fields; [tailList fields] drops the key
+    column; [headList] takes lovelace; [unIData]→[addInteger]), then
+    residual-compare [PLte threshold sum] → halt unit / [TError].
+
+    Empty [rows] sums to 0 (the built empty list is walked zero times, so the
+    threshold check runs against a literal [int 0]). N ≤
+    [max_bulk_residual_n]. The walk is unrolled (no recursive letcont). The
+    build emits real [bData] for the key column (DEF-008 bar). *)
+let bulk_table_row_biloc_sum_residual_program ~(name : string)
+    ~(rows : (string * int) list) ~(threshold : int) ~(reject_message : string) :
+    Cps_ast.program =
+  let n = List.length rows in
+  if n > max_bulk_residual_n then
+    invalid_arg
+      (Printf.sprintf
+         "Array_core.bulk_table_row_biloc_sum_residual_program: N=%d \
+          exceeds bound %d"
+         n max_bulk_residual_n);
+  let sp = span_for name in
+  let halt_ok = Cps_builder.halt sp (Cps_builder.unit sp) in
+  let fail = Cps_builder.error sp reject_message in
+  (* Residual [PLte threshold sum_var] under identity-cont, then TIf. *)
+  let thr_check (sum_var : string) : Cps_ast.term =
+    let k = fresh_name "k_bitrle" in
+    let r = fresh_name "r_bitrle" in
+    Cps_builder.letcont sp k [ r ]
+      (Cps_builder.if_ sp (Cps_builder.var sp r) halt_ok fail)
+      (Cps_builder.prim sp Cps_ast.PLte
+         [ Cps_builder.int sp threshold; Cps_builder.var sp sum_var ]
+         k)
+  in
+  (* Walk [lst_var] row-by-row, [remain] rows left. Each B+I row: headList lst
+     → row; tailList lst → rest; unConstrData row → Pair tag fields; sndPair
+     pair → fields; tailList fields → rest_fields (drop field0 / byte key
+     column); headList rest_fields → field1 (lovelace); unIData field1 → i;
+     addInteger acc i → acc2; walk rest acc2. *)
+  let rec walk (lst_var : string) (acc_var : string) (remain : int) :
+      Cps_ast.term =
+    if remain = 0 then thr_check acc_var
+    else
+      let k_head = fresh_name "k_bith" in
+      let k_tail = fresh_name "k_bitt" in
+      let k_unconstr = fresh_name "k_bituc" in
+      let k_fields = fresh_name "k_bitflds" in
+      let k_tailf = fresh_name "k_bittf" in
+      let rest_fields = fresh_name "birestf" in
+      let k_field1 = fresh_name "k_bitf1" in
+      let field1 = fresh_name "bifield1" in
+      let k_uni = fresh_name "k_bituni" in
+      let i = fresh_name "bii" in
+      let k_add = fresh_name "k_bitadd" in
+      let acc2 = fresh_name "biacc" in
+      let row = fresh_name "bitrow" in
+      let rest = fresh_name "bitrest" in
+      let pair = fresh_name "bitpair" in
+      let fields = fresh_name "bitfields" in
+      Cps_builder.letcont sp k_head [ row ]
+        (Cps_builder.letcont sp k_tail [ rest ]
+           (Cps_builder.letcont sp k_unconstr [ pair ]
+              (Cps_builder.letcont sp k_fields [ fields ]
+                 (Cps_builder.letcont sp k_tailf [ rest_fields ]
+                    (Cps_builder.letcont sp k_field1 [ field1 ]
+                       (Cps_builder.letcont sp k_uni [ i ]
+                          (Cps_builder.letcont sp k_add [ acc2 ]
+                             (walk rest acc2 (remain - 1))
+                             (Cps_builder.prim sp Cps_ast.PAdd
+                                [ Cps_builder.var sp acc_var;
+                                  Cps_builder.var sp i ]
+                                k_add))
+                          (* unIData field1 → i. *)
+                          (Cps_builder.prim sp Cps_ast.PUnIData
+                             [ Cps_builder.var sp field1 ] k_uni))
+                       (* headList rest_fields → field1 (lovelace). *)
+                       (Cps_builder.prim sp Cps_ast.PHeadList
+                          [ Cps_builder.var sp rest_fields ] k_field1))
+                    (* tailList fields → rest_fields (drop byte key column). *)
+                    (Cps_builder.prim sp Cps_ast.PTailList
+                       [ Cps_builder.var sp fields ] k_tailf))
+                 (* sndPair pair → fields. *)
+                 (Cps_builder.prim sp Cps_ast.PSndPair
+                    [ Cps_builder.var sp pair ] k_fields))
+              (* unConstrData row → pair. *)
+              (Cps_builder.prim sp Cps_ast.PUnConstrData
+                 [ Cps_builder.var sp row ] k_unconstr))
+           (* tailList lst → rest. *)
+           (Cps_builder.prim sp Cps_ast.PTailList
+              [ Cps_builder.var sp lst_var ] k_tail))
+        (* headList lst → row. *)
+        (Cps_builder.prim sp Cps_ast.PHeadList
+           [ Cps_builder.var sp lst_var ] k_head)
+  in
+  let body =
+    build_constr_b_iloc_rows_data sp rows (fun list_var ->
+        Cps_builder.let_ sp "biacc0" (Cps_builder.int sp 0)
+          (walk list_var "biacc0" n))
+  in
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+
+(** Compile a DEF-008 B-key + I-lovelace multi-column row Constr residual
+    threshold proof. The emitted UPLC contains real two-field row builtins —
+    one [bData] + one [iData] per row, two [mkCons] field cells per row, and
+    [constrData] for the build; the field1-projection walk uses
+    [headList]/[tailList]/[unConstrData]/[sndPair]/[tailList]/[headList]/
+    [unIData] — plus a residual [addInteger] fold and the [PLte] check.
+
+    {b CEK honesty:} [bData] is not reduced by the in-tree [Eval_reference],
+    so the residual is [Unsupported] there. The residual is still real UPLC
+    ([pluc] 0.2.0 measures it). Do not fake unit/Failure under the in-tree
+    CEK; assert [is_unsupported] and the UPLC shape instead. N ≤
+    [max_bulk_residual_n]. *)
+let compile_bulk_table_row_biloc_sum_residual ?config ~(name : string)
+    ~(rows : (string * int) list) ~(threshold : int) ~(reject_message : string) () :
+    Compile.compile_outcome =
+  let config = Option.value config ~default:(default_config ()) in
+  let program =
+    bulk_table_row_biloc_sum_residual_program ~name ~rows ~threshold
+      ~reject_message
+  in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "karda";
+      language_version = "0.0.0";
+      purpose = Some Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
+(** {1 T12 K1 — recursive table bulk N>8 via X6 substrate (TEACHING ALIAS)}
+
+    {b This flat K1 is a teaching alias / X6 substrate adapter, kept for
+    instruction.} It proves the Z-combinator recursion bar (N>8, O(1) UPLC
+    size) but walks a {e flat} [List Data] of [IData] ints — the lovelace
+    travels as a bare int, not inside a row. The product-hard path is
+    DEF-004 below ([constr_row_recursive_sum_residual_program]), which walks
+    real [Constr 0 [IData lovelace]] rows with the same Z combinator. Do not
+    break the existing K1 tests.
 
     The W15 table-row and K2 multicol residuals are unrolled at compile time
     and bounded by [max_bulk_residual_n] = 8. For table-shaped bulk {b beyond}
@@ -1858,7 +2097,9 @@ let compile_bulk_table_row_multicol_sum_residual ?config ~(name : string)
 
     Note: unlike the W15/K2 Constr residuals, the X6 list is a flat [List Data]
     of [IData] ints (no [constrData] row shape); the recursion bar is the
-    Z-combinator walk, not multi-column schema. *)
+    Z-combinator walk, not multi-column schema. This is the {b teaching} K1;
+    see DEF-004 ([compile_constr_row_recursive_sum_residual]) for the
+    product-hard Constr-row recursive path. *)
 let compile_table_sum_recursive_residual ?config ?(name = "Karda-k1-table-rec")
     ?(reject_message = Residual_list_rec.default_reject) ~(amounts : int list)
     ~(threshold : int) () : Compile.compile_outcome =
@@ -1887,6 +2128,186 @@ let eval_table_sum_recursive_residual ?(name = "Karda-k1-table-rec")
   let ev =
     match out.artifacts with
     | None -> Eval_reference.Failure "K1 recursive table-sum compile failed"
+    | Some arts -> Eval_reference.evaluate_validator arts
+  in
+  (out, ev)
+
+(** {1 DEF-004 HIGH — product-hard Constr-row recursive bulk (Z combinator)}
+
+    The flat K1 above ([compile_table_sum_recursive_residual] /
+    [eval_table_sum_recursive_residual]) is a {b teaching alias}: it walks a
+    flat [List Data] of [IData] ints by delegating to the X6 substrate
+    ([Cabol_backend.Residual_list_rec]). That path proves the Z-combinator
+    recursion bar (N>8, O(1) UPLC size) but does not exercise row-shaped
+    [Constr] Data — the lovelace travels as a bare int, not inside a row.
+
+    DEF-004 is the {b product-hard} path: the lovelace travels inside real
+    [Constr 0 [IData lovelace]] rows, and the walk is a {b genuine recursive
+    Z-combinator CEK loop} ([VBuiltin "fix"] + [PNullList]/[PHeadList]/
+    [PTailList]) — not an N-unrolled [letcont] chain. Each step destructures
+    a row on chain ([unConstrData]→[sndPair]→[headList]→[unIData]) and folds
+    field0 (lovelace) into the accumulator with [addInteger]. A final
+    [PLte threshold sum] selects accept/reject under [TIf].
+
+    This is {e not} subject to the N≤[max_bulk_residual_n] unroll bound:
+    [amounts] may carry 9, 12, or more lovelace values. The CEK step budget
+    ([Eval_reference.max_steps]) bounds the actual walk.
+
+    {b CEK honesty:} unlike the flat K1 list, the rows are built with
+    [constrData], which [Eval_reference] {e does} reduce (since the table-row
+    builtin landed in BE-009). So accept (sum≥thr → unit) and reject
+    (sum<thr → Failure) are {e observable} under the in-tree CEK at N≥9. *)
+
+(** Build residual CPS for the product-hard Constr-row recursive bulk: emit a
+    [List Data] of [Constr 0 [IData lovelace]] rows (reusing
+    [build_constr_rows_data]), then walk it with a strict Z combinator. Each
+    step: [nullList] tests the loop; on a cons cell, [headList] takes a row,
+    [tailList] advances, [unConstrData]→[sndPair]→[headList]→[unIData]
+    projects field0 (lovelace), and [addInteger] folds it into the
+    accumulator before recursing. On nil, [PLte threshold sum] selects
+    halt unit / [TError].
+
+    No [max_bulk_residual_n] bound and no [invalid_arg]: the walk is a
+    Z-combinator loop, so [amounts] may carry any length (the CEK step
+    budget is the only bound). Empty [amounts] sums to 0 (the built empty
+    list walks zero times; the threshold check runs against a literal
+    [int 0]). *)
+let constr_row_recursive_sum_residual_program ~(name : string)
+    ~(amounts : int list) ~(threshold : int) ~(reject_message : string) :
+    Cps_ast.program =
+  let sp = span_for name in
+  (* Body of (self, xs, acc) →
+     if null xs then (threshold ≤ acc ? halt : error)
+     else let row = head xs; rest = tail xs in
+          unConstrData row → Pair tag fields;
+          sndPair → fields; headList fields → field0;
+          unIData field0 → i; addInteger acc i → acc';
+          self rest acc' *)
+  let walk_body : Cps_ast.term =
+    Cps_builder.letcont sp "d4_knull" [ "d4_isnil" ]
+      (Cps_builder.if_ sp (Cps_builder.var sp "d4_isnil")
+         (* nil: accept iff threshold ≤ acc *)
+         (Cps_builder.letcont sp "d4_kge" [ "d4_ok" ]
+            (Cps_builder.if_ sp (Cps_builder.var sp "d4_ok")
+               (Cps_builder.halt sp (Cps_builder.unit sp))
+               (Cps_builder.error sp reject_message))
+            (Cps_builder.prim sp Cps_ast.PLte
+               [ Cps_builder.int sp threshold; Cps_builder.var sp "acc" ]
+               "d4_kge"))
+         (* cons: project field0 (lovelace) from the head row and recurse. *)
+         (Cps_builder.letcont sp "d4_khead" [ "d4_row" ]
+            (Cps_builder.letcont sp "d4_ktail" [ "d4_rest" ]
+               (Cps_builder.letcont sp "d4_kunc" [ "d4_pair" ]
+                  (Cps_builder.letcont sp "d4_kfields" [ "d4_fields" ]
+                     (Cps_builder.letcont sp "d4_kf0" [ "d4_field0" ]
+                        (Cps_builder.letcont sp "d4_kuni" [ "d4_i" ]
+                           (Cps_builder.letcont sp "d4_kadd" [ "d4_acc2" ]
+                              (* self rest acc2 — recurse. *)
+                              (Cps_ast.TApp
+                                 ( Cps_ast.TVar "self",
+                                   [
+                                     Cps_builder.var sp "d4_rest";
+                                     Cps_builder.var sp "d4_acc2";
+                                   ] ))
+                              (Cps_builder.prim sp Cps_ast.PAdd
+                                 [
+                                   Cps_builder.var sp "acc";
+                                   Cps_builder.var sp "d4_i";
+                                 ]
+                                 "d4_kadd"))
+                           (* unIData field0 → i. *)
+                           (Cps_builder.prim sp Cps_ast.PUnIData
+                              [ Cps_builder.var sp "d4_field0" ] "d4_kuni"))
+                        (* headList fields → field0. *)
+                        (Cps_builder.prim sp Cps_ast.PHeadList
+                           [ Cps_builder.var sp "d4_fields" ] "d4_kf0"))
+                     (* sndPair pair → fields. *)
+                     (Cps_builder.prim sp Cps_ast.PSndPair
+                        [ Cps_builder.var sp "d4_pair" ] "d4_kfields"))
+                  (* unConstrData row → pair. *)
+                  (Cps_builder.prim sp Cps_ast.PUnConstrData
+                     [ Cps_builder.var sp "d4_row" ] "d4_kunc"))
+               (* tailList xs → rest. *)
+               (Cps_builder.prim sp Cps_ast.PTailList
+                  [ Cps_builder.var sp "xs" ] "d4_ktail"))
+            (* headList xs → row. *)
+            (Cps_builder.prim sp Cps_ast.PHeadList
+               [ Cps_builder.var sp "xs" ] "d4_khead"))
+         )
+      (Cps_builder.prim sp Cps_ast.PNullList
+         [ Cps_builder.var sp "xs" ] "d4_knull")
+  in
+  (* fix (λself. λxs. λacc. walk_body) list 0 — strict Z combinator. *)
+  let fix_term : Cps_ast.term =
+    Cps_ast.TApp
+      ( Cps_ast.TValue (Cps_ast.VBuiltin "fix"),
+        [
+          Cps_ast.TApp
+            ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
+              [
+                Cps_ast.TVar "self";
+                Cps_ast.TApp
+                  ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
+                    [
+                      Cps_ast.TVar "xs";
+                      Cps_ast.TApp
+                        ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
+                          [ Cps_ast.TVar "acc"; walk_body ] );
+                    ] );
+              ] );
+        ] )
+  in
+  let body =
+    build_constr_rows_data sp amounts (fun list_var ->
+        Cps_builder.let_ sp "d4_loop" fix_term
+          (Cps_ast.TApp
+             ( Cps_ast.TVar "d4_loop",
+               [ Cps_builder.var sp list_var; Cps_builder.int sp 0 ] )))
+  in
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+
+(** Compile a DEF-004 product-hard Constr-row recursive bulk residual. The
+    emitted UPLC contains real row builtins ([mkNilData]/[iData]/[mkCons]/
+    [constrData] for the row build; [nullList]/[headList]/[tailList]/
+    [unConstrData]/[sndPair]/[unIData] for the Z-combinator walk), a residual
+    [addInteger] fold, and the [PLte] check. The walk is a genuine recursive
+    Z combinator — UPLC size O(1) in N — so [amounts] may carry N≥9 without
+    raising [invalid_arg]. Accept (sum≥thr → unit) and reject (sum<thr →
+    Failure) are observable under BE-009 ([constrData] reduced). *)
+let compile_constr_row_recursive_sum_residual ?config ~(name : string)
+    ~(amounts : int list) ~(threshold : int) ~(reject_message : string) () :
+    Compile.compile_outcome =
+  let config = Option.value config ~default:(default_config ()) in
+  let program =
+    constr_row_recursive_sum_residual_program ~name ~amounts ~threshold
+      ~reject_message
+  in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "karda";
+      language_version = "0.0.0";
+      purpose = Some Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
+(** Compile + BE-009 evaluate the DEF-004 product-hard Constr-row recursive
+    bulk residual (Unit arg; the row list is closed in the program). Accept
+    iff sum(amounts) ≥ threshold. [amounts] may exceed N≤8. *)
+let eval_constr_row_recursive_sum_residual ?(name = "Karda-d4-constr-rec")
+    ~(amounts : int list) ~(threshold : int) ~(reject_message : string) () :
+    Compile.compile_outcome * Eval_reference.t =
+  let out =
+    compile_constr_row_recursive_sum_residual ~name ~amounts ~threshold
+      ~reject_message ()
+  in
+  let ev =
+    match out.artifacts with
+    | None -> Eval_reference.Failure "DEF-004 constr-row recursive compile failed"
     | Some arts -> Eval_reference.evaluate_validator arts
   in
   (out, ev)

@@ -517,6 +517,44 @@ val compile_bulk_table_row_multicol_sum_residual :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** {1 DEF-008 MED — multi-column B-key + I-lovelace row Constr}
+
+    A K2 row variant where the key column is a real {b byte string}
+    ([Constr 0 [BData key_bytes; IData lovelace]]) instead of a second [IData].
+    The build emits genuine [bData] (not a second [iData]); the walk projects
+    field1 (lovelace) by dropping the byte key on chain ([tailList fields]).
+
+    {b CEK honesty:} [bData] is not reduced by the in-tree [Eval_reference],
+    so the residual is [Unsupported] there (assert [is_unsupported] + the
+    UPLC shape, not faked unit/Failure). [pluc] (0.2.0) measures it. N ≤
+    [max_bulk_residual_n]. *)
+
+(** Build residual CPS for the DEF-008 B-key + I-lovelace multi-column row
+    Constr residual: [List Data] of [Constr 0 [BData key_bytes; IData
+    lovelace]] rows, unrolled walk that drops field0 (byte key) and projects
+    field1 (lovelace). Empty [rows] sums to 0. N ≤ [max_bulk_residual_n]. *)
+val bulk_table_row_biloc_sum_residual_program :
+  name:string ->
+  rows:(string * int) list ->
+  threshold:int ->
+  reject_message:string ->
+  Cabol_cps.Cps_ast.program
+
+(** Compile a DEF-008 B-key + I-lovelace row residual threshold proof. The
+    emitted UPLC carries one [bData] + one [iData] + two [mkCons] per row +
+    [constrData] (build), and the [headList]/[tailList]/[unConstrData]/
+    [sndPair]/[tailList]/[headList]/[unIData] field1-projection walk, plus a
+    residual [addInteger] fold and [PLte] check. [bData] is [Unsupported] under
+    the in-tree [Eval_reference]; [pluc] measures it. *)
+val compile_bulk_table_row_biloc_sum_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  rows:(string * int) list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** {1 T12 K1 — recursive table bulk N>8 via X6 substrate}
 
     A recursive table-sum residual that is {e not} subject to the N≤
@@ -545,6 +583,58 @@ val eval_table_sum_recursive_residual :
   ?reject_message:string ->
   amounts:int list ->
   threshold:int ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
+(** {1 DEF-004 HIGH — product-hard Constr-row recursive bulk (Z combinator)}
+
+    The {b product-hard} recursive bulk: the lovelace travels inside real
+    [Constr 0 [IData lovelace]] rows, and the walk is a genuine recursive
+    Z-combinator CEK loop ([VBuiltin "fix"] + [PNullList]/[PHeadList]/
+    [PTailList]) — not an N-unrolled [letcont] chain, and not the flat
+    [IData]-only list of the teaching K1 above. Each step destructures a row
+    ([unConstrData]→[sndPair]→[headList]→[unIData]) and folds field0
+    (lovelace) with [addInteger]; a final [PLte threshold sum] selects
+    accept/reject.
+
+    Not subject to the N≤[max_bulk_residual_n] bound: [amounts] may carry
+    N≥9. Accept (sum≥thr → unit) and reject (sum<thr → Failure) are
+    observable under BE-009 ([constrData] is reduced by [Eval_reference]). *)
+
+(** Build residual CPS for the DEF-004 product-hard Constr-row recursive bulk:
+    [List Data] of [Constr 0 [IData lovelace]] rows, walked by a strict
+    Z combinator that projects field0 (lovelace) per row. No N bound —
+    [amounts] may carry any length (CEK step budget is the only bound).
+    Empty [amounts] sums to 0. *)
+val constr_row_recursive_sum_residual_program :
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  Cabol_cps.Cps_ast.program
+
+(** Compile a DEF-004 product-hard Constr-row recursive bulk residual. The
+    emitted UPLC contains real row builtins ([mkNilData]/[iData]/[mkCons]/
+    [constrData] build; [nullList]/[headList]/[tailList]/[unConstrData]/
+    [sndPair]/[unIData] Z-combinator walk) + a residual [addInteger] fold +
+    [PLte] check. [amounts] may carry N≥9 (no [invalid_arg]). *)
+val compile_constr_row_recursive_sum_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** Compile + BE-009 evaluate the DEF-004 product-hard Constr-row recursive
+    bulk residual (Unit arg; the row list is closed in the program). Accept
+    iff sum(amounts) ≥ threshold. [amounts] may exceed N≤8. *)
+val eval_constr_row_recursive_sum_residual :
+  ?name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
   unit ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
