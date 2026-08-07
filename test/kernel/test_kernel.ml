@@ -1043,6 +1043,52 @@ let test_sc_fixture_lovelace_in_txinfo_fee _ctxt =
   assert_equal ~printer:string_of_int 3
     (fee_of (Kernel.Sc_fixture.to_script_context_data fx_bad))
 
+(** Tier-12 X2: TxInfo.outputs is a DataList of teaching TxOut; lovelace
+    projectable without fee-field alone. Accept vs reject lovelace fixtures
+    differ on outputs list content. *)
+let test_sc_fixture_outputs_list_x2 _ctxt =
+  let open Cabol_uplc.Uplc_ast in
+  let fx_ok = Kernel.Sc_fixture.c01_accept_fixture () in
+  let fx_bad = Kernel.Sc_fixture.c01_reject_lovelace_fixture () in
+  let d_ok = Kernel.Sc_fixture.to_script_context_data fx_ok in
+  let d_bad = Kernel.Sc_fixture.to_script_context_data fx_bad in
+  (match Kernel.Sc_fixture.project_output_lovelaces_from_ctx d_ok with
+  | Error e -> assert_failure ("project ok: " ^ e)
+  | Ok [ 10 ] -> ()
+  | Ok xs ->
+      assert_failure
+        (Printf.sprintf "expected [10], got [%s]"
+           (String.concat ";" (List.map string_of_int xs))));
+  (match Kernel.Sc_fixture.project_output_lovelaces_from_ctx d_bad with
+  | Error e -> assert_failure ("project bad: " ^ e)
+  | Ok [ 3 ] -> ()
+  | Ok xs ->
+      assert_failure
+        (Printf.sprintf "expected [3], got [%s]"
+           (String.concat ";" (List.map string_of_int xs))));
+  (* Structural: outputs field is DataList of Constr TxOut *)
+  (match d_ok with
+  | Constr (_, Constr (_, tx_fields) :: _) -> (
+      match List.nth_opt tx_fields 2 with
+      | Some (DataList (_ :: _)) -> ()
+      | _ -> assert_failure "outputs field must be non-empty DataList")
+  | _ -> assert_failure "SC shape");
+  (* Multi-asset teaching Value: Constr 0 [I lovelace; I token] *)
+  (match
+     Kernel.Sc_fixture.data_teaching_txout ~address:"a" ~lovelace:7
+       ~token_amount:(Some 42) ()
+   with
+  | Constr (_, [ _; Constr (_, [ I z_lov; I z_tok ]); _; _ ]) ->
+      assert_equal ~printer:Z.to_string (Z.of_int 7) z_lov;
+      assert_equal ~printer:Z.to_string (Z.of_int 42) z_tok
+  | _ -> assert_failure "teaching multi-asset TxOut shape");
+  (* Round-trip recovers lovelace_have from outputs *)
+  match Kernel.Sc_fixture.of_script_context_data d_ok with
+  | Error e -> assert_failure ("roundtrip: " ^ e)
+  | Ok (Kernel.Sc_fixture.Spending s) ->
+      assert_equal ~printer:string_of_int 10 s.lovelace_have
+  | Ok _ -> assert_failure "expected Spending"
+
 (** S2: Data_project extracts VestingDatum fields without TSelect. *)
 let test_data_project_vesting_fields _ctxt =
   let d =
@@ -1256,6 +1302,8 @@ let suite =
          >:: test_sc_fixture_shared_data_blob;
          "S1: sc_fixture lovelace_have in TxInfo fee (teaching)"
          >:: test_sc_fixture_lovelace_in_txinfo_fee;
+         "T12-X2: sc_fixture outputs list + project lovelaces"
+         >:: test_sc_fixture_outputs_list_x2;
          "S2: Data_project vesting Constr fields"
          >:: test_data_project_vesting_fields;
          "KERN-010 suite skeleton fixture table"

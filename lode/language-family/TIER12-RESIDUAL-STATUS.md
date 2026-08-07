@@ -1,6 +1,6 @@
 # Tier-1 + Tier-2 residual status (living)
 
-**Updated:** 2026-08-07 (goal opened)  
+**Updated:** 2026-08-07 (X2 landed; X1 next)  
 **Goal:** [`GOAL-TIER12-RESIDUAL-COMPLETE.md`](./GOAL-TIER12-RESIDUAL-COMPLETE.md)  
 **Baseline:** residual-bar §3 close in [`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md)
 
@@ -14,9 +14,9 @@ Legend: `open` | `partial` | `done` | `blocked`
 | ID | Status | Evidence | Blocker |
 |----|--------|----------|---------|
 | X1 CABOL residual SC C01 | **open** | Product CABOL still host-IF parallel path | Substrate family residual SC |
-| X2 SC list + multi-asset Value | **open** | Teaching fee=lovelace still primary | Kernel/fixture materialization |
-| A1 AdaBasic real Tx.Outputs residual | **open** | TX_OUTPUTS host stand-in only | X2 |
-| L2 CardaLog SC residual relations | **open** | Host-heavy SC | X2 |
+| X2 SC list + multi-asset Value | **done** | `test_sc_fixture_outputs_list_x2`; outputs=TxInfo field 2 teaching TxOut list; fee field 3 legacy; multi-asset teaching Constr 0 [I lov; I tok] | — |
+| A1 AdaBasic real Tx.Outputs residual | **open** | TX_OUTPUTS host stand-in only | was X2 — unlocked |
+| L2 CardaLog SC residual relations | **open** | Host-heavy SC | was X2 — unlocked |
 | K3 Karda surface language | **open** | API + pretty only | — |
 | K4 Karda product CLI | **open** | No peer CLI | — |
 | A5 AdaBasic blueprint | **open** | No CIP-57 path | — |
@@ -42,3 +42,4 @@ Legend: `open` | `partial` | `done` | `blocked`
 ## Session log
 
 - 2026-08-07: Status initialized from Tier-1/2 backlog snapshot (post residual-bar W16).
+- 2026-08-07: **X2 done** — `Sc_fixture` encodes teaching TxOut list at TxInfo outputs (field 2); fee still field 3; `project_output_lovelaces(_from_ctx)`; `test_sc_fixture_outputs_list_x2` green (`make test-kernel` 55 OK).

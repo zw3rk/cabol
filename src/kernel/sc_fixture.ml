@@ -73,26 +73,70 @@ let data_script_info_spending ~(tx_id : string) ~(index : int)
 let data_script_info_minting ~(currency_symbol : string) : U.data =
   constr P.ScriptInfo.minting_tag [ b currency_symbol ]
 
-(** Minimal TxInfo stub: 16 fields, mostly empty; signatories empty.
+(** Teaching Value stand-in for residual CEK (Tier-12 X2).
 
-    Teaching residual path (NR-SC-DATA-CEK): the [fee] field carries
-    [lovelace_have] as [I n] so CEK residuals can project a lovelace axis
-    without a full multi-asset Value map decode. Real chain fees are not
-    this encoding — document as fixture teaching convention only. *)
-let data_txinfo_stub ~(lovelace_have : int) : U.data =
+    Real Plutus Value is [Map CurrencySymbol (Map TokenName Integer)]. Residual
+    CEK may lack full [UnMapData] walks; fixtures encode:
+
+    - primary: [Constr 0 [ I lovelace ]] — residual: UnConstr → Snd → Head → UnI
+    - optional multi-asset teaching: [Constr 0 [ I lovelace; I token_amount ]]
+
+    Not a claim about on-chain Value layout. *)
+let data_teaching_value ~(lovelace : int) ?(token_amount : int option = None) ()
+    : U.data =
+  match token_amount with
+  | None -> constr 0 [ i lovelace ]
+  | Some tok -> constr 0 [ i lovelace; i tok ]
+
+(** Teaching TxOut: [Constr 0 [ B address; Value; Nothing; Nothing ]].
+
+    Aligns with Plutus_v3 TxOut field count (address, value, datum, refScript)
+    using Nothing for optional tails. Residual path to lovelace:
+
+    outputs list → HeadList → UnConstr → SndPair → TailList (skip addr) →
+    HeadList (value) → UnConstr → Snd → Head → UnIData. *)
+let data_teaching_txout ~(address : string) ~(lovelace : int)
+    ?(token_amount : int option = None) () : U.data =
+  constr P.TxOut.constr_tag
+    [
+      b address;
+      data_teaching_value ~lovelace ~token_amount ();
+      _nothing;
+      _nothing;
+    ]
+
+(** Minimal TxInfo stub: 16 fields.
+
+    - [outputs] (index 2): [DataList] of teaching TxOut carrying lovelace_have
+      (Tier-12 X2 — real list materialization for residual FOR EACH / folds).
+    - [fee] (index 3): still [I lovelace_have] for backward-compatible residual
+      walks that project the fee teaching axis (W9–W11 PasCard/AdaBasic).
+
+    Documented residual indices for FE walkers (Spending/Minting TxInfo):
+    - outputs = field 2 of TxInfo fields list (after UnConstr+Snd)
+    - fee = field 3 (legacy lovelace_have) *)
+let data_txinfo_stub ~(lovelace_have : int) ?(token_amount : int option = None)
+    () : U.data =
   let empty_list = list [] in
+  let outputs =
+    list
+      [
+        data_teaching_txout ~address:"out_addr0" ~lovelace:lovelace_have
+          ~token_amount ();
+      ]
+  in
   constr P.TxInfo.constr_tag
     [
       empty_list;
-      (* inputs *)
+      (* 0 inputs *)
       empty_list;
-      (* ref inputs *)
-      empty_list;
-      (* outputs *)
+      (* 1 ref inputs *)
+      outputs;
+      (* 2 outputs — X2 list materialization *)
       i lovelace_have;
-      (* fee — teaching stand-in for lovelace_have (see above) *)
+      (* 3 fee — legacy lovelace_have stand-in *)
       empty_list;
-      (* mint map stand-in *)
+      (* 4 mint *)
       empty_list;
       empty_list;
       empty_list;
@@ -109,13 +153,50 @@ let data_txinfo_stub ~(lovelace_have : int) : U.data =
       empty_list;
     ]
 
+(** Project lovelace amounts from TxInfo [outputs] teaching TxOut list.
+
+    Returns [Error] if shape is not the teaching encoding above. Used by tests
+    and FE host inject helpers without TSelect. *)
+let project_output_lovelaces (txinfo : U.data) : (int list, string) result =
+  match txinfo with
+  | U.Constr (_, fields) -> (
+      match List.nth_opt fields 2 with
+      | Some (U.DataList outs) ->
+          let one = function
+            | U.Constr (_, [ _addr; U.Constr (_, U.I z :: _); _; _ ]) ->
+                Ok (Z.to_int z)
+            | U.Constr (_, [ _addr; U.Constr (_, U.I z :: _); _ ]) ->
+                Ok (Z.to_int z)
+            | U.Constr (_, [ _addr; U.Constr (_, [ U.I z ]) ]) ->
+                Ok (Z.to_int z)
+            | _ -> Error "TxOut: expected teaching Constr [addr; Value; …]"
+          in
+          let rec go acc = function
+            | [] -> Ok (List.rev acc)
+            | o :: rest -> (
+                match one o with
+                | Error e -> Error e
+                | Ok n -> go (n :: acc) rest)
+          in
+          go [] outs
+      | Some _ -> Error "TxInfo.outputs: expected DataList"
+      | None -> Error "TxInfo: missing outputs field (index 2)")
+  | _ -> Error "TxInfo: expected Constr"
+
+(** Project output lovelaces from a full ScriptContext Data blob. *)
+let project_output_lovelaces_from_ctx (ctx : U.data) : (int list, string) result
+    =
+  match ctx with
+  | U.Constr (_, txinfo :: _) -> project_output_lovelaces txinfo
+  | _ -> Error "ScriptContext: expected Constr [TxInfo; …]"
+
 (** ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo] *)
 let to_script_context_data (fx : t) : U.data =
   match fx with
   | Spending s ->
       constr P.ScriptContext.constr_tag
         [
-          data_txinfo_stub ~lovelace_have:s.lovelace_have;
+          data_txinfo_stub ~lovelace_have:s.lovelace_have ();
           i s.redeemer_int;
           data_script_info_spending ~tx_id:s.tx_id ~index:s.out_index
             ~beneficiary:s.datum_beneficiary ~deadline_ms:s.deadline_posix_ms;
@@ -123,7 +204,7 @@ let to_script_context_data (fx : t) : U.data =
   | Minting m ->
       constr P.ScriptContext.constr_tag
         [
-          data_txinfo_stub ~lovelace_have:m.lovelace_have;
+          data_txinfo_stub ~lovelace_have:m.lovelace_have ();
           i m.redeemer_int;
           data_script_info_minting ~currency_symbol:m.currency_symbol;
         ]
@@ -170,8 +251,9 @@ let decode_spending_datum (d : U.data) : (string * int, string) result =
 
 let of_script_context_data (d : U.data) : (t, string) result =
   match d with
-  | U.Constr (tag, [ _txinfo; redeemer; script_info ])
+  | U.Constr (tag, [ txinfo; redeemer; script_info ])
     when Z.to_int tag = P.ScriptContext.constr_tag -> (
+      let _txinfo = txinfo in
       match decode_purpose script_info with
       | Error e -> Error e
       | Ok Script_context.Spending -> (
@@ -186,6 +268,17 @@ let of_script_context_data (d : U.data) : (t, string) result =
                 | Ok pair -> pair
                 | Error _ -> ("", 0)
               in
+              let lovelace_have =
+                match project_output_lovelaces_from_ctx d with
+                | Ok (n :: _) -> n
+                | Ok [] | Error _ -> (
+                    match _txinfo with
+                    | U.Constr (_, fields) -> (
+                        match List.nth_opt fields 3 with
+                        | Some (U.I z) -> Z.to_int z
+                        | _ -> 0)
+                    | _ -> 0)
+              in
               Ok
                 (Spending
                    {
@@ -193,7 +286,7 @@ let of_script_context_data (d : U.data) : (t, string) result =
                      out_index;
                      redeemer_int;
                      deadline_posix_ms;
-                     lovelace_have = 0;
+                     lovelace_have;
                      lovelace_need = 0;
                      datum_beneficiary;
                    }))
@@ -204,12 +297,23 @@ let of_script_context_data (d : U.data) : (t, string) result =
               let redeemer_int =
                 match redeemer with U.I z -> Z.to_int z | _ -> 0
               in
+              let lovelace_have =
+                match project_output_lovelaces_from_ctx d with
+                | Ok (n :: _) -> n
+                | Ok [] | Error _ -> (
+                    match _txinfo with
+                    | U.Constr (_, fields) -> (
+                        match List.nth_opt fields 3 with
+                        | Some (U.I z) -> Z.to_int z
+                        | _ -> 0)
+                    | _ -> 0)
+              in
               Ok
                 (Minting
                    {
                      currency_symbol = Bytes.to_string cs;
                      redeemer_int;
-                     lovelace_have = 0;
+                     lovelace_have;
                      lovelace_need = 0;
                    })
           | _ -> Error "Minting ScriptInfo shape")

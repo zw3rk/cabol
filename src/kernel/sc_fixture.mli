@@ -24,11 +24,28 @@ type t =
 
 (** Encode fixture to ScriptContext Data.
 
-    Teaching convention: TxInfo [fee] field is [I lovelace_have] so residual
-    CEK paths can project a lovelace axis without full multi-asset Value
-    decode (NR-SC-DATA-CEK rung). Not a claim about real chain fee layout. *)
+    - TxInfo [outputs] (field 2): DataList of teaching TxOut with Value
+      [Constr 0 [I lovelace]] (Tier-12 X2 list materialization).
+    - TxInfo [fee] (field 3): still [I lovelace_have] for legacy residual walks.
+    Not full multi-asset Map Value layout. *)
 val to_script_context_data : t -> Cabol_uplc.Uplc_ast.data
 val of_script_context_data : Cabol_uplc.Uplc_ast.data -> (t, string) result
+
+(** Project lovelace amounts from TxInfo outputs teaching list. *)
+val project_output_lovelaces :
+  Cabol_uplc.Uplc_ast.data -> (int list, string) result
+
+(** Project output lovelaces from full ScriptContext Data. *)
+val project_output_lovelaces_from_ctx :
+  Cabol_uplc.Uplc_ast.data -> (int list, string) result
+
+(** Teaching TxOut Constr for residual walkers / tests. *)
+val data_teaching_txout :
+  address:string ->
+  lovelace:int ->
+  ?token_amount:int option ->
+  unit ->
+  Cabol_uplc.Uplc_ast.data
 
 (** VestingDatum product [Constr 0 [B ben; I deadline]] (Host_codec-aligned). *)
 val data_vesting_datum :
