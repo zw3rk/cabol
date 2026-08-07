@@ -69,3 +69,42 @@ val compile_list_walk_sum :
   threshold:int ->
   t ->
   Cabol_backend.Compile.compile_outcome
+
+(** Tier-12 X6 / P1: recursive Z-combinator list-sum residual (NOT N≤8 unroll).
+
+    Unlike {!to_sum_threshold_program} / {!to_list_walk_sum_cps} (fixed-N
+    unrolls bounded by [max_sum_residual_n]), this residual walks the list with
+    a {e recursive} Z-combinator loop: [VBuiltin "fix"] wraps a lambda whose
+    body checks [PNullList]; on empty it compares the accumulator against
+    [threshold] via [PLte], on cons it recurses with [PTailList] and adds
+    [PUnIData (PHeadList …)]. The compiled UPLC is O(1) in list length — only
+    the CEK step count scales O(N) — because the loop body is a fixed block
+    and the list is closed into the program as a constant constructor chain.
+
+    This is the pascard-stamped adaptation of the substrate X6 residual
+    ([Cabol_backend.Residual_list_rec]): same recursive shape, but
+    [language_id = "pascard"]. No [max_sum_residual_n] guard — the fold is
+    recursive, so list length is bounded only by the BE-009 CEK step budget,
+    not by a compile-time unroll.
+
+    {b Residual, not full surface.} The FE does not lower surface
+    [PERFORM VARYING] to this residual yet (see
+    {!bounded_collections_full_bar_note}); this is the recursive-fold cap for
+    the dossier's bounded-collection rung. Accepts iff
+    [threshold ≤ sum items]. *)
+val to_recursive_sum_cps :
+  ?name:string ->
+  ?reject_message:string ->
+  threshold:int ->
+  t ->
+  Cabol_cps.Cps_ast.program
+
+(** Compile {!to_recursive_sum_cps} stamped [language_id = "pascard"] (Tier-12
+    X6 / P1 recursive Z-combinator list sum; no N≤8 guard). *)
+val compile_recursive_sum :
+  ?config:Cabol_backend.Backend_config.t ->
+  ?name:string ->
+  ?reject_message:string ->
+  threshold:int ->
+  t ->
+  Cabol_backend.Compile.compile_outcome

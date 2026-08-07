@@ -333,3 +333,158 @@ let compile_list_walk_sum ?config ?(name = "PasCard-list-walk-sum")
     }
   in
   Cabol_backend.Compile.compile_from_cps config input
+
+(** PASC-4 recursive rung — Tier-12 X6 / P1: Z-combinator list fold (NOT N≤8).
+
+    Unlike [to_list_walk_sum_cps] / [to_sum_threshold_program], this residual
+    does {e not} unroll the fold to a fixed N: the walk is a recursive
+    Z-combinator loop ([VBuiltin "fix"] + [PNullList]/[PHeadList]/[PTailList]/
+    [PUnIData]/[PAdd]) that runs until the list is empty. The compiled UPLC is
+    therefore O(1) in list length (the loop body is a fixed block); only the
+    CEK step count scales O(N). This is the residual shape substrate X6 ships
+    ([Cabol_backend.Residual_list_rec]), here adapted into PasCard so the
+    compiled residual is stamped [language_id = "pascard"].
+
+    The list is still built as a fixed constructor chain (O(N) compile size for
+    the {e constant} argument list — it is closed into the program); the {e fold}
+    is the unbounded recursive walk. Accepts iff [threshold ≤ sum items]. No
+    [max_sum_residual_n] guard: that bound is for the unrolled rungs only.
+
+    This is the residual path; the FE still does not lower surface [PERFORM
+    VARYING] to it (see {!bounded_collections_full_bar_note}). It is the
+    recursive fold residual for X6 — a documented cap, not full surface
+    recursion. *)
+let to_recursive_sum_cps ?(name = "PasCard-recursive-sum")
+    ?(reject_message = "recursive-sum: below threshold") ~(threshold : int)
+    (c : t) : Cabol_cps.Cps_ast.program =
+  let open Cabol_backend in
+  let open Cabol_cps in
+  let sp = Cps_builder.synthetic_span ~filename:name () in
+  let items = c.items in
+  (* Build the constant list argument as a fixed constructor chain
+     ([PMkNilData]/[PIData]/[PMkCons]). O(N) compile size for the list
+     constant; the fold below is O(1) UPLC. *)
+  let rec build_list (k : string) (i : int) (xs : int list) : Cps_ast.term =
+    match xs with
+    | [] ->
+        Cps_builder.prim sp Cps_ast.PMkNilData [ Cps_builder.unit sp ] k
+    | n :: rest ->
+        let k_tail = Printf.sprintf "k_tl_%d" i in
+        let k_idata = Printf.sprintf "k_hd_%d" i in
+        let k_cons = Printf.sprintf "k_cs_%d" i in
+        Cps_builder.letcont sp k_tail [ "tail" ]
+          (Cps_builder.letcont sp k_idata [ "hd_data" ]
+             (Cps_builder.letcont sp k_cons [ "cell" ]
+                (Cps_builder.cont_app sp k [ Cps_builder.var sp "cell" ])
+                (Cps_builder.prim sp Cps_ast.PMkCons
+                   [ Cps_builder.var sp "hd_data"; Cps_builder.var sp "tail" ]
+                   k_cons))
+             (Cps_builder.prim sp Cps_ast.PIData
+                [ Cps_builder.int sp n ] k_idata))
+          (build_list k_tail (i + 1) rest)
+  in
+  (* Recursive walk body: (self, xs, acc) →
+     if nullList xs then (threshold ≤ acc ? halt unit : error)
+     else self (tail xs) (acc + unIData (head xs)).
+     The self-application is the recursive Z-combinator step. *)
+  let walk_body : Cps_ast.term =
+    Cps_builder.letcont sp "k_null" [ "is_nil" ]
+      (Cps_builder.if_ sp (Cps_builder.var sp "is_nil")
+         (* nil: accept iff threshold ≤ acc *)
+         (Cps_builder.letcont sp "k_ge" [ "ok" ]
+            (Cps_builder.if_ sp (Cps_builder.var sp "ok")
+               (Cps_builder.halt sp (Cps_builder.unit sp))
+               (Cps_builder.error sp reject_message))
+            (Cps_builder.prim sp Cps_ast.PLte
+               [ Cps_builder.int sp threshold; Cps_builder.var sp "acc" ]
+               "k_ge"))
+         (* cons: acc' = acc + unIData (head xs); self tail acc' *)
+         (Cps_builder.letcont sp "k_hd" [ "hd" ]
+            (Cps_builder.letcont sp "k_uni" [ "n" ]
+               (Cps_builder.letcont sp "k_tl" [ "tl" ]
+                  (Cps_builder.letcont sp "k_add" [ "acc2" ]
+                     (Cps_ast.TApp
+                        ( Cps_ast.TVar "self",
+                          [
+                            Cps_builder.var sp "tl";
+                            Cps_builder.var sp "acc2";
+                          ] ))
+                     (Cps_builder.prim sp Cps_ast.PAdd
+                        [
+                          Cps_builder.var sp "acc";
+                          Cps_builder.var sp "n";
+                        ]
+                        "k_add"))
+                  (Cps_builder.prim sp Cps_ast.PTailList
+                     [ Cps_builder.var sp "xs" ] "k_tl"))
+               (Cps_builder.prim sp Cps_ast.PUnIData
+                  [ Cps_builder.var sp "hd" ] "k_uni"))
+            (Cps_builder.prim sp Cps_ast.PHeadList
+               [ Cps_builder.var sp "xs" ] "k_hd")))
+      (Cps_builder.prim sp Cps_ast.PNullList
+         [ Cps_builder.var sp "xs" ] "k_null")
+  in
+  (* fix (λself. λxs. λacc. walk_body) lst 0 *)
+  let fix_term : Cps_ast.term =
+    Cps_ast.TApp
+      ( Cps_ast.TValue (Cps_ast.VBuiltin "fix"),
+        [
+          Cps_ast.TApp
+            ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
+              [
+                Cps_ast.TVar "self";
+                Cps_ast.TApp
+                  ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
+                    [
+                      Cps_ast.TVar "xs";
+                      Cps_ast.TApp
+                        ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
+                          [ Cps_ast.TVar "acc"; walk_body ] );
+                    ] );
+              ] );
+        ] )
+  in
+  let body =
+    Cps_builder.letcont sp "k_list" [ "lst" ]
+      (Cps_ast.TLet
+         ( "loop",
+           fix_term,
+           Cps_ast.TApp
+             ( Cps_ast.TVar "loop",
+               [ Cps_builder.var sp "lst"; Cps_builder.int sp 0 ] ) ))
+      (build_list "k_list" 0 items)
+  in
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+
+(** Compile the recursive Z-combinator sum residual ([to_recursive_sum_cps]),
+    stamped [language_id = "pascard"]. No N≤8 guard — the fold is recursive,
+    not unrolled (Tier-12 X6 / P1). *)
+let compile_recursive_sum ?config ?(name = "PasCard-recursive-sum")
+    ?reject_message ~threshold (c : t) : Cabol_backend.Compile.compile_outcome
+    =
+  let config =
+    Option.value config
+      ~default:
+        (let c = Cabol_backend.Backend_config.default () in
+         {
+           c with
+           language_id = "pascard";
+           language_version = "0.1.0-rc1";
+           emit_source_map = true;
+         })
+  in
+  let program =
+    to_recursive_sum_cps ~name ?reject_message ~threshold c
+  in
+  let input : Cabol_backend.Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = Cabol_backend.Backend_input.No_fields;
+      language_id = "pascard";
+      language_version = "0.1.0-rc1";
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = None;
+    }
+  in
+  Cabol_backend.Compile.compile_from_cps config input
