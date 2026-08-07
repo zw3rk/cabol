@@ -220,6 +220,17 @@ type stmt =
       reject_message : string option;
       cont : stmt;
     }
+  (** Tier-12 A1: residual FOR EACH over [real] SC Data TxInfo.outputs list.
+
+      Walks every teaching TxOut in the ScriptContext outputs field at UPLC
+      runtime (Z-combinator recursive sum of lovelace), not the host
+      [TX_OUTPUTS] stand-in and not head-only. Accept iff summed lovelace ≥
+      [threshold]. Observed via [evaluate_validator_with_data]. *)
+  | Residual_sc_outputs_foreach of {
+      threshold : int;
+      reject_message : string option;
+      cont : stmt;
+    }
 
 type program = {
   name : string;
@@ -632,6 +643,10 @@ let rec fold_stmt (functions : func_def list) (tt : Basic_types.type_table)
                   " (outputs sum %d < threshold %d)" sum threshold
             in
             Ok (Fold_reject msg))
+  | Residual_sc_outputs_foreach { threshold = _; reject_message = _; cont } ->
+      (* Host fold cannot decode SC Data — treat as residual-only: continue
+         to cont for explain (observational CEK is the product path). *)
+      fold_stmt functions tt maps tx_outputs env cont
 
 
 (** Explain-shaped host lines for a program (A3 / ABAS-1 teaching path).
@@ -927,6 +942,15 @@ let explain (p : program) : (string list, string) result =
           !lines
           @ [ Printf.sprintf "DIM %s AS TX_OUTPUTS [%s]" name amounts_s ];
         walk maps (decl :: tx_outputs) tt env body
+    | Residual_sc_outputs_foreach { threshold; reject_message = _; cont } ->
+        lines :=
+          !lines
+          @ [
+              Printf.sprintf
+                "RESIDUAL SC_OUTPUTS_SUM FOR EACH (threshold %d) → CEK path"
+                threshold;
+            ];
+        walk maps tx_outputs tt env cont
     | Residual_tx_outputs { txo_name; threshold; reject_message = _; cont } -> (
         (* Explain the residual outputs walk: list the amounts, the
            host-computed sum, the threshold, and the outcome. This is the
@@ -1108,6 +1132,20 @@ let compile_program ?config (p : program) : Compile.compile_outcome =
                     }
               | Ok c ->
                   Some (Residual.compile_outcome ?reject_message ~threshold c)))
+    | Residual_sc_outputs_foreach { threshold; reject_message; cont = _ } ->
+        (* A1: real SC Data FOR EACH over TxInfo.outputs (not host stand-in). *)
+        let purpose =
+          Option.value p.purpose
+            ~default:Cabol_kernel.Script_context.Spending
+        in
+        Some
+          (match reject_message with
+          | None ->
+              Residual.compile_tx_outputs_foreach_outcome ~need:threshold
+                ~purpose ()
+          | Some msg ->
+              Residual.compile_tx_outputs_foreach_outcome ~reject_message:msg
+                ~need:threshold ~purpose ())
     | Residual_tx_outputs { txo_name; threshold; reject_message; cont = _ } ->
         (* Residual Tx.Outputs route: the declared stand-in's output lovelace
            amount list becomes the residual list, walked at UPLC runtime by the

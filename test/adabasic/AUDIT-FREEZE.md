@@ -334,8 +334,33 @@ Named tests (6 OUnit cases; suite 138 → 144):
   unListData evidence.
 
 Depends on substrate: X2 outputs list materialization + BE-009 UnListData
-reducer. Multi-output sum / FOR EACH over the full list remains open (head
-only).
+reducer. **A1 full FOR EACH** over multi-output list is shipped (see next
+section); head residual remains the simpler teaching axis.
+
+---
+
+## A1 — real SC Tx.Outputs FOR EACH (multi-output sum fold)
+
+**Closed** for the Tier-12 product-hard bar: residual FOR EACH walks **every**
+teaching TxOut in TxInfo.outputs (not head-only, not host `DIM TX_OUTPUTS`
+alone).
+
+| API / surface | Role |
+|---------------|------|
+| `Residual.eval_tx_outputs_foreach_sum` | CEK on raw SC Data blob |
+| `Residual.eval_tx_outputs_foreach_sum_fx` | fixture + `~output_lovelaces` |
+| `Residual_sc_outputs_foreach` IR | compile path from surface |
+| `REQUIRE SC_OUTPUTS_SUM >= N` | surface/IR FOR EACH entry |
+
+Substrate multi-output fixtures: `Sc_fixture.a1_multi_output_{accept,reject}_ctx`
+(`[6;4]` sum 10 / `[2;1]` sum 3).
+
+Named tests:
+
+- `test_a1_sc_outputs_foreach_accept` / `_reject`
+- `test_a1_sc_outputs_foreach_blob_differs`
+- `test_a1_surface_sc_outputs_sum_parse`
+- `test_a1_surface_sc_outputs_sum_eval` — same residual UPLC, multi-output Data → opposite CEK
 
 ---
 
@@ -356,13 +381,12 @@ only).
 
 This is **not** goal completion. Honest open items carried forward:
 
-1. **Tx.Outputs multi-output FOR EACH / sum fold** — **A1 head residual is
-   shipped** (`eval_tx_outputs_residual`: SC Data → UnListData → head TxOut
-   Value). Remaining: residual sum/FOR EACH over **multiple** teaching TxOut
-   rows (bounded walk), multi-asset Map Value decode, and surface `FOR EACH`
-   over decoded outputs (not only the API residual). W15 host `TX_OUTPUTS`
-   stand-in remains useful for surface syntax demos but is **not** sole A1
-   evidence.
+1. **Tx.Outputs multi-output FOR EACH / sum fold** — **A1 closed** for
+   residual FOR EACH sum over SC Data outputs list + surface
+   `REQUIRE SC_OUTPUTS_SUM >= N` (see A1 section above). Still open
+   (non-blocking / Tier-3 polish): multi-asset Map Value decode per TxOut,
+   surface keyword `FOR EACH o IN SC.OUTPUTS` sugar (alias of SC_OUTPUTS_SUM),
+   W15 host `TX_OUTPUTS` stand-in remains for teaching demos only.
 
 2. **Full BASIC** — the AdaBasic surface is a teaching dialect (host-folded
    `REQUIRE`/`IF`/`EVALUATE`/`FOR`, residual `REQUIRE SUM` / `FOR RESIDUAL` /

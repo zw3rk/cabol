@@ -310,6 +310,45 @@ val eval_tx_outputs_residual :
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
 (* ========================================================================== *)
+(* T12 A1 — FOR EACH residual: sum all Tx.Outputs lovelace from SC Data       *)
+(* ========================================================================== *)
+
+(** Default reject for multi-output FOR EACH sum residual. *)
+val default_tx_outputs_foreach_reject_message : string
+
+(** Recursive FOR EACH over TxInfo.outputs: sum teaching lovelace; accept iff
+    sum ≥ [need]. Not head-only — walks every TxOut via Z combinator. *)
+val compile_tx_outputs_foreach_cps :
+  ?name:string ->
+  ?reject_message:string ->
+  need:int ->
+  unit ->
+  Cabol_cps.Cps_ast.program
+
+val compile_tx_outputs_foreach_outcome :
+  ?reject_message:string ->
+  need:int ->
+  purpose:Cabol_kernel.Script_context.purpose ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** Evaluate FOR EACH sum residual against raw ScriptContext [Data]
+    ([evaluate_validator_with_data]). Multi-output accept/reject fixtures. *)
+val eval_tx_outputs_foreach_sum :
+  ?reject_message:string ->
+  need:int ->
+  Cabol_uplc.Uplc_ast.data ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
+(** Fixture + optional multi-output lovelace list → FOR EACH sum residual. *)
+val eval_tx_outputs_foreach_sum_fx :
+  ?reject_message:string ->
+  need:int ->
+  ?output_lovelaces:int list ->
+  Cabol_kernel.Sc_fixture.t ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
+(* ========================================================================== *)
 (* W11 (optional) — pluc ledger-cost measurement on residual UPLC             *)
 (* ========================================================================== *)
 

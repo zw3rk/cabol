@@ -1017,6 +1017,32 @@ let is_residual_tx_output_sum_require (line : string) : bool =
   let ul = String.uppercase_ascii line in
   String.starts_with ~prefix:"REQUIRE TX_OUTPUT_SUM " ul
 
+(** Is [line] a residual real-SC outputs FOR EACH
+    ([REQUIRE SC_OUTPUTS_SUM >= N])?
+
+    Distinct from host stand-in [REQUIRE TX_OUTPUT_SUM outs >= N]: this form
+    has no container name and routes to [Residual_sc_outputs_foreach] which
+    walks TxInfo.outputs on the ScriptContext Data blob at UPLC runtime. *)
+let is_residual_sc_outputs_sum_require (line : string) : bool =
+  let ul = String.uppercase_ascii (String.trim line) in
+  String.starts_with ~prefix:"REQUIRE SC_OUTPUTS_SUM " ul
+
+(** Parse [REQUIRE SC_OUTPUTS_SUM >= N] → [Residual_sc_outputs_foreach]. *)
+let parse_residual_sc_outputs_sum line : ((stmt -> stmt), string) result =
+  match tokens line with
+  | "REQUIRE" :: "SC_OUTPUTS_SUM" :: ">=" :: thr :: [] -> (
+      match parse_int thr with
+      | Error _ ->
+          Error
+            (Printf.sprintf
+               "REQUIRE SC_OUTPUTS_SUM >= N: threshold %S is not an int" thr)
+      | Ok threshold ->
+          Ok
+            (fun cont ->
+              Residual_sc_outputs_foreach
+                { threshold; reject_message = None; cont }))
+  | _ -> Error "expected: REQUIRE SC_OUTPUTS_SUM >= N"
+
 (** Parse [REQUIRE TX_OUTPUT_SUM outs >= N] into a [Residual_tx_outputs]
     body-wrapping builder.
 
@@ -1358,6 +1384,14 @@ let parse_program (src : string) : (program, parse_error) result =
                     match build ~tt ~functions ~consts ~maps ~tx_outputs ~purpose ~final xs with
                     | Error e -> Error e
                     | Ok p -> Ok { p with body = wrap p.body }))
+              else if is_residual_sc_outputs_sum_require line then (
+                (* A1: REQUIRE SC_OUTPUTS_SUM >= N → real SC Data FOR EACH. *)
+                match parse_residual_sc_outputs_sum line with
+                | Error m -> err line_no m
+                | Ok wrap -> (
+                    match build ~tt ~functions ~consts ~maps ~tx_outputs ~purpose ~final xs with
+                    | Error e -> Error e
+                    | Ok p -> Ok { p with body = wrap p.body }))
               else if is_residual_tx_output_sum_require line then (
                 (* REQUIRE TX_OUTPUT_SUM outs >= N → residual outputs walk.
                    Must precede the generic REQUIRE / REQUIRE SUM / REQUIRE
@@ -1664,6 +1698,8 @@ let rec pp_stmt = function
          unless the cont is something else (teaching programs use ACCEPT). *)
       Printf.sprintf "REQUIRE TX_OUTPUT_SUM %s >= %d\n%s" txo_name threshold
         (pp_stmt cont)
+  | Residual_sc_outputs_foreach { threshold; reject_message = _; cont } ->
+      Printf.sprintf "REQUIRE SC_OUTPUTS_SUM >= %d\n%s" threshold (pp_stmt cont)
 
 (** Render declared enums as [TYPE … IS ENUM …] lines (one per enum).
 

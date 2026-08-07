@@ -4218,6 +4218,99 @@ let test_a5_cli_compile_blueprint _ =
   assert_bool "A5 cli blueprint: adabasicStub"
     (contains ~affix:"\"adabasicStub\"" s)
 
+
+(** A1: multi-output FOR EACH sum residual — accept [6;4] sum=10 ≥ need 9. *)
+let test_a1_sc_outputs_foreach_accept _ =
+  let ctx = Cabol_kernel.Sc_fixture.a1_multi_output_accept_ctx () in
+  let out, ev = Residual.eval_tx_outputs_foreach_sum ~need:9 ctx in
+  (match out.artifacts with
+   | None -> assert_failure "A1 foreach compile failed"
+   | Some arts ->
+       assert_bool "A1 UPLC has nullList"
+         (contains ~affix:"nullList" arts.uplc_text);
+       assert_bool "A1 UPLC has unListData"
+         (contains ~affix:"unListData" arts.uplc_text));
+  assert_bool
+    (Printf.sprintf "A1 foreach accept unit; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_unit_success ev)
+
+(** A1: multi-output FOR EACH sum residual — reject [2;1] sum=3 < need 9. *)
+let test_a1_sc_outputs_foreach_reject _ =
+  let ctx = Cabol_kernel.Sc_fixture.a1_multi_output_reject_ctx () in
+  let _, ev = Residual.eval_tx_outputs_foreach_sum ~need:9 ctx in
+  assert_bool
+    (Printf.sprintf "A1 foreach reject Failure; got %s"
+       (Eval_reference.string_of_outcome ev))
+    (Eval_reference.is_failure ev)
+
+(** A1: anti-theater — same residual UPLC, different multi-output Data. *)
+let test_a1_sc_outputs_foreach_blob_differs _ =
+  let d_ok = Cabol_kernel.Sc_fixture.a1_multi_output_accept_ctx () in
+  let d_bad = Cabol_kernel.Sc_fixture.a1_multi_output_reject_ctx () in
+  assert_bool "multi-output Data must differ" (d_ok <> d_bad);
+  match
+    ( Cabol_kernel.Sc_fixture.project_output_lovelaces_from_ctx d_ok,
+      Cabol_kernel.Sc_fixture.project_output_lovelaces_from_ctx d_bad )
+  with
+  | Ok [ 6; 4 ], Ok [ 2; 1 ] -> ()
+  | _ -> assert_failure "expected multi-output lovelace lists [6;4] vs [2;1]"
+
+(** A1 surface: REQUIRE SC_OUTPUTS_SUM >= N parses to Residual_sc_outputs_foreach. *)
+let test_a1_surface_sc_outputs_sum_parse _ =
+  let src =
+    "PROGRAM A1ScOut\nREQUIRE SC_OUTPUTS_SUM >= 9\nACCEPT\n"
+  in
+  match Surface.parse_program src with
+  | Error e ->
+      assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
+  | Ok p -> (
+      match p.body with
+      | Residual_sc_outputs_foreach { threshold = 9; cont = Accept; _ } -> ()
+      | other ->
+          assert_failure
+            (Printf.sprintf "expected Residual_sc_outputs_foreach, got %s"
+               (match other with
+                | Accept -> "Accept"
+                | Residual_tx_outputs _ -> "Residual_tx_outputs"
+                | _ -> "other")))
+
+(** A1 surface IR compile + CEK on multi-output accept/reject Data. *)
+let test_a1_surface_sc_outputs_sum_eval _ =
+  let src =
+    "PROGRAM A1ScOutEval\nREQUIRE SC_OUTPUTS_SUM >= 9\nACCEPT\n"
+  in
+  match Surface.parse_program src with
+  | Error e ->
+      assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
+  | Ok p -> (
+      let out = Basic_ir.compile_program p in
+      match out.artifacts with
+      | None ->
+          let diags =
+            String.concat "; "
+              (List.map Diagnostic.to_string out.diagnostics)
+          in
+          assert_failure ("compile SC_OUTPUTS_SUM: " ^ diags)
+      | Some arts ->
+          let d_ok = Cabol_kernel.Sc_fixture.a1_multi_output_accept_ctx () in
+          let d_bad = Cabol_kernel.Sc_fixture.a1_multi_output_reject_ctx () in
+          let ev_ok =
+            Eval_reference.evaluate_validator_with_data arts d_ok
+          in
+          let ev_bad =
+            Eval_reference.evaluate_validator_with_data arts d_bad
+          in
+          assert_bool
+            (Printf.sprintf "surface accept unit; got %s"
+               (Eval_reference.string_of_outcome ev_ok))
+            (Eval_reference.is_unit_success ev_ok);
+          assert_bool
+            (Printf.sprintf "surface reject Failure; got %s"
+               (Eval_reference.string_of_outcome ev_bad))
+            (Eval_reference.is_failure ev_bad))
+
+
 let suite =
   "adabasic"
   >::: [
@@ -4452,6 +4545,16 @@ let suite =
          >:: test_t12_tx_outputs_cps_has_walk;
          "T12: host project_output_lovelaces_from_ctx matches fixture encoding"
          >:: test_t12_tx_outputs_host_projection_matches;
+         "A1: SC outputs FOR EACH multi-output accept"
+         >:: test_a1_sc_outputs_foreach_accept;
+         "A1: SC outputs FOR EACH multi-output reject"
+         >:: test_a1_sc_outputs_foreach_reject;
+         "A1: multi-output Data blob differs by fixture"
+         >:: test_a1_sc_outputs_foreach_blob_differs;
+         "A1: surface REQUIRE SC_OUTPUTS_SUM parse"
+         >:: test_a1_surface_sc_outputs_sum_parse;
+         "A1: surface SC_OUTPUTS_SUM CEK multi-output accept/reject"
+         >:: test_a1_surface_sc_outputs_sum_eval;
          "T12: Tx.Outputs residual custom reject message"
          >:: test_t12_tx_outputs_custom_message;
          (* ABAS-4 (W13): explain + format CLI subcommands *)

@@ -859,6 +859,183 @@ let eval_tx_outputs_residual ?(reject_message = default_tx_outputs_reject_messag
   in
   (out, ev)
 
+
+(* ========================================================================== *)
+(* T12 A1 — FOR EACH residual: sum all Tx.Outputs lovelace from SC Data        *)
+(* ========================================================================== *)
+
+(** Default reject for multi-output FOR EACH sum residual. *)
+let default_tx_outputs_foreach_reject_message =
+  "ABAS-RESIDUAL: SC outputs FOR EACH sum below need"
+
+(** Project teaching TxOut lovelace into continuation [k_have] binding [have]. *)
+let project_txout_lovelace_into (sp : Cps_builder.span) ~(txout_var : string)
+    ~(k_have : string) (have_body : Cps_ast.term) : Cps_ast.term =
+  Cps_builder.letcont sp "k_a1fe_to_uc" [ "to_pair" ]
+    (Cps_builder.letcont sp "k_a1fe_to_snd" [ "to_fields" ]
+       (Cps_builder.letcont sp "k_a1fe_skip_addr" [ "after_addr" ]
+          (Cps_builder.letcont sp "k_a1fe_value" [ "value" ]
+             (Cps_builder.letcont sp "k_a1fe_val_uc" [ "val_pair" ]
+                (Cps_builder.letcont sp "k_a1fe_val_snd" [ "val_fields" ]
+                   (Cps_builder.letcont sp "k_a1fe_lov_data" [ "lov_data" ]
+                      (Cps_builder.letcont sp k_have [ "have" ] have_body
+                         (Cps_builder.prim sp Cps_ast.PUnIData
+                            [ Cps_builder.var sp "lov_data" ] k_have))
+                      (Cps_builder.prim sp Cps_ast.PHeadList
+                         [ Cps_builder.var sp "val_fields" ] "k_a1fe_lov_data"))
+                   (Cps_builder.prim sp Cps_ast.PSndPair
+                      [ Cps_builder.var sp "val_pair" ] "k_a1fe_val_snd"))
+                (Cps_builder.prim sp Cps_ast.PUnConstrData
+                   [ Cps_builder.var sp "value" ] "k_a1fe_val_uc"))
+             (Cps_builder.prim sp Cps_ast.PHeadList
+                [ Cps_builder.var sp "after_addr" ] "k_a1fe_value"))
+          (Cps_builder.prim sp Cps_ast.PTailList
+             [ Cps_builder.var sp "to_fields" ] "k_a1fe_skip_addr"))
+       (Cps_builder.prim sp Cps_ast.PSndPair
+          [ Cps_builder.var sp "to_pair" ] "k_a1fe_to_snd"))
+    (Cps_builder.prim sp Cps_ast.PUnConstrData
+       [ Cps_builder.var sp txout_var ] "k_a1fe_to_uc")
+
+(** A1 residual: FOR EACH over TxInfo.outputs — recursive sum of teaching
+    lovelace via Z combinator (not head-only). Accept iff sum ≥ [need]. *)
+let compile_tx_outputs_foreach_cps
+    ?(name = "AdaBasic-residual-tx-outputs-foreach")
+    ?(reject_message = default_tx_outputs_foreach_reject_message) ~need () :
+    Cps_ast.program =
+  let sp = span_for name in
+  let walk_body : Cps_ast.term =
+    Cps_builder.letcont sp "k_a1fe_null" [ "is_nil" ]
+      (Cps_builder.if_ sp (Cps_builder.var sp "is_nil")
+         (Cps_builder.letcont sp "k_a1fe_ge" [ "ok" ]
+            (Cps_builder.if_ sp (Cps_builder.var sp "ok")
+               (Cps_builder.halt sp (Cps_builder.unit sp))
+               (Cps_builder.error sp reject_message))
+            (Cps_builder.prim sp Cps_ast.PLte
+               [ Cps_builder.int sp need; Cps_builder.var sp "acc" ]
+               "k_a1fe_ge"))
+         (Cps_builder.letcont sp "k_a1fe_hd" [ "txout" ]
+            (project_txout_lovelace_into sp ~txout_var:"txout" ~k_have:"k_a1fe_lov"
+               (Cps_builder.letcont sp "k_a1fe_tl" [ "tl" ]
+                  (Cps_builder.letcont sp "k_a1fe_add" [ "acc2" ]
+                     (Cps_ast.TApp
+                        ( Cps_ast.TVar "self",
+                          [
+                            Cps_builder.var sp "tl";
+                            Cps_builder.var sp "acc2";
+                          ] ))
+                     (Cps_builder.prim sp Cps_ast.PAdd
+                        [
+                          Cps_builder.var sp "acc";
+                          Cps_builder.var sp "have";
+                        ]
+                        "k_a1fe_add"))
+                  (Cps_builder.prim sp Cps_ast.PTailList
+                     [ Cps_builder.var sp "outs" ] "k_a1fe_tl")))
+            (Cps_builder.prim sp Cps_ast.PHeadList
+               [ Cps_builder.var sp "outs" ] "k_a1fe_hd")))
+      (Cps_builder.prim sp Cps_ast.PNullList
+         [ Cps_builder.var sp "outs" ] "k_a1fe_null")
+  in
+  let fix_term : Cps_ast.term =
+    Cps_ast.TApp
+      ( Cps_ast.TValue (Cps_ast.VBuiltin "fix"),
+        [
+          Cps_ast.TApp
+            ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
+              [
+                Cps_ast.TVar "self";
+                Cps_ast.TApp
+                  ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
+                    [
+                      Cps_ast.TVar "outs";
+                      Cps_ast.TApp
+                        ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
+                          [ Cps_ast.TVar "acc"; walk_body ] );
+                    ] );
+              ] );
+        ] )
+  in
+  let body =
+    Cps_builder.letcont sp "k_a1fe_sc_uc" [ "sc_pair" ]
+      (Cps_builder.letcont sp "k_a1fe_sc_snd" [ "sc_fields" ]
+         (Cps_builder.letcont sp "k_a1fe_txinfo" [ "txinfo" ]
+            (Cps_builder.letcont sp "k_a1fe_ti_uc" [ "ti_pair" ]
+               (Cps_builder.letcont sp "k_a1fe_ti_snd" [ "ti_fields" ]
+                  (Cps_builder.letcont sp "k_a1fe_skip_in" [ "after_inputs" ]
+                     (Cps_builder.letcont sp "k_a1fe_skip_ref" [ "after_refins" ]
+                        (Cps_builder.letcont sp "k_a1fe_outputs" [ "outputs" ]
+                           (Cps_builder.letcont sp "k_a1fe_unlist" [ "outs_list" ]
+                              (Cps_ast.TLet
+                                 ( "loop",
+                                   fix_term,
+                                   Cps_ast.TApp
+                                     ( Cps_ast.TVar "loop",
+                                       [
+                                         Cps_builder.var sp "outs_list";
+                                         Cps_builder.int sp 0;
+                                       ] ) ))
+                              (Cps_builder.prim sp Cps_ast.PUnListData
+                                 [ Cps_builder.var sp "outputs" ]
+                                 "k_a1fe_unlist"))
+                           (Cps_builder.prim sp Cps_ast.PHeadList
+                              [ Cps_builder.var sp "after_refins" ]
+                              "k_a1fe_outputs"))
+                        (Cps_builder.prim sp Cps_ast.PTailList
+                           [ Cps_builder.var sp "after_inputs" ]
+                           "k_a1fe_skip_ref"))
+                     (Cps_builder.prim sp Cps_ast.PTailList
+                        [ Cps_builder.var sp "ti_fields" ] "k_a1fe_skip_in"))
+                  (Cps_builder.prim sp Cps_ast.PSndPair
+                     [ Cps_builder.var sp "ti_pair" ] "k_a1fe_ti_snd"))
+               (Cps_builder.prim sp Cps_ast.PUnConstrData
+                  [ Cps_builder.var sp "txinfo" ] "k_a1fe_ti_uc"))
+            (Cps_builder.prim sp Cps_ast.PHeadList
+               [ Cps_builder.var sp "sc_fields" ] "k_a1fe_txinfo"))
+         (Cps_builder.prim sp Cps_ast.PSndPair
+            [ Cps_builder.var sp "sc_pair" ] "k_a1fe_sc_snd"))
+      (Cps_builder.prim sp Cps_ast.PUnConstrData
+         [ Cps_builder.var sp "ctx" ] "k_a1fe_sc_uc")
+  in
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+
+let compile_tx_outputs_foreach_outcome
+    ?(reject_message = default_tx_outputs_foreach_reject_message) ~need
+    ~(purpose : Cabol_kernel.Script_context.purpose) () : Compile.compile_outcome
+  =
+  let program =
+    compile_tx_outputs_foreach_cps ~reject_message ~need ()
+  in
+  Compile.compile_from_cps (config_for "AdaBasic-residual-tx-outputs-foreach")
+    (input_for_purpose ~purpose program)
+
+(** A1 observational: FOR EACH sum over SC outputs via
+    [evaluate_validator_with_data]. Multi-output fixtures → opposite CEK. *)
+let eval_tx_outputs_foreach_sum
+    ?(reject_message = default_tx_outputs_foreach_reject_message) ~need
+    (ctx : Cabol_uplc.Uplc_ast.data) :
+    Compile.compile_outcome * Eval_reference.t =
+  let out =
+    compile_tx_outputs_foreach_outcome ~reject_message ~need
+      ~purpose:Cabol_kernel.Script_context.Spending ()
+  in
+  let ev =
+    match out.artifacts with
+    | None ->
+        Eval_reference.Failure
+          "AdaBasic Tx.Outputs FOR EACH residual compile failed"
+    | Some arts -> Eval_reference.evaluate_validator_with_data arts ctx
+  in
+  (out, ev)
+
+let eval_tx_outputs_foreach_sum_fx
+    ?(reject_message = default_tx_outputs_foreach_reject_message) ~need
+    ?output_lovelaces (fx : Cabol_kernel.Sc_fixture.t) :
+    Compile.compile_outcome * Eval_reference.t =
+  let ctx =
+    Cabol_kernel.Sc_fixture.to_script_context_data ?output_lovelaces fx
+  in
+  eval_tx_outputs_foreach_sum ~reject_message ~need ctx
+
 (* ========================================================================== *)
 (* W11 (optional) — pluc ledger-cost measurement on residual UPLC             *)
 (* ========================================================================== *)

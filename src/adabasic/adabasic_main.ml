@@ -125,6 +125,7 @@ let body_kind (s : Basic_ir.stmt) : string =
   | Residual_map_sum _ -> "residual-map-sum"
   | Tx_output_dim _ -> "tx-outputs"
   | Residual_tx_outputs _ -> "residual-tx-outputs"
+  | Residual_sc_outputs_foreach _ -> "residual-sc-outputs-foreach"
 
 let purpose_kind (p : Cabol_kernel.Script_context.purpose option) : string =
   match p with
