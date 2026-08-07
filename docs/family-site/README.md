@@ -1,0 +1,60 @@
+# CABOL Family-site
+
+Dark technical static site for the CABOL language family.
+
+## View Locally
+
+Open `index.html` in a browser:
+
+```
+open index.html
+```
+
+Or serve:
+
+```
+cd docs/family-site
+python3 -m http.server 8765
+```
+
+Then visit http://localhost:8765
+
+## Files
+
+- `index.html` — main landing page (already designed)
+- `matrix.html` — honest feature matrix across the CABOL family
+- `assets/site.css` — dark slate/cyan theme, sticky header, responsive grid
+- `assets/highlight.js` — syntax highlighting for CABOL family code blocks
+- `README.md` — this file
+
+## Honesty Note
+
+The feature matrix (matrix.html) reflects the honest state of the family as of 2026-08-07.
+Each language is given fair credit for what it supports and clear marking of what is partial or not yet present.
+
+## Matrix Link
+
+[Open the feature matrix](matrix.html) to see the detailed honest self-assessment.
+
+## Status Colors
+
+| Status        | Meaning                              |
+|---------------|--------------------------------------|
+| ✅ Supported  | Fully implemented and tested        |
+| 🟡 Partial    | In progress or limited scope        |
+| ⬜ Not yet    | Planned, not present                 |
+| 🟣 Residual   | Core to the residual framework       |
+| 🔵 Teaching   | Exists for teaching/demonstration    |
+
+## Languages Covered
+
+- **PasCard** — refinement of Plutus scripting, ~249 tests
+- **AdaBasic** — Ada-inspired, FOR EACH residual, ~158 tests
+- **Karda** — Constr-row / biloc focus
+- **CardaLog** — FACT / RULE / EXPLAIN + thin CLI
+- **CABOL host** — teaching compiler with LSP + Blaster
+
+## Requirements
+
+- Modern browser
+- Python ≥ 3.6 (for `http.server` only; not required to view)

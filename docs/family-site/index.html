@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CABOL Language Family — Cardano Frontends</title>
+<meta name="description" content="Four Cardano frontends compiling to UPLC via shared OCaml kernel — PasCard, AdaBasic, Karda, CardaLog. Pre-release research.">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/highlight.js" defer></script>
+</head>
+<body>
+<header class="site-header">
+  <div class="container">
+    <div class="brand">CABOL <span>λ</span></div>
+    <nav class="main-nav" aria-label="Main navigation">
+      <a href="index.html" class="active">Languages</a>
+      <a href="matrix.html">Matrix</a>
+      <a href="#residual-bar">About residual bar</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container">
+  <section class="disclaimer-banner" role="note">
+    <strong>Pre-release research.</strong> Not commercial BASIC / ISO Pascal / Datalog. Residual teaching fixtures ≠ full Plutus V3 multi-script product. Product-hard residual bar: 2026-08-07.
+  </section>
+
+  <section class="hero">
+    <h1>CABOL Family of Cardano Frontends</h1>
+    <p class="lead">Four language surfaces — each compiling to UPLC via a shared OCaml kernel and backend. One philosophy: <em>honest residuals, measurable progress, production at the core.</em></p>
+    <div class="hero-grid">
+      <div class="stat"><strong>4</strong> frontends</div>
+      <div class="stat"><strong>1</strong> shared kernel</div>
+      <div class="stat"><strong>1</strong> LSP (CABOL)</div>
+      <div class="stat"><strong>~771</strong> OUnit tests</div>
+    </div>
+  </section>
+
+  <section class="language-grid">
+    <article class="language-card" id="pascard">
+      <div class="card-header">
+        <h2><a href="pascard.html">PasCard</a></h2>
+        <span class="badge product">Product track</span>
+      </div>
+      <p class="ext"><code>.pascard</code> — Pascal-ish line surface</p>
+      <p>Deep surface parser, real source maps, blueprints, pluc reports. Recursive bulk sums beyond 8 rows.</p>
+      <ul class="quick-facts">
+        <li>✅ CLI: compile/check/parse</li>
+        <li>✅ --source-map --cost-report --blueprint</li>
+        <li>⬜ No FE LSP</li>
+      </ul>
+      <pre><code class="language-pascard"># C01 require chain (host constants)
+program C01RequireAnd
+params ctx
+purpose spending
+let redeemer_tag = 0
+let deadline_ms = 1000
+let lovelace_need = 5
+let lovelace_have = 10
+require-eq redeemer_tag 0 and require-lt 500 deadline_ms and require-le lovelace_need lovelace_have
+accept</code></pre>
+    </article>
+
+    <article class="language-card" id="adabasic">
+      <div class="card-header">
+        <h2><a href="adabasic.html">AdaBasic</a></h2>
+        <span class="badge proto">Prototype→product</span>
+      </div>
+      <p class="ext"><code>.abas</code> — COBOL/BASIC teaching</p>
+      <p>FOR EACH RESIDUAL sugar, MAP residual, C01 residual SC, blueprints when pluc available.</p>
+      <ul class="quick-facts">
+        <li>✅ CLI: compile/eval/cost/check/parse/explain/format</li>
+        <li>✅ --blueprint</li>
+        <li>⬜ No LSP</li>
+      </ul>
+      <pre><code class="language-adabasic">PROGRAM Def006ScOut
+FOR EACH RESIDUAL o IN SC.OUTPUTS >= 9
+ACCEPT</code></pre>
+    </article>
+
+    <article class="language-card" id="karda">
+      <div class="card-header">
+        <h2><a href="karda.html">Karda</a></h2>
+        <span class="badge lib">Library + surface</span>
+      </div>
+      <p class="ext"><code>TABLE/ROW</code> — Table/array bulk</p>
+      <p>TABLE/ROW/THRESHOLD, Constr-row recursive bulk, biloc B+I, fusion maps residual path.</p>
+      <ul class="quick-facts">
+        <li>✅ CLI: version/compile/eval/cost</li>
+        <li>🟡 pluc optional</li>
+        <li>⬜ No LSP; docs may lag</li>
+      </ul>
+      <pre><code class="language-karda">TABLE t
+ROW a 10
+ROW b 20
+THRESHOLD 25</code></pre>
+    </article>
+
+    <article class="language-card" id="cardalog">
+      <div class="card-header">
+        <h2><a href="cardalog.html">CardaLog</a></h2>
+        <span class="badge proto">Prototype residual</span>
+      </div>
+      <p class="ext">FACT/RULE/THRESHOLD — Finite Datalog/Horn</p>
+      <p>Residual SC outputs sum, N&gt;8 recursion, explain tree. Thinner CLI.</p>
+      <ul class="quick-facts">
+        <li>✅ CLI: explain/compile/version</li>
+        <li>🟡 residual maps often None by policy</li>
+        <li>⬜ No LSP</li>
+      </ul>
+      <pre><code class="language-cardalog">FACT payment(10).
+FACT payment(20).
+THRESHOLD 25.</code></pre>
+    </article>
+  </section>
+
+  <section class="parent-language" id="cabol-host">
+    <h2>CABOL Host <span class="badge main">Main + LSP</span></h2>
+    <p><code>.cabol</code> — COBOL-for-Cardano substrate parent: full compiler pipeline, <code>cabol-lsp</code> (diagnostics, hover, semantic tokens), and Blaster proof corpus. Family frontends share the same kernel/backend. CABOL LSP is the <em>only</em> language server in the family today — FE surfaces have no LSP yet.</p>
+    <p class="small">Product residual SC for C01 agreement is <code>Residual_c01</code> (family CPS path). Host-IF vesting fixtures remain a teaching parallel, not the residual product path.</p>
+  </section>
+
+  <section id="residual-bar">
+    <h2>About the Residual Bar</h2>
+    <p>The residual bar is our <strong>product-hard honesty standard</strong> (frozen 2026-08-07). It forces every capability to be categorized as exactly one of:</p>
+    <ul class="residual-legend">
+      <li><span class="symbol">✅</span> shipped</li>
+      <li><span class="symbol">🟡</span> partial</li>
+      <li><span class="symbol">⬜</span> absent</li>
+      <li><span class="symbol">🔬</span> residual-only</li>
+      <li><span class="symbol">📚</span> teaching</li>
+    </ul>
+    <p>Residual SC Data (ScriptContext) means our <em>fixtures teach</em> Constr Value, but a full Plutus V3 multi-script commercial product is <strong>not</strong> claimed. The bar applies to every matrix cell.</p>
+    <a href="matrix.html" class="button">See full feature matrix →</a>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <p>CABOL language family — research / pre-release — residual product-hard bar 2026-08-07</p>
+    <p class="small">No commercial BASIC / ISO Pascal / Datalog affiliation. Not a Plutus V3 multi-script product.</p>
+  </div>
+</footer>
+</body>
+</html>

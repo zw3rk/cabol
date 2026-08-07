@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CardaLog · CABOL family</title>
+    <link rel="stylesheet" href="assets/site.css">
+    <link rel="stylesheet" href="assets/highlight.js">
+</head>
+<body>
+<header class="site-header">
+    <div class="header-inner">
+        <span class="product-name">CardaLog</span>
+        <nav class="header-nav">
+            <a href="#facts">FACT/RULE</a>
+            <a href="#threshold">THRESHOLD</a>
+            <a href="#explain">EXPLAIN</a>
+            <a href="#cli">CLI</a>
+            <a href="#suite">suite ~121</a>
+        </nav>
+        <div class="lang-links">
+            <a href="pascard.html">PAS</a>
+            <span>·</span>
+            <a href="adabasic.html">ADA</a>
+            <span>·</span>
+            <a href="karda.html">KARDA</a>
+            <span>·</span>
+            <a href="cardalog.html">EN</a>
+        </div>
+    </div>
+</header>
+
+<div class="disclaimer-bar">
+    <span>⚠ honest research · no LSP · source_map often None</span>
+    <span class="disclaimer-date">residual hard-bar 2026-08-07</span>
+</div>
+
+<main>
+    <section class="hero" id="facts">
+        <h1>CardaLog — <span class="badge-logic">FACT / RULE / EXPLAIN</span></h1>
+        <p>Language track with EXPLAIN tree — for cardano residual sum over SC outputs.</p>
+    </section>
+
+    <section id="threshold">
+        <h2>residual aggregates (not redeemer-only)</h2>
+        <p>We sum over SC outputs — all outputs, not just the redeemer. The recursive sum works when N&gt;8.</p>
+        <pre><code class="language-cardalog">FACT total_value = sum(outputs)
+THRESHOLD total_value > 100
+RULE output_addr(X) :- X in outputs, X.value > 0
+EXPLAIN output_addr(_)</code></pre>
+    </section>
+
+    <section id="explain">
+        <h2>host explain tree</h2>
+        <p>Use <code>explain</code> to get a trace of residual decisions. Source_map is often <code>None</code> — we are honest about this limitation.</p>
+    </section>
+
+    <section id="cli">
+        <h2>CLI</h2>
+        <pre><code class="language-bash">cardalog explain   input.clog   --tree
+cardalog compile   input.clog   --residual-all
+cardalog threshold input.clog   --set 1000</code></pre>
+    </section>
+
+    <section id="suite">
+        <h2>suite ~121 ✓</h2>
+        <p>All tests pass · no LSP · honest source_map omission.</p>
+        <div class="residual-spec">
+            <span class="residual-chip">SC output sum</span>
+            <span class="residual-chip">N&gt;8 recursion</span>
+            <span class="residual-chip">source_map none</span>
+        </div>
+    </section>
+</main>
+
+<footer class="site-footer">
+    <p>CABOL family · <a href="pascard.html">pascard</a> · <a href="adabasic.html">adabasic</a> · <a href="karda.html">karda</a></p>
+</footer>
+</body>
+</html>

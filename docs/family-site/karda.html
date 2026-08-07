@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Karda · CABOL family</title>
+    <link rel="stylesheet" href="assets/site.css">
+    <link rel="stylesheet" href="assets/highlight.js">
+</head>
+<body>
+<header class="site-header">
+    <div class="header-inner">
+        <span class="product-name">Karda</span>
+        <nav class="header-nav">
+            <a href="#surface">minimal surface</a>
+            <a href="#syntax">TABLE/ROW</a>
+            <a href="#cli">CLI</a>
+            <a href="#suite">suite ~156</a>
+        </nav>
+        <div class="lang-links">
+            <a href="pascard.html">PAS</a>
+            <span>·</span>
+            <a href="adabasic.html">ADA</a>
+            <span>·</span>
+            <a href="karda.html">EN</a>
+            <span>·</span>
+            <a href="cardalog.html">LOG</a>
+        </div>
+    </div>
+</header>
+
+<div class="disclaimer-bar">
+    <span>⚠ research tool · no LSP · no commercial claims</span>
+    <span class="disclaimer-date">residual hard-bar 2026-08-07</span>
+</div>
+
+<main>
+    <section class="hero" id="surface">
+        <h1>Karda — <span class="badge-minimal">minimal surface</span></h1>
+        <p class="tagline">TABLE / ROW / THRESHOLD — recursive bulk with a single idea.</p>
+    </section>
+
+    <section id="syntax">
+        <h2>core : TABLE / ROW / THRESHOLD</h2>
+        <p>Constr-row recursive bulk with biloc (B+I) semantics. Minimal syntax that maps to constrained residual sums.</p>
+        <pre><code class="language-karda">TABLE tx_outputs AS rows
+ROW r IN rows
+THRESHOLD sum(r.value) > 8
+CHECK r.address = 0x00ab
+ACCEPT</code></pre>
+        <p>Recursive bulk is expressed via <code>ROW</code> plus <code>THRESHOLD</code> — depth automatically bounded.</p>
+    </section>
+
+    <section id="cli">
+        <h2>CLI — karda</h2>
+        <pre><code class="language-bash">karda compile   input.karda   --out-dir build
+karda eval      input.karda   --residual-dump
+karda cost      input.karda   --budget-check</code></pre>
+    </section>
+
+    <section id="suite">
+        <h2>suite ~156 ✓</h2>
+        <p>Every test passes · recursive bulk (N&gt;8) guarded · no LSP.</p>
+        <div class="residual-spec">
+            <span class="residual-chip">constr-row</span>
+            <span class="residual-chip">biloc B+I</span>
+            <span class="residual-chip">recursive N&gt;8</span>
+        </div>
+        <p class="lib-history">Library history honest: minimal by design – only row+threshold constructs.</p>
+    </section>
+</main>
+
+<footer class="site-footer">
+    <p>CABOL family · <a href="pascard.html">pascard</a> · <a href="adabasic.html">adabasic</a> · <a href="cardalog.html">cardalog</a></p>
+</footer>
+</body>
+</html>

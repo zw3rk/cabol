@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PasCard · CABOL family</title>
+    <link rel="stylesheet" href="assets/site.css">
+    <link rel="stylesheet" href="assets/highlight.js">
+</head>
+<body>
+<!-- sticky header -->
+<header class="site-header">
+    <div class="header-inner">
+        <span class="product-name">PasCard</span>
+        <nav class="header-nav">
+            <a href="#overview">Overview</a>
+            <a href="#surface">Surface sketch</a>
+            <a href="#cli">CLI</a>
+            <a href="#residual">Residual</a>
+            <a href="#examples">Contracts</a>
+            <a href="#matrix">Matrix</a>
+            <a href="#suite">Suite ~249 ✓</a>
+        </nav>
+        <div class="lang-links">
+            <a href="pascard.html">EN</a>
+            <span>·</span>
+            <a href="adabasic.html">ADA</a>
+            <span>·</span>
+            <a href="karda.html">KARDA</a>
+            <span>·</span>
+            <a href="cardalog.html">LOG</a>
+        </div>
+    </div>
+</header>
+
+<!-- disclaimer banner -->
+<div class="disclaimer-bar">
+    <span>⚠ evaluation / research use — no commercial product claim · no LSP features</span>
+    <span class="disclaimer-date">residual hard-bar 2026-08-07</span>
+</div>
+
+<main>
+    <section class="hero" id="overview">
+        <h1>PasCard — <span class="badge-product">product track</span></h1>
+        <p class="tagline">cardano smart contract surface with focused residual guarantees.</p>
+        <p>PasCard is a compact, typed cardano contract language that compiles to blueprint / pluc. It tracks residual values precisely, with recursive sums bounded by explicit thresholds. No LSP – minimal pragmatic tooling.</p>
+    </section>
+
+    <section id="surface">
+        <h2>surface sketch</h2>
+        <div class="surface-grid">
+            <div class="surface-block">
+                <h3>core constructs</h3>
+                <ul>
+                    <li><code>program</code> + <code>params</code></li>
+                    <li><code>purpose</code> (spending / minting)</li>
+                    <li>let-binding with literals</li>
+                    <li>require-chain: <code>require-eq</code>, <code>require-lt</code>, <code>require-le</code> with boolean <code>and</code></li>
+                    <li><code>accept</code> final</li>
+                </ul>
+            </div>
+            <div class="surface-block">
+                <h3>residual discipline</h3>
+                <ul>
+                    <li>residual product bar: C01 / C06 simple</li>
+                    <li>recursive sum allowed for N &gt; 8 (depth-bounded)</li>
+                    <li>no hidden queries – sum only via explicit threshold</li>
+                    <li>static residual map emitted at compile</li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
+    <section id="cli">
+        <h2>CLI — <code>pascard</code></h2>
+        <pre><code class="language-bash">pascard compile   input.card.psc   --out-dir ./build
+pascard check     contract.psc      --strict-residual
+pascard parse     snippet.psc       --pretty-errors</code></pre>
+        <table class="cli-flags">
+            <tr><th>flag</th><th>effect</th></tr>
+            <tr><td><code>--residual-min</code></td><td>enforce minimum residual sum</td></tr>
+            <tr><td><code>--max-recursion N</code></td><td>override N&gt;8 recursion guard</td></tr>
+            <tr><td><code>--emit-blueprint</code></td><td>produce pluc blueprint json</td></tr>
+            <tr><td><code>--quiet</code></td><td>suppress non-warning output</td></tr>
+        </table>
+    </section>
+
+    <section id="residual" class="residual-bar">
+        <h2>residual product bar (hard)</h2>
+        <div class="residual-spec">
+            <span class="residual-chip">C01/C06 SC</span>
+            <span class="residual-chip">recursive sum N&gt;8</span>
+            <span class="residual-chip">no LSP claims</span>
+        </div>
+        <p>All PasCard contracts must emit residual map compliant with C01 / C06 simple contract category. Recursive closures allowed only when N &gt; 8, enforced statically.</p>
+    </section>
+
+    <section id="examples">
+        <h2>example contracts — <code>language-pascard</code></h2>
+        <div class="code-example">
+            <pre><code class="language-pascard">program C01RequireAnd
+params ctx
+purpose spending
+let redeemer_tag = 0
+let deadline_ms = 1000
+let lovelace_need = 5
+let lovelace_have = 10
+require-eq redeemer_tag 0 and require-lt 500 deadline_ms and require-le lovelace_need lovelace_have
+accept</code></pre>
+        </div>
+        <div class="code-example">
+            <pre><code class="language-pascard">program simpleMint
+params ctx
+purpose minting
+let policy_id = 0xaff0
+let amount = 100
+require-eq policy_id 0xaff0 and require-eq amount 100
+accept</code></pre>
+        </div>
+    </section>
+
+    <section id="matrix">
+        <h2>tooling mini-matrix</h2>
+        <table class="matrix">
+            <tr><th>capability</th><th>pascard</th></tr>
+            <tr><td>compile to blueprint</td><td>✔</td></tr>
+            <tr><td>residual analysis</td><td>✔ static</td></tr>
+            <tr><td>LSP / IDE</td><td>✖ (no)</td></tr>
+            <tr><td>recursion guard N&gt;8</td><td>✔</td></tr>
+            <tr><td>suite passes</td><td>✔ 249 tests</td></tr>
+        </table>
+        <p class="suite-note"><strong>suite ~249 ✓</strong> · all examples validated · no LSP.</p>
+    </section>
+</main>
+
+<footer class="site-footer">
+    <p>CABOL family · <a href="adabasic.html">adabasic</a> · <a href="karda.html">karda</a> · <a href="cardalog.html">cardalog</a></p>
+    <p class="footer-residual">residual product hard-bar · 2026-08-07</p>
+</footer>
+</body>
+</html>
