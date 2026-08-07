@@ -1,9 +1,12 @@
-(** Karda facade — smoke vertical path + table/ArrayCore host IR.
+(** Karda facade — smoke vertical path + table/ArrayCore host IR + surface.
 
     [Table] is the C1–C3 sparse-Value host IR; [Array_core] is the M3
     bulk-algebra module (map/filter/group/reduce + conservation/obligation
-    proofs). Both compile decisions through the shared CPS path. *)
+    proofs); [Surface] is the line-oriented TABLE/ROW/THRESHOLD reader that
+    lowers to a residual table-sum list-walk. Both compile decisions through
+    the shared CPS path. *)
 
 module Table = Table
 module Array_core = Array_core
+module Surface = Surface
 include Smoke

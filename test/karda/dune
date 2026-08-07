@@ -1,7 +1,9 @@
 ; Karda package smoke (Gate 4): compile_from_cps under No_fields.
+; Dep on karda_main.exe so K4 CLI binary tests do not Skip (mirrors cardalog).
 
 (tests
  (names test_karda)
  (modules test_karda)
  (libraries cabol.karda cabol.backend cabol.kernel ounit2)
+ (deps ../../src/karda/karda_main.exe)
  (package cabol))
