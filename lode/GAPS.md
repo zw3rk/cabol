@@ -11,7 +11,7 @@
 | 07 | OCCURS-2 hybrid conservation | Valid | `bank07_pinned_to_original` | |
 | 08 | OCCURS-2 hybrid non-neg | Valid | `bank08_pinned_to_original` | |
 | 09 | **full residual** (no Isolation-A gut) | ~797s | `bank09_pinned_to_original` | pin_neg + pin_success_to_model Valid (o5-retry); free-leaf full CEK Halt still hard — lift uses pin Success transport, not CEK-only rewrite |
-| 10 | OCCURS-2 hybrid counts + neg bal | ~150s | `bank10_pinned_to_original` | pin_nonneg ¬Success Valid |
+| 10 | OCCURS-2 hybrid counts + first-account output datum CEK-walk | ~150s | `bank10_pinned_to_original` | pin_nonneg ¬Success Valid |
 
 **Gates at HEAD (must re-run after any residual edit):**
 - `make test-blaster-status` → **24/24** PASS
