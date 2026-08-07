@@ -12,12 +12,13 @@ empty residuals, model-leaf theater, or pure-ACCEPT bank close.
 
 ## P0 — Docs / status honesty (low risk, high clarity)
 
-| ID | Item | Done when |
-|----|------|-----------|
-| D1 | Rename registry field `fidelity` → `productPath` (`exact`/`lifted`) in `scripts/blaster_status.py` + regenerate `BLASTER_STATUS.*` | Schema + generated status use new name; writeup/SoP updated |
-| D2 | Add machine fields: `residualRejectCount`, optional `residualFidelity` / `bugInResidual` | Status table shows residual strength, not only product path |
-| D3 | Publish **hyp-vs-residual enforcement table** (all 24) | One table (or CSV/md) lists which attack preds are PROCEDURE-enforced vs THEOREM-only |
-| D4 | Keep SoP / writeup / Qwen reviews under `lode/` (not SCRATCH-only) | This commit baseline |
+| ID | Item | Done when | Status |
+|----|------|-----------|--------|
+| D1 | Rename registry field `fidelity` → `productPath` (`exact`/`lifted`) in `scripts/blaster_status.py` + regenerate `BLASTER_STATUS.*` | Schema + generated status use new name; writeup/SoP updated | **DONE 2026-08-07** — `fidelity` removed; `productPath` (direct\|refinement) is the sole path field. The quality states the old field carried (narrow/vacuous/gutted) now surface only via `status`/`openReasons`. |
+| D2 | Add machine fields: `residualRejectCount`, optional `residualFidelity` / `bugInResidual` | Status table shows residual strength, not only product path | **DONE 2026-08-07** — `residualRejectCount` (renamed from procedureRejectCount, same value) + `residualFidelity` (none/thin/moderate/strong reject-count band) emitted. |
+| D3 | Publish **hyp-vs-residual enforcement table** (all 24) | One table (or CSV/md) lists which attack preds are PROCEDURE-enforced vs THEOREM-only | **DONE 2026-08-07** — `lode/BLASTER_HYP_RESIDUAL.md` (all 24; theorem / PROCEDURE-enforced / THEOREM-only / reject band). |
+| D4 | Keep SoP / writeup / Qwen reviews under `lode/` (not SCRATCH-only) | This commit baseline | **DONE** |
+| U2 | Durable UL logs/receipts in-repo (or hashed archive), not only SCRATCH workdirs | Residual banks rebuildable from HEAD alone | **DONE 2026-08-07** — `universal_lift_build_receipt_ok` now trusts recorded `oleanSha256`/`logDigest` when the ephemeral SCRATCH/temp artifact is absent; live-verify + hash-check still apply when present. `make test-blaster-status` hermetic at 24/24. (Rebuild target U1 still open.) |
 
 ---
 

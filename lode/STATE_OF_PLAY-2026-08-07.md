@@ -197,9 +197,9 @@ Optional: resmoke baselines after large landings; UL clean-checkout rebuild
 
 Priority order for *honest* improvement (no gutting):
 
-1. Rename JSON `fidelity` → `productPath`; add residualFidelity / bugInResidual  
-2. Publish hyp-vs-residual enforcement table for all 24  
-3. Harden **ctf-02** (meaningful non-attack REJECT) and **bank-06** (mint qty or explicit downgrade)  
+1. Rename JSON `fidelity` → `productPath`; add residualFidelity / bugInResidual — **DONE 2026-08-07** (`BLASTER_STATUS.md`).
+2. Publish hyp-vs-residual enforcement table for all 24 — **DONE 2026-08-07** (`lode/BLASTER_HYP_RESIDUAL.md`).
+3. Harden **ctf-02** (meaningful non-attack REJECT) and **bank-06** (mint qty or explicit downgrade)
 4. **bank-10**: residual walk second account datum, or rename claim  
 5. Durable UL rebuild target from clean checkout  
 6. Free-leaf CEK Halt (bank-09) + forward pin Success (bank-10)  
@@ -258,7 +258,7 @@ Coordinator: **Grok 4.5**. Lanes: `/qwen-lane`, `/deepseek-lane` (`DEEPSEEK_API_
 
 ### Blaster (formal)
 
-1. Status schema rename (`productPath`) + residualFidelity columns — **docs + registry**, low risk  
+1. Status schema rename (`productPath`) + residualFidelity columns — **DONE 2026-08-07** (docs + registry + durable UL receipts).  
 2. bank-10 residual or claim rename — **highest semantic honesty win**  
 3. ctf-02 / bank-06 residual strengthening or explicit Low badges in status  
 4. `make test-blaster-universal-lift-rebuild` for residual banks  
@@ -298,6 +298,7 @@ from clean checkout for all banks; SMT oracle absolute soundness.
 | Path | Role |
 |------|------|
 | `lode/BLASTER_STATUS.{json,md}` | Machine registry (do not hand-edit) |
+| `lode/BLASTER_HYP_RESIDUAL.md` | Hyp-vs-residual enforcement table (all 24) |
 | `lode/BLASTER_CORPUS_WRITEUP.md` | Per-contract match / bug / prove / missing |
 | `lode/BLASTER_PIN_AUDIT.md` | Pin fidelity matrix |
 | `lode/STATE.md` | Long historical state (banner = Blaster vocab) |

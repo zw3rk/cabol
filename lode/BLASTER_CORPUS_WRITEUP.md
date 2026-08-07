@@ -54,11 +54,17 @@ byte-equivalent to the original Aiken validator.**
 | **direct** | 17 (ctf-01..10; bank-00,02,03,06,11,12,13) | Valid + evidence |
 | **refinement** | 7 residual (bank-01,04,05,07,08,09,10) | Valid + non-vacuous model + `universal_lift` (`bankNN_pinned_to_original` via pin-Success transport) + UL build receipt |
 
-**JSON `fidelity` field (do not confuse with prose grades):**
-In `lode/BLASTER_STATUS.json`, `fidelity: "exact"` means **direct product path** and
-`fidelity: "lifted"` means **refinement / universal_lift path**. It does **not** mean
-byte-equivalent Aiken residual. Prose **High / Medium / Low** grades below are the
-subjective residual-fidelity assessment.
+**JSON `productPath` field (renamed from `fidelity`, do not confuse with prose grades):**
+In `lode/BLASTER_STATUS.json`, `productPath: "direct"` is the **direct product path**
+(was `fidelity: "exact"`) and `productPath: "refinement"` is the **refinement /
+universal_lift path** (was `fidelity: "lifted"`). It does **not** mean
+byte-equivalent Aiken residual. The former overloaded `fidelity` field is **removed**
+(2026-08-07 honesty pass); the quality states it carried (narrow/vacuous/gutted) now
+surface only via `status`/`openReasons`. Two new machine fields carry residual
+strength: `residualRejectCount` (REJECT keyword count; renamed from
+`procedureRejectCount`, same value) and `residualFidelity` (none/thin/moderate/strong
+reject-count band — **not** the subjective grade below). Prose **High / Medium / Low**
+grades below remain the subjective residual-fidelity assessment.
 
 ### Matching methodology (all 24)
 
@@ -592,8 +598,11 @@ Singapore** (`BAILIAN_TOKEN_PLAN_API_KEY`), not Coding Plan.
 
 **qwen3.8-max headline:** 24/24 is honest **process-closed** under anti-fake-close;
 not semantic-fidelity certification. Hybrid banks + ctf-02 + bank-06 + bank-10
-are the weak residual cluster. Recommend `fidelity` → `productPath`, hyp-vs-residual
-table, UL clean-checkout durability, free-leaf CEK / bank-10 forward pin.
+are the weak residual cluster. Recommended hardening (`fidelity` → `productPath`
+rename, hyp-vs-residual table, durable UL receipts) landed in the 2026-08-07
+honesty pass — see `lode/BLASTER_HYP_RESIDUAL.md` and `BLASTER_STATUS.md`. Open:
+free-leaf CEK Halt (bank-09), forward pin Success (bank-10), residual
+strengthening R1–R4.
 
 **State of play:** `lode/STATE_OF_PLAY-2026-08-07.md`.
 
