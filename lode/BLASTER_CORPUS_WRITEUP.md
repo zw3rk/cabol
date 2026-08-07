@@ -103,7 +103,7 @@ subjective residual-fidelity assessment.
 | bank-07-no-mint-no-problem | refinement | `bank_07_no_mint_no_problem_token_escape_defect.cabol` | `bank_07_no_mint_no_problem` | `ACCOUNT-TOKEN-CAN-LEAVE-CONTINUING-ACCOUNT` | 6 | 200 |
 | bank-08-self-collision | refinement | `bank_08_self_collision_token_escape_defect.cabol` | `bank_08_self_collision` | `SELF-COLLISION-CAN-ESCAPE-ACCOUNT-TOKEN` | 6 | 300 |
 | bank-09-twin-bank | refinement | `bank_09_twin_bank_double_satisfaction_defect.cabol` | `bank_09_twin_bank` | `TWIN-BANK-CAN-DOUBLE-SATISFY-WITHDRAWAL` | 10 | 797 |
-| bank-10-transfer | refinement | `bank_10_transfer_negative_second_output_defect.cabol` | `bank_10_transfer` | `TRANSFER-CAN-CREATE-NEGATIVE-SECOND-ACCOUNT` | 5 | 150 |
+| bank-10-transfer | refinement | `bank_10_transfer_negative_second_output_defect.cabol` | `bank_10_transfer` | `TRANSFER-CAN-CREATE-NEGATIVE-SECOND-ACCOUNT` | 7 | 150 |
 | bank-11-cheques | direct | `bank_11_cheques_unbound_key_defect.cabol` | `bank_11_cheques` | `ATTACKER-CHEQUE-KEY-CAN-SPEND-VICTIM-ACCOUNT` | 5 | 1538 |
 | bank-12-free-pass | direct | `bank_12_free_pass_replay_defect.cabol` | `bank_12_free_pass` | `REPLAYED-CHEQUE-CAN-WITHDRAW-AGAIN` | 6 | 1179 |
 | bank-13-almost-there | direct | `bank_13_almost_there_cheque_id_defect.cabol` | `bank_13_almost_there` | `AMOUNT-SIGNATURE-CAN-USE-DIFFERENT-CHEQUE-ID` | 8 | 2715 |
@@ -446,16 +446,16 @@ CABOL paths are under `test/contracts/`. Wall times from evidence `wallClockSeco
 
 **Sources:** `test/contracts/bank_10_transfer_negative_second_output_defect.cabol` ←
 `bank_10_transfer/validators/bank.ak`  
-**Theorem:** `TRANSFER-CAN-CREATE-NEGATIVE-SECOND-ACCOUNT` · **REJECT:** 5 · **Path:** refinement · **Wall:** 150s  
+**Theorem:** `TRANSFER-CAN-CREATE-NEGATIVE-SECOND-ACCOUNT` · **REJECT:** 7 · **Path:** refinement · **Wall:** 150s  
 **UL:** `bank10_pinned_to_original`; PinSpec **reverse-only** (`Success→neg` + `pin_nonneg_fails`)
 
 | # | Answer |
 |---|--------|
-| **1. Match** | **Medium.** Upstream: transfer path applies non-neg check only to **first** account output. CABOL theorem mentions two accounts + negative second + assets; **hybrid residual** only counts + redeemer `NEGATIVE-BALANCE < 0`. |
+| **1. Match** | **Medium–high.** Upstream: transfer path applies non-neg check only to **first** account output. CABOL theorem pins two accounts + negative datum + assets; residual now CEK-walks the first account output datum field 0 (not redeemer-only). |
 | **2. Original bug** | Transfer between two accounts; non-negative balance enforced only for one selected output → second account can be negative / later withdraw against inflated first. |
-| **3. CABOL exhibits bug** | **Partial.** Theorem has rich hyps. Residual REJECTs dual counts + redeemer LT (5) — does **not** CEK-walk second output datum field 0. Semantic gap: residual checks redeemer neg vs theorem’s second-account datum story. |
-| **4. Proved** | Product Valid. UL reverse PinSpec only (`Success→neg` + `pin_nonneg_fails`). Forward free-leaf `model→Success` was **not** productized after earlier counterexample risk; current module reports no Falsified theorems (reverse-only design). |
-| **5. Missing** | Concrete free-leaf `Success(pin)` witness (G_pin inhabitance); residual that checks second-account output datum; free-leaf CEK Halt; forward PinSpec. |
+| **3. CABOL exhibits bug** | **Partial (improved).** Theorem has rich hyps. Residual REJECTs dual counts + redeemer LT + an **on-chain output datum** CEK-walk: `read-output-datum-field-int` on the first account output, tied to the redeemer `NEGATIVE-BALANCE` and `< 0` (7). This closes the prior redeemer-vs-output semantic gap. The CABOL primitive reads the **first** output at a script hash (no substrate-level indexed second-output datum read); the transfer theorem pins only that **at least one** account output carries the negative datum (existential, not positional), so the deep pin orders the negative account output first — a documented residualization, not a fix. |
+| **4. Proved** | Product Valid. `CabolBlaster.Theorems` + `CabolBlaster.PinSpec` (both lemmas `✅ Valid`) + `CabolBlaster.UniversalLift` lake exit 0 from committed files (308 jobs). UL reverse PinSpec only (`Success→neg` + `pin_nonneg_fails`); forward free-leaf `model→Success` not productized; module reports no Falsified theorems. |
+| **5. Missing** | Concrete free-leaf `Success(pin)` witness (G_pin inhabitance); substrate-level indexed second-output datum read (would let the residual pin the literal second account output without pin-order residualization); free-leaf CEK Halt; forward PinSpec. |
 
 ---
 
@@ -554,6 +554,13 @@ That is **legitimate proof residualization** under GOAL I2 anti-fake-close, **no
 | **Medium** (theorem full, residual thinner) | bank-01,04,05,06,07,08,10 (hybrid or thin mint residual); ctf-06 Isolation residual |
 | **Low residual strength** | ctf-02 structural signatory REJECT only (no START-after-lock); bank-06 positive mint-qty REJECT only (not exact-one) |
 
+> **bank-10 upgrade (2026-08-07):** residual now CEK-walks the first account
+> output datum field 0 (`read-output-datum-field-int`) tied to the redeemer
+> leaf + `< 0`, closing the prior redeemer-vs-output semantic gap. REJECT
+> count 5 → 7. Still Medium: the primitive reads the *first* output, and the
+> theorem's negative-datum constraint is existential, so the deep pin orders
+> the negative account output first (documented residualization).
+
 ## Critical-review consensus (session)
 
 Independent review (explore agents + GLM) agreed:
@@ -561,7 +568,7 @@ Independent review (explore agents + GLM) agreed:
 - **24/24 product-closed** is real under stated product definition.
 - Valid proofs show **exploit reproduction under authored hyps**, **not** automatic “bug is on line N.”
 - Hybrid residuals + UL re-apply product theorem; they do not upgrade residual semantics to full Aiken validators.
-- Weakest residual story: **ctf-02** (1 structural REJECT, no START-after-lock), **bank-06** (2 REJECTs, mint qty not exact-one), hybrid banks especially **bank-10** (redeemer-neg vs second-account datum).
+- Weakest residual story: **ctf-02** (1 structural REJECT, no START-after-lock), **bank-06** (2 REJECTs, mint qty not exact-one), hybrid banks; **bank-10** improved (CEK-walks an account output datum; positional residualization remains).
 
 ---
 

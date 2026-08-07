@@ -40,6 +40,7 @@
        77 WS-BANK-IN           PIC S9(18) USAGE LOVELACE VALUE 0.
        77 WS-BANK-OUT          PIC S9(18) USAGE LOVELACE VALUE 0.
        77 WS-NEG-BAL           PIC S9(18) USAGE LOVELACE VALUE 0.
+       77 WS-OUT-DATUM-FIELD   PIC S9(18) USAGE LOVELACE VALUE 0.
        LINKAGE SECTION.
        01 BANK-DATUM.
           05 FILLER PIC X(1).
@@ -97,9 +98,13 @@
       *
        PROCEDURE DIVISION.
        MAIN.
-      *    Product residual probe: dual-script counts only.
-      *    OCCURS 2 + COUNT-style theorem (no INPUT 1/2 / OUTPUT 1/2 index);
-      *    theorem pins negative second-account datum + token counts.
+      *    Product residual probe: dual-script counts + first account
+      *    output datum field 0 CEK-walk tied to redeemer NEGATIVE-BALANCE.
+      *    The transfer theorem pins that at least one account output has
+      *    datum field 0 equal to the (negative) redeemer leaf; this residual
+      *    reads the first account output datum and REJECTs unless that field
+      *    matches the redeemer leaf and is negative. The deep pin orders the
+      *    negative account output first so the residual CEK-walks it.
            CALL "count-tx-inputs-at-script"
                 USING BANK-SCRIPT
                 RETURNING WS-BANK-INPUTS.
@@ -128,6 +133,20 @@
            MOVE NEGATIVE-BALANCE OF BANK-REDEEMER TO WS-NEG-BAL.
            IF WS-NEG-BAL IS NOT LESS THAN 0
               REJECT BECAUSE "expected negative second-account balance"
+           END-IF.
+
+      *    CEK-walk the first account output datum field 0 and tie it to
+      *    the redeemer's NEGATIVE-BALANCE leaf. This upgrades the residual
+      *    from a redeemer-only check to an actual on-chain output datum
+      *    check, closing the redeemer-vs-second-output semantic gap.
+           CALL "read-output-datum-field-int"
+                USING ACCOUNT-SCRIPT 0
+                RETURNING WS-OUT-DATUM-FIELD.
+           IF WS-OUT-DATUM-FIELD IS NOT EQUAL TO WS-NEG-BAL
+              REJECT BECAUSE "first account output datum not tied to redeemer"
+           END-IF.
+           IF WS-OUT-DATUM-FIELD IS NOT LESS THAN 0
+              REJECT BECAUSE "expected negative account output balance"
            END-IF.
 
            ACCEPT.

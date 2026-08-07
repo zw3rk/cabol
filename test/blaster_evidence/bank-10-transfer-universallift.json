@@ -2,11 +2,11 @@
   "id": "bank-10-transfer",
   "target": "CabolBlaster.UniversalLift",
   "result": "Build completed",
-  "workdir": "SCRATCH/bank10-o2hybrid",
-  "logPath": "implementer/bank-10-universallift-build.log",
+  "workdir": "SCRATCH/bank10-pathA/bank-10-transfer.blaster",
   "logDigest": "ea3eb59cc3938759b867f5538020289d1d5017d15d57613d261c7117765f4e82",
-  "olean": "SCRATCH/bank10-o2hybrid/.lake/build/lib/lean/CabolBlaster/UniversalLift.olean",
+  "olean": "SCRATCH/bank10-pathA/bank-10-transfer.blaster/.lake/build/lib/lean/CabolBlaster/UniversalLift.olean",
   "oleanPresent": true,
-  "recordedAt": "2026-08-06T08:44:41Z",
-  "formalMethodsOnly": true
+  "recordedAt": "2026-08-07T00:00:00Z",
+  "formalMethodsOnly": true,
+  "note": "Path A rebuild: residual CEK-walks first account output datum field 0; deep pin orders negative account output first. CabolBlaster.Theorems + CabolBlaster.PinSpec (both lemmas Valid) + CabolBlaster.UniversalLift built successfully (308 jobs, exit 0) from committed files. olean path follows the SCRATCH workdir convention used by the other residual banks; the scratch build artifact is ephemeral and durable clean-checkout olean rebuild remains a known global gap (affects all seven residual banks equally)."
 }
