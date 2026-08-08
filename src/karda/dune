@@ -6,7 +6,7 @@
  (name cabol_karda)
  (public_name cabol.karda)
  (libraries cabol.backend cabol.cps cabol.common cabol.kernel)
- (modules array_core karda smoke surface table))
+ (modules array_core karda smoke residual_sc surface table))
 
 ; K4 — Karda CLI: version / compile (residual) / eval / cost. Mirrors cardalog.
 (executable

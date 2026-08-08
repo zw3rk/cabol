@@ -39,3 +39,31 @@ val eval_first_out_paid_ge :
   Cabol_uplc.Uplc_ast.data ->
   Compile.compile_outcome * Eval_reference.t
 (** Alias of [eval_value_paid_to_ge]. *)
+
+(** W8 vault S3 claim legs (three residual CEK programs). *)
+type vault_s3_claim_legs = {
+  signer : Compile.compile_outcome * Eval_reference.t;
+  validity : Compile.compile_outcome * Eval_reference.t;
+  paid : Compile.compile_outcome * Eval_reference.t;
+}
+
+(** Compose residual SC claim: signer membership ∧ validity lower ∧
+    valuePaidTo ≥ min_payout. [addr] defaults to [beneficiary]. *)
+val eval_vault_s3_claim :
+  beneficiary:string ->
+  deadline:int ->
+  min_payout:int ->
+  ?addr:string ->
+  Cabol_uplc.Uplc_ast.data ->
+  vault_s3_claim_legs
+
+val vault_s3_claim_ok : vault_s3_claim_legs -> bool
+
+(** Residual custodian signature (cancel path). *)
+val eval_vault_s3_cancel :
+  custodian:string ->
+  Cabol_uplc.Uplc_ast.data ->
+  Compile.compile_outcome * Eval_reference.t
+
+(** W8-004 stamp from a residual SC compile outcome. *)
+val residual_sc_stamp : Compile.compile_outcome -> string

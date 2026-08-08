@@ -378,3 +378,38 @@ let eval_value_paid_to_ge ~(addr : string) ~(need : int)
 
 (** Alias for address-filtered sum residual. *)
 let eval_first_out_paid_ge = eval_value_paid_to_ge
+
+(** W8 vault S3 claim: compose residual SC predicates (signer ∧ validity ∧
+    valuePaidTo). Each leg is a real residual CEK walk with
+    [residual_mode = Residual]; host only sequences the three observational
+    results (not a host-bool vault). *)
+type vault_s3_claim_legs = {
+  signer : Compile.compile_outcome * Eval_reference.t;
+  validity : Compile.compile_outcome * Eval_reference.t;
+  paid : Compile.compile_outcome * Eval_reference.t;
+}
+
+let eval_vault_s3_claim ~(beneficiary : string) ~(deadline : int)
+    ~(min_payout : int) ?(addr : string option) (sc : Cabol_uplc.Uplc_ast.data)
+    : vault_s3_claim_legs =
+  let addr = Option.value addr ~default:beneficiary in
+  {
+    signer = eval_signer_member ~pkh:beneficiary sc;
+    validity = eval_validity_lower_ok ~deadline sc;
+    paid = eval_value_paid_to_ge ~addr ~need:min_payout sc;
+  }
+
+let vault_s3_claim_ok (legs : vault_s3_claim_legs) : bool =
+  let ok (_, ev) = Eval_reference.is_unit_success ev in
+  ok legs.signer && ok legs.validity && ok legs.paid
+
+(** W8 vault S3 cancel: residual custodian signature only. *)
+let eval_vault_s3_cancel ~(custodian : string) (sc : Cabol_uplc.Uplc_ast.data)
+    : Compile.compile_outcome * Eval_reference.t =
+  eval_signer_member ~pkh:custodian sc
+
+(** Residual_mode stamp on a successful residual SC compile (W8-004). *)
+let residual_sc_stamp (out : Compile.compile_outcome) : string =
+  match out.artifacts with
+  | None -> "[HOST-FOLD]"
+  | Some arts -> Backend_artifacts.cli_stamp_of_option arts.residual_mode

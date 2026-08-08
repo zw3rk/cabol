@@ -76,13 +76,11 @@ let cmd_version () =
 (** Parse + compile a source file to a [compile_outcome]. A parse error prints
     the located message and returns [None]. *)
 let parse_and_compile (src : string) : Compile.compile_outcome option =
-  match Surface.parse src with
-  | Error msg ->
+  (* W8-003: vector residual SC directives first; else TABLE/SCHEMA residual. *)
+  try Some (Surface.compile_auto src) with
+  | Invalid_argument msg ->
       prerr_endline msg;
       None
-  | Ok prog ->
-      let out = Surface.compile prog in
-      Some out
 
 (** [karda compile FILE] — parse → residual compile → write UPLC (stdout or
     [-o]). The residual's accept/reject outcome is decided on-chain by the
@@ -110,6 +108,9 @@ let cmd_compile (path : string) (out_opt : string option) : int =
             match out_opt with Some p -> Some p | None -> None
           in
           write_uplc ~path_opt:uplc_path a.uplc_text;
+          Printf.printf "stamp=%s ok\n"
+            (Cabol_backend.Backend_artifacts.cli_stamp_of_option
+               a.residual_mode);
           print_diagnostics out.diagnostics;
           0
 

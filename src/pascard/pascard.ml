@@ -8,4 +8,5 @@ module Pretty = Pretty
 module Host_eval = Host_eval
 module Host_codec = Host_codec
 module Bound_coll = Bound_coll
+module Residual_sc = Residual_sc
 include Smoke

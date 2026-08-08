@@ -137,6 +137,9 @@ let cmd_compile (path : string) (out_opt : string option)
             | None -> None
           in
           write_uplc ~path_opt:uplc_path a.uplc_text;
+          Printf.printf "stamp=%s ok\n"
+            (Cabol_backend.Backend_artifacts.cli_stamp_of_option
+               a.residual_mode);
           let map_status =
             if not source_map then Ok ()
             else

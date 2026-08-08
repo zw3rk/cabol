@@ -77,11 +77,16 @@ let mode_filter_of_string = function
     always stamped [Some Residual] by [Residual.config_for], so [None] can
     only be a host fold. *)
 let mode_label (arts : Backend_artifacts.t) : string =
+  (* Short filter label (legacy --mode=host|residual). *)
   match arts.residual_mode with
   | Some Backend_artifacts.Host_fold -> "host-fold"
   | Some Backend_artifacts.Residual -> "residual"
   | Some Backend_artifacts.Fixture_residual -> "fixture-residual"
   | None -> "host-fold"
+
+(** W8-004 bracketed honesty stamp for compile summaries. *)
+let mode_stamp (arts : Backend_artifacts.t) : string =
+  Backend_artifacts.cli_stamp_of_option arts.residual_mode
 
 (** Does [filter] admit [arts]'s stamped residual mode?
 
@@ -306,8 +311,8 @@ let cmd_compile path out_opt ~source_map ~blueprint ~mode =
                   prerr_endline msg;
                   1
               | Ok () ->
-                  Printf.printf "uplc_text length: %d mode=%s ok\n"
-                    (String.length arts.uplc_text) lbl;
+                  Printf.printf "uplc_text length: %d mode=%s stamp=%s ok\n"
+                    (String.length arts.uplc_text) lbl (mode_stamp arts);
                   emit_blueprint ();
                   print_diagnostics out.diagnostics;
                   0)
@@ -393,8 +398,8 @@ let cmd_cost path =
               | Ok { cpu; mem } ->
                   let cpu_s = match cpu with Some n -> string_of_int n | None -> "?" in
                   let mem_s = match mem with Some n -> string_of_int n | None -> "?" in
-                  Printf.printf "cost: cpu=%s mem=%s (mode=%s)\n" cpu_s mem_s
-                    (mode_label arts);
+                  Printf.printf "cost: cpu=%s mem=%s (mode=%s stamp=%s)\n"
+                    cpu_s mem_s (mode_label arts) (mode_stamp arts);
                   0)
 
 (** Parse [compile FILE [-o OUT] [--source-map] [--blueprint] [--mode=HOST|RESIDUAL]].

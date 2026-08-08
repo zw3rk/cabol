@@ -19,6 +19,12 @@ type residual_mode = Host_fold | Residual | Fixture_residual
 
 val string_of_residual_mode : residual_mode -> string
 
+(** W8-004: bracketed CLI stamp [HOST-FOLD] | [FIXTURE-RESIDUAL] | [RESIDUAL-SC]. *)
+val cli_stamp_of_residual_mode : residual_mode -> string
+
+(** [None] → [HOST-FOLD] (legacy unstamped host fold). *)
+val cli_stamp_of_option : residual_mode option -> string
+
 type t = {
   uplc_program : Cabol_uplc.Uplc_ast.program;
   uplc_text : string;

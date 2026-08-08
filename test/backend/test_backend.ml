@@ -794,6 +794,64 @@ let test_w6_004_residual_vault_dl _ =
   assert_bool "vault dl reject" (Eval_reference.is_failure ev_bad)
 
 
+
+(** W8 vault S3 multi-blob residual claim composition. *)
+let test_w8_vault_s3_claim_legs _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let sc_ok =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "cust"; "ben" ]
+      ~validity_lower:2000
+      ~output_addrs:[ ("other", 10); ("ben", 50) ]
+      fx
+  in
+  let sc_no_sig =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "cust" ]
+      ~validity_lower:2000
+      ~output_addrs:[ ("ben", 50) ]
+      fx
+  in
+  let sc_low_pay =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "ben" ]
+      ~validity_lower:2000
+      ~output_addrs:[ ("ben", 5) ]
+      fx
+  in
+  let legs_ok =
+    Residual_sc_pred.eval_vault_s3_claim ~beneficiary:"ben" ~deadline:1000
+      ~min_payout:40 sc_ok
+  in
+  let legs_bad =
+    Residual_sc_pred.eval_vault_s3_claim ~beneficiary:"ben" ~deadline:1000
+      ~min_payout:40 sc_no_sig
+  in
+  let legs_pay =
+    Residual_sc_pred.eval_vault_s3_claim ~beneficiary:"ben" ~deadline:1000
+      ~min_payout:40 sc_low_pay
+  in
+  assert_bool "W8 S3 claim accept" (Residual_sc_pred.vault_s3_claim_ok legs_ok);
+  assert_bool "W8 S3 claim reject missing sig"
+    (not (Residual_sc_pred.vault_s3_claim_ok legs_bad));
+  assert_bool "W8 S3 claim reject low pay"
+    (not (Residual_sc_pred.vault_s3_claim_ok legs_pay));
+  let out_s, _ = legs_ok.signer in
+  assert_bool "W8 S3 stamp RESIDUAL-SC"
+    (String.equal (Residual_sc_pred.residual_sc_stamp out_s) "[RESIDUAL-SC]")
+
+let test_w8_cli_stamp_mapping _ =
+  assert_equal ~printer:(fun s -> s) "[HOST-FOLD]"
+    (Backend_artifacts.cli_stamp_of_residual_mode Backend_artifacts.Host_fold);
+  assert_equal ~printer:(fun s -> s) "[RESIDUAL-SC]"
+    (Backend_artifacts.cli_stamp_of_residual_mode Backend_artifacts.Residual);
+  assert_equal ~printer:(fun s -> s) "[FIXTURE-RESIDUAL]"
+    (Backend_artifacts.cli_stamp_of_residual_mode
+       Backend_artifacts.Fixture_residual);
+  assert_equal ~printer:(fun s -> s) "[HOST-FOLD]"
+    (Backend_artifacts.cli_stamp_of_option None)
+
+
 let suite =
   "backend"
   >::: [
@@ -838,6 +896,10 @@ let suite =
          >:: test_w5_014_residual_c01_mode;
          "W5-014: Residual_list_rec residual_mode=Residual"
          >:: test_w5_014_list_rec_mode;
+         "W8 vault S3 claim multi-blob residual"
+         >:: test_w8_vault_s3_claim_legs;
+         "W8-004 CLI stamp mapping"
+         >:: test_w8_cli_stamp_mapping;
          "W6-001 residual signer membership (incl non-head)"
          >:: test_w6_001_residual_signer;
          "W6-002 residual validity lower"

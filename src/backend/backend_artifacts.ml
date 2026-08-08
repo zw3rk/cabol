@@ -13,6 +13,21 @@ let string_of_residual_mode = function
   | Residual -> "residual"
   | Fixture_residual -> "fixture-residual"
 
+(** W8-004 CLI honesty stamps (bracketed form for compile summaries).
+
+    Maps residual_mode to the Wave-8 standard labels:
+    - [HOST-FOLD] — compiler decided accept/reject
+    - [FIXTURE-RESIDUAL] — residual vars host-injected from Sc_fixture
+    - [RESIDUAL-SC] — on-chain residual walk (list/SC Data CEK), not host-fold *)
+let cli_stamp_of_residual_mode = function
+  | Host_fold -> "[HOST-FOLD]"
+  | Residual -> "[RESIDUAL-SC]"
+  | Fixture_residual -> "[FIXTURE-RESIDUAL]"
+
+let cli_stamp_of_option = function
+  | None -> "[HOST-FOLD]" (* legacy unstamped = host fold *)
+  | Some m -> cli_stamp_of_residual_mode m
+
 type t = {
   uplc_program : Cabol_uplc.Uplc_ast.program;
   uplc_text : string;

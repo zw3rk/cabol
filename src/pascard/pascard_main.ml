@@ -155,6 +155,9 @@ let cmd_compile path out_opt ~source_map ~cost_report ~blueprint =
             prerr_endline msg;
             1
         | Ok () ->
+            Printf.printf "stamp=%s ok\n"
+              (Cabol_backend.Backend_artifacts.cli_stamp_of_option
+                 arts.residual_mode);
             emit_stubs ();
             print_diagnostics out.diagnostics;
             0)

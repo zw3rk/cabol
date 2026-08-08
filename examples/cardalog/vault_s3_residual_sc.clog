@@ -1,0 +1,9 @@
+% W8-002 vault Stage S3 residual SC (honesty).
+% Residual legs: tx_signed_by / tx_lower_bound / tx_paid_to via Residual_sc.
+% This teaching file is not the residual CEK path; suite BE-009 multi-blob
+% tests drive Cardalog.Residual_sc.eval_vault_s3_claim. Stamp: [RESIDUAL-SC]
+
+PREDICATE claim_paid.
+COLUMN 0.
+FACT claim_paid(60).
+THRESHOLD 50.

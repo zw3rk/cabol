@@ -3,5 +3,6 @@
 module Basic_ir = Basic_ir
 module Basic_types = Basic_types
 module Residual = Residual
+module Residual_sc = Residual_sc
 module Surface = Surface
 include Smoke

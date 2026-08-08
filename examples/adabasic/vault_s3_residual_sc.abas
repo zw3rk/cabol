@@ -1,0 +1,7 @@
+' W8-002 vault Stage S3 residual SC (honesty).
+' Claim: HAS_SIGNER + TX_LOWER_BOUND + VALUE_PAID_TO residual legs via
+' Adabasic.Residual_sc (multi-blob BE-009). This teaching source is host-fold;
+' residual SC verdicts use Residual_sc.eval_vault_s3_claim on SC Data.
+' Stamp for residual SC compiles: [RESIDUAL-SC]
+PROGRAM VaultS3ResidualSc
+ACCEPT

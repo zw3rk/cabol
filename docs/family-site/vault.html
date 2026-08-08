@@ -8,24 +8,24 @@
 <nav class="main-nav"><a href="index.html">Languages</a><a href="matrix.html">Matrix</a><a href="vault.html" class="active">Vault</a></nav>
 </div></header>
 <main class="container">
-<section class="disclaimer-banner"><strong>Staged honesty.</strong> Gemini full-surface vault needs SC library sugar; residual SC predicates are substrate-ready (Wave 6A). S2 demos are fixture-residual or residual walks — not full S3 SC vault product.</section>
+<section class="disclaimer-banner"><strong>Staged honesty.</strong> S3 residual SC uses <code>Residual_sc_pred</code> / FE <code>Residual_sc</code> multi-blob BE-009 — not fixture inject as residual SC. LINQ/CardaSQL deferred.</section>
 <section class="page-hero"><h1>Vested Vault (multi-FE)</h1>
-<p class="tagline">Teaching host-fold → fixture-residual → residual SC (signers, validity, valuePaidTo, vault datum).</p></section>
+<p class="tagline">Teaching host-fold → fixture-residual → residual SC (signers, validity, valuePaidTo).</p></section>
 <section class="section"><h2>Stages</h2>
 <ul class="fact-list">
 <li>✅ S1 host-fold: <code>examples/*/vault_host_fold.*</code></li>
-<li>✅ S2 fixture-residual ×4:
+<li>✅ S2 fixture-residual ×4: <code>examples/*/vault_fixture_residual.*</code></li>
+<li>✅ S3 residual SC:
   <ul>
-    <li><code>examples/pascard/vault_fixture_residual.pascard</code> — host teaching + <code>PASC-FIXTURE-RESIDUAL</code> on fixture eval</li>
-    <li><code>examples/adabasic/vault_fixture_residual.abas</code> — residual SC.OUTPUTS walk; <code>mode=residual</code></li>
-    <li><code>examples/cardalog/vault_fixture_residual.clog</code> — claim_paid sum-threshold (S2 flat inject)</li>
-    <li><code>examples/karda/vault_fixture_residual.karda</code> — SCHEMA residual vault S2</li>
+    <li>Substrate: <code>Residual_sc_pred.eval_vault_s3_claim</code> / cancel</li>
+    <li>FE wrappers: <code>*.Residual_sc</code> (pascard/adabasic/cardalog/karda)</li>
+    <li>Examples: <code>examples/*/vault_s3_residual_sc.*</code> + multi-blob suite tests</li>
+    <li>CLI stamp: <code>[RESIDUAL-SC]</code> on residual compiles</li>
   </ul>
 </li>
-<li>✅ S3 residual SC projectors: <code>Sc_predicates</code> + <code>Residual_sc_pred</code> BE-009 tests (substrate; FE wrappers optional)</li>
 </ul>
 <p><a class="button" href="index.html">← Languages</a></p>
 </section>
 </main>
-<footer class="site-footer"><div class="container"><p>Wave 7 vault showcase — residual product-hard honesty</p></div></footer>
+<footer class="site-footer"><div class="container"><p>Wave 8 vault showcase — residual product-hard honesty</p></div></footer>
 </body></html>

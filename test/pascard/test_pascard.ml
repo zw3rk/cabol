@@ -5651,9 +5651,65 @@ let test_example_vault_fixture_residual _ =
         (Pascard.has_fixture_residual_warning out_fx.diagnostics);
       assert_artifacts_ok ~label:"vault_fixture_residual fixture eval" out_fx
 
+
+(** W8-001 residual SC wrappers (−/+ BE-009 via FE Residual_sc). *)
+let test_w8_001_residual_sc_wrappers _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let sc_ok =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "cust"; "ben" ]
+      ~validity_lower:2000
+      ~output_addrs:[ ("other", 10); ("ben", 50) ]
+      fx
+  in
+  let sc_bad_sig =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "other" ]
+      ~validity_lower:2000
+      ~output_addrs:[ ("ben", 50) ]
+      fx
+  in
+  let sc_bad_pay =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "ben" ]
+      ~validity_lower:2000
+      ~output_addrs:[ ("ben", 5) ]
+      fx
+  in
+  let out_s, ev_s = Residual_sc.eval_signer_member ~pkh:"ben" sc_ok in
+  let _, ev_s_bad = Residual_sc.eval_signer_member ~pkh:"ben" sc_bad_sig in
+  let _out_v, ev_v = Residual_sc.eval_validity_lower_ok ~deadline:1000 sc_ok in
+  let _out_p, ev_p =
+    Residual_sc.eval_value_paid_to_ge ~addr:"ben" ~need:40 sc_ok
+  in
+  let _, ev_p_bad =
+    Residual_sc.eval_value_paid_to_ge ~addr:"ben" ~need:40 sc_bad_pay
+  in
+  assert_bool "W8-001 signer +" (Residual_sc.is_unit_success ev_s);
+  assert_bool "W8-001 signer −" (Residual_sc.is_failure ev_s_bad);
+  assert_bool "W8-001 validity +" (Residual_sc.is_unit_success ev_v);
+  assert_bool "W8-001 paid +" (Residual_sc.is_unit_success ev_p);
+  assert_bool "W8-001 paid −" (Residual_sc.is_failure ev_p_bad);
+  assert_bool "W8-001 stamp residual-sc"
+    (String.equal (Residual_sc.cli_stamp_of_outcome out_s) "[RESIDUAL-SC]");
+  let legs =
+    Residual_sc.eval_vault_s3_claim ~beneficiary:"ben" ~deadline:1000
+      ~min_payout:40 sc_ok
+  in
+  assert_bool "W8-002 S3 claim +" (Residual_sc.vault_s3_claim_ok legs);
+  let legs_bad =
+    Residual_sc.eval_vault_s3_claim ~beneficiary:"ben" ~deadline:1000
+      ~min_payout:40 sc_bad_sig
+  in
+  assert_bool "W8-002 S3 claim −" (not (Residual_sc.vault_s3_claim_ok legs_bad))
+
+
 let suite =
   "pascard"
   >::: [
+         "W8-001 residual SC wrappers + S3 claim multi-blob"
+         >:: test_w8_001_residual_sc_wrappers;
+
          "compile_smoke → artifacts Some, no Error"
          >:: test_compile_smoke_artifacts;
          "smoke_program name/params" >:: test_smoke_program_is_named;

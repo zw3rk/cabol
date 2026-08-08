@@ -4,5 +4,6 @@
 
 module Facts = Facts
 module RelCore = Relcore
+module Residual_sc = Residual_sc
 module Surface = Surface
 include Smoke

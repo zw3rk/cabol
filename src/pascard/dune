@@ -24,7 +24,8 @@
   pretty
   host_eval
   host_codec
-  bound_coll))
+  bound_coll
+  residual_sc))
 
 (executable
  (public_name pascard)

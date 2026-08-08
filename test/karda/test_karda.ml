@@ -5527,10 +5527,97 @@ let test_examples_readme_present _ =
   let readme = Filename.concat examples_dir "README.md" in
   assert_bool "examples/karda/README.md exists" (Sys.file_exists readme)
 
+
+(** W8-001 residual SC wrappers (−/+ BE-009 via FE Residual_sc). *)
+let test_w8_001_residual_sc_wrappers _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let sc_ok =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "cust"; "ben" ]
+      ~validity_lower:2000
+      ~output_addrs:[ ("other", 10); ("ben", 50) ]
+      fx
+  in
+  let sc_bad_sig =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "other" ]
+      ~validity_lower:2000
+      ~output_addrs:[ ("ben", 50) ]
+      fx
+  in
+  let sc_bad_pay =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "ben" ]
+      ~validity_lower:2000
+      ~output_addrs:[ ("ben", 5) ]
+      fx
+  in
+  let out_s, ev_s = Residual_sc.eval_signer_member ~pkh:"ben" sc_ok in
+  let _, ev_s_bad = Residual_sc.eval_signer_member ~pkh:"ben" sc_bad_sig in
+  let _out_v, ev_v = Residual_sc.eval_validity_lower_ok ~deadline:1000 sc_ok in
+  let _out_p, ev_p =
+    Residual_sc.eval_value_paid_to_ge ~addr:"ben" ~need:40 sc_ok
+  in
+  let _, ev_p_bad =
+    Residual_sc.eval_value_paid_to_ge ~addr:"ben" ~need:40 sc_bad_pay
+  in
+  assert_bool "W8-001 signer +" (Residual_sc.is_unit_success ev_s);
+  assert_bool "W8-001 signer −" (Residual_sc.is_failure ev_s_bad);
+  assert_bool "W8-001 validity +" (Residual_sc.is_unit_success ev_v);
+  assert_bool "W8-001 paid +" (Residual_sc.is_unit_success ev_p);
+  assert_bool "W8-001 paid −" (Residual_sc.is_failure ev_p_bad);
+  assert_bool "W8-001 stamp residual-sc"
+    (String.equal (Residual_sc.cli_stamp_of_outcome out_s) "[RESIDUAL-SC]");
+  let legs =
+    Residual_sc.eval_vault_s3_claim ~beneficiary:"ben" ~deadline:1000
+      ~min_payout:40 sc_ok
+  in
+  assert_bool "W8-002 S3 claim +" (Residual_sc.vault_s3_claim_ok legs);
+  let legs_bad =
+    Residual_sc.eval_vault_s3_claim ~beneficiary:"ben" ~deadline:1000
+      ~min_payout:40 sc_bad_sig
+  in
+  assert_bool "W8-002 S3 claim −" (not (Residual_sc.vault_s3_claim_ok legs_bad))
+
+
+
+(** W8-003 vector residual SC dual-parse + JOIN refuse. *)
+let test_w8_003_vector_residual_sc _ =
+  let out = Surface.compile_auto "ASSERT \"ben\" IN SIGNERS\n" in
+  (match out.artifacts with
+  | None -> assert_failure "vector SIGNERS compile"
+  | Some a ->
+      assert_bool "vector residual mode"
+        (a.residual_mode = Some Backend_artifacts.Residual);
+      assert_equal ~printer:(fun s -> s) "[RESIDUAL-SC]"
+        (Backend_artifacts.cli_stamp_of_option a.residual_mode));
+  let out2 = Surface.compile_auto "PAID-TO \"ben\" >= 40\n" in
+  (match out2.artifacts with
+  | None -> assert_failure "vector PAID-TO compile"
+  | Some a ->
+      assert_bool "paid residual"
+        (a.residual_mode = Some Backend_artifacts.Residual));
+  (match Surface.parse_vector_sc "JOIN a b\n" with
+  | Error msg ->
+      assert_bool "JOIN refused" (String.length msg > 0)
+  | Ok _ -> assert_failure "JOIN must not parse as residual vector");
+  (* SCHEMA dual-parse still works *)
+  match Surface.parse "SCHEMA t = { id : INT, val : INT }\nTABLE t\nROW 1 10\nASSERT SUM(val) >= 5\n" with
+  | Error e -> assert_failure e
+  | Ok p ->
+      let out = Surface.compile p in
+      assert_bool "SCHEMA residual still compiles" (out.artifacts <> None)
+
+
 let suite =
 
   "karda"
   >::: [
+         "W8-001 residual SC wrappers + S3 claim multi-blob"
+         >:: test_w8_001_residual_sc_wrappers;
+         "W8-003 vector residual SC + JOIN refuse + SCHEMA dual-parse"
+         >:: test_w8_003_vector_residual_sc;
+
          "compile_smoke → artifacts Some, no Error" >:: test_compile_smoke_artifacts;
          "smoke_program name/params" >:: test_smoke_program_is_named;
          "table lovelace_leq ok" >:: test_table_lovelace_leq_ok;

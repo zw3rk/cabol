@@ -599,6 +599,8 @@ let cardalog_config () : Backend_config.t =
     compiler_version = "cardalog-relcore";
     deterministic_seed = "cardalog-relcore";
     emit_source_map = false;
+    (* W8-004: residual sum-threshold / fold paths are on-chain CEK walks. *)
+    residual_mode = Some Backend_artifacts.Residual;
   }
 
 (** {1 Source-map honesty policy (DEF-012)
