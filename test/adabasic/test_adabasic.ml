@@ -6425,6 +6425,9 @@ let rec a3a_core_expr_shape (expression : Basic_core.expr) =
   | Basic_core.Enum_constructor constructor ->
       "C:" ^ constructor.Basic_core.enum_name ^ "."
       ^ constructor.Basic_core.name
+  | Basic_core.Signer_present { signers; signer } ->
+      "SIGNER_PRESENT(" ^ a3a_core_expr_shape signers ^ ","
+      ^ a3a_core_expr_shape signer ^ "):Boolean"
   | Basic_core.Call (signature, arguments) ->
       "CALL:" ^ signature.Basic_core.name ^ "("
       ^ String.concat "," (List.map a3a_core_expr_shape arguments)

@@ -32,6 +32,10 @@ val function_arity_mismatch : string
 val function_argument_mismatch : string
 val function_return_mismatch : string
 val recursive_function : string
+val signer_present_arity : string
+val signer_present_list_type : string
+val signer_present_signer_type : string
+val signer_present_function_collision : string
 val max_static_collection_bound : Z.t
 
 val error_to_string : error -> string

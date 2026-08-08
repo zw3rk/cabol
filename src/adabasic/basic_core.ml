@@ -118,6 +118,7 @@ and expr_node =
   | Bool of bool
   | Name of binding
   | Enum_constructor of enum_constructor
+  | Signer_present of { signers : expr; signer : expr }
   | Call of function_signature * expr list
   | Field_projection of expr * record_field
   | Parenthesized of expr

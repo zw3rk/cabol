@@ -247,6 +247,31 @@ let execute declarations function_index (validator : Basic_core.validator)
         | Basic_core.Bool b -> finish (Boolean b) trace
         | Basic_core.Enum_constructor c ->
             finish (Enum { type_name = c.enum_name; constructor = c.name }) trace
+        | Basic_core.Signer_present { signers; signer } ->
+            (match expression depth environment trace signers with
+            | Error error -> Error error
+            | Ok (List { elements; _ }, trace) ->
+                (match expression depth environment trace signer with
+                | Error error -> Error error
+                | Ok (PaymentKeyHash required, trace) ->
+                    let rec member = function
+                      | [] -> Ok false
+                      | PaymentKeyHash candidate :: rest ->
+                          if String.equal candidate required then Ok true
+                          else member rest
+                      | _ -> Error ()
+                    in
+                    (match member elements with
+                    | Ok present -> finish (Boolean present) trace
+                    | Error () ->
+                        fail trace e.span malformed_core
+                          "SIGNER_PRESENT list contains a non-PaymentKeyHash value")
+                | Ok (_, trace) ->
+                    fail trace e.span malformed_core
+                      "SIGNER_PRESENT signer operand was not PaymentKeyHash")
+            | Ok (_, trace) ->
+                fail trace e.span malformed_core
+                  "SIGNER_PRESENT list operand was not a bounded list")
         | Basic_core.Parenthesized inner ->
             expression depth environment trace inner
         | Basic_core.Name binding ->
