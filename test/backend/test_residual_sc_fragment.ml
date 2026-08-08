@@ -222,6 +222,35 @@ let context_with_redeemer ~redeemer ~valid_range ~outputs ~signatories
   in
   data_constr 0 [ txinfo; redeemer; data_constr 0 [] ]
 
+let mutate_context_fields f = function
+  | U.Constr (tag, fields) -> U.Constr (tag, f fields)
+  | data -> data
+
+let mutate_txinfo_fields f =
+  mutate_context_fields (function
+    | txinfo :: rest -> (
+        match txinfo with
+        | U.Constr (tag, fields) -> U.Constr (tag, f fields) :: rest
+        | _ -> txinfo :: rest)
+    | fields -> fields)
+
+let rec remove_last = function
+  | [] -> []
+  | [ _ ] -> []
+  | head :: rest -> head :: remove_last rest
+
+let with_outer_tag tag = function
+  | U.Constr (_, fields) -> data_constr tag fields
+  | data -> data
+
+let with_txinfo_tag tag =
+  mutate_context_fields (function
+    | txinfo :: rest -> (
+        match txinfo with
+        | U.Constr (_, fields) -> data_constr tag fields :: rest
+        | _ -> txinfo :: rest)
+    | fields -> fields)
+
 let context ~outputs ~signatories ~lower =
   context_data ~outputs ~signatories:(List.map data_b signatories) ~lower
 
@@ -263,6 +292,32 @@ let rec fold_term f acc = function
 
 let count_prim op term =
   fold_term (fun candidate n -> if candidate = op then n + 1 else n) 0 term
+
+let rec count_prim_containing op needle = function
+  | C.TValue _ | C.TVar _ | C.TError _ -> 0
+  | C.TLet (_, value, body) | C.TLetCont (_, _, value, body) ->
+      count_prim_containing op needle value
+      + count_prim_containing op needle body
+  | C.TApp (fn, args) ->
+      count_prim_containing op needle fn
+      + List.fold_left
+          (fun count term -> count + count_prim_containing op needle term)
+          0 args
+  | C.TContApp (_, args) ->
+      List.fold_left
+        (fun count term -> count + count_prim_containing op needle term)
+        0 args
+  | C.TPrimApp (candidate, args, continuation) ->
+      (if candidate = op && contains ~needle continuation then 1 else 0)
+      + List.fold_left
+          (fun count term -> count + count_prim_containing op needle term)
+          0 args
+  | C.TIf (condition, when_true, when_false) ->
+      count_prim_containing op needle condition
+      + count_prim_containing op needle when_true
+      + count_prim_containing op needle when_false
+  | C.TSelect (term, _) | C.THalt term ->
+      count_prim_containing op needle term
 
 let rec count_ifs = function
   | C.TIf (condition, when_true, when_false) ->
@@ -440,7 +495,7 @@ let test_composed_evaluation _ =
   Printf.printf "A4g-S1 composed M8 sizes: %d/%d/%d\n%!"
     pretty_size compact_size map_size;
   assert_bool "composed M8 pretty size is deployable" (pretty_size <= 120_000);
-  assert_bool "composed M8 compact size is deployable" (compact_size <= 40_000);
+  assert_bool "composed M8 compact size is deployable" (compact_size <= 50_000);
   assert_bool "composed M8 map size is deployable" (map_size <= 100_000);
   List.iter
     (fun (name, line) ->
@@ -521,7 +576,7 @@ let test_paid_shape_and_order _ =
     | Some x -> x
     | None -> assert_failure "nested fix/lambda representation is missing"
   in
-  assert_equal 1 (count_prim C.PNullList term);
+  assert_equal 3 (count_prim C.PNullList term);
   assert_equal 4 (count_prim C.PUnConstrData term);
   assert_equal 1 (count_prim C.PSub term);
   assert_equal 1 (count_prim C.PUnBData term);
@@ -646,13 +701,34 @@ let test_dispatch_shape_and_determinism _ =
   let b = make () in
   assert_equal (Cps_pp.term_to_string (F.term a))
     (Cps_pp.term_to_string (F.term b));
-  assert_equal 1 (count_prim C.PUnConstrData (F.term a));
-  assert_equal 1 (count_prim C.PSndPair (F.term a));
-  assert_equal 1 (count_prim C.PTailList (F.term a));
-  assert_equal 1 (count_prim C.PHeadList (F.term a));
+  assert_equal 0 (count_prim C.PListLength (F.term a));
+  assert_equal 2 (count_prim C.PUnConstrData (F.term a));
+  assert_equal 2 (count_prim C.PFstPair (F.term a));
+  assert_equal 2 (count_prim C.PSndPair (F.term a));
+  assert_equal 20 (count_prim C.PTailList (F.term a));
+  assert_equal 2 (count_prim C.PHeadList (F.term a));
+  assert_equal 2 (count_prim C.PNullList (F.term a));
+  assert_equal 3
+    (count_prim_containing C.PTailList
+       (encoded_name "shape_script_context_tail_k") (F.term a));
+  assert_equal 16
+    (count_prim_containing C.PTailList (encoded_name "shape_txinfo_tail_k")
+       (F.term a));
+  assert_equal 1
+    (count_prim_containing C.PNullList
+       (encoded_name "shape_script_context_null_k") (F.term a));
+  assert_equal 1
+    (count_prim_containing C.PNullList (encoded_name "shape_txinfo_null_k")
+       (F.term a));
+  assert_equal 1
+    (count_prim_containing C.PEq (encoded_name "context_tag_equals_k")
+       (F.term a));
+  assert_equal 1
+    (count_prim_containing C.PEq (encoded_name "txinfo_tag_equals_k")
+       (F.term a));
   assert_equal 1 (count_prim C.PUnIData (F.term a));
-  assert_equal 2 (count_prim C.PEq (F.term a));
-  assert_equal 2 (count_ifs (F.term a));
+  assert_equal 4 (count_prim C.PEq (F.term a));
+  assert_equal 6 (count_ifs (F.term a));
   assert_no_tselect (F.term a);
   let arts_a, locs_a = assert_artifacts a "dispatch-shape.uplc" in
   let arts_b, locs_b = assert_artifacts b "dispatch-shape.uplc" in
@@ -712,12 +788,34 @@ let test_dispatch_live_semantics_and_evidence _ =
       ~valid_range:(Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower ())
       ~outputs ~signatories:(List.map data_b signatories) ~lower
   in
-  assert_success_eval arts
-    (claim_context
-       ~outputs:[ output ~address:"other" ~lovelace:9;
-                  output ~address:"ben" ~lovelace:2;
-                  output ~address:"ben" ~lovelace:3 ]
-       ~signatories:[ "ben" ] ~lower:100);
+  let valid_claim =
+    claim_context
+      ~outputs:[ output ~address:"other" ~lovelace:9;
+                 output ~address:"ben" ~lovelace:2;
+                 output ~address:"ben" ~lovelace:3 ]
+      ~signatories:[ "ben" ] ~lower:100
+  in
+  let valid_cancel =
+    context_with_redeemer ~redeemer:(data_i 1)
+      ~outputs:(List.init 9 (fun index -> data_i index))
+      ~signatories:[ data_b "cust" ] ~lower:0 ~valid_range:(data_i 99)
+  in
+  assert_success_eval arts valid_claim;
+  assert_success_eval arts valid_cancel;
+  List.iter
+    (fun (label, malformed) ->
+      let outcome = Eval_reference.evaluate_validator_with_data arts malformed in
+      assert_bool (label ^ ": " ^ Eval_reference.string_of_outcome outcome)
+        (Eval_reference.is_failure outcome))
+    [ ("wrong ScriptContext constructor tag", with_outer_tag 1 valid_claim);
+      ("wrong nested TxInfo constructor tag", with_txinfo_tag 1 valid_claim);
+      ( "outer ScriptContext extra field",
+        mutate_context_fields (fun fields -> fields @ [ data_i 99 ]) valid_claim );
+      ( "outer ScriptContext missing field",
+        mutate_context_fields remove_last valid_claim );
+      ( "TxInfo extra field",
+        mutate_txinfo_fields (fun fields -> fields @ [ data_i 99 ]) valid_claim );
+      ("TxInfo missing field", mutate_txinfo_fields remove_last valid_claim) ];
   assert_failure_eval arts
     (claim_context ~outputs:[ output ~address:"ben" ~lovelace:4 ]
        ~signatories:[ "ben" ] ~lower:100);
@@ -742,12 +840,9 @@ let test_dispatch_live_semantics_and_evidence _ =
        ~signatories:[ data_b "ben" ] ~lower:100);
   assert_failure_eval arts
     (claim_context ~outputs:[ data_i 99 ] ~signatories:[ "ben" ] ~lower:100);
-  let cancel_junk = List.init 9 (fun index -> data_i index) in
-  assert_success_eval arts
-    (context_with_redeemer ~redeemer:(data_i 1) ~outputs:cancel_junk
-       ~signatories:[ data_b "cust" ] ~lower:0 ~valid_range:(data_i 99));
   assert_failure_eval arts
-    (context_with_redeemer ~redeemer:(data_i 1) ~outputs:cancel_junk ~signatories:[]
+    (context_with_redeemer ~redeemer:(data_i 1)
+       ~outputs:(List.init 9 (fun index -> data_i index)) ~signatories:[]
        ~lower:0 ~valid_range:(data_i 99));
   assert_failure_eval arts
     (context_with_redeemer ~redeemer:(data_i 2) ~outputs:[]
@@ -763,7 +858,7 @@ let test_dispatch_live_semantics_and_evidence _ =
   Printf.printf "redeemer dispatch claim/cancel M8 sizes: %d/%d/%d\n%!"
     pretty compact map;
   assert_bool "two-branch dispatcher pretty size is deployable" (pretty <= 240_000);
-  assert_bool "two-branch dispatcher compact size is deployable" (compact <= 80_000);
+  assert_bool "two-branch dispatcher compact size is deployable" (compact <= 90_000);
   assert_bool "two-branch dispatcher map size is deployable" (map <= 220_000);
   let _sc, claim, cancel = dispatch_components () in
   let claim_arts, _ = assert_artifacts claim "dispatch-claim-only.uplc" in
@@ -778,7 +873,7 @@ let test_dispatch_live_semantics_and_evidence _ =
   Printf.printf "redeemer dispatch branches: claim=%d/%d/%d cancel=%d/%d/%d\n%!"
     claim_pretty claim_compact claim_map cancel_pretty cancel_compact cancel_map;
   assert_bool "dispatch overhead pretty remains bounded"
-    (pretty <= claim_pretty + cancel_pretty + 24_000);
+    (pretty <= claim_pretty + cancel_pretty + 51_000);
   assert_bool "dispatch overhead compact remains bounded"
     (compact <= claim_compact + cancel_compact + 16_000);
   assert_bool "dispatch overhead source map remains bounded"
@@ -827,6 +922,22 @@ let test_signer_count_live_semantics _ =
       ("count-membership", 52); ("count-sum", 53);
       ("count-threshold", 54); ("count-overflow", 55) ];
   let ctx signatories = context ~outputs:[] ~signatories ~lower:0 in
+  let direct_valid = ctx [ "alice"; "bob" ] in
+  assert_success_eval arts direct_valid;
+  List.iter
+    (fun (label, malformed) ->
+      let outcome = Eval_reference.evaluate_validator_with_data arts malformed in
+      assert_bool (label ^ ": " ^ Eval_reference.string_of_outcome outcome)
+        (Eval_reference.is_failure outcome))
+    [ ("wrong ScriptContext constructor tag", with_outer_tag 1 direct_valid);
+      ("wrong nested TxInfo constructor tag", with_txinfo_tag 1 direct_valid);
+      ( "outer ScriptContext extra field",
+        mutate_context_fields (fun fields -> fields @ [ data_i 99 ]) direct_valid );
+      ( "outer ScriptContext missing field",
+        mutate_context_fields remove_last direct_valid );
+      ( "TxInfo extra field",
+        mutate_txinfo_fields (fun fields -> fields @ [ data_i 99 ]) direct_valid );
+      ("TxInfo missing field", mutate_txinfo_fields remove_last direct_valid) ];
   assert_failure_eval arts (ctx []);
   assert_failure_eval arts (ctx [ "alice" ]);
   assert_success_eval arts (ctx [ "alice"; "bob" ]);
@@ -870,7 +981,20 @@ let test_signer_count_live_semantics _ =
 let test_signer_count_shape_size_and_determinism _ =
   let fragment = signer_count_fragment () in
   let term = F.term fragment in
-  assert_equal 3 (count_prim C.PNullList term);
+  assert_equal 0 (count_prim C.PListLength term);
+  assert_equal 30 (count_prim C.PTailList term);
+  assert_equal 5 (count_prim C.PNullList term);
+  assert_equal 19
+    (count_prim_containing C.PTailList
+       (encoded_name "shape_script_context_tail_k") term
+     + count_prim_containing C.PTailList (encoded_name "shape_txinfo_tail_k")
+         term);
+  assert_equal 1
+    (count_prim_containing C.PNullList
+       (encoded_name "shape_script_context_null_k") term);
+  assert_equal 1
+    (count_prim_containing C.PNullList (encoded_name "shape_txinfo_null_k")
+       term);
   assert_equal 3 (count_prim C.PUnBData term);
   assert_equal 2 (count_prim C.PEqualsByteString term);
   assert_equal 1 (count_prim C.PAdd term);
@@ -995,7 +1119,7 @@ let test_sizes_attribution_and_determinism _ =
   Printf.printf "A4g-S1 sizes: M0=%d/%d/%d M1=%d/%d/%d M4=%d/%d/%d M8=%d/%d/%d\n%!"
     p0 c0 m0 p1 c1 m1 p4 c4 m4 p8 c8 m8;
   assert_bool "pretty size is bounded" (p8 <= 120_000);
-  assert_bool "compact size is bounded" (c8 <= 40_000);
+  assert_bool "compact size is bounded" (c8 <= 50_000);
   assert_bool "map size is bounded" (m8 <= 100_000);
   assert_bool "pretty scaling is bounded" (p8 <= p0 + 2_000);
   assert_bool "compact scaling is bounded" (c8 <= c0 + 2_000);
