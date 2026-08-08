@@ -29,6 +29,13 @@ free-leaf claim.** Dossier + digests:
 - **Next-step hook:** profile or split the final `UniversalLift` closure as a
   separate problem. Keep `UL_REBUILD_PREP_CEK` on for any future attempt.
   Free-leaf S2 remains independently blocked by `PreparedDeep`/`PropSpecDeep`.
+- **Wave-8 cutpoint evidence:** a direct generated `Theorems` build reaches its
+  sole final job and times out at 900s; a separate, non-vacuous 3-input/2-output
+  observation-congruence probe (no `Theorems` import, no full hypotheses) also
+  has a live-green proof-clean Base/witness, then times out at its sole final
+  job under 180s. Neither heavy theorem is Valid nor Falsified.
+  Receipt: `test/blaster_evidence/bank-09-wave8-cutpoint-probes.json`.
+  The honest counters remain product **24/24** and rebuildable UL **6/7**.
 
 ## 2026-08-07 bank-09 prep-hang diagnostics (I1–I5) — blowup, not deadlock; promote A1
 
