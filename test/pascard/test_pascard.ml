@@ -4572,6 +4572,552 @@ let test_w6_015_missing_closer_diag _ =
   | Error m -> assert_bool "missing end-if mentions a line" (contains_substr m "line ")
   | Ok _ -> assert_failure "w6-015 missing end-if should not parse")
 
+let test_pc_id06_wirth_case_matches_legacy _ =
+  let canonical =
+    String.concat "\n"
+      [
+        "program Case06;";
+        "params ctx";
+        "begin";
+        "const x = 1;";
+        "case x of";
+        "0: begin reject zero end;";
+        "1: begin accept end;";
+        "else begin reject other end";
+        "end;";
+        "end.";
+        "";
+      ]
+  in
+  let legacy =
+    String.concat "\n"
+      [
+        "program Case06";
+        "params ctx";
+        "let x = 1";
+        "case x";
+        "when 0";
+        "reject zero";
+        "when 1";
+        "accept";
+        "otherwise";
+        "reject other";
+        "end-case";
+        "";
+      ]
+  in
+  match
+    (Pascard.Parse.menhir_of_string canonical,
+     Pascard.Parse.menhir_of_string legacy)
+  with
+  | Ok pc, Ok pl ->
+      assert_equal ~msg:"canonical/legacy case AST" pl.body pc.body;
+      assert_bool "canonical case host accept"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program pc));
+      assert_bool "legacy case host accept"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program pl));
+      let oc = Pascard.compile_program pc in
+      let ol = Pascard.compile_program pl in
+      assert_artifacts_ok ~label:"canonical case compile" oc;
+      assert_artifacts_ok ~label:"legacy case compile" ol;
+      (match (oc.artifacts, ol.artifacts) with
+      | Some ac, Some al ->
+          assert_equal ~msg:"canonical/legacy case UPLC" al.uplc_text
+            ac.uplc_text
+      | _ -> assert_failure "case artifacts missing");
+      (match Pascard.Pretty.wirth_program pc with
+      | Error m -> assert_failure ("case format: " ^ m)
+      | Ok source ->
+          assert_bool "formatter has canonical case"
+            (contains_substr source "case x of");
+          assert_bool "formatter has no legacy case spellings"
+            (not
+               (contains_substr source "when "
+               || contains_substr source "otherwise"
+               || contains_substr source "end-case"));
+          match Pascard.Parse.menhir_of_string source with
+          | Error m -> assert_failure ("formatted case parse: " ^ m)
+          | Ok reparsed ->
+              assert_equal ~msg:"case format round-trip" pc reparsed;
+              (match Pascard.Pretty.wirth_program reparsed with
+              | Error m -> assert_failure ("case idempotence: " ^ m)
+              | Ok source2 -> assert_equal source source2))
+  | Error mc, _ -> assert_failure ("canonical case: " ^ mc)
+  | _, Error ml -> assert_failure ("legacy case: " ^ ml)
+
+let test_pc_id06_wirth_payload_case_preserves_arm _ =
+  let source =
+    String.concat "\n"
+      [
+        "program Payload;";
+        "params claim";
+        "type Act variant Claim Refund";
+        "begin";
+        "case claim of";
+        "Claim(amount): begin require(amount = 1); accept end;";
+        "Refund: begin reject(\"refund\") end";
+        "end;";
+        "end.";
+        "";
+      ]
+  in
+  let program = pc_id05_parse source in
+  (match program.body with
+  | Pascard.Ast.Case { arms = (Pascard.Ast.When_arm arm, _) :: _; _ } ->
+      assert_equal "Claim" arm.pat_label;
+      assert_equal [ ("amount", 0) ] arm.pat_binds
+  | _ ->
+      assert_failure
+        "Wirth payload case should preserve Case/When_arm representation");
+  assert_artifacts_ok ~label:"Wirth payload case compile"
+    (Pascard.compile_program program)
+
+let test_pc_id06_nested_if_canonical_case_accept _ =
+  let p =
+    pc_id05_parse
+      (pc_id05_source
+         "const tag = 1;\n\
+          if true then begin\n\
+            case tag of\n\
+            0: begin reject zero end;\n\
+            1: begin accept end;\n\
+            else begin reject other end\n\
+            end;\n\
+          end else begin reject outer end;")
+  in
+  let formatted = pc_id05_format p in
+  assert_bool "nested IF/CASE host accepts"
+    (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+  assert_artifacts_ok ~label:"nested IF/CASE compile"
+    (Pascard.compile_program p);
+  assert_bool "nested IF/CASE evaluator accepts"
+    (Eval_reference.is_unit_success (eval_validator_of_program p));
+  assert_equal ~msg:"nested IF/CASE format parse equality" p
+    (pc_id05_parse formatted);
+  assert_equal ~msg:"nested IF/CASE format idempotence" formatted
+    (pc_id05_format (pc_id05_parse formatted))
+
+let test_pc_id06_canonical_case_nested_if_default_reject _ =
+  let p =
+    pc_id05_parse
+      (pc_id05_source
+         "const tag = 2;\n\
+          case tag of\n\
+          0: begin reject zero end;\n\
+          1: begin\n\
+            if true then begin accept end else begin reject inner end;\n\
+          end;\n\
+          else begin reject default end\n\
+          end;")
+  in
+  let formatted = pc_id05_format p in
+  assert_bool "CASE nested IF host rejects"
+    (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p));
+  assert_artifacts_ok ~label:"CASE nested IF compile"
+    (Pascard.compile_program p);
+  assert_bool "CASE nested IF evaluator fails"
+    (Eval_reference.is_failure (eval_validator_of_program p));
+  assert_equal ~msg:"CASE nested IF format parse equality" p
+    (pc_id05_parse formatted);
+  assert_equal ~msg:"CASE nested IF format idempotence" formatted
+    (pc_id05_format (pc_id05_parse formatted))
+
+let test_pc_id06_if_eq_case_normalization _ =
+  let nested =
+    pc_id05_parse
+      (pc_id05_source
+         "const tag = 1;\n\
+          if tag = 0 then begin reject zero end else\n\
+          if tag = 1 then begin accept end else begin reject other end;")
+  in
+  let nested_formatted = pc_id05_format nested in
+  assert_bool "nested Eq IFs normalize to CASE"
+    (contains_substr nested_formatted "case tag of");
+  assert_equal ~msg:"nested Eq IF format parse equality" nested
+    (pc_id05_parse nested_formatted);
+  assert_equal ~msg:"nested Eq IF format idempotence" nested_formatted
+    (pc_id05_format (pc_id05_parse nested_formatted));
+  let one_arm =
+    pc_id05_parse
+      (pc_id05_source
+         "const tag = 1;\n\
+          if tag = 1 then begin accept end else begin reject other end;")
+  in
+  let one_arm_formatted = pc_id05_format one_arm in
+  assert_bool "one-arm Eq IF stays IF"
+    (contains_substr one_arm_formatted "if tag = 1");
+  assert_bool "one-arm Eq IF does not normalize to CASE"
+    (not (contains_substr (String.lowercase_ascii one_arm_formatted) "case"));
+  assert_equal ~msg:"one-arm Eq IF format parse equality" one_arm
+    (pc_id05_parse one_arm_formatted);
+  assert_equal ~msg:"one-arm Eq IF format idempotence" one_arm_formatted
+    (pc_id05_format (pc_id05_parse one_arm_formatted))
+
+let test_pc_id06_wirth_enum_case_and_function _ =
+  let enum_source =
+    String.concat "\n"
+      [
+        "program Enum06;";
+        "params ctx";
+        "type Status = (Ready, Busy);";
+        "begin";
+        "const status = 1;";
+        "case status of";
+        "Ready: accept;";
+        "Busy: begin reject busy end";
+        "end;";
+        "end.";
+        "";
+      ]
+  in
+  let legacy_source =
+    String.concat "\n"
+      [
+        "program Enum06";
+        "params ctx";
+        "type Status enum Ready Busy";
+        "let status = 1";
+        "case status";
+        "when Ready";
+        "accept";
+        "when Busy";
+        "reject busy";
+        "end-case";
+        "";
+      ]
+  in
+  let incomplete_source =
+    "program Enum06;\nparams ctx\ntype Status = (Ready, Busy);\nbegin\n\
+     const status = 1;\ncase status of\nReady: accept;\nend;\nend.\n"
+  in
+  (match Pascard.Parse.menhir_of_string incomplete_source with
+  | Ok _ -> assert_failure "incomplete canonical enum case should fail"
+  | Error msg ->
+      assert_bool "canonical enum exhaustiveness diagnostic"
+        (contains_substr msg "exhaustive"
+        || contains_substr msg "Busy"));
+  match
+    (Pascard.Parse.menhir_of_string enum_source,
+     Pascard.Parse.menhir_of_string legacy_source)
+  with
+  | Ok pe, Ok pl ->
+      assert_equal ~msg:"enum case post-resolve AST" pl.body pe.body;
+      assert_bool "enum Busy branch rejects"
+        (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program pe));
+      assert_artifacts_ok ~label:"enum canonical compile"
+        (Pascard.compile_program pe);
+      (match Pascard.Pretty.wirth_program pe with
+      | Error m -> assert_failure ("enum format: " ^ m)
+      | Ok source ->
+          assert_bool "enum formatter uses Pascal declaration"
+            (contains_substr source "type Status = (Ready, Busy);");
+          match Pascard.Parse.menhir_of_string source with
+          | Error m -> assert_failure ("enum formatted parse: " ^ m)
+          | Ok reparsed -> assert_equal pe reparsed)
+  | Error me, _ -> assert_failure ("enum canonical: " ^ me)
+  | _, Error ml -> assert_failure ("enum legacy: " ^ ml)
+
+let test_pc_id06_pure_function _ =
+  let function_source =
+    String.concat "\n"
+      [
+        "program Function06;";
+        "params ctx";
+        "function double(x) = x + x;";
+        "begin";
+        "const value = double(3) + 1;";
+        "require(value = 7);";
+        "accept;";
+        "end.";
+        "";
+      ]
+  in
+  match Pascard.Parse.menhir_of_string function_source with
+  | Error m -> assert_failure ("function canonical: " ^ m)
+  | Ok p ->
+      (match p.functions with
+      | [
+          {
+            fun_name = "double";
+            fun_params = [ "x" ];
+            fun_body = Pascard.Ast.Pure body;
+          };
+        ]
+        ->
+          assert_equal
+            (Pascard.Ast.Add (Pascard.Ast.Var "x", Pascard.Ast.Var "x"))
+            body
+      | _ -> assert_failure "canonical pure function AST");
+      assert_bool "pure call host accept"
+        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+      assert_artifacts_ok ~label:"pure call compile" (Pascard.compile_program p);
+      (match Pascard.Pretty.wirth_program p with
+      | Error m -> assert_failure ("function format: " ^ m)
+      | Ok source ->
+          assert_bool "formatter uses parenthesized function call"
+            (contains_substr source "double(3)");
+          assert_bool "formatter does not use prefix call"
+            (not (contains_substr source "call double"));
+          match Pascard.Parse.menhir_of_string source with
+          | Error m -> assert_failure ("function formatted parse: " ^ m)
+          | Ok reparsed -> (
+              assert_equal p reparsed;
+              match Pascard.Pretty.wirth_program reparsed with
+              | Error m -> assert_failure ("function idempotence: " ^ m)
+              | Ok source2 -> assert_equal source source2))
+
+let test_pc_id06_function_legacy_parity _ =
+  let canonical =
+    "program FunctionParity;\nparams ctx\nfunction double(x) = x + x;\n\
+     begin\nconst value = double(3);\naccept;\nend.\n"
+  in
+  let legacy =
+    "program FunctionParity\nparams ctx\nfunction double x = add x x\n\
+     let value = call double 3\naccept\n"
+  in
+  let parse source =
+    match Pascard.Parse.menhir_of_string source with
+    | Ok p -> p
+    | Error msg -> assert_failure ("function parity parse: " ^ msg)
+  in
+  let pc = parse canonical in
+  let pl = parse legacy in
+  assert_equal ~msg:"function parity functions" pc.functions pl.functions;
+  assert_equal ~msg:"function parity body" pc.body pl.body;
+  assert_bool "canonical function host accept"
+    (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program pc));
+  assert_bool "legacy function host accept"
+    (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program pl));
+  let oc = Pascard.compile_program pc in
+  let ol = Pascard.compile_program pl in
+  assert_artifacts_ok ~label:"canonical function parity" oc;
+  assert_artifacts_ok ~label:"legacy function parity" ol;
+  (match (oc.artifacts, ol.artifacts) with
+  | Some ac, Some al ->
+      assert_equal ~msg:"function parity UPLC" ac.uplc_text al.uplc_text;
+      assert_equal ~msg:"function parity source map" ac.source_map_v3
+        al.source_map_v3
+  | _ -> assert_failure "function parity artifacts missing");
+  let formatted =
+    match Pascard.Pretty.wirth_program pc with
+    | Ok s -> s
+    | Error msg -> assert_failure ("function parity format: " ^ msg)
+  in
+  assert_equal ~msg:"function parity canonical round-trip" pc (parse formatted);
+  let formatted2 =
+    match Pascard.Pretty.wirth_program (parse formatted) with
+    | Ok s -> s
+    | Error msg -> assert_failure ("function parity idempotence: " ^ msg)
+  in
+  assert_equal ~msg:"function parity byte idempotence" formatted formatted2
+
+let test_pc_id06_function_semantic_negatives _ =
+  let cases =
+    [
+      ( "wrong arity",
+        "program P;\nparams ctx\nfunction f(x) = x;\nbegin\nconst y = f(1, 2);\naccept;\nend.",
+        "expects 1 args, got 2" );
+      ( "unknown function",
+        "program P\nparams ctx\nlet y = call missing 1\naccept\n",
+        "unknown function" );
+      ( "Bool used in Add",
+        "program P\nparams ctx\nlet y = add true 1\naccept\n",
+        "Add requires Int constants" );
+      ( "Block function used as expression",
+        "program P\nparams ctx\nfunction f x\naccept\nend-function\nlet y = call f 1\naccept\n",
+        "block function" );
+      ( "pure function statement-called",
+        "program P\nparams ctx\nfunction f x = x\ncall f 1\naccept\n",
+        "pure function" );
+    ]
+  in
+  List.iter
+    (fun (label, source, fragment) ->
+      let parsed =
+        match Pascard.Parse.of_string source with
+        | Ok p -> p
+        | Error msg -> assert_failure (label ^ " parse: " ^ msg)
+      in
+      match Pascard.Lower.to_cps parsed with
+      | Error msg ->
+          assert_bool (label ^ " actionable error")
+            (contains_substr msg fragment)
+      | Ok _ ->
+          (match Pascard.compile_program parsed with
+          | { artifacts = None; diagnostics } ->
+              let msg =
+               String.concat " "
+                 (List.map Diagnostic.to_string diagnostics)
+              in
+              assert_bool (label ^ " compile error") (contains_substr msg fragment)
+          | _ -> assert_failure (label ^ " unexpectedly succeeded")))
+    cases
+
+let test_pc_id06_function_formatter_fail_closed _ =
+  let base ?(functions = []) ?(types = []) body =
+    {
+      (Pascard.always_accept_ast ()) with
+      name = "FormatterFailures";
+      body;
+      functions;
+      types;
+    }
+  in
+  let pure name params body =
+    { Pascard.Ast.fun_name = name; fun_params = params; fun_body = Pure body }
+  in
+  let expect body fragment =
+    match Pascard.Pretty.wirth_program body with
+    | Ok _ -> assert_failure ("formatter unexpectedly accepted " ^ fragment)
+    | Error msg ->
+        assert_bool ("formatter prefix " ^ fragment)
+          (contains_substr msg "PasCard Wirth formatter:");
+        assert_bool ("formatter detail " ^ fragment) (contains_substr msg fragment)
+  in
+  expect
+    (base ~functions:[ pure "f" [ "x" ] (Var "x") ]
+       (Let ("y", Call ("f", [ Int 1; Int 2 ]), Accept)))
+    "expects 1 arguments, got 2";
+  expect (base (Let ("y", Call ("missing", [ Int 1 ]), Accept)))
+    "unknown function";
+  expect
+    (base ~functions:[ { fun_name = "f"; fun_params = [ "x" ]; fun_body = Block Accept } ]
+       (Accept))
+    "block functions are not canonical";
+  expect
+    (base ~functions:[ pure "f" [] (Int 1) ] (Call_stmt ("f", [])))
+    "unsupported statement node";
+  expect
+    (base ~functions:[ pure "f" [] (Call ("f", [])) ] Accept)
+    "recursive function cycle";
+  expect
+    (base
+       ~functions:
+         [ pure "f" [] (Call ("g", [])); pure "g" [] (Call ("f", [])) ]
+       Accept)
+    "recursive function cycle";
+  expect (base ~functions:[ pure "bad name" [] (Int 1) ] Accept)
+    "not a lexer-safe identifier";
+  expect (base ~functions:[ pure "f" [ "bad name" ] (Int 1) ] Accept)
+    "parameter \"bad name\"";
+  expect
+    (base ~types:[ Variant { name = "V"; tags = [ "A" ] } ] Accept)
+    "Variant metadata";
+  expect
+    (base ~types:[ Record { name = "R"; fields = [ ("x", "Int") ] } ] Accept)
+    "Record metadata"
+
+let test_pc_id06_incomplete_canonical_enum _ =
+  let source =
+    "program Enum06;\nparams ctx\ntype Status = (Ready, Busy);\nbegin\n\
+     const status = 1;\ncase status of\nReady: accept;\nend;\nend.\n"
+  in
+  match Pascard.Parse.menhir_of_string source with
+  | Ok _ -> assert_failure "incomplete canonical enum case should fail"
+  | Error msg ->
+      assert_bool "canonical enum exhaustiveness diagnostic"
+        (contains_substr msg "exhaustive" || contains_substr msg "Busy")
+
+let test_pc_id06_canonical_diagnostics _ =
+  let cases =
+    [
+      ( "duplicate integer",
+        "program P;\nparams ctx\nbegin\ncase 1 of\n0: accept;\n0: reject dup;\nend;\nend.",
+        "PASC-E2101" );
+      ( "duplicate parameters",
+        "program P;\nparams ctx\nfunction f(x, x) = x;\nbegin\naccept\nend.",
+        "PASC-E2102" );
+      ( "missing colon",
+        "program P;\nparams ctx\nbegin\ncase 1 of\n0 begin accept end;\n1: accept;\nend;\nend.",
+        "PASC-E" );
+      ( "empty arm",
+        "program P;\nparams ctx\nbegin\ncase 1 of\n0: ;\n1: accept;\nend;\nend.",
+        "PASC-E" );
+      ( "mixed enum owners",
+        "program P;\nparams ctx\ntype Left = (L0);\ntype Right = (R0);\n\
+         begin\ncase 0 of\nL0: accept;\nR0: reject mixed;\nend;\nend.",
+        "PASC-E2105" );
+      ( "duplicate enum label arm",
+       "program P;\nparams ctx\ntype Status = (Ready, Busy);\nbegin\n\
+        case 0 of\nReady: accept;\nReady: reject dup;\nend;\nend.",
+       "PASC-E" );
+      ( "duplicate enum tag",
+       "program P;\nparams ctx\ntype Status = (Ready, Ready);\nbegin\naccept\nend.",
+       "PASC-E" );
+      ( "duplicate type name",
+       "program P;\nparams ctx\ntype Status = (Ready);\ntype Status = (Busy);\n\
+        begin\naccept\nend.",
+       "PASC-E" );
+      ( "duplicate function name",
+       "program P;\nparams ctx\nfunction f(x) = x;\nfunction f(y) = y;\n\
+        begin\naccept\nend.",
+       "PASC-E" );
+      ( "undeclared symbolic case label",
+       "program P;\nparams ctx\nbegin\ncase 0 of\nMissing: accept;\nend;\nend.",
+       "PASC-E" );
+      ( "missing case end",
+       "program P;\nparams ctx\nbegin\ncase 0 of\n0: accept;\nend.",
+       "PASC-E" );
+      ( "else with no body",
+       "program P;\nparams ctx\nbegin\ncase 0 of\n0: accept;\nelse ;\nend;\nend.",
+       "PASC-E" );
+      ( "missing function expression body",
+       "program P;\nparams ctx\nfunction f(x) = ;\nbegin\naccept\nend.",
+       "PASC-E" );
+      ( "missing function declaration semicolon",
+       "program P;\nparams ctx\nfunction f(x) = x\nbegin\naccept\nend.",
+       "PASC-E" );
+      ( "malformed call delimiters",
+       "program P;\nparams ctx\nfunction f(x) = x;\nbegin\nconst y = f(1,);\naccept\nend.",
+       "PASC-E" );
+    ]
+  in
+  List.iter
+    (fun (label, source, code) ->
+      List.iter
+       (fun parse ->
+         match parse source with
+         | Ok _ -> assert_failure (label ^ " should fail")
+         | Error msg ->
+             assert_bool (label ^ " code") (contains_substr msg code);
+             assert_bool (label ^ " line") (contains_substr msg "line ");
+             assert_bool (label ^ " column") (contains_substr msg "column"))
+       [ Pascard.Parse.menhir_of_string; Pascard.Parse.of_string ])
+    cases
+
+let test_pc_id06_mixed_enum_owner_is_located _ =
+  let source =
+    "program P;\nparams ctx\ntype Left = (L0);\ntype Right = (R0);\n\
+     begin\ncase 0 of\nL0: accept;\nR0: reject mixed;\nend;\nend."
+  in
+  List.iter
+    (fun parse ->
+      match parse source with
+      | Ok _ -> assert_failure "mixed enum owners should fail"
+      | Error msg ->
+          assert_bool "mixed owner PASC-E" (contains_substr msg "PASC-E2105");
+          assert_bool "mixed owner line" (contains_substr msg "line ");
+          assert_bool "mixed owner column" (contains_substr msg "column"))
+    [ Pascard.Parse.menhir_of_string; Pascard.Parse.of_string ]
+
+let test_pc_id06_canonical_output_has_no_legacy_directives _ =
+  let source =
+    "program P;\nparams ctx\nfunction double(x) = x + x;\n\
+     begin\nconst x = double(3);\ncase x of\n6: accept;\nelse reject no;\n\
+     end;\nend."
+  in
+  match Pascard.Parse.menhir_of_string source with
+  | Error msg -> assert_failure ("canonical no-directives parse: " ^ msg)
+  | Ok program -> (
+      match Pascard.Pretty.wirth_program program with
+      | Error msg -> assert_failure ("canonical no-directives format: " ^ msg)
+      | Ok output ->
+          List.iter
+            (fun forbidden ->
+              assert_bool ("formatter emitted " ^ forbidden)
+                (not (contains_substr output forbidden)))
+            [ "when"; "otherwise"; "end-case"; "end-function"; "call "; "add " ])
+
 (** PASC-5: CLI [compile --cost-report] prints cost_report_json on stdout. *)
 let test_cli_compile_cost_report _ =
   skip_if (not (Sys.file_exists pascard_exe)) "pascard_main.exe not built";
@@ -7647,6 +8193,34 @@ let suite =
          >:: test_w6_015_bad_punct_diag;
          "W6-015: missing if closer located diagnostic"
          >:: test_w6_015_missing_closer_diag;
+         "PC-ID-06: Wirth case matches legacy case"
+         >:: test_pc_id06_wirth_case_matches_legacy;
+         "PC-ID-06: Wirth payload case preserves arms"
+         >:: test_pc_id06_wirth_payload_case_preserves_arm;
+         "PC-ID-06: nested IF canonical CASE accepts"
+         >:: test_pc_id06_nested_if_canonical_case_accept;
+         "PC-ID-06: canonical CASE nested IF default rejects"
+         >:: test_pc_id06_canonical_case_nested_if_default_reject;
+         "PC-ID-06: Eq IF CASE normalization"
+         >:: test_pc_id06_if_eq_case_normalization;
+         "PC-ID-06: Wirth enum case and canonical formatter"
+         >:: test_pc_id06_wirth_enum_case_and_function;
+         "PC-ID-06: Wirth pure function and calls"
+         >:: test_pc_id06_pure_function;
+         "PC-ID-06: function legacy parity"
+         >:: test_pc_id06_function_legacy_parity;
+         "PC-ID-06: function semantic negatives"
+         >:: test_pc_id06_function_semantic_negatives;
+         "PC-ID-06: function formatter fail-closed"
+         >:: test_pc_id06_function_formatter_fail_closed;
+         "PC-ID-06: incomplete canonical enum is rejected"
+         >:: test_pc_id06_incomplete_canonical_enum;
+         "PC-ID-06: canonical diagnostics are located"
+         >:: test_pc_id06_canonical_diagnostics;
+         "PC-ID-06: mixed enum owners are located"
+         >:: test_pc_id06_mixed_enum_owner_is_located;
+         "PC-ID-06: canonical output has no legacy directives"
+         >:: test_pc_id06_canonical_output_has_no_legacy_directives;
          "W6-010: wirth_begin_end.pascard example"
          >:: test_wirth_begin_end_example_file;
          "W6-052: vault_fixture_residual.pascard"
