@@ -5,8 +5,8 @@ open Cabol_cps
 module A = Cabol_common.Ast
 module C = Cps_ast
 
-(* M=8 already produces a multi-megabyte teaching artifact.  Keep the public
-   bound honest until W11-C measures and improves the backend cost envelope. *)
+(* Keep the public bound at the established teaching ceiling; the recursive
+   fold keeps generated size independent of that bound. *)
 let max_outputs_ceiling = 8
 
 type site = {
@@ -421,93 +421,6 @@ let validity_starts_at_or_after ~scope ~context_var ~deadline ~site ~reject
   in
   Ok (finish b body)
 
-type loop_step_names = {
-  next_k : string;
-  next_xs : string;
-  next_acc : string;
-  output_tail_k : string;
-  output_tail : string;
-  head_k : string;
-  head : string;
-  txout_pair_k : string;
-  txout_pair : string;
-  addr_fields_k : string;
-  addr_fields : string;
-  addr_data_k : string;
-  addr_data : string;
-  addr_k : string;
-  addr : string;
-  rest_k : string;
-  rest : string;
-  value_data_k : string;
-  value_data : string;
-  value_pair_k : string;
-  value_pair : string;
-  value_fields_k : string;
-  value_fields : string;
-  lov_data_k : string;
-  lov_data : string;
-  lov_k : string;
-  lov : string;
-  eq_k : string;
-  matches : string;
-  add_k : string;
-  acc2 : string;
-}
-
-type loop_names = {
-  null_k : string;
-  is_nil : string;
-  step : loop_step_names option;
-}
-
-let allocate_loop_names b ~index ~is_last ~loop_site ~projection_site
-    ~filter_site ~sum_site ~overflow_site =
-  let null_site = if is_last then overflow_site else loop_site in
-  let* null_k = fresh b ~role:"paid_loop_null_k" ~index null_site in
-  let* is_nil = fresh b ~role:"paid_loop_is_nil" ~index null_site in
-  if is_last then Ok { null_k; is_nil; step = None }
-  else
-    let* next_k = fresh b ~role:"paid_loop_next_k" ~index loop_site in
-    let* next_xs = fresh b ~role:"paid_loop_next_xs" ~index loop_site in
-    let* next_acc = fresh b ~role:"paid_loop_next_acc" ~index loop_site in
-    let* output_tail_k = fresh b ~role:"paid_loop_tail_k" ~index loop_site in
-    let* output_tail = fresh b ~role:"paid_loop_tail" ~index loop_site in
-    let* head_k = fresh b ~role:"paid_loop_head_k" ~index loop_site in
-    let* head = fresh b ~role:"paid_loop_head" ~index projection_site in
-    let* txout_pair_k = fresh b ~role:"paid_projection_pair_k" ~index projection_site in
-    let* txout_pair = fresh b ~role:"paid_projection_pair" ~index projection_site in
-    let* addr_fields_k = fresh b ~role:"paid_projection_addr_fields_k" ~index projection_site in
-    let* addr_fields = fresh b ~role:"paid_projection_addr_fields" ~index projection_site in
-    let* addr_data_k = fresh b ~role:"paid_projection_addr_data_k" ~index projection_site in
-    let* addr_data = fresh b ~role:"paid_projection_addr_data" ~index projection_site in
-    let* addr_k = fresh b ~role:"paid_projection_addr_k" ~index projection_site in
-    let* addr = fresh b ~role:"paid_projection_addr" ~index projection_site in
-    let* rest_k = fresh b ~role:"paid_projection_rest_k" ~index projection_site in
-    let* rest = fresh b ~role:"paid_projection_rest" ~index projection_site in
-    let* value_data_k = fresh b ~role:"paid_projection_value_data_k" ~index projection_site in
-    let* value_data = fresh b ~role:"paid_projection_value_data" ~index projection_site in
-    let* value_pair_k = fresh b ~role:"paid_projection_value_pair_k" ~index projection_site in
-    let* value_pair = fresh b ~role:"paid_projection_value_pair" ~index projection_site in
-    let* value_fields_k = fresh b ~role:"paid_projection_value_fields_k" ~index projection_site in
-    let* value_fields = fresh b ~role:"paid_projection_value_fields" ~index projection_site in
-    let* lov_data_k = fresh b ~role:"paid_projection_lov_data_k" ~index projection_site in
-    let* lov_data = fresh b ~role:"paid_projection_lov_data" ~index projection_site in
-    let* lov_k = fresh b ~role:"paid_projection_lov_k" ~index projection_site in
-    let* lov = fresh b ~role:"paid_projection_lov" ~index projection_site in
-    let* eq_k = fresh b ~role:"paid_filter_equals_k" ~index filter_site in
-    let* matches = fresh b ~role:"paid_filter_matches" ~index filter_site in
-    let* add_k = fresh b ~role:"paid_sum_add_k" ~index sum_site in
-    let* acc2 = fresh b ~role:"paid_sum_acc2" ~index sum_site in
-    Ok
-      { null_k; is_nil;
-        step = Some
-          { next_k; next_xs; next_acc; output_tail_k; output_tail; head_k;
-            head; txout_pair_k; txout_pair; addr_fields_k; addr_fields;
-            addr_data_k; addr_data; addr_k; addr; rest_k; rest; value_data_k;
-            value_data; value_pair_k; value_pair; value_fields_k; value_fields;
-            lov_data_k; lov_data; lov_k; lov; eq_k; matches; add_k; acc2 } }
-
 let bounded_value_paid_to_at_least ~scope ~context_var
     ~beneficiary_credential ~minimum ~max_outputs ~loop_site ~projection_site
     ~filter_site ~sum_site ~threshold_site ~overflow_site ~reject
@@ -539,108 +452,135 @@ let bounded_value_paid_to_at_least ~scope ~context_var
     let* threshold_acc = fresh b ~role:"paid_threshold_acc" ~index:0 threshold_site in
     let* threshold_result = fresh b ~role:"paid_threshold_result" ~index:0 threshold_site in
     let* threshold_ok = fresh b ~role:"paid_threshold_ok" ~index:0 threshold_site in
-    let* loops =
-      let rec alloc i acc =
-        if i > max_outputs then Ok (List.rev acc)
-        else
-          let* n =
-            allocate_loop_names b ~index:i ~is_last:(i = max_outputs)
-              ~loop_site ~projection_site
-              ~filter_site ~sum_site ~overflow_site
-          in
-          alloc (i + 1) (n :: acc)
-      in
-      alloc 0 []
+    let* loop = fresh b ~role:"paid_loop" ~index:0 loop_site in
+    let* self = fresh b ~role:"paid_loop_self" ~index:0 loop_site in
+    let* xs = fresh b ~role:"paid_loop_xs" ~index:0 loop_site in
+    let* acc = fresh b ~role:"paid_loop_acc" ~index:0 loop_site in
+    let* remaining = fresh b ~role:"paid_loop_remaining" ~index:0 loop_site in
+    let* null_k = fresh b ~role:"paid_loop_null_k" ~index:0 loop_site in
+    let* is_nil = fresh b ~role:"paid_loop_is_nil" ~index:0 loop_site in
+    let* bound_k = fresh b ~role:"paid_overflow_bound_k" ~index:0 overflow_site in
+    let* bound_result = fresh b ~role:"paid_overflow_bound_result" ~index:0 overflow_site in
+    let* decrement_k = fresh b ~role:"paid_loop_decrement_k" ~index:0 loop_site in
+    let* remaining2 = fresh b ~role:"paid_loop_remaining2" ~index:0 loop_site in
+    let* next_acc_k = fresh b ~role:"paid_sum_next_acc_k" ~index:0 sum_site in
+    let* next_acc = fresh b ~role:"paid_sum_next_acc" ~index:0 sum_site in
+    let* tail_k = fresh b ~role:"paid_loop_tail_k" ~index:0 loop_site in
+    let* tail = fresh b ~role:"paid_loop_tail" ~index:0 loop_site in
+    let* head_k = fresh b ~role:"paid_projection_head_k" ~index:0 projection_site in
+    let* head = fresh b ~role:"paid_projection_head" ~index:0 projection_site in
+    let* txout_pair_k = fresh b ~role:"paid_projection_txout_pair_k" ~index:0 projection_site in
+    let* txout_pair = fresh b ~role:"paid_projection_txout_pair" ~index:0 projection_site in
+    let* addr_fields_k = fresh b ~role:"paid_projection_addr_fields_k" ~index:0 projection_site in
+    let* addr_fields = fresh b ~role:"paid_projection_addr_fields" ~index:0 projection_site in
+    let* addr_data_k = fresh b ~role:"paid_projection_addr_data_k" ~index:0 projection_site in
+    let* addr_data = fresh b ~role:"paid_projection_addr_data" ~index:0 projection_site in
+    let* addr_k = fresh b ~role:"paid_projection_addr_k" ~index:0 projection_site in
+    let* addr = fresh b ~role:"paid_projection_addr" ~index:0 projection_site in
+    let* rest_k = fresh b ~role:"paid_projection_rest_k" ~index:0 projection_site in
+    let* rest = fresh b ~role:"paid_projection_rest" ~index:0 projection_site in
+    let* value_data_k = fresh b ~role:"paid_projection_value_data_k" ~index:0 projection_site in
+    let* value_data = fresh b ~role:"paid_projection_value_data" ~index:0 projection_site in
+    let* value_pair_k = fresh b ~role:"paid_projection_value_pair_k" ~index:0 projection_site in
+    let* value_pair = fresh b ~role:"paid_projection_value_pair" ~index:0 projection_site in
+    let* value_fields_k = fresh b ~role:"paid_projection_value_fields_k" ~index:0 projection_site in
+    let* value_fields = fresh b ~role:"paid_projection_value_fields" ~index:0 projection_site in
+    let* lov_data_k = fresh b ~role:"paid_projection_lov_data_k" ~index:0 projection_site in
+    let* lov_data = fresh b ~role:"paid_projection_lov_data" ~index:0 projection_site in
+    let* lov_k = fresh b ~role:"paid_projection_lov_k" ~index:0 projection_site in
+    let* lov = fresh b ~role:"paid_projection_lov" ~index:0 projection_site in
+    let* eq_k = fresh b ~role:"paid_filter_equals_k" ~index:0 filter_site in
+    let* matches = fresh b ~role:"paid_filter_matches" ~index:0 filter_site in
+    let* add_k = fresh b ~role:"paid_sum_add_k" ~index:0 sum_site in
+    let* acc2 = fresh b ~role:"paid_sum_acc2" ~index:0 sum_site in
+    let false_branch =
+      Cps_builder.cont_app sp next_acc_k [ v sp acc ]
     in
-    let rec nth_opt xs n =
-      match (xs, n) with
-      | _, n when n < 0 -> None
-      | [], _ -> None
-      | x :: _, 0 -> Some x
-      | _ :: rest, n -> nth_opt rest (n - 1)
+    let true_branch =
+      Cps_builder.letcont sp add_k [ acc2 ]
+        (Cps_builder.cont_app sp next_acc_k [ v sp acc2 ])
+        (Cps_builder.prim sp C.PAdd [ v sp acc; v sp lov ] add_k)
     in
-    let rec build index xs_var acc_var =
-      match nth_opt loops index with
-      | None -> error ~code:"A4G-E-INTERNAL" "A4g loop allocation is incomplete"
-      | Some n ->
-          let finish = Cps_builder.cont_app sp threshold_k [ v sp acc_var ] in
-          let* nonempty =
-            if index = max_outputs then Ok (Cps_builder.error sp overflow_reject)
-            else
-              match (n.step, nth_opt loops (index + 1)) with
-              | None, _ ->
-                  error ~code:"A4G-E-INTERNAL"
-                    "A4g non-sentinel loop allocation is incomplete"
-              | Some _, None ->
-                  Ok (Cps_builder.error sp "A4g internal loop allocation")
-              | Some s, Some _next_n ->
-                  let next_k = s.next_k in
-                  let next_xs = s.next_xs in
-                  let next_acc = s.next_acc in
-                  let* next_body = build (index + 1) next_xs next_acc in
-                  let false_branch =
-                    Cps_builder.cont_app sp next_k
-                      [ v sp s.output_tail; v sp acc_var ]
-                  in
-                  let true_next =
-                    Cps_builder.cont_app sp next_k
-                      [ v sp s.output_tail; v sp s.acc2 ]
-                  in
-                  let true_branch =
-                    Cps_builder.letcont sp s.add_k [ s.acc2 ] true_next
-                      (Cps_builder.prim sp C.PAdd
-                         [ v sp acc_var; v sp s.lov ] s.add_k)
-                  in
-                  (* The only result-producing branch is the projection;
-                     malformed teaching data naturally reaches the runtime
-                     builtin error rather than a host verdict. *)
-                  Ok (Cps_builder.letcont sp next_k [ next_xs; next_acc ] next_body
-                    (Cps_builder.letcont sp s.output_tail_k [ s.output_tail ]
-                    (Cps_builder.letcont sp s.head_k [ s.head ]
-                    (Cps_builder.letcont sp s.txout_pair_k [ s.txout_pair ]
-                       (Cps_builder.letcont sp s.addr_fields_k [ s.addr_fields ]
-                          (Cps_builder.letcont sp s.addr_data_k [ s.addr_data ]
-                             (Cps_builder.letcont sp s.addr_k [ s.addr ]
-                                (Cps_builder.letcont sp s.rest_k [ s.rest ]
-                                   (Cps_builder.letcont sp s.value_data_k [ s.value_data ]
-                                      (Cps_builder.letcont sp s.value_pair_k [ s.value_pair ]
-                                         (Cps_builder.letcont sp s.value_fields_k [ s.value_fields ]
-                                            (Cps_builder.letcont sp s.lov_data_k [ s.lov_data ]
-                                               (Cps_builder.letcont sp s.lov_k [ s.lov ]
-                                                  (Cps_builder.letcont sp s.eq_k [ s.matches ]
-                                                     (Cps_builder.if_ sp (v sp s.matches)
-                                                        true_branch false_branch)
-                                                     (Cps_builder.prim sp C.PEqualsByteString
-                                                        [ bytes sp beneficiary_credential; v sp s.addr ] s.eq_k))
-                                                  (Cps_builder.prim sp C.PUnIData
-                                                     [ v sp s.lov_data ] s.lov_k))
-                                               (Cps_builder.prim sp C.PHeadList
-                                                  [ v sp s.value_fields ] s.lov_data_k))
-                                            (Cps_builder.prim sp C.PSndPair
-                                               [ v sp s.value_pair ] s.value_fields_k))
-                                         (Cps_builder.prim sp C.PUnConstrData
-                                            [ v sp s.value_data ] s.value_pair_k))
-                                      (Cps_builder.prim sp C.PHeadList
-                                         [ v sp s.rest ] s.value_data_k))
-                                   (Cps_builder.prim sp C.PTailList
-                                      [ v sp s.addr_fields ] s.rest_k))
-                             (Cps_builder.prim sp C.PUnBData
-                                [ v sp s.addr_data ] s.addr_k))
-                             (Cps_builder.prim sp C.PHeadList
-                                [ v sp s.addr_fields ] s.addr_data_k))
-                          (Cps_builder.prim sp C.PSndPair
-                             [ v sp s.txout_pair ] s.addr_fields_k))
-                       (Cps_builder.prim sp C.PUnConstrData
-                          [ v sp s.head ] s.txout_pair_k))
-                    (Cps_builder.prim sp C.PHeadList [ v sp xs_var ] s.head_k))
-                    (Cps_builder.prim sp C.PTailList [ v sp xs_var ]
-                       s.output_tail_k)))
-          in
-          Ok (Cps_builder.letcont sp n.null_k [ n.is_nil ]
-            (Cps_builder.if_ sp (v sp n.is_nil) finish nonempty)
-            (Cps_builder.prim sp C.PNullList [ v sp xs_var ] n.null_k))
+    let advance_branch =
+      Cps_builder.letcont sp decrement_k [ remaining2 ]
+        (C.TApp
+           (C.TVar self, [ v sp tail; v sp next_acc; v sp remaining2 ]))
+        (Cps_builder.prim sp C.PSub
+           [ v sp remaining; i sp 1 ] decrement_k)
     in
-    let* loop_body = build 0 outputs acc0 in
+    let projection_branch =
+      Cps_builder.letcont sp head_k [ head ]
+        (Cps_builder.letcont sp txout_pair_k [ txout_pair ]
+           (Cps_builder.letcont sp addr_fields_k [ addr_fields ]
+              (Cps_builder.letcont sp addr_data_k [ addr_data ]
+                 (Cps_builder.letcont sp addr_k [ addr ]
+                    (Cps_builder.letcont sp rest_k [ rest ]
+                       (Cps_builder.letcont sp value_data_k [ value_data ]
+                          (Cps_builder.letcont sp value_pair_k [ value_pair ]
+                             (Cps_builder.letcont sp value_fields_k [ value_fields ]
+                                (Cps_builder.letcont sp lov_data_k [ lov_data ]
+                                   (Cps_builder.letcont sp lov_k [ lov ]
+                                      (Cps_builder.letcont sp next_acc_k [ next_acc ]
+                                         advance_branch
+                                         (Cps_builder.letcont sp eq_k [ matches ]
+                                            (Cps_builder.if_ sp (v sp matches)
+                                               true_branch false_branch)
+                                            (Cps_builder.prim sp C.PEqualsByteString
+                                               [ bytes sp beneficiary_credential; v sp addr ] eq_k)))
+                                      (Cps_builder.prim sp C.PUnIData
+                                         [ v sp lov_data ] lov_k))
+                                   (Cps_builder.prim sp C.PHeadList
+                                      [ v sp value_fields ] lov_data_k))
+                                (Cps_builder.prim sp C.PSndPair
+                                   [ v sp value_pair ] value_fields_k))
+                             (Cps_builder.prim sp C.PUnConstrData
+                                [ v sp value_data ] value_pair_k))
+                          (Cps_builder.prim sp C.PHeadList [ v sp rest ] value_data_k))
+                       (Cps_builder.prim sp C.PTailList [ v sp addr_fields ] rest_k))
+                    (Cps_builder.prim sp C.PUnBData [ v sp addr_data ] addr_k))
+                 (Cps_builder.prim sp C.PHeadList [ v sp addr_fields ] addr_data_k))
+              (Cps_builder.prim sp C.PSndPair [ v sp txout_pair ] addr_fields_k))
+           (Cps_builder.prim sp C.PUnConstrData [ v sp head ] txout_pair_k))
+        (Cps_builder.prim sp C.PHeadList [ v sp xs ] head_k)
+    in
+    let allowed_branch =
+      Cps_builder.letcont sp tail_k [ tail ] projection_branch
+        (Cps_builder.prim sp C.PTailList [ v sp xs ] tail_k)
+    in
+    let recursive_loop_body =
+      Cps_builder.letcont sp null_k [ is_nil ]
+        (Cps_builder.if_ sp (v sp is_nil)
+           (Cps_builder.cont_app sp threshold_k [ v sp acc ])
+           (Cps_builder.letcont sp bound_k [ bound_result ]
+              (Cps_builder.if_ sp (v sp bound_result)
+                 (Cps_builder.error sp overflow_reject)
+                 allowed_branch)
+              (Cps_builder.prim sp C.PLte
+                 [ v sp remaining; i sp 0 ] bound_k)))
+        (Cps_builder.prim sp C.PNullList [ v sp xs ] null_k)
+    in
+    let fix_term =
+      C.TApp
+        (C.TValue (C.VBuiltin "fix"),
+         [ C.TApp
+             (C.TValue (C.VBuiltin "lambda"),
+              [ C.TVar self;
+                C.TApp
+                  (C.TValue (C.VBuiltin "lambda"),
+                   [ C.TVar xs;
+                     C.TApp
+                       (C.TValue (C.VBuiltin "lambda"),
+                        [ C.TVar acc;
+                          C.TApp
+                            (C.TValue (C.VBuiltin "lambda"),
+                             [ C.TVar remaining; recursive_loop_body ]) ]) ]) ]) ])
+    in
+    let recursive_loop_binding =
+      Cps_builder.let_ sp loop fix_term
+        (C.TApp
+           (C.TVar loop, [ v sp outputs; v sp acc0; i sp max_outputs ]))
+    in
+    let loop_body = recursive_loop_binding in
     let loop_body = Cps_builder.let_ sp acc0 (i sp 0) loop_body in
     let* cn = context_names b loop_site in
     let* output_tail = tails b loop_site ~from_var:cn.ti_fields ~n:2 ~k:at2_k in
