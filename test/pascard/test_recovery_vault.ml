@@ -45,124 +45,6 @@ let encoded_site name =
   String.iter (fun c -> Printf.bprintf buffer "x%02x" (Char.code c)) name;
   Buffer.contents buffer
 
-let base64_vlq_value = function
-  | 'A' .. 'Z' as c -> Some (Char.code c - Char.code 'A')
-  | 'a' .. 'z' as c -> Some (Char.code c - Char.code 'a' + 26)
-  | '0' .. '9' as c -> Some (Char.code c - Char.code '0' + 52)
-  | '+' -> Some 62
-  | '/' -> Some 63
-  | _ -> None
-
-let decode_vlq_segment segment =
-  let decode_one offset =
-    let rec loop offset shift raw =
-      if offset >= String.length segment then None
-      else
-        match base64_vlq_value segment.[offset] with
-        | None -> None
-        | Some value ->
-            let raw = raw lor ((value land 31) lsl shift) in
-            if value land 32 <> 0 then loop (offset + 1) (shift + 5) raw
-            else
-              let magnitude = raw lsr 1 in
-              Some ((if raw land 1 = 0 then magnitude else -magnitude), offset + 1)
-    in
-    loop offset 0 0
-  in
-  let rec all offset values =
-    if offset = String.length segment then Some (List.rev values)
-    else
-      match decode_one offset with
-      | None -> None
-      | Some (value, next) -> all next (value :: values)
-  in
-  all 0 []
-
-let mapped_name_indices map =
-  let mappings =
-    match Yojson.Safe.from_string map with
-    | `Assoc fields ->
-        (match List.assoc_opt "mappings" fields with
-         | Some (`String value) -> value
-         | _ -> "")
-    | _ -> ""
-  in
-  let rec collect previous_name acc = function
-    | [] -> acc
-    | line :: lines ->
-        let rec segments previous_name acc = function
-          | [] -> previous_name, acc
-          | "" :: rest -> segments previous_name acc rest
-          | segment :: rest ->
-              (match decode_vlq_segment segment with
-               | Some [ _generated; _source; _line; _column; name_delta ] ->
-                   let name = previous_name + name_delta in
-                   segments name (name :: acc) rest
-               | Some _ -> segments previous_name acc rest
-               | None -> segments previous_name acc rest)
-        in
-        let previous_name, acc = segments previous_name acc (String.split_on_char ',' line) in
-        collect previous_name acc lines
-  in
-  collect 0 [] (String.split_on_char ';' mappings)
-
-let contains_text text needle =
-  let rec loop index =
-    if index + String.length needle > String.length text then false
-    else if String.sub text index (String.length needle) = needle then true
-    else loop (index + 1)
-  in
-  String.length needle = 0 || loop 0
-
-let mapped_site names mapped_indices stable_name =
-  match
-    List.find_opt
-      (fun name -> String.equal name stable_name
-                   || contains_text name (encoded_site stable_name))
-      names
-  with
-  | None -> false
-  | Some name ->
-      let index =
-        match List.find_opt (fun (_, value) -> String.equal value name)
-                (List.mapi (fun index value -> (index, value)) names) with
-        | Some (index, _) -> index
-        | None -> -1
-      in
-      List.exists (fun candidate -> candidate = index) mapped_indices
-
-let measurement_data data =
-  Format.asprintf "(con data %a)" Cabol_uplc.Uplc_pp.pp_data data
-
-let measured_evidence compiled claim_data cancel_data =
-  let backend = compiled.V.artifact.V.backend in
-  let flat_bytes, double_cbor_bytes =
-    match Envelope.flat_encode ~timeout_seconds:2.0 backend.Arts.uplc_text with
-    | Error reason -> V.Unavailable_bytes reason, V.Unavailable_bytes reason
-    | Ok flat ->
-        let wrapped = Cabol_common.Cip57.double_cbor_wrap_hex flat in
-        let double_cbor =
-          if String.length wrapped mod 2 = 0 then
-            V.Measured_bytes (String.length wrapped / 2)
-          else V.Unavailable_bytes "double-CBOR wrapper returned odd-length hex"
-        in
-        V.Measured_bytes (Bytes.length flat), double_cbor
-  in
-  let cost label data =
-    let unavailable reason = V.Unavailable_cost (label ^ ": " ^ reason) in
-    match V.evaluate_artifact compiled.V.artifact data with
-    | Eval.Success (Eval.VConst U.Unit) ->
-        (match Envelope.cost_with_data ~timeout_seconds:2.0
-                 ~data:(measurement_data data) backend.Arts.uplc_text with
-         | Envelope.Measured_cost { cpu; memory } -> V.Measured_cost { cpu; memory }
-         | Envelope.Uncosted reason -> unavailable reason)
-    | Eval.Success _ -> unavailable "retained artifact did not return unit success"
-    | Eval.Failure reason -> unavailable reason
-    | Eval.Unsupported reason -> unavailable reason
-  in
-  V.make_measurement_evidence ~flat_bytes ~double_cbor_bytes
-    ~claim_cost:(cost "Claim" claim_data) ~cancel_cost:(cost "Cancel" cancel_data)
-
 let replace_first source needle replacement =
   let rec find index =
     if index + String.length needle > String.length source then None
@@ -381,7 +263,11 @@ let test_compile_one_retained_artifact _ =
   assert_bool "UPLC non-empty" (compiled.V.artifact.pretty_uplc_bytes > 0);
   assert_bool "fingerprint non-empty" (String.length compiled.V.artifact.fingerprint > 0);
   assert_bool "source map non-empty" (compiled.V.artifact.source_map_bytes > 0);
-  let evidence = V.source_map_evidence compiled.V.artifact in
+  let evidence =
+    match V.source_map_evidence compiled.V.artifact with
+    | Ok evidence -> evidence
+    | Error message -> assert_failure ("source-map evidence: " ^ message)
+  in
   let expected_sites =
     [ "fc05.redeemer.projection"; "fc05.case.dispatch";
       "fc05.claim.label"; "fc05.claim.signer"; "fc05.claim.validity";
@@ -424,7 +310,17 @@ let test_compile_one_retained_artifact _ =
            "fc05.claim.paid.threshold"; "fc05.claim.paid.overflow";
            "fc05.cancel.signer" ]
        in
-       let mapped_indices = mapped_name_indices map in
+       let mapped_names =
+         match Envelope.mapped_source_map_names map with
+         | Ok names -> names
+         | Error message -> assert_failure ("mapped source-map names: " ^ message)
+       in
+       let mapped_name name =
+         let encoded = encoded_site name in
+         List.exists
+           (fun candidate -> contains candidate encoded)
+           mapped_names
+       in
        List.iter
          (fun name ->
             let encoded = encoded_site name in
@@ -435,16 +331,27 @@ let test_compile_one_retained_artifact _ =
        List.iter
          (fun name ->
            assert_bool ("source map mapping for " ^ name)
-             (mapped_site names mapped_indices name))
+             (mapped_name name))
          expected_names;
        List.iter
          (fun name ->
            assert_bool ("retained-only site was emitted: " ^ name)
-             (not (mapped_site names mapped_indices name)))
+             (not (mapped_name name)))
          [ "fc05.claim.label"; "fc05.claim.terminal";
            "fc05.cancel.label"; "fc05.cancel.terminal" ];
-       assert_equal [ "<canonical-recovery-vault>" ]
+      assert_equal [ "<canonical-recovery-vault>" ]
          (json_string_array_field "sources" map));
+  List.iter
+    (fun name ->
+      match List.find_opt (fun site -> site.V.stable_name = name) evidence with
+      | Some site -> assert_equal V.Mapped site.V.status
+      | None -> assert_failure ("missing executable site " ^ name))
+    [ "fc05.redeemer.projection"; "fc05.case.dispatch";
+      "fc05.claim.signer"; "fc05.claim.validity";
+      "fc05.claim.paid.loop"; "fc05.claim.paid.projection";
+      "fc05.claim.paid.filter"; "fc05.claim.paid.sum";
+      "fc05.claim.paid.threshold"; "fc05.claim.paid.overflow";
+      "fc05.cancel.signer" ];
   assert_equal "beneficiary" (Cabol_kernel.Types.Pub_key_hash.to_string compiled.V.plan.V.specialization.beneficiary)
 
 let test_bounded_envelope_evidence _ =
@@ -457,9 +364,9 @@ let test_bounded_envelope_evidence _ =
                      lovelace_need = 0; datum_beneficiary = "beneficiary" })
   in
   let evidence =
-    measured_evidence compiled
-      (data 0 [ "beneficiary" ] 1000 [ ("beneficiary", 40) ])
-      (data 1 [ "custodian" ] 0 [ ("not-claim", 0) ])
+    V.measure_artifact ~timeout_seconds:2.0 compiled.V.artifact
+      ~claim_data:(data 0 [ "beneficiary" ] 1000 [ ("beneficiary", 40) ])
+      ~cancel_data:(data 1 [ "custodian" ] 0 [ ("not-claim", 0) ])
   in
   let assert_bytes label = function
     | V.Measured_bytes bytes ->
@@ -479,7 +386,57 @@ let test_bounded_envelope_evidence _ =
   assert_bytes "flat" evidence.V.flat_bytes;
   assert_bytes "double-CBOR" evidence.V.double_cbor_bytes;
   assert_cost "Claim" evidence.V.claim_cost;
-  assert_cost "Cancel" evidence.V.cancel_cost
+  assert_cost "Cancel" evidence.V.cancel_cost;
+  assert_equal compiled.V.artifact.V.fingerprint evidence.V.build_fingerprint
+
+let test_measurement_unavailable_is_honest _ =
+  let compiled = ok "unavailable evidence compile" (V.compile_source (specialization ())) in
+  let data redeemer signers lower outputs =
+    Fx.to_script_context_data ~output_addrs:outputs ~signatories:signers
+      ~validity_lower:lower
+      (Fx.Spending { tx_id = "fc05"; out_index = 0; redeemer_int = redeemer;
+                     deadline_posix_ms = 0; lovelace_have = 100;
+                     lovelace_need = 0; datum_beneficiary = "beneficiary" })
+  in
+  let evidence =
+    V.measure_artifact ~command:"/definitely/missing/pluc" ~timeout_seconds:0.1
+      compiled.V.artifact
+      ~claim_data:(data 0 [ "beneficiary" ] 1000 [ ("beneficiary", 40) ])
+      ~cancel_data:(data 1 [ "custodian" ] 0 [ ("not-claim", 0) ])
+  in
+  let assert_unavailable label = function
+    | V.Unavailable_bytes reason ->
+        assert_bool (label ^ " has actionable reason") (String.length reason > 0)
+    | V.Measured_bytes _ -> assert_failure (label ^ " was fabricated as measured")
+  in
+  let assert_cost_unavailable label = function
+    | V.Unavailable_cost reason ->
+        assert_bool (label ^ " has actionable reason") (String.length reason > 0)
+    | V.Measured_cost _ -> assert_failure (label ^ " was fabricated as measured")
+  in
+  assert_unavailable "missing PluC flat" evidence.V.flat_bytes;
+  assert_unavailable "missing PluC double-CBOR" evidence.V.double_cbor_bytes;
+  assert_cost_unavailable "missing PluC Claim cost" evidence.V.claim_cost;
+  assert_cost_unavailable "missing PluC Cancel cost" evidence.V.cancel_cost;
+  assert_equal compiled.V.artifact.V.fingerprint evidence.V.build_fingerprint
+
+let test_source_map_name_presence_is_not_mapping _ =
+  let map =
+    "{\"version\":3,\"sources\":[\"fixture.pascard\"],"
+    ^ "\"names\":[\"present\",\"present-but-unmapped\"],"
+    ^ "\"mappings\":\"AAAAA\"}"
+  in
+  (match Envelope.mapped_source_map_names map with
+   | Error message -> assert_failure ("valid source map rejected: " ^ message)
+   | Ok names ->
+       assert_equal [ "present" ] names);
+  (match
+     Envelope.mapped_source_map_names
+       ("{\"version\":3,\"sources\":[\"fixture.pascard\"],"
+       ^ "\"names\":[\"present\"],\"mappings\":\"!\"}")
+   with
+   | Ok _ -> assert_failure "malformed source map was accepted"
+   | Error message -> assert_bool "malformed source map reason" (String.length message > 0))
 
 let test_source_association_rejects_bad_spelling _ =
   let bad =
@@ -581,6 +538,8 @@ let suite =
         "parallel determinism" >:: test_parallel_determinism;
         "one retained artifact" >:: test_compile_one_retained_artifact;
         "bounded envelope evidence" >:: test_bounded_envelope_evidence;
+        "unavailable measurement is honest" >:: test_measurement_unavailable_is_honest;
+        "source-map names are actual mappings" >:: test_source_map_name_presence_is_not_mapping;
         "bad pkh spelling" >:: test_source_association_rejects_bad_spelling ]
 
 let () = run_test_tt_main suite

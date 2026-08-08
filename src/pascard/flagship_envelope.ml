@@ -120,170 +120,20 @@ let source_map_gap =
   "normal parser→AST→lower canonical residual route does not emit a source map "
   ^ "(shared residual predicate builder sets emit_source_map=false)"
 
-let json_field name fields =
-  let rec loop = function
-    | [] -> None
-    | (key, value) :: rest ->
-        if String.equal key name then Some value else loop rest
-  in
-  loop fields
-
-let json_string_array name fields =
-  match json_field name fields with
-  | Some (`List values) ->
-      let rec collect acc = function
-        | [] -> Ok (List.rev acc)
-        | `String value :: rest -> collect (value :: acc) rest
-        | _ -> Error (name ^ " must contain only strings")
-      in
-      collect [] values
-  | Some _ -> Error (name ^ " must be an array")
-  | None -> Error ("source map is missing " ^ name)
-
-let base64_vlq_value = function
-  | 'A' .. 'Z' as c -> Some (Char.code c - Char.code 'A')
-  | 'a' .. 'z' as c -> Some (Char.code c - Char.code 'a' + 26)
-  | '0' .. '9' as c -> Some (Char.code c - Char.code '0' + 52)
-  | '+' -> Some 62
-  | '/' -> Some 63
-  | _ -> None
-
-let decode_vlq_segment segment =
-  let length = String.length segment in
-  let max_vlq_raw = 4294967295L in
-  let rec one index shift raw =
-    if index >= length then Error "unterminated VLQ value"
-    else
-      match base64_vlq_value segment.[index] with
-      | None -> Error "invalid base64 VLQ character"
-      | Some value ->
-          let continuation = value land 32 <> 0 in
-          let next = index + 1 in
-          let payload = Int64.of_int (value land 31) in
-          if shift > 60 then Error "VLQ value has excessive shift"
-          else if payload > Int64.shift_right_logical max_vlq_raw shift then
-            Error "VLQ value overflows Int64"
-          else
-            let contribution = Int64.shift_left payload shift in
-            if raw > Int64.sub max_vlq_raw contribution then
-              Error "VLQ value overflows bounded source-map integer"
-            else
-              let raw = Int64.add raw contribution in
-              if continuation && shift >= 60 then
-                Error "VLQ value has excessive shift"
-              else if continuation then one next (shift + 5) raw
-              else
-                let magnitude = Int64.shift_right_logical raw 1 in
-                let decoded =
-                  if Int64.logand raw 1L = 0L then magnitude
-                  else Int64.neg magnitude
-                in
-                Ok (decoded, next)
-  in
-  let rec all index acc =
-    if index = length then Ok (List.rev acc)
-    else
-      match one index 0 0L with
-      | Error _ as error -> error
-      | Ok (value, next) -> all next (value :: acc)
-  in
-  all 0 []
-
-let add_index ~kind ~limit current delta =
-  if delta > 0L && current > Int64.sub Int64.max_int delta then
-    Error (kind ^ " index overflows Int64")
-  else if delta < 0L && current < Int64.sub Int64.min_int delta then
-    Error (kind ^ " index overflows Int64")
-  else
-    let next = Int64.add current delta in
-    if next < 0L then Error (kind ^ " index became negative")
-    else if next >= Int64.of_int limit then
-      Error (Printf.sprintf "%s index %Ld is outside 0..%d" kind next (limit - 1))
-    else Ok next
-
-let validate_mappings ~source_count ~name_count mappings =
-  let lines = String.split_on_char ';' mappings in
-  let rec validate_lines count source_index name_index = function
-    | [] -> Ok count
-    | line :: rest ->
-        let segments = String.split_on_char ',' line in
-        let rec validate_segments count source_index name_index = function
-          | [] -> Ok (count, source_index, name_index)
-          | "" :: more -> validate_segments count source_index name_index more
-          | segment :: more -> (
-              match decode_vlq_segment segment with
-              | Error message -> Error ("invalid mappings segment: " ^ message)
-              | Ok values ->
-                  let arity = List.length values in
-                  if arity = 1 || arity = 4 || arity = 5 then
-                    match values with
-                    | _generated :: source_delta :: _ -> (
-                        match
-                          add_index ~kind:"source" ~limit:source_count source_index
-                            source_delta
-                        with
-                        | Error _ as error -> error
-                        | Ok source_index ->
-                            if arity = 5 then
-                              (match values with
-                              | _generated :: _source_delta :: _line_delta :: _column_delta
-                                :: name_delta :: [] -> (
-                                  match
-                                    add_index ~kind:"name" ~limit:name_count name_index
-                                      name_delta
-                                  with
-                                  | Error _ as error -> error
-                                  | Ok name_index ->
-                                      validate_segments (count + 1) source_index
-                                        name_index more)
-                              | _ -> Error "invalid five-field VLQ segment")
-                            else validate_segments (count + 1) source_index name_index more)
-                    | _ -> validate_segments (count + 1) source_index name_index more
-                  else
-                    Error
-                      (Printf.sprintf
-                         "invalid mappings segment arity %d (expected 1, 4, or 5)"
-                         arity))
-        in
-        (match validate_segments count source_index name_index segments with
-        | Error _ as error -> error
-        | Ok (next, source_index, name_index) ->
-            validate_lines next source_index name_index rest)
-  in
-  validate_lines 0 0L 0L lines
-
 let validate_source_map_v3 text =
-  try
-    match Yojson.Safe.from_string text with
-    | `Assoc fields -> (
-        match json_field "version" fields with
-        | Some (`Int 3) -> (
-            match
-              (json_string_array "sources" fields,
-               json_string_array "names" fields,
-               json_field "mappings" fields)
-            with
-            | Ok sources, Ok names, Some (`String mappings) -> (
-                match
-                  validate_mappings ~source_count:(List.length sources)
-                    ~name_count:(List.length names) mappings
-                with
-                | Ok decoded_vlq_segments ->
-                    Ok
-                      {
-                        byte_count = String.length text;
-                        source_count = List.length sources;
-                        name_count = List.length names;
-                        decoded_vlq_segments;
-                      }
-                | Error _ as error -> error)
-            | Error message, _, _ | _, Error message, _ -> Error message
-            | _, _, Some _ -> Error "source map mappings must be a string"
-            | _, _, None -> Error "source map is missing mappings")
-        | Some _ -> Error "source map version must be integer 3"
-        | None -> Error "source map is missing version")
-    | _ -> Error "source map must be a JSON object"
-  with Yojson.Json_error message -> Error ("invalid source map JSON: " ^ message)
+  match Source_map_v3.parse text with
+  | Error _ as error -> error
+  | Ok parsed ->
+      Ok
+        { byte_count = parsed.byte_count;
+          source_count = parsed.source_count;
+          name_count = parsed.name_count;
+          decoded_vlq_segments = parsed.decoded_vlq_segments }
+
+let mapped_source_map_names text =
+  match Source_map_v3.parse text with
+  | Error _ as error -> error
+  | Ok parsed -> Ok parsed.mapped_names
 
 let source_map_status = function
   | None -> Source_map_unavailable source_map_gap
@@ -301,153 +151,15 @@ let string_contains text needle =
   in
   if n = 0 then true else loop 0
 
-let flat_encode ?(command = "pluc") ?(timeout_seconds = 5.0) uplc_text =
-  let input_path = ref None in
-  let cleanup () = Option.iter (fun path -> try Sys.remove path with Sys_error _ -> ()) !input_path in
-  Fun.protect ~finally:cleanup (fun () ->
-      try
-        input_path := Some (Filename.temp_file "pascard_flagship_uplc_" ".uplc");
-        match !input_path with
-        | None -> Error "pluc flat input unavailable: temporary path allocation failed"
-        | Some input_path ->
-            Out_channel.with_open_bin input_path (fun channel ->
-                Out_channel.output_string channel uplc_text);
-            let result =
-              Process.run ~timeout_seconds ~command
-                [| command; "--echo"; "--output-format"; "flat"; input_path |]
-            in
-            match result.status with
-            | Process.Process_output_limit reason ->
-                Error ("pluc flat encode output limit exceeded (" ^ reason ^ ")")
-            | _ -> (
-                match result.stdout with
-                | Error reason -> Error ("pluc flat output read failed: " ^ reason)
-                | Ok stdout when Bytes.length stdout = 0 ->
-                    Error
-                      (if result.timed_out then
-                         Printf.sprintf "pluc flat encode timed out (%s)"
-                           (Process.status_description result.status)
-                       else
-                         Printf.sprintf "pluc flat encode unavailable (%s)"
-                           (Process.status_description result.status))
-                | Ok stdout -> (
-                    match result.status with
-                    | Process.Process_exited 0 -> Ok stdout
-                    | _ ->
-                        Error
-                          (Printf.sprintf "pluc flat encode failed (%s)"
-                             (Process.status_description result.status))))
-      with Sys_error message -> Error ("pluc flat input unavailable: " ^ message))
+let parse_cost_line = Measurement_tools.parse_cost_line
+let flat_encode = Measurement_tools.flat_encode
 
-let cost_line line =
-  let length = String.length line in
-  let is_ws = function ' ' | '\t' | '\r' -> true | _ -> false in
-  let rec trim_start index =
-    if index < length && is_ws line.[index] then trim_start (index + 1)
-    else index
-  in
-  let rec trim_end index =
-    if index > 0 && is_ws line.[index - 1] then trim_end (index - 1) else index
-  in
-  let start = trim_start 0 in
-  let finish = trim_end length in
-  let index = ref start in
-  let take literal =
-    let literal_length = String.length literal in
-    if !index + literal_length <= finish
-       && String.sub line !index literal_length = literal
-    then (
-      index := !index + literal_length;
-      true)
-    else false
-  in
-  let skip_ws () =
-    while !index < finish && (line.[!index] = ' ' || line.[!index] = '\t') do
-      index := !index + 1
-    done
-  in
-  let unsigned_int () =
-    let number_start = !index in
-    let value = ref 0 in
-    let overflow = ref false in
-    let rec digits () =
-      if !index < finish then
-        match line.[!index] with
-        | '0' .. '9' as digit ->
-            let digit = Char.code digit - Char.code '0' in
-            if !value > (max_int - digit) / 10 then overflow := true;
-            if not !overflow then value := (!value * 10) + digit;
-            index := !index + 1;
-            digits ()
-        | _ -> ()
-    in
-    digits ();
-    if !index = number_start || !overflow then None else Some !value
-  in
-  if not (take "({cpu:") then None
-  else (
-    skip_ws ();
-    match unsigned_int () with
-    | None -> None
-    | Some cpu ->
-        skip_ws ();
-        if not (take "|") then None
-        else (
-          skip_ws ();
-          if not (take "mem:") then None
-          else (
-            skip_ws ();
-            match unsigned_int () with
-            | None -> None
-            | Some memory ->
-                skip_ws ();
-                if take "})" && !index = finish then Some (cpu, memory)
-                else None)))
-
-let cost_from_output text =
-  let lines = String.split_on_char '\n' text in
-  let rec find = function
-    | [] -> None
-    | line :: rest ->
-        match cost_line line with Some cost -> Some cost | None -> find rest
-  in
-  find lines
-
-let parse_cost_line = cost_from_output
-
-let cost_from_process ~status ~stdout =
-  match cost_from_output (Bytes.to_string stdout) with
-  | Some (cpu, memory) -> Measured_cost { cpu; memory }
-  | None ->
-      Uncosted
-        (Printf.sprintf "pluc emitted no complete cost line (%s)"
-           (Process.status_description status))
-
-let cost_with_data ?(command = "pluc") ?(timeout_seconds = 5.0) ~data uplc_text =
-  let input_path = ref None in
-  let cleanup () = Option.iter (fun path -> try Sys.remove path with Sys_error _ -> ()) !input_path in
-  Fun.protect ~finally:cleanup (fun () ->
-      try
-        input_path := Some (Filename.temp_file "pascard_flagship_cost_" ".uplc");
-        match !input_path with
-        | None -> Uncosted "pluc cost input unavailable: temporary path allocation failed"
-        | Some input_path ->
-            Out_channel.with_open_bin input_path (fun channel ->
-                Out_channel.output_string channel uplc_text);
-            let result =
-              Process.run ~timeout_seconds ~command
-                [| command; "--costs-stdout"; "--arg"; data; input_path |]
-            in
-            if result.timed_out then Uncosted "pluc cost evaluation timed out"
-            else
-              match result.status with
-              | Process.Process_output_limit reason ->
-                  Uncosted ("pluc cost output limit exceeded (" ^ reason ^ ")")
-              | _ -> (
-                  match result.stdout with
-                  | Error reason -> Uncosted ("pluc cost stdout read failed: " ^ reason)
-                  | Ok stdout -> cost_from_process ~status:result.status ~stdout)
-      with Sys_error message -> Uncosted ("pluc cost input unavailable: " ^ message))
+let cost_with_data ?command ?timeout_seconds ~data uplc_text =
+  match
+    Measurement_tools.cost_with_data ?command ?timeout_seconds ~data uplc_text
+  with
+  | Measurement_tools.Measured_cost { cpu; memory } -> Measured_cost { cpu; memory }
+  | Measurement_tools.Uncosted reason -> Uncosted reason
 
 let replace_all text needle replacement =
   let needle_length = String.length needle in

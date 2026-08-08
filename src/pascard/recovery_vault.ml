@@ -7,6 +7,10 @@ module Backend_input = Cabol_backend.Backend_input
 module Backend_config = Cabol_backend.Backend_config
 module Compile = Cabol_backend.Compile
 module Arts = Cabol_backend.Backend_artifacts
+module Source_map = Source_map_v3
+module Measurement = Measurement_tools
+module Eval = Cabol_backend.Eval_reference
+module U = Cabol_uplc.Uplc_ast
 
 let ( let* ) = Result.bind
 
@@ -53,6 +57,7 @@ type cost_measurement =
   | Unavailable_cost of string
 
 type measurement_evidence = {
+  build_fingerprint : string;
   flat_bytes : byte_measurement;
   double_cbor_bytes : byte_measurement;
   claim_cost : cost_measurement;
@@ -440,11 +445,6 @@ let evaluate_artifact (artifact : artifact) data =
 
 let evaluate (compiled : compiled) data = evaluate_artifact compiled.artifact data
 
-let retained_only_site = function
-  | "fc05.claim.label" | "fc05.cancel.label"
-  | "fc05.claim.terminal" | "fc05.cancel.terminal" -> true
-  | _ -> false
-
 let stable_site = function
   | "fc05.redeemer.projection" | "fc05.case.dispatch"
   | "fc05.claim.label" | "fc05.claim.signer" | "fc05.claim.validity"
@@ -455,19 +455,116 @@ let stable_site = function
   | "fc05.cancel.terminal" -> true
   | _ -> false
 
+let encoded_source_name text =
+  let buffer = Buffer.create (String.length text * 3) in
+  String.iter
+    (fun c -> Printf.bprintf buffer "x%02x" (Char.code c))
+    text;
+  Buffer.contents buffer
+
+let contains text needle =
+  let needle_length = String.length needle in
+  let rec loop index =
+    if index + needle_length > String.length text then false
+    else if String.sub text index needle_length = needle then true
+    else loop (index + 1)
+  in
+  needle_length = 0 || loop 0
+
+let mapped_site mapped_names stable_name =
+  List.exists
+    (fun name ->
+      String.equal name stable_name || contains name (encoded_source_name stable_name))
+    mapped_names
+
 let source_map_evidence (artifact : artifact) =
   let locs =
     List.filter (fun (stable_name, _) -> stable_site stable_name)
       artifact.source_map_locs.loc_map
   in
-  List.map
-    (fun (stable_name, loc) ->
-      { stable_name; loc;
-        status =
-          if retained_only_site stable_name then Retained_but_unemitted
-          else Mapped })
-    locs
+  match artifact.backend.source_map_v3 with
+  | None -> Error "FC05 artifact has no source map"
+  | Some source_map -> (
+      match Source_map.parse source_map with
+      | Error message -> Error ("FC05 artifact source map is invalid: " ^ message)
+      | Ok parsed ->
+          Ok
+            (List.map
+               (fun (stable_name, loc) ->
+                 { stable_name; loc;
+                   status =
+                     if mapped_site parsed.mapped_names stable_name then Mapped
+                     else Retained_but_unemitted })
+               locs))
 
-let make_measurement_evidence ~flat_bytes ~double_cbor_bytes ~claim_cost
-    ~cancel_cost =
-  { flat_bytes; double_cbor_bytes; claim_cost; cancel_cost }
+let nonempty_reason context reason =
+  let reason = String.trim reason in
+  if reason = "" then context ^ " unavailable; no diagnostic was returned"
+  else context ^ ": " ^ reason
+
+let replace_all text needle replacement =
+  let needle_length = String.length needle in
+  let buffer = Buffer.create (String.length text) in
+  let rec loop index =
+    if index >= String.length text then ()
+    else if
+      index + needle_length <= String.length text
+      && String.sub text index needle_length = needle
+    then (
+      Buffer.add_string buffer replacement;
+      loop (index + needle_length))
+    else (
+      Buffer.add_char buffer text.[index];
+      loop (index + 1))
+  in
+  loop 0;
+  Buffer.contents buffer
+
+let pluc_data_argument data =
+  let printed = Format.asprintf "(con data %a)" Cabol_uplc.Uplc_pp.pp_data data in
+  List.fold_left
+    (fun text (lower, upper) -> replace_all text lower upper)
+    printed
+    [ ("(constr ", "(Constr "); ("(map ", "(Map "); ("(list ", "(List ");
+      ("(i ", "(I "); ("(b ", "(B ") ]
+
+let measure_artifact ?command ?timeout_seconds (artifact : artifact) ~claim_data
+    ~cancel_data =
+  let flat_bytes, double_cbor_bytes =
+    match
+      Measurement.flat_encode ?command ?timeout_seconds artifact.backend.uplc_text
+    with
+    | Error reason ->
+        let reason = nonempty_reason "flat serialization" reason in
+        (Unavailable_bytes reason,
+         Unavailable_bytes (nonempty_reason "double-CBOR serialization" reason))
+    | Ok flat ->
+        let wrapped_hex = Cabol_common.Cip57.double_cbor_wrap_hex flat in
+        let double_cbor_bytes =
+          if String.length wrapped_hex mod 2 = 0 then
+            Measured_bytes (String.length wrapped_hex / 2)
+          else
+            Unavailable_bytes
+              "double-CBOR serialization unavailable; wrapper returned odd-length hex"
+        in
+        (Measured_bytes (Bytes.length flat), double_cbor_bytes)
+  in
+  let cost label data =
+    let unavailable reason = Unavailable_cost (nonempty_reason label reason) in
+    match evaluate_artifact artifact data with
+    | Eval.Success (Eval.VConst U.Unit) -> (
+        match
+          Measurement.cost_with_data ?command ?timeout_seconds
+            ~data:(pluc_data_argument data) artifact.backend.uplc_text
+        with
+        | Measurement.Measured_cost { cpu; memory } -> Measured_cost { cpu; memory }
+        | Measurement.Uncosted reason -> unavailable reason)
+    | Eval.Success _ -> unavailable "precheck returned a non-unit success"
+    | Eval.Failure reason -> unavailable ("precheck rejected: " ^ reason)
+    | Eval.Unsupported reason -> unavailable ("precheck unsupported: " ^ reason)
+  in
+  { build_fingerprint = artifact.fingerprint;
+    flat_bytes;
+    double_cbor_bytes;
+    claim_cost = cost "Claim cost" claim_data;
+    cancel_cost = cost "Cancel cost" cancel_data }
