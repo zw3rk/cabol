@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Guard the specialized CEK patch's explicit trampoline structure.
+#
+# Copyright (c) Moritz Angermann <moritz@zw3rk.com>, zw3rk pte. ltd.
+# Licensed under Apache 2.0
+
+set -euo pipefail
+
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+PATCH="$SCRIPT_DIR/blaster_prep_cek.patch"
+
+fail() {
+  printf '✗ %s\n' "$*" >&2
+  exit 1
+}
+
+assert_contains() {
+  local needle=$1
+  grep -Fq -- "$needle" "$PATCH" || fail "CEK patch is missing: $needle"
+}
+
+assert_not_contains() {
+  local needle=$1
+  if grep -Fq -- "$needle" "$PATCH"; then
+    fail "CEK patch unexpectedly contains: $needle"
+  fi
+}
+
+# This parses every unified-diff hunk and catches stale line counts.
+git apply --numstat "$PATCH" >/dev/null
+
+assert_contains '+inductive cabolCekAction where'
+assert_contains '+inductive cabolCekWork where'
+assert_contains '+  while !work.isEmpty do'
+assert_contains '+            work := .run onTrue :: .run onFalse :: .join condition :: work'
+assert_contains '+            | onFalse :: onTrue :: remainingResults =>'
+assert_contains '+                results := cabolMkStateIte condition onTrue onFalse :: remainingResults'
+assert_contains '+    return .done (cabolMkDataCaseState dWhnf onConstr err1 err2 err3 err4)'
+
+# Linear CEK transitions use actions. The five remaining calls are scoped
+# symbolic Data branch bodies, which each enter the iterative evaluator.
+assert_contains '+partial def cabolRunCek (remaining : Nat) (state : Expr) : TermElabM Expr := do'
+transition_calls=$(grep -Fc 'cabolRunCek remaining ' "$PATCH" || true)
+[[ "$transition_calls" == 5 ]] || fail "unexpected scoped CEK call count: $transition_calls"
+
+printf '✓ specialized CEK patch uses an explicit worklist trampoline\n'

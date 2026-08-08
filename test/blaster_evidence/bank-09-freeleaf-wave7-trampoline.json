@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "bank-09-twin-bank",
+  "date": "2026-08-08",
+  "claimBoundary": "No free-leaf Valid claim; stack-safe CEK remains hard-deferred by proof cost.",
+  "runnerBranch": "blaster/harden-w7-cek-stack",
+  "runnerCommitAtProbe": "7bca6e8e",
+  "plutusCoreRevision": "0cc9b4604afc33eb3df9c1d44faeeadf63044869",
+  "rawLogPreserved": false,
+  "freeLeafProbe": {
+    "target": "CabolBlaster.PreparedDeep",
+    "prepFuel": 10000,
+    "flags": {
+      "BLASTER_LAKE_PREP_CEK": 1,
+      "BLASTER_LAKE_REUSE": 0,
+      "BLASTER_ALLOW_EXTRA_TARGETS": 1,
+      "BLASTER_LAKE_TIMEOUT_SECONDS": 900
+    },
+    "wallClockLimitSeconds": 900,
+    "result": "timeout",
+    "exitCode": 124,
+    "observedBoundary": "Pinned dependencies and the trampoline-patched PreProcess compiled; Lake reached the final PreparedDeep job without exit 134, which did not complete before the hard cap."
+  },
+  "productRegression": {
+    "target": "CabolBlaster.PreparedComposed",
+    "wallClockLimitSeconds": 300,
+    "result": "build-complete",
+    "exitCode": 0,
+    "lakeJobs": 305
+  }
+}
