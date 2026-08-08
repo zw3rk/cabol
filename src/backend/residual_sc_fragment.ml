@@ -789,10 +789,39 @@ let bounded_authorized_signer_count_at_least ~scope ~context_var ~authorized
     let* validate_head = fresh b ~role:"signer_validate_head" ~index:0 loop_site in
     let* validate_bytes_k = fresh b ~role:"signer_validate_unb_k" ~index:0 membership_site in
     let* validate_bytes = fresh b ~role:"signer_validate_bytes" ~index:0 membership_site in
+    let* validate_equal_k =
+      fresh b ~role:"signer_validate_equals_k" ~index:0 membership_site
+    in
+    let* validate_equal =
+      fresh b ~role:"signer_validate_equals" ~index:0 membership_site
+    in
     let* validate_tail_k = fresh b ~role:"signer_validate_tail_k" ~index:0 loop_site in
     let* validate_tail = fresh b ~role:"signer_validate_tail" ~index:0 loop_site in
     let* decrement_k = fresh b ~role:"signer_validate_decrement_k" ~index:0 loop_site in
     let* remaining2 = fresh b ~role:"signer_validate_remaining2" ~index:0 loop_site in
+    let advance_validated =
+      Cps_builder.letcont loop_sp validate_tail_k [ validate_tail ]
+        (Cps_builder.letcont loop_sp decrement_k [ remaining2 ]
+           (C.TApp
+              (C.TVar validate_self,
+               [ v loop_sp validate_tail; v loop_sp remaining2 ]))
+           (Cps_builder.prim loop_sp C.PSub
+              [ v loop_sp remaining; i loop_sp 1 ] decrement_k))
+        (Cps_builder.prim loop_sp C.PTailList
+           [ v loop_sp validate_xs ] validate_tail_k)
+    in
+    (* [PUnBData] is an intentional full-list validation, not dead
+       projection.  Feed the decoded bytes into a control dependency so the
+       UPLC dead-binding pass cannot erase a possibly-failing decode after an
+       earlier authorized signer has already satisfied membership. *)
+    let validate_decoded =
+      Cps_builder.letcont member_sp validate_equal_k [ validate_equal ]
+        (Cps_builder.if_ member_sp (v member_sp validate_equal)
+           advance_validated (Cps_builder.error member_sp reject))
+        (Cps_builder.prim member_sp C.PEqualsByteString
+           [ v member_sp validate_bytes; v member_sp validate_bytes ]
+           validate_equal_k)
+    in
     let validate_walk =
       Cps_builder.letcont loop_sp validate_null_k [ validate_nil ]
         (Cps_builder.if_ loop_sp (v loop_sp validate_nil) start_authorized
@@ -802,17 +831,7 @@ let bounded_authorized_signer_count_at_least ~scope ~context_var ~authorized
                  (Cps_builder.letcont loop_sp validate_head_k [ validate_head ]
                     (Cps_builder.letcont member_sp validate_bytes_k
                        [ validate_bytes ]
-                       (Cps_builder.letcont loop_sp validate_tail_k
-                          [ validate_tail ]
-                          (Cps_builder.letcont loop_sp decrement_k [ remaining2 ]
-                             (C.TApp
-                                (C.TVar validate_self,
-                                 [ v loop_sp validate_tail;
-                                   v loop_sp remaining2 ]))
-                             (Cps_builder.prim loop_sp C.PSub
-                                [ v loop_sp remaining; i loop_sp 1 ] decrement_k))
-                          (Cps_builder.prim loop_sp C.PTailList
-                             [ v loop_sp validate_xs ] validate_tail_k))
+                       validate_decoded
                        (Cps_builder.prim member_sp C.PUnBData
                           [ v loop_sp validate_head ] validate_bytes_k))
                     (Cps_builder.prim loop_sp C.PHeadList
