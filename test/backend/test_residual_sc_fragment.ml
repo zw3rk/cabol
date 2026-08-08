@@ -64,6 +64,22 @@ let paid_fragment ?(minimum = 5) ?(max_outputs = 8) () =
        ~reject:"paid below minimum" ~overflow_reject:"too many outputs"
        ~success:done_f)
 
+let signer_count_fragment
+    ?(authorized = [ "alice"; "bob"; "carol" ]) ?(threshold = 2)
+    ?(max_signatories = 8) () =
+  let sc = scope () in
+  let done_f = get (F.unit_success ~scope:sc ~site:(site "count-finish" 50)) in
+  get
+    (F.bounded_authorized_signer_count_at_least ~scope:sc ~context_var:"ctx"
+       ~authorized:(List.map Bytes.of_string authorized) ~threshold
+       ~max_signatories ~loop_site:(site "count-loop" 51)
+       ~membership_site:(site "count-membership" 52)
+       ~sum_site:(site "count-sum" 53)
+       ~threshold_site:(site "count-threshold" 54)
+       ~overflow_site:(site "count-overflow" 55)
+       ~reject:"not enough authorized signers"
+       ~overflow_reject:"too many signatories" ~success:done_f)
+
 let program fragment =
   Cps_builder.program ~name:"A4G-S1" ~params:[ "ctx" ]
     ~body:(F.term fragment) ()
@@ -99,16 +115,26 @@ let contains ~needle haystack =
   in
   needle_length = 0 || at 0
 
-let context ~outputs ~signatories ~lower =
+let encoded_name text =
+  let b = Buffer.create (String.length text * 3) in
+  String.iter
+    (fun c -> Buffer.add_string b (Printf.sprintf "x%02x" (Char.code c)))
+    text;
+  Buffer.contents b
+
+let context_data ~outputs ~signatories ~lower =
   let empty = data_list [] in
   let valid = Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower () in
   let txinfo =
     data_constr 0
       [ empty; empty; data_list outputs; data_i 0; empty; empty; empty; valid;
-        data_list (List.map data_b signatories); empty; empty; empty; empty;
+        data_list signatories; empty; empty; empty; empty;
         empty; empty; empty ]
   in
   data_constr 0 [ txinfo; data_i 0; data_constr 0 [] ]
+
+let context ~outputs ~signatories ~lower =
+  context_data ~outputs ~signatories:(List.map data_b signatories) ~lower
 
 let output ~address ~lovelace =
   Cabol_kernel.Sc_fixture.data_teaching_txout ~address ~lovelace ()
@@ -433,6 +459,167 @@ let test_paid_shape_and_order _ =
       assert_equal 0 (count_prim C.PUnConstrData true_branch)
   | _ -> assert_failure "paid null continuation has the wrong CPS ordering"
 
+let test_signer_count_validation _ =
+  let sc = scope () in
+  let done_f = get (F.unit_success ~scope:sc ~site:(site "count-done" 60)) in
+  let call ?(authorized = [ Bytes.of_string "alice" ]) ?(threshold = 1)
+      ?(max_signatories = 8) () =
+    F.bounded_authorized_signer_count_at_least ~scope:sc ~context_var:"ctx"
+      ~authorized ~threshold ~max_signatories
+      ~loop_site:(site "validation-loop" 61)
+      ~membership_site:(site "validation-membership" 62)
+      ~sum_site:(site "validation-sum" 63)
+      ~threshold_site:(site "validation-threshold" 64)
+      ~overflow_site:(site "validation-overflow" 65) ~reject:"reject"
+      ~overflow_reject:"overflow" ~success:done_f
+  in
+  let expect code result =
+    match result with
+    | Error e -> assert_equal code (F.error_code e)
+    | Ok _ -> assert_failure (code ^ " input unexpectedly accepted")
+  in
+  expect "A4G-E-AUTHORIZED" (call ~authorized:[] ());
+  expect "A4G-E-AUTHORIZED"
+    (call ~authorized:[ Bytes.empty ] ());
+  expect "A4G-E-DUPLICATE-AUTHORIZED"
+    (call ~authorized:[ Bytes.of_string "alice"; Bytes.of_string "alice" ] ());
+  expect "A4G-E-AUTHORIZED"
+    (call
+       ~authorized:(List.init 9 (fun i -> Bytes.of_string (string_of_int i)))
+       ());
+  expect "A4G-E-THRESHOLD" (call ~threshold:0 ());
+  expect "A4G-E-THRESHOLD" (call ~threshold:2 ());
+  expect "A4G-E-MAX-SIGNATORIES" (call ~max_signatories:(-1) ());
+  expect "A4G-E-MAX-SIGNATORIES" (call ~max_signatories:9 ())
+
+let test_signer_count_live_semantics _ =
+  let fragment = signer_count_fragment () in
+  let arts, locs = assert_artifacts fragment "authorized-count.uplc" in
+  List.iter
+    (fun (name, line) ->
+      assert_equal (Some (loc line 2)) (List.assoc_opt name locs.loc_map))
+    [ ("count-finish", 50); ("count-loop", 51);
+      ("count-membership", 52); ("count-sum", 53);
+      ("count-threshold", 54); ("count-overflow", 55) ];
+  let ctx signatories = context ~outputs:[] ~signatories ~lower:0 in
+  assert_failure_eval arts (ctx []);
+  assert_failure_eval arts (ctx [ "alice" ]);
+  assert_success_eval arts (ctx [ "alice"; "bob" ]);
+  assert_success_eval arts (ctx [ "bob"; "other"; "carol" ]);
+  assert_failure_eval arts (ctx [ "alice"; "alice"; "other" ]);
+  assert_success_eval arts (ctx [ "alice"; "alice"; "bob"; "bob" ]);
+  assert_failure_eval arts (ctx [ "other"; "other" ]);
+  assert_success_eval arts
+    (ctx [ "alice"; "other"; "other"; "other"; "other"; "other";
+           "other"; "bob" ]);
+  assert_failure_eval arts
+    (ctx [ "alice"; "other"; "other"; "other"; "other"; "other";
+           "other"; "bob"; "carol" ]);
+  assert_failure_eval arts
+    (context_data ~outputs:[] ~signatories:[ data_i 7 ] ~lower:0);
+  let zero_bound = signer_count_fragment ~threshold:1 ~max_signatories:0 () in
+  let zero_arts, _ = assert_artifacts zero_bound "authorized-count-m0.uplc" in
+  assert_failure_eval zero_arts (ctx []);
+  assert_failure_eval zero_arts (ctx [ "alice" ]);
+  assert_no_tselect (F.term fragment)
+
+let test_signer_count_shape_size_and_determinism _ =
+  let fragment = signer_count_fragment () in
+  let term = F.term fragment in
+  assert_equal 3 (count_prim C.PNullList term);
+  assert_equal 3 (count_prim C.PUnBData term);
+  assert_equal 1 (count_prim C.PEqualsByteString term);
+  assert_equal 1 (count_prim C.PAdd term);
+  assert_equal 1 (count_prim C.PSub term);
+  assert_equal 2 (count_prim C.PLte term);
+  assert_equal 1 (count_prim C.PMkNilData term);
+  assert_equal 3 (count_prim C.PBData term);
+  assert_equal 3 (count_prim C.PMkCons term);
+  let arts, locs = assert_artifacts fragment "authorized-count-shape.uplc" in
+  let overflow_bound_k =
+    let needle = encoded_name "signer_overflow_bound_k" in
+    match
+      List.find_opt
+        (fun (name, location) ->
+          location.Cabol_common.Ast.line_start = 55 && contains ~needle name)
+        locs.use_locs
+    with
+    | Some (name, _) -> name
+    | None -> assert_failure "attributed signer overflow continuation is absent"
+  in
+  (match find_cont overflow_bound_k term with
+   | Some
+       ( [ bound_result ],
+         C.TIf
+           ( C.TVar tested,
+             C.TError "too many signatories",
+             allowed_branch ),
+         C.TPrimApp
+           ( C.PLte,
+             [ C.TVar _remaining; C.TValue (C.VInt 0) ],
+             continuation ) ) ->
+       assert_equal bound_result tested;
+       assert_equal overflow_bound_k continuation;
+       assert_equal 0 (count_prim C.PHeadList (C.TError "too many signatories"));
+       assert_equal 0 (count_prim C.PUnBData (C.TError "too many signatories"));
+       assert_bool "in-bound signer branch projects its head"
+         (count_prim C.PHeadList allowed_branch > 0);
+       assert_bool "in-bound signer branch validates bytes"
+         (count_prim C.PUnBData allowed_branch > 0)
+   | _ -> assert_failure "signer overflow is not checked before M+1 projection");
+  let pretty = String.length arts.uplc_text in
+  let compact =
+    Option.value ~default:0 (Option.map String.length arts.uplc_compact_text)
+  in
+  let map =
+    Option.value ~default:0 (Option.map String.length arts.source_map_v3)
+  in
+  Printf.printf "authorized count M3/N8 sizes: %d/%d/%d\n%!" pretty compact map;
+  assert_bool "authorized count pretty size is bounded" (pretty <= 80_000);
+  assert_bool "authorized count compact size is bounded" (compact <= 50_000);
+  assert_bool "authorized count map size is bounded" (map <= 80_000);
+  let authorized8 = List.init 8 (fun index -> "key-" ^ string_of_int index) in
+  let fragment8 =
+    signer_count_fragment ~authorized:authorized8 ~threshold:4 ()
+  in
+  let arts8, _ = assert_artifacts fragment8 "authorized-count-m8.uplc" in
+  let pretty8 = String.length arts8.uplc_text in
+  let compact8 =
+    Option.value ~default:0 (Option.map String.length arts8.uplc_compact_text)
+  in
+  let map8 =
+    Option.value ~default:0 (Option.map String.length arts8.source_map_v3)
+  in
+  Printf.printf "authorized count M8/N8 sizes: %d/%d/%d\n%!"
+    pretty8 compact8 map8;
+  assert_bool "M8 authorized count pretty size is bounded" (pretty8 <= 80_000);
+  assert_bool "M8 authorized count compact size is bounded" (compact8 <= 50_000);
+  assert_bool "M8 authorized count map size is bounded" (map8 <= 80_000);
+  assert_bool "authorized-axis pretty growth is linear and bounded"
+    (pretty8 <= pretty + 20_000);
+  assert_bool "authorized-axis compact growth is linear and bounded"
+    (compact8 <= compact + 12_000);
+  assert_bool "authorized-axis map growth is linear and bounded"
+    (map8 <= map + 20_000);
+  assert_bool "authorized count has attributed generated names"
+    (locs.use_locs <> []);
+  let other = signer_count_fragment () in
+  let other_locs = get (F.to_source_map_locs ~output_file:"authorized-count-shape.uplc" other) in
+  let other_arts = compile other other_locs in
+  let other_artifacts =
+    match other_arts.artifacts with
+    | Some artifacts -> artifacts
+    | None -> assert_failure "deterministic authorized count compile failed"
+  in
+  assert_equal (Cps_pp.term_to_string term)
+    (Cps_pp.term_to_string (F.term other));
+  assert_equal locs.loc_map other_locs.loc_map;
+  assert_equal locs.use_locs other_locs.use_locs;
+  assert_equal arts.uplc_text other_artifacts.uplc_text;
+  assert_equal arts.uplc_compact_text other_artifacts.uplc_compact_text;
+  assert_equal arts.source_map_v3 other_artifacts.source_map_v3;
+  assert_equal arts.build_fingerprint other_artifacts.build_fingerprint
+
 let uplc_nodes term =
   let rec go = function
     | U.Var _ | U.Constant _ | U.Error | U.Builtin _ -> 1
@@ -508,6 +695,10 @@ let suite =
          "composed evaluation" >:: test_composed_evaluation;
          "paid boundaries" >:: test_paid_boundaries;
          "paid shape and ordering" >:: test_paid_shape_and_order;
+         "signer count validation" >:: test_signer_count_validation;
+         "signer count live semantics" >:: test_signer_count_live_semantics;
+         "signer count shape size determinism"
+         >:: test_signer_count_shape_size_and_determinism;
          "sizes attribution determinism" >:: test_sizes_attribution_and_determinism ]
 
 let () = run_test_tt_main suite
