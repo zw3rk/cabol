@@ -4858,6 +4858,45 @@ let assert_surface_error ~label ?contains source =
                (String.lowercase_ascii needle))
            out.diagnostics)
 
+let assert_surface_residual_syntax_error ~label source =
+  let out = Surface.compile source in
+  assert_bool (label ^ ": no artifacts") (out.artifacts = None);
+  assert_bool (label ^ ": Error diagnostic") (Diagnostic.has_error out.diagnostics);
+  assert_bool (label ^ ": CLOG-RESIDUAL-SC diagnostic")
+    (List.exists
+       (fun d -> String.equal d.Diagnostic.code "CLOG-RESIDUAL-SC")
+       out.diagnostics)
+
+let test_w11_b_surface_residual_statement_boundaries _ =
+  let goal = "\n:- residual_sc.\n" in
+  let malformed =
+    [
+      ("tx_signed_by missing period", "tx_signed_by(ben)\n");
+      ("tx_signed_by trailing junk", "tx_signed_by(ben) FACT evil.\n");
+      ("tx_lower_bound missing period", "tx_lower_bound(1000)\n");
+      ("tx_lower_bound trailing junk", "tx_lower_bound(1000) FACT evil.\n");
+      ("tx_paid_to missing period", "tx_paid_to(ben,40)\n");
+      ("tx_paid_to trailing junk", "tx_paid_to(ben,40) FACT evil.\n");
+    ]
+  in
+  List.iter
+    (fun (label, fact) -> assert_surface_residual_syntax_error ~label (fact ^ goal))
+    malformed;
+  List.iter
+    (fun (label, fact) ->
+      assert_surface_residual_syntax_error ~label
+        ("tx_signed_by(ben).\n" ^ fact ^ "tx_paid_to(ben,40).\n" ^ goal))
+    [
+      ("malformed lower bound between valid clauses", "tx_lower_bound(1000) FACT evil.\n");
+    ];
+  List.iter
+    (fun (label, fact) ->
+      assert_surface_residual_syntax_error ~label
+        ("tx_lower_bound(1000).\n" ^ fact ^ "tx_signed_by(ben).\n" ^ goal))
+    [
+      ("malformed paid-to between valid clauses", "tx_paid_to(ben,40) FACT evil.\n");
+    ]
+
 let test_w11_b_surface_residual_order_integrity _ =
   let residual = "tx_signed_by(ben).\n:- residual_sc.\n" in
   let cases =
@@ -5068,6 +5107,8 @@ let suite =
          >:: test_w11_b_surface_signer_count_validation;
          "W11-B residual integrity is order-independent"
          >:: test_w11_b_surface_residual_order_integrity;
+         "W11-B residual tx_* statements require exact boundaries"
+         >:: test_w11_b_surface_residual_statement_boundaries;
          "W11-B normal FACT/RULE surface remains unchanged"
          >:: test_w11_b_surface_residual_normal_program_unchanged;
          "W11-B residual singleton duplicates are rejected"
