@@ -60,6 +60,8 @@ val blueprint_json :
 
 module Basic_ir = Basic_ir
 module Basic_types = Basic_types
+module Basic_core = Basic_core
+module Basic_check = Basic_check
 module Residual = Residual
 module Surface = Surface
 module Syntax = Syntax
