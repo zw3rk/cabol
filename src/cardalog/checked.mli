@@ -54,6 +54,13 @@ type atom = {
   arguments : term list;
 }
 
+type aggregate =
+  | Count of {
+      source : Syntax.aggregate;
+      span : Syntax.span;
+      result : term;
+    }
+
 type binding_state = string list
 
 type goal = {
@@ -61,6 +68,7 @@ type goal = {
   span : Syntax.span;
   negated : bool;
   atom : atom;
+  aggregate : aggregate option;
   binding_before : binding_state;
   binding_after : binding_state;
 }

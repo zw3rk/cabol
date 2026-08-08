@@ -18,6 +18,12 @@
        (package cabol))
 
 (test
+       (name test_aggregate_foundation)
+       (libraries cabol.cardalog ounit2 str)
+       (modules test_aggregate_foundation)
+       (package cabol))
+
+(test
        (name test_planner)
        (libraries cabol.cardalog ounit2 str)
        (modules test_planner)

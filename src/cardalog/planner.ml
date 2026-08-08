@@ -1,49 +1,40 @@
 (** Pure C3c dependency, stratification, finite-bound, and mode analysis. *)
-
 module StringMap = Map.Make (String)
 module StringSet = Set.Make (String)
 module IntMap = Map.Make (Int)
 module IntSet = Set.Make (Int)
-
 type polarity =
   | Positive
   | Negative
-
 type dependency = {
   caller : string;
   callee : string;
   polarity : polarity;
   goal_span : Syntax.span;
 }
-
 type recursion =
   | Acyclic
   | Positive_recursion_deferred
-
 type finite_bound = {
   predicate : string;
   maximum : Z.t;
 }
-
 type scheduled_goal = {
   source_index : int;
   goal : Checked.goal;
   binding_before : Checked.binding_state;
   binding_after : Checked.binding_state;
 }
-
 type rule_plan = {
   span : Syntax.span;
   head : Checked.atom;
   goals : scheduled_goal list;
 }
-
 type scc = {
   id : int;
   members : string list;
   stratum : int;
 }
-
 type predicate_plan = {
   name : string;
   determinism : Checked.determinism;
@@ -56,11 +47,9 @@ type predicate_plan = {
   recursion : recursion;
   declaration_span : Syntax.span;
 }
-
 type semantic_status =
   | Supported
   | Deferred
-
 type semantic_limitations = {
   relation_multiplicity : semantic_status;
   rule_solution_multiplicity : semantic_status;
@@ -69,7 +58,6 @@ type semantic_limitations = {
   transaction_ledger_row_identity : semantic_status;
   duplicate_derivation_analysis : semantic_status;
 }
-
 type t = {
   catalog : Fact_catalog.t;
   predicates : predicate_plan list;
@@ -78,22 +66,17 @@ type t = {
   rules : rule_plan list;
   limitations : semantic_limitations;
 }
-
 type error = {
   code : string;
   span : Syntax.span;
   message : string;
 }
-
 let make_error code span message = { code; span; message }
-
 let format_error error =
   Printf.sprintf "%s: %s: %s" error.code
     (Syntax.string_of_span error.span)
     error.message
-
 let string_of_error = format_error
-
 let ( let* ) result f = match result with Ok value -> f value | Error _ as e -> e
 
 let compare_position left right =
@@ -102,11 +85,9 @@ let compare_position left right =
   else
     let line = Int.compare left.Syntax.line right.Syntax.line in
     if line <> 0 then line else Int.compare left.Syntax.column right.Syntax.column
-
 let compare_span left right =
   let start = compare_position left.Syntax.start_pos right.Syntax.start_pos in
   if start <> 0 then start else compare_position left.Syntax.end_pos right.Syntax.end_pos
-
 let compare_string_list left right =
   let rec loop left right =
     match (left, right) with
@@ -118,7 +99,6 @@ let compare_string_list left right =
         if comparison = 0 then loop left_rest right_rest else comparison
   in
   loop left right
-
 let sort_uniq compare values =
   let sorted = List.sort compare values in
   let rec loop previous = function
@@ -129,7 +109,6 @@ let sort_uniq compare values =
         | _ -> value :: loop (Some value) rest)
   in
   loop None sorted
-
 let first_or_default_span (program : Checked.program) =
   let default =
     {
@@ -149,7 +128,20 @@ let first_or_default_span (program : Checked.program) =
       None program
   in
   Option.value earliest ~default
-
+let first_aggregate_goal (program : Checked.program) =
+  let first_in_goals goals =
+    List.find_map
+      (fun goal ->
+        match goal.Checked.aggregate with Some _ -> Some goal | None -> None)
+      goals
+  in
+  List.find_map
+    (fun (statement : Checked.statement) ->
+      match statement.Checked.form with
+      | Checked.Rule rule -> first_in_goals rule.body
+      | Checked.Query query -> first_in_goals query.goals
+      | Checked.Predicate _ | Checked.Fact _ -> None)
+    program
 let declarations_of_program (program : Checked.program) :
     ((Checked.declaration * Syntax.span) StringMap.t, error) result =
   let rec loop declarations = function
@@ -166,14 +158,12 @@ let declarations_of_program (program : Checked.program) :
     | _ :: rest -> loop declarations rest
   in
   loop StringMap.empty program
-
 let declaration_for declarations name =
   match StringMap.find_opt name declarations with
   | Some (declaration, _) -> Ok declaration
   | None ->
       Error
         (Printf.sprintf "checked IR refers to undeclared predicate `%s`" name)
-
 let declaration_for_goal declarations goal =
   match StringMap.find_opt goal.Checked.atom.predicate declarations with
   | Some (declaration, _) -> Ok declaration
@@ -182,12 +172,10 @@ let declaration_for_goal declarations goal =
         (make_error "CLOG-E2202" goal.Checked.atom.span
            (Printf.sprintf "checked IR refers to undeclared predicate `%s`"
               goal.Checked.atom.predicate))
-
 let bound_error_span declarations fallback predicate =
   match StringMap.find_opt predicate declarations with
   | Some (_, span) -> span
   | None -> fallback
-
 let validate_bounds declarations program_span supplied =
   let sorted =
     List.sort
@@ -237,13 +225,11 @@ let validate_bounds declarations program_span supplied =
                (Printf.sprintf "missing finite bound for predicate `%s`" name))
   in
   require_all names
-
 let catalog_for_predicate (catalog : Fact_catalog.t) name =
   List.find_opt
     (fun (predicate : Fact_catalog.predicate_catalog) ->
       String.equal predicate.predicate name)
     catalog.predicates
-
 let validate_admitted_bounds declarations program_span bound_map
     (catalog : Fact_catalog.t) =
   let rec first_exceeding predicate maximum number = function
@@ -273,7 +259,6 @@ let validate_admitted_bounds declarations program_span bound_map
                  (Printf.sprintf "missing fact catalog predicate `%s`" name)))
   in
   loop (StringMap.bindings declarations)
-
 let validate_atom
     (declarations : (Checked.declaration * Syntax.span) StringMap.t)
     (atom : Checked.atom) =
@@ -291,7 +276,6 @@ let validate_atom
                 "checked IR predicate `%s` expects arity %d, found %d"
                 atom.predicate expected actual))
       else Ok declaration
-
 let checked_rules
     (declarations : (Checked.declaration * Syntax.span) StringMap.t)
     (program : Checked.program) =
@@ -318,7 +302,6 @@ let checked_rules
     | _ :: rest -> loop rules edges rest
   in
   loop [] [] program
-
 type tarjan_state = {
   next_index : int;
   indices : int StringMap.t;
@@ -327,7 +310,6 @@ type tarjan_state = {
   on_stack : StringSet.t;
   components : string list list;
 }
-
 let pop_component node stack on_stack =
   let rec loop members stack on_stack =
     match stack with
@@ -338,7 +320,6 @@ let pop_component node stack on_stack =
         else loop (head :: members) tail on_stack
   in
   loop [] stack on_stack
-
 let graph_add graph caller callee =
   let current = Option.value (StringMap.find_opt caller graph) ~default:[] in
   let successors =
@@ -346,7 +327,6 @@ let graph_add graph caller callee =
     else List.sort String.compare (callee :: current)
   in
   StringMap.add caller successors graph
-
 let graph_for_nodes nodes edges =
   let graph =
     List.fold_left
@@ -356,7 +336,6 @@ let graph_for_nodes nodes edges =
   List.fold_left
     (fun graph edge -> graph_add graph edge.caller edge.callee)
     graph edges
-
 let tarjan graph nodes =
   let initial =
     {
@@ -418,7 +397,6 @@ let tarjan graph nodes =
   state.components
   |> List.map (List.sort String.compare)
   |> List.sort compare_string_list
-
 let component_map components =
   List.mapi
     (fun id members -> (id, members))
@@ -427,9 +405,8 @@ let component_map components =
        (fun map (id, members) ->
          List.fold_left
            (fun map name -> StringMap.add name id map)
-           map members)
+       map members)
        StringMap.empty
-
 let compare_dependency left right =
   let caller = String.compare left.caller right.caller in
   if caller <> 0 then caller
@@ -453,7 +430,6 @@ let internal_negative_edge component_of edge =
   with
   | Some caller, Some callee -> caller = callee && edge.polarity = Negative
   | _ -> false
-
 let stratum_map components component_of edges =
   let outgoing =
     List.fold_left
@@ -515,7 +491,6 @@ let recursion_for component_id members dependencies component_of =
           dependencies
   then Positive_recursion_deferred
   else Acyclic
-
 let syntax_term_variables source =
   let rec loop term =
     match term.Syntax.node with
@@ -888,6 +863,12 @@ let explain plan =
     @ predicate_fact_lines @ rule_lines)
 
 let plan ~bounds (program : Checked.program) =
+  match first_aggregate_goal program with
+  | Some goal ->
+      Error
+        (make_error "CLOG-E2403" goal.span
+           "aggregate scheduling/finite-bound proof is the next C4c phase; Count is not planned or executed")
+  | None ->
   let program_span = first_or_default_span program in
   let* declarations = declarations_of_program program in
   let* bound_map = validate_bounds declarations program_span bounds in

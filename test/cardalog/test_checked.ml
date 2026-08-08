@@ -188,7 +188,12 @@ let test_public_ast_negated_arity_is_located _ =
   in
   let goal =
     {
-      S.node = { S.negated = true; atom = { node = atom; span = atom_span } };
+      S.node =
+        {
+          S.negated = true;
+          atom = { node = atom; span = atom_span };
+          aggregate = None;
+        };
       span = atom_span;
     }
   in
