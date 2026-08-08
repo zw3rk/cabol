@@ -12,6 +12,9 @@ type span = {
 type keyword =
   | Program
   | Contract
+  | Target
+  | Validator
+  | Parameter
   | Dim
   | Let
   | Const
@@ -88,6 +91,9 @@ let logical_tokens (line : logical_line) = line.tokens
 let keyword_name = function
   | Program -> "PROGRAM"
   | Contract -> "CONTRACT"
+  | Target -> "TARGET"
+  | Validator -> "VALIDATOR"
+  | Parameter -> "PARAMETER"
   | Dim -> "DIM"
   | Let -> "LET"
   | Const -> "CONST"
@@ -117,6 +123,9 @@ let keyword_of_word word =
   match String.uppercase_ascii word with
   | "PROGRAM" -> Some Program
   | "CONTRACT" -> Some Contract
+  | "TARGET" -> Some Target
+  | "VALIDATOR" -> Some Validator
+  | "PARAMETER" -> Some Parameter
   | "DIM" -> Some Dim
   | "LET" -> Some Let
   | "CONST" -> Some Const

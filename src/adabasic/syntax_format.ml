@@ -23,6 +23,7 @@ let binary_operator = function
 
 let unary_operator = function
   | Negate -> "-"
+  | Positive -> "+"
 
 let quote_string value =
   "\"" ^ String.concat "\"\"" (String.split_on_char '"' value) ^ "\""
@@ -89,6 +90,8 @@ and statement_lines level (statement : statement) =
   | Require value -> [ indent level ("REQUIRE " ^ expression value) ]
   | Accept -> [ indent level "ACCEPT" ]
   | Reject message -> [ indent level ("REJECT " ^ quote_string message) ]
+  | Assign (name, value) ->
+      [ indent level (name.spelling ^ " = " ^ expression value) ]
   | If (condition, then_block, else_block) ->
       indent level ("IF " ^ expression condition ^ " THEN")
       :: block_lines (level + 1) then_block
@@ -109,13 +112,56 @@ and statement_lines level (statement : statement) =
       @ [ indent level "END SELECT" ]
 
 let format program =
-  let envelope =
-    match program.envelope.kind with
-    | Program -> "PROGRAM "
-    | Contract -> "CONTRACT "
-  in
-  String.concat "\n"
-    ((envelope ^ program.envelope.name.spelling)
-     :: List.concat_map (item_lines 0) program.items)
+  match program.validators with
+  | [] ->
+      let envelope =
+        match program.envelope.kind with
+        | Program -> "PROGRAM "
+        | Contract -> "CONTRACT "
+      in
+      String.concat "\n"
+        ((envelope ^ program.envelope.name.spelling)
+         :: List.concat_map (item_lines 0) program.items)
+  | validators ->
+      let target =
+        match program.target with
+        | Some target when
+            String.lowercase_ascii target.spelling = "cardano.plutusv3" ->
+            "Cardano.PlutusV3"
+        | Some target -> target.spelling
+        | None -> "Cardano.PlutusV3"
+      in
+      let purpose = function
+        | Spending -> "SPENDING"
+        | Minting -> "MINTING"
+        | Certifying -> "CERTIFYING"
+        | Rewarding -> "REWARDING"
+        | Voting -> "VOTING"
+        | Proposing -> "PROPOSING"
+        | Unsupported_purpose identifier -> identifier.spelling
+      in
+      let validator_lines (validator : Syntax_ast.validator) =
+        let header =
+          "VALIDATOR " ^ validator.name.spelling ^ " " ^ purpose validator.purpose
+        in
+        let parameters =
+          List.map
+            (fun (parameter : Syntax_ast.parameter) ->
+              indent 1
+                ("PARAMETER " ^ parameter.name.spelling ^ " AS "
+                 ^ parameter.type_name.spelling))
+            validator.parameters
+        in
+        header
+        :: parameters
+        @ List.map (fun item -> String.concat "\n" (item_lines 1 item))
+             validator.items
+        @ [ "END VALIDATOR" ]
+      in
+      String.concat "\n"
+        (("CONTRACT " ^ program.envelope.name.spelling)
+         :: ("TARGET " ^ target)
+         :: List.concat_map validator_lines validators
+         @ [ "END CONTRACT" ])
 
 let format_program = format

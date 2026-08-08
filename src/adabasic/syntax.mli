@@ -21,6 +21,9 @@ type span = {
 type keyword =
   | Program
   | Contract
+  | Target
+  | Validator
+  | Parameter
   | Dim
   | Let
   | Const

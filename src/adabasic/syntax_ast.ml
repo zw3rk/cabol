@@ -12,6 +12,7 @@ type type_name = {
 
 type unary_operator =
   | Negate
+  | Positive
 
 type binary_operator =
   | Multiply
@@ -58,6 +59,7 @@ type statement_node =
   | Require of expr
   | Accept
   | Reject of string
+  | Assign of identifier * expr
   | If of expr * block * block
   | Select of expr * case_arm list * default_arm option
 
@@ -90,6 +92,34 @@ type envelope_kind =
   | Program
   | Contract
 
+type target = {
+  spelling : string;
+  span : Syntax.span;
+}
+
+type purpose =
+  | Spending
+  | Minting
+  | Certifying
+  | Rewarding
+  | Voting
+  | Proposing
+  | Unsupported_purpose of identifier
+
+type parameter = {
+  name : identifier;
+  type_name : type_name;
+  span : Syntax.span;
+}
+
+type validator = {
+  name : identifier;
+  purpose : purpose;
+  parameters : parameter list;
+  items : item list;
+  span : Syntax.span;
+}
+
 type envelope = {
   kind : envelope_kind;
   name : identifier;
@@ -100,6 +130,8 @@ type program = {
   envelope : envelope;
   items : item list;
   span : Syntax.span;
+  target : target option;
+  validators : validator list;
 }
 
 let identifier_name (identifier : identifier) = identifier.spelling
