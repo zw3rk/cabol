@@ -77,6 +77,19 @@ Prompt: `lode/GOAL-PROMPT-WAVE5.md`
 Still hard-deferred: free-leaf bank-09 Halt; residualizer fast-path productization;
 ctf-02 START / bank-06 exact-mint; L2 multi-script; L3 auto-localization.
 
+
+## 2026-08-08 wave-5 close — A1 productized; hybrid-04 no-go; bank-10 claim honesty
+
+Coordinator merges: Lane C 385d4bec, Lane A bcca3421, Lane B d263766f.
+make test-blaster-status 24/24.
+
+- **A1:** bank-09 PreparedComposed product path + CEK fast path rebuild green
+  (lode/critical-review/bank09-a1-productize-2026-08-08/). Free-leaf still deferred.
+  Open substrate: PREP_CEK vs product-bridges patch conflict on CekMachine.lean.
+- **C1:** bank-04 output-datum residual CEK no-go (not landed); bank-05 input-side
+  already no-go; remaining 01/07/08 still partial.
+- **R1:** bank-10 claim honesty locked to first-account-out / first-match CEK.
+
 ## P0 — Docs / status honesty (low risk, high clarity)
 
 | ID | Item | Done when | Status |
