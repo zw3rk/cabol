@@ -284,6 +284,8 @@ let build_relations cardano =
       Some (Cardano_relations.Typed_table cardano.validity_lower)
     else if String.equal name "tx_output" && declaration_is_reserved name then
       Some (Cardano_relations.Typed_table cardano.outputs)
+    else if String.equal name "tx_redeemer_int" && declaration_is_reserved name then
+      Some (Cardano_relations.Typed_table cardano.redeemer_int)
     else None
   in
   let rec loop acc = function
