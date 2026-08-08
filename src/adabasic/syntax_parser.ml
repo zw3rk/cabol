@@ -230,6 +230,47 @@ and parse_postfix ~fallback (base : expr) (tokens : Syntax.token list) =
              rest)
   | _ -> Ok (base, tokens)
 
+and parse_call_arguments (open_token : Syntax.token)
+    (tokens : Syntax.token list) =
+  let rec arguments reversed = function
+    | (close : Syntax.token) :: rest when
+        (match close.kind with
+         | Punctuation RParen -> true
+         | _ -> false) ->
+        Ok (List.rev reversed, close, rest)
+    | remaining ->
+        (match parse_expression ~fallback:open_token.span remaining with
+         | Error error -> Error error
+         | Ok (argument, after) ->
+             (match after with
+              | (close : Syntax.token) :: rest
+                when
+                  (match close.kind with
+                   | Punctuation RParen -> true
+                   | _ -> false) ->
+                  Ok (List.rev (argument :: reversed), close, rest)
+              | (comma : Syntax.token) :: rest ->
+                  (match comma.kind with
+                   | Punctuation Comma ->
+                       (match rest with
+                        | [] ->
+                            error_at comma.span malformed
+                              "call requires an expression after ','"
+                        | next :: _ ->
+                            (match next.kind with
+                             | Punctuation RParen ->
+                                 error_at comma.span malformed
+                                   "call requires an expression after ','"
+                             | _ -> arguments (argument :: reversed) rest))
+                   | _ ->
+                       error_at comma.span malformed
+                         "call arguments require comma separators")
+              | [] ->
+                  error_at open_token.span malformed
+                    "expected ')' to close call"))
+  in
+  arguments [] tokens
+
 and parse_primary ~fallback (tokens : Syntax.token list) =
   match tokens with
   | [] -> error_at fallback malformed "expected an expression"
@@ -242,9 +283,26 @@ and parse_primary ~fallback (tokens : Syntax.token list) =
             | Ok value -> finish (make_expr (Integer value) token.span) rest)
        | String value -> finish (make_expr (String value) token.span) rest
        | Identifier spelling ->
-           finish
-             (make_expr (Identifier { spelling; span = token.span }) token.span)
-             rest
+           let identifier : Syntax_ast.identifier =
+             { spelling; span = token.span }
+           in
+           (match rest with
+            | open_token :: after_open ->
+                (match open_token.kind with
+                 | Punctuation LParen ->
+                     (match
+                        parse_call_arguments open_token after_open
+                      with
+                      | Error error -> Error error
+                      | Ok (arguments, close_token, after) ->
+                          finish
+                            (make_expr (Call (identifier, arguments))
+                               { start = token.span.start;
+                                 stop = close_token.span.stop })
+                            after)
+                 | _ ->
+                     finish (make_expr (Identifier identifier) token.span) rest)
+            | [] -> finish (make_expr (Identifier identifier) token.span) rest)
        | Keyword True -> finish (make_expr (Boolean true) token.span) rest
        | Keyword False -> finish (make_expr (Boolean false) token.span) rest
        | Punctuation LParen ->
@@ -850,6 +908,15 @@ and validate_expr declared expression =
           (Printf.sprintf "undefined identifier %S" name.spelling)
   | Field_projection (expression, _) ->
       validate_expr declared expression
+  | Call (_, arguments) ->
+      let rec validate_arguments = function
+        | [] -> Ok ()
+        | argument :: rest ->
+            (match validate_expr declared argument with
+             | Error error -> Error error
+             | Ok () -> validate_arguments rest)
+      in
+      validate_arguments arguments
   | Parenthesized expression | Unary (_, expression) ->
       validate_expr declared expression
   | Binary (_, left, right) ->
@@ -912,7 +979,8 @@ let purpose_of_token (token : Syntax.token) : (Syntax_ast.purpose, error) result
      error_at token.span malformed
        "expected a validator purpose (SPENDING, MINTING, CERTIFYING, REWARDING, VOTING, or PROPOSING)"
 
-let parse_parameter_line (line : Syntax.logical_line) =
+let parse_parameter_line (line : Syntax.logical_line) :
+    (Syntax_ast.parameter, error) result =
  match line_tokens line with
  | parameter_token :: name_token :: as_token :: type_token :: []
    when is_keyword Syntax.Parameter parameter_token
@@ -1021,8 +1089,25 @@ let parse_canonical_contract lines header_token name =
             | Error error -> Error error
             | Ok (declaration, next) ->
                 declarations next (declaration :: reversed))
-       | _ -> validators cursor [] (List.rev reversed)
-   and validators cursor reversed type_declarations =
+       | _ -> functions cursor [] (List.rev reversed)
+   and functions cursor reversed type_declarations =
+     if cursor >= Array.length array then
+       error_at (eof_span filename (Array.to_list array)) malformed
+         "CONTRACT requires VALIDATOR and END CONTRACT"
+     else
+       let current = line_tokens array.(cursor) in
+       match first_token current with
+       | Some token when is_keyword Syntax.Function token ->
+           (match
+              Syntax_function_parser.parse array ~index:cursor
+                ~parse_expression:parse_full_expression
+            with
+            | Error error -> Error error
+            | Ok (function_declaration, next) ->
+                functions next (function_declaration :: reversed)
+                  type_declarations)
+       | _ -> validators cursor [] type_declarations (List.rev reversed)
+   and validators cursor reversed type_declarations functions =
      if cursor >= Array.length array then
        error_at (eof_span filename (Array.to_list array)) malformed
          "CONTRACT requires END CONTRACT"
@@ -1038,14 +1123,15 @@ let parse_canonical_contract lines header_token name =
              | Some token -> token
              | None -> header_token
            in
-           Ok (List.rev reversed, type_declarations, cursor, end_token)
+           Ok (List.rev reversed, type_declarations, functions, cursor, end_token)
        else
          match first_token current with
          | Some token when is_keyword Syntax.Validator token ->
              (match parse_canonical_validator array cursor with
               | Error error -> Error error
               | Ok (validator, next) ->
-                  validators next (validator :: reversed) type_declarations)
+                  validators next (validator :: reversed) type_declarations
+                    functions)
          | Some token ->
              error_at token.span malformed
                "expected VALIDATOR or END CONTRACT"
@@ -1055,7 +1141,7 @@ let parse_canonical_contract lines header_token name =
    in
    match declarations 2 [] with
    | Error error -> Error error
-   | Ok (validators, type_declarations, end_index, end_token) ->
+   | Ok (validators, type_declarations, functions, end_index, end_token) ->
        if end_index <> Array.length array - 1 then
          error_at
            (first_token_span_with filename (Array.to_list array)
@@ -1069,7 +1155,7 @@ let parse_canonical_contract lines header_token name =
          Ok
            { envelope; items = [];
              span = { start = header_token.span.start; stop = end_token.span.stop };
-             target = Some target; type_declarations; validators }
+             target = Some target; type_declarations; functions; validators }
  in
  if Array.length array < 2 then
    error_at (eof_span filename (Array.to_list array)) malformed
@@ -1136,7 +1222,8 @@ let parse_lines ~filename lines =
                       { envelope; items;
                         span =
                           { start = envelope_token.span.start; stop = last.stop };
-                        target = None; type_declarations = []; validators = [] }
+                        target = None; type_declarations = []; functions = [];
+                        validators = [] }
                     in
                     (match validate program with
                      | Error error -> Error error

@@ -17,6 +17,8 @@
 
 type error = Syntax.error
 
+val malformed : string
+
 val parse :
   filename:string -> string ->
   (Syntax_ast.program, error) result
