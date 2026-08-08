@@ -314,6 +314,7 @@ let finish_program ~(name : string)
 
 %token <int> INT
 %token <string> IDENT
+%token <string> STRING
 %token PROGRAM PARAMS PURPOSE REDEEMER SCHEMA TYPE ENUM VARIANT RECORD
 %token FUNCTION END_FUNCTION CALL ADD
 %token ACCEPT REJECT LET
@@ -322,6 +323,8 @@ let finish_program ~(name : string)
 %token REQUIRE_BETWEEN
 %token REQUIRE_TRUE REQUIRE_FALSE
 %token REQUIRE_SCHEMA_LOCK
+%token REQUIRE_TX_SIGNED_BY REQUIRE_TX_SIGNER_COUNT
+%token REQUIRE_TX_LOWER_BOUND REQUIRE_TX_VALUE_PAID_TO
 %token IF_TRUE_ACCEPT IF_EQ_ACCEPT IF_NE_ACCEPT IF_GT_ACCEPT IF_GE_ACCEPT
 %token IF_EQ IF_NE IF_LT IF_LE IF_GT IF_GE ELSE END_IF
 %token CASE WHEN OTHERWISE END_CASE
@@ -644,6 +647,15 @@ call_args:
 
 (** One atomic require (no [and] chain). *)
 simple_require:
+  | REQUIRE_TX_SIGNED_BY signer = legacy_pkh
+    { Require_cardano (Cardano_signed_by signer) }
+  | REQUIRE_TX_SIGNER_COUNT threshold = INT
+      authorized = legacy_pkhs
+    { Require_cardano (Cardano_signer_count_at_least (threshold, authorized)) }
+  | REQUIRE_TX_LOWER_BOUND n = INT
+    { Require_cardano (Cardano_validity_starts_at_or_after n) }
+  | REQUIRE_TX_VALUE_PAID_TO addr = legacy_pkh need = INT
+    { Require_cardano (Cardano_value_paid_to_at_least (addr, need)) }
   | REQUIRE context = IDENT DOT tx = IDENT DOT method_name = IDENT
       LPAREN signer = IDENT RPAREN
     {
@@ -752,6 +764,16 @@ simple_require:
           message = "value-insufficient";
         }
     }
+  ;
+
+legacy_pkh:
+  | id = IDENT { id }
+  | quoted = STRING { quoted }
+  ;
+
+legacy_pkhs:
+  | pkh = legacy_pkh { [ pkh ] }
+  | pkh = legacy_pkh rest = legacy_pkhs { pkh :: rest }
   ;
 
 (** [require-eq a b and require-le c d and …] — desugars to nested [Seq]. *)

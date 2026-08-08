@@ -6476,6 +6476,260 @@ let test_pc_id02_canonical_non_spending_fails_closed _ =
          contains_substr (String.lowercase_ascii diagnostic.message) "spending")
        out.diagnostics)
 
+let pc_id03_legacy_source =
+  "program LegacyAliases\n\
+   require-tx-signed-by \"a1\"\n\
+   require-tx-signer-count 2 a1 a2 a3\n\
+   require-tx-lower-bound 1000\n\
+   require-tx-value-paid-to \"addr1\" 40\n\
+   accept\n"
+
+let test_pc_id03_legacy_aliases_parse_exact_ast _ =
+  match (pc_id02_parse pc_id03_legacy_source).body with
+  | Pascard.Ast.Seq
+      ( Pascard.Ast.Require_cardano
+          (Pascard.Ast.Cardano_signed_by "a1"),
+        Pascard.Ast.Seq
+          ( Pascard.Ast.Require_cardano
+              (Pascard.Ast.Cardano_signer_count_at_least
+                 (2, [ "a1"; "a2"; "a3" ])),
+            Pascard.Ast.Seq
+              ( Pascard.Ast.Require_cardano
+                  (Pascard.Ast.Cardano_validity_starts_at_or_after 1000),
+                Pascard.Ast.Seq
+                  ( Pascard.Ast.Require_cardano
+                      (Pascard.Ast.Cardano_value_paid_to_at_least
+                         ("addr1", 40)),
+                    Pascard.Ast.Accept ) ) ) ) ->
+      ()
+  | _ -> assert_failure "PC-ID-03 legacy aliases did not parse exactly"
+
+let test_pc_id03_legacy_plans_match_canonical _ =
+  let legacy =
+    match
+      Pascard.Lower.lower_program (pc_id02_parse pc_id02_fc01_legacy_source)
+    with
+    | Ok (Pascard.Lower.Cardano plan) -> plan
+    | Ok _ -> assert_failure "legacy FC01 did not produce Cardano plan"
+    | Error msg -> assert_failure ("legacy FC01 lower failed: " ^ msg)
+  in
+  let canonical =
+    match Pascard.Lower.lower_program (pc_id02_parse pc_id02_fc01_source) with
+    | Ok (Pascard.Lower.Cardano plan) -> plan
+    | Ok _ -> assert_failure "canonical FC01 did not produce Cardano plan"
+    | Error msg -> assert_failure ("canonical FC01 lower failed: " ^ msg)
+  in
+  assert_equal legacy canonical;
+  let legacy =
+    match
+      Pascard.Lower.lower_program (pc_id02_parse pc_id02_fc03_legacy_source)
+    with
+    | Ok (Pascard.Lower.Cardano plan) -> plan
+    | Ok _ -> assert_failure "legacy FC03 did not produce Cardano plan"
+    | Error msg -> assert_failure ("legacy FC03 lower failed: " ^ msg)
+  in
+  let canonical =
+    match Pascard.Lower.lower_program (pc_id02_parse pc_id02_fc03_source) with
+    | Ok (Pascard.Lower.Cardano plan) -> plan
+    | Ok _ -> assert_failure "canonical FC03 did not produce Cardano plan"
+    | Error msg -> assert_failure ("canonical FC03 lower failed: " ^ msg)
+  in
+  assert_equal legacy canonical
+
+let test_pc_id03_ordinary_legacy_matches_canonical_artifacts _ =
+  let legacy =
+    pc_id02_residual_artifacts ~label:"PC-ID-03 legacy"
+      pc_id02_fc01_legacy_source
+  in
+  let canonical =
+    pc_id02_residual_artifacts ~label:"PC-ID-03 canonical" pc_id02_fc01_source
+  in
+  assert_equal ~msg:"legacy/canonical UPLC" canonical.uplc_text legacy.uplc_text;
+  assert_equal ~msg:"legacy/canonical source map" canonical.source_map_v3
+    legacy.source_map_v3
+
+let test_pc_id03_legacy_matches_canonical_eval _ =
+  let legacy_fc01 =
+    pc_id02_residual_artifacts ~label:"PC-ID-03 legacy FC01"
+      pc_id02_fc01_legacy_source
+  in
+  let canonical_fc01 =
+    pc_id02_residual_artifacts ~label:"PC-ID-03 canonical FC01"
+      pc_id02_fc01_source
+  in
+  let fixture = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let fc01_data ~signatories ~paid =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories
+      ~validity_lower:2000 ~output_addrs:[ ("ben", paid) ] fixture
+  in
+  pc_id02_acceptance ~label:"PC-ID-03 FC01 positive" ~expected:true
+    canonical_fc01 legacy_fc01
+    (fc01_data ~signatories:[ "ben" ] ~paid:50);
+  pc_id02_acceptance ~label:"PC-ID-03 FC01 negative" ~expected:false
+    canonical_fc01 legacy_fc01
+    (fc01_data ~signatories:[ "ben" ] ~paid:39);
+  let legacy_fc03 =
+    pc_id02_residual_artifacts ~label:"PC-ID-03 legacy FC03"
+      pc_id02_fc03_legacy_source
+  in
+  let canonical_fc03 =
+    pc_id02_residual_artifacts ~label:"PC-ID-03 canonical FC03"
+      pc_id02_fc03_source
+  in
+  let fc03_data signatories =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories fixture
+  in
+  pc_id02_acceptance ~label:"PC-ID-03 FC03 positive" ~expected:true
+    canonical_fc03 legacy_fc03 (fc03_data [ "a1"; "a2" ]);
+  pc_id02_acceptance ~label:"PC-ID-03 FC03 negative" ~expected:false
+    canonical_fc03 legacy_fc03 (fc03_data [ "a1" ])
+
+let test_pc_id03_legacy_controls_stay_compatible _ =
+  let assert_legacy_error ~source ~message =
+    let out = Pascard.compile_source source in
+    assert_equal None out.artifacts;
+    assert_bool ("legacy control diagnostic: " ^ message)
+      (List.exists
+         (fun (diagnostic : Diagnostic.t) ->
+           diagnostic.code = "PC-RESIDUAL-SC"
+           && contains_substr
+                (String.lowercase_ascii diagnostic.message)
+                (String.lowercase_ascii message))
+         out.diagnostics)
+  in
+  assert_legacy_error
+    ~source:"program MissingAccept\nrequire-tx-signed-by alice\n"
+    ~message:"accept";
+  assert_legacy_error
+    ~source:"program RejectTerminal\nrequire-tx-signed-by alice\nreject\n"
+    ~message:"reject";
+  assert_legacy_error
+    ~source:
+      "program WrongPurpose\npurpose minting\nrequire-tx-signed-by alice\n\
+       accept\n"
+    ~message:"purpose";
+  assert_legacy_error
+    ~source:
+      "program MixedCompatibility\nrequire-tx-signed-by alice\n\
+       require-eq 1 1\naccept\n"
+    ~message:"unknown line";
+  assert_legacy_error
+    ~source:
+      "program QuotedWhitespace\nrequire-tx-signed-by \"alice bob\"\naccept\n"
+    ~message:"malformed residual require";
+  assert_legacy_error
+    ~source:
+      "program OppositeQuote\nrequire-tx-signed-by \"alice'bob\"\naccept\n"
+    ~message:"malformed quoting";
+  assert_legacy_error
+    ~source:
+      "program InlineComment\nrequire-tx-signed-by alice // note\naccept\n"
+    ~message:"malformed residual require"
+
+let test_pc_id03_legacy_comments_and_quoted_delimiters _ =
+  let quoted_source =
+    "program QuotedDelimiters\n\
+     require-tx-signed-by \"{alice\"\n\
+     require-tx-value-paid-to \"(*vault\" 1\n\
+     accept\n"
+  in
+  let quoted =
+    pc_id02_residual_artifacts ~label:"PC-ID-03 quoted delimiters"
+      quoted_source
+  in
+  let fixture = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let quoted_data =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ "{alice" ]
+      ~output_addrs:[ ("(*vault", 1) ] fixture
+  in
+  assert_bool "quoted comment delimiters remain predicate data"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data quoted quoted_data));
+  let commented_source =
+    "program LegacyComment\n\
+     (*\n\
+       require-tx-signed-by attacker\n\
+     *)\n\
+     require-tx-signed-by ben\n\
+     accept\n"
+  in
+  let commented =
+    pc_id02_residual_artifacts ~label:"PC-ID-03 legacy block comment"
+      commented_source
+  in
+  let data signatories =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories fixture
+  in
+  assert_bool "real block-comment clause is ignored"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data commented
+          (data [ "attacker" ])));
+  assert_bool "substantive clause after block comment remains active"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data commented (data [ "ben" ])));
+  let boundary_source =
+    "program CommentBoundary\n\
+     require-tx-signer-count 2 a1(* separator *)a2\n\
+     accept\n"
+  in
+  let boundary_program = pc_id02_parse boundary_source in
+  (match Pascard.Lower.lower_program boundary_program with
+  | Ok
+      (Pascard.Lower.Cardano
+         (Pascard.Lower.Threshold
+            { threshold = 2; authorized = [ "a1"; "a2" ] })) ->
+      ()
+  | Ok _ -> assert_failure "block comment fused legacy signer tokens"
+  | Error msg -> assert_failure ("block comment boundary lower: " ^ msg));
+  ignore
+    (pc_id02_residual_artifacts ~label:"PC-ID-03 block comment boundary"
+       boundary_source);
+  let unterminated =
+    Pascard.compile_source
+      "program BadComment\nrequire-tx-signed-by alice\n(* unfinished\n"
+  in
+  assert_equal None unterminated.artifacts;
+  assert_bool "unterminated block comment fails clearly"
+    (List.exists
+       (fun (diagnostic : Diagnostic.t) ->
+         diagnostic.code = "PC-RESIDUAL-SC"
+         && contains_substr
+              (String.lowercase_ascii diagnostic.message)
+              "unterminated (* block comment")
+       unterminated.diagnostics)
+
+let test_pc_id03_comments_do_not_route_ordinary_source _ =
+  let source =
+    "program Commented\n\
+     # require-tx-signed-by ignored; { and (* are comment data\n\
+     (* compatibility keywords inside a multiline comment are inert:\n\
+        require-tx-lower-bound 1000\n\
+        require-tx-signer-count 1 a1\n\
+     *)\n\
+     require-eq 1 1\n\
+     // require-tx-value-paid-to ignored; { and (* are comment data\n\
+     accept\n"
+  in
+  let out = Pascard.compile_source source in
+  assert_artifacts_ok ~label:"PC-ID-03 comment route" out;
+  match out.artifacts with
+  | None -> assert_failure "comment route lost artifacts"
+  | Some artifacts ->
+      assert_equal ~msg:"comments keep ordinary route" None
+        artifacts.residual_mode;
+  let canonical =
+    "program CanonicalCommented;\n\
+     begin\n\
+       (*\n\
+         require-tx-signed-by attacker\n\
+       *)\n\
+       require Context.Tx.SignedBy(ben);\n\
+       accept\n\
+     end.\n"
+  in
+  assert_artifacts_ok ~label:"PC-ID-03 canonical comment route"
+    (Pascard.compile_source canonical)
+
 let assert_public_residual_artifact ~label source =
   let out = Pascard.compile_source source in
   assert_artifacts_ok ~label out;
@@ -6640,6 +6894,20 @@ let suite =
          >:: test_pc_id02_invalid_canonical_plans_fail_lower;
          "PC-ID-02 canonical non-Spending fails closed"
          >:: test_pc_id02_canonical_non_spending_fails_closed;
+         "PC-ID-03 legacy aliases parse exact AST"
+         >:: test_pc_id03_legacy_aliases_parse_exact_ast;
+         "PC-ID-03 legacy plans match canonical"
+         >:: test_pc_id03_legacy_plans_match_canonical;
+         "PC-ID-03 legacy/canonical artifacts agree"
+         >:: test_pc_id03_ordinary_legacy_matches_canonical_artifacts;
+         "PC-ID-03 legacy/canonical evaluations agree"
+         >:: test_pc_id03_legacy_matches_canonical_eval;
+         "PC-ID-03 legacy controls stay compatible"
+         >:: test_pc_id03_legacy_controls_stay_compatible;
+         "PC-ID-03 legacy comments and quoted delimiters"
+         >:: test_pc_id03_legacy_comments_and_quoted_delimiters;
+         "PC-ID-03 comments do not route ordinary source"
+         >:: test_pc_id03_comments_do_not_route_ordinary_source;
          "PC-ID-01 legacy residual positive routes"
          >:: test_pc_id01_legacy_positive_routes;
          "PC-ID-01 malformed residual scaffolding fails closed"
