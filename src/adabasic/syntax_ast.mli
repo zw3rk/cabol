@@ -1,0 +1,109 @@
+(** Located AST for the additive structured AdaBasic syntax path. *)
+
+[@@@warning "-30"]
+
+type identifier = {
+  spelling : string;
+  span : Syntax.span;
+}
+
+type type_name = {
+  spelling : string;
+  span : Syntax.span;
+}
+
+type unary_operator =
+  | Negate
+
+type binary_operator =
+  | Multiply
+  | Divide
+  | Add
+  | Subtract
+  | Equal
+  | Not_equal
+  | Less
+  | Less_equal
+  | Greater
+  | Greater_equal
+
+type expr = {
+  node : expr_node;
+  span : Syntax.span;
+}
+
+and expr_node =
+  | Integer of Z.t
+  | Boolean of bool
+  | String of string
+  | Identifier of identifier
+  | Parenthesized of expr
+  | Unary of unary_operator * expr
+  | Binary of binary_operator * expr * expr
+
+type literal =
+  | Integer_literal of Z.t
+  | Boolean_literal of bool
+  | String_literal of string
+
+type declaration_node =
+  | Dim of identifier * type_name
+  | Let of identifier * expr
+  | Const of identifier * expr
+
+type declaration = {
+  node : declaration_node;
+  span : Syntax.span;
+}
+
+type statement_node =
+  | Require of expr
+  | Accept
+  | Reject of string
+  | If of expr * block * block
+  | Select of expr * case_arm list * default_arm option
+
+and statement = {
+  node : statement_node;
+  span : Syntax.span;
+}
+
+and item =
+  | Declaration of declaration
+  | Statement of statement
+
+and block = {
+  items : item list;
+  span : Syntax.span;
+}
+
+and case_arm = {
+  pattern : literal;
+  body : block;
+  span : Syntax.span;
+}
+
+and default_arm = {
+  body : block;
+  span : Syntax.span;
+}
+
+type envelope_kind =
+  | Program
+  | Contract
+
+type envelope = {
+  kind : envelope_kind;
+  name : identifier;
+  span : Syntax.span;
+}
+
+type program = {
+  envelope : envelope;
+  items : item list;
+  span : Syntax.span;
+}
+
+val identifier_name : identifier -> string
+val type_name_name : type_name -> string
+val literal_of_expr : expr -> literal option

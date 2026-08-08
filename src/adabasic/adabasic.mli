@@ -63,3 +63,6 @@ module Basic_types = Basic_types
 module Residual = Residual
 module Surface = Surface
 module Syntax = Syntax
+module Syntax_ast = Syntax_ast
+module Syntax_parser = Syntax_parser
+module Syntax_format = Syntax_format

@@ -5663,6 +5663,351 @@ let test_w8_001_surface_source_residual_sc _ =
       assert_bool "ABAS surface residual −"
         (Eval_reference.is_failure ev_bad)
 
+(* ABAS-ID-03: focused characterization of the additive located syntax path. *)
+let a2a_parse ~filename source =
+  match Syntax_parser.parse ~filename source with
+  | Ok program -> program
+  | Error error ->
+      assert_failure
+         (Printf.sprintf "A2a parse failed: %s"
+            (Syntax_parser.error_to_string error))
+
+let a2a_error ~filename source =
+  match Syntax_parser.parse ~filename source with
+  | Ok _ -> assert_failure "A2a parse unexpectedly succeeded"
+  | Error error -> error
+
+let a2a_assert_error ~label ~filename ~line ~column ~code source =
+  let error = a2a_error ~filename source in
+  assert_equal ~msg:(label ^ ": code") ~printer:(fun s -> s) code error.code;
+  assert_equal ~msg:(label ^ ": filename") ~printer:(fun s -> s) filename
+    error.span.start.filename;
+  assert_equal ~msg:(label ^ ": line") ~printer:string_of_int line
+    error.span.start.line;
+  assert_equal ~msg:(label ^ ": column") ~printer:string_of_int column
+    error.span.start.column
+
+let test_abas_id_03_case_and_literals _ =
+  let program : Syntax_ast.program =
+    a2a_parse ~filename:"case.abas"
+      "cOnTrAcT MixedCase\nDIM Owner AS Account\nLET Balance = owner\nREQUIRE BALANCE = 1\nACCEPT\n"
+  in
+  assert_equal Syntax_ast.Contract program.envelope.kind;
+  assert_equal "MixedCase" program.envelope.name.spelling;
+  (match List.hd program.items with
+   | Syntax_ast.Declaration
+        ({ node = Syntax_ast.Dim (name, type_name); _ } :
+          Syntax_ast.declaration) ->
+        assert_equal "Owner" name.spelling;
+        assert_equal "Account" type_name.spelling
+   | _ -> assert_failure "expected DIM Owner AS Account");
+  (match List.nth program.items 1 with
+   | Syntax_ast.Declaration
+        ({ node = Syntax_ast.Let (name, value); _ } :
+          Syntax_ast.declaration) ->
+        assert_equal "Balance" name.spelling;
+        (match value.node with
+         | Syntax_ast.Identifier identifier ->
+             assert_equal "owner" identifier.spelling
+         | _ -> assert_failure "expected differently-cased owner reference")
+   | _ -> assert_failure "expected LET Balance")
+
+let test_abas_id_03_numbers_booleans_strings_precedence _ =
+  let program : Syntax_ast.program =
+    a2a_parse ~filename:"literals.abas"
+      "PROGRAM Literals\nDIM Limit AS INT\nLET Huge = 123456789012345678901234567890\nLET Negative = -987654321098765432109876543210\nLET Truth = TRUE\nLET Text = \"a\"\"b\"\nLET Value = 1 + 2 * 3 >= -(Limit - 1)\nACCEPT\n"
+  in
+  let declaration index : Syntax_ast.declaration =
+    match List.nth program.items index with
+    | Syntax_ast.Declaration declaration -> declaration
+    | Syntax_ast.Statement _ -> assert_failure "expected declaration"
+  in
+  (match (declaration 1).node with
+   | Syntax_ast.Let (_, { node = Syntax_ast.Integer value; _ }) ->
+        assert_equal
+          (Z.of_string "123456789012345678901234567890") value
+   | _ -> assert_failure "huge positive integer is not Z.t");
+  (match (declaration 2).node with
+   | Syntax_ast.Let (_, { node = Syntax_ast.Integer value; _ }) ->
+        assert_equal
+          (Z.of_string "-987654321098765432109876543210") value
+   | _ -> assert_failure "direct negative integer is not Z.t");
+  (match (declaration 3).node with
+   | Syntax_ast.Let (_, { node = Syntax_ast.Boolean value; _ }) ->
+        assert_equal true value
+   | _ -> assert_failure "expected TRUE");
+  (match (declaration 4).node with
+   | Syntax_ast.Let (_, { node = Syntax_ast.String value; _ }) ->
+        assert_equal "a\"b" value
+   | _ -> assert_failure "expected doubled-quote string");
+  (match (declaration 5).node with
+   | Syntax_ast.Let (_, expression) ->
+        (match expression.node with
+         | Syntax_ast.Binary (Syntax_ast.Greater_equal, left, right) ->
+             (match left.node with
+              | Syntax_ast.Binary (Syntax_ast.Add, one, product) ->
+                (match one.node, product.node with
+                 | Syntax_ast.Integer one, Syntax_ast.Binary
+                     (Syntax_ast.Multiply, two, three) ->
+                     (match two.node, three.node with
+                      | Syntax_ast.Integer two, Syntax_ast.Integer three ->
+                          assert_equal (Z.of_int 1) one;
+                          assert_equal (Z.of_int 2) two;
+                          assert_equal (Z.of_int 3) three
+                      | _ -> assert_failure "expected integer product")
+                 | _ -> assert_failure "expected additive left side")
+              | _ -> assert_failure "expected additive left side");
+             (match right.node with
+              | Syntax_ast.Unary
+                (Syntax_ast.Negate, { node = Syntax_ast.Parenthesized inner; _ }) ->
+                (match inner.node with
+                 | Syntax_ast.Binary
+                     (Syntax_ast.Subtract, { node = Syntax_ast.Identifier limit; _ },
+                      { node = Syntax_ast.Integer one_less; _ }) ->
+                     assert_equal "Limit" limit.spelling;
+                     assert_equal (Z.of_int 1) one_less
+                 | _ -> assert_failure "expected Limit - 1")
+              | _ -> assert_failure "expected negated parenthesized right side")
+         | _ -> assert_failure "unexpected expression precedence")
+   | _ -> assert_failure "expected LET Value")
+
+let test_abas_id_03_continuation_spans _ =
+  let program : Syntax_ast.program =
+    a2a_parse ~filename:"continuation.abas"
+      "PROGRAM P\nLET Sum = 1 + _\n  2\nACCEPT\n"
+  in
+  let statement : Syntax_ast.declaration =
+    match List.hd program.items with
+    | Syntax_ast.Declaration declaration -> declaration
+    | Syntax_ast.Statement _ -> assert_failure "expected continued LET"
+  in
+  let span : Syntax.span = statement.span in
+  assert_equal 2 span.start.line;
+  assert_equal 1 span.start.column;
+  assert_equal 3 span.stop.line;
+  assert_equal 4 span.stop.column;
+  assert_equal "continuation.abas" span.start.filename;
+  assert_equal "continuation.abas" span.stop.filename;
+  assert_equal 1 program.envelope.span.start.line;
+  assert_equal 1 program.envelope.span.stop.line;
+  assert_equal 4 program.span.stop.line;
+  assert_bool "header and whole-program spans are distinct"
+    (program.envelope.span.stop.line <> program.span.stop.line)
+
+let test_abas_id_03_bindings_and_references _ =
+  let duplicate =
+    "PROGRAM D\nDIM Owner AS Account\nLET owner = 1\nACCEPT\n"
+  in
+  a2a_assert_error ~label:"duplicate" ~filename:"bindings.abas" ~line:3
+    ~column:5 ~code:"ABAS-E2102" duplicate;
+  let undefined_let =
+    "PROGRAM U\nLET Value = MiSsInG\nACCEPT\n"
+  in
+  a2a_assert_error ~label:"undefined LET" ~filename:"bindings.abas" ~line:2
+    ~column:13 ~code:"ABAS-E2103" undefined_let;
+  let undefined_require =
+    "PROGRAM U\nREQUIRE MiSsInG = 1\nACCEPT\n"
+  in
+  a2a_assert_error ~label:"undefined REQUIRE" ~filename:"bindings.abas"
+    ~line:2 ~column:9 ~code:"ABAS-E2103" undefined_require;
+  ignore
+    (a2a_parse ~filename:"bindings.abas"
+        "PROGRAM Forward\nREQUIRE Later = 1\nLET Later = 1\nACCEPT\n" :
+        Syntax_ast.program)
+
+let test_abas_id_03_structural_errors _ =
+  let empty_then =
+    "PROGRAM E\nIF TRUE THEN\nELSE\nREJECT \"no\"\nEND IF\n"
+  in
+  a2a_assert_error ~label:"empty THEN" ~filename:"structure.abas" ~line:2
+    ~column:1 ~code:"ABAS-E2101" empty_then;
+  let empty_else =
+    "PROGRAM E\nIF TRUE THEN\nACCEPT\nELSE\nEND IF\n"
+  in
+  a2a_assert_error ~label:"empty ELSE" ~filename:"structure.abas" ~line:4
+    ~column:1 ~code:"ABAS-E2101" empty_else;
+  let malformed_sources =
+    [
+      ("missing ELSE",
+        "PROGRAM E\nIF TRUE THEN\nACCEPT\nEND IF\n");
+      ("missing END IF",
+        "PROGRAM E\nIF TRUE THEN\nACCEPT\nELSE\nREJECT \"no\"\n");
+      ("missing END SELECT",
+        "PROGRAM E\nSELECT CASE 1\nCASE 1\nACCEPT\n");
+      ("empty CASE",
+        "PROGRAM E\nSELECT CASE 1\nCASE 1\nCASE ELSE\nREJECT \"no\"\nEND SELECT\n");
+      ("malformed CASE",
+        "PROGRAM E\nSELECT CASE 1\nCASE TRUE FALSE\nACCEPT\nEND SELECT\n");
+      ("empty CASE ELSE",
+        "PROGRAM E\nSELECT CASE 1\nCASE 1\nACCEPT\nCASE ELSE\nEND SELECT\n");
+    ]
+  in
+  List.iter
+    (fun (label, source) ->
+      let error = a2a_error ~filename:"structure.abas" source in
+      assert_equal ~msg:(label ^ ": code") "ABAS-E2101" error.code;
+      assert_equal ~msg:(label ^ ": filename") "structure.abas"
+         error.span.start.filename)
+    malformed_sources;
+  a2a_assert_error ~label:"missing LET expression" ~filename:"expression.abas"
+    ~line:2 ~column:8 ~code:"ABAS-E2101"
+    "PROGRAM E\nLET X =\nACCEPT\n";
+  a2a_assert_error ~label:"missing REQUIRE expression" ~filename:"expression.abas"
+    ~line:2 ~column:8 ~code:"ABAS-E2101"
+    "PROGRAM E\nREQUIRE\nACCEPT\n";
+  a2a_assert_error ~label:"missing SELECT CASE expression"
+    ~filename:"expression.abas" ~line:2 ~column:12 ~code:"ABAS-E2101"
+    "PROGRAM E\nSELECT CASE\nCASE 1\nACCEPT\nEND SELECT\n";
+  a2a_assert_error ~label:"missing CASE literal" ~filename:"expression.abas"
+    ~line:3 ~column:5 ~code:"ABAS-E2101"
+    "PROGRAM E\nSELECT CASE 1\nCASE\nACCEPT\nEND SELECT\n";
+  a2a_assert_error ~label:"trailing unary minus" ~filename:"expression.abas"
+    ~line:2 ~column:10 ~code:"ABAS-E2101"
+    "PROGRAM E\nLET X = -\nACCEPT\n"
+
+let test_abas_id_03_terminals_and_unreachable _ =
+  let assert_code label source code =
+    let error = a2a_error ~filename:"control.abas" source in
+    assert_equal ~msg:(label ^ ": code") code error.code;
+    assert_equal ~msg:(label ^ ": filename") "control.abas"
+      error.span.start.filename
+  in
+  assert_code "missing terminal" "PROGRAM M\nREQUIRE TRUE\n" "ABAS-E2105";
+  assert_code "direct after terminal"
+    "PROGRAM M\nACCEPT\nREQUIRE TRUE\n" "ABAS-E2104";
+  assert_code "IF after terminal"
+    "PROGRAM M\nIF TRUE THEN\nACCEPT\nELSE\nREJECT \"no\"\nEND IF\nREQUIRE TRUE\n"
+    "ABAS-E2104";
+  assert_code "SELECT after terminal"
+    "PROGRAM M\nSELECT CASE 1\nCASE 1\nACCEPT\nCASE ELSE\nREJECT \"no\"\nEND SELECT\nREQUIRE TRUE\n"
+    "ABAS-E2104";
+  ignore
+    (a2a_parse ~filename:"control.abas"
+        "PROGRAM M\nIF TRUE THEN\nACCEPT\nELSE\nREJECT \"no\"\nEND IF\n" :
+        Syntax_ast.program);
+  ignore
+    (a2a_parse ~filename:"control.abas"
+        "PROGRAM M\nSELECT CASE 1\nCASE 1\nACCEPT\nCASE ELSE\nREJECT \"no\"\nEND SELECT\n" :
+        Syntax_ast.program)
+
+let rec a2a_expr_shape (expression : Syntax_ast.expr) =
+  match expression.node with
+  | Syntax_ast.Integer value -> "I:" ^ Z.to_string value
+  | Syntax_ast.Boolean value -> "B:" ^ string_of_bool value
+  | Syntax_ast.String value -> "S:" ^ value
+  | Syntax_ast.Identifier identifier -> "N:" ^ identifier.spelling
+  | Syntax_ast.Parenthesized inner -> "P(" ^ a2a_expr_shape inner ^ ")"
+  | Syntax_ast.Unary (Syntax_ast.Negate, inner) ->
+      "U(-," ^ a2a_expr_shape inner ^ ")"
+  | Syntax_ast.Binary (operator, left, right) ->
+      let op =
+         match operator with
+         | Syntax_ast.Multiply -> "*"
+         | Syntax_ast.Divide -> "/"
+         | Syntax_ast.Add -> "+"
+         | Syntax_ast.Subtract -> "-"
+         | Syntax_ast.Equal -> "="
+         | Syntax_ast.Not_equal -> "<>"
+         | Syntax_ast.Less -> "<"
+         | Syntax_ast.Less_equal -> "<="
+         | Syntax_ast.Greater -> ">"
+         | Syntax_ast.Greater_equal -> ">="
+      in
+      "B(" ^ op ^ "," ^ a2a_expr_shape left ^ "," ^ a2a_expr_shape right ^ ")"
+
+let rec a2a_item_shape (item : Syntax_ast.item) =
+  match item with
+  | Syntax_ast.Declaration declaration ->
+      (match declaration.node with
+        | Syntax_ast.Dim (name, type_name) ->
+            "DIM:" ^ name.spelling ^ ":" ^ type_name.spelling
+        | Syntax_ast.Let (name, value) ->
+            "LET:" ^ name.spelling ^ "=" ^ a2a_expr_shape value
+        | Syntax_ast.Const (name, value) ->
+            "CONST:" ^ name.spelling ^ "=" ^ a2a_expr_shape value)
+  | Syntax_ast.Statement statement ->
+      (match statement.node with
+        | Syntax_ast.Require value -> "REQ:" ^ a2a_expr_shape value
+        | Syntax_ast.Accept -> "ACCEPT"
+        | Syntax_ast.Reject message -> "REJECT:" ^ message
+        | Syntax_ast.If (condition, then_block, else_block) ->
+            "IF:" ^ a2a_expr_shape condition ^ "["
+            ^ a2a_items_shape then_block.items ^ "]["
+            ^ a2a_items_shape else_block.items ^ "]"
+        | Syntax_ast.Select (scrutinee, cases, otherwise) ->
+            let case_shape (arm : Syntax_ast.case_arm) =
+              let pattern =
+                match arm.pattern with
+                | Syntax_ast.Integer_literal value -> "I:" ^ Z.to_string value
+                | Syntax_ast.Boolean_literal value ->
+                    "B:" ^ string_of_bool value
+                | Syntax_ast.String_literal value -> "S:" ^ value
+              in
+              "CASE:" ^ pattern ^ "[" ^ a2a_items_shape arm.body.items ^ "]"
+            in
+            "SELECT:" ^ a2a_expr_shape scrutinee ^ ":"
+            ^ String.concat ";" (List.map case_shape cases)
+            ^ (match otherwise with
+               | None -> ""
+               | Some arm -> ";ELSE:" ^ a2a_items_shape arm.body.items))
+
+and a2a_items_shape (items : Syntax_ast.item list) =
+  String.concat "|" (List.map a2a_item_shape items)
+
+let a2a_program_shape (program : Syntax_ast.program) =
+  let kind =
+    match program.envelope.kind with
+    | Syntax_ast.Program -> "PROGRAM"
+    | Syntax_ast.Contract -> "CONTRACT"
+  in
+  kind ^ ":" ^ program.envelope.name.spelling ^ ":"
+  ^ a2a_items_shape program.items
+
+let test_abas_id_03_select_format_roundtrip _ =
+  let source =
+    "program SelectDemo\nlet Status = 1\nselect case STATUS\ncase 1\nreject \"no\"\ncase else\naccept\nend select\n"
+  in
+  let first : Syntax_ast.program = a2a_parse ~filename:"select.abas" source in
+  let formatted = Syntax_format.format first in
+  assert_bool "canonical SELECT" (contains ~affix:"SELECT CASE" formatted);
+  assert_bool "canonical CASE" (contains ~affix:"CASE 1" formatted);
+  assert_bool "canonical END SELECT" (contains ~affix:"END SELECT" formatted);
+  assert_bool "formatter never emits EVALUATE" (not (contains ~affix:"EVALUATE" formatted));
+  let reparsed : Syntax_ast.program =
+    a2a_parse ~filename:"select-roundtrip.abas" formatted
+  in
+  assert_equal (a2a_program_shape first) (a2a_program_shape reparsed);
+  assert_equal formatted (Syntax_format.format reparsed)
+
+let test_abas_id_03_repeat_parse_filenames _ =
+  let source = "PROGRAM Repeat\nLET Value = 1\nACCEPT\n" in
+  let first : Syntax_ast.program = a2a_parse ~filename:"first.abas" source in
+  let second : Syntax_ast.program = a2a_parse ~filename:"second.abas" source in
+  assert_equal (Syntax_format.format first) (Syntax_format.format second);
+  assert_equal "first.abas" first.envelope.span.start.filename;
+  assert_equal "first.abas" first.span.stop.filename;
+  assert_equal "second.abas" second.envelope.span.start.filename;
+  assert_equal "second.abas" second.span.stop.filename
+
+let test_abas_id_03_legacy_surface_route _ =
+  let sources =
+    [
+      ("terminated",
+        "PROGRAM Legacy\nDIM x AS INT = 1\nIF x > 0 THEN\nACCEPT\nELSE\nREJECT no\nEND IF\n");
+      ("optional END IF",
+        "PROGRAM Legacy\nDIM x AS INT = 1\nIF x > 0 THEN\nACCEPT\nELSE\nREJECT no\n");
+    ]
+  in
+  List.iter
+    (fun (label, source) ->
+      match Surface.parse_program source with
+      | Error error -> assert_failure (label ^ ": " ^ error.message)
+      | Ok program ->
+           assert_accept program label;
+           assert_bool (label ^ ": evaluates to unit")
+             (Eval_reference.is_unit_success (Basic_ir.evaluate_program program)))
+    sources
+
 
 let assert_residual_sc_error ~label src =
   let out = Surface.parse_and_compile src in
@@ -5941,6 +6286,25 @@ let test_w11_b_surface_vesting_paths _ =
 let suite =
   "adabasic"
   >::: [
+         (* ABAS-ID-03: additive located syntax API characterization. *)
+         "ABAS-ID-03: case-insensitive envelopes and references"
+         >:: test_abas_id_03_case_and_literals;
+         "ABAS-ID-03: Z integers, booleans, strings, precedence"
+         >:: test_abas_id_03_numbers_booleans_strings_precedence;
+         "ABAS-ID-03: continuation and envelope/program spans"
+         >:: test_abas_id_03_continuation_spans;
+         "ABAS-ID-03: duplicate, undefined, and forward references"
+         >:: test_abas_id_03_bindings_and_references;
+         "ABAS-ID-03: located structural errors"
+         >:: test_abas_id_03_structural_errors;
+         "ABAS-ID-03: terminal controls and unreachable statements"
+         >:: test_abas_id_03_terminals_and_unreachable;
+         "ABAS-ID-03: SELECT CASE formatter round trip"
+         >:: test_abas_id_03_select_format_roundtrip;
+         "ABAS-ID-03: repeated parsing isolates filenames"
+         >:: test_abas_id_03_repeat_parse_filenames;
+         "ABAS-ID-03: legacy Surface route remains unchanged"
+         >:: test_abas_id_03_legacy_surface_route;
          "ABAS-ID-02: case-insensitive token shapes"
          >:: test_abas_id_02_case_insensitive_shapes;
          "ABAS-ID-02: identifier spelling and keyword classification"

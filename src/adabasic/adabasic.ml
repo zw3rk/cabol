@@ -6,4 +6,7 @@ module Residual = Residual
 module Residual_sc = Residual_sc
 module Surface = Surface
 module Syntax = Syntax
+module Syntax_ast = Syntax_ast
+module Syntax_parser = Syntax_parser
+module Syntax_format = Syntax_format
 include Smoke
