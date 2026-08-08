@@ -7,7 +7,7 @@
  (public_name cabol.karda)
  (libraries cabol.backend cabol.cps cabol.common cabol.kernel)
  (private_modules fc01_cps reference_scalar typed_schema)
- (modules array_core array_ir fc01 fc01_cps fc01_residual fc03_residual karda output_mask output_mask_residual reference reference_scalar smoke residual_sc surface syntax table typed typed_schema))
+ (modules array_core array_ir fc01 fc01_cps fc01_residual fc03_residual fc05 fc05_cps fc05_residual karda output_mask output_mask_residual reference reference_scalar smoke residual_sc surface syntax table typed typed_schema))
 
 ; K4 — Karda CLI: version / compile (residual) / eval / cost. Mirrors cardalog.
 (executable

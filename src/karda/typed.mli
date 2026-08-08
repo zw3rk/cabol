@@ -86,6 +86,19 @@ val add_keyed_projection :
   axis:axis ->
   (schema, schema_error) result
 
+(** Additively enable same-typed scalar [=] for a schema.  Existing schemas
+    retain their earlier vector-only equality behavior unless they opt in. *)
+val with_scalar_equality : schema -> schema
+
+val fc05_schema :
+  output_guard_id:string ->
+  signer_guard_id:string ->
+  output_source:string ->
+  signer_source:string ->
+  output_maximum:Z.t ->
+  signer_maximum:Z.t ->
+  (schema, schema_error) result
+
 type checked_expr = {
   source : Syntax.expr Syntax.located;
   typ : typ;
@@ -102,11 +115,13 @@ and checked_form =
   | Checked_credential_each of checked_expr
   | Checked_lovelace_of of checked_expr
   | Checked_equality_each of checked_expr * checked_expr
+  | Checked_equality of checked_expr * checked_expr
   | Checked_mask_where of checked_expr * checked_expr
   | Checked_reduction of Syntax.reduction * checked_expr
   | Checked_membership of checked_expr * checked_expr
   | Checked_greater_equal of checked_expr * checked_expr
   | Checked_boolean_and of checked_expr * checked_expr
+  | Checked_boolean_or of checked_expr * checked_expr
   | Checked_lookup of checked_expr * checked_expr * checked_expr option
 
 type checked_binding = {

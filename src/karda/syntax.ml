@@ -19,6 +19,7 @@ type expr =
   | Reduction of reduction * expr located
   | Greater_equal of expr located * expr located
   | Boolean_and of expr located * expr located
+  | Boolean_or of expr located * expr located
   | Lookup of expr located * expr located * expr located option
 
 type binding = { name : string located; value : expr located }
@@ -44,7 +45,7 @@ let is_ident_char c = is_ident_start c || (c >= '0' && c <= '9')
 type token_kind =
   | Ident of string | String of string | Integer of Z.t
   | Lbracket | Rbracket | Semicolon | Colon | Dot
-  | In | Where | Apostrophe | Equal | Sum_op | Ge | Amp
+  | In | Where | Apostrophe | Equal | Sum_op | Ge | Amp | Bar
 type token = { kind : token_kind; first : int; last : int }
 
 let lex ~line_no line =
@@ -67,6 +68,7 @@ let lex ~line_no line =
           fail (i + 1) "unexpected `==`; use single `=`"
       | '=' -> one Equal
       | '&' -> one Amp
+      | '|' -> one Bar
       | '+' when i + 1 < String.length line && line.[i + 1] = '/' ->
           loop (i + 2) ({ kind = Sum_op; first = i; last = i + 2 } :: acc)
       | '>' when i + 1 < String.length line && line.[i + 1] = '=' ->
@@ -137,7 +139,23 @@ let expect p kind message =
   | Some t when t.kind = kind -> ignore (take p); Ok t
   | _ -> parse_fail p message
 
-let rec parse_expr p = parse_and p
+let rec parse_expr p = parse_or p
+and parse_or p =
+  match parse_and p with
+  | Error _ as e -> e
+  | Ok left ->
+      let rec loop left =
+        if at p Bar then
+          (ignore (take p);
+           match parse_and p with
+           | Error _ as e -> e
+           | Ok right ->
+               loop (located p (Boolean_or (left, right))
+                       (left.span.start_pos.column - 1)
+                       (right.span.end_pos.column - 1)))
+        else Ok left
+      in
+      loop left
 and parse_and p =
   match parse_where p with
   | Error _ as e -> e
@@ -468,6 +486,7 @@ let rec pretty_expr e =
   | Mask_where (source, mask) -> pretty_expr source ^ " where " ^ pretty_expr mask
   | Greater_equal (left, right) -> pretty_expr left ^ " >= " ^ pretty_expr right
   | Boolean_and (left, right) -> pretty_expr left ^ " & " ^ pretty_expr right
+  | Boolean_or (left, right) -> pretty_expr left ^ " | " ^ pretty_expr right
   | Lookup (source, key, default) ->
       let suffix = match default with
         | None -> "]" | Some value -> "; default:" ^ pretty_expr value ^ "]"

@@ -16,11 +16,13 @@ and checked_form =
   | Checked_credential_each of checked_expr
   | Checked_lovelace_of of checked_expr
   | Checked_equality_each of checked_expr * checked_expr
+  | Checked_equality of checked_expr * checked_expr
   | Checked_mask_where of checked_expr * checked_expr
   | Checked_reduction of Syntax.reduction * checked_expr
   | Checked_membership of checked_expr * checked_expr
   | Checked_greater_equal of checked_expr * checked_expr
   | Checked_boolean_and of checked_expr * checked_expr
+  | Checked_boolean_or of checked_expr * checked_expr
   | Checked_lookup of checked_expr * checked_expr * checked_expr option
 
 type checked_binding = {
@@ -221,12 +223,19 @@ let rec infer ?(names = []) ?resolve_name schema expression =
                  Some (Shaped_array (Boolean, shape))
              | _ -> None
            in
-           (match vector_scalar left right with
-            | Some typ ->
-                Ok { source; typ; form = Checked_equality_each (left, right) }
-            | None ->
-                error ~code:"KARD-E2304" expression
-                  "equality requires a bounded Output vector on the left and matching scalar on the right"))
+           (match left.typ, right.typ with
+            | Scalar left_element, Scalar right_element
+              when schema.allow_scalar_equality
+                   && left_element = right_element ->
+                Ok { source; typ = Scalar Boolean;
+                     form = Checked_equality (left, right) }
+            | _ ->
+                (match vector_scalar left right with
+                 | Some typ ->
+                     Ok { source; typ; form = Checked_equality_each (left, right) }
+                 | None ->
+                     error ~code:"KARD-E2304" expression
+                       "equality requires same-typed scalar operands or a bounded Output vector and matching scalar")))
   | Syntax.Mask_where (source_expr, mask_expr) ->
       (match infer ~names ?resolve_name schema source_expr,
              infer ~names ?resolve_name schema mask_expr with
@@ -289,8 +298,15 @@ let rec infer ?(names = []) ?resolve_name schema expression =
                   {
                     source;
                     typ = Scalar Boolean;
-                    form = Checked_membership (literal_type, projection_type);
-                  }
+                  form = Checked_membership (literal_type, projection_type);
+                }
+            | Scalar Payment_key_hash, Array (Payment_key_hash, Signer)
+            | Scalar Payment_key_hash,
+              Shaped_array (Payment_key_hash, { axis = Signer; _ }) ->
+                Ok
+                  { source;
+                    typ = Scalar Boolean;
+                    form = Checked_membership (literal_type, projection_type) }
             | (Shaped_array (String, _),
                Array (Payment_key_hash, Signer)) ->
                 error ~code:"KARD-E2014" expression
@@ -334,6 +350,18 @@ let rec infer ?(names = []) ?resolve_name schema expression =
             | _ ->
                 error ~code:"KARD-E2016" expression
                   "Boolean conjunction requires scalar Boolean operands"))
+  | Syntax.Boolean_or (left, right) ->
+      (match infer ~names ?resolve_name schema left,
+             infer ~names ?resolve_name schema right with
+       | Error error, _ | _, Error error -> Error error
+       | Ok left, Ok right ->
+           (match left.typ, right.typ with
+            | Scalar Boolean, Scalar Boolean ->
+                Ok { source; typ = Scalar Boolean;
+                     form = Checked_boolean_or (left, right) }
+            | _ ->
+                error ~code:"KARD-E2017" expression
+                  "Boolean disjunction requires scalar Boolean operands"))
   | Syntax.Lookup (source_expr, key_expr, default_expr) ->
       (match source_expr.Syntax.node with
        | Syntax.Projection source_path ->
@@ -409,6 +437,9 @@ let rec infer ?(names = []) ?resolve_name schema expression =
 let check_expr ?(schema = default_schema) expression =
   infer schema expression
 
+let with_scalar_equality schema =
+  { schema with allow_scalar_equality = true }
+
 let check_binding ?(schema = default_schema)
     (binding : Syntax.binding Syntax.located) =
   match check_expr ~schema binding.node.value with
@@ -479,6 +510,8 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
         | Syntax.Greater_equal (left, right) ->
             references left @ references right
         | Syntax.Boolean_and (left, right) ->
+            references left @ references right
+        | Syntax.Boolean_or (left, right) ->
             references left @ references right
         | Syntax.Lookup (source, key, default) ->
             references source @ references key
@@ -651,6 +684,52 @@ let fc01_scalar_schema ~guard_id ~source ~maximum =
       ([ "tx"; "validity"; "from" ], Posix_time);
       ([ "tx"; "validity"; "to" ], Posix_time) ]
 
+let fc05_schema ~output_guard_id ~signer_guard_id ~output_source
+    ~signer_source ~output_maximum ~signer_maximum =
+  if Z.sign output_maximum < 0 || Z.sign signer_maximum < 0 then
+    Error { code = "KARD-E2401"; path = "tx.outputs/tx.signatories";
+            message = "FC05 output and signer guard maxima must be non-negative" }
+  else
+    let output_bound =
+      Dynamic { guard_id = output_guard_id; source = output_source;
+                maximum = output_maximum }
+    in
+    let signer_bound =
+      Dynamic { guard_id = signer_guard_id; source = signer_source;
+                maximum = signer_maximum }
+    in
+    match update_projection_bound default_schema
+            ~path:[ "tx"; "outputs"; "address" ] ~element:Address
+            ~axis:Output ~bound:output_bound with
+    | Error error -> Error error
+    | Ok schema ->
+        (match update_projection_bound schema
+                 ~path:[ "tx"; "outputs"; "value" ] ~element:Value
+                 ~axis:Output ~bound:output_bound with
+         | Error error -> Error error
+         | Ok schema ->
+             (match update_projection_bound schema
+                      ~path:[ "tx"; "signatories" ]
+                      ~element:Payment_key_hash ~axis:Signer ~bound:signer_bound with
+              | Error error -> Error error
+              | Ok schema ->
+                  let scalars =
+                    [ ([ "datum"; "beneficiary" ], Payment_key_hash);
+                      ([ "datum"; "custodian" ], Payment_key_hash);
+                      ([ "datum"; "amount" ], Lovelace);
+                      ([ "datum"; "deadline" ], Posix_time);
+                      ([ "tx"; "validity"; "from" ], Posix_time);
+                      ([ "redeemer"; "action" ], String) ]
+                  in
+                  (match List.fold_left
+                    (fun result (path, element) ->
+                      match result with
+                      | Error _ as error -> error
+                      | Ok schema -> add_scalar_projection schema ~path ~element)
+                    (Ok schema) scalars with
+                   | Error _ as error -> error
+                   | Ok schema -> Ok (with_scalar_equality schema))))
+
 let validate_checked_plan (checked : checked_program) =
   let value name =
     List.find_map
@@ -722,7 +801,7 @@ let validate_checked_plan (checked : checked_program) =
                  | Checked_membership (needle, haystack) ->
                      named "authorized" needle
                      && projection [ "tx"; "signatories" ] haystack
-                 | _ -> false
+               | _ -> false
                in
                let votes_form =
                  match votes.form with

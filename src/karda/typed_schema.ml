@@ -102,6 +102,7 @@ type schema = {
   projections : projection list;
   keyed_projections : keyed_projection list;
   scalar_projections : scalar_projection list;
+  allow_scalar_equality : bool;
 }
 
 type schema_error = {
@@ -122,7 +123,8 @@ let default_schema =
         axis = Signer; bound = Unbounded };
       { path = [ "tx"; "mint"; "quantity" ]; element = Integer;
         axis = Asset; bound = Unbounded };
-    ]; keyed_projections = []; scalar_projections = [] }
+    ]; keyed_projections = []; scalar_projections = [];
+    allow_scalar_equality = false }
 
 let same_projection (left : projection) (right : projection) =
   left.element = right.element && left.axis = right.axis
