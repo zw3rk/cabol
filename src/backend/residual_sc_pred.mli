@@ -11,7 +11,13 @@ val compile_signer_member :
   unit ->
   Compile.compile_outcome
 
-(** W11-B N-of-M: count authorized pkhs present in signatories ≥ threshold. *)
+(** W11-B N-of-M: count authorized pkhs present in signatories ≥ threshold.
+
+    [authorized] must be non-empty and contain only non-empty,
+    non-whitespace-only, distinct signer strings. [threshold] must satisfy
+    [1 <= threshold <= M], where [M] is the number of authorized signers.
+    Both public APIs reject invalid arguments by raising [Invalid_argument]
+    with an actionable message, before compilation or evaluation. *)
 val compile_signer_count_ge :
   ?residual_mode:Backend_artifacts.residual_mode ->
   authorized:string list ->

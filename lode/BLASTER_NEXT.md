@@ -102,8 +102,8 @@ Prompt: `lode/GOAL-PROMPT-WAVE6.md`
 | Lane | Item | Done when | Status |
 |------|------|-----------|--------|
 | **S1** | Fix `BLASTER_LAKE_PREP_CEK=1` vs default product-bridges `CekMachine.lean` patch conflict | CEK + default bridges coexist; smoke green under hard timeout | **DONE** — cek-substrate (`lode/critical-review/cek-substrate-2026-08-08/`); double-docstring fragment fix. |
-| **U3″** | bank-09 free-leaf / `PreparedDeep` Halt **with** CEK path | Valid free-leaf **or** measured no-go with digests | **DONE 2026-08-08 (measured no-go)** — fuel-10000 deep prep crashes specialized CEK (`exit 134` deep recursion); fuel cliff ≤2000 OK / 2500–3000 timeout / ≥4000 crash; proof fails at only elaborating fuel. Evidence `lode/critical-review/bank09-freeleaf-2026-08-08/`. Next lever: Lean interpreter stack for `preprocessImp`. |
-| **U1′** | bank-09 UniversalLift clean rebuild | Live olean/receipt → UL **7/7**, or honest still-deferred | **HONEST STILL-DEFERRED 2026-08-08 (6/7)** — CEK prep green + PinSpecModel Valid, but UL imports Theorems free-leaf elab hangs ~307/308 under 1200/1500/2400s caps. `UL_REBUILD_PREP_CEK=1` landed (`ea7073fa`). Dossier `lode/critical-review/bank09-ul-2026-08-08/`. |
+| **U3″** | bank-09 free-leaf / `PreparedDeep` Halt **with** CEK path | Valid free-leaf **or** measured no-go with digests | **ARCHITECTURE-LOCKED 2026-08-08** — Wave-7 replaced the recursive specialized evaluator with an explicit worklist trampoline. The pinned dependency compiles and fuel-10000 no longer exits 134, but fresh `PreparedDeep` still timed out at 900s (exit 124); the fuel-2000 proof mismatch remains. Machine status: `freeLeafStatus=hard-deferred-by-proof`. Evidence `lode/critical-review/bank09-freeleaf-2026-08-08/`. |
+| **U1′** | bank-09 UniversalLift clean rebuild | Live olean/receipt → UL **7/7**, or honest still-deferred | **HONEST STILL-DEFERRED 2026-08-08 (6/7)** — CEK prep green + PinSpecModel Valid, but the final UL closure hangs ~307/308 under 1200/1500/2400s caps. Wave-7 corrected the import graph: product `Theorems`/ordinary `Prepared`, not free-leaf `TheoremsDeep`/`PreparedDeep`. `UL_REBUILD_PREP_CEK=1` landed (`ea7073fa`). Dossier `lode/critical-review/bank09-ul-2026-08-08/`. |
 
 
 Still out of scope: bank-04/05 residual re-attempt; hybrid 01/07/08 datum-walk thrash;
@@ -118,15 +118,15 @@ WO-C / WO-C REPAIR1 (bank09-ul lane). Coordinator-visible outcome:
 - **U1′ (HONEST STILL-DEFERRED):** CEK fast path `UL_REBUILD_PREP_CEK=1`
   (commit `ea7073fa`) **clears the fuel-10000 prep cliff** (job 302 <1s;
   was unreachable) and `PinSpecModel ✅ Valid` on every run. But
-  `CabolBlaster.UniversalLift` imports `Theorems`, whose free-leaf
-  elaboration hangs at lake job 307/308 under every hard cap (1200/1500/2400s;
+  `CabolBlaster.UniversalLift` imports generated product `Theorems`/ordinary
+  `Prepared`; its final closure hangs at lake job 307/308 under every hard cap (1200/1500/2400s;
   durable rebuild `error (lake rc=143)`, `rebuilt: 0`). CEK prep is
   **necessary but not sufficient**. Residual UL **6/7** (01/04/05/07/08/10
   stable; bank-09 on trusted-digest receipt). **No 7/7 claim. No free-leaf
   claim.** `make test-blaster-status` **24/24** unchanged.
   Dossier + digests: `lode/critical-review/bank09-ul-2026-08-08/`.
-- **U3″ (OPEN):** bank-09 free-leaf Halt stays blocked by the same Theorems
-  free-leaf elaboration cost surface. Not re-attempted this WO.
+- **U3″ (OPEN):** bank-09 free-leaf Halt is a separate
+  `PreparedDeep`/`PropSpecDeep` cost surface; it was not re-attempted in the UL WO.
 
 
 ## 2026-08-08 wave-6 close — S1 DONE; U3 no-go; U1 still 6/7
@@ -136,11 +136,32 @@ make test-blaster-status 24/24.
 
 - **S1:** PREP_CEK + default bridges coexist (double-docstring fix).
 - **U3″:** free-leaf measured no-go (exit 134 / fuel cliff); A1 intact.
-- **U1′:** CEK prep green; UL still blocked on Theorems free-leaf elab; residual UL 6/7.
+- **U1′:** CEK prep green; final UL closure still times out independently of free-leaf; residual UL 6/7.
 - Assist: Qwen Token Plan flaky (empty/timeout); Copilot Luna unauthenticated this session.
 
 **Codex handoff (full context for next agent):**  
 `lode/HANDOFF-BLASTER-CODEX-2026-08-08.md` — waves 1–6 summary, file map, PATH/auth, wave-7 candidates (S2 preprocessImp stack, UL 7/7 or architecture lock).
+
+## 2026-08-08 wave-7 close — stack-safe CEK; permanent bank-09 architecture lock
+
+- **S2 substrate:** the specialized CEK evaluator now uses an explicit action /
+  worklist / join-frame trampoline. The pinned `PlutusCore.UPLC.PreProcess`
+  package builds under a 600s cap; a structural regression test prevents a
+  return to the recursive evaluator.
+- **Fuel-10000 free leaf:** a fresh bank-09 `PreparedDeep` run with the
+  trampoline and default product bridges reached the final Lean job without
+  exit 134, then timed out at the 900s hard cap (exit 124). This is stack-safe,
+  not proof-tractable. `PropSpecDeep`/`TheoremsDeep` were not claimed.
+- **Product regression:** `PreparedComposed` rebuilt successfully (305 jobs)
+  under a separate 300s cap in the same patched project.
+- **Architecture lock:** registry metadata now fixes bank-09 to
+  `freeLeafStatus=hard-deferred-by-proof` and
+  `universalLiftRebuild=trusted-digest-only`. UL remains honestly **6/7**;
+  productClosed remains **24/24** on the committed digest-checked evidence.
+  Probe receipt: `test/blaster_evidence/bank-09-freeleaf-wave7-trampoline.json`.
+- Reopen either heavy surface only with a materially different proof cutpoint
+  or final-closure decomposition—not another larger stack or longer unbounded
+  build.
 
 ## P0 — Docs / status honesty (low risk, high clarity)
 
@@ -171,7 +192,7 @@ make test-blaster-status 24/24.
 |----|------|-----------|--------|
 | U1 | `make test-blaster-universal-lift-rebuild` (clean-checkout UL for residual banks) | CI/local target rebuilds UL oleans + receipts without SCRATCH archaeology | **DONE 2026-08-07** — `scripts/rebuild_blaster_universal_lift.sh` + Makefile targets `test-blaster-universal-lift-rebuild` / `-nix`. Rebuilds CabolBlaster.UniversalLift from committed CABOL + deep_pin + nix Lean deps (no network). 6/7 residual banks (01/04/05/07/08/10) rebuilt E2E with bit-for-bit stable oleanSha256; receipts carry live per-bank oleans + logDigest. bank-09 deferred (heavy UL hangs the shared-workspace lake build past the wall-clock cap; trusted-digest receipt preserved). Side fix: deep_pin PinSpec (bank 01/04/07/08) import-before-docstring blocked clean-checkout build on Lean v4.24.0. |
 | U2 | Durable UL logs/receipts in-repo (or hashed archive), not only SCRATCH workdirs | Residual banks rebuildable from HEAD alone | **DONE 2026-08-07** — (P0 duplicate.) `universal_lift_build_receipt_ok` trusts recorded `oleanSha256`/`logDigest` when the ephemeral artifact is absent; live-verify + hash-check apply when present. U1 rebuild now writes stable per-bank olean copies so a receipt path is never clobbered by a later bank's shared-workspace build. |
-| U3 | **bank-09** free-leaf CEK Halt at pin (no `Success(pin)` hyp) | Documented attempt + Valid or explicit deferred with evidence of hang/limit | **DEFERRED through wave-5** — U3′ hang logs `bank09-u3prime-u3-2026-08-07/`. Wave-5 CEK path makes deep prep *technically* reachable; free-leaf product claim still open. **Wave-6 U3″ (2026-08-08): measured no-go** — with CEK=1 the deep prep no longer hangs but crashes (`exit 134`, interpreter deep recursion); fuel cliff ≤2000 build / 2500–3000 timeout / ≥4000 crash, designed 10000 above it; at elaborating fuel (2000) the free-leaf proof fails. No fuel both elaborates and satisfies the proof. Evidence `bank09-freeleaf-2026-08-08/`. Next lever: raise Lean interpreter stack for specialized `preprocessImp` (substrate). |
+| U3 | **bank-09** free-leaf CEK Halt at pin (no `Success(pin)` hyp) | Documented attempt + Valid or explicit deferred with evidence of hang/limit | **ARCHITECTURE-LOCKED 2026-08-08.** Wave-7 landed the explicit CEK worklist trampoline: the pinned dependency builds and fuel-10000 reaches final `PreparedDeep` without exit 134, but times out at 900s (exit 124). Together with the fuel-2000 proof mismatch, this closes the current route as `hard-deferred-by-proof`; no free-leaf claim. Evidence `bank09-freeleaf-2026-08-08/`. |
 | U4 | **bank-10** forward PinSpec / concrete `Success(pin)` inhabitance | Forward path productized or permanently reverse-only with status flag | **DONE 2026-08-07 (reverse-only by proof)** — forward model→Success(pin) lake-Falsified (CE negativeBal=-1); reverse lemmas Valid; machine field `pinSpecDirection`; evidence `test/blaster_evidence/bank-10-transfer-pinspec-falsified.json`. 24/24 unchanged. |
 ---
 

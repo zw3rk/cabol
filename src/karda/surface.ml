@@ -194,6 +194,24 @@ let tokenize (line : string) : string list =
   flush ();
   List.rev !toks
 
+let vector_noncomment_lines (src : string) : string list =
+  src |> String.split_on_char '\n' |> List.map trim
+  |> List.filter (fun s ->
+         s <> ""
+         && not (is_comment s)
+         && not (String.length s > 0 && s.[0] = '/'))
+
+let is_vector_candidate_line (line : string) : bool =
+  match List.map String.uppercase_ascii (tokenize line) with
+  | "SIGNER" :: _ | "SIGNER-COUNT" :: _ | "VALID-LOWER" :: _
+  | "PAID-TO" :: _ ->
+      true
+  | [ "ASSERT"; _; "IN"; "SIGNERS" ] -> true
+  | _ -> false
+
+let has_vector_candidate (src : string) : bool =
+  List.exists is_vector_candidate_line (vector_noncomment_lines src)
+
 (** Located parse-error constructors shared by all parsers. Defined early so
     the [SCHEMA] column parser ([parse_schema_columns]) can use them. *)
 let err ~line ~raw msg = Error { line; msg; raw }
@@ -802,7 +820,10 @@ type vector_sc =
   | Vec_signer_count of { threshold : int; authorized : string list }
 
 (** Parse multi-line vector residual SC directives. JOIN/GROUP BY refuse.
-    Multi SIGNER / ASSERT IN SIGNERS accumulate as And (W11-D011). *)
+    A vector candidate makes the whole non-comment source vector-only, so
+    SCHEMA/TABLE/ROW or arbitrary lines cannot be ignored around it.
+    Multi SIGNER / ASSERT IN SIGNERS accumulate as And (W11-D011); VALID-LOWER
+    and PAID-TO are singleton legs. *)
 type vector_sc_legs = {
   signers : string list;
   valid : int option;
@@ -811,19 +832,10 @@ type vector_sc_legs = {
 }
 
 let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
-  let lines =
-    src |> String.split_on_char '\n'
-    |> List.map String.trim
-    |> List.filter (fun s ->
-           s <> ""
-           && not (String.length s > 0 && (s.[0] = '%' || s.[0] = '/')))
-  in
+  let lines = vector_noncomment_lines src in
+  let source_has_vector_candidate = has_vector_candidate src in
   let upper s = String.uppercase_ascii s in
-  let toks line =
-    line |> String.split_on_char ' '
-    |> List.map String.trim
-    |> List.filter (( <> ) "")
-  in
+  let toks line = tokenize line in
   let strip_q s =
     let n = String.length s in
     if n >= 2 && s.[0] = '"' && s.[n - 1] = '"' then String.sub s 1 (n - 2)
@@ -985,43 +997,80 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
                 Some
                   "karda: GROUP BY is not residual product (use column residual \
                    SCHEMA or vector PAID-TO)"
-          | [ "SIGNER"; _ ], [ _; pkh ] ->
+          | "SIGNER" :: _, _ ->
               hit := true;
-              if !signer_count <> None then
-                refuse := Some (signer_count_mix_error ())
-              else signers := strip_q pkh :: !signers
+              (match raw with
+               | [ _; pkh ] ->
+                   if !signer_count <> None then
+                     refuse := Some (signer_count_mix_error ())
+                   else signers := strip_q pkh :: !signers
+               | _ ->
+                   refuse :=
+                     Some
+                       (if !signer_count <> None then
+                          signer_count_malformed_error line
+                        else "karda vector SIGNER: expected `SIGNER <pkh>`"))
           | [ "ASSERT"; _; "IN"; "SIGNERS" ], [ _; pkh; _; _ ] ->
               hit := true;
               if !signer_count <> None then
                 refuse := Some (signer_count_mix_error ())
               else signers := strip_q pkh :: !signers
-          | [ "PAID-TO"; _; ">="; _ ], [ _; addr; _; n ] -> (
+          | "PAID-TO" :: _, _ -> (
               hit := true;
-              match parse_uint n with
-              | Some need ->
-                  if !signer_count <> None then
-                    refuse := Some (signer_count_mix_error ())
-                  else paid := Some (strip_q addr, need)
-              | None ->
+              match (t, raw) with
+              | [ "PAID-TO"; _; ">="; _ ], [ _; addr; _; n ] -> (
+                  match parse_uint n with
+                  | Some need ->
+                      if !signer_count <> None then
+                        refuse := Some (signer_count_mix_error ())
+                      else if !paid <> None then
+                        refuse :=
+                          Some
+                            "karda vector PAID-TO: multiple PAID-TO clauses"
+                      else paid := Some (strip_q addr, need)
+                  | None ->
+                      refuse :=
+                        Some
+                          (if !signer_count <> None then
+                             signer_count_malformed_error line
+                           else "karda vector PAID-TO: need non-negative int"))
+              | _ ->
                   refuse :=
                     Some
                       (if !signer_count <> None then
                          signer_count_malformed_error line
-                       else "karda vector PAID-TO: need non-negative int"))
-          | [ "VALID-LOWER"; ">="; _ ], [ _; _; n ] -> (
+                       else
+                         "karda vector PAID-TO: expected \
+                          `PAID-TO <address> >= <lovelace>`"))
+          | "VALID-LOWER" :: _, _ -> (
               hit := true;
-              match parse_uint n with
-              | Some d ->
-                  if !signer_count <> None then
-                    refuse := Some (signer_count_mix_error ())
-                  else valid := Some d
-              | None ->
+              match (t, raw) with
+              | [ "VALID-LOWER"; ">="; _ ], [ _; _; n ] -> (
+                  match parse_uint n with
+                  | Some d ->
+                      if !signer_count <> None then
+                        refuse := Some (signer_count_mix_error ())
+                      else if !valid <> None then
+                        refuse :=
+                          Some
+                            "karda vector VALID-LOWER: multiple \
+                             VALID-LOWER clauses"
+                      else valid := Some d
+                  | None ->
+                      refuse :=
+                        Some
+                          (if !signer_count <> None then
+                             signer_count_malformed_error line
+                           else "karda vector VALID-LOWER: need int"))
+              | _ ->
                   refuse :=
                     Some
                       (if !signer_count <> None then
                          signer_count_malformed_error line
-                       else "karda vector VALID-LOWER: need int"))
-          | _ when !hit ->
+                       else
+                         "karda vector VALID-LOWER: expected \
+                          `VALID-LOWER >= <slot>`"))
+          | _ when !hit || source_has_vector_candidate ->
               refuse :=
                 Some
                   (if !signer_count <> None then signer_count_malformed_error line
@@ -1104,7 +1153,9 @@ let contains_ci hay needle =
   nn = 0 || scan 0
 
 (** Prefer vector residual SC directives when source parses as such; else
-    TABLE/SCHEMA residual path. Fixture residual demos stamp Fixture_residual. *)
+    TABLE/SCHEMA residual path. A source containing a vector candidate never
+    falls back after a vector diagnostic. Fixture residual demos stamp
+    Fixture_residual. *)
 let compile_auto ?(name = "Karda-surface-residual") (src : string) :
     Compile.compile_outcome =
   let residual_mode =
@@ -1118,9 +1169,10 @@ let compile_auto ?(name = "Karda-surface-residual") (src : string) :
       (* Only fall through to SCHEMA/TABLE when the source is not a pure
          residual-vector program. JOIN/GROUP BY refuse must stay hard errors. *)
       if
-        String.starts_with ~prefix:"karda: JOIN" vec_err
-        || String.starts_with ~prefix:"karda: GROUP" vec_err
+        has_vector_candidate src
         || String.starts_with ~prefix:"karda vector SIGNER-COUNT" vec_err
+        || String.starts_with ~prefix:"karda: JOIN" vec_err
+        || String.starts_with ~prefix:"karda: GROUP" vec_err
       then raise (Invalid_argument vec_err)
       else
         match parse src with

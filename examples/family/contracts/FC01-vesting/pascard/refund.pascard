@@ -1,4 +1,4 @@
-' FC01 vesting refund residual SC
+# FC01 vesting refund residual SC
 program FamilyVestingRefund
 require-tx-signed-by cust
 accept
