@@ -168,6 +168,62 @@ profile_rows=$(cat "$profile_file")
 assert_contains "$profile_rows" $'update\t0\t'
 assert_contains "$profile_rows" $'build CabolBlaster.Diagnostics\t0\t'
 
+stack_project="$tmpdir/stack-project"
+mkdir -p "$stack_project"
+cp "$project/manifest.json" "$stack_project/manifest.json"
+cat > "$stack_project/lakefile.lean" <<'LEAN'
+import Lake
+open Lake DSL
+
+package «cabol_blaster» where
+
+@[default_target]
+lean_lib «CabolBlaster» where
+LEAN
+
+stack_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_TSTACK_KB=65520 \
+  LAKE="$profile_lake" \
+  PROFILE_LAKE_LOG="$tmpdir/stack-lake.log" \
+  "$RUNNER" "$stack_project" CabolBlaster.Diagnostics 2>&1)
+assert_contains "$stack_output" "enabled Lean thread stack: 65520 KiB"
+stack_lakefile=$(cat "$stack_project/lakefile.lean")
+assert_contains "$stack_lakefile" 'moreLeanArgs := #["--tstack=65520"]'
+
+stack_again_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_TSTACK_KB=65520 \
+  LAKE="$profile_lake" \
+  "$RUNNER" "$stack_project" CabolBlaster.Diagnostics 2>&1)
+assert_contains "$stack_again_output" "enabled Lean thread stack: 65520 KiB"
+stack_arg_count=$(grep -o -- '--tstack=65520' "$stack_project/lakefile.lean" | wc -l | tr -d ' ')
+[ "$stack_arg_count" = "1" ] || fail "runner duplicated the Lean thread-stack argument"
+
+if BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_TSTACK_KB=not-a-number \
+  LAKE="$profile_lake" \
+  "$RUNNER" "$stack_project" CabolBlaster.Diagnostics >"$tmpdir/stack-invalid.out" 2>&1; then
+  fail "runner accepted a nonnumeric Lean thread stack"
+fi
+stack_invalid_output=$(cat "$tmpdir/stack-invalid.out")
+assert_contains "$stack_invalid_output" "BLASTER_LAKE_TSTACK_KB must be a positive integer:"
+
+if BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_TSTACK_KB=0 \
+  LAKE="$profile_lake" \
+  "$RUNNER" "$stack_project" CabolBlaster.Diagnostics >"$tmpdir/stack-zero.out" 2>&1; then
+  fail "runner accepted a zero Lean thread stack"
+fi
+stack_zero_output=$(cat "$tmpdir/stack-zero.out")
+assert_contains "$stack_zero_output" "BLASTER_LAKE_TSTACK_KB must be a positive integer:"
+
+if BLASTER_LAKE_TSTACK_KB=65520 \
+  LAKE="$profile_lake" \
+  "$RUNNER" "$stack_project" CabolBlaster.Diagnostics >"$tmpdir/stack-reuse.out" 2>&1; then
+  fail "runner allowed a root Lake stack patch against the shared workspace"
+fi
+stack_reuse_output=$(cat "$tmpdir/stack-reuse.out")
+assert_contains "$stack_reuse_output" "Blaster source patching requires BLASTER_LAKE_REUSE=0"
+
 if BLASTER_LAKE_PREP_TRACE=1 \
   LAKE="$profile_lake" \
   "$RUNNER" "$project" CabolBlaster.Diagnostics >"$tmpdir/prep-trace-reuse.out" 2>&1; then

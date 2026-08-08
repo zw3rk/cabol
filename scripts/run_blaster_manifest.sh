@@ -37,6 +37,9 @@ Environment:
                                   label, status, elapsed_ms, command.
                                   This is target-level profiling only; it
                                   does not log internal #prep_uplc phases.
+  BLASTER_LAKE_TSTACK_KB=N       Give root CabolBlaster Lean jobs an explicit
+                                  thread stack of N KiB via Lake moreLeanArgs.
+                                  Experimental; requires BLASTER_LAKE_REUSE=0.
   BLASTER_LAKE_PREP_TRACE=1      Patch PlutusCore's #prep_uplc command in
                                   this generated project to emit phase logs.
                                   Requires BLASTER_LAKE_REUSE=0.
@@ -681,6 +684,54 @@ patch_prep_cek() {
   ( cd "$pkg" && git apply --unidiff-zero "$patch" )
 
   echo -e "${YELLOW}enabled #prep_uplc specialized CEK preparation:${NC} $prep" >&2
+}
+
+patch_lake_tstack() {
+  local workspace=$1
+  local stack_kb="${BLASTER_LAKE_TSTACK_KB:-}"
+  local lakefile="$workspace/lakefile.lean"
+
+  if [ -z "$stack_kb" ]; then
+    return 0
+  fi
+  if ! [[ "$stack_kb" =~ ^[0-9]+$ ]] || [ "$stack_kb" -eq 0 ]; then
+    echo -e "${RED}BLASTER_LAKE_TSTACK_KB must be a positive integer:${NC} $stack_kb" >&2
+    return 2
+  fi
+  if [ "$dry_run" = "1" ] || [ "$dry_run" = "true" ]; then
+    return 0
+  fi
+  if [ ! -f "$lakefile" ]; then
+    echo -e "${RED}cannot set BLASTER_LAKE_TSTACK_KB; lakefile.lean not found:${NC} $lakefile" >&2
+    return 1
+  fi
+
+  "$PYTHON3" - "$lakefile" "$stack_kb" <<'PY'
+from pathlib import Path
+import re
+import sys
+
+path = Path(sys.argv[1])
+stack_kb = sys.argv[2]
+text = path.read_text(encoding="utf-8")
+arg = f'--tstack={stack_kb}'
+
+if re.search(r'--tstack=[0-9]+', text):
+    text = re.sub(r'--tstack=[0-9]+', arg, text, count=1)
+else:
+    anchor = 'lean_lib «CabolBlaster» where\n'
+    if anchor not in text:
+        raise SystemExit(f"root CabolBlaster library stanza not found: {path}")
+    text = text.replace(
+        anchor,
+        anchor + f'  moreLeanArgs := #["{arg}"]\n',
+        1,
+    )
+
+path.write_text(text, encoding="utf-8")
+PY
+
+  echo -e "${YELLOW}enabled Lean thread stack: ${stack_kb} KiB (${lakefile})${NC}" >&2
 }
 
 patch_prep_cek_legacy_list_cases() {
@@ -9286,6 +9337,7 @@ ws_unlock() {
 
 build_in_project() {
   ( cd "$project_dir"
+    patch_lake_tstack "$project_dir"
     run_lake "update" "${LAKE_CMD[@]}" update
     patch_optimize_product "$project_dir"
     patch_residual_bridges "$project_dir"
@@ -9402,7 +9454,7 @@ if [ "$dry_run" != "1" ] && [ "$dry_run" != "true" ] && \
 fi
 
 if [ "$dry_run" != "1" ] && [ "$dry_run" != "true" ] && \
-   { truthy "${BLASTER_LAKE_PREP_TRACE:-0}" || truthy "${BLASTER_LAKE_PREP_CEK:-0}" || truthy "${BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES:-0}" || truthy "${BLASTER_LAKE_PREP_CEK_TRACE:-0}" || truthy "${BLASTER_LAKE_MATCH_FASTPATH:-0}" || truthy "${BLASTER_LAKE_PROOF_FASTPATH:-0}" || truthy "${BLASTER_LAKE_SMT_COMPAT:-0}" || truthy "${BLASTER_LAKE_OPT_TRACE:-0}" || [ -n "${BLASTER_LAKE_PREP_CHECKPOINT_CHUNK:-}" ]; } && \
+   { truthy "${BLASTER_LAKE_PREP_TRACE:-0}" || truthy "${BLASTER_LAKE_PREP_CEK:-0}" || truthy "${BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES:-0}" || truthy "${BLASTER_LAKE_PREP_CEK_TRACE:-0}" || truthy "${BLASTER_LAKE_MATCH_FASTPATH:-0}" || truthy "${BLASTER_LAKE_PROOF_FASTPATH:-0}" || truthy "${BLASTER_LAKE_SMT_COMPAT:-0}" || truthy "${BLASTER_LAKE_OPT_TRACE:-0}" || [ -n "${BLASTER_LAKE_PREP_CHECKPOINT_CHUNK:-}" ] || [ -n "${BLASTER_LAKE_TSTACK_KB:-}" ]; } && \
    { [ "$reuse" = "1" ] || [ "$reuse" = "true" ]; }; then
   echo -e "${RED}Blaster source patching requires BLASTER_LAKE_REUSE=0:${NC} refusing to patch the shared Lake workspace cache" >&2
   exit 2
