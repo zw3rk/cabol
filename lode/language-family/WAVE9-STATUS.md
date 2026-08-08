@@ -57,3 +57,4 @@ Controller substrate + FE surface wiring on integration branch. Composite UPLC s
 
 - 2026-08-08: Plan open.
 - 2026-08-08: W9-001 substrate sequential residual claim; FE multi-leg compose; cancel ×4; docs; suites green; DEF-018 wontfix; datum wontfix.
+- **Next:** Wave 10 family multi-language contract corpus + expose — [`WAVE10-PLAN.md`](./WAVE10-PLAN.md).
