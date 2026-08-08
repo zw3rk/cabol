@@ -48,6 +48,12 @@ type evaluated_binding = {
 
 type result = evaluated_binding list
 
+type decision =
+  | Accepted
+  | Rejected of { message : string; span : Syntax.span }
+
+type program_result = { bindings : result; decision : decision }
+
 type error = {
   code : string;
   span : Syntax.span;
@@ -518,6 +524,49 @@ let rec eval checked environment (cardinalities : cardinality_state) =
       Ok (Scalar (String value), cardinalities)
   | Typed.Checked_integer_literal value, Typed.Scalar Typed.Integer ->
       Ok (Scalar (Integer value), cardinalities)
+  | Typed.Checked_name name, _ ->
+      (match find [ name ] environment with
+       | Some value -> Ok (value, cardinalities)
+       | None -> fail_at checked.source "KARD-E2101"
+           (Printf.sprintf "missing runtime binding `%s`" name))
+  | Typed.Checked_array_literal values, Typed.Shaped_array (element, shape) ->
+      let rec collect payload cards = function
+        | [] ->
+            (match bounded_array ~element ~axis:shape.axis ~bound:shape.bound
+                     (List.rev payload) with
+             | Ok value -> Ok (value, cards)
+             | Error error -> Error { error with span = checked.source.Syntax.span })
+        | value :: rest ->
+            (match eval value environment cards with
+             | Error _ as error -> error
+             | Ok (Scalar scalar, cards) -> collect (scalar :: payload) cards rest
+             | Ok (runtime, _) ->
+                 fail_at value.source "KARD-E2107"
+                   (Printf.sprintf "array literal element evaluated to %s"
+                      (string_of_runtime runtime)))
+      in
+      collect [] cardinalities values
+  | Typed.Checked_int_each operand, (Typed.Array (Integer, _) |
+                                     Typed.Shaped_array (Integer, _)) ->
+      (match eval operand environment cardinalities with
+       | Error _ as error -> error
+       | Ok (Array source, cards) ->
+           let rec convert acc = function
+             | [] -> Ok (List.rev acc)
+             | Boolean value :: rest ->
+                 convert (Integer (if value then Z.one else Z.zero) :: acc) rest
+             | malformed :: _ ->
+                 fail_at operand.source "KARD-E2103"
+                   (Printf.sprintf
+                      "int' runtime payload contains %s instead of Boolean"
+                      (string_of_scalar malformed))
+           in
+           (match convert [] source.payload with
+            | Error _ as error -> error
+            | Ok payload -> Ok (Array { source with element = Typed.Integer; payload }, cards))
+       | Ok (runtime, _) ->
+           fail_at operand.source "KARD-E2102"
+             (Printf.sprintf "int' operand got %s" (string_of_runtime runtime)))
   | Typed.Checked_projection, Typed.Array (element, axis) ->
       checked_projection checked.source element (Some axis) None environment
        cardinalities
@@ -635,6 +684,15 @@ let rec eval checked environment (cardinalities : cardinality_state) =
           fail_at operand.source "KARD-E2102"
             (Printf.sprintf "value reduction got %s"
                (string_of_runtime runtime)))
+  | Typed.Checked_greater_equal (left, right), Typed.Scalar Typed.Boolean ->
+      (match eval left environment cardinalities, eval right environment cardinalities with
+       | Error error, _ | _, Error error -> Error error
+       | Ok (Scalar (Integer left), cards), Ok (Scalar (Integer right), _) ->
+           Ok (Scalar (Boolean (Z.geq left right)), cards)
+       | Ok (left, _), Ok (right, _) ->
+           fail_at checked.source "KARD-E2013"
+             (Printf.sprintf "comparison got %s and %s"
+                (string_of_runtime left) (string_of_runtime right)))
   | Typed.Checked_membership (literal, projection), Typed.Scalar Typed.Boolean ->
       (match eval literal environment cardinalities with
        | Error _ as error -> error
@@ -661,6 +719,29 @@ let rec eval checked environment (cardinalities : cardinality_state) =
           fail_at literal.source "KARD-E2107"
             (Printf.sprintf "checked membership literal evaluated to %s"
                (string_of_runtime runtime)))
+  | Typed.Checked_membership (needle, haystack),
+      Typed.Shaped_array (Typed.Boolean, needle_shape) ->
+      (match eval needle environment cardinalities,
+            eval haystack environment cardinalities with
+       | Error error, _ | _, Error error -> Error error
+       | Ok (Array needles, cards), Ok (Array haystack, _) ->
+           let member needle =
+            List.exists (fun candidate ->
+              match needle, candidate with
+              | String needle, Payment_key_hash hash ->
+                  String.equal needle
+                    (Cabol_kernel.Types.Pub_key_hash.to_string hash)
+              | _ -> false) haystack.payload
+           in
+           let payload = List.map (fun value -> Boolean (member value)) needles.payload in
+           Ok (Array { element = Typed.Boolean; axis = needle_shape.axis;
+                      bound = needle_shape.bound; payload }, cards)
+       | Ok (Array _, _), Ok (runtime, _) ->
+           fail_at haystack.source "KARD-E2102"
+             (Printf.sprintf "membership haystack got %s" (string_of_runtime runtime))
+       | Ok (runtime, _), _ ->
+           fail_at needle.source "KARD-E2102"
+            (Printf.sprintf "membership needle got %s" (string_of_runtime runtime)))
   | _ ->
       fail_at checked.source "KARD-E2107"
        "inconsistent checked expression form"
@@ -670,23 +751,50 @@ let eval_checked_expr environment checked =
   | Error _ as error -> error
   | Ok (runtime, _) -> Ok runtime
 
-let eval_checked_program environment program =
-  let rec loop results cardinalities = function
-    | [] -> Ok (List.rev results)
-    | binding :: rest ->
-       (match
-          eval binding.Typed.value environment cardinalities
-        with
+let eval_checked_program_result environment program =
+  let rec loop results local_environment cardinalities = function
+    | [] -> Ok { bindings = List.rev results; decision = Accepted }
+    | Typed.Checked_binding binding :: rest ->
+       (match eval binding.Typed.value local_environment cardinalities with
         | Error _ as error -> error
         | Ok (value, cardinalities) ->
-            loop
-              ({ name = binding.Typed.source_binding.Syntax.node.name.Syntax.node;
-                 value }
-              :: results)
-              cardinalities
-              rest)
+            (match add local_environment
+                     ~path:[ binding.Typed.source_binding.Syntax.node.name.Syntax.node ]
+                     value with
+             | Error _ as error -> error
+             | Ok local_environment ->
+                 loop
+                   ({ name = binding.Typed.source_binding.Syntax.node.name.Syntax.node;
+                      value } :: results)
+                   local_environment cardinalities rest))
+    | Typed.Checked_require require :: rest ->
+        if rest <> [] then
+          fail_at require.predicate.source "KARD-E2205"
+            "require must be the terminal statement"
+        else
+          (match eval require.predicate local_environment cardinalities with
+           | Error _ as error -> error
+           | Ok (Scalar (Boolean true), _) ->
+               Ok { bindings = List.rev results; decision = Accepted }
+           | Ok (Scalar (Boolean false), _) ->
+               Ok { bindings = List.rev results;
+                    decision = Rejected {
+                      message = require.source_require.Syntax.node.message.Syntax.node;
+                      span = require.source_require.Syntax.span } }
+           | Ok (runtime, _) ->
+               fail_at require.predicate.source "KARD-E2206"
+                 (Printf.sprintf "require predicate evaluated to %s"
+                    (string_of_runtime runtime)))
   in
-  loop [] [] program
+  loop [] environment [] program
+
+let eval_checked_program environment program =
+  match eval_checked_program_result environment program with
+  | Error _ as error -> error
+  | Ok { bindings; decision = Accepted } -> Ok bindings
+  | Ok { decision = Rejected { message; span }; _ } ->
+      Error { code = "KARD-E2301"; span;
+              message = "require rejected: " ^ message }
 
 let string_of_error error =
   Printf.sprintf "%s %s: %s" error.code

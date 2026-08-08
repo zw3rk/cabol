@@ -49,11 +49,22 @@ let rec semantic_expr (expression : KS.expr KS.located) =
       Semantic_lookup
         (semantic_expr source, semantic_expr key,
          Option.map semantic_expr default)
+  | KS.Array_literal values ->
+      Semantic_lookup
+        (Semantic_integer (Z.of_int (List.length values)),
+         Semantic_integer Z.zero, None)
+  | KS.Name name -> Semantic_projection [ name ]
+  | KS.Int_each value -> Semantic_reduction (semantic_expr value)
+  | KS.Greater_equal (left, right) ->
+      Semantic_membership (semantic_expr left, semantic_expr right)
 
 let semantic_program (program : KS.program) =
   List.map
-    (fun (binding : KS.binding KS.located) ->
-      (binding.node.name.node, semantic_expr binding.node.value))
+    (fun (statement : KS.statement KS.located) ->
+      match statement.node with
+      | KS.Binding binding ->
+          (binding.name.node, semantic_expr binding.value)
+      | KS.Require _ -> assert_failure "unexpected require in legacy semantic test")
     program
 
 let test_syntax_positive_ast _ =
@@ -61,28 +72,29 @@ let test_syntax_positive_ast _ =
     KS.parse "paid: +/ tx.outputs.value\nowner_signed: \"owner\" in tx.signatories"
   with
   | Error error -> assert_failure (KS.string_of_parse_error error)
-  | Ok [ paid; owner_signed ] ->
-      assert_equal ~printer:(fun s -> s) "paid" paid.node.name.node;
-      assert_equal 1 paid.span.start_pos.line;
-      assert_equal 1 paid.span.start_pos.column;
-      assert_equal 1 paid.node.value.span.start_pos.line;
-      assert_equal 7 paid.node.value.span.start_pos.column;
-      (match paid.node.value.node with
+  | Ok [ { node = KS.Binding paid; span = paid_span };
+        { node = KS.Binding owner_signed; span = owner_span } ] ->
+      assert_equal ~printer:(fun s -> s) "paid" paid.name.node;
+      assert_equal 1 paid_span.start_pos.line;
+      assert_equal 1 paid_span.start_pos.column;
+      assert_equal 1 paid.value.span.start_pos.line;
+      assert_equal 7 paid.value.span.start_pos.column;
+      (match paid.value.node with
       | KS.Reduction (KS.Sum, operand) ->
           (match operand.node with
           | KS.Projection path ->
               assert_equal [ "tx"; "outputs"; "value" ] path
           | _ -> assert_failure "reduction operand must be a projection")
       | _ -> assert_failure "paid must be a sum reduction");
-      (match owner_signed.node.value.node with
+      (match owner_signed.value.node with
       | KS.Membership (literal, projection) ->
           assert_equal (KS.String_literal "owner") literal.node;
           (match projection.node with
           | KS.Projection path -> assert_equal [ "tx"; "signatories" ] path
           | _ -> assert_failure "membership right side must be a projection")
       | _ -> assert_failure "owner_signed must be membership");
-      assert_equal 2 owner_signed.span.start_pos.line;
-      assert_equal 1 owner_signed.span.start_pos.column
+      assert_equal 2 owner_span.start_pos.line;
+      assert_equal 1 owner_span.start_pos.column
   | Ok _ -> assert_failure "expected the two canonical bindings"
 
 let test_syntax_pretty_round_trip _ =
@@ -162,7 +174,7 @@ let test_syntax_preserves_legacy_routes _ =
 let typed_expression source =
   match KS.parse ("value: " ^ source) with
   | Error error -> assert_failure (KS.string_of_parse_error error)
-  | Ok [ binding ] -> binding.node.value
+  | Ok [ { node = KS.Binding binding; _ } ] -> binding.value
   | Ok _ -> assert_failure "expected one typed expression binding"
 
 let assert_inferred_type expected source =

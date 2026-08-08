@@ -56,6 +56,15 @@ type evaluated_binding = {
 
 type result = evaluated_binding list
 
+type decision =
+  | Accepted
+  | Rejected of { message : string; span : Syntax.span }
+
+type program_result = {
+  bindings : result;
+  decision : decision;
+}
+
 val scalar_string : string -> runtime
 val scalar_integer : Z.t -> runtime
 val scalar_boolean : bool -> runtime
@@ -135,5 +144,10 @@ val eval_checked_program :
   environment ->
   Typed.checked_program ->
   (result, error) Stdlib.result
+
+val eval_checked_program_result :
+  environment ->
+  Typed.checked_program ->
+  (program_result, error) Stdlib.result
 
 val string_of_error : error -> string
