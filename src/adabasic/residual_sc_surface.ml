@@ -4,11 +4,13 @@
       REQUIRE HAS_SIGNER <pkh>   (* may repeat — And *)
       REQUIRE TX_LOWER_BOUND >= <deadline>
       REQUIRE VALUE_PAID_TO <addr> >= <need>
+      REQUIRE SIGNER_COUNT N OF <pkh> ... <pkh>  (* N-of-M *)
       ACCEPT
 
     Wave 11: REJECT is a hard error on residual SC route (D010);
     unknown lines and malformed ints are hard errors (D009);
-    multi HAS_SIGNER is residual And (D011). No LINQ. *)
+    multi HAS_SIGNER is residual And (D011). SIGNER_COUNT is a distinct,
+    strict route and cannot combine with legacy residual clauses. No LINQ. *)
 
 module R = Cabol_backend.Residual_sc_pred
 module Arts = Cabol_backend.Backend_artifacts
@@ -18,9 +20,15 @@ type leg =
   | Valid of int
   | Paid of string * int
 
+type count_clause = {
+  threshold : int;
+  authorized : string list;
+}
+
 type parse_result =
   | Not_residual
   | Residual of leg list
+  | Residual_count of count_clause
   | Residual_error of string
 
 let strip_q s =
@@ -42,6 +50,10 @@ let parse_legs (src : string) : parse_result =
   in
   let legs = ref [] in
   let hit = ref false in
+  let legacy_seen = ref false in
+  let count_seen : count_clause option ref = ref None in
+  let count_attempted = ref false in
+  let accept_extra = ref false in
   let err = ref None in
   List.iter
     (fun line ->
@@ -52,9 +64,82 @@ let parse_legs (src : string) : parse_result =
           |> List.filter (( <> ) "")
         in
         let ut = List.map String.uppercase_ascii toks in
+        (match ut with
+        | "REQUIRE" :: "SIGNER_COUNT" :: _ -> count_attempted := true
+        | _ -> ());
         match (ut, toks) with
         | "PROGRAM" :: _, _ -> ()
+        | "ACCEPT" :: rest, _ when rest <> [] ->
+            if !count_attempted then (
+              hit := true;
+              err :=
+                Some
+                  (Printf.sprintf
+                     "residual SC surface: trailing tokens after ACCEPT %S"
+                     line))
+            else accept_extra := true
         | "ACCEPT" :: _, _ -> ()
+        | "REQUIRE" :: "SIGNER_COUNT" :: _,
+          _ :: _ :: _ :: _ :: _ when !legacy_seen ->
+            hit := true;
+            err :=
+              Some
+                "residual SC surface: SIGNER_COUNT cannot be mixed with \
+                 legacy residual clauses"
+        | ( "REQUIRE" :: "SIGNER_COUNT" :: _ :: "OF" :: _,
+            _ :: _ :: n :: _ :: authorized ) ->
+            hit := true;
+            if !count_seen <> None then
+              err :=
+                Some
+                  "residual SC surface: multiple SIGNER_COUNT clauses are \
+                   not allowed"
+            else (
+              match int_of_string_opt n with
+              | None ->
+                  err :=
+                    Some
+                      (Printf.sprintf
+                         "residual SC surface: invalid SIGNER_COUNT threshold \
+                          %S" n)
+              | Some threshold when threshold <= 0 ->
+                  err :=
+                    Some
+                      "residual SC surface: SIGNER_COUNT threshold must be \
+                       positive"
+              | Some threshold ->
+                  let authorized = List.map strip_q authorized in
+                  if authorized = [] then
+                    err :=
+                      Some
+                        "residual SC surface: SIGNER_COUNT requires \
+                         authorized pkhs"
+                  else if List.exists (fun pkh -> pkh = "") authorized then
+                    err :=
+                      Some
+                        "residual SC surface: SIGNER_COUNT authorized pkh \
+                         cannot be empty"
+                  else if
+                    List.length (List.sort_uniq String.compare authorized)
+                    <> List.length authorized
+                  then
+                    err :=
+                      Some
+                        "residual SC surface: SIGNER_COUNT authorized pkhs \
+                         must be unique"
+                  else if threshold > List.length authorized then
+                    err :=
+                      Some
+                        "residual SC surface: SIGNER_COUNT threshold exceeds \
+                         authorized pkh count"
+                  else count_seen := Some { threshold; authorized })
+        | "REQUIRE" :: "SIGNER_COUNT" :: _, _ ->
+            hit := true;
+            err :=
+              Some
+                (Printf.sprintf
+                   "residual SC surface: malformed SIGNER_COUNT REQUIRE %S"
+                   line)
         | "REJECT" :: _, _ when !hit ->
             err :=
               Some
@@ -65,25 +150,47 @@ let parse_legs (src : string) : parse_result =
             ()
         | [ "REQUIRE"; "HAS_SIGNER"; _ ], [ _; _; pkh ] ->
             hit := true;
-            legs := Signer (strip_q pkh) :: !legs
+            if !count_seen <> None then
+              err :=
+                Some
+                  "residual SC surface: SIGNER_COUNT cannot be mixed with \
+                   legacy residual clauses"
+            else (
+              legacy_seen := true;
+              legs := Signer (strip_q pkh) :: !legs)
         | [ "REQUIRE"; "TX_LOWER_BOUND"; ">="; _ ], [ _; _; _; n ] -> (
             hit := true;
-            match int_of_string_opt n with
-            | Some d -> legs := Valid d :: !legs
-            | None ->
-                err :=
-                  Some
-                    (Printf.sprintf
-                       "residual SC surface: invalid TX_LOWER_BOUND %S" n))
+            if !count_seen <> None then
+              err :=
+                Some
+                  "residual SC surface: SIGNER_COUNT cannot be mixed with \
+                   legacy residual clauses"
+            else (
+              legacy_seen := true;
+              match int_of_string_opt n with
+              | Some d -> legs := Valid d :: !legs
+              | None ->
+                  err :=
+                    Some
+                      (Printf.sprintf
+                         "residual SC surface: invalid TX_LOWER_BOUND %S" n)))
         | [ "REQUIRE"; "VALUE_PAID_TO"; _; ">="; _ ], [ _; _; addr; _; n ] -> (
             hit := true;
-            match int_of_string_opt n with
-            | Some need -> legs := Paid (strip_q addr, need) :: !legs
-            | None ->
-                err :=
-                  Some
-                    (Printf.sprintf
-                       "residual SC surface: invalid VALUE_PAID_TO need %S" n))
+            if !count_seen <> None then
+              err :=
+                Some
+                  "residual SC surface: SIGNER_COUNT cannot be mixed with \
+                   legacy residual clauses"
+            else (
+              legacy_seen := true;
+              match int_of_string_opt n with
+              | Some need -> legs := Paid (strip_q addr, need) :: !legs
+              | None ->
+                  err :=
+                    Some
+                      (Printf.sprintf
+                         "residual SC surface: invalid VALUE_PAID_TO need %S"
+                         n)))
         | _ when String.starts_with ~prefix:"REQUIRE HAS_SIGNER" u
                  || String.starts_with ~prefix:"REQUIRE TX_LOWER" u
                  || String.starts_with ~prefix:"REQUIRE VALUE_PAID" u ->
@@ -105,10 +212,20 @@ let parse_legs (src : string) : parse_result =
   match !err with
   | Some msg -> Residual_error msg
   | None ->
-      if !hit && !legs <> [] then Residual (List.rev !legs)
-      else if !hit then
-        Residual_error "residual SC surface: residual keywords but no valid legs"
-      else Not_residual
+      if !count_seen <> None && !accept_extra then
+        Residual_error
+          "residual SC surface: trailing tokens after ACCEPT are not allowed"
+      else if !count_seen <> None && !legacy_seen then
+        Residual_error
+          "residual SC surface: SIGNER_COUNT cannot be mixed with legacy \
+           residual clauses"
+      else
+        match !count_seen with
+        | Some count -> Residual_count count
+        | None when !hit && !legs <> [] -> Residual (List.rev !legs)
+        | None when !hit ->
+            Residual_error "residual SC surface: residual keywords but no valid legs"
+        | None -> Not_residual
 
 let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) =
   let signers =
@@ -119,6 +236,10 @@ let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) =
   in
   let valid = List.find_map (function Valid n -> Some n | _ -> None) legs in
   R.compile_residual_sc_legs ~residual_mode ~signers ?deadline:valid ?paid ()
+
+let compile_count ?(residual_mode = Arts.Residual)
+    ({ threshold; authorized } : count_clause) =
+  R.compile_signer_count_ge ~residual_mode ~authorized ~threshold ()
 
 let contains_ci hay needle =
   let h = String.lowercase_ascii hay and n = String.lowercase_ascii needle in
@@ -154,3 +275,8 @@ let try_compile ?residual_mode (src : string) =
         match residual_mode with Some m -> m | None -> mode_of_src src
       in
       Some (compile_legs ~residual_mode legs)
+  | Residual_count count ->
+      let residual_mode =
+        match residual_mode with Some m -> m | None -> mode_of_src src
+      in
+      Some (compile_count ~residual_mode count)

@@ -5275,6 +5275,143 @@ let test_w8_001_surface_source_residual_sc _ =
         (Eval_reference.is_failure ev_bad)
 
 
+let assert_residual_sc_error ~label src =
+  let out = Surface.parse_and_compile src in
+  assert_equal ~msg:(label ^ ": no artifacts") None out.artifacts;
+  assert_bool
+    (label ^ ": ABAS-RESIDUAL-SC diagnostic")
+    (List.exists
+       (fun (d : Diagnostic.t) -> d.Diagnostic.code = "ABAS-RESIDUAL-SC")
+       out.diagnostics)
+
+let test_w11_b_surface_signer_count _ =
+  let src =
+    "PROGRAM NOfM\nREQUIRE SIGNER_COUNT 2 OF a1 a2 other\nACCEPT\n"
+  in
+  let out = Surface.parse_and_compile src in
+  match out.artifacts with
+  | None ->
+      assert_failure
+        ("W11-B N-of-M surface compile: "
+        ^ String.concat "; " (List.map Diagnostic.to_string out.diagnostics))
+  | Some a ->
+      assert_equal (Some Backend_artifacts.Residual) a.residual_mode;
+      assert_equal ~printer:(fun s -> s) "[RESIDUAL-SC]"
+        (Backend_artifacts.cli_stamp_of_option a.residual_mode);
+      let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+      let sc_ok =
+        Cabol_kernel.Sc_fixture.to_script_context_data
+          ~signatories:[ "a1"; "a2"; "unrelated" ] ~validity_lower:1
+          ~output_addrs:[ ("x", 1) ] fx
+      in
+      let sc_bad =
+        Cabol_kernel.Sc_fixture.to_script_context_data
+          ~signatories:[ "a1"; "unrelated"; "another" ] ~validity_lower:1
+          ~output_addrs:[ ("x", 1) ] fx
+      in
+      assert_bool "W11-B N-of-M accepts two authorized signers"
+        (Eval_reference.is_unit_success
+           (Eval_reference.evaluate_validator_with_data a sc_ok));
+      assert_bool "W11-B N-of-M rejects one authorized signer"
+        (Eval_reference.is_failure
+           (Eval_reference.evaluate_validator_with_data a sc_bad))
+
+let test_w11_b_surface_signer_count_rejects _ =
+  let cases =
+    [
+      ( "invalid N", "PROGRAM N\nREQUIRE SIGNER_COUNT nope OF a1\nACCEPT\n" );
+      ( "missing OF", "PROGRAM N\nREQUIRE SIGNER_COUNT 1 a1\nACCEPT\n" );
+      ( "zero N", "PROGRAM N\nREQUIRE SIGNER_COUNT 0 OF a1\nACCEPT\n" );
+      ( "negative N", "PROGRAM N\nREQUIRE SIGNER_COUNT -1 OF a1\nACCEPT\n" );
+      ( "N greater than M",
+        "PROGRAM N\nREQUIRE SIGNER_COUNT 2 OF a1\nACCEPT\n" );
+      ( "missing authorized",
+        "PROGRAM N\nREQUIRE SIGNER_COUNT 1 OF\nACCEPT\n" );
+      ( "empty authorized",
+        "PROGRAM N\nREQUIRE SIGNER_COUNT 1 OF \"\"\nACCEPT\n" );
+      ( "duplicate authorized",
+        "PROGRAM N\nREQUIRE SIGNER_COUNT 2 OF a1 \"a1\"\nACCEPT\n" );
+      ( "misplaced tokens",
+        "PROGRAM N\nREQUIRE SIGNER_COUNT OF 2 a1 a2\nACCEPT\n" );
+      ( "trailing garbage",
+        "PROGRAM N\nREQUIRE SIGNER_COUNT 1 OF a1\nGARBAGE\nACCEPT\n" );
+      ( "extra ACCEPT tokens",
+        "PROGRAM N\nREQUIRE SIGNER_COUNT 1 OF a1\nACCEPT extra\n" );
+      ( "multiple count clauses",
+        "PROGRAM N\nREQUIRE SIGNER_COUNT 1 OF a1\nREQUIRE SIGNER_COUNT 1 OF a2\nACCEPT\n" );
+      ( "mixed HAS_SIGNER",
+        "PROGRAM N\nREQUIRE SIGNER_COUNT 1 OF a1\nREQUIRE HAS_SIGNER a1\nACCEPT\n" );
+      ( "mixed TX_LOWER_BOUND",
+        "PROGRAM N\nREQUIRE SIGNER_COUNT 1 OF a1\nREQUIRE TX_LOWER_BOUND >= 1000\nACCEPT\n" );
+      ( "mixed VALUE_PAID_TO",
+        "PROGRAM N\nREQUIRE SIGNER_COUNT 1 OF a1\nREQUIRE VALUE_PAID_TO a1 >= 1\nACCEPT\n" );
+    ]
+  in
+  List.iter (fun (label, src) -> assert_residual_sc_error ~label src) cases
+
+let test_w11_b_surface_vesting_paths _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let claim_src =
+    "PROGRAM Claim\nREQUIRE HAS_SIGNER beneficiary\nREQUIRE TX_LOWER_BOUND >= 1000\nACCEPT\n"
+  in
+  let claim = Surface.parse_and_compile claim_src in
+  let refund_src =
+    "PROGRAM Refund\nREQUIRE HAS_SIGNER custodian\nACCEPT\n"
+  in
+  let refund = Surface.parse_and_compile refund_src in
+  let some_artifacts label (out : Cabol_backend.Compile.compile_outcome) =
+    match out.artifacts with
+    | Some a -> a
+    | None -> assert_failure (label ^ " source compile")
+  in
+  let claim_artifacts = some_artifacts "claim" claim in
+  let refund_artifacts = some_artifacts "refund" refund in
+  assert_bool "claim and refund compile separately"
+    (claim_artifacts.uplc_text <> refund_artifacts.uplc_text);
+  let claim_ok =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "beneficiary" ] ~validity_lower:1000
+      ~output_addrs:[ ("x", 1) ] fx
+  in
+  let claim_early =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "beneficiary" ] ~validity_lower:999
+      ~output_addrs:[ ("x", 1) ] fx
+  in
+  let claim_wrong_signer =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "other" ] ~validity_lower:1000
+      ~output_addrs:[ ("x", 1) ] fx
+  in
+  assert_bool "claim valid signer/time accepts"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data claim_artifacts claim_ok));
+  assert_bool "claim early time rejects"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data claim_artifacts claim_early));
+  assert_bool "claim wrong signer rejects"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data claim_artifacts
+          claim_wrong_signer));
+  let refund_ok =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "custodian" ] ~validity_lower:1
+      ~output_addrs:[ ("x", 1) ] fx
+  in
+  let refund_wrong_signer =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "other" ] ~validity_lower:1
+      ~output_addrs:[ ("x", 1) ] fx
+  in
+  assert_bool "refund custodian accepts"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data refund_artifacts refund_ok));
+  assert_bool "refund wrong signer rejects"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data refund_artifacts
+          refund_wrong_signer))
+
+
 let suite =
   "adabasic"
   >::: [
@@ -5287,6 +5424,12 @@ let suite =
          >:: test_w11_residual_sc_reject_error;
          "W11 residual SC multi-signer And"
          >:: test_w11_residual_sc_multi_signer;
+         "W11-B surface SIGNER_COUNT N-of-M"
+         >:: test_w11_b_surface_signer_count;
+         "W11-B surface SIGNER_COUNT rejects malformed/mixed clauses"
+         >:: test_w11_b_surface_signer_count_rejects;
+         "W11-B surface vesting claim and refund paths"
+         >:: test_w11_b_surface_vesting_paths;
 
          "compile_smoke → artifacts Some, no Error" >:: test_compile_smoke_artifacts;
          "smoke_program name/params" >:: test_smoke_program_is_named;
