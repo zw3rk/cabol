@@ -31,6 +31,12 @@ module Ast : sig
         pat_label : string;
       }
 
+  type cardano_predicate =
+    | Cardano_signed_by of string
+    | Cardano_signer_count_at_least of int * string list
+    | Cardano_validity_starts_at_or_after of int
+    | Cardano_value_paid_to_at_least of string * int
+
   type stmt =
     | Accept
     | Reject of string
@@ -38,6 +44,7 @@ module Ast : sig
     | Seq of stmt * stmt
     | Let of string * expr * stmt
     | Require of expr * string
+    | Require_cardano of cardano_predicate
     | RequireLovelaceLeq of { need : int; have : int; message : string }
     | RequireValueLeq of {
         need_lovelace : int;
@@ -111,6 +118,19 @@ end
 (** {1 Lowering} *)
 
 module Lower : sig
+  type cardano_plan =
+    | Scalar of {
+        signers : string list;
+        deadline : int option;
+        paid : (string * int) option;
+      }
+    | Threshold of { threshold : int; authorized : string list }
+
+  type lowered_program =
+    | Cps of Cabol_cps.Cps_ast.program
+    | Cardano of cardano_plan
+
+  val lower_program : Ast.program -> (lowered_program, string) result
   val to_cps : Ast.program -> (Cabol_cps.Cps_ast.program, string) result
 end
 

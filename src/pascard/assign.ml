@@ -63,6 +63,7 @@ let rec check_stmt ~(funs : fun_decl list) (assigned : S.t) (s : stmt) :
       match check_expr assigned e with
       | Error m -> Error m
       | Ok () -> Ok assigned)
+  | Require_cardano _ -> Ok assigned
   | RequireLovelaceLeq _ | RequireValueLeq _ -> Ok assigned
   | Call_stmt (name, args) -> (
       match
