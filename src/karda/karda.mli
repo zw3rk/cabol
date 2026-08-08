@@ -70,3 +70,5 @@ module Array_ir : module type of Array_ir
 module Fc01 : module type of Fc01
 module Fc01_residual : module type of Fc01_residual
 module Fc03_residual : module type of Fc03_residual
+module Fc05 : module type of Fc05
+module Fc05_residual : module type of Fc05_residual

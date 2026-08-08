@@ -38,6 +38,7 @@ type expr =
   | Reduction of reduction * expr located
   | Greater_equal of expr located * expr located
   | Boolean_and of expr located * expr located
+  | Boolean_or of expr located * expr located
   | Lookup of expr located * expr located * expr located option
 
 type binding = {

@@ -65,6 +65,8 @@ let rec semantic_expr (expression : KS.expr KS.located) =
       Semantic_membership (semantic_expr left, semantic_expr right)
   | KS.Boolean_and (left, right) ->
       Semantic_membership (semantic_expr left, semantic_expr right)
+  | KS.Boolean_or (left, right) ->
+      Semantic_membership (semantic_expr left, semantic_expr right)
 
 let semantic_program (program : KS.program) =
   List.map

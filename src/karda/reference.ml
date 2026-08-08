@@ -656,6 +656,16 @@ let rec eval checked environment (cardinalities : cardinality_state) =
            fail_at checked.source "KARD-E2304"
             (Printf.sprintf "equality got %s and %s"
                (string_of_runtime left) (string_of_runtime right)))
+  | Typed.Checked_equality (left, right), Typed.Scalar Boolean ->
+      (match eval left environment cardinalities,
+             eval right environment cardinalities with
+       | Error error, _ | _, Error error -> Error error
+       | Ok (Scalar left, cards), Ok (Scalar right, _) ->
+           Ok (Scalar (Boolean (scalar_equal left right)), cards)
+       | Ok (left, _), Ok (right, _) ->
+           fail_at checked.source "KARD-E2304"
+             (Printf.sprintf "scalar equality got %s and %s"
+                (string_of_runtime left) (string_of_runtime right)))
   | Typed.Checked_mask_where (source, mask),
       Typed.Shaped_array (Value, shape) ->
       (match eval source environment cardinalities,
@@ -863,6 +873,24 @@ let rec eval checked environment (cardinalities : cardinality_state) =
            fail_at left.source "KARD-E2016"
              (Printf.sprintf "conjunction left operand got %s"
                 (string_of_runtime runtime)))
+  | Typed.Checked_boolean_or (left, right), Typed.Scalar Typed.Boolean ->
+      (match eval left environment cardinalities with
+       | Error _ as error -> error
+       | Ok (Scalar (Boolean true), cards) ->
+           Ok (Scalar (Boolean true), cards)
+       | Ok (Scalar (Boolean false), cards) ->
+           (match eval right environment cards with
+            | Error _ as error -> error
+            | Ok (Scalar (Boolean value), final_cards) ->
+                Ok (Scalar (Boolean value), final_cards)
+            | Ok (runtime, _) ->
+                fail_at right.source "KARD-E2017"
+                  (Printf.sprintf "disjunction right operand got %s"
+                     (string_of_runtime runtime)))
+       | Ok (runtime, _) ->
+           fail_at left.source "KARD-E2017"
+             (Printf.sprintf "disjunction left operand got %s"
+                (string_of_runtime runtime)))
   | Typed.Checked_membership (literal, projection), Typed.Scalar Typed.Boolean ->
       (match eval literal environment cardinalities with
        | Error _ as error -> error
@@ -881,6 +909,24 @@ let rec eval checked environment (cardinalities : cardinality_state) =
                              | _ -> false)
                            array.payload)),
                    cardinalities )
+           | Ok (runtime, _) ->
+               fail_at projection.source "KARD-E2102"
+                 (Printf.sprintf "membership projection got %s"
+                    (string_of_runtime runtime)))
+       | Ok (Scalar (Payment_key_hash needle), cardinalities) ->
+          (match eval projection environment cardinalities with
+           | Error _ as error -> error
+           | Ok (Array array, cardinalities) ->
+               Ok
+                 (Scalar
+                    (Boolean
+                       (List.exists
+                          (function
+                            | Payment_key_hash hash ->
+                                Cabol_kernel.Types.Pub_key_hash.equal needle hash
+                            | _ -> false)
+                          array.payload)),
+                  cardinalities)
            | Ok (runtime, _) ->
                fail_at projection.source "KARD-E2102"
                  (Printf.sprintf "membership projection got %s"

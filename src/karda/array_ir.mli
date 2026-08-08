@@ -11,11 +11,13 @@ type node =
   | Credential_each of operation
   | Lovelace_of of operation
   | Equality_each of operation * operation
+  | Equality of operation * operation
   | Mask_where of operation * operation
   | Bool_to_int_each of operation
   | Sum of operation
   | Greater_equal of operation * operation
   | Boolean_and of operation * operation
+  | Boolean_or of operation * operation
   | Require of string * operation
 
 val node : operation -> node

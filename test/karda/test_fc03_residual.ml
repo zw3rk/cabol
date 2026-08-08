@@ -57,6 +57,8 @@ let rec map_operation f operation =
     | I.Lovelace_of value -> I.Lovelace_of (map_operation f value)
     | I.Equality_each (left, right) ->
         I.Equality_each (map_operation f left, map_operation f right)
+    | I.Equality (left, right) ->
+        I.Equality (map_operation f left, map_operation f right)
     | I.Mask_where (source, mask) ->
         I.Mask_where (map_operation f source, map_operation f mask)
     | I.Bool_to_int_each value -> I.Bool_to_int_each (map_operation f value)
@@ -65,6 +67,8 @@ let rec map_operation f operation =
         I.Greater_equal (map_operation f left, map_operation f right)
     | I.Boolean_and (left, right) ->
         I.Boolean_and (map_operation f left, map_operation f right)
+    | I.Boolean_or (left, right) ->
+        I.Boolean_or (map_operation f left, map_operation f right)
     | I.Require (message, predicate) ->
         I.Require (message, map_operation f predicate)
   in

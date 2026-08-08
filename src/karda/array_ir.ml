@@ -13,11 +13,13 @@ and node =
   | Credential_each of operation
   | Lovelace_of of operation
   | Equality_each of operation * operation
+  | Equality of operation * operation
   | Mask_where of operation * operation
   | Bool_to_int_each of operation
   | Sum of operation
   | Greater_equal of operation * operation
   | Boolean_and of operation * operation
+  | Boolean_or of operation * operation
   | Require of string * operation
 
 type plan = {
@@ -63,6 +65,10 @@ let rec lower_expr (checked : Typed.checked_expr) =
       (match lower_expr left, lower_expr right with
        | Ok left, Ok right -> Ok (make (Equality_each (left, right)) checked.typ span)
        | Error error, _ | _, Error error -> Error error)
+  | Typed.Checked_equality (left, right) ->
+      (match lower_expr left, lower_expr right with
+       | Ok left, Ok right -> Ok (make (Equality (left, right)) checked.typ span)
+       | Error error, _ | _, Error error -> Error error)
   | Typed.Checked_mask_where (source, mask) ->
       (match lower_expr source, lower_expr mask with
        | Ok source, Ok mask -> Ok (make (Mask_where (source, mask)) checked.typ span)
@@ -85,6 +91,10 @@ let rec lower_expr (checked : Typed.checked_expr) =
       (match lower_expr left, lower_expr right with
        | Ok left, Ok right ->
            Ok (make (Boolean_and (left, right)) checked.typ span)
+       | Error error, _ | _, Error error -> Error error)
+  | Typed.Checked_boolean_or (left, right) ->
+      (match lower_expr left, lower_expr right with
+       | Ok left, Ok right -> Ok (make (Boolean_or (left, right)) checked.typ span)
        | Error error, _ | _, Error error -> Error error)
   | Typed.Checked_lookup _ ->
       unsupported checked "lookup is not supported in the canonical FC03 plan"
@@ -223,11 +233,13 @@ let operation_sequence plan =
              | Credential_each _ -> "credential-each"
              | Lovelace_of _ -> "lovelace-of"
              | Equality_each _ -> "equality-each"
+             | Equality _ -> "equality"
              | Mask_where _ -> "mask-where"
              | Bool_to_int_each _ -> "bool-to-int-each"
              | Sum _ -> "sum"
              | Greater_equal _ -> "greater-equal"
              | Boolean_and _ -> "boolean-and"
+             | Boolean_or _ -> "boolean-or"
              | Require _ -> "require")
       | Constant _ -> "constant"
       | Projection _ -> "projection"
@@ -236,11 +248,13 @@ let operation_sequence plan =
       | Credential_each _ -> "credential-each"
       | Lovelace_of _ -> "lovelace-of"
       | Equality_each _ -> "equality-each"
+      | Equality _ -> "equality"
       | Mask_where _ -> "mask-where"
       | Bool_to_int_each _ -> "bool-to-int-each"
       | Sum _ -> "sum"
       | Greater_equal _ -> "greater-equal"
       | Boolean_and _ -> "boolean-and"
+      | Boolean_or _ -> "boolean-or"
       | Require _ -> "require")
     plan.operations
 
@@ -263,6 +277,9 @@ let rec string_of_operation operation =
   | Equality_each (left, right) ->
       "equality-each(" ^ string_of_operation left ^ ","
       ^ string_of_operation right ^ ")" ^ suffix
+  | Equality (left, right) ->
+      "equality(" ^ string_of_operation left ^ ","
+      ^ string_of_operation right ^ ")" ^ suffix
   | Mask_where (source, mask) ->
       "mask-where(" ^ string_of_operation source ^ ","
       ^ string_of_operation mask ^ ")" ^ suffix
@@ -274,6 +291,9 @@ let rec string_of_operation operation =
       ^ string_of_operation right ^ ")" ^ suffix
   | Boolean_and (left, right) ->
       "boolean-and(" ^ string_of_operation left ^ ","
+      ^ string_of_operation right ^ ")" ^ suffix
+  | Boolean_or (left, right) ->
+      "boolean-or(" ^ string_of_operation left ^ ","
       ^ string_of_operation right ^ ")" ^ suffix
   | Require (message, predicate) ->
       "require[" ^ message ^ "](" ^ string_of_operation predicate ^ ")" ^ suffix
@@ -330,6 +350,15 @@ let evaluate environment plan =
                | Reference.Payment_key_hash hash ->
                    String.equal needle
                      (Cabol_kernel.Types.Pub_key_hash.to_string hash)
+               | _ -> false
+             in
+             Ok (Reference.Scalar (Reference.Boolean
+                     (List.exists member haystack.payload)), extended)
+         | Ok (Reference.Scalar (Reference.Payment_key_hash needle), _),
+           Ok (Reference.Array haystack, extended) ->
+             let member = function
+               | Reference.Payment_key_hash hash ->
+                   Cabol_kernel.Types.Pub_key_hash.equal needle hash
                | _ -> false
              in
              Ok (Reference.Scalar (Reference.Boolean
@@ -445,6 +474,18 @@ let evaluate environment plan =
                (Printf.sprintf "comparison got %s and %s"
                   (Reference.string_of_runtime left)
                   (Reference.string_of_runtime right)))
+    | Equality (left, right) ->
+        (match eval_value local left, eval_value local right with
+         | Error error, _ | _, Error error -> Error error
+         | Ok (Reference.Scalar left, _),
+           Ok (Reference.Scalar right, extended) ->
+             Ok (Reference.Scalar
+                   (Reference.Boolean (Reference.scalar_equal left right)), extended)
+         | Ok (left, _), Ok (right, _) ->
+             ir_error operation "KARD-E2304"
+               (Printf.sprintf "equality got %s and %s"
+                  (Reference.string_of_runtime left)
+                  (Reference.string_of_runtime right)))
     | Boolean_and (left, right) ->
         (match eval_value local left with
          | Error _ as error -> error
@@ -460,8 +501,26 @@ let evaluate environment plan =
                     (Printf.sprintf "conjunction right operand got %s"
                        (Reference.string_of_runtime runtime)))
          | Ok (runtime, _) ->
-             ir_error left "KARD-E2016"
+               ir_error left "KARD-E2016"
                (Printf.sprintf "conjunction left operand got %s"
+                  (Reference.string_of_runtime runtime)))
+    | Boolean_or (left, right) ->
+        (match eval_value local left with
+         | Error _ as error -> error
+         | Ok (Reference.Scalar (Reference.Boolean true), extended) ->
+             Ok (Reference.Scalar (Reference.Boolean true), extended)
+         | Ok (Reference.Scalar (Reference.Boolean false), extended) ->
+             (match eval_value extended right with
+              | Error _ as error -> error
+              | Ok (Reference.Scalar (Reference.Boolean value), final) ->
+                  Ok (Reference.Scalar (Reference.Boolean value), final)
+              | Ok (runtime, _) ->
+                  ir_error right "KARD-E2017"
+                    (Printf.sprintf "disjunction right operand got %s"
+                       (Reference.string_of_runtime runtime)))
+         | Ok (runtime, _) ->
+             ir_error left "KARD-E2017"
+               (Printf.sprintf "disjunction left operand got %s"
                   (Reference.string_of_runtime runtime)))
     | Credential_each operand ->
         (match eval_value local operand with
