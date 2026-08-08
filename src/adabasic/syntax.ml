@@ -27,6 +27,7 @@ type keyword =
   | For
   | Next
   | Function
+  | Return
   | Require
   | Accept
   | Reject
@@ -110,6 +111,7 @@ let keyword_name = function
   | For -> "FOR"
   | Next -> "NEXT"
   | Function -> "FUNCTION"
+  | Return -> "RETURN"
   | Require -> "REQUIRE"
   | Accept -> "ACCEPT"
   | Reject -> "REJECT"
@@ -146,6 +148,7 @@ let keyword_of_word word =
   | "FOR" -> Some For
   | "NEXT" -> Some Next
   | "FUNCTION" -> Some Function
+  | "RETURN" -> Some Return
   | "REQUIRE" -> Some Require
   | "ACCEPT" -> Some Accept
   | "REJECT" -> Some Reject

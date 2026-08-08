@@ -2,8 +2,8 @@ open Syntax_ast
 
 let precedence (node : expr_node) =
   match node with
-  | Integer _ | Boolean _ | String _ | Identifier _ | Field_projection _
-  | Parenthesized _ ->
+  | Integer _ | Boolean _ | String _ | Identifier _ | Call _
+  | Field_projection _ | Parenthesized _ ->
       5
   | Unary _ -> 4
   | Binary ((Multiply | Divide), _, _) -> 3
@@ -41,6 +41,10 @@ let rec expression ?(parent_precedence = 0) (value : expr) =
     | Boolean false -> "FALSE"
     | String value -> quote_string value
     | Identifier identifier -> identifier.spelling
+    | Call (callee, arguments) ->
+        callee.spelling ^ "("
+        ^ String.concat ", " (List.map (fun argument -> expression argument) arguments)
+        ^ ")"
     | Field_projection (receiver, field) ->
         expression receiver ^ "." ^ field.spelling
     | Parenthesized inner -> "(" ^ expression inner ^ ")"
@@ -94,6 +98,21 @@ let type_declaration_lines level (declaration : type_declaration) =
       [ indent level
           ("TYPE " ^ name.spelling ^ " AS LIST OF " ^ element.spelling
            ^ " MAX " ^ Z.to_string bound) ]
+
+let function_lines level (declaration : function_declaration) =
+  let parameters =
+    String.concat ", "
+      (List.map
+         (fun (parameter : function_parameter) ->
+           parameter.name.spelling ^ " AS " ^ parameter.type_name.spelling)
+         declaration.parameters)
+  in
+  [ indent level
+      ("FUNCTION " ^ declaration.name.spelling ^ "(" ^ parameters ^ ") AS "
+       ^ declaration.return_type.spelling);
+    indent (level + 1)
+      ("RETURN " ^ expression declaration.return_expression);
+    indent level "END FUNCTION" ]
 
 let rec item_lines level (item : item) =
   match item with
@@ -188,6 +207,7 @@ let format program =
         (([ "CONTRACT " ^ program.envelope.name.spelling; "TARGET " ^ target ]
           @ List.concat_map (type_declaration_lines 0)
               program.type_declarations
+          @ List.concat_map (function_lines 0) program.functions
           @ List.concat_map validator_lines validators)
          @ [ "END CONTRACT" ])
 

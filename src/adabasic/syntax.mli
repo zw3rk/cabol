@@ -36,6 +36,7 @@ type keyword =
   | For
   | Next
   | Function
+  | Return
   | Require
   | Accept
   | Reject

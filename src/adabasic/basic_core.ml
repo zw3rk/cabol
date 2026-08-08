@@ -78,6 +78,19 @@ type binding = {
   span : Syntax.span;
 }
 
+type function_parameter = {
+  declared_name : string;
+  typ : typ;
+  span : Syntax.span;
+}
+
+type function_signature = {
+  name : string;
+  parameters : function_parameter list;
+  return_type : typ;
+  span : Syntax.span;
+}
+
 type unary_operator =
   | Negate
   | Positive
@@ -105,10 +118,17 @@ and expr_node =
   | Bool of bool
   | Name of binding
   | Enum_constructor of enum_constructor
+  | Call of function_signature * expr list
   | Field_projection of expr * record_field
   | Parenthesized of expr
   | Unary of unary_operator * expr
   | Binary of binary_operator * expr * expr
+
+type function_definition = {
+  signature : function_signature;
+  body : expr;
+  span : Syntax.span;
+}
 
 type statement = {
   id : int;
@@ -144,6 +164,7 @@ type contract = {
   name : string;
   target : target;
   type_declarations : type_declaration list;
+  functions : function_definition list;
   validators : validator list;
   span : Syntax.span;
 }
@@ -168,4 +189,4 @@ let purpose_name = function
   | Voting -> "VOTING"
   | Proposing -> "PROPOSING"
 
-let binding_name binding = binding.declared_name
+let binding_name (binding : binding) = binding.declared_name

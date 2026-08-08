@@ -20,17 +20,21 @@ let undefined_name = "ABAS-E2204"
 
 let max_static_collection_bound = Z.of_int 256
 
+let builtin_type_names =
+  [ "integer"; "int"; "boolean"; "bool"; "bytestring"; "bytes";
+    "posixtime"; "paymentkeyhash"; "pubkeyhash"; "credential" ]
+
 let error_at span code message = Error { code; message; span }
 let key name = String.lowercase_ascii name
 
 let builtin_type spelling =
-  match String.uppercase_ascii spelling with
-  | "INTEGER" | "INT" -> Some Basic_core.Integer
-  | "BOOLEAN" | "BOOL" -> Some Basic_core.Boolean
-  | "BYTESTRING" | "BYTES" -> Some Basic_core.ByteString
-  | "POSIXTIME" -> Some Basic_core.PosixTime
-  | "PAYMENTKEYHASH" | "PUBKEYHASH" -> Some Basic_core.PaymentKeyHash
-  | "CREDENTIAL" -> Some Basic_core.Credential
+  match key spelling with
+  | "integer" | "int" -> Some Basic_core.Integer
+  | "boolean" | "bool" -> Some Basic_core.Boolean
+  | "bytestring" | "bytes" -> Some Basic_core.ByteString
+  | "posixtime" -> Some Basic_core.PosixTime
+  | "paymentkeyhash" | "pubkeyhash" -> Some Basic_core.PaymentKeyHash
+  | "credential" -> Some Basic_core.Credential
   | _ -> None
 
 type raw_registry = {

@@ -24,6 +24,14 @@ val immutable_assignment : string
 val unsupported_surface : string
 val missing_terminal : string
 val unreachable_statement : string
+val duplicate_function : string
+val function_name_collision : string
+val duplicate_function_parameter : string
+val unknown_function : string
+val function_arity_mismatch : string
+val function_argument_mismatch : string
+val function_return_mismatch : string
+val recursive_function : string
 val max_static_collection_bound : Z.t
 
 val error_to_string : error -> string

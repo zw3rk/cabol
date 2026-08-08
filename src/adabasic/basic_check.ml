@@ -28,6 +28,14 @@ let immutable_assignment = "ABAS-E2209"
 let unsupported_surface = "ABAS-E2210"
 let missing_terminal = "ABAS-E2211"
 let unreachable_statement = "ABAS-E2212"
+let duplicate_function = "ABAS-E2223"
+let function_name_collision = "ABAS-E2224"
+let duplicate_function_parameter = "ABAS-E2225"
+let unknown_function = "ABAS-E2226"
+let function_arity_mismatch = "ABAS-E2227"
+let function_argument_mismatch = "ABAS-E2228"
+let function_return_mismatch = "ABAS-E2229"
+let recursive_function = "ABAS-E2230"
 let max_static_collection_bound =
   Basic_type_check.max_static_collection_bound
 
@@ -53,6 +61,7 @@ let purpose = function
 let same_type left right = left = right
 
 type environment = Basic_core.binding String_map.t
+type function_environment = Basic_core.function_signature String_map.t
 
 type flow = {
   statements : Basic_core.statement list;
@@ -70,7 +79,8 @@ let binding_keys environment =
 let keep_visible environment assigned =
   String_set.filter (fun name -> String_map.mem name environment) assigned
 
-let add_binding environment scope_keys assigned binding name_span =
+let add_binding (environment : environment) scope_keys assigned
+    (binding : Basic_core.binding) name_span =
   let name = key binding.Basic_core.declared_name in
   if String_set.mem name scope_keys then
     error_at name_span duplicate_binding
@@ -82,7 +92,8 @@ let add_binding environment scope_keys assigned binding name_span =
          binding.Basic_core.declared_name)
   else Ok (String_map.add name binding environment, assigned)
 
-let lookup_assigned environment assigned (name : Syntax_ast.identifier) =
+let lookup_assigned (environment : environment) assigned
+    (name : Syntax_ast.identifier) =
   match String_map.find_opt (key name.spelling) environment with
   | None ->
       error_at name.span undefined_name
@@ -139,7 +150,9 @@ let core_binary_operator = function
   | Greater -> Basic_core.Greater
   | Greater_equal -> Basic_core.Greater_equal
 
-let rec check_expr resolver environment assigned ?expected
+let rec check_expr resolver
+    ?(functions : function_environment = String_map.empty) environment assigned
+    ?expected
     (source : Syntax_ast.expr) =
   match source.node with
   | Integer value ->
@@ -154,14 +167,59 @@ let rec check_expr resolver environment assigned ?expected
        | Some _ ->
            (match lookup_assigned environment assigned name with
             | Error error -> Error error
-            | Ok binding ->
+            | Ok (binding : Basic_core.binding) ->
                 Ok
                   (expr source.span binding.Basic_core.typ
                      (Basic_core.Name binding)))
        | None ->
            constructor_expr resolver ?expected source.span name)
+  | Call (callee, arguments) ->
+      (match String_map.find_opt (key callee.spelling) functions with
+       | None ->
+          error_at callee.span unknown_function
+            (Printf.sprintf "unknown function %S" callee.spelling)
+       | Some signature ->
+          if List.length arguments <> List.length signature.parameters then
+            error_at source.span function_arity_mismatch
+              (Printf.sprintf "function %S expects %d argument(s), got %d"
+                 signature.name (List.length signature.parameters)
+                 (List.length arguments))
+          else
+            let rec check_arguments reversed parameters arguments =
+              match parameters, arguments with
+              | [], [] -> Ok (List.rev reversed)
+              | (parameter : Basic_core.function_parameter) :: parameters,
+                argument :: arguments ->
+                  (match
+                     check_expr resolver ~functions environment assigned
+                       ~expected:parameter.Basic_core.typ argument
+                   with
+                   | Error error -> Error error
+                   | Ok checked ->
+                       if not (same_type parameter.typ checked.typ) then
+                         error_at argument.span function_argument_mismatch
+                           (Printf.sprintf
+                              "argument for %s requires %s, got %s"
+                              parameter.declared_name
+                              (Basic_core.typ_name parameter.typ)
+                              (Basic_core.typ_name checked.typ))
+                       else
+                         check_arguments (checked :: reversed) parameters
+                           arguments)
+              | [], _ | _, [] ->
+                  error_at source.span function_arity_mismatch
+                    (Printf.sprintf
+                       "function %S argument traversal lost arity agreement"
+                       signature.name)
+            in
+            (match check_arguments [] signature.parameters arguments with
+             | Error error -> Error error
+             | Ok checked_arguments ->
+                 Ok
+                   (expr source.span signature.return_type
+                      (Basic_core.Call (signature, checked_arguments)))))
   | Field_projection (receiver, field) ->
-      (match check_expr resolver environment assigned receiver with
+      (match check_expr resolver ~functions environment assigned receiver with
        | Error error -> Error error
        | Ok checked_receiver ->
            (match checked_receiver.typ with
@@ -179,12 +237,14 @@ let rec check_expr resolver environment assigned ?expected
                 error_at source.span invalid_projection_receiver
                   "record projection requires a record receiver"))
   | Parenthesized inner ->
-      (match check_expr resolver environment assigned ?expected inner with
+      (match
+         check_expr resolver ~functions environment assigned ?expected inner
+       with
        | Error error -> Error error
        | Ok checked ->
            Ok (expr source.span checked.typ (Basic_core.Parenthesized checked)))
   | Unary (operator, inner) ->
-      (match check_expr resolver environment assigned inner with
+      (match check_expr resolver ~functions environment assigned inner with
        | Error error -> Error error
        | Ok checked ->
            if checked.typ <> Basic_core.Integer then
@@ -205,16 +265,16 @@ let rec check_expr resolver environment assigned ?expected
         match expression.node with
         | Identifier _ -> true
         | Parenthesized inner -> constructor_shaped inner
-        | Integer _ | Boolean _ | String _ | Field_projection _
+        | Integer _ | Boolean _ | String _ | Call _ | Field_projection _
         | Unary _ | Binary _ -> false
       in
       let check_equality_operands () =
         let check_other ~expected source =
           if constructor_shaped source then
-            check_expr resolver environment assigned ~expected source
-          else check_expr resolver environment assigned source
+           check_expr resolver ~functions environment assigned ~expected source
+          else check_expr resolver ~functions environment assigned source
         in
-        match check_expr resolver environment assigned left with
+        match check_expr resolver ~functions environment assigned left with
         | Ok checked_left ->
             (match
                check_other ~expected:checked_left.typ right
@@ -225,11 +285,11 @@ let rec check_expr resolver environment assigned ?expected
           when constructor_shaped left
                && (left_error.code = undefined_name
                  || left_error.code = ambiguous_constructor) ->
-            (match check_expr resolver environment assigned right with
+            (match check_expr resolver ~functions environment assigned right with
              | Error _ -> Error left_error
              | Ok checked_right ->
                 (match
-                   check_expr resolver environment assigned
+                   check_expr resolver ~functions environment assigned
                      ~expected:checked_right.typ left
                  with
                  | Ok checked_left -> Ok (checked_left, checked_right)
@@ -241,8 +301,8 @@ let rec check_expr resolver environment assigned ?expected
          | Equal | Not_equal -> check_equality_operands ()
          | Multiply | Divide | Add | Subtract | Less | Less_equal | Greater
          | Greater_equal ->
-             (match check_expr resolver environment assigned left,
-                   check_expr resolver environment assigned right with
+             (match check_expr resolver ~functions environment assigned left,
+                   check_expr resolver ~functions environment assigned right with
               | Error error, _ | _, Error error -> Error error
               | Ok checked_left, Ok checked_right ->
                  Ok (checked_left, checked_right))
@@ -288,8 +348,10 @@ let rec check_expr resolver environment assigned ?expected
                 else invalid
                     "ordering operands must both be Integer or both PosixTime"))
 
-let condition resolver environment assigned source =
-  match check_expr resolver environment assigned source with
+let condition resolver
+    ?(functions : function_environment = String_map.empty) environment assigned
+    source =
+  match check_expr resolver ~functions environment assigned source with
   | Error error -> Error error
   | Ok checked when checked.typ = Basic_core.Boolean -> Ok checked
   | Ok checked ->
@@ -308,14 +370,18 @@ let immutable_kind = function
   | Basic_core.Const -> "CONST binding"
   | Basic_core.Dim -> ""
 
-let rec check_items resolver environment scope_keys assigned next_id items =
+let rec check_items resolver
+    ?(functions : function_environment = String_map.empty) environment scope_keys
+    assigned next_id items =
   match items with
   | [] ->
       Ok
         { statements = []; environment; scope_keys; assigned;
           falls_through = true; next_id }
   | item :: rest ->
-      (match check_item resolver environment scope_keys assigned next_id item with
+      (match
+         check_item resolver ~functions environment scope_keys assigned next_id item
+       with
        | Error error -> Error error
        | Ok first ->
            if not first.falls_through then
@@ -331,7 +397,7 @@ let rec check_items resolver environment scope_keys assigned next_id items =
                     "unreachable statement after a terminal")
            else
              (match
-                check_items resolver first.environment first.scope_keys
+                check_items resolver ~functions first.environment first.scope_keys
                   first.assigned first.next_id rest
               with
               | Error error -> Error error
@@ -344,7 +410,9 @@ let rec check_items resolver environment scope_keys assigned next_id items =
                       falls_through = tail.falls_through;
                       next_id = tail.next_id }))
 
-and check_item resolver environment scope_keys assigned next_id = function
+and check_item resolver
+    ?(functions : function_environment = String_map.empty) environment scope_keys
+    assigned next_id = function
   | Declaration declaration ->
       (match declaration.node with
        | Dim (name, type_name) ->
@@ -370,17 +438,19 @@ and check_item resolver environment scope_keys assigned next_id = function
                            String_set.add (key name.spelling) scope_keys;
                          assigned; falls_through = true; next_id }))
        | Let (name, source) ->
-           check_binding_declaration resolver environment scope_keys assigned next_id
-            declaration name source Basic_core.Let
+           check_binding_declaration resolver ~functions environment scope_keys
+            assigned next_id declaration name source Basic_core.Let
        | Const (name, source) ->
-           check_binding_declaration resolver environment scope_keys assigned next_id
-            declaration name source Basic_core.Const)
+           check_binding_declaration resolver ~functions environment scope_keys
+            assigned next_id declaration name source Basic_core.Const)
   | Statement source ->
-      check_statement resolver environment scope_keys assigned next_id source
+      check_statement resolver ~functions environment scope_keys assigned next_id
+        source
 
-and check_binding_declaration resolver environment scope_keys assigned next_id declaration
-    name source kind =
-           (match check_expr resolver environment assigned source with
+and check_binding_declaration resolver
+   ?(functions : function_environment = String_map.empty) environment scope_keys
+   assigned next_id declaration name source kind =
+          (match check_expr resolver ~functions environment assigned source with
             | Error error -> Error error
             | Ok value ->
                 let binding =
@@ -406,10 +476,12 @@ and check_binding_declaration resolver environment scope_keys assigned next_id d
                          assigned;
                          falls_through = true; next_id }))
 
-and check_statement resolver environment scope_keys assigned next_id source =
+and check_statement resolver
+    ?(functions : function_environment = String_map.empty) environment scope_keys
+    assigned next_id source =
   match source.node with
   | Require expression ->
-      (match condition resolver environment assigned expression with
+      (match condition resolver ~functions environment assigned expression with
        | Error error -> Error error
        | Ok expression ->
            let checked, next_id =
@@ -442,7 +514,7 @@ and check_statement resolver environment scope_keys assigned next_id source =
                   (immutable_kind binding.kind) name.spelling)
            else
              (match
-                check_expr resolver environment assigned
+                check_expr resolver ~functions environment assigned
                   ~expected:binding.typ source_expression
               with
               | Error error -> Error error
@@ -463,19 +535,19 @@ and check_statement resolver environment scope_keys assigned next_id source =
                           String_set.add (key binding.declared_name) assigned;
                         falls_through = true; next_id }))
   | If (test, then_block, else_block) ->
-      (match condition resolver environment assigned test with
+      (match condition resolver ~functions environment assigned test with
        | Error error -> Error error
        | Ok test ->
            let statement_id = next_id in
            let body_next_id = next_id + 1 in
            (match
-              check_items resolver environment String_set.empty assigned
+              check_items resolver ~functions environment String_set.empty assigned
                 body_next_id then_block.items
             with
             | Error error -> Error error
             | Ok then_flow ->
                 (match
-                   check_items resolver environment String_set.empty assigned
+                   check_items resolver ~functions environment String_set.empty assigned
                      then_flow.next_id
                      else_block.items
                  with
@@ -512,13 +584,13 @@ and check_statement resolver environment scope_keys assigned next_id source =
   (* SELECT without CASE ELSE deliberately remains fall-through; complete
      enum exhaustiveness analysis is deferred. *)
   | Select (scrutinee, cases, default_arm) ->
-      (match check_expr resolver environment assigned scrutinee with
+      (match check_expr resolver ~functions environment assigned scrutinee with
        | Error error -> Error error
        | Ok scrutinee ->
            let statement_id = next_id in
            let body_next_id = next_id + 1 in
            (match
-              check_cases resolver environment assigned body_next_id scrutinee
+              check_cases resolver ~functions environment assigned body_next_id scrutinee
                 cases
             with
             | Error error -> Error error
@@ -528,7 +600,7 @@ and check_statement resolver environment scope_keys assigned next_id source =
                   | None -> Ok None
                   | Some arm ->
                       (match
-                         check_items resolver environment String_set.empty assigned
+                         check_items resolver ~functions environment String_set.empty assigned
                            next_id arm.body.items
                        with
                        | Error error -> Error error
@@ -584,7 +656,9 @@ and lookup_assigned_or_declared environment (name : Syntax_ast.identifier) =
         (Printf.sprintf "undefined name %S" name.spelling)
   | Some binding -> Ok binding
 
-and check_cases resolver environment assigned next_id scrutinee
+and check_cases resolver
+    ?(functions : function_environment = String_map.empty) environment assigned
+    next_id scrutinee
     (cases : Syntax_ast.case_arm list) =
   let rec loop next_id checked reversed_flows = function
     | [] -> Ok (List.rev checked, List.rev reversed_flows, next_id)
@@ -601,7 +675,7 @@ and check_cases resolver environment assigned next_id scrutinee
                     (Basic_core.typ_name scrutinee.typ))
              else
                (match
-                  check_items resolver environment String_set.empty assigned
+                  check_items resolver ~functions environment String_set.empty assigned
                     next_id arm.body.items
                 with
                 | Error error -> Error error
@@ -622,13 +696,15 @@ let source_validator (program : Syntax_ast.program) =
       [ { name = program.envelope.name; purpose = Spending; parameters = [];
           items = program.items; span = program.span } ]
 
-let check_validator resolver (validator : Syntax_ast.validator) =
+let check_validator resolver
+    ?(functions : function_environment = String_map.empty)
+    (validator : Syntax_ast.validator) =
   match purpose validator.purpose with
   | Error error -> Error error
   | Ok purpose ->
       let rec parameters environment scope_keys assigned next_id reversed = function
         | [] -> Ok (environment, scope_keys, assigned, next_id, List.rev reversed)
-        | parameter :: rest ->
+        | (parameter : Syntax_ast.parameter) :: rest ->
             (match parse_type resolver parameter.type_name with
              | Error error -> Error error
              | Ok typ ->
@@ -654,7 +730,7 @@ let check_validator resolver (validator : Syntax_ast.validator) =
        | Error error -> Error error
        | Ok (environment, _scope_keys, assigned, next_id, parameters) ->
            (match
-              check_items resolver environment
+              check_items resolver ~functions environment
                 (binding_keys environment) assigned next_id validator.items
             with
             | Error error -> Error error
@@ -669,6 +745,200 @@ let check_validator resolver (validator : Syntax_ast.validator) =
                     { Basic_core.name = validator.name.spelling;
                       purpose; parameters; body = flow.statements;
                       span = validator.span }))
+
+let source_type_names (program : Syntax_ast.program) =
+  List.fold_left
+    (fun names (declaration : Syntax_ast.type_declaration) ->
+      let name =
+        match declaration.node with
+        | Enum (name, _) | Record (name, _) | List (name, _, _, _) -> name
+      in
+      String_set.add (key name.spelling) names)
+    String_set.empty program.type_declarations
+
+let source_validator_names validators =
+  List.fold_left
+    (fun names (validator : Syntax_ast.validator) ->
+      String_set.add (key validator.name.spelling) names)
+    String_set.empty validators
+
+let collect_function_signatures resolver ~envelope_name ~type_names
+    ~validator_names ~builtin_type_names functions =
+  let rec parameter_signatures seen reversed = function
+    | [] -> Ok (List.rev reversed)
+    | (parameter : Syntax_ast.function_parameter) :: rest ->
+        let parameter_key = key parameter.name.spelling in
+        if String_set.mem parameter_key seen then
+          error_at parameter.name.span duplicate_function_parameter
+            (Printf.sprintf "duplicate or case-folded FUNCTION parameter %S"
+               parameter.name.spelling)
+        else
+          (match parse_type resolver parameter.type_name with
+           | Error error -> Error error
+           | Ok typ ->
+               let value =
+                 { Basic_core.declared_name = parameter.name.spelling;
+                   typ; span = parameter.span }
+               in
+               parameter_signatures
+                 (String_set.add parameter_key seen)
+                 (value :: reversed) rest)
+  in
+  let rec loop seen signatures reversed = function
+    | [] -> Ok (signatures, List.rev reversed)
+    | (declaration : Syntax_ast.function_declaration) :: rest ->
+        let name_key = key declaration.name.spelling in
+        if String_set.mem name_key seen then
+          error_at declaration.name.span duplicate_function
+            (Printf.sprintf "duplicate or case-folded FUNCTION name %S"
+               declaration.name.spelling)
+        (* Language-owned policy: FUNCTION names share a declaration namespace
+           with the envelope, validators, and all type names, including
+           built-ins.  Enum constructors and value bindings remain separate:
+           bare [Open]/[x] is a value, while [Open()]/[x()] is a call. *)
+        else if String.equal name_key (key envelope_name)
+                || String_set.mem name_key type_names
+                || String_set.mem name_key validator_names
+                || String_set.mem name_key builtin_type_names
+        then
+          error_at declaration.name.span function_name_collision
+            (Printf.sprintf
+               "FUNCTION name %S collides with the envelope, a validator, or a type name"
+               declaration.name.spelling)
+        else
+          (match
+             parameter_signatures String_set.empty [] declaration.parameters
+           with
+           | Error error -> Error error
+           | Ok parameters ->
+               (match parse_type resolver declaration.return_type with
+                | Error error -> Error error
+                | Ok return_type ->
+                    let signature =
+                      { Basic_core.name = declaration.name.spelling;
+                       parameters; return_type; span = declaration.span }
+                    in
+                    loop (String_set.add name_key seen)
+                      (String_map.add name_key signature signatures)
+                      (signature :: reversed) rest))
+  in
+  loop String_set.empty String_map.empty [] functions
+
+let check_function resolver (functions : function_environment)
+    (declaration : Syntax_ast.function_declaration) =
+  let name_key = key declaration.name.spelling in
+  match String_map.find_opt name_key functions with
+  | None ->
+      error_at declaration.name.span unknown_function
+         (Printf.sprintf
+            "missing collected signature for FUNCTION %S"
+            declaration.name.spelling)
+  | Some signature ->
+      let rec parameters environment assigned = function
+         | [] -> Ok (environment, assigned)
+         | (parameter : Basic_core.function_parameter) :: rest ->
+             let binding =
+               { Basic_core.declared_name = parameter.declared_name;
+                 typ = parameter.typ; kind = Basic_core.Parameter;
+                 span = parameter.span }
+             in
+             (match
+                add_binding environment String_set.empty assigned binding parameter.span
+              with
+             | Error error -> Error error
+             | Ok (environment, _) ->
+                 parameters environment
+                   (String_set.add (key parameter.declared_name) assigned) rest)
+      in
+      (match parameters String_map.empty String_set.empty signature.parameters with
+       | Error error -> Error error
+       | Ok (environment, assigned) ->
+            (match
+               check_expr resolver ~functions environment assigned
+                 ~expected:signature.return_type declaration.return_expression
+             with
+             | Error error -> Error error
+             | Ok body ->
+                 if not (same_type signature.return_type body.typ) then
+                   error_at declaration.return_expression.span function_return_mismatch
+                     (Printf.sprintf "FUNCTION %S returns %s, declared %s"
+                        signature.name (Basic_core.typ_name body.typ)
+                        (Basic_core.typ_name signature.return_type))
+                 else
+                   Ok
+                     { Basic_core.signature; body; span = declaration.span }))
+
+let check_functions resolver functions declarations =
+  let rec loop reversed = function
+    | [] -> Ok (List.rev reversed)
+    | declaration :: rest ->
+        (match check_function resolver functions declaration with
+         | Error error -> Error error
+         | Ok definition -> loop (definition :: reversed) rest)
+  in
+  loop [] declarations
+
+type call_edge = {
+  callee : string;
+  span : Syntax.span;
+}
+
+let rec function_calls (expression : Basic_core.expr) =
+  match expression.node with
+  | Basic_core.Call (signature, arguments) ->
+      { callee = key signature.name; span = expression.span }
+      :: List.concat_map function_calls arguments
+  | Basic_core.Field_projection (receiver, _) ->
+      function_calls receiver
+  | Basic_core.Parenthesized inner | Basic_core.Unary (_, inner) ->
+      function_calls inner
+  | Basic_core.Binary (_, left, right) ->
+      function_calls left @ function_calls right
+  | Basic_core.Int _ | Basic_core.Bool _ | Basic_core.Name _
+  | Basic_core.Enum_constructor _ -> []
+
+let recursion_error edge =
+  error_at edge.span recursive_function
+    (Printf.sprintf "recursive FUNCTION call involving %S" edge.callee)
+
+let reject_recursive_functions definitions =
+  let edge_map =
+    List.fold_left
+      (fun edges (definition : Basic_core.function_definition) ->
+        String_map.add (key definition.signature.name)
+          (function_calls definition.body)
+          edges)
+      String_map.empty definitions
+  in
+  let rec visit visited stack name =
+    if String_set.mem name visited then Ok visited
+    else
+      let stack = String_set.add name stack in
+      let edges =
+        match String_map.find_opt name edge_map with
+        | None -> []
+        | Some edges -> edges
+      in
+      let rec walk visited = function
+        | [] -> Ok (String_set.add name visited)
+        | edge :: rest ->
+            if String_set.mem edge.callee stack then
+              recursion_error edge
+            else
+              (match visit visited stack edge.callee with
+               | Error error -> Error error
+               | Ok visited -> walk visited rest)
+      in
+      walk visited edges
+  in
+  let rec roots visited = function
+    | [] -> Ok ()
+    | (definition : Basic_core.function_definition) :: rest ->
+        (match visit visited String_set.empty (key definition.signature.name) with
+         | Error error -> Error error
+         | Ok visited -> roots visited rest)
+  in
+  roots String_set.empty definitions
 
 let check program =
   match Basic_type_check.resolve_declarations program.type_declarations with
@@ -688,6 +958,26 @@ let check program =
        | Error error -> Error error
        | Ok target ->
            let validators = source_validator program in
+           let type_names = source_type_names program in
+           let validator_names = source_validator_names validators in
+           let builtin_type_names =
+             List.fold_left
+               (fun names name -> String_set.add (key name) names)
+               String_set.empty Basic_type_check.builtin_type_names
+           in
+           (match
+              collect_function_signatures resolver
+                ~envelope_name:program.envelope.name.spelling ~type_names
+                ~validator_names ~builtin_type_names program.functions
+            with
+            | Error error -> Error error
+            | Ok (functions, _signatures) ->
+                (match check_functions resolver functions program.functions with
+                 | Error error -> Error error
+                 | Ok checked_functions ->
+                     (match reject_recursive_functions checked_functions with
+                      | Error error -> Error error
+                      | Ok () ->
            let rec check_validators names reversed = function
              | [] -> Ok (List.rev reversed)
              | (validator : Syntax_ast.validator) :: rest ->
@@ -697,7 +987,7 @@ let check program =
                      (Printf.sprintf "duplicate validator %S"
                         validator.name.spelling)
                  else
-                   (match check_validator resolver validator with
+                   (match check_validator resolver ~functions validator with
                     | Error error -> Error error
                     | Ok checked ->
                         check_validators
@@ -712,7 +1002,8 @@ let check program =
                     target;
                     type_declarations =
                       Basic_type_check.declarations resolver;
-                    validators; span = program.span }))
+                    functions = checked_functions;
+                    validators; span = program.span })))))
 
 let check_program = check
 

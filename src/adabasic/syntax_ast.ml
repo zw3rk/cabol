@@ -36,6 +36,7 @@ and expr_node =
   | Boolean of bool
   | String of string
   | Identifier of identifier
+  | Call of identifier * expr list
   | Field_projection of expr * identifier
   | Parenthesized of expr
   | Unary of unary_operator * expr
@@ -130,6 +131,21 @@ type parameter = {
   span : Syntax.span;
 }
 
+type function_parameter = {
+  name : identifier;
+  type_name : type_name;
+  span : Syntax.span;
+}
+
+type function_declaration = {
+  name : identifier;
+  parameters : function_parameter list;
+  return_type : type_name;
+  return_expression : expr;
+  return_span : Syntax.span;
+  span : Syntax.span;
+}
+
 type validator = {
   name : identifier;
   purpose : purpose;
@@ -150,6 +166,7 @@ type program = {
   span : Syntax.span;
   target : target option;
   type_declarations : type_declaration list;
+  functions : function_declaration list;
   validators : validator list;
 }
 
@@ -161,5 +178,6 @@ let literal_of_expr (expr : expr) =
   | Integer value -> Some (Integer_literal value)
   | Boolean value -> Some (Boolean_literal value)
   | String value -> Some (String_literal value)
-  | Identifier _ | Field_projection _ | Parenthesized _ | Unary _ | Binary _ ->
-      None
+  | Identifier _ | Call _ | Field_projection _ | Parenthesized _ | Unary _
+  | Binary _ ->
+     None

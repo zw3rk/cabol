@@ -21,6 +21,7 @@ val invalid_list_element : string
 val invalid_recursive_type : string
 
 val max_static_collection_bound : Z.t
+val builtin_type_names : string list
 
 val resolve_declarations :
   Syntax_ast.type_declaration list -> (resolver, error) result
