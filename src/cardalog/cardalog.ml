@@ -12,4 +12,6 @@ module Fact_catalog = Fact_catalog
 module Planner = Planner
 module Cardano_relations = Cardano_relations
 module Reference_executor = Reference_executor
+module Fc03_fixture_plan = Fc03_fixture_plan
+module Fc03_fixture_cps = Fc03_fixture_cps
 include Smoke

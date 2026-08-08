@@ -54,3 +54,7 @@ module Cardano_relations : module type of Cardano_relations
 
 (** C4b scheduled positive Set rules, provenance, lookup, and concrete observed-call determinism. *)
 module Reference_executor : module type of Reference_executor
+
+(** C4f exact FC03 fixture-residual plan and CPS/backend bridge. *)
+module Fc03_fixture_plan : module type of Fc03_fixture_plan
+module Fc03_fixture_cps : module type of Fc03_fixture_cps
