@@ -63,6 +63,8 @@ let rec map_operation f operation =
     | I.Sum value -> I.Sum (map_operation f value)
     | I.Greater_equal (left, right) ->
         I.Greater_equal (map_operation f left, map_operation f right)
+    | I.Boolean_and (left, right) ->
+        I.Boolean_and (map_operation f left, map_operation f right)
     | I.Require (message, predicate) ->
         I.Require (message, map_operation f predicate)
   in

@@ -20,6 +20,7 @@ and checked_form =
   | Checked_reduction of Syntax.reduction * checked_expr
   | Checked_membership of checked_expr * checked_expr
   | Checked_greater_equal of checked_expr * checked_expr
+  | Checked_boolean_and of checked_expr * checked_expr
   | Checked_lookup of checked_expr * checked_expr * checked_expr option
 
 type checked_binding = {
@@ -321,6 +322,18 @@ let rec infer ?(names = []) ?resolve_name schema expression =
             | _ ->
                 error ~code:"KARD-E2013" expression
                   "greater-equal requires matching scalar Integer, Lovelace, or PosixTime operands"))
+  | Syntax.Boolean_and (left, right) ->
+      (match infer ~names ?resolve_name schema left,
+             infer ~names ?resolve_name schema right with
+       | Error error, _ | _, Error error -> Error error
+       | Ok left, Ok right ->
+           (match left.typ, right.typ with
+            | Scalar Boolean, Scalar Boolean ->
+                Ok { source; typ = Scalar Boolean;
+                     form = Checked_boolean_and (left, right) }
+            | _ ->
+                error ~code:"KARD-E2016" expression
+                  "Boolean conjunction requires scalar Boolean operands"))
   | Syntax.Lookup (source_expr, key_expr, default_expr) ->
       (match source_expr.Syntax.node with
        | Syntax.Projection source_path ->
@@ -464,6 +477,8 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
         | Syntax.Equality_each (left, right)
         | Syntax.Mask_where (left, right)
         | Syntax.Greater_equal (left, right) ->
+            references left @ references right
+        | Syntax.Boolean_and (left, right) ->
             references left @ references right
         | Syntax.Lookup (source, key, default) ->
             references source @ references key
