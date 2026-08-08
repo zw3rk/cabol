@@ -29,10 +29,17 @@ path **works**: `BLASTER_LAKE_PREP_CEK=1` makes the fuel-10000 product prep
 rc=0). Full dossier + evidence:
 `lode/critical-review/bank09-a1-productize-2026-08-08/`.
 
-- **Substrate bug (open, out of a1-product ACL):** `BLASTER_LAKE_PREP_CEK=1` +
-  default `patch_blaster_cek_step_lemmas.py` both edit `CekMachine.lean` and
-  conflict → syntax error. Workaround `BLASTER_LAKE_PRODUCT_BRIDGES=0` (safe for
-  A1). Fix belongs to substrate/controller lane.
+- **Substrate bug (RESOLVED 2026-08-08 wave-6 cek-substrate):** the wave-5
+  report misdiagnosed this as a `PREP_CEK`↔bridges conflict ("both edit
+  `CekMachine.lean`"). Real root cause: the step-lemmas fragment carried two
+  consecutive docstrings before `cabol_step_eval_var`, which Lean rejects as
+  `unexpected token '/--'`. The step-lemmas injector (run by the default-on
+  `patch_residual_bridges`) injected the broken pair on **any** path; the
+  wave-5 `BLASTER_LAKE_PRODUCT_BRIDGES=0` workaround merely disabled the
+  injector. Fix: merged the two docstrings in the fragment + added a
+  `normalize_double_docstrings` repair pass to the injector. `PREP_CEK=1` and
+  default bridges now coexist; `PRODUCT_BRIDGES=0` is no longer required.
+  See `lode/critical-review/cek-substrate-2026-08-08/`.
 - **Free-leaf Halt still hard-deferred** (unchanged); CEK path now makes it
   technically reachable via `PreparedDeep`, but out of scope this wave.
 

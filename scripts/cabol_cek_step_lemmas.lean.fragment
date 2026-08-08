@@ -96,8 +96,7 @@ theorem cabol_step_eval_builtin
       State.Return s (CekValue.VBuiltin b [] (α(b))) := by
   simp only [step]
 
-/-- Head env binding lookup (most common residual path). -/
-/-- Open `step (Eval … (Var x))` to residual `ifBoundOtherwiseError` (for crush). -/
+/-- Open `step (Eval … (Var x))` to residual `ifBoundOtherwiseError` (most common residual path; for crush). -/
 theorem cabol_step_eval_var
     (s : Stack) (ρ : Environment) (x : String) :
     step (default : BuiltinSemanticsVariant)

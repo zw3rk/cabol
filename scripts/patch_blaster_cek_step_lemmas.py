@@ -12,6 +12,31 @@ MARKER_DATA_LIST = "cabol_evalBuiltin_headList_data_cons"
 END = "end PlutusCore.UPLC.CekMachine"
 
 
+# Older revisions of the step-lemmas fragment carried two consecutive
+# docstrings before `cabol_step_eval_var`. Lean accepts only one docstring
+# per declaration, so the second `/--` is rejected as
+# `unexpected token '/--'`. This maps the broken pair to the canonical
+# single merged docstring (matching the fixed fragment).
+def normalize_double_docstrings(text: str) -> str:
+    """Collapse any `/-- a -/\\n/-- b -/` pair into a single `/-- combined -/`.
+
+    Only the known cabol step-lemma docstring pair is rewritten, to avoid
+    touching unrelated docstring pairs elsewhere in CekMachine.lean.
+    """
+    broken = (
+        "/-- Head env binding lookup (most common residual path). -/\n"
+        "/-- Open `step (Eval \u2026 (Var x))` to residual "
+        "`ifBoundOtherwiseError` (for crush). -/\n"
+        "theorem cabol_step_eval_var"
+    )
+    fixed = (
+        "/-- Open `step (Eval \u2026 (Var x))` to residual "
+        "`ifBoundOtherwiseError` (most common residual path; for crush). -/\n"
+        "theorem cabol_step_eval_var"
+    )
+    return text.replace(broken, fixed, 1)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("packages_root", type=Path)
@@ -60,13 +85,26 @@ def main() -> None:
     else:
         print(f"already data/list eval: {cek}")
     if not parts:
-        print(f"already complete: {cek}")
+        # Even when all markers are present, the file may carry an older
+        # fragment revision with a bug: two consecutive docstrings
+        # (`/- … -/\n/- … -/`) before `cabol_step_eval_var`, which Lean
+        # rejects as `unexpected token '/--'`. Normalize to a single
+        # merged docstring so already-injected (e.g. cached) workspaces
+        # are repaired without a full re-resolve.
+        t2 = normalize_double_docstrings(t)
+        if t2 != t:
+            cek.write_text(t2)
+            print(f"repaired double docstring in: {cek}")
+        else:
+            print(f"already complete: {cek}")
         return
     if END not in t:
         print("error: no end", file=sys.stderr)
         sys.exit(1)
     insert = "\n".join(parts) + "\n"
-    cek.write_text(t.replace(END, insert + END, 1))
+    out = t.replace(END, insert + END, 1)
+    out = normalize_double_docstrings(out)
+    cek.write_text(out)
     print(f"patched {cek} (+{len(parts)} fragment(s))")
 
 
