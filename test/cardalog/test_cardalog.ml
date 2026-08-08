@@ -4744,6 +4744,176 @@ let test_w8_001_surface_source_residual_sc _ =
       assert_bool "CLOG surface residual −"
         (Eval_reference.is_failure ev_bad)
 
+let assert_surface_residual_artifacts ~label
+    (out : Compile.compile_outcome) =
+  match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure
+        (Printf.sprintf "%s: expected artifacts; diags=[%s]" label diags)
+  | Some arts ->
+      assert_bool (label ^ ": no Error diagnostics")
+        (not (Diagnostic.has_error out.diagnostics));
+      assert_equal ~msg:(label ^ ": residual mode")
+        (Some Backend_artifacts.Residual) arts.residual_mode;
+      assert_equal ~msg:(label ^ ": residual stamp") "[RESIDUAL-SC]"
+        (Backend_artifacts.cli_stamp_of_option arts.residual_mode);
+      arts
+
+let assert_surface_count_error ~label source =
+  let out = Surface.compile source in
+  assert_bool (label ^ ": no artifacts") (out.artifacts = None);
+  assert_bool (label ^ ": Error diagnostic") (Diagnostic.has_error out.diagnostics);
+  assert_bool (label ^ ": signer-count diagnostic")
+    (List.exists
+       (fun d -> contains_substr (String.lowercase_ascii d.Diagnostic.message)
+          "tx_signer_count")
+       out.diagnostics)
+
+let test_w11_b_surface_signer_count _ =
+  let source =
+    "tx_signer_count(2,a1,a2,a3).\n:- residual_sc.\n"
+  in
+  let out = Surface.compile source in
+  let arts = assert_surface_residual_artifacts ~label:"W11-B count" out in
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let ctx signatories =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories fx
+  in
+  let ev_ok =
+    Eval_reference.evaluate_validator_with_data arts (ctx [ "a1"; "a2" ])
+  in
+  let ev_one =
+    Eval_reference.evaluate_validator_with_data arts (ctx [ "a1" ])
+  in
+  let ev_unauthorized =
+    Eval_reference.evaluate_validator_with_data arts (ctx [ "a1"; "evil" ])
+  in
+  assert_bool "W11-B count accepts two authorized"
+    (Eval_reference.is_unit_success ev_ok);
+  assert_bool "W11-B count rejects one authorized"
+    (Eval_reference.is_failure ev_one);
+  assert_bool "W11-B count ignores unauthorized signer"
+    (Eval_reference.is_failure ev_unauthorized);
+  let fixture_out = Surface.compile (source ^ "% mode: fixture\n") in
+  match fixture_out.artifacts with
+  | None -> assert_failure "W11-B fixture-residual count artifacts"
+  | Some fixture_arts ->
+      assert_equal (Some Backend_artifacts.Fixture_residual)
+        fixture_arts.residual_mode;
+      assert_equal "[FIXTURE-RESIDUAL]"
+        (Backend_artifacts.cli_stamp_of_option fixture_arts.residual_mode)
+
+let test_w11_b_surface_signer_count_validation _ =
+  let goal = "\n:- residual_sc.\n" in
+  let invalid_sources =
+    [
+      ("non-integer threshold", "tx_signer_count(nope,a1,a2,a3).");
+      ("zero threshold", "tx_signer_count(0,a1,a2,a3).");
+      ("negative threshold", "tx_signer_count(-1,a1,a2,a3).");
+      ("threshold greater than M", "tx_signer_count(4,a1,a2,a3).");
+      ("no authorized signer", "tx_signer_count(2).");
+      ("leading empty CSV position", "tx_signer_count(2,,a2,a3).");
+      ("middle empty CSV position", "tx_signer_count(2,a1,,a3).");
+      ("trailing empty CSV position", "tx_signer_count(2,a1,a2,).");
+      ("duplicate authorized signer", "tx_signer_count(2,a1,a1,a3).");
+      ("missing opening parenthesis", "tx_signer_count 2,a1,a2,a3.");
+      ("missing closing parenthesis", "tx_signer_count(2,a1,a2,a3.");
+      ("extra closing parenthesis", "tx_signer_count(2,a1,a2,a3)).");
+      ( "trailing junk",
+        "tx_signer_count(2,a1,a2,a3) trailing-junk." );
+      ( "nested parentheses",
+        "tx_signer_count((2),a1,a2,a3)." );
+      ( "multiple count facts",
+        "tx_signer_count(2,a1,a2,a3).\ntx_signer_count(1,a1)." );
+    ]
+  in
+  List.iter
+    (fun (label, fact) -> assert_surface_count_error ~label (fact ^ goal))
+    invalid_sources;
+  List.iter
+    (fun (label, mixed_fact) ->
+      assert_surface_count_error ~label
+        (mixed_fact ^ "\ntx_signer_count(2,a1,a2,a3)." ^ goal))
+    [
+      ("mixed tx_signed_by", "tx_signed_by(a1).");
+      ("mixed tx_lower_bound", "tx_lower_bound(1000).");
+      ("mixed tx_paid_to", "tx_paid_to(a1,1).");
+    ]
+
+let test_w11_b_surface_signer_count_requires_goal _ =
+  let out = Surface.compile "tx_signer_count(2,a1,a2,a3).\n" in
+  assert_bool "W11-B count without goal has no artifacts" (out.artifacts = None);
+  assert_bool "W11-B count without goal is an Error"
+    (Diagnostic.has_error out.diagnostics);
+  assert_equal "[HOST-FOLD]" (Residual_sc.cli_stamp_of_outcome out)
+
+let test_w11_b_surface_vesting_claim _ =
+  let source =
+    "tx_signed_by(ben).\ntx_lower_bound(1000).\n:- residual_sc.\n"
+  in
+  let arts = assert_surface_residual_artifacts ~label:"W11-B claim" (Surface.compile source) in
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let ctx ~signatories ~validity_lower =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories ~validity_lower fx
+  in
+  let ev_ok =
+    Eval_reference.evaluate_validator_with_data arts
+      (ctx ~signatories:[ "ben" ] ~validity_lower:1000)
+  in
+  let ev_early =
+    Eval_reference.evaluate_validator_with_data arts
+      (ctx ~signatories:[ "ben" ] ~validity_lower:999)
+  in
+  let ev_wrong_signer =
+    Eval_reference.evaluate_validator_with_data arts
+      (ctx ~signatories:[ "cust" ] ~validity_lower:1000)
+  in
+  assert_bool "W11-B claim accepts beneficiary at deadline"
+    (Eval_reference.is_unit_success ev_ok);
+  assert_bool "W11-B claim rejects early lower bound"
+    (Eval_reference.is_failure ev_early);
+  assert_bool "W11-B claim rejects wrong signer"
+    (Eval_reference.is_failure ev_wrong_signer)
+
+let test_w11_b_surface_vesting_refund _ =
+  let source = "tx_signed_by(cust).\n:- residual_sc.\n" in
+  let arts =
+    assert_surface_residual_artifacts ~label:"W11-B refund" (Surface.compile source)
+  in
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let ctx signatories =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories fx
+  in
+  let ev_ok =
+    Eval_reference.evaluate_validator_with_data arts (ctx [ "cust" ])
+  in
+  let ev_wrong =
+    Eval_reference.evaluate_validator_with_data arts (ctx [ "ben" ])
+  in
+  assert_bool "W11-B refund accepts custodian"
+    (Eval_reference.is_unit_success ev_ok);
+  assert_bool "W11-B refund rejects wrong signer"
+    (Eval_reference.is_failure ev_wrong)
+
+let test_w11_b_surface_vesting_programs_distinct _ =
+  let claim =
+    Surface.compile
+      "tx_signed_by(ben).\ntx_lower_bound(1000).\n:- residual_sc.\n"
+  in
+  let refund = Surface.compile "tx_signed_by(cust).\n:- residual_sc.\n" in
+  let claim_arts =
+    assert_surface_residual_artifacts ~label:"W11-B distinct claim" claim
+  in
+  let refund_arts =
+    assert_surface_residual_artifacts ~label:"W11-B distinct refund" refund
+  in
+  assert_bool
+    "W11-B claim and refund are distinct residual programs"
+    (claim_arts.uplc_text <> refund_arts.uplc_text)
+
 
 let suite =
   "cardalog"
@@ -4753,6 +4923,18 @@ let suite =
 
          "W8-001 residual SC wrappers + S3 claim multi-blob"
          >:: test_w8_001_residual_sc_wrappers;
+         "W11-B signer count compile/evaluate"
+         >:: test_w11_b_surface_signer_count;
+         "W11-B signer count validation"
+         >:: test_w11_b_surface_signer_count_validation;
+         "W11-B signer count requires residual goal"
+         >:: test_w11_b_surface_signer_count_requires_goal;
+         "W11-B vesting claim compile/evaluate"
+         >:: test_w11_b_surface_vesting_claim;
+         "W11-B vesting refund compile/evaluate"
+         >:: test_w11_b_surface_vesting_refund;
+         "W11-B distinct vesting residual programs"
+         >:: test_w11_b_surface_vesting_programs_distinct;
 
          "compile_smoke → artifacts Some, no Error" >:: test_compile_smoke_artifacts;
          "smoke_program name/params" >:: test_smoke_program_is_named;
