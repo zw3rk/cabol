@@ -119,6 +119,35 @@ let dispatch_components () =
   in
   (sc, claim, cancel)
 
+let signer_count_dispatch_fragment () =
+  let sc = scope () in
+  let branch prefix key base =
+    let done_f =
+      get (F.unit_success ~scope:sc ~site:(site (prefix ^ "-done") base))
+    in
+    get
+      (F.bounded_authorized_signer_count_at_least ~scope:sc
+         ~context_var:"ctx" ~authorized:[ Bytes.of_string key ] ~threshold:1
+         ~max_signatories:8
+         ~loop_site:(site (prefix ^ "-loop") (base + 1))
+         ~membership_site:(site (prefix ^ "-membership") (base + 2))
+         ~sum_site:(site (prefix ^ "-sum") (base + 3))
+         ~threshold_site:(site (prefix ^ "-threshold") (base + 4))
+         ~overflow_site:(site (prefix ^ "-overflow") (base + 5))
+         ~reject:(prefix ^ " signer missing")
+         ~overflow_reject:(prefix ^ " too many signers") ~success:done_f)
+  in
+  let claim = branch "count-claim" "alice" 100 in
+  let cancel = branch "count-cancel" "bob" 110 in
+  get
+    (F.dispatch_redeemer_int ~scope:sc ~context_var:"ctx"
+       ~projection_site:(site "count-dispatch-projection" 120) ~first_tag:1
+       ~first_branch_site:(site "count-dispatch-claim" 121)
+       ~first_branch:claim ~second_tag:2
+       ~second_branch_site:(site "count-dispatch-cancel" 122)
+       ~second_branch:cancel ~dispatch_site:(site "count-dispatch" 123)
+       ~reject:"unknown count action")
+
 let dispatch_fragment () =
   let sc, claim, cancel = dispatch_components () in
   get
@@ -813,6 +842,25 @@ let test_signer_count_live_semantics _ =
            "other"; "bob"; "carol" ]);
   assert_failure_eval arts
     (context_data ~outputs:[] ~signatories:[ data_i 7 ] ~lower:0);
+  let single = signer_count_fragment ~threshold:1 () in
+  let single_arts, _ = assert_artifacts single "authorized-count-one.uplc" in
+  assert_success_eval single_arts (ctx [ "alice"; "other" ]);
+  assert_failure_eval single_arts
+    (context_data ~outputs:[]
+       ~signatories:[ data_b "alice"; data_i 7 ] ~lower:0);
+  let dispatched = signer_count_dispatch_fragment () in
+  let dispatch_arts, _ =
+    assert_artifacts dispatched "authorized-count-dispatch.uplc"
+  in
+  let dispatched_context signatories =
+    context_with_redeemer ~redeemer:(data_i 1)
+      ~valid_range:(Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:0 ())
+      ~outputs:[] ~signatories ~lower:0
+  in
+  assert_success_eval dispatch_arts
+    (dispatched_context [ data_b "alice"; data_b "other" ]);
+  assert_failure_eval dispatch_arts
+    (dispatched_context [ data_b "alice"; data_i 7 ]);
   let zero_bound = signer_count_fragment ~threshold:1 ~max_signatories:0 () in
   let zero_arts, _ = assert_artifacts zero_bound "authorized-count-m0.uplc" in
   assert_failure_eval zero_arts (ctx []);
@@ -824,7 +872,7 @@ let test_signer_count_shape_size_and_determinism _ =
   let term = F.term fragment in
   assert_equal 3 (count_prim C.PNullList term);
   assert_equal 3 (count_prim C.PUnBData term);
-  assert_equal 1 (count_prim C.PEqualsByteString term);
+  assert_equal 2 (count_prim C.PEqualsByteString term);
   assert_equal 1 (count_prim C.PAdd term);
   assert_equal 1 (count_prim C.PSub term);
   assert_equal 2 (count_prim C.PLte term);
