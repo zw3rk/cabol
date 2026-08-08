@@ -367,6 +367,177 @@ let signer_present ~scope ~context_var ~pkh ~site ~reject ~success =
   in
   Ok (finish b (wrap_context b site cn ~body:core))
 
+(* A dispatcher has two opaque peer continuations rather than the
+   downstream/success shape used by the predicate builders above.  Reserve
+   all peer names before allocating local names, and retain evidence in the
+   documented order: four local sites (projection, first branch, second
+   branch, dispatch), first-branch evidence, then second-branch evidence. *)
+let dispatch_redeemer_int ~scope ~context_var ~projection_site ~first_tag
+    ~first_branch_site ~(first_branch : fragment) ~second_tag
+    ~second_branch_site ~(second_branch : fragment) ~dispatch_site ~reject =
+  let* () = validate_scope scope in
+  let* () = validate_context context_var in
+  let* () = validate_message "reject" reject in
+  let* () = validate_site projection_site in
+  let* () = validate_site first_branch_site in
+  let* () = validate_site second_branch_site in
+  let* () = validate_site dispatch_site in
+  if first_tag = second_tag then
+    error ~code:"A4G-E-EQUAL-TAGS"
+      "A4g dispatcher integer tags must be distinct"
+  else if first_branch.scope.stable_name <> scope.stable_name then
+    scope_mismatch scope first_branch.scope
+  else if second_branch.scope.stable_name <> scope.stable_name then
+    scope_mismatch scope second_branch.scope
+  else
+    let* () = validate_no_fields_term first_branch.body in
+    let* () = validate_no_fields_term second_branch.body in
+    let used = Hashtbl.create 256 in
+    let generated = Hashtbl.create 128 in
+    let reserve name =
+      if Hashtbl.mem used name then duplicate_name name
+      else (
+        Hashtbl.add used name ();
+        Ok ())
+    in
+    let reserve_list reserve_one names =
+      let rec loop = function
+        | [] -> Ok ()
+        | name :: rest ->
+            let* () = reserve_one name in
+            loop rest
+      in
+      loop names
+    in
+    let reserve_generated name =
+      if Hashtbl.mem generated name then duplicate_name name
+      else (
+        Hashtbl.add generated name ();
+        if Hashtbl.mem used name then Ok () else reserve name)
+    in
+    let* () = reserve_list reserve [ projection_site.stable_name;
+                                    first_branch_site.stable_name;
+                                    second_branch_site.stable_name;
+                                    dispatch_site.stable_name ]
+    in
+    let* () = reserve_list (fun name -> reserve name)
+      (List.map (fun e -> e.name) first_branch.evidence)
+    in
+    let* () = reserve_list (fun name -> reserve name)
+      (List.map (fun e -> e.name) second_branch.evidence)
+    in
+    let* () =
+      reserve_list reserve_generated first_branch.generated_names
+    in
+    let* () =
+      reserve_list reserve_generated second_branch.generated_names
+    in
+    let reserved = Hashtbl.create 2 in
+    Hashtbl.add reserved context_var ();
+    let b =
+      { scope;
+        context_var;
+        downstream = first_branch;
+        used;
+        reserved;
+        local_evidence = [
+          { name = projection_site.stable_name; loc = projection_site.loc;
+            use_site = false };
+          { name = first_branch_site.stable_name; loc = first_branch_site.loc;
+            use_site = false };
+          { name = second_branch_site.stable_name;
+            loc = second_branch_site.loc; use_site = false };
+          { name = dispatch_site.stable_name; loc = dispatch_site.loc;
+            use_site = false } ];
+        local_generated = [] }
+    in
+    let fresh_dispatch ~role site = fresh b ~role ~index:0 site in
+    let* context_unconstr_k =
+      fresh_dispatch ~role:"redeemer_context_unconstr_k" projection_site
+    in
+    let* context_pair =
+      fresh_dispatch ~role:"redeemer_context_pair" projection_site
+    in
+    let* context_fields_k =
+      fresh_dispatch ~role:"redeemer_context_fields_k" projection_site
+    in
+    let* context_fields =
+      fresh_dispatch ~role:"redeemer_context_fields" projection_site
+    in
+    let* redeemer_tail_k =
+      fresh_dispatch ~role:"redeemer_tail_k" projection_site
+    in
+    let* redeemer_tail =
+      fresh_dispatch ~role:"redeemer_tail" projection_site
+    in
+    let* redeemer_head_k =
+      fresh_dispatch ~role:"redeemer_head_k" projection_site
+    in
+    let* redeemer_data =
+      fresh_dispatch ~role:"redeemer_data" projection_site
+    in
+    let* redeemer_int_k =
+      fresh_dispatch ~role:"redeemer_int_k" projection_site
+    in
+    let* redeemer_int =
+      fresh_dispatch ~role:"redeemer_int" projection_site
+    in
+    let* first_equal_k =
+      fresh_dispatch ~role:"redeemer_first_equals_k" dispatch_site
+    in
+    let* first_equal =
+      fresh_dispatch ~role:"redeemer_first_equals" dispatch_site
+    in
+    let* second_equal_k =
+      fresh_dispatch ~role:"redeemer_second_equals_k" dispatch_site
+    in
+    let* second_equal =
+      fresh_dispatch ~role:"redeemer_second_equals" dispatch_site
+    in
+    let projection_sp = span projection_site in
+    let dispatch_sp = span dispatch_site in
+    let dispatch_body =
+      Cps_builder.letcont dispatch_sp second_equal_k [ second_equal ]
+        (Cps_builder.if_ dispatch_sp (v dispatch_sp second_equal)
+           second_branch.body (Cps_builder.error dispatch_sp reject))
+        (Cps_builder.prim dispatch_sp C.PEq
+           [ v dispatch_sp redeemer_int; i dispatch_sp second_tag ]
+           second_equal_k)
+    in
+    let first_body =
+      Cps_builder.letcont dispatch_sp first_equal_k [ first_equal ]
+        (Cps_builder.if_ dispatch_sp (v dispatch_sp first_equal)
+           first_branch.body dispatch_body)
+        (Cps_builder.prim dispatch_sp C.PEq
+           [ v dispatch_sp redeemer_int; i dispatch_sp first_tag ]
+           first_equal_k)
+    in
+    let body =
+      Cps_builder.letcont projection_sp context_unconstr_k [ context_pair ]
+        (Cps_builder.letcont projection_sp context_fields_k [ context_fields ]
+           (Cps_builder.letcont projection_sp redeemer_tail_k [ redeemer_tail ]
+              (Cps_builder.letcont projection_sp redeemer_head_k [ redeemer_data ]
+                 (Cps_builder.letcont projection_sp redeemer_int_k [ redeemer_int ]
+                    first_body
+                    (Cps_builder.prim projection_sp C.PUnIData
+                       [ v projection_sp redeemer_data ] redeemer_int_k))
+                 (Cps_builder.prim projection_sp C.PHeadList
+                    [ v projection_sp redeemer_tail ] redeemer_head_k))
+              (Cps_builder.prim projection_sp C.PTailList
+                 [ v projection_sp context_fields ] redeemer_tail_k))
+           (Cps_builder.prim projection_sp C.PSndPair
+              [ v projection_sp context_pair ] context_fields_k))
+        (Cps_builder.prim projection_sp C.PUnConstrData
+           [ v projection_sp context_var ] context_unconstr_k)
+    in
+    Ok
+      { scope;
+        body;
+        evidence = b.local_evidence @ first_branch.evidence
+                   @ second_branch.evidence;
+        generated_names = b.local_generated @ first_branch.generated_names
+                          @ second_branch.generated_names }
+
 let validate_authorized authorized =
   let rec loop seen = function
     | [] -> Ok ()
