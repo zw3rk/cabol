@@ -16,6 +16,17 @@ type error = Syntax.error
 type availability = Available of int | Unavailable of string
 type measured_cost = { cpu : int; memory : int }
 type execution_cost = Measured of measured_cost | Cost_unavailable of string
+type output_artifacts = {
+  pretty_uplc : string;
+  compact_uplc : string;
+  source_map : string;
+  flat : bytes option;
+  double_cbor_hex : string option;
+  build_fingerprint : string;
+  policy_identity : string;
+  validator_name : string;
+  residual_stamp : string;
+}
 type runtime_verdict =
   | Unit_success
   | Real_failure of string
@@ -671,14 +682,47 @@ let run_pluc ~arguments uplc_text =
 let status_code = function Unix.WEXITED code -> code | _ -> -1
 
 let flat_measure uplc_text =
-  match run_pluc ~arguments:["--echo"; "--output-format"; "flat"] uplc_text with
-  | Error reason -> Error reason
-  | Ok capture when status_code capture.status <> 0 ->
-      Error (Printf.sprintf "pluc flat encoding exited %d: %s"
-               (status_code capture.status) (String.trim capture.stderr))
-  | Ok capture when String.length capture.stdout = 0 ->
-      Error "pluc flat encoding produced empty output"
-  | Ok capture -> Ok (Bytes.of_string capture.stdout)
+  try
+    match run_pluc ~arguments:["--echo"; "--output-format"; "flat"] uplc_text with
+    | Error reason -> Error reason
+    | Ok capture when status_code capture.status <> 0 ->
+        Error (Printf.sprintf "pluc flat encoding exited %d: %s"
+                 (status_code capture.status) (String.trim capture.stderr))
+    | Ok capture when String.length capture.stdout = 0 ->
+        Error "pluc flat encoding produced empty output"
+    | Ok capture -> Ok (Bytes.of_string capture.stdout)
+  with exn ->
+    Error (Printf.sprintf "pluc flat encoding exception: %s"
+             (Printexc.to_string exn))
+
+let output_artifacts ?(emit_flat = false) compiled =
+  let artifacts = compiled.artifacts in
+  let compact = artifacts.uplc_compact_text in
+  let source_map = artifacts.source_map_v3 in
+  match compact, source_map with
+  | None, _ -> Error "backend did not emit compact UPLC"
+  | _, None -> Error "backend did not emit a V3 source map"
+  | Some _compact_uplc, Some source_map when source_map = "" ->
+      Error "backend emitted an empty V3 source map"
+  | Some compact_uplc, Some source_map ->
+      let finish flat double_cbor_hex =
+        Ok { pretty_uplc = artifacts.uplc_text; compact_uplc; source_map;
+             flat; double_cbor_hex; build_fingerprint = artifacts.build_fingerprint;
+             policy_identity = policy_identity compiled.plan;
+             validator_name = compiled.plan.selected.name;
+             residual_stamp =
+               Cabol_backend.Backend_artifacts.cli_stamp_of_option
+                 artifacts.residual_mode }
+      in
+      if not emit_flat then finish None None
+      else
+        match flat_measure artifacts.uplc_text with
+        | Error reason -> Error reason
+        | Ok flat ->
+            let double_cbor_hex =
+              Cabol_common.Cip57.double_cbor_wrap_hex flat
+            in
+            finish (Some flat) (Some double_cbor_hex)
 
 let replace_all ~needle ~replacement text =
   let needle_length = String.length needle in
