@@ -72,26 +72,11 @@ let parse_legs (src : string) : leg list option =
 
 let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) :
     Cabol_backend.Compile.compile_outcome =
-  (* Prefer paid residual (full outputs walk); else validity; else signer. *)
+  (* W9-002: multi-leg → single residual UPLC (composite claim when all three). *)
   let paid = List.find_map (function Paid (a, n) -> Some (a, n) | _ -> None) legs in
   let valid = List.find_map (function Valid n -> Some n | _ -> None) legs in
   let signer = List.find_map (function Signer p -> Some p | _ -> None) legs in
-  match (paid, valid, signer) with
-  | Some (addr, need), _, _ ->
-      R.compile_value_paid_to_ge ~residual_mode ~addr ~need ()
-  | None, Some deadline, _ ->
-      R.compile_validity_lower_ok ~residual_mode ~deadline ()
-  | None, None, Some pkh -> R.compile_signer_member ~residual_mode ~pkh ()
-  | None, None, None ->
-      {
-        artifacts = None;
-        diagnostics =
-          [
-            Cabol_backend.Diagnostic.error ~code:"PC-PARSE"
-              ~message:"residual SC surface: no require-tx-* legs"
-              ~language_id:"pascard" ~origin:Cabol_backend.Diagnostic.Parser ();
-          ];
-      }
+  R.compile_residual_sc_legs ~residual_mode ?signer ?deadline:valid ?paid ()
 
 let contains_ci hay needle =
   let h = String.lowercase_ascii hay and n = String.lowercase_ascii needle in

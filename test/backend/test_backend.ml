@@ -840,6 +840,77 @@ let test_w8_vault_s3_claim_legs _ =
   assert_bool "W8 S3 stamp RESIDUAL-SC"
     (String.equal (Residual_sc_pred.residual_sc_stamp out_s) "[RESIDUAL-SC]")
 
+(** W9-001: single residual UPLC claim — −/+ matrix on one artifact. *)
+let test_w9_001_vault_s3_claim_composite _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let sc_ok =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "cust"; "ben" ]
+      ~validity_lower:2000
+      ~output_addrs:[ ("other", 10); ("ben", 50) ]
+      fx
+  in
+  let sc_no_sig =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "cust" ]
+      ~validity_lower:2000
+      ~output_addrs:[ ("ben", 50) ]
+      fx
+  in
+  let sc_low_pay =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "ben" ]
+      ~validity_lower:2000
+      ~output_addrs:[ ("ben", 5) ]
+      fx
+  in
+  let sc_early =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "ben" ]
+      ~validity_lower:500
+      ~output_addrs:[ ("ben", 50) ]
+      fx
+  in
+  let out_ok, ev_ok =
+    Residual_sc_pred.eval_vault_s3_claim_composite ~beneficiary:"ben"
+      ~deadline:1000 ~min_payout:40 sc_ok
+  in
+  let _, ev_sig =
+    Residual_sc_pred.eval_vault_s3_claim_composite ~beneficiary:"ben"
+      ~deadline:1000 ~min_payout:40 sc_no_sig
+  in
+  let _, ev_pay =
+    Residual_sc_pred.eval_vault_s3_claim_composite ~beneficiary:"ben"
+      ~deadline:1000 ~min_payout:40 sc_low_pay
+  in
+  let _, ev_val =
+    Residual_sc_pred.eval_vault_s3_claim_composite ~beneficiary:"ben"
+      ~deadline:1000 ~min_payout:40 sc_early
+  in
+  assert_bool "W9 composite +" (Eval_reference.is_unit_success ev_ok);
+  assert_bool "W9 composite −sig" (Eval_reference.is_failure ev_sig);
+  assert_bool "W9 composite −pay" (Eval_reference.is_failure ev_pay);
+  assert_bool "W9 composite −valid" (Eval_reference.is_failure ev_val);
+  assert_bool "W9 composite stamp RESIDUAL-SC"
+    (String.equal (Residual_sc_pred.residual_sc_stamp out_ok) "[RESIDUAL-SC]");
+  (match out_ok.artifacts with
+  | None -> assert_failure "W9 composite artifacts"
+  | Some a ->
+      assert_bool "W9 residual_mode Residual"
+        (a.residual_mode = Some Backend_artifacts.Residual);
+      assert_bool "W9 single UPLC non-empty" (String.length a.uplc_text > 0));
+  (* Cancel path compile + −/+ *)
+  let out_c, ev_c =
+    Residual_sc_pred.eval_vault_s3_cancel ~custodian:"cust" sc_ok
+  in
+  let _, ev_c_bad =
+    Residual_sc_pred.eval_vault_s3_cancel ~custodian:"cust" sc_low_pay
+  in
+  assert_bool "W9 cancel +" (Eval_reference.is_unit_success ev_c);
+  assert_bool "W9 cancel −" (Eval_reference.is_failure ev_c_bad);
+  assert_bool "W9 cancel stamp"
+    (String.equal (Residual_sc_pred.residual_sc_stamp out_c) "[RESIDUAL-SC]")
+
 let test_w8_cli_stamp_mapping _ =
   assert_equal ~printer:(fun s -> s) "[HOST-FOLD]"
     (Backend_artifacts.cli_stamp_of_residual_mode Backend_artifacts.Host_fold);
@@ -898,6 +969,8 @@ let suite =
          >:: test_w5_014_list_rec_mode;
          "W8 vault S3 claim multi-blob residual"
          >:: test_w8_vault_s3_claim_legs;
+         "W9-001 vault S3 single residual claim composite + cancel"
+         >:: test_w9_001_vault_s3_claim_composite;
          "W8-004 CLI stamp mapping"
          >:: test_w8_cli_stamp_mapping;
          "W6-001 residual signer membership (incl non-head)"

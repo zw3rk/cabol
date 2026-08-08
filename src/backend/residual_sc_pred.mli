@@ -60,15 +60,15 @@ val eval_first_out_paid_ge :
   Compile.compile_outcome * Eval_reference.t
 (** Alias of [eval_value_paid_to_ge]. *)
 
-(** W8 vault S3 claim legs (three residual CEK programs). *)
+(** W8 vault S3 claim legs (three residual CEK programs — multi-blob observational). *)
 type vault_s3_claim_legs = {
   signer : Compile.compile_outcome * Eval_reference.t;
   validity : Compile.compile_outcome * Eval_reference.t;
   paid : Compile.compile_outcome * Eval_reference.t;
 }
 
-(** Compose residual SC claim: signer membership ∧ validity lower ∧
-    valuePaidTo ≥ min_payout. [addr] defaults to [beneficiary]. *)
+(** Multi-blob observational compose (host ∧ of three residual evals).
+    Prefer [eval_vault_s3_claim_composite] for single residual UPLC product. *)
 val eval_vault_s3_claim :
   beneficiary:string ->
   deadline:int ->
@@ -78,6 +78,42 @@ val eval_vault_s3_claim :
   vault_s3_claim_legs
 
 val vault_s3_claim_ok : vault_s3_claim_legs -> bool
+
+(** W9-001: single residual UPLC claim (signer ∧ validity ∧ valuePaidTo).
+    [addr] defaults to [beneficiary]. Stamps [residual_mode = Residual]. *)
+val compile_vault_s3_claim :
+  ?residual_mode:Backend_artifacts.residual_mode ->
+  beneficiary:string ->
+  deadline:int ->
+  min_payout:int ->
+  ?addr:string ->
+  unit ->
+  Compile.compile_outcome
+
+val eval_vault_s3_claim_composite :
+  beneficiary:string ->
+  deadline:int ->
+  min_payout:int ->
+  ?addr:string ->
+  Cabol_uplc.Uplc_ast.data ->
+  Compile.compile_outcome * Eval_reference.t
+
+(** FE multi-leg router: any non-empty subset of signer / validity / paid
+    → one residual UPLC (W9-002 surfaces). *)
+val compile_residual_sc_legs :
+  ?residual_mode:Backend_artifacts.residual_mode ->
+  ?signer:string ->
+  ?deadline:int ->
+  ?paid:string * int ->
+  unit ->
+  Compile.compile_outcome
+
+(** W9-003: residual cancel compile (custodian signer membership). *)
+val compile_vault_s3_cancel :
+  ?residual_mode:Backend_artifacts.residual_mode ->
+  custodian:string ->
+  unit ->
+  Compile.compile_outcome
 
 (** Residual custodian signature (cancel path). *)
 val eval_vault_s3_cancel :

@@ -5779,6 +5779,50 @@ let test_w8_001_surface_signer_only _ =
       assert_bool "signer residual"
         (a.residual_mode = Some Backend_artifacts.Residual)
 
+(** W9-002: multi-leg surface → one residual UPLC; fails on missing sig alone. *)
+let test_w9_002_surface_composite_claim _ =
+  let src =
+    "program S3\nrequire-tx-signed-by ben\nrequire-tx-lower-bound 1000\nrequire-tx-value-paid-to ben 40\naccept\n"
+  in
+  let out = Pascard.compile_source src in
+  match out.artifacts with
+  | None -> assert_failure "W9 composite surface compile"
+  | Some a ->
+      assert_bool "W9 composite residual"
+        (a.residual_mode = Some Backend_artifacts.Residual);
+      let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+      let sc_ok =
+        Cabol_kernel.Sc_fixture.to_script_context_data
+          ~signatories:[ "ben" ] ~validity_lower:2000
+          ~output_addrs:[ ("ben", 50) ] fx
+      in
+      let sc_no_sig =
+        Cabol_kernel.Sc_fixture.to_script_context_data
+          ~signatories:[ "other" ] ~validity_lower:2000
+          ~output_addrs:[ ("ben", 50) ] fx
+      in
+      let sc_early =
+        Cabol_kernel.Sc_fixture.to_script_context_data
+          ~signatories:[ "ben" ] ~validity_lower:500
+          ~output_addrs:[ ("ben", 50) ] fx
+      in
+      let ev_ok = Eval_reference.evaluate_validator_with_data a sc_ok in
+      let ev_sig = Eval_reference.evaluate_validator_with_data a sc_no_sig in
+      let ev_val = Eval_reference.evaluate_validator_with_data a sc_early in
+      assert_bool "W9 composite +" (Eval_reference.is_unit_success ev_ok);
+      assert_bool "W9 composite −sig" (Eval_reference.is_failure ev_sig);
+      assert_bool "W9 composite −valid" (Eval_reference.is_failure ev_val);
+      (* Cancel demo surface *)
+      let out_c =
+        Pascard.compile_source
+          "program C\nrequire-tx-signed-by cust\naccept\n"
+      in
+      match out_c.artifacts with
+      | None -> assert_failure "cancel surface"
+      | Some ac ->
+          assert_bool "cancel residual"
+            (ac.residual_mode = Some Backend_artifacts.Residual)
+
 
 let suite =
   "pascard"
@@ -5787,6 +5831,8 @@ let suite =
          >:: test_w8_001_surface_source_residual_sc;
          "W8-001 surface signer-only residual SC"
          >:: test_w8_001_surface_signer_only;
+         "W9-002 surface composite claim single UPLC −/+"
+         >:: test_w9_002_surface_composite_claim;
 
          "W8-001 residual SC wrappers + S3 claim multi-blob"
          >:: test_w8_001_residual_sc_wrappers;

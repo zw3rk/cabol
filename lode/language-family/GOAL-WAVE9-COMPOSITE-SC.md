@@ -1,6 +1,6 @@
 # /goal — Wave 9: Residual SC composite claim + vault single-script S3
 
-**Status:** **OPEN** (plan accepted; implementation not started)  
+**Status:** **CLOSED** (W9-001…003,005,007 done; W9-004/006 wontfix; LINQ/CardaSQL deferred)  
 **Created:** 2026-08-08  
 **Authority:** This file + [`WAVE9-PLAN.md`](./WAVE9-PLAN.md)  
 **Baseline closed:** Wave 8 authentic FE residual SC + vault S3 multi-blob demos  
@@ -83,15 +83,16 @@ Wave 6: suites + SCRATCH + docs (W9-007)
 
 ## 4. AC complete when
 
-- [ ] W9-001…003, W9-005…007 `done` or user `wontfix`  
-- [ ] W9-004 `done` or user `wontfix`  
-- [ ] No LINQ / CardaSQL product impl  
-- [ ] Legacy dual-parse suites green  
-- [ ] kernel / backend / 4 FE / c01-agreement green with SCRATCH logs  
-- [ ] Skeptic checklist in WAVE9-PLAN §8 passes  
+- [x] W9-001…003, W9-005…007 `done` or user `wontfix`  
+- [x] W9-004 `done` or user `wontfix`  
+- [x] No LINQ / CardaSQL product impl  
+- [x] Legacy dual-parse suites green  
+- [x] kernel / backend / 4 FE / c01-agreement green with SCRATCH logs  
+- [x] Skeptic checklist in WAVE9-PLAN §8 passes  
 
 ---
 
 ## 5. Session log
 
-- 2026-08-08: Wave 9 planned after W8 skeptic-hard close; composite single-script claim is the primary product gap; LINQ/CardaSQL remain deferred.
+- 2026-08-08: Wave 9 planned after W8 skeptic-hard close; composite single-script claim is the primary product gap; LINQ/CardaSQL remain deferred.  
+- 2026-08-08: Closed — single residual claim UPLC, FE multi-leg compose, cancel ×4, docs; W9-004 datum and W9-006 DEF-018 wontfix with evidence.

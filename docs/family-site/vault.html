@@ -8,24 +8,27 @@
 <nav class="main-nav"><a href="index.html">Languages</a><a href="matrix.html">Matrix</a><a href="vault.html" class="active">Vault</a></nav>
 </div></header>
 <main class="container">
-<section class="disclaimer-banner"><strong>Staged honesty.</strong> S3 residual SC uses <code>Residual_sc_pred</code> / FE <code>Residual_sc</code> multi-blob BE-009 — not fixture inject as residual SC. LINQ/CardaSQL deferred.</section>
+<section class="disclaimer-banner"><strong>Staged honesty.</strong> S3 residual SC uses <code>Residual_sc_pred</code> / FE surfaces. Wave 9 multi-leg claim is <strong>one residual UPLC</strong> (signer ∧ validity ∧ paid) — not host-fold of three bools. LINQ/CardaSQL deferred.</section>
 <section class="page-hero"><h1>Vested Vault (multi-FE)</h1>
-<p class="tagline">Teaching host-fold → fixture-residual → residual SC (signers, validity, valuePaidTo).</p></section>
+<p class="tagline">Teaching host-fold → fixture-residual → residual SC composite claim + cancel.</p></section>
 <section class="section"><h2>Stages</h2>
 <ul class="fact-list">
 <li>✅ S1 host-fold: <code>examples/*/vault_host_fold.*</code></li>
 <li>✅ S2 fixture-residual ×4: <code>examples/*/vault_fixture_residual.*</code></li>
-<li>✅ S3 residual SC:
+<li>✅ S3 residual SC (Wave 8–9):
   <ul>
     <li>Surface forms: <code>require-tx-*</code> / <code>HAS_SIGNER</code> / <code>tx_signed_by</code> / Karda vector</li>
-    <li>Multi-leg demos compile residual paid fold (<code>[RESIDUAL-SC]</code>); full claim matrix via multi-blob BE-009 suite</li>
-    <li>Examples: <code>examples/*/vault_s3_residual_sc.*</code></li>
-    <li>Partial matrix honesty: product UPLC may be single strongest residual leg; suite tests all three legs</li>
+    <li><strong>W9 composite claim:</strong> multi-leg demos compile to <em>single</em> residual UPLC via <code>compile_vault_s3_claim</code> / <code>compile_residual_sc_legs</code>; stamp <code>[RESIDUAL-SC]</code></li>
+    <li>BE-009: one artifact fails on missing sig <em>or</em> low pay <em>or</em> early validity (not multi-blob-only)</li>
+    <li>Observational multi-blob helper still exists for leg isolation tests</li>
+    <li>Cancel path: <code>examples/*/vault_s3_cancel.*</code> (custodian signer residual)</li>
+    <li>Size honesty: composite UPLC is larger / deeper nest than single-leg paid fold (expected)</li>
+    <li>Examples: <code>examples/*/vault_s3_residual_sc.*</code>, <code>vault_s3_cancel.*</code></li>
   </ul>
 </li>
 </ul>
 <p><a class="button" href="index.html">← Languages</a></p>
 </section>
 </main>
-<footer class="site-footer"><div class="container"><p>Wave 8 vault showcase — residual product-hard honesty</p></div></footer>
+<footer class="site-footer"><div class="container"><p>Wave 9 vault showcase — residual SC composite claim honesty</p></div></footer>
 </body></html>
