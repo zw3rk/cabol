@@ -1,0 +1,62 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. HTLC-CONTRACT.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Scalus-style Hashed Timelock Contract for atomic swaps.
+      * CLAIM:  buyer reveals the SHA-256 preimage to unlock funds.
+      * REFUND: seller reclaims after the deadline elapses.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-HASH PIC X(32) VALUE SPACES.
+      *
+       LINKAGE SECTION.
+      *
+      * DATUM. HASHLOCK is SHA-256(preimage), 32 raw bytes.
+       01 HTLC-DATUM.
+          05 SELLER           PIC X(28).
+          05 BUYER            PIC X(28).
+          05 HASHLOCK         PIC X(32).
+          05 DEADLINE         PIC S9(18) COMP-5.
+      *
+       01 HTLC-REDEEMER.
+          05 ACTION           PIC X(10).
+       88 CLAIM VALUE IS "CLAIM".
+       88 REFUND VALUE IS "REFUND".
+          05 PREIMAGE         PIC X(32).
+      *
+      * SCRIPT CONTEXT — VALIDATE primitives consult txInfo via
+      * the V3 preamble.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-CONTRACT.
+      *
+           EVALUATE ACTION
+              WHEN "CLAIM"
+      * Verify SHA-256(preimage) = HASHLOCK then buyer signs.
+                 CALL "sha256" USING PREIMAGE RETURNING WS-HASH
+                 IF WS-HASH IS NOT EQUAL TO HASHLOCK
+                    REJECT BECAUSE "Invalid preimage"
+                 END-IF
+                 VALIDATE SIGNATURE OF BUYER
+
+              WHEN "REFUND"
+      * Refund only after deadline + seller signs.
+                 VALIDATE TIME-RANGE IS AFTER DEADLINE
+                 VALIDATE SIGNATURE OF SELLER
+
+              WHEN OTHER
+                 REJECT BECAUSE "Invalid HTLC action"
+           END-EVALUATE.
+      *
+           ACCEPT.
+
+       END CONTRACT HTLC-CONTRACT.

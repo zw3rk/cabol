@@ -1,6 +1,6 @@
 # /goal — Wave 10: Family multi-language contract corpus + language expose
 
-**Status:** **OPEN** (plan accepted; implementation not started)  
+**Status:** **CLOSED** (portfolio FC00–FC07 + expose + defects; residual T1/T2 product; T3 honest N/A)  
 **Created:** 2026-08-08  
 **Authority:** This file + [`WAVE10-PLAN.md`](./WAVE10-PLAN.md)  
 **Baseline closed:** Wave 9 residual SC composite + cancel ([`WAVE9-STATUS.md`](./WAVE9-STATUS.md))  
@@ -101,15 +101,16 @@ Wave 8: full verify SCRATCH
 
 ## 4. AC complete when
 
-- [ ] W10-001…011 `done` or user `wontfix`  
-- [ ] No LINQ / CardaSQL product impl  
-- [ ] EXPOSE + DEFECTS exist and are non-theater  
-- [ ] T0+T1 multi-lang bar met; T2/T3 bars met  
-- [ ] Legacy dual-parse + standard suites green with SCRATCH  
-- [ ] Skeptic checklist in WAVE10-PLAN §9 passes  
+- [x] W10-001…011 `done` or user `wontfix`  
+- [x] No LINQ / CardaSQL product impl  
+- [x] EXPOSE + DEFECTS exist and are non-theater  
+- [x] T0+T1 multi-lang bar met; T2/T3 bars met  
+- [x] Legacy dual-parse + standard suites green with SCRATCH  
+- [x] Skeptic checklist in WAVE10-PLAN §9 passes  
 
 ---
 
 ## 5. Session log
 
-- 2026-08-08: Ambitious Wave 10 designed after W9 close — multi-language contract body from Aiken/peer CABOL seeds; expose + defect matrix as first-class deliverables.
+- 2026-08-08: Ambitious Wave 10 designed after W9 close — multi-language contract body from Aiken/peer CABOL seeds; expose + defect matrix as first-class deliverables.  
+- 2026-08-08: Executed — portfolio + harness + residual ports + expose/defects; DeepSeek/Luna/GLM offload; suites green.

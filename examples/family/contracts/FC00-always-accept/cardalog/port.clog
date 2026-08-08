@@ -1,0 +1,3 @@
+% FC00 always accept — empty forbid path: single fact sum >= 0
+FACT payment(0).
+THRESHOLD 0.

@@ -1,0 +1,3 @@
+% FC02 PARTIAL
+tx_signed_by(owner).
+:- residual_sc.

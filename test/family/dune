@@ -12,3 +12,17 @@
   cabol.adabasic
   ounit2)
  (package cabol))
+
+; Wave 10 family multi-language portfolio observational harness.
+(tests
+ (names test_portfolio)
+ (modules test_portfolio)
+ (libraries
+  cabol.backend
+  cabol.kernel
+  cabol.pascard
+  cabol.adabasic
+  cabol.cardalog
+  cabol.karda
+  ounit2)
+ (package cabol))

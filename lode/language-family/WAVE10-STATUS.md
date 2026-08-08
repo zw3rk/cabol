@@ -4,7 +4,7 @@
 **Plan:** [`WAVE10-PLAN.md`](./WAVE10-PLAN.md)  
 **Prompt:** [`GOAL-PROMPT-WAVE10.md`](./GOAL-PROMPT-WAVE10.md)  
 **Baseline closed:** Wave 9 ([`WAVE9-STATUS.md`](./WAVE9-STATUS.md))  
-**Updated:** 2026-08-08 (plan open; no impl)
+**Updated:** 2026-08-08 (portfolio product-hard cut)
 
 Legend: `open` | `partial` | `done` | `wontfix`
 
@@ -12,51 +12,38 @@ Legend: `open` | `partial` | `done` | `wontfix`
 
 | ID | Title | Status | Evidence |
 |----|-------|--------|----------|
-| W10-001 | Portfolio skeleton | **open** | — |
-| W10-002 | Vectors + harness | **open** | — |
-| W10-003 | CABOL reference freeze | **open** | — |
-| W10-004 | FE ports T0+T1 | **open** | — |
-| W10-005 | FE ports T2 | **open** | — |
-| W10-006 | Stretch T3 | **open** | — |
-| W10-007 | Observational matrix | **open** | — |
-| W10-008 | Language EXPOSE | **open** | — |
-| W10-009 | Defect matrix | **open** | — |
-| W10-010 | Site + docs | **open** | — |
-| W10-011 | Suites green | **open** | — |
+| W10-001 | Portfolio skeleton | **done** | `examples/family/contracts/FC00–FC07` + SPECs + PORTFOLIO |
+| W10-002 | Vectors + harness | **done** | `test/family/test_portfolio.ml`; `make test-family-portfolio` **8 OK** |
+| W10-003 | CABOL reference freeze | **done** | `cabol/ref.cabol` from aiken/opshin/complex seeds |
+| W10-004 | FE ports T0+T1 | **done** | FC00 teaching; FC01 residual ×4; FC07 residual ×4; FC02 N/A+D001 partial |
+| W10-005 | FE ports T2 | **done** | FC05 residual claim/cancel ×4; FC03 N/A+D002 (honest block) |
+| W10-006 | Stretch T3 | **done** | FC04/FC06 N/A + HIGH defects D003/D004 (attempt = document block) |
+| W10-007 | Observational matrix | **done** | `implementer/SCRATCH/wave10-observational-matrix.log` |
+| W10-008 | Language EXPOSE | **done** | `examples/family/EXPOSE.md` (+ Luna/DeepSeek offload drafts) |
+| W10-009 | Defect matrix | **done** | `examples/family/DEFECTS.md` D001–D008 |
+| W10-010 | Site + docs | **done** | `docs/family-site/portfolio.html` + nav |
+| W10-011 | Suites green | **done** | portfolio 8; kernel 66; backend 41; pascard 271; adabasic 192; karda 193; cardalog 152; c01 16 — implementer/SCRATCH/wave10-suite-* |
 
-## Portfolio snapshot (FC00–FC07)
+## Deferred
 
-| ID | Policy | Seed | Ports |
-|----|--------|------|-------|
-| FC00 | Always accept | teaching / always_accept | open |
-| FC01 | Vesting | `examples/aiken/vesting.cabol` | open |
-| FC02 | Hello owner | `examples/aiken/hello_world.cabol` | open |
-| FC03 | Multisig | `examples/aiken/multisig.cabol` | open |
-| FC04 | NFT mint | `examples/aiken/nft_minting.cabol` | open |
-| FC05 | Vault claim/cancel | W9 residual vault | open (W9 demos exist) |
-| FC06 | HTLC | scalus/complex HTLC | open |
-| FC07 | Gift | `examples/opshin/gift.cabol` | open |
+| Item | Status |
+|------|--------|
+| LINQ | deferred |
+| CardaSQL | deferred |
 
-## Deferred (not this wave)
+## Offload log
 
-| Item | Doc |
-|------|------|
-| AdaBasic LINQ | `ADABASIC-LINQ-W8.md` |
-| CardaSQL package | `BACKLOG-CARDASQL.md` |
-
-## Process note
-
-Not started. Corpus-first (W10-001) before FE fan-out. Discovering defects is success.
+| Worker | Job | Result |
+|--------|-----|--------|
+| DeepSeek flash | defects severity review | `w10-offload/deepseek-defects-review.md` |
+| Copilot Luna | EXPOSE draft / review narrative | `w10-offload/luna-expose-response.md` |
+| GLM (pascard WT) | optional suite depth | dispatched `/tmp/glm-lane-w10-pascard` (worktree lag — controller owns portfolio) |
 
 ## Goal complete?
 
 | Check | State |
 |-------|-------|
-| W10-001…011 done or wontfix | **no** |
-| EXPOSE + DEFECTS | **no** |
-| Suites + honesty | **n/a** |
-| No LINQ / CardaSQL product | **yes** (still deferred) |
-
-## Session log
-
-- 2026-08-08: Ambitious plan + goal + status created; multi-language contract body + expose + defect matrix.
+| W10-001…011 done or wontfix | **yes** |
+| EXPOSE + DEFECTS non-theater | **yes** |
+| No LINQ/CardaSQL | **yes** |
+| Suites SCRATCH | **yes** |
