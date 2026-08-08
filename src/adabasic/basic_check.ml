@@ -1,9 +1,7 @@
 open Syntax
 open Syntax_ast
-
 module String_map = Map.Make (String)
 module String_set = Set.Make (String)
-
 type error = Syntax.error
 
 let unknown_type = Basic_type_check.unknown_type
@@ -36,14 +34,22 @@ let function_arity_mismatch = "ABAS-E2227"
 let function_argument_mismatch = "ABAS-E2228"
 let function_return_mismatch = "ABAS-E2229"
 let recursive_function = "ABAS-E2230"
+let signer_present_arity = "ABAS-E2231"
+let signer_present_list_type = "ABAS-E2232"
+let signer_present_signer_type = "ABAS-E2233"
+let signer_present_function_collision = "ABAS-E2234"
 let max_static_collection_bound =
   Basic_type_check.max_static_collection_bound
-
 let error_to_string = Syntax.error_to_string
 
 let error_at span code message = Error { code; message; span }
 let key name = String.lowercase_ascii name
-
+let signer_present_name = "signer_present"
+let is_signer_present (callee : Syntax_ast.identifier) =
+  String.equal (key callee.spelling) signer_present_name
+let is_signer_list_type = function
+  | Basic_core.List (_, Basic_core.PaymentKeyHash, _) -> true
+  | _ -> false
 let parse_type resolver (name : type_name) =
   Basic_type_check.resolve_type resolver name
 
@@ -173,6 +179,34 @@ let rec check_expr resolver
                      (Basic_core.Name binding)))
        | None ->
            constructor_expr resolver ?expected source.span name)
+  | Call (callee, arguments)
+    when is_signer_present callee ->
+      (match arguments with
+       | [ signers_source; signer_source ] ->
+           (match
+              check_expr resolver ~functions environment assigned signers_source
+            with
+            | Error error -> Error error
+            | Ok signers when not (is_signer_list_type signers.typ) ->
+                error_at signers_source.span signer_present_list_type
+                  "SIGNER_PRESENT first argument must be a declared LIST OF PaymentKeyHash"
+            | Ok signers ->
+                (match
+                   check_expr resolver ~functions environment assigned signer_source
+                 with
+                 | Error error -> Error error
+                 | Ok signer when signer.typ <> Basic_core.PaymentKeyHash ->
+                     error_at signer_source.span signer_present_signer_type
+                       "SIGNER_PRESENT second argument must be PaymentKeyHash"
+                 | Ok signer ->
+                     Ok
+                       (expr source.span Basic_core.Boolean
+                          (Basic_core.Signer_present
+                             { signers; signer }))))
+       | _ ->
+           error_at source.span signer_present_arity
+             (Printf.sprintf "SIGNER_PRESENT expects exactly 2 arguments, got %d"
+                (List.length arguments)))
   | Call (callee, arguments) ->
       (match String_map.find_opt (key callee.spelling) functions with
        | None ->
@@ -788,7 +822,12 @@ let collect_function_signatures resolver ~envelope_name ~type_names
     | [] -> Ok (signatures, List.rev reversed)
     | (declaration : Syntax_ast.function_declaration) :: rest ->
         let name_key = key declaration.name.spelling in
-        if String_set.mem name_key seen then
+        if String.equal name_key signer_present_name then
+          error_at declaration.name.span signer_present_function_collision
+            (Printf.sprintf
+               "FUNCTION name %S is reserved for the SIGNER_PRESENT intrinsic"
+               declaration.name.spelling)
+        else if String_set.mem name_key seen then
           error_at declaration.name.span duplicate_function
             (Printf.sprintf "duplicate or case-folded FUNCTION name %S"
                declaration.name.spelling)
@@ -878,67 +917,14 @@ let check_functions resolver functions declarations =
   in
   loop [] declarations
 
-type call_edge = {
-  callee : string;
-  span : Syntax.span;
-}
-
-let rec function_calls (expression : Basic_core.expr) =
-  match expression.node with
-  | Basic_core.Call (signature, arguments) ->
-      { callee = key signature.name; span = expression.span }
-      :: List.concat_map function_calls arguments
-  | Basic_core.Field_projection (receiver, _) ->
-      function_calls receiver
-  | Basic_core.Parenthesized inner | Basic_core.Unary (_, inner) ->
-      function_calls inner
-  | Basic_core.Binary (_, left, right) ->
-      function_calls left @ function_calls right
-  | Basic_core.Int _ | Basic_core.Bool _ | Basic_core.Name _
-  | Basic_core.Enum_constructor _ -> []
-
-let recursion_error edge =
+let recursion_error (edge : Basic_function_graph.call_edge) =
   error_at edge.span recursive_function
     (Printf.sprintf "recursive FUNCTION call involving %S" edge.callee)
 
 let reject_recursive_functions definitions =
-  let edge_map =
-    List.fold_left
-      (fun edges (definition : Basic_core.function_definition) ->
-        String_map.add (key definition.signature.name)
-          (function_calls definition.body)
-          edges)
-      String_map.empty definitions
-  in
-  let rec visit visited stack name =
-    if String_set.mem name visited then Ok visited
-    else
-      let stack = String_set.add name stack in
-      let edges =
-        match String_map.find_opt name edge_map with
-        | None -> []
-        | Some edges -> edges
-      in
-      let rec walk visited = function
-        | [] -> Ok (String_set.add name visited)
-        | edge :: rest ->
-            if String_set.mem edge.callee stack then
-              recursion_error edge
-            else
-              (match visit visited stack edge.callee with
-               | Error error -> Error error
-               | Ok visited -> walk visited rest)
-      in
-      walk visited edges
-  in
-  let rec roots visited = function
-    | [] -> Ok ()
-    | (definition : Basic_core.function_definition) :: rest ->
-        (match visit visited String_set.empty (key definition.signature.name) with
-         | Error error -> Error error
-         | Ok visited -> roots visited rest)
-  in
-  roots String_set.empty definitions
+  match Basic_function_graph.first_recursive_edge definitions with
+  | None -> Ok ()
+  | Some edge -> recursion_error edge
 
 let check program =
   match Basic_type_check.resolve_declarations program.type_declarations with

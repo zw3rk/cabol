@@ -1,0 +1,65 @@
+module String_map = Map.Make (String)
+module String_set = Set.Make (String)
+
+type call_edge = {
+  callee : string;
+  span : Syntax.span;
+}
+
+let key name = String.lowercase_ascii name
+
+let rec function_calls (expression : Basic_core.expr) =
+  match expression.node with
+  | Basic_core.Call (signature, arguments) ->
+      { callee = key signature.name; span = expression.span }
+      :: List.concat_map function_calls arguments
+  | Basic_core.Signer_present { signers; signer } ->
+      function_calls signers @ function_calls signer
+  | Basic_core.Field_projection (receiver, _) ->
+      function_calls receiver
+  | Basic_core.Parenthesized inner | Basic_core.Unary (_, inner) ->
+      function_calls inner
+  | Basic_core.Binary (_, left, right) ->
+      function_calls left @ function_calls right
+  | Basic_core.Int _ | Basic_core.Bool _ | Basic_core.Name _
+  | Basic_core.Enum_constructor _ -> []
+
+let first_recursive_edge definitions =
+  let edge_map =
+    List.fold_left
+      (fun edges (definition : Basic_core.function_definition) ->
+        String_map.add (key definition.signature.name)
+          (function_calls definition.body)
+          edges)
+      String_map.empty definitions
+  in
+  let rec visit visited stack name =
+    if String_set.mem name visited then Ok visited
+    else
+      let stack = String_set.add name stack in
+      let edges =
+        match String_map.find_opt name edge_map with
+        | None -> []
+        | Some edges -> edges
+      in
+      let rec walk visited = function
+        | [] -> Ok (String_set.add name visited)
+        | edge :: rest ->
+            if String_set.mem edge.callee stack then Error edge
+            else
+              (match visit visited stack edge.callee with
+               | Error edge -> Error edge
+               | Ok visited -> walk visited rest)
+      in
+      walk visited edges
+  in
+  let rec roots visited = function
+    | [] -> Ok ()
+    | (definition : Basic_core.function_definition) :: rest ->
+        (match visit visited String_set.empty (key definition.signature.name) with
+         | Error edge -> Error edge
+         | Ok visited -> roots visited rest)
+  in
+  match roots String_set.empty definitions with
+  | Ok () -> None
+  | Error edge -> Some edge

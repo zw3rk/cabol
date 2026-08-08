@@ -172,6 +172,15 @@ let validate_declarations declarations =
         (fun (_, declaration) -> Basic_core.List_declaration declaration)
         (String_map.bindings declarations.lists))
 
+let is_signer_list_type declarations = function
+  | Basic_core.List (reference, Basic_core.PaymentKeyHash, max_size) ->
+      (match find_list declarations reference.name with
+       | Some declaration ->
+           Z.equal max_size declaration.max_size
+           && typ_equal declaration.element_type Basic_core.PaymentKeyHash
+       | None -> false)
+  | _ -> false
+
 let signature_equal (left : Basic_core.function_signature)
     (right : Basic_core.function_signature) =
   String.equal (key left.name) (key right.name)
@@ -286,6 +295,19 @@ let preflight_expr declarations functions environment
                     && typ_equal expression.typ Basic_core.Boolean then Ok ()
             else if not arithmetic && not ordering && not equality then Ok ()
             else bad expression.span "binary expression type is inconsistent")
+    | Basic_core.Signer_present { signers; signer } ->
+        (match check signers with
+         | Error error -> Error error
+         | Ok () ->
+             (match check signer with
+              | Error error -> Error error
+              | Ok ()
+                when is_signer_list_type declarations signers.typ
+                     && typ_equal signer.typ Basic_core.PaymentKeyHash
+                     && typ_equal expression.typ Basic_core.Boolean ->
+                  Ok ()
+              | Ok () -> bad expression.span
+                          "SIGNER_PRESENT expression type is inconsistent"))
     | Basic_core.Field_projection (receiver, field) ->
         (match check receiver, receiver.typ with
         | Error error, _ -> Error error
