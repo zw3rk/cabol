@@ -218,12 +218,26 @@ let expected_use_site_names () =
   List.concat
     [ group "karda-fc05-live_redeemer-projection-fused"
         (roles [ "redeemer_context_unconstr_k"; "redeemer_context_pair";
+                 "redeemer_context_tag_k"; "redeemer_context_tag";
+                 "redeemer_context_tag_equals_k"; "redeemer_context_tag_equals";
                  "redeemer_context_fields_k"; "redeemer_context_fields";
+                 "redeemer_txinfo_k"; "redeemer_txinfo";
+                 "redeemer_txinfo_unconstr_k"; "redeemer_txinfo_pair";
+                 "redeemer_txinfo_tag_k"; "redeemer_txinfo_tag";
+                 "redeemer_txinfo_tag_equals_k"; "redeemer_txinfo_tag_equals";
+                 "redeemer_txinfo_fields_k"; "redeemer_txinfo_fields";
                  "redeemer_tail_k"; "redeemer_tail"; "redeemer_head_k";
                  "redeemer_data"; "redeemer_int_k"; "redeemer_int" ]);
       group "karda-fc05-live_dispatch-fused"
         (roles [ "redeemer_first_equals_k"; "redeemer_first_equals";
                  "redeemer_second_equals_k"; "redeemer_second_equals" ]);
+      group "karda-fc05-live_redeemer-projection-fused"
+        (alternating "shape_txinfo_tail" [ 16; 15; 14; 13; 12; 11; 10; 9;
+                                             8; 7; 6; 5; 4; 3; 2; 1 ]
+         @ roles [ "shape_txinfo_null_k"; "shape_txinfo_is_null" ]
+         @ alternating "shape_script_context_tail" [ 3; 2; 1 ]
+         @ roles [ "shape_script_context_null_k";
+                  "shape_script_context_is_null" ]);
       group "karda-fc05-live_claim-beneficiary-signer"
         (roles [ "signers_list" ]);
       group "karda-fc05-live_claim-beneficiary-signer-threshold"
@@ -278,6 +292,16 @@ let expected_use_site_names () =
                  "txinfo_head_k"; "txinfo"; "txinfo_unconstr_k";
                  "txinfo_pair"; "txinfo_snd_k"; "txinfo_fields" ]
                @ alternating "context_tail" [ 8; 7; 6; 5; 4; 3; 2; 1 ]);
+      group "karda-fc05-live_claim-beneficiary-signer"
+        (roles [ "context_tag_k"; "context_tag"; "context_tag_equals_k";
+                 "context_tag_equals"; "txinfo_tag_k"; "txinfo_tag";
+                 "txinfo_tag_equals_k"; "txinfo_tag_equals" ]
+         @ alternating "shape_txinfo_tail" [ 16; 15; 14; 13; 12; 11; 10; 9;
+                                             8; 7; 6; 5; 4; 3; 2; 1 ]
+         @ roles [ "shape_txinfo_null_k"; "shape_txinfo_is_null" ]
+         @ alternating "shape_script_context_tail" [ 3; 2; 1 ]
+         @ roles [ "shape_script_context_null_k";
+                  "shape_script_context_is_null" ]);
       group "karda-fc05-live_claim-output-loop"
         (roles [ "paid_outputs_at2_k"; "paid_outputs_at2" ]);
       group "karda-fc05-live_claim-output-projection-fused"
@@ -320,6 +344,16 @@ let expected_use_site_names () =
                  "context_fields"; "txinfo_head_k"; "txinfo";
                  "txinfo_unconstr_k"; "txinfo_pair"; "txinfo_snd_k";
                  "txinfo_fields" ] @ alternating "context_tail" [ 2; 1 ]);
+      group "karda-fc05-live_claim-output-loop"
+        (roles [ "context_tag_k"; "context_tag"; "context_tag_equals_k";
+                 "context_tag_equals"; "txinfo_tag_k"; "txinfo_tag";
+                 "txinfo_tag_equals_k"; "txinfo_tag_equals" ]
+         @ alternating "shape_txinfo_tail" [ 16; 15; 14; 13; 12; 11; 10; 9;
+                                             8; 7; 6; 5; 4; 3; 2; 1 ]
+         @ roles [ "shape_txinfo_null_k"; "shape_txinfo_is_null" ]
+         @ alternating "shape_script_context_tail" [ 3; 2; 1 ]
+         @ roles [ "shape_script_context_null_k";
+                  "shape_script_context_is_null" ]);
       group "karda-fc05-live_unlocked"
         (roles [ "validity_at7_k"; "validity_at7"; "validity_range_k";
                  "validity_range"; "validity_range_unconstr_k";
@@ -331,6 +365,16 @@ let expected_use_site_names () =
                  "context_fields"; "txinfo_head_k"; "txinfo";
                  "txinfo_unconstr_k"; "txinfo_pair"; "txinfo_snd_k";
                  "txinfo_fields" ] @ alternating "context_tail" [ 7; 6; 5; 4; 3; 2; 1 ]);
+      group "karda-fc05-live_unlocked"
+        (roles [ "context_tag_k"; "context_tag"; "context_tag_equals_k";
+                 "context_tag_equals"; "txinfo_tag_k"; "txinfo_tag";
+                 "txinfo_tag_equals_k"; "txinfo_tag_equals" ]
+         @ alternating "shape_txinfo_tail" [ 16; 15; 14; 13; 12; 11; 10; 9;
+                                             8; 7; 6; 5; 4; 3; 2; 1 ]
+         @ roles [ "shape_txinfo_null_k"; "shape_txinfo_is_null" ]
+         @ alternating "shape_script_context_tail" [ 3; 2; 1 ]
+         @ roles [ "shape_script_context_null_k";
+                  "shape_script_context_is_null" ]);
       group "karda-fc05-live_cancel-custodian-signer"
         (roles [ "signers_list" ]);
       group "karda-fc05-live_cancel-custodian-signer-threshold"
@@ -382,7 +426,17 @@ let expected_use_site_names () =
                  "context_pair"; "context_snd_k"; "context_fields";
                  "txinfo_head_k"; "txinfo"; "txinfo_unconstr_k";
                  "txinfo_pair"; "txinfo_snd_k"; "txinfo_fields" ]
-               @ alternating "context_tail" [ 8; 7; 6; 5; 4; 3; 2; 1 ]) ]
+               @ alternating "context_tail" [ 8; 7; 6; 5; 4; 3; 2; 1 ]);
+      group "karda-fc05-live_cancel-custodian-signer"
+        (roles [ "context_tag_k"; "context_tag"; "context_tag_equals_k";
+                 "context_tag_equals"; "txinfo_tag_k"; "txinfo_tag";
+                 "txinfo_tag_equals_k"; "txinfo_tag_equals" ]
+         @ alternating "shape_txinfo_tail" [ 16; 15; 14; 13; 12; 11; 10; 9;
+                                             8; 7; 6; 5; 4; 3; 2; 1 ]
+         @ roles [ "shape_txinfo_null_k"; "shape_txinfo_is_null" ]
+         @ alternating "shape_script_context_tail" [ 3; 2; 1 ]
+         @ roles [ "shape_script_context_null_k";
+                  "shape_script_context_is_null" ]) ]
 
 let rec has_prim primitive = function
   | C.TPrimApp (candidate, arguments, _) ->
@@ -695,14 +749,14 @@ let test_source_maps_sizes_and_determinism _ctx =
     (match artifact.source_map_v3 with Some value -> String.length value | None -> 0)
     artifact.build_fingerprint;
   assert_bool "pretty size ceiling with 25% headroom"
-    (String.length artifact.uplc_text <= 143777);
+    (String.length artifact.uplc_text <= 333214);
   assert_bool "compact size ceiling with 25% headroom"
     (match artifact.uplc_compact_text with
-     | Some value -> String.length value <= 97987
+     | Some value -> String.length value <= 163344
      | None -> false);
   assert_bool "source-map size ceiling with 25% headroom"
     (match artifact.source_map_v3 with
-     | Some value -> String.length value <= 51620
+     | Some value -> String.length value <= 90220
      | None -> false);
   let fresh =
     match Live.compile (build_plan ()) with

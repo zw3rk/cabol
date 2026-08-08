@@ -343,11 +343,11 @@ let test_artifact_metadata_and_structure _ctx =
     (match artifact.source_map_v3 with Some map -> String.length map | None -> 0)
     artifact.build_fingerprint;
   assert_bool "pretty size ceiling with 25%% headroom"
-    (String.length artifact.uplc_text <= 31000);
+    (String.length artifact.uplc_text <= 72295);
   assert_bool "compact size ceiling with 25%% headroom"
-    (match artifact.uplc_compact_text with Some text -> String.length text <= 24000 | None -> false);
+    (match artifact.uplc_compact_text with Some text -> String.length text <= 44010 | None -> false);
   assert_bool "source map size ceiling with 25%% headroom"
-    (match artifact.source_map_v3 with Some map -> String.length map <= 15000 | None -> false)
+    (match artifact.source_map_v3 with Some map -> String.length map <= 27094 | None -> false)
 
 let test_invalid_inputs_and_forged_plan _ctx =
   assert_error "KARD-E2420"
