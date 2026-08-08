@@ -36,6 +36,13 @@ let strip_q s =
   if n >= 2 && s.[0] = '"' && s.[n - 1] = '"' then String.sub s 1 (n - 2)
   else s
 
+let is_reserved_authorized_token token =
+  match String.uppercase_ascii token with
+  | "OF" | "ACCEPT" | "REQUIRE" | "PROGRAM" | "REJECT"
+  | "SIGNER_COUNT" | "HAS_SIGNER" | "TX_LOWER_BOUND" | "VALUE_PAID_TO" ->
+      true
+  | _ -> false
+
 let is_noise s =
   let t = String.trim s in
   t = ""
@@ -119,6 +126,13 @@ let parse_legs (src : string) : parse_result =
                       Some
                         "residual SC surface: SIGNER_COUNT authorized pkh \
                          cannot be empty"
+                  else if
+                    List.exists is_reserved_authorized_token authorized
+                  then
+                    err :=
+                      Some
+                        "residual SC surface: SIGNER_COUNT authorized pkhs \
+                         cannot contain reserved tokens"
                   else if
                     List.length (List.sort_uniq String.compare authorized)
                     <> List.length authorized

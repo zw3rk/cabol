@@ -5331,6 +5331,14 @@ let test_w11_b_surface_signer_count_rejects _ =
         "PROGRAM N\nREQUIRE SIGNER_COUNT 1 OF \"\"\nACCEPT\n" );
       ( "duplicate authorized",
         "PROGRAM N\nREQUIRE SIGNER_COUNT 2 OF a1 \"a1\"\nACCEPT\n" );
+      ( "repeated OF in authorized",
+        "PROGRAM N\nREQUIRE SIGNER_COUNT 1 OF a1 OF a2\nACCEPT\n" );
+      ( "quoted reserved OF in authorized",
+        "PROGRAM N\nREQUIRE SIGNER_COUNT 1 OF a1 \"OF\"\nACCEPT\n" );
+      ( "structural ACCEPT in authorized",
+        "PROGRAM N\nREQUIRE SIGNER_COUNT 1 OF a1 ACCEPT\nACCEPT\n" );
+      ( "structural REQUIRE in authorized",
+        "PROGRAM N\nREQUIRE SIGNER_COUNT 1 OF a1 REQUIRE\nACCEPT\n" );
       ( "misplaced tokens",
         "PROGRAM N\nREQUIRE SIGNER_COUNT OF 2 a1 a2\nACCEPT\n" );
       ( "trailing garbage",
@@ -5345,6 +5353,12 @@ let test_w11_b_surface_signer_count_rejects _ =
         "PROGRAM N\nREQUIRE SIGNER_COUNT 1 OF a1\nREQUIRE TX_LOWER_BOUND >= 1000\nACCEPT\n" );
       ( "mixed VALUE_PAID_TO",
         "PROGRAM N\nREQUIRE SIGNER_COUNT 1 OF a1\nREQUIRE VALUE_PAID_TO a1 >= 1\nACCEPT\n" );
+      ( "legacy-first HAS_SIGNER",
+        "PROGRAM N\nREQUIRE HAS_SIGNER a1\nREQUIRE SIGNER_COUNT 1 OF a2\nACCEPT\n" );
+      ( "legacy-first TX_LOWER_BOUND",
+        "PROGRAM N\nREQUIRE TX_LOWER_BOUND >= 1000\nREQUIRE SIGNER_COUNT 1 OF a2\nACCEPT\n" );
+      ( "legacy-first VALUE_PAID_TO",
+        "PROGRAM N\nREQUIRE VALUE_PAID_TO a1 >= 1\nREQUIRE SIGNER_COUNT 1 OF a2\nACCEPT\n" );
     ]
   in
   List.iter (fun (label, src) -> assert_residual_sc_error ~label src) cases
