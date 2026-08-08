@@ -17,12 +17,14 @@ let invalid_collection_bound = "ABAS-E2220"
 let invalid_list_element = "ABAS-E2221"
 let invalid_recursive_type = "ABAS-E2222"
 let undefined_name = "ABAS-E2204"
+let txoutput_context_only = "ABAS-A4G-TXOUTPUT-CONTEXT-ONLY"
 
 let max_static_collection_bound = Z.of_int 256
 
 let builtin_type_names =
   [ "integer"; "int"; "boolean"; "bool"; "bytestring"; "bytes";
-    "posixtime"; "paymentkeyhash"; "pubkeyhash"; "credential" ]
+    "posixtime"; "lovelace"; "paymentkeyhash"; "pubkeyhash";
+    "credential"; "txoutput" ]
 
 let error_at span code message = Error { code; message; span }
 let key name = String.lowercase_ascii name
@@ -33,8 +35,10 @@ let builtin_type spelling =
   | "boolean" | "bool" -> Some Basic_core.Boolean
   | "bytestring" | "bytes" -> Some Basic_core.ByteString
   | "posixtime" -> Some Basic_core.PosixTime
+  | "lovelace" -> Some Basic_core.Lovelace
   | "paymentkeyhash" | "pubkeyhash" -> Some Basic_core.PaymentKeyHash
   | "credential" -> Some Basic_core.Credential
+  | "txoutput" -> Some Basic_core.TxOutput
   | _ -> None
 
 type raw_registry = {
@@ -113,6 +117,45 @@ let rec resolve_type_from_registry registry (name : type_name) =
                               (Basic_core.List
                                  (type_ref declaration_name, element_type, bound))))))
 
+let rec first_context_only_type registry seen (name : type_name) =
+  match builtin_type name.spelling with
+  | Some Basic_core.TxOutput -> Some name.span
+  | Some _ -> None
+  | None ->
+      let name_key = key name.spelling in
+      if String_set.mem name_key seen then None
+      else
+        match type_declaration registry name with
+        | None -> None
+        | Some declaration ->
+            let seen = String_set.add name_key seen in
+            match declaration.node with
+            | Syntax_ast.Enum _ -> None
+            | Syntax_ast.Record (_, record_fields) ->
+                let rec walk_fields = function
+                  | [] -> None
+                  | (field : Syntax_ast.record_field) :: rest ->
+                      (match first_context_only_type registry seen field.type_name with
+                       | Some _ as found -> found
+                       | None -> walk_fields rest)
+                in
+                walk_fields record_fields
+            | Syntax_ast.List (_, element, _, _) ->
+                first_context_only_type registry seen element
+
+let resolve_ordinary_source_type registry (name : type_name) =
+  match resolve_type_from_registry registry name with
+  | Error error -> Error error
+  | Ok Basic_core.TxOutput ->
+      error_at name.span txoutput_context_only
+        "TxOutput is available only as a live transaction-output binding"
+  | Ok typ ->
+      (match first_context_only_type registry String_set.empty name with
+       | None -> Ok typ
+       | Some span ->
+           error_at span txoutput_context_only
+             "TxOutput is available only as a live transaction-output binding")
+
 let resolve_declaration registry (declaration : Syntax_ast.type_declaration) =
   match declaration.node with
   | Syntax_ast.Enum (name, constructors) ->
@@ -152,7 +195,7 @@ let resolve_declaration registry (declaration : Syntax_ast.type_declaration) =
                 (Printf.sprintf "duplicate or case-folded record field %S"
                    field.name.spelling)
             else
-              (match resolve_type_from_registry registry field.type_name with
+              (match resolve_ordinary_source_type registry field.type_name with
                | Error error -> Error error
                | Ok typ ->
                    let value =
@@ -169,7 +212,7 @@ let resolve_declaration registry (declaration : Syntax_ast.type_declaration) =
          || Z.compare bound max_static_collection_bound > 0 then
         invalid_bound bound_span bound
       else
-        (match resolve_type_from_registry registry element with
+        (match resolve_ordinary_source_type registry element with
          | Error error -> Error error
          | Ok (Basic_core.List _) ->
              error_at element.span invalid_list_element
@@ -336,6 +379,9 @@ and validate_collection_nesting registry source_declarations =
 let declarations resolver = resolver.declarations
 
 let resolve_type resolver name = resolve_type_from_registry resolver.registry name
+
+let resolve_ordinary_type resolver name =
+  resolve_ordinary_source_type resolver.registry name
 
 let enum_type_reference resolver name =
   match String_map.find_opt (key name) resolver.registry.types with

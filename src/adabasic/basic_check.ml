@@ -3,7 +3,6 @@ open Syntax_ast
 module String_map = Basic_check_function.String_map
 module String_set = Set.Make (String)
 type error = Syntax.error
-
 let unknown_type = Basic_type_check.unknown_type
 let duplicate_type = Basic_type_check.duplicate_type
 let duplicate_constructor = Basic_type_check.duplicate_constructor
@@ -15,6 +14,7 @@ let invalid_projection_receiver = "ABAS-E2219"
 let invalid_collection_bound = Basic_type_check.invalid_collection_bound
 let invalid_list_element = Basic_type_check.invalid_list_element
 let invalid_recursive_type = Basic_type_check.invalid_recursive_type
+let txoutput_context_only = Basic_type_check.txoutput_context_only
 let duplicate_binding = "ABAS-E2202"
 let shadowed_binding = "ABAS-E2203"
 let undefined_name = "ABAS-E2204"
@@ -52,12 +52,10 @@ let validity_starts_at_or_after_function_collision =
 let max_static_collection_bound =
   Basic_type_check.max_static_collection_bound
 let error_to_string = Syntax.error_to_string
-
 let error_at span code message = Error { code; message; span }
 let key name = String.lowercase_ascii name
 let parse_type resolver (name : type_name) =
-  Basic_type_check.resolve_type resolver name
-
+  Basic_type_check.resolve_ordinary_type resolver name
 let purpose = function
   | Spending -> Ok Basic_core.Spending
   | Minting -> Ok Basic_core.Minting
@@ -68,10 +66,8 @@ let purpose = function
   | Unsupported_purpose identifier ->
       error_at identifier.span unsupported_surface
         (Printf.sprintf "unsupported validator purpose %S" identifier.spelling)
-
 type environment = Basic_core.binding String_map.t
 type function_environment = Basic_core.function_signature String_map.t
-
 type flow = {
   statements : Basic_core.statement list;
   environment : environment;
@@ -80,11 +76,9 @@ type flow = {
   falls_through : bool;
   next_id : int;
 }
-
 let binding_keys environment =
   String_map.fold (fun name _ names -> String_set.add name names)
     environment String_set.empty
-
 let keep_visible environment assigned =
   String_set.filter (fun name -> String_map.mem name environment) assigned
 
@@ -100,7 +94,6 @@ let add_binding (environment : environment) scope_keys assigned
       (Printf.sprintf "binding %S shadows a visible outer binding"
          binding.Basic_core.declared_name)
   else Ok (String_map.add name binding environment, assigned)
-
 let lookup_assigned (environment : environment) assigned
     (name : Syntax_ast.identifier) =
   match String_map.find_opt (key name.spelling) environment with
@@ -114,7 +107,6 @@ let lookup_assigned (environment : environment) assigned
           (Printf.sprintf "name %S is used before definite assignment"
              name.spelling)
       else Ok binding
-
 let expr span typ node : Basic_core.expr = { node; typ; span }
 
 let constructor_expr resolver ?expected span
@@ -123,7 +115,6 @@ let constructor_expr resolver ?expected span
   | Error error -> Error error
   | Ok { Basic_type_check.constructor; typ } ->
       Ok (expr span typ (Basic_core.Enum_constructor constructor))
-
 let literal_expr resolver ?expected span = function
   | Integer_literal value ->
       Ok (expr span Basic_core.Integer (Basic_core.Int value))
@@ -148,7 +139,6 @@ let operator_name = function
   | Greater_equal -> ">="
   | And -> "AND"
   | Or -> "OR"
-
 let core_binary_operator = function
   | Multiply -> Basic_core.Multiply
   | Divide -> Basic_core.Divide
@@ -162,7 +152,6 @@ let core_binary_operator = function
   | Greater_equal -> Basic_core.Greater_equal
   | And -> Basic_core.And
   | Or -> Basic_core.Or
-
 let rec check_expr resolver
     ?(functions : function_environment = String_map.empty) environment assigned
     ?expected
@@ -172,6 +161,13 @@ let rec check_expr resolver
       Ok (expr source.span Basic_core.Integer (Basic_core.Int value))
   | Boolean value ->
       Ok (expr source.span Basic_core.Boolean (Basic_core.Bool value))
+  | Transaction_outputs (max_outputs, bound_span) ->
+      Ok
+        (expr source.span
+           (Basic_core.List
+              ({ Basic_core.name = "TransactionOutputs";
+                 span = source.span }, Basic_core.TxOutput, max_outputs))
+           (Basic_core.Transaction_outputs { max_outputs; bound_span }))
   | String _ ->
       error_at source.span unsupported_surface
         "string literals are only valid as REJECT messages"
@@ -252,6 +248,18 @@ let rec check_expr resolver
                        (expr source.span core_field.typ
                           (Basic_core.Field_projection
                              (checked_receiver, core_field))))
+            | Basic_core.TxOutput ->
+                if String.equal (key field.spelling) "lovelace" then
+                  Ok
+                    (expr source.span Basic_core.Lovelace
+                       (Basic_core.Field_projection
+                          (checked_receiver,
+                           { Basic_core.record_name = "TxOutput";
+                             field_name = "Lovelace"; typ = Basic_core.Lovelace;
+                             span = field.span })))
+                else
+                  error_at field.span unknown_field
+                    (Printf.sprintf "unknown TxOutput field %S" field.spelling)
             | _ ->
                 error_at source.span invalid_projection_receiver
                   "record projection requires a record receiver"))
@@ -284,8 +292,8 @@ let rec check_expr resolver
         match expression.node with
         | Identifier _ -> true
         | Parenthesized inner -> constructor_shaped inner
-        | Integer _ | Boolean _ | String _ | Call _ | Field_projection _
-        | Unary _ | Binary _ -> false
+        | Integer _ | Boolean _ | String _ | Call _ | Transaction_outputs _
+        | Field_projection _ | Unary _ | Binary _ -> false
       in
       let check_equality_operands () =
         let check_other ~expected source =
@@ -341,6 +349,13 @@ let rec check_expr resolver
                        (Basic_core.Binary
                           (core_binary_operator operator,
                             left, right )))
+                else if operator = Add
+                        && left.typ = Basic_core.Lovelace
+                        && right.typ = Basic_core.Lovelace then
+                  Ok
+                    (expr source.span Basic_core.Lovelace
+                       (Basic_core.Binary
+                          (core_binary_operator operator, left, right)))
                 else invalid "arithmetic operands must both be Integer"
             | Equal | Not_equal ->
                 if Basic_check_type.same_type left.typ right.typ then
@@ -366,14 +381,15 @@ let rec check_expr resolver
             | Less | Less_equal | Greater | Greater_equal ->
                 if Basic_check_type.same_type left.typ right.typ
                    && (left.typ = Basic_core.Integer
-                      || left.typ = Basic_core.PosixTime) then
+                      || left.typ = Basic_core.PosixTime
+                      || left.typ = Basic_core.Lovelace) then
                   Ok
                     (expr source.span Basic_core.Boolean
                        (Basic_core.Binary
                           (core_binary_operator operator,
                             left, right )))
                 else invalid
-                    "ordering operands must both be Integer or both PosixTime"))
+                    "ordering operands must both be Integer, Lovelace, or PosixTime"))
 
 let condition resolver
     ?(functions : function_environment = String_map.empty) environment assigned
@@ -385,19 +401,31 @@ let condition resolver
       error_at source.span invalid_condition
         (Printf.sprintf "condition must be Boolean, got %s"
            (Basic_core.typ_name checked.typ))
-
 let statement id span node : Basic_core.statement =
   { id; span; node }
 
 let next_statement id span node = (statement id span node, id + 1)
-
+let check_live_reduction resolver ~functions environment _scope_keys assigned next_id
+    (source : Syntax_ast.statement) (name : Syntax_ast.identifier)
+    (iterable_source : Syntax_ast.expr) (body : Syntax_ast.block) =
+  match
+    Basic_check_reduction.check
+      ~check_expr:(fun environment assigned expression ->
+        check_expr resolver ~functions environment assigned expression)
+      ~functions ~environment ~assigned ~next_id ~source ~name ~iterable_source ~body
+  with
+  | Error error -> Error error
+  | Ok result ->
+      Ok
+        { statements = [ result.statement ]; environment; scope_keys = _scope_keys;
+          assigned = result.assigned; falls_through = true;
+          next_id = result.next_id }
 let immutable_kind = function
   | Basic_core.Parameter -> "parameter"
   | Basic_core.Let -> "LET binding"
   | Basic_core.Const -> "CONST binding"
   | Basic_core.Loop_variable -> "FOR EACH loop variable"
   | Basic_core.Dim -> ""
-
 let rec check_items resolver
     ?(functions : function_environment = String_map.empty) environment scope_keys
     assigned next_id items =
@@ -436,8 +464,7 @@ let rec check_items resolver
                       scope_keys = tail.scope_keys;
                       assigned = tail.assigned;
                       falls_through = tail.falls_through;
-                      next_id = tail.next_id }))
-
+      next_id = tail.next_id }))
 and check_item resolver
     ?(functions : function_environment = String_map.empty) environment scope_keys
     assigned next_id = function
@@ -474,7 +501,6 @@ and check_item resolver
   | Statement source ->
       check_statement resolver ~functions environment scope_keys assigned next_id
         source
-
 and check_binding_declaration resolver
    ?(functions : function_environment = String_map.empty) environment scope_keys
    assigned next_id declaration name source kind =
@@ -503,7 +529,6 @@ and check_binding_declaration resolver
                            String_set.add (key name.spelling) scope_keys;
                          assigned;
                          falls_through = true; next_id }))
-
 and check_statement resolver
     ?(functions : function_environment = String_map.empty) environment scope_keys
     assigned next_id source =
@@ -530,8 +555,11 @@ and check_statement resolver
         next_statement next_id source.span (Basic_core.Reject message)
       in
       Ok
-        { statements = [ checked ]; environment; scope_keys; assigned;
-          falls_through = false; next_id }
+          { statements = [ checked ]; environment; scope_keys; assigned;
+            falls_through = false; next_id }
+  | Sum_into (_, _) ->
+      error_at source.span "ABAS-A4G-SUM-OUTSIDE-LOOP"
+        "SUM is only supported inside a live transaction-output loop"
   | Assign (name, source_expression) ->
       (match lookup_assigned_or_declared environment name with
        | Error error -> Error error
@@ -565,7 +593,12 @@ and check_statement resolver
                           String_set.add (key binding.declared_name) assigned;
                         falls_through = true; next_id }))
   | For_each (name, iterable_source, body) ->
-      (match check_expr resolver ~functions environment assigned iterable_source with
+      (match iterable_source.node with
+       | Transaction_outputs _ ->
+           check_live_reduction resolver ~functions environment scope_keys assigned
+             next_id source name iterable_source body
+       | _ ->
+      match check_expr resolver ~functions environment assigned iterable_source with
        | Error error -> Error error
        | Ok iterable ->
            (match iterable.typ with
@@ -719,14 +752,12 @@ and check_statement resolver
                            (match default_flow with
                             | Some flow -> flow.next_id
                             | None -> next_id) })))
-
 and lookup_assigned_or_declared environment (name : Syntax_ast.identifier) =
   match String_map.find_opt (key name.spelling) environment with
   | None ->
       error_at name.span undefined_name
         (Printf.sprintf "undefined name %S" name.spelling)
   | Some binding -> Ok binding
-
 and check_cases resolver
     ?(functions : function_environment = String_map.empty) environment assigned
     next_id scrutinee
@@ -761,14 +792,12 @@ and check_cases resolver
                       (flow :: reversed_flows) rest))
   in
   loop next_id [] [] cases
-
 let source_validator (program : Syntax_ast.program) =
   match program.validators with
   | _ :: _ -> program.validators
   | [] ->
       [ { name = program.envelope.name; purpose = Spending; parameters = [];
           items = program.items; span = program.span } ]
-
 let check_validator resolver
     ?(functions : function_environment = String_map.empty)
     (validator : Syntax_ast.validator) =
@@ -834,7 +863,6 @@ let source_validator_names validators =
     (fun names (validator : Syntax_ast.validator) ->
       String_set.add (key validator.name.spelling) names)
     String_set.empty validators
-
 let check_function resolver (functions : function_environment)
     (declaration : Syntax_ast.function_declaration) =
   let name_key = key declaration.name.spelling in
@@ -890,7 +918,6 @@ let check_functions resolver functions declarations =
          | Ok definition -> loop (definition :: reversed) rest)
   in
   loop [] declarations
-
 let recursion_error (edge : Basic_function_graph.call_edge) =
   error_at edge.span recursive_function
     (Printf.sprintf "recursive FUNCTION call involving %S" edge.callee)
@@ -899,7 +926,6 @@ let reject_recursive_functions definitions =
   match Basic_function_graph.first_recursive_edge definitions with
   | None -> Ok ()
   | Some edge -> recursion_error edge
-
 let check program =
   match Basic_type_check.resolve_declarations program.type_declarations with
   | Error error -> Error error
@@ -964,9 +990,7 @@ let check program =
                       Basic_type_check.declarations resolver;
                     functions = checked_functions;
                     validators; span = program.span })))))
-
 let check_program = check
-
 let check_source ~filename source =
   match Syntax_parser.parse ~filename source with
   | Error error -> Error error

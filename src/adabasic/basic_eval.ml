@@ -3,6 +3,8 @@ open Basic_eval_validation
 
 type decision = Accepted | Rejected of string
 
+type tx_output = { payment_credential : string; lovelace : Z.t }
+
 type value =
   | Integer of Z.t
   | Boolean of bool
@@ -10,6 +12,8 @@ type value =
   | PaymentKeyHash of string
   | Credential of string
   | PosixTime of Z.t
+  | Lovelace of Z.t
+  | TxOutput of tx_output
   | Enum of { type_name : string; constructor : string }
   | Record of { type_name : string; fields : (string * value) list }
   | List of { type_name : string; elements : value list; max_size : Z.t }
@@ -27,6 +31,12 @@ type error = {
 }
 
 type execution = { decision : decision; trace : trace_event list }
+
+type transaction_context = {
+  signer_bytes : string list;
+  validity_lower : Z.t;
+  outputs : tx_output list;
+}
 
 let invalid_max_call_depth = "ABAS-EVAL-MAX-CALL-DEPTH"
 let unknown_validator = "ABAS-EVAL-UNKNOWN-VALIDATOR"
@@ -85,6 +95,10 @@ let normalize_value declarations expected value span trace =
     | Basic_core.PaymentKeyHash, PaymentKeyHash s -> Ok (PaymentKeyHash s, trace)
     | Basic_core.Credential, Credential s -> Ok (Credential s, trace)
     | Basic_core.PosixTime, PosixTime n -> Ok (PosixTime n, trace)
+    | Basic_core.Lovelace, Lovelace n when Z.sign n >= 0 ->
+        Ok (Lovelace n, trace)
+    | Basic_core.TxOutput, TxOutput ({ lovelace; _ } as output)
+      when Z.sign lovelace >= 0 -> Ok (TxOutput output, trace)
     | Basic_core.Enum reference, Enum { type_name; constructor } ->
         (match find_enum declarations reference.name with
         | None -> bad "expected enum declaration is missing"
@@ -172,6 +186,8 @@ let normalize_value declarations expected value span trace =
     | Basic_core.PaymentKeyHash, _ -> bad "expected a PaymentKeyHash value"
     | Basic_core.Credential, _ -> bad "expected a Credential value"
     | Basic_core.PosixTime, _ -> bad "expected a PosixTime value"
+    | Basic_core.Lovelace, _ -> bad "expected a Lovelace value"
+    | Basic_core.TxOutput, _ -> bad "expected a TxOutput value"
     | Basic_core.Enum _, _ -> bad "expected an enum value"
     | Basic_core.Record _, _ -> bad "expected a record value"
     | Basic_core.List _, _ -> bad "expected a bounded list value"
@@ -182,6 +198,10 @@ let rec value_equal left right =
   match left, right with
   | Integer a, Integer b -> Z.equal a b
   | PosixTime a, PosixTime b -> Z.equal a b
+  | Lovelace a, Lovelace b -> Z.equal a b
+  | TxOutput a, TxOutput b ->
+      String.equal a.payment_credential b.payment_credential
+      && Z.equal a.lovelace b.lovelace
   | Boolean a, Boolean b -> Bool.equal a b
   | ByteString a, ByteString b
   | PaymentKeyHash a, PaymentKeyHash b
@@ -218,7 +238,7 @@ let binding_slot (binding : Basic_core.binding) value declarations span trace =
   | Error error -> Error error
   | Ok (value, trace) -> Ok (Assigned (binding, value), trace)
 
-let execute declarations function_index (validator : Basic_core.validator)
+let execute ?context declarations function_index (validator : Basic_core.validator)
     arguments max_call_depth =
   let rec initial result bindings values =
     match bindings, values with
@@ -286,6 +306,62 @@ let execute declarations function_index (validator : Basic_core.validator)
              | Ok (_, trace) ->
                  fail trace e.span malformed_core
                    "VALIDITY_STARTS_AT_OR_AFTER lower bound was not PosixTime")
+        | Basic_core.Output_paid_to { output; beneficiary } ->
+            (match expression depth environment trace output with
+             | Error error -> Error error
+             | Ok (TxOutput output, trace) ->
+                 (match expression depth environment trace beneficiary with
+                  | Error error -> Error error
+                  | Ok (PaymentKeyHash expected, trace) ->
+                      finish
+                        (Boolean
+                           (String.equal output.payment_credential expected)) trace
+                  | Ok (_, trace) ->
+                      fail trace e.span malformed_core
+                        "OUTPUT_PAID_TO beneficiary was not PaymentKeyHash")
+             | Ok (_, trace) ->
+                 fail trace e.span malformed_core
+                   "OUTPUT_PAID_TO output was not TxOutput")
+        | Basic_core.Transaction_signed_by { signer } ->
+            (match context with
+             | None -> fail trace e.span malformed_core
+                         "TRANSACTION_SIGNED_BY requires a transaction context"
+             | Some context ->
+                 (match expression depth environment trace signer with
+                  | Error error -> Error error
+                  | Ok (PaymentKeyHash required, trace) ->
+                      finish
+                        (Boolean
+                           (List.exists (String.equal required)
+                              context.signer_bytes)) trace
+                  | Ok (_, trace) ->
+                      fail trace e.span malformed_core
+                        "TRANSACTION_SIGNED_BY signer was not PaymentKeyHash"))
+        | Basic_core.Transaction_validity_starts_at_or_after { deadline } ->
+            (match context with
+             | None -> fail trace e.span malformed_core
+                         "TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER requires a transaction context"
+             | Some context ->
+                 (match expression depth environment trace deadline with
+                  | Error error -> Error error
+                  | Ok (PosixTime expected, trace) ->
+                      finish
+                        (Boolean (Z.compare context.validity_lower expected >= 0))
+                        trace
+                  | Ok (_, trace) ->
+                      fail trace e.span malformed_core
+                        "transaction validity deadline was not PosixTime"))
+        | Basic_core.Transaction_outputs { max_outputs; _ } ->
+            (match context with
+             | None -> fail trace e.span malformed_core
+                         "TRANSACTION OUTPUTS requires a transaction context"
+             | Some context ->
+                 ok trace
+                   (List { type_name = "TransactionOutputs";
+                           elements =
+                             List.map (fun output -> TxOutput output)
+                               context.outputs;
+                           max_size = max_outputs }))
         | Basic_core.Parenthesized inner ->
             expression depth environment trace inner
         | Basic_core.Name binding ->
@@ -338,8 +414,17 @@ let execute declarations function_index (validator : Basic_core.validator)
                       | Integer a, Integer b -> finish (Integer (operation a b)) trace
                       | _ -> fail trace e.span malformed_core "arithmetic operand type"
                     in
+                    let lovelace operation =
+                      match left, right with
+                      | Lovelace a, Lovelace b ->
+                          finish (Lovelace (operation a b)) trace
+                      | _ -> fail trace e.span malformed_core "arithmetic operand type"
+                    in
                     match operator with
-                    | Basic_core.Add -> integer Z.add
+                    | Basic_core.Add ->
+                        (match left, right with
+                         | Lovelace _, Lovelace _ -> lovelace Z.add
+                         | _ -> integer Z.add)
                     | Basic_core.Subtract -> integer Z.sub
                     | Basic_core.Multiply -> integer Z.mul
                     | Basic_core.Divide ->
@@ -360,6 +445,7 @@ let execute declarations function_index (validator : Basic_core.validator)
                         let comparison =
                           match left, right with
                           | Integer a, Integer b -> Some (Z.compare a b)
+                          | Lovelace a, Lovelace b -> Some (Z.compare a b)
                           | PosixTime a, PosixTime b -> Some (Z.compare a b)
                           | _ -> None
                         in
@@ -390,6 +476,11 @@ let execute declarations function_index (validator : Basic_core.validator)
                       else find rest
                 in
                 find fields
+            | Ok (TxOutput output, trace)
+              when String.equal (key field.record_name) "txoutput"
+                   && String.equal (key field.field_name) "lovelace"
+                   && field.typ = Basic_core.Lovelace ->
+                finish (Lovelace output.lovelace) trace
             | Ok (_, trace) ->
                 fail trace e.span malformed_core "projection receiver is not a record")
         | Basic_core.Call (signature, arguments) ->
@@ -475,6 +566,16 @@ let execute declarations function_index (validator : Basic_core.validator)
       let event (statement : Basic_core.statement) label trace =
         Statement { id = statement.id; span = statement.span; label } :: trace
       in
+      let require_label (expression : Basic_core.expr) accepted =
+        match expression.node with
+        | Basic_core.Transaction_signed_by _ -> "require-signer"
+        | Basic_core.Transaction_validity_starts_at_or_after _ ->
+            "require-validity"
+        | Basic_core.Binary (_, left, right)
+          when left.typ = Basic_core.Lovelace
+               && right.typ = Basic_core.Lovelace -> "require-threshold"
+        | _ -> if accepted then "require-continue" else "require-reject"
+      in
       let rec statements outer environment trace = function
         | [] -> Ok (Continue environment, trace)
         | (statement : Basic_core.statement) :: rest ->
@@ -522,14 +623,116 @@ let execute declarations function_index (validator : Basic_core.validator)
                                 (String_map.add (key visible.declared_name) slot environment)
                                 (event statement "assign" trace)))
                 | Some _ -> fail trace statement.span malformed_core "assignment binding is inconsistent")
+            | Basic_core.Reduce_transaction_outputs
+                { output; max_outputs; bound_span; accumulator; predicate; contribution;
+                  loop_span; sum_span; _ } ->
+                (match context with
+                 | None -> fail trace loop_span malformed_core
+                             "live transaction-output reduction requires a transaction context"
+                 | Some context ->
+                     (match
+                        String_map.find_opt (key accumulator.declared_name)
+                          environment
+                      with
+                 | Some (Unassigned visible)
+                        when binding_equal visible accumulator ->
+                          let rec rows index total trace = function
+                            | [] ->
+                                (match
+                                   binding_slot accumulator (Lovelace total)
+                                     declarations sum_span trace
+                                 with
+                                 | Error error -> Error error
+                                 | Ok (slot, trace) ->
+                                     let loop_statement =
+                                       { statement with span = loop_span }
+                                     in
+                                     let trace =
+                                       if index = 1 then
+                                         event loop_statement "live-loop-empty" trace
+                                       else trace
+                                     in
+                                     tail
+                                       (String_map.add
+                                          (key accumulator.declared_name) slot
+                                          environment)
+                                       (event loop_statement "live-loop-complete" trace))
+                            | _ :: _ when Z.gt (Z.of_int index) max_outputs ->
+                                fail
+                                  (event { statement with span = bound_span }
+                                     "live-overflow" trace)
+                                     bound_span malformed_core
+                                  (Printf.sprintf
+                                     "transaction output overflow: bound %s exceeded before decoding output %d"
+                                     (Z.to_string max_outputs) index)
+                            | output_value :: rest ->
+                                let row_trace =
+                                  event statement
+                                    (Printf.sprintf "live-loop-row-%d" index)
+                                    trace
+                                in
+                                (match
+                                   normalize_value declarations Basic_core.TxOutput
+                                     (TxOutput output_value) loop_span row_trace
+                                 with
+                                 | Error error -> Error error
+                                 | Ok (row, trace) ->
+                                     (match row with
+                                      | TxOutput normalized_output ->
+                                          let row_environment =
+                                            String_map.add (key output.declared_name)
+                                              (Assigned
+                                                 (output, TxOutput normalized_output))
+                                              environment
+                                          in
+                                          (match
+                                             expression 0 row_environment trace predicate
+                                           with
+                                           | Error error -> Error error
+                                           | Ok (Boolean false, trace) ->
+                                               rows (index + 1) total
+                                                 (event
+                                                    { statement with span = predicate.span }
+                                                    "live-filter-false" trace)
+                                                 rest
+                                           | Ok (Boolean true, trace) ->
+                                               (match
+                                                  expression 0 row_environment
+                                                    (event
+                                                       { statement with span = predicate.span }
+                                                       "live-filter-true" trace)
+                                                    contribution
+                                                with
+                                                | Error error -> Error error
+                                                | Ok (Lovelace amount, trace) ->
+                                                    rows (index + 1) (Z.add total amount)
+                                                      (event
+                                                         { statement with span = sum_span }
+                                                         "live-sum" trace)
+                                                      rest
+                                                | Ok (_, trace) ->
+                                                    fail trace sum_span malformed_core
+                                                      "live SUM contribution was not Lovelace")
+                                           | Ok (_, trace) ->
+                                               fail trace predicate.span malformed_core
+                                                 "live filter was not Boolean")
+                                      | _ ->
+                                          fail trace loop_span malformed_core
+                                            "normalized transaction output changed type"))
+                          in
+                          rows 1 Z.zero trace context.outputs
+                      | _ ->
+                          fail trace sum_span malformed_core
+                            "live reduction accumulator is not an unassigned visible DIM"))
             | Basic_core.Require e ->
                 (match expression 0 environment trace e with
                 | Error error -> Error error
-                | Ok (Boolean true, trace) -> tail environment (event statement "require-continue" trace)
+                | Ok (Boolean true, trace) ->
+                    tail environment (event statement (require_label e true) trace)
                 | Ok (Boolean false, trace) ->
                     Ok
                       (Halt (Rejected require_failed_message),
-                       event statement "require-reject" trace)
+                       event statement (require_label e false) trace)
                 | Ok (_, trace) -> fail trace statement.span malformed_core "REQUIRE was not Boolean")
             | Basic_core.Accept -> Ok (Halt Accepted, event statement "accept" trace)
             | Basic_core.Reject message ->
@@ -617,6 +820,39 @@ let execute declarations function_index (validator : Basic_core.validator)
       | Ok (Continue _, trace) ->
           fail trace validator.span missing_terminal
             "validator execution reached the end without ACCEPT or REJECT"
+
+let evaluate_validator_with_context ?(max_call_depth = 64)
+    (contract : Basic_core.contract) ~validator context arguments =
+  if max_call_depth <= 0 then
+    fail [] contract.span invalid_max_call_depth
+      "max_call_depth must be greater than zero"
+  else
+    match build_declarations contract with
+    | Error (span, message) -> fail [] span malformed_core message
+    | Ok declarations ->
+        (match validate_declarations declarations with
+        | Error (span, message) -> fail [] span malformed_core message
+        | Ok () ->
+            (match build_functions contract, build_validators contract with
+            | Error (span, message), _ | _, Error (span, message) ->
+                fail [] span malformed_core message
+            | Ok function_index, Ok validator_index ->
+                (match preflight_contract declarations function_index contract with
+                | Error (span, message) -> fail [] span malformed_core message
+                | Ok () ->
+                    (match find_validator validator_index validator with
+                    | None ->
+                        fail [] contract.span unknown_validator
+                          (Printf.sprintf "unknown validator %S" validator)
+                    | Some validator ->
+                        if List.length arguments <> List.length validator.parameters then
+                          fail [] validator.span validator_arity_mismatch
+                            (Printf.sprintf "validator %S expects %d parameter(s), got %d"
+                               validator.name (List.length validator.parameters)
+                               (List.length arguments))
+                        else
+                          execute ~context declarations function_index validator
+                            arguments max_call_depth))))
 
 let evaluate_validator ?(max_call_depth = 64) (contract : Basic_core.contract)
     ~validator arguments =

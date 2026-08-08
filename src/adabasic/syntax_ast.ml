@@ -39,6 +39,7 @@ and expr_node =
   | String of string
   | Identifier of identifier
   | Call of identifier * expr list
+  | Transaction_outputs of Z.t * Syntax.span
   | Field_projection of expr * identifier
   | Parenthesized of expr
   | Unary of unary_operator * expr
@@ -81,6 +82,7 @@ type statement_node =
   | Accept
   | Reject of string
   | Assign of identifier * expr
+  | Sum_into of expr * identifier
   | If of expr * block * block
   | Select of expr * case_arm list * default_arm option
   | For_each of identifier * expr * block
@@ -181,6 +183,6 @@ let literal_of_expr (expr : expr) =
   | Integer value -> Some (Integer_literal value)
   | Boolean value -> Some (Boolean_literal value)
   | String value -> Some (String_literal value)
-  | Identifier _ | Call _ | Field_projection _ | Parenthesized _ | Unary _
+  | Identifier _ | Call _ | Transaction_outputs _ | Field_projection _ | Parenthesized _ | Unary _
   | Binary _ ->
      None

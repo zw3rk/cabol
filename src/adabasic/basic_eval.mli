@@ -9,6 +9,8 @@ type decision = Accepted | Rejected of string
 (** [ByteString], [PaymentKeyHash], and [Credential] strings are opaque OCaml
     byte sequences. Their distinct constructors provide nominal noncollision;
     BasicCore does not carry cryptographic length metadata. *)
+type tx_output = { payment_credential : string; lovelace : Z.t }
+
 type value =
   | Integer of Z.t
   | Boolean of bool
@@ -16,6 +18,8 @@ type value =
   | PaymentKeyHash of string
   | Credential of string
   | PosixTime of Z.t
+  | Lovelace of Z.t
+  | TxOutput of tx_output
   | Enum of {
       type_name : string;
       constructor : string;
@@ -59,6 +63,12 @@ type execution = {
   trace : trace_event list;
 }
 
+type transaction_context = {
+  signer_bytes : string list;
+  validity_lower : Z.t;
+  outputs : tx_output list;
+}
+
 val invalid_max_call_depth : string
 val unknown_validator : string
 val validator_arity_mismatch : string
@@ -83,5 +93,13 @@ val evaluate_validator :
   ?max_call_depth:int ->
   Basic_core.contract ->
   validator:string ->
+  value list ->
+  (execution, error) result
+
+val evaluate_validator_with_context :
+  ?max_call_depth:int ->
+  Basic_core.contract ->
+  validator:string ->
+  transaction_context ->
   value list ->
   (execution, error) result

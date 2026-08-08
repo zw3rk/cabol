@@ -29,6 +29,10 @@ let rec collect_items declared = function
 
 and collect_statement declared = function
   | Require _ | Accept | Reject _ | Assign _ -> Ok declared
+  | Sum_into (_, name) ->
+      if String_map.mem (String.lowercase_ascii name.spelling) declared then Ok declared
+      else error_at name.span undefined_identifier
+        (Printf.sprintf "undefined identifier %S" name.spelling)
   | For_each (name, _, body) ->
       let body_declared =
         String_map.add (String.lowercase_ascii name.spelling) () declared
@@ -71,6 +75,7 @@ and validate_statement declared = function
   | Require expression -> validate_expr declared expression
   | Accept | Reject _ -> Ok ()
   | Assign (_, expression) -> validate_expr declared expression
+  | Sum_into (expression, _) -> validate_expr declared expression
   | For_each (name, iterable, body) ->
       (match validate_expr declared iterable with
        | Error error -> Error error
@@ -103,7 +108,7 @@ and validate_statement declared = function
 
 and validate_expr declared expression =
   match expression.node with
-  | Integer _ | Boolean _ | String _ -> Ok ()
+  | Integer _ | Boolean _ | String _ | Transaction_outputs _ -> Ok ()
   | Identifier name ->
       let key = String.lowercase_ascii name.spelling in
       if String_map.mem key declared then Ok ()

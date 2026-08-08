@@ -173,6 +173,8 @@ let rec validate_expression (expression : Core.expr) :
         "A4c supports names only as SIGNER_PRESENT operands"
   | Core.Int _ | Core.Enum_constructor _ | Core.Call _
   | Core.Validity_starts_at_or_after _
+  | Core.Output_paid_to _ | Core.Transaction_signed_by _
+  | Core.Transaction_validity_starts_at_or_after _ | Core.Transaction_outputs _
   | Core.Field_projection _ | Core.Unary _ | Core.Binary _ ->
       error_at expression.Core.span unsupported_core_expression
         "unsupported Core expression in the A4c lowering wedge"
@@ -237,7 +239,7 @@ let rec validate_sequence (statements : Core.statement list) :
        | Core.Accept | Core.Reject _ ->
            validate_tail { intrinsic = []; falls_through = false }
        | Core.Declare _ | Core.Assign _ | Core.Bind _ | Core.Select _
-       | Core.For_each _ ->
+       | Core.For_each _ | Core.Reduce_transaction_outputs _ ->
            error_at statement.Core.span unsupported_core_statement
              "unsupported Core statement in the A4c lowering wedge")
 
@@ -733,7 +735,7 @@ and lower_statement prepared state ~membership_var (statement : Core.statement)
                           condition,
                         state))))
   | Core.Declare _ | Core.Assign _ | Core.Bind _ | Core.Select _
-  | Core.For_each _ ->
+  | Core.For_each _ | Core.Reduce_transaction_outputs _ ->
       error_at statement.Core.span unsupported_core_statement
         "unsupported Core statement reached the A4c lowerer"
 

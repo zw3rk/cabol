@@ -5,8 +5,10 @@ type typ =
   | Boolean
   | ByteString
   | PosixTime
+  | Lovelace
   | PaymentKeyHash
   | Credential
+  | TxOutput
   | Enum of type_ref
   | Record of type_ref
   | List of type_ref * typ * Z.t
@@ -123,6 +125,10 @@ and expr_node =
   | Enum_constructor of enum_constructor
   | Signer_present of { signers : expr; signer : expr }
   | Validity_starts_at_or_after of { validity_lower : expr; deadline : expr }
+  | Output_paid_to of { output : expr; beneficiary : expr }
+  | Transaction_signed_by of { signer : expr }
+  | Transaction_validity_starts_at_or_after of { deadline : expr }
+  | Transaction_outputs of { max_outputs : Z.t; bound_span : Syntax.span }
   | Call of function_signature * expr list
   | Field_projection of expr * record_field
   | Parenthesized of expr
@@ -148,6 +154,17 @@ and statement_node =
   | If of expr * statement list * statement list
   | Select of expr * case list * statement list option
   | For_each of binding * expr * statement list
+  | Reduce_transaction_outputs of {
+      output : binding;
+      max_outputs : Z.t;
+      bound_span : Syntax.span;
+      predicate : expr;
+      contribution : expr;
+      accumulator : binding;
+      accumulator_use_span : Syntax.span;
+      loop_span : Syntax.span;
+      sum_span : Syntax.span;
+    }
   | Require of expr
   | Accept
   | Reject of string
@@ -180,8 +197,10 @@ let typ_name = function
   | Boolean -> "Boolean"
   | ByteString -> "ByteString"
   | PosixTime -> "PosixTime"
+  | Lovelace -> "Lovelace"
   | PaymentKeyHash -> "PaymentKeyHash"
   | Credential -> "Credential"
+  | TxOutput -> "TxOutput"
   | Enum reference -> reference.name
   | Record reference -> reference.name
   | List (reference, _, max_size) ->

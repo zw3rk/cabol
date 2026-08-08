@@ -6,8 +6,10 @@ let rec same_type left right =
   | Basic_core.Boolean, Basic_core.Boolean
   | Basic_core.ByteString, Basic_core.ByteString
   | Basic_core.PosixTime, Basic_core.PosixTime
+  | Basic_core.Lovelace, Basic_core.Lovelace
   | Basic_core.PaymentKeyHash, Basic_core.PaymentKeyHash
-  | Basic_core.Credential, Basic_core.Credential -> true
+  | Basic_core.Credential, Basic_core.Credential
+  | Basic_core.TxOutput, Basic_core.TxOutput -> true
   | Basic_core.Enum left, Basic_core.Enum right
   | Basic_core.Record left, Basic_core.Record right ->
       String.equal (key left.name) (key right.name)

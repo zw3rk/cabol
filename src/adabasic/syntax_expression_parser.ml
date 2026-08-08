@@ -251,29 +251,30 @@ and parse_primary ~fallback (tokens : Syntax.token list) =
   | [] -> error_at fallback malformed "expected an expression"
   | token :: rest ->
       let finish base after = parse_postfix ~fallback base after in
+      let identifier_primary spelling =
+        let identifier : Syntax_ast.identifier = { spelling; span = token.span } in
+        match rest with
+        | open_token :: after_open ->
+            (match open_token.kind with
+             | Punctuation LParen ->
+                 (match parse_call_arguments open_token after_open with
+                  | Error error -> Error error
+                  | Ok (arguments, close_token, after) ->
+                      finish
+                        (make_expr (Call (identifier, arguments))
+                           { start = token.span.start; stop = close_token.span.stop })
+                        after)
+             | _ -> finish (make_expr (Identifier identifier) token.span) rest)
+        | [] -> finish (make_expr (Identifier identifier) token.span) rest
+      in
       (match token.kind with
        | Integer text ->
            (match z_of_integer token text with
             | Error error -> Error error
             | Ok value -> finish (make_expr (Integer value) token.span) rest)
        | String value -> finish (make_expr (String value) token.span) rest
-       | Identifier spelling ->
-           let identifier : Syntax_ast.identifier = { spelling; span = token.span } in
-           (match rest with
-            | open_token :: after_open ->
-                (match open_token.kind with
-                 | Punctuation LParen ->
-                     (match parse_call_arguments open_token after_open with
-                      | Error error -> Error error
-                      | Ok (arguments, close_token, after) ->
-                          finish
-                            (make_expr (Call (identifier, arguments))
-                               { start = token.span.start;
-                                 stop = close_token.span.stop })
-                            after)
-                 | _ ->
-                     finish (make_expr (Identifier identifier) token.span) rest)
-            | [] -> finish (make_expr (Identifier identifier) token.span) rest)
+       | Identifier spelling -> identifier_primary spelling
+       | Keyword Sum -> identifier_primary "SUM"
        | Keyword True -> finish (make_expr (Boolean true) token.span) rest
        | Keyword False -> finish (make_expr (Boolean false) token.span) rest
        | Punctuation LParen ->

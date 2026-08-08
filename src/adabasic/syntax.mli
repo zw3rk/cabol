@@ -36,6 +36,11 @@ type keyword =
   | For
   | Each
   | In
+  | Transaction
+  | Outputs
+  | Up
+  | Sum
+  | Into
   | Next
   | Function
   | Return

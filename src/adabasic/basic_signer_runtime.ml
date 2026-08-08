@@ -129,6 +129,8 @@ let rec first_signer_present_expression (expression : Core.expr) =
        | Some spans -> Some spans
        | None -> first_signer_present_expression right)
   | Core.Validity_starts_at_or_after _ -> None
+  | Core.Output_paid_to _ | Core.Transaction_signed_by _
+  | Core.Transaction_validity_starts_at_or_after _ | Core.Transaction_outputs _ -> None
   | Core.Bool _ | Core.Int _ | Core.Name _ | Core.Enum_constructor _
   | Core.Call _ | Core.Field_projection _ | Core.Unary _ -> None
 
@@ -143,7 +145,8 @@ let rec first_signer_present_statement (statement : Core.statement) =
             | Some spans -> Some spans
             | None -> first_signer_present_statement_list else_body))
   | Core.Accept | Core.Reject _ | Core.Declare _ | Core.Assign _
-  | Core.Bind _ | Core.Select _ | Core.For_each _ -> None
+  | Core.Bind _ | Core.Select _ | Core.For_each _
+  | Core.Reduce_transaction_outputs _ -> None
 
 and first_signer_present_statement_list = function
   | [] -> None

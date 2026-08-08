@@ -12,7 +12,7 @@ let unknown_function = "ABAS-E2226"
 let error_at span code message = Error { code; message; span }
 
 let parse_type resolver (name : Syntax_ast.type_name) =
-  Basic_type_check.resolve_type resolver name
+  Basic_type_check.resolve_ordinary_type resolver name
 
 let collect_function_signatures resolver ~envelope_name ~type_names
     ~validator_names ~builtin_type_names functions =

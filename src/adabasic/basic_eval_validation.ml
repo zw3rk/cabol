@@ -18,8 +18,10 @@ let typ_equal left right =
     | Basic_core.Boolean, Basic_core.Boolean
     | Basic_core.ByteString, Basic_core.ByteString
     | Basic_core.PosixTime, Basic_core.PosixTime
+    | Basic_core.Lovelace, Basic_core.Lovelace
     | Basic_core.PaymentKeyHash, Basic_core.PaymentKeyHash
-    | Basic_core.Credential, Basic_core.Credential -> true
+    | Basic_core.Credential, Basic_core.Credential
+    | Basic_core.TxOutput, Basic_core.TxOutput -> true
     | Basic_core.Enum left, Basic_core.Enum right
     | Basic_core.Record left, Basic_core.Record right ->
         String.equal (key left.name) (key right.name)
@@ -95,8 +97,11 @@ let rec valid_type declarations span typ =
   let invalid message = Error (span, message) in
   match typ with
   | Basic_core.Integer | Basic_core.Boolean | Basic_core.ByteString
-  | Basic_core.PosixTime | Basic_core.PaymentKeyHash | Basic_core.Credential ->
+  | Basic_core.PosixTime | Basic_core.Lovelace | Basic_core.PaymentKeyHash
+  | Basic_core.Credential ->
       Ok ()
+  | Basic_core.TxOutput ->
+      invalid "TxOutput is context-only and may not occur in an ordinary type"
   | Basic_core.Enum reference ->
       if Option.is_some (find_enum declarations reference.name) then Ok ()
       else invalid (Printf.sprintf "unknown enum type %S" reference.name)
@@ -226,7 +231,7 @@ let build_validators (contract : Basic_core.contract) =
 let find_function index name = String_map.find_opt (key name) index
 let find_validator index name = String_map.find_opt (key name) index
 
-let preflight_expr declarations functions environment
+let preflight_expr ?(allow_tx_output = false) declarations functions environment
     (expression : Basic_core.expr) =
   let bad span message = Error (span, message) in
   let rec check (expression : Basic_core.expr) =
@@ -237,6 +242,14 @@ let preflight_expr declarations functions environment
     | Basic_core.Bool _ ->
         if typ_equal expression.typ Basic_core.Boolean then Ok ()
         else bad expression.span "boolean expression type is inconsistent"
+    | Basic_core.Transaction_outputs { max_outputs; bound_span } ->
+        if Z.sign max_outputs <= 0 || Z.gt max_outputs (Z.of_int 8) then
+          bad bound_span "transaction output bound is outside 1..8"
+        else
+          (match expression.typ with
+           | Basic_core.List (_, Basic_core.TxOutput, bound)
+             when Z.equal bound max_outputs -> Ok ()
+           | _ -> bad expression.span "transaction output iterable type is inconsistent")
     | Basic_core.Name binding ->
         (match String_map.find_opt (key binding.declared_name) environment with
         | Some visible when binding_equal binding visible && typ_equal expression.typ binding.typ ->
@@ -292,9 +305,14 @@ let preflight_expr declarations functions environment
             if arithmetic && typ_equal left.typ Basic_core.Integer
                && typ_equal right.typ Basic_core.Integer
                && typ_equal expression.typ Basic_core.Integer then Ok ()
+            else if operator = Basic_core.Add
+                    && typ_equal left.typ Basic_core.Lovelace
+                    && typ_equal right.typ Basic_core.Lovelace
+                    && typ_equal expression.typ Basic_core.Lovelace then Ok ()
             else if ordering && typ_equal left.typ right.typ
                     && (typ_equal left.typ Basic_core.Integer
-                       || typ_equal left.typ Basic_core.PosixTime)
+                       || typ_equal left.typ Basic_core.PosixTime
+                       || typ_equal left.typ Basic_core.Lovelace)
                     && typ_equal expression.typ Basic_core.Boolean then Ok ()
             else if equality && typ_equal left.typ right.typ
                     && typ_equal expression.typ Basic_core.Boolean then Ok ()
@@ -327,6 +345,34 @@ let preflight_expr declarations functions environment
          | Ok (), Ok () ->
              bad expression.span
                "VALIDITY_STARTS_AT_OR_AFTER expression type is inconsistent")
+    | Basic_core.Output_paid_to { output; beneficiary } ->
+        if not allow_tx_output then
+          bad expression.span
+            "OUTPUT_PAID_TO is only valid inside a live transaction-output reduction"
+        else
+        (match check output, check beneficiary with
+         | Error error, _ | _, Error error -> Error error
+         | Ok (), Ok ()
+           when typ_equal output.typ Basic_core.TxOutput
+                && typ_equal beneficiary.typ Basic_core.PaymentKeyHash
+                && typ_equal expression.typ Basic_core.Boolean -> Ok ()
+         | Ok (), Ok () -> bad expression.span "OUTPUT_PAID_TO type is inconsistent")
+    | Basic_core.Transaction_signed_by { signer } ->
+        (match check signer with
+         | Error error -> Error error
+         | Ok ()
+           when typ_equal signer.typ Basic_core.PaymentKeyHash
+                && typ_equal expression.typ Basic_core.Boolean -> Ok ()
+         | Ok () -> bad expression.span "TRANSACTION_SIGNED_BY type is inconsistent")
+    | Basic_core.Transaction_validity_starts_at_or_after { deadline } ->
+        (match check deadline with
+         | Error error -> Error error
+         | Ok ()
+           when typ_equal deadline.typ Basic_core.PosixTime
+                && typ_equal expression.typ Basic_core.Boolean -> Ok ()
+         | Ok () ->
+             bad expression.span
+               "TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER type is inconsistent")
     | Basic_core.Field_projection (receiver, field) ->
         (match check receiver, receiver.typ with
         | Error error, _ -> Error error
@@ -342,6 +388,11 @@ let preflight_expr declarations functions environment
                        && typ_equal expression.typ canonical.typ ->
                     Ok ()
                 | _ -> bad expression.span "record projection metadata is inconsistent"))
+        | Ok (), Basic_core.TxOutput when allow_tx_output
+            && String.equal (key field.record_name) "txoutput"
+            && String.equal (key field.field_name) "lovelace"
+            && typ_equal field.typ Basic_core.Lovelace
+            && typ_equal expression.typ Basic_core.Lovelace -> Ok ()
         | Ok (), _ -> bad expression.span "projection receiver is not a record")
     | Basic_core.Call (signature, arguments) ->
         (match find_function functions signature.name with
@@ -373,6 +424,9 @@ let preflight_expr declarations functions environment
 let preflight_binding declarations span (binding : Basic_core.binding) =
   if String.length binding.declared_name = 0 then
     Error (span, "binding name must not be empty")
+  else if binding.typ = Basic_core.TxOutput then
+    if binding.kind = Basic_core.Loop_variable then Ok ()
+    else Error (span, "TxOutput binding is only valid for live loop variables")
   else valid_type declarations span binding.typ
 
 let declared_list_type declarations typ =
@@ -427,6 +481,79 @@ let validate_statement_ids (validator : Basic_core.validator) =
   match statements Int_set.empty validator.body with
   | Ok _ -> Ok ()
   | Error error -> Error error
+
+let strict_binding_equal (left : Basic_core.binding) (right : Basic_core.binding) =
+  String.equal (key left.declared_name) (key right.declared_name)
+  && typ_equal left.typ right.typ
+  && left.kind = right.kind
+  && left.span = right.span
+
+let direct_binding environment ~typ ~kind (expression : Basic_core.expr) =
+  match expression.node with
+  | Basic_core.Name binding
+    when binding.kind = kind && typ_equal binding.typ typ ->
+      (match String_map.find_opt (key binding.declared_name) environment with
+       | Some visible when strict_binding_equal binding visible -> Some visible
+       | _ -> None)
+  | _ -> None
+
+let preflight_live_reduction declarations functions environment
+    ~(output : Basic_core.binding) ~max_outputs ~bound_span
+    ~(predicate : Basic_core.expr) ~(contribution : Basic_core.expr)
+    ~(accumulator : Basic_core.binding) ~loop_span ~sum_span =
+  let bad span message = Error (span, message) in
+  if output.kind <> Basic_core.Loop_variable
+     || output.typ <> Basic_core.TxOutput then
+    bad loop_span "live reduction output binding is inconsistent"
+  else if accumulator.kind <> Basic_core.Dim
+          || accumulator.typ <> Basic_core.Lovelace then
+    bad sum_span "live reduction accumulator is not an unassigned Lovelace DIM"
+  else if Z.sign max_outputs <= 0 || Z.gt max_outputs (Z.of_int 8) then
+    bad bound_span "live reduction bound is outside 1..8"
+  else
+    match String_map.find_opt (key accumulator.declared_name) environment with
+    | None -> bad sum_span "live reduction accumulator is not visible"
+    | Some visible when not (strict_binding_equal accumulator visible) ->
+        bad sum_span "live reduction accumulator binding is inconsistent"
+    | Some _ ->
+        let body_environment =
+          String_map.add (key output.declared_name) output environment
+        in
+        (match predicate.node with
+         | Basic_core.Output_paid_to { output = predicate_output; beneficiary } ->
+             (match direct_binding body_environment ~typ:Basic_core.TxOutput
+                      ~kind:Basic_core.Loop_variable predicate_output,
+                    direct_binding environment ~typ:Basic_core.PaymentKeyHash
+                      ~kind:Basic_core.Parameter beneficiary with
+              | Some predicate_output, Some _beneficiary
+                when strict_binding_equal predicate_output output ->
+                  (match
+                     contribution.node with
+                   | Basic_core.Field_projection
+                       (receiver, { record_name; field_name; typ; _ })
+                     when String.equal (key record_name) "txoutput"
+                          && String.equal (key field_name) "lovelace"
+                          && typ = Basic_core.Lovelace
+                          && contribution.typ = Basic_core.Lovelace ->
+                       (match direct_binding body_environment ~typ:Basic_core.TxOutput
+                                ~kind:Basic_core.Loop_variable receiver with
+                        | Some receiver when strict_binding_equal receiver output ->
+                            (match preflight_expr ~allow_tx_output:true
+                                     declarations functions
+                                     body_environment predicate,
+                                   preflight_expr ~allow_tx_output:true
+                                     declarations functions
+                                     body_environment contribution with
+                             | Ok (), Ok () -> Ok ()
+                             | Error error, _ | _, Error error -> Error error)
+                        | _ -> bad sum_span
+                                 "live SUM must project the loop Output binding")
+                   | _ -> bad sum_span
+                            "live SUM must project the Lovelace field")
+              | _ -> bad predicate.span
+                       "live filter bindings are not the checked closed shape")
+         | _ -> bad predicate.span
+                  "live filter must be OUTPUT_PAID_TO(Output, parameter)")
 
 let preflight_statements declarations functions environment statements =
   let rec list environment = function
@@ -504,12 +631,22 @@ let preflight_statements declarations functions environment statements =
                            let body_environment =
                              String_map.add (key binding.declared_name) binding environment
                            in
-                           (match list body_environment body with
+                    (match list body_environment body with
                             | Error error -> Error error
                             | Ok _ -> list environment rest)
                        | _ ->
                            Error (iterable.span,
                                   "FOR EACH iterable is not an exact declared LIST"))))
+        | Basic_core.Reduce_transaction_outputs
+            { output; max_outputs; bound_span; predicate; contribution;
+              accumulator; accumulator_use_span = _; loop_span; sum_span } ->
+            (match
+               preflight_live_reduction declarations functions environment
+                 ~output ~max_outputs ~bound_span ~predicate ~contribution
+                 ~accumulator ~loop_span ~sum_span
+             with
+             | Error error -> Error error
+             | Ok () -> list environment rest)
         | Basic_core.Require expression ->
             (match preflight_expr declarations functions environment expression with
             | Ok () when typ_equal expression.typ Basic_core.Boolean -> list environment rest
@@ -571,7 +708,12 @@ let preflight_contract declarations function_index
              || String_map.mem (key parameter.declared_name) seen then
             Error (parameter.span, "invalid or duplicate function parameter")
           else
-            (match valid_type declarations parameter.span parameter.typ with
+            (match
+               if parameter.typ = Basic_core.TxOutput then
+                 Error (parameter.span,
+                        "TxOutput function parameters are context-only")
+               else valid_type declarations parameter.span parameter.typ
+             with
             | Error error -> Error error
             | Ok () ->
                 let binding =
@@ -583,8 +725,14 @@ let preflight_contract declarations function_index
                   (String_map.add (key parameter.declared_name) binding environment)
                   (String_map.add (key parameter.declared_name) () seen) rest)
     in
-    (match valid_type declarations definition.signature.span
-             definition.signature.return_type with
+    (match
+       if definition.signature.return_type = Basic_core.TxOutput then
+         Error (definition.signature.span,
+                "TxOutput function results are context-only")
+       else
+         valid_type declarations definition.signature.span
+           definition.signature.return_type
+     with
     | Error error -> Error error
     | Ok () when not (typ_equal definition.body.typ definition.signature.return_type) ->
         Error (definition.body.span, "function return type is inconsistent")
