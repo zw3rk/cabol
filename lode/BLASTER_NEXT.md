@@ -139,6 +139,9 @@ make test-blaster-status 24/24.
 - **U1′:** CEK prep green; UL still blocked on Theorems free-leaf elab; residual UL 6/7.
 - Assist: Qwen Token Plan flaky (empty/timeout); Copilot Luna unauthenticated this session.
 
+**Codex handoff (full context for next agent):**  
+`lode/HANDOFF-BLASTER-CODEX-2026-08-08.md` — waves 1–6 summary, file map, PATH/auth, wave-7 candidates (S2 preprocessImp stack, UL 7/7 or architecture lock).
+
 ## P0 — Docs / status honesty (low risk, high clarity)
 
 | ID | Item | Done when | Status |
