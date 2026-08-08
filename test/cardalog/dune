@@ -16,3 +16,9 @@
        (libraries cabol.cardalog ounit2 str)
        (modules test_checked)
        (package cabol))
+
+(test
+       (name test_planner)
+       (libraries cabol.cardalog ounit2 str)
+       (modules test_planner)
+       (package cabol))
