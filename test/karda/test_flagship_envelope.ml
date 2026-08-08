@@ -290,6 +290,46 @@ let test_repeat_measurement_is_byte_deterministic _ =
   assert_equal (E.to_compact_json first_report) (E.to_compact_json second_report);
   assert_equal (E.to_text first_report) (E.to_text second_report)
 
+let same_length_change text =
+  if text = "" then "x"
+  else
+    String.init (String.length text) (fun index ->
+      if index <> 0 then text.[index]
+      else if text.[index] = 'x' then 'y' else 'x')
+
+let assert_evidence_reject label evidence artifacts =
+  match E.validate_evidence evidence artifacts with
+  | Ok _ -> assert_failure (label ^ " was accepted")
+  | Error reason -> assert_bool (label ^ " has a reason") (reason <> "")
+
+let test_opaque_evidence_binds_exact_artifact _ =
+  let built = (first_scenario ()).build () in
+  let scenario = first_scenario () in
+  let evidence =
+    match E.make_evidence ~flagship:scenario.id ~scenario:scenario.label
+            ~expected:scenario.expected built.artifacts built.evaluation with
+    | Ok value -> value
+    | Error reason -> assert_failure reason
+  in
+  assert_evidence_reject "wrong residual mode" evidence
+    { built.artifacts with residual_mode = Some Arts.Host_fold };
+  assert_evidence_reject "wrong fingerprint" evidence
+    { built.artifacts with build_fingerprint = "tampered" };
+  assert_evidence_reject "same-length UPLC change" evidence
+    { built.artifacts with uplc_text = same_length_change built.artifacts.uplc_text };
+  (match built.artifacts.uplc_compact_text with
+   | Some compact ->
+       assert_evidence_reject "same-length compact change" evidence
+         { built.artifacts with uplc_compact_text = Some (same_length_change compact) }
+   | None -> ());
+  (match built.artifacts.source_map_v3 with
+   | Some source_map ->
+       assert_evidence_reject "same-length source-map change" evidence
+         { built.artifacts with source_map_v3 = Some (same_length_change source_map) }
+   | None -> ());
+  let report = E.report evidence in
+  assert_equal built.artifacts.build_fingerprint report.build_fingerprint
+
 let report_with_path ?(expected = E.Accept) ?(scenario = "API test") built path =
   match E.make ~pluc_path:path ~flagship:E.FC01 ~scenario ~expected
           built.artifacts built.evaluation with
@@ -425,6 +465,7 @@ let suite =
   "karda flagship envelope" >::: [
     "six representative reports" >:: test_six_representative_reports;
     "repeat measurement deterministic" >:: test_repeat_measurement_is_byte_deterministic;
+    "opaque evidence binds exact artifact" >:: test_opaque_evidence_binds_exact_artifact;
     "source map decoder rejects malformed maps" >:: test_source_map_decoder_rejects_malformed;
     "optional artifacts are explicit" >:: test_unavailable_artifacts_are_explicit;
     "non-fixture mode is rejected" >:: test_non_fixture_mode_is_rejected;

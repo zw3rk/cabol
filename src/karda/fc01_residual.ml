@@ -58,6 +58,7 @@ let string_of_error (error : error) =
 let checked_program (value : checked_plan) = value.checked
 let array_plan (value : checked_plan) = value.plan
 let source_span (value : checked_plan) = value.source_span
+let checked (value : artifact) = value.checked
 let target (value : artifact) = value.target
 let pairs (value : artifact) = value.pairs
 let fixture (value : artifact) = value.fixture

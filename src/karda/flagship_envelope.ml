@@ -59,9 +59,23 @@ type t = {
   execution_input : string;
 }
 
+type evidence = {
+  report : t;
+  uplc_text : string;
+  uplc_compact_text : string option;
+  source_map_v3 : string option;
+  build_fingerprint : string;
+  residual_mode : Arts.residual_mode option;
+}
+
 let string_of_flagship = function FC01 -> "FC01" | FC03 -> "FC03" | FC05 -> "FC05"
 
 let string_of_decision = function Accept -> "accept" | Reject -> "reject"
+
+let equal_decision left right =
+  match left, right with
+  | Accept, Accept | Reject, Reject -> true
+  | _ -> false
 
 let string_of_ceiling_metric = function
   | Text -> "text"
@@ -443,7 +457,7 @@ let observed_decision = function
   | Eval.Unsupported reason ->
       Error ("Eval_reference outcome is unsupported: " ^ reason)
 
-let make ?(pluc_path = "pluc") ~flagship ~scenario ~expected
+let make_evidence ?(pluc_path = "pluc") ~flagship ~scenario ~expected
     (artifacts : Arts.t) (evaluation : Eval.t) =
   match artifacts.residual_mode with
   | Some Arts.Fixture_residual ->
@@ -460,27 +474,71 @@ let make ?(pluc_path = "pluc") ~flagship ~scenario ~expected
                  (Available (Bytes.length bytes),
                   Available (String.length double_cbor_hex / 2))
            in
-           Ok { flagship; scenario; honesty_mode = "fixture-residual";
-                observed_decision = observed; expected_decision = expected;
-                expected_decision_agrees = observed = expected;
-                uplc_text_bytes = String.length artifacts.uplc_text;
-                uplc_compact_text_bytes =
-                 (match artifacts.uplc_compact_text with
-                   | Some text -> Available (String.length text)
-                   | None -> Unavailable "compact UPLC was not emitted");
-                flat_serialized; double_cbor;
-                source_map = source_map_of artifacts.source_map_v3;
+           let report =
+             { flagship; scenario; honesty_mode = "fixture-residual";
+               observed_decision = observed; expected_decision = expected;
+               expected_decision_agrees = equal_decision observed expected;
+               uplc_text_bytes = String.length artifacts.uplc_text;
+               uplc_compact_text_bytes =
+                (match artifacts.uplc_compact_text with
+                  | Some text -> Available (String.length text)
+                  | None -> Unavailable "compact UPLC was not emitted");
+               flat_serialized; double_cbor;
+               source_map = source_map_of artifacts.source_map_v3;
+               build_fingerprint = artifacts.build_fingerprint;
+               exunits = cost_of ~pluc_path artifacts.uplc_text;
+               tool = "pluc"; detected_version = detected_version ~pluc_path;
+               supported_target = "Plutus Core 1.1.0";
+               protocol_target = "Plutus V3 spending fixture";
+               cost_model = "provisional pluc units";
+               execution_input = "dummy unit context" }
+           in
+           Ok { report; uplc_text = artifacts.uplc_text;
+                uplc_compact_text = artifacts.uplc_compact_text;
+                source_map_v3 = artifacts.source_map_v3;
                 build_fingerprint = artifacts.build_fingerprint;
-                exunits = cost_of ~pluc_path artifacts.uplc_text;
-                tool = "pluc"; detected_version = detected_version ~pluc_path;
-                supported_target = "Plutus Core 1.1.0";
-                protocol_target = "Plutus V3 spending fixture";
-                cost_model = "provisional pluc units";
-                execution_input = "dummy unit context" })
+                residual_mode = artifacts.residual_mode })
   | Some mode ->
       Error ("artifact honesty mode is " ^ Arts.string_of_residual_mode mode
              ^ ", expected fixture-residual")
   | None -> Error "artifact honesty mode is unavailable, expected fixture-residual"
+
+let report evidence = evidence.report
+
+let option_string_equal left right =
+  match left, right with
+  | None, None -> true
+  | Some left, Some right -> String.equal left right
+  | None, Some _ | Some _, None -> false
+
+let residual_mode_equal left right =
+  match left, right with
+  | None, None -> true
+  | Some left, Some right ->
+      String.equal (Arts.string_of_residual_mode left)
+        (Arts.string_of_residual_mode right)
+  | None, Some _ | Some _, None -> false
+
+let validate_evidence evidence (artifacts : Arts.t) =
+  if not (String.equal evidence.uplc_text artifacts.uplc_text) then
+    Error "evidence UPLC text does not match artifact"
+  else if not (option_string_equal evidence.uplc_compact_text
+                 artifacts.uplc_compact_text) then
+    Error "evidence compact UPLC text does not match artifact"
+  else if not (option_string_equal evidence.source_map_v3
+                 artifacts.source_map_v3) then
+    Error "evidence source-map bytes do not match artifact"
+  else if not (String.equal evidence.build_fingerprint
+                 artifacts.build_fingerprint) then
+    Error "evidence build fingerprint does not match artifact"
+  else if not (residual_mode_equal evidence.residual_mode artifacts.residual_mode) then
+    Error "evidence residual mode does not match artifact"
+  else Ok evidence.report
+
+let make ?pluc_path ~flagship ~scenario ~expected artifacts evaluation =
+  match make_evidence ?pluc_path ~flagship ~scenario ~expected artifacts evaluation with
+  | Ok evidence -> Ok (report evidence)
+  | Error _ as error -> error
 
 (* Baselines measured by test_flagship_envelope in this implementation are:
    FC01 2671/1785/162/166/2040, FC03 1863/1025/117/121/1597, and FC05
@@ -548,6 +606,21 @@ let json_exunits = function
 
 let json_decision value = `String (string_of_decision value)
 
+let json_ceiling_check check =
+  let metric = `String (string_of_ceiling_metric check.metric) in
+  let status =
+    match check.status with
+    | Within { actual; ceiling } ->
+        `Assoc [ "status", `String "within"; "actual", `Int actual;
+                 "ceiling", `Int ceiling ]
+    | Exceeded { actual; ceiling } ->
+        `Assoc [ "status", `String "exceeded"; "actual", `Int actual;
+                 "ceiling", `Int ceiling ]
+    | Optional_unavailable reason ->
+        `Assoc [ "status", `String "unavailable"; "reason", `String reason ]
+  in
+  `Assoc [ "metric", metric; "status", status ]
+
 let json_escaped_scalar value = Yojson.Safe.to_string (`String value)
 
 let string_of_artifact_size_escaped = function
@@ -586,7 +659,9 @@ let to_compact_json report =
               "supported_target", `String report.supported_target;
               "protocol_target", `String report.protocol_target;
               "cost_model", `String report.cost_model;
-              "execution_input", `String report.execution_input ])
+              "execution_input", `String report.execution_input;
+              "ceiling_checks", `List
+                (List.map json_ceiling_check (ceiling_checks report)) ])
 
 let to_text report =
   let scalar value = json_escaped_scalar value in

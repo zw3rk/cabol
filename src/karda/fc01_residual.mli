@@ -27,6 +27,7 @@ val string_of_error : error -> string
 val checked_program : checked_plan -> Typed.checked_program
 val array_plan : checked_plan -> Array_ir.plan
 val source_span : checked_plan -> Syntax.span
+val checked : artifact -> checked_plan
 val target : artifact -> Cabol_kernel.Types.Pub_key_hash.t
 val pairs : artifact -> (int * int) list
 val fixture : artifact -> fixture
