@@ -1,8 +1,8 @@
 ; PasCard package smoke (Wave 4 Gate 3): compile_from_cps under No_fields.
 
 (tests
- (names test_pascard test_flagship_envelope)
- (modules test_pascard test_flagship_envelope)
+ (names test_pascard test_flagship_envelope test_vesting_portfolio)
+ (modules test_pascard test_flagship_envelope test_vesting_portfolio)
  (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2 unix)
  (deps
   ../../src/pascard/pascard_main.exe
