@@ -1,10 +1,12 @@
-(** C3a finite analysis planner for the typed CardaLog IR.
+(** C3b finite analysis planner for the typed CardaLog IR.
 
-    The planner consumes [Checked.program] values only. It performs no parsing,
-    lowering, evaluation, recursion execution, or validator decision-making.
-    In particular, it does not weaken the source-order checks performed by
-    [Checked.check_program]. A test or later frontend may transform a located
-    checked body in memory to exercise the planner's declarative scheduling. *)
+    The normal source pipeline is Syntax.parse -> declarative Checked ->
+    Planner. The planner also accepts [Checked.program] values directly for
+    lower-level callers and hardening tests. It performs no lowering,
+    evaluation, recursion execution, or validator decision-making. Neutral
+    declarative rule snapshots are non-authoritative and only valid as input
+    to Planner scheduling; callers must use the scheduled-goal bindings in
+    [rule_plan.goals]. *)
 
 type polarity =
   | Positive
@@ -79,9 +81,17 @@ type error = {
 }
 
 (** [plan ~bounds program] validates the supplied finite cardinalities and
-    computes a deterministic graph, stratification, and mode-safe rule plan. *)
+    computes a deterministic graph, stratification, and mode-safe rule plan.
+    Among independently runnable goals, the earliest original source index
+    wins the scheduler tie-break. *)
 val plan :
   bounds:finite_bound list -> Checked.program -> (t, error) result
+
+val plan_source :
+  ?filename:string ->
+  bounds:finite_bound list ->
+  string ->
+  (t, error) result
 
 val analyze :
   bounds:finite_bound list -> Checked.program -> (t, error) result
@@ -89,6 +99,6 @@ val analyze :
 val format_error : error -> string
 val string_of_error : error -> string
 
-(** Render only analysis facts. The output explicitly records C3a's deferred
+(** Render only analysis facts. The output explicitly records C3b's deferred
     recursion and semantic multiplicity/identity conclusions. *)
 val explain : t -> string
