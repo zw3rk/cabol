@@ -38,6 +38,8 @@ let usage () =
     \  karda compile FILE [-o OUT.uplc]\n\
     \  karda eval FILE\n\
     \  karda cost FILE\n\
+    \  karda plan FILE --flagship fc01 ...\n\
+    \  karda audit-normalize FILE --flagship fc01 ...\n\
     \  karda help"
 
 let print_diagnostics (diags : Diagnostic.t list) =
@@ -232,6 +234,9 @@ let main () =
   | _ :: "cost" :: _ ->
       prerr_endline "Usage: karda cost FILE";
       1
+  | _ :: "plan" :: rest -> Karda_tooling.run Karda_tooling.Plan rest
+  | _ :: "audit-normalize" :: rest ->
+      Karda_tooling.run Karda_tooling.Audit_normalize rest
   | _ :: other :: _ ->
       prerr_endline (Printf.sprintf "karda: unknown command %S" other);
       usage ();
