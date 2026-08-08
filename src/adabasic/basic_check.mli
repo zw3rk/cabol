@@ -3,6 +3,16 @@
 type error = Syntax.error
 
 val unknown_type : string
+val duplicate_type : string
+val duplicate_constructor : string
+val duplicate_field : string
+val unknown_constructor : string
+val ambiguous_constructor : string
+val unknown_field : string
+val invalid_projection_receiver : string
+val invalid_collection_bound : string
+val invalid_list_element : string
+val invalid_recursive_type : string
 val duplicate_binding : string
 val shadowed_binding : string
 val undefined_name : string
@@ -14,6 +24,7 @@ val immutable_assignment : string
 val unsupported_surface : string
 val missing_terminal : string
 val unreachable_statement : string
+val max_static_collection_bound : Z.t
 
 val error_to_string : error -> string
 

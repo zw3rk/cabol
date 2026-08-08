@@ -2,7 +2,9 @@ open Syntax_ast
 
 let precedence (node : expr_node) =
   match node with
-  | Integer _ | Boolean _ | String _ | Identifier _ | Parenthesized _ -> 5
+  | Integer _ | Boolean _ | String _ | Identifier _ | Field_projection _
+  | Parenthesized _ ->
+      5
   | Unary _ -> 4
   | Binary ((Multiply | Divide), _, _) -> 3
   | Binary ((Add | Subtract), _, _) -> 2
@@ -28,6 +30,8 @@ let unary_operator = function
 let quote_string value =
   "\"" ^ String.concat "\"\"" (String.split_on_char '"' value) ^ "\""
 
+let indent level text = String.make (2 * level) ' ' ^ text
+
 let rec expression ?(parent_precedence = 0) (value : expr) =
   let own_precedence = precedence value.node in
   let text =
@@ -37,6 +41,8 @@ let rec expression ?(parent_precedence = 0) (value : expr) =
     | Boolean false -> "FALSE"
     | String value -> quote_string value
     | Identifier identifier -> identifier.spelling
+    | Field_projection (receiver, field) ->
+        expression receiver ^ "." ^ field.spelling
     | Parenthesized inner -> "(" ^ expression inner ^ ")"
     | Unary (operator, inner) ->
         let inner_text =
@@ -66,8 +72,28 @@ let literal = function
   | Boolean_literal true -> "TRUE"
   | Boolean_literal false -> "FALSE"
   | String_literal value -> quote_string value
+  | Enum_constructor_literal identifier -> identifier.spelling
 
-let indent level text = String.make (2 * level) ' ' ^ text
+let type_declaration_lines level (declaration : type_declaration) =
+  match declaration.node with
+  | Enum (name, constructors) ->
+      [ indent level
+          ("TYPE " ^ name.spelling ^ " AS ENUM ("
+           ^ String.concat ", "
+               (List.map (fun (value : identifier) -> value.spelling) constructors)
+           ^ ")") ]
+  | Record (name, fields) ->
+      indent level ("TYPE " ^ name.spelling ^ " AS RECORD")
+      :: List.map
+           (fun (field : record_field) ->
+             indent (level + 1)
+               (field.name.spelling ^ " AS " ^ field.type_name.spelling))
+           fields
+      @ [ indent level "END TYPE" ]
+  | List (name, element, bound, _) ->
+      [ indent level
+          ("TYPE " ^ name.spelling ^ " AS LIST OF " ^ element.spelling
+           ^ " MAX " ^ Z.to_string bound) ]
 
 let rec item_lines level (item : item) =
   match item with
@@ -159,9 +185,10 @@ let format program =
         @ [ "END VALIDATOR" ]
       in
       String.concat "\n"
-        (("CONTRACT " ^ program.envelope.name.spelling)
-         :: ("TARGET " ^ target)
-         :: List.concat_map validator_lines validators
+        (([ "CONTRACT " ^ program.envelope.name.spelling; "TARGET " ^ target ]
+          @ List.concat_map (type_declaration_lines 0)
+              program.type_declarations
+          @ List.concat_map validator_lines validators)
          @ [ "END CONTRACT" ])
 
 let format_program = format

@@ -12,6 +12,51 @@ type typ =
   | PosixTime
   | PaymentKeyHash
   | Credential
+  | Enum of type_ref
+  | Record of type_ref
+  | List of type_ref * typ * Z.t
+
+and type_ref = {
+  name : string;
+  span : Syntax.span;
+}
+
+type enum_constructor = {
+  enum_name : string;
+  name : string;
+  span : Syntax.span;
+}
+
+type enum_declaration = {
+  enum_name : string;
+  constructors : enum_constructor list;
+  span : Syntax.span;
+}
+
+type record_field = {
+  record_name : string;
+  field_name : string;
+  typ : typ;
+  span : Syntax.span;
+}
+
+type record_declaration = {
+  record_name : string;
+  fields : record_field list;
+  span : Syntax.span;
+}
+
+type list_declaration = {
+  list_name : string;
+  element_type : typ;
+  max_size : Z.t;
+  span : Syntax.span;
+}
+
+type type_declaration =
+  | Enum_declaration of enum_declaration
+  | Record_declaration of record_declaration
+  | List_declaration of list_declaration
 
 type ty = typ
 
@@ -64,6 +109,8 @@ and expr_node =
   | Int of Z.t
   | Bool of bool
   | Name of binding
+  | Enum_constructor of enum_constructor
+  | Field_projection of expr * record_field
   | Parenthesized of expr
   | Unary of unary_operator * expr
   | Binary of binary_operator * expr * expr
@@ -101,6 +148,7 @@ type validator = {
 type contract = {
   name : string;
   target : target;
+  type_declarations : type_declaration list;
   validators : validator list;
   span : Syntax.span;
 }
