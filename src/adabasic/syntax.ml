@@ -219,14 +219,16 @@ let lex_segment ~filename ~line ~line_text ~code_end =
   let length = code_end in
   let rec loop i acc =
     if i >= length then Ok (List.rev acc)
-    else if is_space line_text.[i] then loop (i + 1) acc
     else
-      let start = i in
-      let finish kind next =
-        loop next ({ kind; span = make_span filename line start next } :: acc)
-      in
-      match line_text.[i] with
-      | c when is_word_start c ->
+      let c = line_text.[i] in
+      if is_space c then loop (i + 1) acc
+      else
+        let start = i in
+        let finish kind next =
+          loop next ({ kind; span = make_span filename line start next } :: acc)
+        in
+        match c with
+        | c when is_word_start c ->
           let j = ref (i + 1) in
           while !j < length && is_word_char line_text.[!j] do
             incr j
@@ -238,13 +240,13 @@ let lex_segment ~filename ~line ~line_text ~code_end =
             | None -> Identifier word
           in
           finish kind !j
-      | c when is_digit c ->
+        | c when is_digit c ->
           let j = ref (i + 1) in
           while !j < length && is_digit line_text.[!j] do
             incr j
           done;
           finish (Integer (String.sub line_text i (!j - i))) !j
-      | '"' ->
+        | '"' ->
           let buffer = Buffer.create 16 in
           let rec string_end j =
             if j >= length then
@@ -261,28 +263,28 @@ let lex_segment ~filename ~line ~line_text ~code_end =
               string_end (j + 1))
           in
           string_end (i + 1)
-      | '(' -> finish (Punctuation LParen) (i + 1)
-      | ')' -> finish (Punctuation RParen) (i + 1)
-      | ',' -> finish (Punctuation Comma) (i + 1)
-      | ':' -> finish (Punctuation Colon) (i + 1)
-      | '.' -> finish (Punctuation Dot) (i + 1)
-      | ';' -> finish (Punctuation Semicolon) (i + 1)
-      | '=' -> finish (Operator Equal) (i + 1)
-      | '+' -> finish (Operator Plus) (i + 1)
-      | '-' -> finish (Operator Minus) (i + 1)
-      | '*' -> finish (Operator Star) (i + 1)
-      | '/' -> finish (Operator Slash) (i + 1)
-      | '<' when i + 1 < length && line_text.[i + 1] = '=' ->
+        | '(' -> finish (Punctuation LParen) (i + 1)
+        | ')' -> finish (Punctuation RParen) (i + 1)
+        | ',' -> finish (Punctuation Comma) (i + 1)
+        | ':' -> finish (Punctuation Colon) (i + 1)
+        | '.' -> finish (Punctuation Dot) (i + 1)
+        | ';' -> finish (Punctuation Semicolon) (i + 1)
+        | '=' -> finish (Operator Equal) (i + 1)
+        | '+' -> finish (Operator Plus) (i + 1)
+        | '-' -> finish (Operator Minus) (i + 1)
+        | '*' -> finish (Operator Star) (i + 1)
+        | '/' -> finish (Operator Slash) (i + 1)
+        | '<' when i + 1 < length && line_text.[i + 1] = '=' ->
           finish (Operator Less_equal) (i + 2)
-      | '<' when i + 1 < length && line_text.[i + 1] = '>' ->
+        | '<' when i + 1 < length && line_text.[i + 1] = '>' ->
           finish (Operator Not_equal) (i + 2)
-      | '<' -> finish (Operator Less) (i + 1)
-      | '>' when i + 1 < length && line_text.[i + 1] = '=' ->
+        | '<' -> finish (Operator Less) (i + 1)
+        | '>' when i + 1 < length && line_text.[i + 1] = '=' ->
           finish (Operator Greater_equal) (i + 2)
-      | '>' -> finish (Operator Greater) (i + 1)
-      | _ ->
+        | '>' -> finish (Operator Greater) (i + 1)
+        | _ ->
           error_at filename line start (start + 1) "ABAS-E-UNSUPPORTED-CHAR"
-            (Printf.sprintf "unsupported character %C" line_text.[i])
+            (Printf.sprintf "unsupported character %C" c)
   in
   loop 0 []
 
