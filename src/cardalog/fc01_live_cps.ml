@@ -49,6 +49,9 @@ let artifacts compiled = compiled.artifacts
 let metadata compiled = compiled.metadata
 let program_text compiled = compiled.program_text
 let source_map_locs compiled = Some compiled.source_map_locs
+let residual_mode compiled =
+  Option.bind compiled.outcome.Backend.Compile.artifacts
+    (fun artifacts -> artifacts.Backend.Backend_artifacts.residual_mode)
 
 let language_id = "cardalog"
 let language_version = "0.0.0"

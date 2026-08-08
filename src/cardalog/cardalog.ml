@@ -22,4 +22,5 @@ module Fc05_claim_plan = Fc05_claim_plan
 module Fc05_claim_cps = Fc05_claim_cps
 module Fc05_dispatch_plan = Fc05_dispatch_plan
 module Fc05_dispatch_cps = Fc05_dispatch_cps
+module Tooling = Cardalog_tooling
 include Smoke

@@ -50,6 +50,7 @@ val artifacts : compiled -> artifact_view
 val metadata : compiled -> metadata
 val program_text : compiled -> string
 val source_map_locs : compiled -> Cabol_backend.Backend_input.source_map_locs option
+val residual_mode : compiled -> Cabol_backend.Backend_artifacts.residual_mode option
 
 (** Evaluation is deliberately separate from compilation: every caller passes
     live Data to the same compiled artifact. *)

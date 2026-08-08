@@ -72,3 +72,7 @@ module Fc05_claim_plan : module type of Fc05_claim_plan
 module Fc05_claim_cps : module type of Fc05_claim_cps
 module Fc05_dispatch_plan : module type of Fc05_dispatch_plan
 module Fc05_dispatch_cps : module type of Fc05_dispatch_cps
+
+(** Additive C8 CLI entry point. [For_test] contains only pure validation and
+    projection seams; it does not expose compiler routing or mutate state. *)
+module Tooling : module type of Cardalog_tooling

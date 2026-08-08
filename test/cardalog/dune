@@ -112,3 +112,10 @@
        (libraries cabol.cardalog cabol.backend cabol.kernel ounit2 str zarith)
        (modules test_fc05_dispatch_live)
        (package cabol))
+
+(test
+       (name test_tooling_cli)
+       (libraries cabol.cardalog cabol.backend ounit2 unix yojson)
+       (modules test_tooling_cli)
+       (deps ../../src/cardalog/cardalog_main.exe)
+       (package cabol))
