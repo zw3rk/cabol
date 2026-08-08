@@ -1,0 +1,190 @@
+type scalar =
+  | Integer
+  | Boolean
+  | PaymentKeyHash
+  | Lovelace
+  | PosixTime
+  | ScriptContext
+
+type nominal_kind = Enum | Variant
+type type_id = int
+type constructor_id = int
+type binding_id = int
+
+type nominal = {
+  id : type_id;
+  spelling : string;
+  kind : nominal_kind;
+  span : Surface_ast.span;
+}
+
+type typ = Scalar of scalar | Nominal of nominal
+
+type constructor = {
+  id : constructor_id;
+  owner : nominal;
+  spelling : string;
+  fields : typ list;
+  span : Surface_ast.span;
+}
+
+type nominal_decl = {
+  nominal : nominal;
+  constructors : constructor list;
+  span : Surface_ast.span;
+}
+
+type binding = {
+  id : binding_id;
+  spelling : string;
+  typ : typ;
+  immutable : bool;
+  declaration_span : Surface_ast.span;
+}
+
+type expr =
+  | Integer_literal of Z.t * Surface_ast.span
+  | Boolean_literal of bool * Surface_ast.span
+  | Payment_key_hash_literal of string * Surface_ast.span
+  | Lovelace_literal of Z.t * Surface_ast.span
+  | Posix_time_literal of Z.t * Surface_ast.span
+  | Variable of binding * Surface_ast.span
+
+type predicate =
+  | Signed_by of expr
+  | Signer_count_at_least of expr * expr list
+  | Validity_starts_at_or_after of expr
+  | Value_paid_to_at_least of expr * expr
+
+type case_arm = {
+  constructor : constructor;
+  bindings : binding list;
+  body : statement list;
+  span : Surface_ast.span;
+}
+
+and statement =
+  | Accept of Surface_ast.span
+  | Require of predicate * Surface_ast.span
+  | Assign of {
+      target : binding;
+      value : expr;
+      span : Surface_ast.span;
+    }
+  | Block of {
+      declarations : binding list;
+      body : statement list;
+      span : Surface_ast.span;
+    }
+  | Case of {
+      scrutinee : expr;
+      arms : case_arm list;
+      default : statement list;
+      span : Surface_ast.span;
+    }
+
+type program = {
+  name : string;
+  name_span : Surface_ast.span;
+  parameters : binding list;
+  types : nominal_decl list;
+  declarations : binding list;
+  body : statement list;
+  span : Surface_ast.span;
+}
+
+let expr_span = function
+  | Integer_literal (_, span)
+  | Boolean_literal (_, span)
+  | Payment_key_hash_literal (_, span)
+  | Lovelace_literal (_, span)
+  | Posix_time_literal (_, span)
+  | Variable (_, span) -> span
+
+let statement_span = function
+  | Accept span
+  | Require (_, span)
+  | Block { span; _ }
+  | Case { span; _ }
+  | Assign { span; _ } -> span
+
+let equal_scalar a b = a = b
+
+let equal_typ a b =
+  match a, b with
+  | Scalar a, Scalar b -> equal_scalar a b
+  | Nominal a, Nominal b -> a.id = b.id && a.spelling = b.spelling
+  | Scalar _, Nominal _ | Nominal _, Scalar _ -> false
+
+let equal_expr a b =
+  match a, b with
+  | Integer_literal (a, _), Integer_literal (b, _) -> Z.equal a b
+  | Boolean_literal (a, _), Boolean_literal (b, _) -> Bool.equal a b
+  | Payment_key_hash_literal (a, _), Payment_key_hash_literal (b, _) -> String.equal a b
+  | Lovelace_literal (a, _), Lovelace_literal (b, _) -> Z.equal a b
+  | Posix_time_literal (a, _), Posix_time_literal (b, _) -> Z.equal a b
+  | Variable (a, _), Variable (b, _) -> a.id = b.id && equal_typ a.typ b.typ
+  | _ -> false
+
+let equal_binding a b =
+  a.id = b.id && String.equal a.spelling b.spelling
+  && equal_typ a.typ b.typ && Bool.equal a.immutable b.immutable
+
+let rec equal_predicate a b =
+  match a, b with
+  | Signed_by a, Signed_by b -> equal_expr a b
+  | Signer_count_at_least (a, as_), Signer_count_at_least (b, bs) ->
+      equal_expr a b && List.length as_ = List.length bs
+      && List.for_all2 equal_expr as_ bs
+  | Validity_starts_at_or_after a, Validity_starts_at_or_after b -> equal_expr a b
+  | Value_paid_to_at_least (a, an), Value_paid_to_at_least (b, bn) ->
+      equal_expr a b && equal_expr an bn
+  | _ -> false
+
+and equal_statement a b =
+  match a, b with
+  | Accept _, Accept _ -> true
+  | Require (a, _), Require (b, _) -> equal_predicate a b
+  | Assign a, Assign b -> equal_binding a.target b.target && equal_expr a.value b.value
+  | Block a, Block b ->
+      List.length a.declarations = List.length b.declarations
+      && List.for_all2 equal_binding a.declarations b.declarations
+      && equal_statements a.body b.body
+  | Case a, Case b ->
+      equal_expr a.scrutinee b.scrutinee
+      && List.length a.arms = List.length b.arms
+      && List.for_all2 equal_case_arm a.arms b.arms
+      && equal_statements a.default b.default
+  | _ -> false
+
+and equal_case_arm a b =
+  a.constructor.id = b.constructor.id
+  && String.equal a.constructor.spelling b.constructor.spelling
+  && List.length a.bindings = List.length b.bindings
+  && List.for_all2 equal_binding a.bindings b.bindings
+  && equal_statements a.body b.body
+
+and equal_statements a b =
+  List.length a = List.length b && List.for_all2 equal_statement a b
+
+let equal_nominal_decl a b =
+  a.nominal.id = b.nominal.id
+  && String.equal a.nominal.spelling b.nominal.spelling
+  && a.nominal.kind = b.nominal.kind
+  && List.length a.constructors = List.length b.constructors
+  && List.for_all2
+       (fun (a : constructor) (b : constructor) ->
+         a.id = b.id && String.equal a.spelling b.spelling
+         && List.length a.fields = List.length b.fields
+         && List.for_all2 equal_typ a.fields b.fields)
+       a.constructors b.constructors
+
+let equal_semantic a b =
+  String.equal a.name b.name
+  && List.length a.parameters = List.length b.parameters
+  && List.for_all2 equal_binding a.parameters b.parameters
+  && List.length a.types = List.length b.types
+  && List.for_all2 equal_nominal_decl a.types b.types
+  && List.length a.declarations = List.length b.declarations
+  && List.for_all2 equal_binding a.declarations b.declarations
+  && equal_statements a.body b.body
