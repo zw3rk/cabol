@@ -7,7 +7,7 @@ module Backend_input = Cabol_backend.Backend_input
 module Backend_config = Cabol_backend.Backend_config
 module Compile = Cabol_backend.Compile
 module Arts = Cabol_backend.Backend_artifacts
-module Source_map = Source_map_v3
+module Source_map = Cabol_backend.Source_map_v3
 module Measurement = Measurement_tools
 module Eval = Cabol_backend.Eval_reference
 module U = Cabol_uplc.Uplc_ast
@@ -471,11 +471,51 @@ let contains text needle =
   in
   needle_length = 0 || loop 0
 
-let mapped_site mapped_names stable_name =
-  List.exists
-    (fun name ->
-      String.equal name stable_name || contains name (encoded_source_name stable_name))
-    mapped_names
+let rec normalize_source filename =
+  if String.length filename >= 2 && String.sub filename 0 2 = "./" then
+    normalize_source (String.sub filename 2 (String.length filename - 2))
+  else filename
+
+let valid_source_loc (loc : Cabol_common.Ast.loc) =
+  let normalized_filename = normalize_source loc.filename in
+  String.trim normalized_filename <> "" && loc.line_start >= 1
+  && loc.col_start >= 0
+
+let generated_name_matches mapping_name stable_name =
+  contains mapping_name ("_" ^ encoded_source_name stable_name ^ "_")
+
+let mapped_site mapping stable_name loc =
+  valid_source_loc loc
+  && (String.equal mapping.Source_map.name stable_name
+      || generated_name_matches mapping.Source_map.name stable_name)
+  && String.equal
+       (normalize_source mapping.Source_map.source)
+       (normalize_source loc.Cabol_common.Ast.filename)
+  && mapping.Source_map.original_line = loc.Cabol_common.Ast.line_start - 1
+  && mapping.Source_map.original_column = loc.Cabol_common.Ast.col_start
+
+let classify_source_map source_map candidates =
+  match Source_map.decode ~empty_policy:Source_map.Require_nonempty source_map with
+  | Error error ->
+      Error
+        ("FC05 artifact source map is invalid: "
+        ^ Source_map.error_to_string error)
+  | Ok parsed ->
+      Ok
+        (List.map
+           (fun (stable_name, loc) ->
+             { stable_name; loc;
+               status =
+                 if List.exists
+                      (fun mapping -> mapped_site mapping stable_name loc)
+                      parsed.named_mappings
+                 then Mapped
+                 else Retained_but_unemitted })
+           candidates)
+
+module For_test = struct
+  let source_map_evidence = classify_source_map
+end
 
 let source_map_evidence (artifact : artifact) =
   let locs =
@@ -484,18 +524,7 @@ let source_map_evidence (artifact : artifact) =
   in
   match artifact.backend.source_map_v3 with
   | None -> Error "FC05 artifact has no source map"
-  | Some source_map -> (
-      match Source_map.parse source_map with
-      | Error message -> Error ("FC05 artifact source map is invalid: " ^ message)
-      | Ok parsed ->
-          Ok
-            (List.map
-               (fun (stable_name, loc) ->
-                 { stable_name; loc;
-                   status =
-                     if mapped_site parsed.mapped_names stable_name then Mapped
-                     else Retained_but_unemitted })
-               locs))
+  | Some source_map -> classify_source_map source_map locs
 
 let nonempty_reason context reason =
   let reason = String.trim reason in

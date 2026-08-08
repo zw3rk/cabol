@@ -45,6 +45,51 @@ let encoded_site name =
   String.iter (fun c -> Printf.bprintf buffer "x%02x" (Char.code c)) name;
   Buffer.contents buffer
 
+let generated_name_for name =
+  "a4g_scope_" ^ encoded_site name ^ "_role_0"
+
+let generated_name_matches name stable_name =
+  contains name ("_" ^ encoded_site stable_name ^ "_")
+
+let source_map ~sources ~names mappings =
+  let string_array values = `List (List.map (fun value -> `String value) values) in
+  Yojson.Safe.to_string
+    (`Assoc
+      [ ("version", `Int 3); ("sources", string_array sources);
+        ("names", string_array names); ("mappings", `String mappings) ])
+
+let encode_vlq value =
+  let base64 digit =
+    if digit < 26 then Char.chr (Char.code 'A' + digit)
+    else if digit < 52 then Char.chr (Char.code 'a' + digit - 26)
+    else if digit < 62 then Char.chr (Char.code '0' + digit - 52)
+    else if digit = 62 then '+'
+    else '/'
+  in
+  let raw = if value < 0 then ((-value) * 2) + 1 else value * 2 in
+  let rec loop raw buffer =
+    let digit = raw land 31 in
+    let rest = raw lsr 5 in
+    Buffer.add_char buffer (base64 (if rest = 0 then digit else digit lor 32));
+    if rest = 0 then Buffer.contents buffer else loop rest buffer
+  in
+  loop raw (Buffer.create 4)
+
+let located_mapping_mappings ~line ~column =
+  String.concat ""
+    [ encode_vlq 0; encode_vlq 0; encode_vlq line; encode_vlq column ]
+
+let named_mapping_mappings ~line ~column =
+  located_mapping_mappings ~line ~column ^ encode_vlq 0
+
+let named_source_map ~source ~name ~line ~column =
+  source_map ~sources:[ source ] ~names:[ name ]
+    (named_mapping_mappings ~line ~column)
+
+let located_source_map ~source ~name ~line ~column =
+  source_map ~sources:[ source ] ~names:[ name ]
+    (located_mapping_mappings ~line ~column)
+
 let replace_first source needle replacement =
   let rec find index =
     if index + String.length needle > String.length source then None
@@ -316,15 +361,20 @@ let test_compile_one_retained_artifact _ =
          | Error message -> assert_failure ("mapped source-map names: " ^ message)
        in
        let mapped_name name =
-         let encoded = encoded_site name in
          List.exists
-           (fun candidate -> contains candidate encoded)
+           (fun candidate ->
+             String.equal candidate name || generated_name_matches candidate name)
            mapped_names
        in
        List.iter
          (fun name ->
-            let encoded = encoded_site name in
-            if not (List.exists (fun candidate -> contains candidate encoded) names) then
+            if not
+                 (List.exists
+                    (fun candidate ->
+                      String.equal candidate name
+                      || generated_name_matches candidate name)
+                    names)
+            then
               assert_failure
                 ("source map name " ^ name ^ " is absent from the parsed names array"))
          expected_names;
@@ -341,6 +391,22 @@ let test_compile_one_retained_artifact _ =
            "fc05.cancel.label"; "fc05.cancel.terminal" ];
       assert_equal [ "<canonical-recovery-vault>" ]
          (json_string_array_field "sources" map));
+  let mapped_count, retained_count =
+    List.fold_left
+      (fun (mapped, retained) site ->
+        match site.V.status with
+        | V.Mapped -> mapped + 1, retained
+        | V.Retained_but_unemitted -> mapped, retained + 1)
+      (0, 0) evidence
+  in
+  Printf.printf
+    "FC05 source sites: total=%d mapped=%d retained=%d pretty=%d compact=%s source-map=%d\n%!"
+    (List.length evidence) mapped_count retained_count
+    compiled.V.artifact.V.pretty_uplc_bytes
+    (match compiled.V.artifact.V.compact_uplc_bytes with
+    | Some bytes -> string_of_int bytes
+    | None -> "unavailable")
+    compiled.V.artifact.V.source_map_bytes;
   List.iter
     (fun name ->
       match List.find_opt (fun site -> site.V.stable_name = name) evidence with
@@ -353,6 +419,98 @@ let test_compile_one_retained_artifact _ =
       "fc05.claim.paid.threshold"; "fc05.claim.paid.overflow";
       "fc05.cancel.signer" ];
   assert_equal "beneficiary" (Cabol_kernel.Types.Pub_key_hash.to_string compiled.V.plan.V.specialization.beneficiary)
+
+let test_source_map_evidence_requires_exact_tuple _ =
+  let compiled = ok "FC05 compile" (V.compile_source (specialization ())) in
+  let actual_evidence = ok "actual FC05 evidence" (V.source_map_evidence compiled.V.artifact) in
+  let site =
+    match List.find_opt (fun site -> site.V.status = V.Mapped) actual_evidence with
+    | Some site -> site
+    | None -> assert_failure "FC05 artifact has no mapped source site"
+  in
+  let candidate = site.V.stable_name, site.V.loc in
+  let assert_status label expected map candidate =
+    match V.For_test.source_map_evidence map [ candidate ] with
+    | Error error -> assert_failure (label ^ " returned an error: " ^ error)
+    | Ok [ site ] -> assert_equal expected site.V.status
+    | Ok _ -> assert_failure (label ^ " returned the wrong candidate count")
+  in
+  assert_equal V.Mapped site.V.status;
+  let original_line = site.V.loc.Cabol_common.Ast.line_start - 1 in
+  let original_column = site.V.loc.Cabol_common.Ast.col_start in
+  assert_status "four-field mapping" V.Retained_but_unemitted
+    (located_source_map ~source:site.V.loc.Cabol_common.Ast.filename
+       ~name:site.V.stable_name
+       ~line:(site.V.loc.Cabol_common.Ast.line_start - 1)
+       ~column:site.V.loc.Cabol_common.Ast.col_start)
+    candidate;
+  (match V.For_test.source_map_evidence "{" [ candidate ] with
+   | Ok _ -> assert_failure "malformed source map was accepted"
+   | Error _ -> ());
+  (match
+     V.For_test.source_map_evidence
+       (source_map ~sources:[] ~names:[] "") [ candidate ]
+   with
+   | Ok _ -> assert_failure "empty source map was accepted"
+   | Error _ -> ());
+  let generated_name = generated_name_for site.V.stable_name in
+  assert_status "exact stable name" V.Mapped
+    (named_source_map ~source:site.V.loc.Cabol_common.Ast.filename
+       ~name:site.V.stable_name ~line:original_line ~column:original_column)
+    candidate;
+  assert_status "right name but unmapped" V.Retained_but_unemitted
+    (named_source_map ~source:site.V.loc.Cabol_common.Ast.filename
+       ~name:site.V.stable_name ~line:(original_line + 1)
+       ~column:original_column)
+    candidate;
+  assert_status "generated name" V.Mapped
+    (named_source_map ~source:site.V.loc.Cabol_common.Ast.filename
+       ~name:generated_name ~line:original_line ~column:original_column)
+    candidate;
+  assert_status "wrong source" V.Retained_but_unemitted
+    (named_source_map ~source:"wrong-source.pascard" ~name:generated_name
+       ~line:original_line ~column:original_column)
+    candidate;
+  assert_status "wrong line" V.Retained_but_unemitted
+    (named_source_map ~source:site.V.loc.Cabol_common.Ast.filename
+       ~name:generated_name ~line:(original_line + 1) ~column:original_column)
+    candidate;
+  assert_status "wrong column" V.Retained_but_unemitted
+    (named_source_map ~source:site.V.loc.Cabol_common.Ast.filename
+       ~name:generated_name ~line:original_line ~column:(original_column + 1))
+    candidate;
+  assert_status "longer encoded prefix" V.Retained_but_unemitted
+    (named_source_map ~source:site.V.loc.Cabol_common.Ast.filename
+       ~name:(generated_name_for (site.V.stable_name ^ ".extra"))
+       ~line:original_line ~column:original_column)
+    candidate;
+  let normalized_map_source = "././" ^ site.V.loc.Cabol_common.Ast.filename in
+  let normalized_candidate_loc =
+    { site.V.loc with
+      Cabol_common.Ast.filename =
+        "./././" ^ site.V.loc.Cabol_common.Ast.filename }
+  in
+  assert_status "repeated dot-slash normalization" V.Mapped
+    (named_source_map ~source:normalized_map_source ~name:generated_name
+       ~line:original_line ~column:original_column)
+    (site.V.stable_name, normalized_candidate_loc);
+  let invalid_candidates =
+    [ ( "empty filename",
+        { site.V.loc with Cabol_common.Ast.filename = "" } );
+      ( "whitespace-only filename",
+        { site.V.loc with Cabol_common.Ast.filename = " \t " } );
+      ( "line zero",
+        { site.V.loc with Cabol_common.Ast.line_start = 0 } );
+      ( "negative column",
+        { site.V.loc with Cabol_common.Ast.col_start = -1 } ) ]
+  in
+  List.iter
+    (fun (label, loc) ->
+      assert_status label V.Retained_but_unemitted
+        (named_source_map ~source:site.V.loc.Cabol_common.Ast.filename
+           ~name:generated_name ~line:original_line ~column:original_column)
+        (site.V.stable_name, loc))
+    invalid_candidates
 
 let test_bounded_envelope_evidence _ =
   let compiled = ok "evidence compile" (V.compile_source (specialization ())) in
@@ -537,6 +695,7 @@ let suite =
         "negative admission matrix" >:: test_negative_admission_matrix;
         "parallel determinism" >:: test_parallel_determinism;
         "one retained artifact" >:: test_compile_one_retained_artifact;
+        "source-map evidence exact identity" >:: test_source_map_evidence_requires_exact_tuple;
         "bounded envelope evidence" >:: test_bounded_envelope_evidence;
         "unavailable measurement is honest" >:: test_measurement_unavailable_is_honest;
         "source-map names are actual mappings" >:: test_source_map_name_presence_is_not_mapping;
