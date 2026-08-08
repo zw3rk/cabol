@@ -34,6 +34,8 @@ type keyword =
   | Select
   | Case
   | For
+  | Each
+  | In
   | Next
   | Function
   | Return

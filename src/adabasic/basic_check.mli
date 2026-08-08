@@ -21,6 +21,8 @@ val type_mismatch : string
 val invalid_operator : string
 val invalid_condition : string
 val immutable_assignment : string
+val invalid_for_each_iterable : string
+val invalid_for_each_body : string
 val unsupported_surface : string
 val missing_terminal : string
 val unreachable_statement : string

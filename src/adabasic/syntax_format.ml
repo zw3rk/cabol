@@ -155,6 +155,11 @@ and statement_lines level (statement : statement) =
          | Some arm ->
              indent level "CASE ELSE" :: block_lines (level + 1) arm.body)
       @ [ indent level "END SELECT" ]
+  | For_each (name, iterable, body) ->
+      [ indent level
+          ("FOR EACH " ^ name.spelling ^ " IN " ^ expression iterable) ]
+      @ block_lines (level + 1) body
+      @ [ indent level ("NEXT " ^ name.spelling) ]
 
 let format program =
   match program.validators with

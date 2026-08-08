@@ -75,6 +75,7 @@ type binding_kind =
   | Dim
   | Let
   | Const
+  | Loop_variable
 
 type binding = {
   declared_name : string;
@@ -148,6 +149,7 @@ and statement_node =
   | Bind of binding * expr
   | If of expr * statement list * statement list
   | Select of expr * case list * statement list option
+  | For_each of binding * expr * statement list
   | Require of expr
   | Accept
   | Reject of string

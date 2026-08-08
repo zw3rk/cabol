@@ -1,19 +1,17 @@
 open Syntax
 open Syntax_ast
 
-module String_map = Map.Make (String)
-
 type error = Syntax.error
 
 let malformed = "ABAS-E2101"
-let duplicate_declaration = "ABAS-E2102"
-let undefined_identifier = "ABAS-E2103"
 let unreachable_statement = "ABAS-E2104"
 let missing_terminal = "ABAS-E2105"
 
 let error_to_string = Syntax.error_to_string
 
 let error_at span code message = Error { code; message; span }
+
+module Expression_parser = Syntax_expression_parser
 
 let token_span token = Syntax.token_span token
 
@@ -24,8 +22,6 @@ let span_of_expr first (expr : expr) =
   { start = (token_span first).start; stop = expr.span.stop }
 
 let point_at_stop span = { start = span.stop; stop = span.stop }
-
-let make_expr (node : expr_node) (span : Syntax.span) : expr = { node; span }
 
 let first_token (tokens : Syntax.token list) =
   match tokens with
@@ -64,11 +60,6 @@ let type_name_of_token (token : Syntax.token) : (type_name, error) result =
       error_at token.span malformed
         "expected a type name"
 
-let z_of_integer (token : Syntax.token) text =
-  try Ok (Z.of_string text) with
-  | Z.Overflow ->
-      error_at token.span malformed "integer literal is out of range"
-
 let eof_span filename lines =
   match List.rev lines with
   | { physical_spans; _ } :: _ ->
@@ -97,267 +88,6 @@ let first_token_span tokens =
     | Some token -> token.span.start.filename
     | None -> "") [] tokens
 
-let operator_of_token (token : Syntax.token) =
-  match token.kind with
-  | Operator Star -> Some Multiply
-  | Operator Slash -> Some Divide
-  | Operator Plus -> Some Add
-  | Operator Minus -> Some Subtract
-  | Operator Equal -> Some Equal
-  | Operator Not_equal -> Some Not_equal
-  | Operator Less -> Some Less
-  | Operator Less_equal -> Some Less_equal
-  | Operator Greater -> Some Greater
-  | Operator Greater_equal -> Some Greater_equal
-  | _ -> None
-
-let comparison_operator = function
-  | Equal | Not_equal | Less | Less_equal | Greater | Greater_equal -> true
-  | Multiply | Divide | Add | Subtract -> false
-
-let rec parse_expression ~fallback (tokens : Syntax.token list) =
-  parse_comparison ~fallback tokens
-
-and parse_comparison ~fallback tokens =
-  match parse_additive ~fallback tokens with
-  | Error error -> Error error
-  | Ok (left, rest) ->
-      (match rest with
-       | token :: tail ->
-           (match operator_of_token token with
-            | Some operator when comparison_operator operator ->
-                (match parse_additive ~fallback:(point_at_stop token.span) tail with
-                 | Error error -> Error error
-                 | Ok (right, after) ->
-                     (match after with
-                      | next :: _ when
-                          (match operator_of_token next with
-                           | Some op -> comparison_operator op
-                           | None -> false) ->
-                          error_at next.span malformed
-                            "an expression may contain only one comparison"
-                      | _ ->
-                          Ok
-                            (make_expr (Binary (operator, left, right))
-                               { start = left.span.start; stop = right.span.stop },
-                             after)))
-            | _ -> Ok (left, rest))
-       | [] -> Ok (left, rest))
-
-and parse_additive ~fallback tokens =
-  let rec loop left rest =
-    match rest with
-    | token :: tail ->
-        (match operator_of_token token with
-         | Some (Add as operator) | Some (Subtract as operator) ->
-             (match parse_multiplicative ~fallback:(point_at_stop token.span) tail with
-              | Error error -> Error error
-              | Ok (right, after) ->
-                  let expression =
-                    make_expr (Binary (operator, left, right))
-                      { start = left.span.start; stop = right.span.stop }
-                  in
-                  loop expression after)
-         | _ -> Ok (left, rest))
-    | [] -> Ok (left, rest)
-  in
-  match parse_multiplicative ~fallback tokens with
-  | Error error -> Error error
-  | Ok (left, rest) -> loop left rest
-
-and parse_multiplicative ~fallback tokens =
-  let rec loop left rest =
-    match rest with
-    | token :: tail ->
-        (match operator_of_token token with
-         | Some (Multiply as operator) | Some (Divide as operator) ->
-             (match parse_unary ~fallback:(point_at_stop token.span) tail with
-              | Error error -> Error error
-              | Ok (right, after) ->
-                  let expression =
-                    make_expr (Binary (operator, left, right))
-                      { start = left.span.start; stop = right.span.stop }
-                  in
-                  loop expression after)
-         | _ -> Ok (left, rest))
-    | [] -> Ok (left, rest)
-  in
-  match parse_unary ~fallback tokens with
-  | Error error -> Error error
-  | Ok (left, rest) -> loop left rest
-
-and parse_unary ~fallback tokens =
-  match tokens with
-  | minus :: ({ kind = Integer text; _ } as integer) :: tail
-    when token_is_operator Minus minus ->
-      (match z_of_integer integer text with
-       | Error error -> Error error
-       | Ok value ->
-           Ok
-             (make_expr (Integer (Z.neg value))
-                { start = minus.span.start; stop = integer.span.stop },
-              tail))
-  | token :: tail when token_is_operator Minus token ->
-      (match parse_unary ~fallback:(point_at_stop token.span) tail with
-       | Error error -> Error error
-       | Ok (expression, rest) ->
-           Ok
-             (make_expr (Unary (Negate, expression))
-                { start = token.span.start; stop = expression.span.stop },
-              rest))
-  | token :: tail when token_is_operator Plus token ->
-      (match parse_unary ~fallback:(point_at_stop token.span) tail with
-       | Error error -> Error error
-       | Ok (expression, rest) ->
-           Ok
-             (make_expr (Unary (Positive, expression))
-               { start = token.span.start; stop = expression.span.stop },
-              rest))
-  | _ -> parse_primary ~fallback tokens
-
-and parse_postfix ~fallback (base : expr) (tokens : Syntax.token list) =
-  match tokens with
-  | dot :: field_token :: rest
-    when (match dot.kind with
-          | Punctuation Dot -> true
-          | _ -> false) ->
-      (match identifier_of_token field_token with
-       | Error error -> Error error
-       | Ok field ->
-           parse_postfix ~fallback
-             (make_expr (Field_projection (base, field))
-                { start = base.span.start; stop = field.span.stop })
-             rest)
-  | _ -> Ok (base, tokens)
-
-and parse_call_arguments (open_token : Syntax.token)
-    (tokens : Syntax.token list) =
-  let rec arguments reversed = function
-    | (close : Syntax.token) :: rest when
-        (match close.kind with
-         | Punctuation RParen -> true
-         | _ -> false) ->
-        Ok (List.rev reversed, close, rest)
-    | remaining ->
-        (match parse_expression ~fallback:open_token.span remaining with
-         | Error error -> Error error
-         | Ok (argument, after) ->
-             (match after with
-              | (close : Syntax.token) :: rest
-                when
-                  (match close.kind with
-                   | Punctuation RParen -> true
-                   | _ -> false) ->
-                  Ok (List.rev (argument :: reversed), close, rest)
-              | (comma : Syntax.token) :: rest ->
-                  (match comma.kind with
-                   | Punctuation Comma ->
-                       (match rest with
-                        | [] ->
-                            error_at comma.span malformed
-                              "call requires an expression after ','"
-                        | next :: _ ->
-                            (match next.kind with
-                             | Punctuation RParen ->
-                                 error_at comma.span malformed
-                                   "call requires an expression after ','"
-                             | _ -> arguments (argument :: reversed) rest))
-                   | _ ->
-                       error_at comma.span malformed
-                         "call arguments require comma separators")
-              | [] ->
-                  error_at open_token.span malformed
-                    "expected ')' to close call"))
-  in
-  arguments [] tokens
-
-and parse_primary ~fallback (tokens : Syntax.token list) =
-  match tokens with
-  | [] -> error_at fallback malformed "expected an expression"
-  | token :: rest ->
-      let finish base after = parse_postfix ~fallback base after in
-      (match token.kind with
-       | Integer text ->
-           (match z_of_integer token text with
-            | Error error -> Error error
-            | Ok value -> finish (make_expr (Integer value) token.span) rest)
-       | String value -> finish (make_expr (String value) token.span) rest
-       | Identifier spelling ->
-           let identifier : Syntax_ast.identifier =
-             { spelling; span = token.span }
-           in
-           (match rest with
-            | open_token :: after_open ->
-                (match open_token.kind with
-                 | Punctuation LParen ->
-                     (match
-                        parse_call_arguments open_token after_open
-                      with
-                      | Error error -> Error error
-                      | Ok (arguments, close_token, after) ->
-                          finish
-                            (make_expr (Call (identifier, arguments))
-                               { start = token.span.start;
-                                 stop = close_token.span.stop })
-                            after)
-                 | _ ->
-                     finish (make_expr (Identifier identifier) token.span) rest)
-            | [] -> finish (make_expr (Identifier identifier) token.span) rest)
-       | Keyword True -> finish (make_expr (Boolean true) token.span) rest
-       | Keyword False -> finish (make_expr (Boolean false) token.span) rest
-       | Punctuation LParen ->
-           (match parse_expression ~fallback:token.span rest with
-            | Error error -> Error error
-            | Ok (expression, after) ->
-                (match after with
-                 | close :: tail when
-                     (match close.kind with
-                      | Punctuation RParen -> true
-                      | _ -> false) ->
-                     finish
-                       (make_expr (Parenthesized expression)
-                          { start = token.span.start; stop = close.span.stop })
-                       tail
-                 | next :: _ ->
-                     error_at next.span malformed
-                       "expected ')' to close parenthesized expression"
-                 | [] ->
-                     error_at token.span malformed
-                       "expected ')' to close parenthesized expression"))
-       | _ -> error_at token.span malformed "expected an expression")
-
-let parse_full_expression ~fallback tokens =
-  match parse_expression ~fallback tokens with
-  | Error error -> Error error
-  | Ok (expression, []) -> Ok expression
-  | Ok (_, token :: _) ->
-      error_at token.span malformed "unexpected token in expression"
-
-let parse_literal ~fallback (tokens : Syntax.token list) =
-  match tokens with
-  | [ { kind = Integer text; span } as token ] ->
-      (match z_of_integer token text with
-       | Error error -> Error error
-       | Ok value -> Ok (Integer_literal value, span))
-  | [ { kind = String value; span } ] -> Ok (String_literal value, span)
-  | [ { kind = Keyword True; span } ] -> Ok (Boolean_literal true, span)
-  | [ { kind = Keyword False; span } ] -> Ok (Boolean_literal false, span)
-  | [ { kind = Identifier spelling; span } ] ->
-      Ok
-        (Enum_constructor_literal { spelling; span }, span)
-  | [ minus; ({ kind = Integer text; _ } as integer) ]
-    when token_is_operator Minus minus ->
-      (match z_of_integer integer text with
-       | Error error -> Error error
-       | Ok value ->
-           Ok
-             (Integer_literal (Z.neg value),
-              { start = minus.span.start; stop = integer.span.stop }))
-  | token :: _ ->
-      error_at token.span malformed
-        "CASE expects an integer, boolean, or string literal"
-  | [] -> error_at fallback malformed "CASE expects a literal"
-
 let split_at_keyword keyword (tokens : Syntax.token list) =
   let rec loop before = function
     | [] -> None
@@ -382,7 +112,8 @@ let parse_declaration (tokens : Syntax.token list) =
       is_keyword Syntax.Let let_token
       && token_is_operator Syntax.Equal equal ->
       (match identifier_of_token name,
-             parse_full_expression ~fallback:(point_at_stop equal.span) rhs with
+             Expression_parser.parse_full_expression
+               ~fallback:(point_at_stop equal.span) rhs with
        | Error error, _ | _, Error error -> Error error
        | Ok name, Ok value ->
            Ok
@@ -393,7 +124,8 @@ let parse_declaration (tokens : Syntax.token list) =
       is_keyword Syntax.Const const_token
       && token_is_operator Syntax.Equal equal ->
       (match identifier_of_token name,
-             parse_full_expression ~fallback:(point_at_stop equal.span) rhs with
+             Expression_parser.parse_full_expression
+               ~fallback:(point_at_stop equal.span) rhs with
        | Error error, _ | _, Error error -> Error error
        | Ok name, Ok value ->
            Ok
@@ -406,7 +138,8 @@ let parse_assignment (tokens : Syntax.token list) =
   match tokens with
   | name_token :: equal :: rhs when token_is_operator Syntax.Equal equal ->
      (match identifier_of_token name_token,
-            parse_full_expression ~fallback:(point_at_stop equal.span) rhs with
+            Expression_parser.parse_full_expression
+              ~fallback:(point_at_stop equal.span) rhs with
       | Error error, _ | _, Error error -> Error error
       | Ok name, Ok value ->
           Ok
@@ -418,7 +151,8 @@ let parse_assignment (tokens : Syntax.token list) =
 let parse_require (tokens : Syntax.token list) =
   match tokens with
   | require :: expression when is_keyword Syntax.Require require ->
-      (match parse_full_expression ~fallback:(point_at_stop require.span) expression with
+      (match Expression_parser.parse_full_expression
+               ~fallback:(point_at_stop require.span) expression with
        | Error error -> Error error
        | Ok value ->
            Ok
@@ -452,7 +186,8 @@ let parse_if_head ~fallback (tokens : Syntax.token list) =
        | None -> error_at if_token.span malformed "IF requires THEN"
        | Some (condition_tokens, then_token, []) ->
            (match
-              parse_full_expression ~fallback:(point_at_stop then_token.span)
+              Expression_parser.parse_full_expression
+                ~fallback:(point_at_stop then_token.span)
                 condition_tokens with
             | Error error -> Error error
             | Ok condition -> Ok (if_token, condition, then_token))
@@ -490,8 +225,14 @@ let is_case_else tokens =
       is_keyword Syntax.Case case_token && is_keyword Syntax.Else else_token
   | _ -> false
 
+let is_next tokens =
+  match tokens with
+  | token :: _ -> is_keyword Syntax.Next token
+  | _ -> false
+
 let is_structural tokens =
   is_else tokens || is_end_if tokens || is_end_select tokens || is_case tokens
+  || is_next tokens
 
 let line_tokens line = Syntax.logical_tokens line
 
@@ -525,6 +266,7 @@ let rec statement_terminal = function
       (match default_arm with
        | Some arm -> block_terminal arm.body
        | None -> false)
+  | { node = For_each _; _ } -> false
   | { node = Require _; _ } -> false
 
 and block_terminal block =
@@ -580,6 +322,7 @@ type stop =
   | Stop_else
   | Stop_if_or_else
   | Stop_case_or_select_end
+  | Stop_next
 
 let unexpected_structural (token : Syntax.token) =
   { code = malformed; message = "unexpected block terminator"; span = token.span }
@@ -596,6 +339,7 @@ let rec parse_block lines index stop =
          | Stop_if_or_else -> is_else tokens || is_end_if tokens
          | Stop_case_or_select_end ->
              is_case tokens || is_end_select tokens
+         | Stop_next -> is_next tokens
          | Stop_none -> false)
       then Ok (List.rev acc, index)
       else
@@ -613,6 +357,14 @@ let rec parse_block lines index stop =
                       else collect (Statement statement :: acc) next)
              | Some { kind = Keyword Syntax.Select; _ } ->
                  (match parse_select lines index with
+                  | Error error -> Error error
+                  | Ok (statement, next) ->
+                      if List.exists item_terminal acc then
+                        error_at statement.span unreachable_statement
+                          "unreachable statement after terminal"
+                      else collect (Statement statement :: acc) next)
+             | Some { kind = Keyword Syntax.For; _ } ->
+                 (match parse_for lines index with
                   | Error error -> Error error
                   | Ok (statement, next) ->
                       if List.exists item_terminal acc then
@@ -694,7 +446,93 @@ and parse_if lines index : (statement * int, error) result =
                              (({ node = If (condition, then_block, else_block);
                                 span = span_of_tokens if_token end_token } :
                                statement),
-                              end_index + 1))))
+                                end_index + 1))))
+
+and parse_for lines index : (statement * int, error) result =
+  let line = lines.(index) in
+  let tokens = line_tokens line in
+  let eof =
+    eof_span (filename_of_lines (Array.to_list lines)) (Array.to_list lines)
+  in
+  let close_loop (for_token : Syntax.token) (name : Syntax_ast.identifier)
+      (iterable : Syntax_ast.expr) =
+    match parse_block lines (index + 1) Stop_next with
+    | Error error -> Error error
+    | Ok (items, next_index) ->
+        if items = [] then
+          error_at for_token.span malformed "FOR EACH requires a non-empty body"
+        else if next_index >= Array.length lines then
+          error_at eof malformed
+            (Printf.sprintf "FOR EACH requires NEXT %s" name.spelling)
+        else
+          let next_tokens = line_tokens lines.(next_index) in
+          let next_error message =
+            match next_tokens with
+            | next_token :: _ -> error_at next_token.span malformed message
+            | [] -> error_at eof malformed message
+          in
+          (match next_tokens with
+           | [ next_token; next_name ]
+             when is_keyword Syntax.Next next_token ->
+               (match identifier_of_token next_name with
+                | Error error -> Error error
+                | Ok (next_name : Syntax_ast.identifier) ->
+                    if not
+                        (String.equal
+                           (String.lowercase_ascii name.spelling)
+                           (String.lowercase_ascii next_name.spelling))
+                    then
+                      error_at next_token.span malformed
+                        (Printf.sprintf "NEXT names %S, expected %S"
+                           next_name.spelling name.spelling)
+                    else
+                      (match block_of_items ~fallback:for_token.span items with
+                       | Error error -> Error error
+                       | Ok body ->
+                           Ok
+                             (({ node = For_each (name, iterable, body);
+                                 span =
+                                   { start = for_token.span.start;
+                                     stop = next_name.span.stop } } :
+                               statement),
+                              next_index + 1)))
+           | next_token :: _ when is_keyword Syntax.Next next_token ->
+               next_error "NEXT requires the matching loop identifier"
+           | _ ->
+               next_error
+                 (Printf.sprintf "FOR EACH requires NEXT %s" name.spelling))
+  in
+  match tokens with
+  | for_token :: each_token :: name_token :: after_name
+    when is_keyword Syntax.For for_token && is_keyword Syntax.Each each_token ->
+      (match identifier_of_token name_token with
+       | Error error -> Error error
+       | Ok (name : Syntax_ast.identifier) ->
+           (match split_at_keyword Syntax.In after_name with
+            | None -> error_at name_token.span malformed
+                "FOR EACH requires IN and an iterable expression"
+            | Some ([], in_token, expression_tokens) ->
+                (match
+                   Expression_parser.parse_full_expression
+                     ~fallback:(point_at_stop in_token.span) expression_tokens
+                 with
+                 | Error error -> Error error
+                 | Ok iterable -> close_loop for_token name iterable)
+            | Some (unexpected, _, _) ->
+                (match unexpected with
+                 | token :: _ -> error_at token.span malformed
+                     "FOR EACH requires IN immediately after the loop identifier"
+                 | [] -> error_at name_token.span malformed
+                     "FOR EACH requires IN")))
+  | for_token :: each_token :: []
+    when is_keyword Syntax.For for_token && is_keyword Syntax.Each each_token ->
+      error_at each_token.span malformed "FOR EACH requires a loop identifier"
+  | for_token :: rest when is_keyword Syntax.For for_token ->
+      (match rest with
+       | token :: _ -> error_at token.span malformed "FOR requires EACH"
+       | [] -> error_at for_token.span malformed "FOR requires EACH")
+  | token :: _ -> error_at token.span malformed "expected FOR"
+  | [] -> error_at eof malformed "expected FOR"
 
 and parse_select lines index : (statement * int, error) result =
   let line = lines.(index) in
@@ -704,7 +542,8 @@ and parse_select lines index : (statement * int, error) result =
     when is_keyword Syntax.Select select_token
          && is_keyword Syntax.Case case_token ->
       (match
-         parse_full_expression ~fallback:(point_at_stop case_token.span)
+         Expression_parser.parse_full_expression
+           ~fallback:(point_at_stop case_token.span)
            expression with
        | Error error -> Error error
        | Ok scrutinee ->
@@ -784,7 +623,8 @@ and parse_case_arms lines index select_token scrutinee reversed_cases :
     else if is_case tokens then
       (match tokens with
        | case_token :: pattern_tokens ->
-           (match parse_literal ~fallback:(point_at_stop case_token.span)
+           (match Expression_parser.parse_literal
+                    ~fallback:(point_at_stop case_token.span)
                     pattern_tokens with
             | Error error -> Error error
             | Ok (pattern, _) ->
@@ -819,118 +659,6 @@ and parse_case_arms lines index select_token scrutinee reversed_cases :
        | None ->
            error_at select_token.span malformed
              "SELECT CASE expects CASE literal, CASE ELSE, or END SELECT")
-
-let declaration_name = function
-  | Dim (name, _) | Let (name, _) | Const (name, _) -> name
-
-let rec collect_items declared = function
-  | [] -> Ok declared
-  | Declaration declaration :: rest ->
-      let name = declaration_name declaration.node in
-      let key = String.lowercase_ascii name.spelling in
-      if String_map.mem key declared then
-        error_at name.span duplicate_declaration
-          (Printf.sprintf "duplicate declaration %S" name.spelling)
-      else collect_items (String_map.add key () declared) rest
-  | Statement statement :: rest ->
-      (match collect_statement declared statement.node with
-       | Error error -> Error error
-       | Ok declared -> collect_items declared rest)
-
-and collect_statement declared = function
-  | Require _ | Accept | Reject _ | Assign _ -> Ok declared
-  | If (_, then_block, else_block) ->
-      (match collect_items declared then_block.items with
-       | Error error -> Error error
-       | Ok declared -> collect_items declared else_block.items)
-  | Select (_, cases, otherwise) ->
-      let rec collect_cases declared = function
-        | [] ->
-           (match otherwise with
-            | None -> Ok declared
-            | Some arm -> collect_items declared arm.body.items)
-        | (arm : case_arm) :: rest ->
-           (match collect_items declared arm.body.items with
-            | Error error -> Error error
-            | Ok declared -> collect_cases declared rest)
-      in
-      collect_cases declared cases
-
-let rec validate_items declared = function
-  | [] -> Ok ()
-  | Declaration declaration :: rest ->
-      (match declaration.node with
-       | Dim _ -> validate_items declared rest
-       | Let (_, expression) | Const (_, expression) ->
-          (match validate_expr declared expression with
-           | Error error -> Error error
-           | Ok () -> validate_items declared rest))
-  | Statement statement :: rest ->
-      (match validate_statement declared statement.node with
-       | Error error -> Error error
-       | Ok () -> validate_items declared rest)
-
-and validate_statement declared = function
-  | Require expression -> validate_expr declared expression
-  | Accept | Reject _ -> Ok ()
-  | Assign (_, expression) -> validate_expr declared expression
-  | If (condition, then_block, else_block) ->
-      (match validate_expr declared condition with
-       | Error error -> Error error
-       | Ok () ->
-          (match validate_items declared then_block.items with
-           | Error error -> Error error
-           | Ok () -> validate_items declared else_block.items))
-  | Select (scrutinee, cases, otherwise) ->
-      (match validate_expr declared scrutinee with
-       | Error error -> Error error
-       | Ok () ->
-          let rec validate_cases = function
-            | [] ->
-                (match otherwise with
-                 | None -> Ok ()
-                 | Some arm -> validate_items declared arm.body.items)
-            | (arm : case_arm) :: rest ->
-                (match validate_items declared arm.body.items with
-                 | Error error -> Error error
-                 | Ok () -> validate_cases rest)
-          in
-          validate_cases cases)
-
-and validate_expr declared expression =
-  match expression.node with
-  | Integer _ | Boolean _ | String _ -> Ok ()
-  | Identifier name ->
-      let key = String.lowercase_ascii name.spelling in
-      if String_map.mem key declared then Ok ()
-      else
-        error_at name.span undefined_identifier
-          (Printf.sprintf "undefined identifier %S" name.spelling)
-  | Field_projection (expression, _) ->
-      validate_expr declared expression
-  | Call (_, arguments) ->
-      let rec validate_arguments = function
-        | [] -> Ok ()
-        | argument :: rest ->
-            (match validate_expr declared argument with
-             | Error error -> Error error
-             | Ok () -> validate_arguments rest)
-      in
-      validate_arguments arguments
-  | Parenthesized expression | Unary (_, expression) ->
-      validate_expr declared expression
-  | Binary (_, left, right) ->
-      (match validate_expr declared left with
-       | Error error -> Error error
-       | Ok () -> validate_expr declared right)
-
-let validate program =
-  match collect_items String_map.empty program.items with
-  | Error error -> Error error
-  | Ok declared ->
-      (match validate_items declared program.items with
-       | Error error -> Error error
-       | Ok () -> Ok program)
 
 let is_end_validator tokens =
  match tokens with
@@ -1100,7 +828,7 @@ let parse_canonical_contract lines header_token name =
        | Some token when is_keyword Syntax.Function token ->
            (match
               Syntax_function_parser.parse array ~index:cursor
-                ~parse_expression:parse_full_expression
+                ~parse_expression:Expression_parser.parse_full_expression
             with
             | Error error -> Error error
             | Ok (function_declaration, next) ->
@@ -1225,7 +953,7 @@ let parse_lines ~filename lines =
                         target = None; type_declarations = []; functions = [];
                         validators = [] }
                     in
-                    (match validate program with
+                    (match Syntax_validation.validate program with
                      | Error error -> Error error
                      | Ok program ->
                          if items = [] then

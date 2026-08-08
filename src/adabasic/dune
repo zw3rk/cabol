@@ -6,11 +6,13 @@
  (name cabol_adabasic)
  (public_name cabol.adabasic)
  (libraries cabol.backend cabol.cps cabol.common cabol.kernel zarith)
- (modules adabasic smoke basic_ir basic_types basic_core basic_type_check basic_check
-   basic_function_graph basic_eval_validation basic_eval residual
+ (modules adabasic smoke basic_ir basic_types basic_core basic_type_check basic_check_type basic_check
+   basic_function_graph basic_check_function basic_eval_validation basic_eval residual
   residual_sc residual_sc_surface surface syntax syntax_ast syntax_parser
-  syntax_type_parser syntax_function_parser syntax_format)
- (private_modules basic_function_graph))
+  syntax_type_parser syntax_function_parser syntax_expression_parser
+  syntax_validation syntax_format)
+ (private_modules basic_function_graph basic_check_function basic_check_type syntax_expression_parser
+  syntax_validation))
 
 ; AdaBasic product-ish CLI (W8): surface → UPLC + residual eval.
 (executable

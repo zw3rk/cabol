@@ -25,6 +25,8 @@ type keyword =
   | Select
   | Case
   | For
+  | Each
+  | In
   | Next
   | Function
   | Return
@@ -109,6 +111,8 @@ let keyword_name = function
   | Select -> "SELECT"
   | Case -> "CASE"
   | For -> "FOR"
+  | Each -> "EACH"
+  | In -> "IN"
   | Next -> "NEXT"
   | Function -> "FUNCTION"
   | Return -> "RETURN"
@@ -146,6 +150,8 @@ let keyword_of_word word =
   | "SELECT" -> Some Select
   | "CASE" -> Some Case
   | "FOR" -> Some For
+  | "EACH" -> Some Each
+  | "IN" -> Some In
   | "NEXT" -> Some Next
   | "FUNCTION" -> Some Function
   | "RETURN" -> Some Return
