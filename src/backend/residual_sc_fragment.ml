@@ -3,6 +3,7 @@
 open Cabol_cps
 
 module A = Cabol_common.Ast
+module P = Cabol_common.Plutus_v3
 module C = Cps_ast
 
 (* Keep the public bound at the established teaching ceiling; the recursive
@@ -271,19 +272,6 @@ let context_names b site =
       ti_fields;
     }
 
-let wrap_context b site n ~(body : C.term) =
-  let sp = span site in
-  Cps_builder.letcont sp n.sc_uc_k [ n.sc_pair ]
-    (Cps_builder.letcont sp n.sc_snd_k [ n.sc_fields ]
-       (Cps_builder.letcont sp n.txinfo_k [ n.txinfo ]
-          (Cps_builder.letcont sp n.ti_uc_k [ n.ti_pair ]
-             (Cps_builder.letcont sp n.ti_snd_k [ n.ti_fields ] body
-                (Cps_builder.prim sp C.PSndPair [ v sp n.ti_pair ] n.ti_snd_k))
-             (Cps_builder.prim sp C.PUnConstrData [ v sp n.txinfo ] n.ti_uc_k))
-          (Cps_builder.prim sp C.PHeadList [ v sp n.sc_fields ] n.txinfo_k))
-       (Cps_builder.prim sp C.PSndPair [ v sp n.sc_pair ] n.sc_snd_k))
-    (Cps_builder.prim sp C.PUnConstrData [ v sp b.context_var ] n.sc_uc_k)
-
 (* Emit exactly [n] PTailList operations and then apply [k]. *)
 let rec tails b site ~(from_var : string) ~(n : int) ~(k : string) =
   if n <= 0 then Ok (Cps_builder.cont_app (span site) k [ v (span site) from_var ])
@@ -294,6 +282,109 @@ let rec tails b site ~(from_var : string) ~(n : int) ~(k : string) =
     Ok
       (Cps_builder.letcont (span site) next_k [ next ] body
          (Cps_builder.prim (span site) C.PTailList [ v (span site) from_var ] next_k))
+
+(* Check a Data constructor field list without projecting from it.  The fixed
+   tail chain fails closed on short lists; its single lazy null check rejects
+   excess fields without traversing them. *)
+let validate_exact_list b site ~(label : string) ~(from_var : string)
+    ~(expected : int) ~(reject : string) ~(body : C.term) =
+  let sp = span site in
+  let rec build from_var n =
+    if n <= 0 then
+      let* null_k =
+        fresh b ~role:("shape_" ^ label ^ "_null_k") ~index:0 site
+      in
+      let* is_null =
+        fresh b ~role:("shape_" ^ label ^ "_is_null") ~index:0 site
+      in
+      Ok
+        (Cps_builder.letcont sp null_k [ is_null ]
+           (Cps_builder.if_ sp (v sp is_null) body
+              (Cps_builder.error sp reject))
+           (Cps_builder.prim sp C.PNullList [ v sp from_var ] null_k))
+    else
+      let* tail_k =
+        fresh b ~role:("shape_" ^ label ^ "_tail_k") ~index:n site
+      in
+      let* tail =
+        fresh b ~role:("shape_" ^ label ^ "_tail") ~index:n site
+      in
+      let* rest = build tail (n - 1) in
+      Ok
+        (Cps_builder.letcont sp tail_k [ tail ] rest
+           (Cps_builder.prim sp C.PTailList [ v sp from_var ] tail_k))
+  in
+  build from_var expected
+
+let wrap_context b site n ~reject ~(body : C.term) =
+  let sp = span site in
+  let* sc_tag_k = fresh b ~role:"context_tag_k" ~index:0 site in
+  let* sc_tag = fresh b ~role:"context_tag" ~index:0 site in
+  let* sc_tag_equal_k =
+    fresh b ~role:"context_tag_equals_k" ~index:0 site
+  in
+  let* sc_tag_equal =
+    fresh b ~role:"context_tag_equals" ~index:0 site
+  in
+  let* txinfo_tag_k = fresh b ~role:"txinfo_tag_k" ~index:0 site in
+  let* txinfo_tag = fresh b ~role:"txinfo_tag" ~index:0 site in
+  let* txinfo_tag_equal_k =
+    fresh b ~role:"txinfo_tag_equals_k" ~index:0 site
+  in
+  let* txinfo_tag_equal =
+    fresh b ~role:"txinfo_tag_equals" ~index:0 site
+  in
+  let* txinfo_validated =
+    validate_exact_list b site ~label:"txinfo" ~from_var:n.ti_fields
+      ~expected:(P.TxInfo.treasury_donation + 1) ~reject
+      ~body
+  in
+  let txinfo_fields_body =
+    Cps_builder.letcont sp n.ti_snd_k [ n.ti_fields ] txinfo_validated
+      (Cps_builder.prim sp C.PSndPair [ v sp n.ti_pair ] n.ti_snd_k)
+  in
+  let txinfo_tag_body =
+    Cps_builder.letcont sp txinfo_tag_equal_k [ txinfo_tag_equal ]
+      (Cps_builder.if_ sp (v sp txinfo_tag_equal) txinfo_fields_body
+         (Cps_builder.error sp reject))
+      (Cps_builder.prim sp C.PEq
+         [ v sp txinfo_tag; i sp P.TxInfo.constr_tag ] txinfo_tag_equal_k)
+  in
+  let txinfo_pair_body =
+    Cps_builder.letcont sp txinfo_tag_k [ txinfo_tag ] txinfo_tag_body
+      (Cps_builder.prim sp C.PFstPair [ v sp n.ti_pair ] txinfo_tag_k)
+  in
+  let txinfo_body =
+    Cps_builder.letcont sp n.ti_uc_k [ n.ti_pair ] txinfo_pair_body
+      (Cps_builder.prim sp C.PUnConstrData [ v sp n.txinfo ] n.ti_uc_k)
+  in
+  let context_after_validation =
+    Cps_builder.letcont sp n.txinfo_k [ n.txinfo ] txinfo_body
+      (Cps_builder.prim sp C.PHeadList [ v sp n.sc_fields ] n.txinfo_k)
+  in
+  let* context_validated =
+    validate_exact_list b site ~label:"script_context" ~from_var:n.sc_fields
+      ~expected:(P.ScriptContext.script_info_idx + 1) ~reject
+      ~body:context_after_validation
+  in
+  let context_fields_body =
+    Cps_builder.letcont sp n.sc_snd_k [ n.sc_fields ] context_validated
+      (Cps_builder.prim sp C.PSndPair [ v sp n.sc_pair ] n.sc_snd_k)
+  in
+  let context_tag_body =
+    Cps_builder.letcont sp sc_tag_equal_k [ sc_tag_equal ]
+      (Cps_builder.if_ sp (v sp sc_tag_equal) context_fields_body
+         (Cps_builder.error sp reject))
+      (Cps_builder.prim sp C.PEq
+         [ v sp sc_tag; i sp P.ScriptContext.constr_tag ] sc_tag_equal_k)
+  in
+  let context_pair_body =
+    Cps_builder.letcont sp sc_tag_k [ sc_tag ] context_tag_body
+      (Cps_builder.prim sp C.PFstPair [ v sp n.sc_pair ] sc_tag_k)
+  in
+  Ok
+    (Cps_builder.letcont sp n.sc_uc_k [ n.sc_pair ] context_pair_body
+       (Cps_builder.prim sp C.PUnConstrData [ v sp b.context_var ] n.sc_uc_k))
 
 let unit_success ~scope ~site =
   let* () = validate_scope scope in
@@ -365,7 +456,8 @@ let signer_present ~scope ~context_var ~pkh ~site ~reject ~success =
          (Cps_builder.prim sp C.PHeadList [ v sp at8 ] sig_data_k))
       after_field
   in
-  Ok (finish b (wrap_context b site cn ~body:core))
+  let* body = wrap_context b site cn ~reject ~body:core in
+  Ok (finish b body)
 
 (* A dispatcher has two opaque peer continuations rather than the
    downstream/success shape used by the predicate builders above.  Reserve
@@ -458,11 +550,53 @@ let dispatch_redeemer_int ~scope ~context_var ~projection_site ~first_tag
     let* context_pair =
       fresh_dispatch ~role:"redeemer_context_pair" projection_site
     in
+    let* context_tag_k =
+      fresh_dispatch ~role:"redeemer_context_tag_k" projection_site
+    in
+    let* context_tag =
+      fresh_dispatch ~role:"redeemer_context_tag" projection_site
+    in
+    let* context_tag_equal_k =
+      fresh_dispatch ~role:"redeemer_context_tag_equals_k" projection_site
+    in
+    let* context_tag_equal =
+      fresh_dispatch ~role:"redeemer_context_tag_equals" projection_site
+    in
     let* context_fields_k =
       fresh_dispatch ~role:"redeemer_context_fields_k" projection_site
     in
     let* context_fields =
       fresh_dispatch ~role:"redeemer_context_fields" projection_site
+    in
+    let* txinfo_k =
+      fresh_dispatch ~role:"redeemer_txinfo_k" projection_site
+    in
+    let* txinfo =
+      fresh_dispatch ~role:"redeemer_txinfo" projection_site
+    in
+    let* txinfo_unconstr_k =
+      fresh_dispatch ~role:"redeemer_txinfo_unconstr_k" projection_site
+    in
+    let* txinfo_pair =
+      fresh_dispatch ~role:"redeemer_txinfo_pair" projection_site
+    in
+    let* txinfo_tag_k =
+      fresh_dispatch ~role:"redeemer_txinfo_tag_k" projection_site
+    in
+    let* txinfo_tag =
+      fresh_dispatch ~role:"redeemer_txinfo_tag" projection_site
+    in
+    let* txinfo_tag_equal_k =
+      fresh_dispatch ~role:"redeemer_txinfo_tag_equals_k" projection_site
+    in
+    let* txinfo_tag_equal =
+      fresh_dispatch ~role:"redeemer_txinfo_tag_equals" projection_site
+    in
+    let* txinfo_fields_k =
+      fresh_dispatch ~role:"redeemer_txinfo_fields_k" projection_site
+    in
+    let* txinfo_fields =
+      fresh_dispatch ~role:"redeemer_txinfo_fields" projection_site
     in
     let* redeemer_tail_k =
       fresh_dispatch ~role:"redeemer_tail_k" projection_site
@@ -512,21 +646,82 @@ let dispatch_redeemer_int ~scope ~context_var ~projection_site ~first_tag
            [ v dispatch_sp redeemer_int; i dispatch_sp first_tag ]
            first_equal_k)
     in
+    let redeemer_body =
+      Cps_builder.letcont projection_sp redeemer_tail_k [ redeemer_tail ]
+        (Cps_builder.letcont projection_sp redeemer_head_k [ redeemer_data ]
+           (Cps_builder.letcont projection_sp redeemer_int_k [ redeemer_int ]
+              first_body
+              (Cps_builder.prim projection_sp C.PUnIData
+                 [ v projection_sp redeemer_data ] redeemer_int_k))
+           (Cps_builder.prim projection_sp C.PHeadList
+              [ v projection_sp redeemer_tail ] redeemer_head_k))
+        (Cps_builder.prim projection_sp C.PTailList
+           [ v projection_sp context_fields ] redeemer_tail_k)
+    in
+    let* txinfo_validated =
+      validate_exact_list b projection_site ~label:"txinfo"
+        ~from_var:txinfo_fields
+        ~expected:(P.TxInfo.treasury_donation + 1) ~reject
+        ~body:redeemer_body
+    in
+    let txinfo_tag_body =
+      Cps_builder.letcont projection_sp txinfo_tag_equal_k [ txinfo_tag_equal ]
+        (Cps_builder.if_ projection_sp (v projection_sp txinfo_tag_equal)
+           (Cps_builder.letcont projection_sp txinfo_fields_k [ txinfo_fields ]
+              txinfo_validated
+              (Cps_builder.prim projection_sp C.PSndPair
+                 [ v projection_sp txinfo_pair ] txinfo_fields_k))
+           (Cps_builder.error projection_sp reject))
+        (Cps_builder.prim projection_sp C.PEq
+           [ v projection_sp txinfo_tag; i projection_sp P.TxInfo.constr_tag ]
+           txinfo_tag_equal_k)
+    in
+    let txinfo_pair_body =
+      Cps_builder.letcont projection_sp txinfo_tag_k [ txinfo_tag ]
+        txinfo_tag_body
+        (Cps_builder.prim projection_sp C.PFstPair
+           [ v projection_sp txinfo_pair ] txinfo_tag_k)
+    in
+    let txinfo_body =
+      Cps_builder.letcont projection_sp txinfo_unconstr_k [ txinfo_pair ]
+        txinfo_pair_body
+        (Cps_builder.prim projection_sp C.PUnConstrData
+           [ v projection_sp txinfo ] txinfo_unconstr_k)
+    in
+    let context_after_validation =
+      Cps_builder.letcont projection_sp txinfo_k [ txinfo ] txinfo_body
+        (Cps_builder.prim projection_sp C.PHeadList
+           [ v projection_sp context_fields ] txinfo_k)
+    in
+    let* context_validated =
+      validate_exact_list b projection_site ~label:"script_context"
+        ~from_var:context_fields
+        ~expected:(P.ScriptContext.script_info_idx + 1) ~reject
+        ~body:context_after_validation
+    in
+    let context_fields_body =
+      Cps_builder.letcont projection_sp context_fields_k [ context_fields ]
+        context_validated
+        (Cps_builder.prim projection_sp C.PSndPair
+           [ v projection_sp context_pair ] context_fields_k)
+    in
+    let context_tag_body =
+      Cps_builder.letcont projection_sp context_tag_equal_k [ context_tag_equal ]
+        (Cps_builder.if_ projection_sp (v projection_sp context_tag_equal)
+           context_fields_body (Cps_builder.error projection_sp reject))
+        (Cps_builder.prim projection_sp C.PEq
+           [ v projection_sp context_tag; i projection_sp P.ScriptContext.constr_tag ]
+           context_tag_equal_k)
+    in
+    let context_pair_body =
+      Cps_builder.letcont projection_sp context_tag_k [ context_tag ]
+        context_tag_body
+        (Cps_builder.prim projection_sp C.PFstPair
+           [ v projection_sp context_pair ] context_tag_k)
+    in
     let body =
       Cps_builder.letcont projection_sp context_unconstr_k [ context_pair ]
-        (Cps_builder.letcont projection_sp context_fields_k [ context_fields ]
-           (Cps_builder.letcont projection_sp redeemer_tail_k [ redeemer_tail ]
-              (Cps_builder.letcont projection_sp redeemer_head_k [ redeemer_data ]
-                 (Cps_builder.letcont projection_sp redeemer_int_k [ redeemer_int ]
-                    first_body
-                    (Cps_builder.prim projection_sp C.PUnIData
-                       [ v projection_sp redeemer_data ] redeemer_int_k))
-                 (Cps_builder.prim projection_sp C.PHeadList
-                    [ v projection_sp redeemer_tail ] redeemer_head_k))
-              (Cps_builder.prim projection_sp C.PTailList
-                 [ v projection_sp context_fields ] redeemer_tail_k))
-           (Cps_builder.prim projection_sp C.PSndPair
-              [ v projection_sp context_pair ] context_fields_k))
+        context_pair_body
         (Cps_builder.prim projection_sp C.PUnConstrData
            [ v projection_sp context_var ] context_unconstr_k)
     in
@@ -875,7 +1070,8 @@ let bounded_authorized_signer_count_at_least ~scope ~context_var ~authorized
               (Cps_builder.prim loop_sp C.PHeadList [ v loop_sp at8 ] sig_data_k))
            after_field)
     in
-    Ok (finish b (wrap_context b loop_site cn ~body:core))
+    let* body = wrap_context b loop_site cn ~reject ~body:core in
+    Ok (finish b body)
 
 let validity_starts_at_or_after ~scope ~context_var ~deadline ~site ~reject
     ~success =
@@ -917,18 +1113,7 @@ let validity_starts_at_or_after ~scope ~context_var ~deadline ~site ~reject
          (Cps_builder.prim sp C.PHeadList [ v sp at7 ] range_k))
       after_field
   in
-  let body =
-    Cps_builder.letcont sp cn.sc_uc_k [ cn.sc_pair ]
-      (Cps_builder.letcont sp cn.sc_snd_k [ cn.sc_fields ]
-         (Cps_builder.letcont sp cn.txinfo_k [ cn.txinfo ]
-            (Cps_builder.letcont sp cn.ti_uc_k [ cn.ti_pair ]
-               (Cps_builder.letcont sp cn.ti_snd_k [ cn.ti_fields ] core
-                  (Cps_builder.prim sp C.PSndPair [ v sp cn.ti_pair ] cn.ti_snd_k))
-               (Cps_builder.prim sp C.PUnConstrData [ v sp cn.txinfo ] cn.ti_uc_k))
-            (Cps_builder.prim sp C.PHeadList [ v sp cn.sc_fields ] cn.txinfo_k))
-         (Cps_builder.prim sp C.PSndPair [ v sp cn.sc_pair ] cn.sc_snd_k))
-      (Cps_builder.prim sp C.PUnConstrData [ v sp context_var ] cn.sc_uc_k)
-  in
+  let* body = wrap_context b site cn ~reject ~body:core in
   Ok (finish b body)
 
 let bounded_value_paid_to_at_least ~scope ~context_var
@@ -1115,18 +1300,7 @@ let bounded_value_paid_to_at_least ~scope ~context_var
               [ i sp minimum; v sp threshold_acc ] threshold_ok))
         output_core
     in
-    let body =
-      Cps_builder.letcont sp cn.sc_uc_k [ cn.sc_pair ]
-        (Cps_builder.letcont sp cn.sc_snd_k [ cn.sc_fields ]
-           (Cps_builder.letcont sp cn.txinfo_k [ cn.txinfo ]
-              (Cps_builder.letcont sp cn.ti_uc_k [ cn.ti_pair ]
-                 (Cps_builder.letcont sp cn.ti_snd_k [ cn.ti_fields ] core
-                    (Cps_builder.prim sp C.PSndPair [ v sp cn.ti_pair ] cn.ti_snd_k))
-                 (Cps_builder.prim sp C.PUnConstrData [ v sp cn.txinfo ] cn.ti_uc_k))
-              (Cps_builder.prim sp C.PHeadList [ v sp cn.sc_fields ] cn.txinfo_k))
-           (Cps_builder.prim sp C.PSndPair [ v sp cn.sc_pair ] cn.sc_snd_k))
-        (Cps_builder.prim sp C.PUnConstrData [ v sp context_var ] cn.sc_uc_k)
-    in
+    let* body = wrap_context b loop_site cn ~reject ~body:core in
     Ok (finish b body)
 
 let term fragment = fragment.body
