@@ -5796,6 +5796,19 @@ let test_w11_residual_sc_reject_is_error _ =
                "reject")
            out.diagnostics)
 
+let test_w11b_residual_sc_case_insensitive_scaffolding _ =
+  let source =
+    "# HEADER\n// line comment\nPROGRAM Upper\nPARAMS ctx\nPURPOSE SPENDING\n# metadata\n\
+     REQUIRE-TX-SIGNED-BY alice\nACCEPT\n"
+  in
+  let out = Pascard.compile_source source in
+  match out.artifacts with
+  | None -> assert_failure "uppercase residual scaffolding must compile"
+  | Some arts ->
+      assert_equal (Some Backend_artifacts.Residual) arts.residual_mode;
+      assert_equal "[RESIDUAL-SC]"
+        (Backend_artifacts.cli_stamp_of_option arts.residual_mode)
+
 let test_w11_residual_sc_unknown_line_error _ =
   let src =
     "program U\nrequire-tx-signed-by alice\n garble nonsense\naccept\n"
@@ -5806,6 +5819,67 @@ let test_w11_residual_sc_unknown_line_error _ =
   | None ->
       assert_bool "W11 unknown diagnostic"
         (Diagnostic.has_error out.diagnostics)
+
+let assert_public_residual_error ~source ~message =
+  let out = Pascard.compile_source source in
+  assert_bool ("residual error artifacts: " ^ message) (out.artifacts = None);
+  assert_bool ("residual error severity: " ^ message)
+    (Diagnostic.has_error out.diagnostics);
+  assert_bool ("residual error diagnostic: " ^ message)
+    (List.exists
+       (fun (d : Diagnostic.t) ->
+         d.Diagnostic.code = "PC-RESIDUAL-SC"
+         && contains_substr
+              (String.lowercase_ascii d.Diagnostic.message)
+              (String.lowercase_ascii message))
+       out.diagnostics)
+
+let test_w11b_residual_sc_case_insensitive_reject _ =
+  assert_public_residual_error
+    ~source:
+      "REJECT\nprogram Upper\nrequire-tx-signed-by alice\naccept\n"
+    ~message:"reject"
+
+let test_w11b_residual_sc_mixed_lines_anywhere _ =
+  let sources =
+    [
+      "program U\nrequire-eq 1 1\nrequire-tx-signed-by alice\naccept\n";
+      "program U\nrequire-tx-signed-by alice\nrequire-eq 1 1\naccept\n";
+      "program U\ngarble nonsense\nrequire-tx-signed-by alice\naccept\n";
+      "program U\nrequire-tx-signed-by alice\ngarble nonsense\naccept\n";
+    ]
+  in
+  List.iter
+    (fun source ->
+      assert_public_residual_error ~source ~message:"unknown line (not ignored)")
+    sources
+
+let test_w11b_normal_source_falls_through _ =
+  let out = Pascard.compile_source "program Normal\nrequire-eq 1 1\naccept\n" in
+  assert_artifacts_ok ~label:"normal require-eq source" out;
+  match out.artifacts with
+  | None -> assert_failure "normal require-eq source: missing artifacts"
+  | Some arts ->
+      assert_equal ~msg:"normal source is not residual"
+        None arts.residual_mode
+
+let test_w11b_singleton_residual_duplicates _ =
+  List.iter
+    (fun source ->
+      assert_public_residual_error ~source
+        ~message:"multiple lower-bound")
+    [
+      "program U\nrequire-tx-lower-bound 1000\nrequire-tx-lower-bound 2000\naccept\n";
+      "program U\nrequire-tx-lower-bound 2000\nrequire-tx-lower-bound 1000\naccept\n";
+    ];
+  List.iter
+    (fun source ->
+      assert_public_residual_error ~source
+        ~message:"multiple value-paid-to")
+    [
+      "program U\nrequire-tx-value-paid-to alice 1\nrequire-tx-value-paid-to bob 2\naccept\n";
+      "program U\nrequire-tx-value-paid-to bob 2\nrequire-tx-value-paid-to alice 1\naccept\n";
+    ]
 
 let test_w11_residual_sc_multi_signer_and _ =
   let src =
@@ -5932,6 +6006,103 @@ let test_w11_signer_count_mixed_forms _ =
         ~message:keyword)
     [ "require-tx-signed-by"; "require-tx-lower-bound";
       "require-tx-value-paid-to" ]
+
+let test_w11b_signer_count_token_validation _ =
+  List.iter
+    (fun token ->
+      assert_signer_count_error
+        ~source:
+          (Printf.sprintf "program M\nrequire-tx-signer-count 1 %s\naccept\n"
+             token)
+        ~message:"malformed quoting")
+    [ "\"a1"; "a1\""; "'a1"; "a1'"; "\"a1'"; "'a1\""; "a\"1" ];
+  let reserved =
+    [
+      "let";
+      "of";
+      "and";
+      "threshold";
+      "begin";
+      "end";
+      "case";
+      "when";
+      "true";
+      "spending";
+      "require-tx-signed-by";
+      "require-tx-signer-count";
+      "require-tx-lower-bound";
+      "require-tx-value-paid-to";
+    ]
+  in
+  List.iter
+    (fun token ->
+      List.iter
+        (fun rendered ->
+          assert_signer_count_error
+            ~source:
+              (Printf.sprintf
+                 "program M\nrequire-tx-signer-count 1 %s\naccept\n"
+                 rendered)
+            ~message:"reserved")
+        [ token; "\"" ^ token ^ "\"" ])
+    reserved;
+  List.iter
+    (fun token ->
+      List.iter
+        (fun rendered ->
+          assert_public_residual_error
+            ~source:
+              (Printf.sprintf "program S\nrequire-tx-signed-by %s\naccept\n"
+                 rendered)
+            ~message:"reserved")
+        [ token; "\"" ^ token ^ "\"" ])
+    [
+      "require-tx-signed-by";
+      "require-tx-signer-count";
+      "require-tx-lower-bound";
+      "require-tx-value-paid-to";
+    ];
+  List.iter
+    (fun token ->
+      List.iter
+        (fun rendered ->
+          assert_signer_count_error
+            ~source:
+              (Printf.sprintf
+                 "program M\nrequire-tx-signer-count 1 %s\naccept\n"
+                 rendered)
+            ~message:"operator")
+        [ token; "\"" ^ token ^ "\"" ])
+    [
+      "=";
+      "<>";
+      "<";
+      ">";
+      "<=";
+      ">=";
+      ":=";
+      "+";
+      "-";
+      "*";
+      "/";
+      "==";
+      "(";
+      ")";
+      "[";
+      "]";
+      ",";
+      ";";
+    ];
+  let quoted =
+    Pascard.compile_source
+      "program M\nrequire-tx-signer-count 1 \"a1\"\naccept\n"
+  in
+  match quoted.artifacts with
+  | None -> assert_failure "properly quoted ordinary PKH must compile"
+  | Some arts ->
+      assert_equal (Some Backend_artifacts.Residual) arts.residual_mode;
+      assert_equal "[RESIDUAL-SC]"
+        (Backend_artifacts.cli_stamp_of_option arts.residual_mode)
 
 (** W9-002: multi-leg surface → one residual UPLC; fails on missing sig alone. *)
 let test_w9_002_surface_composite_claim _ =
@@ -6066,8 +6237,18 @@ let suite =
          >:: test_w9_002_surface_composite_claim;
          "W11 residual SC REJECT is error"
          >:: test_w11_residual_sc_reject_is_error;
+         "W11-B residual SC scaffolding is case insensitive"
+         >:: test_w11b_residual_sc_case_insensitive_scaffolding;
+         "W11-B residual SC REJECT is case insensitive"
+         >:: test_w11b_residual_sc_case_insensitive_reject;
          "W11 residual SC unknown line error"
          >:: test_w11_residual_sc_unknown_line_error;
+         "W11-B residual SC mixed lines rejected anywhere"
+         >:: test_w11b_residual_sc_mixed_lines_anywhere;
+         "W11-B normal source falls through to full parser"
+         >:: test_w11b_normal_source_falls_through;
+         "W11-B singleton residual duplicates rejected"
+         >:: test_w11b_singleton_residual_duplicates;
          "W11 residual SC multi-signer And"
          >:: test_w11_residual_sc_multi_signer_and;
          "W11-B signer-count surface compile+eval"
@@ -6076,6 +6257,8 @@ let suite =
          >:: test_w11_signer_count_validation;
          "W11-B signer-count mixed-form diagnostics"
          >:: test_w11_signer_count_mixed_forms;
+         "W11-B signer-count token validation"
+         >:: test_w11b_signer_count_token_validation;
 
          "W8-001 residual SC wrappers + S3 claim multi-blob"
          >:: test_w8_001_residual_sc_wrappers;
