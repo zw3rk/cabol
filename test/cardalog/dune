@@ -82,3 +82,9 @@
        (libraries cabol.cardalog cabol.backend cabol.kernel ounit2 str)
        (modules test_fc01_live)
        (package cabol))
+
+(test
+       (name test_fc05_cancel_live)
+       (libraries cabol.cardalog cabol.backend cabol.kernel ounit2 str)
+       (modules test_fc05_cancel_live)
+       (package cabol))
