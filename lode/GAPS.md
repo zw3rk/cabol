@@ -20,6 +20,23 @@ product `#prep_uplc … spendingInputs 10000` stall. Full dossier + raw evidence
   staged pin-context prep lands. A1 is a compositional bridge, **not** a
   free-leaf Halt (which stays OPEN/blocked). bank-09 stays pattern-closed.
 
+## 2026-08-08 wave-5 A1 productized — CEK fast path clears the fuel cliff (rebuild green)
+
+A1 (`PreparedComposed`, single-prep, no second `#prep_uplc`) is now the
+documented + proven-rebuildable product-side deep-pin composition. The I5 fast
+path **works**: `BLASTER_LAKE_PREP_CEK=1` makes the fuel-10000 product prep
+(job 302) complete in <1s; full A1 closure cold-rebuilds in ~2.5min (304 jobs,
+rc=0). Full dossier + evidence:
+`lode/critical-review/bank09-a1-productize-2026-08-08/`.
+
+- **Substrate bug (open, out of a1-product ACL):** `BLASTER_LAKE_PREP_CEK=1` +
+  default `patch_blaster_cek_step_lemmas.py` both edit `CekMachine.lean` and
+  conflict → syntax error. Workaround `BLASTER_LAKE_PRODUCT_BRIDGES=0` (safe for
+  A1). Fix belongs to substrate/controller lane.
+- **Free-leaf Halt still hard-deferred** (unchanged); CEK path now makes it
+  technically reachable via `PreparedDeep`, but out of scope this wave.
+
+
 ## 2026-08-07 residual-pilot bank-05 — residual CEK no-go (SMT-blocked, Path B)
 
 Attempted to strengthen bank-05's named bug (**fake config** / account-input
