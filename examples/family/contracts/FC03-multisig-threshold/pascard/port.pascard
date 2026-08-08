@@ -1,0 +1,4 @@
+' FC03 multisig threshold residual SC
+program FamilyMultisigThreshold
+require-tx-signer-count 2 a1 a2 a3
+accept

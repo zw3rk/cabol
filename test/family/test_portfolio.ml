@@ -32,9 +32,7 @@ let assert_arts ~label out =
       assert_failure (Printf.sprintf "%s: no artifacts: %s" label diags)
   | Some a ->
       assert_bool (label ^ ": residual mode")
-        (a.residual_mode = Some Backend_artifacts.Residual
-        || a.residual_mode = Some Backend_artifacts.Host_fold
-        || a.residual_mode = Some Backend_artifacts.Fixture_residual);
+        (a.residual_mode = Some Backend_artifacts.Residual);
       a
 
 let eval_arts arts sc = Eval_reference.evaluate_validator_with_data arts sc
@@ -120,6 +118,105 @@ let test_fc01_karda _ =
   assert_bool "FC01 k +" (Eval_reference.is_unit_success (eval_arts a sc_ok));
   assert_bool "FC01 k −early" (Eval_reference.is_failure (eval_arts a sc_early))
 
+(** FC01 claim/refund are intentionally separate residual programs, not
+   redeemer-dispatched branches. *)
+let test_fc01_claim_refund_all_fe _ =
+  let check_claim ~label compile path =
+   let out = compile (read_file path) in
+   let a = assert_arts ~label out in
+   let sc_ok =
+     sc ~signatories:[ "ben" ] ~validity_lower:1000
+       ~output_addrs:[ ("ben", 50) ]
+   in
+   let sc_early =
+     sc ~signatories:[ "ben" ] ~validity_lower:999
+       ~output_addrs:[ ("ben", 50) ]
+   in
+   let sc_wrong =
+     sc ~signatories:[ "cust" ] ~validity_lower:1000
+       ~output_addrs:[ ("ben", 50) ]
+   in
+   assert_bool (label ^ " +")
+     (Eval_reference.is_unit_success (eval_arts a sc_ok));
+   assert_bool (label ^ " −early")
+     (Eval_reference.is_failure (eval_arts a sc_early));
+   assert_bool (label ^ " −sig")
+     (Eval_reference.is_failure (eval_arts a sc_wrong))
+  in
+  let check_refund ~label compile path =
+   let out = compile (read_file path) in
+   let a = assert_arts ~label out in
+   let sc_ok =
+     sc ~signatories:[ "cust" ] ~validity_lower:0
+       ~output_addrs:[ ("ben", 50) ]
+   in
+   let sc_wrong =
+     sc ~signatories:[ "ben" ] ~validity_lower:0
+       ~output_addrs:[ ("ben", 50) ]
+   in
+   assert_bool (label ^ " +")
+     (Eval_reference.is_unit_success (eval_arts a sc_ok));
+   assert_bool (label ^ " −sig")
+     (Eval_reference.is_failure (eval_arts a sc_wrong))
+  in
+  let compile_pascard s = Cabol_pascard.Pascard.compile_source s in
+  let compile_adabasic s = Cabol_adabasic.Surface.parse_and_compile s in
+  let compile_cardalog s = Cabol_cardalog.Surface.compile s in
+  let compile_karda s = Cabol_karda.Surface.compile_auto s in
+  check_claim ~label:"FC01 pascard claim" compile_pascard
+   (fam_path [ "contracts"; "FC01-vesting"; "pascard"; "claim.pascard" ]);
+  check_refund ~label:"FC01 pascard refund" compile_pascard
+   (fam_path [ "contracts"; "FC01-vesting"; "pascard"; "refund.pascard" ]);
+  check_claim ~label:"FC01 adabasic claim" compile_adabasic
+   (fam_path [ "contracts"; "FC01-vesting"; "adabasic"; "claim.abas" ]);
+  check_refund ~label:"FC01 adabasic refund" compile_adabasic
+   (fam_path [ "contracts"; "FC01-vesting"; "adabasic"; "refund.abas" ]);
+  check_claim ~label:"FC01 cardalog claim" compile_cardalog
+   (fam_path [ "contracts"; "FC01-vesting"; "cardalog"; "claim.clog" ]);
+  check_refund ~label:"FC01 cardalog refund" compile_cardalog
+   (fam_path [ "contracts"; "FC01-vesting"; "cardalog"; "refund.clog" ]);
+  check_claim ~label:"FC01 karda claim" compile_karda
+   (fam_path [ "contracts"; "FC01-vesting"; "karda"; "claim.karda" ]);
+  check_refund ~label:"FC01 karda refund" compile_karda
+   (fam_path [ "contracts"; "FC01-vesting"; "karda"; "refund.karda" ])
+
+(** {1 FC03 multisig threshold residual SC ×4 FE} *)
+let check_fc03 ~label compile path =
+  let out = compile (read_file path) in
+  let a = assert_arts ~label out in
+  let sc_ok =
+   sc ~signatories:[ "a1"; "a2" ] ~validity_lower:0
+     ~output_addrs:[ ("ben", 1) ]
+  in
+  let sc_bad =
+   sc ~signatories:[ "a1" ] ~validity_lower:0
+     ~output_addrs:[ ("ben", 1) ]
+  in
+  assert_bool (label ^ " +2-of-3")
+   (Eval_reference.is_unit_success (eval_arts a sc_ok));
+  assert_bool (label ^ " −1-of-3")
+   (Eval_reference.is_failure (eval_arts a sc_bad))
+
+let test_fc03_pascard _ =
+  check_fc03 ~label:"FC03 pascard"
+   (fun s -> Cabol_pascard.Pascard.compile_source s)
+   (fam_path [ "contracts"; "FC03-multisig-threshold"; "pascard"; "port.pascard" ])
+
+let test_fc03_adabasic _ =
+  check_fc03 ~label:"FC03 adabasic"
+   (fun s -> Cabol_adabasic.Surface.parse_and_compile s)
+   (fam_path [ "contracts"; "FC03-multisig-threshold"; "adabasic"; "port.abas" ])
+
+let test_fc03_cardalog _ =
+  check_fc03 ~label:"FC03 cardalog"
+   (fun s -> Cabol_cardalog.Surface.compile s)
+   (fam_path [ "contracts"; "FC03-multisig-threshold"; "cardalog"; "port.clog" ])
+
+let test_fc03_karda _ =
+  check_fc03 ~label:"FC03 karda"
+   (fun s -> Cabol_karda.Surface.compile_auto s)
+   (fam_path [ "contracts"; "FC03-multisig-threshold"; "karda"; "port.karda" ])
+
 (** {1 FC07 gift residual SC} *)
 
 let test_fc07_all_fe _ =
@@ -196,17 +293,11 @@ let test_fc05_cancel_pascard _ =
   assert_bool "cancel +" (Eval_reference.is_unit_success (eval_arts a sc_ok));
   assert_bool "cancel −" (Eval_reference.is_failure (eval_arts a sc_bad))
 
-(** Defect files present for N/A contracts. *)
 let test_defects_file_exists _ =
   assert_bool "DEFECTS.md"
     (Sys.file_exists (fam_path [ "DEFECTS.md" ]));
   assert_bool "PORTFOLIO.md"
-    (Sys.file_exists (fam_path [ "PORTFOLIO.md" ]));
-  assert_bool "FC03 N/A"
-    (Sys.file_exists
-       (fam_path
-          [ "contracts"; "FC03-multisig-threshold"; "pascard"; "NOT-APPLICABLE.md"
-          ]))
+    (Sys.file_exists (fam_path [ "PORTFOLIO.md" ]))
 
 let suite =
   "family-portfolio"
@@ -215,10 +306,15 @@ let suite =
          "FC01 adabasic vesting residual −/+" >:: test_fc01_adabasic;
          "FC01 cardalog vesting residual" >:: test_fc01_cardalog;
          "FC01 karda vesting residual −/+" >:: test_fc01_karda;
+         "FC01 claim/refund residual ×4 FE" >:: test_fc01_claim_refund_all_fe;
+         "FC03 pascard multisig threshold residual" >:: test_fc03_pascard;
+         "FC03 adabasic multisig threshold residual" >:: test_fc03_adabasic;
+         "FC03 cardalog multisig threshold residual" >:: test_fc03_cardalog;
+         "FC03 karda multisig threshold residual" >:: test_fc03_karda;
          "FC07 gift residual ×4 FE" >:: test_fc07_all_fe;
          "FC05 vault claim residual pascard" >:: test_fc05_vault_claim_pascard;
          "FC05 vault cancel residual pascard" >:: test_fc05_cancel_pascard;
-         "portfolio docs + N/A markers" >:: test_defects_file_exists;
+         "portfolio docs" >:: test_defects_file_exists;
        ]
 
 let () = run_test_tt_main suite

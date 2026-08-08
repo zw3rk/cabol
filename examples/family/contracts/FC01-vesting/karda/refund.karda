@@ -1,0 +1,2 @@
+% FC01 vesting refund residual SC
+ASSERT "cust" IN SIGNERS

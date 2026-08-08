@@ -1,0 +1,3 @@
+% FC01 vesting claim residual SC
+ASSERT "ben" IN SIGNERS
+VALID-LOWER >= 1000

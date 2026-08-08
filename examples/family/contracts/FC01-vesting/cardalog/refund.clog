@@ -1,0 +1,3 @@
+% FC01 vesting refund residual SC
+tx_signed_by(cust).
+:- residual_sc.

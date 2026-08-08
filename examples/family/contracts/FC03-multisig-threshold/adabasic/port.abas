@@ -1,0 +1,4 @@
+' FC03 multisig threshold residual SC
+PROGRAM FamilyMultisigThreshold
+REQUIRE SIGNER_COUNT 2 OF a1 a2 a3
+ACCEPT
