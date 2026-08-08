@@ -33,6 +33,7 @@ let body_kind (s : Pascard.Ast.stmt) : string =
   | Pascard.Ast.Seq _ -> "seq"
   | Pascard.Ast.Let _ -> "let"
   | Pascard.Ast.Require _ -> "require"
+  | Pascard.Ast.Require_cardano _ -> "require-cardano"
   | Pascard.Ast.RequireLovelaceLeq _ -> "require-lovelace-leq"
   | Pascard.Ast.RequireValueLeq _ -> "require-value-leq"
   | Pascard.Ast.Call_stmt _ -> "call"

@@ -58,12 +58,24 @@ let pp_require (e : expr) : string =
       Printf.sprintf "require-le %s %s" (pp_operand a) (pp_operand b)
   | other -> "require " ^ pp_expr other
 
+let pp_cardano_predicate = function
+  | Cardano_signed_by signer ->
+      "require Context.Tx.SignedBy(" ^ signer ^ ")"
+  | Cardano_signer_count_at_least (threshold, authorized) ->
+      Printf.sprintf "require Context.Tx.SignerCountAtLeast(%d, %s)" threshold
+        (String.concat ", " authorized)
+  | Cardano_validity_starts_at_or_after n ->
+      Printf.sprintf "require Context.Validity.StartsAtOrAfter(%d)" n
+  | Cardano_value_paid_to_at_least (addr, n) ->
+      Printf.sprintf "require Context.Tx.ValuePaidToAtLeast(%s, %d)" addr n
+
 let rec pp_stmt (s : stmt) : string =
   match s with
   | Accept -> "accept"
   | Reject msg ->
       if String.trim msg = "" then "reject" else "reject " ^ msg
   | Require (e, _) -> pp_require e
+  | Require_cardano predicate -> pp_cardano_predicate predicate
   | RequireLovelaceLeq { need; have; _ } ->
       Printf.sprintf "lovelace-leq %d %d" need have
   | RequireValueLeq { need_lovelace; have_lovelace; _ } ->

@@ -29,6 +29,12 @@ type expr =
       [PUnConstrData] → [PFstPair] tag dispatch + field projection without
       host injection. *)
 
+type cardano_predicate =
+  | Cardano_signed_by of string
+  | Cardano_signer_count_at_least of int * string list
+  | Cardano_validity_starts_at_or_after of int
+  | Cardano_value_paid_to_at_least of string * int
+
 type stmt =
   | Accept
   | Reject of string
@@ -36,6 +42,7 @@ type stmt =
   | Seq of stmt * stmt
   | Let of string * expr * stmt
   | Require of expr * string
+  | Require_cardano of cardano_predicate
   | RequireLovelaceLeq of { need : int; have : int; message : string }
   | RequireValueLeq of {
       need_lovelace : int;

@@ -42,4 +42,21 @@
     Returns [Error] for empty program name, unbound [Var], unsupported
     comparisons, or unsupported [Seq] left. *)
 
+type cardano_plan =
+  | Scalar of {
+      signers : string list;
+      deadline : int option;
+      paid : (string * int) option;
+    }
+  | Threshold of { threshold : int; authorized : string list }
+
+type lowered_program =
+  | Cps of Cabol_cps.Cps_ast.program
+  | Cardano of cardano_plan
+
+val lower_program : Ast.program -> (lowered_program, string) result
+(** Lower either an ordinary scalar program to CPS or a strict canonical
+    Cardano requirement sequence to a typed residual plan. *)
+
 val to_cps : Ast.program -> (Cabol_cps.Cps_ast.program, string) result
+(** Compatibility wrapper for ordinary scalar callers. *)
