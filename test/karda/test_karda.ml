@@ -5729,6 +5729,19 @@ let test_w11_b_signer_count_diagnostics _ =
     "SIGNER-COUNT 2 OF \"a1\" \"a1\"\n";
   assert_signer_count_error ~label:"malformed syntax" ~needle:"expected"
     "SIGNER-COUNT 2 \"a1\" \"a2\"\n";
+  List.iter
+    (fun (label, source) ->
+      assert_signer_count_error ~label ~needle:"reserved or operator token" source)
+    [
+      ( "unquoted structural token",
+       "SIGNER-COUNT 1 OF \"a1\" OF \"a2\"\n" );
+      ( "unquoted reserved token",
+       "SIGNER-COUNT 1 OF ACCEPT\n" );
+      ( "quoted reserved token",
+       "SIGNER-COUNT 1 OF \"OF\"\n" );
+      ( "operator token",
+       "SIGNER-COUNT 1 OF >=\n" );
+    ];
   assert_signer_count_error ~label:"multiple signer-count clauses" ~needle:"multiple"
     "SIGNER-COUNT 1 OF \"a1\"\nSIGNER-COUNT 1 OF \"a2\"\n";
   List.iter
@@ -5756,6 +5769,23 @@ let test_w11_b_signer_count_diagnostics _ =
     "SIGNER-COUNT 1 OF \"a1\"\nGARBAGE\n";
   assert_signer_count_unknown_error ~label:"trailing malformed vector leg"
     "SIGNER-COUNT 1 OF \"a1\"\nVALID-LOWER >= nope\n"
+
+let test_w11_b_signer_count_authorized_tokens _ =
+  List.iter
+    (fun (label, source) ->
+      assert_signer_count_error ~label ~needle:"reserved or operator token" source)
+    [
+      ("quoted OF", "SIGNER-COUNT 1 OF \"OF\"\n");
+      ("operator >=", "SIGNER-COUNT 1 OF >=\n");
+    ];
+  List.iter
+    (fun (label, source) ->
+      let out = Surface.compile_auto source in
+      ignore (assert_surface_artifacts ~label out))
+    [
+      ("quoted ordinary PKH", "SIGNER-COUNT 1 OF \"a1\"\n");
+      ("bare ordinary PKH", "SIGNER-COUNT 1 OF a1\n");
+    ]
 
 (** W11-B vesting remains two separately compiled source programs: claim
     checks beneficiary + validity, while refund checks the custodian signer. *)
@@ -5813,6 +5843,8 @@ let suite =
          >:: test_w11_b_signer_count_surface;
          "W11-B signer-count diagnostics"
          >:: test_w11_b_signer_count_diagnostics;
+         "W11-B signer-count authorized tokens"
+         >:: test_w11_b_signer_count_authorized_tokens;
          "W11-B vesting claim/refund surface programs"
          >:: test_w11_b_vesting_surface_programs;
 

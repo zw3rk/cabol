@@ -839,6 +839,34 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
       && s.[n - 1] = '"'
       && not (String.contains (String.sub s 1 (n - 2)) '"')
   in
+  let reserved_authorized_token s =
+    List.mem (upper s)
+      [
+        "ACCEPT";
+        "ASSERT";
+        "BY";
+        "GROUP";
+        "IN";
+        "JOIN";
+        "OF";
+        "PAID-TO";
+        "PROGRAM";
+        "REJECT";
+        "REQUIRE";
+        "ROW";
+        "SCHEMA";
+        "SIGNER";
+        "SIGNER-COUNT";
+        "SIGNERS";
+        "SUM";
+        "TABLE";
+        "THRESHOLD";
+        "CONSTRAINT";
+        "VALID-LOWER";
+        "IS";
+      ]
+  in
+  let operator_token s = List.mem s [ "="; "<>"; "<"; ">"; "<="; ">=" ] in
   if lines = [] then Error "karda vector: empty"
   else
     let signers = ref [] in
@@ -913,7 +941,18 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
                                  nonempty token"
                           else
                             let authorized = List.map strip_q authorized in
-                            if List.exists (( = ) "") authorized then
+                            if
+                              List.exists
+                                (fun token ->
+                                  reserved_authorized_token token
+                                  || operator_token token)
+                                authorized
+                            then
+                              refuse :=
+                                Some
+                                  "karda vector SIGNER-COUNT: authorized PKH \
+                                   cannot be a reserved or operator token"
+                            else if List.exists (( = ) "") authorized then
                               refuse :=
                                 Some
                                   "karda vector SIGNER-COUNT: authorized PKH \
