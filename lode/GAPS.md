@@ -51,10 +51,11 @@ avoiding bank-05's failed **input-side** walk.
     Never reached Obligations/Theorems.
     (`bank-04-output-datum-walk-nogo-run.log`, logDigest
     `91529efefea95ec22cb50d6c0245de2c44dd99b13f2e7d17bb22726396212243`).
-  - v2: identical — `CabolBlaster.Prepared` **timed out at 600s**, lean at
-    ~100% CPU for 8+ min, no Prepared progress.
-    (`bank-04-output-datum-walk-nogo-v2-literal0.log`, logDigest
-    `d13c6d312fa08f294d19700621da9d99c1ddf4d2db459560c14ecd91cbf2f495`).
+  - v2: thrash kill during Prepared — lean stuck past `Built Spec` with no
+    Prepared/Obligations progress; process **SIGTERM** (`make` Error 143) after
+    ~7 min wall (kill thrash early; same stall class as v1's 600s timeout).
+    Full log: `bank-04-output-datum-walk-nogo-v2-literal0.log`, logDigest
+    `40a5ce26dea0b5016d39c8ac62e27bdeed1ebd185f0b5644651859c36574ed19`.
   - Baseline (revert of both variants): bank-04 Theorems **Valid ~240s**
     (`test/blaster_evidence/bank-04-lifecycle.json`, unchanged).
 - **Conclusion:** the `read-output-datum-field-int` primitive, regardless of

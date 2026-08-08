@@ -109,18 +109,3 @@ the fuel 600→800 cliff (wave-4 I2).
 ## Progress log
 
 - (fill when `/goal` starts and when each MM reports VERDICT)
-- **2026-08-08 hybrid-pilot2 (WO-B) VERDICT: no-go (measured).** Chose bank-04
-  (forged-account drain). Attempted the **output-side** datum walk
-  (`read-output-datum-field-int`) — bank-10's proven primitive — to avoid
-  bank-05's failed input-side walk. Two variants (computed-expression + literal-0)
-  both timed out at `CabolBlaster.Prepared` 600s with ~100% CPU and zero
-  progress past `Built Spec` (never reached Obligations/Theorems). The datum
-  walk inflates bank-04's residualization past the lake/SMT budget — same
-  super-linear `#prep_uplc` blowup as bank-05. Residual source reverted; product
-  `Valid` retained (bank-04 `cabolHash a93b3ea0…` unchanged);
-  `bugInResidual` stays `partial` (R4). `make test-blaster-status` PASS 24/24.
-  No-go docs in `lode/GAPS.md` + `lode/BLASTER_CORPUS_WRITEUP.md` (bank-04
-  section); logs under `SCRATCH/b04-pilot2/`. Both datum-walk primitives
-  (input-side bank-05, output-side bank-04) are now measured no-gos for the R4
-  hybrid banks; the residual-strengthening ceiling for 01/04/07/08 is the
-  redeemer-leaf model they already carry.

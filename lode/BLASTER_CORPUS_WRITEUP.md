@@ -389,11 +389,12 @@ input-side walk. The theorem pins `OUTPUT 1 ... DATUM-FIELD 0 = 0` and the pin
 context hardcodes `out1` field 0 = 0, so the REJECT was expected to
 auto-discharge at the pin. **Outcome: no-go — SMT/lake thrash.**
 
-- v1 (computed-expression) and v2 (literal-zero) both timed out at
-  `CabolBlaster.Prepared` 600s — lean at ~100% CPU for 8–10 min past
-  `Built CabolBlaster.Spec`, no Prepared/Obligations progress. Never reached
-  Theorems. Logs under `SCRATCH/b04-pilot2/` (not git-tracked); logDigests in
-  `lode/GAPS.md`.
+- v1 (computed-expression): `CabolBlaster.Prepared` timed out at 600s — lean
+  ~100% CPU for ~10 min past `Built CabolBlaster.Spec`, no Prepared/Obligations
+  progress. v2 (literal-zero): same stall class; SIGTERM thrash-kill (~7 min
+  wall, `make` Error 143) before the 600s lake timeout line landed. Neither
+  reached Theorems. Logs under `SCRATCH/b04-pilot2/` (not git-tracked);
+  logDigests in `lode/GAPS.md`.
 - The `read-output-datum-field-int` primitive, regardless of comparison target,
   inflates the bank-04 residualization past the lake/SMT budget — the same
   super-linear `#prep_uplc` blowup as bank-05. Product `Valid` is **retained by
