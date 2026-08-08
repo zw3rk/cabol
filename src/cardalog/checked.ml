@@ -1,4 +1,5 @@
-(** Additive typed and source-order-checked CardaLog IR. *)
+(** Additive typed CardaLog IR. [check_program] retains source-order safety;
+    [check_declarative_program] validates rule bodies without scheduling them. *)
 
 module StringMap = Map.Make (String)
 module StringSet = Set.Make (String)
@@ -550,6 +551,70 @@ let check_program (source : Syntax.program) : (program, error) result =
     | [] -> Ok (List.rev checked)
     | statement :: rest ->
         let* checked_statement = check_statement environment statement in
+        loop (checked_statement :: checked) rest
+  in
+  loop [] source
+
+let check_declarative_goal (environment : signature StringMap.t)
+    (variables : variables) (source : Syntax.goal Syntax.located) :
+    (goal * variables, error) result =
+  let* atom, variables, _signature =
+    check_atom environment variables source.node.atom
+  in
+  Ok
+    ( {
+        source = source.node;
+        span = source.span;
+        negated = source.node.negated;
+        atom;
+        binding_before = [];
+        binding_after = [];
+      },
+      variables )
+
+let check_declarative_rule (environment : signature StringMap.t)
+    (source : Syntax.rule) (span : Syntax.span) : (rule, error) result =
+  let* head, variables, _signature =
+    check_atom environment StringMap.empty source.head
+  in
+  let rec check_body variables checked = function
+    | [] -> Ok { source; span; head; body = List.rev checked }
+    | goal :: rest ->
+        let* checked_goal, variables =
+          check_declarative_goal environment variables goal
+        in
+        check_body variables (checked_goal :: checked) rest
+  in
+  check_body variables [] source.body
+
+let check_declarative_statement (environment : signature StringMap.t)
+    (source : Syntax.statement Syntax.located) : (statement, error) result =
+  match source.node with
+  | Syntax.Predicate declaration ->
+      Ok
+        {
+          source = source.node;
+          span = source.span;
+          form = Predicate (checked_declaration { node = declaration; span = source.span });
+        }
+  | Syntax.Fact atom ->
+      let* atom = check_fact environment atom in
+      Ok { source = source.node; span = source.span; form = Fact atom }
+  | Syntax.Rule rule ->
+      let* rule = check_declarative_rule environment rule source.span in
+      Ok { source = source.node; span = source.span; form = Rule rule }
+  | Syntax.Query goals ->
+      let* query = check_query environment goals source.span in
+      Ok { source = source.node; span = source.span; form = Query query }
+
+let check_declarative_program (source : Syntax.program) : (program, error) result =
+  let* environment = collect_declarations source in
+  let rec loop checked = function
+    | [] -> Ok (List.rev checked)
+    | statement :: rest ->
+        let* checked_statement =
+          check_declarative_statement environment statement
+        in
         loop (checked_statement :: checked) rest
   in
   loop [] source

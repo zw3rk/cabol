@@ -36,8 +36,11 @@ val compile_smoke :
     to [Surface] or the RelCore compilation paths. *)
 module Syntax : module type of Syntax
 
-(** Additive typed and source-order-checked Horn IR. *)
+(** Additive typed Horn IR. [Checked.check_program] retains source-order
+    safety; [Checked.check_declarative_program] is the normal source-pipeline
+    checker before [Planner.plan]. *)
 module Checked : module type of Checked
 
-(** Pure C3a finite dependency/stratification and mode planner. *)
+(** Pure C3b finite dependency/stratification and mode planner. The normal
+    source pipeline is [Syntax.parse] -> declarative [Checked] -> [Planner]. *)
 module Planner : module type of Planner

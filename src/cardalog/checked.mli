@@ -1,8 +1,10 @@
-(** Typed and source-order-checked CardaLog IR.
+(** Typed CardaLog IR.
 
     This layer is deliberately independent of [Relcore], [Surface], and all
     compiler routes. It establishes nominal scalar types, declaration
-    signatures, source-order binding safety, and located diagnostics only. *)
+    signatures, and located diagnostics. [check_program] additionally retains
+    source-order binding safety; [check_declarative_program] does not schedule
+    rule bodies. Queries remain subject to strict source-order validation. *)
 
 type typ =
   | Integer
@@ -98,3 +100,12 @@ val format_error : error -> string
 val string_of_error : error -> string
 
 val check_program : Syntax.program -> (program, error) result
+
+(** [check_declarative_program] performs declaration, predicate, arity, type,
+    and source-node validation without treating rule-body order as semantic.
+    Rule binding snapshots are intentionally neutral and non-authoritative:
+    they are valid only as input to [Planner] scheduling. Direct callers must
+    consume the [Planner.rule_plan.goals] scheduled-goal bindings rather than
+    rule input-goal snapshots. Queries retain strict mode and groundness
+    validation. *)
+val check_declarative_program : Syntax.program -> (program, error) result

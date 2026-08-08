@@ -1,4 +1,4 @@
-(** Pure C3a dependency, stratification, finite-bound, and mode analysis. *)
+(** Pure C3b dependency, stratification, finite-bound, and mode analysis. *)
 
 module StringMap = Map.Make (String)
 module StringSet = Set.Make (String)
@@ -675,20 +675,24 @@ let schedule_rule declarations rule =
             in
             loop bound_after remaining (scheduled_goal :: scheduled)
         | Ok None ->
-            let source_index, goal = List.hd remaining in
-            let* declaration = declaration_for_goal declarations goal in
-            let block =
-              match block_for_goal declaration bound goal with
-              | Some block -> block
-              | None ->
-                  {
-                    span = goal.span;
-                    variables = [];
-                    description = "not runnable";
-                  }
-            in
-            let _ = source_index in
-            Error (blocked_error rule goal block)
+            (match remaining with
+            | [] ->
+                Error
+                  (make_error "CLOG-E2301" rule.span
+                     "rule has no remaining goals but could not be scheduled")
+            | (_source_index, goal) :: _ ->
+                let* declaration = declaration_for_goal declarations goal in
+                let block =
+                  match block_for_goal declaration bound goal with
+                  | Some block -> block
+                  | None ->
+                      {
+                        span = goal.span;
+                        variables = [];
+                        description = "not runnable";
+                      }
+                in
+                Error (blocked_error rule goal block))
         | Error _ as error -> error)
   in
   loop StringSet.empty indexed []
@@ -770,10 +774,12 @@ let explain plan =
   in
   String.concat "\n"
     ([
-       "cardalog planner C3a";
-       "integration: Checked source-order rejection remains authoritative; \
-        transformed located IR can exercise planner reordering";
-     ]
+      "cardalog planner C3b";
+      "source pipeline available: Planner.plan_source = Syntax.parse -> \
+       Checked.check_declarative_program -> Planner.plan";
+      "scheduler tie-break: among independently runnable goals, the earliest \
+       original source index wins";
+    ]
     @ limitation_lines @ scc_lines @ edge_lines @ predicate_lines @ rule_lines)
 
 let plan ~bounds (program : Checked.program) =
@@ -851,3 +857,23 @@ let plan ~bounds (program : Checked.program) =
     }
 
 let analyze = plan
+
+let plan_source ?(filename = "<string>") ~bounds source =
+  match Syntax.parse ~filename source with
+  | Error parse_error ->
+      Error
+        {
+          code = "CLOG-E2100";
+          span = parse_error.span;
+          message = parse_error.message;
+        }
+  | Ok syntax_program -> (
+      match Checked.check_declarative_program syntax_program with
+      | Error checked_error ->
+          Error
+            {
+              code = checked_error.code;
+              span = checked_error.span;
+              message = checked_error.message;
+            }
+      | Ok checked_program -> plan ~bounds checked_program)
