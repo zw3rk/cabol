@@ -35,12 +35,60 @@ let operator_of_token (token : Syntax.token) =
   | Operator Greater_equal -> Some Greater_equal
   | _ -> None
 
+let logical_operator_of_token (token : Syntax.token) =
+  match token.kind with
+  | Keyword And -> Some And
+  | Keyword Or -> Some Or
+  | _ -> None
+
 let comparison_operator = function
   | Equal | Not_equal | Less | Less_equal | Greater | Greater_equal -> true
-  | Multiply | Divide | Add | Subtract -> false
+  | Multiply | Divide | Add | Subtract | And | Or -> false
 
 let rec parse_expression ~fallback (tokens : Syntax.token list) =
-  parse_comparison ~fallback tokens
+  parse_or ~fallback tokens
+
+and parse_or ~fallback tokens =
+  let rec loop left rest =
+    match rest with
+    | token :: tail ->
+        (match logical_operator_of_token token with
+         | Some Or ->
+             (match parse_and ~fallback:(point_at_stop token.span) tail with
+              | Error error -> Error error
+              | Ok (right, after) ->
+                  let expression =
+                    make_expr (Binary (Or, left, right))
+                      { start = left.span.start; stop = right.span.stop }
+                  in
+                  loop expression after)
+         | _ -> Ok (left, rest))
+    | [] -> Ok (left, rest)
+  in
+  match parse_and ~fallback tokens with
+  | Error error -> Error error
+  | Ok (left, rest) -> loop left rest
+
+and parse_and ~fallback tokens =
+  let rec loop left rest =
+    match rest with
+    | token :: tail ->
+        (match logical_operator_of_token token with
+         | Some And ->
+             (match parse_comparison ~fallback:(point_at_stop token.span) tail with
+              | Error error -> Error error
+              | Ok (right, after) ->
+                  let expression =
+                    make_expr (Binary (And, left, right))
+                      { start = left.span.start; stop = right.span.stop }
+                  in
+                  loop expression after)
+         | _ -> Ok (left, rest))
+    | [] -> Ok (left, rest)
+  in
+  match parse_comparison ~fallback tokens with
+  | Error error -> Error error
+  | Ok (left, rest) -> loop left rest
 
 and parse_comparison ~fallback tokens =
   match parse_additive ~fallback tokens with

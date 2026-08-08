@@ -107,6 +107,8 @@ type binary_operator =
   | Less_equal
   | Greater
   | Greater_equal
+  | And
+  | Or
 
 type expr = {
   node : expr_node;

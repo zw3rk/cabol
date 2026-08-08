@@ -1,4 +1,6 @@
-(** A4c — bounded SIGNER_PRESENT fixture lowering. *)
+(** A4c bounded SIGNER_PRESENT fixture lowering, extended in A4d with
+    short-circuit Boolean graphs for the fixed pairwise 2-of-3 FC03 fixture.
+    This is not a general N-of-M or threshold implementation. *)
 
 module Core = Basic_core
 module Eval = Basic_eval
@@ -21,6 +23,7 @@ type prepared = {
   declared_max : Z.t;
   signer_bytes : string list;
   required_bytes : string;
+  required_signers : (string * string) list;
 }
 
 type lowering = {
@@ -151,6 +154,19 @@ let rec validate_expression (expression : Core.expr) :
         error_at expression.Core.span malformed_core
           "Parenthesized Core expression changed its type"
       else validate_expression inner
+  | Core.Binary (Core.And, left, right)
+  | Core.Binary (Core.Or, left, right) ->
+      if not (same_type expression.Core.typ Core.Boolean)
+         || not (same_type left.Core.typ Core.Boolean)
+         || not (same_type right.Core.typ Core.Boolean)
+      then
+        error_at expression.Core.span malformed_core
+          "logical Core operands and result must be Boolean"
+      else
+        (match validate_expression left, validate_expression right with
+         | Error error, _ | _, Error error -> Error error
+         | Ok left_intrinsic, Ok right_intrinsic ->
+             Ok (left_intrinsic @ right_intrinsic))
   | Core.Name _ ->
       error_at expression.Core.span unsupported_core_expression
         "A4c supports names only as SIGNER_PRESENT operands"
@@ -282,6 +298,70 @@ let validate_type_and_bound contract signers_expression =
       error_at signers_expression.Core.span fixture_nominal_mismatch
         "SIGNER_PRESENT first operand must be a declared bounded list"
 
+let validate_parameter_inventory contract validator =
+  let duplicate_name names (parameter : Core.binding) =
+    List.exists
+      (fun (name : string) -> String.equal name (key parameter.Core.declared_name))
+      names
+  in
+  match validator.Core.parameters with
+  | [] ->
+      error_at validator.Core.span fixture_arity
+        "A4d fixtures require a list parameter and at least one required signer parameter"
+  | list_parameter :: required_parameters ->
+      if list_parameter.Core.kind <> Core.Parameter then
+        error_at list_parameter.Core.span malformed_core
+          "validator's first parameter must have Parameter binding kind"
+      else if required_parameters = [] then
+        error_at validator.Core.span fixture_arity
+          "A4d fixtures require at least one required signer parameter"
+      else
+        let rec unique names = function
+          | [] -> Ok ()
+          | parameter :: rest ->
+              if duplicate_name names parameter then
+                error_at parameter.Core.span malformed_core
+                  "validator parameters contain a duplicate or case-folded name"
+              else unique (key parameter.Core.declared_name :: names) rest
+        in
+        (match unique [] validator.Core.parameters with
+         | Error error -> Error error
+         | Ok () ->
+             let list_expression : Core.expr =
+               { Core.node = Core.Name list_parameter;
+                 typ = list_parameter.Core.typ;
+                 span = list_parameter.Core.span }
+             in
+             (match list_parameter.Core.typ with
+              | Core.List (reference, Core.PaymentKeyHash, declared_max) ->
+                  (match list_declaration contract reference.Core.name with
+                   | Some (declaration : Core.list_declaration)
+                     when declaration.Core.element_type = Core.PaymentKeyHash
+                          && Z.equal declaration.Core.max_size declared_max ->
+                       let rec required = function
+                         | [] -> Ok (list_parameter, required_parameters,
+                                     declaration.Core.list_name, declared_max)
+                         | parameter :: _rest when
+                             parameter.Core.kind <> Core.Parameter ->
+                             error_at parameter.Core.span malformed_core
+                               "required signer parameter has the wrong binding kind"
+                         | parameter :: _rest when
+                             not (same_type parameter.Core.typ Core.PaymentKeyHash) ->
+                             error_at parameter.Core.span fixture_nominal_mismatch
+                               "required signer parameters must be PaymentKeyHash"
+                         | _ :: rest -> required rest
+                       in
+                       required required_parameters
+                   | _ ->
+                       error_at list_expression.Core.span fixture_nominal_mismatch
+                         "SIGNER_PRESENT list declaration metadata is inconsistent")
+              | Core.List _ ->
+                  error_at list_expression.Core.span fixture_nominal_mismatch
+                    "SIGNER_PRESENT list parameter must contain PaymentKeyHash elements"
+              | _ ->
+                  error_at list_expression.Core.span fixture_nominal_mismatch
+                    "validator's first parameter must be a declared bounded list"))
+
 let prepare_core ?validator ~filename ~source (contract : Core.contract)
     (arguments : Eval.value list) : (prepared, error) result =
   match find_validator ?validator contract with
@@ -301,11 +381,12 @@ let prepare_core ?validator ~filename ~source (contract : Core.contract)
               | [] ->
                   error_at contract.Core.span malformed_core
                     "Core function inventory changed during A4c preparation")
-           else if List.length validator.Core.parameters <> 2 then
-             error_at validator.Core.span fixture_arity
-               "A4c SIGNER_PRESENT fixtures require exactly two parameters"
            else
-             (match validate_sequence validator.Core.body with
+             (match validate_parameter_inventory contract validator with
+              | Error error -> Error error
+              | Ok (list_parameter, required_parameters, list_type_name,
+                   declared_max) ->
+               match validate_sequence validator.Core.body with
               | Error error -> Error error
               | Ok { intrinsic = []; falls_through = true } ->
                   error_at validator.Core.span malformed_core
@@ -324,25 +405,22 @@ let prepare_core ?validator ~filename ~source (contract : Core.contract)
                    | Error error, _ | _, Error error -> Error error
                    | Ok (signers_expression, signer_expression),
                      Ok (_, first_signers_binding, _, first_signer_binding) ->
-                       let parameter_pair_ok =
-                         match validator.Core.parameters with
-                         | [ list_parameter; required_parameter ] ->
-                             same_binding list_parameter first_signers_binding
-                             && same_binding required_parameter first_signer_binding
-                         | _ -> false
+                       let list_parameter_ok =
+                         same_binding list_parameter first_signers_binding
                        in
-                       if not parameter_pair_ok then
+                       let required_parameter_ok =
+                         List.exists
+                           (fun parameter ->
+                             same_binding parameter first_signer_binding)
+                           required_parameters
+                       in
+                       if not list_parameter_ok then
                          error_at signers_expression.Core.span fixture_arity
-                           "SIGNER_PRESENT operands must be the validator's list and signer parameters"
-                       else if
-                         not (same_type signer_expression.Core.typ
-                                Core.PaymentKeyHash)
-                         || not (same_type first_signer_binding.Core.typ
-                                  Core.PaymentKeyHash)
-                       then
+                           "SIGNER_PRESENT list operand must be the validator's first parameter"
+                       else if not required_parameter_ok then
                          error_at signer_expression.Core.span
                            fixture_nominal_mismatch
-                           "SIGNER_PRESENT required operand must be PaymentKeyHash"
+                           "SIGNER_PRESENT required operand must be a visible required signer parameter"
                        else
                          let rec validate_remaining = function
                            | [] -> Ok ()
@@ -353,15 +431,16 @@ let prepare_core ?validator ~filename ~source (contract : Core.contract)
                                 with
                                 | Error error, _ | _, Error error -> Error error
                                 | Ok _, Ok (_, next_signers_binding, _, next_signer_binding) ->
-                                    if same_binding first_signers_binding
-                                         next_signers_binding
-                                       && same_binding first_signer_binding
-                                            next_signer_binding
+                                    if same_binding list_parameter next_signers_binding
+                                       && List.exists
+                                            (fun parameter ->
+                                              same_binding parameter next_signer_binding)
+                                            required_parameters
                                     then validate_remaining remaining
                                     else
                                       error_at next.Core.span
                                         fixture_nominal_mismatch
-                                        "all SIGNER_PRESENT intrinsics must use the selected parameter pair")
+                                        "all SIGNER_PRESENT intrinsics must use the first list and a visible required signer parameter")
                          in
                          (match validate_remaining rest with
                         | Error error -> Error error
@@ -371,9 +450,11 @@ let prepare_core ?validator ~filename ~source (contract : Core.contract)
                                  signers_expression
                              with
                              | Error error -> Error error
-                             | Ok (list_type_name, declared_max) ->
+                             | Ok _ ->
                                  (match arguments with
-                                  | [ list_value; required_value ] ->
+                                  | list_value :: required_values
+                                    when List.length required_values =
+                                         List.length required_parameters ->
                                       let list_span = signers_expression.Core.span in
                                       let required_span = signer_expression.Core.span in
                                       (match list_value with
@@ -414,34 +495,55 @@ let prepare_core ?validator ~filename ~source (contract : Core.contract)
                                              (match collect [] elements with
                                               | Error error -> Error error
                                               | Ok signer_bytes ->
-                                                  (match required_value with
-                                                   | Eval.PaymentKeyHash required_bytes ->
-                                                       Ok
-                                                         { contract;
-                                                           validator;
-                                                           source_filename = filename;
-                                                           source_content = source;
-                                                           list_type_name;
-                                                           declared_max;
-                                                           signer_bytes;
-                                                           required_bytes }
-                                                   | Eval.ByteString _
-                                                   | Eval.Credential _
-                                                   | Eval.Integer _
-                                                   | Eval.Boolean _
-                                                   | Eval.PosixTime _
-                                                   | Eval.Enum _
-                                                   | Eval.Record _
-                                                   | Eval.List _ ->
-                                                       error_at required_span
-                                                         fixture_nominal_mismatch
-                                                         "required signer fixture must be PaymentKeyHash"))
+                                                  let rec collect_required reversed
+                                                      (parameters : Core.binding list)
+                                                      values =
+                                                    match parameters, values with
+                                                    | [], [] -> Ok (List.rev reversed)
+                                                    | parameter :: parameters,
+                                                      value :: values ->
+                                                        (match value with
+                                                         | Eval.PaymentKeyHash bytes ->
+                                                             collect_required
+                                                               ((parameter.Core.declared_name,
+                                                                 bytes) :: reversed)
+                                                               parameters values
+                                                         | _ ->
+                                                             error_at required_span
+                                                               fixture_nominal_mismatch
+                                                               "required signer fixture must be PaymentKeyHash")
+                                                    | _ ->
+                                                        error_at validator.Core.span fixture_arity
+                                                          "required signer fixture arity changed"
+                                                  in
+                                                  (match
+                                                     collect_required []
+                                                       required_parameters required_values
+                                                   with
+                                                   | Error error -> Error error
+                                                   | Ok required_signers ->
+                                                       (match required_signers with
+                                                        | (_, required_bytes) :: _ ->
+                                                            Ok
+                                                              { contract;
+                                                                validator;
+                                                                source_filename = filename;
+                                                                source_content = source;
+                                                                list_type_name;
+                                                                declared_max;
+                                                                signer_bytes;
+                                                                required_bytes;
+                                                                required_signers }
+                                                        | [] ->
+                                                            error_at validator.Core.span
+                                                              fixture_arity
+                                                              "required signer set must not be empty")))
                                        | _ ->
                                            error_at list_span fixture_nominal_mismatch
                                              "injected fixture must begin with a nominal Signers list")
                                   | _ ->
                                       error_at validator.Core.span fixture_arity
-                                        "A4c SIGNER_PRESENT fixtures require exactly two injected values"))))))
+                                        "fixture arguments must match the validator parameter arity"))))))
 
 let check_source ~filename source = Basic_check.check_source ~filename source
 
@@ -580,6 +682,21 @@ let rec walk_signers state tag required span remaining list_var result_cont =
          in
          Ok (head_term, state))
 
+let required_bytes_for prepared expression =
+  match operand_name expression with
+  | Error error -> Error error
+  | Ok (_, binding) ->
+      (match
+         List.find_opt
+           (fun (name, _) ->
+             String.equal (key name) (key binding.Core.declared_name))
+           prepared.required_signers
+       with
+       | Some (_, bytes) -> Ok bytes
+       | None ->
+           error_at expression.Core.span fixture_nominal_mismatch
+             "SIGNER_PRESENT required operand is not in the prepared signer set")
+
 let rec lower_expression prepared state (expression : Core.expr) continuation =
   match expression.Core.node with
   | Core.Bool value when same_type expression.Core.typ Core.Boolean ->
@@ -590,13 +707,58 @@ let rec lower_expression prepared state (expression : Core.expr) continuation =
   | Core.Parenthesized inner ->
       lower_expression prepared state inner continuation
   | Core.Signer_present { signers; signer } ->
-      let tag, state = fresh state "signer" expression.Core.span in
-      let list_after state list_var =
-        walk_signers state tag prepared.required_bytes signer.Core.span
-          (List.length prepared.signer_bytes) list_var continuation
+      (match required_bytes_for prepared signer with
+       | Error error -> Error error
+       | Ok required_bytes ->
+           let tag, state = fresh state "signer" expression.Core.span in
+           let list_after state list_var =
+             walk_signers state tag required_bytes signer.Core.span
+               (List.length prepared.signer_bytes) list_var continuation
+           in
+           build_signer_list state tag prepared.signer_bytes signers.Core.span
+             list_after)
+  | Core.Binary ((Core.And as operator), left, right)
+  | Core.Binary ((Core.Or as operator), left, right)
+    when same_type expression.Core.typ Core.Boolean
+         && same_type left.Core.typ Core.Boolean
+         && same_type right.Core.typ Core.Boolean ->
+      let left_continuation, state =
+        fresh state "logical_left_k" expression.Core.span
       in
-      build_signer_list state tag prepared.signer_bytes signers.Core.span
-        list_after
+      let left_result, state =
+        fresh state "logical_left_result" expression.Core.span
+      in
+      (match lower_expression prepared state right continuation with
+       | Error error -> Error error
+       | Ok (right_term, state) ->
+           let result_span = builder_span expression.Core.span in
+           let continuation_branch value =
+             Builder.cont_app result_span continuation
+               [ Builder.bool result_span value ]
+           in
+           let branches =
+             match operator with
+             | Core.And -> Ok (right_term, continuation_branch false)
+             | Core.Or -> Ok (continuation_branch true, right_term)
+             | _ ->
+                 error_at expression.Core.span unsupported_core_expression
+                   "non-logical operator reached the A4d lowerer"
+           in
+           (match branches with
+            | Error error -> Error error
+            | Ok (then_branch, else_branch) ->
+                let body =
+                  Builder.if_ result_span
+                    (Builder.var result_span left_result)
+                    then_branch else_branch
+                in
+                (match lower_expression prepared state left left_continuation with
+                 | Error error -> Error error
+                 | Ok (left_term, state) ->
+                     Ok
+                       (Builder.letcont result_span left_continuation [ left_result ]
+                          body left_term,
+                        state))))
   | _ ->
       error_at expression.Core.span unsupported_core_expression
         "unsupported Core expression reached the A4c lowerer"
@@ -703,12 +865,13 @@ let validate_prepared_core prepared =
   prepare_core ~validator:prepared.validator.Core.name
     ~filename:prepared.source_filename ~source:prepared.source_content
     prepared.contract
-    [ Eval.List
-        { type_name = prepared.list_type_name;
-          elements = List.map (fun bytes -> Eval.PaymentKeyHash bytes)
-            prepared.signer_bytes;
-          max_size = prepared.declared_max };
-      Eval.PaymentKeyHash prepared.required_bytes ]
+    (Eval.List
+       { type_name = prepared.list_type_name;
+         elements = List.map (fun bytes -> Eval.PaymentKeyHash bytes)
+           prepared.signer_bytes;
+         max_size = prepared.declared_max }
+     :: List.map (fun (_, bytes) -> Eval.PaymentKeyHash bytes)
+          prepared.required_signers)
 
 let lower prepared =
   match validate_prepared_core prepared with

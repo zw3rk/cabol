@@ -4,12 +4,14 @@ let precedence (node : expr_node) =
   match node with
   | Integer _ | Boolean _ | String _ | Identifier _ | Call _
   | Field_projection _ | Parenthesized _ ->
-      5
-  | Unary _ -> 4
-  | Binary ((Multiply | Divide), _, _) -> 3
-  | Binary ((Add | Subtract), _, _) -> 2
+      6
+  | Unary _ -> 5
+  | Binary ((Multiply | Divide), _, _) -> 4
+  | Binary ((Add | Subtract), _, _) -> 3
   | Binary ((Equal | Not_equal | Less | Less_equal | Greater | Greater_equal), _, _) ->
-      1
+      2
+  | Binary (And, _, _) -> 1
+  | Binary (Or, _, _) -> 0
 
 let binary_operator = function
   | Multiply -> "*"
@@ -22,6 +24,8 @@ let binary_operator = function
   | Less_equal -> "<="
   | Greater -> ">"
   | Greater_equal -> ">="
+  | And -> "AND"
+  | Or -> "OR"
 
 let unary_operator = function
   | Negate -> "-"

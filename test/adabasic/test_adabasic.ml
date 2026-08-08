@@ -5940,6 +5940,8 @@ let rec a2a_expr_shape (expression : Syntax_ast.expr) =
          | Syntax_ast.Less_equal -> "<="
          | Syntax_ast.Greater -> ">"
          | Syntax_ast.Greater_equal -> ">="
+         | Syntax_ast.And -> "AND"
+         | Syntax_ast.Or -> "OR"
       in
       "B(" ^ op ^ "," ^ a2a_expr_shape left ^ "," ^ a2a_expr_shape right ^ ")"
 
@@ -6461,6 +6463,8 @@ let rec a3a_core_expr_shape (expression : Basic_core.expr) =
         | Basic_core.Less_equal -> "<="
         | Basic_core.Greater -> ">"
         | Basic_core.Greater_equal -> ">="
+        | Basic_core.And -> "AND"
+        | Basic_core.Or -> "OR"
       in
       "B(" ^ symbol ^ "," ^ a3a_core_expr_shape left ^ ","
       ^ a3a_core_expr_shape right ^ ")"
@@ -7501,6 +7505,8 @@ let a3c_binary_shape = function
   | Syntax_ast.Less_equal -> "<="
   | Syntax_ast.Greater -> ">"
   | Syntax_ast.Greater_equal -> ">="
+  | Syntax_ast.And -> "AND"
+  | Syntax_ast.Or -> "OR"
 
 let a3c_unary_shape = function
   | Syntax_ast.Negate -> "-"
