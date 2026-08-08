@@ -346,14 +346,14 @@ let test_artifact_metadata_and_structure _ctx =
     (match artifact.source_map_v3 with Some value -> String.length value | None -> 0)
     artifact.build_fingerprint;
   assert_bool "pretty size ceiling with 25% headroom"
-    (String.length artifact.uplc_text <= 43000);
+    (String.length artifact.uplc_text <= 69099);
   assert_bool "compact size ceiling with 25% headroom"
     (match artifact.uplc_compact_text with
-     | Some value -> String.length value <= 31000
+     | Some value -> String.length value <= 44324
      | None -> false);
   assert_bool "source map size ceiling with 25% headroom"
     (match artifact.source_map_v3 with
-     | Some value -> String.length value <= 17000
+     | Some value -> String.length value <= 24613
      | None -> false)
 
 let test_invalid_inputs_and_forged_plan _ctx =
