@@ -53,6 +53,11 @@ let rec map_operation f operation =
     | I.Let (name, body) -> I.Let (name, map_operation f body)
     | I.Membership_each (left, right) ->
         I.Membership_each (map_operation f left, map_operation f right)
+    | I.Credential_each value -> I.Credential_each (map_operation f value)
+    | I.Equality_each (left, right) ->
+        I.Equality_each (map_operation f left, map_operation f right)
+    | I.Mask_where (source, mask) ->
+        I.Mask_where (map_operation f source, map_operation f mask)
     | I.Bool_to_int_each value -> I.Bool_to_int_each (map_operation f value)
     | I.Sum value -> I.Sum (map_operation f value)
     | I.Greater_equal (left, right) ->

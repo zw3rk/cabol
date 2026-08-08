@@ -11,6 +11,9 @@ type expr =
   | Name of string
   | Projection of string list
   | Int_each of expr located
+  | Credential_each of expr located
+  | Equality_each of expr located * expr located
+  | Mask_where of expr located * expr located
   | Membership of expr located * expr located
   | Reduction of reduction * expr located
   | Greater_equal of expr located * expr located
@@ -39,7 +42,7 @@ let is_ident_char c = is_ident_start c || (c >= '0' && c <= '9')
 type token_kind =
   | Ident of string | String of string | Integer of Z.t
   | Lbracket | Rbracket | Semicolon | Colon | Dot
-  | In | Apostrophe | Sum_op | Ge
+  | In | Where | Apostrophe | Equal | Sum_op | Ge
 type token = { kind : token_kind; first : int; last : int }
 
 let lex ~line_no line =
@@ -58,6 +61,9 @@ let lex ~line_no line =
       match line.[i] with
       | '[' -> one Lbracket | ']' -> one Rbracket | ';' -> one Semicolon
       | ':' -> one Colon | '.' -> one Dot | '\'' -> one Apostrophe
+      | '=' when i + 1 < String.length line && line.[i + 1] = '=' ->
+          fail (i + 1) "unexpected `==`; use single `=`"
+      | '=' -> one Equal
       | '+' when i + 1 < String.length line && line.[i + 1] = '/' ->
           loop (i + 2) ({ kind = Sum_op; first = i; last = i + 2 } :: acc)
       | '>' when i + 1 < String.length line && line.[i + 1] = '=' ->
@@ -100,7 +106,9 @@ let lex ~line_no line =
           let next = last (i + 1) in
           let text = String.sub line i (next - i) in
           let kind =
-            if text = "in" then In else Ident text
+            if text = "in" then In
+            else if text = "where" then Where
+            else Ident text
           in
           loop next ({ kind; first = i; last = next } :: acc)
       | _ -> fail (i + 1) "unexpected character"
@@ -126,20 +134,48 @@ let expect p kind message =
   | Some t when t.kind = kind -> ignore (take p); Ok t
   | _ -> parse_fail p message
 
-let rec parse_expr p = parse_ge p
+let rec parse_expr p = parse_where p
+and parse_where p =
+  match parse_ge p with
+  | Error _ as e -> e
+  | Ok source ->
+      if at p Where then
+        (match take p with
+         | None -> parse_fail p "expected `where`"
+         | Some _ ->
+         match parse_ge p with
+         | Error _ as e -> e
+         | Ok mask ->
+             Ok (located p (Mask_where (source, mask))
+                   (source.span.start_pos.column - 1)
+                   (mask.span.end_pos.column - 1)))
+      else Ok source
 and parse_ge p =
-  match parse_sum p with
+  match parse_equality p with
   | Error e -> Error e
   | Ok left ->
       if at p Ge then
         (match take p with
          | None -> parse_fail p "expected `>=`"
          | Some _ ->
-             (match parse_sum p with
+             (match parse_equality p with
               | Error e -> Error e
               | Ok right -> Ok (located p (Greater_equal (left, right))
                                   (left.span.start_pos.column - 1)
                                   (right.span.end_pos.column - 1))))
+      else Ok left
+and parse_equality p =
+  match parse_sum p with
+  | Error _ as e -> e
+  | Ok left ->
+      if at p Equal then
+       (ignore (take p);
+        match parse_sum p with
+        | Error _ as e -> e
+        | Ok right ->
+            Ok (located p (Equality_each (left, right))
+                  (left.span.start_pos.column - 1)
+                  (right.span.end_pos.column - 1)))
       else Ok left
 and parse_sum p =
   if at p Sum_op then
@@ -164,9 +200,9 @@ and parse_membership p =
                              (right.span.end_pos.column - 1)))
       else Ok left
 and parse_int_each p =
-  if at p (Ident "int") then
+  if at p (Ident "int") || at p (Ident "credential") then
     (match take p with
-     | None -> parse_fail p "expected `int'`"
+     | None -> parse_fail p "expected contiguous apostrophe"
      | Some first ->
         (* The lexer intentionally keeps [int'] distinct from an identifier. *)
         (match current p with
@@ -175,9 +211,16 @@ and parse_int_each p =
              ignore (take p);
              (match parse_primary p with
               | Error _ as e -> e
-              | Ok operand -> Ok (located p (Int_each operand) first.first
-                                    (operand.span.end_pos.column - 1)))
-         | _ -> parse_primary_after_ident p first))
+              | Ok operand ->
+                  let node =
+                    if first.kind = Ident "int" then Int_each operand
+                    else Credential_each operand
+                  in
+                  Ok (located p node first.first
+                        (operand.span.end_pos.column - 1)))
+         | _ ->
+             if first.kind = Ident "int" then parse_primary_after_ident p first
+             else parse_fail p "expected contiguous apostrophe"))
   else parse_primary p
 and parse_primary_after_ident p first =
   let rec parts values last =
@@ -255,23 +298,25 @@ and parse_primary p =
         if at p Rbracket then
           if acc = [] then parse_fail p "array literals must be nonempty"
           else
-            let close = Option.get (take p) in
-            let values = List.rev acc in
-            let tag = function
-              | { node = String_literal _; _ } -> Some `String
-              | { node = Integer_literal _; _ } -> Some `Integer
-              | _ -> None
-            in
-            (match values with
-             | first_value :: rest ->
-                 (match tag first_value with
-                 | Some first_tag
-                   when List.for_all (fun value -> tag value = Some first_tag) rest ->
-                     Ok (located p (Array_literal values) first close.last)
-                 | _ ->
-                     parse_fail p
-                       "array literal elements must be homogeneous strings or integers")
-             | [] -> parse_fail p "array literals must be nonempty")
+            (match take p with
+             | None -> parse_fail p "expected `]`"
+             | Some close ->
+                 let values = List.rev acc in
+                 let tag = function
+                   | { node = String_literal _; _ } -> Some `String
+                   | { node = Integer_literal _; _ } -> Some `Integer
+                   | _ -> None
+                 in
+                 (match values with
+                  | first_value :: rest ->
+                      (match tag first_value with
+                      | Some first_tag
+                        when List.for_all (fun value -> tag value = Some first_tag) rest ->
+                          Ok (located p (Array_literal values) first close.last)
+                      | _ ->
+                          parse_fail p
+                            "array literal elements must be homogeneous strings or integers")
+                  | [] -> parse_fail p "array literals must be nonempty"))
         else
           match parse_expr p with
           | Error _ as e -> e
@@ -390,6 +435,9 @@ let rec pretty_expr e =
   | Int_each value -> "int' " ^ pretty_expr value
   | Membership (left, right) -> pretty_expr left ^ " in " ^ pretty_expr right
   | Reduction (Sum, value) -> "+/ " ^ pretty_expr value
+  | Credential_each value -> "credential' " ^ pretty_expr value
+  | Equality_each (left, right) -> pretty_expr left ^ " = " ^ pretty_expr right
+  | Mask_where (source, mask) -> pretty_expr source ^ " where " ^ pretty_expr mask
   | Greater_equal (left, right) -> pretty_expr left ^ " >= " ^ pretty_expr right
   | Lookup (source, key, default) ->
       let suffix = match default with

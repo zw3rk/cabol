@@ -567,6 +567,190 @@ let rec eval checked environment (cardinalities : cardinality_state) =
        | Ok (runtime, _) ->
            fail_at operand.source "KARD-E2102"
              (Printf.sprintf "int' operand got %s" (string_of_runtime runtime)))
+  | Typed.Checked_credential_each operand,
+      Typed.Option_array (Typed.Payment_key_hash, _) ->
+      (match eval operand environment cardinalities with
+       | Error _ as error -> error
+       | Ok (Array array, cards) ->
+           (match validate_array operand.source Typed.Address Typed.Output array with
+            | Error _ as error -> error
+            | Ok () ->
+                let bound_result =
+                  match operand.typ with
+                  | Typed.Shaped_array (_, shape)
+                    when shape.bound = array.bound -> Ok ()
+                  | Typed.Shaped_array (_, _) ->
+                      fail_at operand.source "KARD-E2112"
+                        "credential' runtime bound does not match checked bound"
+                  | _ -> Ok ()
+                in
+                (match bound_result with
+                 | Error _ as error -> error
+                 | Ok () ->
+                     let rec collect acc = function
+                       | [] -> Ok (List.rev acc)
+                       | Address address :: rest ->
+                           let credential =
+                             match address.Cabol_kernel.Credential.payment with
+                             | Cabol_kernel.Credential.PubKey hash ->
+                                 Some (Payment_key_hash hash)
+                             | Cabol_kernel.Credential.Script _ -> None
+                           in
+                           collect (credential :: acc) rest
+                       | _ ->
+                           fail_at operand.source "KARD-E2103"
+                             "credential' runtime payload contains a malformed Address cell"
+                     in
+                     (match collect [] array.payload with
+                      | Error _ as error -> error
+                      | Ok payload ->
+                          Ok (Option_array
+                                { element = Payment_key_hash; axis = array.axis;
+                                  bound = array.bound; payload }, cards))))
+       | Ok (runtime, _) ->
+           fail_at operand.source "KARD-E2301"
+            (Printf.sprintf "credential' operand got %s"
+               (string_of_runtime runtime)))
+  | Typed.Checked_equality_each (left, right), Typed.Scalar Boolean ->
+      (match eval left environment cardinalities,
+             eval right environment cardinalities with
+       | Ok (Scalar left, _), Ok (Scalar right, _) ->
+           fail_at checked.source "KARD-E2304"
+             (Printf.sprintf "equality does not accept scalar operands (%s, %s)"
+                (string_of_scalar left) (string_of_scalar right))
+       | Error error, _ | _, Error error -> Error error
+       | Ok (left, _), Ok (right, _) ->
+           fail_at checked.source "KARD-E2304"
+             (Printf.sprintf "equality got %s and %s"
+                (string_of_runtime left) (string_of_runtime right)))
+  | Typed.Checked_equality_each (left, right),
+      Typed.Shaped_array (Boolean, _shape) ->
+      (match eval left environment cardinalities,
+            eval right environment cardinalities with
+       | Error error, _ | _, Error error -> Error error
+       | Ok (Option_array vector, cards), Ok (Scalar scalar, _) ->
+           if vector.axis <> Typed.Output then
+             fail_at left.source "KARD-E2104" "equality vector must use Output axis"
+           else if vector.element <> Typed.Payment_key_hash then
+             fail_at left.source "KARD-E2103" "option array element type mismatch"
+           else
+             let expected_bound =
+               match left.typ with
+               | Typed.Option_array (_, shape) -> Some shape.bound
+               | _ -> None
+             in
+             if Some vector.bound <> expected_bound then
+               fail_at left.source "KARD-E2112" "option array bound mismatch"
+             else
+               (match List.find_opt
+                        (function
+                         | Some value ->
+                             not (scalar_matches vector.element value)
+                         | None -> false)
+                        vector.payload with
+                | Some (Some value) ->
+                    fail_at left.source "KARD-E2103"
+                      (Printf.sprintf "option array payload contains %s"
+                         (string_of_scalar value))
+                | Some None ->
+                    fail_at left.source "KARD-E2103"
+                      "option array payload contains malformed None"
+                | None ->
+                    let payload =
+                      List.map
+                        (function
+                         | None -> Boolean false
+                         | Some value -> Boolean (scalar_equal value scalar))
+                        vector.payload
+                    in
+                    Ok (Array { element = Boolean; axis = vector.axis;
+                                bound = vector.bound; payload }, cards))
+       | Ok (Array vector, cards), Ok (Scalar scalar, _) ->
+           if vector.axis <> Typed.Output then
+             fail_at left.source "KARD-E2104" "equality vector must use Output axis"
+           else
+             let expected =
+               match left.typ with
+               | Typed.Shaped_array (element, _) -> element
+               | _ -> Typed.Boolean
+             in
+             let expected_bound =
+               match left.typ with
+               | Typed.Shaped_array (_, shape) -> Some shape.bound
+               | _ -> None
+             in
+             if vector.element <> expected then
+               fail_at left.source "KARD-E2103" "array element type mismatch"
+             else if Some vector.bound <> expected_bound then
+               fail_at left.source "KARD-E2112" "array bound mismatch"
+             else
+               (match List.find_opt
+                        (fun value -> not (scalar_matches expected value))
+                        vector.payload with
+                | Some value ->
+                    fail_at left.source "KARD-E2103"
+                      (Printf.sprintf "array payload contains %s"
+                         (string_of_scalar value))
+                | None ->
+                    Ok (Array { element = Boolean; axis = vector.axis;
+                                bound = vector.bound;
+                                payload = List.map
+                                  (fun v -> Boolean (scalar_equal v scalar))
+                                  vector.payload }, cards))
+       | Ok (left, _), Ok (right, _) ->
+           fail_at checked.source "KARD-E2304"
+            (Printf.sprintf "equality got %s and %s"
+               (string_of_runtime left) (string_of_runtime right)))
+  | Typed.Checked_mask_where (source, mask),
+      Typed.Shaped_array (Value, shape) ->
+      (match eval source environment cardinalities,
+            eval mask environment cardinalities with
+       | Error error, _ | _, Error error -> Error error
+       | Ok (Array source_array, cards), Ok (Array mask_array, _) ->
+           let validate array element expression =
+            match validate_array expression element shape.axis array with
+            | Error _ as error -> error
+            | Ok () -> validate_bound expression shape.bound array.bound
+           in
+           (match validate source_array Typed.Value source.Typed.source,
+                 validate mask_array Typed.Boolean mask.Typed.source with
+            | Error error, _ | _, Error error -> Error error
+            | Ok (), Ok () when
+               List.length source_array.payload <> List.length mask_array.payload ->
+            fail_at checked.source "KARD-E2305" "where mask cardinality mismatch"
+            | Ok (), Ok () ->
+            let rec filter acc values masks =
+              match values, masks with
+              | [], [] -> Ok (List.rev acc)
+              | value :: values, Boolean keep :: masks ->
+                  filter (if keep then value :: acc else acc) values masks
+              | _ -> fail_at checked.source "KARD-E2305"
+                      "where mask payload contains a non-Boolean"
+            in
+            (match filter [] source_array.payload mask_array.payload with
+             | Error _ as error -> error
+             | Ok payload ->
+                 Ok (Array { source_array with axis = shape.axis; bound = shape.bound;
+                             payload }, cards)))
+       | Ok (left, _), Ok (right, _) ->
+           fail_at checked.source "KARD-E2305"
+            (Printf.sprintf "where got %s and %s"
+               (string_of_runtime left) (string_of_runtime right)))
+  | Typed.Checked_projection, Typed.Scalar element ->
+      let path =
+        match checked.source.Syntax.node with
+        | Syntax.Projection path -> path
+        | _ -> []
+      in
+      (match find path environment with
+       | Some (Scalar scalar) when scalar_matches element scalar ->
+           Ok (Scalar scalar, cardinalities)
+       | Some (Scalar _) ->
+           fail_at checked.source "KARD-E2103" "runtime scalar tag does not match checked type"
+       | Some _ -> fail_at checked.source "KARD-E2102"
+                    "scalar projection requires a scalar runtime value"
+       | None -> fail_at checked.source "KARD-E2101"
+                    (Printf.sprintf "missing runtime projection `%s`" (path_string path)))
   | Typed.Checked_projection, Typed.Array (element, axis) ->
       checked_projection checked.source element (Some axis) None environment
        cardinalities
@@ -654,15 +838,15 @@ let rec eval checked environment (cardinalities : cardinality_state) =
       (match eval operand environment cardinalities with
        | Error _ as error -> error
        | Ok (Array array, cardinalities) ->
-          Ok
-            ( Scalar
-                (Integer
-                   (List.fold_left
-                      (fun total -> function
-                        | Integer value -> Z.add total value
-                        | _ -> total)
-                      Z.zero array.payload)),
-              cardinalities )
+          let rec sum total = function
+            | [] -> Ok total
+            | Integer value :: rest -> sum (Z.add total value) rest
+            | _ -> fail_at operand.source "KARD-E2103"
+                     "integer reduction payload contains a non-integer"
+          in
+          (match sum Z.zero array.payload with
+           | Error _ as error -> error
+           | Ok total -> Ok (Scalar (Integer total), cardinalities))
        | Ok (runtime, _) ->
           fail_at operand.source "KARD-E2102"
             (Printf.sprintf "integer reduction got %s"
@@ -671,15 +855,16 @@ let rec eval checked environment (cardinalities : cardinality_state) =
       (match eval operand environment cardinalities with
        | Error _ as error -> error
        | Ok (Array array, cardinalities) ->
-          Ok
-            ( Scalar
-                (Value
-                   (List.fold_left
-                      (fun total -> function
-                        | Value value -> Cabol_kernel.Value.add total value
-                        | _ -> total)
-                      Cabol_kernel.Value.zero array.payload)),
-              cardinalities )
+          let rec sum total = function
+            | [] -> Ok total
+            | Value value :: rest ->
+                sum (Cabol_kernel.Value.add total value) rest
+            | _ -> fail_at operand.source "KARD-E2103"
+                     "value reduction payload contains a non-Value"
+          in
+          (match sum Cabol_kernel.Value.zero array.payload with
+           | Error _ as error -> error
+           | Ok total -> Ok (Scalar (Value total), cardinalities))
        | Ok (runtime, _) ->
           fail_at operand.source "KARD-E2102"
             (Printf.sprintf "value reduction got %s"

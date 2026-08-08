@@ -30,6 +30,9 @@ type expr =
   | Name of string
   | Projection of string list
   | Int_each of expr located
+  | Credential_each of expr located
+  | Equality_each of expr located * expr located
+  | Mask_where of expr located * expr located
   | Membership of expr located * expr located
   | Reduction of reduction * expr located
   | Greater_equal of expr located * expr located

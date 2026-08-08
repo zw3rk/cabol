@@ -73,6 +73,7 @@ val scalar_value : Cabol_kernel.Value.t -> runtime
 val scalar_payment_key_hash : Cabol_kernel.Types.Pub_key_hash.t -> runtime
 
 val string_of_scalar : scalar -> string
+val scalar_equal : scalar -> scalar -> bool
 val string_of_runtime : runtime -> string
 
 val array :
@@ -135,6 +136,10 @@ val default_environment :
   unit ->
   (environment, error) Stdlib.result
 
+(* [credential'] yields an option array: public-key addresses become [Some]
+   credentials and script addresses become [None].  [source where mask]
+   preserves source order and its bound remains an upper bound, not the exact
+   cardinality of the selected payload. *)
 val eval_checked_expr :
   environment ->
   Typed.checked_expr ->

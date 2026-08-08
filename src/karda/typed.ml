@@ -1,220 +1,4 @@
-type axis =
-  | Output
-  | Signer
-  | Asset
-  | Declared_row of string
-
-type element_type =
-  | Integer
-  | Boolean
-  | String
-  | Address
-  | Value
-  | Payment_key_hash
-
-type bound =
-  | Unbounded
-  | Static of Z.t
-  | Dynamic of {
-      guard_id : string;
-      source : string;
-      maximum : Z.t;
-    }
-
-type shape = {
-  axis : axis;
-  bound : bound;
-}
-
-type typ =
-  | Scalar of element_type
-  | Array of element_type * axis
-  | Shaped_array of element_type * shape
-  | Keyed_array of element_type * element_type * shape
-  | Option of element_type
-  | Option_array of element_type * shape
-
-let string_of_axis = function
-  | Output -> "output"
-  | Signer -> "signer"
-  | Asset -> "asset"
-  | Declared_row name -> Printf.sprintf "Declared_row %S" name
-
-let string_of_element_type = function
-  | Integer -> "Integer"
-  | Boolean -> "Boolean"
-  | String -> "String"
-  | Address -> "Address"
-  | Value -> "Value"
-  | Payment_key_hash -> "PaymentKeyHash"
-
-let string_of_bound = function
-  | Unbounded -> "unbounded"
-  | Static maximum -> Printf.sprintf "<= %s" (Z.to_string maximum)
-  | Dynamic { guard_id; source; maximum } ->
-      Printf.sprintf "<= %s (guard %s: %s)" (Z.to_string maximum) guard_id source
-
-let string_of_shape shape =
-  Printf.sprintf "%s[%s]" (string_of_axis shape.axis)
-    (string_of_bound shape.bound)
-
-let string_of_type = function
-  | Scalar element -> string_of_element_type element
-  | Array (element, axis) ->
-      Printf.sprintf "%s[%s]" (string_of_element_type element)
-        (string_of_axis axis)
-  | Shaped_array (element, shape) ->
-      Printf.sprintf "%s[%s]" (string_of_element_type element)
-        (string_of_shape shape)
-  | Keyed_array (key, value, shape) ->
-      Printf.sprintf "Keyed_array(%s -> %s[%s])"
-        (string_of_element_type key) (string_of_element_type value)
-        (string_of_shape shape)
-  | Option element -> Printf.sprintf "Option<%s>" (string_of_element_type element)
-  | Option_array (element, shape) ->
-      Printf.sprintf "Option<%s>[%s]" (string_of_element_type element)
-        (string_of_shape shape)
-
-type projection = {
-  path : string list;
-  element : element_type;
-  axis : axis;
-  bound : bound;
-}
-
-type keyed_projection = {
-  path : string list;
-  key : element_type;
-  value : element_type;
-  shape : shape;
-}
-
-type schema = {
-  projections : projection list;
-  keyed_projections : keyed_projection list;
-}
-
-type schema_error = {
-  code : string;
-  path : string;
-  message : string;
-}
-
-let path_string path = String.concat "." path
-
-let default_schema =
-  { projections = [
-    { path = [ "tx"; "outputs"; "value" ]; element = Value; axis = Output;
-      bound = Unbounded };
-    { path = [ "tx"; "outputs"; "address" ]; element = Address; axis = Output;
-      bound = Unbounded };
-    {
-      path = [ "tx"; "signatories" ];
-      element = Payment_key_hash;
-      axis = Signer;
-      bound = Unbounded;
-    };
-    {
-      path = [ "tx"; "mint"; "quantity" ];
-      element = Integer;
-      axis = Asset;
-      bound = Unbounded;
-    };
-    ]; keyed_projections = [] }
-
-let same_projection left right =
-  left.element = right.element && left.axis = right.axis
-  && left.bound = right.bound
-
-let add_projection ?(bound = Unbounded) (schema : schema)
-    ~(path : string list) ~element ~axis =
-  let candidate : projection = { path; element; axis; bound } in
-  match List.find_opt (fun (projection : projection) -> projection.path = path)
-          schema.projections with
-  | None ->
-      (match List.find_opt
-               (fun (projection : keyed_projection) -> projection.path = path)
-               schema.keyed_projections with
-       | Some existing ->
-           Error
-             {
-               code = "KARD-E2004";
-               path = path_string path;
-               message =
-                 Printf.sprintf
-                   "projection `%s` conflicts with existing type %s"
-                   (path_string path)
-                   (string_of_type
-                      (Keyed_array
-                         (existing.key, existing.value, existing.shape)));
-             }
-       | None -> Ok { schema with projections = candidate :: schema.projections })
-  | Some existing when same_projection existing candidate -> Ok schema
-  | Some existing ->
-      Error
-        {
-          code = "KARD-E2004";
-          path = path_string path;
-          message =
-            Printf.sprintf "projection `%s` conflicts with existing type %s"
-              (path_string path)
-              (string_of_type (Array (existing.element, existing.axis)));
-        }
-
-let update_projection_bound (schema : schema) ~path ~element ~axis ~bound =
-  match List.find_opt (fun (projection : projection) -> projection.path = path)
-         schema.projections with
-  | Some existing when existing.element = element && existing.axis = axis ->
-      Ok
-        { schema with
-         projections =
-           List.map
-             (fun (projection : projection) ->
-               if projection.path = path then { projection with bound } else projection)
-             schema.projections }
-  | Some existing ->
-      Error
-        { code = "KARD-E2004"; path = path_string path;
-         message =
-           Printf.sprintf "projection `%s` conflicts with existing type %s"
-             (path_string path)
-             (string_of_type (Array (existing.element, existing.axis))) }
-  | None ->
-      Error
-        { code = "KARD-E2001"; path = path_string path;
-         message = Printf.sprintf "unknown projection `%s`" (path_string path) }
-
-let add_keyed_projection ?(bound = Unbounded) (schema : schema)
-    ~(path : string list) ~key ~value ~axis =
-  let candidate = { path; key; value; shape = { axis; bound } } in
-  match List.find_opt (fun (projection : keyed_projection) -> projection.path = path)
-          schema.keyed_projections with
-  | None ->
-      (match List.find_opt
-               (fun (projection : projection) -> projection.path = path)
-               schema.projections with
-       | Some existing ->
-           Error
-             {
-               code = "KARD-E2004";
-               path = path_string path;
-               message =
-                 Printf.sprintf
-                   "keyed projection `%s` conflicts with existing type %s"
-                   (path_string path)
-                   (string_of_type (Array (existing.element, existing.axis)));
-             }
-       | None ->
-           Ok { schema with keyed_projections = candidate :: schema.keyed_projections })
-  | Some existing when existing = candidate -> Ok schema
-  | Some _ ->
-      Error
-        {
-          code = "KARD-E2004";
-          path = path_string path;
-          message = Printf.sprintf "keyed projection `%s` conflicts with its schema"
-              (path_string path);
-        }
+include Typed_schema
 
 type checked_expr = {
   source : Syntax.expr Syntax.located;
@@ -229,6 +13,9 @@ and checked_form =
   | Checked_name of string
   | Checked_projection
   | Checked_int_each of checked_expr
+  | Checked_credential_each of checked_expr
+  | Checked_equality_each of checked_expr * checked_expr
+  | Checked_mask_where of checked_expr * checked_expr
   | Checked_reduction of Syntax.reduction * checked_expr
   | Checked_membership of checked_expr * checked_expr
   | Checked_greater_equal of checked_expr * checked_expr
@@ -272,6 +59,15 @@ let find_projection schema path =
 let find_keyed_projection schema path =
   List.find_opt (fun (projection : keyed_projection) -> projection.path = path)
     schema.keyed_projections
+
+let find_scalar_projection schema path =
+  List.find_opt (fun (projection : scalar_projection) -> projection.path = path)
+    schema.scalar_projections
+
+let shape_of_type = function
+  | Shaped_array (_, shape) -> Some shape
+  | Option_array (_, shape) -> Some shape
+  | _ -> None
 
 let rec infer ?(names = []) ?resolve_name schema expression =
   let source = expression in
@@ -330,7 +126,11 @@ let rec infer ?(names = []) ?resolve_name schema expression =
                 error ~code:"KARD-E2001" expression
                   (Printf.sprintf "unknown name `%s`" name)))
   | Syntax.Projection path ->
-      (match find_keyed_projection schema path with
+      (match find_scalar_projection schema path with
+       | Some projection ->
+           Ok { source; typ = Scalar projection.element; form = Checked_projection }
+       | None ->
+       match find_keyed_projection schema path with
        | Some projection ->
            Ok
              {
@@ -374,6 +174,71 @@ let rec infer ?(names = []) ?resolve_name schema expression =
                 error ~code:"KARD-E2012" expression
                   (Printf.sprintf "int' requires a Boolean array, got %s"
                      (string_of_type typ))))
+  | Syntax.Credential_each operand ->
+      (match infer ~names ?resolve_name schema operand with
+       | Error _ as error -> error
+       | Ok checked ->
+           match checked.typ with
+           | Shaped_array (Address, shape) when shape.axis = Output ->
+               Ok { source; typ = Option_array (Payment_key_hash, shape);
+                    form = Checked_credential_each checked }
+           | Array (Address, _) ->
+               error ~code:"KARD-E2301" expression
+                 "credential' requires a bounded Address[output] array"
+           | Shaped_array (Address, _) ->
+               error ~code:"KARD-E2302" expression
+                 "credential' requires an Address[output] array"
+           | _ ->
+               error ~code:"KARD-E2303" expression
+                 (Printf.sprintf "credential' requires Address[output], got %s"
+                    (string_of_type checked.typ)))
+  | Syntax.Equality_each (left, right) ->
+      (match infer ~names ?resolve_name schema left,
+             infer ~names ?resolve_name schema right with
+       | Error error, _ | _, Error error -> Error error
+       | Ok left, Ok right ->
+           let vector_scalar vector scalar =
+             match shape_of_type vector.typ, scalar.typ with
+             | Some shape, Scalar element
+               when shape.axis = Output
+                    && (match vector.typ with
+                        | Shaped_array (e, _) | Option_array (e, _) -> e = element
+                        | _ -> false) ->
+                 Some (Shaped_array (Boolean, shape))
+             | _ -> None
+           in
+           (match vector_scalar left right with
+            | Some typ ->
+                Ok { source; typ; form = Checked_equality_each (left, right) }
+            | None ->
+                error ~code:"KARD-E2304" expression
+                  "equality requires a bounded Output vector on the left and matching scalar on the right"))
+  | Syntax.Mask_where (source_expr, mask_expr) ->
+      (match infer ~names ?resolve_name schema source_expr,
+             infer ~names ?resolve_name schema mask_expr with
+       | Error error, _ | _, Error error -> Error error
+       | Ok source, Ok mask ->
+           let same_bounded_output_shape (left : shape) (right : shape) =
+             left.axis = Output
+             && right.axis = Output
+             && match left.bound, right.bound with
+                | Static left, Static right -> left = right
+                | Dynamic left, Dynamic right ->
+                    left.guard_id = right.guard_id
+                    && left.source = right.source
+                    && left.maximum = right.maximum
+                | Unbounded, _ | _, Unbounded -> false
+                | _ -> false
+           in
+           (match source.typ, mask.typ with
+            | Shaped_array (Value, source_shape),
+              Shaped_array (Boolean, mask_shape)
+              when same_bounded_output_shape source_shape mask_shape ->
+                Ok { source = expression; typ = Shaped_array (Value, source_shape);
+                     form = Checked_mask_where (source, mask) }
+            | _ ->
+                error ~code:"KARD-E2305" expression
+                  "where requires matching bounded Value[output] and Boolean[output] arrays"))
   | Syntax.Reduction (Syntax.Sum, operand) ->
       (match infer ~names ?resolve_name schema operand with
        | Error _ as error -> error
@@ -576,8 +441,11 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
         | Syntax.Array_literal values ->
             List.concat_map references values
         | Syntax.Int_each value
+        | Syntax.Credential_each value
         | Syntax.Reduction (_, value) -> references value
         | Syntax.Membership (left, right)
+        | Syntax.Equality_each (left, right)
+        | Syntax.Mask_where (left, right)
         | Syntax.Greater_equal (left, right) ->
             references left @ references right
         | Syntax.Lookup (source, key, default) ->
@@ -720,6 +588,24 @@ let fc03_schema ~guard_id ~source ~maximum =
     update_projection_bound default_schema ~path:[ "tx"; "signatories" ]
       ~element:Payment_key_hash ~axis:Signer
       ~bound:(Dynamic { guard_id; source; maximum })
+
+let output_mask_schema ~guard_id ~source ~maximum =
+  if Z.sign maximum < 0 then
+    Error { code = "KARD-E2300"; path = "tx.outputs";
+            message = "output mask maximum must be non-negative" }
+  else
+    let bound = Dynamic { guard_id; source; maximum } in
+    match update_projection_bound default_schema
+            ~path:[ "tx"; "outputs"; "address" ] ~element:Address
+            ~axis:Output ~bound with
+    | Error error -> Error error
+    | Ok schema ->
+        (match update_projection_bound schema ~path:[ "tx"; "outputs"; "value" ]
+                 ~element:Value ~axis:Output ~bound with
+         | Error error -> Error error
+         | Ok schema ->
+             add_scalar_projection schema ~path:[ "datum"; "beneficiary" ]
+               ~element:Payment_key_hash)
 
 let validate_checked_plan (checked : checked_program) =
   let value name =
