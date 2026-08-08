@@ -1,6 +1,6 @@
 # Language readiness matrix (living)
 
-**Updated:** 2026-08-08 (language-identity Wave 1; residual bars remain closed)
+**Updated:** 2026-08-08 (canonical syntax + first typed foundations; residual bars remain closed)
 **Full DoD:** see [`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md).  
 **Goal (full):** [`GOAL-FOUR-LANGUAGES-COMPLETE.md`](./GOAL-FOUR-LANGUAGES-COMPLETE.md)  
 **Goal (MVP, already closed):** [`GOAL-LANGUAGES-AMBITIOUS.md`](./GOAL-LANGUAGES-AMBITIOUS.md)
@@ -23,16 +23,18 @@ CLOG-0…2, KARD-0…2, CABOL family C01 + Class A + agreement) must be
 Baseline review: 2026-08-08. Goal prompt:
 [`GOAL-PROMPT-FOUR-LANGUAGE-IDENTITY-2026-08-08.md`](./GOAL-PROMPT-FOUR-LANGUAGE-IDENTITY-2026-08-08.md).
 
-| Language | Status | Wave-1 evidence | Still required for identity completion |
+| Language | Status | Integrated identity evidence | Still required for identity completion |
 |----------|--------|-----------------|----------------------------------------|
-| **PasCard** | **partial** | Residual scaffolding now fails closed: exactly one valid program, optional singleton `params ctx` / `purpose spending`, final bare accept, and honest public purpose override; **288/288** | Cardano predicates in ordinary Pascal AST/PasCore; canonical Wirth flagships; nominal typing, real flow semantics, spans/maps, bounded Pascal collections |
-| **AdaBasic** | **partial** | Direct terminals and loop bodies no longer overwrite silently; ordinary FOR requires explicit continuation terminal; non-empty `SC.OUTPUTS` bodies reject instead of disappearing; **203/203** plus examples | Compound-terminal compatibility decision; case-insensitive located syntax; typed BasicCore; normal residual intrinsics; native flagships and maps |
-| **CardaLog** | **partial** | Unsupported goals, duplicate singleton directives/rules, and unsafe rules fail closed; negation requires an earlier binder; surface enumeration is honestly `Nondet`; **165/165** plus 8 examples | Located typed Horn parser; modes/determinism declarations; real finite planner/SCC strata; typed Cardano extensional relations; normal RelCore flagships |
-| **Karda** | **partial** | Additive located `Karda.Syntax` wedge with immutable bindings, `tx` projections, membership, `+/`, pretty round-trip, and legacy characterization; **204/204** | Typed axes/shapes/keys and reference semantics; Array IR lowering; native map/filter/reduce flagships; audit-normal plan, real maps and costs |
+| **PasCard** | **partial** | Public compilation is parse-first; legacy residual aliases and canonical `Context...` calls construct the same explicit Cardano predicate AST and normal lower plan. Additive `Pretty.wirth_program` emits and self-reparses only honest Wirth scaffolding/predicates/terminals, failing closed on deferred scalar forms; **310/310** plus examples | Genuine Pascal scalar grammar; PasCore resolver/nominal types and flow semantics; bounded Pascal collections; native flagship maps/costs |
+| **AdaBasic** | **partial** | Terminal/loop integrity is fail-closed. Additive located, case-insensitive structured syntax preserves identifier spelling and physical continuation spans; file-wide duplicate/undefined checks, strict IF/SELECT blocks, all-path terminals, and canonical SELECT formatter are covered; **220/220** plus 9 examples | Typed BasicCore and canonical typed contract boundary; normal residual intrinsics/body-aware iteration; native flagships, maps, and costs |
+| **CardaLog** | **partial** | Located typed Horn syntax feeds a pure checked resolver preserving Z values, modes, and all four determinisms. Additive finite planner supplies deterministic dependency SCCs/strata, negative-cycle rejection, per-goal mode schedules, and exact Z cardinality bounds while marking multiplicity/row identity/duplicate derivations deferred; **13/13 planner + 33/33 checked + 174/174 legacy**, plus 8 examples | Admit declarative scheduling through the normal checked source path; set/bag and row identity; typed Cardano extensional relations; residual aggregates/flagships/maps/costs |
+| **Karda** | **partial** | One located expression AST now has immutable bindings, projections, membership, reduction and deterministic pretty round-trip. Typed named axes/shapes and recursive checked forms feed a pure immutable reference evaluator with Z/Value reductions and signer membership; **19/19 reference + 212/212 legacy** | Key/default/alignment/bound semantics; typed Array IR lowering; native map/filter/reduce flagships; audit-normal plan, real maps and costs |
 
-Combined controller gate after Wave 1: backend **46/46**, PasCard **288/288**,
-AdaBasic **203/203**, CardaLog **165/165**, Karda **204/204**, family portfolio
-**13/13**, and C01 agreement **16/16**.
+Combined controller gate after these integrations: backend **46/46**, PasCard
+**310/310** plus examples, AdaBasic **220/220** plus examples, CardaLog
+**13/13 planner + 33/33 checked + 174/174 legacy** plus 8 examples, Karda
+**19/19 reference + 212/212 legacy**, family portfolio **13/13**, and C01
+agreement **16/16** (`pass=5 fail=0`).
 
 ---
 
