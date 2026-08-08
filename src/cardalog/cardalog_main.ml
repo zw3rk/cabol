@@ -35,6 +35,7 @@ let usage () =
     "Usage:\n\
     \  cardalog explain FILE\n\
     \  cardalog compile FILE [-o OUT.uplc] [--source-map]\n\
+    \  cardalog plan FILE --flagship fc01|fc03|fc05\n\
     \  cardalog version\n\
     \  cardalog help"
 
@@ -210,6 +211,7 @@ let main () =
           1
       | Ok (path, out_opt, source_map) ->
           cmd_compile path out_opt ~source_map)
+  | _ :: "plan" :: rest -> Cabol_cardalog.Cardalog_tooling.run_plan rest
   | _ :: other :: _ ->
       prerr_endline (Printf.sprintf "cardalog: unknown command %S" other);
       usage ();
