@@ -17,6 +17,43 @@
  (package cabol))
 
 (test
+ (name test_a4g_fc03_live)
+ (modules test_a4g_fc03_live)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/adabasic/identity/multisig_fc03.abas)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_a4g_fc03_cli)
+ (modules test_a4g_fc03_cli a4g_fc03_test_paths)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/adabasic/identity/multisig_fc03.abas)
+ (action
+  (setenv ADABASIC_A4G_FC03_SOURCE
+    %{dep:../../examples/adabasic/identity/multisig_fc03.abas}
+    (setenv ADABASIC_A4G_FC03_CLI
+      %{dep:../../src/adabasic/adabasic_main.exe}
+       (setenv OUNIT_RUNNER sequential
+        (run %{test}))))))
+
+(rule
+ (targets a4g_fc03_test_paths.ml)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/adabasic/identity/multisig_fc03.abas)
+ (action
+  (with-stdout-to %{targets}
+   (echo
+    "let source = \""
+    %{dep:../../examples/adabasic/identity/multisig_fc03.abas}
+    "\"\nlet cli = \""
+    %{dep:../../src/adabasic/adabasic_main.exe}
+    "\"\n"))))
+
+(test
  (name test_a4g_fc05_cli)
  (modules test_a4g_fc05_cli a4g_test_paths)
  (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
