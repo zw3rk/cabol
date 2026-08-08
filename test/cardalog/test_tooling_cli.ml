@@ -358,6 +358,26 @@ let test_source_map_decoder _ =
          (Cabol_cardalog.Cardalog_tooling.For_test.source_map_site_status decoded "site"
             (loc ~filename:"" ~line:1 ~column:0)));
   (match Cabol_cardalog.Cardalog_tooling.For_test.decode_source_map
+           (map ~source:" \t" "\"site\"" "AAAAA") with
+   | Error message -> assert_failure ("whitespace-only source setup rejected: " ^ message)
+   | Ok decoded ->
+       assert_equal "retained-but-unemitted"
+         (Cabol_cardalog.Cardalog_tooling.For_test.source_map_site_status decoded "site"
+            (loc ~filename:"\t " ~line:1 ~column:0)));
+  (match Cabol_cardalog.Cardalog_tooling.For_test.decode_source_map (map "\"site\"" "AAAAA") with
+   | Error message -> assert_failure ("whitespace-only location setup rejected: " ^ message)
+   | Ok decoded ->
+       assert_equal "retained-but-unemitted"
+         (Cabol_cardalog.Cardalog_tooling.For_test.source_map_site_status decoded "site"
+            (loc ~filename:" \t" ~line:1 ~column:0)));
+  (match Cabol_cardalog.Cardalog_tooling.For_test.decode_source_map
+           (map ~source:"\t " "\"site\"" "AAAAA") with
+   | Error message -> assert_failure ("whitespace-only artifact setup rejected: " ^ message)
+   | Ok decoded ->
+       assert_equal "retained-but-unemitted"
+         (Cabol_cardalog.Cardalog_tooling.For_test.source_map_site_status decoded "site"
+            (loc ~filename:"canonical.clog" ~line:1 ~column:0)));
+  (match Cabol_cardalog.Cardalog_tooling.For_test.decode_source_map
            (map ~source:"" "\"site\"" "AAAAA") with
    | Error message -> assert_failure ("empty artifact filename setup rejected: " ^ message)
    | Ok decoded ->

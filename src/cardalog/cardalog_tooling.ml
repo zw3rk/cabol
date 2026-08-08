@@ -414,8 +414,8 @@ let source_mapping_matches (mapping : Cabol_backend.Source_map_v3.named_mapping)
   let mapping_source = normalize_source_filename mapping.source in
   let location_source = normalize_source_filename loc.filename in
   mapping.name = name
-  && mapping_source <> ""
-  && location_source <> ""
+  && String.trim mapping_source <> ""
+  && String.trim location_source <> ""
   && mapping_source = location_source
   && loc.line_start >= 1
   && loc.col_start >= 0
