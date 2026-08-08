@@ -20,6 +20,7 @@
 #   scripts/rebuild_blaster_universal_lift.sh 01 04           # allowlist by bank num
 #   UL_REBUILD_WORKDIR=/path scripts/rebuild_blaster_universal_lift.sh
 #   CABOL_UL_REBUILD_SKIP_LAKE=1 scripts/rebuild_blaster_universal_lift.sh  # scaffolding-only
+#   UL_REBUILD_PREP_CEK=1 scripts/rebuild_blaster_universal_lift.sh 09      # CEK fast path
 #
 # Environment:
 #   UL_REBUILD_WORKDIR        Stable workdir (default: $TMPDIR/cabol-ul-rebuild).
@@ -28,6 +29,21 @@
 #                              structural receipt fields only (no lake build).
 #                              Used to prove the scaffolding without the slow
 #                              lake rebuild; receipts are marked deferred.
+#   UL_REBUILD_PREP_CEK       If 1, enable the experimental CABOL CEK
+#                             preparation fast path (BLASTER_LAKE_PREP_CEK=1).
+#                             This is REQUIRED to rebuild bank-09, whose
+#                             #prep_uplc … 10000 stalls the default DataList
+#                             prep path (2026-08-07 prep-hang science). CEK
+#                             makes fuel-10000 prep <1s. The CEK path patches
+#                             PlutusCore source, so it is incompatible with the
+#                             shared-workspace cache; this script therefore
+#                             switches to project-local (BLASTER_LAKE_REUSE=0)
+#                             and disables product bridges
+#                             (BLASTER_LAKE_PRODUCT_BRIDGES=0) when CEK is on.
+#                             Wave-5 caveat: CEK + default product bridges
+#                             both edit CekMachine.lean (syntax conflict); the
+#                             PRODUCT_BRIDGES=0 workaround is safe for the A1 /
+#                             UniversalLift composition path.
 #
 # Copyright (c) Moritz Angermann <moritz@zw3rk.com>, zw3rk pte. ltd.
 # Licensed under Apache 2.0
@@ -87,6 +103,15 @@ WORKDIR="${UL_REBUILD_WORKDIR:-${TMPDIR:-/tmp}/cabol-ul-rebuild}"
 mkdir -p "$WORKDIR"
 LAKE_TIMEOUT="${BLASTER_LAKE_TIMEOUT_SECONDS:-1500}"
 SKIP_LAKE="${CABOL_UL_REBUILD_SKIP_LAKE:-0}"
+
+# CEK fast path: unblocks bank-09's fuel-10000 prep stall. When on, the runner
+# must use project-local builds (BLASTER_LAKE_REUSE=0) and the product-bridges
+# patch must be off (wave-5 CekMachine.lean syntax-conflict workaround).
+truthy() { [ "${1:-0}" = "1" ] || [ "${1:-0}" = "true" ]; }
+PREP_CEK_ON=0
+if truthy "${UL_REBUILD_PREP_CEK:-0}" || truthy "${BLASTER_LAKE_PREP_CEK:-0}"; then
+  PREP_CEK_ON=1
+fi
 
 # Resolve nix-built dependency closure + proof tools (no-network rebuild).
 # Prefer explicit env overrides; fall back to a local nix build.
@@ -208,8 +233,17 @@ runner_env() {
   local arr=()
   arr+=(BLASTER_LAKE_TIMEOUT_SECONDS="$LAKE_TIMEOUT")
   arr+=(BLASTER_ALLOW_EXTRA_TARGETS=1)
-  arr+=(BLASTER_LAKE_REUSE=1)
-  if [ -n "$NIX_DEPS" ]; then arr+=(BLASTER_NIX_DEPS="$NIX_DEPS"); fi
+  if [ "$PREP_CEK_ON" = "1" ]; then
+    # CEK fast path: must patch PlutusCore source, so build project-local
+    # (REUSE=0 — the runner refuses to patch the shared workspace cache) and
+    # disable product bridges (wave-5 CekMachine.lean syntax-conflict fix).
+    arr+=(BLASTER_LAKE_PREP_CEK=1)
+    arr+=(BLASTER_LAKE_REUSE=0)
+    arr+=(BLASTER_LAKE_PRODUCT_BRIDGES=0)
+  else
+    arr+=(BLASTER_LAKE_REUSE=1)
+    if [ -n "$NIX_DEPS" ]; then arr+=(BLASTER_NIX_DEPS="$NIX_DEPS"); fi
+  fi
   if [ -n "$PROOF_TOOLS" ]; then
     arr+=(PATH="$PROOF_TOOLS/bin:${PATH}")
     arr+=(LAKE="$PROOF_TOOLS/bin/lake")
@@ -223,7 +257,8 @@ deferred_list=()
 
 echo "== UniversalLift durable rebuild (U1) =="
 echo "workdir: $WORKDIR"
-echo "lake timeout: ${LAKE_TIMEOUT}s   skip-lake: $SKIP_LAKE"
+echo "lake timeout: ${LAKE_TIMEOUT}s   skip-lake: $SKIP_LAKE   prep-cek: $PREP_CEK_ON"
+[ "$PREP_CEK_ON" = "1" ] && echo "  CEK mode: project-local (REUSE=0) + product-bridges off"
 [ -n "$NIX_DEPS" ] && echo "nix deps: $NIX_DEPS"
 [ -n "$PROOF_TOOLS" ] && echo "proof tools: $PROOF_TOOLS"
 echo
@@ -265,8 +300,11 @@ for entry in "${RESIDUAL_BANKS[@]}"; do
   fi
 
   echo "  building CabolBlaster.UniversalLift…"
-  # run_blaster_manifest.sh builds in a shared workspace; the produced olean
-  # lives under that workspace's .lake/build. Capture it from the log.
+  # run_blaster_manifest.sh builds in a shared workspace by default
+  # (BLASTER_LAKE_REUSE=1); under CEK (UL_REBUILD_PREP_CEK=1) it builds
+  # project-local (REUSE=0). In shared mode the olean lives under the
+  # workspace's .lake/build (captured from the log); in project-local mode it
+  # lives under the project's own .lake/build.
   set +e
   env $(runner_env | xargs -0) \
     "$RUNNER" "$project" CabolBlaster.UniversalLift > "$log" 2>&1
@@ -276,14 +314,15 @@ for entry in "${RESIDUAL_BANKS[@]}"; do
   # Locate the workspace olean from the log's lean invocation trace.
   ws=$(grep -oE '/[^ ]*/cabol-blaster/ws-[a-f0-9]+' "$log" 2>/dev/null | head -1 || true)
   if [ -z "$ws" ]; then
-    # Fall back to the project-local build (BLASTER_LAKE_REUSE=0).
+    # Fall back to the project-local build (BLASTER_LAKE_REUSE=0 / CEK mode).
     olean="$project/.lake/build/lib/lean/CabolBlaster/UniversalLift.olean"
   else
     olean="$ws/.lake/build/lib/lean/CabolBlaster/UniversalLift.olean"
   fi
 
   if [ "$rc" -eq 0 ] && grep -q "Build completed successfully" "$log" && [ -f "$olean" ]; then
-    receipt_note="Durable U1 rebuild: clean-checkout cabol compile + committed deep_pin + nix deps lake build of CabolBlaster.UniversalLift. Olean reproduced from HEAD (no SCRATCH dependency)."
+    receipt_note="Durable U1 rebuild: clean-checkout cabol compile + committed deep_pin + lake build of CabolBlaster.UniversalLift. Olean reproduced from HEAD (no SCRATCH dependency)."
+    [ "$PREP_CEK_ON" = "1" ] && receipt_note="$receipt_note CEK fast path (UL_REBUILD_PREP_CEK=1): project-local build, product bridges off (wave-5 CekMachine workaround). Required for bank-09 fuel-10000 prep; makes #prep_uplc <1s."
     write_success_receipt "$fid" "$olean" "$log" "$project" "$receipt_note"
     olean_sha=$(shasum -a 256 "$olean" | cut -d' ' -f1)
     pass "$fid UniversalLift rebuilt (olean ${olean_sha:0:12}…)"
