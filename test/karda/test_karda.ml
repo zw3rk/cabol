@@ -5499,11 +5499,14 @@ let test_examples_compile _ =
     (fun (name, non_empty) ->
       let path = Filename.concat examples_dir name in
       let src = read_text path in
-      (match Surface.parse src with
+      (* W8-003: vector residual SC uses compile_auto; SCHEMA/TABLE via parse. *)
+      (match
+         try Ok (Surface.compile_auto src) with
+         | Invalid_argument msg -> Error msg
+       with
        | Error msg ->
            assert_failure (Printf.sprintf "examples %s parse: %s" name msg)
-       | Ok p ->
-           let out = Surface.compile p in
+       | Ok out ->
            assert_artifacts ~label:("examples " ^ name) out;
            assert_bool (Printf.sprintf "examples %s: no Error" name)
              (not (Diagnostic.has_error out.diagnostics));
@@ -5511,14 +5514,27 @@ let test_examples_compile _ =
             | None -> ()
             | Some a ->
                 let low = String.lowercase_ascii a.uplc_text in
-                assert_bool
-                  (Printf.sprintf "examples %s: residual carries threshold check"
-                     name)
-                  (contains_sub ~sub:"lessthanequalsinteger" low);
-                if non_empty then
+                (* Vector residual SC (SIGNER/PAID-TO) may use equalsByteString /
+                   addInteger/lessThanEqualsInteger depending on the leg. *)
+                let is_vector_sc =
+                  contains_sub ~sub:"paid-to" (String.lowercase_ascii src)
+                  || contains_sub ~sub:"in signers" (String.lowercase_ascii src)
+                  || contains_sub ~sub:"signer" (String.lowercase_ascii src)
+                in
+                if is_vector_sc then
                   assert_bool
-                    (Printf.sprintf "examples %s: residual carries sum fold" name)
-                    (contains_sub ~sub:"addinteger" low))))
+                    (Printf.sprintf "examples %s: residual SC mode" name)
+                    (a.residual_mode = Some Backend_artifacts.Residual
+                    || a.residual_mode = Some Backend_artifacts.Fixture_residual)
+                else (
+                  assert_bool
+                    (Printf.sprintf "examples %s: residual carries threshold check"
+                       name)
+                    (contains_sub ~sub:"lessthanequalsinteger" low);
+                  if non_empty then
+                    assert_bool
+                      (Printf.sprintf "examples %s: residual carries sum fold" name)
+                      (contains_sub ~sub:"addinteger" low)))))
     example_files
 
 (** The examples README exists on disk (DEF-021 acceptance: examples + README). *)
@@ -5597,6 +5613,18 @@ let test_w8_003_vector_residual_sc _ =
   | Some a ->
       assert_bool "paid residual"
         (a.residual_mode = Some Backend_artifacts.Residual));
+  (* Multi-leg prefers paid residual (strongest residual walk). *)
+  let multi =
+    Surface.compile_auto
+      "ASSERT \"ben\" IN SIGNERS\nVALID-LOWER >= 1000\nPAID-TO \"ben\" >= 40\n"
+  in
+  (match multi.artifacts with
+  | None -> assert_failure "multi-leg vector compile"
+  | Some a ->
+      assert_bool "multi residual"
+        (a.residual_mode = Some Backend_artifacts.Residual);
+      assert_equal ~printer:(fun s -> s) "[RESIDUAL-SC]"
+        (Backend_artifacts.cli_stamp_of_option a.residual_mode));
   (match Surface.parse_vector_sc "JOIN a b\n" with
   | Error msg ->
       assert_bool "JOIN refused" (String.length msg > 0)

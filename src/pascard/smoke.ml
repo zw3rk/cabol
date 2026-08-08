@@ -453,24 +453,31 @@ let compile_program ?config ?purpose (prog : Ast.program) :
     Parse failure → [artifacts = None] + [PC-PARSE] Error diagnostic. *)
 let compile_source ?config ?purpose (src : string) :
     Compile.compile_outcome =
-  match Parse.of_string src with
-  | Error msg ->
-      {
-        artifacts = None;
-        diagnostics =
-          [
-            Diagnostic.error ~code:"PC-PARSE" ~message:msg
-              ~language_id ~origin:Diagnostic.Parser ();
-          ];
-      }
-  | Ok prog -> compile_program ?config ?purpose prog
+  (* W8-001: residual SC surface require-tx-* forms route to Residual_sc_pred. *)
+  match Residual_sc_surface.try_compile src with
+  | Some out -> out
+  | None -> (
+      match Parse.of_string src with
+      | Error msg ->
+          {
+            artifacts = None;
+            diagnostics =
+              [
+                Diagnostic.error ~code:"PC-PARSE" ~message:msg
+                  ~language_id ~origin:Diagnostic.Parser ();
+              ];
+          }
+      | Ok prog -> compile_program ?config ?purpose prog)
 
 (** Parse [path] then [compile_program].
 
     I/O or parse failure → [artifacts = None] + [PC-PARSE] Error. *)
 let compile_file ?config ?purpose (path : string) :
     Compile.compile_outcome =
-  match Parse.of_file path with
+  match
+    try Ok (In_channel.with_open_text path In_channel.input_all) with
+    | Sys_error msg -> Error msg
+  with
   | Error msg ->
       {
         artifacts = None;
@@ -480,7 +487,7 @@ let compile_file ?config ?purpose (path : string) :
               ~language_id ~origin:Diagnostic.Parser ();
           ];
       }
-  | Ok prog -> compile_program ?config ?purpose prog
+  | Ok src -> compile_source ?config ?purpose src
 
 (** [Let ("x", Int n, Seq (Require (Eq (Var "x", Int n), …), Accept))].
 

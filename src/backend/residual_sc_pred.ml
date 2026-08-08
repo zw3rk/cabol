@@ -11,7 +11,7 @@ let language_version = "0.0.0"
 let span_for name : Cps_builder.span =
   Cps_builder.synthetic_span ~filename:name ()
 
-let config () : Backend_config.t =
+let config ?(residual_mode = Backend_artifacts.Residual) () : Backend_config.t =
   let c = Backend_config.default () in
   {
     c with
@@ -19,7 +19,7 @@ let config () : Backend_config.t =
     language_version;
     pretty = true;
     emit_source_map = false;
-    residual_mode = Some Backend_artifacts.Residual;
+    residual_mode = Some residual_mode;
   }
 
 let input_of (program : Cps_ast.program) : Backend_input.t =
@@ -33,8 +33,9 @@ let input_of (program : Cps_ast.program) : Backend_input.t =
     source_map_locs = None;
   }
 
-let compile_program (program : Cps_ast.program) : Compile.compile_outcome =
-  Compile.compile_from_cps (config ()) (input_of program)
+let compile_program ?(residual_mode = Backend_artifacts.Residual)
+    (program : Cps_ast.program) : Compile.compile_outcome =
+  Compile.compile_from_cps (config ~residual_mode ()) (input_of program)
 
 let eval_with_sc (out : Compile.compile_outcome) (sc : Cabol_uplc.Uplc_ast.data)
     : Eval_reference.t =
@@ -378,6 +379,19 @@ let eval_value_paid_to_ge ~(addr : string) ~(need : int)
 
 (** Alias for address-filtered sum residual. *)
 let eval_first_out_paid_ge = eval_value_paid_to_ge
+
+(** Compile-only residual SC programs (no eval). W8 FE surface routing. *)
+let compile_signer_member ?(residual_mode = Backend_artifacts.Residual)
+    ~(pkh : string) () : Compile.compile_outcome =
+  compile_program ~residual_mode (residual_signer_member ~pkh ())
+
+let compile_validity_lower_ok ?(residual_mode = Backend_artifacts.Residual)
+    ~(deadline : int) () : Compile.compile_outcome =
+  compile_program ~residual_mode (residual_validity_lower_ok ~deadline ())
+
+let compile_value_paid_to_ge ?(residual_mode = Backend_artifacts.Residual)
+    ~(addr : string) ~(need : int) () : Compile.compile_outcome =
+  compile_program ~residual_mode (residual_value_paid_to_ge ~addr ~need ())
 
 (** W8 vault S3 claim: compose residual SC predicates (signer ∧ validity ∧
     valuePaidTo). Each leg is a real residual CEK walk with

@@ -1,11 +1,10 @@
-# W8-002 vault Stage S3 residual SC (honesty).
-# Claim path residual legs: TxSignedBy + TxLowerBound + TxValuePaidTo
-# are exercised observationally via Pascard.Residual_sc (BE-009 multi-blob).
-# This file is a teaching host-fold skeleton; residual SC accept/reject is
-# decided by Residual_sc.eval_vault_s3_claim on ScriptContext Data (not here).
-# residual_mode for Residual_sc compiles: [RESIDUAL-SC]
+# W8-002 vault Stage S3 residual SC surface (product residual).
+# Multi-leg claim: signer + validity lower + valuePaidTo — compiles to
+# residual SC paid fold (strongest residual walk); full claim matrix is
+# multi-blob BE-009 via Residual_sc.eval_vault_s3_claim in the suite.
+# CLI stamp: [RESIDUAL-SC]
 program VaultS3ResidualSc
-params ctx
-purpose spending
-let action = 0
+require-tx-signed-by ben
+require-tx-lower-bound 1000
+require-tx-value-paid-to ben 40
 accept

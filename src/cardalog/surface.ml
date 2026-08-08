@@ -609,6 +609,25 @@ let compile_policy ?(name = "CardaLog-surface-residual") ?config
   Relcore.compile_residual_sum_threshold ?config ~name p.base ~pred:p.pred
     ~col:p.col ~threshold:p.threshold ()
 
+(** S1 teaching host-fold: sum facts on host, emit residual_mode Host_fold. *)
+let compile_policy_host_fold ?(name = "CardaLog-surface-host-fold") (p : policy)
+    : Compile.compile_outcome =
+  let atoms = Relcore.pred_atoms p.base p.pred in
+  let amounts =
+    List.filter_map
+      (fun (a : Relcore.atom) ->
+        match List.nth_opt a.Relcore.args p.col with
+        | Some (Relcore.TInt n) -> Some n
+        | _ -> None)
+      atoms
+  in
+  let sum = List.fold_left ( + ) 0 amounts in
+  let holds = sum >= p.threshold in
+  let reject =
+    Printf.sprintf "host-fold: sum %d < threshold %d" sum p.threshold
+  in
+  Relcore.compile_decision ~name ~holds ~reject_message:reject ()
+
 (** {1 W9 — residual NAF stand-in surface}
 
     A [FORBID <pred>] directive selects the residual NAF stand-in path
@@ -923,6 +942,10 @@ let has_rule (prog : program) : bool =
     [Invalid_argument] carrying the formatted parse-error message. *)
 let compile ?(name = "CardaLog-surface-residual") ?config (src : string) :
     Compile.compile_outcome =
+  (* W8-001: residual SC surface (tx_signed_by / tx_paid_to / …). *)
+  (match Residual_sc_surface.try_compile src with
+  | Some out -> out
+  | None ->
   match parse src with
   | Error e -> invalid_arg (parse_error_message e)
   | Ok prog ->
@@ -959,10 +982,29 @@ let compile ?(name = "CardaLog-surface-residual") ?config (src : string) :
         in
         compile_goal_threshold ~name:goal_name ?config p)
     else
-      (* W8 plain sum-threshold path. *)
+      (* W8 plain sum-threshold path (or S1 host-fold teaching).
+         Host-fold is opt-in via explicit markers only — do NOT match
+         comparative stage tables in comments ("S1 teaching host-fold …"
+         inside an S2/S3 file must not force host-fold). *)
       (match resolve prog with
        | Error e -> invalid_arg (parse_error_message e)
-       | Ok p -> compile_policy ~name ?config p)
+       | Ok p ->
+           let lsrc = String.lowercase_ascii src in
+           let contains needle =
+             let n = String.length needle in
+             let rec has i =
+               i + n <= String.length lsrc
+               && (String.sub lsrc i n = needle || has (i + 1))
+             in
+             n = 0 || has 0
+           in
+           let host_fold =
+             contains "mode: host-fold"
+             || contains "mode=host-fold"
+             || contains "teaching host-fold vault"
+           in
+           if host_fold then compile_policy_host_fold ~name p
+           else compile_policy ~name ?config p))
 
 (** {1 W6-033 — context-fact inject (host facts before residual)}
 

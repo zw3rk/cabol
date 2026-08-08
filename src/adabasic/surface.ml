@@ -2157,18 +2157,23 @@ let pretty (p : program) : string =
     (pp_stmt p.body)
 
 let parse_and_compile (src : string) : Compile.compile_outcome =
-  match parse_program src with
-  | Error { line; message } ->
-      {
-        Compile.artifacts = None;
-        diagnostics =
-          [
-            Cabol_backend.Diagnostic.error ~code:"ABAS-PARSE"
-              ~message:(Printf.sprintf "line %d: %s" line message)
-              ~origin:Cabol_backend.Diagnostic.Parser ~language_id:"adabasic" ();
-          ];
-      }
-  | Ok p -> compile_program p
+  (* W8-001: residual SC surface (HAS_SIGNER / TX_LOWER_BOUND / VALUE_PAID_TO). *)
+  match Residual_sc_surface.try_compile src with
+  | Some out -> out
+  | None -> (
+      match parse_program src with
+      | Error { line; message } ->
+          {
+            Compile.artifacts = None;
+            diagnostics =
+              [
+                Cabol_backend.Diagnostic.error ~code:"ABAS-PARSE"
+                  ~message:(Printf.sprintf "line %d: %s" line message)
+                  ~origin:Cabol_backend.Diagnostic.Parser ~language_id:"adabasic"
+                  ();
+              ];
+          }
+      | Ok p -> compile_program p)
 
 (** BE-009 observational eval of a parsed surface program.
 

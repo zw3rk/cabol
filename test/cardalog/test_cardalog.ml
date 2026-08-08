@@ -4714,9 +4714,43 @@ let test_w8_001_residual_sc_wrappers _ =
   assert_bool "W8-002 S3 claim −" (not (Residual_sc.vault_s3_claim_ok legs_bad))
 
 
+
+(** W8-001: CardaLog tx_signed_by / tx_paid_to surface residual SC. *)
+let test_w8_001_surface_source_residual_sc _ =
+  let src =
+    "tx_signed_by(ben).\ntx_lower_bound(1000).\ntx_paid_to(ben, 40).\n:- residual_sc.\n"
+  in
+  let out = Surface.compile src in
+  match out.artifacts with
+  | None -> assert_failure "CLOG residual SC surface compile"
+  | Some a ->
+      assert_bool "mode Residual"
+        (a.residual_mode = Some Backend_artifacts.Residual);
+      let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+      let sc_ok =
+        Cabol_kernel.Sc_fixture.to_script_context_data
+          ~signatories:[ "ben" ] ~validity_lower:2000
+          ~output_addrs:[ ("ben", 50) ] fx
+      in
+      let sc_bad =
+        Cabol_kernel.Sc_fixture.to_script_context_data
+          ~signatories:[ "ben" ] ~validity_lower:2000
+          ~output_addrs:[ ("ben", 5) ] fx
+      in
+      let ev_ok = Eval_reference.evaluate_validator_with_data a sc_ok in
+      let ev_bad = Eval_reference.evaluate_validator_with_data a sc_bad in
+      assert_bool "CLOG surface residual +"
+        (Eval_reference.is_unit_success ev_ok);
+      assert_bool "CLOG surface residual −"
+        (Eval_reference.is_failure ev_bad)
+
+
 let suite =
   "cardalog"
   >::: [
+         "W8-001 surface source residual SC compile+BE-009"
+         >:: test_w8_001_surface_source_residual_sc;
+
          "W8-001 residual SC wrappers + S3 claim multi-blob"
          >:: test_w8_001_residual_sc_wrappers;
 

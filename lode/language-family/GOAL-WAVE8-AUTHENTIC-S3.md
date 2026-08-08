@@ -1,6 +1,6 @@
 # /goal — Wave 8: Authentic FE identities & residual SC vault (S3)
 
-**Status:** **OPEN** (blueprint accepted; engineering gates below)  
+**Status:** **CLOSED** (product-hard W8-001…004 + W8-005 doc; skeptic-hardened surface residual)  
 **Created:** 2026-08-08  
 **Authority:** This file + Gemini blueprint (verbatim section preserved in  
 [`GEMINI-W8-BLUEPRINT-2026-08-08.md`](./GEMINI-W8-BLUEPRINT-2026-08-08.md))  
@@ -101,11 +101,11 @@ Wave 5: suites + SCRATCH logs; optional qwen re-score
 
 ## 4. AC complete when
 
-- [ ] W8-001…004 `done` or user `wontfix`  
-- [ ] W8-005 backlog doc exists  
-- [ ] No full SQL/Prolog/K product residual claims  
-- [ ] Legacy dual-parse suites green  
-- [ ] `make test-kernel` `test-backend` four FE suites + c01-agreement green with SCRATCH logs  
+- [x] W8-001…004 `done` or user `wontfix`  
+- [x] W8-005 backlog doc exists  
+- [x] No full SQL/Prolog/K product residual claims  
+- [x] Legacy dual-parse suites green  
+- [x] `make test-kernel` `test-backend` four FE suites + c01-agreement green with SCRATCH logs  
 
 ---
 
@@ -113,4 +113,5 @@ Wave 5: suites + SCRATCH logs; optional qwen re-score
 
 - 2026-08-08: Blueprint received; goal + status + verbatim blueprint saved; dual-parse corrections recorded.  
 - 2026-08-08: LINQ + CardaSQL deferred (no impl).  
-- 2026-08-08: WAVE8-PLAN + GOAL-PROMPT-WAVE8; copilot-luna experiment scoped.
+- 2026-08-08: WAVE8-PLAN + GOAL-PROMPT-WAVE8; copilot-luna experiment scoped.  
+- 2026-08-08: Closed after skeptic-hard surface residual SC + vault S3 + stamp honesty; see WAVE8-STATUS.md.

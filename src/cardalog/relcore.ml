@@ -599,9 +599,13 @@ let cardalog_config () : Backend_config.t =
     compiler_version = "cardalog-relcore";
     deterministic_seed = "cardalog-relcore";
     emit_source_map = false;
-    (* W8-004: residual sum-threshold / fold paths are on-chain CEK walks. *)
-    residual_mode = Some Backend_artifacts.Residual;
+    residual_mode = Some Backend_artifacts.Host_fold;
   }
+
+(** Residual list-walk / sum-threshold compiles (W8-004 honesty). *)
+let cardalog_residual_config () : Backend_config.t =
+  let c = cardalog_config () in
+  { c with residual_mode = Some Backend_artifacts.Residual }
 
 (** {1 Source-map honesty policy (DEF-012)
 
@@ -1125,7 +1129,7 @@ let compile_residual_sum_threshold ?config ~(name : string) (base : fact_base)
     residual_sum_threshold_body sp ~reject_message ~threshold amounts
   in
   let program = Cps_builder.program ~name ~params:[ "ctx" ] ~body () in
-  let config = Option.value config ~default:(cardalog_config ()) in
+  let config = Option.value config ~default:(cardalog_residual_config ()) in
   let input : Backend_input.t =
     {
       program;
@@ -1381,7 +1385,7 @@ let compile_residual_conservation ?config ~(name : string) (base : fact_base)
               ~rhs:(Cps_builder.var sp sum_out)))
   in
   let program = Cps_builder.program ~name ~params:[ "ctx" ] ~body () in
-  let config = Option.value config ~default:(cardalog_config ()) in
+  let config = Option.value config ~default:(cardalog_residual_config ()) in
   let input : Backend_input.t =
     {
       program;
@@ -1435,7 +1439,7 @@ let compile_residual_join_obligation ?config ~(name : string)
               ~rhs:(Cps_builder.var sp sum_out)))
   in
   let program = Cps_builder.program ~name ~params:[ "ctx" ] ~body () in
-  let config = Option.value config ~default:(cardalog_config ()) in
+  let config = Option.value config ~default:(cardalog_residual_config ()) in
   let input : Backend_input.t =
     {
       program;
@@ -1559,7 +1563,7 @@ let compile_residual_naf_stand_in ?config ~(name : string) (base : fact_base)
              [ Cps_builder.int sp threshold; Cps_builder.var sp sum_a ] k_lte))
   in
   let program = Cps_builder.program ~name ~params:[ "ctx" ] ~body () in
-  let config = Option.value config ~default:(cardalog_config ()) in
+  let config = Option.value config ~default:(cardalog_residual_config ()) in
   let input : Backend_input.t =
     {
       program;
@@ -1655,7 +1659,7 @@ let compile_residual_sc_sum_threshold ?config ~(name : string) ~(threshold : int
   in
   let body = residual_sc_redeemer_body sp ~reject_message ~threshold in
   let program = Cps_builder.program ~name ~params:[ "ctx" ] ~body () in
-  let config = Option.value config ~default:(cardalog_config ()) in
+  let config = Option.value config ~default:(cardalog_residual_config ()) in
   let input : Backend_input.t =
     {
       program;
@@ -1907,7 +1911,7 @@ let compile_residual_sc_outputs_sum ?config ~(name : string) ~(threshold : int)
     residual_sc_outputs_sum_body sp ~reject_message ~threshold
   in
   let program = Cps_builder.program ~name ~params:[ "ctx" ] ~body () in
-  let config = Option.value config ~default:(cardalog_config ()) in
+  let config = Option.value config ~default:(cardalog_residual_config ()) in
   let input : Backend_input.t =
     {
       program;

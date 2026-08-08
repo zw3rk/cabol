@@ -6,7 +6,7 @@
  (name cabol_cardalog)
  (public_name cabol.cardalog)
  (libraries cabol.backend cabol.cps cabol.common cabol.kernel)
- (modules cardalog smoke facts relcore residual_sc surface))
+ (modules cardalog smoke facts relcore residual_sc residual_sc_surface surface))
 
 ; W14 CLOG-6 — CardaLog CLI: explain (host tree) / compile (residual) / version.
 (executable

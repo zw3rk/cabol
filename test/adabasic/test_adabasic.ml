@@ -5102,17 +5102,15 @@ let nb_w1_list_abas () =
 let nb_w1_compile name =
   let path = nb_w1_sample_path name in
   let src = In_channel.with_open_text path In_channel.input_all in
-  match Surface.parse_program src with
-  | Error e -> Error (Printf.sprintf "line %d: %s" e.Surface.line e.message)
-  | Ok p -> (
-      let out = Basic_ir.compile_program p in
-      match out.artifacts with
-      | None ->
-          let diags =
-            String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-          in
-          Error (Printf.sprintf "no artifacts; diags=[%s]" diags)
-      | Some arts -> Ok arts.uplc_text)
+  (* W8 residual SC surface uses parse_and_compile (HAS_SIGNER / VALUE_PAID_TO). *)
+  let out = Surface.parse_and_compile src in
+  match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      Error (Printf.sprintf "no artifacts; diags=[%s]" diags)
+  | Some arts -> Ok arts.uplc_text
 
 (** DEF-021: examples/adabasic/ ships at least the three required samples
     (hello_gate, map_sum, sc_outputs_sum) plus a README. Guards against an
@@ -5207,9 +5205,45 @@ let test_w8_001_residual_sc_wrappers _ =
   assert_bool "W8-002 S3 claim −" (not (Residual_sc.vault_s3_claim_ok legs_bad))
 
 
+
+(** W8-001: AdaBasic surface HAS_SIGNER / VALUE_PAID_TO compile + BE-009. *)
+let test_w8_001_surface_source_residual_sc _ =
+  let src =
+    "PROGRAM S3\nREQUIRE HAS_SIGNER ben\nREQUIRE TX_LOWER_BOUND >= 1000\nREQUIRE VALUE_PAID_TO ben >= 40\nACCEPT\n"
+  in
+  let out = Surface.parse_and_compile src in
+  match out.artifacts with
+  | None -> assert_failure "ABAS residual SC surface compile"
+  | Some a ->
+      assert_bool "mode Residual"
+        (a.residual_mode = Some Backend_artifacts.Residual);
+      assert_equal ~printer:(fun s -> s) "[RESIDUAL-SC]"
+        (Backend_artifacts.cli_stamp_of_option a.residual_mode);
+      let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+      let sc_ok =
+        Cabol_kernel.Sc_fixture.to_script_context_data
+          ~signatories:[ "ben" ] ~validity_lower:2000
+          ~output_addrs:[ ("ben", 50) ] fx
+      in
+      let sc_bad =
+        Cabol_kernel.Sc_fixture.to_script_context_data
+          ~signatories:[ "ben" ] ~validity_lower:2000
+          ~output_addrs:[ ("ben", 5) ] fx
+      in
+      let ev_ok = Eval_reference.evaluate_validator_with_data a sc_ok in
+      let ev_bad = Eval_reference.evaluate_validator_with_data a sc_bad in
+      assert_bool "ABAS surface residual +"
+        (Eval_reference.is_unit_success ev_ok);
+      assert_bool "ABAS surface residual −"
+        (Eval_reference.is_failure ev_bad)
+
+
 let suite =
   "adabasic"
   >::: [
+         "W8-001 surface source residual SC compile+BE-009"
+         >:: test_w8_001_surface_source_residual_sc;
+
          "W8-001 residual SC wrappers + S3 claim multi-blob"
          >:: test_w8_001_residual_sc_wrappers;
 

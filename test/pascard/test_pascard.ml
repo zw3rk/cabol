@@ -2819,14 +2819,33 @@ let test_menhir_only_examples_and_fixtures _ =
   List.iter
     (fun path ->
       let src = In_channel.with_open_text path In_channel.input_all in
-      match Pascard.Parse.menhir_of_string src with
-      | Error m ->
-          assert_failure
-            (Printf.sprintf "Menhir-only fail %s: %s" path m)
-      | Ok p ->
-          assert_artifacts_ok
-            ~label:("menhir example " ^ Filename.basename path)
-            (compile_example_program path p))
+      (* W8 residual SC surface (require-tx forms) uses Residual_sc_surface,
+         not Menhir; exercise compile_source instead. *)
+      let is_residual_sc =
+        let l = String.lowercase_ascii src in
+        let has s =
+          let n = String.length l and m = String.length s in
+          let rec scan i =
+            i + m <= n && (String.sub l i m = s || scan (i + 1))
+          in
+          scan 0
+        in
+        has "require-tx-signed-by" || has "require-tx-value-paid-to"
+        || has "require-tx-lower-bound"
+      in
+      if is_residual_sc then
+        assert_artifacts_ok
+          ~label:("residual-sc example " ^ Filename.basename path)
+          (Pascard.compile_source src)
+      else
+        match Pascard.Parse.menhir_of_string src with
+        | Error m ->
+            assert_failure
+              (Printf.sprintf "Menhir-only fail %s: %s" path m)
+        | Ok p ->
+            assert_artifacts_ok
+              ~label:("menhir example " ^ Filename.basename path)
+              (compile_example_program path p))
     examples;
   List.iter
     (fun path ->
@@ -3518,18 +3537,34 @@ let test_cli_compile_all_examples _ =
         ~msg:("pascard compile " ^ path) 0 status)
     files
 
+let is_residual_sc_surface_src src =
+  let l = String.lowercase_ascii src in
+  let has s =
+    let n = String.length l and m = String.length s in
+    let rec scan i = i + m <= n && (String.sub l i m = s || scan (i + 1)) in
+    scan 0
+  in
+  has "require-tx-signed-by" || has "require-tx-value-paid-to"
+  || has "require-tx-lower-bound"
+
 let test_compile_program_all_examples _ =
   let files = list_pascard_files examples_dir in
   assert_bool "examples/pascard has at least one .pascard"
     (List.length files > 0);
   List.iter
     (fun path ->
-      match Pascard.Parse.of_file path with
-      | Error msg -> assert_failure (path ^ " parse: " ^ msg)
-      | Ok p ->
-          assert_artifacts_ok
-            ~label:("examples compile " ^ Filename.basename path)
-            (compile_example_program path p))
+      let src = In_channel.with_open_text path In_channel.input_all in
+      if is_residual_sc_surface_src src then
+        assert_artifacts_ok
+          ~label:("examples residual-sc " ^ Filename.basename path)
+          (Pascard.compile_source src)
+      else
+        match Pascard.Parse.of_file path with
+        | Error msg -> assert_failure (path ^ " parse: " ^ msg)
+        | Ok p ->
+            assert_artifacts_ok
+              ~label:("examples compile " ^ Filename.basename path)
+              (compile_example_program path p))
     files
 
 (* -------------------------------------------------------------------------- *)
@@ -5636,20 +5671,19 @@ let test_wirth_begin_end_example_file _ =
             (compile_example_program path p)
       | _ -> assert_failure "wirth_begin_end body not Accept")
 
-(** W6-052 vault S2 fixture-residual example: host teaching + fixture warning. *)
+(** W6-052/W8-004 vault S2 fixture-residual surface → residual SC paid fold. *)
 let test_example_vault_fixture_residual _ =
   let path = Filename.concat examples_dir "vault_fixture_residual.pascard" in
-  match Pascard.Parse.of_file path with
-  | Error m -> assert_failure ("vault_fixture_residual parse: " ^ m)
-  | Ok p ->
-      let out = compile_example_program path p in
-      assert_artifacts_ok ~label:"vault_fixture_residual compile" out;
-      (* S2 honesty: bare compile is host-fold; fixture path stamps warning. *)
-      let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-      let out_fx, _ev = Pascard.eval_with_sc_fixture fx p in
-      assert_bool "W6-052 fixture-residual warning present"
-        (Pascard.has_fixture_residual_warning out_fx.diagnostics);
-      assert_artifacts_ok ~label:"vault_fixture_residual fixture eval" out_fx
+  let src = In_channel.with_open_text path In_channel.input_all in
+  let out = Pascard.compile_source src in
+  assert_artifacts_ok ~label:"vault_fixture_residual compile" out;
+  (match out.artifacts with
+  | None -> assert_failure "fixture residual artifacts"
+  | Some a ->
+      assert_bool "W8-004 FIXTURE-RESIDUAL stamp"
+        (a.residual_mode = Some Backend_artifacts.Fixture_residual);
+      assert_equal ~printer:(fun s -> s) "[FIXTURE-RESIDUAL]"
+        (Backend_artifacts.cli_stamp_of_option a.residual_mode))
 
 
 (** W8-001 residual SC wrappers (−/+ BE-009 via FE Residual_sc). *)
@@ -5704,9 +5738,56 @@ let test_w8_001_residual_sc_wrappers _ =
   assert_bool "W8-002 S3 claim −" (not (Residual_sc.vault_s3_claim_ok legs_bad))
 
 
+
+(** W8-001: FE source residual SC surface compiles + BE-009 eval. *)
+let test_w8_001_surface_source_residual_sc _ =
+  let src =
+    "program S3Claim\nrequire-tx-signed-by ben\nrequire-tx-lower-bound 1000\nrequire-tx-value-paid-to ben 40\naccept\n"
+  in
+  let out = Pascard.compile_source src in
+  (match out.artifacts with
+  | None -> assert_failure "surface residual SC compile"
+  | Some a ->
+      assert_bool "mode Residual"
+        (a.residual_mode = Some Backend_artifacts.Residual);
+      assert_equal ~printer:(fun s -> s) "[RESIDUAL-SC]"
+        (Backend_artifacts.cli_stamp_of_option a.residual_mode);
+      let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+      let sc_ok =
+        Cabol_kernel.Sc_fixture.to_script_context_data
+          ~signatories:[ "ben" ] ~validity_lower:2000
+          ~output_addrs:[ ("ben", 50) ] fx
+      in
+      let sc_bad =
+        Cabol_kernel.Sc_fixture.to_script_context_data
+          ~signatories:[ "ben" ] ~validity_lower:2000
+          ~output_addrs:[ ("ben", 5) ] fx
+      in
+      let ev_ok = Eval_reference.evaluate_validator_with_data a sc_ok in
+      let ev_bad = Eval_reference.evaluate_validator_with_data a sc_bad in
+      assert_bool "surface residual + paid accept"
+        (Eval_reference.is_unit_success ev_ok);
+      assert_bool "surface residual − paid reject"
+        (Eval_reference.is_failure ev_bad))
+
+let test_w8_001_surface_signer_only _ =
+  let src = "program S\nrequire-tx-signed-by ben\naccept\n" in
+  let out = Pascard.compile_source src in
+  match out.artifacts with
+  | None -> assert_failure "signer surface compile"
+  | Some a ->
+      assert_bool "signer residual"
+        (a.residual_mode = Some Backend_artifacts.Residual)
+
+
 let suite =
   "pascard"
   >::: [
+         "W8-001 surface source residual SC compile+BE-009"
+         >:: test_w8_001_surface_source_residual_sc;
+         "W8-001 surface signer-only residual SC"
+         >:: test_w8_001_surface_signer_only;
+
          "W8-001 residual SC wrappers + S3 claim multi-blob"
          >:: test_w8_001_residual_sc_wrappers;
 

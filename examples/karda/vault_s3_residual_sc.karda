@@ -1,6 +1,8 @@
-% W8-002/003 vault Stage S3 residual SC — vector identity (K/APL spirit).
-% Compiles via Surface.compile_auto → Residual_sc_pred signer membership.
+% W8-002/003 vault Stage S3 residual SC — multi-leg K/APL vector identity.
+% Compiles via Surface.compile_auto → Residual_sc_pred (paid fold preferred).
 % Full claim matrix (signer ∧ validity ∧ paid) is multi-blob BE-009 via
 % Residual_sc.eval_vault_s3_claim in the suite. SCHEMA/TABLE dual-parse remains.
 % Stamp: [RESIDUAL-SC]
 ASSERT "ben" IN SIGNERS
+VALID-LOWER >= 1000
+PAID-TO "ben" >= 40

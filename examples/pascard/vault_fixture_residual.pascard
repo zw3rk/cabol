@@ -1,15 +1,7 @@
-# W6-052 vault S2 fixture-residual (stage S2).
-# Flat vars stand in for SC; compile bare is host teaching path.
-# When eval_with_sc_fixture is used, residual_mode is fixture-residual
-# and PASC-FIXTURE-RESIDUAL warning must fire (see suite tests).
+# W6-052 / W8-004 vault S2 fixture-residual surface.
+# Residual SC paid fold with fixture-style teaching constants; stamped
+# [FIXTURE-RESIDUAL] (fixture residual stage, not full residual SC vault S3).
+# Full residual SC multi-blob is vault_s3_residual_sc.pascard + suite.
 program VaultFixtureResidual
-params ctx
-purpose spending
-let action = 0
-let deadline_ms = 1000
-let now_ms = 2000
-let min_payout = 50
-let paid = 60
-require-le deadline_ms now_ms
-require-le min_payout paid
+require-tx-value-paid-to ben 40
 accept
