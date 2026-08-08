@@ -68,6 +68,7 @@ module Output_mask_residual : module type of Output_mask_residual
 module Reference : module type of Reference
 module Array_ir : module type of Array_ir
 module Fc01 : module type of Fc01
+module Fc01_live : module type of Fc01_live
 module Fc01_residual : module type of Fc01_residual
 module Fc03_residual : module type of Fc03_residual
 module Fc05 : module type of Fc05
