@@ -71,16 +71,6 @@ let error_to_string = Syntax.error_to_string
 let key = String.lowercase_ascii
 let ( let* ) = Result.bind
 
-let contains text needle =
-  let text_length = String.length text in
-  let needle_length = String.length needle in
-  let rec loop index =
-    if index + needle_length > text_length then false
-    else if String.sub text index needle_length = needle then true
-    else loop (index + 1)
-  in
-  loop 0
-
 type claim_policy = { beneficiary : bytes; deadline : Z.t; minimum : Z.t }
 type cancel_policy = { custodian : bytes }
 type claim_sites = {
@@ -506,9 +496,6 @@ let policy_identity plan =
              Core.purpose_name plan.selected.purpose; plan.selected.name ]
            @ selected_parameters @ checked_sites @ configured)))
 
-let source_map_name_present map name =
-  contains map ("\"" ^ name ^ "\"")
-
 let artifact_evidence compiled =
   let artifacts = compiled.artifacts in
   let compact = Option.value ~default:artifacts.uplc_text artifacts.uplc_compact_text in
@@ -539,19 +526,14 @@ let artifact_evidence compiled =
           { name = "accept"; span = s.accept } ]
     | _ -> semantic_sites
   in
-  let generated_names =
-    match compiled.artifacts.source_map_v3 with
-    | None -> []
-    | Some map ->
-        List.filter (source_map_name_present map) compiled.locs.use_site_names
+  let generated_names, generated_locations =
+    Basic_source_map_evidence.project ~source_map:compiled.artifacts.source_map_v3
+      ~use_site_names:compiled.locs.use_site_names ~loc_map:compiled.locs.loc_map
   in
   let generated_locations =
-    List.filter_map
-      (fun (name, loc) ->
-        if List.mem name generated_names then
-          Some { name; span = span_of_backend_loc loc }
-        else None)
-      compiled.locs.loc_map
+    List.map
+      (fun (name, loc) -> { name; span = span_of_backend_loc loc })
+      generated_locations
   in
   let unemitted_sites =
     match compiled.plan.sites with
