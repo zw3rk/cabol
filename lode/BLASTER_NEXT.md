@@ -163,6 +163,22 @@ make test-blaster-status 24/24.
   or final-closure decomposition—not another larger stack or longer unbounded
   build.
 
+## 2026-08-08 wave-8 cutpoint probes — both bounded routes time out
+
+- A fresh `CabolBlaster.Theorems`-only build isolated the mechanical frontier:
+  CEK `Prepared` and `Obligations` built, then the sole final theorem job timed
+  out at 900s (exit 124; no olean).
+- A genuine one-arrangement probe now compares product Success on a witnessed
+  three-input/two-output context with Success at `bank09_pin_of`. It imports no
+  generated `Theorems`, assumes no full/source hypotheses, and states equality
+  over the nine PROCEDURE observations. Its proof-clean Base and non-vacuity
+  witness build green; the final Lean job timed out at 180s with no
+  Valid/Falsified result.
+- Receipt: `test/blaster_evidence/bank-09-wave8-cutpoint-probes.json`.
+  Product closure remains **24/24**; rebuildable residual UL remains **6/7**.
+  Next proof route must introduce a smaller checked certificate/decision-DAG
+  cutpoint, not a larger timeout.
+
 ## P0 — Docs / status honesty (low risk, high clarity)
 
 | ID | Item | Done when | Status |
