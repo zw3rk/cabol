@@ -5677,6 +5677,88 @@ let assert_surface_artifacts ~label
        (Backend_artifacts.cli_stamp_of_option arts.residual_mode);
       arts
 
+(** A vector candidate makes the entire source vector-only: table syntax and
+    arbitrary lines must not be ignored before or after the candidate. *)
+let test_vector_compile_auto_whole_source_strictness _ =
+  List.iter
+    (fun (label, source) ->
+      match compile_auto_result source with
+      | Ok _ -> assert_failure (label ^ ": expected vector diagnostic")
+      | Error msg ->
+          let lower = String.lowercase_ascii msg in
+          assert_bool (label ^ ": missing vector diagnostic")
+            (contains_sub ~sub:"karda vector" lower);
+          assert_bool (label ^ ": fell through to table parser")
+            (not (contains_sub ~sub:"missing table" lower)))
+    [
+      ("TABLE before vector", "TABLE t\nSIGNER \"ben\"\n");
+      ("SCHEMA before vector", "SCHEMA t\nVALID-LOWER >= 1\n");
+      ("ROW before vector", "ROW a 1\nPAID-TO \"ben\" >= 1\n");
+      ("unknown before vector", "NOT-A-KARDA-LINE\nASSERT \"ben\" IN SIGNERS\n");
+      ("TABLE after vector", "SIGNER \"ben\"\nTABLE t\n");
+      ("SCHEMA after vector", "VALID-LOWER >= 1\nSCHEMA t\n");
+      ("ROW after vector", "PAID-TO \"ben\" >= 1\nROW a 1\n");
+      ("unknown after vector", "ASSERT \"ben\" IN SIGNERS\nNOT-A-KARDA-LINE\n");
+    ];
+  (match
+     compile_auto_result
+       "TABLE t\nROW a 1\nASSERT SUM >= 1\n"
+   with
+   | Error msg ->
+       assert_failure ("normal ASSERT SUM must fall through: " ^ msg)
+   | Ok out ->
+       (match out.artifacts with
+        | None -> assert_failure "normal ASSERT SUM: expected artifacts"
+        | Some arts ->
+            assert_bool "normal ASSERT SUM: no compiler Error"
+              (not (Diagnostic.has_error out.diagnostics));
+            assert_bool "normal ASSERT SUM: non-empty UPLC"
+              (String.length arts.uplc_text > 0)));
+  (match compile_auto_result "TABLE t\nVALID-LOWER >= nope\n" with
+   | Ok _ -> assert_failure "malformed VALID-LOWER must not fall through"
+   | Error msg ->
+       assert_bool "malformed VALID-LOWER keeps vector diagnostic"
+         (contains_sub ~sub:"karda vector" (String.lowercase_ascii msg)))
+
+(** VALID-LOWER and PAID-TO are singleton legs. A later valid clause must
+    reject rather than replace the first value, in either source order. *)
+let test_vector_compile_auto_singleton_legs _ =
+  List.iter
+    (fun (label, source, needle) ->
+      match compile_auto_result source with
+      | Ok _ -> assert_failure (label ^ ": expected duplicate-leg error")
+      | Error msg ->
+          let lower = String.lowercase_ascii msg in
+          assert_bool (label ^ ": missing vector diagnostic")
+            (contains_sub ~sub:"karda vector" lower);
+          assert_bool (label ^ ": missing duplicate diagnostic")
+            (contains_sub ~sub:"multiple" lower);
+          assert_bool (label ^ ": wrong singleton diagnostic")
+            (contains_sub ~sub:needle lower))
+    [
+      ( "VALID-LOWER same value",
+        "VALID-LOWER >= 1\nVALID-LOWER >= 1\n",
+        "valid-lower" );
+      ( "VALID-LOWER different value",
+        "VALID-LOWER >= 2\nVALID-LOWER >= 1\n",
+        "valid-lower" );
+      ( "VALID-LOWER reverse different value",
+        "VALID-LOWER >= 1\nVALID-LOWER >= 2\n",
+        "valid-lower" );
+      ( "PAID-TO same address and amount",
+        "PAID-TO \"ben\" >= 40\nPAID-TO \"ben\" >= 40\n",
+        "paid-to" );
+      ( "PAID-TO different amount",
+        "PAID-TO \"ben\" >= 40\nPAID-TO \"ben\" >= 41\n",
+        "paid-to" );
+      ( "PAID-TO different address",
+        "PAID-TO \"ben\" >= 40\nPAID-TO \"cust\" >= 40\n",
+        "paid-to" );
+      ( "PAID-TO reverse different address",
+        "PAID-TO \"cust\" >= 40\nPAID-TO \"ben\" >= 40\n",
+        "paid-to" );
+    ]
+
 (** W11-B: the documented [SIGNER-COUNT 2 OF "a1" "a2" "a3"] form
     compiles through [Surface.compile_auto] and counts real signatories in
     ScriptContext Data. *)
@@ -5839,6 +5921,10 @@ let suite =
          >:: test_w8_001_residual_sc_wrappers;
          "W8-003 vector residual SC + JOIN refuse + SCHEMA dual-parse"
          >:: test_w8_003_vector_residual_sc;
+         "Karda vector compile_auto whole-source strictness"
+         >:: test_vector_compile_auto_whole_source_strictness;
+         "Karda vector compile_auto singleton legs"
+         >:: test_vector_compile_auto_singleton_legs;
          "W11-B signer-count surface residual"
          >:: test_w11_b_signer_count_surface;
          "W11-B signer-count diagnostics"
