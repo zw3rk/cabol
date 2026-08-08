@@ -506,6 +506,19 @@ rule).
 
 ## bank-10-transfer (refinement + UL)
 
+> **Claim honesty lock (wave-5 R1′, 2026-08-08):** the bank-10 residual CEK-walks
+> the **first** account output datum field 0 (`read-output-datum-field-int`,
+> first-match at ACCOUNT-SCRIPT). It does **not** claim a true *second*
+> account-output datum walk — that is **substrate-impossible** at HEAD
+> (first-match-only datum reads; positional OCCURS indexes the absolute,
+> attacker-ordered outputs list). The theorem pins the negative datum
+> existentially, so the deep pin orders the negative account output first
+> (documented residualization, not a fix). `pinSpecDirection` stays
+> `reverse-only-by-proof` (forward model→Success is Falsified, not open/untried).
+> See `test/blaster_evidence/bank-10-transfer-second-output-feasibility.json`.
+> **Do not** re-open forward PinSpec; do **not** relabel the first-match residual
+> as a true second-output CEK.
+
 **Sources:** `test/contracts/bank_10_transfer_negative_second_output_defect.cabol` ←
 `bank_10_transfer/validators/bank.ak`  
 **Theorem:** `TRANSFER-CAN-CREATE-NEGATIVE-SECOND-ACCOUNT` · **REJECT:** 7 · **Path:** refinement · **Wall:** 150s  

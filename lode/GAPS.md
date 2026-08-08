@@ -97,6 +97,14 @@ datum read), not an in-lane FE edit. Impossibility note + anchors:
 `test/blaster_evidence/bank-10-transfer-second-output-feasibility.json`.
 `pinSpecDirection: reverse-only-by-proof` is **not** re-labeled open/untried.
 
+**wave-5 R1′ claim honesty lock (2026-08-08):** the bank-10 residual claim is
+now deliberately locked to **first-match / first account-output** CEK — the
+writeup header banner, `BLASTER_HYP_RESIDUAL.md` bank-10 row, and contract
+PROCEDURE comments all state first-account-out (no false "second output
+residual" wording). 24/24 unchanged; no source/contract delta (the contract
+already reads the first account output). Forward PinSpec stays closed by
+counterexample; not re-opened.
+
 ## 2026-08-07 thin-fixture hardening — bank-06 + ctf-02
 
 Direct-path residuals hardened to lift pure/thin anti-gutting without closing
