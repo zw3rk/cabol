@@ -73,3 +73,4 @@ module Fc03_residual : module type of Fc03_residual
 module Fc05 : module type of Fc05
 module Fc05_residual : module type of Fc05_residual
 module Flagship_envelope : module type of Flagship_envelope
+module Audit_plan : module type of Audit_plan

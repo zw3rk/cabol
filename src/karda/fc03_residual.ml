@@ -13,6 +13,11 @@ type extracted = {
   source_span : S.span;
 }
 
+type compiled_artifact = {
+  extracted : extracted;
+  artifact : Cabol_backend.Backend_artifacts.t;
+}
+
 let point =
   { S.start_pos = { line = 1; column = 1 };
     end_pos = { line = 1; column = 1 } }
@@ -24,9 +29,11 @@ let authorized value = value.authorized
 let threshold value = value.threshold
 let require_message value = value.message
 let source_span value = value.source_span
+let backend_artifact value = value.artifact
+let compiled_plan value = value.extracted
 
 let expected_type operation typ =
-  I.typ operation = typ
+  String.equal (T.string_of_type (I.typ operation)) (T.string_of_type typ)
 
 let static_shape element axis maximum =
   T.Shaped_array
@@ -66,25 +73,55 @@ let constant_integer operation =
 let canonical_error operation message =
   error "KARD-E2213" (I.span operation) message
 
+let equal_type left right =
+  String.equal (T.string_of_type left) (T.string_of_type right)
+
+let equal_span left right =
+  String.equal (S.string_of_span left) (S.string_of_span right)
+
+let rec equal_strings left right =
+  match left, right with
+  | [], [] -> true
+  | left :: left_rest, right :: right_rest ->
+      String.equal left right && equal_strings left_rest right_rest
+  | _ -> false
+
+let rec equal_checked_constant left right =
+  match left.T.form, right.T.form with
+  | T.Checked_string_literal left, T.Checked_string_literal right ->
+      String.equal left right
+  | T.Checked_integer_literal left, T.Checked_integer_literal right ->
+      Z.equal left right
+  | T.Checked_array_literal left, T.Checked_array_literal right ->
+      let rec loop left right =
+        match left, right with
+        | [], [] -> true
+        | left :: left_rest, right :: right_rest ->
+            equal_checked_constant left right && loop left_rest right_rest
+        | _ -> false
+      in
+      loop left right
+  | _ -> false
+
 let rec compare_operation supplied canonical =
   let mismatch message = Error (I.span supplied, message) in
-  if I.typ supplied <> I.typ canonical then
+  if not (equal_type (I.typ supplied) (I.typ canonical)) then
     mismatch "canonical FC03 operation type does not match its checked term"
-  else if I.span supplied <> I.span canonical then
+  else if not (equal_span (I.span supplied) (I.span canonical)) then
     mismatch "canonical FC03 operation span does not match its checked term"
   else
     match I.node supplied, I.node canonical with
-    | I.Constant left, I.Constant right when left = right -> Ok ()
+    | I.Constant left, I.Constant right when equal_checked_constant left right -> Ok ()
     | I.Constant _, I.Constant _ ->
         mismatch "canonical FC03 constant does not match its checked form"
-    | I.Projection left, I.Projection right when left = right -> Ok ()
+    | I.Projection left, I.Projection right when equal_strings left right -> Ok ()
     | I.Projection _, I.Projection _ ->
         mismatch "canonical FC03 projection does not match its checked path"
-    | I.Reference left, I.Reference right when left = right -> Ok ()
+    | I.Reference left, I.Reference right when String.equal left right -> Ok ()
     | I.Reference _, I.Reference _ ->
         mismatch "canonical FC03 reference does not match its checked name"
     | I.Let (left_name, left_body), I.Let (right_name, right_body) ->
-        if left_name <> right_name then
+        if not (String.equal left_name right_name) then
           mismatch "canonical FC03 let name does not match its checked binding"
         else compare_operation left_body right_body
     | I.Membership_each (left_a, left_b), I.Membership_each (right_a, right_b) ->
@@ -101,7 +138,7 @@ let rec compare_operation supplied canonical =
          | Ok () -> compare_operation left_b right_b)
     | I.Require (left_message, left_predicate),
       I.Require (right_message, right_predicate) ->
-        if left_message <> right_message then
+        if not (String.equal left_message right_message) then
           mismatch "canonical FC03 require message does not match its checked term"
         else compare_operation left_predicate right_predicate
     | _ ->
@@ -143,12 +180,12 @@ let extract ?(guard_id = "fc03-signers")
                     enough_let; require ] ->
       let expect_let operation name =
         match I.node operation with
-        | I.Let (actual, body) when actual = name -> Ok body
+        | I.Let (actual, body) when String.equal actual name -> Ok body
         | _ -> reject operation (Printf.sprintf "expected canonical let `%s`" name)
       in
       let expect_reference operation name =
         match I.node operation with
-        | I.Reference actual when actual = name -> Ok ()
+        | I.Reference actual when String.equal actual name -> Ok ()
         | _ -> reject operation
                  (Printf.sprintf "expected reference `%s` in canonical FC03 graph"
                     name)
@@ -268,8 +305,8 @@ let extract ?(guard_id = "fc03-signers")
                       (match expect_reference predicate "enough" with
                        | Error _ as e -> e
                        | Ok () ->
-                           if I.typ predicate = T.Scalar T.Boolean
-                              && I.typ require = T.Scalar T.Boolean
+                           if equal_type (I.typ predicate) (T.Scalar T.Boolean)
+                              && equal_type (I.typ require) (T.Scalar T.Boolean)
                            then
                              let source_span =
                                match checked with
@@ -351,64 +388,79 @@ let full_source_loc ~path span =
     col_start = span.S.start_pos.column - 1;
     col_end = span.S.end_pos.column - 1 }
 
+let compile_extracted ?config ~path ~guard_id:_ ~maximum ~signers ~source extracted =
+  if not (Z.fits_int maximum) then
+    error "KARD-E2214" (source_span extracted)
+      "FC03 dynamic signer guard exceeds the host fixture bound"
+  else if not (Z.fits_int (threshold extracted)) then
+    error "KARD-E2214" (source_span extracted)
+      "FC03 threshold exceeds the residual integer bound"
+  else
+    let limit = Z.to_int maximum in
+    if List.length signers > limit then
+      error "KARD-E2113" (source_span extracted)
+        "runtime signer data exceeds the FC03 dynamic signer guard"
+    else if
+      let rec duplicate seen = function
+        | [] -> false
+        | signer :: rest ->
+            List.mem signer seen || duplicate (signer :: seen) rest
+      in
+      duplicate [] signers
+    then
+      error "KARD-E2114" (source_span extracted)
+        "runtime signer data contains a duplicate signer"
+    else
+      let signer_present name = List.exists (String.equal name) signers in
+      let amounts =
+        List.map (fun name -> if signer_present name then 1 else 0)
+          (authorized extracted)
+      in
+      if List.length amounts > AC.max_bulk_residual_n then
+        error "KARD-E2214" (source_span extracted)
+          "FC03 authorized cardinality exceeds the residual list-walk bound"
+      else
+        let program =
+          AC.bulk_sum_list_walk_residual_program
+            ~name:"karda-fc03-residual" ~amounts
+            ~threshold:(Z.to_int (threshold extracted))
+            ~reject_message:(require_message extracted)
+        in
+        let input =
+          { Cabol_backend.Backend_input.program;
+            source_files = [ { path; content = Some source } ];
+            field_strategy = Cabol_backend.Backend_input.No_fields;
+            language_id = "karda";
+            language_version = "0.0.0";
+            purpose = Some Cabol_kernel.Script_context.Spending;
+            source_map_locs =
+              Some
+                { loc_map =
+                    [ ("_program", full_source_loc ~path
+                                    (source_span extracted)) ];
+                  use_locs = [];
+                  use_site_names = [];
+                  output_file = path ^ ".uplc" } }
+        in
+        Ok (Cabol_backend.Compile.compile_from_cps
+              (residual_config config) input)
+
 let compile_source ?config ~path ~guard_id ~maximum ~signers source =
   match lower_source ~guard_id ~maximum source with
   | Error _ as e -> e
   | Ok extracted ->
-      if not (Z.fits_int maximum) then
-        error "KARD-E2214" (source_span extracted)
-          "FC03 dynamic signer guard exceeds the host fixture bound"
-      else if not (Z.fits_int (threshold extracted)) then
-        error "KARD-E2214" (source_span extracted)
-          "FC03 threshold exceeds the residual integer bound"
-      else
-      let limit = Z.to_int maximum in
-      if List.length signers > limit then
-        error "KARD-E2113" (source_span extracted)
-          "runtime signer data exceeds the FC03 dynamic signer guard"
-      else if
-        let rec duplicate seen = function
-          | [] -> false
-          | signer :: rest ->
-              List.mem signer seen || duplicate (signer :: seen) rest
-        in
-        duplicate [] signers
-      then
-        error "KARD-E2114" (source_span extracted)
-          "runtime signer data contains a duplicate signer"
-      else
-        let signer_present name =
-          List.exists (String.equal name) signers
-        in
-        let amounts =
-          List.map (fun name -> if signer_present name then 1 else 0)
-            (authorized extracted)
-        in
-        if List.length amounts > AC.max_bulk_residual_n then
-          error "KARD-E2214" (source_span extracted)
-            "FC03 authorized cardinality exceeds the residual list-walk bound"
-        else
-          let program =
-            AC.bulk_sum_list_walk_residual_program
-              ~name:"karda-fc03-residual" ~amounts
-              ~threshold:(Z.to_int (threshold extracted))
-              ~reject_message:(require_message extracted)
-          in
-          let input =
-            { Cabol_backend.Backend_input.program;
-              source_files = [ { path; content = Some source } ];
-              field_strategy = Cabol_backend.Backend_input.No_fields;
-              language_id = "karda";
-              language_version = "0.0.0";
-              purpose = Some Cabol_kernel.Script_context.Spending;
-              source_map_locs =
-                Some
-                  { loc_map =
-                      [ ("_program", full_source_loc ~path
-                                      (source_span extracted)) ];
-                    use_locs = [];
-                    use_site_names = [];
-                    output_file = path ^ ".uplc" } }
-          in
-          Ok (Cabol_backend.Compile.compile_from_cps
-                (residual_config config) input)
+      compile_extracted ?config ~path ~guard_id ~maximum ~signers ~source extracted
+
+let compile_artifact ?config ~path ~guard_id ~maximum ~signers source =
+  match lower_source ~guard_id ~maximum source with
+  | Error _ as error -> error
+  | Ok extracted ->
+      (match compile_extracted ?config ~path ~guard_id ~maximum ~signers ~source
+               extracted with
+       | Error _ as error -> error
+       | Ok outcome ->
+           match outcome.Cabol_backend.Compile.artifacts with
+           | Some artifact -> Ok { extracted; artifact }
+           | None ->
+               error "KARD-E2417" (source_span extracted)
+                 "FC03 residual compiler produced no compiler artifacts")

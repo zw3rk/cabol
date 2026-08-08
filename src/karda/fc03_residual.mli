@@ -9,11 +9,25 @@ type error = Typed.error
 
 type extracted
 
+type compiled_artifact
+
 val plan : extracted -> Array_ir.plan
 val authorized : extracted -> string list
 val threshold : extracted -> Z.t
 val require_message : extracted -> string
 val source_span : extracted -> Syntax.span
+
+val compile_artifact :
+  ?config:Cabol_backend.Backend_config.t ->
+  path:string ->
+  guard_id:string ->
+  maximum:Z.t ->
+  signers:string list ->
+  string ->
+  (compiled_artifact, error) result
+
+val backend_artifact : compiled_artifact -> Cabol_backend.Backend_artifacts.t
+val compiled_plan : compiled_artifact -> extracted
 
 (** Re-check the complete public Array IR graph, including order, wiring,
     types, axes, bounds, source spans, and the canonical operation count. *)

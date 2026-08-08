@@ -64,6 +64,13 @@ type t = {
   execution_input : string;
 }
 
+(** Language-owned in-process witness for one immutable backend artifact and
+    its measured report.  The representation is intentionally abstract: a
+    caller can obtain a witness only by measuring an artifact through
+    [make_evidence], then validate that exact artifact later.  This is byte
+    provenance, not a cryptographic provenance claim. *)
+type evidence
+
 val string_of_flagship : flagship -> string
 val string_of_decision : decision -> string
 val string_of_ceiling_metric : ceiling_metric -> string
@@ -79,6 +86,22 @@ val make :
   Cabol_backend.Backend_artifacts.t ->
   Cabol_backend.Eval_reference.t ->
   (t, string) result
+
+val make_evidence :
+  ?pluc_path:string ->
+  flagship:flagship ->
+  scenario:string ->
+  expected:decision ->
+  Cabol_backend.Backend_artifacts.t ->
+  Cabol_backend.Eval_reference.t ->
+  (evidence, string) result
+
+val report : evidence -> t
+
+(** Return the witness report only when every identity-bearing artifact field
+    matches exactly, including optional raw text/map bytes and residual mode. *)
+val validate_evidence :
+  evidence -> Cabol_backend.Backend_artifacts.t -> (t, string) result
 
 (** Validate and summarize Source Map v3 JSON without reconstructing its
     source/name indices. Invalid maps are represented as [Unavailable]. *)
