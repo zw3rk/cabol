@@ -10,4 +10,5 @@ module Syntax = Syntax
 module Checked = Checked
 module Fact_catalog = Fact_catalog
 module Planner = Planner
+module Cardano_relations = Cardano_relations
 include Smoke

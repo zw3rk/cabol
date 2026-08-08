@@ -47,3 +47,7 @@ module Fact_catalog : module type of Fact_catalog
 (** Pure C3c finite dependency/stratification and mode planner. The normal
     source pipeline is [Syntax.parse] -> declarative [Checked] -> [Planner]. *)
 module Planner : module type of Planner
+
+(** C4a Cardano transaction relation registry and external ledger-origin
+    fixture analysis. *)
+module Cardano_relations : module type of Cardano_relations
