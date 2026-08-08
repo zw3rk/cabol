@@ -1,0 +1,170 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "bank-09-wave9-congruence-certificate",
+  "date": "2026-08-08",
+  "classification": "DEFERRED",
+  "valid": false,
+  "falsified": false,
+  "newValidOrFalsifiedClaim": false,
+  "branch": "blaster/harden-w9-deferred-evidence",
+  "laneBase": "82501a5305edacb296f3a7e3594b3796ccb38015",
+  "abControllerStartingBase": "6984c3546e354defd1b0c06e8d995979a062532d",
+  "laneAcceptance": {
+    "laneA": {
+      "tips": [
+        "566919c1",
+        "ba4a6387"
+      ],
+      "initialExitCode": 0,
+      "correctiveExitCode": 0,
+      "managerStructuralCore": "PASS",
+      "actualInterfaceAcceptance": "FAIL",
+      "actualObservations": {
+        "accountInputBalance": "Option Integer",
+        "accountOutputBalance": "Option Integer"
+      },
+      "implementedValueTypes": [
+        "Integer",
+        "Bool"
+      ],
+      "treatsAllObservationsAs": "Integer",
+      "consumesLaneBSchema": false,
+      "expressesRealNineFieldSemantics": false,
+      "nineObservationBindingsExist": true,
+      "rootReachabilityCheck": {
+        "scope": "branch nodes only",
+        "provesObservationBindingValuesAreRootDependencies": false
+      },
+      "observationBindingDependencyProof": false,
+      "syntheticPositive": {
+        "mostObservationsUnused": true
+      },
+      "evaluatorAgreement": {
+        "scope": "two internal evaluator definitions only",
+        "usesCertificateValidity": false,
+        "connectsCertificateValidityTo": {
+          "cabol": false,
+          "cek": false,
+          "realProductSemantics": false
+        }
+      },
+      "genericCoreDisposition": "recoverable utility only; not merged in this Wave-9 result",
+      "verdict": "PARTIAL"
+    },
+    "laneB": {
+      "initialExitCode": 143,
+      "initialDisposition": "manager stopped recursive node-ceiling generator at approximately 5.5 GB RSS",
+      "tip": "be690522",
+      "correctiveExitCode": 0,
+      "advertisedCorrectedSuite": {
+        "exitCode": 0,
+        "wallClockSeconds": 1.04,
+        "maximumResidentSetBytes": 24494080
+      },
+      "advertisedPositiveSha256": "c67114dd21a1b544df2a15ddf07bea34584b5c7b3e918db0b1ea121efdbdb4c0",
+      "advertisedSwappedSha256": "ca4e520af9fc4eab2ea43b3ed0bad7c7de1395cd2d7e1d52838ab762886fd5e1",
+      "advertisedAlphaTest": "renames nodes but does not reorder them",
+      "advertisedEdgeNegative": "changes reachability/count and misses the exact control",
+      "independentExactNegative": {
+        "mutation": "swap accept/reject terminal meanings or then/else semantics while recomputing all local identities",
+        "extractorExitCode": 0,
+        "accepted": true,
+        "rootRepresentation": "c31",
+        "canonicalSourceIdentityTraceSha256": {
+          "positive": "8382b063...86683ad",
+          "swapped": "8382b063...86683ad",
+          "abbreviated": true
+        }
+      },
+      "productionMode": "rejects: no genuine structured CEK residual trace emitter/artifact exists",
+      "verdict": "FAIL"
+    }
+  },
+  "baseline": {
+    "probeTarget": "make test-blaster-bank09-congruence-probe",
+    "probeExitCode": 0,
+    "proofCleanBuild": {
+      "targets": [
+        "ObsCongruenceProbeBase",
+        "bank09_obs_eq_3x2_witness"
+      ],
+      "wallClockCapSeconds": 300,
+      "exitCode": 0,
+      "outcome": "build-success"
+    },
+    "semanticProbe": {
+      "wallClockCapSeconds": 1,
+      "exitCode": 124,
+      "outcome": "intentional-timeout",
+      "freshFailureEvidence": false,
+      "context": "known unresolved context"
+    }
+  },
+  "evidence": [
+    {
+      "path": "lode/critical-review/bank09-congruence-certificate-2026-08-08/evidence/lane-a-independent-review.log",
+      "bytes": 4746,
+      "sha256": "ddab89dff13a583d2968003340837ca7b75ae6bc394c01351989cdc5fbe4ad29",
+      "rawLogPreserved": true
+    },
+    {
+      "path": "lode/critical-review/bank09-congruence-certificate-2026-08-08/evidence/lane-b-manager-test-timed.log",
+      "bytes": 2678,
+      "sha256": "439f9d910c4e421356ad889b05950056caa46beda67bf210dab098613d234aff",
+      "rawLogPreserved": true
+    },
+    {
+      "path": "lode/critical-review/bank09-congruence-certificate-2026-08-08/evidence/lane-b-root-swap-review.log",
+      "bytes": 288,
+      "sha256": "972312b5aa294b24de9d70a5a4767ce44950ab6f15d4c8ba6183f258c78e4b13",
+      "rawLogPreserved": true
+    }
+  ],
+  "certificate": {
+    "status": "absent",
+    "path": null,
+    "sha256": null,
+    "nodeCount": null
+  },
+  "olean": {
+    "status": "absent",
+    "path": null,
+    "sha256": null,
+    "bytes": null
+  },
+  "rootProof": {
+    "status": "absent",
+    "path": null,
+    "sha256": null,
+    "rootRepresentation": null
+  },
+  "structuredCekResidualTrace": {
+    "status": "absent",
+    "path": null,
+    "sha256": null
+  },
+  "laneC": {
+    "created": false,
+    "status": "not-created",
+    "reason": "goal requires reviewed PASS A+B; actual A/B interface acceptance is PARTIAL/FAIL"
+  },
+  "frontierOrder": [
+    "typed Option Integer observation/value/equality support in checker interface",
+    "content-stable transitive committed-root representation and exact locally-recomputed swap control in extractor",
+    "genuine normalized structured CEK residual trace emitter/artifact",
+    "only then semantic connection to actual product and Lane C"
+  ],
+  "finalCertificateTargets": {
+    "make test-blaster-bank09-congruence-certificate": "SKIPPED: Lane C was not created",
+    "make test-blaster-bank09-certificate-axioms": "SKIPPED: Lane C was not created",
+    "make test-blaster-bank09-certificate-evidence": "SKIPPED: Lane C was not created"
+  },
+  "claimBoundary": {
+    "productClosed": "24/24 unchanged",
+    "universalLiftRebuild": "6/7 unchanged",
+    "bank09UniversalLift": "trusted-digest-only",
+    "freeLeaf": "hard-deferred-by-proof",
+    "newValidOrFalsifiedClaim": false
+  },
+  "conclusion": "DEFERRED: advertised positives do not establish actual A/B/C interface acceptance or semantic congruence. This is neither Valid nor Falsified, and is not free-leaf or UniversalLift progress."
+}
