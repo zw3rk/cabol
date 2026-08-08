@@ -5833,6 +5833,106 @@ let test_w11_residual_sc_multi_signer_and _ =
         (Eval_reference.is_failure
            (Eval_reference.evaluate_validator_with_data a sc_one))
 
+(** W11-B: source-level N-of-M signer-count residual route. *)
+let test_w11_signer_count_surface _ =
+  let src =
+    "program M\nrequire-tx-signer-count 2 a1 a2 a3\naccept\n"
+  in
+  let out = Pascard.compile_source src in
+  match out.artifacts with
+  | None -> assert_failure "signer-count surface compile"
+  | Some a ->
+      assert_equal (Some Backend_artifacts.Residual) a.residual_mode;
+      assert_equal ~printer:(fun s -> s) "[RESIDUAL-SC]"
+        (Backend_artifacts.cli_stamp_of_option a.residual_mode);
+      let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+      let sc_ok =
+        Cabol_kernel.Sc_fixture.to_script_context_data
+          ~signatories:[ "a1"; "a2"; "other" ] ~validity_lower:1
+          ~output_addrs:[ ("x", 1) ] fx
+      in
+      let sc_bad =
+        Cabol_kernel.Sc_fixture.to_script_context_data
+          ~signatories:[ "a1"; "other" ] ~validity_lower:1
+          ~output_addrs:[ ("x", 1) ] fx
+      in
+      assert_bool "signer-count +"
+        (Eval_reference.is_unit_success
+           (Eval_reference.evaluate_validator_with_data a sc_ok));
+      assert_bool "signer-count -"
+        (Eval_reference.is_failure
+           (Eval_reference.evaluate_validator_with_data a sc_bad))
+
+let assert_signer_count_error ~source ~message =
+  let out = Pascard.compile_source source in
+  assert_bool
+    ("signer-count error: " ^ message)
+    (out.artifacts = None);
+  assert_bool
+    ("signer-count diagnostic: " ^ message)
+    (List.exists
+       (fun (d : Diagnostic.t) -> contains_substr d.Diagnostic.message message)
+       out.diagnostics)
+
+let test_w11_signer_count_validation _ =
+  assert_signer_count_error
+    ~source:"program M\nrequire-tx-signer-count nope a1\naccept\n"
+    ~message:"invalid signer-count threshold integer";
+  assert_signer_count_error
+    ~source:"program M\nrequire-tx-signer-count 0 a1\naccept\n"
+    ~message:"must be greater than zero";
+  assert_signer_count_error
+    ~source:"program M\nrequire-tx-signer-count 3 a1 a2\naccept\n"
+    ~message:"greater than authorized count";
+  assert_signer_count_error
+    ~source:"program M\nrequire-tx-signer-count 1\naccept\n"
+    ~message:"no authorized PKH";
+  assert_signer_count_error
+    ~source:"program M\nrequire-tx-signer-count 1 \"\"\naccept\n"
+    ~message:"empty authorized PKH";
+  assert_signer_count_error
+    ~source:"program M\nrequire-tx-signer-count 2 a1 a1\naccept\n"
+    ~message:"duplicate authorized PKH";
+  assert_signer_count_error
+    ~source:
+      "program M\nrequire-tx-signer-count 1 a1\nrequire-tx-signer-count 1 \
+           a2\naccept\n"
+    ~message:"multiple require-tx-signer-count clauses"
+
+let test_w11_signer_count_mixed_forms _ =
+  let mixed_with ~count_first keyword =
+    let clauses =
+      if count_first then
+        [ "require-tx-signer-count 1 a1"; keyword ]
+      else
+        [ keyword; "require-tx-signer-count 1 a1" ]
+    in
+    Printf.sprintf
+      "program M\n%s\naccept\n"
+      (String.concat "\n" clauses)
+  in
+  List.iter
+    (fun keyword ->
+      assert_signer_count_error
+        ~source:(mixed_with ~count_first:true keyword)
+        ~message:"require-tx-signer-count cannot be mixed")
+    [ "require-tx-signed-by a1"; "require-tx-lower-bound 1000";
+      "require-tx-value-paid-to a1 1" ];
+  List.iter
+    (fun keyword ->
+      assert_signer_count_error
+        ~source:(mixed_with ~count_first:false keyword)
+        ~message:"require-tx-signer-count cannot be mixed")
+    [ "require-tx-signed-by a1"; "require-tx-lower-bound 1000";
+      "require-tx-value-paid-to a1 1" ];
+  List.iter
+    (fun keyword ->
+      assert_signer_count_error
+        ~source:(mixed_with ~count_first:true keyword)
+        ~message:keyword)
+    [ "require-tx-signed-by"; "require-tx-lower-bound";
+      "require-tx-value-paid-to" ]
+
 (** W9-002: multi-leg surface → one residual UPLC; fails on missing sig alone. *)
 let test_w9_002_surface_composite_claim _ =
   let src =
@@ -5878,6 +5978,83 @@ let test_w9_002_surface_composite_claim _ =
             (ac.residual_mode = Some Backend_artifacts.Residual)
 
 
+(** W11-B: FC07 public route residual evaluation and source-level vesting paths. *)
+let test_fc07_residual_port_coverage _ =
+  let src = "program FamilyGift\nrequire-tx-signed-by ben\naccept\n" in
+  let out = Pascard.compile_source src in
+  match out.artifacts with
+  | None -> assert_failure "FC07 public route residual compile"
+  | Some a ->
+      assert_equal (Some Backend_artifacts.Residual) a.residual_mode;
+      assert_equal ~printer:(fun s -> s) "[RESIDUAL-SC]"
+        (Backend_artifacts.cli_stamp_of_option a.residual_mode);
+      let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+      let sc_ben =
+        Cabol_kernel.Sc_fixture.to_script_context_data
+          ~signatories:[ "ben" ] ~validity_lower:1
+          ~output_addrs:[ ("x", 1) ] fx
+      in
+      let sc_other =
+        Cabol_kernel.Sc_fixture.to_script_context_data
+          ~signatories:[ "other" ] ~validity_lower:1
+          ~output_addrs:[ ("x", 1) ] fx
+      in
+      assert_bool "FC07 ben accepts"
+        (Eval_reference.is_unit_success
+           (Eval_reference.evaluate_validator_with_data a sc_ben));
+      assert_bool "FC07 other rejects"
+        (Eval_reference.is_failure
+           (Eval_reference.evaluate_validator_with_data a sc_other))
+
+let test_w11_vesting_source_programs _ =
+  let claim =
+    Pascard.compile_source
+      "program Claim\nrequire-tx-signed-by ben\nrequire-tx-lower-bound 1000\naccept\n"
+  in
+  let refund =
+    Pascard.compile_source
+      "program Refund\nrequire-tx-signed-by cust\naccept\n"
+  in
+  let claim_arts =
+    match claim.artifacts with
+    | Some a -> a
+    | None -> assert_failure "claim source compile"
+  in
+  let refund_arts =
+    match refund.artifacts with
+    | Some a -> a
+    | None -> assert_failure "refund source compile"
+  in
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let claim_data signatories validity_lower =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories ~validity_lower
+      ~output_addrs:[ ("x", 1) ] fx
+  in
+  assert_bool "claim at deadline"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data claim_arts
+          (claim_data [ "ben" ] 1000)));
+  assert_bool "claim after deadline"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data claim_arts
+          (claim_data [ "ben" ] 1500)));
+  assert_bool "claim early rejects"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data claim_arts
+          (claim_data [ "ben" ] 999)));
+  assert_bool "claim wrong signer rejects"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data claim_arts
+          (claim_data [ "other" ] 1000)));
+  assert_bool "refund custodian accepts"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data refund_arts
+          (claim_data [ "cust" ] 1)));
+  assert_bool "refund wrong signer rejects"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data refund_arts
+          (claim_data [ "other" ] 1)))
+
 let suite =
   "pascard"
   >::: [
@@ -5893,6 +6070,12 @@ let suite =
          >:: test_w11_residual_sc_unknown_line_error;
          "W11 residual SC multi-signer And"
          >:: test_w11_residual_sc_multi_signer_and;
+         "W11-B signer-count surface compile+eval"
+         >:: test_w11_signer_count_surface;
+         "W11-B signer-count validation diagnostics"
+         >:: test_w11_signer_count_validation;
+         "W11-B signer-count mixed-form diagnostics"
+         >:: test_w11_signer_count_mixed_forms;
 
          "W8-001 residual SC wrappers + S3 claim multi-blob"
          >:: test_w8_001_residual_sc_wrappers;
@@ -6114,6 +6297,10 @@ let suite =
          >:: test_wirth_begin_end_example_file;
          "W6-052: vault_fixture_residual.pascard"
          >:: test_example_vault_fixture_residual;
+         "W11-B: FC07 public residual port coverage"
+         >:: test_fc07_residual_port_coverage;
+         "W11-B vesting claim/refund source programs"
+         >:: test_w11_vesting_source_programs;
          "PASC-5: cost_report_json + blueprint_stub_json"
          >:: test_cost_report_and_blueprint_stub;
          "PASC-5 W10: cost report non-ledger honesty"
