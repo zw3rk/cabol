@@ -1414,6 +1414,14 @@ let take_for_each_in_body ~(for_var : string) ~(for_line_no : int)
   in
   take 0 [] lines
 
+let validate_sc_outputs_foreach_body
+    (body_lines : (int * string) list) : (unit, parse_error) result =
+  match body_lines with
+  | [] -> Ok ()
+  | (body_line_no, _) :: _ ->
+      err body_line_no
+        "FOR EACH o IN SC.OUTPUTS body is unsupported and was not ignored"
+
 (** W6-021: parse the deferred-residual-sum threshold line
     [REQUIRE Total >= N] (or [REQUIRE total >= N], case-folded).
 
@@ -1454,7 +1462,8 @@ let take_for_body ~(for_line_no : int) (lines : (int * string) list) :
   in
   take 0 [] lines
 
-(** Build a FOR body from lines between FOR and NEXT (default Accept).
+(** Build a FOR body from lines between FOR and NEXT (default Accept for a
+    non-empty body).
 
     Supports a nested [FOR … NEXT] block: an inner opener consumes its own
     balanced body up to its matching [NEXT] and recurses into a [For_each].
@@ -1462,7 +1471,13 @@ let take_for_body ~(for_line_no : int) (lines : (int * string) list) :
     IF) behave as in the single-level case. *)
 let rec build_for_body (body_lines : (int * string) list) ~line_no :
     (stmt, parse_error) result =
+  let has_terminal = function
+    | Some _ -> true
+    | None -> false
+  in
   let rec build ~final = function
+    | (ln, _) :: _ when has_terminal final ->
+        err ln "unreachable statement after terminal"
     | [] -> (
         match final with
         | Some s -> Ok s
@@ -1552,8 +1567,18 @@ let parse_program (src : string) : (program, parse_error) result =
       if name = "" then err ln "PROGRAM needs a name"
       else
         (* [build] threads type_table, functions, consts, maps, purpose. *)
+        let is_terminal = function
+          | Accept | Reject _ -> true
+          | _ -> false
+        in
+        let has_terminal = function
+          | Some stmt -> is_terminal stmt
+          | None -> false
+        in
         let rec build ~tt ~functions ~consts ~maps ~tx_outputs ~purpose ~final
             = function
+          | (line_no, _) :: _ when has_terminal final ->
+              err line_no "unreachable statement after terminal"
           | [] -> (
               match final with
               | Some body ->
@@ -1569,7 +1594,7 @@ let parse_program (src : string) : (program, parse_error) result =
                       tx_outputs = List.rev tx_outputs;
                       purpose;
                     }
-              | None -> err ln "empty program body")
+              | None -> err ln "program needs a reachable ACCEPT or REJECT")
           | (line_no, line) :: xs -> (
               let ul = String.uppercase_ascii line in
               if String.starts_with ~prefix:"PURPOSE " ul then (
@@ -1766,7 +1791,7 @@ let parse_program (src : string) : (program, parse_error) result =
                     match build ~tt ~functions ~consts ~maps ~tx_outputs ~purpose ~final xs with
                     | Error e -> Error e
                     | Ok p -> Ok { p with body = wrap p.body }))
-              else if is_for_each_in_sc_outputs line then (
+              else if is_for_each_in_sc_outputs line then
                 (* W6-021: [FOR EACH o IN SC.OUTPUTS >= N … NEXT o] is the
                    AdaBasic idiom dual-parse of [FOR EACH RESIDUAL o IN
                    SC.OUTPUTS >= N] (the COBOL/Ada shape WITHOUT the RESIDUAL
@@ -1779,67 +1804,68 @@ let parse_program (src : string) : (program, parse_error) result =
 
                    The threshold is read either inline ([>= N] on the FOR line)
                    or deferred to a [REQUIRE Total >= N] line that follows
-                   [NEXT o] (the residual-sum form). The loop body (between FOR
-                   and NEXT) is folded away: the residual walk sums {e all}
-                   ScriptContext outputs regardless of the per-element body, so
-                   any body statements are accepted-but-ignored for the
-                   residual verdict. *)
+                   [NEXT o] (the residual-sum form). Non-empty loop bodies are
+                   rejected until body-aware residual lowering exists; they are
+                   never silently ignored. *)
                 let for_var =
                   match tokens line with
                   | "FOR" :: "EACH" :: v :: _ -> v
                   | _ -> "o"
                 in
-                (match parse_for_each_sc_outputs_head line with
-                 | Error m -> err line_no m
-                 | Ok (Some _threshold, inline_wrap) -> (
-                     (* Inline [>= N]: consume the body up to NEXT then wrap.
-                        The residual node's continuation is whatever the rest
-                        of the program folds (typically ACCEPT). *)
-                     match take_for_each_in_body ~for_var ~for_line_no:line_no xs
-                     with
-                     | Error e -> Error e
-                     | Ok (_body_lines, after) ->
-                         match
-                           build ~tt ~functions ~consts ~maps ~tx_outputs
-                             ~purpose ~final after
-                         with
-                         | Error e -> Error e
-                         | Ok p -> Ok { p with body = inline_wrap p.body })
-                 | Ok (None, _id) -> (
-                     (* No inline threshold: the threshold is deferred to a
-                        [REQUIRE Total >= N] line after NEXT. Take the body up
-                        to NEXT, then expect the REQUIRE form. *)
-                     match take_for_each_in_body ~for_var ~for_line_no:line_no xs
-                     with
-                     | Error e -> Error e
-                     | Ok (_body_lines, after) -> (
-                         match after with
-                         | (rln, rline) :: rest
-                           when
-                             String.starts_with ~prefix:"REQUIRE "
-                               (String.uppercase_ascii rline)
-                           -> (
-                             match parse_deferred_total_require rline with
-                             | Error m -> err rln m
-                             | Ok threshold ->
-                                 let wrap cont =
-                                   Residual_sc_outputs_foreach
-                                     { threshold; reject_message = None; cont }
-                                 in
-                                 (match
-                                    build ~tt ~functions ~consts ~maps
-                                      ~tx_outputs ~purpose ~final rest
-                                  with
-                                  | Error e -> Error e
-                                  | Ok p -> Ok { p with body = wrap p.body }))
-                         | (rln, _) :: _ ->
-                             err rln
-                               "FOR EACH o IN SC.OUTPUTS … NEXT o needs a \
-                                REQUIRE Total >= N threshold"
-                         | [] ->
-                             err line_no
-                               "FOR EACH o IN SC.OUTPUTS … NEXT o needs a \
-                                following REQUIRE Total >= N"))))
+                match parse_for_each_sc_outputs_head line with
+                | Error m -> err line_no m
+                | Ok (Some _threshold, inline_wrap) ->
+                    (* Inline [>= N]: consume the body up to NEXT then wrap.
+                       The residual node's continuation is whatever the rest
+                       of the program folds (typically ACCEPT). *)
+                    (match take_for_each_in_body ~for_var ~for_line_no:line_no xs with
+                    | Error e -> Error e
+                    | Ok (body_lines, after) ->
+                        (match validate_sc_outputs_foreach_body body_lines with
+                        | Error e -> Error e
+                        | Ok () ->
+                            (match
+                               build ~tt ~functions ~consts ~maps ~tx_outputs
+                                 ~purpose ~final after
+                             with
+                            | Error e -> Error e
+                            | Ok p -> Ok { p with body = inline_wrap p.body })))
+                | Ok (None, _id) ->
+                    (* No inline threshold: the threshold is deferred to a
+                       [REQUIRE Total >= N] line after NEXT. Take the body up
+                       to NEXT, then expect the REQUIRE form. *)
+                    (match take_for_each_in_body ~for_var ~for_line_no:line_no xs with
+                    | Error e -> Error e
+                    | Ok (body_lines, after) ->
+                        (match validate_sc_outputs_foreach_body body_lines with
+                        | Error e -> Error e
+                        | Ok () ->
+                            match after with
+                            | (rln, rline) :: rest
+                              when
+                                String.starts_with ~prefix:"REQUIRE "
+                                  (String.uppercase_ascii rline) -> (
+                                match parse_deferred_total_require rline with
+                                | Error m -> err rln m
+                                | Ok threshold ->
+                                    let wrap cont =
+                                      Residual_sc_outputs_foreach
+                                        { threshold; reject_message = None; cont }
+                                    in
+                                    (match
+                                       build ~tt ~functions ~consts ~maps
+                                         ~tx_outputs ~purpose ~final rest
+                                     with
+                                    | Error e -> Error e
+                                    | Ok p -> Ok { p with body = wrap p.body }))
+                            | (rln, _) :: _ ->
+                                err rln
+                                  "FOR EACH o IN SC.OUTPUTS … NEXT o needs a \
+                                   REQUIRE Total >= N threshold"
+                            | [] ->
+                                err line_no
+                                  "FOR EACH o IN SC.OUTPUTS … NEXT o needs a \
+                                   following REQUIRE Total >= N"))
               else if
                 String.starts_with ~prefix:"FOR " ul
                 || String.starts_with ~prefix:"FOR EACH " ul
@@ -1859,28 +1885,8 @@ let parse_program (src : string) : (program, parse_error) result =
                          | Ok for_body -> (
                              match after with
                              | [] ->
-                                 (* FOR is terminal: cont defaults to ACCEPT. *)
-                                 Ok
-                                   {
-                                     name;
-                                     params = [ "ctx" ];
-                                     type_table = tt;
-                                     functions = List.rev functions;
-                                     consts = List.rev consts;
-                                     maps = List.rev maps;
-                                     tx_outputs = List.rev tx_outputs;
-                                     purpose;
-                                     body =
-                                       For_each
-                                         {
-                                           var;
-                                           from_e;
-                                           to_e;
-                                           up_to;
-                                           body = for_body;
-                                           cont = Accept;
-                                         };
-                                   }
+                                 err line_no
+                                   "FOR needs a following reachable ACCEPT or REJECT"
                              | _ -> (
                                  match
                                    build ~tt ~functions ~consts ~maps ~tx_outputs ~purpose ~final after

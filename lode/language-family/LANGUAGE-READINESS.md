@@ -1,15 +1,38 @@
 # Language readiness matrix (living)
 
-**Updated:** 2026-08-07 (W15 — full-completion §3 WPs done; NR-* closed under residual bars)  
+**Updated:** 2026-08-08 (language-identity Wave 1; residual bars remain closed)
 **Full DoD:** see [`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md).  
 **Goal (full):** [`GOAL-FOUR-LANGUAGES-COMPLETE.md`](./GOAL-FOUR-LANGUAGES-COMPLETE.md)  
 **Goal (MVP, already closed):** [`GOAL-LANGUAGES-AMBITIOUS.md`](./GOAL-LANGUAGES-AMBITIOUS.md)
 
 Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 
+> **Scope warning:** “full completion” below is the historical
+> `GOAL-FOUR-LANGUAGES-COMPLETE` residual/product evidence boundary. It does
+> **not** mean that the four source languages yet satisfy their dossier
+> identities. The active identity programme requires each canonical flagship
+> to enter through the language's normal located parser, typed domain IR, and
+> shared backend. Those gates remain open and are tracked here separately.
+
 **Goal-complete rule (§5):** every §3 MVP row (PASC-0…3, ABAS-0…2,
 CLOG-0…2, KARD-0…2, CABOL family C01 + Class A + agreement) must be
 `done` or `narrowed` with evidence — no silent open/partial leftovers.
+
+## Source-language identity programme (active)
+
+Baseline review: 2026-08-08. Goal prompt:
+[`GOAL-PROMPT-FOUR-LANGUAGE-IDENTITY-2026-08-08.md`](./GOAL-PROMPT-FOUR-LANGUAGE-IDENTITY-2026-08-08.md).
+
+| Language | Status | Wave-1 evidence | Still required for identity completion |
+|----------|--------|-----------------|----------------------------------------|
+| **PasCard** | **partial** | Residual scaffolding now fails closed: exactly one valid program, optional singleton `params ctx` / `purpose spending`, final bare accept, and honest public purpose override; **288/288** | Cardano predicates in ordinary Pascal AST/PasCore; canonical Wirth flagships; nominal typing, real flow semantics, spans/maps, bounded Pascal collections |
+| **AdaBasic** | **partial** | Direct terminals and loop bodies no longer overwrite silently; ordinary FOR requires explicit continuation terminal; non-empty `SC.OUTPUTS` bodies reject instead of disappearing; **203/203** plus examples | Compound-terminal compatibility decision; case-insensitive located syntax; typed BasicCore; normal residual intrinsics; native flagships and maps |
+| **CardaLog** | **partial** | Unsupported goals, duplicate singleton directives/rules, and unsafe rules fail closed; negation requires an earlier binder; surface enumeration is honestly `Nondet`; **165/165** plus 8 examples | Located typed Horn parser; modes/determinism declarations; real finite planner/SCC strata; typed Cardano extensional relations; normal RelCore flagships |
+| **Karda** | **partial** | Additive located `Karda.Syntax` wedge with immutable bindings, `tx` projections, membership, `+/`, pretty round-trip, and legacy characterization; **204/204** | Typed axes/shapes/keys and reference semantics; Array IR lowering; native map/filter/reduce flagships; audit-normal plan, real maps and costs |
+
+Combined controller gate after Wave 1: backend **46/46**, PasCard **288/288**,
+AdaBasic **203/203**, CardaLog **165/165**, Karda **204/204**, family portfolio
+**13/13**, and C01 agreement **16/16**.
 
 ---
 
@@ -104,7 +127,7 @@ following as end states without evidence:
 | CABOL family + Class A + C01 agreement | **done** MVP |
 | Ambitious MVP goal complete? | **yes** (2026-08-06) |
 
-### Full completion (`GOAL-FOUR-LANGUAGES-COMPLETE.md`)
+### Historical residual/full-WP completion (`GOAL-FOUR-LANGUAGES-COMPLETE.md`)
 
 | Check | State |
 |-------|-------|
@@ -112,6 +135,7 @@ following as end states without evidence:
 | NR-SC-DATA-CEK / NR-CONSTR-CEK / NR-PASC-ART | **closed** under residual bars |
 | NR-BULK-UPLC / KARD-4 real fusion maps | **closed** — `source_map_locs = Some (fusion_source_map_locs …)` on worktree tip `c2091a2e` |
 | Anti-early-exit | verification ready |
+| Source-language identity complete? | **no** — see the active identity table above |
 
 Evidence snapshot (full-completion W15): pascard **230** / adabasic **138** /
 cardalog **106** / karda **125**; Class A **8/8**; c01 residual suite;
@@ -119,12 +143,15 @@ cardalog **106** / karda **125**; Class A **8/8**; c01 residual suite;
 
 ## Process law (do not regress)
 
-Controller coordinates only for FE: WORK ORDER → GLM on
-`cabol-{pascard,adabasic,karda,cardalog}` via headless zcode/`zrun`
-(`m3/scripts/fe-worker-pane.sh`). **Never** implement FE packages in
-controller cwd. Full text: project `Agents.md` + `GOAL-LANGUAGES-AMBITIOUS.md` §4.
-2026-08-06: in-controller PasCard DIY = process failure; resume via GLM WO.
-Dispatch helpers: `m4/scripts/dispatch-four-glm.sh`, `dispatch-four-glm-short.sh`.
+Controller coordinates only for FE: bounded WORK ORDER → implementation
+workhorse in `cabol-{pascard,adabasic,karda,cardalog}` → lane review/tests →
+controller cherry-pick. **Never** implement FE packages in controller cwd.
+Full text: project `Agents.md` + `GOAL-LANGUAGES-AMBITIOUS.md` §4.
+2026-08-06: in-controller PasCard DIY = process failure. The active identity
+programme uses user-authorized Copilot Luna after GLM transport repeatedly
+returned empty/no-delta; this changes the workhorse, not the isolated-worktree
+or senior-review law. GLM dispatch helpers remain available at
+`m4/scripts/dispatch-four-glm.sh` and `dispatch-four-glm-short.sh`.
 
 ## Session log
 
@@ -194,4 +221,3 @@ Reopen only under a dedicated tooling goal. Do not claim FE IDE parity.
 **Forbidden claims:** FE IDE parity, “PasCard has LSP”, multi-language language servers.
 
 Reopen only under a dedicated tooling goal with W5-027 skeleton scope. Spirit/ergonomics work proceeds via CLI diagnostics + residual honesty labels.
-

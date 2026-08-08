@@ -419,6 +419,94 @@ let test_surface_parse_error_located _ =
       assert_equal ~printer:string_of_int 1 e.line;
       assert_bool "mentions PROGRAM" (contains ~affix:"PROGRAM" e.message)
 
+let test_abas_id_01_unreachable_after_terminal _ =
+  let assert_unreachable ~label ~line src =
+    match Surface.parse_program src with
+    | Ok _ -> assert_failure (label ^ ": expected unreachable-statement error")
+    | Error e ->
+        assert_equal ~printer:string_of_int
+          ~msg:(label ^ ": physical source line") line e.line;
+        assert_bool (label ^ ": message identifies unreachable statement")
+          (contains ~affix:"unreachable statement" e.message)
+  in
+  assert_unreachable ~label:"later ACCEPT" ~line:3
+    "PROGRAM LaterAccept\nACCEPT\nREJECT later\n";
+  assert_unreachable ~label:"later REJECT" ~line:3
+    "PROGRAM LaterReject\nREJECT first\nACCEPT\n";
+  assert_unreachable ~label:"statement after ACCEPT" ~line:3
+    "PROGRAM StatementAfterAccept\nACCEPT\nDIM x AS INT = 1\n";
+  let valid =
+    "PROGRAM ValidBeforeTerminal\nDIM x AS INT = 1\nREQUIRE x > 0\nACCEPT\n"
+  in
+  match Surface.parse_program valid with
+  | Error e ->
+      assert_failure
+        (Printf.sprintf "declarations/REQUIRE before terminal: line %d: %s"
+           e.line e.message)
+  | Ok p -> assert_accept p "declarations/REQUIRE before terminal"
+
+let test_abas_id_01_for_requires_explicit_terminal _ =
+  let assert_for_error ~label ~line ~message src =
+    match Surface.parse_program src with
+    | Ok _ -> assert_failure (label ^ ": expected located parse error")
+    | Error e ->
+        assert_equal ~printer:string_of_int
+          ~msg:(label ^ ": physical source line") line e.line;
+        assert_bool (label ^ ": diagnostic text")
+          (contains ~affix:message e.message)
+  in
+  assert_for_error ~label:"terminal FOR without terminal" ~line:2
+    ~message:"following reachable ACCEPT or REJECT"
+    (String.concat "\n"
+       [
+         "PROGRAM ForNoTerminal";
+         "FOR i = 1 TO 1 UP TO 1";
+         "REQUIRE i >= 1";
+         "NEXT";
+         "";
+       ]);
+  assert_for_error ~label:"body ACCEPT followed by REJECT" ~line:4
+    ~message:"unreachable statement"
+    (String.concat "\n"
+       [
+         "PROGRAM ForBodyAcceptReject";
+         "FOR i = 1 TO 1 UP TO 1";
+         "ACCEPT";
+         "REJECT later";
+         "NEXT";
+         "ACCEPT";
+         "";
+       ]);
+  assert_for_error ~label:"body REJECT followed by statement" ~line:4
+    ~message:"unreachable statement"
+    (String.concat "\n"
+       [
+         "PROGRAM ForBodyRejectStatement";
+         "FOR i = 1 TO 1 UP TO 1";
+         "REJECT first";
+         "REQUIRE i >= 1";
+         "NEXT";
+         "ACCEPT";
+         "";
+       ]);
+  let valid =
+    String.concat "\n"
+      [
+        "PROGRAM ForWithTerminal";
+        "FOR i = 1 TO 2 UP TO 2";
+        "REQUIRE i >= 1";
+        "NEXT";
+        "REJECT after-loop";
+        "";
+      ]
+  in
+  match Surface.parse_program valid with
+  | Error e ->
+      assert_failure
+        (Printf.sprintf "FOR with body REQUIRE and explicit terminal: line %d: %s"
+           e.line e.message)
+  | Ok p -> assert_reject p "FOR with body REQUIRE and explicit terminal"
+
 let test_surface_parse_and_compile_api _ =
   let src =
     "PROGRAM T\nDIM n AS INT = 0\nREQUIRE n > 0\nACCEPT\n"
@@ -4820,6 +4908,40 @@ let test_w6_021_for_each_sc_outputs_deferred_parse _ =
                   | Residual_map_sum _ -> "Residual_map_sum"
                   | _ -> "other"))))
 
+let test_abas_id_01_sc_outputs_nonempty_body_rejected _ =
+  let assert_body_error ~label ~line src =
+    match Surface.parse_program src with
+    | Ok _ -> assert_failure (label ^ ": expected unsupported-body error")
+    | Error e ->
+        assert_equal ~printer:string_of_int
+          ~msg:(label ^ ": physical source line") line e.line;
+        assert_bool (label ^ ": body is called unsupported")
+          (contains ~affix:"unsupported" e.message);
+        assert_bool (label ^ ": body was not ignored")
+          (contains ~affix:"was not ignored" e.message)
+  in
+  assert_body_error ~label:"inline threshold" ~line:3
+    (String.concat "\n"
+       [
+         "PROGRAM ScOutputsInlineBody";
+         "FOR EACH o IN SC.OUTPUTS >= 9";
+         "REQUIRE o >= 0";
+         "NEXT o";
+         "ACCEPT";
+         "";
+       ]);
+  assert_body_error ~label:"deferred threshold" ~line:3
+    (String.concat "\n"
+       [
+         "PROGRAM ScOutputsDeferredBody";
+         "FOR EACH o IN SC.OUTPUTS";
+         "ACCEPT";
+         "NEXT o";
+         "REQUIRE Total >= 9";
+         "ACCEPT";
+         "";
+       ])
+
 (** W6-021: both dual-parse spellings emit byte-identical UPLC to the canonical
     [REQUIRE SC_OUTPUTS_SUM >= N] form and stamp [residual_mode=Residual]. The
     FOR EACH idiom is purely syntactic sugar over the residual walk. *)
@@ -5602,6 +5724,10 @@ let suite =
          >:: test_surface_parse_require_ok;
          "surface missing PROGRAM → located error"
          >:: test_surface_parse_error_located;
+         "ABAS-ID-01: reject statements after reachable terminal"
+         >:: test_abas_id_01_unreachable_after_terminal;
+         "ABAS-ID-01: FOR requires explicit terminal and non-empty body"
+         >:: test_abas_id_01_for_requires_explicit_terminal;
          "surface parse_and_compile API" >:: test_surface_parse_and_compile_api;
          "surface IF single-line" >:: test_surface_if_line;
          "surface IF multi-line END IF" >:: test_surface_if_multiline;
@@ -5669,6 +5795,8 @@ let suite =
          >:: test_abas3_surface_nested_for_reject;
          "ABAS-3: surface nested FOR missing inner NEXT"
          >:: test_abas3_surface_nested_for_missing_next;
+         "ABAS-ID-01: reject non-empty SC.OUTPUTS FOR EACH bodies"
+         >:: test_abas_id_01_sc_outputs_nonempty_body_rejected;
          "ABAS-3: surface FUNCTION accept+reject"
          >:: test_abas3_surface_function_eval;
          (* ABAS-5 (W6 preview): residual bounded sum/FOR stand-in *)
