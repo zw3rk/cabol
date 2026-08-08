@@ -443,46 +443,52 @@ cp "$project/manifest.json" "$legacy_list_project/manifest.json"
 cat > "$legacy_list_project/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean" <<'LEAN'
 import Lean
 
+inductive cabolCekAction where
+  | done (result : Expr)
+
+def cabolCekNext (remaining : Nat) (sigma : Expr) : TermElabM cabolCekAction :=
+  return .done sigma
+
 partial def cabolRunCek (remaining : Nat) (sigma : Expr) : TermElabM Expr := pure sigma
 partial def cabolOptimizePrepSpecialized (stx : Syntax) (plutusScript : Expr) (totalFuel : Nat) : TermElabM Expr := pure plutusScript
 
-partial def cabolRunDataListOp (remaining : Nat) (stack xs : Expr) (op : String) : TermElabM Expr := do
+partial def cabolRunDataListOp (remaining : Nat) (stack xs : Expr) (op : String) : TermElabM cabolCekAction := do
   match (← cabolListViewOf xs) with
   | .cons h t =>
       if op == "head" then
-        cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstData h)))
+        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstData h)))
       else if op == "tail" then
-        cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstDataList t)))
+        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstDataList t)))
       else
-        cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.false))))
+        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.false))))
   | .nil =>
       if op == "null" then
-        cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.true))))
+        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.true))))
       else
-        return cabolMkStateError
+        return .done cabolMkStateError
   | .unknown xs =>
       let some opCode := cabolListOpCode? op
         | cabolSelectedError remaining s!"unsupported DataList op {op}" (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstDataList xs)))
-      return cabolMkResidualOp ``cabolRunDataListOpResidual remaining stack opCode xs
+      return .done (cabolMkResidualOp ``cabolRunDataListOpResidual remaining stack opCode xs)
 
-partial def cabolRunPairDataListOp (remaining : Nat) (stack xs : Expr) (op : String) : TermElabM Expr := do
+partial def cabolRunPairDataListOp (remaining : Nat) (stack xs : Expr) (op : String) : TermElabM cabolCekAction := do
   match (← cabolListViewOf xs) with
   | .cons h t =>
       if op == "head" then
-        cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairData h)))
+        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairData h)))
       else if op == "tail" then
-        cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairDataList t)))
+        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairDataList t)))
       else
-        cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.false))))
+        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.false))))
   | .nil =>
       if op == "null" then
-        cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.true))))
+        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.true))))
       else
-        return cabolMkStateError
+        return .done cabolMkStateError
   | .unknown xs =>
       let some opCode := cabolListOpCode? op
         | cabolSelectedError remaining s!"unsupported PairDataList op {op}" (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairDataList xs)))
-      return cabolMkResidualOp ``cabolRunPairDataListOpResidual remaining stack opCode xs
+      return .done (cabolMkResidualOp ``cabolRunPairDataListOpResidual remaining stack opCode xs)
 LEAN
 
 legacy_list_output=$(BLASTER_LAKE_REUSE=0 \
@@ -493,10 +499,10 @@ legacy_list_output=$(BLASTER_LAKE_REUSE=0 \
 assert_contains "$legacy_list_output" "enabled #prep_uplc legacy DataList/PairDataList case preparation:"
 assert_contains "$legacy_list_output" "Blaster manifest Lake targets complete:"
 legacy_list_patch=$(cat "$legacy_list_project/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean")
-assert_contains "$legacy_list_patch" "return cabolMkDataListCaseState xs onCons onNil"
-assert_contains "$legacy_list_patch" "return cabolMkPairDataListCaseState xs onCons onNil"
-assert_not_contains "$legacy_list_patch" 'return cabolMkResidualOp ``cabolRunDataListOpResidual remaining stack opCode xs'
-assert_not_contains "$legacy_list_patch" 'return cabolMkResidualOp ``cabolRunPairDataListOpResidual remaining stack opCode xs'
+assert_contains "$legacy_list_patch" "return .done (cabolMkDataListCaseState xs onCons onNil)"
+assert_contains "$legacy_list_patch" "return .done (cabolMkPairDataListCaseState xs onCons onNil)"
+assert_not_contains "$legacy_list_patch" 'return .done (cabolMkResidualOp ``cabolRunDataListOpResidual remaining stack opCode xs)'
+assert_not_contains "$legacy_list_patch" 'return .done (cabolMkResidualOp ``cabolRunPairDataListOpResidual remaining stack opCode xs)'
 
 prep_cek_trace_project="$tmpdir/prep-cek-trace-project"
 mkdir -p "$prep_cek_trace_project/.lake/packages/PlutusCore/PlutusCore/UPLC"
@@ -504,8 +510,14 @@ cp "$project/manifest.json" "$prep_cek_trace_project/manifest.json"
 cat > "$prep_cek_trace_project/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean" <<'LEAN'
 import Lean
 
-partial def cabolRunCek (remaining : Nat) (sigma : Expr) : TermElabM Expr := do
+inductive cabolCekAction where
+  | done (result : Expr)
+
+partial def cabolRunCekStep (remaining : Nat) (sigma : Expr) : TermElabM cabolCekAction := do
   let sigma ← whnf sigma
+  return .done sigma
+
+def cabolRunCek (_remaining : Nat) (sigma : Expr) : TermElabM Expr :=
   return sigma
 
 partial def cabolOptimizePrepSpecialized (stx : Syntax) (plutusScript : Expr) (totalFuel : Nat) : TermElabM Expr := do
@@ -530,7 +542,7 @@ prep_cek_trace_output=$(BLASTER_LAKE_REUSE=0 \
 assert_contains "$prep_cek_trace_output" "enabled #prep_uplc specialized CEK trace:"
 assert_contains "$prep_cek_trace_output" "Blaster manifest Lake targets complete:"
 prep_cek_trace_patch=$(cat "$prep_cek_trace_project/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean")
-assert_contains "$prep_cek_trace_patch" "[cabol-prep-cek-trace] run remaining="
+assert_contains "$prep_cek_trace_patch" "[cabol-prep-cek-trace] step remaining="
 assert_contains "$prep_cek_trace_patch" "[cabol-prep-cek-trace] building initial state"
 assert_contains "$prep_cek_trace_patch" "[cabol-prep-cek-trace] entering run binders="
 assert_contains "$prep_cek_trace_patch" "[cabol-prep-cek-trace] finished run head="

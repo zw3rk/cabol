@@ -761,8 +761,8 @@ patch_prep_cek_legacy_list_cases() {
   fi
 
   local data_done=0 pair_done=0
-  grep -qF "return cabolMkDataListCaseState xs onCons onNil" "$prep" && data_done=1
-  grep -qF "return cabolMkPairDataListCaseState xs onCons onNil" "$prep" && pair_done=1
+  grep -qF "return .done (cabolMkDataListCaseState xs onCons onNil)" "$prep" && data_done=1
+  grep -qF "return .done (cabolMkPairDataListCaseState xs onCons onNil)" "$prep" && pair_done=1
   if [ "$data_done" = "1" ] && { [ "$data_only" = "1" ] || [ "$pair_done" = "1" ]; }; then
     echo -e "${YELLOW}BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES already present (data_only=${data_only}):${NC} $prep" >&2
     return 0
@@ -786,7 +786,7 @@ def replace_once(src: str, old: str, new: str, label: str) -> str:
 data_old = """  | .unknown xs =>
       let some opCode := cabolListOpCode? op
         | cabolSelectedError remaining s!"unsupported DataList op {op}" (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstDataList xs)))
-      return cabolMkResidualOp ``cabolRunDataListOpResidual remaining stack opCode xs
+      return .done (cabolMkResidualOp ``cabolRunDataListOpResidual remaining stack opCode xs)
 """
 # Deep case branches (CTF-06/07/09): full cabolRunCek of both arms.
 # Shallow (bank-04 DATA_ONLY): residual continueValue only — avoids exponential
@@ -807,7 +807,7 @@ data_new_deep = """  | .unknown xs =>
           cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.true))))
         else
           pure cabolMkStateError
-      return cabolMkDataListCaseState xs onCons onNil
+      return .done (cabolMkDataListCaseState xs onCons onNil)
 """
 data_new_shallow = """  | .unknown xs =>
       let onCons ← Meta.withLocalDeclD `h (mkConst ``PlutusCore.Data.Data) fun h =>
@@ -825,13 +825,13 @@ data_new_shallow = """  | .unknown xs =>
           cabolMkResidual3 ``cabolContinueValue remaining stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.true)))
         else
           cabolMkStateError
-      return cabolMkDataListCaseState xs onCons onNil
+      return .done (cabolMkDataListCaseState xs onCons onNil)
 """
 data_new = data_new_shallow if data_only else data_new_deep
 pair_old = """  | .unknown xs =>
       let some opCode := cabolListOpCode? op
         | cabolSelectedError remaining s!"unsupported PairDataList op {op}" (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairDataList xs)))
-      return cabolMkResidualOp ``cabolRunPairDataListOpResidual remaining stack opCode xs
+      return .done (cabolMkResidualOp ``cabolRunPairDataListOpResidual remaining stack opCode xs)
 """
 pair_new = """  | .unknown xs =>
       let pairType := cabolDataPairType
@@ -850,7 +850,7 @@ pair_new = """  | .unknown xs =>
           cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.true))))
         else
           pure cabolMkStateError
-      return cabolMkPairDataListCaseState xs onCons onNil
+      return .done (cabolMkPairDataListCaseState xs onCons onNil)
 """
 
 text = replace_once(text, data_old, data_new, "DataList unknown branch")
@@ -904,12 +904,12 @@ def replace_once(old: str, new: str) -> None:
     text = text.replace(old, new, 1)
 
 replace_once(
-    "partial def cabolRunCek (remaining : Nat) (sigma : Expr) : TermElabM Expr := do\n"
+    "partial def cabolRunCekStep (remaining : Nat) (sigma : Expr) : TermElabM cabolCekAction := do\n"
     "  let sigma ← whnf sigma\n",
-    "partial def cabolRunCek (remaining : Nat) (sigma : Expr) : TermElabM Expr := do\n"
+    "partial def cabolRunCekStep (remaining : Nat) (sigma : Expr) : TermElabM cabolCekAction := do\n"
     "  let sigma ← whnf sigma\n"
     "  if remaining % 250 == 0 then\n"
-    "    logInfo s!\"[cabol-prep-cek-trace] run remaining={remaining} head={cabolExprHead? sigma} depth={sigma.approxDepth.toNat}\"\n",
+    "    logInfo s!\"[cabol-prep-cek-trace] step remaining={remaining} head={cabolExprHead? sigma} depth={sigma.approxDepth.toNat}\"\n",
 )
 
 replace_once(
