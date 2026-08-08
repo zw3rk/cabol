@@ -42,6 +42,12 @@
        (package cabol))
 
 (test
+       (name test_c4g_extensional)
+       (libraries cabol.cardalog ounit2 str)
+       (modules test_c4g_extensional)
+       (package cabol))
+
+(test
        (name test_reference_executor)
        (libraries cabol.cardalog ounit2 str)
        (modules test_reference_executor)

@@ -17,6 +17,11 @@ type comparison_check = {
 type proof =
   | Source_fact of { predicate : string; row_id : string; span : Syntax.span }
   | External_signatory of { row_id : string; fixture_index : Z.t }
+  | External_typed of {
+      relation : string;
+      row_id : string;
+      fixture_index : Z.t;
+    }
   | Rule_application of {
       predicate : string;
       rule_span : Syntax.span;

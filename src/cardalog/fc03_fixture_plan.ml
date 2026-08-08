@@ -355,7 +355,8 @@ let source_rows_from_catalog ~span ~required ~catalog =
   in
   loop Z.zero [] required
 
-let actual_rows_from_fixture ~filename ~signatories fixture =
+let actual_rows_from_fixture ~filename
+    ~(signatories : Cardano_relations.external_relation) fixture =
   let span = default_span filename in
   let admitted_row_id occurrence =
     match

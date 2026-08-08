@@ -215,12 +215,52 @@ let external_rows declaration
   in
   loop [] external_relation.rows
 
-let relation_for declaration catalog external_relation =
+let typed_external_rows declaration
+    (external_relation : Cardano_relations.typed_external_relation) =
+  let rec loop acc = function
+    | [] -> Ok (List.rev acc)
+    | (entry : Cardano_relations.typed_external_row) :: rest ->
+        let* () =
+          validate_tuple declaration declaration.span "external row tuple" entry.values
+        in
+        if entry.origin.relation <> external_relation.kind
+           || not (tuple_equal entry.origin.fixture_values entry.values)
+        then
+          error "CLOG-E2619" declaration.span
+            (Printf.sprintf
+               "external provenance for `%s` does not match its typed tuple or relation"
+               declaration.name)
+        else
+          loop
+            ({
+               id = entry.id;
+               predicate = declaration.name;
+               values = entry.values;
+               proof =
+                 External_typed
+                   {
+                     relation = Cardano_relations.relation_name external_relation.kind;
+                     row_id = entry.id;
+                     fixture_index = entry.origin.fixture_index;
+                   };
+               discarded_derivations = [];
+             }
+             :: acc)
+            rest
+  in
+  loop [] external_relation.rows
+
+let relation_for declaration catalog external_table =
   let* rows = source_rows declaration catalog in
-  if String.equal declaration.Checked.name "tx_signatory" then
-    let* external_values = external_rows declaration external_relation in
-    Ok { declaration; rows = rows @ external_values }
-  else Ok { declaration; rows }
+  let* external_values =
+    match external_table with
+    | None -> Ok []
+    | Some (Cardano_relations.Signatory_table external_relation) ->
+        external_rows declaration external_relation
+    | Some (Cardano_relations.Typed_table external_relation) ->
+        typed_external_rows declaration external_relation
+  in
+  Ok { declaration; rows = rows @ external_values }
 
 let build_relations cardano =
   let catalogs = cardano.Cardano_relations.planner.Planner.catalog.predicates in
@@ -230,6 +270,22 @@ let build_relations cardano =
         String.equal catalog.predicate name)
       catalogs
   in
+  let declaration_is_reserved name =
+    List.exists
+      (fun (reserved : Cardano_relations.reserved_declaration) ->
+        String.equal reserved.declaration.name name)
+      cardano.reserved_relations
+  in
+  let table_for_name name =
+    if String.equal name "tx_signatory" then
+      Some (Cardano_relations.Signatory_table cardano.signatories)
+    else if String.equal name "tx_validity_lower"
+            && declaration_is_reserved name then
+      Some (Cardano_relations.Typed_table cardano.validity_lower)
+    else if String.equal name "tx_output" && declaration_is_reserved name then
+      Some (Cardano_relations.Typed_table cardano.outputs)
+    else None
+  in
   let rec loop acc = function
     | [] -> Ok (List.rev acc)
     | declaration :: rest -> (
@@ -238,7 +294,9 @@ let build_relations cardano =
             error "CLOG-E2609" declaration.span
               (Printf.sprintf "missing extensional catalog for `%s`" declaration.name)
         | Some catalog ->
-            let* relation = relation_for declaration catalog cardano.signatories in
+            let* relation =
+              relation_for declaration catalog (table_for_name declaration.name)
+            in
             loop (relation :: acc) rest)
   in
   loop [] (declarations cardano.checked_program)
@@ -598,7 +656,7 @@ let proof_derivation_identity = function
       Some
         ("rule-span=" ^ Syntax.string_of_span rule_span ^ ":inputs="
        ^ String.concat "," (List.map (fun goal -> goal.row_id) goals))
-  | Source_fact _ | External_signatory _ -> None
+  | Source_fact _ | External_signatory _ | External_typed _ -> None
 
 let update_relation name update relations =
   let rec loop before = function
