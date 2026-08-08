@@ -1,3 +1,35 @@
+## 2026-08-08 wave-6 U1′ — bank-09 UniversalLift honest still-deferred (6/7); CEK prep lands but Theorems hangs
+
+WO-C / WO-C REPAIR1 (bank09-ul lane). Bounded outcome, **no 7/7 claim, no
+free-leaf claim.** Dossier + digests:
+`lode/critical-review/bank09-ul-2026-08-08/`.
+
+- **CEK prep fast path lands** (commit `ea7073fa`, `UL_REBUILD_PREP_CEK=1`
+  → `PREP_CEK` + `REUSE=0` + `PRODUCT_BRIDGES=0`): the fuel-10000 `#prep_uplc`
+  job (302/304) completes in **<1s** (was unreachable), and `PinSpecModel`
+  is `✅ Valid` on every run (job 306). This is real substrate progress and
+  clears the historic prep cliff characterized in the I1–I5 diagnostics.
+- **But the UL package still hangs.** `CabolBlaster/UniversalLift.lean`
+  **imports `Theorems`**, and bank-09 `Theorems.lean` free-leaf elaboration
+  stalls at lake job 307/308 under **every** hard wall-clock tried
+  (1200s / 1500s / 2400s; durable rebuild `error (lake rc=143)`,
+  `rebuilt: 0`). Three CEK-build attempts + one durable rebuild all reach
+  `PinSpecModel ✅ Valid` then die in the UL/Theorems graph. The CEK prep
+  is **necessary but not sufficient**: the remaining blocker is Theorems
+  free-leaf cost, the same surface wave-5 A1 left hard-deferred.
+- **Residual UL: 6/7 (unchanged, honest).** Banks 01/04/05/07/08/10 rebuild
+  from HEAD with stable `oleanSha256`; bank-09 has **no fresh UL olean** and
+  stays on the trusted-digest receipt (`universal_lift_build_receipt_ok`).
+- **No thrash, no unbounded lake.** Per the lake/Lean wall-clock rule, three
+  bounded attempts were made and then stopped; no unbounded
+  `lake build CabolBlaster.UniversalLift` / `Theorems` was launched.
+- **Registry unchanged:** `make test-blaster-status` **24/24 PASS** (anti-fake-close,
+  vacuity, drift, receipt checks all hold). No `productClosedCount` change.
+- **Next-step hook:** a Theorems-level fast path (checkpoint-chunked
+  elaboration / staged pin-context / CEK residualizer reaching the Halt leaf)
+  is the candidate unblock — same class of fix as `BLASTER_LAKE_PREP_CEK`
+  gave the prep. Keep `UL_REBUILD_PREP_CEK` on for any future attempt.
+
 ## 2026-08-07 bank-09 prep-hang diagnostics (I1–I5) — blowup, not deadlock; promote A1
 
 `SCRATCH/bank09-diag/` probes (bounded wall-clock) characterized the bank-09
@@ -665,8 +697,8 @@ not near-term. Artifacts: `SCRATCH/corpus-24-complete/`.
 | bank-01 hyps→model | **proved** (LiftObs pure Lean) |
 | bank-01 reverse pin_spec `Success→model` | **Falsified** (CE: balAfter=−1; residual weaker than model) |
 | bank-01 `pinned_to_original` / congruence | **OPEN** — hPin always True so pin cannot carry leverage; need obs congr or criterion/strengthen |
-| bank-04/05/07/08 product Valid | historical occurs2 Valid; **U1 verified rebuild 2026-08-07** (`make test-blaster-universal-lift-rebuild`) — fresh UniversalLift builds from HEAD with stable oleanSha256; bank-09 still hangs (see U3) |
-| bank-09 | timeout product Theorems; pin Valid only |
+| bank-04/05/07/08 product Valid | historical occurs2 Valid; **U1 verified rebuild 2026-08-07** (`make test-blaster-universal-lift-rebuild`) — fresh UniversalLift builds from HEAD with stable oleanSha256; bank-09 still hangs (see U3 / wave-6 U1′ below) |
+| bank-09 | timeout product Theorems; pin Valid only. **Wave-6 U1′ (2026-08-08):** CEK prep fast path clears the fuel cliff but `UniversalLift`←`Theorems` free-leaf still hangs at job 307/308 under hard cap → residual UL **still 6/7** (honest); see `bank09-ul-2026-08-08/` |
 | Integrity gates | `test-blaster-status` / product-integrity / axiom-allowlist **PASS** @17/24 |
 
 **Do not** land theatrical `pinned_to_original` re-export. **Do not** claim 24/24.

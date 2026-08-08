@@ -115,3 +115,11 @@ heavy work; do not thrash shared Lean caches unboundedly.
 ## Progress log
 
 - (fill when `/goal` starts and when each MM reports VERDICT)
+
+## Progress log (filled)
+
+- 2026-08-08: worktrees w6-cek/freeleaf/ul; 3 MMs GLM-5.2; Qwen/Luna assist attempted (Qwen flaky; Luna unauthenticated)
+- **Lane A PASS** tip 6d28e8c7 → merge 998ca001 — S1 PREP_CEK + default bridges coexist
+- **Lane B PASS** tip e9eaa64e → merge da2ba5eb — free-leaf measured no-go (exit 134 / fuel cliff)
+- **Lane C PASS** tip 48d19e62 — UL still-deferred 6/7; CEK prep green; UL_REBUILD_PREP_CEK=1 landed
+- Controller verification: make test-blaster-status 24/24
