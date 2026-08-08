@@ -4,6 +4,16 @@ type error = {
   message : string;
 }
 
+type comparison_check = {
+  left : Z.t;
+  right : Z.t;
+  operator : Syntax.comparison_operator;
+  goal_span : Syntax.span;
+  comparison_span : Syntax.span;
+  source_index : int;
+  passed : bool;
+}
+
 type proof =
   | Source_fact of { predicate : string; row_id : string; span : Syntax.span }
   | External_signatory of { row_id : string; fixture_index : Z.t }
@@ -21,6 +31,7 @@ and goal_witness = {
   row_id : string;
   proof : proof;
   count_observation : aggregate_check option;
+  comparison_observation : comparison_check option;
 }
 
 and count_match = {

@@ -61,6 +61,14 @@ type aggregate =
       result : term;
     }
 
+type comparison = {
+  source : Syntax.comparison;
+  span : Syntax.span;
+  left : term;
+  operator : Syntax.comparison_operator;
+  right : term;
+}
+
 type binding_state = string list
 
 type goal = {
@@ -69,6 +77,7 @@ type goal = {
   negated : bool;
   atom : atom;
   aggregate : aggregate option;
+  comparison : comparison option;
   binding_before : binding_state;
   binding_after : binding_state;
 }

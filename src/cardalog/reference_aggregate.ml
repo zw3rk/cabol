@@ -293,16 +293,67 @@ let validate_evidence analysis
 
 let run_goal relations analysis
     (scheduled_index, (scheduled : Planner.scheduled_goal)) states =
-  match (scheduled.goal.aggregate, scheduled.Planner.aggregate_evidence) with
-  | Some _, None ->
+  match
+    (scheduled.goal.aggregate, scheduled.Planner.aggregate_evidence,
+     scheduled.Planner.comparison_evidence)
+  with
+  | None, None, Some _ ->
+      let rec states_for acc comparisons = function
+        | [] -> Ok (List.rev acc, List.rev comparisons)
+        | (substitution, witnesses) :: remaining ->
+            let* () =
+              Runtime.ensure_binding_state scheduled.goal.span "before comparison"
+                scheduled.binding_before substitution
+            in
+            let* check = Runtime.evaluate_comparison substitution scheduled in
+            let comparisons = check :: comparisons in
+            if not check.passed then states_for acc comparisons remaining
+            else
+              let* () =
+                Runtime.ensure_binding_state scheduled.goal.span "after comparison"
+                  scheduled.binding_after substitution
+              in
+              let witness =
+                {
+                  scheduled_index;
+                  source_index = scheduled.source_index;
+                  goal_span = scheduled.goal.span;
+                  predicate = "<comparison>";
+                  row_id =
+                    Printf.sprintf "comparison:>=:left=%s:right=%s:source=%d"
+                      (Z.to_string check.left) (Z.to_string check.right)
+                      check.source_index;
+                  proof =
+                    Rule_application
+                      {
+                        predicate = "<comparison>";
+                        rule_span = check.comparison_span;
+                        goals = [];
+                      };
+                  count_observation = None;
+                  comparison_observation = Some check;
+                }
+              in
+              states_for ((substitution, witness :: witnesses) :: acc)
+                comparisons remaining
+      in
+      let* states, comparisons = states_for [] [] states in
+      Ok (states, [], [], comparisons)
+  | Some _, _, Some _ ->
+      error "CLOG-E2617" scheduled.goal.span
+        "scheduled goal carries both Count and comparison evidence"
+  | Some _, None, None ->
       error "CLOG-E2617" scheduled.goal.span
         "Count scheduled goal has no planner-certified aggregate evidence"
-  | None, Some _ ->
+  | None, Some _, None ->
       error "CLOG-E2617" scheduled.goal.span
         "ordinary scheduled goal carries unexpected aggregate evidence"
-  | None, None ->
+  | None, Some _, Some _ ->
+      error "CLOG-E2617" scheduled.goal.span
+        "comparison goal carries unexpected aggregate evidence"
+  | None, None, None ->
       let rec states_for acc checks = function
-        | [] -> Ok (List.rev acc, [], List.rev checks)
+        | [] -> Ok (List.rev acc, [], List.rev checks, [])
         | (substitution, witnesses) :: remaining ->
             let* () =
               Runtime.ensure_binding_state scheduled.goal.span "before goal"
@@ -333,6 +384,7 @@ let run_goal relations analysis
                           row_id = row.id;
                           proof = row.proof;
                           count_observation = None;
+                          comparison_observation = None;
                         }
                       in
                       rows_for
@@ -342,8 +394,9 @@ let run_goal relations analysis
             let* matched = rows_for [] relation.rows in
             states_for (List.rev_append matched acc) (check :: checks) remaining
       in
-      states_for [] [] states
-  | Some _, Some _ ->
+      let* states, checks, call_checks, comparisons = states_for [] [] states in
+      Ok (states, checks, call_checks, comparisons)
+  | Some _, Some _, None ->
       let rec states_for acc observations = function
         | [] -> Ok (List.rev acc, List.rev observations)
         | (substitution, witnesses) :: remaining ->
@@ -407,6 +460,7 @@ let run_goal relations analysis
                       (Z.to_string count);
                   proof;
                   count_observation = Some observation;
+                  comparison_observation = None;
                 }
               in
               states_for
@@ -415,7 +469,7 @@ let run_goal relations analysis
                 remaining
       in
       let* states, observations = states_for [] [] states in
-      Ok (states, observations, [])
+      Ok (states, observations, [], [])
 
 let execute_rule relations analysis (rule : Planner.rule_plan) =
   let* head_relation =
@@ -429,18 +483,24 @@ let execute_rule relations analysis (rule : Planner.rule_plan) =
   let scheduled =
     List.mapi (fun scheduled_index goal -> (scheduled_index, goal)) rule.goals
   in
-  let rec steps states aggregate_checks call_checks = function
-    | [] -> Ok (states, List.rev aggregate_checks, List.rev call_checks)
+  let rec steps states aggregate_checks call_checks comparison_checks = function
+    | [] ->
+        Ok
+          ( states,
+            List.rev aggregate_checks,
+            List.rev call_checks,
+            List.rev comparison_checks )
     | item :: rest ->
-        let* states, goal_aggregate_checks, goal_call_checks =
+        let* states, goal_aggregate_checks, goal_call_checks, goal_comparison_checks =
           run_goal relations analysis item states
         in
         steps states
           (List.rev_append goal_aggregate_checks aggregate_checks)
-          (List.rev_append goal_call_checks call_checks) rest
+          (List.rev_append goal_call_checks call_checks)
+          (List.rev_append goal_comparison_checks comparison_checks) rest
   in
-  let* states, aggregate_checks, call_checks =
-    steps [ ([], []) ] [] [] scheduled
+  let* states, aggregate_checks, call_checks, comparison_checks =
+    steps [ ([], []) ] [] [] [] scheduled
   in
   let rec derivations acc = function
     | [] -> Ok (List.rev acc)
@@ -476,13 +536,19 @@ let execute_rule relations analysis (rule : Planner.rule_plan) =
         derivations ({ Runtime.values; proof } :: acc) rest
   in
   let* derivations = derivations [] states in
-  Ok (derivations, aggregate_checks, call_checks)
+  Ok (derivations, aggregate_checks, call_checks, comparison_checks)
 
 let run_rules analysis relations rules =
-  let rec loop relations aggregate_checks call_checks = function
-    | [] -> Ok (relations, List.rev aggregate_checks, List.rev call_checks)
+  let rec loop relations aggregate_checks call_checks comparison_checks = function
+    | [] ->
+        Ok
+          ( relations,
+            List.rev aggregate_checks,
+            List.rev call_checks,
+            List.rev comparison_checks )
     | rule :: rest ->
-        let* derivations, rule_aggregate_checks, rule_call_checks =
+        let* derivations, rule_aggregate_checks, rule_call_checks,
+            rule_comparison_checks =
           execute_rule relations analysis rule
         in
         let rec add relations = function
@@ -494,6 +560,7 @@ let run_rules analysis relations rules =
         let* relations = add relations derivations in
         loop relations
           (List.rev_append rule_aggregate_checks aggregate_checks)
-          (List.rev_append rule_call_checks call_checks) rest
+          (List.rev_append rule_call_checks call_checks)
+          (List.rev_append rule_comparison_checks comparison_checks) rest
   in
-  loop relations [] [] rules
+  loop relations [] [] [] rules

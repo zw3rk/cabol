@@ -1,4 +1,5 @@
-(** C4d planner-certified terminal Count execution over C4b reference tables. *)
+(** C4e planner-certified terminal Count and typed Integer [>=] execution over
+    C4b reference tables. Residual UPLC lowering remains deferred. *)
 
 include module type of Reference_types
 
@@ -8,6 +9,7 @@ type t = {
   relations : relation list;
   call_checks : call_check list;
   aggregate_checks : aggregate_check list;
+  comparison_checks : comparison_check list;
   limitations : limitations;
 }
 

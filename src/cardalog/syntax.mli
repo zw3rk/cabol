@@ -64,10 +64,19 @@ type aggregate =
       result : term located;
     }
 
+type comparison_operator = Greater_equal | Less_equal
+
+type comparison = {
+  left : term located;
+  operator : comparison_operator located;
+  right : term located;
+}
+
 type goal = {
   negated : bool;
   atom : atom located;
   aggregate : aggregate located option;
+  comparison : comparison located option;
 }
 
 type predicate_decl = {
@@ -98,6 +107,8 @@ type parse_error = {
 val parse : ?filename:string -> string -> (program, parse_error) result
 val parse_string : ?filename:string -> string -> (program, parse_error) result
 val pretty : program -> string
+val string_of_term : term located -> string
+val string_of_comparison_operator : comparison_operator -> string
 val string_of_position : position -> string
 val string_of_span : span -> string
 val format_error : parse_error -> string

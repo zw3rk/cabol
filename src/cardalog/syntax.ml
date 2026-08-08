@@ -56,19 +56,23 @@ type atom = {
   predicate : string located;
   arguments : term located list;
 }
-
 type aggregate =
   | Count of {
       name : string located;
       result : term located;
     }
-
+type comparison_operator = Greater_equal | Less_equal
+type comparison = {
+  left : term located;
+  operator : comparison_operator located;
+  right : term located;
+}
 type goal = {
   negated : bool;
   atom : atom located;
   aggregate : aggregate located option;
+  comparison : comparison located option;
 }
-
 type predicate_decl = {
   name : string located;
   arguments : argument located list;
@@ -110,6 +114,7 @@ type token_kind =
   | Colon
   | Double_colon
   | Question
+  | Greater_equal
   | Eof
 
 type token = {
@@ -270,6 +275,12 @@ let lex ?(filename = "<string>") source =
               ~end_column:(column + width) kind
           in
           scan (i + width) line (column + width) (tok :: acc)
+      | '>' when i + 1 < length && source.[i + 1] = '=' ->
+          let tok =
+            token ~filename ~start_line:line ~start_column:column ~end_line:line
+              ~end_column:(column + 2) Greater_equal
+          in
+          scan (i + 2) line (column + 2) (tok :: acc)
       | '-' when i + 1 < length && is_digit source.[i + 1] ->
           let rec digits j =
             if j < length && is_digit source.[j] then digits (j + 1) else j
@@ -353,6 +364,7 @@ let token_name = function
   | Colon -> "colon `:`"
   | Double_colon -> "`::`"
   | Question -> "question mark `?`"
+  | Greater_equal -> "`>=`"
   | Eof -> "end of input"
 
 let expect parser predicate description =
@@ -398,6 +410,7 @@ let is_token kind wanted =
   | Colon, Colon
   | Double_colon, Double_colon
   | Question, Question
+  | Greater_equal, Greater_equal
   | Eof, Eof -> true
   | _ -> false
 
@@ -536,19 +549,69 @@ let parse_count_goal parser ~negated ~start_span =
       { start_pos = start_span.start_pos; end_pos = aggregate_span.end_pos }
     else aggregate_span
   in
-  located { negated; atom = relation; aggregate = Some aggregate } goal_span
-
+  located
+    { negated; atom = relation; aggregate = Some aggregate; comparison = None }
+    goal_span
 let token_at parser offset =
   let index = parser.index + offset in
   if index < Array.length parser.tokens then Some parser.tokens.(index).kind
   else None
-
 let looks_like_count_aggregate parser =
   match (token_at parser 0, token_at parser 1, token_at parser 2, token_at parser 3) with
   | Some (Ident "count"), Some Left_paren, Some (Ident relation),
     Some Left_paren -> is_lower_identifier relation
   | _ -> false
-
+let looks_like_relation_goal parser =
+  match (token_at parser 0, token_at parser 1) with
+  | Some (Ident name), Some Left_paren -> is_lower_identifier name
+  | _ -> false
+let looks_like_compound_comparison parser =
+  let rec scan offset depth =
+    match token_at parser offset with
+    | Some Left_paren -> scan (offset + 1) (depth + 1)
+    | Some Right_paren when depth = 1 ->
+        is_token
+          (Option.value (token_at parser (offset + 1)) ~default:Eof)
+          Greater_equal
+    | Some Right_paren when depth > 1 -> scan (offset + 1) (depth - 1)
+    | Some _ when depth > 0 -> scan (offset + 1) depth
+    | _ -> false
+  in
+  match (token_at parser 0, token_at parser 1) with
+  | Some (Ident name), Some Left_paren when is_lower_identifier name -> scan 1 0
+  | _ -> false
+let comparison_placeholder span =
+  located { predicate = located "<comparison>" span; arguments = [] } span
+let parse_comparison_goal parser ~negated ~start_span =
+  let left = parse_term parser in
+  let operator_tok =
+    expect parser (function Greater_equal -> true | _ -> false)
+      "`>=` comparison operator"
+  in
+  let right = parse_term parser in
+  let comparison_span =
+    { start_pos = left.span.start_pos; end_pos = right.span.end_pos }
+  in
+  let comparison =
+    located
+      {
+        left;
+        operator = located (Greater_equal : comparison_operator) operator_tok.span;
+        right;
+      }
+      comparison_span
+  in
+  let goal_span =
+    { start_pos = start_span.start_pos; end_pos = comparison_span.end_pos }
+  in
+  located
+    {
+      negated;
+      atom = comparison_placeholder goal_span;
+      aggregate = None;
+      comparison = Some comparison;
+    }
+    goal_span
 let parse_goal parser =
   let start_span = (current parser).span in
   let negated =
@@ -561,14 +624,16 @@ let parse_goal parser =
   match (current parser).kind with
   | Ident "count" when looks_like_count_aggregate parser ->
       parse_count_goal parser ~negated ~start_span
-  | _ ->
+  | _ when looks_like_relation_goal parser
+           && not (looks_like_compound_comparison parser) ->
       let atom = parse_atom parser in
       let span =
         if negated then
           { start_pos = start_span.start_pos; end_pos = atom.span.end_pos }
         else atom.span
       in
-      located { negated; atom; aggregate = None } span
+      located { negated; atom; aggregate = None; comparison = None } span
+  | _ -> parse_comparison_goal parser ~negated ~start_span
 
 let parse_goals parser =
   let first = parse_goal parser in
@@ -802,7 +867,9 @@ let validate_program program =
     let name = atom.node.predicate.node in
     conflict atom.node.predicate.span name (List.length atom.node.arguments)
   in
-  let check_goal goal = check_atom goal.node.atom in
+  let check_goal goal =
+    match goal.node.comparison with Some _ -> () | None -> check_atom goal.node.atom
+  in
   let check_statement statement =
     match statement.node with
     | Predicate declaration ->
@@ -850,12 +917,10 @@ let escape_string value =
       | c -> Buffer.add_char buffer c)
     value;
   Buffer.contents buffer
-
 let string_of_type_name = function
   | Integer -> "integer"
   | String -> "string"
   | Named name -> name
-
 let string_of_mode = function In -> "in" | Out -> "out"
 
 let string_of_determinism = function
@@ -863,7 +928,10 @@ let string_of_determinism = function
   | Semidet -> "semidet"
   | Multi -> "multi"
   | Nondet -> "nondet"
-
+let string_of_comparison_operator (operator : comparison_operator) =
+  match operator with
+  | Greater_equal -> ">="
+  | Less_equal -> "<="
 let rec string_of_term term =
   match term.node with
   | Atom name -> name
@@ -880,11 +948,16 @@ let string_of_atom atom =
 
 let string_of_goal goal =
   let prefix = if goal.node.negated then "not " else "" in
-  match goal.node.aggregate with
-  | None -> prefix ^ string_of_atom goal.node.atom
-  | Some { node = Count { name; result }; _ } ->
-      Printf.sprintf "%s%s(%s, %s)" prefix name.node
-        (string_of_atom goal.node.atom) (string_of_term result)
+  match goal.node.comparison with
+  | Some { node = { left; operator; right }; _ } ->
+      Printf.sprintf "%s%s %s %s" prefix (string_of_term left)
+        (string_of_comparison_operator operator.node) (string_of_term right)
+  | None -> (
+      match goal.node.aggregate with
+      | None -> prefix ^ string_of_atom goal.node.atom
+      | Some { node = Count { name; result }; _ } ->
+          Printf.sprintf "%s%s(%s, %s)" prefix name.node
+            (string_of_atom goal.node.atom) (string_of_term result))
 
 let string_of_statement statement =
   match statement.node with
