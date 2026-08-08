@@ -39,14 +39,15 @@ type source_site = {
 }
 
 type byte_measurement =
-  | Measured_bytes of int
+  private Measured_bytes of int
   | Unavailable_bytes of string
 
 type cost_measurement =
-  | Measured_cost of { cpu : int; memory : int }
+  private Measured_cost of { cpu : int; memory : int }
   | Unavailable_cost of string
 
-type measurement_evidence = {
+type measurement_evidence = private {
+  build_fingerprint : string;
   flat_bytes : byte_measurement;
   double_cbor_bytes : byte_measurement;
   claim_cost : cost_measurement;
@@ -61,10 +62,12 @@ val compile_source : ?path:string -> specialization -> (compiled, string) result
 val compile_checked_source : ?path:string -> string -> (compiled, string) result
 val evaluate_artifact : artifact -> Cabol_uplc.Uplc_ast.data -> Cabol_backend.Eval_reference.t
 val evaluate : compiled -> Cabol_uplc.Uplc_ast.data -> Cabol_backend.Eval_reference.t
-val source_map_evidence : artifact -> source_site list
-val make_measurement_evidence :
-  flat_bytes:byte_measurement ->
-  double_cbor_bytes:byte_measurement ->
-  claim_cost:cost_measurement ->
-  cancel_cost:cost_measurement -> measurement_evidence
+val source_map_evidence : artifact -> (source_site list, string) result
+
+val measure_artifact :
+  ?command:string ->
+  ?timeout_seconds:float ->
+  artifact ->
+  claim_data:Cabol_uplc.Uplc_ast.data ->
+  cancel_data:Cabol_uplc.Uplc_ast.data -> measurement_evidence
 val error_of_bridge : Surface_bridge.error -> string

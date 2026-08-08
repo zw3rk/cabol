@@ -98,6 +98,11 @@ val residual_route : string
 (** Parse and conservatively validate a Source Map v3 JSON document. *)
 val validate_source_map_v3 : string -> (source_map_metrics, string) result
 
+(** Return the entries in [names] that are referenced by validated five-field
+    mapping segments.  Names that are merely present in the names array are
+    not returned. *)
+val mapped_source_map_names : string -> (string list, string) result
+
 val parse_cost_line : string -> (int * int) option
 
 val check_ceiling_status : ceiling:int -> metric -> ceiling_status
