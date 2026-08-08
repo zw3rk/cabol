@@ -61,6 +61,14 @@ val add_projection :
   axis:axis ->
   (schema, schema_error) result
 
+val update_projection_bound :
+  schema ->
+  path:string list ->
+  element:element_type ->
+  axis:axis ->
+  bound:bound ->
+  (schema, schema_error) result
+
 val add_keyed_projection :
   ?bound:bound ->
   schema ->
@@ -79,9 +87,13 @@ type checked_expr = {
 and checked_form =
   | Checked_string_literal of string
   | Checked_integer_literal of Z.t
+  | Checked_array_literal of checked_expr list
+  | Checked_name of string
   | Checked_projection
+  | Checked_int_each of checked_expr
   | Checked_reduction of Syntax.reduction * checked_expr
   | Checked_membership of checked_expr * checked_expr
+  | Checked_greater_equal of checked_expr * checked_expr
   | Checked_lookup of checked_expr * checked_expr * checked_expr option
 
 type checked_binding = {
@@ -89,7 +101,16 @@ type checked_binding = {
   value : checked_expr;
 }
 
-type checked_program = checked_binding list
+type checked_require = {
+  source_require : Syntax.require Syntax.located;
+  predicate : checked_expr;
+}
+
+type checked_statement =
+  | Checked_binding of checked_binding
+  | Checked_require of checked_require
+
+type checked_program = checked_statement list
 
 type error = {
   code : string;
@@ -111,6 +132,19 @@ val check_program :
   ?schema:schema ->
   Syntax.program ->
   (checked_program, error) result
+
+(** Schema for the canonical FC03 signer-vector plan.  The projection keeps a
+    visible runtime guard instead of inheriting the legacy unbounded default. *)
+val fc03_schema :
+  guard_id:string -> source:string -> maximum:Z.t ->
+  (schema, schema_error) result
+
+val validate_plan_program :
+  ?schema:schema ->
+  Syntax.program ->
+  (checked_program, error) result
+
+val validate_checked_plan : checked_program -> (unit, error) result
 
 val string_of_schema_error : schema_error -> string
 val string_of_error : error -> string

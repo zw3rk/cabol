@@ -26,9 +26,13 @@ type reduction =
 type expr =
   | String_literal of string
   | Integer_literal of Z.t
+  | Array_literal of expr located list
+  | Name of string
   | Projection of string list
+  | Int_each of expr located
   | Membership of expr located * expr located
   | Reduction of reduction * expr located
+  | Greater_equal of expr located * expr located
   | Lookup of expr located * expr located * expr located option
 
 type binding = {
@@ -36,7 +40,16 @@ type binding = {
   value : expr located;
 }
 
-type program = binding located list
+type require = {
+  message : string located;
+  predicate : expr located;
+}
+
+type statement =
+  | Binding of binding
+  | Require of require
+
+type program = statement located list
 
 type parse_error = {
   span : span;

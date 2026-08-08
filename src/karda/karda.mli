@@ -64,3 +64,4 @@ val compile_smoke :
 module Syntax : module type of Syntax
 module Typed : module type of Typed
 module Reference : module type of Reference
+module Array_ir : module type of Array_ir

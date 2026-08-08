@@ -161,6 +161,29 @@ let add_projection ?(bound = Unbounded) (schema : schema)
               (string_of_type (Array (existing.element, existing.axis)));
         }
 
+let update_projection_bound (schema : schema) ~path ~element ~axis ~bound =
+  match List.find_opt (fun (projection : projection) -> projection.path = path)
+         schema.projections with
+  | Some existing when existing.element = element && existing.axis = axis ->
+      Ok
+        { schema with
+         projections =
+           List.map
+             (fun (projection : projection) ->
+               if projection.path = path then { projection with bound } else projection)
+             schema.projections }
+  | Some existing ->
+      Error
+        { code = "KARD-E2004"; path = path_string path;
+         message =
+           Printf.sprintf "projection `%s` conflicts with existing type %s"
+             (path_string path)
+             (string_of_type (Array (existing.element, existing.axis))) }
+  | None ->
+      Error
+        { code = "KARD-E2001"; path = path_string path;
+         message = Printf.sprintf "unknown projection `%s`" (path_string path) }
+
 let add_keyed_projection ?(bound = Unbounded) (schema : schema)
     ~(path : string list) ~key ~value ~axis =
   let candidate = { path; key; value; shape = { axis; bound } } in
@@ -202,9 +225,13 @@ type checked_expr = {
 and checked_form =
   | Checked_string_literal of string
   | Checked_integer_literal of Z.t
+  | Checked_array_literal of checked_expr list
+  | Checked_name of string
   | Checked_projection
+  | Checked_int_each of checked_expr
   | Checked_reduction of Syntax.reduction * checked_expr
   | Checked_membership of checked_expr * checked_expr
+  | Checked_greater_equal of checked_expr * checked_expr
   | Checked_lookup of checked_expr * checked_expr * checked_expr option
 
 type checked_binding = {
@@ -212,7 +239,21 @@ type checked_binding = {
   value : checked_expr;
 }
 
-type checked_program = checked_binding list
+type checked_require = {
+  source_require : Syntax.require Syntax.located;
+  predicate : checked_expr;
+}
+
+type checked_statement =
+  | Checked_binding of checked_binding
+  | Checked_require of checked_require
+
+type checked_program = checked_statement list
+
+type resolver_state = {
+  states : (string * [ `Visiting | `Done ]) list;
+  values : (string * checked_expr) list;
+}
 
 type error = {
   code : string;
@@ -232,13 +273,62 @@ let find_keyed_projection schema path =
   List.find_opt (fun (projection : keyed_projection) -> projection.path = path)
     schema.keyed_projections
 
-let rec infer schema expression =
+let rec infer ?(names = []) ?resolve_name schema expression =
   let source = expression in
   match expression.Syntax.node with
   | Syntax.String_literal value ->
       Ok { source; typ = Scalar String; form = Checked_string_literal value }
   | Syntax.Integer_literal value ->
       Ok { source; typ = Scalar Integer; form = Checked_integer_literal value }
+  | Syntax.Array_literal values ->
+      let rec check_values checked_values = function
+        | [] ->
+            (match List.rev checked_values with
+             | [] ->
+                 error ~code:"KARD-E2010" expression
+                   "array literals must be nonempty"
+             | first :: rest ->
+                 let element_of = function
+                   | { typ = Scalar String; _ } -> Some String
+                   | { typ = Scalar Integer; _ } -> Some Integer
+                   | _ -> None
+                 in
+                 (match element_of first with
+                  | Some element
+                    when List.for_all
+                           (fun value -> element_of value = Some element) rest ->
+                      Ok
+                        { source;
+                          typ =
+                            Shaped_array
+                              (element,
+                               { axis = Declared_row "<literal>";
+                                 bound =
+                                   Static (Z.of_int (List.length checked_values)) });
+                          form = Checked_array_literal (List.rev checked_values) }
+                  | _ ->
+                      error ~code:"KARD-E2011" expression
+                        "array literal elements must have one homogeneous scalar type"))
+        | value :: rest ->
+            (match infer ~names ?resolve_name schema value with
+             | Error _ as error -> error
+             | Ok checked -> check_values (checked :: checked_values) rest)
+      in
+      check_values [] values
+  | Syntax.Name name ->
+      (match List.assoc_opt name names with
+       | Some checked ->
+           Ok { source; typ = checked.typ; form = Checked_name name }
+       | None ->
+           (match resolve_name with
+            | Some (resolve :
+                        string ->
+                        Syntax.expr Syntax.located ->
+                        (checked_expr, error) result) ->
+                resolve name expression
+            | None ->
+                error ~code:"KARD-E2001" expression
+                  (Printf.sprintf "unknown name `%s`" name)))
   | Syntax.Projection path ->
       (match find_keyed_projection schema path with
        | Some projection ->
@@ -269,8 +359,23 @@ let rec infer schema expression =
                 error ~code:"KARD-E2001" expression
                   (Printf.sprintf "unknown projection `%s`"
                      (path_string path))))
+  | Syntax.Int_each operand ->
+      (match infer ~names ?resolve_name schema operand with
+       | Error _ as error -> error
+       | Ok checked ->
+           (match checked.typ with
+            | Array (Boolean, axis) ->
+                Ok { source; typ = Array (Integer, axis);
+                     form = Checked_int_each checked }
+            | Shaped_array (Boolean, shape) ->
+                Ok { source; typ = Shaped_array (Integer, shape);
+                     form = Checked_int_each checked }
+            | typ ->
+                error ~code:"KARD-E2012" expression
+                  (Printf.sprintf "int' requires a Boolean array, got %s"
+                     (string_of_type typ))))
   | Syntax.Reduction (Syntax.Sum, operand) ->
-      (match infer schema operand with
+      (match infer ~names ?resolve_name schema operand with
        | Error _ as error -> error
        | Ok checked ->
            (match checked.typ with
@@ -293,7 +398,8 @@ let rec infer schema expression =
                   (Printf.sprintf "sum reduction requires Integer or Value array, got %s"
                      (string_of_type typ))))
   | Syntax.Membership (literal, projection) ->
-      (match infer schema literal, infer schema projection with
+      (match infer ~names ?resolve_name schema literal,
+             infer ~names ?resolve_name schema projection with
        | Error error, _ -> Error error
        | _, Error error -> Error error
        | Ok literal_type, Ok projection_type ->
@@ -306,11 +412,34 @@ let rec infer schema expression =
                     typ = Scalar Boolean;
                     form = Checked_membership (literal_type, projection_type);
                   }
+            | (Shaped_array (String, _),
+               Array (Payment_key_hash, Signer)) ->
+                error ~code:"KARD-E2014" expression
+                  "vector membership requires a bounded signer projection"
+            | (Shaped_array (String, needle_shape),
+               Shaped_array (Payment_key_hash, { axis = Signer; _ })) ->
+                Ok
+                  {
+                    source;
+                    typ = Shaped_array (Boolean, needle_shape);
+                    form = Checked_membership (literal_type, projection_type);
+                  }
             | left, right ->
                 error ~code:"KARD-E2003" expression
                   (Printf.sprintf
                      "membership requires String in PaymentKeyHash[signer], got %s in %s"
                      (string_of_type left) (string_of_type right))))
+  | Syntax.Greater_equal (left, right) ->
+      (match infer ~names ?resolve_name schema left,
+             infer ~names ?resolve_name schema right with
+       | Error error, _ | _, Error error -> Error error
+       | Ok left, Ok right ->
+           if left.typ = Scalar Integer && right.typ = Scalar Integer then
+             Ok { source; typ = Scalar Boolean;
+                  form = Checked_greater_equal (left, right) }
+           else
+             error ~code:"KARD-E2013" expression
+               "greater-equal requires scalar Integer operands")
   | Syntax.Lookup (source_expr, key_expr, default_expr) ->
       (match source_expr.Syntax.node with
        | Syntax.Projection source_path ->
@@ -320,7 +449,7 @@ let rec infer schema expression =
                   (Printf.sprintf "unknown keyed projection `%s`"
                      (path_string source_path))
             | Some keyed ->
-                (match infer schema key_expr with
+                (match infer ~names ?resolve_name schema key_expr with
                  | Error _ as error -> error
                  | Ok checked_key ->
                      let expected_key =
@@ -346,7 +475,7 @@ let rec infer schema expression =
                            match default_expr with
                            | None -> Ok None
                            | Some default ->
-                               (match infer schema default with
+                               (match infer ~names ?resolve_name schema default with
                                 | Error error -> Error error
                                 | Ok checked_default ->
                                     if keyed.value <> Integer
@@ -390,17 +519,390 @@ let check_binding ?(schema = default_schema)
     (binding : Syntax.binding Syntax.located) =
   match check_expr ~schema binding.node.value with
   | Error _ as error -> error
-  | Ok value -> Ok { source_binding = binding; value }
+  | Ok value ->
+      let value =
+        match value.typ with
+        | Shaped_array (element, { bound = Static n; _ })
+          when value.source.Syntax.node |> function Syntax.Array_literal _ -> true | _ -> false ->
+            { value with typ = Shaped_array (element, {
+                axis = Declared_row binding.node.name.node; bound = Static n }) }
+        | _ -> value
+      in
+      Ok { source_binding = binding; value }
 
 let check_program ?(schema = default_schema) (program : Syntax.program) =
-  let rec loop checked = function
-    | [] -> Ok (List.rev checked)
-    | binding :: rest ->
-        (match check_binding ~schema binding with
-         | Error _ as error -> error
-         | Ok checked_binding -> loop (checked_binding :: checked) rest)
+  let binding_statements =
+    List.filter_map
+      (fun (statement : Syntax.statement Syntax.located) ->
+        match statement.node with
+        | Syntax.Binding binding ->
+            Some (binding.name.node, statement)
+        | Syntax.Require _ -> None)
+      program
   in
-  loop [] program
+  let duplicate =
+    let rec find seen = function
+      | [] -> None
+      | (statement : Syntax.statement Syntax.located) :: rest ->
+          (match statement.node with
+           | Syntax.Binding binding ->
+               if List.mem binding.name.node seen then Some statement
+               else find (binding.name.node :: seen) rest
+           | Syntax.Require _ -> find seen rest)
+    in
+    find [] program
+  in
+  match duplicate with
+  | Some statement ->
+      (match statement.node with
+       | Syntax.Binding binding ->
+           Error { code = "KARD-E2007"; span = binding.name.span;
+                   message = Printf.sprintf "duplicate binding name `%s`"
+                     binding.name.node }
+       | Syntax.Require require ->
+          Error { code = "KARD-E2007"; span = require.predicate.span;
+                  message = "duplicate binding check encountered a require statement" })
+  | None ->
+      let initial = { states = []; values = [] } in
+      let statement_for name =
+        List.assoc_opt name binding_statements
+      in
+      let rec references expression =
+        match expression.Syntax.node with
+        | Syntax.Name name -> [ (name, expression) ]
+        | Syntax.String_literal _
+        | Syntax.Integer_literal _
+        | Syntax.Projection _ -> []
+        | Syntax.Array_literal values ->
+            List.concat_map references values
+        | Syntax.Int_each value
+        | Syntax.Reduction (_, value) -> references value
+        | Syntax.Membership (left, right)
+        | Syntax.Greater_equal (left, right) ->
+            references left @ references right
+        | Syntax.Lookup (source, key, default) ->
+            references source @ references key
+            @ Option.fold ~none:[] ~some:references default
+      in
+      let rec resolve_raw (state : resolver_state) (name : string)
+          (expression : Syntax.expr Syntax.located) :
+          (checked_expr * resolver_state, error * resolver_state) result =
+        match List.assoc_opt name state.states with
+        | Some `Visiting ->
+            Error ({ code = "KARD-E2008"; span = expression.Syntax.span;
+                     message = Printf.sprintf "binding cycle involving `%s`" name },
+                   state)
+        | Some `Done ->
+            (match List.assoc_opt name state.values with
+             | Some value -> Ok (value, state)
+             | None ->
+                 Error ({ code = "KARD-E2001"; span = expression.Syntax.span;
+                          message = Printf.sprintf "unknown name `%s`" name },
+                        state))
+        | None ->
+            (match statement_for name with
+             | None ->
+                 Error ({ code = "KARD-E2001"; span = expression.Syntax.span;
+                          message = Printf.sprintf "unknown name `%s`" name },
+                        state)
+             | Some statement ->
+                 (match statement.node with
+                  | Syntax.Require require ->
+                      Error ({ code = "KARD-E2001"; span = require.predicate.span;
+                               message = Printf.sprintf "unknown name `%s`" name },
+                             state)
+                  | Syntax.Binding binding ->
+                      let state =
+                        { state with states = (name, `Visiting) :: state.states }
+                      in
+                      let rec resolve_references (state : resolver_state)
+                          (refs : (string * Syntax.expr Syntax.located) list) :
+                          (resolver_state, error * resolver_state) result =
+                        match refs with
+                        | [] -> Ok state
+                        | (dependency, dependency_expr) :: rest ->
+                            (match resolve_raw state dependency dependency_expr with
+                             | Error error -> Error error
+                             | Ok (_, state) -> resolve_references state rest)
+                      in
+                      (match resolve_references state (references binding.value) with
+                       | Error error -> Error error
+                       | Ok state ->
+                           let names =
+                             List.filter_map
+                               (fun (dependency, _) ->
+                                 List.assoc_opt dependency state.values
+                                 |> Option.map (fun value -> (dependency, value)))
+                               (references binding.value)
+                           in
+                           (match infer ~names schema binding.value with
+                            | Error error -> Error (error, state)
+                            | Ok value ->
+                                let value =
+                                  match value.typ with
+                                  | Shaped_array (element, { bound = Static n; _ })
+                                    when (match value.source.node with
+                                          | Syntax.Array_literal _ -> true | _ -> false) ->
+                                      { value with typ = Shaped_array (element, {
+                                          axis = Declared_row name; bound = Static n }) }
+                                  | _ -> value
+                                in
+                                let states =
+                                  (name, `Done) ::
+                                  List.remove_assoc name state.states
+                                in
+                                Ok (value,
+                                    { states; values = (name, value) :: state.values })))))
+      in
+      let resolve_binding state name =
+        match statement_for name with
+        | Some { node = Syntax.Binding binding; _ } ->
+            resolve_raw state name binding.value
+        | Some { node = Syntax.Require require; _ } ->
+            Error ({ code = "KARD-E2001"; span = require.predicate.span;
+                     message = Printf.sprintf "unknown name `%s`" name }, state)
+        | None ->
+            Error ({ code = "KARD-E2001";
+                     span = { Syntax.start_pos = { line = 1; column = 1 };
+                              end_pos = { line = 1; column = 1 } };
+                     message = Printf.sprintf "unknown name `%s`" name }, state)
+      in
+      let rec check_statements state checked = function
+        | [] -> Ok (List.rev checked)
+        | (statement : Syntax.statement Syntax.located) :: rest ->
+            (match statement.node with
+             | Syntax.Binding binding ->
+                 (match resolve_binding state binding.name.node with
+                  | Error (error, _) -> Error error
+                  | Ok (value, state) ->
+                      let source_binding = { statement with node = binding } in
+                      check_statements state
+                        (Checked_binding { source_binding; value } :: checked) rest)
+             | Syntax.Require require ->
+                 let names =
+                   List.map (fun (name, expression) -> (name, expression))
+                     (references require.predicate)
+                 in
+                 let rec resolve_require state = function
+                   | [] -> Ok state
+                   | (name, expression) :: rest ->
+                       (match resolve_raw state name expression with
+                        | Error error -> Error error
+                        | Ok (_, state) -> resolve_require state rest)
+                 in
+                 (match resolve_require state names with
+                  | Error (error, _) -> Error error
+                  | Ok state ->
+                      let resolved_names =
+                        List.filter_map
+                          (fun (name, _) ->
+                            List.assoc_opt name state.values
+                            |> Option.map (fun value -> (name, value)))
+                          names
+                      in
+                      (match infer ~names:resolved_names schema require.predicate with
+                       | Error error -> Error error
+                       | Ok predicate ->
+                           let source_require = { statement with node = require } in
+                           check_statements state
+                             (Checked_require { source_require; predicate } :: checked)
+                             rest)))
+      in
+      (match check_statements initial [] program with
+       | Error error -> Error error
+       | Ok checked -> Ok checked)
+
+let fc03_schema ~guard_id ~source ~maximum =
+  if Z.sign maximum < 0 then
+    Error { code = "KARD-E2202"; path = "tx.signatories";
+            message = "FC03 signer guard maximum must be non-negative" }
+  else
+    update_projection_bound default_schema ~path:[ "tx"; "signatories" ]
+      ~element:Payment_key_hash ~axis:Signer
+      ~bound:(Dynamic { guard_id; source; maximum })
+
+let validate_checked_plan (checked : checked_program) =
+  let value name =
+    List.find_map
+      (function
+       | Checked_binding b
+         when b.source_binding.node.name.node = name -> Some b.value
+       | _ -> None)
+      checked
+  in
+  let named name expression =
+    match expression.form with
+    | Checked_name actual -> String.equal name actual
+    | _ -> false
+  in
+  let projection path expression =
+    match expression.form, expression.source.node with
+    | Checked_projection, Syntax.Projection actual -> actual = path
+    | _ -> false
+  in
+  let requires =
+    List.filter_map
+      (function Checked_require require -> Some require | Checked_binding _ -> None)
+      checked
+  in
+  let first_span =
+    match checked with
+    | [] -> { Syntax.start_pos = { line = 1; column = 1 };
+              end_pos = { line = 1; column = 1 } }
+    | Checked_binding binding :: _ -> binding.source_binding.span
+    | Checked_require require :: _ -> require.source_require.span
+  in
+  match requires with
+  | [] ->
+      Error { code = "KARD-E2203";
+              span = first_span;
+              message = "FC03 plan requires exactly one terminal require" }
+  | first :: _ :: _ ->
+      Error { code = "KARD-E2204"; span = first.source_require.span;
+              message = "FC03 plan requires exactly one require statement" }
+  | [ require ]
+    when (match List.rev checked with Checked_require _ :: _ -> false | _ -> true) ->
+      Error { code = "KARD-E2205"; span = require.source_require.span;
+              message = "require must be the terminal statement" }
+  | [ require ] ->
+      (match require.predicate.typ with
+       | Scalar Boolean -> Ok ()
+       | _ ->
+           Error { code = "KARD-E2206"; span = require.source_require.span;
+                   message = "require predicate must be scalar Boolean" })
+      |> (function
+       | Error _ as error -> error
+       | Ok () ->
+           match value "authorized", value "signed", value "votes",
+                 value "count", value "enough" with
+           | Some authorized, Some signed, Some votes, Some count, Some enough ->
+               let authorized_form =
+                 match authorized.form with
+                 | Checked_array_literal (_ :: _ as values) ->
+                     List.for_all
+                       (fun value ->
+                         match value.form with
+                         | Checked_string_literal _ -> true
+                         | _ -> false)
+                       values
+                 | _ -> false
+               in
+               let signed_form =
+                 match signed.form with
+                 | Checked_membership (needle, haystack) ->
+                     named "authorized" needle
+                     && projection [ "tx"; "signatories" ] haystack
+                 | _ -> false
+               in
+               let votes_form =
+                 match votes.form with
+                 | Checked_int_each operand -> named "signed" operand
+                 | _ -> false
+               in
+               let count_form =
+                 match count.form with
+                 | Checked_reduction (Syntax.Sum, operand) -> named "votes" operand
+                 | _ -> false
+               in
+               let enough_form =
+                 match enough.form with
+                 | Checked_greater_equal (left, right) ->
+                     named "count" left
+                     && (match right.form with
+                         | Checked_integer_literal _ -> true
+                         | _ -> false)
+                 | _ -> false
+               in
+               let require_form = named "enough" require.predicate in
+               if not (authorized_form && signed_form && votes_form
+                       && count_form && enough_form && require_form) then
+                 Error { code = "KARD-E2213"; span = signed.source.span;
+                         message = "checked program is not the canonical FC03 plan" }
+               else
+                 let duplicate_authorized =
+                   match authorized.form with
+                   | Checked_array_literal values ->
+                       let strings =
+                         List.filter_map
+                           (fun value ->
+                             match value.form with
+                             | Checked_string_literal text -> Some text
+                             | _ -> None)
+                           values
+                       in
+                       List.find_opt
+                         (fun text -> List.length (List.filter ((=) text) strings) > 1)
+                         strings
+                       |> Option.map (fun text -> (authorized.source.span, text))
+                   | _ -> None
+                 in
+                 let threshold_error =
+                   match authorized.typ, enough.form with
+                   | Shaped_array (_, { bound = Static maximum; _ }),
+                     Checked_greater_equal (_, right) ->
+                       (match right.form with
+                        | Checked_integer_literal threshold
+                          when Z.sign threshold < 0 || Z.gt threshold maximum ->
+                            Some enough.source.span
+                        | _ -> None)
+                   | _ -> None
+                 in
+                 (match threshold_error with
+                  | Some span ->
+                      Error { code = "KARD-E2212"; span;
+                              message = "FC03 threshold must be between zero and authorized cardinality" }
+                  | None ->
+                      (match duplicate_authorized with
+                       | Some (span, text) ->
+                           Error { code = "KARD-E2209"; span;
+                                   message = Printf.sprintf
+                                     "authorized contains duplicate value `%s`" text }
+                       | None -> Ok ()))
+           | _ ->
+               Error { code = "KARD-E2213";
+                       span = require.predicate.source.span;
+                       message = "checked program is not the canonical FC03 plan" })
+
+let validate_plan_program ?(schema = default_schema) program =
+  let requires =
+    List.filter
+      (fun (statement : Syntax.statement Syntax.located) ->
+        match statement.node with Syntax.Require _ -> true | Syntax.Binding _ -> false)
+      program
+  in
+  let layout_error =
+    match requires with
+    | [] ->
+        Some
+          { code = "KARD-E2203";
+            span =
+              (match program with
+               | first :: _ -> first.span
+               | [] -> { Syntax.start_pos = { line = 1; column = 1 };
+                         end_pos = { line = 1; column = 1 } });
+            message = "FC03 plan requires exactly one terminal require" }
+    | first :: _ :: _ ->
+        Some
+          { code = "KARD-E2204"; span = first.span;
+            message = "FC03 plan requires exactly one require statement" }
+    | [ require ]
+      when (match List.rev program with
+            | { node = Syntax.Require _; _ } :: _ -> false
+            | _ -> true) ->
+        Some
+          { code = "KARD-E2205"; span = require.span;
+            message = "require must be the terminal statement" }
+    | [ _ ] -> None
+  in
+  match layout_error with
+  | Some error -> Error error
+  | None ->
+      (match check_program ~schema program with
+       | Error _ as error -> error
+       | Ok checked ->
+           (match validate_checked_plan checked with
+            | Error _ as error -> error
+            | Ok () -> Ok checked))
 
 let string_of_schema_error (error : schema_error) =
   Printf.sprintf "%s at `%s`: %s" error.code error.path error.message

@@ -2,8 +2,8 @@
 ; Dep on karda_main.exe so K4 CLI binary tests do not Skip (mirrors cardalog).
 
 (tests
- (names test_karda test_reference)
- (modules test_karda test_reference)
+ (names test_karda test_reference test_array_ir)
+ (modules test_karda test_reference test_array_ir)
  (libraries cabol.karda cabol.backend cabol.kernel ounit2)
  (deps ../../src/karda/karda_main.exe)
  (package cabol))

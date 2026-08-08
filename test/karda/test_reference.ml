@@ -10,8 +10,8 @@ module Types = Cabol_kernel.Types
 let checked_expr ?(schema = T.default_schema) source =
   match S.parse ("value: " ^ source) with
   | Error error -> assert_failure (S.string_of_parse_error error)
-  | Ok [ binding ] ->
-      (match T.check_expr ~schema binding.node.value with
+  | Ok [ { S.node = S.Binding binding; _ } ] ->
+      (match T.check_expr ~schema binding.value with
        | Ok checked -> checked
        | Error error -> assert_failure (T.string_of_error error))
   | Ok _ -> assert_failure "expected one expression"
@@ -476,17 +476,17 @@ let test_end_to_end _ =
 
 let test_integer_literal_parser _ =
   match S.parse "n: -42" with
-  | Ok [ binding ] ->
-     assert_equal (S.Integer_literal (Z.of_int (-42))) binding.node.value.node;
+  | Ok [ { S.node = S.Binding binding; _ } ] ->
+     assert_equal (S.Integer_literal (Z.of_int (-42))) binding.value.node;
      assert_equal "line 1, column 4-line 1, column 7"
-       (S.string_of_span binding.node.value.span)
+       (S.string_of_span binding.value.span)
   | Ok _ -> assert_failure "expected one integer binding"
   | Error error -> assert_failure (S.string_of_parse_error error)
 
 let test_integer_literal_default_location _ =
   match S.parse "n: lookup[rows.values; rows.keys; default:-7]" with
-  | Ok [ binding ] ->
-     (match binding.node.value.node with
+  | Ok [ { S.node = S.Binding binding; _ } ] ->
+     (match binding.value.node with
       | S.Lookup (_, _, Some default) ->
           assert_equal ~printer:(fun s -> s) "line 1, column 43-line 1, column 45"
             (S.string_of_span default.span)
@@ -792,7 +792,7 @@ let test_checked_lookup_shapes_and_round_trip _ =
   let checked =
    match T.check_program ~schema program with
    | Error error -> assert_failure (T.string_of_error error)
-   | Ok [ binding ] -> binding.value
+   | Ok [ T.Checked_binding binding ] -> binding.value
    | Ok _ -> assert_failure "expected one checked lookup"
   in
   assert_equal
@@ -828,7 +828,7 @@ let checked_lookup ?default () =
   in
   let expression =
     match S.parse ("v: " ^ source) with
-    | Ok [ binding ] -> binding.node.value
+    | Ok [ { S.node = S.Binding binding; _ } ] -> binding.value
     | Ok _ -> assert_failure "expected one lookup expression"
     | Error error -> assert_failure (S.string_of_parse_error error)
   in
@@ -880,7 +880,7 @@ let test_checked_lookup_errors_are_precise_and_deterministic _ =
   let check source expected_code expected_span =
    let checked =
      match S.parse ("v: " ^ source) with
-     | Ok [ binding ] -> binding.node.value
+     | Ok [ { S.node = S.Binding binding; _ } ] -> binding.value
      | Ok _ -> assert_failure "expected expression"
      | Error error -> assert_failure (S.string_of_parse_error error)
    in
