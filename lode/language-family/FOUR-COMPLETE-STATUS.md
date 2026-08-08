@@ -1,6 +1,6 @@
 # Four languages — frozen historical residual completion record
 
-**Updated:** 2026-08-09 (active identity refresh; W6–W16 closure remains frozen)
+**Updated:** 2026-08-09 (native live-context wave; W6–W16 closure remains frozen)
 
 **Goal:** [`GOAL-FOUR-LANGUAGES-COMPLETE.md`](./GOAL-FOUR-LANGUAGES-COMPLETE.md)
 
@@ -16,18 +16,18 @@
 
 The active identity goal requires each flagship to use its normal located
 parser, typed domain representation, and shared backend. The current clean
-controller snapshot is: PasCard **355 tests** plus examples; AdaBasic **317
-tests** plus **9 examples**; CardaLog **355 tests** plus **8 examples**; Karda
-**325 tests**; backend **46** legacy backend tests plus **6** residual-SC-fragment
+controller snapshot is: PasCard **355 tests** plus examples; AdaBasic **329
+tests** plus **9 examples**; CardaLog **367 tests** plus **8 examples**; Karda
+**331 tests**; backend **46** legacy backend tests plus **9** residual-SC-fragment
 tests; family portfolio **13 tests**. These totals are active-programme counts,
 not the historical W6–W16 evidence snapshot.
 
 | Language | Status | Active evidence / next blocker |
 |----------|--------|--------------------------------|
 | **PasCard** | **partial** | P6a/P6b foundations are committed: canonical predicates and normal lowering (`3ff75146`, `82501a53`), Wirth formatter/scalars and case/functions (`3bec6201`, `dd35b5c6`, `625f3de3`), native FC01/FC03 envelopes (`00e1e221`), and separate claim/refund vesting artifacts (`ebde71db`). P6c/identity is not done: P3 and bounded-set design approval remain pending; a typed, statically bounded `PaymentKeyHash` set is the recommended additive collection. FC03 must visibly use it through the normal typed path, and FC05 is absent. Maps remain unavailable on the normal residual routes and on both vesting artifacts. |
-| **AdaBasic** | **partial** | A4c–A4f are committed: `bb075c10`, `5e85d7d1`, `1153e985`, `120191dd`, `9e84060d`. A4f remains fixture-injected and its generated program ignores live `ctx`. A4g-S1 and S1b are shared substrate (`ee2eb37c`, `a2f9c5f8`), not an AdaBasic flagship close; S1b M8 is pretty **39,360** / compact **24,768** / source-map **15,614**, under **120,000** / **40,000** / **100,000**. A4g-S2 is **in flight**; AdaBasic identity remains incomplete and no S2 delivery claim is made. |
-| **CardaLog** | **partial** | C4f is a bounded fixture residual with no source map (`8ef92f55`). C4g/C4h foundations cover bounded positive-rule execution (`8bb5c913`), planner-certified count aggregation (`fdc17678`), typed threshold comparison (`67af3103`), materialized typed ledger relations (`059b323e`), and finite source sum aggregation (`5f4d94a7`); they do not constitute a live FC01 residual. C4i is **in flight**; no future commit, tests, flagship, maps, costs, negation/recursion, or identity completion is claimed. Negation, recursion, and derived Bag semantics remain fail-closed. |
-| **Karda** | **partial** | K4a/K5 committed evidence is FC01 fixture planning (`11c7ad7e`), FC05 action dispatch (`f5843709`), measured envelopes (`98758c84`), and deterministic audit/plan reports (`f20e1a0d`). FC01/FC05 compile fixture rows; FC03 prepares signer rows/masks on the host before bounded residual walk/sum/threshold. This is not live whole-context array lowering; maps may be coarse-program. Live ScriptContext decoding, `karda audit-normalize FILE` / `karda plan FILE`, and semantic reference validation of map locations remain missing. Karda identity remains incomplete. |
+| **AdaBasic** | **partial** | A4c–A4f remain committed (`bb075c10`, `5e85d7d1`, `1153e985`, `120191dd`, `9e84060d`), but A4f is still fixture-injected and ignores live `ctx`. Shared A4g-S1/S1b substrate is `ee2eb37c` / `a2f9c5f8`. A4g-S2a (`eec95930`) now adds normal case-insensitive BASIC `FOR EACH ... IN SC.OUTPUTS UP TO ...` plus contextual `SUM ... INTO`, checked BasicCore live reduction, exact source spans, strict binding identity, recursive context-only `TxOutput` rejection, and a pure reference evaluator. S2a is not an artifact close: S2b live residuals, maps, costs, and same-artifact differential evidence remain in flight. |
+| **CardaLog** | **partial** | C4i (`fdb72d14`) now proves a canonical typed FC01 sum rule through Syntax, Checked, Planner, Reference, and one live output/validity residual: pretty **28,267**, compact **22,689**, map **13,231**, CPU **17,608,463**, memory **70,642**. C4j (`4a138fe4`) adds the native FC05 cancel half as a typed custodian fact joined with live signatories: pretty **11,619**, compact **10,067**, map **6,356**, CPU **5,387,178**, memory **22,110**. C4j does not claim a runtime signer cap or complete FC05; the separate paid/validity claim artifact C5 is in flight. Negation, recursion, and derived Bag semantics remain fail-closed. |
+| **Karda** | **partial** | K4a/K5 fixture evidence remains (`11c7ad7e`, `f5843709`, `98758c84`, `f20e1a0d`). K6 (`286dc916`) now lowers the exact canonical nine-node FC01 Array IR through a strict plan rebuild into one artifact over live teaching-layout outputs and validity: pretty **24,188**, compact **18,610**, map **11,394**, CPU **13,941,406**, memory **55,719**. It uses fused-stage attribution and compile-time beneficiary/minimum/deadline specialization; it is not a ledger-complete Address/Value decoder or CLI/default-route switch. Live FC03 Array-IR membership/map/reduce is in flight using the bounded authorized-count substrate (`8d351969`); FC05 remains fixture-residual. |
 
 The exact active measured envelopes are recorded in the detailed
 [language-readiness matrix](./LANGUAGE-READINESS.md). In particular, no active
