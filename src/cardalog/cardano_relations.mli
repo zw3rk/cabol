@@ -1,14 +1,18 @@
 (** C4g external relation registry.
 
     The exact reserved declarations are [tx_signatory],
-    [tx_validity_lower], and [tx_output]. Fixture indices are zero-based;
+    [tx_validity_lower], [tx_output], and [tx_redeemer_int]. Fixture indices are zero-based;
     external IDs are fixture-index/value-bound, not source-location-bound.
     Typed tables retain complete [Fact_catalog] tuples. Source facts and
     external fixture rows remain separate. This module does not decode
     [ScriptContext], lower residuals/UPLC, execute queries, or decide
     validator outcomes. *)
 
-type relation_kind = Tx_signatory | Tx_validity_lower | Tx_output
+type relation_kind =
+  | Tx_signatory
+  | Tx_validity_lower
+  | Tx_output
+  | Tx_redeemer_int
 
 type error = {
   code : string;
@@ -83,6 +87,7 @@ type limitations = {
   tx_signatory_fixture_row_identity : semantic_status;
   tx_validity_lower_fixture_row_identity : semantic_status;
   tx_output_fixture_row_identity : semantic_status;
+  tx_redeemer_int_fixture_row_identity : semantic_status;
   duplicate_rule_derivation_analysis : semantic_status;
   script_context_data_decoding : semantic_status;
   rule_query_execution : semantic_status;
@@ -98,6 +103,7 @@ type t = {
   signatories : external_relation;
   validity_lower : typed_external_relation;
   outputs : typed_external_relation;
+  redeemer_int : typed_external_relation;
   limitations : limitations;
 }
 
@@ -108,6 +114,7 @@ type reserved_registry = {
   signatory : reserved_declaration;
   validity_lower : reserved_declaration option;
   output : reserved_declaration option;
+  redeemer_int : reserved_declaration option;
   all : reserved_declaration list;
 }
 
@@ -119,6 +126,7 @@ val analyze_source :
   ?signatories:Cabol_kernel.Types.Pub_key_hash.t list ->
   ?validity_lower:Z.t ->
   ?outputs:(Cabol_kernel.Types.Pub_key_hash.t * Z.t) list ->
+  ?redeemer_int:Z.t ->
   string -> (t, error) result
 
 val relation_name : relation_kind -> string
