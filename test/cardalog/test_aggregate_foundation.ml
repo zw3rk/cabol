@@ -63,9 +63,11 @@ let bounds program =
     (fun predicate -> { P.predicate; maximum = Z.of_int 8 })
     (declaration_names program)
 
-let expect_planner_error code error =
-  assert_equal code error.P.code;
-  error
+let contains text fragment =
+  try
+    ignore (Str.search_forward (Str.regexp_string fragment) text 0);
+    true
+  with Not_found -> false
 
 let aggregate_source =
   "pred role(role::out) is nondet.\n\
@@ -256,27 +258,38 @@ let test_declarative_ir_keeps_marker_and_neutral_bindings _ =
       | None -> assert_failure "declarative IR lost Count marker")
   | _ -> assert_failure "unexpected declarative rule body"
 
-let test_planner_rejects_aggregate_before_scheduling _ =
+let test_planner_certifies_aggregate_schedule _ =
   let program = declarative_ok aggregate_source in
-  let direct_error =
+  let direct_plan =
     match P.plan ~bounds:(bounds program) program with
-    | Ok _ -> assert_failure "Planner.plan unexpectedly planned Count"
-    | Error error -> expect_planner_error "CLOG-E2403" error
+    | Ok plan -> plan
+    | Error error -> assert_failure (P.format_error error)
   in
-  let aggregate_span =
-    match checked_rule program with
-    | { C.body = [ _; goal ]; _ } -> goal.span
-    | _ -> assert_failure "unexpected planner aggregate body"
+  let scheduled_goal =
+    match List.find_map
+            (fun (rule : P.rule_plan) ->
+              List.find_opt
+                (fun (goal : P.scheduled_goal) ->
+                  String.equal goal.goal.atom.predicate "authorized")
+                rule.goals)
+            direct_plan.rules with
+    | Some goal -> goal
+    | None -> assert_failure "missing scheduled Count goal"
   in
-  assert_equal aggregate_span direct_error.span;
-  let source_error =
-    match P.plan_source ~filename:"source.clog" ~bounds:[] aggregate_source with
-    | Ok _ -> assert_failure "Planner.plan_source unexpectedly planned Count"
-    | Error error -> expect_planner_error "CLOG-E2403" error
+  assert_equal 1 scheduled_goal.source_index;
+  assert_equal [ "Role" ] scheduled_goal.binding_before;
+  assert_equal [ "Count"; "Role" ] scheduled_goal.binding_after;
+  assert_bool "Count evidence is present"
+    (Option.is_some scheduled_goal.aggregate_evidence);
+  let source_plan =
+    match
+      P.plan_source ~filename:"source.clog" ~bounds:(bounds program) aggregate_source
+    with
+    | Ok plan -> plan
+    | Error error -> assert_failure (P.format_error error)
   in
-  assert_equal aggregate_span.start_pos.line source_error.span.start_pos.line;
-  assert_equal aggregate_span.start_pos.column source_error.span.start_pos.column;
-  assert_equal aggregate_span.end_pos.column source_error.span.end_pos.column
+  assert_bool "planner explain renders Count evidence"
+    (contains (P.explain source_plan) "Count(relation=authorized")
 
 let suite =
   "aggregate_foundation"
@@ -293,7 +306,7 @@ let suite =
          "query count" >:: test_query_count_is_deferred;
          "reserved count" >:: test_count_is_reserved_outside_aggregate_goals;
          "declarative marker" >:: test_declarative_ir_keeps_marker_and_neutral_bindings;
-         "planner fail closed" >:: test_planner_rejects_aggregate_before_scheduling;
+         "planner certifies aggregate schedule" >:: test_planner_certifies_aggregate_schedule;
        ]
 
 let () = run_test_tt_main suite
