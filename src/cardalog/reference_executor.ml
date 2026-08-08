@@ -8,6 +8,7 @@ type t = {
   relations : relation list;
   call_checks : call_check list;
   aggregate_checks : aggregate_check list;
+  comparison_checks : comparison_check list;
   limitations : limitations;
 }
 
@@ -34,6 +35,11 @@ let contains_count (rule : Planner.rule_plan) =
   List.exists (fun (goal : Planner.scheduled_goal) -> Option.is_some goal.goal.aggregate)
     rule.goals
 
+let contains_comparison (rule : Planner.rule_plan) =
+  List.exists
+    (fun (goal : Planner.scheduled_goal) -> Option.is_some goal.comparison_evidence)
+    rule.goals
+
 let checked_first_span (program : Checked.program) =
   match program with
   | statement :: _ -> statement.span
@@ -56,6 +62,10 @@ let validate_authoritative_plan cardano =
           rule.goals)
       analysis.rules
   in
+  let has_comparison_schedule (analysis : Planner.t) =
+    List.exists (fun (rule : Planner.rule_plan) -> contains_comparison rule)
+      analysis.rules
+  in
   let* canonical =
     match Planner.plan ~bounds:(bounds_of_plan supplied) cardano.checked_program with
     | Ok plan -> Ok plan
@@ -63,10 +73,28 @@ let validate_authoritative_plan cardano =
         error "CLOG-E2617" planner_error.span
           ("planner-certified schedule is invalid: " ^ planner_error.message)
   in
+  let first_comparison_span (analysis : Planner.t) =
+    List.find_map
+      (fun (rule : Planner.rule_plan) ->
+        List.find_map
+          (fun (goal : Planner.scheduled_goal) ->
+            Option.map
+              (fun (evidence : Planner.comparison_evidence) -> evidence.comparison_span)
+              goal.comparison_evidence)
+          rule.goals)
+      analysis.rules
+  in
   let same_explanation = String.equal (Planner.explain supplied) (Planner.explain canonical) in
   if same_explanation then Ok supplied
-  else if has_count_schedule supplied || has_count_schedule canonical then
-    error "CLOG-E2617" (checked_first_span cardano.checked_program)
+  else if has_count_schedule supplied || has_count_schedule canonical
+          || has_comparison_schedule supplied || has_comparison_schedule canonical then
+    error "CLOG-E2617"
+      (match first_comparison_span supplied with
+       | Some span -> span
+       | None ->
+           (match first_comparison_span canonical with
+            | Some span -> span
+            | None -> checked_first_span cardano.checked_program))
       "planner-certified schedule does not match the checked program and predicate evidence"
   else
     (* Ordinary scheduled-state hardening remains in the execution traversal so
@@ -241,7 +269,9 @@ let collect_call_checks relations (rules : Planner.rule_plan list) =
   let rec replay_goals checks substitutions = function
     | [] -> Ok checks
     | (goal : Planner.scheduled_goal) :: rest ->
-        if Option.is_some goal.goal.aggregate then replay_goals checks substitutions rest
+        if Option.is_some goal.goal.aggregate
+           || Option.is_some goal.comparison_evidence
+        then replay_goals checks substitutions rest
         else
           let rec each checks = function
             | [] -> Ok checks
@@ -273,6 +303,23 @@ let dedup_aggregate_checks checks =
   let rec loop seen = function
     | [] -> List.rev seen
     | (check : aggregate_check) :: rest ->
+        if List.exists (same check) seen then loop seen rest
+        else loop (check :: seen) rest
+  in
+  loop [] checks
+
+let dedup_comparison_checks checks =
+  let same left right =
+    left.left = right.left && left.right = right.right
+    && left.operator = right.operator
+    && left.goal_span = right.goal_span
+    && left.comparison_span = right.comparison_span
+    && left.source_index = right.source_index
+    && Bool.equal left.passed right.passed
+  in
+  let rec loop seen = function
+    | [] -> List.rev seen
+    | (check : comparison_check) :: rest ->
         if List.exists (same check) seen then loop seen rest
         else loop (check :: seen) rest
   in
@@ -334,13 +381,20 @@ let execute cardano =
             error "CLOG-E2605" span "rule execution for Bag predicates is unsupported"
         | None -> Ok ()
       in
-      let* relations = Runtime.run_rules analysis relations ordinary_rules in
-      let* relations, aggregate_checks, aggregate_call_checks =
+      let* relations, ordinary_comparison_checks =
+        Runtime.run_rules analysis relations ordinary_rules
+      in
+      let* relations, aggregate_checks, aggregate_call_checks,
+          aggregate_comparison_checks =
         Aggregate.run_rules analysis relations count_rules
       in
       let* ordinary_call_checks = collect_call_checks relations ordinary_rules in
       let call_checks =
         dedup_call_checks (ordinary_call_checks @ aggregate_call_checks)
+      in
+      let comparison_checks =
+        dedup_comparison_checks
+          (ordinary_comparison_checks @ aggregate_comparison_checks)
       in
       let has_aggregates = count_rules <> [] in
       Ok
@@ -350,6 +404,7 @@ let execute cardano =
           relations;
           call_checks;
           aggregate_checks = dedup_aggregate_checks aggregate_checks;
+          comparison_checks;
           limitations =
             {
               extensional_tables = Supported;
@@ -439,10 +494,12 @@ let rec explain_proof indent proof =
                "%s  goal scheduled_index=%d source_index=%d predicate=%s row_id=%s span=%s"
                p g.scheduled_index g.source_index g.predicate g.row_id
                (span_str g.goal_span)
-             :: (match g.count_observation with
-                 | Some observation ->
+             :: (match g.count_observation, g.comparison_observation with
+                 | Some observation, _ ->
                      explain_count_observation (indent + 4) observation
-                 | None -> explain_proof (indent + 4) g.proof))
+                 | None, Some observation ->
+                     explain_comparison_observation (indent + 4) observation
+                 | None, None -> explain_proof (indent + 4) g.proof))
            goals
 
 and explain_count_observation indent (check : aggregate_check) =
@@ -458,6 +515,13 @@ and explain_count_observation indent (check : aggregate_check) =
          Printf.sprintf "%s  matched-row row_id=%s" p matched.matched_row_id
          :: explain_proof (indent + 4) matched.matched_proof)
        check.matched
+
+and explain_comparison_observation indent (check : comparison_check) =
+  let p = String.make indent ' ' in
+  [ Printf.sprintf
+      "%scomparison-observation left=%s operator=>= right=%s source_index=%d passed=%b goal_span=%s comparison_span=%s"
+      p (Z.to_string check.left) (Z.to_string check.right) check.source_index
+      check.passed (span_str check.goal_span) (span_str check.comparison_span) ]
 
 let explain result =
   let bounds =
@@ -509,17 +573,27 @@ let explain result =
           (String.concat "," (List.map (fun row -> row.matched_row_id) check.matched)))
       result.aggregate_checks
   in
+  let comparison_checks =
+    List.map
+      (fun (check : comparison_check) ->
+        Printf.sprintf
+          "comparison-check left=%s operator=>= right=%s source_index=%d passed=%b goal_span=%s comparison_span=%s"
+          (Z.to_string check.left) (Z.to_string check.right) check.source_index
+          check.passed (span_str check.goal_span) (span_str check.comparison_span))
+      result.comparison_checks
+  in
   String.concat "\n"
-    ([ "cardalog reference executor C4d";
+    ([ "cardalog reference executor C4e";
        "planner-scheduled positive Set rule execution Supported";
        "observed-call determinism validation Supported";
        "planner-certified terminal Count execution Supported only for positive, finite, acyclic Count rules over stable Set/Bag tables";
        "aggregate observed evidence: every executed Count yields exactly one solution";
+       "planner-certified positive Integer >= comparison execution Supported with exact Z arithmetic";
        "cardano_analysis retained; Planner available as cardano_analysis.planner";
-       "source, external, derived, and Count provenance rendered recursively";
+       "source, external, derived, Count, and comparison provenance rendered recursively";
        "source Query execution Deferred";
        "negation Deferred";
        "recursion Deferred";
        "Compound terms Deferred";
        "aggregate query execution, ScriptContext decoding, validator decisions, residual/UPLC lowering Deferred" ]
-    @ bounds @ rows @ call_checks @ aggregate_checks)
+    @ bounds @ rows @ call_checks @ aggregate_checks @ comparison_checks)

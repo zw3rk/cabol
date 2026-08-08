@@ -52,3 +52,9 @@
        (libraries cabol.cardalog cabol.backend ounit2 str)
        (modules test_count_execution)
        (package cabol))
+
+(test
+       (name test_comparison_goal)
+       (libraries cabol.cardalog ounit2 str)
+       (modules test_comparison_goal)
+       (package cabol))

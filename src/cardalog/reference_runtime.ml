@@ -282,6 +282,80 @@ let literal_value (term : Checked.term) =
       error "CLOG-E2613" term.span
         "checked literal does not have the exact declared tagged type"
 
+let comparison_integer substitution (term : Checked.term) =
+  match term.typ, term.source with
+  | Checked.Integer, Syntax.Integer_literal value -> Ok value
+  | Checked.Integer, Syntax.Variable name -> (
+      match find_binding name substitution with
+      | Some (_, Fact_catalog.Integer value) -> Ok value
+      | Some _ ->
+          error "CLOG-E2617" term.span
+            "comparison variable has a non-Integer runtime value"
+      | None ->
+          error "CLOG-E2611" term.span
+            (Printf.sprintf "comparison variable `%s` is not bound at runtime" name))
+  | _ ->
+      error "CLOG-E2617" term.span
+        "comparison operand does not have the exact checked Integer representation"
+
+let evaluate_comparison substitution (scheduled : Planner.scheduled_goal) =
+  let* evidence =
+    match scheduled.comparison_evidence with
+    | Some evidence -> Ok evidence
+    | None ->
+        error "CLOG-E2617" scheduled.goal.span
+          "comparison scheduled goal has no planner-certified evidence"
+  in
+  let* comparison =
+    match scheduled.goal.comparison, scheduled.goal.source.comparison with
+    | Some comparison, Some source -> Ok (comparison, source)
+    | _ ->
+        error "CLOG-E2617" scheduled.goal.span
+          "comparison evidence has no checked and located source goal"
+  in
+  let checked, source = comparison in
+  let* () =
+    if scheduled.goal.span = source.span
+       && not scheduled.goal.negated
+       && scheduled.goal.aggregate = None
+       && scheduled.aggregate_evidence = None
+       && scheduled.goal.source.atom.node.predicate.node = "<comparison>"
+       && scheduled.goal.source.atom.node.arguments = []
+       && scheduled.goal.atom.source = scheduled.goal.source.atom.node
+       && scheduled.goal.atom.span = scheduled.goal.source.atom.span
+       && scheduled.goal.atom.predicate = "<comparison>"
+       && scheduled.goal.atom.arguments = []
+       && checked.source = source.node && checked.span = source.span
+       && checked.left = evidence.left && checked.right = evidence.right
+       && checked.operator = evidence.operator
+       && evidence.operator = Syntax.Greater_equal
+       && checked.left.typ = Checked.Integer
+       && checked.right.typ = Checked.Integer
+       && evidence.left_type = Checked.Integer
+       && evidence.right_type = Checked.Integer
+       && evidence.comparison_span = source.span
+       && evidence.left_span = source.node.left.span
+       && evidence.operator_span = source.node.operator.span
+       && evidence.right_span = source.node.right.span
+    then Ok ()
+    else
+      error "CLOG-E2617" scheduled.goal.span
+        "comparison evidence does not match its checked goal, types, or located spans"
+  in
+  let* left = comparison_integer substitution checked.left in
+  let* right = comparison_integer substitution checked.right in
+  let passed = Z.compare left right >= 0 in
+  Ok
+    {
+      left;
+      right;
+      operator = evidence.operator;
+      goal_span = scheduled.goal.span;
+      comparison_span = evidence.comparison_span;
+      source_index = scheduled.source_index;
+      passed;
+    }
+
 let unify_term (term : Checked.term) row_value substitution =
   if not (type_matches term.typ row_value) then
     error "CLOG-E2612" term.span
@@ -343,54 +417,91 @@ let execute_rule relations (rule : Planner.rule_plan) =
   let scheduled =
     List.mapi (fun scheduled_index goal -> (scheduled_index, goal)) rule.goals
   in
-  let rec goal_steps states = function
-    | [] -> Ok states
+  let comparison_row_id (check : comparison_check) =
+    Printf.sprintf "comparison:>=:left=%s:right=%s:source=%d"
+      (Z.to_string check.left) (Z.to_string check.right) check.source_index
+  in
+  let rec goal_steps states comparisons = function
+    | [] -> Ok (states, List.rev comparisons)
     | (scheduled_index, (goal : Planner.scheduled_goal)) :: rest ->
-        let rec states_for acc = function
-          | [] -> Ok (List.rev acc)
+        let rec states_for acc comparisons = function
+          | [] -> Ok (List.rev acc, comparisons)
           | (substitution, witnesses) :: remaining ->
               let* () =
                 ensure_binding_state goal.goal.span "before goal" goal.binding_before substitution
               in
-              let* relation =
-                match declaration_for_relation relations goal.goal.atom.predicate with
-                | Some relation -> Ok relation
-                | None ->
-                    error "CLOG-E2614" goal.goal.span
-                      (Printf.sprintf "goal refers to unknown relation `%s`"
-                         goal.goal.atom.predicate)
-              in
-              let rec rows_for matches = function
-                | [] -> Ok (List.rev matches)
-                | (row : row) :: rows ->
-                    let* unified = unify_goal relation.declaration goal.goal row substitution in
-                    (match unified with
-                    | None -> rows_for matches rows
-                    | Some substitution ->
-                        let* () =
-                          ensure_binding_state goal.goal.span "after goal"
-                            goal.binding_after substitution
+              match goal.comparison_evidence with
+              | Some _ ->
+                  let* check = evaluate_comparison substitution goal in
+                  if not check.passed then states_for acc (check :: comparisons) remaining
+                  else
+                    let* () =
+                      ensure_binding_state goal.goal.span "after comparison"
+                        goal.binding_after substitution
+                    in
+                    let witness =
+                      {
+                        scheduled_index;
+                        source_index = goal.source_index;
+                        goal_span = goal.goal.span;
+                        predicate = "<comparison>";
+                        row_id = comparison_row_id check;
+                        proof =
+                          Rule_application
+                            {
+                              predicate = "<comparison>";
+                              rule_span = check.comparison_span;
+                              goals = [];
+                            };
+                        count_observation = None;
+                        comparison_observation = Some check;
+                      }
+                    in
+                    states_for ((substitution, witness :: witnesses) :: acc)
+                      (check :: comparisons) remaining
+              | None ->
+                  let* relation =
+                    match declaration_for_relation relations goal.goal.atom.predicate with
+                    | Some relation -> Ok relation
+                    | None ->
+                        error "CLOG-E2614" goal.goal.span
+                          (Printf.sprintf "goal refers to unknown relation `%s`"
+                             goal.goal.atom.predicate)
+                  in
+                  let rec rows_for matches = function
+                    | [] -> Ok (List.rev matches)
+                    | (row : row) :: rows ->
+                        let* unified =
+                          unify_goal relation.declaration goal.goal row substitution
                         in
-                        let witness =
-                          {
-                            scheduled_index;
-                            source_index = goal.source_index;
-                            goal_span = goal.goal.span;
-                            predicate = goal.goal.atom.predicate;
-                            row_id = row.id;
-                            proof = row.proof;
-                            count_observation = None;
-                          }
-                        in
-                        rows_for ((substitution, witness :: witnesses) :: matches) rows)
-              in
-              let* matched = rows_for [] relation.rows in
-              states_for (List.rev_append matched acc) remaining
+                        (match unified with
+                        | None -> rows_for matches rows
+                        | Some substitution ->
+                            let* () =
+                              ensure_binding_state goal.goal.span "after goal"
+                                goal.binding_after substitution
+                            in
+                            let witness =
+                              {
+                                scheduled_index;
+                                source_index = goal.source_index;
+                                goal_span = goal.goal.span;
+                                predicate = goal.goal.atom.predicate;
+                                row_id = row.id;
+                                proof = row.proof;
+                                count_observation = None;
+                                comparison_observation = None;
+                              }
+                            in
+                            rows_for ((substitution, witness :: witnesses) :: matches) rows)
+                  in
+                  let* matched = rows_for [] relation.rows in
+                  states_for (List.rev_append matched acc) comparisons remaining
         in
-        let* next = states_for [] states in
-        goal_steps next rest
+        let* next, goal_comparisons = states_for [] [] states in
+        goal_steps next (List.rev_append goal_comparisons comparisons) rest
   in
-  let* states = goal_steps [ ([], []) ] scheduled in
+  let* states, comparisons = goal_steps [ ([], []) ] [] scheduled in
   let rec derivations acc = function
     | [] -> Ok (List.rev acc)
     | (substitution, witnesses) :: rest ->
@@ -421,7 +532,8 @@ let execute_rule relations (rule : Planner.rule_plan) =
         in
         derivations ({ values; proof } :: acc) rest
   in
-  derivations [] states
+  let* derivations = derivations [] states in
+  Ok (derivations, comparisons)
 
 let compare_position left right =
   let filename = String.compare left.Syntax.filename right.Syntax.filename in
@@ -580,19 +692,20 @@ let add_derivation analysis relations (rule : Planner.rule_plan)
         Ok (relations, false)
 
 let run_rules analysis relations rules =
-  let rec pass relations =
-    let rec one_rule relations new_row = function
-      | [] -> if new_row then pass relations else Ok relations
+  let rec pass relations comparisons =
+    let rec one_rule relations new_row comparisons = function
+      | [] -> if new_row then pass relations comparisons else Ok (relations, comparisons)
       | rule :: rest ->
-          let* derivations = execute_rule relations rule in
+          let* derivations, rule_comparisons = execute_rule relations rule in
+          let comparisons = List.rev_append rule_comparisons comparisons in
           let rec one_derivation relations new_row = function
-            | [] -> one_rule relations new_row rest
+            | [] -> one_rule relations new_row comparisons rest
             | derivation :: derivations ->
                 let* relations, derived = add_derivation analysis relations rule derivation in
                 one_derivation relations (new_row || derived) derivations
           in
           one_derivation relations new_row derivations
     in
-    one_rule relations false rules
+    one_rule relations false comparisons rules
   in
-  pass relations
+  pass relations []

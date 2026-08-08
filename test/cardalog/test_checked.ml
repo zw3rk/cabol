@@ -193,6 +193,7 @@ let test_public_ast_negated_arity_is_located _ =
           S.negated = true;
           atom = { node = atom; span = atom_span };
           aggregate = None;
+          comparison = None;
         };
       span = atom_span;
     }

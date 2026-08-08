@@ -225,6 +225,32 @@ let validate_atom
 let checked_rules
     (declarations : (Checked.declaration * Syntax.span) StringMap.t)
     (program : Checked.program) =
+  let validate_comparison_marker (goal : Checked.goal) =
+    match (goal.source.comparison, goal.comparison) with
+    | None, None -> Ok ()
+    | Some source, Some comparison ->
+        if goal.source.aggregate <> None || goal.aggregate <> None then
+          Error
+            (make_error "CLOG-E2403" goal.span
+               "a checked goal cannot carry both comparison and aggregate markers")
+        else if goal.source.atom.node.predicate.node <> "<comparison>"
+                || goal.source.atom.node.arguments <> []
+                || goal.atom.source <> goal.source.atom.node
+                || goal.atom.span <> goal.source.atom.span
+                || goal.atom.predicate <> "<comparison>"
+                || goal.atom.arguments <> []
+                || comparison.source <> source.node
+                || comparison.span <> source.span
+        then
+          Error
+            (make_error "CLOG-E2403" goal.span
+               "checked comparison marker or placeholder atom is inconsistent with its located source")
+        else Ok ()
+    | Some _, None | None, Some _ ->
+        Error
+          (make_error "CLOG-E2403" goal.span
+             "checked comparison marker is missing or inconsistent")
+  in
   let rec loop rules edges = function
     | [] -> Ok (List.rev rules, List.rev edges)
     | { Checked.form = Checked.Rule rule; _ } :: rest ->
@@ -233,16 +259,20 @@ let checked_rules
           | [] -> Ok edges
           | goal :: goals ->
               let* () = Planner_aggregate.validate_marker goal in
-              let* _ = validate_atom declarations goal.Checked.atom in
-              let edge =
-                {
-                  caller = rule.head.predicate;
-                  callee = goal.Checked.atom.predicate;
-                  polarity = if goal.negated then Negative else Positive;
-                  goal_span = goal.span;
-                }
-              in
-              body_loop (edge :: edges) goals
+              let* () = validate_comparison_marker goal in
+              (match goal.comparison with
+              | Some _ -> body_loop edges goals
+              | None ->
+                  let* _ = validate_atom declarations goal.Checked.atom in
+                  let edge =
+                    {
+                      caller = rule.head.predicate;
+                      callee = goal.Checked.atom.predicate;
+                      polarity = if goal.negated then Negative else Positive;
+                      goal_span = goal.span;
+                    }
+                  in
+                  body_loop (edge :: edges) goals)
         in
         let* edges = body_loop edges rule.body in
         loop (rule :: rules) edges rest
@@ -251,10 +281,19 @@ let checked_rules
   loop [] [] program
 
 let validate_query_markers (program : Checked.program) =
+  let validate_comparison_marker (goal : Checked.goal) =
+    match (goal.source.comparison, goal.comparison) with
+    | None, None | Some _, Some _ -> Ok ()
+    | Some _, None | None, Some _ ->
+        Error
+          (make_error "CLOG-E2403" goal.span
+             "checked query comparison marker is missing or inconsistent")
+  in
   let rec goals = function
     | [] -> Ok ()
     | (goal : Checked.goal) :: rest ->
         let* () = Planner_aggregate.validate_marker goal in
+        let* () = validate_comparison_marker goal in
         goals rest
   in
   let rec statements = function
@@ -457,6 +496,64 @@ let recursion_for component_id members dependencies component_of =
           dependencies
   then Positive_recursion_deferred
   else Acyclic
+
+let comparison_term_consistent (checked : Checked.term)
+    (source : Syntax.term Syntax.located) =
+  checked.span = source.span && checked.source = source.node
+
+let comparison_for (_declarations : (Checked.declaration * Syntax.span) StringMap.t)
+    bound (_rule : Checked.rule) (goal : Checked.goal) =
+  match goal.comparison, goal.source.comparison with
+  | Some comparison, Some source ->
+      let fail message = Error (make_error "CLOG-E2403" comparison.span message) in
+      if goal.negated then fail "planner comparison goals must be positive"
+      else if goal.aggregate <> None then fail "comparison carries an aggregate marker"
+      else if comparison.source <> source.node then
+        fail "checked comparison does not agree with its located source"
+      else if comparison.operator <> Syntax.Greater_equal then
+        fail "planner comparison operator is not the supported `>=` operator"
+      else if comparison.span <> source.span then
+        fail "checked comparison span does not agree with its source span"
+      else if comparison.left.typ <> Checked.Integer
+              || comparison.right.typ <> Checked.Integer then
+        fail "comparison operands must both have checked Integer type"
+      else if not (comparison_term_consistent comparison.left source.node.left)
+              || not (comparison_term_consistent comparison.right source.node.right) then
+        fail "checked comparison operand does not agree with its located source"
+      else
+        let unbound (term : Checked.term) =
+          match term.source with
+          | Syntax.Variable name ->
+              if StringSet.mem name bound then None else Some (name, term.span)
+          | Syntax.Compound _ -> Some ("<compound>", term.span)
+          | Syntax.Atom _ | Syntax.Integer_literal _ | Syntax.String_literal _ -> None
+        in
+        (match unbound comparison.left, unbound comparison.right with
+        | Some ("<compound>", _), _ | _, Some ("<compound>", _) ->
+            fail "compound comparison operands are unsupported"
+        | Some (name, span), _ | _, Some (name, span) ->
+            Ok
+              (Planner_schedule.Comparison_blocked
+                 { span; variables = [ name ]; description = "unbound comparison input" })
+        | None, None ->
+            Ok
+              (Planner_schedule.Comparison_runnable
+                 {
+                   comparison_span = source.span;
+                   left_span = source.node.left.span;
+                   operator_span = source.node.operator.span;
+                   right_span = source.node.right.span;
+                   operator = comparison.operator;
+                   left = comparison.left;
+                   right = comparison.right;
+                   left_type = comparison.left.typ;
+                   right_type = comparison.right.typ;
+                 }))
+  | Some _, None | None, Some _ ->
+      Error (make_error "CLOG-E2403" goal.span "checked comparison marker is missing or inconsistent")
+  | None, None ->
+      Error (make_error "CLOG-E2403" goal.span "comparison scheduler was given a non-comparison goal")
+
 let schedule_rule declarations predicate_plans rule =
   let declaration_for goal = declaration_for_goal declarations goal in
   let aggregate_for (_bound : Planner_schedule.StringSet.t)
@@ -474,7 +571,10 @@ let schedule_rule declarations predicate_plans rule =
           predicate_plans)
       ~bound:_bound _rule goal _declaration
   in
-  Planner_schedule.schedule_rule ~declaration_for ~aggregate_for rule
+  let comparison_for bound rule goal =
+    comparison_for declarations bound rule goal
+  in
+  Planner_schedule.schedule_rule ~declaration_for ~aggregate_for ~comparison_for rule
 
 let compare_rule_plan = Planner_schedule.compare_rule_plan
 
@@ -616,25 +716,50 @@ let explain plan =
             (fun (goal : scheduled_goal) ->
               let base =
                 Printf.sprintf "%d:%s/%s:%s->%s" goal.source_index
-                  goal.goal.atom.predicate
-                  (if goal.goal.negated then "Negative" else "Positive")
+                  (match goal.comparison_evidence with
+                  | Some _ -> "<comparison>"
+                  | None -> goal.goal.atom.predicate)
+                  (if goal.comparison_evidence <> None then "Comparison"
+                   else if goal.goal.negated then "Negative" else "Positive")
                   (explain_binding goal.binding_before)
                   (explain_binding goal.binding_after)
               in
-              match goal.aggregate_evidence with
-              | None -> base
+              let with_aggregate =
+                match goal.aggregate_evidence with
+                | None -> base
+                | Some evidence ->
+                  Printf.sprintf
+                    "%s:Count(relation=%s;target_span=%s;aggregate_span=%s;result_span=%s;result=%s;schema=%s;multiplicity=%s;bound=%s;predicate_plan=%s)"
+                    base evidence.counted_relation
+                    (Syntax.string_of_span evidence.target_span)
+                    (Syntax.string_of_span evidence.aggregate_span)
+                    (Syntax.string_of_span evidence.result_span)
+                    evidence.result_name (explain_schema evidence.counted_declaration)
+                    (Fact_catalog.multiplicity_name evidence.multiplicity)
+                    (Z.to_string evidence.finite_bound)
+                    evidence.predicate_plan_identity
+              in
+              match goal.comparison_evidence with
               | Some evidence ->
-                  base
+                  with_aggregate
                   ^ Printf.sprintf
-                      ":Count(relation=%s;target_span=%s;aggregate_span=%s;result_span=%s;result=%s;schema=%s;multiplicity=%s;bound=%s;predicate_plan=%s)"
-                      evidence.counted_relation
-                      (Syntax.string_of_span evidence.target_span)
-                      (Syntax.string_of_span evidence.aggregate_span)
-                      (Syntax.string_of_span evidence.result_span)
-                      evidence.result_name (explain_schema evidence.counted_declaration)
-                      (Fact_catalog.multiplicity_name evidence.multiplicity)
-                      (Z.to_string evidence.finite_bound)
-                      evidence.predicate_plan_identity)
+                      ":Comparison(left=%s:%s:%s;operator=%s;left_span=%s;left_term_span=%s;operator_span=%s;right=%s:%s:%s;right_span=%s;right_term_span=%s;goal_span=%s)"
+                      (Syntax.string_of_term
+                         { Syntax.node = evidence.left.source; span = evidence.left.span })
+                      (Checked.string_of_typ evidence.left.typ)
+                      (Checked.string_of_typ evidence.left_type)
+                      (Syntax.string_of_comparison_operator evidence.operator)
+                      (Syntax.string_of_span evidence.left_span)
+                      (Syntax.string_of_span evidence.left.span)
+                      (Syntax.string_of_span evidence.operator_span)
+                      (Syntax.string_of_term
+                         { Syntax.node = evidence.right.source; span = evidence.right.span })
+                      (Checked.string_of_typ evidence.right.typ)
+                      (Checked.string_of_typ evidence.right_type)
+                      (Syntax.string_of_span evidence.right_span)
+                      (Syntax.string_of_span evidence.right.span)
+                      (Syntax.string_of_span evidence.comparison_span)
+              | None -> with_aggregate)
             rule.goals
           |> String.concat " "
         in

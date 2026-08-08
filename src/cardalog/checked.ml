@@ -59,6 +59,14 @@ type aggregate =
       result : term;
     }
 
+type comparison = {
+  source : Syntax.comparison;
+  span : Syntax.span;
+  left : term;
+  operator : Syntax.comparison_operator;
+  right : term;
+}
+
 type binding_state = string list
 
 type goal = {
@@ -67,6 +75,7 @@ type goal = {
   negated : bool;
   atom : atom;
   aggregate : aggregate option;
+  comparison : comparison option;
   binding_before : binding_state;
   binding_after : binding_state;
 }
@@ -413,6 +422,71 @@ let checked_count_marker (aggregate : Syntax.aggregate Syntax.located)
   | Syntax.Count _ ->
       Count { source = aggregate.node; span = aggregate.span; result }
 
+let checked_comparison_atom (source : Syntax.goal Syntax.located) =
+  {
+    source = source.node.atom.node;
+    span = source.node.atom.span;
+    predicate = "<comparison>";
+    arguments = [];
+  }
+
+let check_comparison ~bound (_environment : signature StringMap.t)
+    (variables : variables) (source : Syntax.goal Syntax.located)
+    (comparison : Syntax.comparison Syntax.located) :
+    (goal * variables * bound, error) result =
+  if source.node.negated then
+    Error
+      (make_error "CLOG-E2026" source.span
+         "comparison goals cannot be negated")
+  else
+    let* () =
+      match comparison.node.operator.node with
+      | Syntax.Greater_equal -> Ok ()
+      | Syntax.Less_equal ->
+          Error
+            (make_error "CLOG-E2027" comparison.node.operator.span
+               "only the `>=` Integer comparison is supported")
+    in
+    let before = Option.value bound ~default:StringSet.empty |> binding_state in
+    let check_operand variables operand =
+      let* checked, variables = check_term variables Integer operand in
+      let* () =
+        match bound, operand.node with
+        | Some bound, Syntax.Variable name when not (StringSet.mem name bound) ->
+            Error
+              (make_error "CLOG-E2003" operand.span
+                 (Printf.sprintf
+                    "comparison input variable `%s` is not bound before this goal"
+                    name))
+        | _ -> Ok ()
+      in
+      Ok (checked, variables)
+    in
+    let* left, variables = check_operand variables comparison.node.left in
+    let* right, variables = check_operand variables comparison.node.right in
+    let checked_comparison =
+      {
+        source = comparison.node;
+        span = comparison.span;
+        left;
+        operator = comparison.node.operator.node;
+        right;
+      }
+    in
+    Ok
+      ( {
+          source = source.node;
+          span = source.span;
+          negated = false;
+          atom = checked_comparison_atom source;
+          aggregate = None;
+          comparison = Some checked_comparison;
+          binding_before = before;
+          binding_after = before;
+        },
+        variables,
+        Option.value bound ~default:StringSet.empty )
+
 let check_positive_inputs (bound : bound)
     (arguments : declaration_argument list)
     (sources : Syntax.term Syntax.located list) (span : Syntax.span) :
@@ -525,6 +599,7 @@ let check_count_goal (environment : signature StringMap.t)
           negated = false;
           atom;
           aggregate = Some (checked_count_marker aggregate result);
+          comparison = None;
           binding_before = before;
           binding_after = binding_state bound_after;
         },
@@ -534,6 +609,12 @@ let check_count_goal (environment : signature StringMap.t)
 let check_goal (environment : signature StringMap.t) (variables : variables)
     (bound : bound) (source : Syntax.goal Syntax.located) :
     (goal * variables * bound, error) result =
+  match source.node.comparison, source.node.aggregate with
+  | Some comparison, None ->
+      check_comparison ~bound:(Some bound) environment variables source comparison
+  | Some _, Some _ ->
+      Error (make_error "CLOG-E2026" source.span "comparison goal cannot carry an aggregate marker")
+  | None, _ ->
   match source.node.aggregate with
   | Some aggregate -> check_count_goal environment variables bound source aggregate
   | None ->
@@ -588,6 +669,7 @@ let check_goal (environment : signature StringMap.t) (variables : variables)
           negated = true;
           atom;
           aggregate = None;
+          comparison = None;
           binding_before = before;
           binding_after = before;
         },
@@ -609,6 +691,7 @@ let check_goal (environment : signature StringMap.t) (variables : variables)
           negated = false;
           atom;
           aggregate = None;
+          comparison = None;
           binding_before = before;
           binding_after = binding_state bound_after;
         },
@@ -733,6 +816,13 @@ let check_program (source : Syntax.program) : (program, error) result =
 let check_declarative_goal (environment : signature StringMap.t)
     (variables : variables) (source : Syntax.goal Syntax.located) :
     (goal * variables, error) result =
+  match source.node.comparison, source.node.aggregate with
+  | Some comparison, None ->
+      check_comparison ~bound:None environment variables source comparison
+      |> Result.map (fun (goal, variables, _bound) -> (goal, variables))
+  | Some _, Some _ ->
+      Error (make_error "CLOG-E2026" source.span "comparison goal cannot carry an aggregate marker")
+  | None, _ ->
   match source.node.aggregate with
   | Some aggregate ->
       if source.node.negated then
@@ -758,6 +848,7 @@ let check_declarative_goal (environment : signature StringMap.t)
               negated = false;
               atom;
               aggregate = Some (checked_count_marker aggregate result);
+              comparison = None;
               binding_before = [];
               binding_after = [];
             },
@@ -773,6 +864,7 @@ let check_declarative_goal (environment : signature StringMap.t)
             negated = source.node.negated;
             atom;
             aggregate = None;
+            comparison = None;
             binding_before = [];
             binding_after = [];
           },

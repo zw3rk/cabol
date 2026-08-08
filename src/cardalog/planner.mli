@@ -45,12 +45,25 @@ type aggregate_evidence = {
   result_type : Checked.typ;
 }
 
+type comparison_evidence = {
+  comparison_span : Syntax.span;
+  left_span : Syntax.span;
+  operator_span : Syntax.span;
+  right_span : Syntax.span;
+  operator : Syntax.comparison_operator;
+  left : Checked.term;
+  right : Checked.term;
+  left_type : Checked.typ;
+  right_type : Checked.typ;
+}
+
 type scheduled_goal = {
   source_index : int;
   goal : Checked.goal;
   binding_before : Checked.binding_state;
   binding_after : Checked.binding_state;
   aggregate_evidence : aggregate_evidence option;
+  comparison_evidence : comparison_evidence option;
 }
 
 type rule_plan = {
