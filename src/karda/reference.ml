@@ -894,38 +894,14 @@ let rec eval checked environment (cardinalities : cardinality_state) =
   | Typed.Checked_membership (literal, projection), Typed.Scalar Typed.Boolean ->
       (match eval literal environment cardinalities with
        | Error _ as error -> error
-       | Ok (Scalar (String needle), cardinalities) ->
-          (match eval projection environment cardinalities with
-           | Error _ as error -> error
-           | Ok (Array array, cardinalities) ->
-               Ok
-                 ( Scalar
-                     (Boolean
-                        (List.exists
-                           (function
-                             | Payment_key_hash hash ->
-                                 Cabol_kernel.Types.Pub_key_hash.to_string hash
-                                 = needle
-                             | _ -> false)
-                           array.payload)),
-                   cardinalities )
-           | Ok (runtime, _) ->
-               fail_at projection.source "KARD-E2102"
-                 (Printf.sprintf "membership projection got %s"
-                    (string_of_runtime runtime)))
-       | Ok (Scalar (Payment_key_hash needle), cardinalities) ->
+       | Ok (Scalar ((String _ | Payment_key_hash _) as needle), cardinalities) ->
           (match eval projection environment cardinalities with
            | Error _ as error -> error
            | Ok (Array array, cardinalities) ->
                Ok
                  (Scalar
                     (Boolean
-                       (List.exists
-                          (function
-                            | Payment_key_hash hash ->
-                                Cabol_kernel.Types.Pub_key_hash.equal needle hash
-                            | _ -> false)
-                          array.payload)),
+                       (scalar_signer_membership needle array.payload)),
                   cardinalities)
            | Ok (runtime, _) ->
                fail_at projection.source "KARD-E2102"
