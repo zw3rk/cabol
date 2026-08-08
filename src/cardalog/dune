@@ -6,7 +6,7 @@
  (name cabol_cardalog)
  (public_name cabol.cardalog)
  (libraries cabol.backend cabol.cps cabol.common cabol.kernel zarith)
- (modules cardalog checked fact_catalog planner_types planner_schedule planner_aggregate planner reference_types reference_runtime reference_aggregate cardano_relations reference_executor fc03_fixture_plan fc03_fixture_cps fc01_live_plan fc01_live_cps fc05_cancel_plan fc05_cancel_cps smoke facts relcore residual_sc residual_sc_surface surface syntax))
+ (modules cardalog checked fact_catalog planner_types planner_schedule planner_aggregate planner reference_types reference_runtime reference_aggregate cardano_relations reference_executor fc03_fixture_plan fc03_fixture_cps fc01_live_plan fc01_live_cps fc05_cancel_plan fc05_cancel_cps fc05_claim_plan fc05_claim_cps smoke facts relcore residual_sc residual_sc_surface surface syntax))
 
 ; W14 CLOG-6 — CardaLog CLI: explain (host tree) / compile (residual) / version.
 (executable

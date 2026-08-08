@@ -18,4 +18,6 @@ module Fc01_live_plan = Fc01_live_plan
 module Fc01_live_cps = Fc01_live_cps
 module Fc05_cancel_plan = Fc05_cancel_plan
 module Fc05_cancel_cps = Fc05_cancel_cps
+module Fc05_claim_plan = Fc05_claim_plan
+module Fc05_claim_cps = Fc05_claim_cps
 include Smoke

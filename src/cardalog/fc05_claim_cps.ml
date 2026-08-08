@@ -1,0 +1,222 @@
+(* C5 — the residual is a single strict signer -> payout -> validity chain. *)
+
+module Plan = Fc05_claim_plan
+module Backend = Cabol_backend
+module Cps = Cabol_cps.Cps_ast
+module Cps_builder = Backend.Cps_builder
+module Fragment = Backend.Residual_sc_fragment
+
+type error = Plan.error
+
+type artifact_metrics = {
+  pretty_bytes : int;
+  compact_bytes : int;
+  source_map_bytes : int;
+  build_fingerprint : string;
+}
+
+type artifact_view = {
+  uplc_text : string;
+  compact_uplc : string;
+  source_map : string;
+  build_fingerprint : string;
+}
+
+type metadata = {
+  program_name : string;
+  program_params : string list;
+  source_files : (string * string option) list;
+  language_id : string;
+  language_version : string;
+  purpose : Cabol_kernel.Script_context.purpose option;
+  no_fields : bool;
+}
+
+type compiled = {
+  plan : Plan.candidate;
+  outcome : Backend.Compile.compile_outcome;
+  metrics : artifact_metrics;
+  artifacts : artifact_view;
+  metadata : metadata;
+  program_text : string;
+  source_map_locs : Backend.Backend_input.source_map_locs;
+}
+
+let language_id = "cardalog"
+let language_version = "0.0.0"
+let c5_scope = "cardalog-c5-fc05-claim-live"
+let c5_seed = "cardalog-c5-fc05-claim-live-v1"
+let output_file = "fc05_claim_live.uplc"
+
+let plan compiled = compiled.plan
+let metrics compiled = compiled.metrics
+let artifacts compiled = compiled.artifacts
+let metadata compiled = compiled.metadata
+let program_text compiled = compiled.program_text
+let source_map_locs compiled = Some compiled.source_map_locs
+let format_error = Plan.format_error
+let string_of_error = format_error
+let ( let* ) result f = match result with Ok value -> f value | Error _ as e -> e
+
+let error span code message = Error { Plan.code; span; message }
+
+let source_loc (span : Syntax.span) : Cabol_common.Ast.loc =
+  let column value = max 0 (value - 1) in
+  { filename = span.start_pos.filename; line_start = span.start_pos.line;
+    line_end = span.end_pos.line; col_start = column span.start_pos.column;
+    col_end = column span.end_pos.column }
+
+let site stable_name span =
+  { Fragment.stable_name; loc = source_loc span }
+
+let int_of_z span label value =
+  if Z.sign value < 0 || Z.compare value (Z.of_int max_int) > 0 then
+    error span "CLOG-E2759"
+      (Printf.sprintf "%s is outside the supported lowering range: %s"
+         label (Z.to_string value))
+  else Ok (Z.to_int value)
+
+let fragment_failure span label fragment_error =
+  error span "CLOG-E2759"
+    (Printf.sprintf "%s: %s: %s" label
+       (Fragment.error_code fragment_error)
+       (Fragment.error_message fragment_error))
+
+type lowered = {
+  program : Cps.program;
+  source_map_locs : Backend.Backend_input.source_map_locs;
+}
+
+let build_lowered (plan : Plan.candidate) =
+  let* minimum = int_of_z plan.spans.payout_threshold "C5 minimum" plan.minimum in
+  let* deadline = int_of_z plan.spans.validity "C5 deadline" plan.deadline in
+  let* max_outputs = int_of_z plan.spans.overflow "C5 output cap" plan.max_outputs in
+  let* scope =
+    match Fragment.make_scope c5_scope with
+    | Ok scope -> Ok scope
+    | Error e -> fragment_failure plan.spans.finish "C5 scope" e
+  in
+  let* finish =
+    match Fragment.unit_success ~scope ~site:(site "c5_claim_finish" plan.spans.finish) with
+    | Ok fragment -> Ok fragment
+    | Error e -> fragment_failure plan.spans.finish "C5 finish" e
+  in
+  let* validity =
+    match Fragment.validity_starts_at_or_after ~scope ~context_var:"ctx" ~deadline
+      ~site:(site "c5_claim_validity" plan.spans.validity)
+      ~reject:"C5 validity too early" ~success:finish with
+    | Ok fragment -> Ok fragment
+    | Error e -> fragment_failure plan.spans.validity "C5 validity" e
+  in
+  let* paid =
+    match Fragment.bounded_value_paid_to_at_least ~scope ~context_var:"ctx"
+      ~beneficiary_credential:(Bytes.of_string plan.beneficiary_atom)
+      ~minimum ~max_outputs
+      ~loop_site:(site "c5_claim_paid_loop" plan.spans.paid_loop)
+      ~projection_site:(site "c5_claim_output_projection" plan.spans.projection)
+      ~filter_site:(site "c5_claim_beneficiary_filter" plan.spans.filter)
+      ~sum_site:(site "c5_claim_paid_sum" plan.spans.sum)
+      ~threshold_site:(site "c5_claim_paid_threshold" plan.spans.payout_threshold)
+      ~overflow_site:(site "c5_claim_paid_overflow" plan.spans.overflow)
+      ~reject:"C5 paid below minimum" ~overflow_reject:"C5 output bound exceeded"
+      ~success:validity with
+    | Ok fragment -> Ok fragment
+    | Error e -> fragment_failure plan.spans.paid_loop "C5 paid fold" e
+  in
+  let* signer =
+    match Fragment.signer_present ~scope ~context_var:"ctx"
+      ~pkh:(Bytes.of_string plan.beneficiary_atom)
+      ~site:(site "c5_claim_signer" plan.spans.signer)
+      ~reject:"C5 signer missing" ~success:paid with
+    | Ok fragment -> Ok fragment
+    | Error e -> fragment_failure plan.spans.signer "C5 signer" e
+  in
+  let program =
+    Cps_builder.program ~name:"CardaLog-C5-FC05-claim-live"
+      ~params:[ "ctx" ] ~body:(Fragment.term signer) ()
+  in
+  let* source_map_locs =
+    match Fragment.to_source_map_locs ~output_file signer with
+    | Ok locs -> Ok locs
+    | Error e -> fragment_failure plan.spans.finish "C5 source map" e
+  in
+  Ok { program; source_map_locs }
+
+let build_program candidate =
+  let* plan = Plan.validate_and_rebuild candidate in
+  let* lowered = build_lowered plan in
+  Ok lowered.program
+
+let lower = build_program
+
+let make_input plan source_map_locs program =
+  { Backend.Backend_input.program;
+    source_files = [ { path = plan.Plan.filename; content = Some plan.source } ];
+    field_strategy = Backend.Backend_input.No_fields; language_id;
+    language_version; purpose = Some Cabol_kernel.Script_context.Spending;
+    source_map_locs = Some source_map_locs }
+
+let config () =
+  let base = Backend.Backend_config.default () in
+  { base with language_id; language_version; compiler_version = "cardalog-c5";
+    deterministic_seed = c5_seed; emit_source_map = true; pretty = true;
+    validate_semantics = false;
+    residual_mode = Some Backend.Backend_artifacts.Residual }
+
+let backend_error plan outcome message =
+  let diagnostic =
+    List.find_opt
+      (fun (diagnostic : Backend.Diagnostic.t) ->
+        diagnostic.severity = Backend.Diagnostic.Error)
+      outcome.Backend.Compile.diagnostics
+  in
+  let detail = match diagnostic with Some diagnostic -> diagnostic.message | None -> message in
+  error plan.Plan.spans.finish "CLOG-E2759"
+    (Printf.sprintf "C5 backend rejected the residual: %s" detail)
+
+let compile candidate =
+  let* plan = Plan.validate_and_rebuild candidate in
+  let* lowered = build_lowered plan in
+  let input = make_input plan lowered.source_map_locs lowered.program in
+  let outcome = Backend.Compile.compile_from_cps (config ()) input in
+  match outcome.Backend.Compile.artifacts with
+  | None -> backend_error plan outcome "compile produced no C5 artifact"
+  | Some artifacts ->
+      (match artifacts.uplc_compact_text, artifacts.source_map_v3 with
+       | Some compact, Some source_map ->
+           let metrics =
+             { pretty_bytes = String.length artifacts.uplc_text;
+               compact_bytes = String.length compact;
+               source_map_bytes = String.length source_map;
+               build_fingerprint = artifacts.build_fingerprint }
+           in
+           let artifact_view =
+             { uplc_text = artifacts.uplc_text; compact_uplc = compact;
+               source_map; build_fingerprint = artifacts.build_fingerprint }
+           in
+           let metadata =
+             { program_name = lowered.program.name; program_params = lowered.program.params;
+               source_files = List.map
+                 (fun (source : Backend.Backend_input.source_file) ->
+                   source.path, source.content) input.source_files;
+               language_id = input.language_id; language_version = input.language_version;
+               purpose = input.purpose;
+               no_fields = (match input.field_strategy with
+                 | Backend.Backend_input.No_fields -> true
+                 | Backend.Backend_input.Cabol_fields _ -> false) }
+           in
+           Ok { plan; outcome; metrics; artifacts = artifact_view; metadata;
+                program_text = Cabol_cps.Cps_pp.program_to_string lowered.program;
+                source_map_locs = lowered.source_map_locs }
+       | None, _ -> backend_error plan outcome "compile produced no compact UPLC"
+       | _, None -> backend_error plan outcome "compile produced no source map")
+
+let compile_plan = compile
+
+let evaluate compiled data =
+  match compiled.outcome.Backend.Compile.artifacts with
+  | Some artifacts -> Backend.Eval_reference.evaluate_validator_with_data artifacts data
+  | None -> Backend.Eval_reference.Unsupported "C5 compiled result has no artifact"
+
+let pluc_cost ?apply compiled =
+  Relcore.pluc_cost_of_outcome ?apply compiled.outcome

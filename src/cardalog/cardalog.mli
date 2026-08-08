@@ -66,3 +66,7 @@ module Fc01_live_cps : module type of Fc01_live_cps
 (** C4j canonical native FC05 cancel authority and live signer residual. *)
 module Fc05_cancel_plan : module type of Fc05_cancel_plan
 module Fc05_cancel_cps : module type of Fc05_cancel_cps
+(* C5 claim is a separate non-dispatch FC05 artifact; it is not composed
+   with the cancel artifact and lowers through the shared live residual. *)
+module Fc05_claim_plan : module type of Fc05_claim_plan
+module Fc05_claim_cps : module type of Fc05_claim_cps
