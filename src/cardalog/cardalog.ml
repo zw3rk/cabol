@@ -20,4 +20,6 @@ module Fc05_cancel_plan = Fc05_cancel_plan
 module Fc05_cancel_cps = Fc05_cancel_cps
 module Fc05_claim_plan = Fc05_claim_plan
 module Fc05_claim_cps = Fc05_claim_cps
+module Fc05_dispatch_plan = Fc05_dispatch_plan
+module Fc05_dispatch_cps = Fc05_dispatch_cps
 include Smoke

@@ -100,3 +100,9 @@
        (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 str zarith)
        (modules test_fc05_claim_live)
        (package cabol))
+
+(test
+       (name test_fc05_dispatch_live)
+       (libraries cabol.cardalog cabol.backend cabol.kernel ounit2 str zarith)
+       (modules test_fc05_dispatch_live)
+       (package cabol))
