@@ -243,6 +243,41 @@ let eval_signer_member ~(pkh : string) (sc : Cabol_uplc.Uplc_ast.data) :
 (** Alias: full membership (not head-only). *)
 let eval_signer_head_eq = eval_signer_member
 
+(** Validate the compile-time N-of-M signer policy before generating code. *)
+let validate_signer_count_args ~(authorized : string list) ~(threshold : int) :
+    unit =
+  if threshold <= 0 then
+    invalid_arg
+      (Printf.sprintf
+         "signer count threshold must be greater than 0 (got %d)" threshold);
+  if authorized = [] then
+    invalid_arg "authorized signer list must not be empty";
+  List.iteri
+    (fun index signer ->
+      if String.trim signer = "" then
+        invalid_arg
+          (Printf.sprintf
+             "authorized signer at index %d must not be empty or whitespace-only"
+             index))
+    authorized;
+  let rec check_duplicates seen index = function
+    | [] -> ()
+    | signer :: rest ->
+        if List.mem signer seen then
+          invalid_arg
+            (Printf.sprintf
+               "authorized signer at index %d duplicates an earlier signer: %S"
+               index signer)
+        else check_duplicates (signer :: seen) (index + 1) rest
+  in
+  check_duplicates [] 0 authorized;
+  let m = List.length authorized in
+  if threshold > m then
+    invalid_arg
+      (Printf.sprintf
+         "signer count threshold %d exceeds number of authorized signers M=%d"
+         threshold m)
+
 (** W11-B: N-of-M — count how many of [authorized] appear in signatories;
     accept iff count ≥ [threshold]. Authorized is compile-time fixed (teaching
     constants, like CABOL OCCURS). Residual Z-walk over signatories; for each
@@ -365,16 +400,24 @@ let residual_signer_count_ge ~(authorized : string list) ~(threshold : int)
   in
   Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
 
-let compile_signer_count_ge ?(residual_mode = Backend_artifacts.Residual)
+let compile_signer_count_ge_unchecked
+    ?(residual_mode = Backend_artifacts.Residual)
     ~(authorized : string list) ~(threshold : int) () :
     Compile.compile_outcome =
   compile_program ~residual_mode
     (residual_signer_count_ge ~authorized ~threshold ())
 
+let compile_signer_count_ge ?(residual_mode = Backend_artifacts.Residual)
+    ~(authorized : string list) ~(threshold : int) () :
+    Compile.compile_outcome =
+  validate_signer_count_args ~authorized ~threshold;
+  compile_signer_count_ge_unchecked ~residual_mode ~authorized ~threshold ()
+
 let eval_signer_count_ge ~(authorized : string list) ~(threshold : int)
     (sc : Cabol_uplc.Uplc_ast.data) :
     Compile.compile_outcome * Eval_reference.t =
-  let out = compile_signer_count_ge ~authorized ~threshold () in
+  validate_signer_count_args ~authorized ~threshold;
+  let out = compile_signer_count_ge_unchecked ~authorized ~threshold () in
   (out, eval_with_sc out sc)
 
 (** W11-B multipath vesting:
