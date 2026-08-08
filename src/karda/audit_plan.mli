@@ -93,5 +93,11 @@ val fc05 :
   evidence:Flagship_envelope.evidence ->
   (t, error) result
 
+(** Deterministic views shared by additive live tooling.  These functions only
+    inspect the supplied retained Array IR; they do not compile or evaluate. *)
+val axis_shapes_and_bounds : Array_ir.plan -> axis_shape list * Typed.bound list
+val operation_rows : Array_ir.plan -> operation_row list
+val symbolic_operation_counts : Array_ir.plan -> (string * int) list
+
 val to_compact_json : t -> string
 val to_text : t -> string

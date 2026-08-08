@@ -1,0 +1,585 @@
+module S = Syntax
+module T = Typed
+module I = Array_ir
+module A = Audit_plan
+module E = Flagship_envelope
+module Arts = Cabol_backend.Backend_artifacts
+module Types = Cabol_kernel.Types
+module Ast = Cabol_common.Ast
+
+type command = Plan | Audit_normalize
+
+type flagship = F01 | F03 | F05
+
+type configuration =
+  | C01 of {
+      guard_id : string;
+      maximum : Z.t;
+      beneficiary : string;
+      minimum : Z.t;
+      deadline : Z.t;
+    }
+  | C03 of {
+      guard_id : string;
+      maximum : Z.t;
+      authorized : string list;
+      threshold : Z.t;
+    }
+  | C05 of {
+      output_guard_id : string;
+      signer_guard_id : string;
+      output_maximum : Z.t;
+      signer_maximum : Z.t;
+      beneficiary : string;
+      custodian : string;
+      minimum : Z.t;
+      deadline : Z.t;
+    }
+
+type parsed_configuration =
+  | P01 of {
+      guard_id : string;
+      maximum : Z.t;
+      beneficiary : string;
+      minimum : Z.t;
+      deadline : Z.t;
+    }
+  | P03 of {
+      guard_id : string;
+      maximum : Z.t;
+    }
+  | P05 of {
+      output_guard_id : string;
+      signer_guard_id : string;
+      output_maximum : Z.t;
+      signer_maximum : Z.t;
+      beneficiary : string;
+      custodian : string;
+      minimum : Z.t;
+      deadline : Z.t;
+    }
+
+type size = Available of int | Unavailable of string
+
+type source_site = {
+  name : string;
+  loc : Ast.loc;
+}
+
+type source_map_info = {
+  status : E.source_map;
+  granularity : string;
+  granularity_basis : string;
+  mapped_sites : source_site list;
+}
+
+type artifact_info = {
+  residual_mode : string;
+  pretty_bytes : int;
+  compact : size;
+  map : size;
+  flat : size;
+  double_cbor : size;
+  fingerprint : string;
+}
+
+type retained = {
+  flagship : flagship;
+  file : string;
+  configuration : configuration;
+  plan : I.plan;
+  input : Cabol_backend.Backend_input.t;
+  artifact : Arts.t;
+}
+
+type t = {
+  retained : retained;
+  axis_shapes : A.axis_shape list;
+  bounds : T.bound list;
+  pre_fusion : A.operation_row list;
+  post_fusion : source_site list;
+  source_map : source_map_info;
+  artifact : artifact_info;
+  symbolic_counts : (string * int) list;
+}
+
+let command_name = function Plan -> "plan" | Audit_normalize -> "audit-normalize"
+
+let fail message = Error message
+
+let cli_error command message =
+  Error (Printf.sprintf "karda %s: %s" (command_name command) message)
+
+let string_of_z = Z.to_string
+
+let is_decimal text =
+  let length = String.length text in
+  if length = 0 then false
+  else
+    let first = if text.[0] = '+' || text.[0] = '-' then 1 else 0 in
+    first < length
+    && String.for_all
+         (fun character -> character >= '0' && character <= '9')
+         (String.sub text first (length - first))
+
+let parse_decimal command option text =
+  if not (is_decimal text) then
+    cli_error command
+      (Printf.sprintf "option %s requires a decimal integer, got %S" option text)
+  else
+    try Ok (Z.of_string text) with
+    | Z.Overflow ->
+        cli_error command
+          (Printf.sprintf "option %s has an invalid decimal integer %S" option text)
+
+let known_options =
+  [ "--flagship"; "--guard-id"; "--maximum"; "--beneficiary"; "--minimum";
+    "--deadline"; "--output-guard-id"; "--signer-guard-id";
+    "--output-maximum"; "--signer-maximum"; "--custodian" ]
+
+let option_is_known option = List.mem option known_options
+
+let options_for = function
+  | F01 -> [ "--guard-id"; "--maximum"; "--beneficiary"; "--minimum"; "--deadline" ]
+  | F03 -> [ "--guard-id"; "--maximum" ]
+  | F05 ->
+      [ "--output-guard-id"; "--signer-guard-id"; "--output-maximum";
+        "--signer-maximum"; "--beneficiary"; "--custodian"; "--minimum";
+        "--deadline" ]
+
+let flagship_of_string = function
+  | "fc01" -> Ok F01
+  | "fc03" -> Ok F03
+  | "fc05" -> Ok F05
+  | value -> Error value
+
+let string_of_flagship = function F01 -> "fc01" | F03 -> "fc03" | F05 -> "fc05"
+
+let parse_flagship command value =
+  match flagship_of_string value with
+  | Ok value -> Ok value
+  | Error _ -> cli_error command
+      (Printf.sprintf "unknown flagship %S (expected fc01, fc03, or fc05)" value)
+
+let add_option command option value options =
+  if List.mem_assoc option options then
+    cli_error command (Printf.sprintf "duplicate option %s" option)
+  else Ok ((option, value) :: options)
+
+let rec take_option command option rest options =
+  match rest with
+  | [] -> cli_error command (Printf.sprintf "option %s requires a value" option)
+  | value :: _tail when String.length value >= 2 && String.sub value 0 2 = "--" ->
+      cli_error command (Printf.sprintf "option %s requires a value" option)
+  | value :: _tail when value = "" ->
+      cli_error command (Printf.sprintf "option %s must not be empty" option)
+  | value :: tail ->
+      (match add_option command option value options with
+       | Error _ as error -> error
+       | Ok options -> parse_arguments command tail options)
+
+and parse_arguments command args options =
+  match args with
+  | [] -> Ok options
+  | "--flagship" :: rest ->
+      (match rest with
+       | [] -> cli_error command "option --flagship requires a value"
+       | value :: _tail when String.length value >= 2 && String.sub value 0 2 = "--" ->
+           cli_error command "option --flagship requires a value"
+       | value :: tail ->
+           (match add_option command "--flagship" value options with
+            | Error _ as error -> error
+            | Ok options -> parse_arguments command tail options))
+  | option :: rest when String.length option > 0 && option.[0] = '-' ->
+      if not (option_is_known option) then
+        cli_error command (Printf.sprintf "unknown option %s" option)
+      else
+        (* Cross-flag options are diagnosed after the explicit flagship is
+           known, so the error names both the option and the configuration. *)
+        take_option command option rest options
+  | file :: rest ->
+      if List.mem_assoc "__file__" options then
+        cli_error command "multiple FILE arguments are not allowed"
+      else parse_arguments command rest (("__file__", file) :: options)
+
+let parse_args command args =
+  match parse_arguments command args [] with
+  | Error _ as error -> error
+  | Ok options ->
+      let file = List.assoc_opt "__file__" options in
+      (match file with
+       | None -> cli_error command "missing FILE"
+       | Some "" -> cli_error command "FILE must not be empty"
+       | Some file ->
+           (match List.assoc_opt "--flagship" options with
+            | None -> cli_error command "missing required option --flagship"
+            | Some value ->
+                (match parse_flagship command value with
+                 | Error _ as error -> error
+                 | Ok flagship ->
+                     let allowed = options_for flagship in
+                     let invalid =
+                       List.find_opt
+                         (fun (option, _) -> option <> "__file__"
+                           && option <> "--flagship"
+                           && not (List.mem option allowed)) options
+                     in
+                     match invalid with
+                     | Some (option, _) ->
+                         cli_error command
+                           (Printf.sprintf "option %s is not valid for flagship %s"
+                              option (string_of_flagship flagship))
+                     | None -> Ok (flagship, file, options))))
+
+let lookup_required command options option =
+  match List.assoc_opt option options with
+  | Some value -> Ok value
+  | None -> cli_error command (Printf.sprintf "missing required option %s" option)
+
+let nonempty_required command option value =
+  if String.trim value = "" then
+    cli_error command (Printf.sprintf "option %s must not be empty" option)
+  else Ok value
+
+let decimal_required command options option =
+  match lookup_required command options option with
+  | Error _ as error -> error
+  | Ok value -> parse_decimal command option value
+
+let string_required command options option =
+  match lookup_required command options option with
+  | Error _ as error -> error
+  | Ok value -> nonempty_required command option value
+
+let ( let* ) result next =
+  match result with Error _ as error -> error | Ok value -> next value
+
+let config_of_options command flagship options _source =
+  let get_string option = string_required command options option in
+  let get_decimal option = decimal_required command options option in
+  match flagship with
+  | F01 ->
+      let* guard_id = get_string "--guard-id" in
+      let* maximum = get_decimal "--maximum" in
+      let* beneficiary = get_string "--beneficiary" in
+      let* minimum = get_decimal "--minimum" in
+      let* deadline = get_decimal "--deadline" in
+      Ok (P01 { guard_id; maximum; beneficiary; minimum; deadline })
+  | F03 ->
+      let* guard_id = get_string "--guard-id" in
+      let* maximum = get_decimal "--maximum" in
+      Ok (P03 { guard_id; maximum })
+  | F05 ->
+      let* output_guard_id = get_string "--output-guard-id" in
+      let* signer_guard_id = get_string "--signer-guard-id" in
+      let* output_maximum = get_decimal "--output-maximum" in
+      let* signer_maximum = get_decimal "--signer-maximum" in
+      let* beneficiary = get_string "--beneficiary" in
+      let* custodian = get_string "--custodian" in
+      let* minimum = get_decimal "--minimum" in
+      let* deadline = get_decimal "--deadline" in
+      Ok (P05 { output_guard_id; signer_guard_id; output_maximum;
+                signer_maximum; beneficiary; custodian; minimum; deadline })
+
+let read_file path =
+  try
+    let channel = open_in_bin path in
+    Fun.protect
+      ~finally:(fun () -> close_in_noerr channel)
+      (fun () ->
+        let length = in_channel_length channel in
+        let bytes = Bytes.create length in
+        really_input channel bytes 0 length;
+        Ok (Bytes.to_string bytes))
+  with Sys_error message -> Error message
+
+let live_error error =
+  Printf.sprintf "%s %s: %s" error.T.code (S.string_of_span error.T.span)
+    error.T.message
+
+let build command flagship file options source =
+  match config_of_options command flagship options source with
+  | Error _ as error -> error
+  | Ok configuration ->
+      let path = file in
+      let hash value = Types.Pub_key_hash.of_string value in
+      (match configuration with
+       | P01 { guard_id; maximum; beneficiary; minimum; deadline } ->
+           let specialization =
+             { Fc01_live.beneficiary = hash beneficiary; minimum; deadline }
+           in
+           (match Fc01_live.lower_source ~path ~guard_id ~maximum ~specialization source with
+            | Error error -> fail (live_error error)
+            | Ok plan ->
+                (match Fc01_live.compile plan with
+                 | Error error -> fail (live_error error)
+                 | Ok compiled ->
+                     Ok { flagship = F01; file;
+                          configuration = C01 { guard_id; maximum; beneficiary; minimum; deadline };
+                          plan = Fc01_live.array_plan plan; input = Fc01_live.input compiled;
+                          artifact = Fc01_live.artifact compiled }))
+       | P03 { guard_id; maximum } ->
+           (match Fc03_live.lower_source ~path ~guard_id ~maximum source with
+            | Error error -> fail (live_error error)
+            | Ok plan ->
+                (match Fc03_live.compile plan with
+                 | Error error -> fail (live_error error)
+                 | Ok compiled ->
+                     let configuration =
+                       C03 { guard_id; maximum; authorized = Fc03_live.authorized plan;
+                             threshold = Fc03_live.threshold plan }
+                     in
+                     Ok { flagship = F03; file; configuration; plan = Fc03_live.array_plan plan;
+                          input = Fc03_live.input compiled;
+                          artifact = Fc03_live.artifact compiled }))
+       | P05 { output_guard_id; signer_guard_id; output_maximum; signer_maximum;
+              beneficiary; custodian; minimum; deadline } ->
+           let specialization =
+             { Fc05_live.beneficiary = hash beneficiary; custodian = hash custodian;
+               minimum; deadline }
+           in
+           (match Fc05_live.lower_source ~path ~output_guard_id ~signer_guard_id
+                    ~output_maximum ~signer_maximum ~specialization source with
+            | Error error -> fail (live_error error)
+            | Ok plan ->
+                (match Fc05_live.compile plan with
+                 | Error error -> fail (live_error error)
+                 | Ok compiled ->
+                     Ok { flagship = F05; file;
+                          configuration = C05 { output_guard_id; signer_guard_id;
+                            output_maximum; signer_maximum; beneficiary; custodian;
+                            minimum; deadline };
+                          plan = Fc05_live.array_plan plan; input = Fc05_live.input compiled;
+                          artifact = Fc05_live.artifact compiled })))
+
+let source_map_sites input =
+  match input.Cabol_backend.Backend_input.source_map_locs with
+  | None -> []
+  | Some locs ->
+      List.map (fun (name, loc) -> { name; loc }) locs.loc_map
+
+let source_map_info rows input artifact =
+  let mapped_sites = source_map_sites input in
+  let map_text = artifact.Arts.source_map_v3 in
+  let status =
+    match map_text with
+    | None -> E.Unavailable "backend did not emit source map"
+    | Some text -> E.source_map_of_text text
+  in
+  let row_names = List.map (fun row -> row.A.name) rows in
+  let direct = List.exists (fun site -> List.mem site.name row_names) mapped_sites in
+  let granularity, basis =
+    if direct then
+      ("named-language", "retained source_map_locs.loc_map sites include Array IR language binding sites")
+    else
+      ("named-residual-sites", "retained source_map_locs.loc_map sites are backend residual sites")
+  in
+  { status; granularity; granularity_basis = basis; mapped_sites }
+
+let artifact_info artifact =
+  let size = function Some text -> Available (String.length text)
+                         | None -> Unavailable "backend did not emit compact text" in
+  let map = match artifact.Arts.source_map_v3 with
+    | Some text -> Available (String.length text)
+    | None -> Unavailable "backend did not emit source map"
+  in
+  let mode = match artifact.Arts.residual_mode with
+    | Some value -> Arts.string_of_residual_mode value
+    | None -> "unavailable (backend did not stamp residual mode)"
+  in
+  { residual_mode = mode; pretty_bytes = String.length artifact.Arts.uplc_text;
+    compact = size artifact.Arts.uplc_compact_text; map;
+    flat = Unavailable "not attempted by K5a tooling; artifact-only serialization is deferred";
+    double_cbor = Unavailable "not attempted by K5a tooling; artifact-only serialization is deferred";
+    fingerprint = artifact.Arts.build_fingerprint }
+
+let make_report retained =
+  let pre_fusion = A.operation_rows retained.plan in
+  let axis_shapes, bounds = A.axis_shapes_and_bounds retained.plan in
+  match source_map_sites retained.input with
+  | [] -> Error "live compile retained no source_map_locs.loc_map sites"
+  | _ :: _ ->
+      let source_map = source_map_info pre_fusion retained.input retained.artifact in
+      Ok { retained; axis_shapes; bounds; pre_fusion;
+           post_fusion = source_map.mapped_sites; source_map;
+           artifact = artifact_info retained.artifact;
+           symbolic_counts = A.symbolic_operation_counts retained.plan }
+
+let build_report command flagship file options source =
+  match build command flagship file options source with
+  | Error _ as error -> error
+  | Ok retained -> make_report retained
+
+let json_string value = `String value
+let json_z value = json_string (string_of_z value)
+
+let json_loc loc =
+  `Assoc [ "filename", json_string loc.Ast.filename;
+           "line_start", `Int loc.Ast.line_start;
+           "line_end", `Int loc.Ast.line_end;
+           "col_start", `Int loc.Ast.col_start;
+           "col_end", `Int loc.Ast.col_end ]
+
+let loc_text loc =
+  Printf.sprintf "%s:%d:%d-%d:%d" loc.Ast.filename loc.Ast.line_start
+    loc.Ast.col_start loc.Ast.line_end loc.Ast.col_end
+
+let json_site site =
+  `Assoc [ "name", json_string site.name; "loc", json_loc site.loc ]
+
+let json_size = function
+  | Available bytes -> `Assoc [ "status", `String "available"; "bytes", `Int bytes ]
+  | Unavailable reason ->
+      `Assoc [ "status", `String "unavailable"; "reason", `String reason ]
+
+let json_bound = function
+  | T.Unbounded -> `Assoc [ "kind", `String "unbounded" ]
+  | T.Static value -> `Assoc [ "kind", `String "static"; "value", json_z value ]
+  | T.Dynamic { guard_id; source; maximum } ->
+      `Assoc [ "kind", `String "dynamic"; "guard_id", json_string guard_id;
+               "source", json_string source; "maximum", json_z maximum ]
+
+let json_config = function
+  | C01 { guard_id; maximum; beneficiary; minimum; deadline } ->
+      `Assoc [ "guard_id", json_string guard_id; "maximum", json_z maximum;
+               "beneficiary", json_string beneficiary; "minimum", json_z minimum;
+               "deadline", json_z deadline ]
+  | C03 { guard_id; maximum; authorized; threshold } ->
+      `Assoc [ "guard_id", json_string guard_id; "maximum", json_z maximum;
+               "authorized", `List (List.map json_string authorized);
+               "threshold", json_z threshold ]
+  | C05 { output_guard_id; signer_guard_id; output_maximum; signer_maximum;
+         beneficiary; custodian; minimum; deadline } ->
+      `Assoc [ "output_guard_id", json_string output_guard_id;
+               "signer_guard_id", json_string signer_guard_id;
+               "output_maximum", json_z output_maximum;
+               "signer_maximum", json_z signer_maximum;
+               "beneficiary", json_string beneficiary; "custodian", json_string custodian;
+               "minimum", json_z minimum; "deadline", json_z deadline ]
+
+let json_source_map info =
+  let status = match info.status with
+    | E.Unavailable reason -> `Assoc [ "status", `String "unavailable"; "reason", json_string reason ]
+    | E.Present metrics ->
+        `Assoc [ "status", `String "present"; "byte_size", `Int metrics.E.byte_size;
+                 "source_count", `Int metrics.E.source_count;
+                 "name_count", `Int metrics.E.name_count;
+                 "mapping_segment_count", `Int metrics.E.mapping_segment_count ]
+  in
+  `Assoc [ "status", status; "granularity", json_string info.granularity;
+           "granularity_basis", json_string info.granularity_basis;
+           "mapped_sites", `List (List.map json_site info.mapped_sites) ]
+
+let json_operation row =
+  `Assoc [ "name", json_string row.A.name; "constructor", json_string row.A.constructor;
+           "text", json_string row.A.text; "type", json_string row.A.type_text;
+           "span", json_string row.A.span ]
+
+let report_json report =
+  let retained = report.retained in
+  let counts = List.map (fun (name, count) ->
+    `Assoc [ "constructor", json_string name; "count", `Int count ])
+      report.symbolic_counts
+  in
+  let artifact = report.artifact in
+  Yojson.Safe.to_string (`Assoc
+    [ "flagship", json_string (string_of_flagship retained.flagship);
+      "file", json_string retained.file;
+      "configuration", json_config retained.configuration;
+      "typed", `Assoc [ "axis_shapes", `List (List.map (fun row ->
+        `Assoc [ "names", `List (List.map json_string row.A.names);
+                 "element", json_string (T.string_of_element_type row.A.element);
+                 "axis", json_string (T.string_of_axis row.A.axis);
+                 "bound", json_bound row.A.bound; "type", json_string row.A.type_text ])
+        report.axis_shapes); "bounds", `List (List.map json_bound report.bounds) ];
+      "pre_fusion", `List (List.map json_operation report.pre_fusion);
+      "post_fusion", `Assoc [ "status", `String "compiled-residual-sites";
+        "sites", `List (List.map json_site report.post_fusion) ];
+      "materialization", `Assoc [ "status", `String "retained-and-compiled";
+        "source", `String "ordinary Karda source retained";
+        "array_ir", `String "pre-fusion Array_ir retained";
+        "residual", `String "live module compiled residual retained" ];
+      "fusion", `Assoc [ "status", `String "performed-by-live-module";
+        "evidence", json_string
+          "post_fusion sites are retained live input source_map_locs.loc_map records" ];
+      "source_map", json_source_map report.source_map;
+      "artifact", `Assoc [ "residual_mode", json_string artifact.residual_mode;
+        "pretty_bytes", `Int artifact.pretty_bytes;
+        "compact", json_size artifact.compact; "map", json_size artifact.map;
+        "flat", json_size artifact.flat; "double_cbor", json_size artifact.double_cbor;
+        "fingerprint", json_string artifact.fingerprint ];
+      "cost", `Assoc [ "status", `String "uncosted";
+        "reason", `String "no ScriptContext execution input supplied";
+        "tool", `String "not run"; "detected_version", `String "not probed";
+        "supported_target", `String "Cardano UPLC V3";
+        "protocol_target", `String "not supplied";
+        "cost_model", `String "not supplied";
+        "execution_input", `String "no ScriptContext supplied; no evaluation performed" ];
+      "decision", `Assoc [ "status", `String "unavailable";
+                         "reason", `String "no ScriptContext execution input supplied" ];
+      "symbolic_cost", `Assoc [ "label", `String "non-exunit/non-budget";
+                                  "operation_counts", `List counts ] ])
+
+let text_value value = Yojson.Safe.to_string (`String value)
+
+let report_text report =
+  let retained = report.retained in
+  let config = Yojson.Safe.to_string (json_config retained.configuration) in
+  let axis_shape (row : A.axis_shape) =
+    Printf.sprintf "axis_shape names=%s element=%s axis=%s bound=%s type=%s"
+      (text_value (String.concat "," row.A.names))
+      (text_value (T.string_of_element_type row.A.element))
+      (text_value (T.string_of_axis row.A.axis))
+      (text_value (Yojson.Safe.to_string (json_bound row.A.bound)))
+      (text_value row.A.type_text)
+  in
+  let bound bound = "bound=" ^ text_value (Yojson.Safe.to_string (json_bound bound)) in
+  let row row = Printf.sprintf "pre_fusion name=%s constructor=%s text=%s type=%s span=%s"
+      (text_value row.A.name) (text_value row.A.constructor) (text_value row.A.text)
+      (text_value row.A.type_text) (text_value row.A.span) in
+  let site site =
+    "post_fusion site=" ^ text_value site.name ^ " loc=" ^ text_value (loc_text site.loc)
+  in
+  let counts = List.map (fun (name, count) ->
+    Printf.sprintf "symbolic_count name=%s count=%d" (text_value name) count)
+      report.symbolic_counts
+  in
+  String.concat "\n"
+    ([ "flagship=" ^ text_value (string_of_flagship retained.flagship);
+       "file=" ^ text_value retained.file; "configuration=" ^ config;
+       "materialization=status:retained-and-compiled";
+       "fusion=status:performed-by-live-module evidence=retained-live-input-source_map_locs-loc_map-sites";
+       "source_map=" ^ text_value (Yojson.Safe.to_string (json_source_map report.source_map));
+       "artifact=residual_mode:" ^ text_value report.artifact.residual_mode;
+       "artifact=pretty_bytes:" ^ string_of_int report.artifact.pretty_bytes;
+       "artifact=compact:" ^ text_value (Yojson.Safe.to_string (json_size report.artifact.compact));
+       "artifact=map:" ^ text_value (Yojson.Safe.to_string (json_size report.artifact.map));
+       "artifact=flat:" ^ text_value (Yojson.Safe.to_string (json_size report.artifact.flat));
+       "artifact=double_cbor:" ^ text_value (Yojson.Safe.to_string (json_size report.artifact.double_cbor));
+       "artifact=fingerprint:" ^ text_value report.artifact.fingerprint;
+       "cost=status:uncosted reason:" ^ text_value "no ScriptContext execution input supplied";
+       "cost=tool:not-run detected_version:not-probed target:Cardano UPLC V3 protocol_target:not-supplied cost_model:not-supplied input:none";
+       "decision=status:unavailable reason:" ^ text_value "no ScriptContext execution input supplied";
+       "typed=axis_shapes:" ^ string_of_int (List.length report.axis_shapes) ]
+     @ List.map axis_shape report.axis_shapes
+     @ List.map bound report.bounds
+     @ List.map row report.pre_fusion
+     @ [ "post_fusion=count:" ^ string_of_int (List.length report.post_fusion) ]
+     @ List.map site report.post_fusion @ counts)
+    ^ "\n"
+
+let run command args =
+  match parse_args command args with
+  | Error message -> prerr_endline message; 1
+  | Ok (flagship, file, options) ->
+      (match read_file file with
+       | Error message ->
+           prerr_endline (Printf.sprintf "karda %s: cannot read FILE %S: %s"
+                            (command_name command) file message); 1
+       | Ok source ->
+           (match build_report command flagship file options source with
+            | Error message -> prerr_endline
+                (Printf.sprintf "karda %s: %s" (command_name command) message); 1
+            | Ok report ->
+                print_string (match command with Plan -> report_json report | Audit_normalize -> report_text report);
+                if command = Plan then print_newline (); 0))

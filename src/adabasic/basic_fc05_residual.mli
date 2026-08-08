@@ -39,6 +39,17 @@ type evidence = private {
   sizes : sizes;
 }
 type compiled
+type output_artifacts = private {
+  pretty_uplc : string;
+  compact_uplc : string;
+  source_map : string;
+  flat : bytes option;
+  double_cbor_hex : string option;
+  build_fingerprint : string;
+  policy_identity : string;
+  validator_name : string;
+  residual_stamp : string;
+}
 type measurement = private {
   evidence : evidence;
   runtime_verdict : runtime_verdict;
@@ -61,6 +72,8 @@ val compile_cancel_source :
   (compiled, error) result
 val validator_kind : compiled -> validator
 val artifact_evidence : compiled -> evidence
+val output_artifacts :
+  ?emit_flat:bool -> compiled -> (output_artifacts, string) result
 val evaluate_data :
   compiled -> Cabol_uplc.Uplc_ast.data -> (evaluation, error) result
 val measure_data :

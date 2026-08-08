@@ -1,0 +1,622 @@
+open OUnit2
+
+module A = Cabol_adabasic
+module F = A.Basic_fc05_residual
+module E = Cabol_backend.Eval_reference
+module U = Cabol_uplc.Uplc_ast
+
+let resolve_dependency path =
+  let path = String.trim path in
+  if Filename.is_relative path then
+    Filename.concat (Filename.dirname Sys.executable_name) path
+  else path
+
+let source_path =
+  match Sys.getenv_opt "ADABASIC_A4G_SOURCE" with
+  | Some path -> path
+  | None ->
+      let path = resolve_dependency A4g_test_paths.source in
+      Unix.putenv "ADABASIC_A4G_SOURCE" path;
+      path
+
+let cli_path =
+  match Sys.getenv_opt "ADABASIC_A4G_CLI" with
+  | Some path -> path
+  | None ->
+      let path = resolve_dependency A4g_test_paths.cli in
+      Unix.putenv "ADABASIC_A4G_CLI" path;
+      path
+let source = In_channel.with_open_bin source_path In_channel.input_all
+let beneficiary = Bytes.init 28 (fun index -> Char.chr index)
+let beneficiary_hex = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b"
+let custodian = Bytes.make 28 '\255'
+let custodian_hex = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+
+let remove path =
+  try Sys.remove path with Sys_error _ -> ()
+
+let write_binary path text =
+  let output = open_out_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_out_noerr output)
+    (fun () -> output_string output text; flush output)
+
+let fresh_output () =
+  let path = Filename.temp_file "adabasic-a4g-cli-" ".uplc" in
+  remove path;
+  path
+
+let output_paths output emit_flat =
+  let stem = Filename.chop_suffix output ".uplc" in
+  let base = [ output; stem ^ ".compact.uplc"; output ^ ".map" ] in
+  if emit_flat then base @ [ stem ^ ".flat"; stem ^ ".double-cbor.hex" ] else base
+
+let read path = In_channel.with_open_bin path In_channel.input_all
+
+let close_fd_noerr fd = try Unix.close fd with Unix.Unix_error _ -> ()
+
+let waitpid_nointr pid =
+  let rec loop () =
+    try Unix.waitpid [] pid with
+    | Unix.Unix_error (Unix.EINTR, _, _) -> loop ()
+  in
+  loop ()
+
+let status_code = function
+  | Unix.WEXITED code -> code
+  | Unix.WSIGNALED signal -> 128 + signal
+  | Unix.WSTOPPED signal -> 128 + signal
+
+let run_cli args =
+  let stdout_path = Filename.temp_file "adabasic-a4g-cli-" ".stdout" in
+  let stderr_path = Filename.temp_file "adabasic-a4g-cli-" ".stderr" in
+  let stdout_fd = Unix.openfile stdout_path [Unix.O_WRONLY; Unix.O_TRUNC] 0o600 in
+  let stderr_fd = Unix.openfile stderr_path [Unix.O_WRONLY; Unix.O_TRUNC] 0o600 in
+  let stdout_open = ref true in
+  let stderr_open = ref true in
+  let child = ref None in
+  let cleanup () =
+    if !stdout_open then (close_fd_noerr stdout_fd; stdout_open := false);
+    if !stderr_open then (close_fd_noerr stderr_fd; stderr_open := false);
+    remove stdout_path;
+    remove stderr_path
+  in
+  try
+    let argv = Array.of_list (cli_path :: args) in
+    let pid = Unix.create_process cli_path argv Unix.stdin stdout_fd stderr_fd in
+    child := Some pid;
+    close_fd_noerr stdout_fd;
+    stdout_open := false;
+    close_fd_noerr stderr_fd;
+    stderr_open := false;
+    let _, status = waitpid_nointr pid in
+    child := None;
+    let result = status_code status, read stdout_path, read stderr_path in
+    cleanup ();
+    result
+  with exn ->
+    if !stdout_open then (close_fd_noerr stdout_fd; stdout_open := false);
+    if !stderr_open then (close_fd_noerr stderr_fd; stderr_open := false);
+    (match !child with
+     | None -> ()
+     | Some pid ->
+         (try ignore (waitpid_nointr pid) with Unix.Unix_error _ -> ());
+         child := None);
+    cleanup ();
+    raise exn
+
+let claim_args output ?(emit_flat = false) ?(source = source_path) () =
+  [ "compile-contract"; source; "--validator"; "Claim";
+    "--beneficiary-hex"; beneficiary_hex; "--deadline"; "100";
+    "--minimum"; "10"; "-o"; output ]
+  @ if emit_flat then ["--emit-flat"] else []
+
+let cancel_args output ?(emit_flat = false) ?(source = source_path) () =
+  [ "compile-contract"; source; "--validator"; "Cancel";
+    "--custodian-hex"; custodian_hex; "-o"; output ]
+  @ if emit_flat then ["--emit-flat"] else []
+
+let compile_claim () =
+  match F.compile_claim_source ~filename:source_path ~source ~beneficiary
+          ~deadline:(Z.of_int 100) ~minimum:(Z.of_int 10) with
+  | Ok compiled -> compiled
+  | Error error -> assert_failure (F.error_to_string error)
+
+let compile_cancel () =
+  match F.compile_cancel_source ~filename:source_path ~source ~custodian with
+  | Ok compiled -> compiled
+  | Error error -> assert_failure (F.error_to_string error)
+
+let bundle compiled ?(emit_flat = false) () =
+  match F.output_artifacts ~emit_flat compiled with
+  | Ok artifacts -> artifacts
+  | Error message -> assert_failure message
+
+let expected_summary output artifacts =
+  let flat_size, double_size =
+    match artifacts.F.flat, artifacts.F.double_cbor_hex with
+    | Some flat, Some double ->
+        string_of_int (Bytes.length flat), string_of_int (String.length double / 2)
+    | _ -> "not-requested", "not-requested"
+  in
+  Printf.sprintf
+    "validator=%s residual_stamp=%s pretty=%d compact=%d map=%d flat=%s double=%s build_fingerprint=%s policy_identity=%s output=%s\n"
+    artifacts.F.validator_name artifacts.F.residual_stamp
+    (String.length artifacts.F.pretty_uplc) (String.length artifacts.F.compact_uplc)
+    (String.length artifacts.F.source_map) flat_size double_size
+    artifacts.F.build_fingerprint artifacts.F.policy_identity output
+
+let assert_files_equal output artifacts emit_flat =
+  let paths = output_paths output emit_flat in
+  List.iter
+    (fun path ->
+      assert_bool ("missing or empty artifact: " ^ path)
+        (Sys.file_exists path && (Unix.stat path).Unix.st_size > 0))
+    paths;
+  let expected =
+    [ artifacts.F.pretty_uplc; artifacts.F.compact_uplc; artifacts.F.source_map ]
+    @ match artifacts.F.flat, artifacts.F.double_cbor_hex with
+      | Some flat, Some double -> [Bytes.to_string flat; double]
+      | None, None -> []
+      | _ -> assert_failure "incomplete direct flat bundle"
+  in
+  List.iter2
+    (fun path contents -> assert_equal contents (read path)) paths expected
+
+let test_claim_default _ =
+  let output = fresh_output () in
+  let compiled = compile_claim () in
+  let artifacts = bundle compiled () in
+  Fun.protect
+    ~finally:(fun () -> List.iter remove (output_paths output true))
+    (fun () ->
+      let code, stdout, _stderr = run_cli (claim_args output ()) in
+      assert_equal 0 code;
+      assert_files_equal output artifacts false;
+      let stem = Filename.chop_suffix output ".uplc" in
+      assert_bool "flat sidecar was not requested" (not (Sys.file_exists (stem ^ ".flat")));
+      assert_bool "double sidecar was not requested"
+        (not (Sys.file_exists (stem ^ ".double-cbor.hex")));
+      assert_equal (expected_summary output artifacts) stdout)
+
+let test_claim_emit_flat _ =
+  let output = fresh_output () in
+  let compiled = compile_claim () in
+  let artifacts = bundle compiled ~emit_flat:true () in
+  Fun.protect
+    ~finally:(fun () -> List.iter remove (output_paths output true))
+    (fun () ->
+      let code, stdout, _stderr = run_cli (claim_args output ~emit_flat:true ()) in
+      assert_equal 0 code;
+      assert_files_equal output artifacts true;
+      assert_equal (expected_summary output artifacts) stdout;
+      match artifacts.F.flat, artifacts.F.double_cbor_hex with
+      | Some flat, Some double ->
+          assert_equal double (Cabol_common.Cip57.double_cbor_wrap_hex flat)
+      | _ -> assert_failure "Claim flat bundle is incomplete")
+
+let test_cancel_and_identity _ =
+  let output = fresh_output () in
+  let claim = bundle (compile_claim ()) ~emit_flat:true () in
+  let cancel = bundle (compile_cancel ()) ~emit_flat:true () in
+  Fun.protect
+    ~finally:(fun () -> List.iter remove (output_paths output true))
+    (fun () ->
+      let code, stdout, _stderr = run_cli (cancel_args output ~emit_flat:true ()) in
+      assert_equal 0 code;
+      assert_files_equal output cancel true;
+      assert_equal (expected_summary output cancel) stdout;
+      assert_bool "validator identities differ"
+        (claim.F.validator_name <> cancel.F.validator_name);
+      assert_bool "build fingerprints differ"
+        (claim.F.build_fingerprint <> cancel.F.build_fingerprint);
+      assert_bool "policy identities differ"
+        (claim.F.policy_identity <> cancel.F.policy_identity))
+
+let run_twice args output emit_flat =
+  let code_a, stdout_a, _ = run_cli args in
+  let files_a = List.map read (output_paths output emit_flat) in
+  let code_b, stdout_b, _ = run_cli args in
+  let files_b = List.map read (output_paths output emit_flat) in
+  assert_equal 0 code_a;
+  assert_equal 0 code_b;
+  assert_equal stdout_a stdout_b;
+  assert_equal files_a files_b
+
+let test_determinism_both_validators _ =
+  let claim_output = fresh_output () in
+  let cancel_output = fresh_output () in
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter remove (output_paths claim_output true @ output_paths cancel_output true))
+    (fun () ->
+      run_twice (claim_args claim_output ~emit_flat:true ()) claim_output true;
+      run_twice (cancel_args cancel_output ~emit_flat:true ()) cancel_output true)
+
+let find_substring text needle start =
+  let last = String.length text - String.length needle in
+  let rec loop index =
+    if index > last then None
+    else if String.sub text index (String.length needle) = needle then Some index
+    else loop (index + 1)
+  in
+  if start > last then None else loop start
+
+let count_substring text needle =
+  let rec loop start count =
+    match find_substring text needle start with
+    | None -> count
+    | Some index -> loop (index + String.length needle) (count + 1)
+  in
+  loop 0 0
+
+let test_command_help _ =
+  let code, _stdout, stderr = run_cli ["help"] in
+  assert_equal 0 code;
+  List.iter
+    (fun form ->
+      assert_bool ("missing compile-contract help form: " ^ form)
+        (find_substring stderr form 0 <> None))
+    [ "adabasic compile-contract FILE.abas --validator Claim";
+      "adabasic compile-contract FILE.abas --validator Cancel" ];
+  List.iter
+    (fun sentence -> assert_equal 1 (count_substring stderr sentence))
+    [ "compile-contract writes OUT.uplc, OUT.compact.uplc, and OUT.uplc.map.";
+      "--emit-flat additionally writes OUT.flat and OUT.double-cbor.hex." ]
+
+let json_string_field text key =
+  match find_substring text (Printf.sprintf "\"%s\"" key) 0 with
+  | None -> None
+  | Some start ->
+      let rec value_start index =
+        if index >= String.length text then None
+        else if text.[index] = ':' then
+          let rec skip cursor =
+            if cursor < String.length text
+               && (text.[cursor] = ' ' || text.[cursor] = '\t')
+            then skip (cursor + 1) else Some cursor
+          in
+          skip (index + 1)
+        else value_start (index + 1)
+      in
+      let first =
+        match value_start (start + String.length key + 2) with
+        | Some index -> index
+        | None -> String.length text
+      in
+      if first >= String.length text || text.[first] <> '"' then None
+      else
+        let rec finish index escaped =
+          if index >= String.length text then None
+          else if text.[index] = '"' && not escaped then
+            Some (String.sub text (first + 1) (index - first - 1))
+          else
+            finish (index + 1) (text.[index] = '\\' && not escaped)
+        in
+        finish (first + 1) false
+
+let json_string_array text key =
+  match find_substring text (Printf.sprintf "\"%s\"" key) 0 with
+  | None -> None
+  | Some start ->
+      let rec array_start index =
+        if index >= String.length text then None
+        else if text.[index] = '[' then Some index
+        else array_start (index + 1)
+      in
+      let first =
+        match array_start (start + String.length key + 2) with
+        | Some index -> index + 1
+        | None -> String.length text
+      in
+      let rec loop index acc =
+        if index >= String.length text then None
+        else if text.[index] = ']' then Some (List.rev acc)
+        else if text.[index] = '"' then
+          let rec finish cursor =
+            if cursor >= String.length text then None
+            else if text.[cursor] = '"' && text.[cursor - 1] <> '\\' then
+              Some (String.sub text (index + 1) (cursor - index - 1), cursor + 1)
+            else finish (cursor + 1)
+          in
+          (match finish (index + 1) with
+           | None -> None
+           | Some (value, next) -> loop next (value :: acc))
+        else loop (index + 1) acc
+      in
+      loop first []
+
+let test_map_is_exact_and_structural _ =
+  let compiled = compile_claim () in
+  let artifacts = bundle compiled () in
+  let evidence = F.artifact_evidence compiled in
+  match evidence.F.source_map, json_string_field artifacts.F.source_map "mappings",
+        json_string_array artifacts.F.source_map "sources",
+        json_string_array artifacts.F.source_map "names" with
+  | Some evidence_map, Some mappings, Some [source_name], Some names ->
+      assert_equal evidence_map artifacts.F.source_map;
+      assert_equal source_path source_name;
+      assert_bool "V3 mappings are nonempty" (mappings <> "");
+      assert_bool "generated names are present" (evidence.F.generated_names <> []);
+      List.iter
+        (fun generated -> assert_bool "generated name is not in names"
+           (List.mem generated names)) evidence.F.generated_names;
+      List.iter
+        (fun location -> assert_bool "generated location has no generated name"
+           (List.mem location.F.name evidence.F.generated_names))
+        evidence.F.generated_locations
+  | _ -> assert_failure "source map lacks structural V3 fields"
+
+let context ?(signers = []) ?(validity_lower = 100) ~credential outputs =
+  let fixture =
+    Cabol_kernel.Sc_fixture.Spending
+      { tx_id = "a4g-cli"; out_index = 0; redeemer_int = 0;
+        deadline_posix_ms = 100; lovelace_have = 0; lovelace_need = 0;
+        datum_beneficiary = credential }
+  in
+  Cabol_kernel.Sc_fixture.to_script_context_data
+    ~output_lovelaces:outputs
+    ~output_addrs:(List.map (fun amount -> credential, amount) outputs)
+    ~signatories:signers ~validity_lower fixture
+
+let malformed_rows context rows =
+  match context with
+  | U.Constr (context_tag,
+              U.Constr (txinfo_tag, first :: second :: _old :: rest) :: tail) ->
+      U.Constr (context_tag,
+                U.Constr (txinfo_tag, first :: second :: U.DataList rows :: rest) :: tail)
+  | _ -> assert_failure "unexpected ScriptContext fixture shape"
+
+let accepted compiled data =
+  match F.evaluate_data compiled data with
+  | Ok outcome -> E.is_unit_success outcome
+  | Error error -> assert_failure (F.error_to_string error)
+
+let test_direct_runtime_matrix_without_recompile _ =
+  let claim = compile_claim () in
+  let cancel = compile_cancel () in
+  let beneficiary_key = Bytes.to_string beneficiary in
+  let custodian_key = Bytes.to_string custodian in
+  let claim_context ?(signers = [beneficiary_key]) ?(validity_lower = 100) outputs =
+    context ~credential:beneficiary_key ~signers ~validity_lower outputs
+  in
+  let cancel_context ?(signers = [custodian_key]) () =
+    context ~credential:custodian_key ~signers []
+  in
+  assert_bool "Claim accepts" (accepted claim (claim_context [10]));
+  assert_bool "Claim underpay rejects" (not (accepted claim (claim_context [9])));
+  assert_bool "Claim missing signer rejects"
+    (not (accepted claim (claim_context ~signers:[] [10])));
+  assert_bool "Claim early validity rejects"
+    (not (accepted claim (claim_context ~validity_lower:99 [10])));
+  let malformed = U.Constr (Z.zero, [U.B (Bytes.of_string "malformed")]) in
+  assert_bool "Claim malformed row rejects"
+    (not (accepted claim (malformed_rows (claim_context []) [malformed])));
+  assert_bool "Claim M+1 rejects"
+    (not (accepted claim (claim_context (List.init 9 (fun _ -> 10)))));
+  assert_bool "Cancel accepts" (accepted cancel (cancel_context ()));
+  assert_bool "Cancel missing custodian rejects"
+    (not (accepted cancel (cancel_context ~signers:[] ())));
+  assert_bool "Cancel malformed context rejects"
+    (not (accepted cancel (U.B (Bytes.of_string "malformed"))))
+
+let code_prefix stderr code =
+  let prefix = "[" ^ code ^ "]" in
+  String.length stderr >= String.length prefix
+  && String.sub stderr 0 (String.length prefix) = prefix
+
+let code_present text code =
+  match find_substring text ("[" ^ code ^ "]") 0 with
+  | Some _ -> true
+  | None -> false
+
+let assert_no_outputs output emit_flat =
+  List.iter
+    (fun path -> assert_bool ("unexpected output: " ^ path) (not (Sys.file_exists path)))
+    (output_paths output emit_flat)
+
+let test_rejection_matrix _ =
+  let output_for () = fresh_output () in
+  let run_case name args expected =
+    let output = output_for () in
+    let code, _stdout, stderr = run_cli (args output) in
+    assert_bool (name ^ " should fail") (code <> 0);
+    assert_bool (name ^ " error code") (code_prefix stderr expected);
+    assert_no_outputs output true
+  in
+  let claim_full output = claim_args output () in
+  let cancel_full output = cancel_args output () in
+  let without_pair flag value args =
+    let rec loop acc = function
+      | [] -> List.rev acc
+      | current :: rest when current = flag ->
+          (match rest with
+           | next :: tail when next = value -> List.rev_append acc tail
+           | _ -> List.rev_append acc rest)
+      | current :: rest -> loop (current :: acc) rest
+    in
+    loop [] args
+  in
+  let without_source args =
+    match args with
+    | "compile-contract" :: current :: rest when current = source_path ->
+        "compile-contract" :: rest
+    | _ -> args
+  in
+  let append tail output = (claim_full output) @ tail in
+  run_case "unknown validator"
+    (fun output -> ["compile-contract"; source_path; "--validator"; "Unknown"; "-o"; output])
+    "ABAS-CLI-CONTRACT-VALIDATOR";
+  run_case "missing source"
+    (fun output -> without_source (claim_full output))
+    "ABAS-CLI-CONTRACT-SOURCE";
+  run_case "missing validator"
+    (fun output -> ["compile-contract"; source_path; "--beneficiary-hex"; beneficiary_hex;
+                    "--deadline"; "100"; "--minimum"; "10"; "-o"; output])
+    "ABAS-CLI-CONTRACT-VALIDATOR";
+  run_case "missing output"
+    (fun output -> without_pair "-o" output (claim_full output))
+    "ABAS-CLI-CONTRACT-OUTPUT";
+  run_case "duplicate validator" (fun output -> append ["--validator"; "Claim"] output)
+    "ABAS-CLI-CONTRACT-DUPLICATE";
+  run_case "duplicate beneficiary" (fun output -> append ["--beneficiary-hex"; beneficiary_hex] output)
+    "ABAS-CLI-CONTRACT-DUPLICATE";
+  run_case "duplicate deadline" (fun output -> append ["--deadline"; "100"] output)
+    "ABAS-CLI-CONTRACT-DUPLICATE";
+  run_case "duplicate minimum" (fun output -> append ["--minimum"; "10"] output)
+    "ABAS-CLI-CONTRACT-DUPLICATE";
+  run_case "duplicate custodian"
+    (fun output -> (cancel_full output) @ ["--custodian-hex"; custodian_hex])
+    "ABAS-CLI-CONTRACT-DUPLICATE";
+  run_case "duplicate output" (fun output -> append ["-o"; output] output)
+    "ABAS-CLI-CONTRACT-DUPLICATE";
+  run_case "duplicate emit-flat" (fun output -> append ["--emit-flat"; "--emit-flat"] output)
+    "ABAS-CLI-CONTRACT-DUPLICATE";
+  run_case "Claim missing beneficiary"
+    (fun output -> without_pair "--beneficiary-hex" beneficiary_hex (claim_full output))
+    "ABAS-CLI-CONTRACT-MISSING";
+  run_case "Claim missing deadline"
+    (fun output -> without_pair "--deadline" "100" (claim_full output))
+    "ABAS-CLI-CONTRACT-MISSING";
+  run_case "Claim missing minimum"
+    (fun output -> without_pair "--minimum" "10" (claim_full output))
+    "ABAS-CLI-CONTRACT-MISSING";
+  run_case "Cancel missing custodian"
+    (fun output -> without_pair "--custodian-hex" custodian_hex (cancel_full output))
+    "ABAS-CLI-CONTRACT-MISSING";
+  run_case "Claim cross leg"
+    (fun output -> append ["--custodian-hex"; custodian_hex] output)
+    "ABAS-CLI-CONTRACT-CROSS-VALIDATOR";
+  run_case "Cancel cross leg"
+    (fun output -> (cancel_full output) @ ["--minimum"; "10"])
+    "ABAS-CLI-CONTRACT-CROSS-VALIDATOR";
+  run_case "bad hex character"
+    (fun output ->
+      let args = claim_full output in
+      let rec replace acc = function
+        | [] -> List.rev acc
+        | "--beneficiary-hex" :: _ :: rest ->
+            List.rev_append acc ("--beneficiary-hex" ::
+                                  ("z" ^ String.sub beneficiary_hex 1 55) :: rest)
+        | item :: rest -> replace (item :: acc) rest
+      in
+      replace [] args)
+    "ABAS-CLI-CONTRACT-HEX";
+  run_case "odd hex"
+    (fun output -> ["compile-contract"; source_path; "--validator"; "Claim";
+                    "--beneficiary-hex"; String.sub beneficiary_hex 0 55;
+                    "--deadline"; "100"; "--minimum"; "10"; "-o"; output])
+    "ABAS-CLI-CONTRACT-HEX";
+  run_case "short hex"
+    (fun output -> ["compile-contract"; source_path; "--validator"; "Claim";
+                    "--beneficiary-hex"; String.sub beneficiary_hex 0 54;
+                    "--deadline"; "100"; "--minimum"; "10"; "-o"; output])
+    "ABAS-CLI-CONTRACT-HEX";
+  run_case "wrong length hex"
+    (fun output -> ["compile-contract"; source_path; "--validator"; "Claim";
+                    "--beneficiary-hex"; beneficiary_hex ^ "00";
+                    "--deadline"; "100"; "--minimum"; "10"; "-o"; output])
+    "ABAS-CLI-CONTRACT-HEX";
+  run_case "negative integer"
+    (fun output -> ["compile-contract"; source_path; "--validator"; "Claim";
+                    "--beneficiary-hex"; beneficiary_hex; "--deadline"; "-1";
+                    "--minimum"; "10"; "-o"; output])
+    "ABAS-CLI-CONTRACT-INTEGER";
+  run_case "non-integer"
+    (fun output -> ["compile-contract"; source_path; "--validator"; "Claim";
+                    "--beneficiary-hex"; beneficiary_hex; "--deadline"; "1.0";
+                    "--minimum"; "10"; "-o"; output])
+    "ABAS-CLI-CONTRACT-INTEGER";
+  run_case "too-large integer"
+    (fun output -> ["compile-contract"; source_path; "--validator"; "Claim";
+                    "--beneficiary-hex"; beneficiary_hex;
+                    "--deadline"; "999999999999999999999999999999";
+                    "--minimum"; "10"; "-o"; output])
+    "ABAS-CLI-CONTRACT-INTEGER";
+  run_case "extremely long integer"
+    (fun output -> ["compile-contract"; source_path; "--validator"; "Claim";
+                    "--beneficiary-hex"; beneficiary_hex; "--deadline";
+                    String.make 100_000 '9'; "--minimum"; "10"; "-o"; output])
+    "ABAS-CLI-CONTRACT-INTEGER";
+  run_case "unknown flag" (fun output -> append ["--unknown"] output)
+    "ABAS-CLI-CONTRACT-FLAG";
+  run_case "extra positional" (fun output -> append ["extra.abas"] output)
+    "ABAS-CLI-CONTRACT-POSITIONAL";
+  run_case "output suffix" (fun output ->
+    let invalid = Filename.chop_suffix output ".uplc" ^ ".out" in
+    ["compile-contract"; source_path; "--validator"; "Claim";
+     "--beneficiary-hex"; beneficiary_hex; "--deadline"; "100";
+     "--minimum"; "10"; "-o"; invalid])
+    "ABAS-CLI-CONTRACT-OUTPUT"
+
+let test_aliases_and_preflight _ =
+  let stem = Filename.temp_file "adabasic-a4g-alias-" ".seed" in
+  remove stem;
+  let output = stem ^ ".uplc" in
+  let aliases = [ output; stem ^ ".compact.uplc"; output ^ ".map";
+                  stem ^ ".flat"; stem ^ ".double-cbor.hex" ] in
+  Fun.protect
+    ~finally:(fun () -> List.iter remove aliases)
+    (fun () ->
+      List.iter
+        (fun source_alias ->
+          write_binary source_alias source;
+          let code, _stdout, stderr =
+            run_cli (claim_args output ~emit_flat:true ~source:source_alias ())
+          in
+          assert_bool "aliased input fails" (code <> 0);
+          assert_bool "aliased input code"
+            (code_prefix stderr "ABAS-CLI-CONTRACT-INPUT-OUTPUT");
+          remove source_alias;
+          assert_no_outputs output true)
+        aliases;
+      write_binary output "sentinel";
+      let compact = stem ^ ".compact.uplc" in
+      Unix.mkdir compact 0o700;
+      let code, _stdout, stderr = run_cli (claim_args output ()) in
+      assert_bool "destination preflight fails" (code <> 0);
+      assert_bool ("destination preflight code: " ^ stderr)
+        (code_present stderr "ABAS-CLI-CONTRACT-WRITE");
+      assert_equal "sentinel" (read output);
+      assert_bool "map was not created" (not (Sys.file_exists (output ^ ".map")));
+      Unix.rmdir compact;
+      remove output)
+
+let test_source_and_legacy_rejection _ =
+  let malformed = Filename.temp_file "adabasic-a4g-malformed-" ".abas" in
+  let output = fresh_output () in
+  Fun.protect
+    ~finally:(fun () -> remove malformed; List.iter remove (output_paths output false))
+    (fun () ->
+      write_binary malformed "CONTRACT Broken\n";
+      let code, _stdout, stderr =
+        run_cli ["compile-contract"; malformed; "--validator"; "Claim";
+                 "--beneficiary-hex"; beneficiary_hex; "--deadline"; "100";
+                 "--minimum"; "10"; "-o"; output]
+      in
+      assert_bool "malformed source fails" (code <> 0);
+      assert_bool "exact malformed source diagnostic"
+        (let prefix = malformed ^ ":1:1: [ABAS-E2105]" in
+         String.length stderr >= String.length prefix
+         && String.sub stderr 0 (String.length prefix) = prefix);
+      assert_no_outputs output false;
+      let legacy_code, _legacy_stdout, _legacy_stderr =
+        run_cli ["compile"; source_path; "-o"; output]
+      in
+      assert_bool "legacy PROGRAM command rejects CONTRACT" (legacy_code <> 0);
+      assert_no_outputs output false)
+
+let suite = "a4g-fc05-cli" >::: [
+  "Claim default artifacts" >:: test_claim_default;
+  "Claim emit-flat artifacts and summary" >:: test_claim_emit_flat;
+  "Cancel artifacts and identities" >:: test_cancel_and_identity;
+  "Claim and Cancel determinism" >:: test_determinism_both_validators;
+  "command help" >:: test_command_help;
+  "structural source map equality" >:: test_map_is_exact_and_structural;
+  "direct runtime matrices" >:: test_direct_runtime_matrix_without_recompile;
+  "configuration rejection matrix" >:: test_rejection_matrix;
+  "destination aliases and preflight" >:: test_aliases_and_preflight;
+  "source and legacy rejection" >:: test_source_and_legacy_rejection;
+]
+
+let () = run_test_tt_main suite

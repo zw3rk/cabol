@@ -17,6 +17,41 @@
  (package cabol))
 
 (test
+ (name test_a4g_fc05_cli)
+ (modules test_a4g_fc05_cli a4g_test_paths)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/adabasic/identity/recovery_vault_fc05.abas)
+ (action
+  (setenv ADABASIC_A4G_SOURCE
+    %{dep:../../examples/adabasic/identity/recovery_vault_fc05.abas}
+    (setenv ADABASIC_A4G_CLI
+      %{dep:../../src/adabasic/adabasic_main.exe}
+       (setenv OUNIT_RUNNER sequential
+        (run %{test}))))))
+
+(test
+ (name test_a4g_fc05_contract_install)
+ (modules test_a4g_fc05_contract_install)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(rule
+ (targets a4g_test_paths.ml)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/adabasic/identity/recovery_vault_fc05.abas)
+ (action
+  (with-stdout-to %{targets}
+   (echo
+    "let source = \""
+    %{dep:../../examples/adabasic/identity/recovery_vault_fc05.abas}
+    "\"\nlet cli = \""
+    %{dep:../../src/adabasic/adabasic_main.exe}
+    "\"\n"))))
+
+(test
  (name test_a4d_boolean_fc03)
  (modules test_a4d_boolean_fc03)
  (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
