@@ -1,0 +1,544 @@
+module String_map = Map.Make (String)
+
+type declarations = {
+  enums : Basic_core.enum_declaration String_map.t;
+  records : Basic_core.record_declaration String_map.t;
+  lists : Basic_core.list_declaration String_map.t;
+}
+
+type function_index = Basic_core.function_definition String_map.t
+type validator_index = Basic_core.validator String_map.t
+
+let key = String.lowercase_ascii
+
+let typ_equal left right =
+  let rec equal left right =
+    match left, right with
+    | Basic_core.Integer, Basic_core.Integer
+    | Basic_core.Boolean, Basic_core.Boolean
+    | Basic_core.ByteString, Basic_core.ByteString
+    | Basic_core.PosixTime, Basic_core.PosixTime
+    | Basic_core.PaymentKeyHash, Basic_core.PaymentKeyHash
+    | Basic_core.Credential, Basic_core.Credential -> true
+    | Basic_core.Enum left, Basic_core.Enum right
+    | Basic_core.Record left, Basic_core.Record right ->
+        String.equal (key left.name) (key right.name)
+    | Basic_core.List (left_ref, left_type, left_max),
+      Basic_core.List (right_ref, right_type, right_max) ->
+        String.equal (key left_ref.name) (key right_ref.name)
+        && Z.equal left_max right_max && equal left_type right_type
+    | _ -> false
+  in
+  equal left right
+
+let binding_equal (left : Basic_core.binding) (right : Basic_core.binding) =
+  String.equal (key left.declared_name) (key right.declared_name)
+  && left.kind = right.kind && typ_equal left.typ right.typ
+
+let find_enum declarations name =
+  String_map.find_opt (key name) declarations.enums
+
+let find_record declarations name =
+  String_map.find_opt (key name) declarations.records
+
+let find_list declarations name =
+  String_map.find_opt (key name) declarations.lists
+
+let find_enum_constructor (declaration : Basic_core.enum_declaration) name =
+  List.find_opt
+    (fun (constructor : Basic_core.enum_constructor) ->
+      String.equal (key constructor.name) (key name))
+    declaration.constructors
+
+let find_record_field (declaration : Basic_core.record_declaration) name =
+  List.find_opt
+    (fun (field : Basic_core.record_field) ->
+      String.equal (key field.field_name) (key name))
+    declaration.fields
+
+let build_declarations (contract : Basic_core.contract) =
+  let rec loop names enums records lists = function
+    | [] -> Ok { enums; records; lists }
+    | declaration :: rest ->
+        let name =
+          match declaration with
+          | Basic_core.Enum_declaration declaration -> declaration.enum_name
+          | Basic_core.Record_declaration declaration -> declaration.record_name
+          | Basic_core.List_declaration declaration -> declaration.list_name
+        in
+        let span =
+          match declaration with
+          | Basic_core.Enum_declaration declaration -> declaration.span
+          | Basic_core.Record_declaration declaration -> declaration.span
+          | Basic_core.List_declaration declaration -> declaration.span
+        in
+        if String.length name = 0 then Error (span, "type name must not be empty")
+        else if String_map.mem (key name) names then
+          Error (span, Printf.sprintf "duplicate declaration %S" name)
+        else
+          let names = String_map.add (key name) () names in
+          match declaration with
+          | Basic_core.Enum_declaration declaration ->
+              loop names (String_map.add (key name) declaration enums) records lists
+                rest
+          | Basic_core.Record_declaration declaration ->
+              loop names enums (String_map.add (key name) declaration records) lists
+                rest
+          | Basic_core.List_declaration declaration ->
+              loop names enums records (String_map.add (key name) declaration lists)
+                rest
+  in
+  loop String_map.empty String_map.empty String_map.empty String_map.empty
+    contract.type_declarations
+
+let rec valid_type declarations span typ =
+  let invalid message = Error (span, message) in
+  match typ with
+  | Basic_core.Integer | Basic_core.Boolean | Basic_core.ByteString
+  | Basic_core.PosixTime | Basic_core.PaymentKeyHash | Basic_core.Credential ->
+      Ok ()
+  | Basic_core.Enum reference ->
+      if Option.is_some (find_enum declarations reference.name) then Ok ()
+      else invalid (Printf.sprintf "unknown enum type %S" reference.name)
+  | Basic_core.Record reference ->
+      if Option.is_some (find_record declarations reference.name) then Ok ()
+      else invalid (Printf.sprintf "unknown record type %S" reference.name)
+  | Basic_core.List (reference, element, max_size) ->
+      if Z.sign max_size < 0 then invalid "list bound must not be negative"
+      else
+        match find_list declarations reference.name with
+        | None -> invalid (Printf.sprintf "unknown list type %S" reference.name)
+        | Some declaration when
+            not (Z.equal max_size declaration.max_size)
+            || not (typ_equal element declaration.element_type) ->
+            invalid "list declaration metadata is inconsistent"
+        | Some _ -> valid_type declarations span element
+
+let validate_declarations declarations =
+  let enum_check (declaration : Basic_core.enum_declaration) =
+    let rec loop seen = function
+      | [] -> Ok ()
+      | (constructor : Basic_core.enum_constructor) :: rest ->
+          if not (String.equal (key constructor.enum_name) (key declaration.enum_name))
+          then Error (constructor.span, "enum constructor has the wrong enum name")
+          else if String.length constructor.name = 0 then
+            Error (constructor.span, "enum constructor name must not be empty")
+          else if String_map.mem (key constructor.name) seen then
+            Error (constructor.span, "duplicate enum constructor")
+          else loop (String_map.add (key constructor.name) () seen) rest
+    in
+    loop String_map.empty declaration.constructors
+  in
+  let record_check (declaration : Basic_core.record_declaration) =
+    let rec loop seen = function
+      | [] -> Ok ()
+      | (field : Basic_core.record_field) :: rest ->
+          if not (String.equal (key field.record_name) (key declaration.record_name))
+          then Error (field.span, "record field has the wrong record name")
+          else if String.length field.field_name = 0 then
+            Error (field.span, "record field name must not be empty")
+          else if String_map.mem (key field.field_name) seen then
+            Error (field.span, "duplicate record field")
+          else
+            match valid_type declarations field.span field.typ with
+            | Error error -> Error error
+            | Ok () -> loop (String_map.add (key field.field_name) () seen) rest
+    in
+    loop String_map.empty declaration.fields
+  in
+  let check = function
+    | Basic_core.Enum_declaration declaration -> enum_check declaration
+    | Basic_core.Record_declaration declaration -> record_check declaration
+    | Basic_core.List_declaration declaration ->
+        if Z.sign declaration.max_size < 0 then
+          Error (declaration.span, "list bound must not be negative")
+        else valid_type declarations declaration.span declaration.element_type
+  in
+  let rec loop = function
+    | [] -> Ok ()
+    | declaration :: rest ->
+        (match check declaration with
+        | Error error -> Error error
+        | Ok () -> loop rest)
+  in
+  loop
+    (List.map
+       (fun (_, declaration) -> Basic_core.Enum_declaration declaration)
+       (String_map.bindings declarations.enums)
+    @ List.map
+        (fun (_, declaration) -> Basic_core.Record_declaration declaration)
+        (String_map.bindings declarations.records)
+    @ List.map
+        (fun (_, declaration) -> Basic_core.List_declaration declaration)
+        (String_map.bindings declarations.lists))
+
+let signature_equal (left : Basic_core.function_signature)
+    (right : Basic_core.function_signature) =
+  String.equal (key left.name) (key right.name)
+  && typ_equal left.return_type right.return_type
+  &&
+  let rec parameters left right =
+    match left, right with
+    | [], [] -> true
+    | (left : Basic_core.function_parameter) :: left_rest,
+      (right : Basic_core.function_parameter) :: right_rest ->
+        String.equal (key left.declared_name) (key right.declared_name)
+        && typ_equal left.typ right.typ
+        && parameters left_rest right_rest
+    | _ -> false
+  in
+  parameters left.parameters right.parameters
+
+let build_functions (contract : Basic_core.contract) =
+  let rec loop index = function
+    | [] -> Ok index
+    | (definition : Basic_core.function_definition) :: rest ->
+        let name = definition.signature.name in
+        if String.length name = 0 then
+          Error (definition.span, "function name must not be empty")
+        else if String_map.mem (key name) index then
+          Error (definition.span, Printf.sprintf "duplicate function %S" name)
+        else loop (String_map.add (key name) definition index) rest
+  in
+  loop String_map.empty contract.functions
+
+let build_validators (contract : Basic_core.contract) =
+  let rec loop index = function
+    | [] -> Ok index
+    | (validator : Basic_core.validator) :: rest ->
+        if String.length validator.name = 0 then
+          Error (validator.span, "validator name must not be empty")
+        else if String_map.mem (key validator.name) index then
+          Error (validator.span, Printf.sprintf "duplicate validator %S" validator.name)
+        else loop (String_map.add (key validator.name) validator index) rest
+  in
+  loop String_map.empty contract.validators
+
+let find_function index name = String_map.find_opt (key name) index
+let find_validator index name = String_map.find_opt (key name) index
+
+let preflight_expr declarations functions environment
+    (expression : Basic_core.expr) =
+  let bad span message = Error (span, message) in
+  let rec check (expression : Basic_core.expr) =
+    match expression.node with
+    | Basic_core.Int _ ->
+        if typ_equal expression.typ Basic_core.Integer then Ok ()
+        else bad expression.span "integer expression type is inconsistent"
+    | Basic_core.Bool _ ->
+        if typ_equal expression.typ Basic_core.Boolean then Ok ()
+        else bad expression.span "boolean expression type is inconsistent"
+    | Basic_core.Name binding ->
+        (match String_map.find_opt (key binding.declared_name) environment with
+        | Some visible when binding_equal binding visible && typ_equal expression.typ binding.typ ->
+            Ok ()
+        | Some _ -> bad expression.span "name binding is inconsistent"
+        | None -> bad expression.span "name is not bound")
+    | Basic_core.Enum_constructor constructor ->
+        (match find_enum declarations constructor.enum_name with
+        | Some declaration when Option.is_some (find_enum_constructor declaration constructor.name) ->
+            (match expression.typ with
+            | Basic_core.Enum reference
+              when String.equal (key reference.name) (key declaration.enum_name) ->
+                Ok ()
+            | _ -> bad expression.span "enum constructor type is inconsistent")
+        | _ -> bad expression.span "enum constructor is not declared")
+    | Basic_core.Parenthesized inner ->
+        (match check inner with
+        | Ok () when typ_equal expression.typ inner.typ -> Ok ()
+        | Ok () -> bad expression.span "parenthesized type is inconsistent"
+        | Error error -> Error error)
+    | Basic_core.Unary (_, inner) ->
+        (match check inner with
+        | Ok () when typ_equal inner.typ Basic_core.Integer
+                    && typ_equal expression.typ Basic_core.Integer -> Ok ()
+        | Ok () -> bad expression.span "unary type is inconsistent"
+        | Error error -> Error error)
+    | Basic_core.Binary (operator, left, right) ->
+        (match check left, check right with
+        | Error error, _ | _, Error error -> Error error
+        | Ok (), Ok () ->
+            let arithmetic =
+              match operator with
+              | Basic_core.Add | Basic_core.Subtract | Basic_core.Multiply
+              | Basic_core.Divide -> true
+              | _ -> false
+            in
+            let ordering =
+              match operator with
+              | Basic_core.Less | Basic_core.Less_equal | Basic_core.Greater
+              | Basic_core.Greater_equal -> true
+              | _ -> false
+            in
+            let equality =
+              match operator with
+              | Basic_core.Equal | Basic_core.Not_equal -> true
+              | _ -> false
+            in
+            if arithmetic && typ_equal left.typ Basic_core.Integer
+               && typ_equal right.typ Basic_core.Integer
+               && typ_equal expression.typ Basic_core.Integer then Ok ()
+            else if ordering && typ_equal left.typ right.typ
+                    && (typ_equal left.typ Basic_core.Integer
+                       || typ_equal left.typ Basic_core.PosixTime)
+                    && typ_equal expression.typ Basic_core.Boolean then Ok ()
+            else if equality && typ_equal left.typ right.typ
+                    && typ_equal expression.typ Basic_core.Boolean then Ok ()
+            else if not arithmetic && not ordering && not equality then Ok ()
+            else bad expression.span "binary expression type is inconsistent")
+    | Basic_core.Field_projection (receiver, field) ->
+        (match check receiver, receiver.typ with
+        | Error error, _ -> Error error
+        | Ok (), Basic_core.Record reference ->
+            (match find_record declarations reference.name with
+            | None -> bad expression.span "projection record is unknown"
+            | Some declaration ->
+                (match find_record_field declaration field.field_name with
+                | Some canonical
+                  when String.equal (key field.record_name)
+                         (key canonical.record_name)
+                       && typ_equal field.typ canonical.typ
+                       && typ_equal expression.typ canonical.typ ->
+                    Ok ()
+                | _ -> bad expression.span "record projection metadata is inconsistent"))
+        | Ok (), _ -> bad expression.span "projection receiver is not a record")
+    | Basic_core.Call (signature, arguments) ->
+        (match find_function functions signature.name with
+        | None -> bad expression.span "call names an unknown function"
+        | Some (definition : Basic_core.function_definition)
+          when not (signature_equal signature definition.signature) ->
+            bad expression.span "embedded call signature is inconsistent"
+        | Some definition ->
+            if not (typ_equal expression.typ definition.signature.return_type) then
+              bad expression.span "call return type is inconsistent"
+            else
+              let rec args parameters arguments =
+                match parameters, arguments with
+                | [], [] -> Ok ()
+                | (parameter : Basic_core.function_parameter) :: parameters,
+                  (argument : Basic_core.expr) :: arguments ->
+                    if not (typ_equal parameter.typ argument.typ) then
+                      bad argument.span "call argument type is inconsistent"
+                    else
+                      (match check argument with
+                      | Error error -> Error error
+                      | Ok () -> args parameters arguments)
+                | _ -> bad expression.span "call argument arity is inconsistent"
+              in
+              args definition.signature.parameters arguments)
+  in
+  check expression
+
+let preflight_binding declarations span (binding : Basic_core.binding) =
+  if String.length binding.declared_name = 0 then
+    Error (span, "binding name must not be empty")
+  else valid_type declarations span binding.typ
+
+module Int_set = Set.Make (Int)
+
+let validate_statement_ids (validator : Basic_core.validator) =
+  let rec statements seen = function
+    | [] -> Ok seen
+    | (statement : Basic_core.statement) :: rest ->
+        if statement.id < 0 then
+          Error (statement.span, "statement ID must not be negative")
+        else if Int_set.mem statement.id seen then
+          Error (statement.span, "statement ID is duplicated in validator")
+        else
+          let seen = Int_set.add statement.id seen in
+          let nested bodies =
+            List.fold_left
+              (fun result body ->
+                match result with
+                | Error _ -> result
+                | Ok seen -> statements seen body)
+              (Ok seen) bodies
+          in
+          (match statement.node with
+          | Basic_core.If (_, then_body, else_body) ->
+              (match nested [ then_body; else_body ] with
+              | Error error -> Error error
+              | Ok seen -> statements seen rest)
+          | Basic_core.Select (_, cases, default_body) ->
+              let bodies = List.map (fun (case : Basic_core.case) -> case.body) cases in
+              let bodies =
+                match default_body with None -> bodies | Some body -> bodies @ [ body ]
+              in
+              (match nested bodies with
+              | Error error -> Error error
+              | Ok seen -> statements seen rest)
+          | _ -> statements seen rest)
+  in
+  match statements Int_set.empty validator.body with
+  | Ok _ -> Ok ()
+  | Error error -> Error error
+
+let preflight_statements declarations functions environment statements =
+  let rec list environment = function
+    | [] -> Ok true
+    | (statement : Basic_core.statement) :: rest ->
+        let terminal () =
+          match rest with
+          | [] -> Ok false
+          | (following : Basic_core.statement) :: _ ->
+              Error (following.span, "statement follows a terminal statement")
+        in
+        (match statement.node with
+        | Basic_core.Declare binding ->
+            (match preflight_binding declarations statement.span binding with
+            | Error error -> Error error
+            | Ok () when binding.kind <> Basic_core.Dim ->
+                Error (statement.span, "DECLARE must contain DIM")
+            | Ok () when String_map.mem (key binding.declared_name) environment ->
+                Error (statement.span, "duplicate visible binding")
+            | Ok () ->
+                list (String_map.add (key binding.declared_name) binding environment)
+                  rest)
+        | Basic_core.Bind (binding, expression) ->
+            (match preflight_binding declarations statement.span binding with
+            | Error error -> Error error
+            | Ok () when binding.kind <> Basic_core.Let
+                         && binding.kind <> Basic_core.Const ->
+                Error (statement.span, "BIND must contain LET or CONST")
+            | Ok () when String_map.mem (key binding.declared_name) environment ->
+                Error (statement.span, "duplicate visible binding")
+            | Ok () ->
+                (match preflight_expr declarations functions environment expression with
+                | Error error -> Error error
+                | Ok () when not (typ_equal binding.typ expression.typ) ->
+                    Error (expression.span, "binding type is inconsistent")
+                | Ok () ->
+                    list (String_map.add (key binding.declared_name) binding environment)
+                      rest))
+        | Basic_core.Assign (binding, expression) ->
+            (match String_map.find_opt (key binding.declared_name) environment with
+            | Some visible when visible.kind = Basic_core.Dim
+                              && binding_equal binding visible ->
+                (match preflight_expr declarations functions environment expression with
+                | Error error -> Error error
+                | Ok () when not (typ_equal visible.typ expression.typ) ->
+                    Error (expression.span, "assignment type is inconsistent")
+                | Ok () -> list environment rest)
+            | Some _ -> Error (statement.span, "assignment targets an immutable binding")
+            | None -> Error (statement.span, "assignment target is not bound"))
+        | Basic_core.Require expression ->
+            (match preflight_expr declarations functions environment expression with
+            | Ok () when typ_equal expression.typ Basic_core.Boolean -> list environment rest
+            | Ok () -> Error (expression.span, "REQUIRE must be Boolean")
+            | Error error -> Error error)
+        | Basic_core.Accept | Basic_core.Reject _ -> terminal ()
+        | Basic_core.If (test, then_body, else_body) ->
+            (match preflight_expr declarations functions environment test with
+            | Error error -> Error error
+            | Ok () when not (typ_equal test.typ Basic_core.Boolean) ->
+                Error (test.span, "IF must be Boolean")
+            | Ok () ->
+                (match list environment then_body, list environment else_body with
+                | Error error, _ | _, Error error -> Error error
+                | Ok false, Ok false -> terminal ()
+                | Ok _, Ok _ -> list environment rest))
+        | Basic_core.Select (scrutinee, cases, default_body) ->
+            (match preflight_expr declarations functions environment scrutinee with
+            | Error error -> Error error
+            | Ok () ->
+                let rec check_cases flows = function
+                  | [] -> Ok (List.rev flows)
+                  | (case : Basic_core.case) :: rest ->
+                      (match case.pattern.node with
+                      | Basic_core.Int _ | Basic_core.Bool _
+                      | Basic_core.Enum_constructor _ ->
+                          (match
+                             preflight_expr declarations functions environment case.pattern
+                           with
+                          | Error error -> Error error
+                          | Ok () when not (typ_equal case.pattern.typ scrutinee.typ) ->
+                              Error (case.span, "SELECT pattern type is inconsistent")
+                          | Ok () ->
+                              (match list environment case.body with
+                              | Error error -> Error error
+                              | Ok flow -> check_cases (flow :: flows) rest))
+                      | _ -> Error (case.span, "SELECT patterns must be literals"))
+                in
+                (match check_cases [] cases, default_body with
+                | Error error, _ -> Error error
+                | Ok _, None -> list environment rest
+                | Ok flows, Some body ->
+                    (match list environment body with
+                    | Ok flow ->
+                        if flow || List.exists (fun branch -> branch) flows then
+                          list environment rest
+                        else terminal ()
+                    | Error error -> Error error))))
+  in
+  list environment statements
+
+let preflight_contract declarations function_index
+    (contract : Basic_core.contract) =
+  let check_function (definition : Basic_core.function_definition) =
+    let rec parameters environment seen = function
+      | [] -> preflight_expr declarations function_index environment definition.body
+      | (parameter : Basic_core.function_parameter) :: rest ->
+          if String.length parameter.declared_name = 0
+             || String_map.mem (key parameter.declared_name) seen then
+            Error (parameter.span, "invalid or duplicate function parameter")
+          else
+            (match valid_type declarations parameter.span parameter.typ with
+            | Error error -> Error error
+            | Ok () ->
+                let binding =
+                  { Basic_core.declared_name = parameter.declared_name;
+                    typ = parameter.typ; kind = Basic_core.Parameter;
+                    span = parameter.span }
+                in
+                parameters
+                  (String_map.add (key parameter.declared_name) binding environment)
+                  (String_map.add (key parameter.declared_name) () seen) rest)
+    in
+    (match valid_type declarations definition.signature.span
+             definition.signature.return_type with
+    | Error error -> Error error
+    | Ok () when not (typ_equal definition.body.typ definition.signature.return_type) ->
+        Error (definition.body.span, "function return type is inconsistent")
+    | Ok () -> parameters String_map.empty String_map.empty
+                 definition.signature.parameters)
+  in
+  let rec check_functions = function
+    | [] -> Ok ()
+    | definition :: rest ->
+        (match check_function definition with
+        | Error error -> Error error
+        | Ok () -> check_functions rest)
+  in
+  let rec validators = function
+    | [] -> Ok ()
+    | (validator : Basic_core.validator) :: rest ->
+        let rec parameters environment = function
+          | [] ->
+              (match
+                 preflight_statements declarations function_index environment
+                   validator.body
+               with
+              | Error error -> Error error
+              | Ok _ -> Ok ())
+          | (parameter : Basic_core.binding) :: rest ->
+              (match preflight_binding declarations parameter.span parameter with
+              | Error error -> Error error
+              | Ok () when parameter.kind <> Basic_core.Parameter ->
+                  Error (parameter.span, "validator parameter has wrong kind")
+              | Ok () when String_map.mem (key parameter.declared_name) environment ->
+                  Error (parameter.span, "duplicate validator parameter")
+              | Ok () ->
+                  parameters
+                    (String_map.add (key parameter.declared_name) parameter environment)
+                    rest)
+        in
+        (match validate_statement_ids validator with
+        | Error error -> Error error
+        | Ok () ->
+            (match parameters String_map.empty validator.parameters with
+            | Error error -> Error error
+            | Ok () -> validators rest))
+  in
+  match check_functions contract.functions with
+  | Error error -> Error error
+  | Ok () -> validators contract.validators
