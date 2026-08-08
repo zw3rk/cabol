@@ -1,0 +1,37 @@
+CABOL Development Environment
+=============================
+OCaml version: The OCaml toplevel, version 5.3.0
+Dune version: 3.18.2
+
+Available tools:
+  - ocaml: OCaml interpreter
+  - dune: OCaml build system
+  - utop: Enhanced OCaml REPL
+  - make: Build automation
+  - elan/lake: Lean toolchain manager for Blaster verification
+  - cvc5/z3: SMT solvers for Blaster/Lean proof backends
+  - python3 (+ pynacl, coincurve, cryptography, py-ecc): test-fixture signing
+
+Run 'make help' for available build targets
+warning: Blaster: repository '/private/tmp/cabol-ul-cek-probe/bank-09-twin-bank.blaster/.lake/packages/Blaster' has local changes
+warning: CardanoLedgerApi: repository '/private/tmp/cabol-ul-cek-probe/bank-09-twin-bank.blaster/.lake/packages/CardanoLedgerApi' has local changes
+warning: PlutusCore: repository '/private/tmp/cabol-ul-cek-probe/bank-09-twin-bank.blaster/.lake/packages/PlutusCore' has local changes
+info: toolchain not updated; already up-to-date
+already applied: /private/tmp/cabol-ul-cek-probe/bank-09-twin-bank.blaster/.lake/packages/Blaster
+[1;33mBLASTER_LAKE_PREP_CEK already present:[0m /tmp/cabol-ul-cek-probe/bank-09-twin-bank.blaster/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean
+[1;33menabled CardanoLedgerApi structural TxInfo mappers:[0m /tmp/cabol-ul-cek-probe/bank-09-twin-bank.blaster/.lake/packages/CardanoLedgerApi/CardanoLedgerApi
+[1;33mBLASTER_LAKE_MATCH_FASTPATH already present:[0m /tmp/cabol-ul-cek-probe/bank-09-twin-bank.blaster/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeMatch.lean
+[1;33mBLASTER_LAKE_PROOF_FASTPATH already present:[0m /tmp/cabol-ul-cek-probe/bank-09-twin-bank.blaster/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeApp.lean
+[1;33mBLASTER_LAKE_SMT_COMPAT already present:[0m /tmp/cabol-ul-cek-probe/bank-09-twin-bank.blaster/.lake/packages/Blaster/Blaster/Smt/Translate/Application.lean
+warning: Blaster: repository '/private/tmp/cabol-ul-cek-probe/bank-09-twin-bank.blaster/.lake/packages/Blaster' has local changes
+warning: CardanoLedgerApi: repository '/private/tmp/cabol-ul-cek-probe/bank-09-twin-bank.blaster/.lake/packages/CardanoLedgerApi' has local changes
+warning: PlutusCore: repository '/private/tmp/cabol-ul-cek-probe/bank-09-twin-bank.blaster/.lake/packages/PlutusCore' has local changes
+⚠ [258/308] Replayed PlutusCore.UPLC.CekMachine
+warning: PlutusCore/UPLC/CekMachine.lean:312:4: declaration uses 'sorry'
+ℹ [303/308] Replayed CabolBlaster.Prepared
+info: CabolBlaster/Prepared.lean:16:0: Successfully decoded single CBOR hex 'artifacts/bank_09_twin_bank_double_satisfaction_defect.single-cbor.hex'
+info: CabolBlaster/Prepared.lean:23:0: [cabol-prep-cek] specialized fuel=10000
+⚠ [306/308] Replayed CabolBlaster.PinSpecModel
+info: CabolBlaster/PinSpecModel.lean:23:23: ✅ Valid
+warning: CabolBlaster/PinSpecModel.lean:23:23: declaration uses 'blasterProven' (SMT-verified, no proof term)
+[0;31mBlaster Lake build CabolBlaster.UniversalLift timed out after 1500s:[0m /nix/store/9yqfk4j4ax9npy258c7sf0jmwipz36dv-cabol-blaster-proof-tools/bin/lake build CabolBlaster.UniversalLift
