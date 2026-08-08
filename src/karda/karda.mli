@@ -77,3 +77,4 @@ module Fc05_live : module type of Fc05_live
 module Fc05_residual : module type of Fc05_residual
 module Flagship_envelope : module type of Flagship_envelope
 module Audit_plan : module type of Audit_plan
+module Karda_tooling : module type of Karda_tooling

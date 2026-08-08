@@ -547,6 +547,9 @@ let count_constructors plan =
   in
   List.fold_left walk [] (I.operations plan)
 
+let axis_shapes_and_bounds = collect_shapes
+let symbolic_operation_counts = count_constructors
+
 let make_report ~expected ~plan ~artifact ~evidence ~granularity
     ~required_names ~duplicate_policy ~materializations =
   match artifact_of_evidence ~expected evidence artifact with
