@@ -253,77 +253,89 @@ let parse_legs (src : string) : parse_result =
   let has_validity = ref false in
   let has_paid = ref false in
   let err = ref None in
+  let statement_body line =
+    let s = String.trim line in
+    let n = String.length s in
+    if n = 0 || s.[n - 1] <> '.' then None
+    else
+      let body = String.trim (String.sub s 0 (n - 1)) in
+      if body = "" || body.[String.length body - 1] <> ')' then None
+      else Some body
+  in
   List.iter
     (fun line ->
       if !err = None then
         let low = String.lowercase_ascii line in
-        let line_s =
-          if String.length line > 0 && line.[String.length line - 1] = '.' then
-            String.sub line 0 (String.length line - 1)
-          else line
-        in
-        let low_s = String.lowercase_ascii line_s in
         if is_residual_goal line
         then has_residual_sc_goal := true
-        else if String.starts_with ~prefix:"tx_signed_by(" low_s then (
-          try
-            hit := true;
-            let i = String.index line_s '(' in
-            let j = String.rindex line_s ')' in
-            let pkh =
-              strip_q (String.trim (String.sub line_s (i + 1) (j - i - 1)))
-            in
-            legs := Signer pkh :: !legs
-          with _ ->
-            err := Some "residual SC surface: malformed tx_signed_by")
-        else if String.starts_with ~prefix:"tx_lower_bound(" low_s then (
-          try
-            let i = String.index line_s '(' in
-            let j = String.rindex line_s ')' in
-            let n = String.trim (String.sub line_s (i + 1) (j - i - 1)) in
-            match int_of_string_opt n with
-            | Some d ->
-                if !has_validity then
-                  err :=
-                    Some
-                      "residual SC surface: duplicate tx_lower_bound facts \
-                       are not allowed"
-                else (
-                  hit := true;
-                  has_validity := true;
-                  legs := Valid d :: !legs)
-            | None ->
-                err :=
-                  Some
-                    (Printf.sprintf
-                       "residual SC surface: invalid tx_lower_bound %S" n)
-          with _ ->
-            err := Some "residual SC surface: malformed tx_lower_bound")
-        else if String.starts_with ~prefix:"tx_paid_to(" low_s then (
-          try
-            let i = String.index line_s '(' in
-            let j = String.rindex line_s ')' in
-            let inner = String.sub line_s (i + 1) (j - i - 1) in
-            match String.split_on_char ',' inner with
-            | [ a; n ] -> (
-                match int_of_string_opt (String.trim n) with
-                | Some need ->
-                    if !has_paid then
+        else if String.starts_with ~prefix:"tx_signed_by(" low then (
+          match statement_body line with
+          | None -> err := Some "residual SC surface: malformed tx_signed_by"
+          | Some line_s -> (
+              try
+                hit := true;
+                let i = String.index line_s '(' in
+                let j = String.rindex line_s ')' in
+                let pkh =
+                  strip_q (String.trim (String.sub line_s (i + 1) (j - i - 1)))
+                in
+                legs := Signer pkh :: !legs
+              with _ ->
+                err := Some "residual SC surface: malformed tx_signed_by"))
+        else if String.starts_with ~prefix:"tx_lower_bound(" low then (
+          match statement_body line with
+          | None -> err := Some "residual SC surface: malformed tx_lower_bound"
+          | Some line_s -> (
+              try
+                let i = String.index line_s '(' in
+                let j = String.rindex line_s ')' in
+                let n = String.trim (String.sub line_s (i + 1) (j - i - 1)) in
+                match int_of_string_opt n with
+                | Some d ->
+                    if !has_validity then
                       err :=
                         Some
-                          "residual SC surface: duplicate tx_paid_to facts \
+                          "residual SC surface: duplicate tx_lower_bound facts \
                            are not allowed"
                     else (
                       hit := true;
-                      has_paid := true;
-                      legs := Paid (strip_q (String.trim a), need) :: !legs)
+                      has_validity := true;
+                      legs := Valid d :: !legs)
                 | None ->
                     err :=
                       Some
                         (Printf.sprintf
-                           "residual SC surface: invalid tx_paid_to need %S" n))
-            | _ -> err := Some "residual SC surface: malformed tx_paid_to"
-          with _ -> err := Some "residual SC surface: malformed tx_paid_to")
+                           "residual SC surface: invalid tx_lower_bound %S" n)
+              with _ ->
+                err := Some "residual SC surface: malformed tx_lower_bound"))
+        else if String.starts_with ~prefix:"tx_paid_to(" low then (
+          match statement_body line with
+          | None -> err := Some "residual SC surface: malformed tx_paid_to"
+          | Some line_s -> (
+              try
+                let i = String.index line_s '(' in
+                let j = String.rindex line_s ')' in
+                let inner = String.sub line_s (i + 1) (j - i - 1) in
+                match String.split_on_char ',' inner with
+                | [ a; n ] -> (
+                    match int_of_string_opt (String.trim n) with
+                    | Some need ->
+                        if !has_paid then
+                          err :=
+                            Some
+                              "residual SC surface: duplicate tx_paid_to facts \
+                               are not allowed"
+                        else (
+                          hit := true;
+                          has_paid := true;
+                          legs := Paid (strip_q (String.trim a), need) :: !legs)
+                    | None ->
+                        err :=
+                          Some
+                            (Printf.sprintf
+                               "residual SC surface: invalid tx_paid_to need %S" n))
+                | _ -> err := Some "residual SC surface: malformed tx_paid_to"
+              with _ -> err := Some "residual SC surface: malformed tx_paid_to"))
         else
           (* Every substantive line must belong to the residual route once
              residual intent has been detected, regardless of source order. *)
