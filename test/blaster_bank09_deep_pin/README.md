@@ -13,11 +13,14 @@ candidate). **Not** product-closed / Make-wired.
    **This is the canonical product-side deep-pin composition path (A1).**
    Rebuild proven green under hard wall-clock via the substrate specialized-CEK
    fast path (`BLASTER_LAKE_PREP_CEK=1`): the fuel-10000 product prep (job 302)
-   completes in <1s (was unreachable — cliff 600→800), full A1 closure rebuilds
+   completes in <1s (was unreachable—cliff 600→800), full A1 closure rebuilds
    cold in ~2.5min, `Build completed successfully (304 jobs)`. See
    `lode/critical-review/bank09-a1-productize-2026-08-08/`. Bridge theorems are
    axiom-clean (no `sorry`/`blasterProven`; only Lean's standard 3 axioms).
-   Free-leaf Halt stays **hard-deferred**.
+   Free-leaf Halt stays **hard-deferred** (wave-6 U3″ 2026-08-08: measured no-go
+   — see `lode/critical-review/bank09-freeleaf-2026-08-08/`; deep prep crashes
+   `exit 134` at fuel=10000 under CEK, fuel cliff ≤2000 build / ≥4000 crash, and
+   the proof fails at elaborating fuels).
 4. PropSpecDeep — residual ↔ model Iff (model: `0 ≤ balAfter`; native_decide TCB possible);
    uses second-prep `applied_bank_09_deep` (not composed)
 5. TheoremsDeep — pattern wrapper via `rw prop_spec; exact h` (no blasterProven)
