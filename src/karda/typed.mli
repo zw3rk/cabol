@@ -42,7 +42,14 @@ val add_projection :
 type checked_expr = {
   source : Syntax.expr Syntax.located;
   typ : typ;
+  form : checked_form;
 }
+
+and checked_form =
+  | Checked_string_literal of string
+  | Checked_projection
+  | Checked_reduction of Syntax.reduction * checked_expr
+  | Checked_membership of checked_expr * checked_expr
 
 type checked_binding = {
   source_binding : Syntax.binding Syntax.located;
