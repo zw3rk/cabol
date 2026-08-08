@@ -55,16 +55,33 @@
 
 | ID | Title | DoD (product-hard) |
 |----|-------|-------------------|
-| **W8-001** | FE residual SC wrappers ×4 | Each FE: surface form → `Residual_sc_pred` (or equivalent residual) for **≥2 of**: signer membership, validity lower, valuePaidTo-ge; OUnit observational accept/reject; residual_mode Residual (not host-fold only). |
+| **W8-001** | FE residual SC wrappers ×4 | Each FE: surface form → `Residual_sc_pred` (or equivalent residual) for **≥2 of**: signer membership, validity lower, valuePaidTo-ge; OUnit observational accept/reject; residual_mode Residual (not host-fold only). **AdaBasic:** may use VB-style 1D LINQ (see [`ADABASIC-LINQ-W8.md`](./ADABASIC-LINQ-W8.md)) as preferred spelling of address-filtered paid sum. |
 | **W8-002** | Vault S3 demos ×4 | `examples/*/vault_*s3*` (or named S3) compile; multi-blob BE-009 accept claim / reject missing sig / reject low payout (or documented subset with honesty if full matrix phased); site vault.html S3 row. |
 | **W8-003** | Karda K/APL vector track | Vector ops for SC lists (`+/`, mask `*`, membership, field project) compile to **single-pass residual fold**; doc identity pivot; SCHEMA/TABLE not required for S3 demo; refuse JOIN/GROUP BY as residual product (parse error or explicit non-residual). |
 | **W8-004** | CLI honesty modes | FE CLIs (at least pascard + adabasic product paths; all four preferred) emit standardized host-fold / fixture-residual / residual-sc labels from artifact residual_mode. |
 | **W8-005** | CardaSQL backlog | Isolated backlog doc only — no product residual claim. |
 
+### AdaBasic LINQ (first-class W8 extension)
+
+**Authority:** [`ADABASIC-LINQ-W8.md`](./ADABASIC-LINQ-W8.md)
+
+VB-style **1D** query expressions for AdaBasic only:
+
+```text
+(FROM o IN SC.Outputs WHERE o.Address = Ben SELECT o.Lovelace).Sum()
+```
+
+- Lowers to the same residual list filter→map→fold family as existing SC outputs sum / valuePaidTo.  
+- **Allowed:** FROM/IN, WHERE, SELECT, .Sum/.Count/.Any (linear).  
+- **Refuse residual:** JOIN, GROUP BY, ORDER BY, deferred IQueryable.  
+- Coexists with `FOR EACH … NEXT` dual-parse (no delete).  
+- Tracked under **W8-001** (wrappers / aggregation spelling) and **W8-002** (S3 demo); sub-IDs W8-ABAS-LINQ-* in the LINQ doc.  
+- **Not** Karda (Karda remains K/APL vectors; SQL → [`BACKLOG-CARDASQL.md`](./BACKLOG-CARDASQL.md)).
+
 ### Optional depth (non-gating)
 
 - PasCard Wirth procedures / richer records if wrappers land first.  
-- AdaBasic FUNCTION/SUB desugar.  
+- AdaBasic FUNCTION/SUB desugar (alongside LINQ).  
 - CardaLog goal family beyond threshold if finite residual.  
 - CABOL Residual_c01 backport of wrapper patterns.
 

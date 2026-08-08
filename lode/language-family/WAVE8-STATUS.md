@@ -22,7 +22,14 @@ Legend: `open` | `partial` | `done` | `wontfix`
 - Dual-parse: do **not** hard-refuse PasCard `require-*` (legacy).  
 - Karda: vector **primary** for S3; W7 SCHEMA/TABLE residual stays dual-parse until migration green.  
 - CardaLog: bounded residual only; no cut/asserta on-chain product.  
-- S3 labels = residual SC Data walk, not fixture inject.
+- S3 labels = residual SC Data walk, not fixture inject.  
+- **AdaBasic LINQ:** VB-style 1D `FROM…WHERE…SELECT` + `.Sum` accepted for W8 ([`ADABASIC-LINQ-W8.md`](./ADABASIC-LINQ-W8.md)); not SQL-on-Karda; refuse JOIN/GROUP BY/ORDER BY as residual.
+
+## AdaBasic LINQ (W8 extension)
+
+| Sub-ID | Title | Status |
+|--------|-------|--------|
+| W8-ABAS-LINQ-001…005 | Parse / residual lower / SC project / refuse / S3 demo | **open** (design recorded) |
 
 ## Goal complete?
 
@@ -33,4 +40,5 @@ Legend: `open` | `partial` | `done` | `wontfix`
 
 ## Session log
 
-- Wave 0: blueprint saved; goal + status open; start recommendation = W8-001 then S3 demos; W8-003 with wrappers not SQL-delete-first.
+- Wave 0: blueprint saved; goal + status open; start recommendation = W8-001 then S3 demos; W8-003 with wrappers not SQL-delete-first.  
+- 2026-08-08: AdaBasic VB-style 1D LINQ recorded (`ADABASIC-LINQ-W8.md`); under W8-001/002; CardaSQL remains separate backlog.

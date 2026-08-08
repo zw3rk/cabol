@@ -3,7 +3,8 @@
 **Date received:** 2026-08-08  
 **Source:** User-forwarded Gemini Wave 8 engineering blueprint  
 **Engineering goal (with dual-parse corrections):** [`GOAL-WAVE8-AUTHENTIC-S3.md`](./GOAL-WAVE8-AUTHENTIC-S3.md)  
-**Status living:** [`WAVE8-STATUS.md`](./WAVE8-STATUS.md)
+**Status living:** [`WAVE8-STATUS.md`](./WAVE8-STATUS.md)  
+**AdaBasic LINQ extension:** [`ADABASIC-LINQ-W8.md`](./ADABASIC-LINQ-W8.md) (VB-style 1D sequence queries; separate from Karda/CardaSQL)
 
 > The following is the blueprint text as provided for design authority.
 > **Binding engineering law** (dual-parse, residual honesty, no silent legacy delete)
