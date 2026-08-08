@@ -1,4 +1,4 @@
-' FC01 vesting claim residual SC
+# FC01 vesting claim residual SC
 program FamilyVestingClaim
 require-tx-signed-by ben
 require-tx-lower-bound 1000

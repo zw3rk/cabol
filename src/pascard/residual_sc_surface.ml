@@ -35,9 +35,150 @@ let strip_q s =
   then String.sub s 1 (n - 2)
   else s
 
+let contains_quote s =
+  String.contains s '"' || String.contains s '\''
+
+let properly_quoted s =
+  let n = String.length s in
+  if n < 2 then false
+  else
+    let quote = s.[0] in
+    let matching_end = (quote = '"' || quote = '\'') && s.[n - 1] = quote in
+    if not matching_end then false
+    else
+      let rec no_inner_quote i =
+        if i >= n - 1 then true
+        else if s.[i] = '"' || s.[i] = '\'' then false
+        else no_inner_quote (i + 1)
+      in
+      no_inner_quote 1
+
+let reserved_tokens =
+  [
+    "program";
+    "params";
+    "purpose";
+    "redeemer";
+    "schema";
+    "type";
+    "enum";
+    "variant";
+    "record";
+    "accept";
+    "reject";
+    "let";
+    "function";
+    "end-function";
+    "call";
+    "add";
+    "require-eq";
+    "require-ne";
+    "require-lt";
+    "require-le";
+    "require-gt";
+    "require-ge";
+    "require-between";
+    "require-true";
+    "require-false";
+    "require-schema-lock";
+    "if-true-accept";
+    "if-eq-accept";
+    "if-ne-accept";
+    "if-gt-accept";
+    "if-ge-accept";
+    "if-eq";
+    "if-ne";
+    "if-lt";
+    "if-le";
+    "if-gt";
+    "if-ge";
+    "else";
+    "end-if";
+    "case";
+    "when";
+    "otherwise";
+    "end-case";
+    "begin";
+    "end";
+    "var";
+    "integer";
+    "boolean";
+    "lovelace-leq";
+    "require-value-leq";
+    "bound";
+    "require-len";
+    "list";
+    "threshold";
+    "of";
+    "and";
+    "spending";
+    "minting";
+    "rewarding";
+    "certifying";
+    "voting";
+    "proposing";
+    "unit";
+    "true";
+    "false";
+    "opaque";
+    "require-tx-signed-by";
+    "require-tx-signer-count";
+    "require-tx-lower-bound";
+    "require-tx-value-paid-to";
+  ]
+
+let operator_tokens =
+  [
+    "=";
+    "<>";
+    "<";
+    ">";
+    "<=";
+    ">=";
+    ":=";
+    "+";
+    "-";
+    "*";
+    "/";
+    "==";
+    "(";
+    ")";
+    "[";
+    "]";
+    "{";
+    "}";
+    ",";
+    ";";
+    ":";
+    ".";
+  ]
+
+let validate_authorized_token token =
+  if contains_quote token && not (properly_quoted token) then
+    Some
+      (Printf.sprintf
+         "residual SC surface: malformed quoting in authorized PKH token %S"
+         token)
+  else
+    let normalized = strip_q token |> String.lowercase_ascii in
+    if List.mem normalized reserved_tokens then
+      Some
+        (Printf.sprintf
+           "residual SC surface: reserved structural token %S cannot be an \
+            authorized PKH"
+           token)
+    else if List.mem normalized operator_tokens then
+      Some
+        (Printf.sprintf
+           "residual SC surface: operator token %S cannot be an authorized PKH"
+           token)
+    else None
+
 let is_comment s =
   let t = String.trim s in
-  t = "" || (String.length t > 0 && t.[0] = '#')
+  t = ""
+  || (String.length t > 0 && t.[0] = '#')
+  || String.starts_with ~prefix:"//" t
 
 let split_words s =
   let len = String.length s in
@@ -64,6 +205,9 @@ let first_duplicate xs =
         if List.mem x seen then Some x else loop (x :: seen) rest
   in
   loop [] xs
+
+let is_residual_candidate line =
+  String.starts_with ~prefix:"require-tx-" (String.lowercase_ascii line)
 
 let validate_signer_count ~(threshold : int) ~(authorized : string list) :
     string option =
@@ -97,7 +241,10 @@ let parse_legs (src : string) : parse_result =
   let legs = ref [] in
   let residual_kw = ref false in
   let signer_count_seen = ref false in
+  let lower_bound_seen = ref false in
+  let value_paid_to_seen = ref false in
   let err = ref None in
+  let residual_candidate = List.exists is_residual_candidate lines in
   List.iter
     (fun line ->
       if !err = None then
@@ -105,20 +252,23 @@ let parse_legs (src : string) : parse_result =
         let toks = split_words line in
         match toks with
         | [] -> ()
-        | "program" :: _ | "Program" :: _ -> ()
-        | "params" :: _ | "purpose" :: _ -> ()
-        | "accept" :: _ | "Accept" :: _ -> ()
-        | "reject" :: _ | "Reject" :: _ when !residual_kw ->
+        | a :: _ when String.lowercase_ascii a = "program" -> ()
+        | a :: _ when String.lowercase_ascii a = "params" -> ()
+        | a :: _ when String.lowercase_ascii a = "purpose" -> ()
+        | a :: _ when String.lowercase_ascii a = "accept" -> ()
+        | a :: _ when String.lowercase_ascii a = "reject" && residual_candidate ->
             err :=
               Some
                 "residual SC surface: REJECT is not allowed (use ACCEPT; \
                  missing requirements reject on-chain)"
-        | "reject" :: _ | "Reject" :: _ ->
+        | a :: _ when String.lowercase_ascii a = "reject" ->
             (* Ordinary case/when reject branches → not residual SC route. *)
             ()
         | a :: b :: [] when String.lowercase_ascii a = "require-tx-signed-by" ->
             residual_kw := true;
-            legs := Signer (strip_q b) :: !legs
+            (match validate_authorized_token b with
+            | Some msg -> err := Some msg
+            | None -> legs := Signer (strip_q b) :: !legs)
         | a :: threshold_token :: authorized
           when String.lowercase_ascii a = "require-tx-signer-count" ->
             residual_kw := true;
@@ -138,11 +288,14 @@ let parse_legs (src : string) : parse_result =
                           integer %S"
                          threshold_token)
               | Some threshold -> (
-                  let authorized = List.map strip_q authorized in
-                  match validate_signer_count ~threshold ~authorized with
+                  match List.find_map validate_authorized_token authorized with
                   | Some msg -> err := Some msg
                   | None ->
-                      legs := Signer_count (threshold, authorized) :: !legs))
+                      let authorized = List.map strip_q authorized in
+                      (match validate_signer_count ~threshold ~authorized with
+                      | Some msg -> err := Some msg
+                      | None ->
+                          legs := Signer_count (threshold, authorized) :: !legs)))
         | a :: [] when String.lowercase_ascii a = "require-tx-signer-count" ->
             residual_kw := true;
             if !signer_count_seen then
@@ -159,30 +312,44 @@ let parse_legs (src : string) : parse_result =
         | a :: b :: [] when String.lowercase_ascii a = "require-tx-lower-bound"
           -> (
             residual_kw := true;
-            match int_of_string_opt b with
-            | Some n -> legs := Valid n :: !legs
-            | None ->
-                err :=
-                  Some
-                    (Printf.sprintf
-                       "residual SC surface: invalid lower-bound int %S" b))
+            if !lower_bound_seen then
+              err :=
+                Some
+                  "residual SC surface: multiple lower-bound clauses \
+                   (require-tx-lower-bound) are not allowed"
+            else (
+              lower_bound_seen := true;
+              match int_of_string_opt b with
+              | Some n -> legs := Valid n :: !legs
+              | None ->
+                  err :=
+                    Some
+                      (Printf.sprintf
+                         "residual SC surface: invalid lower-bound int %S" b)))
         | a :: b :: c :: []
           when String.lowercase_ascii a = "require-tx-value-paid-to" -> (
             residual_kw := true;
-            match int_of_string_opt c with
-            | Some n -> legs := Paid (strip_q b, n) :: !legs
-            | None ->
-                err :=
-                  Some
-                    (Printf.sprintf
-                       "residual SC surface: invalid value-paid-to need %S" c))
+            if !value_paid_to_seen then
+              err :=
+                Some
+                  "residual SC surface: multiple value-paid-to clauses \
+                   (require-tx-value-paid-to) are not allowed"
+            else (
+              value_paid_to_seen := true;
+              match int_of_string_opt c with
+              | Some n -> legs := Paid (strip_q b, n) :: !legs
+              | None ->
+                  err :=
+                    Some
+                      (Printf.sprintf
+                         "residual SC surface: invalid value-paid-to need %S" c)))
         | _ when String.starts_with ~prefix:"require-tx-" low ->
             residual_kw := true;
             err :=
               Some
                 (Printf.sprintf
                    "residual SC surface: malformed residual require %S" line)
-        | _ when !residual_kw ->
+        | _ when residual_candidate ->
             (* After residual-tx requires started, no other surface lines. *)
             err :=
               Some

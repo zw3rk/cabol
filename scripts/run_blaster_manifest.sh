@@ -37,6 +37,9 @@ Environment:
                                   label, status, elapsed_ms, command.
                                   This is target-level profiling only; it
                                   does not log internal #prep_uplc phases.
+  BLASTER_LAKE_TSTACK_KB=N       Give root CabolBlaster Lean jobs an explicit
+                                  thread stack of N KiB via Lake moreLeanArgs.
+                                  Experimental; requires BLASTER_LAKE_REUSE=0.
   BLASTER_LAKE_PREP_TRACE=1      Patch PlutusCore's #prep_uplc command in
                                   this generated project to emit phase logs.
                                   Requires BLASTER_LAKE_REUSE=0.
@@ -683,6 +686,54 @@ patch_prep_cek() {
   echo -e "${YELLOW}enabled #prep_uplc specialized CEK preparation:${NC} $prep" >&2
 }
 
+patch_lake_tstack() {
+  local workspace=$1
+  local stack_kb="${BLASTER_LAKE_TSTACK_KB:-}"
+  local lakefile="$workspace/lakefile.lean"
+
+  if [ -z "$stack_kb" ]; then
+    return 0
+  fi
+  if ! [[ "$stack_kb" =~ ^[0-9]+$ ]] || [ "$stack_kb" -eq 0 ]; then
+    echo -e "${RED}BLASTER_LAKE_TSTACK_KB must be a positive integer:${NC} $stack_kb" >&2
+    return 2
+  fi
+  if [ "$dry_run" = "1" ] || [ "$dry_run" = "true" ]; then
+    return 0
+  fi
+  if [ ! -f "$lakefile" ]; then
+    echo -e "${RED}cannot set BLASTER_LAKE_TSTACK_KB; lakefile.lean not found:${NC} $lakefile" >&2
+    return 1
+  fi
+
+  "$PYTHON3" - "$lakefile" "$stack_kb" <<'PY'
+from pathlib import Path
+import re
+import sys
+
+path = Path(sys.argv[1])
+stack_kb = sys.argv[2]
+text = path.read_text(encoding="utf-8")
+arg = f'--tstack={stack_kb}'
+
+if re.search(r'--tstack=[0-9]+', text):
+    text = re.sub(r'--tstack=[0-9]+', arg, text, count=1)
+else:
+    anchor = 'lean_lib «CabolBlaster» where\n'
+    if anchor not in text:
+        raise SystemExit(f"root CabolBlaster library stanza not found: {path}")
+    text = text.replace(
+        anchor,
+        anchor + f'  moreLeanArgs := #["{arg}"]\n',
+        1,
+    )
+
+path.write_text(text, encoding="utf-8")
+PY
+
+  echo -e "${YELLOW}enabled Lean thread stack: ${stack_kb} KiB (${lakefile})${NC}" >&2
+}
+
 patch_prep_cek_legacy_list_cases() {
   local workspace=$1
   local prep="$workspace/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean"
@@ -710,8 +761,8 @@ patch_prep_cek_legacy_list_cases() {
   fi
 
   local data_done=0 pair_done=0
-  grep -qF "return cabolMkDataListCaseState xs onCons onNil" "$prep" && data_done=1
-  grep -qF "return cabolMkPairDataListCaseState xs onCons onNil" "$prep" && pair_done=1
+  grep -qF "return .done (cabolMkDataListCaseState xs onCons onNil)" "$prep" && data_done=1
+  grep -qF "return .done (cabolMkPairDataListCaseState xs onCons onNil)" "$prep" && pair_done=1
   if [ "$data_done" = "1" ] && { [ "$data_only" = "1" ] || [ "$pair_done" = "1" ]; }; then
     echo -e "${YELLOW}BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES already present (data_only=${data_only}):${NC} $prep" >&2
     return 0
@@ -735,7 +786,7 @@ def replace_once(src: str, old: str, new: str, label: str) -> str:
 data_old = """  | .unknown xs =>
       let some opCode := cabolListOpCode? op
         | cabolSelectedError remaining s!"unsupported DataList op {op}" (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstDataList xs)))
-      return cabolMkResidualOp ``cabolRunDataListOpResidual remaining stack opCode xs
+      return .done (cabolMkResidualOp ``cabolRunDataListOpResidual remaining stack opCode xs)
 """
 # Deep case branches (CTF-06/07/09): full cabolRunCek of both arms.
 # Shallow (bank-04 DATA_ONLY): residual continueValue only — avoids exponential
@@ -756,7 +807,7 @@ data_new_deep = """  | .unknown xs =>
           cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.true))))
         else
           pure cabolMkStateError
-      return cabolMkDataListCaseState xs onCons onNil
+      return .done (cabolMkDataListCaseState xs onCons onNil)
 """
 data_new_shallow = """  | .unknown xs =>
       let onCons ← Meta.withLocalDeclD `h (mkConst ``PlutusCore.Data.Data) fun h =>
@@ -774,13 +825,13 @@ data_new_shallow = """  | .unknown xs =>
           cabolMkResidual3 ``cabolContinueValue remaining stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.true)))
         else
           cabolMkStateError
-      return cabolMkDataListCaseState xs onCons onNil
+      return .done (cabolMkDataListCaseState xs onCons onNil)
 """
 data_new = data_new_shallow if data_only else data_new_deep
 pair_old = """  | .unknown xs =>
       let some opCode := cabolListOpCode? op
         | cabolSelectedError remaining s!"unsupported PairDataList op {op}" (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairDataList xs)))
-      return cabolMkResidualOp ``cabolRunPairDataListOpResidual remaining stack opCode xs
+      return .done (cabolMkResidualOp ``cabolRunPairDataListOpResidual remaining stack opCode xs)
 """
 pair_new = """  | .unknown xs =>
       let pairType := cabolDataPairType
@@ -799,7 +850,7 @@ pair_new = """  | .unknown xs =>
           cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.true))))
         else
           pure cabolMkStateError
-      return cabolMkPairDataListCaseState xs onCons onNil
+      return .done (cabolMkPairDataListCaseState xs onCons onNil)
 """
 
 text = replace_once(text, data_old, data_new, "DataList unknown branch")
@@ -853,12 +904,12 @@ def replace_once(old: str, new: str) -> None:
     text = text.replace(old, new, 1)
 
 replace_once(
-    "partial def cabolRunCek (remaining : Nat) (sigma : Expr) : TermElabM Expr := do\n"
+    "partial def cabolRunCekStep (remaining : Nat) (sigma : Expr) : TermElabM cabolCekAction := do\n"
     "  let sigma ← whnf sigma\n",
-    "partial def cabolRunCek (remaining : Nat) (sigma : Expr) : TermElabM Expr := do\n"
+    "partial def cabolRunCekStep (remaining : Nat) (sigma : Expr) : TermElabM cabolCekAction := do\n"
     "  let sigma ← whnf sigma\n"
     "  if remaining % 250 == 0 then\n"
-    "    logInfo s!\"[cabol-prep-cek-trace] run remaining={remaining} head={cabolExprHead? sigma} depth={sigma.approxDepth.toNat}\"\n",
+    "    logInfo s!\"[cabol-prep-cek-trace] step remaining={remaining} head={cabolExprHead? sigma} depth={sigma.approxDepth.toNat}\"\n",
 )
 
 replace_once(
@@ -9286,6 +9337,7 @@ ws_unlock() {
 
 build_in_project() {
   ( cd "$project_dir"
+    patch_lake_tstack "$project_dir"
     run_lake "update" "${LAKE_CMD[@]}" update
     patch_optimize_product "$project_dir"
     patch_residual_bridges "$project_dir"
@@ -9402,7 +9454,7 @@ if [ "$dry_run" != "1" ] && [ "$dry_run" != "true" ] && \
 fi
 
 if [ "$dry_run" != "1" ] && [ "$dry_run" != "true" ] && \
-   { truthy "${BLASTER_LAKE_PREP_TRACE:-0}" || truthy "${BLASTER_LAKE_PREP_CEK:-0}" || truthy "${BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES:-0}" || truthy "${BLASTER_LAKE_PREP_CEK_TRACE:-0}" || truthy "${BLASTER_LAKE_MATCH_FASTPATH:-0}" || truthy "${BLASTER_LAKE_PROOF_FASTPATH:-0}" || truthy "${BLASTER_LAKE_SMT_COMPAT:-0}" || truthy "${BLASTER_LAKE_OPT_TRACE:-0}" || [ -n "${BLASTER_LAKE_PREP_CHECKPOINT_CHUNK:-}" ]; } && \
+   { truthy "${BLASTER_LAKE_PREP_TRACE:-0}" || truthy "${BLASTER_LAKE_PREP_CEK:-0}" || truthy "${BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES:-0}" || truthy "${BLASTER_LAKE_PREP_CEK_TRACE:-0}" || truthy "${BLASTER_LAKE_MATCH_FASTPATH:-0}" || truthy "${BLASTER_LAKE_PROOF_FASTPATH:-0}" || truthy "${BLASTER_LAKE_SMT_COMPAT:-0}" || truthy "${BLASTER_LAKE_OPT_TRACE:-0}" || [ -n "${BLASTER_LAKE_PREP_CHECKPOINT_CHUNK:-}" ] || [ -n "${BLASTER_LAKE_TSTACK_KB:-}" ]; } && \
    { [ "$reuse" = "1" ] || [ "$reuse" = "true" ]; }; then
   echo -e "${RED}Blaster source patching requires BLASTER_LAKE_REUSE=0:${NC} refusing to patch the shared Lake workspace cache" >&2
   exit 2
