@@ -65,6 +65,7 @@ module Basic_check = Basic_check
 module Basic_signer_residual = Basic_signer_residual
 module Basic_signer_envelope = Basic_signer_envelope
 module Basic_vesting_residual = Basic_vesting_residual
+module Basic_fc05_residual = Basic_fc05_residual
 module Residual = Residual
 module Surface = Surface
 module Syntax = Syntax
