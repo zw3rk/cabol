@@ -6226,9 +6226,154 @@ let test_w11_vesting_source_programs _ =
        (Eval_reference.evaluate_validator_with_data refund_arts
           (claim_data [ "other" ] 1)))
 
+let assert_public_residual_artifact ~label source =
+  let out = Pascard.compile_source source in
+  assert_artifacts_ok ~label out;
+  match out.artifacts with
+  | None -> assert_failure (label ^ ": missing residual artifacts")
+  | Some arts ->
+      assert_equal ~msg:(label ^ ": residual mode")
+        (Some Backend_artifacts.Residual) arts.residual_mode;
+      assert_equal ~msg:(label ^ ": CLI stamp") "[RESIDUAL-SC]"
+        (Backend_artifacts.cli_stamp_of_option arts.residual_mode)
+
+let test_pc_id01_legacy_positive_routes _ =
+  List.iter
+    (fun (label, source) -> assert_public_residual_artifact ~label source)
+    [
+      ( "minimal default scaffolding",
+        "program S\nrequire-tx-signed-by alice\naccept\n" );
+      ( "explicit canonical scaffolding",
+        "program S\nparams ctx\npurpose spending\nrequire-tx-signed-by alice\naccept\n"
+      );
+      ( "case-insensitive commented scaffolding",
+        "# header\n// metadata\nPROGRAM S\nPARAMS ctx\nPURPOSE SPENDING\n\
+         REQUIRE-TX-SIGNED-BY alice\nACCEPT\n" );
+      ( "FC03 signer count",
+        "program M\nrequire-tx-signer-count 2 a1 a2 a3\naccept\n" );
+      ( "FC01/FC05 composite chain",
+        "program S3\nrequire-tx-signed-by ben\nrequire-tx-lower-bound 1000\n\
+         require-tx-value-paid-to ben 40\naccept\n" );
+    ]
+
+let test_pc_id01_malformed_scaffolding_fails_closed _ =
+  let cases =
+    [
+      ( "missing program",
+        "require-tx-signed-by alice\naccept\n",
+        "program" );
+      ( "bare program",
+        "program\nrequire-tx-signed-by alice\naccept\n",
+        "program" );
+      ( "extra program token",
+        "program S extra\nrequire-tx-signed-by alice\naccept\n",
+        "program" );
+      ( "duplicate program",
+        "program S\nprogram T\nrequire-tx-signed-by alice\naccept\n",
+        "program" );
+      ( "residual before program",
+        "require-tx-signed-by alice\nprogram S\naccept\n",
+        "program" );
+      ( "bare params",
+        "program S\nparams\nrequire-tx-signed-by alice\naccept\n",
+        "params" );
+      ( "extra params token",
+        "program S\nparams ctx extra\nrequire-tx-signed-by alice\naccept\n",
+        "params" );
+      ( "wrong params name",
+        "program S\nparams other\nrequire-tx-signed-by alice\naccept\n",
+        "params" );
+      ( "duplicate params",
+        "program S\nparams ctx\nparams ctx\nrequire-tx-signed-by alice\naccept\n",
+        "params" );
+      ( "params after residual body",
+        "program S\nrequire-tx-signed-by alice\nparams ctx\naccept\n",
+        "params" );
+      ( "bare purpose",
+        "program S\npurpose\nrequire-tx-signed-by alice\naccept\n",
+        "purpose" );
+      ( "unknown purpose",
+        "program S\npurpose minting\nrequire-tx-signed-by alice\naccept\n",
+        "purpose" );
+      ( "extra purpose token",
+        "program S\npurpose spending extra\nrequire-tx-signed-by alice\naccept\n",
+        "purpose" );
+      ( "duplicate purpose",
+        "program S\npurpose spending\npurpose spending\nrequire-tx-signed-by alice\n\
+         accept\n",
+        "purpose" );
+      ( "purpose after residual body",
+        "program S\nrequire-tx-signed-by alice\npurpose spending\naccept\n",
+        "purpose" );
+      ( "purpose certifying rejected",
+        "program S\npurpose certifying\nrequire-tx-signed-by alice\naccept\n",
+        "purpose" );
+      ( "purpose minting rejected",
+        "program S\npurpose minting\nrequire-tx-signed-by alice\naccept\n",
+        "purpose" );
+      ( "purpose rewarding rejected",
+        "program S\npurpose rewarding\nrequire-tx-signed-by alice\naccept\n",
+        "purpose" );
+      ( "purpose voting rejected",
+        "program S\npurpose voting\nrequire-tx-signed-by alice\naccept\n",
+        "purpose" );
+      ( "purpose proposing rejected",
+        "program S\npurpose proposing\nrequire-tx-signed-by alice\naccept\n",
+        "purpose" );
+      ( "missing accept",
+        "program S\nrequire-tx-signed-by alice\n",
+        "accept" );
+      ( "extra accept token",
+        "program S\nrequire-tx-signed-by alice\naccept extra\n",
+        "accept" );
+      ( "duplicate accept",
+        "program S\nrequire-tx-signed-by alice\naccept\naccept\n",
+        "accept" );
+      ( "accept before residual body",
+        "program S\naccept\nrequire-tx-signed-by alice\n",
+        "accept" );
+      ( "substantive line after accept",
+        "program S\nrequire-tx-signed-by alice\naccept\nlet x = 1\n",
+        "accept" );
+    ]
+  in
+  List.iter
+    (fun (label, source, message) ->
+      try assert_public_residual_error ~source ~message
+      with exn ->
+        assert_failure
+          (Printf.sprintf "%s: %s" label (Printexc.to_string exn)))
+    cases
+
+let test_pc_id01_residual_purpose_override_fails_closed _ =
+  let source =
+    "program S\nrequire-tx-signed-by alice\naccept\n"
+  in
+  let out =
+    Pascard.compile_source
+      ~purpose:(Some Cabol_kernel.Script_context.Minting)
+      source
+  in
+  assert_equal ~msg:"non-Spending override has no artifacts" None out.artifacts;
+  assert_bool "non-Spending override is a parser error"
+    (Diagnostic.has_error out.diagnostics);
+  assert_bool "non-Spending override explains the ignored purpose"
+    (List.exists
+       (fun (d : Diagnostic.t) ->
+         d.code = "PC-RESIDUAL-SC"
+         && contains_substr (String.lowercase_ascii d.message) "purpose"
+         && contains_substr (String.lowercase_ascii d.message) "spending")
+       out.diagnostics)
+
 let suite =
   "pascard"
   >::: [
+         "PC-ID-01 legacy residual positive routes"
+         >:: test_pc_id01_legacy_positive_routes;
+         "PC-ID-01 malformed residual scaffolding fails closed"
+         >:: test_pc_id01_malformed_scaffolding_fails_closed;
+         "PC-ID-01 residual purpose override fails closed"
+         >:: test_pc_id01_residual_purpose_override_fails_closed;
          "W8-001 surface source residual SC compile+BE-009"
          >:: test_w8_001_surface_source_residual_sc;
          "W8-001 surface signer-only residual SC"

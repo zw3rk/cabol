@@ -178,6 +178,8 @@ make test-blaster-status 24/24.
   Product closure remains **24/24**; rebuildable residual UL remains **6/7**.
   Next proof route must introduce a smaller checked certificate/decision-DAG
   cutpoint, not a larger timeout.
+- Paste-ready Wave-9 objective: `lode/GOAL-PROMPT-WAVE9.md` (Luna workhorse via
+  middle-manager shell dispatch; proof-clean certificate/checker cutpoint).
 
 ## P0 — Docs / status honesty (low risk, high clarity)
 
