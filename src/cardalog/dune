@@ -5,8 +5,8 @@
 (library
  (name cabol_cardalog)
  (public_name cabol.cardalog)
- (libraries cabol.backend cabol.cps cabol.common cabol.kernel)
- (modules cardalog smoke facts relcore residual_sc residual_sc_surface surface))
+ (libraries cabol.backend cabol.cps cabol.common cabol.kernel zarith)
+ (modules cardalog smoke facts relcore residual_sc residual_sc_surface surface syntax))
 
 ; W14 CLOG-6 — CardaLog CLI: explain (host tree) / compile (residual) / version.
 (executable
