@@ -6,7 +6,8 @@
  (name cabol_adabasic)
  (public_name cabol.adabasic)
  (libraries cabol.backend cabol.cps cabol.common cabol.kernel zarith)
- (modules adabasic smoke basic_ir basic_types basic_core basic_type_check basic_check residual
+ (modules adabasic smoke basic_ir basic_types basic_core basic_type_check basic_check
+   basic_eval_validation basic_eval residual
   residual_sc residual_sc_surface surface syntax syntax_ast syntax_parser
   syntax_type_parser syntax_function_parser syntax_format))
 

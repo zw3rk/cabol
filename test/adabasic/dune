@@ -1,8 +1,8 @@
 ; AdaBasic package smoke (Gate 4): compile_from_cps under No_fields.
 
 (tests
- (names test_adabasic)
- (modules test_adabasic)
+ (names test_adabasic test_basic_eval)
+ (modules test_adabasic test_basic_eval)
  (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
  (deps ../../src/adabasic/adabasic_main.exe)
  (package cabol))
