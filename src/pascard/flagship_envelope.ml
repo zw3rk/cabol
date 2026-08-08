@@ -4,6 +4,7 @@ module Arts = Cabol_backend.Backend_artifacts
 module Compile = Cabol_backend.Compile
 module Diagnostic = Cabol_backend.Diagnostic
 module Eval = Cabol_backend.Eval_reference
+module Source_map = Cabol_backend.Source_map_v3
 module U = Cabol_uplc.Uplc_ast
 module Process = Flagship_process
 
@@ -121,18 +122,18 @@ let source_map_gap =
   ^ "(shared residual predicate builder sets emit_source_map=false)"
 
 let validate_source_map_v3 text =
-  match Source_map_v3.parse text with
-  | Error _ as error -> error
+  match Source_map.decode ~empty_policy:Source_map.Require_nonempty text with
+  | Error error -> Error (Source_map.error_to_string error)
   | Ok parsed ->
       Ok
-        { byte_count = parsed.byte_count;
-          source_count = parsed.source_count;
-          name_count = parsed.name_count;
-          decoded_vlq_segments = parsed.decoded_vlq_segments }
+        { byte_count = parsed.stats.byte_count;
+          source_count = parsed.stats.source_count;
+          name_count = parsed.stats.name_count;
+          decoded_vlq_segments = parsed.stats.segment_count }
 
 let mapped_source_map_names text =
-  match Source_map_v3.parse text with
-  | Error _ as error -> error
+  match Source_map.decode ~empty_policy:Source_map.Require_nonempty text with
+  | Error error -> Error (Source_map.error_to_string error)
   | Ok parsed -> Ok parsed.mapped_names
 
 let source_map_status = function

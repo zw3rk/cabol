@@ -64,6 +64,14 @@ val evaluate_artifact : artifact -> Cabol_uplc.Uplc_ast.data -> Cabol_backend.Ev
 val evaluate : compiled -> Cabol_uplc.Uplc_ast.data -> Cabol_backend.Eval_reference.t
 val source_map_evidence : artifact -> (source_site list, string) result
 
+(** Test-only pure source-map classification seam. *)
+module For_test : sig
+  val source_map_evidence :
+    string ->
+    (string * Cabol_common.Ast.loc) list ->
+    (source_site list, string) result
+end
+
 val measure_artifact :
   ?command:string ->
   ?timeout_seconds:float ->

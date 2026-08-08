@@ -254,6 +254,12 @@ let test_source_map_validation _ =
   | Error _ -> ());
   (match
      E.validate_source_map_v3
+       "{\"version\":3,\"sources\":[],\"names\":[],\"mappings\":\"\"}"
+   with
+  | Ok _ -> assert_failure "empty source map accepted"
+  | Error _ -> ());
+  (match
+     E.validate_source_map_v3
        "{\"version\":3,\"sources\":[\"s\"],\"names\":[],\"mappings\":\"ADAA\"}"
    with
   | Ok _ -> assert_failure "negative source index accepted"

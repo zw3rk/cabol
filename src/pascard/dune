@@ -33,11 +33,10 @@
   residual_sc_surface
   recovery_vault
   measurement_tools
-  source_map_v3
   vesting_portfolio
   flagship_envelope
   flagship_process)
- (private_modules flagship_process measurement_tools source_map_v3))
+(private_modules flagship_process measurement_tools))
 
 (executable
  (public_name pascard)
