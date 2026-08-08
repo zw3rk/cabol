@@ -193,6 +193,7 @@ assert_contains "$stack_lakefile" 'moreLeanArgs := #["--tstack=65520"]'
 stack_again_output=$(BLASTER_LAKE_REUSE=0 \
   BLASTER_LAKE_TSTACK_KB=65520 \
   LAKE="$profile_lake" \
+  PROFILE_LAKE_LOG="$tmpdir/stack-again-lake.log" \
   "$RUNNER" "$stack_project" CabolBlaster.Diagnostics 2>&1)
 assert_contains "$stack_again_output" "enabled Lean thread stack: 65520 KiB"
 stack_arg_count=$(grep -o -- '--tstack=65520' "$stack_project/lakefile.lean" | wc -l | tr -d ' ')
