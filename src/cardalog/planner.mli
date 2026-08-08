@@ -28,7 +28,19 @@ type finite_bound = {
   maximum : Z.t;
 }
 
+type aggregate_operation =
+  | Count
+  | Sum of {
+      value_name : string;
+      value_selector : Checked.term;
+      value_span : Syntax.span;
+      value_target_span : Syntax.span;
+      value_column : int;
+      value_type : Checked.typ;
+    }
+
 type aggregate_evidence = {
+  operation : aggregate_operation;
   aggregate_span : Syntax.span;
   target_span : Syntax.span;
   result_span : Syntax.span;

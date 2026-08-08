@@ -61,6 +61,11 @@ type aggregate =
       name : string located;
       result : term located;
     }
+  | Sum of {
+      name : string located;
+      value : term located;
+      result : term located;
+    }
 type comparison_operator = Greater_equal | Less_equal
 type comparison = {
   left : term located;
@@ -79,25 +84,20 @@ type predicate_decl = {
   determinism : determinism located;
   multiplicity : multiplicity_annotation located option;
 }
-
 type rule = {
   head : atom located;
   body : goal located list;
 }
-
 type statement =
   | Predicate of predicate_decl
   | Fact of atom located
   | Rule of rule
   | Query of goal located list
-
 type program = statement located list
-
 type parse_error = {
   span : span;
   message : string;
 }
-
 exception Lex_failure of parse_error
 exception Syntax_failure of parse_error
 
@@ -116,14 +116,11 @@ type token_kind =
   | Question
   | Greater_equal
   | Eof
-
 type token = {
   kind : token_kind;
   span : span;
 }
-
 let make_position ~filename ~line ~column = { filename; line; column }
-
 let make_span ~filename ~start_line ~start_column ~end_line ~end_column =
   {
     start_pos =
@@ -136,7 +133,6 @@ let point_span filename line column =
     ~end_column:column
 
 let located node span = { node; span }
-
 let fail span message = raise (Syntax_failure { span; message })
 let lex_fail span message = raise (Lex_failure { span; message })
 
@@ -145,7 +141,6 @@ let is_uppercase c = c >= 'A' && c <= 'Z'
 let is_digit c = c >= '0' && c <= '9'
 let is_ident_start c = is_lowercase c || is_uppercase c || c = '_'
 let is_ident_char c = is_ident_start c || is_digit c
-
 let is_lower_identifier s =
   String.length s > 0 && is_lowercase s.[0]
 
@@ -344,13 +339,11 @@ type parser = {
 }
 
 let current parser = parser.tokens.(parser.index)
-
 let advance parser =
   let tok = current parser in
   if parser.index < Array.length parser.tokens - 1 then
     parser.index <- parser.index + 1;
   tok
-
 let token_name = function
   | Ident s -> Printf.sprintf "identifier `%s`" s
   | Integer_token s -> Printf.sprintf "integer `%s`" s
@@ -366,13 +359,11 @@ let token_name = function
   | Question -> "question mark `?`"
   | Greater_equal -> "`>=`"
   | Eof -> "end of input"
-
 let expect parser predicate description =
   let tok = current parser in
   if predicate tok.kind then advance parser
   else fail tok.span (Printf.sprintf "expected %s, found %s" description
                         (token_name tok.kind))
-
 let expect_ident parser description =
   match (current parser).kind with
   | Ident value ->
@@ -383,7 +374,6 @@ let expect_ident parser description =
       fail tok.span
         (Printf.sprintf "expected %s, found %s" description
            (token_name tok.kind))
-
 let expect_word parser word description =
   match (current parser).kind with
   | Ident value when String.equal value word ->
@@ -393,12 +383,10 @@ let expect_word parser word description =
       fail tok.span
         (Printf.sprintf "expected %s `%s`, found %s" description word
            (token_name tok.kind))
-
 let expect_dot parser context =
   expect parser
     (function Dot -> true | _ -> false)
     (Printf.sprintf "`.` after %s" context)
-
 let is_token kind wanted =
   match (kind, wanted) with
   | Left_paren, Left_paren
@@ -413,29 +401,24 @@ let is_token kind wanted =
   | Greater_equal, Greater_equal
   | Eof, Eof -> true
   | _ -> false
-
 let parse_integer span text =
   try Integer_literal (Z.of_string text)
   with Invalid_argument _ ->
     fail span (Printf.sprintf "invalid integer term `%s`" text)
-
 let type_name_of_string = function
   | "integer" -> Integer
   | "string" -> String
   | name -> Named name
-
 let mode_of_string = function
   | "in" -> Some In
   | "out" -> Some Out
   | _ -> None
-
 let determinism_of_string = function
   | "det" -> Some Det
   | "semidet" -> Some Semidet
   | "multi" -> Some Multi
   | "nondet" -> Some Nondet
   | _ -> None
-
 let rec parse_term parser =
   match (current parser).kind with
   | Integer_token text ->
@@ -496,7 +479,6 @@ and parse_terms parser =
           fail tok.span "expected `,` or `)` between terms"
     in
     more [ parse_term parser ]
-
 let parse_atom parser =
   let name, name_span = expect_ident parser "a lower-case predicate name" in
   if not (is_lower_identifier name) then
@@ -521,33 +503,47 @@ let parse_atom parser =
       start_pos = name_span.start_pos;
       end_pos = close_span.end_pos;
     }
-
-let parse_count_goal parser ~negated ~start_span =
-  let count_tok =
+let parse_aggregate_goal parser ~negated ~start_span =
+  let builtin_tok =
     expect parser
-      (function Ident "count" -> true | _ -> false)
-      "aggregate builtin `count`"
+      (function Ident ("count" | "sum") -> true | _ -> false)
+      "aggregate builtin `count` or `sum`"
   in
-  let _ = expect parser (function Left_paren -> true | _ -> false) "`(` after `count`" in
+  let builtin =
+    match builtin_tok.kind with
+    | Ident name -> name
+    | _ -> fail builtin_tok.span "expected aggregate builtin `count` or `sum`"
+  in
+  let _ = expect parser (function Left_paren -> true | _ -> false)
+      ("`(` after `" ^ builtin ^ "`") in
   let relation = parse_atom parser in
-  let _ = expect parser (function Comma -> true | _ -> false) "`,` after counted relation" in
-  let result = parse_term parser in
-  let close_tok = expect parser (function Right_paren -> true | _ -> false) "`)` after count result" in
+  let _ = expect parser (function Comma -> true | _ -> false)
+      "`,` after aggregate target" in
+  let value, result =
+    match builtin with
+    | "count" -> (None, parse_term parser)
+    | "sum" ->
+        let value = parse_term parser in
+        let _ =
+          expect parser (function Comma -> true | _ -> false) "`,` after sum value selector" in
+        (Some value, parse_term parser)
+    | _ ->
+        fail builtin_tok.span "expected aggregate builtin `count` or `sum`"
+  in
+  let close_tok = expect parser (function Right_paren -> true | _ -> false)
+      ("`)` after " ^ builtin ^ " result") in
   let aggregate_span =
-    {
-      start_pos = count_tok.span.start_pos;
-      end_pos = close_tok.span.end_pos;
-    }
+    { start_pos = builtin_tok.span.start_pos; end_pos = close_tok.span.end_pos }
   in
   let aggregate =
     located
-      (Count { name = located "count" count_tok.span; result })
+      (match value with
+       | None -> Count { name = located builtin builtin_tok.span; result }
+       | Some value -> Sum { name = located builtin builtin_tok.span; value; result })
       aggregate_span
   in
   let goal_span =
-    if negated then
-      { start_pos = start_span.start_pos; end_pos = aggregate_span.end_pos }
-    else aggregate_span
+    { start_pos = start_span.start_pos; end_pos = close_tok.span.end_pos }
   in
   located
     { negated; atom = relation; aggregate = Some aggregate; comparison = None }
@@ -556,10 +552,10 @@ let token_at parser offset =
   let index = parser.index + offset in
   if index < Array.length parser.tokens then Some parser.tokens.(index).kind
   else None
-let looks_like_count_aggregate parser =
+let looks_like_aggregate parser =
   match (token_at parser 0, token_at parser 1, token_at parser 2, token_at parser 3) with
-  | Some (Ident "count"), Some Left_paren, Some (Ident relation),
-    Some Left_paren -> is_lower_identifier relation
+  | Some (Ident ("count" | "sum")), Some Left_paren, Some (Ident relation), Some Left_paren ->
+      is_lower_identifier relation
   | _ -> false
 let looks_like_relation_goal parser =
   match (token_at parser 0, token_at parser 1) with
@@ -622,8 +618,8 @@ let parse_goal parser =
     | _ -> false
   in
   match (current parser).kind with
-  | Ident "count" when looks_like_count_aggregate parser ->
-      parse_count_goal parser ~negated ~start_span
+  | Ident ("count" | "sum") when looks_like_aggregate parser ->
+      parse_aggregate_goal parser ~negated ~start_span
   | _ when looks_like_relation_goal parser
            && not (looks_like_compound_comparison parser) ->
       let atom = parse_atom parser in
@@ -957,7 +953,11 @@ let string_of_goal goal =
       | None -> prefix ^ string_of_atom goal.node.atom
       | Some { node = Count { name; result }; _ } ->
           Printf.sprintf "%s%s(%s, %s)" prefix name.node
-            (string_of_atom goal.node.atom) (string_of_term result))
+            (string_of_atom goal.node.atom) (string_of_term result)
+      | Some { node = Sum { name; value; result }; _ } ->
+          Printf.sprintf "%s%s(%s, %s, %s)" prefix name.node
+            (string_of_atom goal.node.atom) (string_of_term value)
+            (string_of_term result))
 
 let string_of_statement statement =
   match statement.node with
