@@ -454,7 +454,7 @@ let compile_program ?config ?purpose (prog : Ast.program) :
 let compile_source ?config ?purpose (src : string) :
     Compile.compile_outcome =
   (* W8-001: residual SC surface require-tx-* forms route to Residual_sc_pred. *)
-  match Residual_sc_surface.try_compile src with
+  match Residual_sc_surface.try_compile ?purpose src with
   | Some out -> out
   | None -> (
       match Parse.of_string src with

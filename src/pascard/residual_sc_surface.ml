@@ -209,6 +209,16 @@ let first_duplicate xs =
 let is_residual_candidate line =
   String.starts_with ~prefix:"require-tx-" (String.lowercase_ascii line)
 
+let is_identifier s =
+  let is_alpha c =
+    ('a' <= c && c <= 'z') || ('A' <= c && c <= 'Z') || c = '_'
+  in
+  let is_alnum c = is_alpha c || ('0' <= c && c <= '9') || c = '-' in
+  let n = String.length s in
+  n > 0
+  && is_alpha s.[0]
+  && (n = 1 || String.for_all is_alnum (String.sub s 1 (n - 1)))
+
 let validate_signer_count ~(threshold : int) ~(authorized : string list) :
     string option =
   if threshold <= 0 then
@@ -240,128 +250,251 @@ let parse_legs (src : string) : parse_result =
   in
   let legs = ref [] in
   let residual_kw = ref false in
+  let program_seen = ref false in
+  let params_seen = ref false in
+  let purpose_seen = ref false in
   let signer_count_seen = ref false in
   let lower_bound_seen = ref false in
   let value_paid_to_seen = ref false in
+  let body_started = ref false in
+  let accept_seen = ref false in
   let err = ref None in
   let residual_candidate = List.exists is_residual_candidate lines in
   List.iter
     (fun line ->
-      if !err = None then
+      if !err = None && residual_candidate then
         let low = String.lowercase_ascii line in
         let toks = split_words line in
-        match toks with
-        | [] -> ()
-        | a :: _ when String.lowercase_ascii a = "program" -> ()
-        | a :: _ when String.lowercase_ascii a = "params" -> ()
-        | a :: _ when String.lowercase_ascii a = "purpose" -> ()
-        | a :: _ when String.lowercase_ascii a = "accept" -> ()
-        | a :: _ when String.lowercase_ascii a = "reject" && residual_candidate ->
-            err :=
-              Some
+        let first =
+          match toks with [] -> None | token :: _ -> Some token
+        in
+        let first_is name =
+          match first with
+          | Some token -> String.equal (String.lowercase_ascii token) name
+          | None -> false
+        in
+        let set_error msg = if !err = None then err := Some msg in
+        let residual_body_started () =
+          if !accept_seen then
+            set_error
+              "residual SC surface: accept must be final; residual requirement \
+               appears after accept"
+          else if not !program_seen then
+            set_error
+              "residual SC surface: program declaration must appear before \
+               residual requirements"
+          else (
+            residual_kw := true;
+            body_started := true)
+        in
+        if !accept_seen then
+          if first_is "accept" then
+            set_error
+              "residual SC surface: duplicate accept line is not allowed"
+          else if first_is "program" then
+            set_error
+              "residual SC surface: program declaration must be unique and \
+               accept must be final"
+          else if first_is "params" then
+            set_error
+              "residual SC surface: params line must appear before the residual \
+               body and accept"
+          else if first_is "purpose" then
+            set_error
+              "residual SC surface: purpose line must appear before the residual \
+               body and accept"
+          else if String.starts_with ~prefix:"require-tx-" low then
+            set_error
+              "residual SC surface: accept must follow all residual requirements"
+          else if first_is "reject" then
+            set_error
+              "residual SC surface: REJECT is not allowed (use ACCEPT; missing \
+               requirements reject on-chain)"
+          else
+            set_error
+              (Printf.sprintf
+                 "residual SC surface: accept must be the final substantive \
+                  line; unexpected line %S"
+                 line)
+        else (
+          match toks with
+          | [] -> ()
+          | _ when first_is "program" ->
+              if !program_seen then
+                set_error
+                  "residual SC surface: duplicate program declaration is not \
+                   allowed"
+              else if !body_started then
+                set_error
+                  "residual SC surface: program declaration must appear before \
+                   the residual body"
+              else (
+                match toks with
+                | [ _; name ]
+                  when is_identifier name
+                       && not
+                            (List.mem (String.lowercase_ascii name)
+                               reserved_tokens) ->
+                    program_seen := true
+                | [ _ ] ->
+                    set_error
+                      "residual SC surface: program requires exactly one \
+                       identifier"
+                | _ ->
+                    set_error
+                      "residual SC surface: program requires exactly one \
+                       identifier")
+          | _ when first_is "params" ->
+              if not !program_seen then
+                set_error
+                  "residual SC surface: program declaration must appear before \
+                   params"
+              else if !body_started then
+                set_error
+                  "residual SC surface: params line must appear before the \
+                   residual body"
+              else if !params_seen then
+                set_error
+                  "residual SC surface: duplicate params line is not allowed"
+              else (
+                match toks with
+                | [ _; "ctx" ] -> params_seen := true
+                | _ ->
+                    set_error
+                      "residual SC surface: params line must be exactly \
+                       \"params ctx\"")
+          | _ when first_is "purpose" ->
+              if not !program_seen then
+                set_error
+                  "residual SC surface: program declaration must appear before \
+                   purpose"
+              else if !body_started then
+                set_error
+                  "residual SC surface: purpose line must appear before the \
+                   residual body"
+              else if !purpose_seen then
+                set_error
+                  "residual SC surface: duplicate purpose line is not allowed"
+              else (
+                match toks with
+                | [ _; purpose ] when String.equal (String.lowercase_ascii purpose) "spending" ->
+                    purpose_seen := true
+                | _ ->
+                    set_error
+                      "residual SC surface: purpose line must be exactly \
+                       \"purpose spending\"; only Spending is supported")
+          | _ when first_is "accept" ->
+              (match toks with
+              | [ _ ] when not !program_seen ->
+                  set_error
+                    "residual SC surface: program declaration must appear \
+                     before accept"
+              | [ _ ] ->
+                  accept_seen := true;
+                  body_started := true
+              | _ ->
+                  set_error
+                    "residual SC surface: accept must be a bare line with no \
+                     extra tokens")
+          | _ when first_is "reject" ->
+              set_error
                 "residual SC surface: REJECT is not allowed (use ACCEPT; \
                  missing requirements reject on-chain)"
-        | a :: _ when String.lowercase_ascii a = "reject" ->
-            (* Ordinary case/when reject branches → not residual SC route. *)
-            ()
-        | a :: b :: [] when String.lowercase_ascii a = "require-tx-signed-by" ->
-            residual_kw := true;
-            (match validate_authorized_token b with
-            | Some msg -> err := Some msg
-            | None -> legs := Signer (strip_q b) :: !legs)
-        | a :: threshold_token :: authorized
-          when String.lowercase_ascii a = "require-tx-signer-count" ->
-            residual_kw := true;
-            if !signer_count_seen then
-              err :=
-                Some
-                  "residual SC surface: multiple require-tx-signer-count \
-                   clauses are not allowed"
-            else (
-              signer_count_seen := true;
-              match int_of_string_opt threshold_token with
-              | None ->
-                  err :=
-                    Some
-                      (Printf.sprintf
-                         "residual SC surface: invalid signer-count threshold \
-                          integer %S"
-                         threshold_token)
-              | Some threshold -> (
-                  match List.find_map validate_authorized_token authorized with
-                  | Some msg -> err := Some msg
+          | a :: b :: [] when String.lowercase_ascii a = "require-tx-signed-by" ->
+              residual_body_started ();
+              if !err = None then
+                (match validate_authorized_token b with
+                | Some msg -> set_error msg
+                | None -> legs := Signer (strip_q b) :: !legs)
+          | a :: threshold_token :: authorized
+            when String.lowercase_ascii a = "require-tx-signer-count" ->
+              residual_body_started ();
+              if !err = None then (
+                if !signer_count_seen then
+                  set_error
+                    "residual SC surface: multiple require-tx-signer-count \
+                     clauses are not allowed"
+                else (
+                  signer_count_seen := true;
+                  match int_of_string_opt threshold_token with
                   | None ->
-                      let authorized = List.map strip_q authorized in
-                      (match validate_signer_count ~threshold ~authorized with
-                      | Some msg -> err := Some msg
+                      set_error
+                        (Printf.sprintf
+                           "residual SC surface: invalid signer-count threshold \
+                            integer %S"
+                           threshold_token)
+                  | Some threshold -> (
+                      match List.find_map validate_authorized_token authorized with
+                      | Some msg -> set_error msg
                       | None ->
-                          legs := Signer_count (threshold, authorized) :: !legs)))
-        | a :: [] when String.lowercase_ascii a = "require-tx-signer-count" ->
-            residual_kw := true;
-            if !signer_count_seen then
-              err :=
-                Some
-                  "residual SC surface: multiple require-tx-signer-count \
-                   clauses are not allowed"
-            else (
-              signer_count_seen := true;
-              err :=
-                Some
-                  "residual SC surface: signer-count requires a threshold and \
-                   at least one authorized PKH")
-        | a :: b :: [] when String.lowercase_ascii a = "require-tx-lower-bound"
-          -> (
-            residual_kw := true;
-            if !lower_bound_seen then
-              err :=
-                Some
-                  "residual SC surface: multiple lower-bound clauses \
-                   (require-tx-lower-bound) are not allowed"
-            else (
-              lower_bound_seen := true;
-              match int_of_string_opt b with
-              | Some n -> legs := Valid n :: !legs
-              | None ->
-                  err :=
-                    Some
-                      (Printf.sprintf
-                         "residual SC surface: invalid lower-bound int %S" b)))
-        | a :: b :: c :: []
-          when String.lowercase_ascii a = "require-tx-value-paid-to" -> (
-            residual_kw := true;
-            if !value_paid_to_seen then
-              err :=
-                Some
-                  "residual SC surface: multiple value-paid-to clauses \
-                   (require-tx-value-paid-to) are not allowed"
-            else (
-              value_paid_to_seen := true;
-              match int_of_string_opt c with
-              | Some n -> legs := Paid (strip_q b, n) :: !legs
-              | None ->
-                  err :=
-                    Some
-                      (Printf.sprintf
-                         "residual SC surface: invalid value-paid-to need %S" c)))
-        | _ when String.starts_with ~prefix:"require-tx-" low ->
-            residual_kw := true;
-            err :=
-              Some
+                          let authorized = List.map strip_q authorized in
+                          match validate_signer_count ~threshold ~authorized with
+                          | Some msg -> set_error msg
+                          | None ->
+                              legs :=
+                                Signer_count (threshold, authorized) :: !legs)))
+          | a :: [] when String.lowercase_ascii a = "require-tx-signer-count" ->
+              residual_body_started ();
+              if !err = None then (
+                if !signer_count_seen then
+                  set_error
+                    "residual SC surface: multiple require-tx-signer-count \
+                     clauses are not allowed"
+                else (
+                  signer_count_seen := true;
+                  set_error
+                    "residual SC surface: signer-count requires a threshold \
+                     and at least one authorized PKH"))
+          | a :: b :: [] when String.lowercase_ascii a = "require-tx-lower-bound"
+            ->
+              residual_body_started ();
+              if !err = None then
+                if !lower_bound_seen then
+                  set_error
+                    "residual SC surface: multiple lower-bound clauses \
+                     (require-tx-lower-bound) are not allowed"
+                else (
+                  lower_bound_seen := true;
+                  match int_of_string_opt b with
+                  | Some n -> legs := Valid n :: !legs
+                  | None ->
+                      set_error
+                        (Printf.sprintf
+                           "residual SC surface: invalid lower-bound int %S" b))
+          | a :: b :: c :: []
+            when String.lowercase_ascii a = "require-tx-value-paid-to" ->
+              residual_body_started ();
+              if !err = None then
+                if !value_paid_to_seen then
+                  set_error
+                    "residual SC surface: multiple value-paid-to clauses \
+                     (require-tx-value-paid-to) are not allowed"
+                else (
+                  value_paid_to_seen := true;
+                  match int_of_string_opt c with
+                  | Some n -> legs := Paid (strip_q b, n) :: !legs
+                  | None ->
+                      set_error
+                        (Printf.sprintf
+                           "residual SC surface: invalid value-paid-to need %S"
+                           c))
+          | _ when String.starts_with ~prefix:"require-tx-" low ->
+              residual_body_started ();
+              if !err = None then
+                set_error
+                  (Printf.sprintf
+                     "residual SC surface: malformed residual require %S" line)
+          | _ ->
+              set_error
                 (Printf.sprintf
-                   "residual SC surface: malformed residual require %S" line)
-        | _ when residual_candidate ->
-            (* After residual-tx requires started, no other surface lines. *)
-            err :=
-              Some
-                (Printf.sprintf
-                   "residual SC surface: unknown line (not ignored): %S" line)
-        | _ ->
-            (* Ordinary require/let/if/case → not residual SC route. *)
-            ())
+                   "residual SC surface: unknown line (not ignored): %S" line))
+          )
     lines;
-  match !err with
-  | Some msg -> Residual_error msg
-  | None ->
+  if not residual_candidate then Not_residual
+  else
+    match !err with
+    | Some msg -> Residual_error msg
+    | None ->
       let legs = List.rev !legs in
       let mixed_with =
         List.find_map
@@ -372,19 +505,29 @@ let parse_legs (src : string) : parse_result =
             | Signer_count (_, _) -> None)
           legs
       in
-      if List.exists (function Signer_count (_, _) -> true | _ -> false) legs then
-        match mixed_with with
-        | Some keyword ->
-            Residual_error
-              (Printf.sprintf
-                 "residual SC surface: require-tx-signer-count cannot be mixed \
-                  with %s"
-                 keyword)
-        | None -> Residual legs
-      else if !residual_kw && legs <> [] then Residual legs
-      else if !residual_kw && legs = [] then
-        Residual_error "residual SC surface: residual keywords but no valid legs"
-      else Not_residual
+        if not !program_seen then
+          Residual_error
+            "residual SC surface: program declaration is required exactly once"
+        else if not !accept_seen then
+          Residual_error
+            "residual SC surface: exactly one bare accept line is required after \
+             all residual requirements"
+        else if
+          List.exists (function Signer_count (_, _) -> true | _ -> false) legs
+        then
+          match mixed_with with
+          | Some keyword ->
+              Residual_error
+                (Printf.sprintf
+                   "residual SC surface: require-tx-signer-count cannot be mixed \
+                    with %s"
+                   keyword)
+          | None -> Residual legs
+        else if !residual_kw && legs <> [] then Residual legs
+        else if !residual_kw && legs = [] then
+          Residual_error
+            "residual SC surface: residual keywords but no valid legs"
+        else Not_residual
 
 let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) :
     Cabol_backend.Compile.compile_outcome =
@@ -433,13 +576,24 @@ let error_outcome msg : Cabol_backend.Compile.compile_outcome =
 
 (** [Some outcome] when [src] is residual-SC surface (success or residual error).
     [None] when the program is not residual-SC (fall through to full parser). *)
-let try_compile ?residual_mode (src : string) :
+let try_compile ?residual_mode
+    ?(purpose : Cabol_kernel.Script_context.purpose option = None)
+    (src : string) :
     Cabol_backend.Compile.compile_outcome option =
   match parse_legs src with
   | Not_residual -> None
   | Residual_error msg -> Some (error_outcome msg)
-  | Residual legs ->
-      let residual_mode =
-        match residual_mode with Some m -> m | None -> mode_of_src src
-      in
-      Some (compile_legs ~residual_mode legs)
+  | Residual legs -> (
+      match purpose with
+      | Some Cabol_kernel.Script_context.Spending | None ->
+          let residual_mode =
+            match residual_mode with Some m -> m | None -> mode_of_src src
+          in
+          Some (compile_legs ~residual_mode legs)
+      | Some unsupported ->
+          Some
+            (error_outcome
+               (Printf.sprintf
+                  "residual SC surface: purpose override %s is unsupported; \
+                   this legacy route compiles only Spending"
+                  (Cabol_kernel.Script_context.purpose_to_string unsupported))))
