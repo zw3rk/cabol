@@ -9,6 +9,7 @@
 module Table = Table
 module Array_core = Array_core
 module Array_ir = Array_ir
+module Fc03_residual = Fc03_residual
 module Residual_sc = Residual_sc
 module Surface = Surface
 module Syntax = Syntax

@@ -65,3 +65,4 @@ module Syntax : module type of Syntax
 module Typed : module type of Typed
 module Reference : module type of Reference
 module Array_ir : module type of Array_ir
+module Fc03_residual : module type of Fc03_residual

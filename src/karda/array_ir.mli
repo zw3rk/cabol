@@ -21,9 +21,20 @@ type plan
 
 val lower : Typed.checked_program -> (plan, Typed.error) result
 val operations : plan -> operation list
+val root : plan -> operation
 val operation_sequence : plan -> string list
 val string_of_operation : operation -> string
 val checked_program : plan -> Typed.checked_program
+
+(** Deliberately unsafe mutation seam for adversarial IR tests only. *)
+module For_testing : sig
+  val make_operation : node -> Typed.typ -> Syntax.span -> operation
+  val make_plan :
+    root:operation ->
+    operations:operation list ->
+    checked:Typed.checked_program ->
+    plan
+end
 
 (** Evaluate every IR node with the pure language-owned plan interpreter. *)
 val evaluate :

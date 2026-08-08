@@ -138,7 +138,13 @@ let lower checked =
            lower_definitions [] definitions)
 
 let operations plan = plan.operations
+let root plan = plan.root
 let checked_program plan = plan.checked
+
+module For_testing = struct
+  let make_operation node typ span = make node typ span
+  let make_plan ~root ~operations ~checked = { root; operations; checked }
+end
 
 let operation_sequence plan =
   List.map
