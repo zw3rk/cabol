@@ -272,6 +272,20 @@ let execute declarations function_index (validator : Basic_core.validator)
             | Ok (_, trace) ->
                 fail trace e.span malformed_core
                   "SIGNER_PRESENT list operand was not a bounded list")
+        | Basic_core.Validity_starts_at_or_after { validity_lower; deadline } ->
+            (match expression depth environment trace validity_lower with
+             | Error error -> Error error
+             | Ok (PosixTime lower, trace) ->
+                 (match expression depth environment trace deadline with
+                  | Error error -> Error error
+                  | Ok (PosixTime deadline, trace) ->
+                      finish (Boolean (Z.compare lower deadline >= 0)) trace
+                  | Ok (_, trace) ->
+                      fail trace e.span malformed_core
+                        "VALIDITY_STARTS_AT_OR_AFTER deadline was not PosixTime")
+             | Ok (_, trace) ->
+                 fail trace e.span malformed_core
+                   "VALIDITY_STARTS_AT_OR_AFTER lower bound was not PosixTime")
         | Basic_core.Parenthesized inner ->
             expression depth environment trace inner
         | Basic_core.Name binding ->

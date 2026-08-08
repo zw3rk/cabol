@@ -89,13 +89,7 @@ let rec walk_signers state tag required span remaining list_var result_cont =
     let equal, state = fresh state (tag ^ "_equals") span in
     let k_tail, state = fresh state (tag ^ "_tail_k") span in
     let tail, state = fresh state (tag ^ "_tail") span in
-    (match
-       (if remaining = 1 then
-          Ok
-            (Builder.cont_app (builder_span span) result_cont
-               [ Builder.bool (builder_span span) false ],
-             state)
-        else walk_signers state tag required span (remaining - 1) tail result_cont)
+    (match walk_signers state tag required span (remaining - 1) tail result_cont
      with
      | Error error -> Error error
      | Ok (after_tail, state) ->
@@ -134,6 +128,7 @@ let rec first_signer_present_expression (expression : Core.expr) =
       (match first_signer_present_expression left with
        | Some spans -> Some spans
        | None -> first_signer_present_expression right)
+  | Core.Validity_starts_at_or_after _ -> None
   | Core.Bool _ | Core.Int _ | Core.Name _ | Core.Enum_constructor _
   | Core.Call _ | Core.Field_projection _ | Core.Unary _ -> None
 

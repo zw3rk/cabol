@@ -36,22 +36,25 @@ let function_arity_mismatch = "ABAS-E2227"
 let function_argument_mismatch = "ABAS-E2228"
 let function_return_mismatch = "ABAS-E2229"
 let recursive_function = "ABAS-E2230"
-let signer_present_arity = "ABAS-E2231"
-let signer_present_list_type = "ABAS-E2232"
-let signer_present_signer_type = "ABAS-E2233"
-let signer_present_function_collision = "ABAS-E2234"
+let signer_present_arity = Basic_check_intrinsic.signer_present_arity
+let signer_present_list_type = Basic_check_intrinsic.signer_present_list_type
+let signer_present_signer_type = Basic_check_intrinsic.signer_present_signer_type
+let signer_present_function_collision =
+  Basic_check_intrinsic.signer_present_function_collision
+let validity_starts_at_or_after_arity =
+  Basic_check_intrinsic.validity_starts_at_or_after_arity
+let validity_starts_at_or_after_lower_type =
+  Basic_check_intrinsic.validity_starts_at_or_after_lower_type
+let validity_starts_at_or_after_deadline_type =
+  Basic_check_intrinsic.validity_starts_at_or_after_deadline_type
+let validity_starts_at_or_after_function_collision =
+  Basic_check_intrinsic.validity_starts_at_or_after_function_collision
 let max_static_collection_bound =
   Basic_type_check.max_static_collection_bound
 let error_to_string = Syntax.error_to_string
 
 let error_at span code message = Error { code; message; span }
 let key name = String.lowercase_ascii name
-let signer_present_name = "signer_present"
-let is_signer_present (callee : Syntax_ast.identifier) =
-  String.equal (key callee.spelling) signer_present_name
-let is_signer_list_type = function
-  | Basic_core.List (_, Basic_core.PaymentKeyHash, _) -> true
-  | _ -> false
 let parse_type resolver (name : type_name) =
   Basic_type_check.resolve_type resolver name
 
@@ -183,34 +186,10 @@ let rec check_expr resolver
                      (Basic_core.Name binding)))
        | None ->
            constructor_expr resolver ?expected source.span name)
-  | Call (callee, arguments)
-    when is_signer_present callee ->
-      (match arguments with
-       | [ signers_source; signer_source ] ->
-           (match
-              check_expr resolver ~functions environment assigned signers_source
-            with
-            | Error error -> Error error
-            | Ok signers when not (is_signer_list_type signers.typ) ->
-                error_at signers_source.span signer_present_list_type
-                  "SIGNER_PRESENT first argument must be a declared LIST OF PaymentKeyHash"
-            | Ok signers ->
-                (match
-                   check_expr resolver ~functions environment assigned signer_source
-                 with
-                 | Error error -> Error error
-                 | Ok signer when signer.typ <> Basic_core.PaymentKeyHash ->
-                     error_at signer_source.span signer_present_signer_type
-                       "SIGNER_PRESENT second argument must be PaymentKeyHash"
-                 | Ok signer ->
-                     Ok
-                       (expr source.span Basic_core.Boolean
-                          (Basic_core.Signer_present
-                             { signers; signer }))))
-       | _ ->
-           error_at source.span signer_present_arity
-             (Printf.sprintf "SIGNER_PRESENT expects exactly 2 arguments, got %d"
-                (List.length arguments)))
+  | Call (callee, arguments) when Basic_check_intrinsic.is_intrinsic callee ->
+      Basic_check_intrinsic.check_call
+        (fun expression -> check_expr resolver ~functions environment assigned expression)
+        source callee arguments
   | Call (callee, arguments) ->
       (match String_map.find_opt (key callee.spelling) functions with
        | None ->

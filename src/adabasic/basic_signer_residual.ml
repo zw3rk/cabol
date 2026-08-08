@@ -172,6 +172,7 @@ let rec validate_expression (expression : Core.expr) :
       error_at expression.Core.span unsupported_core_expression
         "A4c supports names only as SIGNER_PRESENT operands"
   | Core.Int _ | Core.Enum_constructor _ | Core.Call _
+  | Core.Validity_starts_at_or_after _
   | Core.Field_projection _ | Core.Unary _ | Core.Binary _ ->
       error_at expression.Core.span unsupported_core_expression
         "unsupported Core expression in the A4c lowering wedge"

@@ -122,6 +122,7 @@ and expr_node =
   | Name of binding
   | Enum_constructor of enum_constructor
   | Signer_present of { signers : expr; signer : expr }
+  | Validity_starts_at_or_after of { validity_lower : expr; deadline : expr }
   | Call of function_signature * expr list
   | Field_projection of expr * record_field
   | Parenthesized of expr
