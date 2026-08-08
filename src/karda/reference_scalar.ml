@@ -74,3 +74,15 @@ let scalar_equal left right =
       Cabol_kernel.Types.Pub_key_hash.to_string left
       = Cabol_kernel.Types.Pub_key_hash.to_string right
   | _ -> false
+
+let scalar_signer_membership needle payload =
+  List.exists
+    (fun candidate ->
+      match needle, candidate with
+      | String needle, Payment_key_hash hash ->
+          String.equal needle
+            (Cabol_kernel.Types.Pub_key_hash.to_string hash)
+      | Payment_key_hash needle, Payment_key_hash hash ->
+          Cabol_kernel.Types.Pub_key_hash.equal needle hash
+      | _ -> false)
+    payload
