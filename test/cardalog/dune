@@ -22,3 +22,9 @@
        (libraries cabol.cardalog ounit2 str)
        (modules test_planner)
        (package cabol))
+
+(test
+       (name test_fact_catalog)
+       (libraries cabol.cardalog ounit2 str)
+       (modules test_fact_catalog)
+       (package cabol))

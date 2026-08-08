@@ -8,5 +8,6 @@ module Residual_sc = Residual_sc
 module Surface = Surface
 module Syntax = Syntax
 module Checked = Checked
+module Fact_catalog = Fact_catalog
 module Planner = Planner
 include Smoke

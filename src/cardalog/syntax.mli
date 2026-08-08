@@ -35,6 +35,9 @@ type determinism =
   | Multi
   | Nondet
 
+type multiplicity_annotation =
+  | Bag
+
 type argument = {
   typ : type_name located;
   mode : mode located;
@@ -64,6 +67,7 @@ type predicate_decl = {
   name : string located;
   arguments : argument located list;
   determinism : determinism located;
+  multiplicity : multiplicity_annotation located option;
 }
 
 type rule = {

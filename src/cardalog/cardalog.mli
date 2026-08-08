@@ -41,6 +41,9 @@ module Syntax : module type of Syntax
     checker before [Planner.plan]. *)
 module Checked : module type of Checked
 
-(** Pure C3b finite dependency/stratification and mode planner. The normal
+(** Pure finite catalog of extensional ground facts. *)
+module Fact_catalog : module type of Fact_catalog
+
+(** Pure C3c finite dependency/stratification and mode planner. The normal
     source pipeline is [Syntax.parse] -> declarative [Checked] -> [Planner]. *)
 module Planner : module type of Planner

@@ -19,6 +19,10 @@ type determinism =
   | Multi
   | Nondet
 
+type multiplicity =
+  | Set
+  | Bag
+
 type declaration_argument = {
   source : Syntax.argument;
   span : Syntax.span;
@@ -32,6 +36,7 @@ type declaration = {
   name : string;
   arguments : declaration_argument list;
   determinism : determinism;
+  multiplicity : multiplicity;
 }
 
 type term = {
@@ -126,6 +131,10 @@ let string_of_syntax_determinism = function
   | Syntax.Multi -> Multi
   | Syntax.Nondet -> Nondet
 
+let multiplicity_of_syntax = function
+  | None -> Set
+  | Some { Syntax.node = Syntax.Bag; _ } -> Bag
+
 let typ_equal left right =
   match (left, right) with
   | Integer, Integer | String, String -> true
@@ -159,6 +168,7 @@ let checked_declaration
     name = declaration.node.name.node;
     arguments = List.map checked_argument declaration.node.arguments;
     determinism = string_of_syntax_determinism declaration.node.determinism.node;
+    multiplicity = multiplicity_of_syntax declaration.node.multiplicity;
   }
 
 let declaration_signature declaration =

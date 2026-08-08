@@ -1,4 +1,4 @@
-(** Pure C3b dependency, stratification, finite-bound, and mode analysis. *)
+(** Pure C3c dependency, stratification, finite-bound, and mode analysis. *)
 
 module StringMap = Map.Make (String)
 module StringSet = Set.Make (String)
@@ -47,6 +47,9 @@ type scc = {
 type predicate_plan = {
   name : string;
   determinism : Checked.determinism;
+  multiplicity : Checked.multiplicity;
+  source_occurrence_count : Z.t;
+  admitted_count : Z.t;
   scc_id : int;
   stratum : int;
   finite_bound : Z.t;
@@ -55,15 +58,20 @@ type predicate_plan = {
 }
 
 type semantic_status =
+  | Supported
   | Deferred
 
 type semantic_limitations = {
   relation_multiplicity : semantic_status;
+  rule_solution_multiplicity : semantic_status;
   stable_row_identity : semantic_status;
+  source_fact_row_identity : semantic_status;
+  transaction_ledger_row_identity : semantic_status;
   duplicate_derivation_analysis : semantic_status;
 }
 
 type t = {
+  catalog : Fact_catalog.t;
   predicates : predicate_plan list;
   dependencies : dependency list;
   sccs : scc list;
@@ -229,6 +237,42 @@ let validate_bounds declarations program_span supplied =
                (Printf.sprintf "missing finite bound for predicate `%s`" name))
   in
   require_all names
+
+let catalog_for_predicate (catalog : Fact_catalog.t) name =
+  List.find_opt
+    (fun (predicate : Fact_catalog.predicate_catalog) ->
+      String.equal predicate.predicate name)
+    catalog.predicates
+
+let validate_admitted_bounds declarations program_span bound_map
+    (catalog : Fact_catalog.t) =
+  let rec first_exceeding predicate maximum number = function
+    | [] -> Ok ()
+    | (row : Fact_catalog.admitted_row) :: rest ->
+        if Z.compare number maximum > 0 then
+          Error
+            (make_error "CLOG-E2304" row.Fact_catalog.span
+               (Printf.sprintf
+                  "finite bound for predicate `%s` exceeded at admitted extensional row %s (bound %s)"
+                  predicate (Z.to_string number) (Z.to_string maximum)))
+        else first_exceeding predicate maximum (Z.add number Z.one) rest
+  in
+  let rec loop = function
+    | [] -> Ok ()
+    | (name, (_declaration, _span)) :: rest -> (
+        match catalog_for_predicate catalog name with
+        | Some predicate ->
+            let maximum = StringMap.find name bound_map in
+            let* () =
+              first_exceeding name maximum Z.one predicate.admitted_rows
+            in
+            loop rest
+        | None ->
+            Error
+              (make_error "CLOG-E2402" (bound_error_span declarations program_span name)
+                 (Printf.sprintf "missing fact catalog predicate `%s`" name)))
+  in
+  loop (StringMap.bindings declarations)
 
 let validate_atom
     (declarations : (Checked.declaration * Syntax.span) StringMap.t)
@@ -713,7 +757,9 @@ let explain_recursion = function
   | Acyclic -> "Acyclic"
   | Positive_recursion_deferred -> "Positive_recursion_deferred"
 
-let explain_status Deferred = "Deferred"
+let explain_status = function
+  | Supported -> "Supported"
+  | Deferred -> "Deferred"
 
 let explain_binding binding =
   "[" ^ String.concat "," binding ^ "]"
@@ -721,10 +767,19 @@ let explain_binding binding =
 let explain plan =
   let limitation_lines =
     [
-      "semantic relation multiplicity (set/bag): "
+      "semantic relation multiplicity (extensional source-fact SET/BAG admission only): "
       ^ explain_status plan.limitations.relation_multiplicity;
-      "semantic stable row identity: "
+      "det bag semantics: declaration metadata plus extensional source-fact admission only; "
+      ^ "planner does not validate determinism against bag solution counts, execute rules, "
+      ^ "or analyze duplicate rule derivations";
+      "semantic rule-solution multiplicity: "
+      ^ explain_status plan.limitations.rule_solution_multiplicity;
+      "semantic stable row identity (broad transaction/semantic identity): "
       ^ explain_status plan.limitations.stable_row_identity;
+      "semantic source-fact row identity (location-bound/stable only for unchanged source): "
+      ^ explain_status plan.limitations.source_fact_row_identity;
+      "semantic transaction/ledger row identity: "
+      ^ explain_status plan.limitations.transaction_ledger_row_identity;
       "semantic duplicate-derivation analysis: "
       ^ explain_status plan.limitations.duplicate_derivation_analysis;
     ]
@@ -736,12 +791,61 @@ let explain plan =
           (String.concat "," scc.members))
       plan.sccs
   in
+  let predicate_fact_lines =
+    List.concat_map
+      (fun predicate ->
+        let header =
+          match catalog_for_predicate plan.catalog predicate.name with
+          | Some catalog ->
+              Printf.sprintf
+                "facts %s multiplicity=%s source_occurrences=%s admitted=%s deduplications=%d"
+                predicate.name
+                (Fact_catalog.multiplicity_name catalog.multiplicity)
+                (Z.to_string catalog.source_occurrence_count)
+                (Z.to_string catalog.admitted_count)
+                (List.length catalog.deduplications)
+          | None ->
+              Printf.sprintf "facts %s multiplicity=Missing source_occurrences=0 admitted=0 deduplications=0"
+                predicate.name
+        in
+        let rows =
+          match catalog_for_predicate plan.catalog predicate.name with
+          | None -> []
+          | Some catalog ->
+              List.map
+                (fun (row : Fact_catalog.admitted_row) ->
+                  Printf.sprintf "fact-row %s id=%s tuple=%s span=%s"
+                    row.predicate row.id
+                    (Fact_catalog.string_of_tuple row.values)
+                    (Syntax.string_of_span row.span))
+                catalog.admitted_rows
+          in
+        let deduplications =
+          match catalog_for_predicate plan.catalog predicate.name with
+          | None -> []
+          | Some catalog ->
+              List.map
+                (fun (dedup : Fact_catalog.deduplication) ->
+                  Printf.sprintf
+                    "fact-dedup %s id=%s tuple=%s retained=%s span=%s"
+                    dedup.predicate dedup.duplicate_row_id
+                    (Fact_catalog.string_of_tuple dedup.values)
+                    dedup.retained_row_id
+                    (Syntax.string_of_span dedup.duplicate_span))
+                catalog.deduplications
+        in
+        header :: rows @ deduplications)
+      plan.predicates
+  in
   let predicate_lines =
     List.map
       (fun predicate ->
         Printf.sprintf
-          "predicate %s det=%s bound=%s scc=%d stratum=%d recursion=%s"
+          "predicate %s det=%s multiplicity=%s source_occurrences=%s admitted=%s bound=%s scc=%d stratum=%d recursion=%s"
           predicate.name (explain_determinism predicate.determinism)
+          (Fact_catalog.multiplicity_name predicate.multiplicity)
+          (Z.to_string predicate.source_occurrence_count)
+          (Z.to_string predicate.admitted_count)
           (Z.to_string predicate.finite_bound) predicate.scc_id predicate.stratum
           (explain_recursion predicate.recursion))
       plan.predicates
@@ -774,18 +878,33 @@ let explain plan =
   in
   String.concat "\n"
     ([
-      "cardalog planner C3b";
+      "cardalog planner C3c";
       "source pipeline available: Planner.plan_source = Syntax.parse -> \
        Checked.check_declarative_program -> Planner.plan";
       "scheduler tie-break: among independently runnable goals, the earliest \
        original source index wins";
     ]
-    @ limitation_lines @ scc_lines @ edge_lines @ predicate_lines @ rule_lines)
+    @ limitation_lines @ scc_lines @ edge_lines @ predicate_lines
+    @ predicate_fact_lines @ rule_lines)
 
 let plan ~bounds (program : Checked.program) =
   let program_span = first_or_default_span program in
   let* declarations = declarations_of_program program in
   let* bound_map = validate_bounds declarations program_span bounds in
+  let* catalog =
+    match Fact_catalog.build program with
+    | Ok catalog -> Ok catalog
+    | Error catalog_error ->
+        Error
+          {
+            code = catalog_error.code;
+            span = catalog_error.span;
+            message = catalog_error.message;
+          }
+  in
+  let* () =
+    validate_admitted_bounds declarations program_span bound_map catalog
+  in
   let* checked_rules, dependencies = checked_rules declarations program in
   let nodes =
     StringMap.bindings declarations
@@ -820,21 +939,37 @@ let plan ~bounds (program : Checked.program) =
       components
   in
   let scc_for name = StringMap.find name component_of in
-  let predicate_plans =
-    StringMap.bindings declarations
-    |> List.map (fun (name, ((declaration : Checked.declaration), span)) ->
-           let id = scc_for name in
-           {
-             name;
-             determinism = declaration.determinism;
-             scc_id = id;
-             stratum = (List.nth sccs id).stratum;
-             finite_bound = StringMap.find name bound_map;
-             recursion =
-               recursion_for id (List.nth components id) dependencies component_of;
-             declaration_span = span;
-           })
+  let rec make_predicate_plans = function
+    | [] -> Ok []
+    | (name, ((declaration : Checked.declaration), span)) :: rest ->
+        let* fact_catalog =
+          match catalog_for_predicate catalog name with
+          | Some fact_catalog -> Ok fact_catalog
+          | None ->
+              Error
+                (make_error "CLOG-E2402" span
+                   (Printf.sprintf "missing fact catalog predicate `%s`" name))
+        in
+        let id = scc_for name in
+        let predicate_plan =
+          {
+            name;
+            determinism = declaration.determinism;
+            multiplicity = declaration.multiplicity;
+            source_occurrence_count = fact_catalog.source_occurrence_count;
+            admitted_count = fact_catalog.admitted_count;
+            scc_id = id;
+            stratum = (List.nth sccs id).stratum;
+            finite_bound = StringMap.find name bound_map;
+            recursion =
+              recursion_for id (List.nth components id) dependencies component_of;
+            declaration_span = span;
+          }
+        in
+        let* rest = make_predicate_plans rest in
+        Ok (predicate_plan :: rest)
   in
+  let* predicate_plans = make_predicate_plans (StringMap.bindings declarations) in
   let rec schedule_rules scheduled = function
     | [] -> Ok (List.sort compare_rule_plan scheduled)
     | rule :: rest ->
@@ -844,14 +979,18 @@ let plan ~bounds (program : Checked.program) =
   let* rule_plans = schedule_rules [] checked_rules in
   Ok
     {
+      catalog;
       predicates = predicate_plans;
       dependencies;
       sccs;
       rules = rule_plans;
       limitations =
         {
-          relation_multiplicity = Deferred;
+          relation_multiplicity = Supported;
+          rule_solution_multiplicity = Deferred;
           stable_row_identity = Deferred;
+          source_fact_row_identity = Supported;
+          transaction_ledger_row_identity = Deferred;
           duplicate_derivation_analysis = Deferred;
         };
     }
