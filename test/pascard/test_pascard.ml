@@ -3699,6 +3699,174 @@ let rec stmt_shape_equal (a : Pascard.Ast.stmt) (b : Pascard.Ast.stmt) : bool =
       && List.for_all2 expr_equal xs ys
   | _ -> false
 
+let pc_id04_fc01_source =
+  "program FamilyVestingClaim;\n\
+   params ctx\n\
+   purpose spending\n\
+   begin\n\
+     require Context.Tx.SignedBy(ben);\n\
+     require Context.Validity.StartsAtOrAfter(1000);\n\
+     require Context.Tx.ValuePaidToAtLeast(ben, 40);\n\
+     accept;\n\
+   end.\n"
+
+let pc_id04_fc03_source =
+  "program FamilyMultisigThreshold;\n\
+   params ctx\n\
+   purpose spending\n\
+   begin\n\
+     require Context.Tx.SignerCountAtLeast(2, a1, a2, a3);\n\
+     accept;\n\
+   end.\n"
+
+let pc_id04_parse source =
+  match Pascard.Parse.of_string source with
+  | Ok program -> program
+  | Error msg -> assert_failure ("PC-ID-04 parse: " ^ msg)
+
+let pc_id04_format program =
+  match Pascard.Pretty.wirth_program program with
+  | Ok source -> source
+  | Error msg -> assert_failure msg
+
+let test_pc_id_04_wirth_roundtrip _ =
+  let sources = [ pc_id04_fc01_source; pc_id04_fc03_source ] in
+  List.iter
+    (fun source ->
+      let p1 = pc_id04_parse source in
+      let formatted = pc_id04_format p1 in
+      assert_bool "Wirth program header"
+        (contains_substr formatted ("program " ^ p1.name ^ ";"));
+      assert_bool "Wirth params" (contains_substr formatted "params ctx");
+      assert_bool "Wirth purpose"
+        (contains_substr formatted "purpose spending");
+      assert_bool "Wirth begin" (contains_substr formatted "\nbegin\n");
+      assert_bool "Wirth end" (contains_substr formatted "\nend.\n");
+      assert_bool "canonical Context predicate"
+        (contains_substr formatted "require Context.");
+      assert_bool "canonical predicate semicolon"
+        (contains_substr formatted ");");
+      let p2 = pc_id04_parse formatted in
+      assert_equal p1 p2;
+      assert_equal formatted (pc_id04_format p2))
+    sources
+
+let test_pc_id_04_wirth_compile_eval_parity _ =
+  let artifacts source =
+    let out = Pascard.compile_source source in
+    assert_artifacts_ok ~label:"PC-ID-04 compile" out;
+    match out.artifacts with
+    | Some artifacts -> artifacts
+    | None -> assert_failure "PC-ID-04 compile produced no artifacts"
+  in
+  let compare source fixtures =
+    let formatted = pc_id04_format (pc_id04_parse source) in
+    let before = artifacts source in
+    let after = artifacts formatted in
+    assert_equal ~msg:"formatted UPLC parity" before.uplc_text after.uplc_text;
+    assert_equal ~msg:"formatted source-map parity" before.source_map_v3
+      after.source_map_v3;
+    List.iter
+      (fun (label, expected, data) ->
+        let accepted artifacts =
+          Eval_reference.is_unit_success
+            (Eval_reference.evaluate_validator_with_data artifacts data)
+        in
+        assert_equal ~msg:(label ^ " pre-format") expected (accepted before);
+        assert_equal ~msg:(label ^ " post-format") expected (accepted after))
+      fixtures
+  in
+  let fixture = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let fc01 ~paid =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ "ben" ]
+      ~validity_lower:2000 ~output_addrs:[ ("ben", paid) ] fixture
+  in
+  compare pc_id04_fc01_source
+    [ ("FC01 accept", true, fc01 ~paid:50);
+      ("FC01 reject", false, fc01 ~paid:39) ];
+  let fc03 signatories =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories fixture
+  in
+  compare pc_id04_fc03_source
+    [ ("FC03 accept", true, fc03 [ "a1"; "a2" ]);
+      ("FC03 reject", false, fc03 [ "a1" ]) ]
+
+let test_pc_id_04_wirth_reject_safety _ =
+  let base body =
+    {
+      (Pascard.always_accept_ast ()) with
+      name = "RejectProgram";
+      body;
+    }
+  in
+  let expect_error body =
+    match Pascard.Pretty.wirth_program (base body) with
+    | Ok _ -> assert_failure "expected Wirth formatter error"
+    | Error msg ->
+        assert_bool "precise Wirth error prefix"
+          (contains_substr msg "PasCard Wirth formatter:")
+  in
+  expect_error (Pascard.Ast.Reject "");
+  expect_error (Pascard.Ast.Reject "accept");
+  expect_error (Pascard.Ast.Reject "bad  news");
+  match Pascard.Pretty.wirth_program (base (Pascard.Ast.Reject "bad-news 7")) with
+  | Error msg -> assert_failure msg
+  | Ok formatted ->
+      (match Pascard.Parse.of_string formatted with
+      | Error msg -> assert_failure msg
+      | Ok parsed ->
+          assert_equal (Pascard.Ast.Reject "bad-news 7") parsed.body)
+
+let test_pc_id_04_wirth_unsupported _ =
+  let base body =
+    {
+      (Pascard.always_accept_ast ()) with
+      name = "Unsupported";
+      body;
+    }
+  in
+  let expect_error ~message body =
+    match Pascard.Pretty.wirth_program (base body) with
+    | Ok _ -> assert_failure "expected unsupported Wirth shape to fail"
+    | Error msg ->
+        assert_bool "Wirth error prefix"
+          (contains_substr msg "PasCard Wirth formatter:");
+        assert_bool ("Wirth error frontier: " ^ msg)
+          (contains_substr (String.lowercase_ascii msg) message)
+  in
+  expect_error ~message:"scalar pascal grammar is deferred"
+    (Pascard.Ast.Require
+       ( Pascard.Ast.Eq (Pascard.Ast.Int 1, Pascard.Ast.Int 1),
+         "require-eq" ));
+  expect_error ~message:"scalar pascal grammar is deferred"
+    (Pascard.Ast.Let ("x", Pascard.Ast.Int 1, Pascard.Ast.Accept));
+  expect_error ~message:"scalar pascal grammar is deferred"
+    (Pascard.Ast.If
+       ( Pascard.Ast.Eq (Pascard.Ast.Int 1, Pascard.Ast.Int 1),
+         Pascard.Ast.Accept,
+         Pascard.Ast.Reject "no" ));
+  expect_error ~message:"unsupported statement node"
+    (Pascard.Ast.RequireLovelaceLeq
+       { need = 1; have = 2; message = "not-used" });
+  expect_error ~message:"unsupported statement node"
+    (Pascard.Ast.Case
+       {
+         scrut = Pascard.Ast.Var "x";
+         arms = [ (Pascard.Ast.Int 0, Pascard.Ast.Accept) ];
+         default = Pascard.Ast.Reject "no";
+       });
+  let with_redeemer =
+    {
+      (base Pascard.Ast.Accept) with
+      redeemer = Some Pascard.Ast.Unit;
+    }
+  in
+  (match Pascard.Pretty.wirth_program with_redeemer with
+  | Ok _ -> assert_failure "unsupported Wirth metadata formatted"
+  | Error msg ->
+      assert_bool "metadata rejection"
+        (contains_substr (String.lowercase_ascii msg) "metadata"))
+
 (** PASC-0: pretty-print roundtrip for one multi-stmt program. *)
 let test_pretty_roundtrip_multi_stmt _ =
   let src =
@@ -7192,6 +7360,13 @@ let suite =
          "PASC-0: schema header parse" >:: test_parse_schema_header;
          "PASC-0: if-eq-accept residual" >:: test_parse_if_eq_accept;
          "PASC-0: pretty of_program non-empty" >:: test_pretty_program;
+         "PC-ID-04: Wirth FC01/FC03 roundtrip"
+         >:: test_pc_id_04_wirth_roundtrip;
+         "PC-ID-04: Wirth compile/eval parity"
+         >:: test_pc_id_04_wirth_compile_eval_parity;
+         "PC-ID-04: Wirth reject safety" >:: test_pc_id_04_wirth_reject_safety;
+         "PC-ID-04: Wirth unsupported shapes"
+         >:: test_pc_id_04_wirth_unsupported;
          "PASC-0: multi-line case redeemer + SC accept/reject"
          >:: test_parse_case_redeemer_block;
          "PASC-0: multi-line if-eq block" >:: test_parse_if_eq_block;
