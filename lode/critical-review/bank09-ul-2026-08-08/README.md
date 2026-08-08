@@ -5,6 +5,12 @@
 **Date:** 2026-08-08
 **Verdict:** **still-deferred — residual UL remains 6/7 (not 7/7)**
 
+> **Wave-7 dependency correction:** `UniversalLift.lean` imports the generated
+> product `CabolBlaster.Theorems`, which imports ordinary `Prepared`; it does
+> **not** import `TheoremsDeep`, `PropSpecDeep`, or `PreparedDeep`. The measured
+> job-307/308 timeouts remain valid, but the wave-6 attribution to “free-leaf
+> elaboration” was wrong. UL 7/7 and free-leaf S2 are separate heavy surfaces.
+
 This dossier records the bounded, honest outcome of the wave-6 bank-09
 UniversalLift rebuild attempt (WO-C REPAIR1). No free-leaf claim is made. No
 `Valid` was newly reached for a bank-09 UL package. The residual UL count is
@@ -18,8 +24,9 @@ A CEK fast-path mode for the bank-09 fuel-10000 prep landed in an earlier
 commit on this branch:
 
 - `ea7073fa feat(ul-rebuild): CEK fast-path mode for bank-09 fuel-10000 prep`
-  — `UL_REBUILD_PREP_CEK=1` → `PREP_CEK` + `REUSE=0` + `PRODUCT_BRIDGES=0`
-  in `scripts/rebuild_blaster_universal_lift.sh`.
+  originally made `UL_REBUILD_PREP_CEK=1` select `PREP_CEK` + `REUSE=0` +
+  the wave-5 `PRODUCT_BRIDGES=0` workaround. Wave-7 removed that obsolete
+  workaround after S1 proved CEK and default bridges coexist.
 
 The CEK fast path **does** clear the historic fuel-10000 prep cliff (see
 `bank09-a1-productize-2026-08-08/`): job 302 `#prep_uplc … 10000`, which was
@@ -41,21 +48,20 @@ Every attempt reaches the **same wall**: lake job 307/308
 (job 302/304) and `PinSpecModel` (job 306, `✅ Valid`) are green on every
 run; the hang is **downstream of them**.
 
-## Root cause (measured)
+## Measured boundary (dependency attribution corrected in wave-7)
 
 `CabolBlaster/UniversalLift.lean` **imports `Theorems`**. The bank-09
-`Theorems.lean` free-leaf elaboration hangs under the hard wall-clock even
-after the CEK unblocks `#prep_uplc`. Concretely, on each attempt the build
-completes through `PinSpecModel ✅ Valid` (job 306) and then stalls in the
-elaboration of the UL/Theorems graph (job 307/308) until the wall-clock
-kills it (rc=143).
+generated product `Theorems.lean` imports ordinary `Prepared.lean`, not the
+deep/free-leaf modules. Concretely, each attempt completes through
+`PinSpecModel ✅ Valid` (job 306) and then stalls while building the final
+`UniversalLift` closure (job 307/308) until the wall-clock kills it (rc=143).
+The preserved logs do not isolate a smaller declaration inside that closure,
+so no narrower root cause is claimed.
 
-So the bank-09 UL package is **blocked by Theorems free-leaf elaboration**,
-not by the prep cliff. The CEK path fixes the prep; it does not fix
-Theorems. This is the residualizer/free-leaf cost surface that wave-5 A1
-explicitly left hard-deferred (see `GAPS.md` / `BLASTER_NEXT.md`):
-bank-09 free-leaf is the only residual bank with `bugInResidual:yes` and
-`rejectCount=10`, the heaviest residual in the corpus.
+The wave-6 sentence “blocked by Theorems free-leaf elaboration” was therefore a
+misdiagnosis. The honest boundary is only that CEK fixes product prep and UL
+still times out downstream. Free-leaf remains separately blocked by
+`PreparedDeep`/`PropSpecDeep`; fixing it does not automatically make UL green.
 
 ## Why this was not pushed past the cap
 
@@ -88,16 +94,15 @@ f20afcc38f73d21071250d8914652f5906abdf3e9d06d6233992dcf3d0ea3e9d  bank-09-cek-bu
   anti-fake-close, vacuity, drift, and receipt checks all hold. No
   `productClosedCount` change, no new `Valid`, no claim inflation.
 - **Not done (honestly):** bank-09 free-leaf product residual CEK Halt
-  (U3″) and a clean-checkout bank-09 UL rebuild toward 7/7. Both remain
-  open / blocked by Theorems free-leaf elaboration cost.
+  (U3″) and a clean-checkout bank-09 UL rebuild toward 7/7. Both remain open,
+  but on separate measured surfaces: `PreparedDeep`/`PropSpecDeep` versus the
+  final product `UniversalLift` closure.
 
 ## Next-step hooks (for a future lane, not this WO)
 
-1. The remaining blocker is **Theorems free-leaf elaboration** for bank-09,
-   not the prep. A Theorems-level fast path (checkpoint-chunked elaboration,
-   staged pin-context, or a CEK/specialized residualizer that reaches the
-   Halt leaf) is the candidate unblock — the same class of fix that
-   `BLASTER_LAKE_PREP_CEK` provided for the prep.
+1. Profile or split the final `UniversalLift` closure independently of the
+   free-leaf modules; current logs establish the final-closure timeout but not
+   a smaller causal declaration.
 2. Reuse the script flag `UL_REBUILD_PREP_CEK` (`scripts/rebuild_blaster_universal_lift.sh`)
    to keep the prep fast in any future attempt; do not drop back to the
    unbounded default prep.

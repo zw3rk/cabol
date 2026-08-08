@@ -37,13 +37,10 @@
 #                             makes fuel-10000 prep <1s. The CEK path patches
 #                             PlutusCore source, so it is incompatible with the
 #                             shared-workspace cache; this script therefore
-#                             switches to project-local (BLASTER_LAKE_REUSE=0)
-#                             and disables product bridges
-#                             (BLASTER_LAKE_PRODUCT_BRIDGES=0) when CEK is on.
-#                             Wave-5 caveat: CEK + default product bridges
-#                             both edit CekMachine.lean (syntax conflict); the
-#                             PRODUCT_BRIDGES=0 workaround is safe for the A1 /
-#                             UniversalLift composition path.
+#                             switches to project-local (BLASTER_LAKE_REUSE=0).
+#                             Default product bridges remain enabled: wave-6 S1
+#                             repaired the independent double-docstring bug and
+#                             disproved the old patch-conflict diagnosis.
 #
 # Copyright (c) Moritz Angermann <moritz@zw3rk.com>, zw3rk pte. ltd.
 # Licensed under Apache 2.0
@@ -105,8 +102,8 @@ LAKE_TIMEOUT="${BLASTER_LAKE_TIMEOUT_SECONDS:-1500}"
 SKIP_LAKE="${CABOL_UL_REBUILD_SKIP_LAKE:-0}"
 
 # CEK fast path: unblocks bank-09's fuel-10000 prep stall. When on, the runner
-# must use project-local builds (BLASTER_LAKE_REUSE=0) and the product-bridges
-# patch must be off (wave-5 CekMachine.lean syntax-conflict workaround).
+# must use project-local builds (BLASTER_LAKE_REUSE=0). Product bridges stay on;
+# wave-6 S1 repaired the unrelated step-lemmas injector bug.
 truthy() { [ "${1:-0}" = "1" ] || [ "${1:-0}" = "true" ]; }
 PREP_CEK_ON=0
 if truthy "${UL_REBUILD_PREP_CEK:-0}" || truthy "${BLASTER_LAKE_PREP_CEK:-0}"; then
@@ -235,11 +232,10 @@ runner_env() {
   arr+=(BLASTER_ALLOW_EXTRA_TARGETS=1)
   if [ "$PREP_CEK_ON" = "1" ]; then
     # CEK fast path: must patch PlutusCore source, so build project-local
-    # (REUSE=0 — the runner refuses to patch the shared workspace cache) and
-    # disable product bridges (wave-5 CekMachine.lean syntax-conflict fix).
+    # (REUSE=0 — the runner refuses to patch the shared workspace cache).
+    # Keep default product bridges enabled (wave-6 S1).
     arr+=(BLASTER_LAKE_PREP_CEK=1)
     arr+=(BLASTER_LAKE_REUSE=0)
-    arr+=(BLASTER_LAKE_PRODUCT_BRIDGES=0)
   else
     arr+=(BLASTER_LAKE_REUSE=1)
     if [ -n "$NIX_DEPS" ]; then arr+=(BLASTER_NIX_DEPS="$NIX_DEPS"); fi
@@ -258,7 +254,7 @@ deferred_list=()
 echo "== UniversalLift durable rebuild (U1) =="
 echo "workdir: $WORKDIR"
 echo "lake timeout: ${LAKE_TIMEOUT}s   skip-lake: $SKIP_LAKE   prep-cek: $PREP_CEK_ON"
-[ "$PREP_CEK_ON" = "1" ] && echo "  CEK mode: project-local (REUSE=0) + product-bridges off"
+[ "$PREP_CEK_ON" = "1" ] && echo "  CEK mode: project-local (REUSE=0) + default product bridges"
 [ -n "$NIX_DEPS" ] && echo "nix deps: $NIX_DEPS"
 [ -n "$PROOF_TOOLS" ] && echo "proof tools: $PROOF_TOOLS"
 echo
@@ -322,7 +318,7 @@ for entry in "${RESIDUAL_BANKS[@]}"; do
 
   if [ "$rc" -eq 0 ] && grep -q "Build completed successfully" "$log" && [ -f "$olean" ]; then
     receipt_note="Durable U1 rebuild: clean-checkout cabol compile + committed deep_pin + lake build of CabolBlaster.UniversalLift. Olean reproduced from HEAD (no SCRATCH dependency)."
-    [ "$PREP_CEK_ON" = "1" ] && receipt_note="$receipt_note CEK fast path (UL_REBUILD_PREP_CEK=1): project-local build, product bridges off (wave-5 CekMachine workaround). Required for bank-09 fuel-10000 prep; makes #prep_uplc <1s."
+    [ "$PREP_CEK_ON" = "1" ] && receipt_note="$receipt_note CEK fast path (UL_REBUILD_PREP_CEK=1): project-local build with default product bridges (wave-6 S1). Required for bank-09 fuel-10000 prep; makes #prep_uplc <1s."
     write_success_receipt "$fid" "$olean" "$log" "$project" "$receipt_note"
     olean_sha=$(shasum -a 256 "$olean" | cut -d' ' -f1)
     pass "$fid UniversalLift rebuilt (olean ${olean_sha:0:12}…)"

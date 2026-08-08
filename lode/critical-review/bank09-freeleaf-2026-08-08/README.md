@@ -112,8 +112,13 @@ error: Lean exited with code 134
 
 This is the Lean *compiler-interpreter* deep-recursion guard firing inside
 `preprocessImp`/`cabolOptimizePrepSpecialized` — a **runtime stack limit**, not
-an elaboration term-stack issue (`--tstack` does not help; the runner does not
-expose it and it targets a different stack). Evidence:
+an elaboration term-depth issue. **Wave-7 correction:** `--tstack` does affect
+this stack. A direct replay with `--tstack=65520` avoided exit 134, but remained
+unfinished under both 120s and 300s hard caps. Raising the stack therefore
+converts the immediate crash into bounded computation; it does not make the
+fuel-10000 prep productizable. The manifest runner now exposes the opt-in,
+project-local diagnostic as `BLASTER_LAKE_TSTACK_KB`. Evidence for the original
+default-stack crash:
 `evidence/deep-prep-cek-exit134.log` (sha256
 `5a6c797e46fa97291e59785820c77cbb299b334dbe764c809132af9a23075c44`).
 
@@ -218,10 +223,11 @@ The binding constraint is the specialized CEK **interpreter stack depth** for
 the deep-pin residual, which is deeper than the product residual. Levers, none
 of which this lane owns (all substrate/scripts outside ACL):
 
-1. **Raise the Lean interpreter stack** for the specialized
-   `preprocessImp`/`cabolOptimizePrepSpecialized` path (the crash message's own
-   suggestion: "increase stack space"). This is a Lean-runtime / lake-invocation
-   change, not a Lean-term `--tstack`.
+1. **Replace the recursive specialized evaluator with a trampoline/worklist.**
+   `--tstack=65520` proves stack depth is causal (no exit 134) but still times
+   out at 300s, so stack size alone is not a product fix. The linear
+   `cabolRunCek`/Eval/Return chain retains roughly one native interpreter frame
+   per CEK transition; symbolic branches need explicit reconstruction frames.
 2. **Specialize the deep pin differently** — e.g. a `bank09DeepPinnedSpendingInputs`
    shape that shares more structure with the product `spendingInputs` so the CEK
    specialization stays within the product cliff (~10000). Substrate change.
