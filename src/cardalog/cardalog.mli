@@ -62,3 +62,7 @@ module Fc03_fixture_cps : module type of Fc03_fixture_cps
 (** C4i canonical FC01 typed-plan rebuild and attributed live ScriptContext residual. *)
 module Fc01_live_plan : module type of Fc01_live_plan
 module Fc01_live_cps : module type of Fc01_live_cps
+
+(** C4j canonical native FC05 cancel authority and live signer residual. *)
+module Fc05_cancel_plan : module type of Fc05_cancel_plan
+module Fc05_cancel_cps : module type of Fc05_cancel_cps
