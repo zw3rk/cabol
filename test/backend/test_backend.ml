@@ -840,6 +840,31 @@ let test_w8_vault_s3_claim_legs _ =
   assert_bool "W8 S3 stamp RESIDUAL-SC"
     (String.equal (Residual_sc_pred.residual_sc_stamp out_s) "[RESIDUAL-SC]")
 
+(** W11-D011: multi-signer residual And (both required). *)
+let test_w11_multi_signer_and _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let sc_both =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "alice"; "bob" ] ~validity_lower:2000
+      ~output_addrs:[ ("x", 1) ] fx
+  in
+  let sc_only_alice =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "alice" ] ~validity_lower:2000
+      ~output_addrs:[ ("x", 1) ] fx
+  in
+  let out =
+    Residual_sc_pred.compile_residual_sc_legs ~signers:[ "alice"; "bob" ] ()
+  in
+  (match out.artifacts with
+  | None -> assert_failure "W11 multi-signer artifacts"
+  | Some a ->
+      let ev_ok = Eval_reference.evaluate_validator_with_data a sc_both in
+      let ev_one = Eval_reference.evaluate_validator_with_data a sc_only_alice in
+      assert_bool "W11 multi-signer +" (Eval_reference.is_unit_success ev_ok);
+      assert_bool "W11 multi-signer − (only alice)"
+        (Eval_reference.is_failure ev_one))
+
 (** W9-001: single residual UPLC claim — −/+ matrix on one artifact. *)
 let test_w9_001_vault_s3_claim_composite _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
@@ -971,6 +996,8 @@ let suite =
          >:: test_w8_vault_s3_claim_legs;
          "W9-001 vault S3 single residual claim composite + cancel"
          >:: test_w9_001_vault_s3_claim_composite;
+         "W11 multi-signer residual And"
+         >:: test_w11_multi_signer_and;
          "W8-004 CLI stamp mapping"
          >:: test_w8_cli_stamp_mapping;
          "W6-001 residual signer membership (incl non-head)"

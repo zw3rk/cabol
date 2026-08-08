@@ -469,52 +469,78 @@ let eval_vault_s3_claim_composite ~(beneficiary : string) ~(deadline : int)
   in
   (out, eval_with_sc out sc)
 
-(** FE multi-leg router: optional signer / validity / paid → single residual
-    UPLC. Full three-leg vault claim uses [compile_vault_s3_claim]; one or two
-    legs nest residual success continuations. *)
+(** Chain signers left-to-right as residual membership ∧ (W11-D011).
+    [pkhs] empty → [base] unchanged; otherwise each pkh must appear. *)
+let residual_signers_and ~(pkhs : string list) (base : Cps_ast.program) :
+    Cps_ast.program =
+  (* fold_right: first pkh is outermost (checked first). *)
+  List.fold_right
+    (fun pkh (acc : Cps_ast.program) ->
+      residual_signer_member ~pkh ~on_success:(Some acc.body) ())
+    pkhs base
+
+(** FE multi-leg router: signers list ∧ optional validity ∧ optional paid →
+    one residual UPLC (W9 + W11 multi-signer And).
+    [?signer] is legacy single-signer sugar for [?signers]. *)
 let compile_residual_sc_legs ?(residual_mode = Backend_artifacts.Residual)
-    ?(signer : string option) ?(deadline : int option)
-    ?(paid : (string * int) option) () : Compile.compile_outcome =
-  match (signer, deadline, paid) with
-  | Some pkh, Some d, Some (addr, need) ->
-      compile_vault_s3_claim ~residual_mode ~beneficiary:pkh ~deadline:d
-        ~min_payout:need ~addr ()
-  | Some pkh, Some d, None ->
-      let v = residual_validity_lower_ok ~deadline:d () in
-      let s =
-        residual_signer_member ~pkh ~on_success:(Some v.body) ()
-      in
-      compile_program ~residual_mode
-        { s with name = "CABOL-residual-w9-signer-valid" }
-  | Some pkh, None, Some (addr, need) ->
-      let p = residual_value_paid_to_ge ~addr ~need () in
-      let s =
-        residual_signer_member ~pkh ~on_success:(Some p.body) ()
-      in
-      compile_program ~residual_mode
-        { s with name = "CABOL-residual-w9-signer-paid" }
-  | None, Some d, Some (addr, need) ->
-      let p = residual_value_paid_to_ge ~addr ~need () in
-      let v =
-        residual_validity_lower_ok ~deadline:d ~on_success:(Some p.body) ()
-      in
-      compile_program ~residual_mode
-        { v with name = "CABOL-residual-w9-valid-paid" }
-  | Some pkh, None, None -> compile_signer_member ~residual_mode ~pkh ()
-  | None, Some d, None ->
-      compile_validity_lower_ok ~residual_mode ~deadline:d ()
-  | None, None, Some (addr, need) ->
-      compile_value_paid_to_ge ~residual_mode ~addr ~need ()
-  | None, None, None ->
-      {
-        artifacts = None;
-        diagnostics =
-          [
-            Diagnostic.error ~code:"BE-W9-LEGS"
-              ~message:"residual SC legs: empty (need signer|validity|paid)"
-              ~language_id ~origin:Diagnostic.Backend ();
-          ];
-      }
+    ?(signer : string option) ?(signers : string list = [])
+    ?(deadline : int option) ?(paid : (string * int) option) () :
+    Compile.compile_outcome =
+  let signers =
+    match (signers, signer) with
+    | [], Some s -> [ s ]
+    | ss, Some s -> if List.mem s ss then ss else s :: ss
+    | ss, None -> ss
+  in
+  let empty_err () =
+    {
+      Compile.artifacts = None;
+      diagnostics =
+        [
+          Diagnostic.error ~code:"BE-W9-LEGS"
+            ~message:
+              "residual SC legs: empty (need signer(s)|validity|paid)"
+            ~language_id ~origin:Diagnostic.Backend ();
+        ];
+    }
+  in
+  if signers = [] && deadline = None && paid = None then empty_err ()
+  else
+    (* Innermost success = halt unit; build paid → validity → signers. *)
+    let unit_halt : Cps_ast.program =
+      let sp = span_for "CABOL-residual-w11-unit" in
+      Cps_builder.program ~name:"CABOL-residual-w11-unit" ~params:[ "ctx" ]
+        ~body:(Cps_builder.halt sp (Cps_builder.unit sp))
+        ()
+    in
+    let with_paid (base : Cps_ast.program) : Cps_ast.program =
+      match paid with
+      | None -> base
+      | Some (addr, need) ->
+          residual_value_paid_to_ge ~addr ~need
+            ~on_success:(Some base.body) ()
+    in
+    let with_valid (base : Cps_ast.program) : Cps_ast.program =
+      match deadline with
+      | None -> base
+      | Some d ->
+          residual_validity_lower_ok ~deadline:d
+            ~on_success:(Some base.body) ()
+    in
+    (* Special case: single signer + valid + paid → named vault claim. *)
+    match (signers, deadline, paid) with
+    | [ pkh ], Some d, Some (addr, need) ->
+        compile_vault_s3_claim ~residual_mode ~beneficiary:pkh ~deadline:d
+          ~min_payout:need ~addr ()
+    | _ ->
+        let core = unit_halt |> with_paid |> with_valid in
+        let prog =
+          match signers with
+          | [] -> core
+          | _ -> residual_signers_and ~pkhs:signers core
+        in
+        compile_program ~residual_mode
+          { prog with name = "CABOL-residual-w11-sc-legs" }
 
 (** W8/W9 vault S3 cancel: residual custodian signature only. *)
 let compile_vault_s3_cancel ?(residual_mode = Backend_artifacts.Residual)

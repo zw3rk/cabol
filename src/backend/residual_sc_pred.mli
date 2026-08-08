@@ -98,11 +98,12 @@ val eval_vault_s3_claim_composite :
   Cabol_uplc.Uplc_ast.data ->
   Compile.compile_outcome * Eval_reference.t
 
-(** FE multi-leg router: any non-empty subset of signer / validity / paid
-    → one residual UPLC (W9-002 surfaces). *)
+(** FE multi-leg router: signers (∧) / validity / paid → one residual UPLC.
+    [signers] is the multi-signer And (W11-D011). [?signer] is single-signer sugar. *)
 val compile_residual_sc_legs :
   ?residual_mode:Backend_artifacts.residual_mode ->
   ?signer:string ->
+  ?signers:string list ->
   ?deadline:int ->
   ?paid:string * int ->
   unit ->

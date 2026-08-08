@@ -5779,6 +5779,60 @@ let test_w8_001_surface_signer_only _ =
       assert_bool "signer residual"
         (a.residual_mode = Some Backend_artifacts.Residual)
 
+(** W11 residual SC surface integrity (D009–D011). *)
+let test_w11_residual_sc_reject_is_error _ =
+  let src =
+    "program U\nrequire-tx-signed-by alice\nrequire-tx-signed-by bob\nreject\n"
+  in
+  let out = Pascard.compile_source src in
+  match out.artifacts with
+  | Some _ -> assert_failure "W11: REJECT must not residual-compile"
+  | None ->
+      assert_bool "W11 REJECT diagnostic"
+        (List.exists
+           (fun d ->
+             contains_substr
+               (String.lowercase_ascii (Diagnostic.to_string d))
+               "reject")
+           out.diagnostics)
+
+let test_w11_residual_sc_unknown_line_error _ =
+  let src =
+    "program U\nrequire-tx-signed-by alice\n garble nonsense\naccept\n"
+  in
+  let out = Pascard.compile_source src in
+  match out.artifacts with
+  | Some _ -> assert_failure "W11: unknown line must not residual-compile"
+  | None ->
+      assert_bool "W11 unknown diagnostic"
+        (Diagnostic.has_error out.diagnostics)
+
+let test_w11_residual_sc_multi_signer_and _ =
+  let src =
+    "program U\nrequire-tx-signed-by alice\nrequire-tx-signed-by bob\naccept\n"
+  in
+  let out = Pascard.compile_source src in
+  match out.artifacts with
+  | None -> assert_failure "W11 multi-signer compile"
+  | Some a ->
+      let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+      let sc_both =
+        Cabol_kernel.Sc_fixture.to_script_context_data
+          ~signatories:[ "alice"; "bob" ] ~validity_lower:1
+          ~output_addrs:[ ("x", 1) ] fx
+      in
+      let sc_one =
+        Cabol_kernel.Sc_fixture.to_script_context_data
+          ~signatories:[ "alice" ] ~validity_lower:1
+          ~output_addrs:[ ("x", 1) ] fx
+      in
+      assert_bool "W11 multi +"
+        (Eval_reference.is_unit_success
+           (Eval_reference.evaluate_validator_with_data a sc_both));
+      assert_bool "W11 multi −"
+        (Eval_reference.is_failure
+           (Eval_reference.evaluate_validator_with_data a sc_one))
+
 (** W9-002: multi-leg surface → one residual UPLC; fails on missing sig alone. *)
 let test_w9_002_surface_composite_claim _ =
   let src =
@@ -5833,6 +5887,12 @@ let suite =
          >:: test_w8_001_surface_signer_only;
          "W9-002 surface composite claim single UPLC −/+"
          >:: test_w9_002_surface_composite_claim;
+         "W11 residual SC REJECT is error"
+         >:: test_w11_residual_sc_reject_is_error;
+         "W11 residual SC unknown line error"
+         >:: test_w11_residual_sc_unknown_line_error;
+         "W11 residual SC multi-signer And"
+         >:: test_w11_residual_sc_multi_signer_and;
 
          "W8-001 residual SC wrappers + S3 claim multi-blob"
          >:: test_w8_001_residual_sc_wrappers;

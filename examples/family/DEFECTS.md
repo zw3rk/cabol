@@ -12,10 +12,10 @@ Living matrix. **Documenting a gap is success.**
 | W10-D006 | MED | karda | FC00 | Always-accept via TABLE THRESHOLD 0 residual | port.karda | acceptable teaching residual | **open** (honesty) |
 | W10-D007 | LOW | pascard | FC00 | Line-oriented `accept` host path (not residual SC) | port.pascard | T0 teaching | **open** (honesty) |
 | W10-D008 | MED | substrate | FC01 | Deadline constant in FE surface not residual datum project (W9-004 wontfix) | vesting ports | teaching constants | **open** |
-| **W10-D009** | **CRIT** | all FE residual_sc_surface | general | Line scanners ignore unknown/malformed lines yet may still residual-compile | ChatGPT expose review; `residual_sc_surface.ml` | full parse first | **open** |
-| **W10-D010** | **CRIT** | adabasic | general | Residual scanner treats `REJECT` as ignorable | ChatGPT; `adabasic/residual_sc_surface.ml` ACCEPT/REJECT arms | must error or lower reject | **open** |
-| **W10-D011** | **CRIT** | all FE + Residual_sc_pred | general | Multi `SignedBy` collapsed (`find_map` / overwrite) — silent drop of conjuncts | ChatGPT; `compile_legs` / `compile_residual_sc_legs` | And of N signers | **open** |
-| **W10-D012** | HIGH | cardalog | general | Residual route can fire without `:- residual_sc` / ignore RULE body | ChatGPT; cardalog residual_sc_surface | require goal / full resolve | **open** |
+| **W10-D009** | **CRIT** | all FE residual_sc_surface | general | Line scanners ignore unknown/malformed lines yet may still residual-compile | ChatGPT; Wave 11 fix | hard error when residual route active | **done** (W11) |
+| **W10-D010** | **CRIT** | adabasic/pascard | general | Residual scanner treats `REJECT` as ignorable after residual requires | ChatGPT; Wave 11 fix | error if REJECT after residual requires | **done** (W11) |
+| **W10-D011** | **CRIT** | all FE + Residual_sc_pred | general | Multi `SignedBy` collapsed (`find_map`) | ChatGPT; `~signers` And nest | multi-signer residual | **done** (W11) |
+| **W10-D012** | HIGH | cardalog | general | Residual route without `:- residual_sc.` | ChatGPT; Wave 11 fix | goal required for residual SC route | **done** (W11) |
 
 ## Notes
 

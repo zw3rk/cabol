@@ -5153,6 +5153,43 @@ let test_nb_w1_examples_compile _ =
 
 
 
+(** W11-D010: residual SC REJECT must not compile as accept residual. *)
+let test_w11_residual_sc_reject_error _ =
+  let src =
+    "PROGRAM U\nREQUIRE HAS_SIGNER alice\nREQUIRE HAS_SIGNER bob\nREJECT\n"
+  in
+  let out = Surface.parse_and_compile src in
+  match out.artifacts with
+  | Some _ -> assert_failure "W11 AdaBasic REJECT must error"
+  | None ->
+      assert_bool "W11 reject diag" (Diagnostic.has_error out.diagnostics)
+
+let test_w11_residual_sc_multi_signer _ =
+  let src =
+    "PROGRAM U\nREQUIRE HAS_SIGNER alice\nREQUIRE HAS_SIGNER bob\nACCEPT\n"
+  in
+  let out = Surface.parse_and_compile src in
+  match out.artifacts with
+  | None -> assert_failure "W11 multi-signer AdaBasic"
+  | Some a ->
+      let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+      let sc_both =
+        Cabol_kernel.Sc_fixture.to_script_context_data
+          ~signatories:[ "alice"; "bob" ] ~validity_lower:1
+          ~output_addrs:[ ("x", 1) ] fx
+      in
+      let sc_one =
+        Cabol_kernel.Sc_fixture.to_script_context_data
+          ~signatories:[ "alice" ] ~validity_lower:1
+          ~output_addrs:[ ("x", 1) ] fx
+      in
+      assert_bool "W11 ab multi +"
+        (Eval_reference.is_unit_success
+           (Eval_reference.evaluate_validator_with_data a sc_both));
+      assert_bool "W11 ab multi −"
+        (Eval_reference.is_failure
+           (Eval_reference.evaluate_validator_with_data a sc_one))
+
 (** W8-001 residual SC wrappers (−/+ BE-009 via FE Residual_sc). *)
 let test_w8_001_residual_sc_wrappers _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
@@ -5246,6 +5283,10 @@ let suite =
 
          "W8-001 residual SC wrappers + S3 claim multi-blob"
          >:: test_w8_001_residual_sc_wrappers;
+         "W11 residual SC REJECT is error"
+         >:: test_w11_residual_sc_reject_error;
+         "W11 residual SC multi-signer And"
+         >:: test_w11_residual_sc_multi_signer;
 
          "compile_smoke → artifacts Some, no Error" >:: test_compile_smoke_artifacts;
          "smoke_program name/params" >:: test_smoke_program_is_named;

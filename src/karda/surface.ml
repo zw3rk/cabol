@@ -792,10 +792,9 @@ type vector_sc =
   | Vec_valid of int
 
 (** Parse multi-line vector residual SC directives. JOIN/GROUP BY refuse.
-    When several legs appear, [compile_auto] uses residual SC leg compose
-    (W9 single residual UPLC), not paid-only. *)
+    Multi SIGNER / ASSERT IN SIGNERS accumulate as And (W11-D011). *)
 type vector_sc_legs = {
-  signer : string option;
+  signers : string list;
   valid : int option;
   paid : (string * int) option;
 }
@@ -821,7 +820,7 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
   in
   if lines = [] then Error "karda vector: empty"
   else
-    let signer = ref None in
+    let signers = ref [] in
     let valid = ref None in
     let paid = ref None in
     let hit = ref false in
@@ -842,10 +841,10 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
                    SCHEMA or vector PAID-TO)"
           | [ "SIGNER"; _ ], [ _; pkh ] ->
               hit := true;
-              signer := Some (strip_q pkh)
+              signers := strip_q pkh :: !signers
           | [ "ASSERT"; _; "IN"; "SIGNERS" ], [ _; pkh; _; _ ] ->
               hit := true;
-              signer := Some (strip_q pkh)
+              signers := strip_q pkh :: !signers
           | [ "PAID-TO"; _; ">="; _ ], [ _; addr; _; n ] -> (
               match parse_uint n with
               | Some need ->
@@ -858,6 +857,11 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
                   hit := true;
                   valid := Some d
               | None -> refuse := Some "karda vector VALID-LOWER: need int")
+          | _ when !hit ->
+              refuse :=
+                Some
+                  (Printf.sprintf
+                     "karda vector: unknown line (not ignored): %s" line)
           | _ -> ())
       lines;
     match !refuse with
@@ -866,18 +870,24 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
         if not !hit then
           Error
             "karda vector: expected SIGNER|PAID-TO|VALID-LOWER|ASSERT … IN SIGNERS"
-        else Ok { signer = !signer; valid = !valid; paid = !paid }
+        else
+          Ok
+            {
+              signers = List.rev !signers;
+              valid = !valid;
+              paid = !paid;
+            }
 
 (** Single-leg view for tests that still use [parse_vector_sc]. *)
 let parse_vector_sc (src : string) : (vector_sc, string) result =
   match parse_vector_sc_legs src with
   | Error e -> Error e
-  | Ok { signer; valid; paid } -> (
-      match (paid, valid, signer) with
+  | Ok { signers; valid; paid } -> (
+      match (paid, valid, signers) with
       | Some (a, n), _, _ -> Ok (Vec_paid (a, n))
       | None, Some d, _ -> Ok (Vec_valid d)
-      | None, None, Some p -> Ok (Vec_signer p)
-      | None, None, None -> Error "karda vector: no legs")
+      | None, None, p :: _ -> Ok (Vec_signer p)
+      | None, None, [] -> Error "karda vector: no legs")
 
 (** Compile vector residual SC directives via [Residual_sc_pred] compile-only
     API (artifacts stamped [Residual] / CLI [RESIDUAL-SC]). Multi-leg uses
@@ -899,7 +909,7 @@ let compile_vector_sc_legs ?(name = "Karda-vector-sc")
     Compile.compile_outcome =
   let _ = name in
   Residual_sc_pred.compile_residual_sc_legs ~residual_mode
-    ?signer:legs.signer ?deadline:legs.valid ?paid:legs.paid ()
+    ~signers:legs.signers ?deadline:legs.valid ?paid:legs.paid ()
 
 let contains_ci hay needle =
   let h = String.lowercase_ascii hay and n = String.lowercase_ascii needle in
