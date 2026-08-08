@@ -15,21 +15,23 @@ Legend: `open` | `partial` | `done` | `wontfix`
 | W8-002 | Vault S3 demos ×4 + multi-blob BE-009 | **open** | — |
 | W8-003 | Karda K/APL vector track | **open** | — |
 | W8-004 | CLI honesty modes (3 stamps) | **open** | — |
-| W8-005 | CardaSQL backlog doc | **done** | `BACKLOG-CARDASQL.md` |
+| W8-005 | CardaSQL backlog doc only | **done** | `BACKLOG-CARDASQL.md` — **no impl** |
+
+## Deferred (explicit non-work for W8)
+
+| Item | Doc | Status |
+|------|-----|--------|
+| AdaBasic VB-style 1D LINQ | [`ADABASIC-LINQ-W8.md`](./ADABASIC-LINQ-W8.md) | **deferred** — design note only |
+| CardaSQL / RelCarda | [`BACKLOG-CARDASQL.md`](./BACKLOG-CARDASQL.md) | **deferred** — backlog only |
+
+Do **not** open FE MMs or commits for LINQ or CardaSQL during Wave 8.
 
 ## Engineering corrections (active)
 
 - Dual-parse: do **not** hard-refuse PasCard `require-*` (legacy).  
 - Karda: vector **primary** for S3; W7 SCHEMA/TABLE residual stays dual-parse until migration green.  
 - CardaLog: bounded residual only; no cut/asserta on-chain product.  
-- S3 labels = residual SC Data walk, not fixture inject.  
-- **AdaBasic LINQ:** VB-style 1D `FROM…WHERE…SELECT` + `.Sum` accepted for W8 ([`ADABASIC-LINQ-W8.md`](./ADABASIC-LINQ-W8.md)); not SQL-on-Karda; refuse JOIN/GROUP BY/ORDER BY as residual.
-
-## AdaBasic LINQ (W8 extension)
-
-| Sub-ID | Title | Status |
-|--------|-------|--------|
-| W8-ABAS-LINQ-001…005 | Parse / residual lower / SC project / refuse / S3 demo | **open** (design recorded) |
+- S3 labels = residual SC Data walk, not fixture inject.
 
 ## Goal complete?
 
@@ -41,4 +43,4 @@ Legend: `open` | `partial` | `done` | `wontfix`
 ## Session log
 
 - Wave 0: blueprint saved; goal + status open; start recommendation = W8-001 then S3 demos; W8-003 with wrappers not SQL-delete-first.  
-- 2026-08-08: AdaBasic VB-style 1D LINQ recorded (`ADABASIC-LINQ-W8.md`); under W8-001/002; CardaSQL remains separate backlog.
+- 2026-08-08: AdaBasic LINQ design recorded then **deferred** (no W8 impl); CardaSQL same — backlog/doc only.

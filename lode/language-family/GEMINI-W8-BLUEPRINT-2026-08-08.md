@@ -4,7 +4,8 @@
 **Source:** User-forwarded Gemini Wave 8 engineering blueprint  
 **Engineering goal (with dual-parse corrections):** [`GOAL-WAVE8-AUTHENTIC-S3.md`](./GOAL-WAVE8-AUTHENTIC-S3.md)  
 **Status living:** [`WAVE8-STATUS.md`](./WAVE8-STATUS.md)  
-**AdaBasic LINQ extension:** [`ADABASIC-LINQ-W8.md`](./ADABASIC-LINQ-W8.md) (VB-style 1D sequence queries; separate from Karda/CardaSQL)
+**AdaBasic LINQ (deferred design):** [`ADABASIC-LINQ-W8.md`](./ADABASIC-LINQ-W8.md) — **not W8 impl**  
+**CardaSQL (deferred backlog):** [`BACKLOG-CARDASQL.md`](./BACKLOG-CARDASQL.md) — **not W8 impl**
 
 > The following is the blueprint text as provided for design authority.
 > **Binding engineering law** (dual-parse, residual honesty, no silent legacy delete)

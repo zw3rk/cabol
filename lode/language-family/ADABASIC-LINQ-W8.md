@@ -1,11 +1,12 @@
-# AdaBasic — VB-style 1D LINQ (Wave 8 extension)
+# AdaBasic — VB-style 1D LINQ (deferred design note)
 
-**Status:** design accepted for Wave 8 (not yet implemented)  
+**Status:** **DEFERRED** — design recorded only; **do not implement in Wave 8**  
 **Created:** 2026-08-08  
+**Deferred by:** user direction 2026-08-08 (same class as CardaSQL — later wave / research)  
 **Authority:** User-forwarded Gemini recommendation; parent goal  
 [`GOAL-WAVE8-AUTHENTIC-S3.md`](./GOAL-WAVE8-AUTHENTIC-S3.md)  
-**Lane:** `adabasic` only (`cabol-adabasic` / `family/adabasic-dev`)  
-**Related:** vault S3 (`W8-001` / `W8-002`); Karda stays K/APL (not SQL)
+**Lane (when ever scheduled):** `adabasic` only  
+**Related:** future vault/aggregation spirit; Karda stays K/APL (not SQL); CardaSQL = [`BACKLOG-CARDASQL.md`](./BACKLOG-CARDASQL.md)
 
 ---
 
@@ -124,24 +125,24 @@ No requirement to delete older sugar.
 
 ---
 
-## 5. Wave 8 placement
+## 5. Wave placement — **deferred (not W8 work)**
 
-| ID | Role of LINQ |
-|----|----------------|
-| **W8-001** | AdaBasic wrappers: `HAS_SIGNER`, `TX_LOWER_BOUND`, `VALUE_PAID_TO` — LINQ is the **preferred** spelling of address-filtered paid sum |
-| **W8-002** | Vault S3 demo may use LINQ for claim path paid total |
-| **W8-004** | Residual LINQ stamp `[RESIDUAL-SC]`; host-constant query stamp host-fold |
-| **W8-003** | **Not** Karda — Karda stays K/APL vectors (`+/`, mask `*`) |
+| Wave | LINQ |
+|------|------|
+| **Wave 8** | **Out of scope.** Do not parse, lower, demo, or gate on LINQ. W8 AdaBasic uses existing residual wrappers / FOR EACH dual-parse only. |
+| **Later** | Optional future goal may promote sub-IDs below when scheduled explicitly. |
 
-### Suggested sub-IDs (tracking)
+W8 vault S3 claim-path paid sum uses **existing** residual paths (`VALUE_PAID_TO` / SC outputs sum / FOR EACH), **not** `FROM…WHERE…SELECT`.
+
+### Future sub-IDs (parking lot only — not open W8 tasks)
 
 | Sub-ID | Title | DoD sketch |
 |--------|-------|------------|
-| **W8-ABAS-LINQ-001** | Parse `FROM…IN…WHERE…SELECT` | dual-parse → Ast / residual IR |
-| **W8-ABAS-LINQ-002** | `.Sum` / `.Count` / `.Any` | residual lower + tests |
-| **W8-ABAS-LINQ-003** | SC.Outputs + Address/Lovelace project | maps to residual paid-to / sum |
-| **W8-ABAS-LINQ-004** | Refuse JOIN/GROUP BY/ORDER BY | located parse errors |
-| **W8-ABAS-LINQ-005** | Vault S3 example uses LINQ | honesty labels + BE-009 |
+| **ABAS-LINQ-001** | Parse `FROM…IN…WHERE…SELECT` | dual-parse → Ast / residual IR |
+| **ABAS-LINQ-002** | `.Sum` / `.Count` / `.Any` | residual lower + tests |
+| **ABAS-LINQ-003** | SC.Outputs + Address/Lovelace project | maps to residual paid-to / sum |
+| **ABAS-LINQ-004** | Refuse JOIN/GROUP BY/ORDER BY | located parse errors |
+| **ABAS-LINQ-005** | Vault demo uses LINQ | honesty labels + BE-009 |
 
 ---
 
@@ -156,4 +157,5 @@ No requirement to delete older sugar.
 
 ## 7. Session log
 
-- 2026-08-08: Gemini/user LINQ recommendation recorded; dual-parse + refuse table; linked to W8 goal/status.
+- 2026-08-08: Gemini/user LINQ recommendation recorded; dual-parse + refuse table.  
+- 2026-08-08: **Deferred** — not W8 implementation; design note only (with CardaSQL).
