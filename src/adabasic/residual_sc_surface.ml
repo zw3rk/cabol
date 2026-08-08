@@ -43,6 +43,23 @@ let is_reserved_authorized_token token =
       true
   | _ -> false
 
+let is_operator_token token =
+  List.mem token [ "="; "<>"; "<"; ">"; "<="; ">=" ]
+
+let has_balanced_quotes token =
+  let quote_count =
+    String.fold_left (fun count c -> if c = '"' then count + 1 else count) 0
+      token
+  in
+  quote_count = 0
+  ||
+  (quote_count = 2 && token.[0] = '"' && token.[String.length token - 1] = '"')
+
+let is_valid_authorized_token raw normalized =
+  has_balanced_quotes raw
+  && normalized <> ""
+  && (raw <> normalized || not (is_operator_token normalized))
+
 let is_noise s =
   let t = String.trim s in
   t = ""
@@ -115,7 +132,8 @@ let parse_legs (src : string) : parse_result =
                       "residual SC surface: SIGNER_COUNT threshold must be \
                        positive"
               | Some threshold ->
-                  let authorized = List.map strip_q authorized in
+                  let authorized_raw = authorized in
+                  let authorized = List.map strip_q authorized_raw in
                   if authorized = [] then
                     err :=
                       Some
@@ -126,6 +144,16 @@ let parse_legs (src : string) : parse_result =
                       Some
                         "residual SC surface: SIGNER_COUNT authorized pkh \
                          cannot be empty"
+                  else if
+                    List.exists2
+                      (fun raw normalized ->
+                        not (is_valid_authorized_token raw normalized))
+                      authorized_raw authorized
+                  then
+                    err :=
+                      Some
+                        "residual SC surface: SIGNER_COUNT authorized pkhs \
+                         contain an invalid token"
                   else if
                     List.exists is_reserved_authorized_token authorized
                   then

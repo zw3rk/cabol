@@ -5335,6 +5335,14 @@ let test_w11_b_surface_signer_count_rejects _ =
         "PROGRAM N\nREQUIRE SIGNER_COUNT 1 OF a1 OF a2\nACCEPT\n" );
       ( "quoted reserved OF in authorized",
         "PROGRAM N\nREQUIRE SIGNER_COUNT 1 OF a1 \"OF\"\nACCEPT\n" );
+      ( "operator >= in authorized",
+        "PROGRAM N\nREQUIRE SIGNER_COUNT 1 OF >=\nACCEPT\n" );
+      ( "operator = in authorized",
+        "PROGRAM N\nREQUIRE SIGNER_COUNT 1 OF =\nACCEPT\n" );
+      ( "opening-only quote in authorized",
+        "PROGRAM N\nREQUIRE SIGNER_COUNT 1 OF \"a1\nACCEPT\n" );
+      ( "closing-only quote in authorized",
+        "PROGRAM N\nREQUIRE SIGNER_COUNT 1 OF a1\"\nACCEPT\n" );
       ( "structural ACCEPT in authorized",
         "PROGRAM N\nREQUIRE SIGNER_COUNT 1 OF a1 ACCEPT\nACCEPT\n" );
       ( "structural REQUIRE in authorized",
@@ -5361,7 +5369,13 @@ let test_w11_b_surface_signer_count_rejects _ =
         "PROGRAM N\nREQUIRE VALUE_PAID_TO a1 >= 1\nREQUIRE SIGNER_COUNT 1 OF a2\nACCEPT\n" );
     ]
   in
-  List.iter (fun (label, src) -> assert_residual_sc_error ~label src) cases
+  List.iter (fun (label, src) -> assert_residual_sc_error ~label src) cases;
+  let quoted_name =
+    Surface.parse_and_compile
+      "PROGRAM Quoted\nREQUIRE SIGNER_COUNT 1 OF \"quoted-a1\"\nACCEPT\n"
+  in
+  assert_bool "balanced quoted authorized name remains valid"
+    (quoted_name.artifacts <> None)
 
 let test_w11_b_surface_vesting_paths _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
