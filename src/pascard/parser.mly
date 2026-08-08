@@ -317,7 +317,8 @@ let finish_program ~(name : string)
 %token <string> STRING
 %token PROGRAM PARAMS PURPOSE REDEEMER SCHEMA TYPE ENUM VARIANT RECORD
 %token FUNCTION END_FUNCTION CALL ADD
-%token ACCEPT REJECT LET
+%token ACCEPT REJECT CONST LET
+%token IF THEN
 %token REQUIRE
 %token REQUIRE_EQ REQUIRE_NE REQUIRE_LT REQUIRE_LE REQUIRE_GT REQUIRE_GE
 %token REQUIRE_BETWEEN
@@ -335,9 +336,13 @@ let finish_program ~(name : string)
 %token SPENDING MINTING REWARDING CERTIFYING VOTING PROPOSING
 %token UNIT TRUE FALSE OPAQUE
 %token EQ COLON LPAREN RPAREN COMMA
+%token LT_OP LE_OP GT_OP GE_OP NE_OP PLUS MINUS
 %token ASSIGN SEMI DOT
 %token NEWLINE
 %token EOF
+
+%type <Ast.expr> wirth_expr wirth_comparison wirth_additive
+%type <Ast.expr> wirth_signed_primary wirth_primary
 
 %start <Ast.program> main
 %%
@@ -387,7 +392,7 @@ program:
 wirth_program:
   (** [opt_sep] after the program name so [program P;\nvar …] / [program P;\nbegin]
       consumes the newline that empty [headers] would otherwise leave for [var]/[begin]. *)
-  | PROGRAM name = IDENT opt_semi opt_sep prep = program_prep var = var_decl_opt
+  | PROGRAM name = IDENT   opt_semi opt_sep prep = program_prep var = wirth_var_decl_opt
     opt_sep BEGIN_KW opt_sep items = semi_body_items END_KW DOT
     {
       let stmt_items, body_funs = partition_body_items (var @ items) in
@@ -413,7 +418,6 @@ sep:
   | SEMI { () }
   | SEMI nl { () }
   | nl SEMI { () }
-  | nl SEMI nl { () }
   ;
 
 (** Optional separator (nullable) — only at program/begin boundaries. *)
@@ -428,16 +432,6 @@ opt_sep:
     body so residual references lower to [TVar]. [integer] defaults to 0,
     [boolean] to false. The block is purely host sugar — there is no
     mutable on-chain store. *)
-var_decl_opt:
-  | { [] }
-  | VAR_KW decls = var_decls { decls }
-  ;
-
-var_decls:
-  | d = var_decl { d }
-  | d = var_decl seps rest = var_decls { d @ rest }
-  ;
-
 var_decl:
   | ids = separated_nonempty_list(COMMA, IDENT) COLON t = var_type
     {
@@ -454,6 +448,59 @@ var_decl:
 var_type:
   | INTEGER_KW { `Integer }
   | BOOLEAN_KW { `Boolean }
+  ;
+
+(** Wirth declarations may have a trailing separator before [begin]. Keep
+    this list separate from the line-oriented declaration rules so a trailing
+    semicolon cannot be mistaken for the start of another declaration. *)
+wirth_var_decl_opt:
+  | { [] }
+  | VAR_KW d = var_decl rest = wirth_var_decl_tail { d @ rest }
+  ;
+
+wirth_var_decl_tail:
+  | { [] }
+  | sep rest = wirth_var_decl_after_sep { rest }
+  ;
+
+wirth_var_decl_after_sep:
+  | d = var_decl rest = wirth_var_decl_tail { d @ rest }
+  | { [] }
+  ;
+
+(** Explicit Wirth scalar expression precedence. Comparisons have one
+    non-associative layer; addition is left-associative; unary minus only
+    accepts an integer literal so it cannot introduce subtraction. *)
+wirth_expr:
+  | e = wirth_comparison { e }
+  ;
+
+wirth_comparison:
+  | e = wirth_additive { e }
+  | a = wirth_additive EQ b = wirth_additive { Eq (a, b) }
+  | a = wirth_additive NE_OP b = wirth_additive { Ne (a, b) }
+  | a = wirth_additive LT_OP b = wirth_additive { Lt (a, b) }
+  | a = wirth_additive LE_OP b = wirth_additive { Le (a, b) }
+  | a = wirth_additive GT_OP b = wirth_additive { Lt (b, a) }
+  | a = wirth_additive GE_OP b = wirth_additive { Le (b, a) }
+  ;
+
+wirth_additive:
+  | e = wirth_signed_primary { e }
+  | a = wirth_additive PLUS b = wirth_signed_primary { Add (a, b) }
+  ;
+
+wirth_signed_primary:
+  | MINUS n = INT { Ast.Int (-n) }
+  | e = wirth_primary { e }
+  ;
+
+wirth_primary:
+  | n = INT { (Ast.Int n : Ast.expr) }
+  | id = IDENT { (Ast.Var id : Ast.expr) }
+  | TRUE { (Ast.Bool true : Ast.expr) }
+  | FALSE { (Ast.Bool false : Ast.expr) }
+  | LPAREN e = wirth_expr RPAREN { e }
   ;
 
 (* One or more newlines (blank lines already skipped by lexer mostly). *)
@@ -612,8 +659,9 @@ seps:
     desugars to the same [Bind] as [let x = e] (the remainder is wrapped as
     [Let (x, e, body)]). Otherwise identical to [body_item]. *)
 semi_body_item:
+  | CONST id = IDENT EQ e = wirth_expr { Bind (id, e) }
   | item = body_item { item }
-  | id = IDENT ASSIGN e = expr { Bind (id, e) }
+  | id = IDENT ASSIGN e = wirth_expr { Bind (id, e) }
   ;
 
 (** Block function body: ≥1 items (lets + full [stmt], so nested if/case).
@@ -785,8 +833,20 @@ require_chain:
 stmt:
   | ACCEPT { Accept }
   | REJECT msg = reject_words { Reject msg }
+  | REJECT LPAREN msg = STRING RPAREN { Reject msg }
   | CALL f = IDENT args = call_args { Call_stmt (f, args) }
+  | REQUIRE LPAREN e = wirth_expr RPAREN { Require (e, "require") }
   | r = require_chain { r }
+  | IF c = wirth_expr THEN opt_sep th = stmt opt_sep ELSE opt_sep el = stmt
+    { If (c, th, el) }
+  | BEGIN_KW opt_sep items = semi_body_items END_KW
+    {
+      match items with
+      | [] ->
+          failwith
+            "PasCard parse: PASC-E2002: empty begin-end compound"
+      | _ -> assemble_body items
+    }
   | IF_TRUE_ACCEPT { If (Bool true, Accept, Reject "else") }
   | IF_EQ_ACCEPT a = operand b = operand
     { If (Eq (a, b), Accept, Reject "else") }

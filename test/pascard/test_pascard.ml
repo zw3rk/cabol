@@ -3817,6 +3817,322 @@ let test_pc_id_04_wirth_reject_safety _ =
       | Ok parsed ->
           assert_equal (Pascard.Ast.Reject "bad-news 7") parsed.body)
 
+let pc_id05_parse source =
+  match Pascard.Parse.of_string source with
+  | Ok program -> program
+  | Error msg -> assert_failure ("PC-ID-05 parse: " ^ msg)
+
+let pc_id05_format program =
+  match Pascard.Pretty.wirth_program program with
+  | Ok source -> source
+  | Error msg -> assert_failure msg
+
+let pc_id05_source body =
+  String.concat "\n"
+    [ "program PcId05;";
+      "params ctx";
+      "begin";
+      body;
+      "end.";
+      "" ]
+
+let test_pc_id_05_scalar_expr_ast _ =
+  let p = pc_id05_parse (pc_id05_source
+    "const left = 1 + 2 + 3;\n\
+     const right = 1 + 2 < 4;\n\
+     const negative = -7;\n\
+     const equal = 4 = 4;\n\
+     const not_equal = 4 <> 5;\n\
+     const less = 2 < 4;\n\
+     const less_equal = 2 <= 4;\n\
+     const greater = 4 > 2;\n\
+     const greater_equal = 4 >= 2;\n\
+     accept;") in
+  let i (n : int) : Pascard.Ast.expr = Pascard.Ast.Int n in
+  let expected =
+    Pascard.Ast.Let ("left", Pascard.Ast.Add (Pascard.Ast.Add (i 1, i 2), i 3),
+      Pascard.Ast.Let ("right", Pascard.Ast.Lt (Pascard.Ast.Add (i 1, i 2), i 4),
+        Pascard.Ast.Let ("negative", i (-7),
+          Pascard.Ast.Let ("equal", Pascard.Ast.Eq (i 4, i 4),
+            Pascard.Ast.Let ("not_equal", Pascard.Ast.Ne (i 4, i 5),
+              Pascard.Ast.Let ("less", Pascard.Ast.Lt (i 2, i 4),
+                Pascard.Ast.Let ("less_equal", Pascard.Ast.Le (i 2, i 4),
+                  Pascard.Ast.Let ("greater", Pascard.Ast.Lt (i 2, i 4),
+                    Pascard.Ast.Let ("greater_equal", Pascard.Ast.Le (i 2, i 4),
+                      Pascard.Ast.Accept)))))))))
+  in
+  assert_equal ~msg:"PC-ID-05 scalar expression AST mapping" expected p.body
+
+let test_pc_id_05_parentheses_and_right_nested_add _ =
+  let p =
+    pc_id05_parse
+      (pc_id05_source
+         "const right = 1 + (2 + 3);\n\
+          if (right = 6) then begin accept; end else begin reject(\"bad\"); end;")
+  in
+  let formatted = pc_id05_format p in
+  assert_bool "right-nested addition is parenthesized"
+    (contains_substr formatted "1 + (2 + 3)");
+  let reparsed = pc_id05_parse formatted in
+  assert_equal p reparsed;
+  assert_equal formatted (pc_id05_format reparsed)
+
+let test_pc_id_05_nested_if_and_compounds _ =
+  let p =
+    pc_id05_parse
+      (pc_id05_source
+         "if true then begin\n\
+            if true then begin accept; end else begin reject(\"inner\"); end;\n\
+          end else begin reject(\"outer\"); end;")
+  in
+  let formatted = pc_id05_format p in
+  assert_equal p (pc_id05_parse formatted);
+  assert_equal formatted (pc_id05_format (pc_id05_parse formatted));
+  assert_bool "nested if host accepts"
+    (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+  assert_artifacts_ok ~label:"nested if compile" (Pascard.compile_program p);
+  assert_bool "nested if evaluator accepts"
+    (Eval_reference.is_unit_success (eval_validator_of_program p));
+  let reparsed = pc_id05_parse formatted in
+  assert_bool "formatted nested if host accepts"
+    (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program reparsed));
+  assert_bool "formatted nested if evaluator accepts"
+    (Eval_reference.is_unit_success (eval_validator_of_program reparsed));
+  match p.body with
+  | Pascard.Ast.If
+      ( Pascard.Ast.Bool true,
+        Pascard.Ast.If
+          ( Pascard.Ast.Bool true,
+            Pascard.Ast.Accept,
+            Pascard.Ast.Reject "inner" ),
+        Pascard.Ast.Reject "outer" ) ->
+      ()
+  | _ -> assert_failure "PC-ID-05 nested if AST"
+
+let test_pc_id_05_dangling_else _ =
+  let p =
+    pc_id05_parse
+      (pc_id05_source
+         "if true then if false then accept; else reject(\"inner\"); else reject(\"outer\");")
+  in
+  match p.body with
+  | Pascard.Ast.If
+      (Pascard.Ast.Bool true,
+       Pascard.Ast.If (Pascard.Ast.Bool false, Pascard.Ast.Accept,
+         Pascard.Ast.Reject "inner"),
+       Pascard.Ast.Reject "outer") -> ()
+  | _ -> assert_failure "ELSE did not bind to nearest IF"
+
+let test_pc_id_05_empty_nested_compound _ =
+  let source =
+    pc_id05_source
+      "if true then begin\n\
+         end else begin accept; end;"
+  in
+  let check result =
+    match result with
+    | Ok _ -> assert_failure "empty nested compound parsed"
+    | Error msg ->
+        assert_bool ("empty compound code: " ^ msg)
+          (contains_substr msg "PASC-E2002");
+        assert_bool ("empty compound line: " ^ msg)
+          (contains_substr msg "line ");
+        assert_bool ("empty compound column: " ^ msg)
+          (contains_substr msg "column")
+  in
+  check (Pascard.Parse.menhir_of_string source);
+  check (Pascard.Parse.of_string source)
+
+let test_pc_id_05_wirth_diagnostics _ =
+  let sources =
+    [ pc_id05_source "if true accept else reject(\"missing-then\");";
+      pc_id05_source "if true then accept;";
+      "program PcId05;\nparams ctx\nbegin\nif true then begin accept;\nend.";
+      pc_id05_source "const value = 1,;\naccept;" ]
+  in
+  List.iter
+    (fun source ->
+      let check result =
+        match result with
+        | Ok _ -> assert_failure "PC-ID-05 malformed Wirth source parsed"
+        | Error msg ->
+            assert_bool ("stable diagnostic code: " ^ msg)
+              (contains_substr msg "PASC-E");
+            assert_bool ("diagnostic line: " ^ msg)
+              (contains_substr msg "line ");
+            assert_bool ("diagnostic column: " ^ msg)
+              (contains_substr msg "column")
+      in
+      check (Pascard.Parse.menhir_of_string source);
+      check (Pascard.Parse.of_string source))
+    sources
+
+let test_pc_id_05_lexer_diagnostic _ =
+  match Pascard.Parse.of_string
+    (pc_id05_source "reject(\"unterminated\naccept;") with
+  | Ok _ -> assert_failure "unterminated Wirth string parsed"
+  | Error msg ->
+      assert_bool "lexer diagnostic has stable code"
+        (contains_substr msg "PASC-E");
+      assert_bool "lexer diagnostic has line"
+        (contains_substr msg "line ");
+      assert_bool "lexer diagnostic has column"
+        (contains_substr msg "column")
+
+let test_pc_id_05_integer_overflow_diagnostics _ =
+  let check source =
+    match Pascard.Parse.of_string source with
+    | Ok _ -> assert_failure "out-of-range integer parsed"
+    | Error msg ->
+        assert_bool ("integer overflow code: " ^ msg)
+          (contains_substr msg "PASC-E1002");
+        assert_bool ("integer overflow line: " ^ msg)
+          (contains_substr msg "line ");
+        assert_bool ("integer overflow column: " ^ msg)
+          (contains_substr msg "column")
+  in
+  check (pc_id05_source "const too_big = 999999999999999999999999;\naccept;");
+  check (pc_id05_source "const too_small = -999999999999999999999999;\naccept;")
+
+let test_pc_id_05_min_int_formatter_diagnostic _ =
+  let program =
+    {
+      (Pascard.always_accept_ast ()) with
+      name = "PcId05MinInt";
+      body =
+        Pascard.Ast.Let
+          ("value", Pascard.Ast.Int min_int, Pascard.Ast.Accept);
+    }
+  in
+  match Pascard.Pretty.wirth_program program with
+  | Ok _ -> assert_failure "Int min_int unexpectedly formatted"
+  | Error msg ->
+      assert_bool ("min_int formatter diagnostic: " ^ msg)
+        (contains_substr msg "PasCard Wirth formatter:");
+      assert_bool ("min_int formatter frontier: " ^ msg)
+        (contains_substr msg "min_int")
+
+let test_pc_id_05_legacy_bad_character_fallback _ =
+  let source = "program Legacy\nparams ctx\naccept @\n" in
+  match Pascard.Parse.of_string source with
+  | Ok _ -> assert_failure "legacy bad character parsed"
+  | Error msg ->
+      assert_bool ("legacy fallback diagnostic: " ^ msg)
+        (contains_substr msg "accept takes no arguments");
+      assert_bool ("legacy fallback did not retain Wirth lexer code: " ^ msg)
+        (not (contains_substr msg "PASC-E1001"))
+
+let test_pc_id_05_mixed_case_and_identifier_spelling _ =
+  let source =
+    "PrOgRaM MixedNames;\n\
+     PaRaMs CallerCtx\n\
+     BeGiN\n\
+       CoNsT ValueX = 1 + 2;\n\
+       ReQuIrE(ValueX = 3);\n\
+       AcCePt;\n\
+     EnD.\n"
+  in
+  let p = pc_id05_parse source in
+  assert_equal [ "CallerCtx" ] p.params;
+  let formatted = pc_id05_format p in
+  assert_bool "identifier spelling survives formatting"
+    (contains_substr formatted "const ValueX = 1 + 2;");
+  assert_bool "parameter spelling survives formatting"
+    (contains_substr formatted "params CallerCtx");
+  assert_equal p (pc_id05_parse formatted)
+
+let test_pc_id_05_format_has_no_legacy_directives _ =
+  let p =
+    pc_id05_parse
+      (pc_id05_source
+         "const x = 1 + 2;\n\
+          require(x = 3);\n\
+          if x >= 3 then begin accept; end else begin reject(\"no\"); end;")
+  in
+  let formatted = pc_id05_format p in
+  List.iter
+    (fun legacy ->
+      assert_bool ("legacy spelling emitted: " ^ legacy)
+        (not (contains_substr (String.lowercase_ascii formatted) legacy)))
+    [ "if-eq"; "end-if"; "require-eq"; "add"; "reject no" ]
+
+let test_pc_id_05_formatter_fail_closed _ =
+  let base body =
+    { (Pascard.always_accept_ast ()) with name = "PcId05Bad"; body }
+  in
+  let expect_error body =
+    match Pascard.Pretty.wirth_program (base body) with
+    | Ok _ -> assert_failure "unsupported PC-ID-05 Wirth shape formatted"
+    | Error msg ->
+        assert_bool "precise formatter error"
+          (contains_substr msg "PasCard Wirth formatter:")
+  in
+  let expect_program_error program =
+    match Pascard.Pretty.wirth_program program with
+    | Ok _ -> assert_failure "unsupported PC-ID-05 metadata formatted"
+    | Error msg ->
+        assert_bool "precise metadata formatter error"
+          (contains_substr msg "PasCard Wirth formatter:")
+  in
+  expect_error (Pascard.Ast.Reject "bad\"quote");
+  expect_error (Pascard.Ast.Reject "bad\nline");
+  expect_error
+    (Pascard.Ast.Require (Pascard.Ast.Bool true, "not-require"));
+  expect_error
+    (Pascard.Ast.Require (Pascard.Ast.Unit, "require"));
+  expect_error
+    (Pascard.Ast.Let
+       ( "x",
+         Pascard.Ast.Call ("f", []),
+         Pascard.Ast.Accept ));
+  expect_error
+    (Pascard.Ast.Case
+       {
+         scrut = Pascard.Ast.Int 0;
+         arms = [ (Pascard.Ast.Int 0, Pascard.Ast.Accept) ];
+         default = Pascard.Ast.Reject "no";
+       });
+  expect_program_error
+    {
+      (base Pascard.Ast.Accept) with
+      redeemer = Some Pascard.Ast.Unit;
+    }
+
+let test_pc_id_05_compile_eval_roundtrip _ =
+  let sources =
+    [ ( pc_id05_source
+          "const total = 1 + 2;\n\
+           require(total = 3);\n\
+           accept;",
+        true );
+      ( pc_id05_source
+          "const total = 1 + 2;\n\
+           require(total > 3);\n\
+           accept;",
+        false ) ]
+  in
+  List.iter
+    (fun (source, expected) ->
+      let formatted = pc_id05_format (pc_id05_parse source) in
+      let before = Pascard.compile_source source in
+      let after = Pascard.compile_source formatted in
+      assert_artifacts_ok ~label:"PC-ID-05 pre-format compile" before;
+      assert_artifacts_ok ~label:"PC-ID-05 post-format compile" after;
+      let eval (outcome : Compile.compile_outcome) =
+        Eval_reference.is_unit_success
+          (match outcome.artifacts with
+          | Some artifacts -> Eval_reference.evaluate_validator artifacts
+          | None -> assert_failure "PC-ID-05 missing artifacts")
+      in
+      assert_equal ~msg:"pre-format evaluation" expected (eval before);
+      assert_equal ~msg:"post-format evaluation" expected (eval after);
+      (match Pascard.Host_eval.eval_program (pc_id05_parse source) with
+      | Ok Pascard.Host_eval.Accept when expected -> ()
+      | Ok (Pascard.Host_eval.Reject _) when not expected -> ()
+      | Ok _ -> assert_failure "PC-ID-05 host evaluation parity"
+      | Error msg -> assert_failure ("PC-ID-05 host evaluation: " ^ msg)))
+    sources
+
 let test_pc_id_04_wirth_unsupported _ =
   let base body =
     {
@@ -3834,17 +4150,6 @@ let test_pc_id_04_wirth_unsupported _ =
         assert_bool ("Wirth error frontier: " ^ msg)
           (contains_substr (String.lowercase_ascii msg) message)
   in
-  expect_error ~message:"scalar pascal grammar is deferred"
-    (Pascard.Ast.Require
-       ( Pascard.Ast.Eq (Pascard.Ast.Int 1, Pascard.Ast.Int 1),
-         "require-eq" ));
-  expect_error ~message:"scalar pascal grammar is deferred"
-    (Pascard.Ast.Let ("x", Pascard.Ast.Int 1, Pascard.Ast.Accept));
-  expect_error ~message:"scalar pascal grammar is deferred"
-    (Pascard.Ast.If
-       ( Pascard.Ast.Eq (Pascard.Ast.Int 1, Pascard.Ast.Int 1),
-         Pascard.Ast.Accept,
-         Pascard.Ast.Reject "no" ));
   expect_error ~message:"unsupported statement node"
     (Pascard.Ast.RequireLovelaceLeq
        { need = 1; have = 2; message = "not-used" });
@@ -6569,6 +6874,19 @@ let test_pc_id02_scalar_identifier_compatibility _ =
   assert_artifacts_ok ~label:"scalar identifier compatibility"
     (Pascard.compile_source source)
 
+let test_legacy_let_assign_add_compatibility _ =
+  let source =
+    "program LegacyLet\nparams ctx\nlet x := add 1 2\nrequire-eq x 3\naccept\n"
+  in
+  match Pascard.Parse.of_string source with
+  | Error msg -> assert_failure ("legacy let := add: " ^ msg)
+  | Ok p ->
+     (match p.body with
+     | Pascard.Ast.Let ("x", Pascard.Ast.Add (Pascard.Ast.Int 1, Pascard.Ast.Int 2), _) -> ()
+     | _ -> assert_failure "legacy let := add AST");
+     assert_artifacts_ok ~label:"legacy let := add compile"
+       (Pascard.compile_program p)
+
 let assert_pc_id02_parse_error source =
   match Pascard.Parse.of_string source with
   | Ok _ -> assert_failure "malformed canonical source unexpectedly parsed"
@@ -7365,12 +7683,40 @@ let suite =
          "PC-ID-04: Wirth compile/eval parity"
          >:: test_pc_id_04_wirth_compile_eval_parity;
          "PC-ID-04: Wirth reject safety" >:: test_pc_id_04_wirth_reject_safety;
+         "PC-ID-05: scalar expression AST mapping"
+         >:: test_pc_id_05_scalar_expr_ast;
+         "PC-ID-05: parentheses and right-nested addition"
+         >:: test_pc_id_05_parentheses_and_right_nested_add;
+         "PC-ID-05: nested if and compounds"
+         >:: test_pc_id_05_nested_if_and_compounds;
+         "PC-ID-05: empty nested compound"
+         >:: test_pc_id_05_empty_nested_compound;
+         "PC-ID-05: located Wirth diagnostics"
+         >:: test_pc_id_05_wirth_diagnostics;
+         "PC-ID-05: lexer diagnostic" >:: test_pc_id_05_lexer_diagnostic;
+         "PC-ID-05: integer overflow diagnostics"
+         >:: test_pc_id_05_integer_overflow_diagnostics;
+         "PC-ID-05: min_int formatter diagnostic"
+         >:: test_pc_id_05_min_int_formatter_diagnostic;
+         "PC-ID-05: legacy bad-character fallback"
+         >:: test_pc_id_05_legacy_bad_character_fallback;
+         "PC-ID-05: mixed-case identifiers"
+         >:: test_pc_id_05_mixed_case_and_identifier_spelling;
+         "PC-ID-05: no legacy directives"
+         >:: test_pc_id_05_format_has_no_legacy_directives;
+         "PC-ID-05: formatter fail-closed"
+         >:: test_pc_id_05_formatter_fail_closed;
+         "PC-ID-05: compile/eval roundtrip"
+         >:: test_pc_id_05_compile_eval_roundtrip;
+         "PC-ID-05: dangling else" >:: test_pc_id_05_dangling_else;
          "PC-ID-04: Wirth unsupported shapes"
          >:: test_pc_id_04_wirth_unsupported;
          "PASC-0: multi-line case redeemer + SC accept/reject"
          >:: test_parse_case_redeemer_block;
          "PASC-0: multi-line if-eq block" >:: test_parse_if_eq_block;
          "PASC-0: multi-line if-lt block" >:: test_parse_if_lt_block;
+         "PC-ID-02: legacy let assign add compatibility"
+         >:: test_legacy_let_assign_add_compatibility;
          "PASC-0: case error is located" >:: test_parse_case_errors_located;
          "W5-007: bad require-eq error names source line"
          >:: test_parse_bad_require_located;

@@ -215,7 +215,12 @@ module Wirth = struct
     if msg = "" then error "reject message must be non-empty"
     else
       let words = String.split_on_char ' ' msg in
-      if List.exists (( = ) "") words then
+      if
+        String.contains msg '"'
+        || String.contains msg '\n'
+        || String.contains msg '\r'
+      then error "reject message %S is not parser-safe" msg
+      else if List.exists (( = ) "") words then
         error "reject message %S is not reproducible by reject_words" msg
       else
         let word = function
@@ -234,7 +239,7 @@ module Wirth = struct
             words
         with
         | Some e -> Error e
-        | None -> Ok ("reject " ^ msg)
+        | None -> Ok ("reject(\"" ^ msg ^ "\")")
 
   let cardano_predicate = function
     | Cardano_signed_by signer -> (
@@ -277,6 +282,68 @@ module Wirth = struct
                  address amount)
         | Error e, _ | _, Error e -> Error e)
 
+  let expr_precedence = function
+    | Add _ -> 2
+    | Eq _ | Ne _ | Lt _ | Le _ -> 1
+    | Unit | Bool _ | Int _ | Var _ -> 3
+    | Call _ | When_arm _ -> 3
+
+  let wrap_expr ~(parent : int) ~(right : bool) ~(precedence : int)
+      (text : string) =
+    let equal_comparison = parent = 1 && precedence = 1 in
+    let equal_right_add = parent = 2 && right && precedence = 2 in
+    if precedence < parent || equal_comparison || equal_right_add then
+      "(" ^ text ^ ")"
+    else text
+
+  let rec expression ~(parent : int) ~(right : bool) (e : expr) :
+      (string, string) result =
+    let precedence = expr_precedence e in
+    let binary op a b =
+      match
+        ( expression ~parent:precedence ~right:false a,
+        expression ~parent:precedence ~right:true b )
+      with
+      | Ok a, Ok b ->
+        Ok
+          (wrap_expr ~parent ~right ~precedence
+             (a ^ " " ^ op ^ " " ^ b))
+      | Error e, _ | _, Error e -> Error e
+    in
+    match e with
+    | Unit -> error "Unit expression is unsupported"
+    | Bool b ->
+        Ok
+        (wrap_expr ~parent ~right ~precedence
+           (if b then "true" else "false"))
+    | Int n ->
+        if n = min_int then
+          error
+            "Int min_int cannot be represented as a Wirth integer literal"
+        else Ok (wrap_expr ~parent ~right ~precedence (string_of_int n))
+    | Var name -> (
+        match identifier "variable" name with
+        | Ok name -> Ok (wrap_expr ~parent ~right ~precedence name)
+        | Error e -> Error e)
+    | Eq (a, b) -> binary "=" a b
+    | Ne (a, b) -> binary "<>" a b
+    | Lt (a, b) -> binary "<" a b
+    | Le (a, b) -> binary "<=" a b
+    | Add (a, b) -> binary "+" a b
+    | Call _ -> error "Call expression is unsupported"
+    | When_arm _ -> error "When_arm expression is unsupported"
+
+  let indent (prefix : string) (text : string) =
+    text |> String.split_on_char '\n'
+    |> List.map (fun line -> prefix ^ line)
+    |> String.concat "\n"
+
+  let append_semicolon (text : string) =
+    match List.rev (String.split_on_char '\n' text) with
+    | [] -> text
+    | last :: rest ->
+        String.concat "\n" (List.rev ((last ^ ";") :: rest))
+
   let rec statements (s : stmt) : (string list, string) result =
     match s with
     | Accept -> Ok [ "accept" ]
@@ -288,14 +355,48 @@ module Wirth = struct
         match cardano_predicate predicate with
         | Ok line -> Ok [ line ]
         | Error e -> Error e)
-    | Seq (a, b) ->
-        (match (statements a, statements b) with
+    | Require (e, "require") -> (
+        match expression ~parent:0 ~right:false e with
+        | Ok e -> Ok [ "require(" ^ e ^ ")" ]
+        | Error e -> Error e)
+    | Require (_, message) ->
+        error "Require message %S is not canonical" message
+    | Let (name, e, body) -> (
+        match
+        ( identifier "const binding" name,
+          expression ~parent:0 ~right:false e,
+          statements body )
+        with
+        | Ok name, Ok e, Ok body ->
+          Ok (("const " ^ name ^ " = " ^ e) :: body)
+        | Error e, _, _ | _, Error e, _ | _, _, Error e -> Error e)
+    | Seq (Let _, _) ->
+        error "Seq with a Let on the left is not a canonical block shape"
+    | Seq (a, b) -> (
+        match (statements a, statements b) with
         | Ok a, Ok b -> Ok (a @ b)
         | Error e, _ | _, Error e -> Error e)
-    | Require _ | Let _ | If _ ->
-        error
-          "scalar Pascal grammar is deferred; cannot format legacy directive \
-           AST node"
+    | If (condition, then_s, else_s) -> (
+        match
+        ( expression ~parent:0 ~right:false condition,
+          statements then_s,
+          statements else_s )
+        with
+        | Ok condition, Ok then_lines, Ok else_lines ->
+          let compound lines =
+            "begin\n"
+            ^ (lines
+              |> List.map append_semicolon
+              |> String.concat "\n"
+              |> indent "    ")
+            ^ "\n  end"
+          in
+          Ok
+            [
+              "if " ^ condition ^ " then\n  " ^ compound then_lines
+              ^ "\nelse\n  " ^ compound else_lines;
+            ]
+        | Error e, _, _ | _, Error e, _ | _, _, Error e -> Error e)
     | RequireLovelaceLeq _ | RequireValueLeq _ | Call_stmt _ | Case _ ->
         error "unsupported statement node"
 
@@ -344,7 +445,9 @@ module Wirth = struct
               ])
         in
         let body_lines =
-          List.map (fun line -> "  " ^ line ^ ";") statements
+          statements
+          |> List.map append_semicolon
+          |> List.map (indent "  ")
         in
         Ok
           (String.concat "\n"
