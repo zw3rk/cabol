@@ -370,17 +370,6 @@ let policy_identity plan =
               "SignerB=" ^ digest plan.policy.signer_b;
               "SignerC=" ^ digest plan.policy.signer_c])))
 
-let contains text needle =
-  let n = String.length needle in
-  let rec loop i =
-    if i + n > String.length text then false
-    else if String.sub text i n = needle then true
-    else loop (i + 1)
-  in
-  if n = 0 then true else loop 0
-
-let source_map_name_present map name = contains map ("\"" ^ name ^ "\"")
-
 let semantic_sites plan =
   [ { name = "fc03-loop"; span = plan.sites.require };
     { name = "fc03-membership"; span = plan.sites.require };
@@ -393,19 +382,14 @@ let artifact_evidence compiled =
   let artifacts = compiled.artifacts in
   let compact = Option.value ~default:artifacts.uplc_text artifacts.uplc_compact_text in
   let semantic_sites = semantic_sites compiled.plan in
-  let generated_names =
-    match artifacts.source_map_v3 with
-    | None -> []
-    | Some map ->
-        List.filter (source_map_name_present map) compiled.locs.use_site_names
+  let generated_names, generated_locations =
+    Basic_source_map_evidence.project ~source_map:artifacts.source_map_v3
+      ~use_site_names:compiled.locs.use_site_names ~loc_map:compiled.locs.loc_map
   in
   let generated_locations =
-    List.filter_map
-      (fun (name, loc) ->
-        if List.mem name generated_names then
-          Some { name; span = span_of_backend_loc loc }
-        else None)
-      compiled.locs.loc_map
+    List.map
+      (fun (name, loc) -> { name; span = span_of_backend_loc loc })
+      generated_locations
   in
   { validator_name = compiled.plan.validator.name; purpose = "Spending";
     residual_mode = "Residual"; runtime_parameters = ["ctx"];

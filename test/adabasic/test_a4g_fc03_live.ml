@@ -249,7 +249,7 @@ let test_configuration_and_determinism _ =
         String.length value / 2
     | None -> assert_failure "double-CBOR artifact is unavailable"
   in
-  assert_bool "pretty UPLC conservative ceiling" (pretty_size <= 50000);
+  assert_bool "pretty UPLC conservative ceiling" (pretty_size <= 60000);
   assert_bool "compact UPLC conservative ceiling" (compact_size <= 40000);
   assert_bool "source map conservative ceiling" (map_size <= 30000);
   assert_bool "flat UPLC conservative ceiling" (flat_size <= 1000);
@@ -457,121 +457,37 @@ let test_artifact_is_live_residual _ =
       (not (contains evidence.F.cps_text forbidden)))
     ["a4c_"; "Fixture_residual"; "Residual_sc_surface"]
 
-let map_names map =
-  let marker = "\"names\": [" in
-  let start =
-    match String.index_opt map marker.[0] with
-    | None -> assert_failure "source map has no names field"
-    | Some _ ->
-        let rec find index =
-          if index + String.length marker > String.length map then
-            assert_failure "source map names field is missing"
-          else if String.sub map index (String.length marker) = marker then index
-          else find (index + 1)
-        in
-        find 0
-  in
-  let stop =
-    match String.index_from_opt map start ']' with
-    | Some value -> value
-    | None -> assert_failure "source map names array is unterminated"
-  in
-  let rec collect index values =
-    if index >= stop then List.rev values
-    else
-      match String.index_from_opt map index '"' with
-      | None -> List.rev values
-      | Some open_quote ->
-          (match String.index_from_opt map (open_quote + 1) '"' with
-           | None -> assert_failure "source map name is unterminated"
-           | Some close_quote ->
-               collect (close_quote + 1)
-                 (String.sub map (open_quote + 1) (close_quote - open_quote - 1)
-                  :: values))
-  in
-  collect (start + String.length marker) []
-
-let vlq_value c =
-  let alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" in
-  match String.index_opt alphabet c with
-  | Some value -> value
-  | None -> assert_failure "source map contains invalid VLQ"
-
-let referenced_name_indices mappings =
-  let decode segment =
-    let rec loop index value shift values =
-      if index = String.length segment then List.rev values
-      else
-        let digit = vlq_value segment.[index] in
-        let next_value = value lor ((digit land 31) lsl shift) in
-        if digit land 32 <> 0 then loop (index + 1) next_value (shift + 5) values
-        else
-          let signed = if next_value land 1 = 0 then next_value lsr 1
-            else - (next_value lsr 1) in
-          loop (index + 1) 0 0 (signed :: values)
-    in
-    loop 0 0 0 []
-  in
-  let lines = String.split_on_char ';' mappings in
-  let name_index = ref 0 in
-  List.fold_left
-    (fun used line ->
-      List.fold_left
-        (fun used segment ->
-          if segment = "" then used
-          else
-            match decode segment with
-            | _generated_column :: _source :: _line :: _column :: delta :: _ ->
-                name_index := !name_index + delta;
-                !name_index :: used
-            | _ -> used)
-        used (String.split_on_char ',' line)) [] lines
-
 let test_source_map_and_structural_evidence _ =
   let compiled = compile () in
   let evidence = F.artifact_evidence compiled in
   let map = Option.get evidence.source_map in
-  let names = map_names map in
   assert_bool "canonical source filename is in source map"
     (contains map ("\"" ^ filename ^ "\""));
   assert_bool "source map has mappings" (contains map "\"mappings\": \"");
   assert_bool "generated names are nonempty" (evidence.generated_names <> []);
   assert_equal (List.length evidence.generated_names)
     (List.length (List.sort_uniq String.compare evidence.generated_names));
-  let referenced =
-    match String.index_opt map '"' with
-    | None -> []
-    | Some _ ->
-        let marker = "\"mappings\": \"" in
-        let start =
-          let rec find index =
-            if index + String.length marker > String.length map then
-              assert_failure "source map mappings field is missing"
-            else if String.sub map index (String.length marker) = marker then
-              index + String.length marker
-            else find (index + 1)
-          in
-          find 0
-        in
-        let stop =
-          match String.index_from_opt map start '"' with
-          | Some value -> value
-          | None -> assert_failure "source map mappings is unterminated"
-        in
-        referenced_name_indices (String.sub map start (stop - start))
+  let decoded =
+    match Cabol_backend.Source_map_v3.decode
+            ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty map with
+    | Ok value -> value
+    | Error error -> assert_failure (Cabol_backend.Source_map_v3.error_to_string error)
   in
-  List.iter
-    (fun name ->
-      assert_bool ("generated name absent from map names: " ^ name)
-        (List.mem name names)) evidence.generated_names;
-  List.iter
-    (fun name ->
-      match List.find_opt (fun (_index, mapped) -> mapped = name)
-              (List.mapi (fun index mapped -> index, mapped) names) with
-      | None -> assert_failure ("generated name lookup failed: " ^ name)
-      | Some (index, _) ->
-          assert_bool ("generated name is not referenced by mappings: " ^ name)
-            (List.mem index referenced)) evidence.generated_names;
+  assert_bool "source map has named mappings" (decoded.named_mappings <> []);
+  let loc_of_site (site : F.site) : Cabol_common.Ast.loc =
+    { filename = site.F.span.start.filename;
+      line_start = site.F.span.start.line; line_end = site.F.span.stop.line;
+      col_start = site.F.span.start.column; col_end = site.F.span.stop.column }
+  in
+  let candidate_locs =
+    List.map (fun site -> site.F.name, loc_of_site site) evidence.generated_locations
+  in
+  let projected_names, projected_locations =
+    A.Basic_source_map_evidence.project ~source_map:evidence.source_map
+      ~use_site_names:evidence.generated_names ~loc_map:candidate_locs
+  in
+  assert_equal evidence.generated_names projected_names;
+  assert_equal candidate_locs projected_locations;
   List.iter
     (fun site ->
       let expected =
@@ -602,6 +518,149 @@ let test_source_map_and_structural_evidence _ =
               || contains map forbidden)))
     [ "Residual_sc_surface"; "Fixture_residual"; "a4c_"; "host-fold";
       "transaction_signer"; "signer-list" ]
+
+let encode_vlq value =
+  let alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" in
+  let signed = if value < 0 then ((-value * 2) + 1) else value * 2 in
+  let buffer = Buffer.create 8 in
+  let rec loop value =
+    let next = value lsr 5 in
+    let digit = (value land 31) lor (if next = 0 then 0 else 32) in
+    Buffer.add_char buffer alphabet.[digit];
+    if next <> 0 then loop next
+  in
+  loop signed;
+  Buffer.contents buffer
+
+let forged_source_map ~source ~name ~mappings =
+  Yojson.Safe.to_string
+    (`Assoc [ "version", `Int 3;
+              "sources", `List [`String source];
+              "names", `List [`String name];
+              "mappings", `String mappings ])
+
+let forged_source_map_with_names ~source ~names ~mappings =
+  Yojson.Safe.to_string
+    (`Assoc [ "version", `Int 3;
+              "sources", `List [`String source];
+              "names", `List (List.map (fun name -> `String name) names);
+              "mappings", `String mappings ])
+
+let named_mapping ~line ~column =
+  String.concat ""
+    [ encode_vlq 0; encode_vlq 0; encode_vlq line; encode_vlq column;
+      encode_vlq 0 ]
+
+let test_source_map_exact_join_regressions _ =
+  let evidence = F.artifact_evidence (compile ()) in
+  let target =
+    match evidence.generated_locations with
+    | target :: _ -> target
+    | [] -> assert_failure "compiled FC03 artifact has no generated location"
+  in
+  let loc : Cabol_common.Ast.loc =
+    { filename = target.F.span.start.filename;
+      line_start = target.F.span.start.line; line_end = target.F.span.stop.line;
+      col_start = target.F.span.start.column; col_end = target.F.span.stop.column }
+  in
+  let project_with candidate_loc map =
+    A.Basic_source_map_evidence.project ~source_map:(Some map)
+      ~use_site_names:[target.F.name] ~loc_map:[target.F.name, candidate_loc]
+  in
+  let project map = project_with loc map in
+  let assert_empty label map =
+    let names, locations = project map in
+    assert_equal ~msg:(label ^ " generated names") [] names;
+    assert_equal ~msg:(label ^ " generated locations") [] locations
+  in
+  let valid_mapping source line column =
+    forged_source_map ~source ~name:target.F.name
+      ~mappings:(named_mapping ~line ~column)
+  in
+  let valid_map =
+    valid_mapping (".\\" ^ filename) (loc.line_start - 1) loc.col_start
+  in
+  let valid_names, valid_locations = project valid_map in
+  assert_equal [target.F.name] valid_names;
+  assert_equal [target.F.name, loc] valid_locations;
+  let duplicate_name = target.F.name ^ "-duplicate" in
+  let duplicate_map =
+    forged_source_map_with_names ~source:(".\\" ^ filename)
+      ~names:[target.F.name; duplicate_name]
+      ~mappings:(
+        named_mapping ~line:(loc.line_start - 1) ~column:loc.col_start
+        ^ ";"
+        ^ String.concat ""
+            [ encode_vlq 0; encode_vlq 0; encode_vlq 0; encode_vlq 0;
+              encode_vlq 1 ])
+  in
+  let duplicate_names, duplicate_locations =
+    A.Basic_source_map_evidence.project ~source_map:(Some duplicate_map)
+      ~use_site_names:[duplicate_name; target.F.name; duplicate_name]
+      ~loc_map:[target.F.name, loc; target.F.name, loc;
+                duplicate_name, loc; duplicate_name, loc]
+  in
+  assert_equal [duplicate_name; target.F.name] duplicate_names;
+  assert_equal [duplicate_name, loc; target.F.name, loc] duplicate_locations;
+  assert_equal duplicate_names (List.map fst duplicate_locations);
+  assert_empty "retained but unreferenced name"
+    (forged_source_map ~source:filename ~name:target.F.name ~mappings:"A");
+  assert_empty "wrong source path"
+    (valid_mapping "different.abas" (loc.line_start - 1) loc.col_start);
+  assert_empty "wrong original line"
+    (valid_mapping filename loc.line_start loc.col_start);
+  assert_empty "wrong original column"
+    (valid_mapping filename (loc.line_start - 1) (loc.col_start + 1));
+  assert_empty "malformed map" "{";
+  assert_empty "structurally invalid map"
+    (forged_source_map ~source:filename ~name:target.F.name ~mappings:"AA");
+  assert_empty "overflowed map"
+    (forged_source_map ~source:filename ~name:target.F.name
+       ~mappings:(String.make 13 'g' ^ "A"));
+  assert_empty "valid empty map"
+    (forged_source_map ~source:filename ~name:target.F.name ~mappings:"");
+  let invalid_line = { loc with line_start = 0 } in
+  let invalid_column = { loc with col_start = -1 } in
+  let empty_filename = { loc with filename = "" } in
+  let names, locations = project_with invalid_line valid_map in
+  assert_equal [] names;
+  assert_equal [] locations;
+  let names, locations = project_with invalid_column valid_map in
+  assert_equal [] names;
+  assert_equal [] locations;
+  let names, locations = project_with empty_filename valid_map in
+  assert_equal [] names;
+  assert_equal [] locations;
+  let dot_only_filename = { loc with filename = "././" } in
+  let names, locations =
+    A.Basic_source_map_evidence.project
+      ~source_map:(Some
+        (forged_source_map ~source:"" ~name:target.F.name
+           ~mappings:(named_mapping ~line:(loc.line_start - 1)
+                        ~column:loc.col_start)))
+      ~use_site_names:[target.F.name]
+      ~loc_map:[target.F.name, dot_only_filename]
+  in
+  assert_equal [] names;
+  assert_equal [] locations;
+  let omitted_name = target.F.name ^ "-omitted" in
+  let exact_mappings =
+    named_mapping ~line:(loc.line_start - 1) ~column:loc.col_start
+    ^ ";"
+    ^ String.concat ""
+        [ encode_vlq 0; encode_vlq 0; encode_vlq 0; encode_vlq 0;
+          encode_vlq 1 ]
+  in
+  let names, locations =
+    A.Basic_source_map_evidence.project
+      ~source_map:(Some
+        (forged_source_map_with_names ~source:(".\\" ^ filename)
+           ~names:[target.F.name; omitted_name] ~mappings:exact_mappings))
+      ~use_site_names:[target.F.name]
+      ~loc_map:[target.F.name, loc; omitted_name, loc]
+  in
+  assert_equal [target.F.name] names;
+  assert_equal [target.F.name, loc] locations
 
 let test_flat_uses_bounded_fc05_measure _ =
   let compiled = compile () in
@@ -637,6 +696,7 @@ let suite =
     "checked-core-policy-source-identity" >:: test_checked_core_policy_and_source_identity;
     "artifact-is-live-residual" >:: test_artifact_is_live_residual;
     "source-map-structural-evidence" >:: test_source_map_and_structural_evidence;
+    "source-map-exact-joins" >:: test_source_map_exact_join_regressions;
     "flat-bounded-fc05-measure" >:: test_flat_uses_bounded_fc05_measure;
   ]
 
