@@ -3,7 +3,8 @@
 **Goal:** [`GOAL-WAVE8-AUTHENTIC-S3.md`](./GOAL-WAVE8-AUTHENTIC-S3.md)  
 **Blueprint (Gemini):** [`GEMINI-W8-BLUEPRINT-2026-08-08.md`](./GEMINI-W8-BLUEPRINT-2026-08-08.md)  
 **Baseline closed:** Wave 7 (`WAVE7-STATUS.md`)  
-**Updated:** 2026-08-08 (Wave 0 — open)
+**Updated:** 2026-08-08 (plan + /goal prompt ready; execution not started)  
+**Plan:** [`WAVE8-PLAN.md`](./WAVE8-PLAN.md) · **Prompt:** [`GOAL-PROMPT-WAVE8.md`](./GOAL-PROMPT-WAVE8.md)
 
 Legend: `open` | `partial` | `done` | `wontfix`
 
@@ -43,4 +44,5 @@ Do **not** open FE MMs or commits for LINQ or CardaSQL during Wave 8.
 ## Session log
 
 - Wave 0: blueprint saved; goal + status open; start recommendation = W8-001 then S3 demos; W8-003 with wrappers not SQL-delete-first.  
-- 2026-08-08: AdaBasic LINQ design recorded then **deferred** (no W8 impl); CardaSQL same — backlog/doc only.
+- 2026-08-08: AdaBasic LINQ design recorded then **deferred** (no W8 impl); CardaSQL same — backlog/doc only.  
+- 2026-08-08: WAVE8-PLAN.md + GOAL-PROMPT-WAVE8.md; optional copilot-luna ask experiment on Wave 1 API table.

@@ -6,7 +6,8 @@
 [`GEMINI-W8-BLUEPRINT-2026-08-08.md`](./GEMINI-W8-BLUEPRINT-2026-08-08.md))  
 **Baseline closed:** Wave 7 deep idiom + vault S2 (`WAVE7-STATUS.md`)  
 **Briefing Gemini had:** [`GEMINI-BRIEFING-STATE-W8-2026-08-08.md`](./GEMINI-BRIEFING-STATE-W8-2026-08-08.md)  
-**Living status:** [`WAVE8-STATUS.md`](./WAVE8-STATUS.md)
+**Living status:** [`WAVE8-STATUS.md`](./WAVE8-STATUS.md)  
+**Careful plan + /goal prompt:** [`WAVE8-PLAN.md`](./WAVE8-PLAN.md), [`GOAL-PROMPT-WAVE8.md`](./GOAL-PROMPT-WAVE8.md)
 
 ---
 
@@ -79,21 +80,22 @@ W8 AdaBasic vault/paid-sum uses existing residual sugar only. W8 Karda remains K
 
 ---
 
-## 3. Orchestration (suggested)
+## 3. Orchestration
+
+**Authoritative detail:** [`WAVE8-PLAN.md`](./WAVE8-PLAN.md).
 
 ```
-Wave 0: WAVE8-STATUS open; commit blueprint + this goal
-Wave 1: Substrate audit (Residual_sc_pred API surface list) + W8-004 label map on controller
-Wave 2: 4 FE MMs concurrent — W8-001 wrappers (minimal syntax → residual)
-Wave 3: W8-003 Karda vector (may share Wave 2 karda MM or follow-up WO)
-Wave 4: W8-002 Vault S3 demos + site + multi-blob tests
-Wave 5: Suites green; optional qwen/Gemini re-score
+Wave 0: docs/status/plan/prompt
+Wave 1: controller — Residual_sc_pred FE API note + residual_mode→CLI stamp map
+        optional /copilot-luna ask review of API table (non-blocking experiment)
+Wave 2: 4 FE MMs (glm-lane) — W8-001 thin wrappers ×4
+Wave 3: Karda W8-003 vector residual (dual-parse keep SCHEMA)
+Wave 4: W8-002 Vault S3 demos ×4 + multi-blob tests + vault.html
+Wave 5: suites + SCRATCH logs; optional qwen re-score
 ```
 
-**Start recommendation (controller judgment):**  
-**W8-001 first** (shared residual wrappers on all FEs, including a **minimal** Karda vector or existing residual call), then vault S3 demos, with **W8-003** as the Karda-shaped expression of the same substrate — not SQL deletion first.
-
-Rationale: S3 honesty depends on wrappers; Karda identity pivot without residual SC wrappers is spirit-only. Vector ops without signer/valuePaidTo residual still fail vault S3.
+**Start:** Wave 1 then W8-001 wrappers; **not** full vault syntax or Karda SQL-delete first.  
+**Lanes:** FE impl = glm-lane/GLM; cheap opinions = `/copilot-luna` (prefer) or `/gpt-luna`.
 
 ---
 
@@ -109,4 +111,6 @@ Rationale: S3 honesty depends on wrappers; Karda identity pivot without residual
 
 ## 5. Session log
 
-- 2026-08-08: Blueprint received; goal + status + verbatim blueprint saved; dual-parse corrections recorded.
+- 2026-08-08: Blueprint received; goal + status + verbatim blueprint saved; dual-parse corrections recorded.  
+- 2026-08-08: LINQ + CardaSQL deferred (no impl).  
+- 2026-08-08: WAVE8-PLAN + GOAL-PROMPT-WAVE8; copilot-luna experiment scoped.
