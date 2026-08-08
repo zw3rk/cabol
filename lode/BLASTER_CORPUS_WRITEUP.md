@@ -380,6 +380,30 @@ re-prove — re-running baseline is thrash, per the lane hard rule).
 | **4. Proved** | Product Valid. UL pin-Success transport. |
 | **5. Missing** | Full forge-lifecycle residual (arbitrary creation + drain path); free-leaf CEK Halt; ledger-independent balance walks. |
 
+**Residual CEK no-go (hybrid-pilot2, 2026-08-08):** attempted to add an
+**account output-datum** CEK-walk — `CALL "read-output-datum-field-int" USING
+ACCOUNT-SCRIPT 0 RETURNING WS-OUT-DATUM-FIELD`, `REJECT` unless it equals the
+conservation result (v1) or literal `0` (v2). This is the **output-side** mirror
+of bank-10's successful datum walk, explicitly chosen to avoid bank-05's failed
+input-side walk. The theorem pins `OUTPUT 1 ... DATUM-FIELD 0 = 0` and the pin
+context hardcodes `out1` field 0 = 0, so the REJECT was expected to
+auto-discharge at the pin. **Outcome: no-go — SMT/lake thrash.**
+
+- v1 (computed-expression): `CabolBlaster.Prepared` timed out at 600s — lean
+  ~100% CPU for ~10 min past `Built CabolBlaster.Spec`, no Prepared/Obligations
+  progress. v2 (literal-zero): same stall class; SIGTERM thrash-kill (~7 min
+  wall, `make` Error 143) before the 600s lake timeout line landed. Neither
+  reached Theorems. Logs under `SCRATCH/b04-pilot2/` (not git-tracked);
+  logDigests in `lode/GAPS.md`.
+- The `read-output-datum-field-int` primitive, regardless of comparison target,
+  inflates the bank-04 residualization past the lake/SMT budget — the same
+  super-linear `#prep_uplc` blowup as bank-05. Product `Valid` is **retained by
+  not landing the residual source change** — bank-04 reverted to `cabolHash
+  a93b3ea0…`, evidence `bank-04-lifecycle.json` unchanged, `bugInResidual` stays
+  `partial` by R4 design. `make test-blaster-status` PASS at 24/24. Both
+  datum-walk primitives (input-side bank-05, output-side bank-04) are now
+  measured no-gos for the R4 hybrid banks; only bank-10's transfer shape closes.
+
 ---
 
 ## bank-05-misconfiguration (refinement + UL)

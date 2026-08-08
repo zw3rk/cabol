@@ -109,3 +109,12 @@ the fuel 600→800 cliff (wave-4 I2).
 ## Progress log
 
 - (fill when `/goal` starts and when each MM reports VERDICT)
+
+## Progress log (filled)
+
+- 2026-08-08: worktrees w5-a1 / hybrid / b10 created; 3 MMs dispatched (GLM-5.2)
+- **Lane C PASS** tip a9fc4cb8 → merge 385d4bec — bank-10 first-account-out claim honesty (Path A); reverse-only-by-proof retained
+- **Lane A PASS** tip b6dfc908 → merge bcca3421 — A1 PreparedComposed productized; CEK fast path rebuild green; free-leaf still deferred; substrate PREP_CEK vs product-bridges conflict noted
+- **Lane B PASS** tip 324a1af1 — bank-04 output-datum residual CEK no-go (Prepared 600s timeout + thrash-kill); residual not landed; Valid retained
+- Controller: merge Lane B after GAPS conflict resolve; `make test-blaster-status` verification follows
+- Out of scope held: no free-leaf theater, no Isolation-A, no bank-05 retry, no forward PinSpec re-open
