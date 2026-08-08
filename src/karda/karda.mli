@@ -62,3 +62,4 @@ val compile_smoke :
 
 (** Additive canonical syntax; intentionally not used by [Surface.compile_auto]. *)
 module Syntax : module type of Syntax
+module Typed : module type of Typed
