@@ -83,12 +83,20 @@ Oracle: **pinned ScriptContext Data** + BE-009 (`make test-family-portfolio`), n
 
 ## 4. Where the family still hurts
 
+### P0 — residual path integrity (external review 2026-08-08)
+
+0. **W10-D009–D012** — residual **line scanners** can ignore `REJECT` / unknown lines / collapse multi-signer (ChatGPT; **code-verified**). Product residual must go through normal parse → check → typed IR. See `EXTERNAL-REVIEW-SYNTHESIS.md`.
+
+### Portfolio capability gaps
+
 1. **W10-D001** — redeemer message residual (hello world full policy)  
 2. **W10-D002** — multi-signer **threshold count** residual fold  
 3. **W10-D003** — minting-purpose residual portfolio ports  
 4. **W10-D004** — hash preimage residual for HTLC  
 5. **W10-D008** — vault/vesting **datum field** residual (deadline still teaching constant in FE ports)  
 6. Teaching residual honesty (FC00) — T0 paths are not residual SC product; labeled  
+
+**Maturity claim (revised):** CABOL + four experimental FE views over shared residual backend; not “five completed product languages.”
 
 These are the reviewer’s punch list for Wave 11+.
 
