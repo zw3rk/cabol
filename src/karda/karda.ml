@@ -14,6 +14,7 @@ module Fc01_residual = Fc01_residual
 module Fc03_residual = Fc03_residual
 module Fc05 = Fc05
 module Fc05_residual = Fc05_residual
+module Flagship_envelope = Flagship_envelope
 module Residual_sc = Residual_sc
 module Surface = Surface
 module Syntax = Syntax

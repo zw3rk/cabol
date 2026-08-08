@@ -72,3 +72,4 @@ module Fc01_residual : module type of Fc01_residual
 module Fc03_residual : module type of Fc03_residual
 module Fc05 : module type of Fc05
 module Fc05_residual : module type of Fc05_residual
+module Flagship_envelope : module type of Flagship_envelope
