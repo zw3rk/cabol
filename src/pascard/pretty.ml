@@ -330,7 +330,23 @@ module Wirth = struct
     | Lt (a, b) -> binary "<" a b
     | Le (a, b) -> binary "<=" a b
     | Add (a, b) -> binary "+" a b
-    | Call _ -> error "Call expression is unsupported"
+    | Call (name, args) -> (
+        match identifier "function" name with
+        | Error e -> Error e
+        | Ok name ->
+            let rec render_args acc = function
+              | [] -> Ok (List.rev acc)
+              | arg :: rest -> (
+                  match expression ~parent:0 ~right:false arg with
+                  | Error e -> Error e
+                  | Ok arg -> render_args (arg :: acc) rest)
+            in
+            (match render_args [] args with
+            | Error e -> Error e
+            | Ok args ->
+                Ok
+                  (wrap_expr ~parent ~right ~precedence
+                     (name ^ "(" ^ String.concat ", " args ^ ")"))))
     | When_arm _ -> error "When_arm expression is unsupported"
 
   let indent (prefix : string) (text : string) =
@@ -343,6 +359,42 @@ module Wirth = struct
     | [] -> text
     | last :: rest ->
         String.concat "\n" (List.rev ((last ^ ";") :: rest))
+
+  let scalar_case_chain (s : stmt) :
+      (expr * (expr * stmt) list * stmt) option =
+    (* For >=2 same-scrutinee Eq arms, this is intentional provenance-free
+       syntax normalization; exact AST round-trip is the safety gate. *)
+    let rec collect scrut arms current =
+      match current with
+      | If (Eq (same, label), then_s, rest)
+        when same = scrut && (match label with Int _ | Bool _ -> true | _ -> false)
+        ->
+         collect scrut ((label, then_s) :: arms) rest
+      | default when List.length arms >= 2 ->
+         Some (scrut, List.rev arms, default)
+      | _ -> None
+    in
+    match s with
+    | If (Eq (scrut, label), then_s, rest)
+      when (match label with Int _ | Bool _ -> true | _ -> false) ->
+        collect scrut [ (label, then_s) ] rest
+    | _ -> None
+
+  let duplicate_scalar_case_labels (arms : (expr * stmt) list) : bool =
+    let key (label : expr) =
+      match label with
+      | Int n -> "int:" ^ string_of_int n
+      | Bool b -> "bool:" ^ string_of_bool b
+      | _ -> ""
+    in
+    let rec loop seen = function
+      | [] -> false
+      | (label, _) :: rest ->
+         let k = key label in
+         if List.exists (String.equal k) seen then true
+         else loop (k :: seen) rest
+    in
+    loop [] arms
 
   let rec statements (s : stmt) : (string list, string) result =
     match s with
@@ -376,29 +428,262 @@ module Wirth = struct
         match (statements a, statements b) with
         | Ok a, Ok b -> Ok (a @ b)
         | Error e, _ | _, Error e -> Error e)
-    | If (condition, then_s, else_s) -> (
-        match
-        ( expression ~parent:0 ~right:false condition,
-          statements then_s,
-          statements else_s )
-        with
-        | Ok condition, Ok then_lines, Ok else_lines ->
-          let compound lines =
-            "begin\n"
-            ^ (lines
-              |> List.map append_semicolon
-              |> String.concat "\n"
-              |> indent "    ")
-            ^ "\n  end"
-          in
-          Ok
-            [
-              "if " ^ condition ^ " then\n  " ^ compound then_lines
-              ^ "\nelse\n  " ^ compound else_lines;
-            ]
-        | Error e, _, _ | _, Error e, _ | _, _, Error e -> Error e)
+    | If (condition, then_s, else_s) as if_stmt -> (
+        let compound lines =
+          "begin\n"
+          ^ (lines
+            |> List.map append_semicolon
+            |> String.concat "\n"
+            |> indent "    ")
+          ^ "\n  end"
+        in
+        match scalar_case_chain if_stmt with
+        | Some (scrut, arms, default) ->
+            if duplicate_scalar_case_labels arms then
+              error "scalar case contains duplicate labels"
+            else
+              (match
+                 ( expression ~parent:0 ~right:false scrut,
+                   List.map
+                     (fun (label, body) ->
+                       ( expression ~parent:0 ~right:false label,
+                         statements body ))
+                     arms,
+                   if default = Reject "case-no-match" then Ok None
+                   else
+                     match statements default with
+                     | Ok lines -> Ok (Some (compound lines))
+                     | Error e -> Error e )
+               with
+               | Ok scrut, rendered_arms, Ok default ->
+                   let rec collect_arms acc = function
+                     | [] -> Ok (List.rev acc)
+                     | (Ok label, Ok body) :: rest ->
+                         collect_arms
+                           (("  " ^ label ^ ": " ^ compound body) :: acc)
+                           rest
+                     | (Error e, _) :: _ | (_, Error e) :: _ -> Error e
+                   in
+                   (match collect_arms [] rendered_arms with
+                   | Error e -> Error e
+                   | Ok rendered_arms ->
+                       let default_text =
+                         match default with
+                         | None -> ""
+                         | Some body -> "\nelse\n  " ^ indent "  " body
+                       in
+                       Ok
+                         [
+                           "case " ^ scrut ^ " of\n"
+                           ^ String.concat ";\n" rendered_arms
+                           ^ default_text ^ "\nend";
+                         ])
+               | Error e, _, _ | _, _, Error e -> Error e)
+        | None -> (
+            match
+              ( expression ~parent:0 ~right:false condition,
+                statements then_s,
+                statements else_s )
+            with
+            | Ok condition, Ok then_lines, Ok else_lines ->
+                Ok
+                  [
+                    "if " ^ condition ^ " then\n  " ^ compound then_lines
+                    ^ "\nelse\n  " ^ compound else_lines;
+                  ]
+            | Error e, _, _ | _, Error e, _ | _, _, Error e -> Error e))
     | RequireLovelaceLeq _ | RequireValueLeq _ | Call_stmt _ | Case _ ->
         error "unsupported statement node"
+
+  let unique_names (kind : string) (names : string list) =
+    let rec loop seen = function
+      | [] -> Ok ()
+      | name :: rest ->
+          if List.exists (String.equal name) seen then
+            error "duplicate %s %S" kind name
+          else loop (name :: seen) rest
+    in
+    loop [] names
+
+  let rec calls_in_expr = function
+    | Call (name, args) ->
+        name
+        :: List.concat_map calls_in_expr args
+    | Eq (a, b) | Ne (a, b) | Lt (a, b) | Le (a, b) | Add (a, b) ->
+        calls_in_expr a @ calls_in_expr b
+    | Unit | Bool _ | Int _ | Var _ | When_arm _ -> []
+
+  let validate_functions (functions : fun_decl list) =
+    match unique_names "function name" (List.map (fun f -> f.fun_name) functions) with
+    | Error e -> Error e
+    | Ok () ->
+        let rec validate = function
+          | [] -> Ok ()
+          | f :: rest -> (
+              match identifier "function name" f.fun_name with
+              | Error e -> Error e
+              | Ok _ -> (
+                  match unique_names "parameter" f.fun_params with
+                  | Error e -> Error e
+                  | Ok () -> (
+                      match f.fun_body with
+                      | Block _ -> error "block functions are not canonical"
+                      | Pure body -> (
+                          match expression ~parent:0 ~right:false body with
+                          | Error e -> Error e
+                          | Ok _ -> validate rest))))
+        in
+        match validate functions with
+        | Error e -> Error e
+        | Ok () ->
+            let find_function name =
+              List.find_opt (fun f -> String.equal f.fun_name name) functions
+            in
+            let rec visit stack name =
+              if List.exists (String.equal name) stack then
+                error "recursive function cycle involving %S" name
+              else
+                match find_function name with
+                | None -> Ok ()
+                | Some { fun_body = Block _; _ } ->
+                    error "block functions are not canonical"
+                | Some { fun_body = Pure body; _ } ->
+                    let rec visit_calls = function
+                      | [] -> Ok ()
+                      | called :: rest -> (
+                          match visit (name :: stack) called with
+                          | Error e -> Error e
+                          | Ok () -> visit_calls rest)
+                    in
+                    visit_calls (calls_in_expr body)
+            in
+            let rec all = function
+              | [] -> Ok ()
+              | f :: rest -> (
+                  match visit [] f.fun_name with
+                  | Error e -> Error e
+                  | Ok () -> all rest)
+            in
+            all functions
+
+  let enum_lines (types : type_decl list) =
+    let rec render seen acc = function
+      | [] -> Ok (List.rev acc)
+      | Variant { name; _ } :: _ ->
+          error "Variant metadata %S is not canonical" name
+      | Record { name; _ } :: _ ->
+          error "Record metadata %S is not canonical" name
+      | Enum { name; tags } :: rest -> (
+          match
+            (identifier "type name" name, unique_names "enum tag" tags)
+          with
+          | Ok name, Ok () ->
+              let tags_result = List.map (identifier "enum tag") tags in
+              let rec collect acc = function
+                | [] -> Ok (List.rev acc)
+                | Ok tag :: rest -> collect (tag :: acc) rest
+                | Error e :: _ -> Error e
+              in
+              (match collect [] tags_result with
+              | Error e -> Error e
+              | Ok tags ->
+                  if List.exists (String.equal name) seen then
+                    error "duplicate type name %S" name
+                  else
+                    render (name :: seen)
+                      (Printf.sprintf "type %s = (%s);" name
+                         (String.concat ", " tags)
+                      :: acc)
+                      rest)
+          | Error e, _ | _, Error e -> Error e)
+    in
+    render [] [] types
+
+  let function_lines (functions : fun_decl list) =
+    match validate_functions functions with
+    | Error e -> Error e
+    | Ok () ->
+        let rec render acc = function
+          | [] -> Ok (List.rev acc)
+          | f :: rest -> (
+              match f.fun_body with
+              | Block _ -> error "block functions are not canonical"
+              | Pure body -> (
+                  match
+                    ( List.map (identifier "parameter") f.fun_params,
+                      expression ~parent:0 ~right:false body )
+                  with
+                  | params, Ok body ->
+                      let rec collect acc = function
+                        | [] -> Ok (List.rev acc)
+                        | Ok param :: rest -> collect (param :: acc) rest
+                        | Error e :: _ -> Error e
+                      in
+                      (match collect [] params with
+                      | Error e -> Error e
+                      | Ok params ->
+                          render
+                            (Printf.sprintf "function %s(%s) = %s;" f.fun_name
+                               (String.concat ", " params) body
+                            :: acc)
+                            rest)
+                  | _, Error e -> Error e))
+        in
+        render [] functions
+
+  let validate_known_calls (p : program) =
+    let find_function name =
+      List.find_opt (fun f -> String.equal f.fun_name name) p.functions
+    in
+    let rec expr = function
+      | Call (name, args) ->
+          (match find_function name with
+          | None -> error "unknown function %S" name
+          | Some f when List.length args <> List.length f.fun_params ->
+              error "function %S expects %d arguments, got %d" name
+                (List.length f.fun_params) (List.length args)
+          | Some _ ->
+              let rec walk_args = function
+                | [] -> Ok ()
+                | arg :: rest -> (
+                    match expr arg with
+                    | Error e -> Error e
+                    | Ok () -> walk_args rest)
+              in
+              walk_args args)
+      | Eq (a, b) | Ne (a, b) | Lt (a, b) | Le (a, b) | Add (a, b) -> (
+          match expr a with Error e -> Error e | Ok () -> expr b)
+      | Unit | Bool _ | Int _ | Var _ | When_arm _ -> Ok ()
+    in
+    let rec stmt = function
+      | Accept | Reject _ | Require_cardano _ | RequireLovelaceLeq _
+      | RequireValueLeq _ ->
+          Ok ()
+      | If (condition, then_s, else_s) -> (
+          match expr condition with
+          | Error e -> Error e
+          | Ok () -> (
+              match stmt then_s with Error e -> Error e | Ok () -> stmt else_s))
+      | Seq (a, b) -> (
+          match stmt a with Error e -> Error e | Ok () -> stmt b)
+      | Let (_, value, body) -> (
+          match expr value with Error e -> Error e | Ok () -> stmt body)
+      | Require (value, _) -> expr value
+      | Call_stmt (name, args) ->
+          expr (Call (name, args))
+      | Case _ -> error "unsupported statement node"
+    in
+    let rec function_bodies = function
+      | [] -> Ok ()
+      | { fun_body = Block _; _ } :: _ -> error "block functions are not canonical"
+      | { fun_body = Pure body; _ } :: rest -> (
+          match expr body with
+          | Error e -> Error e
+          | Ok () -> function_bodies rest)
+    in
+    match stmt p.body with
+    | Error e -> Error e
+    | Ok () -> function_bodies p.functions
 
   let render (p : program) =
     let params_result =
@@ -419,19 +704,22 @@ module Wirth = struct
       match
         (identifier "program name" p.name,
          params_result,
-         p.spending_view, p.redeemer, p.schema, p.types, p.functions)
+         p.spending_view, p.redeemer, p.schema)
       with
-      | Error e, _, _, _, _, _, _ -> Error e
-      | _, Error e, _, _, _, _, _ -> Error e
-      | Ok name, Ok params, None, None, None, [], [] ->
-          Ok (name, params)
-      | _, _, _, _, _, _, _ ->
+      | Error e, _, _, _, _ -> Error e
+      | _, Error e, _, _, _ -> Error e
+      | Ok name, Ok params, None, None, None ->
+          (match (enum_lines p.types, function_lines p.functions) with
+          | Ok types, Ok functions -> Ok (name, params, types @ functions)
+          | Error e, _ | _, Error e -> Error e)
+      | _, _, _, _, _ ->
           error "unsupported program metadata"
     in
-    match (metadata, statements p.body, p.purpose) with
-    | Error e, _, _ -> Error e
-    | _, Error e, _ -> Error e
-    | Ok (name, params), Ok statements, purpose ->
+    match (metadata, validate_known_calls p, statements p.body, p.purpose) with
+    | Error e, _, _, _ -> Error e
+    | _, Error e, _, _ -> Error e
+    | _, _, Error e, _ -> Error e
+    | Ok (name, params, declarations), Ok (), Ok statements, purpose ->
         let header =
           [ "program " ^ name ^ ";"; "params " ^ String.concat " " params ]
           @
@@ -443,6 +731,7 @@ module Wirth = struct
                 ^ String.lowercase_ascii
                     (Cabol_kernel.Script_context.purpose_to_string p);
               ])
+          @ declarations
         in
         let body_lines =
           statements
