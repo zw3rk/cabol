@@ -158,6 +158,7 @@ make test-blaster-status 24/24.
   `freeLeafStatus=hard-deferred-by-proof` and
   `universalLiftRebuild=trusted-digest-only`. UL remains honestly **6/7**;
   productClosed remains **24/24** on the committed digest-checked evidence.
+  Probe receipt: `test/blaster_evidence/bank-09-freeleaf-wave7-trampoline.json`.
 - Reopen either heavy surface only with a materially different proof cutpoint
   or final-closure decomposition—not another larger stack or longer unbounded
   build.

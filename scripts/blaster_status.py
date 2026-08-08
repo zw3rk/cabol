@@ -154,6 +154,8 @@ R4_HYBRID_PARTIAL = {
 BANK09_ARCHITECTURE_LOCK = {
     "freeLeafStatus": "hard-deferred-by-proof",
     "universalLiftRebuild": "trusted-digest-only",
+    "architectureEvidence":
+        "test/blaster_evidence/bank-09-freeleaf-wave7-trampoline.json",
 }
 
 
@@ -1333,6 +1335,19 @@ def self_test() -> int:
             "bank-09 architecture lock: universalLiftRebuild must be "
             "'trusted-digest-only'"
         )
+    architecture_evidence = b09.get("architectureEvidence")
+    if not architecture_evidence:
+        die("bank-09 architecture lock: architectureEvidence is required")
+    architecture_evidence_path = REPO / architecture_evidence
+    if not architecture_evidence_path.is_file():
+        die(f"bank-09 architecture evidence missing: {architecture_evidence}")
+    architecture_receipt = json.loads(
+        architecture_evidence_path.read_text(encoding="utf-8")
+    )
+    if architecture_receipt.get("freeLeafProbe", {}).get("exitCode") != 124:
+        die("bank-09 architecture evidence: free-leaf probe must record exit 124")
+    if architecture_receipt.get("productRegression", {}).get("exitCode") != 0:
+        die("bank-09 architecture evidence: product regression must record exit 0")
     print("ok: bank-09 free-leaf/UniversalLift architecture lock")
     if b09.get("pinHash"):
         print(f"ok: bank-09 pinHash={b09['pinHash'][:12]}…")
@@ -1410,6 +1425,7 @@ def check_drift() -> int:
                 "evidenceDigest",
                 "freeLeafStatus",
                 "universalLiftRebuild",
+                "architectureEvidence",
             )
             if k in r
         }

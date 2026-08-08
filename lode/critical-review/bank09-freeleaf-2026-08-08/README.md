@@ -130,7 +130,9 @@ then reached its final Lean job without exit 134 but timed out at the 900s hard
 cap (exit 124). The trampoline fixes stack safety, not proof cost. The existing
 fuel-2000 proof mismatch is unchanged, so no `PropSpecDeep`/`TheoremsDeep` or
 free-leaf Valid claim follows. The route is permanently recorded as
-`freeLeafStatus=hard-deferred-by-proof` in the machine registry.
+`freeLeafStatus=hard-deferred-by-proof` in the machine registry; its bounded
+probe receipt is `test/blaster_evidence/bank-09-freeleaf-wave7-trampoline.json`
+(`rawLogPreserved=false` is explicit rather than implied).
 
 ## 3. Fuel cliff (bisection) — the binding constraint
 
