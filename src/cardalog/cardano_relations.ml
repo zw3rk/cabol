@@ -51,6 +51,7 @@ type limitations = {
 }
 
 type t = {
+  checked_program : Checked.program;
   planner : Planner.t;
   reserved : reserved_declaration;
   signatories : external_relation;
@@ -360,6 +361,7 @@ let analyze_source ?(filename = "<string>") ~bounds ~signatories source =
       in
       Ok
         {
+          checked_program;
           planner;
           reserved;
           signatories;

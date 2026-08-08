@@ -11,4 +11,5 @@ module Checked = Checked
 module Fact_catalog = Fact_catalog
 module Planner = Planner
 module Cardano_relations = Cardano_relations
+module Reference_executor = Reference_executor
 include Smoke

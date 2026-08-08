@@ -34,3 +34,9 @@
        (libraries cabol.cardalog ounit2 str)
        (modules test_cardano_relations)
        (package cabol))
+
+(test
+       (name test_reference_executor)
+       (libraries cabol.cardalog ounit2 str)
+       (modules test_reference_executor)
+       (package cabol))
