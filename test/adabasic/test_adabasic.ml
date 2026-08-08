@@ -6434,6 +6434,9 @@ let rec a3a_core_expr_shape (expression : Basic_core.expr) =
   | Basic_core.Signer_present { signers; signer } ->
       "SIGNER_PRESENT(" ^ a3a_core_expr_shape signers ^ ","
       ^ a3a_core_expr_shape signer ^ "):Boolean"
+  | Basic_core.Validity_starts_at_or_after { validity_lower; deadline } ->
+      "VALIDITY_STARTS_AT_OR_AFTER(" ^ a3a_core_expr_shape validity_lower
+      ^ "," ^ a3a_core_expr_shape deadline ^ "):Boolean"
   | Basic_core.Call (signature, arguments) ->
       "CALL:" ^ signature.Basic_core.name ^ "("
       ^ String.concat "," (List.map a3a_core_expr_shape arguments)

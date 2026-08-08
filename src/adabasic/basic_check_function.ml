@@ -8,7 +8,6 @@ let key name = String.lowercase_ascii name
 let duplicate_function = "ABAS-E2223"
 let function_name_collision = "ABAS-E2224"
 let duplicate_function_parameter = "ABAS-E2225"
-let signer_present_function_collision = "ABAS-E2234"
 let unknown_function = "ABAS-E2226"
 let error_at span code message = Error { code; message; span }
 
@@ -41,25 +40,23 @@ let collect_function_signatures resolver ~envelope_name ~type_names
     | [] -> Ok (signatures, List.rev reversed)
     | (declaration : Syntax_ast.function_declaration) :: rest ->
         let name_key = key declaration.name.spelling in
-        if String.equal name_key "signer_present" then
-          error_at declaration.name.span signer_present_function_collision
-            (Printf.sprintf
-               "FUNCTION name %S is reserved for the SIGNER_PRESENT intrinsic"
-               declaration.name.spelling)
-        else if String_set.mem name_key seen then
+        (match
+           Basic_check_intrinsic.reserved_function_collision declaration.name
+         with
+         | Some (code, message) -> error_at declaration.name.span code message
+         | None when String_set.mem name_key seen ->
           error_at declaration.name.span duplicate_function
             (Printf.sprintf "duplicate or case-folded FUNCTION name %S"
                declaration.name.spelling)
-        else if String.equal name_key (key envelope_name)
+         | None when String.equal name_key (key envelope_name)
                 || String_set.mem name_key type_names
                 || String_set.mem name_key validator_names
-                || String_set.mem name_key builtin_type_names
-        then
+                || String_set.mem name_key builtin_type_names ->
           error_at declaration.name.span function_name_collision
             (Printf.sprintf
                "FUNCTION name %S collides with the envelope, a validator, or a type name"
                declaration.name.spelling)
-        else
+         | None ->
           (match parameter_signatures String_set.empty [] declaration.parameters with
            | Error error -> Error error
            | Ok parameters ->
@@ -72,6 +69,6 @@ let collect_function_signatures resolver ~envelope_name ~type_names
                     in
                     loop (String_set.add name_key seen)
                       (String_map.add name_key signature signatures)
-                      (signature :: reversed) rest))
+                      (signature :: reversed) rest)))
   in
   loop String_set.empty String_map.empty [] functions

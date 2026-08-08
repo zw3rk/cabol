@@ -38,6 +38,10 @@ val signer_present_arity : string
 val signer_present_list_type : string
 val signer_present_signer_type : string
 val signer_present_function_collision : string
+val validity_starts_at_or_after_arity : string
+val validity_starts_at_or_after_lower_type : string
+val validity_starts_at_or_after_deadline_type : string
+val validity_starts_at_or_after_function_collision : string
 val max_static_collection_bound : Z.t
 
 val error_to_string : error -> string

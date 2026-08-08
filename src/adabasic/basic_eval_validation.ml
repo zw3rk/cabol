@@ -316,6 +316,17 @@ let preflight_expr declarations functions environment
                   Ok ()
               | Ok () -> bad expression.span
                           "SIGNER_PRESENT expression type is inconsistent"))
+    | Basic_core.Validity_starts_at_or_after { validity_lower; deadline } ->
+        (match check validity_lower, check deadline with
+         | Error error, _ | _, Error error -> Error error
+         | Ok (), Ok ()
+           when typ_equal validity_lower.typ Basic_core.PosixTime
+                && typ_equal deadline.typ Basic_core.PosixTime
+                && typ_equal expression.typ Basic_core.Boolean ->
+             Ok ()
+         | Ok (), Ok () ->
+             bad expression.span
+               "VALIDITY_STARTS_AT_OR_AFTER expression type is inconsistent")
     | Basic_core.Field_projection (receiver, field) ->
         (match check receiver, receiver.typ with
         | Error error, _ -> Error error

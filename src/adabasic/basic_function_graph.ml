@@ -15,6 +15,8 @@ let rec function_calls (expression : Basic_core.expr) =
       :: List.concat_map function_calls arguments
   | Basic_core.Signer_present { signers; signer } ->
       function_calls signers @ function_calls signer
+  | Basic_core.Validity_starts_at_or_after { validity_lower; deadline } ->
+      function_calls validity_lower @ function_calls deadline
   | Basic_core.Field_projection (receiver, _) ->
       function_calls receiver
   | Basic_core.Parenthesized inner | Basic_core.Unary (_, inner) ->

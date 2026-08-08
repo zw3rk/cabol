@@ -57,6 +57,8 @@ let rec core_shape (expression : Core.expr) =
   | Core.Parenthesized inner -> "P(" ^ core_shape inner ^ ")"
   | Core.Signer_present { signers; signer } ->
       "S(" ^ core_shape signers ^ "," ^ core_shape signer ^ ")"
+  | Core.Validity_starts_at_or_after { validity_lower; deadline } ->
+      "V(" ^ core_shape validity_lower ^ "," ^ core_shape deadline ^ ")"
   | Core.Name binding -> "N(" ^ binding.Core.declared_name ^ ")"
   | Core.Binary (operator, left, right) ->
       let name =
