@@ -1,11 +1,11 @@
-# Family portfolio defects (Wave 10)
+# Family portfolio defects (Wave 11)
 
 Living matrix. **Documenting a gap is success.**
 
 | ID | Sev | Lang | Contract | Symptom | Evidence | Workaround | Status |
 |----|-----|------|----------|---------|----------|------------|--------|
 | W10-D001 | HIGH | all FE | FC02 | Redeemer message string eq not residual-ported on FE residual_sc_surface | SPEC + NOT-APPLICABLE | Partial signer-only ports | **open** |
-| W10-D002 | HIGH | all FE | FC03 | Multi-signer threshold count residual fold not product FE surface | aiken multisig seed; no port | CABOL ref only | **open** |
+| W10-D002 | HIGH | all FE | FC03 | Multi-signer threshold count residual fold | FC03 residual programs + 2-of-3/1-of-3 observations ×4 FE; hardened matrix green | CABOL ref remains reference | **closed** |
 | W10-D003 | HIGH | all FE | FC04 | Minting purpose residual SC portfolio port missing | aiken nft_minting | CABOL ref only | **open** |
 | W10-D004 | HIGH | all FE | FC06 | Hash preimage residual not exposed on FE residual SC wrappers | htlc seed | CABOL ref only | **open** |
 | W10-D005 | MED | cardalog | FC00 | Always-accept via FACT/THRESHOLD residual fold, not pure unit | port.clog | acceptable teaching residual | **open** (honesty) |
@@ -19,7 +19,11 @@ Living matrix. **Documenting a gap is success.**
 
 ## Notes
 
-- T3 blocks (D002–D004) are **expected** Wave 10 expose outcomes.
+- D002 is a W11 flagship result and is **closed** after the hardened full
+  verification matrix: backend 46/46; PasCard 285/285; AdaBasic 200/200;
+  Karda 199/199; CardaLog 163/163; family portfolio 13/13 after a PasCard
+  fixture comment fix; optional C01 agreement 16/16.
+- D003–D004 remain expected portfolio gaps.
 - Residual SC composite vault (FC05) closed W9 product-hard — no defect for claim/cancel residual path.
 - **D009–D012** accepted from ChatGPT 2026-08-08 review as **P0 residual-path integrity** (see `lode/language-family/critical-review/EXTERNAL-REVIEW-SYNTHESIS-2026-08-08.md`).
 
@@ -30,5 +34,23 @@ Controller keeps **HIGH** for portfolio product gaps (FE residual surface missin
 not full on-chain security rating of Aiken production scripts. FC05 residual path is
 **shipped** (W9); no FC05 residual defect. Teaching constant (D008) remains MEDIUM honesty.
 
-Priority for *portfolio unlock* (controller): D001 message residual → D002 signer-count
-residual → D004 hash residual → D003 mint residual → D008 datum project.
+Priority for *portfolio unlock* (controller): D001 message residual → D004 hash
+residual → D003 mint residual → D008 datum project. D002 is closed by the final
+matrix described above.
+
+Adversarial hardening is closed: residual routing is order-independent and
+fail-closed; duplicate validity and payment clauses are rejected; backend
+N-of-M preconditions are enforced; and PasCard/CardaLog signer-count tokens
+are strictly validated. Existing defects above remain open where marked open.
+
+### Audit residuals — Low, diagnostic only
+
+- Karda recognizes `ASSERT <pkh> IN SIGNERS` as a vector candidate only at the
+  exact token shape. Malformed standalone variants still reject, but may report
+  a table-surface rather than vector-surface diagnostic.
+- A quoted whitespace-only CardaLog signer-count token still rejects through
+  backend `Invalid_argument`, rather than an earlier `CLOG-RESIDUAL-SC`
+  diagnostic.
+
+Both items are fail-closed diagnostic-consistency polish. They do not reopen
+W10-D002, W11-B, or W11-C.

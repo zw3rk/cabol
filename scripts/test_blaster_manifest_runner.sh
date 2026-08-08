@@ -168,6 +168,63 @@ profile_rows=$(cat "$profile_file")
 assert_contains "$profile_rows" $'update\t0\t'
 assert_contains "$profile_rows" $'build CabolBlaster.Diagnostics\t0\t'
 
+stack_project="$tmpdir/stack-project"
+mkdir -p "$stack_project"
+cp "$project/manifest.json" "$stack_project/manifest.json"
+cat > "$stack_project/lakefile.lean" <<'LEAN'
+import Lake
+open Lake DSL
+
+package «cabol_blaster» where
+
+@[default_target]
+lean_lib «CabolBlaster» where
+LEAN
+
+stack_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_TSTACK_KB=65520 \
+  LAKE="$profile_lake" \
+  PROFILE_LAKE_LOG="$tmpdir/stack-lake.log" \
+  "$RUNNER" "$stack_project" CabolBlaster.Diagnostics 2>&1)
+assert_contains "$stack_output" "enabled Lean thread stack: 65520 KiB"
+stack_lakefile=$(cat "$stack_project/lakefile.lean")
+assert_contains "$stack_lakefile" 'moreLeanArgs := #["--tstack=65520"]'
+
+stack_again_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_TSTACK_KB=65520 \
+  LAKE="$profile_lake" \
+  PROFILE_LAKE_LOG="$tmpdir/stack-again-lake.log" \
+  "$RUNNER" "$stack_project" CabolBlaster.Diagnostics 2>&1)
+assert_contains "$stack_again_output" "enabled Lean thread stack: 65520 KiB"
+stack_arg_count=$(grep -o -- '--tstack=65520' "$stack_project/lakefile.lean" | wc -l | tr -d ' ')
+[ "$stack_arg_count" = "1" ] || fail "runner duplicated the Lean thread-stack argument"
+
+if BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_TSTACK_KB=not-a-number \
+  LAKE="$profile_lake" \
+  "$RUNNER" "$stack_project" CabolBlaster.Diagnostics >"$tmpdir/stack-invalid.out" 2>&1; then
+  fail "runner accepted a nonnumeric Lean thread stack"
+fi
+stack_invalid_output=$(cat "$tmpdir/stack-invalid.out")
+assert_contains "$stack_invalid_output" "BLASTER_LAKE_TSTACK_KB must be a positive integer:"
+
+if BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_TSTACK_KB=0 \
+  LAKE="$profile_lake" \
+  "$RUNNER" "$stack_project" CabolBlaster.Diagnostics >"$tmpdir/stack-zero.out" 2>&1; then
+  fail "runner accepted a zero Lean thread stack"
+fi
+stack_zero_output=$(cat "$tmpdir/stack-zero.out")
+assert_contains "$stack_zero_output" "BLASTER_LAKE_TSTACK_KB must be a positive integer:"
+
+if BLASTER_LAKE_TSTACK_KB=65520 \
+  LAKE="$profile_lake" \
+  "$RUNNER" "$stack_project" CabolBlaster.Diagnostics >"$tmpdir/stack-reuse.out" 2>&1; then
+  fail "runner allowed a root Lake stack patch against the shared workspace"
+fi
+stack_reuse_output=$(cat "$tmpdir/stack-reuse.out")
+assert_contains "$stack_reuse_output" "Blaster source patching requires BLASTER_LAKE_REUSE=0"
+
 if BLASTER_LAKE_PREP_TRACE=1 \
   LAKE="$profile_lake" \
   "$RUNNER" "$project" CabolBlaster.Diagnostics >"$tmpdir/prep-trace-reuse.out" 2>&1; then
@@ -387,46 +444,52 @@ cp "$project/manifest.json" "$legacy_list_project/manifest.json"
 cat > "$legacy_list_project/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean" <<'LEAN'
 import Lean
 
+inductive cabolCekAction where
+  | done (result : Expr)
+
+def cabolCekNext (remaining : Nat) (sigma : Expr) : TermElabM cabolCekAction :=
+  return .done sigma
+
 partial def cabolRunCek (remaining : Nat) (sigma : Expr) : TermElabM Expr := pure sigma
 partial def cabolOptimizePrepSpecialized (stx : Syntax) (plutusScript : Expr) (totalFuel : Nat) : TermElabM Expr := pure plutusScript
 
-partial def cabolRunDataListOp (remaining : Nat) (stack xs : Expr) (op : String) : TermElabM Expr := do
+partial def cabolRunDataListOp (remaining : Nat) (stack xs : Expr) (op : String) : TermElabM cabolCekAction := do
   match (← cabolListViewOf xs) with
   | .cons h t =>
       if op == "head" then
-        cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstData h)))
+        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstData h)))
       else if op == "tail" then
-        cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstDataList t)))
+        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstDataList t)))
       else
-        cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.false))))
+        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.false))))
   | .nil =>
       if op == "null" then
-        cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.true))))
+        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.true))))
       else
-        return cabolMkStateError
+        return .done cabolMkStateError
   | .unknown xs =>
       let some opCode := cabolListOpCode? op
         | cabolSelectedError remaining s!"unsupported DataList op {op}" (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstDataList xs)))
-      return cabolMkResidualOp ``cabolRunDataListOpResidual remaining stack opCode xs
+      return .done (cabolMkResidualOp ``cabolRunDataListOpResidual remaining stack opCode xs)
 
-partial def cabolRunPairDataListOp (remaining : Nat) (stack xs : Expr) (op : String) : TermElabM Expr := do
+partial def cabolRunPairDataListOp (remaining : Nat) (stack xs : Expr) (op : String) : TermElabM cabolCekAction := do
   match (← cabolListViewOf xs) with
   | .cons h t =>
       if op == "head" then
-        cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairData h)))
+        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairData h)))
       else if op == "tail" then
-        cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairDataList t)))
+        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairDataList t)))
       else
-        cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.false))))
+        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.false))))
   | .nil =>
       if op == "null" then
-        cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.true))))
+        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.true))))
       else
-        return cabolMkStateError
+        return .done cabolMkStateError
   | .unknown xs =>
       let some opCode := cabolListOpCode? op
         | cabolSelectedError remaining s!"unsupported PairDataList op {op}" (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairDataList xs)))
-      return cabolMkResidualOp ``cabolRunPairDataListOpResidual remaining stack opCode xs
+      return .done (cabolMkResidualOp ``cabolRunPairDataListOpResidual remaining stack opCode xs)
 LEAN
 
 legacy_list_output=$(BLASTER_LAKE_REUSE=0 \
@@ -437,10 +500,10 @@ legacy_list_output=$(BLASTER_LAKE_REUSE=0 \
 assert_contains "$legacy_list_output" "enabled #prep_uplc legacy DataList/PairDataList case preparation:"
 assert_contains "$legacy_list_output" "Blaster manifest Lake targets complete:"
 legacy_list_patch=$(cat "$legacy_list_project/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean")
-assert_contains "$legacy_list_patch" "return cabolMkDataListCaseState xs onCons onNil"
-assert_contains "$legacy_list_patch" "return cabolMkPairDataListCaseState xs onCons onNil"
-assert_not_contains "$legacy_list_patch" 'return cabolMkResidualOp ``cabolRunDataListOpResidual remaining stack opCode xs'
-assert_not_contains "$legacy_list_patch" 'return cabolMkResidualOp ``cabolRunPairDataListOpResidual remaining stack opCode xs'
+assert_contains "$legacy_list_patch" "return .done (cabolMkDataListCaseState xs onCons onNil)"
+assert_contains "$legacy_list_patch" "return .done (cabolMkPairDataListCaseState xs onCons onNil)"
+assert_not_contains "$legacy_list_patch" 'return .done (cabolMkResidualOp ``cabolRunDataListOpResidual remaining stack opCode xs)'
+assert_not_contains "$legacy_list_patch" 'return .done (cabolMkResidualOp ``cabolRunPairDataListOpResidual remaining stack opCode xs)'
 
 prep_cek_trace_project="$tmpdir/prep-cek-trace-project"
 mkdir -p "$prep_cek_trace_project/.lake/packages/PlutusCore/PlutusCore/UPLC"
@@ -448,8 +511,14 @@ cp "$project/manifest.json" "$prep_cek_trace_project/manifest.json"
 cat > "$prep_cek_trace_project/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean" <<'LEAN'
 import Lean
 
-partial def cabolRunCek (remaining : Nat) (sigma : Expr) : TermElabM Expr := do
+inductive cabolCekAction where
+  | done (result : Expr)
+
+partial def cabolRunCekStep (remaining : Nat) (sigma : Expr) : TermElabM cabolCekAction := do
   let sigma ← whnf sigma
+  return .done sigma
+
+def cabolRunCek (_remaining : Nat) (sigma : Expr) : TermElabM Expr :=
   return sigma
 
 partial def cabolOptimizePrepSpecialized (stx : Syntax) (plutusScript : Expr) (totalFuel : Nat) : TermElabM Expr := do
@@ -474,7 +543,7 @@ prep_cek_trace_output=$(BLASTER_LAKE_REUSE=0 \
 assert_contains "$prep_cek_trace_output" "enabled #prep_uplc specialized CEK trace:"
 assert_contains "$prep_cek_trace_output" "Blaster manifest Lake targets complete:"
 prep_cek_trace_patch=$(cat "$prep_cek_trace_project/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean")
-assert_contains "$prep_cek_trace_patch" "[cabol-prep-cek-trace] run remaining="
+assert_contains "$prep_cek_trace_patch" "[cabol-prep-cek-trace] step remaining="
 assert_contains "$prep_cek_trace_patch" "[cabol-prep-cek-trace] building initial state"
 assert_contains "$prep_cek_trace_patch" "[cabol-prep-cek-trace] entering run binders="
 assert_contains "$prep_cek_trace_patch" "[cabol-prep-cek-trace] finished run head="
@@ -638,6 +707,7 @@ def funPropagation? (cf : Expr) (cargs : Array Expr) (skipPropCheck := false) (r
 LEAN
 
 opt_trace_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_PRODUCT_OPT=0 \
   BLASTER_LAKE_OPT_TRACE=1 \
   LAKE="$profile_lake" \
   PROFILE_LAKE_LOG="$tmpdir/opt-trace-lake.log" \
@@ -687,6 +757,7 @@ assert_contains "$opt_trace_match" "emitReduceMatchCandidate \"before-whnf\""
 assert_contains "$opt_trace_fun" "funPropagation.matchHit"
 
 opt_trace_fastpath_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_PRODUCT_OPT=0 \
   BLASTER_LAKE_MATCH_FASTPATH=1 \
   LAKE="$profile_lake" \
   PROFILE_LAKE_LOG="$tmpdir/opt-trace-fastpath-lake.log" \
@@ -740,6 +811,7 @@ end Blaster.Optimize
 LEAN
 
 match_fastpath_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_PRODUCT_OPT=0 \
   BLASTER_LAKE_MATCH_FASTPATH=1 \
   LAKE="$profile_lake" \
   PROFILE_LAKE_LOG="$tmpdir/match-fastpath-lake.log" \
@@ -758,6 +830,7 @@ assert_contains "$match_fastpath_patch" "betaReduceRhs args[idx]! auxApp.getAppA
 assert_contains "$match_fastpath_patch" "return some r"
 
 match_fastpath_again_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_PRODUCT_OPT=0 \
   BLASTER_LAKE_MATCH_FASTPATH=1 \
   LAKE="$profile_lake" \
   PROFILE_LAKE_LOG="$tmpdir/match-fastpath-again-lake.log" \
@@ -997,6 +1070,7 @@ partial def optimizeExprAux (stack : List OptimizeStack) : TranslateEnvT Expr :=
 LEAN
 
 proof_fastpath_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_PRODUCT_OPT=0 \
   BLASTER_LAKE_PROOF_FASTPATH=1 \
   LAKE="$profile_lake" \
   PROFILE_LAKE_LOG="$tmpdir/proof-fastpath-lake.log" \
@@ -1503,6 +1577,7 @@ assert_contains "$proof_fastpath_translate" "pure optExpr"
 assert_contains "$proof_fastpath_translate" "cabolSimplifyKnownCases optExpr"
 
 proof_fastpath_again_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_PRODUCT_OPT=0 \
   BLASTER_LAKE_PROOF_FASTPATH=1 \
   LAKE="$profile_lake" \
   PROFILE_LAKE_LOG="$tmpdir/proof-fastpath-again-lake.log" \
@@ -1916,6 +1991,7 @@ end Blaster.Optimize
 LEAN
 
 smt_compat_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_PRODUCT_OPT=0 \
   BLASTER_LAKE_SMT_COMPAT=1 \
   LAKE="$profile_lake" \
   PROFILE_LAKE_LOG="$tmpdir/smt-compat-lake.log" \
@@ -2018,6 +2094,7 @@ assert_contains "$smt_compat_opaque_patch" "def cabolOpaqueByteStringTypeName : 
 assert_contains "$smt_compat_opaque_patch" "cabolOpaqueByteStringTypeName"
 
 smt_compat_again_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_PRODUCT_OPT=0 \
   BLASTER_LAKE_SMT_COMPAT=1 \
   LAKE="$profile_lake" \
   PROFILE_LAKE_LOG="$tmpdir/smt-compat-again-lake.log" \

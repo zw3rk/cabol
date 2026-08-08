@@ -112,10 +112,27 @@ error: Lean exited with code 134
 
 This is the Lean *compiler-interpreter* deep-recursion guard firing inside
 `preprocessImp`/`cabolOptimizePrepSpecialized` — a **runtime stack limit**, not
-an elaboration term-stack issue (`--tstack` does not help; the runner does not
-expose it and it targets a different stack). Evidence:
+an elaboration term-depth issue. **Wave-7 correction:** `--tstack` does affect
+this stack. A direct replay with `--tstack=65520` avoided exit 134, but remained
+unfinished under both 120s and 300s hard caps. Raising the stack therefore
+converts the immediate crash into bounded computation; it does not make the
+fuel-10000 prep productizable. The manifest runner now exposes the opt-in,
+project-local diagnostic as `BLASTER_LAKE_TSTACK_KB`. Evidence for the original
+default-stack crash:
 `evidence/deep-prep-cek-exit134.log` (sha256
 `5a6c797e46fa97291e59785820c77cbb299b334dbe764c809132af9a23075c44`).
+
+**Wave-7 S2 final result:** the recursive specialized evaluator was replaced by
+an explicit action/worklist/join-frame trampoline and the pinned
+`PlutusCore.UPLC.PreProcess` package built successfully under a 600s cap. On a
+fresh fuel-10000 bank-09 project with default product bridges, `PreparedDeep`
+then reached its final Lean job without exit 134 but timed out at the 900s hard
+cap (exit 124). The trampoline fixes stack safety, not proof cost. The existing
+fuel-2000 proof mismatch is unchanged, so no `PropSpecDeep`/`TheoremsDeep` or
+free-leaf Valid claim follows. The route is permanently recorded as
+`freeLeafStatus=hard-deferred-by-proof` in the machine registry; its bounded
+probe receipt is `test/blaster_evidence/bank-09-freeleaf-wave7-trampoline.json`
+(`rawLogPreserved=false` is explicit rather than implied).
 
 ## 3. Fuel cliff (bisection) — the binding constraint
 
@@ -218,10 +235,10 @@ The binding constraint is the specialized CEK **interpreter stack depth** for
 the deep-pin residual, which is deeper than the product residual. Levers, none
 of which this lane owns (all substrate/scripts outside ACL):
 
-1. **Raise the Lean interpreter stack** for the specialized
-   `preprocessImp`/`cabolOptimizePrepSpecialized` path (the crash message's own
-   suggestion: "increase stack space"). This is a Lean-runtime / lake-invocation
-   change, not a Lean-term `--tstack`.
+1. **Explicit evaluator trampoline/worklist — attempted in Wave-7.** It removes
+   the native-stack abort and compiles on the pinned dependency, but the real
+   fuel-10000 `PreparedDeep` still exceeds 900s. Do not retry this route with a
+   larger stack or an unbounded wall clock.
 2. **Specialize the deep pin differently** — e.g. a `bank09DeepPinnedSpendingInputs`
    shape that shares more structure with the product `spendingInputs` so the CEK
    specialization stays within the product cliff (~10000). Substrate change.
@@ -229,7 +246,8 @@ of which this lane owns (all substrate/scripts outside ACL):
    fuel=2000 residual to still admit a `0 ≤ balAfter` Iff, which §4 shows it does
    not as-is; a different residual abstraction may be needed.
 
-(1) is the most direct; it is squarely S1/substrate territory.
+Only (2) or (3), or another materially different proof cutpoint, can justify
+reopening the free-leaf route.
 
 ## Acceptance checklist (WO-B)
 
