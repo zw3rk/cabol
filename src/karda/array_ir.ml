@@ -17,6 +17,7 @@ and node =
   | Bool_to_int_each of operation
   | Sum of operation
   | Greater_equal of operation * operation
+  | Boolean_and of operation * operation
   | Require of string * operation
 
 type plan = {
@@ -79,6 +80,11 @@ let rec lower_expr (checked : Typed.checked_expr) =
       (match lower_expr left, lower_expr right with
        | Ok left, Ok right ->
            Ok (make (Greater_equal (left, right)) checked.typ span)
+       | Error error, _ | _, Error error -> Error error)
+  | Typed.Checked_boolean_and (left, right) ->
+      (match lower_expr left, lower_expr right with
+       | Ok left, Ok right ->
+           Ok (make (Boolean_and (left, right)) checked.typ span)
        | Error error, _ | _, Error error -> Error error)
   | Typed.Checked_lookup _ ->
       unsupported checked "lookup is not supported in the canonical FC03 plan"
@@ -221,6 +227,7 @@ let operation_sequence plan =
              | Bool_to_int_each _ -> "bool-to-int-each"
              | Sum _ -> "sum"
              | Greater_equal _ -> "greater-equal"
+             | Boolean_and _ -> "boolean-and"
              | Require _ -> "require")
       | Constant _ -> "constant"
       | Projection _ -> "projection"
@@ -233,6 +240,7 @@ let operation_sequence plan =
       | Bool_to_int_each _ -> "bool-to-int-each"
       | Sum _ -> "sum"
       | Greater_equal _ -> "greater-equal"
+      | Boolean_and _ -> "boolean-and"
       | Require _ -> "require")
     plan.operations
 
@@ -263,6 +271,9 @@ let rec string_of_operation operation =
   | Sum value -> "sum(" ^ string_of_operation value ^ ")" ^ suffix
   | Greater_equal (left, right) ->
       "greater-equal(" ^ string_of_operation left ^ ","
+      ^ string_of_operation right ^ ")" ^ suffix
+  | Boolean_and (left, right) ->
+      "boolean-and(" ^ string_of_operation left ^ ","
       ^ string_of_operation right ^ ")" ^ suffix
   | Require (message, predicate) ->
       "require[" ^ message ^ "](" ^ string_of_operation predicate ^ ")" ^ suffix
@@ -434,6 +445,24 @@ let evaluate environment plan =
                (Printf.sprintf "comparison got %s and %s"
                   (Reference.string_of_runtime left)
                   (Reference.string_of_runtime right)))
+    | Boolean_and (left, right) ->
+        (match eval_value local left with
+         | Error _ as error -> error
+         | Ok (Reference.Scalar (Reference.Boolean false), extended) ->
+             Ok (Reference.Scalar (Reference.Boolean false), extended)
+         | Ok (Reference.Scalar (Reference.Boolean true), extended) ->
+             (match eval_value extended right with
+              | Error _ as error -> error
+              | Ok (Reference.Scalar (Reference.Boolean value), final) ->
+                  Ok (Reference.Scalar (Reference.Boolean value), final)
+              | Ok (runtime, _) ->
+                  ir_error right "KARD-E2016"
+                    (Printf.sprintf "conjunction right operand got %s"
+                       (Reference.string_of_runtime runtime)))
+         | Ok (runtime, _) ->
+             ir_error left "KARD-E2016"
+               (Printf.sprintf "conjunction left operand got %s"
+                  (Reference.string_of_runtime runtime)))
     | Credential_each operand ->
         (match eval_value local operand with
          | Error _ as error -> error

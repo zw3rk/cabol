@@ -845,6 +845,24 @@ let rec eval checked environment (cardinalities : cardinality_state) =
            fail_at checked.source "KARD-E2013"
              (Printf.sprintf "comparison got %s and %s"
                 (string_of_runtime left) (string_of_runtime right)))
+  | Typed.Checked_boolean_and (left, right), Typed.Scalar Typed.Boolean ->
+      (match eval left environment cardinalities with
+       | Error _ as error -> error
+       | Ok (Scalar (Boolean false), cards) ->
+           Ok (Scalar (Boolean false), cards)
+       | Ok (Scalar (Boolean true), cards) ->
+           (match eval right environment cards with
+            | Error _ as error -> error
+            | Ok (Scalar (Boolean value), final_cards) ->
+                Ok (Scalar (Boolean value), final_cards)
+            | Ok (runtime, _) ->
+                fail_at right.source "KARD-E2016"
+                  (Printf.sprintf "conjunction right operand got %s"
+                     (string_of_runtime runtime)))
+       | Ok (runtime, _) ->
+           fail_at left.source "KARD-E2016"
+             (Printf.sprintf "conjunction left operand got %s"
+                (string_of_runtime runtime)))
   | Typed.Checked_membership (literal, projection), Typed.Scalar Typed.Boolean ->
       (match eval literal environment cardinalities with
        | Error _ as error -> error

@@ -106,6 +106,7 @@ and checked_form =
   | Checked_reduction of Syntax.reduction * checked_expr
   | Checked_membership of checked_expr * checked_expr
   | Checked_greater_equal of checked_expr * checked_expr
+  | Checked_boolean_and of checked_expr * checked_expr
   | Checked_lookup of checked_expr * checked_expr * checked_expr option
 
 type checked_binding = {
