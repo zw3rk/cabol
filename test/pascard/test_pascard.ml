@@ -5878,6 +5878,59 @@ let test_w9_002_surface_composite_claim _ =
             (ac.residual_mode = Some Backend_artifacts.Residual)
 
 
+(** W10-portfolio: FC01/FC05/FC07 residual SC port coverage ownership.
+
+    The family contracts live in the controller repo under
+    examples/family/contracts/{FC01-vesting,FC05-vault-claim-cancel,
+    FC07-gift-simple}/pascard/ (controller commit f75594bf). Their residual
+    SC ports use [require-tx-signed-by] / [require-tx-lower-bound] /
+    [require-tx-value-paid-to], which compile in the controller via the
+    separate residual SC surface ([src/pascard/residual_sc_surface.ml],
+    [Residual_sc_surface.try_compile], Wave 8/9 — controller commits
+    8bf41091 / 34f6ec3c).
+
+    That residual SC surface is NOT merged into [family/pascard-dev] (HEAD
+    2e5f0455 stops at Wave 7 family merges). So in this worktree the FC07
+    port does NOT compile via [compile_source] — it yields a [PC-PARSE]
+    error. The observational BE-009 −/+ tests for these ports are owned by
+    the controller family harness [test/family/test_portfolio.ml]
+    (commit f75594bf), which loads the FC07/FC01/FC05 pascard ports via
+    [Cabol_pascard.Pascard.compile_source] and evaluates pinned
+    ScriptContext Data scenarios across FEs.
+
+    This sentinel asserts the current honest state of this worktree: the
+    [require-tx-signed-by] surface is absent, so the FC07 port parse-fails.
+    When the Wave 8/9 residual SC surface is merged into
+    [family/pascard-dev], this sentinel is expected to flip — at that point
+    convert it to a full BE-009 −/+ test mirroring the controller harness. *)
+let test_fc07_residual_port_coverage _ =
+  let family_contracts_root =
+    Filename.concat
+      (Filename.concat project_root "examples/family")
+      "contracts"
+  in
+  let fc07_port =
+    Filename.concat family_contracts_root
+      "FC07-gift-simple/pascard/port.pascard"
+  in
+  (* The family contracts tree is owned by the controller repo, not this
+     worktree; only examples/family/README-vault-stages.md is tracked here. *)
+  assert_bool "family contracts owned by controller (absent in worktree)"
+    (not (Sys.file_exists fc07_port));
+  (* Mirror the FC07 port source (controller f75594bf). In this worktree it
+     parse-fails because the residual SC surface (W8-001 8bf41091) is not
+     merged into family/pascard-dev. This is a tracked gap, not a regression. *)
+  let src = "program FamilyGift\nrequire-tx-signed-by ben\naccept\n" in
+  let out = Pascard.compile_source src in
+  assert_bool "FC07 port: no artifacts (residual SC surface not merged)"
+    (out.artifacts = None);
+  assert_bool "FC07 port: PC-PARSE error on require-tx-signed-by"
+    (List.exists
+       (fun (d : Diagnostic.t) ->
+         d.Diagnostic.code = "PC-PARSE"
+         && contains_substr d.Diagnostic.message "require-tx-signed-by")
+       out.diagnostics)
+
 let suite =
   "pascard"
   >::: [
@@ -6114,6 +6167,8 @@ let suite =
          >:: test_wirth_begin_end_example_file;
          "W6-052: vault_fixture_residual.pascard"
          >:: test_example_vault_fixture_residual;
+         "W10-portfolio: FC07 residual port coverage ownership + worktree gap"
+         >:: test_fc07_residual_port_coverage;
          "PASC-5: cost_report_json + blueprint_stub_json"
          >:: test_cost_report_and_blueprint_stub;
          "PASC-5 W10: cost report non-ledger honesty"
