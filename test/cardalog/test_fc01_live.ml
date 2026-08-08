@@ -54,11 +54,7 @@ let test_source_round_trip_and_reference _ =
   in
   assert_equal (Z.of_int 5) sum.result;
   assert_equal (Z.of_int 2) sum.match_count;
-  let expected_matches =
-    [ (Z.one, 2); (Z.of_int 2, 3) ]
-  in
-  List.iter2
-    (fun (matched : R.count_match) (fixture_index, amount) ->
+  let assert_match (matched : R.count_match) (fixture_index, amount) =
       match matched.matched_proof with
       | R.External_typed { relation = "tx_output"; row_id; fixture_index = actual } ->
           assert_equal ~printer:Z.to_string fixture_index actual;
@@ -77,8 +73,13 @@ let test_source_round_trip_and_reference _ =
                assert_equal ~printer:Z.to_string fixture_index
                  row.origin.fixture_index
            | None -> assert_failure "FC01 Sum proof row is absent from typed outputs")
-      | _ -> assert_failure "FC01 Sum matched a non-external tx_output origin")
-    sum.matched expected_matches;
+      | _ -> assert_failure "FC01 Sum matched a non-external tx_output origin"
+  in
+  (match sum.matched with
+   | [ first; second ] ->
+       assert_match first (Z.one, 2);
+       assert_match second (Z.of_int 2, 3)
+   | _ -> assert_failure "FC01 Sum matches are not the exact two typed rows");
   let vested_relation =
     match
       List.filter
