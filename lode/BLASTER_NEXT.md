@@ -10,6 +10,26 @@ empty residuals, model-leaf theater, or pure-ACCEPT bank close.
 
 ---
 
+## 2026-08-08 wave-9 congruence certificate — DEFERRED
+
+Lane A/B actual interface acceptance is **PARTIAL/FAIL**; Lane C was not
+created because reviewed `PASS` A+B is required. This is neither `Valid` nor
+`Falsified` and makes no new claim. The claim boundary remains product
+**24/24 unchanged**, UniversalLift **6/7 unchanged**,
+`bank09UniversalLift=trusted-digest-only`, and
+`freeLeaf=hard-deferred-by-proof`.
+
+Smallest frontiers, in order: (1) typed `Option Integer` observation/value/
+equality support in the checker interface; (2) content-stable transitive
+committed-root representation plus an exact locally recomputed swap control in
+the extractor; (3) a genuine normalized structured CEK residual trace
+emitter/artifact; only then semantic connection to the actual product and
+Lane C. Dossier and receipt:
+`lode/critical-review/bank09-congruence-certificate-2026-08-08/` and
+`test/blaster_evidence/bank-09-wave9-congruence-certificate.json`.
+
+---
+
 ## 2026-08-07 bank-09 prep-hang science (I1–I5) — promote A1, hard-defer free-leaf prep
 
 Diagnostics characterized the bank-09 `#prep_uplc … 10000` stall. Dossier +
