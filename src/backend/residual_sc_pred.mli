@@ -11,6 +11,46 @@ val compile_signer_member :
   unit ->
   Compile.compile_outcome
 
+(** W11-B N-of-M: count authorized pkhs present in signatories ≥ threshold. *)
+val compile_signer_count_ge :
+  ?residual_mode:Backend_artifacts.residual_mode ->
+  authorized:string list ->
+  threshold:int ->
+  unit ->
+  Compile.compile_outcome
+
+val eval_signer_count_ge :
+  authorized:string list ->
+  threshold:int ->
+  Cabol_uplc.Uplc_ast.data ->
+  Compile.compile_outcome * Eval_reference.t
+
+(** W11-B multipath vesting claim (ben signed ∧ validity ≥ deadline). *)
+val compile_vesting_claim :
+  ?residual_mode:Backend_artifacts.residual_mode ->
+  beneficiary:string ->
+  deadline:int ->
+  unit ->
+  Compile.compile_outcome
+
+val eval_vesting_claim :
+  beneficiary:string ->
+  deadline:int ->
+  Cabol_uplc.Uplc_ast.data ->
+  Compile.compile_outcome * Eval_reference.t
+
+(** W11-B multipath vesting refund/cancel (custodian signed). *)
+val compile_vesting_refund :
+  ?residual_mode:Backend_artifacts.residual_mode ->
+  custodian:string ->
+  unit ->
+  Compile.compile_outcome
+
+val eval_vesting_refund :
+  custodian:string ->
+  Cabol_uplc.Uplc_ast.data ->
+  Compile.compile_outcome * Eval_reference.t
+
 val compile_validity_lower_ok :
   ?residual_mode:Backend_artifacts.residual_mode ->
   deadline:int ->

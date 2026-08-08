@@ -948,6 +948,93 @@ let test_w8_cli_stamp_mapping _ =
     (Backend_artifacts.cli_stamp_of_option None)
 
 
+let test_w11_signer_count_ge _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let auth = [ "a1"; "a2"; "a3" ] in
+  let sc_exact =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "a1"; "a2"; "other" ] ~validity_lower:1
+      ~output_addrs:[ ("x", 1) ] fx
+  in
+  let sc_below =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "a1"; "other" ] ~validity_lower:1
+      ~output_addrs:[ ("x", 1) ] fx
+  in
+  let sc_all =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "a1"; "a2"; "a3" ] ~validity_lower:1
+      ~output_addrs:[ ("x", 1) ] fx
+  in
+  let out, ev_exact =
+    Residual_sc_pred.eval_signer_count_ge ~authorized:auth ~threshold:2 sc_exact
+  in
+  let _, ev_below =
+    Residual_sc_pred.eval_signer_count_ge ~authorized:auth ~threshold:2 sc_below
+  in
+  let _, ev_above =
+    Residual_sc_pred.eval_signer_count_ge ~authorized:auth ~threshold:4 sc_all
+  in
+  assert_bool "W11 N-of-M exact threshold +" (Eval_reference.is_unit_success ev_exact);
+  assert_bool "W11 N-of-M below threshold −" (Eval_reference.is_failure ev_below);
+  assert_bool "W11 N-of-M threshold above M −"
+    (Eval_reference.is_failure ev_above);
+  assert_bool "W11 N-of-M stamp"
+    (String.equal (Residual_sc_pred.residual_sc_stamp out) "[RESIDUAL-SC]")
+
+let test_w11_vesting_multipath _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let sc_claim_ok =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "ben" ] ~validity_lower:2000
+      ~output_addrs:[ ("ben", 1) ] fx
+  in
+  let sc_claim_early =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "ben" ] ~validity_lower:500
+      ~output_addrs:[ ("ben", 1) ] fx
+  in
+  let sc_claim_wrong_signer =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "other" ] ~validity_lower:2000
+      ~output_addrs:[ ("ben", 1) ] fx
+  in
+  let sc_refund_ok =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "cust" ] ~validity_lower:500
+      ~output_addrs:[ ("x", 1) ] fx
+  in
+  let sc_refund_wrong_signer =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "other" ] ~validity_lower:500
+      ~output_addrs:[ ("x", 1) ] fx
+  in
+  let _, ev_c =
+    Residual_sc_pred.eval_vesting_claim ~beneficiary:"ben" ~deadline:1000
+      sc_claim_ok
+  in
+  let _, ev_early =
+    Residual_sc_pred.eval_vesting_claim ~beneficiary:"ben" ~deadline:1000
+      sc_claim_early
+  in
+  let _, ev_c_wrong =
+    Residual_sc_pred.eval_vesting_claim ~beneficiary:"ben" ~deadline:1000
+      sc_claim_wrong_signer
+  in
+  let _, ev_r =
+    Residual_sc_pred.eval_vesting_refund ~custodian:"cust" sc_refund_ok
+  in
+  let _, ev_r_wrong =
+    Residual_sc_pred.eval_vesting_refund ~custodian:"cust" sc_refund_wrong_signer
+  in
+  assert_bool "vesting claim +" (Eval_reference.is_unit_success ev_c);
+  assert_bool "vesting claim −early" (Eval_reference.is_failure ev_early);
+  assert_bool "vesting claim −wrong signer"
+    (Eval_reference.is_failure ev_c_wrong);
+  assert_bool "vesting refund +" (Eval_reference.is_unit_success ev_r);
+  assert_bool "vesting refund −wrong signer"
+    (Eval_reference.is_failure ev_r_wrong)
+
 let suite =
   "backend"
   >::: [
@@ -998,6 +1085,10 @@ let suite =
          >:: test_w9_001_vault_s3_claim_composite;
          "W11 multi-signer residual And"
          >:: test_w11_multi_signer_and;
+         "W11 N-of-M signer count residual"
+         >:: test_w11_signer_count_ge;
+         "W11 vesting multipath claim/refund"
+         >:: test_w11_vesting_multipath;
          "W8-004 CLI stamp mapping"
          >:: test_w8_cli_stamp_mapping;
          "W6-001 residual signer membership (incl non-head)"

@@ -243,6 +243,177 @@ let eval_signer_member ~(pkh : string) (sc : Cabol_uplc.Uplc_ast.data) :
 (** Alias: full membership (not head-only). *)
 let eval_signer_head_eq = eval_signer_member
 
+(** W11-B: N-of-M — count how many of [authorized] appear in signatories;
+    accept iff count ≥ [threshold]. Authorized is compile-time fixed (teaching
+    constants, like CABOL OCCURS). Residual Z-walk over signatories; for each
+    head, unrolled equality against authorized list increments acc. *)
+let residual_signer_count_ge ~(authorized : string list) ~(threshold : int)
+    ?(reject = "W11: signer count below threshold")
+    ?(on_success : Cps_ast.term option = None) () : Cps_ast.program =
+  let name = "CABOL-residual-w11-signer-count" in
+  let sp = span_for name in
+  let auth = List.filter (fun s -> String.length s > 0) authorized in
+  let auth =
+    match auth with
+    | [] -> [ "" ] (* degenerate: never matches; count stays 0 *)
+    | xs -> xs
+  in
+  (* is_auth bs → continue with ok bool via k_done *)
+  let is_auth_term ~(bs_var : string) ~(k_done : string) : Cps_ast.term =
+    (* if eq a_i then true else try rest; default false *)
+    let rec build (i : int) = function
+      | [] ->
+          Cps_builder.cont_app sp k_done [ Cps_builder.bool sp false ]
+      | pkh :: rest ->
+          let k_eq = Printf.sprintf "k_auth_eq_%d" i in
+          Cps_builder.letcont sp k_eq [ "ok" ]
+            (Cps_builder.if_ sp (Cps_builder.var sp "ok")
+               (Cps_builder.cont_app sp k_done [ Cps_builder.bool sp true ])
+               (build (i + 1) rest))
+            (Cps_builder.prim sp Cps_ast.PEqualsByteString
+               [
+                 Cps_builder.value sp
+                   (Cps_ast.VByteString (Bytes.of_string pkh));
+                 Cps_builder.var sp bs_var;
+               ]
+               k_eq)
+    in
+    build 0 auth
+  in
+  let walk_body : Cps_ast.term =
+    Cps_builder.letcont sp "k_null" [ "is_nil" ]
+      (Cps_builder.if_ sp (Cps_builder.var sp "is_nil")
+         (Cps_builder.letcont sp "k_ge" [ "ok" ]
+            (Cps_builder.if_ sp (Cps_builder.var sp "ok")
+               (success_term sp on_success)
+               (Cps_builder.error sp reject))
+            (Cps_builder.prim sp Cps_ast.PLte
+               [ Cps_builder.int sp threshold; Cps_builder.var sp "acc" ]
+               "k_ge"))
+         (Cps_builder.letcont sp "k_hd" [ "hd" ]
+            (Cps_builder.letcont sp "k_bs" [ "bs" ]
+               (Cps_builder.letcont sp "k_in" [ "is_auth" ]
+                  (Cps_builder.letcont sp "k_tl" [ "tl" ]
+                     (Cps_builder.if_ sp (Cps_builder.var sp "is_auth")
+                        (Cps_builder.letcont sp "k_add" [ "acc2" ]
+                           (Cps_ast.TApp
+                              ( Cps_ast.TVar "self",
+                                [
+                                  Cps_builder.var sp "tl";
+                                  Cps_builder.var sp "acc2";
+                                ] ))
+                           (Cps_builder.prim sp Cps_ast.PAdd
+                              [
+                                Cps_builder.var sp "acc";
+                                Cps_builder.int sp 1;
+                              ]
+                              "k_add"))
+                        (Cps_ast.TApp
+                           ( Cps_ast.TVar "self",
+                             [
+                               Cps_builder.var sp "tl";
+                               Cps_builder.var sp "acc";
+                             ] )))
+                     (Cps_builder.prim sp Cps_ast.PTailList
+                        [ Cps_builder.var sp "xs" ] "k_tl"))
+                  (is_auth_term ~bs_var:"bs" ~k_done:"k_in"))
+               (Cps_builder.prim sp Cps_ast.PUnBData
+                  [ Cps_builder.var sp "hd" ] "k_bs"))
+            (Cps_builder.prim sp Cps_ast.PHeadList
+               [ Cps_builder.var sp "xs" ] "k_hd")))
+      (Cps_builder.prim sp Cps_ast.PNullList
+         [ Cps_builder.var sp "xs" ] "k_null")
+  in
+  let fix_term : Cps_ast.term =
+    Cps_ast.TApp
+      ( Cps_ast.TValue (Cps_ast.VBuiltin "fix"),
+        [
+          Cps_ast.TApp
+            ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
+              [
+                Cps_ast.TVar "self";
+                Cps_ast.TApp
+                  ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
+                    [
+                      Cps_ast.TVar "xs";
+                      Cps_ast.TApp
+                        ( Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
+                          [ Cps_ast.TVar "acc"; walk_body ] );
+                    ] );
+              ] );
+        ] )
+  in
+  let body =
+    with_ti_fields sp
+      (Cps_builder.letcont sp "k_at8" [ "at8" ]
+         (Cps_builder.letcont sp "k_sig_d" [ "sig_data" ]
+            (Cps_builder.letcont sp "k_sig_l" [ "sig_list" ]
+               (Cps_ast.TLet
+                  ( "loop",
+                    fix_term,
+                    Cps_ast.TApp
+                      ( Cps_ast.TVar "loop",
+                        [
+                          Cps_builder.var sp "sig_list";
+                          Cps_builder.int sp 0;
+                        ] ) ))
+               (Cps_builder.prim sp Cps_ast.PUnListData
+                  [ Cps_builder.var sp "sig_data" ] "k_sig_l"))
+            (Cps_builder.prim sp Cps_ast.PHeadList
+               [ Cps_builder.var sp "at8" ] "k_sig_d"))
+         (tails_n sp ~from_var:"ti_fields" ~n:8 ~k:"k_at8"))
+  in
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
+
+let compile_signer_count_ge ?(residual_mode = Backend_artifacts.Residual)
+    ~(authorized : string list) ~(threshold : int) () :
+    Compile.compile_outcome =
+  compile_program ~residual_mode
+    (residual_signer_count_ge ~authorized ~threshold ())
+
+let eval_signer_count_ge ~(authorized : string list) ~(threshold : int)
+    (sc : Cabol_uplc.Uplc_ast.data) :
+    Compile.compile_outcome * Eval_reference.t =
+  let out = compile_signer_count_ge ~authorized ~threshold () in
+  (out, eval_with_sc out sc)
+
+(** W11-B multipath vesting:
+    - Claim: beneficiary signed ∧ validity ≥ deadline (redeemer tag ignored
+      in residual SC demo; tag dispatch is FE multipath when available)
+    - Refund/cancel: custodian signed only
+    Product ports may ship claim+cancel as two residual programs or FE case. *)
+let residual_vesting_claim ~(beneficiary : string) ~(deadline : int)
+    ?(on_success : Cps_ast.term option = None) () : Cps_ast.program =
+  let v =
+    residual_validity_lower_ok ~deadline
+      ~reject:"W11-vesting: validity before deadline"
+      ~on_success ()
+  in
+  residual_signer_member ~pkh:beneficiary
+    ~reject:"W11-vesting: beneficiary not signed"
+    ~on_success:(Some v.body) ()
+
+let compile_vesting_claim ?(residual_mode = Backend_artifacts.Residual)
+    ~(beneficiary : string) ~(deadline : int) () : Compile.compile_outcome =
+  compile_program ~residual_mode
+    (residual_vesting_claim ~beneficiary ~deadline ())
+
+let compile_vesting_refund ?(residual_mode = Backend_artifacts.Residual)
+    ~(custodian : string) () : Compile.compile_outcome =
+  compile_program ~residual_mode (residual_signer_member ~pkh:custodian ())
+
+let eval_vesting_claim ~(beneficiary : string) ~(deadline : int)
+    (sc : Cabol_uplc.Uplc_ast.data) :
+    Compile.compile_outcome * Eval_reference.t =
+  let out = compile_vesting_claim ~beneficiary ~deadline () in
+  (out, eval_with_sc out sc)
+
+let eval_vesting_refund ~(custodian : string)
+    (sc : Cabol_uplc.Uplc_ast.data) :
+    Compile.compile_outcome * Eval_reference.t =
+  let out = compile_vesting_refund ~custodian () in
+  (out, eval_with_sc out sc)
+
 (** Project teaching TxOut [Constr [B addr; Constr0 [I lov]; …]] into
     (addr_bytes_var, lov_var) then continue. *)
 let with_txout_addr_lov sp ~(out_var : string) ~(k_done : string) :
