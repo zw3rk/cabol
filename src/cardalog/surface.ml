@@ -109,11 +109,9 @@ type stmt =
       The predicate [threshold] is special-cased by W6-031: a goal
       [:- threshold(N).] drives a residual sum-threshold compile path on its
       own (it carries the threshold N; the facts name the relation to sum),
-      so it is NOT partial. Any other predicate is accepted by the parser
-      (so a bare [:- pred(args).] line is not rejected as an unknown keyword)
-      and parsed into its integer args, but does NOT on its own drive a
-      residual path — [resolve_goal_threshold] only matches [threshold].
-      A future slice may map a ground goal to the EXPLAIN host-query path. *)
+      so it is NOT partial. Other goal predicates and wrong-arity threshold
+      goals remain parseable AST forms, but are rejected by compilation
+      validation because they have no lowering path. *)
   | Goal of { pred : string; args : int list; line : int }
 
 (** A parsed surface program: statements in source order. *)
@@ -276,12 +274,10 @@ let parse_forbid ~line ~raw (after : string) : (stmt, parse_error) result =
     variable is the head variable bound by the single body goal: a rule
     like [RULE ok(X) :- payment(X)] has [body_var = head_var = "X"], which
     is the finite single-arg-vector join shape. Distinct variable names
-    ([ok(Y) :- payment(X)]) are also accepted: the body binds [X] and the
-    head keeps [Y] in lockstep — but since there is no join across goals,
-    [Y] must be the same as [X] for the head to be derivable (otherwise
-    the head is unsafe and derives nothing; the rule is still well-formed
-    and lowers to an empty derived relation). This parser is structural;
-    [Relcore.check_mode] is the authority on rule safety. *)
+    ([ok(Y) :- payment(X)]) are also parseable: the body binds [X], but [Y]
+    is unbound and compilation validation rejects the unsafe rule. This
+    parser is structural; [Relcore.check_mode] is the authority on rule
+    safety. *)
 
 (** Split the text after [RULE] into head and body around the [:-] neck.
 
@@ -549,6 +545,104 @@ let last_directive (prog : program) (pick : stmt -> 'a option) : 'a option =
   let acc = List.filter_map pick prog in
   match List.rev acc with x :: _ -> Some x | [] -> None
 
+let goal_threshold_pred = "threshold"
+
+(** Reject ambiguous singleton directives and goals that have no lowering
+    path. This is deliberately shared by every public/staged resolver. *)
+let validate_program (prog : program) : (unit, parse_error) result =
+  let prog_err line msg = Error { line; msg; raw = "<program>" } in
+  let validate_rule ~line ~head ~body_pred ~head_var ~body_var =
+    let rule : Relcore.rule =
+      {
+        name = "surface-rule-" ^ head;
+        head;
+        head_args = [ Relcore.PVar head_var ];
+        body = [ Relcore.pos body_pred [ Relcore.PVar body_var ] ];
+        det = Relcore.Nondet;
+      }
+    in
+    match Relcore.check_mode rule with
+    | Ok () -> Ok ()
+    | Error msg -> prog_err line msg
+  in
+  let check_singleton label pick =
+    match List.filter_map pick prog with
+    | [] | [ _ ] -> Ok ()
+    | first :: second :: _ ->
+        prog_err second
+          (Printf.sprintf
+             "duplicate %s directive (first declaration is on line %d)"
+             label first)
+  in
+  let rec check_goals first_goal_line = function
+    | [] -> Ok ()
+    | Goal { pred; args; line } :: rest ->
+        (match first_goal_line with
+         | _ when not (String.equal pred goal_threshold_pred) ->
+             prog_err line
+               (Printf.sprintf "unsupported goal %s; only :- threshold(N). is \
+                                supported" pred)
+         | _ when List.length args <> 1 ->
+             prog_err line
+               "unsupported threshold goal arity; expected exactly one argument"
+         | Some first ->
+             prog_err line
+               (Printf.sprintf
+                  "duplicate threshold goal (first declaration is on line %d)"
+                  first)
+         | None -> check_goals (Some line) rest)
+    | _ :: rest -> check_goals first_goal_line rest
+  in
+  match
+    check_singleton "THRESHOLD"
+      (function Threshold { line; _ } -> Some line | _ -> None)
+  with
+  | Error _ as error -> error
+  | Ok () ->
+      match
+        check_singleton "PREDICATE"
+          (function Predicate { line; _ } -> Some line | _ -> None)
+      with
+      | Error _ as error -> error
+      | Ok () ->
+          match
+            check_singleton "COLUMN"
+              (function Column { line; _ } -> Some line | _ -> None)
+          with
+          | Error _ as error -> error
+          | Ok () ->
+              match
+                check_singleton "FORBID"
+                  (function Forbid { line; _ } -> Some line | _ -> None)
+              with
+              | Error _ as error -> error
+              | Ok () ->
+                  (match
+                     check_singleton "RULE"
+                       (function Rule { line; _ } -> Some line | _ -> None)
+                   with
+                   | Error _ as error -> error
+                   | Ok () ->
+                       match
+                         List.find_map
+                           (function
+                             | Rule
+                                 {
+                                   head;
+                                   body_pred;
+                                   head_var;
+                                   body_var;
+                                   line;
+                                 } ->
+                                 Some
+                                   (validate_rule ~line ~head ~body_pred
+                                      ~head_var ~body_var)
+                             | _ -> None)
+                           prog
+                       with
+                       | Some (Error _ as error) -> error
+                       | Some (Ok ()) | None -> check_goals None prog)
+
 (** Build a fact base from every [FACT] statement (SET semantics via
     [Relcore.assert_fact], so duplicate tuples collapse). Shared by
     [resolve] and [resolve_naf]. *)
@@ -568,7 +662,7 @@ let build_base (prog : program) : Relcore.fact_base =
     least one [FACT]); [COLUMN] defaults to 0. The fact base is built from
     every [FACT] statement (SET semantics via [Relcore.assert_fact], so
     duplicate tuples collapse). *)
-let resolve (prog : program) : (policy, parse_error) result =
+let resolve_unchecked (prog : program) : (policy, parse_error) result =
   let prog_err line msg = Error { line; msg; raw = "<program>" } in
   let threshold =
     last_directive prog (function Threshold { value; _ } -> Some value | _ -> None)
@@ -593,6 +687,11 @@ let resolve (prog : program) : (policy, parse_error) result =
       | None -> 0
     in
     Ok { pred; col; threshold; base }
+
+let resolve (prog : program) : (policy, parse_error) result =
+  match validate_program prog with
+  | Error e -> Error e
+  | Ok () -> resolve_unchecked prog
 
 (** {1 Compile to residual UPLC} *)
 
@@ -668,7 +767,7 @@ let policy_naf_to_string (p : policy_naf) : string =
     at least one [FACT]), and a [FORBID] predicate. [COLUMN] defaults the
     allow column to 0; the forbid column is always 0 (the stand-in projects
     a single integer column from the forbid relation). *)
-let resolve_naf (prog : program) : (policy_naf, parse_error) result =
+let resolve_naf_unchecked (prog : program) : (policy_naf, parse_error) result =
   let prog_err line msg = Error { line; msg; raw = "<program>" } in
   let threshold =
     last_directive prog (function Threshold { value; _ } -> Some value | _ -> None)
@@ -706,6 +805,11 @@ let resolve_naf (prog : program) : (policy_naf, parse_error) result =
         naf_base = base;
       }
 
+let resolve_naf (prog : program) : (policy_naf, parse_error) result =
+  match validate_program prog with
+  | Error e -> Error e
+  | Ok () -> resolve_naf_unchecked prog
+
 (** Compile a resolved NAF policy to residual UPLC via
     [Relcore.compile_residual_naf_stand_in].
 
@@ -738,42 +842,40 @@ let compile_naf ?(name = "CardaLog-surface-naf") ?config
 (** A parsed W10 surface rule ([head] derived from a single [body_pred] goal
     over one shared variable). [body_var] may differ from [head_var]; when it
     does, the head variable is not bound by the body and [Relcore.check_mode]
-    (CLOG-E1004) makes the rule derive nothing — a well-formed but empty
-    derivation, lowered honestly to an empty head relation. *)
+    (CLOG-E1004) rejects the rule before derivation. *)
 type surface_rule = {
   r_head : string;
   r_body_pred : string;
   r_head_var : string;
   r_body_var : string;
+  r_line : int;
 }
 
 (** The (last) [RULE] directive in a program, if any. Used by the one-shot
     [compile] to auto-route to the W10 rule path when a [RULE] is present. *)
 let rule_directive (prog : program) : surface_rule option =
   last_directive prog (function
-    | Rule { head; body_pred; head_var; body_var; _ } ->
+    | Rule { head; body_pred; head_var; body_var; line } ->
       Some { r_head = head; r_body_pred = body_pred; r_head_var = head_var;
-             r_body_var = body_var }
+             r_body_var = body_var; r_line = line }
     | _ -> None)
 
 (** Build a [Relcore.rule] from a surface rule.
 
     The body is exactly ONE positive enumerating goal ([Relcore.pos]); the
-    head carries its single variable as a [PVar]. Determinism is declared
-    [SemiDet] but is NOT enforced here: a surface rule like [ok(X) :-
-    payment(X)] is a finite enumerator that legitimately derives as many head
-    atoms as the body relation has rows, so [Relcore.check_determinism]
-    (which caps SemiDet at ≤1 solution) does not apply to the surface slice.
-    [Relcore.derive_rule] runs [Relcore.check_mode] (range-restriction /
-    safe-negation) regardless, so an unsafe rule (head var unbound by the
-    single body goal) derives nothing — see [AUDIT-PREVIEW] §3.5. *)
+    head carries its single variable as a [PVar]. Determinism is declared [Nondet]:
+    a surface rule like [ok(X) :-
+    payment(X)] may derive zero or more head atoms as the body relation has
+    rows. [Relcore.check_determinism] therefore accepts the full finite result
+    set, while [Relcore.check_mode] still rejects unsafe rules before
+    derivation — see [AUDIT-PREVIEW] §3.5. *)
 let relcore_rule_of (r : surface_rule) : Relcore.rule =
   {
     name = "surface-rule-" ^ r.r_head;
     head = r.r_head;
     head_args = [ Relcore.PVar r.r_head_var ];
     body = [ Relcore.pos r.r_body_pred [ Relcore.PVar r.r_body_var ] ];
-    det = Relcore.SemiDet;
+    det = Relcore.Nondet;
   }
 
 (** Resolve a parsed program with a [RULE] directive into a residual
@@ -786,7 +888,7 @@ let relcore_rule_of (r : surface_rule) : Relcore.rule =
     to 0. The returned [policy.base] is the saturated base — the host did the
     finite derivation; [compile_rule] hands the derived head column to the W6
     residual fold, which decides accept/reject on-chain. *)
-let resolve_rule (prog : program) : (policy, parse_error) result =
+let resolve_rule_unchecked (prog : program) : (policy, parse_error) result =
   let prog_err line msg = Error { line; msg; raw = "<program>" } in
   let threshold =
     last_directive prog (function Threshold { value; _ } -> Some value | _ -> None)
@@ -797,6 +899,9 @@ let resolve_rule (prog : program) : (policy, parse_error) result =
   | Some threshold, Some r ->
     let base = build_base prog in
     let rule = relcore_rule_of r in
+    (match Relcore.check_determinism base rule with
+     | Error msg -> prog_err r.r_line msg
+     | Ok () ->
     (* Finite host derivation: saturate the base with the single rule. The
        rule is nonrecursive (one positive goal), so this terminates in one
        step; [Relcore.saturate] caps iterations as a hard guard. *)
@@ -808,7 +913,12 @@ let resolve_rule (prog : program) : (policy, parse_error) result =
       | Some c -> c
       | None -> 0
     in
-    Ok { pred = r.r_head; col; threshold; base = saturated }
+      Ok { pred = r.r_head; col; threshold; base = saturated })
+
+let resolve_rule (prog : program) : (policy, parse_error) result =
+  match validate_program prog with
+  | Error e -> Error e
+  | Ok () -> resolve_rule_unchecked prog
 
 (** Compile a resolved W10 rule policy to residual UPLC via
     [Relcore.compile_residual_sum_threshold].
@@ -837,20 +947,12 @@ let compile_rule ?(name = "CardaLog-surface-rule") ?config (p : policy) :
     The lowered residual is the SAME W6 [List Data] fold + [PLte threshold
     sum] shape as [compile_policy] / [compile_rule] — the accept/reject
     OUTCOME is decided ON-CHAIN (residual_mode = Residual), not by a host
-    boolean. Only the predicate [threshold] drives the path; any other goal
-    predicate is parsed but does not select this path (a future slice may map
-    it to the EXPLAIN host-query path). *)
+    boolean. Only the predicate [threshold] drives the path; other goals are
+    rejected by [validate_program]. *)
 
-(** The residual-threshold goal predicate. A goal [:- threshold(N).] carries
-    the threshold value N that drives the residual sum-threshold fold. Any
-    other goal predicate is parsed but does not drive this path. *)
-let goal_threshold_pred = "threshold"
-
-(** Does a parsed program carry a goal directive [:- threshold(N).] that
-    drives the residual sum-threshold path? A [threshold] goal with a single
-    integer argument qualifies; any other goal shape (other predicate, wrong
-    arity, missing arg) does not. Used by the one-shot [compile] to auto-route
-    to the goal-drive path. *)
+(** Does a validated parsed program carry a [:- threshold(N).] goal? Such a
+    goal carries the threshold value that drives the residual sum-threshold
+    fold; other goal predicates are rejected by [validate_program]. *)
 let has_goal_threshold (prog : program) : bool =
   List.exists
     (function
@@ -858,8 +960,8 @@ let has_goal_threshold (prog : program) : bool =
       | _ -> false)
     prog
 
-(** The (last) [:- threshold(N).] goal directive in a program, if any.
-    Returns the threshold value N. *)
+(** The [:- threshold(N).] goal directive in a validated program, if any.
+    Returns its threshold value N. *)
 let goal_threshold_value (prog : program) : int option =
   last_directive prog (function
     | Goal { pred; args = [ n ]; _ } when String.equal pred goal_threshold_pred ->
@@ -874,7 +976,7 @@ let goal_threshold_value (prog : program) : int option =
     defaults the summed column to 0. Requires at least one [FACT] so there is
     a relation to sum. The fact base is built from every [FACT] statement (SET
     semantics via [Relcore.assert_fact], so duplicate tuples collapse). *)
-let resolve_goal_threshold (prog : program) : (policy, parse_error) result =
+let resolve_goal_threshold_unchecked (prog : program) : (policy, parse_error) result =
   let prog_err line msg = Error { line; msg; raw = "<program>" } in
   match goal_threshold_value prog with
   | None ->
@@ -901,6 +1003,11 @@ let resolve_goal_threshold (prog : program) : (policy, parse_error) result =
         | None -> 0
       in
       Ok { pred; col; threshold; base })
+
+let resolve_goal_threshold (prog : program) : (policy, parse_error) result =
+  match validate_program prog with
+  | Error e -> Error e
+  | Ok () -> resolve_goal_threshold_unchecked prog
 
 (** Compile a resolved goal-drive policy to residual UPLC via
     [Relcore.compile_residual_sum_threshold].
@@ -949,6 +1056,9 @@ let compile ?(name = "CardaLog-surface-residual") ?config (src : string) :
   match parse src with
   | Error e -> invalid_arg (parse_error_message e)
   | Ok prog ->
+    (match validate_program prog with
+     | Error e -> invalid_arg (parse_error_message e)
+     | Ok () ->
     if has_forbid prog then
       (* NAF stand-in path: [FORBID] present → resolve_naf → compile_naf. *)
       (match resolve_naf prog with
@@ -1004,7 +1114,7 @@ let compile ?(name = "CardaLog-surface-residual") ?config (src : string) :
              || contains "teaching host-fold vault"
            in
            if host_fold then compile_policy_host_fold ~name p
-           else compile_policy ~name ?config p))
+           else compile_policy ~name ?config p)))
 
 (** {1 W6-033 — context-fact inject (host facts before residual)}
 
@@ -1077,6 +1187,9 @@ let compile_with_context ?(name = "CardaLog-surface-residual") ?config
   match parse src with
   | Error e -> invalid_arg (parse_error_message e)
   | Ok prog ->
+    (match validate_program prog with
+     | Error e -> invalid_arg (parse_error_message e)
+     | Ok () ->
     let base = inject_context (build_base prog) context in
     (* Fold over the (possibly saturated) enriched base — the residual fold
        decides accept/reject ON-CHAIN. [saturate] is a no-op over an empty
@@ -1098,28 +1211,35 @@ let compile_with_context ?(name = "CardaLog-surface-residual") ?config
     else if has_rule prog then
       (* RULE present ⇒ saturate the enriched base with the rule, then fold
          the derived head column (injected body facts derive new heads). *)
-      let r = Option.value (rule_directive prog) ~default:{ r_head = "";
-        r_body_pred = ""; r_head_var = "X"; r_body_var = "X" } in
-      let rule = relcore_rule_of r in
-      let saturated = Relcore.saturate base [ rule ] in
-      let col =
-        match
-          last_directive prog (function Column { index; _ } -> Some index | _ -> None)
-        with
-        | Some c -> c
-        | None -> 0
-      in
-      let threshold =
-        Option.value
-          (last_directive prog (function Threshold { value; _ } -> Some value
-                              | _ -> None))
-          ~default:0
-      in
-      let rule_name =
-        if name = "CardaLog-surface-residual" then "CardaLog-surface-rule"
-        else name
-      in
-      compile_sum ~pred:r.r_head ~col ~threshold saturated rule_name
+      (match rule_directive prog with
+       | None -> invalid_arg "cardalog surface: RULE directive disappeared"
+       | Some r ->
+          let rule = relcore_rule_of r in
+          (match Relcore.check_determinism base rule with
+           | Error msg -> invalid_arg (parse_error_message
+                              { line = r.r_line; msg; raw = "<program>" })
+           | Ok () ->
+               let saturated = Relcore.saturate base [ rule ] in
+               let col =
+                 match
+                   last_directive prog
+                     (function Column { index; _ } -> Some index | _ -> None)
+                 with
+                 | Some c -> c
+                 | None -> 0
+               in
+               let threshold =
+                 Option.get
+                   (last_directive prog
+                      (function Threshold { value; _ } -> Some value
+                       | _ -> None))
+               in
+               let rule_name =
+                 if name = "CardaLog-surface-residual" then
+                   "CardaLog-surface-rule"
+                 else name
+               in
+               compile_sum ~pred:r.r_head ~col ~threshold saturated rule_name))
     else if has_goal_threshold prog then
       (match resolve_goal_threshold prog with
        | Error e -> invalid_arg (parse_error_message e)
@@ -1134,6 +1254,7 @@ let compile_with_context ?(name = "CardaLog-surface-residual") ?config
       (match resolve prog with
        | Error e -> invalid_arg (parse_error_message e)
        | Ok p -> compile_sum ~pred:p.pred ~col:p.col ~threshold:p.threshold base name)
+    )
 
 (** {1 W11 — minimal EXPLAIN planner surface (host)}
 
@@ -1265,4 +1386,3 @@ let explain (src : string) : string =
       Printf.sprintf "residual-path: %s" (residual_path_label path)
     in
     String.concat "\n" (rel_lines @ forbid_lines @ [ honesty; note ])
-
