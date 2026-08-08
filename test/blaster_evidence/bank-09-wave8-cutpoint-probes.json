@@ -1,0 +1,65 @@
+{
+  "fixtureId": "bank-09-twin-bank",
+  "date": "2026-08-08",
+  "purpose": "Separate the generated product-Theorems cost surface from a one-arrangement observation-congruence cutpoint.",
+  "claimBoundary": {
+    "productClosed": "24/24 unchanged",
+    "universalLiftRebuild": "6/7 unchanged",
+    "bank09UniversalLift": "trusted-digest-only",
+    "freeLeaf": "hard-deferred-by-proof",
+    "newValidOrFalsifiedClaim": false
+  },
+  "theoremsOnly": {
+    "target": "CabolBlaster.Theorems",
+    "lakeWallClockSeconds": 900,
+    "outcome": "timeout",
+    "exitCode": 124,
+    "frontier": "Prepared specialized CEK and Obligations built; the sole final Theorems job timed out with no Theorems olean.",
+    "logSha256": "cf8260d01d40e5ecf97e33f9d6517d3c6ca7e62d90892f7583a68021191acfc1",
+    "logLines": 373,
+    "logBytes": 23214,
+    "rawLogPreserved": false
+  },
+  "observationBase": {
+    "target": "CabolBlaster.ObsCongruenceProbeBase",
+    "source": "test/blaster_bank09_deep_pin/ObsCongruenceProbeBase.lean",
+    "sourceSha256": "b6ac31b05a35a34569f0cec71e147c581cc74a928061768c3214cc63c8526bee",
+    "lakeWallClockSeconds": 120,
+    "outcome": "build-success",
+    "exitCode": 0,
+    "jobs": 304,
+    "frontier": "The proof-clean observation definitions and closed 3x2 non-vacuity witness built successfully.",
+    "witnessAxioms": ["propext", "Quot.sound"],
+    "localSorryOrAxiom": false,
+    "oleanSha256": "5031a50f818b5af3ff2cb07d453231539705ba846041f052b7b35e44724b639d",
+    "oleanBytes": 458048,
+    "oleanPreserved": false,
+    "logSha256": "7878aae4c187ac5979a243de2ad774f5b23b38cf2b2c84d5b1957fdee368854f",
+    "logLines": 53,
+    "logBytes": 2775,
+    "rawLogPreserved": false
+  },
+  "observationCongruence3x2": {
+    "target": "CabolBlaster.ObsCongruenceProbe",
+    "source": "test/blaster_bank09_deep_pin/ObsCongruenceProbe.lean",
+    "sourceSha256": "bb0c93cb00801bf520822784c57da9843f951b7fd112f5430b1f3a29d8d2666d",
+    "runner": "scripts/probe_blaster_bank09_congruence.sh",
+    "lakeWallClockSeconds": 180,
+    "tacticTimeoutSeconds": 120,
+    "outcome": "timeout",
+    "exitCode": 124,
+    "frontier": "The proof-clean Base and Prepared built; the sole final observation-congruence module timed out with no Valid/Falsified line and no proof-clean olean.",
+    "logSha256": "a190ff7d6497391bc228d516b5d9335c5a39c72e268e2c8493e7c145ca7a0908",
+    "logLines": 54,
+    "logBytes": 2879,
+    "rawLogPreserved": false,
+    "importsGeneratedTheorems": false,
+    "assumesFullGeneratedHypotheses": false,
+    "obsPremiseHasClosedWitness": true,
+    "representativeArrangement": {
+      "inputs": ["bank", "bank", "account"],
+      "outputs": ["bank-and-attacker-payment", "account"]
+    }
+  },
+  "conclusion": "The widened generated theorem itself is independently proof-intractable at 900 seconds, and the first genuine 3x2 observation-congruence cutpoint is also proof-intractable at 180 seconds. Neither experiment establishes Valid or Falsified. Reopen with a materially smaller checked decision-DAG/certificate cutpoint, not a longer unbounded Lake run."
+}
