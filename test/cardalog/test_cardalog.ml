@@ -4843,6 +4843,145 @@ let test_w11_b_surface_signer_count_validation _ =
       ("mixed tx_paid_to", "tx_paid_to(a1,1).");
     ]
 
+let assert_surface_error ~label ?contains source =
+  let out = Surface.compile source in
+  assert_bool (label ^ ": no artifacts") (out.artifacts = None);
+  assert_bool (label ^ ": Error diagnostic") (Diagnostic.has_error out.diagnostics);
+  match contains with
+  | None -> ()
+  | Some needle ->
+      assert_bool
+        (label ^ ": diagnostic mentions " ^ needle)
+        (List.exists
+           (fun d ->
+             contains_substr (String.lowercase_ascii d.Diagnostic.message)
+               (String.lowercase_ascii needle))
+           out.diagnostics)
+
+let test_w11_b_surface_residual_order_integrity _ =
+  let residual = "tx_signed_by(ben).\n:- residual_sc.\n" in
+  let cases =
+    [
+      ("FACT before residual", "FACT payment(1).\n" ^ residual);
+      ("FACT after residual", residual ^ "FACT payment(1).\n");
+      ("RULE before residual", "RULE ok(X) :- payment(X).\n" ^ residual);
+      ("RULE after residual", residual ^ "RULE ok(X) :- payment(X).\n");
+      ("unknown before residual", "NOT_A_CARDALOG_STATEMENT.\n" ^ residual);
+      ("unknown after residual", residual ^ "NOT_A_CARDALOG_STATEMENT.\n");
+      ( "explicit goal with FACT",
+        "FACT payment(1).\n:- residual_sc.\n" );
+    ]
+  in
+  List.iter
+    (fun (label, source) -> assert_surface_error ~label ~contains:"residual" source)
+    cases
+
+let test_w11_b_surface_residual_normal_program_unchanged _ =
+  let source =
+    "FACT payment(10).\nRULE ok(X) :- payment(X).\nTHRESHOLD 5.\n"
+  in
+  let out = Surface.compile source in
+  assert_bool "normal FACT/RULE program has artifacts"
+    (Option.is_some out.artifacts);
+  assert_bool "normal FACT/RULE program has no Error"
+    (not (Diagnostic.has_error out.diagnostics))
+
+let test_w11_b_surface_residual_singleton_duplicates _ =
+  let cases =
+    [
+      ( "duplicate lower bound same, other legs before/after",
+        "tx_signed_by(ben).\ntx_lower_bound(1000).\n\
+         tx_paid_to(ben,40).\ntx_lower_bound(1000).\n:- residual_sc.\n",
+        "duplicate tx_lower_bound" );
+      ( "duplicate lower bound differing, other legs before/after",
+        "tx_lower_bound(1000).\ntx_signed_by(ben).\n\
+         tx_paid_to(ben,40).\ntx_lower_bound(2000).\n:- residual_sc.\n",
+        "duplicate tx_lower_bound" );
+      ( "duplicate lower bound reversed around other legs",
+        "tx_lower_bound(1000).\ntx_lower_bound(2000).\n\
+         tx_signed_by(ben).\ntx_paid_to(ben,40).\n:- residual_sc.\n",
+        "duplicate tx_lower_bound" );
+      ( "duplicate paid-to same, other legs before/after",
+        "tx_lower_bound(1000).\ntx_paid_to(ben,40).\n\
+         tx_signed_by(ben).\ntx_paid_to(ben,40).\n:- residual_sc.\n",
+        "duplicate tx_paid_to" );
+      ( "duplicate paid-to differing, other legs before/after",
+        "tx_paid_to(ben,40).\ntx_signed_by(ben).\n\
+         tx_lower_bound(1000).\ntx_paid_to(ben,50).\n:- residual_sc.\n",
+        "duplicate tx_paid_to" );
+      ( "duplicate paid-to reversed around other legs",
+        "tx_paid_to(ben,40).\ntx_paid_to(ben,50).\n\
+         tx_signed_by(ben).\ntx_lower_bound(1000).\n:- residual_sc.\n",
+        "duplicate tx_paid_to" );
+    ]
+  in
+  List.iter
+    (fun (label, source, needle) ->
+      assert_surface_error ~label ~contains:needle source)
+    cases
+
+let test_w11_b_surface_signer_count_integrity _ =
+  let goal = "\n:- residual_sc.\n" in
+  let malformed_quotes =
+    [
+      ("unmatched opening quote", "tx_signer_count(2,\"a1,a2,a3).");
+      ("unmatched closing quote", "tx_signer_count(2,a1\",a2,a3).");
+      ("embedded quote", "tx_signer_count(2,a\"1,a2,a3).");
+      ("multiple quotes", "tx_signer_count(2,\"a1\"\"b\",a2,a3).");
+    ]
+  in
+  List.iter
+    (fun (label, fact) ->
+      assert_surface_error ~label ~contains:"malformed" (fact ^ goal))
+    malformed_quotes;
+  let reserved =
+    [
+      "OF";
+      "FACT";
+      "RULE";
+      "THRESHOLD";
+      "FORBID";
+      "PREDICATE";
+      "COLUMN";
+      "RESIDUAL_SC";
+      "tx_signed_by";
+      "tx_lower_bound";
+      "tx_paid_to";
+      "tx_signer_count";
+    ]
+  in
+  List.iter
+    (fun token ->
+      List.iter
+        (fun (label, signer) ->
+          assert_surface_error ~label ~contains:"reserved"
+            ("tx_signer_count(2," ^ signer ^ ",a2,a3)." ^ goal))
+        [
+          (token ^ " bare", token);
+          (token ^ " quoted", "\"" ^ token ^ "\"");
+        ])
+    reserved;
+  List.iter
+    (fun operator ->
+      assert_surface_error ~label:("operator " ^ operator) ~contains:"operator"
+        ("tx_signer_count(2," ^ operator ^ ",a2,a3)." ^ goal))
+    [ "="; "<>"; "<"; ">"; "<="; ">=" ];
+  assert_surface_error ~label:"structural goal spelling" ~contains:"structural"
+    ("tx_signer_count(2,:-,a2,a3)." ^ goal);
+  assert_surface_error ~label:"quoted structural goal spelling"
+    ~contains:"structural"
+    ("tx_signer_count(2,\":-\",a2,a3)." ^ goal);
+  assert_surface_error ~label:"quoted signer duplicate" ~contains:"duplicates"
+    ("tx_signer_count(2,\"a1\",a1,a3)." ^ goal);
+  let valid =
+    Surface.compile
+      "tx_signer_count(2,\"alice signer\",bob).\n:- residual_sc.\n"
+  in
+  assert_bool "balanced quoted ordinary signer compiles"
+    (Option.is_some valid.artifacts);
+  assert_bool "balanced quoted ordinary signer has no Error"
+    (not (Diagnostic.has_error valid.diagnostics))
+
 let test_w11_b_surface_signer_count_requires_goal _ =
   let out = Surface.compile "tx_signer_count(2,a1,a2,a3).\n" in
   assert_bool "W11-B count without goal has no artifacts" (out.artifacts = None);
@@ -4927,6 +5066,14 @@ let suite =
          >:: test_w11_b_surface_signer_count;
          "W11-B signer count validation"
          >:: test_w11_b_surface_signer_count_validation;
+         "W11-B residual integrity is order-independent"
+         >:: test_w11_b_surface_residual_order_integrity;
+         "W11-B normal FACT/RULE surface remains unchanged"
+         >:: test_w11_b_surface_residual_normal_program_unchanged;
+         "W11-B residual singleton duplicates are rejected"
+         >:: test_w11_b_surface_residual_singleton_duplicates;
+         "W11-B signer count token integrity"
+         >:: test_w11_b_surface_signer_count_integrity;
          "W11-B signer count requires residual goal"
          >:: test_w11_b_surface_signer_count_requires_goal;
          "W11-B vesting claim compile/evaluate"

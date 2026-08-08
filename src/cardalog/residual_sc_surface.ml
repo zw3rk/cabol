@@ -37,6 +37,8 @@ let starts_with_ci line prefix =
 
 let is_count_candidate line = starts_with_ci line "tx_signer_count"
 
+let is_tx_candidate line = starts_with_ci line "tx_"
+
 let is_residual_goal line =
   let s = String.trim line in
   let n = String.length s in
@@ -48,6 +50,43 @@ let is_residual_goal line =
 
 let duplicate_strings xs =
   List.length xs <> List.length (List.sort_uniq String.compare xs)
+
+let quote_count s =
+  let rec loop i count =
+    if i = String.length s then count
+    else loop (i + 1) (if s.[i] = '"' then count + 1 else count)
+  in
+  loop 0 0
+
+let normalize_authorized_signer raw =
+  let token = String.trim raw in
+  if quote_count token = 0 then Ok token
+  else
+    let n = String.length token in
+    if quote_count token = 2 && n >= 2 && token.[0] = '"' && token.[n - 1] = '"' then
+      Ok (String.sub token 1 (n - 2))
+    else Error token
+
+let is_reserved_signer_token token =
+  let token = String.lowercase_ascii token in
+  List.mem token
+    [
+      "of";
+      "fact";
+      "rule";
+      "threshold";
+      "forbid";
+      "predicate";
+      "column";
+      "residual_sc";
+    ]
+  || starts_with_ci token "tx_"
+
+let is_signer_operator token =
+  List.mem token [ "="; "<>"; "<"; ">"; "<="; ">=" ]
+
+let is_signer_structural token =
+  String.equal token ":-"
 
 let parse_signer_count_fact line =
   let prefix = "tx_signer_count" in
@@ -98,26 +137,58 @@ let parse_signer_count_fact line =
                        "tx_signer_count threshold must be positive, found %d"
                        threshold)
               | Some threshold ->
-                  let authorized =
-                    List.map
-                      (fun signer -> strip_q (String.trim signer))
-                      authorized_s
+                  let normalized =
+                    List.map normalize_authorized_signer authorized_s
                   in
-                  if authorized = [] then
+                  if List.exists Result.is_error normalized then
                     malformed
-                      "tx_signer_count requires at least one authorized signer"
-                  else if List.exists (String.equal "") authorized then
-                    malformed
-                      "tx_signer_count authorized signer CSV contains an empty position"
-                  else if duplicate_strings authorized then
-                    malformed
-                      "tx_signer_count authorized signer CSV contains duplicates"
-                  else if threshold > List.length authorized then
-                    malformed
-                      (Printf.sprintf
-                         "tx_signer_count threshold %d exceeds authorized signer count %d"
-                         threshold (List.length authorized))
-                  else Ok { threshold; authorized })
+                      "tx_signer_count authorized signer CSV contains malformed quotes"
+                  else
+                    let authorized =
+                      List.map
+                        (function Ok signer -> signer | Error _ -> assert false)
+                        normalized
+                    in
+                    if authorized = [] then
+                      malformed
+                        "tx_signer_count requires at least one authorized signer"
+                    else if List.exists (String.equal "") authorized then
+                      malformed
+                        "tx_signer_count authorized signer CSV contains an empty position"
+                    else if
+                      List.exists is_reserved_signer_token authorized
+                    then
+                      let token =
+                        List.find is_reserved_signer_token authorized
+                      in
+                      malformed
+                        (Printf.sprintf
+                           "tx_signer_count authorized signer CSV contains \
+                            reserved/structural token %S"
+                           token)
+                    else if List.exists is_signer_structural authorized then
+                      let token = List.find is_signer_structural authorized in
+                      malformed
+                        (Printf.sprintf
+                           "tx_signer_count authorized signer CSV contains \
+                            structural token %S"
+                           token)
+                    else if List.exists is_signer_operator authorized then
+                      let token = List.find is_signer_operator authorized in
+                      malformed
+                        (Printf.sprintf
+                           "tx_signer_count authorized signer CSV contains \
+                            operator token %S"
+                           token)
+                    else if duplicate_strings authorized then
+                      malformed
+                        "tx_signer_count authorized signer CSV contains duplicates"
+                    else if threshold > List.length authorized then
+                      malformed
+                        (Printf.sprintf
+                           "tx_signer_count threshold %d exceeds authorized signer count %d"
+                           threshold (List.length authorized))
+                    else Ok { threshold; authorized })
 
 let parse_signer_count_surface lines =
   let count = ref None in
@@ -166,13 +237,21 @@ let parse_legs (src : string) : parse_result =
     src |> String.split_on_char '\n'
     |> List.map String.trim
     |> List.filter (fun s ->
-           s <> "" && not (String.length s > 0 && s.[0] = '%'))
+           s <> ""
+           && not
+                (String.length s > 0 && (s.[0] = '%' || s.[0] = '#')))
   in
-  if List.exists is_count_candidate lines then parse_signer_count_surface lines
+  let has_residual_intent =
+    List.exists (fun line -> is_residual_goal line || is_tx_candidate line) lines
+  in
+  if not has_residual_intent then Not_residual
+  else if List.exists is_count_candidate lines then parse_signer_count_surface lines
   else
   let legs = ref [] in
   let hit = ref false in
   let has_residual_sc_goal = ref false in
+  let has_validity = ref false in
+  let has_paid = ref false in
   let err = ref None in
   List.iter
     (fun line ->
@@ -199,12 +278,20 @@ let parse_legs (src : string) : parse_result =
             err := Some "residual SC surface: malformed tx_signed_by")
         else if String.starts_with ~prefix:"tx_lower_bound(" low_s then (
           try
-            hit := true;
             let i = String.index line_s '(' in
             let j = String.rindex line_s ')' in
             let n = String.trim (String.sub line_s (i + 1) (j - i - 1)) in
             match int_of_string_opt n with
-            | Some d -> legs := Valid d :: !legs
+            | Some d ->
+                if !has_validity then
+                  err :=
+                    Some
+                      "residual SC surface: duplicate tx_lower_bound facts \
+                       are not allowed"
+                else (
+                  hit := true;
+                  has_validity := true;
+                  legs := Valid d :: !legs)
             | None ->
                 err :=
                   Some
@@ -214,7 +301,6 @@ let parse_legs (src : string) : parse_result =
             err := Some "residual SC surface: malformed tx_lower_bound")
         else if String.starts_with ~prefix:"tx_paid_to(" low_s then (
           try
-            hit := true;
             let i = String.index line_s '(' in
             let j = String.rindex line_s ')' in
             let inner = String.sub line_s (i + 1) (j - i - 1) in
@@ -222,7 +308,15 @@ let parse_legs (src : string) : parse_result =
             | [ a; n ] -> (
                 match int_of_string_opt (String.trim n) with
                 | Some need ->
-                    legs := Paid (strip_q (String.trim a), need) :: !legs
+                    if !has_paid then
+                      err :=
+                        Some
+                          "residual SC surface: duplicate tx_paid_to facts \
+                           are not allowed"
+                    else (
+                      hit := true;
+                      has_paid := true;
+                      legs := Paid (strip_q (String.trim a), need) :: !legs)
                 | None ->
                     err :=
                       Some
@@ -230,8 +324,9 @@ let parse_legs (src : string) : parse_result =
                            "residual SC surface: invalid tx_paid_to need %S" n))
             | _ -> err := Some "residual SC surface: malformed tx_paid_to"
           with _ -> err := Some "residual SC surface: malformed tx_paid_to")
-        else if !hit || !has_residual_sc_goal then
-          (* FACT/RULE/THRESHOLD mixed with residual SC → refuse residual route. *)
+        else
+          (* Every substantive line must belong to the residual route once
+             residual intent has been detected, regardless of source order. *)
           if
             String.starts_with ~prefix:"fact " low
             || String.starts_with ~prefix:"rule " low
@@ -244,11 +339,13 @@ let parse_legs (src : string) : parse_result =
               Some
                 "residual SC surface: FACT/RULE/THRESHOLD not allowed on \
                  residual_sc route (use normal CardaLog path)"
-          else if not (String.starts_with ~prefix:":-" low_s) then
+          else
             err :=
               Some
                 (Printf.sprintf
-                   "residual SC surface: unknown line (not ignored): %S" line))
+                   "residual SC surface: substantive non-residual line %S \
+                    is not allowed"
+                   line))
     lines;
   match !err with
   | Some msg -> Residual_error msg
