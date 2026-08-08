@@ -3,33 +3,27 @@
 
 module StringMap = Map.Make (String)
 module StringSet = Set.Make (String)
-
 type typ =
   | Integer
   | String
   | Named of string
-
 type mode =
   | In
   | Out
-
 type determinism =
   | Det
   | Semidet
   | Multi
   | Nondet
-
 type multiplicity =
   | Set
   | Bag
-
 type declaration_argument = {
   source : Syntax.argument;
   span : Syntax.span;
   typ : typ;
   mode : mode;
 }
-
 type declaration = {
   source : Syntax.predicate_decl;
   span : Syntax.span;
@@ -38,27 +32,29 @@ type declaration = {
   determinism : determinism;
   multiplicity : multiplicity;
 }
-
 type term = {
   source : Syntax.term;
   span : Syntax.span;
   typ : typ;
 }
-
 type atom = {
   source : Syntax.atom;
   span : Syntax.span;
   predicate : string;
   arguments : term list;
 }
-
 type aggregate =
   | Count of {
       source : Syntax.aggregate;
       span : Syntax.span;
       result : term;
     }
-
+  | Sum of {
+      source : Syntax.aggregate;
+      span : Syntax.span;
+      value : term;
+      result : term;
+    }
 type comparison = {
   source : Syntax.comparison;
   span : Syntax.span;
@@ -66,9 +62,7 @@ type comparison = {
   operator : Syntax.comparison_operator;
   right : term;
 }
-
 type binding_state = string list
-
 type goal = {
   source : Syntax.goal;
   span : Syntax.span;
@@ -79,101 +73,83 @@ type goal = {
   binding_before : binding_state;
   binding_after : binding_state;
 }
-
 type rule = {
   source : Syntax.rule;
   span : Syntax.span;
   head : atom;
   body : goal list;
 }
-
 type query = {
   source : Syntax.goal Syntax.located list;
   span : Syntax.span;
   goals : goal list;
 }
-
 type statement_form =
   | Predicate of declaration
   | Fact of atom
   | Rule of rule
   | Query of query
-
 type statement = {
   source : Syntax.statement;
   span : Syntax.span;
   form : statement_form;
 }
-
 type program = statement list
-
 type error = {
   code : string;
   span : Syntax.span;
   message : string;
 }
-
 type signature = {
   arguments : declaration_argument list;
 }
-
 type variables = typ StringMap.t
 type bound = StringSet.t
-
 let string_of_typ = function
   | Integer -> "integer"
   | String -> "string"
   | Named name -> name
-
 let string_of_mode = function In -> "in" | Out -> "out"
-
 let string_of_determinism = function
   | Det -> "det"
   | Semidet -> "semidet"
   | Multi -> "multi"
   | Nondet -> "nondet"
-
 let string_of_syntax_type = function
   | Syntax.Integer -> Integer
   | Syntax.String -> String
   | Syntax.Named name -> Named name
-
 let string_of_syntax_mode = function
   | Syntax.In -> In
   | Syntax.Out -> Out
-
 let string_of_syntax_determinism = function
   | Syntax.Det -> Det
   | Syntax.Semidet -> Semidet
   | Syntax.Multi -> Multi
   | Syntax.Nondet -> Nondet
-
 let multiplicity_of_syntax = function
   | None -> Set
   | Some { Syntax.node = Syntax.Bag; _ } -> Bag
-
 let typ_equal left right =
   match (left, right) with
   | Integer, Integer | String, String -> true
   | Named left, Named right -> String.equal left right
   | _ -> false
-
 let make_error code span message = { code; span; message }
-
 let format_error error =
   Printf.sprintf "%s: %s: %s" error.code
     (Syntax.string_of_span error.span)
     error.message
-
 let string_of_error = format_error
-
 let ( let* ) result f = match result with Ok value -> f value | Error _ as e -> e
 
-let reserved_count_error span =
-  Error
-    (make_error "CLOG-E2012" span
-       "predicate `count` is reserved as the aggregate builtin")
-
+let reserved_aggregate_error span name =
+  match name with
+  | "count" | "sum" ->
+      Error
+        (make_error "CLOG-E2012" span
+           (Printf.sprintf "predicate `%s` is reserved as the aggregate builtin" name))
+  | _ -> Ok ()
 let checked_argument (argument : Syntax.argument Syntax.located) =
   {
     source = argument.node;
@@ -181,7 +157,6 @@ let checked_argument (argument : Syntax.argument Syntax.located) =
     typ = string_of_syntax_type argument.node.typ.node;
     mode = string_of_syntax_mode argument.node.mode.node;
   }
-
 let checked_declaration
     (declaration : Syntax.predicate_decl Syntax.located) : declaration =
   {
@@ -192,7 +167,6 @@ let checked_declaration
     determinism = string_of_syntax_determinism declaration.node.determinism.node;
     multiplicity = multiplicity_of_syntax declaration.node.multiplicity;
   }
-
 let declaration_signature declaration =
   { arguments = List.map checked_argument declaration.Syntax.arguments }
 
@@ -202,8 +176,8 @@ let collect_declarations (source : Syntax.program) :
     match statement.node with
     | Syntax.Predicate declaration ->
         let name = declaration.name.node in
-        if String.equal name "count" then reserved_count_error declaration.name.span
-        else if StringMap.mem name environment then
+        let* () = reserved_aggregate_error declaration.name.span name in
+        if StringMap.mem name environment then
           Error
             (make_error "CLOG-E2010" declaration.name.span
                (Printf.sprintf "duplicate predicate declaration `%s`" name))
@@ -220,8 +194,8 @@ let collect_declarations (source : Syntax.program) :
 
 let signature_for (environment : signature StringMap.t)
     (predicate : string Syntax.located) : (signature, error) result =
-  if String.equal predicate.node "count" then reserved_count_error predicate.span
-  else match StringMap.find_opt predicate.node environment with
+  let* () = reserved_aggregate_error predicate.span predicate.node in
+  match StringMap.find_opt predicate.node environment with
   | Some signature -> Ok signature
   | None ->
       Error
@@ -280,7 +254,6 @@ let check_term (variables : variables) (expected : typ)
       Error
         (make_error "CLOG-E2008" source.span
            "compound term typing is deferred until constructor declarations exist")
-
 let rec check_terms variables expected sources span =
   match (expected, sources) with
   | [], [] -> Ok ([], variables)
@@ -291,7 +264,6 @@ let rec check_terms variables expected sources span =
       in
       Ok (checked :: checked_rest, variables)
   | _ -> Error (make_error "CLOG-E2002" span "predicate argument arity does not match declaration")
-
 let check_atom (environment : signature StringMap.t) (variables : variables)
     (source : Syntax.atom Syntax.located) : (atom * variables * signature, error) result =
   let* signature = signature_for environment source.node.predicate in
@@ -318,25 +290,27 @@ let check_atom (environment : signature StringMap.t) (variables : variables)
         },
         variables,
         signature )
-
 let binding_state (bound : bound) : binding_state = StringSet.elements bound
+
+let make_checked_goal (source : Syntax.goal Syntax.located) ~negated ~atom
+    ~aggregate ~comparison ~binding_before ~binding_after =
+  { source = source.node; span = source.span; negated; atom; aggregate; comparison;
+    binding_before; binding_after }
 
 let variable_is_bound bound (source : Syntax.term Syntax.located) =
   match source.node with
   | Syntax.Variable name -> StringSet.mem name bound
   | Syntax.Atom _ | Syntax.Integer_literal _ | Syntax.String_literal _
   | Syntax.Compound _ -> true
-
 let count_key_is_ground bound (source : Syntax.term Syntax.located) =
   match source.node with
   | Syntax.Atom _ | Syntax.Integer_literal _ | Syntax.String_literal _ -> true
   | Syntax.Variable name -> StringSet.mem name bound
   | Syntax.Compound _ -> false
-
-let check_count_relation ~ground_keys (environment : signature StringMap.t)
-    (variables : variables) (bound : bound)
+let check_aggregate_relation ~ground_inputs ~value_name
+    (environment : signature StringMap.t) (variables : variables) (bound : bound)
     (source : Syntax.atom Syntax.located) :
-    (atom * variables * signature, error) result =
+    (atom * variables * signature * term option, error) result =
   let* signature = signature_for environment source.node.predicate in
   let expected = signature.arguments in
   if List.length expected <> List.length source.node.arguments then
@@ -346,81 +320,162 @@ let check_count_relation ~ground_keys (environment : signature StringMap.t)
             source.node.predicate.node (List.length expected)
             (List.length source.node.arguments)))
   else
-    let rec loop variables checked arguments sources =
-      match (arguments, sources) with
-      | [], [] -> Ok (List.rev checked, variables)
-      | argument :: arguments, (source : Syntax.term Syntax.located) :: sources ->
-          let* checked_term, variables =
-            match argument.mode, source.node with
-            | Out, Syntax.Variable "_" ->
-                Ok
-                  ( { source = source.node; span = source.span; typ = argument.typ },
-                    variables )
-            | Out, _ ->
-                Error
-                  (make_error "CLOG-E2022" source.span
-                     "counted relation Out columns must be exactly anonymous `_`")
-            | In, Syntax.Variable "_" ->
-                Error
-                  (make_error "CLOG-E2023" source.span
-                     "counted relation In group keys must be literals or already-bound variables")
-            | In, _ ->
-                let* checked_term, variables =
-                  check_term variables argument.typ source
-                in
-                if ground_keys && not (count_key_is_ground bound source) then
+    let check_ground_filter (term : Syntax.term Syntax.located) name =
+      if ground_inputs && not (StringSet.mem name bound) then
+        Error
+          (match value_name with
+           | None ->
+               make_error "CLOG-E2023" term.span
+                 "counted relation In group keys must be literals or already-bound variables"
+           | Some _ ->
+               make_error "CLOG-E2003" term.span
+                 (Printf.sprintf "sum filter variable `%s` is not bound before this goal"
+                    name))
+      else Ok ()
+    in
+    let rec loop variables checked selector arguments sources =
+      match arguments, sources with
+      | [], [] ->
+          (match value_name, selector with
+           | Some _, None ->
+               Error
+                 (make_error "CLOG-E2022" source.span
+                    "sum value must occur exactly once at an Integer Out column")
+           | _ -> Ok (List.rev checked, variables, selector))
+      | (argument : declaration_argument) :: arguments,
+        (term : Syntax.term Syntax.located) :: sources ->
+          let anonymous = { source = term.node; span = term.span; typ = argument.typ } in
+          let* checked_term, variables, selector =
+            match value_name, term.node with
+            | None, Syntax.Variable "_" ->
+                if argument.mode = Out then Ok (anonymous, variables, selector)
+                else
                   Error
-                    (make_error "CLOG-E2023" source.span
+                    (make_error "CLOG-E2023" term.span
                        "counted relation In group keys must be literals or already-bound variables")
-                else Ok (checked_term, variables)
+            | None, _ when argument.mode = Out ->
+                Error
+                  (make_error "CLOG-E2022" term.span
+                     "counted relation Out columns must be exactly anonymous `_`")
+            | Some name, Syntax.Variable actual when String.equal name actual ->
+                if argument.mode <> Out || argument.typ <> Integer then
+                  Error
+                    (make_error "CLOG-E2022" term.span
+                       "sum value must occur exactly once at an Integer Out column")
+                else if Option.is_some selector then
+                  Error
+                    (make_error "CLOG-E2022" term.span
+                       "sum value occurs more than once in the target atom")
+                else
+                  let temporary = StringMap.add name Integer variables in
+                  let* checked_term, _temporary = check_term temporary Integer term in
+                  Ok (checked_term, StringMap.remove name variables, Some checked_term)
+            | Some _, Syntax.Variable "_" -> Ok (anonymous, variables, selector)
+            | _, Syntax.Variable name ->
+                let* () =
+                  if Option.is_some value_name then check_ground_filter term name
+                  else if argument.mode = In && ground_inputs
+                  then check_ground_filter term name
+                  else Ok ()
+                in
+                let* checked_term, variables =
+                  check_term variables argument.typ term
+                in
+                Ok (checked_term, variables, selector)
+            | _, Syntax.Compound _ ->
+                if Option.is_some value_name then
+                  Error
+                    (make_error "CLOG-E2008" term.span
+                       "compound terms are unsupported in sum target atoms")
+                else
+                  let* checked_term, variables = check_term variables argument.typ term in
+                  Ok (checked_term, variables, selector)
+            | _, (Syntax.Atom _ | Syntax.Integer_literal _ | Syntax.String_literal _) ->
+                let* checked_term, variables =
+                  check_term variables argument.typ term
+                in
+                if argument.mode = In && ground_inputs
+                   && not (count_key_is_ground bound term)
+                then
+                  Error
+                    (make_error "CLOG-E2023" term.span
+                       "counted relation In group keys must be literals or already-bound variables")
+                else Ok (checked_term, variables, selector)
           in
-          loop variables (checked_term :: checked) arguments sources
+          loop variables (checked_term :: checked) selector arguments sources
       | _ ->
           Error
             (make_error "CLOG-E2002" source.span
                "predicate argument arity does not match declaration")
     in
-    let* arguments, variables =
-      loop variables [] expected source.node.arguments
+    let* arguments, variables, selector =
+      loop variables [] None expected source.node.arguments
+    in
+    let variables =
+      match value_name with
+      | Some name -> StringMap.remove name variables
+      | None -> variables
     in
     Ok
-      ( {
-          source = source.node;
-          span = source.span;
-          predicate = source.node.predicate.node;
-          arguments;
-        },
-        variables,
-        signature )
+      ( { source = source.node; span = source.span;
+          predicate = source.node.predicate.node; arguments },
+        variables, signature, selector )
+let aggregate_result_error aggregate_name span =
+  make_error "CLOG-E2021" span
+    (aggregate_name ^ " result must be a fresh, non-anonymous Integer variable")
 
-let check_count_result ~bound (variables : variables)
-    (source : Syntax.term Syntax.located) :
-    (term * variables * bound option, error) result =
+type aggregate_descriptor = {
+  name : string;
+  value_name : string option;
+  result_source : Syntax.term Syntax.located;
+}
+
+let check_aggregate_result ~aggregate_name ~selector_name ~bound
+    (variables : variables) (source : Syntax.term Syntax.located) :
+    (term * variables * bound, error) result =
   match source.node with
-  | Syntax.Variable "_" ->
-      Error
-        (make_error "CLOG-E2021" source.span
-           "count result must be a fresh, non-anonymous Integer variable")
   | Syntax.Variable name ->
-      let* checked, variables = check_term variables Integer source in
-      (match bound with
-      | Some bound when StringSet.mem name bound ->
-          Error
-            (make_error "CLOG-E2021" source.span
-               "count result must be a fresh, non-anonymous Integer variable")
-      | Some bound -> Ok (checked, variables, Some (StringSet.add name bound))
-      | None -> Ok (checked, variables, None))
+      if String.equal name "_" || Some name = selector_name then
+        Error (aggregate_result_error aggregate_name source.span)
+      else
+        let* checked, variables = check_term variables Integer source in
+        if StringSet.mem name bound then
+          Error (aggregate_result_error aggregate_name source.span)
+        else Ok (checked, variables, StringSet.add name bound)
   | Syntax.Atom _ | Syntax.Integer_literal _ | Syntax.String_literal _
   | Syntax.Compound _ ->
-      Error
-        (make_error "CLOG-E2021" source.span
-           "count result must be a fresh, non-anonymous Integer variable")
+      Error (aggregate_result_error aggregate_name source.span)
 
-let checked_count_marker (aggregate : Syntax.aggregate Syntax.located)
-    result =
+let checked_aggregate_marker (aggregate : Syntax.aggregate Syntax.located)
+    (descriptor : aggregate_descriptor) value result =
+  match descriptor.value_name, value with
+  | None, None ->
+      Ok (Count { source = aggregate.node; span = aggregate.span; result })
+  | Some _, Some value ->
+      Ok (Sum { source = aggregate.node; span = aggregate.span; value; result })
+  | _ ->
+      Error
+        (make_error "CLOG-E2404" aggregate.span
+           "checked aggregate marker kind does not match its source")
+
+let aggregate_name = function Syntax.Count _ -> "count" | Syntax.Sum _ -> "sum"
+
+let aggregate_descriptor ~bound (aggregate : Syntax.aggregate Syntax.located) =
   match aggregate.node with
-  | Syntax.Count _ ->
-      Count { source = aggregate.node; span = aggregate.span; result }
+  | Syntax.Count { result; _ } ->
+      Ok { name = "count"; value_name = None; result_source = result }
+  | Syntax.Sum { value; result; _ } ->
+      (match value.node with
+      | Syntax.Variable name when not (String.equal name "_") ->
+          if StringSet.mem name bound then
+            Error
+              (make_error "CLOG-E2021" value.span
+                 "sum value must be fresh and unbound before the aggregate")
+          else Ok { name = "sum"; value_name = Some name; result_source = result }
+      | _ ->
+          Error
+            (make_error "CLOG-E2021" value.span
+               "sum value must be a fresh, non-anonymous variable"))
 
 let checked_comparison_atom (source : Syntax.goal Syntax.located) =
   {
@@ -474,19 +529,11 @@ let check_comparison ~bound (_environment : signature StringMap.t)
       }
     in
     Ok
-      ( {
-          source = source.node;
-          span = source.span;
-          negated = false;
-          atom = checked_comparison_atom source;
-          aggregate = None;
-          comparison = Some checked_comparison;
-          binding_before = before;
-          binding_after = before;
-        },
-        variables,
-        Option.value bound ~default:StringSet.empty )
-
+      ( make_checked_goal source ~negated:false
+          ~atom:(checked_comparison_atom source) ~aggregate:None
+          ~comparison:(Some checked_comparison) ~binding_before:before
+          ~binding_after:before,
+        variables, Option.value bound ~default:StringSet.empty )
 let check_positive_inputs (bound : bound)
     (arguments : declaration_argument list)
     (sources : Syntax.term Syntax.located list) (span : Syntax.span) :
@@ -545,7 +592,6 @@ let check_positive_outputs (bound : bound)
              "predicate argument arity does not match declaration")
   in
   loop bound StringSet.empty arguments sources
-
 let rec check_negated_variables (bound : bound)
     (source : Syntax.term Syntax.located) : (unit, error) result =
   match source.node with
@@ -561,63 +607,95 @@ let rec check_negated_variables (bound : bound)
             let* () = check_negated_variables bound term in
             loop rest
       in
-      loop arguments
+  loop arguments
   | Syntax.Atom _ | Syntax.Variable _ | Syntax.Integer_literal _
   | Syntax.String_literal _ -> Ok ()
 
-let check_count_goal (environment : signature StringMap.t)
+let check_aggregate_goal (environment : signature StringMap.t)
     (variables : variables) (bound : bound)
     (source : Syntax.goal Syntax.located)
-    (aggregate : Syntax.aggregate Syntax.located) :
+    (aggregate : Syntax.aggregate Syntax.located) ~ground_inputs :
     (goal * variables * bound, error) result =
   if source.node.negated then
     Error
       (make_error "CLOG-E2020" source.span
-         "count aggregates cannot be negated")
+         (aggregate_name aggregate.node ^ " aggregates cannot be negated"))
   else
+    let* descriptor = aggregate_descriptor ~bound aggregate in
     let before = binding_state bound in
-    let* atom, variables, _signature =
-      check_count_relation ~ground_keys:true environment variables bound
-        source.node.atom
+    let* atom, variables, _signature, target_value =
+      check_aggregate_relation ~ground_inputs
+        ~value_name:descriptor.value_name environment variables bound source.node.atom
     in
-    let result_source =
-      match aggregate.node with
-      | Syntax.Count { result; _ } -> result
+    let* value =
+      match aggregate.node, target_value with
+      | Syntax.Count _, None -> Ok None
+      | Syntax.Sum { value = source; _ }, Some value ->
+          Ok (Some { source = source.node; span = source.span; typ = value.typ })
+      | _ ->
+          Error
+            (make_error "CLOG-E2404" aggregate.span
+               "aggregate selector does not match its target relation")
     in
     let* result, variables, bound_after =
-      check_count_result ~bound:(Some bound) variables result_source
+      check_aggregate_result ~aggregate_name:descriptor.name
+        ~selector_name:descriptor.value_name ~bound variables descriptor.result_source
     in
-    let bound_after =
-      match bound_after with
-      | Some bound -> bound
-      | None -> bound
-    in
+    let* aggregate = checked_aggregate_marker aggregate descriptor value result in
     Ok
-      ( {
-          source = source.node;
-          span = source.span;
-          negated = false;
-          atom;
-          aggregate = Some (checked_count_marker aggregate result);
-          comparison = None;
-          binding_before = before;
-          binding_after = binding_state bound_after;
-        },
-        variables,
-        bound_after )
+      ( make_checked_goal source ~negated:false ~atom ~aggregate:(Some aggregate)
+          ~comparison:None ~binding_before:before
+          ~binding_after:(binding_state bound_after),
+        variables, bound_after )
+let rec reject_aggregate_local locals (source : Syntax.term Syntax.located) =
+  match source.node with
+  | Syntax.Variable name when StringSet.mem name locals ->
+      Error
+        (make_error "CLOG-E2021" source.span
+           (Printf.sprintf "aggregate-local Sum selector `%s` cannot be reused" name))
+  | Syntax.Compound { arguments; _ } ->
+      List.fold_left
+        (fun result term -> let* () = result in reject_aggregate_local locals term)
+        (Ok ()) arguments
+  | Syntax.Atom _ | Syntax.Variable _ | Syntax.Integer_literal _
+  | Syntax.String_literal _ -> Ok ()
 
-let check_goal (environment : signature StringMap.t) (variables : variables)
-    (bound : bound) (source : Syntax.goal Syntax.located) :
+let aggregate_local_name (goal : goal) =
+  match goal.aggregate with
+  | Some (Sum { value = { source = Syntax.Variable name; _ }; _ }) -> Some name
+  | Some (Count _) | Some (Sum _) | None -> None
+
+let check_goal ~aggregate_locals (environment : signature StringMap.t)
+    (variables : variables) (bound : bound) (source : Syntax.goal Syntax.located) :
     (goal * variables * bound, error) result =
+  let aggregate_terms =
+    match source.node.aggregate with
+    | Some { node = Syntax.Count { result; _ }; _ } -> [ result ]
+    | Some { node = Syntax.Sum { value; result; _ }; _ } -> [ value; result ]
+    | None -> []
+  in
+  let* () =
+    List.fold_left
+      (fun result term -> let* () = result in reject_aggregate_local aggregate_locals term)
+      (Ok ())
+      (source.node.atom.node.arguments @ aggregate_terms)
+  in
+  let* () =
+    match source.node.comparison with
+    | None -> Ok ()
+    | Some comparison ->
+        let* () = reject_aggregate_local aggregate_locals comparison.node.left in
+        reject_aggregate_local aggregate_locals comparison.node.right
+  in
   match source.node.comparison, source.node.aggregate with
   | Some comparison, None ->
       check_comparison ~bound:(Some bound) environment variables source comparison
   | Some _, Some _ ->
       Error (make_error "CLOG-E2026" source.span "comparison goal cannot carry an aggregate marker")
-  | None, _ ->
-  match source.node.aggregate with
-  | Some aggregate -> check_count_goal environment variables bound source aggregate
-  | None ->
+  | None, Some ({ node = (Syntax.Count _ | Syntax.Sum _); _ } as aggregate) ->
+      check_aggregate_goal environment variables bound source aggregate
+        ~ground_inputs:true
+  | None, None ->
   let rec check_anonymous = function
     | [] -> Ok ()
     | term :: rest -> (
@@ -663,16 +741,8 @@ let check_goal (environment : signature StringMap.t) (variables : variables)
     in
     let* () = check_all source.node.atom.node.arguments in
     Ok
-      ( {
-          source = source.node;
-          span = source.span;
-          negated = true;
-          atom;
-          aggregate = None;
-          comparison = None;
-          binding_before = before;
-          binding_after = before;
-        },
+      ( make_checked_goal source ~negated:true ~atom ~aggregate:None
+          ~comparison:None ~binding_before:before ~binding_after:before,
         variables,
         bound )
   else
@@ -685,16 +755,9 @@ let check_goal (environment : signature StringMap.t) (variables : variables)
         source.node.atom.node.arguments source.node.atom.span
     in
     Ok
-      ( {
-          source = source.node;
-          span = source.span;
-          negated = false;
-          atom;
-          aggregate = None;
-          comparison = None;
-          binding_before = before;
-          binding_after = binding_state bound_after;
-        },
+      ( make_checked_goal source ~negated:false ~atom ~aggregate:None
+          ~comparison:None ~binding_before:before
+          ~binding_after:(binding_state bound_after),
         variables,
         bound_after )
 
@@ -711,11 +774,10 @@ let rec first_unbound_head_variable bound =
           | None -> first_unbound_head_variable bound rest)
       | Syntax.Atom _ | Syntax.Variable _ | Syntax.Integer_literal _
       | Syntax.String_literal _ -> first_unbound_head_variable bound rest)
-
 let check_rule (environment : signature StringMap.t) (source : Syntax.rule)
     (span : Syntax.span) : (rule, error) result =
   let* head, variables, _ = check_atom environment StringMap.empty source.head in
-  let rec check_body variables bound checked = function
+  let rec check_body locals variables bound checked = function
     | [] -> (
         match
           first_unbound_head_variable bound source.head.node.arguments
@@ -734,12 +796,16 @@ let check_rule (environment : signature StringMap.t) (source : Syntax.rule)
               })
     | goal :: rest ->
         let* checked_goal, variables, bound =
-          check_goal environment variables bound goal
+          check_goal ~aggregate_locals:locals environment variables bound goal
         in
-        check_body variables bound (checked_goal :: checked) rest
+        let locals =
+          match aggregate_local_name checked_goal with
+          | Some name -> StringSet.add name locals
+          | None -> locals
+        in
+        check_body locals variables bound (checked_goal :: checked) rest
   in
-  check_body variables StringSet.empty [] source.body
-
+  check_body StringSet.empty variables StringSet.empty [] source.body
 let check_query (environment : signature StringMap.t)
     (sources : Syntax.goal Syntax.located list) (span : Syntax.span) :
     (query, error) result =
@@ -747,18 +813,18 @@ let check_query (environment : signature StringMap.t)
     | [] -> Ok { source = sources; span; goals = List.rev checked }
     | (source : Syntax.goal Syntax.located) :: rest ->
         (match source.node.aggregate with
-        | Some _ ->
+        | Some ({ node = (Syntax.Count _ | Syntax.Sum _); _ } as aggregate) ->
             Error
               (make_error "CLOG-E2025" source.span
-                 "count aggregates in source Queries are deferred until query scheduling exists")
+                 (aggregate_name aggregate.node
+                 ^ " aggregates in source Queries are deferred until query scheduling exists"))
         | None ->
             let* goal, variables, bound =
-              check_goal environment variables bound source
+              check_goal ~aggregate_locals:StringSet.empty environment variables bound source
             in
             loop variables bound (goal :: checked) rest)
   in
   loop StringMap.empty StringSet.empty [] sources
-
 let check_fact (environment : signature StringMap.t)
     (source : Syntax.atom Syntax.located) : (atom, error) result =
   let rec first_variable (terms : Syntax.term Syntax.located list) =
@@ -772,6 +838,7 @@ let check_fact (environment : signature StringMap.t)
         | Syntax.Atom _ | Syntax.Integer_literal _ | Syntax.String_literal _ ->
             first_variable rest)
   in
+  let* () = reserved_aggregate_error source.node.predicate.span source.node.predicate.node in
   match first_variable source.node.arguments with
   | Some (`Anonymous, term) ->
       Error
@@ -782,7 +849,6 @@ let check_fact (environment : signature StringMap.t)
   | None ->
   let* atom, _variables, _ = check_atom environment StringMap.empty source in
   Ok atom
-
 let check_statement (environment : signature StringMap.t)
     (source : Syntax.statement Syntax.located) : (statement, error) result =
   match source.node with
@@ -812,7 +878,6 @@ let check_program (source : Syntax.program) : (program, error) result =
         loop (checked_statement :: checked) rest
   in
   loop [] source
-
 let check_declarative_goal (environment : signature StringMap.t)
     (variables : variables) (source : Syntax.goal Syntax.located) :
     (goal * variables, error) result =
@@ -822,52 +887,20 @@ let check_declarative_goal (environment : signature StringMap.t)
       |> Result.map (fun (goal, variables, _bound) -> (goal, variables))
   | Some _, Some _ ->
       Error (make_error "CLOG-E2026" source.span "comparison goal cannot carry an aggregate marker")
-  | None, _ ->
-  match source.node.aggregate with
-  | Some aggregate ->
-      if source.node.negated then
-        Error
-          (make_error "CLOG-E2020" source.span
-             "count aggregates cannot be negated")
-      else
-        let* atom, variables, _signature =
-          check_count_relation ~ground_keys:false environment variables
-            StringSet.empty source.node.atom
-        in
-        let result_source =
-          match aggregate.node with
-          | Syntax.Count { result; _ } -> result
-        in
-        let* result, variables, _ =
-          check_count_result ~bound:None variables result_source
-        in
-        Ok
-          ( {
-              source = source.node;
-              span = source.span;
-              negated = false;
-              atom;
-              aggregate = Some (checked_count_marker aggregate result);
-              comparison = None;
-              binding_before = [];
-              binding_after = [];
-            },
-            variables )
-  | None ->
+  | None, Some ({ node = (Syntax.Count _ | Syntax.Sum _); _ } as aggregate) ->
+      let* goal, variables, _bound =
+        check_aggregate_goal environment variables StringSet.empty source aggregate
+          ~ground_inputs:false
+      in
+      Ok ({ goal with binding_before = []; binding_after = [] }, variables)
+  | None, None ->
       let* atom, variables, _signature =
         check_atom environment variables source.node.atom
       in
       Ok
-        ( {
-            source = source.node;
-            span = source.span;
-            negated = source.node.negated;
-            atom;
-            aggregate = None;
-            comparison = None;
-            binding_before = [];
-            binding_after = [];
-          },
+        ( make_checked_goal source ~negated:source.node.negated ~atom
+            ~aggregate:None ~comparison:None ~binding_before:[]
+            ~binding_after:[],
           variables )
 
 let check_declarative_rule (environment : signature StringMap.t)
@@ -884,7 +917,6 @@ let check_declarative_rule (environment : signature StringMap.t)
         check_body variables (checked_goal :: checked) rest
   in
   check_body variables [] source.body
-
 let check_declarative_statement (environment : signature StringMap.t)
     (source : Syntax.statement Syntax.located) : (statement, error) result =
   match source.node with

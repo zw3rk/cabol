@@ -1,4 +1,4 @@
-(** C4e planner-certified terminal Count and typed Integer [>=] execution over
+(** C4e planner-certified terminal Count/Sum and typed Integer [>=] execution over
     C4b reference tables. Residual UPLC lowering remains deferred. *)
 
 include module type of Reference_types

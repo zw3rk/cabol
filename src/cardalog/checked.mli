@@ -60,6 +60,12 @@ type aggregate =
       span : Syntax.span;
       result : term;
     }
+  | Sum of {
+      source : Syntax.aggregate;
+      span : Syntax.span;
+      value : term;
+      result : term;
+    }
 
 type comparison = {
   source : Syntax.comparison;

@@ -63,6 +63,11 @@ type aggregate =
       name : string located;
       result : term located;
     }
+  | Sum of {
+      name : string located;
+      value : term located;
+      result : term located;
+    }
 
 type comparison_operator = Greater_equal | Less_equal
 

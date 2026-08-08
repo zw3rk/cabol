@@ -101,7 +101,8 @@ let test_located_aggregate_and_result_spans _ =
           assert_equal 73 aggregate_span.end_pos.column;
           assert_equal 6 result.span.start_pos.line;
           assert_equal 67 result.span.start_pos.column;
-          assert_equal 72 result.span.end_pos.column
+           assert_equal 72 result.span.end_pos.column
+      | Some { node = S.Sum _; _ } -> assert_failure "expected located Count marker"
       | None -> assert_failure "missing located Count marker")
   | _ -> assert_failure "unexpected aggregate rule body"
 
@@ -127,6 +128,7 @@ let test_source_order_binding_and_typed_result _ =
       assert_equal [ "Count"; "Role" ] later.binding_after;
       match aggregate.aggregate with
       | Some (C.Count { result; _ }) -> assert_equal C.Integer result.typ
+      | Some (C.Sum _) -> assert_failure "expected checked Count marker"
       | None -> assert_failure "checked goal lost Count marker")
   | _ -> assert_failure "unexpected checked aggregate rule body"
 
@@ -142,6 +144,7 @@ let test_all_out_count_is_typed _ =
   | [ goal ] -> (
       match goal.aggregate with
       | Some (C.Count { result; _ }) -> assert_equal C.Integer result.typ
+      | Some (C.Sum _) -> assert_failure "expected checked Count marker"
       | None -> assert_failure "all-Out relation lost Count marker")
   | _ -> assert_failure "unexpected all-Out count body"
 
@@ -255,6 +258,7 @@ let test_declarative_ir_keeps_marker_and_neutral_bindings _ =
       assert_equal [] later.binding_after;
       match aggregate.aggregate with
       | Some (C.Count { result; _ }) -> assert_equal C.Integer result.typ
+      | Some (C.Sum _) -> assert_failure "expected declarative Count marker"
       | None -> assert_failure "declarative IR lost Count marker")
   | _ -> assert_failure "unexpected declarative rule body"
 

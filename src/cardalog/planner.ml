@@ -630,7 +630,7 @@ let explain plan =
       ^ explain_status plan.limitations.transaction_ledger_row_identity;
       "semantic duplicate-derivation analysis: "
       ^ explain_status plan.limitations.duplicate_derivation_analysis;
-      "planner-certified terminal Count scheduling: "
+      "planner-certified terminal Count/Sum scheduling: "
       ^ if aggregate_supported then "Supported (positive finite terminal subset)" else "Deferred";
     ]
   in
@@ -728,16 +728,31 @@ let explain plan =
                 match goal.aggregate_evidence with
                 | None -> base
                 | Some evidence ->
+                  let operation, selector =
+                    match evidence.operation with
+                    | Count -> "Count", ""
+                    | Sum { value_name; value_selector; value_span;
+                            value_target_span; value_column; value_type } ->
+                        ( "Sum",
+                          Printf.sprintf
+                            ";value=%s:%s;value_span=%s;value_target_span=%s;value_column=%d;value_type=%s"
+                            (Syntax.string_of_term
+                               { Syntax.node = value_selector.source;
+                                 span = value_selector.span })
+                            value_name (Syntax.string_of_span value_span)
+                            (Syntax.string_of_span value_target_span) value_column
+                            (Checked.string_of_typ value_type) )
+                  in
                   Printf.sprintf
-                    "%s:Count(relation=%s;target_span=%s;aggregate_span=%s;result_span=%s;result=%s;schema=%s;multiplicity=%s;bound=%s;predicate_plan=%s)"
-                    base evidence.counted_relation
+                    "%s:%s(relation=%s;target_span=%s;aggregate_span=%s;result_span=%s;result=%s;schema=%s;multiplicity=%s;bound=%s;predicate_plan=%s%s)"
+                    base operation evidence.counted_relation
                     (Syntax.string_of_span evidence.target_span)
                     (Syntax.string_of_span evidence.aggregate_span)
                     (Syntax.string_of_span evidence.result_span)
                     evidence.result_name (explain_schema evidence.counted_declaration)
                     (Fact_catalog.multiplicity_name evidence.multiplicity)
                     (Z.to_string evidence.finite_bound)
-                    evidence.predicate_plan_identity
+                    evidence.predicate_plan_identity selector
               in
               match goal.comparison_evidence with
               | Some evidence ->

@@ -1,4 +1,4 @@
-(** C4d planner-certified terminal Count execution over C4b reference tables. *)
+(** C4d planner-certified terminal Count/Sum execution over C4b reference tables. *)
 
 include Reference_types
 
@@ -486,20 +486,42 @@ let rec explain_proof indent proof =
                (span_str g.goal_span)
              :: (match g.count_observation, g.comparison_observation with
                  | Some observation, _ ->
-                     explain_count_observation (indent + 4) observation
+                     explain_aggregate_observation (indent + 4) observation
                  | None, Some observation ->
                      explain_comparison_observation (indent + 4) observation
                  | None, None -> explain_proof (indent + 4) g.proof))
            goals
 
-and explain_count_observation indent (check : aggregate_check) =
+and explain_aggregate_observation indent (check : aggregate_check) =
   let p = String.make indent ' ' in
-  Printf.sprintf
-    "%scount-observation relation=%s key=%s result=%s count=%s multiplicity=%s bound=%s source_index=%d span=%s yielded_solutions=%s passed=%b"
-    p check.relation (Fact_catalog.string_of_tuple check.key) check.result_name
-    (Z.to_string check.count) (Fact_catalog.multiplicity_name check.multiplicity)
-    (Z.to_string check.finite_bound) check.aggregate_source_index
-    (span_str check.aggregate_span) (Z.to_string check.yielded_solutions) check.passed
+  let header =
+    match check.operation with
+    | Planner.Count ->
+        Printf.sprintf
+          "%scount-observation relation=%s key=%s result=%s count=%s multiplicity=%s bound=%s source_index=%d span=%s yielded_solutions=%s passed=%b"
+          p check.relation (Fact_catalog.string_of_tuple check.key) check.result_name
+          (Z.to_string check.count) (Fact_catalog.multiplicity_name check.multiplicity)
+          (Z.to_string check.finite_bound) check.aggregate_source_index
+          (span_str check.aggregate_span) (Z.to_string check.yielded_solutions) check.passed
+    | Planner.Sum { value_name; value_selector; value_span;
+                    value_target_span; value_column; value_type } ->
+        let selector =
+          Printf.sprintf " selector=%s selector_name=%s selector_span=%s selector_target_span=%s selector_column=%d selector_type=%s"
+            (Syntax.string_of_term
+               { Syntax.node = value_selector.source; span = value_selector.span })
+            value_name (span_str value_span) (span_str value_target_span) value_column
+            (Checked.string_of_typ value_type)
+        in
+        Printf.sprintf
+          "%ssum-observation relation=%s key=%s result=%s sum=%s match_count=%s multiplicity=%s bound=%s source_index=%d span=%s yielded_solutions=%s passed=%b%s"
+          p check.relation (Fact_catalog.string_of_tuple check.key) check.result_name
+          (Z.to_string check.result) (Z.to_string check.match_count)
+          (Fact_catalog.multiplicity_name check.multiplicity)
+          (Z.to_string check.finite_bound) check.aggregate_source_index
+          (span_str check.aggregate_span) (Z.to_string check.yielded_solutions)
+          check.passed selector
+  in
+  header
   :: List.concat_map
        (fun (matched : count_match) ->
          Printf.sprintf "%s  matched-row row_id=%s" p matched.matched_row_id
@@ -554,13 +576,31 @@ let explain result =
   let aggregate_checks =
     List.map
       (fun (check : aggregate_check) ->
-        Printf.sprintf
-          "aggregate-check relation=%s key=%s result=%s count=%s multiplicity=%s bound=%s source_index=%d yielded_solutions=%s passed=%b span=%s matched_row_ids=%s"
-          check.relation (Fact_catalog.string_of_tuple check.key) check.result_name
-          (Z.to_string check.count) (Fact_catalog.multiplicity_name check.multiplicity)
-          (Z.to_string check.finite_bound) check.aggregate_source_index
-          (Z.to_string check.yielded_solutions) check.passed (span_str check.aggregate_span)
-          (String.concat "," (List.map (fun row -> row.matched_row_id) check.matched)))
+        match check.operation with
+        | Planner.Count ->
+            Printf.sprintf
+              "aggregate-check relation=%s key=%s result=%s count=%s multiplicity=%s bound=%s source_index=%d yielded_solutions=%s passed=%b span=%s matched_row_ids=%s"
+              check.relation (Fact_catalog.string_of_tuple check.key) check.result_name
+              (Z.to_string check.count) (Fact_catalog.multiplicity_name check.multiplicity)
+              (Z.to_string check.finite_bound) check.aggregate_source_index
+              (Z.to_string check.yielded_solutions) check.passed
+              (span_str check.aggregate_span)
+              (String.concat "," (List.map (fun row -> row.matched_row_id) check.matched))
+        | Planner.Sum { value_name = _; value_selector; value_span;
+                        value_target_span; value_column; value_type } ->
+            Printf.sprintf
+              "aggregate-check operation=Sum relation=%s key=%s result=%s sum=%s match_count=%s multiplicity=%s bound=%s source_index=%d yielded_solutions=%s passed=%b span=%s selector=%s selector_span=%s selector_target_span=%s selector_column=%d selector_type=%s matched_row_ids=%s"
+              check.relation (Fact_catalog.string_of_tuple check.key) check.result_name
+              (Z.to_string check.result) (Z.to_string check.match_count)
+              (Fact_catalog.multiplicity_name check.multiplicity)
+              (Z.to_string check.finite_bound) check.aggregate_source_index
+              (Z.to_string check.yielded_solutions) check.passed
+              (span_str check.aggregate_span)
+              (Syntax.string_of_term
+                 { Syntax.node = value_selector.source; span = value_selector.span })
+              (span_str value_span) (span_str value_target_span) value_column
+              (Checked.string_of_typ value_type)
+              (String.concat "," (List.map (fun row -> row.matched_row_id) check.matched)))
       result.aggregate_checks
   in
   let comparison_checks =
@@ -576,8 +616,8 @@ let explain result =
     ([ "cardalog reference executor C4e";
        "planner-scheduled positive Set rule execution Supported";
        "observed-call determinism validation Supported";
-       "planner-certified terminal Count execution Supported only for positive, finite, acyclic Count rules over stable Set/Bag tables";
-       "aggregate observed evidence: every executed Count yields exactly one solution";
+       "planner-certified terminal Count/Sum execution Supported only for positive, finite, acyclic aggregate rules over stable Set/Bag tables";
+       "aggregate observed evidence: every executed Count/Sum yields exactly one solution";
        "planner-certified positive Integer >= comparison execution Supported with exact Z arithmetic";
        "cardano_analysis retained; Planner available as cardano_analysis.planner";
        "source, external, derived, Count, and comparison provenance rendered recursively";

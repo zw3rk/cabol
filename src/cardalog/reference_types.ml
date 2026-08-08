@@ -45,10 +45,13 @@ and count_match = {
 }
 
 and aggregate_check = {
+  operation : Planner.aggregate_operation;
   relation : string;
   key : Fact_catalog.tuple;
   result_name : string;
   count : Z.t;
+  result : Z.t;
+  match_count : Z.t;
   multiplicity : Checked.multiplicity;
   finite_bound : Z.t;
   aggregate_source_index : int;
