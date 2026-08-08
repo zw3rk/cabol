@@ -707,6 +707,7 @@ def funPropagation? (cf : Expr) (cargs : Array Expr) (skipPropCheck := false) (r
 LEAN
 
 opt_trace_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_PRODUCT_OPT=0 \
   BLASTER_LAKE_OPT_TRACE=1 \
   LAKE="$profile_lake" \
   PROFILE_LAKE_LOG="$tmpdir/opt-trace-lake.log" \
@@ -756,6 +757,7 @@ assert_contains "$opt_trace_match" "emitReduceMatchCandidate \"before-whnf\""
 assert_contains "$opt_trace_fun" "funPropagation.matchHit"
 
 opt_trace_fastpath_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_PRODUCT_OPT=0 \
   BLASTER_LAKE_MATCH_FASTPATH=1 \
   LAKE="$profile_lake" \
   PROFILE_LAKE_LOG="$tmpdir/opt-trace-fastpath-lake.log" \
@@ -809,6 +811,7 @@ end Blaster.Optimize
 LEAN
 
 match_fastpath_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_PRODUCT_OPT=0 \
   BLASTER_LAKE_MATCH_FASTPATH=1 \
   LAKE="$profile_lake" \
   PROFILE_LAKE_LOG="$tmpdir/match-fastpath-lake.log" \
@@ -827,6 +830,7 @@ assert_contains "$match_fastpath_patch" "betaReduceRhs args[idx]! auxApp.getAppA
 assert_contains "$match_fastpath_patch" "return some r"
 
 match_fastpath_again_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_PRODUCT_OPT=0 \
   BLASTER_LAKE_MATCH_FASTPATH=1 \
   LAKE="$profile_lake" \
   PROFILE_LAKE_LOG="$tmpdir/match-fastpath-again-lake.log" \
@@ -1066,6 +1070,7 @@ partial def optimizeExprAux (stack : List OptimizeStack) : TranslateEnvT Expr :=
 LEAN
 
 proof_fastpath_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_PRODUCT_OPT=0 \
   BLASTER_LAKE_PROOF_FASTPATH=1 \
   LAKE="$profile_lake" \
   PROFILE_LAKE_LOG="$tmpdir/proof-fastpath-lake.log" \
@@ -1572,6 +1577,7 @@ assert_contains "$proof_fastpath_translate" "pure optExpr"
 assert_contains "$proof_fastpath_translate" "cabolSimplifyKnownCases optExpr"
 
 proof_fastpath_again_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_PRODUCT_OPT=0 \
   BLASTER_LAKE_PROOF_FASTPATH=1 \
   LAKE="$profile_lake" \
   PROFILE_LAKE_LOG="$tmpdir/proof-fastpath-again-lake.log" \
@@ -1985,6 +1991,7 @@ end Blaster.Optimize
 LEAN
 
 smt_compat_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_PRODUCT_OPT=0 \
   BLASTER_LAKE_SMT_COMPAT=1 \
   LAKE="$profile_lake" \
   PROFILE_LAKE_LOG="$tmpdir/smt-compat-lake.log" \
@@ -2087,6 +2094,7 @@ assert_contains "$smt_compat_opaque_patch" "def cabolOpaqueByteStringTypeName : 
 assert_contains "$smt_compat_opaque_patch" "cabolOpaqueByteStringTypeName"
 
 smt_compat_again_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_PRODUCT_OPT=0 \
   BLASTER_LAKE_SMT_COMPAT=1 \
   LAKE="$profile_lake" \
   PROFILE_LAKE_LOG="$tmpdir/smt-compat-again-lake.log" \
