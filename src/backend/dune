@@ -1,7 +1,7 @@
 (library
  (name cabol_backend)
  (public_name cabol.backend)
- (libraries cabol.cps cabol.uplc cabol.common cabol.kernel zarith)
+ (libraries cabol.cps cabol.uplc cabol.common cabol.kernel zarith yojson)
  (modules
   backend_config
   backend_input
@@ -14,4 +14,5 @@
   residual_c01
   residual_list_rec
   residual_sc_pred
-  residual_sc_fragment))
+  residual_sc_fragment
+  source_map_v3))

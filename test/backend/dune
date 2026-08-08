@@ -12,3 +12,9 @@
  (modules test_residual_sc_fragment)
  (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.kernel ounit2 str)
  (package cabol))
+
+(tests
+ (names test_source_map_v3)
+ (modules test_source_map_v3)
+ (libraries cabol.backend ounit2)
+ (package cabol))
