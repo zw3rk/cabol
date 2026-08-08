@@ -50,6 +50,7 @@ let resolve_tag_patterns (p : program) : program =
     | Seq (a, b) -> Seq (rw_stmt a, rw_stmt b)
     | Let (x, e, b) -> Let (x, rw_expr e, rw_stmt b)
     | Require (e, m) -> Require (rw_expr e, m)
+    | Require_cardano _ as r -> r
     | Call_stmt (f, args) -> Call_stmt (f, List.map rw_expr args)
     | other -> other
   in
@@ -107,12 +108,65 @@ let resolve_schema_locks (p : program) : program =
     | Seq (a, b) -> Seq (rw_stmt a, rw_stmt b)
     | Let (x, e, b) -> Let (x, e, rw_stmt b)
     | Call_stmt (f, args) -> Call_stmt (f, args)
+    | Require_cardano _ as r -> r
     | other -> other
   in
   { p with body = rw_stmt p.body }
 
 let post_resolve (p : program) : program =
   p |> resolve_schema_locks |> resolve_tag_patterns
+
+let has_line_loc (msg : string) : bool =
+  let n = String.length msg in
+  let rec scan i =
+    if i + 5 > n then false
+    else if String.sub msg i 5 = "line " then true
+    else scan (i + 1)
+  in
+  scan 0
+
+let has_column_loc (msg : string) : bool =
+  let n = String.length msg in
+  let rec scan i =
+    if i + 6 > n then false
+    else if String.sub msg i 6 = "column" then true
+    else scan (i + 1)
+  in
+  scan 0
+
+let line_number_from_loc (msg : string) : int option =
+  let n = String.length msg in
+  let rec find i =
+    if i + 5 > n then None
+    else if String.sub msg i 5 = "line " then digits (i + 5) (i + 5)
+    else find (i + 1)
+  and digits start i =
+    if i < n && msg.[i] >= '0' && msg.[i] <= '9' then digits start (i + 1)
+    else if i = start then None
+    else int_of_string_opt (String.sub msg start (i - start))
+  in
+  find 0
+
+let statement_column (src : string) (line_number : int) : int =
+  let lines = String.split_on_char '\n' src in
+  match List.nth_opt lines (line_number - 1) with
+  | None -> 0
+  | Some line ->
+      let rec first_nonspace i =
+        if i < String.length line && (line.[i] = ' ' || line.[i] = '\t') then
+          first_nonspace (i + 1)
+        else i
+      in
+      first_nonspace 0
+
+let ensure_column_loc (src : string) (msg : string) : string =
+  if has_column_loc msg then msg
+  else
+    match line_number_from_loc msg with
+    | None -> msg
+    | Some line_number ->
+        Printf.sprintf "%s (statement starts at column %d)" msg
+          (statement_column src line_number)
 
 let menhir_of_string (src : string) : (program, string) result =
   let lexbuf = Lexing.from_string src in
@@ -123,12 +177,22 @@ let menhir_of_string (src : string) : (program, string) result =
     Ok (post_resolve p)
   with
   | Lexer.Error (msg, pos) ->
+      let col = pos.pos_cnum - pos.pos_bol in
       Error
-        (Printf.sprintf "PasCard parse: line %d: %s" pos.pos_lnum msg)
+        (Printf.sprintf "PasCard parse: line %d, column %d: %s" pos.pos_lnum
+           col msg)
   | Failure msg ->
       (* Our grammar failwiths and Menhir library messages. *)
       if String.length msg >= 13 && String.sub msg 0 13 = "PasCard parse" then
-        Error msg
+        if has_line_loc msg then Error msg
+        else
+          let pos = lexbuf.lex_curr_p in
+          let col = pos.pos_cnum - pos.pos_bol in
+          Error
+            (Printf.sprintf "PasCard parse: line %d, column %d: %s"
+               pos.pos_lnum col
+               (String.sub msg 13 (String.length msg - 13)
+               |> String.trim))
       else Error (Printf.sprintf "PasCard parse: %s" msg)
   | Parser.Error ->
       let pos = lexbuf.lex_curr_p in
@@ -140,15 +204,6 @@ let menhir_of_string (src : string) : (program, string) result =
             require-*/when patterns)"
            pos.pos_lnum col)
 
-let has_line_loc (msg : string) : bool =
-  let n = String.length msg in
-  let rec scan i =
-    if i + 5 > n then false
-    else if String.sub msg i 5 = "line " then true
-    else scan (i + 1)
-  in
-  scan 0
-
 let of_string (src : string) : (program, string) result =
   match menhir_of_string src with
   | Ok p -> Ok p
@@ -157,8 +212,10 @@ let of_string (src : string) : (program, string) result =
       match Parse_rd.of_string src with
       | Ok p -> Ok (post_resolve p)
       | Error rd_err ->
-          (* Prefer RD message when it is located; else Menhir. *)
-          if has_line_loc rd_err then Error rd_err else Error menhir_err)
+          (* Keep RD's richer semantic messages and augment its older
+             line-only locations with the statement's source column. *)
+          if has_line_loc rd_err then Error (ensure_column_loc src rd_err)
+          else Error menhir_err)
 
 let of_file (path : string) : (program, string) result =
   match

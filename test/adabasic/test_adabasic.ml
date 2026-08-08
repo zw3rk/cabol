@@ -1930,6 +1930,273 @@ let test_surface_c01_evaluate_be009 _ =
            (Eval_reference.string_of_outcome ev_other))
         (Eval_reference.is_failure ev_other)
 
+(* ========================================================================== *)
+(* ABAS-ID-02 — additive located lexical foundation                           *)
+(* ========================================================================== *)
+
+let syntax_kind_shape = function
+  | Syntax.Keyword keyword -> `Keyword (Syntax.keyword_name keyword)
+  | Syntax.Identifier _ -> `Identifier
+  | Syntax.Integer _ -> `Integer
+  | Syntax.String _ -> `String
+  | Syntax.Punctuation punctuation -> `Punctuation punctuation
+  | Syntax.Operator operator -> `Operator operator
+
+let syntax_shapes source =
+  match Syntax.lex ~filename:"<test>" source with
+  | Error error -> assert_failure (Syntax.error_to_string error)
+  | Ok lines ->
+      List.map
+        (fun line -> List.map (fun token -> syntax_kind_shape token.Syntax.kind)
+           line.Syntax.tokens)
+        lines
+
+let syntax_shapes_for ~filename source =
+  match Syntax.lex ~filename source with
+  | Error error -> assert_failure (Syntax.error_to_string error)
+  | Ok lines ->
+      List.map
+        (fun line -> List.map (fun token -> syntax_kind_shape token.Syntax.kind)
+           line.Syntax.tokens)
+        lines
+
+let test_abas_id_02_case_insensitive_shapes _ =
+  let source =
+    "PrOgRaM Demo\nDiM OwnerPKH aS InTeGeR = 42\n"
+  in
+  let canonical =
+    "PROGRAM Demo\nDIM OwnerPKH AS INTEGER = 42\n"
+  in
+  assert_equal (syntax_shapes canonical) (syntax_shapes source)
+
+let test_abas_id_02_identifier_spelling_and_keywords _ =
+  match Syntax.lex ~filename:"spell.abas" "dIm OwnerPKH aS Integer = 007\n" with
+  | Error error -> assert_failure (Syntax.error_to_string error)
+  | Ok [ line ] ->
+      (match line.Syntax.tokens with
+      | { Syntax.kind = Syntax.Keyword Syntax.Dim; _ }
+        :: { Syntax.kind = Syntax.Identifier name; _ }
+        :: { Syntax.kind = Syntax.Keyword Syntax.As; _ }
+        :: { Syntax.kind = Syntax.Identifier ty; _ }
+        :: { Syntax.kind = Syntax.Operator Syntax.Equal; _ }
+        :: { Syntax.kind = Syntax.Integer raw; _ } :: [] ->
+          assert_equal "OwnerPKH" name;
+          assert_equal "Integer" ty;
+          assert_equal "007" raw
+      | _ -> assert_failure "unexpected identifier/keyword token sequence")
+  | Ok _ -> assert_failure "expected one logical line"
+
+let test_abas_id_02_required_compound_keywords _ =
+  let source =
+    "PROGRAM P\nCONTRACT C\nDIM x AS INT = 1\nLET x = 2\nCONST N = 3\n\
+     IF x THEN ELSE END IF\nSELECT CASE x\nCASE 1\nEND SELECT\nFOR i TO 2 STEP 1\n\
+     NEXT\nFUNCTION F\nEND FUNCTION\nREQUIRE x\nACCEPT\nREJECT bad\n"
+  in
+  let expected =
+    [
+      "PROGRAM"; "CONTRACT"; "DIM"; "AS"; "LET"; "CONST"; "IF"; "THEN";
+      "ELSE"; "END"; "IF"; "SELECT"; "CASE"; "CASE"; "END"; "SELECT";
+      "FOR"; "TO"; "STEP"; "NEXT"; "FUNCTION"; "END"; "FUNCTION"; "REQUIRE";
+      "ACCEPT"; "REJECT";
+    ]
+  in
+  let actual =
+    syntax_shapes source
+    |> List.concat
+    |> List.filter_map (function `Keyword name -> Some name | _ -> None)
+  in
+  assert_equal expected actual
+
+let test_abas_id_02_comments_and_rem_boundary _ =
+  let source =
+    "ACCEPT ' apostrophe comment\nrEm mixed case comment\nReminder = 1\n\
+     LET s = \"REM ' still string\"\n"
+  in
+  match Syntax.lex ~filename:"comments.abas" source with
+  | Error error -> assert_failure (Syntax.error_to_string error)
+  | Ok lines ->
+      let line_tokens line = List.map (fun token -> token.Syntax.kind) line.Syntax.tokens in
+      (match lines with
+      | first :: second :: reminder :: string_line :: _ ->
+          assert_equal [ Syntax.Keyword Syntax.Accept ] (line_tokens first);
+          assert_equal [] (line_tokens second);
+          (match line_tokens reminder with
+          | [ Syntax.Identifier "Reminder"; Syntax.Operator Syntax.Equal;
+              Syntax.Integer "1" ] -> ()
+          | _ -> assert_failure "Reminder must not introduce a comment");
+          (match line_tokens string_line with
+          | [ Syntax.Keyword Syntax.Let; Syntax.Identifier "s";
+              Syntax.Operator Syntax.Equal; Syntax.String content ] ->
+              assert_equal "REM ' still string" content
+          | _ -> assert_failure "comment markers inside strings changed tokens")
+      | _ -> assert_failure "expected four physical logical lines")
+
+let test_abas_id_02_continuations_and_spans _ =
+  let source = "DIM OwnerPKH AS Integer _\n  = 42 _\n  + 1\n" in
+  match Syntax.lex ~filename:"continuation.abas" source with
+  | Error error -> assert_failure (Syntax.error_to_string error)
+  | Ok (line :: _) ->
+      (* The continuation chain is one logical line; all physical segments
+         remain available for diagnostics. *)
+      assert_equal 3 (List.length line.Syntax.physical_spans);
+      let tokens = line.Syntax.tokens in
+      (match tokens with
+      | [ { Syntax.kind = Syntax.Keyword Syntax.Dim; _ } as first;
+          { Syntax.kind = Syntax.Identifier "OwnerPKH"; _ };
+          { Syntax.kind = Syntax.Keyword Syntax.As; _ };
+          { Syntax.kind = Syntax.Identifier "Integer"; _ };
+          { Syntax.kind = Syntax.Operator Syntax.Equal; _ } as equal;
+          { Syntax.kind = Syntax.Integer "42"; _ } as forty_two;
+          { Syntax.kind = Syntax.Operator Syntax.Plus; _ } as plus;
+          { Syntax.kind = Syntax.Integer "1"; _ } as one ] ->
+          assert_equal
+            [ Syntax.Keyword Syntax.Dim; Syntax.Identifier "OwnerPKH";
+              Syntax.Keyword Syntax.As; Syntax.Identifier "Integer";
+              Syntax.Operator Syntax.Equal; Syntax.Integer "42";
+              Syntax.Operator Syntax.Plus; Syntax.Integer "1" ]
+            (List.map Syntax.token_kind tokens);
+          let first_span = Syntax.token_span first in
+          let equal_span = Syntax.token_span equal in
+          let forty_two_span = Syntax.token_span forty_two in
+          let plus_span = Syntax.token_span plus in
+          let one_span = Syntax.token_span one in
+          assert_equal "continuation.abas" first_span.Syntax.start.filename;
+          assert_equal 1 first_span.Syntax.start.line;
+          assert_equal 1 first_span.Syntax.start.column;
+          assert_equal 1 first_span.Syntax.stop.line;
+          assert_equal 4 first_span.Syntax.stop.column;
+          assert_equal "continuation.abas" equal_span.Syntax.start.filename;
+          assert_equal 2 equal_span.Syntax.start.line;
+          assert_equal 3 equal_span.Syntax.start.column;
+          assert_equal 2 equal_span.Syntax.stop.line;
+          assert_equal 4 equal_span.Syntax.stop.column;
+          assert_equal "continuation.abas" forty_two_span.Syntax.start.filename;
+          assert_equal 2 forty_two_span.Syntax.start.line;
+          assert_equal 5 forty_two_span.Syntax.start.column;
+          assert_equal 2 forty_two_span.Syntax.stop.line;
+          assert_equal 7 forty_two_span.Syntax.stop.column;
+          assert_equal "continuation.abas" plus_span.Syntax.start.filename;
+          assert_equal 3 plus_span.Syntax.start.line;
+          assert_equal 3 plus_span.Syntax.start.column;
+          assert_equal 3 plus_span.Syntax.stop.line;
+          assert_equal 4 plus_span.Syntax.stop.column;
+          assert_equal "continuation.abas" one_span.Syntax.start.filename;
+          assert_equal 3 one_span.Syntax.start.line;
+          assert_equal 5 one_span.Syntax.start.column;
+          assert_equal 3 one_span.Syntax.stop.line;
+          assert_equal 6 one_span.Syntax.stop.column
+      | _ -> assert_failure "continuation marker leaked or tokens were lost")
+  | Ok [] -> assert_failure "expected a logical line"
+
+let test_abas_id_02_underscore_contexts _ =
+  let source = "LET s = \"_\"\nREM _\nACCEPT ' _\nOwner_ = 1\n" in
+  (match Syntax.lex ~filename:"underscore.abas" source with
+  | Error error -> assert_failure (Syntax.error_to_string error)
+  | Ok (string_line :: comment_line :: code_comment_line :: identifier_line :: _) ->
+      assert_equal
+        [ Syntax.Keyword Syntax.Let; Syntax.Identifier "s";
+          Syntax.Operator Syntax.Equal; Syntax.String "_" ]
+        (List.map Syntax.token_kind string_line.Syntax.tokens);
+      assert_equal [] comment_line.Syntax.tokens;
+      assert_equal [ Syntax.Keyword Syntax.Accept ]
+        (List.map Syntax.token_kind code_comment_line.Syntax.tokens);
+      assert_equal
+        [ Syntax.Identifier "Owner_"; Syntax.Operator Syntax.Equal;
+          Syntax.Integer "1" ]
+        (List.map Syntax.token_kind identifier_line.Syntax.tokens)
+  | Ok _ -> assert_failure "expected string, comment, and identifier lines");
+  match Syntax.lex ~filename:"underscore.abas" "ACCEPT _\n" with
+  | Ok _ -> assert_failure "standalone end-of-code underscore must continue"
+  | Error error ->
+      assert_equal "ABAS-E-DANGLING-CONTINUATION" error.Syntax.code;
+      assert_equal 1 error.Syntax.span.Syntax.start.line;
+      assert_equal 8 error.Syntax.span.Syntax.start.column
+
+let test_abas_id_02_lex_errors_are_located _ =
+  let check source code start_line start_column stop_line stop_column =
+    match Syntax.lex ~filename:"errors.abas" source with
+    | Ok _ -> assert_failure ("expected " ^ code)
+    | Error error ->
+        assert_equal code error.Syntax.code;
+        assert_equal "errors.abas" error.Syntax.span.Syntax.start.filename;
+        assert_equal "errors.abas" error.Syntax.span.Syntax.stop.filename;
+        assert_equal start_line error.Syntax.span.Syntax.start.line;
+        assert_equal start_column error.Syntax.span.Syntax.start.column;
+        assert_equal stop_line error.Syntax.span.Syntax.stop.line;
+        assert_equal stop_column error.Syntax.span.Syntax.stop.column
+  in
+  check "ACCEPT _\n" "ABAS-E-DANGLING-CONTINUATION" 1 8 1 9;
+  check "ACCEPT \"oops\n" "ABAS-E-UNTERMINATED-STRING" 1 8 1 13;
+  check "ACCEPT @\n" "ABAS-E-UNSUPPORTED-CHAR" 1 8 1 9
+
+let test_abas_id_02_reentrant_and_legacy_surface_characterization _ =
+  let first_source = "PROGRAM First\nDIM x AS INT = 1\n" in
+  let second_source = "ACCEPT\n" in
+  let lex_with_filename filename source =
+    match Syntax.lex ~filename source with
+    | Error error -> assert_failure (Syntax.error_to_string error)
+    | Ok lines -> lines
+  in
+  let first : Syntax.logical_line list =
+    lex_with_filename "first.abas" first_source
+  in
+  let second : Syntax.logical_line list =
+    lex_with_filename "second.abas" second_source
+  in
+  let second_repeat : Syntax.logical_line list =
+    lex_with_filename "second.abas" second_source
+  in
+  assert_equal (syntax_shapes_for ~filename:"second.abas" second_source)
+    (List.map
+       (fun line ->
+         List.map
+           (fun token -> syntax_kind_shape token.Syntax.kind)
+           line.Syntax.tokens)
+       second);
+  (match List.concat_map (fun line -> line.Syntax.tokens) second with
+  | [ token ] ->
+      assert_equal "second.abas" token.Syntax.span.Syntax.start.filename;
+      assert_equal 1 token.Syntax.span.Syntax.start.line;
+      assert_equal 1 token.Syntax.span.Syntax.start.column
+  | _ -> assert_failure "expected one token in second lexed result");
+  assert_bool "first filename must not leak into second result"
+    (List.for_all
+       (fun (line : Syntax.logical_line) ->
+         List.for_all
+           (fun (token : Syntax.token) ->
+             token.Syntax.span.Syntax.start.filename = "first.abas")
+           line.Syntax.tokens)
+       first);
+  assert_equal
+    (List.map
+       (fun line ->
+         List.map
+           (fun token -> syntax_kind_shape token.Syntax.kind)
+           line.Syntax.tokens)
+       second)
+    (List.map
+       (fun line ->
+         List.map
+           (fun token -> syntax_kind_shape token.Syntax.kind)
+           line.Syntax.tokens)
+       second_repeat);
+  let canonical =
+    "PROGRAM Legacy\nDIM OwnerPKH AS INT = 1\n\
+     IF OwnerPKH > 0 THEN\nACCEPT\nELSE\nREJECT no\nEND iF\n"
+  in
+  (match Surface.parse_program canonical with
+  | Error error -> assert_failure error.message
+  | Ok program -> assert_accept program "legacy canonical mixed-identifier");
+  (* This is intentionally a compatibility characterization: the legacy
+     surface still accepts a multi-line IF without END IF. *)
+  let terse =
+    "PROGRAM LegacyTerse\nDIM x AS INT = 1\nIF x > 0 THEN\nACCEPT\nELSE\n\
+     REJECT no\n"
+  in
+  match Surface.parse_program terse with
+  | Error error -> assert_failure error.message
+  | Ok program -> assert_accept program "legacy optional END IF"
+
 (** ABAS-M4: BE-009 on a *parsed* multi-line IF surface program.
 
     The IF construct had surface parse/compile coverage but no observational
@@ -5674,6 +5941,23 @@ let test_w11_b_surface_vesting_paths _ =
 let suite =
   "adabasic"
   >::: [
+         "ABAS-ID-02: case-insensitive token shapes"
+         >:: test_abas_id_02_case_insensitive_shapes;
+         "ABAS-ID-02: identifier spelling and keyword classification"
+         >:: test_abas_id_02_identifier_spelling_and_keywords;
+         "ABAS-ID-02: required compound keyword sequences"
+         >:: test_abas_id_02_required_compound_keywords;
+         "ABAS-ID-02: apostrophe/REM comments and boundary"
+         >:: test_abas_id_02_comments_and_rem_boundary;
+         "ABAS-ID-02: continuations preserve physical spans"
+         >:: test_abas_id_02_continuations_and_spans;
+         "ABAS-ID-02: underscore contexts are not continuations"
+         >:: test_abas_id_02_underscore_contexts;
+         "ABAS-ID-02: located lexical errors"
+         >:: test_abas_id_02_lex_errors_are_located;
+         "ABAS-ID-02: reentrant lexer and legacy Surface characterization"
+         >:: test_abas_id_02_reentrant_and_legacy_surface_characterization;
+
          "W8-001 surface source residual SC compile+BE-009"
          >:: test_w8_001_surface_source_residual_sc;
 

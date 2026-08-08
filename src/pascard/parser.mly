@@ -114,6 +114,14 @@ let known_type types typ =
              String.equal name typ)
        types
 
+let validate_canonical_component ~(path : string) ~(expected : string)
+    (actual : string) : unit =
+  if not (String.equal (String.lowercase_ascii actual) expected) then
+    failwith
+      (Printf.sprintf
+         "PasCard parse: canonical path %s expects component %S, got %S" path
+         expected actual)
+
 (** Types from the current program header (set in [program] production).
     Used for Constr-style [when Tag] exhaustiveness on enum/variant. *)
 let current_types : type_decl list ref = ref []
@@ -309,6 +317,7 @@ let finish_program ~(name : string)
 %token PROGRAM PARAMS PURPOSE REDEEMER SCHEMA TYPE ENUM VARIANT RECORD
 %token FUNCTION END_FUNCTION CALL ADD
 %token ACCEPT REJECT LET
+%token REQUIRE
 %token REQUIRE_EQ REQUIRE_NE REQUIRE_LT REQUIRE_LE REQUIRE_GT REQUIRE_GE
 %token REQUIRE_BETWEEN
 %token REQUIRE_TRUE REQUIRE_FALSE
@@ -635,6 +644,50 @@ call_args:
 
 (** One atomic require (no [and] chain). *)
 simple_require:
+  | REQUIRE context = IDENT DOT tx = IDENT DOT method_name = IDENT
+      LPAREN signer = IDENT RPAREN
+    {
+      validate_canonical_component ~path:"Context.Tx.SignedBy"
+        ~expected:"context" context;
+      validate_canonical_component ~path:"Context.Tx.SignedBy" ~expected:"tx" tx;
+      validate_canonical_component ~path:"Context.Tx.SignedBy"
+        ~expected:"signedby" method_name;
+      Require_cardano (Cardano_signed_by signer)
+    }
+  | REQUIRE context = IDENT DOT validity = IDENT DOT method_name = IDENT
+      LPAREN n = INT RPAREN
+    {
+      validate_canonical_component ~path:"Context.Validity.StartsAtOrAfter"
+        ~expected:"context" context;
+      validate_canonical_component ~path:"Context.Validity.StartsAtOrAfter"
+        ~expected:"validity" validity;
+      validate_canonical_component ~path:"Context.Validity.StartsAtOrAfter"
+        ~expected:"startsatorafter" method_name;
+      Require_cardano (Cardano_validity_starts_at_or_after n)
+    }
+  | REQUIRE context = IDENT DOT tx = IDENT DOT method_name = IDENT
+      LPAREN addr = IDENT COMMA n = INT RPAREN
+    {
+      validate_canonical_component ~path:"Context.Tx.ValuePaidToAtLeast"
+        ~expected:"context" context;
+      validate_canonical_component ~path:"Context.Tx.ValuePaidToAtLeast"
+        ~expected:"tx" tx;
+      validate_canonical_component ~path:"Context.Tx.ValuePaidToAtLeast"
+        ~expected:"valuepaidtoatleast" method_name;
+      Require_cardano (Cardano_value_paid_to_at_least (addr, n))
+    }
+  | REQUIRE context = IDENT DOT tx = IDENT DOT method_name = IDENT
+      LPAREN threshold = INT COMMA authorized = separated_nonempty_list(COMMA, IDENT)
+      RPAREN
+    {
+      validate_canonical_component ~path:"Context.Tx.SignerCountAtLeast"
+        ~expected:"context" context;
+      validate_canonical_component ~path:"Context.Tx.SignerCountAtLeast"
+        ~expected:"tx" tx;
+      validate_canonical_component ~path:"Context.Tx.SignerCountAtLeast"
+        ~expected:"signercountatleast" method_name;
+      Require_cardano (Cardano_signer_count_at_least (threshold, authorized))
+    }
   | REQUIRE_TRUE { Require (Bool true, "require-true") }
   | REQUIRE_FALSE { Require (Bool false, "require-false") }
   | REQUIRE_EQ a = operand b = operand

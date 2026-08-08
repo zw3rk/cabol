@@ -6226,6 +6226,256 @@ let test_w11_vesting_source_programs _ =
        (Eval_reference.evaluate_validator_with_data refund_arts
           (claim_data [ "other" ] 1)))
 
+(* -------------------------------------------------------------------------- *)
+(* PC-ID-02: canonical Wirth Cardano predicates through the public frontend   *)
+(* -------------------------------------------------------------------------- *)
+
+let pc_id02_fc01_source =
+  "program CanonicalClaim;\n\
+   begin\n\
+     require Context.Tx.SignedBy(ben);\n\
+     require Context.Validity.StartsAtOrAfter(1000);\n\
+     require Context.Tx.ValuePaidToAtLeast(ben, 40);\n\
+     accept\n\
+   end.\n"
+
+let pc_id02_fc03_source =
+  "program CanonicalThreshold;\n\
+   begin\n\
+     require Context.Tx.SignerCountAtLeast(2, a1, a2, a3);\n\
+     accept\n\
+   end.\n"
+
+let pc_id02_fc01_legacy_source =
+  "program LegacyClaim\n\
+   require-tx-signed-by ben\n\
+   require-tx-lower-bound 1000\n\
+   require-tx-value-paid-to ben 40\n\
+   accept\n"
+
+let pc_id02_fc03_legacy_source =
+  "program LegacyThreshold\n\
+   require-tx-signer-count 2 a1 a2 a3\n\
+   accept\n"
+
+let pc_id02_parse source =
+  match Pascard.Parse.of_string source with
+  | Error msg -> assert_failure ("PC-ID-02 parse: " ^ msg)
+  | Ok program -> program
+
+let pc_id02_residual_artifacts ~label source =
+  let out = Pascard.compile_source source in
+  assert_artifacts_ok ~label out;
+  match out.artifacts with
+  | None -> assert_failure (label ^ ": missing artifacts")
+  | Some artifacts ->
+      assert_equal ~msg:(label ^ ": residual mode")
+        (Some Backend_artifacts.Residual) artifacts.residual_mode;
+      assert_equal ~msg:(label ^ ": residual stamp") "[RESIDUAL-SC]"
+        (Backend_artifacts.cli_stamp_of_option artifacts.residual_mode);
+      artifacts
+
+let test_pc_id02_parse_fc01_ast _ =
+  let program = pc_id02_parse pc_id02_fc01_source in
+  match program.body with
+  | Pascard.Ast.Seq
+      ( Pascard.Ast.Require_cardano (Pascard.Ast.Cardano_signed_by "ben"),
+        Pascard.Ast.Seq
+          ( Pascard.Ast.Require_cardano
+              (Pascard.Ast.Cardano_validity_starts_at_or_after 1000),
+            Pascard.Ast.Seq
+              ( Pascard.Ast.Require_cardano
+                  (Pascard.Ast.Cardano_value_paid_to_at_least ("ben", 40)),
+                Pascard.Ast.Accept ) ) ) ->
+      ()
+  | _ -> assert_failure "FC01 canonical AST predicates did not parse exactly"
+
+let test_pc_id02_parse_fc03_ast _ =
+  let program = pc_id02_parse pc_id02_fc03_source in
+  match program.body with
+  | Pascard.Ast.Seq
+      ( Pascard.Ast.Require_cardano
+          (Pascard.Ast.Cardano_signer_count_at_least
+             (2, [ "a1"; "a2"; "a3" ])),
+        Pascard.Ast.Accept ) ->
+      ()
+  | _ -> assert_failure "FC03 canonical AST predicate did not parse exactly"
+
+let test_pc_id02_lower_fc01_scalar _ =
+  let program = pc_id02_parse pc_id02_fc01_source in
+  match Pascard.Lower.lower_program program with
+  | Ok
+      (Pascard.Lower.Cardano
+         (Pascard.Lower.Scalar
+           {
+             signers = [ "ben" ];
+             deadline = Some 1000;
+             paid = Some ("ben", 40);
+           })) ->
+      ()
+  | Ok _ -> assert_failure "FC01 did not lower to the expected Scalar plan"
+  | Error msg -> assert_failure ("FC01 lower failed: " ^ msg)
+
+let test_pc_id02_lower_fc03_threshold _ =
+  let program = pc_id02_parse pc_id02_fc03_source in
+  match Pascard.Lower.lower_program program with
+  | Ok
+      (Pascard.Lower.Cardano
+         (Pascard.Lower.Threshold
+            { threshold = 2; authorized = [ "a1"; "a2"; "a3" ] }))
+    ->
+      ()
+  | Ok _ -> assert_failure "FC03 did not lower to the expected Threshold plan"
+  | Error msg -> assert_failure ("FC03 lower failed: " ^ msg)
+
+let test_pc_id02_compile_canonical_residual_stamps _ =
+  ignore (pc_id02_residual_artifacts ~label:"FC01 canonical"
+            pc_id02_fc01_source);
+  ignore (pc_id02_residual_artifacts ~label:"FC03 canonical"
+            pc_id02_fc03_source)
+
+let pc_id02_acceptance ~label ~expected canonical legacy data =
+  let canonical_ok =
+    Eval_reference.is_unit_success
+      (Eval_reference.evaluate_validator_with_data canonical data)
+  in
+  let legacy_ok =
+    Eval_reference.is_unit_success
+      (Eval_reference.evaluate_validator_with_data legacy data)
+  in
+  assert_equal ~msg:(label ^ ": canonical result") expected canonical_ok;
+  assert_equal ~msg:(label ^ ": legacy result") expected legacy_ok;
+  assert_equal ~msg:(label ^ ": canonical/legacy agreement") legacy_ok
+    canonical_ok
+
+let test_pc_id02_fc01_matches_legacy _ =
+  let canonical = pc_id02_residual_artifacts ~label:"FC01 canonical"
+      pc_id02_fc01_source
+  in
+  let legacy = pc_id02_residual_artifacts ~label:"FC01 legacy"
+      pc_id02_fc01_legacy_source
+  in
+  let fixture = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let data ~signatories ~validity_lower ~paid =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories ~validity_lower
+      ~output_addrs:[ ("ben", paid) ] fixture
+  in
+  pc_id02_acceptance ~label:"FC01 accept" ~expected:true canonical legacy
+    (data ~signatories:[ "ben" ] ~validity_lower:2000 ~paid:50);
+  pc_id02_acceptance ~label:"FC01 bad signer" ~expected:false canonical legacy
+    (data ~signatories:[ "other" ] ~validity_lower:2000 ~paid:50);
+  pc_id02_acceptance ~label:"FC01 early validity" ~expected:false canonical
+    legacy (data ~signatories:[ "ben" ] ~validity_lower:500 ~paid:50);
+  pc_id02_acceptance ~label:"FC01 low paid" ~expected:false canonical legacy
+    (data ~signatories:[ "ben" ] ~validity_lower:2000 ~paid:39)
+
+let test_pc_id02_fc03_matches_legacy _ =
+  let canonical = pc_id02_residual_artifacts ~label:"FC03 canonical"
+      pc_id02_fc03_source
+  in
+  let legacy = pc_id02_residual_artifacts ~label:"FC03 legacy"
+      pc_id02_fc03_legacy_source
+  in
+  let fixture = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let data signatories =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories fixture
+  in
+  pc_id02_acceptance ~label:"FC03 two-of-three" ~expected:true canonical legacy
+    (data [ "a1"; "a2" ]);
+  pc_id02_acceptance ~label:"FC03 one-of-three" ~expected:false canonical legacy
+    (data [ "a1" ])
+
+let test_pc_id02_scalar_identifier_compatibility _ =
+  let source =
+    "program ScalarCompatibility\n\
+     params tx\n\
+     let validity = 1\n\
+     require-eq validity 1\n\
+     accept\n"
+  in
+  let program = pc_id02_parse source in
+  assert_equal [ "tx" ] program.params;
+  (match program.body with
+  | Pascard.Ast.Let ("validity", Pascard.Ast.Int 1, _) -> ()
+  | _ -> assert_failure "scalar compatibility did not bind validity");
+  assert_artifacts_ok ~label:"scalar identifier compatibility"
+    (Pascard.compile_source source)
+
+let assert_pc_id02_parse_error source =
+  match Pascard.Parse.of_string source with
+  | Ok _ -> assert_failure "malformed canonical source unexpectedly parsed"
+  | Error msg ->
+      assert_bool "canonical parse error is non-empty" (String.trim msg <> "");
+      assert_bool "canonical parse error is PasCard parse"
+        (contains_substr msg "PasCard parse");
+      assert_bool ("canonical parse error is located: " ^ msg)
+        (contains_substr msg "line ");
+      assert_bool ("canonical parse error includes a column: " ^ msg)
+        (contains_substr msg "column")
+
+let test_pc_id02_malformed_canonical_paths _ =
+  List.iter
+    assert_pc_id02_parse_error
+    [
+      "program BadPath;\n\
+       begin\n\
+         require Context.Tx.NotSignedBy(ben);\n\
+         accept\n\
+       end.\n";
+      "program BadArity;\n\
+       begin\n\
+         require Context.Tx.SignedBy(ben, other);\n\
+         accept\n\
+       end.\n";
+      "program BadPunctuation;\n\
+       begin\n\
+         require Context.Tx.SignedBy(ben;\n\
+         accept\n\
+       end.\n";
+    ]
+
+let assert_pc_id02_lower_error source =
+  let out = Pascard.compile_source source in
+  assert_equal ~msg:"invalid canonical plan has no artifacts" None out.artifacts;
+  assert_bool "invalid canonical plan reports a lower error"
+    (List.exists
+       (fun (diagnostic : Diagnostic.t) -> diagnostic.code = "PC-LOWER")
+       out.diagnostics)
+
+let test_pc_id02_invalid_canonical_plans_fail_lower _ =
+  assert_pc_id02_lower_error
+    "program BadThreshold;\n\
+     begin\n\
+       require Context.Tx.SignerCountAtLeast(0, a1, a2, a3);\n\
+       accept\n\
+     end.\n";
+  assert_pc_id02_lower_error
+    "program MixedThreshold;\n\
+     begin\n\
+       require Context.Tx.SignerCountAtLeast(2, a1, a2, a3);\n\
+       require Context.Tx.SignedBy(ben);\n\
+       accept\n\
+     end.\n"
+
+let test_pc_id02_canonical_non_spending_fails_closed _ =
+  let source =
+    "program MintingCanonical;\n\
+     purpose minting\n\
+     begin\n\
+       require Context.Tx.SignedBy(ben);\n\
+       accept\n\
+     end.\n"
+  in
+  let out = Pascard.compile_source source in
+  assert_equal ~msg:"non-Spending canonical has no artifacts" None out.artifacts;
+  assert_bool "non-Spending canonical has an error"
+    (Diagnostic.has_error out.diagnostics);
+  assert_bool "non-Spending canonical names Spending"
+    (List.exists
+       (fun (diagnostic : Diagnostic.t) ->
+         contains_substr (String.lowercase_ascii diagnostic.message) "spending")
+       out.diagnostics)
+
 let assert_public_residual_artifact ~label source =
   let out = Pascard.compile_source source in
   assert_artifacts_ok ~label out;
@@ -6368,6 +6618,28 @@ let test_pc_id01_residual_purpose_override_fails_closed _ =
 let suite =
   "pascard"
   >::: [
+         "PC-ID-02 parse FC01 canonical AST"
+         >:: test_pc_id02_parse_fc01_ast;
+         "PC-ID-02 parse FC03 canonical AST"
+         >:: test_pc_id02_parse_fc03_ast;
+         "PC-ID-02 lower FC01 Scalar plan"
+         >:: test_pc_id02_lower_fc01_scalar;
+         "PC-ID-02 lower FC03 Threshold plan"
+         >:: test_pc_id02_lower_fc03_threshold;
+         "PC-ID-02 canonical residual stamps"
+         >:: test_pc_id02_compile_canonical_residual_stamps;
+         "PC-ID-02 FC01 canonical matches legacy"
+         >:: test_pc_id02_fc01_matches_legacy;
+         "PC-ID-02 FC03 canonical matches legacy"
+         >:: test_pc_id02_fc03_matches_legacy;
+         "PC-ID-02 scalar identifier compatibility"
+         >:: test_pc_id02_scalar_identifier_compatibility;
+         "PC-ID-02 malformed canonical paths fail located"
+         >:: test_pc_id02_malformed_canonical_paths;
+         "PC-ID-02 invalid plans fail in lowering"
+         >:: test_pc_id02_invalid_canonical_plans_fail_lower;
+         "PC-ID-02 canonical non-Spending fails closed"
+         >:: test_pc_id02_canonical_non_spending_fails_closed;
          "PC-ID-01 legacy residual positive routes"
          >:: test_pc_id01_legacy_positive_routes;
          "PC-ID-01 malformed residual scaffolding fails closed"

@@ -13,6 +13,18 @@ open Cabol_backend
 open Cabol_kernel
 open Cabol_cps
 
+type cardano_plan =
+  | Scalar of {
+      signers : string list;
+      deadline : int option;
+      paid : (string * int) option;
+    }
+  | Threshold of { threshold : int; authorized : string list }
+
+type lowered_program =
+  | Cps of Cabol_cps.Cps_ast.program
+  | Cardano of cardano_plan
+
 let span_for (name : string) : Cps_builder.span =
   Cps_builder.synthetic_span ~filename:("pascard:" ^ name) ()
 
@@ -294,6 +306,7 @@ let rec continue_after (body : Ast.stmt) (cont : Ast.stmt) : Ast.stmt =
   | Ast.If (c, t, e) ->
       Ast.If (c, continue_after t cont, continue_after e cont)
   | Ast.Require (e, m) -> Ast.Seq (Ast.Require (e, m), cont)
+  | Ast.Require_cardano p -> Ast.Seq (Ast.Require_cardano p, cont)
   | Ast.RequireLovelaceLeq r -> Ast.Seq (Ast.RequireLovelaceLeq r, cont)
   | Ast.RequireValueLeq r -> Ast.Seq (Ast.RequireValueLeq r, cont)
   | Ast.Call_stmt (n, a) -> Ast.Seq (Ast.Call_stmt (n, a), cont)
@@ -420,6 +433,10 @@ let rec lower_stmt ~(funs : Ast.fun_decl list) (env : string list)
       match desugar_require ~funs e msg Ast.Accept with
       | Error m -> Error m
       | Ok s' -> lower_stmt ~funs env sp s')
+  | Ast.Require_cardano _ ->
+      Error
+        "PasCard lower: canonical Cardano requirements must be lowered as a \
+         complete sequence ending in accept"
   | Ast.Call_stmt (name, args) -> (
       match inline_call_stmt ~funs name args with
       | Error m -> Error m
@@ -443,6 +460,10 @@ let rec lower_stmt ~(funs : Ast.fun_decl list) (env : string list)
           match desugar_require ~funs e msg b with
           | Error m -> Error m
           | Ok s' -> lower_stmt ~funs env sp s')
+      | Ast.Require_cardano _ ->
+          Error
+            "PasCard lower: canonical Cardano requirements cannot be mixed \
+             with scalar statements"
       | Ast.RequireLovelaceLeq { need; have; message } ->
           lower_stmt ~funs env sp
             (desugar_lovelace_leq ~need ~have ~message b)
@@ -613,7 +634,8 @@ let inject_host_metadata (p : Ast.program) (body : Ast.stmt) : Ast.stmt =
       in
       Ast.Let ("own_ref_index", Ast.Int view.own_ref.index, body)
 
-let to_cps (p : Ast.program) : (Cps_ast.program, string) result =
+let lower_scalar_program (p : Ast.program) :
+    (Cps_ast.program, string) result =
   if String.trim p.name = "" then Error "PasCard lower: empty program name"
   else
     let () = reset_names () in
@@ -641,3 +663,176 @@ let to_cps (p : Ast.program) : (Cps_ast.program, string) result =
         | Error msg -> Error msg
         | Ok body ->
             Ok (Cps_builder.program ~name:p.name ~params:p.params ~body ()))
+
+let rec contains_cardano_stmt (s : Ast.stmt) : bool =
+  match s with
+  | Ast.Require_cardano _ -> true
+  | Ast.If (_, t, e) -> contains_cardano_stmt t || contains_cardano_stmt e
+  | Ast.Seq (a, b) -> contains_cardano_stmt a || contains_cardano_stmt b
+  | Ast.Let (_, _, body) -> contains_cardano_stmt body
+  | Ast.Case { arms; default; _ } ->
+      List.exists (fun (_, body) -> contains_cardano_stmt body) arms
+      || contains_cardano_stmt default
+  | Ast.Accept
+  | Ast.Reject _
+  | Ast.Require _
+  | Ast.RequireLovelaceLeq _
+  | Ast.RequireValueLeq _
+  | Ast.Call_stmt _ ->
+      false
+
+let first_duplicate xs =
+  let rec go seen = function
+    | [] -> None
+    | x :: rest ->
+        if List.mem x seen then Some x else go (x :: seen) rest
+  in
+  go [] xs
+
+let validate_nonempty_distinct ~(what : string) (names : string list) :
+    (unit, string) result =
+  if names = [] then
+    Error (Printf.sprintf "PasCard lower: %s must be non-empty" what)
+  else
+    match List.find_opt (fun name -> String.trim name = "") names with
+    | Some _ ->
+        Error (Printf.sprintf "PasCard lower: %s contains an empty name" what)
+    | None -> (
+        match first_duplicate names with
+        | Some duplicate ->
+            Error
+              (Printf.sprintf "PasCard lower: %s contains duplicate name %S" what
+                duplicate)
+        | None -> Ok ())
+
+let add_once_option ~(label : string) (slot : 'a option ref) (value : 'a) :
+    (unit, string) result =
+  match !slot with
+  | Some _ ->
+      Error
+        (Printf.sprintf
+           "PasCard lower: canonical plan allows exactly one %s predicate"
+           label)
+  | None ->
+      slot := Some value;
+      Ok ()
+
+let cardano_plan_of_predicates (predicates : Ast.cardano_predicate list) :
+    (cardano_plan, string) result =
+  let signers = ref [] in
+  let deadline : int option ref = ref None in
+  let paid : (string * int) option ref = ref None in
+  let threshold : int option ref = ref None in
+  let authorized : string list option ref = ref None in
+  let rec collect = function
+    | [] -> Ok ()
+    | Ast.Cardano_signed_by signer :: rest -> (
+        match
+          validate_nonempty_distinct ~what:"authorized signers"
+            (signer :: !signers)
+        with
+        | Error _ as error -> error
+        | Ok () ->
+            signers := !signers @ [ signer ];
+            collect rest)
+    | Ast.Cardano_validity_starts_at_or_after n :: rest -> (
+        match add_once_option ~label:"validity lower bound" deadline n with
+        | Error _ as error -> error
+        | Ok () -> collect rest)
+    | Ast.Cardano_value_paid_to_at_least (addr, n) :: rest -> (
+        match add_once_option ~label:"paid-to-at-least" paid (addr, n) with
+        | Error _ as error -> error
+        | Ok () -> collect rest)
+    | Ast.Cardano_signer_count_at_least (n, names) :: rest -> (
+        match add_once_option ~label:"signer threshold" threshold n with
+        | Error _ as error -> error
+        | Ok () -> (
+            match
+              add_once_option ~label:"signer threshold" authorized names
+            with
+            | Error _ as error -> error
+            | Ok () -> collect rest))
+  in
+  match collect predicates with
+  | Error _ as error -> error
+  | Ok () -> (
+      match (!threshold, !authorized) with
+      | Some n, Some names ->
+          if !signers <> [] || !deadline <> None || !paid <> None then
+            Error
+              "PasCard lower: signer threshold cannot be mixed with scalar \
+               signer, validity, or paid-to predicates"
+          else if n < 1 || n > List.length names then
+            Error
+              (Printf.sprintf
+                "PasCard lower: signer threshold must satisfy 1 <= N <= M \
+                 (got N=%d, M=%d)"
+                n (List.length names))
+          else (
+            match
+              validate_nonempty_distinct ~what:"authorized signers" names
+            with
+            | Error _ as error -> error
+            | Ok () -> Ok (Threshold { threshold = n; authorized = names }))
+      | None, None ->
+          if !signers = [] && !deadline = None && !paid = None then
+            Error "PasCard lower: canonical plan has no predicates"
+          else
+            Ok
+              (Scalar
+                 { signers = !signers; deadline = !deadline; paid = !paid })
+      | _ ->
+          Error
+            "PasCard lower: signer threshold requires both a threshold and \
+            authorized signers")
+
+let canonical_predicates (s : Ast.stmt) :
+    (Ast.cardano_predicate list, string) result =
+  let rec collect acc = function
+    | Ast.Require_cardano _ ->
+        Error
+        "PasCard lower: canonical Cardano requirements must end with accept"
+    | Ast.Seq (Ast.Require_cardano predicate, rest) ->
+        collect (predicate :: acc) rest
+    | Ast.Accept ->
+        if acc = [] then
+          Error
+            "PasCard lower: canonical Cardano program needs at least one \
+            requirement"
+        else Ok (List.rev acc)
+    | Ast.Seq _ ->
+        Error
+          "PasCard lower: canonical Cardano program must be a sequence of \
+           requirements ending in accept"
+    | _ ->
+        Error
+          "PasCard lower: canonical Cardano program permits only require \
+           predicates followed by accept"
+  in
+  collect [] s
+
+let lower_program (p : Ast.program) : (lowered_program, string) result =
+  if contains_cardano_stmt p.body then
+    if p.functions <> [] then
+      Error
+        "PasCard lower: canonical Cardano programs do not support function \
+         declarations"
+    else
+      match canonical_predicates p.body with
+      | Error _ as error -> error
+      | Ok predicates -> (
+          match cardano_plan_of_predicates predicates with
+          | Error _ as error -> error
+          | Ok plan -> Ok (Cardano plan))
+  else
+    match lower_scalar_program p with
+    | Error _ as error -> error
+    | Ok cps -> Ok (Cps cps)
+
+let to_cps (p : Ast.program) : (Cps_ast.program, string) result =
+  match lower_program p with
+  | Error _ as error -> error
+  | Ok (Cps cps) -> Ok cps
+  | Ok (Cardano _) ->
+      Error
+        "PasCard lower: canonical Cardano program is a residual plan, not CPS"

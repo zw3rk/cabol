@@ -90,7 +90,14 @@ let add_projection (schema : schema) ~(path : string list) ~element ~axis =
 type checked_expr = {
   source : Syntax.expr Syntax.located;
   typ : typ;
+  form : checked_form;
 }
+
+and checked_form =
+  | Checked_string_literal of string
+  | Checked_projection
+  | Checked_reduction of Syntax.reduction * checked_expr
+  | Checked_membership of checked_expr * checked_expr
 
 type checked_binding = {
   source_binding : Syntax.binding Syntax.located;
@@ -115,7 +122,8 @@ let find_projection schema path =
 let rec infer schema expression =
   let source = expression in
   match expression.Syntax.node with
-  | Syntax.String_literal _ -> Ok { source; typ = Scalar String }
+  | Syntax.String_literal value ->
+      Ok { source; typ = Scalar String; form = Checked_string_literal value }
   | Syntax.Projection path ->
       (match find_projection schema path with
        | Some projection ->
@@ -123,6 +131,7 @@ let rec infer schema expression =
              {
                source;
                typ = Array (projection.element, projection.axis);
+               form = Checked_projection;
              }
        | None ->
            error ~code:"KARD-E2001" expression
@@ -132,8 +141,20 @@ let rec infer schema expression =
        | Error _ as error -> error
        | Ok checked ->
            (match checked.typ with
-            | Array (Integer, _) -> Ok { source; typ = Scalar Integer }
-            | Array (Value, _) -> Ok { source; typ = Scalar Value }
+            | Array (Integer, _) ->
+                Ok
+                  {
+                    source;
+                    typ = Scalar Integer;
+                    form = Checked_reduction (Syntax.Sum, checked);
+                  }
+            | Array (Value, _) ->
+                Ok
+                  {
+                    source;
+                    typ = Scalar Value;
+                    form = Checked_reduction (Syntax.Sum, checked);
+                  }
             | typ ->
                 error ~code:"KARD-E2002" expression
                   (Printf.sprintf "sum reduction requires Integer or Value array, got %s"
@@ -145,7 +166,12 @@ let rec infer schema expression =
        | Ok literal_type, Ok projection_type ->
            (match literal_type.typ, projection_type.typ with
             | Scalar String, Array (Payment_key_hash, Signer) ->
-                Ok { source; typ = Scalar Boolean }
+                Ok
+                  {
+                    source;
+                    typ = Scalar Boolean;
+                    form = Checked_membership (literal_type, projection_type);
+                  }
             | left, right ->
                 error ~code:"KARD-E2003" expression
                   (Printf.sprintf

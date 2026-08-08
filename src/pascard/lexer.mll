@@ -27,6 +27,7 @@ let keywords =
       ("record", RECORD);
       ("accept", ACCEPT);
       ("reject", REJECT);
+      ("require", REQUIRE);
       ("let", LET);
       ("function", FUNCTION);
       ("end-function", END_FUNCTION);
