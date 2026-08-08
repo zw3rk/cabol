@@ -8,7 +8,8 @@
       ACCEPT
 
     Wave 11: REJECT is a hard error on residual SC route (D010);
-    unknown lines and malformed ints are hard errors (D009);
+    once any residual candidate appears, unknown/ordinary lines and malformed
+    ints are hard errors (D009); duplicate validity/payment legs are rejected;
     multi HAS_SIGNER is residual And (D011). SIGNER_COUNT is a distinct,
     strict route and cannot combine with legacy residual clauses. No LINQ. *)
 
@@ -66,45 +67,54 @@ let is_noise s =
   || (String.length t > 0 && t.[0] = '\'')
   || String.starts_with ~prefix:"REM" (String.uppercase_ascii t)
 
+let line_tokens line =
+  line |> String.split_on_char ' ' |> List.map String.trim
+  |> List.filter (( <> ) "")
+
+let is_residual_candidate line =
+  match line_tokens line |> List.map String.uppercase_ascii with
+  | "REQUIRE" :: keyword :: _ ->
+      List.mem keyword
+        [ "HAS_SIGNER"; "TX_LOWER_BOUND"; "VALUE_PAID_TO"; "SIGNER_COUNT" ]
+  | _ -> false
+
 let parse_legs (src : string) : parse_result =
   let lines =
     src |> String.split_on_char '\n'
     |> List.map String.trim
     |> List.filter (fun s -> not (is_noise s) && String.length s > 0 && s.[0] <> '\'')
   in
+  let residual_candidate = List.exists is_residual_candidate lines in
   let legs = ref [] in
   let hit = ref false in
   let legacy_seen = ref false in
   let count_seen : count_clause option ref = ref None in
-  let count_attempted = ref false in
-  let accept_extra = ref false in
+  let valid_seen = ref false in
+  let paid_seen = ref false in
   let err = ref None in
   List.iter
     (fun line ->
       if !err = None then
         let u = String.uppercase_ascii line in
-        let toks =
-          line |> String.split_on_char ' ' |> List.map String.trim
-          |> List.filter (( <> ) "")
-        in
+        let toks = line_tokens line in
         let ut = List.map String.uppercase_ascii toks in
-        (match ut with
-        | "REQUIRE" :: "SIGNER_COUNT" :: _ -> count_attempted := true
-        | _ -> ());
         match (ut, toks) with
-        | "PROGRAM" :: _, _ -> ()
-        | "ACCEPT" :: rest, _ when rest <> [] ->
-            if !count_attempted then (
-              hit := true;
-              err :=
-                Some
-                  (Printf.sprintf
-                     "residual SC surface: trailing tokens after ACCEPT %S"
-                     line))
-            else accept_extra := true
+        | "PROGRAM" :: _, _ when not residual_candidate -> ()
+        | [ "PROGRAM"; _ ], _ -> ()
+        | "PROGRAM" :: _, _ ->
+            err :=
+              Some
+                (Printf.sprintf
+                   "residual SC surface: malformed PROGRAM line %S" line)
+        | "ACCEPT" :: _ :: _, _ when residual_candidate ->
+            hit := true;
+            err :=
+              Some
+                (Printf.sprintf
+                   "residual SC surface: trailing tokens after ACCEPT %S" line)
         | "ACCEPT" :: _, _ -> ()
-        | "REQUIRE" :: "SIGNER_COUNT" :: _,
-          _ :: _ :: _ :: _ :: _ when !legacy_seen ->
+        | "REQUIRE" :: "SIGNER_COUNT" :: _, _ :: _ :: _ :: _ :: _ when
+            !legacy_seen ->
             hit := true;
             err :=
               Some
@@ -182,7 +192,8 @@ let parse_legs (src : string) : parse_result =
                 (Printf.sprintf
                    "residual SC surface: malformed SIGNER_COUNT REQUIRE %S"
                    line)
-        | "REJECT" :: _, _ when !hit ->
+        | "REJECT" :: _, _ when residual_candidate ->
+            hit := true;
             err :=
               Some
                 "residual SC surface: REJECT is not allowed (use ACCEPT; \
@@ -209,13 +220,20 @@ let parse_legs (src : string) : parse_result =
                    legacy residual clauses"
             else (
               legacy_seen := true;
-              match int_of_string_opt n with
-              | Some d -> legs := Valid d :: !legs
-              | None ->
-                  err :=
-                    Some
-                      (Printf.sprintf
-                         "residual SC surface: invalid TX_LOWER_BOUND %S" n)))
+              if !valid_seen then
+                err :=
+                  Some
+                    "residual SC surface: multiple TX_LOWER_BOUND clauses \
+                     are not allowed"
+              else (
+                valid_seen := true;
+                match int_of_string_opt n with
+                | Some d -> legs := Valid d :: !legs
+                | None ->
+                    err :=
+                      Some
+                        (Printf.sprintf
+                           "residual SC surface: invalid TX_LOWER_BOUND %S" n))))
         | [ "REQUIRE"; "VALUE_PAID_TO"; _; ">="; _ ], [ _; _; addr; _; n ] -> (
             hit := true;
             if !count_seen <> None then
@@ -225,14 +243,21 @@ let parse_legs (src : string) : parse_result =
                    legacy residual clauses"
             else (
               legacy_seen := true;
-              match int_of_string_opt n with
-              | Some need -> legs := Paid (strip_q addr, need) :: !legs
-              | None ->
-                  err :=
-                    Some
-                      (Printf.sprintf
-                         "residual SC surface: invalid VALUE_PAID_TO need %S"
-                         n)))
+              if !paid_seen then
+                err :=
+                  Some
+                    "residual SC surface: multiple VALUE_PAID_TO clauses \
+                     are not allowed"
+              else (
+                paid_seen := true;
+                match int_of_string_opt n with
+                | Some need -> legs := Paid (strip_q addr, need) :: !legs
+                | None ->
+                    err :=
+                      Some
+                        (Printf.sprintf
+                           "residual SC surface: invalid VALUE_PAID_TO need %S"
+                           n))))
         | _ when String.starts_with ~prefix:"REQUIRE HAS_SIGNER" u
                  || String.starts_with ~prefix:"REQUIRE TX_LOWER" u
                  || String.starts_with ~prefix:"REQUIRE VALUE_PAID" u ->
@@ -242,6 +267,11 @@ let parse_legs (src : string) : parse_result =
               Some
                 (Printf.sprintf
                    "residual SC surface: malformed residual REQUIRE %S" line)
+        | _ when residual_candidate ->
+            err :=
+              Some
+                (Printf.sprintf
+                   "residual SC surface: unknown line (not allowed) %S" line)
         | _ when !hit ->
             err :=
               Some
@@ -254,10 +284,7 @@ let parse_legs (src : string) : parse_result =
   match !err with
   | Some msg -> Residual_error msg
   | None ->
-      if !count_seen <> None && !accept_extra then
-        Residual_error
-          "residual SC surface: trailing tokens after ACCEPT are not allowed"
-      else if !count_seen <> None && !legacy_seen then
+      if !count_seen <> None && !legacy_seen then
         Residual_error
           "residual SC surface: SIGNER_COUNT cannot be mixed with legacy \
            residual clauses"

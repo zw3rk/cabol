@@ -49,4 +49,10 @@ until real universal lift + Valid product receipt land (not Isolation A alone).
 Product theorem type to match (exact interface from generated Obligations):
 `hypotheses ctx → isSuccessful (applied_bank_09_twin_bank_double_satisfaction_defect.prop ctx)`.
 
-Replay: `lake env lean --tstack=1048576 CabolBlaster/TheoremsDeep.lean`
+Diagnostic replay (still bounded; larger stack is not a success criterion):
+`lake env lean --tstack=65520 CabolBlaster/PreparedDeep.lean`. Wave-7 avoided
+the default-stack exit 134 but timed out at both 120s and 300s. The subsequent
+explicit CEK worklist trampoline also removed exit 134 and compiled against the
+pinned dependency, but a fresh fuel-10000 `PreparedDeep` still timed out at
+900s (exit 124). Free-leaf is machine-locked as `hard-deferred-by-proof`; reopen
+only for a materially different residual abstraction/proof cutpoint.

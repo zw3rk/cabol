@@ -1,6 +1,6 @@
 # Blaster fixture status (machine-derived)
 
-Generated: `2026-08-08T05:50:29Z` — **do not hand-edit**.
+Generated: `2026-08-08T07:20:24Z` — **do not hand-edit**.
 Regenerate: `make blaster-status` / `python3 scripts/blaster_status.py --write`.
 
 Corpus: **24** fixtures; **product-closed: 24**.
@@ -21,6 +21,10 @@ config/token-escape semantics; those live mainly in theorem hyps (R4 label).
 PinSpec transport direction set: `both` for hybrid banks, `reverse-only`
 for bank-10 (forward is Falsified by proof; counterexample recorded in
 `test/blaster_evidence/bank-10-transfer-pinspec-falsified.json`) and bank-09.
+Bank-09 is architecture-locked as `freeLeafStatus=hard-deferred-by-proof`
+and `universalLiftRebuild=trusted-digest-only`: its committed Valid evidence
+remains digest-checked, while live fuel-10000 free-leaf/UL rebuilding is not
+a product gate.
 
 | ID | path | residualReject | residualFidelity | bugInResidual | pinSpecDir | result | productClosed | status |
 |----|------|----------------|------------------|---------------|------------|--------|---------------|--------|

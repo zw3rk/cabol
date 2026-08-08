@@ -951,6 +951,10 @@ let test_w8_cli_stamp_mapping _ =
 let test_w11_signer_count_ge _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
   let auth = [ "a1"; "a2"; "a3" ] in
+  let sc_one =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "a1" ] ~validity_lower:1 ~output_addrs:[ ("x", 1) ] fx
+  in
   let sc_exact =
     Cabol_kernel.Sc_fixture.to_script_context_data
       ~signatories:[ "a1"; "a2"; "other" ] ~validity_lower:1
@@ -966,21 +970,89 @@ let test_w11_signer_count_ge _ =
       ~signatories:[ "a1"; "a2"; "a3" ] ~validity_lower:1
       ~output_addrs:[ ("x", 1) ] fx
   in
+  let out_min =
+    Residual_sc_pred.compile_signer_count_ge ~authorized:auth ~threshold:1 ()
+  in
+  let out_max =
+    Residual_sc_pred.compile_signer_count_ge ~authorized:auth ~threshold:3 ()
+  in
+  let _, ev_min =
+    Residual_sc_pred.eval_signer_count_ge ~authorized:auth ~threshold:1 sc_one
+  in
+  let _, ev_max =
+    Residual_sc_pred.eval_signer_count_ge ~authorized:auth ~threshold:3 sc_all
+  in
   let out, ev_exact =
     Residual_sc_pred.eval_signer_count_ge ~authorized:auth ~threshold:2 sc_exact
   in
   let _, ev_below =
     Residual_sc_pred.eval_signer_count_ge ~authorized:auth ~threshold:2 sc_below
   in
-  let _, ev_above =
-    Residual_sc_pred.eval_signer_count_ge ~authorized:auth ~threshold:4 sc_all
-  in
+  (match (out_min.artifacts, out_max.artifacts) with
+  | Some _, Some _ -> ()
+  | _ -> assert_failure "W11 N-of-M valid boundary compile");
+  assert_bool "W11 N-of-M threshold 1 +" (Eval_reference.is_unit_success ev_min);
+  assert_bool "W11 N-of-M threshold M +" (Eval_reference.is_unit_success ev_max);
   assert_bool "W11 N-of-M exact threshold +" (Eval_reference.is_unit_success ev_exact);
   assert_bool "W11 N-of-M below threshold −" (Eval_reference.is_failure ev_below);
-  assert_bool "W11 N-of-M threshold above M −"
-    (Eval_reference.is_failure ev_above);
   assert_bool "W11 N-of-M stamp"
     (String.equal (Residual_sc_pred.residual_sc_stamp out) "[RESIDUAL-SC]")
+
+let assert_invalid_signer_count ~label ~message_part thunk =
+  let result =
+    try
+      thunk ();
+      `Returned
+    with
+    | Invalid_argument message -> `Invalid_argument message
+    | exn -> `Other exn
+  in
+  match result with
+  | `Invalid_argument message ->
+      assert_bool
+        (Printf.sprintf "%s: expected actionable message, got %S" label message)
+        (string_contains ~affix:message_part message)
+  | `Returned ->
+      assert_failure (label ^ ": expected Invalid_argument")
+  | `Other exn ->
+      assert_failure
+        (Printf.sprintf "%s: expected Invalid_argument, got %s" label
+           (Printexc.to_string exn))
+
+let test_w11_signer_count_ge_validation _ =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let sc =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~signatories:[ "a" ] ~validity_lower:1 ~output_addrs:[ ("x", 1) ] fx
+  in
+  let invalid_cases =
+    [
+      ("threshold zero", [ "a" ], 0, "threshold must be greater than 0");
+      ("threshold negative", [ "a" ], -1, "threshold must be greater than 0");
+      ("empty authorized list", [], 1, "authorized signer list must not be empty");
+      ("empty authorized signer", [ ""; "a" ], 1, "empty or whitespace-only");
+      ( "whitespace-only authorized signer",
+        [ " \t"; "a" ],
+        1,
+        "empty or whitespace-only" );
+      ("duplicate authorized signer", [ "a"; "b"; "a" ], 1, "duplicates");
+      ("threshold above M", [ "a"; "b" ], 3, "exceeds number");
+    ]
+  in
+  List.iter
+    (fun (label, authorized, threshold, message_part) ->
+      assert_invalid_signer_count
+        ~label:(label ^ " via compile_signer_count_ge") ~message_part
+        (fun () ->
+          ignore
+            (Residual_sc_pred.compile_signer_count_ge ~authorized ~threshold
+               ()));
+      assert_invalid_signer_count
+        ~label:(label ^ " via eval_signer_count_ge") ~message_part
+        (fun () ->
+          ignore
+            (Residual_sc_pred.eval_signer_count_ge ~authorized ~threshold sc)))
+    invalid_cases
 
 let test_w11_vesting_multipath _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
@@ -1120,6 +1192,8 @@ let suite =
          >:: test_w11_multi_signer_and;
          "W11 N-of-M signer count residual"
          >:: test_w11_signer_count_ge;
+         "W11 N-of-M signer count argument validation"
+         >:: test_w11_signer_count_ge_validation;
          "W11 vesting multipath claim/refund"
          >:: test_w11_vesting_multipath;
          "W11 rendered UPLC text cost envelope" >:: test_w11_cost_envelope;

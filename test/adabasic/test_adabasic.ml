@@ -5377,6 +5377,115 @@ let test_w11_b_surface_signer_count_rejects _ =
   assert_bool "balanced quoted authorized name remains valid"
     (quoted_name.artifacts <> None)
 
+let test_w11_b_residual_order_independent_fail_closed _ =
+  let candidates =
+    [
+      ("HAS_SIGNER", "REQUIRE HAS_SIGNER alice");
+      ("TX_LOWER_BOUND", "REQUIRE TX_LOWER_BOUND >= 1000");
+      ("VALUE_PAID_TO", "REQUIRE VALUE_PAID_TO alice >= 10");
+      ("SIGNER_COUNT", "REQUIRE SIGNER_COUNT 1 OF alice");
+    ]
+  in
+  let contexts =
+    [
+      ("unknown before", fun clause -> "GARBAGE\n" ^ clause ^ "\nACCEPT\n");
+      ("unknown after", fun clause -> clause ^ "\nGARBAGE\nACCEPT\n");
+      ( "ordinary before",
+        fun clause -> "DIM x AS INT = 1\n" ^ clause ^ "\nACCEPT\n" );
+      ( "ordinary after",
+        fun clause -> clause ^ "\nDIM x AS INT = 1\nACCEPT\n" );
+      ( "non-residual REQUIRE before",
+        fun clause -> "REQUIRE x >= 1\n" ^ clause ^ "\nACCEPT\n" );
+      ( "non-residual REQUIRE after",
+        fun clause -> clause ^ "\nREQUIRE x >= 1\nACCEPT\n" );
+    ]
+  in
+  List.iter
+    (fun (candidate_name, clause) ->
+      List.iter
+        (fun (context_name, surround) ->
+          let label = candidate_name ^ " / " ^ context_name in
+          assert_residual_sc_error ~label
+            ("PROGRAM Integrity\n" ^ surround clause))
+        contexts)
+    candidates;
+  let reject_orders =
+    [
+      ("REJECT before", "REJECT\nREQUIRE HAS_SIGNER alice\nACCEPT\n");
+      ("REJECT after", "REQUIRE HAS_SIGNER alice\nREJECT\n");
+    ]
+  in
+  List.iter
+    (fun (label, body) ->
+      assert_residual_sc_error ~label ("PROGRAM Integrity\n" ^ body))
+    reject_orders
+
+let test_w11_b_no_residual_candidate_fallthrough _ =
+  let sources =
+    [
+      ( "host-fold",
+        "PROGRAM Normal\nDIM x AS INT = 1\nREQUIRE x > 0\nACCEPT\n" );
+      ( "normal IF/ELSE REJECT",
+        "PROGRAM NormalIf\nDIM x AS INT = 0\nIF x > 0 THEN ACCEPT ELSE REJECT no\n"
+      );
+      ( "normal MAP",
+        "PROGRAM NormalMap\n\
+         DIM m AS MAP OF STRING TO INT = { \"a\" = 1, \"b\" = 5 }\n\
+         REQUIRE MAP_SUM m >= 6\n\
+         ACCEPT\n" );
+    ]
+  in
+  List.iter
+    (fun (label, src) ->
+      let out = Surface.parse_and_compile src in
+      match out.artifacts with
+      | Some _ -> ()
+      | None ->
+          assert_failure
+            (label ^ ": expected artifacts, got "
+            ^ String.concat "; " (List.map Diagnostic.to_string out.diagnostics)))
+    sources
+
+let test_w11_b_duplicate_validity_and_paid_legs _ =
+  let cases =
+    [
+      ( "duplicate validity same deadline",
+        "REQUIRE HAS_SIGNER alice\n\
+         REQUIRE TX_LOWER_BOUND >= 1000\n\
+         REQUIRE TX_LOWER_BOUND >= 1000\n\
+         ACCEPT\n" );
+      ( "duplicate validity differing deadlines",
+        "REQUIRE TX_LOWER_BOUND >= 1000\n\
+         REQUIRE HAS_SIGNER alice\n\
+         REQUIRE TX_LOWER_BOUND >= 2000\n\
+         ACCEPT\n" );
+      ( "duplicate validity reverse order",
+        "REQUIRE TX_LOWER_BOUND >= 2000\n\
+         REQUIRE TX_LOWER_BOUND >= 1000\n\
+         REQUIRE HAS_SIGNER alice\n\
+         ACCEPT\n" );
+      ( "duplicate paid same address and amount",
+        "REQUIRE HAS_SIGNER alice\n\
+         REQUIRE VALUE_PAID_TO alice >= 10\n\
+         REQUIRE VALUE_PAID_TO alice >= 10\n\
+         ACCEPT\n" );
+      ( "duplicate paid differing amount",
+        "REQUIRE VALUE_PAID_TO alice >= 10\n\
+         REQUIRE HAS_SIGNER alice\n\
+         REQUIRE VALUE_PAID_TO alice >= 20\n\
+         ACCEPT\n" );
+      ( "duplicate paid differing address and reverse order",
+        "REQUIRE VALUE_PAID_TO bob >= 20\n\
+         REQUIRE VALUE_PAID_TO alice >= 10\n\
+         REQUIRE HAS_SIGNER alice\n\
+         ACCEPT\n" );
+    ]
+  in
+  List.iter
+    (fun (label, body) ->
+      assert_residual_sc_error ~label ("PROGRAM Duplicates\n" ^ body))
+    cases
+
 let test_w11_b_surface_vesting_paths _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
   let claim_src =
@@ -5456,6 +5565,12 @@ let suite =
          >:: test_w11_b_surface_signer_count;
          "W11-B surface SIGNER_COUNT rejects malformed/mixed clauses"
          >:: test_w11_b_surface_signer_count_rejects;
+         "W11-B residual source is order-independent and fail-closed"
+         >:: test_w11_b_residual_order_independent_fail_closed;
+         "W11-B no residual candidate preserves normal fallthrough"
+         >:: test_w11_b_no_residual_candidate_fallthrough;
+         "W11-B duplicate validity/paid legs are rejected"
+         >:: test_w11_b_duplicate_validity_and_paid_legs;
          "W11-B surface vesting claim and refund paths"
          >:: test_w11_b_surface_vesting_paths;
 
