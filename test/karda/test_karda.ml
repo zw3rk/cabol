@@ -31,17 +31,24 @@ module KT = Karda.Typed
 
 type semantic_expr =
   | Semantic_string of string
+  | Semantic_integer of Z.t
   | Semantic_projection of string list
   | Semantic_membership of semantic_expr * semantic_expr
   | Semantic_reduction of semantic_expr
+  | Semantic_lookup of semantic_expr * semantic_expr * semantic_expr option
 
 let rec semantic_expr (expression : KS.expr KS.located) =
   match expression.node with
   | KS.String_literal value -> Semantic_string value
+  | KS.Integer_literal value -> Semantic_integer value
   | KS.Projection path -> Semantic_projection path
   | KS.Membership (left, right) ->
       Semantic_membership (semantic_expr left, semantic_expr right)
   | KS.Reduction (KS.Sum, value) -> Semantic_reduction (semantic_expr value)
+  | KS.Lookup (source, key, default) ->
+      Semantic_lookup
+        (semantic_expr source, semantic_expr key,
+         Option.map semantic_expr default)
 
 let semantic_program (program : KS.program) =
   List.map
@@ -93,6 +100,17 @@ let test_syntax_pretty_round_trip _ =
             ~printer:(fun _ -> "semantic programs differ")
             (semantic_program program) (semantic_program reparsed)
 
+let test_syntax_lookup_integer_round_trip _ =
+  let source = "found: lookup[rows.values; rows.keys; default:-7]\ncount: -2" in
+  match KS.parse source with
+  | Error error -> assert_failure (KS.string_of_parse_error error)
+  | Ok program ->
+      let printed = KS.pretty program in
+      match KS.parse printed with
+      | Error error -> assert_failure (KS.string_of_parse_error error)
+      | Ok reparsed ->
+          assert_equal (semantic_program program) (semantic_program reparsed)
+
 let test_syntax_negative_location _ =
   match KS.parse "paid: +/ tx.outputs.\n" with
   | Ok _ -> assert_failure "malformed dotted projection must be rejected"
@@ -103,6 +121,15 @@ let test_syntax_negative_location _ =
       assert_equal "expected an identifier after `.`" error.message;
       assert_bool "located error is human-readable"
         (String.length (KS.string_of_parse_error error) > 0)
+
+let test_syntax_lookup_bad_default_location _ =
+  match KS.parse "v: lookup[rows.values; rows.keys; default:oops]" with
+  | Ok _ -> assert_failure "bad lookup default must be rejected"
+  | Error error ->
+      assert_equal 1 error.span.start_pos.line;
+      assert_equal 43 error.span.start_pos.column;
+      assert_equal 43 error.span.end_pos.column;
+      assert_equal "expected an integer" error.message
 
 let test_syntax_duplicate_binding_location _ =
   (match KS.parse "paid: tx.outputs.value\nowner: tx.signatories\n" with
@@ -209,6 +236,47 @@ let test_typed_schema_conflict _ =
   | Error error ->
       assert_equal "KARD-E2004" error.code;
       assert_equal "tx.outputs.value" error.path
+
+let test_typed_cross_kind_schema_conflicts _ =
+  let path = [ "rows"; "values" ] in
+  let keyed =
+    match
+      KT.add_keyed_projection KT.default_schema ~path ~key:KT.Integer
+        ~value:KT.Integer ~axis:(KT.Declared_row "rows")
+    with
+    | Ok schema -> schema
+    | Error error -> assert_failure (KT.string_of_schema_error error)
+  in
+  (match
+     KT.add_projection keyed ~path ~element:KT.Integer
+       ~axis:(KT.Declared_row "rows")
+   with
+   | Ok _ -> assert_failure "projection/keyed collision was accepted"
+   | Error error ->
+       assert_equal "KARD-E2004" error.code;
+       assert_equal "rows.values" error.path);
+  let projection =
+    match
+      KT.add_projection KT.default_schema ~path ~element:KT.Integer
+        ~axis:(KT.Declared_row "rows")
+    with
+    | Ok schema -> schema
+    | Error error -> assert_failure (KT.string_of_schema_error error)
+  in
+  (match
+     KT.add_keyed_projection projection ~path ~key:KT.Integer
+       ~value:KT.Integer ~axis:(KT.Declared_row "rows")
+   with
+   | Ok _ -> assert_failure "keyed/projection collision was accepted"
+   | Error error ->
+       assert_equal "KARD-E2004" error.code;
+       assert_equal "rows.values" error.path);
+  match
+    KT.add_projection projection ~path ~element:KT.Integer
+      ~axis:(KT.Declared_row "rows")
+  with
+  | Error error -> assert_failure (KT.string_of_schema_error error)
+  | Ok same -> assert_bool "same-kind registration is idempotent" (same = projection)
 
 (** C1: Value.leq / lovelace_leq host helper — true when have ≥ need. *)
 let test_table_lovelace_leq_ok _ =
@@ -6122,7 +6190,11 @@ let suite =
          "smoke_program name/params" >:: test_smoke_program_is_named;
          "K1 syntax positive AST" >:: test_syntax_positive_ast;
          "K1 syntax pretty round-trip" >:: test_syntax_pretty_round_trip;
+         "K2b syntax lookup/integer round-trip"
+           >:: test_syntax_lookup_integer_round_trip;
          "K1 syntax negative location" >:: test_syntax_negative_location;
+         "K2b syntax bad lookup default location"
+           >:: test_syntax_lookup_bad_default_location;
          "K1 syntax duplicate binding location"
            >:: test_syntax_duplicate_binding_location;
          "K1 syntax preserves legacy routes"
@@ -6135,6 +6207,8 @@ let suite =
          "K2 typed invalid reduction" >:: test_typed_invalid_reduction;
          "K2 typed membership mismatch" >:: test_typed_membership_mismatch;
          "K2 typed schema conflict" >:: test_typed_schema_conflict;
+         "K2 typed cross-kind schema conflicts"
+           >:: test_typed_cross_kind_schema_conflicts;
          "table lovelace_leq ok" >:: test_table_lovelace_leq_ok;
          "table lovelace_leq short" >:: test_table_lovelace_leq_short;
          "table filter/map stubs" >:: test_table_filter_map_stubs;

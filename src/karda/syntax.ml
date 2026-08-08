@@ -18,9 +18,11 @@ type reduction =
 
 type expr =
   | String_literal of string
+  | Integer_literal of Z.t
   | Projection of string list
   | Membership of expr located * expr located
   | Reduction of reduction * expr located
+  | Lookup of expr located * expr located * expr located option
 
 type binding = {
   name : string located;
@@ -136,9 +138,96 @@ let parse_string ~line_no line i =
   in
   loop (i + 1)
 
+let parse_integer ~line_no line i =
+  let rec last j =
+    if j < String.length line
+       && ((line.[j] >= '0' && line.[j] <= '9') || (j = i && line.[j] = '-'))
+    then last (j + 1)
+    else j
+  in
+  let next = last i in
+  if next = i || (next = i + 1 && line.[i] = '-') then
+    error ~line:line_no ~column:(i + 1) "expected an integer"
+  else
+    let text = String.sub line i (next - i) in
+    Ok (Z.of_string text, next,
+        span ~line:line_no ~start_column:(i + 1) ~end_column:(next + 1))
+
+let parse_lookup ~line_no line start =
+  let keyword_end = start + String.length "lookup[" in
+  let fail column message = error ~line:line_no ~column message in
+  let first_start = skip_spaces line keyword_end in
+  match parse_projection ~line_no line first_start with
+  | Error _ as error -> error
+  | Ok (source_path, after_source, source_end) ->
+      let separator = skip_spaces line after_source in
+      if separator >= String.length line || line.[separator] <> ';' then
+        fail (separator + 1) "expected `;` after lookup source"
+      else
+        let key_start = skip_spaces line (separator + 1) in
+        match parse_projection ~line_no line key_start with
+        | Error _ as error -> error
+        | Ok (key_path, after_key, key_end) ->
+            let after_key = skip_spaces line after_key in
+            let parsed_default =
+              if after_key < String.length line && line.[after_key] = ']' then
+                Ok (None, after_key)
+              else if after_key < String.length line && line.[after_key] = ';' then
+                let default_start = skip_spaces line (after_key + 1) in
+                if not (keyword_at line default_start "default") then
+                  Ok (None, -1)
+                else
+                  let colon = skip_spaces line (default_start + 7) in
+                  if colon >= String.length line || line.[colon] <> ':' then
+                    error ~line:line_no ~column:(colon + 1)
+                      "expected `:` after `default`"
+                  else
+                    let value_start = skip_spaces line (colon + 1) in
+                    (match parse_integer ~line_no line value_start with
+                     | Error error -> Error error
+                     | Ok (value, after_value, value_span) ->
+                         let after_value = skip_spaces line after_value in
+                         if after_value >= String.length line
+                            || line.[after_value] <> ']' then
+                           error ~line:line_no ~column:(after_value + 1)
+                             "expected `]` after lookup default"
+                         else
+                           Ok
+                             ( Some
+                                 { node = Integer_literal value;
+                                   span = value_span },
+                               after_value ))
+              else Ok (None, -1)
+            in
+            (match parsed_default with
+             | Error error -> Error error
+             | Ok (default, closing) ->
+                 if closing < 0 then
+                   fail (after_key + 1)
+                     "expected `]` or `; default:INTEGER]` after lookup key"
+                 else
+                   let source =
+                     { node = Projection source_path;
+                       span = span ~line:line_no
+                         ~start_column:(first_start + 1)
+                         ~end_column:source_end }
+                   in
+                   let key =
+                     { node = Projection key_path;
+                       span = span ~line:line_no
+                         ~start_column:(key_start + 1) ~end_column:key_end }
+                   in
+                   Ok
+                     { node = Lookup (source, key, default);
+                       span = span ~line:line_no ~start_column:(start + 1)
+                         ~end_column:(closing + 2) })
+
 let parse_expression ~line_no line i =
   let start = skip_spaces line i in
-  if start + 2 <= String.length line && String.sub line start 2 = "+/" then
+  if start + String.length "lookup[" <= String.length line
+     && String.sub line start (String.length "lookup[") = "lookup[" then
+    parse_lookup ~line_no line start
+  else if start + 2 <= String.length line && String.sub line start 2 = "+/" then
     let operand = skip_spaces line (start + 2) in
     match parse_projection ~line_no line operand with
     | Error _ as error -> error
@@ -162,6 +251,18 @@ let parse_expression ~line_no line i =
               span =
                 span ~line:line_no ~start_column:(start + 1) ~end_column;
             }
+  else if start < String.length line
+          && ((line.[start] >= '0' && line.[start] <= '9')
+              || line.[start] = '-') then
+    (match parse_integer ~line_no line start with
+     | Error _ as error -> error
+     | Ok (value, next, literal_span) ->
+         let trailing = skip_spaces line next in
+         if trailing <> String.length line then
+           error ~line:line_no ~column:(trailing + 1)
+             "unexpected text after integer literal"
+         else
+           Ok { node = Integer_literal value; span = literal_span })
   else if start < String.length line && line.[start] = '"' then
     match parse_string ~line_no line start with
     | Ok (literal, next, literal_span) ->
@@ -275,10 +376,18 @@ let escape_string value =
 let rec pretty_expr expression =
   match expression.node with
   | String_literal value -> Printf.sprintf "\"%s\"" (escape_string value)
+  | Integer_literal value -> Z.to_string value
   | Projection path -> String.concat "." path
   | Membership (literal, projection) ->
       Printf.sprintf "%s in %s" (pretty_expr literal) (pretty_expr projection)
   | Reduction (Sum, expression) -> "+/ " ^ pretty_expr expression
+  | Lookup (source, key, default) ->
+      let suffix =
+        match default with
+        | None -> "]"
+        | Some value -> "; default:" ^ pretty_expr value ^ "]"
+      in
+      "lookup[" ^ pretty_expr source ^ "; " ^ pretty_expr key ^ suffix
 
 let pretty program =
   program
