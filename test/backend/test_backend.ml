@@ -1035,6 +1035,39 @@ let test_w11_vesting_multipath _ =
   assert_bool "vesting refund −wrong signer"
     (Eval_reference.is_failure ev_r_wrong)
 
+let test_w11_cost_envelope _ =
+  let cap_signer_member = 5_500 in
+  let cap_vesting_claim = 12_500 in
+  let cap_vesting_refund = 5_500 in
+  let cap_signer_count_2_of_3 = 15_500 in
+  let cap_vault_s3_claim = 25_000 in
+  let measure name cap (out : Compile.compile_outcome) =
+    match out.artifacts with
+    | None -> assert_failure (name ^ ": expected compile artifacts")
+    | Some arts ->
+        let measured = String.length arts.uplc_text in
+        assert_bool
+          (Printf.sprintf "%s: rendered UPLC text length=%d cap=%d" name
+             measured cap)
+          (measured <= cap);
+        assert_equal ~msg:(name ^ ": residual mode")
+          (Some Backend_artifacts.Residual)
+          arts.residual_mode
+  in
+  measure "signer-member" cap_signer_member
+    (Residual_sc_pred.compile_signer_member ~pkh:"ben" ());
+  measure "vesting-claim" cap_vesting_claim
+    (Residual_sc_pred.compile_vesting_claim ~beneficiary:"ben" ~deadline:1000
+       ());
+  measure "vesting-refund" cap_vesting_refund
+    (Residual_sc_pred.compile_vesting_refund ~custodian:"cust" ());
+  measure "signer-count-2-of-3" cap_signer_count_2_of_3
+    (Residual_sc_pred.compile_signer_count_ge
+       ~authorized:[ "a1"; "a2"; "a3" ] ~threshold:2 ());
+  measure "vault-s3-claim" cap_vault_s3_claim
+    (Residual_sc_pred.compile_vault_s3_claim ~beneficiary:"ben" ~deadline:1000
+       ~min_payout:40 ())
+
 let suite =
   "backend"
   >::: [
@@ -1089,6 +1122,7 @@ let suite =
          >:: test_w11_signer_count_ge;
          "W11 vesting multipath claim/refund"
          >:: test_w11_vesting_multipath;
+         "W11 rendered UPLC text cost envelope" >:: test_w11_cost_envelope;
          "W8-004 CLI stamp mapping"
          >:: test_w8_cli_stamp_mapping;
          "W6-001 residual signer membership (incl non-head)"
