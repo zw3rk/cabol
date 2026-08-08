@@ -298,7 +298,12 @@ let build_case ~(scrut : expr)
       (function Var _, _ :: _, _ -> true | _ -> false)
       raw_arms
   in
-  if has_field_binds then
+  if (match scrut with Context_redeemer _ -> true | _ -> false) then
+    Case
+      { scrut;
+        arms = List.map (fun (p, _binds, b) -> (p, b)) raw_arms;
+        default = otherwise }
+  else if has_field_binds then
     let arms = resolve_case_arms raw_arms in
     Case { scrut; arms; default = otherwise }
   else
@@ -346,6 +351,24 @@ let validate_scalar_case_labels (arms : (expr * (string * expr) list * stmt) lis
             else find (label :: seen) rest)
   in
   find [] arms
+
+let validate_wirth_case_arms ~(has_otherwise : bool)
+    (arms : (expr * (string * expr) list * stmt) list) : unit =
+  if arms = [] then
+    failwith "PasCard parse: PASC-E2103: case needs at least one scalar arm";
+  List.iter
+    (fun (pat, _, _) ->
+      match pat with
+      | Ast.Var label ->
+          if resolve_tag_index label = None then
+            failwith
+              (Printf.sprintf "PasCard parse: PASC-E2104: undeclared case label %S"
+                 label)
+      | _ -> ())
+    arms;
+  validate_scalar_case_labels arms;
+  let arms_for_check = List.map (fun (p, _binds, b) -> (p, b)) arms in
+  check_case_exhaustiveness ~has_otherwise arms_for_check
 
 let merge_wirth_declarations
     (prep :
@@ -468,6 +491,7 @@ let finish_program ~(name : string)
 %token ASSIGN SEMI DOT
 %token NEWLINE
 %token EOF
+
 
 %type <Ast.expr> wirth_expr wirth_comparison wirth_additive
 %type <Ast.expr> wirth_signed_primary wirth_primary
@@ -665,6 +689,10 @@ wirth_signed_primary:
 
 wirth_primary:
   | n = INT { (Ast.Int n : Ast.expr) }
+  | context = IDENT DOT REDEEMER
+    {
+      (Ast.Context_redeemer { context; projection = "Redeemer" } : Ast.expr)
+    }
   | id = IDENT { (Ast.Var id : Ast.expr) }
   | TRUE { (Ast.Bool true : Ast.expr) }
   | FALSE { (Ast.Bool false : Ast.expr) }
@@ -1081,26 +1109,8 @@ stmt:
   | CASE scrut = wirth_expr OF opt_sep arms = of_arms opt_sep other = of_else_opt
     opt_sep END_KW
     {
-      if arms = [] then
-        failwith
-          "PasCard parse: PASC-E2103: case needs at least one scalar arm";
-      List.iter
-        (fun (pat, _, _) ->
-          match pat with
-          | Ast.Var label ->
-              if resolve_tag_index label = None then
-                failwith
-                  (Printf.sprintf
-                     "PasCard parse: PASC-E2104: undeclared case label %S"
-                     label)
-          | _ -> ())
-        arms;
-      validate_scalar_case_labels arms;
       let has_otherwise = match other with Some _ -> true | None -> false in
-      let arms_for_check =
-        List.map (fun (p, _binds, b) -> (p, b)) arms
-      in
-      check_case_exhaustiveness ~has_otherwise arms_for_check;
+      validate_wirth_case_arms ~has_otherwise arms;
       let arms =
         List.map
           (fun (pat, binds, body) ->
@@ -1109,7 +1119,7 @@ stmt:
                 match resolve_tag_index label with
                 | Some tag when binds = [] -> ((Ast.Int tag : Ast.expr), binds, body)
                 | Some _ -> (pat, binds, body)
-                | None -> assert false)
+                | None -> (pat, binds, body))
             | _ -> (pat, binds, body))
           arms
       in
@@ -1117,6 +1127,32 @@ stmt:
         match other with Some s -> s | None -> Reject "case-no-match"
       in
       build_case ~scrut ~raw_arms:arms ~otherwise:o
+    }
+  | CASE context = IDENT DOT REDEEMER OF opt_sep
+      arms = of_arms opt_sep other = of_else_opt opt_sep END_KW
+    {
+      let has_otherwise = match other with Some _ -> true | None -> false in
+      validate_wirth_case_arms ~has_otherwise arms;
+      let arms =
+        List.map
+          (fun (pat, binds, body) ->
+            match pat with
+            | Ast.Var label -> (
+                match resolve_tag_index label with
+                | Some tag when binds = [] -> ((Ast.Int tag : Ast.expr), binds, body)
+                | Some _ -> (pat, binds, body)
+                | None -> (pat, binds, body))
+            | _ -> (pat, binds, body))
+          arms
+      in
+      let o = match other with Some s -> s | None -> Reject "case-no-match" in
+      let scrut =
+        Ast.Context_redeemer { context; projection = "Redeemer" }
+      in
+      Case
+        { scrut;
+          arms = List.map (fun (pat, _, body) -> (pat, body)) arms;
+          default = o }
     }
   ;
 

@@ -2,9 +2,9 @@
 
 (tests
  (names test_pascard test_flagship_envelope test_vesting_portfolio
-   test_p3_surface_core)
+   test_p3_surface_core test_recovery_vault)
  (modules test_pascard test_flagship_envelope test_vesting_portfolio
-   test_p3_surface_core)
+   test_p3_surface_core test_recovery_vault)
  (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2 unix)
  (deps
   ../../src/pascard/pascard_main.exe

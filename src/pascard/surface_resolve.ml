@@ -232,7 +232,7 @@ let resolve_parameters entries counters parameters =
 let fallback_expr span =
   { term = P.Integer_literal (Z.zero, span); typ = P.Scalar P.Integer }
 
-let resolve_expr scope = function
+let resolve_expr nominal_declarations scope = function
   | S.Integer_literal { value; span } ->
       ({ term = P.Integer_literal (value, span); typ = P.Scalar P.Integer }, [])
   | S.Boolean_literal { value; span } ->
@@ -252,6 +252,49 @@ let resolve_expr scope = function
           ( fallback_expr identifier.S.span,
             [ diagnostic "PASC-P3-E002" identifier.S.span
                 (Printf.sprintf "unknown identifier %S" identifier.S.spelling) ] ))
+  | S.Context_redeemer { context; projection; action_type; span } ->
+      let context_binding = find_binding context.S.spelling scope in
+      let context_diagnostics, context_binding =
+        match context_binding with
+        | Some binding when binding.P.typ = P.Scalar P.ScriptContext -> [], binding
+        | Some binding ->
+            [ diagnostic "PASC-P4-E001" context.S.span
+                (Printf.sprintf "entry context %S must be ScriptContext, got %s"
+                   context.S.spelling (typ_name binding.P.typ)) ], binding
+        | None ->
+            [ diagnostic "PASC-P3-E002" context.S.span
+                (Printf.sprintf "unknown context binding %S" context.S.spelling) ],
+            { P.id = -1; spelling = context.S.spelling;
+              typ = P.Scalar P.ScriptContext; immutable = true;
+              declaration_span = context.S.span }
+      in
+      let action_decl =
+        List.find_opt
+          (fun declaration ->
+            String.equal (key declaration.P.nominal.spelling)
+              (key action_type.S.spelling)) nominal_declarations
+      in
+      (match action_decl with
+       | Some declaration ->
+           let expected_projection = "redeemer" in
+           let projection_diagnostics =
+             if String.equal (key projection.S.spelling) expected_projection then []
+             else
+               [ diagnostic "PASC-P4-E002" projection.S.span
+                   "unknown ScriptContext entry projection; expected Redeemer" ]
+           in
+           { term = P.Context_redeemer
+               { context = context_binding; context_span = context.S.span;
+                 projection_span = projection.S.span;
+                 action_type = declaration.P.nominal; span };
+             typ = P.Nominal declaration.P.nominal },
+           context_diagnostics @ projection_diagnostics
+       | None ->
+           fallback_expr span,
+           context_diagnostics
+           @ [ diagnostic "PASC-P4-E003" action_type.S.span
+                 (Printf.sprintf "unknown entry action type %S"
+                    action_type.S.spelling) ])
 
 let expect_type expected actual span diagnostics =
   if typ_equal expected actual then diagnostics
@@ -260,9 +303,9 @@ let expect_type expected actual span diagnostics =
       (Printf.sprintf "expected %s, got %s" (typ_name expected) (typ_name actual))
     :: diagnostics
 
-let resolve_requirement scope requirement =
+let resolve_requirement nominal_declarations scope requirement =
   let one expected expr diagnostics =
-    let typed, current = resolve_expr scope expr in
+    let typed, current = resolve_expr nominal_declarations scope expr in
     typed, expect_type expected typed.typ (S.span_of_expr expr) (current @ diagnostics)
   in
   match requirement with
@@ -324,7 +367,7 @@ and resolve_statement entries nominal_declarations counters scope statement =
   match statement with
   | S.Accept span -> counters, P.Accept span, []
   | S.Require { requirement; span } ->
-      let predicate, diagnostics = resolve_requirement scope requirement in
+      let predicate, diagnostics = resolve_requirement nominal_declarations scope requirement in
       counters, P.Require (predicate, span), diagnostics
   | S.Assign { target; value; span } ->
       let target_binding, target_diagnostics =
@@ -343,7 +386,7 @@ and resolve_statement entries nominal_declarations counters scope statement =
               (Printf.sprintf "cannot assign to immutable binding %S" target.S.spelling) ]
         else []
       in
-      let value, value_diagnostics = resolve_expr scope value in
+      let value, value_diagnostics = resolve_expr nominal_declarations scope value in
       let type_diagnostics =
         expect_type target_binding.P.typ value.typ (P.expr_span value.term) []
       in
@@ -365,7 +408,7 @@ and resolve_statement entries nominal_declarations counters scope statement =
       counters, P.Block { declarations = bindings; body; span },
       declaration_diagnostics @ body_diagnostics
   | S.Case { scrutinee; arms; default; span } ->
-      let scrutinee, scrutinee_diagnostics = resolve_expr scope scrutinee in
+      let scrutinee, scrutinee_diagnostics = resolve_expr nominal_declarations scope scrutinee in
       let owner, owner_diagnostics =
         match scrutinee.typ with
         | P.Nominal (nominal : P.nominal) -> (
@@ -510,6 +553,7 @@ let resolve_impl (program : S.program) =
         types = nominal_declarations;
         declarations;
         body;
+        purpose = program.S.purpose;
         span = program.S.span;
       }
 

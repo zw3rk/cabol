@@ -18,6 +18,11 @@ type expr =
   | Int of int
   | Var of string
   (** Opaque name: program param or [Let]-bound; lowers to [TVar]. *)
+  | Context_redeemer of {
+      context : string;
+      projection : string;
+    }
+  (** Structural Wirth entry projection; never a dotted variable string. *)
   | Eq of expr * expr
   (** Host-fold when both sides fold to constant [Int] or [Bool]; residual
       [Var]/[Int] (with ≥1 [Var]) → CPS [PEq] (EqualsInteger). *)

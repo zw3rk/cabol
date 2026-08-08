@@ -20,7 +20,7 @@ let lookup (env : env) (x : string) : expr option =
 
 let rec subst_expr (subst : (string * expr) list) (e : expr) : expr =
   match e with
-  | Unit | Bool _ | Int _ -> e
+  | Unit | Bool _ | Int _ | Context_redeemer _ -> e
   | Var x -> (
       match List.assoc_opt x subst with Some e' -> e' | None -> Var x)
   | Eq (a, b) -> Eq (subst_expr subst a, subst_expr subst b)
@@ -45,6 +45,8 @@ let rec fold_expr ~(funs : fun_decl list) (env : env) (e : expr) :
       Error
         "PasCard host_eval: When_arm is a pattern, not a value (only valid in \
          Case arms)"
+  | Context_redeemer _ ->
+      Error "PasCard host_eval: Context.Redeemer requires residual compilation"
   | Eq (a, b) -> (
       match (fold_expr ~funs env a, fold_expr ~funs env b) with
       | Error m, _ | _, Error m -> Error m

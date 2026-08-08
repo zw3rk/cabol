@@ -49,6 +49,13 @@ type expr =
   | Lovelace_literal of Z.t * Surface_ast.span
   | Posix_time_literal of Z.t * Surface_ast.span
   | Variable of binding * Surface_ast.span
+  | Context_redeemer of {
+      context : binding;
+      context_span : Surface_ast.span;
+      projection_span : Surface_ast.span;
+      action_type : nominal;
+      span : Surface_ast.span;
+    }
 
 type predicate =
   | Signed_by of expr
@@ -90,6 +97,7 @@ type program = {
   types : nominal_decl list;
   declarations : binding list;
   body : statement list;
+  purpose : Cabol_kernel.Script_context.purpose option;
   span : Surface_ast.span;
 }
 
@@ -100,6 +108,7 @@ let expr_span = function
   | Lovelace_literal (_, span)
   | Posix_time_literal (_, span)
   | Variable (_, span) -> span
+  | Context_redeemer { span; _ } -> span
 
 let statement_span = function
   | Accept span
@@ -124,6 +133,9 @@ let equal_expr a b =
   | Lovelace_literal (a, _), Lovelace_literal (b, _) -> Z.equal a b
   | Posix_time_literal (a, _), Posix_time_literal (b, _) -> Z.equal a b
   | Variable (a, _), Variable (b, _) -> a.id = b.id && equal_typ a.typ b.typ
+  | Context_redeemer a, Context_redeemer b ->
+      a.context.id = b.context.id
+      && a.action_type.id = b.action_type.id
   | _ -> false
 
 let equal_binding a b =
@@ -181,6 +193,7 @@ let equal_nominal_decl a b =
 
 let equal_semantic a b =
   String.equal a.name b.name
+  && a.purpose = b.purpose
   && List.length a.parameters = List.length b.parameters
   && List.for_all2 equal_binding a.parameters b.parameters
   && List.length a.types = List.length b.types

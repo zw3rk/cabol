@@ -496,19 +496,22 @@ let rec has_cardano_predicate = function
 
 let compile_parsed_source ?config ?purpose (src : string)
     (prog : Ast.program) : Compile.compile_outcome =
-  if not (has_cardano_predicate prog.body) then compile_program ?config ?purpose prog
-  else
-    match Residual_sc_surface.classify ?purpose src with
-    | Residual_sc_surface.Classified_error msg ->
-        Residual_sc_surface.error_outcome msg
-    | Residual_sc_surface.Classified_residual
-        (Backend_artifacts.Fixture_residual, legs) ->
-        Residual_sc_surface.compile_legs
-          ~residual_mode:Backend_artifacts.Fixture_residual legs
-    | Residual_sc_surface.Classified_residual
-        ((Backend_artifacts.Residual | Backend_artifacts.Host_fold), _)
-    | Residual_sc_surface.Classified_not_residual ->
-        compile_program ?config ?purpose prog
+  match Recovery_vault.compile_checked_source src with
+  | Ok compiled -> { artifacts = Some compiled.artifact.backend; diagnostics = [] }
+  | Error _ when not (has_cardano_predicate prog.body) ->
+      compile_program ?config ?purpose prog
+  | Error _ ->
+      (match Residual_sc_surface.classify ?purpose src with
+       | Residual_sc_surface.Classified_error msg ->
+           Residual_sc_surface.error_outcome msg
+       | Residual_sc_surface.Classified_residual
+           (Backend_artifacts.Fixture_residual, legs) ->
+           Residual_sc_surface.compile_legs
+             ~residual_mode:Backend_artifacts.Fixture_residual legs
+       | Residual_sc_surface.Classified_residual
+           ((Backend_artifacts.Residual | Backend_artifacts.Host_fold), _)
+       | Residual_sc_surface.Classified_not_residual ->
+           compile_program ?config ?purpose prog)
 
 (** C01 step 5: parse line-oriented source, then [compile_program].
 

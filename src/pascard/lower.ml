@@ -43,7 +43,7 @@ let fresh (prefix : string) : string =
 (** Substitute [Var] names in [e] using [subst] (for function inlining). *)
 let rec subst_expr (subst : (string * Ast.expr) list) (e : Ast.expr) : Ast.expr =
   match e with
-  | Ast.Unit | Ast.Bool _ | Ast.Int _ -> e
+  | Ast.Unit | Ast.Bool _ | Ast.Int _ | Ast.Context_redeemer _ -> e
   | Ast.Var x -> (
       match List.assoc_opt x subst with Some e' -> e' | None -> Ast.Var x)
   | Ast.Eq (a, b) -> Ast.Eq (subst_expr subst a, subst_expr subst b)
@@ -71,7 +71,7 @@ let as_int_residual (e : Ast.expr) : Ast.expr option =
 let rec fold_expr ~(funs : Ast.fun_decl list) (e : Ast.expr) :
     (Ast.expr, string) result =
   match e with
-  | Ast.Unit | Ast.Bool _ | Ast.Int _ | Ast.Var _ -> Ok e
+  | Ast.Unit | Ast.Bool _ | Ast.Int _ | Ast.Var _ | Ast.Context_redeemer _ -> Ok e
   | Ast.When_arm _ ->
       Error
         "PasCard lower: When_arm is a case-arm pattern, not a value (only \
@@ -215,6 +215,8 @@ let lower_expr ~(funs : Ast.fun_decl list) (env : string list)
       else
         Error
           (Printf.sprintf "PasCard lower: unbound variable %S" x)
+  | Ok (Ast.Context_redeemer _) ->
+      Error "PasCard lower: Context.Redeemer requires the FC05 residual bridge"
   | Ok (Ast.Eq (a, b)) -> lower_residual_eq env sp a b
   | Ok (Ast.Ne _) ->
       (* Residual Ne not a prim: invert at control sites only. *)
@@ -250,7 +252,7 @@ let desugar_require ~(funs : Ast.fun_decl list) (e : Ast.expr) (msg : string)
       Ok (Ast.If (Ast.Eq (a, b), Ast.Reject msg, success))
   | Ok (Ast.Lt _ as lt) -> Ok (Ast.If (lt, success, Ast.Reject msg))
   | Ok (Ast.Le _ as le) -> Ok (Ast.If (le, success, Ast.Reject msg))
-  | Ok (Ast.Add _ | Ast.Call _ | Ast.When_arm _) ->
+  | Ok (Ast.Add _ | Ast.Call _ | Ast.When_arm _ | Ast.Context_redeemer _) ->
       Error
         "PasCard lower: Require condition did not fold to Bool/Int (Add/Call)"
 

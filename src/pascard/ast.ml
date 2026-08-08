@@ -5,6 +5,7 @@ type expr =
   | Bool of bool
   | Int of int
   | Var of string
+  | Context_redeemer of { context : string; projection : string }
   | Eq of expr * expr
   | Ne of expr * expr
   (** Inequality; host-fold or residual as inverted [PEq] path. *)
