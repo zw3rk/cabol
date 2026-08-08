@@ -59,6 +59,7 @@ type limitations = {
 }
 
 type t = {
+  checked_program : Checked.program;
   planner : Planner.t;
   reserved : reserved_declaration;
   signatories : external_relation;

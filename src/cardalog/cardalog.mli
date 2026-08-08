@@ -51,3 +51,6 @@ module Planner : module type of Planner
 (** C4a Cardano transaction relation registry and external ledger-origin
     fixture analysis. *)
 module Cardano_relations : module type of Cardano_relations
+
+(** C4b scheduled positive Set rules, provenance, lookup, and concrete observed-call determinism. *)
+module Reference_executor : module type of Reference_executor
