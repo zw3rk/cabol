@@ -25,9 +25,11 @@ type reduction =
 
 type expr =
   | String_literal of string
+  | Integer_literal of Z.t
   | Projection of string list
   | Membership of expr located * expr located
   | Reduction of reduction * expr located
+  | Lookup of expr located * expr located * expr located option
 
 type binding = {
   name : string located;

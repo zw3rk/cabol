@@ -9,12 +9,35 @@ type scalar =
 type array = {
   element : Typed.element_type;
   axis : Typed.axis;
+  bound : Typed.bound;
   payload : scalar list;
+}
+
+type option_array = {
+  element : Typed.element_type;
+  axis : Typed.axis;
+  bound : Typed.bound;
+  payload : scalar option list;
+}
+
+type keyed_array = {
+  key_element : Typed.element_type;
+  value_element : Typed.element_type;
+  axis : Typed.axis;
+  bound : Typed.bound;
+  entries : (scalar * scalar) list;
 }
 
 type runtime =
   | Scalar of scalar
+  | Option of scalar option
   | Array of array
+  | Option_array of option_array
+  | Keyed of keyed_array
+
+type missing_policy =
+  | Return_option
+  | Use_default of scalar
 
 type environment = (string list * runtime) list
 
@@ -46,7 +69,8 @@ let scalar_address value = Scalar (Address value)
 let scalar_value value = Scalar (Value value)
 let scalar_payment_key_hash value = Scalar (Payment_key_hash value)
 
-let array ~element ~axis payload = Array { element; axis; payload }
+let array ~element ~axis payload =
+  Array { element; axis; bound = Typed.Unbounded; payload }
 
 let empty_environment = []
 
@@ -128,17 +152,50 @@ let string_of_scalar = function
   | Payment_key_hash hash ->
       Printf.sprintf "%S"
         (Cabol_kernel.Types.Pub_key_hash.to_string hash)
-
-let string_of_array array =
-  Printf.sprintf "Array(%s[%s], cardinality=%d, payload=[%s])"
+let string_of_array (array : array) =
+  let bound =
+    match array.bound with
+    | Typed.Unbounded -> ""
+    | bound -> Printf.sprintf ", bound=%s" (Typed.string_of_bound bound)
+  in
+  Printf.sprintf "Array(%s[%s], cardinality=%d%s, payload=[%s])"
     (Typed.string_of_element_type array.element)
     (Typed.string_of_axis array.axis)
     (List.length array.payload)
+    bound
     (String.concat "; " (List.map string_of_scalar array.payload))
+
+let string_of_option_value = function
+  | None -> "None"
+  | Some value -> Printf.sprintf "Some(%s)" (string_of_scalar value)
+
+let string_of_option_array (array : option_array) =
+  let bound =
+    match array.bound with
+    | Typed.Unbounded -> ""
+    | bound -> Printf.sprintf ", bound=%s" (Typed.string_of_bound bound)
+  in
+  Printf.sprintf "Option_array(Option<%s>[%s], cardinality=%d%s, payload=[%s])"
+    (Typed.string_of_element_type array.element)
+    (Typed.string_of_axis array.axis)
+    (List.length array.payload)
+    bound
+    (String.concat "; " (List.map string_of_option_value array.payload))
 
 let string_of_runtime = function
   | Scalar scalar -> Printf.sprintf "Scalar(%s)" (string_of_scalar scalar)
+  | Option None -> "Option(None)"
+  | Option (Some scalar) ->
+      Printf.sprintf "Option(Some(%s))" (string_of_scalar scalar)
   | Array array -> string_of_array array
+  | Option_array array -> string_of_option_array array
+  | Keyed keyed ->
+      Printf.sprintf "Keyed(%s -> %s[%s], bound=%s, entries=%d)"
+        (Typed.string_of_element_type keyed.key_element)
+        (Typed.string_of_element_type keyed.value_element)
+        (Typed.string_of_axis keyed.axis)
+        (Typed.string_of_bound keyed.bound)
+        (List.length keyed.entries)
 
 let scalar_matches element = function
   | String _ -> element = Typed.String
@@ -148,7 +205,225 @@ let scalar_matches element = function
   | Value _ -> element = Typed.Value
   | Payment_key_hash _ -> element = Typed.Payment_key_hash
 
-let validate_array expression expected_element expected_axis array =
+let check_bound ?(span = point) bound cardinality =
+  let maximum, label =
+    match bound with
+    | Typed.Unbounded -> (None, "unbounded")
+    | Typed.Static maximum -> (Some maximum, Typed.string_of_bound bound)
+    | Typed.Dynamic { maximum; _ } ->
+        (Some maximum, Typed.string_of_bound bound)
+  in
+  match maximum with
+  | None ->
+      error ~span "KARD-E2108"
+        "guarded operation requires a static or dynamic array bound"
+  | Some maximum ->
+      if Z.sign maximum < 0 then
+        error ~span "KARD-E2113"
+          (Printf.sprintf "array bound maximum must be non-negative, got %s"
+             (Z.to_string maximum))
+      else
+        let actual = Z.of_int cardinality in
+        if Z.leq actual maximum then Ok ()
+        else
+          error ~span "KARD-E2113"
+            (Printf.sprintf
+               "array bound %s exceeded: actual cardinality %s, maximum %s"
+               label (Z.to_string actual) (Z.to_string maximum))
+
+let bounded_array ~element ~axis ~bound payload =
+  match check_bound bound (List.length payload) with
+  | Error _ as error -> error
+  | Ok () ->
+      if List.exists (fun value -> not (scalar_matches element value)) payload then
+        error "KARD-E2110"
+          "runtime array payload does not match its declared element tag"
+      else
+        Ok (Array { element; axis; bound; payload })
+
+let mask ~(source : array) masks =
+  if List.length masks <> List.length source.payload then
+    error "KARD-E2105"
+      (Printf.sprintf
+         "mask cardinality %d does not match source cardinality %d"
+         (List.length masks) (List.length source.payload))
+  else if List.exists (fun value -> not (scalar_matches Typed.Boolean value)) masks then
+    error "KARD-E2110" "mask payload must contain only Boolean scalars"
+  else if List.exists
+            (fun value -> not (scalar_matches source.element value))
+            source.payload
+  then
+    error "KARD-E2110"
+      "mask source payload does not match its declared element tag"
+  else
+    match source.bound with
+    | Typed.Unbounded ->
+        error "KARD-E2113"
+          "mask requires a bounded source array"
+    | bound ->
+        (match check_bound bound (List.length source.payload) with
+         | Error _ as error -> error
+         | Ok () ->
+             Ok
+               (Array
+                  { element = Typed.Boolean; axis = source.axis; bound;
+                    payload = masks }))
+
+let scalar_equal left right =
+  match left, right with
+  | String left, String right -> String.equal left right
+  | Integer left, Integer right -> Z.equal left right
+  | Boolean left, Boolean right -> Bool.equal left right
+  | Address left, Address right ->
+      string_of_scalar (Address left) = string_of_scalar (Address right)
+  | Value left, Value right -> Cabol_kernel.Value.equal left right
+  | Payment_key_hash left, Payment_key_hash right ->
+      Cabol_kernel.Types.Pub_key_hash.to_string left
+      = Cabol_kernel.Types.Pub_key_hash.to_string right
+  | _ -> false
+
+let validate_keyed_array (keyed : keyed_array) =
+  match check_bound keyed.bound (List.length keyed.entries) with
+  | Error _ as error -> error
+  | Ok () ->
+      let rec validate seen = function
+        | [] -> Ok ()
+        | (key, value) :: rest ->
+            if not (scalar_matches keyed.key_element key) then
+              error "KARD-E2109"
+                "keyed array key does not match its declared key type"
+            else if not (scalar_matches keyed.value_element value) then
+              error "KARD-E2110"
+                "keyed array value does not match its declared value type"
+            else if List.exists (fun existing -> scalar_equal existing key) seen then
+              error "KARD-E2111"
+                (Printf.sprintf "duplicate keyed array key `%s`"
+                   (string_of_scalar key))
+            else validate (key :: seen) rest
+      in
+      validate [] keyed.entries
+
+let keyed_array ~key_element ~value_element ~axis ~bound entries =
+  let keyed = { key_element; value_element; axis; bound; entries } in
+  match validate_keyed_array keyed with
+  | Error _ as error -> error
+  | Ok () -> Ok keyed
+
+let lookup_scalar keyed key policy =
+  match validate_keyed_array keyed with
+  | Error _ as error -> error
+  | Ok () ->
+      if not (scalar_matches keyed.key_element key) then
+        error "KARD-E2109"
+          (Printf.sprintf "lookup key type does not match %s"
+             (Typed.string_of_element_type keyed.key_element))
+      else
+        match List.find_opt (fun (candidate, _) -> scalar_equal candidate key)
+                keyed.entries with
+        | Some (_, value) ->
+            (match policy with
+             | Return_option -> Ok (Option (Some value))
+             | Use_default default ->
+                 if not (scalar_matches keyed.value_element default) then
+                   error "KARD-E2110"
+                     "lookup default does not match keyed array value type"
+                 else Ok (Scalar value))
+        | None ->
+            (match policy with
+             | Return_option -> Ok (Option None)
+             | Use_default default ->
+                 if not (scalar_matches keyed.value_element default) then
+                   error "KARD-E2110"
+                     "lookup default does not match keyed array value type"
+                 else Ok (Scalar default))
+
+let lookup_vector keyed (requested : array) policy =
+  match validate_keyed_array keyed with
+  | Error _ as error -> error
+  | Ok () ->
+      if requested.element <> keyed.key_element then
+        error "KARD-E2109"
+          (Printf.sprintf "lookup key array type %s does not match %s"
+             (Typed.string_of_element_type requested.element)
+             (Typed.string_of_element_type keyed.key_element))
+      else
+        match check_bound requested.bound (List.length requested.payload) with
+        | Error _ as error -> error
+        | Ok () ->
+        if List.exists
+             (fun key -> not (scalar_matches keyed.key_element key))
+             requested.payload
+        then
+          error "KARD-E2109"
+            "lookup key array payload does not match its declared key type"
+        else
+          let validate_default = function
+            | Return_option -> Ok ()
+            | Use_default default ->
+                if scalar_matches keyed.value_element default then Ok ()
+                else
+                  error "KARD-E2110"
+                    "lookup default does not match keyed array value type"
+          in
+            (match validate_default policy with
+           | Error _ as error -> error
+           | Ok () ->
+               let find_value key =
+                 match
+                   List.find_opt
+                     (fun (candidate, _) -> scalar_equal candidate key)
+                     keyed.entries
+                 with
+                 | None -> Ok None
+                 | Some (_, value) when scalar_matches keyed.value_element value ->
+                     Ok (Some value)
+                 | Some _ ->
+                     error "KARD-E2110"
+                       "keyed array value does not match its declared value type"
+               in
+               match policy with
+               | Return_option ->
+                   let rec collect values = function
+                     | [] ->
+                         Ok
+                           (Option_array
+                              { element = keyed.value_element;
+                                axis = requested.axis;
+                                bound = requested.bound;
+                                payload = List.rev values })
+                     | key :: rest ->
+                         (match find_value key with
+                          | Error _ as error -> error
+                          | Ok (Some value) -> collect (Some value :: values) rest
+                          | Ok None -> collect (None :: values) rest)
+                   in
+                   collect [] requested.payload
+               | Use_default default ->
+                   let rec collect values = function
+                     | [] ->
+                         Ok
+                           (Array
+                              { element = keyed.value_element;
+                                axis = requested.axis;
+                                bound = requested.bound;
+                                payload = List.rev values })
+                     | key :: rest ->
+                         (match find_value key with
+                          | Error _ as error -> error
+                          | Ok (Some value) -> collect (value :: values) rest
+                          | Ok None -> collect (default :: values) rest)
+                   in
+                   collect [] requested.payload)
+
+let align keyed (requested : array) policy =
+  if keyed.axis = requested.axis then lookup_vector keyed requested policy
+  else
+    error "KARD-E2112"
+      (Printf.sprintf "cannot align keyed axis %s with requested axis %s"
+         (Typed.string_of_axis keyed.axis)
+         (Typed.string_of_axis requested.axis))
+
+let validate_array expression expected_element expected_axis (array : array) =
   if array.element <> expected_element then
     fail_at expression "KARD-E2103"
       (Printf.sprintf "runtime element tag %s does not match checked %s"
@@ -166,9 +441,17 @@ let validate_array expression expected_element expected_axis array =
       "runtime array payload does not match its declared element tag"
   else Ok ()
 
+let validate_bound expression expected_bound actual_bound =
+  if expected_bound <> actual_bound then
+    fail_at expression "KARD-E2112"
+      (Printf.sprintf "runtime bound %s does not match checked bound %s"
+         (Typed.string_of_bound actual_bound)
+         (Typed.string_of_bound expected_bound))
+  else Ok ()
+
 type cardinality_state = (Typed.axis * int) list
 
-let checked_projection expression element expected_axis environment
+let checked_projection expression element expected_axis expected_bound environment
     (cardinalities : cardinality_state) =
   let path = match expression.Syntax.node with
     | Syntax.Projection path -> path
@@ -182,10 +465,20 @@ let checked_projection expression element expected_axis environment
       fail_at expression "KARD-E2102"
         (Printf.sprintf "projection `%s` requires an array, got scalar"
            (path_string path))
+  | Some (Option _ | Option_array _ | Keyed _) ->
+      fail_at expression "KARD-E2102"
+        (Printf.sprintf "projection `%s` requires an array"
+           (path_string path))
   | Some (Array array) ->
       let validation =
         match expected_axis with
-        | Some axis -> validate_array expression element axis array
+        | Some axis ->
+            (match validate_array expression element axis array with
+             | Error _ as error -> error
+             | Ok () ->
+                 (match expected_bound with
+                  | None -> Ok ()
+                  | Some bound -> validate_bound expression bound array.bound))
         | None when array.element <> element ->
             fail_at expression "KARD-E2103"
               (Printf.sprintf "runtime element tag %s does not match checked %s"
@@ -196,27 +489,118 @@ let checked_projection expression element expected_axis environment
       (match validation with
        | Error _ as error -> error
        | Ok () ->
-           (match List.find_opt (fun (candidate, _) -> candidate = array.axis)
-                    cardinalities with
-            | Some (_, cardinality) when cardinality <> List.length array.payload ->
-                fail_at expression "KARD-E2105"
-                  (Printf.sprintf
-                     "axis %s has cardinality %d, later projection has %d"
-                     (Typed.string_of_axis array.axis) cardinality
-                     (List.length array.payload))
-            | Some _ -> Ok (Array array, cardinalities)
-            | None ->
-                Ok
-                  ( Array array,
-                    (array.axis, List.length array.payload) :: cardinalities )))
+           (match array.bound with
+           | Typed.Unbounded -> Ok ()
+           | bound -> check_bound ~span:expression.Syntax.span bound
+                        (List.length array.payload))
+           |> (function
+            | Error _ as error -> error
+            | Ok () ->
+                (match List.find_opt
+                         (fun (candidate, _) -> candidate = array.axis)
+                         cardinalities with
+                 | Some (_, cardinality)
+                   when cardinality <> List.length array.payload ->
+                     fail_at expression "KARD-E2105"
+                       (Printf.sprintf
+                          "axis %s has cardinality %d, later projection has %d"
+                          (Typed.string_of_axis array.axis) cardinality
+                          (List.length array.payload))
+                 | Some _ -> Ok (Array array, cardinalities)
+                 | None ->
+                     Ok
+                       (Array array,
+                        (array.axis, List.length array.payload) :: cardinalities))))
 
 let rec eval checked environment (cardinalities : cardinality_state) =
   match checked.Typed.form, checked.Typed.typ with
   | Typed.Checked_string_literal value, Typed.Scalar Typed.String ->
       Ok (Scalar (String value), cardinalities)
+  | Typed.Checked_integer_literal value, Typed.Scalar Typed.Integer ->
+      Ok (Scalar (Integer value), cardinalities)
   | Typed.Checked_projection, Typed.Array (element, axis) ->
-      checked_projection checked.source element (Some axis) environment
+      checked_projection checked.source element (Some axis) None environment
        cardinalities
+  | Typed.Checked_projection, Typed.Shaped_array (element, shape) ->
+      checked_projection checked.source element (Some shape.axis) (Some shape.bound) environment
+       cardinalities
+  | Typed.Checked_lookup (source, key, default), result_type ->
+      let source_path =
+        match source.Typed.source.Syntax.node with
+        | Syntax.Projection path -> path
+        | _ -> []
+      in
+      (match find source_path environment with
+       | Some (Keyed keyed) ->
+           (match eval key environment cardinalities with
+            | Error _ as error -> error
+            | Ok (Array requested, cardinalities) ->
+                let shape =
+                  match result_type with
+                  | Typed.Option_array (_, shape)
+                  | Typed.Shaped_array (_, shape) -> shape
+                  | _ -> { Typed.axis = requested.axis; bound = Typed.Unbounded }
+                in
+                let validate_source =
+                  match source.Typed.typ with
+                  | Typed.Keyed_array
+                      (expected_key, expected_value, source_shape) ->
+                      if keyed.key_element <> expected_key then
+                        fail_at source.Typed.source "KARD-E2109"
+                          "runtime keyed source key tag does not match checked type"
+                      else if keyed.value_element <> expected_value then
+                        fail_at source.Typed.source "KARD-E2110"
+                          "runtime keyed source value tag does not match checked type"
+                      else if keyed.axis <> source_shape.axis then
+                        fail_at source.Typed.source "KARD-E2112"
+                          "runtime keyed source axis does not match checked axis"
+                      else if keyed.bound <> source_shape.bound then
+                        fail_at source.Typed.source "KARD-E2112"
+                          "runtime keyed source bound does not match checked bound"
+                      else
+                        (match validate_keyed_array keyed with
+                         | Ok () -> Ok ()
+                         | Error error ->
+                             Error
+                               { error with span = source.Typed.source.Syntax.span })
+                  | _ -> Ok ()
+                in
+                (match validate_source with
+                 | Error _ as error -> error
+                 | Ok () ->
+                   if requested.axis <> shape.axis then
+                     fail_at key.Typed.source "KARD-E2112"
+                       "runtime requested axis does not match checked axis"
+                   else if requested.bound <> shape.bound then
+                     fail_at key.Typed.source "KARD-E2112"
+                       "runtime requested bound does not match checked bound"
+                   else
+                let evaluate policy =
+                  match lookup_vector keyed requested policy with
+                  | Error _ as error -> error
+                  | Ok value -> Ok (value, cardinalities)
+                in
+                (match default with
+                 | None -> evaluate Return_option
+                 | Some default ->
+                     (match eval default environment cardinalities with
+                      | Error _ as error -> error
+                      | Ok (Scalar value, _) -> evaluate (Use_default value)
+                      | Ok (runtime, _) ->
+                          fail_at default.Typed.source "KARD-E2006"
+                            (Printf.sprintf "lookup default evaluated to %s"
+                               (string_of_runtime runtime))))
+                 )
+            | Ok _ ->
+                fail_at key.Typed.source "KARD-E2005"
+                  "lookup keys must evaluate to an array")
+       | Some _ ->
+           fail_at source.Typed.source "KARD-E2001"
+             "lookup source must evaluate to a keyed array"
+       | None ->
+           fail_at source.Typed.source "KARD-E2101"
+             (Printf.sprintf "missing keyed projection `%s`"
+                (path_string source_path)))
   | Typed.Checked_reduction (Syntax.Sum, operand), Typed.Scalar Typed.Integer ->
       (match eval operand environment cardinalities with
        | Error _ as error -> error

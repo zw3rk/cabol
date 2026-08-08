@@ -8,15 +8,44 @@ type scalar =
   | Value of Cabol_kernel.Value.t
   | Payment_key_hash of Cabol_kernel.Types.Pub_key_hash.t
 
+type error = {
+  code : string;
+  span : Syntax.span;
+  message : string;
+}
+
 type array = {
   element : Typed.element_type;
   axis : Typed.axis;
+  bound : Typed.bound;
   payload : scalar list;
+}
+
+type option_array = {
+  element : Typed.element_type;
+  axis : Typed.axis;
+  bound : Typed.bound;
+  payload : scalar option list;
+}
+
+type keyed_array = {
+  key_element : Typed.element_type;
+  value_element : Typed.element_type;
+  axis : Typed.axis;
+  bound : Typed.bound;
+  entries : (scalar * scalar) list;
 }
 
 type runtime =
   | Scalar of scalar
+  | Option of scalar option
   | Array of array
+  | Option_array of option_array
+  | Keyed of keyed_array
+
+type missing_policy =
+  | Return_option
+  | Use_default of scalar
 
 type environment
 
@@ -26,12 +55,6 @@ type evaluated_binding = {
 }
 
 type result = evaluated_binding list
-
-type error = {
-  code : string;
-  span : Syntax.span;
-  message : string;
-}
 
 val scalar_string : string -> runtime
 val scalar_integer : Z.t -> runtime
@@ -48,6 +71,44 @@ val array :
   axis:Typed.axis ->
   scalar list ->
   runtime
+
+val bounded_array :
+  element:Typed.element_type ->
+  axis:Typed.axis ->
+  bound:Typed.bound ->
+  scalar list ->
+  (runtime, error) Stdlib.result
+
+val mask :
+  source:array ->
+  scalar list ->
+  (runtime, error) Stdlib.result
+
+val keyed_array :
+  key_element:Typed.element_type ->
+  value_element:Typed.element_type ->
+  axis:Typed.axis ->
+  bound:Typed.bound ->
+  (scalar * scalar) list ->
+  (keyed_array, error) Stdlib.result
+
+val lookup_scalar :
+  keyed_array ->
+  scalar ->
+  missing_policy ->
+  (runtime, error) Stdlib.result
+
+val lookup_vector :
+  keyed_array ->
+  array ->
+  missing_policy ->
+  (runtime, error) Stdlib.result
+
+val align :
+  keyed_array ->
+  array ->
+  missing_policy ->
+  (runtime, error) Stdlib.result
 
 val empty_environment : environment
 
