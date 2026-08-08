@@ -18,7 +18,7 @@
       "initialExitCode": 0,
       "correctiveExitCode": 0,
       "managerStructuralCore": "PASS",
-      "actualInterfaceAcceptance": "PARTIAL/FAIL",
+      "actualInterfaceAcceptance": "FAIL",
       "actualObservations": {
         "accountInputBalance": "Option Integer",
         "accountOutputBalance": "Option Integer"
@@ -30,8 +30,26 @@
       "treatsAllObservationsAs": "Integer",
       "consumesLaneBSchema": false,
       "expressesRealNineFieldSemantics": false,
+      "nineObservationBindingsExist": true,
+      "rootReachabilityCheck": {
+        "scope": "branch nodes only",
+        "provesObservationBindingValuesAreRootDependencies": false
+      },
+      "observationBindingDependencyProof": false,
+      "syntheticPositive": {
+        "mostObservationsUnused": true
+      },
+      "evaluatorAgreement": {
+        "scope": "two internal evaluator definitions only",
+        "usesCertificateValidity": false,
+        "connectsCertificateValidityTo": {
+          "cabol": false,
+          "cek": false,
+          "realProductSemantics": false
+        }
+      },
       "genericCoreDisposition": "recoverable utility only; not merged in this Wave-9 result",
-      "verdict": "FAIL"
+      "verdict": "PARTIAL"
     },
     "laneB": {
       "initialExitCode": 143,

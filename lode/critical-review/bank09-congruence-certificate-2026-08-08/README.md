@@ -17,12 +17,23 @@ The exact classification is **DEFERRED**, neither `Valid` nor `Falsified`;
 requires reviewed `PASS` results for both Lane A and Lane B.
 
 Lane A's generic structural core initially passed its manager's checks. Fresh
-review makes the real A/B/C interface acceptance **PARTIAL/FAIL**: the actual
+review makes Lane A **PARTIAL**, while the actual A/B/C interface acceptance is
+**FAIL**: the actual
 `accountInputBalance` and `accountOutputBalance` observations are
 `Option Integer`, while A provides only `Integer`/`Bool` values and treats all
 observations as `Integer`. It therefore cannot consume B's option-integer
 schema or express the real nine-field semantics. The generic core is
 recoverable utility only and was not merged in this Wave-9 result.
+
+Fresh xhigh Lane A audit findings:
+
+- The checker verifies that all nine observation bindings exist, but its root
+  reachability check covers only branch nodes; it does not prove that
+  observation/binding values are dependencies of the root.
+- The synthetic positive leaves most observations unused.
+- The evaluator-agreement result compares two internal evaluator definitions
+  only; it does not use certificate validity to connect CABOL, CEK, or the real
+  product semantics.
 
 Lane A tips were `566919c1` (initial) and `ba4a6387` (corrective), both with
 exit 0. Lane B's initial run exited 143 after its manager stopped a recursive
