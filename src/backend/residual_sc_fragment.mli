@@ -9,6 +9,12 @@
     - a TxOut is [Constr [B pubkey_credential; Value; ...]];
     - Value is [Constr [I lovelace]].
 
+    Shared ScriptContext/TxInfo projections accept only the canonical Plutus V3
+    constructor tags and exact field counts (3 and 16 respectively).  Arity is
+    checked with a fixed number of tail projections plus one final null check,
+    so malformed encodings fail closed without traversing attacker-supplied
+    excess fields.
+
     It is live evaluation over supplied ScriptContext Data, not a full ledger
     Address/Value decoder. *)
 
