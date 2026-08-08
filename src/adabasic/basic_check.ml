@@ -1,6 +1,6 @@
 open Syntax
 open Syntax_ast
-module String_map = Map.Make (String)
+module String_map = Basic_check_function.String_map
 module String_set = Set.Make (String)
 type error = Syntax.error
 
@@ -23,6 +23,8 @@ let type_mismatch = "ABAS-E2206"
 let invalid_operator = "ABAS-E2207"
 let invalid_condition = "ABAS-E2208"
 let immutable_assignment = "ABAS-E2209"
+let invalid_for_each_iterable = "ABAS-E2235"
+let invalid_for_each_body = "ABAS-E2236"
 let unsupported_surface = "ABAS-E2210"
 let missing_terminal = "ABAS-E2211"
 let unreachable_statement = "ABAS-E2212"
@@ -63,8 +65,6 @@ let purpose = function
   | Unsupported_purpose identifier ->
       error_at identifier.span unsupported_surface
         (Printf.sprintf "unsupported validator purpose %S" identifier.spelling)
-
-let same_type left right = left = right
 
 type environment = Basic_core.binding String_map.t
 type function_environment = Basic_core.function_signature String_map.t
@@ -230,7 +230,9 @@ let rec check_expr resolver
                    with
                    | Error error -> Error error
                    | Ok checked ->
-                       if not (same_type parameter.typ checked.typ) then
+                       if not
+                           (Basic_check_type.same_type parameter.typ checked.typ)
+                       then
                          error_at argument.span function_argument_mismatch
                            (Printf.sprintf
                               "argument for %s requires %s, got %s"
@@ -358,7 +360,7 @@ let rec check_expr resolver
                             left, right )))
                 else invalid "arithmetic operands must both be Integer"
             | Equal | Not_equal ->
-                if same_type left.typ right.typ then
+                if Basic_check_type.same_type left.typ right.typ then
                   Ok
                     (expr source.span Basic_core.Boolean
                        (Basic_core.Binary
@@ -371,7 +373,7 @@ let rec check_expr resolver
                        (Basic_core.typ_name left.typ)
                        (Basic_core.typ_name right.typ))
             | Less | Less_equal | Greater | Greater_equal ->
-                if same_type left.typ right.typ
+                if Basic_check_type.same_type left.typ right.typ
                    && (left.typ = Basic_core.Integer
                       || left.typ = Basic_core.PosixTime) then
                   Ok
@@ -402,6 +404,7 @@ let immutable_kind = function
   | Basic_core.Parameter -> "parameter"
   | Basic_core.Let -> "LET binding"
   | Basic_core.Const -> "CONST binding"
+  | Basic_core.Loop_variable -> "FOR EACH loop variable"
   | Basic_core.Dim -> ""
 
 let rec check_items resolver
@@ -553,7 +556,9 @@ and check_statement resolver
               with
               | Error error -> Error error
               | Ok value ->
-                  if not (same_type binding.typ value.typ) then
+                  if not
+                      (Basic_check_type.same_type binding.typ value.typ)
+                  then
                     error_at source_expression.span type_mismatch
                       (Printf.sprintf "assignment to %s requires %s, got %s"
                          binding.declared_name (Basic_core.typ_name binding.typ)
@@ -568,6 +573,47 @@ and check_statement resolver
                         assigned =
                           String_set.add (key binding.declared_name) assigned;
                         falls_through = true; next_id }))
+  | For_each (name, iterable_source, body) ->
+      (match check_expr resolver ~functions environment assigned iterable_source with
+       | Error error -> Error error
+       | Ok iterable ->
+           (match iterable.typ with
+            | Basic_core.List (_, element, _) when
+                Basic_check_type.declared_list_type resolver iterable.typ ->
+                let binding =
+                  { Basic_core.declared_name = name.spelling; typ = element;
+                    kind = Basic_core.Loop_variable; span = name.span }
+                in
+                (match
+                   add_binding environment String_set.empty assigned binding name.span
+                 with
+                 | Error error -> Error error
+                 | Ok (body_environment, _) ->
+                     if body.items = [] then
+                       error_at source.span invalid_for_each_body
+                         "FOR EACH requires a non-empty body"
+                     else
+                       let body_assigned =
+                         String_set.add (key name.spelling) assigned
+                       in
+                       (match
+                          check_items resolver ~functions body_environment
+                            String_set.empty body_assigned (next_id + 1) body.items
+                        with
+                        | Error error -> Error error
+                        | Ok body_flow ->
+                            let checked, _ =
+                              next_statement next_id source.span
+                                (Basic_core.For_each
+                                   (binding, iterable, body_flow.statements))
+                            in
+                            Ok
+                              { statements = [ checked ]; environment; scope_keys;
+                                assigned; falls_through = true;
+                                next_id = body_flow.next_id }))
+            | _ ->
+                error_at iterable_source.span invalid_for_each_iterable
+                  "FOR EACH requires an explicitly declared bounded LIST iterable"))
   | If (test, then_block, else_block) ->
       (match condition resolver ~functions environment assigned test with
        | Error error -> Error error
@@ -702,7 +748,9 @@ and check_cases resolver
          with
          | Error error -> Error error
          | Ok pattern ->
-             if not (same_type pattern.typ scrutinee.typ) then
+             if not
+                 (Basic_check_type.same_type pattern.typ scrutinee.typ)
+             then
                error_at arm.span type_mismatch
                  (Printf.sprintf "CASE pattern type %s does not match %s"
                     (Basic_core.typ_name pattern.typ)
@@ -796,73 +844,6 @@ let source_validator_names validators =
       String_set.add (key validator.name.spelling) names)
     String_set.empty validators
 
-let collect_function_signatures resolver ~envelope_name ~type_names
-    ~validator_names ~builtin_type_names functions =
-  let rec parameter_signatures seen reversed = function
-    | [] -> Ok (List.rev reversed)
-    | (parameter : Syntax_ast.function_parameter) :: rest ->
-        let parameter_key = key parameter.name.spelling in
-        if String_set.mem parameter_key seen then
-          error_at parameter.name.span duplicate_function_parameter
-            (Printf.sprintf "duplicate or case-folded FUNCTION parameter %S"
-               parameter.name.spelling)
-        else
-          (match parse_type resolver parameter.type_name with
-           | Error error -> Error error
-           | Ok typ ->
-               let value =
-                 { Basic_core.declared_name = parameter.name.spelling;
-                   typ; span = parameter.span }
-               in
-               parameter_signatures
-                 (String_set.add parameter_key seen)
-                 (value :: reversed) rest)
-  in
-  let rec loop seen signatures reversed = function
-    | [] -> Ok (signatures, List.rev reversed)
-    | (declaration : Syntax_ast.function_declaration) :: rest ->
-        let name_key = key declaration.name.spelling in
-        if String.equal name_key signer_present_name then
-          error_at declaration.name.span signer_present_function_collision
-            (Printf.sprintf
-               "FUNCTION name %S is reserved for the SIGNER_PRESENT intrinsic"
-               declaration.name.spelling)
-        else if String_set.mem name_key seen then
-          error_at declaration.name.span duplicate_function
-            (Printf.sprintf "duplicate or case-folded FUNCTION name %S"
-               declaration.name.spelling)
-        (* Language-owned policy: FUNCTION names share a declaration namespace
-           with the envelope, validators, and all type names, including
-           built-ins.  Enum constructors and value bindings remain separate:
-           bare [Open]/[x] is a value, while [Open()]/[x()] is a call. *)
-        else if String.equal name_key (key envelope_name)
-                || String_set.mem name_key type_names
-                || String_set.mem name_key validator_names
-                || String_set.mem name_key builtin_type_names
-        then
-          error_at declaration.name.span function_name_collision
-            (Printf.sprintf
-               "FUNCTION name %S collides with the envelope, a validator, or a type name"
-               declaration.name.spelling)
-        else
-          (match
-             parameter_signatures String_set.empty [] declaration.parameters
-           with
-           | Error error -> Error error
-           | Ok parameters ->
-               (match parse_type resolver declaration.return_type with
-                | Error error -> Error error
-                | Ok return_type ->
-                    let signature =
-                      { Basic_core.name = declaration.name.spelling;
-                       parameters; return_type; span = declaration.span }
-                    in
-                    loop (String_set.add name_key seen)
-                      (String_map.add name_key signature signatures)
-                      (signature :: reversed) rest))
-  in
-  loop String_set.empty String_map.empty [] functions
-
 let check_function resolver (functions : function_environment)
     (declaration : Syntax_ast.function_declaration) =
   let name_key = key declaration.name.spelling in
@@ -898,7 +879,9 @@ let check_function resolver (functions : function_environment)
              with
              | Error error -> Error error
              | Ok body ->
-                 if not (same_type signature.return_type body.typ) then
+                 if not
+                     (Basic_check_type.same_type signature.return_type body.typ)
+                 then
                    error_at declaration.return_expression.span function_return_mismatch
                      (Printf.sprintf "FUNCTION %S returns %s, declared %s"
                         signature.name (Basic_core.typ_name body.typ)
@@ -952,7 +935,7 @@ let check program =
                String_set.empty Basic_type_check.builtin_type_names
            in
            (match
-              collect_function_signatures resolver
+              Basic_check_function.collect_function_signatures resolver
                 ~envelope_name:program.envelope.name.spelling ~type_names
                 ~validator_names ~builtin_type_names program.functions
             with

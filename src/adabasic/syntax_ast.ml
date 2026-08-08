@@ -81,6 +81,7 @@ type statement_node =
   | Assign of identifier * expr
   | If of expr * block * block
   | Select of expr * case_arm list * default_arm option
+  | For_each of identifier * expr * block
 
 and statement = {
   node : statement_node;

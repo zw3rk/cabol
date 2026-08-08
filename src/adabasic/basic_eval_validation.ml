@@ -356,6 +356,16 @@ let preflight_binding declarations span (binding : Basic_core.binding) =
     Error (span, "binding name must not be empty")
   else valid_type declarations span binding.typ
 
+let declared_list_type declarations typ =
+  match typ with
+  | Basic_core.List (reference, element, max_size) ->
+      (match find_list declarations reference.name with
+       | Some declaration when
+           Z.equal max_size declaration.max_size
+           && typ_equal element declaration.element_type -> true
+       | _ -> false)
+  | _ -> false
+
 module Int_set = Set.Make (Int)
 
 let validate_statement_ids (validator : Basic_core.validator) =
@@ -389,6 +399,10 @@ let validate_statement_ids (validator : Basic_core.validator) =
               (match nested bodies with
               | Error error -> Error error
               | Ok seen -> statements seen rest)
+          | Basic_core.For_each (_, _, body) ->
+              (match nested [ body ] with
+               | Error error -> Error error
+               | Ok seen -> statements seen rest)
           | _ -> statements seen rest)
   in
   match statements Int_set.empty validator.body with
@@ -443,6 +457,40 @@ let preflight_statements declarations functions environment statements =
                 | Ok () -> list environment rest)
             | Some _ -> Error (statement.span, "assignment targets an immutable binding")
             | None -> Error (statement.span, "assignment target is not bound"))
+        | Basic_core.For_each (binding, iterable, body) ->
+            (match preflight_binding declarations statement.span binding with
+             | Error error -> Error error
+             | Ok () when binding.kind <> Basic_core.Loop_variable ->
+                 Error (statement.span, "FOR EACH binding has the wrong kind")
+             | Ok () when body = [] ->
+                 Error (statement.span, "FOR EACH body must not be empty")
+             | Ok () ->
+                 (match
+                    preflight_expr declarations functions environment iterable
+                  with
+                  | Error error -> Error error
+                  | Ok () when not (declared_list_type declarations iterable.typ) ->
+                      Error (iterable.span,
+                             "FOR EACH iterable is not an exact declared LIST")
+                  | Ok () ->
+                      (match iterable.typ with
+                       | Basic_core.List (_, element, _) when
+                           not (typ_equal binding.typ element) ->
+                           Error (binding.span,
+                                  "FOR EACH binding type does not match the list element type")
+                       | Basic_core.List _ when
+                           String_map.mem (key binding.declared_name) environment ->
+                           Error (binding.span, "FOR EACH binding shadows a visible binding")
+                       | Basic_core.List _ ->
+                           let body_environment =
+                             String_map.add (key binding.declared_name) binding environment
+                           in
+                           (match list body_environment body with
+                            | Error error -> Error error
+                            | Ok _ -> list environment rest)
+                       | _ ->
+                           Error (iterable.span,
+                                  "FOR EACH iterable is not an exact declared LIST"))))
         | Basic_core.Require expression ->
             (match preflight_expr declarations functions environment expression with
             | Ok () when typ_equal expression.typ Basic_core.Boolean -> list environment rest

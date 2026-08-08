@@ -5981,7 +5981,10 @@ let rec a2a_item_shape (item : Syntax_ast.item) =
             ^ String.concat ";" (List.map case_shape cases)
             ^ (match otherwise with
                | None -> ""
-               | Some arm -> ";ELSE:" ^ a2a_items_shape arm.body.items))
+               | Some arm -> ";ELSE:" ^ a2a_items_shape arm.body.items)
+        | Syntax_ast.For_each (name, iterable, body) ->
+            "FOR:" ^ name.spelling ^ ":" ^ a2a_expr_shape iterable ^ "["
+            ^ a2a_items_shape body.items ^ "]")
 
 and a2a_items_shape (items : Syntax_ast.item list) =
   String.concat "|" (List.map a2a_item_shape items)
@@ -6412,6 +6415,7 @@ let a3a_binding_kind_shape = function
   | Basic_core.Dim -> "DIM"
   | Basic_core.Let -> "LET"
   | Basic_core.Const -> "CONST"
+  | Basic_core.Loop_variable -> "LOOP_VARIABLE"
 
 let a3a_binding_shape (binding : Basic_core.binding) =
   binding.declared_name ^ ":" ^ Basic_core.typ_name binding.typ ^ ":"
@@ -6487,6 +6491,10 @@ let rec a3a_core_statement_shape (statement : Basic_core.statement) =
       ^ (match default_body with
          | None -> ""
          | Some body -> ";ELSE:" ^ a3a_core_statements_shape body)
+  | Basic_core.For_each (binding, iterable, body) ->
+      "FOR:" ^ a3a_binding_shape binding ^ ":"
+      ^ a3a_core_expr_shape iterable ^ "["
+      ^ a3a_core_statements_shape body ^ "]"
 
 and a3a_core_statements_shape statements =
   String.concat "|"
@@ -6891,6 +6899,7 @@ let rec a3a_statement_ids statements =
            (match default_body with
             | None -> []
             | Some body -> a3a_statement_ids body)
+       | Basic_core.For_each (_, _, body) -> a3a_statement_ids body
        | Basic_core.Declare _
        | Basic_core.Assign _
        | Basic_core.Bind _
@@ -7148,6 +7157,7 @@ let test_abas_id_05_a3b_core_nominal_shapes _ =
                   assert_equal "Status" constructor.enum_name
               | _ -> assert_failure "expected enum CASE pattern")
             cases
+      | Basic_core.For_each _
       | Basic_core.Declare _ | Basic_core.Require _ | Basic_core.Accept
       | Basic_core.Reject _ | Basic_core.If _ -> ())
     validator.body;
@@ -7570,7 +7580,10 @@ and a3c_item_shape (item : Syntax_ast.item) =
            in
            "SELECT(" ^ a3c_expression_shape scrutinee ^ ";"
            ^ String.concat ";" (List.map case_shape cases)
-           ^ ";" ^ otherwise_shape ^ ")")
+           ^ ";" ^ otherwise_shape ^ ")"
+       | Syntax_ast.For_each (name, iterable, body) ->
+           "FOR(" ^ name.spelling ^ ":" ^ a3c_expression_shape iterable
+           ^ ";" ^ a3c_block_shape body ^ ")")
 
 let a3c_function_shape (declaration : Syntax_ast.function_declaration) =
   "FUNCTION(" ^ declaration.name.spelling ^ ":"

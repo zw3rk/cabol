@@ -546,6 +546,39 @@ let execute declarations function_index (validator : Basic_core.validator)
                               else choose (index + 1) trace rest)
                     in
                     choose 1 trace cases)
+            | Basic_core.For_each (binding, iterable, body) ->
+                (match expression 0 environment trace iterable with
+                 | Error error -> Error error
+                 | Ok (List { elements; _ }, trace) ->
+                     let rec iterate index environment trace = function
+                       | [] -> tail environment trace
+                       | element :: rest ->
+                           let label =
+                             Printf.sprintf "for-each-iteration-%d" index
+                           in
+                           let body_trace = event statement label trace in
+                           let body_environment =
+                             String_map.add (key binding.declared_name)
+                               (Assigned (binding, element)) environment
+                           in
+                           (match
+                              statements environment body_environment body_trace body
+                            with
+                            | Error error -> Error error
+                            | Ok (Halt decision, trace) ->
+                                Ok (Halt decision, trace)
+                            | Ok (Continue branch, trace) ->
+                                iterate (index + 1)
+                                  (project environment branch) trace rest)
+                     in
+                     (match elements with
+                      | [] ->
+                          tail environment
+                            (event statement "for-each-empty" trace)
+                      | _ -> iterate 1 environment trace elements)
+                 | Ok (_, trace) ->
+                     fail trace statement.span malformed_core
+                       "FOR EACH iterable was not a bounded list")
       in
       match statements environment environment [] validator.body with
       | Error error -> Error error
