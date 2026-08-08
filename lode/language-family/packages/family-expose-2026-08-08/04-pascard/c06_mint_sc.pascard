@@ -1,0 +1,9 @@
+# C06 mint showcase (standalone). Fixture-bound: fixtures/c06_live_sc.pascard
+program C06MintSc
+params ctx
+purpose minting
+redeemer 0
+schema PolicyMeta 1 policy:CurrencySymbol amount:TokenAmount
+require-eq redeemer_tag 0
+lovelace-leq 5 10
+accept

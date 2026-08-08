@@ -1,0 +1,4 @@
+# Always-reject spending validator (TError path)
+program AlwaysReject
+params ctx
+reject pascard-reject

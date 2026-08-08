@@ -1,0 +1,35 @@
+' vault_fixture_residual.abas — AdaBasic residual vault, stage S2.
+'
+' This is the ABAS residual vault: the accept/reject verdict is decided
+' ON-CHAIN by the residual ScriptContext outputs walk, NOT baked in by the
+' compiler. Compare vault_host_fold.abas (stage S1), where the host folds the
+' constants and the emitted UPLC bakes the verdict in (~41 B, mode=host-fold).
+'
+' Stage progression:
+'   S1  vault_host_fold.abas        — host fold; verdict baked in (~41 B).
+'   S2  vault_fixture_residual.abas — residual walk; verdict on-chain (~5.7 KB).
+'
+' The vault check: the sum of the real ScriptContext outputs (TxInfo.outputs
+' lovelace) must reach the locked threshold. The emitted UPLC decodes the
+' ScriptContext Data blob and sums every TxOut at UPLC runtime
+' (headList/tailList/unIData/addInteger/lessThanEqualsInteger), so the
+' accept/reject verdict depends on the actual on-chain outputs — a real vault
+' gate, not a teaching stub.
+'
+' This uses the W6-021 dual-parse idiom: [FOR EACH o IN SC.OUTPUTS ... NEXT o]
+' is the COBOL/Ada loop shape WITHOUT the [RESIDUAL] keyword. It lowers to the
+' same residual node as [FOR EACH RESIDUAL o IN SC.OUTPUTS >= N] and
+' [REQUIRE SC_OUTPUTS_SUM >= N] — the lowered UPLC is byte-identical across all
+' three. The deferred [REQUIRE Total >= N] line names the loop's running sum;
+' it is the residual threshold (sum ≥ threshold ⇒ accept).
+'
+' The compile summary honestly reports [mode=residual]: the verdict is NOT a
+' host fold. (A [Fixture_residual] label would apply only to Sc_fixture
+' host-injected residual vars; this walk decodes the real SC Data blob, so it
+' is the stronger [Residual].)
+
+PROGRAM VaultFixtureResidual
+FOR EACH o IN SC.OUTPUTS
+NEXT o
+REQUIRE Total >= 1000000
+ACCEPT

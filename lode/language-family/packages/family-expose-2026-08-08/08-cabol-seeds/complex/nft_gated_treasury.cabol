@@ -1,0 +1,53 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. NFT-GATED-TREASURY.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-26".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Treasury UTxO that may be spent by whoever holds (and
+      * spends, i.e. presents) the configured authority NFT.
+      *
+      * The validator gates the spend on
+      *
+      *   value-spent-of-asset(AUTH-POLICY, AUTH-NAME) >= 1
+      *
+      * — i.e. at least one of the spending inputs carries a unit
+      * of the (AUTH-POLICY, AUTH-NAME) NFT. This is the canonical
+      * "NFT-gated authority" pattern: ownership of the NFT is
+      * equivalent to the right to operate on this UTxO.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS.
+          05 WS-NFT-SPENT       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+       01 NFT-DATUM.
+          05 AUTH-POLICY        PIC X(28).
+          05 AUTH-NAME          PIC X(8).
+      *
+       01 NFT-REDEEMER.
+          05 FILLER             PIC X(1).
+      *
+       01 SCRIPT-CONTEXT.
+          05 FILLER             PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-NFT-AUTHORITY.
+      *
+           CALL "value-spent-of-asset"
+              USING AUTH-POLICY AUTH-NAME
+              RETURNING WS-NFT-SPENT.
+      *
+           IF WS-NFT-SPENT < 1
+              REJECT BECAUSE "Authority NFT not spent in this tx"
+           END-IF.
+      *
+           ACCEPT.
+
+       END CONTRACT NFT-GATED-TREASURY.

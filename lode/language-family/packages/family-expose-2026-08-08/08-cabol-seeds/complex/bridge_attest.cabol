@@ -1,0 +1,193 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. BRIDGE-ATTEST.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-06-01".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Wormhole-style cross-chain bridge attestation validator.
+      * Pairs with `lido_oracle` as a "different signature scheme,
+      * same on-chain shape" demo:
+      *
+      *   lido_oracle:  one BLS_POP aggregate signature against
+      *                 the committee's aggregated public key —
+      *                 single pairing equation.
+      *
+      *   bridge:       M-of-N discrete ed25519 signatures from
+      *                 a fixed guardian set — count threshold
+      *                 of valid signatures.
+      *
+      * The 3-of-N (here N=3, threshold configurable in datum)
+      * guardian shape matches real Wormhole and other bridge
+      * designs (LayerZero attester ULNs, Axelar threshold sigs,
+      * etc.) — there's a permissioned committee, each member has
+      * their own ed25519 key, and an attestation is valid iff a
+      * threshold number of them have signed the same message.
+      *
+      * Two redeemer actions:
+      *
+      *   ATTEST (0):
+      *     Redeemer carries MESSAGE (32-byte canonical event
+      *     digest) and up to three (PRESENT_i, SIG_i) pairs.
+      *     Validator verifies each present signature against the
+      *     matching GUARDIAN_i pubkey on MESSAGE, counts the
+      *     valid ones, and requires the total to meet THRESHOLD.
+      *     The continuing output records SHA-256(MESSAGE) into
+      *     LAST-MESSAGE-DIGEST and bumps NONCE for replay
+      *     protection.
+      *
+      *   ROTATE-GUARDIANS (1):
+      *     BRIDGE-ADMIN-PKH signs. Redeemer supplies three new
+      *     pubkeys + a new threshold; the continuing output
+      *     installs them. LAST-MESSAGE-DIGEST and NONCE pass
+      *     through unchanged.
+      *
+      * Companion: bridge_mint gates "bridged-asset" minting on
+      * the bridge UTxO being spent with action=ATTEST, so any
+      * cross-chain redemption requires the threshold to be met.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT BRIDGE-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abababababababababababababababababababababcafebbbbbbbb".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS.
+          05 WS-VOTES              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-NONCE          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXPECTED-DIGEST    PIC X(32) VALUE
+              x"0000000000000000000000000000000000000000000000000000000000000000".
+          05 WS-EXPECTED-PK-0      PIC X(32) VALUE
+              x"0000000000000000000000000000000000000000000000000000000000000000".
+          05 WS-EXPECTED-PK-1      PIC X(32) VALUE
+              x"0000000000000000000000000000000000000000000000000000000000000000".
+          05 WS-EXPECTED-PK-2      PIC X(32) VALUE
+              x"0000000000000000000000000000000000000000000000000000000000000000".
+          05 WS-EXPECTED-THRESH    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT          PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+       01 BRIDGE-DATUM.
+          05 BRIDGE-ADMIN-PKH      PIC X(28).
+          05 THRESHOLD             PIC S9(18) USAGE COMP-5.
+          05 GUARDIAN-0-PK         PIC X(32).
+          05 GUARDIAN-1-PK         PIC X(32).
+          05 GUARDIAN-2-PK         PIC X(32).
+          05 LAST-MESSAGE-DIGEST   PIC X(32).
+          05 NONCE                 PIC S9(18) USAGE COMP-5.
+      *
+       01 BRIDGE-REDEEMER.
+          05 ACTION                PIC 9(1).
+             88 ACT-ATTEST         VALUE 0.
+             88 ACT-ROTATE         VALUE 1.
+          05 MESSAGE               PIC X(32).
+          05 PRESENT-0             PIC 9(1).
+          05 SIG-0                 PIC X(64).
+          05 PRESENT-1             PIC 9(1).
+          05 SIG-1                 PIC X(64).
+          05 PRESENT-2             PIC 9(1).
+          05 SIG-2                 PIC X(64).
+          05 NEW-THRESHOLD         PIC S9(18) USAGE COMP-5.
+          05 NEW-PK-0              PIC X(32).
+          05 NEW-PK-1              PIC X(32).
+          05 NEW-PK-2              PIC X(32).
+      *
+       01 BRIDGE-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-BRIDGE.
+           EVALUATE TRUE
+              WHEN ACT-ATTEST
+                 PERFORM HANDLE-ATTEST
+              WHEN ACT-ROTATE
+                 PERFORM HANDLE-ROTATE
+              WHEN OTHER
+                 REJECT BECAUSE "unknown action"
+           END-EVALUATE.
+      *
+      *    ============= COMMON CONTINUING-OUTPUT GATE =============
+      *
+           CALL "count-tx-outputs-at-script"
+              USING BRIDGE-SCRIPT RETURNING WS-OUT-COUNT.
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE
+                 "must produce exactly one continuing bridge output"
+           END-IF.
+      *
+           ASSERT OUTPUT 0 AT SCRIPT-HASH BRIDGE-SCRIPT.
+      *
+           ASSERT OUTPUT 0 HAS-DATUM FROM BRIDGE-DATUM
+              REPLACING THRESHOLD BY WS-EXPECTED-THRESH
+                        GUARDIAN-0-PK BY WS-EXPECTED-PK-0
+                        GUARDIAN-1-PK BY WS-EXPECTED-PK-1
+                        GUARDIAN-2-PK BY WS-EXPECTED-PK-2
+                        LAST-MESSAGE-DIGEST BY WS-EXPECTED-DIGEST
+                        NONCE BY WS-NEW-NONCE.
+      *
+           ACCEPT.
+      *
+      *    ================== ATTEST ==================
+       HANDLE-ATTEST.
+           IF PRESENT-0 = 1
+              IF FUNCTION VERIFY-ED25519-SIGNATURE(
+                     GUARDIAN-0-PK, MESSAGE, SIG-0)
+                     IS EQUAL TO FALSE
+                 REJECT BECAUSE "guardian 0 signature invalid"
+              END-IF
+              ADD 1 TO WS-VOTES
+           END-IF.
+           IF PRESENT-1 = 1
+              IF FUNCTION VERIFY-ED25519-SIGNATURE(
+                     GUARDIAN-1-PK, MESSAGE, SIG-1)
+                     IS EQUAL TO FALSE
+                 REJECT BECAUSE "guardian 1 signature invalid"
+              END-IF
+              ADD 1 TO WS-VOTES
+           END-IF.
+           IF PRESENT-2 = 1
+              IF FUNCTION VERIFY-ED25519-SIGNATURE(
+                     GUARDIAN-2-PK, MESSAGE, SIG-2)
+                     IS EQUAL TO FALSE
+                 REJECT BECAUSE "guardian 2 signature invalid"
+              END-IF
+              ADD 1 TO WS-VOTES
+           END-IF.
+           IF WS-VOTES < THRESHOLD
+              REJECT BECAUSE
+                 "attestation below threshold"
+           END-IF.
+      *
+      *    Continuing datum: guardians + threshold pass through;
+      *    LAST-MESSAGE-DIGEST and NONCE update.
+           MOVE THRESHOLD       TO WS-EXPECTED-THRESH.
+           MOVE GUARDIAN-0-PK   TO WS-EXPECTED-PK-0.
+           MOVE GUARDIAN-1-PK   TO WS-EXPECTED-PK-1.
+           MOVE GUARDIAN-2-PK   TO WS-EXPECTED-PK-2.
+           MOVE FUNCTION SHA-256(MESSAGE) TO WS-EXPECTED-DIGEST.
+           COMPUTE WS-NEW-NONCE = NONCE + 1.
+      *
+      *    ============= ROTATE-GUARDIANS =============
+       HANDLE-ROTATE.
+           VALIDATE SIGNATURE OF BRIDGE-ADMIN-PKH.
+           IF NEW-THRESHOLD <= 0
+              REJECT BECAUSE
+                 "rotation requires positive threshold"
+           END-IF.
+           IF NEW-THRESHOLD > 3
+              REJECT BECAUSE
+                 "rotation threshold cannot exceed 3 guardians"
+           END-IF.
+           MOVE NEW-THRESHOLD    TO WS-EXPECTED-THRESH.
+           MOVE NEW-PK-0         TO WS-EXPECTED-PK-0.
+           MOVE NEW-PK-1         TO WS-EXPECTED-PK-1.
+           MOVE NEW-PK-2         TO WS-EXPECTED-PK-2.
+           MOVE LAST-MESSAGE-DIGEST TO WS-EXPECTED-DIGEST.
+           MOVE NONCE               TO WS-NEW-NONCE.
+      *
+       END CONTRACT BRIDGE-ATTEST.

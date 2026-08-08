@@ -1,0 +1,17 @@
+# PASC-1: Constr-style variant case — when Claim/Refund resolve to tag indices
+# 0/1 (host, no TSelect / Data Constr). redeemer_tag stands in for action tag.
+program C01VariantAction
+params ctx
+purpose spending
+type VestingAction variant Claim Refund
+schema ActionLock 1 action:VestingAction
+redeemer 0
+case redeemer_tag
+when Claim
+  require-lt 500 1000
+  accept
+when Refund
+  reject refund
+otherwise
+  reject bad-action
+end-case

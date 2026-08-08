@@ -1,0 +1,14 @@
+# W6-051 teaching host-fold vested vault (stage S1 — not residual SC).
+# Constants stand in for datum/signers/validity/payout. residual_mode: host-fold.
+program VaultHostFold
+params ctx
+purpose spending
+let action = 0
+let deadline_ms = 1000
+let now_ms = 2000
+let min_payout = 50
+let paid = 60
+# Claim path teaching: now>=deadline and paid>=min
+require-le deadline_ms now_ms
+require-le min_payout paid
+accept

@@ -1,0 +1,43 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. HELLO-VALIDATOR.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * CABOL implementation of Scalus HelloValidator
+      * Checks message and signature
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+      * DATUM: Owner public key hash
+       01 HELLO-DATUM.
+          05 OWNER-PKH        PIC X(28).
+      *
+      * REDEEMER: Message to validate
+       01 HELLO-REDEEMER.
+          05 MESSAGE          PIC X(20).
+      *
+      * SCRIPT CONTEXT — VALIDATE SIGNATURE consults txInfo via
+      * the V3 preamble.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-HELLO.
+      *
+      * Check message is correct
+           IF NOT MESSAGE = "Hello, Cardano!"
+              REJECT BECAUSE "Wrong message"
+           END-IF.
+      *
+      * Check owner signature
+           VALIDATE SIGNATURE OF OWNER-PKH.
+           
+           ACCEPT.
+      *
+       END CONTRACT HELLO-VALIDATOR.

@@ -1,0 +1,4 @@
+' FC02 PARTIAL signer only
+PROGRAM FamilyHelloPartial
+REQUIRE HAS_SIGNER owner
+ACCEPT

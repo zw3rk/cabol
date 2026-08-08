@@ -1,0 +1,67 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. FORTUNA.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-26".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Fortuna-flavored proof-of-work commitment validator.
+      *
+      * Real Fortuna uses leading-zero hash mining to gate Bitcoin-
+      * style emission. CABOL doesn't expose the byte-level bit
+      * operations that need, so this example reduces the idea to
+      * the cryptographic commitment that makes a PoW solution
+      * verifiable in the first place:
+      *
+      *   - REDEEMER carries a NEW-NONCE (32 bytes) and a PROOF
+      *     (32 bytes) supplied by the miner.
+      *   - The validator recomputes SHA-256 of NEW-NONCE on chain
+      *     and rejects unless it equals PROOF.
+      *   - To prevent replaying the previous block's nonce, the
+      *     NEW-NONCE must differ from the datum's NONCE.
+      *
+      * Adding a true difficulty (leading-zero) check would require
+      * a bit-counting primitive on bytestrings; the commitment
+      * check is the dominant cost on chain and matches the spirit
+      * of the original example.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-MINING.
+          05 WS-COMPUTED-HASH  PIC X(32) VALUE SPACES.
+      *
+       LINKAGE SECTION.
+      *
+       01 FORTUNA-DATUM.
+          05 BLOCK-NUMBER      PIC S9(18) USAGE COMP-5.
+          05 NONCE             PIC X(32).
+      *
+       01 FORTUNA-REDEEMER.
+          05 NEW-NONCE         PIC X(32).
+          05 PROOF             PIC X(32).
+      *
+       01 SCRIPT-CONTEXT.
+          05 FILLER            PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-MINING.
+      *
+      *    The miner must propose a fresh nonce.
+           IF NEW-NONCE = NONCE
+              REJECT BECAUSE "Nonce must change between blocks"
+           END-IF.
+      *
+      *    Verify the submitted PoW commitment matches SHA-256 of
+      *    the proposed nonce.
+           CALL "sha256" USING NEW-NONCE
+                         RETURNING WS-COMPUTED-HASH.
+           IF WS-COMPUTED-HASH IS NOT EQUAL TO PROOF
+              REJECT BECAUSE "Hash commitment does not verify"
+           END-IF.
+      *
+           ACCEPT.
+
+       END CONTRACT FORTUNA.

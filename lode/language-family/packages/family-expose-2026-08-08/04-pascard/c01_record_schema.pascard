@@ -1,0 +1,9 @@
+# PASC-1: record type + schema fingerprint lock (vesting-shaped layout).
+# No field select in CPS — layout is host/schema identity only.
+program C01RecordSchema
+params ctx
+purpose spending
+type VestingDatum record beneficiary:PubKeyHash deadline:PosixTime
+schema VestingLock 1 datum:VestingDatum
+require-eq 0 0
+accept

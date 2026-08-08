@@ -1,0 +1,189 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CROWDSALE-POOL.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-06-02".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Time-bounded fixed-price token sale.
+      *
+      * Design note: the immutable sale parameters (token policy /
+      * name, price, sale window, hard cap) are baked into the
+      * validator at compile time via WORKING-STORAGE constants
+      * rather than carried in the datum. The runtime datum
+      * carries only the mutable state — ADMIN-PKH plus the
+      * (TOKENS-SOLD, LOVELACE-RAISED) accumulators. Each sale
+      * deployment compiles a fresh validator with its own
+      * parameters; that mirrors how production crowdsale
+      * launchers ship: the contract is parameterised at build
+      * time, not run time.
+      *
+      * Two actions:
+      *
+      *   CONTRIBUTE (0):
+      *     Any caller submits (DELTA-TOKENS, DELTA-LOVELACE).
+      *     Validator requires
+      *       sale is open (tx-valid-from >= START-TIME and
+      *                     tx-valid-to <= END-TIME)
+      *       DELTA-TOKENS > 0
+      *       TOKENS-SOLD + DELTA-TOKENS <= HARD-CAP-TOKENS
+      *       DELTA-LOVELACE = DELTA-TOKENS * PRICE-PER-TOKEN
+      *       tx mints exactly DELTA-TOKENS of (TOKEN-POLICY,
+      *       TOKEN-NAME)
+      *     Continuing pool datum bumps TOKENS-SOLD and
+      *     LOVELACE-RAISED; pool UTxO lovelace grows by
+      *     DELTA-LOVELACE.
+      *
+      *   WITHDRAW (1):
+      *     ADMIN-PKH signs after END-TIME. Pool UTxO is consumed
+      *     and ADMIN receives LOVELACE-RAISED lovelace.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT SALE-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abababababababababababababababababababababcafe5011550100".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-ADA.
+          05 WS-ADA-POL          PIC X(1) VALUE x"".
+          05 WS-ADA-NAME         PIC X(1) VALUE x"".
+       01 WS-PARAMS.
+      *    Immutable sale parameters — baked at compile time.
+          05 WS-TOKEN-POLICY     PIC X(28) VALUE
+              x"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".
+          05 WS-TOKEN-NAME       PIC X(4) VALUE x"544b7878".
+          05 WS-PRICE-PER-TOKEN  PIC S9(18) USAGE COMP-5 VALUE 100.
+          05 WS-START-TIME       PIC S9(18) USAGE COMP-5 VALUE 1000.
+          05 WS-END-TIME         PIC S9(18) USAGE COMP-5 VALUE 2000.
+          05 WS-HARD-CAP-TOKENS  PIC S9(18) USAGE COMP-5 VALUE 10000.
+       01 WS-NEW.
+          05 WS-NEW-SOLD         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-RAISED       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PRICE-LHS        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PRICE-RHS        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PROJECTED-SOLD   PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-CHECK.
+          05 WS-OUT-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-LOVELACE     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ACTUAL-MINT      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NOW-FROM         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NOW-TO           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAID             PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+       01 SALE-DATUM.
+          05 ADMIN-PKH           PIC X(28).
+          05 TOKENS-SOLD         PIC S9(18) USAGE COMP-5.
+          05 LOVELACE-RAISED     PIC S9(18) USAGE COMP-5.
+      *
+       01 SALE-REDEEMER.
+          05 ACTION              PIC 9(1).
+             88 ACT-CONTRIBUTE   VALUE 0.
+             88 ACT-WITHDRAW     VALUE 1.
+          05 DELTA-TOKENS        PIC S9(18) USAGE COMP-5.
+          05 DELTA-LOVELACE      PIC S9(18) USAGE COMP-5.
+      *
+       01 SALE-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-SALE.
+           EVALUATE TRUE
+              WHEN ACT-CONTRIBUTE
+                 PERFORM HANDLE-CONTRIBUTE
+              WHEN ACT-WITHDRAW
+                 PERFORM HANDLE-WITHDRAW
+              WHEN OTHER
+                 REJECT BECAUSE "unknown action"
+           END-EVALUATE.
+           ACCEPT.
+      *
+      *    ================== CONTRIBUTE ==================
+       HANDLE-CONTRIBUTE.
+           IF DELTA-TOKENS <= 0
+              REJECT BECAUSE "DELTA-TOKENS must be positive"
+           END-IF.
+           IF DELTA-LOVELACE <= 0
+              REJECT BECAUSE "DELTA-LOVELACE must be positive"
+           END-IF.
+      *
+           CALL "tx-valid-from" RETURNING WS-NOW-FROM.
+           IF WS-NOW-FROM < WS-START-TIME
+              REJECT BECAUSE "sale has not started"
+           END-IF.
+           CALL "tx-valid-to" RETURNING WS-NOW-TO.
+           IF WS-NOW-TO > WS-END-TIME
+              REJECT BECAUSE "sale has ended"
+           END-IF.
+      *
+           COMPUTE WS-PROJECTED-SOLD = TOKENS-SOLD + DELTA-TOKENS.
+           IF WS-PROJECTED-SOLD > WS-HARD-CAP-TOKENS
+              REJECT BECAUSE "hard cap exceeded"
+           END-IF.
+      *
+           COMPUTE WS-PRICE-LHS = DELTA-LOVELACE.
+           COMPUTE WS-PRICE-RHS = DELTA-TOKENS * WS-PRICE-PER-TOKEN.
+           IF WS-PRICE-LHS IS NOT EQUAL TO WS-PRICE-RHS
+              REJECT BECAUSE
+                 "DELTA-LOVELACE != DELTA-TOKENS * PRICE-PER-TOKEN"
+           END-IF.
+      *
+           COMPUTE WS-NEW-SOLD   = WS-PROJECTED-SOLD.
+           COMPUTE WS-NEW-RAISED = LOVELACE-RAISED + DELTA-LOVELACE.
+      *
+           CALL "count-tx-outputs-at-script"
+              USING SALE-SCRIPT RETURNING WS-OUT-COUNT.
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE
+                 "CONTRIBUTE must produce exactly one continuing sale output"
+           END-IF.
+           ASSERT OUTPUT 0 AT SCRIPT-HASH SALE-SCRIPT.
+           ASSERT OUTPUT 0 HAS-DATUM FROM SALE-DATUM
+              REPLACING TOKENS-SOLD BY WS-NEW-SOLD
+                        LOVELACE-RAISED BY WS-NEW-RAISED.
+           CALL "sum-output-value-at-script"
+              USING SALE-SCRIPT WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-OUT-LOVELACE.
+           IF WS-OUT-LOVELACE IS NOT EQUAL TO WS-NEW-RAISED
+              REJECT BECAUSE
+                 "continuing pool lovelace does not match LOVELACE-RAISED"
+           END-IF.
+      *
+           CALL "value-of-mint-asset"
+              USING WS-TOKEN-POLICY WS-TOKEN-NAME
+              RETURNING WS-ACTUAL-MINT.
+           IF WS-ACTUAL-MINT IS NOT EQUAL TO DELTA-TOKENS
+              REJECT BECAUSE
+                 "mint amount does not match DELTA-TOKENS"
+           END-IF.
+      *
+      *    ================== WITHDRAW ==================
+       HANDLE-WITHDRAW.
+           VALIDATE SIGNATURE OF ADMIN-PKH.
+      *
+           CALL "tx-valid-from" RETURNING WS-NOW-FROM.
+           IF WS-NOW-FROM <= WS-END-TIME
+              REJECT BECAUSE
+                 "sale has not yet ended; cannot WITHDRAW"
+           END-IF.
+      *
+           CALL "value-paid-to-pubkey"
+              USING ADMIN-PKH WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-PAID.
+           IF WS-PAID < LOVELACE-RAISED
+              REJECT BECAUSE "ADMIN underpaid on WITHDRAW"
+           END-IF.
+      *
+           CALL "count-tx-outputs-at-script"
+              USING SALE-SCRIPT RETURNING WS-OUT-COUNT.
+           IF WS-OUT-COUNT IS NOT EQUAL TO 0
+              REJECT BECAUSE
+                 "WITHDRAW must not produce a continuing sale output"
+           END-IF.
+      *
+       END CONTRACT CROWDSALE-POOL.

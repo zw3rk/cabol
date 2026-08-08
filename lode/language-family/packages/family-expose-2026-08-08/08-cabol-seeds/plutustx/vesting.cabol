@@ -1,0 +1,42 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. VESTING.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * CABOL implementation of PlutusTx Vesting contract
+      * Time-locked fund release for a specific beneficiary
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+      * DATUM: Vesting parameters
+       01 VESTING-DATUM.
+          05 BENEFICIARY      PIC X(28).
+          05 DEADLINE         PIC S9(18) COMP-5.
+      *
+      * REDEEMER: Not used (unit type)
+       01 VESTING-REDEEMER.
+          05 FILLER           PIC X(1).
+      *
+      * SCRIPT CONTEXT — VALIDATE primitives consult txInfo via
+      * the V3 preamble.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-VESTING.
+      *
+      * Check beneficiary has signed the transaction
+           VALIDATE SIGNATURE OF BENEFICIARY.
+      *
+      * Check deadline has been reached
+           VALIDATE TIME-RANGE IS AFTER DEADLINE.
+      *
+           ACCEPT.
+
+       END CONTRACT VESTING.

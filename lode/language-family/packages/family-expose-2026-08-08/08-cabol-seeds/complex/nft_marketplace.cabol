@@ -1,0 +1,177 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. NFT-MARKETPLACE.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-30".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * JPG Store-style NFT marketplace listing validator.
+      *
+      * One listing UTxO per for-sale NFT. The UTxO holds the asset
+      * plus a datum capturing the seller's terms (price, royalty
+      * recipient and BPS, marketplace recipient and BPS). Three
+      * redeemer actions:
+      *
+      *   BUY (0): anyone may consume the listing by paying the
+      *             three on-chain parties in basis-point shares
+      *             of the listed price:
+      *
+      *               royalty_amount = LIST-PRICE * ROYALTY-BPS    / 10000
+      *               market_amount  = LIST-PRICE * MARKETPLACE-BPS / 10000
+      *               seller_amount  = LIST-PRICE - royalty - market
+      *
+      *             Validator requires value-paid-to-pubkey to each
+      *             recipient meets its share. Integer-division
+      *             dust accrues to the seller (seller_amount is
+      *             computed as remainder, not a separate split).
+      *
+      *   CANCEL (1): seller signs to delist. Asset must end up
+      *               paid back to seller (value-paid-to-pubkey on
+      *               ASSET-POLICY/ASSET-NAME ≥ 1).
+      *
+      *   UPDATE (2): seller signs to relist at NEW-PRICE.
+      *               Continuing listing UTxO at the script with
+      *               same asset locked, datum identical except
+      *               LIST-PRICE = NEW-PRICE.
+      *
+      * Lovelace identification uses empty bytestring policy + name
+      * (`B #` in pluc), produced by `PIC X(1) VALUE x""` at the
+      * source level. Same pattern as the AMM lp_mint and the
+      * auction contracts.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT MARKET-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abababababababababababababababababababababababcafe1111".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-ADA.
+          05 WS-ADA-POL          PIC X(1) VALUE x"".
+          05 WS-ADA-NAME         PIC X(1) VALUE x"".
+       01 WS-CONST.
+          05 WS-BPS-DEN          PIC S9(18) USAGE COMP-5 VALUE 10000.
+       01 WS-CALC.
+          05 WS-ROYALTY-AMT      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MARKET-AMT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SELLER-AMT       PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-CHECK.
+          05 WS-SELLER-PAID      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ROYALTY-PAID     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MARKET-PAID      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SELLER-ASSET     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ASSET-AT-OUT     PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+       01 LISTING-DATUM.
+          05 SELLER-PKH             PIC X(28).
+          05 ASSET-POLICY           PIC X(28).
+          05 ASSET-NAME             PIC X(2).
+          05 LIST-PRICE             PIC S9(18) USAGE COMP-5.
+          05 ROYALTY-PKH            PIC X(28).
+          05 ROYALTY-BPS            PIC S9(18) USAGE COMP-5.
+          05 MARKETPLACE-PKH        PIC X(28).
+          05 MARKETPLACE-FEE-BPS    PIC S9(18) USAGE COMP-5.
+      *
+       01 LISTING-REDEEMER.
+          05 ACTION               PIC 9(1).
+             88 ACT-BUY           VALUE 0.
+             88 ACT-CANCEL        VALUE 1.
+             88 ACT-UPDATE        VALUE 2.
+          05 NEW-PRICE            PIC S9(18) USAGE COMP-5.
+      *
+       01 LISTING-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-LISTING.
+           EVALUATE TRUE
+              WHEN ACT-BUY
+                 PERFORM HANDLE-BUY
+              WHEN ACT-CANCEL
+                 PERFORM HANDLE-CANCEL
+              WHEN ACT-UPDATE
+                 PERFORM HANDLE-UPDATE
+              WHEN OTHER
+                 REJECT BECAUSE "unknown action"
+           END-EVALUATE.
+           ACCEPT.
+      *
+      *    ====================== BUY =====================
+       HANDLE-BUY.
+      *    Compute royalty + marketplace + seller shares.
+           COMPUTE WS-ROYALTY-AMT =
+              LIST-PRICE * ROYALTY-BPS / WS-BPS-DEN.
+           COMPUTE WS-MARKET-AMT =
+              LIST-PRICE * MARKETPLACE-FEE-BPS / WS-BPS-DEN.
+           COMPUTE WS-SELLER-AMT =
+              LIST-PRICE - WS-ROYALTY-AMT - WS-MARKET-AMT.
+      *
+      *    Seller receives the residual proceeds.
+           CALL "value-paid-to-pubkey"
+              USING SELLER-PKH WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-SELLER-PAID.
+           IF WS-SELLER-PAID < WS-SELLER-AMT
+              REJECT BECAUSE "seller proceeds underpaid"
+           END-IF.
+      *
+      *    Royalty recipient receives their basis-point share.
+           CALL "value-paid-to-pubkey"
+              USING ROYALTY-PKH WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-ROYALTY-PAID.
+           IF WS-ROYALTY-PAID < WS-ROYALTY-AMT
+              REJECT BECAUSE "royalty recipient underpaid"
+           END-IF.
+      *
+      *    Marketplace receives its fee.
+           CALL "value-paid-to-pubkey"
+              USING MARKETPLACE-PKH WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-MARKET-PAID.
+           IF WS-MARKET-PAID < WS-MARKET-AMT
+              REJECT BECAUSE "marketplace fee underpaid"
+           END-IF.
+      *
+      *    ===================== CANCEL ===================
+       HANDLE-CANCEL.
+           VALIDATE SIGNATURE OF SELLER-PKH.
+           CALL "value-paid-to-pubkey"
+              USING SELLER-PKH ASSET-POLICY ASSET-NAME
+              RETURNING WS-SELLER-ASSET.
+           IF WS-SELLER-ASSET < 1
+              REJECT BECAUSE
+                 "seller did not receive the asset back"
+           END-IF.
+      *
+      *    ===================== UPDATE ===================
+       HANDLE-UPDATE.
+           VALIDATE SIGNATURE OF SELLER-PKH.
+      *
+      *    Exactly one continuing listing output at the script.
+           CALL "count-tx-outputs-at-script"
+              USING MARKET-SCRIPT RETURNING WS-OUT-COUNT.
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE
+                 "must produce exactly one continuing listing"
+           END-IF.
+      *
+           ASSERT OUTPUT 0 AT SCRIPT-HASH MARKET-SCRIPT.
+      *
+      *    Datum identical to input except LIST-PRICE = NEW-PRICE.
+           ASSERT OUTPUT 0 HAS-DATUM FROM LISTING-DATUM
+              REPLACING LIST-PRICE BY NEW-PRICE.
+      *
+      *    Asset stays locked at the listing UTxO.
+           CALL "sum-output-value-at-script"
+              USING MARKET-SCRIPT ASSET-POLICY ASSET-NAME
+              RETURNING WS-ASSET-AT-OUT.
+           IF WS-ASSET-AT-OUT < 1
+              REJECT BECAUSE
+                 "asset removed from listing UTxO"
+           END-IF.
+      *
+       END CONTRACT NFT-MARKETPLACE.

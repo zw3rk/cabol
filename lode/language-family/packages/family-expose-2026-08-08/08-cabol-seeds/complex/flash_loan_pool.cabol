@@ -1,0 +1,154 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. FLASH-LOAN-POOL.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-06-01".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Atomic flash-loan pool. The pool UTxO holds reserve
+      * lovelace; any caller can FLASH out AMOUNT lovelace
+      * provided the same transaction also produces a continuing
+      * pool output that returns POOL-BALANCE + FEE lovelace.
+      *
+      * Atomicity is "free" on Cardano UTxO: there is no separate
+      * "callback" required as on EVM flash loans — the borrower
+      * spends the pool UTxO and builds whatever transaction they
+      * want around it, but the validator enforces that the
+      * continuing pool restores the original balance plus the
+      * fee. If the borrower fails to repay, the validator
+      * rejects and the entire transaction (including all the
+      * borrower's other actions) is undone.
+      *
+      * Fee is parameterised in basis points and verified via
+      * cross-multiplication so no integer division enters the
+      * validator. The redeemer supplies FEE; validator checks
+      *
+      *   FEE * 10000 = AMOUNT * FEE-BPS
+      *
+      * Demo fixtures use FEE-BPS = 30 (i.e. 30 bps = 0.30%) so
+      * AMOUNT must be a multiple of 10000 to produce an exact-
+      * integer FEE. Production deployments would have an off-
+      * chain helper select borrow sizes accordingly.
+      *
+      * Two actions:
+      *
+      *   FLASH    (0): anyone borrows AMOUNT and returns
+      *                AMOUNT + FEE in the same tx (POOL-BALANCE
+      *                grows by FEE).
+      *
+      *   WITHDRAW (1): admin retrieves AMOUNT from the pool.
+      *                POOL-BALANCE shrinks by AMOUNT.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT POOL-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abababababababababababababababababababababcafefff1000100".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-ADA.
+          05 WS-ADA-POL          PIC X(1) VALUE x"".
+          05 WS-ADA-NAME         PIC X(1) VALUE x"".
+       01 WS-CONST.
+          05 WS-BPS-DEN          PIC S9(18) USAGE COMP-5 VALUE 10000.
+       01 WS-NEW.
+          05 WS-NEW-BALANCE      PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-EQN.
+          05 WS-FEE-LHS          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FEE-RHS          PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-CHECK.
+          05 WS-OUT-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-LOVELACE     PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+       01 POOL-DATUM.
+          05 ADMIN-PKH           PIC X(28).
+          05 FEE-BPS             PIC S9(18) USAGE COMP-5.
+          05 POOL-BALANCE        PIC S9(18) USAGE COMP-5.
+      *
+       01 POOL-REDEEMER.
+          05 ACTION              PIC 9(1).
+             88 ACT-FLASH        VALUE 0.
+             88 ACT-WITHDRAW     VALUE 1.
+          05 AMOUNT              PIC S9(18) USAGE COMP-5.
+          05 FEE                 PIC S9(18) USAGE COMP-5.
+      *
+       01 POOL-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-FLASH-LOAN.
+           IF AMOUNT <= 0
+              REJECT BECAUSE "AMOUNT must be positive"
+           END-IF.
+      *
+           EVALUATE TRUE
+              WHEN ACT-FLASH
+                 PERFORM HANDLE-FLASH
+              WHEN ACT-WITHDRAW
+                 PERFORM HANDLE-WITHDRAW
+              WHEN OTHER
+                 REJECT BECAUSE "unknown action"
+           END-EVALUATE.
+      *
+      *    ============ COMMON CONTINUING-OUTPUT ============
+      *
+           CALL "count-tx-outputs-at-script"
+              USING POOL-SCRIPT RETURNING WS-OUT-COUNT.
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE
+                 "must produce exactly one continuing pool output"
+           END-IF.
+      *
+           ASSERT OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT.
+      *
+           ASSERT OUTPUT 0 HAS-DATUM FROM POOL-DATUM
+              REPLACING POOL-BALANCE BY WS-NEW-BALANCE.
+      *
+           CALL "sum-output-value-at-script"
+              USING POOL-SCRIPT WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-OUT-LOVELACE.
+           IF WS-OUT-LOVELACE IS NOT EQUAL TO WS-NEW-BALANCE
+              REJECT BECAUSE
+                 "continuing pool lovelace does not match new balance"
+           END-IF.
+      *
+           ACCEPT.
+      *
+      *    =================== FLASH ===================
+       HANDLE-FLASH.
+           IF AMOUNT > POOL-BALANCE
+              REJECT BECAUSE
+                 "borrow amount exceeds pool reserves"
+           END-IF.
+           IF FEE < 0
+              REJECT BECAUSE "FEE must be non-negative"
+           END-IF.
+      *
+      *    Fee equation: FEE * 10000 = AMOUNT * FEE-BPS.
+      *    Cross-multiplied, so no integer division.
+           COMPUTE WS-FEE-LHS = FEE * WS-BPS-DEN.
+           COMPUTE WS-FEE-RHS = AMOUNT * FEE-BPS.
+           IF WS-FEE-LHS IS NOT EQUAL TO WS-FEE-RHS
+              REJECT BECAUSE
+                 "FEE does not match AMOUNT * FEE-BPS / 10000"
+           END-IF.
+      *
+      *    Pool grows by FEE only — the AMOUNT round-trips
+      *    through the borrower's other tx outputs.
+           COMPUTE WS-NEW-BALANCE = POOL-BALANCE + FEE.
+      *
+      *    ================ WITHDRAW =================
+       HANDLE-WITHDRAW.
+           VALIDATE SIGNATURE OF ADMIN-PKH.
+           IF AMOUNT > POOL-BALANCE
+              REJECT BECAUSE
+                 "withdrawal amount exceeds pool balance"
+           END-IF.
+           COMPUTE WS-NEW-BALANCE = POOL-BALANCE - AMOUNT.
+      *
+       END CONTRACT FLASH-LOAN-POOL.

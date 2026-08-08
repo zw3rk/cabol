@@ -1,0 +1,55 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CONWAY-DAO-VOTING.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-06-01".
+       SCRIPT-PURPOSE. VOTING.
+      *
+      * Conway-era DRep voting validator. The script holds a DRep
+      * credential — when the DRep casts a vote on any governance
+      * action, the tx contains a Voting redeemer at this script's
+      * credential and this validator runs.
+      *
+      * Token-gated voting model: the DRep accepts a vote iff at
+      * least one CONTROLLER-NAME token of CONTROLLER-POLICY is
+      * spent in the same transaction. This is the canonical
+      * "token-holder DAO" pattern — owning the governance token
+      * lets you direct the DRep, mirroring on-chain liquid
+      * democracy with on-chain enforcement of the controlling
+      * token requirement.
+      *
+      * For a more realistic deployment the redeemer would also
+      * carry the proposal index and the chosen vote (Yes/No/
+      * Abstain); for this stripped demo we only enforce the
+      * controlling-token gate and let the vote payload pass
+      * through txInfo.votes unchallenged.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS.
+          05 WS-TOKENS-SPENT       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 VOTE-DATUM.
+          05 FILLER PIC X(1).
+       01 VOTE-REDEEMER.
+          05 CONTROLLER-POLICY     PIC X(28).
+          05 CONTROLLER-NAME       PIC X(4).
+       01 VOTE-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-DREP-VOTE.
+           CALL "value-spent-of-asset"
+              USING CONTROLLER-POLICY CONTROLLER-NAME
+              RETURNING WS-TOKENS-SPENT.
+           IF WS-TOKENS-SPENT < 1
+              REJECT BECAUSE
+                 "DRep vote requires controlling governance token"
+           END-IF.
+           ACCEPT.
+      *
+       END CONTRACT CONWAY-DAO-VOTING.

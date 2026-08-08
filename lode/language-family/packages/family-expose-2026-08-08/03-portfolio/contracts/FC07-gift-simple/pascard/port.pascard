@@ -1,0 +1,4 @@
+# FC07 gift residual SC
+program FamilyGift
+require-tx-signed-by ben
+accept

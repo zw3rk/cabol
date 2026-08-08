@@ -1,0 +1,46 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. BONDING-CURVE-MINT.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-06-01".
+       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
+       SCRIPT-PURPOSE. MINTING.
+      *
+      * Mint policy for the bonding-curve token. Both positive
+      * (BUY) and negative (SELL) deltas require the pool UTxO
+      * to be spent so the pool validator's curve check runs in
+      * the same tx.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT POOL-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abababababababababababababababababababababcafedddddddd".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS.
+          05 WS-POOL-INS         PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 BC-DATUM.
+          05 FILLER PIC X(1).
+       01 BC-REDEEMER.
+          05 FILLER PIC X(1).
+       01 BC-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-BC-MINT.
+           CALL "count-tx-inputs-at-script"
+              USING POOL-SCRIPT
+              RETURNING WS-POOL-INS.
+           IF WS-POOL-INS < 1
+              REJECT BECAUSE
+                 "bonding-curve mint/burn requires pool UTxO spend"
+           END-IF.
+           ACCEPT.
+      *
+       END CONTRACT BONDING-CURVE-MINT.

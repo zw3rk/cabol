@@ -1,0 +1,51 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CENTRIFUGE-TRANCHE-MINT.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-06-01".
+       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
+       SCRIPT-PURPOSE. MINTING.
+      *
+      * Combined SENIOR + JUNIOR tranche minting policy paired
+      * with examples/complex/centrifuge_tranche_pool. The pool
+      * spending validator enforces all mint/burn deltas for both
+      * tranche token names — this policy just gates "a pool UTxO
+      * at the tranche-pool script must be spent".
+      *
+      * Same trust-delegation pattern as the AMM lp_mint, DJED
+      * three-token policies, prediction-market outcome policy,
+      * and Opyn oToken policy.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT POOL-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abababababababababababababababababababababcafe77777777".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS.
+          05 WS-POOL-IN-COUNT  PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 T-DATUM.
+          05 FILLER             PIC X(1).
+       01 T-REDEEMER.
+          05 FILLER             PIC X(1).
+       01 T-CONTEXT.
+          05 FILLER             PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-TRANCHE-MINT.
+           CALL "count-tx-inputs-at-script"
+              USING POOL-SCRIPT
+              RETURNING WS-POOL-IN-COUNT.
+           IF WS-POOL-IN-COUNT < 1
+              REJECT BECAUSE
+                 "tranche mint/burn requires pool UTxO spend"
+           END-IF.
+           ACCEPT.
+
+       END CONTRACT CENTRIFUGE-TRANCHE-MINT.

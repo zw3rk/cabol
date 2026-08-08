@@ -1,0 +1,87 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PLUTS-NFT-MINTING.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-26".
+       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
+       SCRIPT-PURPOSE. MINTING.
+      *
+      * plu-ts-flavored NFT policy with MINT / BURN actions.
+      *
+      *   MINT (action=0): authorising UTxO must be spent;
+      *                    exactly one asset of CURRENT-POLICY-ID
+      *                    minted with quantity 1.
+      *   BURN (action=1): exactly one asset of CURRENT-POLICY-ID
+      *                    burned with quantity -1.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-INPUT-CONTROL.
+           SELECT MINT-AUTH-UTXO ASSIGN TO
+               UTXO-REFERENCE "abcdef0123456789abcdef0123456789abcdef0123456789abcdef01#3".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-MINT.
+          05 WS-COUNT             PIC 9(5) VALUE ZERO.
+          05 WS-QTY               PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 MINT-REDEEMER.
+          05 ACTION               PIC 9(1).
+             88 MINT-NFT          VALUE 0.
+             88 BURN-NFT          VALUE 1.
+       01 MINT-DATUM.
+          05 FILLER               PIC X(1).
+      *
+       01 NFT-CONTEXT.
+          05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 20 TIMES.
+             10 SCR-INPUT-TX-HASH PIC X(32).
+             10 SCR-INPUT-TX-IDX  PIC 9(5).
+          05 SCR-MINTED FIELD-INDEX MINT OCCURS 5 TIMES.
+             10 SCR-MINTED-POLICY PIC X(28).
+             10 SCR-MINTED-NAME   PIC X(32).
+             10 SCR-MINTED-QTY    PIC S9(18) USAGE COMP-5.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-POLICY.
+      *
+           EVALUATE TRUE
+              WHEN MINT-NFT
+                 INSPECT SCR-INPUTS
+                     TALLYING WS-COUNT FOR MINT-AUTH-UTXO
+                 IF WS-COUNT IS NOT EQUAL TO 1
+                    REJECT BECAUSE "Mint authority UTXO not spent"
+                 END-IF
+                 MOVE ZERO TO WS-COUNT
+                 INSPECT SCR-MINTED
+                     TALLYING WS-COUNT FOR ANY ASSET
+                     OF CURRENT-POLICY-ID
+                 IF WS-COUNT IS NOT EQUAL TO 1
+                    REJECT BECAUSE "Must mint exactly one asset"
+                 END-IF
+                 MOVE SCR-MINTED-QTY(1) TO WS-QTY
+                 IF WS-QTY IS NOT EQUAL TO 1
+                    REJECT BECAUSE "NFT quantity must be 1 on MINT"
+                 END-IF
+
+              WHEN BURN-NFT
+                 INSPECT SCR-MINTED
+                     TALLYING WS-COUNT FOR ANY ASSET
+                     OF CURRENT-POLICY-ID
+                 IF WS-COUNT IS NOT EQUAL TO 1
+                    REJECT BECAUSE "Must burn exactly one asset"
+                 END-IF
+                 MOVE SCR-MINTED-QTY(1) TO WS-QTY
+                 IF WS-QTY IS NOT EQUAL TO -1
+                    REJECT BECAUSE "Burn quantity must be -1"
+                 END-IF
+
+              WHEN OTHER
+                 REJECT BECAUSE "Unknown minting action"
+           END-EVALUATE.
+      *
+           ACCEPT.
+
+       END CONTRACT PLUTS-NFT-MINTING.

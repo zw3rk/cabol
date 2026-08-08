@@ -1,0 +1,21 @@
+% payment_rule.clog — CardaLog finite RULE -> residual sum-threshold example.
+%
+% A [RULE head(V) :- body_pred(V).] directive is resolved HOST-SIDE by the
+% finite RelCore join engine (saturate derives the head atoms over a finite
+% extensional relation), then the DERIVED head predicate's amount column
+% feeds the SAME residual sum-threshold fold. The accept/reject OUTCOME is
+% still decided ON-CHAIN by the fold + [PLte]; the host does the (finite,
+% terminating) relational derivation and computes no boolean.
+%
+% This file exercises the W10 finite host-resolve -> residual path
+% (a RULE directive is present; no FORBID).
+%
+%   FACT payment(5).        base relation
+%   FACT payment(15).       base relation
+%   RULE ok(X) :- payment(X).
+%   THRESHOLD 10.           derived ok sums 5 + 15 = 20 >= 10 -> ACCEPT
+
+FACT payment(5).
+FACT payment(15).
+RULE ok(X) :- payment(X).
+THRESHOLD 10.

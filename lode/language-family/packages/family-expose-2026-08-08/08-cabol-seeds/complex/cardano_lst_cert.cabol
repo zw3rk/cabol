@@ -1,0 +1,53 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CARDANO-LST-CERT.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-06-01".
+       SCRIPT-PURPOSE. CERTIFYING.
+      *
+      * Delegation-certificate validator for the Cardano-native
+      * LST. The pool's stake credential is this script's hash —
+      * i.e. the staked ADA in the pool delegates to a particular
+      * Cardano stake pool, and any registration or delegation
+      * certificate involving the LST stake credential routes
+      * through this validator.
+      *
+      * Policy: any cert is accepted iff POOL-ADMIN-PKH (carried
+      * in the redeemer for self-documentation; in production the
+      * admin would be a hard-coded constant) signs the
+      * transaction. The validator does NOT inspect which cert
+      * type is being submitted — the admin is trusted to choose
+      * registration / delegation / deregistration appropriately.
+      *
+      * This is the natural place to plug in richer policy later:
+      *   - restrict deregistration unless the pool UTxO is empty,
+      *   - restrict delegation to a hard-coded stake-pool ID
+      *     list, etc.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+      *    (no SELECT bindings; the pool spend isn't required
+      *    for this validator path.)
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-FILLER PIC X(1) VALUE x"00".
+      *
+       LINKAGE SECTION.
+       01 CERT-DATUM.
+          05 FILLER PIC X(1).
+      *
+       01 CERT-REDEEMER.
+          05 ADMIN-PKH         PIC X(28).
+      *
+       01 CERT-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-CERT.
+           VALIDATE SIGNATURE OF ADMIN-PKH.
+           ACCEPT.
+      *
+       END CONTRACT CARDANO-LST-CERT.

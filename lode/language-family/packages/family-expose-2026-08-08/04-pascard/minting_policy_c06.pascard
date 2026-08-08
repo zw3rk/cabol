@@ -1,0 +1,12 @@
+# Non-Spending purpose showcase (C06-shaped minting policy, M3 vertical).
+# Stamps purpose minting on the compile path — a non-Spending fixture
+# that still compiles green under No_fields. Redeemer tag host metadata
+# + host-folded deadline/lovelace checks, mirroring vesting_refund.
+program MintingPolicyC06
+purpose minting
+params ctx
+redeemer unit
+require-eq redeemer_tag 0
+require-lt 0 1
+lovelace-leq 5 10
+accept

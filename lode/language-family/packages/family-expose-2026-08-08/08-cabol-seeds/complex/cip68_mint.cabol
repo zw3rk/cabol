@@ -1,0 +1,102 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CIP68-MINT.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-06-01".
+       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
+       SCRIPT-PURPOSE. MINTING.
+      *
+      * Companion mint policy for the CIP-68 reference NFT. Enforces
+      * the CIP-68 token-pair contract at mint time:
+      *
+      *   reference token:  asset_name = 0x000643b0 || SUFFIX
+      *                     quantity = 1
+      *
+      *   user      token:  asset_name = 0x000de140 || SUFFIX
+      *                     quantity = 1
+      *
+      * Both tokens are minted together — wallets, marketplaces,
+      * and explorers can rely on the reference being present for
+      * any user token under this policy. Burns are unconditional
+      * (a user burning their (222) doesn't compromise anyone
+      * else's metadata view).
+      *
+      * The shared suffix is hard-coded in WORKING-STORAGE for the
+      * demo; a production deployment would parameterise the
+      * policy by suffix and bake it in via Aiken-style applied
+      * params.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+      *    (no SELECT bindings; no script-input dependency.)
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-NAMES.
+      *    CIP-68 fully-formed asset names. Suffix here is the
+      *    demo's chosen 4-byte ASCII tag "BORO" (0x424f524f).
+          05 WS-REF-NAME           PIC X(8) VALUE
+              x"000643b0424f524f".
+          05 WS-USER-NAME          PIC X(8) VALUE
+              x"000de140424f524f".
+       01 WS.
+          05 WS-REF-QTY            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-USER-QTY           PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 MINT-DATUM.
+          05 FILLER PIC X(1).
+       01 MINT-REDEEMER.
+          05 ACTION                PIC 9(1).
+             88 ACT-MINT-PAIR      VALUE 0.
+             88 ACT-BURN-USER      VALUE 1.
+       01 MINT-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-CIP68-MINT.
+           CALL "value-of-mint-asset"
+              USING CURRENT-POLICY-ID WS-REF-NAME
+              RETURNING WS-REF-QTY.
+           CALL "value-of-mint-asset"
+              USING CURRENT-POLICY-ID WS-USER-NAME
+              RETURNING WS-USER-QTY.
+      *
+           EVALUATE TRUE
+              WHEN ACT-MINT-PAIR
+                 PERFORM HANDLE-MINT-PAIR
+              WHEN ACT-BURN-USER
+                 PERFORM HANDLE-BURN-USER
+              WHEN OTHER
+                 REJECT BECAUSE "unknown action"
+           END-EVALUATE.
+      *
+           ACCEPT.
+      *
+      *    =============== MINT-PAIR (genesis) ===============
+       HANDLE-MINT-PAIR.
+           IF WS-REF-QTY IS NOT EQUAL TO 1
+              REJECT BECAUSE
+                 "must mint exactly one reference (100) token"
+           END-IF.
+           IF WS-USER-QTY IS NOT EQUAL TO 1
+              REJECT BECAUSE
+                 "must mint exactly one user (222) token"
+           END-IF.
+      *
+      *    ================ BURN-USER (free) =================
+       HANDLE-BURN-USER.
+      *    Reference token is not allowed to burn (preserves the
+      *    metadata oracle). User token may burn any amount ≤ 0.
+           IF WS-REF-QTY IS NOT EQUAL TO 0
+              REJECT BECAUSE
+                 "reference (100) token must not be burnt"
+           END-IF.
+           IF WS-USER-QTY > 0
+              REJECT BECAUSE
+                 "BURN-USER action cannot mint user tokens"
+           END-IF.
+      *
+       END CONTRACT CIP68-MINT.

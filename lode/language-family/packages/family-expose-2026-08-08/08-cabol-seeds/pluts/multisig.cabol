@@ -1,0 +1,51 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PLUTS-MULTISIG.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * plu-ts threshold multisig — modernised to use CONTAINS
+      * over a FIELD-INDEX'd SIGNATORIES list and PERFORM
+      * CHECK-THRESHOLD so the post-loop guard sees the loop's
+      * final count (#157 + #159).
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-COUNTERS.
+          05 WS-VALID         PIC 9(2) VALUE 0.
+          05 WS-IDX           PIC 9(2) VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+       01 MULTISIG-DATUM.
+          05 SIGNATORY        PIC X(28) OCCURS 5 TIMES.
+          05 THRESHOLD        PIC S9(18) USAGE COMP-5.
+      *
+       01 MULTISIG-REDEEMER.
+          05 FILLER           PIC X(1).
+      *
+       01 MULTISIG-CONTEXT.
+          05 TX-SIG FIELD-INDEX SIGNATORIES
+                    PIC X(28) OCCURS 10 TIMES.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-MULTISIG.
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+                   UNTIL WS-IDX > 5
+              IF TX-SIG CONTAINS SIGNATORY(WS-IDX)
+                 ADD 1 TO WS-VALID
+              END-IF
+           END-PERFORM.
+           PERFORM CHECK-THRESHOLD.
+
+       CHECK-THRESHOLD.
+           IF WS-VALID IS LESS THAN THRESHOLD
+              REJECT BECAUSE "Threshold not met"
+           END-IF.
+           ACCEPT.
+
+       END CONTRACT PLUTS-MULTISIG.

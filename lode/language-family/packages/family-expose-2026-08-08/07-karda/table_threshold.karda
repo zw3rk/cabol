@@ -1,0 +1,14 @@
+% Karda example — accept case (sum >= threshold).
+%
+% TABLE/ROW/THRESHOLD surface (see src/karda/surface.ml). The residual UPLC
+% walks the row lovelace amounts as a List Data fold on-chain and runs
+% `PLte threshold sum`; the host only reads amounts. Sums to 30 >= 25, so
+% the on-chain fold accepts.
+%
+%   karda compile examples/karda/table_threshold.karda -o /tmp/threshold.uplc
+%   karda eval   examples/karda/table_threshold.karda        # -> Success
+
+TABLE threshold_table
+ROW alice 10
+ROW bob   20
+THRESHOLD 25

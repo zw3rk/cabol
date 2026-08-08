@@ -1,0 +1,129 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CONWAY-TREASURY-PROPOSE.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-06-04".
+       SCRIPT-PURPOSE. PROPOSING.
+      *
+      * Conway treasury-withdrawal proposing validator. The
+      * script-credentialed proposer can submit governance
+      * proposals; this validator gates the submission so that:
+      *
+      *   1. The proposal's GovAction is TreasuryWithdrawals
+      *      (Constr 2 [Map<RewardAccount,Coin>, Maybe<ScriptHash>]).
+      *   2. Each individual withdrawal is below WS-PER-CAP.
+      *   3. The aggregate of all withdrawals is below WS-MAX-AGG.
+      *   4. The deposit on the proposal is above MIN-DEPOSIT
+      *      (anti-spam).
+      *   5. ADMIN-PKH signs the transaction.
+      *
+      * Exercises the full set of Map-related compiler features
+      * shipped this round:
+      *
+      *   - MAP-OF BYTESTRING TO INTEGER declaration in
+      *     WORKING-STORAGE
+      *   - CALL "data-constr-field-data" to drill from
+      *     CURRENT-PROPOSAL → GovAction → Map<RA, Coin>
+      *   - PERFORM VARYING K, V IN <map> to fold per-recipient
+      *     checks and aggregate sum
+      *
+      * For demo simplicity we treat the RewardAccount keys as
+      * flat bytestrings rather than the full Constr 0 [Credential]
+      * shape. A production version would either nest the Map
+      * with MAP-OF DATA TO INTEGER and destructure via
+      * data-constr-tag / data-constr-field-bytes, or wait for
+      * the in-iteration RewardAccount destructuring helper.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 WS-MIN-DEPOSIT      PIC S9(18) USAGE COMP-5 VALUE 1000000.
+          05 WS-PER-CAP          PIC S9(18) USAGE COMP-5 VALUE 1000000.
+          05 WS-MAX-AGG          PIC S9(18) USAGE COMP-5 VALUE 5000000.
+          05 WS-EXPECTED-ACTION  PIC S9(18) USAGE COMP-5 VALUE 2.
+       01 WS-WORK.
+          05 WS-PROPOSAL-TAG     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PROPOSAL-DEPOSIT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-GOV-ACTION-TAG   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TOTAL            PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-DATA-BOUND.
+      *    Placeholder PIC for Data-bound names; the
+      *    data-constr-field-data CALL marks them so subsequent
+      *    references skip the re-lift.
+          05 WS-GOV-ACTION       PIC X(1).
+       01 WS-MAP.
+      *    Map<RewardAccount-as-Bytestring, Lovelace>. The PIC
+      *    declaration on WS-RECIPIENT supplies the bytestring
+      *    leaf type for PUnBData; WS-AMOUNT's COMP-5 supplies
+      *    the integer leaf type for PUnIData.
+          05 WS-WITHDRAWALS      MAP-OF BYTESTRING TO INTEGER.
+          05 WS-RECIPIENT        PIC X(28).
+          05 WS-AMOUNT           PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 PROP-DATUM.
+          05 FILLER PIC X(1).
+       01 PROP-REDEEMER.
+          05 ADMIN-PKH           PIC X(28).
+       01 PROP-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-TREASURY-PROPOSE.
+           VALIDATE SIGNATURE OF ADMIN-PKH.
+      *
+      *    Proposal sanity + deposit guardrail.
+           CALL "data-constr-tag"
+              USING CURRENT-PROPOSAL
+              RETURNING WS-PROPOSAL-TAG.
+           IF WS-PROPOSAL-TAG IS NOT EQUAL TO 0
+              REJECT BECAUSE
+                 "CURRENT-PROPOSAL is not a Constr 0 ProposalProcedure"
+           END-IF.
+           CALL "data-constr-field-int"
+              USING CURRENT-PROPOSAL 0
+              RETURNING WS-PROPOSAL-DEPOSIT.
+           IF WS-PROPOSAL-DEPOSIT < WS-MIN-DEPOSIT
+              REJECT BECAUSE
+                 "proposal deposit below MIN-DEPOSIT"
+           END-IF.
+      *
+      *    Pull the GovAction out and require TreasuryWithdrawals.
+           CALL "data-constr-field-data"
+              USING CURRENT-PROPOSAL 2
+              RETURNING WS-GOV-ACTION.
+           CALL "data-constr-tag"
+              USING WS-GOV-ACTION
+              RETURNING WS-GOV-ACTION-TAG.
+           IF WS-GOV-ACTION-TAG IS NOT EQUAL TO WS-EXPECTED-ACTION
+              REJECT BECAUSE
+                 "this proposer only sponsors TreasuryWithdrawals"
+           END-IF.
+      *
+      *    Drill into field 0 of TreasuryWithdrawals — the
+      *    Map<RewardAccount,Coin> of recipients to amounts.
+           CALL "data-constr-field-data"
+              USING WS-GOV-ACTION 0
+              RETURNING WS-WITHDRAWALS.
+      *
+      *    Iterate the withdrawals enforcing per-recipient cap +
+      *    summing into WS-TOTAL.
+           PERFORM VARYING WS-RECIPIENT, WS-AMOUNT IN WS-WITHDRAWALS
+              IF WS-AMOUNT > WS-PER-CAP
+                 REJECT BECAUSE
+                    "single withdrawal exceeds per-recipient cap"
+              END-IF
+              ADD WS-AMOUNT TO WS-TOTAL
+           END-PERFORM.
+      *
+           IF WS-TOTAL > WS-MAX-AGG
+              REJECT BECAUSE
+                 "aggregate withdrawal exceeds max"
+           END-IF.
+      *
+           ACCEPT.
+      *
+       END CONTRACT CONWAY-TREASURY-PROPOSE.

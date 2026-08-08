@@ -1,0 +1,49 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PREIMAGE-VALIDATOR.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Scalus-style preimage validator. Spending is allowed iff the
+      * redeemer reveals a SHA-256 preimage matching EXPECTED-HASH
+      * and the transaction has exactly one signatory.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-COMPUTED-HASH PIC X(32) VALUE SPACES.
+       01 WS-SIG-COUNT     PIC 9(2) VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+       01 PREIMAGE-DATUM.
+          05 EXPECTED-HASH    PIC X(32).
+      *
+       01 PREIMAGE-REDEEMER.
+          05 PREIMAGE         PIC X(32).
+      *
+       01 PREIMAGE-CONTEXT.
+          05 SIGNATORIES FIELD-INDEX SIGNATORIES
+                         PIC X(28) OCCURS 10 TIMES.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-PREIMAGE.
+      *
+      * Compute SHA-256(PREIMAGE) and verify it matches EXPECTED-HASH.
+           CALL "sha256" USING PREIMAGE RETURNING WS-COMPUTED-HASH.
+           IF WS-COMPUTED-HASH IS NOT EQUAL TO EXPECTED-HASH
+              REJECT BECAUSE "Hash mismatch"
+           END-IF.
+      *
+      * Require exactly one transaction signatory.
+           COMPUTE WS-SIG-COUNT = LENGTH OF SIGNATORIES.
+           IF WS-SIG-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE "Requires exactly one signature"
+           END-IF.
+      *
+           ACCEPT.
+
+       END CONTRACT PREIMAGE-VALIDATOR.

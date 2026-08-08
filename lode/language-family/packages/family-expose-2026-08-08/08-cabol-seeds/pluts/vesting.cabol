@@ -1,0 +1,42 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PLUTS-VESTING.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * CABOL implementation of plu-ts vesting
+      * Time-locked funds
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+      * DATUM: Vesting parameters
+       01 VESTING-DATUM.
+          05 BENEFICIARY      PIC X(28).
+          05 DEADLINE         PIC S9(18) COMP-5.
+      *
+      * REDEEMER: Unit (not used)
+       01 VESTING-REDEEMER.
+          05 FILLER           PIC X(1).
+      *
+      * SCRIPT CONTEXT — VALIDATE primitives consult txInfo via
+      * the V3 preamble.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-VESTING.
+      *
+      * Check beneficiary signed
+           VALIDATE SIGNATURE OF BENEFICIARY.
+      *
+      * Check deadline reached via canonical primitive.
+           VALIDATE TIME-RANGE IS AFTER DEADLINE.
+      *
+           ACCEPT.
+
+       END CONTRACT PLUTS-VESTING.

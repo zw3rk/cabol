@@ -1,0 +1,19 @@
+% Karda example — SCHEMA header + named CONSTRAINT threshold (W6-040 / W6-042).
+%
+% A [SCHEMA] header line is parsed and recorded but is residual-irrelevant:
+% it does not change the on-chain fold. A [CONSTRAINT name IS SUM >= N] line
+% is a named alias of [THRESHOLD N] — same residual list-walk fold +
+% [lessThanEqualsInteger]. The host only reads row lovelace amounts.
+%
+% Sums to 30 >= 25 -> accept, decided by the on-chain fold. The CONSTRAINT
+% label "enough" is carried on the parsed program but does not alter the
+% emitted UPLC.
+%
+%   karda compile examples/karda/schema_constraint.karda -o /tmp/sc.uplc
+%   karda eval   examples/karda/schema_constraint.karda          # -> Success
+
+SCHEMA vault
+TABLE treasury
+ROW alice 10
+ROW bob   20
+CONSTRAINT enough IS SUM >= 25

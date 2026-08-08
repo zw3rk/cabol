@@ -1,0 +1,104 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOKEN-GATED-VOTING.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-02-23".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Token-Gated DAO Voting Contract — simplified state machine:
+      *
+      *   CREATE  (action=0): proposer signs ; initial vote counts
+      *                        must be zero ; status must be ACTIVE.
+      *   VOTE    (action=1): proposal must still be ACTIVE; tx must
+      *                        be before VOTING-DEADLINE; ≥ 1 signer.
+      *   TALLY   (action=2): proposal must still be ACTIVE; tx after
+      *                        deadline; quorum reached; final status
+      *                        matches majority (PASSED iff YES>NO).
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-VOTE-VARS.
+          05 WS-VOTE-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+      * DATUM: Proposal state + config.
+       01 PROPOSAL-DATUM.
+          05 PROPOSER-PKH        PIC X(28).
+          05 QUORUM              PIC S9(18) USAGE COMP-5.
+          05 VOTING-DEADLINE     PIC S9(18) USAGE COMP-5.
+          05 YES-VOTES           PIC S9(18) USAGE COMP-5.
+          05 NO-VOTES            PIC S9(18) USAGE COMP-5.
+          05 STATUS              PIC 9(1).
+             88 PROP-ACTIVE      VALUE 0.
+             88 PROP-PASSED      VALUE 1.
+             88 PROP-FAILED      VALUE 2.
+      *
+      * REDEEMER: integer action tag + final-status claim for TALLY.
+       01 VOTE-REDEEMER.
+          05 ACTION              PIC 9(1).
+             88 CREATE-PROP      VALUE 0.
+             88 CAST-VOTE        VALUE 1.
+             88 TALLY-VOTES      VALUE 2.
+          05 CLAIMED-STATUS      PIC 9(1).
+      *
+       01 VOTE-CONTEXT.
+          05 SIGNATORIES FIELD-INDEX SIGNATORIES
+                         PIC X(28) OCCURS 10 TIMES.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-GOVERNANCE.
+      *
+           EVALUATE TRUE
+              WHEN CREATE-PROP
+      * Proposer signs + state is fresh (zero votes, ACTIVE).
+                 VALIDATE SIGNATURE OF PROPOSER-PKH
+                 IF NOT PROP-ACTIVE
+                    REJECT BECAUSE "New proposal must be ACTIVE"
+                 END-IF
+                 IF YES-VOTES IS NOT EQUAL TO 0
+                    REJECT BECAUSE "Initial YES votes must be 0"
+                 END-IF
+                 IF NO-VOTES IS NOT EQUAL TO 0
+                    REJECT BECAUSE "Initial NO votes must be 0"
+                 END-IF
+
+              WHEN CAST-VOTE
+      * Voting requires active proposal and tx before deadline.
+      * (Voter authorisation is handled at the wallet/tx layer.)
+                 IF NOT PROP-ACTIVE
+                    REJECT BECAUSE "Proposal is not active"
+                 END-IF
+                 VALIDATE TIME-RANGE IS BEFORE VOTING-DEADLINE
+
+              WHEN TALLY-VOTES
+      * Tally after deadline; quorum reached; status matches majority.
+                 IF NOT PROP-ACTIVE
+                    REJECT BECAUSE "Proposal already finalized"
+                 END-IF
+                 VALIDATE TIME-RANGE IS AFTER VOTING-DEADLINE
+                 COMPUTE WS-VOTE-COUNT = YES-VOTES + NO-VOTES
+                 IF WS-VOTE-COUNT < QUORUM
+                    REJECT BECAUSE "Quorum not reached"
+                 END-IF
+      * Claimed status (1=PASSED, 2=FAILED) must match the vote.
+                 IF YES-VOTES > NO-VOTES
+                    IF CLAIMED-STATUS IS NOT EQUAL TO 1
+                       REJECT BECAUSE "Status must be PASSED"
+                    END-IF
+                 ELSE
+                    IF CLAIMED-STATUS IS NOT EQUAL TO 2
+                       REJECT BECAUSE "Status must be FAILED"
+                    END-IF
+                 END-IF
+
+              WHEN OTHER
+                 REJECT BECAUSE "Invalid governance action"
+           END-EVALUATE.
+      *
+           ACCEPT.
+
+       END CONTRACT TOKEN-GATED-VOTING.

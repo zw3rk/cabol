@@ -1,0 +1,57 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PREDICTION-OUTCOME-MINT.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-30".
+       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
+       SCRIPT-PURPOSE. MINTING.
+      *
+      * Combined YES + NO outcome-token minting policy paired with
+      * examples/complex/prediction_market. The market spending
+      * validator enforces all mint/burn deltas — this policy is
+      * thin: it only gates "a market UTxO at the prediction-market
+      * script must be spent in this transaction".
+      *
+      * Design rationale is identical to amm_lp_mint and
+      * djed pattern: heavy logic lives in the spending validator,
+      * minting policy delegates trust to it. A malicious user
+      * cannot mint YES or NO outside the market because:
+      *
+      *   - without a market spend, this policy rejects;
+      *   - with a market spend, the market validator runs and
+      *     enforces value-of-mint-asset deltas match the chosen
+      *     action.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT MARKET-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abababababababababababababababababababababcafe33333333".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS.
+          05 WS-MARKET-IN-COUNT  PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 OUTCOME-DATUM.
+          05 FILLER             PIC X(1).
+       01 OUTCOME-REDEEMER.
+          05 FILLER             PIC X(1).
+       01 OUTCOME-CONTEXT.
+          05 FILLER             PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-OUTCOME-MINT.
+           CALL "count-tx-inputs-at-script"
+              USING MARKET-SCRIPT
+              RETURNING WS-MARKET-IN-COUNT.
+           IF WS-MARKET-IN-COUNT < 1
+              REJECT BECAUSE
+                 "YES/NO mint requires market UTxO spend"
+           END-IF.
+           ACCEPT.
+
+       END CONTRACT PREDICTION-OUTCOME-MINT.
