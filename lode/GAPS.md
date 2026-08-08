@@ -20,6 +20,66 @@ product `#prep_uplc … spendingInputs 10000` stall. Full dossier + raw evidence
   staged pin-context prep lands. A1 is a compositional bridge, **not** a
   free-leaf Halt (which stays OPEN/blocked). bank-09 stays pattern-closed.
 
+## 2026-08-08 hybrid-pilot2 bank-04 — output-datum CEK no-go (SMT-blocked)
+
+Attempted to strengthen bank-04's named bug (**forged-at-birth account drain**)
+into the residual CEK, using the **output-side** datum walk
+(`read-output-datum-field-int`) that bank-10 proved successfully — explicitly
+avoiding bank-05's failed **input-side** walk.
+**Verdict: no-go — SMT/lake thrash, not landed.** Product `Valid` retained by
+*not* shipping the residual source change.
+
+- **Choice:** bank-04-lifecycle (refinement + UL). Rationale: bank-10 succeeded
+  with the output-datum walk; bank-05 failed with the input-datum walk. bank-04's
+  theorem pins `OUTPUT 1 ... DATUM-FIELD 0 = 0` and the pin context hardcodes
+  `out1` datum field 0 = 0, so the REJECT was expected to auto-discharge at the
+  pin (PinSpec reverse model unchanged). This was the lowest-risk candidate.
+- **Attempted residual (two variants):**
+  - **v1 (computed-expression):** added `WS-OUT-DATUM-FIELD` +
+    `CALL "read-output-datum-field-int" USING ACCOUNT-SCRIPT 0`, `REJECT` unless
+    it equals `WS-EXPECTED-BAL` (the conservation COMPUTE result). REJECT 5→6.
+  - **v2 (literal-zero, lighter):** same datum read, `REJECT` unless it equals
+    literal `0` (the theorem's pinned value) — removes the COMPUTE-expression
+    comparison to minimize the SMT goal.
+- **Commands:** `BLASTER_CTF_CASES=bank-04-lifecycle BLASTER_LAKE_REUSE=1
+  BLASTER_LAKE_TIMEOUT_SECONDS=600 make test-blaster-ctf-nix` (non-prep-CEK
+  reuse path; the prep-CEK fast path has a pre-existing CekMachine.lean:476
+  patch-fragment collision in this environment, affecting baseline identically).
+- **Outcome (logs under `SCRATCH/b04-pilot2/`, not git-tracked):**
+  - v1: `CabolBlaster.Prepared` **timed out at 600s** — lean at 98% CPU for
+    ~10 min past `Built CabolBlaster.Spec` with no Prepared/Obligations progress.
+    Never reached Obligations/Theorems.
+    (`bank-04-output-datum-walk-nogo-run.log`, logDigest
+    `91529efefea95ec22cb50d6c0245de2c44dd99b13f2e7d17bb22726396212243`).
+  - v2: identical — `CabolBlaster.Prepared` **timed out at 600s**, lean at
+    ~100% CPU for 8+ min, no Prepared progress.
+    (`bank-04-output-datum-walk-nogo-v2-literal0.log`, logDigest
+    `d13c6d312fa08f294d19700621da9d99c1ddf4d2db459560c14ecd91cbf2f495`).
+  - Baseline (revert of both variants): bank-04 Theorems **Valid ~240s**
+    (`test/blaster_evidence/bank-04-lifecycle.json`, unchanged).
+- **Conclusion:** the `read-output-datum-field-int` primitive, regardless of
+  comparison target (computed expression or literal), inflates the bank-04
+  residualization goal past the lake/SMT budget. This is the **same
+  super-linear `#prep_uplc` blowup** as bank-05 — the datum walk adds an
+  output-list traversal that the residualizer cannot fold within the wall-clock
+  budget. Notably, bank-10 succeeds with the same primitive; the difference is
+  fixture-specific residualization cost (bank-10's 2-input/3-output transfer
+  shape vs bank-04's conservation-equation + attacker-payout shape).
+  Product `Valid` evidence is **retained by discarding the residual source
+  change** (reverted `test/contracts/bank_04_*`; `bugInResidual` stays `partial`
+  by R4 design). `cabolHash` unchanged (`a93b3ea0…`).
+- **Status:** `make test-blaster-status` PASS at 24/24 product-closed; bank-04
+  evidence still `Valid`. See the per-fixture block in
+  `lode/BLASTER_CORPUS_WRITEUP.md` (bank-04 section).
+
+This is the same pattern as bank-05 (residual-pilot), the residual-deep lane
+(ctf-02, bank-06), and bank-10 U4 pin-spec: an honest measured no-go, not a
+deferred retry. **Both datum-walk primitives** (input-side bank-05, output-side
+bank-04) are now measured no-gos for the R4 hybrid banks; only bank-10's
+specific transfer shape closes. The residual-strengthening ceiling for the
+remaining hybrid banks (01/04/07/08) is therefore the redeemer-leaf model they
+already carry.
+
 ## 2026-08-07 residual-pilot bank-05 — residual CEK no-go (SMT-blocked, Path B)
 
 Attempted to strengthen bank-05's named bug (**fake config** / account-input
