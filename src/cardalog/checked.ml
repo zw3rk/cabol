@@ -1,0 +1,545 @@
+(** Additive typed and source-order-checked CardaLog IR. *)
+
+module StringMap = Map.Make (String)
+module StringSet = Set.Make (String)
+
+type typ =
+  | Integer
+  | String
+  | Named of string
+
+type mode =
+  | In
+  | Out
+
+type determinism =
+  | Det
+  | Semidet
+  | Multi
+  | Nondet
+
+type declaration_argument = {
+  source : Syntax.argument;
+  span : Syntax.span;
+  typ : typ;
+  mode : mode;
+}
+
+type declaration = {
+  source : Syntax.predicate_decl;
+  span : Syntax.span;
+  name : string;
+  arguments : declaration_argument list;
+  determinism : determinism;
+}
+
+type term = {
+  source : Syntax.term;
+  span : Syntax.span;
+  typ : typ;
+}
+
+type atom = {
+  source : Syntax.atom;
+  span : Syntax.span;
+  predicate : string;
+  arguments : term list;
+}
+
+type binding_state = string list
+
+type goal = {
+  source : Syntax.goal;
+  span : Syntax.span;
+  negated : bool;
+  atom : atom;
+  binding_before : binding_state;
+  binding_after : binding_state;
+}
+
+type rule = {
+  source : Syntax.rule;
+  span : Syntax.span;
+  head : atom;
+  body : goal list;
+}
+
+type query = {
+  source : Syntax.goal Syntax.located list;
+  span : Syntax.span;
+  goals : goal list;
+}
+
+type statement_form =
+  | Predicate of declaration
+  | Fact of atom
+  | Rule of rule
+  | Query of query
+
+type statement = {
+  source : Syntax.statement;
+  span : Syntax.span;
+  form : statement_form;
+}
+
+type program = statement list
+
+type error = {
+  code : string;
+  span : Syntax.span;
+  message : string;
+}
+
+type signature = {
+  arguments : declaration_argument list;
+}
+
+type variables = typ StringMap.t
+type bound = StringSet.t
+
+let string_of_typ = function
+  | Integer -> "integer"
+  | String -> "string"
+  | Named name -> name
+
+let string_of_mode = function In -> "in" | Out -> "out"
+
+let string_of_determinism = function
+  | Det -> "det"
+  | Semidet -> "semidet"
+  | Multi -> "multi"
+  | Nondet -> "nondet"
+
+let string_of_syntax_type = function
+  | Syntax.Integer -> Integer
+  | Syntax.String -> String
+  | Syntax.Named name -> Named name
+
+let string_of_syntax_mode = function
+  | Syntax.In -> In
+  | Syntax.Out -> Out
+
+let string_of_syntax_determinism = function
+  | Syntax.Det -> Det
+  | Syntax.Semidet -> Semidet
+  | Syntax.Multi -> Multi
+  | Syntax.Nondet -> Nondet
+
+let typ_equal left right =
+  match (left, right) with
+  | Integer, Integer | String, String -> true
+  | Named left, Named right -> String.equal left right
+  | _ -> false
+
+let make_error code span message = { code; span; message }
+
+let format_error error =
+  Printf.sprintf "%s: %s: %s" error.code
+    (Syntax.string_of_span error.span)
+    error.message
+
+let string_of_error = format_error
+
+let ( let* ) result f = match result with Ok value -> f value | Error _ as e -> e
+
+let checked_argument (argument : Syntax.argument Syntax.located) =
+  {
+    source = argument.node;
+    span = argument.span;
+    typ = string_of_syntax_type argument.node.typ.node;
+    mode = string_of_syntax_mode argument.node.mode.node;
+  }
+
+let checked_declaration
+    (declaration : Syntax.predicate_decl Syntax.located) : declaration =
+  {
+    source = declaration.node;
+    span = declaration.span;
+    name = declaration.node.name.node;
+    arguments = List.map checked_argument declaration.node.arguments;
+    determinism = string_of_syntax_determinism declaration.node.determinism.node;
+  }
+
+let declaration_signature declaration =
+  { arguments = List.map checked_argument declaration.Syntax.arguments }
+
+let collect_declarations (source : Syntax.program) :
+    (signature StringMap.t, error) result =
+  let add_statement environment (statement : Syntax.statement Syntax.located) =
+    match statement.node with
+    | Syntax.Predicate declaration ->
+        let name = declaration.name.node in
+        if StringMap.mem name environment then
+          Error
+            (make_error "CLOG-E2010" declaration.name.span
+               (Printf.sprintf "duplicate predicate declaration `%s`" name))
+        else
+          Ok
+            (StringMap.add name (declaration_signature declaration) environment)
+    | Syntax.Fact _ | Syntax.Rule _ | Syntax.Query _ -> Ok environment
+  in
+  List.fold_left
+    (fun result statement ->
+      let* environment = result in
+      add_statement environment statement)
+    (Ok StringMap.empty) source
+
+let signature_for (environment : signature StringMap.t)
+    (predicate : string Syntax.located) : (signature, error) result =
+  match StringMap.find_opt predicate.node environment with
+  | Some signature -> Ok signature
+  | None ->
+      Error
+        (make_error "CLOG-E2001" predicate.span
+           (Printf.sprintf "predicate `%s` is not declared" predicate.node))
+
+let type_mismatch span expected actual =
+  Error
+    (make_error "CLOG-E2002" span
+       (Printf.sprintf "expected type %s, found %s" (string_of_typ expected)
+          (string_of_typ actual)))
+
+let check_term (variables : variables) (expected : typ)
+    (source : Syntax.term Syntax.located) : (term * variables, error) result =
+  match source.node with
+  | Syntax.Integer_literal _ ->
+      if typ_equal expected Integer then
+        Ok ({ source = source.node; span = source.span; typ = Integer }, variables)
+      else type_mismatch source.span expected Integer
+  | Syntax.String_literal _ ->
+      if typ_equal expected String then
+        Ok ({ source = source.node; span = source.span; typ = String }, variables)
+      else type_mismatch source.span expected String
+  | Syntax.Atom name -> (
+      match expected with
+      | Named nominal ->
+          Ok
+            ( {
+                source = source.node;
+                span = source.span;
+                typ = Named nominal;
+              },
+              variables )
+      | Integer | String ->
+          type_mismatch source.span expected (Named name))
+  | Syntax.Variable name -> (
+      if String.equal name "_" then
+        Error
+          (make_error "CLOG-E2011" source.span
+             "anonymous variables are deferred until occurrence-unique binding identity exists")
+      else
+      match StringMap.find_opt name variables with
+      | None ->
+          Ok
+            ( { source = source.node; span = source.span; typ = expected },
+              StringMap.add name expected variables )
+      | Some previous when typ_equal previous expected ->
+          Ok ({ source = source.node; span = source.span; typ = previous }, variables)
+      | Some previous ->
+          Error
+            (make_error "CLOG-E2004" source.span
+               (Printf.sprintf
+                  "variable `%s` was previously used as %s and is used as %s here"
+                  name (string_of_typ previous) (string_of_typ expected))))
+  | Syntax.Compound _ ->
+      Error
+        (make_error "CLOG-E2008" source.span
+           "compound term typing is deferred until constructor declarations exist")
+
+let rec check_terms variables expected_sources =
+  match expected_sources with
+  | [] -> Ok ([], variables)
+  | (expected, source) :: rest ->
+      let* checked, variables = check_term variables expected source in
+      let* checked_rest, variables = check_terms variables rest in
+      Ok (checked :: checked_rest, variables)
+
+let check_atom (environment : signature StringMap.t) (variables : variables)
+    (source : Syntax.atom Syntax.located) : (atom * variables * signature, error) result =
+  let* signature = signature_for environment source.node.predicate in
+  let expected =
+    List.map (fun (argument : declaration_argument) -> argument.typ)
+      signature.arguments
+  in
+  if List.length expected <> List.length source.node.arguments then
+    Error
+      (make_error "CLOG-E2002" source.node.predicate.span
+         (Printf.sprintf "predicate `%s` expects arity %d, found %d"
+            source.node.predicate.node (List.length expected)
+            (List.length source.node.arguments)))
+  else
+    let expected_sources = List.combine expected source.node.arguments in
+    let* arguments, variables = check_terms variables expected_sources in
+    Ok
+      ( {
+          source = source.node;
+          span = source.span;
+          predicate = source.node.predicate.node;
+          arguments;
+        },
+        variables,
+        signature )
+
+let binding_state (bound : bound) : binding_state = StringSet.elements bound
+
+let variable_is_bound bound (source : Syntax.term Syntax.located) =
+  match source.node with
+  | Syntax.Variable name -> StringSet.mem name bound
+  | Syntax.Atom _ | Syntax.Integer_literal _ | Syntax.String_literal _
+  | Syntax.Compound _ -> true
+
+let check_positive_inputs (bound : bound)
+    (arguments : declaration_argument list)
+    (sources : Syntax.term Syntax.located list) : (unit, error) result =
+  let rec loop arguments sources =
+    match (arguments, sources) with
+    | [], [] -> Ok ()
+    | argument :: arguments, source :: sources ->
+        let* () =
+          match argument.mode with
+          | In ->
+              if variable_is_bound bound source then Ok ()
+              else
+                Error
+                  (make_error "CLOG-E2003" source.span
+                     (match source.node with
+                     | Syntax.Variable name ->
+                         Printf.sprintf
+                           "input variable `%s` is not bound before this goal"
+                           name
+                     | _ -> "input argument is not ground before this goal"))
+          | Out -> Ok ()
+        in
+        loop arguments sources
+    | _ -> assert false
+  in
+  loop arguments sources
+
+let check_positive_outputs (bound : bound)
+    (arguments : declaration_argument list)
+    (sources : Syntax.term Syntax.located list) : (bound, error) result =
+  let rec loop call_bound seen arguments sources =
+    match (arguments, sources) with
+    | [], [] -> Ok call_bound
+    | argument :: arguments, (source : Syntax.term Syntax.located) :: sources -> (
+        match argument.mode with
+        | In -> loop call_bound seen arguments sources
+        | Out -> (
+            match source.node with
+            | Syntax.Variable name
+              when not (StringSet.mem name call_bound)
+                   && not (StringSet.mem name seen) ->
+                loop (StringSet.add name call_bound) (StringSet.add name seen)
+                  arguments sources
+            | _ ->
+                Error
+                  (make_error "CLOG-E2009" source.span
+                     "positive out arguments must be fresh variables")))
+    | _ -> assert false
+  in
+  loop bound StringSet.empty arguments sources
+
+let rec check_negated_variables (bound : bound)
+    (source : Syntax.term Syntax.located) : (unit, error) result =
+  match source.node with
+  | Syntax.Variable name when not (StringSet.mem name bound) ->
+      Error
+        (make_error "CLOG-E2006" source.span
+           (Printf.sprintf
+              "negated goal contains unbound variable `%s`" name))
+  | Syntax.Compound { arguments; _ } ->
+      let rec loop = function
+        | [] -> Ok ()
+        | term :: rest ->
+            let* () = check_negated_variables bound term in
+            loop rest
+      in
+      loop arguments
+  | Syntax.Atom _ | Syntax.Variable _ | Syntax.Integer_literal _
+  | Syntax.String_literal _ -> Ok ()
+
+let check_goal (environment : signature StringMap.t) (variables : variables)
+    (bound : bound) (source : Syntax.goal Syntax.located) :
+    (goal * variables * bound, error) result =
+  let* signature = signature_for environment source.node.atom.node.predicate in
+  let rec check_anonymous = function
+    | [] -> Ok ()
+    | term :: rest -> (
+        match term.Syntax.node with
+        | Syntax.Variable "_" ->
+            Error
+              (make_error "CLOG-E2011" term.span
+                 "anonymous variables are deferred until occurrence-unique binding identity exists")
+        | _ -> check_anonymous rest)
+  in
+  let* () = check_anonymous source.node.atom.node.arguments in
+  let* () =
+    if source.node.negated then
+      let rec check_modes (arguments : declaration_argument list)
+          (sources : Syntax.term Syntax.located list) : (unit, error) result =
+        match (arguments, sources) with
+        | [], [] -> Ok ()
+        | argument :: arguments, term :: sources -> (
+            match argument.mode with
+            | In -> check_modes arguments sources
+            | Out ->
+                Error
+                  (make_error "CLOG-E2009" term.span
+                     "negated calls must have only in arguments"))
+        | _ -> assert false
+      in
+      check_modes signature.arguments source.node.atom.node.arguments
+    else Ok ()
+  in
+  let* atom, variables, signature =
+    check_atom environment variables source.node.atom
+  in
+  let before = binding_state bound in
+  if source.node.negated then
+    let rec check_all = function
+      | [] -> Ok ()
+      | term :: rest ->
+          let* () = check_negated_variables bound term in
+          check_all rest
+    in
+    let* () = check_all source.node.atom.node.arguments in
+    Ok
+      ( {
+          source = source.node;
+          span = source.span;
+          negated = true;
+          atom;
+          binding_before = before;
+          binding_after = before;
+        },
+        variables,
+        bound )
+  else
+    let* () =
+      check_positive_inputs bound signature.arguments
+        source.node.atom.node.arguments
+    in
+    let* bound_after =
+      check_positive_outputs bound signature.arguments
+        source.node.atom.node.arguments
+    in
+    Ok
+      ( {
+          source = source.node;
+          span = source.span;
+          negated = false;
+          atom;
+          binding_before = before;
+          binding_after = binding_state bound_after;
+        },
+        variables,
+        bound_after )
+
+let rec first_unbound_head_variable bound =
+  function
+  | [] -> None
+  | source :: rest -> (
+      match source.Syntax.node with
+      | Syntax.Variable name when not (StringSet.mem name bound) ->
+          Some source
+      | Syntax.Compound { arguments; _ } -> (
+          match first_unbound_head_variable bound arguments with
+          | Some source -> Some source
+          | None -> first_unbound_head_variable bound rest)
+      | Syntax.Atom _ | Syntax.Variable _ | Syntax.Integer_literal _
+      | Syntax.String_literal _ -> first_unbound_head_variable bound rest)
+
+let check_rule (environment : signature StringMap.t) (source : Syntax.rule)
+    (span : Syntax.span) : (rule, error) result =
+  let* head, variables, _ = check_atom environment StringMap.empty source.head in
+  let rec check_body variables bound checked = function
+    | [] -> (
+        match
+          first_unbound_head_variable bound source.head.node.arguments
+        with
+        | Some term ->
+            Error
+              (make_error "CLOG-E2007" term.span
+                 "head variable is not bound by a successful positive body goal")
+        | None ->
+            Ok
+              {
+                source;
+                span;
+                head;
+                body = List.rev checked;
+              })
+    | goal :: rest ->
+        let* checked_goal, variables, bound =
+          check_goal environment variables bound goal
+        in
+        check_body variables bound (checked_goal :: checked) rest
+  in
+  check_body variables StringSet.empty [] source.body
+
+let check_query (environment : signature StringMap.t)
+    (sources : Syntax.goal Syntax.located list) (span : Syntax.span) :
+    (query, error) result =
+  let rec loop variables bound checked = function
+    | [] -> Ok { source = sources; span; goals = List.rev checked }
+    | source :: rest ->
+        let* goal, variables, bound =
+          check_goal environment variables bound source
+        in
+        loop variables bound (goal :: checked) rest
+  in
+  loop StringMap.empty StringSet.empty [] sources
+
+let check_fact (environment : signature StringMap.t)
+    (source : Syntax.atom Syntax.located) : (atom, error) result =
+  let rec first_variable (terms : Syntax.term Syntax.located list) =
+    match terms with
+    | [] -> None
+    | term :: rest -> (
+        match term.node with
+        | Syntax.Variable "_" -> Some (`Anonymous, term)
+        | Syntax.Variable _ -> Some (`Variable, term)
+        | Syntax.Compound _ -> first_variable rest
+        | Syntax.Atom _ | Syntax.Integer_literal _ | Syntax.String_literal _ ->
+            first_variable rest)
+  in
+  match first_variable source.node.arguments with
+  | Some (`Anonymous, term) ->
+      Error
+        (make_error "CLOG-E2011" term.span
+           "anonymous variables are deferred until occurrence-unique binding identity exists")
+  | Some (`Variable, term) ->
+      Error (make_error "CLOG-E2005" term.span "facts must be ground")
+  | None ->
+  let* atom, _variables, _ = check_atom environment StringMap.empty source in
+  Ok atom
+
+let check_statement (environment : signature StringMap.t)
+    (source : Syntax.statement Syntax.located) : (statement, error) result =
+  match source.node with
+  | Syntax.Predicate declaration ->
+      Ok
+        {
+          source = source.node;
+          span = source.span;
+          form = Predicate (checked_declaration { node = declaration; span = source.span });
+        }
+  | Syntax.Fact atom ->
+      let* atom = check_fact environment atom in
+      Ok { source = source.node; span = source.span; form = Fact atom }
+  | Syntax.Rule rule ->
+      let* rule = check_rule environment rule source.span in
+      Ok { source = source.node; span = source.span; form = Rule rule }
+  | Syntax.Query goals ->
+      let* query = check_query environment goals source.span in
+      Ok { source = source.node; span = source.span; form = Query query }
+
+let check_program (source : Syntax.program) : (program, error) result =
+  let* environment = collect_declarations source in
+  let rec loop checked = function
+    | [] -> Ok (List.rev checked)
+    | statement :: rest ->
+        let* checked_statement = check_statement environment statement in
+        loop (checked_statement :: checked) rest
+  in
+  loop [] source
