@@ -10,3 +10,9 @@
  (deps ../../src/cardalog/cardalog_main.exe
        (glob_files ../../examples/cardalog/*.clog))
  (package cabol))
+
+(test
+       (name test_checked)
+       (libraries cabol.cardalog ounit2 str)
+       (modules test_checked)
+       (package cabol))

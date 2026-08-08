@@ -35,3 +35,6 @@ val compile_smoke :
 (** Additive located Horn syntax. This module is intentionally not connected
     to [Surface] or the RelCore compilation paths. *)
 module Syntax : module type of Syntax
+
+(** Additive typed and source-order-checked Horn IR. *)
+module Checked : module type of Checked
