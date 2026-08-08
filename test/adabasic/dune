@@ -16,3 +16,11 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+(test
+ (name test_a4e_signer_envelope)
+ (modules test_a4e_signer_envelope)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))

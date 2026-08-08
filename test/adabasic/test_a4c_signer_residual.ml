@@ -220,6 +220,67 @@ let contains haystack needle =
   in
   scan 0
 
+let first_some left right =
+  match left with Some _ -> left | None -> right ()
+
+let rec count_lambdas term =
+  match term with
+  | Cps.TValue _ | Cps.TVar _ | Cps.TError _ -> 0
+  | Cps.TLet (_, left, right) | Cps.TLetCont (_, _, left, right) ->
+      count_lambdas left + count_lambdas right
+  | Cps.TApp (Cps.TValue (Cps.VBuiltin "lambda"), [ Cps.TVar _; body ]) ->
+      1 + count_lambdas body
+  | Cps.TApp (fn, args) ->
+      count_lambdas fn + List.fold_left (fun n arg -> n + count_lambdas arg) 0 args
+  | Cps.TContApp (_, args) | Cps.TPrimApp (_, args, _) ->
+      List.fold_left (fun n arg -> n + count_lambdas arg) 0 args
+  | Cps.TIf (condition, then_branch, else_branch) ->
+      count_lambdas condition + count_lambdas then_branch
+      + count_lambdas else_branch
+  | Cps.TSelect (inner, _) | Cps.THalt inner -> count_lambdas inner
+
+let rec find_membership_lambda term =
+  match term with
+  | Cps.TLet (name,
+      Cps.TApp (Cps.TValue (Cps.VBuiltin "lambda"),
+        [ Cps.TVar parameter; body ]), _rest)
+    when starts_with "a4c_signer_membership_" name ->
+      Some (name, parameter, body)
+  | Cps.TLet (_, left, right) ->
+      first_some (find_membership_lambda left)
+        (fun () -> find_membership_lambda right)
+  | Cps.TLetCont (_, _, body, rest) ->
+      first_some (find_membership_lambda body)
+        (fun () -> find_membership_lambda rest)
+  | Cps.TApp (fn, args) ->
+      first_some (find_membership_lambda fn)
+        (fun () -> List.find_map find_membership_lambda args)
+  | Cps.TContApp (_, args) | Cps.TPrimApp (_, args, _) ->
+      List.find_map find_membership_lambda args
+  | Cps.TIf (condition, then_branch, else_branch) ->
+      first_some (find_membership_lambda condition)
+        (fun () ->
+          first_some (find_membership_lambda then_branch)
+            (fun () -> find_membership_lambda else_branch))
+  | Cps.TSelect (inner, _) | Cps.THalt inner -> find_membership_lambda inner
+  | Cps.TValue _ | Cps.TVar _ | Cps.TError _ -> None
+
+let rec membership_call_bytes name term =
+  let here, children =
+    match term with
+    | Cps.TApp (Cps.TVar called, [ Cps.TValue (Cps.VByteString bytes) ])
+      when String.equal called name -> [ Bytes.to_string bytes ], []
+    | Cps.TValue _ | Cps.TVar _ | Cps.TError _ -> [], []
+    | Cps.TLet (_, left, right) | Cps.TLetCont (_, _, left, right) ->
+        [], [ left; right ]
+    | Cps.TApp (fn, args) -> [], fn :: args
+    | Cps.TContApp (_, args) | Cps.TPrimApp (_, args, _) -> [], args
+    | Cps.TIf (condition, then_branch, else_branch) ->
+        [], [ condition; then_branch; else_branch ]
+    | Cps.TSelect (inner, _) | Cps.THalt inner -> [], [ inner ]
+  in
+  here @ List.concat_map (membership_call_bytes name) children
+
 let test_cps_backend_shape _ =
   let compiled = compile [ "head"; "\000\255"; "tail" ] "\000\255" in
   let ops = primops compiled.A4c.lowering.program.Cps.body in
@@ -229,6 +290,18 @@ let test_cps_backend_shape _ =
     [ (Cps.PBData, 3); (Cps.PMkCons, 3); (Cps.PHeadList, 3);
       (Cps.PTailList, 3); (Cps.PUnBData, 3); (Cps.PEqualsByteString, 3);
       (Cps.PMkNilData, 1) ];
+  assert_equal 1 (count_lambdas compiled.A4c.lowering.program.Cps.body);
+  let membership_name, _query, membership_body =
+    match find_membership_lambda compiled.A4c.lowering.program.Cps.body with
+    | Some result -> result
+    | None -> assert_failure "missing shared membership lambda"
+  in
+  let membership_ops = primops membership_body in
+  List.iter
+    (fun op -> assert_equal 3 (count_primop op membership_ops))
+    [ Cps.PHeadList; Cps.PTailList; Cps.PUnBData; Cps.PEqualsByteString ];
+  assert_equal [ "\000\255" ]
+    (membership_call_bytes membership_name compiled.A4c.lowering.program.Cps.body);
   assert_bool "no generic/host list membership primop"
     (not (has_primop Cps.PListContains ops));
   let input = compiled.A4c.input in
