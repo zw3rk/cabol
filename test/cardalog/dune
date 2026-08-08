@@ -76,3 +76,9 @@
        (libraries cabol.cardalog cabol.backend ounit2 str)
        (modules test_fc03_fixture)
        (package cabol))
+
+(test
+       (name test_fc01_live)
+       (libraries cabol.cardalog cabol.backend cabol.kernel ounit2 str)
+       (modules test_fc01_live)
+       (package cabol))

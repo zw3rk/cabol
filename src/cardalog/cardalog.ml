@@ -14,4 +14,6 @@ module Cardano_relations = Cardano_relations
 module Reference_executor = Reference_executor
 module Fc03_fixture_plan = Fc03_fixture_plan
 module Fc03_fixture_cps = Fc03_fixture_cps
+module Fc01_live_plan = Fc01_live_plan
+module Fc01_live_cps = Fc01_live_cps
 include Smoke

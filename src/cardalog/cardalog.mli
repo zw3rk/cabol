@@ -58,3 +58,7 @@ module Reference_executor : module type of Reference_executor
 (** C4f exact FC03 fixture-residual plan and CPS/backend bridge. *)
 module Fc03_fixture_plan : module type of Fc03_fixture_plan
 module Fc03_fixture_cps : module type of Fc03_fixture_cps
+
+(** C4i canonical FC01 typed-plan rebuild and attributed live ScriptContext residual. *)
+module Fc01_live_plan : module type of Fc01_live_plan
+module Fc01_live_cps : module type of Fc01_live_cps
