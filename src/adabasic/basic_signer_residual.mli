@@ -1,4 +1,6 @@
-(** A4c — bounded SIGNER_PRESENT fixture lowering.
+(** A4c bounded SIGNER_PRESENT fixture lowering, extended in A4d with
+    short-circuit Boolean graphs for the fixed pairwise 2-of-3 FC03 fixture.
+    This is not a general N-of-M or threshold implementation.
 
     This module is deliberately a library seam, not a CLI route.  It accepts
     a checked AdaBasic Core validator plus nominal [Basic_eval.value] fixture
@@ -30,7 +32,10 @@ type prepared = private {
   declared_max : Z.t;
   (** Opaque byte sequences, retaining injection order and duplicates. *)
   signer_bytes : string list;
+  (** The first required signer, retained for A4c source compatibility. *)
   required_bytes : string;
+  (** Required parameter names and opaque bytes in validator parameter order. *)
+  required_signers : (string * string) list;
 }
 
 type lowering = private {

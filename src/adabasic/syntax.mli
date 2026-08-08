@@ -55,6 +55,8 @@ type keyword =
   | Max
   | True
   | False
+  | And
+  | Or
 
 type punctuation =
   | LParen

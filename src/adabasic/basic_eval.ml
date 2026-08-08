@@ -298,6 +298,20 @@ let execute declarations function_index (validator : Basic_core.validator)
                   trace
             | Ok (_, trace) ->
                 fail trace e.span malformed_core "unary operand was not Integer")
+        | Basic_core.Binary (Basic_core.And, left, right) ->
+            (match expression depth environment trace left with
+            | Error error -> Error error
+            | Ok (Boolean false, trace) -> finish (Boolean false) trace
+            | Ok (Boolean true, trace) -> expression depth environment trace right
+            | Ok (_, trace) ->
+                fail trace e.span malformed_core "AND operand was not Boolean")
+        | Basic_core.Binary (Basic_core.Or, left, right) ->
+            (match expression depth environment trace left with
+            | Error error -> Error error
+            | Ok (Boolean true, trace) -> finish (Boolean true) trace
+            | Ok (Boolean false, trace) -> expression depth environment trace right
+            | Ok (_, trace) ->
+                fail trace e.span malformed_core "OR operand was not Boolean")
         | Basic_core.Binary (operator, left, right) ->
             (match expression depth environment trace left with
             | Error error -> Error error
@@ -346,7 +360,10 @@ let execute declarations function_index (validator : Basic_core.validator)
                                  | Basic_core.Greater -> c > 0
                                  | Basic_core.Greater_equal -> c >= 0
                                  | _ -> false))
-                              trace)))
+                              trace)
+                    | Basic_core.And | Basic_core.Or ->
+                        fail trace e.span malformed_core
+                          "logical operator reached eager binary evaluator"))
         | Basic_core.Field_projection (receiver, field) ->
             (match expression depth environment trace receiver with
             | Error error -> Error error

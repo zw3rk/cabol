@@ -284,6 +284,11 @@ let preflight_expr declarations functions environment
               | Basic_core.Equal | Basic_core.Not_equal -> true
               | _ -> false
             in
+            let logical =
+              match operator with
+              | Basic_core.And | Basic_core.Or -> true
+              | _ -> false
+            in
             if arithmetic && typ_equal left.typ Basic_core.Integer
                && typ_equal right.typ Basic_core.Integer
                && typ_equal expression.typ Basic_core.Integer then Ok ()
@@ -293,7 +298,10 @@ let preflight_expr declarations functions environment
                     && typ_equal expression.typ Basic_core.Boolean then Ok ()
             else if equality && typ_equal left.typ right.typ
                     && typ_equal expression.typ Basic_core.Boolean then Ok ()
-            else if not arithmetic && not ordering && not equality then Ok ()
+            else if logical && typ_equal left.typ Basic_core.Boolean
+                    && typ_equal right.typ Basic_core.Boolean
+                    && typ_equal expression.typ Basic_core.Boolean then Ok ()
+            else if not arithmetic && not ordering && not equality && not logical then Ok ()
             else bad expression.span "binary expression type is inconsistent")
     | Basic_core.Signer_present { signers; signer } ->
         (match check signers with

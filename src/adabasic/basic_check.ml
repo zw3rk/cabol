@@ -143,6 +143,8 @@ let operator_name = function
   | Less_equal -> "<="
   | Greater -> ">"
   | Greater_equal -> ">="
+  | And -> "AND"
+  | Or -> "OR"
 
 let core_binary_operator = function
   | Multiply -> Basic_core.Multiply
@@ -155,6 +157,8 @@ let core_binary_operator = function
   | Less_equal -> Basic_core.Less_equal
   | Greater -> Basic_core.Greater
   | Greater_equal -> Basic_core.Greater_equal
+  | And -> Basic_core.And
+  | Or -> Basic_core.Or
 
 let rec check_expr resolver
     ?(functions : function_environment = String_map.empty) environment assigned
@@ -336,7 +340,7 @@ let rec check_expr resolver
          match operator with
          | Equal | Not_equal -> check_equality_operands ()
          | Multiply | Divide | Add | Subtract | Less | Less_equal | Greater
-         | Greater_equal ->
+         | Greater_equal | And | Or ->
              (match check_expr resolver ~functions environment assigned left,
                    check_expr resolver ~functions environment assigned right with
               | Error error, _ | _, Error error -> Error error
@@ -372,6 +376,14 @@ let rec check_expr resolver
                        "cannot compare %s with %s"
                        (Basic_core.typ_name left.typ)
                        (Basic_core.typ_name right.typ))
+            | And | Or ->
+                if left.typ = Basic_core.Boolean
+                   && right.typ = Basic_core.Boolean then
+                  Ok
+                    (expr source.span Basic_core.Boolean
+                       (Basic_core.Binary
+                          (core_binary_operator operator, left, right)))
+                else invalid "logical operands must both be Boolean"
             | Less | Less_equal | Greater | Greater_equal ->
                 if Basic_check_type.same_type left.typ right.typ
                    && (left.typ = Basic_core.Integer

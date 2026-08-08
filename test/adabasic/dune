@@ -8,3 +8,11 @@
  (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
  (deps ../../src/adabasic/adabasic_main.exe)
  (package cabol))
+
+(test
+ (name test_a4d_boolean_fc03)
+ (modules test_a4d_boolean_fc03)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
