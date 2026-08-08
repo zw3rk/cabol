@@ -28,3 +28,9 @@
        (libraries cabol.cardalog ounit2 str)
        (modules test_fact_catalog)
        (package cabol))
+
+(test
+       (name test_cardano_relations)
+       (libraries cabol.cardalog ounit2 str)
+       (modules test_cardano_relations)
+       (package cabol))
