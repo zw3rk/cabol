@@ -80,6 +80,55 @@ let signer_count_fragment
        ~reject:"not enough authorized signers"
        ~overflow_reject:"too many signatories" ~success:done_f)
 
+let dispatch_components () =
+  let sc = scope () in
+  let claim_done = get (F.unit_success ~scope:sc ~site:(site "claim-done" 80)) in
+  let claim_paid =
+    get
+      (F.bounded_value_paid_to_at_least ~scope:sc ~context_var:"ctx"
+         ~beneficiary_credential:(Bytes.of_string "ben") ~minimum:5
+         ~max_outputs:8 ~loop_site:(site "claim-paid-loop" 81)
+         ~projection_site:(site "claim-paid-projection" 82)
+         ~filter_site:(site "claim-paid-filter" 83)
+         ~sum_site:(site "claim-paid-sum" 84)
+         ~threshold_site:(site "claim-paid-threshold" 85)
+         ~overflow_site:(site "claim-paid-overflow" 86)
+         ~reject:"claim underpaid" ~overflow_reject:"claim too many outputs"
+         ~success:claim_done)
+  in
+  let claim_valid =
+    get
+      (F.validity_starts_at_or_after ~scope:sc ~context_var:"ctx"
+         ~deadline:100 ~site:(site "claim-validity" 87)
+         ~reject:"claim too early" ~success:claim_paid)
+  in
+  let claim =
+    get
+      (F.signer_present ~scope:sc ~context_var:"ctx"
+         ~pkh:(Bytes.of_string "ben") ~site:(site "claim-signer" 88)
+         ~reject:"claim signer missing" ~success:claim_valid)
+  in
+  let cancel_done =
+    get (F.unit_success ~scope:sc ~site:(site "cancel-done" 90))
+  in
+  let cancel =
+    get
+      (F.signer_present ~scope:sc ~context_var:"ctx"
+         ~pkh:(Bytes.of_string "cust") ~site:(site "cancel-signer" 91)
+         ~reject:"cancel signer missing" ~success:cancel_done)
+  in
+  (sc, claim, cancel)
+
+let dispatch_fragment () =
+  let sc, claim, cancel = dispatch_components () in
+  get
+    (F.dispatch_redeemer_int ~scope:sc ~context_var:"ctx"
+       ~projection_site:(site "redeemer-projection" 70) ~first_tag:0
+       ~first_branch_site:(site "claim-branch" 71) ~first_branch:claim
+       ~second_tag:1 ~second_branch_site:(site "cancel-branch" 72)
+       ~second_branch:cancel ~dispatch_site:(site "redeemer-dispatch" 73)
+       ~reject:"unknown redeemer tag")
+
 let program fragment =
   Cps_builder.program ~name:"A4G-S1" ~params:[ "ctx" ]
     ~body:(F.term fragment) ()
@@ -133,6 +182,17 @@ let context_data ~outputs ~signatories ~lower =
   in
   data_constr 0 [ txinfo; data_i 0; data_constr 0 [] ]
 
+let context_with_redeemer ~redeemer ~valid_range ~outputs ~signatories
+    ~lower:_lower =
+  let empty = data_list [] in
+  let txinfo =
+    data_constr 0
+      [ empty; empty; data_list outputs; data_i 0; empty; empty; empty;
+        valid_range; data_list signatories; empty; empty; empty; empty;
+        empty; empty; empty ]
+  in
+  data_constr 0 [ txinfo; redeemer; data_constr 0 [] ]
+
 let context ~outputs ~signatories ~lower =
   context_data ~outputs ~signatories:(List.map data_b signatories) ~lower
 
@@ -174,6 +234,17 @@ let rec fold_term f acc = function
 
 let count_prim op term =
   fold_term (fun candidate n -> if candidate = op then n + 1 else n) 0 term
+
+let rec count_ifs = function
+  | C.TIf (condition, when_true, when_false) ->
+      1 + count_ifs condition + count_ifs when_true + count_ifs when_false
+  | C.TValue _ | C.TVar _ | C.TError _ -> 0
+  | C.TLet (_, value, body) | C.TLetCont (_, _, value, body) ->
+      count_ifs value + count_ifs body
+  | C.TApp (fn, args) -> count_ifs fn + List.fold_left (fun n t -> n + count_ifs t) 0 args
+  | C.TContApp (_, args) | C.TPrimApp (_, args, _) ->
+      List.fold_left (fun n t -> n + count_ifs t) 0 args
+  | C.TSelect (term, _) | C.THalt term -> count_ifs term
 
 let rec find_prim op = function
   | C.TPrimApp (candidate, args, k) when candidate = op -> Some (args, k)
@@ -459,6 +530,231 @@ let test_paid_shape_and_order _ =
       assert_equal 0 (count_prim C.PUnConstrData true_branch)
   | _ -> assert_failure "paid null continuation has the wrong CPS ordering"
 
+let test_dispatch_validation _ =
+  let sc = scope () in
+  let other_scope = get (F.make_scope "other-dispatch-scope") in
+  let done_f = get (F.unit_success ~scope:sc ~site:(site "dispatch-done" 100)) in
+  let second_done =
+    get (F.unit_success ~scope:sc ~site:(site "dispatch-second-done" 101))
+  in
+  let other_done =
+    get (F.unit_success ~scope:other_scope ~site:(site "other-done" 102))
+  in
+  let call ?(context_var = "ctx") ?(reject = "reject") ?(first_tag = 0)
+      ?(second_tag = 1) ?(projection_site = site "validation-projection" 102)
+      ?(first_branch_site = site "validation-first" 103)
+      ?(second_branch_site = site "validation-second" 104)
+      ?(dispatch_site = site "validation-dispatch" 105) ~first_branch
+      ~second_branch ~scope () =
+    F.dispatch_redeemer_int ~scope ~context_var ~projection_site ~first_tag
+      ~first_branch_site ~first_branch ~second_tag ~second_branch_site
+      ~second_branch ~dispatch_site ~reject
+  in
+  let expect code result =
+    match result with
+    | Error e -> assert_equal code (F.error_code e)
+    | Ok _ -> assert_failure (code ^ " input unexpectedly accepted")
+  in
+  expect "A4G-E-EQUAL-TAGS"
+    (call ~first_branch:done_f ~second_branch:done_f ~first_tag:7
+       ~second_tag:7 ~scope:sc ());
+  expect "A4G-E-CONTEXT"
+    (call ~context_var:"" ~first_branch:done_f ~second_branch:done_f
+       ~scope:sc ());
+  expect "A4G-E-MESSAGE"
+    (call ~reject:"" ~first_branch:done_f ~second_branch:done_f ~scope:sc ());
+  expect "A4G-E-SITE"
+    (call ~projection_site:{ F.stable_name = ""; loc = loc 106 2 }
+       ~first_branch:done_f ~second_branch:done_f ~scope:sc ());
+  expect "A4G-E-SCOPE-MISMATCH"
+    (call ~first_branch:other_done ~second_branch:done_f ~scope:sc ());
+  expect "A4G-E-SCOPE-MISMATCH"
+    (call ~first_branch:done_f ~second_branch:other_done ~scope:sc ());
+  let duplicate_branch_site =
+    get (F.unit_success ~scope:sc ~site:(site "duplicate-branch" 107))
+  in
+  expect "A4G-E-DUPLICATE-NAME"
+    (call ~first_branch:duplicate_branch_site
+       ~second_branch:duplicate_branch_site ~scope:sc ());
+  expect "A4G-E-DUPLICATE-NAME"
+    (call ~first_branch_site:(site "duplicate-branch" 108)
+       ~first_branch:duplicate_branch_site ~second_branch:done_f ~scope:sc ());
+  expect "A4G-E-DUPLICATE-NAME"
+    (call ~first_branch:done_f ~second_branch:done_f
+       ~second_branch_site:(site "validation-projection" 109) ~scope:sc ());
+  let colliding_context =
+    Printf.sprintf "a4g_%s_%s_%s_0"
+      (encoded_name "adabasic-a4g-s1")
+      (encoded_name "validation-projection")
+      (encoded_name "redeemer_context_unconstr_k")
+  in
+  expect "A4G-E-DUPLICATE-NAME"
+    (call ~context_var:colliding_context ~first_branch:done_f
+       ~second_branch:second_done ~scope:sc ());
+  List.iter
+    (fun malformed_branch ->
+      match F.validate_no_fields_term malformed_branch with
+      | Error e -> assert_equal "A4G-E-FIELD-SELECT" (F.error_code e)
+      | Ok () -> assert_failure "branch TSelect unexpectedly accepted")
+    [ C.TSelect (C.TVar "ctx", "first");
+      C.TIf (C.TValue (C.VBool true), C.TVar "ok",
+             C.TSelect (C.TVar "ctx", "second")) ]
+
+let test_dispatch_shape_and_determinism _ =
+  let sc = scope () in
+  let first = get (F.unit_success ~scope:sc ~site:(site "shape-first-body" 110)) in
+  let second = get (F.unit_success ~scope:sc ~site:(site "shape-second-body" 111)) in
+  let make () =
+    get
+      (F.dispatch_redeemer_int ~scope:sc ~context_var:"ctx"
+         ~projection_site:(site "shape-projection" 112) ~first_tag:4
+         ~first_branch_site:(site "shape-first" 113) ~first_branch:first
+         ~second_tag:9 ~second_branch_site:(site "shape-second" 114)
+         ~second_branch:second ~dispatch_site:(site "shape-dispatch" 115)
+         ~reject:"bad shape tag")
+  in
+  let a = make () in
+  let b = make () in
+  assert_equal (Cps_pp.term_to_string (F.term a))
+    (Cps_pp.term_to_string (F.term b));
+  assert_equal 1 (count_prim C.PUnConstrData (F.term a));
+  assert_equal 1 (count_prim C.PSndPair (F.term a));
+  assert_equal 1 (count_prim C.PTailList (F.term a));
+  assert_equal 1 (count_prim C.PHeadList (F.term a));
+  assert_equal 1 (count_prim C.PUnIData (F.term a));
+  assert_equal 2 (count_prim C.PEq (F.term a));
+  assert_equal 2 (count_ifs (F.term a));
+  assert_no_tselect (F.term a);
+  let arts_a, locs_a = assert_artifacts a "dispatch-shape.uplc" in
+  let arts_b, locs_b = assert_artifacts b "dispatch-shape.uplc" in
+  assert_bool "compiled dispatcher decodes ScriptContext"
+    (contains ~needle:"unConstrData" arts_a.uplc_text);
+  assert_bool "compiled dispatcher compares integers"
+    (contains ~needle:"equalsInteger" arts_a.uplc_text);
+  assert_bool "compiled dispatcher has lazy conditionals"
+    (contains ~needle:"ifThenElse" arts_a.uplc_text);
+  assert_equal locs_a.loc_map locs_b.loc_map;
+  assert_equal locs_a.use_locs locs_b.use_locs;
+  assert_equal locs_a.use_site_names locs_b.use_site_names;
+  assert_equal arts_a.uplc_text arts_b.uplc_text;
+  assert_equal arts_a.uplc_compact_text arts_b.uplc_compact_text;
+  assert_equal arts_a.source_map_v3 arts_b.source_map_v3;
+  assert_equal arts_a.build_fingerprint arts_b.build_fingerprint
+
+let test_dispatch_live_semantics_and_evidence _ =
+  let fragment = dispatch_fragment () in
+  let arts, locs = assert_artifacts fragment "dispatch-claim-cancel.uplc" in
+  (match List.map fst locs.loc_map with
+   | projection :: first_branch :: second_branch :: dispatch :: _ ->
+       assert_equal "redeemer-projection" projection;
+       assert_equal "claim-branch" first_branch;
+       assert_equal "cancel-branch" second_branch;
+       assert_equal "redeemer-dispatch" dispatch
+   | _ -> assert_failure "dispatcher evidence prefix is incomplete");
+  List.iter
+    (fun (name, line) ->
+      assert_equal (Some (loc line 2)) (List.assoc_opt name locs.loc_map))
+    [ ("redeemer-projection", 70); ("claim-branch", 71);
+      ("cancel-branch", 72); ("redeemer-dispatch", 73);
+      ("claim-signer", 88); ("claim-paid-loop", 81);
+      ("claim-paid-projection", 82); ("claim-paid-filter", 83);
+      ("claim-paid-sum", 84); ("claim-paid-threshold", 85);
+      ("claim-paid-overflow", 86); ("claim-validity", 87);
+      ("claim-done", 80); ("cancel-signer", 91); ("cancel-done", 90) ];
+  List.iter
+    (fun (name, location) ->
+      assert_equal (Some location) (List.assoc_opt name locs.loc_map);
+      assert_bool "generated source-map name is nonempty" (name <> ""))
+    locs.use_locs;
+  assert_bool "source-map has generated use sites" (locs.use_locs <> []);
+  assert_bool "all source-map use names are nonempty"
+    (List.for_all (fun name -> name <> "") locs.use_site_names);
+  assert_equal (List.map fst locs.use_locs) locs.use_site_names;
+  List.iter
+    (fun line ->
+      assert_bool "both peer branches retain generated source-map uses"
+        (List.exists
+           (fun (_name, location) ->
+             location.Cabol_common.Ast.line_start = line)
+           locs.use_locs))
+    [ 88; 91 ];
+  let claim_context ~outputs ~signatories ~lower =
+    context_with_redeemer ~redeemer:(data_i 0)
+      ~valid_range:(Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower ())
+      ~outputs ~signatories:(List.map data_b signatories) ~lower
+  in
+  assert_success_eval arts
+    (claim_context
+       ~outputs:[ output ~address:"other" ~lovelace:9;
+                  output ~address:"ben" ~lovelace:2;
+                  output ~address:"ben" ~lovelace:3 ]
+       ~signatories:[ "ben" ] ~lower:100);
+  assert_failure_eval arts
+    (claim_context ~outputs:[ output ~address:"ben" ~lovelace:4 ]
+       ~signatories:[ "ben" ] ~lower:100);
+  assert_failure_eval arts
+    (claim_context ~outputs:[ output ~address:"other" ~lovelace:10 ]
+       ~signatories:[ "ben" ] ~lower:100);
+  assert_failure_eval arts
+    (claim_context
+       ~outputs:[ output ~address:"ben" ~lovelace:5 ] ~signatories:[] ~lower:100);
+  assert_failure_eval arts
+    (claim_context ~outputs:[ output ~address:"ben" ~lovelace:5 ]
+       ~signatories:[ "ben" ] ~lower:99);
+  assert_success_eval arts
+    (claim_context
+       ~outputs:(List.init 8 (fun _ -> output ~address:"ben" ~lovelace:1))
+       ~signatories:[ "ben" ] ~lower:100);
+  assert_failure_eval arts
+    (context_with_redeemer ~redeemer:(data_i 0)
+       ~valid_range:(Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:100 ())
+       ~outputs:(List.init 8 (fun _ -> output ~address:"ben" ~lovelace:1)
+                 @ [ data_i 99 ])
+       ~signatories:[ data_b "ben" ] ~lower:100);
+  assert_failure_eval arts
+    (claim_context ~outputs:[ data_i 99 ] ~signatories:[ "ben" ] ~lower:100);
+  let cancel_junk = List.init 9 (fun index -> data_i index) in
+  assert_success_eval arts
+    (context_with_redeemer ~redeemer:(data_i 1) ~outputs:cancel_junk
+       ~signatories:[ data_b "cust" ] ~lower:0 ~valid_range:(data_i 99));
+  assert_failure_eval arts
+    (context_with_redeemer ~redeemer:(data_i 1) ~outputs:cancel_junk ~signatories:[]
+       ~lower:0 ~valid_range:(data_i 99));
+  assert_failure_eval arts
+    (context_with_redeemer ~redeemer:(data_i 2) ~outputs:[]
+       ~signatories:[ data_b "cust" ] ~lower:100
+       ~valid_range:(Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:100 ()));
+  assert_failure_eval arts
+    (context_with_redeemer ~redeemer:(data_b "malformed") ~outputs:[]
+       ~signatories:[ data_b "cust" ] ~lower:100
+       ~valid_range:(Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:100 ()));
+  let pretty = String.length arts.uplc_text in
+  let compact = Option.value ~default:0 (Option.map String.length arts.uplc_compact_text) in
+  let map = Option.value ~default:0 (Option.map String.length arts.source_map_v3) in
+  Printf.printf "redeemer dispatch claim/cancel M8 sizes: %d/%d/%d\n%!"
+    pretty compact map;
+  assert_bool "two-branch dispatcher pretty size is deployable" (pretty <= 240_000);
+  assert_bool "two-branch dispatcher compact size is deployable" (compact <= 80_000);
+  assert_bool "two-branch dispatcher map size is deployable" (map <= 220_000);
+  let _sc, claim, cancel = dispatch_components () in
+  let claim_arts, _ = assert_artifacts claim "dispatch-claim-only.uplc" in
+  let cancel_arts, _ = assert_artifacts cancel "dispatch-cancel-only.uplc" in
+  let size (f : Backend_artifacts.t) =
+    (String.length f.uplc_text,
+     Option.value ~default:0 (Option.map String.length f.uplc_compact_text),
+     Option.value ~default:0 (Option.map String.length f.source_map_v3))
+  in
+  let claim_pretty, claim_compact, claim_map = size claim_arts in
+  let cancel_pretty, cancel_compact, cancel_map = size cancel_arts in
+  Printf.printf "redeemer dispatch branches: claim=%d/%d/%d cancel=%d/%d/%d\n%!"
+    claim_pretty claim_compact claim_map cancel_pretty cancel_compact cancel_map;
+  assert_bool "dispatch overhead pretty remains bounded"
+    (pretty <= claim_pretty + cancel_pretty + 24_000);
+  assert_bool "dispatch overhead compact remains bounded"
+    (compact <= claim_compact + cancel_compact + 16_000);
+  assert_bool "dispatch overhead source map remains bounded"
+    (map <= claim_map + cancel_map + 24_000)
+
 let test_signer_count_validation _ =
   let sc = scope () in
   let done_f = get (F.unit_success ~scope:sc ~site:(site "count-done" 60)) in
@@ -695,6 +991,11 @@ let suite =
          "composed evaluation" >:: test_composed_evaluation;
          "paid boundaries" >:: test_paid_boundaries;
          "paid shape and ordering" >:: test_paid_shape_and_order;
+         "redeemer dispatch validation" >:: test_dispatch_validation;
+         "redeemer dispatch shape and determinism"
+         >:: test_dispatch_shape_and_determinism;
+         "redeemer dispatch live semantics and evidence"
+         >:: test_dispatch_live_semantics_and_evidence;
          "signer count validation" >:: test_signer_count_validation;
          "signer count live semantics" >:: test_signer_count_live_semantics;
          "signer count shape size determinism"
