@@ -7,9 +7,17 @@ candidate). **Not** product-closed / Make-wired.
    exports `bank09DeepPinnedCtx` + `bank09DeepPinnedSpendingInputs` (= spendingInputs pin)
 2. PreparedDeep — second `#prep_uplc bank09DeepPinnedSpendingInputs` fuel 10000
    (pattern residualization only; co-host with product prep hangs — exit 134)
-3. **PreparedComposed** — single-prep composition (2026-08-03): product residual
-   at `bank09DeepPinnedCtx` **without** second `#prep_uplc`. Bridge
-   `composed.prop = product.prop (pinCtx)` is `rfl`. Product-side lift path.
+3. **PreparedComposed** — single-prep composition (2026-08-03; **productized
+   2026-08-08**): product residual at `bank09DeepPinnedCtx` **without** second
+   `#prep_uplc`. Bridge `composed.prop = product.prop (pinCtx)` is `delta`/`rfl`.
+   **This is the canonical product-side deep-pin composition path (A1).**
+   Rebuild proven green under hard wall-clock via the substrate specialized-CEK
+   fast path (`BLASTER_LAKE_PREP_CEK=1`): the fuel-10000 product prep (job 302)
+   completes in <1s (was unreachable — cliff 600→800), full A1 closure rebuilds
+   cold in ~2.5min, `Build completed successfully (304 jobs)`. See
+   `lode/critical-review/bank09-a1-productize-2026-08-08/`. Bridge theorems are
+   axiom-clean (no `sorry`/`blasterProven`; only Lean's standard 3 axioms).
+   Free-leaf Halt stays **hard-deferred**.
 4. PropSpecDeep — residual ↔ model Iff (model: `0 ≤ balAfter`; native_decide TCB possible);
    uses second-prep `applied_bank_09_deep` (not composed)
 5. TheoremsDeep — pattern wrapper via `rw prop_spec; exact h` (no blasterProven)

@@ -23,6 +23,26 @@ raw evidence: `lode/critical-review/bank09-prep-diagnostics-2026-08-07/`.
   (`BLASTER_LAKE_PREP_CEK` / checkpoint-chunk / specialized CEK) clears the
   cliff, or a staged pin-context prep lands. Free-leaf Halt stays OPEN/blocked.
 
+### 2026-08-08 wave-5 A1 productized — CEK fast path clears the cliff (rebuild green)
+
+A1 (`PreparedComposed`, single-prep, no second `#prep_uplc`) is now the
+**documented + proven-rebuildable** product-side deep-pin composition path.
+Dossier + evidence: `lode/critical-review/bank09-a1-productize-2026-08-08/`.
+
+- The residualizer fast path flagged above **works**: `BLASTER_LAKE_PREP_CEK=1`
+  makes the fuel-10000 product prep (job 302) complete in **<1s** (was
+  unreachable), full A1 closure cold-rebuilds in **~2.5min**, 304 jobs, rc=0.
+- One real substrate bug found (not fixed — out of lane ACL): with
+  `BLASTER_LAKE_PREP_CEK=1`, the default `patch_blaster_cek_step_lemmas.py`
+  conflicts with `blaster_prep_cek.patch` (both edit `CekMachine.lean`) →
+  docstring-delimiter syntax error. Workaround for A1: `BLASTER_LAKE_PRODUCT_BRIDGES=0`
+  (safe — A1 bridges are Lean theorems, not substrate residual bridges).
+  Recommended substrate fix: skip the step-lemma injector when CEK is on.
+- **Free-leaf Halt still hard-deferred** (unchanged). The CEK fast path now makes
+  `PreparedDeep`'s second `#prep_uplc … 10000` *technically* reachable too, so
+  free-leaf is the obvious next lane — but it remains out of scope this wave.
+
+
 ---
 
 
