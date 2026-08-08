@@ -58,9 +58,16 @@ type atom = {
   arguments : term located list;
 }
 
+type aggregate =
+  | Count of {
+      name : string located;
+      result : term located;
+    }
+
 type goal = {
   negated : bool;
   atom : atom located;
+  aggregate : aggregate located option;
 }
 
 type predicate_decl = {

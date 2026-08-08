@@ -57,9 +57,16 @@ type atom = {
   arguments : term located list;
 }
 
+type aggregate =
+  | Count of {
+      name : string located;
+      result : term located;
+    }
+
 type goal = {
   negated : bool;
   atom : atom located;
+  aggregate : aggregate located option;
 }
 
 type predicate_decl = {
@@ -502,6 +509,46 @@ let parse_atom parser =
       end_pos = close_span.end_pos;
     }
 
+let parse_count_goal parser ~negated ~start_span =
+  let count_tok =
+    expect parser
+      (function Ident "count" -> true | _ -> false)
+      "aggregate builtin `count`"
+  in
+  let _ = expect parser (function Left_paren -> true | _ -> false) "`(` after `count`" in
+  let relation = parse_atom parser in
+  let _ = expect parser (function Comma -> true | _ -> false) "`,` after counted relation" in
+  let result = parse_term parser in
+  let close_tok = expect parser (function Right_paren -> true | _ -> false) "`)` after count result" in
+  let aggregate_span =
+    {
+      start_pos = count_tok.span.start_pos;
+      end_pos = close_tok.span.end_pos;
+    }
+  in
+  let aggregate =
+    located
+      (Count { name = located "count" count_tok.span; result })
+      aggregate_span
+  in
+  let goal_span =
+    if negated then
+      { start_pos = start_span.start_pos; end_pos = aggregate_span.end_pos }
+    else aggregate_span
+  in
+  located { negated; atom = relation; aggregate = Some aggregate } goal_span
+
+let token_at parser offset =
+  let index = parser.index + offset in
+  if index < Array.length parser.tokens then Some parser.tokens.(index).kind
+  else None
+
+let looks_like_count_aggregate parser =
+  match (token_at parser 0, token_at parser 1, token_at parser 2, token_at parser 3) with
+  | Some (Ident "count"), Some Left_paren, Some (Ident relation),
+    Some Left_paren -> is_lower_identifier relation
+  | _ -> false
+
 let parse_goal parser =
   let start_span = (current parser).span in
   let negated =
@@ -511,13 +558,17 @@ let parse_goal parser =
         true
     | _ -> false
   in
-  let atom = parse_atom parser in
-  let span =
-    if negated then
-      { start_pos = start_span.start_pos; end_pos = atom.span.end_pos }
-    else atom.span
-  in
-  located { negated; atom } span
+  match (current parser).kind with
+  | Ident "count" when looks_like_count_aggregate parser ->
+      parse_count_goal parser ~negated ~start_span
+  | _ ->
+      let atom = parse_atom parser in
+      let span =
+        if negated then
+          { start_pos = start_span.start_pos; end_pos = atom.span.end_pos }
+        else atom.span
+      in
+      located { negated; atom; aggregate = None } span
 
 let parse_goals parser =
   let first = parse_goal parser in
@@ -829,7 +880,11 @@ let string_of_atom atom =
 
 let string_of_goal goal =
   let prefix = if goal.node.negated then "not " else "" in
-  prefix ^ string_of_atom goal.node.atom
+  match goal.node.aggregate with
+  | None -> prefix ^ string_of_atom goal.node.atom
+  | Some { node = Count { name; result }; _ } ->
+      Printf.sprintf "%s%s(%s, %s)" prefix name.node
+        (string_of_atom goal.node.atom) (string_of_term result)
 
 let string_of_statement statement =
   match statement.node with
