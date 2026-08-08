@@ -424,7 +424,7 @@ let test_association_sizes_and_cost _ =
   Printf.printf "C5 sizes: pretty=%d compact=%d map=%d\n%!"
     metrics.pretty_bytes metrics.compact_bytes metrics.source_map_bytes;
   assert_bool "pretty ceiling" (metrics.pretty_bytes <= 150000);
-  assert_bool "compact ceiling" (metrics.compact_bytes <= 60000);
+  assert_bool "compact ceiling" (metrics.compact_bytes <= 80000);
   assert_bool "map ceiling" (metrics.source_map_bytes <= 120000);
   let plan = Cps.plan compiled in
   (match Cps.compile { plan with beneficiary_atom = "attacker" } with

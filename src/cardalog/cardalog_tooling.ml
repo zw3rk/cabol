@@ -396,172 +396,48 @@ let fc03_associations (plan : Fc03_live_plan.candidate) =
 let bounds_json pairs =
   list (List.map (fun (name, maximum) -> obj [ field "predicate" (str name); field "maximum" (z maximum) ]) pairs)
 
-type source_map_stats = {
-  source_count : int;
-  name_count : int;
-  segment_count : int;
-  located_segment_count : int;
-  named_segment_count : int;
-  distinct_mapped_name_count : int;
-  mapped_names : string list;
-}
+(* Source Map v3 original lines are zero-based, while [Ast.loc.line_start]
+   is one-based.  Both original columns and [Ast.loc.col_start] are
+   zero-based.  Normalize repeated leading [./] components symmetrically;
+   otherwise preserve paths exactly. *)
+let normalize_source_filename filename =
+  let rec drop_leading_dot_slash offset =
+    if offset + 1 < String.length filename
+       && filename.[offset] = '.' && filename.[offset + 1] = '/' then
+      drop_leading_dot_slash (offset + 2)
+    else String.sub filename offset (String.length filename - offset)
+  in
+  drop_leading_dot_slash 0
 
-exception Invalid_source_map of string
+let source_mapping_matches (mapping : Cabol_backend.Source_map_v3.named_mapping)
+    name (loc : Cabol_common.Ast.loc) =
+  let mapping_source = normalize_source_filename mapping.source in
+  let location_source = normalize_source_filename loc.filename in
+  mapping.name = name
+  && mapping_source <> ""
+  && location_source <> ""
+  && mapping_source = location_source
+  && loc.line_start >= 1
+  && loc.col_start >= 0
+  && mapping.original_line = loc.line_start - 1
+  && mapping.original_column = loc.col_start
 
-let source_map_invalid message = raise (Invalid_source_map message)
+let source_map_site_status (decoded : Cabol_backend.Source_map_v3.decoded) name loc =
+  if List.exists (fun mapping ->
+      source_mapping_matches mapping name loc) decoded.named_mappings
+  then "mapped" else "retained-but-unemitted"
 
-let decode_source_map source_map : (source_map_stats, string) result =
-  let base64_digit = function
-    | 'A' .. 'Z' as c -> Char.code c - Char.code 'A'
-    | 'a' .. 'z' as c -> Char.code c - Char.code 'a' + 26
-    | '0' .. '9' as c -> Char.code c - Char.code '0' + 52
-    | '+' -> 62
-    | '/' -> 63
-    | _ -> source_map_invalid "source-map contains an invalid Base64-VLQ alphabet character"
-  in
-  let max_int_z = Z.of_int max_int in
-  let min_int_z = Z.of_int min_int in
-  let max_abs_z =
-    if Z.compare max_int_z (Z.neg min_int_z) >= 0 then max_int_z else Z.neg min_int_z
-  in
-  let max_raw_z = Z.add (Z.mul (Z.of_int 2) max_abs_z) Z.one in
-  let decode_vlq segment start =
-    let rec loop index digit_count raw =
-      if digit_count >= 13 then source_map_invalid "source-map VLQ integer overflow";
-      if index >= String.length segment then
-        source_map_invalid "source-map VLQ continuation is unterminated";
-      let digit = base64_digit segment.[index] in
-      let raw = Z.add raw (Z.shift_left (Z.of_int (digit land 31)) (5 * digit_count)) in
-      if Z.compare raw max_raw_z > 0 then source_map_invalid "source-map VLQ integer overflow";
-      if digit land 32 <> 0 then loop (index + 1) (digit_count + 1) raw
-      else
-        let signed = Z.shift_right raw 1 in
-        (if Z.testbit raw 0 then Z.neg signed else signed), index + 1
-    in
-    loop start 0 Z.zero
-  in
-  let decode_segment segment =
-    if segment = "" then source_map_invalid "source-map contains an empty segment";
-    let rec fields index acc =
-      if index = String.length segment then List.rev acc
-      else
-        let value, next = decode_vlq segment index in
-        fields next (value :: acc)
-    in
-    match fields 0 [] with
-    | ([ _ ] | [ _; _; _; _ ] | [ _; _; _; _; _ ]) as fields -> fields
-    | _ -> source_map_invalid "source-map segment has an invalid field count"
-  in
-  let get fields name =
-    match List.assoc_opt name fields with
-    | Some value -> value
-    | None -> source_map_invalid ("source-map is missing required field " ^ name)
-  in
-  let strings field_name = function
-    | `List values ->
-        List.map (function
-          | `String value -> value
-          | _ -> source_map_invalid ("source-map field " ^ field_name ^ " must contain strings")) values
-    | _ -> source_map_invalid ("source-map field " ^ field_name ^ " must be an array")
-  in
-  let in_range name count value =
-    if Z.sign value < 0 || Z.compare value (Z.of_int count) >= 0 then
-      source_map_invalid ("source-map " ^ name ^ " index is out of range")
-  in
-  let checked_int name value =
-    if Z.compare value max_int_z > 0 || Z.compare value min_int_z < 0 then
-      source_map_invalid ("source-map " ^ name ^ " overflows an OCaml integer");
-    value
-  in
-  try
-    match J.from_string source_map with
-    | `Assoc fields ->
-        (match get fields "version" with
-         | `Int 3 | `Intlit "3" -> ()
-         | _ -> source_map_invalid "source-map version must be exactly 3");
-        let sources = strings "sources" (get fields "sources") in
-        let names = strings "names" (get fields "names") in
-        let mappings =
-          match get fields "mappings" with
-          | `String value -> value
-          | _ -> source_map_invalid "source-map field mappings must be a string"
-        in
-        let sources_array = Array.of_list sources in
-        let names_array = Array.of_list names in
-        let source_index = ref Z.zero in
-        let source_line = ref Z.zero in
-        let source_column = ref Z.zero in
-        let name_index = ref Z.zero in
-        let segment_count = ref 0 in
-        let located_segment_count = ref 0 in
-        let named_segment_count = ref 0 in
-        let mapped_names = ref [] in
-        String.split_on_char ';' mappings
-        |> List.iteri (fun generated_line line ->
-             let generated_column = ref Z.zero in
-             if line <> "" then
-               String.split_on_char ',' line
-               |> List.iter (fun encoded_segment ->
-                    let fields = decode_segment encoded_segment in
-                    incr segment_count;
-                    let generated_delta = List.hd fields in
-                    generated_column := Z.add !generated_column generated_delta;
-                    if Z.sign !generated_column < 0 then
-                      source_map_invalid (Printf.sprintf
-                        "source-map generated column is negative on generated line %d"
-                        (generated_line + 1));
-                    ignore (checked_int "generated column" !generated_column);
-                    match fields with
-                    | [ _ ] -> ()
-                    | [ _; source_delta; line_delta; column_delta ]
-                    | [ _; source_delta; line_delta; column_delta; _ ] ->
-                        incr located_segment_count;
-                        source_index := Z.add !source_index source_delta;
-                        source_line := Z.add !source_line line_delta;
-                        source_column := Z.add !source_column column_delta;
-                        ignore (checked_int "source index" !source_index);
-                        ignore (checked_int "source line" !source_line);
-                        ignore (checked_int "source column" !source_column);
-                        in_range "source" (Array.length sources_array) !source_index;
-                        if Z.sign !source_line < 0 then
-                          source_map_invalid "source-map source line is negative";
-                        if Z.sign !source_column < 0 then
-                          source_map_invalid "source-map source column is negative";
-                        (match fields with
-                         | [ _; _; _; _; name_delta ] ->
-                             incr named_segment_count;
-                             name_index := Z.add !name_index name_delta;
-                             ignore (checked_int "name index" !name_index);
-                             in_range "name" (Array.length names_array) !name_index;
-                             let mapped = names_array.(Z.to_int !name_index) in
-                             if not (List.mem mapped !mapped_names) then
-                               mapped_names := mapped :: !mapped_names
-                         | _ -> ())
-                    | _ -> source_map_invalid "source-map segment has an invalid field count"));
-        let mapped_names = List.sort String.compare !mapped_names in
-        Ok { source_count = Array.length sources_array; name_count = Array.length names_array;
-             segment_count = !segment_count; located_segment_count = !located_segment_count;
-             named_segment_count = !named_segment_count;
-             distinct_mapped_name_count = List.length mapped_names; mapped_names }
-    | _ -> source_map_invalid "source-map JSON root is not an object"
-  with
-  | Invalid_source_map message -> Error message
-  | Yojson.Json_error message -> Error ("source-map JSON is invalid: " ^ message)
-
-let source_map_site_status stats name =
-  if List.mem name stats.mapped_names then "mapped" else "retained-but-unemitted"
-
-let source_map_site_counts stats locs =
+let source_map_site_counts decoded locs =
   List.fold_left
-    (fun (mapped, retained) (name, _) ->
-      if source_map_site_status stats name = "mapped" then mapped + 1, retained
+    (fun (mapped, retained) (name, loc) ->
+      if source_map_site_status decoded name loc = "mapped" then mapped + 1, retained
       else mapped, retained + 1)
     (0, 0) locs
 
-let source_sites_json stats locs =
+let source_sites_json decoded locs =
   list (List.map (fun (name, loc) ->
     obj [ field "name" (str name); field "location" (loc_json loc);
-          field "status" (str (source_map_site_status stats name)) ]) locs)
+          field "status" (str (source_map_site_status decoded name loc)) ]) locs)
 
 let residual_mode_json = function
   | None -> obj [ field "status" (str "unavailable");
@@ -658,6 +534,12 @@ type report_artifacts = {
   build_fingerprint : string;
 }
 
+let decode_source_map source_map =
+  match Cabol_backend.Source_map_v3.decode
+          ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty source_map with
+  | Ok decoded -> Ok decoded
+  | Error error -> Error (Cabol_backend.Source_map_v3.error_to_string error)
+
 let finish_report ~flagship ~input_file ~compiled_source_file ~checked_program
     ~planner ~bounds ~associations ~metrics ~artifacts ~metadata ~serialization
     ~(source_map_locs : Backend.Backend_input.source_map_locs) =
@@ -673,7 +555,8 @@ let finish_report ~flagship ~input_file ~compiled_source_file ~checked_program
     match decode_source_map artifacts.source_map with
     | Error message -> report_error message
     | Ok source_map ->
-        if source_map.source_count = 0 || source_map.segment_count = 0 then report_error "source-map has no nonempty mappings"
+        let stats = source_map.Cabol_backend.Source_map_v3.stats in
+        if stats.source_count = 0 || stats.segment_count = 0 then report_error "source-map has no nonempty mappings"
         else
           let mapped_site_count, retained_unemitted_site_count =
             source_map_site_counts source_map source_map_locs.loc_map
@@ -697,13 +580,13 @@ let finish_report ~flagship ~input_file ~compiled_source_file ~checked_program
               field "build_fingerprint" (str metrics.build_fingerprint);
               field "source_map" (obj [ field "present" (bool true); field "valid" (bool true);
                 field "byte_size" (int (String.length artifacts.source_map));
-                field "source_count" (int source_map.source_count);
-                field "name_count" (int source_map.name_count);
-                field "mapping_segment_count" (int source_map.segment_count);
-                field "segment_count" (int source_map.segment_count);
-                field "located_segment_count" (int source_map.located_segment_count);
-                field "named_segment_count" (int source_map.named_segment_count);
-                field "distinct_mapped_name_count" (int source_map.distinct_mapped_name_count);
+                field "source_count" (int stats.source_count);
+                field "name_count" (int stats.name_count);
+                field "mapping_segment_count" (int stats.segment_count);
+                field "segment_count" (int stats.segment_count);
+                field "located_segment_count" (int stats.located_segment_count);
+                field "named_segment_count" (int stats.named_segment_count);
+                field "distinct_mapped_name_count" (int stats.distinct_mapped_name_count);
                 field "mapped_site_count" (int mapped_site_count);
                 field "retained_unemitted_site_count" (int retained_unemitted_site_count);
                 field "sites" (source_sites_json source_map source_map_locs.loc_map) ]) ]);
@@ -857,28 +740,10 @@ let run_plan args =
                          else run_fc05 ~input_file plan)))
 
 module For_test = struct
-  type source_map_stats = {
-    source_count : int;
-    name_count : int;
-    segment_count : int;
-    located_segment_count : int;
-    named_segment_count : int;
-    distinct_mapped_name_count : int;
-    mapped_names : string list;
-  }
+  type decoded = Cabol_backend.Source_map_v3.decoded
 
-  let decode_source_map source_map =
-    match decode_source_map source_map with
-    | Error message -> Error message
-    | Ok stats ->
-        Ok { source_count = stats.source_count; name_count = stats.name_count;
-             segment_count = stats.segment_count;
-             located_segment_count = stats.located_segment_count;
-             named_segment_count = stats.named_segment_count;
-             distinct_mapped_name_count = stats.distinct_mapped_name_count;
-             mapped_names = stats.mapped_names }
-  let source_map_site_status stats name =
-    if List.mem name stats.mapped_names then "mapped" else "retained-but-unemitted"
+  let decode_source_map = decode_source_map
+  let source_map_site_status = source_map_site_status
   let semantic_checked_program = semantic_checked_program
   let require_source_map_locs = require_source_map_locs
 end
