@@ -1,9 +1,9 @@
 # Backlog: CardaSQL / RelCarda (post–Wave 8 research)
 
-**Status:** **DEFERRED** — backlog / research only; **do not implement in Wave 8**  
+**Status:** **DEFERRED** — backlog / research only; **do not implement in Wave 8 or Wave 9**  
 **Created:** 2026-08-08 (W8-005 doc deliverable only)  
 **Authority:** Gemini W8 blueprint; Karda remains K/APL vector on-chain  
-**Sister deferred note:** AdaBasic LINQ — [`ADABASIC-LINQ-W8.md`](./ADABASIC-LINQ-W8.md) (also not W8 impl)
+**Sister deferred note:** AdaBasic LINQ — [`ADABASIC-LINQ-W8.md`](./ADABASIC-LINQ-W8.md) (also not W8/W9 impl)
 
 ## Concept
 
@@ -27,5 +27,6 @@ UTXO validation sees **1D vectors** (inputs, outputs, signers, assets). True SQL
 ## Non-claims / freeze
 
 - **Wave 8:** documentation only (`W8-005`). No parser, no package, no FE work.  
+- **Wave 9:** still deferred (composite residual SC / vault single-script claim only).  
 - No product residual SC claim until a **separate future goal** with cost model exists.  
 - Not a substitute for Karda on-chain identity.

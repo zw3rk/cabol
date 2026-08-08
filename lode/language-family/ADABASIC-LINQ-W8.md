@@ -1,8 +1,8 @@
 # AdaBasic — VB-style 1D LINQ (deferred design note)
 
-**Status:** **DEFERRED** — design recorded only; **do not implement in Wave 8**  
+**Status:** **DEFERRED** — design recorded only; **do not implement in Wave 8 or Wave 9**  
 **Created:** 2026-08-08  
-**Deferred by:** user direction 2026-08-08 (same class as CardaSQL — later wave / research)  
+**Deferred by:** user direction 2026-08-08 (same class as CardaSQL — later wave / research); reaffirmed for Wave 9 plan  
 **Authority:** User-forwarded Gemini recommendation; parent goal  
 [`GOAL-WAVE8-AUTHENTIC-S3.md`](./GOAL-WAVE8-AUTHENTIC-S3.md)  
 **Lane (when ever scheduled):** `adabasic` only  

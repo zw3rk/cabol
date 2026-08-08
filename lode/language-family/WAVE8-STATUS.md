@@ -55,3 +55,4 @@ FE packages updated on controller integration branch for W8 delivery (glm-lane o
 - Wave 0–5: Residual_sc ×4, vault S3, karda vector, CLI stamps.
 - Skeptic rejection: re-exports / host-fold theater insufficient.
 - Hardening: `residual_sc_surface` ×3 + pascard/adabasic/cardalog routing; karda multi-leg vector; residual S3 demos; host-fold marker fix; full suite re-verify + stamp smoke.
+- **Next:** Wave 9 composite single-script claim — [`WAVE9-PLAN.md`](./WAVE9-PLAN.md) (LINQ/CardaSQL still deferred).
