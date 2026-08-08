@@ -3,6 +3,7 @@ open Syntax_ast
 let precedence (node : expr_node) =
   match node with
   | Integer _ | Boolean _ | String _ | Identifier _ | Call _
+  | Transaction_outputs _
   | Field_projection _ | Parenthesized _ ->
       6
   | Unary _ -> 5
@@ -49,6 +50,8 @@ let rec expression ?(parent_precedence = 0) (value : expr) =
         callee.spelling ^ "("
         ^ String.concat ", " (List.map (fun argument -> expression argument) arguments)
         ^ ")"
+    | Transaction_outputs (bound, _) ->
+        "TRANSACTION OUTPUTS UP TO " ^ Z.to_string bound
     | Field_projection (receiver, field) ->
         expression receiver ^ "." ^ field.spelling
     | Parenthesized inner -> "(" ^ expression inner ^ ")"
@@ -141,6 +144,8 @@ and statement_lines level (statement : statement) =
   | Reject message -> [ indent level ("REJECT " ^ quote_string message) ]
   | Assign (name, value) ->
       [ indent level (name.spelling ^ " = " ^ expression value) ]
+  | Sum_into (value, name) ->
+      [ indent level ("SUM " ^ expression value ^ " INTO " ^ name.spelling) ]
   | If (condition, then_block, else_block) ->
       indent level ("IF " ^ expression condition ^ " THEN")
       :: block_lines (level + 1) then_block

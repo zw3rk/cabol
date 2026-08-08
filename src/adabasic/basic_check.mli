@@ -13,6 +13,7 @@ val invalid_projection_receiver : string
 val invalid_collection_bound : string
 val invalid_list_element : string
 val invalid_recursive_type : string
+val txoutput_context_only : string
 val duplicate_binding : string
 val shadowed_binding : string
 val undefined_name : string

@@ -27,6 +27,11 @@ type keyword =
   | For
   | Each
   | In
+  | Transaction
+  | Outputs
+  | Up
+  | Sum
+  | Into
   | Next
   | Function
   | Return
@@ -115,6 +120,11 @@ let keyword_name = function
   | For -> "FOR"
   | Each -> "EACH"
   | In -> "IN"
+  | Transaction -> "TRANSACTION"
+  | Outputs -> "OUTPUTS"
+  | Up -> "UP"
+  | Sum -> "SUM"
+  | Into -> "INTO"
   | Next -> "NEXT"
   | Function -> "FUNCTION"
   | Return -> "RETURN"
@@ -156,6 +166,10 @@ let keyword_of_word word =
   | "FOR" -> Some For
   | "EACH" -> Some Each
   | "IN" -> Some In
+  | "TRANSACTION" -> Some Transaction
+  | "OUTPUTS" -> Some Outputs
+  | "UP" -> Some Up
+  | "INTO" -> Some Into
   | "NEXT" -> Some Next
   | "FUNCTION" -> Some Function
   | "RETURN" -> Some Return

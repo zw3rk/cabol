@@ -49,9 +49,16 @@ let is_keyword keyword (token : Syntax.token) =
 let identifier_of_token (token : Syntax.token) : (identifier, error) result =
   match token.kind with
   | Identifier spelling -> Ok ({ spelling; span = token.span } : identifier)
+  | Keyword Syntax.Sum -> Ok ({ spelling = "SUM"; span = token.span } : identifier)
   | _ ->
       error_at token.span malformed
         "expected an identifier"
+
+let is_sum_token (token : Syntax.token) =
+  match token.kind with
+  | Identifier spelling -> String.uppercase_ascii spelling = "SUM"
+  | Keyword Syntax.Sum -> true
+  | _ -> false
 
 let type_name_of_token (token : Syntax.token) : (type_name, error) result =
   match token.kind with
@@ -146,6 +153,39 @@ let parse_assignment (tokens : Syntax.token list) =
             (Statement
                { node = Assign (name, value);
                  span = span_of_expr name_token value }))
+  | _ -> Error { code = ""; message = ""; span = first_token_span tokens }
+
+let parse_sum (tokens : Syntax.token list) =
+  match tokens with
+  | sum_token :: rest when is_sum_token sum_token ->
+      (match split_at_keyword Syntax.Into rest with
+       | None -> error_at sum_token.span "ABAS-A4G-SUM-INTO"
+                   "SUM requires INTO and an accumulator"
+       | Some ([], into_token, _) ->
+           error_at into_token.span "ABAS-A4G-SUM-EXPRESSION"
+             "SUM requires a contribution expression"
+       | Some (expression_tokens, into_token, accumulator_tokens) ->
+           (match accumulator_tokens with
+            | [ accumulator_token ] ->
+                (match identifier_of_token accumulator_token with
+                 | Error error -> Error error
+                 | Ok accumulator ->
+                     (match
+                        Expression_parser.parse_full_expression
+                          ~fallback:(point_at_stop sum_token.span)
+                          expression_tokens
+                      with
+                      | Error error -> Error error
+                      | Ok expression ->
+                          Ok
+                            (Statement
+                               { node = Sum_into (expression, accumulator);
+                                 span =
+                                   { start = sum_token.span.start;
+                                     stop = accumulator_token.span.stop } })))
+            | _ ->
+                error_at into_token.span "ABAS-A4G-SUM-ACCUMULATOR"
+                  "SUM INTO requires exactly one accumulator identifier"))
   | _ -> Error { code = ""; message = ""; span = first_token_span tokens }
 
 let parse_require (tokens : Syntax.token list) =
@@ -267,6 +307,7 @@ let rec statement_terminal = function
        | Some arm -> block_terminal arm.body
        | None -> false)
   | { node = For_each _; _ } -> false
+  | { node = Sum_into _; _ } -> false
   | { node = Require _; _ } -> false
 
 and block_terminal block =
@@ -296,6 +337,15 @@ let parse_item ~fallback line : (item, error) result =
        | Error _ ->
            error_at (first_token_span tokens) malformed
              "malformed REQUIRE")
+  | Some token when is_sum_token token ->
+      (match tokens with
+       | _ :: { kind = Operator Equal; _ } :: _ -> parse_assignment tokens
+       | _ ->
+           (match parse_sum tokens with
+            | Ok item -> Ok item
+            | Error error when error.code <> "" -> Error error
+            | Error _ ->
+                error_at (first_token_span tokens) malformed "malformed SUM"))
   | Some { kind = Keyword Syntax.Accept; _ } ->
       (match parse_accept tokens with
        | Ok item -> Ok item
@@ -449,90 +499,13 @@ and parse_if lines index : (statement * int, error) result =
                                 end_index + 1))))
 
 and parse_for lines index : (statement * int, error) result =
-  let line = lines.(index) in
-  let tokens = line_tokens line in
-  let eof =
-    eof_span (filename_of_lines (Array.to_list lines)) (Array.to_list lines)
-  in
-  let close_loop (for_token : Syntax.token) (name : Syntax_ast.identifier)
-      (iterable : Syntax_ast.expr) =
-    match parse_block lines (index + 1) Stop_next with
-    | Error error -> Error error
-    | Ok (items, next_index) ->
-        if items = [] then
-          error_at for_token.span malformed "FOR EACH requires a non-empty body"
-        else if next_index >= Array.length lines then
-          error_at eof malformed
-            (Printf.sprintf "FOR EACH requires NEXT %s" name.spelling)
-        else
-          let next_tokens = line_tokens lines.(next_index) in
-          let next_error message =
-            match next_tokens with
-            | next_token :: _ -> error_at next_token.span malformed message
-            | [] -> error_at eof malformed message
-          in
-          (match next_tokens with
-           | [ next_token; next_name ]
-             when is_keyword Syntax.Next next_token ->
-               (match identifier_of_token next_name with
-                | Error error -> Error error
-                | Ok (next_name : Syntax_ast.identifier) ->
-                    if not
-                        (String.equal
-                           (String.lowercase_ascii name.spelling)
-                           (String.lowercase_ascii next_name.spelling))
-                    then
-                      error_at next_token.span malformed
-                        (Printf.sprintf "NEXT names %S, expected %S"
-                           next_name.spelling name.spelling)
-                    else
-                      (match block_of_items ~fallback:for_token.span items with
-                       | Error error -> Error error
-                       | Ok body ->
-                           Ok
-                             (({ node = For_each (name, iterable, body);
-                                 span =
-                                   { start = for_token.span.start;
-                                     stop = next_name.span.stop } } :
-                               statement),
-                              next_index + 1)))
-           | next_token :: _ when is_keyword Syntax.Next next_token ->
-               next_error "NEXT requires the matching loop identifier"
-           | _ ->
-               next_error
-                 (Printf.sprintf "FOR EACH requires NEXT %s" name.spelling))
-  in
-  match tokens with
-  | for_token :: each_token :: name_token :: after_name
-    when is_keyword Syntax.For for_token && is_keyword Syntax.Each each_token ->
-      (match identifier_of_token name_token with
-       | Error error -> Error error
-       | Ok (name : Syntax_ast.identifier) ->
-           (match split_at_keyword Syntax.In after_name with
-            | None -> error_at name_token.span malformed
-                "FOR EACH requires IN and an iterable expression"
-            | Some ([], in_token, expression_tokens) ->
-                (match
-                   Expression_parser.parse_full_expression
-                     ~fallback:(point_at_stop in_token.span) expression_tokens
-                 with
-                 | Error error -> Error error
-                 | Ok iterable -> close_loop for_token name iterable)
-            | Some (unexpected, _, _) ->
-                (match unexpected with
-                 | token :: _ -> error_at token.span malformed
-                     "FOR EACH requires IN immediately after the loop identifier"
-                 | [] -> error_at name_token.span malformed
-                     "FOR EACH requires IN")))
-  | for_token :: each_token :: []
-    when is_keyword Syntax.For for_token && is_keyword Syntax.Each each_token ->
-      error_at each_token.span malformed "FOR EACH requires a loop identifier"
-  | for_token :: rest when is_keyword Syntax.For for_token ->
-      (match rest with
-       | token :: _ -> error_at token.span malformed "FOR requires EACH"
-       | [] -> error_at for_token.span malformed "FOR requires EACH")
-  | token :: _ -> error_at token.span malformed "expected FOR"
-  | [] -> error_at eof malformed "expected FOR"
+  Syntax_for_parser.parse ~lines ~index
+    ~eof:(eof_span (filename_of_lines (Array.to_list lines))
+            (Array.to_list lines))
+    ~parse_block:(fun lines index ->
+      match parse_block lines index Stop_next with
+      | Error error -> Error error
+      | Ok (items, next) -> Ok (items, next))
 
 and parse_select lines index : (statement * int, error) result =
   let line = lines.(index) in

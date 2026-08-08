@@ -19,6 +19,7 @@ val unknown_field : string
 val invalid_collection_bound : string
 val invalid_list_element : string
 val invalid_recursive_type : string
+val txoutput_context_only : string
 
 val max_static_collection_bound : Z.t
 val builtin_type_names : string list
@@ -29,6 +30,9 @@ val resolve_declarations :
 val declarations : resolver -> Basic_core.type_declaration list
 
 val resolve_type :
+  resolver -> Syntax_ast.type_name -> (Basic_core.typ, error) result
+
+val resolve_ordinary_type :
   resolver -> Syntax_ast.type_name -> (Basic_core.typ, error) result
 
 val resolve_constructor :

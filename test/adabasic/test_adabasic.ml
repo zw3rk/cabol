@@ -5920,6 +5920,8 @@ let rec a2a_expr_shape (expression : Syntax_ast.expr) =
       "CALL:" ^ callee.spelling ^ "("
       ^ String.concat "," (List.map a2a_expr_shape arguments)
       ^ ")"
+  | Syntax_ast.Transaction_outputs (bound, _) ->
+      "TXOUTPUTS:" ^ Z.to_string bound
   | Syntax_ast.Field_projection (receiver, field) ->
       "F(" ^ a2a_expr_shape receiver ^ "." ^ field.spelling ^ ")"
   | Syntax_ast.Parenthesized inner -> "P(" ^ a2a_expr_shape inner ^ ")"
@@ -5962,6 +5964,8 @@ let rec a2a_item_shape (item : Syntax_ast.item) =
         | Syntax_ast.Reject message -> "REJECT:" ^ message
         | Syntax_ast.Assign (name, value) ->
             "ASSIGN:" ^ name.spelling ^ "=" ^ a2a_expr_shape value
+        | Syntax_ast.Sum_into (value, name) ->
+            "SUM:" ^ a2a_expr_shape value ^ "->" ^ name.spelling
         | Syntax_ast.If (condition, then_block, else_block) ->
             "IF:" ^ a2a_expr_shape condition ^ "["
             ^ a2a_items_shape then_block.items ^ "]["
@@ -6437,6 +6441,9 @@ let rec a3a_core_expr_shape (expression : Basic_core.expr) =
   | Basic_core.Validity_starts_at_or_after { validity_lower; deadline } ->
       "VALIDITY_STARTS_AT_OR_AFTER(" ^ a3a_core_expr_shape validity_lower
       ^ "," ^ a3a_core_expr_shape deadline ^ "):Boolean"
+  | Basic_core.Output_paid_to _ | Basic_core.Transaction_signed_by _
+  | Basic_core.Transaction_validity_starts_at_or_after _
+  | Basic_core.Transaction_outputs _ -> "LIVE"
   | Basic_core.Call (signature, arguments) ->
       "CALL:" ^ signature.Basic_core.name ^ "("
       ^ String.concat "," (List.map a3a_core_expr_shape arguments)
@@ -6502,6 +6509,7 @@ let rec a3a_core_statement_shape (statement : Basic_core.statement) =
       "FOR:" ^ a3a_binding_shape binding ^ ":"
       ^ a3a_core_expr_shape iterable ^ "["
       ^ a3a_core_statements_shape body ^ "]"
+  | Basic_core.Reduce_transaction_outputs _ -> "REDUCE-LIVE"
 
 and a3a_core_statements_shape statements =
   String.concat "|"
@@ -6907,6 +6915,7 @@ let rec a3a_statement_ids statements =
             | None -> []
             | Some body -> a3a_statement_ids body)
        | Basic_core.For_each (_, _, body) -> a3a_statement_ids body
+       | Basic_core.Reduce_transaction_outputs _ -> []
        | Basic_core.Declare _
        | Basic_core.Assign _
        | Basic_core.Bind _
@@ -7034,6 +7043,8 @@ let rec a3b_core_type_shape (typ : Basic_core.typ) =
   | Basic_core.Boolean -> "BOOLEAN"
   | Basic_core.ByteString -> "BYTESTRING"
   | Basic_core.PosixTime -> "POSIXTIME"
+  | Basic_core.Lovelace -> "LOVELACE"
+  | Basic_core.TxOutput -> "TXOUTPUT"
   | Basic_core.PaymentKeyHash -> "PAYMENTKEYHASH"
   | Basic_core.Credential -> "CREDENTIAL"
   | Basic_core.Enum reference -> "ENUM:" ^ reference.name
@@ -7165,6 +7176,7 @@ let test_abas_id_05_a3b_core_nominal_shapes _ =
               | _ -> assert_failure "expected enum CASE pattern")
             cases
       | Basic_core.For_each _
+      | Basic_core.Reduce_transaction_outputs _
       | Basic_core.Declare _ | Basic_core.Require _ | Basic_core.Accept
       | Basic_core.Reject _ | Basic_core.If _ -> ())
     validator.body;
@@ -7525,6 +7537,8 @@ let rec a3c_expression_shape (expression : Syntax_ast.expr) =
       "CALL(" ^ callee.spelling ^ ":"
       ^ String.concat "," (List.map a3c_expression_shape arguments)
       ^ ")"
+  | Syntax_ast.Transaction_outputs (bound, _) ->
+      "TRANSACTION_OUTPUTS(" ^ Z.to_string bound ^ ")"
   | Syntax_ast.Field_projection (receiver, field) ->
       "FIELD(" ^ a3c_expression_shape receiver ^ "." ^ field.spelling ^ ")"
   | Syntax_ast.Parenthesized inner ->
@@ -7575,6 +7589,8 @@ and a3c_item_shape (item : Syntax_ast.item) =
            "REJECT(" ^ String.escaped message ^ ")"
        | Syntax_ast.Assign (name, value) ->
            "ASSIGN(" ^ name.spelling ^ "=" ^ a3c_expression_shape value ^ ")"
+       | Syntax_ast.Sum_into (value, name) ->
+           "SUM(" ^ a3c_expression_shape value ^ "->" ^ name.spelling ^ ")"
        | Syntax_ast.If (condition, then_block, else_block) ->
            "IF(" ^ a3c_expression_shape condition ^ ";"
            ^ a3c_block_shape then_block ^ ";" ^ a3c_block_shape else_block ^ ")"
