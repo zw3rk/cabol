@@ -70,3 +70,5 @@ module Fc05_cancel_cps : module type of Fc05_cancel_cps
    with the cancel artifact and lowers through the shared live residual. *)
 module Fc05_claim_plan : module type of Fc05_claim_plan
 module Fc05_claim_cps : module type of Fc05_claim_cps
+module Fc05_dispatch_plan : module type of Fc05_dispatch_plan
+module Fc05_dispatch_cps : module type of Fc05_dispatch_cps

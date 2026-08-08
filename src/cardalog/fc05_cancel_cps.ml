@@ -121,13 +121,8 @@ type lowered = {
   source_map_locs : Backend.Backend_input.source_map_locs;
 }
 
-let build_lowered (plan : Plan.candidate) =
+let build_fragment ~(scope : Fragment.scope) ~context_var (plan : Plan.candidate) =
   let* credential = credential_from_proof plan in
-  let* scope =
-    match Fragment.make_scope c4j_scope with
-    | Ok scope -> Ok scope
-    | Error fragment_error -> fragment_failure plan.spans.rule "C4j scope" fragment_error
-  in
   let* finish =
     match Fragment.unit_success ~scope ~site:(site "c4j_finish" plan.spans.head) with
     | Ok fragment -> Ok fragment
@@ -135,7 +130,7 @@ let build_lowered (plan : Plan.candidate) =
   in
   let* cancel =
     match
-      Fragment.signer_present ~scope ~context_var:"ctx" ~pkh:credential
+      Fragment.signer_present ~scope ~context_var ~pkh:credential
         ~site:(site "c4j_cancel_signer" plan.spans.signer_goal)
         ~reject:"FC05 cancel signer missing" ~success:finish
     with
@@ -143,6 +138,15 @@ let build_lowered (plan : Plan.candidate) =
     | Error fragment_error ->
         fragment_failure plan.spans.signer_goal "C4j cancel signer" fragment_error
   in
+  Ok cancel
+
+let build_lowered (plan : Plan.candidate) =
+  let* scope =
+    match Fragment.make_scope c4j_scope with
+    | Ok scope -> Ok scope
+    | Error fragment_error -> fragment_failure plan.spans.rule "C4j scope" fragment_error
+  in
+  let* cancel = build_fragment ~scope ~context_var:"ctx" plan in
   let program =
     Cps_builder.program ~name:"CardaLog-C4j-FC05-cancel-live" ~params:[ "ctx" ]
       ~body:(Fragment.term cancel) ()

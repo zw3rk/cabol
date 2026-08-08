@@ -32,6 +32,11 @@ val language_id : string
 val language_version : string
 val c5_scope : string
 val c5_seed : string
+val build_fragment :
+  scope:Cabol_backend.Residual_sc_fragment.scope ->
+  context_var:string ->
+  Fc05_claim_plan.candidate ->
+  (Cabol_backend.Residual_sc_fragment.fragment, error) result
 val build_program :
   Fc05_claim_plan.candidate -> (Cabol_cps.Cps_ast.program, error) result
 val lower :

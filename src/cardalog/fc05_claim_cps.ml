@@ -87,29 +87,24 @@ type lowered = {
   source_map_locs : Backend.Backend_input.source_map_locs;
 }
 
-let build_lowered (plan : Plan.candidate) =
+let build_fragment ~(scope : Fragment.scope) ~context_var (plan : Plan.candidate) =
   let* minimum = int_of_z plan.spans.payout_threshold "C5 minimum" plan.minimum in
   let* deadline = int_of_z plan.spans.validity "C5 deadline" plan.deadline in
   let* max_outputs = int_of_z plan.spans.overflow "C5 output cap" plan.max_outputs in
-  let* scope =
-    match Fragment.make_scope c5_scope with
-    | Ok scope -> Ok scope
-    | Error e -> fragment_failure plan.spans.finish "C5 scope" e
-  in
   let* finish =
     match Fragment.unit_success ~scope ~site:(site "c5_claim_finish" plan.spans.finish) with
     | Ok fragment -> Ok fragment
     | Error e -> fragment_failure plan.spans.finish "C5 finish" e
   in
   let* validity =
-    match Fragment.validity_starts_at_or_after ~scope ~context_var:"ctx" ~deadline
+    match Fragment.validity_starts_at_or_after ~scope ~context_var ~deadline
       ~site:(site "c5_claim_validity" plan.spans.validity)
       ~reject:"C5 validity too early" ~success:finish with
     | Ok fragment -> Ok fragment
     | Error e -> fragment_failure plan.spans.validity "C5 validity" e
   in
   let* paid =
-    match Fragment.bounded_value_paid_to_at_least ~scope ~context_var:"ctx"
+    match Fragment.bounded_value_paid_to_at_least ~scope ~context_var
       ~beneficiary_credential:(Bytes.of_string plan.beneficiary_atom)
       ~minimum ~max_outputs
       ~loop_site:(site "c5_claim_paid_loop" plan.spans.paid_loop)
@@ -124,13 +119,22 @@ let build_lowered (plan : Plan.candidate) =
     | Error e -> fragment_failure plan.spans.paid_loop "C5 paid fold" e
   in
   let* signer =
-    match Fragment.signer_present ~scope ~context_var:"ctx"
+    match Fragment.signer_present ~scope ~context_var
       ~pkh:(Bytes.of_string plan.beneficiary_atom)
       ~site:(site "c5_claim_signer" plan.spans.signer)
       ~reject:"C5 signer missing" ~success:paid with
     | Ok fragment -> Ok fragment
     | Error e -> fragment_failure plan.spans.signer "C5 signer" e
   in
+  Ok signer
+
+let build_lowered (plan : Plan.candidate) =
+  let* scope =
+    match Fragment.make_scope c5_scope with
+    | Ok scope -> Ok scope
+    | Error e -> fragment_failure plan.spans.finish "C5 scope" e
+  in
+  let* signer = build_fragment ~scope ~context_var:"ctx" plan in
   let program =
     Cps_builder.program ~name:"CardaLog-C5-FC05-claim-live"
       ~params:[ "ctx" ] ~body:(Fragment.term signer) ()
