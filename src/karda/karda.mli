@@ -59,3 +59,6 @@ val compile_smoke :
   ?config:Cabol_backend.Backend_config.t ->
   unit ->
   Cabol_backend.Compile.compile_outcome
+
+(** Additive canonical syntax; intentionally not used by [Surface.compile_auto]. *)
+module Syntax : module type of Syntax

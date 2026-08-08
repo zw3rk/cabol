@@ -10,4 +10,5 @@ module Table = Table
 module Array_core = Array_core
 module Residual_sc = Residual_sc
 module Surface = Surface
+module Syntax = Syntax
 include Smoke
