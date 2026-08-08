@@ -1,0 +1,21 @@
+warning: Blaster: repository '/private/tmp/b09-a1/.lake/packages/Blaster' has local changes
+warning: CardanoLedgerApi: repository '/private/tmp/b09-a1/.lake/packages/CardanoLedgerApi' has local changes
+warning: PlutusCore: repository '/private/tmp/b09-a1/.lake/packages/PlutusCore' has local changes
+info: toolchain not updated; already up-to-date
+already applied: /private/tmp/b09-a1/.lake/packages/Blaster
+[1;33mBLASTER_LAKE_PREP_CEK already present:[0m /tmp/b09-a1/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean
+[1;33menabled CardanoLedgerApi structural TxInfo mappers:[0m /tmp/b09-a1/.lake/packages/CardanoLedgerApi/CardanoLedgerApi
+[1;33mBLASTER_LAKE_MATCH_FASTPATH already present:[0m /tmp/b09-a1/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeMatch.lean
+[1;33mBLASTER_LAKE_PROOF_FASTPATH already present:[0m /tmp/b09-a1/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeApp.lean
+[1;33mBLASTER_LAKE_SMT_COMPAT already present:[0m /tmp/b09-a1/.lake/packages/Blaster/Blaster/Smt/Translate/Application.lean
+warning: Blaster: repository '/private/tmp/b09-a1/.lake/packages/Blaster' has local changes
+warning: CardanoLedgerApi: repository '/private/tmp/b09-a1/.lake/packages/CardanoLedgerApi' has local changes
+warning: PlutusCore: repository '/private/tmp/b09-a1/.lake/packages/PlutusCore' has local changes
+⚠ [268/304] Replayed PlutusCore.UPLC.CekMachine
+warning: PlutusCore/UPLC/CekMachine.lean:312:4: declaration uses 'sorry'
+ℹ [303/304] Built CabolBlaster.Prepared (2.9s)
+info: CabolBlaster/Prepared.lean:16:0: Successfully decoded single CBOR hex 'artifacts/bank_09_twin_bank_double_satisfaction_defect.single-cbor.hex'
+info: CabolBlaster/Prepared.lean:23:0: [cabol-prep-cek] specialized fuel=10000
+✔ [304/304] Built CabolBlaster.PreparedComposed (996ms)
+Build completed successfully (304 jobs).
+[0;32m✓ Blaster manifest Lake targets complete:[0m CabolBlaster.PreparedComposed

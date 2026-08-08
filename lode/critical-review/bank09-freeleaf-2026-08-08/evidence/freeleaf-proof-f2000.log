@@ -1,0 +1,51 @@
+warning: Blaster: repository '/private/tmp/b09-f2k/.lake/packages/Blaster' has local changes
+warning: CardanoLedgerApi: repository '/private/tmp/b09-f2k/.lake/packages/CardanoLedgerApi' has local changes
+warning: PlutusCore: repository '/private/tmp/b09-f2k/.lake/packages/PlutusCore' has local changes
+info: toolchain not updated; already up-to-date
+already applied: /private/tmp/b09-f2k/.lake/packages/Blaster
+[1;33mBLASTER_LAKE_PREP_CEK already present:[0m /tmp/b09-f2k/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean
+[1;33menabled CardanoLedgerApi structural TxInfo mappers:[0m /tmp/b09-f2k/.lake/packages/CardanoLedgerApi/CardanoLedgerApi
+[1;33mBLASTER_LAKE_MATCH_FASTPATH already present:[0m /tmp/b09-f2k/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeMatch.lean
+[1;33mBLASTER_LAKE_PROOF_FASTPATH already present:[0m /tmp/b09-f2k/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeApp.lean
+[1;33mBLASTER_LAKE_SMT_COMPAT already present:[0m /tmp/b09-f2k/.lake/packages/Blaster/Blaster/Smt/Translate/Application.lean
+warning: Blaster: repository '/private/tmp/b09-f2k/.lake/packages/Blaster' has local changes
+warning: CardanoLedgerApi: repository '/private/tmp/b09-f2k/.lake/packages/CardanoLedgerApi' has local changes
+warning: PlutusCore: repository '/private/tmp/b09-f2k/.lake/packages/PlutusCore' has local changes
+⚠ [259/305] Replayed PlutusCore.UPLC.CekMachine
+warning: PlutusCore/UPLC/CekMachine.lean:312:4: declaration uses 'sorry'
+✔ [303/305] Built PlutusCore.Data.Lemmas (735ms)
+ℹ [304/305] Built CabolBlaster.PreparedDeep (84s)
+info: CabolBlaster/PreparedDeep.lean:15:0: Successfully decoded single CBOR hex 'artifacts/bank_09_twin_bank_double_satisfaction_defect.single-cbor.hex'
+info: CabolBlaster/PreparedDeep.lean:18:0: [cabol-prep-cek] specialized fuel=2000
+✖ [305/305] Building CabolBlaster.PropSpecDeep (2.5s)
+trace: .> LEAN_PATH=/private/tmp/b09-f2k/.lake/packages/PlutusCore/.lake/build/lib/lean:/private/tmp/b09-f2k/.lake/packages/CardanoLedgerApi/.lake/build/lib/lean:/private/tmp/b09-f2k/.lake/packages/Blaster/.lake/build/lib/lean:/private/tmp/b09-f2k/.lake/build/lib/lean /Users/angerman/.elan/toolchains/leanprover--lean4---v4.24.0/bin/lean /private/tmp/b09-f2k/CabolBlaster/PropSpecDeep.lean -o /private/tmp/b09-f2k/.lake/build/lib/lean/CabolBlaster/PropSpecDeep.olean -i /private/tmp/b09-f2k/.lake/build/lib/lean/CabolBlaster/PropSpecDeep.ilean -c /private/tmp/b09-f2k/.lake/build/ir/CabolBlaster/PropSpecDeep.c --setup /private/tmp/b09-f2k/.lake/build/ir/CabolBlaster/PropSpecDeep.setup.json --json
+warning: CabolBlaster/PropSpecDeep.lean:44:5: unused variable `balBefore`
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+warning: CabolBlaster/PropSpecDeep.lean:44:24: unused variable `withdrawn`
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+error: CabolBlaster/PropSpecDeep.lean:206:2: `simp` made no progress
+warning: CabolBlaster/PropSpecDeep.lean:179:68: This simp argument is unused:
+  eqData_eq_beq
+
+Hint: Omit it from the simp argument list.
+  simp only [isSuccessful, isHaltState, PlutusCore.Bool.ifThenElse, e̵q̵D̵a̵t̵a̵_̵e̵q̵_̵b̵e̵q̵,̵
+  ̵ ̵ ̵ ̵ ̵PlutusCore.Data.equalsData,
+  ̲  ̲ ̲ ̲PlutusCore.Data.Data.beq_iff_eq] at *
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+error: CabolBlaster/PropSpecDeep.lean:223:2: No goals to be solved
+warning: CabolBlaster/PropSpecDeep.lean:220:68: This simp argument is unused:
+  eqData_eq_beq
+
+Hint: Omit it from the simp argument list.
+  simp only [isSuccessful, isHaltState, PlutusCore.Bool.ifThenElse, e̵q̵D̵a̵t̵a̵_̵e̵q̵_̵b̵e̵q̵,̵
+  ̵ ̵ ̵ ̵ ̵PlutusCore.Data.equalsData,
+  ̲  ̲ ̲ ̲PlutusCore.Data.Data.beq_iff_eq] at hRes
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+error: Lean exited with code 1
+Some required targets logged failures:
+- CabolBlaster.PropSpecDeep
+error: build failed
