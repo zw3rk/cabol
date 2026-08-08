@@ -84,6 +84,12 @@
        (package cabol))
 
 (test
+       (name test_fc03_live)
+       (libraries cabol.cardalog cabol.backend cabol.kernel ounit2 str zarith)
+       (modules test_fc03_live)
+       (package cabol))
+
+(test
        (name test_fc01_live)
        (libraries cabol.cardalog cabol.backend cabol.kernel ounit2 str)
        (modules test_fc01_live)
