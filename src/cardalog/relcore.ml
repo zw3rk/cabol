@@ -70,6 +70,7 @@ type mode = In [@@warning "-37"]
 type determinism =
   | Det        (** exactly one solution, cannot fail *)
   | SemiDet    (** zero or one solution *)
+  | Nondet     (** zero or more solutions *)
 
 (** One body goal: predicate applied to patterns, with polarity.
 
@@ -159,54 +160,51 @@ let assert_fact (base : fact_base) (a : atom) : fact_base =
          no choicepoints, no recursion. This is exactly the "negation
          ranges only over extensional facts" restriction.
 
-    (Left-to-right groundness ordering is a join-{e plan} concern, not
-    a mode-correctness concern: the join plan in [join_all] binds a
-    variable from whichever positive goal enumerates it first, then
-    consumes it in the rest. The plan is finite because every positive
-    goal ranges over a finite relation; negated goals add no branches.) *)
+    (Positive goals are finite enumerators and may bind their variables. The
+    source-order requirement is specifically that a negated goal may consume
+    only variables bound by earlier positive goals. The plan is finite because
+    every positive goal ranges over a finite relation; negated goals add no
+    branches.) *)
 let check_mode (rule : rule) : (unit, string) result =
   let head_vars =
     List.filter_map
       (function PVar v -> Some v | _ -> None)
       rule.head_args
   in
-  (* Variables bound by POSITIVE goals only — negated goals cannot
-     enumerate a domain, so they bind nothing. *)
-  let pos_body_vars =
-    List.concat_map
-      (fun (g : goal) ->
-        if g.g_neg then []
+  let vars_in_goal (g : goal) =
+    List.filter_map (function PVar v -> Some v | _ -> None) g.g_args
+  in
+  let rec check_body bound = function
+    | [] ->
+        let free_head =
+          List.filter (fun v -> not (List.mem v bound)) head_vars
+        in
+        if free_head = [] then Ok ()
         else
-          List.filter_map (function PVar v -> Some v | _ -> None) g.g_args)
-      rule.body
-  in
-  let free_head =
-    List.filter (fun v -> not (List.mem v pos_body_vars)) head_vars
-  in
-  (* Unsafe negation: a variable appearing only in negated literals is
-     never bound → reject (stratification rule 1). *)
-  let neg_vars =
-    List.concat_map
-      (fun (g : goal) ->
+          Error
+            (Printf.sprintf
+               "CLOG-E1004 rule %s: head variable(s) %s not bound by body"
+               rule.name (String.concat "," free_head))
+    | g :: rest ->
+        let vars = vars_in_goal g in
         if g.g_neg then
-          List.filter_map (function PVar v -> Some v | _ -> None) g.g_args
-        else [])
-      rule.body
+          let unbound = List.filter (fun v -> not (List.mem v bound)) vars in
+          if unbound <> [] then
+            Error
+              (Printf.sprintf
+                 "CLOG-E1005 rule %s: negated literal variable(s) %s not bound \
+                  by an earlier positive goal (unsafe negation)"
+                 rule.name (String.concat "," unbound))
+          else check_body bound rest
+        else
+          let bound' =
+            List.fold_left
+              (fun acc v -> if List.mem v acc then acc else v :: acc)
+              bound vars
+          in
+          check_body bound' rest
   in
-  let unbound_neg =
-    List.filter (fun v -> not (List.mem v pos_body_vars)) neg_vars
-  in
-  if free_head <> [] then
-    Error
-      (Printf.sprintf "CLOG-E1004 rule %s: head variable(s) %s not bound by body"
-         rule.name (String.concat "," free_head))
-  else if unbound_neg <> [] then
-    Error
-      (Printf.sprintf
-         "CLOG-E1005 rule %s: negated literal variable(s) %s not bound by a \
-          positive goal (unsafe negation)"
-         rule.name (String.concat "," unbound_neg))
-  else Ok ()
+  check_body [] rule.body
 
 (** Structural equality on ground atoms (predicate + args). *)
 let atom_eq (a : atom) (b : atom) : bool =
@@ -319,10 +317,7 @@ let rec join_all (base : fact_base) (s : subst) : goal list -> subst list =
 let derive_rule (base : fact_base) (rule : rule) : atom list =
   match check_mode rule with
   | Error msg ->
-      (* Mode errors make a rule derive nothing — surface in tests via
-         [check_mode] directly. Keep derivation total. *)
-      ignore msg;
-      []
+      invalid_arg msg
   | Ok () ->
       let substs = join_all base [] rule.body in
       let raw =
@@ -342,6 +337,7 @@ let derive_rule (base : fact_base) (rule : rule) : atom list =
     the DISTINCT head-atom count to the declared [det]:
 
       - [SemiDet]: zero or one distinct solution (CLOG-E1208 if > 1)
+      - [Nondet]: zero or more distinct solutions
       - [Det]: exactly one distinct solution (CLOG-E1209 if 0 or > 1)
 
     This is the host-side duplicate-derivation guard: a rule declared
@@ -365,7 +361,7 @@ let check_determinism (base : fact_base) (rule : rule) : (unit, string) result =
             (Printf.sprintf
                "CLOG-E1209 rule %s: declared det but got %d solutions" rule.name
                n)
-      | Det | SemiDet -> Ok ()
+      | Det | SemiDet | Nondet -> Ok ()
 
 (** {1 Fixpoint — but bounded to nonrecursive layers} *)
 
@@ -526,7 +522,10 @@ let explain_goal (base : fact_base) (rules : rule list) ~(pred : pred)
       (fun i (r : rule) ->
         Printf.sprintf "rule[%d] %s (body goals=%d det=%s)" i r.head
           (List.length r.body)
-          (match r.det with Det -> "det" | SemiDet -> "semidet"))
+          (match r.det with
+           | Det -> "det"
+           | SemiDet -> "semidet"
+           | Nondet -> "nondet"))
       rules
   in
   [ "goal " ^ atom_s ]
@@ -2272,7 +2271,10 @@ let explain_plan (rules : rule list) : string =
         in
         Printf.sprintf "plan: rule[%d] %s/%d body=%d det=%s goals=[%s] name=%s %s"
           i r.head (List.length r.head_args) (List.length r.body)
-          (match r.det with Det -> "det" | SemiDet -> "semidet")
+          (match r.det with
+           | Det -> "det"
+           | SemiDet -> "semidet"
+           | Nondet -> "nondet")
           goals r.name (mode_marker r))
       rules
   in
