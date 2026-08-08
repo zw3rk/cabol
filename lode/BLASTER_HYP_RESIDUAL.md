@@ -33,7 +33,7 @@ Every closed fixture proves:
 **Honesty notes (do not regress):**
 
 - **ctf-02:** residual `REJECT = 0` (VALIDATE-only) — weaker anti-gutting than banks; still **yes** because residual omits START-after-lock and admits early unlock under hyps.
-- **bank-10:** **partial** — residual probes redeemer / dual counts; theorem story is negative second-account datum (semantic gap).
+- **bank-10:** **partial** — residual CEK-walks the **first account output** datum field 0 (`read-output-datum-field-int`, first-match at ACCOUNT-SCRIPT) tied to the redeemer `NEGATIVE-BALANCE` leaf + dual counts; the theorem pins the negative datum existentially so the deep pin orders the negative account output first. A **true second** account-output datum walk is **substrate-impossible** at HEAD (first-match-only datum reads; positional OCCURS indexes the absolute attacker-ordered outputs list). See `test/blaster_evidence/bank-10-transfer-second-output-feasibility.json`. Honesty lock (wave-5 R1′): the residual matches first-match / first-account-out CEK — it does **not** claim a true second-output CEK.
 - **bank-01 / 04 / 05 / 07 / 08:** refinement hybrids → typically **partial**.
 - **bank-06:** thin residual (1 REJECT); mint quantity mainly hyp-carried → **partial**.
 - This table is **not** localization of a missing Aiken source line, and **not** residual ≡ full production policy.
@@ -52,7 +52,7 @@ and cannot drift from this census.
 | ID | Theorem | Residual REJECT | Bug-in-residual | Attack-carrying hyps (key) | Notes |
 |----|---------|----------------:|-----------------|----------------------------|-------|
 | ctf-01-sell-nft | `ONE-PAYMENT-CAN-WITNESS-SALE` | 1 | yes | seller outputs with lovelace ≥ price **COUNT 1** | Residual aggregate payment check; no per-sale unique payment |
-| ctf-02-vesting | `EARLY-WINDOW-CAN-UNLOCK` | 0 | yes | START **before** lock **and** END **after** lock | VALIDATE-only residual; START check only in hyps; grandfathered REJECT=0 |
+| ctf-02-vesting | `EARLY-WINDOW-CAN-UNLOCK` | 1 | yes | START **before** lock **and** END **after** lock | VALIDATE-only residual + signatory-count structural REJECT; START check only in hyps (grandfathered thin residual) |
 | ctf-03-multisig-treasury | `FORGED-MULTISIG-INPUT-CAN-UNLOCK-TREASURY` | 5 | yes | forged multisig input / owners / release / beneficiary path | Residual REJECTs structure+pay; admits forged-multisig unlock under hyps |
 | ctf-04-tipjar | `UNBOUNDED-MESSAGE-CAN-CONTINUE-TIPJAR` | 2 | partial | updated messages / continue tipjar; no message-size bound | Residual: tipjar in-count + tip threshold only |
 | ctf-05-purchase-offer | `ONE-SALE-OUTPUT-CAN-WITNESS-OFFER` | 1 | yes | sale asset to owner **TOTAL-QUANTITY 1** | Aggregate asset check; shared-sale double satisfaction |
@@ -67,16 +67,16 @@ and cannot drift from this census.
 | bank-03-increase-balance | `INCREASE-BRANCH-CAN-MINT-ACCOUNT-BALANCE` | 3 | yes | **0** bank in/out; zero-balance account → large balance out | Residual increases balance; does not require bank participation |
 | bank-04-lifecycle | `FORGED-ACCOUNT-CAN-DRAIN-BANK` | 5 | partial | forged account balance datum; bank conservation EQ | Hybrid counts + conservation; lifecycle “forged at birth” hyp-pinned |
 | bank-05-misconfiguration | `FAKE-CONFIG-CAN-DRAIN-BANK` | 5 | partial | fake config ref; forged balance; drain EQ | Hybrid structure + conservation; config authenticity hyp-only |
-| bank-06-free-mint | `BANK-INPUT-CAN-MINT-EXTRA-ACCOUNT-TOKEN` | 1 | partial | mint account token qty **2**; config ref; bank input | Thin residual: only ≥1 bank input; mint qty hyp-carried |
+| bank-06-free-mint | `BANK-INPUT-CAN-MINT-EXTRA-ACCOUNT-TOKEN` | 2 | partial | mint account token qty **2**; config ref; bank input | Thin residual: ≥1 bank input + positive mint-qty gate; exact-one-mint is a logical ceiling (would REJECT the qty-2 attack) |
 | bank-07-no-mint-no-problem | `ACCOUNT-TOKEN-CAN-LEAVE-CONTINUING-ACCOUNT` | 6 | partial | account token 1→0 on continue; attacker holds token ≥1 | Hybrid residual; token-on-account CEK not fully residual |
 | bank-08-self-collision | `SELF-COLLISION-CAN-ESCAPE-ACCOUNT-TOKEN` | 6 | partial | 2 account inputs with token; attacker out with token | Hybrid residual; escape story mainly theorem-pinned |
 | bank-09-twin-bank | `TWIN-BANK-CAN-DOUBLE-SATISFY-WITHDRAWAL` | 10 | yes | **2** bank inputs; 1 bank out; attacker paid; balances | Strong residual fidelity among banks; multi-bank-input attack admitted |
-| bank-10-transfer | `TRANSFER-CAN-CREATE-NEGATIVE-SECOND-ACCOUNT` | 5 | partial | dual account in/out; **negative** second account / redeemer LT | **Semantic gap:** residual redeemer-neg vs theorem second-datum story |
+| bank-10-transfer | `TRANSFER-CAN-CREATE-NEGATIVE-SECOND-ACCOUNT` | 7 | partial | dual account in/out; **negative** second account / redeemer LT; first account-output datum field 0 = redeemer neg leaf | **First-match honesty lock:** residual CEK-walks the *first* account output datum (`read-output-datum-field-int`, first-match at ACCOUNT-SCRIPT); a *true second* output datum walk is substrate-impossible at HEAD (first-match-only; positional OCCURS = absolute attacker-ordered list). Deep pin orders the negative account output first (documented residualization). See feasibility JSON. |
 | bank-11-cheques | `ATTACKER-CHEQUE-KEY-CAN-SPEND-VICTIM-ACCOUNT` | 5 | yes | signature with **unbound** cheque key; attacker paid; balance − amount | Residual verifies sig + structure; never binds key to owner |
 | bank-12-free-pass | `REPLAYED-CHEQUE-CAN-WITHDRAW-AGAIN` | 6 | yes | valid owner-bound amount sig; **no** nonce / spend-once | Residual key-bind + amount; no replay uniqueness |
 | bank-13-almost-there | `AMOUNT-SIGNATURE-CAN-USE-DIFFERENT-CHEQUE-ID` | 8 | partial | amount-only signature; redeemed id ≠ signed payload id | Residual id-set transitions strong; amount-only sig gap hyp-expressed |
 
-**Counts:** residual REJECT total (sum of column) = **101** · bug-in-residual: **yes=14**, **partial=10**, **no=0**
+**Counts:** residual REJECT total (sum of column) = **105** · bug-in-residual: **yes=14**, **partial=10**, **no=0**
 
 ---
 
@@ -118,7 +118,7 @@ Evidence for all 24: `test/blaster_evidence/<id>.json` with `result: Valid` (see
 18. **bank-07** — Account token leaves continuing account ↔ token leave shape hyp/hybrid.
 19. **bank-08** — Self-collision token escape ↔ multi-input escape hyp/hybrid.
 20. **bank-09** — Twin bank double-satisfies withdrawal ↔ residual single-account tight; bank count weak.
-21. **bank-10** — Negative second transfer account ↔ residual redeemer-neg ≠ full second-datum walk.
+21. **bank-10** — Negative second transfer account ↔ residual CEK-walks the **first** account-output datum field 0 (first-match at ACCOUNT-SCRIPT); true second-output walk substrate-impossible (documented residualization).
 22. **bank-11** — Attacker cheque key spends victim ↔ residual unbound key verification.
 23. **bank-12** — Replay amount-signature cheque ↔ residual no spend-once / nonce.
 24. **bank-13** — Amount sig with different cheque id ↔ residual id accounting; sig covers amount only (hyp).
