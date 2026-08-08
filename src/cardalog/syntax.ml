@@ -34,6 +34,9 @@ type determinism =
   | Multi
   | Nondet
 
+type multiplicity_annotation =
+  | Bag
+
 type argument = {
   typ : type_name located;
   mode : mode located;
@@ -63,6 +66,7 @@ type predicate_decl = {
   name : string located;
   arguments : argument located list;
   determinism : determinism located;
+  multiplicity : multiplicity_annotation located option;
 }
 
 type rule = {
@@ -623,6 +627,30 @@ let parse_predicate_decl parser =
              "invalid determinism `%s`: expected `det`, `semidet`, `multi`, or `nondet`"
              determinism_name)
   in
+  let multiplicity =
+    match (current parser).kind with
+    | Ident "bag" ->
+        let bag_span = (advance parser).span in
+        Some (located Bag bag_span)
+    | Ident suffix ->
+        let suffix_span = (current parser).span in
+        fail suffix_span
+          (Printf.sprintf
+             "invalid predicate declaration suffix `%s`: only `bag` is supported; SET is the default"
+             suffix)
+    | _ -> None
+  in
+  (match (current parser).kind with
+  | Ident "bag" ->
+      let suffix_span = (current parser).span in
+      fail suffix_span "duplicate predicate multiplicity annotation `bag`"
+  | Ident suffix ->
+      let suffix_span = (current parser).span in
+      fail suffix_span
+        (Printf.sprintf
+           "unexpected predicate declaration suffix `%s`: expected `.` after multiplicity annotation"
+           suffix)
+  | _ -> ());
   let dot = expect_dot parser "predicate declaration" in
   located
     (Predicate
@@ -630,6 +658,7 @@ let parse_predicate_decl parser =
          name = located name name_span;
          arguments;
          determinism = located determinism determinism_span;
+         multiplicity;
        })
     {
       start_pos = pred_tok.span.start_pos;
@@ -805,7 +834,7 @@ let string_of_goal goal =
 let string_of_statement statement =
   match statement.node with
   | Predicate declaration ->
-      Printf.sprintf "pred %s(%s) is %s."
+      Printf.sprintf "pred %s(%s) is %s%s."
         declaration.name.node
         (String.concat ", "
            (List.map
@@ -815,6 +844,9 @@ let string_of_statement statement =
                   (string_of_mode argument.node.mode.node))
               declaration.arguments))
         (string_of_determinism declaration.determinism.node)
+        (match declaration.multiplicity with
+        | None -> ""
+        | Some { node = Bag; _ } -> " bag")
   | Fact atom -> string_of_atom atom ^ "."
   | Rule rule ->
       Printf.sprintf "%s :- %s." (string_of_atom rule.head)

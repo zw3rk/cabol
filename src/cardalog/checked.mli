@@ -21,6 +21,10 @@ type determinism =
   | Multi
   | Nondet
 
+type multiplicity =
+  | Set
+  | Bag
+
 type declaration_argument = {
   source : Syntax.argument;
   span : Syntax.span;
@@ -34,6 +38,7 @@ type declaration = {
   name : string;
   arguments : declaration_argument list;
   determinism : determinism;
+  multiplicity : multiplicity;
 }
 
 type term = {

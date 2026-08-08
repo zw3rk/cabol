@@ -851,8 +851,12 @@ let test_explain_is_complete_and_deterministic _ =
       "Positive";
       "Negative";
       "Positive_recursion_deferred";
-      "semantic relation multiplicity (set/bag): Deferred";
-      "semantic stable row identity: Deferred";
+      "semantic relation multiplicity (extensional source-fact SET/BAG admission only): Supported";
+      "det bag semantics: declaration metadata plus extensional source-fact admission only; planner does not validate determinism against bag solution counts, execute rules, or analyze duplicate rule derivations";
+      "semantic rule-solution multiplicity: Deferred";
+      "semantic stable row identity (broad transaction/semantic identity): Deferred";
+      "semantic source-fact row identity (location-bound/stable only for unchanged source): Supported";
+      "semantic transaction/ledger row identity: Deferred";
       "semantic duplicate-derivation analysis: Deferred";
       "result -> multi_pred polarity=Positive";
       "result -> blocked polarity=Negative";

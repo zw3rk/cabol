@@ -1,4 +1,4 @@
-(** C3b finite analysis planner for the typed CardaLog IR.
+(** C3c finite analysis planner for the typed CardaLog IR.
 
     The normal source pipeline is Syntax.parse -> declarative Checked ->
     Planner. The planner also accepts [Checked.program] values directly for
@@ -50,6 +50,9 @@ type scc = {
 type predicate_plan = {
   name : string;
   determinism : Checked.determinism;
+  multiplicity : Checked.multiplicity;
+  source_occurrence_count : Z.t;
+  admitted_count : Z.t;
   scc_id : int;
   stratum : int;
   finite_bound : Z.t;
@@ -58,15 +61,20 @@ type predicate_plan = {
 }
 
 type semantic_status =
+  | Supported
   | Deferred
 
 type semantic_limitations = {
   relation_multiplicity : semantic_status;
+  rule_solution_multiplicity : semantic_status;
   stable_row_identity : semantic_status;
+  source_fact_row_identity : semantic_status;
+  transaction_ledger_row_identity : semantic_status;
   duplicate_derivation_analysis : semantic_status;
 }
 
 type t = {
+  catalog : Fact_catalog.t;
   predicates : predicate_plan list;
   dependencies : dependency list;
   sccs : scc list;
@@ -99,6 +107,6 @@ val analyze :
 val format_error : error -> string
 val string_of_error : error -> string
 
-(** Render only analysis facts. The output explicitly records C3b's deferred
-    recursion and semantic multiplicity/identity conclusions. *)
+(** Render only analysis facts. The output explicitly records C3c's
+    extensional catalog and the remaining multiplicity/identity limitations. *)
 val explain : t -> string
