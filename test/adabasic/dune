@@ -30,6 +30,14 @@
        (setenv OUNIT_RUNNER sequential
         (run %{test}))))))
 
+(test
+ (name test_a4g_fc05_contract_install)
+ (modules test_a4g_fc05_contract_install)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 (rule
  (targets a4g_test_paths.ml)
  (deps ../../src/adabasic/adabasic_main.exe
