@@ -10,6 +10,24 @@ empty residuals, model-leaf theater, or pure-ACCEPT bank close.
 
 ---
 
+## 2026-08-08 wave-10 proof-carrying symbolic CEK — DEFERRED
+
+The symbolic-naming route remains plausible but untested on bank-09. Its
+synthetic Stage-1A prerequisite failed before H1: the proposed RSS wrapper did
+not establish cleanup of descendants that escape the process group, and the
+run used 8 wrapper ledger records / 10 literal heavyweight commands against a
+cap of 6. The final source had no fresh accepted olean and failed the equality,
+fixed-root negative, dependency, determinism, provenance, and axiom gates.
+
+Therefore H1 is **DEFERRED, not falsified**; H2 was skipped. Nothing was merged
+from the failed worktree. The next retry must first red/green-test escaped-PGID
+and post-launch-exception cleanup under a fresh six-command ledger. Dossier:
+`lode/critical-review/bank09-symbolic-cek-2026-08-08/`; receipt:
+`test/blaster_evidence/bank-09-wave10-symbolic-cek.json`. Claim boundary stays
+product **24/24**, UniversalLift **6/7**, free leaf hard-deferred-by-proof.
+
+---
+
 ## 2026-08-08 wave-9 congruence certificate — DEFERRED
 
 Lane A/B actual interface acceptance is **PARTIAL/FAIL**; Lane C was not

@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-08-08",
+  "evidenceStatus": {
+    "specializedBuildArtifactsAndLakeTracesPreserved": true,
+    "ordinaryTimeoutTranscriptPreserved": false,
+    "anchorInspectionTranscriptPreserved": false,
+    "classification": "controller-observed facts with supporting specialized artifacts; not a complete raw execution transcript"
+  },
+  "ordinaryPreparedAttempt": {
+    "workspaceKind": "clean ordinary Optimize.main generation",
+    "target": "lake build CabolBlaster.Prepared",
+    "wallClockCapSeconds": 300,
+    "controllerObservedOutcome": "timeout",
+    "rawLogInDossier": false
+  },
+  "specializedAnchorAttempt": {
+    "workspace": "/tmp/cabol-w10-stage0-bank09.6hJu2W/bank-09-twin-bank.blaster",
+    "reuse": false,
+    "baseAndWitness": {
+      "target": "CabolBlaster.ObsCongruenceProbeBase",
+      "controllerObservedElapsedSeconds": 150.74,
+      "controllerObservedExitCode": 0,
+      "source": "ObsCongruenceProbeBase.lean",
+      "olean": "ObsCongruenceProbeBase.olean",
+      "lakeTrace": "ObsCongruenceProbeBase.trace"
+    },
+    "prepared": {
+      "target": "CabolBlaster.Prepared",
+      "controllerObservedElapsedSeconds": 4.49,
+      "controllerObservedExitCode": 0,
+      "source": "Prepared.lean",
+      "olean": "Prepared.olean",
+      "lakeTrace": "Prepared.trace"
+    }
+  },
+  "inspection": {
+    "rawInspectionLogInDossier": false,
+    "controllerObservedDeclaration": "CabolBlaster.Prepared.applied_bank_09_twin_bank_double_satisfaction_defect.prop",
+    "controllerObservedType": "CardanoLedgerApi.V3.ScriptContext → PlutusCore.UPLC.CekMachine.State",
+    "controllerObservedTreeSize": 13645,
+    "controllerObservedApproximateDepth": 146,
+    "controllerObservedLeanBodyHash": 3254223236,
+    "bodyRepresentation": {
+      "uncompressedBytes": 4456457,
+      "uncompressedSha256": "5b9034e68bee672fbb71030e8b4e6afc5878cdb8c8c9875b0dc2d0063ab35917",
+      "preservedLosslesslyAs": "bank09-prop-body.repr.gz"
+    },
+    "controllerObservedAnchorAxioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "witnessAxioms": {
+      "value": [
+        "propext",
+        "Quot.sound"
+      ],
+      "rawLakeTracePreserved": true
+    }
+  }
+}

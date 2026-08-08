@@ -1,3 +1,15 @@
+## 2026-08-08 wave-10 symbolic CEK prerequisite — DEFERRED
+
+The proof-carrying symbolic-naming hypothesis was not falsified, but it did not
+reach bank-09. Synthetic Stage 1A exceeded its six-command cap (8 wrapper
+records; 10 literal heavyweight commands), and its resource wrapper did not
+establish cleanup for descendants that change process group or for internal
+failures after launch. The final Lean source has no fresh accepted olean and
+did not pass fixed-root negative, root-dependency, determinism, provenance, or
+axiom gates. H1 remains deferred; H2 was skipped. The smallest prerequisite is
+an escaped-PGID plus post-launch-failure wrapper test before any new Lean run.
+See `lode/critical-review/bank09-symbolic-cek-2026-08-08/`.
+
 ## 2026-08-08 wave-9 congruence certificate — DEFERRED
 
 The Wave-9 closeout is **DEFERRED**, neither `Valid` nor `Falsified`, with
