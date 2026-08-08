@@ -52,7 +52,7 @@ Prompt: `lode/GOAL-PROMPT-WAVE5.md`
 |------|------|-----------|
 | **A1** | Productize bank-09 **single-prep / PreparedComposed** deep-pin path (no second `#prep_uplc`) | Rebuild under hard wall-clock green; free-leaf still hard-deferred; note under critical-review or deep_pin README |
 | **C1′** | One hybrid residual named-bug pilot among **01/04/07/08** (not 05) | Valid strengthen **or** honest no-go with logs; other hybrids untouched |
-| **R1′** | bank-10 second-output **claim honesty** (default) or substrate design spike for script-filtered nth output-datum | No false “second output residual” claim; reverse-only-by-proof retained |
+| **R1′** | bank-10 second-output **claim honesty** (default) or substrate design spike for script-filtered nth output-datum | **DONE 2026-08-08** — honesty lock landed (Path A): claim locked to first-match / first-account-out CEK across writeup banner + hyp-vs-residual census (reject 5→7, sum 101→105) + GAPS + contract comments. No false "second output residual" wording; `reverse-only-by-proof` retained; 24/24 unchanged. |
 
 Still hard-deferred: free-leaf bank-09 Halt; residualizer fast-path productization;
 ctf-02 START / bank-06 exact-mint; L2 multi-script; L3 auto-localization.
@@ -73,7 +73,7 @@ ctf-02 START / bank-06 exact-mint; L2 multi-script; L3 auto-localization.
 
 | ID | Item | Done when |
 |----|------|-----------|
-| R1 | **bank-10:** residual checks second account **output datum** (or rename theorem/claim to redeemer-neg only) | No semantic gap between theorem and residual. **Wave-4 C2:** true second-output CEK **substrate-impossible** (first-match-only). **Wave-5 R1′:** honesty rename/lock **or** substrate design for script-filtered nth output-datum (see wave-5 goal). |
+| R1 | **bank-10:** residual checks second account **output datum** (or rename theorem/claim to redeemer-neg only) | No semantic gap between theorem and residual. **Wave-4 C2:** true second-output CEK **substrate-impossible** (first-match-only). **Wave-5 R1′ (DONE 2026-08-08):** honesty lock — bank-10 claim now deliberately first-match / first-account-out CEK across writeup header banner, `BLASTER_HYP_RESIDUAL.md` row (reject 5→7, count-sum 101→105), GAPS note, and contract comments; no false "second output residual" wording remains; `pinSpecDirection: reverse-only-by-proof` retained. No source/contract delta (contract already reads first account output); 24/24 unchanged. |
 | R2 | **bank-06:** residual encodes mint-quantity / free-mint story (or explicit Low badge + writeup lock) | **CLOSED 2026-08-07 (residual-deep, logical ceiling).** Exact-one-mint would REJECT the attack's qty-2 hyp → theorem Falsifies → product-close breaks. No integer is both `==1` (fix) and `==2` (attack); positive-qty gate is the maximal non-attack mint REJECT. `bugInResidual: partial` is correct by construction. No source change; `make test-blaster-status` PASS. |
 | R3 | **ctf-02:** add ≥1 meaningful non-attack REJECT without breaking early-unlock Valid | **CLOSED 2026-08-07 (residual-deep, logical ceiling).** START-after-lock REJECT models the *fixed* validator → REJECTs the `EARLY-WINDOW-CAN-UNLOCK` hyp set → theorem Falsifies → product-close breaks. Signatory-count gate is the non-attack REJECT ceiling for this defective policy. No source change; `make test-blaster-status` PASS. |
 | R4 | Hybrid banks **01,04,05,07,08:** either strengthen residual toward named bug, or mark `bugInResidual: partial` permanently in status | Honest labeling or stronger residual for each | **DONE 2026-08-07** — chose honest labeling. Machine `bugInResidual` field added to `scripts/blaster_status.py` (`BUG_IN_RESIDUAL` dict, 24 rows) + `BLASTER_STATUS.{json,md}`; R4 banks 01/04/05/07/08 locked `partial` via `R4_HYBRID_PARTIAL` set + self-test (flip to `yes` requires deliberate residual strengthening + fresh Valid evidence). Writeup sections + hyp-vs-residual census carry matching `partial` tags. No residual PROCEDUREs changed; floors + anti-fake-close gates preserved. |
@@ -142,7 +142,7 @@ Not Blaster registry work; do not block 24/24 honesty items.
 
 NEXT wave-5:
   → A1 productize bank-09 PreparedComposed (no free-leaf)
-  → R1′ bank-10 claim honesty or substrate design spike
+  → R1′ bank-10 claim honesty **DONE 2026-08-08** (first-match honesty lock, 24/24)
   → C1′ one hybrid residual pilot (01/04/07/08; not 05)
   → (later) residualizer fast path before free-leaf U3 retry
   → L2 multi-script / C* compiler track as capacity allows
