@@ -51,6 +51,29 @@ val signer_present :
   success:fragment ->
   (fragment, error) result
 
+(** Dispatch the live integer redeemer in ScriptContext field 1.  The teaching
+    context is [Constr [txInfo; redeemer; purpose]], so this fragment performs
+    one outer [UnConstrData], [SndPair], [TailList], [HeadList], and [UnIData]
+    path, then compares the resulting integer against exactly two compile-time
+    tags.  (The selected branch may independently project the context.)
+    Both branches are peers: their evidence and generated names are retained
+    in projection/first/second/dispatch order, and duplicate names are errors.
+    The branch bodies are required to use the same [scope] and satisfy the
+    [No_fields] invariant. *)
+val dispatch_redeemer_int :
+  scope:scope ->
+  context_var:string ->
+  projection_site:site ->
+  first_tag:int ->
+  first_branch_site:site ->
+  first_branch:fragment ->
+  second_tag:int ->
+  second_branch_site:site ->
+  second_branch:fragment ->
+  dispatch_site:site ->
+  reject:string ->
+  (fragment, error) result
+
 (** Count the distinct compile-time [authorized] axis whose members occur in
     the bounded live [TxInfo.signatories] list, then require the count to be at
     least [threshold].  Each authorized key contributes at most one even when
