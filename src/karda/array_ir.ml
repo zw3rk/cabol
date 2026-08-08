@@ -11,6 +11,7 @@ and node =
   | Let of string * operation
   | Membership_each of operation * operation
   | Credential_each of operation
+  | Lovelace_of of operation
   | Equality_each of operation * operation
   | Mask_where of operation * operation
   | Bool_to_int_each of operation
@@ -53,6 +54,10 @@ let rec lower_expr (checked : Typed.checked_expr) =
       (match lower_expr value with
        | Error _ as error -> error
        | Ok value -> Ok (make (Credential_each value) checked.typ span))
+  | Typed.Checked_lovelace_of value ->
+      (match lower_expr value with
+       | Error _ as error -> error
+       | Ok value -> Ok (make (Lovelace_of value) checked.typ span))
   | Typed.Checked_equality_each (left, right) ->
       (match lower_expr left, lower_expr right with
        | Ok left, Ok right -> Ok (make (Equality_each (left, right)) checked.typ span)
@@ -186,6 +191,8 @@ let lower_output_mask checked =
                      end_pos = { line = 1; column = 1 } }
                    "output mask plan is empty")
 
+let lower_checked_expr (checked : Typed.checked_expr) = lower_expr checked
+
 let operations plan = plan.operations
 let root plan = plan.root
 let checked_program plan = plan.checked
@@ -208,6 +215,7 @@ let operation_sequence plan =
              | Let _ -> "let"
              | Membership_each _ -> "membership-each"
              | Credential_each _ -> "credential-each"
+             | Lovelace_of _ -> "lovelace-of"
              | Equality_each _ -> "equality-each"
              | Mask_where _ -> "mask-where"
              | Bool_to_int_each _ -> "bool-to-int-each"
@@ -219,6 +227,7 @@ let operation_sequence plan =
       | Reference _ -> "reference"
       | Membership_each _ -> "membership-each"
       | Credential_each _ -> "credential-each"
+      | Lovelace_of _ -> "lovelace-of"
       | Equality_each _ -> "equality-each"
       | Mask_where _ -> "mask-where"
       | Bool_to_int_each _ -> "bool-to-int-each"
@@ -242,6 +251,7 @@ let rec string_of_operation operation =
       "membership-each(" ^ string_of_operation left ^ ","
       ^ string_of_operation right ^ ")" ^ suffix
   | Credential_each value -> "credential-each(" ^ string_of_operation value ^ ")" ^ suffix
+  | Lovelace_of value -> "lovelace-of(" ^ string_of_operation value ^ ")" ^ suffix
   | Equality_each (left, right) ->
       "equality-each(" ^ string_of_operation left ^ ","
       ^ string_of_operation right ^ ")" ^ suffix
@@ -389,12 +399,36 @@ let evaluate environment plan =
              ir_error operand "KARD-E2102"
                (Printf.sprintf "integer reduction got %s"
                   (Reference.string_of_runtime runtime)))
+    | Lovelace_of operand ->
+        (match eval_value local operand with
+         | Error _ as error -> error
+         | Ok (Reference.Scalar (Reference.Value value), extended) ->
+             Ok (Reference.Scalar
+                   (Reference.Lovelace (Cabol_kernel.Value.lovelace value)), extended)
+         | Ok (Reference.Scalar runtime, _) ->
+             ir_error operand "KARD-E2103"
+               (Printf.sprintf "lovelace' operand got %s"
+                  (Reference.string_of_scalar runtime))
+         | Ok (runtime, _) ->
+             ir_error operand "KARD-E2102"
+               (Printf.sprintf "lovelace' operand got %s"
+                  (Reference.string_of_runtime runtime)))
     | Greater_equal (left, right) ->
         (match eval_value local left, eval_value local right with
          | Error error, _ | _, Error error -> Error error
          | Ok (Reference.Scalar (Reference.Integer left), _),
            Ok (Reference.Scalar (Reference.Integer right), extended) ->
              Ok (Reference.Scalar (Reference.Boolean (Z.geq left right)), extended)
+         | Ok (Reference.Scalar (Reference.Lovelace left), _),
+           Ok (Reference.Scalar (Reference.Lovelace right), extended) ->
+             Ok (Reference.Scalar
+                   (Reference.Boolean
+                      (Cabol_kernel.Types.Lovelace.compare left right >= 0)), extended)
+         | Ok (Reference.Scalar (Reference.Posix_time left), _),
+           Ok (Reference.Scalar (Reference.Posix_time right), extended) ->
+             Ok (Reference.Scalar
+                   (Reference.Boolean
+                      (Cabol_kernel.Types.Posix_time.compare left right >= 0)), extended)
          | Ok (left, _), Ok (right, _) ->
              ir_error operation "KARD-E2013"
                (Printf.sprintf "comparison got %s and %s"

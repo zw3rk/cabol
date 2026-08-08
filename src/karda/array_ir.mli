@@ -9,6 +9,7 @@ type node =
   | Let of string * operation
   | Membership_each of operation * operation
   | Credential_each of operation
+  | Lovelace_of of operation
   | Equality_each of operation * operation
   | Mask_where of operation * operation
   | Bool_to_int_each of operation
@@ -23,6 +24,9 @@ val span : operation -> Syntax.span
 type plan
 
 val lower : Typed.checked_program -> (plan, Typed.error) result
+(* Lower one already-checked compositional expression without pretending it is
+   a complete FC03/output-mask/FC01 plan. *)
+val lower_checked_expr : Typed.checked_expr -> (operation, Typed.error) result
 (* Lower the canonical four-binding output-mask program.  This validates the
    complete checked plan; it does not connect the plan to live ScriptContext
    decoding or the CPS/UPLC compiler. *)

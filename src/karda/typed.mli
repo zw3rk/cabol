@@ -12,6 +12,8 @@ type element_type =
   | String
   | Address
   | Value
+  | Lovelace
+  | Posix_time
   | Payment_key_hash
 
 type bound =
@@ -98,6 +100,7 @@ and checked_form =
   | Checked_projection
   | Checked_int_each of checked_expr
   | Checked_credential_each of checked_expr
+  | Checked_lovelace_of of checked_expr
   | Checked_equality_each of checked_expr * checked_expr
   | Checked_mask_where of checked_expr * checked_expr
   | Checked_reduction of Syntax.reduction * checked_expr
@@ -151,6 +154,13 @@ val fc03_schema :
 (* Schema for the typed output-mask foundation.  Address and value projections
    share one bounded output-axis guard; [datum.beneficiary] is scalar. *)
 val output_mask_schema :
+  guard_id:string -> source:string -> maximum:Z.t ->
+  (schema, schema_error) result
+
+(** FC01 scalar foundation schema.  Validity endpoints are finite fixture
+    scalars; optional/unbounded interval endpoints and live ScriptContext
+    decoding are future work. *)
+val fc01_scalar_schema :
   guard_id:string -> source:string -> maximum:Z.t ->
   (schema, schema_error) result
 

@@ -1,10 +1,4 @@
-type scalar =
-  | String of string
-  | Integer of Z.t
-  | Boolean of bool
-  | Address of Cabol_kernel.Credential.address
-  | Value of Cabol_kernel.Value.t
-  | Payment_key_hash of Cabol_kernel.Types.Pub_key_hash.t
+include Reference_scalar
 
 type array = {
   element : Typed.element_type;
@@ -34,6 +28,15 @@ type runtime =
   | Array of array
   | Option_array of option_array
   | Keyed of keyed_array
+
+let scalar_string value = Scalar (String value)
+let scalar_integer value = Scalar (Integer value)
+let scalar_boolean value = Scalar (Boolean value)
+let scalar_address value = Scalar (Address value)
+let scalar_value value = Scalar (Value value)
+let scalar_lovelace value = Scalar (Lovelace value)
+let scalar_posix_time value = Scalar (Posix_time value)
+let scalar_payment_key_hash value = Scalar (Payment_key_hash value)
 
 type missing_policy =
   | Return_option
@@ -67,13 +70,6 @@ let point =
   }
 
 let path_string path = String.concat "." path
-
-let scalar_string value = Scalar (String value)
-let scalar_integer value = Scalar (Integer value)
-let scalar_boolean value = Scalar (Boolean value)
-let scalar_address value = Scalar (Address value)
-let scalar_value value = Scalar (Value value)
-let scalar_payment_key_hash value = Scalar (Payment_key_hash value)
 
 let array ~element ~axis payload =
   Array { element; axis; bound = Typed.Unbounded; payload }
@@ -125,39 +121,6 @@ let find path environment =
 let fail_at (expression : Syntax.expr Syntax.located) code message =
   Error { code; span = expression.Syntax.span; message }
 
-let string_of_scalar = function
-  | String value -> Printf.sprintf "%S" value
-  | Integer value -> Z.to_string value
-  | Boolean value -> string_of_bool value
-  | Address address ->
-      let string_of_payment
-          (credential : Cabol_kernel.Credential.payment_credential) =
-        match credential with
-        | Cabol_kernel.Credential.PubKey hash ->
-            Printf.sprintf "PubKey(%S)"
-              (Cabol_kernel.Types.Pub_key_hash.to_string hash)
-        | Cabol_kernel.Credential.Script hash ->
-            Printf.sprintf "Script(%S)"
-              (Cabol_kernel.Types.Script_hash.to_string hash)
-      in
-      let string_of_stake = function
-        | None -> "None"
-        | Some (Cabol_kernel.Credential.PubKey hash) ->
-            Printf.sprintf "Some(PubKey(%S))"
-              (Cabol_kernel.Types.Pub_key_hash.to_string hash)
-        | Some (Cabol_kernel.Credential.Script hash) ->
-            Printf.sprintf "Some(Script(%S))"
-              (Cabol_kernel.Types.Script_hash.to_string hash)
-      in
-      Printf.sprintf "Address(payment=%s; stake=%s; network=%s)"
-        (string_of_payment address.payment)
-        (string_of_stake address.stake)
-        (Option.fold ~none:"None" ~some:(fun network ->
-             Printf.sprintf "Some(%d)" network) address.network)
-  | Value value -> Cabol_kernel.Value.to_string value
-  | Payment_key_hash hash ->
-      Printf.sprintf "%S"
-        (Cabol_kernel.Types.Pub_key_hash.to_string hash)
 let string_of_array (array : array) =
   let bound =
     match array.bound with
@@ -202,14 +165,6 @@ let string_of_runtime = function
         (Typed.string_of_axis keyed.axis)
         (Typed.string_of_bound keyed.bound)
         (List.length keyed.entries)
-
-let scalar_matches element = function
-  | String _ -> element = Typed.String
-  | Integer _ -> element = Typed.Integer
-  | Boolean _ -> element = Typed.Boolean
-  | Address _ -> element = Typed.Address
-  | Value _ -> element = Typed.Value
-  | Payment_key_hash _ -> element = Typed.Payment_key_hash
 
 let check_bound ?(span = point) bound cardinality =
   let maximum, label =
@@ -274,19 +229,6 @@ let mask ~(source : array) masks =
                (Array
                   { element = Typed.Boolean; axis = source.axis; bound;
                     payload = masks }))
-
-let scalar_equal left right =
-  match left, right with
-  | String left, String right -> String.equal left right
-  | Integer left, Integer right -> Z.equal left right
-  | Boolean left, Boolean right -> Bool.equal left right
-  | Address left, Address right ->
-      string_of_scalar (Address left) = string_of_scalar (Address right)
-  | Value left, Value right -> Cabol_kernel.Value.equal left right
-  | Payment_key_hash left, Payment_key_hash right ->
-      Cabol_kernel.Types.Pub_key_hash.to_string left
-      = Cabol_kernel.Types.Pub_key_hash.to_string right
-  | _ -> false
 
 let validate_keyed_array (keyed : keyed_array) =
   match check_bound keyed.bound (List.length keyed.entries) with
@@ -546,6 +488,19 @@ let rec eval checked environment (cardinalities : cardinality_state) =
                       (string_of_runtime runtime)))
       in
       collect [] cardinalities values
+  | Typed.Checked_lovelace_of operand, Typed.Scalar Typed.Lovelace ->
+      (match eval operand environment cardinalities with
+       | Error _ as error -> error
+       | Ok (Scalar (Value value), cards) ->
+           Ok (Scalar (Lovelace (Cabol_kernel.Value.lovelace value)), cards)
+       | Ok (Scalar scalar, _) ->
+           fail_at operand.source "KARD-E2103"
+             (Printf.sprintf "lovelace' operand got %s"
+                (string_of_scalar scalar))
+       | Ok (runtime, _) ->
+           fail_at operand.source "KARD-E2102"
+             (Printf.sprintf "lovelace' operand got %s"
+                (string_of_runtime runtime)))
   | Typed.Checked_int_each operand, (Typed.Array (Integer, _) |
                                      Typed.Shaped_array (Integer, _)) ->
       (match eval operand environment cardinalities with
@@ -874,6 +829,18 @@ let rec eval checked environment (cardinalities : cardinality_state) =
        | Error error, _ | _, Error error -> Error error
        | Ok (Scalar (Integer left), cards), Ok (Scalar (Integer right), _) ->
            Ok (Scalar (Boolean (Z.geq left right)), cards)
+       | Ok (Scalar (Lovelace left), cards),
+         Ok (Scalar (Lovelace right), _) ->
+           Ok
+             (Scalar
+                (Boolean
+                   (Cabol_kernel.Types.Lovelace.compare left right >= 0)), cards)
+       | Ok (Scalar (Posix_time left), cards),
+         Ok (Scalar (Posix_time right), _) ->
+           Ok
+             (Scalar
+                (Boolean
+                   (Cabol_kernel.Types.Posix_time.compare left right >= 0)), cards)
        | Ok (left, _), Ok (right, _) ->
            fail_at checked.source "KARD-E2013"
              (Printf.sprintf "comparison got %s and %s"

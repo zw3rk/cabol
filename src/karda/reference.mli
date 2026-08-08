@@ -6,6 +6,8 @@ type scalar =
   | Boolean of bool
   | Address of Cabol_kernel.Credential.address
   | Value of Cabol_kernel.Value.t
+  | Lovelace of Cabol_kernel.Types.Lovelace.t
+  | Posix_time of Cabol_kernel.Types.Posix_time.t
   | Payment_key_hash of Cabol_kernel.Types.Pub_key_hash.t
 
 type error = {
@@ -70,6 +72,9 @@ val scalar_integer : Z.t -> runtime
 val scalar_boolean : bool -> runtime
 val scalar_address : Cabol_kernel.Credential.address -> runtime
 val scalar_value : Cabol_kernel.Value.t -> runtime
+(* Nominal fixture scalars remain signed and unbounded at this pure layer. *)
+val scalar_lovelace : Cabol_kernel.Types.Lovelace.t -> runtime
+val scalar_posix_time : Cabol_kernel.Types.Posix_time.t -> runtime
 val scalar_payment_key_hash : Cabol_kernel.Types.Pub_key_hash.t -> runtime
 
 val string_of_scalar : scalar -> string
