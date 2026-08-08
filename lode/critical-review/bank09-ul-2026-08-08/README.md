@@ -89,7 +89,8 @@ f20afcc38f73d21071250d8914652f5906abdf3e9d06d6233992dcf3d0ea3e9d  bank-09-cek-bu
 - **Residual UL:** **6/7** (unchanged). bank-09 still has no fresh UL olean;
   its product-close continues to rest on the trusted-digest receipt (valid
   `oleanSha256`/`logDigest` verified by `universal_lift_build_receipt_ok`),
-  not on a clean-checkout UL build.
+  not on a clean-checkout UL build. Wave-7 machine status records this boundary
+  as `universalLiftRebuild=trusted-digest-only`.
 - **Registry:** `make test-blaster-status` **PASS @ 24/24**. The
   anti-fake-close, vacuity, drift, and receipt checks all hold. No
   `productClosedCount` change, no new `Valid`, no claim inflation.
@@ -100,14 +101,14 @@ f20afcc38f73d21071250d8914652f5906abdf3e9d06d6233992dcf3d0ea3e9d  bank-09-cek-bu
 
 ## Next-step hooks (for a future lane, not this WO)
 
-1. Profile or split the final `UniversalLift` closure independently of the
-   free-leaf modules; current logs establish the final-closure timeout but not
-   a smaller causal declaration.
+1. Reopen only to profile or split the final `UniversalLift` closure
+   independently of the free-leaf modules; current logs establish the
+   final-closure timeout but not a smaller causal declaration.
 2. Reuse the script flag `UL_REBUILD_PREP_CEK` (`scripts/rebuild_blaster_universal_lift.sh`)
    to keep the prep fast in any future attempt; do not drop back to the
    unbounded default prep.
-3. Until a fresh bank-09 UL olean builds under a hard cap, keep the
-   residual UL count at **6/7** and bank-09 on the trusted-digest receipt.
+3. Keep the residual UL count at **6/7** and bank-09 on the trusted-digest
+   receipt unless a materially decomposed closure builds under a hard cap.
 
 ## Non-goals (this dossier)
 

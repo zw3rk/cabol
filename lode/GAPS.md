@@ -276,7 +276,7 @@ note above the fidelity scorecard).
 | 05 | OCCURS-2 hybrid | Valid | `bank05_pinned_to_original` | |
 | 07 | OCCURS-2 hybrid conservation | Valid | `bank07_pinned_to_original` | |
 | 08 | OCCURS-2 hybrid non-neg | Valid | `bank08_pinned_to_original` | |
-| 09 | **full residual** (no Isolation-A gut) | ~797s | `bank09_pinned_to_original` | pin_neg + pin_success_to_model Valid (o5-retry); free-leaf full CEK Halt still hard — lift uses pin Success transport. **Wave-3 U3′/U3 (2026-08-07):** clean-HEAD rebuild + isolated Prepared probe hang in `#prep_uplc applied_bank_09_deep … 10000` (jobs 305–308); evidence `lode/critical-review/bank09-u3prime-u3-2026-08-07/`. Trusted UL digest still validates; free-leaf blocked, not unattempted. **Wave-6 U3″ (2026-08-08):** re-attempted **with CEK fast path on** — deep prep no longer hangs but **crashes** the specialized CEK interpreter (`exit 134`, `deep recursion at 'interpreter'` in `preprocessImp`); fuel cliff measured ≤2000 build / 2500–3000 timeout / ≥4000 crash; designed fuel=10000 above cliff. At the only elaborating fuel (2000) the free-leaf proof fails (residual shape differs). **Wave-7:** `--tstack=65520` avoids exit 134 but times out at 120s/300s; stack alone is not a product fix, so a CEK trampoline/worklist is the remaining substrate lever. A1 composition verified intact. No free-leaf claim. Evidence `lode/critical-review/bank09-freeleaf-2026-08-08/`. |
+| 09 | **full residual** (no Isolation-A gut) | ~797s | `bank09_pinned_to_original` | pin_neg + pin_success_to_model Valid (o5-retry); free-leaf full CEK Halt is architecture-locked — lift uses pin Success transport. Wave-6 found the fuel cliff and proof mismatch. **Wave-7:** larger stack removed exit 134 but timed out; the explicit CEK worklist trampoline compiled against the pinned dependency and reached final fuel-10000 `PreparedDeep` without abort, then timed out at 900s (exit 124). A1 `PreparedComposed` separately rebuilt successfully (305 jobs) under 300s. Machine status: `freeLeafStatus=hard-deferred-by-proof`; UL rebuild `trusted-digest-only`. No free-leaf claim. Evidence `lode/critical-review/bank09-freeleaf-2026-08-08/`. |
 | 10 | OCCURS-2 hybrid counts + first-account output datum CEK-walk | ~150s | `bank10_pinned_to_original` | pin_nonneg ¬Success Valid; reverse `pin_success_to_model` Valid; **forward model→Success Falsified** (U4, CE `negativeBal=-1`); `pinSpecDirection: reverse-only` by proof |
 
 **Gates at HEAD (must re-run after any residual edit):**
@@ -285,8 +285,10 @@ note above the fidelity scorecard).
 - `make test-blaster-axiom-allowlist` PASS
 
 **Still NOT claimed / deferred (not blockers for registry 24):**
-- bank-09 free-leaf product residual CEK Halt without pin Success (Mode B / P11 archaeology)
-- lake-build of UniversalLift.lean against full residual workdirs may rebuild Theorems slowly; detector is constructive text + pin-using hPin (product_success_congr)
+- bank-09 free-leaf product residual CEK Halt without pin Success is
+  `hard-deferred-by-proof`; reopen only with a materially different cutpoint
+- bank-09 UniversalLift live rebuild is `trusted-digest-only` (UL 6/7); reopen
+  only by splitting/profiling the independent final closure
 - Optional `test-blaster-resmoke-baseline` after large landings
 
 Do **not** re-open Isolation A gutting, empty `RESIDUAL_IDS`, or model-leaf theater.
@@ -698,7 +700,7 @@ not near-term. Artifacts: `SCRATCH/corpus-24-complete/`.
 | bank-01 reverse pin_spec `Success→model` | **Falsified** (CE: balAfter=−1; residual weaker than model) |
 | bank-01 `pinned_to_original` / congruence | **OPEN** — hPin always True so pin cannot carry leverage; need obs congr or criterion/strengthen |
 | bank-04/05/07/08 product Valid | historical occurs2 Valid; **U1 verified rebuild 2026-08-07** (`make test-blaster-universal-lift-rebuild`) — fresh UniversalLift builds from HEAD with stable oleanSha256; bank-09 still hangs (see U3 / wave-6 U1′ below) |
-| bank-09 | timeout final UniversalLift closure; pin Valid only. **Wave-6 U1′ (2026-08-08):** CEK prep fast path clears the fuel cliff but the final UL closure still hangs at job 307/308 under hard cap → residual UL **still 6/7** (honest). **Wave-7 correction:** this graph imports product `Theorems`/ordinary `Prepared`, not free-leaf modules; see `bank09-ul-2026-08-08/`. |
+| bank-09 | timeout final UniversalLift closure; pin Valid only. **Wave-6 U1′ (2026-08-08):** CEK prep fast path clears the fuel cliff but the final UL closure still hangs at job 307/308 under hard cap → residual UL **still 6/7** (honest). **Wave-7 architecture lock:** this graph imports product `Theorems`/ordinary `Prepared`, not free-leaf modules; live rebuild is `trusted-digest-only` unless the final closure is materially decomposed. See `bank09-ul-2026-08-08/`. |
 | Integrity gates | `test-blaster-status` / product-integrity / axiom-allowlist **PASS** @17/24 |
 
 **Do not** land theatrical `pinned_to_original` re-export. **Do not** claim 24/24.

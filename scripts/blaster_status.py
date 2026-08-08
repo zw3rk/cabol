@@ -146,6 +146,16 @@ R4_HYBRID_PARTIAL = {
     "bank-08-self-collision",
 }
 
+# Wave-7 architecture boundary.  The fuel-10000 bank-09 free leaf remains a
+# useful research probe, but it is not a product closure gate: the explicit CEK
+# trampoline removes the interpreter-stack abort yet still exceeds the bounded
+# proof budget.  Product closure therefore continues to rely on the committed,
+# digest-checked UniversalLift evidence rather than mandatory live rebuilding.
+BANK09_ARCHITECTURE_LOCK = {
+    "freeLeafStatus": "hard-deferred-by-proof",
+    "universalLiftRebuild": "trusted-digest-only",
+}
+
 
 # Fixture erosion floor: residual banks must retain defect-bearing PROCEDURE content.
 # Isolation A counts-only gutting still has ≥4 REJECT and passes pure-ACCEPT gate.
@@ -881,7 +891,7 @@ def classify_row(meta: dict) -> dict:
         )
     )
 
-    return {
+    row = {
         "id": fid,
         "cabol": meta["cabol"],
         "cabolHash": cabol_hash,
@@ -901,6 +911,9 @@ def classify_row(meta: dict) -> dict:
         "evidenceDigest": evidence_digest,
         "openReasons": reasons,
     }
+    if fid == "bank-09-twin-bank":
+        row.update(BANK09_ARCHITECTURE_LOCK)
+    return row
 
 
 def build_registry() -> dict:
@@ -953,6 +966,10 @@ def render_md(reg: dict) -> str:
         "PinSpec transport direction set: `both` for hybrid banks, `reverse-only`",
         "for bank-10 (forward is Falsified by proof; counterexample recorded in",
         "`test/blaster_evidence/bank-10-transfer-pinspec-falsified.json`) and bank-09.",
+        "Bank-09 is architecture-locked as `freeLeafStatus=hard-deferred-by-proof`",
+        "and `universalLiftRebuild=trusted-digest-only`: its committed Valid evidence",
+        "remains digest-checked, while live fuel-10000 free-leaf/UL rebuilding is not",
+        "a product gate.",
         "",
         "| ID | path | residualReject | residualFidelity | bugInResidual | pinSpecDir | result | productClosed | status |",
         "|----|------|----------------|------------------|---------------|------------|--------|---------------|--------|",
@@ -1306,6 +1323,17 @@ def self_test() -> int:
 
     # Drift: pin hash stable for bank-09 when pin exists
     b09 = next(r for r in reg["fixtures"] if r["id"] == "bank-09-twin-bank")
+    if b09.get("freeLeafStatus") != "hard-deferred-by-proof":
+        die(
+            "bank-09 architecture lock: freeLeafStatus must be "
+            "'hard-deferred-by-proof'"
+        )
+    if b09.get("universalLiftRebuild") != "trusted-digest-only":
+        die(
+            "bank-09 architecture lock: universalLiftRebuild must be "
+            "'trusted-digest-only'"
+        )
+    print("ok: bank-09 free-leaf/UniversalLift architecture lock")
     if b09.get("pinHash"):
         print(f"ok: bank-09 pinHash={b09['pinHash'][:12]}…")
 
@@ -1380,6 +1408,8 @@ def check_drift() -> int:
                 "pinHash",
                 "cabolHash",
                 "evidenceDigest",
+                "freeLeafStatus",
+                "universalLiftRebuild",
             )
             if k in r
         }

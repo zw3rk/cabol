@@ -122,6 +122,16 @@ default-stack crash:
 `evidence/deep-prep-cek-exit134.log` (sha256
 `5a6c797e46fa97291e59785820c77cbb299b334dbe764c809132af9a23075c44`).
 
+**Wave-7 S2 final result:** the recursive specialized evaluator was replaced by
+an explicit action/worklist/join-frame trampoline and the pinned
+`PlutusCore.UPLC.PreProcess` package built successfully under a 600s cap. On a
+fresh fuel-10000 bank-09 project with default product bridges, `PreparedDeep`
+then reached its final Lean job without exit 134 but timed out at the 900s hard
+cap (exit 124). The trampoline fixes stack safety, not proof cost. The existing
+fuel-2000 proof mismatch is unchanged, so no `PropSpecDeep`/`TheoremsDeep` or
+free-leaf Valid claim follows. The route is permanently recorded as
+`freeLeafStatus=hard-deferred-by-proof` in the machine registry.
+
 ## 3. Fuel cliff (bisection) — the binding constraint
 
 Cold runs, CEK=1, PRODUCT_BRIDGES=0, hard 600s each. Symbol renamed per probe to
@@ -223,11 +233,10 @@ The binding constraint is the specialized CEK **interpreter stack depth** for
 the deep-pin residual, which is deeper than the product residual. Levers, none
 of which this lane owns (all substrate/scripts outside ACL):
 
-1. **Replace the recursive specialized evaluator with a trampoline/worklist.**
-   `--tstack=65520` proves stack depth is causal (no exit 134) but still times
-   out at 300s, so stack size alone is not a product fix. The linear
-   `cabolRunCek`/Eval/Return chain retains roughly one native interpreter frame
-   per CEK transition; symbolic branches need explicit reconstruction frames.
+1. **Explicit evaluator trampoline/worklist — attempted in Wave-7.** It removes
+   the native-stack abort and compiles on the pinned dependency, but the real
+   fuel-10000 `PreparedDeep` still exceeds 900s. Do not retry this route with a
+   larger stack or an unbounded wall clock.
 2. **Specialize the deep pin differently** — e.g. a `bank09DeepPinnedSpendingInputs`
    shape that shares more structure with the product `spendingInputs` so the CEK
    specialization stays within the product cliff (~10000). Substrate change.
@@ -235,7 +244,8 @@ of which this lane owns (all substrate/scripts outside ACL):
    fuel=2000 residual to still admit a `0 ≤ balAfter` Iff, which §4 shows it does
    not as-is; a different residual abstraction may be needed.
 
-(1) is the most direct; it is squarely S1/substrate territory.
+Only (2) or (3), or another materially different proof cutpoint, can justify
+reopening the free-leaf route.
 
 ## Acceptance checklist (WO-B)
 
