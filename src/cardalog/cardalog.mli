@@ -31,3 +31,7 @@ val compile_smoke :
   ?config:Cabol_backend.Backend_config.t ->
   unit ->
   Cabol_backend.Compile.compile_outcome
+
+(** Additive located Horn syntax. This module is intentionally not connected
+    to [Surface] or the RelCore compilation paths. *)
+module Syntax : module type of Syntax
