@@ -38,3 +38,6 @@ module Syntax : module type of Syntax
 
 (** Additive typed and source-order-checked Horn IR. *)
 module Checked : module type of Checked
+
+(** Pure C3a finite dependency/stratification and mode planner. *)
+module Planner : module type of Planner

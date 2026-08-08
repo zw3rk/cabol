@@ -290,7 +290,8 @@ let variable_is_bound bound (source : Syntax.term Syntax.located) =
 
 let check_positive_inputs (bound : bound)
     (arguments : declaration_argument list)
-    (sources : Syntax.term Syntax.located list) : (unit, error) result =
+    (sources : Syntax.term Syntax.located list) (span : Syntax.span) :
+    (unit, error) result =
   let rec loop arguments sources =
     match (arguments, sources) with
     | [], [] -> Ok ()
@@ -311,13 +312,17 @@ let check_positive_inputs (bound : bound)
           | Out -> Ok ()
         in
         loop arguments sources
-    | _ -> assert false
+    | _ ->
+        Error
+          (make_error "CLOG-E2002" span
+             "predicate argument arity does not match declaration")
   in
   loop arguments sources
 
 let check_positive_outputs (bound : bound)
     (arguments : declaration_argument list)
-    (sources : Syntax.term Syntax.located list) : (bound, error) result =
+    (sources : Syntax.term Syntax.located list) (span : Syntax.span) :
+    (bound, error) result =
   let rec loop call_bound seen arguments sources =
     match (arguments, sources) with
     | [], [] -> Ok call_bound
@@ -335,7 +340,10 @@ let check_positive_outputs (bound : bound)
                 Error
                   (make_error "CLOG-E2009" source.span
                      "positive out arguments must be fresh variables")))
-    | _ -> assert false
+    | _ ->
+        Error
+          (make_error "CLOG-E2002" span
+             "predicate argument arity does not match declaration")
   in
   loop bound StringSet.empty arguments sources
 
@@ -361,7 +369,6 @@ let rec check_negated_variables (bound : bound)
 let check_goal (environment : signature StringMap.t) (variables : variables)
     (bound : bound) (source : Syntax.goal Syntax.located) :
     (goal * variables * bound, error) result =
-  let* signature = signature_for environment source.node.atom.node.predicate in
   let rec check_anonymous = function
     | [] -> Ok ()
     | term :: rest -> (
@@ -373,6 +380,9 @@ let check_goal (environment : signature StringMap.t) (variables : variables)
         | _ -> check_anonymous rest)
   in
   let* () = check_anonymous source.node.atom.node.arguments in
+  let* atom, variables, signature =
+    check_atom environment variables source.node.atom
+  in
   let* () =
     if source.node.negated then
       let rec check_modes (arguments : declaration_argument list)
@@ -386,13 +396,13 @@ let check_goal (environment : signature StringMap.t) (variables : variables)
                 Error
                   (make_error "CLOG-E2009" term.span
                      "negated calls must have only in arguments"))
-        | _ -> assert false
+        | _ ->
+            Error
+              (make_error "CLOG-E2002" source.node.atom.span
+                 "predicate argument arity does not match declaration")
       in
       check_modes signature.arguments source.node.atom.node.arguments
     else Ok ()
-  in
-  let* atom, variables, signature =
-    check_atom environment variables source.node.atom
   in
   let before = binding_state bound in
   if source.node.negated then
@@ -417,11 +427,11 @@ let check_goal (environment : signature StringMap.t) (variables : variables)
   else
     let* () =
       check_positive_inputs bound signature.arguments
-        source.node.atom.node.arguments
+        source.node.atom.node.arguments source.node.atom.span
     in
     let* bound_after =
       check_positive_outputs bound signature.arguments
-        source.node.atom.node.arguments
+        source.node.atom.node.arguments source.node.atom.span
     in
     Ok
       ( {

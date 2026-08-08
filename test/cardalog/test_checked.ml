@@ -164,6 +164,41 @@ let test_negation_rejects_bound_out _ =
         pred result(integer::out) is semidet.\n\
         result(X) :- source(X), not blocked(X).\n")
 
+let test_public_ast_negated_arity_is_located _ =
+  let declaration =
+    match
+      parse ~filename:"negated-arity.clog"
+        "pred blocked(integer::in) is semidet.\n"
+    with
+    | [ declaration ] -> declaration
+    | _ -> assert_failure "unexpected declaration shape"
+  in
+  let atom_span =
+    {
+      S.start_pos =
+        { filename = "negated-arity.clog"; line = 2; column = 8 };
+      end_pos = { filename = "negated-arity.clog"; line = 2; column = 16 };
+    }
+  in
+  let atom =
+    {
+      S.predicate = { node = "blocked"; span = atom_span };
+      arguments = [];
+    }
+  in
+  let goal =
+    {
+      S.node = { S.negated = true; atom = { node = atom; span = atom_span } };
+      span = atom_span;
+    }
+  in
+  let query = { S.node = S.Query [ goal ]; span = atom_span } in
+  match C.check_program [ declaration; query ] with
+  | Ok _ -> assert_failure "negated arity mismatch unexpectedly checked"
+  | Error actual ->
+      assert_equal "CLOG-E2002" actual.code;
+      assert_equal atom_span actual.span
+
 let test_negation_all_in_is_consumptive _ =
   match
     ok
@@ -335,6 +370,7 @@ let suite =
          "negation unbound variable" >:: test_negation_unbound_variable;
          "negation ground out" >:: test_negation_rejects_ground_out;
          "negation bound out" >:: test_negation_rejects_bound_out;
+         "public AST negated arity" >:: test_public_ast_negated_arity_is_located;
          "negation all in" >:: test_negation_all_in_is_consumptive;
          "anonymous fact" >:: test_anonymous_fact;
          "anonymous head" >:: test_anonymous_head;
