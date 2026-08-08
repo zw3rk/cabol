@@ -1,11 +1,14 @@
 ; PasCard package smoke (Wave 4 Gate 3): compile_from_cps under No_fields.
 
 (tests
- (names test_pascard)
- (modules test_pascard)
- (libraries cabol.pascard cabol.backend cabol.kernel ounit2)
+ (names test_pascard test_flagship_envelope test_vesting_portfolio
+   test_p3_surface_core)
+ (modules test_pascard test_flagship_envelope test_vesting_portfolio
+   test_p3_surface_core)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2 unix)
  (deps
   ../../src/pascard/pascard_main.exe
+  fake_pluc.sh
   (glob_files fixtures/*.pascard)
   (glob_files ../../examples/pascard/*.pascard))
  (package cabol))

@@ -476,17 +476,53 @@ let compile_program ?config ?purpose (prog : Ast.program) :
         }
       else compile_cardano_plan plan
 
+let rec has_cardano_predicate = function
+  | Ast.Require_cardano _ -> true
+  | Ast.If (_, then_branch, else_branch) ->
+      has_cardano_predicate then_branch || has_cardano_predicate else_branch
+  | Ast.Seq (first, rest) ->
+      has_cardano_predicate first || has_cardano_predicate rest
+  | Ast.Let (_, _, body) -> has_cardano_predicate body
+  | Ast.Case { arms; default; _ } ->
+      List.exists (fun (_, body) -> has_cardano_predicate body) arms
+      || has_cardano_predicate default
+  | Ast.Accept
+  | Ast.Reject _
+  | Ast.Require _
+  | Ast.RequireLovelaceLeq _
+  | Ast.RequireValueLeq _
+  | Ast.Call_stmt _ ->
+      false
+
+let compile_parsed_source ?config ?purpose (src : string)
+    (prog : Ast.program) : Compile.compile_outcome =
+  if not (has_cardano_predicate prog.body) then compile_program ?config ?purpose prog
+  else
+    match Residual_sc_surface.classify ?purpose src with
+    | Residual_sc_surface.Classified_error msg ->
+        Residual_sc_surface.error_outcome msg
+    | Residual_sc_surface.Classified_residual
+        (Backend_artifacts.Fixture_residual, legs) ->
+        Residual_sc_surface.compile_legs
+          ~residual_mode:Backend_artifacts.Fixture_residual legs
+    | Residual_sc_surface.Classified_residual
+        ((Backend_artifacts.Residual | Backend_artifacts.Host_fold), _)
+    | Residual_sc_surface.Classified_not_residual ->
+        compile_program ?config ?purpose prog
+
 (** C01 step 5: parse line-oriented source, then [compile_program].
 
     Parse failure → [artifacts = None] + [PC-PARSE] Error diagnostic. *)
 let compile_source ?config ?purpose (src : string) :
     Compile.compile_outcome =
-  (* W8-001: residual SC surface require-tx-* forms route to Residual_sc_pred. *)
-  match Residual_sc_surface.try_compile ?purpose src with
-  | Some out -> out
-  | None -> (
-      match Parse.of_string src with
-      | Error msg ->
+  match Parse.of_string src with
+  | Ok prog -> compile_parsed_source ?config ?purpose src prog
+  | Error msg -> (
+      (* Keep the compatibility parser as the precise guard for malformed
+         residual scaffolding and its established diagnostics. *)
+      match Residual_sc_surface.try_compile ?purpose src with
+      | Some out -> out
+      | None ->
           {
             artifacts = None;
             diagnostics =
@@ -494,8 +530,7 @@ let compile_source ?config ?purpose (src : string) :
                 Diagnostic.error ~code:"PC-PARSE" ~message:msg
                   ~language_id ~origin:Diagnostic.Parser ();
               ];
-          }
-      | Ok prog -> compile_program ?config ?purpose prog)
+          })
 
 (** Parse [path] then [compile_program].
 

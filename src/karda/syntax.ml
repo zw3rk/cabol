@@ -1,299 +1,507 @@
-type position = {
-  line : int;
-  column : int;
-}
+type position = { line : int; column : int }
+type span = { start_pos : position; end_pos : position }
+type 'a located = { node : 'a; span : span }
 
-type span = {
-  start_pos : position;
-  end_pos : position;
-}
-
-type 'a located = {
-  node : 'a;
-  span : span;
-}
-
-type reduction =
-  | Sum
+type reduction = Sum
 
 type expr =
   | String_literal of string
+  | Integer_literal of Z.t
+  | Array_literal of expr located list
+  | Name of string
   | Projection of string list
+  | Int_each of expr located
+  | Credential_each of expr located
+  | Lovelace_of of expr located
+  | Equality_each of expr located * expr located
+  | Mask_where of expr located * expr located
   | Membership of expr located * expr located
   | Reduction of reduction * expr located
+  | Greater_equal of expr located * expr located
+  | Boolean_and of expr located * expr located
+  | Boolean_or of expr located * expr located
+  | Lookup of expr located * expr located * expr located option
 
-type binding = {
-  name : string located;
-  value : expr located;
-}
+type binding = { name : string located; value : expr located }
+type require = { message : string located; predicate : expr located }
+type statement = Binding of binding | Require of require
+type program = statement located list
 
-type program = binding located list
-
-type parse_error = {
-  span : span;
-  message : string;
-}
+type parse_error = { span : span; message : string }
 
 let position ~line ~column = { line; column }
-
 let point ~line ~column =
   let p = position ~line ~column in
   { start_pos = p; end_pos = p }
-
 let span ~line ~start_column ~end_column =
-  {
-    start_pos = position ~line ~column:start_column;
-    end_pos = position ~line ~column:end_column;
-  }
-
-let error ~line ~column message =
-  Error { span = point ~line ~column; message }
+  { start_pos = position ~line ~column:start_column;
+    end_pos = position ~line ~column:end_column }
+let error ~line ~column message = Error { span = point ~line ~column; message }
 
 let is_ident_start c =
   (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c = '_'
-
 let is_ident_char c = is_ident_start c || (c >= '0' && c <= '9')
 
-let skip_spaces line i =
-  let rec loop j =
-    if j < String.length line
-       && (line.[j] = ' ' || line.[j] = '\t' || line.[j] = '\r')
-    then loop (j + 1)
-    else j
-  in
-  loop i
+type token_kind =
+  | Ident of string | String of string | Integer of Z.t
+  | Lbracket | Rbracket | Semicolon | Colon | Dot
+  | In | Where | Apostrophe | Equal | Sum_op | Ge | Amp | Bar
+type token = { kind : token_kind; first : int; last : int }
 
-let keyword_at line i keyword =
-  let length = String.length keyword in
-  i + length <= String.length line
-  && String.sub line i length = keyword
-  &&
-  (i + length = String.length line || not (is_ident_char line.[i + length]))
-
-let parse_identifier ~line_no line i =
-  if i >= String.length line || not (is_ident_start line.[i]) then
-    error ~line:line_no ~column:(i + 1) "expected an identifier"
-  else
-    let rec last j =
-      if j < String.length line && is_ident_char line.[j] then last (j + 1)
-      else j
+let lex ~line_no line =
+  let fail column message = error ~line:line_no ~column message in
+  let rec loop i acc =
+    let i =
+      let rec skip j =
+        if j < String.length line &&
+           (line.[j] = ' ' || line.[j] = '\t' || line.[j] = '\r')
+        then skip (j + 1) else j
+      in skip i
     in
-    let next = last i in
-    Ok
-      ( String.sub line i (next - i),
-        next,
-        span ~line:line_no ~start_column:(i + 1) ~end_column:(next + 1) )
-
-let parse_projection ~line_no line i =
-  match parse_identifier ~line_no line i with
-  | Error _ as error -> error
-  | Ok (first, next, first_span) ->
-      let rec loop parts j last_end_column =
-        let j = skip_spaces line j in
-        if j < String.length line && line.[j] = '.' then
-          let after_dot = skip_spaces line (j + 1) in
-          (match
-             if after_dot >= String.length line
-                || not (is_ident_start line.[after_dot])
-             then
-               error ~line:line_no ~column:(j + 1)
-                 "expected an identifier after `.`"
-             else parse_identifier ~line_no line after_dot
-           with
-          | Error _ as error -> error
-          | Ok (part, next_part, part_span) ->
-              loop (part :: parts) next_part part_span.end_pos.column)
-        else
-          Ok (first :: List.rev parts, j, last_end_column)
-      in
-      loop [] next first_span.end_pos.column
-
-let parse_string ~line_no line i =
-  let buffer = Buffer.create 16 in
-  let rec loop j =
-    if j >= String.length line then
-      error ~line:line_no ~column:(i + 1) "unterminated string literal"
+    if i >= String.length line then Ok (List.rev acc)
     else
-      match line.[j] with
+      let one kind = loop (i + 1) ({ kind; first = i; last = i + 1 } :: acc) in
+      match line.[i] with
+      | '[' -> one Lbracket | ']' -> one Rbracket | ';' -> one Semicolon
+      | ':' -> one Colon | '.' -> one Dot | '\'' -> one Apostrophe
+      | '=' when i + 1 < String.length line && line.[i + 1] = '=' ->
+          fail (i + 1) "unexpected `==`; use single `=`"
+      | '=' -> one Equal
+      | '&' -> one Amp
+      | '|' -> one Bar
+      | '+' when i + 1 < String.length line && line.[i + 1] = '/' ->
+          loop (i + 2) ({ kind = Sum_op; first = i; last = i + 2 } :: acc)
+      | '>' when i + 1 < String.length line && line.[i + 1] = '=' ->
+          loop (i + 2) ({ kind = Ge; first = i; last = i + 2 } :: acc)
       | '"' ->
-          Ok
-            ( Buffer.contents buffer,
-              j + 1,
-              span ~line:line_no ~start_column:(i + 1) ~end_column:(j + 2) )
-      | '\\' when j + 1 < String.length line ->
-          (match line.[j + 1] with
-          | '"' | '\\' as escaped ->
-              Buffer.add_char buffer escaped;
-              loop (j + 2)
-          | _ ->
-              error ~line:line_no ~column:(j + 1)
-                "only \\\" and \\\\ escapes are supported")
-      | '\\' ->
-          error ~line:line_no ~column:(j + 1) "unterminated string escape"
-      | c ->
-          Buffer.add_char buffer c;
-          loop (j + 1)
+          let buffer = Buffer.create 16 in
+          let rec string_loop j =
+            if j >= String.length line then fail (i + 1) "unterminated string literal"
+            else match line.[j] with
+            | '"' ->
+                loop (j + 1)
+                  ({ kind = String (Buffer.contents buffer);
+                     first = i; last = j + 1 } :: acc)
+            | '\\' when j + 1 < String.length line ->
+                (match line.[j + 1] with
+                 | '"' | '\\' as c -> Buffer.add_char buffer c; string_loop (j + 2)
+                 | _ -> fail (j + 1) "only \\\" and \\\\ escapes are supported")
+            | '\\' -> fail (j + 1) "unterminated string escape"
+            | c -> Buffer.add_char buffer c; string_loop (j + 1)
+          in string_loop (i + 1)
+      | ('-' | '0' .. '9') ->
+          if line.[i] = '-' &&
+             (i + 1 >= String.length line ||
+              line.[i + 1] < '0' || line.[i + 1] > '9')
+          then fail (i + 1) "unexpected character"
+          else
+          let rec last j =
+            if j < String.length line && line.[j] >= '0' && line.[j] <= '9'
+            then last (j + 1) else j
+          in
+          let next = last (if line.[i] = '-' then i + 1 else i) in
+          let text = String.sub line i (next - i) in
+          loop next ({ kind = Integer (Z.of_string text);
+                       first = i; last = next } :: acc)
+      | c when is_ident_start c ->
+          let rec last j =
+            if j < String.length line && is_ident_char line.[j] then last (j + 1)
+            else j
+          in
+          let next = last (i + 1) in
+          let text = String.sub line i (next - i) in
+          let kind =
+            if text = "in" then In
+            else if text = "where" then Where
+            else Ident text
+          in
+          loop next ({ kind; first = i; last = next } :: acc)
+      | _ -> fail (i + 1) "unexpected character"
   in
-  loop (i + 1)
+  loop 0 []
 
-let parse_expression ~line_no line i =
-  let start = skip_spaces line i in
-  if start + 2 <= String.length line && String.sub line start 2 = "+/" then
-    let operand = skip_spaces line (start + 2) in
-    match parse_projection ~line_no line operand with
-    | Error _ as error -> error
-    | Ok (path, next, end_column) ->
-        let trailing = skip_spaces line next in
-        if trailing <> String.length line then
-          error ~line:line_no ~column:(trailing + 1)
-            "unexpected text after reduction expression"
-        else
-          Ok
-            {
-              node =
-                Reduction
-                  ( Sum,
-                    {
-                      node = Projection path;
-                      span =
-                        span ~line:line_no ~start_column:(operand + 1)
-                          ~end_column;
-                    } );
-              span =
-                span ~line:line_no ~start_column:(start + 1) ~end_column;
-            }
-  else if start < String.length line && line.[start] = '"' then
-    match parse_string ~line_no line start with
-    | Ok (literal, next, literal_span) ->
-        let after_literal = skip_spaces line next in
-        if not (keyword_at line after_literal "in") then
-          error ~line:line_no ~column:(after_literal + 1)
-            "expected `in` after string literal"
-        else
-          let projection_start = skip_spaces line (after_literal + 2) in
-          (match parse_projection ~line_no line projection_start with
-          | Error _ as error -> error
-          | Ok (path, projection_next, projection_end) ->
-              let trailing = skip_spaces line projection_next in
-              if trailing <> String.length line then
-                error ~line:line_no ~column:(trailing + 1)
-                  "unexpected text after membership expression"
-              else
-                Ok
-                  {
-                    node =
-                      Membership
-                        ( { node = String_literal literal; span = literal_span },
-                          {
-                            node = Projection path;
-                            span =
-                              span ~line:line_no
-                                ~start_column:(projection_start + 1)
-                                ~end_column:projection_end;
-                          } );
-                    span =
-                      span ~line:line_no
-                        ~start_column:literal_span.start_pos.column
-                        ~end_column:projection_end;
-                  })
-    | Error _ as error -> error
-  else
-    match parse_projection ~line_no line start with
-    | Error _ as error -> error
-    | Ok (path, next, end_column) ->
-        let trailing = skip_spaces line next in
-        if trailing <> String.length line then
-          error ~line:line_no ~column:(trailing + 1)
-            "unexpected text after projection"
-        else
-          Ok
-            {
-              node = Projection path;
-              span =
-                span ~line:line_no ~start_column:(start + 1) ~end_column;
-            }
+type parser = { line_no : int; tokens : token array; mutable index : int }
+let current p =
+  if p.index < Array.length p.tokens then Some p.tokens.(p.index) else None
+let take p = let t = current p in Option.iter (fun _ -> p.index <- p.index + 1) t; t
+let at p kind = match current p with Some t -> t.kind = kind | None -> false
+let tok_span p first last =
+  span ~line:p.line_no ~start_column:(first + 1) ~end_column:(last + 1)
+let located p node first last = { node; span = tok_span p first last }
+let parse_fail p message =
+  let column = match current p with Some t -> t.first + 1
+               | None -> (match Array.to_list p.tokens |> List.rev with
+                          | t :: _ -> t.last | [] -> 1)
+  in error ~line:p.line_no ~column message
 
-let parse_line ~line_no line =
-  let first = skip_spaces line 0 in
-  if first = String.length line then Ok None
-  else
-    match parse_identifier ~line_no line first with
-    | Error _ as error -> error
-    | Ok (name, after_name, name_span) ->
-        let colon = skip_spaces line after_name in
-        if colon >= String.length line || line.[colon] <> ':' then
-          error ~line:line_no ~column:(colon + 1)
-            "expected `:` after binding name"
+let expect p kind message =
+  match current p with
+  | Some t when t.kind = kind -> ignore (take p); Ok t
+  | _ -> parse_fail p message
+
+let rec parse_expr p = parse_or p
+and parse_or p =
+  match parse_and p with
+  | Error _ as e -> e
+  | Ok left ->
+      let rec loop left =
+        if at p Bar then
+          (ignore (take p);
+           match parse_and p with
+           | Error _ as e -> e
+           | Ok right ->
+               loop (located p (Boolean_or (left, right))
+                       (left.span.start_pos.column - 1)
+                       (right.span.end_pos.column - 1)))
+        else Ok left
+      in
+      loop left
+and parse_and p =
+  match parse_where p with
+  | Error _ as e -> e
+  | Ok left ->
+      let rec loop left =
+        if at p Amp then
+          (ignore (take p);
+           match parse_where p with
+           | Error _ as e -> e
+           | Ok right ->
+               loop (located p (Boolean_and (left, right))
+                       (left.span.start_pos.column - 1)
+                       (right.span.end_pos.column - 1)))
+        else Ok left
+      in
+      loop left
+and parse_where p =
+  match parse_ge p with
+  | Error _ as e -> e
+  | Ok source ->
+      if at p Where then
+        (match take p with
+         | None -> parse_fail p "expected `where`"
+         | Some _ ->
+         match parse_ge p with
+         | Error _ as e -> e
+         | Ok mask ->
+             Ok (located p (Mask_where (source, mask))
+                   (source.span.start_pos.column - 1)
+                   (mask.span.end_pos.column - 1)))
+      else Ok source
+and parse_ge p =
+  match parse_equality p with
+  | Error e -> Error e
+  | Ok left ->
+      if at p Ge then
+        (match take p with
+         | None -> parse_fail p "expected `>=`"
+         | Some _ ->
+             (match parse_equality p with
+              | Error e -> Error e
+              | Ok right -> Ok (located p (Greater_equal (left, right))
+                                  (left.span.start_pos.column - 1)
+                                  (right.span.end_pos.column - 1))))
+      else Ok left
+and parse_equality p =
+  match parse_sum p with
+  | Error _ as e -> e
+  | Ok left ->
+      if at p Equal then
+       (ignore (take p);
+        match parse_sum p with
+        | Error _ as e -> e
+        | Ok right ->
+            Ok (located p (Equality_each (left, right))
+                  (left.span.start_pos.column - 1)
+                  (right.span.end_pos.column - 1)))
+      else Ok left
+and parse_sum p =
+  if at p Sum_op then
+    match take p with
+    | None -> parse_fail p "expected `+/`"
+    | Some op ->
+        match parse_membership p with
+        | Error _ as e -> e
+        | Ok operand -> Ok (located p (Reduction (Sum, operand))
+                             op.first (operand.span.end_pos.column - 1))
+  else parse_membership p
+and parse_membership p =
+  match parse_int_each p with
+  | Error _ as e -> e
+  | Ok left ->
+      if at p In then
+        (ignore (take p);
+         match parse_int_each p with
+         | Error _ as e -> e
+         | Ok right -> Ok (located p (Membership (left, right))
+                             (left.span.start_pos.column - 1)
+                             (right.span.end_pos.column - 1)))
+      else Ok left
+and parse_int_each p =
+  if at p (Ident "int") || at p (Ident "credential") ||
+     at p (Ident "lovelace") then
+    (match take p with
+     | None -> parse_fail p "expected contiguous apostrophe"
+     | Some first ->
+        (* The lexer intentionally keeps [int'] distinct from an identifier. *)
+        (match current p with
+         | Some { kind = Apostrophe; first = apostrophe_first; _ }
+           when apostrophe_first = first.last ->
+             ignore (take p);
+             (match parse_primary p with
+              | Error _ as e -> e
+              | Ok operand ->
+                  let node =
+                    match first.kind with
+                    | Ident "int" -> Some (Int_each operand)
+                    | Ident "credential" -> Some (Credential_each operand)
+                    | Ident "lovelace" -> Some (Lovelace_of operand)
+                    | _ -> None
+                  in
+                  (match node with
+                   | Some node ->
+                       Ok (located p node first.first
+                             (operand.span.end_pos.column - 1))
+                   | None -> parse_fail p "expected a prefix expression"))
+         | _ ->
+             if first.kind = Ident "int" || first.kind = Ident "lovelace"
+             then parse_primary_after_ident p first
+             else parse_fail p "expected contiguous apostrophe"))
+  else parse_primary p
+and parse_primary_after_ident p first =
+  let rec parts values last =
+    if at p Dot then
+      (ignore (take p);
+       match current p with
+       | Some { kind = Ident value; last = next; _ } ->
+           ignore (take p); parts (value :: values) next
+       | _ -> parse_fail p "expected an identifier after `.`")
+    else Ok (List.rev values, last)
+  in
+  let initial =
+    match first.kind with
+    | Ident s -> Ok s
+    | _ -> parse_fail p "expected an identifier"
+  in
+  match initial with
+  | Error _ as e -> e
+  | Ok initial ->
+  match parts [initial] first.last with
+  | Error _ as e -> e
+  | Ok (path, last) ->
+      (match path with
+       | [ name ] -> Ok (located p (Name name) first.first last)
+       | _ -> Ok (located p (Projection path) first.first last))
+and parse_primary p =
+  match take p with
+  | None -> parse_fail p "expected an expression"
+  | Some { kind = String value; first; last } ->
+      Ok (located p (String_literal value) first last)
+  | Some { kind = Integer value; first; last } ->
+      Ok (located p (Integer_literal value) first last)
+  | Some ({ kind = Ident "lookup"; first; _ } as lookup) when at p Lbracket ->
+      ignore lookup;
+      ignore (take p);
+      (match parse_expr p with
+       | Error _ as e -> e
+       | Ok source ->
+           match expect p Semicolon "expected `;` after lookup source" with
+            | Error _ as e -> e
+            | Ok _ ->
+                match parse_expr p with
+                 | Error _ as e -> e
+                 | Ok key ->
+                     let default =
+                       if at p Semicolon then
+                         (ignore (take p);
+                          (match current p with
+                          | Some { kind = Ident "default"; _ } ->
+                              ignore (take p);
+                              (match expect p Colon "expected `:` after `default`" with
+                               | Error e -> Error e
+                               | Ok _ ->
+                                   (match current p with
+                                    | Some { kind = Integer _; _ } ->
+                                        (match parse_primary p with
+                                         | Error e -> Error e
+                                         | Ok value -> Ok (Some value))
+                                    | _ -> parse_fail p "expected an integer"))
+                          | _ -> Ok None))
+                       else Ok None
+                     in
+                     (match default with
+                      | Error _ as e -> e
+                      | Ok default ->
+                          match expect p Rbracket "expected `]` after lookup" with
+                          | Error _ as e -> e
+                          | Ok close ->
+                              Ok (located p (Lookup (source, key, default)) first
+                                    close.last)))
+  | Some { kind = Ident value; first; last } ->
+      parse_primary_after_ident p { kind = Ident value; first; last }
+  | Some { kind = Lbracket; first; _ } ->
+      let rec elements acc =
+        if at p Rbracket then
+          if acc = [] then parse_fail p "array literals must be nonempty"
+          else
+            (match take p with
+             | None -> parse_fail p "expected `]`"
+             | Some close ->
+                 let values = List.rev acc in
+                 let tag = function
+                   | { node = String_literal _; _ } -> Some `String
+                   | { node = Integer_literal _; _ } -> Some `Integer
+                   | _ -> None
+                 in
+                 (match values with
+                  | first_value :: rest ->
+                      (match tag first_value with
+                      | Some first_tag
+                        when List.for_all (fun value -> tag value = Some first_tag) rest ->
+                          Ok (located p (Array_literal values) first close.last)
+                      | _ ->
+                          parse_fail p
+                            "array literal elements must be homogeneous strings or integers")
+                  | [] -> parse_fail p "array literals must be nonempty"))
         else
-          let expression_start = colon + 1 in
-          (match parse_expression ~line_no line expression_start with
-          | Error _ as error -> error
+          match parse_expr p with
+          | Error _ as e -> e
           | Ok value ->
-              Ok
-                (Some
-                   {
-                     node = { name = { node = name; span = name_span }; value };
-                     span =
-                       {
-                         start_pos = name_span.start_pos;
-                         end_pos = value.span.end_pos;
-                       };
-                   }))
+              if at p Semicolon then
+                (ignore (take p); elements (value :: acc))
+              else if at p Rbracket then elements (value :: acc)
+              else parse_fail p "expected `;` or `]` in array literal"
+      in elements []
+  | Some _ -> parse_fail p "expected an expression"
+
+let parse_binding_line ~line_no line =
+  match lex ~line_no line with
+  | Error _ as e -> e
+  | Ok tokens ->
+      let p = { line_no; tokens = Array.of_list tokens; index = 0 } in
+      match current p with
+      | Some { kind = Ident name; first; last } ->
+          ignore (take p);
+          (match expect p Colon "expected `:` after binding name" with
+           | Error _ as e -> e
+           | Ok _ ->
+               (match parse_expr p with
+                | Error _ as e -> e
+                | Ok _value when current p <> None ->
+                    parse_fail p "unexpected text after expression"
+                | Ok value ->
+                    Ok (Binding { name = located p name first last; value }))
+          )
+      | _ -> parse_fail p "expected a binding name"
+
+let parse_require_line ~line_no line =
+  match lex ~line_no line with
+  | Error _ as e -> e
+  | Ok tokens ->
+      let p = { line_no; tokens = Array.of_list tokens; index = 0 } in
+      match current p with
+      | Some { kind = Ident "require"; _ } ->
+          ignore (take p);
+          (match expect p Lbracket "expected `[` after `require`" with
+           | Error _ as e -> e
+           | Ok _ ->
+               (match take p with
+                | Some { kind = String message; first = mf; last = ml }
+                  when message <> "" ->
+                    (match expect p Rbracket "expected `]` after require message" with
+                     | Error _ as e -> e
+                     | Ok _ ->
+                         (match parse_expr p with
+                          | Error _ as e -> e
+                          | Ok _predicate when current p <> None ->
+                              parse_fail p "unexpected text after require predicate"
+                          | Ok predicate ->
+                              Ok (Require { message = located p message mf (ml - 1);
+                                            predicate })))
+                | Some { kind = String _; _ } ->
+                    parse_fail p "require message must be a nonempty string"
+                | _ -> parse_fail p "require message must be a nonempty string"))
+      | _ -> parse_fail p "expected `require`"
 
 let parse source =
   let lines = String.split_on_char '\n' source in
-  let rec loop line_no seen acc = function
+  let rec loop line_no acc names = function
     | [] -> Ok (List.rev acc)
     | line :: rest ->
-        (match parse_line ~line_no line with
-        | Error _ as error -> error
-        | Ok None -> loop (line_no + 1) seen acc rest
-        | Ok (Some binding) ->
-            if List.mem binding.node.name.node seen then
-              Error
-                {
-                  span = binding.node.name.span;
-                  message =
-                    Printf.sprintf "duplicate binding name `%s`"
-                      binding.node.name.node;
-                }
-            else
-              loop (line_no + 1) (binding.node.name.node :: seen)
-                (binding :: acc) rest)
-  in
-  loop 1 [] [] lines
+        let first =
+          let rec skip i =
+            if i < String.length line &&
+               (line.[i] = ' ' || line.[i] = '\t' || line.[i] = '\r')
+            then skip (i + 1) else i
+          in skip 0
+        in
+        if first = String.length line then loop (line_no + 1) acc names rest
+        else
+          let parsed =
+            if String.length line - first >= 7 &&
+               String.sub line first 7 = "require"
+            then parse_require_line ~line_no line
+            else parse_binding_line ~line_no line
+          in
+          (match parsed with
+           | Error _ as e -> e
+           | Ok statement ->
+               (match statement with
+                | Binding binding when List.mem binding.name.node names ->
+                    Error { span = binding.name.span;
+                            message = Printf.sprintf
+                              "duplicate binding name `%s`" binding.name.node }
+                | _ ->
+               let s = { node = statement; span =
+                 match statement with
+                 | Binding b -> { start_pos = b.name.span.start_pos;
+                                  end_pos = b.value.span.end_pos }
+                 | Require r -> { start_pos =
+                                    position ~line:line_no ~column:(first + 1);
+                                  end_pos = r.predicate.span.end_pos } } in
+               loop (line_no + 1) (s :: acc)
+                 (match statement with
+                  | Binding b -> b.name.node :: names
+                  | Require _ -> names) rest))
+  in loop 1 [] [] lines
 
 let escape_string value =
-  let buffer = Buffer.create (String.length value + 2) in
-  String.iter
-    (fun c ->
-      if c = '"' || c = '\\' then Buffer.add_char buffer '\\';
-      Buffer.add_char buffer c)
-    value;
-  Buffer.contents buffer
+  let b = Buffer.create (String.length value + 2) in
+  String.iter (fun c -> if c = '"' || c = '\\' then Buffer.add_char b '\\';
+                         Buffer.add_char b c) value;
+  Buffer.contents b
 
-let rec pretty_expr expression =
-  match expression.node with
-  | String_literal value -> Printf.sprintf "\"%s\"" (escape_string value)
+let rec pretty_expr e =
+  match e.node with
+  | String_literal s -> Printf.sprintf "\"%s\"" (escape_string s)
+  | Integer_literal z -> Z.to_string z
+  | Array_literal values -> "[" ^ String.concat "; " (List.map pretty_expr values) ^ "]"
+  | Name name -> name
   | Projection path -> String.concat "." path
-  | Membership (literal, projection) ->
-      Printf.sprintf "%s in %s" (pretty_expr literal) (pretty_expr projection)
-  | Reduction (Sum, expression) -> "+/ " ^ pretty_expr expression
+  | Int_each value -> "int' " ^ pretty_expr value
+  | Membership (left, right) -> pretty_expr left ^ " in " ^ pretty_expr right
+  | Reduction (Sum, value) -> "+/ " ^ pretty_expr value
+  | Credential_each value -> "credential' " ^ pretty_expr value
+  | Lovelace_of value -> "lovelace' " ^ pretty_expr value
+  | Equality_each (left, right) -> pretty_expr left ^ " = " ^ pretty_expr right
+  | Mask_where (source, mask) -> pretty_expr source ^ " where " ^ pretty_expr mask
+  | Greater_equal (left, right) -> pretty_expr left ^ " >= " ^ pretty_expr right
+  | Boolean_and (left, right) -> pretty_expr left ^ " & " ^ pretty_expr right
+  | Boolean_or (left, right) -> pretty_expr left ^ " | " ^ pretty_expr right
+  | Lookup (source, key, default) ->
+      let suffix = match default with
+        | None -> "]" | Some value -> "; default:" ^ pretty_expr value ^ "]"
+      in "lookup[" ^ pretty_expr source ^ "; " ^ pretty_expr key ^ suffix
 
 let pretty program =
-  program
-  |> List.map (fun binding ->
-         Printf.sprintf "%s: %s" binding.node.name.node
-           (pretty_expr binding.node.value))
+  List.map (fun statement ->
+    match statement.node with
+    | Binding b -> b.name.node ^ ": " ^ pretty_expr b.value
+    | Require r -> "require[" ^ Printf.sprintf "\"%s\"" (escape_string r.message.node)
+                   ^ "] " ^ pretty_expr r.predicate) program
   |> String.concat "\n"
 
-let string_of_position position =
-  Printf.sprintf "line %d, column %d" position.line position.column
-
-let string_of_span span =
-  Printf.sprintf "%s-%s" (string_of_position span.start_pos)
-    (string_of_position span.end_pos)
-
-let string_of_parse_error error =
-  Printf.sprintf "karda syntax %s: %s" (string_of_span error.span)
-    error.message
+let string_of_position p = Printf.sprintf "line %d, column %d" p.line p.column
+let string_of_span s = Printf.sprintf "%s-%s" (string_of_position s.start_pos)
+    (string_of_position s.end_pos)
+let string_of_parse_error e = Printf.sprintf "karda syntax %s: %s"
+    (string_of_span e.span) e.message

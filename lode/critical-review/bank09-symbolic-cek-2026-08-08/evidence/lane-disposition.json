@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "observedAt": "2026-08-08",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-w10-symcek-core",
+  "branch": "blaster/harden-w10-symbolic-cek-core",
+  "base": "8ef92f55464169db818ca57c8eb092d2bfcc4d4c",
+  "tip": "8ef92f55464169db818ca57c8eb092d2bfcc4d4c",
+  "commitsAfterBase": [],
+  "trackedDiffPaths": [],
+  "untrackedPaths": [
+    "scripts/run_descendant_rss_timeout.py",
+    "scripts/test_run_descendant_rss_timeout.sh",
+    "test/blaster_wave10_stage1a/"
+  ],
+  "acceptedFiles": [],
+  "mergeDisposition": "reject; no integration"
+}

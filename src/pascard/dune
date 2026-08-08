@@ -10,10 +10,14 @@
 (library
  (name cabol_pascard)
  (public_name cabol.pascard)
- (libraries cabol.backend cabol.cps cabol.common cabol.kernel cabol.uplc zarith)
+ (libraries cabol.backend cabol.cps cabol.common cabol.kernel cabol.uplc zarith unix yojson)
  (modules
   pascard
   ast
+  surface_ast
+  pascore
+  surface_resolve
+  surface_bridge
   assign
   lower
   lexer
@@ -26,7 +30,11 @@
   host_codec
   bound_coll
   residual_sc
-  residual_sc_surface))
+  residual_sc_surface
+  vesting_portfolio
+  flagship_envelope
+  flagship_process)
+ (private_modules flagship_process))
 
 (executable
  (public_name pascard)

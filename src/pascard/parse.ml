@@ -134,6 +134,34 @@ let has_column_loc (msg : string) : bool =
   in
   scan 0
 
+let has_pasc_code (msg : string) : bool =
+  let n = String.length msg in
+  let rec scan i =
+    if i + 6 > n then false
+    else if String.sub msg i 6 = "PASC-E" then true
+    else scan (i + 1)
+  in
+  scan 0
+
+let looks_like_wirth_source (src : string) =
+  let lexbuf = Lexing.from_string src in
+  let saw_program = ref false in
+  let saw_begin = ref false in
+  let rec scan () =
+    if !saw_program && !saw_begin then true
+    else
+      match Lexer.token lexbuf with
+      | Parser.PROGRAM ->
+          saw_program := true;
+          scan ()
+      | Parser.BEGIN_KW ->
+          saw_begin := true;
+          scan ()
+      | Parser.EOF -> false
+      | _ -> scan ()
+  in
+  try scan () with Lexer.Error _ -> !saw_program && !saw_begin
+
 let line_number_from_loc (msg : string) : int option =
   let n = String.length msg in
   let rec find i =
@@ -199,7 +227,7 @@ let menhir_of_string (src : string) : (program, string) result =
       let col = pos.pos_cnum - pos.pos_bol in
       Error
         (Printf.sprintf
-           "PasCard parse: line %d: syntax error near column %d (unexpected \
+           "PasCard parse: PASC-E2001: line %d: syntax error near column %d (unexpected \
             token or incomplete construct; check if/case/function closers, \
             require-*/when patterns)"
            pos.pos_lnum col)
@@ -207,6 +235,9 @@ let menhir_of_string (src : string) : (program, string) result =
 let of_string (src : string) : (program, string) result =
   match menhir_of_string src with
   | Ok p -> Ok p
+  | Error menhir_err
+    when has_pasc_code menhir_err && looks_like_wirth_source src ->
+      Error menhir_err
   | Error menhir_err -> (
       (* Fall back to recursive-descent for richer diagnostics / edge cases. *)
       match Parse_rd.of_string src with

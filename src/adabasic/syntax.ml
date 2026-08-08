@@ -12,6 +12,9 @@ type span = {
 type keyword =
   | Program
   | Contract
+  | Target
+  | Validator
+  | Parameter
   | Dim
   | Let
   | Const
@@ -22,8 +25,16 @@ type keyword =
   | Select
   | Case
   | For
+  | Each
+  | In
+  | Transaction
+  | Outputs
+  | Up
+  | Sum
+  | Into
   | Next
   | Function
+  | Return
   | Require
   | Accept
   | Reject
@@ -34,8 +45,14 @@ type keyword =
   | Type
   | Is
   | Enum
+  | Record
+  | List
+  | Of
+  | Max
   | True
   | False
+  | And
+  | Or
 
 type punctuation =
   | LParen
@@ -88,6 +105,9 @@ let logical_tokens (line : logical_line) = line.tokens
 let keyword_name = function
   | Program -> "PROGRAM"
   | Contract -> "CONTRACT"
+  | Target -> "TARGET"
+  | Validator -> "VALIDATOR"
+  | Parameter -> "PARAMETER"
   | Dim -> "DIM"
   | Let -> "LET"
   | Const -> "CONST"
@@ -98,8 +118,16 @@ let keyword_name = function
   | Select -> "SELECT"
   | Case -> "CASE"
   | For -> "FOR"
+  | Each -> "EACH"
+  | In -> "IN"
+  | Transaction -> "TRANSACTION"
+  | Outputs -> "OUTPUTS"
+  | Up -> "UP"
+  | Sum -> "SUM"
+  | Into -> "INTO"
   | Next -> "NEXT"
   | Function -> "FUNCTION"
+  | Return -> "RETURN"
   | Require -> "REQUIRE"
   | Accept -> "ACCEPT"
   | Reject -> "REJECT"
@@ -110,13 +138,22 @@ let keyword_name = function
   | Type -> "TYPE"
   | Is -> "IS"
   | Enum -> "ENUM"
+  | Record -> "RECORD"
+  | List -> "LIST"
+  | Of -> "OF"
+  | Max -> "MAX"
   | True -> "TRUE"
   | False -> "FALSE"
+  | And -> "AND"
+  | Or -> "OR"
 
 let keyword_of_word word =
   match String.uppercase_ascii word with
   | "PROGRAM" -> Some Program
   | "CONTRACT" -> Some Contract
+  | "TARGET" -> Some Target
+  | "VALIDATOR" -> Some Validator
+  | "PARAMETER" -> Some Parameter
   | "DIM" -> Some Dim
   | "LET" -> Some Let
   | "CONST" -> Some Const
@@ -127,8 +164,15 @@ let keyword_of_word word =
   | "SELECT" -> Some Select
   | "CASE" -> Some Case
   | "FOR" -> Some For
+  | "EACH" -> Some Each
+  | "IN" -> Some In
+  | "TRANSACTION" -> Some Transaction
+  | "OUTPUTS" -> Some Outputs
+  | "UP" -> Some Up
+  | "INTO" -> Some Into
   | "NEXT" -> Some Next
   | "FUNCTION" -> Some Function
+  | "RETURN" -> Some Return
   | "REQUIRE" -> Some Require
   | "ACCEPT" -> Some Accept
   | "REJECT" -> Some Reject
@@ -139,8 +183,14 @@ let keyword_of_word word =
   | "TYPE" -> Some Type
   | "IS" -> Some Is
   | "ENUM" -> Some Enum
+  | "RECORD" -> Some Record
+  | "LIST" -> Some List
+  | "OF" -> Some Of
+  | "MAX" -> Some Max
   | "TRUE" -> Some True
   | "FALSE" -> Some False
+  | "AND" -> Some And
+  | "OR" -> Some Or
   | _ -> None
 
 let position filename line column = { filename; line; column }

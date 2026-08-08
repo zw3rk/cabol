@@ -1,0 +1,106 @@
+(** Typed PasCard core for the located P3 scalar seam.
+
+    Names in this module are resolved bindings or nominal declarations; no
+    unresolved identifier or overload remains.  Integer payloads use [Z.t].
+    The integer IDs are resolution-local and deterministic. *)
+
+type scalar =
+  | Integer
+  | Boolean
+  | PaymentKeyHash
+  | Lovelace
+  | PosixTime
+  | ScriptContext
+
+type nominal_kind = Enum | Variant
+type type_id = int
+type constructor_id = int
+type binding_id = int
+
+type nominal = {
+  id : type_id;
+  spelling : string;
+  kind : nominal_kind;
+  span : Surface_ast.span;
+}
+
+type typ =
+  | Scalar of scalar
+  | Nominal of nominal
+
+type constructor = {
+  id : constructor_id;
+  owner : nominal;
+  spelling : string;
+  fields : typ list;
+  span : Surface_ast.span;
+}
+
+type nominal_decl = {
+  nominal : nominal;
+  constructors : constructor list;
+  span : Surface_ast.span;
+}
+
+type binding = {
+  id : binding_id;
+  spelling : string;
+  typ : typ;
+  immutable : bool;
+  declaration_span : Surface_ast.span;
+}
+
+type expr =
+  | Integer_literal of Z.t * Surface_ast.span
+  | Boolean_literal of bool * Surface_ast.span
+  | Payment_key_hash_literal of string * Surface_ast.span
+  | Lovelace_literal of Z.t * Surface_ast.span
+  | Posix_time_literal of Z.t * Surface_ast.span
+  | Variable of binding * Surface_ast.span
+
+type predicate =
+  | Signed_by of expr
+  | Signer_count_at_least of expr * expr list
+  | Validity_starts_at_or_after of expr
+  | Value_paid_to_at_least of expr * expr
+
+type case_arm = {
+  constructor : constructor;
+  bindings : binding list;
+  body : statement list;
+  span : Surface_ast.span;
+}
+
+and statement =
+  | Accept of Surface_ast.span
+  | Require of predicate * Surface_ast.span
+  | Assign of {
+      target : binding;
+      value : expr;
+      span : Surface_ast.span;
+    }
+  | Block of {
+      declarations : binding list;
+      body : statement list;
+      span : Surface_ast.span;
+    }
+  | Case of {
+      scrutinee : expr;
+      arms : case_arm list;
+      default : statement list;
+      span : Surface_ast.span;
+    }
+
+type program = {
+  name : string;
+  name_span : Surface_ast.span;
+  parameters : binding list;
+  types : nominal_decl list;
+  declarations : binding list;
+  body : statement list;
+  span : Surface_ast.span;
+}
+
+val expr_span : expr -> Surface_ast.span
+val statement_span : statement -> Surface_ast.span
+val equal_semantic : program -> program -> bool

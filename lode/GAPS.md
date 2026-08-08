@@ -1,3 +1,32 @@
+## 2026-08-08 wave-10 symbolic CEK prerequisite — DEFERRED
+
+The proof-carrying symbolic-naming hypothesis was not falsified, but it did not
+reach bank-09. Synthetic Stage 1A exceeded its six-command cap (8 wrapper
+records; 10 literal heavyweight commands), and its resource wrapper did not
+establish cleanup for descendants that change process group or for internal
+failures after launch. The final Lean source has no fresh accepted olean and
+did not pass fixed-root negative, root-dependency, determinism, provenance, or
+axiom gates. H1 remains deferred; H2 was skipped. The smallest prerequisite is
+an escaped-PGID plus post-launch-failure wrapper test before any new Lean run.
+See `lode/critical-review/bank09-symbolic-cek-2026-08-08/`.
+
+## 2026-08-08 wave-9 congruence certificate — DEFERRED
+
+The Wave-9 closeout is **DEFERRED**, neither `Valid` nor `Falsified`, with
+`newValidOrFalsifiedClaim=false`. Lane A's real interface does not support the
+actual `Option Integer` account input/output observations or the nine-field
+semantics. Lane B's exact locally recomputed terminal/branch swap is accepted
+with unchanged root/source identity, so its advertised positives are
+insufficient. Lane C was correctly not created.
+
+Smallest measured frontiers, in order: (1) typed `Option Integer`
+observation/value/equality support in the checker interface; (2)
+content-stable transitive committed-root representation and exact local swap
+control in the extractor; (3) genuine normalized structured CEK residual trace
+emitter/artifact; only then semantic connection to the actual product and
+Lane C. Product **24/24**, UniversalLift **6/7**, and the free-leaf boundary
+are unchanged.
+
 ## 2026-08-08 wave-6 U1′ — bank-09 UniversalLift honest still-deferred (6/7); CEK prep lands but final closure hangs
 
 WO-C / WO-C REPAIR1 (bank09-ul lane). Bounded outcome, **no 7/7 claim, no

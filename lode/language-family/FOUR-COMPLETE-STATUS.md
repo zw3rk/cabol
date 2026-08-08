@@ -1,15 +1,49 @@
-# Four languages — full completion status (living)
+# Four languages — frozen historical residual completion record
 
-**Updated:** 2026-08-07 (W16 — KARD-4/5 closed via **worktree** real fusion maps + MM review)  
+**Updated:** 2026-08-09 (native live-context wave; W6–W16 closure remains frozen)
+
 **Goal:** [`GOAL-FOUR-LANGUAGES-COMPLETE.md`](./GOAL-FOUR-LANGUAGES-COMPLETE.md)
 
-Evidence: pascard **230** / adabasic **138** / cardalog **106** / karda **128**;
-Class A **8/8**; c01-agreement **pass=5**.
+> **Two completion boundaries:** the historical `GOAL-FOUR-LANGUAGES-COMPLETE.md`
+> residual/full-WP boundary remains frozen and closed on its recorded W6–W16
+> evidence. The active
+> [2026-08-08 source-language identity programme](./GOAL-PROMPT-FOUR-LANGUAGE-IDENTITY-2026-08-08.md)
+> is a separate, stricter goal and is **incomplete in all four languages**. The
+> historical “Goal complete?” answer below applies only to the frozen
+> residual/full-WP boundary, not to source-language identity.
+
+## Current identity-programme status — incomplete
+
+The active identity goal requires each flagship to use its normal located
+parser, typed domain representation, and shared backend. The current clean
+controller snapshot is: PasCard **363 tests** plus examples; AdaBasic **344
+tests** plus **9 examples**; CardaLog **372 tests** plus **8 examples**; Karda
+**338 tests**; backend **46** legacy backend tests plus **12** residual-SC-fragment
+tests; family portfolio **13 tests**. These totals are active-programme counts,
+not the historical W6–W16 evidence snapshot.
+
+| Language | Status | Active evidence / next blocker |
+|----------|--------|--------------------------------|
+| **PasCard** | **partial** | P6a/P6b foundations are committed: canonical predicates and normal lowering (`3ff75146`, `82501a53`), Wirth formatter/scalars and case/functions (`3bec6201`, `dd35b5c6`, `625f3de3`), native FC01/FC03 envelopes (`00e1e221`), and separate claim/refund vesting artifacts (`ebde71db`). P3 (`a29df043`) now adds an isolated normal-Menhir-first located surface bridge, case-insensitive scoped resolver, deterministic typed PasCore scalar/nominal layer, scrutinee-scoped constructors, `Z.t`, and exact FC01/FC03 typed-shape tests without changing the legacy/default compiler. P6c remains incomplete: bounded-set design approval is still pending; FC03 does not yet visibly use a typed collection, FC05 is absent, and maps remain unavailable on the normal residual routes and both vesting artifacts. |
+| **AdaBasic** | **partial** | A4c–A4f remain committed (`bb075c10`, `5e85d7d1`, `1153e985`, `120191dd`, `9e84060d`), but A4f remains fixture-injected and ignores live `ctx`. Shared A4g-S1/S1b substrate is `ee2eb37c` / `a2f9c5f8`; A4g-S2a is `eec95930`. A4g-S2b (`179e4a9a`) now strictly admits the checked canonical BasicCore recovery-vault shape and emits separate live Claim and Cancel artifacts. Claim is pretty **42,252**, compact **27,660**, map **16,967**, flat **502**, double-CBOR **508**, CPU **13,983,121**, memory **55,573**; Cancel is **9,229** / **7,677** / **5,215** / **158** / **162**, CPU **3,986,194**, memory **15,979**. Cancel meets the hard 8,000 compact cap but lacks 25% headroom. The legacy CLI still accepts only `PROGRAM`, so the identity `CONTRACT` example compiles through the checked library API rather than a heuristic CLI route. |
+| **CardaLog** | **partial** | C4i (`fdb72d14`) proves a canonical typed FC01 sum rule through Syntax, Checked, Planner, Reference, and one live output/validity residual: pretty **28,267**, compact **22,689**, map **13,231**, CPU **17,608,463**, memory **70,642**. C4j (`4a138fe4`) provides the native FC05 cancel half as a typed custodian fact joined with live signatories: pretty **11,619**, compact **10,067**, map **6,356**, CPU **5,387,178**, memory **22,110**. C5 (`facc7a36`) adds the separate canonical FC05 claim path through fixture-free planner extraction, exact six-witness Reference proof, and one live signer/payment/validity artifact: pretty **48,853**, compact **35,745**, map **20,628**, CPU **17,863,386**, memory **71,198**. Claim and cancel remain separate non-dispatch artifacts; negation, recursion, and derived Bag semantics remain fail-closed. |
+| **Karda** | **partial** | K4a/K5 fixture evidence remains (`11c7ad7e`, `f5843709`, `98758c84`, `f20e1a0d`). K6 (`286dc916`) lowers the exact canonical nine-node FC01 Array IR through a strict plan rebuild into one artifact over live teaching-layout outputs and validity: pretty **24,188**, compact **18,610**, map **11,394**, CPU **13,941,406**, memory **55,719**. K7 (`4dad3308`) now lowers the canonical six-node FC03 Array IR through live bounded signer counting with duplicate resistance and an M+1 pre-decode bound: pretty **33,705**, compact **24,367**, map **13,183**, CPU **20,457,143**, memory **89,928**. Both use honest fused-stage attribution over a teaching context layout; they are not ledger-complete decoders or CLI/default-route switches. FC05 remains fixture-residual. |
+
+The exact active measured envelopes are recorded in the detailed
+[language-readiness matrix](./LANGUAGE-READINESS.md). In particular, no active
+test total, Class A result, or C01 agreement result above should be read as a
+rerun of the historical W6–W16 gates.
 
 Orchestration: W6–W16 four-lane glm-lane; **closing KARD-4/5** review:
 `implementer/glm-lane-w16/karda/karda-review.md` (TIP `c2091a2e`).
 
 ---
+
+## Frozen historical W6–W16 residual/full-WP completion record
+
+Evidence: pascard **230** / adabasic **138** / cardalog **106** / karda **128**;
+Class A **8/8**; c01-agreement **pass=5**. These figures and claims remain
+historical evidence for the frozen residual/full-WP boundary only.
 
 ## Phase S — Substrate — **done**
 
@@ -46,7 +80,7 @@ RelCore residual; residual NAF; CLI binary tests; AUDIT-FREEZE.
 
 C01 residual SC suite; Class A 8/8; glm-lane orchestration W6–W16.
 
-## Goal complete?
+## Goal complete? — frozen residual/full-WP boundary only
 
 | Check | State |
 |-------|-------|

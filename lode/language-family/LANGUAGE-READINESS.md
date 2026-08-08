@@ -1,38 +1,51 @@
 # Language readiness matrix (living)
 
-**Updated:** 2026-08-08 (language-identity Wave 1; residual bars remain closed)
-**Full DoD:** see [`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md).  
-**Goal (full):** [`GOAL-FOUR-LANGUAGES-COMPLETE.md`](./GOAL-FOUR-LANGUAGES-COMPLETE.md)  
+**Updated:** 2026-08-09 (native live-context wave; identity bars remain open)
+
+**Historical residual/full-WP DoD:** see [`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md).
+
+**Historical residual/full-WP goal (closed):** [`GOAL-FOUR-LANGUAGES-COMPLETE.md`](./GOAL-FOUR-LANGUAGES-COMPLETE.md)
+
 **Goal (MVP, already closed):** [`GOAL-LANGUAGES-AMBITIOUS.md`](./GOAL-LANGUAGES-AMBITIOUS.md)
 
 Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 
-> **Scope warning:** “full completion” below is the historical
-> `GOAL-FOUR-LANGUAGES-COMPLETE` residual/product evidence boundary. It does
-> **not** mean that the four source languages yet satisfy their dossier
-> identities. The active identity programme requires each canonical flagship
-> to enter through the language's normal located parser, typed domain IR, and
-> shared backend. Those gates remain open and are tracked here separately.
+> **Two completion boundaries:** the historical `GOAL-FOUR-LANGUAGES-COMPLETE.md`
+> residual/full-WP boundary remains frozen and closed on its recorded W6–W16
+> evidence. The active 2026-08-08 source-language identity programme is a
+> separate, stricter goal and is **incomplete in all four languages**. Never
+> read either status as the other.
 
-**Goal-complete rule (§5):** every §3 MVP row (PASC-0…3, ABAS-0…2,
+**Historical ambitious-MVP goal-complete rule (§5):** every §3 MVP row (PASC-0…3, ABAS-0…2,
 CLOG-0…2, KARD-0…2, CABOL family C01 + Class A + agreement) must be
 `done` or `narrowed` with evidence — no silent open/partial leftovers.
 
-## Source-language identity programme (active)
+## Source-language identity programme (active; separate and incomplete)
 
 Baseline review: 2026-08-08. Goal prompt:
 [`GOAL-PROMPT-FOUR-LANGUAGE-IDENTITY-2026-08-08.md`](./GOAL-PROMPT-FOUR-LANGUAGE-IDENTITY-2026-08-08.md).
 
-| Language | Status | Wave-1 evidence | Still required for identity completion |
-|----------|--------|-----------------|----------------------------------------|
-| **PasCard** | **partial** | Residual scaffolding now fails closed: exactly one valid program, optional singleton `params ctx` / `purpose spending`, final bare accept, and honest public purpose override; **288/288** | Cardano predicates in ordinary Pascal AST/PasCore; canonical Wirth flagships; nominal typing, real flow semantics, spans/maps, bounded Pascal collections |
-| **AdaBasic** | **partial** | Direct terminals and loop bodies no longer overwrite silently; ordinary FOR requires explicit continuation terminal; non-empty `SC.OUTPUTS` bodies reject instead of disappearing; **203/203** plus examples | Compound-terminal compatibility decision; case-insensitive located syntax; typed BasicCore; normal residual intrinsics; native flagships and maps |
-| **CardaLog** | **partial** | Unsupported goals, duplicate singleton directives/rules, and unsafe rules fail closed; negation requires an earlier binder; surface enumeration is honestly `Nondet`; **165/165** plus 8 examples | Located typed Horn parser; modes/determinism declarations; real finite planner/SCC strata; typed Cardano extensional relations; normal RelCore flagships |
-| **Karda** | **partial** | Additive located `Karda.Syntax` wedge with immutable bindings, `tx` projections, membership, `+/`, pretty round-trip, and legacy characterization; **204/204** | Typed axes/shapes/keys and reference semantics; Array IR lowering; native map/filter/reduce flagships; audit-normal plan, real maps and costs |
+| Language | Status | Active evidence and next blocker |
+|----------|--------|-----------------------------------|
+| **PasCard** | **partial** | P6a/P6b foundations: canonical Cardano predicates and normal lowering (`3ff75146`, `82501a53`); Wirth formatter/scalars and case/functions (`3bec6201`, `dd35b5c6`, `625f3de3`); measured native FC01/FC03 envelopes (`00e1e221`); separate claim/refund vesting portfolio (`ebde71db`). Accept baselines: FC01 pretty **22,694**, compact **3,896**, flat **448**, double-CBOR **454**, CPU **13,297,951**, memory **52,669**; FC03 pretty **13,993**, compact **2,500**, flat **321**, double-CBOR **327**, CPU **7,991,308**, memory **33,385**. Maps on these normal residual routes are unavailable; this is not source-map completion. Separate vesting artifacts: claim pretty **11,274** / compact **2,268**; refund pretty **4,843** / compact **1,277**; both maps unavailable. P3 (`a29df043`) adds an isolated normal-Menhir-first located surface bridge, case-insensitive scoped resolution, deterministic typed PasCore scalar/nominal data, scrutinee-scoped constructors, `Z.t`, and exact FC01/FC03 typed-shape tests while leaving the legacy/default compiler unchanged. **P6c remains incomplete:** bounded-set design approval is pending, FC03 does not yet visibly use a typed collection, and FC05 is absent. |
+| **AdaBasic** | **partial** | A4c–A4f remain (`bb075c10`, `5e85d7d1`, `1153e985`, `120191dd`, `9e84060d`); A4f remains fixture-injected and ignores live `ctx`. A4e accept baselines remain A4c pretty **4,404**, compact **3,270**, flat **220**, double-CBOR **224**, map **3,083**, CPU **3,236,989**, memory **15,053**; A4d pretty **13,338**, compact **9,316**, flat **716**, double-CBOR **722**, map **7,499**, CPU **6,405,117**, memory **28,818**. Shared A4g-S1/S1b is `ee2eb37c` / `a2f9c5f8`; S1b M8 is pretty **39,360**, compact **24,768**, map **15,614**. S2a is `eec95930`; S2b (`179e4a9a`) now strictly admits the checked canonical BasicCore vault shape and emits separate live Claim and Cancel artifacts with real maps, same-artifact differential evidence, and costs. Claim: pretty **42,252**, compact **27,660**, map **16,967**, flat **502**, double-CBOR **508**, CPU **13,983,121**, memory **55,573**. Cancel: **9,229** / **7,677** / **5,215** / **158** / **162**, CPU **3,986,194**, memory **15,979**. Cancel meets the hard compact cap but lacks 25% headroom; the legacy CLI still accepts only `PROGRAM`, not the identity `CONTRACT` envelope. |
+| **CardaLog** | **partial** | C4i (`fdb72d14`) proves canonical typed FC01 Syntax→Checked→Planner→Reference authority and one live output/validity residual. Accept baseline: pretty **28,267**, compact **22,689**, map **13,231**, CPU **17,608,463**, memory **70,642**. C4j (`4a138fe4`) proves the FC05 cancel half as a typed `custodian(cust)` fact joined with live `tx_signatory`: pretty **11,619**, compact **10,067**, map **6,356**, CPU **5,387,178**, memory **22,110**. C5 (`facc7a36`) separately proves the canonical claim half through fixture-free planner policy extraction, exact planner identity and six-witness Reference proof, then one live signer/payment-M8/validity artifact: pretty **48,853**, compact **35,745**, map **20,628**, CPU **17,863,386**, memory **71,198**. C4j's planner bound 8 remains Reference-only because `signer_present` does not claim a runtime cap. Claim and cancel remain two non-dispatch artifacts; negation, recursion, and derived Bag semantics remain fail-closed. |
+| **Karda** | **partial** | K4a/K5 fixture evidence remains: FC01 fixture planning (`11c7ad7e`), FC05 action dispatch (`f5843709`), measured envelopes (`98758c84`), and audit reports (`f20e1a0d`). K6 (`286dc916`) strictly rebuilds the canonical nine-node FC01 Array IR before lowering one artifact over live teaching-layout outputs and validity. Baseline: pretty **24,188**, compact **18,610**, map **11,394**, CPU **13,941,406**, memory **55,719**. K7 (`4dad3308`) strictly rebuilds the canonical six-node FC03 Array IR before lowering live bounded authorized-signer counting; duplicate runtime signers cannot inflate the count, and M+1 is rejected before projection/decode. Baseline: pretty **33,705**, compact **24,367**, map **13,183**, CPU **20,457,143**, memory **89,928**. Both maps use honest fused-stage attribution over a teaching context layout; neither path is a ledger-complete decoder or CLI/default switch. FC05 remains fixture-residual, and `audit-normalize` / `plan` CLI integration remains open. |
 
-Combined controller gate after Wave 1: backend **46/46**, PasCard **288/288**,
-AdaBasic **203/203**, CardaLog **165/165**, Karda **204/204**, family portfolio
-**13/13**, and C01 agreement **16/16**.
+### Active controller test snapshot (2026-08-09)
+
+| Area | Current clean snapshot |
+|------|------------------------|
+| PasCard | **363 tests**, plus examples |
+| AdaBasic | **344 tests**, plus **9 examples** |
+| CardaLog | **372 tests**, plus **8 examples** |
+| Karda | **338 tests** |
+| Backend | **46** legacy backend tests plus **12** residual-SC-fragment tests |
+| Family portfolio | **13 tests** |
+
+These are active programme totals. Class A **8/8** and C01 agreement `pass=5`
+were rerun after this merge wave and remain green; the frozen historical rows
+below retain their original W6–W16 meaning.
 
 ---
 
@@ -95,15 +108,14 @@ AdaBasic **203/203**, CardaLog **165/165**, Karda **204/204**, family portfolio
 
 ---
 
-## Narrow residuals — MVP closed them; **full-completion reopens**
+## Narrow residuals — frozen historical closure at W16
 
-**Authority for full dossier DoD:** [`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md)
-(W12: some PASC WPs `done` with evidence; ABAS/CLOG/KARD bulk still open).  
-**MVP goal** (`GOAL-LANGUAGES-AMBITIOUS.md`) may treat rows above as
-`done`/`narrowed`. **GOAL-FOUR-LANGUAGES-COMPLETE** forbids treating the
-following as end states without evidence:
+**Authority for the historical residual/full-WP DoD:**
+[`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md). At final W16 all rows
+below were closed under that boundary. The active identity programme applies
+stricter normal-parser/typed-IR/live-context requirements and remains open.
 
-| ID | Residual | Full-completion status (W12) | Close when |
+| ID | Residual | Historical residual/full-WP status (W16) | Close when |
 |----|----------|------------------------------|------------|
 | **NR-CONSTR-CEK** | Constr payload field projection in CEK | **closed (full goal)** — residual Constr field + W15 surface when-bind residual lower | — |
 | **NR-SC-DATA-CEK** | ScriptContext Data CEK field use | **closed (full goal)** — residual multi-axis C01/C06 + family residual suite; product CABOL host-IF is parallel teaching path | — |
@@ -137,9 +149,13 @@ following as end states without evidence:
 | Anti-early-exit | verification ready |
 | Source-language identity complete? | **no** — see the active identity table above |
 
-Evidence snapshot (full-completion W15): pascard **230** / adabasic **138** /
-cardalog **106** / karda **125**; Class A **8/8**; c01 residual suite;
-**40** lane waves glm-lane W6–W15.
+Historical evidence snapshot (full-completion W15, retained as historical):
+pascard **230** / adabasic **138** / cardalog **106** / karda **125**; Class A
+**8/8**; c01 residual suite; **40** lane waves glm-lane W6–W15. The frozen
+W16 closure snapshot is pascard **230** / adabasic **138** / cardalog **106** /
+karda **128**; Class A **8/8**; C01 agreement **pass=5**; with tip
+`c2091a2e`. Neither historical snapshot nor that closure is an
+identity-programme completion claim.
 
 ## Process law (do not regress)
 
