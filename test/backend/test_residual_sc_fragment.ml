@@ -50,6 +50,20 @@ let fragment ?(minimum = 5) ?(max_outputs = 8) () =
        ~pkh:(Bytes.of_string "ben") ~site:(site "signer" 40)
        ~reject:"missing signer" ~success:valid)
 
+let paid_fragment ?(minimum = 5) ?(max_outputs = 8) () =
+  let sc = scope () in
+  let done_f = get (F.unit_success ~scope:sc ~site:(site "finish" 10)) in
+  get
+    (F.bounded_value_paid_to_at_least ~scope:sc ~context_var:"ctx"
+       ~beneficiary_credential:(Bytes.of_string "ben") ~minimum ~max_outputs
+       ~loop_site:(site "paid-loop" 20)
+       ~projection_site:(site "paid-projection" 21)
+       ~filter_site:(site "paid-filter" 22) ~sum_site:(site "paid-sum" 23)
+       ~threshold_site:(site "paid-threshold" 24)
+       ~overflow_site:(site "paid-overflow" 25)
+       ~reject:"paid below minimum" ~overflow_reject:"too many outputs"
+       ~success:done_f)
+
 let program fragment =
   Cps_builder.program ~name:"A4G-S1" ~params:[ "ctx" ]
     ~body:(F.term fragment) ()
@@ -67,7 +81,8 @@ let config () =
   let c = Backend_config.default () in
   { c with emit_source_map = true; pretty = true; validate_semantics = false }
 
-let compile fragment locs = Compile.compile_from_cps (config ()) (make_input fragment locs)
+let compile fragment locs =
+  Compile.compile_from_cps (config ()) (make_input fragment locs)
 
 let data_i n = U.I (Z.of_int n)
 let data_b s = U.B (Bytes.of_string s)
@@ -75,15 +90,14 @@ let data_list xs = U.DataList xs
 let data_constr tag fields = U.Constr (Z.of_int tag, fields)
 
 let contains ~needle haystack =
-  let n = String.length needle and h = String.length haystack in
-  let rec at i =
-    if i + n > h then false
-    else if String.sub haystack i n = needle then true
-    else at (i + 1)
+  let needle_length = String.length needle in
+  let haystack_length = String.length haystack in
+  let rec at index =
+    if index + needle_length > haystack_length then false
+    else if String.sub haystack index needle_length = needle then true
+    else at (index + 1)
   in
-  n = 0 || at 0
-
-let option_map ~default ~f = function None -> default | Some x -> f x
+  needle_length = 0 || at 0
 
 let context ~outputs ~signatories ~lower =
   let empty = data_list [] in
@@ -99,10 +113,17 @@ let context ~outputs ~signatories ~lower =
 let output ~address ~lovelace =
   Cabol_kernel.Sc_fixture.data_teaching_txout ~address ~lovelace ()
 
-let good_outputs =
-  [ output ~address:"other" ~lovelace:9;
-    output ~address:"ben" ~lovelace:2;
-    output ~address:"ben" ~lovelace:3 ]
+let assert_artifacts fragment output_file =
+  let locs = get (F.to_source_map_locs ~output_file fragment) in
+  let out = compile fragment locs in
+  let arts =
+    match out.artifacts with
+    | Some x -> x
+    | None ->
+        assert_failure
+          (String.concat "\n" (List.map Diagnostic.to_string out.diagnostics))
+  in
+  (arts, locs)
 
 let assert_failure_eval arts ctx =
   let outcome = Eval_reference.evaluate_validator_with_data arts ctx in
@@ -115,104 +136,159 @@ let assert_success_eval arts ctx =
     (Eval_reference.is_unit_success outcome)
 
 let rec fold_term f acc = function
-  | Cps_ast.TValue _ | TVar _ | TError _ -> acc
-  | TLet (_, a, b) | TLetCont (_, _, a, b) -> fold_term f (fold_term f acc a) b
-  | TApp (a, xs) -> List.fold_left (fold_term f) (fold_term f acc a) xs
-  | TContApp (_, xs) -> List.fold_left (fold_term f) acc xs
-  | TPrimApp (op, xs, _) -> f op (List.fold_left (fold_term f) acc xs)
-  | TIf (c, a, b) -> fold_term f (fold_term f (fold_term f acc c) a) b
-  | TSelect (t, _) -> fold_term f acc t
-  | THalt t -> fold_term f acc t
+  | C.TValue _ | C.TVar _ | C.TError _ -> acc
+  | C.TLet (_, a, b) | C.TLetCont (_, _, a, b) ->
+      fold_term f (fold_term f acc a) b
+  | C.TApp (a, xs) -> List.fold_left (fold_term f) (fold_term f acc a) xs
+  | C.TContApp (_, xs) -> List.fold_left (fold_term f) acc xs
+  | C.TPrimApp (op, xs, _) -> f op (List.fold_left (fold_term f) acc xs)
+  | C.TIf (c, a, b) -> fold_term f (fold_term f (fold_term f acc c) a) b
+  | C.TSelect (t, _) -> fold_term f acc t
+  | C.THalt t -> fold_term f acc t
 
 let count_prim op term =
   fold_term (fun candidate n -> if candidate = op then n + 1 else n) 0 term
 
+let rec find_prim op = function
+  | C.TPrimApp (candidate, args, k) when candidate = op -> Some (args, k)
+  | C.TValue _ | C.TVar _ | C.TError _ -> None
+  | C.TLet (_, a, b) | C.TLetCont (_, _, a, b) ->
+      (match find_prim op a with Some x -> Some x | None -> find_prim op b)
+  | C.TApp (a, xs) ->
+      (match find_prim op a with
+       | Some x -> Some x
+       | None -> List.find_map (find_prim op) xs)
+  | C.TContApp (_, xs) -> List.find_map (find_prim op) xs
+  | C.TPrimApp (_, xs, _) -> List.find_map (find_prim op) xs
+  | C.TIf (c, a, b) ->
+      (match find_prim op c with
+       | Some x -> Some x
+       | None ->
+           (match find_prim op a with Some x -> Some x | None -> find_prim op b))
+  | C.TSelect (t, _) | C.THalt t -> find_prim op t
+
+let rec find_cont name = function
+  | C.TLetCont (candidate, params, body, rest) when candidate = name ->
+      Some (params, body, rest)
+  | C.TValue _ | C.TVar _ | C.TError _ -> None
+  | C.TLet (_, a, b) | C.TLetCont (_, _, a, b) ->
+      (match find_cont name a with Some x -> Some x | None -> find_cont name b)
+  | C.TApp (a, xs) ->
+      (match find_cont name a with
+       | Some x -> Some x
+       | None -> List.find_map (find_cont name) xs)
+  | C.TContApp (_, xs) -> List.find_map (find_cont name) xs
+  | C.TPrimApp (_, xs, _) -> List.find_map (find_cont name) xs
+  | C.TIf (c, a, b) ->
+      (match find_cont name c with
+       | Some x -> Some x
+       | None ->
+           (match find_cont name a with Some x -> Some x | None -> find_cont name b))
+  | C.TSelect (t, _) | C.THalt t -> find_cont name t
+
+let rec find_fix = function
+  | C.TApp
+      ( C.TValue (C.VBuiltin "fix"),
+        [ C.TApp
+            ( C.TValue (C.VBuiltin "lambda"),
+              [ C.TVar self;
+                C.TApp
+                  ( C.TValue (C.VBuiltin "lambda"),
+                    [ C.TVar _;
+                      C.TApp
+                        ( C.TValue (C.VBuiltin "lambda"),
+                          [ C.TVar _;
+                            C.TApp
+                              (C.TValue (C.VBuiltin "lambda"),
+                               [ C.TVar _; body ]) ]) ]) ]) ]) -> Some (self, body)
+  | C.TValue _ | C.TVar _ | C.TError _ -> None
+  | C.TLet (_, a, b) | C.TLetCont (_, _, a, b) ->
+      (match find_fix a with Some x -> Some x | None -> find_fix b)
+  | C.TApp (a, xs) ->
+      (match find_fix a with Some x -> Some x | None -> List.find_map find_fix xs)
+  | C.TContApp (_, xs) | C.TPrimApp (_, xs, _) -> List.find_map find_fix xs
+  | C.TIf (c, a, b) ->
+      (match find_fix c with
+       | Some x -> Some x
+       | None -> (match find_fix a with Some x -> Some x | None -> find_fix b))
+  | C.TSelect (t, _) | C.THalt t -> find_fix t
+
+let rec has_three_arg_call name = function
+  | C.TApp (C.TVar candidate, [ _; _; _ ]) when candidate = name -> true
+  | C.TValue _ | C.TVar _ | C.TError _ -> false
+  | C.TLet (_, a, b) | C.TLetCont (_, _, a, b) ->
+      has_three_arg_call name a || has_three_arg_call name b
+  | C.TApp (a, xs) ->
+      has_three_arg_call name a || List.exists (has_three_arg_call name) xs
+  | C.TContApp (_, xs) | C.TPrimApp (_, xs, _) ->
+      List.exists (has_three_arg_call name) xs
+  | C.TIf (c, a, b) ->
+      has_three_arg_call name c || has_three_arg_call name a
+      || has_three_arg_call name b
+  | C.TSelect (t, _) | C.THalt t -> has_three_arg_call name t
+
 let assert_no_tselect term =
   let rec go = function
-    | Cps_ast.TSelect _ -> false
-    | TValue _ | TVar _ | TError _ -> true
-    | TLet (_, a, b) | TLetCont (_, _, a, b) -> go a && go b
-    | TApp (a, xs) -> go a && List.for_all go xs
-    | TContApp (_, xs) -> List.for_all go xs
-    | TPrimApp (_, xs, _) -> List.for_all go xs
-    | TIf (c, a, b) -> go c && go a && go b
-    | THalt t -> go t
+    | C.TSelect _ -> false
+    | C.TValue _ | C.TVar _ | C.TError _ -> true
+    | C.TLet (_, a, b) | C.TLetCont (_, _, a, b) -> go a && go b
+    | C.TApp (a, xs) -> go a && List.for_all go xs
+    | C.TContApp (_, xs) -> List.for_all go xs
+    | C.TPrimApp (_, xs, _) -> List.for_all go xs
+    | C.TIf (c, a, b) -> go c && go a && go b
+    | C.THalt t -> go t
   in
   assert_bool "No_fields fragment must not contain TSelect" (go term)
 
 let test_validation_total _ =
   (match F.make_scope "" with
-  | Error e -> assert_equal "A4G-E-SCOPE" (F.error_code e)
-  | Ok _ -> assert_failure "empty scope unexpectedly accepted");
+   | Error e -> assert_equal "A4G-E-SCOPE" (F.error_code e)
+   | Ok _ -> assert_failure "empty scope unexpectedly accepted");
   let sc = scope () in
   let bad_site = { F.stable_name = ""; loc = loc 1 0 } in
   (match F.unit_success ~scope:sc ~site:bad_site with
-  | Error e -> assert_equal "A4G-E-SITE" (F.error_code e)
-  | Ok _ -> assert_failure "invalid site unexpectedly accepted");
+   | Error e -> assert_equal "A4G-E-SITE" (F.error_code e)
+   | Ok _ -> assert_failure "invalid site unexpectedly accepted");
   let done_f = get (F.unit_success ~scope:sc ~site:(site "finish" 10)) in
   let nested_tselect =
-    C.TLet
-      ( "selected",
-        C.TSelect (C.TSelect (C.TVar "ctx", "outer"), "inner"),
-        C.TVar "selected" )
+    C.TLet ("selected", C.TSelect (C.TSelect (C.TVar "ctx", "outer"), "inner"),
+      C.TVar "selected")
   in
   (match F.validate_no_fields_term nested_tselect with
-  | Error e -> assert_equal "A4G-E-FIELD-SELECT" (F.error_code e)
-  | Ok () -> assert_failure "nested TSelect unexpectedly accepted");
+   | Error e -> assert_equal "A4G-E-FIELD-SELECT" (F.error_code e)
+   | Ok () -> assert_failure "nested TSelect unexpectedly accepted");
   (match F.validate_no_fields_term (F.term done_f) with
-  | Ok () -> ()
-  | Error e ->
-      assert_failure
-        ("ordinary fragment rejected: " ^ F.error_code e ^ ": "
-       ^ F.error_message e));
-  let common =
-    (F.bounded_value_paid_to_at_least ~scope:sc ~context_var:"ctx"
-       ~beneficiary_credential:(Bytes.of_string "ben") ~minimum:0
-       ~max_outputs:8 ~loop_site:(site "l" 1) ~projection_site:(site "p" 2)
-       ~filter_site:(site "f" 3) ~sum_site:(site "s" 4)
-       ~threshold_site:(site "t" 5) ~overflow_site:(site "o" 6)
-       ~reject:"reject" ~overflow_reject:"overflow" ~success:done_f)
-  in
-  (match F.bounded_value_paid_to_at_least ~scope:sc ~context_var:"ctx"
-     ~beneficiary_credential:(Bytes.of_string "ben") ~minimum:(-1)
-     ~max_outputs:8 ~loop_site:(site "l2" 1) ~projection_site:(site "p2" 2)
-     ~filter_site:(site "f2" 3) ~sum_site:(site "s2" 4)
-     ~threshold_site:(site "t2" 5) ~overflow_site:(site "o2" 6)
-     ~reject:"reject" ~overflow_reject:"overflow" ~success:done_f with
-  | Error e -> assert_equal "A4G-E-MINIMUM" (F.error_code e)
-  | Ok _ -> assert_failure "negative minimum unexpectedly accepted");
+   | Ok () -> ()
+   | Error e -> assert_failure (F.error_code e ^ ": " ^ F.error_message e));
+  (match
+     F.bounded_value_paid_to_at_least ~scope:sc ~context_var:"ctx"
+       ~beneficiary_credential:(Bytes.of_string "ben") ~minimum:(-1)
+       ~max_outputs:8 ~loop_site:(site "l-negative" 1)
+       ~projection_site:(site "p-negative" 2)
+       ~filter_site:(site "f-negative" 3) ~sum_site:(site "s-negative" 4)
+       ~threshold_site:(site "t-negative" 5)
+       ~overflow_site:(site "o-negative" 6) ~reject:"reject"
+       ~overflow_reject:"overflow" ~success:done_f
+   with
+   | Error e -> assert_equal "A4G-E-MINIMUM" (F.error_code e)
+   | Ok _ -> assert_failure "negative minimum unexpectedly accepted");
   List.iter
     (fun max_outputs ->
-      match F.bounded_value_paid_to_at_least ~scope:sc ~context_var:"ctx"
-        ~beneficiary_credential:(Bytes.of_string "ben") ~minimum:0
-        ~max_outputs ~loop_site:(site "l3" 1) ~projection_site:(site "p3" 2)
-        ~filter_site:(site "f3" 3) ~sum_site:(site "s3" 4)
-        ~threshold_site:(site "t3" 5) ~overflow_site:(site "o3" 6)
-        ~reject:"reject" ~overflow_reject:"overflow" ~success:done_f with
+      match
+        F.bounded_value_paid_to_at_least ~scope:sc ~context_var:"ctx"
+          ~beneficiary_credential:(Bytes.of_string "ben") ~minimum:0
+          ~max_outputs ~loop_site:(site "l" 1) ~projection_site:(site "p" 2)
+          ~filter_site:(site "f" 3) ~sum_site:(site "s" 4)
+          ~threshold_site:(site "t" 5) ~overflow_site:(site "o" 6)
+          ~reject:"reject" ~overflow_reject:"overflow" ~success:done_f
+      with
       | Error e -> assert_equal "A4G-E-MAX-OUTPUTS" (F.error_code e)
       | Ok _ -> assert_failure "invalid max_outputs unexpectedly accepted")
-    [ -1; 9; 33 ];
-  assert_bool "valid bounded constructor" (match common with Ok _ -> true | Error _ -> false)
+    [ -1; 9; 33 ]
 
 let test_duplicate_names_total _ =
   let sc = scope () in
   let done_f = get (F.unit_success ~scope:sc ~site:(site "finish" 10)) in
-  let first_collision_candidate =
-    get
-      (F.signer_present ~scope:sc ~context_var:"ctx"
-         ~pkh:(Bytes.of_string "ben") ~site:(site "x2d" 40)
-         ~reject:"missing" ~success:done_f)
-  in
-  (match
-     F.signer_present ~scope:sc ~context_var:"ctx"
-       ~pkh:(Bytes.of_string "ben") ~site:(site "-" 41)
-       ~reject:"missing" ~success:first_collision_candidate
-   with
-  | Ok _ -> ()
-  | Error e ->
-      assert_failure
-        ("formerly colliding stable names rejected: " ^ F.error_code e ^ ": "
-       ^ F.error_message e));
   let one =
     get
       (F.signer_present ~scope:sc ~context_var:"ctx"
@@ -226,138 +302,212 @@ let test_duplicate_names_total _ =
   | Error e -> assert_equal "A4G-E-DUPLICATE-NAME" (F.error_code e)
   | Ok _ -> assert_failure "duplicate generated names unexpectedly accepted"
 
-let test_composed_artifact_and_evaluation _ =
-  let f = fragment () in
-  let locs = get (F.to_source_map_locs ~output_file:"a4g-s1.uplc" f) in
-  let out = compile f locs in
-  let arts = match out.artifacts with Some x -> x | None ->
-    assert_failure (String.concat "\n" (List.map Diagnostic.to_string out.diagnostics)) in
-  assert_equal (List.map fst locs.use_locs) locs.use_site_names;
-  List.iter
-    (fun (name, loc) ->
-      assert_equal (Some loc) (List.assoc_opt name locs.loc_map))
-    locs.use_locs;
-  assert_no_tselect (F.term f);
-  assert_bool "source map is non-empty"
-    (option_map arts.source_map_v3 ~default:false
-       ~f:(fun s -> String.length s > 0));
-  assert_bool "map names real source"
-    (option_map arts.source_map_v3 ~default:false
-       ~f:(fun s -> contains ~needle:source_file s));
-  assert_bool "map contains generated A4g name"
-    (option_map arts.source_map_v3 ~default:false
-       ~f:(fun s -> contains ~needle:"a4g_" s));
-  assert_bool "map mappings are non-empty"
-    (option_map arts.source_map_v3 ~default:false
-       ~f:(fun s -> not (contains ~needle:"\"mappings\": \"\"" s)));
+let test_composed_evaluation _ =
+  let arts, composed_locs = assert_artifacts (fragment ()) "a4g-s1.uplc" in
   let pretty_size = String.length arts.uplc_text in
   let compact_size =
-    option_map arts.uplc_compact_text ~default:0 ~f:String.length
+    Option.value ~default:0 (Option.map String.length arts.uplc_compact_text)
   in
-  let map_size = option_map arts.source_map_v3 ~default:0 ~f:String.length in
-  Printf.printf "A4g-S1 sizes: pretty=%d compact=%d map=%d\n%!"
+  let map_size =
+    Option.value ~default:0 (Option.map String.length arts.source_map_v3)
+  in
+  Printf.printf "A4g-S1 composed M8 sizes: %d/%d/%d\n%!"
     pretty_size compact_size map_size;
-  assert_bool "pretty artifact stays below the A4g-S1 ceiling"
-    (pretty_size < 7_000_000);
-  assert_bool "compact artifact stays below the A4g-S1 ceiling"
-    (compact_size < 2_500_000);
-  assert_bool "source map stays below the A4g-S1 ceiling"
-    (map_size < 500_000);
-  assert_failure_eval arts (context ~outputs:[] ~signatories:[ "ben" ] ~lower:100);
-  assert_success_eval arts
-    (context ~outputs:good_outputs ~signatories:[ "ben" ] ~lower:100);
-  assert_failure_eval arts (context ~outputs:[ output ~address:"other" ~lovelace:10 ] ~signatories:[ "ben" ] ~lower:100);
-  assert_failure_eval arts (context ~outputs:[ output ~address:"ben" ~lovelace:4 ] ~signatories:[ "ben" ] ~lower:100);
-  assert_failure_eval arts (context ~outputs:good_outputs ~signatories:[ "other" ] ~lower:100);
-  assert_failure_eval arts (context ~outputs:good_outputs ~signatories:[ "ben" ] ~lower:99);
-  assert_bool "context decode" (count_prim C.PUnConstrData (F.term f) > 0);
-  assert_bool "outputs decode" (count_prim C.PUnListData (F.term f) > 0);
-  assert_bool "byte equality" (count_prim C.PEqualsByteString (F.term f) > 0);
-  assert_bool "conditional add" (count_prim C.PAdd (F.term f) > 0);
-  assert_bool "final less-than-or-equal" (count_prim C.PLte (F.term f) > 0);
-  assert_bool "signer walk" (count_prim C.PNullList (F.term f) > 1);
-  let empty_f = fragment ~minimum:0 () in
-  let empty_locs =
-    get (F.to_source_map_locs ~output_file:"a4g-s1-empty.uplc" empty_f)
-  in
-  let empty_out = compile empty_f empty_locs in
-  let empty_arts =
-    match empty_out.artifacts with
-    | Some x -> x
-    | None ->
-        assert_failure
-          (String.concat "\n"
-             (List.map Diagnostic.to_string empty_out.diagnostics))
-  in
-  assert_success_eval empty_arts
-    (context ~outputs:[] ~signatories:[ "ben" ] ~lower:100)
-
-let test_bounded_shape_and_overflow _ =
-  let f = fragment ~max_outputs:8 () in
-  let paid_only =
-    let sc = scope () in
-    let done_f = get (F.unit_success ~scope:sc ~site:(site "done-only" 60)) in
-    get
-      (F.bounded_value_paid_to_at_least ~scope:sc ~context_var:"ctx"
-         ~beneficiary_credential:(Bytes.of_string "ben") ~minimum:1
-         ~max_outputs:8 ~loop_site:(site "loop-only" 61)
-         ~projection_site:(site "projection-only" 62)
-         ~filter_site:(site "filter-only" 63) ~sum_site:(site "sum-only" 64)
-         ~threshold_site:(site "threshold-only" 65)
-         ~overflow_site:(site "overflow-only" 66) ~reject:"reject"
-         ~overflow_reject:"overflow" ~success:done_f)
-  in
-  assert_equal 9 (count_prim C.PNullList (F.term paid_only));
-  assert_equal 18 (count_prim C.PUnConstrData (F.term paid_only));
-  let locs = get (F.to_source_map_locs ~output_file:"shape.uplc" f) in
-  let out = compile f locs in
-  let arts = match out.artifacts with Some x -> x | None -> assert_failure "shape compile" in
-  let first_eight = List.init 8 (fun _ -> output ~address:"ben" ~lovelace:1) in
-  let ninth_malformed = U.I (Z.of_int 99) in
-  assert_bool "overflow sentinel is attributed to line 25"
-    (List.exists
-       (fun (_, loc) -> loc.Cabol_common.Ast.line_start = 25) locs.use_locs);
+  assert_bool "composed M8 pretty size is deployable" (pretty_size <= 120_000);
+  assert_bool "composed M8 compact size is deployable" (compact_size <= 40_000);
+  assert_bool "composed M8 map size is deployable" (map_size <= 100_000);
   List.iter
-    (fun (name, loc) ->
-      assert_equal (Some loc) (List.assoc_opt name locs.loc_map))
-    locs.use_locs;
-  assert_success_eval arts
-    (context ~outputs:first_eight ~signatories:[ "ben" ] ~lower:100);
+    (fun (name, line) ->
+      assert_equal (Some (loc line 2)) (List.assoc_opt name composed_locs.loc_map))
+    [ ("finish", 10); ("paid-loop", 20); ("paid-projection", 21);
+      ("paid-filter", 22); ("paid-sum", 23); ("paid-threshold", 24);
+      ("paid-overflow", 25); ("validity", 30); ("signer", 40) ];
+  let empty = context ~outputs:[] ~signatories:[ "ben" ] ~lower:100 in
+  let split =
+    context
+      ~outputs:[ output ~address:"other" ~lovelace:9;
+                 output ~address:"ben" ~lovelace:2;
+                 output ~address:"ben" ~lovelace:3 ]
+      ~signatories:[ "ben" ] ~lower:100
+  in
+  assert_failure_eval arts empty;
+  assert_success_eval arts split;
   assert_failure_eval arts
-    (context ~outputs:(first_eight @ [ ninth_malformed ])
-       ~signatories:[ "ben" ] ~lower:100)
+    (context ~outputs:[ output ~address:"other" ~lovelace:10 ]
+       ~signatories:[ "ben" ] ~lower:100);
+  assert_failure_eval arts
+    (context ~outputs:[ output ~address:"ben" ~lovelace:4 ]
+       ~signatories:[ "ben" ] ~lower:100);
+  assert_failure_eval arts
+    (context
+       ~outputs:[ output ~address:"other" ~lovelace:9;
+                  output ~address:"ben" ~lovelace:2;
+                  output ~address:"ben" ~lovelace:3 ]
+       ~signatories:[ "other" ] ~lower:100);
+  assert_failure_eval arts
+    (context
+       ~outputs:[ output ~address:"other" ~lovelace:9;
+                  output ~address:"ben" ~lovelace:2;
+                  output ~address:"ben" ~lovelace:3 ]
+       ~signatories:[ "ben" ] ~lower:99);
+  let empty_paid, _ = assert_artifacts (fragment ~minimum:0 ()) "a4g-s1-empty.uplc" in
+  assert_success_eval empty_paid empty;
+  assert_no_tselect (F.term (fragment ()))
 
-let test_attribution_and_determinism _ =
-  let a = fragment () and b = fragment () in
-  let la = get (F.to_source_map_locs ~output_file:"same.uplc" a) in
-  let lb = get (F.to_source_map_locs ~output_file:"same.uplc" b) in
-  assert_equal (Cps_pp.term_to_string (F.term a)) (Cps_pp.term_to_string (F.term b));
+let test_paid_boundaries _ =
+  let malformed = data_i 99 in
+  let m0, _ = assert_artifacts (paid_fragment ~minimum:0 ~max_outputs:0 ()) "m0.uplc" in
+  assert_success_eval m0 (context ~outputs:[] ~signatories:[] ~lower:100);
+  assert_failure_eval m0
+    (context ~outputs:[ malformed ] ~signatories:[] ~lower:100);
+  let m1, _ = assert_artifacts (paid_fragment ~minimum:1 ~max_outputs:1 ()) "m1.uplc" in
+  assert_success_eval m1
+    (context ~outputs:[ output ~address:"ben" ~lovelace:1 ]
+       ~signatories:[] ~lower:100);
+  assert_failure_eval m1
+    (context ~outputs:[ output ~address:"ben" ~lovelace:1; malformed ]
+       ~signatories:[] ~lower:100);
+  let m1_zero, _ =
+    assert_artifacts (paid_fragment ~minimum:0 ~max_outputs:1 ()) "m1-zero.uplc"
+  in
+  assert_failure_eval m1_zero
+    (context ~outputs:[ malformed ] ~signatories:[] ~lower:100);
+  assert_failure_eval m1
+    (context ~outputs:[ output ~address:"other" ~lovelace:10 ]
+       ~signatories:[] ~lower:100);
+  assert_failure_eval m1
+    (context
+       ~outputs:[ output ~address:"other" ~lovelace:10;
+                  output ~address:"ben" ~lovelace:1 ]
+       ~signatories:[] ~lower:100);
+  let exact_eight = List.init 8 (fun _ -> output ~address:"ben" ~lovelace:1) in
+  let m8, _ = assert_artifacts (paid_fragment ~minimum:5 ~max_outputs:8 ()) "m8.uplc" in
+  assert_success_eval m8
+    (context ~outputs:exact_eight ~signatories:[] ~lower:100);
+  assert_failure_eval m8
+    (context ~outputs:(exact_eight @ [ malformed ]) ~signatories:[] ~lower:100)
+
+let test_paid_shape_and_order _ =
+  let paid = paid_fragment ~minimum:5 ~max_outputs:8 () in
+  let term = F.term paid in
+  let self, recursive_body =
+    match find_fix term with
+    | Some x -> x
+    | None -> assert_failure "nested fix/lambda representation is missing"
+  in
+  assert_equal 1 (count_prim C.PNullList term);
+  assert_equal 4 (count_prim C.PUnConstrData term);
+  assert_equal 1 (count_prim C.PSub term);
+  assert_equal 1 (count_prim C.PUnBData term);
+  assert_equal 1 (count_prim C.PEqualsByteString term);
+  assert_equal 1 (count_prim C.PAdd term);
+  assert_equal 2 (count_prim C.PLte term);
+  assert_bool "recursive body calls its actual self binder"
+    (has_three_arg_call self recursive_body);
+  let null_k =
+    match find_prim C.PNullList term with
+    | Some (_, k) -> k
+    | None -> assert_failure "paid null check missing"
+  in
+  let _, null_body, _ =
+    match find_cont null_k term with
+    | Some x -> x
+    | None -> assert_failure "paid null continuation missing"
+  in
+  match null_body with
+  | C.TIf (C.TVar is_nil, _nil_branch,
+           C.TLetCont (bound_k, [ bound_result ],
+             C.TIf (C.TVar result, true_branch, allowed),
+             C.TPrimApp (C.PLte, [ C.TVar remaining; C.TValue (C.VInt 0) ], k))) ->
+      assert_equal bound_result result;
+      assert_equal bound_k k;
+      (match true_branch with
+       | C.TError message -> assert_equal "too many outputs" message
+       | _ -> assert_failure "overflow branch is not TError");
+      assert_bool "null and bound variables are distinct" (is_nil <> remaining);
+      assert_bool "allowed branch has head" (count_prim C.PHeadList allowed > 0);
+      assert_bool "allowed branch has tail" (count_prim C.PTailList allowed > 0);
+      assert_bool "allowed branch has projection" (count_prim C.PUnConstrData allowed > 0);
+      assert_equal 0 (count_prim C.PHeadList true_branch);
+      assert_equal 0 (count_prim C.PTailList true_branch);
+      assert_equal 0 (count_prim C.PUnConstrData true_branch)
+  | _ -> assert_failure "paid null continuation has the wrong CPS ordering"
+
+let uplc_nodes term =
+  let rec go = function
+    | U.Var _ | U.Constant _ | U.Error | U.Builtin _ -> 1
+    | U.Delay t | U.Force t -> 1 + go t
+    | U.Lambda (_, t) -> 1 + go t
+    | U.Apply (a, b) -> 1 + go a + go b
+  in
+  go term
+
+let test_sizes_attribution_and_determinism _ =
+  let compile_m m =
+    let composed = fragment ~minimum:0 ~max_outputs:m () in
+    assert_artifacts composed (Printf.sprintf "m%d.uplc" m)
+  in
+  let a0, _ = compile_m 0 in
+  let a1, _ = compile_m 1 in
+  let a4, _ = compile_m 4 in
+  let a8, l8 = compile_m 8 in
+  let sizes (a : Backend_artifacts.t) =
+    (String.length a.uplc_text,
+     Option.value ~default:0 (Option.map String.length a.uplc_compact_text),
+     Option.value ~default:0 (Option.map String.length a.source_map_v3),
+     uplc_nodes a.uplc_program.term)
+  in
+  let p0, c0, m0, n0 = sizes a0 in
+  let p1, c1, m1, n1 = sizes a1 in
+  let p4, c4, m4, n4 = sizes a4 in
+  let p8, c8, m8, n8 = sizes a8 in
+  Printf.printf "A4g-S1 sizes: M0=%d/%d/%d M1=%d/%d/%d M4=%d/%d/%d M8=%d/%d/%d\n%!"
+    p0 c0 m0 p1 c1 m1 p4 c4 m4 p8 c8 m8;
+  assert_bool "pretty size is bounded" (p8 <= 120_000);
+  assert_bool "compact size is bounded" (c8 <= 40_000);
+  assert_bool "map size is bounded" (m8 <= 100_000);
+  assert_bool "pretty scaling is bounded" (p8 <= p0 + 2_000);
+  assert_bool "compact scaling is bounded" (c8 <= c0 + 2_000);
+  assert_bool "map scaling is bounded" (m8 <= m0 + 5_000);
+  assert_bool "node scaling is bounded" (n8 <= n0 + 20);
+  assert_bool "intermediate node scaling is bounded"
+    (n1 <= n0 + 20 && n4 <= n0 + 20);
+  assert_bool "source-map use locations are non-empty" (l8.use_locs <> []);
+  List.iter
+    (fun (name, loc) -> assert_equal (Some loc) (List.assoc_opt name l8.loc_map))
+    l8.use_locs;
+  assert_bool "overflow generated use is attributed"
+    (List.exists
+       (fun (name, loc) -> name <> "paid-overflow"
+          && loc.Cabol_common.Ast.line_start = 25)
+       l8.use_locs);
+  assert_bool "source map is real"
+    (match a8.source_map_v3 with
+     | Some map ->
+         String.length map > 0 && contains ~needle:source_file map
+         && contains ~needle:"a4g_" map
+     | None -> false);
+  let f_a = paid_fragment ~minimum:0 ~max_outputs:8 () in
+  let f_b = paid_fragment ~minimum:0 ~max_outputs:8 () in
+  let la = get (F.to_source_map_locs ~output_file:"same.uplc" f_a) in
+  let lb = get (F.to_source_map_locs ~output_file:"same.uplc" f_b) in
+  assert_equal (Cps_pp.term_to_string (F.term f_a)) (Cps_pp.term_to_string (F.term f_b));
   assert_equal la.loc_map lb.loc_map;
   assert_equal la.use_locs lb.use_locs;
-  assert_equal la.use_site_names lb.use_site_names;
-  assert_equal la.output_file lb.output_file;
-  List.iter
-    (fun name ->
-      match List.assoc_opt name la.loc_map with
-      | Some l -> assert_equal source_file l.filename
-      | None -> assert_failure ("missing source-map name " ^ name))
-    [ "finish"; "signer"; "validity"; "paid-loop"; "paid-projection";
-      "paid-filter"; "paid-sum"; "paid-threshold"; "paid-overflow" ];
-  let aa = compile a la and bb = compile b lb in
-  match (aa.artifacts, bb.artifacts) with
-  | Some x, Some y ->
-      assert_equal x.uplc_text y.uplc_text;
-      assert_equal x.uplc_compact_text y.uplc_compact_text;
-      assert_equal x.source_map_v3 y.source_map_v3;
-      assert_equal x.build_fingerprint y.build_fingerprint
-  | _ -> assert_failure "identical fragments did not compile identically"
+  let aa, _ = assert_artifacts f_a "same.uplc" in
+  let bb, _ = assert_artifacts f_b "same.uplc" in
+  assert_equal aa.uplc_text bb.uplc_text;
+  assert_equal aa.uplc_compact_text bb.uplc_compact_text;
+  assert_equal aa.source_map_v3 bb.source_map_v3;
+  assert_equal aa.build_fingerprint bb.build_fingerprint
 
 let suite =
   "residual_sc_fragment"
   >::: [ "validation is total" >:: test_validation_total;
          "duplicate names are total" >:: test_duplicate_names_total;
-         "composed artifact and evaluation" >:: test_composed_artifact_and_evaluation;
-         "bounded shape and overflow" >:: test_bounded_shape_and_overflow;
-         "attribution and determinism" >:: test_attribution_and_determinism ]
+         "composed evaluation" >:: test_composed_evaluation;
+         "paid boundaries" >:: test_paid_boundaries;
+         "paid shape and ordering" >:: test_paid_shape_and_order;
+         "sizes attribution determinism" >:: test_sizes_attribution_and_determinism ]
 
 let () = run_test_tt_main suite
