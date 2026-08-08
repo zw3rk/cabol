@@ -46,3 +46,9 @@
        (libraries cabol.cardalog ounit2 str)
        (modules test_reference_executor)
        (package cabol))
+
+(test
+       (name test_count_execution)
+       (libraries cabol.cardalog cabol.backend ounit2 str)
+       (modules test_count_execution)
+       (package cabol))

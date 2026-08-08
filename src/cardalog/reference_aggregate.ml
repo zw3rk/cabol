@@ -1,0 +1,499 @@
+open Reference_types
+
+module Runtime = Reference_runtime
+
+type error = Reference_types.error
+type substitution = (string * Fact_catalog.value) list
+type state = substitution * goal_witness list
+
+let ( let* ) result f = match result with Ok value -> f value | Error _ as e -> e
+
+let error code span message = Error { Reference_types.code; span; message }
+
+let aggregate_result (goal : Checked.goal) =
+  match goal.aggregate with
+  | Some (Checked.Count { result; _ }) -> Ok result
+  | None ->
+      error "CLOG-E2617" goal.span
+        "planner-certified Count evidence is missing from the scheduled goal"
+
+let key_for_substitution (evidence : Planner.aggregate_evidence)
+    (goal : Checked.goal) (substitution : substitution) =
+  let rec loop arguments terms acc =
+    match (arguments, terms) with
+    | [], [] -> Ok (List.rev acc)
+    | (argument : Checked.declaration_argument) :: arguments,
+      (term : Checked.term) :: terms ->
+        if argument.typ <> term.typ then
+          error "CLOG-E2617" term.span
+            "Count evidence and scheduled target have different checked types"
+        else (
+          match argument.mode, term.source with
+          | Checked.Out, Syntax.Variable "_" -> loop arguments terms acc
+          | Checked.In, Syntax.Compound _ ->
+              error "CLOG-E2617" term.span
+                "Compound terms are not valid in a planner-certified Count key"
+          | Checked.In, Syntax.Variable name -> (
+              match Runtime.find_binding name substitution with
+              | Some (_, value) when Runtime.type_matches argument.typ value ->
+                  loop arguments terms (value :: acc)
+              | Some _ ->
+                  error "CLOG-E2617" term.span
+                    "Count key binding has the wrong tagged type"
+              | None ->
+                  error "CLOG-E2617" term.span
+                    (Printf.sprintf "Count key variable `%s` is not bound at runtime" name))
+          | Checked.In, (Syntax.Integer_literal _ | Syntax.String_literal _ | Syntax.Atom _) ->
+              let* value = Runtime.literal_value term in
+              if Runtime.type_matches argument.typ value then
+                loop arguments terms (value :: acc)
+              else
+                error "CLOG-E2617" term.span
+                  "Count key literal has the wrong tagged type"
+          | Checked.Out, _ ->
+              error "CLOG-E2617" term.span
+                "Count target Out column is not exactly anonymous `_`")
+    | [], _ :: _ | _ :: _, [] ->
+        error "CLOG-E2617" goal.span
+          "Count evidence and scheduled target have inconsistent arity"
+  in
+  loop evidence.counted_declaration.arguments goal.atom.arguments []
+
+let row_key (declaration : Checked.declaration) span values =
+  let rec loop arguments values acc =
+    match (arguments, values) with
+    | [], [] -> Ok (List.rev acc)
+    | (argument : Checked.declaration_argument) :: arguments, value :: values ->
+        if Runtime.type_matches argument.typ value then
+          let acc =
+            match argument.mode with Checked.In -> value :: acc | Checked.Out -> acc
+          in
+          loop arguments values acc
+        else
+          error "CLOG-E2617" span
+            "runtime Count row has a value outside the checked declaration schema"
+    | _ ->
+        error "CLOG-E2617" span
+          "runtime Count row has inconsistent arity"
+  in
+  loop declaration.arguments values []
+
+let count_rows (relation : Runtime.relation) key span =
+  let rec loop count matched = function
+    | [] -> Ok (count, List.rev matched)
+    | (row : Runtime.row) :: rows ->
+        let* row_key = row_key relation.declaration span row.values in
+        if Runtime.tuple_equal row_key key then
+          loop (Z.add count Z.one)
+            ({ matched_row_id = row.id; matched_proof = row.proof } :: matched)
+            rows
+        else loop count matched rows
+  in
+  loop Z.zero [] relation.rows
+
+let input_key (declaration : Checked.declaration) span values =
+  let* () = Runtime.validate_tuple declaration span "relation row tuple" values in
+  let rec loop arguments values acc =
+    match (arguments, values) with
+    | [], [] -> Ok (List.rev acc)
+    | (argument : Checked.declaration_argument) :: arguments, value :: values ->
+        let acc =
+          match argument.mode with Checked.In -> value :: acc | Checked.Out -> acc
+        in
+        loop arguments values acc
+    | _ -> error "CLOG-E2610" span "relation row has inconsistent arity"
+  in
+  loop declaration.arguments values []
+
+let goal_in_key substitution (goal : Checked.goal)
+    (declaration : Checked.declaration) =
+  let rec loop arguments terms acc =
+    match (arguments, terms) with
+    | [], [] -> Ok (List.rev acc)
+    | [], _ :: _ | _ :: _, [] ->
+        error "CLOG-E2612" goal.span "checked goal has inconsistent arity"
+    | (argument : Checked.declaration_argument) :: arguments,
+      (term : Checked.term) :: terms ->
+        if argument.typ <> term.typ then
+          error "CLOG-E2612" term.span
+            "checked goal term type does not match its declared relation column"
+        else
+          match argument.mode, term.source with
+          | Checked.Out, _ -> loop arguments terms acc
+          | Checked.In, Syntax.Variable name -> (
+              match Runtime.find_binding name substitution with
+              | Some (_, value) when Runtime.type_matches argument.typ value ->
+                  loop arguments terms (value :: acc)
+              | Some _ ->
+                  error "CLOG-E2612" term.span
+                    "scheduled input value has the wrong tagged type"
+              | None ->
+                  error "CLOG-E2611" term.span
+                    (Printf.sprintf "scheduled input variable `%s` is not bound" name))
+          | Checked.In, Syntax.Compound _ ->
+              error "CLOG-E2604" term.span "Compound terms are unsupported"
+          | Checked.In,
+            (Syntax.Integer_literal _ | Syntax.String_literal _ | Syntax.Atom _) ->
+              let* value = Runtime.literal_value term in
+              if Runtime.type_matches argument.typ value then
+                loop arguments terms (value :: acc)
+              else
+                error "CLOG-E2612" term.span
+                  "scheduled input value has the wrong tagged type"
+  in
+  loop declaration.arguments goal.atom.arguments []
+
+let determinism_passes determinism count =
+  match determinism with
+  | Checked.Det -> Z.equal count Z.one
+  | Checked.Semidet -> Z.compare count Z.one <= 0
+  | Checked.Multi -> Z.compare count Z.one >= 0
+  | Checked.Nondet -> true
+
+let determinism_expectation = function
+  | Checked.Det -> "exactly 1"
+  | Checked.Semidet -> "at most 1"
+  | Checked.Multi -> "at least 1"
+  | Checked.Nondet -> "any count"
+
+let observed_ordinary_call relations (scheduled : Planner.scheduled_goal)
+    substitution =
+  let* relation =
+    match Runtime.declaration_for_relation relations scheduled.goal.atom.predicate with
+    | Some relation -> Ok relation
+    | None ->
+        error "CLOG-E2617" scheduled.goal.span
+          "ordinary goal in Count rule refers to a missing relation"
+  in
+  let* key = goal_in_key substitution scheduled.goal relation.declaration in
+  let rec count_matches count = function
+    | [] -> Ok count
+    | (row : Runtime.row) :: rows ->
+        let* row_key = input_key relation.declaration scheduled.goal.span row.values in
+        let count =
+          if Runtime.tuple_equal row_key key then Z.add count Z.one else count
+        in
+        count_matches count rows
+  in
+  let* match_count = count_matches Z.zero relation.rows in
+  let passed = determinism_passes relation.declaration.determinism match_count in
+  let check =
+    {
+      predicate = scheduled.goal.atom.predicate;
+      determinism = relation.declaration.determinism;
+      goal_span = scheduled.goal.span;
+      inputs = key;
+      match_count;
+      passed;
+    }
+  in
+  if not passed then
+    error "CLOG-E2616" scheduled.goal.span
+      (Printf.sprintf
+         "observed call to `%s` (%s) matched %s rows for key %s; declared determinism requires %s"
+         scheduled.goal.atom.predicate
+         (Checked.string_of_determinism relation.declaration.determinism)
+         (Z.to_string match_count) (Fact_catalog.string_of_tuple key)
+         (determinism_expectation relation.declaration.determinism))
+  else Ok (relation, key, check)
+
+let validate_evidence analysis
+    (scheduled : Planner.scheduled_goal)
+    (relation : Runtime.relation) =
+  let evidence =
+    match scheduled.aggregate_evidence with
+    | Some evidence -> Ok evidence
+    | None ->
+        error "CLOG-E2617" scheduled.goal.span
+          "Count scheduled goal has no aggregate evidence"
+  in
+  let* evidence = evidence in
+  let* result = aggregate_result scheduled.goal in
+  let* () =
+    match scheduled.goal.aggregate with
+    | Some (Checked.Count { span; result = checked_result; _ })
+      when span = evidence.aggregate_span
+           && checked_result.span = evidence.result_span
+           && scheduled.goal.atom.span = evidence.target_span
+           && scheduled.goal.atom.predicate = evidence.counted_relation
+           && checked_result = result -> Ok ()
+    | Some _ ->
+        error "CLOG-E2617" scheduled.goal.span
+          "Count aggregate/result/target spans do not match planner evidence"
+    | None ->
+        error "CLOG-E2617" scheduled.goal.span
+          "Count aggregate marker is absent from planner-certified evidence"
+  in
+  let* () =
+    if relation.declaration = evidence.counted_declaration
+       && relation.declaration.multiplicity = evidence.multiplicity
+    then Ok ()
+    else
+      error "CLOG-E2617" scheduled.goal.atom.span
+        "Count evidence declaration or multiplicity does not match runtime relation"
+  in
+  let* predicate_plan =
+    match Runtime.plan_for analysis evidence.counted_relation with
+    | Some predicate -> Ok predicate
+    | None ->
+        error "CLOG-E2617" scheduled.goal.atom.span
+          "Count evidence refers to a missing runtime predicate plan"
+  in
+  let expected_identity =
+    Printf.sprintf "predicate:%s:declaration=%s:scc=%d:stratum=%d:bound=%s"
+      predicate_plan.name (Syntax.string_of_span predicate_plan.declaration_span)
+      predicate_plan.scc_id predicate_plan.stratum
+      (Z.to_string predicate_plan.finite_bound)
+  in
+  let* () =
+    if evidence.predicate_plan_name = predicate_plan.name
+       && evidence.predicate_plan_declaration_span = predicate_plan.declaration_span
+       && evidence.predicate_plan_scc_id = predicate_plan.scc_id
+       && evidence.predicate_plan_stratum = predicate_plan.stratum
+       && evidence.predicate_plan_identity = expected_identity
+       && Z.equal evidence.finite_bound predicate_plan.finite_bound
+    then Ok ()
+    else
+      error "CLOG-E2617" scheduled.goal.atom.span
+        "Count evidence does not match the authoritative predicate plan bound or identity"
+  in
+  let* () =
+    if evidence.result_type = Checked.Integer
+       && result.typ = Checked.Integer
+       && evidence.result_name <> "_"
+    then Ok ()
+    else
+      error "CLOG-E2617" evidence.result_span
+        "Count evidence result is not a checked Integer variable"
+  in
+  let* result_name =
+    match result.source with
+    | Syntax.Variable name when String.equal name evidence.result_name -> Ok name
+    | _ ->
+        error "CLOG-E2617" evidence.result_span
+          "Count evidence result variable does not match the checked result term"
+  in
+  let before = scheduled.binding_before in
+  let after = scheduled.binding_after in
+  let expected_after = List.sort_uniq String.compare (result_name :: before) in
+  if before <> List.sort String.compare before || after <> expected_after then
+    error "CLOG-E2617" scheduled.goal.span
+      "Count binding transition is not the exact fresh-result transition"
+  else if evidence.multiplicity = Checked.Bag
+          && List.exists
+               (fun (row : Runtime.row) ->
+                 match row.proof with
+                 | Rule_application _ -> true
+                 | Source_fact _ | External_signatory _ -> false)
+               relation.rows
+  then
+    error "CLOG-E2619" scheduled.goal.atom.span
+      "derived Bag relations are outside the planner-certified Count subset"
+  else Ok (evidence, result_name)
+
+let run_goal relations analysis
+    (scheduled_index, (scheduled : Planner.scheduled_goal)) states =
+  match (scheduled.goal.aggregate, scheduled.Planner.aggregate_evidence) with
+  | Some _, None ->
+      error "CLOG-E2617" scheduled.goal.span
+        "Count scheduled goal has no planner-certified aggregate evidence"
+  | None, Some _ ->
+      error "CLOG-E2617" scheduled.goal.span
+        "ordinary scheduled goal carries unexpected aggregate evidence"
+  | None, None ->
+      let rec states_for acc checks = function
+        | [] -> Ok (List.rev acc, [], List.rev checks)
+        | (substitution, witnesses) :: remaining ->
+            let* () =
+              Runtime.ensure_binding_state scheduled.goal.span "before goal"
+                scheduled.binding_before substitution
+            in
+            let* relation, _, check =
+              observed_ordinary_call relations scheduled substitution
+            in
+            let rec rows_for acc = function
+              | [] -> Ok (List.rev acc)
+              | (row : Runtime.row) :: rows ->
+                  let* unified =
+                    Runtime.unify_goal relation.declaration scheduled.goal row substitution
+                  in
+                  (match unified with
+                  | None -> rows_for acc rows
+                  | Some next_substitution ->
+                      let* () =
+                        Runtime.ensure_binding_state scheduled.goal.span "after goal"
+                          scheduled.binding_after next_substitution
+                      in
+                      let witness =
+                        {
+                          scheduled_index;
+                          source_index = scheduled.source_index;
+                          goal_span = scheduled.goal.span;
+                          predicate = scheduled.goal.atom.predicate;
+                          row_id = row.id;
+                          proof = row.proof;
+                          count_observation = None;
+                        }
+                      in
+                      rows_for
+                        ((next_substitution, witness :: witnesses) :: acc)
+                        rows)
+            in
+            let* matched = rows_for [] relation.rows in
+            states_for (List.rev_append matched acc) (check :: checks) remaining
+      in
+      states_for [] [] states
+  | Some _, Some _ ->
+      let rec states_for acc observations = function
+        | [] -> Ok (List.rev acc, List.rev observations)
+        | (substitution, witnesses) :: remaining ->
+            let* () =
+              Runtime.ensure_binding_state scheduled.goal.span "before Count"
+                scheduled.binding_before substitution
+            in
+            let* relation =
+              match Runtime.declaration_for_relation relations scheduled.goal.atom.predicate with
+              | Some relation -> Ok relation
+              | None ->
+                  error "CLOG-E2617" scheduled.goal.span
+                    "Count target relation is missing from executor state"
+            in
+            let* evidence, result_name = validate_evidence analysis scheduled relation in
+            let* key = key_for_substitution evidence scheduled.goal substitution in
+            let* count, matched = count_rows relation key scheduled.goal.span in
+            if Z.compare count evidence.finite_bound > 0 then
+              error "CLOG-E2618" scheduled.goal.span
+                (Printf.sprintf "runtime Count for `%s` exceeded finite bound %s with %s matches"
+                   evidence.counted_relation (Z.to_string evidence.finite_bound)
+                   (Z.to_string count))
+            else
+              let next_substitution = Runtime.bind result_name (Fact_catalog.Integer count) substitution in
+              let* () =
+                Runtime.ensure_binding_state scheduled.goal.span "after Count"
+                  scheduled.binding_after next_substitution
+              in
+              let observation =
+                {
+                  relation = evidence.counted_relation;
+                  key;
+                  result_name;
+                  count;
+                  multiplicity = evidence.multiplicity;
+                  finite_bound = evidence.finite_bound;
+                  aggregate_source_index = scheduled.source_index;
+                  aggregate_span = evidence.aggregate_span;
+                  matched;
+                  yielded_solutions = Z.one;
+                  passed = true;
+                }
+              in
+              let proof =
+                Rule_application
+                  {
+                    predicate = evidence.counted_relation;
+                    rule_span = evidence.aggregate_span;
+                    goals = [];
+                  }
+              in
+              let witness =
+                {
+                  scheduled_index;
+                  source_index = scheduled.source_index;
+                  goal_span = scheduled.goal.span;
+                  predicate = evidence.counted_relation;
+                  row_id =
+                    Printf.sprintf "count:%s:key=%s:count=%s"
+                      evidence.counted_relation (Fact_catalog.string_of_tuple key)
+                      (Z.to_string count);
+                  proof;
+                  count_observation = Some observation;
+                }
+              in
+              states_for
+                ((next_substitution, witness :: witnesses) :: acc)
+                (observation :: observations)
+                remaining
+      in
+      let* states, observations = states_for [] [] states in
+      Ok (states, observations, [])
+
+let execute_rule relations analysis (rule : Planner.rule_plan) =
+  let* head_relation =
+    match Runtime.declaration_for_relation relations rule.head.predicate with
+    | Some relation -> Ok relation
+    | None ->
+        error "CLOG-E2617" rule.head.span
+          (Printf.sprintf "Count rule head refers to unknown relation `%s`"
+             rule.head.predicate)
+  in
+  let scheduled =
+    List.mapi (fun scheduled_index goal -> (scheduled_index, goal)) rule.goals
+  in
+  let rec steps states aggregate_checks call_checks = function
+    | [] -> Ok (states, List.rev aggregate_checks, List.rev call_checks)
+    | item :: rest ->
+        let* states, goal_aggregate_checks, goal_call_checks =
+          run_goal relations analysis item states
+        in
+        steps states
+          (List.rev_append goal_aggregate_checks aggregate_checks)
+          (List.rev_append goal_call_checks call_checks) rest
+  in
+  let* states, aggregate_checks, call_checks =
+    steps [ ([], []) ] [] [] scheduled
+  in
+  let rec derivations acc = function
+    | [] -> Ok (List.rev acc)
+    | (substitution, witnesses) :: rest ->
+        let expected_after =
+          match List.rev rule.goals with
+          | [] -> []
+          | goal :: _ -> goal.binding_after
+        in
+        let* () =
+          Runtime.ensure_binding_state rule.head.span "after Count rule goals"
+            expected_after substitution
+        in
+        let rec head_values acc = function
+          | [] -> Ok (List.rev acc)
+          | term :: terms ->
+              let* value = Runtime.head_value substitution term in
+              head_values (value :: acc) terms
+        in
+        let* values = head_values [] rule.head.arguments in
+        let* () =
+          Runtime.validate_tuple ~code:"CLOG-E2613" head_relation.declaration
+            rule.head.span "Count rule head tuple" values
+        in
+        let proof =
+          Rule_application
+            {
+              predicate = rule.head.predicate;
+              rule_span = rule.span;
+              goals = List.rev witnesses;
+            }
+        in
+        derivations ({ Runtime.values; proof } :: acc) rest
+  in
+  let* derivations = derivations [] states in
+  Ok (derivations, aggregate_checks, call_checks)
+
+let run_rules analysis relations rules =
+  let rec loop relations aggregate_checks call_checks = function
+    | [] -> Ok (relations, List.rev aggregate_checks, List.rev call_checks)
+    | rule :: rest ->
+        let* derivations, rule_aggregate_checks, rule_call_checks =
+          execute_rule relations analysis rule
+        in
+        let rec add relations = function
+          | [] -> Ok relations
+          | derivation :: derivations ->
+              let* relations, _ = Runtime.add_derivation analysis relations rule derivation in
+              add relations derivations
+        in
+        let* relations = add relations derivations in
+        loop relations
+          (List.rev_append rule_aggregate_checks aggregate_checks)
+          (List.rev_append rule_call_checks call_checks) rest
+  in
+  loop relations [] [] rules

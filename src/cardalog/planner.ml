@@ -3,74 +3,7 @@ module StringMap = Map.Make (String)
 module StringSet = Set.Make (String)
 module IntMap = Map.Make (Int)
 module IntSet = Set.Make (Int)
-type polarity =
-  | Positive
-  | Negative
-type dependency = {
-  caller : string;
-  callee : string;
-  polarity : polarity;
-  goal_span : Syntax.span;
-}
-type recursion =
-  | Acyclic
-  | Positive_recursion_deferred
-type finite_bound = {
-  predicate : string;
-  maximum : Z.t;
-}
-type scheduled_goal = {
-  source_index : int;
-  goal : Checked.goal;
-  binding_before : Checked.binding_state;
-  binding_after : Checked.binding_state;
-}
-type rule_plan = {
-  span : Syntax.span;
-  head : Checked.atom;
-  goals : scheduled_goal list;
-}
-type scc = {
-  id : int;
-  members : string list;
-  stratum : int;
-}
-type predicate_plan = {
-  name : string;
-  determinism : Checked.determinism;
-  multiplicity : Checked.multiplicity;
-  source_occurrence_count : Z.t;
-  admitted_count : Z.t;
-  scc_id : int;
-  stratum : int;
-  finite_bound : Z.t;
-  recursion : recursion;
-  declaration_span : Syntax.span;
-}
-type semantic_status =
-  | Supported
-  | Deferred
-type semantic_limitations = {
-  relation_multiplicity : semantic_status;
-  rule_solution_multiplicity : semantic_status;
-  stable_row_identity : semantic_status;
-  source_fact_row_identity : semantic_status;
-  transaction_ledger_row_identity : semantic_status;
-  duplicate_derivation_analysis : semantic_status;
-}
-type t = {
-  catalog : Fact_catalog.t;
-  predicates : predicate_plan list;
-  dependencies : dependency list;
-  sccs : scc list;
-  rules : rule_plan list;
-  limitations : semantic_limitations;
-}
-type error = {
-  code : string;
-  span : Syntax.span;
-  message : string;
-}
+include Planner_types
 let make_error code span message = { code; span; message }
 let format_error error =
   Printf.sprintf "%s: %s: %s" error.code
@@ -99,16 +32,6 @@ let compare_string_list left right =
         if comparison = 0 then loop left_rest right_rest else comparison
   in
   loop left right
-let sort_uniq compare values =
-  let sorted = List.sort compare values in
-  let rec loop previous = function
-    | [] -> []
-    | value :: rest -> (
-        match previous with
-        | Some previous when compare previous value = 0 -> loop (Some previous) rest
-        | _ -> value :: loop (Some value) rest)
-  in
-  loop None sorted
 let first_or_default_span (program : Checked.program) =
   let default =
     {
@@ -128,20 +51,6 @@ let first_or_default_span (program : Checked.program) =
       None program
   in
   Option.value earliest ~default
-let first_aggregate_goal (program : Checked.program) =
-  let first_in_goals goals =
-    List.find_map
-      (fun goal ->
-        match goal.Checked.aggregate with Some _ -> Some goal | None -> None)
-      goals
-  in
-  List.find_map
-    (fun (statement : Checked.statement) ->
-      match statement.Checked.form with
-      | Checked.Rule rule -> first_in_goals rule.body
-      | Checked.Query query -> first_in_goals query.goals
-      | Checked.Predicate _ | Checked.Fact _ -> None)
-    program
 let declarations_of_program (program : Checked.program) :
     ((Checked.declaration * Syntax.span) StringMap.t, error) result =
   let rec loop declarations = function
@@ -275,17 +184,55 @@ let validate_atom
              (Printf.sprintf
                 "checked IR predicate `%s` expects arity %d, found %d"
                 atom.predicate expected actual))
-      else Ok declaration
+      else
+        let type_matches typ source =
+          match (typ, source.Syntax.node) with
+          | Checked.Integer, Syntax.Integer_literal _
+          | Checked.String, Syntax.String_literal _
+          | Checked.Named _, Syntax.Atom _
+          | Checked.Integer, Syntax.Variable _
+          | Checked.String, Syntax.Variable _
+          | Checked.Named _, Syntax.Variable _ -> true
+          | Checked.Integer, (Syntax.String_literal _ | Syntax.Atom _ | Syntax.Compound _)
+          | Checked.String, (Syntax.Integer_literal _ | Syntax.Atom _ | Syntax.Compound _)
+          | Checked.Named _,
+            (Syntax.Integer_literal _ | Syntax.String_literal _ | Syntax.Compound _) -> false
+        in
+        let rec schema index
+            (arguments : Checked.declaration_argument list)
+            (terms : Checked.term list)
+            (sources : Syntax.term Syntax.located list) =
+          match (arguments, terms, sources) with
+          | [], [], [] -> Ok declaration
+          | argument :: arguments, term :: terms,
+            (source : Syntax.term Syntax.located) :: sources ->
+              if term.span <> source.span || term.source <> source.node
+                 || term.typ <> argument.Checked.typ
+                 || not (type_matches argument.typ source)
+              then
+                Error
+                  (make_error "CLOG-E2408" term.span
+                     (Printf.sprintf
+                        "checked IR predicate `%s` column %d does not match its declaration schema"
+                        atom.predicate index))
+              else schema (index + 1) arguments terms sources
+          | _ ->
+              Error
+                (make_error "CLOG-E2408" atom.span
+                   "checked IR atom and declaration have inconsistent arity")
+        in
+        schema 0 declaration.arguments atom.arguments atom.source.arguments
 let checked_rules
     (declarations : (Checked.declaration * Syntax.span) StringMap.t)
     (program : Checked.program) =
   let rec loop rules edges = function
     | [] -> Ok (List.rev rules, List.rev edges)
     | { Checked.form = Checked.Rule rule; _ } :: rest ->
-        let* _ = validate_atom declarations rule.head in
+          let* _ = validate_atom declarations rule.head in
         let rec body_loop edges = function
           | [] -> Ok edges
           | goal :: goals ->
+              let* () = Planner_aggregate.validate_marker goal in
               let* _ = validate_atom declarations goal.Checked.atom in
               let edge =
                 {
@@ -302,6 +249,25 @@ let checked_rules
     | _ :: rest -> loop rules edges rest
   in
   loop [] [] program
+
+let validate_query_markers (program : Checked.program) =
+  let rec goals = function
+    | [] -> Ok ()
+    | (goal : Checked.goal) :: rest ->
+        let* () = Planner_aggregate.validate_marker goal in
+        goals rest
+  in
+  let rec statements = function
+    | [] -> Ok ()
+    | (statement : Checked.statement) :: rest ->
+        let* () =
+          match statement.form with
+          | Checked.Query query -> goals query.goals
+          | Checked.Predicate _ | Checked.Fact _ | Checked.Rule _ -> Ok ()
+        in
+        statements rest
+  in
+  statements program
 type tarjan_state = {
   next_index : int;
   indices : int StringMap.t;
@@ -491,234 +457,26 @@ let recursion_for component_id members dependencies component_of =
           dependencies
   then Positive_recursion_deferred
   else Acyclic
-let syntax_term_variables source =
-  let rec loop term =
-    match term.Syntax.node with
-    | Syntax.Variable name -> [ name ]
-    | Syntax.Compound { arguments; _ } ->
-        List.concat_map loop arguments
-    | Syntax.Atom _ | Syntax.Integer_literal _ | Syntax.String_literal _ -> []
+let schedule_rule declarations predicate_plans rule =
+  let declaration_for goal = declaration_for_goal declarations goal in
+  let aggregate_for (_bound : Planner_schedule.StringSet.t)
+      (_rule : Checked.rule) (goal : Checked.goal)
+      (_declaration : Checked.declaration) :
+      (Planner_schedule.aggregate_decision, error) result =
+    Planner_aggregate.inspect
+      ~declaration_for:(fun name ->
+        match StringMap.find_opt name declarations with
+        | Some (declaration, _) -> Some declaration
+        | None -> None)
+      ~predicate_for:(fun name ->
+        List.find_opt
+          (fun (predicate : predicate_plan) -> String.equal predicate.name name)
+          predicate_plans)
+      ~bound:_bound _rule goal _declaration
   in
-  loop source
+  Planner_schedule.schedule_rule ~declaration_for ~aggregate_for rule
 
-let rec first_unbound_source bound source =
-  match source.Syntax.node with
-  | Syntax.Variable name ->
-      if StringSet.mem name bound then None else Some (name, source.span)
-  | Syntax.Compound { arguments; _ } ->
-      List.find_map (first_unbound_source bound) arguments
-  | Syntax.Atom _ | Syntax.Integer_literal _ | Syntax.String_literal _ -> None
-
-let first_unbound_term bound (term : Checked.term) =
-  match term.source with
-  | Syntax.Variable name ->
-      if StringSet.mem name bound then None else Some (name, term.span)
-  | Syntax.Compound { arguments; _ } ->
-      List.find_map (first_unbound_source bound) arguments
-  | Syntax.Atom _ | Syntax.Integer_literal _ | Syntax.String_literal _ -> None
-
-let term_variables (term : Checked.term) =
-  match term.source with
-  | Syntax.Variable name -> [ name ]
-  | Syntax.Compound { arguments; _ } ->
-      List.concat_map syntax_term_variables arguments
-  | Syntax.Atom _ | Syntax.Integer_literal _ | Syntax.String_literal _ -> []
-
-let first_head_unbound bound arguments =
-  List.find_map
-    (fun (term : Checked.term) -> first_unbound_term bound term)
-    arguments
-
-let out_variable (term : Checked.term) =
-  match term.Checked.source with
-  | Syntax.Variable name -> Some name
-  | Syntax.Atom _ | Syntax.Integer_literal _ | Syntax.String_literal _
-  | Syntax.Compound _ -> None
-
-type block = {
-  span : Syntax.span;
-  variables : string list;
-  description : string;
-}
-
-let block_for_positive_goal (declaration : Checked.declaration) bound
-    (goal : Checked.goal) =
-  let rec loop bound seen arguments terms =
-    match (arguments, terms) with
-    | [], [] -> None
-    | (argument : Checked.declaration_argument) :: arguments,
-      (term : Checked.term) :: terms -> (
-        match argument.Checked.mode with
-        | Checked.In -> (
-            match first_unbound_term bound term with
-            | None -> loop bound seen arguments terms
-            | Some (name, span) ->
-                Some
-                  {
-                    span;
-                    variables = [ name ];
-                    description = "unbound input";
-                  })
-        | Checked.Out -> (
-            match out_variable term with
-            | Some name
-              when not (StringSet.mem name bound)
-                   && not (StringSet.mem name seen) ->
-                loop bound (StringSet.add name seen) arguments terms
-            | Some name ->
-                Some
-                  {
-                    span = term.span;
-                    variables = [ name ];
-                    description = "non-fresh output";
-                  }
-            | None ->
-                Some
-                  {
-                    span = term.span;
-                    variables = term_variables term;
-                    description = "output is not a fresh variable";
-                  }))
-    | _ -> Some { span = goal.span; variables = []; description = "arity mismatch" }
-  in
-  loop bound StringSet.empty declaration.Checked.arguments goal.atom.arguments
-
-let block_for_negative_goal (declaration : Checked.declaration) bound
-    (goal : Checked.goal) =
-  let rec loop arguments terms =
-    match (arguments, terms) with
-    | [], [] -> None
-    | (argument : Checked.declaration_argument) :: arguments,
-      (term : Checked.term) :: terms -> (
-        match argument.Checked.mode with
-        | Checked.Out ->
-            Some
-              {
-                span = term.span;
-                variables = term_variables term;
-                description = "negative goal has an out argument";
-              }
-        | Checked.In -> (
-            match first_unbound_term bound term with
-            | None -> loop arguments terms
-            | Some (name, span) ->
-                Some
-                  {
-                    span;
-                    variables = [ name ];
-                    description = "unbound negative input";
-                  }))
-    | _ -> Some { span = goal.span; variables = []; description = "arity mismatch" }
-  in
-  loop declaration.Checked.arguments goal.atom.arguments
-
-let block_for_goal (declaration : Checked.declaration) bound (goal : Checked.goal) =
-  if goal.Checked.negated then block_for_negative_goal declaration bound goal
-  else block_for_positive_goal declaration bound goal
-
-let output_bindings (declaration : Checked.declaration) (goal : Checked.goal) bound =
-  if goal.Checked.negated then bound
-  else
-    let rec loop bound arguments terms =
-      match (arguments, terms) with
-      | argument :: arguments, term :: terms ->
-          let bound =
-            match (argument.Checked.mode, out_variable term) with
-            | Checked.Out, Some name -> StringSet.add name bound
-            | Checked.In, _ | Checked.Out, None -> bound
-          in
-          loop bound arguments terms
-      | _ -> bound
-    in
-    loop bound declaration.Checked.arguments goal.atom.arguments
-
-let blocked_error (rule : Checked.rule) (goal : Checked.goal) block =
-  let variables =
-    match sort_uniq String.compare block.variables with
-    | [] -> "none"
-    | variables -> String.concat ", " variables
-  in
-  make_error "CLOG-E2301" block.span
-    (Printf.sprintf
-       "rule `%s` has no mode-safe schedule: goal `%s` is blocked (%s; \
-        variables: %s)"
-       rule.Checked.head.predicate goal.atom.predicate block.description variables)
-
-let schedule_rule declarations rule =
-  let indexed =
-    List.mapi (fun source_index goal -> (source_index, goal)) rule.Checked.body
-  in
-  let rec find_runnable bound = function
-    | [] -> Ok None
-    | ((_source_index, goal) as item) :: remaining ->
-        let* declaration = declaration_for_goal declarations goal in
-        (match block_for_goal declaration bound goal with
-        | None -> Ok (Some (item, declaration))
-        | Some _ -> find_runnable bound remaining)
-  in
-  let rec loop bound remaining scheduled =
-    match remaining with
-    | [] -> (
-        match first_head_unbound bound rule.head.arguments with
-        | None ->
-            Ok
-              {
-                span = rule.span;
-                head = rule.head;
-                goals = List.rev scheduled;
-              }
-        | Some (name, span) ->
-            Error
-              (make_error "CLOG-E2301" span
-                 (Printf.sprintf
-                    "rule `%s` has no mode-safe schedule: head variable `%s` \
-                     is not bound"
-                    rule.head.predicate name)))
-    | _ -> (
-        match find_runnable bound remaining with
-        | Ok (Some ((source_index, goal), declaration)) ->
-            let binding_before = StringSet.elements bound in
-            let bound_after = output_bindings declaration goal bound in
-            let scheduled_goal =
-              {
-                source_index;
-                goal;
-                binding_before;
-                binding_after = StringSet.elements bound_after;
-              }
-            in
-            let remaining =
-              List.filter
-                (fun (index, _) -> index <> source_index)
-                remaining
-            in
-            loop bound_after remaining (scheduled_goal :: scheduled)
-        | Ok None ->
-            (match remaining with
-            | [] ->
-                Error
-                  (make_error "CLOG-E2301" rule.span
-                     "rule has no remaining goals but could not be scheduled")
-            | (_source_index, goal) :: _ ->
-                let* declaration = declaration_for_goal declarations goal in
-                let block =
-                  match block_for_goal declaration bound goal with
-                  | Some block -> block
-                  | None ->
-                      {
-                        span = goal.span;
-                        variables = [];
-                        description = "not runnable";
-                      }
-                in
-                Error (blocked_error rule goal block))
-        | Error _ as error -> error)
-  in
-  loop StringSet.empty indexed []
-
-let compare_rule_plan left right =
-  let head = String.compare left.head.predicate right.head.predicate in
-  if head <> 0 then head else compare_span left.span right.span
+let compare_rule_plan = Planner_schedule.compare_rule_plan
 
 let explain_determinism = function
   | Checked.Det -> "Det"
@@ -740,6 +498,21 @@ let explain_binding binding =
   "[" ^ String.concat "," binding ^ "]"
 
 let explain plan =
+  let aggregate_supported =
+    List.exists
+      (fun (rule : rule_plan) ->
+        List.exists
+          (fun (goal : scheduled_goal) -> Option.is_some goal.aggregate_evidence)
+          rule.goals)
+      plan.rules
+  in
+  let explain_schema (declaration : Checked.declaration) =
+    String.concat ","
+      (List.map
+         (fun (argument : Checked.declaration_argument) ->
+           Checked.string_of_typ argument.typ ^ "::" ^ Checked.string_of_mode argument.mode)
+         declaration.arguments)
+  in
   let limitation_lines =
     [
       "semantic relation multiplicity (extensional source-fact SET/BAG admission only): "
@@ -757,6 +530,8 @@ let explain plan =
       ^ explain_status plan.limitations.transaction_ledger_row_identity;
       "semantic duplicate-derivation analysis: "
       ^ explain_status plan.limitations.duplicate_derivation_analysis;
+      "planner-certified terminal Count scheduling: "
+      ^ if aggregate_supported then "Supported (positive finite terminal subset)" else "Deferred";
     ]
   in
   let scc_lines =
@@ -838,12 +613,28 @@ let explain plan =
       (fun rule ->
         let goals =
           List.map
-            (fun goal ->
-              Printf.sprintf "%d:%s/%s:%s->%s" goal.source_index
-                goal.goal.atom.predicate
-                (if goal.goal.negated then "Negative" else "Positive")
-                (explain_binding goal.binding_before)
-                (explain_binding goal.binding_after))
+            (fun (goal : scheduled_goal) ->
+              let base =
+                Printf.sprintf "%d:%s/%s:%s->%s" goal.source_index
+                  goal.goal.atom.predicate
+                  (if goal.goal.negated then "Negative" else "Positive")
+                  (explain_binding goal.binding_before)
+                  (explain_binding goal.binding_after)
+              in
+              match goal.aggregate_evidence with
+              | None -> base
+              | Some evidence ->
+                  base
+                  ^ Printf.sprintf
+                      ":Count(relation=%s;target_span=%s;aggregate_span=%s;result_span=%s;result=%s;schema=%s;multiplicity=%s;bound=%s;predicate_plan=%s)"
+                      evidence.counted_relation
+                      (Syntax.string_of_span evidence.target_span)
+                      (Syntax.string_of_span evidence.aggregate_span)
+                      (Syntax.string_of_span evidence.result_span)
+                      evidence.result_name (explain_schema evidence.counted_declaration)
+                      (Fact_catalog.multiplicity_name evidence.multiplicity)
+                      (Z.to_string evidence.finite_bound)
+                      evidence.predicate_plan_identity)
             rule.goals
           |> String.concat " "
         in
@@ -863,12 +654,6 @@ let explain plan =
     @ predicate_fact_lines @ rule_lines)
 
 let plan ~bounds (program : Checked.program) =
-  match first_aggregate_goal program with
-  | Some goal ->
-      Error
-        (make_error "CLOG-E2403" goal.span
-           "aggregate scheduling/finite-bound proof is the next C4c phase; Count is not planned or executed")
-  | None ->
   let program_span = first_or_default_span program in
   let* declarations = declarations_of_program program in
   let* bound_map = validate_bounds declarations program_span bounds in
@@ -886,6 +671,7 @@ let plan ~bounds (program : Checked.program) =
   let* () =
     validate_admitted_bounds declarations program_span bound_map catalog
   in
+  let* () = validate_query_markers program in
   let* checked_rules, dependencies = checked_rules declarations program in
   let nodes =
     StringMap.bindings declarations
@@ -932,6 +718,15 @@ let plan ~bounds (program : Checked.program) =
                    (Printf.sprintf "missing fact catalog predicate `%s`" name))
         in
         let id = scc_for name in
+        let scc = List.find_opt (fun item -> item.id = id) sccs in
+        let members = List.find_opt (fun (index, _) -> index = id)
+            (List.mapi (fun index members -> (index, members)) components)
+        in
+        let stratum, members =
+          match (scc, members) with
+          | Some scc, Some (_, members) -> (scc.stratum, members)
+          | _ -> (0, [])
+        in
         let predicate_plan =
           {
             name;
@@ -940,10 +735,9 @@ let plan ~bounds (program : Checked.program) =
             source_occurrence_count = fact_catalog.source_occurrence_count;
             admitted_count = fact_catalog.admitted_count;
             scc_id = id;
-            stratum = (List.nth sccs id).stratum;
+            stratum;
             finite_bound = StringMap.find name bound_map;
-            recursion =
-              recursion_for id (List.nth components id) dependencies component_of;
+            recursion = recursion_for id members dependencies component_of;
             declaration_span = span;
           }
         in
@@ -951,10 +745,36 @@ let plan ~bounds (program : Checked.program) =
         Ok (predicate_plan :: rest)
   in
   let* predicate_plans = make_predicate_plans (StringMap.bindings declarations) in
+  let count_rule_heads =
+    List.fold_left
+      (fun heads (rule : Checked.rule) ->
+        if List.exists (fun (goal : Checked.goal) -> Option.is_some goal.aggregate) rule.body
+        then StringSet.add rule.head.predicate heads
+        else heads)
+      StringSet.empty checked_rules
+  in
+  let component_for name = StringMap.find_opt name component_of in
+  let recursive_for name =
+    match List.find_opt (fun (predicate : predicate_plan) -> predicate.name = name)
+            predicate_plans with
+    | Some { recursion = Positive_recursion_deferred; _ } -> true
+    | Some { recursion = Acyclic; _ } | None -> false
+  in
+  let declaration_for_name name =
+    match StringMap.find_opt name declarations with
+    | Some (declaration, _) -> Some declaration
+    | None -> None
+  in
+  let* () =
+    Planner_aggregate.validate_dependency_shape
+      ~component_for ~recursive_for ~declaration_for:declaration_for_name
+      ~count_heads:count_rule_heads ~defined_by_count:count_rule_heads
+      ~rules:checked_rules
+  in
   let rec schedule_rules scheduled = function
     | [] -> Ok (List.sort compare_rule_plan scheduled)
     | rule :: rest ->
-        let* scheduled_rule = schedule_rule declarations rule in
+        let* scheduled_rule = schedule_rule declarations predicate_plans rule in
         schedule_rules (scheduled_rule :: scheduled) rest
   in
   let* rule_plans = schedule_rules [] checked_rules in

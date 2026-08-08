@@ -1,0 +1,80 @@
+type error = {
+  code : string;
+  span : Syntax.span;
+  message : string;
+}
+
+type proof =
+  | Source_fact of { predicate : string; row_id : string; span : Syntax.span }
+  | External_signatory of { row_id : string; fixture_index : Z.t }
+  | Rule_application of {
+      predicate : string;
+      rule_span : Syntax.span;
+      goals : goal_witness list;
+    }
+
+and goal_witness = {
+  scheduled_index : int;
+  source_index : int;
+  goal_span : Syntax.span;
+  predicate : string;
+  row_id : string;
+  proof : proof;
+  count_observation : aggregate_check option;
+}
+
+and count_match = {
+  matched_row_id : string;
+  matched_proof : proof;
+}
+
+and aggregate_check = {
+  relation : string;
+  key : Fact_catalog.tuple;
+  result_name : string;
+  count : Z.t;
+  multiplicity : Checked.multiplicity;
+  finite_bound : Z.t;
+  aggregate_source_index : int;
+  aggregate_span : Syntax.span;
+  matched : count_match list;
+  yielded_solutions : Z.t;
+  passed : bool;
+}
+
+type row = {
+  id : string;
+  predicate : string;
+  values : Fact_catalog.tuple;
+  proof : proof;
+  discarded_derivations : proof list;
+}
+
+type relation = {
+  declaration : Checked.declaration;
+  rows : row list;
+}
+
+type semantic_status = Supported | Deferred
+
+type limitations = {
+  extensional_tables : semantic_status;
+  positive_rule_execution : semantic_status;
+  source_query_execution : semantic_status;
+  negation : semantic_status;
+  recursion : semantic_status;
+  compound_terms : semantic_status;
+  call_determinism : semantic_status;
+  aggregates : semantic_status;
+  script_context_decoding : semantic_status;
+  residual_uplc_lowering : semantic_status;
+}
+
+type call_check = {
+  predicate : string;
+  determinism : Checked.determinism;
+  goal_span : Syntax.span;
+  inputs : Fact_catalog.tuple;
+  match_count : Z.t;
+  passed : bool;
+}

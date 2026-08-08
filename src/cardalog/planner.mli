@@ -28,11 +28,29 @@ type finite_bound = {
   maximum : Z.t;
 }
 
+type aggregate_evidence = {
+  aggregate_span : Syntax.span;
+  target_span : Syntax.span;
+  result_span : Syntax.span;
+  counted_relation : string;
+  counted_declaration : Checked.declaration;
+  multiplicity : Checked.multiplicity;
+  finite_bound : Z.t;
+  predicate_plan_identity : string;
+  predicate_plan_name : string;
+  predicate_plan_declaration_span : Syntax.span;
+  predicate_plan_scc_id : int;
+  predicate_plan_stratum : int;
+  result_name : string;
+  result_type : Checked.typ;
+}
+
 type scheduled_goal = {
   source_index : int;
   goal : Checked.goal;
   binding_before : Checked.binding_state;
   binding_after : Checked.binding_state;
+  aggregate_evidence : aggregate_evidence option;
 }
 
 type rule_plan = {
