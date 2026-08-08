@@ -284,7 +284,7 @@ let validate_evidence analysis
                (fun (row : Runtime.row) ->
                  match row.proof with
                  | Rule_application _ -> true
-                 | Source_fact _ | External_signatory _ -> false)
+                 | Source_fact _ | External_signatory _ | External_typed _ -> false)
                relation.rows
   then
     error "CLOG-E2619" scheduled.goal.atom.span

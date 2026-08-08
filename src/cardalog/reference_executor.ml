@@ -102,28 +102,11 @@ let validate_authoritative_plan cardano =
        still rebuilt and compared above for every execution. *)
     Ok supplied
 
-let validate_external_bound (cardano : Cardano_relations.t)
-    (analysis : Planner.t) =
-  let rec find = function
-    | [] -> Ok ()
-    | (predicate : Planner.predicate_plan) :: rest ->
-        if String.equal predicate.name "tx_signatory" then
-          let rec rows count entries =
-            match entries with
-            | [] -> Ok ()
-            | (_row : Cardano_relations.external_row) :: rest ->
-                let next = Z.add count Z.one in
-                if Z.compare next predicate.finite_bound > 0 then
-                  error "CLOG-E2618" predicate.declaration_span
-                    (Printf.sprintf
-                       "external relation `%s` exceeds planner finite bound %s"
-                       predicate.name (Z.to_string predicate.finite_bound))
-                else rows next rest
-          in
-          rows Z.zero cardano.signatories.rows
-        else find rest
-  in
-  find analysis.predicates
+let validate_external_bound cardano =
+  match Cardano_relations.validate_external_tables cardano with
+  | Ok () -> Ok ()
+  | Error external_error ->
+      error external_error.code external_error.span external_error.message
 
 let input_key (declaration : Checked.declaration) span values =
   let* () = Runtime.validate_tuple declaration span "relation row tuple" values in
@@ -327,7 +310,7 @@ let dedup_comparison_checks checks =
 
 let execute cardano =
   let* analysis = validate_authoritative_plan cardano in
-  let* () = validate_external_bound cardano analysis in
+  let* () = validate_external_bound cardano in
   match
     List.find_map
       (fun (statement : Checked.statement) ->
@@ -473,6 +456,9 @@ let proof_name = function
   | Source_fact { row_id; _ } -> "source:" ^ row_id
   | External_signatory { row_id; fixture_index } ->
       Printf.sprintf "external:%s:index=%s" row_id (Z.to_string fixture_index)
+  | External_typed { relation; row_id; fixture_index } ->
+      Printf.sprintf "external:%s:%s:index=%s" relation row_id
+        (Z.to_string fixture_index)
   | Rule_application { predicate; rule_span; _ } ->
       Printf.sprintf "rule:%s:%s" predicate (span_str rule_span)
 
@@ -485,6 +471,10 @@ let rec explain_proof indent proof =
   | External_signatory { row_id; fixture_index } ->
       [ Printf.sprintf "%sexternal-proof row_id=%s fixture_index=%s" p row_id
           (Z.to_string fixture_index) ]
+  | External_typed { relation; row_id; fixture_index } ->
+      [ Printf.sprintf
+          "%sexternal-proof relation=%s row_id=%s fixture_index=%s" p relation
+          row_id (Z.to_string fixture_index) ]
   | Rule_application { predicate; rule_span; goals } ->
       Printf.sprintf "%srule-proof predicate=%s rule_span=%s" p predicate
         (span_str rule_span)

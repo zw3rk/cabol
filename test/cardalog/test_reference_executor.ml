@@ -56,7 +56,7 @@ let test_external_lookup_and_proof _ =
       match row.proof with
       | E.External_signatory { fixture_index; _ } ->
           assert_bool "external index is exact" (Z.geq fixture_index Z.zero)
-      | E.Source_fact _ | E.Rule_application _ ->
+      | E.Source_fact _ | E.External_typed _ | E.Rule_application _ ->
           assert_failure "external lookup returned a source proof")
     rows
 
@@ -146,10 +146,10 @@ let test_signatory_consumer_rule _ =
               assert_equal 0 goal.source_index;
               (match goal.proof with
               | E.External_signatory _ -> ()
-              | E.Source_fact _ | E.Rule_application _ ->
+              | E.Source_fact _ | E.External_typed _ | E.Rule_application _ ->
                   assert_failure "signer witness is not externally proven")
           | _ -> assert_failure "signer rule has the wrong witness count")
-      | E.Source_fact _ | E.External_signatory _ ->
+      | E.Source_fact _ | E.External_signatory _ | E.External_typed _ ->
           assert_failure "signer row is not rule-derived")
     signer.rows
 
@@ -174,7 +174,7 @@ let test_planner_order_drives_execution _ =
       assert_equal [ 1; 0 ] (List.map (fun goal -> goal.E.source_index) goals);
       assert_equal [ "produce"; "consume" ]
         (List.map (fun (goal : E.goal_witness) -> goal.predicate) goals)
-  | E.Source_fact _ | E.External_signatory _ ->
+  | E.Source_fact _ | E.External_signatory _ | E.External_typed _ ->
       assert_failure "result row did not use its rule proof")
   | _ -> assert_failure "result relation has the wrong row count"
 
@@ -228,7 +228,7 @@ let test_identical_rules_retain_one_primary_and_one_discard _ =
       (match goals with
       | [ goal ] -> assert_equal "seed" goal.predicate
       | _ -> assert_failure "primary proof has the wrong witness count")
-  | E.Source_fact _ | E.External_signatory _ ->
+  | E.Source_fact _ | E.External_signatory _ | E.External_typed _ ->
       assert_failure "primary proof was not the first rule proof");
   assert_equal (E.explain first) (E.explain second);
   assert_equal 1
@@ -290,10 +290,10 @@ let test_multiple_rules_and_provenance _ =
               | [ goal ] ->
                   (match goal.proof with
                   | E.Source_fact _ -> ()
-                  | E.External_signatory _ | E.Rule_application _ ->
+                  | E.External_signatory _ | E.External_typed _ | E.Rule_application _ ->
                       assert_failure "derived provenance was not source fact")
               | _ -> assert_failure "derived rule has the wrong witness count")
-          | E.Source_fact _ | E.External_signatory _ ->
+          | E.Source_fact _ | E.External_signatory _ | E.External_typed _ ->
               assert_failure "derived relation row has no rule proof")
         rows)
     [ "left"; "right" ]
@@ -637,10 +637,10 @@ let test_fixed_point_consumer_waits_for_producer _ =
                   assert_equal "source" producer_goal.predicate;
                   (match producer_goal.proof with
                   | E.Source_fact _ -> ()
-                  | E.External_signatory _ | E.Rule_application _ ->
+                  | E.External_signatory _ | E.External_typed _ | E.Rule_application _ ->
                       assert_failure "producer proof did not reach the source fact")
               | _ -> assert_failure "producer witness is missing")
-          | E.Source_fact _ | E.External_signatory _ ->
+          | E.Source_fact _ | E.External_signatory _ | E.External_typed _ ->
               assert_failure "consumer witness was not producer-derived")
       | _ -> assert_failure "consumer witness is missing")
   | _ -> assert_failure "fixed-point consumer row or proof is missing"

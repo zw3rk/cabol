@@ -315,7 +315,7 @@ let test_provenance_and_explain_are_deterministic _ =
             (String.length row.matched_row_id > 0);
           (match row.matched_proof with
           | E.Source_fact { predicate; _ } -> assert_equal "item" predicate
-          | E.External_signatory _ | E.Rule_application _ ->
+          | E.External_signatory _ | E.External_typed _ | E.Rule_application _ ->
               assert_failure "Count matched proof was not the source fact")
       | _ -> assert_failure "expected one exact Count match")
   | _ -> assert_failure "expected one deterministic Count observation"

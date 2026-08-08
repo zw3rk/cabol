@@ -559,7 +559,7 @@ let test_repeat_reorder_and_ids _ =
        (R.explain first) row.R.id)
     first.R.signatories.rows;
   let reordered = analyze ~signatories:[ "bb"; "aa" ] source in
-  let values relation =
+  let values (relation : R.external_relation) =
     List.map
       (fun (row : R.external_row) -> F.string_of_value row.R.value)
       relation.R.rows
