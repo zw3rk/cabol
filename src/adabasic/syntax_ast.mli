@@ -38,6 +38,7 @@ and expr_node =
   | Boolean of bool
   | String of string
   | Identifier of identifier
+  | Field_projection of expr * identifier
   | Parenthesized of expr
   | Unary of unary_operator * expr
   | Binary of binary_operator * expr * expr
@@ -46,6 +47,23 @@ type literal =
   | Integer_literal of Z.t
   | Boolean_literal of bool
   | String_literal of string
+  | Enum_constructor_literal of identifier
+
+type record_field = {
+  name : identifier;
+  type_name : type_name;
+  span : Syntax.span;
+}
+
+type type_declaration_node =
+  | Enum of identifier * identifier list
+  | Record of identifier * record_field list
+  | List of identifier * type_name * Z.t * Syntax.span
+
+type type_declaration = {
+  node : type_declaration_node;
+  span : Syntax.span;
+}
 
 type declaration_node =
   | Dim of identifier * type_name
@@ -133,6 +151,7 @@ type program = {
   items : item list;
   span : Syntax.span;
   target : target option;
+  type_declarations : type_declaration list;
   validators : validator list;
 }
 

@@ -37,6 +37,10 @@ type keyword =
   | Type
   | Is
   | Enum
+  | Record
+  | List
+  | Of
+  | Max
   | True
   | False
 
@@ -116,6 +120,10 @@ let keyword_name = function
   | Type -> "TYPE"
   | Is -> "IS"
   | Enum -> "ENUM"
+  | Record -> "RECORD"
+  | List -> "LIST"
+  | Of -> "OF"
+  | Max -> "MAX"
   | True -> "TRUE"
   | False -> "FALSE"
 
@@ -148,6 +156,10 @@ let keyword_of_word word =
   | "TYPE" -> Some Type
   | "IS" -> Some Is
   | "ENUM" -> Some Enum
+  | "RECORD" -> Some Record
+  | "LIST" -> Some List
+  | "OF" -> Some Of
+  | "MAX" -> Some Max
   | "TRUE" -> Some True
   | "FALSE" -> Some False
   | _ -> None

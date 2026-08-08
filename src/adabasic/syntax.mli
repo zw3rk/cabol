@@ -46,6 +46,10 @@ type keyword =
   | Type
   | Is
   | Enum
+  | Record
+  | List
+  | Of
+  | Max
   | True
   | False
 

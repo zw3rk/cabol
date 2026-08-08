@@ -215,22 +215,38 @@ and parse_unary ~fallback tokens =
               rest))
   | _ -> parse_primary ~fallback tokens
 
+and parse_postfix ~fallback (base : expr) (tokens : Syntax.token list) =
+  match tokens with
+  | dot :: field_token :: rest
+    when (match dot.kind with
+          | Punctuation Dot -> true
+          | _ -> false) ->
+      (match identifier_of_token field_token with
+       | Error error -> Error error
+       | Ok field ->
+           parse_postfix ~fallback
+             (make_expr (Field_projection (base, field))
+                { start = base.span.start; stop = field.span.stop })
+             rest)
+  | _ -> Ok (base, tokens)
+
 and parse_primary ~fallback (tokens : Syntax.token list) =
   match tokens with
   | [] -> error_at fallback malformed "expected an expression"
   | token :: rest ->
+      let finish base after = parse_postfix ~fallback base after in
       (match token.kind with
        | Integer text ->
            (match z_of_integer token text with
             | Error error -> Error error
-            | Ok value -> Ok (make_expr (Integer value) token.span, rest))
-       | String value -> Ok (make_expr (String value) token.span, rest)
+            | Ok value -> finish (make_expr (Integer value) token.span) rest)
+       | String value -> finish (make_expr (String value) token.span) rest
        | Identifier spelling ->
-           Ok
-             (make_expr (Identifier { spelling; span = token.span }) token.span,
-              rest)
-       | Keyword True -> Ok (make_expr (Boolean true) token.span, rest)
-       | Keyword False -> Ok (make_expr (Boolean false) token.span, rest)
+           finish
+             (make_expr (Identifier { spelling; span = token.span }) token.span)
+             rest
+       | Keyword True -> finish (make_expr (Boolean true) token.span) rest
+       | Keyword False -> finish (make_expr (Boolean false) token.span) rest
        | Punctuation LParen ->
            (match parse_expression ~fallback:token.span rest with
             | Error error -> Error error
@@ -240,10 +256,10 @@ and parse_primary ~fallback (tokens : Syntax.token list) =
                      (match close.kind with
                       | Punctuation RParen -> true
                       | _ -> false) ->
-                     Ok
+                     finish
                        (make_expr (Parenthesized expression)
-                          { start = token.span.start; stop = close.span.stop },
-                        tail)
+                          { start = token.span.start; stop = close.span.stop })
+                       tail
                  | next :: _ ->
                      error_at next.span malformed
                        "expected ')' to close parenthesized expression"
@@ -268,6 +284,9 @@ let parse_literal ~fallback (tokens : Syntax.token list) =
   | [ { kind = String value; span } ] -> Ok (String_literal value, span)
   | [ { kind = Keyword True; span } ] -> Ok (Boolean_literal true, span)
   | [ { kind = Keyword False; span } ] -> Ok (Boolean_literal false, span)
+  | [ { kind = Identifier spelling; span } ] ->
+      Ok
+        (Enum_constructor_literal { spelling; span }, span)
   | [ minus; ({ kind = Integer text; _ } as integer) ]
     when token_is_operator Minus minus ->
       (match z_of_integer integer text with
@@ -829,6 +848,8 @@ and validate_expr declared expression =
       else
         error_at name.span undefined_identifier
           (Printf.sprintf "undefined identifier %S" name.spelling)
+  | Field_projection (expression, _) ->
+      validate_expr declared expression
   | Parenthesized expression | Unary (_, expression) ->
       validate_expr declared expression
   | Binary (_, left, right) ->
@@ -988,7 +1009,20 @@ let parse_canonical_contract lines header_token name =
   let filename = filename_of_lines (Array.to_list lines) in
  let array = lines in
  let parse_after_target target =
-   let rec validators cursor reversed =
+   let rec declarations cursor reversed =
+     if cursor >= Array.length array then
+       error_at (eof_span filename (Array.to_list array)) malformed
+         "CONTRACT requires VALIDATOR and END CONTRACT"
+     else
+       let current = line_tokens array.(cursor) in
+       match first_token current with
+       | Some token when is_keyword Syntax.Type token ->
+           (match Syntax_type_parser.parse array cursor with
+            | Error error -> Error error
+            | Ok (declaration, next) ->
+                declarations next (declaration :: reversed))
+       | _ -> validators cursor [] (List.rev reversed)
+   and validators cursor reversed type_declarations =
      if cursor >= Array.length array then
        error_at (eof_span filename (Array.to_list array)) malformed
          "CONTRACT requires END CONTRACT"
@@ -1004,14 +1038,14 @@ let parse_canonical_contract lines header_token name =
              | Some token -> token
              | None -> header_token
            in
-           Ok (List.rev reversed, cursor, end_token)
+           Ok (List.rev reversed, type_declarations, cursor, end_token)
        else
          match first_token current with
          | Some token when is_keyword Syntax.Validator token ->
              (match parse_canonical_validator array cursor with
               | Error error -> Error error
               | Ok (validator, next) ->
-                  validators next (validator :: reversed))
+                  validators next (validator :: reversed) type_declarations)
          | Some token ->
              error_at token.span malformed
                "expected VALIDATOR or END CONTRACT"
@@ -1019,9 +1053,9 @@ let parse_canonical_contract lines header_token name =
              error_at (eof_span filename [ array.(cursor) ]) malformed
                "expected VALIDATOR or END CONTRACT"
    in
-   match validators 2 [] with
+   match declarations 2 [] with
    | Error error -> Error error
-   | Ok (validators, end_index, end_token) ->
+   | Ok (validators, type_declarations, end_index, end_token) ->
        if end_index <> Array.length array - 1 then
          error_at
            (first_token_span_with filename (Array.to_list array)
@@ -1035,7 +1069,7 @@ let parse_canonical_contract lines header_token name =
          Ok
            { envelope; items = [];
              span = { start = header_token.span.start; stop = end_token.span.stop };
-             target = Some target; validators }
+             target = Some target; type_declarations; validators }
  in
  if Array.length array < 2 then
    error_at (eof_span filename (Array.to_list array)) malformed
@@ -1102,7 +1136,7 @@ let parse_lines ~filename lines =
                       { envelope; items;
                         span =
                           { start = envelope_token.span.start; stop = last.stop };
-                        target = None; validators = [] }
+                        target = None; type_declarations = []; validators = [] }
                     in
                     (match validate program with
                      | Error error -> Error error
