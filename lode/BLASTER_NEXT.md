@@ -90,6 +90,22 @@ make test-blaster-status 24/24.
   already no-go; remaining 01/07/08 still partial.
 - **R1:** bank-10 claim honesty locked to first-account-out / first-match CEK.
 
+---
+
+## 2026-08-08 wave-6 plan (next) — CEK substrate + free-leaf + UL 7/7
+
+Goal: `lode/GOAL-BLASTER-HARDEN-WAVE6-2026-08-08.md`  
+Prompt: `lode/GOAL-PROMPT-WAVE6.md`
+
+| Lane | Item | Done when |
+|------|------|-----------|
+| **S1** | Fix `BLASTER_LAKE_PREP_CEK=1` vs default product-bridges `CekMachine.lean` patch conflict | CEK + default bridges coexist (or one canonical path); smoke rebuild green under hard timeout |
+| **U3″** | bank-09 free-leaf / `PreparedDeep` Halt **with** CEK path | Valid free-leaf evidence **or** measured no-go with digests; no claim without Valid |
+| **U1′** | bank-09 UniversalLift clean rebuild | Live olean/receipt → residual UL **7/7**, or honest still-deferred with log |
+
+Still out of scope: bank-04/05 residual re-attempt; hybrid 01/07/08 datum-walk thrash;
+ctf-02 START / bank-06 exact-mint; L2 multi-script; L3 auto-localization.
+
 ## P0 — Docs / status honesty (low risk, high clarity)
 
 | ID | Item | Done when | Status |
@@ -119,7 +135,7 @@ make test-blaster-status 24/24.
 |----|------|-----------|--------|
 | U1 | `make test-blaster-universal-lift-rebuild` (clean-checkout UL for residual banks) | CI/local target rebuilds UL oleans + receipts without SCRATCH archaeology | **DONE 2026-08-07** — `scripts/rebuild_blaster_universal_lift.sh` + Makefile targets `test-blaster-universal-lift-rebuild` / `-nix`. Rebuilds CabolBlaster.UniversalLift from committed CABOL + deep_pin + nix Lean deps (no network). 6/7 residual banks (01/04/05/07/08/10) rebuilt E2E with bit-for-bit stable oleanSha256; receipts carry live per-bank oleans + logDigest. bank-09 deferred (heavy UL hangs the shared-workspace lake build past the wall-clock cap; trusted-digest receipt preserved). Side fix: deep_pin PinSpec (bank 01/04/07/08) import-before-docstring blocked clean-checkout build on Lean v4.24.0. |
 | U2 | Durable UL logs/receipts in-repo (or hashed archive), not only SCRATCH workdirs | Residual banks rebuildable from HEAD alone | **DONE 2026-08-07** — (P0 duplicate.) `universal_lift_build_receipt_ok` trusts recorded `oleanSha256`/`logDigest` when the ephemeral artifact is absent; live-verify + hash-check apply when present. U1 rebuild now writes stable per-bank olean copies so a receipt path is never clobbered by a later bank's shared-workspace build. |
-| U3 | **bank-09** free-leaf CEK Halt at pin (no `Success(pin)` hyp) | Documented attempt + Valid or explicit deferred with evidence of hang/limit | **DEFERRED (re-attempted wave-3, 2026-08-07)** — U3′ clean-HEAD rebuild times out on `#prep_uplc applied_bank_09_deep … 10000` residualization (jobs 305–308). Hang logs: `lode/critical-review/bank09-u3prime-u3-2026-08-07/`. Trusted UL digest still validates via U2. Free-leaf blocked by residualization trampoline, not unattempted. |
+| U3 | **bank-09** free-leaf CEK Halt at pin (no `Success(pin)` hyp) | Documented attempt + Valid or explicit deferred with evidence of hang/limit | **DEFERRED through wave-5** — U3′ hang logs `bank09-u3prime-u3-2026-08-07/`. Wave-5 CEK path makes deep prep *technically* reachable; free-leaf product claim still open. **Wave-6 U3″:** re-attempt with CEK path after S1 substrate fix (see wave-6 goal). |
 | U4 | **bank-10** forward PinSpec / concrete `Success(pin)` inhabitance | Forward path productized or permanently reverse-only with status flag | **DONE 2026-08-07 (reverse-only by proof)** — forward model→Success(pin) lake-Falsified (CE negativeBal=-1); reverse lemmas Valid; machine field `pinSpecDirection`; evidence `test/blaster_evidence/bank-10-transfer-pinspec-falsified.json`. 24/24 unchanged. |
 ---
 
@@ -169,16 +185,15 @@ Not Blaster registry work; do not block 24/24 honesty items.
 ## Suggested execution order
 
 ```text
-[DONE waves 1–4] D1–D3, R2–R4 labels, U1–U2, U3 defer+diag, U4 reverse-only,
-                 L1 map, bank-09 A1 recommend, bank-05 residual no-go,
-                 bank-10 second-output substrate-impossible
+[DONE waves 1–5] D1–D3, R2–R4 labels, U1–U2 (6/7), U3 defer+diag, U4 reverse-only,
+                 L1 map, A1 productize + CEK path green, bank-04/05 residual no-gos,
+                 bank-10 first-match honesty; open: PREP_CEK vs product-bridges conflict
 
-NEXT wave-5:
-  → A1 productize bank-09 PreparedComposed (no free-leaf)
-  → R1′ bank-10 claim honesty **DONE 2026-08-08** (first-match honesty lock, 24/24)
-  → C1′ one hybrid residual pilot (01/04/07/08; not 05)
-  → (later) residualizer fast path before free-leaf U3 retry
-  → L2 multi-script / C* compiler track as capacity allows
+NEXT wave-6:
+  → S1 fix PREP_CEK vs product-bridges CekMachine conflict
+  → U3″ bank-09 free-leaf attempt with CEK (Valid or measured no-go)
+  → U1′ bank-09 UL rebuild toward 7/7
+  → (later) hybrid 01/07/08 only if non-walk residual exists; L2 / C* as capacity
 ```
 
 ## Explicit non-goals
