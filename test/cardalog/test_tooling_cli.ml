@@ -199,6 +199,11 @@ let assert_unavailable_reason json =
   assert_equal reason (json_string "reason" (json_member "cost" json));
   assert_equal reason (json_string "reason" (json_member "decision" json))
 
+let assert_source_map_counts json ~mapped ~retained =
+  let source_map = json_member "source_map" (json_member "artifact" json) in
+  assert_equal mapped (json_int "mapped_site_count" source_map);
+  assert_equal retained (json_int "retained_unemitted_site_count" source_map)
+
 let planner_rule_by_predicate predicate planner =
   List.find (fun rule -> json_string "predicate" rule = predicate)
     (json_list "rules" planner)
@@ -223,6 +228,7 @@ let test_representative_evidence _ =
     assert_scheduled_order "fc01_vested" ["tx_output"; "<comparison>"; "tx_validity_lower"; "<comparison>"] [0; 1; 2; 3]
       (json_member "planner" json);
     assert_bounds json [ "tx_signatory", 0; "tx_validity_lower", 1; "tx_output", 8; "fc01_vested", 1 ];
+    assert_source_map_counts json ~mapped:104 ~retained:108;
     assert_unavailable_reason json
   in
   let check_fc03 json =
@@ -236,6 +242,7 @@ let test_representative_evidence _ =
     assert_scheduled_order "present" ["tx_signatory"; "authorized_signer"] [1; 0] (json_member "planner" json);
     assert_scheduled_order "threshold_met" ["present"; "<comparison>"] [0; 1] (json_member "planner" json);
     assert_bounds json [ "tx_signatory", 8; "authorized_signer", 8; "present", 8; "threshold_met", 1 ];
+    assert_source_map_counts json ~mapped:84 ~retained:79;
     assert_unavailable_reason json
   in
   let check_fc05 json =
@@ -256,6 +263,7 @@ let test_representative_evidence _ =
       assert_bool "FC05 association retains source goals" (List.length (json_list "source_goals" association) > 0)) associations;
     assert_bounds json [ "tx_signatory", 8; "tx_redeemer_int", 1; "claim_tag", 1;
                          "cancel_tag", 1; "selected_claim", 1; "selected_cancel", 1 ];
+    assert_source_map_counts json ~mapped:237 ~retained:242;
     assert_unavailable_reason json
   in
   with_file ".clog" fc01 (fun path -> check_fc01 (json_root (run ["plan"; path; "--flagship"; "fc01"])));
@@ -290,34 +298,84 @@ let test_rejected_injection_and_cross_route _ =
     assert_bool "cross-flag source did not fall back" (not (contains result.stderr "fc01_live.clog")))
 
 let test_source_map_decoder _ =
-  let map names mappings =
-    Printf.sprintf "{\"version\":3,\"sources\":[\"canonical.clog\"],\"names\":[%s],\"mappings\":\"%s\"}"
-      names mappings
+  let map ?(source = "canonical.clog") names mappings =
+    Printf.sprintf "{\"version\":3,\"sources\":[%S],\"names\":[%s],\"mappings\":\"%s\"}"
+      source names mappings
   in
+  let loc ~filename ~line ~column : Cabol_common.Ast.loc =
+    { filename; line_start = line; line_end = line; col_start = column; col_end = column }
+  in
+  let exact_loc = loc ~filename:"./canonical.clog" ~line:1 ~column:0 in
   (match Cabol_cardalog.Cardalog_tooling.For_test.decode_source_map (map "\"site\"" "AAAA") with
    | Error message -> assert_failure ("forged four-field map rejected: " ^ message)
-   | Ok stats ->
+   | Ok decoded ->
+       let stats = decoded.stats in
        assert_equal 1 stats.segment_count;
        assert_equal 1 stats.located_segment_count;
        assert_equal 0 stats.named_segment_count;
        assert_equal 0 stats.distinct_mapped_name_count;
        assert_equal "retained-but-unemitted"
-         (Cabol_cardalog.Cardalog_tooling.For_test.source_map_site_status stats "site"));
-  let malformed mappings expected =
+         (Cabol_cardalog.Cardalog_tooling.For_test.source_map_site_status decoded "site" exact_loc));
+  let malformed mappings expected_code =
     match Cabol_cardalog.Cardalog_tooling.For_test.decode_source_map (map "\"site\"" mappings) with
     | Ok _ -> assert_failure ("malformed source map accepted: " ^ mappings)
-    | Error message -> assert_bool ("decoder error for " ^ mappings) (contains message expected)
+    | Error message -> assert_bool ("decoder error for " ^ mappings) (contains message expected_code)
   in
-  malformed "!" "alphabet";
-  malformed "g" "unterminated";
-  malformed "AA" "field count";
-  malformed "ACAA" "source";
-  malformed "AAAAC" "name";
+  malformed "!" "SMAP-E006";
+  malformed "g" "SMAP-E007";
+  malformed "AA" "SMAP-E009";
+  malformed "ACAA" "SMAP-E013";
+  malformed "AAAAC" "SMAP-E015";
   (match Cabol_cardalog.Cardalog_tooling.For_test.decode_source_map (map "\"site\"" "AAAAA") with
    | Error message -> assert_failure ("valid named map rejected: " ^ message)
-   | Ok stats ->
-       assert_equal 1 stats.named_segment_count;
-       assert_equal "mapped" (Cabol_cardalog.Cardalog_tooling.For_test.source_map_site_status stats "site"))
+   | Ok decoded ->
+       assert_equal 1 decoded.stats.named_segment_count;
+       assert_equal "mapped"
+         (Cabol_cardalog.Cardalog_tooling.For_test.source_map_site_status decoded "site" exact_loc);
+       assert_equal "retained-but-unemitted"
+         (Cabol_cardalog.Cardalog_tooling.For_test.source_map_site_status decoded "site"
+            (loc ~filename:"other.clog" ~line:1 ~column:0));
+       assert_equal "retained-but-unemitted"
+         (Cabol_cardalog.Cardalog_tooling.For_test.source_map_site_status decoded "site"
+            (loc ~filename:"/tmp/canonical.clog" ~line:1 ~column:0));
+       assert_equal "retained-but-unemitted"
+         (Cabol_cardalog.Cardalog_tooling.For_test.source_map_site_status decoded "site"
+            (loc ~filename:"canonical.clog" ~line:2 ~column:0));
+       assert_equal "retained-but-unemitted"
+         (Cabol_cardalog.Cardalog_tooling.For_test.source_map_site_status decoded "site"
+            (loc ~filename:"canonical.clog" ~line:1 ~column:1)));
+  (match Cabol_cardalog.Cardalog_tooling.For_test.decode_source_map
+           (map ~source:"././canonical.clog" "\"site\"" "AAAAA") with
+   | Error message -> assert_failure ("symmetric repeated ./ normalization rejected: " ^ message)
+   | Ok decoded ->
+       assert_equal "mapped"
+         (Cabol_cardalog.Cardalog_tooling.For_test.source_map_site_status decoded "site"
+            (loc ~filename:"./././canonical.clog" ~line:1 ~column:0)));
+  (match Cabol_cardalog.Cardalog_tooling.For_test.decode_source_map (map "\"site\"" "AAAAA") with
+   | Error message -> assert_failure ("empty location filename setup rejected: " ^ message)
+   | Ok decoded ->
+       assert_equal "retained-but-unemitted"
+         (Cabol_cardalog.Cardalog_tooling.For_test.source_map_site_status decoded "site"
+            (loc ~filename:"" ~line:1 ~column:0)));
+  (match Cabol_cardalog.Cardalog_tooling.For_test.decode_source_map
+           (map ~source:"" "\"site\"" "AAAAA") with
+   | Error message -> assert_failure ("empty artifact filename setup rejected: " ^ message)
+   | Ok decoded ->
+       assert_equal "retained-but-unemitted"
+         (Cabol_cardalog.Cardalog_tooling.For_test.source_map_site_status decoded "site"
+            (loc ~filename:"canonical.clog" ~line:1 ~column:0)));
+  (match Cabol_cardalog.Cardalog_tooling.For_test.decode_source_map (map "\"site\"" "AAAAA") with
+   | Error message -> assert_failure ("negative column setup rejected: " ^ message)
+   | Ok decoded ->
+       assert_equal "retained-but-unemitted"
+         (Cabol_cardalog.Cardalog_tooling.For_test.source_map_site_status decoded "site"
+            (loc ~filename:"canonical.clog" ~line:1 ~column:(-1))));
+  (match Cabol_cardalog.Cardalog_tooling.For_test.decode_source_map (map "\"site\"" "AAAAA") with
+   | Error message -> assert_failure ("invalid line setup rejected: " ^ message)
+   | Ok decoded ->
+       assert_equal "retained-but-unemitted"
+         (Cabol_cardalog.Cardalog_tooling.For_test.source_map_site_status decoded "site"
+            (loc ~filename:"canonical.clog" ~line:0 ~column:0)))
 
 let test_missing_source_map_evidence _ =
   List.iter (fun flagship ->

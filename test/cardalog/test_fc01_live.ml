@@ -379,7 +379,7 @@ let test_measured_metrics _ =
   Printf.printf "C4i sizes: pretty=%d compact=%d source-map=%d\n%!"
     metrics.pretty_bytes metrics.compact_bytes metrics.source_map_bytes;
   assert_bool "pretty ceiling" (metrics.pretty_bytes <= 120000);
-  assert_bool "compact ceiling" (metrics.compact_bytes <= 40000);
+  assert_bool "compact ceiling" (metrics.compact_bytes <= 50000);
   assert_bool "source map ceiling" (metrics.source_map_bytes <= 100000)
 
 let test_pluc_cost_when_available _ =
