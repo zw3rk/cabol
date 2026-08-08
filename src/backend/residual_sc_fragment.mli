@@ -51,6 +51,28 @@ val signer_present :
   success:fragment ->
   (fragment, error) result
 
+(** Count the distinct compile-time [authorized] axis whose members occur in
+    the bounded live [TxInfo.signatories] list, then require the count to be at
+    least [threshold].  Each authorized key contributes at most one even when
+    the runtime list contains duplicates.  The runtime list is validated and
+    bounded before membership evaluation, so an element at M+1 is rejected
+    before it is decoded.  Both ceilings are 8. *)
+val bounded_authorized_signer_count_at_least :
+  scope:scope ->
+  context_var:string ->
+  authorized:bytes list ->
+  threshold:int ->
+  max_signatories:int ->
+  loop_site:site ->
+  membership_site:site ->
+  sum_site:site ->
+  threshold_site:site ->
+  overflow_site:site ->
+  reject:string ->
+  overflow_reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
 val validity_starts_at_or_after :
   scope:scope ->
   context_var:string ->
