@@ -4,6 +4,7 @@ module Basic_ir = Basic_ir
 module Basic_types = Basic_types
 module Basic_core = Basic_core
 module Basic_check = Basic_check
+module Basic_signer_residual = Basic_signer_residual
 module Residual = Residual
 module Residual_sc = Residual_sc
 module Surface = Surface
