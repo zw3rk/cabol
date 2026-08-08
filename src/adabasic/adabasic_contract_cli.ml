@@ -1,6 +1,7 @@
 open Cabol_adabasic
 
 module F = Basic_fc05_residual
+module F3 = Basic_fc03_residual
 module Install = Adabasic_contract_install
 
 let ( let* ) = Result.bind
@@ -12,8 +13,12 @@ type claim_policy = {
 }
 
 type cancel_policy = { custodian : bytes }
+type authorize_policy = { signer_a : bytes; signer_b : bytes; signer_c : bytes }
 
-type policy = Claim_policy of claim_policy | Cancel_policy of cancel_policy
+type policy =
+  | Claim_policy of claim_policy
+  | Cancel_policy of cancel_policy
+  | Authorize_policy of authorize_policy
 
 type contract_request = {
   contract_source : string;
@@ -37,9 +42,10 @@ let validator_of_string value =
   match String.lowercase_ascii value with
   | "claim" -> Ok `Claim
   | "cancel" -> Ok `Cancel
+  | "authorize" -> Ok `Authorize
   | _ ->
       cli_error "ABAS-CLI-CONTRACT-VALIDATOR"
-        "--validator must be exactly Claim or Cancel"
+        "--validator must be exactly Claim, Cancel, or Authorize"
 
 let max_decimal_digits = String.length (string_of_int max_int)
 
@@ -125,7 +131,8 @@ let check_aliases source destinations =
   loop destinations
 
 let parse_args args =
-  let rec loop source validator beneficiary deadline minimum custodian output emit_flat =
+  let rec loop source validator beneficiary deadline minimum custodian signer_a signer_b
+      signer_c output emit_flat =
     function
     | [] ->
         let missing code flag =
@@ -153,9 +160,10 @@ let parse_args args =
           let* policy =
             match validator with
             | `Claim ->
-                if custodian <> None then
+                if custodian <> None || signer_a <> None || signer_b <> None
+                   || signer_c <> None then
                   cli_error "ABAS-CLI-CONTRACT-CROSS-VALIDATOR"
-                    "--custodian-hex is only valid with --validator Cancel"
+                    "--custodian-hex and signer flags are not valid with --validator Claim"
                 else
                   let* beneficiary =
                     match beneficiary with
@@ -177,6 +185,9 @@ let parse_args args =
                 if beneficiary <> None || deadline <> None || minimum <> None then
                   cli_error "ABAS-CLI-CONTRACT-CROSS-VALIDATOR"
                     "--beneficiary-hex, --deadline, and --minimum are only valid with --validator Claim"
+                else if signer_a <> None || signer_b <> None || signer_c <> None then
+                  cli_error "ABAS-CLI-CONTRACT-CROSS-VALIDATOR"
+                    "--signer-a-hex, --signer-b-hex, and --signer-c-hex are only valid with --validator Authorize"
                 else
                   let* custodian =
                     match custodian with
@@ -184,72 +195,156 @@ let parse_args args =
                     | None -> missing "ABAS-CLI-CONTRACT-MISSING" "--custodian-hex"
                   in
                   Ok (Cancel_policy { custodian })
+            | `Authorize ->
+                if beneficiary <> None || deadline <> None || minimum <> None
+                   || custodian <> None then
+                  cli_error "ABAS-CLI-CONTRACT-CROSS-VALIDATOR"
+                    "Claim and Cancel policy flags are not valid with --validator Authorize"
+                else
+                  let* signer_a =
+                    match signer_a with
+                    | Some value -> hash ~name:"--signer-a-hex" value
+                    | None -> missing "ABAS-CLI-CONTRACT-MISSING" "--signer-a-hex"
+                  in
+                  let* signer_b =
+                    match signer_b with
+                    | Some value -> hash ~name:"--signer-b-hex" value
+                    | None -> missing "ABAS-CLI-CONTRACT-MISSING" "--signer-b-hex"
+                  in
+                  let* signer_c =
+                    match signer_c with
+                    | Some value -> hash ~name:"--signer-c-hex" value
+                    | None -> missing "ABAS-CLI-CONTRACT-MISSING" "--signer-c-hex"
+                  in
+                  Ok (Authorize_policy { signer_a; signer_b; signer_c })
           in
           let destinations = destination_paths output emit_flat in
           let* () = check_aliases source destinations in
           Ok { contract_source = source; policy; contract_output = output;
                destinations; emit_flat }
     | "--validator" :: [] ->
-        cli_error "ABAS-CLI-CONTRACT-MISSING" "--validator requires Claim or Cancel"
+        cli_error "ABAS-CLI-CONTRACT-MISSING"
+          "--validator requires Claim, Cancel, or Authorize"
     | "--validator" :: value :: rest ->
         if validator <> None then
           cli_error "ABAS-CLI-CONTRACT-DUPLICATE" "duplicate --validator"
-        else loop source (Some value) beneficiary deadline minimum custodian output emit_flat rest
+        else loop source (Some value) beneficiary deadline minimum custodian signer_a signer_b
+          signer_c output emit_flat rest
     | "--beneficiary-hex" :: [] ->
         cli_error "ABAS-CLI-CONTRACT-MISSING" "--beneficiary-hex requires a value"
     | "--beneficiary-hex" :: value :: rest ->
         if beneficiary <> None then
           cli_error "ABAS-CLI-CONTRACT-DUPLICATE" "duplicate --beneficiary-hex"
-        else loop source validator (Some value) deadline minimum custodian output emit_flat rest
+        else loop source validator (Some value) deadline minimum custodian signer_a signer_b
+          signer_c output emit_flat rest
     | "--deadline" :: [] ->
         cli_error "ABAS-CLI-CONTRACT-MISSING" "--deadline requires a value"
     | "--deadline" :: value :: rest ->
         if deadline <> None then
           cli_error "ABAS-CLI-CONTRACT-DUPLICATE" "duplicate --deadline"
-        else loop source validator beneficiary (Some value) minimum custodian output emit_flat rest
+        else loop source validator beneficiary (Some value) minimum custodian signer_a signer_b
+          signer_c output emit_flat rest
     | "--minimum" :: [] ->
         cli_error "ABAS-CLI-CONTRACT-MISSING" "--minimum requires a value"
     | "--minimum" :: value :: rest ->
         if minimum <> None then
           cli_error "ABAS-CLI-CONTRACT-DUPLICATE" "duplicate --minimum"
-        else loop source validator beneficiary deadline (Some value) custodian output emit_flat rest
+        else loop source validator beneficiary deadline (Some value) custodian signer_a signer_b
+          signer_c output emit_flat rest
     | "--custodian-hex" :: [] ->
         cli_error "ABAS-CLI-CONTRACT-MISSING" "--custodian-hex requires a value"
     | "--custodian-hex" :: value :: rest ->
         if custodian <> None then
           cli_error "ABAS-CLI-CONTRACT-DUPLICATE" "duplicate --custodian-hex"
-        else loop source validator beneficiary deadline minimum (Some value) output emit_flat rest
+        else loop source validator beneficiary deadline minimum (Some value) signer_a signer_b
+          signer_c output emit_flat rest
+    | "--signer-a-hex" :: [] ->
+        cli_error "ABAS-CLI-CONTRACT-MISSING" "--signer-a-hex requires a value"
+    | "--signer-a-hex" :: value :: rest ->
+        if signer_a <> None then
+          cli_error "ABAS-CLI-CONTRACT-DUPLICATE" "duplicate --signer-a-hex"
+        else loop source validator beneficiary deadline minimum custodian (Some value)
+          signer_b signer_c output emit_flat rest
+    | "--signer-b-hex" :: [] ->
+        cli_error "ABAS-CLI-CONTRACT-MISSING" "--signer-b-hex requires a value"
+    | "--signer-b-hex" :: value :: rest ->
+        if signer_b <> None then
+          cli_error "ABAS-CLI-CONTRACT-DUPLICATE" "duplicate --signer-b-hex"
+        else loop source validator beneficiary deadline minimum custodian signer_a (Some value)
+          signer_c output emit_flat rest
+    | "--signer-c-hex" :: [] ->
+        cli_error "ABAS-CLI-CONTRACT-MISSING" "--signer-c-hex requires a value"
+    | "--signer-c-hex" :: value :: rest ->
+        if signer_c <> None then
+          cli_error "ABAS-CLI-CONTRACT-DUPLICATE" "duplicate --signer-c-hex"
+        else loop source validator beneficiary deadline minimum custodian signer_a signer_b
+          (Some value) output emit_flat rest
     | "-o" :: [] ->
         cli_error "ABAS-CLI-CONTRACT-MISSING" "-o requires OUT.uplc"
     | "-o" :: value :: rest ->
         if output <> None then
           cli_error "ABAS-CLI-CONTRACT-DUPLICATE" "duplicate -o"
-        else loop source validator beneficiary deadline minimum custodian (Some value) emit_flat rest
+        else loop source validator beneficiary deadline minimum custodian signer_a signer_b
+          signer_c (Some value) emit_flat rest
     | "--emit-flat" :: rest ->
         if emit_flat then
           cli_error "ABAS-CLI-CONTRACT-DUPLICATE" "duplicate --emit-flat"
-        else loop source validator beneficiary deadline minimum custodian output true rest
+        else loop source validator beneficiary deadline minimum custodian signer_a signer_b
+          signer_c output true rest
     | flag :: _ when String.length flag > 0 && flag.[0] = '-' ->
         cli_error "ABAS-CLI-CONTRACT-FLAG" (Printf.sprintf "unknown flag %S" flag)
     | value :: rest ->
         if source <> None then
           cli_error "ABAS-CLI-CONTRACT-POSITIONAL"
             "compile-contract accepts exactly one source FILE.abas"
-        else loop (Some value) validator beneficiary deadline minimum custodian output emit_flat rest
+        else loop (Some value) validator beneficiary deadline minimum custodian signer_a signer_b
+          signer_c output emit_flat rest
   in
-  loop None None None None None None None false args
+  loop None None None None None None None None None None false args
 
 let install_contract_files files = Install.install files
+
+type compiled_request =
+  | Legacy_compiled of F.compiled
+  | Authorize_compiled of F3.compiled
 
 let compile_request request source =
   match request.policy with
   | Claim_policy { beneficiary; deadline; minimum } ->
-      F.compile_claim_source ~filename:request.contract_source ~source
-        ~beneficiary ~deadline ~minimum
+      Result.map (fun value -> Legacy_compiled value)
+        (F.compile_claim_source ~filename:request.contract_source ~source
+           ~beneficiary ~deadline ~minimum)
   | Cancel_policy { custodian } ->
-      F.compile_cancel_source ~filename:request.contract_source ~source ~custodian
+      Result.map (fun value -> Legacy_compiled value)
+        (F.compile_cancel_source ~filename:request.contract_source ~source ~custodian)
+  | Authorize_policy { signer_a; signer_b; signer_c } ->
+      Result.map (fun value -> Authorize_compiled value)
+        (F3.compile_source ~filename:request.contract_source ~source
+           ~signer_a ~signer_b ~signer_c)
 
 let size_string value = string_of_int (String.length value)
+
+let write_authorize_request request (artifacts : F3.output_artifacts) =
+  let stem = Filename.chop_suffix request.contract_output ".uplc" in
+  let files =
+    [ { Install.path = request.contract_output;
+        contents = Bytes.of_string artifacts.F3.pretty_uplc };
+      { Install.path = stem ^ ".compact.uplc";
+        contents = Bytes.of_string artifacts.F3.compact_uplc };
+      { Install.path = request.contract_output ^ ".map";
+        contents = Bytes.of_string artifacts.F3.source_map } ]
+  in
+  let files =
+    match artifacts.F3.flat, artifacts.F3.double_cbor_hex with
+    | None, None -> files
+    | Some flat, Some double_cbor_hex ->
+        files @ [ { Install.path = stem ^ ".flat"; contents = flat };
+                  { Install.path = stem ^ ".double-cbor.hex";
+                    contents = Bytes.of_string double_cbor_hex } ]
+    | _ -> []
+  in
+  if files = [] then Error "flat artifact pair is incomplete"
+  else install_contract_files files
 
 let write_request request artifacts =
   let stem = Filename.chop_suffix request.contract_output ".uplc" in
@@ -288,6 +383,21 @@ let summary request artifacts =
     (size_string artifacts.F.source_map) flat_size double_size
     artifacts.F.build_fingerprint artifacts.F.policy_identity request.contract_output
 
+let summary_authorize request (artifacts : F3.output_artifacts) =
+  let flat_size, double_size =
+    match artifacts.F3.flat, artifacts.F3.double_cbor_hex with
+    | Some flat, Some double_cbor_hex ->
+        string_of_int (Bytes.length flat),
+        string_of_int (String.length double_cbor_hex / 2)
+    | _ -> "not-requested", "not-requested"
+  in
+  Printf.printf
+    "validator=%s residual_stamp=%s pretty=%s compact=%s map=%s flat=%s double=%s build_fingerprint=%s policy_identity=%s output=%s\n"
+    artifacts.F3.validator_name artifacts.F3.residual_stamp
+    (size_string artifacts.F3.pretty_uplc) (size_string artifacts.F3.compact_uplc)
+    (size_string artifacts.F3.source_map) flat_size double_size
+    artifacts.F3.build_fingerprint artifacts.F3.policy_identity request.contract_output
+
 let run args =
   match parse_args args with
   | Error message -> prerr_endline message; 1
@@ -296,8 +406,25 @@ let run args =
        | Error message -> prerr_endline message; 1
        | Ok source ->
            (match compile_request request source with
-            | Error error -> prerr_endline (F.error_to_string error); 1
-            | Ok compiled ->
+            | Error error ->
+                prerr_endline
+                  (match request.policy with
+                   | Authorize_policy _ -> F3.error_to_string error
+                   | Claim_policy _ | Cancel_policy _ -> F.error_to_string error);
+                1
+            | Ok (Authorize_compiled compiled) ->
+                (match F3.output_artifacts ~emit_flat:request.emit_flat compiled with
+                 | Error message ->
+                     prerr_endline (Printf.sprintf "[ABAS-CLI-CONTRACT-PLUC] %s" message);
+                     1
+                 | Ok artifacts ->
+                     (match write_authorize_request request artifacts with
+                      | Error message ->
+                          prerr_endline
+                            (Printf.sprintf "[ABAS-CLI-CONTRACT-WRITE] %s" message);
+                          1
+                      | Ok () -> summary_authorize request artifacts; 0))
+            | Ok (Legacy_compiled compiled) ->
                 (match F.output_artifacts ~emit_flat:request.emit_flat compiled with
                  | Error message ->
                      prerr_endline (Printf.sprintf "[ABAS-CLI-CONTRACT-PLUC] %s" message);
