@@ -11,6 +11,7 @@ module Backend_config = Cabol_backend.Backend_config
 module Backend_artifacts = Cabol_backend.Backend_artifacts
 module Compile = Cabol_backend.Compile
 module Eval_reference = Cabol_backend.Eval_reference
+module Runtime = Basic_signer_runtime
 
 type error = Syntax.error
 
@@ -566,121 +567,10 @@ let prepare_source ?validator ~filename ~source arguments =
   | Error error -> Error error
   | Ok contract -> prepare_core ?validator ~filename ~source contract arguments
 
-type lower_state = {
-  next_name : int;
-  locations : (string * Syntax.span) list;
-}
-
-let initial_state = { next_name = 0; locations = [] }
-
-let fresh state prefix span =
-  let name = Printf.sprintf "a4c_%s_%d" prefix state.next_name in
-  (name,
-   { next_name = state.next_name + 1;
-     locations = (name, span) :: state.locations })
-
-let backend_loc (span : Syntax.span) : Cabol_common.Ast.loc =
-  { filename = span.Syntax.start.filename;
-    line_start = span.Syntax.start.line;
-    line_end = span.Syntax.stop.line;
-    col_start = span.Syntax.start.column;
-    col_end = span.Syntax.stop.column }
-
-let builder_span (span : Syntax.span) : Builder.span =
-  { Cabol_backend.Diagnostic.filename = span.Syntax.start.filename;
-    line_start = span.Syntax.start.line;
-    line_end = span.Syntax.stop.line;
-    col_start = span.Syntax.start.column;
-    col_end = span.Syntax.stop.column }
-
-let rec build_signer_list state tag (values : string list) span after =
-  match values with
-  | [] ->
-      let k_nil, state = fresh state (tag ^ "_nil_k") span in
-      let nil, state = fresh state (tag ^ "_nil") span in
-      (match after state nil with
-       | Error error -> Error error
-       | Ok (body, state) ->
-           Ok
-             (Builder.letcont (builder_span span) k_nil [ nil ] body
-                (Builder.prim (builder_span span) Cps.PMkNilData
-                   [ Builder.unit (builder_span span) ] k_nil),
-              state))
-  | value :: rest ->
-      let k_data, state = fresh state (tag ^ "_bdata_k") span in
-      let data, state = fresh state (tag ^ "_data") span in
-      let k_cons, state = fresh state (tag ^ "_cons_k") span in
-      let cons, state = fresh state (tag ^ "_cons") span in
-      (match
-         build_signer_list state tag rest span (fun state tail ->
-             match after state cons with
-             | Error error -> Error error
-             | Ok (body, state) ->
-                 Ok
-                   (Builder.letcont (builder_span span) k_data [ data ]
-                      (Builder.letcont (builder_span span) k_cons [ cons ] body
-                         (Builder.prim (builder_span span) Cps.PMkCons
-                            [ Builder.var (builder_span span) data;
-                              Builder.var (builder_span span) tail ] k_cons))
-                      (Builder.prim (builder_span span) Cps.PBData
-                         [ Builder.value (builder_span span)
-                             (Cps.VByteString (Bytes.of_string value)) ] k_data),
-                    state))
-       with
-       | Error error -> Error error
-       | Ok (term, state) -> Ok (term, state))
-
-let rec walk_signers state tag required span remaining list_var result_cont =
-  if remaining = 0 then
-    Ok
-      (Builder.cont_app (builder_span span) result_cont
-         [ Builder.bool (builder_span span) false ],
-       state)
-  else
-    let k_head, state = fresh state (tag ^ "_head_k") span in
-    let head, state = fresh state (tag ^ "_head") span in
-    let k_bytes, state = fresh state (tag ^ "_unbdata_k") span in
-    let bytes, state = fresh state (tag ^ "_bytes") span in
-    let k_equal, state = fresh state (tag ^ "_equals_k") span in
-    let equal, state = fresh state (tag ^ "_equals") span in
-    let k_tail, state = fresh state (tag ^ "_tail_k") span in
-    let tail, state = fresh state (tag ^ "_tail") span in
-    (match
-       (if remaining = 1 then
-          Ok
-            (Builder.cont_app (builder_span span) result_cont
-               [ Builder.bool (builder_span span) false ],
-             state)
-        else walk_signers state tag required span (remaining - 1) tail result_cont)
-     with
-     | Error error -> Error error
-     | Ok (after_tail, state) ->
-         let after_match =
-           Builder.if_ (builder_span span) (Builder.var (builder_span span) equal)
-             (Builder.cont_app (builder_span span) result_cont
-                [ Builder.bool (builder_span span) true ])
-             (Builder.letcont (builder_span span) k_tail [ tail ] after_tail
-                (Builder.prim (builder_span span) Cps.PTailList
-                   [ Builder.var (builder_span span) list_var ] k_tail))
-         in
-         let compare =
-           Builder.letcont (builder_span span) k_equal [ equal ] after_match
-             (Builder.prim (builder_span span) Cps.PEqualsByteString
-                [ Builder.value (builder_span span)
-                    (Cps.VByteString (Bytes.of_string required));
-                  Builder.var (builder_span span) bytes ] k_equal)
-         in
-         let unbytes =
-           Builder.letcont (builder_span span) k_bytes [ bytes ] compare
-             (Builder.prim (builder_span span) Cps.PUnBData
-                [ Builder.var (builder_span span) head ] k_bytes)
-         in
-         let head_term =
-           Builder.letcont (builder_span span) k_head [ head ] unbytes
-             (Builder.prim (builder_span span) Cps.PHeadList
-                [ Builder.var (builder_span span) list_var ] k_head)
-         in
-         Ok (head_term, state))
+let initial_state = Runtime.initial_state
+let fresh = Runtime.fresh
+let backend_loc = Runtime.backend_loc
+let builder_span = Runtime.builder_span
 
 let required_bytes_for prepared expression =
   match operand_name expression with
@@ -697,7 +587,8 @@ let required_bytes_for prepared expression =
            error_at expression.Core.span fixture_nominal_mismatch
              "SIGNER_PRESENT required operand is not in the prepared signer set")
 
-let rec lower_expression prepared state (expression : Core.expr) continuation =
+let rec lower_expression prepared state ~membership_var (expression : Core.expr)
+    continuation =
   match expression.Core.node with
   | Core.Bool value when same_type expression.Core.typ Core.Boolean ->
       Ok
@@ -705,18 +596,26 @@ let rec lower_expression prepared state (expression : Core.expr) continuation =
            [ Builder.bool (builder_span expression.Core.span) value ],
          state)
   | Core.Parenthesized inner ->
-      lower_expression prepared state inner continuation
-  | Core.Signer_present { signers; signer } ->
+      lower_expression prepared state ~membership_var inner continuation
+  | Core.Signer_present { signers = _; signer } ->
       (match required_bytes_for prepared signer with
        | Error error -> Error error
        | Ok required_bytes ->
-           let tag, state = fresh state "signer" expression.Core.span in
-           let list_after state list_var =
-             walk_signers state tag required_bytes signer.Core.span
-               (List.length prepared.signer_bytes) list_var continuation
+           let result, state =
+             fresh state "signer_result" expression.Core.span
            in
-           build_signer_list state tag prepared.signer_bytes signers.Core.span
-             list_after)
+           let call =
+             Builder.app (builder_span expression.Core.span)
+               (Builder.var (builder_span expression.Core.span) membership_var)
+               [ Builder.value (builder_span signer.Core.span)
+                   (Cps.VByteString (Bytes.of_string required_bytes)) ]
+           in
+           Ok
+             (Builder.let_ (builder_span expression.Core.span) result call
+                (Builder.cont_app (builder_span expression.Core.span)
+                   continuation
+                   [ Builder.var (builder_span expression.Core.span) result ]),
+              state))
   | Core.Binary ((Core.And as operator), left, right)
   | Core.Binary ((Core.Or as operator), left, right)
     when same_type expression.Core.typ Core.Boolean
@@ -728,7 +627,7 @@ let rec lower_expression prepared state (expression : Core.expr) continuation =
       let left_result, state =
         fresh state "logical_left_result" expression.Core.span
       in
-      (match lower_expression prepared state right continuation with
+      (match lower_expression prepared state ~membership_var right continuation with
        | Error error -> Error error
        | Ok (right_term, state) ->
            let result_span = builder_span expression.Core.span in
@@ -752,7 +651,10 @@ let rec lower_expression prepared state (expression : Core.expr) continuation =
                     (Builder.var result_span left_result)
                     then_branch else_branch
                 in
-                (match lower_expression prepared state left left_continuation with
+                (match
+                   lower_expression prepared state ~membership_var left
+                     left_continuation
+                 with
                  | Error error -> Error error
                  | Ok (left_term, state) ->
                      Ok
@@ -763,16 +665,17 @@ let rec lower_expression prepared state (expression : Core.expr) continuation =
       error_at expression.Core.span unsupported_core_expression
         "unsupported Core expression reached the A4c lowerer"
 
-let rec lower_sequence prepared state statements tail =
+let rec lower_sequence prepared state ~membership_var statements tail =
   match statements with
   | [] -> Ok (tail, state)
   | (statement : Core.statement) :: rest ->
-      (match lower_sequence prepared state rest tail with
+      (match lower_sequence prepared state ~membership_var rest tail with
        | Error error -> Error error
        | Ok (tail_term, state) ->
-           lower_statement prepared state statement tail_term)
+           lower_statement prepared state ~membership_var statement tail_term)
 
-and lower_statement prepared state (statement : Core.statement) tail =
+and lower_statement prepared state ~membership_var (statement : Core.statement)
+    tail =
   match statement.Core.node with
   | Core.Accept ->
       Ok (Builder.halt (builder_span statement.Core.span)
@@ -783,7 +686,9 @@ and lower_statement prepared state (statement : Core.statement) tail =
       let continuation, state =
         fresh state "require_k" statement.Core.span
       in
-      (match lower_expression prepared state expression continuation with
+      (match
+         lower_expression prepared state ~membership_var expression continuation
+       with
        | Error error -> Error error
        | Ok (condition, state) ->
            let result, state =
@@ -801,17 +706,17 @@ and lower_statement prepared state (statement : Core.statement) tail =
               state))
   | Core.If (test, then_body, else_body) ->
       let then_tail = tail in
-      (match lower_sequence prepared state then_body then_tail with
+      (match lower_sequence prepared state ~membership_var then_body then_tail with
        | Error error -> Error error
        | Ok (then_term, state) ->
-           (match lower_sequence prepared state else_body tail with
+           (match lower_sequence prepared state ~membership_var else_body tail with
             | Error error -> Error error
             | Ok (else_term, state) ->
                 let continuation, state =
                   fresh state "if_k" statement.Core.span
                 in
                 (match
-                   lower_expression prepared state test continuation
+                   lower_expression prepared state ~membership_var test continuation
                  with
                  | Error error -> Error error
                  | Ok (condition, state) ->
@@ -845,12 +750,12 @@ let lowering_locations prepared state =
     [ ("_program", prepared.validator.Core.span);
       ("ctx", prepared.validator.Core.span) ]
   in
-  unique_locations (List.rev_append base state.locations)
+  unique_locations (List.rev_append base (Runtime.locations state))
 
 let source_map_locs prepared state : Backend_input.source_map_locs =
   let locs = lowering_locations prepared state in
   let generated_locs =
-    unique_locations state.locations
+    unique_locations (Runtime.locations state)
   in
   let loc_map = List.map (fun (name, span) -> (name, backend_loc span)) locs in
   let use_locs =
@@ -879,16 +784,45 @@ let lower prepared =
   | Ok _ ->
       let terminal = Builder.error (builder_span prepared.validator.Core.span)
           "internal A4c lowering fallthrough" in
-      (match lower_sequence prepared initial_state prepared.validator.Core.body terminal with
+      let expression_span, list_span, signer_span =
+        Runtime.shared_signer_spans prepared.validator
+      in
+      let list_var, state =
+        fresh initial_state "signer_list" list_span
+      in
+      let membership_var, state =
+        fresh state "signer_membership" expression_span
+      in
+      let query_var, state =
+        fresh state "signer_query" signer_span
+      in
+      (match
+         Runtime.build_membership_lambda state prepared.signer_bytes list_var
+           query_var signer_span
+       with
        | Error error -> Error error
-       | Ok (body, state) ->
-           let program =
-             Builder.program
-               ~name:(prepared.contract.Core.name ^ "-a4c-"
-                      ^ prepared.validator.Core.name)
-               ~params:[ "ctx" ] ~body ()
-           in
-           Ok { program; source_map_locs = source_map_locs prepared state })
+       | Ok (membership_lambda, state) ->
+           (match
+              lower_sequence prepared state ~membership_var
+                prepared.validator.Core.body terminal
+            with
+            | Error error -> Error error
+            | Ok (body, state) ->
+                (match
+                   Runtime.build_shared_signer_scope prepared.signer_bytes state
+                     ~list_var ~membership_var ~list_span membership_lambda body
+                 with
+                 | Error error -> Error error
+                 | Ok (body, state) ->
+                     let program =
+                       Builder.program
+                         ~name:(prepared.contract.Core.name ^ "-a4c-"
+                                ^ prepared.validator.Core.name)
+                         ~params:[ "ctx" ] ~body ()
+                     in
+                     Ok
+                       { program;
+                         source_map_locs = source_map_locs prepared state })))
 
 let lower_core ?validator ~filename ~source contract arguments =
   match prepare_core ?validator ~filename ~source contract arguments with
