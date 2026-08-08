@@ -784,12 +784,22 @@ let compile ?(name = "Karda-surface-residual") (p : program) :
 (** {1 W8-003 vector / residual SC directives (dual-parse beside SCHEMA/TABLE)}
 
     These compile to [Residual_sc_pred] single-pass residual walks — not host
-    bools. JOIN / GROUP BY are rejected as residual product. *)
+    bools. JOIN / GROUP BY are rejected as residual product.
+
+    W11-B signer-count syntax is:
+
+      SIGNER-COUNT 2 OF "a1" "a2" "a3"
+
+    The threshold must be positive, the authorized list must be non-empty and
+    duplicate-free, and the threshold may not exceed its length. It is a
+    standalone vector leg and cannot be combined with SIGNER, ASSERT ... IN
+    SIGNERS, VALID-LOWER, or PAID-TO. *)
 
 type vector_sc =
   | Vec_signer of string
   | Vec_paid of string * int
   | Vec_valid of int
+  | Vec_signer_count of { threshold : int; authorized : string list }
 
 (** Parse multi-line vector residual SC directives. JOIN/GROUP BY refuse.
     Multi SIGNER / ASSERT IN SIGNERS accumulate as And (W11-D011). *)
@@ -797,6 +807,7 @@ type vector_sc_legs = {
   signers : string list;
   valid : int option;
   paid : (string * int) option;
+  signer_count : (int * string list) option;
 }
 
 let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
@@ -818,19 +829,115 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
     if n >= 2 && s.[0] = '"' && s.[n - 1] = '"' then String.sub s 1 (n - 2)
     else s
   in
+  let valid_authorized_token s =
+    let n = String.length s in
+    if n = 0 then false
+    else if not (String.contains s '"') then true
+    else
+      n >= 2
+      && s.[0] = '"'
+      && s.[n - 1] = '"'
+      && not (String.contains (String.sub s 1 (n - 2)) '"')
+  in
   if lines = [] then Error "karda vector: empty"
   else
     let signers = ref [] in
     let valid = ref None in
     let paid = ref None in
+    let signer_count = ref None in
     let hit = ref false in
     let refuse = ref None in
+    let signer_count_mix_error () =
+      "karda vector SIGNER-COUNT: cannot mix signer-count with SIGNER, \
+       ASSERT ... IN SIGNERS, VALID-LOWER, or PAID-TO"
+    in
+    let signer_count_malformed_error line =
+      Printf.sprintf
+        "karda vector SIGNER-COUNT: unknown/malformed trailing line: %s" line
+    in
+    let parse_signer_count_int s =
+      try Some (int_of_string s) with
+      | Failure _ -> None
+    in
+    let has_other_legs () =
+      !signers <> [] || !valid <> None || !paid <> None
+    in
     List.iter
       (fun line ->
         if !refuse = None then
           let t = List.map upper (toks line) in
           let raw = toks line in
           match (t, raw) with
+          | "SIGNER-COUNT" :: _, _ ->
+              hit := true;
+              if !signer_count <> None then
+                refuse := Some
+                  "karda vector SIGNER-COUNT: multiple signer-count clauses"
+              else if has_other_legs () then
+                refuse := Some (signer_count_mix_error ())
+              else
+                (match raw with
+                 | _ :: threshold :: of_word :: authorized ->
+                     if upper of_word <> "OF" then
+                       refuse :=
+                         Some
+                           "karda vector SIGNER-COUNT: expected `SIGNER-COUNT \
+                            <N> OF <authorized PKH> ...`"
+                     else
+                       (match parse_signer_count_int threshold with
+                      | None ->
+                          refuse :=
+                            Some
+                              "karda vector SIGNER-COUNT: threshold must be an \
+                               integer"
+                      | Some n when n <= 0 ->
+                          refuse :=
+                            Some
+                              "karda vector SIGNER-COUNT: threshold must be \
+                               greater than zero"
+                      | Some _n when authorized = [] ->
+                          refuse :=
+                            Some
+                              "karda vector SIGNER-COUNT: missing authorized \
+                               PKHs after OF"
+                      | Some n ->
+                          if
+                            List.exists
+                              (fun token -> not (valid_authorized_token token))
+                              authorized
+                          then
+                            refuse :=
+                              Some
+                                "karda vector SIGNER-COUNT: authorized PKH \
+                                 is malformed; use a bare or properly quoted \
+                                 nonempty token"
+                          else
+                            let authorized = List.map strip_q authorized in
+                            if List.exists (( = ) "") authorized then
+                              refuse :=
+                                Some
+                                  "karda vector SIGNER-COUNT: authorized PKH \
+                                   must not be empty"
+                            else if
+                              List.length
+                                (List.sort_uniq String.compare authorized)
+                              <> List.length authorized
+                            then
+                              refuse :=
+                                Some
+                                  "karda vector SIGNER-COUNT: duplicate \
+                                   authorized PKH"
+                            else if n > List.length authorized then
+                              refuse :=
+                                Some
+                                  "karda vector SIGNER-COUNT: threshold exceeds \
+                                   authorized PKH count"
+                            else signer_count := Some (n, authorized))
+                 | _ ->
+                     refuse :=
+                       Some
+                         "karda vector SIGNER-COUNT: expected `SIGNER-COUNT \
+                           <N> OF <authorized PKH> ...`")
           | [ "JOIN" ], _ | "JOIN" :: _, _ ->
               refuse :=
                 Some "karda: JOIN is not residual product (use vector paid/signer)"
@@ -841,27 +948,47 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
                    SCHEMA or vector PAID-TO)"
           | [ "SIGNER"; _ ], [ _; pkh ] ->
               hit := true;
-              signers := strip_q pkh :: !signers
+              if !signer_count <> None then
+                refuse := Some (signer_count_mix_error ())
+              else signers := strip_q pkh :: !signers
           | [ "ASSERT"; _; "IN"; "SIGNERS" ], [ _; pkh; _; _ ] ->
               hit := true;
-              signers := strip_q pkh :: !signers
+              if !signer_count <> None then
+                refuse := Some (signer_count_mix_error ())
+              else signers := strip_q pkh :: !signers
           | [ "PAID-TO"; _; ">="; _ ], [ _; addr; _; n ] -> (
+              hit := true;
               match parse_uint n with
               | Some need ->
-                  hit := true;
-                  paid := Some (strip_q addr, need)
-              | None -> refuse := Some "karda vector PAID-TO: need non-negative int")
+                  if !signer_count <> None then
+                    refuse := Some (signer_count_mix_error ())
+                  else paid := Some (strip_q addr, need)
+              | None ->
+                  refuse :=
+                    Some
+                      (if !signer_count <> None then
+                         signer_count_malformed_error line
+                       else "karda vector PAID-TO: need non-negative int"))
           | [ "VALID-LOWER"; ">="; _ ], [ _; _; n ] -> (
+              hit := true;
               match parse_uint n with
               | Some d ->
-                  hit := true;
-                  valid := Some d
-              | None -> refuse := Some "karda vector VALID-LOWER: need int")
+                  if !signer_count <> None then
+                    refuse := Some (signer_count_mix_error ())
+                  else valid := Some d
+              | None ->
+                  refuse :=
+                    Some
+                      (if !signer_count <> None then
+                         signer_count_malformed_error line
+                       else "karda vector VALID-LOWER: need int"))
           | _ when !hit ->
               refuse :=
                 Some
-                  (Printf.sprintf
-                     "karda vector: unknown line (not ignored): %s" line)
+                  (if !signer_count <> None then signer_count_malformed_error line
+                   else
+                     Printf.sprintf
+                       "karda vector: unknown line (not ignored): %s" line)
           | _ -> ())
       lines;
     match !refuse with
@@ -876,18 +1003,21 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
               signers = List.rev !signers;
               valid = !valid;
               paid = !paid;
+              signer_count = !signer_count;
             }
 
 (** Single-leg view for tests that still use [parse_vector_sc]. *)
 let parse_vector_sc (src : string) : (vector_sc, string) result =
   match parse_vector_sc_legs src with
   | Error e -> Error e
-  | Ok { signers; valid; paid } -> (
-      match (paid, valid, signers) with
-      | Some (a, n), _, _ -> Ok (Vec_paid (a, n))
-      | None, Some d, _ -> Ok (Vec_valid d)
-      | None, None, p :: _ -> Ok (Vec_signer p)
-      | None, None, [] -> Error "karda vector: no legs")
+  | Ok { signers; valid; paid; signer_count } -> (
+      match (signer_count, paid, valid, signers) with
+      | Some (threshold, authorized), _, _, _ ->
+          Ok (Vec_signer_count { threshold; authorized })
+      | None, Some (a, n), _, _ -> Ok (Vec_paid (a, n))
+      | None, None, Some d, _ -> Ok (Vec_valid d)
+      | None, None, None, p :: _ -> Ok (Vec_signer p)
+      | None, None, None, [] -> Error "karda vector: no legs")
 
 (** Compile vector residual SC directives via [Residual_sc_pred] compile-only
     API (artifacts stamped [Residual] / CLI [RESIDUAL-SC]). Multi-leg uses
@@ -903,13 +1033,26 @@ let compile_vector_sc ?(name = "Karda-vector-sc")
       Residual_sc_pred.compile_value_paid_to_ge ~residual_mode ~addr ~need ()
   | Vec_valid deadline ->
       Residual_sc_pred.compile_validity_lower_ok ~residual_mode ~deadline ()
+  | Vec_signer_count { threshold; authorized } ->
+      Residual_sc_pred.compile_signer_count_ge ~residual_mode ~authorized
+        ~threshold ()
 
 let compile_vector_sc_legs ?(name = "Karda-vector-sc")
     ?(residual_mode = Backend_artifacts.Residual) (legs : vector_sc_legs) :
     Compile.compile_outcome =
   let _ = name in
-  Residual_sc_pred.compile_residual_sc_legs ~residual_mode
-    ~signers:legs.signers ?deadline:legs.valid ?paid:legs.paid ()
+  match legs.signer_count with
+  | Some (threshold, authorized) ->
+      if legs.signers <> [] || legs.valid <> None || legs.paid <> None then
+        invalid_arg
+          "karda vector SIGNER-COUNT: cannot mix signer-count with SIGNER, \
+           ASSERT ... IN SIGNERS, VALID-LOWER, or PAID-TO"
+      else
+        Residual_sc_pred.compile_signer_count_ge ~residual_mode ~authorized
+          ~threshold ()
+  | None ->
+      Residual_sc_pred.compile_residual_sc_legs ~residual_mode
+        ~signers:legs.signers ?deadline:legs.valid ?paid:legs.paid ()
 
 let contains_ci hay needle =
   let h = String.lowercase_ascii hay and n = String.lowercase_ascii needle in
@@ -938,6 +1081,7 @@ let compile_auto ?(name = "Karda-surface-residual") (src : string) :
       if
         String.starts_with ~prefix:"karda: JOIN" vec_err
         || String.starts_with ~prefix:"karda: GROUP" vec_err
+        || String.starts_with ~prefix:"karda vector SIGNER-COUNT" vec_err
       then raise (Invalid_argument vec_err)
       else
         match parse src with

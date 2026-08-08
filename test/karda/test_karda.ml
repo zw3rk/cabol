@@ -5637,6 +5637,170 @@ let test_w8_003_vector_residual_sc _ =
       assert_bool "SCHEMA residual still compiles" (out.artifacts <> None)
 
 
+let compile_auto_result src =
+  try Ok (Surface.compile_auto src) with
+  | Invalid_argument msg -> Error msg
+
+let assert_signer_count_error ~label ~needle src =
+  match compile_auto_result src with
+  | Ok _ -> assert_failure (label ^ ": expected signer-count error")
+  | Error msg ->
+      assert_bool
+       (label ^ ": diagnostic was " ^ msg)
+       (contains_sub ~sub:needle (String.lowercase_ascii msg))
+
+let assert_signer_count_unknown_error ~label src =
+  match compile_auto_result src with
+  | Ok _ -> assert_failure (label ^ ": expected signer-count error")
+  | Error msg ->
+      let lower = String.lowercase_ascii msg in
+      assert_bool (label ^ ": missing signer-count diagnostic")
+        (contains_sub ~sub:"signer-count" lower);
+      assert_bool (label ^ ": missing unknown/malformed diagnostic")
+        (contains_sub ~sub:"unknown/malformed" lower);
+      assert_bool (label ^ ": fell through to mix diagnostic")
+        (not (contains_sub ~sub:"cannot mix" lower))
+
+let assert_surface_artifacts ~label
+    (out : Cabol_backend.Compile.compile_outcome) :
+    Cabol_backend.Backend_artifacts.t =
+  match out.artifacts with
+  | None ->
+      let diags =
+       String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure (Printf.sprintf "%s: no artifacts: %s" label diags)
+  | Some arts ->
+      assert_bool (label ^ ": no compiler Error")
+       (not (Diagnostic.has_error out.diagnostics));
+      assert_equal ~printer:(fun s -> s) "[RESIDUAL-SC]"
+       (Backend_artifacts.cli_stamp_of_option arts.residual_mode);
+      arts
+
+(** W11-B: the documented [SIGNER-COUNT 2 OF "a1" "a2" "a3"] form
+    compiles through [Surface.compile_auto] and counts real signatories in
+    ScriptContext Data. *)
+let test_w11_b_signer_count_surface _ =
+  let source = "SIGNER-COUNT 2 OF \"a1\" \"a2\" \"a3\"\n" in
+  let out = Surface.compile_auto source in
+  let arts = assert_surface_artifacts ~label:"W11-B signer-count" out in
+  assert_bool "W11-B signer-count uses residual backend mode"
+    (arts.residual_mode = Some Backend_artifacts.Residual);
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let sc_two =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ "a1"; "a2" ] fx
+  in
+  let sc_one =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ "a1" ] fx
+  in
+  let sc_other =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ "a3" ] fx
+  in
+  let eval sc = Eval_reference.evaluate_validator_with_data arts sc in
+  assert_bool "W11-B two authorized signers accept"
+    (Eval_reference.is_unit_success (eval sc_two));
+  assert_bool "W11-B one authorized signer rejects"
+    (Eval_reference.is_failure (eval sc_one));
+  assert_bool "W11-B one other authorized signer rejects"
+    (Eval_reference.is_failure (eval sc_other))
+
+(** W11-B parser diagnostics are explicit and never fall through to
+    SCHEMA/TABLE compilation. *)
+let test_w11_b_signer_count_diagnostics _ =
+  assert_signer_count_error ~label:"invalid threshold" ~needle:"integer"
+    "SIGNER-COUNT nope OF \"a1\"\n";
+  assert_signer_count_error ~label:"zero threshold" ~needle:"greater than zero"
+    "SIGNER-COUNT 0 OF \"a1\"\n";
+  assert_signer_count_error ~label:"negative threshold" ~needle:"greater than zero"
+    "SIGNER-COUNT -1 OF \"a1\"\n";
+  assert_signer_count_error ~label:"threshold exceeds M" ~needle:"exceeds"
+    "SIGNER-COUNT 3 OF \"a1\" \"a2\"\n";
+  assert_signer_count_error ~label:"missing authorized PKHs" ~needle:"missing"
+    "SIGNER-COUNT 2 OF\n";
+  assert_signer_count_error ~label:"empty authorized PKH" ~needle:"empty"
+    "SIGNER-COUNT 1 OF \"\"\n";
+  assert_signer_count_error ~label:"unbalanced opening quote" ~needle:"malformed"
+    "SIGNER-COUNT 1 OF \"a1\n";
+  assert_signer_count_error ~label:"unbalanced closing quote" ~needle:"malformed"
+    "SIGNER-COUNT 1 OF a1\"\n";
+  assert_signer_count_error ~label:"partial quoted PKH" ~needle:"malformed"
+    "SIGNER-COUNT 1 OF \"a\"b\"\n";
+  assert_signer_count_error ~label:"duplicate authorized PKH" ~needle:"duplicate"
+    "SIGNER-COUNT 2 OF \"a1\" \"a1\"\n";
+  assert_signer_count_error ~label:"malformed syntax" ~needle:"expected"
+    "SIGNER-COUNT 2 \"a1\" \"a2\"\n";
+  assert_signer_count_error ~label:"multiple signer-count clauses" ~needle:"multiple"
+    "SIGNER-COUNT 1 OF \"a1\"\nSIGNER-COUNT 1 OF \"a2\"\n";
+  List.iter
+    (fun (label, source) ->
+      assert_signer_count_error ~label ~needle:"cannot mix" source)
+    [
+      ( "mixed SIGNER",
+       "SIGNER-COUNT 1 OF \"a1\" \"a2\"\nSIGNER \"a1\"\n" );
+      ( "mixed ASSERT IN SIGNERS",
+       "SIGNER-COUNT 1 OF \"a1\" \"a2\"\nASSERT \"a1\" IN SIGNERS\n" );
+      ( "mixed VALID-LOWER",
+       "SIGNER-COUNT 1 OF \"a1\" \"a2\"\nVALID-LOWER >= 1\n" );
+      ( "mixed PAID-TO",
+       "SIGNER-COUNT 1 OF \"a1\" \"a2\"\nPAID-TO \"a1\" >= 1\n" );
+      ( "reverse mixed SIGNER-COUNT",
+       "SIGNER \"a1\"\nSIGNER-COUNT 1 OF \"a1\" \"a2\"\n" );
+      ( "reverse mixed ASSERT IN SIGNERS",
+       "ASSERT \"a1\" IN SIGNERS\nSIGNER-COUNT 1 OF \"a1\" \"a2\"\n" );
+      ( "reverse mixed VALID-LOWER",
+       "VALID-LOWER >= 1\nSIGNER-COUNT 1 OF \"a1\" \"a2\"\n" );
+      ( "reverse mixed PAID-TO",
+       "PAID-TO \"a1\" >= 1\nSIGNER-COUNT 1 OF \"a1\" \"a2\"\n" );
+    ];
+  assert_signer_count_unknown_error ~label:"trailing garbage"
+    "SIGNER-COUNT 1 OF \"a1\"\nGARBAGE\n";
+  assert_signer_count_unknown_error ~label:"trailing malformed vector leg"
+    "SIGNER-COUNT 1 OF \"a1\"\nVALID-LOWER >= nope\n"
+
+(** W11-B vesting remains two separately compiled source programs: claim
+    checks beneficiary + validity, while refund checks the custodian signer. *)
+let test_w11_b_vesting_surface_programs _ =
+  let claim_out =
+    Surface.compile_auto
+      "ASSERT \"ben\" IN SIGNERS\nVALID-LOWER >= 1000\n"
+  in
+  let refund_out = Surface.compile_auto "ASSERT \"cust\" IN SIGNERS\n" in
+  let claim = assert_surface_artifacts ~label:"W11-B claim" claim_out in
+  let refund = assert_surface_artifacts ~label:"W11-B refund" refund_out in
+  assert_bool "W11-B claim and refund are distinct programs"
+    (claim.uplc_text <> refund.uplc_text);
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let sc_claim_ok =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ "ben" ]
+      ~validity_lower:2000 fx
+  in
+  let sc_claim_early =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ "ben" ]
+      ~validity_lower:500 fx
+  in
+  let sc_claim_wrong_signer =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ "cust" ]
+      ~validity_lower:2000 fx
+  in
+  let sc_refund_ok =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ "cust" ] fx
+  in
+  let sc_refund_wrong =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ "ben" ] fx
+  in
+  let eval arts sc = Eval_reference.evaluate_validator_with_data arts sc in
+  assert_bool "W11-B valid claim accepts"
+    (Eval_reference.is_unit_success (eval claim sc_claim_ok));
+  assert_bool "W11-B early claim rejects"
+    (Eval_reference.is_failure (eval claim sc_claim_early));
+  assert_bool "W11-B wrong-signer claim rejects"
+    (Eval_reference.is_failure (eval claim sc_claim_wrong_signer));
+  assert_bool "W11-B correct refund signer accepts"
+    (Eval_reference.is_unit_success (eval refund sc_refund_ok));
+  assert_bool "W11-B wrong refund signer rejects"
+    (Eval_reference.is_failure (eval refund sc_refund_wrong))
+
+
 let suite =
 
   "karda"
@@ -5645,6 +5809,12 @@ let suite =
          >:: test_w8_001_residual_sc_wrappers;
          "W8-003 vector residual SC + JOIN refuse + SCHEMA dual-parse"
          >:: test_w8_003_vector_residual_sc;
+         "W11-B signer-count surface residual"
+         >:: test_w11_b_signer_count_surface;
+         "W11-B signer-count diagnostics"
+         >:: test_w11_b_signer_count_diagnostics;
+         "W11-B vesting claim/refund surface programs"
+         >:: test_w11_b_vesting_surface_programs;
 
          "compile_smoke → artifacts Some, no Error" >:: test_compile_smoke_artifacts;
          "smoke_program name/params" >:: test_smoke_program_is_named;
