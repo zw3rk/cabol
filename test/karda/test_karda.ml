@@ -27,6 +27,7 @@ let test_smoke_program_is_named _ =
   assert_equal ~msg:"smoke param" [ "ctx" ] prog.params
 
 module KS = Karda.Syntax
+module KT = Karda.Typed
 
 type semantic_expr =
   | Semantic_string of string
@@ -130,6 +131,84 @@ let test_syntax_preserves_legacy_routes _ =
       assert_equal
         (Some Backend_artifacts.Residual)
         artifacts.residual_mode
+
+let typed_expression source =
+  match KS.parse ("value: " ^ source) with
+  | Error error -> assert_failure (KS.string_of_parse_error error)
+  | Ok [ binding ] -> binding.node.value
+  | Ok _ -> assert_failure "expected one typed expression binding"
+
+let assert_inferred_type expected source =
+  match KT.check_expr (typed_expression source) with
+  | Error error -> assert_failure (KT.string_of_error error)
+  | Ok checked ->
+      assert_equal ~printer:KT.string_of_type expected checked.typ
+
+let assert_type_error code expected_span source =
+  match KT.check_expr (typed_expression source) with
+  | Ok _ -> assert_failure "expected typed expression to be rejected"
+  | Error error ->
+      assert_equal ~printer:(fun s -> s) code error.code;
+      assert_equal expected_span (KS.string_of_span error.span)
+
+let test_typed_default_projections _ =
+  assert_inferred_type
+    (KT.Array (KT.Value, KT.Output))
+    "tx.outputs.value";
+  assert_inferred_type
+    (KT.Array (KT.Address, KT.Output))
+    "tx.outputs.address";
+  assert_inferred_type
+    (KT.Array (KT.Payment_key_hash, KT.Signer))
+    "tx.signatories";
+  assert_inferred_type
+    (KT.Array (KT.Integer, KT.Asset))
+    "tx.mint.quantity"
+
+let test_typed_declared_row_projection _ =
+  match
+    KT.add_projection KT.default_schema ~path:[ "payout"; "amount" ]
+      ~element:KT.Integer ~axis:(KT.Declared_row "payout")
+  with
+  | Error error -> assert_failure (KT.string_of_schema_error error)
+  | Ok schema ->
+      (match KT.check_expr ~schema (typed_expression "payout.amount") with
+       | Error error -> assert_failure (KT.string_of_error error)
+       | Ok checked ->
+          assert_equal "Integer[Declared_row \"payout\"]"
+            (KT.string_of_type checked.typ))
+
+let test_typed_reductions _ =
+  assert_inferred_type (KT.Scalar KT.Value) "+/ tx.outputs.value";
+  assert_inferred_type (KT.Scalar KT.Integer) "+/ tx.mint.quantity"
+
+let test_typed_membership _ =
+  assert_inferred_type (KT.Scalar KT.Boolean)
+    "\"owner\" in tx.signatories"
+
+let test_typed_projection_errors _ =
+  assert_type_error "KARD-E2001" "line 1, column 8-line 1, column 26"
+    "tx.outputs.unknown";
+  assert_type_error "KARD-E2001" "line 1, column 8-line 1, column 32"
+    "tx.outputs.value.missing"
+
+let test_typed_invalid_reduction _ =
+  assert_type_error "KARD-E2002" "line 1, column 8-line 1, column 29"
+    "+/ tx.outputs.address"
+
+let test_typed_membership_mismatch _ =
+  assert_type_error "KARD-E2003" "line 1, column 8-line 1, column 35"
+    "\"owner\" in tx.outputs.value"
+
+let test_typed_schema_conflict _ =
+  match
+    KT.add_projection KT.default_schema ~path:[ "tx"; "outputs"; "value" ]
+      ~element:KT.Integer ~axis:(KT.Declared_row "payout")
+  with
+  | Ok _ -> assert_failure "conflicting projection schema entry was accepted"
+  | Error error ->
+      assert_equal "KARD-E2004" error.code;
+      assert_equal "tx.outputs.value" error.path
 
 (** C1: Value.leq / lovelace_leq host helper — true when have ≥ need. *)
 let test_table_lovelace_leq_ok _ =
@@ -6048,6 +6127,14 @@ let suite =
            >:: test_syntax_duplicate_binding_location;
          "K1 syntax preserves legacy routes"
            >:: test_syntax_preserves_legacy_routes;
+         "K2 typed default projections" >:: test_typed_default_projections;
+         "K2 typed declared-row projection" >:: test_typed_declared_row_projection;
+         "K2 typed reductions" >:: test_typed_reductions;
+         "K2 typed membership" >:: test_typed_membership;
+         "K2 typed projection errors" >:: test_typed_projection_errors;
+         "K2 typed invalid reduction" >:: test_typed_invalid_reduction;
+         "K2 typed membership mismatch" >:: test_typed_membership_mismatch;
+         "K2 typed schema conflict" >:: test_typed_schema_conflict;
          "table lovelace_leq ok" >:: test_table_lovelace_leq_ok;
          "table lovelace_leq short" >:: test_table_lovelace_leq_short;
          "table filter/map stubs" >:: test_table_filter_map_stubs;
