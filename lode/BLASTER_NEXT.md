@@ -99,14 +99,33 @@ make test-blaster-status 24/24.
 Goal: `lode/GOAL-BLASTER-HARDEN-WAVE6-2026-08-08.md`  
 Prompt: `lode/GOAL-PROMPT-WAVE6.md`
 
-| Lane | Item | Done when |
-|------|------|-----------|
-| **S1** | Fix `BLASTER_LAKE_PREP_CEK=1` vs default product-bridges `CekMachine.lean` patch conflict | CEK + default bridges coexist (or one canonical path); smoke rebuild green under hard timeout |
-| **U3″** | bank-09 free-leaf / `PreparedDeep` Halt **with** CEK path | Valid free-leaf evidence **or** measured no-go with digests; no claim without Valid |
-| **U1′** | bank-09 UniversalLift clean rebuild | Live olean/receipt → residual UL **7/7**, or honest still-deferred with log |
+| Lane | Item | Done when | Status |
+|------|------|-----------|--------|
+| **S1** | Fix `BLASTER_LAKE_PREP_CEK=1` vs default product-bridges `CekMachine.lean` patch conflict | CEK + default bridges coexist (or one canonical path); smoke rebuild green under hard timeout | **DONE** — cek-substrate lane (`lode/critical-review/cek-substrate-2026-08-08/`); `PREP_CEK=1` and default bridges coexist. |
+| **U3″** | bank-09 free-leaf / `PreparedDeep` Halt **with** CEK path | Valid free-leaf evidence **or** measured no-go with digests; no claim without Valid | **OPEN / blocked** — free-leaf elaboration cost (same Theorems hang class as U1′ below). |
+| **U1′** | bank-09 UniversalLift clean rebuild | Live olean/receipt → residual UL **7/7**, or honest still-deferred with log | **HONEST STILL-DEFERRED 2026-08-08 (6/7)** — CEK fast path (`UL_REBUILD_PREP_CEK=1`, commit `ea7073fa`) clears the fuel-10000 prep cliff (job 302 <1s) and `PinSpecModel ✅ Valid` on every run, but `CabolBlaster.UniversalLift` **imports `Theorems`** whose free-leaf elaboration hangs at lake job 307/308 under every hard cap tried (1200s/1500s/2400s; durable rebuild rc=143). CEK prep is **necessary but not sufficient**; bank-09 has no fresh UL olean. Residual UL **6/7** (01/04/05/07/08/10 rebuild stable; bank-09 on trusted-digest receipt). `make test-blaster-status` 24/24 unchanged. Dossier + digests: `lode/critical-review/bank09-ul-2026-08-08/`. |
 
 Still out of scope: bank-04/05 residual re-attempt; hybrid 01/07/08 datum-walk thrash;
 ctf-02 START / bank-06 exact-mint; L2 multi-script; L3 auto-localization.
+
+## 2026-08-08 wave-6 close (partial) — U1′ honest still-deferred 6/7; CEK prep lands
+
+WO-C / WO-C REPAIR1 (bank09-ul lane). Coordinator-visible outcome:
+
+- **S1 (DONE earlier this wave):** CEK substrate — `PREP_CEK=1` and default
+  product bridges coexist (step-lemmas double-docstring fix + injector repair).
+- **U1′ (HONEST STILL-DEFERRED):** CEK fast path `UL_REBUILD_PREP_CEK=1`
+  (commit `ea7073fa`) **clears the fuel-10000 prep cliff** (job 302 <1s;
+  was unreachable) and `PinSpecModel ✅ Valid` on every run. But
+  `CabolBlaster.UniversalLift` imports `Theorems`, whose free-leaf
+  elaboration hangs at lake job 307/308 under every hard cap (1200/1500/2400s;
+  durable rebuild `error (lake rc=143)`, `rebuilt: 0`). CEK prep is
+  **necessary but not sufficient**. Residual UL **6/7** (01/04/05/07/08/10
+  stable; bank-09 on trusted-digest receipt). **No 7/7 claim. No free-leaf
+  claim.** `make test-blaster-status` **24/24** unchanged.
+  Dossier + digests: `lode/critical-review/bank09-ul-2026-08-08/`.
+- **U3″ (OPEN):** bank-09 free-leaf Halt stays blocked by the same Theorems
+  free-leaf elaboration cost surface. Not re-attempted this WO.
 
 ## P0 — Docs / status honesty (low risk, high clarity)
 
@@ -192,9 +211,10 @@ Not Blaster registry work; do not block 24/24 honesty items.
                  bank-10 first-match honesty; open: PREP_CEK vs product-bridges conflict
 
 NEXT wave-6:
-  → S1 fix PREP_CEK vs product-bridges CekMachine conflict
+  → S1 fix PREP_CEK vs product-bridges CekMachine conflict   [DONE — cek-substrate lane]
   → U3″ bank-09 free-leaf attempt with CEK (Valid or measured no-go)
-  → U1′ bank-09 UL rebuild toward 7/7
+  → U1′ bank-09 UL rebuild toward 7/7                         [HONEST STILL-DEFERRED 6/7 — Theorems
+                                                                 hang downstream of CEK prep; bank09-ul-2026-08-08]
   → (later) hybrid 01/07/08 only if non-walk residual exists; L2 / C* as capacity
 ```
 
