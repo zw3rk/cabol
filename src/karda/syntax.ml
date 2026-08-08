@@ -12,6 +12,7 @@ type expr =
   | Projection of string list
   | Int_each of expr located
   | Credential_each of expr located
+  | Lovelace_of of expr located
   | Equality_each of expr located * expr located
   | Mask_where of expr located * expr located
   | Membership of expr located * expr located
@@ -200,7 +201,8 @@ and parse_membership p =
                              (right.span.end_pos.column - 1)))
       else Ok left
 and parse_int_each p =
-  if at p (Ident "int") || at p (Ident "credential") then
+  if at p (Ident "int") || at p (Ident "credential") ||
+     at p (Ident "lovelace") then
     (match take p with
      | None -> parse_fail p "expected contiguous apostrophe"
      | Some first ->
@@ -213,13 +215,20 @@ and parse_int_each p =
               | Error _ as e -> e
               | Ok operand ->
                   let node =
-                    if first.kind = Ident "int" then Int_each operand
-                    else Credential_each operand
+                    match first.kind with
+                    | Ident "int" -> Some (Int_each operand)
+                    | Ident "credential" -> Some (Credential_each operand)
+                    | Ident "lovelace" -> Some (Lovelace_of operand)
+                    | _ -> None
                   in
-                  Ok (located p node first.first
-                        (operand.span.end_pos.column - 1)))
+                  (match node with
+                   | Some node ->
+                       Ok (located p node first.first
+                             (operand.span.end_pos.column - 1))
+                   | None -> parse_fail p "expected a prefix expression"))
          | _ ->
-             if first.kind = Ident "int" then parse_primary_after_ident p first
+             if first.kind = Ident "int" || first.kind = Ident "lovelace"
+             then parse_primary_after_ident p first
              else parse_fail p "expected contiguous apostrophe"))
   else parse_primary p
 and parse_primary_after_ident p first =
@@ -436,6 +445,7 @@ let rec pretty_expr e =
   | Membership (left, right) -> pretty_expr left ^ " in " ^ pretty_expr right
   | Reduction (Sum, value) -> "+/ " ^ pretty_expr value
   | Credential_each value -> "credential' " ^ pretty_expr value
+  | Lovelace_of value -> "lovelace' " ^ pretty_expr value
   | Equality_each (left, right) -> pretty_expr left ^ " = " ^ pretty_expr right
   | Mask_where (source, mask) -> pretty_expr source ^ " where " ^ pretty_expr mask
   | Greater_equal (left, right) -> pretty_expr left ^ " >= " ^ pretty_expr right

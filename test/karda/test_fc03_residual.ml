@@ -54,6 +54,7 @@ let rec map_operation f operation =
     | I.Membership_each (left, right) ->
         I.Membership_each (map_operation f left, map_operation f right)
     | I.Credential_each value -> I.Credential_each (map_operation f value)
+    | I.Lovelace_of value -> I.Lovelace_of (map_operation f value)
     | I.Equality_each (left, right) ->
         I.Equality_each (map_operation f left, map_operation f right)
     | I.Mask_where (source, mask) ->

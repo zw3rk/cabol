@@ -10,6 +10,8 @@ type element_type =
   | String
   | Address
   | Value
+  | Lovelace
+  | Posix_time
   | Payment_key_hash
 
 type bound =
@@ -46,6 +48,8 @@ let string_of_element_type = function
   | String -> "String"
   | Address -> "Address"
   | Value -> "Value"
+  | Lovelace -> "Lovelace"
+  | Posix_time -> "PosixTime"
   | Payment_key_hash -> "PaymentKeyHash"
 
 let string_of_bound = function

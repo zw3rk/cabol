@@ -14,6 +14,7 @@ and checked_form =
   | Checked_projection
   | Checked_int_each of checked_expr
   | Checked_credential_each of checked_expr
+  | Checked_lovelace_of of checked_expr
   | Checked_equality_each of checked_expr * checked_expr
   | Checked_mask_where of checked_expr * checked_expr
   | Checked_reduction of Syntax.reduction * checked_expr
@@ -192,6 +193,18 @@ let rec infer ?(names = []) ?resolve_name schema expression =
                error ~code:"KARD-E2303" expression
                  (Printf.sprintf "credential' requires Address[output], got %s"
                     (string_of_type checked.typ)))
+  | Syntax.Lovelace_of operand ->
+      (match infer ~names ?resolve_name schema operand with
+       | Error _ as error -> error
+       | Ok checked ->
+           (match checked.typ with
+            | Scalar Value ->
+                Ok { source; typ = Scalar Lovelace;
+                     form = Checked_lovelace_of checked }
+            | typ ->
+                error ~code:"KARD-E2015" expression
+                  (Printf.sprintf "lovelace' requires scalar Value, got %s"
+                     (string_of_type typ))))
   | Syntax.Equality_each (left, right) ->
       (match infer ~names ?resolve_name schema left,
              infer ~names ?resolve_name schema right with
@@ -299,12 +312,15 @@ let rec infer ?(names = []) ?resolve_name schema expression =
              infer ~names ?resolve_name schema right with
        | Error error, _ | _, Error error -> Error error
        | Ok left, Ok right ->
-           if left.typ = Scalar Integer && right.typ = Scalar Integer then
-             Ok { source; typ = Scalar Boolean;
-                  form = Checked_greater_equal (left, right) }
-           else
-             error ~code:"KARD-E2013" expression
-               "greater-equal requires scalar Integer operands")
+           (match left.typ, right.typ with
+            | Scalar Integer, Scalar Integer
+            | Scalar Lovelace, Scalar Lovelace
+            | Scalar Posix_time, Scalar Posix_time ->
+                Ok { source; typ = Scalar Boolean;
+                     form = Checked_greater_equal (left, right) }
+            | _ ->
+                error ~code:"KARD-E2013" expression
+                  "greater-equal requires matching scalar Integer, Lovelace, or PosixTime operands"))
   | Syntax.Lookup (source_expr, key_expr, default_expr) ->
       (match source_expr.Syntax.node with
        | Syntax.Projection source_path ->
@@ -442,6 +458,7 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
             List.concat_map references values
         | Syntax.Int_each value
         | Syntax.Credential_each value
+        | Syntax.Lovelace_of value
         | Syntax.Reduction (_, value) -> references value
         | Syntax.Membership (left, right)
         | Syntax.Equality_each (left, right)
@@ -606,6 +623,18 @@ let output_mask_schema ~guard_id ~source ~maximum =
          | Ok schema ->
              add_scalar_projection schema ~path:[ "datum"; "beneficiary" ]
                ~element:Payment_key_hash)
+
+let fc01_scalar_schema ~guard_id ~source ~maximum =
+  List.fold_left
+    (fun result (path, element) ->
+      match result with
+      | Error _ as error -> error
+      | Ok schema -> add_scalar_projection schema ~path ~element)
+    (output_mask_schema ~guard_id ~source ~maximum)
+    [ ([ "datum"; "amount" ], Lovelace);
+      ([ "datum"; "deadline" ], Posix_time);
+      ([ "tx"; "validity"; "from" ], Posix_time);
+      ([ "tx"; "validity"; "to" ], Posix_time) ]
 
 let validate_checked_plan (checked : checked_program) =
   let value name =
