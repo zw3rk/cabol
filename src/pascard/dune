@@ -31,6 +31,7 @@
   bound_coll
   residual_sc
   residual_sc_surface
+  recovery_vault
   vesting_portfolio
   flagship_envelope
   flagship_process)

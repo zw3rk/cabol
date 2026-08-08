@@ -41,7 +41,8 @@ let accept line column = S.Accept (span line column 6)
 
 let program ?(parameters = []) ?(types = []) ?(declarations = []) body : S.program =
   let pspan = span 1 1 1 in
-  { name = id 1 1 "P"; parameters; types; declarations; body; span = pspan }
+  { name = id 1 1 "P"; parameters; types; declarations; body;
+    purpose = None; span = pspan }
 
 let has_code code diagnostics = List.exists (fun (d : S.diagnostic) -> d.code = code) diagnostics
 

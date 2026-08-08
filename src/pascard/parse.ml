@@ -43,6 +43,7 @@ let resolve_tag_patterns (p : program) : program =
     | Le (a, b) -> Le (rw_expr a, rw_expr b)
     | Add (a, b) -> Add (rw_expr a, rw_expr b)
     | Call (f, args) -> Call (f, List.map rw_expr args)
+    | Context_redeemer _ as e -> e
     | other -> other
   in
   let rec rw_stmt = function
@@ -196,7 +197,16 @@ let ensure_column_loc (src : string) (msg : string) : string =
         Printf.sprintf "%s (statement starts at column %d)" msg
           (statement_column src line_number)
 
-let menhir_of_string (src : string) : (program, string) result =
+let parse_mutex = Mutex.create ()
+
+let with_parse_lock f =
+  (* Menhir and the legacy RD parser retain mutable per-parse tables.  Keep
+     the lock around the complete parse, including fallback and resolution;
+     partial locking would make concurrent callers appear deterministic. *)
+  Mutex.lock parse_mutex;
+  Fun.protect ~finally:(fun () -> Mutex.unlock parse_mutex) f
+
+let menhir_of_string_unlocked (src : string) : (program, string) result =
   let lexbuf = Lexing.from_string src in
   lexbuf.lex_curr_p <-
     { lexbuf.lex_curr_p with pos_fname = "<input>"; pos_lnum = 1 };
@@ -232,8 +242,11 @@ let menhir_of_string (src : string) : (program, string) result =
             require-*/when patterns)"
            pos.pos_lnum col)
 
-let of_string (src : string) : (program, string) result =
-  match menhir_of_string src with
+let menhir_of_string (src : string) : (program, string) result =
+  with_parse_lock (fun () -> menhir_of_string_unlocked src)
+
+let of_string_unlocked (src : string) : (program, string) result =
+  match menhir_of_string_unlocked src with
   | Ok p -> Ok p
   | Error menhir_err
     when has_pasc_code menhir_err && looks_like_wirth_source src ->
@@ -247,6 +260,9 @@ let of_string (src : string) : (program, string) result =
              line-only locations with the statement's source column. *)
           if has_line_loc rd_err then Error (ensure_column_loc src rd_err)
           else Error menhir_err)
+
+let of_string (src : string) : (program, string) result =
+  with_parse_lock (fun () -> of_string_unlocked src)
 
 let of_file (path : string) : (program, string) result =
   match

@@ -84,6 +84,12 @@ type expr =
       span : span;
     }
   | Identifier of ident
+  | Context_redeemer of {
+      context : ident;
+      projection : ident;
+      action_type : ident;
+      span : span;
+    }
 
 type requirement =
   | Signed_by of {
@@ -141,6 +147,7 @@ type program = {
   types : type_decl list;
   declarations : declaration list;
   body : statement list;
+  purpose : Cabol_kernel.Script_context.purpose option;
   span : span;
 }
 
