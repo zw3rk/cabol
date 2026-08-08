@@ -5,8 +5,9 @@
 (library
  (name cabol_adabasic)
  (public_name cabol.adabasic)
- (libraries cabol.backend cabol.cps cabol.common cabol.kernel)
- (modules adabasic smoke basic_ir basic_types residual residual_sc residual_sc_surface surface syntax))
+ (libraries cabol.backend cabol.cps cabol.common cabol.kernel zarith)
+ (modules adabasic smoke basic_ir basic_types residual residual_sc residual_sc_surface
+  surface syntax syntax_ast syntax_parser syntax_format))
 
 ; AdaBasic product-ish CLI (W8): surface → UPLC + residual eval.
 (executable

@@ -1,0 +1,121 @@
+open Syntax_ast
+
+let precedence (node : expr_node) =
+  match node with
+  | Integer _ | Boolean _ | String _ | Identifier _ | Parenthesized _ -> 5
+  | Unary _ -> 4
+  | Binary ((Multiply | Divide), _, _) -> 3
+  | Binary ((Add | Subtract), _, _) -> 2
+  | Binary ((Equal | Not_equal | Less | Less_equal | Greater | Greater_equal), _, _) ->
+      1
+
+let binary_operator = function
+  | Multiply -> "*"
+  | Divide -> "/"
+  | Add -> "+"
+  | Subtract -> "-"
+  | Equal -> "="
+  | Not_equal -> "<>"
+  | Less -> "<"
+  | Less_equal -> "<="
+  | Greater -> ">"
+  | Greater_equal -> ">="
+
+let unary_operator = function
+  | Negate -> "-"
+
+let quote_string value =
+  "\"" ^ String.concat "\"\"" (String.split_on_char '"' value) ^ "\""
+
+let rec expression ?(parent_precedence = 0) (value : expr) =
+  let own_precedence = precedence value.node in
+  let text =
+    match value.node with
+    | Integer value -> Z.to_string value
+    | Boolean true -> "TRUE"
+    | Boolean false -> "FALSE"
+    | String value -> quote_string value
+    | Identifier identifier -> identifier.spelling
+    | Parenthesized inner -> "(" ^ expression inner ^ ")"
+    | Unary (operator, inner) ->
+        let inner_text =
+          if precedence inner.node < own_precedence then
+            "(" ^ expression inner ^ ")"
+          else expression inner
+        in
+        unary_operator operator ^ inner_text
+    | Binary (operator, left, right) ->
+        let left_text =
+          expression ~parent_precedence:own_precedence left
+        in
+        let right_needs_parens =
+          precedence right.node < own_precedence
+          || precedence right.node = own_precedence
+        in
+        let right_text =
+          if right_needs_parens then "(" ^ expression right ^ ")"
+          else expression right
+        in
+        left_text ^ " " ^ binary_operator operator ^ " " ^ right_text
+  in
+  if own_precedence < parent_precedence then "(" ^ text ^ ")" else text
+
+let literal = function
+  | Integer_literal value -> Z.to_string value
+  | Boolean_literal true -> "TRUE"
+  | Boolean_literal false -> "FALSE"
+  | String_literal value -> quote_string value
+
+let indent level text = String.make (2 * level) ' ' ^ text
+
+let rec item_lines level (item : item) =
+  match item with
+  | Declaration declaration ->
+      [ indent level
+          (match declaration.node with
+           | Dim (name, type_name) ->
+               "DIM " ^ name.spelling ^ " AS " ^ type_name.spelling
+           | Let (name, value) ->
+               "LET " ^ name.spelling ^ " = " ^ expression value
+           | Const (name, value) ->
+               "CONST " ^ name.spelling ^ " = " ^ expression value) ]
+  | Statement statement -> statement_lines level statement
+
+and block_lines level (block : block) =
+  List.concat_map (item_lines level) block.items
+
+and statement_lines level (statement : statement) =
+  match statement.node with
+  | Require value -> [ indent level ("REQUIRE " ^ expression value) ]
+  | Accept -> [ indent level "ACCEPT" ]
+  | Reject message -> [ indent level ("REJECT " ^ quote_string message) ]
+  | If (condition, then_block, else_block) ->
+      indent level ("IF " ^ expression condition ^ " THEN")
+      :: block_lines (level + 1) then_block
+      @ [ indent level "ELSE" ]
+      @ block_lines (level + 1) else_block
+      @ [ indent level "END IF" ]
+  | Select (scrutinee, cases, otherwise) ->
+      indent level ("SELECT CASE " ^ expression scrutinee)
+      :: List.concat_map
+           (fun arm ->
+             indent level ("CASE " ^ literal arm.pattern)
+             :: block_lines (level + 1) arm.body)
+           cases
+      @ (match otherwise with
+         | None -> []
+         | Some arm ->
+             indent level "CASE ELSE" :: block_lines (level + 1) arm.body)
+      @ [ indent level "END SELECT" ]
+
+let format program =
+  let envelope =
+    match program.envelope.kind with
+    | Program -> "PROGRAM "
+    | Contract -> "CONTRACT "
+  in
+  String.concat "\n"
+    ((envelope ^ program.envelope.name.spelling)
+     :: List.concat_map (item_lines 0) program.items)
+
+let format_program = format
