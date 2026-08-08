@@ -188,6 +188,16 @@ let test_relcore_mode_check _ =
   (match check_mode bad with
   | Ok () -> assert_failure "unbound head var should fail mode check"
   | Error e -> assert_bool "CLOG-E1004 unbound head" (String.length e > 0));
+  let failed_closed =
+    try
+      ignore (derive_rule empty_base bad);
+      false
+    with
+    | Invalid_argument msg -> contains_substr msg "CLOG-E1004"
+    | _ -> false
+  in
+  assert_bool "derive_rule fails closed with Invalid_argument CLOG-E1004"
+    failed_closed;
   (* Safe despite left-to-right ordering: every goal enumerates its own
      finite relation, so x and y are both bound by their atoms. *)
   let ok_cross : rule =
@@ -234,6 +244,32 @@ let test_relcore_mode_check _ =
   | Error e ->
       assert_bool ("CLOG-E1005 unsafe negation; got: " ^ e)
         (contains_substr e "CLOG-E1005"))
+
+let test_relcore_negation_binder_order _ =
+  let bad : rule =
+   {
+     name = "neg_before_bind";
+     head = "ok";
+     head_args = [ PVar "x" ];
+     body = [ neg "blocked" [ PVar "x" ]; pos "person" [ PVar "x" ] ];
+     det = SemiDet;
+   }
+  in
+  (match check_mode bad with
+  | Ok () -> assert_failure "negated goal before binder should fail"
+  | Error e ->
+      assert_bool "negation-before-binder is CLOG-E1005"
+        (contains_substr e "CLOG-E1005"));
+  let good : rule =
+   {
+     bad with
+     name = "bind_before_neg";
+     body = [ pos "person" [ PVar "x" ]; neg "blocked" [ PVar "x" ] ];
+   }
+  in
+  match check_mode good with
+  | Ok () -> ()
+  | Error e -> assert_failure ("binder-before-negation should pass: " ^ e)
 
 (** M3: finite join termination — [join_all] returns a finite list for
     a two-goal join sharing a variable. *)
@@ -3429,6 +3465,87 @@ let test_surface_compile_parse_error_raises _ =
      assert_bool "parse-error msg mentions line"
        (contains_substr msg "cardalog surface line"))
 
+let assert_surface_compile_rejects ?(duplicate = true) ~label ~needle src =
+  try
+    ignore (Surface.compile src);
+    assert_failure (label ^ ": expected compile rejection")
+  with
+  | Invalid_argument msg ->
+      if duplicate then
+        assert_bool (label ^ ": diagnostic mentions duplicate")
+          (contains_substr msg "duplicate");
+      assert_bool (label ^ ": diagnostic mentions " ^ needle)
+        (contains_substr msg needle)
+
+let test_surface_compile_validation_matrix _ =
+  assert_surface_compile_rejects ~label:"non-threshold goal"
+    ~duplicate:false
+    ~needle:"unsupported goal"
+    "FACT payment(10).\n:- payment(10).\n";
+  assert_surface_compile_rejects ~label:"wrong-arity threshold goal"
+    ~duplicate:false
+    ~needle:"expected exactly one argument"
+    "FACT payment(10).\n:- threshold(10, 20).\n";
+  List.iter
+    (fun (label, first_line, second_line, src) ->
+      assert_surface_compile_rejects ~label
+        ~needle:("line " ^ string_of_int second_line) src;
+      assert_surface_compile_rejects ~label
+        ~needle:("first declaration is on line " ^ string_of_int first_line) src)
+    [
+      ("duplicate THRESHOLD identical",
+      2, 3,
+      "FACT payment(10).\nTHRESHOLD 10.\nTHRESHOLD 10.\n");
+      ("duplicate THRESHOLD conflicting",
+      2, 3,
+      "FACT payment(10).\nTHRESHOLD 10.\nTHRESHOLD 20.\n");
+      ("duplicate PREDICATE",
+      2, 3,
+      "FACT payment(10).\nPREDICATE payment.\nPREDICATE other.\nTHRESHOLD 1.\n");
+      ("duplicate COLUMN",
+      2, 3,
+      "FACT payment(10).\nCOLUMN 0.\nCOLUMN 1.\nTHRESHOLD 1.\n");
+      ("duplicate FORBID",
+      2, 3,
+      "FACT payment(10).\nFORBID blocked.\nFORBID other.\nTHRESHOLD 1.\n");
+      ("duplicate RULE",
+      2, 3,
+      "FACT payment(10).\nRULE ok(X) :- payment(X).\nRULE good(X) :- payment(X).\n\
+       THRESHOLD 1.\n");
+    ];
+  assert_surface_compile_rejects ~label:"multiple threshold goals"
+    ~needle:"first declaration is on line 2"
+    "FACT payment(10).\n:- threshold(1).\n:- threshold(2).\n";
+  assert_surface_compile_rejects ~label:"unsupported second goal"
+    ~duplicate:false
+    ~needle:"unsupported goal payment"
+    "FACT payment(10).\n:- threshold(1).\n:- payment(10).\n";
+  assert_surface_compile_rejects ~label:"unsafe surface RULE"
+    ~duplicate:false
+    ~needle:"CLOG-E1004"
+    "FACT payment(10).\nRULE ok(Y) :- payment(X).\nTHRESHOLD 1.\n";
+  let context_unsafe =
+    "FACT payment(10).\nRULE ok(Y) :- payment(X).\nTHRESHOLD 1.\n"
+  in
+  (try
+     ignore
+       (Surface.compile_with_context ~context:[] context_unsafe);
+     assert_failure "compile_with_context unsafe RULE should reject"
+   with
+   | Invalid_argument msg ->
+       assert_bool "compile_with_context unsafe RULE is CLOG-E1004"
+         (contains_substr msg "CLOG-E1004"));
+  let duplicate_context =
+    "FACT payment(10).\nTHRESHOLD 1.\nTHRESHOLD 1.\n"
+  in
+  (try
+     ignore (Surface.compile_with_context ~context:[] duplicate_context);
+     assert_failure "compile_with_context duplicate should reject"
+   with
+   | Invalid_argument msg ->
+       assert_bool "compile_with_context duplicate is rejected"
+         (contains_substr msg "duplicate"))
+
 (** {1 W9 — surface residual NAF stand-in (FORBID directive)} *)
 
 (** W9 example: allow sum 10+20=30 ≥ 25 AND forbid bag empty → accept. *)
@@ -4221,8 +4338,9 @@ let test_surface_bare_rule_residual_accept _ =
   assert_bool "surface bare-rule no Error"
     (not (Diagnostic.has_error out.diagnostics))
 
-(** A bare goal directive [:- payment(5).] parses to a [Goal] statement
-    (partial surface — parsed, does not drive a residual path on its own). *)
+(** A bare goal directive [:- payment(5).] remains parseable as a [Goal]
+    statement, but compilation validation rejects it because it has no
+    lowering path. *)
 let test_surface_bare_goal_parses _ =
   let prog =
     match Surface.parse ":- payment(5).\n" with
@@ -5134,6 +5252,7 @@ let suite =
          (* M3 — Relational Core *)
          "relcore set semantics (dedup)" >:: test_relcore_set_semantics;
          "relcore mode check (accept + reject)" >:: test_relcore_mode_check;
+         "relcore negation binder ordering" >:: test_relcore_negation_binder_order;
          "relcore join terminates + finite" >:: test_relcore_join_terminates;
          "relcore derive shared-var join" >:: test_relcore_derive_join;
          "relcore det int join" >:: test_relcore_derive_int_join;
@@ -5246,6 +5365,8 @@ let suite =
          >:: test_surface_residual_set_dedup;
          "W8 surface compile parse error raises Invalid_argument"
          >:: test_surface_compile_parse_error_raises;
+         "W8 surface compile validation matrix (goals/directives/rules)"
+         >:: test_surface_compile_validation_matrix;
          (* W9 — surface residual NAF stand-in (FORBID directive) *)
          "W9 surface NAF parse FORBID" >:: test_surface_naf_parse_forbid;
          "W9 surface NAF parse FORBID error (non-ident)"

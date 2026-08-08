@@ -26,6 +26,111 @@ let test_smoke_program_is_named _ =
   assert_equal ~printer:(fun s -> s) "Karda-smoke" prog.name;
   assert_equal ~msg:"smoke param" [ "ctx" ] prog.params
 
+module KS = Karda.Syntax
+
+type semantic_expr =
+  | Semantic_string of string
+  | Semantic_projection of string list
+  | Semantic_membership of semantic_expr * semantic_expr
+  | Semantic_reduction of semantic_expr
+
+let rec semantic_expr (expression : KS.expr KS.located) =
+  match expression.node with
+  | KS.String_literal value -> Semantic_string value
+  | KS.Projection path -> Semantic_projection path
+  | KS.Membership (left, right) ->
+      Semantic_membership (semantic_expr left, semantic_expr right)
+  | KS.Reduction (KS.Sum, value) -> Semantic_reduction (semantic_expr value)
+
+let semantic_program (program : KS.program) =
+  List.map
+    (fun (binding : KS.binding KS.located) ->
+      (binding.node.name.node, semantic_expr binding.node.value))
+    program
+
+let test_syntax_positive_ast _ =
+  match
+    KS.parse "paid: +/ tx.outputs.value\nowner_signed: \"owner\" in tx.signatories"
+  with
+  | Error error -> assert_failure (KS.string_of_parse_error error)
+  | Ok [ paid; owner_signed ] ->
+      assert_equal ~printer:(fun s -> s) "paid" paid.node.name.node;
+      assert_equal 1 paid.span.start_pos.line;
+      assert_equal 1 paid.span.start_pos.column;
+      assert_equal 1 paid.node.value.span.start_pos.line;
+      assert_equal 7 paid.node.value.span.start_pos.column;
+      (match paid.node.value.node with
+      | KS.Reduction (KS.Sum, operand) ->
+          (match operand.node with
+          | KS.Projection path ->
+              assert_equal [ "tx"; "outputs"; "value" ] path
+          | _ -> assert_failure "reduction operand must be a projection")
+      | _ -> assert_failure "paid must be a sum reduction");
+      (match owner_signed.node.value.node with
+      | KS.Membership (literal, projection) ->
+          assert_equal (KS.String_literal "owner") literal.node;
+          (match projection.node with
+          | KS.Projection path -> assert_equal [ "tx"; "signatories" ] path
+          | _ -> assert_failure "membership right side must be a projection")
+      | _ -> assert_failure "owner_signed must be membership");
+      assert_equal 2 owner_signed.span.start_pos.line;
+      assert_equal 1 owner_signed.span.start_pos.column
+  | Ok _ -> assert_failure "expected the two canonical bindings"
+
+let test_syntax_pretty_round_trip _ =
+  let source =
+    "paid: +/ tx.outputs.value\nowner_signed: \"owner\" in tx.signatories"
+  in
+  match KS.parse source with
+  | Error error -> assert_failure (KS.string_of_parse_error error)
+  | Ok program ->
+      let printed = KS.pretty program in
+      match KS.parse printed with
+      | Error error -> assert_failure (KS.string_of_parse_error error)
+      | Ok reparsed ->
+          assert_equal
+            ~printer:(fun _ -> "semantic programs differ")
+            (semantic_program program) (semantic_program reparsed)
+
+let test_syntax_negative_location _ =
+  match KS.parse "paid: +/ tx.outputs.\n" with
+  | Ok _ -> assert_failure "malformed dotted projection must be rejected"
+  | Error error ->
+      assert_equal 1 error.span.start_pos.line;
+      assert_equal 20 error.span.start_pos.column;
+      assert_equal 20 error.span.end_pos.column;
+      assert_equal "expected an identifier after `.`" error.message;
+      assert_bool "located error is human-readable"
+        (String.length (KS.string_of_parse_error error) > 0)
+
+let test_syntax_duplicate_binding_location _ =
+  (match KS.parse "paid: tx.outputs.value\nowner: tx.signatories\n" with
+  | Error error -> assert_failure (KS.string_of_parse_error error)
+  | Ok _ -> ());
+  match KS.parse "paid: tx.outputs.value\npaid: tx.signatories\n" with
+  | Ok _ -> assert_failure "duplicate immutable binding must be rejected"
+  | Error error ->
+      assert_equal 2 error.span.start_pos.line;
+      assert_equal 1 error.span.start_pos.column;
+      assert_equal 2 error.span.end_pos.line;
+      assert_equal 5 error.span.end_pos.column;
+      assert_equal "duplicate binding name `paid`" error.message
+
+let test_syntax_preserves_legacy_routes _ =
+  (match Surface.parse "TABLE t\nROW a 10\nTHRESHOLD 10\n" with
+  | Error error -> assert_failure error
+  | Ok table ->
+      assert_equal ~printer:(fun s -> s) "t" table.table_name;
+      assert_bool "TABLE route remains compilable"
+        ((Surface.compile table).artifacts <> None));
+  let vector = Surface.compile_auto "ASSERT \"owner\" IN SIGNERS\n" in
+  match vector.artifacts with
+  | None -> assert_failure "residual vector route must remain compilable"
+  | Some artifacts ->
+      assert_equal
+        (Some Backend_artifacts.Residual)
+        artifacts.residual_mode
+
 (** C1: Value.leq / lovelace_leq host helper — true when have ≥ need. *)
 let test_table_lovelace_leq_ok _ =
   let r = Table.row_of_lovelace ~id:"out0" ~lovelace:2_000_000 in
@@ -5936,6 +6041,13 @@ let suite =
 
          "compile_smoke → artifacts Some, no Error" >:: test_compile_smoke_artifacts;
          "smoke_program name/params" >:: test_smoke_program_is_named;
+         "K1 syntax positive AST" >:: test_syntax_positive_ast;
+         "K1 syntax pretty round-trip" >:: test_syntax_pretty_round_trip;
+         "K1 syntax negative location" >:: test_syntax_negative_location;
+         "K1 syntax duplicate binding location"
+           >:: test_syntax_duplicate_binding_location;
+         "K1 syntax preserves legacy routes"
+           >:: test_syntax_preserves_legacy_routes;
          "table lovelace_leq ok" >:: test_table_lovelace_leq_ok;
          "table lovelace_leq short" >:: test_table_lovelace_leq_short;
          "table filter/map stubs" >:: test_table_filter_map_stubs;
