@@ -8,6 +8,9 @@ type node =
   | Reference of string
   | Let of string * operation
   | Membership_each of operation * operation
+  | Credential_each of operation
+  | Equality_each of operation * operation
+  | Mask_where of operation * operation
   | Bool_to_int_each of operation
   | Sum of operation
   | Greater_equal of operation * operation
@@ -20,6 +23,10 @@ val span : operation -> Syntax.span
 type plan
 
 val lower : Typed.checked_program -> (plan, Typed.error) result
+(* Lower the canonical four-binding output-mask program.  This validates the
+   complete checked plan; it does not connect the plan to live ScriptContext
+   decoding or the CPS/UPLC compiler. *)
+val lower_output_mask : Typed.checked_program -> (plan, Typed.error) result
 val operations : plan -> operation list
 val root : plan -> operation
 val operation_sequence : plan -> string list
@@ -36,7 +43,10 @@ module For_testing : sig
     plan
 end
 
-(** Evaluate every IR node with the pure language-owned plan interpreter. *)
+(* Evaluate every IR node with the pure language-owned plan interpreter.
+   Credential extraction maps script addresses to [None], equality therefore
+   fails closed, and masking preserves order while retaining the source bound
+   as an upper bound for the shorter selected payload. *)
 val evaluate :
   Reference.environment ->
   plan ->

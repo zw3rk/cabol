@@ -61,6 +61,12 @@ val add_projection :
   axis:axis ->
   (schema, schema_error) result
 
+val add_scalar_projection :
+  schema ->
+  path:string list ->
+  element:element_type ->
+  (schema, schema_error) result
+
 val update_projection_bound :
   schema ->
   path:string list ->
@@ -91,6 +97,9 @@ and checked_form =
   | Checked_name of string
   | Checked_projection
   | Checked_int_each of checked_expr
+  | Checked_credential_each of checked_expr
+  | Checked_equality_each of checked_expr * checked_expr
+  | Checked_mask_where of checked_expr * checked_expr
   | Checked_reduction of Syntax.reduction * checked_expr
   | Checked_membership of checked_expr * checked_expr
   | Checked_greater_equal of checked_expr * checked_expr
@@ -139,12 +148,17 @@ val fc03_schema :
   guard_id:string -> source:string -> maximum:Z.t ->
   (schema, schema_error) result
 
+(* Schema for the typed output-mask foundation.  Address and value projections
+   share one bounded output-axis guard; [datum.beneficiary] is scalar. *)
+val output_mask_schema :
+  guard_id:string -> source:string -> maximum:Z.t ->
+  (schema, schema_error) result
+
 val validate_plan_program :
   ?schema:schema ->
   Syntax.program ->
   (checked_program, error) result
 
 val validate_checked_plan : checked_program -> (unit, error) result
-
 val string_of_schema_error : schema_error -> string
 val string_of_error : error -> string

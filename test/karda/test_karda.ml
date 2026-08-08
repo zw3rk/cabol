@@ -55,6 +55,11 @@ let rec semantic_expr (expression : KS.expr KS.located) =
          Semantic_integer Z.zero, None)
   | KS.Name name -> Semantic_projection [ name ]
   | KS.Int_each value -> Semantic_reduction (semantic_expr value)
+  | KS.Credential_each value -> Semantic_reduction (semantic_expr value)
+  | KS.Equality_each (left, right) ->
+      Semantic_membership (semantic_expr left, semantic_expr right)
+  | KS.Mask_where (source, mask) ->
+      Semantic_membership (semantic_expr source, semantic_expr mask)
   | KS.Greater_equal (left, right) ->
       Semantic_membership (semantic_expr left, semantic_expr right)
 

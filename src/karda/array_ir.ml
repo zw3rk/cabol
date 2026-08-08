@@ -10,6 +10,9 @@ and node =
   | Reference of string
   | Let of string * operation
   | Membership_each of operation * operation
+  | Credential_each of operation
+  | Equality_each of operation * operation
+  | Mask_where of operation * operation
   | Bool_to_int_each of operation
   | Sum of operation
   | Greater_equal of operation * operation
@@ -46,6 +49,18 @@ let rec lower_expr (checked : Typed.checked_expr) =
       (match lower_expr value with
        | Error _ as error -> error
        | Ok value -> Ok (make (Bool_to_int_each value) checked.typ span))
+  | Typed.Checked_credential_each value ->
+      (match lower_expr value with
+       | Error _ as error -> error
+       | Ok value -> Ok (make (Credential_each value) checked.typ span))
+  | Typed.Checked_equality_each (left, right) ->
+      (match lower_expr left, lower_expr right with
+       | Ok left, Ok right -> Ok (make (Equality_each (left, right)) checked.typ span)
+       | Error error, _ | _, Error error -> Error error)
+  | Typed.Checked_mask_where (source, mask) ->
+      (match lower_expr source, lower_expr mask with
+       | Ok source, Ok mask -> Ok (make (Mask_where (source, mask)) checked.typ span)
+       | Error error, _ | _, Error error -> Error error)
   | Typed.Checked_reduction (_, value) ->
       (match lower_expr value with
        | Error _ as error -> error
@@ -137,6 +152,40 @@ let lower checked =
            in
            lower_definitions [] definitions)
 
+let lower_output_mask checked =
+  match Output_mask.validate_checked_plan checked with
+  | Error error -> Error error
+  | Ok () ->
+      let names = [ "credentials"; "matches"; "selected"; "paid" ] in
+      let rec get = function
+        | [] -> Ok []
+        | name :: rest ->
+           (match find_binding name checked with
+            | None ->
+                error "KARD-E2310"
+                  { Syntax.start_pos = { line = 1; column = 1 };
+                    end_pos = { line = 1; column = 1 } }
+                  "output mask binding is missing"
+            | Some binding ->
+                (match lower_expr binding.value with
+                 | Error _ as e -> e
+                 | Ok body ->
+                     (match get rest with
+                      | Error _ as e -> e
+                      | Ok tail ->
+                          Ok (make (Let (name, body)) binding.value.typ
+                                binding.value.source.span :: tail))))
+      in
+      (match get names with
+       | Error _ as e -> e
+       | Ok operations ->
+           match List.rev operations with
+           | root :: _ -> Ok { root; operations; checked }
+           | [] -> error "KARD-E2310"
+                   { Syntax.start_pos = { line = 1; column = 1 };
+                     end_pos = { line = 1; column = 1 } }
+                   "output mask plan is empty")
+
 let operations plan = plan.operations
 let root plan = plan.root
 let checked_program plan = plan.checked
@@ -158,6 +207,9 @@ let operation_sequence plan =
              | Reference _ -> "reference"
              | Let _ -> "let"
              | Membership_each _ -> "membership-each"
+             | Credential_each _ -> "credential-each"
+             | Equality_each _ -> "equality-each"
+             | Mask_where _ -> "mask-where"
              | Bool_to_int_each _ -> "bool-to-int-each"
              | Sum _ -> "sum"
              | Greater_equal _ -> "greater-equal"
@@ -166,6 +218,9 @@ let operation_sequence plan =
       | Projection _ -> "projection"
       | Reference _ -> "reference"
       | Membership_each _ -> "membership-each"
+      | Credential_each _ -> "credential-each"
+      | Equality_each _ -> "equality-each"
+      | Mask_where _ -> "mask-where"
       | Bool_to_int_each _ -> "bool-to-int-each"
       | Sum _ -> "sum"
       | Greater_equal _ -> "greater-equal"
@@ -186,6 +241,13 @@ let rec string_of_operation operation =
   | Membership_each (left, right) ->
       "membership-each(" ^ string_of_operation left ^ ","
       ^ string_of_operation right ^ ")" ^ suffix
+  | Credential_each value -> "credential-each(" ^ string_of_operation value ^ ")" ^ suffix
+  | Equality_each (left, right) ->
+      "equality-each(" ^ string_of_operation left ^ ","
+      ^ string_of_operation right ^ ")" ^ suffix
+  | Mask_where (source, mask) ->
+      "mask-where(" ^ string_of_operation source ^ ","
+      ^ string_of_operation mask ^ ")" ^ suffix
   | Bool_to_int_each value ->
       "bool-to-int-each(" ^ string_of_operation value ^ ")" ^ suffix
   | Sum value -> "sum(" ^ string_of_operation value ^ ")" ^ suffix
@@ -298,15 +360,31 @@ let evaluate environment plan =
         (match eval_value local operand with
          | Error _ as error -> error
          | Ok (Reference.Array array, extended) ->
-             let valid, total =
-               List.fold_left
-                 (fun (valid, total) -> function
-                  | Reference.Integer value -> (valid, Z.add total value)
-                  | _ -> (false, total))
-                 (true, Z.zero) array.payload
-             in
-             if valid then Ok (Reference.Scalar (Reference.Integer total), extended)
-             else ir_error operand "KARD-E2103" "sum runtime payload contains non-integer"
+             (match operand.typ with
+              | Typed.Shaped_array (Typed.Integer, _) ->
+                  let rec sum total = function
+                    | [] -> Ok total
+                    | Reference.Integer value :: rest -> sum (Z.add total value) rest
+                    | _ -> ir_error operand "KARD-E2103"
+                             "sum runtime payload contains non-integer"
+                  in
+                  (match sum Z.zero array.payload with
+                   | Error _ as error -> error
+                   | Ok total ->
+                       Ok (Reference.Scalar (Reference.Integer total), extended))
+              | Typed.Shaped_array (Typed.Value, _) ->
+                  let rec sum total = function
+                    | [] -> Ok total
+                    | Reference.Value value :: rest ->
+                        sum (Cabol_kernel.Value.add total value) rest
+                    | _ -> ir_error operand "KARD-E2103"
+                             "sum runtime payload contains non-Value"
+                  in
+                  (match sum Cabol_kernel.Value.zero array.payload with
+                   | Error _ as error -> error
+                   | Ok total ->
+                       Ok (Reference.Scalar (Reference.Value total), extended))
+              | _ -> ir_error operand "KARD-E2102" "sum operand is not a bounded array")
          | Ok (runtime, _) ->
              ir_error operand "KARD-E2102"
                (Printf.sprintf "integer reduction got %s"
@@ -322,6 +400,119 @@ let evaluate environment plan =
                (Printf.sprintf "comparison got %s and %s"
                   (Reference.string_of_runtime left)
                   (Reference.string_of_runtime right)))
+    | Credential_each operand ->
+        (match eval_value local operand with
+         | Error _ as error -> error
+         | Ok (Reference.Array array, extended) ->
+             (match operand.typ with
+              | Typed.Shaped_array (Typed.Address, shape)
+                when array.element = Typed.Address
+                     && array.axis = Typed.Output
+                     && array.bound = shape.bound
+                     && List.for_all
+                          (fun value ->
+                             match value with Reference.Address _ -> true | _ -> false)
+                          array.payload ->
+                  let rec collect acc = function
+                    | [] -> Ok (List.rev acc)
+                    | Reference.Address address :: rest ->
+                        let credential =
+                          match address.Cabol_kernel.Credential.payment with
+                          | Cabol_kernel.Credential.PubKey hash ->
+                              Some (Reference.Payment_key_hash hash)
+                          | Cabol_kernel.Credential.Script _ -> None
+                        in
+                        collect (credential :: acc) rest
+                    | _ ->
+                        ir_error operand "KARD-E2103"
+                          "credential' runtime payload contains a malformed Address cell"
+                  in
+                  (match collect [] array.payload with
+                   | Error _ as error -> error
+                   | Ok payload ->
+                       Ok (Reference.Option_array
+                            { element = Typed.Payment_key_hash; axis = array.axis;
+                              bound = array.bound; payload }, extended))
+              | _ -> ir_error operand "KARD-E2103"
+                       "credential' runtime payload does not match Address[output]")
+         | Ok (runtime, _) ->
+             ir_error operand "KARD-E2301"
+               (Printf.sprintf "credential' operand got %s"
+                 (Reference.string_of_runtime runtime)))
+    | Equality_each (left, right) ->
+        (match eval_value local left, eval_value local right with
+         | Error error, _ | _, Error error -> Error error
+         | Ok (Reference.Option_array vector, _),
+           Ok (Reference.Scalar scalar, extended) ->
+             let equal = function
+               | None -> false
+               | Some value -> Reference.scalar_equal value scalar
+             in
+             Ok (Reference.Array
+                  { element = Typed.Boolean; axis = vector.axis;
+                    bound = vector.bound;
+                    payload = List.map (fun value -> Reference.Boolean (equal value))
+                      vector.payload }, extended)
+         | Ok (Reference.Array vector, _), Ok (Reference.Scalar scalar, extended) ->
+             Ok (Reference.Array
+                  { element = Typed.Boolean; axis = vector.axis;
+                    bound = vector.bound;
+                    payload = List.map
+                      (fun value -> Reference.Boolean
+                         (Reference.scalar_equal value scalar)) vector.payload },
+                extended)
+         | Ok (left, _), Ok (right, _) ->
+             ir_error operation "KARD-E2304"
+               (Printf.sprintf "equality got %s and %s"
+                 (Reference.string_of_runtime left)
+                 (Reference.string_of_runtime right)))
+    | Mask_where (source, mask) ->
+        (match eval_value local source, eval_value local mask with
+         | Error error, _ | _, Error error -> Error error
+         | Ok (Reference.Array source_array, _),
+           Ok (Reference.Array mask_array, extended) ->
+             let valid_shape operation expected_element
+                 (array : Reference.array) =
+               match operation.typ with
+               | Typed.Shaped_array (element, shape) ->
+                   element = expected_element
+                   && shape.axis = Typed.Output
+                   && array.element = expected_element
+                   && array.axis = Typed.Output
+                   && array.bound = shape.bound
+                   && List.for_all
+                        (fun value ->
+                           match expected_element, value with
+                           | Typed.Value, Reference.Value _
+                           | Typed.Boolean, Reference.Boolean _ -> true
+                           | _ -> false)
+                        array.payload
+               | _ -> false
+             in
+             let rec filter acc values masks =
+               match values, masks with
+               | [], [] -> Ok (List.rev acc)
+               | value :: values, Reference.Boolean keep :: masks ->
+                  filter (if keep then value :: acc else acc) values masks
+               | _ -> ir_error operation "KARD-E2305"
+                        "where mask payload contains a non-Boolean"
+             in
+             if not (valid_shape source Typed.Value source_array)
+                || not (valid_shape mask Typed.Boolean mask_array) then
+               ir_error operation "KARD-E2305"
+                 "where runtime arrays do not match Output shape and bound"
+             else if List.length source_array.payload <> List.length mask_array.payload then
+               ir_error operation "KARD-E2305" "where mask cardinality mismatch"
+             else
+               (match filter [] source_array.payload mask_array.payload with
+               | Error _ as error -> error
+               | Ok payload ->
+                   Ok (Reference.Array { source_array with payload }, extended))
+         | Ok (left, _), Ok (right, _) ->
+             ir_error operation "KARD-E2305"
+               (Printf.sprintf "where got %s and %s"
+                 (Reference.string_of_runtime left)
+                 (Reference.string_of_runtime right)))
     | Require _ ->
         ir_error operation "KARD-E2213" "require is only valid at the plan root"
   in

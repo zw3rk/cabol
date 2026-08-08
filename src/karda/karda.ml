@@ -14,5 +14,6 @@ module Residual_sc = Residual_sc
 module Surface = Surface
 module Syntax = Syntax
 module Typed = Typed
+module Output_mask = Output_mask
 module Reference = Reference
 include Smoke
