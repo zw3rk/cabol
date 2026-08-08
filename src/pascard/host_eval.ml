@@ -136,6 +136,10 @@ let rec eval_stmt ~(funs : fun_decl list) (env : env) (s : stmt) :
                 "PasCard host_eval: Require condition did not fold to Bool/Int"
           | Some true -> Ok Accept
           | Some false -> Ok (Reject msg)))
+  | Require_cardano _ ->
+      Error
+        "PasCard host_eval: canonical Cardano predicates require residual \
+         compilation"
   | RequireLovelaceLeq { need; have; message } ->
       if need <= have then Ok Accept else Ok (Reject message)
   | RequireValueLeq { need_lovelace; have_lovelace; message; _ } ->

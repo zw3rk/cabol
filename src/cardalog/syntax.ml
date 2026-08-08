@@ -1,0 +1,839 @@
+(** A small, deterministic, located Prolog/Datalog syntax foundation.
+
+    The lexer and parser are deliberately private. The public AST is source
+    oriented and does not imply any RelCore evaluation or safety semantics. *)
+
+type position = {
+  filename : string;
+  line : int;
+  column : int;
+}
+
+type span = {
+  start_pos : position;
+  end_pos : position;
+}
+
+type 'a located = {
+  node : 'a;
+  span : span;
+}
+
+type type_name =
+  | Integer
+  | String
+  | Named of string
+
+type mode =
+  | In
+  | Out
+
+type determinism =
+  | Det
+  | Semidet
+  | Multi
+  | Nondet
+
+type argument = {
+  typ : type_name located;
+  mode : mode located;
+}
+
+type term =
+  | Atom of string
+  | Variable of string
+  | Integer_literal of Z.t
+  | String_literal of string
+  | Compound of {
+      name : string located;
+      arguments : term located list;
+    }
+
+type atom = {
+  predicate : string located;
+  arguments : term located list;
+}
+
+type goal = {
+  negated : bool;
+  atom : atom located;
+}
+
+type predicate_decl = {
+  name : string located;
+  arguments : argument located list;
+  determinism : determinism located;
+}
+
+type rule = {
+  head : atom located;
+  body : goal located list;
+}
+
+type statement =
+  | Predicate of predicate_decl
+  | Fact of atom located
+  | Rule of rule
+  | Query of goal located list
+
+type program = statement located list
+
+type parse_error = {
+  span : span;
+  message : string;
+}
+
+exception Lex_failure of parse_error
+exception Syntax_failure of parse_error
+
+type token_kind =
+  | Ident of string
+  | Integer_token of string
+  | String_token of string
+  | Left_paren
+  | Right_paren
+  | Comma
+  | Dot
+  | Neck
+  | Query_mark
+  | Colon
+  | Double_colon
+  | Question
+  | Eof
+
+type token = {
+  kind : token_kind;
+  span : span;
+}
+
+let make_position ~filename ~line ~column = { filename; line; column }
+
+let make_span ~filename ~start_line ~start_column ~end_line ~end_column =
+  {
+    start_pos =
+      make_position ~filename ~line:start_line ~column:start_column;
+    end_pos = make_position ~filename ~line:end_line ~column:end_column;
+  }
+
+let point_span filename line column =
+  make_span ~filename ~start_line:line ~start_column:column ~end_line:line
+    ~end_column:column
+
+let located node span = { node; span }
+
+let fail span message = raise (Syntax_failure { span; message })
+let lex_fail span message = raise (Lex_failure { span; message })
+
+let is_lowercase c = c >= 'a' && c <= 'z'
+let is_uppercase c = c >= 'A' && c <= 'Z'
+let is_digit c = c >= '0' && c <= '9'
+let is_ident_start c = is_lowercase c || is_uppercase c || c = '_'
+let is_ident_char c = is_ident_start c || is_digit c
+
+let is_lower_identifier s =
+  String.length s > 0 && is_lowercase s.[0]
+
+let is_variable_identifier s =
+  String.length s > 0 && (is_uppercase s.[0] || s.[0] = '_')
+
+let token ~filename ~start_line ~start_column ~end_line ~end_column kind =
+  { kind; span = make_span ~filename ~start_line ~start_column ~end_line ~end_column }
+
+let lex ?(filename = "<string>") source =
+  let length = String.length source in
+  let lex_string i line column start_line start_column =
+    let buffer = Buffer.create 16 in
+    let rec loop j current_line current_column =
+      if j >= length then
+        lex_fail
+          (make_span ~filename ~start_line ~start_column ~end_line:current_line
+             ~end_column:current_column)
+          "unterminated string literal"
+      else
+        match source.[j] with
+        | '"' ->
+            ( String_token (Buffer.contents buffer),
+              j + 1,
+              current_line,
+              current_column + 1 )
+        | '\n' ->
+            lex_fail
+              (make_span ~filename ~start_line ~start_column
+                 ~end_line:current_line ~end_column:current_column)
+              "unterminated string literal"
+        | '\\' ->
+            if j + 1 >= length then
+              lex_fail
+                (make_span ~filename ~start_line ~start_column
+                   ~end_line:current_line ~end_column:current_column)
+                "unterminated string escape"
+            else
+              let escaped =
+                match source.[j + 1] with
+                | '"' -> '"'
+                | '\\' -> '\\'
+                | 'n' -> '\n'
+                | 'r' -> '\r'
+                | 't' -> '\t'
+                | _ ->
+                    lex_fail
+                      (point_span filename current_line (current_column + 1))
+                      "unsupported string escape; use \\\" \\\\ \\n \\r or \\t"
+              in
+              Buffer.add_char buffer escaped;
+              loop (j + 2) current_line (current_column + 2)
+        | c ->
+            Buffer.add_char buffer c;
+            loop (j + 1) current_line (current_column + 1)
+    in
+    loop i line column
+  in
+  let rec scan i line column acc =
+    if i >= length then
+      List.rev
+        (token ~filename ~start_line:line ~start_column:column ~end_line:line
+           ~end_column:column Eof
+         :: acc)
+    else
+      match source.[i] with
+      | ' ' | '\t' | '\r' -> scan (i + 1) line (column + 1) acc
+      | '\n' -> scan (i + 1) (line + 1) 1 acc
+      | '%' ->
+          let rec skip_line j =
+            if j < length && source.[j] <> '\n' then skip_line (j + 1)
+            else j
+          in
+          let next = skip_line (i + 1) in
+          scan next line (column + (next - i)) acc
+      | '"' ->
+          let kind, next_i, next_line, next_column =
+            lex_string (i + 1) line (column + 1) line column
+          in
+          let tok =
+            token ~filename ~start_line:line ~start_column:column
+              ~end_line:next_line ~end_column:next_column kind
+          in
+          scan next_i next_line next_column (tok :: acc)
+      | '(' ->
+          let tok =
+            token ~filename ~start_line:line ~start_column:column ~end_line:line
+              ~end_column:(column + 1) Left_paren
+          in
+          scan (i + 1) line (column + 1) (tok :: acc)
+      | ')' ->
+          let tok =
+            token ~filename ~start_line:line ~start_column:column ~end_line:line
+              ~end_column:(column + 1) Right_paren
+          in
+          scan (i + 1) line (column + 1) (tok :: acc)
+      | ',' ->
+          let tok =
+            token ~filename ~start_line:line ~start_column:column ~end_line:line
+              ~end_column:(column + 1) Comma
+          in
+          scan (i + 1) line (column + 1) (tok :: acc)
+      | '.' ->
+          let tok =
+            token ~filename ~start_line:line ~start_column:column ~end_line:line
+              ~end_column:(column + 1) Dot
+          in
+          scan (i + 1) line (column + 1) (tok :: acc)
+      | ':' ->
+          let kind, width =
+            if i + 1 < length && source.[i + 1] = '-' then Neck, 2
+            else if i + 1 < length && source.[i + 1] = ':' then Double_colon, 2
+            else Colon, 1
+          in
+          let tok =
+            token ~filename ~start_line:line ~start_column:column ~end_line:line
+              ~end_column:(column + width) kind
+          in
+          scan (i + width) line (column + width) (tok :: acc)
+      | '?' ->
+          let kind, width =
+            if i + 1 < length && source.[i + 1] = '-' then Query_mark, 2
+            else Question, 1
+          in
+          let tok =
+            token ~filename ~start_line:line ~start_column:column ~end_line:line
+              ~end_column:(column + width) kind
+          in
+          scan (i + width) line (column + width) (tok :: acc)
+      | '-' when i + 1 < length && is_digit source.[i + 1] ->
+          let rec digits j =
+            if j < length && is_digit source.[j] then digits (j + 1) else j
+          in
+          let next = digits (i + 2) in
+          if next < length && is_ident_char source.[next] then
+            lex_fail
+              (make_span ~filename ~start_line:line ~start_column:column
+                 ~end_line:line ~end_column:(column + (next - i)))
+              "invalid integer literal: digits must not be followed by an identifier"
+          else
+            let tok =
+              token ~filename ~start_line:line ~start_column:column ~end_line:line
+                ~end_column:(column + (next - i))
+                (Integer_token (String.sub source i (next - i)))
+            in
+            scan next line (column + (next - i)) (tok :: acc)
+      | '-' ->
+          lex_fail
+            (point_span filename line column)
+            "invalid term: `-` must be followed by decimal digits"
+      | c when is_digit c ->
+          let rec digits j =
+            if j < length && is_digit source.[j] then digits (j + 1) else j
+          in
+          let next = digits (i + 1) in
+          if next < length && is_ident_char source.[next] then
+            lex_fail
+              (make_span ~filename ~start_line:line ~start_column:column
+                 ~end_line:line ~end_column:(column + (next - i)))
+              "invalid integer literal: digits must not be followed by an identifier"
+          else
+            let tok =
+              token ~filename ~start_line:line ~start_column:column ~end_line:line
+                ~end_column:(column + (next - i))
+                (Integer_token (String.sub source i (next - i)))
+            in
+            scan next line (column + (next - i)) (tok :: acc)
+      | c when is_ident_start c ->
+          let rec identifier j =
+            if j < length && is_ident_char source.[j] then identifier (j + 1)
+            else j
+          in
+          let next = identifier (i + 1) in
+          let tok =
+            token ~filename ~start_line:line ~start_column:column ~end_line:line
+              ~end_column:(column + (next - i))
+              (Ident (String.sub source i (next - i)))
+          in
+          scan next line (column + (next - i)) (tok :: acc)
+      | c ->
+          lex_fail
+            (point_span filename line column)
+            (Printf.sprintf "invalid character %C" c)
+  in
+  scan 0 1 1 []
+
+type parser = {
+  tokens : token array;
+  mutable index : int;
+}
+
+let current parser = parser.tokens.(parser.index)
+
+let advance parser =
+  let tok = current parser in
+  if parser.index < Array.length parser.tokens - 1 then
+    parser.index <- parser.index + 1;
+  tok
+
+let token_name = function
+  | Ident s -> Printf.sprintf "identifier `%s`" s
+  | Integer_token s -> Printf.sprintf "integer `%s`" s
+  | String_token _ -> "string"
+  | Left_paren -> "`(`"
+  | Right_paren -> "`)`"
+  | Comma -> "`,`"
+  | Dot -> "`.`"
+  | Neck -> "`:-`"
+  | Query_mark -> "`?-`"
+  | Colon -> "colon `:`"
+  | Double_colon -> "`::`"
+  | Question -> "question mark `?`"
+  | Eof -> "end of input"
+
+let expect parser predicate description =
+  let tok = current parser in
+  if predicate tok.kind then advance parser
+  else fail tok.span (Printf.sprintf "expected %s, found %s" description
+                        (token_name tok.kind))
+
+let expect_ident parser description =
+  match (current parser).kind with
+  | Ident value ->
+      let tok = advance parser in
+      (value, tok.span)
+  | _ ->
+      let tok = current parser in
+      fail tok.span
+        (Printf.sprintf "expected %s, found %s" description
+           (token_name tok.kind))
+
+let expect_word parser word description =
+  match (current parser).kind with
+  | Ident value when String.equal value word ->
+      advance parser
+  | _ ->
+      let tok = current parser in
+      fail tok.span
+        (Printf.sprintf "expected %s `%s`, found %s" description word
+           (token_name tok.kind))
+
+let expect_dot parser context =
+  expect parser
+    (function Dot -> true | _ -> false)
+    (Printf.sprintf "`.` after %s" context)
+
+let is_token kind wanted =
+  match (kind, wanted) with
+  | Left_paren, Left_paren
+  | Right_paren, Right_paren
+  | Comma, Comma
+  | Dot, Dot
+  | Neck, Neck
+  | Query_mark, Query_mark
+  | Colon, Colon
+  | Double_colon, Double_colon
+  | Question, Question
+  | Eof, Eof -> true
+  | _ -> false
+
+let parse_integer span text =
+  try Integer_literal (Z.of_string text)
+  with Invalid_argument _ ->
+    fail span (Printf.sprintf "invalid integer term `%s`" text)
+
+let type_name_of_string = function
+  | "integer" -> Integer
+  | "string" -> String
+  | name -> Named name
+
+let mode_of_string = function
+  | "in" -> Some In
+  | "out" -> Some Out
+  | _ -> None
+
+let determinism_of_string = function
+  | "det" -> Some Det
+  | "semidet" -> Some Semidet
+  | "multi" -> Some Multi
+  | "nondet" -> Some Nondet
+  | _ -> None
+
+let rec parse_term parser =
+  match (current parser).kind with
+  | Integer_token text ->
+      let tok = advance parser in
+      located (parse_integer tok.span text) tok.span
+  | String_token value ->
+      let tok = advance parser in
+      located (String_literal value) tok.span
+  | Ident name when is_lower_identifier name ->
+      let name_tok = advance parser in
+      if is_token (current parser).kind Left_paren then
+        let _ = advance parser in
+        let arguments, close_span = parse_terms parser in
+        let compound =
+          Compound
+            {
+              name = located name name_tok.span;
+              arguments;
+            }
+        in
+        located compound
+          {
+            start_pos = name_tok.span.start_pos;
+            end_pos = close_span.end_pos;
+          }
+      else
+        located (Atom name) name_tok.span
+  | Ident name when is_variable_identifier name ->
+      let tok = advance parser in
+      located (Variable name) tok.span
+  | _ ->
+      let tok = current parser in
+      fail tok.span
+        (Printf.sprintf
+           "invalid term: expected a lower-case atom, variable, integer, string, or compound term; found %s"
+           (token_name tok.kind))
+
+and parse_terms parser =
+  if is_token (current parser).kind Right_paren then
+    let close_tok = advance parser in
+    ([], close_tok.span)
+  else
+    let rec more acc =
+      match (current parser).kind with
+      | Comma ->
+          ignore (advance parser);
+          if is_token (current parser).kind Right_paren then
+            let tok = current parser in
+            fail tok.span "expected a term after `,`"
+          else
+            let term = parse_term parser in
+            more (term :: acc)
+      | Right_paren ->
+          let close_tok = advance parser in
+          (List.rev acc, close_tok.span)
+      | _ ->
+          let tok = current parser in
+          fail tok.span "expected `,` or `)` between terms"
+    in
+    more [ parse_term parser ]
+
+let parse_atom parser =
+  let name, name_span = expect_ident parser "a lower-case predicate name" in
+  if not (is_lower_identifier name) then
+    fail name_span
+      (Printf.sprintf "invalid predicate name `%s`: predicate names must start with a lower-case letter"
+         name)
+  else ();
+  if not (is_token (current parser).kind Left_paren) then
+    let tok = current parser in
+    fail tok.span
+      (Printf.sprintf "expected `(` after predicate `%s`, found %s" name
+         (token_name tok.kind))
+  else ();
+  let _open = advance parser in
+  let arguments, close_span = parse_terms parser in
+  located
+    {
+      predicate = located name name_span;
+      arguments;
+    }
+    {
+      start_pos = name_span.start_pos;
+      end_pos = close_span.end_pos;
+    }
+
+let parse_goal parser =
+  let start_span = (current parser).span in
+  let negated =
+    match (current parser).kind with
+    | Ident "not" ->
+        ignore (advance parser);
+        true
+    | _ -> false
+  in
+  let atom = parse_atom parser in
+  let span =
+    if negated then
+      { start_pos = start_span.start_pos; end_pos = atom.span.end_pos }
+    else atom.span
+  in
+  located { negated; atom } span
+
+let parse_goals parser =
+  let first = parse_goal parser in
+  let rec more acc =
+    match (current parser).kind with
+    | Comma ->
+        ignore (advance parser);
+        if is_token (current parser).kind Dot then
+          let tok = current parser in
+          fail tok.span "expected a goal after `,`"
+        else
+          let goal = parse_goal parser in
+          more (goal :: acc)
+    | Dot ->
+        (first :: List.rev acc, (current parser).span)
+    | _ ->
+        let tok = current parser in
+        fail tok.span "expected `,` or `.` between goals"
+  in
+  more []
+
+let parse_arguments parser =
+  if is_token (current parser).kind Right_paren then
+    let close_tok = advance parser in
+    ([], close_tok.span)
+  else
+    let rec one acc =
+      let type_name, type_span =
+        expect_ident parser "a type name in a predicate declaration"
+      in
+      if not (is_lower_identifier type_name) then
+        fail type_span
+          "invalid type name: expected a lower-case type identifier"
+      else ();
+      if not (is_token (current parser).kind Double_colon) then
+        let tok = current parser in
+        fail tok.span
+          "expected `::` before argument mode (`integer::in` or `string::out`)"
+      else ();
+      ignore (advance parser);
+      let mode_name, mode_span = expect_ident parser "`in` or `out` mode" in
+      let mode =
+        match mode_of_string mode_name with
+        | Some mode -> mode
+        | None ->
+            fail mode_span
+              (Printf.sprintf
+                 "invalid mode `%s`: expected `in` or `out`" mode_name)
+      in
+      let argument =
+        located
+          {
+            typ = located (type_name_of_string type_name) type_span;
+            mode = located mode mode_span;
+          }
+          {
+            start_pos = type_span.start_pos;
+            end_pos = mode_span.end_pos;
+          }
+      in
+      match (current parser).kind with
+      | Comma ->
+          ignore (advance parser);
+          if is_token (current parser).kind Right_paren then
+            let tok = current parser in
+            fail tok.span "expected a typed argument after `,`"
+          else one (argument :: acc)
+      | Right_paren ->
+          let close_tok = advance parser in
+          (List.rev (argument :: acc), close_tok.span)
+      | _ ->
+          let tok = current parser in
+          fail tok.span "expected `,` or `)` between declaration arguments"
+    in
+    one []
+
+let parse_predicate_decl parser =
+  let pred_tok =
+    expect parser
+      (function Ident "pred" -> true | _ -> false)
+      "predicate declaration keyword `pred`"
+  in
+  let name, name_span = expect_ident parser "a predicate name after `pred`" in
+  if not (is_lower_identifier name) then
+    fail name_span
+      (Printf.sprintf "invalid predicate name `%s`: predicate names must start with a lower-case letter"
+         name)
+  else ();
+  if not (is_token (current parser).kind Left_paren) then
+    let tok = current parser in
+    fail tok.span
+      (Printf.sprintf "predicate declaration `%s`: expected `(`, found %s"
+         name (token_name tok.kind))
+  else ();
+  ignore (advance parser);
+  let arguments, _close_span = parse_arguments parser in
+  ignore (expect_word parser "is" "the declaration keyword");
+  let determinism_name, determinism_span =
+    expect_ident parser "a determinism token (`det`, `semidet`, `multi`, or `nondet`)"
+  in
+  let determinism =
+    match determinism_of_string determinism_name with
+    | Some value -> value
+    | None ->
+        fail determinism_span
+          (Printf.sprintf
+             "invalid determinism `%s`: expected `det`, `semidet`, `multi`, or `nondet`"
+             determinism_name)
+  in
+  let dot = expect_dot parser "predicate declaration" in
+  located
+    (Predicate
+       {
+         name = located name name_span;
+         arguments;
+         determinism = located determinism determinism_span;
+       })
+    {
+      start_pos = pred_tok.span.start_pos;
+      end_pos = dot.span.end_pos;
+    }
+
+let parse_clause parser =
+  let atom = parse_atom parser in
+  match (current parser).kind with
+  | Dot ->
+      let dot = advance parser in
+      located (Fact atom)
+        { start_pos = atom.span.start_pos; end_pos = dot.span.end_pos }
+  | Neck ->
+      ignore (advance parser);
+      if is_token (current parser).kind Dot then
+        let tok = current parser in
+        fail tok.span "expected a goal after `:-`"
+      else ();
+      let body, _next_span = parse_goals parser in
+      let dot = expect_dot parser "rule" in
+      located (Rule { head = atom; body })
+        { start_pos = atom.span.start_pos; end_pos = dot.span.end_pos }
+  | Colon ->
+      let tok = current parser in
+      fail tok.span "expected `:-` neck after rule head, found lone `:`"
+  | _ ->
+      let tok = current parser in
+      fail tok.span "expected `.` for a fact or `:-` for a rule"
+
+let parse_query parser =
+  let query_tok =
+    expect parser
+      (function Query_mark -> true | _ -> false)
+      "query punctuation `?-`"
+  in
+  if is_token (current parser).kind Dot then
+    let tok = current parser in
+    fail tok.span "expected a goal after `?-`"
+  else ();
+  let goals, _next_span = parse_goals parser in
+  let dot = expect_dot parser "source query" in
+  located (Query goals)
+    { start_pos = query_tok.span.start_pos; end_pos = dot.span.end_pos }
+
+let parse_statement parser =
+  match (current parser).kind with
+  | Ident "pred" -> parse_predicate_decl parser
+  | Query_mark -> parse_query parser
+  | Question ->
+      let tok = current parser in
+      fail tok.span "expected `?-` query punctuation, found `?`"
+  | Neck ->
+      let tok = current parser in
+      fail tok.span "expected `?-` query punctuation, found `:-`"
+  | Eof ->
+      let tok = current parser in
+      fail tok.span "expected a predicate declaration, fact, rule, or query"
+  | _ -> parse_clause parser
+
+let parse_tokens tokens =
+  let parser = { tokens = Array.of_list tokens; index = 0 } in
+  let rec statements acc =
+    if is_token (current parser).kind Eof then List.rev acc
+    else statements (parse_statement parser :: acc)
+  in
+  statements []
+
+exception Validation_failure of parse_error
+
+let validate_program program =
+  let arities = Hashtbl.create 16 in
+  let declarations = Hashtbl.create 16 in
+  let conflict name_span name arity =
+    match Hashtbl.find_opt arities name with
+    | None -> Hashtbl.add arities name arity
+    | Some previous when previous = arity -> ()
+    | Some previous ->
+        raise
+          (Validation_failure
+             {
+               span = name_span;
+               message =
+                 Printf.sprintf
+                   "predicate `%s` has arity %d here, conflicting with previously observed arity %d"
+                   name arity previous;
+             })
+  in
+  let check_atom atom =
+    let name = atom.node.predicate.node in
+    conflict atom.node.predicate.span name (List.length atom.node.arguments)
+  in
+  let check_goal goal = check_atom goal.node.atom in
+  let check_statement statement =
+    match statement.node with
+    | Predicate declaration ->
+        let name = declaration.name.node in
+        if Hashtbl.mem declarations name then
+          raise
+            (Validation_failure
+               {
+                 span = declaration.name.span;
+                 message = Printf.sprintf "duplicate predicate declaration `%s`" name;
+               });
+        Hashtbl.add declarations name ();
+        conflict declaration.name.span name (List.length declaration.arguments)
+    | Fact atom -> check_atom atom
+    | Rule rule ->
+        check_atom rule.head;
+        List.iter check_goal rule.body
+    | Query goals -> List.iter check_goal goals
+  in
+  try
+    List.iter check_statement program;
+    Ok program
+  with Validation_failure error -> Error error
+
+let parse ?(filename = "<string>") source =
+  try
+    let program = parse_tokens (lex ~filename source) in
+    validate_program program
+  with
+  | Lex_failure error -> Error error
+  | Syntax_failure error -> Error error
+
+let parse_string = parse
+
+let escape_string value =
+  let buffer = Buffer.create (String.length value + 2) in
+  String.iter
+    (fun c ->
+      match c with
+      | '"' -> Buffer.add_string buffer "\\\""
+      | '\\' -> Buffer.add_string buffer "\\\\"
+      | '\n' -> Buffer.add_string buffer "\\n"
+      | '\r' -> Buffer.add_string buffer "\\r"
+      | '\t' -> Buffer.add_string buffer "\\t"
+      | c -> Buffer.add_char buffer c)
+    value;
+  Buffer.contents buffer
+
+let string_of_type_name = function
+  | Integer -> "integer"
+  | String -> "string"
+  | Named name -> name
+
+let string_of_mode = function In -> "in" | Out -> "out"
+
+let string_of_determinism = function
+  | Det -> "det"
+  | Semidet -> "semidet"
+  | Multi -> "multi"
+  | Nondet -> "nondet"
+
+let rec string_of_term term =
+  match term.node with
+  | Atom name -> name
+  | Variable name -> name
+  | Integer_literal value -> Z.to_string value
+  | String_literal value -> Printf.sprintf "\"%s\"" (escape_string value)
+  | Compound { name; arguments } ->
+      Printf.sprintf "%s(%s)" name.node
+        (String.concat ", " (List.map string_of_term arguments))
+
+let string_of_atom atom =
+  Printf.sprintf "%s(%s)" atom.node.predicate.node
+    (String.concat ", " (List.map string_of_term atom.node.arguments))
+
+let string_of_goal goal =
+  let prefix = if goal.node.negated then "not " else "" in
+  prefix ^ string_of_atom goal.node.atom
+
+let string_of_statement statement =
+  match statement.node with
+  | Predicate declaration ->
+      Printf.sprintf "pred %s(%s) is %s."
+        declaration.name.node
+        (String.concat ", "
+           (List.map
+              (fun argument ->
+                Printf.sprintf "%s::%s"
+                  (string_of_type_name argument.node.typ.node)
+                  (string_of_mode argument.node.mode.node))
+              declaration.arguments))
+        (string_of_determinism declaration.determinism.node)
+  | Fact atom -> string_of_atom atom ^ "."
+  | Rule rule ->
+      Printf.sprintf "%s :- %s." (string_of_atom rule.head)
+        (String.concat ", " (List.map string_of_goal rule.body))
+  | Query goals ->
+      Printf.sprintf "?- %s." (String.concat ", " (List.map string_of_goal goals))
+
+let pretty program =
+  String.concat "\n" (List.map string_of_statement program)
+
+let string_of_position position =
+  Printf.sprintf "%s:%d:%d" position.filename position.line position.column
+
+let string_of_span span =
+  Printf.sprintf "%s-%d:%d" (string_of_position span.start_pos)
+    span.end_pos.line span.end_pos.column
+
+let format_error (error : parse_error) =
+  Printf.sprintf "%s: %s" (string_of_position error.span.start_pos)
+    error.message
+
+let string_of_parse_error = format_error

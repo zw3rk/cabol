@@ -1,0 +1,93 @@
+(** Located, additive CardaLog Horn syntax.
+
+    This parser is intentionally independent of [Surface], [Relcore], and the
+    compiler route. It describes source structure only; mode safety,
+    determinism, stratification, and finite-plan checks belong to [Relcore]. *)
+
+type position = {
+  filename : string;
+  line : int;
+  column : int;
+}
+
+type span = {
+  start_pos : position;
+  end_pos : position;
+}
+
+type 'a located = {
+  node : 'a;
+  span : span;
+}
+
+type type_name =
+  | Integer
+  | String
+  | Named of string
+
+type mode =
+  | In
+  | Out
+
+type determinism =
+  | Det
+  | Semidet
+  | Multi
+  | Nondet
+
+type argument = {
+  typ : type_name located;
+  mode : mode located;
+}
+
+type term =
+  | Atom of string
+  | Variable of string
+  | Integer_literal of Z.t
+  | String_literal of string
+  | Compound of {
+      name : string located;
+      arguments : term located list;
+    }
+
+type atom = {
+  predicate : string located;
+  arguments : term located list;
+}
+
+type goal = {
+  negated : bool;
+  atom : atom located;
+}
+
+type predicate_decl = {
+  name : string located;
+  arguments : argument located list;
+  determinism : determinism located;
+}
+
+type rule = {
+  head : atom located;
+  body : goal located list;
+}
+
+type statement =
+  | Predicate of predicate_decl
+  | Fact of atom located
+  | Rule of rule
+  | Query of goal located list
+
+type program = statement located list
+
+type parse_error = {
+  span : span;
+  message : string;
+}
+
+val parse : ?filename:string -> string -> (program, parse_error) result
+val parse_string : ?filename:string -> string -> (program, parse_error) result
+val pretty : program -> string
+val string_of_position : position -> string
+val string_of_span : span -> string
+val format_error : parse_error -> string
+val string_of_parse_error : parse_error -> string

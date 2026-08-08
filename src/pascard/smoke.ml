@@ -424,8 +424,19 @@ let effective_purpose ?purpose (prog : Ast.program) :
         (Option.value prog.purpose
            ~default:Cabol_kernel.Script_context.Spending)
 
-(** Compile a host [Ast.program]: lower via [Lower.to_cps], then
-    [Compile.compile_from_cps] under [No_fields].
+let compile_cardano_plan (plan : Lower.cardano_plan) :
+    Compile.compile_outcome =
+  match plan with
+  | Lower.Scalar { signers; deadline; paid } ->
+      Cabol_backend.Residual_sc_pred.compile_residual_sc_legs ~signers
+        ?deadline ?paid ()
+  | Lower.Threshold { threshold; authorized } ->
+      Cabol_backend.Residual_sc_pred.compile_signer_count_ge ~authorized
+        ~threshold ()
+
+(** Compile a host [Ast.program] through [Lower.lower_program]. Ordinary plans
+    continue through [Compile.compile_from_cps] under [No_fields]; canonical
+    Cardano plans route to the shared residual predicate builders.
 
     On lower failure, returns [artifacts = None] with a single Error
     diagnostic (code [PC-LOWER]). Purpose stamp: program field (default
@@ -433,7 +444,7 @@ let effective_purpose ?purpose (prog : Ast.program) :
 let compile_program ?config ?purpose (prog : Ast.program) :
     Compile.compile_outcome =
   let config = Option.value config ~default:(default_config ()) in
-  match Lower.to_cps prog with
+  match Lower.lower_program prog with
   | Error msg ->
       {
         artifacts = None;
@@ -443,10 +454,27 @@ let compile_program ?config ?purpose (prog : Ast.program) :
               ~language_id ~origin:Diagnostic.Lowering ();
           ];
       }
-  | Ok cps ->
+  | Ok (Lower.Cps cps) ->
       let purpose = effective_purpose ?purpose prog in
       let input = make_input ~purpose cps in
       Compile.compile_from_cps config input
+  | Ok (Lower.Cardano plan) ->
+      if
+        effective_purpose ?purpose prog
+        <> Some Cabol_kernel.Script_context.Spending
+      then
+        {
+          artifacts = None;
+          diagnostics =
+            [
+              Diagnostic.error ~code:"PC-LOWER"
+                ~message:
+                  "PasCard lower: canonical residual Cardano predicates \
+                   require effective purpose Some Spending"
+                ~language_id ~origin:Diagnostic.Lowering ();
+            ];
+        }
+      else compile_cardano_plan plan
 
 (** C01 step 5: parse line-oriented source, then [compile_program].
 
