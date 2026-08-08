@@ -19,4 +19,4 @@
  (public_name adabasic)
  (name adabasic_main)
  (libraries cabol.adabasic cabol.backend cabol.kernel)
- (modules adabasic_main))
+ (modules adabasic_main adabasic_contract_cli))

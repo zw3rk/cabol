@@ -40,6 +40,13 @@ let usage () =
     "Usage:\n\
     \  adabasic compile FILE.abas [-o OUT.uplc] [--source-map] \
      [--blueprint] [--mode=host|residual]\n\
+    \  adabasic compile-contract FILE.abas --validator Claim \\\n\
+     --beneficiary-hex HEX --deadline INTEGER --minimum INTEGER -o OUT.uplc \\\n\
+     [--emit-flat]\n\
+    \  adabasic compile-contract FILE.abas --validator Cancel \\\n\
+     --custodian-hex HEX -o OUT.uplc [--emit-flat]\n\
+    \    compile-contract writes OUT.uplc, OUT.compact.uplc, and OUT.uplc.map.\n\
+    \    --emit-flat additionally writes OUT.flat and OUT.double-cbor.hex.\n\
     \  adabasic eval FILE.abas\n\
     \  adabasic cost FILE.abas\n\
     \  adabasic check FILE.abas\n\
@@ -491,6 +498,7 @@ let main () =
           1
       | Ok (path, out_opt, source_map, blueprint, mode) ->
           cmd_compile path out_opt ~source_map ~blueprint ~mode)
+  | _ :: "compile-contract" :: rest -> Adabasic_contract_cli.run rest
   | _ :: other :: _ ->
       prerr_endline (Printf.sprintf "adabasic: unknown command %S" other);
       usage ();
