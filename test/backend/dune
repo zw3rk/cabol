@@ -6,3 +6,9 @@
  (modules test_backend)
  (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.kernel ounit2 str)
  (package cabol))
+
+(tests
+ (names test_residual_sc_fragment)
+ (modules test_residual_sc_fragment)
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.kernel ounit2 str)
+ (package cabol))
