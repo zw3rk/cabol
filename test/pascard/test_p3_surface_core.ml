@@ -496,6 +496,73 @@ let test_parallel_determinism _ =
   | [] -> assert_failure "no parallel results"
   | first :: rest -> List.iter (fun result -> assert_equal first result) rest
 
+let test_public_flagship_parallel_determinism _ =
+  let fc01_baseline_outcome = Smoke.compile_source E.fc01_source in
+  let fc03_baseline_outcome = Smoke.compile_source E.fc03_source in
+  let jobs =
+    Array.init 32 (fun slot ->
+        let kind, index, source =
+          if slot < 16 then "FC01", slot + 1, E.fc01_source
+          else "FC03", slot - 15, E.fc03_source
+        in
+        (kind, index,
+         Domain.spawn (fun () ->
+             try Ok (Smoke.compile_source source)
+             with exn -> Error (Printexc.to_string exn))))
+  in
+  let joined =
+    Array.to_list jobs
+    |> List.map (fun (kind, index, domain) ->
+           let result =
+             try Domain.join domain
+             with exn -> Error (Printexc.to_string exn)
+           in
+           (kind, index, result))
+  in
+  let failures = ref [] in
+  let attempt label f =
+    try f () with exn -> failures := (label ^ ": " ^ Printexc.to_string exn) :: !failures
+  in
+  let artifact label outcome =
+    try Some (artifact_of_outcome label outcome)
+    with exn ->
+      failures := (label ^ ": " ^ Printexc.to_string exn) :: !failures;
+      None
+  in
+  let fc01_baseline = artifact "FC01 sequential baseline" fc01_baseline_outcome in
+  let fc03_baseline = artifact "FC03 sequential baseline" fc03_baseline_outcome in
+  List.iter
+    (fun (label, baseline) ->
+      match baseline with
+      | Some artifact ->
+          attempt (label ^ ": source_map_v3") (fun () ->
+              assert_equal ~msg:(label ^ ": source_map_v3 must be None") None
+                artifact.Arts.source_map_v3)
+      | None -> ())
+    [ ("FC01 sequential baseline", fc01_baseline);
+      ("FC03 sequential baseline", fc03_baseline) ];
+  List.iter
+    (fun (kind, index, result) ->
+      let label = Printf.sprintf "%s worker %d" kind index in
+      match result with
+      | Error message -> failures := (label ^ ": " ^ message) :: !failures
+      | Ok outcome -> (
+          match artifact label outcome with
+          | None -> ()
+          | Some artifact ->
+              attempt (label ^ ": source_map_v3") (fun () ->
+                  assert_equal ~msg:(label ^ ": source_map_v3 must be None") None
+                    artifact.Arts.source_map_v3);
+              (match if kind = "FC01" then fc01_baseline else fc03_baseline with
+              | Some baseline ->
+                  attempt (label ^ ": artifact mismatch") (fun () ->
+                      artifact_equal label baseline artifact)
+              | None -> ())))
+    joined;
+  match List.rev !failures with
+  | [] -> ()
+  | failures -> assert_failure (String.concat "\n" failures)
+
 let bridge_ok label filename source =
   match B.of_string ~filename source with
   | Ok program -> program
@@ -708,6 +775,7 @@ let suite =
          "duplicates immutable nominal" >:: test_duplicates_immutable_and_nominal_mismatch;
          "scoped constructors" >:: test_scrutinee_scoped_constructors;
          "parallel determinism" >:: test_parallel_determinism;
+         "public flagship parallel determinism" >:: test_public_flagship_parallel_determinism;
          "canonical bridge and formatter" >:: test_bridge_fc01_fc03_and_formatter;
          "mixed-case canonical bridge" >:: test_bridge_mixed_case_fc01;
          "bridge fail closed" >:: test_bridge_fail_closed;
