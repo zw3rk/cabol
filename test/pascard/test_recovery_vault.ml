@@ -49,6 +49,20 @@ let generated_name_for name =
   "a4g_" ^ encoded_site "scope" ^ "_" ^ encoded_site name ^ "_"
   ^ encoded_site "role" ^ "_0"
 
+let generated_name_for_role ?(index = 0)
+    ?(scope = "<canonical-recovery-vault>:FC05") name role =
+  "a4g_" ^ encoded_site scope ^ "_" ^ encoded_site name ^ "_"
+  ^ encoded_site role ^ "_" ^ string_of_int index
+
+let generated_names_with_role names role =
+  List.filter
+    (fun name ->
+      match String.split_on_char '_' name with
+      | [ "a4g"; _; _; encoded_role; _ ] ->
+          String.equal encoded_role (encoded_site role)
+      | _ -> false)
+    names
+
 let generated_name_matches name stable_name =
   let encoded_component_is_valid text =
     let is_lower_hex c =
@@ -208,6 +222,41 @@ let alter_txinfo_field field value data =
        | None -> data)
   | _ -> data
 
+let alter_context_tag tag data =
+  match data with
+  | U.Constr (_, fields) -> U.Constr (tag, fields)
+  | _ -> data
+
+let alter_context_fields transform data =
+  match data with
+  | U.Constr (context_tag, fields) ->
+      U.Constr (context_tag, transform fields)
+  | _ -> data
+
+let alter_txinfo_tag tag data =
+  match data with
+  | U.Constr (context_tag,
+              [ U.Constr (_, fields); redeemer; purpose ]) ->
+      U.Constr (context_tag, [ U.Constr (tag, fields); redeemer; purpose ])
+  | _ -> data
+
+let alter_txinfo_fields transform data =
+  match data with
+  | U.Constr (context_tag,
+              [ U.Constr (txinfo_tag, fields); redeemer; purpose ]) ->
+      U.Constr (context_tag,
+        [ U.Constr (txinfo_tag, transform fields); redeemer; purpose ])
+  | _ -> data
+
+let drop_at index values =
+  let rec loop index = function
+    | [] -> []
+    | _ :: rest when index = 0 -> rest
+    | head :: rest when index > 0 -> head :: loop (index - 1) rest
+    | values -> values
+  in
+  loop index values
+
 let alter_redeemer value data =
   match data with
   | U.Constr (context_tag, [ txinfo; _; purpose ]) ->
@@ -256,9 +305,27 @@ let test_live_same_artifact_matrix _ =
   accept "eight outputs" (claim eight [ "beneficiary" ] 1000);
   let nine = List.init 9 (fun _ -> ("beneficiary", 5)) in
   reject "nine outputs" (claim nine [ "beneficiary" ] 1000);
+  let eight_signers =
+    "beneficiary" :: List.init 7 (fun index -> "claim-signer-" ^ string_of_int index)
+  in
+  accept "claim with exactly eight well-formed signers"
+    (claim [ ("beneficiary", 40) ] eight_signers 1000);
+  let nine_signers = eight_signers @ [ "claim-signer-8" ] in
+  reject "claim with a ninth well-formed signer"
+    (claim [ ("beneficiary", 40) ] nine_signers 1000);
   accept "cancel"
     (spending_data ~redeemer:1 ~signatories:[ "custodian" ] ~validity_lower:0
        ~outputs:[ ("not-claim", 0) ]);
+  let eight_cancel_signers =
+    "custodian" :: List.init 7 (fun index -> "cancel-signer-" ^ string_of_int index)
+  in
+  accept "cancel with exactly eight well-formed signers"
+    (spending_data ~redeemer:1 ~signatories:eight_cancel_signers
+       ~validity_lower:0 ~outputs:[ ("not-claim", 0) ]);
+  let nine_cancel_signers = eight_cancel_signers @ [ "cancel-signer-8" ] in
+  reject "cancel with a ninth well-formed signer"
+    (spending_data ~redeemer:1 ~signatories:nine_cancel_signers
+       ~validity_lower:0 ~outputs:[ ("not-claim", 0) ]);
   reject "missing custodian"
     (spending_data ~redeemer:1 ~signatories:[] ~validity_lower:0
        ~outputs:[ ("not-claim", 0) ]);
@@ -267,6 +334,24 @@ let test_live_same_artifact_matrix _ =
        ~outputs:[ ("beneficiary", 40) ]);
   reject "non-integer tag"
     (alter_redeemer (U.B (Bytes.of_string "not-an-integer"))
+       (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
+  reject "wrong ScriptContext constructor tag"
+    (alter_context_tag Z.one
+       (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
+  reject "ScriptContext with a missing field"
+    (alter_context_fields (drop_at 2)
+       (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
+  reject "ScriptContext with an extra field"
+    (alter_context_fields (fun fields -> fields @ [ U.I Z.zero ])
+       (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
+  reject "wrong TxInfo constructor tag"
+    (alter_txinfo_tag Z.one
+       (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
+  reject "TxInfo with a missing field"
+    (alter_txinfo_fields (drop_at 15)
+       (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
+  reject "TxInfo with an extra field"
+    (alter_txinfo_fields (fun fields -> fields @ [ U.I Z.zero ])
        (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
   accept "duplicate signer"
     (claim [ ("beneficiary", 40) ] [ "beneficiary"; "beneficiary" ] 1000);
@@ -285,6 +370,17 @@ let test_live_same_artifact_matrix _ =
   reject "malformed in-bound output"
     (alter_txinfo_field 2 (U.DataList [ U.I Z.zero ])
        (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
+  reject "claim is strict over malformed validity"
+    (alter_txinfo_field 7 (U.B (Bytes.of_string "malformed-validity"))
+       (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
+  accept "cancel is lazy over malformed Claim-only outputs"
+    (alter_txinfo_field 2 (U.B (Bytes.of_string "malformed-outputs"))
+       (spending_data ~redeemer:1 ~signatories:[ "custodian" ]
+          ~validity_lower:0 ~outputs:[ ("not-claim", 0) ]));
+  accept "cancel is lazy over malformed Claim-only validity"
+    (alter_txinfo_field 7 (U.B (Bytes.of_string "malformed-validity"))
+       (spending_data ~redeemer:1 ~signatories:[ "custodian" ]
+          ~validity_lower:0 ~outputs:[ ("not-claim", 0) ]));
   accept "cancel is lazy over claim data"
     (alter_txinfo_field 2 (U.B (Bytes.of_string "malformed-outputs"))
        (alter_txinfo_field 7 (U.B (Bytes.of_string "malformed-validity"))
@@ -347,6 +443,47 @@ let test_compile_one_retained_artifact _ =
     | Ok evidence -> evidence
     | Error message -> assert_failure ("source-map evidence: " ^ message)
   in
+  let expected_site_order =
+    [ "fc05.redeemer.projection"; "fc05.claim.label";
+      "fc05.cancel.label"; "fc05.case.dispatch";
+      "fc05.claim.signer"; "fc05.claim.validity";
+      "fc05.claim.paid.loop"; "fc05.claim.paid.projection";
+      "fc05.claim.paid.filter"; "fc05.claim.paid.sum";
+      "fc05.claim.paid.threshold"; "fc05.claim.paid.overflow";
+      "fc05.claim.terminal"; "fc05.cancel.signer";
+      "fc05.cancel.terminal" ]
+  in
+  assert_equal expected_site_order
+    (List.map (fun site -> site.V.stable_name) evidence);
+  let expected_locations =
+    [ ("fc05.redeemer.projection", 6, 8, 6, 24);
+      ("fc05.claim.label", 4, 24, 4, 29);
+      ("fc05.cancel.label", 4, 31, 4, 37);
+      ("fc05.case.dispatch", 6, 3, 17, 4);
+      ("fc05.claim.signer", 8, 5, 8, 45);
+      ("fc05.claim.validity", 9, 5, 9, 51);
+      ("fc05.claim.paid.loop", 10, 1, 10, 55);
+      ("fc05.claim.paid.projection", 10, 1, 10, 55);
+      ("fc05.claim.paid.filter", 10, 1, 10, 55);
+      ("fc05.claim.paid.sum", 10, 1, 10, 55);
+      ("fc05.claim.paid.threshold", 10, 1, 10, 55);
+      ("fc05.claim.paid.overflow", 10, 1, 10, 55);
+      ("fc05.claim.terminal", 11, 5, 11, 11);
+      ("fc05.cancel.signer", 14, 1, 14, 39);
+      ("fc05.cancel.terminal", 15, 5, 15, 11) ]
+  in
+  assert_equal expected_locations
+    (List.map
+       (fun site ->
+         (site.V.stable_name, site.V.loc.Cabol_common.Ast.line_start,
+          site.V.loc.Cabol_common.Ast.col_start,
+          site.V.loc.Cabol_common.Ast.line_end,
+          site.V.loc.Cabol_common.Ast.col_end))
+       evidence);
+  assert_equal
+    compiled.V.artifact.V.source_map_locs.Cabol_backend.Backend_input.use_site_names
+    (List.map fst
+       compiled.V.artifact.V.source_map_locs.Cabol_backend.Backend_input.use_locs);
   let expected_sites =
     [ "fc05.redeemer.projection"; "fc05.case.dispatch";
       "fc05.claim.label"; "fc05.claim.signer"; "fc05.claim.validity";
@@ -425,6 +562,9 @@ let test_compile_one_retained_artifact _ =
            "fc05.cancel.label"; "fc05.cancel.terminal" ];
       assert_equal [ "<canonical-recovery-vault>" ]
          (json_string_array_field "sources" map));
+  (match compiled.V.artifact.V.compact_uplc_bytes with
+   | Some bytes -> assert_bool "FC05 compact UPLC is below product gate" (bytes < 80000)
+   | None -> assert_failure "FC05 compact UPLC was not emitted");
   let mapped_count, retained_count =
     List.fold_left
       (fun (mapped, retained) site ->
@@ -453,6 +593,113 @@ let test_compile_one_retained_artifact _ =
       "fc05.claim.paid.threshold"; "fc05.claim.paid.overflow";
       "fc05.cancel.signer" ];
   assert_equal "beneficiary" (Cabol_kernel.Types.Pub_key_hash.to_string compiled.V.plan.V.specialization.beneficiary)
+
+let test_shared_context_decoder_shape _ =
+  let compiled = ok "shared decoder compile" (V.compile_source (specialization ())) in
+  let names = compiled.V.artifact.V.source_map_locs.use_site_names in
+  let names_at site roles = List.map (generated_name_for_role site) roles in
+  let shape_names site label last =
+    List.concat
+      (List.init last (fun offset ->
+           let index = offset + 1 in
+           [ generated_name_for_role ~index site ("shape_" ^ label ^ "_tail_k");
+             generated_name_for_role ~index site ("shape_" ^ label ^ "_tail") ]))
+  in
+  let projection = "fc05.redeemer.projection" in
+  let dispatch = "fc05.case.dispatch" in
+  let expected_names =
+    names_at projection [ "redeemer_int_k"; "redeemer_int" ]
+    @ names_at dispatch
+        [ "redeemer_first_equals_k"; "redeemer_first_equals";
+          "redeemer_second_equals_k"; "redeemer_second_equals" ]
+    @ names_at "fc05.claim.signer"
+        [ "signer_null_k"; "signer_is_nil"; "signer_head_k";
+          "signer_head"; "signer_unb_k"; "signer_bytes";
+          "signer_equals_k"; "signer_equal"; "signer_tail_k";
+          "signer_tail"; "signer_self"; "signer_xs";
+          "signer_remaining"; "signer_found"; "signer_bound_k";
+          "signer_over_bound"; "signer_next_found";
+          "signer_decrement_k"; "signer_remaining2"; "signer_loop";
+          "signer_list_k"; "signer_list" ]
+    @ names_at "fc05.claim.validity"
+        [ "validity_range_unconstr_k"; "validity_range_pair";
+          "validity_range_fields_k"; "validity_range_fields";
+          "validity_lower_data_k"; "validity_lower_data";
+          "validity_lower_k"; "validity_lower"; "validity_compare_k";
+          "validity_compare" ]
+    @ names_at "fc05.claim.paid.projection"
+        [ "paid_outputs_list_k"; "paid_outputs_list" ]
+    @ names_at "fc05.claim.paid.sum" [ "paid_sum_identity" ]
+    @ names_at "fc05.claim.paid.threshold"
+        [ "paid_threshold_k"; "paid_threshold_acc";
+          "paid_threshold_result"; "paid_threshold_ok" ]
+    @ names_at "fc05.claim.paid.loop"
+        [ "paid_loop"; "paid_loop_self"; "paid_loop_xs";
+          "paid_loop_acc"; "paid_loop_remaining"; "paid_loop_null_k";
+          "paid_loop_is_nil" ]
+    @ names_at "fc05.claim.paid.overflow"
+        [ "paid_overflow_bound_k"; "paid_overflow_bound_result" ]
+    @ names_at "fc05.claim.paid.loop"
+        [ "paid_loop_decrement_k"; "paid_loop_remaining2" ]
+    @ names_at "fc05.claim.paid.sum"
+        [ "paid_sum_next_acc_k"; "paid_sum_next_acc" ]
+    @ names_at "fc05.claim.paid.loop"
+        [ "paid_loop_tail_k"; "paid_loop_tail" ]
+    @ names_at "fc05.claim.paid.projection"
+        [ "paid_projection_head_k"; "paid_projection_head";
+          "paid_projection_txout_pair_k"; "paid_projection_txout_pair";
+          "paid_projection_addr_fields_k"; "paid_projection_addr_fields";
+          "paid_projection_addr_data_k"; "paid_projection_addr_data";
+          "paid_projection_addr_k"; "paid_projection_addr";
+          "paid_projection_rest_k"; "paid_projection_rest";
+          "paid_projection_value_data_k"; "paid_projection_value_data";
+          "paid_projection_value_pair_k"; "paid_projection_value_pair";
+          "paid_projection_value_fields_k"; "paid_projection_value_fields";
+          "paid_projection_lov_data_k"; "paid_projection_lov_data";
+          "paid_projection_lov_k"; "paid_projection_lov" ]
+    @ names_at "fc05.claim.paid.filter"
+        [ "paid_filter_equals_k"; "paid_filter_matches" ]
+    @ names_at "fc05.claim.paid.sum" [ "paid_sum_add_k"; "paid_sum_acc2" ]
+    @ names_at "fc05.cancel.signer"
+        [ "signer_null_k"; "signer_is_nil"; "signer_head_k";
+          "signer_head"; "signer_unb_k"; "signer_bytes";
+          "signer_equals_k"; "signer_equal"; "signer_tail_k";
+          "signer_tail"; "signer_self"; "signer_xs";
+          "signer_remaining"; "signer_found"; "signer_bound_k";
+          "signer_over_bound"; "signer_next_found";
+          "signer_decrement_k"; "signer_remaining2"; "signer_loop";
+          "signer_list_k"; "signer_list" ]
+    @ names_at projection
+        [ "context_unconstr_k"; "context_pair"; "context_tag_k";
+          "context_tag"; "context_tag_equals_k"; "context_tag_equals";
+          "context_fields_k"; "context_fields" ]
+    @ shape_names projection "script_context" 3
+    @ names_at projection [ "shape_script_context_null_k"; "shape_script_context_is_null" ]
+    @ names_at projection
+        [ "txinfo_head_k"; "txinfo"; "redeemer_head_k"; "redeemer";
+          "txinfo_unconstr_k"; "txinfo_pair"; "txinfo_tag_k";
+          "txinfo_tag"; "txinfo_tag_equals_k"; "txinfo_tag_equals";
+          "txinfo_fields_k"; "txinfo_fields" ]
+    @ shape_names projection "txinfo" 16
+    @ names_at projection [ "shape_txinfo_null_k"; "shape_txinfo_is_null" ]
+    @ names_at projection
+        [ "outputs_head_k"; "outputs"; "valid_range_head_k";
+          "valid_range"; "signatories_head_k"; "signatories" ]
+  in
+  assert_equal ~msg:"generated_names exact ordered evidence" expected_names names;
+  let assert_single_shared_role role =
+    assert_equal ~msg:("shared decoder role " ^ role ^ " must be allocated once") 1
+      (List.length (generated_names_with_role names role));
+    assert_equal ~msg:("shared decoder role " ^ role ^ " must use the stable projection")
+      [ generated_name_for_role "fc05.redeemer.projection" role ]
+      (generated_names_with_role names role)
+  in
+  List.iter assert_single_shared_role
+    [ "context_unconstr_k"; "context_pair"; "txinfo_unconstr_k";
+      "txinfo_pair" ];
+  let unique = List.sort_uniq String.compare names in
+  assert_equal ~msg:"generated bindings must not be duplicated" (List.length unique)
+    (List.length names)
 
 let test_source_map_evidence_requires_exact_tuple _ =
   let compiled = ok "FC05 compile" (V.compile_source (specialization ())) in
@@ -765,6 +1012,7 @@ let suite =
         "negative admission matrix" >:: test_negative_admission_matrix;
         "parallel determinism" >:: test_parallel_determinism;
         "one retained artifact" >:: test_compile_one_retained_artifact;
+        "shared context decoder shape" >:: test_shared_context_decoder_shape;
         "source-map evidence exact identity" >:: test_source_map_evidence_requires_exact_tuple;
         "bounded envelope evidence" >:: test_bounded_envelope_evidence;
         "unavailable measurement is honest" >:: test_measurement_unavailable_is_honest;

@@ -317,41 +317,6 @@ let build_fragment (plan : plan) =
         | [ signer; terminal ] -> Ok (signer, terminal)
         | _ -> Error "FC05 Cancel span inventory is incomplete"
       in
-      let claim_done = fragment_result (F.unit_success ~scope ~site:(site "fc05.claim.terminal" claim_terminal_span)) in
-      let* claim_done = claim_done in
-      let* claim_paid =
-        fragment_result (F.bounded_value_paid_to_at_least ~scope ~context_var:entry.context.spelling
-          ~beneficiary_credential:(Bytes.of_string beneficiary)
-          ~minimum:(Z.to_int payout) ~max_outputs:8
-          ~loop_site:(site "fc05.claim.paid.loop" claim_paid_span)
-          ~projection_site:(site "fc05.claim.paid.projection" claim_paid_span)
-          ~filter_site:(site "fc05.claim.paid.filter" claim_paid_span)
-          ~sum_site:(site "fc05.claim.paid.sum" claim_paid_span)
-          ~threshold_site:(site "fc05.claim.paid.threshold" claim_paid_span)
-          ~overflow_site:(site "fc05.claim.paid.overflow" claim_paid_span)
-          ~reject:"claim minimum payout not met" ~overflow_reject:"too many outputs"
-          ~success:claim_done)
-      in
-      let* claim_valid =
-        fragment_result (F.validity_starts_at_or_after ~scope ~context_var:entry.context.spelling
-          ~deadline:(Z.to_int deadline)
-          ~site:(site "fc05.claim.validity" claim_validity_span)
-          ~reject:"claim validity starts too early" ~success:claim_paid)
-      in
-      let* claim_fragment =
-        fragment_result (F.signer_present ~scope ~context_var:entry.context.spelling
-          ~pkh:(Bytes.of_string beneficiary)
-          ~site:(site "fc05.claim.signer" claim_signer_span)
-          ~reject:"claim beneficiary signer missing" ~success:claim_valid)
-      in
-      let cancel_done = fragment_result (F.unit_success ~scope ~site:(site "fc05.cancel.terminal" cancel_terminal_span)) in
-      let* cancel_done = cancel_done in
-      let* cancel_fragment =
-        fragment_result (F.signer_present ~scope ~context_var:entry.context.spelling
-          ~pkh:(Bytes.of_string custodian)
-          ~site:(site "fc05.cancel.signer" cancel_signer_span)
-          ~reject:"cancel custodian signer missing" ~success:cancel_done)
-      in
       let tag_for label =
         List.find_map
           (fun (spelling, tag) ->
@@ -371,14 +336,61 @@ let build_fragment (plan : plan) =
         | Some value -> Ok value
         | None -> Error "FC05 Cancel tag missing"
       in
-      fragment_result (F.dispatch_redeemer_int ~scope ~context_var:entry.context.spelling
-        ~projection_site:(site "fc05.redeemer.projection" entry.span)
-        ~first_tag:claim_tag ~first_branch_site:(site "fc05.claim.label" claim.constructor.span)
-        ~first_branch:claim_fragment ~second_tag:cancel_tag
-        ~second_branch_site:(site "fc05.cancel.label" cancel.constructor.span)
-        ~second_branch:cancel_fragment
-        ~dispatch_site:(site "fc05.case.dispatch" case_span)
-        ~reject:"unknown recovery action")
+      let redeemer_projection_site = site "fc05.redeemer.projection" entry.span in
+      fragment_result
+        (F.with_decoded_context ~scope
+           ~context_var:entry.context.spelling
+           ~decoder_use_site:redeemer_projection_site
+           ~stable_projection_site:(Some redeemer_projection_site)
+           ~reject:"unknown recovery action"
+           ~body:(fun context ->
+             let* claim_done =
+               F.unit_success ~scope
+                 ~site:(site "fc05.claim.terminal" claim_terminal_span)
+             in
+             let* claim_paid =
+               F.bounded_value_paid_to_at_least_in_context ~context
+                 ~beneficiary_credential:(Bytes.of_string beneficiary)
+                 ~minimum:(Z.to_int payout) ~max_outputs:8
+                 ~loop_site:(site "fc05.claim.paid.loop" claim_paid_span)
+                 ~projection_site:(site "fc05.claim.paid.projection" claim_paid_span)
+                 ~filter_site:(site "fc05.claim.paid.filter" claim_paid_span)
+                 ~sum_site:(site "fc05.claim.paid.sum" claim_paid_span)
+                 ~threshold_site:(site "fc05.claim.paid.threshold" claim_paid_span)
+                 ~overflow_site:(site "fc05.claim.paid.overflow" claim_paid_span)
+                 ~reject:"claim minimum payout not met"
+                 ~overflow_reject:"too many outputs" ~success:claim_done
+             in
+             let* claim_valid =
+               F.validity_starts_at_or_after_in_context ~context
+                 ~deadline:(Z.to_int deadline)
+                 ~site:(site "fc05.claim.validity" claim_validity_span)
+                 ~reject:"claim validity starts too early" ~success:claim_paid
+             in
+             let* claim_fragment =
+               F.signer_present_in_context ~context
+                 ~pkh:(Bytes.of_string beneficiary)
+                 ~site:(site "fc05.claim.signer" claim_signer_span)
+                 ~reject:"claim beneficiary signer missing" ~success:claim_valid
+             in
+             let* cancel_done =
+               F.unit_success ~scope
+                 ~site:(site "fc05.cancel.terminal" cancel_terminal_span)
+             in
+             let* cancel_fragment =
+               F.signer_present_in_context ~context
+                 ~pkh:(Bytes.of_string custodian)
+                 ~site:(site "fc05.cancel.signer" cancel_signer_span)
+                 ~reject:"cancel custodian signer missing" ~success:cancel_done
+             in
+             F.dispatch_redeemer_int_in_context ~context
+               ~first_tag:claim_tag
+               ~first_branch_site:(site "fc05.claim.label" claim.constructor.span)
+               ~first_branch:claim_fragment ~second_tag:cancel_tag
+               ~second_branch_site:(site "fc05.cancel.label" cancel.constructor.span)
+               ~second_branch:cancel_fragment
+               ~dispatch_site:(site "fc05.case.dispatch" case_span)
+               ~reject:"unknown recovery action"))
   | _ -> Error "FC05 fragment builder received a non-canonical typed plan"
 
 let compile ?output_file (plan : plan) =
