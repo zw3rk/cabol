@@ -248,38 +248,44 @@ let build_fragment plan extracted =
       match done_result with
       | Error error -> fragment_error plan error
       | Ok done_fragment ->
-          let validity_result =
-            F.validity_starts_at_or_after ~scope ~context_var:"ctx"
-              ~deadline:(Z.to_int plan.specialization.deadline)
-              ~site:(site ~path "unlocked" (I.span extracted.unlocked))
-              ~reject:"vesting claim failed" ~success:done_fragment
+          let fragment_result =
+            F.with_decoded_context ~scope ~context_var:"ctx"
+              ~decoder_use_site:projection_site ~stable_projection_site:None
+              ~reject:"vesting claim failed"
+              ~body:(fun context ->
+                let validity_result =
+                  F.validity_starts_at_or_after_in_context ~context
+                    ~deadline:(Z.to_int plan.specialization.deadline)
+                    ~site:(site ~path "unlocked" (I.span extracted.unlocked))
+                    ~reject:"vesting claim failed" ~success:done_fragment
+                in
+                match validity_result with
+                | Error error -> Error error
+                | Ok validity_fragment ->
+                    F.bounded_value_paid_to_at_least_in_context ~context
+                      ~beneficiary_credential:
+                        (Bytes.of_string
+                           (Cabol_kernel.Types.Pub_key_hash.to_string
+                              plan.specialization.beneficiary))
+                      ~minimum:(Z.to_int plan.specialization.minimum)
+                      ~max_outputs:(Z.to_int plan.maximum)
+                      ~loop_site:(site ~path "selected"
+                                    (I.span extracted.selected))
+                      ~projection_site
+                      ~filter_site:(site ~path "matches"
+                                      (I.span extracted.matches))
+                      ~sum_site:(site ~path "paid-paid_lovelace" sum_span)
+                      ~threshold_site:(site ~path "paid_enough"
+                                         (I.span extracted.paid_enough))
+                      ~overflow_site:(site ~path "outputs-overflow" projection_span)
+                      ~reject:"vesting claim failed"
+                      ~overflow_reject:
+                        "tx.outputs length exceeds the checked bound"
+                      ~success:validity_fragment)
           in
-          (match validity_result with
+          (match fragment_result with
            | Error error -> fragment_error plan error
-           | Ok validity_fragment ->
-               let bounded_result =
-                 F.bounded_value_paid_to_at_least
-               ~scope ~context_var:"ctx"
-               ~beneficiary_credential:
-                 (Bytes.of_string
-                    (Cabol_kernel.Types.Pub_key_hash.to_string
-                       plan.specialization.beneficiary))
-               ~minimum:(Z.to_int plan.specialization.minimum)
-               ~max_outputs:(Z.to_int plan.maximum)
-               ~loop_site:(site ~path "selected" (I.span extracted.selected))
-               ~projection_site
-               ~filter_site:(site ~path "matches" (I.span extracted.matches))
-               ~sum_site:(site ~path "paid-paid_lovelace" sum_span)
-               ~threshold_site:(site ~path "paid_enough"
-                                  (I.span extracted.paid_enough))
-               ~overflow_site:(site ~path "outputs-overflow" projection_span)
-               ~reject:"vesting claim failed"
-               ~overflow_reject:"tx.outputs length exceeds the checked bound"
-               ~success:validity_fragment
-               in
-               match bounded_result with
-               | Error error -> fragment_error plan error
-               | Ok fragment -> Ok fragment)
+           | Ok fragment -> Ok fragment)
 
 let compile plan =
   match validate_and_extract ~guard_id:plan.guard_id ~maximum:plan.maximum

@@ -405,18 +405,28 @@ let build_fragment value =
                 let success_site name operation =
                   site ~path name (I.span operation)
                 in
+                let redeemer_projection =
+                  site ~path "redeemer-projection-fused"
+                    (fused_span claim_action cancel_action)
+                in
+                let fragment_result =
+                  F.with_decoded_context ~scope ~context_var:"ctx"
+                  ~decoder_use_site:redeemer_projection
+                  ~stable_projection_site:(Some redeemer_projection)
+                  ~reject:(require_message value)
+                  ~body:(fun context ->
                 (match F.unit_success ~scope
                          ~site:(success_site "claim-finish" terminal) with
-                 | Error fragment_error -> fragment_failure value fragment_error
+                 | Error fragment_error -> Error fragment_error
                  | Ok claim_finish ->
-                     (match F.validity_starts_at_or_after ~scope ~context_var:"ctx"
+                     (match F.validity_starts_at_or_after_in_context ~context
                               ~deadline:(Z.to_int value.specialization.deadline)
                               ~site:(success_site "unlocked" unlocked)
                               ~reject:(require_message value) ~success:claim_finish with
-                      | Error fragment_error -> fragment_failure value fragment_error
+                      | Error fragment_error -> Error fragment_error
                       | Ok claim_after_validity ->
-                          (match F.bounded_value_paid_to_at_least
-                                   ~scope ~context_var:"ctx"
+                               (match F.bounded_value_paid_to_at_least_in_context
+                                   ~context
                                    ~beneficiary_credential:(Bytes.of_string
                                      (Cabol_kernel.Types.Pub_key_hash.to_string
                                         value.specialization.beneficiary))
@@ -431,10 +441,10 @@ let build_fragment value =
                                    ~reject:(require_message value)
                                    ~overflow_reject:"tx.outputs length exceeds the checked bound"
                                    ~success:claim_after_validity with
-                           | Error fragment_error -> fragment_failure value fragment_error
+                           | Error fragment_error -> Error fragment_error
                            | Ok claim_after_paid ->
-                               (match F.bounded_authorized_signer_count_at_least
-                                        ~scope ~context_var:"ctx"
+                               (match F.bounded_authorized_signer_count_at_least_in_context
+                                        ~context
                                         ~authorized:[Bytes.of_string
                                           (Cabol_kernel.Types.Pub_key_hash.to_string
                                              value.specialization.beneficiary)]
@@ -448,14 +458,14 @@ let build_fragment value =
                                         ~reject:(require_message value)
                                         ~overflow_reject:"tx.signatories length exceeds the checked bound"
                                         ~success:claim_after_paid with
-                                | Error fragment_error -> fragment_failure value fragment_error
+                                | Error fragment_error -> Error fragment_error
                                 | Ok claim_branch ->
                                     (match F.unit_success ~scope
                                              ~site:(success_site "cancel-finish" _cancel_selected) with
-                                     | Error fragment_error -> fragment_failure value fragment_error
+                                     | Error fragment_error -> Error fragment_error
                                      | Ok cancel_finish ->
-                                         (match F.bounded_authorized_signer_count_at_least
-                                                  ~scope ~context_var:"ctx"
+                                         (match F.bounded_authorized_signer_count_at_least_in_context
+                                                  ~context
                                                   ~authorized:[Bytes.of_string
                                                     (Cabol_kernel.Types.Pub_key_hash.to_string
                                                        value.specialization.custodian)]
@@ -469,12 +479,10 @@ let build_fragment value =
                                                   ~reject:(require_message value)
                                                   ~overflow_reject:"tx.signatories length exceeds the checked bound"
                                                   ~success:cancel_finish with
-                                          | Error fragment_error -> fragment_failure value fragment_error
+                                          | Error fragment_error -> Error fragment_error
                                           | Ok cancel_branch ->
-                                              (match F.dispatch_redeemer_int
-                                                       ~scope ~context_var:"ctx"
-                                                       ~projection_site:(site ~path "redeemer-projection-fused"
-                                                         (fused_span claim_action cancel_action))
+                                              (match F.dispatch_redeemer_int_in_context
+                                                       ~context
                                                        ~first_tag
                                                        ~first_branch_site:(site ~path "claim-action-branch"
                                                          (I.span claim_action))
@@ -485,8 +493,12 @@ let build_fragment value =
                                                        ~second_branch:cancel_branch
                                                        ~dispatch_site:(site ~path "dispatch-fused" dispatch)
                                                        ~reject:(require_message value) with
-                                               | Error fragment_error -> fragment_failure value fragment_error
-                                               | Ok fragment -> Ok fragment))))))))))
+                                               | Error fragment_error -> Error fragment_error
+                                               | Ok fragment -> Ok fragment))))))))
+                in
+                (match fragment_result with
+                 | Error fragment_error -> fragment_failure value fragment_error
+                 | Ok fragment -> Ok fragment))))
 
 let source_map value fragment =
   match F.to_source_map_locs ~output_file:(value.path ^ ".uplc") fragment with

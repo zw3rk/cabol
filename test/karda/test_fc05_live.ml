@@ -216,7 +216,9 @@ let alternating base indices =
 let expected_use_site_names () =
   let group = generated_group in
   List.concat
-    [ group "karda-fc05-live_dispatch-fused"
+    [ group "karda-fc05-live_redeemer-projection-fused"
+        (roles [ "redeemer_int_k"; "redeemer_int" ]);
+      group "karda-fc05-live_dispatch-fused"
         (roles [ "redeemer_first_equals_k"; "redeemer_first_equals";
                  "redeemer_second_equals_k"; "redeemer_second_equals" ]);
       group "karda-fc05-live_claim-beneficiary-signer"
@@ -265,7 +267,8 @@ let expected_use_site_names () =
         (roles [ "signer_validate_equals_k"; "signer_validate_equals" ]);
       group "karda-fc05-live_claim-beneficiary-signer"
         (roles [ "signer_validate_tail_k"; "signer_validate_tail";
-                 "signer_validate_decrement_k"; "signer_validate_remaining2" ]);
+                 "signer_validate_decrement_k"; "signer_validate_remaining2";
+                 "signers_list_k" ]);
       group "karda-fc05-live_claim-output-projection-fused"
         (roles [ "paid_outputs_list_k"; "paid_outputs_list" ]);
       group "karda-fc05-live_paid-sum-fused" (roles [ "paid_sum_identity" ]);

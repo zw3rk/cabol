@@ -97,7 +97,7 @@ let expected_use_site_names () =
     List.map (fun (role, index) -> generated_name stable role index) names
   in
   List.concat
-    [ group "karda-fc01-live_selected"
+    [ group "karda-fc01-live_projection-fused"
         (roles [ "paid_outputs_list_k"; "paid_outputs_list" ]);
       group "karda-fc01-live_paid-paid_lovelace" (roles [ "paid_sum_identity" ]);
       group "karda-fc01-live_paid_enough"
