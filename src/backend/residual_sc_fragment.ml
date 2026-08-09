@@ -1344,6 +1344,216 @@ let validity_starts_at_or_after ~scope ~context_var ~deadline ~site ~reject
   in
   Ok (finish b body)
 
+type bounded_value_paid_to_at_least_core_names = {
+  paid_outputs_list_k : string;
+  paid_outputs_list : string;
+  paid_sum_identity : string;
+  paid_threshold_k : string;
+  paid_threshold_acc : string;
+  paid_threshold_result : string;
+  paid_threshold_ok : string;
+  paid_loop : string;
+  paid_loop_self : string;
+  paid_loop_xs : string;
+  paid_loop_acc : string;
+  paid_loop_remaining : string;
+  paid_loop_null_k : string;
+  paid_loop_is_nil : string;
+  paid_overflow_bound_k : string;
+  paid_overflow_bound_result : string;
+  paid_loop_decrement_k : string;
+  paid_loop_remaining2 : string;
+  paid_sum_next_acc_k : string;
+  paid_sum_next_acc : string;
+  paid_loop_tail_k : string;
+  paid_loop_tail : string;
+  paid_projection_head_k : string;
+  paid_projection_head : string;
+  paid_projection_txout_pair_k : string;
+  paid_projection_txout_pair : string;
+  paid_projection_addr_fields_k : string;
+  paid_projection_addr_fields : string;
+  paid_projection_addr_data_k : string;
+  paid_projection_addr_data : string;
+  paid_projection_addr_k : string;
+  paid_projection_addr : string;
+  paid_projection_rest_k : string;
+  paid_projection_rest : string;
+  paid_projection_value_data_k : string;
+  paid_projection_value_data : string;
+  paid_projection_value_pair_k : string;
+  paid_projection_value_pair : string;
+  paid_projection_value_fields_k : string;
+  paid_projection_value_fields : string;
+  paid_projection_lov_data_k : string;
+  paid_projection_lov_data : string;
+  paid_projection_lov_k : string;
+  paid_projection_lov : string;
+  paid_filter_equals_k : string;
+  paid_filter_matches : string;
+  paid_sum_add_k : string;
+  paid_sum_acc2 : string;
+}
+
+let bounded_value_paid_to_at_least_core ~sp ~outputs_data
+    ~beneficiary_credential ~minimum ~max_outputs ~reject ~overflow_reject
+    ~success ~wrap_outputs
+    (names : bounded_value_paid_to_at_least_core_names) =
+  let outputs_k = names.paid_outputs_list_k in
+  let outputs = names.paid_outputs_list in
+  let acc0 = names.paid_sum_identity in
+  let threshold_k = names.paid_threshold_k in
+  let threshold_acc = names.paid_threshold_acc in
+  let threshold_result = names.paid_threshold_result in
+  let threshold_ok = names.paid_threshold_ok in
+  let loop = names.paid_loop in
+  let self = names.paid_loop_self in
+  let xs = names.paid_loop_xs in
+  let acc = names.paid_loop_acc in
+  let remaining = names.paid_loop_remaining in
+  let null_k = names.paid_loop_null_k in
+  let is_nil = names.paid_loop_is_nil in
+  let bound_k = names.paid_overflow_bound_k in
+  let bound_result = names.paid_overflow_bound_result in
+  let decrement_k = names.paid_loop_decrement_k in
+  let remaining2 = names.paid_loop_remaining2 in
+  let next_acc_k = names.paid_sum_next_acc_k in
+  let next_acc = names.paid_sum_next_acc in
+  let tail_k = names.paid_loop_tail_k in
+  let tail = names.paid_loop_tail in
+  let head_k = names.paid_projection_head_k in
+  let head = names.paid_projection_head in
+  let txout_pair_k = names.paid_projection_txout_pair_k in
+  let txout_pair = names.paid_projection_txout_pair in
+  let addr_fields_k = names.paid_projection_addr_fields_k in
+  let addr_fields = names.paid_projection_addr_fields in
+  let addr_data_k = names.paid_projection_addr_data_k in
+  let addr_data = names.paid_projection_addr_data in
+  let addr_k = names.paid_projection_addr_k in
+  let addr = names.paid_projection_addr in
+  let rest_k = names.paid_projection_rest_k in
+  let rest = names.paid_projection_rest in
+  let value_data_k = names.paid_projection_value_data_k in
+  let value_data = names.paid_projection_value_data in
+  let value_pair_k = names.paid_projection_value_pair_k in
+  let value_pair = names.paid_projection_value_pair in
+  let value_fields_k = names.paid_projection_value_fields_k in
+  let value_fields = names.paid_projection_value_fields in
+  let lov_data_k = names.paid_projection_lov_data_k in
+  let lov_data = names.paid_projection_lov_data in
+  let lov_k = names.paid_projection_lov_k in
+  let lov = names.paid_projection_lov in
+  let eq_k = names.paid_filter_equals_k in
+  let matches = names.paid_filter_matches in
+  let add_k = names.paid_sum_add_k in
+  let acc2 = names.paid_sum_acc2 in
+  let false_branch =
+    Cps_builder.cont_app sp next_acc_k [ v sp acc ]
+  in
+  let true_branch =
+    Cps_builder.letcont sp add_k [ acc2 ]
+      (Cps_builder.cont_app sp next_acc_k [ v sp acc2 ])
+      (Cps_builder.prim sp C.PAdd [ v sp acc; v sp lov ] add_k)
+  in
+  let advance_branch =
+    Cps_builder.letcont sp decrement_k [ remaining2 ]
+      (C.TApp
+         (C.TVar self, [ v sp tail; v sp next_acc; v sp remaining2 ]))
+      (Cps_builder.prim sp C.PSub
+         [ v sp remaining; i sp 1 ] decrement_k)
+  in
+  let projection_branch =
+    Cps_builder.letcont sp head_k [ head ]
+      (Cps_builder.letcont sp txout_pair_k [ txout_pair ]
+         (Cps_builder.letcont sp addr_fields_k [ addr_fields ]
+            (Cps_builder.letcont sp addr_data_k [ addr_data ]
+               (Cps_builder.letcont sp addr_k [ addr ]
+                  (Cps_builder.letcont sp rest_k [ rest ]
+                     (Cps_builder.letcont sp value_data_k [ value_data ]
+                        (Cps_builder.letcont sp value_pair_k [ value_pair ]
+                           (Cps_builder.letcont sp value_fields_k [ value_fields ]
+                              (Cps_builder.letcont sp lov_data_k [ lov_data ]
+                                 (Cps_builder.letcont sp lov_k [ lov ]
+                                    (Cps_builder.letcont sp next_acc_k [ next_acc ]
+                                       advance_branch
+                                       (Cps_builder.letcont sp eq_k [ matches ]
+                                          (Cps_builder.if_ sp (v sp matches)
+                                             true_branch false_branch)
+                                          (Cps_builder.prim sp C.PEqualsByteString
+                                             [ bytes sp beneficiary_credential; v sp addr ] eq_k)))
+                                    (Cps_builder.prim sp C.PUnIData
+                                       [ v sp lov_data ] lov_k))
+                                 (Cps_builder.prim sp C.PHeadList
+                                    [ v sp value_fields ] lov_data_k))
+                              (Cps_builder.prim sp C.PSndPair
+                                 [ v sp value_pair ] value_fields_k))
+                           (Cps_builder.prim sp C.PUnConstrData
+                              [ v sp value_data ] value_pair_k))
+                        (Cps_builder.prim sp C.PHeadList [ v sp rest ] value_data_k))
+                     (Cps_builder.prim sp C.PTailList [ v sp addr_fields ] rest_k))
+                  (Cps_builder.prim sp C.PUnBData [ v sp addr_data ] addr_k))
+               (Cps_builder.prim sp C.PHeadList [ v sp addr_fields ] addr_data_k))
+            (Cps_builder.prim sp C.PSndPair [ v sp txout_pair ] addr_fields_k))
+         (Cps_builder.prim sp C.PUnConstrData [ v sp head ] txout_pair_k))
+      (Cps_builder.prim sp C.PHeadList [ v sp xs ] head_k)
+  in
+  let allowed_branch =
+    Cps_builder.letcont sp tail_k [ tail ] projection_branch
+      (Cps_builder.prim sp C.PTailList [ v sp xs ] tail_k)
+  in
+  let recursive_loop_body =
+    Cps_builder.letcont sp null_k [ is_nil ]
+      (Cps_builder.if_ sp (v sp is_nil)
+         (Cps_builder.cont_app sp threshold_k [ v sp acc ])
+         (Cps_builder.letcont sp bound_k [ bound_result ]
+            (Cps_builder.if_ sp (v sp bound_result)
+               (Cps_builder.error sp overflow_reject)
+               allowed_branch)
+            (Cps_builder.prim sp C.PLte
+               [ v sp remaining; i sp 0 ] bound_k)))
+      (Cps_builder.prim sp C.PNullList [ v sp xs ] null_k)
+  in
+  let fix_term =
+    C.TApp
+      (C.TValue (C.VBuiltin "fix"),
+       [ C.TApp
+           (C.TValue (C.VBuiltin "lambda"),
+            [ C.TVar self;
+              C.TApp
+                (C.TValue (C.VBuiltin "lambda"),
+                 [ C.TVar xs;
+                   C.TApp
+                     (C.TValue (C.VBuiltin "lambda"),
+                      [ C.TVar acc;
+                        C.TApp
+                          (C.TValue (C.VBuiltin "lambda"),
+                           [ C.TVar remaining; recursive_loop_body ]) ]) ]) ]) ])
+  in
+  let recursive_loop_binding =
+    Cps_builder.let_ sp loop fix_term
+      (C.TApp
+         (C.TVar loop, [ v sp outputs; v sp acc0; i sp max_outputs ]))
+  in
+  let loop_body = recursive_loop_binding in
+  let loop_body = Cps_builder.let_ sp acc0 (i sp 0) loop_body in
+  let output_core =
+    wrap_outputs
+      (Cps_builder.letcont sp outputs_k [ outputs ]
+         loop_body
+         (Cps_builder.prim sp C.PUnListData
+            [ v sp outputs_data ] outputs_k))
+  in
+  (* The threshold continuation is outside the fold.  Every null branch
+     jumps here with its current accumulator; the overflow branch errors
+     before any head/projection of element M+1. *)
+  Cps_builder.letcont sp threshold_k [ threshold_acc ]
+    (Cps_builder.letcont sp threshold_ok [ threshold_result ]
+       (Cps_builder.if_ sp (v sp threshold_result) success.body
+          (Cps_builder.error sp reject))
+       (Cps_builder.prim sp C.PLte
+          [ i sp minimum; v sp threshold_acc ] threshold_ok))
+    output_core
+
 let bounded_value_paid_to_at_least ~scope ~context_var
     ~beneficiary_credential ~minimum ~max_outputs ~loop_site ~projection_site
     ~filter_site ~sum_site ~threshold_site ~overflow_site ~reject
@@ -1416,117 +1626,69 @@ let bounded_value_paid_to_at_least ~scope ~context_var
     let* matches = fresh b ~role:"paid_filter_matches" ~index:0 filter_site in
     let* add_k = fresh b ~role:"paid_sum_add_k" ~index:0 sum_site in
     let* acc2 = fresh b ~role:"paid_sum_acc2" ~index:0 sum_site in
-    let false_branch =
-      Cps_builder.cont_app sp next_acc_k [ v sp acc ]
+    let names =
+      { paid_outputs_list_k = outputs_k;
+        paid_outputs_list = outputs;
+        paid_sum_identity = acc0;
+        paid_threshold_k = threshold_k;
+        paid_threshold_acc = threshold_acc;
+        paid_threshold_result = threshold_result;
+        paid_threshold_ok = threshold_ok;
+        paid_loop = loop;
+        paid_loop_self = self;
+        paid_loop_xs = xs;
+        paid_loop_acc = acc;
+        paid_loop_remaining = remaining;
+        paid_loop_null_k = null_k;
+        paid_loop_is_nil = is_nil;
+        paid_overflow_bound_k = bound_k;
+        paid_overflow_bound_result = bound_result;
+        paid_loop_decrement_k = decrement_k;
+        paid_loop_remaining2 = remaining2;
+        paid_sum_next_acc_k = next_acc_k;
+        paid_sum_next_acc = next_acc;
+        paid_loop_tail_k = tail_k;
+        paid_loop_tail = tail;
+        paid_projection_head_k = head_k;
+        paid_projection_head = head;
+        paid_projection_txout_pair_k = txout_pair_k;
+        paid_projection_txout_pair = txout_pair;
+        paid_projection_addr_fields_k = addr_fields_k;
+        paid_projection_addr_fields = addr_fields;
+        paid_projection_addr_data_k = addr_data_k;
+        paid_projection_addr_data = addr_data;
+        paid_projection_addr_k = addr_k;
+        paid_projection_addr = addr;
+        paid_projection_rest_k = rest_k;
+        paid_projection_rest = rest;
+        paid_projection_value_data_k = value_data_k;
+        paid_projection_value_data = value_data;
+        paid_projection_value_pair_k = value_pair_k;
+        paid_projection_value_pair = value_pair;
+        paid_projection_value_fields_k = value_fields_k;
+        paid_projection_value_fields = value_fields;
+        paid_projection_lov_data_k = lov_data_k;
+        paid_projection_lov_data = lov_data;
+        paid_projection_lov_k = lov_k;
+        paid_projection_lov = lov;
+        paid_filter_equals_k = eq_k;
+        paid_filter_matches = matches;
+        paid_sum_add_k = add_k;
+        paid_sum_acc2 = acc2 }
     in
-    let true_branch =
-      Cps_builder.letcont sp add_k [ acc2 ]
-        (Cps_builder.cont_app sp next_acc_k [ v sp acc2 ])
-        (Cps_builder.prim sp C.PAdd [ v sp acc; v sp lov ] add_k)
-    in
-    let advance_branch =
-      Cps_builder.letcont sp decrement_k [ remaining2 ]
-        (C.TApp
-           (C.TVar self, [ v sp tail; v sp next_acc; v sp remaining2 ]))
-        (Cps_builder.prim sp C.PSub
-           [ v sp remaining; i sp 1 ] decrement_k)
-    in
-    let projection_branch =
-      Cps_builder.letcont sp head_k [ head ]
-        (Cps_builder.letcont sp txout_pair_k [ txout_pair ]
-           (Cps_builder.letcont sp addr_fields_k [ addr_fields ]
-              (Cps_builder.letcont sp addr_data_k [ addr_data ]
-                 (Cps_builder.letcont sp addr_k [ addr ]
-                    (Cps_builder.letcont sp rest_k [ rest ]
-                       (Cps_builder.letcont sp value_data_k [ value_data ]
-                          (Cps_builder.letcont sp value_pair_k [ value_pair ]
-                             (Cps_builder.letcont sp value_fields_k [ value_fields ]
-                                (Cps_builder.letcont sp lov_data_k [ lov_data ]
-                                   (Cps_builder.letcont sp lov_k [ lov ]
-                                      (Cps_builder.letcont sp next_acc_k [ next_acc ]
-                                         advance_branch
-                                         (Cps_builder.letcont sp eq_k [ matches ]
-                                            (Cps_builder.if_ sp (v sp matches)
-                                               true_branch false_branch)
-                                            (Cps_builder.prim sp C.PEqualsByteString
-                                               [ bytes sp beneficiary_credential; v sp addr ] eq_k)))
-                                      (Cps_builder.prim sp C.PUnIData
-                                         [ v sp lov_data ] lov_k))
-                                   (Cps_builder.prim sp C.PHeadList
-                                      [ v sp value_fields ] lov_data_k))
-                                (Cps_builder.prim sp C.PSndPair
-                                   [ v sp value_pair ] value_fields_k))
-                             (Cps_builder.prim sp C.PUnConstrData
-                                [ v sp value_data ] value_pair_k))
-                          (Cps_builder.prim sp C.PHeadList [ v sp rest ] value_data_k))
-                       (Cps_builder.prim sp C.PTailList [ v sp addr_fields ] rest_k))
-                    (Cps_builder.prim sp C.PUnBData [ v sp addr_data ] addr_k))
-                 (Cps_builder.prim sp C.PHeadList [ v sp addr_fields ] addr_data_k))
-              (Cps_builder.prim sp C.PSndPair [ v sp txout_pair ] addr_fields_k))
-           (Cps_builder.prim sp C.PUnConstrData [ v sp head ] txout_pair_k))
-        (Cps_builder.prim sp C.PHeadList [ v sp xs ] head_k)
-    in
-    let allowed_branch =
-      Cps_builder.letcont sp tail_k [ tail ] projection_branch
-        (Cps_builder.prim sp C.PTailList [ v sp xs ] tail_k)
-    in
-    let recursive_loop_body =
-      Cps_builder.letcont sp null_k [ is_nil ]
-        (Cps_builder.if_ sp (v sp is_nil)
-           (Cps_builder.cont_app sp threshold_k [ v sp acc ])
-           (Cps_builder.letcont sp bound_k [ bound_result ]
-              (Cps_builder.if_ sp (v sp bound_result)
-                 (Cps_builder.error sp overflow_reject)
-                 allowed_branch)
-              (Cps_builder.prim sp C.PLte
-                 [ v sp remaining; i sp 0 ] bound_k)))
-        (Cps_builder.prim sp C.PNullList [ v sp xs ] null_k)
-    in
-    let fix_term =
-      C.TApp
-        (C.TValue (C.VBuiltin "fix"),
-         [ C.TApp
-             (C.TValue (C.VBuiltin "lambda"),
-              [ C.TVar self;
-                C.TApp
-                  (C.TValue (C.VBuiltin "lambda"),
-                   [ C.TVar xs;
-                     C.TApp
-                       (C.TValue (C.VBuiltin "lambda"),
-                        [ C.TVar acc;
-                          C.TApp
-                            (C.TValue (C.VBuiltin "lambda"),
-                             [ C.TVar remaining; recursive_loop_body ]) ]) ]) ]) ])
-    in
-    let recursive_loop_binding =
-      Cps_builder.let_ sp loop fix_term
-        (C.TApp
-           (C.TVar loop, [ v sp outputs; v sp acc0; i sp max_outputs ]))
-    in
-    let loop_body = recursive_loop_binding in
-    let loop_body = Cps_builder.let_ sp acc0 (i sp 0) loop_body in
+
     let* cn = context_names b loop_site in
     let* output_tail = tails b loop_site ~from_var:cn.ti_fields ~n:2 ~k:at2_k in
-    let output_core =
+    let wrap_outputs body =
       Cps_builder.letcont sp at2_k [ at2 ]
-        (Cps_builder.letcont sp outputs_data_k [ outputs_data ]
-           (Cps_builder.letcont sp outputs_k [ outputs ]
-              loop_body
-              (Cps_builder.prim sp C.PUnListData [ v sp outputs_data ] outputs_k))
+        (Cps_builder.letcont sp outputs_data_k [ outputs_data ] body
            (Cps_builder.prim sp C.PHeadList [ v sp at2 ] outputs_data_k))
         output_tail
     in
-    (* The threshold continuation is outside the fold.  Every null branch
-       jumps here with its current accumulator; the overflow branch errors
-       before any head/projection of element M+1. *)
     let core =
-      Cps_builder.letcont sp threshold_k [ threshold_acc ]
-        (Cps_builder.letcont sp threshold_ok [ threshold_result ]
-           (Cps_builder.if_ sp (v sp threshold_result) success.body
-              (Cps_builder.error sp reject))
-           (Cps_builder.prim sp C.PLte
-              [ i sp minimum; v sp threshold_acc ] threshold_ok))
-        output_core
+      bounded_value_paid_to_at_least_core ~sp ~outputs_data
+        ~beneficiary_credential ~minimum ~max_outputs ~reject
+        ~overflow_reject ~success ~wrap_outputs names
     in
     let* body =
       wrap_context b loop_site cn ~reject ~txinfo_validation:None ~body:core
