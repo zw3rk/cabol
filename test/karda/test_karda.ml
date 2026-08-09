@@ -45,6 +45,10 @@ let rec semantic_expr (expression : KS.expr KS.located) =
   | KS.Membership (left, right) ->
       Semantic_membership (semantic_expr left, semantic_expr right)
   | KS.Reduction (KS.Sum, value) -> Semantic_reduction (semantic_expr value)
+  | KS.Reduction ((KS.All | KS.Any), _) ->
+      assert_failure "Boolean reductions are unsupported by the legacy semantic test"
+  | KS.Generic_each _ | KS.Scan _ | KS.Alignment _ ->
+      assert_failure "K1A syntax is unsupported by the legacy semantic test"
   | KS.Lookup (source, key, default) ->
       Semantic_lookup
         (semantic_expr source, semantic_expr key,

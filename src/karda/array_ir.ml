@@ -73,10 +73,12 @@ let rec lower_expr (checked : Typed.checked_expr) =
       (match lower_expr source, lower_expr mask with
        | Ok source, Ok mask -> Ok (make (Mask_where (source, mask)) checked.typ span)
        | Error error, _ | _, Error error -> Error error)
-  | Typed.Checked_reduction (_, value) ->
+  | Typed.Checked_reduction (Syntax.Sum, value) ->
       (match lower_expr value with
        | Error _ as error -> error
        | Ok value -> Ok (make (Sum value) checked.typ span))
+  | Typed.Checked_reduction ((Syntax.All | Syntax.Any), _) ->
+      unsupported checked "Boolean reductions are not supported by the canonical Array IR"
   | Typed.Checked_membership (left, right) ->
       (match lower_expr left, lower_expr right with
        | Ok left, Ok right ->
