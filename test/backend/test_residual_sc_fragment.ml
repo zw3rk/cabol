@@ -1350,6 +1350,9 @@ let decoded_signer_generated site_name =
 let decoded_validity_generated () =
   generated_at "3a-claim-validity"
     [ ("validity_range_unconstr_k", 0); ("validity_range_pair", 0);
+      ("validity_range_tag_k", 0); ("validity_range_tag", 0);
+      ("validity_range_tag_equals_k", 0);
+      ("validity_range_tag_equals", 0);
       ("validity_range_fields_k", 0); ("validity_range_fields", 0);
       ("validity_lower_data_k", 0); ("validity_lower_data", 0);
       ("validity_lower_k", 0); ("validity_lower", 0);
@@ -1358,6 +1361,9 @@ let decoded_validity_generated () =
 let decoded_validity_generated_at site_name =
   generated_at site_name
     [ ("validity_range_unconstr_k", 0); ("validity_range_pair", 0);
+      ("validity_range_tag_k", 0); ("validity_range_tag", 0);
+      ("validity_range_tag_equals_k", 0);
+      ("validity_range_tag_equals", 0);
       ("validity_range_fields_k", 0); ("validity_range_fields", 0);
       ("validity_lower_data_k", 0); ("validity_lower_data", 0);
       ("validity_lower_k", 0); ("validity_lower", 0);
@@ -2048,6 +2054,12 @@ let test_decoded_context_3b_paid _ =
       ~outputs:valid_outputs ~signatories:[ data_b "ben" ] ~lower:100
   in
   assert_success_eval arts valid;
+  assert_failure_eval arts
+    (context_with_redeemer ~redeemer:(data_b "malformed")
+       ~valid_range:
+         (with_outer_tag 1
+            (Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:100 ()))
+       ~outputs:valid_outputs ~signatories:[ data_b "ben" ] ~lower:100);
   assert_failure_eval arts
     (context_with_redeemer ~redeemer:(data_b "malformed")
        ~valid_range:(Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:99 ())

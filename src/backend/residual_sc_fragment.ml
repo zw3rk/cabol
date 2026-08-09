@@ -2068,6 +2068,10 @@ let bounded_authorized_signer_count_at_least_in_context ~context ~authorized
 type validity_starts_core_names = {
   validity_range_uc_k : string;
   validity_range_pair : string;
+  validity_range_tag_k : string;
+  validity_range_tag : string;
+  validity_range_tag_equal_k : string;
+  validity_range_tag_equal : string;
   validity_range_fields_k : string;
   validity_range_fields : string;
   validity_lower_data_k : string;
@@ -2078,10 +2082,18 @@ type validity_starts_core_names = {
   validity_compare : string;
 }
 
+(** Constructor tag of [Sc_fixture.data_teaching_valid_range].  The fragment
+    consumes that deliberately narrow teaching schema, not arbitrary Data. *)
+let teaching_valid_range_constr_tag = 0
+
 let validity_starts_at_or_after_core ~sp ~deadline ~reject ~success
     ~valid_range_data (names : validity_starts_core_names) =
   let range_uc_k = names.validity_range_uc_k in
   let range_pair = names.validity_range_pair in
+  let range_tag_k = names.validity_range_tag_k in
+  let range_tag = names.validity_range_tag in
+  let range_tag_equal_k = names.validity_range_tag_equal_k in
+  let range_tag_equal = names.validity_range_tag_equal in
   let range_fields_k = names.validity_range_fields_k in
   let range_fields = names.validity_range_fields in
   let lower_data_k = names.validity_lower_data_k in
@@ -2090,18 +2102,30 @@ let validity_starts_at_or_after_core ~sp ~deadline ~reject ~success
   let lower = names.validity_lower in
   let compare_k = names.validity_compare_k in
   let compare = names.validity_compare in
+  let fields_body =
+    Cps_builder.letcont sp range_fields_k [ range_fields ]
+      (Cps_builder.letcont sp lower_data_k [ lower_data ]
+         (Cps_builder.letcont sp lower_k [ lower ]
+            (Cps_builder.letcont sp compare_k [ compare ]
+               (Cps_builder.if_ sp (v sp compare) success.body
+                  (Cps_builder.error sp reject))
+               (Cps_builder.prim sp C.PLte
+                  [ i sp deadline; v sp lower ] compare_k))
+            (Cps_builder.prim sp C.PUnIData [ v sp lower_data ] lower_k))
+         (Cps_builder.prim sp C.PHeadList [ v sp range_fields ] lower_data_k))
+      (Cps_builder.prim sp C.PSndPair [ v sp range_pair ] range_fields_k)
+  in
+  let tag_body =
+    Cps_builder.letcont sp range_tag_equal_k [ range_tag_equal ]
+      (Cps_builder.if_ sp (v sp range_tag_equal) fields_body
+         (Cps_builder.error sp reject))
+      (Cps_builder.prim sp C.PEq
+         [ v sp range_tag; i sp teaching_valid_range_constr_tag ]
+         range_tag_equal_k)
+  in
   Cps_builder.letcont sp range_uc_k [ range_pair ]
-    (Cps_builder.letcont sp range_fields_k [ range_fields ]
-       (Cps_builder.letcont sp lower_data_k [ lower_data ]
-          (Cps_builder.letcont sp lower_k [ lower ]
-             (Cps_builder.letcont sp compare_k [ compare ]
-                (Cps_builder.if_ sp (v sp compare) success.body
-                   (Cps_builder.error sp reject))
-                (Cps_builder.prim sp C.PLte
-                   [ i sp deadline; v sp lower ] compare_k))
-             (Cps_builder.prim sp C.PUnIData [ v sp lower_data ] lower_k))
-          (Cps_builder.prim sp C.PHeadList [ v sp range_fields ] lower_data_k))
-       (Cps_builder.prim sp C.PSndPair [ v sp range_pair ] range_fields_k))
+    (Cps_builder.letcont sp range_tag_k [ range_tag ] tag_body
+       (Cps_builder.prim sp C.PFstPair [ v sp range_pair ] range_tag_k))
     (Cps_builder.prim sp C.PUnConstrData [ v sp valid_range_data ] range_uc_k)
 
 let validity_starts_at_or_after_in_context ~context ~deadline ~site ~reject
@@ -2113,6 +2137,16 @@ let validity_starts_at_or_after_in_context ~context ~deadline ~site ~reject
     fresh b ~role:"validity_range_unconstr_k" ~index:0 site
   in
   let* range_pair = fresh b ~role:"validity_range_pair" ~index:0 site in
+  let* range_tag_k =
+    fresh b ~role:"validity_range_tag_k" ~index:0 site
+  in
+  let* range_tag = fresh b ~role:"validity_range_tag" ~index:0 site in
+  let* range_tag_equal_k =
+    fresh b ~role:"validity_range_tag_equals_k" ~index:0 site
+  in
+  let* range_tag_equal =
+    fresh b ~role:"validity_range_tag_equals" ~index:0 site
+  in
   let* range_fields_k =
     fresh b ~role:"validity_range_fields_k" ~index:0 site
   in
@@ -2129,6 +2163,9 @@ let validity_starts_at_or_after_in_context ~context ~deadline ~site ~reject
   let* compare = fresh b ~role:"validity_compare" ~index:0 site in
   let names =
     { validity_range_uc_k = range_uc_k; validity_range_pair = range_pair;
+      validity_range_tag_k = range_tag_k; validity_range_tag = range_tag;
+      validity_range_tag_equal_k = range_tag_equal_k;
+      validity_range_tag_equal = range_tag_equal;
       validity_range_fields_k = range_fields_k;
       validity_range_fields = range_fields;
       validity_lower_data_k = lower_data_k;
@@ -2153,6 +2190,14 @@ let validity_starts_at_or_after ~scope ~context_var ~deadline ~site ~reject
   let* range = fresh b ~role:"validity_range" ~index:0 site in
   let* range_uc_k = fresh b ~role:"validity_range_unconstr_k" ~index:0 site in
   let* range_pair = fresh b ~role:"validity_range_pair" ~index:0 site in
+  let* range_tag_k = fresh b ~role:"validity_range_tag_k" ~index:0 site in
+  let* range_tag = fresh b ~role:"validity_range_tag" ~index:0 site in
+  let* range_tag_equal_k =
+    fresh b ~role:"validity_range_tag_equals_k" ~index:0 site
+  in
+  let* range_tag_equal =
+    fresh b ~role:"validity_range_tag_equals" ~index:0 site
+  in
   let* range_fields_k = fresh b ~role:"validity_range_fields_k" ~index:0 site in
   let* range_fields = fresh b ~role:"validity_range_fields" ~index:0 site in
   let* lower_data_k = fresh b ~role:"validity_lower_data_k" ~index:0 site in
@@ -2166,6 +2211,10 @@ let validity_starts_at_or_after ~scope ~context_var ~deadline ~site ~reject
   let names =
     { validity_range_uc_k = range_uc_k;
       validity_range_pair = range_pair;
+      validity_range_tag_k = range_tag_k;
+      validity_range_tag = range_tag;
+      validity_range_tag_equal_k = range_tag_equal_k;
+      validity_range_tag_equal = range_tag_equal;
       validity_range_fields_k = range_fields_k;
       validity_range_fields = range_fields;
       validity_lower_data_k = lower_data_k;
