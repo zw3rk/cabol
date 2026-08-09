@@ -1,6 +1,6 @@
 # Four languages — frozen historical residual completion record
 
-**Updated:** 2026-08-09 (native live-context wave; W6–W16 closure remains frozen)
+**Updated:** 2026-08-09 (identity implementation + skeptic wave; W6–W16 frozen)
 
 **Goal:** [`GOAL-FOUR-LANGUAGES-COMPLETE.md`](./GOAL-FOUR-LANGUAGES-COMPLETE.md)
 
@@ -16,30 +16,33 @@
 
 The active identity goal requires each flagship to use its normal located
 parser, typed domain representation, and shared backend. The current clean
-controller snapshot is: PasCard **379 tests** plus examples; AdaBasic **378
-tests** plus **9 examples**; CardaLog **406 tests** plus **8 examples**; Karda
-**356 tests** plus **10 examples**; backend **36** shared source-map decoder,
-**46** legacy backend, and **20** residual-SC-fragment tests (**102 total**);
-family portfolio **13 tests**. These totals are active-programme counts,
+controller snapshot is: PasCard **412 tests** plus examples (one documented
+SC-fixture skip); AdaBasic **404 tests** plus **9 examples**; CardaLog **438
+tests** plus **8 examples**; Karda **402 tests** plus **10 examples**; backend
+**36** shared source-map decoder, **46** legacy backend, and **20**
+residual-SC-fragment tests (**102 total**); family portfolio **13 tests**;
+native family identity **4 tests**. These totals are active-programme counts,
 not the historical W6–W16 evidence snapshot.
 
 | Language | Status | Active evidence / next blocker |
 |----------|--------|--------------------------------|
-| **PasCard** | **partial** | The normal located Wirth/PasCore FC05 route now shares one raw context decoder while preserving Claim/Cancel laziness and all 15 exact sites: **71,886** / **52,464** / map **28,493** / flat **720** / double-CBOR **726**. P6c bounded-set design remains approval-gated; FC03 is not visibly collection-typed, FC01/FC03 still use the legacy Ast/Lower route, and FC05 retains an integer-tag teaching ABI. |
-| **AdaBasic** | **partial** | Checked FC05 Claim now shares signer→validity→paid decoding and is **44,857** / **30,143** / map **17,842** / flat **559** / double-CBOR **565**. Cancel deliberately remains standalone and unchanged at **21,605** / **16,443** / map **10,306**. Exact evidence and the historical 40k Claim compact gate are enforced; documented typed-language depth remains open. |
-| **CardaLog** | **partial** | Located Horn/Checked/planned FC01 is **37,407** / **27,723** / map **15,924**; Claim **52,504** / **38,258** / map **21,361**; FC05 dispatch **70,511** / **51,557** / map **28,176** / flat **699** / double-CBOR **705**. FC03 and standalone Cancel remain on their intended legacy paths. Exact name/order/location evidence is pinned. This remains a finite nonrecursive specialization, not an unbounded Prolog engine. |
-| **Karda** | **partial** | Canonical Array IR FC01 is **34,072** / **24,388** / map **14,487** and FC05 is **115,357** / **74,521** / map **37,851** after one-pass context sharing. Singleton FC03 remains standalone at **55,279** / **35,459** / map **19,690**. The original 25% envelopes are unchanged and exact ordered generated-use equality remains enforced. Ledger-complete decoding, serialization, legacy-default migration, and package cleanup remain open. |
+| **PasCard** | **partial** | Public canonical FC01/FC03/FC05 now use the normal located Wirth parser, typed PasCore, and shared backend. FC01 is **22,694** / **3,896** / flat **448** / double-CBOR **454**; FC03 is **13,993** / **2,500** / **321** / **327**; maps remain unavailable. FC05 is **73,991** / **53,731** / map **29,138** / **739** / **745**. Public measurement, seven-field direct parity, and same-artifact +/- evidence are pinned. Approval is still required for a real bounded-set P6c artifact/provenance policy; the current FC03 is fixed `SignerCountAtLeast`, and FC05 retains an integer-tag teaching ABI. |
+| **AdaBasic** | **partial** | Canonical `compile-contract` FC01/FC03/FC05 uses located case-insensitive BASIC, `Basic_check`, typed BasicCore, and real maps. Same-artifact +/- and eight-worker determinism for all three flagships are pinned. FC05 Claim is **46,645** / **31,125** / map **18,371** / **578** / **584**; Cancel is **21,605** / **16,443** / map **10,306** / **312** / **318**. Ordinary `compile/check/eval/cost` remain the characterized legacy route, and optional legacy `END IF` remains approval-gated. |
+| **CardaLog** | **partial** | Explicit `compile --flagship fc01|fc03|fc05` traverses located Horn syntax, checked finite planning, native FC CPS, and shared backend; CLI/direct maps and same-artifact +/- evidence are pinned. FC01 is **38,894** / **28,750** / map **16,473**; Claim **54,229** / **39,435** / map **21,969**; FC05 **72,328** / **52,794** / map **28,808** / **718** / **724**; FC03 **54,448** / **34,628** / map **19,409** / **609** / **615**. This is an exact finite specialization with ground lower-stratum NAF checks, not a general on-chain stratified engine. No-flag migration and map-filename policy remain open. |
+| **Karda** | **partial** | Typed Array IR drives canonical FC01 projection/mask/reduce, FC03 membership/map/reduce, and FC05 action dispatch. CLI preserves legacy/FC01/FC03 behavior, adds strict `--flagship fc05`, and now exposes exact real maps through opt-in `--map-output` with alias/sentinel protection. FC01 is **35,394** / **25,250** / map **14,969**; FC03 **55,279** / **35,459** / map **19,690**; FC05 **116,903** / **75,383** / map **38,334**. Serializer, live-context CLI eval/cost, broader typed array equations, compilation-local package naming, legacy migration, and package cleanup remain open. |
 
 The exact active measured envelopes are recorded in the detailed
 [language-readiness matrix](./LANGUAGE-READINESS.md). In particular, no active
 test total, Class A result, or C01 agreement result above should be read as a
 rerun of the historical W6–W16 gates.
 
-Shared substrate through `97a6996c` provides a fail-closed total Source Map v3
-decoder, fixed-tail tag/exact-arity guards, and an opaque owner-scoped
-decode-once context. Typed field decoding stays branch-local. Canonical paid
-and count-dispatch compact gates close at **30,326 < 40k** and **53,975 < 80k**;
-six legacy fixture manifests remain byte-identical.
+Shared substrate through `c24bd95b` provides a fail-closed total Source Map v3
+decoder, bounded outer ScriptContext/TxInfo guards, validity-range tag checking,
+and an opaque owner-scoped decode-once context. Typed field decoding stays
+branch-local. Exact inner validity-range arity remains open because the direct
+prototype raised compact A4g-S1 from **49,860** to **51,111**, beyond the
+unchanged hard **50,000** ceiling; it was reverted rather than weakening the
+gate. Six legacy fixture manifests remain byte-identical.
 
 Orchestration: W6–W16 four-lane glm-lane; **closing KARD-4/5** review:
 `implementer/glm-lane-w16/karda/karda-review.md` (TIP `c2091a2e`).

@@ -1,6 +1,6 @@
 # Language readiness matrix (living)
 
-**Updated:** 2026-08-09 (native live-context wave; identity bars remain open)
+**Updated:** 2026-08-09 (four-language identity implementation + skeptic wave)
 
 **Historical residual/full-WP DoD:** see [`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md).
 
@@ -27,32 +27,35 @@ Baseline review: 2026-08-08. Goal prompt:
 
 | Language | Status | Active evidence and next blocker |
 |----------|--------|-----------------------------------|
-| **PasCard** | **partial** | P3/P4 preserve the normal-Menhir-first located Wirth surface, scoped typed PasCore association, and canonical `RecoveryAction`/`case Context.Redeemer of` FC05 programme. FC05 now uses one shared raw ScriptContext/TxInfo decoder while keeping branch-local typed decoding and Cancel laziness: pretty **71,886**, compact **52,464**, map **28,493**, flat **720**, double-CBOR **726**; Claim CPU **16,932,909**, memory **68,187**; Cancel CPU **11,166,251**, memory **44,067**. Exact evidence still proves all **15** semantic sites (**11** emitted, **4** retained-only), their locations, and the full ordered generated-use list. FC01 remains **22,694** / **3,896** / flat **448** / double-CBOR **454**; FC03 remains **13,993** / **2,500** / **321** / **327**; their maps remain unavailable. **P6c remains approval-gated and incomplete:** FC03 does not visibly use a typed bounded collection; FC01/FC03 still compile through the legacy Ast/Lower production route rather than the typed P3 bridge; and FC05 uses an integer-tag teaching ABI rather than ledger-complete Data decoding. |
-| **AdaBasic** | **partial** | A1–A3 provide sound terminal control flow, located case-insensitive syntax, typed BasicCore, and snapshot-safe lexer input. Native FC03 remains on its checked bounded signer-count path. FC05 Claim now shares one raw context decoder across signer, validity, and paid-value checks: **44,857** / **30,143** / map **17,842** / flat **559** / double-CBOR **565**, CPU **16,268,633**, memory **65,421**. Cancel deliberately remains standalone and unchanged at **21,605** / **16,443** / map **10,306** / flat **312** / double-CBOR **318**, CPU **9,759,293**, memory **38,435**. Exact semantic and generated-use order, malformed shapes/tails, and the historical Claim **40k** compact ceiling are enforced. Earlier fixture-injected A4d/A4f paths remain compatibility evidence, not native-live claims. Remaining identity work includes the other documented typed-language depth; no legacy default switch is claimed. |
-| **CardaLog** | **partial** | Canonical FC01, FC03, and FC05 traverse located Horn syntax, Checked declarations, finite planning, Reference association, and bounded live residual lowering. Shared decoding reduces FC01 to **37,407** / **27,723** / map **15,924**, CPU **20,450,301**, memory **80,936**; standalone Claim to **52,504** / **38,258** / map **21,361**, CPU **20,148,898**, memory **81,046**; and FC05 dispatch to **70,511** / **51,557** / map **28,176** / flat **699** / double-CBOR **705**, Claim CPU **20,813,174**, memory **83,812**, Cancel CPU **11,166,213**, memory **44,067**. FC03 remains **54,448** / **34,628** / map **19,409** and standalone Cancel remains **26,299** / **21,137** / map **12,457**. Exact generated names and every stable location are pinned. This remains a finite nonrecursive specialization, not an unbounded Prolog engine; negation, recursion, derived Bag semantics, and ledger-complete ADT decoding remain fail-closed/open. |
-| **Karda** | **partial** | K6/K7/K8 strictly rebuild canonical Array IR for live FC01 output masks, FC03 signer membership/map/reduce, and FC05 action dispatch; explicit `plan`/`audit-normalize` tooling remains additive. FC01 and FC05 now share one raw context decoder while preserving Array-IR ordering and branch-local work: FC01 **34,072** / **24,388** / map **14,487**, CPU **16,783,244**, memory **66,013**; FC05 **115,357** / **74,521** / map **37,851**, Claim CPU **24,914,638**, memory **102,573**, Cancel CPU **15,267,525**, memory **62,828**. Singleton FC03 deliberately remains standalone at **55,279** / **35,459** / map **19,690**. All original 25% measurement envelopes are unchanged, and exact generated-use ordering—not a weakened subset—is asserted. The lane serializer remains unavailable; ledger-complete decoding, production serialization/cost execution, legacy-default migration, and package API cleanup remain open compatibility boundaries. |
+| **PasCard** | **partial** | Public canonical FC01, FC03, and FC05 now enter through the normal located Menhir/Wirth surface and typed PasCore before shared residual/backend lowering. FC01 is **22,694** / **3,896** / flat **448** / double-CBOR **454**, CPU **13,297,951**, memory **52,669**; FC03 is **13,993** / **2,500** / **321** / **327**, CPU **7,991,308**, memory **33,385**. Their maps remain honestly unavailable. FC05 is **73,991** / **53,731** / map **29,138** / flat **739** / double-CBOR **745**; Claim CPU **17,571,186**, memory **70,521**; Cancel CPU **11,166,251**, memory **44,067**. The envelope measures the public artifact and requires seven-field direct/public identity; retained-artifact +/- tests and exact structural near-miss rejection are green. **Approval boundary:** FC03 still uses `SignerCountAtLeast`, not a user-authored bounded Pascal set; a real max-8, duplicate-normalized P6c route and real FC01/FC03 maps require new artifacts/provenance policy. FC05 still uses an integer-tag teaching ABI. |
+| **AdaBasic** | **partial** | Canonical `compile-contract` FC01/FC03/FC05 routes traverse located case-insensitive structured BASIC, `Basic_check`, typed BasicCore, and the shared backend. Exact CLI/direct artifacts, same-artifact +/- evaluation, real located maps, formatter/explain evidence, and eight-worker deterministic parallel compilation for all three flagships are pinned. FC05 Claim is **46,645** / **31,125** / map **18,371** / flat **578** / double-CBOR **584**, CPU **16,906,910**, memory **67,755**; Cancel is **21,605** / **16,443** / map **10,306** / **312** / **318**, CPU **9,759,293**, memory **38,435**. Sound terminal flow is enforced and no audited output-loop body is silently discarded. The pre-existing Claim optimizer progress line on stderr is now exactly characterized; FC01 and Cancel remain silent. **Approval boundary:** ordinary `compile/check/eval/cost` remain the characterized legacy Surface route and reject canonical `CONTRACT`; making canonical dispatch the ordinary default is a compatibility change. Optional `END IF` also remains unchanged pending explicit approval. |
+| **CardaLog** | **partial** | Explicit public `cardalog compile --flagship fc01|fc03|fc05` routes traverse located Horn syntax, `Checked`, finite planning/reference association, native FC plans/CPS, and the shared backend. CLI/direct UPLC+map bytes and retained-artifact +/- evaluation are pinned; exact no-flag diagnostics, including `-o --flagship` as a legacy value, are preserved. FC01 is **38,894** / **28,750** / map **16,473**, CPU **21,088,578**, memory **83,270**; Claim is **54,229** / **39,435** / map **21,969**, CPU **20,787,175**, memory **83,380**; FC05 dispatch is **72,328** / **52,794** / map **28,808** / flat **718** / double-CBOR **724**, Claim CPU **21,451,451**, memory **86,146**, Cancel CPU **11,166,213**, memory **44,067**; FC03 is **54,448** / **34,628** / map **19,409** / **609** / **615**, accept CPU **27,172,012**, memory **115,202**. This is an exact canonical finite specialization with ground, lower-stratum NAF checks—not a general on-chain stratified Datalog engine. No-flag default migration, actual-input map filenames, and generic on-chain strata remain open compatibility/artifact decisions. |
+| **Karda** | **partial** | Canonical FC01 output projection/mask/reduce, FC03 signer membership/map/reduce, and FC05 action dispatch are rebuilt as typed Array IR and lowered through the shared backend. The public configured API covers all three; CLI preserves legacy/FC01/FC03 behavior and adds strict `--flagship fc05`. Exact option-value compatibility, CLI/direct UPLC bytes, retained-artifact +/- matrices, plans, bounds, and original envelopes are pinned. Opt-in `--map-output FILE` now writes exact real map bytes for FC01/FC03/FC05 while preserving UPLC bytes; no-map and source/output-alias failures preserve sentinels. FC01 is **35,394** / **25,250** / map **14,969**, CPU **17,421,521**, memory **68,347**; FC03 is **55,279** / **35,459** / map **19,690**, CPU **27,172,012**, memory **115,202**; FC05 is **116,903** / **75,383** / map **38,334**, Claim CPU **25,552,915**, memory **104,907**, Cancel CPU **15,267,525**, memory **62,828**. The lane serializer is unavailable, and package-level `Array_core.fresh_name` remains mutable outside canonical live routes. Deterministic package-state cleanup, truthful live-context CLI eval/cost, legacy-default migration, and package API cleanup remain open. |
 
 ### Active controller test snapshot (2026-08-09)
 
 | Area | Current clean snapshot |
 |------|------------------------|
-| PasCard | **379 tests**, plus examples |
-| AdaBasic | **378 tests**, plus **9 examples** |
-| CardaLog | **406 tests**, plus **8 examples** |
-| Karda | **356 tests**, plus **10 examples** |
+| PasCard | **412 tests**, plus examples (one documented SC-fixture skip) |
+| AdaBasic | **404 tests**, plus **9 examples** |
+| CardaLog | **438 tests**, plus **8 examples** |
+| Karda | **402 tests**, plus **10 examples** |
 | Backend | **36** shared source-map decoder tests, **46** legacy backend tests, plus **20** residual-SC-fragment tests (**102 total**) |
 | Family portfolio | **13 tests** |
+| Native family identity | **4 tests** |
 
 These are active programme totals. Class A **8/8** and C01 agreement `pass=5`
 were rerun after this merge wave and remain green; the frozen historical rows
 below retain their original W6–W16 meaning.
 
-Shared substrate hardening through `97a6996c` adds a total,
-fail-closed Source Map v3 decoder (stable `SMAP-E001`…`SMAP-E019` errors) and
-bounded ScriptContext/TxInfo tag-plus-exact-arity checks on dispatcher and every
-`wrap_context` path. The shape checks use fixed tails followed by one null test,
-so attacker-controlled excess cannot induce an unbounded length walk. The same
-retained artifacts reject wrong tags and missing or extra outer/nested fields.
+Shared substrate hardening through `c24bd95b` adds a total, fail-closed Source
+Map v3 decoder (stable `SMAP-E001`…`SMAP-E019` errors), bounded
+ScriptContext/TxInfo outer tag/shape checks, and explicit teaching-validity-range
+constructor-tag validation on every shared path. Fixed-tail guards avoid an
+attacker-controlled unbounded length walk. Exact inner validity-range arity is
+still open: the straightforward guard raised the compact A4g-S1 artifact from
+**49,860** to **51,111**, beyond the unchanged hard **50,000** ceiling, so that
+prototype was reverted rather than weakening the gate.
 The opaque owner-scoped decoded-context API shares the raw outer decode without
 hoisting typed field decoding across branch boundaries; canonical paid and
 count-dispatch fixtures close the fixed compact gates at **30,326 < 40k** and
@@ -182,6 +185,8 @@ or senior-review law. GLM dispatch helpers remain available at
 
 ## Session log
 
+- 2026-08-09: Source-identity Waves 0–5 integrated through isolated Luna lanes: all FC01/FC03/FC05 canonical public routes now traverse their normal located parser, language-owned typed IR, and shared backend; public/direct and retained-artifact anti-theater evidence pinned. Controller totals: PasCard 412 / AdaBasic 404 / CardaLog 438 / Karda 402; backend 102; portfolio 13; native identity 4.
+- 2026-08-09 (Wave 6): fresh lane skeptics corrected CardaLog/Karda option-value compatibility, moved PasCard envelope measurement onto the public route, added AdaBasic all-flagship parallel determinism, and exposed opt-in Karda map output. Remaining identity gaps are now explicit approval or artifact-policy boundaries in the active table, not completion claims.
 - 2026-08-06: Matrix initialized.
 - 2026-08-06: S-SC `Sc_fixture` + PasCard C01 SC eval; dedicated family C00–C06 Class A; AdaBasic `Surface` parser; Karda library-exit narrow doc.
 - 2026-08-06 (later): PasCard PASC-0/1/3 slice — schema header, require-le / if-eq-accept, Pretty module, ≥40 error corpus, surface C01+C06 SC eval tests; `make test-pascard` 103 OK (`pascard-mvp.log`).
