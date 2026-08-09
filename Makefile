@@ -131,7 +131,14 @@ examples-pascard: pascard ## Compile every examples/pascard/*.pascard via pascar
 		    echo "  SKIP (SC-residual: bound by with_sc_fixture, not bare CLI): $$f"; continue;; \
 		esac; \
 		echo "  $$f → /tmp/pascard_ex_$${base}.uplc"; \
-		dune exec -- pascard compile "$$f" -o "/tmp/pascard_ex_$${base}.uplc" || exit 1; \
+		case "$$base" in \
+		  canonical_threshold_v2.pascard|canonical_claim_v2.pascard) \
+		    dune exec -- pascard compile --language-version 2 "$$f" \
+		      -o "/tmp/pascard_ex_$${base}.uplc" || exit 1;; \
+		  *) \
+		    dune exec -- pascard compile "$$f" \
+		      -o "/tmp/pascard_ex_$${base}.uplc" || exit 1;; \
+		esac; \
 	done
 	@echo OK
 
