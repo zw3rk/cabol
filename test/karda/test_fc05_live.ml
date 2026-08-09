@@ -144,8 +144,8 @@ let teaching_context ~action_tag ~outputs ~signers ~validity_from ?(validity = N
 
 let claim_context ?(outputs = [ teaching_output beneficiary 5 ])
     ?(signers = [ data_b (Types.Pub_key_hash.to_string beneficiary) ])
-    ?(validity_from = 10) ?(action_tag = data_i 1) () =
-  teaching_context ~action_tag ~outputs ~signers ~validity_from ()
+    ?(validity_from = 10) ?(validity = None) ?(action_tag = data_i 1) () =
+  teaching_context ~action_tag ~outputs ~signers ~validity_from ~validity ()
 
 let cancel_context ?(outputs = []) ?(signers = [ data_b (Types.Pub_key_hash.to_string custodian) ])
     ?(validity = None) ?(action_tag = data_i 2) () =
@@ -305,7 +305,9 @@ let expected_use_site_names () =
         (roles [ "paid_sum_add_k"; "paid_sum_acc2" ]);
       group "karda-fc05-live_unlocked"
         (roles [ "validity_range_unconstr_k";
-                 "validity_range_pair"; "validity_range_fields_k";
+                 "validity_range_pair"; "validity_range_tag_k";
+                 "validity_range_tag"; "validity_range_tag_equals_k";
+                 "validity_range_tag_equals"; "validity_range_fields_k";
                  "validity_range_fields"; "validity_lower_data_k";
                  "validity_lower_data"; "validity_lower_k"; "validity_lower";
                  "validity_compare_k"; "validity_compare" ]);
@@ -481,6 +483,12 @@ let test_three_way_same_artifact _ctx =
 
 let test_lazy_dispatch_and_malformed _ctx =
   let ninth = List.init 9 (fun index -> data_i index) in
+  let malformed_validity_tag =
+    U.Constr (Z.one, [ data_i 10; data_i 1_000_010 ])
+  in
+  assert_failure_outcome "CLAIM wrong validity tag"
+    (Live.evaluate canonical_compiled
+       (claim_context ~validity:(Some malformed_validity_tag) ()));
   assert_bool "CANCEL ignores malformed ninth output and validity"
     (is_accepting
        (Live.evaluate canonical_compiled
