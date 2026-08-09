@@ -68,6 +68,18 @@ let replace_output_rows context rows =
          U.Constr (txinfo_tag, first :: second :: U.DataList rows :: rest) :: tail)
   | _ -> assert_failure "fixture did not have the expected ScriptContext shape"
 
+let rec replace_nth index replacement = function
+  | [] -> []
+  | _ :: rest when index = 0 -> replacement :: rest
+  | value :: rest -> value :: replace_nth (index - 1) replacement rest
+
+let replace_txinfo_field index replacement = function
+  | U.Constr (context_tag, U.Constr (txinfo_tag, fields) :: tail) ->
+      U.Constr
+        (context_tag,
+         U.Constr (txinfo_tag, replace_nth index replacement fields) :: tail)
+  | _ -> assert_failure "fixture did not have the expected ScriptContext shape"
+
 let malformed_output = U.Constr (Z.zero, [U.B (Bytes.of_string "malformed")])
 
 let malformed_context ?(signatories = ["beneficiary"]) ?(validity_lower = 100)
@@ -204,6 +216,27 @@ let test_cancel_is_separate _ =
     (succeeds compiled (spending_context ~signatories:["custodian"] []));
   assert_bool "missing custodian fails"
     (fails compiled (spending_context ~signatories:[] []))
+
+let test_authorized_first_malformed_signer_tail _ =
+  let malformed_after signer context =
+    replace_txinfo_field 8
+      (U.DataList
+         [ U.B (Bytes.of_string signer);
+           U.I Z.zero ])
+      context
+  in
+  let claim = compile_claim () in
+  let valid_claim = spending_context ~signatories:["beneficiary"] [10] in
+  assert_bool "Claim accepts well-formed authorized beneficiary"
+    (succeeds claim valid_claim);
+  assert_bool "Claim rejects malformed signer after authorized beneficiary"
+    (fails claim (malformed_after "beneficiary" valid_claim));
+  let cancel = compile_cancel () in
+  let valid_cancel = spending_context ~signatories:["custodian"] [] in
+  assert_bool "Cancel accepts well-formed authorized custodian"
+    (succeeds cancel valid_cancel);
+  assert_bool "Cancel rejects malformed signer after authorized custodian"
+    (fails cancel (malformed_after "custodian" valid_cancel))
 
 let test_evidence_and_determinism _ =
   let one = compile_claim () in
@@ -766,6 +799,8 @@ let suite = "a4g-fc05-residual" >::: [
   "claim same artifact" >:: test_claim_same_artifact;
   "source bound" >:: test_bound_is_source_bound;
   "cancel separate" >:: test_cancel_is_separate;
+  "authorized first malformed signer tail" >::
+    test_authorized_first_malformed_signer_tail;
   "evidence determinism" >:: test_evidence_and_determinism;
   "negative policy" >:: test_negative_parameters;
   "measure accepting context" >:: test_measure_accepting_context;
