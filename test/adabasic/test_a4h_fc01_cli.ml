@@ -80,6 +80,45 @@ let compiled_and_artifacts () =
 
 let read path = In_channel.with_open_bin path In_channel.input_all
 
+let run_cli args =
+  let stdout_path = Filename.temp_file "adabasic-a4h-fc01-" ".stdout" in
+  let stderr_path = Filename.temp_file "adabasic-a4h-fc01-" ".stderr" in
+  let command =
+    String.concat " " (List.map Filename.quote (cli_path :: args))
+    ^ " >" ^ Filename.quote stdout_path ^ " 2>" ^ Filename.quote stderr_path
+  in
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove stdout_path with Sys_error _ -> ());
+      (try Sys.remove stderr_path with Sys_error _ -> ()))
+    (fun () ->
+      let status = Sys.command command in
+      let stdout = read stdout_path in
+      let stderr = read stderr_path in
+      status, stdout, stderr)
+
+let summary_field name summary =
+  let prefix = name ^ "=" in
+  let fields = String.split_on_char ' ' (String.trim summary) in
+  match
+    List.find_opt
+      (fun field ->
+        String.length field >= String.length prefix
+        && String.sub field 0 (String.length prefix) = prefix)
+      fields
+  with
+  | Some field ->
+      String.sub field (String.length prefix)
+        (String.length field - String.length prefix)
+  | None -> assert_failure ("summary missing " ^ name)
+
+let normalized_path path =
+  let path =
+    if Filename.is_relative path then Filename.concat (Sys.getcwd ()) path
+    else path
+  in
+  try Unix.realpath path with Unix.Unix_error _ -> path
+
 let context ?(signers = [Bytes.to_string beneficiary]) ?(validity_lower = 100) () =
   Cabol_kernel.Sc_fixture.to_script_context_data
     ~signatories:signers ~validity_lower
@@ -117,6 +156,82 @@ let test_compile_contract _ =
       (accepted compiled (context ()));
     assert_bool "direct compiled object rejects missing beneficiary signer"
       (not (accepted compiled (context ~signers:[] ())))
+
+let test_parallel_canonical_compile_contract _ =
+  let baseline = output_path () in
+  let worker_count = 8 in
+  let workers = List.init worker_count (fun _ -> output_path ()) in
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter (cleanup ~emit_flat:true) (baseline :: workers))
+    (fun () ->
+      let baseline_status, baseline_stdout, baseline_stderr =
+        run_cli (full baseline)
+      in
+      assert_equal 0 baseline_status;
+      assert_equal "" baseline_stderr;
+      assert_equal baseline (summary_field "output" baseline_stdout);
+      let baseline_fingerprint =
+        summary_field "build_fingerprint" baseline_stdout
+      in
+      let baseline_policy = summary_field "policy_identity" baseline_stdout in
+      assert_bool "baseline build_fingerprint is nonempty"
+        (baseline_fingerprint <> "");
+      assert_bool "baseline policy_identity is nonempty" (baseline_policy <> "");
+      let baseline_pretty = read baseline in
+      let baseline_compact =
+        read (Filename.chop_suffix baseline ".uplc" ^ ".compact.uplc")
+      in
+      let baseline_map = read (baseline ^ ".map") in
+      let decoded_map =
+        match
+          Cabol_backend.Source_map_v3.decode
+            ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty
+            baseline_map
+        with
+        | Ok value -> value
+        | Error error ->
+            assert_failure
+              (Cabol_backend.Source_map_v3.error_to_string error)
+      in
+      assert_bool "baseline map has named mappings"
+        (decoded_map.named_mappings <> []);
+      let expected_source = normalized_path source_path in
+      List.iter
+        (fun (mapping : Cabol_backend.Source_map_v3.named_mapping) ->
+          assert_equal expected_source (normalized_path mapping.source))
+        decoded_map.named_mappings;
+      let jobs =
+        List.map
+          (fun output -> Domain.spawn (fun () -> run_cli (full output)))
+          workers
+      in
+      let results =
+        List.map2
+          (fun output job ->
+            try `Completed (output, Domain.join job)
+            with exn -> `Raised (output, exn))
+          workers jobs
+      in
+      List.iter
+        (function
+          | `Raised (output, exn) ->
+              assert_failure
+                (Printf.sprintf "worker %s raised: %s" output
+                   (Printexc.to_string exn))
+          | `Completed (output, (status, stdout, stderr)) ->
+              assert_equal ~msg:("worker status: " ^ output) 0 status;
+              assert_equal ~msg:("worker stderr: " ^ output) "" stderr;
+              assert_equal output (summary_field "output" stdout);
+              assert_equal baseline_fingerprint
+                (summary_field "build_fingerprint" stdout);
+              assert_equal baseline_policy (summary_field "policy_identity" stdout);
+              assert_equal baseline_pretty (read output);
+              assert_equal baseline_compact
+                (read (Filename.chop_suffix output ".uplc"
+                       ^ ".compact.uplc"));
+              assert_equal baseline_map (read (output ^ ".map")))
+        results)
 
 let write_source text =
   let path = Filename.temp_file "adabasic-a4h-fc01-source-" ".abas" in
@@ -189,6 +304,7 @@ let test_negative_flags_and_inputs _ =
 let suite =
   "a4h-fc01-cli" >::: [
     "compile-contract" >:: test_compile_contract;
+    "parallel-canonical-compile-contract" >:: test_parallel_canonical_compile_contract;
     "negative-flags-and-inputs" >:: test_negative_flags_and_inputs;
   ]
 
