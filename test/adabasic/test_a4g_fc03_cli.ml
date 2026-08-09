@@ -2,6 +2,8 @@ open OUnit2
 
 module A = Cabol_adabasic
 module F = A.Basic_fc03_residual
+module E = Cabol_backend.Eval_reference
+module U = Cabol_uplc.Uplc_ast
 
 let resolve_dependency path =
   let path = String.trim path in
@@ -69,6 +71,19 @@ let assert_file_equal left right =
 
 let assert_file_contents path expected = assert_equal expected (read path)
 
+let context signatories =
+  Cabol_kernel.Sc_fixture.to_script_context_data
+    ~signatories
+    (Cabol_kernel.Sc_fixture.Spending
+       { tx_id = "fc03-cli"; out_index = 0; redeemer_int = 0;
+         deadline_posix_ms = 0; lovelace_have = 0; lovelace_need = 0;
+         datum_beneficiary = "" })
+
+let accepted compiled signatories =
+  match F.evaluate_data compiled (context signatories) with
+  | Ok (E.Success (E.VConst U.Unit)) -> true
+  | Ok _ | Error _ -> false
+
 let cleanup_output output emit_flat =
   let stem = Filename.chop_suffix output ".uplc" in
   List.iter remove
@@ -101,7 +116,14 @@ let test_normal_matches_direct _ =
       let compact = Filename.chop_suffix output ".uplc" ^ ".compact.uplc" in
       assert_file_contents output artifacts.F.pretty_uplc;
       assert_file_contents compact artifacts.F.compact_uplc;
-      assert_file_contents (output ^ ".map") artifacts.F.source_map)
+      assert_file_contents (output ^ ".map") artifacts.F.source_map;
+      assert_bool "direct compiled object accepts canonical 2-of-3 ScriptContext"
+        (accepted direct
+           [ Bytes.to_string (Bytes.make 28 (Char.chr 0xaa));
+             Bytes.to_string (Bytes.make 28 (Char.chr 0xbb)) ]);
+      assert_bool "direct compiled object rejects canonical 1-of-3 ScriptContext"
+        (not (accepted direct
+                [ Bytes.to_string (Bytes.make 28 (Char.chr 0xaa)) ])))
 
 let test_emit_flat_and_determinism _ =
   let first = output_path ".uplc" in
