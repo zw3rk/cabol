@@ -71,6 +71,28 @@ let assert_file_equal left right =
 
 let assert_file_contents path expected = assert_equal expected (read path)
 
+let summary_field name summary =
+  let prefix = name ^ "=" in
+  let fields = String.split_on_char ' ' (String.trim summary) in
+  match
+    List.find_opt
+      (fun field ->
+        String.length field >= String.length prefix
+        && String.sub field 0 (String.length prefix) = prefix)
+      fields
+  with
+  | Some field ->
+      String.sub field (String.length prefix)
+        (String.length field - String.length prefix)
+  | None -> assert_failure ("summary missing " ^ name)
+
+let normalized_path path =
+  let path =
+    if Filename.is_relative path then Filename.concat (Sys.getcwd ()) path
+    else path
+  in
+  try Unix.realpath path with Unix.Unix_error _ -> path
+
 let context signatories =
   Cabol_kernel.Sc_fixture.to_script_context_data
     ~signatories
@@ -298,6 +320,82 @@ let test_transactional_failures_preserve_sentinels _ =
       assert_file_contents output "sentinel";
       Unix.rmdir directory)
 
+let test_parallel_canonical_compile_contract _ =
+  let baseline = output_path ".uplc" in
+  let worker_count = 8 in
+  let workers = List.init worker_count (fun _ -> output_path ".uplc") in
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter (fun output -> cleanup_output output false)
+        (baseline :: workers))
+    (fun () ->
+      let baseline_status, baseline_stdout, baseline_stderr =
+        run_cli (required_flags baseline)
+      in
+      assert_equal 0 baseline_status;
+      assert_equal "" baseline_stderr;
+      let baseline_fingerprint =
+        summary_field "build_fingerprint" baseline_stdout
+      in
+      let baseline_policy = summary_field "policy_identity" baseline_stdout in
+      assert_bool "baseline build_fingerprint is nonempty"
+        (baseline_fingerprint <> "");
+      assert_bool "baseline policy_identity is nonempty" (baseline_policy <> "");
+      let baseline_pretty = read baseline in
+      let baseline_compact =
+        read (Filename.chop_suffix baseline ".uplc" ^ ".compact.uplc")
+      in
+      let baseline_map = read (baseline ^ ".map") in
+      let decoded_map =
+        match
+          Cabol_backend.Source_map_v3.decode
+            ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty
+            baseline_map
+        with
+        | Ok value -> value
+        | Error error ->
+            assert_failure
+              (Cabol_backend.Source_map_v3.error_to_string error)
+      in
+      assert_bool "baseline map has named mappings"
+        (decoded_map.named_mappings <> []);
+      let expected_source = normalized_path source_path in
+      List.iter
+        (fun (mapping : Cabol_backend.Source_map_v3.named_mapping) ->
+          assert_equal expected_source (normalized_path mapping.source))
+        decoded_map.named_mappings;
+      let jobs =
+        List.map
+          (fun output -> Domain.spawn (fun () -> run_cli (required_flags output)))
+          workers
+      in
+      let results =
+        List.map2
+          (fun output job ->
+            try `Completed (output, Domain.join job)
+            with exn -> `Raised (output, exn))
+          workers jobs
+      in
+      List.iter
+        (function
+          | `Raised (output, exn) ->
+              assert_failure
+                (Printf.sprintf "worker %s raised: %s" output
+                   (Printexc.to_string exn))
+          | `Completed (output, (status, stdout, stderr)) ->
+              assert_equal ~msg:("worker status: " ^ output) 0 status;
+              assert_equal ~msg:("worker stderr: " ^ output) "" stderr;
+              assert_equal output (summary_field "output" stdout);
+              assert_equal baseline_fingerprint
+                (summary_field "build_fingerprint" stdout);
+              assert_equal baseline_policy (summary_field "policy_identity" stdout);
+              assert_file_contents output baseline_pretty;
+              assert_file_contents
+                (Filename.chop_suffix output ".uplc" ^ ".compact.uplc")
+                baseline_compact;
+              assert_file_contents (output ^ ".map") baseline_map)
+        results)
+
 let suite =
   "a4g-fc03-cli" >::: [
     "normal-matches-direct" >:: test_normal_matches_direct;
@@ -305,6 +403,7 @@ let suite =
     "flag-diagnostics" >:: test_flag_diagnostics;
     "help-and-complete-flag-isolation" >:: test_help_and_complete_flag_isolation;
     "transactional-failures-preserve-sentinels" >:: test_transactional_failures_preserve_sentinels;
+    "parallel-canonical-compile-contract" >:: test_parallel_canonical_compile_contract;
   ]
 
 let () = run_test_tt_main suite
