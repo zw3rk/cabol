@@ -335,6 +335,37 @@ let verify_exact_ast flagship (program : Ast.program) =
         | _ -> Error "FC03 parser did not produce the exact canonical AST")
     | Fc05 -> Error "FC05 has no native canonical AST"
 
+let successful_artifact ~route (outcome : Compile.compile_outcome) =
+  if Diagnostic.has_error outcome.Compile.diagnostics then
+    Error
+      (Printf.sprintf "native %s route diagnostics: %s" route
+         (String.concat "; "
+            (List.map Diagnostic.to_string outcome.Compile.diagnostics)))
+  else
+    match outcome.Compile.artifacts with
+    | Some artifact -> Ok artifact
+    | None ->
+        Error (Printf.sprintf "native %s route produced no artifact" route)
+
+let identical_artifact_fields (public : Arts.t) (direct : Arts.t) =
+  let mismatch field =
+    Error ("native public/direct artifact parity mismatch in " ^ field)
+  in
+  if public.uplc_program <> direct.uplc_program then mismatch "uplc_program"
+  else if not (String.equal public.uplc_text direct.uplc_text) then
+    mismatch "uplc_text"
+  else if public.uplc_compact_text <> direct.uplc_compact_text then
+    mismatch "uplc_compact_text"
+  else if public.source_map_v3 <> direct.source_map_v3 then
+    mismatch "source_map_v3"
+  else if public.structural_report <> direct.structural_report then
+    mismatch "structural_report"
+  else if not (String.equal public.build_fingerprint direct.build_fingerprint) then
+    mismatch "build_fingerprint"
+  else if public.residual_mode <> direct.residual_mode then
+    mismatch "residual_mode"
+  else Ok ()
+
 let evaluate artifact fixture_data =
   match Eval.evaluate_validator_with_data artifact fixture_data with
   | result when Eval.is_unit_success result -> Observed_accept
@@ -364,17 +395,27 @@ let measure ~flagship ~scenario ~expected ~source ~fixture_data =
                 match verify_plan flagship program with
                 | Error message -> Error message
                 | Ok () ->
-                    let outcome = Smoke.compile_program program in
-                    if Diagnostic.has_error outcome.Compile.diagnostics then
-                      Error
-                        ("native Smoke.compile_program diagnostics: "
-                        ^ String.concat "; "
-                            (List.map Diagnostic.to_string outcome.Compile.diagnostics))
-                    else
-                      match outcome.Compile.artifacts with
-                      | None ->
-                          Error "native Smoke.compile_program produced no artifact"
-                      | Some artifact ->
+                    let public_outcome = Smoke.compile_source source in
+                    (match
+                       successful_artifact ~route:"public Smoke.compile_source"
+                         public_outcome
+                     with
+                    | Error message -> Error message
+                    | Ok public_artifact ->
+                        let direct_outcome = Smoke.compile_program program in
+                        (match
+                           successful_artifact
+                             ~route:"direct Smoke.compile_program" direct_outcome
+                         with
+                        | Error message -> Error message
+                        | Ok direct_artifact ->
+                            (match
+                               identical_artifact_fields public_artifact
+                                 direct_artifact
+                             with
+                            | Error message -> Error message
+                            | Ok () ->
+                                let artifact = public_artifact in
                           (match artifact.residual_mode with
                           | None ->
                               Error
@@ -436,7 +477,7 @@ let measure ~flagship ~scenario ~expected ~source ~fixture_data =
                                                provisional_units =
                                                  "provisional PluC exunits (not final ledger budget)";
                                                cost;
-                                             }))
+                                             })))))
 
 let unavailable_fc05 ~scenario =
   Unavailable_report
