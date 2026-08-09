@@ -10,6 +10,7 @@ module CR = Cabol_cardalog.Cardano_relations
 module FC = Cabol_cardalog.Fact_catalog
 module E = Cabol_backend.Eval_reference
 module F = Cabol_kernel.Sc_fixture
+module U = Cabol_uplc.Uplc_ast
 
 let get_plan () =
   match Plan.build () with
@@ -299,10 +300,35 @@ let output address lovelace = address, lovelace
 let live_context ~signers outputs lower =
   context ~signatories:signers ~outputs ~lower
 
+let append_malformed_trailing_signer ~authorized data =
+  match data with
+  | U.Constr (context_tag, [ U.Constr (txinfo_tag, fields); redeemer; script_info ]) ->
+      (match List.nth_opt fields 8 with
+       | Some (U.DataList (U.B first :: _)) ->
+           if not (Bytes.equal first (Bytes.of_string authorized)) then
+             assert_failure "fixture does not begin with the authorized signer";
+           let fields =
+             List.mapi
+               (fun index field ->
+                 if index = 8 then U.DataList [ U.B first; U.I Z.zero ] else field)
+               fields
+           in
+           U.Constr
+             (context_tag, [ U.Constr (txinfo_tag, fields); redeemer; script_info ])
+       | Some (U.DataList _) ->
+           assert_failure "fixture signer list does not begin with bytes Data"
+       | Some _ -> assert_failure "fixture signatories field is not a Data list"
+       | None -> assert_failure "fixture is missing the signatories field")
+  | _ -> assert_failure "fixture is not a ScriptContext with TxInfo"
+
 let test_same_compiled_artifact_live_matrix _ =
   let compiled = get_compiled () in
   let positive = live_context ~signers:[ "other"; "ben" ]
       [ output "other" 9; output "ben" 2; output "ben" 3 ] 100 in
+  let authorized_first_malformed_later =
+    append_malformed_trailing_signer ~authorized:"ben"
+      (live_context ~signers:[ "ben" ] [ output "ben" 2; output "ben" 3 ] 100)
+  in
   let cases =
     [ ("positive", positive, true);
       ("missing signer",
@@ -315,6 +341,7 @@ let test_same_compiled_artifact_live_matrix _ =
        live_context ~signers:[ "ben" ] [ output "ben" 2; output "ben" 3 ] 99, false);
       ("equality validity",
        live_context ~signers:[ "ben" ] [ output "ben" 2; output "ben" 3 ] 100, true);
+      ("authorized-first malformed-later signer", authorized_first_malformed_later, false);
       ("eight outputs",
        live_context ~signers:[ "ben" ]
          [ output "ben" 1; output "ben" 1; output "ben" 1; output "ben" 1;
