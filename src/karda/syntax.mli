@@ -22,8 +22,17 @@ type 'a located = {
 
 type reduction =
   | Sum
+  | All
+  | Any
 
-type expr =
+type alignment = {
+  left : expr located;
+  right : expr located;
+  on : expr located;
+  missing : expr located;
+}
+
+and expr =
   | String_literal of string
   | Integer_literal of Z.t
   | Array_literal of expr located list
@@ -32,10 +41,13 @@ type expr =
   | Int_each of expr located
   | Credential_each of expr located
   | Lovelace_of of expr located
+  | Generic_each of string located * expr located list
   | Equality_each of expr located * expr located
   | Mask_where of expr located * expr located
   | Membership of expr located * expr located
   | Reduction of reduction * expr located
+  | Scan of expr located
+  | Alignment of alignment
   | Greater_equal of expr located * expr located
   | Boolean_and of expr located * expr located
   | Boolean_or of expr located * expr located

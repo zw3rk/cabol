@@ -114,6 +114,8 @@ let rec checked_expr_text (checked : T.checked_expr) =
       "lookup(" ^ checked_expr_text source ^ "," ^ checked_expr_text key ^ ","
       ^ (match default with None -> "none" | Some value -> checked_expr_text value)
       ^ ")"
+  | T.Checked_reduction ((Syntax.All | Syntax.Any), value) ->
+      "unsupported-reduction(" ^ checked_expr_text value ^ ")"
 
 let constructor = function
   | I.Constant _ -> "constant"

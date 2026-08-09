@@ -54,6 +54,136 @@ let test_parse_pretty_spans _ =
         (S.string_of_span binding.value.span)
   | _ -> assert_failure "missing authorized binding"
 
+let test_k1a_generic_each_parses _ =
+  match S.parse "mapped: foo' values" with
+  | Ok _ -> ()
+  | Error error -> assert_failure (S.string_of_parse_error error)
+
+let test_k1a_generic_each_shape_and_pretty _ =
+  let source = "mapped: f' x\nmulti: f'[x; y]" in
+  let program = parse source in
+  assert_equal ~printer:(fun value -> value) source (S.pretty program);
+  assert_equal ~printer:(fun value -> value) source (S.pretty (parse (S.pretty program)));
+  match program with
+  | { S.node = S.Binding { value = { node = S.Generic_each (name, [ argument ]); span }; _ }; _ }
+    :: { S.node = S.Binding { value = { node = S.Generic_each (multi_name, arguments); span = multi_span }; _ }; _ }
+    :: [] ->
+      assert_equal ~msg:"first function name" "f" name.node;
+      assert_equal ~msg:"first function span" ~printer:(fun value -> value)
+        "line 1, column 9-line 1, column 10"
+        (S.string_of_span name.span);
+      assert_equal ~msg:"first argument span" "line 1, column 12-line 1, column 13"
+        (S.string_of_span argument.span);
+      assert_equal ~msg:"first application span" "line 1, column 9-line 1, column 13"
+        (S.string_of_span span);
+      assert_equal ~msg:"multi function name" "f" multi_name.node;
+      assert_equal ~msg:"multi function span" ~printer:(fun value -> value)
+        "line 2, column 8-line 2, column 9"
+        (S.string_of_span multi_name.span);
+      (match arguments with
+       | [ left; right ] ->
+           assert_equal ~msg:"left argument span" "line 2, column 11-line 2, column 12"
+             (S.string_of_span left.span);
+           assert_equal ~msg:"right argument span" "line 2, column 14-line 2, column 15"
+             (S.string_of_span right.span)
+       | _ -> assert_failure "generic multi-argument shape");
+      assert_equal ~msg:"multi application span" "line 2, column 8-line 2, column 16"
+        (S.string_of_span multi_span)
+  | _ -> assert_failure "generic each AST shape"
+
+let test_k1a_specialized_each_nodes_remain _ =
+  match parse "i: int' flags\nc: credential' outputs\nl: lovelace' value" with
+  | [ { S.node = S.Binding { name = _; value = { node = S.Int_each _; _ } }; _ };
+      { S.node = S.Binding { name = _; value = { node = S.Credential_each _; _ } }; _ };
+      { S.node = S.Binding { name = _; value = { node = S.Lovelace_of _; _ } }; _ } ] -> ()
+  | _ -> assert_failure "specialized apostrophe nodes changed"
+
+let test_k1a_reductions_and_scan _ =
+  let source = "all: &/ xs\nany: |/ xs\nsum: +/ xs\nscan: +\\ xs" in
+  let program = parse source in
+  assert_equal source (S.pretty program);
+  assert_equal source (S.pretty (parse (S.pretty program)));
+  match program with
+  | [ { S.node = S.Binding { name = _; value = { node = S.Reduction (S.All, _); _ } }; _ };
+      { S.node = S.Binding { name = _; value = { node = S.Reduction (S.Any, _); _ } }; _ };
+      { S.node = S.Binding { name = _; value = { node = S.Reduction (S.Sum, _); _ } }; _ };
+      { S.node = S.Binding { name = _; value = { node = S.Scan operand; span }; _ }; _ } ] ->
+      assert_equal "line 4, column 7-line 4, column 12"
+        (S.string_of_span span);
+      assert_equal "line 4, column 10-line 4, column 12"
+        (S.string_of_span operand.span)
+  | _ -> assert_failure "reduction/scan AST shape"
+
+let test_k1a_type_layer_rejects_syntax_only_forms _ =
+  let assert_rejected source expected_span =
+    match T.check_program (parse source) with
+    | Ok _ -> assert_failure ("expected type-layer rejection for " ^ source)
+    | Error error ->
+        assert_equal ~msg:("code for " ^ source) "KARD-E2213" error.code;
+        assert_equal ~msg:("root span for " ^ source)
+          ~printer:(fun value -> value) expected_span
+          (S.string_of_span error.span)
+  in
+  assert_rejected "xs: [1; 2]\nresult: f' xs"
+    "line 2, column 9-line 2, column 14";
+  assert_rejected "xs: [1; 2]\nresult: f'[xs; xs]"
+    "line 2, column 9-line 2, column 19";
+  assert_rejected "xs: [1; 2]\nresult: &/ xs"
+    "line 2, column 9-line 2, column 14";
+  assert_rejected "xs: [1; 2]\nresult: |/ xs"
+    "line 2, column 9-line 2, column 14";
+  assert_rejected "xs: [1; 2]\nresult: +\\ xs"
+    "line 2, column 9-line 2, column 14";
+  assert_rejected
+    ("xs: [1; 2]\ny: [3; 4]\nasset: 0\n"
+     ^ "result: align[xs; y; on:asset; missing:0]")
+    "line 4, column 9-line 4, column 42"
+
+let test_k1a_alignment_shape_and_pretty _ =
+  let source = "aligned: align[x; y; on:asset; missing:0]" in
+  let program = parse source in
+  assert_equal source (S.pretty program);
+  assert_equal source (S.pretty (parse (S.pretty program)));
+  match program with
+  | [ { S.node = S.Binding { value = { node = S.Alignment alignment; span }; _ }; _ } ] ->
+      assert_equal "line 1, column 10-line 1, column 42"
+        (S.string_of_span span);
+      assert_equal "line 1, column 16-line 1, column 17"
+        (S.string_of_span alignment.left.span);
+      assert_equal "line 1, column 19-line 1, column 20"
+        (S.string_of_span alignment.right.span);
+      assert_equal "line 1, column 25-line 1, column 30"
+        (S.string_of_span alignment.on.span);
+      assert_equal "line 1, column 40-line 1, column 41"
+        (S.string_of_span alignment.missing.span)
+  | _ -> assert_failure "alignment AST shape"
+
+let assert_k1a_parse_error source message column =
+  match S.parse source with
+  | Ok _ -> assert_failure ("expected parse error for " ^ source)
+  | Error error ->
+      assert_equal ~msg:("message for " ^ source) message error.message;
+      assert_equal ~msg:("line for " ^ source) ~printer:string_of_int
+        1 error.span.start_pos.line;
+      assert_equal ~msg:("column for " ^ source) ~printer:string_of_int
+        column error.span.start_pos.column
+
+let test_k1a_malformed_forms_are_located _ =
+  assert_k1a_parse_error "x: f ' x"
+    "function apostrophe must be contiguous with its name" 6;
+  assert_k1a_parse_error "x: f'" "expected an expression" 5;
+  assert_k1a_parse_error "x: f'[]"
+    "generic each argument list must be nonempty" 7;
+  assert_k1a_parse_error "x: &/" "expected an expression" 5;
+  assert_k1a_parse_error "x: |/" "expected an expression" 5;
+  assert_k1a_parse_error "x: +\\" "expected an expression" 5;
+  assert_k1a_parse_error "x: align[x; y; nope:asset; missing:0]"
+    "expected `on` align label" 16;
+  assert_k1a_parse_error "x: align[x; y; on:asset; missing]"
+    "expected `:` after align `missing` label" 33;
+  assert_k1a_parse_error "x: align[x; y; on:asset; missing:0"
+    "expected `]` after align" 34
+
 let test_types_and_dynamic_schema _ =
   let program = checked source in
   let find name =
@@ -438,10 +568,13 @@ let test_unbounded_axis_type_and_each_fail_closed _ =
   (match S.parse
      "authorized: [\"alice\"]\nsigned: foo' authorized\nrequire[\"x\"] signed"
    with
-   | Ok _ -> assert_failure "unsupported each function parsed"
-   | Error error ->
-       assert_bool "unsupported each is located"
-         (error.span.start_pos.line = 2));
+   | Error error -> assert_failure (S.string_of_parse_error error)
+   | Ok program ->
+       (match T.check_program program with
+        | Ok _ -> assert_failure "unsupported each type-checked"
+        | Error error ->
+            assert_equal "KARD-E2213" error.code;
+            assert_equal 2 error.span.start_pos.line));
   let checked_plan = checked source in
   let plan =
     match I.lower checked_plan with
@@ -512,6 +645,14 @@ let test_int_each_rejects_malformed_runtime_cell _ =
 let suite =
   "karda array ir" >::: [
     "parse pretty spans" >:: test_parse_pretty_spans;
+    "K1A generic each parses" >:: test_k1a_generic_each_parses;
+    "K1A generic each shape and pretty" >:: test_k1a_generic_each_shape_and_pretty;
+    "K1A specialized each nodes remain" >:: test_k1a_specialized_each_nodes_remain;
+    "K1A reductions and scan" >:: test_k1a_reductions_and_scan;
+    "K1A type layer rejects syntax-only forms"
+      >:: test_k1a_type_layer_rejects_syntax_only_forms;
+    "K1A alignment shape and pretty" >:: test_k1a_alignment_shape_and_pretty;
+    "K1A malformed forms located" >:: test_k1a_malformed_forms_are_located;
     "types and dynamic schema" >:: test_types_and_dynamic_schema;
     "IR sequence and format" >:: test_ir_sequence_and_format;
     "wrong wiring" >:: test_wrong_wiring_rejected;

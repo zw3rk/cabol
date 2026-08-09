@@ -285,6 +285,19 @@ let rec infer ?(names = []) ?resolve_name schema expression =
                 error ~code:"KARD-E2002" expression
                   (Printf.sprintf "sum reduction requires Integer or Value array, got %s"
                      (string_of_type typ))))
+  | Syntax.Reduction ((Syntax.All | Syntax.Any), _) ->
+      error ~code:"KARD-E2213" expression
+        "Boolean reduction is not supported by the current Karda type layer"
+  | Syntax.Generic_each (name, _) ->
+      error ~code:"KARD-E2213" expression
+        (Printf.sprintf "generic each function `%s` is not supported by the current Karda type layer"
+           name.node)
+  | Syntax.Scan _ ->
+      error ~code:"KARD-E2213" expression
+        "sum scan is not supported by the current Karda type layer"
+  | Syntax.Alignment _ ->
+      error ~code:"KARD-E2213" expression
+        "alignment is not supported by the current Karda type layer"
   | Syntax.Membership (literal, projection) ->
       (match infer ~names ?resolve_name schema literal,
              infer ~names ?resolve_name schema projection with
@@ -504,6 +517,10 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
         | Syntax.Credential_each value
         | Syntax.Lovelace_of value
         | Syntax.Reduction (_, value) -> references value
+        | Syntax.Generic_each (_, values) -> List.concat_map references values
+        | Syntax.Scan value -> references value
+        | Syntax.Alignment { left; right; on; missing } ->
+            references left @ references right @ references on @ references missing
         | Syntax.Membership (left, right)
         | Syntax.Equality_each (left, right)
         | Syntax.Mask_where (left, right)

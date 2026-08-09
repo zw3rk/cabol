@@ -2,9 +2,16 @@ type position = { line : int; column : int }
 type span = { start_pos : position; end_pos : position }
 type 'a located = { node : 'a; span : span }
 
-type reduction = Sum
+type reduction = Sum | All | Any
 
-type expr =
+type alignment = {
+  left : expr located;
+  right : expr located;
+  on : expr located;
+  missing : expr located;
+}
+
+and expr =
   | String_literal of string
   | Integer_literal of Z.t
   | Array_literal of expr located list
@@ -13,10 +20,13 @@ type expr =
   | Int_each of expr located
   | Credential_each of expr located
   | Lovelace_of of expr located
+  | Generic_each of string located * expr located list
   | Equality_each of expr located * expr located
   | Mask_where of expr located * expr located
   | Membership of expr located * expr located
   | Reduction of reduction * expr located
+  | Scan of expr located
+  | Alignment of alignment
   | Greater_equal of expr located * expr located
   | Boolean_and of expr located * expr located
   | Boolean_or of expr located * expr located
@@ -45,7 +55,8 @@ let is_ident_char c = is_ident_start c || (c >= '0' && c <= '9')
 type token_kind =
   | Ident of string | String of string | Integer of Z.t
   | Lbracket | Rbracket | Semicolon | Colon | Dot
-  | In | Where | Apostrophe | Equal | Sum_op | Ge | Amp | Bar
+  | In | Where | Apostrophe | Equal | Sum_op | And_reduce | Or_reduce
+  | Scan_op | Ge | Amp | Bar
 type token = { kind : token_kind; first : int; last : int }
 
 let lex ~line_no line =
@@ -67,10 +78,16 @@ let lex ~line_no line =
       | '=' when i + 1 < String.length line && line.[i + 1] = '=' ->
           fail (i + 1) "unexpected `==`; use single `=`"
       | '=' -> one Equal
+      | '&' when i + 1 < String.length line && line.[i + 1] = '/' ->
+          loop (i + 2) ({ kind = And_reduce; first = i; last = i + 2 } :: acc)
       | '&' -> one Amp
+      | '|' when i + 1 < String.length line && line.[i + 1] = '/' ->
+          loop (i + 2) ({ kind = Or_reduce; first = i; last = i + 2 } :: acc)
       | '|' -> one Bar
       | '+' when i + 1 < String.length line && line.[i + 1] = '/' ->
           loop (i + 2) ({ kind = Sum_op; first = i; last = i + 2 } :: acc)
+      | '+' when i + 1 < String.length line && line.[i + 1] = '\\' ->
+          loop (i + 2) ({ kind = Scan_op; first = i; last = i + 2 } :: acc)
       | '>' when i + 1 < String.length line && line.[i + 1] = '=' ->
           loop (i + 2) ({ kind = Ge; first = i; last = i + 2 } :: acc)
       | '"' ->
@@ -215,15 +232,36 @@ and parse_equality p =
                   (right.span.end_pos.column - 1)))
       else Ok left
 and parse_sum p =
-  if at p Sum_op then
-    match take p with
-    | None -> parse_fail p "expected `+/`"
-    | Some op ->
-        match parse_membership p with
-        | Error _ as e -> e
-        | Ok operand -> Ok (located p (Reduction (Sum, operand))
-                             op.first (operand.span.end_pos.column - 1))
-  else parse_membership p
+  match current p with
+  | Some { kind = Sum_op; first; _ } ->
+      ignore (take p);
+      (match parse_membership p with
+       | Error _ as e -> e
+       | Ok operand ->
+           Ok (located p (Reduction (Sum, operand))
+                 first (operand.span.end_pos.column - 1)))
+  | Some { kind = And_reduce; first; _ } ->
+      ignore (take p);
+      (match parse_membership p with
+       | Error _ as e -> e
+       | Ok operand ->
+           Ok (located p (Reduction (All, operand))
+                 first (operand.span.end_pos.column - 1)))
+  | Some { kind = Or_reduce; first; _ } ->
+      ignore (take p);
+      (match parse_membership p with
+       | Error _ as e -> e
+       | Ok operand ->
+           Ok (located p (Reduction (Any, operand))
+                 first (operand.span.end_pos.column - 1)))
+  | Some { kind = Scan_op; first; _ } ->
+      ignore (take p);
+      (match parse_membership p with
+       | Error _ as e -> e
+       | Ok operand ->
+           Ok (located p (Scan operand) first
+                 (operand.span.end_pos.column - 1)))
+  | _ -> parse_membership p
 and parse_membership p =
   match parse_int_each p with
   | Error _ as e -> e
@@ -236,6 +274,27 @@ and parse_membership p =
                              (left.span.start_pos.column - 1)
                              (right.span.end_pos.column - 1)))
       else Ok left
+and parse_each_arguments p =
+  match expect p Lbracket "expected `[` after each function apostrophe" with
+  | Error _ as e -> e
+  | Ok _ ->
+      if at p Rbracket then
+        parse_fail p "generic each argument list must be nonempty"
+      else
+        let rec arguments acc =
+          match parse_expr p with
+          | Error _ as e -> e
+          | Ok argument ->
+              if at p Semicolon then
+                (ignore (take p); arguments (argument :: acc))
+              else
+                (match expect p Rbracket
+                         "expected `;` or `]` in each argument list" with
+                 | Error _ as e -> e
+                 | Ok close -> Ok (List.rev (argument :: acc), close))
+        in
+        arguments []
+
 and parse_int_each p =
   if at p (Ident "int") || at p (Ident "credential") ||
      at p (Ident "lovelace") then
@@ -266,7 +325,42 @@ and parse_int_each p =
              if first.kind = Ident "int" || first.kind = Ident "lovelace"
              then parse_primary_after_ident p first
              else parse_fail p "expected contiguous apostrophe"))
-  else parse_primary p
+  else
+    match current p with
+    | Some { kind = Ident name; first; last } ->
+        let next =
+          if p.index + 1 < Array.length p.tokens
+          then Some p.tokens.(p.index + 1)
+          else None
+        in
+        (match next with
+         | Some { kind = Apostrophe; first = apostrophe_first; _ }
+           when apostrophe_first = last ->
+             ignore (take p);
+             ignore (take p);
+             let arguments =
+               if at p Lbracket then
+                 (match parse_each_arguments p with
+                  | Error _ as error -> error
+                  | Ok (arguments, close) -> Ok (arguments, close.last))
+               else
+                 (match parse_primary p with
+                  | Error _ as error -> error
+                  | Ok argument ->
+                      Ok ([ argument ], argument.span.end_pos.column - 1))
+             in
+             (match arguments with
+              | Error _ as e -> e
+              | Ok (arguments, last_column) ->
+                  Ok (located p
+                        (Generic_each
+                           ({ node = name; span = tok_span p first last }, arguments))
+                        first last_column))
+         | Some { kind = Apostrophe; _ } ->
+             ignore (take p);
+             parse_fail p "function apostrophe must be contiguous with its name"
+         | _ -> parse_primary p)
+    | _ -> parse_primary p
 and parse_primary_after_ident p first =
   let rec parts values last =
     if at p Dot then
@@ -291,6 +385,37 @@ and parse_primary_after_ident p first =
       (match path with
        | [ name ] -> Ok (located p (Name name) first.first last)
        | _ -> Ok (located p (Projection path) first.first last))
+and parse_alignment p first =
+  let ( let* ) result continuation =
+    match result with
+    | Error _ as error -> error
+    | Ok value -> continuation value
+  in
+  let* _ = expect p Lbracket "expected `[` after `align`" in
+  let* left = parse_expr p in
+  let* _ = expect p Semicolon "expected `;` after align left operand" in
+  let* right = parse_expr p in
+  let* _ = expect p Semicolon "expected `;` after align right operand" in
+  let* on_label = current p |> function
+    | Some ({ kind = Ident "on"; _ } as token) ->
+        ignore (take p); Ok token
+    | _ -> parse_fail p "expected `on` align label"
+  in
+  ignore on_label;
+  let* _ = expect p Colon "expected `:` after align `on` label" in
+  let* on = parse_expr p in
+  let* _ = expect p Semicolon
+              "expected `;` before align `missing` label" in
+  let* missing_label = current p |> function
+    | Some ({ kind = Ident "missing"; _ } as token) ->
+        ignore (take p); Ok token
+    | _ -> parse_fail p "expected `missing` align label"
+  in
+  ignore missing_label;
+  let* _ = expect p Colon "expected `:` after align `missing` label" in
+  let* missing = parse_expr p in
+  let* close = expect p Rbracket "expected `]` after align" in
+  Ok (located p (Alignment { left; right; on; missing }) first.first close.last)
 and parse_primary p =
   match take p with
   | None -> parse_fail p "expected an expression"
@@ -336,6 +461,8 @@ and parse_primary p =
                           | Ok close ->
                               Ok (located p (Lookup (source, key, default)) first
                                     close.last)))
+  | Some ({ kind = Ident "align"; first; last }) when at p Lbracket ->
+      parse_alignment p { kind = Ident "align"; first; last }
   | Some { kind = Ident value; first; last } ->
       parse_primary_after_ident p { kind = Ident value; first; last }
   | Some { kind = Lbracket; first; _ } ->
@@ -479,7 +606,16 @@ let rec pretty_expr e =
   | Projection path -> String.concat "." path
   | Int_each value -> "int' " ^ pretty_expr value
   | Membership (left, right) -> pretty_expr left ^ " in " ^ pretty_expr right
+  | Generic_each (name, [ value ]) -> name.node ^ "' " ^ pretty_expr value
+  | Generic_each (name, values) ->
+      name.node ^ "'[" ^ String.concat "; " (List.map pretty_expr values) ^ "]"
   | Reduction (Sum, value) -> "+/ " ^ pretty_expr value
+  | Reduction (All, value) -> "&/ " ^ pretty_expr value
+  | Reduction (Any, value) -> "|/ " ^ pretty_expr value
+  | Scan value -> "+\\ " ^ pretty_expr value
+  | Alignment { left; right; on; missing } ->
+      "align[" ^ pretty_expr left ^ "; " ^ pretty_expr right
+      ^ "; on:" ^ pretty_expr on ^ "; missing:" ^ pretty_expr missing ^ "]"
   | Credential_each value -> "credential' " ^ pretty_expr value
   | Lovelace_of value -> "lovelace' " ^ pretty_expr value
   | Equality_each (left, right) -> pretty_expr left ^ " = " ^ pretty_expr right
