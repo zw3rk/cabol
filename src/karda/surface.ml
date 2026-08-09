@@ -1155,11 +1155,90 @@ let contains_ci hay needle =
 let public_fc03_guard_id = "karda-public-fc03"
 let public_fc03_maximum = Z.of_int 8
 let public_fc03_default_path = "karda-surface.karda"
+let public_fc01_guard_id = "karda-public-fc01"
+let public_fc01_maximum = Z.of_int 8
 
-(* This is deliberately only a dispatch predicate.  It mirrors the six
-   parsed FC03 forms without lowering them; [Fc03_live.lower_source] remains
-   the single owner of schema construction, Typed validation, Array IR
-   lowering, strict graph extraction, limits, and the live residual compiler.
+let is_syntax_fc01_shape (program : Syntax.program) : bool =
+  let named name expression =
+    match expression.Syntax.node with
+    | Syntax.Name actual -> String.equal name actual
+    | _ -> false
+  in
+  let projection path expression =
+    match expression.Syntax.node with
+    | Syntax.Projection actual -> actual = path
+    | _ -> false
+  in
+  let binding name statement =
+    match statement.Syntax.node with
+    | Syntax.Binding value when String.equal name value.name.node ->
+        Some value.value
+    | _ -> None
+  in
+  match program with
+  | [ credentials; matches; selected; paid; paid_lovelace; paid_enough;
+      unlocked; claim_ok; { Syntax.node = Syntax.Require require; _ } ] ->
+      let credentials_form =
+        match binding "credentials" credentials with
+        | Some { Syntax.node = Syntax.Credential_each address; _ } ->
+            projection [ "tx"; "outputs"; "address" ] address
+        | _ -> false
+      in
+      let matches_form =
+        match binding "matches" matches with
+        | Some { Syntax.node = Syntax.Equality_each (left, right); _ } ->
+            named "credentials" left
+            && projection [ "datum"; "beneficiary" ] right
+        | _ -> false
+      in
+      let selected_form =
+        match binding "selected" selected with
+        | Some { Syntax.node = Syntax.Mask_where (source, mask); _ } ->
+            projection [ "tx"; "outputs"; "value" ] source
+            && named "matches" mask
+        | _ -> false
+      in
+      let paid_form =
+        match binding "paid" paid with
+        | Some { Syntax.node = Syntax.Reduction (Syntax.Sum, operand); _ } ->
+            named "selected" operand
+        | _ -> false
+      in
+      let paid_lovelace_form =
+        match binding "paid_lovelace" paid_lovelace with
+        | Some { Syntax.node = Syntax.Lovelace_of operand; _ } ->
+            named "paid" operand
+        | _ -> false
+      in
+      let paid_enough_form =
+        match binding "paid_enough" paid_enough with
+        | Some { Syntax.node = Syntax.Greater_equal (left, right); _ } ->
+            named "paid_lovelace" left
+            && projection [ "datum"; "amount" ] right
+        | _ -> false
+      in
+      let unlocked_form =
+        match binding "unlocked" unlocked with
+        | Some { Syntax.node = Syntax.Greater_equal (left, right); _ } ->
+            projection [ "tx"; "validity"; "from" ] left
+            && projection [ "datum"; "deadline" ] right
+        | _ -> false
+      in
+      let claim_ok_form =
+        match binding "claim_ok" claim_ok with
+        | Some { Syntax.node = Syntax.Boolean_and (left, right); _ } ->
+            named "paid_enough" left && named "unlocked" right
+        | _ -> false
+      in
+      credentials_form && matches_form && selected_form && paid_form
+      && paid_lovelace_form && paid_enough_form && unlocked_form
+      && claim_ok_form && named "claim_ok" require.predicate
+  | _ -> false
+
+(* These are deliberately only dispatch predicates.  They mirror the parsed
+   FC01/FC03 forms without lowering them; the corresponding [*_live] modules
+   remain the single owners of schema construction, Typed validation, Array
+   IR lowering, strict graph extraction, limits, and live residual compiling.
    Dispatch therefore cannot be selected by source substrings, filenames, or
    legacy vector keywords. *)
 let is_syntax_fc03_shape (program : Syntax.program) : bool =
@@ -1224,29 +1303,58 @@ let is_syntax_fc03_shape (program : Syntax.program) : bool =
       && named "enough" require.predicate
   | _ -> false
 
-let canonical_fc03_candidate (program : Syntax.program) : bool =
+type canonical_route = [ `Fc01 | `Fc03 | `Unsupported ]
+
+let canonical_route (program : Syntax.program) : canonical_route =
   match program with
-  | [] -> false
-  | _ when is_syntax_fc03_shape program -> true
+  | [] -> `Unsupported
+  | _ when is_syntax_fc01_shape program -> `Fc01
+  | _ when is_syntax_fc03_shape program -> `Fc03
   | _ ->
-      (* Preserve K1B's exact ordinary typed errors for non-FC03 canonical
+      (* Preserve K1B's exact ordinary typed errors for non-FC01/FC03 canonical
          programs before the fail-closed remainder. *)
       (match Typed.check_program program with
        | Error error -> raise (Invalid_argument (Typed.string_of_error error))
-       | Ok _ -> false)
+       | Ok _ -> `Unsupported)
 
-(** Prefer the bounded, structurally recognized canonical FC03 plan and route
-    it through the existing live teaching-ScriptContext residual.  Remaining
+(** Prefer the bounded, structurally recognized canonical FC01/FC03 plan and
+    route it through the existing live teaching-ScriptContext residual. FC01
+    requires explicit compile-time teaching specialization; remaining
     well-typed canonical programs retain the exact K1B fail-closed diagnostic.
-    Otherwise preserve the vector residual SC → TABLE/SCHEMA residual path.
-    A source containing a vector candidate never falls back after a vector
+    Otherwise preserve the vector residual SC → TABLE/SCHEMA residual path. A
+    source containing a vector candidate never falls back after a vector
     diagnostic. Fixture residual demos stamp Fixture_residual. *)
 let compile_auto ?(name = "Karda-surface-residual")
-    ?(path = public_fc03_default_path) (src : string) :
+    ?(path = public_fc03_default_path) ?fc01_specialization (src : string) :
     Compile.compile_outcome =
   match Syntax.parse src with
   | Ok ((first_statement :: _) as program) ->
-      if canonical_fc03_candidate program then
+      (match canonical_route program with
+       | `Fc01 ->
+           (match fc01_specialization with
+            | None ->
+                let error : Typed.error =
+                  { code = "KARD-E2213";
+                    span = first_statement.Syntax.span;
+                    message =
+                      "canonical lowering through Surface.compile_auto is not yet supported" }
+                in
+                raise (Invalid_argument (Typed.string_of_error error))
+            | Some specialization ->
+                (match
+                   Fc01_live.lower_source ~path ~guard_id:public_fc01_guard_id
+                     ~maximum:public_fc01_maximum ~specialization src
+                 with
+                 | Error error ->
+                     raise (Invalid_argument (Fc01_live.string_of_error error))
+                 | Ok plan ->
+                     (match Fc01_live.compile plan with
+                      | Error error ->
+                          raise (Invalid_argument (Fc01_live.string_of_error error))
+                      | Ok compiled ->
+                          { artifacts = Some (Fc01_live.artifact compiled);
+                            diagnostics = [] })))
+       | `Fc03 ->
         (match
            Fc03_live.lower_source ~path ~guard_id:public_fc03_guard_id
              ~maximum:public_fc03_maximum src
@@ -1258,14 +1366,14 @@ let compile_auto ?(name = "Karda-surface-residual")
                   raise (Invalid_argument (Fc03_live.string_of_error error))
               | Ok compiled ->
                   { artifacts = Some (Fc03_live.artifact compiled); diagnostics = [] }))
-      else
+       | `Unsupported ->
         let error : Typed.error =
           { code = "KARD-E2213";
             span = first_statement.Syntax.span;
             message =
               "canonical lowering through Surface.compile_auto is not yet supported" }
         in
-        raise (Invalid_argument (Typed.string_of_error error))
+        raise (Invalid_argument (Typed.string_of_error error)))
   | Ok [] | Error _ ->
       let residual_mode =
         if contains_ci src "fixture-residual" || contains_ci src "mode: fixture" then

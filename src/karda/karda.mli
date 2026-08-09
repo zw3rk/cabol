@@ -62,11 +62,14 @@ val compile_smoke :
   Cabol_backend.Compile.compile_outcome
 
 (** Additive canonical syntax.  [Surface.compile_auto] connects the exact
-    six-statement FC03 signer-vector shape to the live teaching-
-    [ScriptContext Data] residual, with a bounded maximum of eight runtime
-    signers.  Other well-typed canonical programs still fail closed with the
-    located K1B unsupported diagnostic; malformed canonical ambiguity remains
-    on the legacy fallback path. *)
+    FC03 signer-vector shape to its live teaching-[ScriptContext Data]
+    residual, and connects the exact nine-statement FC01 vesting shape only
+    when callers provide the explicitly named
+    [~fc01_specialization : Fc01_live.specialization] argument.  Both live
+    routes use a bounded maximum of eight runtime rows/signers.  Other
+    well-typed canonical programs, and FC01 without specialization, fail
+    closed with the located K1B unsupported diagnostic; malformed canonical
+    ambiguity remains on the legacy fallback path. *)
 module Syntax : module type of Syntax
 module Typed : module type of Typed
 module Output_mask : module type of Output_mask
