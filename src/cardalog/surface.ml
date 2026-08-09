@@ -547,8 +547,9 @@ let last_directive (prog : program) (pick : stmt -> 'a option) : 'a option =
 
 let goal_threshold_pred = "threshold"
 
-(** Reject ambiguous singleton directives and goals that have no lowering
-    path. This is deliberately shared by every public/staged resolver. *)
+(** Reject duplicate singleton declarations, unsupported or duplicate goals,
+    and conflicting route selectors before lowering. This is deliberately
+    shared by every public/staged resolver. *)
 let validate_program (prog : program) : (unit, parse_error) result =
   let prog_err line msg = Error { line; msg; raw = "<program>" } in
   let validate_rule ~line ~head ~body_pred ~head_var ~body_var =
@@ -574,6 +575,67 @@ let validate_program (prog : program) : (unit, parse_error) result =
              "duplicate %s directive (first declaration is on line %d)"
              label first)
   in
+  let line_for kind =
+    List.filter_map
+      (function
+        | Forbid { line; _ } when String.equal kind "FORBID" -> Some line
+        | Rule { line; _ } when String.equal kind "RULE" -> Some line
+        | Predicate { line; _ } when String.equal kind "PREDICATE" -> Some line
+        | Threshold { line; _ } when String.equal kind "THRESHOLD" -> Some line
+        | Goal { pred; args = [ _ ]; line }
+          when String.equal kind "goal threshold"
+               && String.equal pred goal_threshold_pred -> Some line
+        | _ -> None)
+      prog
+  in
+  let first_line = function
+    | line :: _ -> Some line
+    | [] -> None
+  in
+  let conflict_error left_kind left_line right_kind right_line =
+    let first_kind, first_line, later_kind, later_line =
+      if left_line < right_line then
+        left_kind, left_line, right_kind, right_line
+      else right_kind, right_line, left_kind, left_line
+    in
+    { line = later_line;
+      msg =
+        Printf.sprintf
+          "%s conflicts with %s (first declaration is on line %d)" later_kind
+          first_kind first_line;
+      raw = "<program>" }
+  in
+  (* Each pair is a mutually exclusive route/selection combination. The
+     declarations are compared by source line, so swapping their order
+     changes only which later declaration is located, never the meaning of
+     the validation. *)
+  let route_conflicts =
+    [
+      ("FORBID", "RULE");
+      ("FORBID", "goal threshold");
+      ("RULE", "goal threshold");
+      ("THRESHOLD", "goal threshold");
+      ("PREDICATE", "RULE");
+    ]
+  in
+  let conflict_candidates =
+    List.filter_map
+      (fun (left_kind, right_kind) ->
+        match (first_line (line_for left_kind), first_line (line_for right_kind)) with
+        | Some left_line, Some right_line ->
+            Some (conflict_error left_kind left_line right_kind right_line)
+        | _ -> None)
+      route_conflicts
+  in
+  let earliest_error = function
+    | [] -> None
+    | first :: rest ->
+        Some
+          (List.fold_left
+             (fun chosen candidate ->
+               if candidate.line < chosen.line then candidate else chosen)
+             first rest)
+  in
   let rec check_goals first_goal_line = function
     | [] -> Ok ()
     | Goal { pred; args; line } :: rest ->
@@ -593,55 +655,42 @@ let validate_program (prog : program) : (unit, parse_error) result =
          | None -> check_goals (Some line) rest)
     | _ :: rest -> check_goals first_goal_line rest
   in
-  match
-    check_singleton "THRESHOLD"
-      (function Threshold { line; _ } -> Some line | _ -> None)
-  with
+  let singleton_checks =
+    [
+      ( "THRESHOLD",
+        (function Threshold { line; _ } -> Some line | _ -> None) );
+      ( "PREDICATE",
+        (function Predicate { line; _ } -> Some line | _ -> None) );
+      ( "COLUMN", (function Column { line; _ } -> Some line | _ -> None) );
+      ( "FORBID", (function Forbid { line; _ } -> Some line | _ -> None) );
+      ( "RULE", (function Rule { line; _ } -> Some line | _ -> None) );
+      ( "EXPLAIN", (function Explain { line; _ } -> Some line | _ -> None) );
+    ]
+  in
+  let rec check_singletons = function
+    | [] -> Ok ()
+    | (label, pick) :: rest ->
+        (match check_singleton label pick with
+         | Error _ as error -> error
+         | Ok () -> check_singletons rest)
+  in
+  match check_singletons singleton_checks with
   | Error _ as error -> error
   | Ok () ->
-      match
-        check_singleton "PREDICATE"
-          (function Predicate { line; _ } -> Some line | _ -> None)
-      with
-      | Error _ as error -> error
-      | Ok () ->
-          match
-            check_singleton "COLUMN"
-              (function Column { line; _ } -> Some line | _ -> None)
-          with
-          | Error _ as error -> error
-          | Ok () ->
-              match
-                check_singleton "FORBID"
-                  (function Forbid { line; _ } -> Some line | _ -> None)
-              with
-              | Error _ as error -> error
-              | Ok () ->
-                  (match
-                     check_singleton "RULE"
-                       (function Rule { line; _ } -> Some line | _ -> None)
-                   with
-                   | Error _ as error -> error
-                   | Ok () ->
-                       match
-                         List.find_map
-                           (function
-                             | Rule
-                                 {
-                                   head;
-                                   body_pred;
-                                   head_var;
-                                   body_var;
-                                   line;
-                                 } ->
-                                 Some
-                                   (validate_rule ~line ~head ~body_pred
-                                      ~head_var ~body_var)
-                             | _ -> None)
-                           prog
-                       with
-                       | Some (Error _ as error) -> error
-                       | Some (Ok ()) | None -> check_goals None prog)
+      (match earliest_error conflict_candidates with
+       | Some error -> Error error
+       | None ->
+           match
+             List.find_map
+               (function
+                 | Rule { head; body_pred; head_var; body_var; line } ->
+                     Some
+                       (validate_rule ~line ~head ~body_pred ~head_var ~body_var)
+                 | _ -> None)
+               prog
+           with
+           | Some (Error _ as error) -> error
+           | Some (Ok ()) | None -> check_goals None prog)
 
 (** Build a fact base from every [FACT] statement (SET semantics via
     [Relcore.assert_fact], so duplicate tuples collapse). Shared by
@@ -1035,15 +1084,18 @@ let has_rule (prog : program) : bool =
 
 (** One-shot parse → resolve → compile.
 
-    Auto-routing precedence (a program carries at most one of these in
-    practice; if several appear, the earlier rule wins):
-      - [FORBID] present → residual NAF stand-in ([resolve_naf] → [compile_naf]);
-      - else [RULE] present → W10 finite host resolve → residual
-        ([resolve_rule] → [compile_rule]);
-      - else a [:- threshold(N).] goal directive present → W6-031 goal-drive
-        residual sum-threshold ([resolve_goal_threshold] →
-        [compile_goal_threshold]);
-      - else W8 plain sum-threshold ([resolve] → [compile_policy]).
+    Routing selectors are mutually exclusive. A valid program selects one of
+    these route shapes:
+      - [FORBID] → residual NAF stand-in ([resolve_naf] → [compile_naf]);
+      - [RULE] → W10 finite host resolve → residual ([resolve_rule] →
+        [compile_rule]);
+      - a [:- threshold(N).] goal directive → W6-031 goal-drive residual
+        sum-threshold ([resolve_goal_threshold] → [compile_goal_threshold]);
+      - no route selector → W8 plain sum-threshold ([resolve] →
+        [compile_policy]).
+
+    Shared validation rejects conflicting route selectors before routing, so
+    no precedence rule is applied to resolve a conflict.
 
     A malformed surface program (parse or resolve error) raises
     [Invalid_argument] carrying the formatted parse-error message. *)
@@ -1328,61 +1380,68 @@ let explain (src : string) : string =
   match parse src with
   | Error e -> invalid_arg (parse_error_message e)
   | Ok prog ->
-    (* The (last) EXPLAIN directive names the goal relation. *)
-    let goal_pred =
-      match
-        last_directive prog (function Explain { pred; _ } -> Some pred | _ -> None)
-      with
-      | Some p -> p
-      | None ->
-        invalid_arg
-          "cardalog surface EXPLAIN: no EXPLAIN statement in program"
-    in
-    let base = build_base prog in
-    (* If a RULE is present, saturate so the goal relation reflects the finite
-       host join (same host derivation as [resolve_rule]). Nonrecursive rule ⇒
-       terminates in one step; [Relcore.saturate] caps iterations. *)
-    let rules =
-      match rule_directive prog with
-      | Some r -> [ relcore_rule_of r ]
-      | None -> []
-    in
-    let saturated = Relcore.saturate base rules in
-    let atoms = Relcore.pred_atoms saturated goal_pred in
-    (* explain_goal takes ONE ground goal; explain the relation at 0-arity by
-       emitting a goal line per atom (plus a REJECT line for an empty
-       relation, so [EXPLAIN] on a predicate with no atoms still returns a
-       non-empty, honest tree). *)
-    let rel_lines =
-      match atoms with
-      | [] ->
-        Relcore.explain_goal saturated rules ~pred:goal_pred ~args:[]
-      | xs ->
-        List.concat_map
-          (fun (a : Relcore.atom) ->
-            Relcore.explain_goal saturated rules ~pred:goal_pred ~args:a.args)
-          xs
-    in
-    let path = residual_path_of prog in
-    (* W5-010 — when a FORBID directive is present, name the forbidden
-       predicate and the NAF stand-in residual path (allow-sum fold AND
-       forbid-bag [PNullList] null check) so the explain output traces the
-       forbidden path, not just the residual-path label. *)
-    let forbid_lines =
-      match
-        last_directive prog (function Forbid { name; _ } -> Some name | _ -> None)
-      with
-      | None -> []
-      | Some fname ->
-        [ Printf.sprintf "forbid: predicate %s; naf stand-in (allow-sum ∧ forbid-bag null)" fname ]
-    in
-    (* W5-004 — one-line honesty note: the decision tree is derived over a
-       FINITE RelCore (ground atoms + single positive RULE, no recursion), and
-       the accept/reject OUTCOME is decided on-chain by the residual fold. This
-       explicitly documents the FACT/RULE → fold mapping WITHOUT claiming
-       Prolog-style unbounded resolution or a generic logic engine. *)
-    let honesty = "finite RelCore; residual fold on-chain" in
-    let note =
-      Printf.sprintf "residual-path: %s" (residual_path_label path)
-    in
-    String.concat "\n" (rel_lines @ forbid_lines @ [ honesty; note ])
+    (match validate_program prog with
+     | Error e -> invalid_arg (parse_error_message e)
+     | Ok () ->
+       (* The unique EXPLAIN directive names the goal relation. *)
+       let goal_pred =
+         match
+           last_directive prog
+             (function Explain { pred; _ } -> Some pred | _ -> None)
+         with
+         | Some p -> p
+         | None ->
+             invalid_arg
+               "cardalog surface EXPLAIN: no EXPLAIN statement in program"
+       in
+       let base = build_base prog in
+       (* If a RULE is present, saturate so the goal relation reflects the finite
+          host join (same host derivation as [resolve_rule]). Nonrecursive rule ⇒
+          terminates in one step; [Relcore.saturate] caps iterations. *)
+       let rules =
+         match rule_directive prog with
+         | Some r -> [ relcore_rule_of r ]
+         | None -> []
+       in
+       let saturated = Relcore.saturate base rules in
+       let atoms = Relcore.pred_atoms saturated goal_pred in
+       (* explain_goal takes ONE ground goal; explain the relation at 0-arity by
+          emitting a goal line per atom (plus a REJECT line for an empty
+          relation, so [EXPLAIN] on a predicate with no atoms still returns a
+          non-empty, honest tree). *)
+       let rel_lines =
+         match atoms with
+         | [] ->
+           Relcore.explain_goal saturated rules ~pred:goal_pred ~args:[]
+         | xs ->
+           List.concat_map
+             (fun (a : Relcore.atom) ->
+               Relcore.explain_goal saturated rules ~pred:goal_pred ~args:a.args)
+             xs
+       in
+       let path = residual_path_of prog in
+       (* W5-010 — when a FORBID directive is present, name the forbidden
+          predicate and the NAF stand-in residual path (allow-sum fold AND
+          forbid-bag [PNullList] null check) so the explain output traces the
+          forbidden path, not just the residual-path label. *)
+       let forbid_lines =
+         match
+           last_directive prog
+             (function Forbid { name; _ } -> Some name | _ -> None)
+         with
+         | None -> []
+         | Some fname ->
+           [ Printf.sprintf
+               "forbid: predicate %s; naf stand-in (allow-sum ∧ forbid-bag null)"
+               fname ]
+       in
+       (* W5-004 — one-line honesty note: the decision tree is derived over a
+          FINITE RelCore (ground atoms + single positive RULE, no recursion), and
+          the accept/reject OUTCOME is decided on-chain by the residual fold. This
+          explicitly documents the FACT/RULE → fold mapping WITHOUT claiming
+          Prolog-style unbounded resolution or a generic logic engine. *)
+       let honesty = "finite RelCore; residual fold on-chain" in
+       let note =
+         Printf.sprintf "residual-path: %s" (residual_path_label path)
+       in
+       String.concat "\n" (rel_lines @ forbid_lines @ [ honesty; note ]))
