@@ -81,11 +81,11 @@ type determinism =
     CLOG-4 seed stratification is TRIVIAL by construction (see
     [join_goal] and the [check_mode] note): a negated literal must be
     FULLY GROUND at evaluation time — every variable in it was bound by
-    an earlier POSITIVE goal in the same body. This means negation
-    ranges only over EXTENSIONAL facts already in the base, never over
-    an intensional head derived in the same stratum. No recursion, no
-    choicepoints, no search: the negated check is a single closed-world
-    membership test on a finite relation. *)
+    an earlier POSITIVE goal in the same body. The [saturate] preflight
+    additionally rejects negated predicates that are rule heads, so the
+    legacy evaluator only performs NAF over EXTENSIONAL facts already in
+    the base. No recursion, no choicepoints, no search: the negated check
+    is a single closed-world membership test on a finite relation. *)
 type goal = {
   g_pred : pred;
   g_args : pattern list;
@@ -157,8 +157,9 @@ let assert_fact (base : fact_base) (a : atom) : fact_base =
          is reached: all of its variables were bound by earlier
          positive goals. The negated check then reduces to a single
          closed-world membership test on a finite relation — no search,
-         no choicepoints, no recursion. This is exactly the "negation
-         ranges only over extensional facts" restriction.
+         no choicepoints, no recursion. The [saturate] preflight separately
+         enforces that this relation is extensional, rather than a rule
+         head; [check_mode] alone only establishes the grounding rule.
 
     (Positive goals are finite enumerators and may bind their variables. The
     source-order requirement is specifically that a negated goal may consume
@@ -281,11 +282,13 @@ let atom_member (base : fact_base) ~(pred : pred) ~(args : term list) : bool =
 
     NEGATED goals ([g_neg = true], i.e. [not pred(args)]) are a
     closed-world membership FILTER: they succeed iff the ground atom
-    does NOT hold. By the [check_mode] stratification rule, a negated
+    does NOT hold. By the [check_mode] source-order rule, a negated
     literal is fully ground by the time it is reached (every variable
     bound by an earlier positive goal), so this is a single membership
-    test — no enumeration, no search, no new substitutions. The
-    substitution passes through unchanged when the test succeeds. *)
+    test — no enumeration, no search, no new substitutions. [saturate]
+    preflight rejects rule-head callees before this legacy membership
+    check runs. The substitution passes through unchanged when the test
+    succeeds. *)
 let join_goal (base : fact_base) (s : subst) (g : goal) : subst list =
   if not g.g_neg then join_goal_pos base s g
   else
@@ -365,6 +368,42 @@ let check_determinism (base : fact_base) (rule : rule) : (unit, string) result =
 
 (** {1 Fixpoint — but bounded to nonrecursive layers} *)
 
+(** Reject NAF over any predicate that is intensional in this rule set.
+
+    [saturate_step] intentionally preserves legacy sequential folding, so
+    allowing a rule-head predicate under NAF would make the result depend on
+    rule order. The typed Planner owns actual stratification; this validator
+    is only the conservative fail-closed boundary for legacy RelCore. *)
+let validate_negated_dependencies (rules : rule list) : unit =
+  let heads = List.sort_uniq String.compare (List.map (fun r -> r.head) rules) in
+  let is_head pred = List.mem pred heads in
+  let conflicts =
+    List.concat_map
+      (fun rule ->
+        List.filter_map
+          (fun goal ->
+            if goal.g_neg && is_head goal.g_pred then
+              Some (rule.head, goal.g_pred, rule.name)
+            else None)
+          rule.body)
+      rules
+  in
+  let compare_conflicts (caller_a, callee_a, name_a)
+      (caller_b, callee_b, name_b) =
+    let by_caller = String.compare caller_a caller_b in
+    if by_caller <> 0 then by_caller
+    else
+      let by_callee = String.compare callee_a callee_b in
+      if by_callee <> 0 then by_callee else String.compare name_a name_b
+  in
+  match List.sort compare_conflicts conflicts with
+  | [] -> ()
+  | (caller, callee, rule_name) :: _ ->
+      invalid_arg
+        (Printf.sprintf
+           "CLOG-E2201 rule %s: caller %s negates intensional callee %s; legacy RelCore.saturate requires extensional negated predicates"
+           rule_name caller callee)
+
 (** One saturation step: derive head atoms for every rule and add them
     to the base (set semantics). Returns [base, added] where [added] is
     the count of new atoms — used to prove termination. *)
@@ -389,6 +428,7 @@ let saturate_step (base : fact_base) (rules : rule list) :
     raises — this is the FORBIDDEN case (see S4 note). *)
 let saturate ?(max_steps = 64) (base : fact_base) (rules : rule list) :
     fact_base =
+  validate_negated_dependencies rules;
   let rec loop n b =
     if n <= 0 then
       (* Exceeded the iteration cap: a recursive/stratified engine is
@@ -412,10 +452,10 @@ let goal_holds = atom_member
 (** {1 CLOG-4 seed — negation-as-failure over finite extensional facts}
 
     Stratified negation as a HOST closed-world membership check:
-    [not_holds] is literally [not (goal_holds …)]. Negation ranges only
-    over extensional facts present in [base] — never over an
-    intensional head derived in the same stratum (see [check_mode] rule
-    2). No Prolog VM, no choicepoints, no recursion. *)
+    [not_holds] is literally [not (goal_holds …)]. Rule-based NAF is kept
+    extensional by the [saturate] preflight; [check_mode] only checks that
+    its variables are ground in source order. No Prolog VM, no choicepoints,
+    no recursion. *)
 
 (** Negation-as-failure: a ground atom does NOT hold in [base].
 
