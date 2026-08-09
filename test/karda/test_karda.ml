@@ -69,6 +69,35 @@ let public_fc01_specialization =
     minimum = Z.of_int 5;
     deadline = Z.of_int 10 }
 
+let public_fc05_source =
+  "credentials: credential' tx.outputs.address\n\
+   matches: credentials = datum.beneficiary\n\
+   selected: tx.outputs.value where matches\n\
+   paid: +/ selected\n\
+   paid_lovelace: lovelace' paid\n\
+   beneficiary_signed: datum.beneficiary in tx.signatories\n\
+   custodian_signed: datum.custodian in tx.signatories\n\
+   paid_enough: paid_lovelace >= datum.amount\n\
+   unlocked: tx.validity.from >= datum.deadline\n\
+   claim_ok: beneficiary_signed & unlocked & paid_enough\n\
+   claim_action: redeemer.action = \"CLAIM\"\n\
+   cancel_action: redeemer.action = \"CANCEL\"\n\
+   claim_selected: claim_action & claim_ok\n\
+   cancel_selected: cancel_action & custodian_signed\n\
+   authorized: claim_selected | cancel_selected\n\
+   require[\"vault action unauthorized\"] authorized"
+
+let public_fc05_path = "test/karda/public-fc05.karda"
+let public_fc05_output_guard_id = "karda-public-fc05-outputs"
+let public_fc05_signer_guard_id = "karda-public-fc05-signers"
+let public_fc05_output_maximum = Z.of_int 8
+let public_fc05_signer_maximum = Z.of_int 8
+let public_fc05_specialization =
+  { Karda.Fc05_live.beneficiary = Types.Pub_key_hash.of_string "fc05-target";
+    custodian = Types.Pub_key_hash.of_string "fc05-custodian";
+    minimum = Z.of_int 5;
+    deadline = Z.of_int 10 }
+
 let public_fc01_span_loc ~path (span : KS.span) =
   { Cabol_common.Ast.filename = path;
     line_start = span.start_pos.line;
@@ -156,6 +185,136 @@ let public_fc03_decode_source_map artifact =
            assert_failure
              ("K1C emitted source map v3 decode failed: "
               ^ Cabol_backend.Source_map_v3.error_to_string error))
+
+let public_fc05_span_loc (span : KS.span) =
+  { Cabol_common.Ast.filename = public_fc05_path;
+    line_start = span.start_pos.line;
+    line_end = span.end_pos.line;
+    col_start = span.start_pos.column - 1;
+    col_end = span.end_pos.column - 1 }
+
+let public_fc05_plan () =
+  match
+    Karda.Fc05_live.lower_source ~path:public_fc05_path
+      ~output_guard_id:public_fc05_output_guard_id
+      ~signer_guard_id:public_fc05_signer_guard_id
+      ~output_maximum:public_fc05_output_maximum
+      ~signer_maximum:public_fc05_signer_maximum
+      ~specialization:public_fc05_specialization public_fc05_source
+  with
+  | Ok plan -> plan
+  | Error error -> assert_failure (Karda.Fc05_live.string_of_error error)
+
+let public_fc05_compiled () =
+  match Karda.Fc05_live.compile (public_fc05_plan ()) with
+  | Ok compiled -> compiled
+  | Error error -> assert_failure (Karda.Fc05_live.string_of_error error)
+
+let public_fc05_operation plan name =
+  let module I = Karda.Array_ir in
+  let rec find = function
+    | [] -> None
+    | operation :: rest ->
+        (match I.node operation with
+         | I.Let (actual, _) when String.equal actual name -> Some operation
+         | I.Require _ when String.equal name "require" -> Some operation
+         | _ -> find rest)
+  in
+  match find (I.operations (Karda.Fc05_live.array_plan plan)) with
+  | Some operation -> operation
+  | None -> assert_failure ("K1E missing operation " ^ name)
+
+let public_fc05_fused_span plan first last =
+  { KS.start_pos =
+      (Karda.Array_ir.span (public_fc05_operation plan first)).start_pos;
+    end_pos = (Karda.Array_ir.span (public_fc05_operation plan last)).end_pos }
+
+let public_fc05_stable_sites plan =
+  let module I = Karda.Array_ir in
+  let operation = public_fc05_operation plan in
+  let span name = I.span (operation name) in
+  List.map
+    (fun (name, source_span) -> (name, public_fc05_span_loc source_span))
+    ([ ("redeemer-projection-fused", public_fc05_fused_span plan "claim_action" "cancel_action");
+       ("claim-finish", span "require");
+       ("unlocked", span "unlocked");
+       ("claim-output-loop", span "selected");
+       ("claim-output-projection-fused", public_fc05_fused_span plan "credentials" "paid_lovelace");
+       ("matches", span "matches");
+       ("paid-sum-fused", public_fc05_fused_span plan "paid" "paid_lovelace");
+       ("paid_enough", span "paid_enough");
+       ("claim-output-overflow", public_fc05_fused_span plan "credentials" "paid_lovelace");
+       ("claim-beneficiary-signer", span "beneficiary_signed");
+       ("beneficiary_signed", span "beneficiary_signed");
+       ("claim-beneficiary-signer-sum", span "beneficiary_signed");
+       ("claim-beneficiary-signer-threshold", span "beneficiary_signed");
+       ("claim-signer-overflow", span "beneficiary_signed");
+       ("cancel-finish", span "cancel_selected");
+       ("cancel-custodian-signer", span "custodian_signed");
+       ("custodian_signed", span "custodian_signed");
+       ("cancel-custodian-signer-sum", span "custodian_signed");
+       ("cancel-custodian-signer-threshold", span "custodian_signed");
+       ("cancel-signer-overflow", span "custodian_signed");
+       ("claim-action-branch", span "claim_action");
+       ("cancel-action-branch", span "cancel_action");
+       ("dispatch-fused", public_fc05_fused_span plan "claim_selected" "authorized") ])
+
+let public_fc05_artifact ~label (outcome : Cabol_backend.Compile.compile_outcome) =
+  match outcome.artifacts with
+  | Some artifact -> artifact
+  | None ->
+      assert_failure
+        (label ^ ": expected artifact, got "
+         ^ String.concat "; "
+             (List.map Cabol_backend.Diagnostic.to_string outcome.diagnostics))
+
+let public_fc05_data_i value = KU.I (Z.of_int value)
+let public_fc05_data_b value = KU.B (Bytes.of_string value)
+let public_fc05_data_list values = KU.DataList values
+
+let public_fc05_teaching_output address lovelace =
+  Cabol_kernel.Sc_fixture.data_teaching_txout
+    ~address:(Types.Pub_key_hash.to_string address) ~lovelace ()
+
+let public_fc05_teaching_context ~action_tag ~outputs ~signers ~validity_from
+    ?(validity = None) () =
+  let empty = public_fc05_data_list [] in
+  let valid_range =
+    match validity with
+    | Some value -> value
+    | None -> Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:validity_from ()
+  in
+  let txinfo =
+    KU.Constr
+      (Z.zero,
+       [ empty; empty; public_fc05_data_list outputs; empty; empty; empty;
+         empty; valid_range; public_fc05_data_list signers; empty; empty;
+         empty; empty; empty; empty; empty ])
+  in
+  KU.Constr (Z.zero, [ txinfo; action_tag; KU.Constr (Z.zero, []) ])
+
+let public_fc05_claim_context ?(outputs = [ public_fc05_teaching_output
+                                               public_fc05_specialization.beneficiary 5 ])
+    ?(signers = [ public_fc05_data_b
+                    (Types.Pub_key_hash.to_string public_fc05_specialization.beneficiary) ])
+    ?(validity_from = 10) ?(validity = None) ?(action_tag = public_fc05_data_i 1) () =
+  public_fc05_teaching_context ~action_tag ~outputs ~signers ~validity_from
+    ~validity ()
+
+let public_fc05_cancel_context
+    ?(outputs = [])
+    ?(signers = [ public_fc05_data_b
+                    (Types.Pub_key_hash.to_string public_fc05_specialization.custodian) ])
+    ?(validity = None) ?(action_tag = public_fc05_data_i 2) () =
+  public_fc05_teaching_context ~action_tag ~outputs ~signers ~validity_from:0
+    ~validity ()
+
+let public_fc05_compile_result ?(path = public_fc05_path) source =
+  try
+    Ok
+      (Surface.compile_auto ~path
+         ~fc05_specialization:public_fc05_specialization source)
+  with Invalid_argument message -> Error message
 
 type semantic_expr =
   | Semantic_string of string
@@ -6883,6 +7042,319 @@ let test_k1d_public_fc01_determinism _ =
   assert_equal ~msg:"K1D repeated residual mode" first.residual_mode
     second.residual_mode
 
+let test_k1e_public_fc05_surface_and_plan _ =
+  assert_equal public_fc05_output_guard_id Surface.public_fc05_output_guard_id;
+  assert_equal public_fc05_signer_guard_id Surface.public_fc05_signer_guard_id;
+  assert_equal public_fc05_output_maximum Surface.public_fc05_output_maximum;
+  assert_equal public_fc05_signer_maximum Surface.public_fc05_signer_maximum;
+  let public =
+    public_fc05_artifact ~label:"K1E public FC05"
+      (Surface.compile_auto ~path:public_fc05_path
+         ~fc05_specialization:public_fc05_specialization public_fc05_source)
+  in
+  assert_equal (Some Backend_artifacts.Residual) public.residual_mode;
+  let unconfigured =
+    try Ok (Surface.compile_auto ~path:public_fc05_path public_fc05_source)
+    with Invalid_argument message -> Error message
+  in
+  (match unconfigured with
+   | Ok _ -> assert_failure "K1E unconfigured FC05 must fail closed"
+   | Error diagnostic ->
+       assert_bool ("K1E unsupported diagnostic code: " ^ diagnostic)
+         (String.length diagnostic >= String.length "KARD-E2213"
+          && String.sub diagnostic 0 (String.length "KARD-E2213") = "KARD-E2213");
+       assert_bool "K1E unsupported diagnostic location"
+         (contains_sub ~sub:"line 1, column 1" diagnostic));
+  let direct_plan = public_fc05_plan () in
+  let direct = Karda.Fc05_live.artifact (public_fc05_compiled ()) in
+  assert_equal direct.uplc_text public.uplc_text;
+  assert_equal direct.uplc_compact_text public.uplc_compact_text;
+  assert_equal direct.source_map_v3 public.source_map_v3;
+  assert_equal direct.build_fingerprint public.build_fingerprint;
+  assert_equal direct.residual_mode public.residual_mode;
+  assert_equal
+    [ "let credentials = credential-each"; "let matches = equality-each";
+      "let selected = mask-where"; "let paid = sum";
+      "let paid_lovelace = lovelace-of";
+      "let beneficiary_signed = membership-each";
+      "let custodian_signed = membership-each";
+      "let paid_enough = greater-equal"; "let unlocked = greater-equal";
+      "let claim_ok = boolean-and"; "let claim_action = equality";
+      "let cancel_action = equality"; "let claim_selected = boolean-and";
+      "let cancel_selected = boolean-and"; "let authorized = boolean-or";
+      "require" ]
+    (Karda.Array_ir.operation_sequence (Karda.Fc05_live.array_plan direct_plan));
+  (match Karda.Fc05.validate_plan
+           (Karda.Fc05_live.array_plan direct_plan) with
+   | Ok () -> ()
+   | Error error -> assert_failure (Karda.Fc05_live.string_of_error error));
+  let checked = Karda.Fc05_live.checked_program direct_plan in
+  assert_equal 16 (List.length checked);
+  let names =
+    List.map
+      (function
+        | Karda.Typed.Checked_binding binding -> binding.source_binding.node.name.node
+        | Karda.Typed.Checked_require _ -> "require")
+      checked
+  in
+  assert_equal
+    [ "credentials"; "matches"; "selected"; "paid"; "paid_lovelace";
+      "beneficiary_signed"; "custodian_signed"; "paid_enough"; "unlocked";
+      "claim_ok"; "claim_action"; "cancel_action"; "claim_selected";
+      "cancel_selected"; "authorized"; "require" ] names
+
+let test_k1e_public_fc05_source_map_and_determinism _ =
+  let first = public_fc05_compiled () in
+  let second = public_fc05_compiled () in
+  let artifact = Karda.Fc05_live.artifact first in
+  let repeated = Karda.Fc05_live.artifact second in
+  assert_equal artifact.uplc_text repeated.uplc_text;
+  assert_equal artifact.uplc_compact_text repeated.uplc_compact_text;
+  assert_equal artifact.source_map_v3 repeated.source_map_v3;
+  assert_equal artifact.build_fingerprint repeated.build_fingerprint;
+  assert_equal artifact.residual_mode repeated.residual_mode;
+  let locations =
+    match (Karda.Fc05_live.input first).source_map_locs with
+    | Some value -> value
+    | None -> assert_failure "K1E source-map locations missing"
+  in
+  let expected = public_fc05_stable_sites (Karda.Fc05_live.plan first) in
+  let actual_names =
+    List.filter
+      (fun name -> String.length name < 4 || String.sub name 0 4 <> "a4g_")
+      (List.map fst locations.loc_map)
+  in
+  assert_equal ~msg:"K1E exact stable source-map site set"
+    (List.sort String.compare (List.map fst expected))
+    (List.sort String.compare actual_names);
+  List.iter
+    (fun (name, span) ->
+      assert_equal ~msg:(name ^ " exact source location")
+        (Some span) (List.assoc_opt name locations.loc_map))
+    expected;
+  assert_bool "K1E emitted use locations are nonempty"
+    (locations.use_locs <> []);
+  assert_equal ~msg:"K1E exact use_site_names projection"
+    (List.map fst locations.use_locs) locations.use_site_names;
+  assert_equal ~msg:"K1E use-site names are unique"
+    (List.sort_uniq String.compare locations.use_site_names)
+    (List.sort String.compare locations.use_site_names);
+  let public =
+    public_fc05_artifact ~label:"K1E source-map public"
+      (Surface.compile_auto ~path:public_fc05_path
+         ~fc05_specialization:public_fc05_specialization public_fc05_source)
+  in
+  (match
+     Karda.Karda_tooling.join_source_map_sites ~loc_map:locations.use_locs
+       ~source_map:public.source_map_v3
+   with
+   | Error error -> assert_failure ("K1E source-map join failed: " ^ error)
+   | Ok joined_sites ->
+       let emitted_use_locs =
+         List.filter
+           (fun (name, _) -> contains_sub ~sub:name public.uplc_text)
+           locations.use_locs
+       in
+       assert_equal ~msg:"K1E joined sites are exactly emitted sites"
+         emitted_use_locs joined_sites);
+  let decoded =
+    match public.source_map_v3 with
+    | Some source_map ->
+        (match Cabol_backend.Source_map_v3.decode
+                 ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty source_map with
+         | Ok value -> value
+         | Error error ->
+             assert_failure
+               ("K1E source-map decode failed: "
+                ^ Cabol_backend.Source_map_v3.error_to_string error))
+    | None -> assert_failure "K1E public source map missing"
+  in
+  assert_bool "K1E source-map retains input path"
+    (List.for_all
+       (fun mapping -> String.equal mapping.Cabol_backend.Source_map_v3.source
+          public_fc05_path)
+       decoded.named_mappings);
+  assert_bool "K1E source-map retains output path"
+    (contains_sub ~sub:("\"file\": \"" ^ public_fc05_path ^ ".uplc\"")
+       (match public.source_map_v3 with Some map -> map | None -> ""))
+
+let test_k1e_public_fc05_live_context_matrix _ =
+  let artifact =
+    public_fc05_artifact ~label:"K1E live matrix"
+      (Surface.compile_auto ~path:public_fc05_path
+         ~fc05_specialization:public_fc05_specialization public_fc05_source)
+  in
+  let stranger = Types.Pub_key_hash.of_string "fc05-runtime-stranger" in
+  let signer hash = public_fc05_data_b (Types.Pub_key_hash.to_string hash) in
+  let output hash amount = public_fc05_teaching_output hash amount in
+  let malformed = KU.Constr (Z.zero, []) in
+  assert_bool "K1E runtime-only stranger absent from UPLC"
+    (not
+       (contains_sub
+          ~sub:(Cabol_uplc.Uplc_pp.hex_of_bytes
+                  (Bytes.of_string (Types.Pub_key_hash.to_string stranger)))
+          artifact.uplc_text));
+  let cases =
+    [ ("CLAIM accept", true,
+       public_fc05_claim_context ());
+      ("CLAIM early reject", false,
+       public_fc05_claim_context ~validity_from:9 ());
+      ("CLAIM wrong signer reject", false,
+       public_fc05_claim_context ~signers:[ signer stranger ] ());
+      ("CLAIM insufficient payment reject", false,
+       public_fc05_claim_context ~outputs:[ output public_fc05_specialization.beneficiary 4 ] ());
+      ("CANCEL custodian accept", true, public_fc05_cancel_context ());
+      ("CANCEL wrong signer reject", false,
+       public_fc05_cancel_context ~signers:[ signer stranger ] ());
+      ("unknown action reject", false,
+       public_fc05_claim_context ~action_tag:(public_fc05_data_i 99) ());
+      ("malformed ScriptContext reject", false, malformed);
+      ("CLAIM tag-1 validity reject", false,
+       public_fc05_claim_context
+         ~validity:(Some (KU.Constr (Z.one, [ KU.I (Z.of_int 10); KU.I (Z.of_int 1000010) ]))) ());
+      ("CLAIM ninth output reject", false,
+       public_fc05_claim_context
+         ~outputs:(List.init 9 (fun _ -> output public_fc05_specialization.beneficiary 1)) ());
+      ("CLAIM ninth signer reject", false,
+       public_fc05_claim_context
+         ~signers:(signer public_fc05_specialization.beneficiary
+                   :: List.init 8 (fun _ -> signer stranger)) ()) ]
+  in
+  List.iter
+    (fun (label, expected, context) ->
+      let outcome = Cabol_backend.Eval_reference.evaluate_validator_with_data artifact context in
+      assert_equal ~msg:label expected
+        (Cabol_backend.Eval_reference.is_unit_success outcome))
+    cases
+
+let test_k1e_public_fc05_dispatch_and_isolation _ =
+  let expect_fail_closed label source =
+    match public_fc05_compile_result source with
+    | Ok _ -> assert_failure (label ^ ": expected fail-closed dispatch")
+    | Error diagnostic ->
+        assert_bool (label ^ ": missing located diagnostic")
+          (diagnostic <> "" && contains_sub ~sub:"line " diagnostic)
+  in
+  let reordered =
+    String.concat "\n"
+      [ "credentials: credential' tx.outputs.address";
+        "matches: credentials = datum.beneficiary";
+        "selected: tx.outputs.value where matches";
+        "paid: +/ selected"; "paid_lovelace: lovelace' paid";
+        "beneficiary_signed: datum.beneficiary in tx.signatories";
+        "custodian_signed: datum.custodian in tx.signatories";
+        "paid_enough: paid_lovelace >= datum.amount";
+        "unlocked: tx.validity.from >= datum.deadline";
+        "claim_ok: beneficiary_signed & unlocked & paid_enough";
+        "cancel_action: redeemer.action = \"CANCEL\"";
+        "claim_action: redeemer.action = \"CLAIM\"";
+        "claim_selected: claim_action & claim_ok";
+        "cancel_selected: cancel_action & custodian_signed";
+        "authorized: claim_selected | cancel_selected";
+        "require[\"vault action unauthorized\"] authorized" ]
+  in
+  let mutated =
+    String.concat "\n"
+      [ "credentials: credential' tx.outputs.address";
+        "matches: credentials = datum.beneficiary";
+        "selected: tx.outputs.value where matches";
+        "paid: +/ selected"; "paid_lovelace: lovelace' paid";
+        "beneficiary_signed: datum.beneficiary in tx.signatories";
+        "custodian_signed: datum.custodian in tx.signatories";
+        "paid_enough: paid_lovelace >= datum.amount";
+        "unlocked: tx.validity.from >= datum.deadline";
+        "claim_ok: beneficiary_signed & unlocked & paid_enough";
+        "claim_action: redeemer.action = \"CLAIMED\"";
+        "cancel_action: redeemer.action = \"CANCEL\"";
+        "claim_selected: claim_action & claim_ok";
+        "cancel_selected: cancel_action & custodian_signed";
+        "authorized: claim_selected | cancel_selected";
+        "require[\"vault action unauthorized\"] authorized" ]
+  in
+  expect_fail_closed "typed reordered FC05" reordered;
+  expect_fail_closed "action literal near-miss" mutated;
+  let misleading_path = "misleading-fc05-CLAIM-CANCEL.karda" in
+  let misleading_source = "note: \"CLAIM CANCEL\"" in
+  (match
+     try Ok (Surface.compile_auto ~path:misleading_path misleading_source)
+     with Invalid_argument message -> Error message
+   with
+   | Ok outcome ->
+       assert_equal ~msg:"misleading filename and text: artifact unexpectedly emitted"
+         None outcome.artifacts;
+       let diagnostic =
+         String.concat "; "
+           (List.map Cabol_backend.Diagnostic.to_string outcome.diagnostics)
+       in
+       assert_bool "misleading filename and text: diagnostic is located"
+         (diagnostic <> "" && contains_sub ~sub:"line " diagnostic)
+   | Error diagnostic ->
+       assert_bool "misleading filename and text: diagnostic is located"
+         (diagnostic <> "" && contains_sub ~sub:"line " diagnostic));
+  let fc03_without =
+    public_fc03_artifact ~label:"K1E FC03 without FC05 config"
+      (Surface.compile_auto ~path:public_fc03_path public_fc03_source)
+  in
+  let fc03_with =
+    public_fc03_artifact ~label:"K1E FC03 with FC05 config"
+      (Surface.compile_auto ~path:public_fc03_path
+         ~fc05_specialization:public_fc05_specialization public_fc03_source)
+  in
+  assert_equal fc03_without.uplc_text fc03_with.uplc_text;
+  assert_equal fc03_without.uplc_compact_text fc03_with.uplc_compact_text;
+  assert_equal fc03_without.source_map_v3 fc03_with.source_map_v3;
+  assert_equal fc03_without.build_fingerprint fc03_with.build_fingerprint;
+  let fc01_without =
+    public_fc03_artifact ~label:"K1E FC01 without FC05 config"
+      (Surface.compile_auto ~path:public_fc01_path
+         ~fc01_specialization:public_fc01_specialization public_fc01_source)
+  in
+  let fc01_with =
+    public_fc03_artifact ~label:"K1E FC01 with FC05 config"
+      (Surface.compile_auto ~path:public_fc01_path
+         ~fc01_specialization:public_fc01_specialization
+         ~fc05_specialization:public_fc05_specialization public_fc01_source)
+  in
+  assert_equal fc01_without.uplc_text fc01_with.uplc_text;
+  assert_equal fc01_without.uplc_compact_text fc01_with.uplc_compact_text;
+  assert_equal fc01_without.source_map_v3 fc01_with.source_map_v3;
+  assert_equal fc01_without.build_fingerprint fc01_with.build_fingerprint;
+  match
+    try
+      Ok
+        (Surface.compile_auto ~path:public_fc05_path
+           ~fc01_specialization:public_fc01_specialization public_fc05_source)
+    with Invalid_argument message -> Error message
+  with
+  | Ok _ -> assert_failure "K1E FC01 specialization must not select FC05"
+  | Error diagnostic ->
+      assert_bool "K1E FC05 retains unsupported diagnostic with FC01 config"
+        (String.length diagnostic >= String.length "KARD-E2213"
+         && String.sub diagnostic 0 (String.length "KARD-E2213") = "KARD-E2213")
+
+let test_k1e_public_fc05_specialization_diagnostics _ =
+  let assert_code label code specialization =
+    match
+      try
+        Ok
+          (Surface.compile_auto ~path:public_fc05_path
+             ~fc05_specialization:specialization public_fc05_source)
+      with Invalid_argument message -> Error message
+    with
+    | Ok _ -> assert_failure (label ^ ": expected configured error")
+    | Error message ->
+        assert_bool (label ^ ": diagnostic code is not exact in " ^ message)
+          (String.length message >= String.length code
+           && String.sub message 0 (String.length code) = code);
+        assert_bool (label ^ ": diagnostic lost real source location")
+          (contains_sub ~sub:"line 1, column 1" message)
+  in
+  assert_code "negative minimum" "KARD-E2452"
+    { public_fc05_specialization with minimum = Z.neg Z.one };
+  let huge = Z.shift_left Z.one 1000 in
+  assert_code "huge deadline" "KARD-E2451"
+    { public_fc05_specialization with deadline = huge }
+
 (** A vector candidate makes the entire source vector-only: table syntax and
     arbitrary lines must not be ignored before or after the candidate. *)
 let test_vector_compile_auto_whole_source_strictness _ =
@@ -7163,8 +7635,18 @@ let suite =
            >:: test_k1d_public_fc01_live_context_matrix;
          "K1D public FC01 determinism"
            >:: test_k1d_public_fc01_determinism;
+         "K1E public FC05 surface and exact plan"
+           >:: test_k1e_public_fc05_surface_and_plan;
+         "K1E public FC05 source map and determinism"
+           >:: test_k1e_public_fc05_source_map_and_determinism;
+         "K1E public FC05 live context matrix"
+           >:: test_k1e_public_fc05_live_context_matrix;
+         "K1E public FC05 dispatch and isolation"
+           >:: test_k1e_public_fc05_dispatch_and_isolation;
+         "K1E public FC05 specialization diagnostics"
+           >:: test_k1e_public_fc05_specialization_diagnostics;
          "W11-B signer-count surface residual"
-         >:: test_w11_b_signer_count_surface;
+           >:: test_w11_b_signer_count_surface;
          "W11-B signer-count diagnostics"
          >:: test_w11_b_signer_count_diagnostics;
          "W11-B signer-count authorized tokens"

@@ -65,11 +65,13 @@ val compile_smoke :
     FC03 signer-vector shape to its live teaching-[ScriptContext Data]
     residual, and connects the exact nine-statement FC01 vesting shape only
     when callers provide the explicitly named
-    [~fc01_specialization : Fc01_live.specialization] argument.  Both live
-    routes use a bounded maximum of eight runtime rows/signers.  Other
-    well-typed canonical programs, and FC01 without specialization, fail
-    closed with the located K1B unsupported diagnostic; malformed canonical
-    ambiguity remains on the legacy fallback path. *)
+    [~fc01_specialization : Fc01_live.specialization] argument.  The exact
+    sixteen-statement FC05 claim/cancel shape is likewise connected only when
+    callers provide [~fc05_specialization : Fc05_live.specialization]; its
+    output and signer guards are each bounded at eight.  Other well-typed
+    canonical programs, and an unconfigured FC01/FC05, fail closed with the
+    located K1B unsupported diagnostic; malformed canonical ambiguity remains
+    on the legacy fallback path. *)
 module Syntax : module type of Syntax
 module Typed : module type of Typed
 module Output_mask : module type of Output_mask

@@ -1157,6 +1157,10 @@ let public_fc03_maximum = Z.of_int 8
 let public_fc03_default_path = "karda-surface.karda"
 let public_fc01_guard_id = "karda-public-fc01"
 let public_fc01_maximum = Z.of_int 8
+let public_fc05_output_guard_id = "karda-public-fc05-outputs"
+let public_fc05_signer_guard_id = "karda-public-fc05-signers"
+let public_fc05_output_maximum = Z.of_int 8
+let public_fc05_signer_maximum = Z.of_int 8
 
 let is_syntax_fc01_shape (program : Syntax.program) : bool =
   let named name expression =
@@ -1236,7 +1240,7 @@ let is_syntax_fc01_shape (program : Syntax.program) : bool =
   | _ -> false
 
 (* These are deliberately only dispatch predicates.  They mirror the parsed
-   FC01/FC03 forms without lowering them; the corresponding [*_live] modules
+   FC01/FC03/FC05 forms without lowering them; the corresponding [*_live] modules
    remain the single owners of schema construction, Typed validation, Array
    IR lowering, strict graph extraction, limits, and live residual compiling.
    Dispatch therefore cannot be selected by source substrings, filenames, or
@@ -1303,29 +1307,174 @@ let is_syntax_fc03_shape (program : Syntax.program) : bool =
       && named "enough" require.predicate
   | _ -> false
 
-type canonical_route = [ `Fc01 | `Fc03 | `Unsupported ]
+let is_syntax_fc05_shape (program : Syntax.program) : bool =
+  let named name expression =
+    match expression.Syntax.node with
+    | Syntax.Name actual -> String.equal name actual
+    | _ -> false
+  in
+  let projection path expression =
+    match expression.Syntax.node with
+    | Syntax.Projection actual -> actual = path
+    | _ -> false
+  in
+  let string_literal expected expression =
+    match expression.Syntax.node with
+    | Syntax.String_literal actual -> String.equal expected actual
+    | _ -> false
+  in
+  let binding name = function
+    | { Syntax.node = Syntax.Binding value; _ }
+      when String.equal name value.name.node -> Some value.value
+    | _ -> None
+  in
+  let boolean_and left right expression =
+    match expression.Syntax.node with
+    | Syntax.Boolean_and (actual_left, actual_right) ->
+        named left actual_left && named right actual_right
+    | _ -> false
+  in
+  let boolean_or left right expression =
+    match expression.Syntax.node with
+    | Syntax.Boolean_or (actual_left, actual_right) ->
+        named left actual_left && named right actual_right
+    | _ -> false
+  in
+  match program with
+  | [ credentials; matches; selected; paid; paid_lovelace;
+      beneficiary_signed; custodian_signed; paid_enough; unlocked; claim_ok;
+      claim_action; cancel_action; claim_selected; cancel_selected; authorized;
+      { Syntax.node = Syntax.Require require; _ } ] ->
+      let credentials_form =
+        match binding "credentials" credentials with
+        | Some { Syntax.node = Syntax.Credential_each address; _ } ->
+            projection [ "tx"; "outputs"; "address" ] address
+        | _ -> false
+      in
+      let matches_form =
+        match binding "matches" matches with
+        | Some { Syntax.node = Syntax.Equality_each (left, right); _ } ->
+            named "credentials" left
+            && projection [ "datum"; "beneficiary" ] right
+        | _ -> false
+      in
+      let selected_form =
+        match binding "selected" selected with
+        | Some { Syntax.node = Syntax.Mask_where (source, mask); _ } ->
+            projection [ "tx"; "outputs"; "value" ] source
+            && named "matches" mask
+        | _ -> false
+      in
+      let paid_form =
+        match binding "paid" paid with
+        | Some { Syntax.node = Syntax.Reduction (Syntax.Sum, operand); _ } ->
+            named "selected" operand
+        | _ -> false
+      in
+      let paid_lovelace_form =
+        match binding "paid_lovelace" paid_lovelace with
+        | Some { Syntax.node = Syntax.Lovelace_of operand; _ } ->
+            named "paid" operand
+        | _ -> false
+      in
+      let beneficiary_signed_form =
+        match binding "beneficiary_signed" beneficiary_signed with
+        | Some { Syntax.node = Syntax.Membership (left, right); _ } ->
+            projection [ "datum"; "beneficiary" ] left
+            && projection [ "tx"; "signatories" ] right
+        | _ -> false
+      in
+      let custodian_signed_form =
+        match binding "custodian_signed" custodian_signed with
+        | Some { Syntax.node = Syntax.Membership (left, right); _ } ->
+            projection [ "datum"; "custodian" ] left
+            && projection [ "tx"; "signatories" ] right
+        | _ -> false
+      in
+      let paid_enough_form =
+        match binding "paid_enough" paid_enough with
+        | Some { Syntax.node = Syntax.Greater_equal (left, right); _ } ->
+            named "paid_lovelace" left
+            && projection [ "datum"; "amount" ] right
+        | _ -> false
+      in
+      let unlocked_form =
+        match binding "unlocked" unlocked with
+        | Some { Syntax.node = Syntax.Greater_equal (left, right); _ } ->
+            projection [ "tx"; "validity"; "from" ] left
+            && projection [ "datum"; "deadline" ] right
+        | _ -> false
+      in
+      (* [Syntax.parse] folds infix [&] from the left, so the canonical source
+         is [(beneficiary_signed & unlocked) & paid_enough]. *)
+      let claim_ok_form =
+        match binding "claim_ok" claim_ok with
+        | Some { Syntax.node = Syntax.Boolean_and
+                    ( { Syntax.node = Syntax.Boolean_and (left, middle); _ },
+                      right ); _ } ->
+            named "beneficiary_signed" left
+            && named "unlocked" middle
+            && named "paid_enough" right
+        | _ -> false
+      in
+      let action_form name literal statement =
+        match binding name statement with
+        | Some { Syntax.node = Syntax.Equality_each (left, right); _ } ->
+            projection [ "redeemer"; "action" ] left
+            && string_literal literal right
+        | _ -> false
+      in
+      let claim_selected_form =
+        match binding "claim_selected" claim_selected with
+        | Some expression -> boolean_and "claim_action" "claim_ok" expression
+        | None -> false
+      in
+      let cancel_selected_form =
+        match binding "cancel_selected" cancel_selected with
+        | Some expression ->
+            boolean_and "cancel_action" "custodian_signed" expression
+        | None -> false
+      in
+      let authorized_form =
+        match binding "authorized" authorized with
+        | Some expression -> boolean_or "claim_selected" "cancel_selected" expression
+        | None -> false
+      in
+      credentials_form && matches_form && selected_form && paid_form
+      && paid_lovelace_form && beneficiary_signed_form && custodian_signed_form
+      && paid_enough_form && unlocked_form && claim_ok_form
+      && action_form "claim_action" "CLAIM" claim_action
+      && action_form "cancel_action" "CANCEL" cancel_action
+      && claim_selected_form && cancel_selected_form && authorized_form
+      && named "authorized" require.predicate
+      && String.equal require.message.node "vault action unauthorized"
+  | _ -> false
+
+type canonical_route = [ `Fc01 | `Fc03 | `Fc05 | `Unsupported ]
 
 let canonical_route (program : Syntax.program) : canonical_route =
   match program with
   | [] -> `Unsupported
   | _ when is_syntax_fc01_shape program -> `Fc01
   | _ when is_syntax_fc03_shape program -> `Fc03
+  | _ when is_syntax_fc05_shape program -> `Fc05
   | _ ->
-      (* Preserve K1B's exact ordinary typed errors for non-FC01/FC03 canonical
+      (* Preserve K1B's exact ordinary typed errors for non-FC01/FC03/FC05 canonical
          programs before the fail-closed remainder. *)
       (match Typed.check_program program with
        | Error error -> raise (Invalid_argument (Typed.string_of_error error))
        | Ok _ -> `Unsupported)
 
-(** Prefer the bounded, structurally recognized canonical FC01/FC03 plan and
-    route it through the existing live teaching-ScriptContext residual. FC01
-    requires explicit compile-time teaching specialization; remaining
+(** Prefer the bounded, structurally recognized canonical FC01/FC03/FC05 plan
+    and route it through the existing live teaching-ScriptContext residual.
+    FC01 and FC05 require explicit compile-time teaching specialization; remaining
     well-typed canonical programs retain the exact K1B fail-closed diagnostic.
     Otherwise preserve the vector residual SC → TABLE/SCHEMA residual path. A
     source containing a vector candidate never falls back after a vector
     diagnostic. Fixture residual demos stamp Fixture_residual. *)
 let compile_auto ?(name = "Karda-surface-residual")
-    ?(path = public_fc03_default_path) ?fc01_specialization (src : string) :
+    ?(path = public_fc03_default_path) ?fc01_specialization
+    ?fc05_specialization (src : string) :
     Compile.compile_outcome =
   match Syntax.parse src with
   | Ok ((first_statement :: _) as program) ->
@@ -1366,6 +1515,34 @@ let compile_auto ?(name = "Karda-surface-residual")
                   raise (Invalid_argument (Fc03_live.string_of_error error))
               | Ok compiled ->
                   { artifacts = Some (Fc03_live.artifact compiled); diagnostics = [] }))
+       | `Fc05 ->
+           (match fc05_specialization with
+            | None ->
+                let error : Typed.error =
+                  { code = "KARD-E2213";
+                    span = first_statement.Syntax.span;
+                    message =
+                      "canonical lowering through Surface.compile_auto is not yet supported" }
+                in
+                raise (Invalid_argument (Typed.string_of_error error))
+            | Some specialization ->
+                (match
+                   Fc05_live.lower_source ~path
+                     ~output_guard_id:public_fc05_output_guard_id
+                     ~signer_guard_id:public_fc05_signer_guard_id
+                     ~output_maximum:public_fc05_output_maximum
+                     ~signer_maximum:public_fc05_signer_maximum
+                     ~specialization src
+                 with
+                 | Error error ->
+                     raise (Invalid_argument (Fc05_live.string_of_error error))
+                 | Ok plan ->
+                     (match Fc05_live.compile plan with
+                      | Error error ->
+                          raise (Invalid_argument (Fc05_live.string_of_error error))
+                      | Ok compiled ->
+                          { artifacts = Some (Fc05_live.artifact compiled);
+                            diagnostics = [] })))
        | `Unsupported ->
         let error : Typed.error =
           { code = "KARD-E2213";
