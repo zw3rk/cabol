@@ -142,7 +142,22 @@ let is_digit c = c >= '0' && c <= '9'
 let is_ident_start c = is_lowercase c || is_uppercase c || c = '_'
 let is_ident_char c = is_ident_start c || is_digit c
 let is_lower_identifier s =
-  String.length s > 0 && is_lowercase s.[0]
+  let length = String.length s in
+  let rec scan index =
+    if index = length then true
+    else if s.[index] = '_' then
+      index > 0 && index + 1 < length && s.[index + 1] <> '_'
+      && scan (index + 1)
+    else if is_lowercase s.[index] || is_digit s.[index] then
+      scan (index + 1)
+    else false
+  in
+  length > 0 && is_lowercase s.[0] && scan 1
+
+let invalid_lower_identifier_message ~kind name =
+  Printf.sprintf
+    "invalid %s `%s`: expected lower_snake_case (lowercase ASCII words separated by single underscores; digits allowed)"
+    kind name
 
 let is_variable_identifier s =
   String.length s > 0 && (is_uppercase s.[0] || s.[0] = '_')
@@ -419,6 +434,10 @@ let determinism_of_string = function
   | "multi" -> Some Multi
   | "nondet" -> Some Nondet
   | _ -> None
+let token_at parser offset =
+  let index = parser.index + offset in
+  if index < Array.length parser.tokens then Some parser.tokens.(index).kind
+  else None
 let rec parse_term parser =
   match (current parser).kind with
   | Integer_token text ->
@@ -446,9 +465,19 @@ let rec parse_term parser =
           }
       else
         located (Atom name) name_tok.span
+  | Ident name when is_variable_identifier name
+                  && (match token_at parser 1 with
+                      | Some Left_paren -> true
+                      | _ -> false) ->
+      let tok = current parser in
+      fail tok.span
+        (invalid_lower_identifier_message ~kind:"compound term name" name)
   | Ident name when is_variable_identifier name ->
       let tok = advance parser in
       located (Variable name) tok.span
+  | Ident name ->
+      let tok = advance parser in
+      fail tok.span (invalid_lower_identifier_message ~kind:"term name" name)
   | _ ->
       let tok = current parser in
       fail tok.span
@@ -482,9 +511,7 @@ and parse_terms parser =
 let parse_atom parser =
   let name, name_span = expect_ident parser "a lower-case predicate name" in
   if not (is_lower_identifier name) then
-    fail name_span
-      (Printf.sprintf "invalid predicate name `%s`: predicate names must start with a lower-case letter"
-         name)
+    fail name_span (invalid_lower_identifier_message ~kind:"predicate name" name)
   else ();
   if not (is_token (current parser).kind Left_paren) then
     let tok = current parser in
@@ -548,18 +575,14 @@ let parse_aggregate_goal parser ~negated ~start_span =
   located
     { negated; atom = relation; aggregate = Some aggregate; comparison = None }
     goal_span
-let token_at parser offset =
-  let index = parser.index + offset in
-  if index < Array.length parser.tokens then Some parser.tokens.(index).kind
-  else None
 let looks_like_aggregate parser =
   match (token_at parser 0, token_at parser 1, token_at parser 2, token_at parser 3) with
-  | Some (Ident ("count" | "sum")), Some Left_paren, Some (Ident relation), Some Left_paren ->
-      is_lower_identifier relation
+  | Some (Ident ("count" | "sum")), Some Left_paren, Some (Ident _), Some Left_paren ->
+      true
   | _ -> false
 let looks_like_relation_goal parser =
   match (token_at parser 0, token_at parser 1) with
-  | Some (Ident name), Some Left_paren -> is_lower_identifier name
+  | Some (Ident _), Some Left_paren -> true
   | _ -> false
 let looks_like_compound_comparison parser =
   let rec scan offset depth =
@@ -662,7 +685,7 @@ let parse_arguments parser =
       in
       if not (is_lower_identifier type_name) then
         fail type_span
-          "invalid type name: expected a lower-case type identifier"
+          (invalid_lower_identifier_message ~kind:"type name" type_name)
       else ();
       if not (is_token (current parser).kind Double_colon) then
         let tok = current parser in
@@ -714,9 +737,7 @@ let parse_predicate_decl parser =
   in
   let name, name_span = expect_ident parser "a predicate name after `pred`" in
   if not (is_lower_identifier name) then
-    fail name_span
-      (Printf.sprintf "invalid predicate name `%s`: predicate names must start with a lower-case letter"
-         name)
+    fail name_span (invalid_lower_identifier_message ~kind:"predicate name" name)
   else ();
   if not (is_token (current parser).kind Left_paren) then
     let tok = current parser in

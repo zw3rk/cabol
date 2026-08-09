@@ -5465,6 +5465,107 @@ let syntax_assert_error ~source ~contains =
         (contains_substr message contains);
       error
 
+let assert_error_span ~source ~contains ~start_line ~start_column ~end_line
+    ~end_column =
+  let error = syntax_assert_error ~source ~contains in
+  assert_equal "syntax-test.clog" error.span.start_pos.filename;
+  assert_equal start_line error.span.start_pos.line;
+  assert_equal start_column error.span.start_pos.column;
+  assert_equal end_line error.span.end_pos.line;
+  assert_equal end_column error.span.end_pos.column;
+  error
+
+let assert_lower_snake_case_error ~source ~start_column ~end_column =
+  assert_error_span ~source ~contains:"lower_snake_case" ~start_line:1
+    ~start_column ~end_line:1 ~end_column
+
+let test_syntax_lower_snake_case_valid_names _ =
+  let program =
+    syntax_parse_ok
+      "pred tx_signatory(p2pkh::in, phase_2::out) is det.\n\
+       tx_signatory(p2pkh_value, wrap_2(foo_3)).\n"
+  in
+  assert_equal 2 (List.length program)
+
+let test_syntax_lower_snake_case_predicate_names _ =
+  let invalid_names = [ "camelCase"; "trailing_"; "double__gap"; "CamelCase" ] in
+  List.iter
+    (fun name ->
+      ignore
+        (syntax_assert_error
+           ~source:(Printf.sprintf "pred %s(integer::in) is det.\n" name)
+           ~contains:"lower_snake_case"))
+    invalid_names;
+  let error =
+    assert_lower_snake_case_error
+      ~source:"pred camelCase(integer::in) is det.\n" ~start_column:6
+      ~end_column:15
+  in
+  assert_bool "predicate diagnostic names the invalid identifier"
+    (contains_substr error.message "invalid predicate name `camelCase`")
+
+let test_syntax_lower_snake_case_predicate_usage _ =
+  ignore
+    (assert_error_span
+       ~source:
+         "pred p(integer::in) is det.\n\
+          p(X) :- camelCase(X).\n"
+       ~contains:"lower_snake_case" ~start_line:2 ~start_column:9
+       ~end_line:2 ~end_column:18);
+  ignore
+    (syntax_assert_error
+       ~source:
+         "pred p(integer::in) is det.\n\
+          p(X) :- CamelCase(X).\n"
+       ~contains:"lower_snake_case")
+
+let test_syntax_lower_snake_case_terms_and_types _ =
+  ignore
+    (assert_error_span
+       ~source:
+         "pred p(camelCase::in) is det.\n"
+       ~contains:"lower_snake_case" ~start_line:1 ~start_column:8
+       ~end_line:1 ~end_column:17);
+  ignore
+    (syntax_assert_error
+       ~source:
+         "pred p(integer::in) is det.\n\
+          p(camelCase).\n"
+       ~contains:"lower_snake_case");
+  ignore
+    (assert_error_span
+       ~source:
+         "pred p(integer::in) is det.\n\
+          p(CamelCase(X)).\n"
+       ~contains:"lower_snake_case" ~start_line:2 ~start_column:3
+       ~end_line:2 ~end_column:12);
+  ignore
+    (assert_error_span
+       ~source:
+         "pred p(integer::in) is det.\n\
+          p(_functor(X)).\n"
+       ~contains:"lower_snake_case" ~start_line:2 ~start_column:3
+       ~end_line:2 ~end_column:11);
+  ignore
+    (syntax_assert_error
+       ~source:
+         "pred p(integer::in) is det.\n\
+          p(double__gap).\n"
+       ~contains:"lower_snake_case")
+
+let test_syntax_lower_snake_case_comparison_and_aggregate _ =
+  ignore
+    (assert_error_span
+       ~source:
+         "pred p(integer::in) is det.\n\
+          q(X) :- foo(X) >= CamelCase(X).\n"
+       ~contains:"lower_snake_case" ~start_line:2 ~start_column:19
+       ~end_line:2 ~end_column:28);
+  ignore
+    (assert_error_span
+       ~source:"?- count(CamelCase(X), C).\n" ~contains:"lower_snake_case"
+       ~start_line:1 ~start_column:10 ~end_line:1 ~end_column:19)
+
 let syntax_term_equal
     (left : Cardalog_syntax.term Cardalog_syntax.located)
     (right : Cardalog_syntax.term Cardalog_syntax.located) =
@@ -5783,8 +5884,18 @@ let test_syntax_legacy_surface_is_unchanged _ =
   let compiled = Surface.compile source in
   assert_bool "legacy Surface.compile still emits artifacts"
     (Option.is_some compiled.artifacts);
+  let mixed_case_source = "FACT CamelCase(1).\nTHRESHOLD 1.\n" in
+  (match Surface.parse mixed_case_source with
+  | Ok [ Surface.Fact { pred; args = [ 1 ]; _ }; Surface.Threshold { value = 1; _ } ] ->
+      assert_equal "CamelCase" pred
+  | Ok _ -> assert_failure "legacy Surface mixed-case AST shape changed"
+  | Error error ->
+      assert_failure (Surface.parse_error_message error));
+  let mixed_case_compiled = Surface.compile mixed_case_source in
+  assert_bool "legacy Surface.compile accepts mixed-case predicate"
+    (Option.is_some mixed_case_compiled.artifacts);
   ignore
-    (syntax_assert_error ~source ~contains:"predicate names must start")
+    (syntax_assert_error ~source ~contains:"lower_snake_case")
 
 
 
@@ -5826,6 +5937,16 @@ let suite =
          "rule allowed(X) derive → accept" >:: test_rule_derive_allowed;
          "rule body miss → reject" >:: test_rule_miss_reject;
          "witness label stable + reject compile" >:: test_witness_label_stable;
+         "C2 syntax accepts canonical lower_snake_case names"
+         >:: test_syntax_lower_snake_case_valid_names;
+         "C2 syntax rejects invalid predicate names with spans"
+         >:: test_syntax_lower_snake_case_predicate_names;
+         "C2 syntax rejects invalid predicate usages"
+         >:: test_syntax_lower_snake_case_predicate_usage;
+         "C2 syntax rejects invalid term and type names"
+         >:: test_syntax_lower_snake_case_terms_and_types;
+         "C2 syntax rejects invalid comparison and aggregate names"
+         >:: test_syntax_lower_snake_case_comparison_and_aggregate;
          "CLOG-ID-02 syntax declarations" >:: test_syntax_declarations;
          "CLOG-ID-02 syntax terms and Horn clauses"
          >:: test_syntax_terms_and_horn;
