@@ -34,7 +34,7 @@ let usage () =
   prerr_endline
     "Usage:\n\
     \  cardalog explain FILE\n\
-    \  cardalog compile FILE [-o OUT.uplc] [--source-map]\n\
+    \  cardalog compile FILE [--flagship fc01|fc03|fc05] [-o OUT.uplc] [--source-map]\n\
     \  cardalog plan FILE --flagship fc01|fc03|fc05\n\
     \  cardalog version\n\
     \  cardalog help"
@@ -104,7 +104,7 @@ let cmd_explain (path : string) : int =
     residual's accept/reject outcome is decided on-chain by the fold; the
     host only projects the columns. A parse/resolve error raises
     [Invalid_argument] ([Surface.compile] convention) → non-zero exit. *)
-let cmd_compile (path : string) (out_opt : string option)
+let cmd_compile_legacy (path : string) (out_opt : string option)
     ~(source_map : bool) : int =
   let src = read_file path in
   let outcome =
@@ -166,29 +166,33 @@ let cmd_compile (path : string) (out_opt : string option)
              print_diagnostics out.diagnostics;
              0)
 
-(** Parse [compile FILE [-o OUT] [--source-map]]. Returns [Error msg] on any
-    bad combination (missing FILE, unknown flag, duplicate option). *)
-let parse_compile_args (args : string list) :
-    (string * string option * bool, string) result =
-  let rec loop path out source_map = function
-    | [] -> (
-        match path with
-        | None -> Error "cardalog compile: missing FILE"
-        | Some p -> Ok (p, out, source_map))
-    | "-o" :: out_path :: rest ->
-        if out <> None then Error "cardalog compile: duplicate -o"
-        else loop path (Some out_path) source_map rest
-    | "-o" :: [] -> Error "cardalog compile: -o requires an argument"
-    | "--source-map" :: rest ->
-        if source_map then Error "cardalog compile: duplicate --source-map"
-        else loop path out true rest
-    | flag :: _ when String.length flag > 0 && flag.[0] = '-' ->
-        Error (Printf.sprintf "cardalog compile: unknown flag %S" flag)
-    | file :: rest ->
-        if path <> None then Error "cardalog compile: unexpected extra argument"
-        else loop (Some file) out source_map rest
-  in
-  loop None None false args
+let cmd_compile_flagship (path : string) (out_opt : string option)
+    ~(source_map : bool) (flagship : Cardalog_tooling.flagship) : int =
+  match Cardalog_tooling.compile_flagship ~input_file:path flagship with
+  | Error message ->
+      prerr_endline (Printf.sprintf "cardalog compile: %s" message);
+      1
+  | Ok artifact ->
+      let uplc_path =
+        match out_opt with
+        | Some p -> Some p
+        | None when source_map -> Some (default_uplc_path path)
+        | None -> None
+      in
+      write_uplc ~path_opt:uplc_path artifact.uplc_text;
+      Printf.printf "stamp=%s ok\n"
+        (Cabol_backend.Backend_artifacts.cli_stamp_of_option
+           artifact.residual_mode);
+      if source_map then
+        match uplc_path with
+        | None ->
+            prerr_endline
+              "cardalog compile: --source-map requires a file output (-o or default .uplc path)";
+            1
+        | Some uplc ->
+            write_text ~path:(uplc ^ ".map") artifact.source_map;
+            0
+      else 0
 
 let main () =
   match Array.to_list Sys.argv with
@@ -205,12 +209,14 @@ let main () =
       prerr_endline "Usage: cardalog explain FILE";
       1
   | _ :: "compile" :: rest -> (
-      match parse_compile_args rest with
+      match Cardalog_tooling.parse_compile_args rest with
       | Error msg ->
-          prerr_endline msg;
+          prerr_endline (Printf.sprintf "cardalog compile: %s" msg);
           1
-      | Ok (path, out_opt, source_map) ->
-          cmd_compile path out_opt ~source_map)
+      | Ok { input_file = path; output_file = out_opt; source_map; flagship = None } ->
+          cmd_compile_legacy path out_opt ~source_map
+      | Ok { input_file = path; output_file = out_opt; source_map; flagship = Some flagship } ->
+          cmd_compile_flagship path out_opt ~source_map flagship)
   | _ :: "plan" :: rest -> Cabol_cardalog.Cardalog_tooling.run_plan rest
   | _ :: other :: _ ->
       prerr_endline (Printf.sprintf "cardalog: unknown command %S" other);

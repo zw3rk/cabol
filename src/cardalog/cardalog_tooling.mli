@@ -1,5 +1,22 @@
 (** Private additive CLI tooling. *)
 
+type flagship = Fc01 | Fc03 | Fc05
+
+type compile_options = {
+  input_file : string;
+  output_file : string option;
+  source_map : bool;
+  flagship : flagship option;
+}
+
+type compile_artifact = {
+  uplc_text : string;
+  source_map : string;
+  residual_mode : Cabol_backend.Backend_artifacts.residual_mode option;
+}
+
+val parse_compile_args : string list -> (compile_options, string) result
+val compile_flagship : input_file:string -> flagship -> (compile_artifact, string) result
 val run_plan : string list -> int
 
 module For_test : sig

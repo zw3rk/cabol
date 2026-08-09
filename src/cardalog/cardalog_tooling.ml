@@ -491,30 +491,93 @@ let report_error message =
 
 type flagship = Fc01 | Fc03 | Fc05
 
-let parse_args args =
-  let rec loop index file selected = function
-    | [] ->
-        (match file, selected with
-         | None, _ -> Error (Printf.sprintf "missing FILE (argument %d)" index)
-         | Some _, None -> Error (Printf.sprintf "missing --flagship (argument %d)" index)
-         | Some path, Some flagship -> Ok (path, flagship))
-    | "--flagship" :: [] -> Error (Printf.sprintf "--flagship requires a value (argument %d)" index)
-    | "--flagship" :: value :: rest ->
-        if selected <> None then Error (Printf.sprintf "duplicate --flagship (argument %d)" index)
-        else
-          let parsed = match value with
-            | "fc01" -> Some Fc01 | "fc03" -> Some Fc03 | "fc05" -> Some Fc05 | _ -> None
-          in
-          (match parsed with
-           | None -> Error (Printf.sprintf "unknown --flagship value %S (argument %d)" value (index + 1))
-           | Some parsed -> loop (index + 2) file (Some parsed) rest)
-    | token :: _ when String.length token > 0 && token.[0] = '-' ->
-        Error (Printf.sprintf "unknown option %S (argument %d)" token index)
-    | path :: rest ->
-        if file <> None then Error (Printf.sprintf "multiple FILE arguments (argument %d)" index)
-        else loop (index + 1) (Some path) selected rest
+let flagship_of_string = function
+  | "fc01" -> Some Fc01
+  | "fc03" -> Some Fc03
+  | "fc05" -> Some Fc05
+  | _ -> None
+
+type parser_config = {
+  allow_compile_options : bool;
+  require_flagship : bool;
+  indexed_errors : bool;
+  unknown_option_label : string;
+  multiple_file_message : string;
+}
+
+type parsed_arguments = {
+  input_file : string option;
+  output_file : string option;
+  source_map : bool;
+  flagship : flagship option;
+}
+
+let parse_args config args =
+  let indexed_errors = config.indexed_errors || List.exists (( = ) "--flagship") args in
+  let error index message =
+    if indexed_errors then Error (Printf.sprintf "%s (argument %d)" message index)
+    else Error message
   in
-  loop 1 None None args
+  let rec loop index file output_file source_map selected = function
+    | [] ->
+        (match file, selected, config.require_flagship with
+         | None, _, _ -> error index "missing FILE"
+         | Some _, None, true -> error index "missing --flagship"
+         | Some input_file, flagship, false ->
+             Ok { input_file = Some input_file; output_file; source_map; flagship }
+         | Some input_file, Some flagship, true ->
+             Ok { input_file = Some input_file; output_file; source_map; flagship = Some flagship })
+    | "-o" :: [] when config.allow_compile_options ->
+        error index "-o requires an argument"
+    | "-o" :: output :: rest when config.allow_compile_options ->
+        if output_file <> None then error index "duplicate -o"
+        else loop (index + 2) file (Some output) source_map selected rest
+    | "--source-map" :: rest when config.allow_compile_options ->
+        if source_map then error index "duplicate --source-map"
+        else loop (index + 1) file output_file true selected rest
+    | "--flagship" :: [] ->
+        error index "--flagship requires a value"
+    | "--flagship" :: value :: rest ->
+        if selected <> None then error index "duplicate --flagship"
+        else
+          (match flagship_of_string value with
+           | None -> error (index + 1) (Printf.sprintf "unknown --flagship value %S" value)
+           | Some parsed -> loop (index + 2) file output_file source_map (Some parsed) rest)
+    | token :: _ when String.length token > 0 && token.[0] = '-' ->
+        error index (Printf.sprintf "%s %S" config.unknown_option_label token)
+    | path :: rest ->
+        if file <> None then error index config.multiple_file_message
+        else loop (index + 1) (Some path) output_file source_map selected rest
+  in
+  loop 1 None None false None args
+
+let parse_flagship_args args =
+  let config =
+    { allow_compile_options = false; require_flagship = true; indexed_errors = true;
+      unknown_option_label = "unknown option"; multiple_file_message = "multiple FILE arguments" }
+  in
+  match parse_args config args with
+  | Error message -> Error message
+  | Ok { input_file = Some input_file; flagship = Some flagship; _ } -> Ok (input_file, flagship)
+  | Ok _ -> Error "invalid plan arguments"
+
+type compile_options = {
+  input_file : string;
+  output_file : string option;
+  source_map : bool;
+  flagship : flagship option;
+}
+
+let parse_compile_args args =
+  let config =
+    { allow_compile_options = true; require_flagship = false; indexed_errors = false;
+      unknown_option_label = "unknown flag"; multiple_file_message = "unexpected extra argument" }
+  in
+  match parse_args config args with
+  | Error message -> Error message
+  | Ok { input_file = Some input_file; output_file; source_map; flagship } ->
+      Ok { input_file; output_file; source_map; flagship }
+  | Ok _ -> Error "missing FILE"
 
 let read_file path : (string, string) result =
   try
@@ -531,10 +594,6 @@ let parse_and_check ~filename source =
       (match Checked.check_declarative_program syntax with
        | Ok checked -> Ok checked
        | Error error -> Error (Checked.string_of_error error))
-
-let canonical_mismatch ~filename message =
-  report_error (Printf.sprintf "canonical-source mismatch at %s: %s"
-    (Syntax.string_of_span (error_span filename)) message)
 
 let require_source_map_locs ~flagship = function
   | Some locs -> Ok locs
@@ -622,145 +681,183 @@ let finish_report ~flagship ~input_file ~compiled_source_file ~checked_program
           print_endline (J.to_string report);
           0
 
-let run_fc01 ~input_file (plan : Fc01_live_plan.candidate) =
-  match Fc01_live_cps.compile plan with
-  | Error error -> report_error (Fc01_live_cps.string_of_error error)
-  | Ok compiled ->
-      let plan = Fc01_live_cps.plan compiled in
-      let source_metrics = Fc01_live_cps.metrics compiled in
-      let metrics = { pretty_bytes = source_metrics.pretty_bytes; compact_bytes = source_metrics.compact_bytes;
-                      source_map_bytes = source_metrics.source_map_bytes;
-                      build_fingerprint = source_metrics.build_fingerprint } in
-      let source_artifacts = Fc01_live_cps.artifacts compiled in
-      let artifacts = { pretty_text = source_artifacts.uplc_text; compact_text = source_artifacts.compact_uplc;
-                        source_map = source_artifacts.source_map;
-                        build_fingerprint = source_artifacts.build_fingerprint } in
-      (match require_source_map_locs ~flagship:"fc01" (Fc01_live_cps.source_map_locs compiled) with
-       | Error message -> report_error message
-       | Ok locs ->
-           finish_report ~flagship:"fc01" ~input_file ~compiled_source_file:plan.filename
-             ~checked_program:plan.checked_program ~planner:(planner_json plan.analysis)
-             ~bounds:[ "tx_signatory", plan.bounds.tx_signatory; "tx_validity_lower", plan.bounds.tx_validity_lower;
-                       "tx_output", plan.bounds.tx_output; "fc01_vested", plan.bounds.fc01_vested ]
-             ~associations:(fc01_associations plan) ~metrics ~artifacts
-             ~metadata:(Fc01_live_cps.residual_mode compiled) ~serialization:(unavailable_serialization
-               "selected opaque FC01 live compiler does not provide serialization sizes")
-             ~source_map_locs:locs)
+let run_fc01 ~input_file (plan : Fc01_live_plan.candidate) compiled =
+  let source_metrics = Fc01_live_cps.metrics compiled in
+  let metrics = { pretty_bytes = source_metrics.pretty_bytes; compact_bytes = source_metrics.compact_bytes;
+                  source_map_bytes = source_metrics.source_map_bytes;
+                  build_fingerprint = source_metrics.build_fingerprint } in
+  let source_artifacts = Fc01_live_cps.artifacts compiled in
+  let artifacts = { pretty_text = source_artifacts.uplc_text; compact_text = source_artifacts.compact_uplc;
+                    source_map = source_artifacts.source_map;
+                    build_fingerprint = source_artifacts.build_fingerprint } in
+  (match require_source_map_locs ~flagship:"fc01" (Fc01_live_cps.source_map_locs compiled) with
+   | Error message -> report_error message
+   | Ok locs ->
+       finish_report ~flagship:"fc01" ~input_file ~compiled_source_file:plan.filename
+         ~checked_program:plan.checked_program ~planner:(planner_json plan.analysis)
+         ~bounds:[ "tx_signatory", plan.bounds.tx_signatory; "tx_validity_lower", plan.bounds.tx_validity_lower;
+                   "tx_output", plan.bounds.tx_output; "fc01_vested", plan.bounds.fc01_vested ]
+         ~associations:(fc01_associations plan) ~metrics ~artifacts
+         ~metadata:(Fc01_live_cps.residual_mode compiled) ~serialization:(unavailable_serialization
+           "selected opaque FC01 live compiler does not provide serialization sizes")
+         ~source_map_locs:locs)
 
-let run_fc03 ~input_file (plan : Fc03_live_plan.candidate) =
-  match Fc03_live_cps.compile plan with
-  | Error error -> report_error (Fc03_live_cps.string_of_error error)
-  | Ok compiled ->
-      let plan = Fc03_live_cps.plan compiled in
-      let source_metrics = Fc03_live_cps.metrics compiled in
-      let metrics = { pretty_bytes = source_metrics.pretty_bytes; compact_bytes = source_metrics.compact_bytes;
-                      source_map_bytes = source_metrics.source_map_bytes;
-                      build_fingerprint = source_metrics.build_fingerprint } in
-      let source_artifacts = Fc03_live_cps.artifacts compiled in
-      let artifacts = { pretty_text = source_artifacts.uplc_text; compact_text = source_artifacts.compact_uplc;
-                        source_map = source_artifacts.source_map;
-                        build_fingerprint = source_artifacts.build_fingerprint } in
-      let serial = Fc03_live_cps.serialization compiled in
-      (match require_source_map_locs ~flagship:"fc03" (Fc03_live_cps.source_map_locs compiled) with
-       | Error message -> report_error message
-       | Ok locs ->
-           finish_report ~flagship:"fc03" ~input_file ~compiled_source_file:plan.filename
-             ~checked_program:plan.checked_program ~planner:(planner_json plan.analysis)
-             ~bounds:[ "tx_signatory", plan.bounds.tx_signatory; "authorized_signer", plan.bounds.authorized_signer;
-                       "present", plan.bounds.present; "threshold_met", plan.bounds.threshold_met ]
-             ~associations:(fc03_associations plan) ~metrics ~artifacts
-             ~metadata:(Fc03_live_cps.metadata compiled).residual_mode
-             ~serialization:(serialization_json ~reason:"selected opaque FC03 live compiler did not provide serialization bytes"
-               ~flat_bytes:serial.flat_bytes ~double_cbor_bytes:serial.double_cbor_bytes)
-             ~source_map_locs:locs)
+let run_fc03 ~input_file (plan : Fc03_live_plan.candidate) compiled =
+  let source_metrics = Fc03_live_cps.metrics compiled in
+  let metrics = { pretty_bytes = source_metrics.pretty_bytes; compact_bytes = source_metrics.compact_bytes;
+                  source_map_bytes = source_metrics.source_map_bytes;
+                  build_fingerprint = source_metrics.build_fingerprint } in
+  let source_artifacts = Fc03_live_cps.artifacts compiled in
+  let artifacts = { pretty_text = source_artifacts.uplc_text; compact_text = source_artifacts.compact_uplc;
+                    source_map = source_artifacts.source_map;
+                    build_fingerprint = source_artifacts.build_fingerprint } in
+  let serial = Fc03_live_cps.serialization compiled in
+  (match require_source_map_locs ~flagship:"fc03" (Fc03_live_cps.source_map_locs compiled) with
+   | Error message -> report_error message
+   | Ok locs ->
+       finish_report ~flagship:"fc03" ~input_file ~compiled_source_file:plan.filename
+         ~checked_program:plan.checked_program ~planner:(planner_json plan.analysis)
+         ~bounds:[ "tx_signatory", plan.bounds.tx_signatory; "authorized_signer", plan.bounds.authorized_signer;
+                   "present", plan.bounds.present; "threshold_met", plan.bounds.threshold_met ]
+         ~associations:(fc03_associations plan) ~metrics ~artifacts
+         ~metadata:(Fc03_live_cps.metadata compiled).residual_mode
+         ~serialization:(serialization_json ~reason:"selected opaque FC03 live compiler did not provide serialization bytes"
+           ~flat_bytes:serial.flat_bytes ~double_cbor_bytes:serial.double_cbor_bytes)
+         ~source_map_locs:locs)
 
-let run_fc05 ~input_file (plan : Fc05_dispatch_plan.candidate) =
-  match Fc05_dispatch_cps.compile plan with
-  | Error error -> report_error (Fc05_dispatch_cps.string_of_error error)
-  | Ok compiled ->
-      let plan = Fc05_dispatch_cps.plan compiled in
-      let source_metrics = Fc05_dispatch_cps.metrics compiled in
-      let metrics = { pretty_bytes = source_metrics.pretty_bytes; compact_bytes = source_metrics.compact_bytes;
-                      source_map_bytes = source_metrics.source_map_bytes;
-                      build_fingerprint = source_metrics.build_fingerprint } in
-      let source_artifacts = Fc05_dispatch_cps.artifacts compiled in
-      let artifacts = { pretty_text = source_artifacts.uplc_text; compact_text = source_artifacts.compact_uplc;
-                        source_map = source_artifacts.source_map;
-                        build_fingerprint = source_artifacts.build_fingerprint } in
-      let serial = Fc05_dispatch_cps.serialization compiled in
-      let associations = list [ association_json "claim" plan.claim; association_json "cancel" plan.cancel ] in
-      (match require_source_map_locs ~flagship:"fc05" (Fc05_dispatch_cps.source_map_locs compiled) with
-       | Error message -> report_error message
-       | Ok locs ->
-           finish_report ~flagship:"fc05" ~input_file ~compiled_source_file:plan.filename
-             ~checked_program:plan.checked_program
-             ~planner:(obj [ field "claim" (planner_json plan.claim.analysis);
-                             field "cancel" (planner_json plan.cancel.analysis);
-                             field "branch_labels" (list [
-                               obj [ field "label" (str "claim"); field "span" (span_json plan.spans.claim_branch) ];
-                               obj [ field "label" (str "cancel"); field "span" (span_json plan.spans.cancel_branch) ] ]) ])
-             ~bounds:[ "tx_signatory", plan.bounds.tx_signatory; "tx_redeemer_int", plan.bounds.tx_redeemer_int;
-                       "claim_tag", plan.bounds.claim_tag; "cancel_tag", plan.bounds.cancel_tag;
-                       "selected_claim", plan.bounds.selected_claim; "selected_cancel", plan.bounds.selected_cancel ]
-             ~associations ~metrics ~artifacts
-             ~metadata:(Fc05_dispatch_cps.metadata compiled).residual_mode
-             ~serialization:(serialization_json ~reason:"selected opaque FC05 live compiler did not provide serialization sizes"
-               ~flat_bytes:serial.flat_bytes ~double_cbor_bytes:serial.double_cbor_bytes)
-             ~source_map_locs:locs)
+let run_fc05 ~input_file (plan : Fc05_dispatch_plan.candidate) compiled =
+  let source_metrics = Fc05_dispatch_cps.metrics compiled in
+  let metrics = { pretty_bytes = source_metrics.pretty_bytes; compact_bytes = source_metrics.compact_bytes;
+                  source_map_bytes = source_metrics.source_map_bytes;
+                  build_fingerprint = source_metrics.build_fingerprint } in
+  let source_artifacts = Fc05_dispatch_cps.artifacts compiled in
+  let artifacts = { pretty_text = source_artifacts.uplc_text; compact_text = source_artifacts.compact_uplc;
+                    source_map = source_artifacts.source_map;
+                    build_fingerprint = source_artifacts.build_fingerprint } in
+  let serial = Fc05_dispatch_cps.serialization compiled in
+  let associations = list [ association_json "claim" plan.claim; association_json "cancel" plan.cancel ] in
+  (match require_source_map_locs ~flagship:"fc05" (Fc05_dispatch_cps.source_map_locs compiled) with
+   | Error message -> report_error message
+   | Ok locs ->
+       finish_report ~flagship:"fc05" ~input_file ~compiled_source_file:plan.filename
+         ~checked_program:plan.checked_program
+         ~planner:(obj [ field "claim" (planner_json plan.claim.analysis);
+                         field "cancel" (planner_json plan.cancel.analysis);
+                         field "branch_labels" (list [
+                           obj [ field "label" (str "claim"); field "span" (span_json plan.spans.claim_branch) ];
+                           obj [ field "label" (str "cancel"); field "span" (span_json plan.spans.cancel_branch) ] ]) ])
+         ~bounds:[ "tx_signatory", plan.bounds.tx_signatory; "tx_redeemer_int", plan.bounds.tx_redeemer_int;
+                   "claim_tag", plan.bounds.claim_tag; "cancel_tag", plan.bounds.cancel_tag;
+                   "selected_claim", plan.bounds.selected_claim; "selected_cancel", plan.bounds.selected_cancel ]
+         ~associations ~metrics ~artifacts
+         ~metadata:(Fc05_dispatch_cps.metadata compiled).residual_mode
+         ~serialization:(serialization_json ~reason:"selected opaque FC05 live compiler did not provide serialization sizes"
+           ~flat_bytes:serial.flat_bytes ~double_cbor_bytes:serial.double_cbor_bytes)
+         ~source_map_locs:locs)
+
+type compile_artifact = {
+  uplc_text : string;
+  source_map : string;
+  residual_mode : Backend.Backend_artifacts.residual_mode option;
+}
+
+type canonical_compiled =
+  | Compiled_fc01 of Fc01_live_plan.candidate * Fc01_live_cps.compiled
+  | Compiled_fc03 of Fc03_live_plan.candidate * Fc03_live_cps.compiled
+  | Compiled_fc05 of Fc05_dispatch_plan.candidate * Fc05_dispatch_cps.compiled
+
+let canonical_mismatch_message ~filename message =
+  Printf.sprintf "canonical-source mismatch at %s: %s"
+    (Syntax.string_of_span (error_span filename)) message
+
+let compile_canonical_checked ~input_file ~source ~checked_input flagship =
+  match flagship with
+  | Fc01 ->
+      (match Fc01_live_plan.build () with
+       | Error error -> Error (Fc01_live_plan.string_of_error error)
+       | Ok plan ->
+           if source <> Fc01_live_plan.canonical_source then
+             Error (canonical_mismatch_message ~filename:input_file
+                      "selected fc01_live.clog source bytes differ from the retained canonical source")
+           else if semantic_checked_program checked_input <>
+                   semantic_checked_program plan.checked_program then
+             Error (canonical_mismatch_message ~filename:input_file
+                      "selected fc01_live.clog checked semantic structure differs")
+           else
+             (match Fc01_live_cps.compile plan with
+              | Error error -> Error (Fc01_live_cps.string_of_error error)
+              | Ok compiled -> Ok (Compiled_fc01 (plan, compiled))))
+  | Fc03 ->
+      (match Fc03_live_plan.build () with
+       | Error error -> Error (Fc03_live_plan.string_of_error error)
+       | Ok plan ->
+           if source <> Fc03_live_plan.canonical_source then
+             Error (canonical_mismatch_message ~filename:input_file
+                      "selected fc03_live.clog source bytes differ from the retained canonical source")
+           else if semantic_checked_program checked_input <>
+                   semantic_checked_program plan.checked_program then
+             Error (canonical_mismatch_message ~filename:input_file
+                      "selected fc03_live.clog checked semantic structure differs")
+           else
+             (match Fc03_live_cps.compile plan with
+              | Error error -> Error (Fc03_live_cps.string_of_error error)
+              | Ok compiled -> Ok (Compiled_fc03 (plan, compiled))))
+  | Fc05 ->
+      (match Fc05_dispatch_plan.build () with
+       | Error error -> Error (Fc05_dispatch_plan.string_of_error error)
+       | Ok plan ->
+           if source <> Fc05_dispatch_plan.canonical_source then
+             Error (canonical_mismatch_message ~filename:input_file
+                      "selected fc05_dispatch_live.clog source bytes differ from the retained canonical source")
+           else if semantic_checked_program checked_input <>
+                   semantic_checked_program plan.checked_program then
+             Error (canonical_mismatch_message ~filename:input_file
+                      "selected fc05_dispatch_live.clog checked semantic structure differs")
+           else
+             (match Fc05_dispatch_cps.compile plan with
+              | Error error -> Error (Fc05_dispatch_cps.string_of_error error)
+              | Ok compiled -> Ok (Compiled_fc05 (plan, compiled))))
+
+let compile_canonical_file ~input_file flagship =
+  match read_file input_file with
+  | Error message -> Error (Printf.sprintf "cannot read %S: %s" input_file message)
+  | Ok source ->
+      (match parse_and_check ~filename:input_file source with
+       | Error message -> Error message
+       | Ok checked_input -> compile_canonical_checked ~input_file ~source ~checked_input flagship)
+
+let compile_artifact = function
+  | Compiled_fc01 (_plan, compiled) ->
+      let artifact = Fc01_live_cps.artifacts compiled in
+      { uplc_text = artifact.uplc_text; source_map = artifact.source_map;
+        residual_mode = Fc01_live_cps.residual_mode compiled }
+  | Compiled_fc03 (_plan, compiled) ->
+      let artifact = Fc03_live_cps.artifacts compiled in
+      { uplc_text = artifact.uplc_text; source_map = artifact.source_map;
+        residual_mode = (Fc03_live_cps.metadata compiled).residual_mode }
+  | Compiled_fc05 (_plan, compiled) ->
+      let artifact = Fc05_dispatch_cps.artifacts compiled in
+      { uplc_text = artifact.uplc_text; source_map = artifact.source_map;
+        residual_mode = (Fc05_dispatch_cps.metadata compiled).residual_mode }
+
+let compile_flagship ~input_file flagship =
+  match compile_canonical_file ~input_file flagship with
+  | Error message -> Error message
+  | Ok compiled -> Ok (compile_artifact compiled)
 
 (* [plan] is deliberately a strict canonical-only evidence tool. The explicit
    flagship selects the live compiler; the semantic comparison is an
    additional checked-structure validation and never infers or changes that
    route. *)
 let run_plan args =
-  match parse_args args with
+  match parse_flagship_args args with
   | Error message -> report_error message
   | Ok (input_file, flagship) ->
-      (match read_file input_file with
-       | Error message -> report_error (Printf.sprintf "cannot read %S: %s" input_file message)
-       | Ok source ->
-           match parse_and_check ~filename:input_file source with
-           | Error message -> report_error message
-           | Ok checked_input ->
-               (match flagship with
-                | Fc01 ->
-                    (match Fc01_live_plan.build () with
-                     | Error error -> report_error (Fc01_live_plan.string_of_error error)
-                     | Ok plan ->
-                         if source <> Fc01_live_plan.canonical_source then
-                           canonical_mismatch ~filename:input_file
-                             "selected fc01_live.clog source bytes differ from the retained canonical source"
-                         else if semantic_checked_program checked_input <>
-                                 semantic_checked_program plan.checked_program then
-                           canonical_mismatch ~filename:input_file
-                             "selected fc01_live.clog checked semantic structure differs"
-                         else run_fc01 ~input_file plan)
-                | Fc03 ->
-                    let build () = Fc03_live_plan.build () in
-                    (match build () with
-                     | Error error -> report_error (Fc03_live_plan.string_of_error error)
-                     | Ok plan ->
-                         if source <> Fc03_live_plan.canonical_source then
-                           canonical_mismatch ~filename:input_file
-                             "selected fc03_live.clog source bytes differ from the retained canonical source"
-                         else if semantic_checked_program checked_input <>
-                                 semantic_checked_program plan.checked_program then
-                           canonical_mismatch ~filename:input_file
-                             "selected fc03_live.clog checked semantic structure differs"
-                         else run_fc03 ~input_file plan)
-                | Fc05 ->
-                    let build () = Fc05_dispatch_plan.build () in
-                    (match build () with
-                     | Error error -> report_error (Fc05_dispatch_plan.string_of_error error)
-                     | Ok plan ->
-                         if source <> Fc05_dispatch_plan.canonical_source then
-                           canonical_mismatch ~filename:input_file
-                             "selected fc05_dispatch_live.clog source bytes differ from the retained canonical source"
-                         else if semantic_checked_program checked_input <>
-                                 semantic_checked_program plan.checked_program then
-                           canonical_mismatch ~filename:input_file
-                             "selected fc05_dispatch_live.clog checked semantic structure differs"
-                         else run_fc05 ~input_file plan)))
+      (match compile_canonical_file ~input_file flagship with
+       | Error message -> report_error message
+       | Ok (Compiled_fc01 (plan, compiled)) -> run_fc01 ~input_file plan compiled
+       | Ok (Compiled_fc03 (plan, compiled)) -> run_fc03 ~input_file plan compiled
+       | Ok (Compiled_fc05 (plan, compiled)) -> run_fc05 ~input_file plan compiled)
 
 module For_test = struct
   type decoded = Cabol_backend.Source_map_v3.decoded
