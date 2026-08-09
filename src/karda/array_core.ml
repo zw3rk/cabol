@@ -258,11 +258,16 @@ let compile_obligation_decision ?config ~(name : string) ~(bag : Value.t)
 
 open Cabol_cps
 
-let fresh_name =
-  let c = ref 0 in
+(* Name allocation is deliberately construction-local. The residual builders
+   are pure from their callers' point of view: each public program builder
+   creates one supply and threads it through its private helpers. A local ref
+   is safe here because it never escapes one construction and is not shared
+   between domains or interleaved builds. *)
+let make_fresh_name () =
+  let next = ref 0 in
   fun prefix ->
-    incr c;
-    Printf.sprintf "%s_%d" prefix !c
+    incr next;
+    Printf.sprintf "%s_%d" prefix !next
 
 (** Build a [List Data] of [IData] integers right-to-left: start from
     [PMkNilData] (empty list), then for each int (innermost-first) wrap with
@@ -273,7 +278,8 @@ let fresh_name =
     Each [PMkCons] uses the literal continuation name ["l"] for the bound cons
     cell, which is then threaded as [tail_var] / passed to [k_done]. The
     continuation names for the empty list and each iData cell are freshened. *)
-let build_int_list_data (sp : Cps_builder.span) (xs : int list)
+let build_int_list_data_with ~(fresh_name : string -> string)
+    (sp : Cps_builder.span) (xs : int list)
     (k_done : string -> Cps_ast.term) : Cps_ast.term =
   let rec build (xs : int list) (k_done : string -> Cps_ast.term) :
       Cps_ast.term =
@@ -318,6 +324,7 @@ let bulk_sum_residual_program ~(name : string) ~(amounts : int list)
          "Array_core.bulk_sum_residual_program: N=%d exceeds bound %d" n
          max_bulk_residual_n);
   let sp = span_for name in
+  let fresh_name = make_fresh_name () in
   let halt_ok = Cps_builder.halt sp (Cps_builder.unit sp) in
   let fail = Cps_builder.error sp reject_message in
   (* Residual [PLte threshold sum_term] under identity-cont, then TIf. *)
@@ -462,6 +469,7 @@ let bulk_sum_list_walk_residual_program ~(name : string) ~(amounts : int list)
          "Array_core.bulk_sum_list_walk_residual_program: N=%d exceeds bound %d"
          n max_bulk_residual_n);
   let sp = span_for name in
+  let fresh_name = make_fresh_name () in
   let halt_ok = Cps_builder.halt sp (Cps_builder.unit sp) in
   let fail = Cps_builder.error sp reject_message in
   (* Residual [PLte threshold sum_var] under identity-cont, then TIf. *)
@@ -507,7 +515,7 @@ let bulk_sum_list_walk_residual_program ~(name : string) ~(amounts : int list)
   (* Build [List Data] via the shared [build_int_list_data] helper, then walk
      it unrolled. *)
   let body =
-    build_int_list_data sp amounts (fun list_var ->
+    build_int_list_data_with ~fresh_name sp amounts (fun list_var ->
         Cps_builder.let_ sp "acc0" (Cps_builder.int sp 0)
           (walk list_var "acc0" n))
   in
@@ -574,6 +582,7 @@ let bulk_filter_sum_list_walk_residual_program ~(name : string)
           bound %d"
          n max_bulk_residual_n);
   let sp = span_for name in
+  let fresh_name = make_fresh_name () in
   let halt_ok = Cps_builder.halt sp (Cps_builder.unit sp) in
   let fail = Cps_builder.error sp reject_message in
   (* Residual [PLte threshold sum_var] under identity-cont, then TIf. *)
@@ -636,7 +645,7 @@ let bulk_filter_sum_list_walk_residual_program ~(name : string)
   (* Build [List Data] via the shared [build_int_list_data] helper, then walk
      it unrolled with the per-element filter. *)
   let body =
-    build_int_list_data sp amounts (fun list_var ->
+    build_int_list_data_with ~fresh_name sp amounts (fun list_var ->
         Cps_builder.let_ sp "acc0" (Cps_builder.int sp 0)
           (walk list_var "acc0" n))
   in
@@ -698,7 +707,8 @@ let compile_bulk_filter_sum_list_walk_residual ?config ~(name : string)
     [build_int_list_data] (and would reuse it) but takes an explicit flat int
     list so the caller controls the interleaving. [k_done] receives the bound
     variable name of the fully-built list. *)
-let build_flat_int_list_data (sp : Cps_builder.span) (xs : int list)
+let build_flat_int_list_data_with ~(fresh_name : string -> string)
+    (sp : Cps_builder.span) (xs : int list)
     (k_done : string -> Cps_ast.term) : Cps_ast.term =
   let rec build (xs : int list) (k_done : string -> Cps_ast.term) :
       Cps_ast.term =
@@ -745,6 +755,7 @@ let tagged_sum_list_walk_residual_program ~(name : string)
           bound %d"
          n max_bulk_residual_n);
   let sp = span_for name in
+  let fresh_name = make_fresh_name () in
   let halt_ok = Cps_builder.halt sp (Cps_builder.unit sp) in
   let fail = Cps_builder.error sp reject_message in
   (* Residual [PLte threshold sum_var] under identity-cont, then TIf. *)
@@ -832,7 +843,7 @@ let tagged_sum_list_walk_residual_program ~(name : string)
     List.concat_map (fun (tg, am) -> [ tg; am ]) pairs
   in
   let body =
-    build_flat_int_list_data sp flat (fun list_var ->
+    build_flat_int_list_data_with ~fresh_name sp flat (fun list_var ->
         Cps_builder.let_ sp "tacc0" (Cps_builder.int sp 0)
           (walk list_var "tacc0" n))
   in
@@ -910,6 +921,7 @@ let bulk_map_sum_list_walk_residual_program ~(name : string)
           bound %d"
          n max_bulk_residual_n);
   let sp = span_for name in
+  let fresh_name = make_fresh_name () in
   let halt_ok = Cps_builder.halt sp (Cps_builder.unit sp) in
   let fail = Cps_builder.error sp reject_message in
   (* Residual [PLte threshold sum_var] under identity-cont, then TIf. *)
@@ -973,7 +985,7 @@ let bulk_map_sum_list_walk_residual_program ~(name : string)
   (* Build [List Data] via the shared [build_int_list_data] helper, then walk
      it unrolled with the per-element map. *)
   let body =
-    build_int_list_data sp amounts (fun list_var ->
+    build_int_list_data_with ~fresh_name sp amounts (fun list_var ->
         Cps_builder.let_ sp "macc0" (Cps_builder.int sp 0)
           (walk list_var "macc0" n))
   in
@@ -1049,6 +1061,7 @@ let bulk_filter_map_sum_list_walk_residual_program ~(name : string)
           exceeds bound %d"
          n max_bulk_residual_n);
   let sp = span_for name in
+  let fresh_name = make_fresh_name () in
   let halt_ok = Cps_builder.halt sp (Cps_builder.unit sp) in
   let fail = Cps_builder.error sp reject_message in
   (* Residual [PLte threshold sum_var] under identity-cont, then TIf. *)
@@ -1127,7 +1140,7 @@ let bulk_filter_map_sum_list_walk_residual_program ~(name : string)
   (* Build [List Data] via the shared [build_int_list_data] helper, then walk
      it unrolled with the per-element filter+map fusion. *)
   let body =
-    build_int_list_data sp amounts (fun list_var ->
+    build_int_list_data_with ~fresh_name sp amounts (fun list_var ->
         Cps_builder.let_ sp "facc0" (Cps_builder.int sp 0)
           (walk list_var "facc0" n))
   in
@@ -1308,6 +1321,7 @@ let bulk_scan_sum_list_walk_residual_program ~(name : string) ~(amounts : int li
           bound %d"
          n max_bulk_residual_n);
   let sp = span_for name in
+  let fresh_name = make_fresh_name () in
   let halt_ok = Cps_builder.halt sp (Cps_builder.unit sp) in
   let fail = Cps_builder.error sp reject_message in
   (* After [List Data] is bound to [lst_var], unroll N head/tail/unI/prefix/
@@ -1361,7 +1375,7 @@ let bulk_scan_sum_list_walk_residual_program ~(name : string) ~(amounts : int li
      it unrolled with the per-step prefix check. The initial accumulator is
      the literal [0]; the first prefix is [0 + a_0 = a_0]. *)
   let body =
-    build_int_list_data sp amounts (fun list_var ->
+    build_int_list_data_with ~fresh_name sp amounts (fun list_var ->
         Cps_builder.let_ sp "sacc0" (Cps_builder.int sp 0)
           (walk list_var "sacc0" n))
   in
@@ -1436,7 +1450,8 @@ let compile_bulk_scan_sum_list_walk_residual ?config ~(name : string)
     cons cell, threaded as [tail_var] / passed to [k_done]; continuation names
     for the empty list, the inner field list, the idata, and each constr row
     are freshened. Tag is the literal [0]. *)
-let build_constr_rows_data (sp : Cps_builder.span) (xs : int list)
+let build_constr_rows_data_with ~(fresh_name : string -> string)
+    (sp : Cps_builder.span) (xs : int list)
     (k_done : string -> Cps_ast.term) : Cps_ast.term =
   (* Build one [Constr 0 [IData x]] row bound to [row_k]; a fresh
      [k_done] receives the bound row variable. The row is [constrData 0
@@ -1507,6 +1522,7 @@ let bulk_table_row_sum_residual_program ~(name : string) ~(amounts : int list)
          "Array_core.bulk_table_row_sum_residual_program: N=%d exceeds bound %d"
          n max_bulk_residual_n);
   let sp = span_for name in
+  let fresh_name = make_fresh_name () in
   let halt_ok = Cps_builder.halt sp (Cps_builder.unit sp) in
   let fail = Cps_builder.error sp reject_message in
   (* Residual [PLte threshold sum_var] under identity-cont, then TIf. *)
@@ -1575,7 +1591,7 @@ let bulk_table_row_sum_residual_program ~(name : string) ~(amounts : int list)
   (* Build the row list via the shared [build_constr_rows_data] helper, then
      walk it unrolled. *)
   let body =
-    build_constr_rows_data sp amounts (fun list_var ->
+    build_constr_rows_data_with ~fresh_name sp amounts (fun list_var ->
         Cps_builder.let_ sp "tracc0" (Cps_builder.int sp 0)
           (walk list_var "tracc0" n))
   in
@@ -1637,7 +1653,8 @@ let compile_bulk_table_row_sum_residual ?config ~(name : string)
     [PMkCons]. [k_done] receives the bound variable name of the fully-built
     list. The two-field build emits {b two} [PIData] + {b two} [PMkCons]
     field cells per row (the second [PMkCons] is the K2 bar). *)
-let build_constr_multicol_rows_data (sp : Cps_builder.span)
+let build_constr_multicol_rows_data_with ~(fresh_name : string -> string)
+    (sp : Cps_builder.span)
     (rows : (int * int) list) (k_done : string -> Cps_ast.term) :
     Cps_ast.term =
   (* Build one [Constr 0 [IData key_id; IData lovelace]] row; a fresh [k_done]
@@ -1726,6 +1743,7 @@ let bulk_table_row_multicol_sum_residual_program ~(name : string)
           exceeds bound %d"
          n max_bulk_residual_n);
   let sp = span_for name in
+  let fresh_name = make_fresh_name () in
   let halt_ok = Cps_builder.halt sp (Cps_builder.unit sp) in
   let fail = Cps_builder.error sp reject_message in
   (* Residual [PLte threshold sum_var] under identity-cont, then TIf. *)
@@ -1799,7 +1817,7 @@ let bulk_table_row_multicol_sum_residual_program ~(name : string)
            [ Cps_builder.var sp lst_var ] k_head)
   in
   let body =
-    build_constr_multicol_rows_data sp rows (fun list_var ->
+    build_constr_multicol_rows_data_with ~fresh_name sp rows (fun list_var ->
         Cps_builder.let_ sp "mcacc0" (Cps_builder.int sp 0)
           (walk list_var "mcacc0" n))
   in
@@ -1857,7 +1875,8 @@ let compile_bulk_table_row_multicol_sum_residual ?config ~(name : string)
     [PMkCons]. [k_done] receives the bound variable name of the fully-built
     list. The two-field B+I build emits one [PBData] + one [PIData] + two
     [PMkCons] field cells per row (the [PBData] is the DEF-008 bar). *)
-let build_constr_b_iloc_rows_data (sp : Cps_builder.span)
+let build_constr_b_iloc_rows_data_with ~(fresh_name : string -> string)
+    (sp : Cps_builder.span)
     (rows : (string * int) list) (k_done : string -> Cps_ast.term) :
     Cps_ast.term =
   (* Build one [Constr 0 [BData key_bytes; IData lovelace]] row; a fresh
@@ -1951,6 +1970,7 @@ let bulk_table_row_biloc_sum_residual_program ~(name : string)
           exceeds bound %d"
          n max_bulk_residual_n);
   let sp = span_for name in
+  let fresh_name = make_fresh_name () in
   let halt_ok = Cps_builder.halt sp (Cps_builder.unit sp) in
   let fail = Cps_builder.error sp reject_message in
   (* Residual [PLte threshold sum_var] under identity-cont, then TIf. *)
@@ -2024,7 +2044,7 @@ let bulk_table_row_biloc_sum_residual_program ~(name : string)
            [ Cps_builder.var sp lst_var ] k_head)
   in
   let body =
-    build_constr_b_iloc_rows_data sp rows (fun list_var ->
+    build_constr_b_iloc_rows_data_with ~fresh_name sp rows (fun list_var ->
         Cps_builder.let_ sp "biacc0" (Cps_builder.int sp 0)
           (walk list_var "biacc0" n))
   in
@@ -2091,7 +2111,8 @@ let compile_bulk_table_row_biloc_sum_residual ?config ~(name : string)
     (innermost cell first, outermost cell last) so the resulting field list has
     the declared order [c0; c1; …]. [k_done] receives the bound variable name
     of the fully-built field list. Emits one [PIData] + one [PMkCons] per cell. *)
-let build_ncol_field_list (sp : Cps_builder.span) (cells : int list)
+let build_ncol_field_list_with ~(fresh_name : string -> string)
+    (sp : Cps_builder.span) (cells : int list)
     (k_done : string -> Cps_ast.term) : Cps_ast.term =
   (* Bind the empty field list [fv], then cons cells right-to-left onto it. *)
   let k_fnil = fresh_name "k_ncfn" in
@@ -2123,19 +2144,24 @@ let build_ncol_field_list (sp : Cps_builder.span) (cells : int list)
     (cons_cells (List.rev cells) fv k_done)
     (Cps_builder.prim sp Cps_ast.PMkNilData [ Cps_builder.unit sp ] k_fnil)
 
+let build_ncol_field_list (sp : Cps_builder.span) (cells : int list)
+    (k_done : string -> Cps_ast.term) : Cps_ast.term =
+  build_ncol_field_list_with ~fresh_name:(make_fresh_name ()) sp cells k_done
+
 (** Build a [List Data] of N-field row Data: each row is
     [Constr 0 [IData c0; …; IData c_{ncols-1}]]. For each row, build the field
     list with [build_ncol_field_list], wrap it as a [Constr 0] row with
     [PConstrData], and cons it onto the running tail with [PMkCons]. [k_done]
     receives the bound variable name of the fully-built row list. The N-field
     build emits [ncols] [PIData] + [ncols] [PMkCons] field cells per row. *)
-let build_constr_ncol_rows_data (sp : Cps_builder.span) ~(ncols : int)
+let build_constr_ncol_rows_data_with ~(fresh_name : string -> string)
+    (sp : Cps_builder.span) ~(ncols : int)
     (rows : int list list) (k_done : string -> Cps_ast.term) : Cps_ast.term =
   if ncols < 1 then
     invalid_arg "Array_core.build_constr_ncol_rows_data: ncols < 1";
   let build_row (cells : int list) (k_done : string -> Cps_ast.term) :
       Cps_ast.term =
-    build_ncol_field_list sp cells (fun fl ->
+    build_ncol_field_list_with ~fresh_name sp cells (fun fl ->
         let k_constr = fresh_name "k_ncconstr" in
         let row = fresh_name "ncrow" in
         Cps_builder.letcont sp k_constr [ row ] (k_done row)
@@ -2161,6 +2187,11 @@ let build_constr_ncol_rows_data (sp : Cps_builder.span) ~(ncols : int)
                      k_cons)))
   in
   build rows k_done
+
+let build_constr_ncol_rows_data (sp : Cps_builder.span) ~(ncols : int)
+    (rows : int list list) (k_done : string -> Cps_ast.term) : Cps_ast.term =
+  build_constr_ncol_rows_data_with ~fresh_name:(make_fresh_name ()) sp ~ncols
+    rows k_done
 
 (** Build residual CPS for the named-column N-field SCHEMA residual: emit a
     [List Data] of N-field [Constr 0 [IData c0; …; IData c_{ncols-1}]] rows,
@@ -2207,6 +2238,7 @@ let ncol_column_sum_residual_program ~(name : string) ~(ncols : int)
          "Array_core.ncol_column_sum_residual_program: N=%d rows exceeds bound %d"
          n max_bulk_residual_n);
   let sp = span_for name in
+  let fresh_name = make_fresh_name () in
   let halt_ok = Cps_builder.halt sp (Cps_builder.unit sp) in
   let fail = Cps_builder.error sp reject_message in
   (* Residual [PLte threshold sum_var] under identity-cont, then TIf. *)
@@ -2296,7 +2328,7 @@ let ncol_column_sum_residual_program ~(name : string) ~(ncols : int)
            [ Cps_builder.var sp lst_var ] k_head)
   in
   let body =
-    build_constr_ncol_rows_data sp ~ncols rows (fun list_var ->
+    build_constr_ncol_rows_data_with ~fresh_name sp ~ncols rows (fun list_var ->
         Cps_builder.let_ sp "ncacc0" (Cps_builder.int sp 0)
           (walk list_var "ncacc0" n))
   in
@@ -2450,6 +2482,7 @@ let constr_row_recursive_sum_residual_program ~(name : string)
     ~(amounts : int list) ~(threshold : int) ~(reject_message : string) :
     Cps_ast.program =
   let sp = span_for name in
+  let fresh_name = make_fresh_name () in
   (* Body of (self, xs, acc) →
      if null xs then (threshold ≤ acc ? halt : error)
      else let row = head xs; rest = tail xs in
@@ -2532,7 +2565,7 @@ let constr_row_recursive_sum_residual_program ~(name : string)
         ] )
   in
   let body =
-    build_constr_rows_data sp amounts (fun list_var ->
+    build_constr_rows_data_with ~fresh_name sp amounts (fun list_var ->
         Cps_builder.let_ sp "d4_loop" fix_term
           (Cps_ast.TApp
              ( Cps_ast.TVar "d4_loop",

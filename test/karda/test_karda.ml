@@ -831,6 +831,18 @@ let assert_artifacts ~label (out : Cabol_backend.Compile.compile_outcome) =
   | Some arts ->
       assert_bool (label ^ ": uplc non-empty") (String.length arts.uplc_text > 0)
 
+let assert_artifact ~label (out : Cabol_backend.Compile.compile_outcome) =
+  match out.artifacts with
+  | None ->
+      let diags =
+        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
+      in
+      assert_failure
+        (Printf.sprintf "%s: expected artifacts; diags=[%s]" label diags)
+  | Some arts ->
+      assert_bool (label ^ ": uplc non-empty") (String.length arts.uplc_text > 0);
+      arts
+
 (** C05 lovelace conservation: 3 ADA in == 3 ADA out → accept.
     Residual evaluated to unit under BE-009 [Eval_reference]. *)
 let test_conservation_lovelace_ok _ =
@@ -1342,12 +1354,9 @@ let rec cps_has_primop (target : Cps_ast.primop) = function
   | TValue _ | TVar _ | TError _ -> false
 
 (** Structural fingerprint of a CPS body: a sorted multiset of every primop
-    occurrence. Robust to fresh-name variation (the [fresh_name] counter is a
-    module-level mutable ref that increments across calls), so two programs
-    built by the same builder at different call sites have equal primop
-    multisets iff they have the same residual shape. Used by the W11
-    bridge-equivalence test to prove the bridge delegates to the W6 list-walk
-    builder rather than forking a second one. *)
+    occurrence. This remains useful as an independent residual-shape check
+    even though construction-local naming now makes exact CPS comparison
+    honest. Used by the W11 bridge-equivalence test alongside exact equality. *)
 let cps_primop_counts (body : Cps_ast.term) : (Cps_ast.primop * int) list =
   let tbl = Hashtbl.create 16 in
   let bump op =
@@ -2451,6 +2460,91 @@ let test_bulk_sum_list_walk_cost_grows _ =
   assert_bool
     (Printf.sprintf "list-walk N=4 (%d) > N=3 (%d)" n4 n3)
     (n4 > n3)
+
+(** Fresh names belong to one construction, not to the ArrayCore module. This
+    is the focused regression for the old module-global counter: constructing
+    the same public residual twice used to change both its CPS names and the
+    compiled artifact fingerprint. *)
+let test_array_core_construction_local_names _ =
+  let amounts = [ 1; 2; 3 ] in
+  let build () =
+    AC.bulk_sum_list_walk_residual_program ~name:"Karda-local-names" ~amounts
+      ~threshold:3 ~reject_message:"local names"
+  in
+  let compile () =
+    AC.compile_bulk_sum_list_walk_residual ~name:"Karda-local-names" ~amounts
+      ~threshold:3 ~reject_message:"local names" ()
+  in
+  let first_cps = Cps_pp.program_to_string (build ()) in
+  let second_cps = Cps_pp.program_to_string (build ()) in
+  assert_equal ~printer:(fun s -> s) ~msg:"repeated CPS construction is stable"
+    first_cps second_cps;
+  let fingerprint artifact = artifact.Backend_artifacts.build_fingerprint in
+  let first_artifact = assert_artifact ~label:"local names first" (compile ()) in
+  let second_artifact =
+    assert_artifact ~label:"local names second" (compile ())
+  in
+  assert_equal ~printer:(fun s -> s)
+    ~msg:"repeated compilation fingerprint is stable"
+    (fingerprint first_artifact) (fingerprint second_artifact)
+
+(** Parallel construction and compilation must agree with a serial baseline.
+    The worker deliberately builds a different residual between two identical
+    constructions, and catches its own exception so every spawned domain can
+    still be joined by the test. *)
+let test_array_core_parallel_determinism _ =
+  let amounts = [ 1; 2; 3 ] in
+  let build () =
+    AC.bulk_sum_list_walk_residual_program ~name:"Karda-parallel-names"
+      ~amounts ~threshold:3 ~reject_message:"parallel names"
+  in
+  let compile () =
+    AC.compile_bulk_sum_list_walk_residual ~name:"Karda-parallel-names"
+      ~amounts ~threshold:3 ~reject_message:"parallel names" ()
+  in
+  let snapshot () =
+    let cps = Cps_pp.program_to_string (build ()) in
+    let out = compile () in
+    let artifact = assert_artifact ~label:"parallel baseline" out in
+    cps, artifact.Backend_artifacts.build_fingerprint
+  in
+  let baseline_cps, baseline_fingerprint = snapshot () in
+  let worker () =
+    try
+      let before_cps = Cps_pp.program_to_string (build ()) in
+      ignore
+        (AC.bulk_filter_map_sum_list_walk_residual_program
+           ~name:"Karda-parallel-interleave" ~amounts ~min_keep:1
+           ~mode:AC.Map_double ~threshold:1 ~reject_message:"interleave");
+      let after_cps = Cps_pp.program_to_string (build ()) in
+      let out = compile () in
+      let artifact = assert_artifact ~label:"parallel worker" out in
+      Ok (before_cps, after_cps, artifact.build_fingerprint)
+    with exn -> Error (Printexc.to_string exn)
+  in
+  let domains = List.init 6 (fun _ -> Domain.spawn worker) in
+  let results =
+    List.map
+      (fun domain ->
+        try Domain.join domain with exn -> Error (Printexc.to_string exn))
+      domains
+  in
+  List.iteri
+    (fun i result ->
+      match result with
+      | Error message ->
+          assert_failure (Printf.sprintf "parallel worker %d failed: %s" i message)
+      | Ok (before_cps, after_cps, fingerprint) ->
+          assert_equal ~printer:(fun s -> s)
+            ~msg:(Printf.sprintf "parallel worker %d before CPS" i)
+            baseline_cps before_cps;
+          assert_equal ~printer:(fun s -> s)
+            ~msg:(Printf.sprintf "parallel worker %d after CPS" i)
+            baseline_cps after_cps;
+          assert_equal ~printer:(fun s -> s)
+            ~msg:(Printf.sprintf "parallel worker %d artifact fingerprint" i)
+            baseline_fingerprint fingerprint)
+    results
 
 (** Group list-walk residual: pool "A" amounts feed the list-walk builder.
     Accept when the pool sum reaches the threshold → unit under BE-009. *)
@@ -3790,14 +3884,12 @@ let test_table_sum_list_walk_cost_grows _ =
   assert_bool (Printf.sprintf "w11 N=4 (%d) > N=3 (%d)" n4 n3) (n4 > n3)
 
 (** Bridge equivalence: the W11 table bridge over a table with the same
-    lovelace amounts must produce the same residual shape as the W6 list-walk
-    bulk sum over the flat amount list. Compared via the structural primop
-    multiset ([cps_primop_counts]) rather than byte-equal [uplc_text], because
-    the [fresh_name] counter is a module-level mutable ref that increments
-    across calls — so two structurally-identical programs built at different
-    call sites carry different continuation names. Equal primop multisets +
-    equal BE-009 outcomes prove the bridge delegates to the W6 list-walk
-    builder rather than forking a second one. *)
+    lovelace amounts must produce exactly the same CPS as the W6 list-walk
+    bulk sum over the flat amount list. Construction-local naming makes exact
+    CPS equality honest; the structural primop multiset remains an independent
+    residual-shape check. Equal CPS, primop multisets, and BE-009 outcomes
+    prove the bridge delegates to the W6 list-walk builder rather than forking
+    a second one. *)
 let test_table_sum_list_walk_bridge_equiv _ =
   let tbl = w11_table_fixture () in
   let amounts = AC.lovelace_amounts tbl in
@@ -3819,6 +3911,10 @@ let test_table_sum_list_walk_bridge_equiv _ =
   let printer xs =
     String.concat "; " (List.map primop_name xs)
   in
+  assert_equal ~printer:(fun s -> s)
+    ~msg:"w11 bridge CPS == W6 list-walk (construction-local names)"
+    (Cps_pp.program_to_string prog_list)
+    (Cps_pp.program_to_string prog_table);
   assert_equal ~printer ~cmp:( = )
     ~msg:"w11 bridge primop multiset == W6 list-walk (delegation, not fork)"
     counts_list counts_table;
@@ -7769,6 +7865,10 @@ let suite =
          "list-walk bulk sum empty" >:: test_bulk_sum_list_walk_empty;
          "list-walk cost grows with N"
            >:: test_bulk_sum_list_walk_cost_grows;
+         "ArrayCore construction-local fresh names"
+           >:: test_array_core_construction_local_names;
+         "ArrayCore parallel construction/compile determinism"
+           >:: test_array_core_parallel_determinism;
          "group list-walk residual accept"
            >:: test_group_sum_list_walk_accept;
          "group list-walk residual reject"
