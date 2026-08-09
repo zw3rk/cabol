@@ -133,6 +133,8 @@ let expected_use_site_names () =
         (roles [ "paid_sum_add_k"; "paid_sum_acc2" ]);
       group "karda-fc01-live_unlocked"
         (roles [ "validity_range_unconstr_k"; "validity_range_pair";
+                 "validity_range_tag_k"; "validity_range_tag";
+                 "validity_range_tag_equals_k"; "validity_range_tag_equals";
                  "validity_range_fields_k"; "validity_range_fields";
                  "validity_lower_data_k"; "validity_lower_data";
                  "validity_lower_k"; "validity_lower";
@@ -269,7 +271,7 @@ let array_ir_decision plan outputs lower =
             | R.Accepted -> true
             | R.Rejected _ -> false))
 
-let data_context outputs lower =
+let data_context ?(validity = None) outputs lower =
   let empty = U.DataList [] in
   let output_data =
     U.DataList
@@ -279,7 +281,11 @@ let data_context outputs lower =
              ~lovelace:amount ())
          outputs)
   in
-  let valid = Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower () in
+  let valid =
+    match validity with
+    | Some value -> value
+    | None -> Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower ()
+  in
   let txinfo =
     U.Constr
       (Z.zero,
@@ -333,6 +339,18 @@ let test_live_evaluation_matrix _ctx =
       assert_equal ~msg:(label ^ " fingerprint") fingerprint
         (Live.artifact compiled).build_fingerprint)
     cases
+
+let test_live_rejects_wrong_validity_tag _ctx =
+  let malformed_validity =
+    U.Constr (Z.one, [ U.I (Z.of_int 10); U.I (Z.of_int 1_000_010) ])
+  in
+  let outcome =
+    Live.evaluate canonical_compiled
+      (data_context ~validity:(Some malformed_validity)
+         [ (target_name, 5) ] 10)
+  in
+  assert_bool "FC01 live rejects tag-1 teaching validRange"
+    (Eval.is_failure outcome)
 
 let test_artifact_metadata_and_structure _ctx =
   let plan = canonical_plan in
@@ -534,6 +552,7 @@ let suite =
   "fc01 live" >::: [
     "canonical plan" >:: test_plan_is_canonical;
     "live evaluation matrix" >:: test_live_evaluation_matrix;
+    "wrong validity tag rejects" >:: test_live_rejects_wrong_validity_tag;
     "artifact metadata and structure" >:: test_artifact_metadata_and_structure;
     "invalid inputs and forged plan" >:: test_invalid_inputs_and_forged_plan;
     "deterministic artifact" >:: test_deterministic_artifact;

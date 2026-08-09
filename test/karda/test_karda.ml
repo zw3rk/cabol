@@ -6666,7 +6666,7 @@ let public_fc01_host_environment outputs lower =
           ([ "tx"; "validity"; "from" ],
            KR.scalar_posix_time (KTypes.Posix_time.of_z (Z.of_int lower))) ]
 
-let public_fc01_data_context outputs lower =
+let public_fc01_data_context ?(validity = None) outputs lower =
   let empty = KU.DataList [] in
   let output_data =
     KU.DataList
@@ -6676,7 +6676,11 @@ let public_fc01_data_context outputs lower =
              ~lovelace:amount ())
          outputs)
   in
-  let valid = Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower () in
+  let valid =
+    match validity with
+    | Some value -> value
+    | None -> Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower ()
+  in
   let txinfo =
     KU.Constr
       (Z.zero,
@@ -6834,6 +6838,16 @@ let test_k1d_public_fc01_live_context_matrix _ =
   in
   assert_bool "K1D malformed teaching ScriptContext rejects"
     (Eval_reference.is_failure malformed_outcome);
+  let malformed_validity =
+    KU.Constr (Z.one, [ KU.I (Z.of_int 10); KU.I (Z.of_int 1_000_010) ])
+  in
+  let malformed_validity_outcome =
+    Eval_reference.evaluate_validator_with_data public
+      (public_fc01_data_context ~validity:(Some malformed_validity)
+         [ ("fc01-target", 5) ] 10)
+  in
+  assert_bool "K1D public FC01 rejects tag-1 teaching validRange"
+    (Eval_reference.is_failure malformed_validity_outcome);
   List.iter
     (fun primitive ->
       assert_bool ("K1D public UPLC primitive " ^ primitive)
