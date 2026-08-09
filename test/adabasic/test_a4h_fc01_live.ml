@@ -1,0 +1,289 @@
+open OUnit2
+
+module A = Cabol_adabasic
+module F = A.Basic_fc01_residual
+module Legacy = A.Basic_vesting_residual
+module U = Cabol_uplc.Uplc_ast
+module E = Cabol_backend.Eval_reference
+
+let filename = "vesting_fc01.abas"
+let beneficiary = Bytes.of_string "beneficiary"
+let alternate = Bytes.of_string "alternate"
+let source = {|CONTRACT Fc01Vesting
+TARGET Cardano.PlutusV3
+TYPE Signers AS LIST OF PaymentKeyHash MAX 8
+VALIDATOR Claim SPENDING
+PARAMETER TxSigners AS Signers
+PARAMETER Beneficiary AS PaymentKeyHash
+PARAMETER TxValidityLower AS PosixTime
+PARAMETER Deadline AS PosixTime
+REQUIRE SIGNER_PRESENT(TxSigners, Beneficiary)
+REQUIRE VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Deadline)
+ACCEPT
+END VALIDATOR
+END CONTRACT|}
+
+let compile ?(deadline = Z.of_int 100) () =
+  match F.compile_source ~filename ~source ~beneficiary ~deadline with
+  | Ok value -> value
+  | Error error -> assert_failure (F.error_to_string error)
+
+let context ?(signers = ["beneficiary"]) ?(validity_lower = 100) () =
+  Cabol_kernel.Sc_fixture.to_script_context_data
+    ~signatories:signers ~validity_lower
+    (Cabol_kernel.Sc_fixture.Spending
+       { tx_id = "tx"; out_index = 0; redeemer_int = 0;
+         deadline_posix_ms = 0; lovelace_have = 1; lovelace_need = 1;
+         datum_beneficiary = "beneficiary" })
+
+let accepted compiled data =
+  match F.evaluate_data compiled data with
+  | Ok (E.Success (E.VConst U.Unit)) -> true
+  | Ok _ | Error _ -> false
+
+let rejected compiled data = not (accepted compiled data)
+
+let contains text needle =
+  let rec loop index =
+    if index + String.length needle > String.length text then false
+    else if String.sub text index (String.length needle) = needle then true
+    else loop (index + 1)
+  in
+  loop 0
+
+let host_reference signers validity_lower =
+  validity_lower >= 100
+  && List.length signers <= 8
+  && List.exists (String.equal "beneficiary") signers
+
+let replace_nth index value values =
+  List.mapi (fun current item -> if current = index then value else item) values
+
+let map_txinfo context transform =
+  match context with
+  | U.Constr (context_tag, txinfo :: rest) ->
+      (match txinfo with
+       | U.Constr (txinfo_tag, fields) ->
+           U.Constr (context_tag, U.Constr (txinfo_tag, transform fields) :: rest)
+       | _ -> assert_failure "fixture did not contain a TxInfo Constr")
+  | _ -> assert_failure "fixture did not contain a ScriptContext Constr"
+
+let replace_txinfo context txinfo =
+  match context with
+  | U.Constr (context_tag, _old :: rest) -> U.Constr (context_tag, txinfo :: rest)
+  | _ -> assert_failure "fixture did not contain a ScriptContext Constr"
+
+let context_with_signatory_data signatories =
+  map_txinfo (context ()) (fun fields -> replace_nth 8 (U.DataList signatories) fields)
+
+let assert_live_matrix compiled =
+  let matrix =
+    [ (["beneficiary"], 100);
+      (["beneficiary"], 101);
+      (["alternate"], 100);
+      ([], 100);
+      (["beneficiary"], 99);
+      (["alternate"; "beneficiary"], 100);
+      (["beneficiary"; "alternate"], 100);
+      (["alternate"; "beneficiary"; "beneficiary"], 100);
+      (["beneficiary"; "x"; "x"; "x"; "x"; "x"; "x"; "x"], 100);
+      (["beneficiary"; "x"; "x"; "x"; "x"; "x"; "x"; "x"; "x"], 100);
+      (["alternate"; "x"; "x"; "x"; "x"; "x"; "x"; "x"], 100) ]
+  in
+  List.iter
+    (fun (signers, validity_lower) ->
+      let expected = host_reference signers validity_lower in
+      assert_equal ~msg:(String.concat "," signers ^ ":" ^ string_of_int validity_lower)
+        expected
+        (accepted compiled (context ~signers ~validity_lower ())))
+    matrix;
+  assert_bool "eight-signatory bound accepts a matching beneficiary"
+    (accepted compiled
+       (context ~signers:["x"; "x"; "x"; "x"; "x"; "x"; "x"; "beneficiary"] ()));
+  assert_bool "ninth well-formed signatory fails closed"
+    (rejected compiled
+       (context ~signers:["x"; "x"; "x"; "x"; "x"; "x"; "x"; "beneficiary"; "x"] ()))
+
+let assert_malformed_context_matrix compiled =
+  let base = context () in
+  let malformed =
+    [ ("non-Constr ScriptContext", U.I Z.zero);
+      ("wrong ScriptContext tag",
+       match base with
+       | U.Constr (_, fields) -> U.Constr (Z.of_int 1, fields)
+       | _ -> assert_failure "fixture did not contain a ScriptContext Constr");
+      ("missing ScriptContext field",
+       match base with
+       | U.Constr (tag, _ :: fields) -> U.Constr (tag, fields)
+       | _ -> assert_failure "fixture did not contain a ScriptContext Constr");
+      ("extra ScriptContext field",
+       match base with
+       | U.Constr (tag, fields) -> U.Constr (tag, fields @ [U.I Z.zero])
+       | _ -> assert_failure "fixture did not contain a ScriptContext Constr");
+      ("non-Constr TxInfo", replace_txinfo base (U.I Z.zero));
+      ("wrong TxInfo tag",
+       match base with
+       | U.Constr (context_tag, U.Constr (_, fields) :: rest) ->
+           U.Constr (context_tag, U.Constr (Z.of_int 1, fields) :: rest)
+       | _ -> assert_failure "fixture did not contain a TxInfo Constr");
+      ("missing TxInfo field",
+       map_txinfo base (fun fields -> List.rev (List.tl (List.rev fields))));
+      ("extra TxInfo field",
+       map_txinfo base (fun fields -> fields @ [U.I Z.zero]));
+      ("non-list signatories",
+       map_txinfo base (fun fields -> replace_nth 8 (U.I Z.zero) fields));
+      ("malformed signatory element",
+       context_with_signatory_data [U.I Z.zero]);
+      ("matching beneficiary followed by malformed signatory element",
+       context_with_signatory_data [U.B beneficiary; U.I Z.zero]);
+      ("malformed validity data",
+       map_txinfo base (fun fields -> replace_nth 7 (U.I (Z.of_int 100)) fields));
+      ("missing validity lower bound",
+       map_txinfo base (fun fields -> replace_nth 7 (U.Constr (Z.zero, [])) fields)) ]
+  in
+  List.iter
+    (fun (label, data) -> assert_bool (label ^ " must reject or fail") (rejected compiled data))
+    malformed
+
+let test_live_matrix _ =
+  let compiled = compile () in
+  assert_live_matrix compiled;
+  assert_malformed_context_matrix compiled
+
+let test_checked_boundary _ =
+  let replace needle replacement =
+    Str.global_replace (Str.regexp_string needle) replacement source
+  in
+  let expect code altered =
+    match F.compile_source ~filename ~source:altered ~beneficiary
+            ~deadline:(Z.of_int 100) with
+    | Ok _ -> assert_failure "mutated FC01 source unexpectedly compiled"
+    | Error error -> assert_equal ~printer:(fun value -> value) code error.code
+  in
+  expect F.canonical_envelope (replace "Fc01Vesting" "OtherContract");
+  expect "ABAS-E2204"
+    (replace "PARAMETER Beneficiary AS PaymentKeyHash"
+       "PARAMETER Foreign AS PaymentKeyHash");
+  expect "ABAS-E2101"
+    (replace "REQUIRE SIGNER_PRESENT(TxSigners, Beneficiary)\nREQUIRE VALIDITY"
+       "REQUIRE VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Deadline)\nREQUIRE SIGNER_PRESENT(TxSigners, Beneficiary)");
+  expect F.bound_error
+    (replace "TYPE Signers AS LIST OF PaymentKeyHash MAX 8"
+       "TYPE Signers AS LIST OF PaymentKeyHash MAX 9")
+
+let span_tuple (span : A.Syntax.span) =
+  (span.start.line, span.start.column, span.stop.line, span.stop.column)
+
+let test_artifacts_and_evidence _ =
+  let first = compile () in
+  let second = compile () in
+  let one = F.artifact_evidence first in
+  let two = F.artifact_evidence second in
+  assert_equal one.fingerprint two.fingerprint;
+  assert_equal one.policy_identity two.policy_identity;
+  assert_equal one.cps_text two.cps_text;
+  assert_equal one.uplc_text two.uplc_text;
+  assert_equal one.compact_uplc_text two.compact_uplc_text;
+  assert_equal one.source_map two.source_map;
+  assert_equal one.generated_names two.generated_names;
+  assert_equal one.generated_locations two.generated_locations;
+  assert_equal one.semantic_sites two.semantic_sites;
+  assert_equal one.sizes two.sizes;
+  assert_equal "Claim" one.validator_name;
+  assert_equal "Spending" one.purpose;
+  assert_equal "Residual" one.residual_mode;
+  assert_equal ["ctx"] one.runtime_parameters;
+  assert_equal ["Beneficiary"; "Deadline"] one.configured_parameters;
+  assert_equal "Signers" one.list_type_name;
+  assert_equal 8 one.max_signatories;
+  assert_equal
+    ["fc01-decoder"; "fc01-signer"; "fc01-validity"; "fc01-accept"]
+    (List.map (fun site -> site.F.name) one.semantic_sites);
+  assert_equal [(1, 1, 13, 13); (9, 1, 9, 47); (10, 1, 10, 63); (11, 1, 11, 7)]
+    (List.map (fun site -> span_tuple site.F.span) one.semantic_sites);
+  List.iter
+    (fun site -> assert_equal filename site.F.span.start.filename)
+    one.semantic_sites;
+  assert_bool "source map is present" (Option.is_some one.source_map);
+  let map = Option.get one.source_map in
+  let decoded =
+    match Cabol_backend.Source_map_v3.decode
+            ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty map with
+    | Ok value -> value
+    | Error error -> assert_failure (Cabol_backend.Source_map_v3.error_to_string error)
+  in
+  assert_bool "source map has named mappings" (decoded.named_mappings <> []);
+  assert_bool "generated names are nonempty" (one.generated_names <> []);
+  assert_equal (List.length one.generated_names)
+    (List.length (List.sort_uniq String.compare one.generated_names));
+  assert_equal one.generated_names
+    (List.map (fun site -> site.F.name) one.generated_locations);
+  List.iter
+    (fun site -> assert_equal filename site.F.span.start.filename)
+    one.generated_locations;
+  let candidate_locs =
+    List.map
+      (fun site ->
+        (site.F.name,
+         { Cabol_common.Ast.filename = site.F.span.start.filename;
+           line_start = site.F.span.start.line; line_end = site.F.span.stop.line;
+           col_start = site.F.span.start.column; col_end = site.F.span.stop.column }))
+      one.generated_locations
+  in
+  let projected_names, projected_locations =
+    A.Basic_source_map_evidence.project ~source_map:one.source_map
+      ~use_site_names:one.generated_names ~loc_map:candidate_locs
+  in
+  assert_equal one.generated_names projected_names;
+  assert_equal candidate_locs projected_locations;
+  assert_bool "decoder is structurally live"
+    (contains one.cps_text "unConstrData");
+  assert_bool "signer walk is structurally live"
+    (contains one.cps_text "unListData");
+  assert_bool "validity decode is structurally live"
+    (contains one.cps_text "unIData");
+  List.iter
+    (fun marker ->
+      assert_bool ("forbidden fixture/host marker " ^ marker)
+        (not (contains one.cps_text marker || contains one.uplc_text marker
+              || contains map marker)))
+    ["Fixture_residual"; "Residual_sc_surface"; "host-fold"; "a4c_"];
+  assert_equal (Some Cabol_backend.Backend_artifacts.Fixture_residual)
+    (Legacy.backend_config ()).Cabol_backend.Backend_config.residual_mode;
+  match F.output_artifacts ~emit_flat:true first, F.output_artifacts ~emit_flat:true second with
+  | Ok first_output, Ok second_output ->
+      assert_equal first_output.flat second_output.flat;
+      assert_equal first_output.double_cbor_hex second_output.double_cbor_hex
+  | Error message, _ | _, Error message -> assert_failure message
+
+let test_policy_identity _ =
+  let first = F.artifact_evidence (compile ~deadline:(Z.of_int 100) ()) in
+  let second =
+    F.artifact_evidence
+      (match F.compile_source ~filename ~source ~beneficiary:alternate
+               ~deadline:(Z.of_int 101) with
+       | Ok value -> value
+       | Error error -> assert_failure (F.error_to_string error))
+  in
+  assert_bool "policy identity includes configured policy"
+    (first.policy_identity <> second.policy_identity);
+  assert_bool "build fingerprint includes configured policy"
+    (first.fingerprint <> second.fingerprint);
+  let expect_policy_error policy_beneficiary deadline =
+    match F.compile_source ~filename ~source ~beneficiary:policy_beneficiary ~deadline with
+    | Ok _ -> assert_failure "invalid FC01 policy unexpectedly compiled"
+    | Error error -> assert_equal F.parameter_error error.code
+  in
+  expect_policy_error Bytes.empty (Z.of_int 100);
+  expect_policy_error beneficiary (Z.of_int (-1));
+  expect_policy_error beneficiary (Z.shift_left (Z.of_int 1) 100)
+
+let suite =
+  "a4h-fc01-live" >::: [
+    "live-matrix" >:: test_live_matrix;
+    "checked-boundary" >:: test_checked_boundary;
+    "artifacts-and-evidence" >:: test_artifacts_and_evidence;
+    "policy-identity" >:: test_policy_identity;
+  ]
+
+let () = run_test_tt_main suite

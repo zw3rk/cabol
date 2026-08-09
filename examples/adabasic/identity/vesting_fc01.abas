@@ -1,0 +1,13 @@
+CONTRACT Fc01Vesting
+TARGET Cardano.PlutusV3
+TYPE Signers AS LIST OF PaymentKeyHash MAX 8
+VALIDATOR Claim SPENDING
+PARAMETER TxSigners AS Signers
+PARAMETER Beneficiary AS PaymentKeyHash
+PARAMETER TxValidityLower AS PosixTime
+PARAMETER Deadline AS PosixTime
+REQUIRE SIGNER_PRESENT(TxSigners, Beneficiary)
+REQUIRE VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Deadline)
+ACCEPT
+END VALIDATOR
+END CONTRACT
