@@ -1956,6 +1956,115 @@ let bounded_authorized_signer_count_at_least ~scope ~context_var ~authorized
     in
     Ok (finish b body)
 
+let bounded_authorized_signer_count_at_least_in_context ~context ~authorized
+    ~threshold ~max_signatories ~loop_site ~membership_site ~sum_site
+    ~threshold_site ~overflow_site ~reject ~overflow_reject ~success =
+  let* () = validate_message "reject" reject in
+  let* () = validate_message "overflow" overflow_reject in
+  let* b =
+    in_context_builder context ~success
+      [ loop_site; membership_site; sum_site; threshold_site; overflow_site ]
+  in
+  let* () = validate_authorized authorized in
+  if threshold < 1 || threshold > List.length authorized then
+    error ~code:"A4G-E-THRESHOLD"
+      "A4g signer threshold must be between 1 and the authorized cardinality"
+  else if max_signatories < 0 || max_signatories > max_outputs_ceiling then
+    error ~code:"A4G-E-MAX-SIGNATORIES"
+      (Printf.sprintf "A4g max_signatories must be between 0 and %d"
+         max_outputs_ceiling)
+  else
+    let loop_sp = span loop_site in
+    let member_sp = span membership_site in
+    let sum_sp = span sum_site in
+    let threshold_sp = span threshold_site in
+    let overflow_sp = span overflow_site in
+    let* signatories = fresh b ~role:"signers_list" ~index:0 loop_site in
+    let* threshold_k = fresh b ~role:"authorized_threshold_k" ~index:0 threshold_site in
+    let* final_count = fresh b ~role:"authorized_final_count" ~index:0 threshold_site in
+    let* threshold_result_k = fresh b ~role:"authorized_threshold_result_k" ~index:0 threshold_site in
+    let* threshold_result = fresh b ~role:"authorized_threshold_result" ~index:0 threshold_site in
+    let* auth_loop = fresh b ~role:"authorized_loop" ~index:0 loop_site in
+    let* auth_self = fresh b ~role:"authorized_loop_self" ~index:0 loop_site in
+    let* auth_xs = fresh b ~role:"authorized_loop_xs" ~index:0 loop_site in
+    let* count = fresh b ~role:"authorized_loop_count" ~index:0 sum_site in
+    let* auth_null_k = fresh b ~role:"authorized_null_k" ~index:0 loop_site in
+    let* auth_nil = fresh b ~role:"authorized_is_nil" ~index:0 loop_site in
+    let* auth_head_k = fresh b ~role:"authorized_head_k" ~index:0 loop_site in
+    let* auth_head_data = fresh b ~role:"authorized_head_data" ~index:0 loop_site in
+    let* needle_k = fresh b ~role:"authorized_unb_k" ~index:0 membership_site in
+    let* needle = fresh b ~role:"authorized_key" ~index:0 membership_site in
+    let* found_k = fresh b ~role:"membership_found_k" ~index:0 membership_site in
+    let* found = fresh b ~role:"membership_found" ~index:0 membership_site in
+    let* add_k = fresh b ~role:"authorized_sum_add_k" ~index:0 sum_site in
+    let* incremented = fresh b ~role:"authorized_sum_incremented" ~index:0 sum_site in
+    let* next_count_k = fresh b ~role:"authorized_sum_next_k" ~index:0 sum_site in
+    let* next_count = fresh b ~role:"authorized_sum_next" ~index:0 sum_site in
+    let* auth_tail_k = fresh b ~role:"authorized_tail_runtime_k" ~index:0 loop_site in
+    let* auth_tail = fresh b ~role:"authorized_tail_runtime" ~index:0 loop_site in
+    let* member_loop = fresh b ~role:"membership_loop" ~index:0 membership_site in
+    let* member_self = fresh b ~role:"membership_loop_self" ~index:0 membership_site in
+    let* member_xs = fresh b ~role:"membership_loop_xs" ~index:0 membership_site in
+    let* member_null_k = fresh b ~role:"membership_null_k" ~index:0 membership_site in
+    let* member_nil = fresh b ~role:"membership_is_nil" ~index:0 membership_site in
+    let* member_head_k = fresh b ~role:"membership_head_k" ~index:0 membership_site in
+    let* member_head_data = fresh b ~role:"membership_head_data" ~index:0 membership_site in
+    let* actual_k = fresh b ~role:"membership_unb_k" ~index:0 membership_site in
+    let* actual = fresh b ~role:"membership_actual" ~index:0 membership_site in
+    let* equal_k = fresh b ~role:"membership_equals_k" ~index:0 membership_site in
+    let* equal = fresh b ~role:"membership_equal" ~index:0 membership_site in
+    let* member_tail_k = fresh b ~role:"membership_tail_k" ~index:0 membership_site in
+    let* member_tail = fresh b ~role:"membership_tail" ~index:0 membership_site in
+    let* authorized_ready_k = fresh b ~role:"authorized_ready_k" ~index:0 loop_site in
+    let* authorized_list = fresh b ~role:"authorized_list" ~index:0 loop_site in
+    let* authorized_axis =
+      allocate_authorized_data_list_names b loop_site authorized ~index:0
+    in
+    let* validate_loop = fresh b ~role:"signer_validate_loop" ~index:0 loop_site in
+    let* validate_self = fresh b ~role:"signer_validate_self" ~index:0 loop_site in
+    let* validate_xs = fresh b ~role:"signer_validate_xs" ~index:0 loop_site in
+    let* remaining = fresh b ~role:"signer_validate_remaining" ~index:0 loop_site in
+    let* validate_null_k = fresh b ~role:"signer_validate_null_k" ~index:0 loop_site in
+    let* validate_nil = fresh b ~role:"signer_validate_is_nil" ~index:0 loop_site in
+    let* bound_k = fresh b ~role:"signer_overflow_bound_k" ~index:0 overflow_site in
+    let* over_bound = fresh b ~role:"signer_overflow_bound" ~index:0 overflow_site in
+    let* validate_head_k = fresh b ~role:"signer_validate_head_k" ~index:0 loop_site in
+    let* validate_head = fresh b ~role:"signer_validate_head" ~index:0 loop_site in
+    let* validate_bytes_k = fresh b ~role:"signer_validate_unb_k" ~index:0 membership_site in
+    let* validate_bytes = fresh b ~role:"signer_validate_bytes" ~index:0 membership_site in
+    let* validate_equal_k = fresh b ~role:"signer_validate_equals_k" ~index:0 membership_site in
+    let* validate_equal = fresh b ~role:"signer_validate_equals" ~index:0 membership_site in
+    let* validate_tail_k = fresh b ~role:"signer_validate_tail_k" ~index:0 loop_site in
+    let* validate_tail = fresh b ~role:"signer_validate_tail" ~index:0 loop_site in
+    let* decrement_k = fresh b ~role:"signer_validate_decrement_k" ~index:0 loop_site in
+    let* remaining2 = fresh b ~role:"signer_validate_remaining2" ~index:0 loop_site in
+    let* sig_list_k = fresh b ~role:"signers_list_k" ~index:0 loop_site in
+    let names =
+      { signatories; threshold_k; final_count; threshold_result_k;
+        threshold_result; auth_loop; auth_self; auth_xs; count; auth_null_k;
+        auth_nil; auth_head_k; auth_head_data; needle_k; needle; found_k;
+        found; add_k; incremented; next_count_k; next_count; auth_tail_k;
+        auth_tail; member_loop; member_self; member_xs; member_null_k;
+        member_nil; member_head_k; member_head_data; actual_k; actual; equal_k;
+        equal; member_tail_k; member_tail; authorized_ready_k; authorized_list;
+        authorized_axis; validate_loop; validate_self; validate_xs; remaining;
+        validate_null_k; validate_nil; bound_k; over_bound; validate_head_k;
+        validate_head; validate_bytes_k; validate_bytes; validate_equal_k;
+        validate_equal; validate_tail_k; validate_tail; decrement_k; remaining2;
+        sig_list_k }
+    in
+    let* core_terms =
+      bounded_authorized_signer_count_at_least_core
+        ~loop_sp ~member_sp ~sum_sp ~threshold_sp ~overflow_sp ~authorized
+        ~threshold ~max_signatories ~reject ~overflow_reject ~success
+        ~signatories_data:context.raw_signatories names
+    in
+    let body =
+      Cps_builder.letcont threshold_sp threshold_k [ final_count ]
+        core_terms.threshold_body core_terms.validation
+    in
+    Ok (finish ~owner:(Some context.owner) b body)
+
 type validity_starts_core_names = {
   validity_range_uc_k : string;
   validity_range_pair : string;
@@ -2288,6 +2397,105 @@ let bounded_value_paid_to_at_least_core ~sp ~outputs_data
        (Cps_builder.prim sp C.PLte
           [ i sp minimum; v sp threshold_acc ] threshold_ok))
     output_core
+
+let bounded_value_paid_to_at_least_in_context ~context
+    ~beneficiary_credential ~minimum ~max_outputs ~loop_site ~projection_site
+    ~filter_site ~sum_site ~threshold_site ~overflow_site ~reject
+    ~overflow_reject ~success =
+  let* () = validate_message "reject" reject in
+  let* () = validate_message "overflow" overflow_reject in
+  let* b =
+    in_context_builder context ~success
+      [ loop_site; projection_site; filter_site; sum_site; threshold_site;
+        overflow_site ]
+  in
+  if minimum < 0 then
+    error ~code:"A4G-E-MINIMUM" "A4g minimum must be non-negative"
+  else if max_outputs < 0 || max_outputs > max_outputs_ceiling then
+    error ~code:"A4G-E-MAX-OUTPUTS"
+      (Printf.sprintf "A4g max_outputs must be between 0 and %d"
+         max_outputs_ceiling)
+  else
+    let* outputs_k = fresh b ~role:"paid_outputs_list_k" ~index:0 projection_site in
+    let* outputs = fresh b ~role:"paid_outputs_list" ~index:0 projection_site in
+    let* acc0 = fresh b ~role:"paid_sum_identity" ~index:0 sum_site in
+    let* threshold_k = fresh b ~role:"paid_threshold_k" ~index:0 threshold_site in
+    let* threshold_acc = fresh b ~role:"paid_threshold_acc" ~index:0 threshold_site in
+    let* threshold_result = fresh b ~role:"paid_threshold_result" ~index:0 threshold_site in
+    let* threshold_ok = fresh b ~role:"paid_threshold_ok" ~index:0 threshold_site in
+    let* loop = fresh b ~role:"paid_loop" ~index:0 loop_site in
+    let* self = fresh b ~role:"paid_loop_self" ~index:0 loop_site in
+    let* xs = fresh b ~role:"paid_loop_xs" ~index:0 loop_site in
+    let* acc = fresh b ~role:"paid_loop_acc" ~index:0 loop_site in
+    let* remaining = fresh b ~role:"paid_loop_remaining" ~index:0 loop_site in
+    let* null_k = fresh b ~role:"paid_loop_null_k" ~index:0 loop_site in
+    let* is_nil = fresh b ~role:"paid_loop_is_nil" ~index:0 loop_site in
+    let* bound_k = fresh b ~role:"paid_overflow_bound_k" ~index:0 overflow_site in
+    let* bound_result = fresh b ~role:"paid_overflow_bound_result" ~index:0 overflow_site in
+    let* decrement_k = fresh b ~role:"paid_loop_decrement_k" ~index:0 loop_site in
+    let* remaining2 = fresh b ~role:"paid_loop_remaining2" ~index:0 loop_site in
+    let* next_acc_k = fresh b ~role:"paid_sum_next_acc_k" ~index:0 sum_site in
+    let* next_acc = fresh b ~role:"paid_sum_next_acc" ~index:0 sum_site in
+    let* tail_k = fresh b ~role:"paid_loop_tail_k" ~index:0 loop_site in
+    let* tail = fresh b ~role:"paid_loop_tail" ~index:0 loop_site in
+    let* head_k = fresh b ~role:"paid_projection_head_k" ~index:0 projection_site in
+    let* head = fresh b ~role:"paid_projection_head" ~index:0 projection_site in
+    let* txout_pair_k = fresh b ~role:"paid_projection_txout_pair_k" ~index:0 projection_site in
+    let* txout_pair = fresh b ~role:"paid_projection_txout_pair" ~index:0 projection_site in
+    let* addr_fields_k = fresh b ~role:"paid_projection_addr_fields_k" ~index:0 projection_site in
+    let* addr_fields = fresh b ~role:"paid_projection_addr_fields" ~index:0 projection_site in
+    let* addr_data_k = fresh b ~role:"paid_projection_addr_data_k" ~index:0 projection_site in
+    let* addr_data = fresh b ~role:"paid_projection_addr_data" ~index:0 projection_site in
+    let* addr_k = fresh b ~role:"paid_projection_addr_k" ~index:0 projection_site in
+    let* addr = fresh b ~role:"paid_projection_addr" ~index:0 projection_site in
+    let* rest_k = fresh b ~role:"paid_projection_rest_k" ~index:0 projection_site in
+    let* rest = fresh b ~role:"paid_projection_rest" ~index:0 projection_site in
+    let* value_data_k = fresh b ~role:"paid_projection_value_data_k" ~index:0 projection_site in
+    let* value_data = fresh b ~role:"paid_projection_value_data" ~index:0 projection_site in
+    let* value_pair_k = fresh b ~role:"paid_projection_value_pair_k" ~index:0 projection_site in
+    let* value_pair = fresh b ~role:"paid_projection_value_pair" ~index:0 projection_site in
+    let* value_fields_k = fresh b ~role:"paid_projection_value_fields_k" ~index:0 projection_site in
+    let* value_fields = fresh b ~role:"paid_projection_value_fields" ~index:0 projection_site in
+    let* lov_data_k = fresh b ~role:"paid_projection_lov_data_k" ~index:0 projection_site in
+    let* lov_data = fresh b ~role:"paid_projection_lov_data" ~index:0 projection_site in
+    let* lov_k = fresh b ~role:"paid_projection_lov_k" ~index:0 projection_site in
+    let* lov = fresh b ~role:"paid_projection_lov" ~index:0 projection_site in
+    let* eq_k = fresh b ~role:"paid_filter_equals_k" ~index:0 filter_site in
+    let* matches = fresh b ~role:"paid_filter_matches" ~index:0 filter_site in
+    let* add_k = fresh b ~role:"paid_sum_add_k" ~index:0 sum_site in
+    let* acc2 = fresh b ~role:"paid_sum_acc2" ~index:0 sum_site in
+    let names =
+      { paid_outputs_list_k = outputs_k; paid_outputs_list = outputs;
+        paid_sum_identity = acc0; paid_threshold_k = threshold_k;
+        paid_threshold_acc = threshold_acc; paid_threshold_result = threshold_result;
+        paid_threshold_ok = threshold_ok; paid_loop = loop; paid_loop_self = self;
+        paid_loop_xs = xs; paid_loop_acc = acc; paid_loop_remaining = remaining;
+        paid_loop_null_k = null_k; paid_loop_is_nil = is_nil;
+        paid_overflow_bound_k = bound_k; paid_overflow_bound_result = bound_result;
+        paid_loop_decrement_k = decrement_k; paid_loop_remaining2 = remaining2;
+        paid_sum_next_acc_k = next_acc_k; paid_sum_next_acc = next_acc;
+        paid_loop_tail_k = tail_k; paid_loop_tail = tail;
+        paid_projection_head_k = head_k; paid_projection_head = head;
+        paid_projection_txout_pair_k = txout_pair_k; paid_projection_txout_pair = txout_pair;
+        paid_projection_addr_fields_k = addr_fields_k; paid_projection_addr_fields = addr_fields;
+        paid_projection_addr_data_k = addr_data_k; paid_projection_addr_data = addr_data;
+        paid_projection_addr_k = addr_k; paid_projection_addr = addr;
+        paid_projection_rest_k = rest_k; paid_projection_rest = rest;
+        paid_projection_value_data_k = value_data_k; paid_projection_value_data = value_data;
+        paid_projection_value_pair_k = value_pair_k; paid_projection_value_pair = value_pair;
+        paid_projection_value_fields_k = value_fields_k; paid_projection_value_fields = value_fields;
+        paid_projection_lov_data_k = lov_data_k; paid_projection_lov_data = lov_data;
+        paid_projection_lov_k = lov_k; paid_projection_lov = lov;
+        paid_filter_equals_k = eq_k; paid_filter_matches = matches;
+        paid_sum_add_k = add_k; paid_sum_acc2 = acc2 }
+    in
+    let body =
+      bounded_value_paid_to_at_least_core ~sp:(span threshold_site)
+        ~outputs_data:context.raw_outputs ~beneficiary_credential ~minimum
+        ~max_outputs ~reject ~overflow_reject ~success
+        ~wrap_outputs:(fun body -> body) names
+    in
+    Ok (finish ~owner:(Some context.owner) b body)
 
 let bounded_value_paid_to_at_least ~scope ~context_var
     ~beneficiary_credential ~minimum ~max_outputs ~loop_site ~projection_site

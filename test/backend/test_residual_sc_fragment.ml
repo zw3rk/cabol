@@ -1690,7 +1690,8 @@ let test_decoded_context_3a_determinism _ =
   assert_equal la.use_locs lb.use_locs;
   assert_equal la.use_site_names lb.use_site_names
 
-let assert_size_triple label arts pretty_bound compact_bound map_bound =
+let assert_size_triple label (arts : Backend_artifacts.t) pretty_bound
+    compact_bound map_bound =
   let pretty = String.length arts.uplc_text in
   let compact =
     Option.value ~default:0 (Option.map String.length arts.uplc_compact_text)
@@ -1726,6 +1727,13 @@ let assert_evidence_invariant fragment =
     locs.use_site_names;
   locs
 
+let assert_artifacts_equal (first : Backend_artifacts.t)
+    (second : Backend_artifacts.t) =
+  assert_equal first.uplc_text second.uplc_text;
+  assert_equal first.uplc_compact_text second.uplc_compact_text;
+  assert_equal first.source_map_v3 second.source_map_v3;
+  assert_equal first.build_fingerprint second.build_fingerprint
+
 let test_decoded_context_3b_paid _ =
   let fragment = decoded_paid_fragment () in
   let arts, _ = assert_artifacts fragment "decoded-paid-3b.uplc" in
@@ -1738,6 +1746,16 @@ let test_decoded_context_3b_paid _ =
     (fun name -> assert_bool "paid consumer site survives source map"
        (List.mem_assoc name locs.loc_map))
     [ "3b-paid-signer"; "3b-paid-validity"; "3b-paid-projection" ];
+  let second = decoded_paid_fragment () in
+  let second_arts, second_locs =
+    assert_artifacts second "decoded-paid-3b.uplc"
+  in
+  assert_equal (Cps_pp.term_to_string (F.term fragment))
+    (Cps_pp.term_to_string (F.term second));
+  assert_equal locs.loc_map second_locs.loc_map;
+  assert_equal locs.use_locs second_locs.use_locs;
+  assert_equal locs.use_site_names second_locs.use_site_names;
+  assert_artifacts_equal arts second_arts;
   let valid_outputs =
     [ output ~address:"other" ~lovelace:9;
       output ~address:"ben" ~lovelace:2;
@@ -1784,7 +1802,7 @@ let test_decoded_context_3b_paid _ =
        ~valid_range:(Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:100 ())
        ~outputs:valid_outputs ~signatories:(data_b "ben" :: [ data_i 7 ])
        ~lower:100);
-  let eight_outputs = List.init 8 (fun _ -> output ~address:"other" ~lovelace:1) in
+  let eight_outputs = List.init 8 (fun _ -> output ~address:"ben" ~lovelace:1) in
   let eight =
     context_with_redeemer ~redeemer:(data_b "malformed")
       ~valid_range:(Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:100 ())
@@ -1811,12 +1829,22 @@ let test_decoded_context_3b_count_dispatch _ =
   assert_equal 0 (count_prim C.PListLength (F.term fragment));
   assert_no_tselect (F.term fragment);
   assert_equal 2 (count_prim C.PUnListData (F.term fragment));
-  assert_evidence_invariant fragment;
+  ignore (assert_evidence_invariant fragment);
   List.iter
     (fun name -> assert_bool "both count peer sites survive source map"
        (List.mem_assoc name locs.loc_map))
     [ "3b-claim-loop"; "3b-claim-membership"; "3b-cancel-loop";
       "3b-cancel-membership"; "3b-claim-branch"; "3b-cancel-branch" ];
+  let second = decoded_count_dispatch_fragment () in
+  let second_arts, second_locs =
+    assert_artifacts second "decoded-count-dispatch-3b.uplc"
+  in
+  assert_equal (Cps_pp.term_to_string (F.term fragment))
+    (Cps_pp.term_to_string (F.term second));
+  assert_equal locs.loc_map second_locs.loc_map;
+  assert_equal locs.use_locs second_locs.use_locs;
+  assert_equal locs.use_site_names second_locs.use_site_names;
+  assert_artifacts_equal arts second_arts;
   let range = Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:0 () in
   let ctx redeemer ~outputs ~valid_range ~signatories =
     context_with_redeemer ~redeemer ~valid_range ~outputs ~signatories ~lower:0
@@ -1907,6 +1935,17 @@ let test_decoded_context_3b_owner_adapters _ =
   let context_a = Option.get !context_a in
   let context_b = Option.get !context_b in
   let owned_a = Option.get !owned_a in
+  let owned_count =
+    get
+      (F.bounded_authorized_signer_count_at_least_in_context ~context:context_a
+         ~authorized:[ Bytes.of_string "alice" ] ~threshold:1
+         ~max_signatories:8 ~loop_site:(site "3b-owner-count-owned-loop" 391)
+         ~membership_site:(site "3b-owner-count-owned-membership" 392)
+         ~sum_site:(site "3b-owner-count-owned-sum" 393)
+         ~threshold_site:(site "3b-owner-count-owned-threshold" 394)
+         ~overflow_site:(site "3b-owner-count-owned-overflow" 395)
+         ~reject:"reject" ~overflow_reject:"overflow" ~success:done_f)
+  in
   let expect_ownership result =
     match result with
     | Error e -> assert_equal "A4G-E-OWNERSHIP" (F.error_code e)
@@ -1945,7 +1984,7 @@ let test_decoded_context_3b_owner_adapters _ =
        ~threshold_site:(site "3b-owner-foreign-threshold" 378)
        ~overflow_site:(site "3b-owner-foreign-overflow" 379)
        ~reject:"reject" ~overflow_reject:"overflow"
-       ~success:(Option.get !owner_a));
+       ~success:owned_a);
   expect_ownership
     (F.bounded_authorized_signer_count_at_least_in_context ~context:context_b
        ~authorized:[ Bytes.of_string "alice" ] ~threshold:1 ~max_signatories:8
@@ -1955,7 +1994,34 @@ let test_decoded_context_3b_owner_adapters _ =
        ~threshold_site:(site "3b-owner-count-threshold" 383)
        ~overflow_site:(site "3b-owner-count-overflow" 384)
        ~reject:"reject" ~overflow_reject:"overflow"
-       ~success:(Option.get !owner_a))
+       ~success:owned_a)
+  ; expect_ownership
+      (F.bounded_value_paid_to_at_least ~scope:sc ~context_var:"ctx"
+         ~beneficiary_credential:(Bytes.of_string "ben") ~minimum:0
+         ~max_outputs:0 ~loop_site:(site "3b-owner-standalone-paid-loop" 396)
+         ~projection_site:(site "3b-owner-standalone-paid-projection" 397)
+         ~filter_site:(site "3b-owner-standalone-paid-filter" 398)
+         ~sum_site:(site "3b-owner-standalone-paid-sum" 399)
+         ~threshold_site:(site "3b-owner-standalone-paid-threshold" 400)
+         ~overflow_site:(site "3b-owner-standalone-paid-overflow" 401)
+         ~reject:"reject" ~overflow_reject:"overflow" ~success:owned_a)
+  ; expect_ownership
+      (F.bounded_authorized_signer_count_at_least ~scope:sc ~context_var:"ctx"
+         ~authorized:[ Bytes.of_string "alice" ] ~threshold:1
+         ~max_signatories:8 ~loop_site:(site "3b-owner-standalone-count-loop" 402)
+         ~membership_site:(site "3b-owner-standalone-count-membership" 403)
+         ~sum_site:(site "3b-owner-standalone-count-sum" 404)
+         ~threshold_site:(site "3b-owner-standalone-count-threshold" 405)
+         ~overflow_site:(site "3b-owner-standalone-count-overflow" 406)
+         ~reject:"reject" ~overflow_reject:"overflow" ~success:owned_count)
+  ; (try
+       ignore (F.term owned_count);
+       assert_failure "escaped owned count term unexpectedly unwrapped"
+     with Invalid_argument message ->
+       assert_equal "A4G-E-UNWRAPPED-CONTEXT" message)
+  ; (match F.to_source_map_locs ~output_file:"escaped-count.uplc" owned_count with
+     | Error e -> assert_equal "A4G-E-UNWRAPPED-CONTEXT" (F.error_code e)
+     | Ok _ -> assert_failure "escaped owned count source map unexpectedly accepted")
 
 let test_decoded_context_3b_validation _ =
   let sc = scope () in
