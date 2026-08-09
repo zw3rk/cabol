@@ -6195,6 +6195,215 @@ let test_w11_b_residual_order_independent_fail_closed _ =
       assert_residual_sc_error ~label ("PROGRAM Integrity\n" ^ body))
     reject_orders
 
+let test_a1a_residual_sc_terminal_integrity _ =
+  let candidates =
+    [
+      ("HAS_SIGNER", "REQUIRE HAS_SIGNER alice");
+      ("TX_LOWER_BOUND", "REQUIRE TX_LOWER_BOUND >= 1000");
+      ("VALUE_PAID_TO", "REQUIRE VALUE_PAID_TO alice >= 10");
+      ("SIGNER_COUNT", "REQUIRE SIGNER_COUNT 1 OF alice");
+    ]
+  in
+  let cases =
+    [
+      ("missing ACCEPT", fun clause -> clause ^ "\n");
+      ("ACCEPT before residual", fun clause -> "ACCEPT\n" ^ clause ^ "\n");
+      ("duplicate ACCEPT", fun clause -> clause ^ "\nACCEPT\nACCEPT\n");
+      ( "residual after ACCEPT",
+        fun clause -> clause ^ "\nACCEPT\n" ^ clause ^ "\n" );
+      ( "ordinary source after ACCEPT",
+        fun clause -> clause ^ "\nACCEPT\nDIM x AS INT = 1\n" );
+    ]
+  in
+  List.iter
+    (fun (candidate_name, clause) ->
+      List.iter
+        (fun (case_name, surround) ->
+          assert_residual_sc_error
+            ~label:("A1a " ^ candidate_name ^ " / " ^ case_name)
+            ("PROGRAM Integrity\n" ^ surround clause))
+        cases)
+    candidates;
+  let valid_with_noise =
+    "PROGRAM Integrity\nREQUIRE HAS_SIGNER alice\nACCEPT\n' trailing comment\nREM noise\n"
+  in
+  let out = Surface.parse_and_compile valid_with_noise in
+  assert_bool "A1a comments after final ACCEPT remain noise"
+    (out.artifacts <> None)
+
+let a1a_empty_program name body : Basic_ir.program =
+  {
+    name;
+    params = [ "ctx" ];
+    body;
+    type_table = Basic_types.empty_table;
+    functions = [];
+    consts = [];
+    maps = [];
+    tx_outputs = [];
+    purpose = Some Cabol_kernel.Script_context.Spending;
+  }
+
+let a1a_residual_eval ~label p eval =
+  let out = Basic_ir.compile_program p in
+  match out.artifacts with
+  | None ->
+      assert_failure
+        (label ^ ": expected compiled artifact, got "
+        ^ String.concat "; " (List.map Diagnostic.to_string out.diagnostics))
+  | Some arts -> eval arts
+
+let test_a1a_residual_continuations_eval _ =
+  let assert_unit label ev =
+    assert_bool
+      (Printf.sprintf "%s: expected unit success, got %s" label
+         (Eval_reference.string_of_outcome ev))
+      (Eval_reference.is_unit_success ev)
+  in
+  let assert_failure label ev =
+    assert_bool
+      (Printf.sprintf "%s: expected Failure, got %s" label
+         (Eval_reference.string_of_outcome ev))
+      (Eval_reference.is_failure ev)
+  in
+  let sum ~cont =
+    a1a_empty_program "A1aResidualSum"
+      (Residual_sum
+         { items = [ 1 ]; threshold = 1; reject_message = None; cont })
+  in
+  a1a_residual_eval ~label:"Residual_sum Accept"
+    (sum ~cont:Accept) (fun arts ->
+      assert_unit "Residual_sum Accept" (Eval_reference.evaluate_validator arts));
+  a1a_residual_eval ~label:"Residual_sum Reject continuation"
+    (sum ~cont:(Reject "later")) (fun arts ->
+      assert_failure "Residual_sum Reject continuation"
+        (Eval_reference.evaluate_validator arts));
+  a1a_residual_eval ~label:"Residual_sum residual failure before continuation"
+    (a1a_empty_program "A1aResidualSumFail"
+       (Residual_sum
+          {
+            items = [ 1 ];
+            threshold = 2;
+            reject_message = None;
+            cont = Accept;
+          }))
+    (fun arts ->
+      assert_failure "Residual_sum residual failure before continuation"
+        (Eval_reference.evaluate_validator arts));
+
+  let bounded_for ~cont =
+    a1a_empty_program "A1aResidualFor"
+      (Residual_for
+         {
+           var = "i";
+           from_i = 1;
+           to_i = 1;
+           threshold = 1;
+           reject_message = None;
+           cont;
+         })
+  in
+  a1a_residual_eval ~label:"Residual_for Accept"
+    (bounded_for ~cont:Accept) (fun arts ->
+      assert_unit "Residual_for Accept" (Eval_reference.evaluate_validator arts));
+  a1a_residual_eval ~label:"Residual_for Reject continuation"
+    (bounded_for ~cont:(Reject "later")) (fun arts ->
+      assert_failure "Residual_for Reject continuation"
+        (Eval_reference.evaluate_validator arts));
+  a1a_residual_eval ~label:"Residual_for residual failure before continuation"
+    (a1a_empty_program "A1aResidualForFail"
+       (Residual_for
+          {
+            var = "i";
+            from_i = 1;
+            to_i = 1;
+            threshold = 2;
+            reject_message = None;
+            cont = Accept;
+          }))
+    (fun arts ->
+      assert_failure "Residual_for residual failure before continuation"
+        (Eval_reference.evaluate_validator arts));
+
+  let map ~cont =
+    {
+      (a1a_empty_program "A1aResidualMap" (Residual_map_sum
+         { map_name = "m"; threshold = 1; reject_message = None; cont })) with
+      maps = [ { mname = "m"; entries = [ ("a", 1) ] } ];
+    }
+  in
+  a1a_residual_eval ~label:"Residual_map_sum Accept" (map ~cont:Accept)
+    (fun arts ->
+      assert_unit "Residual_map_sum Accept"
+        (Eval_reference.evaluate_validator arts));
+  a1a_residual_eval ~label:"Residual_map_sum Reject continuation"
+    (map ~cont:(Reject "later")) (fun arts ->
+      assert_failure "Residual_map_sum Reject continuation"
+        (Eval_reference.evaluate_validator arts));
+  a1a_residual_eval ~label:"Residual_map_sum residual failure before continuation"
+    ({ (map ~cont:Accept) with
+       body =
+         Residual_map_sum
+           { map_name = "m"; threshold = 2; reject_message = None;
+             cont = Accept } })
+    (fun arts ->
+      assert_failure "Residual_map_sum residual failure before continuation"
+        (Eval_reference.evaluate_validator arts));
+
+  let tx_outputs ~cont =
+    {
+      (a1a_empty_program "A1aResidualTxOutputs" (Residual_tx_outputs
+         { txo_name = "outs"; threshold = 1; reject_message = None; cont })) with
+      tx_outputs = [ { txoname = "outs"; amounts = [ 1 ] } ];
+    }
+  in
+  a1a_residual_eval ~label:"Residual_tx_outputs Accept"
+    (tx_outputs ~cont:Accept) (fun arts ->
+      assert_unit "Residual_tx_outputs Accept"
+        (Eval_reference.evaluate_validator arts));
+  a1a_residual_eval ~label:"Residual_tx_outputs Reject continuation"
+    (tx_outputs ~cont:(Reject "later")) (fun arts ->
+      assert_failure "Residual_tx_outputs Reject continuation"
+        (Eval_reference.evaluate_validator arts));
+  a1a_residual_eval ~label:"Residual_tx_outputs residual failure before continuation"
+    ({ (tx_outputs ~cont:Accept) with
+       body =
+         Residual_tx_outputs
+           { txo_name = "outs"; threshold = 2; reject_message = None;
+             cont = Accept } })
+    (fun arts ->
+      assert_failure "Residual_tx_outputs residual failure before continuation"
+        (Eval_reference.evaluate_validator arts));
+
+  let sc_outputs ~cont =
+    a1a_empty_program "A1aResidualScOutputs"
+      (Residual_sc_outputs_foreach { threshold = 9; reject_message = None; cont })
+  in
+  let sc_eval label p arts_eval =
+    a1a_residual_eval ~label p (fun arts -> arts_eval arts)
+  in
+  sc_eval "Residual_sc_outputs_foreach Accept" (sc_outputs ~cont:Accept)
+    (fun arts ->
+      assert_unit "Residual_sc_outputs_foreach Accept"
+        (Eval_reference.evaluate_validator_with_data arts
+           (Cabol_kernel.Sc_fixture.a1_multi_output_accept_ctx ())));
+  sc_eval "Residual_sc_outputs_foreach Reject continuation"
+    (sc_outputs ~cont:(Reject "later")) (fun arts ->
+      assert_failure "Residual_sc_outputs_foreach Reject continuation"
+        (Eval_reference.evaluate_validator_with_data arts
+           (Cabol_kernel.Sc_fixture.a1_multi_output_accept_ctx ())));
+  sc_eval "Residual_sc_outputs_foreach residual failure before continuation"
+    (a1a_empty_program "A1aResidualScOutputsFail"
+       (Residual_sc_outputs_foreach
+          { threshold = 9; reject_message = None; cont = Accept }))
+    (fun arts ->
+      assert_unit "Residual_sc_outputs_foreach accepting context"
+        (Eval_reference.evaluate_validator_with_data arts
+           (Cabol_kernel.Sc_fixture.a1_multi_output_accept_ctx ()));
+      assert_failure "Residual_sc_outputs_foreach rejecting context"
+        (Eval_reference.evaluate_validator_with_data arts
+           (Cabol_kernel.Sc_fixture.a1_multi_output_reject_ctx ())))
+
 let test_w11_b_no_residual_candidate_fallthrough _ =
   let sources =
     [
@@ -8182,6 +8391,10 @@ let suite =
          >:: test_w11_b_surface_signer_count_rejects;
          "W11-B residual source is order-independent and fail-closed"
          >:: test_w11_b_residual_order_independent_fail_closed;
+         "A1a residual SC terminal integrity"
+         >:: test_a1a_residual_sc_terminal_integrity;
+         "A1a residual continuations are observable"
+         >:: test_a1a_residual_continuations_eval;
          "W11-B no residual candidate preserves normal fallthrough"
          >:: test_w11_b_no_residual_candidate_fallthrough;
          "W11-B duplicate validity/paid legs are rejected"

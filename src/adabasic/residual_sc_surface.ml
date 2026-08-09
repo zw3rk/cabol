@@ -87,6 +87,8 @@ let parse_legs (src : string) : parse_result =
   let residual_candidate = List.exists is_residual_candidate lines in
   let legs = ref [] in
   let hit = ref false in
+  let residual_seen = ref false in
+  let saw_accept = ref false in
   let legacy_seen = ref false in
   let count_seen : count_clause option ref = ref None in
   let valid_seen = ref false in
@@ -98,7 +100,16 @@ let parse_legs (src : string) : parse_result =
         let u = String.uppercase_ascii line in
         let toks = line_tokens line in
         let ut = List.map String.uppercase_ascii toks in
-        match (ut, toks) with
+        if !saw_accept then (
+          hit := true;
+          err :=
+            Some
+              (if ut = [ "ACCEPT" ] then
+                 "residual SC surface: duplicate ACCEPT after final ACCEPT"
+               else
+                 Printf.sprintf
+                   "residual SC surface: source after final ACCEPT %S" line))
+        else match (ut, toks) with
         | "PROGRAM" :: _, _ when not residual_candidate -> ()
         | [ "PROGRAM"; _ ], _ -> ()
         | "PROGRAM" :: _, _ ->
@@ -112,6 +123,14 @@ let parse_legs (src : string) : parse_result =
               Some
                 (Printf.sprintf
                    "residual SC surface: trailing tokens after ACCEPT %S" line)
+        | [ "ACCEPT" ], _ when residual_candidate ->
+            hit := true;
+            if not !residual_seen then
+              err :=
+                Some
+                  "residual SC surface: ACCEPT must appear once after all \
+                   residual clauses"
+            else saw_accept := true
         | "ACCEPT" :: _, _ -> ()
         | "REQUIRE" :: "SIGNER_COUNT" :: _, _ :: _ :: _ :: _ :: _ when
             !legacy_seen ->
@@ -123,6 +142,7 @@ let parse_legs (src : string) : parse_result =
         | ( "REQUIRE" :: "SIGNER_COUNT" :: _ :: "OF" :: _,
             _ :: _ :: n :: _ :: authorized ) ->
             hit := true;
+            residual_seen := true;
             if !count_seen <> None then
               err :=
                 Some
@@ -187,6 +207,7 @@ let parse_legs (src : string) : parse_result =
                   else count_seen := Some { threshold; authorized })
         | "REQUIRE" :: "SIGNER_COUNT" :: _, _ ->
             hit := true;
+            residual_seen := true;
             err :=
               Some
                 (Printf.sprintf
@@ -194,6 +215,7 @@ let parse_legs (src : string) : parse_result =
                    line)
         | "REJECT" :: _, _ when residual_candidate ->
             hit := true;
+            residual_seen := true;
             err :=
               Some
                 "residual SC surface: REJECT is not allowed (use ACCEPT; \
@@ -203,6 +225,7 @@ let parse_legs (src : string) : parse_result =
             ()
         | [ "REQUIRE"; "HAS_SIGNER"; _ ], [ _; _; pkh ] ->
             hit := true;
+            residual_seen := true;
             if !count_seen <> None then
               err :=
                 Some
@@ -213,6 +236,7 @@ let parse_legs (src : string) : parse_result =
               legs := Signer (strip_q pkh) :: !legs)
         | [ "REQUIRE"; "TX_LOWER_BOUND"; ">="; _ ], [ _; _; _; n ] -> (
             hit := true;
+            residual_seen := true;
             if !count_seen <> None then
               err :=
                 Some
@@ -236,6 +260,7 @@ let parse_legs (src : string) : parse_result =
                            "residual SC surface: invalid TX_LOWER_BOUND %S" n))))
         | [ "REQUIRE"; "VALUE_PAID_TO"; _; ">="; _ ], [ _; _; addr; _; n ] -> (
             hit := true;
+            residual_seen := true;
             if !count_seen <> None then
               err :=
                 Some
@@ -263,6 +288,7 @@ let parse_legs (src : string) : parse_result =
                  || String.starts_with ~prefix:"REQUIRE VALUE_PAID" u ->
             (* Malformed residual require (token shape mismatched). *)
             hit := true;
+            residual_seen := true;
             err :=
               Some
                 (Printf.sprintf
@@ -284,7 +310,10 @@ let parse_legs (src : string) : parse_result =
   match !err with
   | Some msg -> Residual_error msg
   | None ->
-      if !count_seen <> None && !legacy_seen then
+      if residual_candidate && not !saw_accept then
+        Residual_error
+          "residual SC surface: missing final ACCEPT after residual clauses"
+      else if !count_seen <> None && !legacy_seen then
         Residual_error
           "residual SC surface: SIGNER_COUNT cannot be mixed with legacy \
            residual clauses"

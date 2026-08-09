@@ -9,6 +9,7 @@
     [Cps_builder] Accept/Reject under [No_fields]. *)
 
 open Cabol_backend
+open Cabol_cps
 
 (** Host types for Dim — map via [Basic_types] when [type_table] present. *)
 type host_type =
@@ -1013,6 +1014,83 @@ let to_cps (p : program) : (Cabol_cps.Cps_ast.program, string) result =
         let body = Cps_builder.error sp msg in
         Ok (Cps_builder.program ~name:p.name ~params:p.params ~body ())
 
+(* Residual builders historically terminate successful checks with [THalt
+   unit].  Compose an explicit BasicIR continuation into that success branch,
+   preserving the residual decision and the existing [cont = Accept] artifact
+   shape. *)
+let rec replace_success_halt (replacement : Cps_ast.term) (term : Cps_ast.term) :
+    Cps_ast.term =
+  match term with
+  | Cps_ast.TValue _ | Cps_ast.TVar _ | Cps_ast.TError _ -> term
+  | Cps_ast.TLet (name, bound, body) ->
+      Cps_ast.TLet
+        (name, replace_success_halt replacement bound,
+         replace_success_halt replacement body)
+  | Cps_ast.TLetCont (name, params, body, rest) ->
+      Cps_ast.TLetCont
+        (name, params, replace_success_halt replacement body,
+         replace_success_halt replacement rest)
+  | Cps_ast.TApp (fn, args) ->
+      Cps_ast.TApp
+        (replace_success_halt replacement fn,
+         List.map (replace_success_halt replacement) args)
+  | Cps_ast.TContApp (name, args) ->
+      Cps_ast.TContApp
+        (name, List.map (replace_success_halt replacement) args)
+  | Cps_ast.TPrimApp (op, args, cont) ->
+      Cps_ast.TPrimApp
+        (op, List.map (replace_success_halt replacement) args, cont)
+  | Cps_ast.TIf (test, then_term, else_term) ->
+      Cps_ast.TIf
+        (replace_success_halt replacement test,
+         replace_success_halt replacement then_term,
+         replace_success_halt replacement else_term)
+  | Cps_ast.TSelect (term, field) ->
+      Cps_ast.TSelect (replace_success_halt replacement term, field)
+  | Cps_ast.THalt _ -> replacement
+
+let residual_config_for (name : string) : Backend_config.t =
+  let c = Backend_config.default () in
+  {
+    c with
+    language_id = "adabasic";
+    language_version = "0.0.0";
+    compiler_version = "adabasic-residual";
+    deterministic_seed = "adabasic-residual-" ^ name;
+    emit_source_map = false;
+    residual_mode = Some Backend_artifacts.Residual;
+  }
+
+let compile_residual_with_continuation (p : program) ~(residual : Cps_ast.program)
+    ~(cont : stmt) ~(purpose : Cabol_kernel.Script_context.purpose) :
+    Compile.compile_outcome =
+  match to_cps { p with body = cont } with
+  | Error msg ->
+      {
+        Compile.artifacts = None;
+        diagnostics =
+          [
+            Diagnostic.error ~code:"ADABASIC-E001" ~message:msg
+              ~origin:Diagnostic.Lowering ~language_id:"adabasic" ();
+          ];
+      }
+  | Ok continuation ->
+      let program =
+        { residual with body = replace_success_halt continuation.body residual.body }
+      in
+      let input : Backend_input.t =
+        {
+          program;
+          source_files = [];
+          field_strategy = No_fields;
+          language_id = "adabasic";
+          language_version = "0.0.0";
+          purpose = Some purpose;
+          source_map_locs = None;
+        }
+      in
+      Compile.compile_from_cps (residual_config_for residual.name) input
+
 (** Compile a fully host-folded BasicIR program through the pure backend.
 
     Default config requests a source-map v3 skeleton ([emit_source_map =
@@ -1051,7 +1129,7 @@ let compile_program ?config (p : program) : Compile.compile_outcome =
      caller falls through to the host fold. *)
   let try_residual () : Compile.compile_outcome option =
     match peel_map_dim p.body with
-    | Residual_sum { items; threshold; reject_message; cont = _ } ->
+    | Residual_sum { items; threshold; reject_message; cont } ->
         let name = p.name in
         (match Residual.make ~name items with
         | Error m ->
@@ -1065,8 +1143,13 @@ let compile_program ?config (p : program) : Compile.compile_outcome =
                   ];
               }
         | Ok c ->
-            Some (Residual.compile_outcome ?reject_message ~threshold c))
-    | Residual_for { var = _; from_i; to_i; threshold; reject_message; cont = _ }
+            Some
+              (compile_residual_with_continuation p ~cont
+                 ~residual:
+                   (Residual.compile_bounded_sum_residual ?reject_message
+                      ~threshold c)
+                 ~purpose:Cabol_kernel.Script_context.Spending))
+    | Residual_for { var = _; from_i; to_i; threshold; reject_message; cont }
       ->
       (* Residual FOR route: the inclusive range [from_i..to_i] becomes the
          residual integer list, summed at UPLC runtime by the same on-chain
@@ -1091,8 +1174,13 @@ let compile_program ?config (p : program) : Compile.compile_outcome =
               its items list, so [compile_outcome] runs the same on-chain list
               walk over the range — [compile_bounded_for_residual] is the named
               CPS-level entry that backs this. *)
-           Some (Residual.compile_outcome ?reject_message ~threshold c))
-    | Residual_map_sum { map_name; threshold; reject_message; cont = _ } ->
+           Some
+             (compile_residual_with_continuation p ~cont
+                ~residual:
+                  (Residual.compile_bounded_for_residual ?reject_message
+                     ~threshold c)
+                ~purpose:Cabol_kernel.Script_context.Spending))
+    | Residual_map_sum { map_name; threshold; reject_message; cont } ->
         (* Residual map route: the declared map's integer value list becomes the
            residual list, walked at UPLC runtime by the same on-chain list walk.
            The map is looked up by name in [p.maps] (a [Map_dim] declares it).
@@ -1131,22 +1219,24 @@ let compile_program ?config (p : program) : Compile.compile_outcome =
                         ];
                     }
               | Ok c ->
-                  Some (Residual.compile_outcome ?reject_message ~threshold c)))
-    | Residual_sc_outputs_foreach { threshold; reject_message; cont = _ } ->
+                  Some
+                    (compile_residual_with_continuation p ~cont
+                       ~residual:
+                         (Residual.compile_bounded_sum_residual ?reject_message
+                            ~threshold c)
+                       ~purpose:Cabol_kernel.Script_context.Spending)))
+    | Residual_sc_outputs_foreach { threshold; reject_message; cont } ->
         (* A1: real SC Data FOR EACH over TxInfo.outputs (not host stand-in). *)
         let purpose =
           Option.value p.purpose
             ~default:Cabol_kernel.Script_context.Spending
         in
         Some
-          (match reject_message with
-          | None ->
-              Residual.compile_tx_outputs_foreach_outcome ~need:threshold
-                ~purpose ()
-          | Some msg ->
-              Residual.compile_tx_outputs_foreach_outcome ~reject_message:msg
-                ~need:threshold ~purpose ())
-    | Residual_tx_outputs { txo_name; threshold; reject_message; cont = _ } ->
+          (compile_residual_with_continuation p ~cont ~purpose
+             ~residual:
+               (Residual.compile_tx_outputs_foreach_cps ?reject_message
+                  ~need:threshold ()))
+    | Residual_tx_outputs { txo_name; threshold; reject_message; cont } ->
         (* Residual Tx.Outputs route: the declared stand-in's output lovelace
            amount list becomes the residual list, walked at UPLC runtime by the
            same on-chain list walk. The stand-in is looked up by name in
@@ -1189,7 +1279,12 @@ let compile_program ?config (p : program) : Compile.compile_outcome =
                         ];
                     }
               | Ok c ->
-                  Some (Residual.compile_outcome ?reject_message ~threshold c)))
+                  Some
+                    (compile_residual_with_continuation p ~cont
+                       ~residual:
+                         (Residual.compile_bounded_sum_residual ?reject_message
+                            ~threshold c)
+                       ~purpose:Cabol_kernel.Script_context.Spending)))
     | _ -> None
   in
   (* [None] from try_residual means "not a residual program" → fall through. *)
