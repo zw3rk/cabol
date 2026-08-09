@@ -158,6 +158,28 @@ let expected_summary output artifacts =
     (String.length artifacts.F.source_map) flat_size double_size
     artifacts.F.build_fingerprint artifacts.F.policy_identity output
 
+let summary_field name summary =
+  let prefix = name ^ "=" in
+  let fields = String.split_on_char ' ' (String.trim summary) in
+  match
+    List.find_opt
+      (fun field ->
+        String.length field >= String.length prefix
+        && String.sub field 0 (String.length prefix) = prefix)
+      fields
+  with
+  | Some field ->
+      String.sub field (String.length prefix)
+        (String.length field - String.length prefix)
+  | None -> assert_failure ("summary missing " ^ name)
+
+let normalized_path path =
+  let path =
+    if Filename.is_relative path then Filename.concat (Sys.getcwd ()) path
+    else path
+  in
+  try Unix.realpath path with Unix.Unix_error _ -> path
+
 let assert_files_equal output artifacts emit_flat =
   let paths = output_paths output emit_flat in
   List.iter
@@ -244,6 +266,92 @@ let test_determinism_both_validators _ =
     (fun () ->
       run_twice (claim_args claim_output ~emit_flat:true ()) claim_output true;
       run_twice (cancel_args cancel_output ~emit_flat:true ()) cancel_output true)
+
+let test_parallel_public_compile_contract ~label ~expected_stderr make_args =
+  let baseline = fresh_output () in
+  let worker_count = 8 in
+  let workers = List.init worker_count (fun _ -> fresh_output ()) in
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter (fun output -> List.iter remove (output_paths output true))
+        (baseline :: workers))
+    (fun () ->
+      let baseline_status, baseline_stdout, baseline_stderr =
+        run_cli (make_args baseline)
+      in
+      assert_equal ~msg:(label ^ " baseline status") 0 baseline_status;
+      assert_equal ~msg:(label ^ " baseline stderr") expected_stderr baseline_stderr;
+      assert_equal baseline (summary_field "output" baseline_stdout);
+      let baseline_fingerprint =
+        summary_field "build_fingerprint" baseline_stdout
+      in
+      let baseline_policy = summary_field "policy_identity" baseline_stdout in
+      assert_bool (label ^ " baseline build_fingerprint is nonempty")
+        (baseline_fingerprint <> "");
+      assert_bool (label ^ " baseline policy_identity is nonempty")
+        (baseline_policy <> "");
+      let baseline_pretty = read baseline in
+      let baseline_compact =
+        read (Filename.chop_suffix baseline ".uplc" ^ ".compact.uplc")
+      in
+      let baseline_map = read (baseline ^ ".map") in
+      let decoded_map =
+        match
+          Cabol_backend.Source_map_v3.decode
+            ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty
+            baseline_map
+        with
+        | Ok value -> value
+        | Error error ->
+            assert_failure
+              (Cabol_backend.Source_map_v3.error_to_string error)
+      in
+      assert_bool (label ^ " baseline map has named mappings")
+        (decoded_map.named_mappings <> []);
+      let expected_source = normalized_path source_path in
+      List.iter
+        (fun (mapping : Cabol_backend.Source_map_v3.named_mapping) ->
+          assert_equal expected_source (normalized_path mapping.source))
+        decoded_map.named_mappings;
+      let jobs =
+        List.map
+          (fun output -> Domain.spawn (fun () -> run_cli (make_args output)))
+          workers
+      in
+      let results =
+        List.map2
+          (fun output job ->
+            try `Completed (output, Domain.join job)
+            with exn -> `Raised (output, exn))
+          workers jobs
+      in
+      List.iter
+        (function
+          | `Raised (output, exn) ->
+              assert_failure
+                (Printf.sprintf "%s worker %s raised: %s" label output
+                   (Printexc.to_string exn))
+          | `Completed (output, (status, stdout, stderr)) ->
+              assert_equal ~msg:(label ^ " worker status: " ^ output) 0 status;
+              assert_equal ~msg:(label ^ " worker stderr: " ^ output) expected_stderr stderr;
+              assert_equal output (summary_field "output" stdout);
+              assert_equal baseline_fingerprint
+                (summary_field "build_fingerprint" stdout);
+              assert_equal baseline_policy (summary_field "policy_identity" stdout);
+              assert_equal baseline_pretty (read output);
+              assert_equal baseline_compact
+                (read (Filename.chop_suffix output ".uplc"
+                       ^ ".compact.uplc"));
+              assert_equal baseline_map (read (output ^ ".map")))
+        results)
+
+let test_parallel_canonical_compile_contract _ =
+  test_parallel_public_compile_contract ~label:"Claim"
+    ~expected_stderr:"CPS optimizations: 1 substitutions\n"
+    (fun output -> claim_args output ());
+  test_parallel_public_compile_contract ~label:"Cancel"
+    ~expected_stderr:""
+    (fun output -> cancel_args output ())
 
 let find_substring text needle start =
   let last = String.length text - String.length needle in
@@ -709,6 +817,7 @@ let suite = "a4g-fc05-cli" >::: [
   "Claim emit-flat artifacts and summary" >:: test_claim_emit_flat;
   "Cancel artifacts and identities" >:: test_cancel_and_identity;
   "Claim and Cancel determinism" >:: test_determinism_both_validators;
+  "parallel Claim and Cancel compile-contract" >:: test_parallel_canonical_compile_contract;
   "command help" >:: test_command_help;
   "structural source map equality" >:: test_map_is_exact_and_structural;
   "direct runtime matrices" >:: test_direct_runtime_matrix_without_recompile;
