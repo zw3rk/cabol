@@ -1,6 +1,10 @@
 open OUnit2
 open Cabol_cardalog
 
+module U = Cabol_uplc.Uplc_ast
+module E = Cabol_backend.Eval_reference
+module F = Cabol_kernel.Sc_fixture
+
 let project_root =
   let rec loop directory =
     if Sys.file_exists (Filename.concat directory "dune-project") then directory
@@ -13,6 +17,12 @@ let project_root =
 let cardalog_exe = Filename.concat project_root "_build/default/src/cardalog/cardalog_main.exe"
 
 type command_result = { stdout : string; stderr : string; status : int }
+
+let flagship_compile_diagnostics = function
+  | "fc01" -> "CPS optimizations: 1 substitutions\n"
+  | "fc03" -> ""
+  | "fc05" -> "CPS optimizations: 1 substitutions\n"
+  | _ -> assert_failure "unknown flagship diagnostics"
 
 let read_all channel =
   let buffer = Buffer.create 1024 in
@@ -38,6 +48,9 @@ let run args =
 let write_file path contents =
   let channel = open_out_bin path in
   Fun.protect ~finally:(fun () -> close_out_noerr channel) (fun () -> output_string channel contents)
+
+let cli_text text =
+  if text = "" || text.[String.length text - 1] = '\n' then text else text ^ "\n"
 
 let with_file suffix contents f =
   let path = Filename.temp_file "cardalog_c8_" suffix in
@@ -81,10 +94,118 @@ let fc01 = Fc01_live_plan.canonical_source
 let fc03 = Fc03_live_plan.canonical_source
 let fc05 = Fc05_dispatch_plan.canonical_source
 
+type direct_artifact = {
+  uplc : string;
+  source_map : string;
+  evaluate : U.data -> bool;
+  pretty_bytes : int;
+  source_map_bytes : int;
+}
+
+let data_i n = U.I (Z.of_int n)
+let data_list values = U.DataList values
+
+let fc01_context ~outputs ~lower =
+  F.to_script_context_data ~signatories:[] ~output_addrs:outputs
+    ~validity_lower:lower
+    (F.Spending
+       { tx_id = "tx"; out_index = 0; redeemer_int = 0;
+         deadline_posix_ms = lower; lovelace_have = 0; lovelace_need = 0;
+         datum_beneficiary = "ben" })
+
+let fc03_context signatories =
+  let empty = data_list [] in
+  let txinfo =
+    U.Constr
+      ( Z.zero,
+        [ empty; empty; empty; data_i 0; empty; empty; empty;
+          F.data_teaching_valid_range ~lower:100 ();
+          F.data_teaching_signatories signatories; empty; empty; empty; empty;
+          empty; empty; empty ] )
+  in
+  U.Constr (Z.zero, [ txinfo; data_i 0; U.Constr (Z.zero, []) ])
+
+let fc05_context ~redeemer_int ~signatories ~outputs ~lower =
+  F.to_script_context_data ~signatories ~output_addrs:outputs
+    ~validity_lower:lower
+    (F.Spending
+       { tx_id = "tx"; out_index = 0; redeemer_int; deadline_posix_ms = lower;
+         lovelace_have = 0; lovelace_need = 0; datum_beneficiary = "ben" })
+
+let direct_artifact flagship =
+  match flagship with
+  | "fc01" ->
+      let plan =
+        match Fc01_live_plan.build () with
+        | Ok plan -> plan
+        | Error error -> assert_failure (Fc01_live_plan.format_error error)
+      in
+      let compiled =
+        match Fc01_live_cps.compile plan with
+        | Ok compiled -> compiled
+        | Error error -> assert_failure (Fc01_live_cps.format_error error)
+      in
+      let artifact = Fc01_live_cps.artifacts compiled in
+      let metrics = Fc01_live_cps.metrics compiled in
+      { uplc = artifact.uplc_text; source_map = artifact.source_map;
+        evaluate = (fun data -> E.is_unit_success (Fc01_live_cps.evaluate compiled data));
+        pretty_bytes = metrics.pretty_bytes; source_map_bytes = metrics.source_map_bytes }
+  | "fc03" ->
+      let plan =
+        match Fc03_live_plan.build () with
+        | Ok plan -> plan
+        | Error error -> assert_failure (Fc03_live_plan.format_error error)
+      in
+      let compiled =
+        match Fc03_live_cps.compile plan with
+        | Ok compiled -> compiled
+        | Error error -> assert_failure (Fc03_live_cps.format_error error)
+      in
+      let artifact = Fc03_live_cps.artifacts compiled in
+      let metrics = Fc03_live_cps.metrics compiled in
+      { uplc = artifact.uplc_text; source_map = artifact.source_map;
+        evaluate = (fun data -> E.is_unit_success (Fc03_live_cps.evaluate compiled data));
+        pretty_bytes = metrics.pretty_bytes; source_map_bytes = metrics.source_map_bytes }
+  | "fc05" ->
+      let plan =
+        match Fc05_dispatch_plan.build () with
+        | Ok plan -> plan
+        | Error error -> assert_failure (Fc05_dispatch_plan.format_error error)
+      in
+      let compiled =
+        match Fc05_dispatch_cps.compile plan with
+        | Ok compiled -> compiled
+        | Error error -> assert_failure (Fc05_dispatch_cps.format_error error)
+      in
+      let artifact = Fc05_dispatch_cps.artifacts compiled in
+      let metrics = Fc05_dispatch_cps.metrics compiled in
+      { uplc = artifact.uplc_text; source_map = artifact.source_map;
+        evaluate = (fun data -> E.is_unit_success (Fc05_dispatch_cps.evaluate compiled data));
+        pretty_bytes = metrics.pretty_bytes; source_map_bytes = metrics.source_map_bytes }
+  | _ -> assert_failure "unknown direct flagship"
+
+let direct_contexts = function
+  | "fc01" ->
+      ( fc01_context ~outputs:[ "other", 9; "ben", 2; "ben", 3 ] ~lower:100,
+        fc01_context ~outputs:[ "ben", 2; "ben", 2 ]
+          ~lower:100 )
+  | "fc03" -> fc03_context [ "alice"; "bob" ], fc03_context [ "alice" ]
+  | "fc05" ->
+      ( fc05_context ~redeemer_int:0 ~signatories:[ "ben" ]
+          ~outputs:[ "ben", 2; "ben", 3 ] ~lower:100,
+        fc05_context ~redeemer_int:7 ~signatories:[ "ben" ] ~outputs:[] ~lower:100 )
+  | _ -> assert_failure "unknown direct flagship"
+
 let assert_strict_error args needle _context =
   let result = run args in
   assert_bool ("expected strict error containing " ^ needle) (result.status <> 0 && contains result.stderr needle);
   assert_equal "" result.stdout
+
+let assert_command_error args expected_stderr =
+  let result = run args in
+  assert_equal 1 result.status;
+  assert_equal "" result.stdout;
+  assert_equal expected_stderr result.stderr
 
 let test_strict_arguments _ =
   assert_strict_error [ "plan" ] "missing FILE" ();
@@ -486,6 +607,112 @@ warning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: ctx_0\n"
     assert_equal expected_bytes (read_file output_one);
     assert_equal (read_file output_one) (read_file output_two))
 
+let test_flagship_compile_exact_native_artifacts _ =
+  List.iter
+    (fun flagship ->
+      let source = match flagship with
+        | "fc01" -> fc01 | "fc03" -> fc03 | "fc05" -> fc05
+        | _ -> assert_failure "unknown flagship"
+      in
+      let direct = direct_artifact flagship in
+      let output = Filename.temp_file ("cardalog_" ^ flagship ^ "_") ".uplc" in
+      Fun.protect
+        ~finally:(fun () ->
+          List.iter (fun path -> try Sys.remove path with _ -> ())
+            [ output; output ^ ".map" ])
+        (fun () ->
+          with_file ".neutral" source (fun path ->
+            let result =
+              run [ "compile"; "-o"; output; "--source-map"; path;
+                    "--flagship"; flagship ]
+            in
+            if result.status <> 0 then
+              assert_failure
+                (Printf.sprintf "%s compile status=%d stdout=%S stderr=%S"
+                   flagship result.status result.stdout result.stderr);
+            assert_equal "stamp=[RESIDUAL-SC] ok\n" result.stdout;
+            if result.stderr <> flagship_compile_diagnostics flagship then
+              assert_failure
+                (Printf.sprintf "%s diagnostics=%S" flagship result.stderr);
+            assert_equal (cli_text direct.uplc) (read_file output);
+            assert_equal (cli_text direct.source_map) (read_file (output ^ ".map"));
+            assert_equal direct.pretty_bytes (String.length direct.uplc);
+            assert_equal direct.source_map_bytes (String.length direct.source_map);
+            let positive, negative = direct_contexts flagship in
+            assert_bool (flagship ^ " direct native positive runtime evidence")
+              (direct.evaluate positive);
+            assert_bool (flagship ^ " direct native negative runtime evidence")
+              (not (direct.evaluate negative)))))
+    [ "fc01"; "fc03"; "fc05" ]
+
+let test_compile_strict_arguments _ =
+  assert_strict_error [ "compile" ] "missing FILE" ();
+  assert_strict_error [ "compile"; "--flagship" ] "requires a value" ();
+  assert_strict_error [ "compile"; "--flagship"; "fc02" ]
+    "unknown --flagship value" ();
+  assert_strict_error [ "compile"; "--flagship"; "fc01"; "--flagship"; "fc03" ]
+    "duplicate --flagship" ();
+  assert_strict_error [ "compile"; "--flagship"; "fc01" ] "missing FILE" ();
+  assert_strict_error [ "compile"; "a"; "b"; "--flagship"; "fc01" ]
+    "unexpected extra argument" ();
+  assert_strict_error [ "compile"; "a"; "--unknown" ] "unknown flag" ();
+  assert_strict_error [ "compile"; "a"; "-o"; "x"; "-o"; "y" ]
+    "duplicate -o" ();
+  assert_strict_error [ "compile"; "a"; "-o" ] "-o requires an argument" ();
+  assert_strict_error [ "compile"; "a"; "--source-map"; "--source-map" ]
+    "duplicate --source-map" ()
+
+let test_legacy_compile_argument_diagnostics _ =
+  assert_command_error [ "compile" ]
+    "cardalog compile: missing FILE\n";
+  assert_command_error [ "compile"; "input.clog"; "-o"; "one.uplc"; "-o"; "two.uplc" ]
+    "cardalog compile: duplicate -o\n";
+  assert_command_error [ "compile"; "input.clog"; "-o" ]
+    "cardalog compile: -o requires an argument\n";
+  assert_command_error [ "compile"; "input.clog"; "--source-map"; "--source-map" ]
+    "cardalog compile: duplicate --source-map\n";
+  assert_command_error [ "compile"; "input.clog"; "--unknown" ]
+    "cardalog compile: unknown flag \"--unknown\"\n";
+  assert_command_error [ "compile"; "first.clog"; "second.clog" ]
+    "cardalog compile: unexpected extra argument\n"
+
+let test_flagship_compile_fail_closed _ =
+  let direct = direct_artifact "fc01" in
+  with_file ".misleading" fc01 (fun path ->
+    let result = run [ "compile"; path; "--flagship"; "fc01" ] in
+    if result.status <> 0 then
+      assert_failure
+        (Printf.sprintf "neutral compile status=%d stdout=%S stderr=%S"
+           result.status result.stdout result.stderr);
+    assert_equal (cli_text direct.uplc ^ "stamp=[RESIDUAL-SC] ok\n") result.stdout;
+    if result.stderr <> flagship_compile_diagnostics "fc01" then
+      assert_failure (Printf.sprintf "neutral diagnostics=%S" result.stderr));
+  with_file ".misleading" (fc01 ^ "\n") (fun path ->
+    let result = run [ "compile"; path; "--flagship"; "fc01" ] in
+    assert_bool "flagship compile rejects canonical byte mutation"
+      (result.status <> 0 && contains result.stderr "canonical-source mismatch");
+    assert_bool "mutated compile has input location" (contains result.stderr path);
+    assert_equal "" result.stdout);
+  with_file ".misleading" fc01 (fun path ->
+    let result = run [ "compile"; path; "--flagship"; "fc03" ] in
+    assert_bool "cross-route compile is rejected as FC03"
+      (result.status <> 0 && contains result.stderr "fc03_live.clog");
+    assert_bool "cross-route compile does not fall back to FC01"
+      (not (contains result.stderr "fc01_live.clog"));
+    assert_equal "" result.stdout);
+  with_file ".misleading" "pred broken(integer::in) is det.\nbroken(\n"
+    (fun path ->
+      let result = run [ "compile"; path; "--flagship"; "fc01" ] in
+      assert_bool "malformed flagship compile is rejected"
+        (result.status <> 0 && contains result.stderr path);
+      assert_equal "" result.stdout);
+  with_file ".misleading"
+    "pred p(integer::in) is det.\np(\"wrong\").\n" (fun path ->
+      let result = run [ "compile"; path; "--flagship"; "fc01" ] in
+      assert_bool "checked flagship compile is rejected"
+        (result.status <> 0 && contains result.stderr path);
+      assert_equal "" result.stdout)
+
 let suite =
   "cardalog C8 tooling CLI" >::: [
     "strict arguments" >:: test_strict_arguments;
@@ -498,6 +725,10 @@ let suite =
     "located input errors" >:: test_located_input_errors;
     "identical invocations" >:: test_identical_invocations;
     "legacy parity and exact bytes" >:: test_legacy_parity_and_bytes;
+    "legacy compile argument diagnostics" >:: test_legacy_compile_argument_diagnostics;
+    "flagship compile exact native artifacts" >:: test_flagship_compile_exact_native_artifacts;
+    "flagship compile strict arguments" >:: test_compile_strict_arguments;
+    "flagship compile fail closed" >:: test_flagship_compile_fail_closed;
   ]
 
 let () = run_test_tt_main suite
