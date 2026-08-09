@@ -41,6 +41,8 @@ let usage () =
   List.iter prerr_endline
     [ "Usage:";
       "  adabasic compile FILE.abas [-o OUT.uplc] [--source-map] [--blueprint] [--mode=host|residual]";
+      "  adabasic contract compile FILE.abas --validator Claim --beneficiary-hex HEX --deadline INTEGER --minimum INTEGER -o OUT.uplc [--emit-flat]";
+      "  adabasic program compile FILE.abas [-o OUT.uplc] [--source-map] [--blueprint] [--mode=host|residual]";
       "  adabasic compile-contract FILE.abas --validator Vesting --beneficiary-hex HEX --deadline INTEGER -o OUT.uplc [--emit-flat]";
       "  adabasic compile-contract FILE.abas --validator Claim --beneficiary-hex HEX --deadline INTEGER --minimum INTEGER -o OUT.uplc [--emit-flat]";
       "  adabasic compile-contract FILE.abas --validator Cancel --custodian-hex HEX -o OUT.uplc [--emit-flat]";
@@ -55,6 +57,7 @@ let usage () =
       "  adabasic format FILE.abas";
       "  adabasic version";
       "  adabasic help";
+      "  existing generic commands retain compatibility behavior during migration (compile, compile-contract, check, format, explain, eval, cost).";
       "  compile --mode filters by residual-honesty mode: host or residual." ]
 
 let print_diagnostics (diags : Diagnostic.t list) =
@@ -351,12 +354,12 @@ let cmd_format path =
     [mode=residual], while a constant [REQUIRE x > 0] host-fold reports
     [mode=host-fold]. When [--mode=host|residual] is set, a program whose
     stamped mode does not match is rejected with exit 1. *)
-let cmd_compile path out_opt ~source_map ~blueprint ~mode =
+let cmd_compile ?(command = "compile") path out_opt ~source_map ~blueprint ~mode =
   match read_file path with
   | Error msg ->
       prerr_endline msg;
       1
-  | Ok src when reject_contract_for_legacy_command ~command:"compile" ~filename:path src -> 1
+  | Ok src when reject_contract_for_legacy_command ~command ~filename:path src -> 1
   | Ok src ->
       let out = Surface.parse_and_compile src in
       let emit_blueprint () =
@@ -571,6 +574,14 @@ let parse_compile_args (args : string list) :
   in
   loop None None false false Mode_any args
 
+let run_legacy_compile ~command args =
+  match parse_compile_args args with
+  | Error msg ->
+      prerr_endline msg;
+      1
+  | Ok (path, out_opt, source_map, blueprint, mode) ->
+      cmd_compile ~command path out_opt ~source_map ~blueprint ~mode
+
 let main () =
   match Array.to_list Sys.argv with
   | [] | [ _ ] ->
@@ -605,13 +616,10 @@ let main () =
   | _ :: "cost" :: _ ->
       prerr_endline "Usage: adabasic cost FILE.abas";
       1
-  | _ :: "compile" :: rest -> (
-      match parse_compile_args rest with
-      | Error msg ->
-          prerr_endline msg;
-          1
-      | Ok (path, out_opt, source_map, blueprint, mode) ->
-          cmd_compile path out_opt ~source_map ~blueprint ~mode)
+  | _ :: "contract" :: "compile" :: rest -> Adabasic_contract_cli.run rest
+  | _ :: "program" :: "compile" :: rest ->
+      run_legacy_compile ~command:"program compile" rest
+  | _ :: "compile" :: rest -> run_legacy_compile ~command:"compile" rest
   | _ :: "compile-contract" :: rest -> Adabasic_contract_cli.run rest
   | _ :: other :: _ ->
       prerr_endline (Printf.sprintf "adabasic: unknown command %S" other);

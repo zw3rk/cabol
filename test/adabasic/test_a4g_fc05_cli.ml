@@ -63,6 +63,25 @@ let output_paths output emit_flat =
   let base = [ output; stem ^ ".compact.uplc"; output ^ ".map" ] in
   if emit_flat then base @ [ stem ^ ".flat"; stem ^ ".double-cbor.hex" ] else base
 
+let find_substring text needle start =
+  let last = String.length text - String.length needle in
+  let rec loop index =
+    if index > last then None
+    else if String.sub text index (String.length needle) = needle then Some index
+    else loop (index + 1)
+  in
+  if start > last then None else loop start
+
+let code_present text code =
+  match find_substring text ("[" ^ code ^ "]") 0 with
+  | Some _ -> true
+  | None -> false
+
+let assert_no_outputs output emit_flat =
+  List.iter
+    (fun path -> assert_bool ("unexpected output: " ^ path) (not (Sys.file_exists path)))
+    (output_paths output emit_flat)
+
 let read path = In_channel.with_open_bin path In_channel.input_all
 
 let close_fd_noerr fd = try Unix.close fd with Unix.Unix_error _ -> ()
@@ -119,6 +138,12 @@ let run_cli args =
 
 let claim_args output ?(emit_flat = false) ?(source = source_path) () =
   [ "compile-contract"; source; "--validator"; "Claim";
+    "--beneficiary-hex"; beneficiary_hex; "--deadline"; "100";
+    "--minimum"; "10"; "-o"; output ]
+  @ if emit_flat then ["--emit-flat"] else []
+
+let canonical_claim_args output ?(emit_flat = false) ?(source = source_path) () =
+  [ "contract"; "compile"; source; "--validator"; "Claim";
     "--beneficiary-hex"; beneficiary_hex; "--deadline"; "100";
     "--minimum"; "10"; "-o"; output ]
   @ if emit_flat then ["--emit-flat"] else []
@@ -196,6 +221,85 @@ let assert_files_equal output artifacts emit_flat =
   in
   List.iter2
     (fun path contents -> assert_equal contents (read path)) paths expected
+
+let assert_artifact_bytes_equal left right emit_flat =
+  assert_equal ~msg:"retained CLI artifact bytes differ"
+    (List.map read (output_paths left emit_flat))
+    (List.map read (output_paths right emit_flat))
+
+let test_explicit_canonical_route_parity _ =
+  let canonical_output = fresh_output () in
+  let compatibility_output = fresh_output () in
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter remove
+        (output_paths canonical_output true
+         @ output_paths compatibility_output true))
+    (fun () ->
+      let canonical =
+        run_cli (canonical_claim_args canonical_output ~emit_flat:true ())
+      in
+      let compatibility =
+        run_cli (claim_args compatibility_output ~emit_flat:true ())
+      in
+      assert_equal ~msg:"explicit canonical route status" 0
+        (let code, _, _ = canonical in code);
+      assert_equal ~msg:"compile-contract compatibility status" 0
+        (let code, _, _ = compatibility in code);
+      assert_artifact_bytes_equal canonical_output compatibility_output true)
+
+let test_explicit_legacy_route_parity _ =
+  let program = Filename.temp_file "adabasic-explicit-program-" ".abas" in
+  let explicit_output = fresh_output () in
+  let compatibility_output = fresh_output () in
+  let program_source =
+    "PROGRAM ExplicitRouteProgram\nDIM amount AS INT = 5\n"
+    ^ "REQUIRE amount > 0\nACCEPT\n"
+  in
+  Fun.protect
+    ~finally:(fun () ->
+      remove program;
+      remove explicit_output;
+      remove compatibility_output)
+    (fun () ->
+      write_binary program program_source;
+      let explicit =
+        run_cli [ "program"; "compile"; program; "-o"; explicit_output ]
+      in
+      let compatibility = run_cli [ "compile"; program; "-o"; compatibility_output ] in
+      let explicit_code, explicit_stdout, explicit_stderr = explicit in
+      let compatibility_code, compatibility_stdout, compatibility_stderr = compatibility in
+      assert_equal ~msg:"explicit legacy route status" compatibility_code explicit_code;
+      assert_equal ~msg:"explicit legacy route stdout" compatibility_stdout explicit_stdout;
+      assert_equal ~msg:"explicit legacy route stderr" compatibility_stderr explicit_stderr;
+      assert_equal ~msg:"explicit legacy route UPLC" (read compatibility_output)
+        (read explicit_output))
+
+let test_explicit_routes_reject_opposite_surfaces _ =
+  let program = Filename.temp_file "adabasic-explicit-negative-" ".abas" in
+  let canonical_output = fresh_output () in
+  let legacy_output = fresh_output () in
+  let program_source = "PROGRAM ExplicitNegativeProgram\nACCEPT\n" in
+  Fun.protect
+    ~finally:(fun () ->
+      remove program;
+      List.iter remove (output_paths canonical_output true @ output_paths legacy_output true))
+    (fun () ->
+      write_binary program program_source;
+      let canonical_code, canonical_stdout, _ =
+        run_cli (canonical_claim_args canonical_output ~source:program ())
+      in
+      assert_bool "canonical route must reject PROGRAM" (canonical_code <> 0);
+      assert_equal "" canonical_stdout;
+      assert_no_outputs canonical_output true;
+      let legacy_code, legacy_stdout, legacy_stderr =
+        run_cli [ "program"; "compile"; source_path; "-o"; legacy_output ]
+      in
+      assert_equal 1 legacy_code;
+      assert_equal "" legacy_stdout;
+      assert_bool "legacy route must reject CONTRACT"
+        (code_present legacy_stderr "ABAS-CLI-CONTRACT-ROUTE");
+      assert_no_outputs legacy_output true)
 
 let test_claim_default _ =
   let output = fresh_output () in
@@ -353,15 +457,6 @@ let test_parallel_canonical_compile_contract _ =
     ~expected_stderr:""
     (fun output -> cancel_args output ())
 
-let find_substring text needle start =
-  let last = String.length text - String.length needle in
-  let rec loop index =
-    if index > last then None
-    else if String.sub text index (String.length needle) = needle then Some index
-    else loop (index + 1)
-  in
-  if start > last then None else loop start
-
 let count_substring text needle =
   let rec loop start count =
     match find_substring text needle start with
@@ -378,7 +473,10 @@ let test_command_help _ =
       assert_bool ("missing compile-contract help form: " ^ form)
         (find_substring stderr form 0 <> None))
     [ "adabasic compile-contract FILE.abas --validator Claim";
-      "adabasic compile-contract FILE.abas --validator Cancel" ];
+      "adabasic compile-contract FILE.abas --validator Cancel";
+      "adabasic contract compile FILE.abas --validator Claim";
+      "adabasic program compile FILE.abas";
+      "existing generic commands retain compatibility behavior during migration" ];
   List.iter
     (fun sentence -> assert_equal 1 (count_substring stderr sentence))
     [ "compile-contract writes OUT.uplc, OUT.compact.uplc, and OUT.uplc.map.";
@@ -610,16 +708,6 @@ let code_prefix stderr code =
   let prefix = "[" ^ code ^ "]" in
   String.length stderr >= String.length prefix
   && String.sub stderr 0 (String.length prefix) = prefix
-
-let code_present text code =
-  match find_substring text ("[" ^ code ^ "]") 0 with
-  | Some _ -> true
-  | None -> false
-
-let assert_no_outputs output emit_flat =
-  List.iter
-    (fun path -> assert_bool ("unexpected output: " ^ path) (not (Sys.file_exists path)))
-    (output_paths output emit_flat)
 
 let test_ordinary_commands_reject_canonical_contract _ =
   let canonical = Filename.temp_file "adabasic-a4g-contract-route-" ".abas" in
@@ -907,6 +995,9 @@ let suite = "a4g-fc05-cli" >::: [
   "Cancel artifacts and identities" >:: test_cancel_and_identity;
   "Claim and Cancel determinism" >:: test_determinism_both_validators;
   "parallel Claim and Cancel compile-contract" >:: test_parallel_canonical_compile_contract;
+  "explicit canonical route parity" >:: test_explicit_canonical_route_parity;
+  "explicit legacy route parity" >:: test_explicit_legacy_route_parity;
+  "explicit routes reject opposite surfaces" >:: test_explicit_routes_reject_opposite_surfaces;
   "command help" >:: test_command_help;
   "structural source map equality" >:: test_map_is_exact_and_structural;
   "direct runtime matrices" >:: test_direct_runtime_matrix_without_recompile;
