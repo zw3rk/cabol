@@ -645,6 +645,238 @@ let test_flagship_compile_exact_native_artifacts _ =
               (not (direct.evaluate negative)))))
     [ "fc01"; "fc03"; "fc05" ]
 
+let expected_source_loc (span : Syntax.span) : Cabol_common.Ast.loc =
+  { filename = span.start_pos.filename;
+    line_start = span.start_pos.line; line_end = span.end_pos.line;
+    col_start = max 0 (span.start_pos.column - 1);
+    col_end = max 0 (span.end_pos.column - 1) }
+
+let encoded_name text =
+  let buffer = Buffer.create (String.length text * 3) in
+  String.iter
+    (fun c -> Buffer.add_string buffer (Printf.sprintf "x%02x" (Char.code c)))
+    text;
+  Buffer.contents buffer
+
+let generated_name scope site role index =
+  Printf.sprintf "a4g_%s_%s_%s_%d" (encoded_name scope) (encoded_name site)
+    (encoded_name role) index
+
+let stable_generated_site flagship =
+  match flagship with
+  | "fc01" ->
+      let plan =
+        match Fc01_live_plan.build () with
+        | Ok plan -> plan
+        | Error error -> assert_failure (Fc01_live_plan.format_error error)
+      in
+      generated_name Fc01_live_cps.c4i_scope "c4i_validity" "validity_range_tag" 0,
+      expected_source_loc plan.spans.validity
+  | "fc03" ->
+      let plan =
+        match Fc03_live_plan.build () with
+        | Ok plan -> plan
+        | Error error -> assert_failure (Fc03_live_plan.format_error error)
+      in
+      generated_name Fc03_live_cps.c7_scope "c7_threshold"
+        "authorized_threshold_result" 0,
+      expected_source_loc plan.spans.threshold_comparison
+  | "fc05" ->
+      let plan =
+        match Fc05_dispatch_plan.build () with
+        | Ok plan -> plan
+        | Error error -> assert_failure (Fc05_dispatch_plan.format_error error)
+      in
+      generated_name Fc05_dispatch_cps.c6b_scope "c6b_dispatch"
+        "redeemer_first_equals" 0,
+      expected_source_loc plan.spans.dispatch
+  | _ -> assert_failure "unknown flagship"
+
+let decode_public_source_map flagship source_map =
+  match Cardalog_tooling.For_test.decode_source_map source_map with
+  | Error message -> assert_failure (flagship ^ " source map rejected: " ^ message)
+  | Ok decoded ->
+      assert_bool (flagship ^ " source map has sources") (decoded.stats.source_count > 0);
+      assert_bool (flagship ^ " source map has nonempty mappings")
+        (decoded.stats.segment_count > 0);
+      assert_bool (flagship ^ " source map has located mappings")
+        (decoded.stats.located_segment_count > 0);
+      let site_name, site_loc = stable_generated_site flagship in
+      assert_bool (flagship ^ " stable generated site is named")
+        (List.mem site_name decoded.mapped_names);
+      assert_equal "mapped"
+        (Cardalog_tooling.For_test.source_map_site_status decoded site_name site_loc);
+      decoded
+
+type 'a domain_result =
+  | Domain_ok of 'a
+  | Domain_error of exn * Printexc.raw_backtrace
+
+type parallel_case = {
+  flagship : string;
+  path : string;
+  sequential : Cardalog_tooling.compile_artifact;
+  sequential_site : Cabol_backend.Source_map_v3.named_mapping list;
+}
+
+type 'a parallel_domain = {
+  case : parallel_case;
+  worker : int;
+  domain : 'a Domain.t;
+}
+
+let with_parallel_sources f =
+  let paths = ref [] in
+  Fun.protect
+    ~finally:(fun () -> List.iter (fun path -> try Sys.remove path with _ -> ()) !paths)
+    (fun () ->
+      let make_source source =
+        let path = Filename.temp_file "cardalog_c8_parallel_" ".parallel.clog" in
+        paths := path :: !paths;
+        write_file path source;
+        path
+      in
+      f (make_source fc01) (make_source fc03) (make_source fc05))
+
+let spawn_parallel_domains jobs =
+  let spawned = ref [] in
+  try
+    Array.of_list
+      (List.map
+         (fun (case, worker) ->
+           let domain =
+             Domain.spawn (fun () ->
+               try
+                 match Cardalog_tooling.compile_flagship
+                         ~input_file:case.path
+                         (match case.flagship with
+                          | "fc01" -> Cardalog_tooling.Fc01
+                          | "fc03" -> Cardalog_tooling.Fc03
+                          | "fc05" -> Cardalog_tooling.Fc05
+                          | _ -> assert_failure "unknown flagship") with
+                 | Ok artifact -> Domain_ok artifact
+                 | Error message ->
+                     assert_failure (case.flagship ^ " public compile failed: " ^ message)
+               with
+               | exn -> Domain_error (exn, Printexc.get_raw_backtrace ()))
+           in
+           spawned := domain :: !spawned;
+           { case; worker; domain })
+         jobs)
+  with exn ->
+    List.iter (fun domain -> try ignore (Domain.join domain) with _ -> ()) !spawned;
+    raise exn
+
+let join_parallel_domains domains =
+  Array.map
+    (fun ({ domain; _ } : _ parallel_domain) ->
+      try Domain.join domain with
+      | exn -> Domain_error (exn, Printexc.get_raw_backtrace ()))
+    domains
+
+let record_check_error errors label f =
+  try f (); errors with
+  | exn ->
+      (Printf.sprintf "%s: %s\n%s" label (Printexc.to_string exn)
+         (Printexc.raw_backtrace_to_string (Printexc.get_raw_backtrace ())))
+      :: errors
+
+let record_check_value errors label f =
+  try Some (f ()), errors with
+  | exn ->
+      let errors =
+        (Printf.sprintf "%s: %s\n%s" label (Printexc.to_string exn)
+           (Printexc.raw_backtrace_to_string (Printexc.get_raw_backtrace ())))
+        :: errors
+      in
+      None, errors
+
+let test_public_flagship_parallel_determinism _ =
+  let compile_public flagship path =
+    let selected =
+      match flagship with
+      | "fc01" -> Cardalog_tooling.Fc01
+      | "fc03" -> Cardalog_tooling.Fc03
+      | "fc05" -> Cardalog_tooling.Fc05
+      | _ -> assert_failure "unknown flagship"
+    in
+    match Cardalog_tooling.compile_flagship ~input_file:path selected with
+    | Ok artifact -> artifact
+    | Error message -> assert_failure (flagship ^ " public compile failed: " ^ message)
+  in
+  with_parallel_sources (fun fc01_path fc03_path fc05_path ->
+    let make_case flagship path =
+      let direct = direct_artifact flagship in
+      let sequential = compile_public flagship path in
+      assert_equal direct.uplc sequential.uplc_text;
+      assert_equal direct.source_map sequential.source_map;
+      let sequential_map = decode_public_source_map flagship sequential.source_map in
+      let site_name, _site_loc = stable_generated_site flagship in
+      let sequential_site =
+        List.filter
+          (fun (mapping : Cabol_backend.Source_map_v3.named_mapping) ->
+            mapping.name = site_name)
+          sequential_map.named_mappings
+      in
+      assert_bool (flagship ^ " sequential stable generated site mapping is present")
+        (sequential_site <> []);
+      { flagship; path; sequential; sequential_site }
+    in
+    let cases =
+      [ make_case "fc01" fc01_path;
+        make_case "fc03" fc03_path;
+        make_case "fc05" fc05_path ]
+    in
+    let jobs =
+      List.flatten
+        (List.map (fun case -> List.init 8 (fun worker -> case, worker)) cases)
+    in
+    let domains = spawn_parallel_domains jobs in
+    let results = join_parallel_domains domains in
+    let errors = ref [] in
+    Array.iteri
+      (fun index
+          ({ case; worker; _ } : Cardalog_tooling.compile_artifact domain_result parallel_domain)
+          ->
+        match results.(index) with
+        | Domain_error (exn, backtrace) ->
+            errors :=
+              (Printf.sprintf "%s worker %d failed: %s\n%s" case.flagship worker
+                 (Printexc.to_string exn)
+                 (Printexc.raw_backtrace_to_string backtrace))
+              :: !errors
+        | Domain_ok (artifact : Cardalog_tooling.compile_artifact) ->
+            errors := record_check_error !errors
+              (Printf.sprintf "%s worker %d uplc_text" case.flagship worker)
+              (fun () -> assert_equal case.sequential.uplc_text artifact.uplc_text);
+            errors := record_check_error !errors
+              (Printf.sprintf "%s worker %d source_map" case.flagship worker)
+              (fun () -> assert_equal case.sequential.source_map artifact.source_map);
+            errors := record_check_error !errors
+              (Printf.sprintf "%s worker %d residual_mode" case.flagship worker)
+              (fun () -> assert_equal case.sequential.residual_mode artifact.residual_mode);
+            let decoded, next_errors =
+              record_check_value !errors
+                (Printf.sprintf "%s worker %d source map decode" case.flagship worker)
+                (fun () -> decode_public_source_map case.flagship artifact.source_map)
+            in
+            errors := next_errors;
+            (match decoded with
+             | None -> ()
+             | Some decoded ->
+                 errors := record_check_error !errors
+                   (Printf.sprintf "%s worker %d named mappings" case.flagship worker)
+                   (fun () ->
+                     let site_name, _site_loc = stable_generated_site case.flagship in
+                     assert_equal case.sequential_site
+                       (List.filter
+                          (fun (mapping : Cabol_backend.Source_map_v3.named_mapping) ->
+                            mapping.name = site_name)
+                          decoded.named_mappings)))
+      )
+      domains;
+    if !errors <> [] then assert_failure (String.concat "\n\n" (List.rev !errors)))
+
 let test_compile_strict_arguments _ =
   assert_strict_error [ "compile" ] "missing FILE" ();
   assert_strict_error [ "compile"; "--flagship" ] "requires a value" ();
@@ -729,6 +961,7 @@ let suite =
     "legacy parity and exact bytes" >:: test_legacy_parity_and_bytes;
     "legacy compile argument diagnostics" >:: test_legacy_compile_argument_diagnostics;
     "flagship compile exact native artifacts" >:: test_flagship_compile_exact_native_artifacts;
+    "public flagship parallel determinism" >:: test_public_flagship_parallel_determinism;
     "flagship compile strict arguments" >:: test_compile_strict_arguments;
     "flagship compile fail closed" >:: test_flagship_compile_fail_closed;
   ]
