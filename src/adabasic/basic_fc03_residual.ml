@@ -82,6 +82,18 @@ type compiled = {
   locs : Input.source_map_locs;
 }
 type evaluation = Eval_reference.t
+type measured_cost = { cpu : int; memory : int }
+type execution_cost = Measured of measured_cost | Cost_unavailable of string
+type runtime_verdict =
+  | Unit_success
+  | Real_failure of string
+  | Unsupported of string
+type measurement = {
+  evidence : evidence;
+  runtime_verdict : runtime_verdict;
+  execution_cost : execution_cost;
+  sizes : sizes;
+}
 
 let parameter_error = "ABAS-A4G-FC03-PARAMETERS"
 let malformed_core = "ABAS-A4G-FC03-CORE"
@@ -427,7 +439,40 @@ let output_artifacts ?(emit_flat = false) compiled =
       in
       if not emit_flat then finish None None
       else
-        match Basic_fc05_residual.flat_measure compiled.artifacts.uplc_text with
+        match Basic_pluc_measurement.flat_measure compiled.artifacts.uplc_text with
         | Error reason -> Error reason
         | Ok flat ->
             finish (Some flat) (Some (Cabol_common.Cip57.double_cbor_wrap_hex flat))
+
+let measure_data compiled data =
+  safe compiled.plan.validator.span (fun () ->
+    let evidence = artifact_evidence compiled in
+    let outcome = Eval_reference.evaluate_validator_with_data compiled.artifacts data in
+    let runtime_verdict =
+      match outcome with
+      | Eval_reference.Success (Eval_reference.VConst Cabol_uplc.Uplc_ast.Unit) ->
+          Unit_success
+      | Eval_reference.Success _ ->
+          Unsupported "reference evaluator returned non-unit success"
+      | Eval_reference.Failure message -> Real_failure message
+      | Eval_reference.Unsupported message -> Unsupported message
+    in
+    let flat_uplc_bytes, double_cbor_bytes =
+      match Basic_pluc_measurement.flat_measure compiled.artifacts.uplc_text with
+      | Error reason -> Unavailable reason, Unavailable reason
+      | Ok bytes ->
+          let wrapped = Cabol_common.Cip57.double_cbor_wrap_hex bytes in
+          Available (Bytes.length bytes), Available (String.length wrapped / 2)
+    in
+    let sizes = { evidence.sizes with flat_uplc_bytes; double_cbor_bytes } in
+    let execution_cost =
+      match runtime_verdict with
+      | Unit_success ->
+          (match Basic_pluc_measurement.cost_measure compiled.artifacts.uplc_text data with
+           | Basic_pluc_measurement.Measured { cpu; memory } -> Measured { cpu; memory }
+           | Basic_pluc_measurement.Cost_unavailable reason ->
+               Cost_unavailable reason)
+      | Real_failure _ -> Cost_unavailable "accepting cost only; runtime was Failure"
+      | Unsupported _ -> Cost_unavailable "accepting cost only; runtime was Unsupported"
+    in
+    Ok { evidence; runtime_verdict; execution_cost; sizes })

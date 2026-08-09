@@ -2,6 +2,12 @@
 
 type error = Syntax.error
 type availability = Available of int | Unavailable of string
+type measured_cost = { cpu : int; memory : int }
+type execution_cost = Measured of measured_cost | Cost_unavailable of string
+type runtime_verdict =
+  | Unit_success
+  | Real_failure of string
+  | Unsupported of string
 type site = { name : string; span : Syntax.span }
 type sizes = {
   pretty_uplc_bytes : int;
@@ -38,6 +44,13 @@ type evidence = private {
 
 type compiled
 
+type measurement = private {
+  evidence : evidence;
+  runtime_verdict : runtime_verdict;
+  execution_cost : execution_cost;
+  sizes : sizes;
+}
+
 type output_artifacts = private {
   pretty_uplc : string;
   compact_uplc : string;
@@ -69,3 +82,5 @@ val output_artifacts :
   ?emit_flat:bool -> compiled -> (output_artifacts, string) result
 val evaluate_data :
   compiled -> Cabol_uplc.Uplc_ast.data -> (evaluation, error) result
+val measure_data :
+  compiled -> Cabol_uplc.Uplc_ast.data -> (measurement, error) result

@@ -684,6 +684,66 @@ let test_flat_uses_bounded_fc05_measure _ =
       assert_equal output.flat second.flat;
       assert_equal output.double_cbor_hex second.double_cbor_hex
 
+let test_measurement_same_artifact _ =
+  let compiled = compile () in
+  let evidence = F.artifact_evidence compiled in
+  let accepting = context ["A"; "B"] in
+  let rejecting = context ["A"] in
+  assert_bool "2-of-3 accepting context remains successful"
+    (accepted compiled ["A"; "B"]);
+  assert_bool "1-of-3 rejecting context remains a reference failure"
+    (not (accepted compiled ["A"]));
+  let measure data =
+    match F.measure_data compiled data with
+    | Ok value -> value
+    | Error error -> assert_failure (F.error_to_string error)
+  in
+  let accepting_measurement = measure accepting in
+  assert_equal evidence.fingerprint accepting_measurement.evidence.fingerprint;
+  assert_equal evidence.uplc_text accepting_measurement.evidence.uplc_text;
+  assert_equal evidence.compact_uplc_text
+    accepting_measurement.evidence.compact_uplc_text;
+  assert_equal evidence.source_map accepting_measurement.evidence.source_map;
+  (match accepting_measurement.runtime_verdict with
+   | F.Unit_success -> ()
+   | F.Real_failure message -> assert_failure message
+   | F.Unsupported message -> assert_failure message);
+  let availability = function
+    | F.Available value -> string_of_int value
+    | F.Unavailable reason -> "unavailable:" ^ reason
+  in
+  let cost = function
+    | F.Measured { cpu; memory } ->
+        assert_equal ~printer:string_of_int
+          ~msg:"FC03 PluC CPU baseline drift: expected 27172012"
+          27_172_012 cpu;
+        assert_equal ~printer:string_of_int
+          ~msg:"FC03 PluC memory baseline drift: expected 115202"
+          115_202 memory;
+        assert_bool "FC03 measured CPU is positive" (cpu > 0);
+        assert_bool "FC03 measured memory is positive" (memory > 0);
+        assert_bool "FC03 CPU hard ceiling" (cpu <= 40000000);
+        assert_bool "FC03 memory hard ceiling" (memory <= 200000);
+        Printf.sprintf "cpu=%d mem=%d" cpu memory
+    | F.Cost_unavailable reason -> assert_failure reason
+  in
+  Printf.printf
+    "FC03 accepting fingerprint=%s pretty=%d compact=%s map=%s flat=%s double=%s runtime=Unit_success cost=%s\n%!"
+    evidence.fingerprint accepting_measurement.sizes.pretty_uplc_bytes
+    (availability accepting_measurement.sizes.compact_uplc_bytes)
+    (availability accepting_measurement.sizes.source_map_bytes)
+    (availability accepting_measurement.sizes.flat_uplc_bytes)
+    (availability accepting_measurement.sizes.double_cbor_bytes)
+    (cost accepting_measurement.execution_cost);
+  let rejecting_measurement = measure rejecting in
+  (match rejecting_measurement.runtime_verdict with
+   | F.Real_failure _ -> ()
+   | F.Unit_success -> assert_failure "rejecting FC03 context unexpectedly accepted"
+   | F.Unsupported message -> assert_failure message);
+  assert_equal
+    (F.Cost_unavailable "accepting cost only; runtime was Failure")
+    rejecting_measurement.execution_cost
+
 let suite =
   "a4g-fc03-live" >::: [
     "checked-shape-and-formatter" >:: test_checked_shape_and_formatter;
@@ -698,6 +758,7 @@ let suite =
     "source-map-structural-evidence" >:: test_source_map_and_structural_evidence;
     "source-map-exact-joins" >:: test_source_map_exact_join_regressions;
     "flat-bounded-fc05-measure" >:: test_flat_uses_bounded_fc05_measure;
+    "measurement-same-artifact" >:: test_measurement_same_artifact;
   ]
 
 let () = run_test_tt_main suite

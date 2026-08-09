@@ -584,114 +584,7 @@ let evaluate_data compiled data =
 
 let validator_kind compiled = compiled.plan.kind
 
-type process_capture = { status : Unix.process_status; stdout : string; stderr : string }
-
-let close_noerr fd = try Unix.close fd with Unix.Unix_error _ -> ()
-
-let bounded_read_file path =
-  let input = open_in_bin path in
-  Fun.protect
-    ~finally:(fun () -> close_in_noerr input)
-    (fun () ->
-      let limit = 4 * 1024 * 1024 in
-      let buffer = Buffer.create 1024 in
-      let rec loop count =
-        if count >= limit then Error "subprocess output exceeded 4 MiB"
-        else
-          try
-            Buffer.add_char buffer (input_char input);
-            loop (count + 1)
-          with End_of_file -> Ok (Buffer.contents buffer)
-      in
-      loop 0)
-
-let waitpid_nointr pid =
-  let rec loop () =
-    try Unix.waitpid [] pid with
-    | Unix.Unix_error (Unix.EINTR, _, _) -> loop ()
-  in
-  loop ()
-
-let create_process_with_timeout argv stdin_fd stdout_fd stderr_fd =
-  try Unix.create_process "timeout" argv stdin_fd stdout_fd stderr_fd with
-  | Unix.Unix_error ((Unix.ENOENT | Unix.ENOTDIR), _, _) ->
-      Unix.create_process "gtimeout" argv stdin_fd stdout_fd stderr_fd
-
-let run_pluc ~arguments uplc_text =
-  let input_path = Filename.temp_file "adabasic_fc05_" ".uplc" in
-  let stdout_path = Filename.temp_file "adabasic_fc05_" ".stdout" in
-  let stderr_path = Filename.temp_file "adabasic_fc05_" ".stderr" in
-  let paths = [ input_path; stdout_path; stderr_path ] in
-  let cleanup () =
-    List.iter (fun path -> try Sys.remove path with Sys_error _ -> ()) paths
-  in
-  Fun.protect ~finally:cleanup (fun () ->
-    let output = open_out_bin input_path in
-    Fun.protect ~finally:(fun () -> close_out_noerr output)
-      (fun () -> output_string output uplc_text);
-    let child = ref None in
-    let stdin_fd = ref None in
-    let stdout_fd = ref None in
-    let stderr_fd = ref None in
-    let close_fd fd_ref =
-      match !fd_ref with
-      | None -> ()
-      | Some fd -> fd_ref := None; close_noerr fd
-    in
-    Fun.protect
-      ~finally:(fun () ->
-        close_fd stdin_fd;
-        close_fd stdout_fd;
-        close_fd stderr_fd;
-        match !child with
-        | None -> ()
-        | Some pid ->
-            (try ignore (waitpid_nointr pid) with Unix.Unix_error _ -> ());
-            child := None)
-      (fun () ->
-        let input = Unix.openfile input_path [Unix.O_RDONLY] 0o600 in
-        stdin_fd := Some input;
-        let output =
-          Unix.openfile stdout_path
-            [Unix.O_WRONLY; Unix.O_CREAT; Unix.O_TRUNC] 0o600
-        in
-        stdout_fd := Some output;
-        let errors =
-          Unix.openfile stderr_path
-            [Unix.O_WRONLY; Unix.O_CREAT; Unix.O_TRUNC] 0o600
-        in
-        stderr_fd := Some errors;
-        let argv =
-          Array.of_list
-            ([ "timeout"; "-k"; "2s"; "20s"; "pluc"; "--timeout"; "15" ]
-             @ arguments @ [input_path])
-        in
-        let pid = create_process_with_timeout argv input output errors in
-        child := Some pid;
-        close_fd stdin_fd;
-        close_fd stdout_fd;
-        close_fd stderr_fd;
-        let _, status = waitpid_nointr pid in
-        child := None;
-        match bounded_read_file stdout_path, bounded_read_file stderr_path with
-        | Ok stdout, Ok stderr -> Ok { status; stdout; stderr }
-        | Error message, _ | _, Error message -> Error message))
-
-let status_code = function Unix.WEXITED code -> code | _ -> -1
-
-let flat_measure uplc_text =
-  try
-    match run_pluc ~arguments:["--echo"; "--output-format"; "flat"] uplc_text with
-    | Error reason -> Error reason
-    | Ok capture when status_code capture.status <> 0 ->
-        Error (Printf.sprintf "pluc flat encoding exited %d: %s"
-                 (status_code capture.status) (String.trim capture.stderr))
-    | Ok capture when String.length capture.stdout = 0 ->
-        Error "pluc flat encoding produced empty output"
-    | Ok capture -> Ok (Bytes.of_string capture.stdout)
-  with exn ->
-    Error (Printf.sprintf "pluc flat encoding exception: %s"
-             (Printexc.to_string exn))
+let flat_measure = Basic_pluc_measurement.flat_measure
 
 let output_artifacts ?(emit_flat = false) compiled =
   let artifacts = compiled.artifacts in
@@ -722,75 +615,6 @@ let output_artifacts ?(emit_flat = false) compiled =
             in
             finish (Some flat) (Some double_cbor_hex)
 
-let replace_all ~needle ~replacement text =
-  let needle_length = String.length needle in
-  if needle_length = 0 then text
-  else
-    let text_length = String.length text in
-    let buffer = Buffer.create text_length in
-    let rec scan index =
-      if index >= text_length then ()
-      else if index + needle_length <= text_length
-              && String.sub text index needle_length = needle then
-        (Buffer.add_string buffer replacement; scan (index + needle_length))
-      else (Buffer.add_char buffer text.[index]; scan (index + 1))
-    in
-    scan 0; Buffer.contents buffer
-
-let data_constant data =
-  let rendered =
-    Format.asprintf "%a" Cabol_uplc.Uplc_pp.pp_constant
-      (Cabol_uplc.Uplc_ast.Data data)
-  in
-  List.fold_left
-    (fun text (lower, upper) -> replace_all ~needle:lower ~replacement:upper text)
-    rendered
-    ["(constr ", "(Constr "; "(map [", "(Map ["; "(list [", "(List [";
-     "(i ", "(I "; "(b #", "(B #"]
-
-let positive_int_after text marker start =
-  let length = String.length text in
-  let marker_length = String.length marker in
-  let rec find index =
-    if index + marker_length > length then None
-    else if String.sub text index marker_length <> marker then find (index + 1)
-    else
-      let rec skip position =
-        if position < length && (text.[position] = ' ' || text.[position] = '\t')
-        then skip (position + 1) else position
-      in
-      let first = skip (index + marker_length) in
-      let rec digits position =
-        if position < length && text.[position] >= '0' && text.[position] <= '9'
-        then digits (position + 1) else position
-      in
-      let last = digits first in
-      if last = first then None
-      else
-        let value = Z.of_string (String.sub text first (last - first)) in
-        if Z.sign value > 0 && Z.fits_int value then Some (Z.to_int value)
-        else None
-  in
-  find start
-
-let parse_cost text =
-  match positive_int_after text "cpu:" 0, positive_int_after text "mem:" 0 with
-  | Some cpu, Some memory -> Some { cpu; memory }
-  | _ -> None
-
-let cost_measure uplc_text data =
-  let argument = data_constant data in
-  match run_pluc ~arguments:["--costs-stdout"; "--arg"; argument] uplc_text with
-  | Error reason -> Cost_unavailable reason
-  | Ok capture when status_code capture.status <> 0 ->
-      Cost_unavailable
-        (Printf.sprintf "pluc cost measurement exited %d: %s"
-           (status_code capture.status) (String.trim capture.stderr))
-  | Ok capture ->
-      (match parse_cost capture.stdout with
-       | Some cost -> Measured cost
-       | None -> Cost_unavailable "pluc emitted no positive cpu/mem cost line")
-
 let measure_data compiled data =
   safe compiled.plan.selected.span (fun () ->
     let evidence = artifact_evidence compiled in
@@ -813,7 +637,10 @@ let measure_data compiled data =
     let sizes = { evidence.sizes with flat_uplc_bytes; double_cbor_bytes } in
     let execution_cost =
       match runtime_verdict with
-      | Unit_success -> cost_measure compiled.artifacts.uplc_text data
+      | Unit_success ->
+          (match Basic_pluc_measurement.cost_measure compiled.artifacts.uplc_text data with
+           | Basic_pluc_measurement.Measured { cpu; memory } -> Measured { cpu; memory }
+           | Basic_pluc_measurement.Cost_unavailable reason -> Cost_unavailable reason)
       | Real_failure _ -> Cost_unavailable "accepting cost only; runtime was Failure"
       | Unsupported _ -> Cost_unavailable "accepting cost only; runtime was Unsupported"
     in
