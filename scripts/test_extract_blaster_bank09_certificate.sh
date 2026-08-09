@@ -331,7 +331,7 @@ run_extract() {
   shift 2
   python3 "$EXTRACTOR" --repo-root "$REPO_ROOT" \
     --contract test/contracts/bank_09_twin_bank_double_satisfaction_defect.cabol \
-    --pinned-fixture test/blaster_bank09_deep_pin/DecisionDagCore.lean \
+    --pinned-fixture test/blaster_bank09_deep_pin/ObsCongruenceProbeBase.lean \
     --trace "${trace#"$REPO_ROOT"/}" --output "$output" --mode synthetic-test "$@"
 }
 
@@ -363,6 +363,17 @@ assert extractor.OP_TYPES == {
 assert certificate["schemaVersion"] == 2
 assert certificate["provenance"]["classification"] == "untrusted-extractor-only"
 assert certificate["provenance"]["genuine"] is False
+assert certificate["sourceIdentity"]["pinnedFixture"]["path"] == \
+    "test/blaster_bank09_deep_pin/ObsCongruenceProbeBase.lean"
+assert certificate["sourceIdentity"]["checkerSource"]["path"] == \
+    "test/blaster_bank09_deep_pin/DecisionDagCore.lean"
+assert certificate["sourceIdentity"]["pinnedFixture"]["path"] != \
+    certificate["sourceIdentity"]["checkerSource"]["path"]
+assert certificate["sourceIdentity"]["pinnedFixture"]["sha256"] != \
+    certificate["sourceIdentity"]["checkerSource"]["sha256"]
+for source_name in ("pinnedFixture", "checkerSource"):
+    source = certificate["sourceIdentity"][source_name]
+    assert source["sha256"] == hashlib.sha256(Path(source["path"]).read_bytes()).hexdigest()
 assert certificate["root"] == commitment["root"]
 assert certificate["committedRoot"] == commitment
 assert certificate["rootRepresentation"] == json.dumps(commitment, sort_keys=True, separators=(",", ":"))
@@ -723,7 +734,7 @@ expect_path_rejection() {
   local name=$1 supplied=$2 expected=$3
   if python3 "$EXTRACTOR" --repo-root "$REPO_ROOT" \
       --contract test/contracts/bank_09_twin_bank_double_satisfaction_defect.cabol \
-      --pinned-fixture test/blaster_bank09_deep_pin/DecisionDagCore.lean \
+      --pinned-fixture test/blaster_bank09_deep_pin/ObsCongruenceProbeBase.lean \
       --trace "$supplied" --output "$WORKDIR/$name.out.json" --mode synthetic-test \
       >"$WORKDIR/$name.log" 2>&1; then
     echo "accepted escaped trace path: $name" >&2; exit 1

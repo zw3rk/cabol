@@ -19,8 +19,8 @@ TRACE_KIND = "bank09-normalized-residual-trace"
 FIXTURE_ID = "bank-09-synthetic-dag"
 SCOPE_ID = "bank09-representative-3x2-observation-congruence"
 CONTRACT_PATH = "test/contracts/bank_09_twin_bank_double_satisfaction_defect.cabol"
-PINNED_FIXTURE_PATH = "test/blaster_bank09_deep_pin/DecisionDagCore.lean"
-CHECKER_SOURCE_PATH = PINNED_FIXTURE_PATH
+PINNED_FIXTURE_PATH = "test/blaster_bank09_deep_pin/ObsCongruenceProbeBase.lean"
+CHECKER_SOURCE_PATH = "test/blaster_bank09_deep_pin/DecisionDagCore.lean"
 COMMITTED_ROOT_PATH = "test/blaster_bank09_deep_pin/DecisionDagCommittedRoot.json"
 MAX_RAW_TRACE_BYTES = 4 * 1024 * 1024
 MAX_RAW_NODE_RECORDS = 2048
@@ -509,7 +509,7 @@ def run(options: argparse.Namespace) -> None:
     pinned = repository_file(repo_root, options.pinned_fixture, "pinned fixture")
     trace_file = repository_file(repo_root, options.trace, "trace")
     require(contract[0] == CONTRACT_PATH, "unexpected bank-09 contract provenance")
-    require(pinned[0] == PINNED_FIXTURE_PATH, "unexpected pinned checker provenance")
+    require(pinned[0] == PINNED_FIXTURE_PATH, "unexpected pinned fixture provenance")
     require(trace_file[0] == Path(options.trace).as_posix(), "trace path is not canonical")
     checker = repository_file(repo_root, CHECKER_SOURCE_PATH, "checker source")
     require(checker[0] == CHECKER_SOURCE_PATH, "unexpected checker source provenance")
