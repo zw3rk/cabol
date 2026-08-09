@@ -74,6 +74,12 @@ let fc05_args =
 let fc01_specialization =
   { Fc01_live.beneficiary = beneficiary; minimum = Z.of_int 5; deadline = Z.of_int 10 }
 
+let fc05_specialization =
+  { Fc05_live.beneficiary = beneficiary; custodian;
+    minimum = Z.of_int 5; deadline = Z.of_int 10 }
+
+let parallel_public_path = "test/karda/k1f-parallel-public-surface.karda"
+
 let write_file path text =
   let oc = open_out_bin path in
   Fun.protect ~finally:(fun () -> close_out_noerr oc)
@@ -420,6 +426,164 @@ let test_map_output_canonical_byte_identity _ctx =
               (read_file paths.map_path)))
     cases
 
+type parallel_flagship = {
+  parallel_label : string;
+  parallel_source : string;
+  parallel_path : string;
+  parallel_compile : path:string -> string -> Compile.compile_outcome;
+}
+
+type parallel_worker_result =
+  (Backend_artifacts.t, exn) result
+
+type parallel_worker_handle =
+  { worker_label : string;
+    worker_number : int;
+    worker_domain : parallel_worker_result Domain.t option;
+    worker_spawn_error : exn option }
+
+let parallel_flagships =
+  [ { parallel_label = "FC01";
+      parallel_source = fc01_source;
+      parallel_path = parallel_public_path;
+      parallel_compile =
+        (fun ~path source ->
+          Surface.compile_auto ~path ~fc01_specialization source) };
+    { parallel_label = "FC03";
+      parallel_source = fc03_source;
+      parallel_path = parallel_public_path;
+      parallel_compile =
+        (fun ~path source -> Surface.compile_auto ~path source) };
+    { parallel_label = "FC05";
+      parallel_source = fc05_source;
+      parallel_path = parallel_public_path;
+      parallel_compile =
+        (fun ~path source ->
+          Surface.compile_auto ~path ~fc05_specialization source) } ]
+
+let parallel_artifact flagship =
+  artifact_of_outcome
+    (flagship.parallel_label ^ " parallel baseline")
+    (flagship.parallel_compile ~path:flagship.parallel_path
+       flagship.parallel_source)
+
+let parallel_worker_artifact flagship =
+  try
+    Ok
+      (artifact_of_outcome
+         (flagship.parallel_label ^ " parallel worker")
+         (flagship.parallel_compile ~path:flagship.parallel_path
+            flagship.parallel_source))
+  with exn -> Error exn
+
+let parallel_join handle =
+  match handle.worker_domain, handle.worker_spawn_error with
+  | Some domain, _ -> (try Domain.join domain with exn -> Error exn)
+  | None, Some exn -> Error exn
+  | None, None ->
+      Error (Failure "parallel worker has neither a domain nor a spawn error")
+
+let parallel_source_map label worker (artifact : Backend_artifacts.t) =
+  let where = Printf.sprintf "%s worker-%d source_map_v3" label worker in
+  match artifact.Backend_artifacts.source_map_v3 with
+  | None -> assert_failure (where ^ ": missing")
+  | Some source_map ->
+      (match
+         Source_map_v3.decode ~empty_policy:Source_map_v3.Require_nonempty
+           source_map
+       with
+       | Ok decoded -> decoded
+       | Error error ->
+           assert_failure
+             (where ^ ": decode failed: " ^ Source_map_v3.error_to_string error))
+
+let assert_parallel_artifact label worker
+    (baseline : Backend_artifacts.t) (baseline_map : Source_map_v3.decoded)
+    (actual : Backend_artifacts.t) =
+  let field name = Printf.sprintf "%s worker-%d %s" label worker name in
+  assert_equal ~msg:(field "uplc_program") baseline.uplc_program
+    actual.uplc_program;
+  assert_equal ~msg:(field "uplc_text") baseline.uplc_text actual.uplc_text;
+  assert_equal ~msg:(field "uplc_compact_text") baseline.uplc_compact_text
+    actual.uplc_compact_text;
+  assert_equal ~msg:(field "source_map_v3 bytes") baseline.source_map_v3
+    actual.source_map_v3;
+  assert_equal ~msg:(field "structural_report.pre_opt_ok")
+    baseline.structural_report.pre_opt_ok actual.structural_report.pre_opt_ok;
+  assert_equal ~msg:(field "structural_report.post_opt_ok")
+    baseline.structural_report.post_opt_ok
+    actual.structural_report.post_opt_ok;
+  assert_equal ~msg:(field "structural_report.messages")
+    baseline.structural_report.messages actual.structural_report.messages;
+  assert_equal ~msg:(field "build_fingerprint") baseline.build_fingerprint
+    actual.build_fingerprint;
+  assert_equal ~msg:(field "residual_mode") baseline.residual_mode
+    actual.residual_mode;
+  let actual_map = parallel_source_map label worker actual in
+  assert_equal ~msg:(field "source_map_v3 decoded stats") baseline_map.stats
+    actual_map.stats;
+  assert_equal ~msg:(field "source_map_v3 decoded named_mappings (locations)")
+    baseline_map.named_mappings actual_map.named_mappings;
+  assert_equal ~msg:(field "source_map_v3 decoded mapped_names")
+    baseline_map.mapped_names actual_map.mapped_names
+
+let test_parallel_surface_compile_auto_determinism _ctx =
+  let baselines =
+    List.map
+      (fun flagship ->
+        let artifact = parallel_artifact flagship in
+        let map = parallel_source_map flagship.parallel_label 0 artifact in
+        assert_bool
+          (flagship.parallel_label ^ " baseline decoded named locations")
+          (map.named_mappings <> []);
+        (flagship, artifact, map))
+      parallel_flagships
+  in
+  let rec spawn_flagship flagship worker_number remaining =
+    if worker_number > 8 then remaining
+    else
+      let handle =
+        try
+          { worker_label = flagship.parallel_label;
+            worker_number;
+            worker_domain =
+              Some (Domain.spawn (fun () -> parallel_worker_artifact flagship));
+            worker_spawn_error = None }
+        with exn ->
+          { worker_label = flagship.parallel_label;
+            worker_number;
+            worker_domain = None;
+            worker_spawn_error = Some exn }
+      in
+      spawn_flagship flagship (worker_number + 1) (handle :: remaining)
+  in
+  let rec spawn_all = function
+    | [] -> []
+    | flagship :: rest ->
+        spawn_flagship flagship 1 [] @ spawn_all rest
+  in
+  (* All 24 spawn attempts finish before the first join. On the success path,
+     all 24 domains therefore run concurrently before any is joined. *)
+  let workers = spawn_all parallel_flagships in
+  let joined = List.map (fun handle -> (handle, parallel_join handle)) workers in
+  List.iter
+    (fun (handle, result) ->
+      match result with
+      | Error exn ->
+          assert_failure
+            (Printf.sprintf "%s worker-%d compile/join raised: %s"
+               handle.worker_label handle.worker_number (Printexc.to_string exn))
+      | Ok actual ->
+          let _, baseline, baseline_map =
+            List.find
+              (fun (flagship, _, _) ->
+                String.equal flagship.parallel_label handle.worker_label)
+              baselines
+          in
+          assert_parallel_artifact handle.worker_label handle.worker_number
+            baseline baseline_map actual)
+    joined
+
 let test_map_output_parser_diagnostics _ctx =
   let cases =
     [ ([ "--map-output" ],
@@ -671,6 +835,8 @@ let suite =
     "FC03 flagship output compatibility" >:: test_fc03_flagship_output_compatibility;
     "flagship in legacy value positions" >:: test_flagship_in_legacy_value_positions;
     "map-output canonical byte identity" >:: test_map_output_canonical_byte_identity;
+    "parallel Surface.compile_auto determinism"
+      >:: test_parallel_surface_compile_auto_determinism;
     "map-output parser diagnostics" >:: test_map_output_parser_diagnostics;
     "map-output no-source-map sentinels" >:: test_map_output_no_source_map_preserves_sentinels;
     "map-output alias sentinels" >:: test_map_output_aliases_preserve_sentinels;
