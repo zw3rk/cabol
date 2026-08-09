@@ -228,15 +228,41 @@ let context signatories =
          deadline_posix_ms = 0; lovelace_have = 0; lovelace_need = 0;
          datum_beneficiary = "cust" })
 
+let append_malformed_trailing_signer ~authorized data =
+  match data with
+  | U.Constr (context_tag, [ U.Constr (txinfo_tag, fields); redeemer; script_info ]) ->
+      (match List.nth_opt fields 8 with
+       | Some (U.DataList (U.B first :: _)) ->
+           if not (Bytes.equal first (Bytes.of_string authorized)) then
+             assert_failure "fixture does not begin with the authorized signer";
+           let fields =
+             List.mapi
+               (fun index field ->
+                 if index = 8 then U.DataList [ U.B first; U.I Z.zero ] else field)
+               fields
+           in
+           U.Constr
+             (context_tag, [ U.Constr (txinfo_tag, fields); redeemer; script_info ])
+       | Some (U.DataList _) ->
+           assert_failure "fixture signer list does not begin with bytes Data"
+       | Some _ -> assert_failure "fixture signatories field is not a Data list"
+       | None -> assert_failure "fixture is missing the signatories field")
+  | _ -> assert_failure "fixture is not a ScriptContext with TxInfo"
+
 let test_same_live_artifact _ =
   let compiled = get_compiled () in
   let artifacts = Cps.artifacts compiled in
+  let authorized_first_malformed_later =
+    append_malformed_trailing_signer ~authorized:"cust" (context [ "cust" ])
+  in
   List.iter
     (fun (signatories, expected) ->
       assert_equal expected
         (E.is_unit_success (Cps.evaluate compiled (context signatories))))
     [ ([ "other"; "cust" ], true); ([ "other" ], false); ([], false);
       ([ "other"; "another"; "cust" ], true) ];
+  assert_equal false
+    (E.is_unit_success (Cps.evaluate compiled authorized_first_malformed_later));
   let again = get_compiled () in
   let repeated = Cps.artifacts again in
   assert_equal artifacts.uplc_text repeated.uplc_text;

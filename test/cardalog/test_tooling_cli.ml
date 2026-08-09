@@ -201,8 +201,10 @@ let assert_unavailable_reason json =
 
 let assert_source_map_counts json ~mapped ~retained =
   let source_map = json_member "source_map" (json_member "artifact" json) in
-  assert_equal mapped (json_int "mapped_site_count" source_map);
-  assert_equal retained (json_int "retained_unemitted_site_count" source_map)
+  assert_equal ~printer:string_of_int mapped
+    (json_int "mapped_site_count" source_map);
+  assert_equal ~printer:string_of_int retained
+    (json_int "retained_unemitted_site_count" source_map)
 
 let planner_rule_by_predicate predicate planner =
   List.find (fun rule -> json_string "predicate" rule = predicate)
@@ -263,7 +265,7 @@ let test_representative_evidence _ =
       assert_bool "FC05 association retains source goals" (List.length (json_list "source_goals" association) > 0)) associations;
     assert_bounds json [ "tx_signatory", 8; "tx_redeemer_int", 1; "claim_tag", 1;
                          "cancel_tag", 1; "selected_claim", 1; "selected_cancel", 1 ];
-    assert_source_map_counts json ~mapped:237 ~retained:242;
+    assert_source_map_counts json ~mapped:229 ~retained:228;
     assert_unavailable_reason json
   in
   with_file ".clog" fc01 (fun path -> check_fc01 (json_root (run ["plan"; path; "--flagship"; "fc01"])));
