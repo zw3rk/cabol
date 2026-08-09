@@ -1,3 +1,20 @@
+## 2026-08-09 wave-11B committed-root extractor — PASS-SCOPED
+
+Wave-9 frontier 2 is closed at the generic extractor boundary. A separately
+committed schema-v2 complete structural root replaces the attacker-controlled
+trace-local `expectedRoot`; canonical numbering is content-derived, every
+input node is root-reachable, and exact locally recomputed terminal/edge swaps
+canonicalize before failing only at the fixed commitment. Raw transport and
+canonical-root hashes are distinct, and the pinned 3x2 fixture and accepted
+Wave-11A checker have separate exact provenance.
+
+This is not a genuine CEK trace or complete Wave-9 acceptance. Frontier 3—the
+normalized structured CEK residual trace emitter/artifact—remains the next
+gate before Lane C or bank-09 semantic connection. Wave-9/H1 stay DEFERRED;
+product 24/24, UniversalLift 6/7, free leaf, symbolic CEK, and `.prop`/`.exec`
+boundaries are unchanged. See
+`lode/critical-review/bank09-committed-root-2026-08-09/`.
+
 ## 2026-08-09 wave-11A typed Option checker — PASS-SCOPED
 
 Wave-9 frontier 1 is closed at the generic checker boundary. The accepted

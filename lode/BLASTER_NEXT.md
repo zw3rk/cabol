@@ -10,6 +10,34 @@ empty residuals, model-leaf theater, or pure-ACCEPT bank close.
 
 ---
 
+## 2026-08-09 wave-11B committed-root extractor — PASS-SCOPED
+
+The second ordered Wave-9 frontier is now independently qualified. The generic
+extractor canonicalizes the complete transitive decision DAG by dependency
+height and structural content, then compares the exact schema-v2 root/table
+against a separate committed artifact. The untrusted trace can no longer carry
+its own `expectedRoot`. Exact accept/reject and root-edge swaps recompute every
+local identity, canonicalize successfully to different root bytes, and fail
+only at `committed root mismatch`. Historical `12213568` accepts both fully
+recomputed swaps, preserving the required TDD red.
+
+The extractor now has exact Wave-11A schema/operation parity, separate raw
+trace and canonical-root provenance, distinct pinned-fixture/checker hashes,
+content-stable alpha/order controls, strict transitive reachability, collision
+rechecks, bounded deep-chain rejection, atomic output, and production-mode
+fail-closed behavior. Two manager runs and an independent Sol-xhigh matrix
+passed under 120 seconds at about 25 MB RSS.
+
+This closes **frontier 2 only**. Wave-9 and H1 remain **DEFERRED, not
+falsified**. Frontier 3 is next: a genuine normalized structured CEK residual
+trace emitter/artifact. There is still no Lane C, bank-09 semantic certificate,
+symbolic CEK, or `.prop`/`.exec` bridge. Product remains **24/24**,
+UniversalLift **6/7**, and free leaf hard-deferred-by-proof. Dossier:
+`lode/critical-review/bank09-committed-root-2026-08-09/`; receipt:
+`test/blaster_evidence/bank-09-wave11b-committed-root.json`.
+
+---
+
 ## 2026-08-09 wave-11A typed Option checker — PASS-SCOPED
 
 The first ordered Wave-9 frontier is now independently qualified: the generic
