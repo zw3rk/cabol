@@ -1,0 +1,12 @@
+(* Recognizable Wirth/Pascal minting surface, kept within the scalar teaching
+   boundary. This is not a ledger-complete one-shot NFT policy: the check is
+   intentionally a constant example showing the canonical minting portfolio
+   shape. *)
+program WirthMintingScalar;
+params ctx
+purpose minting
+begin
+  const unit_price = 2;
+  require(unit_price = 2);
+  accept;
+end.
