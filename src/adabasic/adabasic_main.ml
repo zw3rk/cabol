@@ -25,8 +25,9 @@
     execution units via [pluc --costs-stdout] (requires pluc on PATH).
     [explain] emits the prose BasicIR walk (ABAS-1/ABAS-4 teaching artifact);
     [format] pretty-prints the parsed surface back to canonical keyword form
-    (ABAS-0 formatter round-trip). Both parse the program before lowering, so a
-    parse error is reported with a [line N:] prefix. *)
+    (ABAS-0 formatter round-trip). Both parse the source before lowering;
+    legacy parse errors retain the [line N:] form, while located-syntax errors
+    include filename, line, and column. *)
 
 open Cabol_adabasic
 open Cabol_backend
@@ -161,22 +162,106 @@ let purpose_kind (p : Cabol_kernel.Script_context.purpose option) : string =
   | None -> "None (default Spending at compile)"
   | Some purp -> "Some " ^ Cabol_kernel.Script_context.purpose_to_string purp
 
+type cli_surface_route = Located_syntax | Legacy_surface
+
+let first_token_route (lines : Syntax.logical_line list) =
+  let rec loop = function
+    | [] -> None
+    | line :: rest ->
+        (match Syntax.logical_tokens line with
+         | { Syntax.kind = Syntax.Keyword Syntax.Contract; _ } :: _ ->
+             Some Located_syntax
+         | _ :: _ -> Some Legacy_surface
+         | _ -> loop rest)
+  in
+  loop lines
+
+(** Select the public parse/format surface from the first located token.
+
+    The full lex normally supplies the decision.  On a lexical error, probe
+    physical lines through the same lexer up to the error position so a
+    malformed CONTRACT still receives the located parser diagnostic instead
+    of being misreported by the legacy PROGRAM scanner. *)
+let cli_surface_route ~filename source =
+  match Syntax.lex ~filename source with
+  | Ok lines ->
+      (match first_token_route lines with
+       | Some route -> route
+       | None -> Legacy_surface)
+  | Error lexical_error ->
+      let physical_lines = String.split_on_char '\n' source in
+      let rec probe line_number = function
+        | [] -> Legacy_surface
+        | line :: rest ->
+            let probe_line =
+              if line_number = lexical_error.span.start.line then
+                let length =
+                  min (String.length line)
+                    (max 0 (lexical_error.span.start.column - 1))
+                in
+                String.sub line 0 length
+              else line
+            in
+            (match Syntax.lex ~filename probe_line with
+             | Ok lines ->
+                 (match first_token_route lines with
+                  | Some route -> route
+                  | None -> probe (line_number + 1) rest)
+             | Error _ -> Legacy_surface)
+      in
+      probe 1 physical_lines
+
+let located_purpose = function
+  | Syntax_ast.Spending -> "SPENDING"
+  | Syntax_ast.Minting -> "MINTING"
+  | Syntax_ast.Certifying -> "CERTIFYING"
+  | Syntax_ast.Rewarding -> "REWARDING"
+  | Syntax_ast.Voting -> "VOTING"
+  | Syntax_ast.Proposing -> "PROPOSING"
+  | Syntax_ast.Unsupported_purpose identifier -> identifier.spelling
+
+let located_target (program : Syntax_ast.program) =
+  match program.target with
+  | Some target -> target.spelling
+  | None -> "<none>"
+
+let print_located_parse_summary (program : Syntax_ast.program) =
+  Printf.printf "contract: %s\n" program.envelope.name.spelling;
+  Printf.printf "target: %s\n" (located_target program);
+  Printf.printf "validators: %d\n" (List.length program.validators);
+  List.iteri
+    (fun index (validator : Syntax_ast.validator) ->
+      Printf.printf "validator %d: %s (purpose: %s, body items: %d)\n"
+        (index + 1) validator.name.spelling (located_purpose validator.purpose)
+        (List.length validator.items))
+    program.validators
+
 let cmd_parse path =
   match read_file path with
   | Error msg ->
       prerr_endline msg;
       1
   | Ok src -> (
-      match Surface.parse_program src with
-      | Error { line; message } ->
-          prerr_endline (Printf.sprintf "line %d: %s" line message);
-          1
-      | Ok prog ->
-          Printf.printf "name: %s\n" prog.name;
-          Printf.printf "params: [%s]\n" (String.concat ", " prog.params);
-          Printf.printf "purpose: %s\n" (purpose_kind prog.purpose);
-          Printf.printf "body: %s\n" (body_kind prog.body);
-          0)
+      match cli_surface_route ~filename:path src with
+      | Located_syntax ->
+          (match Syntax_parser.parse ~filename:path src with
+           | Error error ->
+               prerr_endline (Syntax_parser.error_to_string error);
+               1
+           | Ok program ->
+               print_located_parse_summary program;
+               0)
+      | Legacy_surface ->
+          (match Surface.parse_program src with
+           | Error { line; message } ->
+               prerr_endline (Printf.sprintf "line %d: %s" line message);
+               1
+           | Ok prog ->
+               Printf.printf "name: %s\n" prog.name;
+               Printf.printf "params: [%s]\n" (String.concat ", " prog.params);
+               Printf.printf "purpose: %s\n" (purpose_kind prog.purpose);
+               Printf.printf "body: %s\n" (body_kind prog.body);
+               0))
 
 (** Parse + explain: emit the BasicIR prose walk (ABAS-1/ABAS-4).
 
@@ -208,20 +293,31 @@ let cmd_explain path =
 
     The formatter round-trips: a pretty-printed program re-parses to the same
     shape (tested in the OUnit corpus). A parse failure is reported with a
-    [line N:] prefix. Exit 0 on printed output, 1 on parse error. *)
+    [line N:] prefix for the legacy surface and with a located diagnostic for
+    the located syntax. Exit 0 on printed output, 1 on parse error. *)
 let cmd_format path =
   match read_file path with
   | Error msg ->
       prerr_endline msg;
       1
   | Ok src -> (
-      match Surface.parse_program src with
-      | Error { line; message } ->
-          prerr_endline (Printf.sprintf "line %d: %s" line message);
-          1
-      | Ok prog ->
-          print_string (Surface.pretty prog);
-          0)
+      match cli_surface_route ~filename:path src with
+      | Located_syntax ->
+          (match Syntax_parser.parse ~filename:path src with
+           | Error error ->
+               prerr_endline (Syntax_parser.error_to_string error);
+               1
+           | Ok program ->
+               print_string (Syntax_format.format program);
+               0)
+      | Legacy_surface ->
+          (match Surface.parse_program src with
+           | Error { line; message } ->
+               prerr_endline (Printf.sprintf "line %d: %s" line message);
+               1
+           | Ok prog ->
+               print_string (Surface.pretty prog);
+               0))
 
 (** Compile [path]; write UPLC (stdout or [-o]); optional [.map] sidecar.
     When [~blueprint], emit one [Adabasic.blueprint_stub_json] line on stdout
