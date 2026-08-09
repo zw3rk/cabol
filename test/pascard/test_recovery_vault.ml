@@ -49,6 +49,19 @@ let generated_name_for name =
   "a4g_" ^ encoded_site "scope" ^ "_" ^ encoded_site name ^ "_"
   ^ encoded_site "role" ^ "_0"
 
+let generated_name_for_role ?(index = 0) name role =
+  "a4g_" ^ encoded_site "scope" ^ "_" ^ encoded_site name ^ "_"
+  ^ encoded_site role ^ "_" ^ string_of_int index
+
+let generated_names_with_role names role =
+  List.filter
+    (fun name ->
+      match String.split_on_char '_' name with
+      | [ "a4g"; _; _; encoded_role; _ ] ->
+          String.equal encoded_role (encoded_site role)
+      | _ -> false)
+    names
+
 let generated_name_matches name stable_name =
   let encoded_component_is_valid text =
     let is_lower_hex c =
@@ -347,6 +360,18 @@ let test_compile_one_retained_artifact _ =
     | Ok evidence -> evidence
     | Error message -> assert_failure ("source-map evidence: " ^ message)
   in
+  let expected_site_order =
+    [ "fc05.redeemer.projection"; "fc05.claim.label";
+      "fc05.cancel.label"; "fc05.case.dispatch";
+      "fc05.claim.signer"; "fc05.claim.validity";
+      "fc05.claim.paid.loop"; "fc05.claim.paid.projection";
+      "fc05.claim.paid.filter"; "fc05.claim.paid.sum";
+      "fc05.claim.paid.threshold"; "fc05.claim.paid.overflow";
+      "fc05.claim.terminal"; "fc05.cancel.signer";
+      "fc05.cancel.terminal" ]
+  in
+  assert_equal expected_site_order
+    (List.map (fun site -> site.V.stable_name) evidence);
   let expected_sites =
     [ "fc05.redeemer.projection"; "fc05.case.dispatch";
       "fc05.claim.label"; "fc05.claim.signer"; "fc05.claim.validity";
@@ -425,6 +450,9 @@ let test_compile_one_retained_artifact _ =
            "fc05.cancel.label"; "fc05.cancel.terminal" ];
       assert_equal [ "<canonical-recovery-vault>" ]
          (json_string_array_field "sources" map));
+  (match compiled.V.artifact.V.compact_uplc_bytes with
+   | Some bytes -> assert_bool "FC05 compact UPLC is below product gate" (bytes < 80000)
+   | None -> assert_failure "FC05 compact UPLC was not emitted");
   let mapped_count, retained_count =
     List.fold_left
       (fun (mapped, retained) site ->
@@ -453,6 +481,23 @@ let test_compile_one_retained_artifact _ =
       "fc05.claim.paid.threshold"; "fc05.claim.paid.overflow";
       "fc05.cancel.signer" ];
   assert_equal "beneficiary" (Cabol_kernel.Types.Pub_key_hash.to_string compiled.V.plan.V.specialization.beneficiary)
+
+let test_shared_context_decoder_shape _ =
+  let compiled = ok "shared decoder compile" (V.compile_source (specialization ())) in
+  let names = compiled.V.artifact.V.source_map_locs.use_site_names in
+  let assert_single_shared_role role =
+    assert_equal ~msg:("shared decoder role " ^ role ^ " must be allocated once") 1
+      (List.length (generated_names_with_role names role));
+    assert_equal ~msg:("shared decoder role " ^ role ^ " must use the stable projection")
+      [ generated_name_for_role "fc05.redeemer.projection" role ]
+      (generated_names_with_role names role)
+  in
+  List.iter assert_single_shared_role
+    [ "context_unconstr_k"; "context_pair"; "txinfo_unconstr_k";
+      "txinfo_pair" ];
+  let unique = List.sort_uniq String.compare names in
+  assert_equal ~msg:"generated bindings must not be duplicated" (List.length unique)
+    (List.length names)
 
 let test_source_map_evidence_requires_exact_tuple _ =
   let compiled = ok "FC05 compile" (V.compile_source (specialization ())) in
@@ -765,6 +810,7 @@ let suite =
         "negative admission matrix" >:: test_negative_admission_matrix;
         "parallel determinism" >:: test_parallel_determinism;
         "one retained artifact" >:: test_compile_one_retained_artifact;
+        "shared context decoder shape" >:: test_shared_context_decoder_shape;
         "source-map evidence exact identity" >:: test_source_map_evidence_requires_exact_tuple;
         "bounded envelope evidence" >:: test_bounded_envelope_evidence;
         "unavailable measurement is honest" >:: test_measurement_unavailable_is_honest;
