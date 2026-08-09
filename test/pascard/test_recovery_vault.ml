@@ -273,6 +273,15 @@ let test_live_same_artifact_matrix _ =
   reject "malformed signer element"
     (alter_txinfo_field 8 (U.DataList [ U.I Z.zero ])
        (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
+  reject "claim authorized signer followed by malformed signer element"
+    (alter_txinfo_field 8
+       (U.DataList [ U.B (Bytes.of_string "beneficiary"); U.I Z.zero ])
+       (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
+  reject "cancel authorized signer followed by malformed signer element"
+    (alter_txinfo_field 8
+       (U.DataList [ U.B (Bytes.of_string "custodian"); U.I Z.zero ])
+       (spending_data ~redeemer:1 ~signatories:[ "custodian" ]
+          ~validity_lower:0 ~outputs:[ ("not-claim", 0) ]));
   reject "malformed in-bound output"
     (alter_txinfo_field 2 (U.DataList [ U.I Z.zero ])
        (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
