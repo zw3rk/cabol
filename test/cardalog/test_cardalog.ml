@@ -271,6 +271,141 @@ let test_relcore_negation_binder_order _ =
   | Ok () -> ()
   | Error e -> assert_failure ("binder-before-negation should pass: " ^ e)
 
+let test_relcore_intensional_negation_guard _ =
+  let base =
+    assert_fact empty_base { pred = "domain"; args = [ TInt 1 ] }
+  in
+  let p_rule : rule =
+    {
+      name = "p_rule";
+      head = "p";
+      head_args = [ PVar "x" ];
+      body = [ pos "domain" [ PVar "x" ]; neg "q" [ PVar "x" ] ];
+      det = SemiDet;
+    }
+  in
+  let q_rule : rule =
+    {
+      name = "q_rule";
+      head = "q";
+      head_args = [ PVar "x" ];
+      body = [ pos "domain" [ PVar "x" ]; neg "p" [ PVar "x" ] ];
+      det = SemiDet;
+    }
+  in
+  let held_preds rules =
+    let saturated = saturate base rules in
+    List.filter
+      (fun pred -> goal_holds saturated ~pred ~args:[ TInt 1 ])
+      [ "p"; "q" ]
+  in
+  let try_held_preds rules =
+    try `Held (held_preds rules) with
+    | Invalid_argument msg -> `Rejected msg
+  in
+  match (try_held_preds [ p_rule; q_rule ], try_held_preds [ q_rule; p_rule ]) with
+  | `Held forward, `Held reverse ->
+      assert_bool
+        (Printf.sprintf
+           "expected CLOG-E2201 rejection; legacy order-dependent held predicates: [p_rule;q_rule]=[%s], [q_rule;p_rule]=[%s]"
+           (String.concat "," forward) (String.concat "," reverse))
+        (forward <> reverse);
+      assert_failure
+        (Printf.sprintf
+           "expected both permutations to reject with CLOG-E2201; observed order-dependent held predicates [p_rule;q_rule]=[%s], [q_rule;p_rule]=[%s]"
+           (String.concat "," forward) (String.concat "," reverse))
+  | `Rejected forward, `Rejected reverse ->
+      assert_equal ~msg:"intensional-negation diagnostic is permutation-stable"
+        ~printer:(fun s -> s) forward reverse;
+      assert_bool "mutual-cycle diagnostic code"
+        (contains_substr forward "CLOG-E2201");
+      assert_bool "mutual-cycle diagnostic names caller p"
+        (contains_substr forward "caller p");
+      assert_bool "mutual-cycle diagnostic names negated callee q"
+        (contains_substr forward "callee q")
+  | `Held held, `Rejected msg | `Rejected msg, `Held held ->
+      assert_failure
+        (Printf.sprintf
+           "intensional-negation permutations disagreed: held=[%s], rejected=[%s]"
+           (String.concat "," held) msg)
+
+let test_relcore_intensional_negation_rejections _ =
+  let base =
+    assert_fact empty_base { pred = "domain"; args = [ TInt 1 ] }
+  in
+  let expect_rejection ~rules ~caller ~callee =
+    try
+      ignore (saturate base rules);
+      assert_failure
+        (Printf.sprintf "expected CLOG-E2201 for %s negating %s" caller callee)
+    with
+    | Invalid_argument msg ->
+        assert_bool "intensional-negation diagnostic code"
+          (contains_substr msg "CLOG-E2201");
+        assert_bool "diagnostic names caller"
+          (contains_substr msg ("caller " ^ caller));
+        assert_bool "diagnostic names negated callee"
+          (contains_substr msg ("callee " ^ callee))
+  in
+  let self_rule : rule =
+    {
+      name = "self_rule";
+      head = "p";
+      head_args = [ PVar "x" ];
+      body = [ pos "domain" [ PVar "x" ]; neg "p" [ PVar "x" ] ];
+      det = SemiDet;
+    }
+  in
+  expect_rejection ~rules:[ self_rule ] ~caller:"p" ~callee:"p";
+  let q_rule : rule =
+    {
+      name = "positive_q_rule";
+      head = "q";
+      head_args = [ PVar "x" ];
+      body = [ pos "domain" [ PVar "x" ] ];
+      det = SemiDet;
+    }
+  in
+  let p_rule : rule =
+    {
+      name = "negative_p_rule";
+      head = "p";
+      head_args = [ PVar "x" ];
+      body = [ pos "domain" [ PVar "x" ]; neg "q" [ PVar "x" ] ];
+      det = SemiDet;
+    }
+  in
+  expect_rejection ~rules:[ q_rule; p_rule ] ~caller:"p" ~callee:"q"
+
+let test_relcore_extensional_negation_and_positive_saturation _ =
+  let base =
+    assert_fact empty_base { pred = "domain"; args = [ TInt 1 ] }
+  in
+  let safe_rule : rule =
+    {
+      name = "safe_extensional_rule";
+      head = "safe";
+      head_args = [ PVar "x" ];
+      body = [ pos "domain" [ PVar "x" ]; neg "blocked" [ PVar "x" ] ];
+      det = SemiDet;
+    }
+  in
+  let saturated = saturate base [ safe_rule ] in
+  assert_bool "ground extensional negation still derives"
+    (goal_holds saturated ~pred:"safe" ~args:[ TInt 1 ]);
+  let positive_rule : rule =
+    {
+      name = "positive_q_rule";
+      head = "q";
+      head_args = [ PVar "x" ];
+      body = [ pos "domain" [ PVar "x" ] ];
+      det = SemiDet;
+    }
+  in
+  let positive_saturated = saturate base [ positive_rule ] in
+  assert_bool "positive finite saturation remains unchanged"
+    (goal_holds positive_saturated ~pred:"q" ~args:[ TInt 1 ])
+
 (** M3: finite join termination — [join_all] returns a finite list for
     a two-goal join sharing a variable. *)
 let test_relcore_join_terminates _ =
@@ -5712,6 +5847,12 @@ let suite =
          "relcore set semantics (dedup)" >:: test_relcore_set_semantics;
          "relcore mode check (accept + reject)" >:: test_relcore_mode_check;
          "relcore negation binder ordering" >:: test_relcore_negation_binder_order;
+         "relcore intensional negation guard" >::
+         test_relcore_intensional_negation_guard;
+         "relcore intensional negation rejections" >::
+         test_relcore_intensional_negation_rejections;
+         "relcore extensional negation + positive saturation" >::
+         test_relcore_extensional_negation_and_positive_saturation;
          "relcore join terminates + finite" >:: test_relcore_join_terminates;
          "relcore derive shared-var join" >:: test_relcore_derive_join;
          "relcore det int join" >:: test_relcore_derive_int_join;
