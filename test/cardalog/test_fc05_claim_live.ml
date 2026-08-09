@@ -304,6 +304,25 @@ let output address lovelace = address, lovelace
 let live_context ~signers outputs lower =
   context ~signatories:signers ~outputs ~lower
 
+let wrong_validity_tag data =
+  match data with
+  | U.Constr (context_tag, [ U.Constr (txinfo_tag, fields); redeemer; script_info ]) ->
+      (match List.nth_opt fields 7 with
+       | Some (U.Constr (range_tag, range_fields)) when Z.equal range_tag Z.zero ->
+           U.Constr
+             (context_tag,
+              [ U.Constr
+                  (txinfo_tag,
+                   List.mapi
+                     (fun index field ->
+                       if index = 7 then U.Constr (Z.one, range_fields) else field)
+                     fields);
+                redeemer; script_info ])
+       | Some (U.Constr _) -> assert_failure "validity range has unexpected teaching tag"
+       | Some _ -> assert_failure "validity field is not a Constr"
+       | None -> assert_failure "fixture is missing the validity field")
+  | _ -> assert_failure "fixture is not a ScriptContext with TxInfo"
+
 let append_malformed_trailing_signer ~authorized data =
   match data with
   | U.Constr (context_tag, [ U.Constr (txinfo_tag, fields); redeemer; script_info ]) ->
@@ -343,6 +362,8 @@ let test_same_compiled_artifact_live_matrix _ =
        live_context ~signers:[ "ben" ] [ output "other" 9 ] 100, false);
       ("early validity",
        live_context ~signers:[ "ben" ] [ output "ben" 2; output "ben" 3 ] 99, false);
+      ("wrong validity-range tag",
+       wrong_validity_tag positive, false);
       ("equality validity",
        live_context ~signers:[ "ben" ] [ output "ben" 2; output "ben" 3 ] 100, true);
       ("authorized-first malformed-later signer", authorized_first_malformed_later, false);
@@ -489,6 +510,10 @@ let expected_claim_use_site_names =
       ("c5_claim_paid_sum", "paid_sum_acc2", 0);
       ("c5_claim_validity", "validity_range_unconstr_k", 0);
       ("c5_claim_validity", "validity_range_pair", 0);
+      ("c5_claim_validity", "validity_range_tag_k", 0);
+      ("c5_claim_validity", "validity_range_tag", 0);
+      ("c5_claim_validity", "validity_range_tag_equals_k", 0);
+      ("c5_claim_validity", "validity_range_tag_equals", 0);
       ("c5_claim_validity", "validity_range_fields_k", 0);
       ("c5_claim_validity", "validity_range_fields", 0);
       ("c5_claim_validity", "validity_lower_data_k", 0);
@@ -612,6 +637,19 @@ let test_anti_theater_maps_and_metadata _ =
       ("c5_claim_paid_overflow", plan.spans.overflow);
       ("c5_claim_validity", plan.spans.validity);
       ("c5_claim_finish", plan.spans.finish) ];
+  let validity_names =
+    expected_use_names "cardalog-c5-fc05-claim-live"
+      [ ("c5_claim_validity", "validity_range_tag_k", 0);
+        ("c5_claim_validity", "validity_range_tag", 0);
+        ("c5_claim_validity", "validity_range_tag_equals_k", 0);
+        ("c5_claim_validity", "validity_range_tag_equals", 0) ]
+  in
+  List.iter
+    (fun name ->
+      let expected = Some (expected_loc plan.spans.validity) in
+      assert_equal expected (List.assoc_opt name locs.use_locs);
+      assert_equal expected (List.assoc_opt name locs.loc_map))
+    validity_names;
   assert_bool "nonempty map" (artifacts.source_map <> "");
   assert_bool "map names canonical file" (contains artifacts.source_map Plan.canonical_filename);
   assert_bool "source map mappings are nonempty"

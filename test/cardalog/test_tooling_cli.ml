@@ -230,7 +230,7 @@ let test_representative_evidence _ =
     assert_scheduled_order "fc01_vested" ["tx_output"; "<comparison>"; "tx_validity_lower"; "<comparison>"] [0; 1; 2; 3]
       (json_member "planner" json);
     assert_bounds json [ "tx_signatory", 0; "tx_validity_lower", 1; "tx_output", 8; "fc01_vested", 1 ];
-    assert_source_map_counts json ~mapped:63 ~retained:71;
+    assert_source_map_counts json ~mapped:65 ~retained:73;
     assert_unavailable_reason json
   in
   let check_fc03 json =
@@ -265,7 +265,7 @@ let test_representative_evidence _ =
       assert_bool "FC05 association retains source goals" (List.length (json_list "source_goals" association) > 0)) associations;
     assert_bounds json [ "tx_signatory", 8; "tx_redeemer_int", 1; "claim_tag", 1;
                          "cancel_tag", 1; "selected_claim", 1; "selected_cancel", 1 ];
-    assert_source_map_counts json ~mapped:96 ~retained:95;
+    assert_source_map_counts json ~mapped:98 ~retained:97;
     assert_unavailable_reason json
   in
   with_file ".clog" fc01 (fun path -> check_fc01 (json_root (run ["plan"; path; "--flagship"; "fc01"])));
