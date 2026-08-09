@@ -53,6 +53,42 @@ resuming earlier requires explicit authorization for an alternate implementation
 worker (for example the normal isolated GLM lane), while Sol remains suitable
 only for independent read-only review.
 
+## B-R0 architecture decision packet
+
+The preserved Wave-10R fatal reproduction returned supervision failure while
+reporting an empty survivor set even though the exact root, `setsid` child, and
+escaped grandchild were still alive. Two subsequent candidates remained
+unmerged. Their final review identified the same irreducible boundary:
+
+- a child can fork, enter a new session/process group, and be reparented before
+  the next process-table snapshot;
+- after that loss of ancestry it is indistinguishable from an unrelated
+  same-user process, so killing it violates unrelated-process safety and not
+  killing it violates containment;
+- checking process start identity and then calling `kill(pid)` is not an atomic
+  identity-bound signal, while unreadable unobserved processes cannot safely be
+  classified as either owned or unrelated;
+- more polling, private PGIDs, or evidence-schema changes do not create the
+  missing kernel-maintained inherited membership.
+
+Darwin Endpoint Security can report forks but requires an Apple-granted
+restricted entitlement/system extension and exposes sequence gaps when events
+are dropped. It therefore does not provide a smaller fail-closed project-local
+wrapper. The reviewed replacement is a Linux cgroup-v2 leaf in which the root
+is born before it can fork, the workload cannot migrate out, cleanup uses
+`cgroup.kill`, and completion requires recursive `cgroup.events` `populated 0`.
+See the kernel's [cgroup v2 documentation](https://docs.kernel.org/admin-guide/cgroup-v2.html)
+and Apple's [Endpoint Security setup](https://developer.apple.com/documentation/endpointsecurity/monitoring-system-events-with-endpoint-security).
+
+Recommendation: retain recursively sampled process RSS inside the stable
+cgroup as the primary historical metric, and record cgroup `memory.peak` as a
+secondary containment/accounting metric. This avoids silently changing the
+approved RSS definition, because cgroup memory includes charges that are not
+identical to summed resident sets. A local Linux VM, remote Linux builder, or
+trusted delegated Linux host is required; the current machine has a Docker CLI
+but no running Docker daemon. H1 remains deferred, not falsified, until this
+gate is implemented and independently accepted.
+
 ## Approval ledger
 
 No decision below may be applied implicitly.
