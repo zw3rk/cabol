@@ -146,3 +146,13 @@
     "\"\nlet cli = \""
     %{dep:../../src/adabasic/adabasic_main.exe}
     "\"\n"))))
+
+(test
+ (name test_a5_checked_explain)
+ (modules test_a5_checked_explain)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 unix)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (setenv ADABASIC_A5_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))

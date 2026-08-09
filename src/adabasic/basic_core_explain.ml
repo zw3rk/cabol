@@ -1,0 +1,307 @@
+(** A5 checked-Core explanation.
+
+    Every location suffix has the form [ [at FILENAME:LINE:COLUMN] ] and uses
+    the start of the checked Core node.  The renderer is deliberately
+    structural: it traverses [Basic_core] and never evaluates an expression
+    or consults the source text. *)
+
+open Basic_core
+
+let location (span : Syntax.span) =
+  Printf.sprintf "[at %s:%d:%d]" span.start.filename span.start.line
+    span.start.column
+
+let type_name = function
+  | Basic_core.Integer -> "INTEGER"
+  | Boolean -> "BOOLEAN"
+  | ByteString -> "BYTESTRING"
+  | PosixTime -> "POSIXTIME"
+  | Lovelace -> "LOVELACE"
+  | PaymentKeyHash -> "PAYMENTKEYHASH"
+  | Credential -> "CREDENTIAL"
+  | TxOutput -> "TXOUTPUT"
+  | Enum reference -> reference.name
+  | Record reference -> reference.name
+  | List (reference, _, _) -> reference.name
+
+let purpose_name = Basic_core.purpose_name
+
+let binding_type (binding : Basic_core.binding) = type_name binding.typ
+
+let binary_operator = function
+  | Basic_core.Multiply -> "*"
+  | Divide -> "/"
+  | Add -> "+"
+  | Subtract -> "-"
+  | Equal -> "="
+  | Not_equal -> "<>"
+  | Less -> "<"
+  | Less_equal -> "<="
+  | Greater -> ">"
+  | Greater_equal -> ">="
+  | And -> "AND"
+  | Or -> "OR"
+
+let unary_operator = function
+  | Basic_core.Negate -> "-"
+  | Positive -> "+"
+
+let precedence (node : Basic_core.expr_node) =
+  match node with
+  | Basic_core.Int _ | Bool _ | Name _ | Enum_constructor _
+  | Signer_present _ | Validity_starts_at_or_after _ | Output_paid_to _
+  | Transaction_signed_by _ | Transaction_validity_starts_at_or_after _
+  | Transaction_outputs _ | Call _ | Field_projection _ | Parenthesized _ ->
+      6
+  | Unary _ -> 5
+  | Binary ((Multiply | Divide), _, _) -> 4
+  | Binary ((Add | Subtract), _, _) -> 3
+  | Binary
+      ((Equal | Not_equal | Less | Less_equal | Greater | Greater_equal), _, _) ->
+      2
+  | Binary (And, _, _) -> 1
+  | Binary (Or, _, _) -> 0
+
+let quote_string value =
+  "\"" ^ String.concat "\"\"" (String.split_on_char '"' value) ^ "\""
+
+let rec expression ?(parent_precedence = 0) (value : Basic_core.expr) =
+  let own_precedence = precedence value.node in
+  let text =
+    match value.node with
+    | Basic_core.Int number -> Z.to_string number
+    | Bool true -> "TRUE"
+    | Bool false -> "FALSE"
+    | Name binding -> binding.declared_name
+    | Enum_constructor constructor -> constructor.name
+    | Signer_present { signers; signer } ->
+        Printf.sprintf "SIGNER_PRESENT(%s, %s)" (expression signers)
+          (expression signer)
+    | Validity_starts_at_or_after { validity_lower; deadline } ->
+        Printf.sprintf "VALIDITY_STARTS_AT_OR_AFTER(%s, %s)"
+          (expression validity_lower) (expression deadline)
+    | Output_paid_to { output; beneficiary } ->
+        Printf.sprintf "OUTPUT_PAID_TO(%s, %s)" (expression output)
+          (expression beneficiary)
+    | Transaction_signed_by { signer } ->
+        Printf.sprintf "TRANSACTION_SIGNED_BY(%s)" (expression signer)
+    | Transaction_validity_starts_at_or_after { deadline } ->
+        Printf.sprintf "TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(%s)"
+          (expression deadline)
+    | Transaction_outputs { max_outputs; _ } ->
+        Printf.sprintf "TRANSACTION OUTPUTS UP TO %s" (Z.to_string max_outputs)
+    | Call (signature, arguments) ->
+        Printf.sprintf "%s(%s)" signature.name
+          (String.concat ", " (List.map expression arguments))
+    | Field_projection (receiver, field) ->
+        Printf.sprintf "%s.%s" (expression receiver) field.field_name
+    | Parenthesized inner -> "(" ^ expression inner ^ ")"
+    | Unary (operator, inner) ->
+        let inner_text =
+          if precedence inner.node < own_precedence then
+            "(" ^ expression inner ^ ")"
+          else expression inner
+        in
+        unary_operator operator ^ inner_text
+    | Binary (operator, left, right) ->
+        let left_text = expression ~parent_precedence:own_precedence left in
+        let right_needs_parens =
+          precedence right.node < own_precedence
+          || precedence right.node = own_precedence
+        in
+        let right_text =
+          if right_needs_parens then "(" ^ expression right ^ ")"
+          else expression right
+        in
+        left_text ^ " " ^ binary_operator operator ^ " " ^ right_text
+  in
+  if own_precedence < parent_precedence then "(" ^ text ^ ")" else text
+
+let line ?(level = 0) text = String.make level ' ' ^ text
+let located span text = text ^ " " ^ location span
+
+let render_type_declaration declaration =
+  match declaration with
+  | Basic_core.Enum_declaration enum ->
+      [line ~level:2
+         (located enum.span
+            (Printf.sprintf "TYPE %s AS ENUM (%s)" enum.enum_name
+               (String.concat ", "
+                  (List.map
+                     (fun (constructor : Basic_core.enum_constructor) ->
+                       constructor.name)
+                     enum.constructors))))]
+  | Basic_core.Record_declaration record ->
+      let header =
+        line ~level:2
+          (located record.span
+             (Printf.sprintf "TYPE %s AS RECORD" record.record_name))
+      in
+      let fields =
+        List.map
+          (fun (field : Basic_core.record_field) ->
+            line ~level:4
+              (located field.span
+                 (Printf.sprintf "%s AS %s" field.field_name
+                    (type_name field.typ))))
+          record.fields
+      in
+      header :: fields
+      @ [line ~level:2 "END TYPE"]
+  | Basic_core.List_declaration list ->
+      [line ~level:2
+         (located list.span
+            (Printf.sprintf "TYPE %s AS LIST OF %s MAX %s" list.list_name
+               (type_name list.element_type) (Z.to_string list.max_size)))]
+
+let render_function (definition : Basic_core.function_definition) =
+  let signature = definition.signature in
+  let parameters =
+    String.concat ", "
+      (List.map
+         (fun (parameter : Basic_core.function_parameter) ->
+           Printf.sprintf "%s AS %s" parameter.declared_name
+             (type_name parameter.typ))
+         signature.parameters)
+  in
+  [line ~level:2
+     (located definition.span
+        (Printf.sprintf "FUNCTION %s(%s) AS %s" signature.name parameters
+           (type_name signature.return_type)))]
+  @ [line ~level:4
+       (located definition.body.span
+          (Printf.sprintf "RETURN %s" (expression definition.body)));
+     line ~level:2 "END FUNCTION"]
+
+let statement_prefix (statement : Basic_core.statement) text =
+  located statement.span
+    (Printf.sprintf "[statement %d] %s" statement.id text)
+
+let rec render_statements ~level statements =
+  List.concat_map (render_statement ~level) statements
+
+and render_statement ~level (statement : Basic_core.statement) =
+  let at text = line ~level (statement_prefix statement text) in
+  match statement.node with
+  | Basic_core.Declare binding ->
+      [at (Printf.sprintf "DIM %s AS %s" binding.declared_name
+             (binding_type binding))]
+  | Bind (binding, value) ->
+      [at
+         (Printf.sprintf "%s %s AS %s = %s"
+            (match binding.kind with
+             | Basic_core.Let -> "LET"
+             | Basic_core.Const -> "CONST"
+             | Basic_core.Parameter -> "PARAMETER"
+             | Basic_core.Dim -> "DIM"
+             | Basic_core.Loop_variable -> "LOOP")
+            binding.declared_name (binding_type binding) (expression value))]
+  | Assign (binding, value) ->
+      [at (Printf.sprintf "%s = %s" binding.declared_name (expression value))]
+  | Require condition ->
+      [at (Printf.sprintf "REQUIRE %s" (expression condition))]
+  | Accept -> [at "ACCEPT"]
+  | Reject message -> [at (Printf.sprintf "REJECT %s" (quote_string message))]
+  | If (condition, then_body, else_body) ->
+      [at (Printf.sprintf "IF %s THEN" (expression condition))]
+      @ render_statements ~level:(level + 2) then_body
+      @ [line ~level "ELSE"]
+      @ render_statements ~level:(level + 2) else_body
+      @ [line ~level "END IF"]
+  | Select (scrutinee, cases, default_body) ->
+      [at (Printf.sprintf "SELECT CASE %s" (expression scrutinee))]
+      @ List.concat_map
+          (fun (arm : Basic_core.case) ->
+            [line ~level
+               (located arm.span
+                  (Printf.sprintf "CASE %s" (expression arm.pattern)))]
+            @ render_statements ~level:(level + 2) arm.body)
+          cases
+      @ (match default_body with
+         | None -> []
+         | Some body ->
+             [line ~level "CASE ELSE"]
+             @ render_statements ~level:(level + 2) body)
+      @ [line ~level "END SELECT"]
+  | For_each (binding, iterable, body) ->
+      [at
+         (Printf.sprintf "FOR EACH %s IN %s" binding.declared_name
+            (expression iterable))]
+      @ render_statements ~level:(level + 2) body
+      @ [line ~level (Printf.sprintf "NEXT %s" binding.declared_name)]
+  | Reduce_transaction_outputs reduction ->
+      let loop_at text =
+        line ~level
+          (located reduction.loop_span
+             (Printf.sprintf "[statement %d] %s" statement.id text))
+      in
+      [loop_at
+         (Printf.sprintf "FOR EACH %s IN TRANSACTION OUTPUTS UP TO %s"
+            reduction.output.declared_name
+            (Z.to_string reduction.max_outputs));
+       line ~level:(level + 2)
+         (located reduction.output.span
+            (Printf.sprintf "REM CHECKED OUTPUT %s AS %s"
+               reduction.output.declared_name
+               (binding_type reduction.output)));
+       line ~level:(level + 2)
+         (located reduction.bound_span
+            (Printf.sprintf "REM CHECKED BOUND %s"
+               (Z.to_string reduction.max_outputs)));
+       line ~level:(level + 2)
+         (located reduction.predicate.span
+            (Printf.sprintf "IF %s THEN" (expression reduction.predicate)));
+       line ~level:(level + 4)
+         (located reduction.contribution.span
+            (Printf.sprintf "REM CHECKED CONTRIBUTION %s"
+               (expression reduction.contribution)));
+       line ~level:(level + 4)
+         (located reduction.sum_span
+            (Printf.sprintf "SUM %s INTO %s"
+               (expression reduction.contribution)
+               reduction.accumulator.declared_name));
+       line ~level:(level + 4)
+         (located reduction.accumulator.span
+            (Printf.sprintf "REM CHECKED ACCUMULATOR %s AS %s"
+               reduction.accumulator.declared_name
+               (binding_type reduction.accumulator)));
+       line ~level:(level + 4)
+         (located reduction.accumulator_use_span
+            (Printf.sprintf "REM CHECKED ACCUMULATOR USE %s"
+               reduction.accumulator.declared_name));
+       line ~level:(level + 2) "END IF";
+       line ~level (Printf.sprintf "NEXT %s" reduction.output.declared_name)]
+
+let render_validator (validator : Basic_core.validator) =
+  [line ~level:2
+     (located validator.span
+        (Printf.sprintf "VALIDATOR %s %s" validator.name
+           (purpose_name validator.purpose)))]
+  @ List.map
+      (fun (parameter : Basic_core.binding) ->
+        line ~level:4
+          (located parameter.span
+             (Printf.sprintf "PARAMETER %s AS %s" parameter.declared_name
+                (binding_type parameter))))
+      validator.parameters
+  @ render_statements ~level:4 validator.body
+  @ [line ~level:2 "END VALIDATOR"]
+
+let render (contract : Basic_core.contract) =
+  let lines =
+    [located contract.span (Printf.sprintf "CONTRACT %s" contract.name);
+     line ~level:2
+       (Printf.sprintf "TARGET %s"
+          (match contract.target with
+           | Basic_core.PlutusV3 -> "Cardano.PlutusV3"))]
+    @ List.concat_map render_type_declaration contract.type_declarations
+    @ List.concat_map render_function contract.functions
+    @ List.concat_map render_validator contract.validators
+    @ ["END CONTRACT"]
+  in
+  String.concat "\n" lines ^ "\n"
+
+let explain_source ~filename source =
+  match Basic_check.check_source ~filename source with
+  | Error error -> Error error
+  | Ok contract -> Ok (render contract)

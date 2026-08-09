@@ -6,7 +6,7 @@
  (name cabol_adabasic)
  (public_name cabol.adabasic)
  (libraries cabol.backend cabol.cps cabol.common cabol.kernel zarith unix)
- (modules adabasic smoke adabasic_contract_install basic_ir basic_types basic_core basic_type_check basic_check_type basic_check
+ (modules adabasic smoke adabasic_contract_install basic_ir basic_types basic_core basic_core_explain basic_type_check basic_check_type basic_check
   basic_function_graph basic_check_function basic_check_reduction basic_eval_validation basic_eval residual
   basic_check_intrinsic basic_signer_runtime basic_signer_residual basic_signer_envelope basic_vesting_residual basic_source_map_evidence basic_fc05_residual basic_fc03_residual basic_fc01_residual residual_sc residual_sc_surface surface syntax syntax_ast syntax_parser syntax_for_parser
   syntax_type_parser syntax_function_parser syntax_expression_parser

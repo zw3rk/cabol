@@ -23,7 +23,8 @@
     [.uplc.map] sidecar with [--source-map]) and prints a short residual
     summary line when the program is a residual sum. [cost] measures ledger
     execution units via [pluc --costs-stdout] (requires pluc on PATH).
-    [explain] emits the prose BasicIR walk (ABAS-1/ABAS-4 teaching artifact);
+    [explain] emits a checked-Core structural walk for canonical CONTRACT
+    input and preserves the prose BasicIR walk for legacy PROGRAM input;
     [format] pretty-prints the parsed surface back to canonical keyword form
     (ABAS-0 formatter round-trip). Both parse the source before lowering;
     legacy parse errors retain the [line N:] form, while located-syntax errors
@@ -264,30 +265,39 @@ let cmd_parse path =
                Printf.printf "body: %s\n" (body_kind prog.body);
                0))
 
-(** Parse + explain: emit the BasicIR prose walk (ABAS-1/ABAS-4).
+(** Parse + explain: route canonical CONTRACT through checked BasicCore and
+    preserve the legacy PROGRAM BasicIR walk.
 
     Dossier §18/§23 make [explain] a {e central product feature}, not docs
-    polish: it operates on the checked program and lists purpose, declared
-    functions, and the statement-by-statement accept/reject walk. A parse
-    failure is reported with a [line N:] prefix; an explain-time fold error
-    is reported with [ADABASIC-E]. Exit 0 on a printed explanation, 1 on
-    parse or explain error. *)
+    polish: canonical input lists typed declarations and the structural
+    checked statement tree. Canonical failures use the located
+    [Syntax.error_to_string] form; legacy diagnostics remain unchanged. *)
 let cmd_explain path =
   match read_file path with
   | Error msg ->
       prerr_endline msg;
       1
   | Ok src -> (
-      match Surface.parse_program src with
-      | Error { line; message } ->
-          prerr_endline (Printf.sprintf "line %d: %s" line message);
-          1
-      | Ok prog -> (
-          match Basic_ir.explain prog with
-          | Error m ->
-              prerr_endline ("adabasic explain: " ^ m);
-              1
-          | Ok lines -> List.iter print_endline lines; 0))
+      match cli_surface_route ~filename:path src with
+      | Located_syntax ->
+          (match Basic_core_explain.explain_source ~filename:path src with
+           | Error error ->
+               prerr_endline (Syntax.error_to_string error);
+               1
+           | Ok explanation ->
+               print_string explanation;
+               0)
+      | Legacy_surface ->
+          (match Surface.parse_program src with
+           | Error { line; message } ->
+               prerr_endline (Printf.sprintf "line %d: %s" line message);
+               1
+           | Ok prog -> (
+               match Basic_ir.explain prog with
+               | Error m ->
+                   prerr_endline ("adabasic explain: " ^ m);
+                   1
+               | Ok lines -> List.iter print_endline lines; 0)))
 
 (** Parse + format: pretty-print the surface back to canonical keyword form
     (ABAS-0 formatter).
