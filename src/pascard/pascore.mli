@@ -57,6 +57,13 @@ type expr =
   | Lovelace_literal of Z.t * Surface_ast.span
   | Posix_time_literal of Z.t * Surface_ast.span
   | Variable of binding * Surface_ast.span
+  | Context_redeemer of {
+      context : binding;
+      context_span : Surface_ast.span;
+      projection_span : Surface_ast.span;
+      action_type : nominal;
+      span : Surface_ast.span;
+    }
 
 type predicate =
   | Signed_by of expr
@@ -98,6 +105,7 @@ type program = {
   types : nominal_decl list;
   declarations : binding list;
   body : statement list;
+  purpose : Cabol_kernel.Script_context.purpose option;
   span : Surface_ast.span;
 }
 

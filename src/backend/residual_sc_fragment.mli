@@ -25,6 +25,11 @@ type site = {
 
 type scope
 
+(** A context whose ScriptContext and TxInfo outer shapes have been checked,
+    and whose selected raw fields are available only to an in-context
+    callback. *)
+type decoded_context
+
 type error = {
   code : string;
   message : string;
@@ -84,6 +89,47 @@ val dispatch_redeemer_int :
   reject:string ->
   (fragment, error) result
 
+(** Decode the raw ScriptContext/TxInfo outer prefix once.  The callback may
+    return a standalone fragment or one owned by this exact context; the
+    returned fragment is closed.  [decoder_use_site] is used only for the
+    generated decoder binders. *)
+val with_decoded_context :
+  scope:scope ->
+  context_var:string ->
+  decoder_use_site:site ->
+  stable_projection_site:site option ->
+  reject:string ->
+  body:(decoded_context -> (fragment, error) result) ->
+  (fragment, error) result
+
+val signer_present_in_context :
+  context:decoded_context ->
+  pkh:bytes ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+val validity_starts_at_or_after_in_context :
+  context:decoded_context ->
+  deadline:int ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+val dispatch_redeemer_int_in_context :
+  context:decoded_context ->
+  first_tag:int ->
+  first_branch_site:site ->
+  first_branch:fragment ->
+  second_tag:int ->
+  second_branch_site:site ->
+  second_branch:fragment ->
+  dispatch_site:site ->
+  reject:string ->
+  (fragment, error) result
+
 (** Count the distinct compile-time [authorized] axis whose members occur in
     the bounded live [TxInfo.signatories] list, then require the count to be at
     least [threshold].  Each authorized key contributes at most one even when
@@ -93,6 +139,21 @@ val dispatch_redeemer_int :
 val bounded_authorized_signer_count_at_least :
   scope:scope ->
   context_var:string ->
+  authorized:bytes list ->
+  threshold:int ->
+  max_signatories:int ->
+  loop_site:site ->
+  membership_site:site ->
+  sum_site:site ->
+  threshold_site:site ->
+  overflow_site:site ->
+  reject:string ->
+  overflow_reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+val bounded_authorized_signer_count_at_least_in_context :
+  context:decoded_context ->
   authorized:bytes list ->
   threshold:int ->
   max_signatories:int ->
@@ -120,6 +181,22 @@ val validity_starts_at_or_after :
 val bounded_value_paid_to_at_least :
   scope:scope ->
   context_var:string ->
+  beneficiary_credential:bytes ->
+  minimum:int ->
+  max_outputs:int ->
+  loop_site:site ->
+  projection_site:site ->
+  filter_site:site ->
+  sum_site:site ->
+  threshold_site:site ->
+  overflow_site:site ->
+  reject:string ->
+  overflow_reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+val bounded_value_paid_to_at_least_in_context :
+  context:decoded_context ->
   beneficiary_credential:bytes ->
   minimum:int ->
   max_outputs:int ->

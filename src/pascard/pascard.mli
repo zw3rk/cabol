@@ -19,6 +19,7 @@ module Ast : sig
     | Bool of bool
     | Int of int
     | Var of string
+    | Context_redeemer of { context : string; projection : string }
     | Eq of expr * expr
     | Ne of expr * expr
     | Lt of expr * expr

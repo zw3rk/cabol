@@ -17,6 +17,7 @@ let rec pp_operand (e : expr) : string =
   | Bool b -> if b then "true" else "false"
   | Int n -> string_of_int n
   | Var x -> x
+  | Context_redeemer { context; projection } -> context ^ "." ^ projection
   | Eq _ | Ne _ | Lt _ | Le _ | Add _ | Call _ | When_arm _ -> pp_expr e
 
 and pp_expr (e : expr) : string =
@@ -25,6 +26,7 @@ and pp_expr (e : expr) : string =
   | Bool b -> if b then "true" else "false"
   | Int n -> string_of_int n
   | Var x -> x
+  | Context_redeemer { context; projection } -> context ^ "." ^ projection
   | Eq (a, b) -> pp_operand a ^ " = " ^ pp_operand b
   | Ne (a, b) -> pp_operand a ^ " <> " ^ pp_operand b
   | Lt (a, b) -> pp_operand a ^ " < " ^ pp_operand b
@@ -285,7 +287,7 @@ module Wirth = struct
   let expr_precedence = function
     | Add _ -> 2
     | Eq _ | Ne _ | Lt _ | Le _ -> 1
-    | Unit | Bool _ | Int _ | Var _ -> 3
+    | Unit | Bool _ | Int _ | Var _ | Context_redeemer _ -> 3
     | Call _ | When_arm _ -> 3
 
   let wrap_expr ~(parent : int) ~(right : bool) ~(precedence : int)
@@ -347,6 +349,12 @@ module Wirth = struct
                 Ok
                   (wrap_expr ~parent ~right ~precedence
                      (name ^ "(" ^ String.concat ", " args ^ ")"))))
+    | Context_redeemer { context; projection } ->
+        (match identifier "context" context, identifier "projection" projection with
+         | Ok context, Ok projection ->
+             Ok (wrap_expr ~parent ~right ~precedence
+                   (context ^ "." ^ projection))
+         | Error e, _ | _, Error e -> Error e)
     | When_arm _ -> error "When_arm expression is unsupported"
 
   let indent (prefix : string) (text : string) =
@@ -511,7 +519,7 @@ module Wirth = struct
         :: List.concat_map calls_in_expr args
     | Eq (a, b) | Ne (a, b) | Lt (a, b) | Le (a, b) | Add (a, b) ->
         calls_in_expr a @ calls_in_expr b
-    | Unit | Bool _ | Int _ | Var _ | When_arm _ -> []
+    | Unit | Bool _ | Int _ | Var _ | Context_redeemer _ | When_arm _ -> []
 
   let validate_functions (functions : fun_decl list) =
     match unique_names "function name" (List.map (fun f -> f.fun_name) functions) with
@@ -653,7 +661,7 @@ module Wirth = struct
               walk_args args)
       | Eq (a, b) | Ne (a, b) | Lt (a, b) | Le (a, b) | Add (a, b) -> (
           match expr a with Error e -> Error e | Ok () -> expr b)
-      | Unit | Bool _ | Int _ | Var _ | When_arm _ -> Ok ()
+      | Unit | Bool _ | Int _ | Var _ | Context_redeemer _ | When_arm _ -> Ok ()
     in
     let rec stmt = function
       | Accept | Reject _ | Require_cardano _ | RequireLovelaceLeq _

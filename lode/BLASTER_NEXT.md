@@ -10,6 +10,25 @@ empty residuals, model-leaf theater, or pure-ACCEPT bank close.
 
 ---
 
+## 2026-08-09 wave-10R wrapper qualification — DEFERRED at R0
+
+The replacement descendant RSS/timeout wrapper passes its nominal `setsid`
+and injected-after-observation suite, but a fresh negative found a fatal gap
+before the first successful process-table observation. The wrapper returned
+126 and reported `survivors: []` while the exact root, escaped child, and
+grandchild were independently still alive. The manager killed only those probe
+identities and verified zero remaining; fresh Sol-xhigh review confirmed FAIL.
+
+No wrapper code was accepted, no Lean/Lake command ran, R1 was not created, and
+bank-09 H1 remains **DEFERRED, not falsified**. Next R0 must remove the empty
+identity wildcard, rediscover descendants throughout cleanup, and treat
+unverifiable liveness as failure. Dossier:
+`lode/critical-review/bank09-symbolic-cek-retry-2026-08-09/`; receipt:
+`test/blaster_evidence/bank-09-wave10r-resource-wrapper.json`. Product stays
+**24/24**, UniversalLift **6/7**, free leaf hard-deferred-by-proof.
+
+---
+
 ## 2026-08-08 wave-10 proof-carrying symbolic CEK — DEFERRED
 
 The symbolic-naming route remains plausible but untested on bank-09. Its

@@ -74,6 +74,7 @@ val validator_kind : compiled -> validator
 val artifact_evidence : compiled -> evidence
 val output_artifacts :
   ?emit_flat:bool -> compiled -> (output_artifacts, string) result
+val flat_measure : string -> (bytes, string) result
 val evaluate_data :
   compiled -> Cabol_uplc.Uplc_ast.data -> (evaluation, error) result
 val measure_data :

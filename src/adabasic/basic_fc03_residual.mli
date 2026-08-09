@@ -1,0 +1,68 @@
+(** A4g-S4 checked-source live-context FC03 residual compiler. *)
+
+type error = Syntax.error
+type availability = Available of int | Unavailable of string
+type site = { name : string; span : Syntax.span }
+type sizes = {
+  pretty_uplc_bytes : int;
+  compact_uplc_bytes : availability;
+  source_map_bytes : availability;
+  flat_uplc_bytes : availability;
+  double_cbor_bytes : availability;
+}
+
+type evidence = private {
+  validator_name : string;
+  purpose : string;
+  residual_mode : string;
+  runtime_parameters : string list;
+  configured_parameters : string list;
+  threshold : int;
+  max_signatories : int;
+  semantic_sites : site list;
+  unemitted_sites : site list;
+  generated_names : string list;
+  generated_locations : site list;
+  policy_identity : string;
+  source_filename : string;
+  source_content : string;
+  fingerprint : string;
+  cps_text : string;
+  uplc_text : string;
+  compact_uplc_text : string;
+  source_map : string option;
+  sizes : sizes;
+}
+
+type compiled
+
+type output_artifacts = private {
+  pretty_uplc : string;
+  compact_uplc : string;
+  source_map : string;
+  flat : bytes option;
+  double_cbor_hex : string option;
+  build_fingerprint : string;
+  policy_identity : string;
+  validator_name : string;
+  residual_stamp : string;
+}
+
+type evaluation = Cabol_backend.Eval_reference.t
+
+val parameter_error : string
+val malformed_core : string
+val canonical_envelope : string
+val unsupported_validator : string
+val backend_failure : string
+val error_to_string : error -> string
+
+val compile_source :
+  filename:string -> source:string -> signer_a:bytes -> signer_b:bytes ->
+  signer_c:bytes -> (compiled, error) result
+
+val artifact_evidence : compiled -> evidence
+val output_artifacts :
+  ?emit_flat:bool -> compiled -> (output_artifacts, string) result
+val evaluate_data :
+  compiled -> Cabol_uplc.Uplc_ast.data -> (evaluation, error) result

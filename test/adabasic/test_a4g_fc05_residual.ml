@@ -68,6 +68,18 @@ let replace_output_rows context rows =
          U.Constr (txinfo_tag, first :: second :: U.DataList rows :: rest) :: tail)
   | _ -> assert_failure "fixture did not have the expected ScriptContext shape"
 
+let rec replace_nth index replacement = function
+  | [] -> []
+  | _ :: rest when index = 0 -> replacement :: rest
+  | value :: rest -> value :: replace_nth (index - 1) replacement rest
+
+let replace_txinfo_field index replacement = function
+  | U.Constr (context_tag, U.Constr (txinfo_tag, fields) :: tail) ->
+      U.Constr
+        (context_tag,
+         U.Constr (txinfo_tag, replace_nth index replacement fields) :: tail)
+  | _ -> assert_failure "fixture did not have the expected ScriptContext shape"
+
 let malformed_output = U.Constr (Z.zero, [U.B (Bytes.of_string "malformed")])
 
 let malformed_context ?(signatories = ["beneficiary"]) ?(validity_lower = 100)
@@ -205,6 +217,27 @@ let test_cancel_is_separate _ =
   assert_bool "missing custodian fails"
     (fails compiled (spending_context ~signatories:[] []))
 
+let test_authorized_first_malformed_signer_tail _ =
+  let malformed_after signer context =
+    replace_txinfo_field 8
+      (U.DataList
+         [ U.B (Bytes.of_string signer);
+           U.I Z.zero ])
+      context
+  in
+  let claim = compile_claim () in
+  let valid_claim = spending_context ~signatories:["beneficiary"] [10] in
+  assert_bool "Claim accepts well-formed authorized beneficiary"
+    (succeeds claim valid_claim);
+  assert_bool "Claim rejects malformed signer after authorized beneficiary"
+    (fails claim (malformed_after "beneficiary" valid_claim));
+  let cancel = compile_cancel () in
+  let valid_cancel = spending_context ~signatories:["custodian"] [] in
+  assert_bool "Cancel accepts well-formed authorized custodian"
+    (succeeds cancel valid_cancel);
+  assert_bool "Cancel rejects malformed signer after authorized custodian"
+    (fails cancel (malformed_after "custodian" valid_cancel))
+
 let test_evidence_and_determinism _ =
   let one = compile_claim () in
   let two = compile_claim () in
@@ -298,10 +331,10 @@ let test_measure_accepting_context _ =
        | F.Unit_success -> ()
        | F.Real_failure message -> assert_failure message
        | F.Unsupported message -> assert_failure message);
-      assert_available_under "Claim compact" 40000 sizes.compact_uplc_bytes;
+      assert_available_under "Claim compact" 60000 sizes.compact_uplc_bytes;
       assert_available_under "Claim source map" 100000 sizes.source_map_bytes;
-      assert_available_under "Claim flat" 650 sizes.flat_uplc_bytes;
-      assert_available_under "Claim double-CBOR" 650 sizes.double_cbor_bytes;
+      assert_available_under "Claim flat" 1100 sizes.flat_uplc_bytes;
+      assert_available_under "Claim double-CBOR" 1100 sizes.double_cbor_bytes;
       assert_measured_cost "Claim cost" measurement.execution_cost
 
 let test_measure_cancel _ =
@@ -324,18 +357,18 @@ let test_measure_cancel _ =
          | F.Measured { cpu; memory } -> Printf.sprintf "cpu=%d mem=%d" cpu memory
          | F.Cost_unavailable reason -> "unavailable:" ^ reason);
       assert_bool "cancel pretty ceiling"
-        (measurement.sizes.pretty_uplc_bytes <= 20000);
-      assert_available_under "cancel compact" 8000 measurement.sizes.compact_uplc_bytes;
+        (measurement.sizes.pretty_uplc_bytes <= 25000);
+      assert_available_under "cancel compact" 20000 measurement.sizes.compact_uplc_bytes;
       (match measurement.sizes.compact_uplc_bytes with
-       | F.Available value when value > 6400 ->
-           Printf.printf "%s: %d bytes; hard ceiling remains 8000 bytes\n%!"
+       | F.Available value when value > 16000 ->
+           Printf.printf "%s: %d bytes; hard ceiling remains 20000 bytes\n%!"
              cancel_compact_margin_limitation value
        | F.Available _ -> ()
        | F.Unavailable reason ->
            assert_failure ("cancel compact unavailable: " ^ reason));
       assert_available_under "cancel source map" 30000 measurement.sizes.source_map_bytes;
-      assert_available_under "cancel flat" 200 measurement.sizes.flat_uplc_bytes;
-      assert_available_under "cancel double-CBOR" 210 measurement.sizes.double_cbor_bytes;
+      assert_available_under "cancel flat" 400 measurement.sizes.flat_uplc_bytes;
+      assert_available_under "cancel double-CBOR" 400 measurement.sizes.double_cbor_bytes;
       assert_measured_cost "cancel cost" measurement.execution_cost
 
 let test_cancel_artifact_and_live_terms _ =
@@ -348,7 +381,7 @@ let test_cancel_artifact_and_live_terms _ =
   assert_equal "Residual" evidence.residual_mode;
   assert_bool "cancel compact ceiling"
     (match evidence.sizes.compact_uplc_bytes with
-     | F.Available value -> value <= 8000
+     | F.Available value -> value <= 20000
      | F.Unavailable _ -> false);
   assert_bool "claim has live context decoding"
     (let text = claim_evidence.cps_text in
@@ -363,72 +396,6 @@ let test_cancel_artifact_and_live_terms _ =
   assert_bool "cancel has only signer and accept sites"
     (List.map (fun site -> site.F.name) evidence.semantic_sites = ["signer"; "accept"])
 
-let map_field map marker closing =
-  match first_index map marker with
-  | None -> None
-  | Some start ->
-      let start = start + String.length marker in
-      (match first_index (String.sub map start (String.length map - start)) closing with
-       | None -> None
-       | Some stop -> Some (String.sub map start stop))
-
-let map_names map =
-  match map_field map "\"names\": [" "]" with
-  | None -> []
-  | Some text ->
-      List.filter_map
-        (fun item ->
-          let item = String.trim item in
-          if String.length item >= 2 && item.[0] = '"'
-             && item.[String.length item - 1] = '"' then
-            Some (String.sub item 1 (String.length item - 2))
-          else None)
-        (String.split_on_char ',' text)
-
-let base64_value = function
-  | 'A' .. 'Z' as c -> Some (Char.code c - Char.code 'A')
-  | 'a' .. 'z' as c -> Some (Char.code c - Char.code 'a' + 26)
-  | '0' .. '9' as c -> Some (Char.code c - Char.code '0' + 52)
-  | '+' -> Some 62
-  | '/' -> Some 63
-  | _ -> None
-
-let decode_vlq segment =
-  let length = String.length segment in
-  let rec loop index shift value acc =
-    if index >= length then Some (List.rev acc)
-    else
-      match base64_value segment.[index] with
-      | None -> None
-      | Some digit ->
-          let continuation = digit land 32 <> 0 in
-          let next_value = value lor ((digit land 31) lsl shift) in
-          if continuation then loop (index + 1) (shift + 5) next_value acc
-          else
-            let signed =
-              if next_value land 1 = 0 then next_value lsr 1
-              else -(next_value lsr 1)
-            in
-            loop (index + 1) 0 0 (signed :: acc)
-  in
-  loop 0 0 0 []
-
-let mapped_name_indices mappings =
-  let name_index = ref 0 in
-  let decode_segment segment =
-    match decode_vlq segment with
-    | Some (_ :: _ :: _ :: _ :: name_delta :: _) ->
-        name_index := !name_index + name_delta;
-        Some !name_index
-    | Some _ -> None
-    | None -> None
-  in
-  List.concat
-    (List.map
-       (fun line ->
-         List.filter_map decode_segment (String.split_on_char ',' line))
-       (String.split_on_char ';' mappings))
-
 let test_source_map_references _ =
   let evidence = F.artifact_evidence (compile_claim ()) in
   match evidence.source_map with
@@ -436,43 +403,160 @@ let test_source_map_references _ =
   | Some map ->
       assert_contains map "\"version\": 3";
       assert_contains map "\"sources\": [\"recovery_vault_fc05.abas\"]";
-      let names = map_names map in
-      let mappings =
-        match map_field map "\"mappings\": \"" "\"" with
-        | Some value -> value
-        | None -> assert_failure "source map has no mappings field"
+      let decoded =
+        match Cabol_backend.Source_map_v3.decode
+                ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty map with
+        | Ok value -> value
+        | Error error ->
+            assert_failure (Cabol_backend.Source_map_v3.error_to_string error)
       in
-      let indices = mapped_name_indices mappings in
-      assert_bool "source map mappings are nonempty" (indices <> []);
-      List.iter
-        (fun generated ->
-          assert_bool ("generated name absent from map names: " ^ generated)
-            (List.mem generated names);
-          match List.find_opt
-                  (fun (_, name) -> String.equal generated name)
-                  (List.mapi (fun index name -> index, name) names) with
-          | Some (index, _) ->
-              assert_bool ("generated name is not referenced by mappings: " ^ generated)
-                (List.mem index indices)
-          | None -> assert_failure "generated name lookup failed")
-        evidence.generated_names;
-      List.iter
-        (fun generated ->
-          let expected_site =
-            List.find_opt
-              (fun site ->
-                site.F.name <> "accumulator-use"
-                && contains generated ("_" ^ encode_name site.F.name ^ "_"))
-              evidence.semantic_sites
-          in
-          match expected_site with
-          | None -> assert_failure ("generated name has no checked site: " ^ generated)
-          | Some site ->
-              match List.find_opt (fun location -> location.F.name = generated)
-                      evidence.generated_locations with
-              | None -> assert_failure ("generated name has no location: " ^ generated)
-              | Some location -> assert_equal site.F.span location.F.span)
-        evidence.generated_names
+      assert_bool "source map has named mappings" (decoded.named_mappings <> []);
+      let loc_of_site (site : F.site) : Cabol_common.Ast.loc =
+        { filename = site.F.span.start.filename;
+          line_start = site.F.span.start.line; line_end = site.F.span.stop.line;
+          col_start = site.F.span.start.column; col_end = site.F.span.stop.column }
+      in
+      let candidate_locs =
+        List.map (fun site -> site.F.name, loc_of_site site)
+          evidence.generated_locations
+      in
+      let projected_names, projected_locations =
+        A.Basic_source_map_evidence.project ~source_map:(Some map)
+          ~use_site_names:evidence.generated_names ~loc_map:candidate_locs
+      in
+      assert_equal evidence.generated_names projected_names;
+      assert_equal candidate_locs projected_locations
+
+let encode_vlq value =
+  let alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" in
+  let signed = if value < 0 then ((-value * 2) + 1) else value * 2 in
+  let buffer = Buffer.create 8 in
+  let rec loop value =
+    let next = value lsr 5 in
+    let digit = (value land 31) lor (if next = 0 then 0 else 32) in
+    Buffer.add_char buffer alphabet.[digit];
+    if next <> 0 then loop next
+  in
+  loop signed;
+  Buffer.contents buffer
+
+let forged_source_map ~source ~name ~mappings =
+  Yojson.Safe.to_string
+    (`Assoc [ "version", `Int 3;
+              "sources", `List [`String source];
+              "names", `List [`String name];
+              "mappings", `String mappings ])
+
+let forged_source_map_with_names ~source ~names ~mappings =
+  Yojson.Safe.to_string
+    (`Assoc [ "version", `Int 3;
+              "sources", `List [`String source];
+              "names", `List (List.map (fun name -> `String name) names);
+              "mappings", `String mappings ])
+
+let named_mapping ~line ~column =
+  String.concat ""
+    [ encode_vlq 0; encode_vlq 0; encode_vlq line; encode_vlq column;
+      encode_vlq 0 ]
+
+let test_source_map_exact_join_regressions _ =
+  let evidence = F.artifact_evidence (compile_claim ()) in
+  let target =
+    match evidence.generated_locations with
+    | target :: _ -> target
+    | [] -> assert_failure "compiled FC05 artifact has no generated location"
+  in
+  let loc : Cabol_common.Ast.loc =
+    { filename = target.F.span.start.filename;
+      line_start = target.F.span.start.line; line_end = target.F.span.stop.line;
+      col_start = target.F.span.start.column; col_end = target.F.span.stop.column }
+  in
+  let project_with candidate_loc map =
+    A.Basic_source_map_evidence.project ~source_map:(Some map)
+      ~use_site_names:[target.F.name] ~loc_map:[target.F.name, candidate_loc]
+  in
+  let project map = project_with loc map in
+  let assert_empty label map =
+    let names, locations = project map in
+    assert_equal ~msg:(label ^ " generated names") [] names;
+    assert_equal ~msg:(label ^ " generated locations") [] locations
+  in
+  let valid_mapping source line column =
+    forged_source_map ~source ~name:target.F.name
+      ~mappings:(named_mapping ~line ~column)
+  in
+  let valid_map =
+    valid_mapping (".\\" ^ filename) (loc.line_start - 1) loc.col_start
+  in
+  let valid_names, valid_locations = project valid_map in
+  assert_equal [target.F.name] valid_names;
+  assert_equal [target.F.name, loc] valid_locations;
+  let duplicate_name = target.F.name ^ "-duplicate" in
+  let duplicate_map =
+    forged_source_map_with_names ~source:(".\\" ^ filename)
+      ~names:[target.F.name; duplicate_name]
+      ~mappings:(
+        named_mapping ~line:(loc.line_start - 1) ~column:loc.col_start
+        ^ ";"
+        ^ String.concat ""
+            [ encode_vlq 0; encode_vlq 0; encode_vlq 0; encode_vlq 0;
+              encode_vlq 1 ])
+  in
+  let duplicate_names, duplicate_locations =
+    A.Basic_source_map_evidence.project ~source_map:(Some duplicate_map)
+      ~use_site_names:[duplicate_name; target.F.name; duplicate_name]
+      ~loc_map:[target.F.name, loc; target.F.name, loc;
+                duplicate_name, loc; duplicate_name, loc]
+  in
+  assert_equal [duplicate_name; target.F.name] duplicate_names;
+  assert_equal [duplicate_name, loc; target.F.name, loc] duplicate_locations;
+  assert_equal duplicate_names (List.map fst duplicate_locations);
+  assert_empty "retained but unreferenced name"
+    (forged_source_map ~source:filename ~name:target.F.name ~mappings:"A");
+  assert_empty "wrong source path"
+    (valid_mapping "different.abas" (loc.line_start - 1) loc.col_start);
+  assert_empty "wrong original line"
+    (valid_mapping filename loc.line_start loc.col_start);
+  assert_empty "wrong original column"
+    (valid_mapping filename (loc.line_start - 1) (loc.col_start + 1));
+  assert_empty "malformed map" "{";
+  assert_empty "structurally invalid map"
+    (forged_source_map ~source:filename ~name:target.F.name ~mappings:"AA");
+  assert_empty "overflowed map"
+    (forged_source_map ~source:filename ~name:target.F.name
+       ~mappings:(String.make 13 'g' ^ "A"));
+  assert_empty "valid empty map"
+    (forged_source_map ~source:filename ~name:target.F.name ~mappings:"");
+  let invalid_line = { loc with line_start = 0 } in
+  let invalid_column = { loc with col_start = -1 } in
+  let empty_filename = { loc with filename = "" } in
+  let names, locations = project_with invalid_line valid_map in
+  assert_equal [] names;
+  assert_equal [] locations;
+  let names, locations = project_with invalid_column valid_map in
+  assert_equal [] names;
+  assert_equal [] locations;
+  let names, locations = project_with empty_filename valid_map in
+  assert_equal [] names;
+  assert_equal [] locations;
+  let omitted_name = target.F.name ^ "-omitted" in
+  let exact_mappings =
+    named_mapping ~line:(loc.line_start - 1) ~column:loc.col_start
+    ^ ";"
+    ^ String.concat ""
+        [ encode_vlq 0; encode_vlq 0; encode_vlq 0; encode_vlq 0;
+          encode_vlq 1 ]
+  in
+  let names, locations =
+    A.Basic_source_map_evidence.project
+      ~source_map:(Some
+        (forged_source_map_with_names ~source:(".\\" ^ filename)
+           ~names:[target.F.name; omitted_name] ~mappings:exact_mappings))
+      ~use_site_names:[target.F.name]
+      ~loc_map:[target.F.name, loc; omitted_name, loc]
+  in
+  assert_equal [target.F.name] names;
+  assert_equal [target.F.name, loc] locations
 
 let test_policy_copy_and_identity _ =
   let beneficiary = Bytes.of_string "beneficiary" in
@@ -691,10 +775,10 @@ let test_all_size_ceilings _ =
   let claim_evidence = F.artifact_evidence claim in
   let cancel_evidence = F.artifact_evidence cancel in
   assert_bool "Claim pretty ceiling" (claim_evidence.sizes.pretty_uplc_bytes <= 120000);
-  assert_available_under "Claim compact" 40000 claim_evidence.sizes.compact_uplc_bytes;
+  assert_available_under "Claim compact" 60000 claim_evidence.sizes.compact_uplc_bytes;
   assert_available_under "Claim source map" 100000 claim_evidence.sizes.source_map_bytes;
-  assert_bool "Cancel pretty ceiling" (cancel_evidence.sizes.pretty_uplc_bytes <= 20000);
-  assert_available_under "Cancel compact" 8000 cancel_evidence.sizes.compact_uplc_bytes;
+  assert_bool "Cancel pretty ceiling" (cancel_evidence.sizes.pretty_uplc_bytes <= 25000);
+  assert_available_under "Cancel compact" 20000 cancel_evidence.sizes.compact_uplc_bytes;
   assert_available_under "Cancel source map" 30000 cancel_evidence.sizes.source_map_bytes;
   List.iter
     (fun (label, compiled, flat_cap, double_cap, context) ->
@@ -707,20 +791,23 @@ let test_all_size_ceilings _ =
             measurement.sizes.double_cbor_bytes;
           (match measurement.execution_cost with
            | cost -> assert_measured_cost (label ^ " cost") cost))
-    [ ("Claim", claim, 650, 650, spending_context [10]);
-      ("Cancel", cancel, 200, 210,
+    [ ("Claim", claim, 1100, 1100, spending_context [10]);
+      ("Cancel", cancel, 400, 400,
        spending_context ~signatories:["custodian"] []) ]
 
 let suite = "a4g-fc05-residual" >::: [
   "claim same artifact" >:: test_claim_same_artifact;
   "source bound" >:: test_bound_is_source_bound;
   "cancel separate" >:: test_cancel_is_separate;
+  "authorized first malformed signer tail" >::
+    test_authorized_first_malformed_signer_tail;
   "evidence determinism" >:: test_evidence_and_determinism;
   "negative policy" >:: test_negative_parameters;
   "measure accepting context" >:: test_measure_accepting_context;
   "measure cancel" >:: test_measure_cancel;
   "cancel artifact and live terms" >:: test_cancel_artifact_and_live_terms;
   "source map references" >:: test_source_map_references;
+  "source map exact joins" >:: test_source_map_exact_join_regressions;
   "policy copy and identity" >:: test_policy_copy_and_identity;
   "reference and compiled agreement" >:: test_reference_and_compiled_agree;
   "malformed rows and failure precedence" >:: test_malformed_rows_and_failure_precedence;

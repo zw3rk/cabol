@@ -581,14 +581,18 @@ let is_sc_residual_example path =
 
 (** Compile an example program; SC residual files get accept-fixture inject. *)
 let compile_example_program path (p : Pascard.Ast.program) =
-  let p =
-    if is_sc_residual_example path then
-      Pascard.with_sc_fixture
-        (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
-        p
-    else p
-  in
-  Pascard.compile_program p
+  if String.equal (Filename.basename path) "canonical_recovery_vault.pascard" then
+    let src = In_channel.with_open_text path In_channel.input_all in
+    Pascard.compile_source src
+  else
+    let p =
+      if is_sc_residual_example path then
+        Pascard.with_sc_fixture
+          (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+          p
+      else p
+    in
+    Pascard.compile_program p
 
 let test_parse_accept_string _ =
   let src = "program Foo\nparams ctx\naccept\n" in
