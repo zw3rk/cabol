@@ -830,8 +830,26 @@ let rec stmt_terminates = function
   | Ast.Call_stmt _ -> false
 
 (** Requirements receive a continuation in [Seq], even though they are
-    terminal when lowered on their own. Other compound statements retain
-    their standalone terminal behavior when they occur on the left. *)
+    terminal when lowered on their own. [Case] also receives a continuation
+    in every arm/default, so it is terminal only when every path remains a
+    [Reject]. [If] and [Let] retain their existing classification because
+    scalar lowering still rejects them on the left of [Seq]. *)
+let rec case_left_terminates = function
+  | Ast.Reject _ -> true
+  | Ast.Accept
+  | Ast.Require _
+  | Ast.Require_cardano _
+  | Ast.RequireLovelaceLeq _
+  | Ast.RequireValueLeq _
+  | Ast.Call_stmt _ -> false
+  | Ast.If (_, then_s, else_s) ->
+      case_left_terminates then_s && case_left_terminates else_s
+  | Ast.Let (_, _, body) -> case_left_terminates body
+  | Ast.Seq (_, rest) -> case_left_terminates rest
+  | Ast.Case { arms; default; _ } ->
+      case_left_terminates default
+      && List.for_all (fun (_, body) -> case_left_terminates body) arms
+
 let rec left_terminates = function
   | Ast.Require _
   | Ast.Require_cardano _
@@ -839,6 +857,9 @@ let rec left_terminates = function
   | Ast.RequireValueLeq _
   | Ast.Call_stmt _ -> false
   | Ast.Seq (_, rest) -> left_terminates rest
+  | Ast.Case { arms; default; _ } ->
+      case_left_terminates default
+      && List.for_all (fun (_, body) -> case_left_terminates body) arms
   | statement -> stmt_terminates statement
 
 let validate_no_unreachable_after_terminal (s : Ast.stmt) :

@@ -113,6 +113,47 @@ let test_terminal_validation_positive_terminal_branches _ =
              (Pascard.Ast.Bool true, Pascard.Ast.Accept,
               Pascard.Ast.Reject "no"))))
 
+let case_with_arm_and_default arm_body default_body =
+  Pascard.Ast.Case
+    {
+      scrut = Pascard.Ast.Var "ctx";
+      arms =
+        [
+          ( Pascard.Ast.When_arm
+              { pat_tag = 0; pat_binds = []; pat_label = "Claim" },
+            arm_body );
+        ];
+      default = default_body;
+    }
+
+let test_terminal_validation_positive_case_accept_continuation _ =
+  assert_artifacts_ok ~label:"Case Accept arms then final Accept"
+    (Pascard.compile_program
+       (program_with_body
+          (Pascard.Ast.Seq
+             ( case_with_arm_and_default Pascard.Ast.Accept
+                 (Pascard.Ast.Accept),
+               Pascard.Ast.Accept ))))
+
+let test_terminal_validation_positive_case_require_continuation _ =
+  assert_artifacts_ok ~label:"Case Require arms then final Accept"
+    (Pascard.compile_program
+       (program_with_body
+          (Pascard.Ast.Seq
+             ( case_with_arm_and_default
+                 (Pascard.Ast.Require (Pascard.Ast.Bool true, "arm"))
+                 (Pascard.Ast.Require (Pascard.Ast.Bool true, "default")),
+               Pascard.Ast.Accept ))))
+
+let test_terminal_validation_reject_only_case_is_unreachable _ =
+  assert_unreachable_lower_error ~label:"Reject-only Case continuation"
+    (Pascard.compile_program
+       (program_with_body
+          (Pascard.Ast.Seq
+             ( case_with_arm_and_default (Pascard.Ast.Reject "arm")
+                 (Pascard.Ast.Reject "default"),
+               Pascard.Ast.Accept ))))
+
 let test_compile_smoke_artifacts _ =
   let out = Pascard.compile_smoke () in
   assert_artifacts_ok ~label:"pascard smoke" out
@@ -8098,6 +8139,12 @@ let suite =
          >:: test_terminal_validation_positive_require_and_final_accept;
          "P1: terminal If branches remain green"
          >:: test_terminal_validation_positive_terminal_branches;
+         "P1: Case Accept arms receive continuation"
+         >:: test_terminal_validation_positive_case_accept_continuation;
+         "P1: Case Require arms receive continuation"
+         >:: test_terminal_validation_positive_case_require_continuation;
+         "P1: Reject-only Case continuation is unreachable"
+         >:: test_terminal_validation_reject_only_case_is_unreachable;
          "make_input default purpose = Some Spending"
          >:: test_make_input_default_purpose_spending;
          "make_input ~purpose override" >:: test_make_input_purpose_override;
