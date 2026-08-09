@@ -671,6 +671,8 @@ let test_legacy_compile_argument_diagnostics _ =
     "cardalog compile: -o requires an argument\n";
   assert_command_error [ "compile"; "input.clog"; "--source-map"; "--source-map" ]
     "cardalog compile: duplicate --source-map\n";
+  assert_command_error [ "compile"; "first.clog"; "-o"; "--flagship"; "second.clog" ]
+    "cardalog compile: unexpected extra argument\n";
   assert_command_error [ "compile"; "input.clog"; "--unknown" ]
     "cardalog compile: unknown flag \"--unknown\"\n";
   assert_command_error [ "compile"; "first.clog"; "second.clog" ]

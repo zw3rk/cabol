@@ -513,7 +513,14 @@ type parsed_arguments = {
 }
 
 let parse_args config args =
-  let indexed_errors = config.indexed_errors || List.exists (( = ) "--flagship") args in
+  let rec has_explicit_flagship = function
+    | "-o" :: _output :: rest when config.allow_compile_options ->
+        has_explicit_flagship rest
+    | "--flagship" :: _ -> true
+    | _ :: rest -> has_explicit_flagship rest
+    | [] -> false
+  in
+  let indexed_errors = config.indexed_errors || has_explicit_flagship args in
   let error index message =
     if indexed_errors then Error (Printf.sprintf "%s (argument %d)" message index)
     else Error message
