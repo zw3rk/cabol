@@ -380,6 +380,189 @@ let contains haystack needle =
   try ignore (Str.search_forward (Str.regexp_string needle) haystack 0); true
   with Not_found -> false
 
+let a4g_name (scope, stable_site, role, ordinal) =
+  let buffer = Buffer.create (String.length scope * 3) in
+  let encode text =
+    String.iter
+      (fun c ->
+        Buffer.add_string buffer (Printf.sprintf "x%02x" (Char.code c)))
+      text
+  in
+  encode scope;
+  let scope = Buffer.contents buffer in
+  Buffer.clear buffer;
+  encode stable_site;
+  let stable_site = Buffer.contents buffer in
+  Buffer.clear buffer;
+  encode role;
+  let role = Buffer.contents buffer in
+  "a4g_" ^ scope ^ "_" ^ stable_site ^ "_" ^ role ^ "_"
+  ^ string_of_int ordinal
+
+let expected_use_names scope rows =
+  List.map
+    (fun (stable_site, role, ordinal) ->
+      a4g_name (scope, stable_site, role, ordinal))
+    rows
+
+let stable_names (locs : Cabol_backend.Backend_input.source_map_locs) =
+  List.filter (fun (name, _) -> not (List.mem name locs.use_site_names)) locs.loc_map
+  |> List.map fst
+
+
+let expected_claim_use_site_names =
+  expected_use_names "cardalog-c5-fc05-claim-live"
+    [
+      ("c5_claim_signer", "signer_null_k", 0);
+      ("c5_claim_signer", "signer_is_nil", 0);
+      ("c5_claim_signer", "signer_head_k", 0);
+      ("c5_claim_signer", "signer_head", 0);
+      ("c5_claim_signer", "signer_unb_k", 0);
+      ("c5_claim_signer", "signer_bytes", 0);
+      ("c5_claim_signer", "signer_equals_k", 0);
+      ("c5_claim_signer", "signer_equal", 0);
+      ("c5_claim_signer", "signer_tail_k", 0);
+      ("c5_claim_signer", "signer_tail", 0);
+      ("c5_claim_signer", "signer_self", 0);
+      ("c5_claim_signer", "signer_xs", 0);
+      ("c5_claim_signer", "signer_remaining", 0);
+      ("c5_claim_signer", "signer_found", 0);
+      ("c5_claim_signer", "signer_bound_k", 0);
+      ("c5_claim_signer", "signer_over_bound", 0);
+      ("c5_claim_signer", "signer_next_found", 0);
+      ("c5_claim_signer", "signer_decrement_k", 0);
+      ("c5_claim_signer", "signer_remaining2", 0);
+      ("c5_claim_signer", "signer_loop", 0);
+      ("c5_claim_signer", "signer_list_k", 0);
+      ("c5_claim_signer", "signer_list", 0);
+      ("c5_claim_output_projection", "paid_outputs_list_k", 0);
+      ("c5_claim_output_projection", "paid_outputs_list", 0);
+      ("c5_claim_paid_sum", "paid_sum_identity", 0);
+      ("c5_claim_paid_threshold", "paid_threshold_k", 0);
+      ("c5_claim_paid_threshold", "paid_threshold_acc", 0);
+      ("c5_claim_paid_threshold", "paid_threshold_result", 0);
+      ("c5_claim_paid_threshold", "paid_threshold_ok", 0);
+      ("c5_claim_paid_loop", "paid_loop", 0);
+      ("c5_claim_paid_loop", "paid_loop_self", 0);
+      ("c5_claim_paid_loop", "paid_loop_xs", 0);
+      ("c5_claim_paid_loop", "paid_loop_acc", 0);
+      ("c5_claim_paid_loop", "paid_loop_remaining", 0);
+      ("c5_claim_paid_loop", "paid_loop_null_k", 0);
+      ("c5_claim_paid_loop", "paid_loop_is_nil", 0);
+      ("c5_claim_paid_overflow", "paid_overflow_bound_k", 0);
+      ("c5_claim_paid_overflow", "paid_overflow_bound_result", 0);
+      ("c5_claim_paid_loop", "paid_loop_decrement_k", 0);
+      ("c5_claim_paid_loop", "paid_loop_remaining2", 0);
+      ("c5_claim_paid_sum", "paid_sum_next_acc_k", 0);
+      ("c5_claim_paid_sum", "paid_sum_next_acc", 0);
+      ("c5_claim_paid_loop", "paid_loop_tail_k", 0);
+      ("c5_claim_paid_loop", "paid_loop_tail", 0);
+      ("c5_claim_output_projection", "paid_projection_head_k", 0);
+      ("c5_claim_output_projection", "paid_projection_head", 0);
+      ("c5_claim_output_projection", "paid_projection_txout_pair_k", 0);
+      ("c5_claim_output_projection", "paid_projection_txout_pair", 0);
+      ("c5_claim_output_projection", "paid_projection_addr_fields_k", 0);
+      ("c5_claim_output_projection", "paid_projection_addr_fields", 0);
+      ("c5_claim_output_projection", "paid_projection_addr_data_k", 0);
+      ("c5_claim_output_projection", "paid_projection_addr_data", 0);
+      ("c5_claim_output_projection", "paid_projection_addr_k", 0);
+      ("c5_claim_output_projection", "paid_projection_addr", 0);
+      ("c5_claim_output_projection", "paid_projection_rest_k", 0);
+      ("c5_claim_output_projection", "paid_projection_rest", 0);
+      ("c5_claim_output_projection", "paid_projection_value_data_k", 0);
+      ("c5_claim_output_projection", "paid_projection_value_data", 0);
+      ("c5_claim_output_projection", "paid_projection_value_pair_k", 0);
+      ("c5_claim_output_projection", "paid_projection_value_pair", 0);
+      ("c5_claim_output_projection", "paid_projection_value_fields_k", 0);
+      ("c5_claim_output_projection", "paid_projection_value_fields", 0);
+      ("c5_claim_output_projection", "paid_projection_lov_data_k", 0);
+      ("c5_claim_output_projection", "paid_projection_lov_data", 0);
+      ("c5_claim_output_projection", "paid_projection_lov_k", 0);
+      ("c5_claim_output_projection", "paid_projection_lov", 0);
+      ("c5_claim_beneficiary_filter", "paid_filter_equals_k", 0);
+      ("c5_claim_beneficiary_filter", "paid_filter_matches", 0);
+      ("c5_claim_paid_sum", "paid_sum_add_k", 0);
+      ("c5_claim_paid_sum", "paid_sum_acc2", 0);
+      ("c5_claim_validity", "validity_range_unconstr_k", 0);
+      ("c5_claim_validity", "validity_range_pair", 0);
+      ("c5_claim_validity", "validity_range_fields_k", 0);
+      ("c5_claim_validity", "validity_range_fields", 0);
+      ("c5_claim_validity", "validity_lower_data_k", 0);
+      ("c5_claim_validity", "validity_lower_data", 0);
+      ("c5_claim_validity", "validity_lower_k", 0);
+      ("c5_claim_validity", "validity_lower", 0);
+      ("c5_claim_validity", "validity_compare_k", 0);
+      ("c5_claim_validity", "validity_compare", 0);
+      ("c5_claim_signer", "context_unconstr_k", 0);
+      ("c5_claim_signer", "context_pair", 0);
+      ("c5_claim_signer", "context_tag_k", 0);
+      ("c5_claim_signer", "context_tag", 0);
+      ("c5_claim_signer", "context_tag_equals_k", 0);
+      ("c5_claim_signer", "context_tag_equals", 0);
+      ("c5_claim_signer", "context_fields_k", 0);
+      ("c5_claim_signer", "context_fields", 0);
+      ("c5_claim_signer", "shape_script_context_tail_k", 1);
+      ("c5_claim_signer", "shape_script_context_tail", 1);
+      ("c5_claim_signer", "shape_script_context_tail_k", 2);
+      ("c5_claim_signer", "shape_script_context_tail", 2);
+      ("c5_claim_signer", "shape_script_context_tail_k", 3);
+      ("c5_claim_signer", "shape_script_context_tail", 3);
+      ("c5_claim_signer", "shape_script_context_null_k", 0);
+      ("c5_claim_signer", "shape_script_context_is_null", 0);
+      ("c5_claim_signer", "txinfo_head_k", 0);
+      ("c5_claim_signer", "txinfo", 0);
+      ("c5_claim_signer", "redeemer_head_k", 0);
+      ("c5_claim_signer", "redeemer", 0);
+      ("c5_claim_signer", "txinfo_unconstr_k", 0);
+      ("c5_claim_signer", "txinfo_pair", 0);
+      ("c5_claim_signer", "txinfo_tag_k", 0);
+      ("c5_claim_signer", "txinfo_tag", 0);
+      ("c5_claim_signer", "txinfo_tag_equals_k", 0);
+      ("c5_claim_signer", "txinfo_tag_equals", 0);
+      ("c5_claim_signer", "txinfo_fields_k", 0);
+      ("c5_claim_signer", "txinfo_fields", 0);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 1);
+      ("c5_claim_signer", "shape_txinfo_tail", 1);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 2);
+      ("c5_claim_signer", "shape_txinfo_tail", 2);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 3);
+      ("c5_claim_signer", "shape_txinfo_tail", 3);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 4);
+      ("c5_claim_signer", "shape_txinfo_tail", 4);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 5);
+      ("c5_claim_signer", "shape_txinfo_tail", 5);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 6);
+      ("c5_claim_signer", "shape_txinfo_tail", 6);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 7);
+      ("c5_claim_signer", "shape_txinfo_tail", 7);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 8);
+      ("c5_claim_signer", "shape_txinfo_tail", 8);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 9);
+      ("c5_claim_signer", "shape_txinfo_tail", 9);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 10);
+      ("c5_claim_signer", "shape_txinfo_tail", 10);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 11);
+      ("c5_claim_signer", "shape_txinfo_tail", 11);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 12);
+      ("c5_claim_signer", "shape_txinfo_tail", 12);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 13);
+      ("c5_claim_signer", "shape_txinfo_tail", 13);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 14);
+      ("c5_claim_signer", "shape_txinfo_tail", 14);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 15);
+      ("c5_claim_signer", "shape_txinfo_tail", 15);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 16);
+      ("c5_claim_signer", "shape_txinfo_tail", 16);
+      ("c5_claim_signer", "shape_txinfo_null_k", 0);
+      ("c5_claim_signer", "shape_txinfo_is_null", 0);
+      ("c5_claim_signer", "outputs_head_k", 0);
+      ("c5_claim_signer", "outputs", 0);
+      ("c5_claim_signer", "valid_range_head_k", 0);
+      ("c5_claim_signer", "valid_range", 0);
+      ("c5_claim_signer", "signatories_head_k", 0);
+      ("c5_claim_signer", "signatories", 0)
+    ]
+
 let expected_loc (span : S.span) =
   { Cabol_common.Ast.filename = span.start_pos.filename;
     line_start = span.start_pos.line; line_end = span.end_pos.line;
@@ -433,8 +616,14 @@ let test_anti_theater_maps_and_metadata _ =
     (contains artifacts.source_map "x63x61x72x64x61x6cx6fx67x2dx63x35");
   assert_bool "C5 generated use-site names are nonempty"
     (locs.use_site_names <> []);
-  assert_equal (List.sort_uniq String.compare locs.use_site_names)
-    (List.sort String.compare locs.use_site_names);
+  assert_equal (List.map fst locs.use_locs) locs.use_site_names;
+  assert_equal expected_claim_use_site_names locs.use_site_names;
+  assert_equal
+    [ "c5_claim_signer"; "c5_claim_paid_loop"; "c5_claim_output_projection";
+      "c5_claim_beneficiary_filter"; "c5_claim_paid_sum";
+      "c5_claim_paid_threshold"; "c5_claim_paid_overflow";
+      "c5_claim_validity"; "c5_claim_finish" ]
+    (stable_names locs);
   let again = get_compiled () in
   let again_locs =
     match Cps.source_map_locs again with
@@ -451,7 +640,7 @@ let test_association_sizes_and_cost _ =
   Printf.printf "C5 sizes: pretty=%d compact=%d map=%d\n%!"
     metrics.pretty_bytes metrics.compact_bytes metrics.source_map_bytes;
   assert_bool "pretty ceiling" (metrics.pretty_bytes <= 150000);
-  assert_bool "compact ceiling" (metrics.compact_bytes <= 80000);
+  assert_bool "compact ceiling" (metrics.compact_bytes <= 60000);
   assert_bool "map ceiling" (metrics.source_map_bytes <= 120000);
   let plan = Cps.plan compiled in
   (match Cps.compile { plan with beneficiary_atom = "attacker" } with

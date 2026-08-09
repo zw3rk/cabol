@@ -121,6 +121,14 @@ type lowered = {
   source_map_locs : Backend.Backend_input.source_map_locs;
 }
 
+let build_decoded_fragment_internal ~context ~scope ~credential
+    (plan : Plan.candidate) =
+  let* finish = Fragment.unit_success ~scope
+      ~site:(site "c4j_finish" plan.spans.head) in
+  Fragment.signer_present_in_context ~context ~pkh:credential
+    ~site:(site "c4j_cancel_signer" plan.spans.signer_goal)
+    ~reject:"FC05 cancel signer missing" ~success:finish
+
 let build_fragment ~(scope : Fragment.scope) ~context_var (plan : Plan.candidate) =
   let* credential = credential_from_proof plan in
   let* finish =

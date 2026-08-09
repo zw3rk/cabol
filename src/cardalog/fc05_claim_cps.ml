@@ -87,24 +87,22 @@ type lowered = {
   source_map_locs : Backend.Backend_input.source_map_locs;
 }
 
-let build_fragment ~(scope : Fragment.scope) ~context_var (plan : Plan.candidate) =
-  let* minimum = int_of_z plan.spans.payout_threshold "C5 minimum" plan.minimum in
-  let* deadline = int_of_z plan.spans.validity "C5 deadline" plan.deadline in
-  let* max_outputs = int_of_z plan.spans.overflow "C5 output cap" plan.max_outputs in
+let build_decoded_fragment_internal ~context ~scope ~minimum ~deadline ~max_outputs
+    (plan : Plan.candidate) =
   let* finish =
     match Fragment.unit_success ~scope ~site:(site "c5_claim_finish" plan.spans.finish) with
     | Ok fragment -> Ok fragment
-    | Error e -> fragment_failure plan.spans.finish "C5 finish" e
+    | Error e -> Error e
   in
   let* validity =
-    match Fragment.validity_starts_at_or_after ~scope ~context_var ~deadline
+    match Fragment.validity_starts_at_or_after_in_context ~context ~deadline
       ~site:(site "c5_claim_validity" plan.spans.validity)
       ~reject:"C5 validity too early" ~success:finish with
     | Ok fragment -> Ok fragment
-    | Error e -> fragment_failure plan.spans.validity "C5 validity" e
+    | Error e -> Error e
   in
   let* paid =
-    match Fragment.bounded_value_paid_to_at_least ~scope ~context_var
+    match Fragment.bounded_value_paid_to_at_least_in_context ~context
       ~beneficiary_credential:(Bytes.of_string plan.beneficiary_atom)
       ~minimum ~max_outputs
       ~loop_site:(site "c5_claim_paid_loop" plan.spans.paid_loop)
@@ -116,17 +114,31 @@ let build_fragment ~(scope : Fragment.scope) ~context_var (plan : Plan.candidate
       ~reject:"C5 paid below minimum" ~overflow_reject:"C5 output bound exceeded"
       ~success:validity with
     | Ok fragment -> Ok fragment
-    | Error e -> fragment_failure plan.spans.paid_loop "C5 paid fold" e
+    | Error e -> Error e
   in
   let* signer =
-    match Fragment.signer_present ~scope ~context_var
+    match Fragment.signer_present_in_context ~context
       ~pkh:(Bytes.of_string plan.beneficiary_atom)
       ~site:(site "c5_claim_signer" plan.spans.signer)
       ~reject:"C5 signer missing" ~success:paid with
     | Ok fragment -> Ok fragment
-    | Error e -> fragment_failure plan.spans.signer "C5 signer" e
+    | Error e -> Error e
   in
   Ok signer
+
+let build_fragment ~(scope : Fragment.scope) ~context_var (plan : Plan.candidate) =
+  let* minimum = int_of_z plan.spans.payout_threshold "C5 minimum" plan.minimum in
+  let* deadline = int_of_z plan.spans.validity "C5 deadline" plan.deadline in
+  let* max_outputs = int_of_z plan.spans.overflow "C5 output cap" plan.max_outputs in
+  match
+    Fragment.with_decoded_context ~scope ~context_var
+      ~decoder_use_site:(site "c5_claim_signer" plan.spans.signer)
+      ~stable_projection_site:None ~reject:"C5 signer missing"
+      ~body:(fun context ->
+        build_decoded_fragment_internal ~context ~scope ~minimum ~deadline ~max_outputs plan)
+  with
+  | Ok fragment -> Ok fragment
+  | Error e -> fragment_failure plan.spans.signer "C5 context" e
 
 let build_lowered (plan : Plan.candidate) =
   let* scope =
