@@ -1,0 +1,123 @@
+{
+  "contract": "BANK-09-TWIN-BANK-DOUBLE-SATISFACTION-DEFECT",
+  "purpose": "SPENDING",
+  "source": {
+    "filename": "test/contracts/bank_09_twin_bank_double_satisfaction_defect.cabol"
+  },
+  "artifacts": {
+    "uplc": "artifacts/bank_09_twin_bank_double_satisfaction_defect.uplc",
+    "flat": "artifacts/bank_09_twin_bank_double_satisfaction_defect.flat",
+    "singleCborHex": "artifacts/bank_09_twin_bank_double_satisfaction_defect.single-cbor.hex"
+  },
+  "lean": {
+    "toolchain": "leanprover/lean4:v4.24.0",
+    "root": "CabolBlaster.lean",
+    "rootTarget": "CabolBlaster",
+    "spec": "CabolBlaster/Spec.lean",
+    "prepared": "CabolBlaster/Prepared.lean",
+    "obligations": "CabolBlaster/Obligations.lean",
+    "theorems": "CabolBlaster/Theorems.lean",
+    "diagnostics": "CabolBlaster/Diagnostics.lean",
+    "optimize": "CabolBlaster/Optimize.lean",
+    "buildTargets": [
+      "CabolBlaster.Spec",
+      "CabolBlaster.Prepared",
+      "CabolBlaster.Obligations",
+      "CabolBlaster.Theorems",
+      "CabolBlaster.Diagnostics",
+      "CabolBlaster.Optimize"
+    ],
+    "prepFuel": 10000,
+    "solverTimeoutSeconds": 10
+  },
+  "requirements": {
+    "runner": "scripts/run_blaster_manifest.sh",
+    "requiredCommands": ["lake", "git", "cvc5", "z3"],
+    "nixFallback": "nix develop . --command lake",
+    "wallClockTimeoutEnv": "BLASTER_LAKE_TIMEOUT_SECONDS"
+  },
+  "proofPreparation": {
+    "recursiveUplc": false,
+    "recursiveListWalker": false,
+    "preparedPhase": "nonrecursive",
+    "uplcTextBytes": 187522,
+    "uplcTextLines": 2263,
+    "uplcBuiltinCount": 317
+  },
+  "blasterDependencies": {
+    "PlutusCoreBlaster": {
+      "url": "https://github.com/input-output-hk/PlutusCoreBlaster",
+      "rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869"
+    },
+    "CardanoLedgerApiBlaster": {
+      "url": "https://github.com/input-output-hk/CardanoLedgerApiBlaster",
+      "rev": "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0"
+    },
+    "Lean-blaster": {
+      "url": "https://github.com/input-output-hk/Lean-blaster",
+      "rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab"
+    }
+  },
+  "theorems": ["TWIN-BANK-CAN-DOUBLE-SATISFY-WITHDRAWAL"],
+  "theoremParameters": [],
+  "sourceTheorems": [{
+      "theorem": "TWIN-BANK-CAN-DOUBLE-SATISFY-WITHDRAWAL",
+      "leanName": "twin_bank_can_double_satisfy_withdrawal",
+      "leanTheorem": {
+        "module": "CabolBlaster.Theorems",
+        "name": "twin_bank_can_double_satisfy_withdrawal"
+      },
+      "diagnostics": {
+        "module": "CabolBlaster.Obligations",
+        "validContext": "cabolBlasterDiagnostic_twin_bank_can_double_satisfy_withdrawal_valid_context",
+        "sourceHypotheses": "cabolBlasterDiagnostic_twin_bank_can_double_satisfy_withdrawal_source_hypotheses",
+        "hypotheses": "cabolBlasterDiagnostic_twin_bank_can_double_satisfy_withdrawal_hypotheses",
+        "goal": "cabolBlasterDiagnostic_twin_bank_can_double_satisfy_withdrawal_goal",
+        "obligation": "cabolBlasterDiagnostic_twin_bank_can_double_satisfy_withdrawal_obligation"
+      },
+      "forPurpose": "SPENDING",
+      "forPurposeSource": "explicit",
+      "sourceLocation": {
+        "filename": "test/contracts/bank_09_twin_bank_double_satisfaction_defect.cabol",
+        "lineStart": 59,
+        "lineEnd": 92,
+        "columnStart": 7,
+        "columnEnd": 19
+      },
+      "assumeValidLedgerContext": true,
+      "assumptions": ["VALID LEDGER CONTEXT"],
+      "parameters": [],
+      "direction": "predicates-imply-accepts",
+      "conclusion": "INPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 2 AND OUTPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 1 AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1 AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT CONTAINING ASSET \"59595959595959595959595959595959595959595959595959595959\" \"A\" TOTAL-QUANTITY 1 AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO ACCOUNT-BALANCE-BEFORE OF BANK-REDEEMER COUNT AT LEAST 1 AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1 AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT CONTAINING ASSET \"59595959595959595959595959595959595959595959595959595959\" \"A\" TOTAL-QUANTITY 1 AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO ACCOUNT-BALANCE-AFTER OF BANK-REDEEMER COUNT AT LEAST 1 AND OUTPUTS AT ADDRESS ATTACKER-ADDRESS OF BANK-REDEEMER WITH LOVELACE AT LEAST WITHDRAWN-LOVELACE OF BANK-REDEEMER COUNT AT LEAST 1 AND FUNCTION LE-INTEGER(0, ACCOUNT-BALANCE-AFTER OF BANK-REDEEMER) IS TRUE THEN SCRIPT ACCEPTS",
+      "predicates": ["INPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 2", "OUTPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 1", "INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1", "INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT CONTAINING ASSET \"59595959595959595959595959595959595959595959595959595959\" \"A\" TOTAL-QUANTITY 1", "INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO ACCOUNT-BALANCE-BEFORE OF BANK-REDEEMER COUNT AT LEAST 1", "OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1", "OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT CONTAINING ASSET \"59595959595959595959595959595959595959595959595959595959\" \"A\" TOTAL-QUANTITY 1", "OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO ACCOUNT-BALANCE-AFTER OF BANK-REDEEMER COUNT AT LEAST 1", "OUTPUTS AT ADDRESS ATTACKER-ADDRESS OF BANK-REDEEMER WITH LOVELACE AT LEAST WITHDRAWN-LOVELACE OF BANK-REDEEMER COUNT AT LEAST 1", "FUNCTION LE-INTEGER(0, ACCOUNT-BALANCE-AFTER OF BANK-REDEEMER) IS TRUE"]
+    }],
+  "theoremDeclarations": [{
+      "theorem": "TWIN-BANK-CAN-DOUBLE-SATISFY-WITHDRAWAL",
+      "sourceLocation": {
+        "filename": "test/contracts/bank_09_twin_bank_double_satisfaction_defect.cabol",
+        "lineStart": 59,
+        "lineEnd": 92,
+        "columnStart": 7,
+        "columnEnd": 19
+      },
+      "module": "CabolBlaster.Theorems",
+      "name": "twin_bank_can_double_satisfy_withdrawal",
+      "leanName": "twin_bank_can_double_satisfy_withdrawal"
+    }],
+  "theoremDiagnostics": [{
+      "theorem": "TWIN-BANK-CAN-DOUBLE-SATISFY-WITHDRAWAL",
+      "sourceLocation": {
+        "filename": "test/contracts/bank_09_twin_bank_double_satisfaction_defect.cabol",
+        "lineStart": 59,
+        "lineEnd": 92,
+        "columnStart": 7,
+        "columnEnd": 19
+      },
+      "module": "CabolBlaster.Obligations",
+      "validContext": "cabolBlasterDiagnostic_twin_bank_can_double_satisfy_withdrawal_valid_context",
+      "sourceHypotheses": "cabolBlasterDiagnostic_twin_bank_can_double_satisfy_withdrawal_source_hypotheses",
+      "hypotheses": "cabolBlasterDiagnostic_twin_bank_can_double_satisfy_withdrawal_hypotheses",
+      "goal": "cabolBlasterDiagnostic_twin_bank_can_double_satisfy_withdrawal_goal",
+      "obligation": "cabolBlasterDiagnostic_twin_bank_can_double_satisfy_withdrawal_obligation"
+    }]
+}

@@ -5210,6 +5210,347 @@ let test_w11_b_surface_vesting_programs_distinct _ =
     "W11-B claim and refund are distinct residual programs"
     (claim_arts.uplc_text <> refund_arts.uplc_text)
 
+module Cardalog_syntax = Cardalog.Syntax
+
+let syntax_parse_ok source =
+  match Cardalog_syntax.parse ~filename:"syntax-test.clog" source with
+  | Ok program -> program
+  | Error error ->
+      assert_failure ("unexpected syntax error: "
+                      ^ Cardalog_syntax.format_error error)
+
+let syntax_assert_error ~source ~contains =
+  match Cardalog_syntax.parse ~filename:"syntax-test.clog" source with
+  | Ok _ -> assert_failure ("expected syntax error containing " ^ contains)
+  | Error error ->
+      let message = Cardalog_syntax.format_error error in
+      assert_bool
+        ("syntax error should contain " ^ contains ^ "; got " ^ message)
+        (contains_substr message contains);
+      error
+
+let syntax_term_equal
+    (left : Cardalog_syntax.term Cardalog_syntax.located)
+    (right : Cardalog_syntax.term Cardalog_syntax.located) =
+  let rec equal
+      (left : Cardalog_syntax.term Cardalog_syntax.located)
+      (right : Cardalog_syntax.term Cardalog_syntax.located) =
+    match (left.node, right.node) with
+    | Cardalog_syntax.Atom a, Cardalog_syntax.Atom b -> String.equal a b
+    | Variable a, Variable b -> String.equal a b
+    | Integer_literal a, Integer_literal b -> Z.equal a b
+    | String_literal a, String_literal b -> String.equal a b
+    | Compound a, Compound b ->
+        String.equal a.name.node b.name.node
+        && List.length a.arguments = List.length b.arguments
+        && List.for_all2 equal a.arguments b.arguments
+    | _ -> false
+  in
+  equal left right
+
+let syntax_atom_equal
+    (left : Cardalog_syntax.atom Cardalog_syntax.located)
+    (right : Cardalog_syntax.atom Cardalog_syntax.located) =
+  String.equal left.node.predicate.node right.node.predicate.node
+  && List.length left.node.arguments = List.length right.node.arguments
+  && List.for_all2 syntax_term_equal left.node.arguments right.node.arguments
+
+let syntax_goal_equal
+    (left : Cardalog_syntax.goal Cardalog_syntax.located)
+    (right : Cardalog_syntax.goal Cardalog_syntax.located) =
+  Bool.equal left.node.negated right.node.negated
+  && syntax_atom_equal left.node.atom right.node.atom
+
+let syntax_statement_equal
+    (left : Cardalog_syntax.statement Cardalog_syntax.located)
+    (right : Cardalog_syntax.statement Cardalog_syntax.located) =
+  match (left.node, right.node) with
+  | Cardalog_syntax.Predicate a, Predicate b ->
+      String.equal a.name.node b.name.node
+      && List.length a.arguments = List.length b.arguments
+      && List.for_all2
+           (fun (x : Cardalog_syntax.argument Cardalog_syntax.located)
+                (y : Cardalog_syntax.argument Cardalog_syntax.located) ->
+             x.node.typ.node = y.node.typ.node
+             && x.node.mode.node = y.node.mode.node)
+           a.arguments b.arguments
+      && a.determinism.node = b.determinism.node
+  | Fact a, Fact b -> syntax_atom_equal a b
+  | Rule a, Rule b ->
+      syntax_atom_equal a.head b.head
+      && List.length a.body = List.length b.body
+      && List.for_all2 syntax_goal_equal a.body b.body
+  | Query a, Query b ->
+      List.length a = List.length b && List.for_all2 syntax_goal_equal a b
+  | _ -> false
+
+let syntax_program_equal left right =
+  List.length left = List.length right
+  && List.for_all2 syntax_statement_equal left right
+
+let test_syntax_declarations _ =
+  let source =
+    "pred p(integer::in, string::out) is det.\n\
+     pred q(integer::out, string::in) is semidet.\n\
+     pred r(integer::in) is multi.\n\
+     pred s(string::out) is nondet.\n"
+  in
+  let program = syntax_parse_ok source in
+  assert_equal 4 (List.length program);
+  let modes_and_dets =
+    List.map
+      (fun (statement : Cardalog_syntax.statement Cardalog_syntax.located) ->
+        match statement.node with
+        | Cardalog_syntax.Predicate declaration ->
+            ( List.map
+                (fun (arg : Cardalog_syntax.argument Cardalog_syntax.located) ->
+                  arg.node.mode.node)
+                declaration.arguments,
+              declaration.determinism.node )
+        | _ -> assert_failure "expected only predicate declarations")
+      program
+  in
+  assert_equal
+    [ ([ Cardalog_syntax.In; Cardalog_syntax.Out ], Cardalog_syntax.Det);
+      ([ Cardalog_syntax.Out; Cardalog_syntax.In ], Cardalog_syntax.Semidet);
+      ([ Cardalog_syntax.In ], Cardalog_syntax.Multi);
+      ([ Cardalog_syntax.Out ], Cardalog_syntax.Nondet) ]
+    modes_and_dets
+
+let test_syntax_terms_and_horn _ =
+  let source =
+    "% comments are line-oriented\n\
+     pred authorized(integer::in, string::out) is semidet.\n\
+     authorized(-123456789012345678901234567890, \"alice\\n\\\\quoted\\\"\").\n\
+     sample(foo(bar(1), _), \"hello\\tworld\").\n\
+     allowed(X, Name) :- authorized(X, Name), not blocked(Name).\n\
+     ?- allowed(1, Who), not forbidden(Who).\n"
+  in
+  let program = syntax_parse_ok source in
+  assert_equal 5 (List.length program);
+  (match (List.nth program 1).node with
+  | Cardalog_syntax.Fact atom ->
+      (match List.nth atom.node.arguments 0 with
+      | { node = Integer_literal value; _ } ->
+          assert_equal
+            ~printer:(fun value -> value)
+            "-123456789012345678901234567890" (Z.to_string value)
+      | _ -> assert_failure "expected arbitrary-size integer");
+      (match List.nth atom.node.arguments 1 with
+      | { node = String_literal value; _ } ->
+          assert_equal "alice\n\\quoted\"" value
+      | _ -> assert_failure "expected escaped string")
+  | _ -> assert_failure "expected fact");
+  (match (List.nth program 3).node with
+  | Cardalog_syntax.Rule rule ->
+      assert_equal 2 (List.length rule.body);
+      assert_bool "second rule goal is negated"
+        (List.nth rule.body 1).node.negated
+  | _ -> assert_failure "expected multi-goal rule");
+  (match (List.nth program 4).node with
+  | Cardalog_syntax.Query goals ->
+      assert_equal 2 (List.length goals);
+      assert_bool "query has negation" (List.nth goals 1).node.negated
+  | _ -> assert_failure "expected source query")
+
+let test_syntax_preserves_source_order _ =
+  let source =
+    "pred triple(integer::in, string::out, named::in) is det.\n\
+     triple(first, second, third).\n\
+     wrapper(first(second, third, fourth), fifth, sixth).\n"
+  in
+  let first = syntax_parse_ok source in
+  let extract_arguments
+      (statement : Cardalog_syntax.statement Cardalog_syntax.located) =
+    match statement.node with
+    | Cardalog_syntax.Predicate declaration ->
+        List.map
+          (fun (argument : Cardalog_syntax.argument Cardalog_syntax.located) ->
+            argument.node.typ.node)
+          declaration.arguments
+    | Cardalog_syntax.Fact atom ->
+        List.map
+          (fun (term : Cardalog_syntax.term Cardalog_syntax.located) ->
+            match term.node with
+            | Cardalog_syntax.Atom name -> Cardalog_syntax.Named name
+            | _ -> assert_failure "expected atom argument")
+          atom.node.arguments
+    | _ -> assert_failure "expected predicate declaration or fact"
+  in
+  let compound_arguments
+      (statement : Cardalog_syntax.statement Cardalog_syntax.located) =
+    match statement.node with
+    | Cardalog_syntax.Fact atom ->
+        (match List.nth atom.node.arguments 0 with
+        | { node = Cardalog_syntax.Compound { arguments; _ }; _ } ->
+            List.map
+              (fun (term : Cardalog_syntax.term Cardalog_syntax.located) ->
+                match term.node with
+                | Cardalog_syntax.Atom name -> name
+                | _ -> assert_failure "expected compound atom argument")
+              arguments
+        | _ -> assert_failure "expected compound term")
+    | _ -> assert_failure "expected fact"
+  in
+  assert_equal
+    [ Cardalog_syntax.Integer; Cardalog_syntax.String;
+      Cardalog_syntax.Named "named" ]
+    (extract_arguments (List.nth first 0));
+  assert_equal
+    [ Cardalog_syntax.Named "first"; Cardalog_syntax.Named "second";
+      Cardalog_syntax.Named "third" ]
+    (extract_arguments (List.nth first 1));
+  assert_equal
+    [ "second"; "third"; "fourth" ]
+    (compound_arguments
+       (syntax_parse_ok "wrapper(first(second, third, fourth), fifth, sixth).\n"
+       |> List.hd));
+  let second = syntax_parse_ok (Cardalog_syntax.pretty first) in
+  assert_equal
+    (Cardalog_syntax.pretty first)
+    (Cardalog_syntax.pretty second);
+  assert_equal
+    [ "second"; "third"; "fourth" ]
+    (compound_arguments
+       (List.nth (syntax_parse_ok (Cardalog_syntax.pretty first)) 2))
+
+let test_syntax_nested_spans _ =
+  let program =
+    syntax_parse_ok
+      "pred p(integer::in) is det.\n\
+       outer(inner(7), X).\n\
+       ?- not outer(inner(7), X).\n"
+  in
+  let declaration_span = (List.nth program 0).span in
+  assert_equal "syntax-test.clog" declaration_span.start_pos.filename;
+  assert_equal 1 declaration_span.start_pos.line;
+  assert_equal 1 declaration_span.start_pos.column;
+  assert_equal 1 declaration_span.end_pos.line;
+  assert_equal 28 declaration_span.end_pos.column;
+  let fact =
+    match (List.nth program 1).node with
+    | Cardalog_syntax.Fact atom -> atom
+    | _ -> assert_failure "expected fact"
+  in
+  assert_equal 2 fact.span.start_pos.line;
+  assert_equal 1 fact.span.start_pos.column;
+  assert_equal 19 fact.span.end_pos.column;
+  (match List.nth fact.node.arguments 0 with
+  | { node = Compound { name; arguments }; span } ->
+      assert_equal "inner" name.node;
+      assert_equal 2 span.start_pos.line;
+      assert_equal 15 span.end_pos.column;
+      assert_equal 1 (List.length arguments)
+  | _ -> assert_failure "expected located nested compound");
+  let query_goal =
+    match (List.nth program 2).node with
+    | Cardalog_syntax.Query goals -> List.hd goals
+    | _ -> assert_failure "expected query"
+  in
+  assert_equal 3 query_goal.span.start_pos.line;
+  assert_equal 4 query_goal.span.start_pos.column;
+  assert_equal 26 query_goal.span.end_pos.column;
+  let arity_error =
+    syntax_assert_error
+      ~source:"pred p(integer::in) is det.\np(1, 2).\n"
+      ~contains:"arity"
+  in
+  assert_equal "syntax-test.clog" arity_error.span.start_pos.filename;
+  assert_equal 2 arity_error.span.start_pos.line;
+  assert_equal 1 arity_error.span.start_pos.column;
+  assert_equal 2 arity_error.span.end_pos.line;
+  assert_equal 2 arity_error.span.end_pos.column
+
+let test_syntax_pretty_parse_stability _ =
+  let source =
+    "pred allowed(integer::in, string::out) is semidet.\n\
+     allowed(X, Name):-authorized(X,Name),not blocked(Name).\n\
+     ?- allowed(1,Who), not forbidden(Who).\n"
+  in
+  let first = syntax_parse_ok source in
+  let canonical = Cardalog_syntax.pretty first in
+  let second = syntax_parse_ok canonical in
+  assert_bool "canonical parse ignores spans only" (syntax_program_equal first second);
+  assert_equal canonical (Cardalog_syntax.pretty second);
+  assert_equal
+    "pred allowed(integer::in, string::out) is semidet.\n\
+     allowed(X, Name) :- authorized(X, Name), not blocked(Name).\n\
+     ?- allowed(1, Who), not forbidden(Who)."
+    canonical
+
+let test_syntax_errors_are_specific _ =
+  let cases =
+    [ ("missing period", "p(1)", ".");
+      ("missing parenthesis", "p(1.", ")");
+      ("missing comma", "p(1 2).", ",");
+      ("malformed neck", "p(X) : q(X).", ":-");
+      ("malformed query", "? p(1).", "?-");
+      ("missing declaration mode separator",
+       "pred p(integer:in) is det.", "::");
+      ("invalid mode", "pred p(integer::sideways) is det.", "invalid mode");
+      ("invalid determinism", "pred p(integer::in) is maybe.", "det");
+      ("invalid term", "p(@).", "invalid character");
+      ("unterminated string", "p(\"hello).", "unterminated string") ]
+  in
+  List.iter
+    (fun (label, source, needle) ->
+      ignore (syntax_assert_error ~source ~contains:needle);
+      assert_bool (label ^ " is located")
+        (match Cardalog_syntax.parse ~filename:"syntax-test.clog" source with
+        | Error error -> error.span.start_pos.line = 1
+        | Ok _ -> false))
+    cases
+
+let test_syntax_declaration_and_use_arities _ =
+  let duplicate =
+    syntax_assert_error
+      ~source:
+        "pred p(integer::in) is det.\n\
+         pred p(integer::in) is semidet.\n"
+      ~contains:"duplicate predicate declaration"
+  in
+  assert_equal 2 duplicate.span.start_pos.line;
+  let conflicts =
+    [ "pred p(integer::in) is det.\np(1, 2).\n", "arity";
+      "pred p(integer::in) is det.\nq(X) :- p(1, 2).\n", "arity";
+      "pred p(integer::in) is det.\n?- p(1, 2).\n", "arity";
+      "p(1).\np(1, 2).\n", "arity" ]
+  in
+  List.iter
+    (fun (source, needle) ->
+      ignore (syntax_assert_error ~source ~contains:needle))
+    conflicts
+
+let test_syntax_accepts_unsafe_rule _ =
+  let program =
+    syntax_parse_ok
+      "unsafe(X) :- known(Y), not blocked(X).\n"
+  in
+  match (List.hd program).node with
+  | Cardalog_syntax.Rule rule ->
+      assert_equal "unsafe" rule.head.node.predicate.node;
+      assert_equal 2 (List.length rule.body)
+  | _ -> assert_failure "Syntax should accept structurally valid unsafe rule"
+
+let test_syntax_legacy_surface_is_unchanged _ =
+  let source = "FACT payment(1).\nTHRESHOLD 1.\n" in
+  (match Surface.parse source with
+  | Ok [ Surface.Fact { pred; args; line } ;
+         Surface.Threshold { value; line = threshold_line } ] ->
+      assert_equal "payment" pred;
+      assert_equal [ 1 ] args;
+      assert_equal 1 line;
+      assert_equal 1 value;
+      assert_equal 2 threshold_line
+  | Ok _ -> assert_failure "legacy Surface AST shape changed"
+  | Error error -> assert_failure (Surface.parse_error_message error));
+  let compiled = Surface.compile source in
+  assert_bool "legacy Surface.compile still emits artifacts"
+    (Option.is_some compiled.artifacts);
+  ignore
+    (syntax_assert_error ~source ~contains:"predicate names must start")
+
+
 
 let suite =
   "cardalog"
@@ -5249,6 +5590,23 @@ let suite =
          "rule allowed(X) derive → accept" >:: test_rule_derive_allowed;
          "rule body miss → reject" >:: test_rule_miss_reject;
          "witness label stable + reject compile" >:: test_witness_label_stable;
+         "CLOG-ID-02 syntax declarations" >:: test_syntax_declarations;
+         "CLOG-ID-02 syntax terms and Horn clauses"
+         >:: test_syntax_terms_and_horn;
+         "CLOG-ID-02 syntax source order and pretty round-trip"
+         >:: test_syntax_preserves_source_order;
+         "CLOG-ID-02 syntax nested half-open spans"
+         >:: test_syntax_nested_spans;
+         "CLOG-ID-02 syntax pretty/parse stability"
+         >:: test_syntax_pretty_parse_stability;
+         "CLOG-ID-02 syntax errors are specific"
+         >:: test_syntax_errors_are_specific;
+         "CLOG-ID-02 syntax declaration/use arities"
+         >:: test_syntax_declaration_and_use_arities;
+         "CLOG-ID-02 syntax accepts unsafe-looking rules"
+         >:: test_syntax_accepts_unsafe_rule;
+         "CLOG-ID-02 syntax leaves legacy Surface unchanged"
+         >:: test_syntax_legacy_surface_is_unchanged;
          (* M3 — Relational Core *)
          "relcore set semantics (dedup)" >:: test_relcore_set_semantics;
          "relcore mode check (accept + reject)" >:: test_relcore_mode_check;

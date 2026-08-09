@@ -12,6 +12,8 @@ NC='\033[0m' # No Color
 
 # Directories
 GOLDEN_DIR="test/golden/sourcemaps"
+RUN_DIR=$(mktemp -d "${TMPDIR:-/tmp}/cabol-sourcemap-golden.XXXXXX")
+trap 'rm -rf "$RUN_DIR"' EXIT
 TOTAL_TESTS=0
 PASSED_TESTS=0
 FAILED_TESTS=0
@@ -31,11 +33,21 @@ compare_variant() {
     local suffix="$4"     # e.g. "" or ".pretty"
     local test_dir="$GOLDEN_DIR/$test_name"
     local cabol_file="$test_dir/${test_name}.cabol"
-    local uplc_file="$test_dir/${test_name}${suffix}.uplc"
+    # A verification target must not overwrite the checked-in candidate files.
+    # Compile into an isolated run directory and compare those fresh artifacts
+    # with the immutable *.golden files beside the source fixture.
+    local uplc_file="$RUN_DIR/${test_name}${suffix}.uplc"
     local map_file="${uplc_file}.map"
-    local golden_uplc="${uplc_file}.golden"
-    local golden_map="${map_file}.golden"
+    local golden_uplc="$test_dir/${test_name}${suffix}.uplc.golden"
+    local golden_map="$test_dir/${test_name}${suffix}.uplc.map.golden"
     local tag="$test_name [$label]"
+
+    # The v3 [file] member names the generated UPLC artifact. Candidates live
+    # in RUN_DIR so the gate cannot dirty tracked files; compare the semantic
+    # map after replacing only that expected path-dependent member.
+    normalized_map() {
+        sed -E 's/^  "file": ".*",$/  "file": "<generated-output>",/' "$1"
+    }
 
     TOTAL_TESTS=$((TOTAL_TESTS + 1))
 
@@ -66,11 +78,11 @@ compare_variant() {
             diff -u "$golden_uplc" "$uplc_file" | head -20
         fi
     fi
-    if ! diff -q "$map_file" "$golden_map" >/dev/null; then
+    if ! diff -q <(normalized_map "$map_file") <(normalized_map "$golden_map") >/dev/null; then
         fail=1
         echo -e "${RED}✗ $tag:${NC} Sourcemap differs from golden"
         if [[ "$SHOW_DIFF" == "1" ]]; then
-            diff -u "$golden_map" "$map_file" | head -20
+            diff -u <(normalized_map "$golden_map") <(normalized_map "$map_file") | head -20
         fi
     fi
     if [[ $fail -eq 0 ]]; then

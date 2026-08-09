@@ -1,0 +1,58 @@
+(** Pure scoped/type/flow checking from the located AdaBasic AST. *)
+
+type error = Syntax.error
+
+val unknown_type : string
+val duplicate_type : string
+val duplicate_constructor : string
+val duplicate_field : string
+val unknown_constructor : string
+val ambiguous_constructor : string
+val unknown_field : string
+val invalid_projection_receiver : string
+val invalid_collection_bound : string
+val invalid_list_element : string
+val invalid_recursive_type : string
+val txoutput_context_only : string
+val duplicate_binding : string
+val shadowed_binding : string
+val undefined_name : string
+val use_before_assignment : string
+val type_mismatch : string
+val invalid_operator : string
+val invalid_condition : string
+val immutable_assignment : string
+val invalid_for_each_iterable : string
+val invalid_for_each_body : string
+val unsupported_surface : string
+val missing_terminal : string
+val unreachable_statement : string
+val duplicate_function : string
+val function_name_collision : string
+val duplicate_function_parameter : string
+val unknown_function : string
+val function_arity_mismatch : string
+val function_argument_mismatch : string
+val function_return_mismatch : string
+val recursive_function : string
+val signer_present_arity : string
+val signer_present_list_type : string
+val signer_present_signer_type : string
+val signer_present_function_collision : string
+val validity_starts_at_or_after_arity : string
+val validity_starts_at_or_after_lower_type : string
+val validity_starts_at_or_after_deadline_type : string
+val validity_starts_at_or_after_function_collision : string
+val max_static_collection_bound : Z.t
+
+val error_to_string : error -> string
+
+val check :
+  Syntax_ast.program -> (Basic_core.contract, error) result
+
+val check_program :
+  Syntax_ast.program -> (Basic_core.contract, error) result
+
+val check_source :
+  filename:string -> string ->
+  (Basic_core.contract, error) result

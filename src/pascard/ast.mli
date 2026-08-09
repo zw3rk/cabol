@@ -18,6 +18,11 @@ type expr =
   | Int of int
   | Var of string
   (** Opaque name: program param or [Let]-bound; lowers to [TVar]. *)
+  | Context_redeemer of {
+      context : string;
+      projection : string;
+    }
+  (** Structural Wirth entry projection; never a dotted variable string. *)
   | Eq of expr * expr
   (** Host-fold when both sides fold to constant [Int] or [Bool]; residual
       [Var]/[Int] (with ≥1 [Var]) → CPS [PEq] (EqualsInteger). *)
@@ -41,6 +46,14 @@ type expr =
     }
   (** Variant constructor pattern in a [case] arm (W15 / PASC-1/2). *)
 
+type cardano_predicate =
+  | Cardano_signed_by of string
+  | Cardano_signer_count_at_least of int * string list
+  | Cardano_validity_starts_at_or_after of int
+  | Cardano_value_paid_to_at_least of string * int
+(** Canonical Wirth-shaped predicates backed by the residual ScriptContext
+    builders. Names retain their source spelling. *)
+
 type stmt =
   | Accept
   | Reject of string
@@ -54,6 +67,8 @@ type stmt =
       → reject ["require unit"]. Standalone (not in [Seq]) success →
       [Accept]. Constant [Eq]/[Lt]/[Le] host-fold first; residual
       [Eq (Var|Int, …)] keeps structure as [If] + CPS [PEq]. *)
+  | Require_cardano of cardano_predicate
+  (** Canonical [require Context.…] predicate. *)
   | RequireLovelaceLeq of { need : int; have : int; message : string }
   (** Host-side check using [Cabol_kernel.Value] / [Types.Lovelace] at lower
       time (static fixtures only — not on-chain Value yet).

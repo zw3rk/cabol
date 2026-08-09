@@ -6,6 +6,7 @@ open Cabol_cps
 module F = Residual_sc_fragment
 module C = Cps_ast
 module U = Cabol_uplc.Uplc_ast
+module P = Cabol_common.Plutus_v3
 
 let source_file = "test/backend/test_residual_sc_fragment.ml"
 
@@ -200,6 +201,21 @@ let encoded_name text =
     text;
   Buffer.contents b
 
+let generated_name site_name role index =
+  Printf.sprintf "a4g_%s_%s_%s_%d" (encoded_name "adabasic-a4g-s1")
+    (encoded_name site_name) (encoded_name role) index
+
+let generated_at site_name roles =
+  List.map (fun (role, index) -> generated_name site_name role index) roles
+
+let generated_pairs site_name role_k role_v indexes =
+  List.flatten
+    (List.map
+       (fun index ->
+         [ generated_name site_name role_k index;
+           generated_name site_name role_v index ])
+       indexes)
+
 let context_data ~outputs ~signatories ~lower =
   let empty = data_list [] in
   let valid = Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower () in
@@ -367,6 +383,60 @@ let rec find_cont name = function
            (match find_cont name a with Some x -> Some x | None -> find_cont name b))
   | C.TSelect (t, _) | C.THalt t -> find_cont name t
 
+let prefix_prims_before_cont target term =
+  let rec prims = function
+    | C.TValue _ | C.TVar _ | C.TError _ -> []
+    | C.TLet (_, value, body) | C.TLetCont (_, _, value, body) ->
+        prims value @ prims body
+    | C.TApp (fn, args) ->
+        prims fn @ List.flatten (List.map prims args)
+    | C.TContApp (_, args) -> List.flatten (List.map prims args)
+    | C.TPrimApp (op, args, _) ->
+        op :: List.flatten (List.map prims args)
+    | C.TIf (condition, when_true, when_false) ->
+        prims condition @ prims when_true @ prims when_false
+    | C.TSelect (t, _) | C.THalt t -> prims t
+  in
+  let rec has_tselect = function
+    | C.TSelect _ -> true
+    | C.TValue _ | C.TVar _ | C.TError _ -> false
+    | C.TLet (_, value, body) | C.TLetCont (_, _, value, body) ->
+        has_tselect value || has_tselect body
+    | C.TApp (fn, args) ->
+        has_tselect fn || List.exists has_tselect args
+    | C.TContApp (_, args) | C.TPrimApp (_, args, _) ->
+        List.exists has_tselect args
+    | C.TIf (condition, when_true, when_false) ->
+        has_tselect condition || has_tselect when_true
+        || has_tselect when_false
+    | C.THalt t -> has_tselect t
+  in
+  let first_some first second =
+    match first with Some _ -> first | None -> second
+  in
+  let rec walk = function
+    | C.TLetCont (name, _, body, rest) ->
+        let rest_ops = prims rest in
+        if name = target then Some (rest_ops, has_tselect rest)
+        else
+          Option.map
+            (fun (ops, selected) ->
+              (rest_ops @ ops, has_tselect rest || selected))
+            (walk body)
+    | C.TLet (_, value, body) ->
+        first_some (walk value) (walk body)
+    | C.TApp (fn, args) ->
+        first_some (walk fn) (List.find_map walk args)
+    | C.TContApp (_, args) | C.TPrimApp (_, args, _) ->
+        List.find_map walk args
+    | C.TIf (condition, when_true, when_false) ->
+        first_some (walk condition)
+          (first_some (walk when_true) (walk when_false))
+    | C.TSelect (t, _) | C.THalt t -> walk t
+    | C.TValue _ | C.TVar _ | C.TError _ -> None
+  in
+  walk term
+
 let rec find_fix = function
   | C.TApp
       ( C.TValue (C.VBuiltin "fix"),
@@ -513,6 +583,14 @@ let test_composed_evaluation _ =
   in
   assert_failure_eval arts empty;
   assert_success_eval arts split;
+  assert_failure_eval arts
+    (context_data
+       ~outputs:[ output ~address:"ben" ~lovelace:5 ]
+       ~signatories:[ data_b "ben"; data_i 7 ] ~lower:100);
+  assert_failure_eval arts
+    (context_data
+       ~outputs:[ output ~address:"ben" ~lovelace:5 ]
+       ~signatories:(List.init 9 (fun _ -> data_b "ben")) ~lower:100);
   assert_failure_eval arts
     (context ~outputs:[ output ~address:"other" ~lovelace:10 ]
        ~signatories:[ "ben" ] ~lower:100);
@@ -1156,6 +1234,1279 @@ let test_sizes_attribution_and_determinism _ =
   assert_equal aa.source_map_v3 bb.source_map_v3;
   assert_equal aa.build_fingerprint bb.build_fingerprint
 
+(* Milestone 3A: one raw outer decoder feeds the extracted predicate and
+   dispatch cores.  These tests intentionally stay in this backend fixture;
+   no frontend adapter is part of 3A. *)
+let decoded_fragment ?(projection = None) callback =
+  let sc = scope () in
+  get
+    (F.with_decoded_context ~scope:sc ~context_var:"ctx"
+       ~decoder_use_site:(site "decoded-context" 200)
+       ~stable_projection_site:projection ~reject:"malformed context"
+       ~body:callback)
+
+let decoded_paid_fragment () =
+  decoded_fragment (fun context ->
+      let sc = scope () in
+      let unit_success =
+        get (F.unit_success ~scope:sc ~site:(site "3b-paid-success" 300))
+      in
+      let paid =
+        get
+          (F.bounded_value_paid_to_at_least_in_context ~context
+             ~beneficiary_credential:(Bytes.of_string "ben") ~minimum:5
+             ~max_outputs:8 ~loop_site:(site "3b-paid-loop" 301)
+             ~projection_site:(site "3b-paid-projection" 302)
+             ~filter_site:(site "3b-paid-filter" 303)
+             ~sum_site:(site "3b-paid-sum" 304)
+             ~threshold_site:(site "3b-paid-threshold" 305)
+             ~overflow_site:(site "3b-paid-overflow" 306)
+             ~reject:"3b paid below minimum"
+             ~overflow_reject:"3b too many outputs" ~success:unit_success)
+      in
+      let validity =
+        get
+          (F.validity_starts_at_or_after_in_context ~context ~deadline:100
+             ~site:(site "3b-paid-validity" 307) ~reject:"3b too early"
+             ~success:paid)
+      in
+      F.signer_present_in_context ~context ~pkh:(Bytes.of_string "ben")
+        ~site:(site "3b-paid-signer" 308) ~reject:"3b signer missing"
+        ~success:validity)
+
+let decoded_count_dispatch_fragment () =
+  decoded_fragment ~projection:(Some (site "3b-count-projection" 320))
+    (fun context ->
+      let sc = scope () in
+      let branch prefix authorized threshold base =
+        let done_f =
+          get (F.unit_success ~scope:sc ~site:(site (prefix ^ "-success") base))
+        in
+        get
+          (F.bounded_authorized_signer_count_at_least_in_context ~context
+             ~authorized:(List.map Bytes.of_string authorized) ~threshold
+             ~max_signatories:8 ~loop_site:(site (prefix ^ "-loop") (base + 1))
+             ~membership_site:(site (prefix ^ "-membership") (base + 2))
+             ~sum_site:(site (prefix ^ "-sum") (base + 3))
+             ~threshold_site:(site (prefix ^ "-threshold") (base + 4))
+             ~overflow_site:(site (prefix ^ "-overflow") (base + 5))
+             ~reject:(prefix ^ " insufficient signers")
+             ~overflow_reject:(prefix ^ " too many signers") ~success:done_f)
+      in
+      let claim = branch "3b-claim" [ "alice"; "bob"; "carol" ] 2 321 in
+      let cancel = branch "3b-cancel" [ "custodian" ] 1 330 in
+      F.dispatch_redeemer_int_in_context ~context ~first_tag:7
+        ~first_branch_site:(site "3b-claim-branch" 340) ~first_branch:claim
+        ~second_tag:9 ~second_branch_site:(site "3b-cancel-branch" 341)
+        ~second_branch:cancel ~dispatch_site:(site "3b-count-dispatch" 342)
+        ~reject:"3b unknown redeemer")
+
+let decoded_dispatch_fragment () =
+  decoded_fragment ~projection:(Some (site "decoded-projection" 201))
+    (fun context ->
+      let sc = scope () in
+      let claim_done = get (F.unit_success ~scope:sc ~site:(site "3a-claim-done" 202)) in
+      let claim_valid =
+        get
+          (F.validity_starts_at_or_after_in_context ~context ~deadline:100
+             ~site:(site "3a-claim-validity" 203) ~reject:"claim early"
+             ~success:claim_done)
+      in
+      let claim =
+        get
+          (F.signer_present_in_context ~context
+             ~pkh:(Bytes.of_string "ben") ~site:(site "3a-claim-signer" 204)
+             ~reject:"claim signer" ~success:claim_valid)
+      in
+      let cancel_done =
+        get (F.unit_success ~scope:sc ~site:(site "3a-cancel-done" 205))
+      in
+      let cancel =
+        get
+          (F.signer_present_in_context ~context
+             ~pkh:(Bytes.of_string "cust") ~site:(site "3a-cancel-signer" 206)
+             ~reject:"cancel signer" ~success:cancel_done)
+      in
+      F.dispatch_redeemer_int_in_context ~context ~first_tag:0
+        ~first_branch_site:(site "3a-claim-branch" 207) ~first_branch:claim
+        ~second_tag:1 ~second_branch_site:(site "3a-cancel-branch" 208)
+        ~second_branch:cancel ~dispatch_site:(site "3a-dispatch" 209)
+        ~reject:"unknown 3A redeemer")
+
+let decoded_signer_generated site_name =
+  generated_at site_name
+    [ ("signer_null_k", 0); ("signer_is_nil", 0);
+      ("signer_head_k", 0); ("signer_head", 0);
+      ("signer_unb_k", 0); ("signer_bytes", 0);
+      ("signer_equals_k", 0); ("signer_equal", 0);
+      ("signer_tail_k", 0); ("signer_tail", 0);
+      ("signer_self", 0); ("signer_xs", 0);
+      ("signer_remaining", 0); ("signer_found", 0);
+      ("signer_bound_k", 0); ("signer_over_bound", 0);
+      ("signer_next_found", 0); ("signer_decrement_k", 0);
+      ("signer_remaining2", 0); ("signer_loop", 0);
+      ("signer_list_k", 0); ("signer_list", 0) ]
+
+let decoded_validity_generated () =
+  generated_at "3a-claim-validity"
+    [ ("validity_range_unconstr_k", 0); ("validity_range_pair", 0);
+      ("validity_range_fields_k", 0); ("validity_range_fields", 0);
+      ("validity_lower_data_k", 0); ("validity_lower_data", 0);
+      ("validity_lower_k", 0); ("validity_lower", 0);
+      ("validity_compare_k", 0); ("validity_compare", 0) ]
+
+let decoded_validity_generated_at site_name =
+  generated_at site_name
+    [ ("validity_range_unconstr_k", 0); ("validity_range_pair", 0);
+      ("validity_range_fields_k", 0); ("validity_range_fields", 0);
+      ("validity_lower_data_k", 0); ("validity_lower_data", 0);
+      ("validity_lower_k", 0); ("validity_lower", 0);
+      ("validity_compare_k", 0); ("validity_compare", 0) ]
+
+let paid_adapter_roles =
+  [ ("paid_outputs_list_k", 0); ("paid_outputs_list", 0);
+    ("paid_sum_identity", 0); ("paid_threshold_k", 0);
+    ("paid_threshold_acc", 0); ("paid_threshold_result", 0);
+    ("paid_threshold_ok", 0); ("paid_loop", 0);
+    ("paid_loop_self", 0); ("paid_loop_xs", 0); ("paid_loop_acc", 0);
+    ("paid_loop_remaining", 0); ("paid_loop_null_k", 0);
+    ("paid_loop_is_nil", 0); ("paid_overflow_bound_k", 0);
+    ("paid_overflow_bound_result", 0); ("paid_loop_decrement_k", 0);
+    ("paid_loop_remaining2", 0); ("paid_sum_next_acc_k", 0);
+    ("paid_sum_next_acc", 0); ("paid_loop_tail_k", 0);
+    ("paid_loop_tail", 0); ("paid_projection_head_k", 0);
+    ("paid_projection_head", 0); ("paid_projection_txout_pair_k", 0);
+    ("paid_projection_txout_pair", 0); ("paid_projection_addr_fields_k", 0);
+    ("paid_projection_addr_fields", 0); ("paid_projection_addr_data_k", 0);
+    ("paid_projection_addr_data", 0); ("paid_projection_addr_k", 0);
+    ("paid_projection_addr", 0); ("paid_projection_rest_k", 0);
+    ("paid_projection_rest", 0); ("paid_projection_value_data_k", 0);
+    ("paid_projection_value_data", 0); ("paid_projection_value_pair_k", 0);
+    ("paid_projection_value_pair", 0); ("paid_projection_value_fields_k", 0);
+    ("paid_projection_value_fields", 0); ("paid_projection_lov_data_k", 0);
+    ("paid_projection_lov_data", 0); ("paid_projection_lov_k", 0);
+    ("paid_projection_lov", 0); ("paid_filter_equals_k", 0);
+    ("paid_filter_matches", 0); ("paid_sum_add_k", 0); ("paid_sum_acc2", 0) ]
+
+let count_adapter_prefix_roles =
+  [ ("signers_list", 0); ("authorized_threshold_k", 0);
+    ("authorized_final_count", 0); ("authorized_threshold_result_k", 0);
+    ("authorized_threshold_result", 0); ("authorized_loop", 0);
+    ("authorized_loop_self", 0); ("authorized_loop_xs", 0);
+    ("authorized_loop_count", 0); ("authorized_null_k", 0);
+    ("authorized_is_nil", 0); ("authorized_head_k", 0);
+    ("authorized_head_data", 0); ("authorized_unb_k", 0);
+    ("authorized_key", 0); ("membership_found_k", 0);
+    ("membership_found", 0); ("authorized_sum_add_k", 0);
+    ("authorized_sum_incremented", 0); ("authorized_sum_next_k", 0);
+    ("authorized_sum_next", 0); ("authorized_tail_runtime_k", 0);
+    ("authorized_tail_runtime", 0); ("membership_loop", 0);
+    ("membership_loop_self", 0); ("membership_loop_xs", 0);
+    ("membership_null_k", 0); ("membership_is_nil", 0);
+    ("membership_head_k", 0); ("membership_head_data", 0);
+    ("membership_unb_k", 0); ("membership_actual", 0);
+    ("membership_equals_k", 0); ("membership_equal", 0);
+    ("membership_tail_k", 0); ("membership_tail", 0);
+    ("authorized_ready_k", 0); ("authorized_list", 0) ]
+
+let count_adapter_suffix_roles =
+  [ ("signer_validate_loop", 0); ("signer_validate_self", 0);
+    ("signer_validate_xs", 0); ("signer_validate_remaining", 0);
+    ("signer_validate_null_k", 0); ("signer_validate_is_nil", 0);
+    ("signer_overflow_bound_k", 0); ("signer_overflow_bound", 0);
+    ("signer_validate_head_k", 0); ("signer_validate_head", 0);
+    ("signer_validate_unb_k", 0); ("signer_validate_bytes", 0);
+    ("signer_validate_equals_k", 0); ("signer_validate_equals", 0);
+    ("signer_validate_tail_k", 0); ("signer_validate_tail", 0);
+    ("signer_validate_decrement_k", 0); ("signer_validate_remaining2", 0);
+    ("signers_list_k", 0) ]
+
+let rec list_take n = function
+  | _ when n <= 0 -> []
+  | [] -> []
+  | head :: rest -> head :: list_take (n - 1) rest
+
+let rec list_drop n values =
+  if n <= 0 then values
+  else match values with [] -> [] | _ :: rest -> list_drop (n - 1) rest
+
+let list_sub values start length =
+  list_take length (list_drop start values)
+
+let generated_authorized_axis site_name authorized_length =
+  List.flatten
+    (List.map
+       (fun index ->
+         generated_at site_name
+           [ ("authorized_tail_k", index); ("authorized_tail", index);
+             ("authorized_data_k", index); ("authorized_data", index);
+             ("authorized_cons_k", index); ("authorized_cons", index) ])
+       (List.init authorized_length (fun index -> index)))
+  @ generated_at site_name
+      [ ("authorized_nil_k", authorized_length);
+        ("authorized_nil", authorized_length) ]
+
+let paid_adapter_generated ~projection_site ~sum_site ~threshold_site ~loop_site
+    ~overflow_site ~filter_site =
+  let at site_name roles = generated_at site_name roles in
+  at projection_site (list_sub paid_adapter_roles 0 2)
+  @ at sum_site (list_sub paid_adapter_roles 2 1)
+  @ at threshold_site (list_sub paid_adapter_roles 3 4)
+  @ at loop_site (list_sub paid_adapter_roles 7 7)
+  @ at overflow_site (list_sub paid_adapter_roles 14 2)
+  @ at loop_site (list_sub paid_adapter_roles 16 2)
+  @ at sum_site (list_sub paid_adapter_roles 18 2)
+  @ at loop_site (list_sub paid_adapter_roles 20 2)
+  @ at projection_site (list_sub paid_adapter_roles 22 22)
+  @ at filter_site (list_sub paid_adapter_roles 44 2)
+  @ at sum_site (list_sub paid_adapter_roles 46 2)
+
+let count_adapter_generated ~loop_site ~membership_site ~sum_site
+    ~threshold_site ~overflow_site authorized_length =
+  let at site_name roles = generated_at site_name roles in
+  at loop_site [ List.hd count_adapter_prefix_roles ]
+  @ at threshold_site (list_sub count_adapter_prefix_roles 1 4)
+  @ at loop_site (list_sub count_adapter_prefix_roles 5 3)
+  @ at sum_site (list_sub count_adapter_prefix_roles 8 1)
+  @ at loop_site (list_sub count_adapter_prefix_roles 9 4)
+  @ at membership_site (list_sub count_adapter_prefix_roles 13 4)
+  @ at sum_site (list_sub count_adapter_prefix_roles 17 4)
+  @ at loop_site (list_sub count_adapter_prefix_roles 21 2)
+  @ at membership_site (list_sub count_adapter_prefix_roles 23 13)
+  @ at loop_site (list_sub count_adapter_prefix_roles 36 2)
+  @ generated_authorized_axis loop_site authorized_length
+  @ at loop_site (list_sub count_adapter_suffix_roles 0 6)
+  @ at overflow_site (list_sub count_adapter_suffix_roles 6 2)
+  @ at loop_site (list_sub count_adapter_suffix_roles 8 2)
+  @ at membership_site (list_sub count_adapter_suffix_roles 10 4)
+  @ at loop_site (list_sub count_adapter_suffix_roles 14 4)
+  @ at loop_site [ List.nth count_adapter_suffix_roles 18 ]
+
+let count_adapter_use_groups ~loop_site ~loop_line ~membership_site
+    ~membership_line ~sum_site ~sum_line ~threshold_site ~threshold_line
+    ~overflow_site ~overflow_line authorized_length =
+  let names =
+    count_adapter_generated ~loop_site ~membership_site ~sum_site
+      ~threshold_site ~overflow_site authorized_length
+  in
+  let axis_start = 38 in
+  let axis_groups =
+    List.mapi
+      (fun index _ ->
+        ( loop_site, loop_line,
+          list_sub names (axis_start + (index * 6)) 6 ))
+      (List.init authorized_length (fun index -> index))
+  in
+  [ (loop_site, loop_line, list_sub names 0 1);
+    (threshold_site, threshold_line, list_sub names 1 4);
+    (loop_site, loop_line, list_sub names 5 3);
+    (sum_site, sum_line, list_sub names 8 1);
+    (loop_site, loop_line, list_sub names 9 4);
+    (membership_site, membership_line, list_sub names 13 4);
+    (sum_site, sum_line, list_sub names 17 4);
+    (loop_site, loop_line, list_sub names 21 2);
+    (membership_site, membership_line, list_sub names 23 13);
+    (loop_site, loop_line, list_sub names 36 2) ]
+  @ axis_groups
+  @ [ (loop_site, loop_line,
+       list_sub names (axis_start + (authorized_length * 6)) 2);
+      (loop_site, loop_line,
+       list_sub names (axis_start + (authorized_length * 6) + 2) 6);
+      (overflow_site, overflow_line,
+       list_sub names (axis_start + (authorized_length * 6) + 8) 2);
+      (loop_site, loop_line,
+       list_sub names (axis_start + (authorized_length * 6) + 10) 2);
+      (membership_site, membership_line,
+       list_sub names (axis_start + (authorized_length * 6) + 12) 4);
+      (loop_site, loop_line,
+       list_sub names (axis_start + (authorized_length * 6) + 16) 4);
+      (loop_site, loop_line,
+       list_sub names (axis_start + (authorized_length * 6) + 20) 1) ]
+
+let expected_generated_use_locs groups =
+  List.flatten
+    (List.map
+       (fun (_, line, names) ->
+         List.map (fun name -> (name, loc line 2)) names)
+       groups)
+
+let assert_exact_names expected actual =
+  let rec first_mismatch index left right =
+    match left, right with
+    | [], [] -> None
+    | expected_name :: _, actual_name :: _ when expected_name <> actual_name ->
+        Some (index, expected_name, actual_name)
+    | _ :: expected_rest, _ :: actual_rest ->
+        first_mismatch (index + 1) expected_rest actual_rest
+    | _ -> Some (index, "<end>", "<end>")
+  in
+  match first_mismatch 0 expected actual with
+  | None -> ()
+  | Some (index, expected_name, actual_name) ->
+      assert_failure
+        (Printf.sprintf "generated-name mismatch at %d: expected %s, got %s"
+           index expected_name actual_name)
+
+let assert_exact_use_locs expected actual =
+  let rec first_mismatch index left right =
+    match left, right with
+    | [], [] -> None
+    | (expected_name, expected_loc) :: _,
+      (actual_name, actual_loc) :: _
+      when expected_name <> actual_name
+           || expected_loc <> actual_loc ->
+        Some (index, expected_name, actual_name)
+    | _ :: expected_rest, _ :: actual_rest ->
+        first_mismatch (index + 1) expected_rest actual_rest
+    | _ -> Some (index, "<end>", "<end>")
+  in
+  match first_mismatch 0 expected actual with
+  | None -> ()
+  | Some (index, expected_name, actual_name) ->
+      assert_failure
+        (Printf.sprintf "generated-use-location mismatch at %d: expected %s, got %s"
+           index expected_name actual_name)
+
+let decoded_outer_generated () =
+  generated_at "decoded-context"
+    [ ("context_unconstr_k", 0); ("context_pair", 0);
+      ("context_tag_k", 0); ("context_tag", 0);
+      ("context_tag_equals_k", 0); ("context_tag_equals", 0);
+      ("context_fields_k", 0); ("context_fields", 0) ]
+  @ generated_pairs "decoded-context" "shape_script_context_tail_k"
+      "shape_script_context_tail"
+      (List.init (P.ScriptContext.script_info_idx + 1) (fun index -> index + 1))
+  @ generated_at "decoded-context"
+      [ ("shape_script_context_null_k", 0);
+        ("shape_script_context_is_null", 0); ("txinfo_head_k", 0);
+        ("txinfo", 0); ("redeemer_head_k", 0); ("redeemer", 0);
+        ("txinfo_unconstr_k", 0); ("txinfo_pair", 0);
+        ("txinfo_tag_k", 0); ("txinfo_tag", 0);
+        ("txinfo_tag_equals_k", 0); ("txinfo_tag_equals", 0);
+        ("txinfo_fields_k", 0); ("txinfo_fields", 0) ]
+  @ generated_pairs "decoded-context" "shape_txinfo_tail_k"
+      "shape_txinfo_tail"
+      (List.init (P.TxInfo.treasury_donation + 1)
+         (fun index -> index + 1))
+  @ generated_at "decoded-context"
+      [ ("shape_txinfo_null_k", 0); ("shape_txinfo_is_null", 0);
+        ("outputs_head_k", 0); ("outputs", 0);
+        ("valid_range_head_k", 0); ("valid_range", 0);
+        ("signatories_head_k", 0); ("signatories", 0) ]
+
+let expected_decoded_3b_paid_generated () =
+  decoded_signer_generated "3b-paid-signer"
+  @ decoded_validity_generated_at "3b-paid-validity"
+  @ paid_adapter_generated ~projection_site:"3b-paid-projection"
+      ~sum_site:"3b-paid-sum" ~threshold_site:"3b-paid-threshold"
+      ~loop_site:"3b-paid-loop" ~overflow_site:"3b-paid-overflow"
+      ~filter_site:"3b-paid-filter"
+  @ decoded_outer_generated ()
+
+let expected_decoded_3b_count_generated () =
+  generated_at "3b-count-projection"
+    [ ("redeemer_int_k", 0); ("redeemer_int", 0) ]
+  @ generated_at "3b-count-dispatch"
+      [ ("redeemer_first_equals_k", 0);
+        ("redeemer_first_equals", 0);
+        ("redeemer_second_equals_k", 0);
+        ("redeemer_second_equals", 0) ]
+  @ count_adapter_generated ~loop_site:"3b-claim-loop"
+      ~membership_site:"3b-claim-membership" ~sum_site:"3b-claim-sum"
+      ~threshold_site:"3b-claim-threshold" ~overflow_site:"3b-claim-overflow" 3
+  @ count_adapter_generated ~loop_site:"3b-cancel-loop"
+      ~membership_site:"3b-cancel-membership" ~sum_site:"3b-cancel-sum"
+      ~threshold_site:"3b-cancel-threshold" ~overflow_site:"3b-cancel-overflow" 1
+  @ decoded_outer_generated ()
+
+let expected_decoded_3a_generated () =
+  generated_at "decoded-projection"
+    [ ("redeemer_int_k", 0); ("redeemer_int", 0) ]
+  @ generated_at "3a-dispatch"
+      [ ("redeemer_first_equals_k", 0);
+        ("redeemer_first_equals", 0);
+        ("redeemer_second_equals_k", 0);
+        ("redeemer_second_equals", 0) ]
+  @ decoded_signer_generated "3a-claim-signer"
+  @ decoded_validity_generated ()
+  @ decoded_signer_generated "3a-cancel-signer"
+  @ decoded_outer_generated ()
+
+let expected_decoded_3a_loc_map () =
+  let stable name line = [ (name, loc line 2) ] in
+  let generated names line = List.map (fun name -> (name, loc line 2)) names in
+  stable "decoded-projection" 201
+  @ stable "3a-claim-branch" 207
+  @ stable "3a-cancel-branch" 208
+  @ stable "3a-dispatch" 209
+  @ generated
+      (generated_at "decoded-projection"
+         [ ("redeemer_int_k", 0); ("redeemer_int", 0) ])
+      201
+  @ generated
+      (generated_at "3a-dispatch"
+         [ ("redeemer_first_equals_k", 0);
+           ("redeemer_first_equals", 0);
+           ("redeemer_second_equals_k", 0);
+           ("redeemer_second_equals", 0) ])
+      209
+  @ stable "3a-claim-signer" 204
+  @ generated (decoded_signer_generated "3a-claim-signer") 204
+  @ stable "3a-claim-validity" 203
+  @ generated (decoded_validity_generated ()) 203
+  @ stable "3a-claim-done" 202
+  @ stable "3a-cancel-signer" 206
+  @ generated (decoded_signer_generated "3a-cancel-signer") 206
+  @ stable "3a-cancel-done" 205
+  @ generated (decoded_outer_generated ()) 200
+
+let test_decoded_context_3a _ =
+  let fragment = decoded_dispatch_fragment () in
+  let arts, locs = assert_artifacts fragment "decoded-3a.uplc" in
+  let valid_range = Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:100 () in
+  let claim =
+    context_with_redeemer ~redeemer:(data_i 0) ~valid_range
+      ~outputs:[ output ~address:"other" ~lovelace:1 ]
+      ~signatories:[ data_b "ben" ] ~lower:100
+  in
+  let cancel =
+    context_with_redeemer ~redeemer:(data_i 1) ~valid_range ~outputs:[]
+      ~signatories:[ data_b "cust" ] ~lower:100
+  in
+  assert_success_eval arts claim;
+  assert_success_eval arts cancel;
+  (* Cancel does not select the validity core, so malformed validity is
+     accepted; selecting Claim must decode and reject it. *)
+  assert_success_eval arts
+    (context_with_redeemer ~redeemer:(data_i 1) ~valid_range:(data_i 77)
+       ~outputs:[] ~signatories:[ data_b "cust" ] ~lower:100);
+  assert_failure_eval arts
+    (context_with_redeemer ~redeemer:(data_i 1) ~valid_range ~outputs:[]
+       ~signatories:[ data_b "cust"; data_i 7 ] ~lower:100);
+  assert_failure_eval arts
+    (context_with_redeemer ~redeemer:(data_i 1) ~valid_range ~outputs:[]
+       ~signatories:(data_b "cust" :: List.init 7 (fun _ -> data_b "x")
+                     @ [ data_i 7 ]) ~lower:100);
+  assert_failure_eval arts
+    (context_with_redeemer ~redeemer:(data_i 1) ~valid_range ~outputs:[]
+       ~signatories:(data_b "cust" :: List.init 7 (fun _ -> data_b "x")
+                     @ [ data_b "ninth" ]) ~lower:100);
+  assert_failure_eval arts
+    (context_with_redeemer ~redeemer:(data_i 0) ~valid_range:(data_i 77)
+       ~outputs:[] ~signatories:[ data_b "ben" ] ~lower:100);
+  assert_failure_eval arts
+    (context_with_redeemer ~redeemer:(data_i 9) ~valid_range ~outputs:[]
+       ~signatories:[ data_b "cust" ] ~lower:100);
+  assert_failure_eval arts
+    (context_with_redeemer ~redeemer:(data_b "bad") ~valid_range ~outputs:[]
+       ~signatories:[ data_b "cust" ] ~lower:100);
+  List.iter
+    (fun malformed -> assert_failure_eval arts malformed)
+    [ with_outer_tag 1 claim;
+      mutate_context_fields remove_last claim;
+      mutate_context_fields (fun fs -> fs @ [ data_i 9 ]) claim;
+      with_txinfo_tag 1 claim;
+      mutate_txinfo_fields remove_last claim;
+      mutate_txinfo_fields (fun fs -> fs @ [ data_i 9 ]) claim ];
+  (* Pin the current V3 schema, then build sentinels from its exported indices
+     so a decoder field-selection regression remains observable. *)
+  assert_equal ~printer:string_of_int 0 P.ScriptContext.txinfo_idx;
+  assert_equal ~printer:string_of_int 1 P.ScriptContext.redeemer_idx;
+  assert_equal ~printer:string_of_int 2 P.TxInfo.outputs;
+  assert_equal ~printer:string_of_int 7 P.TxInfo.valid_range;
+  assert_equal ~printer:string_of_int 8 P.TxInfo.signatories;
+  let sentinels =
+    let txinfo_fields =
+      List.init (P.TxInfo.treasury_donation + 1) (fun index ->
+          if index = P.TxInfo.outputs then
+            data_list [ output ~address:"sentinel-output" ~lovelace:1 ]
+          else if index = P.TxInfo.valid_range then valid_range
+          else if index = P.TxInfo.signatories then data_list [ data_b "cust" ]
+          else data_list [])
+    in
+    let txinfo = data_constr P.TxInfo.constr_tag txinfo_fields in
+    let script_info =
+      data_constr P.ScriptInfo.spending_tag
+        [ data_constr 0 [ data_b "sentinel-tx-id"; data_i 0 ];
+          data_constr P.Maybe.nothing_tag [] ]
+    in
+    let context_fields =
+      List.init (P.ScriptContext.script_info_idx + 1) (fun index ->
+          if index = P.ScriptContext.txinfo_idx then txinfo
+          else if index = P.ScriptContext.redeemer_idx then data_i 1
+          else if index = P.ScriptContext.script_info_idx then script_info
+          else data_list [])
+    in
+    data_constr P.ScriptContext.constr_tag context_fields
+  in
+  assert_success_eval arts sentinels;
+  let expected_generated = expected_decoded_3a_generated () in
+  let expected_loc_map = expected_decoded_3a_loc_map () in
+  assert_equal expected_loc_map locs.loc_map;
+  assert_equal expected_generated locs.use_site_names;
+  assert_equal expected_generated locs.use_site_names;
+  assert_equal expected_generated (List.map fst locs.use_locs);
+  assert_equal
+    (List.map (fun name -> (name, List.assoc name expected_loc_map))
+       expected_generated)
+    locs.use_locs;
+  let stable_names =
+    List.filter
+      (fun (name, _) -> not (List.mem name locs.use_site_names))
+      locs.loc_map
+    |> List.map fst
+  in
+  assert_equal
+    [ "decoded-projection"; "3a-claim-branch"; "3a-cancel-branch";
+      "3a-dispatch" ]
+    (List.filteri (fun index _ -> index < 4) stable_names);
+  assert_bool "callback peer evidence is retained in order"
+    (stable_names =
+     [ "decoded-projection"; "3a-claim-branch"; "3a-cancel-branch";
+       "3a-dispatch"; "3a-claim-signer"; "3a-claim-validity";
+       "3a-claim-done"; "3a-cancel-signer"; "3a-cancel-done" ]);
+  assert_equal 0 (count_prim C.PListLength (F.term fragment));
+  assert_no_tselect (F.term fragment);
+  assert_equal 1
+    (count_prim_containing C.PHeadList
+       (encoded_name "outputs_head_k") (F.term fragment));
+  List.iter
+    (fun role ->
+      assert_equal 1
+        (count_prim_containing C.PHeadList (encoded_name role)
+           (F.term fragment)))
+    [ "txinfo_head_k"; "redeemer_head_k"; "valid_range_head_k";
+      "signatories_head_k" ];
+  let decoder_null = generated_name "decoded-context" "shape_txinfo_null_k" 0 in
+  let prefix_ops, prefix_has_tselect =
+    match prefix_prims_before_cont decoder_null (F.term fragment) with
+    | Some value -> value
+    | None -> assert_failure "decoder-to-callback CPS boundary is missing"
+  in
+  let count op = List.length (List.filter (( = ) op) prefix_ops) in
+  assert_equal 2 (count C.PUnConstrData);
+  List.iter
+    (fun op -> assert_equal 0 (count op))
+    [ C.PUnIData; C.PUnListData; C.PUnBData; C.PListLength ];
+  assert_bool "outer decoder prefix has no TSelect" (not prefix_has_tselect);
+  Printf.printf "3A shared signer+validity dispatch sizes: %d/%d/%d\n%!"
+    (String.length arts.uplc_text)
+    (Option.value ~default:0 (Option.map String.length arts.uplc_compact_text))
+    (Option.value ~default:0 (Option.map String.length arts.source_map_v3));
+  let collision =
+    Printf.sprintf "a4g_%s_%s_%s_0"
+      (encoded_name "adabasic-a4g-s1") (encoded_name "collision-decoder")
+      (encoded_name "context_unconstr_k")
+  in
+  (match
+     F.with_decoded_context ~scope:(scope ()) ~context_var:"ctx"
+       ~decoder_use_site:(site "collision-decoder" 210)
+       ~stable_projection_site:None ~reject:"bad"
+       ~body:(fun _ ->
+         Ok (get (F.unit_success ~scope:(scope ()) ~site:(site collision 211))))
+   with
+   | Error e -> assert_equal "A4G-E-DUPLICATE-NAME" (F.error_code e)
+   | Ok _ -> assert_failure "outer/callback name collision was accepted")
+
+let test_decoded_context_3a_none_projection_collision _ =
+  let sc = scope () in
+  let fragment =
+    get
+      (F.with_decoded_context ~scope:sc ~context_var:"ctx"
+         ~decoder_use_site:(site "same-decoder-site" 240)
+         ~stable_projection_site:None ~reject:"bad"
+         ~body:(fun _ ->
+           F.unit_success ~scope:sc ~site:(site "same-decoder-site" 241)))
+  in
+  let locs = get (F.to_source_map_locs ~output_file:"same.uplc" fragment) in
+  assert_equal 1
+    (List.length
+       (List.filter (fun (name, _) -> name = "same-decoder-site") locs.loc_map));
+  assert_equal []
+    (List.filter (fun name -> name = "same-decoder-site") locs.use_site_names);
+  assert_bool "decoder use evidence is generated-only with no projection"
+    (List.exists
+       (fun name ->
+         String.length name > 0
+         && String.sub name 0 4 = "a4g_")
+       locs.use_site_names)
+
+let test_decoded_context_3a_ownership _ =
+  let sc = scope () in
+  let done_f = get (F.unit_success ~scope:sc ~site:(site "3a-owner-done" 220)) in
+  let owned_inside = ref None in
+  let closed_a =
+    get
+      (F.with_decoded_context ~scope:sc ~context_var:"ctx"
+         ~decoder_use_site:(site "3a-owner-a" 221)
+         ~stable_projection_site:None ~reject:"bad"
+         ~body:(fun context ->
+           let owned =
+             get
+               (F.signer_present_in_context ~context ~pkh:(Bytes.of_string "x")
+                  ~site:(site "3a-owned" 222) ~reject:"missing"
+                  ~success:done_f)
+           in
+           owned_inside := Some owned;
+           Ok done_f))
+  in
+  let owned_a =
+    match !owned_inside with
+    | Some fragment -> fragment
+    | None -> assert_failure "owned callback fragment was not captured"
+  in
+  let _ = F.term closed_a in
+  (try
+     let _ = F.term owned_a in
+     assert_failure "owned term unexpectedly unwrapped"
+   with Invalid_argument message ->
+     assert_equal "A4G-E-UNWRAPPED-CONTEXT" message
+   | _ -> assert_failure "owned term raised the wrong exception");
+  (match F.to_source_map_locs ~output_file:"owned.uplc" owned_a with
+   | Error e -> assert_equal "A4G-E-UNWRAPPED-CONTEXT" (F.error_code e)
+   | Ok _ -> assert_failure "owned source map unexpectedly accepted");
+  let expect_ownership result =
+    match result with
+    | Error e -> assert_equal "A4G-E-OWNERSHIP" (F.error_code e)
+    | Ok _ -> assert_failure "foreign owned fragment was accepted"
+  in
+  (* An owner-None callback and an identical-owner callback both close. *)
+  let none_closed =
+    get
+      (F.with_decoded_context ~scope:sc ~context_var:"ctx"
+         ~decoder_use_site:(site "3a-owner-none" 223)
+         ~stable_projection_site:None ~reject:"bad"
+         ~body:(fun _ -> Ok done_f))
+  in
+  let _ = F.term none_closed in
+  let same_owner_closed =
+    get
+      (F.with_decoded_context ~scope:sc ~context_var:"ctx"
+         ~decoder_use_site:(site "3a-owner-same" 224)
+         ~stable_projection_site:None ~reject:"bad"
+         ~body:(fun context ->
+           F.signer_present_in_context ~context ~pkh:(Bytes.of_string "same")
+             ~site:(site "3a-owner-same-peer" 225) ~reject:"missing"
+             ~success:done_f))
+  in
+  let _ = F.term same_owner_closed in
+  (* A callback cannot return an owned fragment from a different context. *)
+  expect_ownership
+    (F.with_decoded_context ~scope:sc ~context_var:"ctx"
+       ~decoder_use_site:(site "3a-owner-foreign-callback" 226)
+       ~stable_projection_site:None ~reject:"bad"
+       ~body:(fun _ -> Ok owned_a));
+  (* Both dispatch entry points reject an owned peer that is not theirs. *)
+  expect_ownership
+    (F.with_decoded_context ~scope:sc ~context_var:"ctx"
+       ~decoder_use_site:(site "3a-owner-foreign-dispatch" 227)
+       ~stable_projection_site:(Some (site "3a-owner-foreign-projection" 228))
+       ~reject:"bad"
+       ~body:(fun context ->
+         F.dispatch_redeemer_int_in_context ~context ~first_tag:0
+           ~first_branch_site:(site "3a-owner-first" 229)
+           ~first_branch:owned_a ~second_tag:1
+           ~second_branch_site:(site "3a-owner-second" 230)
+           ~second_branch:done_f ~dispatch_site:(site "3a-owner-dispatch" 231)
+           ~reject:"unknown"));
+  expect_ownership
+    (F.dispatch_redeemer_int ~scope:sc ~context_var:"ctx"
+       ~projection_site:(site "3a-owner-standalone-projection" 232)
+       ~first_tag:0 ~first_branch_site:(site "3a-owner-standalone-first" 233)
+       ~first_branch:owned_a ~second_tag:1
+       ~second_branch_site:(site "3a-owner-standalone-second" 234)
+       ~second_branch:done_f ~dispatch_site:(site "3a-owner-standalone" 235)
+       ~reject:"unknown")
+
+let test_decoded_context_3a_determinism _ =
+  let a = decoded_dispatch_fragment () in
+  let b = decoded_dispatch_fragment () in
+  assert_equal (Cps_pp.term_to_string (F.term a)) (Cps_pp.term_to_string (F.term b));
+  let la = get (F.to_source_map_locs ~output_file:"decoded-3a.uplc" a) in
+  let lb = get (F.to_source_map_locs ~output_file:"decoded-3a.uplc" b) in
+  assert_equal la.loc_map lb.loc_map;
+  assert_equal la.use_locs lb.use_locs;
+  assert_equal la.use_site_names lb.use_site_names
+
+let required_artifact_size label kind = function
+  | Some text -> String.length text
+  | None -> assert_failure (label ^ " is missing " ^ kind)
+
+let assert_size_triple_le label (arts : Backend_artifacts.t) pretty_bound
+    compact_bound map_bound =
+  let pretty = String.length arts.uplc_text in
+  let compact = required_artifact_size label "compact artifact" arts.uplc_compact_text in
+  let map = required_artifact_size label "source-map artifact" arts.source_map_v3 in
+  Printf.printf "%s sizes: %d/%d/%d\n%!" label pretty compact map;
+  assert_bool (label ^ " pretty budget") (pretty <= pretty_bound);
+  assert_bool (label ^ " compact budget") (compact <= compact_bound);
+  assert_bool (label ^ " source-map budget") (map <= map_bound)
+
+let assert_size_triple_lt label (arts : Backend_artifacts.t) pretty_bound
+    compact_bound map_bound =
+  let pretty = String.length arts.uplc_text in
+  let compact = required_artifact_size label "compact artifact" arts.uplc_compact_text in
+  let map = required_artifact_size label "source-map artifact" arts.source_map_v3 in
+  Printf.printf "%s sizes: %d/%d/%d\n%!" label pretty compact map;
+  assert_bool (label ^ " pretty budget") (pretty < pretty_bound);
+  assert_bool (label ^ " compact budget") (compact < compact_bound);
+  assert_bool (label ^ " source-map budget") (map < map_bound)
+
+let assert_shared_outer_decoder fragment decoder_site =
+  let target = generated_name decoder_site "shape_txinfo_null_k" 0 in
+  let prefix_ops, has_tselect =
+    match prefix_prims_before_cont target (F.term fragment) with
+    | Some value -> value
+    | None -> assert_failure "decoded-context prefix boundary is missing"
+  in
+  let count op = List.length (List.filter (( = ) op) prefix_ops) in
+  assert_equal 2 (count C.PUnConstrData);
+  List.iter (fun op -> assert_equal 0 (count op))
+    [ C.PUnIData; C.PUnListData; C.PUnBData; C.PListLength ];
+  assert_bool "decoded-context prefix has no TSelect" (not has_tselect)
+
+let assert_evidence_invariant fragment =
+  let locs = get (F.to_source_map_locs ~output_file:"3b.uplc" fragment) in
+  assert_bool "generated names are non-empty" (locs.use_site_names <> []);
+  assert_equal (List.map fst locs.use_locs) locs.use_site_names;
+  List.iter
+    (fun name -> assert_bool "generated use location is retained"
+       (List.mem_assoc name locs.loc_map))
+    locs.use_site_names;
+  locs
+
+let assert_artifacts_equal (first : Backend_artifacts.t)
+    (second : Backend_artifacts.t) =
+  assert_equal first.uplc_text second.uplc_text;
+  assert_equal first.uplc_compact_text second.uplc_compact_text;
+  assert_equal first.source_map_v3 second.source_map_v3;
+  assert_equal first.build_fingerprint second.build_fingerprint
+
+let test_decoded_context_3b_paid _ =
+  let fragment = decoded_paid_fragment () in
+  let arts, locs = assert_artifacts fragment "decoded-paid-3b.uplc" in
+  assert_size_triple_le "3B paid decode-once" arts 120_000 40_000 100_000;
+  let expected_generated = expected_decoded_3b_paid_generated () in
+  assert_exact_names expected_generated locs.use_site_names;
+  assert_exact_names expected_generated (List.map fst locs.use_locs);
+  let expected_use_locs =
+    expected_generated_use_locs
+      [ ("3b-paid-signer", 308, decoded_signer_generated "3b-paid-signer");
+        ( "3b-paid-validity", 307,
+          decoded_validity_generated_at "3b-paid-validity" );
+        ("3b-paid-projection", 302,
+         generated_at "3b-paid-projection" (list_sub paid_adapter_roles 0 2));
+        ("3b-paid-sum", 304,
+         generated_at "3b-paid-sum" (list_sub paid_adapter_roles 2 1));
+        ("3b-paid-threshold", 305,
+         generated_at "3b-paid-threshold" (list_sub paid_adapter_roles 3 4));
+        ("3b-paid-loop", 301,
+         generated_at "3b-paid-loop" (list_sub paid_adapter_roles 7 7));
+        ("3b-paid-overflow", 306,
+         generated_at "3b-paid-overflow" (list_sub paid_adapter_roles 14 2));
+        ("3b-paid-loop", 301,
+         generated_at "3b-paid-loop" (list_sub paid_adapter_roles 16 2));
+        ("3b-paid-sum", 304,
+         generated_at "3b-paid-sum" (list_sub paid_adapter_roles 18 2));
+        ("3b-paid-loop", 301,
+         generated_at "3b-paid-loop" (list_sub paid_adapter_roles 20 2));
+        ("3b-paid-projection", 302,
+         generated_at "3b-paid-projection" (list_sub paid_adapter_roles 22 22));
+        ("3b-paid-filter", 303,
+         generated_at "3b-paid-filter" (list_sub paid_adapter_roles 44 2));
+        ("3b-paid-sum", 304,
+         generated_at "3b-paid-sum" (list_sub paid_adapter_roles 46 2));
+        ("decoded-context", 200, decoded_outer_generated ()) ]
+  in
+  assert_exact_use_locs expected_use_locs locs.use_locs;
+  assert_shared_outer_decoder fragment "decoded-context";
+  assert_equal 0 (count_prim C.PListLength (F.term fragment));
+  assert_no_tselect (F.term fragment);
+  let locs = assert_evidence_invariant fragment in
+  List.iter
+    (fun name -> assert_bool "paid consumer site survives source map"
+       (List.mem_assoc name locs.loc_map))
+    [ "3b-paid-signer"; "3b-paid-validity"; "3b-paid-projection" ];
+  let second = decoded_paid_fragment () in
+  let second_arts, second_locs =
+    assert_artifacts second "decoded-paid-3b.uplc"
+  in
+  assert_equal (Cps_pp.term_to_string (F.term fragment))
+    (Cps_pp.term_to_string (F.term second));
+  assert_equal locs.loc_map second_locs.loc_map;
+  assert_equal locs.use_locs second_locs.use_locs;
+  assert_equal locs.use_site_names second_locs.use_site_names;
+  assert_artifacts_equal arts second_arts;
+  let valid_outputs =
+    [ output ~address:"other" ~lovelace:9;
+      output ~address:"ben" ~lovelace:2;
+      output ~address:"ben" ~lovelace:3 ]
+  in
+  let valid =
+    context_with_redeemer ~redeemer:(data_b "malformed")
+      ~valid_range:(Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:100 ())
+      ~outputs:valid_outputs ~signatories:[ data_b "ben" ] ~lower:100
+  in
+  assert_success_eval arts valid;
+  assert_failure_eval arts
+    (context_with_redeemer ~redeemer:(data_b "malformed")
+       ~valid_range:(Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:99 ())
+       ~outputs:valid_outputs ~signatories:[ data_b "ben" ] ~lower:99);
+  assert_failure_eval arts
+    (context_with_redeemer ~redeemer:(data_b "malformed")
+       ~valid_range:(Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:100 ())
+       ~outputs:[ output ~address:"ben" ~lovelace:4 ]
+       ~signatories:[ data_b "ben" ] ~lower:100);
+  assert_failure_eval arts
+    (context_with_redeemer ~redeemer:(data_b "malformed")
+       ~valid_range:(Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:100 ())
+       ~outputs:[ output ~address:"other" ~lovelace:8 ]
+       ~signatories:[ data_b "ben" ] ~lower:100);
+  assert_failure_eval arts
+    (context_with_redeemer ~redeemer:(data_b "malformed")
+       ~valid_range:(Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:100 ())
+       ~outputs:valid_outputs ~signatories:[] ~lower:100);
+  let at_position_8 =
+    List.init 7 (fun _ -> data_b "other") @ [ data_b "ben" ]
+  in
+  assert_success_eval arts
+    (context_with_redeemer ~redeemer:(data_b "malformed")
+       ~valid_range:(Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:100 ())
+       ~outputs:valid_outputs ~signatories:at_position_8 ~lower:100);
+  assert_failure_eval arts
+    (context_with_redeemer ~redeemer:(data_b "malformed")
+       ~valid_range:(Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:100 ())
+       ~outputs:valid_outputs
+       ~signatories:(at_position_8 @ [ data_b "ben" ]) ~lower:100);
+  assert_failure_eval arts
+    (context_with_redeemer ~redeemer:(data_b "malformed")
+       ~valid_range:(Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:100 ())
+       ~outputs:valid_outputs ~signatories:(data_b "ben" :: [ data_i 7 ])
+       ~lower:100);
+  let eight_outputs = List.init 8 (fun _ -> output ~address:"ben" ~lovelace:1) in
+  let eight =
+    context_with_redeemer ~redeemer:(data_b "malformed")
+      ~valid_range:(Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:100 ())
+      ~outputs:eight_outputs ~signatories:[ data_b "ben" ] ~lower:100
+  in
+  assert_success_eval arts eight;
+  assert_failure_eval arts
+    (context_with_redeemer ~redeemer:(data_b "malformed")
+       ~valid_range:(Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:100 ())
+       ~outputs:(eight_outputs @ [ data_i 7 ])
+       ~signatories:[ data_b "ben" ] ~lower:100);
+  assert_failure_eval arts
+    (context_with_redeemer ~redeemer:(data_b "malformed")
+       ~valid_range:(Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:100 ())
+       ~outputs:[ data_i 7 ] ~signatories:[ data_b "ben" ] ~lower:100);
+  let overflow_name = generated_name "3b-paid-overflow" "paid_overflow_bound_k" 0 in
+  (match find_cont overflow_name (F.term fragment) with
+   | Some ([ bound_result ], C.TIf (C.TVar tested, C.TError message, allowed),
+           C.TPrimApp (C.PLte, [ C.TVar _; C.TValue (C.VInt 0) ], continuation)) ->
+       assert_equal bound_result tested;
+       assert_equal overflow_name continuation;
+       assert_equal "3b too many outputs" message;
+       assert_equal 0 (count_prim C.PHeadList (C.TError message));
+       assert_equal 0 (count_prim C.PUnConstrData (C.TError message));
+       assert_bool "paid allowed branch decodes a head"
+         (count_prim C.PHeadList allowed > 0);
+       assert_bool "paid allowed branch decodes a TxOut"
+         (count_prim C.PUnConstrData allowed > 0)
+   | _ -> assert_failure "paid overflow is not checked before head decoding");
+  List.iter
+    (fun name -> assert_bool "paid source site survives" (List.mem_assoc name locs.loc_map))
+    [ "3b-paid-success"; "3b-paid-loop"; "3b-paid-projection";
+      "3b-paid-filter"; "3b-paid-sum"; "3b-paid-threshold";
+      "3b-paid-overflow"; "3b-paid-signer"; "3b-paid-validity" ];
+  List.iter
+    (fun malformed -> assert_failure_eval arts malformed)
+    [ with_outer_tag 1 valid; mutate_context_fields remove_last valid;
+      mutate_context_fields (fun fs -> fs @ [ data_i 7 ]) valid;
+      with_txinfo_tag 1 valid; mutate_txinfo_fields remove_last valid;
+      mutate_txinfo_fields (fun fs -> fs @ [ data_i 7 ]) valid ]
+
+let test_decoded_context_3b_count_dispatch _ =
+  let fragment = decoded_count_dispatch_fragment () in
+  let arts, locs = assert_artifacts fragment "decoded-count-dispatch-3b.uplc" in
+  assert_size_triple_lt "3B count dispatch decode-once" arts 150_000 80_000 100_000;
+  let expected_generated = expected_decoded_3b_count_generated () in
+  assert_exact_names expected_generated locs.use_site_names;
+  assert_exact_names expected_generated (List.map fst locs.use_locs);
+  let expected_use_locs =
+    expected_generated_use_locs
+      ( [ ("3b-count-projection", 320,
+         generated_at "3b-count-projection"
+           [ ("redeemer_int_k", 0); ("redeemer_int", 0) ]);
+        ("3b-count-dispatch", 342,
+         generated_at "3b-count-dispatch"
+           [ ("redeemer_first_equals_k", 0);
+             ("redeemer_first_equals", 0);
+             ("redeemer_second_equals_k", 0);
+             ("redeemer_second_equals", 0) ]); ]
+      @ count_adapter_use_groups ~loop_site:"3b-claim-loop" ~loop_line:322
+          ~membership_site:"3b-claim-membership" ~membership_line:323
+          ~sum_site:"3b-claim-sum" ~sum_line:324
+          ~threshold_site:"3b-claim-threshold" ~threshold_line:325
+          ~overflow_site:"3b-claim-overflow" ~overflow_line:326 3
+      @ count_adapter_use_groups ~loop_site:"3b-cancel-loop" ~loop_line:331
+          ~membership_site:"3b-cancel-membership" ~membership_line:332
+          ~sum_site:"3b-cancel-sum" ~sum_line:333
+          ~threshold_site:"3b-cancel-threshold" ~threshold_line:334
+          ~overflow_site:"3b-cancel-overflow" ~overflow_line:335 1
+      @ [ ("decoded-context", 200, decoded_outer_generated ()) ] )
+  in
+  assert_exact_use_locs expected_use_locs locs.use_locs;
+  assert_shared_outer_decoder fragment "decoded-context";
+  assert_equal 0 (count_prim C.PListLength (F.term fragment));
+  assert_no_tselect (F.term fragment);
+  assert_equal 2 (count_prim C.PUnListData (F.term fragment));
+  assert_equal 1
+    (count_prim_containing C.PUnListData
+       (generated_name "3b-claim-loop" "signers_list_k" 0) (F.term fragment));
+  assert_equal 1
+    (count_prim_containing C.PUnListData
+       (generated_name "3b-cancel-loop" "signers_list_k" 0) (F.term fragment));
+  let assert_count_overflow prefix =
+    let overflow_name = generated_name (prefix ^ "-overflow") "signer_overflow_bound_k" 0 in
+    match find_cont overflow_name (F.term fragment) with
+    | Some
+        ([ bound_result ], C.TIf (C.TVar tested, C.TError message, allowed),
+         C.TPrimApp (C.PLte, [ C.TVar _; C.TValue (C.VInt 0) ], continuation)) ->
+        assert_equal bound_result tested;
+        assert_equal overflow_name continuation;
+        assert_equal (prefix ^ " too many signers") message;
+        assert_equal 0 (count_prim C.PHeadList (C.TError message));
+        assert_equal 0 (count_prim C.PUnBData (C.TError message));
+        assert_bool (prefix ^ " allowed branch decodes a head")
+          (count_prim C.PHeadList allowed > 0);
+        assert_bool (prefix ^ " allowed branch decodes bytes")
+          (count_prim C.PUnBData allowed > 0)
+    | _ -> assert_failure (prefix ^ " overflow is not checked before head decoding")
+  in
+  assert_count_overflow "3b-claim";
+  assert_count_overflow "3b-cancel";
+  ignore (assert_evidence_invariant fragment);
+  List.iter
+    (fun name -> assert_bool "both count peer sites survive source map"
+       (List.mem_assoc name locs.loc_map))
+    [ "3b-claim-loop"; "3b-claim-membership"; "3b-cancel-loop";
+      "3b-cancel-membership"; "3b-claim-branch"; "3b-cancel-branch" ];
+  let second = decoded_count_dispatch_fragment () in
+  let second_arts, second_locs =
+    assert_artifacts second "decoded-count-dispatch-3b.uplc"
+  in
+  assert_equal (Cps_pp.term_to_string (F.term fragment))
+    (Cps_pp.term_to_string (F.term second));
+  assert_equal locs.loc_map second_locs.loc_map;
+  assert_equal locs.use_locs second_locs.use_locs;
+  assert_equal locs.use_site_names second_locs.use_site_names;
+  assert_artifacts_equal arts second_arts;
+  let range = Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:0 () in
+  let ctx redeemer ~outputs ~valid_range ~signatories =
+    context_with_redeemer ~redeemer ~valid_range ~outputs ~signatories ~lower:0
+  in
+  assert_success_eval arts
+    (ctx (data_i 7) ~outputs:[] ~valid_range:range
+       ~signatories:[ data_b "alice"; data_b "bob" ]);
+  assert_failure_eval arts
+    (ctx (data_i 7) ~outputs:[] ~valid_range:range
+       ~signatories:[ data_b "alice" ]);
+  assert_success_eval arts
+    (ctx (data_i 9) ~outputs:[] ~valid_range:range
+       ~signatories:[ data_b "custodian" ]);
+  assert_failure_eval arts
+    (ctx (data_i 9) ~outputs:[] ~valid_range:range ~signatories:[]);
+  assert_failure_eval arts
+    (ctx (data_i 7) ~outputs:[] ~valid_range:range
+       ~signatories:[ data_b "alice"; data_b "alice" ]);
+  assert_success_eval arts
+    (ctx (data_i 7) ~outputs:[] ~valid_range:range
+       ~signatories:[ data_b "alice"; data_b "alice"; data_b "bob" ]);
+  let at_position_8 =
+    List.init 7 (fun _ -> data_b "other") @ [ data_b "custodian" ]
+  in
+  assert_success_eval arts
+    (ctx (data_i 9) ~outputs:[] ~valid_range:range ~signatories:at_position_8);
+  assert_failure_eval arts
+    (ctx (data_i 9) ~outputs:[] ~valid_range:range
+       ~signatories:(at_position_8 @ [ data_b "custodian" ]));
+  assert_failure_eval arts
+    (ctx (data_i 9) ~outputs:[] ~valid_range:range
+       ~signatories:(data_b "custodian" :: [ data_i 7 ]));
+  assert_success_eval arts
+    (ctx (data_i 7) ~outputs:[ data_i 7 ] ~valid_range:(data_i 7)
+       ~signatories:[ data_b "alice"; data_b "bob" ]);
+  List.iter
+    (fun redeemer ->
+      assert_failure_eval arts
+        (ctx redeemer ~outputs:[] ~valid_range:range
+           ~signatories:[ data_b "alice"; data_b "bob" ]))
+    [ data_i 8; data_b "malformed" ];
+  let valid = ctx (data_i 7) ~outputs:[] ~valid_range:range
+      ~signatories:[ data_b "alice"; data_b "bob" ] in
+  List.iter
+    (fun malformed -> assert_failure_eval arts malformed)
+    [ with_outer_tag 1 valid; mutate_context_fields remove_last valid;
+      mutate_context_fields (fun fs -> fs @ [ data_i 7 ]) valid;
+      with_txinfo_tag 1 valid; mutate_txinfo_fields remove_last valid;
+      mutate_txinfo_fields (fun fs -> fs @ [ data_i 7 ]) valid ];
+  let a = decoded_count_dispatch_fragment () in
+  let b = decoded_count_dispatch_fragment () in
+  assert_equal (Cps_pp.term_to_string (F.term a)) (Cps_pp.term_to_string (F.term b));
+  let la = get (F.to_source_map_locs ~output_file:"same-3b.uplc" a) in
+  let lb = get (F.to_source_map_locs ~output_file:"same-3b.uplc" b) in
+  assert_equal la.loc_map lb.loc_map;
+  assert_equal la.use_locs lb.use_locs;
+  assert_equal la.use_site_names lb.use_site_names
+
+let test_decoded_context_3b_owner_adapters _ =
+  let sc = scope () in
+  let done_f = get (F.unit_success ~scope:sc ~site:(site "3b-owner-done" 360)) in
+  let context_a = ref None in
+  let context_b = ref None in
+  let owned_a = ref None in
+  let make_paid context_slot fragment_slot =
+    get
+      (F.with_decoded_context ~scope:sc ~context_var:"ctx"
+         ~decoder_use_site:(site "3b-owner-identical-decoder" 361)
+         ~stable_projection_site:None
+         ~reject:"bad" ~body:(fun context ->
+           context_slot := Some context;
+           let owned =
+             get
+               (F.bounded_value_paid_to_at_least_in_context ~context
+                  ~beneficiary_credential:(Bytes.of_string "ben") ~minimum:0
+                  ~max_outputs:0 ~loop_site:(site "3b-owner-identical-loop" 362)
+                  ~projection_site:(site "3b-owner-identical-projection" 363)
+                  ~filter_site:(site "3b-owner-identical-filter" 364)
+                  ~sum_site:(site "3b-owner-identical-sum" 365)
+                  ~threshold_site:(site "3b-owner-identical-threshold" 366)
+                  ~overflow_site:(site "3b-owner-identical-overflow" 367)
+                  ~reject:"reject" ~overflow_reject:"overflow" ~success:done_f)
+           in
+           fragment_slot := Some owned;
+           Ok done_f))
+  in
+  let _closed_a = make_paid context_a owned_a in
+  let _closed_b = make_paid context_b (ref None) in
+  let context_a = Option.get !context_a in
+  let context_b = Option.get !context_b in
+  let owned_a = Option.get !owned_a in
+  let _closed_count_none =
+    get
+      (F.with_decoded_context ~scope:sc ~context_var:"ctx"
+         ~decoder_use_site:(site "3b-owner-count-none-decoder" 385)
+         ~stable_projection_site:None ~reject:"bad"
+         ~body:(fun context ->
+           F.bounded_authorized_signer_count_at_least_in_context ~context
+             ~authorized:[ Bytes.of_string "alice" ] ~threshold:1
+             ~max_signatories:8 ~loop_site:(site "3b-owner-count-none-loop" 386)
+             ~membership_site:(site "3b-owner-count-none-membership" 387)
+             ~sum_site:(site "3b-owner-count-none-sum" 388)
+             ~threshold_site:(site "3b-owner-count-none-threshold" 389)
+             ~overflow_site:(site "3b-owner-count-none-overflow" 390)
+             ~reject:"reject" ~overflow_reject:"overflow" ~success:done_f))
+  in
+  let owned_count =
+    get
+      (F.bounded_authorized_signer_count_at_least_in_context ~context:context_a
+         ~authorized:[ Bytes.of_string "alice" ] ~threshold:1
+         ~max_signatories:8 ~loop_site:(site "3b-owner-count-owned-loop" 391)
+         ~membership_site:(site "3b-owner-count-owned-membership" 392)
+         ~sum_site:(site "3b-owner-count-owned-sum" 393)
+         ~threshold_site:(site "3b-owner-count-owned-threshold" 394)
+         ~overflow_site:(site "3b-owner-count-owned-overflow" 395)
+         ~reject:"reject" ~overflow_reject:"overflow" ~success:done_f)
+  in
+  ignore
+    (get
+       (F.bounded_authorized_signer_count_at_least_in_context ~context:context_a
+          ~authorized:[ Bytes.of_string "alice" ] ~threshold:1
+          ~max_signatories:8 ~loop_site:(site "3b-owner-count-chain-loop" 407)
+          ~membership_site:(site "3b-owner-count-chain-membership" 408)
+          ~sum_site:(site "3b-owner-count-chain-sum" 409)
+          ~threshold_site:(site "3b-owner-count-chain-threshold" 410)
+          ~overflow_site:(site "3b-owner-count-chain-overflow" 411)
+          ~reject:"reject" ~overflow_reject:"overflow" ~success:owned_count));
+  let expect_ownership result =
+    match result with
+    | Error e -> assert_equal "A4G-E-OWNERSHIP" (F.error_code e)
+    | Ok _ -> assert_failure "foreign context adapter fragment was accepted"
+  in
+  (* Standalone fragments and same-owner fragments are both valid downstreams. *)
+  ignore
+    (get
+       (F.bounded_value_paid_to_at_least_in_context ~context:context_a
+          ~beneficiary_credential:(Bytes.of_string "ben") ~minimum:0
+          ~max_outputs:0 ~loop_site:(site "3b-owner-none-loop" 368)
+          ~projection_site:(site "3b-owner-none-projection" 369)
+          ~filter_site:(site "3b-owner-none-filter" 370)
+          ~sum_site:(site "3b-owner-none-sum" 371)
+          ~threshold_site:(site "3b-owner-none-threshold" 372)
+          ~overflow_site:(site "3b-owner-none-overflow" 373)
+          ~reject:"reject" ~overflow_reject:"overflow" ~success:done_f));
+  ignore
+    (get
+       (F.bounded_value_paid_to_at_least_in_context ~context:context_a
+          ~beneficiary_credential:(Bytes.of_string "ben") ~minimum:0
+          ~max_outputs:0 ~loop_site:(site "3b-owner-same-loop" 374)
+          ~projection_site:(site "3b-owner-same-projection" 375)
+          ~filter_site:(site "3b-owner-same-filter" 376)
+          ~sum_site:(site "3b-owner-same-sum" 377)
+          ~threshold_site:(site "3b-owner-same-threshold" 378)
+          ~overflow_site:(site "3b-owner-same-overflow" 379)
+          ~reject:"reject" ~overflow_reject:"overflow" ~success:owned_a));
+  expect_ownership
+    (F.bounded_value_paid_to_at_least_in_context ~context:context_b
+       ~beneficiary_credential:(Bytes.of_string "ben") ~minimum:0
+       ~max_outputs:0 ~loop_site:(site "3b-owner-foreign-loop" 374)
+       ~projection_site:(site "3b-owner-foreign-projection" 375)
+       ~filter_site:(site "3b-owner-foreign-filter" 376)
+       ~sum_site:(site "3b-owner-foreign-sum" 377)
+       ~threshold_site:(site "3b-owner-foreign-threshold" 378)
+       ~overflow_site:(site "3b-owner-foreign-overflow" 379)
+       ~reject:"reject" ~overflow_reject:"overflow"
+       ~success:owned_a);
+  expect_ownership
+    (F.bounded_authorized_signer_count_at_least_in_context ~context:context_b
+       ~authorized:[ Bytes.of_string "alice" ] ~threshold:1 ~max_signatories:8
+       ~loop_site:(site "3b-owner-count-loop" 380)
+       ~membership_site:(site "3b-owner-count-membership" 381)
+       ~sum_site:(site "3b-owner-count-sum" 382)
+       ~threshold_site:(site "3b-owner-count-threshold" 383)
+       ~overflow_site:(site "3b-owner-count-overflow" 384)
+       ~reject:"reject" ~overflow_reject:"overflow"
+       ~success:owned_a)
+  ; expect_ownership
+      (F.bounded_value_paid_to_at_least ~scope:sc ~context_var:"ctx"
+         ~beneficiary_credential:(Bytes.of_string "ben") ~minimum:0
+         ~max_outputs:0 ~loop_site:(site "3b-owner-standalone-paid-loop" 396)
+         ~projection_site:(site "3b-owner-standalone-paid-projection" 397)
+         ~filter_site:(site "3b-owner-standalone-paid-filter" 398)
+         ~sum_site:(site "3b-owner-standalone-paid-sum" 399)
+         ~threshold_site:(site "3b-owner-standalone-paid-threshold" 400)
+         ~overflow_site:(site "3b-owner-standalone-paid-overflow" 401)
+         ~reject:"reject" ~overflow_reject:"overflow" ~success:owned_a)
+  ; expect_ownership
+      (F.bounded_authorized_signer_count_at_least ~scope:sc ~context_var:"ctx"
+         ~authorized:[ Bytes.of_string "alice" ] ~threshold:1
+         ~max_signatories:8 ~loop_site:(site "3b-owner-standalone-count-loop" 402)
+         ~membership_site:(site "3b-owner-standalone-count-membership" 403)
+         ~sum_site:(site "3b-owner-standalone-count-sum" 404)
+         ~threshold_site:(site "3b-owner-standalone-count-threshold" 405)
+         ~overflow_site:(site "3b-owner-standalone-count-overflow" 406)
+         ~reject:"reject" ~overflow_reject:"overflow" ~success:owned_count)
+  ; (try
+       ignore (F.term owned_a);
+       assert_failure "escaped owned paid term unexpectedly unwrapped"
+     with Invalid_argument message ->
+       assert_equal "A4G-E-UNWRAPPED-CONTEXT" message)
+  ; (match F.to_source_map_locs ~output_file:"escaped-paid.uplc" owned_a with
+     | Error e -> assert_equal "A4G-E-UNWRAPPED-CONTEXT" (F.error_code e)
+     | Ok _ -> assert_failure "escaped owned paid source map unexpectedly accepted")
+  ; (try
+       ignore (F.term owned_count);
+       assert_failure "escaped owned count term unexpectedly unwrapped"
+     with Invalid_argument message ->
+       assert_equal "A4G-E-UNWRAPPED-CONTEXT" message)
+  ; (match F.to_source_map_locs ~output_file:"escaped-count.uplc" owned_count with
+     | Error e -> assert_equal "A4G-E-UNWRAPPED-CONTEXT" (F.error_code e)
+     | Ok _ -> assert_failure "escaped owned count source map unexpectedly accepted")
+
+let test_decoded_context_3b_validation _ =
+  let sc = scope () in
+  let done_f = get (F.unit_success ~scope:sc ~site:(site "3b-validation-done" 390)) in
+  let foreign_slot = ref None in
+  let _foreign_closed =
+    get
+      (F.with_decoded_context ~scope:sc ~context_var:"ctx"
+         ~decoder_use_site:(site "3b-validation-foreign-decoder" 391)
+         ~stable_projection_site:None ~reject:"bad context"
+         ~body:(fun context ->
+           let foreign =
+             get
+               (F.bounded_value_paid_to_at_least_in_context ~context
+                  ~beneficiary_credential:(Bytes.of_string "ben") ~minimum:0
+                  ~max_outputs:0 ~loop_site:(site "3b-validation-foreign-loop" 392)
+                  ~projection_site:(site "3b-validation-foreign-projection" 393)
+                  ~filter_site:(site "3b-validation-foreign-filter" 394)
+                  ~sum_site:(site "3b-validation-foreign-sum" 395)
+                  ~threshold_site:(site "3b-validation-foreign-threshold" 396)
+                  ~overflow_site:(site "3b-validation-foreign-overflow" 397)
+                  ~reject:"reject" ~overflow_reject:"overflow" ~success:done_f)
+           in
+           foreign_slot := Some foreign;
+           Ok done_f))
+  in
+  let foreign = Option.get !foreign_slot in
+  let call_paid ?(minimum = 0) ?(max_outputs = 0) ?(reject = "reject")
+      ?(overflow_reject = "overflow") ?(success = done_f) () =
+    F.with_decoded_context ~scope:sc ~context_var:"ctx"
+      ~decoder_use_site:(site "3b-validation-decoder" 391)
+      ~stable_projection_site:None ~reject:"bad context"
+      ~body:(fun context ->
+        F.bounded_value_paid_to_at_least_in_context ~context
+          ~beneficiary_credential:(Bytes.of_string "ben") ~minimum ~max_outputs
+          ~loop_site:(site "3b-validation-loop" 392)
+          ~projection_site:(site "3b-validation-projection" 393)
+          ~filter_site:(site "3b-validation-filter" 394)
+          ~sum_site:(site "3b-validation-sum" 395)
+          ~threshold_site:(site "3b-validation-threshold" 396)
+          ~overflow_site:(site "3b-validation-overflow" 397)
+          ~reject ~overflow_reject ~success)
+  in
+  let expect code result =
+    match result with
+    | Error e -> assert_equal code (F.error_code e)
+    | Ok _ -> assert_failure (code ^ " input unexpectedly accepted")
+  in
+  expect "A4G-E-MINIMUM" (call_paid ~minimum:(-1) ());
+  expect "A4G-E-MAX-OUTPUTS" (call_paid ~max_outputs:(-1) ());
+  expect "A4G-E-MAX-OUTPUTS" (call_paid ~max_outputs:9 ());
+  expect "A4G-E-MESSAGE" (call_paid ~reject:"" ());
+  expect "A4G-E-MESSAGE" (call_paid ~overflow_reject:"" ());
+  expect "A4G-E-MINIMUM" (call_paid ~minimum:(-1) ~success:foreign ());
+  expect "A4G-E-MAX-OUTPUTS" (call_paid ~max_outputs:(-1) ~success:foreign ());
+  let call_count ?(reject = "reject") ?(overflow_reject = "overflow")
+      ?(success = done_f) authorized threshold max_signatories =
+    F.with_decoded_context ~scope:sc ~context_var:"ctx"
+      ~decoder_use_site:(site "3b-validation-count-decoder" 398)
+      ~stable_projection_site:None ~reject:"bad context"
+      ~body:(fun context ->
+        F.bounded_authorized_signer_count_at_least_in_context ~context
+          ~authorized ~threshold ~max_signatories
+          ~loop_site:(site "3b-validation-count-loop" 399)
+          ~membership_site:(site "3b-validation-count-membership" 400)
+          ~sum_site:(site "3b-validation-count-sum" 401)
+          ~threshold_site:(site "3b-validation-count-threshold" 402)
+          ~overflow_site:(site "3b-validation-count-overflow" 403)
+          ~reject ~overflow_reject ~success)
+  in
+  expect "A4G-E-AUTHORIZED" (call_count [] 1 8);
+  expect "A4G-E-AUTHORIZED" (call_count [ Bytes.empty ] 1 8);
+  expect "A4G-E-DUPLICATE-AUTHORIZED"
+    (call_count [ Bytes.of_string "a"; Bytes.of_string "a" ] 1 8);
+  expect "A4G-E-AUTHORIZED"
+    (call_count
+       (List.init 9 (fun index -> Bytes.of_string ("k" ^ string_of_int index)))
+       1 8);
+  expect "A4G-E-THRESHOLD" (call_count [ Bytes.of_string "a" ] 0 8);
+  expect "A4G-E-THRESHOLD" (call_count [ Bytes.of_string "a" ] 2 8);
+  expect "A4G-E-MAX-SIGNATORIES"
+    (call_count [ Bytes.of_string "a" ] 1 9);
+  expect "A4G-E-MAX-SIGNATORIES"
+    (call_count [ Bytes.of_string "a" ] 1 (-1));
+  expect "A4G-E-MESSAGE"
+    (call_count ~reject:"" [ Bytes.of_string "a" ] 1 8);
+  expect "A4G-E-MESSAGE"
+    (call_count ~overflow_reject:"" [ Bytes.of_string "a" ] 1 8);
+  expect "A4G-E-AUTHORIZED"
+    (call_count ~success:foreign [] 1 8);
+  expect "A4G-E-THRESHOLD"
+    (call_count ~success:foreign [ Bytes.of_string "a" ] 2 8);
+  expect "A4G-E-MAX-SIGNATORIES"
+    (call_count ~success:foreign [ Bytes.of_string "a" ] 1 (-1))
+
 let suite =
   "residual_sc_fragment"
   >::: [ "validation is total" >:: test_validation_total;
@@ -1172,6 +2523,17 @@ let suite =
          "signer count live semantics" >:: test_signer_count_live_semantics;
          "signer count shape size determinism"
          >:: test_signer_count_shape_size_and_determinism;
-         "sizes attribution determinism" >:: test_sizes_attribution_and_determinism ]
+         "sizes attribution determinism" >:: test_sizes_attribution_and_determinism;
+         "decoded context 3A" >:: test_decoded_context_3a;
+         "decoded context 3A none projection collision"
+         >:: test_decoded_context_3a_none_projection_collision;
+         "decoded context 3A ownership" >:: test_decoded_context_3a_ownership;
+         "decoded context 3A determinism" >:: test_decoded_context_3a_determinism;
+         "decoded context 3B paid" >:: test_decoded_context_3b_paid;
+         "decoded context 3B count dispatch"
+         >:: test_decoded_context_3b_count_dispatch;
+         "decoded context 3B owner adapters"
+         >:: test_decoded_context_3b_owner_adapters;
+         "decoded context 3B validation" >:: test_decoded_context_3b_validation ]
 
 let () = run_test_tt_main suite

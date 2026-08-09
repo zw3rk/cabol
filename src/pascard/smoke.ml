@@ -424,8 +424,19 @@ let effective_purpose ?purpose (prog : Ast.program) :
         (Option.value prog.purpose
            ~default:Cabol_kernel.Script_context.Spending)
 
-(** Compile a host [Ast.program]: lower via [Lower.to_cps], then
-    [Compile.compile_from_cps] under [No_fields].
+let compile_cardano_plan (plan : Lower.cardano_plan) :
+    Compile.compile_outcome =
+  match plan with
+  | Lower.Scalar { signers; deadline; paid } ->
+      Cabol_backend.Residual_sc_pred.compile_residual_sc_legs ~signers
+        ?deadline ?paid ()
+  | Lower.Threshold { threshold; authorized } ->
+      Cabol_backend.Residual_sc_pred.compile_signer_count_ge ~authorized
+        ~threshold ()
+
+(** Compile a host [Ast.program] through [Lower.lower_program]. Ordinary plans
+    continue through [Compile.compile_from_cps] under [No_fields]; canonical
+    Cardano plans route to the shared residual predicate builders.
 
     On lower failure, returns [artifacts = None] with a single Error
     diagnostic (code [PC-LOWER]). Purpose stamp: program field (default
@@ -433,7 +444,7 @@ let effective_purpose ?purpose (prog : Ast.program) :
 let compile_program ?config ?purpose (prog : Ast.program) :
     Compile.compile_outcome =
   let config = Option.value config ~default:(default_config ()) in
-  match Lower.to_cps prog with
+  match Lower.lower_program prog with
   | Error msg ->
       {
         artifacts = None;
@@ -443,22 +454,78 @@ let compile_program ?config ?purpose (prog : Ast.program) :
               ~language_id ~origin:Diagnostic.Lowering ();
           ];
       }
-  | Ok cps ->
+  | Ok (Lower.Cps cps) ->
       let purpose = effective_purpose ?purpose prog in
       let input = make_input ~purpose cps in
       Compile.compile_from_cps config input
+  | Ok (Lower.Cardano plan) ->
+      if
+        effective_purpose ?purpose prog
+        <> Some Cabol_kernel.Script_context.Spending
+      then
+        {
+          artifacts = None;
+          diagnostics =
+            [
+              Diagnostic.error ~code:"PC-LOWER"
+                ~message:
+                  "PasCard lower: canonical residual Cardano predicates \
+                   require effective purpose Some Spending"
+                ~language_id ~origin:Diagnostic.Lowering ();
+            ];
+        }
+      else compile_cardano_plan plan
+
+let rec has_cardano_predicate = function
+  | Ast.Require_cardano _ -> true
+  | Ast.If (_, then_branch, else_branch) ->
+      has_cardano_predicate then_branch || has_cardano_predicate else_branch
+  | Ast.Seq (first, rest) ->
+      has_cardano_predicate first || has_cardano_predicate rest
+  | Ast.Let (_, _, body) -> has_cardano_predicate body
+  | Ast.Case { arms; default; _ } ->
+      List.exists (fun (_, body) -> has_cardano_predicate body) arms
+      || has_cardano_predicate default
+  | Ast.Accept
+  | Ast.Reject _
+  | Ast.Require _
+  | Ast.RequireLovelaceLeq _
+  | Ast.RequireValueLeq _
+  | Ast.Call_stmt _ ->
+      false
+
+let compile_parsed_source ?config ?purpose (src : string)
+    (prog : Ast.program) : Compile.compile_outcome =
+  match Recovery_vault.compile_checked_source src with
+  | Ok compiled -> { artifacts = Some compiled.artifact.backend; diagnostics = [] }
+  | Error _ when not (has_cardano_predicate prog.body) ->
+      compile_program ?config ?purpose prog
+  | Error _ ->
+      (match Residual_sc_surface.classify ?purpose src with
+       | Residual_sc_surface.Classified_error msg ->
+           Residual_sc_surface.error_outcome msg
+       | Residual_sc_surface.Classified_residual
+           (Backend_artifacts.Fixture_residual, legs) ->
+           Residual_sc_surface.compile_legs
+             ~residual_mode:Backend_artifacts.Fixture_residual legs
+       | Residual_sc_surface.Classified_residual
+           ((Backend_artifacts.Residual | Backend_artifacts.Host_fold), _)
+       | Residual_sc_surface.Classified_not_residual ->
+           compile_program ?config ?purpose prog)
 
 (** C01 step 5: parse line-oriented source, then [compile_program].
 
     Parse failure → [artifacts = None] + [PC-PARSE] Error diagnostic. *)
 let compile_source ?config ?purpose (src : string) :
     Compile.compile_outcome =
-  (* W8-001: residual SC surface require-tx-* forms route to Residual_sc_pred. *)
-  match Residual_sc_surface.try_compile ?purpose src with
-  | Some out -> out
-  | None -> (
-      match Parse.of_string src with
-      | Error msg ->
+  match Parse.of_string src with
+  | Ok prog -> compile_parsed_source ?config ?purpose src prog
+  | Error msg -> (
+      (* Keep the compatibility parser as the precise guard for malformed
+         residual scaffolding and its established diagnostics. *)
+      match Residual_sc_surface.try_compile ?purpose src with
+      | Some out -> out
+      | None ->
           {
             artifacts = None;
             diagnostics =
@@ -466,8 +533,7 @@ let compile_source ?config ?purpose (src : string) :
                 Diagnostic.error ~code:"PC-PARSE" ~message:msg
                   ~language_id ~origin:Diagnostic.Parser ();
               ];
-          }
-      | Ok prog -> compile_program ?config ?purpose prog)
+          })
 
 (** Parse [path] then [compile_program].
 

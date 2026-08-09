@@ -1,0 +1,202 @@
+(** Language-owned, checked AdaBasic core.
+
+    This IR contains no evaluator, CPS node, backend term, or host-folding
+    operation.  Every expression and statement keeps its source span. *)
+
+[@@@warning "-30"]
+
+type typ =
+  | Integer
+  | Boolean
+  | ByteString
+  | PosixTime
+  | Lovelace
+  | PaymentKeyHash
+  | Credential
+  | TxOutput
+  | Enum of type_ref
+  | Record of type_ref
+  | List of type_ref * typ * Z.t
+
+and type_ref = {
+  name : string;
+  span : Syntax.span;
+}
+
+type enum_constructor = {
+  enum_name : string;
+  name : string;
+  span : Syntax.span;
+}
+
+type enum_declaration = {
+  enum_name : string;
+  constructors : enum_constructor list;
+  span : Syntax.span;
+}
+
+type record_field = {
+  record_name : string;
+  field_name : string;
+  typ : typ;
+  span : Syntax.span;
+}
+
+type record_declaration = {
+  record_name : string;
+  fields : record_field list;
+  span : Syntax.span;
+}
+
+type list_declaration = {
+  list_name : string;
+  element_type : typ;
+  max_size : Z.t;
+  span : Syntax.span;
+}
+
+type type_declaration =
+  | Enum_declaration of enum_declaration
+  | Record_declaration of record_declaration
+  | List_declaration of list_declaration
+
+type ty = typ
+
+type purpose =
+  | Spending
+  | Minting
+  | Certifying
+  | Rewarding
+  | Voting
+  | Proposing
+
+type target = PlutusV3
+
+type binding_kind =
+  | Parameter
+  | Dim
+  | Let
+  | Const
+  | Loop_variable
+
+type binding = {
+  declared_name : string;
+  typ : typ;
+  kind : binding_kind;
+  span : Syntax.span;
+}
+
+type function_parameter = {
+  declared_name : string;
+  typ : typ;
+  span : Syntax.span;
+}
+
+type function_signature = {
+  name : string;
+  parameters : function_parameter list;
+  return_type : typ;
+  span : Syntax.span;
+}
+
+type unary_operator =
+  | Negate
+  | Positive
+
+type binary_operator =
+  | Multiply
+  | Divide
+  | Add
+  | Subtract
+  | Equal
+  | Not_equal
+  | Less
+  | Less_equal
+  | Greater
+  | Greater_equal
+  | And
+  | Or
+
+type expr = {
+  node : expr_node;
+  typ : typ;
+  span : Syntax.span;
+}
+
+and expr_node =
+  | Int of Z.t
+  | Bool of bool
+  | Name of binding
+  | Enum_constructor of enum_constructor
+  | Signer_present of { signers : expr; signer : expr }
+  | Validity_starts_at_or_after of { validity_lower : expr; deadline : expr }
+  | Output_paid_to of { output : expr; beneficiary : expr }
+  | Transaction_signed_by of { signer : expr }
+  | Transaction_validity_starts_at_or_after of { deadline : expr }
+  | Transaction_outputs of { max_outputs : Z.t; bound_span : Syntax.span }
+  | Call of function_signature * expr list
+  | Field_projection of expr * record_field
+  | Parenthesized of expr
+  | Unary of unary_operator * expr
+  | Binary of binary_operator * expr * expr
+
+type function_definition = {
+  signature : function_signature;
+  body : expr;
+  span : Syntax.span;
+}
+
+type statement = {
+  id : int;
+  span : Syntax.span;
+  node : statement_node;
+}
+
+and statement_node =
+  | Declare of binding
+  | Assign of binding * expr
+  | Bind of binding * expr
+  | If of expr * statement list * statement list
+  | Select of expr * case list * statement list option
+  | For_each of binding * expr * statement list
+  | Reduce_transaction_outputs of {
+      output : binding;
+      max_outputs : Z.t;
+      bound_span : Syntax.span;
+      predicate : expr;
+      contribution : expr;
+      accumulator : binding;
+      accumulator_use_span : Syntax.span;
+      loop_span : Syntax.span;
+      sum_span : Syntax.span;
+    }
+  | Require of expr
+  | Accept
+  | Reject of string
+
+and case = {
+  pattern : expr;
+  body : statement list;
+  span : Syntax.span;
+}
+
+type validator = {
+  name : string;
+  purpose : purpose;
+  parameters : binding list;
+  body : statement list;
+  span : Syntax.span;
+}
+
+type contract = {
+  name : string;
+  target : target;
+  type_declarations : type_declaration list;
+  functions : function_definition list;
+  validators : validator list;
+  span : Syntax.span;
+}
+
+val typ_name : typ -> string
+val purpose_name : purpose -> string
+val binding_name : binding -> string

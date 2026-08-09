@@ -47,6 +47,18 @@ type hdr =
   (** Functions are body-stream only ([Fun] items) to avoid FUNCTION
       shift/reduce between headers and body. *)
 
+let reject_duplicate_names ~(kind : string) (names : string list) : unit =
+  let rec find seen = function
+    | [] -> ()
+    | name :: rest ->
+        if List.exists (String.equal name) seen then
+          failwith
+            (Printf.sprintf
+               "PasCard parse: PASC-E2102: duplicate %s %S" kind name)
+        else find (name :: seen) rest
+  in
+  find [] names
+
 let apply_headers (hs : hdr list) =
   let params = ref [ "ctx" ] in
   let purpose = ref None in
@@ -113,6 +125,14 @@ let known_type types typ =
          | Enum { name; _ } | Variant { name; _ } | Record { name; _ } ->
              String.equal name typ)
        types
+
+let validate_canonical_component ~(path : string) ~(expected : string)
+    (actual : string) : unit =
+  if not (String.equal (String.lowercase_ascii actual) expected) then
+    failwith
+      (Printf.sprintf
+         "PasCard parse: canonical path %s expects component %S, got %S" path
+         expected actual)
 
 (** Types from the current program header (set in [program] production).
     Used for Constr-style [when Tag] exhaustiveness on enum/variant. *)
@@ -225,6 +245,23 @@ let resolve_tag_index (label : string) : int option =
   in
   go !current_types
 
+let resolve_tag_owner (label : string) : (string * int) option =
+  let rec go = function
+    | [] -> None
+    | td :: rest -> (
+        match td with
+        | Enum { name; tags } | Variant { name; tags } -> (
+            match
+              List.find_map
+                (fun (i, t) -> if String.equal t label then Some (name, i) else None)
+                (List.mapi (fun i t -> (i, t)) tags)
+            with
+            | Some owner -> Some owner
+            | None -> go rest)
+        | Record _ -> go rest)
+  in
+  go !current_types
+
 (** W15 / PASC-1/2: rewrite [case] arms whose pattern is a constructor label
     into [When_arm] patterns carrying the on-chain tag index + field binds.
     A [when Tag(b0,b1,…)] payload attaches 0-based field indices; bare
@@ -235,7 +272,7 @@ let resolve_tag_index (label : string) : int option =
 let resolve_case_arms (arms : (expr * (string * expr) list * stmt) list) :
     (expr * stmt) list =
   List.map
-    (fun (pat, binds, body) ->
+    (fun ((pat : Ast.expr), binds, body) ->
       match pat with
       | Var label -> (
           match resolve_tag_index label with
@@ -261,7 +298,12 @@ let build_case ~(scrut : expr)
       (function Var _, _ :: _, _ -> true | _ -> false)
       raw_arms
   in
-  if has_field_binds then
+  if (match scrut with Context_redeemer _ -> true | _ -> false) then
+    Case
+      { scrut;
+        arms = List.map (fun (p, _binds, b) -> (p, b)) raw_arms;
+        default = otherwise }
+  else if has_field_binds then
     let arms = resolve_case_arms raw_arms in
     Case { scrut; arms; default = otherwise }
   else
@@ -269,6 +311,123 @@ let build_case ~(scrut : expr)
       List.map (fun (p, _binds, b) -> (p, b)) raw_arms
     in
     nest_case scrut arms otherwise
+
+let validate_scalar_case_labels (arms : (expr * (string * expr) list * stmt) list) :
+    unit =
+  let key (e : expr) =
+    match e with
+    | Ast.Int n -> Some ("tag:" ^ string_of_int n)
+    | Ast.Bool b -> Some ("bool:" ^ string_of_bool b)
+    | Ast.Var name -> (
+        match resolve_tag_owner name with
+        | Some (_owner, tag) -> Some ("tag:" ^ string_of_int tag)
+        | None -> Some ("enum:" ^ name))
+    | _ -> None
+  in
+  let owners =
+    List.filter_map
+      (fun (pat, _, _) ->
+        match pat with
+        | Ast.Var label -> (
+            match resolve_tag_owner label with
+            | Some (owner, _) -> Some owner
+            | None -> None)
+        | _ -> None)
+      arms
+  in
+  (match owners with
+  | owner :: rest when List.exists (fun other -> not (String.equal owner other)) rest ->
+      failwith "PasCard parse: PASC-E2105: mixed enum case label owners"
+  | _ -> ());
+  let rec find seen = function
+    | [] -> ()
+    | (pat, _, _) :: rest -> (
+        match key pat with
+        | None -> find seen rest
+        | Some label ->
+            if List.exists (String.equal label) seen then
+              failwith
+                "PasCard parse: PASC-E2101: duplicate scalar case label"
+            else find (label :: seen) rest)
+  in
+  find [] arms
+
+let validate_wirth_case_arms ~(has_otherwise : bool)
+    (arms : (expr * (string * expr) list * stmt) list) : unit =
+  if arms = [] then
+    failwith "PasCard parse: PASC-E2103: case needs at least one scalar arm";
+  List.iter
+    (fun (pat, _, _) ->
+      match pat with
+      | Ast.Var label ->
+          if resolve_tag_index label = None then
+            failwith
+              (Printf.sprintf "PasCard parse: PASC-E2104: undeclared case label %S"
+                 label)
+      | _ -> ())
+    arms;
+  validate_scalar_case_labels arms;
+  let arms_for_check = List.map (fun (p, _binds, b) -> (p, b)) arms in
+  check_case_exhaustiveness ~has_otherwise arms_for_check
+
+let merge_wirth_declarations
+    (prep :
+      string list * Cabol_kernel.Script_context.purpose option
+      * redeemer_tag option * schema_decl option * type_decl list
+      * (string * int) list)
+    ((decl_types, decl_funs) : type_decl list * fun_decl list) =
+  let params, purpose, redeemer, schema, types, bounds = prep in
+  let names =
+    List.map
+      (function
+        | Enum { name; _ } | Variant { name; _ } | Record { name; _ } -> name)
+      types
+  in
+  let new_names =
+    List.map
+      (function
+        | Enum { name; _ } | Variant { name; _ } | Record { name; _ } -> name)
+      decl_types
+  in
+  reject_duplicate_names ~kind:"type name" (names @ new_names);
+  List.iter
+    (function
+      | Enum { tags; _ } ->
+          reject_duplicate_names ~kind:"enum tag" tags
+      | Variant _ | Record _ -> ())
+    (types @ decl_types);
+  reject_duplicate_names ~kind:"enum tag"
+    (List.concat
+       (List.filter_map
+          (function Enum { tags; _ } -> Some tags | Variant _ | Record _ -> None)
+          (types @ decl_types)));
+  let fun_names = List.map (fun f -> f.fun_name) decl_funs in
+  reject_duplicate_names ~kind:"function name" fun_names;
+  (params, purpose, redeemer, schema, types @ decl_types, bounds), decl_funs
+
+let validate_wirth_names
+    (prep :
+      string list * Cabol_kernel.Script_context.purpose option
+      * redeemer_tag option * schema_decl option * type_decl list
+      * (string * int) list)
+    (funs : fun_decl list) =
+  let params, _, _, _, types, _ = prep in
+  reject_duplicate_names ~kind:"parameter" params;
+  reject_duplicate_names ~kind:"type name"
+    (List.map
+       (function
+         | Enum { name; _ } | Variant { name; _ } | Record { name; _ } -> name)
+       types);
+  reject_duplicate_names ~kind:"enum tag"
+    (List.concat
+       (List.filter_map
+          (function Enum { tags; _ } -> Some tags | Variant _ | Record _ -> None)
+          types));
+  reject_duplicate_names ~kind:"function name"
+    (List.map (fun f -> f.fun_name) funs);
+  List.iter
+    (fun f -> reject_duplicate_names ~kind:"function parameter" f.fun_params)
+    funs
 
 (** Build a [program] record from shared header prep + a body statement and
     the function decls collected from the body stream. Used by both the
@@ -306,13 +465,18 @@ let finish_program ~(name : string)
 
 %token <int> INT
 %token <string> IDENT
+%token <string> STRING
 %token PROGRAM PARAMS PURPOSE REDEEMER SCHEMA TYPE ENUM VARIANT RECORD
 %token FUNCTION END_FUNCTION CALL ADD
-%token ACCEPT REJECT LET
+%token ACCEPT REJECT CONST LET
+%token IF THEN
+%token REQUIRE
 %token REQUIRE_EQ REQUIRE_NE REQUIRE_LT REQUIRE_LE REQUIRE_GT REQUIRE_GE
 %token REQUIRE_BETWEEN
 %token REQUIRE_TRUE REQUIRE_FALSE
 %token REQUIRE_SCHEMA_LOCK
+%token REQUIRE_TX_SIGNED_BY REQUIRE_TX_SIGNER_COUNT
+%token REQUIRE_TX_LOWER_BOUND REQUIRE_TX_VALUE_PAID_TO
 %token IF_TRUE_ACCEPT IF_EQ_ACCEPT IF_NE_ACCEPT IF_GT_ACCEPT IF_GE_ACCEPT
 %token IF_EQ IF_NE IF_LT IF_LE IF_GT IF_GE ELSE END_IF
 %token CASE WHEN OTHERWISE END_CASE
@@ -323,9 +487,14 @@ let finish_program ~(name : string)
 %token SPENDING MINTING REWARDING CERTIFYING VOTING PROPOSING
 %token UNIT TRUE FALSE OPAQUE
 %token EQ COLON LPAREN RPAREN COMMA
+%token LT_OP LE_OP GT_OP GE_OP NE_OP PLUS MINUS
 %token ASSIGN SEMI DOT
 %token NEWLINE
 %token EOF
+
+
+%type <Ast.expr> wirth_expr wirth_comparison wirth_additive
+%type <Ast.expr> wirth_signed_primary wirth_primary
 
 %start <Ast.program> main
 %%
@@ -375,16 +544,22 @@ program:
 wirth_program:
   (** [opt_sep] after the program name so [program P;\nvar …] / [program P;\nbegin]
       consumes the newline that empty [headers] would otherwise leave for [var]/[begin]. *)
-  | PROGRAM name = IDENT opt_semi opt_sep prep = program_prep var = var_decl_opt
+  | PROGRAM name = IDENT   opt_semi opt_sep prep = program_prep
+    decls = wirth_declarations
+    var = wirth_var_decl_opt
     opt_sep BEGIN_KW opt_sep items = semi_body_items END_KW DOT
     {
+      let prep, decl_funs = merge_wirth_declarations prep decls in
+      current_types := (let _, _, _, _, types, _ = prep in types);
       let stmt_items, body_funs = partition_body_items (var @ items) in
       let body =
         match stmt_items with
         | [] -> failwith "PasCard parse: missing body"
         | _ -> assemble_body stmt_items
       in
-      finish_program ~name ~prep ~body ~body_funs
+      validate_wirth_names prep (decl_funs @ body_funs);
+      finish_program ~name ~prep ~body
+        ~body_funs:(decl_funs @ body_funs)
     }
   ;
 
@@ -401,7 +576,6 @@ sep:
   | SEMI { () }
   | SEMI nl { () }
   | nl SEMI { () }
-  | nl SEMI nl { () }
   ;
 
 (** Optional separator (nullable) — only at program/begin boundaries. *)
@@ -416,16 +590,6 @@ opt_sep:
     body so residual references lower to [TVar]. [integer] defaults to 0,
     [boolean] to false. The block is purely host sugar — there is no
     mutable on-chain store. *)
-var_decl_opt:
-  | { [] }
-  | VAR_KW decls = var_decls { decls }
-  ;
-
-var_decls:
-  | d = var_decl { d }
-  | d = var_decl seps rest = var_decls { d @ rest }
-  ;
-
 var_decl:
   | ids = separated_nonempty_list(COMMA, IDENT) COLON t = var_type
     {
@@ -444,6 +608,104 @@ var_type:
   | BOOLEAN_KW { `Boolean }
   ;
 
+(** Wirth declarations may have a trailing separator before [begin]. Keep
+    this list separate from the line-oriented declaration rules so a trailing
+    semicolon cannot be mistaken for the start of another declaration. *)
+wirth_var_decl_opt:
+  | { [] }
+  | VAR_KW d = var_decl rest = wirth_var_decl_tail { d @ rest }
+  ;
+
+wirth_var_decl_tail:
+  | { [] }
+  | sep rest = wirth_var_decl_after_sep { rest }
+  ;
+
+wirth_var_decl_after_sep:
+  | d = var_decl rest = wirth_var_decl_tail { d @ rest }
+  | { [] }
+  ;
+
+(** Canonical Wirth declarations live before the main [begin].  They remain
+    separate from [headers] so the legacy line-oriented header grammar and
+    block-function routes are unchanged. *)
+wirth_declarations:
+  | { ([], []) }
+  | ds = wirth_decl_items { ds }
+  ;
+
+wirth_decl_items:
+  | d = wirth_decl rest = wirth_decl_items
+    {
+      let types, funs = d in
+      let rest_types, rest_funs = rest in
+      (types @ rest_types, funs @ rest_funs)
+    }
+  | d = wirth_decl { d }
+  ;
+
+wirth_decl:
+  | FUNCTION name = IDENT LPAREN params = separated_list(COMMA, IDENT)
+      RPAREN EQ body = wirth_expr SEMI nl
+    {
+      reject_duplicate_names ~kind:"function parameter" params;
+      ( [],
+        [
+          {
+            fun_name = name;
+            fun_params = params;
+            fun_body = Pure body;
+          };
+        ] )
+    }
+  ;
+
+(** Explicit Wirth scalar expression precedence. Comparisons have one
+    non-associative layer; addition is left-associative; unary minus only
+    accepts an integer literal so it cannot introduce subtraction. *)
+wirth_expr:
+  | e = wirth_comparison { e }
+  ;
+
+wirth_comparison:
+  | e = wirth_additive { e }
+  | a = wirth_additive EQ b = wirth_additive { Eq (a, b) }
+  | a = wirth_additive NE_OP b = wirth_additive { Ne (a, b) }
+  | a = wirth_additive LT_OP b = wirth_additive { Lt (a, b) }
+  | a = wirth_additive LE_OP b = wirth_additive { Le (a, b) }
+  | a = wirth_additive GT_OP b = wirth_additive { Lt (b, a) }
+  | a = wirth_additive GE_OP b = wirth_additive { Le (b, a) }
+  ;
+
+wirth_additive:
+  | e = wirth_signed_primary { e }
+  | a = wirth_additive PLUS b = wirth_signed_primary { Add (a, b) }
+  ;
+
+wirth_signed_primary:
+  | MINUS n = INT { Ast.Int (-n) }
+  | e = wirth_primary { e }
+  ;
+
+wirth_primary:
+  | n = INT { (Ast.Int n : Ast.expr) }
+  | context = IDENT DOT REDEEMER
+    {
+      (Ast.Context_redeemer { context; projection = "Redeemer" } : Ast.expr)
+    }
+  | id = IDENT { (Ast.Var id : Ast.expr) }
+  | TRUE { (Ast.Bool true : Ast.expr) }
+  | FALSE { (Ast.Bool false : Ast.expr) }
+  | id = IDENT LPAREN args = wirth_call_args RPAREN
+    { (Ast.Call (id, args) : Ast.expr) }
+  | LPAREN e = wirth_expr RPAREN { e }
+  ;
+
+wirth_call_args:
+  | { [] }
+  | args = separated_nonempty_list(COMMA, wirth_expr) { args }
+  ;
+
 (* One or more newlines (blank lines already skipped by lexer mostly). *)
 nl:
   | NEWLINE { () }
@@ -459,6 +721,9 @@ header:
   | PARAMS ids = idents { HParams ids }
   | PURPOSE p = purpose_tok { HPurpose p }
   | REDEEMER r = redeemer_tok { HRedeemer r }
+  | TYPE name = IDENT EQ LPAREN tags = separated_nonempty_list(COMMA, IDENT)
+      RPAREN SEMI
+    { HType (Enum { name; tags }) }
   | TYPE name = IDENT ENUM tags = idents
     {
       if tags = [] then
@@ -600,8 +865,9 @@ seps:
     desugars to the same [Bind] as [let x = e] (the remainder is wrapped as
     [Let (x, e, body)]). Otherwise identical to [body_item]. *)
 semi_body_item:
+  | CONST id = IDENT EQ e = wirth_expr { Bind (id, e) }
   | item = body_item { item }
-  | id = IDENT ASSIGN e = expr { Bind (id, e) }
+  | id = IDENT ASSIGN e = wirth_expr { Bind (id, e) }
   ;
 
 (** Block function body: ≥1 items (lets + full [stmt], so nested if/case).
@@ -635,6 +901,59 @@ call_args:
 
 (** One atomic require (no [and] chain). *)
 simple_require:
+  | REQUIRE_TX_SIGNED_BY signer = legacy_pkh
+    { Require_cardano (Cardano_signed_by signer) }
+  | REQUIRE_TX_SIGNER_COUNT threshold = INT
+      authorized = legacy_pkhs
+    { Require_cardano (Cardano_signer_count_at_least (threshold, authorized)) }
+  | REQUIRE_TX_LOWER_BOUND n = INT
+    { Require_cardano (Cardano_validity_starts_at_or_after n) }
+  | REQUIRE_TX_VALUE_PAID_TO addr = legacy_pkh need = INT
+    { Require_cardano (Cardano_value_paid_to_at_least (addr, need)) }
+  | REQUIRE context = IDENT DOT tx = IDENT DOT method_name = IDENT
+      LPAREN signer = IDENT RPAREN
+    {
+      validate_canonical_component ~path:"Context.Tx.SignedBy"
+        ~expected:"context" context;
+      validate_canonical_component ~path:"Context.Tx.SignedBy" ~expected:"tx" tx;
+      validate_canonical_component ~path:"Context.Tx.SignedBy"
+        ~expected:"signedby" method_name;
+      Require_cardano (Cardano_signed_by signer)
+    }
+  | REQUIRE context = IDENT DOT validity = IDENT DOT method_name = IDENT
+      LPAREN n = INT RPAREN
+    {
+      validate_canonical_component ~path:"Context.Validity.StartsAtOrAfter"
+        ~expected:"context" context;
+      validate_canonical_component ~path:"Context.Validity.StartsAtOrAfter"
+        ~expected:"validity" validity;
+      validate_canonical_component ~path:"Context.Validity.StartsAtOrAfter"
+        ~expected:"startsatorafter" method_name;
+      Require_cardano (Cardano_validity_starts_at_or_after n)
+    }
+  | REQUIRE context = IDENT DOT tx = IDENT DOT method_name = IDENT
+      LPAREN addr = IDENT COMMA n = INT RPAREN
+    {
+      validate_canonical_component ~path:"Context.Tx.ValuePaidToAtLeast"
+        ~expected:"context" context;
+      validate_canonical_component ~path:"Context.Tx.ValuePaidToAtLeast"
+        ~expected:"tx" tx;
+      validate_canonical_component ~path:"Context.Tx.ValuePaidToAtLeast"
+        ~expected:"valuepaidtoatleast" method_name;
+      Require_cardano (Cardano_value_paid_to_at_least (addr, n))
+    }
+  | REQUIRE context = IDENT DOT tx = IDENT DOT method_name = IDENT
+      LPAREN threshold = INT COMMA authorized = separated_nonempty_list(COMMA, IDENT)
+      RPAREN
+    {
+      validate_canonical_component ~path:"Context.Tx.SignerCountAtLeast"
+        ~expected:"context" context;
+      validate_canonical_component ~path:"Context.Tx.SignerCountAtLeast"
+        ~expected:"tx" tx;
+      validate_canonical_component ~path:"Context.Tx.SignerCountAtLeast"
+        ~expected:"signercountatleast" method_name;
+      Require_cardano (Cardano_signer_count_at_least (threshold, authorized))
+    }
   | REQUIRE_TRUE { Require (Bool true, "require-true") }
   | REQUIRE_FALSE { Require (Bool false, "require-false") }
   | REQUIRE_EQ a = operand b = operand
@@ -701,6 +1020,16 @@ simple_require:
     }
   ;
 
+legacy_pkh:
+  | id = IDENT { id }
+  | quoted = STRING { quoted }
+  ;
+
+legacy_pkhs:
+  | pkh = legacy_pkh { [ pkh ] }
+  | pkh = legacy_pkh rest = legacy_pkhs { pkh :: rest }
+  ;
+
 (** [require-eq a b and require-le c d and …] — desugars to nested [Seq]. *)
 require_chain:
   | r = simple_require { r }
@@ -710,8 +1039,20 @@ require_chain:
 stmt:
   | ACCEPT { Accept }
   | REJECT msg = reject_words { Reject msg }
+  | REJECT LPAREN msg = STRING RPAREN { Reject msg }
   | CALL f = IDENT args = call_args { Call_stmt (f, args) }
+  | REQUIRE LPAREN e = wirth_expr RPAREN { Require (e, "require") }
   | r = require_chain { r }
+  | IF c = wirth_expr THEN opt_sep th = stmt opt_sep ELSE opt_sep el = stmt
+    { If (c, th, el) }
+  | BEGIN_KW opt_sep items = semi_body_items END_KW
+    {
+      match items with
+      | [] ->
+          failwith
+            "PasCard parse: PASC-E2002: empty begin-end compound"
+      | _ -> assemble_body items
+    }
   | IF_TRUE_ACCEPT { If (Bool true, Accept, Reject "else") }
   | IF_EQ_ACCEPT a = operand b = operand
     { If (Eq (a, b), Accept, Reject "else") }
@@ -765,20 +1106,53 @@ stmt:
       [else stmt] arm is the default; the construct closes with bare [end]
       ([END_KW]). Uses token [OF] (same as threshold-of) — not a second [of]
       keyword. Same AST as the [case]/[when]/[end-case] form. *)
-  | CASE scrut = operand OF opt_sep arms = of_arms opt_sep other = of_else_opt
+  | CASE scrut = wirth_expr OF opt_sep arms = of_arms opt_sep other = of_else_opt
     opt_sep END_KW
     {
-      if arms = [] then
-        failwith "PasCard parse: case needs at least one arm";
       let has_otherwise = match other with Some _ -> true | None -> false in
-      let arms_for_check =
-        List.map (fun (p, _binds, b) -> (p, b)) arms
+      validate_wirth_case_arms ~has_otherwise arms;
+      let arms =
+        List.map
+          (fun (pat, binds, body) ->
+            match pat with
+            | Ast.Var label -> (
+                match resolve_tag_index label with
+                | Some tag when binds = [] -> ((Ast.Int tag : Ast.expr), binds, body)
+                | Some _ -> (pat, binds, body)
+                | None -> (pat, binds, body))
+            | _ -> (pat, binds, body))
+          arms
       in
-      check_case_exhaustiveness ~has_otherwise arms_for_check;
       let o =
         match other with Some s -> s | None -> Reject "case-no-match"
       in
       build_case ~scrut ~raw_arms:arms ~otherwise:o
+    }
+  | CASE context = IDENT DOT REDEEMER OF opt_sep
+      arms = of_arms opt_sep other = of_else_opt opt_sep END_KW
+    {
+      let has_otherwise = match other with Some _ -> true | None -> false in
+      validate_wirth_case_arms ~has_otherwise arms;
+      let arms =
+        List.map
+          (fun (pat, binds, body) ->
+            match pat with
+            | Ast.Var label -> (
+                match resolve_tag_index label with
+                | Some tag when binds = [] -> ((Ast.Int tag : Ast.expr), binds, body)
+                | Some _ -> (pat, binds, body)
+                | None -> (pat, binds, body))
+            | _ -> (pat, binds, body))
+          arms
+      in
+      let o = match other with Some s -> s | None -> Reject "case-no-match" in
+      let scrut =
+        Ast.Context_redeemer { context; projection = "Redeemer" }
+      in
+      Case
+        { scrut;
+          arms = List.map (fun (pat, _, body) -> (pat, body)) arms;
+          default = o }
     }
   ;
 
@@ -805,6 +1179,7 @@ of_else_opt:
     0-based field indices to [When_arm] patterns. *)
 when_pat:
   | p = operand { (p, []) }
+  | MINUS n = INT { (Int (-n), []) }
   | tag = IDENT LPAREN binds = separated_nonempty_list(COMMA, IDENT) RPAREN
     { (Var tag, List.map (fun n -> (n, Var n)) binds) }
   ;

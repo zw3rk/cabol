@@ -1,0 +1,190 @@
+type position = {
+  offset : int;
+  line : int;
+  column : int;
+}
+
+type span = {
+  filename : string;
+  start_pos : position;
+  end_pos : position;
+}
+
+type ident = {
+  spelling : string;
+  span : span;
+}
+
+type scalar_type =
+  | Integer
+  | Boolean
+  | PaymentKeyHash
+  | Lovelace
+  | PosixTime
+  | ScriptContext
+
+type type_ref =
+  | Scalar of scalar_type
+  | Named of ident
+
+type constructor = {
+  label : ident;
+  fields : type_ref list;
+  span : span;
+}
+
+type type_kind =
+  | Enum of constructor list
+  | Variant of constructor list
+
+type type_decl = {
+  name : ident;
+  kind : type_kind;
+  span : span;
+}
+
+type parameter = {
+  name : ident;
+  typ : type_ref;
+  span : span;
+}
+
+type declaration = {
+  name : ident;
+  typ : type_ref;
+  mutable_ : bool;
+  span : span;
+}
+
+type expr =
+  | Integer_literal of {
+      value : Z.t;
+      span : span;
+    }
+  | Boolean_literal of {
+      value : bool;
+      span : span;
+    }
+  | Payment_key_hash_literal of {
+      value : string;
+      span : span;
+    }
+  | Lovelace_literal of {
+      value : Z.t;
+      span : span;
+    }
+  | Posix_time_literal of {
+      value : Z.t;
+      span : span;
+    }
+  | Identifier of ident
+  | Context_redeemer of {
+      context : ident;
+      projection : ident;
+      action_type : ident;
+      span : span;
+    }
+
+type requirement =
+  | Signed_by of {
+      signer : expr;
+      span : span;
+    }
+  | Signer_count_at_least of {
+      threshold : expr;
+      authorized : expr list;
+      span : span;
+    }
+  | Validity_starts_at_or_after of {
+      time : expr;
+      span : span;
+    }
+  | Value_paid_to_at_least of {
+      address : expr;
+      amount : expr;
+      span : span;
+    }
+
+type case_arm = {
+  label : ident;
+  bindings : ident list;
+  body : statement list;
+  span : span;
+}
+
+and statement =
+  | Accept of span
+  | Require of {
+      requirement : requirement;
+      span : span;
+    }
+  | Assign of {
+      target : ident;
+      value : expr;
+      span : span;
+    }
+  | Block of {
+      declarations : declaration list;
+      body : statement list;
+      span : span;
+    }
+  | Case of {
+      scrutinee : expr;
+      arms : case_arm list;
+      default : statement list;
+      span : span;
+    }
+
+type program = {
+  name : ident;
+  parameters : parameter list;
+  types : type_decl list;
+  declarations : declaration list;
+  body : statement list;
+  purpose : Cabol_kernel.Script_context.purpose option;
+  span : span;
+}
+
+type diagnostic = {
+  code : string;
+  primary : span;
+  message : string;
+  related : span option;
+}
+
+let make_position ~offset ~line ~column = { offset; line; column }
+let make_span ~filename ~start_pos ~end_pos = { filename; start_pos; end_pos }
+
+let span_of_expr = function
+  | Integer_literal { span; _ }
+  | Boolean_literal { span; _ }
+  | Payment_key_hash_literal { span; _ }
+  | Lovelace_literal { span; _ }
+  | Posix_time_literal { span; _ } -> span
+  | Identifier { span; _ } -> span
+  | Context_redeemer { span; _ } -> span
+
+let span_of_requirement = function
+  | Signed_by { span; _ }
+  | Signer_count_at_least { span; _ }
+  | Validity_starts_at_or_after { span; _ }
+  | Value_paid_to_at_least { span; _ } -> span
+
+let span_of_statement = function
+  | Accept span -> span
+  | Require { span; _ }
+  | Assign { span; _ }
+  | Block { span; _ }
+  | Case { span; _ } -> span
+
+let diagnostic_to_string d =
+  let p = d.primary.start_pos in
+  let related =
+    match d.related with
+    | None -> ""
+    | Some span ->
+        let p = span.start_pos in
+        Printf.sprintf " (related %s:%d:%d)" span.filename p.line p.column
+  in
+  Printf.sprintf "%s: %s:%d:%d: %s%s" d.code d.primary.filename p.line
+    p.column d.message related

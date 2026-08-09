@@ -1,0 +1,18 @@
+program CanonicalRecoveryVault;
+params Context
+purpose spending
+type RecoveryAction = (Claim, Cancel);
+begin
+  case Context.Redeemer of
+    Claim: begin
+      require Context.Tx.SignedBy(beneficiary);
+      require Context.Validity.StartsAtOrAfter(1000);
+      require Context.Tx.ValuePaidToAtLeast(beneficiary, 40);
+      accept
+    end;
+    Cancel: begin
+      require Context.Tx.SignedBy(custodian);
+      accept
+    end
+  end
+end.

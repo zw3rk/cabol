@@ -10,6 +10,63 @@ empty residuals, model-leaf theater, or pure-ACCEPT bank close.
 
 ---
 
+## 2026-08-09 wave-10R wrapper qualification — DEFERRED at R0
+
+The replacement descendant RSS/timeout wrapper passes its nominal `setsid`
+and injected-after-observation suite, but a fresh negative found a fatal gap
+before the first successful process-table observation. The wrapper returned
+126 and reported `survivors: []` while the exact root, escaped child, and
+grandchild were independently still alive. The manager killed only those probe
+identities and verified zero remaining; fresh Sol-xhigh review confirmed FAIL.
+
+No wrapper code was accepted, no Lean/Lake command ran, R1 was not created, and
+bank-09 H1 remains **DEFERRED, not falsified**. Next R0 must remove the empty
+identity wildcard, rediscover descendants throughout cleanup, and treat
+unverifiable liveness as failure. Dossier:
+`lode/critical-review/bank09-symbolic-cek-retry-2026-08-09/`; receipt:
+`test/blaster_evidence/bank-09-wave10r-resource-wrapper.json`. Product stays
+**24/24**, UniversalLift **6/7**, free leaf hard-deferred-by-proof.
+
+---
+
+## 2026-08-08 wave-10 proof-carrying symbolic CEK — DEFERRED
+
+The symbolic-naming route remains plausible but untested on bank-09. Its
+synthetic Stage-1A prerequisite failed before H1: the proposed RSS wrapper did
+not establish cleanup of descendants that escape the process group, and the
+run used 8 wrapper ledger records / 10 literal heavyweight commands against a
+cap of 6. The final source had no fresh accepted olean and failed the equality,
+fixed-root negative, dependency, determinism, provenance, and axiom gates.
+
+Therefore H1 is **DEFERRED, not falsified**; H2 was skipped. Nothing was merged
+from the failed worktree. The next retry must first red/green-test escaped-PGID
+and post-launch-exception cleanup under a fresh six-command ledger. Dossier:
+`lode/critical-review/bank09-symbolic-cek-2026-08-08/`; receipt:
+`test/blaster_evidence/bank-09-wave10-symbolic-cek.json`. Claim boundary stays
+product **24/24**, UniversalLift **6/7**, free leaf hard-deferred-by-proof.
+
+---
+
+## 2026-08-08 wave-9 congruence certificate — DEFERRED
+
+Lane A/B actual interface acceptance is **PARTIAL/FAIL**; Lane C was not
+created because reviewed `PASS` A+B is required. This is neither `Valid` nor
+`Falsified` and makes no new claim. The claim boundary remains product
+**24/24 unchanged**, UniversalLift **6/7 unchanged**,
+`bank09UniversalLift=trusted-digest-only`, and
+`freeLeaf=hard-deferred-by-proof`.
+
+Smallest frontiers, in order: (1) typed `Option Integer` observation/value/
+equality support in the checker interface; (2) content-stable transitive
+committed-root representation plus an exact locally recomputed swap control in
+the extractor; (3) a genuine normalized structured CEK residual trace
+emitter/artifact; only then semantic connection to the actual product and
+Lane C. Dossier and receipt:
+`lode/critical-review/bank09-congruence-certificate-2026-08-08/` and
+`test/blaster_evidence/bank-09-wave9-congruence-certificate.json`.
+
+---
+
 ## 2026-08-07 bank-09 prep-hang science (I1–I5) — promote A1, hard-defer free-leaf prep
 
 Diagnostics characterized the bank-09 `#prep_uplc … 10000` stall. Dossier +

@@ -16,7 +16,7 @@ end
 
 let rec free_vars_expr (e : expr) : S.t =
   match e with
-  | Unit | Bool _ | Int _ -> S.empty
+  | Unit | Bool _ | Int _ | Context_redeemer _ -> S.empty
   | Var x -> S.singleton x
   | Eq (a, b) | Ne (a, b) | Lt (a, b) | Le (a, b) | Add (a, b) ->
       S.union (free_vars_expr a) (free_vars_expr b)
@@ -63,6 +63,7 @@ let rec check_stmt ~(funs : fun_decl list) (assigned : S.t) (s : stmt) :
       match check_expr assigned e with
       | Error m -> Error m
       | Ok () -> Ok assigned)
+  | Require_cardano _ -> Ok assigned
   | RequireLovelaceLeq _ | RequireValueLeq _ -> Ok assigned
   | Call_stmt (name, args) -> (
       match
