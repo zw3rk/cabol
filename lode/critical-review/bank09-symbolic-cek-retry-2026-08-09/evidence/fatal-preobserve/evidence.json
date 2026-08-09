@@ -1,0 +1,43 @@
+{
+  "cleanup_actions": [
+    "root_reap_pending"
+  ],
+  "cleanup_error": null,
+  "command": [
+    "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+    "scripts/fixture_descendant_tree.py",
+    "--event",
+    "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-w10r-preobserve.gm_a2n4g/events.jsonl",
+    "--mode",
+    "escaped",
+    "--seconds",
+    "20"
+  ],
+  "command_text": "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12 scripts/fixture_descendant_tree.py --event /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-w10r-preobserve.gm_a2n4g/events.jsonl --mode escaped --seconds 20",
+  "crossing_rss_bytes": null,
+  "current_descendant_pids": [],
+  "current_in_group_pids": [],
+  "elapsed_seconds": 0.3400632911361754,
+  "error": "injected process-table failure before first observation",
+  "escaped_pids": [],
+  "final_liveness": [],
+  "final_liveness_error": null,
+  "ledger_recorded": true,
+  "observed_pgids": [],
+  "observed_processes": [],
+  "outcome": "wrapper_supervision_failure",
+  "peak_members": [],
+  "peak_process_count": 0,
+  "peak_rss_bytes": 0,
+  "raw_child_status": null,
+  "reused_pids": [],
+  "root_identity": "",
+  "root_pgid": 21914,
+  "root_pid": 21914,
+  "rss_bytes": 268435456,
+  "status": 126,
+  "survivors": [],
+  "tracked_live_pids": [],
+  "wall_seconds": 3.0,
+  "wrapper_status": "wrapper_supervision_failure"
+}

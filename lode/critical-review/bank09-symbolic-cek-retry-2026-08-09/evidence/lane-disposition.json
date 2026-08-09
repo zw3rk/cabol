@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-08-09",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-w10r-resource-wrapper",
+  "branch": "blaster/harden-w10r-resource-wrapper",
+  "base": "838974b975199b8422d25cec9b0e07e4add336b4",
+  "tip": "838974b975199b8422d25cec9b0e07e4add336b4",
+  "commitsAfterBase": [],
+  "trackedDiffPaths": [],
+  "untrackedPaths": [
+    "scripts/fixture_descendant_tree.py",
+    "scripts/run_descendant_rss_timeout.py",
+    "scripts/test_run_descendant_rss_timeout.sh"
+  ],
+  "acceptedFiles": [],
+  "leanOrLakeCommands": 0,
+  "fatalProbePostReturnLiveness": {
+    "evidenceClass": "manager-observed, supported by raw fixture identity events and wrapper receipt",
+    "rootPid": 21914,
+    "escapedChildPid": 21915,
+    "escapedGrandchildPid": 21916,
+    "allThreeAliveAfterWrapperReturn": true,
+    "managerKilledOnlyExactProbeIdentities": true,
+    "zeroRemainingAfterManagerCleanup": true
+  },
+  "reviewVerdict": "FAIL",
+  "mergeDisposition": "reject; no integration"
+}

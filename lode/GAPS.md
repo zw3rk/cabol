@@ -1,3 +1,14 @@
+## 2026-08-09 wave-10R resource wrapper — DEFERRED at R0
+
+The fresh wrapper passes observed-tree controls but fails closed-loop cleanup
+when process-table observation fails after launch and before the first valid
+snapshot: it reported no survivors while the root, `setsid` child, and escaped
+grandchild remained alive. No code was accepted and no Lean/Lake command ran.
+R1 and bank-09 H1 were skipped. The next prerequisite is a red/green
+pre-observation failure test plus identity-safe rediscovery during every
+TERM/KILL/verification phase. See
+`lode/critical-review/bank09-symbolic-cek-retry-2026-08-09/`.
+
 ## 2026-08-08 wave-10 symbolic CEK prerequisite — DEFERRED
 
 The proof-carrying symbolic-naming hypothesis was not falsified, but it did not
