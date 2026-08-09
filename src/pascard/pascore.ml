@@ -206,7 +206,7 @@ type bounded_set = {
   id : int;
   spelling : string;
   element : scalar;
-  capacity : int;
+  capacity : Z.t;
   span : Surface_ast.span;
 }
 
@@ -219,13 +219,13 @@ type set_value = {
 
 type v2_predicate =
   | V2_signed_by of { context : binding; signer : string; span : Surface_ast.span }
-  | V2_validity_starts_at_or_after of { context : binding; deadline : int; span : Surface_ast.span }
-  | V2_value_paid_to_at_least of { context : binding; beneficiary : string; amount : int; span : Surface_ast.span }
+  | V2_validity_starts_at_or_after of { context : binding; deadline : Z.t; span : Surface_ast.span }
+  | V2_value_paid_to_at_least of { context : binding; beneficiary : string; amount : Z.t; span : Surface_ast.span }
   | V2_unique_count_at_least of {
       context : binding;
       set_value : set_value;
-      runtime_bound : int;
-      threshold : int;
+      runtime_bound : Z.t;
+      threshold : Z.t;
       span : Surface_ast.span;
       runtime_bound_span : Surface_ast.span;
       threshold_span : Surface_ast.span;
@@ -251,13 +251,13 @@ let equal_v2_semantic a b =
   && List.for_all2 equal_binding a.parameters b.parameters
   && List.length a.sets = List.length b.sets
   && List.for_all2
-       (fun a b ->
+       (fun (a : bounded_set) (b : bounded_set) ->
          String.equal a.spelling b.spelling && a.element = b.element
-         && a.capacity = b.capacity)
+         && Z.equal a.capacity b.capacity)
        a.sets b.sets
   && List.length a.constants = List.length b.constants
   && List.for_all2
-       (fun a b ->
+       (fun (a : set_value) (b : set_value) ->
          String.equal a.name b.name && a.typ.spelling = b.typ.spelling
          && a.elements = b.elements)
        a.constants b.constants
@@ -271,15 +271,15 @@ let equal_v2_semantic a b =
              | V2_signed_by a, V2_signed_by b ->
                  a.context.id = b.context.id && a.signer = b.signer
              | V2_validity_starts_at_or_after a, V2_validity_starts_at_or_after b ->
-                 a.context.id = b.context.id && a.deadline = b.deadline
+                 a.context.id = b.context.id && Z.equal a.deadline b.deadline
              | V2_value_paid_to_at_least a, V2_value_paid_to_at_least b ->
                  a.context.id = b.context.id && a.beneficiary = b.beneficiary
-                 && a.amount = b.amount
+                 && Z.equal a.amount b.amount
              | V2_unique_count_at_least a, V2_unique_count_at_least b ->
                  a.context.id = b.context.id
                  && a.set_value.elements = b.set_value.elements
-                 && a.runtime_bound = b.runtime_bound
-                 && a.threshold = b.threshold
+                 && Z.equal a.runtime_bound b.runtime_bound
+                 && Z.equal a.threshold b.threshold
              | _ -> false)
          | _ -> false)
        a.body b.body

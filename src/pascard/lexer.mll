@@ -106,18 +106,18 @@ let alpha = ['a'-'z' 'A'-'Z' '_']
 let alnum = alpha | digit | ['-']
 let ws = [' ' '\t' '\r']
 
-rule token = parse
-  | ws+           { token lexbuf }
+rule token_mode v2 = parse
+  | ws+           { token_mode v2 lexbuf }
   | '\n'          { update_loc lexbuf; NEWLINE }
-  | '#' [^ '\n']* { token lexbuf }
+  | '#' [^ '\n']* { token_mode v2 lexbuf }
   (* PASC-0: C++/JS-style line comments (alongside [#]). *)
-  | "//" [^ '\n']* { token lexbuf }
+  | "//" [^ '\n']* { token_mode v2 lexbuf }
   (* W6-013: Pascal/COBOL-style block comments (single-level, no nesting).
      May span multiple lines. Longest-match places the two-char paren
      opener ahead of the single-char [(] (LPAREN) rule, so the paren
      token is not shadowed. *)
-  | "(*" { block_paren lexbuf }
-  | '{'  { block_brace lexbuf }
+  | "(*" { block_paren v2 lexbuf }
+  | '{'  { block_brace v2 lexbuf }
   (* Longest match: hex-looking runs (incl. pure digits with a-f later)
      vs pure integers. Pure digits → INT; anything with a-f → IDENT
      (schema lock fingerprints). *)
@@ -132,13 +132,15 @@ rule token = parse
             String.for_all (function '0' .. '9' -> true | _ -> false) h
           in
           if pure_digits then
-            match int_of_string_opt h with
-            | Some n -> INT n
-            | None ->
-                raise
-                  (Error
-                     ( "PASC-E1002: integer literal is out of range",
-                       lexbuf.lex_curr_p ))
+            if v2 then V2_INT h
+            else
+              match int_of_string_opt h with
+              | Some n -> INT n
+              | None ->
+                  raise
+                    (Error
+                       ( "PASC-E1002: integer literal is out of range",
+                         lexbuf.lex_curr_p ))
           else IDENT h
     }
   | alpha alnum* as id { ident_or_kw id }
@@ -172,16 +174,21 @@ rule token = parse
 
 (* W6-013: consume a paren-delimited block comment, tracking line numbers,
    then resume. Unterminated comment → located [Error] at the opener. *)
-and block_paren = parse
-  | "*)"   { token lexbuf }
-  | '\n'   { update_loc lexbuf; block_paren lexbuf }
+and block_paren v2 = parse
+  | "*)"   { token_mode v2 lexbuf }
+  | '\n'   { update_loc lexbuf; block_paren v2 lexbuf }
   | eof    { raise (Error ("unterminated (* comment (expected *)", lexbuf.lex_curr_p)) }
-  | _      { block_paren lexbuf }
+  | _      { block_paren v2 lexbuf }
 
 (* W6-013: consume a brace-delimited block comment, tracking line numbers,
    then resume. Unterminated comment → located [Error] at the opener. *)
-and block_brace = parse
-  | '}'    { token lexbuf }
-  | '\n'   { update_loc lexbuf; block_brace lexbuf }
+and block_brace v2 = parse
+  | '}'    { token_mode v2 lexbuf }
+  | '\n'   { update_loc lexbuf; block_brace v2 lexbuf }
   | eof    { raise (Error ("unterminated { comment (expected })", lexbuf.lex_curr_p)) }
-  | _      { block_brace lexbuf }
+  | _      { block_brace v2 lexbuf }
+
+{
+let token lexbuf = token_mode false lexbuf
+let v2_token lexbuf = token_mode true lexbuf
+}

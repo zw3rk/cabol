@@ -800,7 +800,7 @@ let compile_parsed_source ?config ?purpose (src : string)
 let compile_source ?config ?purpose ?(surface_version = V1) (src : string) :
     Compile.compile_outcome =
   match surface_version with
-  | V2 -> Canonical_v2.compile_source ?config src
+  | V2 -> Canonical_v2.compile_source ?config ?purpose src
   | V1 -> match Parse.of_string src with
   | Ok prog -> compile_parsed_source ?config ?purpose src prog
   | Error msg -> (
@@ -839,7 +839,8 @@ let compile_file ?config ?purpose ?(surface_version = V1) ?output_file (path : s
   | Ok src ->
       (match surface_version with
        | V1 -> compile_source ?config ?purpose ~surface_version src
-       | V2 -> Canonical_v2.compile_source ?config ~filename:path ?output_file src)
+       | V2 -> Canonical_v2.compile_source ?config ?purpose ~filename:path
+                 ?output_file src)
 
 (** [Let ("x", Int n, Seq (Require (Eq (Var "x", Int n), …), Accept))].
 

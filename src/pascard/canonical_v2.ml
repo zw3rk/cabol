@@ -2,6 +2,7 @@ module S = Surface_ast
 module P = Pascore
 module F = Cabol_backend.Residual_sc_fragment
 module B = Cabol_backend
+open Cabol_backend
 
 let ( let* ) = Result.bind
 
@@ -82,24 +83,30 @@ let pretty (program : S.v2_program) =
       (function
         | S.V2_accept _ -> "  accept"
         | S.V2_require { requirement; _ } ->
-            "  require " ^ requirement_text requirement)
+            "  require " ^ requirement_text requirement ^ ";")
       program.S.body
   in
   String.concat "\n"
     ([ Printf.sprintf "program %s;" program.S.name.S.spelling;
        "params " ^ String.concat ", "
-         (List.map (fun p -> p.S.name.S.spelling) program.S.parameters) ]
+         (List.map (fun (p : S.parameter) -> p.S.name.S.spelling)
+            program.S.parameters) ]
      @ type_lines @ const_lines @ [ "begin" ] @ body_lines @ [ "end." ])
 
-let loc_of_span (span : S.span) : B.Diagnostic.loc =
+let diagnostic_loc_of_span (span : S.span) : B.Diagnostic.loc =
   { filename = span.S.filename;
     line_start = span.S.start_pos.line;
     line_end = span.S.end_pos.line;
     col_start = span.S.start_pos.column;
     col_end = span.S.end_pos.column }
 
+let fragment_loc_of_span (span : S.span) : Cabol_common.Ast.loc =
+  { filename = span.S.filename; line_start = span.S.start_pos.line;
+    line_end = span.S.end_pos.line; col_start = span.S.start_pos.column;
+    col_end = span.S.end_pos.column }
+
 let site stable_name span : F.site =
-  { stable_name; loc = loc_of_span span }
+  { stable_name; loc = fragment_loc_of_span span }
 
 let failure code message : B.Compile.compile_outcome =
   { artifacts = None;
@@ -107,7 +114,7 @@ let failure code message : B.Compile.compile_outcome =
       [ B.Diagnostic.error ~code ~message ~origin:B.Diagnostic.Lowering
           ~language_id:"pascard" () ] }
 
-let failure_of_surface_error (error : Surface_bridge.error) =
+let failure_of_surface_error (error : Surface_bridge.error) : B.Compile.compile_outcome =
   match error with
   | Surface_bridge.Diagnostics diagnostics ->
       { artifacts = None;
@@ -116,7 +123,7 @@ let failure_of_surface_error (error : Surface_bridge.error) =
             (fun (diagnostic : S.diagnostic) ->
               B.Diagnostic.error ~code:diagnostic.S.code
                 ~message:diagnostic.S.message
-                ~primary:(loc_of_span diagnostic.S.primary)
+                ~primary:(diagnostic_loc_of_span diagnostic.S.primary)
                 ~origin:B.Diagnostic.Typing ~language_id:"pascard" ())
             diagnostics }
   | Surface_bridge.Parse_error { filename; message } ->
@@ -130,9 +137,22 @@ let flagship (program : P.v2_program) =
       P.V2_require (P.V2_value_paid_to_at_least _, _); P.V2_accept _ ] -> Ok Fc01
   | _ -> Error "wrong canonical v2 statement shape"
 
-let compile_typed ?config ?(filename = "<input>") ?output_file ~source program =
+let finite_int ~code ~label span value =
+  if Z.fits_int value then Ok (Z.to_int value)
+  else
+    Error
+      { F.code = code;
+        message =
+          Printf.sprintf "%s at %s:%d:%d is outside the finite backend integer range"
+            label span.S.filename span.S.start_pos.line span.S.start_pos.column }
+
+let compile_typed ?config ?purpose ?(filename = "<input>") ?output_file ~source program =
   let output_file = Option.value output_file ~default:(filename ^ ".uplc") in
-  match F.scope "pascard.v2" with
+  let purpose = Option.value purpose ~default:(Some Cabol_kernel.Script_context.Spending) in
+  if purpose <> Some Cabol_kernel.Script_context.Spending then
+    failure "PASC-P5-E013"
+      "v2 canonical residuals support only Spending purpose"
+  else match F.scope "pascard.v2" with
   | Error error -> failure (F.error_code error) (F.error_message error)
   | Ok scope ->
       let terminal_span =
@@ -149,13 +169,18 @@ let compile_typed ?config ?(filename = "<input>") ?output_file ~source program =
         | Ok Fc03, Ok terminal ->
             (match List.hd program.P.body with
              | P.V2_require (P.V2_unique_count_at_least p, clause_span) ->
+                 let* threshold = finite_int ~code:"PASC-P5-E009" ~label:"threshold"
+                     p.threshold_span p.threshold in
+                 let* max_signatories = finite_int ~code:"PASC-P5-E010"
+                     ~label:"runtime signatory bound" p.runtime_bound_span
+                     p.runtime_bound in
                  F.with_decoded_context ~scope ~context_var:p.context.P.spelling
                    ~decoder_use_site:(site "pascard.v2.fc03.context" clause_span)
                    ~stable_projection_site:None ~reject:"pascard-v2: malformed context"
                    ~body:(fun context ->
                      F.bounded_authorized_signer_count_at_least_in_context
                        ~context ~authorized:(List.map Bytes.of_string p.set_value.P.elements)
-                       ~threshold:p.threshold ~max_signatories:p.runtime_bound
+                       ~threshold ~max_signatories
                        ~loop_site:(site "pascard.v2.fc03.signatories" clause_span)
                        ~membership_site:(site "pascard.v2.fc03.membership" p.set_value.P.span)
                        ~sum_site:(site "pascard.v2.fc03.sum" clause_span)
@@ -166,47 +191,45 @@ let compile_typed ?config ?(filename = "<input>") ?output_file ~source program =
                        ~success:terminal)
              | _ -> Error { F.code = "PASC-P5-E012"; message = "wrong FC03 typed shape" })
         | Ok Fc01, Ok terminal ->
-            let requirements =
-              match program.P.body with
-              | P.V2_require (P.V2_signed_by p, _)
-                :: P.V2_require (P.V2_validity_starts_at_or_after v, _)
-                :: P.V2_require (P.V2_value_paid_to_at_least paid, _) :: _ ->
-                  Some (p, v, paid)
-              | _ -> None
-            in
-            (match requirements with
-             | Some (p, v, paid) ->
+            (match program.P.body with
+             | P.V2_require (P.V2_signed_by p, _)
+               :: P.V2_require (P.V2_validity_starts_at_or_after v, _)
+               :: P.V2_require (P.V2_value_paid_to_at_least paid, _) :: _ ->
+                 let* minimum = finite_int ~code:"PASC-P5-E009" ~label:"minimum amount"
+                     paid.span paid.amount in
+                 let* deadline = finite_int ~code:"PASC-P5-E009" ~label:"deadline"
+                     v.span v.deadline in
                  F.with_decoded_context ~scope ~context_var:p.context.P.spelling
                    ~decoder_use_site:(site "pascard.v2.fc01.context" p.span)
                    ~stable_projection_site:None ~reject:"pascard-v2: malformed context"
                    ~body:(fun context ->
                      let* paid_fragment =
                        F.bounded_value_paid_to_at_least_in_context ~context
-                         ~beneficiary_credential:(Bytes.of_string paid.P.beneficiary)
-                         ~minimum:paid.P.amount ~max_outputs:8
-                         ~loop_site:(site "pascard.v2.fc01.paid.loop" paid.P.span)
-                         ~projection_site:(site "pascard.v2.fc01.paid.projection" paid.P.span)
-                         ~filter_site:(site "pascard.v2.fc01.paid.filter" paid.P.span)
-                         ~sum_site:(site "pascard.v2.fc01.paid.sum" paid.P.span)
-                         ~threshold_site:(site "pascard.v2.fc01.paid.threshold" paid.P.span)
-                         ~overflow_site:(site "pascard.v2.fc01.paid.overflow" paid.P.span)
+                         ~beneficiary_credential:(Bytes.of_string paid.beneficiary)
+                         ~minimum ~max_outputs:8
+                         ~loop_site:(site "pascard.v2.fc01.paid.loop" paid.span)
+                         ~projection_site:(site "pascard.v2.fc01.paid.projection" paid.span)
+                         ~filter_site:(site "pascard.v2.fc01.paid.filter" paid.span)
+                         ~sum_site:(site "pascard.v2.fc01.paid.sum" paid.span)
+                         ~threshold_site:(site "pascard.v2.fc01.paid.threshold" paid.span)
+                         ~overflow_site:(site "pascard.v2.fc01.paid.overflow" paid.span)
                          ~reject:"pascard-v2: paid output below minimum"
                          ~overflow_reject:"pascard-v2: too many paid outputs"
                          ~success:terminal
                      in
                      let* valid_fragment =
                        F.validity_starts_at_or_after_in_context ~context
-                         ~deadline:v.P.deadline
-                         ~site:(site "pascard.v2.fc01.validity" v.P.span)
+                         ~deadline
+                         ~site:(site "pascard.v2.fc01.validity" v.span)
                          ~reject:"pascard-v2: validity lower bound not met"
                          ~success:paid_fragment
                      in
                      F.signer_present_in_context ~context
-                       ~pkh:(Bytes.of_string p.P.signer)
-                       ~site:(site "pascard.v2.fc01.signer" p.P.span)
+                       ~pkh:(Bytes.of_string p.signer)
+                       ~site:(site "pascard.v2.fc01.signer" p.span)
                        ~reject:"pascard-v2: required signer missing"
                        ~success:valid_fragment)
-             | None -> Error { F.code = "PASC-P5-E012"; message = "wrong FC01 typed shape" })
+             | _ -> Error { F.code = "PASC-P5-E012"; message = "wrong FC01 typed shape" })
         | Error message, _ -> Error { F.code = "PASC-P5-E012"; message }
         | _, Error error -> Error error
       in
@@ -230,23 +253,23 @@ let compile_typed ?config ?(filename = "<input>") ?output_file ~source program =
                    source_files = [ { path = filename; content = Some source } ];
                    field_strategy = B.Backend_input.No_fields;
                    language_id = "pascard"; language_version = version;
-                   purpose = Some Cabol_kernel.Script_context.Spending;
+                   purpose;
                    source_map_locs = Some source_map_locs }
                in
                let base = Option.value config ~default:(B.Backend_config.default ()) in
                let config =
-                 { base with emit_source_map = true; pretty = true;
+                 { base with emit_source_map = true;
                    language_id = "pascard"; language_version = version;
                    residual_mode = Some B.Backend_artifacts.Residual }
                in
-               B.Compile.compile_from_cps config input))
+               B.Compile.compile_from_cps config input)
 
-let compile_source ?config ?(filename = "<input>") ?output_file source =
+let compile_source ?config ?purpose ?(filename = "<input>") ?output_file source =
   match parse ~filename source with
   | Error error -> failure_of_surface_error error
-  | Ok parsed -> compile_typed ?config ~filename ?output_file ~source parsed.typed
+  | Ok parsed -> compile_typed ?config ?purpose ~filename ?output_file ~source parsed.typed
 
-let compile_file ?config ?output_file path =
+let compile_file ?config ?purpose ?output_file path =
   match In_channel.with_open_text path In_channel.input_all with
-  | source -> compile_source ?config ~filename:path ?output_file source
+  | source -> compile_source ?config ?purpose ~filename:path ?output_file source
   | exception Sys_error message -> failure "PASC-P5-E010" message

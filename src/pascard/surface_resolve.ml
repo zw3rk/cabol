@@ -118,7 +118,7 @@ let build_nominal_decl entries counters entry =
         let diagnostics =
           match List.find_opt (fun (previous : P.constructor) -> String.equal (key previous.P.spelling) (key surface.S.label.spelling)) seen with
           | None -> diagnostics
-          | Some previous ->
+          | Some (previous : P.constructor) ->
               diagnostic ~related:previous.P.span "PASC-P3-E006" surface.S.label.span
                 (Printf.sprintf "duplicate constructor %S in type %S"
                    surface.S.label.spelling entry.surface.S.name.spelling)
@@ -172,8 +172,11 @@ let allocate_binding counters ~immutable name typ =
   in
   ({ counters with next_binding = counters.next_binding + 1 }, binding)
 
-let find_same_scope name bindings =
-  List.find_opt (fun binding -> String.equal (key binding.P.spelling) (key name.S.spelling)) bindings
+let find_same_scope name (bindings : P.binding list) : P.binding option =
+  List.find_opt
+    (fun (binding : P.binding) ->
+      String.equal (key binding.P.spelling) (key name.S.spelling))
+    bindings
 
 let resolve_declarations entries counters ~outer declarations =
   let rec loop counters local_env bindings diagnostics = function
@@ -182,7 +185,7 @@ let resolve_declarations entries counters ~outer declarations =
         let diagnostics =
           match find_same_scope declaration.S.name (List.map snd local_env) with
           | None -> diagnostics
-          | Some previous ->
+          | Some (previous : P.binding) ->
               diagnostic ~related:previous.P.declaration_span "PASC-P3-E001"
                 declaration.S.name.span
                 (Printf.sprintf "duplicate declaration %S" declaration.S.name.spelling)
@@ -399,7 +402,8 @@ and resolve_statement entries nominal_declarations counters scope statement =
       in
       let nested_scope =
         List.fold_left
-          (fun scope binding -> (key binding.P.spelling, binding) :: scope)
+          (fun scope (binding : P.binding) ->
+            (key binding.P.spelling, binding) :: scope)
           scope bindings
       in
       let counters, body, body_diagnostics =
@@ -567,9 +571,6 @@ let resolve program =
 let v2_diagnostic ?related code primary message : S.diagnostic =
   { code; primary; message; related }
 
-let v2_int _span value =
-  if Z.fits_int value then Some (Z.to_int value) else None
-
 let v2_type_name = function
   | S.Scalar S.PaymentKeyHash -> "PaymentKeyHash"
   | S.Scalar S.ScriptContext -> "ScriptContext"
@@ -601,8 +602,11 @@ let resolve_v2 (program : S.v2_program) =
     | (decl : S.v2_set_decl) :: rest ->
         if List.exists (fun name -> String.equal name (key decl.S.name.S.spelling)) seen then
           let previous =
-            List.find (fun prior -> String.equal (key prior.S.name.S.spelling)
-                                  (key decl.S.name.S.spelling)) program.S.sets
+            List.find
+              (fun (prior : S.v2_set_decl) ->
+                String.equal (key prior.S.name.S.spelling)
+                  (key decl.S.name.S.spelling))
+              program.S.sets
           in
           add ~related:previous.S.name.S.span "PASC-P5-E001"
             decl.S.name.S.span
@@ -614,8 +618,9 @@ let resolve_v2 (program : S.v2_program) =
     List.map
       (fun ((id, decl) : int * S.v2_set_decl) ->
         let capacity_ok =
-          match v2_int decl.S.capacity_span decl.S.capacity with
-          | Some capacity when capacity >= 1 && capacity <= 3 -> Some capacity
+          match Z.compare decl.S.capacity Z.one,
+            Z.compare decl.S.capacity (Z.of_int 3) with
+          | cmin, cmax when cmin >= 0 && cmax <= 0 -> Some decl.S.capacity
           | _ -> None
         in
         (match capacity_ok with
@@ -629,11 +634,11 @@ let resolve_v2 (program : S.v2_program) =
              add "PASC-P5-E005" decl.S.span
                (Printf.sprintf "bounded-set element type must be PaymentKeyHash, got %s"
                   (v2_type_name element)));
-        let capacity = Option.value capacity_ok ~default:1 in
+        let capacity = Option.value capacity_ok ~default:Z.one in
         (key decl.S.name.S.spelling,
          { P.id = id; spelling = decl.S.name.S.spelling; element = P.PaymentKeyHash;
            capacity; span = decl.S.span }))
-      (List.map (fun (name, (id, decl)) -> (id, decl)) set_entries)
+      (List.map (fun (_name, (id, decl)) -> (id, decl)) set_entries)
   in
   let parameter_scope, parameters =
     List.mapi
@@ -687,17 +692,17 @@ let resolve_v2 (program : S.v2_program) =
           match constant.S.typ with
           | S.Named name -> (
               match find_ident name.S.spelling set_types with
-              | Some (_, typ) -> typ
+              | Some typ -> typ
               | None ->
                   add "PASC-P5-E004" name.S.span
                     (Printf.sprintf "unknown bounded-set type %S" name.S.spelling);
                   { P.id = -1; spelling = name.S.spelling;
-                    element = P.PaymentKeyHash; capacity = 1; span = name.S.span })
+                    element = P.PaymentKeyHash; capacity = Z.one; span = name.S.span })
           | typ ->
               add "PASC-P5-E004" constant.S.span
                 (Printf.sprintf "constant type %s is not a bounded set" (v2_type_name typ));
               { P.id = -1; spelling = v2_type_name typ;
-                element = P.PaymentKeyHash; capacity = 1; span = constant.S.span }
+                element = P.PaymentKeyHash; capacity = Z.one; span = constant.S.span }
         in
         let raw_elements =
           List.filter_map
@@ -709,10 +714,10 @@ let resolve_v2 (program : S.v2_program) =
                   None)
             constant.S.elements
         in
-        if List.length constant.S.elements > set_type.P.capacity then
+        if Z.of_int (List.length constant.S.elements) > set_type.P.capacity then
           add "PASC-P5-E008" constant.S.span
-            (Printf.sprintf "initializer contains %d raw member(s), capacity is %d"
-               (List.length constant.S.elements) set_type.P.capacity);
+            (Printf.sprintf "initializer contains %d raw member(s), capacity is %s"
+               (List.length constant.S.elements) (Z.to_string set_type.P.capacity));
         let elements = normalize raw_elements in
         if elements = [] then
           add "PASC-P5-E006" constant.S.span "configured bounded set must not be empty";
@@ -755,26 +760,34 @@ let resolve_v2 (program : S.v2_program) =
   in
   let expect_int expr =
     match expr with
-    | S.Integer_literal { value; span } ->
-        (match v2_int span value with
-         | Some n -> n
-         | None ->
-             add "PASC-P5-E009" span "integer literal is out of range";
-             0)
+    | S.Integer_literal { value; _ } -> value
     | _ ->
         add "PASC-P5-E005" (S.span_of_expr expr) "expected an integer literal";
-        0
+        Z.zero
+  in
+  let validate_finite code label span value =
+    if not (Z.fits_int value) then
+      add code span (label ^ " is outside the finite backend integer range")
   in
   let resolve_requirement = function
     | S.V2_signed_by { context; signer; span; _ } ->
         P.V2_signed_by { context = expect_context context; signer = expect_pkh signer; span }
     | S.V2_validity_starts_at_or_after { context; deadline; span; _ } ->
+        let deadline_value = expect_int deadline in
+        validate_finite "PASC-P5-E009" "deadline" (S.span_of_expr deadline)
+          deadline_value;
         P.V2_validity_starts_at_or_after
-          { context = expect_context context; deadline = expect_int deadline; span }
+          { context = expect_context context; deadline = deadline_value; span }
     | S.V2_value_paid_to_at_least { context; beneficiary; amount; span; _ } ->
+        let amount_value = expect_int amount in
+        validate_finite "PASC-P5-E009" "minimum amount" (S.span_of_expr amount)
+          amount_value;
+        if Z.sign amount_value < 0 then
+          add "PASC-P5-E009" (S.span_of_expr amount)
+            "minimum amount must be non-negative";
         P.V2_value_paid_to_at_least
           { context = expect_context context; beneficiary = expect_pkh beneficiary;
-            amount = expect_int amount; span }
+            amount = amount_value; span }
     | S.V2_unique_count_at_least
         { context; runtime_bound; runtime_bound_span; set_name; threshold;
           threshold_span; span; _ } ->
@@ -786,22 +799,20 @@ let resolve_v2 (program : S.v2_program) =
                 (Printf.sprintf "unknown configured bounded set %S" set_name.S.spelling);
               { P.name = set_name.S.spelling;
                 typ = { P.id = -1; spelling = set_name.S.spelling;
-                        element = P.PaymentKeyHash; capacity = 1; span = set_name.S.span };
+                        element = P.PaymentKeyHash; capacity = Z.one; span = set_name.S.span };
                 elements = []; span = set_name.S.span }
         in
-        let runtime_bound =
-          match v2_int runtime_bound_span runtime_bound with
-          | Some n -> n
-          | None -> add "PASC-P5-E010" runtime_bound_span "runtime signatory bound is out of range"; 0
-        in
-        let threshold =
-          match v2_int threshold_span threshold with
-          | Some n -> n
-          | None -> add "PASC-P5-E009" threshold_span "threshold is out of range"; 0
-        in
-        if runtime_bound <= 0 || runtime_bound > 8 then
+        if not (Z.fits_int runtime_bound) then
+          add "PASC-P5-E010" runtime_bound_span
+            "runtime signatory bound is outside the finite backend integer range";
+        if not (Z.fits_int threshold) then
+          add "PASC-P5-E009" threshold_span
+            "threshold is outside the finite backend integer range";
+        if Z.compare runtime_bound Z.one < 0
+           || Z.compare runtime_bound (Z.of_int 8) > 0 then
           add "PASC-P5-E010" runtime_bound_span "runtime signatory bound must be between 1 and 8";
-        if threshold <= 0 || threshold > List.length set_value.P.elements then
+        if Z.compare threshold Z.one < 0
+           || Z.compare threshold (Z.of_int (List.length set_value.P.elements)) > 0 then
           add "PASC-P5-E009" threshold_span
             "threshold must be positive and no greater than the normalized configured cardinality";
         P.V2_unique_count_at_least

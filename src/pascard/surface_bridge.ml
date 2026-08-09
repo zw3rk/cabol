@@ -62,7 +62,7 @@ let v2_tokenize ~filename source =
   let lexbuf = Lexing.from_string source in
   lexbuf.lex_curr_p <- { lexbuf.lex_curr_p with pos_fname = filename };
   let rec loop tokens =
-    let token = Lexer.token lexbuf in
+    let token = Lexer.v2_token lexbuf in
     let span =
       { S.filename = filename;
         start_pos = v2_position (Lexing.lexeme_start_p lexbuf);
@@ -74,12 +74,6 @@ let v2_tokenize ~filename source =
     | _ -> loop ({ token; span } :: tokens)
   in
   loop []
-
-let v2_ident_ci expected token =
-  match token.token with
-  | Parser.IDENT actual ->
-      String.equal (String.lowercase_ascii actual) expected
-  | _ -> false
 
 let v2_ident token =
   match token.token with
@@ -106,13 +100,9 @@ let v2_take_ident ~what cursor =
   let* ident = v2_ident token in
   Ok (ident, rest)
 
-let v2_take_ci ~what expected cursor =
-  let* token, rest = v2_take ~what (v2_ident_ci expected) cursor in
-  Ok (token, rest)
-
-let v2_span first last =
-  { S.filename = first.S.span.filename;
-    start_pos = first.S.span.start_pos; end_pos = last.S.span.end_pos }
+let v2_span (first : located_token) (last : located_token) =
+  { S.filename = first.span.filename;
+    start_pos = first.span.start_pos; end_pos = last.span.end_pos }
 
 let v2_eof_span () =
   { S.filename = "<input>";
@@ -139,15 +129,31 @@ let v2_signed_integer cursor =
   match cursor with
   | { token = Parser.MINUS; span = first } ::
     ({ token = Parser.INT value; span = last } :: rest) ->
-      Ok (Z.neg (Z.of_int value), v2_span { token = Parser.MINUS; span = first } { token = Parser.INT value; span = last }, rest)
+      let first_token : located_token = { token = Parser.MINUS; span = first } in
+      let last_token : located_token = { token = Parser.INT value; span = last } in
+      Ok (Z.neg (Z.of_int value), v2_span first_token last_token, rest)
+  | { token = Parser.MINUS; span = first } ::
+    ({ token = Parser.V2_INT lexeme; span = last } :: rest) ->
+      let first_token : located_token = { token = Parser.MINUS; span = first } in
+      let last_token : located_token = { token = Parser.V2_INT lexeme; span = last } in
+      (try Ok (Z.neg (Z.of_string lexeme), v2_span first_token last_token, rest)
+       with Failure _ | Invalid_argument _ ->
+         Error (v2_error ~code:"PASC-P5-E010" last "invalid integer literal"))
   | { token = Parser.INT value; span } :: rest -> Ok (Z.of_int value, span, rest)
+  | { token = Parser.V2_INT lexeme; span } :: rest ->
+      (try Ok (Z.of_string lexeme, span, rest)
+       with Failure _ | Invalid_argument _ ->
+         Error (v2_error ~code:"PASC-P5-E010" span "invalid integer literal"))
   | token :: _ -> Error (v2_error ~code:"PASC-P5-E010" token.span "expected an integer literal")
   | [] -> Error (v2_error ~code:"PASC-P5-E010" (v2_eof_span ()) "expected an integer literal")
 
 let v2_atom cursor =
   match cursor with
-  | { token = Parser.INT value; span } :: rest ->
-      Ok (S.Integer_literal { value = Z.of_int value; span }, rest)
+  | ({ token = Parser.MINUS; _ } :: _)
+  | ({ token = Parser.INT _; _ } :: _)
+  | ({ token = Parser.V2_INT _; _ } :: _) ->
+      let* value, span, rest = v2_signed_integer cursor in
+      Ok (S.Integer_literal { value; span }, rest)
   | token :: rest ->
       let* ident = v2_ident token in
       Ok (S.Payment_key_hash_literal { value = ident.S.spelling; span = ident.S.span }, rest)
@@ -164,7 +170,6 @@ let v2_path3 cursor ~a ~b ~c =
     else Error (v2_error ~code:"PASC-P5-E010" ident.S.span
                   (Printf.sprintf "expected %s in canonical path" expected))
   in
-  let* () = check a first in
   let* () = check b second in
   let* () = check c third in
   Ok ((first, second, third), cursor)
@@ -174,12 +179,6 @@ let v2_context_requirement context cursor start_token =
   let* second, cursor = v2_take_ident ~what:"a context path component" cursor in
   let* _, cursor = v2_take ~what:"'.'" (fun t -> t.token = Parser.DOT) cursor in
   let* third, cursor = v2_take_ident ~what:"a context operation" cursor in
-  let check expected ident =
-    if String.equal (String.lowercase_ascii ident.S.spelling) expected then Ok ()
-    else Error (v2_error ~code:"PASC-P5-E010" ident.S.span
-                  (Printf.sprintf "expected %s in canonical path" expected))
-  in
-  let* () = check "context" context in
   let* _, cursor = v2_take ~what:"'('" (fun t -> t.token = Parser.LPAREN) cursor in
   match String.lowercase_ascii second.S.spelling, String.lowercase_ascii third.S.spelling with
   | "tx", "signedby" ->
@@ -304,9 +303,13 @@ let of_v2_string ?(filename = "<input>") source =
     let rec body acc cursor =
       match cursor with
       | { token = Parser.ACCEPT; span } :: rest ->
-          let* _, rest = v2_take ~what:"';'" (fun t -> t.token = Parser.SEMI) rest in
+          let rest =
+            match rest with
+            | { token = Parser.SEMI; _ } :: tail -> tail
+            | _ -> rest
+          in
           body (S.V2_accept span :: acc) rest
-      | ({ token = Parser.REQUIRE; span } as start) :: rest ->
+      | ({ token = Parser.REQUIRE; _ } as start) :: rest ->
           let* requirement, rest = v2_requirement rest start in
           let* semi, rest = v2_take ~what:"';'" (fun t -> t.token = Parser.SEMI) rest in
           body (S.V2_require { requirement; span = v2_span start semi } :: acc) rest
@@ -327,6 +330,8 @@ let of_v2_string ?(filename = "<input>") source =
       let pos = v2_position lex_position in
       Error (v2_error ~code:"PASC-P5-E010"
                { S.filename = filename; start_pos = pos; end_pos = pos } message)
+  | Failure message | Invalid_argument message ->
+      Error (v2_error ~code:"PASC-P5-E010" (v2_eof_span ()) message)
 
 let position (p : Lexing.position) : S.position =
   {

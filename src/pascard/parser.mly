@@ -524,6 +524,7 @@ let finish_program ~(name : string)
 %}
 
 %token <int> INT
+%token <string> V2_INT
 %token <string> IDENT
 %token <string> STRING
 %token PROGRAM PARAMS PURPOSE REDEEMER SCHEMA TYPE ENUM VARIANT RECORD

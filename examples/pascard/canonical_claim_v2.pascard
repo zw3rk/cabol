@@ -1,0 +1,8 @@
+program CanonicalClaimV2;
+params Context
+begin
+  require Context.Tx.SignedBy(ben);
+  require Context.Validity.StartsAtOrAfter(1000);
+  require Context.Tx.ValuePaidToAtLeast(ben, 40);
+  accept
+end.

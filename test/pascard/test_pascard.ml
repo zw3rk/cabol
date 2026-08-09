@@ -731,6 +731,11 @@ let sc_residual_example_basenames = [ "c01_deadline_alias.pascard" ]
 let is_sc_residual_example path =
   List.mem (Filename.basename path) sc_residual_example_basenames
 
+let is_canonical_v2_example path =
+  match Filename.basename path with
+  | "canonical_threshold_v2.pascard" | "canonical_claim_v2.pascard" -> true
+  | _ -> false
+
 (** Compile an example program; SC residual files get accept-fixture inject. *)
 let compile_example_program path (p : Pascard.Ast.program) =
   if String.equal (Filename.basename path) "canonical_recovery_vault.pascard" then
@@ -2954,7 +2959,9 @@ let test_menhir_case_exhaustiveness _ =
   | Error m -> assert_failure ("otherwise covers: " ^ m)
   | Ok _ -> ()
 
-(* PASC-0: every shipped example/fixture parses via Menhir (no RD fallback).
+(* PASC-0: every shipped example/fixture uses its versioned public parser
+   route. Legacy examples/fixtures remain Menhir-only (or residual); the two
+   canonical v2 examples use the located structural parser and compiler.
    Standalone examples also compile; live SC fixtures only need parse (Vars
    injected by with_sc_fixture in PASC-3 tests). *)
 let test_menhir_only_examples_and_fixtures _ =
@@ -2975,33 +2982,44 @@ let test_menhir_only_examples_and_fixtures _ =
   List.iter
     (fun path ->
       let src = In_channel.with_open_text path In_channel.input_all in
-      (* W8 residual SC surface (require-tx forms) uses Residual_sc_surface,
-         not Menhir; exercise compile_source instead. *)
-      let is_residual_sc =
-        let l = String.lowercase_ascii src in
-        let has s =
-          let n = String.length l and m = String.length s in
-          let rec scan i =
-            i + m <= n && (String.sub l i m = s || scan (i + 1))
-          in
-          scan 0
-        in
-        has "require-tx-signed-by" || has "require-tx-value-paid-to"
-        || has "require-tx-lower-bound"
-      in
-      if is_residual_sc then
-        assert_artifacts_ok
-          ~label:("residual-sc example " ^ Filename.basename path)
-          (Pascard.compile_source src)
-      else
-        match Pascard.Parse.menhir_of_string src with
-        | Error m ->
+      if is_canonical_v2_example path then
+        (match Pascard.Canonical_v2.parse ~filename:path src with
+        | Error error ->
             assert_failure
-              (Printf.sprintf "Menhir-only fail %s: %s" path m)
-        | Ok p ->
+              (Printf.sprintf "canonical v2 parse fail %s: %s" path
+                 (Cabol_pascard.Surface_bridge.error_to_string error))
+        | Ok _ ->
             assert_artifacts_ok
-              ~label:("menhir example " ^ Filename.basename path)
-              (compile_example_program path p))
+              ~label:("canonical v2 example " ^ Filename.basename path)
+              (Pascard.compile_file ~surface_version:Pascard.V2 path))
+      else
+        (* W8 residual SC surface (require-tx forms) uses Residual_sc_surface,
+           not Menhir; exercise compile_source instead. *)
+        let is_residual_sc =
+          let l = String.lowercase_ascii src in
+          let has s =
+            let n = String.length l and m = String.length s in
+            let rec scan i =
+              i + m <= n && (String.sub l i m = s || scan (i + 1))
+            in
+            scan 0
+          in
+          has "require-tx-signed-by" || has "require-tx-value-paid-to"
+          || has "require-tx-lower-bound"
+        in
+        if is_residual_sc then
+          assert_artifacts_ok
+            ~label:("residual-sc example " ^ Filename.basename path)
+            (Pascard.compile_source src)
+        else
+          match Pascard.Parse.menhir_of_string src with
+          | Error m ->
+              assert_failure
+                (Printf.sprintf "Menhir-only fail %s: %s" path m)
+          | Ok p ->
+              assert_artifacts_ok
+                ~label:("menhir example " ^ Filename.basename path)
+                (compile_example_program path p))
     examples;
   List.iter
     (fun path ->
@@ -3685,9 +3703,14 @@ let test_cli_compile_all_examples _ =
   List.iter
     (fun path ->
       let status =
-        Sys.command
-          (Printf.sprintf "%s compile %s >/dev/null 2>&1"
-             (Filename.quote pascard_exe) (Filename.quote path))
+        if is_canonical_v2_example path then
+          Sys.command
+            (Printf.sprintf "%s compile --language-version 2 %s >/dev/null 2>&1"
+               (Filename.quote pascard_exe) (Filename.quote path))
+        else
+          Sys.command
+            (Printf.sprintf "%s compile %s >/dev/null 2>&1"
+               (Filename.quote pascard_exe) (Filename.quote path))
       in
       assert_equal ~printer:string_of_int
         ~msg:("pascard compile " ^ path) 0 status)
@@ -3709,18 +3732,23 @@ let test_compile_program_all_examples _ =
     (List.length files > 0);
   List.iter
     (fun path ->
-      let src = In_channel.with_open_text path In_channel.input_all in
-      if is_residual_sc_surface_src src then
+      if is_canonical_v2_example path then
         assert_artifacts_ok
-          ~label:("examples residual-sc " ^ Filename.basename path)
-          (Pascard.compile_source src)
+          ~label:("examples canonical-v2 " ^ Filename.basename path)
+          (Pascard.compile_file ~surface_version:Pascard.V2 path)
       else
-        match Pascard.Parse.of_file path with
-        | Error msg -> assert_failure (path ^ " parse: " ^ msg)
-        | Ok p ->
-            assert_artifacts_ok
-              ~label:("examples compile " ^ Filename.basename path)
-              (compile_example_program path p))
+        let src = In_channel.with_open_text path In_channel.input_all in
+        if is_residual_sc_surface_src src then
+          assert_artifacts_ok
+            ~label:("examples residual-sc " ^ Filename.basename path)
+            (Pascard.compile_source src)
+        else
+          match Pascard.Parse.of_file path with
+          | Error msg -> assert_failure (path ^ " parse: " ^ msg)
+          | Ok p ->
+              assert_artifacts_ok
+                ~label:("examples compile " ^ Filename.basename path)
+                (compile_example_program path p))
     files
 
 (* -------------------------------------------------------------------------- *)
@@ -9154,7 +9182,7 @@ let suite =
          >:: test_menhir_nested_if_in_case_arm;
          "PASC-0/1: Menhir case exhaustiveness"
          >:: test_menhir_case_exhaustiveness;
-         "PASC-0: Menhir-only examples+fixtures corpus"
+         "PASC-0: version-aware examples+fixtures corpus"
          >:: test_menhir_only_examples_and_fixtures;
          "PASC-0: Menhir case+schema" >:: test_menhir_case_and_schema;
          "PASC-0: Menhir parity samples" >:: test_menhir_parity_with_rd;

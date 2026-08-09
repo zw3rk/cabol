@@ -119,7 +119,7 @@ type bounded_set = {
   id : int;
   spelling : string;
   element : scalar;
-  capacity : int;
+  capacity : Z.t;
   span : Surface_ast.span;
 }
 
@@ -132,13 +132,13 @@ type set_value = {
 
 type v2_predicate =
   | V2_signed_by of { context : binding; signer : string; span : Surface_ast.span }
-  | V2_validity_starts_at_or_after of { context : binding; deadline : int; span : Surface_ast.span }
-  | V2_value_paid_to_at_least of { context : binding; beneficiary : string; amount : int; span : Surface_ast.span }
+  | V2_validity_starts_at_or_after of { context : binding; deadline : Z.t; span : Surface_ast.span }
+  | V2_value_paid_to_at_least of { context : binding; beneficiary : string; amount : Z.t; span : Surface_ast.span }
   | V2_unique_count_at_least of {
       context : binding;
       set_value : set_value;
-      runtime_bound : int;
-      threshold : int;
+      runtime_bound : Z.t;
+      threshold : Z.t;
       span : Surface_ast.span;
       runtime_bound_span : Surface_ast.span;
       threshold_span : Surface_ast.span;

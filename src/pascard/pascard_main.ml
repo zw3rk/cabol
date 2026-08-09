@@ -108,7 +108,7 @@ let cmd_compile path out_opt ~source_map ~cost_report ~blueprint ~surface_versio
     | Some output -> Some output
     | None -> Some (default_uplc_path path)
   in
-  let out = Pascard.compile_file ~surface_version ~output_file path in
+  let out = Pascard.compile_file ~surface_version ?output_file path in
   let emit_stubs () =
     if cost_report then print_endline (Pascard.cost_report_json out);
     if blueprint then
