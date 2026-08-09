@@ -111,3 +111,38 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+(test
+ (name test_a4h_fc01_live)
+ (modules test_a4h_fc01_live)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_a4h_fc01_cli)
+ (modules test_a4h_fc01_cli a4h_fc01_test_paths)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/adabasic/identity/vesting_fc01.abas)
+ (action
+  (setenv ADABASIC_A4H_FC01_SOURCE
+    %{dep:../../examples/adabasic/identity/vesting_fc01.abas}
+    (setenv ADABASIC_A4H_FC01_CLI
+      %{dep:../../src/adabasic/adabasic_main.exe}
+       (setenv OUNIT_RUNNER sequential
+        (run %{test}))))))
+
+(rule
+ (targets a4h_fc01_test_paths.ml)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/adabasic/identity/vesting_fc01.abas)
+ (action
+  (with-stdout-to %{targets}
+   (echo
+    "let source = \""
+    %{dep:../../examples/adabasic/identity/vesting_fc01.abas}
+    "\"\nlet cli = \""
+    %{dep:../../src/adabasic/adabasic_main.exe}
+    "\"\n"))))

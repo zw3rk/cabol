@@ -9,6 +9,7 @@ module Basic_signer_envelope = Basic_signer_envelope
 module Basic_vesting_residual = Basic_vesting_residual
 module Basic_fc05_residual = Basic_fc05_residual
 module Basic_fc03_residual = Basic_fc03_residual
+module Basic_fc01_residual = Basic_fc01_residual
 module Adabasic_contract_install = Adabasic_contract_install
 module Residual = Residual
 module Residual_sc = Residual_sc

@@ -40,6 +40,7 @@ let usage () =
   List.iter prerr_endline
     [ "Usage:";
       "  adabasic compile FILE.abas [-o OUT.uplc] [--source-map] [--blueprint] [--mode=host|residual]";
+      "  adabasic compile-contract FILE.abas --validator Vesting --beneficiary-hex HEX --deadline INTEGER -o OUT.uplc [--emit-flat]";
       "  adabasic compile-contract FILE.abas --validator Claim --beneficiary-hex HEX --deadline INTEGER --minimum INTEGER -o OUT.uplc [--emit-flat]";
       "  adabasic compile-contract FILE.abas --validator Cancel --custodian-hex HEX -o OUT.uplc [--emit-flat]";
       "  adabasic compile-contract FILE.abas --validator Authorize --signer-a-hex HEX --signer-b-hex HEX --signer-c-hex HEX -o OUT.uplc [--emit-flat]";
