@@ -222,6 +222,41 @@ let alter_txinfo_field field value data =
        | None -> data)
   | _ -> data
 
+let alter_context_tag tag data =
+  match data with
+  | U.Constr (_, fields) -> U.Constr (tag, fields)
+  | _ -> data
+
+let alter_context_fields transform data =
+  match data with
+  | U.Constr (context_tag, fields) ->
+      U.Constr (context_tag, transform fields)
+  | _ -> data
+
+let alter_txinfo_tag tag data =
+  match data with
+  | U.Constr (context_tag,
+              [ U.Constr (_, fields); redeemer; purpose ]) ->
+      U.Constr (context_tag, [ U.Constr (tag, fields); redeemer; purpose ])
+  | _ -> data
+
+let alter_txinfo_fields transform data =
+  match data with
+  | U.Constr (context_tag,
+              [ U.Constr (txinfo_tag, fields); redeemer; purpose ]) ->
+      U.Constr (context_tag,
+        [ U.Constr (txinfo_tag, transform fields); redeemer; purpose ])
+  | _ -> data
+
+let drop_at index values =
+  let rec loop index = function
+    | [] -> []
+    | _ :: rest when index = 0 -> rest
+    | head :: rest when index > 0 -> head :: loop (index - 1) rest
+    | values -> values
+  in
+  loop index values
+
 let alter_redeemer value data =
   match data with
   | U.Constr (context_tag, [ txinfo; _; purpose ]) ->
@@ -270,9 +305,27 @@ let test_live_same_artifact_matrix _ =
   accept "eight outputs" (claim eight [ "beneficiary" ] 1000);
   let nine = List.init 9 (fun _ -> ("beneficiary", 5)) in
   reject "nine outputs" (claim nine [ "beneficiary" ] 1000);
+  let eight_signers =
+    "beneficiary" :: List.init 7 (fun index -> "claim-signer-" ^ string_of_int index)
+  in
+  accept "claim with exactly eight well-formed signers"
+    (claim [ ("beneficiary", 40) ] eight_signers 1000);
+  let nine_signers = eight_signers @ [ "claim-signer-8" ] in
+  reject "claim with a ninth well-formed signer"
+    (claim [ ("beneficiary", 40) ] nine_signers 1000);
   accept "cancel"
     (spending_data ~redeemer:1 ~signatories:[ "custodian" ] ~validity_lower:0
        ~outputs:[ ("not-claim", 0) ]);
+  let eight_cancel_signers =
+    "custodian" :: List.init 7 (fun index -> "cancel-signer-" ^ string_of_int index)
+  in
+  accept "cancel with exactly eight well-formed signers"
+    (spending_data ~redeemer:1 ~signatories:eight_cancel_signers
+       ~validity_lower:0 ~outputs:[ ("not-claim", 0) ]);
+  let nine_cancel_signers = eight_cancel_signers @ [ "cancel-signer-8" ] in
+  reject "cancel with a ninth well-formed signer"
+    (spending_data ~redeemer:1 ~signatories:nine_cancel_signers
+       ~validity_lower:0 ~outputs:[ ("not-claim", 0) ]);
   reject "missing custodian"
     (spending_data ~redeemer:1 ~signatories:[] ~validity_lower:0
        ~outputs:[ ("not-claim", 0) ]);
@@ -281,6 +334,24 @@ let test_live_same_artifact_matrix _ =
        ~outputs:[ ("beneficiary", 40) ]);
   reject "non-integer tag"
     (alter_redeemer (U.B (Bytes.of_string "not-an-integer"))
+       (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
+  reject "wrong ScriptContext constructor tag"
+    (alter_context_tag Z.one
+       (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
+  reject "ScriptContext with a missing field"
+    (alter_context_fields (drop_at 2)
+       (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
+  reject "ScriptContext with an extra field"
+    (alter_context_fields (fun fields -> fields @ [ U.I Z.zero ])
+       (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
+  reject "wrong TxInfo constructor tag"
+    (alter_txinfo_tag Z.one
+       (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
+  reject "TxInfo with a missing field"
+    (alter_txinfo_fields (drop_at 15)
+       (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
+  reject "TxInfo with an extra field"
+    (alter_txinfo_fields (fun fields -> fields @ [ U.I Z.zero ])
        (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
   accept "duplicate signer"
     (claim [ ("beneficiary", 40) ] [ "beneficiary"; "beneficiary" ] 1000);
@@ -299,6 +370,17 @@ let test_live_same_artifact_matrix _ =
   reject "malformed in-bound output"
     (alter_txinfo_field 2 (U.DataList [ U.I Z.zero ])
        (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
+  reject "claim is strict over malformed validity"
+    (alter_txinfo_field 7 (U.B (Bytes.of_string "malformed-validity"))
+       (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
+  accept "cancel is lazy over malformed Claim-only outputs"
+    (alter_txinfo_field 2 (U.B (Bytes.of_string "malformed-outputs"))
+       (spending_data ~redeemer:1 ~signatories:[ "custodian" ]
+          ~validity_lower:0 ~outputs:[ ("not-claim", 0) ]));
+  accept "cancel is lazy over malformed Claim-only validity"
+    (alter_txinfo_field 7 (U.B (Bytes.of_string "malformed-validity"))
+       (spending_data ~redeemer:1 ~signatories:[ "custodian" ]
+          ~validity_lower:0 ~outputs:[ ("not-claim", 0) ]));
   accept "cancel is lazy over claim data"
     (alter_txinfo_field 2 (U.B (Bytes.of_string "malformed-outputs"))
        (alter_txinfo_field 7 (U.B (Bytes.of_string "malformed-validity"))
@@ -398,6 +480,10 @@ let test_compile_one_retained_artifact _ =
           site.V.loc.Cabol_common.Ast.line_end,
           site.V.loc.Cabol_common.Ast.col_end))
        evidence);
+  assert_equal
+    compiled.V.artifact.V.source_map_locs.Cabol_backend.Backend_input.use_site_names
+    (List.map fst
+       compiled.V.artifact.V.source_map_locs.Cabol_backend.Backend_input.use_locs);
   let expected_sites =
     [ "fc05.redeemer.projection"; "fc05.case.dispatch";
       "fc05.claim.label"; "fc05.claim.signer"; "fc05.claim.validity";
