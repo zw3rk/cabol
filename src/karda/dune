@@ -13,5 +13,5 @@
 (executable
  (public_name karda)
  (name karda_main)
- (libraries cabol.karda cabol.backend)
+ (libraries cabol.karda cabol.backend unix)
  (modules karda_main))
