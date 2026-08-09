@@ -4683,6 +4683,161 @@ let test_w13_cli_format_roundtrip _ =
             message)
    | Ok _ -> ())
 
+(* A2: the public CLI exposes the located CONTRACT syntax while retaining the
+   legacy PROGRAM surface route. *)
+let a2_cli_canonical_src =
+  String.concat "\n"
+    [ "";
+      "' leading comment";
+      "rEm another leading comment";
+      "cOnTrAcT CliDemo";
+      "tArGeT Cardano.PlutusV3";
+      "vALidAtOr First SpEnDiNg";
+      "sElEcT cAsE 1";
+      "cAsE 1";
+      "aCcEpT";
+      "cAsE eLsE";
+      "rEjEcT \"no\"";
+      "eNd sElEcT";
+      "eNd vALidAtOr";
+      "vALidAtOr Second MiNtInG";
+      "aCcEpT";
+      "eNd vALidAtOr";
+      "eNd cOnTrAcT";
+      "" ]
+
+let test_a2_cli_format_canonical_select _ =
+  w8_skip_if_no_binary ();
+  let exit_code, out = w8_run_cli_stdin "format" a2_cli_canonical_src in
+  let formatted = w8_read_file out in
+  Sys.remove out;
+  assert_equal ~printer:string_of_int
+    ~msg:"A2 canonical format exit 0" 0 exit_code;
+  List.iter
+    (fun line -> assert_bool ("A2 canonical format: " ^ line)
+       (contains ~affix:line formatted))
+    [ "CONTRACT CliDemo"; "TARGET Cardano.PlutusV3";
+      "SELECT CASE 1"; "CASE 1"; "END SELECT"; "END VALIDATOR";
+      "END CONTRACT" ];
+  assert_bool "A2 canonical format never emits EVALUATE"
+    (not (contains ~affix:"EVALUATE" formatted));
+  let first =
+    match Syntax_parser.parse ~filename:"a2-cli-formatted.abas" formatted with
+    | Ok program -> program
+    | Error error ->
+        assert_failure
+          (Printf.sprintf "A2 formatted output did not parse: %s"
+             (Syntax_parser.error_to_string error))
+  in
+  assert_equal formatted (Syntax_format.format first)
+
+let test_a2_cli_parse_canonical_validators _ =
+  w8_skip_if_no_binary ();
+  let exit_code, out = w8_run_cli_stdin "parse" a2_cli_canonical_src in
+  let summary = w8_read_file out in
+  Sys.remove out;
+  assert_equal ~printer:string_of_int
+    ~msg:"A2 canonical parse exit 0" 0 exit_code;
+  List.iter
+    (fun line -> assert_bool ("A2 canonical parse: " ^ line)
+       (contains ~affix:line summary))
+    [ "contract: CliDemo"; "target: Cardano.PlutusV3"; "validators: 2";
+      "validator 1: First (purpose: SPENDING";
+      "validator 2: Second (purpose: MINTING" ];
+  assert_bool "A2 parse retains SELECT validator body"
+    (contains ~affix:"body items: 1" summary)
+
+let test_a2_cli_canonical_error_location _ =
+  w8_skip_if_no_binary ();
+  let source =
+    String.concat "\n"
+      [ "CONTRACT Broken";
+        "TARGET Cardano.PlutusV3";
+        "VALIDATOR V SPENDING";
+        "SELECT CASE 1";
+        "CASE";
+        "ACCEPT";
+        "END SELECT";
+        "END VALIDATOR";
+        "END CONTRACT";
+        "" ]
+  in
+  let source_path = Filename.temp_file "a2-cli-broken" ".abas" in
+  let oc = open_out_bin source_path in
+  output_string oc source;
+  close_out oc;
+  let exit_code, out = w8_run_cli_merge [ "parse"; source_path ] in
+  let diagnostic = w8_read_file out in
+  Sys.remove out;
+  Sys.remove source_path;
+  assert_equal ~printer:string_of_int
+    ~msg:"A2 canonical malformed parse exit 1" 1 exit_code;
+  assert_bool "A2 diagnostic retains real filename"
+    (contains ~affix:source_path diagnostic);
+  assert_bool "A2 diagnostic retains exact line and column"
+    (contains ~affix:(source_path ^ ":5:5:") diagnostic);
+  assert_bool "A2 diagnostic has ABAS error code"
+    (contains ~affix:"ABAS-E2101" diagnostic)
+
+let test_a2_cli_legacy_program_characterization _ =
+  w8_skip_if_no_binary ();
+  let source =
+    String.concat "\n"
+      [ "PROGRAM LegacySnapshot";
+        "DIM x AS INT = 1";
+        "REQUIRE x > 0";
+        "ACCEPT";
+        "" ]
+  in
+  let expected_parse =
+    "name: LegacySnapshot\n"
+    ^ "params: [ctx]\n"
+    ^ "purpose: Some Spending\n"
+    ^ "body: dim\n"
+  in
+  let expected_format =
+    "PROGRAM LegacySnapshot\n"
+    ^ "PURPOSE Spending\n"
+    ^ "DIM x AS INT = 1\n"
+    ^ "REQUIRE x > 0\n"
+    ^ "ACCEPT\n"
+  in
+  let source_path = Filename.temp_file "a2-cli-legacy" ".abas" in
+  let oc = open_out_bin source_path in
+  output_string oc source;
+  close_out oc;
+  let parse_exit, parse_out = w8_run_cli [ "parse"; source_path ] in
+  let parse_text = w8_read_file parse_out in
+  Sys.remove parse_out;
+  let format_exit, format_out = w8_run_cli [ "format"; source_path ] in
+  let format_text = w8_read_file format_out in
+  Sys.remove format_out;
+  Sys.remove source_path;
+  assert_equal ~printer:string_of_int ~msg:"legacy parse exit unchanged" 0
+    parse_exit;
+  assert_equal ~msg:"legacy parse bytes unchanged" expected_parse parse_text;
+  assert_equal ~printer:string_of_int ~msg:"legacy format exit unchanged" 0
+    format_exit;
+  assert_equal ~msg:"legacy format bytes unchanged" expected_format format_text
+
+let test_a2_cli_nonkeyword_leading_token_stays_legacy _ =
+  w8_skip_if_no_binary ();
+  let source = "Bogus\nCONTRACT Later\n" in
+  let source_path = Filename.temp_file "a2-cli-misrouted" ".abas" in
+  let oc = open_out_bin source_path in
+  output_string oc source;
+  close_out oc;
+  let exit_code, out = w8_run_cli_merge [ "parse"; source_path ] in
+  let diagnostic = w8_read_file out in
+  Sys.remove out;
+  Sys.remove source_path;
+  assert_equal ~printer:string_of_int
+    ~msg:"non-keyword leading token remains legacy" 1 exit_code;
+  assert_bool "non-keyword leading token gets legacy diagnostic"
+    (contains ~affix:"line 1: program must start with PROGRAM name" diagnostic);
+  assert_bool "non-keyword leading token does not get located diagnostic"
+    (not (contains ~affix:"ABAS-E" diagnostic))
+
 (** W13: [explain] on a residual-sum program reports the RESIDUAL SUM accept
     line (the host-fold explains the true runtime outcome; the UPLC makes the
     decision). Covers explain over a residual top-level node. *)
@@ -8724,6 +8879,16 @@ let suite =
          >:: test_w13_cli_format;
          "W13: CLI format output round-trips through parse"
          >:: test_w13_cli_format_roundtrip;
+         "A2: CLI format canonical CONTRACT SELECT CASE"
+         >:: test_a2_cli_format_canonical_select;
+         "A2: CLI parse canonical CONTRACT retains validators"
+         >:: test_a2_cli_parse_canonical_validators;
+         "A2: CLI canonical diagnostics retain file line column"
+         >:: test_a2_cli_canonical_error_location;
+         "A2: CLI legacy PROGRAM parse and format characterization"
+         >:: test_a2_cli_legacy_program_characterization;
+         "A2: CLI non-keyword before later CONTRACT stays legacy"
+         >:: test_a2_cli_nonkeyword_leading_token_stays_legacy;
          "W13: CLI explain on residual sum reports accept"
          >:: test_w13_cli_explain_residual;
          (* ABAS-2 (W14): MAP surface + residual values walk *)
