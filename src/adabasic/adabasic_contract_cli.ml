@@ -23,12 +23,21 @@ type policy =
   | Authorize_policy of authorize_policy
   | Vesting_policy of vesting_policy
 
+type operation = Compile | Check | Eval
+
+type live_context = {
+  tx_signers : bytes list;
+  tx_validity_lower : Z.t option;
+  tx_outputs : (string * int) list;
+}
+
 type contract_request = {
   contract_source : string;
   policy : policy;
-  contract_output : string;
+  contract_output : string option;
   destinations : string list;
   emit_flat : bool;
+  live_context : live_context;
 }
 
 let cli_error code message =
@@ -105,6 +114,31 @@ let hash ~name value =
     in
     loop 0
 
+let bytes_hex ~name value =
+  if value = "" || String.length value mod 2 <> 0 then
+    cli_error "ABAS-CLI-CONTRACT-LIVE-HEX"
+      (Printf.sprintf "%s must contain a non-empty even number of hexadecimal characters" name)
+  else
+    let result = Bytes.create (String.length value / 2) in
+    let rec loop index =
+      if index = Bytes.length result then Ok result
+      else
+        match hex_nibble value.[2 * index], hex_nibble value.[(2 * index) + 1] with
+        | Some high, Some low ->
+            Bytes.set result index (Char.chr ((high lsl 4) lor low));
+            loop (index + 1)
+        | _ ->
+            cli_error "ABAS-CLI-CONTRACT-LIVE-HEX"
+              (Printf.sprintf "%s must contain hexadecimal characters only" name)
+    in
+    loop 0
+
+let live_hash ~name value =
+  if String.length value <> 56 then
+    cli_error "ABAS-CLI-CONTRACT-LIVE-HEX"
+      (Printf.sprintf "%s must contain exactly 56 hexadecimal characters (28 bytes)" name)
+  else bytes_hex ~name value
+
 let absolute_future_path path =
   let path =
     if Filename.is_relative path then Filename.concat (Sys.getcwd ()) path
@@ -134,9 +168,9 @@ let check_aliases source destinations =
   in
   loop destinations
 
-let parse_args args =
+let parse_args operation args =
   let rec loop source validator beneficiary deadline minimum custodian signer_a signer_b
-      signer_c output emit_flat =
+      signer_c output emit_flat tx_signers tx_validity_lower tx_outputs =
     function
     | [] ->
         let missing code flag =
@@ -153,15 +187,37 @@ let parse_args args =
           | None -> missing "ABAS-CLI-CONTRACT-VALIDATOR" "--validator"
         in
         let* output =
-          match output with
-          | Some path -> Ok path
-          | None -> missing "ABAS-CLI-CONTRACT-OUTPUT" "-o OUT.uplc"
+          match operation, output with
+          | Compile, Some path ->
+              if path = "-" || not (Filename.check_suffix path ".uplc") then
+                cli_error "ABAS-CLI-CONTRACT-OUTPUT"
+                  "-o must name a file whose path ends in .uplc"
+              else Ok (Some path)
+          | Compile, None -> missing "ABAS-CLI-CONTRACT-OUTPUT" "-o OUT.uplc" |> Result.map Option.some
+          | (Check | Eval), Some _ ->
+              cli_error "ABAS-CLI-CONTRACT-OUTPUT"
+                "-o is only valid with contract compile"
+          | (Check | Eval), None -> Ok None
         in
-        if output = "-" || not (Filename.check_suffix output ".uplc") then
-          cli_error "ABAS-CLI-CONTRACT-OUTPUT"
-            "-o must name a file whose path ends in .uplc"
-        else
-          let* policy =
+        let* () =
+          match operation, emit_flat with
+          | Compile, _ | (Check | Eval), false -> Ok ()
+          | (Check | Eval), true ->
+              cli_error "ABAS-CLI-CONTRACT-FLAG"
+                "--emit-flat is only valid with contract compile"
+        in
+        let* () =
+          match operation, tx_signers, tx_validity_lower, tx_outputs with
+          | Compile, [], None, [] -> Ok ()
+          | Check, [], None, [] -> Ok ()
+          | (Compile | Check), _, _, _ ->
+              cli_error
+                (if operation = Check then "ABAS-CLI-CONTRACT-LIVE-FLAG"
+                 else "ABAS-CLI-CONTRACT-FLAG")
+                "live-context flags are only valid with contract eval"
+          | Eval, _, _, _ -> Ok ()
+        in
+        let* policy =
             match validator with
             | `Claim ->
                 if custodian <> None || signer_a <> None || signer_b <> None
@@ -238,11 +294,51 @@ let parse_args args =
                     | None -> missing "ABAS-CLI-CONTRACT-MISSING" "--deadline"
                   in
                   Ok (Vesting_policy { beneficiary; deadline })
-          in
-          let destinations = destination_paths output emit_flat in
-          let* () = check_aliases source destinations in
-          Ok { contract_source = source; policy; contract_output = output;
-               destinations; emit_flat }
+        in
+        let* () =
+            match operation with
+            | Compile | Check -> Ok ()
+            | Eval ->
+                (match policy with
+                 | Claim_policy _ ->
+                     let* () =
+                       match tx_validity_lower with
+                       | Some _ -> Ok ()
+                       | None -> missing "ABAS-CLI-CONTRACT-LIVE-MISSING" "--tx-validity-lower"
+                     in
+                     if tx_outputs = [] then
+                       missing "ABAS-CLI-CONTRACT-LIVE-MISSING" "--tx-output"
+                     else Ok ()
+                 | Vesting_policy _ ->
+                     (match tx_validity_lower with
+                      | Some _ -> Ok ()
+                      | None -> missing "ABAS-CLI-CONTRACT-LIVE-MISSING" "--tx-validity-lower")
+                 | Authorize_policy _ | Cancel_policy _ -> Ok ())
+        in
+        let* () =
+            match operation, policy with
+            | Eval, (Authorize_policy _ | Cancel_policy _)
+              when tx_validity_lower <> None || tx_outputs <> [] ->
+                cli_error "ABAS-CLI-CONTRACT-LIVE-CROSS-VALIDATOR"
+                  "--tx-validity-lower and --tx-output are not used by this validator"
+            | Eval, Vesting_policy _ when tx_outputs <> [] ->
+                cli_error "ABAS-CLI-CONTRACT-LIVE-CROSS-VALIDATOR"
+                  "--tx-output is not used by the Vesting validator"
+            | _ -> Ok ()
+        in
+        let destinations =
+            match output with
+            | Some output -> destination_paths output emit_flat
+            | None -> []
+        in
+        let* () =
+            match output with
+            | Some _ -> check_aliases source destinations
+            | None -> Ok ()
+        in
+        Ok { contract_source = source; policy; contract_output = output;
+             destinations; emit_flat;
+             live_context = { tx_signers; tx_validity_lower; tx_outputs } }
     | "--validator" :: [] ->
         cli_error "ABAS-CLI-CONTRACT-MISSING"
           "--validator requires Vesting, Claim, Cancel, or Authorize"
@@ -250,80 +346,145 @@ let parse_args args =
         if validator <> None then
           cli_error "ABAS-CLI-CONTRACT-DUPLICATE" "duplicate --validator"
         else loop source (Some value) beneficiary deadline minimum custodian signer_a signer_b
-          signer_c output emit_flat rest
+          signer_c output emit_flat tx_signers tx_validity_lower tx_outputs rest
     | "--beneficiary-hex" :: [] ->
         cli_error "ABAS-CLI-CONTRACT-MISSING" "--beneficiary-hex requires a value"
     | "--beneficiary-hex" :: value :: rest ->
         if beneficiary <> None then
           cli_error "ABAS-CLI-CONTRACT-DUPLICATE" "duplicate --beneficiary-hex"
         else loop source validator (Some value) deadline minimum custodian signer_a signer_b
-          signer_c output emit_flat rest
+          signer_c output emit_flat tx_signers tx_validity_lower tx_outputs rest
     | "--deadline" :: [] ->
         cli_error "ABAS-CLI-CONTRACT-MISSING" "--deadline requires a value"
     | "--deadline" :: value :: rest ->
         if deadline <> None then
           cli_error "ABAS-CLI-CONTRACT-DUPLICATE" "duplicate --deadline"
         else loop source validator beneficiary (Some value) minimum custodian signer_a signer_b
-          signer_c output emit_flat rest
+          signer_c output emit_flat tx_signers tx_validity_lower tx_outputs rest
     | "--minimum" :: [] ->
         cli_error "ABAS-CLI-CONTRACT-MISSING" "--minimum requires a value"
     | "--minimum" :: value :: rest ->
         if minimum <> None then
           cli_error "ABAS-CLI-CONTRACT-DUPLICATE" "duplicate --minimum"
         else loop source validator beneficiary deadline (Some value) custodian signer_a signer_b
-          signer_c output emit_flat rest
+          signer_c output emit_flat tx_signers tx_validity_lower tx_outputs rest
     | "--custodian-hex" :: [] ->
         cli_error "ABAS-CLI-CONTRACT-MISSING" "--custodian-hex requires a value"
     | "--custodian-hex" :: value :: rest ->
         if custodian <> None then
           cli_error "ABAS-CLI-CONTRACT-DUPLICATE" "duplicate --custodian-hex"
         else loop source validator beneficiary deadline minimum (Some value) signer_a signer_b
-          signer_c output emit_flat rest
+          signer_c output emit_flat tx_signers tx_validity_lower tx_outputs rest
     | "--signer-a-hex" :: [] ->
         cli_error "ABAS-CLI-CONTRACT-MISSING" "--signer-a-hex requires a value"
     | "--signer-a-hex" :: value :: rest ->
         if signer_a <> None then
           cli_error "ABAS-CLI-CONTRACT-DUPLICATE" "duplicate --signer-a-hex"
         else loop source validator beneficiary deadline minimum custodian (Some value)
-          signer_b signer_c output emit_flat rest
+          signer_b signer_c output emit_flat tx_signers tx_validity_lower tx_outputs rest
     | "--signer-b-hex" :: [] ->
         cli_error "ABAS-CLI-CONTRACT-MISSING" "--signer-b-hex requires a value"
     | "--signer-b-hex" :: value :: rest ->
         if signer_b <> None then
           cli_error "ABAS-CLI-CONTRACT-DUPLICATE" "duplicate --signer-b-hex"
         else loop source validator beneficiary deadline minimum custodian signer_a (Some value)
-          signer_c output emit_flat rest
+          signer_c output emit_flat tx_signers tx_validity_lower tx_outputs rest
     | "--signer-c-hex" :: [] ->
         cli_error "ABAS-CLI-CONTRACT-MISSING" "--signer-c-hex requires a value"
     | "--signer-c-hex" :: value :: rest ->
         if signer_c <> None then
           cli_error "ABAS-CLI-CONTRACT-DUPLICATE" "duplicate --signer-c-hex"
         else loop source validator beneficiary deadline minimum custodian signer_a signer_b
-          (Some value) output emit_flat rest
+          (Some value) output emit_flat tx_signers tx_validity_lower tx_outputs rest
     | "-o" :: [] ->
         cli_error "ABAS-CLI-CONTRACT-MISSING" "-o requires OUT.uplc"
     | "-o" :: value :: rest ->
         if output <> None then
           cli_error "ABAS-CLI-CONTRACT-DUPLICATE" "duplicate -o"
         else loop source validator beneficiary deadline minimum custodian signer_a signer_b
-          signer_c (Some value) emit_flat rest
+          signer_c (Some value) emit_flat tx_signers tx_validity_lower tx_outputs rest
     | "--emit-flat" :: rest ->
         if emit_flat then
           cli_error "ABAS-CLI-CONTRACT-DUPLICATE" "duplicate --emit-flat"
         else loop source validator beneficiary deadline minimum custodian signer_a signer_b
-          signer_c output true rest
+          signer_c output true tx_signers tx_validity_lower tx_outputs rest
+    | "--tx-signer-hex" :: [] ->
+        cli_error "ABAS-CLI-CONTRACT-MISSING" "--tx-signer-hex requires a value"
+    | "--tx-signer-hex" :: value :: rest ->
+        let* signer = live_hash ~name:"--tx-signer-hex" value in
+        if List.length tx_signers >= 8 then
+          cli_error "ABAS-CLI-CONTRACT-LIVE-LIST"
+            "--tx-signer-hex accepts at most 8 values"
+        else
+          loop source validator beneficiary deadline minimum custodian signer_a signer_b
+            signer_c output emit_flat (tx_signers @ [signer]) tx_validity_lower tx_outputs rest
+    | "--tx-validity-lower" :: [] ->
+        cli_error "ABAS-CLI-CONTRACT-MISSING" "--tx-validity-lower requires a value"
+    | "--tx-validity-lower" :: value :: rest ->
+        if tx_validity_lower <> None then
+          cli_error "ABAS-CLI-CONTRACT-DUPLICATE" "duplicate --tx-validity-lower"
+        else
+          let* lower = decimal ~name:"--tx-validity-lower" value in
+          loop source validator beneficiary deadline minimum custodian signer_a signer_b
+            signer_c output emit_flat tx_signers (Some lower) tx_outputs rest
+    | "--tx-output" :: [] ->
+        cli_error "ABAS-CLI-CONTRACT-MISSING" "--tx-output requires HEX:LOVELACE"
+    | "--tx-output" :: value :: rest ->
+        if List.length tx_outputs >= 8 then
+          cli_error "ABAS-CLI-CONTRACT-LIVE-LIST"
+            "--tx-output accepts at most 8 values"
+        else
+          (match String.index_opt value ':' with
+           | None ->
+               cli_error "ABAS-CLI-CONTRACT-LIVE-OUTPUT"
+                 "--tx-output must have the form HEX:LOVELACE"
+           | Some separator ->
+               if String.index_from_opt value (separator + 1) ':' <> None then
+                 cli_error "ABAS-CLI-CONTRACT-LIVE-OUTPUT"
+                   "--tx-output must have the form HEX:LOVELACE"
+               else
+                 let address = String.sub value 0 separator in
+                 let amount =
+                   String.sub value (separator + 1)
+                     (String.length value - separator - 1)
+                 in
+                 if address = "" then
+                   cli_error "ABAS-CLI-CONTRACT-LIVE-OUTPUT"
+                     "--tx-output address must not be empty"
+                 else
+                 let* address = live_hash ~name:"--tx-output address" address in
+                 let* amount =
+                   match decimal ~name:"--tx-output lovelace" amount with
+                   | Ok value -> Ok value
+                   | Error _ ->
+                       cli_error "ABAS-CLI-CONTRACT-LIVE-OUTPUT"
+                         "--tx-output lovelace must be a non-negative integer"
+                 in
+                 let* amount =
+                   try Ok (Z.to_int amount) with Z.Overflow ->
+                     cli_error "ABAS-CLI-CONTRACT-LIVE-OUTPUT"
+                       "--tx-output lovelace is outside the supported integer range"
+                 in
+                 loop source validator beneficiary deadline minimum custodian signer_a signer_b
+                   signer_c output emit_flat tx_signers tx_validity_lower
+                   (tx_outputs @ [(Bytes.to_string address, amount)]) rest)
     | flag :: _ when String.length flag > 0 && flag.[0] = '-' ->
-        cli_error "ABAS-CLI-CONTRACT-FLAG" (Printf.sprintf "unknown flag %S" flag)
+          cli_error "ABAS-CLI-CONTRACT-FLAG" (Printf.sprintf "unknown flag %S" flag)
     | value :: rest ->
         if source <> None then
           cli_error "ABAS-CLI-CONTRACT-POSITIONAL"
             "compile-contract accepts exactly one source FILE.abas"
         else loop (Some value) validator beneficiary deadline minimum custodian signer_a signer_b
-          signer_c output emit_flat rest
+          signer_c output emit_flat tx_signers tx_validity_lower tx_outputs rest
   in
-  loop None None None None None None None None None None false args
+  loop None None None None None None None None None None false [] None [] args
 
 let install_contract_files files = Install.install files
+
+let output_path request =
+  match request.contract_output with
+  | Some path -> path
+  | None -> invalid_arg "contract compile requires an output path"
 
 type compiled_request =
   | Legacy_compiled of F.compiled
@@ -351,13 +512,14 @@ let compile_request request source =
 let size_string value = string_of_int (String.length value)
 
 let write_authorize_request request (artifacts : F3.output_artifacts) =
-  let stem = Filename.chop_suffix request.contract_output ".uplc" in
+  let output = output_path request in
+  let stem = Filename.chop_suffix output ".uplc" in
   let files =
-    [ { Install.path = request.contract_output;
+    [ { Install.path = output;
         contents = Bytes.of_string artifacts.F3.pretty_uplc };
       { Install.path = stem ^ ".compact.uplc";
         contents = Bytes.of_string artifacts.F3.compact_uplc };
-      { Install.path = request.contract_output ^ ".map";
+      { Install.path = output ^ ".map";
         contents = Bytes.of_string artifacts.F3.source_map } ]
   in
   let files =
@@ -373,13 +535,14 @@ let write_authorize_request request (artifacts : F3.output_artifacts) =
   else install_contract_files files
 
 let write_request request artifacts =
-  let stem = Filename.chop_suffix request.contract_output ".uplc" in
+  let output = output_path request in
+  let stem = Filename.chop_suffix output ".uplc" in
   let files =
-    [ { Install.path = request.contract_output;
+    [ { Install.path = output;
         contents = Bytes.of_string artifacts.F.pretty_uplc };
       { Install.path = stem ^ ".compact.uplc";
         contents = Bytes.of_string artifacts.F.compact_uplc };
-      { Install.path = request.contract_output ^ ".map";
+      { Install.path = output ^ ".map";
         contents = Bytes.of_string artifacts.F.source_map } ]
   in
   let files =
@@ -395,13 +558,14 @@ let write_request request artifacts =
   else install_contract_files files
 
 let write_vesting_request request (artifacts : F1.output_artifacts) =
-  let stem = Filename.chop_suffix request.contract_output ".uplc" in
+  let output = output_path request in
+  let stem = Filename.chop_suffix output ".uplc" in
   let files =
-    [ { Install.path = request.contract_output;
+    [ { Install.path = output;
         contents = Bytes.of_string artifacts.F1.pretty_uplc };
       { Install.path = stem ^ ".compact.uplc";
         contents = Bytes.of_string artifacts.F1.compact_uplc };
-      { Install.path = request.contract_output ^ ".map";
+      { Install.path = output ^ ".map";
         contents = Bytes.of_string artifacts.F1.source_map } ]
   in
   let files =
@@ -417,6 +581,7 @@ let write_vesting_request request (artifacts : F1.output_artifacts) =
   else install_contract_files files
 
 let summary request artifacts =
+  let output = output_path request in
   let flat_size, double_size =
     match artifacts.F.flat, artifacts.F.double_cbor_hex with
     | Some flat, Some double_cbor_hex ->
@@ -429,9 +594,10 @@ let summary request artifacts =
     artifacts.F.validator_name artifacts.F.residual_stamp
     (size_string artifacts.F.pretty_uplc) (size_string artifacts.F.compact_uplc)
     (size_string artifacts.F.source_map) flat_size double_size
-    artifacts.F.build_fingerprint artifacts.F.policy_identity request.contract_output
+    artifacts.F.build_fingerprint artifacts.F.policy_identity output
 
 let summary_authorize request (artifacts : F3.output_artifacts) =
+  let output = output_path request in
   let flat_size, double_size =
     match artifacts.F3.flat, artifacts.F3.double_cbor_hex with
     | Some flat, Some double_cbor_hex ->
@@ -444,9 +610,10 @@ let summary_authorize request (artifacts : F3.output_artifacts) =
     artifacts.F3.validator_name artifacts.F3.residual_stamp
     (size_string artifacts.F3.pretty_uplc) (size_string artifacts.F3.compact_uplc)
     (size_string artifacts.F3.source_map) flat_size double_size
-    artifacts.F3.build_fingerprint artifacts.F3.policy_identity request.contract_output
+    artifacts.F3.build_fingerprint artifacts.F3.policy_identity output
 
 let summary_vesting request (artifacts : F1.output_artifacts) =
+  let output = output_path request in
   let flat_size, double_size =
     match artifacts.F1.flat, artifacts.F1.double_cbor_hex with
     | Some flat, Some double_cbor_hex ->
@@ -459,56 +626,200 @@ let summary_vesting request (artifacts : F1.output_artifacts) =
     artifacts.F1.validator_name artifacts.F1.residual_stamp
     (size_string artifacts.F1.pretty_uplc) (size_string artifacts.F1.compact_uplc)
     (size_string artifacts.F1.source_map) flat_size double_size
-    artifacts.F1.build_fingerprint artifacts.F1.policy_identity request.contract_output
+    artifacts.F1.build_fingerprint artifacts.F1.policy_identity output
 
-let run args =
-  match parse_args args with
+type prepared_request =
+  | Prepared_legacy of contract_request * F.compiled * F.output_artifacts
+  | Prepared_authorize of contract_request * F3.compiled * F3.output_artifacts
+  | Prepared_vesting of contract_request * F1.compiled * F1.output_artifacts
+
+let prepare_request request source =
+  match compile_request request source with
+  | Error error ->
+      Error
+        (match request.policy with
+         | Authorize_policy _ -> F3.error_to_string error
+         | Vesting_policy _ -> F1.error_to_string error
+         | Claim_policy _ | Cancel_policy _ -> F.error_to_string error)
+  | Ok (Authorize_compiled compiled) ->
+      Result.map_error
+        (fun message -> Printf.sprintf "[ABAS-CLI-CONTRACT-PLUC] %s" message)
+        (Result.map
+           (fun artifacts -> Prepared_authorize (request, compiled, artifacts))
+           (F3.output_artifacts ~emit_flat:request.emit_flat compiled))
+  | Ok (Vesting_compiled compiled) ->
+      Result.map_error
+        (fun message -> Printf.sprintf "[ABAS-CLI-CONTRACT-PLUC] %s" message)
+        (Result.map
+           (fun artifacts -> Prepared_vesting (request, compiled, artifacts))
+           (F1.output_artifacts ~emit_flat:request.emit_flat compiled))
+  | Ok (Legacy_compiled compiled) ->
+      Result.map_error
+        (fun message -> Printf.sprintf "[ABAS-CLI-CONTRACT-PLUC] %s" message)
+        (Result.map
+           (fun artifacts -> Prepared_legacy (request, compiled, artifacts))
+           (F.output_artifacts ~emit_flat:request.emit_flat compiled))
+
+let check_summary ~validator ~fingerprint ~policy_identity ~source_filename
+    ~source_content ~map_size =
+  Printf.printf
+    "validator=%s build_fingerprint=%s policy_identity=%s source_filename=%s source_content=%d map=%d result=Checked\n"
+    validator fingerprint policy_identity source_filename
+    (String.length source_content) map_size
+
+let check_prepared = function
+  | Prepared_legacy (_, compiled, artifacts) ->
+      let evidence = F.artifact_evidence compiled in
+      check_summary ~validator:artifacts.F.validator_name
+        ~fingerprint:artifacts.F.build_fingerprint
+        ~policy_identity:artifacts.F.policy_identity
+        ~source_filename:evidence.F.source_filename
+        ~source_content:evidence.F.source_content
+        ~map_size:(String.length artifacts.F.source_map);
+      0
+  | Prepared_authorize (_, compiled, artifacts) ->
+      let evidence = F3.artifact_evidence compiled in
+      check_summary ~validator:artifacts.F3.validator_name
+        ~fingerprint:artifacts.F3.build_fingerprint
+        ~policy_identity:artifacts.F3.policy_identity
+        ~source_filename:evidence.F3.source_filename
+        ~source_content:evidence.F3.source_content
+        ~map_size:(String.length artifacts.F3.source_map);
+      0
+  | Prepared_vesting (_, compiled, artifacts) ->
+      let evidence = F1.artifact_evidence compiled in
+      check_summary ~validator:artifacts.F1.validator_name
+        ~fingerprint:artifacts.F1.build_fingerprint
+        ~policy_identity:artifacts.F1.policy_identity
+        ~source_filename:evidence.F1.source_filename
+        ~source_content:evidence.F1.source_content
+        ~map_size:(String.length artifacts.F1.source_map);
+      0
+
+let live_context_data request =
+  let live = request.live_context in
+  let signatories = List.map Bytes.to_string live.tx_signers in
+  let validity_lower =
+    match live.tx_validity_lower with Some value -> Z.to_int value | None -> 0
+  in
+  let output_addrs =
+    match live.tx_outputs with [] -> None | values -> Some values
+  in
+  let lovelace_have =
+    List.fold_left (fun total (_, amount) -> total + amount) 0 live.tx_outputs
+  in
+  let spending =
+    Cabol_kernel.Sc_fixture.Spending
+      { tx_id = "adabasic-contract-eval"; out_index = 0; redeemer_int = 0;
+        deadline_posix_ms = 0; lovelace_have;
+        lovelace_need = 0; datum_beneficiary = "" }
+  in
+  Cabol_kernel.Sc_fixture.to_script_context_data ?output_addrs ~signatories
+    ~validity_lower spending
+
+type runtime = Accept | Reject of string | Unsupported of string
+
+let classify evaluation =
+  match evaluation with
+  | Ok (Cabol_backend.Eval_reference.Success
+         (Cabol_backend.Eval_reference.VConst Cabol_uplc.Uplc_ast.Unit)) -> Accept
+  | Ok (Cabol_backend.Eval_reference.Failure message) -> Reject message
+  | Ok (Cabol_backend.Eval_reference.Unsupported message) -> Unsupported message
+  | Ok (Cabol_backend.Eval_reference.Success _) ->
+      Unsupported "reference evaluator returned non-unit success"
+  | Error error -> Unsupported error
+
+let eval_summary ~validator ~fingerprint ~policy_identity ~source_filename
+    ~source_content ~map_size runtime =
+  let label, detail, status =
+    match runtime with
+    | Accept -> "Accept", "", 0
+    | Reject message -> "Reject", message, 2
+    | Unsupported message -> "Unsupported", message, 3
+  in
+  Printf.printf
+    "validator=%s build_fingerprint=%s policy_identity=%s source_filename=%s source_content=%d map=%d runtime=%s"
+    validator fingerprint policy_identity source_filename
+    (String.length source_content) map_size label;
+  if detail <> "" then Printf.printf " detail=%S" detail;
+  print_newline ();
+  status
+
+let eval_prepared = function
+  | Prepared_legacy (request, compiled, artifacts) ->
+      let evidence = F.artifact_evidence compiled in
+      let runtime =
+        classify
+          (match F.evaluate_data compiled (live_context_data request) with
+           | Ok value -> Ok value
+           | Error error -> Error (F.error_to_string error))
+      in
+      eval_summary ~validator:artifacts.F.validator_name
+        ~fingerprint:artifacts.F.build_fingerprint
+        ~policy_identity:artifacts.F.policy_identity
+        ~source_filename:evidence.F.source_filename
+        ~source_content:evidence.F.source_content
+        ~map_size:(String.length artifacts.F.source_map) runtime
+  | Prepared_authorize (request, compiled, artifacts) ->
+      let evidence = F3.artifact_evidence compiled in
+      let runtime =
+        classify
+          (match F3.evaluate_data compiled (live_context_data request) with
+           | Ok value -> Ok value
+           | Error error -> Error (F3.error_to_string error))
+      in
+      eval_summary ~validator:artifacts.F3.validator_name
+        ~fingerprint:artifacts.F3.build_fingerprint
+        ~policy_identity:artifacts.F3.policy_identity
+        ~source_filename:evidence.F3.source_filename
+        ~source_content:evidence.F3.source_content
+        ~map_size:(String.length artifacts.F3.source_map) runtime
+  | Prepared_vesting (request, compiled, artifacts) ->
+      let evidence = F1.artifact_evidence compiled in
+      let runtime =
+        classify
+          (match F1.evaluate_data compiled (live_context_data request) with
+           | Ok value -> Ok value
+           | Error error -> Error (F1.error_to_string error))
+      in
+      eval_summary ~validator:artifacts.F1.validator_name
+        ~fingerprint:artifacts.F1.build_fingerprint
+        ~policy_identity:artifacts.F1.policy_identity
+        ~source_filename:evidence.F1.source_filename
+        ~source_content:evidence.F1.source_content
+        ~map_size:(String.length artifacts.F1.source_map) runtime
+
+let run ?(operation = Compile) args =
+  match parse_args operation args with
   | Error message -> prerr_endline message; 1
   | Ok request ->
       (match read_binary request.contract_source with
        | Error message -> prerr_endline message; 1
        | Ok source ->
-           (match compile_request request source with
-            | Error error ->
-                prerr_endline
-                  (match request.policy with
-                   | Authorize_policy _ -> F3.error_to_string error
-                   | Vesting_policy _ -> F1.error_to_string error
-                   | Claim_policy _ | Cancel_policy _ -> F.error_to_string error);
-                1
-            | Ok (Authorize_compiled compiled) ->
-                (match F3.output_artifacts ~emit_flat:request.emit_flat compiled with
-                 | Error message ->
-                     prerr_endline (Printf.sprintf "[ABAS-CLI-CONTRACT-PLUC] %s" message);
-                     1
-                 | Ok artifacts ->
-                     (match write_authorize_request request artifacts with
-                      | Error message ->
-                          prerr_endline
-                            (Printf.sprintf "[ABAS-CLI-CONTRACT-WRITE] %s" message);
-                          1
-                      | Ok () -> summary_authorize request artifacts; 0))
-            | Ok (Vesting_compiled compiled) ->
-                (match F1.output_artifacts ~emit_flat:request.emit_flat compiled with
-                 | Error message ->
-                     prerr_endline (Printf.sprintf "[ABAS-CLI-CONTRACT-PLUC] %s" message);
-                     1
-                 | Ok artifacts ->
-                     (match write_vesting_request request artifacts with
-                      | Error message ->
-                          prerr_endline
-                            (Printf.sprintf "[ABAS-CLI-CONTRACT-WRITE] %s" message);
-                          1
-                      | Ok () -> summary_vesting request artifacts; 0))
-            | Ok (Legacy_compiled compiled) ->
-                (match F.output_artifacts ~emit_flat:request.emit_flat compiled with
-                 | Error message ->
-                     prerr_endline (Printf.sprintf "[ABAS-CLI-CONTRACT-PLUC] %s" message);
-                     1
-                 | Ok artifacts ->
-                     (match write_request request artifacts with
-                      | Error message ->
-                          prerr_endline
-                            (Printf.sprintf "[ABAS-CLI-CONTRACT-WRITE] %s" message);
-                          1
-                      | Ok () -> summary request artifacts; 0))))
+           (match prepare_request request source with
+            | Error message -> prerr_endline message; 1
+            | Ok prepared ->
+                match operation, prepared with
+                | Check, prepared -> check_prepared prepared
+                | Eval, prepared -> eval_prepared prepared
+                | Compile, Prepared_authorize (request, _, artifacts) ->
+                    (match write_authorize_request request artifacts with
+                     | Error message ->
+                         prerr_endline
+                           (Printf.sprintf "[ABAS-CLI-CONTRACT-WRITE] %s" message);
+                         1
+                     | Ok () -> summary_authorize request artifacts; 0)
+                | Compile, Prepared_vesting (request, _, artifacts) ->
+                    (match write_vesting_request request artifacts with
+                     | Error message ->
+                         prerr_endline
+                           (Printf.sprintf "[ABAS-CLI-CONTRACT-WRITE] %s" message);
+                         1
+                     | Ok () -> summary_vesting request artifacts; 0)
+                | Compile, Prepared_legacy (request, _, artifacts) ->
+                    (match write_request request artifacts with
+                     | Error message ->
+                         prerr_endline
+                           (Printf.sprintf "[ABAS-CLI-CONTRACT-WRITE] %s" message);
+                         1
+                     | Ok () -> summary request artifacts; 0)))
