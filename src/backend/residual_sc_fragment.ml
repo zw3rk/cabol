@@ -33,6 +33,18 @@ type fragment = {
   body : C.term;
   evidence : evidence list;
   generated_names : string list;
+  owner : unit ref option;
+}
+
+type decoded_context = {
+  owner : unit ref;
+  scope : scope;
+  context_var : string;
+  projection_site : site option;
+  raw_redeemer : string;
+  raw_outputs : string;
+  raw_valid_range : string;
+  raw_signatories : string;
 }
 
 let ( let* ) = Result.bind
@@ -158,6 +170,26 @@ let duplicate_name name =
     (Printf.sprintf "A4g generated/source-map name %S occurs more than once"
        name)
 
+let ownership_error message = error ~code:"A4G-E-OWNERSHIP" message
+
+let accept_downstream ~expected_owner (fragment : fragment) =
+  match expected_owner, fragment.owner with
+  | None, None -> Ok ()
+  | Some _, None -> Ok ()
+  | Some owner, Some owner' when owner' == owner -> Ok ()
+  | None, Some _ ->
+      ownership_error
+        "A4g standalone builder cannot consume an owned fragment"
+  | Some _, Some _ ->
+      ownership_error "A4g fragment belongs to a different decoded context"
+
+let accept_callback ~owner (fragment : fragment) =
+  match fragment.owner with
+  | None -> Ok ()
+  | Some callback_owner when callback_owner == owner -> Ok ()
+  | Some _ ->
+      ownership_error "A4g decoded-context callback returned a foreign fragment"
+
 let scope_mismatch expected actual =
   error ~code:"A4G-E-SCOPE-MISMATCH"
     (Printf.sprintf "A4g fragment scope %S does not match requested scope %S"
@@ -184,11 +216,12 @@ let fresh b ~(role : string) ~(index : int) (site : site) =
 let add_site b (site : site) =
   add_evidence b ~name:site.stable_name ~loc:site.loc ~use_site:false
 
-let builder ~(scope : scope) ~(context_var : string) ~(success : fragment)
-    (sites : site list) =
+let builder ?(expected_owner = None) ~(scope : scope) ~(context_var : string)
+    ~(success : fragment) (sites : site list) =
   let* () = validate_scope scope in
   let* () = validate_context context_var in
   let* () = validate_no_fields_term success.body in
+  let* () = accept_downstream ~expected_owner success in
   if success.scope.stable_name <> scope.stable_name then
     scope_mismatch scope success.scope
   else
@@ -222,12 +255,13 @@ let builder ~(scope : scope) ~(context_var : string) ~(success : fragment)
     in
     add_sites sites
 
-let finish b body =
+let finish ?(owner = None) b body =
   {
     scope = b.scope;
     body;
     evidence = b.local_evidence @ b.downstream.evidence;
     generated_names = b.local_generated @ b.downstream.generated_names;
+    owner;
   }
 
 let v sp name = Cps_builder.var sp name
@@ -355,6 +389,64 @@ let validate_exact_list_with_field b site ~(from_var : string)
   in
   build from_var 0
 
+type exact_shape_names = {
+  shape_tail_k : string list;
+  shape_tail : string list;
+  shape_null_k : string;
+  shape_is_null : string;
+}
+
+let allocate_exact_shape_names b site ~label ~expected =
+  let rec allocate index tail_k tail =
+    if index > expected then Ok (List.rev tail_k, List.rev tail)
+    else
+      let* k =
+        fresh b ~role:("shape_" ^ label ^ "_tail_k") ~index site
+      in
+      let* value =
+        fresh b ~role:("shape_" ^ label ^ "_tail") ~index site
+      in
+      allocate (index + 1) (k :: tail_k) (value :: tail)
+  in
+  let* shape_tail_k, shape_tail = allocate 1 [] [] in
+  let* shape_null_k =
+    fresh b ~role:("shape_" ^ label ^ "_null_k") ~index:0 site
+  in
+  let* shape_is_null =
+    fresh b ~role:("shape_" ^ label ^ "_is_null") ~index:0 site
+  in
+  Ok { shape_tail_k; shape_tail; shape_null_k; shape_is_null }
+
+let validate_exact_list_with_named_fields site
+    ~(from_var : string) ~(expected : int) ~(shape : exact_shape_names)
+    ~(fields : (int * string * string) list) ~(reject : string)
+    ~(body : C.term) =
+  let sp = span site in
+  let field_at index =
+    List.find_opt (fun (field_index, _, _) -> field_index = index) fields
+  in
+  let rec build current index =
+    if index >= expected then
+      Cps_builder.letcont sp shape.shape_null_k [ shape.shape_is_null ]
+        (Cps_builder.if_ sp (v sp shape.shape_is_null) body
+           (Cps_builder.error sp reject))
+        (Cps_builder.prim sp C.PNullList [ v sp current ] shape.shape_null_k)
+    else
+      let tail_k = List.nth shape.shape_tail_k index in
+      let tail = List.nth shape.shape_tail index in
+      let rest = build tail (index + 1) in
+      let after_tail =
+        Cps_builder.letcont sp tail_k [ tail ] rest
+          (Cps_builder.prim sp C.PTailList [ v sp current ] tail_k)
+      in
+      match field_at index with
+      | None -> after_tail
+      | Some (_, field_k, field_var) ->
+          Cps_builder.letcont sp field_k [ field_var ] after_tail
+            (Cps_builder.prim sp C.PHeadList [ v sp current ] field_k)
+  in
+  build from_var 0
+
 let wrap_context b site n ~reject ~txinfo_validation ~(body : C.term) =
   let sp = span site in
   let* sc_tag_k = fresh b ~role:"context_tag_k" ~index:0 site in
@@ -435,7 +527,8 @@ let unit_success ~scope ~site =
     { scope;
       body = Cps_builder.halt sp (Cps_builder.unit sp);
       evidence = [ { name = site.stable_name; loc = site.loc; use_site = false } ];
-      generated_names = [] }
+      generated_names = [];
+      owner = None }
 
 type signer_present_core_names = {
   signer_null_k : string;
@@ -652,6 +745,303 @@ let dispatch_redeemer_int_core ~raw_redeemer
     (Cps_builder.prim projection_sp C.PUnIData
        [ v projection_sp raw_redeemer ] names.redeemer_int_k)
 
+let in_context_builder (context : decoded_context) ~(success : fragment)
+    sites =
+  builder ~expected_owner:(Some context.owner) ~scope:context.scope
+    ~context_var:context.context_var ~success sites
+
+let validate_fragment_metadata (fragment : fragment) =
+  let use_names =
+    List.filter_map
+      (fun e -> if e.use_site then Some e.name else None)
+      fragment.evidence
+  in
+  if use_names <> fragment.generated_names then
+    error ~code:"A4G-E-NAME-INVARIANT"
+      "A4g generated_names must equal evidence use-site names"
+  else Ok ()
+
+let reserve_peer_metadata b (peer : fragment) =
+  let rec reserve = function
+    | [] -> Ok ()
+    | evidence :: rest ->
+        if Hashtbl.mem b.used evidence.name then duplicate_name evidence.name
+        else (
+          Hashtbl.add b.used evidence.name ();
+          reserve rest)
+  in
+  let* () = validate_fragment_metadata peer in
+  reserve peer.evidence
+
+let signer_present_in_context ~context ~pkh ~site ~reject ~success =
+  let* () = validate_message "reject" reject in
+  let* b = in_context_builder context ~success [ site ] in
+  let sp = span site in
+  let* null_k = fresh b ~role:"signer_null_k" ~index:0 site in
+  let* is_nil = fresh b ~role:"signer_is_nil" ~index:0 site in
+  let* head_k = fresh b ~role:"signer_head_k" ~index:0 site in
+  let* head = fresh b ~role:"signer_head" ~index:0 site in
+  let* bytes_k = fresh b ~role:"signer_unb_k" ~index:0 site in
+  let* head_bytes = fresh b ~role:"signer_bytes" ~index:0 site in
+  let* eq_k = fresh b ~role:"signer_equals_k" ~index:0 site in
+  let* equal = fresh b ~role:"signer_equal" ~index:0 site in
+  let* tail_k = fresh b ~role:"signer_tail_k" ~index:0 site in
+  let* tail = fresh b ~role:"signer_tail" ~index:0 site in
+  let* self = fresh b ~role:"signer_self" ~index:0 site in
+  let* xs = fresh b ~role:"signer_xs" ~index:0 site in
+  let* remaining = fresh b ~role:"signer_remaining" ~index:0 site in
+  let* found = fresh b ~role:"signer_found" ~index:0 site in
+  let* bound_k = fresh b ~role:"signer_bound_k" ~index:0 site in
+  let* over_bound = fresh b ~role:"signer_over_bound" ~index:0 site in
+  let* next_found = fresh b ~role:"signer_next_found" ~index:0 site in
+  let* decrement_k = fresh b ~role:"signer_decrement_k" ~index:0 site in
+  let* remaining2 = fresh b ~role:"signer_remaining2" ~index:0 site in
+  let* loop = fresh b ~role:"signer_loop" ~index:0 site in
+  let* sig_list_k = fresh b ~role:"signer_list_k" ~index:0 site in
+  let* sig_list = fresh b ~role:"signer_list" ~index:0 site in
+  let names =
+    { signer_null_k = null_k; signer_is_nil = is_nil; signer_head_k = head_k;
+      signer_head = head; signer_bytes_k = bytes_k;
+      signer_head_bytes = head_bytes; signer_eq_k = eq_k;
+      signer_equal = equal; signer_tail_k = tail_k; signer_tail = tail;
+      signer_self = self; signer_xs = xs; signer_remaining = remaining;
+      signer_found = found; signer_bound_k = bound_k;
+      signer_over_bound = over_bound; signer_next_found = next_found;
+      signer_decrement_k = decrement_k; signer_remaining2 = remaining2;
+      signer_loop = loop; signer_list_k = sig_list_k;
+      signer_list = sig_list }
+  in
+  let body =
+    signer_present_core ~sp ~pkh ~reject ~success
+      ~signatories_data:context.raw_signatories names
+  in
+  Ok (finish ~owner:(Some context.owner) b body)
+
+let dispatch_redeemer_int_in_context ~context ~first_tag ~first_branch_site
+    ~(first_branch : fragment) ~second_tag ~second_branch_site
+    ~(second_branch : fragment) ~dispatch_site ~reject =
+  let* () = validate_message "reject" reject in
+  let* projection_site =
+    match context.projection_site with
+    | Some site -> Ok site
+    | None ->
+        error ~code:"A4G-E-PROJECTION"
+          "A4g in-context redeemer dispatch requires stable projection evidence"
+  in
+  let* () = validate_site first_branch_site in
+  let* () = validate_site second_branch_site in
+  let* () = validate_site dispatch_site in
+  let* () = validate_fragment_metadata first_branch in
+  let* () = validate_fragment_metadata second_branch in
+  if first_tag = second_tag then
+    error ~code:"A4G-E-EQUAL-TAGS"
+      "A4g dispatcher integer tags must be distinct"
+  else if first_branch.scope.stable_name <> context.scope.stable_name then
+    scope_mismatch context.scope first_branch.scope
+  else if second_branch.scope.stable_name <> context.scope.stable_name then
+    scope_mismatch context.scope second_branch.scope
+  else
+    let* () = accept_downstream ~expected_owner:(Some context.owner) first_branch in
+    let* () = accept_downstream ~expected_owner:(Some context.owner) second_branch in
+    let* b =
+      in_context_builder context ~success:first_branch
+        [ first_branch_site; second_branch_site; dispatch_site ]
+    in
+    let* () = reserve_peer_metadata b second_branch in
+    let* redeemer_int_k =
+      fresh b ~role:"redeemer_int_k" ~index:0 projection_site
+    in
+    let* redeemer_int =
+      fresh b ~role:"redeemer_int" ~index:0 projection_site
+    in
+    let* first_equal_k =
+      fresh b ~role:"redeemer_first_equals_k" ~index:0 dispatch_site
+    in
+    let* first_equal =
+      fresh b ~role:"redeemer_first_equals" ~index:0 dispatch_site
+    in
+    let* second_equal_k =
+      fresh b ~role:"redeemer_second_equals_k" ~index:0 dispatch_site
+    in
+    let* second_equal =
+      fresh b ~role:"redeemer_second_equals" ~index:0 dispatch_site
+    in
+    let names =
+      { redeemer_int_k; redeemer_int; first_equal_k; first_equal;
+        second_equal_k; second_equal }
+    in
+    let body =
+      dispatch_redeemer_int_core ~raw_redeemer:context.raw_redeemer names
+        ~first_branch ~second_branch ~first_tag ~second_tag
+        ~projection_sp:(span projection_site) ~dispatch_sp:(span dispatch_site)
+        ~reject
+    in
+    Ok
+      { scope = context.scope; body;
+        evidence = b.local_evidence @ first_branch.evidence
+                   @ second_branch.evidence;
+        generated_names = b.local_generated @ first_branch.generated_names
+                          @ second_branch.generated_names;
+        owner = Some context.owner }
+
+let with_decoded_context ~scope ~context_var ~decoder_use_site
+    ~stable_projection_site ~reject ~body =
+  let* () = validate_scope scope in
+  let* () = validate_context context_var in
+  let* () = validate_site decoder_use_site in
+  let* () = validate_message "reject" reject in
+  let* () =
+    match stable_projection_site with
+    | None -> Ok ()
+    | Some site -> validate_site site
+  in
+  let dummy =
+    { scope;
+      body = Cps_builder.halt (span decoder_use_site)
+        (Cps_builder.unit (span decoder_use_site));
+      evidence = []; generated_names = []; owner = None }
+  in
+  (* This builder is deliberately created before the callback.  Every name
+     used by the outer decoder is allocated from it before [body] runs. *)
+  let* b =
+    builder ~scope ~context_var ~success:dummy
+      (Option.to_list stable_projection_site)
+  in
+  let site = decoder_use_site in
+  let* sc_uc_k = fresh b ~role:"context_unconstr_k" ~index:0 site in
+  let* sc_pair = fresh b ~role:"context_pair" ~index:0 site in
+  let* sc_tag_k = fresh b ~role:"context_tag_k" ~index:0 site in
+  let* sc_tag = fresh b ~role:"context_tag" ~index:0 site in
+  let* sc_tag_equal_k =
+    fresh b ~role:"context_tag_equals_k" ~index:0 site
+  in
+  let* sc_tag_equal =
+    fresh b ~role:"context_tag_equals" ~index:0 site
+  in
+  let* sc_fields_k = fresh b ~role:"context_fields_k" ~index:0 site in
+  let* sc_fields = fresh b ~role:"context_fields" ~index:0 site in
+  let* sc_shape =
+    allocate_exact_shape_names b site ~label:"script_context"
+      ~expected:(P.ScriptContext.script_info_idx + 1)
+  in
+  let* txinfo_k = fresh b ~role:"txinfo_head_k" ~index:0 site in
+  let* txinfo = fresh b ~role:"txinfo" ~index:0 site in
+  let* redeemer_k = fresh b ~role:"redeemer_head_k" ~index:0 site in
+  let* redeemer = fresh b ~role:"redeemer" ~index:0 site in
+  let* ti_uc_k = fresh b ~role:"txinfo_unconstr_k" ~index:0 site in
+  let* ti_pair = fresh b ~role:"txinfo_pair" ~index:0 site in
+  let* ti_tag_k = fresh b ~role:"txinfo_tag_k" ~index:0 site in
+  let* ti_tag = fresh b ~role:"txinfo_tag" ~index:0 site in
+  let* ti_tag_equal_k =
+    fresh b ~role:"txinfo_tag_equals_k" ~index:0 site
+  in
+  let* ti_tag_equal =
+    fresh b ~role:"txinfo_tag_equals" ~index:0 site
+  in
+  let* ti_fields_k = fresh b ~role:"txinfo_fields_k" ~index:0 site in
+  let* ti_fields = fresh b ~role:"txinfo_fields" ~index:0 site in
+  let* ti_shape =
+    allocate_exact_shape_names b site ~label:"txinfo"
+      ~expected:(P.TxInfo.treasury_donation + 1)
+  in
+  let* outputs_k = fresh b ~role:"outputs_head_k" ~index:0 site in
+  let* outputs = fresh b ~role:"outputs" ~index:0 site in
+  let* valid_range_k = fresh b ~role:"valid_range_head_k" ~index:0 site in
+  let* valid_range = fresh b ~role:"valid_range" ~index:0 site in
+  let* signatories_k =
+    fresh b ~role:"signatories_head_k" ~index:0 site
+  in
+  let* signatories = fresh b ~role:"signatories" ~index:0 site in
+  let owner = ref () in
+  let context =
+    { owner; scope; context_var; projection_site = stable_projection_site;
+      raw_redeemer = redeemer; raw_outputs = outputs;
+      raw_valid_range = valid_range; raw_signatories = signatories }
+  in
+  let* callback = body context in
+  let* () = accept_callback ~owner callback in
+  let* () = validate_fragment_metadata callback in
+  if callback.scope.stable_name <> scope.stable_name then
+    scope_mismatch scope callback.scope
+  else
+    let callback_collision =
+      List.find_opt (fun evidence -> Hashtbl.mem b.used evidence.name)
+        callback.evidence
+    in
+    match callback_collision with
+    | Some evidence -> duplicate_name evidence.name
+    | None ->
+        let sp = span site in
+        let txinfo_validated =
+          validate_exact_list_with_named_fields site ~from_var:ti_fields
+            ~expected:(P.TxInfo.treasury_donation + 1) ~shape:ti_shape
+            ~fields:[ (P.TxInfo.outputs, outputs_k, outputs);
+                      (P.TxInfo.valid_range, valid_range_k, valid_range);
+                      (P.TxInfo.signatories, signatories_k, signatories) ]
+            ~reject ~body:callback.body
+        in
+        let txinfo_fields_body =
+          Cps_builder.letcont sp ti_fields_k [ ti_fields ] txinfo_validated
+            (Cps_builder.prim sp C.PSndPair [ v sp ti_pair ] ti_fields_k)
+        in
+        let txinfo_tag_body =
+          Cps_builder.letcont sp ti_tag_equal_k [ ti_tag_equal ]
+            (Cps_builder.if_ sp (v sp ti_tag_equal) txinfo_fields_body
+               (Cps_builder.error sp reject))
+            (Cps_builder.prim sp C.PEq
+               [ v sp ti_tag; i sp P.TxInfo.constr_tag ] ti_tag_equal_k)
+        in
+        let txinfo_pair_body =
+          Cps_builder.letcont sp ti_tag_k [ ti_tag ] txinfo_tag_body
+            (Cps_builder.prim sp C.PFstPair [ v sp ti_pair ] ti_tag_k)
+        in
+        let txinfo_body =
+          Cps_builder.letcont sp ti_uc_k [ ti_pair ] txinfo_pair_body
+            (Cps_builder.prim sp C.PUnConstrData [ v sp txinfo ] ti_uc_k)
+        in
+        (* The second field is captured from the already validated outer
+           list.  Its raw value is never decoded by this prefix. *)
+        let context_fields_body =
+          Cps_builder.letcont sp sc_fields_k [ sc_fields ]
+            (validate_exact_list_with_named_fields site
+               ~from_var:sc_fields
+               ~expected:(P.ScriptContext.script_info_idx + 1)
+               ~shape:sc_shape
+               ~fields:[ (P.ScriptContext.txinfo_idx, txinfo_k, txinfo);
+                         (P.ScriptContext.redeemer_idx, redeemer_k, redeemer) ]
+               ~reject ~body:txinfo_body)
+            (Cps_builder.prim sp C.PSndPair [ v sp sc_pair ] sc_fields_k)
+        in
+        let context_tag_body =
+          Cps_builder.letcont sp sc_tag_equal_k [ sc_tag_equal ]
+            (Cps_builder.if_ sp (v sp sc_tag_equal) context_fields_body
+               (Cps_builder.error sp reject))
+            (Cps_builder.prim sp C.PEq
+               [ v sp sc_tag; i sp P.ScriptContext.constr_tag ] sc_tag_equal_k)
+        in
+        let context_pair_body =
+          Cps_builder.letcont sp sc_tag_k [ sc_tag ] context_tag_body
+            (Cps_builder.prim sp C.PFstPair [ v sp sc_pair ] sc_tag_k)
+        in
+        let decoded_body =
+          Cps_builder.letcont sp sc_uc_k [ sc_pair ] context_pair_body
+            (Cps_builder.prim sp C.PUnConstrData
+               [ v sp context_var ] sc_uc_k)
+        in
+        let stable_evidence =
+          List.filter (fun e -> not e.use_site) b.local_evidence
+        in
+        let outer_generated_evidence =
+          List.filter (fun e -> e.use_site) b.local_evidence
+        in
+        Ok
+          { scope; body = decoded_body;
+            evidence = stable_evidence @ callback.evidence
+                       @ outer_generated_evidence;
+            generated_names = callback.generated_names
+                              @ b.local_generated;
+            owner = None }
+
 (* A dispatcher has two opaque peer continuations rather than the
    downstream/success shape used by the predicate builders above.  Reserve
    all peer names before allocating local names, and retain evidence in the
@@ -667,6 +1057,10 @@ let dispatch_redeemer_int ~scope ~context_var ~projection_site ~first_tag
   let* () = validate_site first_branch_site in
   let* () = validate_site second_branch_site in
   let* () = validate_site dispatch_site in
+  let* () = accept_downstream ~expected_owner:None first_branch in
+  let* () = accept_downstream ~expected_owner:None second_branch in
+  let* () = validate_fragment_metadata first_branch in
+  let* () = validate_fragment_metadata second_branch in
   if first_tag = second_tag then
     error ~code:"A4G-E-EQUAL-TAGS"
       "A4g dispatcher integer tags must be distinct"
@@ -915,7 +1309,8 @@ let dispatch_redeemer_int ~scope ~context_var ~projection_site ~first_tag
         evidence = b.local_evidence @ first_branch.evidence
                    @ second_branch.evidence;
         generated_names = b.local_generated @ first_branch.generated_names
-                          @ second_branch.generated_names }
+                          @ second_branch.generated_names;
+        owner = None }
 
 let validate_authorized authorized =
   let rec loop seen = function
@@ -1600,6 +1995,44 @@ let validity_starts_at_or_after_core ~sp ~deadline ~reject ~success
        (Cps_builder.prim sp C.PSndPair [ v sp range_pair ] range_fields_k))
     (Cps_builder.prim sp C.PUnConstrData [ v sp valid_range_data ] range_uc_k)
 
+let validity_starts_at_or_after_in_context ~context ~deadline ~site ~reject
+    ~success =
+  let* () = validate_message "reject" reject in
+  let* b = in_context_builder context ~success [ site ] in
+  let sp = span site in
+  let* range_uc_k =
+    fresh b ~role:"validity_range_unconstr_k" ~index:0 site
+  in
+  let* range_pair = fresh b ~role:"validity_range_pair" ~index:0 site in
+  let* range_fields_k =
+    fresh b ~role:"validity_range_fields_k" ~index:0 site
+  in
+  let* range_fields =
+    fresh b ~role:"validity_range_fields" ~index:0 site
+  in
+  let* lower_data_k =
+    fresh b ~role:"validity_lower_data_k" ~index:0 site
+  in
+  let* lower_data = fresh b ~role:"validity_lower_data" ~index:0 site in
+  let* lower_k = fresh b ~role:"validity_lower_k" ~index:0 site in
+  let* lower = fresh b ~role:"validity_lower" ~index:0 site in
+  let* compare_k = fresh b ~role:"validity_compare_k" ~index:0 site in
+  let* compare = fresh b ~role:"validity_compare" ~index:0 site in
+  let names =
+    { validity_range_uc_k = range_uc_k; validity_range_pair = range_pair;
+      validity_range_fields_k = range_fields_k;
+      validity_range_fields = range_fields;
+      validity_lower_data_k = lower_data_k;
+      validity_lower_data = lower_data; validity_lower_k = lower_k;
+      validity_lower = lower; validity_compare_k = compare_k;
+      validity_compare = compare }
+  in
+  let body =
+    validity_starts_at_or_after_core ~sp ~deadline ~reject ~success
+      ~valid_range_data:context.raw_valid_range names
+  in
+  Ok (finish ~owner:(Some context.owner) b body)
+
 let validity_starts_at_or_after ~scope ~context_var ~deadline ~site ~reject
     ~success =
   let* () = validate_message "reject" reject in
@@ -1997,20 +2430,28 @@ let bounded_value_paid_to_at_least ~scope ~context_var
     in
     Ok (finish b body)
 
-let term fragment = fragment.body
+let term (fragment : fragment) =
+  match fragment.owner with
+  | None -> fragment.body
+  | Some _ -> invalid_arg "A4G-E-UNWRAPPED-CONTEXT"
 
-let to_source_map_locs ~output_file fragment =
-  if String.trim output_file = "" then
-    error ~code:"A4G-E-OUTPUT-FILE" "A4g output_file must not be empty"
-  else
-    let loc_map = List.map (fun e -> (e.name, e.loc)) fragment.evidence in
-    let use_locs =
-      List.filter_map
-        (fun e -> if e.use_site then Some (e.name, e.loc) else None)
-        fragment.evidence
-    in
-    let use_site_names =
-      List.filter_map (fun e -> if e.use_site then Some e.name else None)
-        fragment.evidence
-    in
-    Ok Backend_input.{ loc_map; use_locs; use_site_names; output_file }
+let to_source_map_locs ~output_file (fragment : fragment) =
+  match fragment.owner with
+  | Some _ ->
+      error ~code:"A4G-E-UNWRAPPED-CONTEXT"
+        "A4g owned fragment must be closed before source-map conversion"
+  | None ->
+      if String.trim output_file = "" then
+        error ~code:"A4G-E-OUTPUT-FILE" "A4g output_file must not be empty"
+      else
+        let loc_map = List.map (fun e -> (e.name, e.loc)) fragment.evidence in
+        let use_locs =
+          List.filter_map
+            (fun e -> if e.use_site then Some (e.name, e.loc) else None)
+            fragment.evidence
+        in
+        let use_site_names =
+          List.filter_map (fun e -> if e.use_site then Some e.name else None)
+            fragment.evidence
+        in
+        Ok Backend_input.{ loc_map; use_locs; use_site_names; output_file }

@@ -25,6 +25,11 @@ type site = {
 
 type scope
 
+(** A context whose ScriptContext and TxInfo outer shapes have been checked,
+    and whose selected raw fields are available only to an in-context
+    callback. *)
+type decoded_context
+
 type error = {
   code : string;
   message : string;
@@ -74,6 +79,47 @@ val dispatch_redeemer_int :
   scope:scope ->
   context_var:string ->
   projection_site:site ->
+  first_tag:int ->
+  first_branch_site:site ->
+  first_branch:fragment ->
+  second_tag:int ->
+  second_branch_site:site ->
+  second_branch:fragment ->
+  dispatch_site:site ->
+  reject:string ->
+  (fragment, error) result
+
+(** Decode the raw ScriptContext/TxInfo outer prefix once.  The callback may
+    return a standalone fragment or one owned by this exact context; the
+    returned fragment is closed.  [decoder_use_site] is used only for the
+    generated decoder binders. *)
+val with_decoded_context :
+  scope:scope ->
+  context_var:string ->
+  decoder_use_site:site ->
+  stable_projection_site:site option ->
+  reject:string ->
+  body:(decoded_context -> (fragment, error) result) ->
+  (fragment, error) result
+
+val signer_present_in_context :
+  context:decoded_context ->
+  pkh:bytes ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+val validity_starts_at_or_after_in_context :
+  context:decoded_context ->
+  deadline:int ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+val dispatch_redeemer_int_in_context :
+  context:decoded_context ->
   first_tag:int ->
   first_branch_site:site ->
   first_branch:fragment ->

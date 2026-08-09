@@ -6,6 +6,7 @@ open Cabol_cps
 module F = Residual_sc_fragment
 module C = Cps_ast
 module U = Cabol_uplc.Uplc_ast
+module P = Cabol_common.Plutus_v3
 
 let source_file = "test/backend/test_residual_sc_fragment.ml"
 
@@ -200,6 +201,21 @@ let encoded_name text =
     text;
   Buffer.contents b
 
+let generated_name site_name role index =
+  Printf.sprintf "a4g_%s_%s_%s_%d" (encoded_name "adabasic-a4g-s1")
+    (encoded_name site_name) (encoded_name role) index
+
+let generated_at site_name roles =
+  List.map (fun (role, index) -> generated_name site_name role index) roles
+
+let generated_pairs site_name role_k role_v indexes =
+  List.flatten
+    (List.map
+       (fun index ->
+         [ generated_name site_name role_k index;
+           generated_name site_name role_v index ])
+       indexes)
+
 let context_data ~outputs ~signatories ~lower =
   let empty = data_list [] in
   let valid = Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower () in
@@ -366,6 +382,60 @@ let rec find_cont name = function
        | None ->
            (match find_cont name a with Some x -> Some x | None -> find_cont name b))
   | C.TSelect (t, _) | C.THalt t -> find_cont name t
+
+let prefix_prims_before_cont target term =
+  let rec prims = function
+    | C.TValue _ | C.TVar _ | C.TError _ -> []
+    | C.TLet (_, value, body) | C.TLetCont (_, _, value, body) ->
+        prims value @ prims body
+    | C.TApp (fn, args) ->
+        prims fn @ List.flatten (List.map prims args)
+    | C.TContApp (_, args) -> List.flatten (List.map prims args)
+    | C.TPrimApp (op, args, _) ->
+        op :: List.flatten (List.map prims args)
+    | C.TIf (condition, when_true, when_false) ->
+        prims condition @ prims when_true @ prims when_false
+    | C.TSelect (t, _) | C.THalt t -> prims t
+  in
+  let rec has_tselect = function
+    | C.TSelect _ -> true
+    | C.TValue _ | C.TVar _ | C.TError _ -> false
+    | C.TLet (_, value, body) | C.TLetCont (_, _, value, body) ->
+        has_tselect value || has_tselect body
+    | C.TApp (fn, args) ->
+        has_tselect fn || List.exists has_tselect args
+    | C.TContApp (_, args) | C.TPrimApp (_, args, _) ->
+        List.exists has_tselect args
+    | C.TIf (condition, when_true, when_false) ->
+        has_tselect condition || has_tselect when_true
+        || has_tselect when_false
+    | C.THalt t -> has_tselect t
+  in
+  let first_some first second =
+    match first with Some _ -> first | None -> second
+  in
+  let rec walk = function
+    | C.TLetCont (name, _, body, rest) ->
+        let rest_ops = prims rest in
+        if name = target then Some (rest_ops, has_tselect rest)
+        else
+          Option.map
+            (fun (ops, selected) ->
+              (rest_ops @ ops, has_tselect rest || selected))
+            (walk body)
+    | C.TLet (_, value, body) ->
+        first_some (walk value) (walk body)
+    | C.TApp (fn, args) ->
+        first_some (walk fn) (List.find_map walk args)
+    | C.TContApp (_, args) | C.TPrimApp (_, args, _) ->
+        List.find_map walk args
+    | C.TIf (condition, when_true, when_false) ->
+        first_some (walk condition)
+          (first_some (walk when_true) (walk when_false))
+    | C.TSelect (t, _) | C.THalt t -> walk t
+    | C.TValue _ | C.TVar _ | C.TError _ -> None
+  in
+  walk term
 
 let rec find_fix = function
   | C.TApp
@@ -1164,6 +1234,406 @@ let test_sizes_attribution_and_determinism _ =
   assert_equal aa.source_map_v3 bb.source_map_v3;
   assert_equal aa.build_fingerprint bb.build_fingerprint
 
+(* Milestone 3A: one raw outer decoder feeds the extracted predicate and
+   dispatch cores.  These tests intentionally stay in this backend fixture;
+   no frontend adapter is part of 3A. *)
+let decoded_fragment ?(projection = None) callback =
+  let sc = scope () in
+  get
+    (F.with_decoded_context ~scope:sc ~context_var:"ctx"
+       ~decoder_use_site:(site "decoded-context" 200)
+       ~stable_projection_site:projection ~reject:"malformed context"
+       ~body:callback)
+
+let decoded_dispatch_fragment () =
+  decoded_fragment ~projection:(Some (site "decoded-projection" 201))
+    (fun context ->
+      let sc = scope () in
+      let claim_done = get (F.unit_success ~scope:sc ~site:(site "3a-claim-done" 202)) in
+      let claim_valid =
+        get
+          (F.validity_starts_at_or_after_in_context ~context ~deadline:100
+             ~site:(site "3a-claim-validity" 203) ~reject:"claim early"
+             ~success:claim_done)
+      in
+      let claim =
+        get
+          (F.signer_present_in_context ~context
+             ~pkh:(Bytes.of_string "ben") ~site:(site "3a-claim-signer" 204)
+             ~reject:"claim signer" ~success:claim_valid)
+      in
+      let cancel_done =
+        get (F.unit_success ~scope:sc ~site:(site "3a-cancel-done" 205))
+      in
+      let cancel =
+        get
+          (F.signer_present_in_context ~context
+             ~pkh:(Bytes.of_string "cust") ~site:(site "3a-cancel-signer" 206)
+             ~reject:"cancel signer" ~success:cancel_done)
+      in
+      F.dispatch_redeemer_int_in_context ~context ~first_tag:0
+        ~first_branch_site:(site "3a-claim-branch" 207) ~first_branch:claim
+        ~second_tag:1 ~second_branch_site:(site "3a-cancel-branch" 208)
+        ~second_branch:cancel ~dispatch_site:(site "3a-dispatch" 209)
+        ~reject:"unknown 3A redeemer")
+
+let decoded_signer_generated site_name =
+  generated_at site_name
+    [ ("signer_null_k", 0); ("signer_is_nil", 0);
+      ("signer_head_k", 0); ("signer_head", 0);
+      ("signer_unb_k", 0); ("signer_bytes", 0);
+      ("signer_equals_k", 0); ("signer_equal", 0);
+      ("signer_tail_k", 0); ("signer_tail", 0);
+      ("signer_self", 0); ("signer_xs", 0);
+      ("signer_remaining", 0); ("signer_found", 0);
+      ("signer_bound_k", 0); ("signer_over_bound", 0);
+      ("signer_next_found", 0); ("signer_decrement_k", 0);
+      ("signer_remaining2", 0); ("signer_loop", 0);
+      ("signer_list_k", 0); ("signer_list", 0) ]
+
+let decoded_validity_generated () =
+  generated_at "3a-claim-validity"
+    [ ("validity_range_unconstr_k", 0); ("validity_range_pair", 0);
+      ("validity_range_fields_k", 0); ("validity_range_fields", 0);
+      ("validity_lower_data_k", 0); ("validity_lower_data", 0);
+      ("validity_lower_k", 0); ("validity_lower", 0);
+      ("validity_compare_k", 0); ("validity_compare", 0) ]
+
+let decoded_outer_generated () =
+  generated_at "decoded-context"
+    [ ("context_unconstr_k", 0); ("context_pair", 0);
+      ("context_tag_k", 0); ("context_tag", 0);
+      ("context_tag_equals_k", 0); ("context_tag_equals", 0);
+      ("context_fields_k", 0); ("context_fields", 0) ]
+  @ generated_pairs "decoded-context" "shape_script_context_tail_k"
+      "shape_script_context_tail"
+      (List.init (P.ScriptContext.script_info_idx + 1) (fun index -> index + 1))
+  @ generated_at "decoded-context"
+      [ ("shape_script_context_null_k", 0);
+        ("shape_script_context_is_null", 0); ("txinfo_head_k", 0);
+        ("txinfo", 0); ("redeemer_head_k", 0); ("redeemer", 0);
+        ("txinfo_unconstr_k", 0); ("txinfo_pair", 0);
+        ("txinfo_tag_k", 0); ("txinfo_tag", 0);
+        ("txinfo_tag_equals_k", 0); ("txinfo_tag_equals", 0);
+        ("txinfo_fields_k", 0); ("txinfo_fields", 0) ]
+  @ generated_pairs "decoded-context" "shape_txinfo_tail_k"
+      "shape_txinfo_tail"
+      (List.init (P.TxInfo.treasury_donation + 1)
+         (fun index -> index + 1))
+  @ generated_at "decoded-context"
+      [ ("shape_txinfo_null_k", 0); ("shape_txinfo_is_null", 0);
+        ("outputs_head_k", 0); ("outputs", 0);
+        ("valid_range_head_k", 0); ("valid_range", 0);
+        ("signatories_head_k", 0); ("signatories", 0) ]
+
+let expected_decoded_3a_generated () =
+  generated_at "decoded-projection"
+    [ ("redeemer_int_k", 0); ("redeemer_int", 0) ]
+  @ generated_at "3a-dispatch"
+      [ ("redeemer_first_equals_k", 0);
+        ("redeemer_first_equals", 0);
+        ("redeemer_second_equals_k", 0);
+        ("redeemer_second_equals", 0) ]
+  @ decoded_signer_generated "3a-claim-signer"
+  @ decoded_validity_generated ()
+  @ decoded_signer_generated "3a-cancel-signer"
+  @ decoded_outer_generated ()
+
+let expected_decoded_3a_loc_map () =
+  let stable name line = [ (name, loc line 2) ] in
+  let generated names line = List.map (fun name -> (name, loc line 2)) names in
+  stable "decoded-projection" 201
+  @ stable "3a-claim-branch" 207
+  @ stable "3a-cancel-branch" 208
+  @ stable "3a-dispatch" 209
+  @ generated
+      (generated_at "decoded-projection"
+         [ ("redeemer_int_k", 0); ("redeemer_int", 0) ])
+      201
+  @ generated
+      (generated_at "3a-dispatch"
+         [ ("redeemer_first_equals_k", 0);
+           ("redeemer_first_equals", 0);
+           ("redeemer_second_equals_k", 0);
+           ("redeemer_second_equals", 0) ])
+      209
+  @ stable "3a-claim-signer" 204
+  @ generated (decoded_signer_generated "3a-claim-signer") 204
+  @ stable "3a-claim-validity" 203
+  @ generated (decoded_validity_generated ()) 203
+  @ stable "3a-claim-done" 202
+  @ stable "3a-cancel-signer" 206
+  @ generated (decoded_signer_generated "3a-cancel-signer") 206
+  @ stable "3a-cancel-done" 205
+  @ generated (decoded_outer_generated ()) 200
+
+let test_decoded_context_3a _ =
+  let fragment = decoded_dispatch_fragment () in
+  let arts, locs = assert_artifacts fragment "decoded-3a.uplc" in
+  let valid_range = Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:100 () in
+  let claim =
+    context_with_redeemer ~redeemer:(data_i 0) ~valid_range
+      ~outputs:[ output ~address:"other" ~lovelace:1 ]
+      ~signatories:[ data_b "ben" ] ~lower:100
+  in
+  let cancel =
+    context_with_redeemer ~redeemer:(data_i 1) ~valid_range ~outputs:[]
+      ~signatories:[ data_b "cust" ] ~lower:100
+  in
+  assert_success_eval arts claim;
+  assert_success_eval arts cancel;
+  (* Cancel does not select the validity core, so malformed validity is
+     accepted; selecting Claim must decode and reject it. *)
+  assert_success_eval arts
+    (context_with_redeemer ~redeemer:(data_i 1) ~valid_range:(data_i 77)
+       ~outputs:[] ~signatories:[ data_b "cust" ] ~lower:100);
+  assert_failure_eval arts
+    (context_with_redeemer ~redeemer:(data_i 1) ~valid_range ~outputs:[]
+       ~signatories:[ data_b "cust"; data_i 7 ] ~lower:100);
+  assert_failure_eval arts
+    (context_with_redeemer ~redeemer:(data_i 1) ~valid_range ~outputs:[]
+       ~signatories:(data_b "cust" :: List.init 7 (fun _ -> data_b "x")
+                     @ [ data_i 7 ]) ~lower:100);
+  assert_failure_eval arts
+    (context_with_redeemer ~redeemer:(data_i 1) ~valid_range ~outputs:[]
+       ~signatories:(data_b "cust" :: List.init 7 (fun _ -> data_b "x")
+                     @ [ data_b "ninth" ]) ~lower:100);
+  assert_failure_eval arts
+    (context_with_redeemer ~redeemer:(data_i 0) ~valid_range:(data_i 77)
+       ~outputs:[] ~signatories:[ data_b "ben" ] ~lower:100);
+  assert_failure_eval arts
+    (context_with_redeemer ~redeemer:(data_i 9) ~valid_range ~outputs:[]
+       ~signatories:[ data_b "cust" ] ~lower:100);
+  assert_failure_eval arts
+    (context_with_redeemer ~redeemer:(data_b "bad") ~valid_range ~outputs:[]
+       ~signatories:[ data_b "cust" ] ~lower:100);
+  List.iter
+    (fun malformed -> assert_failure_eval arts malformed)
+    [ with_outer_tag 1 claim;
+      mutate_context_fields remove_last claim;
+      mutate_context_fields (fun fs -> fs @ [ data_i 9 ]) claim;
+      with_txinfo_tag 1 claim;
+      mutate_txinfo_fields remove_last claim;
+      mutate_txinfo_fields (fun fs -> fs @ [ data_i 9 ]) claim ];
+  (* Pin the current V3 schema, then build sentinels from its exported indices
+     so a decoder field-selection regression remains observable. *)
+  assert_equal ~printer:string_of_int 0 P.ScriptContext.txinfo_idx;
+  assert_equal ~printer:string_of_int 1 P.ScriptContext.redeemer_idx;
+  assert_equal ~printer:string_of_int 2 P.TxInfo.outputs;
+  assert_equal ~printer:string_of_int 7 P.TxInfo.valid_range;
+  assert_equal ~printer:string_of_int 8 P.TxInfo.signatories;
+  let sentinels =
+    let txinfo_fields =
+      List.init (P.TxInfo.treasury_donation + 1) (fun index ->
+          if index = P.TxInfo.outputs then
+            data_list [ output ~address:"sentinel-output" ~lovelace:1 ]
+          else if index = P.TxInfo.valid_range then valid_range
+          else if index = P.TxInfo.signatories then data_list [ data_b "cust" ]
+          else data_list [])
+    in
+    let txinfo = data_constr P.TxInfo.constr_tag txinfo_fields in
+    let script_info =
+      data_constr P.ScriptInfo.spending_tag
+        [ data_constr 0 [ data_b "sentinel-tx-id"; data_i 0 ];
+          data_constr P.Maybe.nothing_tag [] ]
+    in
+    let context_fields =
+      List.init (P.ScriptContext.script_info_idx + 1) (fun index ->
+          if index = P.ScriptContext.txinfo_idx then txinfo
+          else if index = P.ScriptContext.redeemer_idx then data_i 1
+          else if index = P.ScriptContext.script_info_idx then script_info
+          else data_list [])
+    in
+    data_constr P.ScriptContext.constr_tag context_fields
+  in
+  assert_success_eval arts sentinels;
+  let expected_generated = expected_decoded_3a_generated () in
+  let expected_loc_map = expected_decoded_3a_loc_map () in
+  assert_equal expected_loc_map locs.loc_map;
+  assert_equal expected_generated locs.use_site_names;
+  assert_equal expected_generated (List.map fst locs.use_locs);
+  assert_equal
+    (List.map (fun name -> (name, List.assoc name expected_loc_map))
+       expected_generated)
+    locs.use_locs;
+  let stable_names =
+    List.filter
+      (fun (name, _) -> not (List.mem name locs.use_site_names))
+      locs.loc_map
+    |> List.map fst
+  in
+  assert_equal
+    [ "decoded-projection"; "3a-claim-branch"; "3a-cancel-branch";
+      "3a-dispatch" ]
+    (List.filteri (fun index _ -> index < 4) stable_names);
+  assert_bool "callback peer evidence is retained in order"
+    (stable_names =
+     [ "decoded-projection"; "3a-claim-branch"; "3a-cancel-branch";
+       "3a-dispatch"; "3a-claim-signer"; "3a-claim-validity";
+       "3a-claim-done"; "3a-cancel-signer"; "3a-cancel-done" ]);
+  assert_equal 0 (count_prim C.PListLength (F.term fragment));
+  assert_no_tselect (F.term fragment);
+  assert_equal 1
+    (count_prim_containing C.PHeadList
+       (encoded_name "outputs_head_k") (F.term fragment));
+  List.iter
+    (fun role ->
+      assert_equal 1
+        (count_prim_containing C.PHeadList (encoded_name role)
+           (F.term fragment)))
+    [ "txinfo_head_k"; "redeemer_head_k"; "valid_range_head_k";
+      "signatories_head_k" ];
+  let decoder_null = generated_name "decoded-context" "shape_txinfo_null_k" 0 in
+  let prefix_ops, prefix_has_tselect =
+    match prefix_prims_before_cont decoder_null (F.term fragment) with
+    | Some value -> value
+    | None -> assert_failure "decoder-to-callback CPS boundary is missing"
+  in
+  let count op = List.length (List.filter (( = ) op) prefix_ops) in
+  assert_equal 2 (count C.PUnConstrData);
+  List.iter
+    (fun op -> assert_equal 0 (count op))
+    [ C.PUnIData; C.PUnListData; C.PUnBData; C.PListLength ];
+  assert_bool "outer decoder prefix has no TSelect" (not prefix_has_tselect);
+  Printf.printf "3A shared signer+validity dispatch sizes: %d/%d/%d\n%!"
+    (String.length arts.uplc_text)
+    (Option.value ~default:0 (Option.map String.length arts.uplc_compact_text))
+    (Option.value ~default:0 (Option.map String.length arts.source_map_v3));
+  let collision =
+    Printf.sprintf "a4g_%s_%s_%s_0"
+      (encoded_name "adabasic-a4g-s1") (encoded_name "collision-decoder")
+      (encoded_name "context_unconstr_k")
+  in
+  (match
+     F.with_decoded_context ~scope:(scope ()) ~context_var:"ctx"
+       ~decoder_use_site:(site "collision-decoder" 210)
+       ~stable_projection_site:None ~reject:"bad"
+       ~body:(fun _ ->
+         Ok (get (F.unit_success ~scope:(scope ()) ~site:(site collision 211))))
+   with
+   | Error e -> assert_equal "A4G-E-DUPLICATE-NAME" (F.error_code e)
+   | Ok _ -> assert_failure "outer/callback name collision was accepted")
+
+let test_decoded_context_3a_none_projection_collision _ =
+  let sc = scope () in
+  let fragment =
+    get
+      (F.with_decoded_context ~scope:sc ~context_var:"ctx"
+         ~decoder_use_site:(site "same-decoder-site" 240)
+         ~stable_projection_site:None ~reject:"bad"
+         ~body:(fun _ ->
+           F.unit_success ~scope:sc ~site:(site "same-decoder-site" 241)))
+  in
+  let locs = get (F.to_source_map_locs ~output_file:"same.uplc" fragment) in
+  assert_equal 1
+    (List.length
+       (List.filter (fun (name, _) -> name = "same-decoder-site") locs.loc_map));
+  assert_equal []
+    (List.filter (fun name -> name = "same-decoder-site") locs.use_site_names);
+  assert_bool "decoder use evidence is generated-only with no projection"
+    (List.exists
+       (fun name ->
+         String.length name > 0
+         && String.sub name 0 4 = "a4g_")
+       locs.use_site_names)
+
+let test_decoded_context_3a_ownership _ =
+  let sc = scope () in
+  let done_f = get (F.unit_success ~scope:sc ~site:(site "3a-owner-done" 220)) in
+  let owned_inside = ref None in
+  let closed_a =
+    get
+      (F.with_decoded_context ~scope:sc ~context_var:"ctx"
+         ~decoder_use_site:(site "3a-owner-a" 221)
+         ~stable_projection_site:None ~reject:"bad"
+         ~body:(fun context ->
+           let owned =
+             get
+               (F.signer_present_in_context ~context ~pkh:(Bytes.of_string "x")
+                  ~site:(site "3a-owned" 222) ~reject:"missing"
+                  ~success:done_f)
+           in
+           owned_inside := Some owned;
+           Ok done_f))
+  in
+  let owned_a =
+    match !owned_inside with
+    | Some fragment -> fragment
+    | None -> assert_failure "owned callback fragment was not captured"
+  in
+  let _ = F.term closed_a in
+  (try
+     let _ = F.term owned_a in
+     assert_failure "owned term unexpectedly unwrapped"
+   with Invalid_argument message ->
+     assert_equal "A4G-E-UNWRAPPED-CONTEXT" message
+   | _ -> assert_failure "owned term raised the wrong exception");
+  (match F.to_source_map_locs ~output_file:"owned.uplc" owned_a with
+   | Error e -> assert_equal "A4G-E-UNWRAPPED-CONTEXT" (F.error_code e)
+   | Ok _ -> assert_failure "owned source map unexpectedly accepted");
+  let expect_ownership result =
+    match result with
+    | Error e -> assert_equal "A4G-E-OWNERSHIP" (F.error_code e)
+    | Ok _ -> assert_failure "foreign owned fragment was accepted"
+  in
+  (* An owner-None callback and an identical-owner callback both close. *)
+  let none_closed =
+    get
+      (F.with_decoded_context ~scope:sc ~context_var:"ctx"
+         ~decoder_use_site:(site "3a-owner-none" 223)
+         ~stable_projection_site:None ~reject:"bad"
+         ~body:(fun _ -> Ok done_f))
+  in
+  let _ = F.term none_closed in
+  let same_owner_closed =
+    get
+      (F.with_decoded_context ~scope:sc ~context_var:"ctx"
+         ~decoder_use_site:(site "3a-owner-same" 224)
+         ~stable_projection_site:None ~reject:"bad"
+         ~body:(fun context ->
+           F.signer_present_in_context ~context ~pkh:(Bytes.of_string "same")
+             ~site:(site "3a-owner-same-peer" 225) ~reject:"missing"
+             ~success:done_f))
+  in
+  let _ = F.term same_owner_closed in
+  (* A callback cannot return an owned fragment from a different context. *)
+  expect_ownership
+    (F.with_decoded_context ~scope:sc ~context_var:"ctx"
+       ~decoder_use_site:(site "3a-owner-foreign-callback" 226)
+       ~stable_projection_site:None ~reject:"bad"
+       ~body:(fun _ -> Ok owned_a));
+  (* Both dispatch entry points reject an owned peer that is not theirs. *)
+  expect_ownership
+    (F.with_decoded_context ~scope:sc ~context_var:"ctx"
+       ~decoder_use_site:(site "3a-owner-foreign-dispatch" 227)
+       ~stable_projection_site:(Some (site "3a-owner-foreign-projection" 228))
+       ~reject:"bad"
+       ~body:(fun context ->
+         F.dispatch_redeemer_int_in_context ~context ~first_tag:0
+           ~first_branch_site:(site "3a-owner-first" 229)
+           ~first_branch:owned_a ~second_tag:1
+           ~second_branch_site:(site "3a-owner-second" 230)
+           ~second_branch:done_f ~dispatch_site:(site "3a-owner-dispatch" 231)
+           ~reject:"unknown"));
+  expect_ownership
+    (F.dispatch_redeemer_int ~scope:sc ~context_var:"ctx"
+       ~projection_site:(site "3a-owner-standalone-projection" 232)
+       ~first_tag:0 ~first_branch_site:(site "3a-owner-standalone-first" 233)
+       ~first_branch:owned_a ~second_tag:1
+       ~second_branch_site:(site "3a-owner-standalone-second" 234)
+       ~second_branch:done_f ~dispatch_site:(site "3a-owner-standalone" 235)
+       ~reject:"unknown")
+
+let test_decoded_context_3a_determinism _ =
+  let a = decoded_dispatch_fragment () in
+  let b = decoded_dispatch_fragment () in
+  assert_equal (Cps_pp.term_to_string (F.term a)) (Cps_pp.term_to_string (F.term b));
+  let la = get (F.to_source_map_locs ~output_file:"decoded-3a.uplc" a) in
+  let lb = get (F.to_source_map_locs ~output_file:"decoded-3a.uplc" b) in
+  assert_equal la.loc_map lb.loc_map;
+  assert_equal la.use_locs lb.use_locs;
+  assert_equal la.use_site_names lb.use_site_names
+
 let suite =
   "residual_sc_fragment"
   >::: [ "validation is total" >:: test_validation_total;
@@ -1180,6 +1650,11 @@ let suite =
          "signer count live semantics" >:: test_signer_count_live_semantics;
          "signer count shape size determinism"
          >:: test_signer_count_shape_size_and_determinism;
-         "sizes attribution determinism" >:: test_sizes_attribution_and_determinism ]
+         "sizes attribution determinism" >:: test_sizes_attribution_and_determinism;
+         "decoded context 3A" >:: test_decoded_context_3a;
+         "decoded context 3A none projection collision"
+         >:: test_decoded_context_3a_none_projection_collision;
+         "decoded context 3A ownership" >:: test_decoded_context_3a_ownership;
+         "decoded context 3A determinism" >:: test_decoded_context_3a_determinism ]
 
 let () = run_test_tt_main suite
