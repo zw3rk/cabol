@@ -2,6 +2,8 @@ open OUnit2
 
 module A = Cabol_adabasic
 module F = A.Basic_fc01_residual
+module E = Cabol_backend.Eval_reference
+module U = Cabol_uplc.Uplc_ast
 
 let resolve_dependency path =
   let path = String.trim path in
@@ -67,20 +69,33 @@ let full path =
   ["compile-contract"; source_path; "--validator"; "Vesting";
    "--beneficiary-hex"; beneficiary_hex; "--deadline"; "100"; "-o"; path]
 
-let expected_artifacts () =
+let compiled_and_artifacts () =
   match F.compile_source ~filename:source_path ~source ~beneficiary
           ~deadline:(Z.of_int 100) with
   | Error error -> assert_failure (F.error_to_string error)
   | Ok compiled ->
       (match F.output_artifacts ~emit_flat:true compiled with
        | Error message -> assert_failure message
-       | Ok artifacts -> artifacts)
+       | Ok artifacts -> compiled, artifacts)
 
 let read path = In_channel.with_open_bin path In_channel.input_all
 
+let context ?(signers = [Bytes.to_string beneficiary]) ?(validity_lower = 100) () =
+  Cabol_kernel.Sc_fixture.to_script_context_data
+    ~signatories:signers ~validity_lower
+    (Cabol_kernel.Sc_fixture.Spending
+       { tx_id = "fc01-cli"; out_index = 0; redeemer_int = 0;
+         deadline_posix_ms = 0; lovelace_have = 1; lovelace_need = 1;
+         datum_beneficiary = Bytes.to_string beneficiary })
+
+let accepted compiled data =
+  match F.evaluate_data compiled data with
+  | Ok (E.Success (E.VConst U.Unit)) -> true
+  | Ok _ | Error _ -> false
+
 let test_compile_contract _ =
   let output = output_path () in
-  let expected = expected_artifacts () in
+  let compiled, expected = compiled_and_artifacts () in
   Fun.protect ~finally:(fun () -> cleanup ~emit_flat:true output) (fun () ->
     let code, text = run (full output @ ["--emit-flat"]) in
     assert_equal ~msg:text 0 code;
@@ -97,7 +112,11 @@ let test_compile_contract _ =
         assert_bool ("missing or empty artifact " ^ file)
           (Sys.file_exists file && String.length (read file) > 0);
         assert_equal contents (read file))
-      (outputs ~emit_flat:true output) expected_contents)
+      (outputs ~emit_flat:true output) expected_contents);
+    assert_bool "direct compiled object accepts canonical ScriptContext"
+      (accepted compiled (context ()));
+    assert_bool "direct compiled object rejects missing beneficiary signer"
+      (not (accepted compiled (context ~signers:[] ())))
 
 let write_source text =
   let path = Filename.temp_file "adabasic-a4h-fc01-source-" ".abas" in

@@ -448,6 +448,8 @@ let accepted compiled data =
 let test_direct_runtime_matrix_without_recompile _ =
   let claim = compile_claim () in
   let cancel = compile_cancel () in
+  let claim_output = fresh_output () in
+  let cancel_output = fresh_output () in
   let beneficiary_key = Bytes.to_string beneficiary in
   let custodian_key = Bytes.to_string custodian in
   let claim_context ?(signers = [beneficiary_key]) ?(validity_lower = 100) outputs =
@@ -456,28 +458,45 @@ let test_direct_runtime_matrix_without_recompile _ =
   let cancel_context ?(signers = [custodian_key]) () =
     context ~credential:custodian_key ~signers []
   in
-  assert_bool "Claim accepts" (accepted claim (claim_context [10]));
-  assert_bool "Claim underpay rejects" (not (accepted claim (claim_context [9])));
-  assert_bool "Claim missing signer rejects"
-    (not (accepted claim (claim_context ~signers:[] [10])));
-  assert_bool "Claim early validity rejects"
-    (not (accepted claim (claim_context ~validity_lower:99 [10])));
-  assert_bool "Claim wrong validity range tag rejects or fails closed"
-    (not (accepted claim
-            (replace_validity_range_tag 1 (claim_context [10]))));
-  let malformed = U.Constr (Z.zero, [U.B (Bytes.of_string "malformed")]) in
-  assert_bool "Claim malformed row rejects"
-    (not (accepted claim (malformed_rows (claim_context []) [malformed])));
-  assert_bool "Claim M+1 rejects"
-    (not (accepted claim (claim_context (List.init 9 (fun _ -> 10)))));
-  let signed_cancel_context = cancel_context () in
-  assert_bool "Cancel accepts" (accepted cancel signed_cancel_context);
-  assert_bool "Cancel ignores wrong validity range tag when Claim is not run"
-    (accepted cancel (replace_validity_range_tag 1 signed_cancel_context));
-  assert_bool "Cancel missing custodian rejects"
-    (not (accepted cancel (cancel_context ~signers:[] ())));
-  assert_bool "Cancel malformed context rejects"
-    (not (accepted cancel (U.B (Bytes.of_string "malformed"))))
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter remove
+        (output_paths claim_output false @ output_paths cancel_output false))
+    (fun () ->
+      let claim_artifacts = bundle claim () in
+      let cancel_artifacts = bundle cancel () in
+      let claim_code, _, claim_error =
+        run_cli (claim_args claim_output ())
+      in
+      assert_equal ~msg:claim_error 0 claim_code;
+      assert_files_equal claim_output claim_artifacts false;
+      let cancel_code, _, cancel_error =
+        run_cli (cancel_args cancel_output ())
+      in
+      assert_equal ~msg:cancel_error 0 cancel_code;
+      assert_files_equal cancel_output cancel_artifacts false;
+      assert_bool "Claim accepts" (accepted claim (claim_context [10]));
+      assert_bool "Claim underpay rejects" (not (accepted claim (claim_context [9])));
+      assert_bool "Claim missing signer rejects"
+        (not (accepted claim (claim_context ~signers:[] [10])));
+      assert_bool "Claim early validity rejects"
+        (not (accepted claim (claim_context ~validity_lower:99 [10])));
+      assert_bool "Claim wrong validity range tag rejects or fails closed"
+        (not (accepted claim
+                (replace_validity_range_tag 1 (claim_context [10]))));
+      let malformed = U.Constr (Z.zero, [U.B (Bytes.of_string "malformed")]) in
+      assert_bool "Claim malformed row rejects"
+        (not (accepted claim (malformed_rows (claim_context []) [malformed])));
+      assert_bool "Claim M+1 rejects"
+        (not (accepted claim (claim_context (List.init 9 (fun _ -> 10)))));
+      let signed_cancel_context = cancel_context () in
+      assert_bool "Cancel accepts" (accepted cancel signed_cancel_context);
+      assert_bool "Cancel ignores wrong validity range tag when Claim is not run"
+        (accepted cancel (replace_validity_range_tag 1 signed_cancel_context));
+      assert_bool "Cancel missing custodian rejects"
+        (not (accepted cancel (cancel_context ~signers:[] ())));
+      assert_bool "Cancel malformed context rejects"
+        (not (accepted cancel (U.B (Bytes.of_string "malformed")))))
 
 let code_prefix stderr code =
   let prefix = "[" ^ code ^ "]" in
