@@ -13,9 +13,11 @@
       karda help
     ]}
 
-    [compile] runs [Surface.parse] → [Surface.compile] and writes the UPLC
-    residual (stdout or [-o]). [eval] additionally runs the in-tree
-    [Eval_reference] reference evaluator on the artifacts, and first prints a
+    [compile] runs [Surface.compile_auto] (canonical syntax is checked and
+    fails closed until lowering exists; legacy TABLE/vector syntax remains
+    residual) and writes the UPLC residual (stdout or [-o]). [eval]
+    additionally runs the in-tree [Eval_reference] reference evaluator on the
+    artifacts, and first prints a
     one-line human-readable summary (sum / threshold / delta / accept-or-reject
     reason, W5-009) derived from the parsed program. [cost] shells out
     to [pluc --costs-stdout] (skipped with exit 0 + a note when pluc is not
@@ -78,7 +80,8 @@ let cmd_version () =
 (** Parse + compile a source file to a [compile_outcome]. A parse error prints
     the located message and returns [None]. *)
 let parse_and_compile (src : string) : Compile.compile_outcome option =
-  (* W8-003: vector residual SC directives first; else TABLE/SCHEMA residual. *)
+  (* Canonical Syntax dispatch is owned by [Surface.compile_auto]; legacy
+     vector/TABLE/SCHEMA input retains its existing residual behavior. *)
   try Some (Surface.compile_auto src) with
   | Invalid_argument msg ->
       prerr_endline msg;

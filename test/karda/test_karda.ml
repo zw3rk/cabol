@@ -29,6 +29,9 @@ let test_smoke_program_is_named _ =
 module KS = Karda.Syntax
 module KT = Karda.Typed
 
+let canonical_unsupported_message =
+  "canonical lowering through Surface.compile_auto is not yet supported"
+
 type semantic_expr =
   | Semantic_string of string
   | Semantic_integer of Z.t
@@ -5739,6 +5742,42 @@ let test_cli_compile _ =
              close_in ic;
              n > 0)))
 
+let test_cli_compile_auto_canonical_diagnostic _ =
+  let source = "x: 1\nrequire[\"positive\"] x >= 1\n" in
+  let expected =
+    "KARD-E2213 line 1, column 1-line 1, column 5: "
+    ^ canonical_unsupported_message
+  in
+  skip_if (not (Sys.file_exists karda_exe)) "karda_main.exe not built";
+  let tmp = Filename.temp_file "karda_cli_canonical" ".karda" in
+  let out_tmp = tmp ^ ".out" in
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove tmp with _ -> ());
+      (try Sys.remove out_tmp with _ -> ()))
+    (fun () ->
+      let oc = open_out tmp in
+      output_string oc source;
+      close_out oc;
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s >%s 2>&1"
+             (Filename.quote karda_exe) (Filename.quote tmp)
+             (Filename.quote out_tmp))
+      in
+      assert_bool "canonical CLI compile exits nonzero" (status <> 0);
+      let ic = open_in out_tmp in
+      let len = in_channel_length ic in
+      let buf = Bytes.create len in
+      really_input ic buf 0 len;
+      close_in ic;
+      let output = Bytes.sub_string buf 0 len in
+      assert_equal ~printer:String.escaped (expected ^ "\n") output;
+      assert_bool "canonical CLI diagnostic has no vector fallback"
+        (not (contains_sub ~sub:"karda vector" (String.lowercase_ascii output)));
+      assert_bool "canonical CLI diagnostic has no surface fallback"
+        (not (contains_sub ~sub:"karda surface" (String.lowercase_ascii output))))
+
 (** {1 K5 — examples/karda fixtures compile (DEF-021)} *)
 
 (** The [examples/karda/] directory. Resolved from the project root found by
@@ -5918,6 +5957,142 @@ let test_w8_003_vector_residual_sc _ =
 let compile_auto_result src =
   try Ok (Surface.compile_auto src) with
   | Invalid_argument msg -> Error msg
+
+let canonical_program source =
+  match KS.parse source with
+  | Ok program when program <> [] -> program
+  | Ok _ -> assert_failure "expected a nonempty canonical program"
+  | Error error -> assert_failure (KS.string_of_parse_error error)
+
+let test_compile_auto_canonical_typed_error _ =
+  let source = "xs: [1; 2]\nresult: f' xs" in
+  let program = canonical_program source in
+  let expected =
+    match KT.check_program program with
+    | Ok _ -> assert_failure "expected the canonical program to be rejected"
+    | Error error ->
+        assert_equal "KARD-E2213" error.code;
+        assert_equal "line 2, column 9-line 2, column 14"
+          (KS.string_of_span error.span);
+        assert_equal
+          "generic each function `f` is not supported by the current Karda type layer"
+          error.message;
+        KT.string_of_error error
+  in
+  match compile_auto_result source with
+  | Ok _ -> assert_failure "canonical typed rejection must not compile"
+  | Error message ->
+      assert_equal expected message;
+      assert_bool "canonical typed rejection has no vector fallback"
+        (not (contains_sub ~sub:"karda vector" (String.lowercase_ascii message)));
+      assert_bool "canonical typed rejection has no surface fallback"
+        (not (contains_sub ~sub:"karda surface" (String.lowercase_ascii message)))
+
+let test_compile_auto_canonical_well_typed_fails_closed _ =
+  let source = "x: 1\nrequire[\"positive\"] x >= 1" in
+  let program = canonical_program source in
+  (match KT.check_program program with
+   | Error error -> assert_failure (KT.string_of_error error)
+   | Ok _ -> ());
+  let first =
+    match program with
+    | first :: _ -> first
+    | [] -> assert_failure "expected a nonempty canonical program"
+  in
+  assert_equal "line 1, column 1-line 1, column 5"
+    (KS.string_of_span first.span);
+  let expected =
+    "KARD-E2213 line 1, column 1-line 1, column 5: "
+    ^ canonical_unsupported_message
+  in
+  match compile_auto_result source with
+  | Ok _ -> assert_failure "well-typed canonical source must fail closed"
+  | Error message ->
+      assert_equal expected message;
+      assert_bool "well-typed canonical source has no vector fallback"
+        (not (contains_sub ~sub:"karda vector" (String.lowercase_ascii message)));
+      assert_bool "well-typed canonical source has no surface fallback"
+        (not (contains_sub ~sub:"karda surface" (String.lowercase_ascii message)))
+
+let test_compile_auto_empty_preserves_legacy_diagnostic _ =
+  match compile_auto_result "" with
+  | Ok _ -> assert_failure "empty input must remain a legacy parse failure"
+  | Error message -> assert_equal "karda surface: missing TABLE statement" message
+
+type compile_snapshot = {
+  diagnostics : string list;
+  artifacts : (string * Backend_artifacts.residual_mode option) option;
+}
+
+type child_payload =
+  | Snapshot of compile_snapshot
+  | Snapshot_error of string
+
+let compile_snapshot_in_child
+    (compile : unit -> Cabol_backend.Compile.compile_outcome) : compile_snapshot =
+  let read_fd, write_fd = Unix.pipe () in
+  match Unix.fork () with
+  | 0 ->
+      Unix.close read_fd;
+      let channel = Unix.out_channel_of_descr write_fd in
+      let payload =
+        try
+          let outcome = compile () in
+          Snapshot
+            { diagnostics = List.map Diagnostic.to_string outcome.diagnostics;
+              artifacts =
+                Option.map
+                  (fun (artifact : Backend_artifacts.t) ->
+                    (artifact.uplc_text, artifact.residual_mode))
+                  outcome.artifacts }
+        with exn -> Snapshot_error (Printexc.to_string exn)
+      in
+      Marshal.to_channel channel payload [];
+      flush channel;
+      close_out_noerr channel;
+      exit 0
+  | child ->
+      Unix.close write_fd;
+      let channel = Unix.in_channel_of_descr read_fd in
+      let payload = Marshal.from_channel channel in
+      close_in_noerr channel;
+      let _, status = Unix.waitpid [] child in
+      (match status with
+       | Unix.WEXITED 0 -> ()
+       | _ -> assert_failure "child compilation did not exit successfully");
+      match payload with
+      | Snapshot snapshot -> snapshot
+      | Snapshot_error message -> assert_failure message
+
+let test_compile_auto_table_matches_direct_legacy_route _ =
+  let source = "TABLE t\nROW a 10\nROW b 20\nTHRESHOLD 25\n" in
+  let direct =
+    compile_snapshot_in_child (fun () ->
+      match Surface.parse source with
+      | Error error -> invalid_arg error
+      | Ok program -> Surface.compile program)
+  in
+  let auto = compile_snapshot_in_child (fun () -> Surface.compile_auto source) in
+  if direct.diagnostics <> auto.diagnostics then
+    assert_failure
+      (Printf.sprintf "diagnostics differ: direct=%s auto=%s"
+         (String.concat " | " direct.diagnostics)
+         (String.concat " | " auto.diagnostics));
+  if direct.artifacts <> auto.artifacts then
+    begin
+      let snapshot = function
+        | None -> "None"
+        | Some (uplc, residual_mode) ->
+            Printf.sprintf "Some(len=%d, mode=%s)" (String.length uplc)
+              (Backend_artifacts.cli_stamp_of_option residual_mode)
+      in
+      assert_failure
+        (Printf.sprintf "artifacts differ: direct=%s auto=%s"
+           (snapshot direct.artifacts) (snapshot auto.artifacts))
+    end;
+  match auto.artifacts with
+  | None -> assert_failure "TABLE route produced no artifacts"
+  | Some _ -> ()
 
 let assert_signer_count_error ~label ~needle src =
   match compile_auto_result src with
@@ -6203,6 +6378,14 @@ let suite =
          >:: test_vector_compile_auto_whole_source_strictness;
          "Karda vector compile_auto singleton legs"
          >:: test_vector_compile_auto_singleton_legs;
+         "K1B compile_auto canonical typed rejection"
+           >:: test_compile_auto_canonical_typed_error;
+         "K1B compile_auto canonical unsupported"
+           >:: test_compile_auto_canonical_well_typed_fails_closed;
+         "K1B compile_auto empty legacy diagnostic"
+           >:: test_compile_auto_empty_preserves_legacy_diagnostic;
+         "K1B compile_auto TABLE legacy equivalence"
+           >:: test_compile_auto_table_matches_direct_legacy_route;
          "W11-B signer-count surface residual"
          >:: test_w11_b_signer_count_surface;
          "W11-B signer-count diagnostics"
@@ -6566,6 +6749,8 @@ let suite =
            >:: test_cli_version;
          "K4: karda CLI compile (API + binary)"
            >:: test_cli_compile;
+         "K1B: karda CLI canonical diagnostic"
+           >:: test_cli_compile_auto_canonical_diagnostic;
          "K5: examples/karda fixtures compile (DEF-021)"
            >:: test_examples_compile;
          "K5: examples/karda README present (DEF-021)"
