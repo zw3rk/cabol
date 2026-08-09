@@ -514,8 +514,24 @@ and lower_case ~(funs : Ast.fun_decl list) (env : string list)
     (sp : Cps_builder.span) ~(scrut : Ast.expr)
     ~(arms : (Ast.expr * Ast.stmt) list) ~(default : Ast.stmt) :
     (Cps_ast.term, string) result =
-  (* Scrutinee must lower to a CPS term (the Constr Data Var). *)
-  match lower_atomic env sp scrut with
+  (* Wirth preserves scalar [Case] nodes for formatter identity, while the
+     legacy scalar surface and its established UPLC remain an equality chain.
+     Desugar only at lowering; residual [When_arm] cases continue below. *)
+  if
+    arms <> []
+    && List.for_all
+         (fun ((pat : Ast.expr), _) ->
+           match pat with Ast.Int _ | Ast.Bool _ -> true | _ -> false)
+         arms
+  then
+    let rec nest = function
+      | [] -> default
+      | (pat, body) :: rest -> Ast.If (Ast.Eq (scrut, pat), body, nest rest)
+    in
+    lower_stmt ~funs env sp (nest arms)
+  else
+    (* Scrutinee must lower to a CPS term (the Constr Data Var). *)
+    match lower_atomic env sp scrut with
   | Error m -> Error m
   | Ok scrut_term ->
       (* Bind pair = UnConstrData(scrut); tag = FstPair(pair);

@@ -245,6 +245,54 @@ let resolve_tag_index (label : string) : int option =
   in
   go !current_types
 
+(** Resolve a constructor label and retain whether it belongs to a variant.
+    Wirth cases preserve direct [Case] nodes. Bare variant labels therefore
+    need to become [When_arm] rather than the scalar [Int] desugaring used by
+    legacy and enum cases. *)
+let resolve_tag_kind (label : string) : [ `Enum | `Variant ] * int option =
+  let rec go = function
+    | [] -> (`Enum, None)
+    | td :: rest -> (
+        match td with
+        | Enum { tags; _ } | Variant { tags; _ } ->
+            (match
+               List.find_map
+                 (fun (i, tag) ->
+                   if String.equal tag label then Some i else None)
+                 (List.mapi (fun i tag -> (i, tag)) tags)
+             with
+            | Some index ->
+                ((match td with
+                  | Enum _ -> `Enum
+                  | Variant _ -> `Variant
+                  | Record _ -> assert false),
+                 Some index)
+            | None -> go rest)
+        | Record _ -> go rest)
+  in
+  go !current_types
+
+let resolve_wirth_case_pattern (pat : expr)
+    (binds : (string * expr) list) : expr =
+  match pat with
+  | Ast.Var label -> (
+      match resolve_tag_kind label with
+      | `Variant, Some tag ->
+          When_arm
+            {
+              pat_tag = tag;
+              pat_binds = List.mapi (fun i (name, _) -> (name, i)) binds;
+              pat_label = label;
+            }
+      | `Enum, Some tag when binds = [] -> Ast.Int tag
+      | `Enum, Some _ ->
+          failwith
+            (Printf.sprintf
+               "PasCard parse: PASC-E2106: enum constructor %S cannot bind a payload"
+               label)
+      | _, None -> pat)
+  | _ -> pat
+
 let resolve_tag_owner (label : string) : (string * int) option =
   let rec go = function
     | [] -> None
@@ -275,11 +323,17 @@ let resolve_case_arms (arms : (expr * (string * expr) list * stmt) list) :
     (fun ((pat : Ast.expr), binds, body) ->
       match pat with
       | Var label -> (
-          match resolve_tag_index label with
-          | Some tag ->
+          match resolve_tag_kind label with
+          | `Variant, Some tag ->
               let pat_binds = List.mapi (fun i (n, _) -> (n, i)) binds in
               (When_arm { pat_tag = tag; pat_binds; pat_label = label }, body)
-          | None ->
+          | `Enum, Some tag when binds = [] -> (Ast.Int tag, body)
+          | `Enum, Some _ ->
+              failwith
+                (Printf.sprintf
+                   "PasCard parse: PASC-E2106: enum constructor %S cannot bind a payload"
+                   label)
+          | _, None ->
               (* Undeclared label: keep as legacy [Var] operand pattern. *)
               (pat, body))
       | _ -> (pat, body))
@@ -299,10 +353,12 @@ let build_case ~(scrut : expr)
       raw_arms
   in
   if (match scrut with Context_redeemer _ -> true | _ -> false) then
+    let arms =
+      if has_field_binds then resolve_case_arms raw_arms
+      else List.map (fun (p, _binds, b) -> (p, b)) raw_arms
+    in
     Case
-      { scrut;
-        arms = List.map (fun (p, _binds, b) -> (p, b)) raw_arms;
-        default = otherwise }
+      { scrut; arms; default = otherwise }
   else if has_field_binds then
     let arms = resolve_case_arms raw_arms in
     Case { scrut; arms; default = otherwise }
@@ -392,14 +448,16 @@ let merge_wirth_declarations
   reject_duplicate_names ~kind:"type name" (names @ new_names);
   List.iter
     (function
-      | Enum { tags; _ } ->
-          reject_duplicate_names ~kind:"enum tag" tags
-      | Variant _ | Record _ -> ())
+      | Enum { tags; _ } | Variant { tags; _ } ->
+          reject_duplicate_names ~kind:"constructor tag" tags
+      | Record _ -> ())
     (types @ decl_types);
-  reject_duplicate_names ~kind:"enum tag"
+  reject_duplicate_names ~kind:"constructor tag"
     (List.concat
        (List.filter_map
-          (function Enum { tags; _ } -> Some tags | Variant _ | Record _ -> None)
+          (function
+            | Enum { tags; _ } | Variant { tags; _ } -> Some tags
+            | Record _ -> None)
           (types @ decl_types)));
   let fun_names = List.map (fun f -> f.fun_name) decl_funs in
   reject_duplicate_names ~kind:"function name" fun_names;
@@ -418,10 +476,12 @@ let validate_wirth_names
        (function
          | Enum { name; _ } | Variant { name; _ } | Record { name; _ } -> name)
        types);
-  reject_duplicate_names ~kind:"enum tag"
+  reject_duplicate_names ~kind:"constructor tag"
     (List.concat
        (List.filter_map
-          (function Enum { tags; _ } -> Some tags | Variant _ | Record _ -> None)
+          (function
+            | Enum { tags; _ } | Variant { tags; _ } -> Some tags
+            | Record _ -> None)
           types));
   reject_duplicate_names ~kind:"function name"
     (List.map (fun f -> f.fun_name) funs);
@@ -724,6 +784,9 @@ header:
   | TYPE name = IDENT EQ LPAREN tags = separated_nonempty_list(COMMA, IDENT)
       RPAREN SEMI
     { HType (Enum { name; tags }) }
+  | TYPE name = IDENT EQ VARIANT LPAREN
+      tags = separated_nonempty_list(COMMA, IDENT) RPAREN SEMI
+    { HType (Variant { name; tags }) }
   | TYPE name = IDENT ENUM tags = idents
     {
       if tags = [] then
@@ -1114,19 +1177,18 @@ stmt:
       let arms =
         List.map
           (fun (pat, binds, body) ->
-            match pat with
-            | Ast.Var label -> (
-                match resolve_tag_index label with
-                | Some tag when binds = [] -> ((Ast.Int tag : Ast.expr), binds, body)
-                | Some _ -> (pat, binds, body)
-                | None -> (pat, binds, body))
-            | _ -> (pat, binds, body))
+            (resolve_wirth_case_pattern pat binds, binds, body))
           arms
       in
       let o =
         match other with Some s -> s | None -> Reject "case-no-match"
       in
-      build_case ~scrut ~raw_arms:arms ~otherwise:o
+      Case
+        {
+          scrut;
+          arms = List.map (fun (pat, _, body) -> (pat, body)) arms;
+          default = o;
+        }
     }
   | CASE context = IDENT DOT REDEEMER OF opt_sep
       arms = of_arms opt_sep other = of_else_opt opt_sep END_KW
@@ -1136,13 +1198,7 @@ stmt:
       let arms =
         List.map
           (fun (pat, binds, body) ->
-            match pat with
-            | Ast.Var label -> (
-                match resolve_tag_index label with
-                | Some tag when binds = [] -> ((Ast.Int tag : Ast.expr), binds, body)
-                | Some _ -> (pat, binds, body)
-                | None -> (pat, binds, body))
-            | _ -> (pat, binds, body))
+            (resolve_wirth_case_pattern pat binds, binds, body))
           arms
       in
       let o = match other with Some s -> s | None -> Reject "case-no-match" in
@@ -1150,9 +1206,11 @@ stmt:
         Ast.Context_redeemer { context; projection = "Redeemer" }
       in
       Case
-        { scrut;
+        {
+          scrut;
           arms = List.map (fun (pat, _, body) -> (pat, body)) arms;
-          default = o }
+          default = o;
+        }
     }
   ;
 
