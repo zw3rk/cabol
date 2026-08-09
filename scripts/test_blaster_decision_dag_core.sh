@@ -148,10 +148,10 @@ def positiveEvaluation : String :=
       | none => "none"
 
 #eval positiveEvaluation
-#eval evaluationDiagnostic exampleObservations
-#eval evaluationDiagnostic unequalObservations
-#eval evaluationDiagnostic someNoneObservations
-#eval evaluationDiagnostic noneNoneObservations
+#eval ("some0/some0", evaluationDiagnostic exampleObservations)
+#eval ("some0/some1", evaluationDiagnostic unequalObservations)
+#eval ("some0/none", evaluationDiagnostic someNoneObservations)
+#eval ("none/none", evaluationDiagnostic noneNoneObservations)
 #eval acceptTerminal.meaning
 #eval rejectTerminal.meaning
 #eval renderVerdict .success
@@ -255,10 +255,14 @@ grep -q '"VALID"' "$SCRATCH/controls.log" ||
   fail "positive certificate did not validate"
 grep -q '"some success"' "$SCRATCH/controls.log" ||
   fail "checked evaluator did not produce success"
-[ "$(grep -c '^"some Success"$' "$SCRATCH/controls.log")" -eq 2 ] ||
-  fail "some/some and none/none evaluator results missing or duplicated"
-[ "$(grep -c '^"some Error/Reject"$' "$SCRATCH/controls.log")" -eq 2 ] ||
-  fail "some/some-unequal and some/none evaluator results missing or duplicated"
+grep -Fq '("some0/some0", "some Success")' "$SCRATCH/controls.log" ||
+  fail "some0/some0 must evaluate to Success"
+grep -Fq '("some0/some1", "some Error/Reject")' "$SCRATCH/controls.log" ||
+  fail "some0/some1 must evaluate to Error/Reject"
+grep -Fq '("some0/none", "some Error/Reject")' "$SCRATCH/controls.log" ||
+  fail "some0/none must evaluate to Error/Reject"
+grep -Fq '("none/none", "some Success")' "$SCRATCH/controls.log" ||
+  fail "none/none must evaluate to Success"
 grep -Fq '"LANE-B-SCHEMA-9-EXACT"' "$SCRATCH/controls.log" ||
   fail "exact Lane-B observation schema order/type parity missing"
 grep -Fq '"LANE-B-VOCABULARY-EXACT-OPTION-INT-EQ-ARITY-2"' "$SCRATCH/controls.log" ||
