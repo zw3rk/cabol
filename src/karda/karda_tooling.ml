@@ -352,20 +352,78 @@ let build command flagship file options source =
                           plan = Fc05_live.array_plan plan; input = Fc05_live.input compiled;
                           artifact = Fc05_live.artifact compiled })))
 
-let source_map_sites input =
+let rec strip_leading_dot_slash source =
+  if String.length source >= 2 && source.[0] = '.' && source.[1] = '/' then
+    strip_leading_dot_slash (String.sub source 2 (String.length source - 2))
+  else source
+
+let normalized_source source =
+  let source = strip_leading_dot_slash source in
+  if String.trim source = "" then None else Some source
+
+let valid_source_loc loc =
+  Option.is_some (normalized_source loc.Ast.filename)
+  && loc.Ast.line_start > 0
+  && loc.Ast.line_end >= loc.Ast.line_start
+  && loc.Ast.col_start >= 0
+  && loc.Ast.col_end >= 0
+
+let mapped_site ~named_mappings (name, loc) =
+  if not (valid_source_loc loc) then false
+  else
+    match normalized_source loc.Ast.filename with
+    | None -> false
+    | Some source ->
+        List.exists
+          (fun mapping ->
+            String.equal mapping.Cabol_backend.Source_map_v3.name name
+            && (match normalized_source mapping.source with
+                | Some mapped_source -> String.equal mapped_source source
+                | None -> false)
+            && mapping.original_line = loc.Ast.line_start - 1
+            && mapping.original_column = loc.Ast.col_start)
+          named_mappings
+
+let decode_source_map = function
+  | None -> Error "source map was not emitted"
+  | Some text ->
+      (match Cabol_backend.Source_map_v3.decode
+               ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty text with
+       | Ok decoded -> Ok decoded
+       | Error error -> Error (Cabol_backend.Source_map_v3.error_to_string error))
+
+let join_source_map_sites ~loc_map ~source_map =
+  match decode_source_map source_map with
+  | Error error -> Error error
+  | Ok decoded ->
+      Ok
+        (List.filter
+           (mapped_site ~named_mappings:decoded.named_mappings)
+           loc_map)
+
+let source_map_sites input artifact =
   match input.Cabol_backend.Backend_input.source_map_locs with
   | None -> []
   | Some locs ->
-      List.map (fun (name, loc) -> { name; loc }) locs.loc_map
+      (match join_source_map_sites ~loc_map:locs.loc_map
+               ~source_map:artifact.Arts.source_map_v3 with
+       | Ok sites -> List.map (fun (name, loc) -> { name; loc }) sites
+       | Error _ -> [])
 
 let source_map_info rows input artifact =
-  let mapped_sites = source_map_sites input in
   let map_text = artifact.Arts.source_map_v3 in
   let status =
-    match map_text with
-    | None -> E.Unavailable "backend did not emit source map"
-    | Some text -> E.source_map_of_text text
+    match decode_source_map map_text with
+    | Error reason -> E.Unavailable reason
+    | Ok decoded ->
+        let metrics = decoded.Cabol_backend.Source_map_v3.stats in
+        E.Present
+          { E.byte_size = metrics.byte_count;
+            source_count = metrics.source_count;
+            name_count = metrics.name_count;
+            mapping_segment_count = metrics.segment_count }
   in
+  let mapped_sites = source_map_sites input artifact in
   let row_names = List.map (fun row -> row.A.name) rows in
   let direct = List.exists (fun site -> List.mem site.name row_names) mapped_sites in
   let granularity, basis =
@@ -396,9 +454,10 @@ let artifact_info artifact =
 let make_report retained =
   let pre_fusion = A.operation_rows retained.plan in
   let axis_shapes, bounds = A.axis_shapes_and_bounds retained.plan in
-  match source_map_sites retained.input with
-  | [] -> Error "live compile retained no source_map_locs.loc_map sites"
-  | _ :: _ ->
+  match retained.input.Cabol_backend.Backend_input.source_map_locs with
+  | None | Some { Cabol_backend.Backend_input.loc_map = []; _ } ->
+      Error "live compile retained no source_map_locs.loc_map sites"
+  | Some _ ->
       let source_map = source_map_info pre_fusion retained.input retained.artifact in
       Ok { retained; axis_shapes; bounds; pre_fusion;
            post_fusion = source_map.mapped_sites; source_map;
