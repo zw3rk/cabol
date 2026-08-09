@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "bank-09-wave11-option-checker",
+  "date": "2026-08-09",
+  "classification": "PASS-SCOPED",
+  "valid": false,
+  "falsified": false,
+  "newValidOrFalsifiedClaim": false,
+  "controllerBranch": "audit/2026-06-17-findings",
+  "frozenBase": "30f3ad49878d2a5fb465ba97fbf8c56b073127b1",
+  "lane": {
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-w11-option-core",
+    "branch": "blaster/harden-w11-option-core",
+    "reviewedCommits": [
+      "3f3a076921dd432d46ea68810e55343e32c7ee6a",
+      "98ce55794139e5aadb3ee22a39974120ff72a2bd"
+    ],
+    "integratedCommits": [
+      "bcd85e86",
+      "20856a85"
+    ],
+    "changedPaths": [
+      "scripts/test_blaster_decision_dag_core.sh",
+      "test/blaster_bank09_deep_pin/DecisionDagCore.lean"
+    ]
+  },
+  "acceptedInterface": {
+    "observationCount": 9,
+    "integerObservationCount": 7,
+    "optionIntegerObservationCount": 2,
+    "optionObservations": [
+      "accountInputBalance",
+      "accountOutputBalance"
+    ],
+    "schemaVocabulary": [
+      "integer",
+      "boolean",
+      "option-integer",
+      "option-int-eq"
+    ],
+    "optionIntEqArity": 2,
+    "allNineAreTransitiveRootDependencies": true,
+    "sharedDagFuelRegression": true
+  },
+  "optionCases": {
+    "some0Some0": "Success",
+    "some0Some1": "Error/Reject",
+    "some0None": "Error/Reject",
+    "noneNone": "Success",
+    "individuallyLabeledAndAsserted": true,
+    "invertedOutputRejected": true
+  },
+  "historicalRed": {
+    "commit": "ba4a6387e313cb694982bc7aff661409a4bd401a",
+    "sourceBytes": 36861,
+    "sourceSha256": "c86387b06f770ce72ef693be40e0c3c5aab672bb328cd04338ad9e05ada5995c",
+    "rejectsRealOptionInterface": true
+  },
+  "verification": {
+    "command": "timeout 300 bash scripts/test_blaster_decision_dag_core.sh",
+    "internalLeanLakeCapSeconds": 120,
+    "freshSerialRuns": [
+      {
+        "exitCode": 0,
+        "elapsedSeconds": 45
+      },
+      {
+        "exitCode": 0,
+        "elapsedSeconds": 46
+      }
+    ],
+    "semanticOutputBytes": 1335,
+    "semanticOutputSha256": "72f25c6f3b7fa0dd71720df2010003fc53f24942316aec58f1ef17602a8c33dc",
+    "exportedTheorems": 33,
+    "parsedAxiomResults": 33,
+    "observedAxioms": [
+      "propext",
+      "Quot.sound"
+    ],
+    "allowedAxioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "finalSolXhighReview": "PASS"
+  },
+  "files": {
+    "scripts/test_blaster_decision_dag_core.sh": {
+      "bytes": 15918,
+      "sha256": "f6e43a70bd6b88cb21e8276b1efc3d8795ba5612f3a3bc3ac4b9a651365965b1",
+      "mode": "100755"
+    },
+    "test/blaster_bank09_deep_pin/DecisionDagCore.lean": {
+      "bytes": 63082,
+      "sha256": "1d5c50a75944028e94622b45b15bed981693beb321dabeb5668437d85ff89182",
+      "mode": "100644"
+    }
+  },
+  "luna": {
+    "primary": {
+      "adapter": "copilot",
+      "model": "gpt-5.6-luna",
+      "mode": "impl",
+      "effort": "high",
+      "exitCode": 1,
+      "outcome": "monthly-quota-exhausted"
+    },
+    "fallback": {
+      "adapter": "codex",
+      "model": "gpt-5.6-luna",
+      "mode": "impl",
+      "effort": "high",
+      "outerCapSeconds": 1800,
+      "exitCode": 124,
+      "responseBytes": 0,
+      "acceptedAsEvidence": false
+    },
+    "thirdDispatch": false
+  },
+  "nextFrontier": "content-stable transitive committed-root extractor with exact locally recomputed swap control",
+  "claimBoundary": {
+    "wave9": "DEFERRED",
+    "h1": "DEFERRED; not falsified",
+    "productClosed": "24/24 unchanged",
+    "universalLiftRebuild": "6/7 unchanged",
+    "bank09UniversalLift": "trusted-digest-only",
+    "freeLeaf": "hard-deferred-by-proof",
+    "structuredCekTrace": "absent",
+    "symbolicCekEngine": "not-started",
+    "propExecBridge": "absent",
+    "newValidOrFalsifiedClaim": false
+  },
+  "noPushOrDeployment": true
+}

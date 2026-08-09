@@ -10,6 +10,28 @@ empty residuals, model-leaf theater, or pure-ACCEPT bank close.
 
 ---
 
+## 2026-08-09 wave-11A typed Option checker — PASS-SCOPED
+
+The first ordered Wave-9 frontier is now independently qualified: the generic
+decision-DAG checker represents the exact nine-row boundary with seven
+`Integer` observations and both balance observations as `Option Integer`.
+Kernel and runtime controls cover the exact Lane-B vocabulary/arity, all four
+Option-equality cases, symmetric operand type errors, all-nine transitive root
+dependency, shared-DAG fuel closure, semantic mutations, and per-theorem axiom
+accounting. Two fresh serial bounded runs passed; Sol-xhigh rejected an initial
+count-only false-pass and accepted the labeled per-case repair.
+
+This closes **frontier 1 only**. Wave-9 as a whole remains **DEFERRED**: next is
+frontier 2, the content-stable transitive committed-root extractor plus an exact
+locally recomputed swap control, followed by a genuine structured CEK residual
+trace. There is still no bank-09 certificate, Lane C, H1 result, symbolic CEK,
+or `.prop`/`.exec` bridge. Product remains **24/24**, UniversalLift **6/7**, and
+free leaf hard-deferred-by-proof. Dossier:
+`lode/critical-review/bank09-option-checker-2026-08-09/`; receipt:
+`test/blaster_evidence/bank-09-wave11-option-checker.json`.
+
+---
+
 ## 2026-08-09 wave-10R wrapper qualification — DEFERRED at R0
 
 The replacement descendant RSS/timeout wrapper passes its nominal `setsid`

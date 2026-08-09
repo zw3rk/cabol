@@ -1,3 +1,21 @@
+## 2026-08-09 wave-11A typed Option checker — PASS-SCOPED
+
+Wave-9 frontier 1 is closed at the generic checker boundary. The accepted
+decision-DAG core has the exact nine observation rows, including the two
+balance fields as `Option Integer`; exact Lane-B schema spellings and arity;
+four individually labeled production Option-equality outcomes; symmetric type
+negatives; all-nine root dependency; shared-DAG fuel closure; mutation checks;
+and 33/33 parsed theorem axiom results within the frozen allowlist. Two serial
+bounded runs and a final Sol-xhigh review passed after Sol first caught and the
+lane repaired a count-only Option-output false-pass.
+
+This is not complete Wave-9 A+B acceptance. Frontier 2 remains the
+content-stable transitive committed-root extractor and exact local swap
+control; frontier 3 remains a genuine normalized structured CEK residual
+trace. Lane C, bank-09 semantics, H1, symbolic CEK, `.prop`/`.exec`, free leaf,
+UniversalLift 7/7, and product counters are unchanged. See
+`lode/critical-review/bank09-option-checker-2026-08-09/`.
+
 ## 2026-08-09 wave-10R resource wrapper — DEFERRED at R0
 
 The fresh wrapper passes observed-tree controls but fails closed-loop cleanup
