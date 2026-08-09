@@ -14,4 +14,5 @@ module For_test : sig
   val source_map_site_status : decoded -> string -> Cabol_common.Ast.loc -> string
   val semantic_checked_program : Checked.program -> string
   val require_source_map_locs : flagship:string -> 'a option -> ('a, string) result
+  val reference_json : Reference_executor.t -> Yojson.Safe.t
 end

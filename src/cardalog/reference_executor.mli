@@ -1,5 +1,7 @@
-(** C4e planner-certified terminal Count/Sum and typed Integer [>=] and [<=]
-    execution over C4b reference tables. Residual UPLC lowering remains deferred. *)
+(** C4e planner-certified terminal Count/Sum, typed Integer [>=]/[<=], and
+    finite ground negation-as-failure over completed lower strata in C4b
+    reference tables. Residual UPLC lowering and mixed aggregate/negation
+    execution remain deferred. *)
 
 include module type of Reference_types
 

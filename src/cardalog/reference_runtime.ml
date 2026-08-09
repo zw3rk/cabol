@@ -342,6 +342,55 @@ let literal_value (term : Checked.term) =
       error "CLOG-E2613" term.span
         "checked literal does not have the exact declared tagged type"
 
+let ground_goal_tuple substitution (goal : Checked.goal)
+    (declaration : Checked.declaration) =
+  let rec loop arguments terms values =
+    match arguments, terms with
+    | [], [] -> Ok (List.rev values)
+    | (argument : Checked.declaration_argument) :: arguments,
+      (term : Checked.term) :: terms ->
+        if argument.typ <> term.typ then
+          error "CLOG-E2612" term.span
+            "checked negative goal term type does not match its declared relation column"
+        else if argument.mode = Checked.Out then
+          error "CLOG-E2617" term.span
+            "planner-certified negative goal has an output argument"
+        else
+          let* value =
+            match term.source with
+            | Syntax.Variable name -> (
+                match find_binding name substitution with
+                | None ->
+                    error "CLOG-E2611" term.span
+                      (Printf.sprintf
+                         "negative goal variable `%s` is not bound at runtime" name)
+                | Some (_, value) when type_matches term.typ value -> Ok value
+                | Some _ ->
+                    error "CLOG-E2612" term.span
+                      "negative goal binding has the wrong tagged type")
+            | Syntax.Integer_literal _ | Syntax.String_literal _ | Syntax.Atom _ ->
+                literal_value term
+            | Syntax.Compound _ ->
+                error "CLOG-E2604" term.span "Compound terms are unsupported"
+          in
+          loop arguments terms (value :: values)
+    | [], _ :: _ | _ :: _, [] ->
+        error "CLOG-E2612" goal.span
+          "checked negative goal and relation declaration have inconsistent arity"
+  in
+  loop declaration.arguments goal.atom.arguments []
+
+let negative_inspection declaration span grounded_tuple (relation : relation) =
+  let rec loop inspected = function
+    | [] -> Ok (false, List.rev inspected)
+    | (row : row) :: rows ->
+        let* () = validate_tuple declaration span "negative relation row" row.values in
+        let inspected = row.id :: inspected in
+        if tuple_equal grounded_tuple row.values then Ok (true, List.rev inspected)
+        else loop inspected rows
+  in
+  loop [] relation.rows
+
 let comparison_integer substitution (term : Checked.term) =
   match term.typ, term.source with
   | Checked.Integer, Syntax.Integer_literal value -> Ok value
@@ -469,7 +518,7 @@ let head_value substitution (term : Checked.term) =
   | Syntax.Integer_literal _ | Syntax.String_literal _ | Syntax.Atom _
   | Syntax.Compound _ -> literal_value term
 
-let execute_rule relations (rule : Planner.rule_plan) =
+let execute_rule analysis relations (rule : Planner.rule_plan) =
   let* head_relation =
     match declaration_for_relation relations rule.head.predicate with
     | Some relation -> Ok relation
@@ -532,35 +581,107 @@ let execute_rule relations (rule : Planner.rule_plan) =
                           (Printf.sprintf "goal refers to unknown relation `%s`"
                              goal.goal.atom.predicate)
                   in
-                  let rec rows_for matches = function
-                    | [] -> Ok (List.rev matches)
-                    | (row : row) :: rows ->
-                        let* unified =
-                          unify_goal relation.declaration goal.goal row substitution
-                        in
-                        (match unified with
-                        | None -> rows_for matches rows
-                        | Some substitution ->
-                            let* () =
-                              ensure_binding_state goal.goal.span "after goal"
-                                goal.binding_after substitution
-                            in
-                            let witness =
-                              {
-                                scheduled_index;
-                                source_index = goal.source_index;
-                                goal_span = goal.goal.span;
-                                predicate = goal.goal.atom.predicate;
-                                row_id = row.id;
-                                proof = row.proof;
-                                count_observation = None;
-                                comparison_observation = None;
-                              }
-                            in
-                            rows_for ((substitution, witness :: witnesses) :: matches) rows)
-                  in
-                  let* matched = rows_for [] relation.rows in
-                  states_for (List.rev_append matched acc) comparisons remaining
+                  if goal.goal.negated then
+                    let* grounded_tuple =
+                      ground_goal_tuple substitution goal.goal relation.declaration
+                    in
+                    let* caller_plan =
+                      match plan_for analysis rule.head.predicate with
+                      | Some plan -> Ok plan
+                      | None ->
+                          error "CLOG-E2617" rule.head.span
+                            "negative rule caller has no authoritative predicate plan"
+                    in
+                    let* callee_plan =
+                      match plan_for analysis goal.goal.atom.predicate with
+                      | Some plan -> Ok plan
+                      | None ->
+                          error "CLOG-E2617" goal.goal.span
+                            "negative goal callee has no authoritative predicate plan"
+                    in
+                    let* () =
+                      if goal.aggregate_evidence = None
+                         && goal.comparison_evidence = None
+                         && goal.goal.aggregate = None
+                         && goal.goal.comparison = None
+                         && caller_plan.stratum > callee_plan.stratum
+                         && Z.sign callee_plan.finite_bound >= 0
+                      then Ok ()
+                      else
+                        error "CLOG-E2617" goal.goal.span
+                          "negative goal is not a planner-certified ground lower-stratum call"
+                    in
+                    let* matched, inspected_row_ids =
+                      negative_inspection relation.declaration goal.goal.span
+                        grounded_tuple relation
+                    in
+                    let* () =
+                      ensure_binding_state goal.goal.span "after negative goal"
+                        goal.binding_after substitution
+                    in
+                    if matched then states_for acc comparisons remaining
+                    else
+                      let absence_proof =
+                        Negative_absence
+                          {
+                            predicate = goal.goal.atom.predicate;
+                            grounded_tuple;
+                            source_index = goal.source_index;
+                            scheduled_index;
+                            goal_span = goal.goal.span;
+                            finite_bound = callee_plan.finite_bound;
+                            caller_stratum = caller_plan.stratum;
+                            callee_stratum = callee_plan.stratum;
+                            inspected_row_ids;
+                          }
+                      in
+                      let witness =
+                        {
+                          scheduled_index;
+                          source_index = goal.source_index;
+                          goal_span = goal.goal.span;
+                          predicate = goal.goal.atom.predicate;
+                          row_id =
+                            Printf.sprintf "absence:%s:tuple=%s"
+                              goal.goal.atom.predicate
+                              (Fact_catalog.string_of_tuple grounded_tuple);
+                          proof = absence_proof;
+                          count_observation = None;
+                          comparison_observation = None;
+                        }
+                      in
+                      states_for ((substitution, witness :: witnesses) :: acc)
+                        comparisons remaining
+                  else
+                    let rec rows_for matches = function
+                      | [] -> Ok (List.rev matches)
+                      | (row : row) :: rows ->
+                          let* unified =
+                            unify_goal relation.declaration goal.goal row substitution
+                          in
+                          (match unified with
+                          | None -> rows_for matches rows
+                          | Some substitution ->
+                              let* () =
+                                ensure_binding_state goal.goal.span "after goal"
+                                  goal.binding_after substitution
+                              in
+                              let witness =
+                                {
+                                  scheduled_index;
+                                  source_index = goal.source_index;
+                                  goal_span = goal.goal.span;
+                                  predicate = goal.goal.atom.predicate;
+                                  row_id = row.id;
+                                  proof = row.proof;
+                                  count_observation = None;
+                                  comparison_observation = None;
+                                }
+                              in
+                              rows_for ((substitution, witness :: witnesses) :: matches) rows)
+                    in
+                    let* matched = rows_for [] relation.rows in
+                    states_for (List.rev_append matched acc) comparisons remaining
         in
         let* next, goal_comparisons = states_for [] [] states in
         goal_steps next (List.rev_append goal_comparisons comparisons) rest
@@ -662,7 +783,7 @@ let proof_derivation_identity = function
       Some
         ("rule-span=" ^ Syntax.string_of_span rule_span ^ ":inputs="
        ^ String.concat "," (List.map (fun goal -> goal.row_id) goals))
-  | Source_fact _ | External_signatory _ | External_typed _ -> None
+  | Source_fact _ | External_signatory _ | External_typed _ | Negative_absence _ -> None
 
 let update_relation name update relations =
   let rec loop before = function
@@ -756,20 +877,64 @@ let add_derivation analysis relations (rule : Planner.rule_plan)
         Ok (relations, false)
 
 let run_rules analysis relations rules =
-  let rec pass relations comparisons =
-    let rec one_rule relations new_row comparisons = function
-      | [] -> if new_row then pass relations comparisons else Ok (relations, comparisons)
-      | rule :: rest ->
-          let* derivations, rule_comparisons = execute_rule relations rule in
-          let comparisons = List.rev_append rule_comparisons comparisons in
-          let rec one_derivation relations new_row = function
-            | [] -> one_rule relations new_row comparisons rest
-            | derivation :: derivations ->
-                let* relations, derived = add_derivation analysis relations rule derivation in
-                one_derivation relations (new_row || derived) derivations
-          in
-          one_derivation relations new_row derivations
-    in
-    one_rule relations false comparisons rules
+  let stratum_of_rule (rule : Planner.rule_plan) =
+    match plan_for analysis rule.head.predicate with
+    | Some predicate -> Ok predicate.stratum
+    | None ->
+        error "CLOG-E2614" rule.head.span
+          (Printf.sprintf "planner has no predicate plan for `%s`" rule.head.predicate)
   in
-  pass relations []
+  let add_to_group stratum rule groups =
+    let rec loop before = function
+      | [] -> Ok (List.rev_append before [ (stratum, [ rule ]) ])
+      | ((group_stratum, group_rules) as group) :: rest ->
+          if group_stratum = stratum then
+            Ok
+              (List.rev_append before
+                 ((group_stratum, group_rules @ [ rule ]) :: rest))
+          else loop (group :: before) rest
+    in
+    loop [] groups
+  in
+  let rec group_rules groups = function
+    | [] -> Ok groups
+    | (rule : Planner.rule_plan) :: rest ->
+        let* stratum = stratum_of_rule rule in
+        let* groups = add_to_group stratum rule groups in
+        group_rules groups rest
+  in
+  let* grouped = group_rules [] rules in
+  let grouped =
+    List.sort
+      (fun (left_stratum, _) (right_stratum, _) -> Int.compare left_stratum right_stratum)
+      grouped
+  in
+  let rec run_strata relations comparisons = function
+    | [] -> Ok (relations, comparisons)
+    | (_stratum, stratum_rules) :: rest ->
+        let rec pass relations comparisons =
+          let rec one_rule relations new_row comparisons = function
+            | [] ->
+                if new_row then pass relations comparisons
+                else Ok (relations, comparisons)
+            | rule :: remaining ->
+                let* derivations, rule_comparisons =
+                  execute_rule analysis relations rule
+                in
+                let comparisons = List.rev_append rule_comparisons comparisons in
+                let rec one_derivation relations new_row = function
+                  | [] -> one_rule relations new_row comparisons remaining
+                  | derivation :: derivations ->
+                      let* relations, derived =
+                        add_derivation analysis relations rule derivation
+                      in
+                      one_derivation relations (new_row || derived) derivations
+                in
+                one_derivation relations new_row derivations
+          in
+          one_rule relations false comparisons stratum_rules
+        in
+        let* relations, comparisons = pass relations comparisons in
+        run_strata relations comparisons rest
+  in
+  run_strata relations [] grouped

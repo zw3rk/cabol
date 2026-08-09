@@ -310,6 +310,18 @@ let rec proof_json (proof : Reference_types.proof) =
   | External_typed { relation; row_id; fixture_index } ->
       obj [ field "kind" (str "external_typed"); field "relation" (str relation);
             field "row_id" (str row_id); field "fixture_index" (z fixture_index) ]
+  | Negative_absence { predicate; grounded_tuple; source_index; scheduled_index;
+                       goal_span; finite_bound; caller_stratum; callee_stratum;
+                       inspected_row_ids } ->
+      obj [ field "kind" (str "negative_absence"); field "predicate" (str predicate);
+            field "grounded_tuple" (str (Fact_catalog.string_of_tuple grounded_tuple));
+            field "source_index" (int source_index);
+            field "scheduled_index" (int scheduled_index);
+            field "goal_span" (span_json goal_span);
+            field "finite_bound" (z finite_bound);
+            field "caller_stratum" (int caller_stratum);
+            field "callee_stratum" (int callee_stratum);
+            field "inspected_row_ids" (list (List.map str inspected_row_ids)) ]
   | Rule_application { predicate; rule_span; goals } ->
       obj [ field "kind" (str "rule_application"); field "predicate" (str predicate);
             field "rule_span" (span_json rule_span);
@@ -348,6 +360,11 @@ let row_json (row : Reference_types.row) =
         field "discarded_derivations" (list (List.map proof_json row.discarded_derivations)) ]
 
 let reference_json (reference : Reference_executor.t) =
+  let status = function
+    | Reference_types.Supported -> str "supported"
+    | Reference_types.Deferred -> str "deferred"
+  in
+  let limitations = reference.limitations in
   obj [ field "relations" (list (List.map (fun relation ->
           obj [ field "predicate" (str relation.Reference_types.declaration.name);
                 field "rows" (list (List.map row_json relation.rows)) ]) reference.relations));
@@ -358,7 +375,13 @@ let reference_json (reference : Reference_executor.t) =
                 field "match_count" (z check.match_count); field "passed" (bool check.passed);
                 field "span" (span_json check.goal_span) ]) reference.call_checks));
         field "aggregate_checks" (list (List.map aggregate_check_json reference.aggregate_checks));
-        field "comparison_checks" (list (List.map comparison_check_json reference.comparison_checks)) ]
+        field "comparison_checks" (list (List.map comparison_check_json reference.comparison_checks));
+        field "limitations" (obj [
+          field "negation" (status limitations.negation);
+          field "recursion" (status limitations.recursion);
+          field "aggregates" (status limitations.aggregates);
+          field "script_context_decoding" (status limitations.script_context_decoding);
+          field "residual_uplc_lowering" (status limitations.residual_uplc_lowering) ]) ]
 
 let typed_row_json (row : Cardano_relations.typed_external_row) =
   obj [ field "id" (str row.id); field "values" (str (Fact_catalog.string_of_tuple row.values));
@@ -746,4 +769,5 @@ module For_test = struct
   let source_map_site_status = source_map_site_status
   let semantic_checked_program = semantic_checked_program
   let require_source_map_locs = require_source_map_locs
+  let reference_json = reference_json
 end

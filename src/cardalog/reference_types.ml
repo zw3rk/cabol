@@ -22,6 +22,17 @@ type proof =
       row_id : string;
       fixture_index : Z.t;
     }
+  | Negative_absence of {
+      predicate : string;
+      grounded_tuple : Fact_catalog.tuple;
+      source_index : int;
+      scheduled_index : int;
+      goal_span : Syntax.span;
+      finite_bound : Z.t;
+      caller_stratum : int;
+      callee_stratum : int;
+      inspected_row_ids : string list;
+    }
   | Rule_application of {
       predicate : string;
       rule_span : Syntax.span;

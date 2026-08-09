@@ -1,4 +1,5 @@
-(** C4d planner-certified terminal Count/Sum execution over C4b reference tables. *)
+(** C4e planner-certified terminal Count/Sum, typed comparison, and finite
+    ground lower-stratum negation over C4b reference tables. *)
 
 include Reference_types
 
@@ -40,16 +41,31 @@ let contains_comparison (rule : Planner.rule_plan) =
     (fun (goal : Planner.scheduled_goal) -> Option.is_some goal.comparison_evidence)
     rule.goals
 
+let contains_negation (rule : Planner.rule_plan) =
+  List.exists (fun (goal : Planner.scheduled_goal) -> goal.goal.negated) rule.goals
+
+let first_negated_span (analysis : Planner.t) =
+  List.find_map
+    (fun (rule : Planner.rule_plan) ->
+      List.find_map
+        (fun (goal : Planner.scheduled_goal) ->
+          if goal.goal.negated then Some goal.goal.span else None)
+        rule.goals)
+    analysis.rules
+
+let first_aggregate_span (analysis : Planner.t) =
+  List.find_map
+    (fun (rule : Planner.rule_plan) ->
+      List.find_map
+        (fun (goal : Planner.scheduled_goal) ->
+          if Option.is_some goal.goal.aggregate then Some goal.goal.span else None)
+        rule.goals)
+    analysis.rules
+
 let checked_first_span (program : Checked.program) =
   match program with
   | statement :: _ -> statement.span
   | [] -> default_span
-
-let bounds_of_plan (analysis : Planner.t) =
-  List.map
-    (fun (predicate : Planner.predicate_plan) ->
-      { Planner.predicate = predicate.name; maximum = predicate.finite_bound })
-    analysis.predicates
 
 let validate_authoritative_plan cardano =
   let supplied = cardano.Cardano_relations.planner in
@@ -67,7 +83,7 @@ let validate_authoritative_plan cardano =
       analysis.rules
   in
   let* canonical =
-    match Planner.plan ~bounds:(bounds_of_plan supplied) cardano.checked_program with
+    match Planner.plan ~bounds:cardano.configured_bounds cardano.checked_program with
     | Ok plan -> Ok plan
     | Error planner_error ->
         error "CLOG-E2617" planner_error.span
@@ -85,7 +101,17 @@ let validate_authoritative_plan cardano =
       analysis.rules
   in
   let same_explanation = String.equal (Planner.explain supplied) (Planner.explain canonical) in
-  if same_explanation then Ok supplied
+  let has_negation =
+    List.exists contains_negation supplied.rules
+    || List.exists contains_negation canonical.rules
+  in
+  if supplied = canonical then Ok supplied
+  else if has_negation then
+    error "CLOG-E2617"
+      (Option.value (first_negated_span supplied)
+         ~default:(Option.value (first_negated_span canonical) ~default:(checked_first_span cardano.checked_program)))
+      "planner-certified negation authority does not match the freshly rebuilt checked analysis"
+  else if same_explanation then Ok supplied
   else if has_count_schedule supplied || has_count_schedule canonical
           || has_comparison_schedule supplied || has_comparison_schedule canonical then
     error "CLOG-E2617"
@@ -232,6 +258,30 @@ let replay_ordinary_goal relations (goal : Planner.scheduled_goal) substitution 
     let* substitutions = matched [] relation.rows in
     Ok (check, substitutions)
 
+let replay_negative_goal relations (goal : Planner.scheduled_goal) substitution =
+  let* () =
+    Runtime.ensure_binding_state goal.goal.span "before goal (replay)"
+      goal.binding_before substitution
+  in
+  let* relation =
+    match Runtime.declaration_for_relation relations goal.goal.atom.predicate with
+    | Some relation -> Ok relation
+    | None ->
+        error "CLOG-E2614" goal.goal.span
+          (Printf.sprintf "goal refers to unknown relation `%s`" goal.goal.atom.predicate)
+  in
+  let* grounded_tuple =
+    Runtime.ground_goal_tuple substitution goal.goal relation.declaration
+  in
+  let* matched, _inspected_row_ids =
+    Runtime.negative_inspection relation.declaration goal.goal.span grounded_tuple relation
+  in
+  let* () =
+    Runtime.ensure_binding_state goal.goal.span "after goal (replay)"
+      goal.binding_after substitution
+  in
+  if matched then Ok [] else Ok [ substitution ]
+
 let dedup_call_checks checks =
   let rec dedup seen = function
     | [] -> List.rev seen
@@ -255,6 +305,15 @@ let collect_call_checks relations (rules : Planner.rule_plan list) =
         if Option.is_some goal.goal.aggregate
            || Option.is_some goal.comparison_evidence
         then replay_goals checks substitutions rest
+        else if goal.goal.negated then
+          let rec each checks = function
+            | [] -> Ok checks
+            | substitution :: substitutions ->
+                let* successors = replay_negative_goal relations goal substitution in
+                let* checks = replay_goals checks successors rest in
+                each checks substitutions
+          in
+          each checks substitutions
         else
           let rec each checks = function
             | [] -> Ok checks
@@ -327,9 +386,11 @@ let execute cardano =
         List.partition contains_count rules
       in
       let* () =
-        match Runtime.check_negation analysis with
-        | Some span -> error "CLOG-E2602" span "negated scheduled goals are unsupported"
-        | None -> Ok ()
+        match first_negated_span analysis, first_aggregate_span analysis with
+        | Some span, Some _ ->
+            error "CLOG-E2602" span
+              "mixed executable negation with Count/Sum remains deferred in the host reference executor"
+        | Some _, None | None, Some _ | None, None -> Ok ()
       in
       let* () =
         match Runtime.check_recursion analysis with
@@ -393,7 +454,7 @@ let execute cardano =
               extensional_tables = Supported;
               positive_rule_execution = Supported;
               source_query_execution = Deferred;
-              negation = Deferred;
+              negation = Supported;
               recursion = Deferred;
               compound_terms = Deferred;
               call_determinism = Supported;
@@ -459,6 +520,14 @@ let proof_name = function
   | External_typed { relation; row_id; fixture_index } ->
       Printf.sprintf "external:%s:%s:index=%s" relation row_id
         (Z.to_string fixture_index)
+  | Negative_absence { predicate; grounded_tuple; source_index; scheduled_index;
+                       goal_span; finite_bound; caller_stratum; callee_stratum;
+                       inspected_row_ids } ->
+      Printf.sprintf
+        "negative-absence:%s:tuple=%s:source=%d:scheduled=%d:span=%s:bound=%s:caller-stratum=%d:callee-stratum=%d:inspected=%s"
+        predicate (Fact_catalog.string_of_tuple grounded_tuple) source_index
+        scheduled_index (span_str goal_span) (Z.to_string finite_bound)
+        caller_stratum callee_stratum (String.concat "," inspected_row_ids)
   | Rule_application { predicate; rule_span; _ } ->
       Printf.sprintf "rule:%s:%s" predicate (span_str rule_span)
 
@@ -475,6 +544,14 @@ let rec explain_proof indent proof =
       [ Printf.sprintf
           "%sexternal-proof relation=%s row_id=%s fixture_index=%s" p relation
           row_id (Z.to_string fixture_index) ]
+  | Negative_absence { predicate; grounded_tuple; source_index; scheduled_index;
+                       goal_span; finite_bound; caller_stratum; callee_stratum;
+                       inspected_row_ids } ->
+      [ Printf.sprintf
+          "%snegative-absence predicate=%s tuple=%s source_index=%d scheduled_index=%d goal_span=%s finite_bound=%s caller_stratum=%d callee_stratum=%d inspected_row_ids=[%s]"
+          p predicate (Fact_catalog.string_of_tuple grounded_tuple) source_index
+          scheduled_index (span_str goal_span) (Z.to_string finite_bound)
+          caller_stratum callee_stratum (String.concat "," inspected_row_ids) ]
   | Rule_application { predicate; rule_span; goals } ->
       Printf.sprintf "%srule-proof predicate=%s rule_span=%s" p predicate
         (span_str rule_span)
@@ -626,8 +703,8 @@ let explain result =
        "cardano_analysis retained; Planner available as cardano_analysis.planner";
        "source, external, derived, Count, and comparison provenance rendered recursively";
        "source Query execution Deferred";
-       "negation Deferred";
+       "finite planner-certified ground negation in completed lower strata Supported";
        "recursion Deferred";
        "Compound terms Deferred";
-       "aggregate query execution, ScriptContext decoding, validator decisions, residual/UPLC lowering Deferred" ]
+       "aggregate+negation composition, ScriptContext decoding, validator decisions, residual/UPLC lowering Deferred" ]
     @ bounds @ rows @ call_checks @ aggregate_checks @ comparison_checks)

@@ -304,7 +304,8 @@ let validate_evidence analysis
                (fun (row : Runtime.row) ->
                  match row.proof with
                  | Rule_application _ -> true
-                 | Source_fact _ | External_signatory _ | External_typed _ -> false)
+                 | Source_fact _ | External_signatory _ | External_typed _
+                 | Negative_absence _ -> false)
                relation.rows
   then
     error "CLOG-E2619" scheduled.goal.atom.span
@@ -405,6 +406,7 @@ let validate_sum_row_origin span relation_name (row : Runtime.row) =
     | External_typed { relation; row_id; _ } ->
         String.equal relation relation_name && String.equal row_id row.id
     | Rule_application { predicate; _ } -> String.equal predicate relation_name
+    | Negative_absence _ -> false
   in
   if String.equal row.predicate relation_name && valid_proof then Ok ()
   else
@@ -601,7 +603,8 @@ let validate_sum_evidence analysis
      && List.exists
           (fun (row : Runtime.row) ->
             match row.proof with Rule_application _ -> true
-            | Source_fact _ | External_signatory _ | External_typed _ -> false)
+            | Source_fact _ | External_signatory _ | External_typed _
+            | Negative_absence _ -> false)
           relation.rows
   then error "CLOG-E2619" scheduled.goal.atom.span
       "derived Bag Sum targets are outside the planner-certified subset"
