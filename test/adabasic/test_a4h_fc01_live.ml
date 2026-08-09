@@ -51,6 +51,18 @@ let contains text needle =
   in
   loop 0
 
+let encode_name text =
+  let buffer = Buffer.create (String.length text * 3) in
+  String.iter
+    (fun character ->
+      Buffer.add_string buffer (Printf.sprintf "x%02x" (Char.code character)))
+    text;
+  Buffer.contents buffer
+
+let generated_name ~scope ~site ~role =
+  "a4g_" ^ encode_name scope ^ "_" ^ encode_name site ^ "_"
+  ^ encode_name role ^ "_0"
+
 let host_reference signers validity_lower =
   validity_lower >= 100
   && List.length signers <= 8
@@ -67,6 +79,14 @@ let map_txinfo context transform =
            U.Constr (context_tag, U.Constr (txinfo_tag, transform fields) :: rest)
        | _ -> assert_failure "fixture did not contain a TxInfo Constr")
   | _ -> assert_failure "fixture did not contain a ScriptContext Constr"
+
+let replace_validity_range_tag tag context =
+  map_txinfo context (fun fields ->
+    match List.nth_opt fields 7 with
+    | Some (U.Constr (_, range_fields)) ->
+        replace_nth 7 (U.Constr (Z.of_int tag, range_fields)) fields
+    | Some _ -> assert_failure "fixture validity range was not a Constr"
+    | None -> assert_failure "fixture did not contain a validity range field")
 
 let replace_txinfo context txinfo =
   match context with
@@ -148,7 +168,11 @@ let assert_malformed_context_matrix compiled =
 let test_live_matrix _ =
   let compiled = compile () in
   assert_live_matrix compiled;
-  assert_malformed_context_matrix compiled
+  assert_malformed_context_matrix compiled;
+  assert_bool "canonical validity range tag accepts"
+    (accepted compiled (context ()));
+  assert_bool "wrong validity range tag rejects or fails closed"
+    (rejected compiled (replace_validity_range_tag 1 (context ())))
 
 let test_checked_boundary _ =
   let replace needle replacement =
@@ -187,6 +211,8 @@ let test_artifacts_and_evidence _ =
   assert_equal one.source_map two.source_map;
   assert_equal one.generated_names two.generated_names;
   assert_equal one.generated_locations two.generated_locations;
+  assert_equal one.F.generated_use_names two.F.generated_use_names;
+  assert_equal one.F.generated_use_locations two.F.generated_use_locations;
   assert_equal one.semantic_sites two.semantic_sites;
   assert_equal one.sizes two.sizes;
   assert_equal "Claim" one.validator_name;
@@ -218,6 +244,50 @@ let test_artifacts_and_evidence _ =
     (List.length (List.sort_uniq String.compare one.generated_names));
   assert_equal one.generated_names
     (List.map (fun site -> site.F.name) one.generated_locations);
+  let expected_validity_names =
+    List.map
+      (fun role ->
+        generated_name ~scope:"adabasic-a4h-fc01" ~site:"fc01-validity" ~role)
+      [ "validity_range_tag_k"; "validity_range_tag";
+        "validity_range_tag_equals_k"; "validity_range_tag_equals" ]
+  in
+  let expected_emitted_validity_names =
+    [ List.nth expected_validity_names 1; List.nth expected_validity_names 3 ]
+  in
+  assert_equal expected_emitted_validity_names
+    (List.filter (fun name -> List.mem name expected_emitted_validity_names)
+       one.generated_names);
+  let validity_site =
+    match List.find_opt (fun site -> site.F.name = "fc01-validity") one.semantic_sites with
+    | Some site -> site
+    | None -> assert_failure "missing fc01 validity semantic site"
+  in
+  let validity_locations =
+    List.filter
+      (fun site -> List.mem site.F.name expected_validity_names)
+      one.generated_locations
+  in
+  assert_equal expected_emitted_validity_names
+    (List.map (fun site -> site.F.name) validity_locations);
+  List.iter
+    (fun site -> assert_equal validity_site.F.span site.F.span)
+    validity_locations;
+  let raw_validity_names =
+    List.filter
+      (fun name -> List.mem name expected_validity_names)
+      one.F.generated_use_names
+  in
+  assert_equal expected_validity_names raw_validity_names;
+  let raw_validity_locations =
+    List.filter
+      (fun site -> List.mem site.F.name expected_validity_names)
+      one.F.generated_use_locations
+  in
+  assert_equal expected_validity_names
+    (List.map (fun site -> site.F.name) raw_validity_locations);
+  List.iter
+    (fun site -> assert_equal validity_site.F.span site.F.span)
+    raw_validity_locations;
   List.iter
     (fun site -> assert_equal filename site.F.span.start.filename)
     one.generated_locations;

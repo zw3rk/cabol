@@ -32,6 +32,18 @@ let beneficiary_hex = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b"
 let custodian = Bytes.make 28 '\255'
 let custodian_hex = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
 
+let encode_name text =
+  let buffer = Buffer.create (String.length text * 3) in
+  String.iter
+    (fun character ->
+      Buffer.add_string buffer (Printf.sprintf "x%02x" (Char.code character)))
+    text;
+  Buffer.contents buffer
+
+let generated_name ~scope ~site ~role =
+  "a4g_" ^ encode_name scope ^ "_" ^ encode_name site ^ "_"
+  ^ encode_name role ^ "_0"
+
 let remove path =
   try Sys.remove path with Sys_error _ -> ()
 
@@ -344,7 +356,52 @@ let test_map_is_exact_and_structural _ =
       List.iter
         (fun location -> assert_bool "generated location has no generated name"
            (List.mem location.F.name evidence.F.generated_names))
-        evidence.F.generated_locations
+        evidence.F.generated_locations;
+      let expected_validity_names =
+        List.map
+          (fun role ->
+            generated_name ~scope:"adabasic-a4g-fc05-claim" ~site:"validity"
+              ~role)
+          [ "validity_range_tag_k"; "validity_range_tag";
+            "validity_range_tag_equals_k"; "validity_range_tag_equals" ]
+      in
+      let expected_emitted_validity_names =
+        [ List.nth expected_validity_names 1; List.nth expected_validity_names 3 ]
+      in
+      assert_equal expected_emitted_validity_names
+        (List.filter (fun name -> List.mem name expected_emitted_validity_names)
+           evidence.F.generated_names);
+      let validity_site =
+        match List.find_opt (fun site -> site.F.name = "validity") evidence.F.semantic_sites with
+        | Some site -> site
+        | None -> assert_failure "missing FC05 validity semantic site"
+      in
+      let validity_locations =
+        List.filter
+          (fun site -> List.mem site.F.name expected_validity_names)
+          evidence.F.generated_locations
+      in
+      assert_equal expected_emitted_validity_names
+        (List.map (fun site -> site.F.name) validity_locations);
+      List.iter
+        (fun site -> assert_equal validity_site.F.span site.F.span)
+        validity_locations;
+      let raw_validity_names =
+        List.filter
+          (fun name -> List.mem name expected_validity_names)
+          evidence.F.generated_use_names
+      in
+      assert_equal expected_validity_names raw_validity_names;
+      let raw_validity_locations =
+        List.filter
+          (fun site -> List.mem site.F.name expected_validity_names)
+          evidence.F.generated_use_locations
+      in
+      assert_equal expected_validity_names
+        (List.map (fun site -> site.F.name) raw_validity_locations);
+      List.iter
+        (fun site -> assert_equal validity_site.F.span site.F.span)
+        raw_validity_locations
   | _ -> assert_failure "source map lacks structural V3 fields"
 
 let context ?(signers = []) ?(validity_lower = 100) ~credential outputs =
@@ -358,6 +415,22 @@ let context ?(signers = []) ?(validity_lower = 100) ~credential outputs =
     ~output_lovelaces:outputs
     ~output_addrs:(List.map (fun amount -> credential, amount) outputs)
     ~signatories:signers ~validity_lower fixture
+
+let replace_nth index replacement values =
+  List.mapi (fun current value -> if current = index then replacement else value) values
+
+let replace_validity_range_tag tag context =
+  match context with
+  | U.Constr (context_tag, U.Constr (txinfo_tag, fields) :: tail) ->
+      let replacement =
+        match List.nth_opt fields 7 with
+        | Some (U.Constr (_, range_fields)) -> U.Constr (Z.of_int tag, range_fields)
+        | Some _ -> assert_failure "fixture validity range was not a Constr"
+        | None -> assert_failure "fixture did not contain a validity range field"
+      in
+      U.Constr
+        (context_tag, U.Constr (txinfo_tag, replace_nth 7 replacement fields) :: tail)
+  | _ -> assert_failure "fixture did not have the expected ScriptContext shape"
 
 let malformed_rows context rows =
   match context with
@@ -389,12 +462,18 @@ let test_direct_runtime_matrix_without_recompile _ =
     (not (accepted claim (claim_context ~signers:[] [10])));
   assert_bool "Claim early validity rejects"
     (not (accepted claim (claim_context ~validity_lower:99 [10])));
+  assert_bool "Claim wrong validity range tag rejects or fails closed"
+    (not (accepted claim
+            (replace_validity_range_tag 1 (claim_context [10]))));
   let malformed = U.Constr (Z.zero, [U.B (Bytes.of_string "malformed")]) in
   assert_bool "Claim malformed row rejects"
     (not (accepted claim (malformed_rows (claim_context []) [malformed])));
   assert_bool "Claim M+1 rejects"
     (not (accepted claim (claim_context (List.init 9 (fun _ -> 10)))));
-  assert_bool "Cancel accepts" (accepted cancel (cancel_context ()));
+  let signed_cancel_context = cancel_context () in
+  assert_bool "Cancel accepts" (accepted cancel signed_cancel_context);
+  assert_bool "Cancel ignores wrong validity range tag when Claim is not run"
+    (accepted cancel (replace_validity_range_tag 1 signed_cancel_context));
   assert_bool "Cancel missing custodian rejects"
     (not (accepted cancel (cancel_context ~signers:[] ())));
   assert_bool "Cancel malformed context rejects"

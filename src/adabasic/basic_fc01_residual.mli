@@ -23,6 +23,8 @@ type evidence = private {
   unemitted_sites : site list;
   generated_names : string list;
   generated_locations : site list;
+  generated_use_names : string list;
+  generated_use_locations : site list;
   policy_identity : string;
   source_filename : string;
   source_content : string;
