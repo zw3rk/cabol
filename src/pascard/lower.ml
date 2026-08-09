@@ -813,23 +813,93 @@ let canonical_predicates (s : Ast.stmt) :
   in
   collect [] s
 
+let rec stmt_terminates = function
+  | Ast.Accept
+  | Ast.Reject _
+  | Ast.Require _
+  | Ast.RequireLovelaceLeq _
+  | Ast.RequireValueLeq _ -> true
+  | Ast.If (_, then_s, else_s) ->
+      stmt_terminates then_s && stmt_terminates else_s
+  | Ast.Let (_, _, body) -> stmt_terminates body
+  | Ast.Seq (_, rest) -> stmt_terminates rest
+  | Ast.Case { arms; default; _ } ->
+      stmt_terminates default
+      && List.for_all (fun (_, body) -> stmt_terminates body) arms
+  | Ast.Require_cardano _
+  | Ast.Call_stmt _ -> false
+
+(** Requirements receive a continuation in [Seq], even though they are
+    terminal when lowered on their own. Other compound statements retain
+    their standalone terminal behavior when they occur on the left. *)
+let rec left_terminates = function
+  | Ast.Require _
+  | Ast.Require_cardano _
+  | Ast.RequireLovelaceLeq _
+  | Ast.RequireValueLeq _
+  | Ast.Call_stmt _ -> false
+  | Ast.Seq (_, rest) -> left_terminates rest
+  | statement -> stmt_terminates statement
+
+let validate_no_unreachable_after_terminal (s : Ast.stmt) :
+    (unit, string) result =
+  let rec validate = function
+    | Ast.Accept
+    | Ast.Reject _
+    | Ast.Require _
+    | Ast.Require_cardano _
+    | Ast.RequireLovelaceLeq _
+    | Ast.RequireValueLeq _
+    | Ast.Call_stmt _ -> Ok ()
+    | Ast.If (_, then_s, else_s) -> (
+        match validate then_s with
+        | Error _ as error -> error
+        | Ok () -> validate else_s)
+    | Ast.Let (_, _, body) -> validate body
+    | Ast.Case { arms; default; _ } -> (
+        match
+          List.fold_left
+            (fun result (_, body) ->
+              match result with Error _ as error -> error | Ok () -> validate body)
+            (Ok ()) arms
+        with
+        | Error _ as error -> error
+        | Ok () -> validate default)
+    | Ast.Seq (first, rest) -> (
+        match validate first with
+        | Error _ as error -> error
+        | Ok () -> (
+            match validate rest with
+            | Error _ as error -> error
+            | Ok () ->
+                if left_terminates first then
+                  Error
+                    "PasCard lower: unreachable statement follows a terminal \
+                     (Seq left)"
+                else Ok ()))
+  in
+  validate s
+
 let lower_program (p : Ast.program) : (lowered_program, string) result =
-  if contains_cardano_stmt p.body then
-    if p.functions <> [] then
-      Error
-        "PasCard lower: canonical Cardano programs do not support function \
-         declarations"
-    else
-      match canonical_predicates p.body with
-      | Error _ as error -> error
-      | Ok predicates -> (
-          match cardano_plan_of_predicates predicates with
+  match validate_no_unreachable_after_terminal p.body with
+  | Error _ as error -> error
+  | Ok () ->
+      if contains_cardano_stmt p.body then
+        if p.functions <> [] then
+          Error
+            "PasCard lower: canonical Cardano programs do not support function \
+             declarations"
+        else
+          match canonical_predicates p.body with
           | Error _ as error -> error
-          | Ok plan -> Ok (Cardano plan))
-  else
-    match lower_scalar_program p with
-    | Error _ as error -> error
-    | Ok cps -> Ok (Cps cps)
+          | Ok predicates -> (
+              match cardano_plan_of_predicates predicates with
+              | Error _ as error -> error
+              | Ok plan -> Ok (Cardano plan))
+      else
+        match lower_scalar_program p with
+        | Error _ as error -> error
+        | Ok cps -> Ok (Cps cps)
 
 let to_cps (p : Ast.program) : (Cps_ast.program, string) result =
   match lower_program p with
