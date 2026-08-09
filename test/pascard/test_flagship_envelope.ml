@@ -35,6 +35,51 @@ let measure flagship scenario expected source data =
   assert_ok scenario
     (E.measure ~flagship ~scenario ~expected ~source ~fixture_data:data)
 
+let source_map_gap =
+  "normal parser→AST→lower canonical residual route does not emit a source map "
+  ^ "(shared residual predicate builder sets emit_source_map=false)"
+
+let artifact_of_outcome label outcome =
+  assert_bool (label ^ ": no error diagnostics")
+    (not
+       (Cabol_backend.Diagnostic.has_error
+          outcome.Cabol_backend.Compile.diagnostics));
+  match outcome.Cabol_backend.Compile.artifacts with
+  | Some artifact -> artifact
+  | None -> assert_failure (label ^ ": no artifact")
+
+let assert_source_map_honesty label flagship source data =
+  let public =
+    artifact_of_outcome (label ^ " public")
+      (Cabol_pascard.Smoke.compile_source source)
+  in
+  let direct =
+    artifact_of_outcome (label ^ " direct")
+      (Cabol_pascard.Smoke.compile_program
+         (match Cabol_pascard.Parse.of_string source with
+         | Ok program -> program
+         | Error message -> assert_failure (label ^ " parse: " ^ message)))
+  in
+  assert_equal ~msg:(label ^ ": public raw source map") None public.source_map_v3;
+  assert_equal ~msg:(label ^ ": direct raw source map") None direct.source_map_v3;
+  (match (E.inspect_artifact public).source_map with
+  | E.Source_map_unavailable reason ->
+      assert_equal source_map_gap reason
+  | E.Source_map_present _ ->
+      assert_failure (label ^ ": absent public map was treated as present")
+  | E.Source_map_invalid reason -> assert_failure reason);
+  match E.measure ~flagship ~scenario:(label ^ " measure") ~expected:E.Accept
+          ~source ~fixture_data:data with
+  | Error message -> assert_failure (label ^ ": measure: " ^ message)
+  | Ok (E.Unavailable_report report) -> assert_failure (label ^ ": " ^ report.reason)
+  | Ok (E.Native_report report) ->
+      (match report.artifact.source_map with
+      | E.Source_map_unavailable reason ->
+          assert_equal source_map_gap reason
+      | E.Source_map_present _ ->
+          assert_failure (label ^ ": measure accepted a present map as equivalent")
+      | E.Source_map_invalid reason -> assert_failure reason)
+
 let existing_path paths =
   let rec find = function
     | [] -> assert_failure "fake PluC fixture is unavailable"
@@ -129,6 +174,12 @@ let test_fc03_accept_reject _ =
   assert_agreement E.Accept accept;
   assert_agreement E.Reject reject
 
+let test_fc01_public_direct_source_map_honesty _ =
+  assert_source_map_honesty "FC01" E.Fc01 E.fc01_source (fc01_accept_data ())
+
+let test_fc03_public_direct_source_map_honesty _ =
+  assert_source_map_honesty "FC03" E.Fc03 E.fc03_source (fc03_accept_data ())
+
 let test_parser_and_lower_route _ =
   let parsed_fc01 = assert_ok "FC01 parse" (Cabol_pascard.Parse.of_string E.fc01_source) in
   let parsed_fc03 = assert_ok "FC03 parse" (Cabol_pascard.Parse.of_string E.fc03_source) in
@@ -194,9 +245,7 @@ let test_native_artifact_and_sizes _ =
       within_or_unavailable report.ceiling_checks.double_cbor;
       (match report.artifact.source_map with
       | E.Source_map_unavailable reason ->
-          assert_equal
-            "normal parser→AST→lower canonical residual route does not emit a source map (shared residual predicate builder sets emit_source_map=false)"
-            reason
+          assert_equal source_map_gap reason
       | E.Source_map_present _ -> ()
       | E.Source_map_invalid reason -> assert_failure reason);
       (match report.cost with
@@ -473,6 +522,8 @@ let suite =
   >::: [
          "FC01 accept/reject" >:: test_fc01_accept_reject;
          "FC03 accept/reject" >:: test_fc03_accept_reject;
+         "FC01 public/direct source-map honesty" >:: test_fc01_public_direct_source_map_honesty;
+         "FC03 public/direct source-map honesty" >:: test_fc03_public_direct_source_map_honesty;
          "parser and lower route" >:: test_parser_and_lower_route;
          "native artifact and sizes" >:: test_native_artifact_and_sizes;
          "FC05 unavailable" >:: test_fc05_unavailable;
