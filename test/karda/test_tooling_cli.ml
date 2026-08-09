@@ -2,6 +2,7 @@ open OUnit2
 open Cabol_karda
 
 module U = Yojson.Safe.Util
+module Tooling = Karda_tooling
 
 let project_root =
   let rec find directory =
@@ -136,6 +137,10 @@ let assert_unavailable_size label json key reason =
   assert_equal "unavailable" (required_string label "status" size);
   assert_equal reason (required_string label "reason" size)
 
+let source_loc ?(filename = "fixture.karda") ?(line_start = 1)
+    ?(line_end = line_start) ?(col_start = 0) ?(col_end = col_start) () =
+  { Cabol_common.Ast.filename; line_start; line_end; col_start; col_end }
+
 let assert_site label name filename line_start line_end col_start col_end sites =
   let site =
     match List.find_opt
@@ -150,6 +155,106 @@ let assert_site label name filename line_start line_end col_start col_end sites 
   assert_equal line_end (required_int label "line_end" loc);
   assert_equal col_start (required_int label "col_start" loc);
   assert_equal col_end (required_int label "col_end" loc)
+
+let base64_digit value =
+  if value < 26 then Char.chr (Char.code 'A' + value)
+  else if value < 52 then Char.chr (Char.code 'a' + value - 26)
+  else if value < 62 then Char.chr (Char.code '0' + value - 52)
+  else if value = 62 then '+'
+  else '/'
+
+let encode_vlq value =
+  let raw = if value < 0 then ((-value) lsl 1) lor 1 else value lsl 1 in
+  let rec loop raw result =
+    let payload = raw land 31 in
+    let rest = raw lsr 5 in
+    let digit = if rest <> 0 then payload lor 32 else payload in
+    let result = String.make 1 (base64_digit digit) ^ result in
+    if rest = 0 then result else loop rest result
+  in
+  loop raw ""
+
+let source_map ?(source = "fixture.karda") ?(name = "site")
+    ?(line = 0) ?(column = 0) ?(mappings = None) () =
+  let mappings = match mappings with
+    | Some value -> value
+    | None -> String.concat "" (List.map encode_vlq [ 0; 0; line; column; 0 ])
+  in
+  Printf.sprintf
+    {|{"version":3,"sources":[%S],"names":[%S],"mappings":%S}|}
+    source name mappings
+
+let source_map_with_names ?(source = "fixture.karda") names mappings =
+  let names = Yojson.Safe.to_string (`List (List.map (fun name -> `String name) names)) in
+  Printf.sprintf
+    {|{"version":3,"sources":[%S],"names":%s,"mappings":%S}|}
+    source names mappings
+
+let joined_sites loc_map source_map =
+  match Tooling.join_source_map_sites ~loc_map ~source_map:(Some source_map) with
+  | Ok sites -> sites
+  | Error error -> assert_failure ("unexpected source-map join error: " ^ error)
+
+let assert_joined_names label expected sites =
+  assert_equal ~msg:label ~printer:(fun names -> String.concat "," names) expected
+    (List.map fst sites)
+
+let assert_decoder_error label expected_prefix loc_map source_map =
+  match Tooling.join_source_map_sites ~loc_map ~source_map with
+  | Ok _ -> assert_failure (label ^ " unexpectedly decoded")
+  | Error error ->
+      assert_bool (label ^ " decoder evidence")
+        (String.length error >= String.length expected_prefix
+         && String.sub error 0 (String.length expected_prefix) = expected_prefix)
+
+let test_exact_source_map_joins _ctx =
+  let loc = source_loc ~line_start:2 ~col_start:7 ~col_end:11 () in
+  let retained = [ "site", loc; "second", source_loc ~line_start:3 () ] in
+  let exact = source_map ~line:1 ~column:7 () in
+  assert_joined_names "exact mapping" [ "site" ]
+    (joined_sites retained exact);
+  assert_joined_names "name absent from segments" []
+    (joined_sites [ "absent", loc ]
+       (source_map ~name:"absent" ~mappings:(Some "AAAA") ()));
+  assert_joined_names "wrong source" []
+    (joined_sites [ "site", loc ] (source_map ~source:"other.karda" ~line:1 ~column:7 ()));
+  assert_joined_names "wrong line" []
+    (joined_sites [ "site", loc ] (source_map ~line:2 ~column:7 ()));
+  assert_joined_names "wrong column" []
+    (joined_sites [ "site", loc ] (source_map ~line:1 ~column:8 ()));
+  assert_joined_names "retained order" [ "site"; "second" ]
+    (joined_sites retained
+       (source_map_with_names [ "site"; "second" ]
+          (String.concat ","
+             [ String.concat "" (List.map encode_vlq [ 0; 0; 1; 7; 0 ]);
+               String.concat "" (List.map encode_vlq [ 0; 0; 1; -7; 1 ]) ])))
+
+let test_source_map_fail_closed_and_normalization _ctx =
+  let loc = source_loc ~line_start:2 ~col_start:7 () in
+  let retained = [ "site", loc ] in
+  assert_decoder_error "missing map" "source map was not emitted"
+    retained None;
+  assert_decoder_error "malformed map" "SMAP-E001:"
+    retained (Some "{");
+  assert_decoder_error "empty map" "SMAP-E018:"
+    retained (Some (source_map ~mappings:(Some "") ()));
+  assert_joined_names "blank retained source" []
+    (joined_sites [ "site", source_loc ~filename:" \t" ~line_start:2 ~col_start:7 () ]
+       (source_map ~line:1 ~column:7 ()));
+  assert_joined_names "blank mapped source" []
+    (joined_sites retained (source_map ~source:"  " ~line:1 ~column:7 ()));
+  assert_joined_names "invalid retained line" []
+    (joined_sites [ "site", source_loc ~line_start:0 ~col_start:7 () ]
+       (source_map ~line:1 ~column:7 ()));
+  assert_joined_names "invalid retained column" []
+    (joined_sites [ "site", source_loc ~line_start:2 ~col_start:(-1) () ]
+       (source_map ~line:1 ~column:0 ()));
+  assert_joined_names "repeated dot-slash normalization" [ "site" ]
+    (joined_sites retained
+       (source_map ~source:"././fixture.karda" ~line:1 ~column:7 ()));
+  assert_joined_names "path whitespace is significant" []
+    (joined_sites retained
+       (source_map ~source:"fixture.karda " ~line:1 ~column:7 ()))
 
 let assert_json_report label stdout expected_flagship expected_config_keys =
   let json = try Yojson.Safe.from_string stdout with Yojson.Json_error error ->
@@ -192,8 +297,7 @@ let assert_json_report label stdout expected_flagship expected_config_keys =
     (List.length (required_json label "pre_fusion" json |> U.to_list) > 0);
   let post_fusion = required_json label "post_fusion" json in
   let sites = required_json label "sites" post_fusion |> U.to_list in
-  assert_bool (label ^ " post-fusion")
-    (List.length sites > 0);
+  assert_bool (label ^ " exact post-fusion evidence") (sites <> []);
   assert_equal sites (required_json label "mapped_sites"
                         (required_json label "source_map" json) |> U.to_list);
   let source_map = required_json label "source_map" json in
@@ -207,24 +311,24 @@ let assert_json_report label stdout expected_flagship expected_config_keys =
     (required_int label "name_count" source_map_status);
   assert_positive_int (label ^ " source-map mapping segments")
     (required_int label "mapping_segment_count" source_map_status);
-  assert_equal "named-language" (required_string label "granularity" source_map);
+  assert_equal "named-residual-sites" (required_string label "granularity" source_map);
   assert_equal ~printer:(fun value -> value) ~msg:(label ^ " granularity basis")
-    "retained source_map_locs.loc_map sites include Array IR language binding sites"
+    "retained source_map_locs.loc_map sites are backend residual sites"
     (required_string label "granularity_basis" source_map);
   let filename = required_string label "file" json in
   (match expected_flagship with
    | "fc01" ->
-       assert_site label "selected" filename 3 3 10 40 sites;
-       assert_site label "projection-fused" filename 1 5 13 29 sites;
-       assert_site label "matches" filename 2 2 9 40 sites
+       assert_site label
+         "a4g_x6bx61x72x64x61x2dx66x63x30x31x2dx6cx69x76x65_x73x65x6cx65x63x74x65x64_x70x61x69x64x5fx6fx75x74x70x75x74x73x5fx61x74x32_0"
+         filename 3 3 10 40 sites
    | "fc03" ->
-       assert_site label "signed-live-fused" filename 2 2 8 36 sites;
-       assert_site label "votes-count-fused" filename 3 4 7 15 sites;
-       assert_site label "enough" filename 5 5 8 18 sites
+       assert_site label
+         "a4g_x6bx61x72x64x61x2dx66x63x30x33x2dx6cx69x76x65_x73x69x67x6ex65x64x2dx6cx69x76x65x2dx66x75x73x65x64_x73x69x67x6ex65x72x73x5fx6cx69x73x74_0"
+         filename 2 2 8 36 sites
    | "fc05" ->
-       assert_site label "redeemer-projection-fused" filename 11 12 14 41 sites;
-       assert_site label "claim-action-branch" filename 11 11 14 39 sites;
-       assert_site label "dispatch-fused" filename 13 15 16 44 sites
+       assert_site label
+         "a4g_x6bx61x72x64x61x2dx66x63x30x35x2dx6cx69x76x65_x72x65x64x65x65x6dx65x72x2dx70x72x6fx6ax65x63x74x69x6fx6ex2dx66x75x73x65x64_x72x65x64x65x65x6dx65x72x5fx63x6fx6ex74x65x78x74x5fx70x61x69x72_0"
+         filename 11 12 14 41 sites
    | _ -> assert_failure "unknown flagship in source-site assertions");
   let cost = required_json label "cost" json in
   assert_equal "uncosted" (required_string label "status" cost);
@@ -321,13 +425,15 @@ let test_canonical_reports _ctx =
                     "cost=status:uncosted";
                     "no ScriptContext execution input supplied";
                     "not attempted by K5a tooling; artifact-only serialization is deferred" ];
-                List.iter (fun evidence ->
-                  assert_contains (name ^ " exact site text") evidence stdout)
+                assert_contains (name ^ " exact site text")
                   (match name with
-                   | "fc01" -> [ "post_fusion site=\"selected\" loc=\"" ^ input_path ^ ":3:10-3:40" ]
-                   | "fc03" -> [ "post_fusion site=\"signed-live-fused\" loc=\"" ^ input_path ^ ":2:8-2:36" ]
-                   | "fc05" -> [ "post_fusion site=\"redeemer-projection-fused\" loc=\"" ^ input_path ^ ":11:14-12:41" ]
-                   | _ -> []);
+                   | "fc01" ->
+                       "post_fusion site=\"a4g_x6bx61x72x64x61x2dx66x63x30x31x2dx6cx69x76x65_x73x65x6cx65x63x74x65x64_x70x61x69x64x5fx6fx75x74x70x75x74x73x5fx61x74x32_0\" loc=\"" ^ input_path ^ ":3:10-3:40\""
+                   | "fc03" ->
+                       "post_fusion site=\"a4g_x6bx61x72x64x61x2dx66x63x30x33x2dx6cx69x76x65_x73x69x67x6ex65x64x2dx6cx69x76x65x2dx66x75x73x65x64_x73x69x67x6ex65x72x73x5fx6cx69x73x74_0\" loc=\"" ^ input_path ^ ":2:8-2:36\""
+                   | "fc05" ->
+                       "post_fusion site=\"a4g_x6bx61x72x64x61x2dx66x63x30x35x2dx6cx69x76x65_x72x65x64x65x65x6dx65x72x2dx70x72x6fx6ax65x63x74x69x6fx6ex2dx66x75x73x65x64_x72x65x64x65x65x6dx65x72x5fx63x6fx6ex74x65x78x74x5fx70x61x69x72_0\" loc=\"" ^ input_path ^ ":11:14-12:41\""
+                   | _ -> assert_failure "unknown flagship in exact text assertion") stdout;
                 List.iter (fun evidence -> assert_contains (name ^ " config text") evidence stdout)
                   (match name with
                    | "fc01" -> [ "cli-fc01-outputs"; "cli-fc01-beneficiary"; "minimum" ]
@@ -466,6 +572,8 @@ let test_legacy_eval_and_cost_parity _ctx =
 
 let suite =
   "tooling-cli" >::: [
+    "exact Source Map joins" >:: test_exact_source_map_joins;
+    "Source Map fail closed and normalization" >:: test_source_map_fail_closed_and_normalization;
     "parser errors" >:: test_parser_errors;
     "cross-flag errors" >:: test_cross_flag_errors;
     "canonical reports" >:: test_canonical_reports;
