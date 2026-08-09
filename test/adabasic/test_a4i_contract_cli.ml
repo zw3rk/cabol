@@ -4,14 +4,17 @@ module F1 = Cabol_adabasic.Basic_fc01_residual
 module F3 = Cabol_adabasic.Basic_fc03_residual
 module F5 = Cabol_adabasic.Basic_fc05_residual
 
+let absolute_path path =
+  if Filename.is_relative path then Filename.concat (Sys.getcwd ()) path else path
+
 let cli =
   match Sys.getenv_opt "ADABASIC_A4I_CLI" with
-  | Some path -> path
+  | Some path -> absolute_path path
   | None -> assert_failure "ADABASIC_A4I_CLI is not set"
 
 let source name =
   match Sys.getenv_opt ("ADABASIC_A4I_" ^ String.uppercase_ascii name) with
-  | Some path -> path
+  | Some path -> absolute_path path
   | None -> assert_failure ("missing source path for " ^ name)
 
 let vesting_source = source "vesting"
@@ -106,6 +109,13 @@ let assert_runtime_case ~label expected_status expected_runtime args =
   let status, stdout, stderr = run args in
   assert_equal ~msg:(label ^ " stderr: " ^ stderr) expected_status status;
   assert_equal ~msg:(label ^ " stdout") expected_runtime (field "runtime" stdout)
+
+let assert_cli_error ~label ~code ~message args =
+  let status, stdout, stderr = run args in
+  assert_equal ~msg:(label ^ " status") 1 status;
+  assert_equal ~msg:(label ^ " stdout") "" stdout;
+  assert_equal ~msg:(label ^ " stderr")
+    (Printf.sprintf "[%s] %s\n" code message) stderr
 
 let contains text needle =
   let rec loop index =
@@ -251,6 +261,66 @@ let test_integer_boundaries _ =
   assert_equal ~msg:stderr 0 status;
   assert_equal "Accept" (field "runtime" stdout)
 
+let test_ninth_tx_signer_rejected _ =
+  let nine_signers =
+    List.concat_map (fun _ -> ["--tx-signer-hex"; one]) (List.init 9 Fun.id)
+  in
+  assert_cli_error ~label:"ninth tx signer"
+    ~code:"ABAS-CLI-CONTRACT-LIVE-LIST"
+    ~message:"--tx-signer-hex accepts at most 8 values"
+    (eval_args recovery_source "Cancel" ["--custodian-hex"; ff] nine_signers)
+
+let test_ninth_tx_output_rejected _ =
+  let nine_outputs =
+    List.concat_map (fun _ -> ["--tx-output"; one ^ ":10"]) (List.init 9 Fun.id)
+  in
+  assert_cli_error ~label:"ninth tx output"
+    ~code:"ABAS-CLI-CONTRACT-LIVE-LIST"
+    ~message:"--tx-output accepts at most 8 values"
+    (eval_args recovery_source "Claim"
+       ["--beneficiary-hex"; one; "--deadline"; "100"; "--minimum"; "10"]
+       (["--tx-signer-hex"; one; "--tx-validity-lower"; "100"] @ nine_outputs))
+
+let test_wrong_length_tx_signer_rejected _ =
+  assert_cli_error ~label:"wrong-length tx signer"
+    ~code:"ABAS-CLI-CONTRACT-LIVE-HEX"
+    ~message:"--tx-signer-hex must contain exactly 56 hexadecimal characters (28 bytes)"
+    (eval_args recovery_source "Cancel" ["--custodian-hex"; ff]
+       ["--tx-signer-hex"; "abcd"])
+
+let test_wrong_length_tx_output_address_rejected _ =
+  assert_cli_error ~label:"wrong-length tx output address"
+    ~code:"ABAS-CLI-CONTRACT-LIVE-HEX"
+    ~message:"--tx-output address must contain exactly 56 hexadecimal characters (28 bytes)"
+    (eval_args recovery_source "Claim"
+       ["--beneficiary-hex"; one; "--deadline"; "100"; "--minimum"; "10"]
+       ["--tx-signer-hex"; one; "--tx-validity-lower"; "100";
+        "--tx-output"; "abcd:10"])
+
+let test_vesting_missing_tx_validity_lower_rejected _ =
+  assert_cli_error ~label:"Vesting missing tx validity lower"
+    ~code:"ABAS-CLI-CONTRACT-LIVE-MISSING"
+    ~message:"--tx-validity-lower is required"
+    (eval_args vesting_source "Vesting"
+       ["--beneficiary-hex"; one; "--deadline"; "100"]
+       ["--tx-signer-hex"; one])
+
+let test_claim_missing_tx_validity_lower_rejected _ =
+  assert_cli_error ~label:"Claim missing tx validity lower"
+    ~code:"ABAS-CLI-CONTRACT-LIVE-MISSING"
+    ~message:"--tx-validity-lower is required"
+    (eval_args recovery_source "Claim"
+       ["--beneficiary-hex"; one; "--deadline"; "100"; "--minimum"; "10"]
+       ["--tx-signer-hex"; one; "--tx-output"; one ^ ":10"])
+
+let test_claim_missing_tx_output_rejected _ =
+  assert_cli_error ~label:"Claim missing tx output"
+    ~code:"ABAS-CLI-CONTRACT-LIVE-MISSING"
+    ~message:"--tx-output is required"
+    (eval_args recovery_source "Claim"
+       ["--beneficiary-hex"; one; "--deadline"; "100"; "--minimum"; "10"]
+       ["--tx-signer-hex"; one; "--tx-validity-lower"; "100"])
+
 let test_operation_specific_positionals _ =
   let expect args expected =
     let status, stdout, stderr = run args in
@@ -353,6 +423,20 @@ let test_whitespace_provenance_and_direct_evidence _ =
 let test_isolated_no_write_sentinels _ =
   with_temp_dir "adabasic a4i sentinels " (fun directory ->
     let stem = Filename.concat directory "prospective" in
+    let malformed_source = Filename.concat directory "malformed.abas" in
+    let missing_source = Filename.concat directory "missing.abas" in
+    write malformed_source
+      ("CONTRACT Fc01Vesting\n" ^
+       "TARGET Cardano.PlutusV3\n" ^
+       "TYPE Signers AS LIST OF PaymentKeyHash MAX 8\n" ^
+       "VALIDATOR Claim SPENDING\n" ^
+       "PARAMETER TxSigners AS Signers\n" ^
+       "PARAMETER Beneficiary AS PaymentKeyHash\n" ^
+       "PARAMETER TxValidityLower AS PosixTime\n" ^
+       "PARAMETER Deadline AS PosixTime\n" ^
+       "REQUIRE SIGNER_PRESENT(TxSigners, Beneficiary)\n" ^
+       "REQUIRE VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Deadline\n" ^
+       "ACCEPT\nEND VALIDATOR\nEND CONTRACT\n");
     let paths =
       [ stem ^ ".uplc", "pretty-sentinel";
         stem ^ ".compact.uplc", "compact-sentinel";
@@ -366,6 +450,14 @@ let test_isolated_no_write_sentinels _ =
       ignore (run ~cwd:directory args);
       assert_equal before (directory_snapshot directory)
     in
+    let run_failure_and_preserve ~label ~needle args =
+      let status, stdout, stderr = run ~cwd:directory args in
+      assert_equal ~msg:(Printf.sprintf "%s status (got %d): %s" label status stderr)
+        1 status;
+      assert_equal ~msg:(label ^ " stdout") "" stdout;
+      assert_bool (label ^ " diagnostic: " ^ stderr) (contains stderr needle);
+      assert_equal before (directory_snapshot directory)
+    in
     run_and_preserve (check_args recovery_source "Cancel" ["--custodian-hex"; ff]);
     run_and_preserve
       (eval_args recovery_source "Cancel" ["--custodian-hex"; ff]
@@ -374,7 +466,23 @@ let test_isolated_no_write_sentinels _ =
       (check_args recovery_source "Cancel" ["--custodian-hex"; ff; "extra"]);
     run_and_preserve
       (eval_args recovery_source "Cancel" ["--custodian-hex"; ff]
-         ["--tx-signer-hex"; one]))
+         ["--tx-signer-hex"; one]);
+    run_failure_and_preserve ~label:"malformed check"
+      ~needle:(malformed_source ^ ":10:")
+      (check_args malformed_source "Vesting"
+         ["--beneficiary-hex"; one; "--deadline"; "100"]);
+    run_failure_and_preserve ~label:"malformed eval"
+      ~needle:(malformed_source ^ ":10:")
+      (eval_args malformed_source "Vesting"
+         ["--beneficiary-hex"; one; "--deadline"; "100"]
+         ["--tx-signer-hex"; one; "--tx-validity-lower"; "100"]);
+    run_failure_and_preserve ~label:"missing check"
+      ~needle:("[ABAS-CLI-CONTRACT-INPUT] cannot read " ^ missing_source ^ ":")
+      (check_args missing_source "Cancel" ["--custodian-hex"; ff]);
+    run_failure_and_preserve ~label:"missing eval"
+      ~needle:("[ABAS-CLI-CONTRACT-INPUT] cannot read " ^ missing_source ^ ":")
+      (eval_args missing_source "Cancel" ["--custodian-hex"; ff]
+         ["--tx-signer-hex"; ff]))
 
 let test_malformed_source_location _ =
   let path = Filename.temp_file "adabasic malformed canonical " ".abas" in
@@ -520,6 +628,16 @@ let suite =
     "eval-accept-and-reject" >:: test_eval_accept_and_reject;
     "isolated-runtime-negatives" >:: test_isolated_runtime_negatives;
     "integer-boundaries" >:: test_integer_boundaries;
+    "ninth-tx-signer-rejected" >:: test_ninth_tx_signer_rejected;
+    "ninth-tx-output-rejected" >:: test_ninth_tx_output_rejected;
+    "wrong-length-tx-signer-rejected" >:: test_wrong_length_tx_signer_rejected;
+    "wrong-length-tx-output-address-rejected"
+      >:: test_wrong_length_tx_output_address_rejected;
+    "vesting-missing-tx-validity-lower-rejected"
+      >:: test_vesting_missing_tx_validity_lower_rejected;
+    "claim-missing-tx-validity-lower-rejected"
+      >:: test_claim_missing_tx_validity_lower_rejected;
+    "claim-missing-tx-output-rejected" >:: test_claim_missing_tx_output_rejected;
     "operation-specific-positionals" >:: test_operation_specific_positionals;
     "whitespace-provenance-and-direct-evidence"
       >:: test_whitespace_provenance_and_direct_evidence;
