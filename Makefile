@@ -28,6 +28,7 @@ lsp: build-lsp ## Run the CABOL LSP server
 test: ## Run all tests (dune + compile-examples)
 	@echo "Running tests..."
 	@dune test
+	@$(MAKE) --no-print-directory test-family-native-identity
 	@$(MAKE) --no-print-directory compile-examples
 
 .PHONY: test-property test-property-pluc test-property-midnight test-property-long test-backend test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic examples-adabasic test-adabasic-examples test-karda test-karda-examples examples-karda test-cardalog cardalog examples-cardalog test-frontends
