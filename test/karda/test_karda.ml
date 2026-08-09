@@ -28,6 +28,12 @@ let test_smoke_program_is_named _ =
 
 module KS = Karda.Syntax
 module KT = Karda.Typed
+module KR = Karda.Reference
+module KI = Karda.Array_ir
+module KTypes = Cabol_kernel.Types
+module KCredential = Cabol_kernel.Credential
+module KValue = Cabol_kernel.Value
+module KU = Cabol_uplc.Uplc_ast
 
 let canonical_unsupported_message =
   "canonical lowering through Surface.compile_auto is not yet supported"
@@ -43,6 +49,73 @@ let public_fc03_source =
 let public_fc03_path = "test/karda/public-fc03.karda"
 let public_fc03_guard_id = "karda-public-fc03"
 let public_fc03_maximum = Z.of_int 8
+
+let public_fc01_source =
+  "credentials: credential' tx.outputs.address\n\
+   matches: credentials = datum.beneficiary\n\
+   selected: tx.outputs.value where matches\n\
+   paid: +/ selected\n\
+   paid_lovelace: lovelace' paid\n\
+   paid_enough: paid_lovelace >= datum.amount\n\
+   unlocked: tx.validity.from >= datum.deadline\n\
+   claim_ok: paid_enough & unlocked\n\
+   require[\"vesting claim failed\"] claim_ok"
+
+let public_fc01_path = "test/karda/public-fc01.karda"
+let public_fc01_guard_id = "karda-public-fc01"
+let public_fc01_maximum = Z.of_int 8
+let public_fc01_specialization =
+  { Karda.Fc01_live.beneficiary = Types.Pub_key_hash.of_string "fc01-target";
+    minimum = Z.of_int 5;
+    deadline = Z.of_int 10 }
+
+let public_fc01_span_loc ~path (span : KS.span) =
+  { Cabol_common.Ast.filename = path;
+    line_start = span.start_pos.line;
+    line_end = span.end_pos.line;
+    col_start = span.start_pos.column - 1;
+    col_end = span.end_pos.column - 1 }
+
+let public_fc01_stable_sites plan =
+  let module I = Karda.Array_ir in
+  match I.operations (Karda.Fc01_live.array_plan plan) with
+  | [ credentials; matches; selected; paid; paid_lovelace; paid_enough;
+      unlocked; _claim_ok; terminal ] ->
+      let projection_span =
+        { KS.start_pos = (I.span credentials).start_pos;
+          end_pos = (I.span paid_lovelace).end_pos }
+      in
+      let sum_span =
+        { KS.start_pos = (I.span paid).start_pos;
+          end_pos = (I.span paid_lovelace).end_pos }
+      in
+      List.map
+        (fun (name, span) ->
+          (name, public_fc01_span_loc ~path:public_fc01_path span))
+        [ ("projection-fused", projection_span);
+          ("matches", I.span matches); ("selected", I.span selected);
+          ("paid-paid_lovelace", sum_span);
+          ("paid_enough", I.span paid_enough);
+          ("outputs-overflow", projection_span);
+          ("unlocked", I.span unlocked); ("require", I.span terminal) ]
+  | _ -> assert_failure "K1D FC01 operation count changed"
+
+let public_fc01_byte_encoding value =
+  Cabol_uplc.Uplc_pp.hex_of_bytes (Bytes.of_string value)
+
+let public_fc01_decode_source_map artifact =
+  match artifact.Backend_artifacts.source_map_v3 with
+  | None -> assert_failure "K1D emitted source map missing"
+  | Some source_map ->
+      (match
+         Cabol_backend.Source_map_v3.decode
+           ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty source_map
+       with
+       | Ok decoded -> decoded
+       | Error error ->
+           assert_failure
+             ("K1D emitted source map v3 decode failed: "
+              ^ Cabol_backend.Source_map_v3.error_to_string error))
 
 let public_fc03_span_loc ~path (span : KS.span) =
   { Cabol_common.Ast.filename = path;
@@ -5869,6 +5942,94 @@ let test_k1c_cli_compile_canonical_fc03 _ =
              close_in ic;
              size > 0)))
 
+let test_k1d_cli_compile_canonical_fc01 _ =
+  skip_if (not (Sys.file_exists karda_exe)) "karda_main.exe not built";
+  let tmp = Filename.temp_file "karda_cli_fc01" ".karda" in
+  let out_tmp = tmp ^ ".uplc" in
+  let log_tmp = tmp ^ ".out" in
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter (fun path -> try Sys.remove path with _ -> ())
+        [ tmp; out_tmp; log_tmp ])
+    (fun () ->
+      let oc = open_out tmp in
+      output_string oc public_fc01_source;
+      close_out oc;
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s --beneficiary %s --minimum 5 \
+             --deadline 10 -o %s >%s 2>&1"
+             (Filename.quote karda_exe) (Filename.quote tmp)
+             (Filename.quote "fc01-target") (Filename.quote out_tmp)
+             (Filename.quote log_tmp))
+      in
+      assert_equal ~printer:string_of_int 0 status;
+      let ic = open_in log_tmp in
+      let output = really_input_string ic (in_channel_length ic) in
+      close_in ic;
+      assert_bool "K1D CLI prints residual stamp"
+        (contains_sub ~sub:"stamp=[RESIDUAL-SC] ok" output);
+      assert_bool "K1D CLI writes nonempty live artifact"
+        (Sys.file_exists out_tmp
+         && (let ic = open_in out_tmp in
+             let size = in_channel_length ic in
+             close_in ic;
+             size > 0)))
+
+let test_k1d_cli_specialization_flag_errors _ =
+  skip_if (not (Sys.file_exists karda_exe)) "karda_main.exe not built";
+  let tmp = Filename.temp_file "karda_cli_fc01_flags" ".karda" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove tmp with _ -> ())
+    (fun () ->
+      let oc = open_out tmp in
+      output_string oc public_fc01_source;
+      close_out oc;
+      let run suffix flags =
+        let log = tmp ^ suffix in
+        let status =
+          Sys.command
+            (Printf.sprintf "%s compile %s %s >%s 2>&1"
+               (Filename.quote karda_exe) (Filename.quote tmp) flags
+               (Filename.quote log))
+        in
+        let ic = open_in log in
+        let output = really_input_string ic (in_channel_length ic) in
+        close_in ic;
+        (try Sys.remove log with _ -> ());
+        status, output
+      in
+      let status, partial = run ".partial" "--minimum 5" in
+      assert_bool "K1D CLI partial flags fail" (status <> 0);
+      assert_bool "K1D CLI partial flags are actionable"
+        (contains_sub ~sub:"must be supplied together" partial);
+      let status, missing = run ".missing" "--minimum" in
+      assert_bool "K1D CLI missing integer value fails" (status <> 0);
+      assert_bool "K1D CLI missing integer value is actionable"
+        (contains_sub ~sub:"--minimum requires an argument" missing);
+      let status, invalid =
+        run ".invalid"
+          "--beneficiary fc01-target --minimum nope --deadline 10"
+      in
+      assert_bool "K1D CLI invalid integer fails" (status <> 0);
+      assert_bool "K1D CLI invalid integer is actionable"
+        (contains_sub ~sub:"expects an integer" invalid);
+      let status, duplicate =
+        run ".duplicate"
+          "--beneficiary fc01-target --minimum 5 --minimum 6 --deadline 10"
+      in
+      assert_bool "K1D CLI duplicate flag fails" (status <> 0);
+      assert_bool "K1D CLI duplicate flag is actionable"
+        (contains_sub ~sub:"duplicate --minimum" duplicate);
+      let huge = String.make 1000 '9' in
+      let status, huge_output =
+        run ".huge"
+          ("--beneficiary fc01-target --minimum " ^ huge ^ " --deadline 10")
+      in
+      assert_bool "K1D CLI huge minimum fails semantically" (status <> 0);
+      assert_bool "K1D CLI huge minimum retains live diagnostic"
+        (contains_sub ~sub:"KARD-E2424" huge_output))
+
 (** {1 K5 — examples/karda fixtures compile (DEF-021)} *)
 
 (** The [examples/karda/] directory. Resolved from the project root found by
@@ -6406,6 +6567,308 @@ let test_k1c_public_fc03_determinism _ =
   assert_equal first.build_fingerprint second.build_fingerprint;
   assert_equal first.residual_mode second.residual_mode
 
+let test_k1d_public_fc01_surface _ =
+  assert_equal public_fc01_guard_id Surface.public_fc01_guard_id;
+  assert_equal public_fc01_maximum Surface.public_fc01_maximum;
+  let artifact =
+    public_fc03_artifact ~label:"K1D public FC01"
+      (Surface.compile_auto ~path:public_fc01_path
+         ~fc01_specialization:public_fc01_specialization public_fc01_source)
+  in
+  assert_equal (Some Backend_artifacts.Residual) artifact.residual_mode;
+  assert_bool "K1D live FC01 includes output decoding"
+    (contains_sub ~sub:"unListData" artifact.uplc_text)
+
+let test_k1d_public_fc01_without_specialization_fails_closed _ =
+  match compile_auto_with_path public_fc01_path public_fc01_source with
+  | Ok _ -> assert_failure "unconfigured FC01 must fail closed"
+  | Error diagnostic ->
+      assert_bool "unconfigured FC01 keeps canonical unsupported diagnostic"
+        (contains_sub ~sub:(String.lowercase_ascii canonical_unsupported_message)
+           (String.lowercase_ascii diagnostic))
+
+let test_k1d_fc01_specialization_does_not_route_fc03 _ =
+  let without =
+    public_fc03_artifact ~label:"K1D FC03 without FC01 config"
+      (Surface.compile_auto ~path:public_fc03_path public_fc03_source)
+  in
+  let with_config =
+    public_fc03_artifact ~label:"K1D FC03 with FC01 config"
+      (Surface.compile_auto ~path:public_fc03_path
+         ~fc01_specialization:public_fc01_specialization public_fc03_source)
+  in
+  assert_equal without.uplc_text with_config.uplc_text;
+  assert_equal without.source_map_v3 with_config.source_map_v3;
+  assert_equal without.build_fingerprint with_config.build_fingerprint
+
+let test_k1d_public_fc01_specialization_diagnostics _ =
+  let assert_code label code specialization =
+    match
+      try
+        Ok
+          (Surface.compile_auto ~path:public_fc01_path
+             ~fc01_specialization:specialization public_fc01_source)
+      with Invalid_argument message -> Error message
+    with
+    | Ok _ -> assert_failure (label ^ ": expected configured error")
+    | Error message ->
+        assert_bool (label ^ ": diagnostic code is not exact in " ^ message)
+          (String.length message >= String.length code
+           && String.sub message 0 (String.length code) = code);
+        assert_bool (label ^ ": diagnostic lost real source location")
+          (contains_sub ~sub:"line 1, column 1" message)
+  in
+  assert_code "negative minimum" "KARD-E2421"
+    { public_fc01_specialization with minimum = Z.neg Z.one };
+  let huge = Z.shift_left Z.one 1000 in
+  assert_code "huge deadline" "KARD-E2424"
+    { public_fc01_specialization with deadline = huge }
+
+let public_fc01_host_environment outputs lower =
+  let bound =
+    KT.Dynamic
+      { guard_id = public_fc01_guard_id; source = "tx.outputs length";
+        maximum = public_fc01_maximum }
+  in
+  let addresses =
+    List.map
+      (fun (name, _) ->
+        KR.Address
+          (KCredential.make
+             ~payment:(KCredential.payment_pubkey (KTypes.Pub_key_hash.of_string name))
+             ()))
+      outputs
+  in
+  let values =
+    List.map
+      (fun (_, amount) ->
+        KR.Value
+          (KValue.of_lovelace
+             (KTypes.Lovelace.of_z (Z.of_int amount))))
+      outputs
+  in
+  match KR.bounded_array ~element:KT.Address ~axis:KT.Output ~bound addresses,
+        KR.bounded_array ~element:KT.Value ~axis:KT.Output ~bound values with
+  | Error error, _ | _, Error error -> Error error
+  | Ok address_array, Ok value_array ->
+      KR.of_bindings
+        [ ([ "tx"; "outputs"; "address" ], address_array);
+          ([ "tx"; "outputs"; "value" ], value_array);
+          ([ "datum"; "beneficiary" ],
+           KR.scalar_payment_key_hash
+             public_fc01_specialization.beneficiary);
+          ([ "datum"; "amount" ],
+           KR.scalar_lovelace
+             (KTypes.Lovelace.of_z public_fc01_specialization.minimum));
+          ([ "datum"; "deadline" ],
+           KR.scalar_posix_time
+             (KTypes.Posix_time.of_z public_fc01_specialization.deadline));
+          ([ "tx"; "validity"; "from" ],
+           KR.scalar_posix_time (KTypes.Posix_time.of_z (Z.of_int lower))) ]
+
+let public_fc01_data_context outputs lower =
+  let empty = KU.DataList [] in
+  let output_data =
+    KU.DataList
+      (List.map
+         (fun (name, amount) ->
+           Cabol_kernel.Sc_fixture.data_teaching_txout ~address:name
+             ~lovelace:amount ())
+         outputs)
+  in
+  let valid = Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower () in
+  let txinfo =
+    KU.Constr
+      (Z.zero,
+       [ empty; empty; output_data; KU.I Z.zero; empty; empty; empty; valid;
+         empty; empty; empty; empty; empty; empty; empty; empty ])
+  in
+  KU.Constr (Z.zero, [ txinfo; KU.I Z.zero; KU.Constr (Z.zero, []) ])
+
+let test_k1d_public_fc01_matches_direct_and_source_map _ =
+  let public =
+    public_fc03_artifact ~label:"K1D public/direct parity"
+      (Surface.compile_auto ~path:public_fc01_path
+         ~fc01_specialization:public_fc01_specialization public_fc01_source)
+  in
+  let direct_plan =
+    match
+      Karda.Fc01_live.lower_source ~path:public_fc01_path
+        ~guard_id:public_fc01_guard_id ~maximum:public_fc01_maximum
+        ~specialization:public_fc01_specialization public_fc01_source
+    with
+    | Ok plan -> plan
+    | Error error -> assert_failure (Karda.Fc01_live.string_of_error error)
+  in
+  let direct_compiled =
+    match Karda.Fc01_live.compile direct_plan with
+    | Ok compiled -> compiled
+    | Error error -> assert_failure (Karda.Fc01_live.string_of_error error)
+  in
+  let direct = Karda.Fc01_live.artifact direct_compiled in
+  assert_equal direct.uplc_text public.uplc_text;
+  assert_equal direct.uplc_compact_text public.uplc_compact_text;
+  assert_equal direct.source_map_v3 public.source_map_v3;
+  assert_equal direct.build_fingerprint public.build_fingerprint;
+  assert_equal direct.residual_mode public.residual_mode;
+  let locations =
+    match Karda.Fc01_live.input direct_compiled with
+    | { Cabol_backend.Backend_input.source_map_locs = Some locations; _ } ->
+        locations
+    | _ -> assert_failure "K1D direct source-map locations missing"
+  in
+  let expected_locations = public_fc01_stable_sites direct_plan in
+  let actual_location_names =
+    List.filter
+      (fun name ->
+        String.length name < 4 || String.sub name 0 4 <> "a4g_")
+      (List.map fst locations.loc_map)
+  in
+  let expected_location_names = List.map fst expected_locations in
+  assert_equal ~printer:(fun names -> String.concat "," names)
+    ~msg:"K1D exact stable source-map site set"
+    (List.sort String.compare expected_location_names)
+    (List.sort String.compare actual_location_names);
+  List.iter
+    (fun (name, span) ->
+      assert_equal ~msg:(name ^ " exact source location")
+        (Some span) (List.assoc_opt name locations.loc_map))
+    expected_locations;
+  assert_bool "K1D emitted use locations are nonempty"
+    (locations.use_locs <> []);
+  assert_equal ~msg:"K1D exact use_site_names projection"
+    (List.map fst locations.use_locs) locations.use_site_names;
+  assert_equal ~msg:"K1D use-site names are unique"
+    (List.sort_uniq String.compare locations.use_site_names)
+    (List.sort String.compare locations.use_site_names);
+  assert_bool "K1D terminal require has no invented use-site binder"
+    (not (List.mem "require" locations.use_site_names));
+  let decoded = public_fc01_decode_source_map public in
+  assert_bool "K1D public source map retains the real output path"
+    (contains_sub
+       ~sub:("\"file\": \"" ^ public_fc01_path ^ ".uplc\"")
+       (match public.source_map_v3 with Some map -> map | None -> ""));
+  assert_bool "K1D public source map retains the real input path"
+    (List.for_all
+       (fun mapping -> String.equal mapping.Cabol_backend.Source_map_v3.source
+          public_fc01_path)
+       decoded.Cabol_backend.Source_map_v3.named_mappings);
+  (match
+     Karda.Karda_tooling.join_source_map_sites ~loc_map:locations.use_locs
+       ~source_map:public.source_map_v3
+   with
+   | Error error -> assert_failure ("K1D source-map join failed: " ^ error)
+   | Ok joined_sites ->
+       let emitted_use_locs =
+         List.filter
+           (fun (name, _) -> contains_sub ~sub:name public.uplc_text)
+           locations.use_locs
+       in
+       assert_equal ~msg:"K1D joined sites are exactly genuinely emitted sites"
+         emitted_use_locs joined_sites)
+
+let test_k1d_public_fc01_live_context_matrix _ =
+  let public =
+    public_fc03_artifact ~label:"K1D public/live matrix"
+      (Surface.compile_auto ~path:public_fc01_path
+         ~fc01_specialization:public_fc01_specialization public_fc01_source)
+  in
+  let direct_plan =
+    match
+      Karda.Fc01_live.lower_source ~path:public_fc01_path
+        ~guard_id:public_fc01_guard_id ~maximum:public_fc01_maximum
+        ~specialization:public_fc01_specialization public_fc01_source
+    with
+    | Ok plan -> plan
+    | Error error -> assert_failure (Karda.Fc01_live.string_of_error error)
+  in
+  let cases =
+    [ ("target at deadline", [ ("fc01-target", 5) ], 10, true);
+      ("insufficient target payment", [ ("fc01-target", 4) ], 10, false);
+      ("sufficient target payment before deadline", [ ("fc01-target", 5) ], 9, false);
+      ("wrong address only", [ ("wrong", 99) ], 10, false);
+      ("split target outputs", [ ("fc01-target", 2); ("fc01-target", 3) ], 10, true);
+      ("exactly eight outputs", ("fc01-target", 5) ::
+        List.init 7 (fun _ -> ("wrong", 0)), 10, true);
+      ("ninth output overflows", ("fc01-target", 5) ::
+        List.init 7 (fun _ -> ("wrong", 0)) @ [ ("fc01-target", 1) ], 10, false) ]
+  in
+  let fingerprint = public.build_fingerprint in
+  List.iter
+    (fun (label, outputs, lower, expected) ->
+      let reference =
+        match public_fc01_host_environment outputs lower with
+        | Error _ -> false
+        | Ok environment ->
+            (match
+               KR.eval_checked_program_result environment
+                 (Karda.Fc01_live.checked_program direct_plan)
+             with
+             | Ok { KR.decision = KR.Accepted; _ } -> true
+             | Ok _ | Error _ -> false)
+      in
+      let array_ir =
+        match public_fc01_host_environment outputs lower with
+        | Error _ -> false
+        | Ok environment ->
+            (match Karda.Array_ir.evaluate environment
+                     (Karda.Fc01_live.array_plan direct_plan) with
+             | Ok { KR.decision = KR.Accepted; _ } -> true
+             | Ok _ | Error _ -> false)
+      in
+      let public_live =
+        Eval_reference.evaluate_validator_with_data public
+          (public_fc01_data_context outputs lower)
+      in
+      assert_equal ~msg:(label ^ " reference/array") reference array_ir;
+      assert_equal ~msg:(label ^ " expected/reference") expected reference;
+      assert_equal ~msg:(label ^ " expected/public live: "
+                         ^ Eval_reference.string_of_outcome public_live)
+        expected (Eval_reference.is_unit_success public_live);
+      assert_equal ~msg:(label ^ " fingerprint") fingerprint
+        public.build_fingerprint)
+    cases;
+  let malformed = KU.Constr (Z.zero, []) in
+  let malformed_outcome =
+    Eval_reference.evaluate_validator_with_data public malformed
+  in
+  assert_bool "K1D malformed teaching ScriptContext rejects"
+    (Eval_reference.is_failure malformed_outcome);
+  List.iter
+    (fun primitive ->
+      assert_bool ("K1D public UPLC primitive " ^ primitive)
+        (contains_sub ~sub:primitive public.uplc_text))
+    [ "unConstrData"; "unListData"; "unBData"; "unIData"; "headList";
+      "tailList"; "nullList"; "equalsByteString"; "addInteger";
+      "subtractInteger"; "lessThanEqualsInteger"; "ifThenElse" ];
+  List.iter
+    (fun runtime_address ->
+      assert_bool ("K1D runtime-only address absent " ^ runtime_address)
+        (not
+           (contains_sub ~sub:(public_fc01_byte_encoding runtime_address)
+              public.uplc_text)))
+    [ "wrong"; "runtime-only" ];
+  assert_bool "K1D public source map is nonempty"
+    (match public.source_map_v3 with Some map -> map <> "" | None -> false)
+
+let test_k1d_public_fc01_determinism _ =
+  let compile () =
+    public_fc03_artifact ~label:"K1D determinism"
+      (Surface.compile_auto ~path:public_fc01_path
+         ~fc01_specialization:public_fc01_specialization public_fc01_source)
+  in
+  let first = compile () in
+  let second = compile () in
+  assert_equal ~msg:"K1D repeated pretty UPLC" first.uplc_text second.uplc_text;
+  assert_equal ~msg:"K1D repeated compact UPLC" first.uplc_compact_text
+    second.uplc_compact_text;
+  assert_equal ~msg:"K1D repeated Source Map v3" first.source_map_v3
+    second.source_map_v3;
+  assert_equal ~msg:"K1D repeated fingerprint" first.build_fingerprint
+    second.build_fingerprint;
+  assert_equal ~msg:"K1D repeated residual mode" first.residual_mode
+    second.residual_mode
+
 (** A vector candidate makes the entire source vector-only: table syntax and
     arbitrary lines must not be ignored before or after the candidate. *)
 let test_vector_compile_auto_whole_source_strictness _ =
@@ -6672,6 +7135,20 @@ let suite =
            >:: test_k1c_public_fc03_negative_policy;
          "K1C public FC03 determinism"
            >:: test_k1c_public_fc03_determinism;
+         "K1D public FC01 surface"
+           >:: test_k1d_public_fc01_surface;
+         "K1D public FC01 without specialization fails closed"
+           >:: test_k1d_public_fc01_without_specialization_fails_closed;
+         "K1D FC01 config does not route FC03"
+           >:: test_k1d_fc01_specialization_does_not_route_fc03;
+         "K1D public FC01 specialization diagnostics"
+           >:: test_k1d_public_fc01_specialization_diagnostics;
+         "K1D public FC01/direct parity and exact source map"
+           >:: test_k1d_public_fc01_matches_direct_and_source_map;
+         "K1D public FC01 live context matrix"
+           >:: test_k1d_public_fc01_live_context_matrix;
+         "K1D public FC01 determinism"
+           >:: test_k1d_public_fc01_determinism;
          "W11-B signer-count surface residual"
          >:: test_w11_b_signer_count_surface;
          "W11-B signer-count diagnostics"
@@ -7039,6 +7516,10 @@ let suite =
            >:: test_cli_compile_auto_canonical_diagnostic;
          "K1C: karda CLI canonical FC03"
            >:: test_k1c_cli_compile_canonical_fc03;
+         "K1D: karda CLI canonical FC01"
+           >:: test_k1d_cli_compile_canonical_fc01;
+         "K1D: karda CLI FC01 specialization flag errors"
+           >:: test_k1d_cli_specialization_flag_errors;
          "K5: examples/karda fixtures compile (DEF-021)"
            >:: test_examples_compile;
          "K5: examples/karda README present (DEF-021)"

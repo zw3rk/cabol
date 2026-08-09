@@ -7,18 +7,19 @@
 
     {[
       karda version                        # language_version + language_id
-      karda compile FILE [-o OUT.uplc]     # legacy residual or exact canonical FC03
+      karda compile FILE [-o OUT.uplc]     # legacy or canonical residual
       karda eval FILE                      # legacy/dummy-unit CEK outcome
       karda cost FILE                      # legacy/dummy-unit pluc costs
       karda help
     ]}
 
     [compile] runs [Surface.compile_auto]: it supports legacy residual
-    sources plus the exact canonical FC03 public route, and writes the UPLC
-    residual (stdout or [-o]). [eval] and [cost] retain their existing
-    dummy-[Unit] invocation semantics; they are not live canonical FC03
-    context evaluator/cost commands because canonical FC03 needs teaching
-    [ScriptContext Data]. For legacy sources, [eval] additionally runs the
+    sources plus the exact canonical FC03 route and configured canonical FC01
+    teaching-specialization route, and writes the UPLC residual (stdout or
+    [-o]). [eval] and [cost] retain their existing dummy-[Unit] invocation
+    semantics; they are not live canonical FC01/FC03 context evaluator/cost
+    commands because those routes need teaching [ScriptContext Data]. For
+    legacy sources, [eval] additionally runs the
     in-tree [Eval_reference] evaluator and prints the W5-009 table summary;
     [cost] shells out to [pluc --costs-stdout] (skipped with exit 0 + a note
     when pluc is not on PATH). *)
@@ -38,6 +39,7 @@ let usage () =
     "Usage:\n\
     \  karda version\n\
     \  karda compile FILE [-o OUT.uplc]\n\
+    \    [--beneficiary PKH --minimum INT --deadline INT]\n\
     \  karda eval FILE\n\
     \  karda cost FILE\n\
     \  karda plan FILE --flagship fc01 ...\n\
@@ -79,10 +81,11 @@ let cmd_version () =
 
 (** Parse + compile a source file to a [compile_outcome]. A parse error prints
     the located message and returns [None]. *)
-let parse_and_compile ~(path : string) (src : string) : Compile.compile_outcome option =
+let parse_and_compile ~(path : string)
+    ?fc01_specialization (src : string) : Compile.compile_outcome option =
   (* Canonical Syntax dispatch is owned by [Surface.compile_auto]; legacy
      vector/TABLE/SCHEMA input retains its existing residual behavior. *)
-  try Some (Surface.compile_auto ~path src) with
+  try Some (Surface.compile_auto ~path ?fc01_specialization src) with
   | Invalid_argument msg ->
       prerr_endline msg;
       None
@@ -91,9 +94,10 @@ let parse_and_compile ~(path : string) (src : string) : Compile.compile_outcome 
     [-o]). The residual's accept/reject outcome is decided on-chain by the
     fold; the host only reads row lovelace amounts. A parse error prints a
     located message and exits non-zero. *)
-let cmd_compile (path : string) (out_opt : string option) : int =
+let cmd_compile (path : string) (out_opt : string option)
+    (fc01_specialization : Fc01_live.specialization option) : int =
   let src = read_file path in
-  match parse_and_compile ~path src with
+  match parse_and_compile ~path ?fc01_specialization src with
   | None -> 1
   | Some out ->
     if Diagnostic.has_error out.diagnostics then begin
@@ -122,10 +126,10 @@ let cmd_compile (path : string) (out_opt : string option) : int =
 (** [karda eval FILE] — parse → residual compile → run the in-tree
     [Eval_reference] reference evaluator on the artifacts (applies a dummy
     [Unit] as ScriptContext stand-in). Legacy sources also print the W5-009
-    table summary; canonical FC03 has no truthful live context evaluator here
-    because it needs teaching [ScriptContext Data], so that legacy summary is
-    unavailable. The resulting CEK outcome remains the existing dummy-unit
-    behavior. *)
+    table summary. FC01/FC03 routes need teaching [ScriptContext Data], so
+    they have no truthful live-context evaluator here. The resulting CEK
+    outcome still has dummy-[Unit] semantics; [eval] is not the live context
+    command, and the legacy summary is unavailable for those routes. *)
 let cmd_eval (path : string) : int =
   let src = read_file path in
   match parse_and_compile ~path src with
@@ -144,8 +148,9 @@ let cmd_eval (path : string) : int =
           1
       | Some a ->
           (* The W5-009 summary is available only for legacy [Surface.program]
-             syntax. Canonical FC03 compiles successfully but is not a legacy
-             surface program, so no table summary is available. *)
+             syntax. Canonical FC01/FC03 routes compile successfully, but they
+             are not legacy surface programs, so no table summary is
+             available. *)
           (match Surface.parse src with
            | Ok p ->
                print_string
@@ -163,8 +168,8 @@ let cmd_eval (path : string) : int =
 
 (** [karda cost FILE] — parse → residual compile → measure the ledger cost via
     [pluc --costs-stdout]. This retains the dummy [Unit] argument semantics;
-    it is not a truthful live canonical FC03 cost command because canonical
-    FC03 needs teaching [ScriptContext Data]. Skips with exit 0 + a note when
+    it is not a truthful live canonical FC01/FC03 cost command because those
+    routes need teaching [ScriptContext Data]. Skips with exit 0 + a note when
     [pluc] is not on PATH. The residual needs a dummy argument applied to
     execute the walk, so [--arg '(con unit ())'] is passed. *)
 let cmd_cost (path : string) : int =
@@ -195,25 +200,76 @@ let cmd_cost (path : string) : int =
              | Error msg -> prerr_endline msg; 1
              | Ok cost -> print_endline (Array_core.string_of_pluc_cost cost); 0)
 
-(** Parse [compile FILE [-o OUT]]. Returns [Error msg] on any bad combination
-    (missing FILE, unknown flag, duplicate option). *)
+(** Parse [compile FILE [-o OUT] --beneficiary PKH --minimum INT --deadline INT].
+    The three FC01 specialization flags are an all-or-none group. Integer
+    values stay arbitrary-precision until [Fc01_live] validates their semantic
+    domain, so malformed flags become ordinary CLI errors rather than host
+    exceptions. *)
 let parse_compile_args (args : string list) :
-    (string * string option, string) result =
-  let rec loop path out = function
-    | [] -> (match path with
-      | None -> Error "karda compile: missing FILE"
-      | Some p -> Ok (p, out))
+    (string * string option * Fc01_live.specialization option, string) result =
+  let parse_z flag value =
+    try Ok (Z.of_string value) with
+    | _ -> Error (Printf.sprintf "karda compile: %s expects an integer, got %S"
+                    flag value)
+  in
+  let missing_value flag =
+    Error (Printf.sprintf "karda compile: %s requires an argument" flag)
+  in
+  let rec loop path out beneficiary minimum deadline = function
+    | [] ->
+        (match path with
+         | None -> Error "karda compile: missing FILE"
+         | Some p ->
+             (match beneficiary, minimum, deadline with
+              | None, None, None -> Ok (p, out, None)
+              | Some beneficiary, Some minimum, Some deadline ->
+                  if beneficiary = "" then
+                    Error "karda compile: --beneficiary requires a nonempty PKH"
+                  else
+                    Ok (p, out,
+                        Some { Fc01_live.beneficiary =
+                                  Cabol_kernel.Types.Pub_key_hash.of_string beneficiary;
+                              minimum; deadline })
+              | _ ->
+                  Error
+                    "karda compile: --beneficiary, --minimum, and --deadline \
+                     must be supplied together"))
     | "-o" :: out_path :: rest ->
         if out <> None then Error "karda compile: duplicate -o"
-        else loop path (Some out_path) rest
+        else loop path (Some out_path) beneficiary minimum deadline rest
     | "-o" :: [] -> Error "karda compile: -o requires an argument"
+    | "--beneficiary" :: [] -> missing_value "--beneficiary"
+    | "--beneficiary" :: value :: rest ->
+        if String.length value >= 2 && String.sub value 0 2 = "--" then
+          missing_value "--beneficiary"
+        else if beneficiary <> None then
+          Error "karda compile: duplicate --beneficiary"
+        else loop path out (Some value) minimum deadline rest
+    | "--minimum" :: [] -> missing_value "--minimum"
+    | "--minimum" :: value :: rest ->
+        if String.length value >= 2 && String.sub value 0 2 = "--" then
+          missing_value "--minimum"
+        else if minimum <> None then Error "karda compile: duplicate --minimum"
+        else
+          (match parse_z "--minimum" value with
+           | Error _ as error -> error
+           | Ok value -> loop path out beneficiary (Some value) deadline rest)
+    | "--deadline" :: [] -> missing_value "--deadline"
+    | "--deadline" :: value :: rest ->
+        if String.length value >= 2 && String.sub value 0 2 = "--" then
+          missing_value "--deadline"
+        else if deadline <> None then Error "karda compile: duplicate --deadline"
+        else
+          (match parse_z "--deadline" value with
+           | Error _ as error -> error
+           | Ok value -> loop path out beneficiary minimum (Some value) rest)
     | flag :: _ when String.length flag > 0 && flag.[0] = '-' ->
         Error (Printf.sprintf "karda compile: unknown flag %S" flag)
     | file :: rest ->
         if path <> None then Error "karda compile: unexpected extra argument"
-        else loop (Some file) out rest
+        else loop (Some file) out beneficiary minimum deadline rest
   in
-  loop None None args
+  loop None None None None None args
 
 let main () =
   match Array.to_list Sys.argv with
@@ -227,7 +283,8 @@ let main () =
       cmd_version ()
   | _ :: "compile" :: rest -> (match parse_compile_args rest with
     | Error msg -> prerr_endline msg; 1
-    | Ok (path, out_opt) -> cmd_compile path out_opt)
+    | Ok (path, out_opt, fc01_specialization) ->
+        cmd_compile path out_opt fc01_specialization)
   | _ :: "eval" :: path :: [] -> cmd_eval path
   | _ :: "eval" :: _ ->
       prerr_endline "Usage: karda eval FILE";
