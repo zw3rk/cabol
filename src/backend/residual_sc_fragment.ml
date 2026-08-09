@@ -165,6 +165,66 @@ type builder = {
   mutable local_generated : string list;
 }
 
+(* Private binders occur in the emitted term, so they use the same legal
+   identifier alphabet as public UPLC names.  Allocation is local to one
+   construction and considers both the downstream CPS term and all public
+   evidence already reserved by this builder. *)
+let private_name_candidates =
+  [ "a4g0"; "a4g1"; "a4g2"; "a4g3"; "a4g4"; "a4g5"; "a4g6"; "a4g7" ]
+
+let rec reserve_term_names reserved = function
+  | C.TValue _ | C.TError _ -> ()
+  | C.TVar name -> Hashtbl.replace reserved name ()
+  | C.TLet (name, value, body) ->
+      Hashtbl.replace reserved name ();
+      reserve_term_names reserved value;
+      reserve_term_names reserved body
+  | C.TLetCont (name, params, body, rest) ->
+      Hashtbl.replace reserved name ();
+      List.iter (fun param -> Hashtbl.replace reserved param ()) params;
+      reserve_term_names reserved body;
+      reserve_term_names reserved rest
+  | C.TApp (fn, args) ->
+      reserve_term_names reserved fn;
+      List.iter (reserve_term_names reserved) args
+  | C.TContApp (name, args) ->
+      Hashtbl.replace reserved name ();
+      List.iter (reserve_term_names reserved) args
+  | C.TPrimApp (_, args, continuation) ->
+      Hashtbl.replace reserved continuation ();
+      List.iter (reserve_term_names reserved) args
+  | C.TIf (condition, when_true, when_false) ->
+      reserve_term_names reserved condition;
+      reserve_term_names reserved when_true;
+      reserve_term_names reserved when_false
+  | C.TSelect (term, _) | C.THalt term -> reserve_term_names reserved term
+
+let private_name_taken b name =
+  Hashtbl.mem b.used name || Hashtbl.mem b.reserved name
+
+let fresh_private b ~preferred =
+  let candidates =
+    preferred
+    :: List.filter (fun candidate -> candidate <> preferred)
+         private_name_candidates
+  in
+  let rec choose = function
+    | candidate :: rest when private_name_taken b candidate -> choose rest
+    | candidate :: _ ->
+        Hashtbl.add b.reserved candidate ();
+        Ok candidate
+    | [] ->
+        let rec fallback index =
+          let candidate = Printf.sprintf "a4g%d" index in
+          if private_name_taken b candidate then fallback (index + 1)
+          else (
+            Hashtbl.add b.reserved candidate ();
+            Ok candidate)
+        in
+        fallback 0
+  in
+  choose candidates
+
 let duplicate_name name =
   error ~code:"A4G-E-DUPLICATE-NAME"
     (Printf.sprintf "A4g generated/source-map name %S occurs more than once"
@@ -246,6 +306,7 @@ let builder ?(expected_owner = None) ~(scope : scope) ~(context_var : string)
         local_generated = [];
       }
     in
+    reserve_term_names reserved success.body;
     List.iter (fun e -> Hashtbl.replace b.used e.name ()) success.evidence;
     let rec add_sites = function
       | [] -> Ok b
@@ -2075,16 +2136,55 @@ type validity_starts_core_names = {
   validity_range_fields_k : string;
   validity_range_fields : string;
   validity_lower_data_k : string;
-  validity_lower_data : string;
   validity_lower_k : string;
-  validity_lower : string;
   validity_compare_k : string;
-  validity_compare : string;
+  validity_arity_tail1_k : string;
+  validity_arity_tail1 : string;
+  validity_arity_tail2_k : string;
+  validity_arity_tail2 : string;
+  validity_arity_exact_k : string;
+  validity_arity_exact : string;
+  validity_arity_lower_data : string;
+  validity_arity_lower : string;
+  validity_arity_compare : string;
 }
 
 (** Constructor tag of [Sc_fixture.data_teaching_valid_range].  The fragment
     consumes that deliberately narrow teaching schema, not arbitrary Data. *)
 let teaching_valid_range_constr_tag = 0
+
+type validity_private_names = {
+  validity_arity_tail1_k : string;
+  validity_arity_tail1 : string;
+  validity_arity_tail2_k : string;
+  validity_arity_tail2 : string;
+  validity_arity_exact_k : string;
+  validity_arity_exact : string;
+  validity_arity_lower_data : string;
+  validity_arity_lower : string;
+  validity_arity_compare : string;
+}
+
+let allocate_validity_private_names b =
+  let* arity_lower_data = fresh_private b ~preferred:"a4g0" in
+  let* arity_tail1_k = fresh_private b ~preferred:"a4g1" in
+  let* arity_tail1 = fresh_private b ~preferred:"a4g2" in
+  let* arity_tail2_k = fresh_private b ~preferred:"a4g3" in
+  let* arity_tail2 = fresh_private b ~preferred:"a4g4" in
+  let* arity_exact_k = fresh_private b ~preferred:"a4g5" in
+  let* arity_exact = fresh_private b ~preferred:"a4g6" in
+  let* arity_lower = fresh_private b ~preferred:"a4g7" in
+  let* arity_compare = fresh_private b ~preferred:"a4g8" in
+  Ok
+    { validity_arity_tail1_k = arity_tail1_k;
+      validity_arity_tail1 = arity_tail1;
+      validity_arity_tail2_k = arity_tail2_k;
+      validity_arity_tail2 = arity_tail2;
+      validity_arity_exact_k = arity_exact_k;
+      validity_arity_exact = arity_exact;
+      validity_arity_lower_data = arity_lower_data;
+      validity_arity_lower = arity_lower;
+      validity_arity_compare = arity_compare }
 
 let validity_starts_at_or_after_core ~sp ~deadline ~reject ~success
     ~valid_range_data (names : validity_starts_core_names) =
@@ -2097,21 +2197,39 @@ let validity_starts_at_or_after_core ~sp ~deadline ~reject ~success
   let range_fields_k = names.validity_range_fields_k in
   let range_fields = names.validity_range_fields in
   let lower_data_k = names.validity_lower_data_k in
-  let lower_data = names.validity_lower_data in
   let lower_k = names.validity_lower_k in
-  let lower = names.validity_lower in
   let compare_k = names.validity_compare_k in
-  let compare = names.validity_compare in
+  let arity_tail1_k = names.validity_arity_tail1_k in
+  let arity_tail1 = names.validity_arity_tail1 in
+  let arity_tail2_k = names.validity_arity_tail2_k in
+  let arity_tail2 = names.validity_arity_tail2 in
+  let arity_exact_k = names.validity_arity_exact_k in
+  let arity_exact = names.validity_arity_exact in
+  let arity_lower_data = names.validity_arity_lower_data in
+  let arity_lower = names.validity_arity_lower in
+  let arity_compare = names.validity_arity_compare in
   let fields_body =
     Cps_builder.letcont sp range_fields_k [ range_fields ]
-      (Cps_builder.letcont sp lower_data_k [ lower_data ]
-         (Cps_builder.letcont sp lower_k [ lower ]
-            (Cps_builder.letcont sp compare_k [ compare ]
-               (Cps_builder.if_ sp (v sp compare) success.body
-                  (Cps_builder.error sp reject))
-               (Cps_builder.prim sp C.PLte
-                  [ i sp deadline; v sp lower ] compare_k))
-            (Cps_builder.prim sp C.PUnIData [ v sp lower_data ] lower_k))
+      (Cps_builder.letcont sp lower_data_k [ arity_lower_data ]
+         (Cps_builder.letcont sp arity_tail1_k [ arity_tail1 ]
+            (Cps_builder.letcont sp arity_tail2_k [ arity_tail2 ]
+               (Cps_builder.letcont sp arity_exact_k [ arity_exact ]
+                  (Cps_builder.if_ sp (v sp arity_exact)
+                     (Cps_builder.letcont sp lower_k [ arity_lower ]
+                        (Cps_builder.letcont sp compare_k [ arity_compare ]
+                           (Cps_builder.if_ sp (v sp arity_compare) success.body
+                              (Cps_builder.error sp reject))
+                           (Cps_builder.prim sp C.PLte
+                              [ i sp deadline; v sp arity_lower ] compare_k))
+                        (Cps_builder.prim sp C.PUnIData
+                           [ v sp arity_lower_data ] lower_k))
+                     (Cps_builder.error sp reject))
+                  (Cps_builder.prim sp C.PNullList [ v sp arity_tail2 ]
+                     arity_exact_k))
+               (Cps_builder.prim sp C.PTailList [ v sp arity_tail1 ]
+                  arity_tail2_k))
+            (Cps_builder.prim sp C.PTailList [ v sp range_fields ]
+               arity_tail1_k))
          (Cps_builder.prim sp C.PHeadList [ v sp range_fields ] lower_data_k))
       (Cps_builder.prim sp C.PSndPair [ v sp range_pair ] range_fields_k)
   in
@@ -2156,11 +2274,9 @@ let validity_starts_at_or_after_in_context ~context ~deadline ~site ~reject
   let* lower_data_k =
     fresh b ~role:"validity_lower_data_k" ~index:0 site
   in
-  let* lower_data = fresh b ~role:"validity_lower_data" ~index:0 site in
   let* lower_k = fresh b ~role:"validity_lower_k" ~index:0 site in
-  let* lower = fresh b ~role:"validity_lower" ~index:0 site in
   let* compare_k = fresh b ~role:"validity_compare_k" ~index:0 site in
-  let* compare = fresh b ~role:"validity_compare" ~index:0 site in
+  let* private_names = allocate_validity_private_names b in
   let names =
     { validity_range_uc_k = range_uc_k; validity_range_pair = range_pair;
       validity_range_tag_k = range_tag_k; validity_range_tag = range_tag;
@@ -2168,10 +2284,17 @@ let validity_starts_at_or_after_in_context ~context ~deadline ~site ~reject
       validity_range_tag_equal = range_tag_equal;
       validity_range_fields_k = range_fields_k;
       validity_range_fields = range_fields;
-      validity_lower_data_k = lower_data_k;
-      validity_lower_data = lower_data; validity_lower_k = lower_k;
-      validity_lower = lower; validity_compare_k = compare_k;
-      validity_compare = compare }
+      validity_lower_data_k = lower_data_k; validity_lower_k = lower_k;
+      validity_compare_k = compare_k;
+      validity_arity_tail1_k = private_names.validity_arity_tail1_k;
+      validity_arity_tail1 = private_names.validity_arity_tail1;
+      validity_arity_tail2_k = private_names.validity_arity_tail2_k;
+      validity_arity_tail2 = private_names.validity_arity_tail2;
+      validity_arity_exact_k = private_names.validity_arity_exact_k;
+      validity_arity_exact = private_names.validity_arity_exact;
+      validity_arity_lower_data = private_names.validity_arity_lower_data;
+      validity_arity_lower = private_names.validity_arity_lower;
+      validity_arity_compare = private_names.validity_arity_compare }
   in
   let body =
     validity_starts_at_or_after_core ~sp ~deadline ~reject ~success
@@ -2201,11 +2324,9 @@ let validity_starts_at_or_after ~scope ~context_var ~deadline ~site ~reject
   let* range_fields_k = fresh b ~role:"validity_range_fields_k" ~index:0 site in
   let* range_fields = fresh b ~role:"validity_range_fields" ~index:0 site in
   let* lower_data_k = fresh b ~role:"validity_lower_data_k" ~index:0 site in
-  let* lower_data = fresh b ~role:"validity_lower_data" ~index:0 site in
   let* lower_k = fresh b ~role:"validity_lower_k" ~index:0 site in
-  let* lower = fresh b ~role:"validity_lower" ~index:0 site in
   let* compare_k = fresh b ~role:"validity_compare_k" ~index:0 site in
-  let* compare = fresh b ~role:"validity_compare" ~index:0 site in
+  let* private_names = allocate_validity_private_names b in
   let* cn = context_names b site in
   let* after_field = tails b site ~from_var:cn.ti_fields ~n:7 ~k:at7_k in
   let names =
@@ -2218,11 +2339,17 @@ let validity_starts_at_or_after ~scope ~context_var ~deadline ~site ~reject
       validity_range_fields_k = range_fields_k;
       validity_range_fields = range_fields;
       validity_lower_data_k = lower_data_k;
-      validity_lower_data = lower_data;
       validity_lower_k = lower_k;
-      validity_lower = lower;
       validity_compare_k = compare_k;
-      validity_compare = compare }
+      validity_arity_tail1_k = private_names.validity_arity_tail1_k;
+      validity_arity_tail1 = private_names.validity_arity_tail1;
+      validity_arity_tail2_k = private_names.validity_arity_tail2_k;
+      validity_arity_tail2 = private_names.validity_arity_tail2;
+      validity_arity_exact_k = private_names.validity_arity_exact_k;
+      validity_arity_exact = private_names.validity_arity_exact;
+      validity_arity_lower_data = private_names.validity_arity_lower_data;
+      validity_arity_lower = private_names.validity_arity_lower;
+      validity_arity_compare = private_names.validity_arity_compare }
   in
   let core =
     Cps_builder.letcont sp at7_k [ at7 ]

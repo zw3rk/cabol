@@ -39,3 +39,15 @@
   cabol.karda
   zarith
   ounit2))
+
+; S-01 exact validity arity must be accepted and evaluated by real PluC.
+(executable
+ (name test_validity_arity_pluc)
+ (libraries
+  cabol.backend
+  cabol.kernel
+  cabol.uplc
+  cabol.pascard
+  cabol.adabasic
+  ounit2
+  unix))

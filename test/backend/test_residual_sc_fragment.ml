@@ -179,6 +179,15 @@ let config () =
 let compile fragment locs =
   Compile.compile_from_cps (config ()) (make_input fragment locs)
 
+let compile_with_context context_var fragment locs =
+  let input =
+    { (make_input fragment locs) with
+      program =
+        Cps_builder.program ~name:"A4G-S1-capture" ~params:[ context_var ]
+          ~body:(F.term fragment) () }
+  in
+  Compile.compile_from_cps (config ()) input
+
 let data_i n = U.I (Z.of_int n)
 let data_b s = U.B (Bytes.of_string s)
 let data_list xs = U.DataList xs
@@ -269,6 +278,8 @@ let with_txinfo_tag tag =
 
 let context ~outputs ~signatories ~lower =
   context_data ~outputs ~signatories:(List.map data_b signatories) ~lower
+
+let teaching_valid_range_with_fields fields = data_constr 0 fields
 
 let output ~address ~lovelace =
   Cabol_kernel.Sc_fixture.data_teaching_txout ~address ~lovelace ()
@@ -612,6 +623,125 @@ let test_composed_evaluation _ =
   let empty_paid, _ = assert_artifacts (fragment ~minimum:0 ()) "a4g-s1-empty.uplc" in
   assert_success_eval empty_paid empty;
   assert_no_tselect (F.term (fragment ()))
+
+let test_validity_inner_arity_standalone _ =
+  let sc = scope () in
+  let done_f = get (F.unit_success ~scope:sc ~site:(site "arity-done" 60)) in
+  let validity =
+    get
+      (F.validity_starts_at_or_after ~scope:sc ~context_var:"ctx"
+         ~deadline:100 ~site:(site "arity-validity" 61) ~reject:"bad range"
+         ~success:done_f)
+  in
+  let arts, locs = assert_artifacts validity "validity-arity-standalone.uplc" in
+  assert_equal (Some (loc 61 2)) (List.assoc_opt "arity-validity" locs.loc_map);
+  let valid = context ~outputs:[] ~signatories:[] ~lower:100 in
+  let with_range fields =
+    context_with_redeemer ~redeemer:(data_b "arity")
+      ~valid_range:(teaching_valid_range_with_fields fields) ~outputs:[]
+      ~signatories:[] ~lower:100
+  in
+  assert_success_eval arts valid;
+  assert_success_eval arts (with_range [ data_i 100; data_i 200 ]);
+  assert_failure_eval arts (with_outer_tag 1 valid);
+  assert_failure_eval arts (with_txinfo_tag 1 valid);
+  assert_failure_eval arts
+    (context_with_redeemer ~redeemer:(data_b "arity") ~valid_range:(data_i 7)
+       ~outputs:[] ~signatories:[] ~lower:100);
+  assert_failure_eval arts (with_range []);
+  assert_failure_eval arts (with_range [ data_i 100 ]);
+  assert_failure_eval arts (with_range [ data_i 100; data_i 200; data_i 300 ])
+
+let test_validity_inner_arity_composed _ =
+  let arts, locs =
+    assert_artifacts (fragment ~minimum:0 ()) "validity-arity-composed.uplc"
+  in
+  assert_equal (Some (loc 30 2)) (List.assoc_opt "validity" locs.loc_map);
+  let outputs = [ output ~address:"other" ~lovelace:9 ] in
+  let with_range fields =
+    context_with_redeemer ~redeemer:(data_b "arity")
+      ~valid_range:(teaching_valid_range_with_fields fields) ~outputs
+      ~signatories:[ data_b "ben" ] ~lower:100
+  in
+  assert_success_eval arts (with_range [ data_i 100; data_i 200 ]);
+  assert_failure_eval arts (with_range []);
+  assert_failure_eval arts (with_range [ data_i 100 ]);
+  assert_failure_eval arts (with_range [ data_i 100; data_i 200; data_i 300 ])
+
+let test_validity_private_names _ =
+  List.iter
+    (fun context_var ->
+      let sc = scope () in
+      let done_f = get (F.unit_success ~scope:sc ~site:(site "names-done" 65)) in
+      let signer =
+        get
+          (F.signer_present ~scope:sc ~context_var ~pkh:(Bytes.of_string "ben")
+             ~site:(site "names-signer" 66) ~reject:"missing signer"
+             ~success:done_f)
+      in
+      let validity =
+        get
+          (F.validity_starts_at_or_after ~scope:sc ~context_var ~deadline:100
+             ~site:(site "names-validity" 67) ~reject:"too early"
+             ~success:signer)
+      in
+      let locs = get (F.to_source_map_locs ~output_file:"names.uplc" validity) in
+      let out = compile_with_context context_var validity locs in
+      let arts =
+        match out.artifacts with
+        | Some x -> x
+        | None ->
+            assert_failure
+              (String.concat "\n" (List.map Diagnostic.to_string out.diagnostics))
+      in
+      assert_success_eval arts (context ~outputs:[] ~signatories:[ "ben" ] ~lower:100);
+      let compact = Option.value ~default:arts.uplc_text arts.uplc_compact_text in
+      assert_bool "no underscore-prefixed private binder is emitted"
+        (not (contains ~needle:"(__" compact));
+      List.iter
+        (fun private_name ->
+          assert_bool "private name is absent from public evidence"
+            (not (List.mem private_name locs.use_site_names));
+          assert_bool "private name is absent from public source map"
+            (not (List.mem_assoc private_name locs.loc_map)))
+        [ "a4g0"; "a4g1"; "a4g2"; "a4g3"; "a4g4"; "a4g5"; "a4g6";
+          "a4g7"; "a4g8" ];
+      assert_bool "legal private names are emitted" (contains ~needle:"a4g" compact);
+      assert_bool "no underscore-prefixed private names are emitted"
+        (not (contains ~needle:"__" compact)))
+    [ "a4g0"; "a4g1" ]
+
+let test_validity_private_fallback_and_determinism _ =
+  let sc = scope () in
+  let done_f = get (F.unit_success ~scope:sc ~site:(site "nested-done" 68)) in
+  let inner =
+    get
+      (F.validity_starts_at_or_after ~scope:sc ~context_var:"ctx"
+         ~deadline:100 ~site:(site "inner-validity" 69) ~reject:"inner early"
+         ~success:done_f)
+  in
+  let outer =
+    get
+      (F.validity_starts_at_or_after ~scope:sc ~context_var:"ctx"
+         ~deadline:100 ~site:(site "outer-validity" 70) ~reject:"outer early"
+         ~success:inner)
+  in
+  let locs = get (F.to_source_map_locs ~output_file:"nested.uplc" outer) in
+  let out1 = compile outer locs in
+  let out2 = compile outer locs in
+  let artifact = function
+    | { Compile.artifacts = Some x; _ } -> x
+    | out ->
+        assert_failure
+          (String.concat "\n" (List.map Diagnostic.to_string out.diagnostics))
+  in
+  let a1 = artifact out1 in
+  let a2 = artifact out2 in
+  assert_equal a1.uplc_text a2.uplc_text;
+  assert_equal a1.uplc_compact_text a2.uplc_compact_text;
+  let compact = Option.value ~default:a1.uplc_text a1.uplc_compact_text in
+  assert_bool "fallback private binder is legal and emitted"
+    (contains ~needle:"a4g9" compact)
 
 let test_paid_boundaries _ =
   let malformed = data_i 99 in
@@ -1354,9 +1484,8 @@ let decoded_validity_generated () =
       ("validity_range_tag_equals_k", 0);
       ("validity_range_tag_equals", 0);
       ("validity_range_fields_k", 0); ("validity_range_fields", 0);
-      ("validity_lower_data_k", 0); ("validity_lower_data", 0);
-      ("validity_lower_k", 0); ("validity_lower", 0);
-      ("validity_compare_k", 0); ("validity_compare", 0) ]
+      ("validity_lower_data_k", 0); ("validity_lower_k", 0);
+      ("validity_compare_k", 0) ]
 
 let decoded_validity_generated_at site_name =
   generated_at site_name
@@ -1365,9 +1494,8 @@ let decoded_validity_generated_at site_name =
       ("validity_range_tag_equals_k", 0);
       ("validity_range_tag_equals", 0);
       ("validity_range_fields_k", 0); ("validity_range_fields", 0);
-      ("validity_lower_data_k", 0); ("validity_lower_data", 0);
-      ("validity_lower_k", 0); ("validity_lower", 0);
-      ("validity_compare_k", 0); ("validity_compare", 0) ]
+      ("validity_lower_data_k", 0); ("validity_lower_k", 0);
+      ("validity_compare_k", 0) ]
 
 let paid_adapter_roles =
   [ ("paid_outputs_list_k", 0); ("paid_outputs_list", 0);
@@ -2524,6 +2652,11 @@ let suite =
   >::: [ "validation is total" >:: test_validation_total;
          "duplicate names are total" >:: test_duplicate_names_total;
          "composed evaluation" >:: test_composed_evaluation;
+         "validity inner arity standalone" >:: test_validity_inner_arity_standalone;
+         "validity inner arity composed" >:: test_validity_inner_arity_composed;
+         "validity private names" >:: test_validity_private_names;
+         "validity private fallback and determinism"
+         >:: test_validity_private_fallback_and_determinism;
          "paid boundaries" >:: test_paid_boundaries;
          "paid shape and ordering" >:: test_paid_shape_and_order;
          "redeemer dispatch validation" >:: test_dispatch_validation;

@@ -216,7 +216,7 @@ test-class-a-family: ## Class A UPLC identity on CABOL family fixture set (M4)
 	@bash lode/language-family/m4/scripts/class-a-family-fixtures.sh \
 		"$${CLASS_A_OUT:-.scratch/class-a-family}"
 
-.PHONY: test-family-portfolio test-family-native-identity
+.PHONY: test-family-portfolio test-family-native-identity test-validity-arity-pluc
 test-family-portfolio: ## Wave 10 family multi-language portfolio observational tests
 	@echo "Running family portfolio tests (test/family/test_portfolio)..."
 	@dune build @test/family/runtest --force 2>/dev/null || true
@@ -225,6 +225,11 @@ test-family-portfolio: ## Wave 10 family multi-language portfolio observational 
 test-family-native-identity: ## Native checked/planned four-language identity harness
 	@echo "Running native family identity tests (test/family/test_native_identity)..."
 	@dune exec test/family/test_native_identity.exe -- -runner sequential -verbose true
+
+test-validity-arity-pluc: ## S-01 retained family artifacts through real PluC
+	@command -v pluc >/dev/null 2>&1 || { echo "ERROR: pluc is required for test-validity-arity-pluc" >&2; exit 1; }
+	@echo "Running S-01 real PluC validity-arity gate..."
+	@dune exec test/family/test_validity_arity_pluc.exe
 
 test-integration: ## Run integration tests only
 	@echo "Running integration tests..."

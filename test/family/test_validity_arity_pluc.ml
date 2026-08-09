@@ -1,0 +1,194 @@
+(* S-01 integration gate: retained family artifacts must pass the real PluC
+   parser and evaluator with the ScriptContext/Data ABI used by the routes. *)
+
+open OUnit2
+
+module Arts = Cabol_backend.Backend_artifacts
+module Diag = Cabol_backend.Diagnostic
+module Fixture = Cabol_kernel.Sc_fixture
+
+type capture = { status : int; stdout : string; stderr : string }
+
+let root =
+  let rec find_from directory =
+    if Sys.file_exists (Filename.concat directory "examples/family/PORTFOLIO.md")
+    then directory
+    else
+      let parent = Filename.dirname directory in
+      if parent = directory then
+        failwith "cannot find project root containing examples/family/PORTFOLIO.md"
+      else find_from parent
+  in
+  find_from (Sys.getcwd ())
+
+let family_path parts =
+  List.fold_left Filename.concat root ("examples" :: "family" :: parts)
+
+let read_file path = In_channel.with_open_text path In_channel.input_all
+
+let read_binary path =
+  In_channel.with_open_bin path In_channel.input_all
+
+let contains text needle =
+  let n = String.length needle in
+  let rec loop index =
+    if index + n > String.length text then false
+    else if String.sub text index n = needle then true
+    else loop (index + 1)
+  in
+  n = 0 || loop 0
+
+let run_command command =
+  let stdout_path = Filename.temp_file "s01_pluc_" ".stdout" in
+  let stderr_path = Filename.temp_file "s01_pluc_" ".stderr" in
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter
+        (fun path -> try Sys.remove path with Sys_error _ -> ())
+        [ stdout_path; stderr_path ])
+    (fun () ->
+      let shell_command =
+        Printf.sprintf "%s > %s 2> %s" command (Filename.quote stdout_path)
+          (Filename.quote stderr_path)
+      in
+      let status = Sys.command shell_command in
+      { status; stdout = read_binary stdout_path; stderr = read_file stderr_path })
+
+let require_pluc () =
+  if Sys.command "command -v pluc >/dev/null 2>&1" <> 0 then
+    assert_failure
+      "S-01 PluC gate requires pluc on PATH; refusing to silently skip"
+
+let pluc_version () =
+  let output_path = Filename.temp_file "s01_pluc_" ".version" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove output_path with Sys_error _ -> ())
+    (fun () ->
+      let status =
+        Sys.command
+          (Printf.sprintf "pluc --version > %s 2>&1" (Filename.quote output_path))
+      in
+      assert_equal ~msg:"pluc --version" 0 status;
+      String.trim (read_file output_path))
+
+let replace_all text needle replacement =
+  let n = String.length needle in
+  let b = Buffer.create (String.length text) in
+  let rec loop index =
+    if index >= String.length text then ()
+    else if index + n <= String.length text && String.sub text index n = needle
+    then (Buffer.add_string b replacement; loop (index + n))
+    else (Buffer.add_char b text.[index]; loop (index + 1))
+  in
+  if n = 0 then text else (loop 0; Buffer.contents b)
+
+let pluc_data data =
+  let rendered =
+    Format.asprintf "(con data %a)" Cabol_uplc.Uplc_pp.pp_data data
+  in
+  List.fold_left
+    (fun text (from_, to_) -> replace_all text from_ to_)
+    rendered
+    [ ("(constr ", "(Constr "); ("(map ", "(Map ");
+      ("(list ", "(List "); ("(i ", "(I "); ("(b ", "(B ") ]
+
+let context ~lower =
+  Fixture.to_script_context_data ~signatories:[ "ben" ] ~validity_lower:lower
+    ~output_addrs:[ ("ben", 50) ] (Fixture.c01_accept_fixture ())
+
+let artifact_or_fail label (outcome : Cabol_backend.Compile.compile_outcome) =
+  match outcome.artifacts with
+  | Some arts -> arts
+  | None ->
+      assert_failure
+        (Printf.sprintf "%s did not produce an artifact: %s" label
+           (String.concat "; "
+              (List.map Diag.to_string outcome.diagnostics)))
+
+let compile route path source =
+  match route with
+  | `AdaBasic ->
+      artifact_or_fail ("AdaBasic " ^ path)
+        (Cabol_adabasic.Surface.parse_and_compile source)
+  | `PasCard ->
+      artifact_or_fail ("PasCard " ^ path) (Cabol_pascard.Pascard.compile_source source)
+
+let run_artifact ?(costs = false) ~label (arts : Arts.t) data =
+  let source_path = Filename.temp_file "s01_pluc_" ".uplc" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove source_path with Sys_error _ -> ())
+    (fun () ->
+      let output = open_out_bin source_path in
+      Fun.protect ~finally:(fun () -> close_out_noerr output)
+        (fun () -> output_string output arts.uplc_text);
+      let command =
+        String.concat " "
+          ([ "pluc"; "--timeout"; "15" ]
+          @ (if costs then [ "--costs-stdout" ] else [])
+          @ [ "--arg";
+            Filename.quote (pluc_data data); Filename.quote source_path ]
+          )
+      in
+      let result = run_command command in
+      Printf.printf "%s status=%d stderr=%s\n%!" label result.status
+        (String.trim result.stderr);
+      result)
+
+let assert_pluc_pair ~label arts =
+  let positive =
+    run_artifact ~costs:true ~label:(label ^ " positive") arts
+      (context ~lower:1000)
+  in
+  assert_equal ~msg:(label ^ " positive PluC evaluation") 0 positive.status;
+  assert_bool (label ^ " positive result is unit success")
+    (contains positive.stdout "(con unit ())");
+  assert_bool (label ^ " positive PluC cost")
+    (contains positive.stdout "cpu:" && contains positive.stdout "mem:");
+  let negative = run_artifact ~label:(label ^ " negative") arts (context ~lower:999) in
+  assert_bool (label ^ " early-validity context rejects") (negative.status <> 0);
+  assert_bool (label ^ " rejection is a PluC evaluation error")
+    (contains (negative.stdout ^ negative.stderr) "Evaluation error")
+
+let assert_flat_parses ~label (arts : Arts.t) =
+  let source_path = Filename.temp_file "s01_pluc_" ".uplc" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove source_path with Sys_error _ -> ())
+    (fun () ->
+      let output = open_out_bin source_path in
+      Fun.protect ~finally:(fun () -> close_out_noerr output)
+        (fun () -> output_string output arts.uplc_text);
+      let result =
+        run_command
+          (String.concat " "
+             [ "pluc"; "--echo"; "--output-format"; "flat";
+               Filename.quote source_path ])
+      in
+      assert_equal ~msg:(label ^ " PluC flat parse") 0 result.status;
+      assert_bool (label ^ " flat output is nonempty") (result.stdout <> ""))
+
+let check_case ~label route relative_path =
+  let path = family_path relative_path in
+  let arts = compile route path (read_file path) in
+  assert_flat_parses ~label arts;
+  assert_pluc_pair ~label arts
+
+let test_retained_routes _ =
+  require_pluc ();
+  Printf.printf "S-01 PluC version: %s\n%!" (pluc_version ());
+  check_case ~label:"AdaBasic FC01 Claim"
+    `AdaBasic [ "contracts"; "FC01-vesting"; "adabasic"; "claim.abas" ];
+  check_case ~label:"AdaBasic FC05 Claim"
+    `AdaBasic
+    [ "contracts"; "FC05-vault-claim-cancel"; "adabasic"; "claim.abas" ];
+  check_case ~label:"PasCard FC01 Claim"
+    `PasCard [ "contracts"; "FC01-vesting"; "pascard"; "claim.pascard" ];
+  check_case ~label:"PasCard FC05 Claim"
+    `PasCard
+    [ "contracts"; "FC05-vault-claim-cancel"; "pascard"; "claim.pascard" ];
+  (* This is the shared family portfolio seam, not an inline duplicate. *)
+  check_case ~label:"AdaBasic checked-in portfolio FC01"
+    `AdaBasic [ "contracts"; "FC01-vesting"; "adabasic"; "port.abas" ]
+
+let suite = "validity-arity-pluc" >::: [ "retained routes" >:: test_retained_routes ]
+
+let () = run_test_tt_main suite
