@@ -1152,25 +1152,120 @@ let contains_ci hay needle =
   in
   nn = 0 || scan 0
 
-(** Prefer successfully parsed nonempty canonical programs; the type layer
-    supplies their located diagnostics and the lowering gap fails closed.
+let public_fc03_guard_id = "karda-public-fc03"
+let public_fc03_maximum = Z.of_int 8
+let public_fc03_default_path = "karda-surface.karda"
+
+(* This is deliberately only a dispatch predicate.  It mirrors the six
+   parsed FC03 forms without lowering them; [Fc03_live.lower_source] remains
+   the single owner of schema construction, Typed validation, Array IR
+   lowering, strict graph extraction, limits, and the live residual compiler.
+   Dispatch therefore cannot be selected by source substrings, filenames, or
+   legacy vector keywords. *)
+let is_syntax_fc03_shape (program : Syntax.program) : bool =
+  let named name expression =
+    match expression.Syntax.node with
+    | Syntax.Name actual -> String.equal name actual
+    | _ -> false
+  in
+  let projection path expression =
+    match expression.Syntax.node with
+    | Syntax.Projection actual -> actual = path
+    | _ -> false
+  in
+  let binding name = function
+    | { Syntax.node = Syntax.Binding value; _ } ->
+        if String.equal name value.name.node then Some value.value else None
+    | _ -> None
+  in
+  match program with
+  | [ authorized; signed; votes; count; enough;
+      { Syntax.node = Syntax.Require require; _ } ] ->
+      let authorized_form =
+        match binding "authorized" authorized with
+        | Some { Syntax.node = Syntax.Array_literal values; _ } ->
+            List.for_all
+              (fun value ->
+                match value.Syntax.node with
+                | Syntax.String_literal _ -> true
+                | _ -> false)
+              values
+        | _ -> false
+      in
+      let signed_form =
+        match binding "signed" signed with
+        | Some { Syntax.node = Syntax.Membership (left, right); _ } ->
+            named "authorized" left
+            && projection [ "tx"; "signatories" ] right
+        | _ -> false
+      in
+      let votes_form =
+        match binding "votes" votes with
+        | Some { Syntax.node = Syntax.Int_each operand; _ } ->
+            named "signed" operand
+        | _ -> false
+      in
+      let count_form =
+        match binding "count" count with
+        | Some { Syntax.node = Syntax.Reduction (Syntax.Sum, operand); _ } ->
+            named "votes" operand
+        | _ -> false
+      in
+      let enough_form =
+        match binding "enough" enough with
+        | Some { Syntax.node = Syntax.Greater_equal (left, right); _ } ->
+            named "count" left
+            && (match right.Syntax.node with
+                | Syntax.Integer_literal _ -> true
+                | _ -> false)
+        | _ -> false
+      in
+      authorized_form && signed_form && votes_form && count_form && enough_form
+      && named "enough" require.predicate
+  | _ -> false
+
+let canonical_fc03_candidate (program : Syntax.program) : bool =
+  match program with
+  | [] -> false
+  | _ when is_syntax_fc03_shape program -> true
+  | _ ->
+      (* Preserve K1B's exact ordinary typed errors for non-FC03 canonical
+         programs before the fail-closed remainder. *)
+      (match Typed.check_program program with
+       | Error error -> raise (Invalid_argument (Typed.string_of_error error))
+       | Ok _ -> false)
+
+(** Prefer the bounded, structurally recognized canonical FC03 plan and route
+    it through the existing live teaching-ScriptContext residual.  Remaining
+    well-typed canonical programs retain the exact K1B fail-closed diagnostic.
     Otherwise preserve the vector residual SC → TABLE/SCHEMA residual path.
     A source containing a vector candidate never falls back after a vector
     diagnostic. Fixture residual demos stamp Fixture_residual. *)
-let compile_auto ?(name = "Karda-surface-residual") (src : string) :
+let compile_auto ?(name = "Karda-surface-residual")
+    ?(path = public_fc03_default_path) (src : string) :
     Compile.compile_outcome =
   match Syntax.parse src with
-  | Ok ((first_statement :: _) as canonical_program) ->
-      (match Typed.check_program canonical_program with
-       | Error error -> raise (Invalid_argument (Typed.string_of_error error))
-       | Ok _ ->
-           let error : Typed.error =
-             { code = "KARD-E2213";
-               span = first_statement.Syntax.span;
-               message =
-                 "canonical lowering through Surface.compile_auto is not yet supported" }
-           in
-           raise (Invalid_argument (Typed.string_of_error error)))
+  | Ok ((first_statement :: _) as program) ->
+      if canonical_fc03_candidate program then
+        (match
+           Fc03_live.lower_source ~path ~guard_id:public_fc03_guard_id
+             ~maximum:public_fc03_maximum src
+         with
+         | Error error -> raise (Invalid_argument (Fc03_live.string_of_error error))
+         | Ok plan ->
+             (match Fc03_live.compile plan with
+              | Error error ->
+                  raise (Invalid_argument (Fc03_live.string_of_error error))
+              | Ok compiled ->
+                  { artifacts = Some (Fc03_live.artifact compiled); diagnostics = [] }))
+      else
+        let error : Typed.error =
+          { code = "KARD-E2213";
+            span = first_statement.Syntax.span;
+            message =
+              "canonical lowering through Surface.compile_auto is not yet supported" }
+        in
+        raise (Invalid_argument (Typed.string_of_error error))
   | Ok [] | Error _ ->
       let residual_mode =
         if contains_ci src "fixture-residual" || contains_ci src "mode: fixture" then

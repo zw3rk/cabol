@@ -32,6 +32,58 @@ module KT = Karda.Typed
 let canonical_unsupported_message =
   "canonical lowering through Surface.compile_auto is not yet supported"
 
+let public_fc03_source =
+  "authorized: [\"alice\"; \"bob\"; \"carol\"]\n\
+   signed: authorized in tx.signatories\n\
+   votes: int' signed\n\
+   count: +/ votes\n\
+   enough: count >= 2\n\
+   require[\"at least two authorized signers\"] enough"
+
+let public_fc03_path = "test/karda/public-fc03.karda"
+let public_fc03_guard_id = "karda-public-fc03"
+let public_fc03_maximum = Z.of_int 8
+
+let public_fc03_span_loc ~path (span : KS.span) =
+  { Cabol_common.Ast.filename = path;
+    line_start = span.start_pos.line;
+    line_end = span.end_pos.line;
+    col_start = span.start_pos.column - 1;
+    col_end = span.end_pos.column - 1 }
+
+let public_fc03_stable_sites plan =
+  let module I = Karda.Array_ir in
+  match I.operations (Karda.Fc03_live.array_plan plan) with
+  | [ _authorized; signed; votes; count; enough; terminal ] ->
+      let votes_count_span =
+        { KS.start_pos = (I.span votes).start_pos;
+          end_pos = (I.span count).end_pos }
+      in
+      List.map
+        (fun (name, span) -> (name, public_fc03_span_loc ~path:public_fc03_path span))
+        [ ("signed", I.span signed); ("signed-live-fused", I.span signed);
+          ("signed-overflow", I.span signed);
+          ("votes-count-fused", votes_count_span);
+          ("enough", I.span enough); ("require", I.span terminal) ]
+  | _ -> assert_failure "K1C FC03 operation count changed"
+
+let public_fc03_byte_encoding value =
+  Cabol_uplc.Uplc_pp.hex_of_bytes (Bytes.of_string value)
+
+let public_fc03_decode_source_map artifact =
+  match artifact.Backend_artifacts.source_map_v3 with
+  | None -> assert_failure "K1C emitted source map missing"
+  | Some source_map ->
+      (match
+         Cabol_backend.Source_map_v3.decode
+           ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty source_map
+       with
+       | Ok decoded -> decoded
+       | Error error ->
+           assert_failure
+             ("K1C emitted source map v3 decode failed: "
+              ^ Cabol_backend.Source_map_v3.error_to_string error))
+
 type semantic_expr =
   | Semantic_string of string
   | Semantic_integer of Z.t
@@ -5778,6 +5830,45 @@ let test_cli_compile_auto_canonical_diagnostic _ =
       assert_bool "canonical CLI diagnostic has no surface fallback"
         (not (contains_sub ~sub:"karda surface" (String.lowercase_ascii output))))
 
+let test_k1c_cli_compile_canonical_fc03 _ =
+  skip_if (not (Sys.file_exists karda_exe)) "karda_main.exe not built";
+  let tmp = Filename.temp_file "karda_cli_fc03" ".karda" in
+  let out_tmp = tmp ^ ".uplc" in
+  let log_tmp = tmp ^ ".out" in
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter (fun path -> try Sys.remove path with _ -> ())
+        [ tmp; out_tmp; log_tmp ])
+    (fun () ->
+      let oc = open_out tmp in
+      output_string oc public_fc03_source;
+      close_out oc;
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s -o %s >%s 2>&1"
+             (Filename.quote karda_exe) (Filename.quote tmp)
+             (Filename.quote out_tmp) (Filename.quote log_tmp))
+      in
+      assert_equal ~printer:string_of_int 0 status;
+      let ic = open_in log_tmp in
+      let len = in_channel_length ic in
+      let buf = Bytes.create len in
+      really_input ic buf 0 len;
+      close_in ic;
+      let output = Bytes.sub_string buf 0 len in
+      assert_bool "K1C CLI prints residual stamp"
+        (contains_sub ~sub:"stamp=[RESIDUAL-SC] ok" output);
+      assert_bool "K1C CLI does not print legacy signer-count"
+        (not (contains_sub ~sub:"signer-count" (String.lowercase_ascii output)));
+      assert_bool "K1C CLI does not print legacy surface error"
+        (not (contains_sub ~sub:"karda surface" (String.lowercase_ascii output)));
+      assert_bool "K1C CLI writes live artifact"
+        (Sys.file_exists out_tmp
+         && (let ic = open_in out_tmp in
+             let size = in_channel_length ic in
+             close_in ic;
+             size > 0)))
+
 (** {1 K5 — examples/karda fixtures compile (DEF-021)} *)
 
 (** The [examples/karda/] directory. Resolved from the project root found by
@@ -6130,6 +6221,191 @@ let assert_surface_artifacts ~label
        (Backend_artifacts.cli_stamp_of_option arts.residual_mode);
       arts
 
+let compile_auto_with_path path source =
+  try Ok (Surface.compile_auto ~path source) with
+  | Invalid_argument msg -> Error msg
+
+let public_fc03_artifact ~label out =
+  let artifact = assert_surface_artifacts ~label out in
+  assert_equal ~msg:(label ^ ": no public diagnostics") [] out.diagnostics;
+  artifact
+
+let test_k1c_public_fc03_surface _ =
+  let artifact =
+    public_fc03_artifact ~label:"K1C public FC03"
+      (Surface.compile_auto ~path:public_fc03_path public_fc03_source)
+  in
+  assert_equal (Some Backend_artifacts.Residual) artifact.residual_mode
+
+let test_k1c_public_fc03_matches_direct_live _ =
+  let public =
+    public_fc03_artifact ~label:"K1C public/direct parity"
+      (Surface.compile_auto ~path:public_fc03_path public_fc03_source)
+  in
+  let direct_plan =
+    match
+      Karda.Fc03_live.lower_source ~path:public_fc03_path
+        ~guard_id:public_fc03_guard_id ~maximum:public_fc03_maximum
+        public_fc03_source
+    with
+    | Ok plan -> plan
+    | Error error -> assert_failure (Karda.Fc03_live.string_of_error error)
+  in
+  let direct_compiled =
+    match Karda.Fc03_live.compile direct_plan with
+    | Ok compiled -> compiled
+    | Error error -> assert_failure (Karda.Fc03_live.string_of_error error)
+  in
+  let direct = Karda.Fc03_live.artifact direct_compiled in
+  assert_equal ~msg:"K1C public/direct pretty UPLC parity"
+    direct.uplc_text public.uplc_text;
+  assert_equal ~msg:"K1C public/direct compact UPLC parity"
+    direct.uplc_compact_text public.uplc_compact_text;
+  assert_equal ~msg:"K1C public/direct Source Map v3 parity"
+    direct.source_map_v3 public.source_map_v3;
+  assert_equal ~msg:"K1C public/direct build fingerprint parity"
+    direct.build_fingerprint public.build_fingerprint;
+  assert_equal ~msg:"K1C public/direct residual mode parity"
+    direct.residual_mode public.residual_mode;
+  let locations =
+    match (Karda.Fc03_live.input direct_compiled).source_map_locs with
+    | None -> assert_failure "K1C direct live source-map locations missing"
+    | Some locations -> locations
+  in
+  let expected_sites = public_fc03_stable_sites direct_plan in
+  List.iter
+    (fun (name, location) ->
+      assert_equal ~msg:(name ^ " exact public source location")
+        (Some location) (List.assoc_opt name locations.loc_map))
+    expected_sites;
+  assert_bool "K1C emitted use locations are non-empty"
+    (locations.use_locs <> []);
+  assert_equal ~msg:"K1C exact use_site_names projection"
+    (List.map fst locations.use_locs) locations.use_site_names;
+  assert_equal ~msg:"K1C use-site names are unique"
+    (List.sort_uniq String.compare locations.use_site_names)
+    (List.sort String.compare locations.use_site_names);
+  assert_bool
+    "K1C require is retained-only: unit_success emits THalt VUnit and no binder/operation"
+    (not (List.mem "require" locations.use_site_names));
+  let decoded = public_fc03_decode_source_map direct in
+  assert_bool "K1C decoded Source Map v3 has no named require mapping"
+    (not
+       (List.exists
+          (fun mapping ->
+            String.equal mapping.Cabol_backend.Source_map_v3.name "require")
+          decoded.Cabol_backend.Source_map_v3.named_mappings));
+  let joined_sites =
+    match
+      Karda.Karda_tooling.join_source_map_sites ~loc_map:locations.use_locs
+        ~source_map:direct.source_map_v3
+    with
+    | Ok sites -> sites
+    | Error error -> assert_failure ("K1C source-map join failed: " ^ error)
+  in
+  let emitted_use_locs =
+    List.filter
+      (fun (name, _) -> contains_sub ~sub:name direct.uplc_text)
+      locations.use_locs
+  in
+  assert_equal ~msg:"K1C decoded use-site join preserves exact evidence"
+    emitted_use_locs joined_sites
+
+let test_k1c_public_fc03_live_context_and_evidence _ =
+  let artifact =
+    public_fc03_artifact ~label:"K1C public/live evaluation"
+      (Surface.compile_auto ~path:public_fc03_path public_fc03_source)
+  in
+  let fixture = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let context signers =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:signers fixture
+  in
+  let evaluate signers =
+    Eval_reference.evaluate_validator_with_data artifact (context signers)
+  in
+  let fingerprint = artifact.build_fingerprint in
+  let cases =
+    [ ("two authorized signers", [ "alice"; "bob" ], true);
+      ("one authorized signer", [ "alice" ], false);
+      ("duplicate alice", [ "alice"; "alice" ], false);
+      ("bob unrelated carol", [ "bob"; "unrelated"; "carol" ], true);
+      ("ninth runtime signer",
+       [ "alice"; "bob"; "carol"; "other-0"; "other-1"; "other-2";
+         "other-3"; "other-4"; "other-5" ], false) ]
+  in
+  List.iter
+    (fun (label, signers, expected_accept) ->
+      let outcome = evaluate signers in
+      assert_bool ("K1C " ^ label)
+        (if expected_accept then Eval_reference.is_unit_success outcome
+         else Eval_reference.is_failure outcome);
+      assert_equal ~msg:("K1C " ^ label ^ " fingerprint") fingerprint
+        artifact.build_fingerprint)
+    cases;
+  List.iter
+    (fun primitive ->
+      assert_bool ("K1C public UPLC primitive " ^ primitive)
+        (contains_sub ~sub:primitive
+           (String.lowercase_ascii artifact.uplc_text)))
+    [ "unconstrdata"; "unlistdata"; "unbdata"; "headlist"; "taillist" ];
+  List.iter
+    (fun signer ->
+      assert_bool ("K1C runtime signer bytes absent " ^ signer)
+        (not
+           (contains_sub ~sub:(public_fc03_byte_encoding signer)
+              artifact.uplc_text)))
+    [ "unrelated"; "other-0"; "other-1"; "other-2"; "other-3"; "other-4";
+      "other-5" ];
+  (match artifact.source_map_v3 with
+   | None -> assert_failure "K1C public source map missing"
+   | Some map -> assert_bool "K1C public source map nonempty" (map <> ""))
+
+let test_k1c_public_fc03_negative_policy _ =
+  let source authorized threshold =
+    Printf.sprintf
+      "authorized: [%s]\nsigned: authorized in tx.signatories\nvotes: int' signed\ncount: +/ votes\nenough: count >= %s\nrequire[\"policy\"] enough"
+      authorized threshold
+  in
+  let assert_code label code needle source =
+    match compile_auto_with_path public_fc03_path source with
+    | Ok _ -> assert_failure (label ^ ": expected " ^ code)
+    | Error diagnostic ->
+        assert_bool (label ^ ": missing exact code in " ^ diagnostic)
+          (String.length diagnostic >= String.length code
+           && String.sub diagnostic 0 (String.length code) = code);
+        assert_bool (label ^ ": diagnostic lost source location")
+          (contains_sub ~sub:"line " diagnostic);
+        assert_bool (label ^ ": diagnostic lost useful message")
+          (contains_sub ~sub:(String.lowercase_ascii needle)
+             (String.lowercase_ascii diagnostic))
+  in
+  assert_code "nine authorized" "KARD-E2433" "authorized signer list exceeds"
+    (source "\"a\"; \"b\"; \"c\"; \"d\"; \"e\"; \"f\"; \"g\"; \"h\"; \"i\"" "1");
+  assert_code "duplicate authorized" "KARD-E2209" "duplicate"
+    (source "\"a\"; \"a\"" "1");
+  assert_code "empty authorized" "KARD-E2430" "must not be empty"
+    (source "\"\"" "1");
+  assert_code "threshold below one" "KARD-E2212" "threshold"
+    (source "\"a\"; \"b\"" "0");
+  assert_code "threshold above cardinality" "KARD-E2212" "threshold"
+    (source "\"a\"; \"b\"" "3");
+  let huge = Z.shift_left Z.one 1000 |> Z.to_string in
+  assert_code "huge threshold" "KARD-E2212" "threshold"
+    (source "\"a\"; \"b\"" huge)
+
+let test_k1c_public_fc03_determinism _ =
+  let artifact source =
+    public_fc03_artifact ~label:"K1C determinism"
+      (Surface.compile_auto ~path:public_fc03_path source)
+  in
+  let first = artifact public_fc03_source in
+  let second = artifact public_fc03_source in
+  assert_equal first.uplc_text second.uplc_text;
+  assert_equal first.uplc_compact_text second.uplc_compact_text;
+  assert_equal first.source_map_v3 second.source_map_v3;
+  assert_equal first.build_fingerprint second.build_fingerprint;
+  assert_equal first.residual_mode second.residual_mode
+
 (** A vector candidate makes the entire source vector-only: table syntax and
     arbitrary lines must not be ignored before or after the candidate. *)
 let test_vector_compile_auto_whole_source_strictness _ =
@@ -6386,6 +6662,16 @@ let suite =
            >:: test_compile_auto_empty_preserves_legacy_diagnostic;
          "K1B compile_auto TABLE legacy equivalence"
            >:: test_compile_auto_table_matches_direct_legacy_route;
+         "K1C public FC03 surface"
+           >:: test_k1c_public_fc03_surface;
+         "K1C public FC03/direct-live parity"
+           >:: test_k1c_public_fc03_matches_direct_live;
+         "K1C public FC03 live context/evidence"
+           >:: test_k1c_public_fc03_live_context_and_evidence;
+         "K1C public FC03 negative policy"
+           >:: test_k1c_public_fc03_negative_policy;
+         "K1C public FC03 determinism"
+           >:: test_k1c_public_fc03_determinism;
          "W11-B signer-count surface residual"
          >:: test_w11_b_signer_count_surface;
          "W11-B signer-count diagnostics"
@@ -6751,6 +7037,8 @@ let suite =
            >:: test_cli_compile;
          "K1B: karda CLI canonical diagnostic"
            >:: test_cli_compile_auto_canonical_diagnostic;
+         "K1C: karda CLI canonical FC03"
+           >:: test_k1c_cli_compile_canonical_fc03;
          "K5: examples/karda fixtures compile (DEF-021)"
            >:: test_examples_compile;
          "K5: examples/karda README present (DEF-021)"
