@@ -70,6 +70,71 @@ let test_parse_pretty_and_spans _ =
       assert_equal goal.span comparison.span
   | None -> assert_failure "comparison marker missing"
 
+let test_less_equal_parse_and_bare_less_diagnostic _ =
+  let source =
+    "pred p(integer::out) is semidet.\n\n\
+     p(Count) :- 2 <= Count.\n"
+  in
+  let program = parse_ok source in
+  assert_equal "pred p(integer::out) is semidet.\np(Count) :- 2 <= Count."
+    (S.pretty program);
+  assert_equal (S.pretty program) (S.pretty (parse_ok (S.pretty program)));
+  let goal = find_comparison_goal program in
+  (match goal.S.node.comparison with
+   | Some comparison ->
+       assert_equal S.Less_equal comparison.S.node.operator.node;
+       assert_position comparison.S.node.left.span.start_pos 3 13;
+       assert_position comparison.S.node.left.span.end_pos 3 14;
+       assert_position comparison.S.node.operator.span.start_pos 3 15;
+       assert_position comparison.S.node.operator.span.end_pos 3 17;
+       assert_position comparison.S.node.right.span.start_pos 3 18;
+       assert_position comparison.S.node.right.span.end_pos 3 23;
+       assert_equal goal.span comparison.span
+   | None -> assert_failure "less-equal comparison marker missing");
+  match S.parse ~filename:"bare-less.clog"
+          "pred p(integer::out) is semidet.\np(Count) :- 2 < Count.\n" with
+  | Ok _ -> assert_failure "accepted bare `<`"
+  | Error error ->
+      assert_equal 2 error.S.span.start_pos.line;
+      assert_equal 15 error.S.span.start_pos.column;
+      assert_equal
+        "invalid character `<`: expected the `<=` comparison operator"
+        error.S.message
+
+let test_less_equal_is_checked_and_planned _ =
+  let source =
+    "pred seed(integer::out) is nondet.\n\
+     pred result(integer::out) is semidet.\n\
+     seed(2).\n\
+     result(Count) :- seed(Count), 2 <= Count.\n"
+  in
+  let checked = declarative_ok source in
+  let bounds =
+    [ { P.predicate = "seed"; maximum = Z.of_int 4 };
+      { P.predicate = "result"; maximum = Z.of_int 4 } ]
+  in
+  let planned =
+    match P.plan ~bounds checked with
+    | Ok plan -> plan
+    | Error error -> assert_failure (P.format_error error)
+  in
+  let comparison =
+    match planned.P.rules with
+    | [ rule ] ->
+        List.find_opt
+          (fun (goal : P.scheduled_goal) -> Option.is_some goal.comparison_evidence)
+          rule.goals
+    | _ -> assert_failure "expected one planned result rule"
+  in
+  match comparison with
+  | Some goal ->
+      assert_equal [ "Count" ] goal.binding_before;
+      assert_equal [ "Count" ] goal.binding_after;
+      (match goal.comparison_evidence with
+       | Some evidence -> assert_equal S.Less_equal evidence.operator
+       | None -> assert_failure "missing <= evidence")
+  | None -> assert_failure "planner did not schedule <= comparison"
+
 let test_checked_failures _ =
   assert_error "CLOG-E2003"
     "pred p(integer::out) is semidet.\np(X) :- X >= 1.\n"
@@ -179,6 +244,10 @@ let integer_rows result name =
       | _ -> None)
     (relation result name).rows
 
+let contains text needle =
+  try ignore (Str.search_forward (Str.regexp_string needle) text 0); true
+  with Not_found -> false
+
 let test_true_equality_false_huge_negative _ =
   let huge = "92233720368547758081234567890" in
   let source =
@@ -209,6 +278,38 @@ let test_true_equality_false_huge_negative _ =
        (fun (check : E.comparison_check) ->
          check.passed && Z.equal check.left (Z.of_string huge))
        checks)
+
+let test_less_equal_exact_and_explain _ =
+  let huge = "92233720368547758081234567890" in
+  let source =
+    Printf.sprintf
+      "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+       pred le(integer::out) is nondet.\n\
+       le(-1) :- -1 <= 0.\n\
+       le(0) :- 0 <= 0.\n\
+       le(1) :- 1 <= 0.\n\
+       le(%s) :- %s <= %s.\n\
+       le(-%s) :- -%s <= -%s.\n\
+       le(999) :- %s <= -%s.\n"
+      huge huge huge huge huge huge huge huge
+  in
+  let result = execute source in
+  assert_equal
+    [ Z.of_int (-1); Z.zero; Z.of_string huge; Z.neg (Z.of_string huge) ]
+    (integer_rows result "le");
+  assert_bool "all <= checks retain their operator"
+    (List.for_all
+       (fun (check : E.comparison_check) -> check.operator = S.Less_equal)
+       result.comparison_checks);
+  assert_bool "false <= comparison is recorded"
+    (List.exists
+       (fun (check : E.comparison_check) ->
+         not check.passed && Z.equal check.left (Z.of_string huge))
+       result.comparison_checks);
+  assert_bool "explain includes <= observation and proof row id"
+    (let explanation = E.explain result in
+     contains explanation "comparison-observation left=0 operator=<="
+     && contains explanation "comparison:<=:left=")
 
 let test_comparison_feeds_following_goal_head_and_provenance _ =
   let source =
@@ -395,9 +496,12 @@ let suite =
   "comparison_goal"
   >::: [
          "parse pretty spans" >:: test_parse_pretty_and_spans;
+         "less equal parse and diagnostic" >:: test_less_equal_parse_and_bare_less_diagnostic;
+         "less equal checked and planned" >:: test_less_equal_is_checked_and_planned;
          "checked failures" >:: test_checked_failures;
          "planner scheduling" >:: test_declarative_checker_is_neutral_but_planner_schedules;
          "exact comparisons" >:: test_true_equality_false_huge_negative;
+         "less equal exact and explain" >:: test_less_equal_exact_and_explain;
          "following goal and provenance" >:: test_comparison_feeds_following_goal_head_and_provenance;
          "false threshold" >:: test_false_threshold_yields_no_solution;
          "canonical multisig relational seam"

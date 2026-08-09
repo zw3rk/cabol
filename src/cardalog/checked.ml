@@ -496,11 +496,7 @@ let check_comparison ~bound (_environment : signature StringMap.t)
   else
     let* () =
       match comparison.node.operator.node with
-      | Syntax.Greater_equal -> Ok ()
-      | Syntax.Less_equal ->
-          Error
-            (make_error "CLOG-E2027" comparison.node.operator.span
-               "only the `>=` Integer comparison is supported")
+      | Syntax.Greater_equal | Syntax.Less_equal -> Ok ()
     in
     let before = Option.value bound ~default:StringSet.empty |> binding_state in
     let check_operand variables operand =

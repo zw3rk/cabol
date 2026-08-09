@@ -68,7 +68,7 @@ let canonical_source =
       "authorized_signer(bob).";
       "authorized_signer(carol).";
       "present(Signer) :- authorized_signer(Signer), tx_signatory(Signer).";
-      "threshold_met(Count) :- count(present(_), Count), Count >= 2." ]
+      "threshold_met(Count) :- count(present(_), Count), 2 <= Count." ]
 
 let default_bounds =
   { tx_signatory = Z.of_int 8;
@@ -344,10 +344,10 @@ let validate_threshold_rule (rule : Planner.rule_plan) (present : Checked.declar
     in
     let* () =
       if comparison.comparison_span = comparison_goal.goal.span
-         && comparison.operator = Syntax.Greater_equal
-         && variable "Count" comparison.left
+         && comparison.operator = Syntax.Less_equal
+         && integer_literal (Z.of_int 2) comparison.left
          && comparison.left.typ = Checked.Integer
-         && integer_literal (Z.of_int 2) comparison.right
+         && variable "Count" comparison.right
          && comparison.right.typ = Checked.Integer
          && comparison.left_type = Checked.Integer
          && comparison.right_type = Checked.Integer
@@ -593,7 +593,7 @@ let validate_reference (analysis : Cardano_relations.t)
   let* () =
     if Z.equal comparison_observation.left Z.(of_int 2)
        && Z.equal comparison_observation.right Z.(of_int 2)
-       && comparison_observation.operator = Syntax.Greater_equal
+       && comparison_observation.operator = Syntax.Less_equal
        && comparison_observation.goal_span = comparison_goal.goal.span
        && comparison_observation.comparison_span = comparison_goal.goal.span
        && comparison_observation.source_index = comparison_goal.source_index
@@ -613,7 +613,8 @@ let validate_reference (analysis : Cardano_relations.t)
         (Z.to_string count_observation.count)
     in
     let comparison_row_id =
-      Printf.sprintf "comparison:>=:left=%s:right=%s:source=%d"
+      Printf.sprintf "comparison:%s:left=%s:right=%s:source=%d"
+        (Syntax.string_of_comparison_operator comparison_observation.operator)
         (Z.to_string comparison_observation.left)
         (Z.to_string comparison_observation.right)
         comparison_observation.source_index
@@ -754,16 +755,16 @@ let build_internal () =
   let* threshold_count_goal, threshold_comparison_goal, threshold_count, threshold_comparison =
     validate_threshold_rule threshold_rule present present_plan threshold_met span in
   let* () =
-    if integer_literal (Z.of_int 2) threshold_comparison.right
-    then Ok () else error "CLOG-E2775" threshold_comparison.right.span "threshold literal changed"
+    if integer_literal (Z.of_int 2) threshold_comparison.left
+    then Ok () else error "CLOG-E2775" threshold_comparison.left.span "threshold literal changed"
   in
   let* threshold =
-    match threshold_comparison.right.source with
+    match threshold_comparison.left.source with
     | Syntax.Integer_literal value when Z.sign value > 0
                                       && Z.compare value (Z.of_int 3) <= 0 -> Ok value
     | Syntax.Atom _ | Syntax.Variable _ | Syntax.String_literal _ | Syntax.Compound _
     | Syntax.Integer_literal _ ->
-        error "CLOG-E2775" threshold_comparison.right.span
+        error "CLOG-E2775" threshold_comparison.left.span
           "threshold is not a positive admitted checked Integer literal"
   in
   let* present_rows, count_observation, comparison_observation, threshold_row, threshold_proof,

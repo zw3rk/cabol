@@ -246,7 +246,7 @@ let test_planner_and_reference_authority _ =
   assert_equal "present" plan.threshold_count.counted_relation;
   assert_equal Checked.Set plan.threshold_count.multiplicity;
   assert_equal 8 (Z.to_int plan.threshold_count.finite_bound);
-  assert_equal S.Greater_equal plan.threshold_comparison.operator;
+  assert_equal S.Less_equal plan.threshold_comparison.operator;
   assert_equal 4 (Z.to_int plan.external_signatories.source_occurrence_count);
   assert_equal 3 (Z.to_int plan.external_signatories.admitted_count);
   assert_equal 3 (List.length plan.external_signatories.rows);
@@ -355,7 +355,7 @@ let test_reference_proof_association _ =
               (Printf.sprintf "count:present:key=%s:count=2"
                  (FC.string_of_tuple plan.count_observation.key)) count.row_id;
             assert_equal
-              (Printf.sprintf "comparison:>=:left=2:right=2:source=%d"
+              (Printf.sprintf "comparison:<=:left=2:right=2:source=%d"
                  plan.comparison_observation.source_index) comparison.row_id
         | _ -> assert_failure "threshold proof is not exact two-witness rule")
    | R.Source_fact _ | R.External_signatory _ | R.External_typed _ ->
@@ -402,7 +402,7 @@ let test_forgery_matrix _ =
                 else predicate) plan.analysis.planner.predicates } } });
   assert_rejected "comparison evidence"
     (Plan.validate { plan with threshold_comparison =
-      { plan.threshold_comparison with operator = S.Less_equal } });
+      { plan.threshold_comparison with operator = S.Greater_equal } });
   assert_rejected "reference rows"
     (Plan.validate { plan with present_rows = List.rev plan.present_rows });
   assert_rejected "external relation"
