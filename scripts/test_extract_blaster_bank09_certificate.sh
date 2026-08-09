@@ -344,10 +344,22 @@ run_extract "$TRACE" "$OUTPUT2"
 cmp -s "$OUTPUT1" "$OUTPUT2"
 
 python3 - "$OUTPUT1" "$COMMITMENT" <<'PY'
-import hashlib, json, sys
+import hashlib, importlib.util, json, sys
 from pathlib import Path
 certificate = json.loads(Path(sys.argv[1]).read_text())
 commitment = json.loads(Path(sys.argv[2]).read_text())
+spec = importlib.util.spec_from_file_location(
+    "extractor", Path.cwd() / "scripts/extract_blaster_bank09_certificate.py")
+extractor = importlib.util.module_from_spec(spec); spec.loader.exec_module(extractor)
+assert extractor.OP_TYPES == {
+    "int-add": ("integer", ("integer", "integer")),
+    "int-sub": ("integer", ("integer", "integer")),
+    "bool-and": ("boolean", ("boolean", "boolean")),
+    "bool-or": ("boolean", ("boolean", "boolean")),
+    "int-eq": ("boolean", ("integer", "integer")),
+    "int-lt": ("boolean", ("integer", "integer")),
+    "option-int-eq": ("boolean", ("option-integer", "option-integer")),
+}
 assert certificate["schemaVersion"] == 2
 assert certificate["provenance"]["classification"] == "untrusted-extractor-only"
 assert certificate["provenance"]["genuine"] is False
@@ -419,8 +431,8 @@ elif kind == "duplicate":
 elif kind == "wrong-op":
     by_id["compare-0"]["operation"] = "int-add"
     by_id["compare-0"]["args"] = ["observation-0"]
-elif kind == "unknown-op":
-    by_id["compare-0"]["operation"] = "int-ge"
+elif kind.startswith("unknown-op-"):
+    by_id["compare-0"]["operation"] = kind.removeprefix("unknown-op-")
 elif kind == "bad-fixture":
     trace["fixtureId"] = "other-fixture"
 elif kind == "source-spoof":
@@ -593,7 +605,9 @@ expect_invalid forward "dangling"
 expect_invalid cycle "cycle"
 expect_invalid duplicate "duplicate node ID"
 expect_invalid wrong-op "wrong arity"
-expect_invalid unknown-op "unknown operation"
+for forbidden_op in int-neg bool-not int-le int-gt int-ge; do
+  expect_invalid "unknown-op-$forbidden_op" "unknown operation"
+done
 expect_invalid bad-fixture "fixture ID"
 expect_invalid source-spoof "unknown field"
 expect_invalid commitment-spoof "unknown field"
