@@ -6,6 +6,10 @@ module R = Cabol_pascard.Surface_resolve
 module B = Cabol_pascard.Surface_bridge
 module E = Cabol_pascard.Flagship_envelope
 module Ast = Cabol_pascard.Ast
+module Smoke = Cabol_pascard.Smoke
+module Arts = Cabol_backend.Backend_artifacts
+module Eval = Cabol_backend.Eval_reference
+module Fixture = Cabol_kernel.Sc_fixture
 
 let ok_result label = function
   | Ok value -> value
@@ -55,6 +59,155 @@ let contains ~needle haystack =
     else search (index + 1)
   in
   needle_length = 0 || search 0
+
+let parsed_program label source =
+  match Cabol_pascard.Parse.of_string source with
+  | Ok program -> program
+  | Error message -> assert_failure (label ^ " parse: " ^ message)
+
+let artifact_equal label expected actual =
+  assert_equal ~msg:(label ^ ": UPLC program") expected.Arts.uplc_program
+    actual.Arts.uplc_program;
+  assert_equal ~msg:(label ^ ": UPLC text") expected.uplc_text actual.uplc_text;
+  assert_equal ~msg:(label ^ ": compact UPLC") expected.uplc_compact_text
+    actual.uplc_compact_text;
+  assert_equal ~msg:(label ^ ": source map") expected.source_map_v3
+    actual.source_map_v3;
+  assert_equal ~msg:(label ^ ": structural report") expected.structural_report
+    actual.structural_report;
+  assert_equal ~msg:(label ^ ": fingerprint") expected.build_fingerprint
+    actual.build_fingerprint;
+  assert_equal ~msg:(label ^ ": residual mode") expected.residual_mode
+    actual.residual_mode
+
+let artifact_of_outcome label outcome =
+  assert_bool (label ^ ": no error diagnostics")
+    (not
+       (Cabol_backend.Diagnostic.has_error
+          outcome.Cabol_backend.Compile.diagnostics));
+  match outcome.Cabol_backend.Compile.artifacts with
+  | Some artifact -> artifact
+  | None -> assert_failure (label ^ ": no artifact")
+
+let fixture_data ~signatories ~validity_lower ~outputs =
+  Fixture.to_script_context_data ~signatories ~validity_lower ~output_addrs:outputs
+    (Fixture.c01_accept_fixture ())
+
+let test_public_fc01_typed_artifact_identity _ =
+  let public = artifact_of_outcome "public FC01" (Smoke.compile_source E.fc01_source) in
+  let legacy =
+    artifact_of_outcome "legacy FC01 oracle"
+      (Smoke.compile_program (parsed_program "FC01" E.fc01_source))
+  in
+  artifact_equal "public FC01 equals direct parsed-program baseline" legacy public
+
+let test_public_fc01_same_artifact_differential _ =
+  let artifact =
+    artifact_of_outcome "public FC01 differential"
+      (Smoke.compile_source E.fc01_source)
+  in
+  let evaluate label data =
+    let outcome = Eval.evaluate_validator_with_data artifact data in
+    assert_bool (label ^ " rejects evaluation error")
+      (not (Eval.is_unsupported outcome));
+    outcome
+  in
+  assert_bool "FC01 positive accepts"
+    (Eval.is_unit_success
+       (evaluate "positive"
+          (fixture_data ~signatories:[ "ben" ] ~validity_lower:1000
+             ~outputs:[ ("ben", 40) ])));
+  List.iter
+    (fun (label, data) ->
+      assert_bool (label ^ " rejects") (Eval.is_failure (evaluate label data)))
+    [ ( "bad signer",
+        fixture_data ~signatories:[ "other" ] ~validity_lower:1000
+          ~outputs:[ ("ben", 40) ] );
+      ( "early validity",
+        fixture_data ~signatories:[ "ben" ] ~validity_lower:999
+          ~outputs:[ ("ben", 40) ] );
+      ( "underpayment",
+        fixture_data ~signatories:[ "ben" ] ~validity_lower:1000
+          ~outputs:[ ("ben", 39) ] ) ]
+
+let test_public_fc01_typed_authority_fail_closed _ =
+  let reordered =
+    "program CanonicalClaim;\n"
+    ^ "begin\n"
+    ^ "  require Context.Validity.StartsAtOrAfter(1000);\n"
+    ^ "  require Context.Tx.SignedBy(ben);\n"
+    ^ "  require Context.Tx.ValuePaidToAtLeast(ben, 40);\n"
+    ^ "  accept\n"
+    ^ "end.\n"
+  in
+  let parsed = parsed_program "reordered FC01" reordered in
+  let legacy = Smoke.compile_program parsed in
+  assert_equal ~msg:"legacy order-insensitive plan remains an artifact" true
+    (Option.is_some legacy.Cabol_backend.Compile.artifacts);
+  let public = Smoke.compile_source reordered in
+  assert_equal None public.Cabol_backend.Compile.artifacts;
+  let rendered =
+    String.concat "\n"
+      (List.map Cabol_backend.Diagnostic.to_string public.Cabol_backend.Compile.diagnostics)
+  in
+  assert_bool "located typed bridge diagnostic"
+    (contains ~needle:"PASC-P3-E900" rendered);
+  assert_bool "typed bridge diagnostic has location"
+    (contains ~needle:"<input>:1:1" rendered);
+  List.iter
+    (fun forbidden ->
+      assert_bool ("authority diagnostic contains no " ^ forbidden)
+        (not (contains ~needle:forbidden rendered)))
+    [ "residual-scanner"; "residual scanner"; "scanner stamp"; "residual stamp" ]
+
+let test_public_fc03_and_legacy_fc01_non_regression _ =
+  let assert_matches label source =
+    let public = artifact_of_outcome (label ^ " public") (Smoke.compile_source source) in
+    let baseline =
+      artifact_of_outcome (label ^ " baseline")
+        (Smoke.compile_program (parsed_program (label ^ " parse") source))
+    in
+    artifact_equal (label ^ " public equals baseline") baseline public
+  in
+  assert_matches "canonical FC03" E.fc03_source;
+  assert_matches "legacy FC01 alias"
+    ("program LegacyClaim\n"
+     ^ "require-tx-signed-by ben\n"
+     ^ "require-tx-lower-bound 1000\n"
+     ^ "require-tx-value-paid-to ben 40\n"
+     ^ "accept\n")
+
+let test_public_line_form_canonical_claim_non_regression _ =
+  let source =
+    "program CanonicalClaim\n"
+    ^ "require-tx-signed-by ben\n"
+    ^ "require-tx-lower-bound 1000\n"
+    ^ "require-tx-value-paid-to ben 40\n"
+    ^ "accept\n"
+  in
+  let public = artifact_of_outcome "line-form CanonicalClaim public"
+      (Smoke.compile_source source)
+  in
+  let baseline = artifact_of_outcome "line-form CanonicalClaim baseline"
+      (Smoke.compile_program (parsed_program "line-form CanonicalClaim" source))
+  in
+  artifact_equal "line-form CanonicalClaim public equals baseline" baseline public
+
+let test_public_wirth_scalar_canonical_claim_non_regression _ =
+  let source =
+    "program CanonicalClaim;\n"
+    ^ "begin\n"
+    ^ "  require (1 = 1);\n"
+    ^ "  accept\n"
+    ^ "end.\n"
+  in
+  let public = artifact_of_outcome "Wirth scalar CanonicalClaim public"
+      (Smoke.compile_source source)
+  in
+  let baseline = artifact_of_outcome "Wirth scalar CanonicalClaim baseline"
+      (Smoke.compile_program (parsed_program "Wirth scalar CanonicalClaim" source))
+  in
+  artifact_equal "Wirth scalar CanonicalClaim public equals baseline" baseline public
 
 let test_exact_spans_and_z _ =
   let filename = "examples/p3.pas" in
@@ -449,6 +602,15 @@ let suite =
          "canonical bridge and formatter" >:: test_bridge_fc01_fc03_and_formatter;
          "mixed-case canonical bridge" >:: test_bridge_mixed_case_fc01;
          "bridge fail closed" >:: test_bridge_fail_closed;
+         "public FC01 typed artifact identity" >:: test_public_fc01_typed_artifact_identity;
+         "public FC01 same-artifact differential" >:: test_public_fc01_same_artifact_differential;
+         "public FC01 typed authority fail-closed" >:: test_public_fc01_typed_authority_fail_closed;
+         "public FC03 and legacy FC01 non-regression"
+         >:: test_public_fc03_and_legacy_fc01_non_regression;
+         "public line-form CanonicalClaim non-regression"
+         >:: test_public_line_form_canonical_claim_non_regression;
+         "public Wirth scalar CanonicalClaim non-regression"
+         >:: test_public_wirth_scalar_canonical_claim_non_regression;
        ]
 
 let () = run_test_tt_main suite
