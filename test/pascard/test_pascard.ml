@@ -43,6 +43,117 @@ let assert_artifacts_ok ~label (out : Compile.compile_outcome) =
     (Printf.sprintf "%s: no Error diagnostics" label)
     (not (Diagnostic.has_error out.diagnostics))
 
+let assert_unreachable_lower_error ~label (out : Compile.compile_outcome) =
+  assert_equal ~msg:(label ^ ": no artifacts") None out.artifacts;
+  assert_bool (label ^ ": has Error diagnostic")
+    (Diagnostic.has_error out.diagnostics);
+  let has_expected_diagnostic =
+    List.exists
+      (fun (diagnostic : Diagnostic.t) ->
+        diagnostic.code = "PC-LOWER"
+        && let message = String.lowercase_ascii diagnostic.message in
+           contains_substr message "unreachable"
+           && contains_substr message "statement follows a terminal")
+      out.diagnostics
+  in
+  assert_bool (label ^ ": clear PC-LOWER unreachable diagnostic")
+    has_expected_diagnostic
+
+let program_with_body body : Pascard.Ast.program =
+  {
+    name = "Unreachable";
+    params = [ "ctx" ];
+    body;
+    purpose = None;
+    spending_view = None;
+    redeemer = None;
+    schema = None;
+    types = [];
+    functions = [];
+  }
+
+let test_compile_program_rejects_accept_then_reject _ =
+  assert_unreachable_lower_error
+    ~label:"compile_program Accept then Reject"
+    (Pascard.compile_program
+       (program_with_body
+          (Pascard.Ast.Seq (Pascard.Ast.Accept, Pascard.Ast.Reject "later"))))
+
+let test_compile_program_rejects_reject_then_accept _ =
+  assert_unreachable_lower_error
+    ~label:"compile_program Reject then Accept"
+    (Pascard.compile_program
+       (program_with_body
+          (Pascard.Ast.Seq (Pascard.Ast.Reject "first", Pascard.Ast.Accept))))
+
+let test_compile_source_rejects_line_terminal_continuation _ =
+  assert_unreachable_lower_error ~label:"line-oriented terminal continuation"
+    (Pascard.compile_source "program U\naccept\nreject later\n")
+
+let test_compile_source_rejects_wirth_terminal_continuation _ =
+  assert_unreachable_lower_error ~label:"Wirth terminal continuation"
+    (Pascard.compile_source
+       "program U;\nbegin\naccept;\nreject later\nend.\n")
+
+let test_terminal_validation_positive_require_and_final_accept _ =
+  assert_artifacts_ok ~label:"Require then final Accept"
+    (Pascard.compile_program
+       (program_with_body
+          (Pascard.Ast.Seq
+             ( Pascard.Ast.Require (Pascard.Ast.Bool true, "required"),
+               Pascard.Ast.Accept ))));
+  assert_artifacts_ok ~label:"line-oriented Require then final Accept"
+    (Pascard.compile_source "program U\nrequire-true\naccept\n")
+
+let test_terminal_validation_positive_terminal_branches _ =
+  assert_artifacts_ok ~label:"terminal If branches"
+    (Pascard.compile_program
+       (program_with_body
+          (Pascard.Ast.If
+             (Pascard.Ast.Bool true, Pascard.Ast.Accept,
+              Pascard.Ast.Reject "no"))))
+
+let case_with_arm_and_default arm_body default_body =
+  Pascard.Ast.Case
+    {
+      scrut = Pascard.Ast.Var "ctx";
+      arms =
+        [
+          ( Pascard.Ast.When_arm
+              { pat_tag = 0; pat_binds = []; pat_label = "Claim" },
+            arm_body );
+        ];
+      default = default_body;
+    }
+
+let test_terminal_validation_positive_case_accept_continuation _ =
+  assert_artifacts_ok ~label:"Case Accept arms then final Accept"
+    (Pascard.compile_program
+       (program_with_body
+          (Pascard.Ast.Seq
+             ( case_with_arm_and_default Pascard.Ast.Accept
+                 (Pascard.Ast.Accept),
+               Pascard.Ast.Accept ))))
+
+let test_terminal_validation_positive_case_require_continuation _ =
+  assert_artifacts_ok ~label:"Case Require arms then final Accept"
+    (Pascard.compile_program
+       (program_with_body
+          (Pascard.Ast.Seq
+             ( case_with_arm_and_default
+                 (Pascard.Ast.Require (Pascard.Ast.Bool true, "arm"))
+                 (Pascard.Ast.Require (Pascard.Ast.Bool true, "default")),
+               Pascard.Ast.Accept ))))
+
+let test_terminal_validation_reject_only_case_is_unreachable _ =
+  assert_unreachable_lower_error ~label:"Reject-only Case continuation"
+    (Pascard.compile_program
+       (program_with_body
+          (Pascard.Ast.Seq
+             ( case_with_arm_and_default (Pascard.Ast.Reject "arm")
+                 (Pascard.Ast.Reject "default"),
+               Pascard.Ast.Accept ))))
+
 let test_compile_smoke_artifacts _ =
   let out = Pascard.compile_smoke () in
   assert_artifacts_ok ~label:"pascard smoke" out
@@ -8016,6 +8127,24 @@ let suite =
          "lower lovelace fail → TError (host fold)"
          >:: test_lower_lovelace_fail_shape;
          "lower Seq(If,_) → Error" >:: test_lower_seq_if_left_errors;
+         "P1: compile_program rejects Accept then Reject"
+         >:: test_compile_program_rejects_accept_then_reject;
+         "P1: compile_program rejects Reject then Accept"
+         >:: test_compile_program_rejects_reject_then_accept;
+         "P1: line source rejects terminal continuation"
+         >:: test_compile_source_rejects_line_terminal_continuation;
+         "P1: Wirth source rejects terminal continuation"
+         >:: test_compile_source_rejects_wirth_terminal_continuation;
+         "P1: Require then final Accept remains green"
+         >:: test_terminal_validation_positive_require_and_final_accept;
+         "P1: terminal If branches remain green"
+         >:: test_terminal_validation_positive_terminal_branches;
+         "P1: Case Accept arms receive continuation"
+         >:: test_terminal_validation_positive_case_accept_continuation;
+         "P1: Case Require arms receive continuation"
+         >:: test_terminal_validation_positive_case_require_continuation;
+         "P1: Reject-only Case continuation is unreachable"
+         >:: test_terminal_validation_reject_only_case_is_unreachable;
          "make_input default purpose = Some Spending"
          >:: test_make_input_default_purpose_spending;
          "make_input ~purpose override" >:: test_make_input_purpose_override;
