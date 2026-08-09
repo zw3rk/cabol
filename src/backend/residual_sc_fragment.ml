@@ -1961,10 +1961,6 @@ let bounded_authorized_signer_count_at_least_in_context ~context ~authorized
     ~threshold_site ~overflow_site ~reject ~overflow_reject ~success =
   let* () = validate_message "reject" reject in
   let* () = validate_message "overflow" overflow_reject in
-  let* b =
-    in_context_builder context ~success
-      [ loop_site; membership_site; sum_site; threshold_site; overflow_site ]
-  in
   let* () = validate_authorized authorized in
   if threshold < 1 || threshold > List.length authorized then
     error ~code:"A4G-E-THRESHOLD"
@@ -1974,6 +1970,10 @@ let bounded_authorized_signer_count_at_least_in_context ~context ~authorized
       (Printf.sprintf "A4g max_signatories must be between 0 and %d"
          max_outputs_ceiling)
   else
+    let* b =
+      in_context_builder context ~success
+        [ loop_site; membership_site; sum_site; threshold_site; overflow_site ]
+    in
     let loop_sp = span loop_site in
     let member_sp = span membership_site in
     let sum_sp = span sum_site in
@@ -2404,11 +2404,6 @@ let bounded_value_paid_to_at_least_in_context ~context
     ~overflow_reject ~success =
   let* () = validate_message "reject" reject in
   let* () = validate_message "overflow" overflow_reject in
-  let* b =
-    in_context_builder context ~success
-      [ loop_site; projection_site; filter_site; sum_site; threshold_site;
-        overflow_site ]
-  in
   if minimum < 0 then
     error ~code:"A4G-E-MINIMUM" "A4g minimum must be non-negative"
   else if max_outputs < 0 || max_outputs > max_outputs_ceiling then
@@ -2416,6 +2411,11 @@ let bounded_value_paid_to_at_least_in_context ~context
       (Printf.sprintf "A4g max_outputs must be between 0 and %d"
          max_outputs_ceiling)
   else
+    let* b =
+      in_context_builder context ~success
+        [ loop_site; projection_site; filter_site; sum_site; threshold_site;
+          overflow_site ]
+    in
     let* outputs_k = fresh b ~role:"paid_outputs_list_k" ~index:0 projection_site in
     let* outputs = fresh b ~role:"paid_outputs_list" ~index:0 projection_site in
     let* acc0 = fresh b ~role:"paid_sum_identity" ~index:0 sum_site in

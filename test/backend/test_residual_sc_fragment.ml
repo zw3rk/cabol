@@ -1355,6 +1355,218 @@ let decoded_validity_generated () =
       ("validity_lower_k", 0); ("validity_lower", 0);
       ("validity_compare_k", 0); ("validity_compare", 0) ]
 
+let decoded_validity_generated_at site_name =
+  generated_at site_name
+    [ ("validity_range_unconstr_k", 0); ("validity_range_pair", 0);
+      ("validity_range_fields_k", 0); ("validity_range_fields", 0);
+      ("validity_lower_data_k", 0); ("validity_lower_data", 0);
+      ("validity_lower_k", 0); ("validity_lower", 0);
+      ("validity_compare_k", 0); ("validity_compare", 0) ]
+
+let paid_adapter_roles =
+  [ ("paid_outputs_list_k", 0); ("paid_outputs_list", 0);
+    ("paid_sum_identity", 0); ("paid_threshold_k", 0);
+    ("paid_threshold_acc", 0); ("paid_threshold_result", 0);
+    ("paid_threshold_ok", 0); ("paid_loop", 0);
+    ("paid_loop_self", 0); ("paid_loop_xs", 0); ("paid_loop_acc", 0);
+    ("paid_loop_remaining", 0); ("paid_loop_null_k", 0);
+    ("paid_loop_is_nil", 0); ("paid_overflow_bound_k", 0);
+    ("paid_overflow_bound_result", 0); ("paid_loop_decrement_k", 0);
+    ("paid_loop_remaining2", 0); ("paid_sum_next_acc_k", 0);
+    ("paid_sum_next_acc", 0); ("paid_loop_tail_k", 0);
+    ("paid_loop_tail", 0); ("paid_projection_head_k", 0);
+    ("paid_projection_head", 0); ("paid_projection_txout_pair_k", 0);
+    ("paid_projection_txout_pair", 0); ("paid_projection_addr_fields_k", 0);
+    ("paid_projection_addr_fields", 0); ("paid_projection_addr_data_k", 0);
+    ("paid_projection_addr_data", 0); ("paid_projection_addr_k", 0);
+    ("paid_projection_addr", 0); ("paid_projection_rest_k", 0);
+    ("paid_projection_rest", 0); ("paid_projection_value_data_k", 0);
+    ("paid_projection_value_data", 0); ("paid_projection_value_pair_k", 0);
+    ("paid_projection_value_pair", 0); ("paid_projection_value_fields_k", 0);
+    ("paid_projection_value_fields", 0); ("paid_projection_lov_data_k", 0);
+    ("paid_projection_lov_data", 0); ("paid_projection_lov_k", 0);
+    ("paid_projection_lov", 0); ("paid_filter_equals_k", 0);
+    ("paid_filter_matches", 0); ("paid_sum_add_k", 0); ("paid_sum_acc2", 0) ]
+
+let count_adapter_prefix_roles =
+  [ ("signers_list", 0); ("authorized_threshold_k", 0);
+    ("authorized_final_count", 0); ("authorized_threshold_result_k", 0);
+    ("authorized_threshold_result", 0); ("authorized_loop", 0);
+    ("authorized_loop_self", 0); ("authorized_loop_xs", 0);
+    ("authorized_loop_count", 0); ("authorized_null_k", 0);
+    ("authorized_is_nil", 0); ("authorized_head_k", 0);
+    ("authorized_head_data", 0); ("authorized_unb_k", 0);
+    ("authorized_key", 0); ("membership_found_k", 0);
+    ("membership_found", 0); ("authorized_sum_add_k", 0);
+    ("authorized_sum_incremented", 0); ("authorized_sum_next_k", 0);
+    ("authorized_sum_next", 0); ("authorized_tail_runtime_k", 0);
+    ("authorized_tail_runtime", 0); ("membership_loop", 0);
+    ("membership_loop_self", 0); ("membership_loop_xs", 0);
+    ("membership_null_k", 0); ("membership_is_nil", 0);
+    ("membership_head_k", 0); ("membership_head_data", 0);
+    ("membership_unb_k", 0); ("membership_actual", 0);
+    ("membership_equals_k", 0); ("membership_equal", 0);
+    ("membership_tail_k", 0); ("membership_tail", 0);
+    ("authorized_ready_k", 0); ("authorized_list", 0) ]
+
+let count_adapter_suffix_roles =
+  [ ("signer_validate_loop", 0); ("signer_validate_self", 0);
+    ("signer_validate_xs", 0); ("signer_validate_remaining", 0);
+    ("signer_validate_null_k", 0); ("signer_validate_is_nil", 0);
+    ("signer_overflow_bound_k", 0); ("signer_overflow_bound", 0);
+    ("signer_validate_head_k", 0); ("signer_validate_head", 0);
+    ("signer_validate_unb_k", 0); ("signer_validate_bytes", 0);
+    ("signer_validate_equals_k", 0); ("signer_validate_equals", 0);
+    ("signer_validate_tail_k", 0); ("signer_validate_tail", 0);
+    ("signer_validate_decrement_k", 0); ("signer_validate_remaining2", 0);
+    ("signers_list_k", 0) ]
+
+let rec list_take n = function
+  | _ when n <= 0 -> []
+  | [] -> []
+  | head :: rest -> head :: list_take (n - 1) rest
+
+let rec list_drop n values =
+  if n <= 0 then values
+  else match values with [] -> [] | _ :: rest -> list_drop (n - 1) rest
+
+let list_sub values start length =
+  list_take length (list_drop start values)
+
+let generated_authorized_axis site_name authorized_length =
+  List.flatten
+    (List.map
+       (fun index ->
+         generated_at site_name
+           [ ("authorized_tail_k", index); ("authorized_tail", index);
+             ("authorized_data_k", index); ("authorized_data", index);
+             ("authorized_cons_k", index); ("authorized_cons", index) ])
+       (List.init authorized_length (fun index -> index)))
+  @ generated_at site_name
+      [ ("authorized_nil_k", authorized_length);
+        ("authorized_nil", authorized_length) ]
+
+let paid_adapter_generated ~projection_site ~sum_site ~threshold_site ~loop_site
+    ~overflow_site ~filter_site =
+  let at site_name roles = generated_at site_name roles in
+  at projection_site (list_sub paid_adapter_roles 0 2)
+  @ at sum_site (list_sub paid_adapter_roles 2 1)
+  @ at threshold_site (list_sub paid_adapter_roles 3 4)
+  @ at loop_site (list_sub paid_adapter_roles 7 7)
+  @ at overflow_site (list_sub paid_adapter_roles 14 2)
+  @ at loop_site (list_sub paid_adapter_roles 16 2)
+  @ at sum_site (list_sub paid_adapter_roles 18 2)
+  @ at loop_site (list_sub paid_adapter_roles 20 2)
+  @ at projection_site (list_sub paid_adapter_roles 22 22)
+  @ at filter_site (list_sub paid_adapter_roles 44 2)
+  @ at sum_site (list_sub paid_adapter_roles 46 2)
+
+let count_adapter_generated ~loop_site ~membership_site ~sum_site
+    ~threshold_site ~overflow_site authorized_length =
+  let at site_name roles = generated_at site_name roles in
+  at loop_site [ List.hd count_adapter_prefix_roles ]
+  @ at threshold_site (list_sub count_adapter_prefix_roles 1 4)
+  @ at loop_site (list_sub count_adapter_prefix_roles 5 3)
+  @ at sum_site (list_sub count_adapter_prefix_roles 8 1)
+  @ at loop_site (list_sub count_adapter_prefix_roles 9 4)
+  @ at membership_site (list_sub count_adapter_prefix_roles 13 4)
+  @ at sum_site (list_sub count_adapter_prefix_roles 17 4)
+  @ at loop_site (list_sub count_adapter_prefix_roles 21 2)
+  @ at membership_site (list_sub count_adapter_prefix_roles 23 13)
+  @ at loop_site (list_sub count_adapter_prefix_roles 36 2)
+  @ generated_authorized_axis loop_site authorized_length
+  @ at loop_site (list_sub count_adapter_suffix_roles 0 6)
+  @ at overflow_site (list_sub count_adapter_suffix_roles 6 2)
+  @ at loop_site (list_sub count_adapter_suffix_roles 8 2)
+  @ at membership_site (list_sub count_adapter_suffix_roles 10 4)
+  @ at loop_site (list_sub count_adapter_suffix_roles 14 4)
+  @ at loop_site [ List.nth count_adapter_suffix_roles 18 ]
+
+let count_adapter_use_groups ~loop_site ~loop_line ~membership_site
+    ~membership_line ~sum_site ~sum_line ~threshold_site ~threshold_line
+    ~overflow_site ~overflow_line authorized_length =
+  let names =
+    count_adapter_generated ~loop_site ~membership_site ~sum_site
+      ~threshold_site ~overflow_site authorized_length
+  in
+  let axis_start = 38 in
+  let axis_groups =
+    List.mapi
+      (fun index _ ->
+        ( loop_site, loop_line,
+          list_sub names (axis_start + (index * 6)) 6 ))
+      (List.init authorized_length (fun index -> index))
+  in
+  [ (loop_site, loop_line, list_sub names 0 1);
+    (threshold_site, threshold_line, list_sub names 1 4);
+    (loop_site, loop_line, list_sub names 5 3);
+    (sum_site, sum_line, list_sub names 8 1);
+    (loop_site, loop_line, list_sub names 9 4);
+    (membership_site, membership_line, list_sub names 13 4);
+    (sum_site, sum_line, list_sub names 17 4);
+    (loop_site, loop_line, list_sub names 21 2);
+    (membership_site, membership_line, list_sub names 23 13);
+    (loop_site, loop_line, list_sub names 36 2) ]
+  @ axis_groups
+  @ [ (loop_site, loop_line,
+       list_sub names (axis_start + (authorized_length * 6)) 2);
+      (loop_site, loop_line,
+       list_sub names (axis_start + (authorized_length * 6) + 2) 6);
+      (overflow_site, overflow_line,
+       list_sub names (axis_start + (authorized_length * 6) + 8) 2);
+      (loop_site, loop_line,
+       list_sub names (axis_start + (authorized_length * 6) + 10) 2);
+      (membership_site, membership_line,
+       list_sub names (axis_start + (authorized_length * 6) + 12) 4);
+      (loop_site, loop_line,
+       list_sub names (axis_start + (authorized_length * 6) + 16) 4);
+      (loop_site, loop_line,
+       list_sub names (axis_start + (authorized_length * 6) + 20) 1) ]
+
+let expected_generated_use_locs groups =
+  List.flatten
+    (List.map
+       (fun (_, line, names) ->
+         List.map (fun name -> (name, loc line 2)) names)
+       groups)
+
+let assert_exact_names expected actual =
+  let rec first_mismatch index left right =
+    match left, right with
+    | [], [] -> None
+    | expected_name :: _, actual_name :: _ when expected_name <> actual_name ->
+        Some (index, expected_name, actual_name)
+    | _ :: expected_rest, _ :: actual_rest ->
+        first_mismatch (index + 1) expected_rest actual_rest
+    | _ -> Some (index, "<end>", "<end>")
+  in
+  match first_mismatch 0 expected actual with
+  | None -> ()
+  | Some (index, expected_name, actual_name) ->
+      assert_failure
+        (Printf.sprintf "generated-name mismatch at %d: expected %s, got %s"
+           index expected_name actual_name)
+
+let assert_exact_use_locs expected actual =
+  let rec first_mismatch index left right =
+    match left, right with
+    | [], [] -> None
+    | (expected_name, expected_loc) :: _,
+      (actual_name, actual_loc) :: _
+      when expected_name <> actual_name
+           || expected_loc <> actual_loc ->
+        Some (index, expected_name, actual_name)
+    | _ :: expected_rest, _ :: actual_rest ->
+        first_mismatch (index + 1) expected_rest actual_rest
+    | _ -> Some (index, "<end>", "<end>")
+  in
+  match first_mismatch 0 expected actual with
+  | None -> ()
+  | Some (index, expected_name, actual_name) ->
+      assert_failure
+        (Printf.sprintf "generated-use-location mismatch at %d: expected %s, got %s"
+           index expected_name actual_name)
+
 let decoded_outer_generated () =
   generated_at "decoded-context"
     [ ("context_unconstr_k", 0); ("context_pair", 0);
@@ -1381,6 +1593,31 @@ let decoded_outer_generated () =
         ("outputs_head_k", 0); ("outputs", 0);
         ("valid_range_head_k", 0); ("valid_range", 0);
         ("signatories_head_k", 0); ("signatories", 0) ]
+
+let expected_decoded_3b_paid_generated () =
+  decoded_signer_generated "3b-paid-signer"
+  @ decoded_validity_generated_at "3b-paid-validity"
+  @ paid_adapter_generated ~projection_site:"3b-paid-projection"
+      ~sum_site:"3b-paid-sum" ~threshold_site:"3b-paid-threshold"
+      ~loop_site:"3b-paid-loop" ~overflow_site:"3b-paid-overflow"
+      ~filter_site:"3b-paid-filter"
+  @ decoded_outer_generated ()
+
+let expected_decoded_3b_count_generated () =
+  generated_at "3b-count-projection"
+    [ ("redeemer_int_k", 0); ("redeemer_int", 0) ]
+  @ generated_at "3b-count-dispatch"
+      [ ("redeemer_first_equals_k", 0);
+        ("redeemer_first_equals", 0);
+        ("redeemer_second_equals_k", 0);
+        ("redeemer_second_equals", 0) ]
+  @ count_adapter_generated ~loop_site:"3b-claim-loop"
+      ~membership_site:"3b-claim-membership" ~sum_site:"3b-claim-sum"
+      ~threshold_site:"3b-claim-threshold" ~overflow_site:"3b-claim-overflow" 3
+  @ count_adapter_generated ~loop_site:"3b-cancel-loop"
+      ~membership_site:"3b-cancel-membership" ~sum_site:"3b-cancel-sum"
+      ~threshold_site:"3b-cancel-threshold" ~overflow_site:"3b-cancel-overflow" 1
+  @ decoded_outer_generated ()
 
 let expected_decoded_3a_generated () =
   generated_at "decoded-projection"
@@ -1506,6 +1743,7 @@ let test_decoded_context_3a _ =
   let expected_generated = expected_decoded_3a_generated () in
   let expected_loc_map = expected_decoded_3a_loc_map () in
   assert_equal expected_loc_map locs.loc_map;
+  assert_equal expected_generated locs.use_site_names;
   assert_equal expected_generated locs.use_site_names;
   assert_equal expected_generated (List.map fst locs.use_locs);
   assert_equal
@@ -1690,17 +1928,27 @@ let test_decoded_context_3a_determinism _ =
   assert_equal la.use_locs lb.use_locs;
   assert_equal la.use_site_names lb.use_site_names
 
-let assert_size_triple label (arts : Backend_artifacts.t) pretty_bound
+let required_artifact_size label kind = function
+  | Some text -> String.length text
+  | None -> assert_failure (label ^ " is missing " ^ kind)
+
+let assert_size_triple_le label (arts : Backend_artifacts.t) pretty_bound
     compact_bound map_bound =
   let pretty = String.length arts.uplc_text in
-  let compact =
-    Option.value ~default:0 (Option.map String.length arts.uplc_compact_text)
-  in
-  let map =
-    Option.value ~default:0 (Option.map String.length arts.source_map_v3)
-  in
+  let compact = required_artifact_size label "compact artifact" arts.uplc_compact_text in
+  let map = required_artifact_size label "source-map artifact" arts.source_map_v3 in
   Printf.printf "%s sizes: %d/%d/%d\n%!" label pretty compact map;
   assert_bool (label ^ " pretty budget") (pretty <= pretty_bound);
+  assert_bool (label ^ " compact budget") (compact <= compact_bound);
+  assert_bool (label ^ " source-map budget") (map <= map_bound)
+
+let assert_size_triple_lt label (arts : Backend_artifacts.t) pretty_bound
+    compact_bound map_bound =
+  let pretty = String.length arts.uplc_text in
+  let compact = required_artifact_size label "compact artifact" arts.uplc_compact_text in
+  let map = required_artifact_size label "source-map artifact" arts.source_map_v3 in
+  Printf.printf "%s sizes: %d/%d/%d\n%!" label pretty compact map;
+  assert_bool (label ^ " pretty budget") (pretty < pretty_bound);
   assert_bool (label ^ " compact budget") (compact < compact_bound);
   assert_bool (label ^ " source-map budget") (map < map_bound)
 
@@ -1736,8 +1984,41 @@ let assert_artifacts_equal (first : Backend_artifacts.t)
 
 let test_decoded_context_3b_paid _ =
   let fragment = decoded_paid_fragment () in
-  let arts, _ = assert_artifacts fragment "decoded-paid-3b.uplc" in
-  assert_size_triple "3B paid decode-once" arts 120_000 40_001 100_001;
+  let arts, locs = assert_artifacts fragment "decoded-paid-3b.uplc" in
+  assert_size_triple_le "3B paid decode-once" arts 120_000 40_000 100_000;
+  let expected_generated = expected_decoded_3b_paid_generated () in
+  assert_exact_names expected_generated locs.use_site_names;
+  assert_exact_names expected_generated (List.map fst locs.use_locs);
+  let expected_use_locs =
+    expected_generated_use_locs
+      [ ("3b-paid-signer", 308, decoded_signer_generated "3b-paid-signer");
+        ( "3b-paid-validity", 307,
+          decoded_validity_generated_at "3b-paid-validity" );
+        ("3b-paid-projection", 302,
+         generated_at "3b-paid-projection" (list_sub paid_adapter_roles 0 2));
+        ("3b-paid-sum", 304,
+         generated_at "3b-paid-sum" (list_sub paid_adapter_roles 2 1));
+        ("3b-paid-threshold", 305,
+         generated_at "3b-paid-threshold" (list_sub paid_adapter_roles 3 4));
+        ("3b-paid-loop", 301,
+         generated_at "3b-paid-loop" (list_sub paid_adapter_roles 7 7));
+        ("3b-paid-overflow", 306,
+         generated_at "3b-paid-overflow" (list_sub paid_adapter_roles 14 2));
+        ("3b-paid-loop", 301,
+         generated_at "3b-paid-loop" (list_sub paid_adapter_roles 16 2));
+        ("3b-paid-sum", 304,
+         generated_at "3b-paid-sum" (list_sub paid_adapter_roles 18 2));
+        ("3b-paid-loop", 301,
+         generated_at "3b-paid-loop" (list_sub paid_adapter_roles 20 2));
+        ("3b-paid-projection", 302,
+         generated_at "3b-paid-projection" (list_sub paid_adapter_roles 22 22));
+        ("3b-paid-filter", 303,
+         generated_at "3b-paid-filter" (list_sub paid_adapter_roles 44 2));
+        ("3b-paid-sum", 304,
+         generated_at "3b-paid-sum" (list_sub paid_adapter_roles 46 2));
+        ("decoded-context", 200, decoded_outer_generated ()) ]
+  in
+  assert_exact_use_locs expected_use_locs locs.use_locs;
   assert_shared_outer_decoder fragment "decoded-context";
   assert_equal 0 (count_prim C.PListLength (F.term fragment));
   assert_no_tselect (F.term fragment);
@@ -1814,6 +2095,29 @@ let test_decoded_context_3b_paid _ =
        ~valid_range:(Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:100 ())
        ~outputs:(eight_outputs @ [ data_i 7 ])
        ~signatories:[ data_b "ben" ] ~lower:100);
+  assert_failure_eval arts
+    (context_with_redeemer ~redeemer:(data_b "malformed")
+       ~valid_range:(Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:100 ())
+       ~outputs:[ data_i 7 ] ~signatories:[ data_b "ben" ] ~lower:100);
+  let overflow_name = generated_name "3b-paid-overflow" "paid_overflow_bound_k" 0 in
+  (match find_cont overflow_name (F.term fragment) with
+   | Some ([ bound_result ], C.TIf (C.TVar tested, C.TError message, allowed),
+           C.TPrimApp (C.PLte, [ C.TVar _; C.TValue (C.VInt 0) ], continuation)) ->
+       assert_equal bound_result tested;
+       assert_equal overflow_name continuation;
+       assert_equal "3b too many outputs" message;
+       assert_equal 0 (count_prim C.PHeadList (C.TError message));
+       assert_equal 0 (count_prim C.PUnConstrData (C.TError message));
+       assert_bool "paid allowed branch decodes a head"
+         (count_prim C.PHeadList allowed > 0);
+       assert_bool "paid allowed branch decodes a TxOut"
+         (count_prim C.PUnConstrData allowed > 0)
+   | _ -> assert_failure "paid overflow is not checked before head decoding");
+  List.iter
+    (fun name -> assert_bool "paid source site survives" (List.mem_assoc name locs.loc_map))
+    [ "3b-paid-success"; "3b-paid-loop"; "3b-paid-projection";
+      "3b-paid-filter"; "3b-paid-sum"; "3b-paid-threshold";
+      "3b-paid-overflow"; "3b-paid-signer"; "3b-paid-validity" ];
   List.iter
     (fun malformed -> assert_failure_eval arts malformed)
     [ with_outer_tag 1 valid; mutate_context_fields remove_last valid;
@@ -1824,11 +2128,63 @@ let test_decoded_context_3b_paid _ =
 let test_decoded_context_3b_count_dispatch _ =
   let fragment = decoded_count_dispatch_fragment () in
   let arts, locs = assert_artifacts fragment "decoded-count-dispatch-3b.uplc" in
-  assert_size_triple "3B count dispatch decode-once" arts 150_000 80_000 100_000;
+  assert_size_triple_lt "3B count dispatch decode-once" arts 150_000 80_000 100_000;
+  let expected_generated = expected_decoded_3b_count_generated () in
+  assert_exact_names expected_generated locs.use_site_names;
+  assert_exact_names expected_generated (List.map fst locs.use_locs);
+  let expected_use_locs =
+    expected_generated_use_locs
+      ( [ ("3b-count-projection", 320,
+         generated_at "3b-count-projection"
+           [ ("redeemer_int_k", 0); ("redeemer_int", 0) ]);
+        ("3b-count-dispatch", 342,
+         generated_at "3b-count-dispatch"
+           [ ("redeemer_first_equals_k", 0);
+             ("redeemer_first_equals", 0);
+             ("redeemer_second_equals_k", 0);
+             ("redeemer_second_equals", 0) ]); ]
+      @ count_adapter_use_groups ~loop_site:"3b-claim-loop" ~loop_line:322
+          ~membership_site:"3b-claim-membership" ~membership_line:323
+          ~sum_site:"3b-claim-sum" ~sum_line:324
+          ~threshold_site:"3b-claim-threshold" ~threshold_line:325
+          ~overflow_site:"3b-claim-overflow" ~overflow_line:326 3
+      @ count_adapter_use_groups ~loop_site:"3b-cancel-loop" ~loop_line:331
+          ~membership_site:"3b-cancel-membership" ~membership_line:332
+          ~sum_site:"3b-cancel-sum" ~sum_line:333
+          ~threshold_site:"3b-cancel-threshold" ~threshold_line:334
+          ~overflow_site:"3b-cancel-overflow" ~overflow_line:335 1
+      @ [ ("decoded-context", 200, decoded_outer_generated ()) ] )
+  in
+  assert_exact_use_locs expected_use_locs locs.use_locs;
   assert_shared_outer_decoder fragment "decoded-context";
   assert_equal 0 (count_prim C.PListLength (F.term fragment));
   assert_no_tselect (F.term fragment);
   assert_equal 2 (count_prim C.PUnListData (F.term fragment));
+  assert_equal 1
+    (count_prim_containing C.PUnListData
+       (generated_name "3b-claim-loop" "signers_list_k" 0) (F.term fragment));
+  assert_equal 1
+    (count_prim_containing C.PUnListData
+       (generated_name "3b-cancel-loop" "signers_list_k" 0) (F.term fragment));
+  let assert_count_overflow prefix =
+    let overflow_name = generated_name (prefix ^ "-overflow") "signer_overflow_bound_k" 0 in
+    match find_cont overflow_name (F.term fragment) with
+    | Some
+        ([ bound_result ], C.TIf (C.TVar tested, C.TError message, allowed),
+         C.TPrimApp (C.PLte, [ C.TVar _; C.TValue (C.VInt 0) ], continuation)) ->
+        assert_equal bound_result tested;
+        assert_equal overflow_name continuation;
+        assert_equal (prefix ^ " too many signers") message;
+        assert_equal 0 (count_prim C.PHeadList (C.TError message));
+        assert_equal 0 (count_prim C.PUnBData (C.TError message));
+        assert_bool (prefix ^ " allowed branch decodes a head")
+          (count_prim C.PHeadList allowed > 0);
+        assert_bool (prefix ^ " allowed branch decodes bytes")
+          (count_prim C.PUnBData allowed > 0)
+    | _ -> assert_failure (prefix ^ " overflow is not checked before head decoding")
+  in
+  assert_count_overflow "3b-claim";
+  assert_count_overflow "3b-cancel";
   ignore (assert_evidence_invariant fragment);
   List.iter
     (fun name -> assert_bool "both count peer sites survive source map"
@@ -1909,32 +2265,48 @@ let test_decoded_context_3b_owner_adapters _ =
   let context_a = ref None in
   let context_b = ref None in
   let owned_a = ref None in
-  let make_paid context_slot fragment_slot decoder =
+  let make_paid context_slot fragment_slot =
     get
       (F.with_decoded_context ~scope:sc ~context_var:"ctx"
-         ~decoder_use_site:(site decoder 361) ~stable_projection_site:None
+         ~decoder_use_site:(site "3b-owner-identical-decoder" 361)
+         ~stable_projection_site:None
          ~reject:"bad" ~body:(fun context ->
            context_slot := Some context;
            let owned =
              get
                (F.bounded_value_paid_to_at_least_in_context ~context
                   ~beneficiary_credential:(Bytes.of_string "ben") ~minimum:0
-                  ~max_outputs:0 ~loop_site:(site (decoder ^ "-loop") 362)
-                  ~projection_site:(site (decoder ^ "-projection") 363)
-                  ~filter_site:(site (decoder ^ "-filter") 364)
-                  ~sum_site:(site (decoder ^ "-sum") 365)
-                  ~threshold_site:(site (decoder ^ "-threshold") 366)
-                  ~overflow_site:(site (decoder ^ "-overflow") 367)
+                  ~max_outputs:0 ~loop_site:(site "3b-owner-identical-loop" 362)
+                  ~projection_site:(site "3b-owner-identical-projection" 363)
+                  ~filter_site:(site "3b-owner-identical-filter" 364)
+                  ~sum_site:(site "3b-owner-identical-sum" 365)
+                  ~threshold_site:(site "3b-owner-identical-threshold" 366)
+                  ~overflow_site:(site "3b-owner-identical-overflow" 367)
                   ~reject:"reject" ~overflow_reject:"overflow" ~success:done_f)
            in
            fragment_slot := Some owned;
            Ok done_f))
   in
-  let _closed_a = make_paid context_a owned_a "3b-owner-a" in
-  let _closed_b = make_paid context_b (ref None) "3b-owner-b" in
+  let _closed_a = make_paid context_a owned_a in
+  let _closed_b = make_paid context_b (ref None) in
   let context_a = Option.get !context_a in
   let context_b = Option.get !context_b in
   let owned_a = Option.get !owned_a in
+  let _closed_count_none =
+    get
+      (F.with_decoded_context ~scope:sc ~context_var:"ctx"
+         ~decoder_use_site:(site "3b-owner-count-none-decoder" 385)
+         ~stable_projection_site:None ~reject:"bad"
+         ~body:(fun context ->
+           F.bounded_authorized_signer_count_at_least_in_context ~context
+             ~authorized:[ Bytes.of_string "alice" ] ~threshold:1
+             ~max_signatories:8 ~loop_site:(site "3b-owner-count-none-loop" 386)
+             ~membership_site:(site "3b-owner-count-none-membership" 387)
+             ~sum_site:(site "3b-owner-count-none-sum" 388)
+             ~threshold_site:(site "3b-owner-count-none-threshold" 389)
+             ~overflow_site:(site "3b-owner-count-none-overflow" 390)
+             ~reject:"reject" ~overflow_reject:"overflow" ~success:done_f))
+  in
   let owned_count =
     get
       (F.bounded_authorized_signer_count_at_least_in_context ~context:context_a
@@ -1946,6 +2318,16 @@ let test_decoded_context_3b_owner_adapters _ =
          ~overflow_site:(site "3b-owner-count-owned-overflow" 395)
          ~reject:"reject" ~overflow_reject:"overflow" ~success:done_f)
   in
+  ignore
+    (get
+       (F.bounded_authorized_signer_count_at_least_in_context ~context:context_a
+          ~authorized:[ Bytes.of_string "alice" ] ~threshold:1
+          ~max_signatories:8 ~loop_site:(site "3b-owner-count-chain-loop" 407)
+          ~membership_site:(site "3b-owner-count-chain-membership" 408)
+          ~sum_site:(site "3b-owner-count-chain-sum" 409)
+          ~threshold_site:(site "3b-owner-count-chain-threshold" 410)
+          ~overflow_site:(site "3b-owner-count-chain-overflow" 411)
+          ~reject:"reject" ~overflow_reject:"overflow" ~success:owned_count));
   let expect_ownership result =
     match result with
     | Error e -> assert_equal "A4G-E-OWNERSHIP" (F.error_code e)
@@ -2015,6 +2397,14 @@ let test_decoded_context_3b_owner_adapters _ =
          ~overflow_site:(site "3b-owner-standalone-count-overflow" 406)
          ~reject:"reject" ~overflow_reject:"overflow" ~success:owned_count)
   ; (try
+       ignore (F.term owned_a);
+       assert_failure "escaped owned paid term unexpectedly unwrapped"
+     with Invalid_argument message ->
+       assert_equal "A4G-E-UNWRAPPED-CONTEXT" message)
+  ; (match F.to_source_map_locs ~output_file:"escaped-paid.uplc" owned_a with
+     | Error e -> assert_equal "A4G-E-UNWRAPPED-CONTEXT" (F.error_code e)
+     | Ok _ -> assert_failure "escaped owned paid source map unexpectedly accepted")
+  ; (try
        ignore (F.term owned_count);
        assert_failure "escaped owned count term unexpectedly unwrapped"
      with Invalid_argument message ->
@@ -2026,8 +2416,31 @@ let test_decoded_context_3b_owner_adapters _ =
 let test_decoded_context_3b_validation _ =
   let sc = scope () in
   let done_f = get (F.unit_success ~scope:sc ~site:(site "3b-validation-done" 390)) in
+  let foreign_slot = ref None in
+  let _foreign_closed =
+    get
+      (F.with_decoded_context ~scope:sc ~context_var:"ctx"
+         ~decoder_use_site:(site "3b-validation-foreign-decoder" 391)
+         ~stable_projection_site:None ~reject:"bad context"
+         ~body:(fun context ->
+           let foreign =
+             get
+               (F.bounded_value_paid_to_at_least_in_context ~context
+                  ~beneficiary_credential:(Bytes.of_string "ben") ~minimum:0
+                  ~max_outputs:0 ~loop_site:(site "3b-validation-foreign-loop" 392)
+                  ~projection_site:(site "3b-validation-foreign-projection" 393)
+                  ~filter_site:(site "3b-validation-foreign-filter" 394)
+                  ~sum_site:(site "3b-validation-foreign-sum" 395)
+                  ~threshold_site:(site "3b-validation-foreign-threshold" 396)
+                  ~overflow_site:(site "3b-validation-foreign-overflow" 397)
+                  ~reject:"reject" ~overflow_reject:"overflow" ~success:done_f)
+           in
+           foreign_slot := Some foreign;
+           Ok done_f))
+  in
+  let foreign = Option.get !foreign_slot in
   let call_paid ?(minimum = 0) ?(max_outputs = 0) ?(reject = "reject")
-      ?(overflow_reject = "overflow") () =
+      ?(overflow_reject = "overflow") ?(success = done_f) () =
     F.with_decoded_context ~scope:sc ~context_var:"ctx"
       ~decoder_use_site:(site "3b-validation-decoder" 391)
       ~stable_projection_site:None ~reject:"bad context"
@@ -2040,7 +2453,7 @@ let test_decoded_context_3b_validation _ =
           ~sum_site:(site "3b-validation-sum" 395)
           ~threshold_site:(site "3b-validation-threshold" 396)
           ~overflow_site:(site "3b-validation-overflow" 397)
-          ~reject ~overflow_reject ~success:done_f)
+          ~reject ~overflow_reject ~success)
   in
   let expect code result =
     match result with
@@ -2048,10 +2461,14 @@ let test_decoded_context_3b_validation _ =
     | Ok _ -> assert_failure (code ^ " input unexpectedly accepted")
   in
   expect "A4G-E-MINIMUM" (call_paid ~minimum:(-1) ());
+  expect "A4G-E-MAX-OUTPUTS" (call_paid ~max_outputs:(-1) ());
   expect "A4G-E-MAX-OUTPUTS" (call_paid ~max_outputs:9 ());
   expect "A4G-E-MESSAGE" (call_paid ~reject:"" ());
   expect "A4G-E-MESSAGE" (call_paid ~overflow_reject:"" ());
-  let call_count authorized threshold max_signatories =
+  expect "A4G-E-MINIMUM" (call_paid ~minimum:(-1) ~success:foreign ());
+  expect "A4G-E-MAX-OUTPUTS" (call_paid ~max_outputs:(-1) ~success:foreign ());
+  let call_count ?(reject = "reject") ?(overflow_reject = "overflow")
+      ?(success = done_f) authorized threshold max_signatories =
     F.with_decoded_context ~scope:sc ~context_var:"ctx"
       ~decoder_use_site:(site "3b-validation-count-decoder" 398)
       ~stable_projection_site:None ~reject:"bad context"
@@ -2063,12 +2480,32 @@ let test_decoded_context_3b_validation _ =
           ~sum_site:(site "3b-validation-count-sum" 401)
           ~threshold_site:(site "3b-validation-count-threshold" 402)
           ~overflow_site:(site "3b-validation-count-overflow" 403)
-          ~reject:"reject" ~overflow_reject:"overflow" ~success:done_f)
+          ~reject ~overflow_reject ~success)
   in
   expect "A4G-E-AUTHORIZED" (call_count [] 1 8);
+  expect "A4G-E-AUTHORIZED" (call_count [ Bytes.empty ] 1 8);
+  expect "A4G-E-DUPLICATE-AUTHORIZED"
+    (call_count [ Bytes.of_string "a"; Bytes.of_string "a" ] 1 8);
+  expect "A4G-E-AUTHORIZED"
+    (call_count
+       (List.init 9 (fun index -> Bytes.of_string ("k" ^ string_of_int index)))
+       1 8);
   expect "A4G-E-THRESHOLD" (call_count [ Bytes.of_string "a" ] 0 8);
+  expect "A4G-E-THRESHOLD" (call_count [ Bytes.of_string "a" ] 2 8);
   expect "A4G-E-MAX-SIGNATORIES"
-    (call_count [ Bytes.of_string "a" ] 1 9)
+    (call_count [ Bytes.of_string "a" ] 1 9);
+  expect "A4G-E-MAX-SIGNATORIES"
+    (call_count [ Bytes.of_string "a" ] 1 (-1));
+  expect "A4G-E-MESSAGE"
+    (call_count ~reject:"" [ Bytes.of_string "a" ] 1 8);
+  expect "A4G-E-MESSAGE"
+    (call_count ~overflow_reject:"" [ Bytes.of_string "a" ] 1 8);
+  expect "A4G-E-AUTHORIZED"
+    (call_count ~success:foreign [] 1 8);
+  expect "A4G-E-THRESHOLD"
+    (call_count ~success:foreign [ Bytes.of_string "a" ] 2 8);
+  expect "A4G-E-MAX-SIGNATORIES"
+    (call_count ~success:foreign [ Bytes.of_string "a" ] 1 (-1))
 
 let suite =
   "residual_sc_fragment"
