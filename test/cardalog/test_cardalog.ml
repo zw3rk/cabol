@@ -3546,6 +3546,60 @@ let test_surface_compile_validation_matrix _ =
        assert_bool "compile_with_context duplicate is rejected"
          (contains_substr msg "duplicate"))
 
+let assert_surface_conflict_rejected ~label ~needle ~later_line ~first_line
+    compile src =
+  try
+    ignore (compile src);
+    assert_failure (label ^ ": expected rejection")
+  with
+  | Invalid_argument msg ->
+      assert_bool (label ^ ": error is on the later declaration")
+        (contains_substr msg ("line " ^ string_of_int later_line));
+      assert_bool (label ^ ": identifies the conflict")
+        (contains_substr msg needle);
+      assert_bool (label ^ ": identifies the first declaration")
+        (contains_substr msg
+           ("first declaration is on line " ^ string_of_int first_line))
+
+let test_surface_compile_route_conflicts _ =
+  let cases =
+    [
+      ( "FORBID plus RULE", "conflicts with FORBID", 3, 2,
+        "FACT payment(10).\nFORBID blocked.\nRULE ok(X) :- payment(X).\nTHRESHOLD 1.\n" );
+      ( "FORBID plus goal", "conflicts with FORBID", 3, 2,
+        "FACT payment(10).\nFORBID blocked.\n:- threshold(1).\n" );
+      ( "RULE plus goal", "conflicts with RULE", 3, 2,
+        "FACT payment(10).\nRULE ok(X) :- payment(X).\n:- threshold(1).\n" );
+      ( "THRESHOLD plus equal goal", "conflicts with THRESHOLD", 3, 2,
+        "FACT payment(10).\nTHRESHOLD 1.\n:- threshold(1).\n" );
+      ( "THRESHOLD plus unequal goal", "conflicts with THRESHOLD", 3, 2,
+        "FACT payment(10).\nTHRESHOLD 1.\n:- threshold(2).\n" );
+      ( "PREDICATE plus RULE", "conflicts with PREDICATE", 3, 2,
+        "FACT payment(10).\nPREDICATE payment.\nRULE ok(X) :- payment(X).\nTHRESHOLD 1.\n" );
+    ]
+  in
+  List.iter
+    (fun (label, needle, later_line, first_line, src) ->
+      assert_surface_conflict_rejected ~label ~needle ~later_line ~first_line
+        (fun text -> Surface.compile text) src)
+    cases;
+  (* The same conflicts are rejected when the declarations are reversed; the
+     later declaration remains the located error. *)
+  assert_surface_conflict_rejected ~label:"RULE before FORBID"
+    ~needle:"conflicts with RULE" ~later_line:3 ~first_line:2
+    (fun text -> Surface.compile text)
+    "FACT payment(10).\nRULE ok(X) :- payment(X).\nFORBID blocked.\nTHRESHOLD 1.\n";
+  assert_surface_conflict_rejected ~label:"goal before THRESHOLD"
+    ~needle:"conflicts with goal threshold" ~later_line:3 ~first_line:2
+    (fun text -> Surface.compile text)
+    "FACT payment(10).\n:- threshold(1).\nTHRESHOLD 1.\n"
+
+let test_surface_compile_with_context_route_conflict _ =
+  assert_surface_conflict_rejected ~label:"compile_with_context FORBID plus RULE"
+    ~needle:"conflicts with FORBID" ~later_line:3 ~first_line:2
+    (fun text -> Surface.compile_with_context ~context:[] text)
+    "FACT payment(10).\nFORBID blocked.\nRULE ok(X) :- payment(X).\nTHRESHOLD 1.\n"
+
 (** {1 W9 — surface residual NAF stand-in (FORBID directive)} *)
 
 (** W9 example: allow sum 10+20=30 ≥ 25 AND forbid bag empty → accept. *)
@@ -4091,6 +4145,53 @@ let test_surface_explain_missing_directive _ =
      ignore (Surface.explain "FACT payment(10)\nEXPLAIN payment.\n");
      assert_failure "Surface.explain should raise on parse error"
    with Invalid_argument _ -> ())
+
+let test_surface_compile_duplicate_explain _ =
+  assert_surface_compile_rejects ~label:"duplicate EXPLAIN"
+    ~needle:"EXPLAIN"
+    "FACT payment(10).\nTHRESHOLD 1.\nEXPLAIN payment.\nEXPLAIN payment.\n"
+
+let test_surface_explain_uses_shared_validation _ =
+  let assert_explain_rejects ?first_line ~label ~needle ~later_line src =
+    try
+      ignore (Surface.explain src);
+      assert_failure (label ^ ": expected rejection")
+    with
+    | Invalid_argument msg ->
+        assert_bool (label ^ ": error is on the later declaration")
+          (contains_substr msg ("line " ^ string_of_int later_line));
+        assert_bool (label ^ ": diagnostic contains " ^ needle)
+          (contains_substr msg needle);
+        (match first_line with
+         | None -> ()
+         | Some line ->
+             assert_bool (label ^ ": identifies the first declaration")
+               (contains_substr msg
+                  ("first declaration is on line " ^ string_of_int line)))
+  in
+  assert_explain_rejects ~label:"explain unsupported goal"
+    ~needle:"unsupported goal payment" ~later_line:3
+    "FACT payment(10).\nTHRESHOLD 1.\n:- payment(10).\nEXPLAIN payment.\n";
+  assert_explain_rejects ~label:"explain duplicate THRESHOLD"
+    ~needle:"duplicate THRESHOLD" ~later_line:3 ~first_line:2
+    "FACT payment(10).\nTHRESHOLD 1.\nTHRESHOLD 1.\nEXPLAIN payment.\n";
+  assert_explain_rejects ~label:"explain duplicate RULE"
+    ~needle:"duplicate RULE" ~later_line:3 ~first_line:2
+    "FACT payment(10).\nRULE ok(X) :- payment(X).\nRULE good(X) :- payment(X).\nTHRESHOLD 1.\nEXPLAIN ok.\n";
+  assert_explain_rejects ~label:"explain duplicate EXPLAIN"
+    ~needle:"duplicate EXPLAIN" ~later_line:4 ~first_line:3
+    "FACT payment(10).\nTHRESHOLD 1.\nEXPLAIN payment.\nEXPLAIN payment.\n";
+  assert_explain_rejects ~label:"explain FORBID plus RULE"
+    ~needle:"conflicts with FORBID" ~later_line:3 ~first_line:2
+    "FACT payment(10).\nFORBID blocked.\nRULE ok(X) :- payment(X).\nTHRESHOLD 1.\nEXPLAIN ok.\n";
+  (* EXPLAIN remains an inspection directive and does not conflict with a
+     valid compile route. *)
+  let tree =
+    Surface.explain
+      "FACT payment(10).\nFORBID blocked.\nTHRESHOLD 1.\nEXPLAIN payment.\n"
+  in
+  assert_bool "valid explain with FORBID route remains available"
+    (contains_substr tree "residual-path: naf-stand-in")
 
 (** W5-004 — explain documents the FACT/RULE → residual fold mapping WITHOUT
     claiming Prolog / unbounded resolution. Every explain tree carries a
@@ -5807,6 +5908,10 @@ let suite =
          >:: test_surface_context_inject_goal_drive;
          "W6-033 context inject + RULE (derived head from injected body)"
          >:: test_surface_context_inject_rule;
+         "C1 surface route conflicts are rejected"
+         >:: test_surface_compile_route_conflicts;
+         "C1 compile_with_context route conflict is rejected"
+         >:: test_surface_compile_with_context_route_conflict;
          (* W11 — minimal EXPLAIN planner surface (host explain + residual note) *)
          "W11 surface EXPLAIN parse (pred + line)"
          >:: test_surface_explain_parse;
@@ -5820,6 +5925,10 @@ let suite =
          >:: test_surface_explain_residual_paths;
          "W11 surface EXPLAIN missing directive raises Invalid_argument"
          >:: test_surface_explain_missing_directive;
+         "C1 duplicate EXPLAIN is rejected by compile"
+         >:: test_surface_compile_duplicate_explain;
+         "C1 EXPLAIN uses shared surface validation"
+         >:: test_surface_explain_uses_shared_validation;
          (* W5-004/010 — explain Horn/FORBID honesty *)
          "W5-004 explain Horn honesty (finite RelCore; no Prolog claim)"
          >:: test_surface_explain_w5_004_honesty;
