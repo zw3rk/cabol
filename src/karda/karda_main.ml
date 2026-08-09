@@ -7,7 +7,8 @@
 
     {[
       karda version                        # language_version + language_id
-      karda compile FILE [-o OUT.uplc]     # legacy or canonical residual
+      karda compile FILE [-o OUT.uplc] [--map-output FILE]
+                                           # legacy or canonical residual
       karda eval FILE                      # legacy/dummy-unit CEK outcome
       karda cost FILE                      # legacy/dummy-unit pluc costs
       karda help
@@ -16,8 +17,10 @@
     [compile] runs [Surface.compile_auto]: it supports legacy residual
     sources plus the exact canonical FC03 route and configured canonical FC01
     and FC05 teaching-specialization routes, and writes the UPLC residual
-    (stdout or [-o]). [eval] and [cost] retain their existing dummy-[Unit]
-    invocation semantics; they are not live canonical FC01/FC03/FC05 context
+    (stdout or [-o]). [--map-output] additionally writes the exact source-map
+    artifact and therefore requires [-o]. [eval] and [cost] retain their
+    existing dummy-[Unit] invocation semantics; they are not live canonical
+    FC01/FC03/FC05 context
     evaluator/cost commands because those routes need teaching [ScriptContext Data]. For
     legacy sources, [eval] additionally runs the
     in-tree [Eval_reference] evaluator and prints the W5-009 table summary;
@@ -38,10 +41,11 @@ let usage () =
   prerr_endline
     "Usage:\n\
     \  karda version\n\
-    \  karda compile FILE [-o OUT.uplc]\n\
+    \  karda compile FILE [-o OUT.uplc] [--map-output FILE]\n\
     \    [--beneficiary PKH --minimum INT --deadline INT]\n\
-    \  karda compile FILE [-o OUT.uplc] --flagship fc05\n\
+    \  karda compile FILE [-o OUT.uplc] [--map-output FILE] --flagship fc05\n\
     \    --beneficiary PKH --custodian PKH --minimum INT --deadline INT\n\
+    \  (--map-output requires -o and a distinct output path)\n\
     \  karda eval FILE\n\
     \  karda cost FILE\n\
     \  karda plan FILE --flagship fc01 ...\n\
@@ -70,12 +74,75 @@ let write_text ~path text =
       if text = "" || text.[String.length text - 1] <> '\n' then
         output_char oc '\n')
 
+let write_exact ~path text =
+  let oc = open_out_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_out_noerr oc)
+    (fun () -> output_string oc text)
+
 let write_uplc ~path_opt text =
   match path_opt with
   | None ->
       print_string text;
       if text = "" || text.[String.length text - 1] <> '\n' then print_newline ()
   | Some path -> write_text ~path text
+
+let absolute_future_path path =
+  let path =
+    if Filename.is_relative path then Filename.concat (Sys.getcwd ()) path
+    else path
+  in
+  let directory = Filename.dirname path in
+  let basename = Filename.basename path in
+  try Unix.realpath path with Unix.Unix_error _ ->
+    try Filename.concat (Unix.realpath directory) basename with
+    | Unix.Unix_error _ -> path
+
+let paths_alias left right =
+  String.equal (absolute_future_path left) (absolute_future_path right)
+
+let validate_map_output_paths ~source ~uplc ~map =
+  if paths_alias uplc map then
+    Error "karda compile: -o and --map-output must name different files"
+  else if paths_alias source uplc then
+    Error "karda compile: -o must not alias FILE"
+  else if paths_alias source map then
+    Error "karda compile: --map-output must not alias FILE"
+  else Ok ()
+
+let validate_optional_map_output_paths ~source ~uplc_output ~map_output =
+  match map_output, uplc_output with
+  | None, _ -> Ok ()
+  | Some _, None -> Error "karda compile: --map-output requires -o"
+  | Some map, Some uplc -> validate_map_output_paths ~source ~uplc ~map
+
+let remove_file path = try Sys.remove path with _ -> ()
+
+let temporary_output_path path =
+  Filename.temp_file ~temp_dir:(Filename.dirname path)
+    (Filename.basename path ^ ".tmp-") ".karda"
+
+let write_compile_outputs ~uplc_path ~map_path ~uplc_text ~source_map =
+  let uplc_tmp = ref None in
+  let map_tmp = ref None in
+  let cleanup () =
+    List.iter
+      (fun path -> match path with None -> () | Some path -> remove_file path)
+      [ !uplc_tmp; !map_tmp ]
+  in
+  Fun.protect ~finally:cleanup (fun () ->
+      let uplc_path_tmp = temporary_output_path uplc_path in
+      uplc_tmp := Some uplc_path_tmp;
+      let map_path_tmp = temporary_output_path map_path in
+      map_tmp := Some map_path_tmp;
+      (* Preserve the established [-o] newline behavior for UPLC.  Source-map
+         bytes, by contrast, are an exact backend artifact. *)
+      write_text ~path:uplc_path_tmp uplc_text;
+      write_exact ~path:map_path_tmp source_map;
+      Sys.rename uplc_path_tmp uplc_path;
+      uplc_tmp := None;
+      Sys.rename map_path_tmp map_path;
+      map_tmp := None)
 
 let cmd_version () =
   print_endline version_string;
@@ -99,6 +166,7 @@ let parse_and_compile ~(path : string)
     fold; the host only reads row lovelace amounts. A parse error prints a
     located message and exits non-zero. *)
 let cmd_compile (path : string) (out_opt : string option)
+    (map_output : string option)
     (fc01_specialization : Fc01_live.specialization option)
     (fc05_specialization : Fc05_live.specialization option) : int =
   let src = read_file path in
@@ -144,12 +212,31 @@ let cmd_compile (path : string) (out_opt : string option)
           let uplc_path =
             match out_opt with Some p -> Some p | None -> None
           in
-          write_uplc ~path_opt:uplc_path a.uplc_text;
-          Printf.printf "stamp=%s ok\n"
-            (Cabol_backend.Backend_artifacts.cli_stamp_of_option
-               a.residual_mode);
-          print_diagnostics out.diagnostics;
-          0
+          (match map_output, a.source_map_v3 with
+           | Some _, None ->
+               prerr_endline
+                 "karda compile: --map-output requested but artifact has no source map";
+               1
+           | Some map_path, Some source_map ->
+               (match uplc_path with
+                | None ->
+                    prerr_endline "karda compile: --map-output requires -o";
+                    1
+                | Some uplc_path ->
+                    write_compile_outputs ~uplc_path ~map_path
+                      ~uplc_text:a.uplc_text ~source_map;
+                    Printf.printf "stamp=%s ok\n"
+                      (Cabol_backend.Backend_artifacts.cli_stamp_of_option
+                         a.residual_mode);
+                    print_diagnostics out.diagnostics;
+                    0)
+           | None, _ ->
+               write_uplc ~path_opt:uplc_path a.uplc_text;
+               Printf.printf "stamp=%s ok\n"
+                 (Cabol_backend.Backend_artifacts.cli_stamp_of_option
+                    a.residual_mode);
+               print_diagnostics out.diagnostics;
+               0)
 
 (** [karda eval FILE] — parse → residual compile → run the in-tree
     [Eval_reference] reference evaluator on the artifacts (applies a dummy
@@ -231,7 +318,7 @@ let cmd_cost (path : string) : int =
 (** Parse the original no-flag [compile] grammar byte-for-byte, adapting only
     the successful result with no FC05 specialization. *)
 let parse_legacy_compile_args (args : string list) :
-    (string * string option * Fc01_live.specialization option *
+    (string * string option * string option * Fc01_live.specialization option *
      Fc05_live.specialization option, string) result =
   let parse_z flag value =
     try Ok (Z.of_string value) with
@@ -241,36 +328,50 @@ let parse_legacy_compile_args (args : string list) :
   let missing_value flag =
     Error (Printf.sprintf "karda compile: %s requires an argument" flag)
   in
-  let rec loop path out beneficiary minimum deadline = function
+  let rec loop path out map_output beneficiary minimum deadline = function
     | [] ->
         (match path with
          | None -> Error "karda compile: missing FILE"
          | Some p ->
-             (match beneficiary, minimum, deadline with
-              | None, None, None -> Ok (p, out, None, None)
-              | Some beneficiary, Some minimum, Some deadline ->
-                  if beneficiary = "" then
-                    Error "karda compile: --beneficiary requires a nonempty PKH"
-                  else
-                    Ok (p, out,
-                        Some { Fc01_live.beneficiary =
-                                  Cabol_kernel.Types.Pub_key_hash.of_string beneficiary;
-                              minimum; deadline }, None)
-              | _ ->
-                  Error
-                    "karda compile: --beneficiary, --minimum, and --deadline \
-                     must be supplied together"))
+             (match
+                validate_optional_map_output_paths ~source:p ~uplc_output:out
+                  ~map_output
+              with
+              | Error _ as error -> error
+              | Ok () ->
+                  (match beneficiary, minimum, deadline with
+                   | None, None, None -> Ok (p, out, map_output, None, None)
+                   | Some beneficiary, Some minimum, Some deadline ->
+                       if beneficiary = "" then
+                         Error "karda compile: --beneficiary requires a nonempty PKH"
+                       else
+                         Ok (p, out, map_output,
+                             Some { Fc01_live.beneficiary =
+                                       Cabol_kernel.Types.Pub_key_hash.of_string beneficiary;
+                                   minimum; deadline }, None)
+                   | _ ->
+                       Error
+                         "karda compile: --beneficiary, --minimum, and --deadline \
+                          must be supplied together")))
     | "-o" :: out_path :: rest ->
         if out <> None then Error "karda compile: duplicate -o"
-        else loop path (Some out_path) beneficiary minimum deadline rest
+        else loop path (Some out_path) map_output beneficiary minimum deadline rest
     | "-o" :: [] -> Error "karda compile: -o requires an argument"
+    | "--map-output" :: [] -> missing_value "--map-output"
+    | "--map-output" :: value :: rest ->
+        if String.length value > 0 && value.[0] = '-' then
+          missing_value "--map-output"
+        else if map_output <> None then
+          Error "karda compile: duplicate --map-output"
+        else
+          loop path out (Some value) beneficiary minimum deadline rest
     | "--beneficiary" :: [] -> missing_value "--beneficiary"
     | "--beneficiary" :: value :: rest ->
         if String.length value >= 2 && String.sub value 0 2 = "--" then
           missing_value "--beneficiary"
         else if beneficiary <> None then
           Error "karda compile: duplicate --beneficiary"
-        else loop path out (Some value) minimum deadline rest
+        else loop path out map_output (Some value) minimum deadline rest
     | "--minimum" :: [] -> missing_value "--minimum"
     | "--minimum" :: value :: rest ->
         if String.length value >= 2 && String.sub value 0 2 = "--" then
@@ -279,7 +380,7 @@ let parse_legacy_compile_args (args : string list) :
         else
           (match parse_z "--minimum" value with
            | Error _ as error -> error
-           | Ok value -> loop path out beneficiary (Some value) deadline rest)
+           | Ok value -> loop path out map_output beneficiary (Some value) deadline rest)
     | "--deadline" :: [] -> missing_value "--deadline"
     | "--deadline" :: value :: rest ->
         if String.length value >= 2 && String.sub value 0 2 = "--" then
@@ -288,21 +389,21 @@ let parse_legacy_compile_args (args : string list) :
         else
           (match parse_z "--deadline" value with
            | Error _ as error -> error
-           | Ok value -> loop path out beneficiary minimum (Some value) rest)
+           | Ok value -> loop path out map_output beneficiary minimum (Some value) rest)
     | flag :: _ when String.length flag > 0 && flag.[0] = '-' ->
         Error (Printf.sprintf "karda compile: unknown flag %S" flag)
     | file :: rest ->
         if path <> None then Error "karda compile: unexpected extra argument"
-        else loop (Some file) out beneficiary minimum deadline rest
+        else loop (Some file) out map_output beneficiary minimum deadline rest
   in
-  loop None None None None None args
+  loop None None None None None None args
 
 (** Parse the strict FC05 grammar. This parser is called only when the exact
     [--flagship] token is present, and requires the complete FC05 option group.
     Integer values stay arbitrary-precision until [Fc05_live] validates their
     semantic domain. *)
 let parse_fc05_compile_args (args : string list) :
-    (string * string option * Fc01_live.specialization option *
+    (string * string option * string option * Fc01_live.specialization option *
      Fc05_live.specialization option, string) result =
   let parse_z flag value =
     try Ok (Z.of_string value) with
@@ -316,36 +417,47 @@ let parse_fc05_compile_args (args : string list) :
   let missing_value flag =
     Error (Printf.sprintf "karda compile: %s requires an argument" flag)
   in
-  let rec loop path out flagship beneficiary custodian minimum deadline = function
+  let rec loop path out map_output flagship beneficiary custodian minimum deadline = function
     | [] ->
         (match path with
          | None -> Error "karda compile: missing FILE"
          | Some p ->
-             if not flagship then
-               Error "karda compile: --flagship fc05 is required"
-             else
-               match beneficiary, custodian, minimum, deadline with
-               | Some beneficiary, Some custodian, Some minimum, Some deadline ->
-                   if beneficiary = "" then
-                     Error "karda compile: --beneficiary requires a nonempty PKH"
-                   else if custodian = "" then
-                     Error "karda compile: --custodian requires a nonempty PKH"
-                   else
-                     Ok (p, out, None,
-                         Some { Fc05_live.beneficiary =
-                                   Cabol_kernel.Types.Pub_key_hash.of_string beneficiary;
-                               custodian =
-                                 Cabol_kernel.Types.Pub_key_hash.of_string custodian;
-                               minimum; deadline })
-               | _ ->
-                   Error
-                     "karda compile: --flagship fc05 requires --beneficiary, \
-                      --custodian, --minimum, and --deadline")
+             (match
+                validate_optional_map_output_paths ~source:p ~uplc_output:out
+                  ~map_output
+              with
+              | Error _ as error -> error
+              | Ok () ->
+                  if not flagship then
+                    Error "karda compile: --flagship fc05 is required"
+                  else
+                    match beneficiary, custodian, minimum, deadline with
+                    | Some beneficiary, Some custodian, Some minimum, Some deadline ->
+                        if beneficiary = "" then
+                          Error "karda compile: --beneficiary requires a nonempty PKH"
+                        else if custodian = "" then
+                          Error "karda compile: --custodian requires a nonempty PKH"
+                        else
+                          Ok (p, out, map_output, None,
+                              Some { Fc05_live.beneficiary =
+                                        Cabol_kernel.Types.Pub_key_hash.of_string beneficiary;
+                                    custodian =
+                                      Cabol_kernel.Types.Pub_key_hash.of_string custodian;
+                                    minimum; deadline })
+                    | _ ->
+                        Error
+                          "karda compile: --flagship fc05 requires --beneficiary, \
+                           --custodian, --minimum, and --deadline"))
     | "-o" :: out_path :: rest ->
         if is_flag out_path then missing_value "-o"
         else if out <> None then Error "karda compile: duplicate -o"
-        else loop path (Some out_path) flagship beneficiary custodian minimum deadline rest
+        else loop path (Some out_path) map_output flagship beneficiary custodian minimum deadline rest
     | "-o" :: [] -> Error "karda compile: -o requires an argument"
+    | "--map-output" :: [] -> missing_value "--map-output"
+    | "--map-output" :: value :: rest ->
+        if is_flag value then missing_value "--map-output"
+        else if map_output <> None then Error "karda compile: duplicate --map-output"
+        else loop path out (Some value) flagship beneficiary custodian minimum deadline rest
     | "--flagship" :: [] -> missing_value "--flagship"
     | "--flagship" :: value :: rest ->
         if is_flag value then missing_value "--flagship"
@@ -356,21 +468,21 @@ let parse_fc05_compile_args (args : string list) :
         else if value <> "fc05" then
           Error
             (Printf.sprintf "karda compile: unknown flagship %S (expected fc05)" value)
-        else loop path out true beneficiary custodian minimum deadline rest
+        else loop path out map_output true beneficiary custodian minimum deadline rest
     | "--beneficiary" :: [] -> missing_value "--beneficiary"
     | "--beneficiary" :: value :: rest ->
         if is_flag value then
           missing_value "--beneficiary"
         else if beneficiary <> None then
           Error "karda compile: duplicate --beneficiary"
-        else loop path out flagship (Some value) custodian minimum deadline rest
+        else loop path out map_output flagship (Some value) custodian minimum deadline rest
     | "--custodian" :: [] -> missing_value "--custodian"
     | "--custodian" :: value :: rest ->
         if is_flag value then
           missing_value "--custodian"
         else if custodian <> None then
           Error "karda compile: duplicate --custodian"
-        else loop path out flagship beneficiary (Some value) minimum deadline rest
+        else loop path out map_output flagship beneficiary (Some value) minimum deadline rest
     | "--minimum" :: [] -> missing_value "--minimum"
     | "--minimum" :: value :: rest ->
         if is_flag value && not (is_integer value) then
@@ -379,7 +491,7 @@ let parse_fc05_compile_args (args : string list) :
         else
           (match parse_z "--minimum" value with
            | Error _ as error -> error
-           | Ok value -> loop path out flagship beneficiary custodian (Some value) deadline rest)
+           | Ok value -> loop path out map_output flagship beneficiary custodian (Some value) deadline rest)
     | "--deadline" :: [] -> missing_value "--deadline"
     | "--deadline" :: value :: rest ->
         if is_flag value && not (is_integer value) then
@@ -388,28 +500,28 @@ let parse_fc05_compile_args (args : string list) :
         else
           (match parse_z "--deadline" value with
            | Error _ as error -> error
-           | Ok value -> loop path out flagship beneficiary custodian minimum (Some value) rest)
+           | Ok value -> loop path out map_output flagship beneficiary custodian minimum (Some value) rest)
     | flag :: _ when String.length flag > 0 && flag.[0] = '-' ->
         Error (Printf.sprintf "karda compile: unknown flag %S" flag)
     | file :: rest ->
         if path <> None then Error "karda compile: unexpected extra argument"
-        else loop (Some file) out flagship beneficiary custodian minimum deadline rest
+        else loop (Some file) out map_output flagship beneficiary custodian minimum deadline rest
   in
-  loop None None false None None None None args
+  loop None None None false None None None None args
 
 let has_effective_flagship_option (args : string list) : bool =
   let rec scan = function
     | [] -> false
     | "--flagship" :: _ -> true
-    | ("-o" | "--beneficiary" | "--minimum" | "--deadline") :: [] -> false
-    | ("-o" | "--beneficiary" | "--minimum" | "--deadline") :: _ :: rest ->
+    | ("-o" | "--map-output" | "--beneficiary" | "--minimum" | "--deadline") :: [] -> false
+    | ("-o" | "--map-output" | "--beneficiary" | "--minimum" | "--deadline") :: _ :: rest ->
         scan rest
     | _ :: rest -> scan rest
   in
   scan args
 
 let parse_compile_args (args : string list) :
-    (string * string option * Fc01_live.specialization option *
+    (string * string option * string option * Fc01_live.specialization option *
      Fc05_live.specialization option, string) result =
   if has_effective_flagship_option args then
     parse_fc05_compile_args args
@@ -428,8 +540,8 @@ let main () =
       cmd_version ()
   | _ :: "compile" :: rest -> (match parse_compile_args rest with
     | Error msg -> prerr_endline msg; 1
-    | Ok (path, out_opt, fc01_specialization, fc05_specialization) ->
-        cmd_compile path out_opt fc01_specialization fc05_specialization)
+    | Ok (path, out_opt, map_output, fc01_specialization, fc05_specialization) ->
+        cmd_compile path out_opt map_output fc01_specialization fc05_specialization)
   | _ :: "eval" :: path :: [] -> cmd_eval path
   | _ :: "eval" :: _ ->
       prerr_endline "Usage: karda eval FILE";

@@ -103,6 +103,62 @@ type cli_result = {
   artifact : string option;
 }
 
+type private_cli_paths = {
+  directory : string;
+  source_path : string;
+  uplc_path : string;
+  map_path : string;
+  stdout_path : string;
+  stderr_path : string;
+}
+
+let with_private_map_cli ?(prefix = "karda-k1f-map") ?(prepare = fun _ -> ())
+    ?command_args ~source ~args f =
+  let marker_path = Filename.temp_file prefix ".dir" in
+  let directory = marker_path ^ ".private" in
+  (try Unix.mkdir directory 0o700 with exn -> remove marker_path; raise exn);
+  let paths =
+    { directory;
+      source_path = Filename.concat directory "source.karda";
+      uplc_path = Filename.concat directory "artifact.uplc";
+      map_path = Filename.concat directory "artifact.map.json";
+      stdout_path = Filename.concat directory "stdout";
+      stderr_path = Filename.concat directory "stderr" }
+  in
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter remove
+        [ paths.source_path; paths.uplc_path; paths.map_path;
+          paths.stdout_path; paths.stderr_path ];
+      (try Unix.rmdir directory with _ -> ());
+      remove marker_path)
+    (fun () ->
+      write_file paths.source_path source;
+      prepare paths;
+      let command_args =
+        (match command_args with
+         | Some build -> build paths
+         | None ->
+             [ "compile"; paths.source_path; "-o"; paths.uplc_path;
+               "--map-output"; paths.map_path ])
+        @ args
+      in
+      let command =
+        String.concat " "
+          ([ quote karda_exe ] @ List.map quote command_args
+           @ [ ">"; quote paths.stdout_path; "2>"; quote paths.stderr_path ])
+      in
+      let status = Sys.command command in
+      let result =
+        { status;
+          stdout = read_file paths.stdout_path;
+          stderr = read_file paths.stderr_path;
+          artifact =
+            if Sys.file_exists paths.uplc_path then Some (read_file paths.uplc_path)
+            else None }
+      in
+      f paths result)
+
 let with_cli ?(prefix = "karda-k1f") ~source ~args ~output f =
   let source_path = Filename.temp_file prefix ".karda" in
   let stdout_path = source_path ^ ".stdout" in
@@ -331,6 +387,133 @@ let test_flagship_in_legacy_value_positions _ctx =
         assert_equal ~msg:(expected ^ " stderr") (expected ^ "\n") result.stderr;
         assert_bool (expected ^ " no artifact") (result.artifact = None)))
     cases
+
+let test_map_output_canonical_byte_identity _ctx =
+  let cases =
+    [ ("FC01", fc01_source, fc01_args,
+       (fun path ->
+         Surface.compile_auto ~path ~fc01_specialization fc01_source));
+      ("FC03", fc03_source, [],
+       (fun path -> Surface.compile_auto ~path fc03_source));
+      ("FC05", fc05_source, fc05_args,
+       (fun path ->
+         Surface.compile_auto ~path
+           ~fc05_specialization:
+             { Fc05_live.beneficiary = beneficiary; custodian;
+               minimum = Z.of_int 5; deadline = Z.of_int 10 }
+           fc05_source)) ]
+  in
+  List.iter
+    (fun (label, source, args, direct_of_path) ->
+      with_private_map_cli ~source ~args (fun paths result ->
+        assert_equal ~msg:(label ^ " map exit") 0 result.status;
+        let direct = artifact_of_outcome (label ^ " direct")
+            (direct_of_path paths.source_path)
+        in
+        assert_equal ~msg:(label ^ " UPLC CLI/direct bytes")
+          (with_terminal_newline direct.uplc_text)
+          (read_file paths.uplc_path);
+        match direct.source_map_v3 with
+        | None -> assert_failure (label ^ ": direct artifact has no source map")
+        | Some expected_map ->
+            assert_equal ~msg:(label ^ " map CLI/direct bytes") expected_map
+              (read_file paths.map_path)))
+    cases
+
+let test_map_output_parser_diagnostics _ctx =
+  let cases =
+    [ ([ "--map-output" ],
+       "karda compile: --map-output requires an argument");
+      ([ "--map-output"; "--flagship" ],
+       "karda compile: --map-output requires an argument");
+      ([ "--map-output"; "-x" ],
+       "karda compile: --map-output requires an argument");
+      ([ "--map-output"; "map-a"; "--map-output"; "map-b" ],
+       "karda compile: duplicate --map-output");
+      ([ "--map-output"; "map-a" ],
+       "karda compile: --map-output requires -o") ]
+  in
+  List.iter
+    (fun (args, expected) ->
+      with_cli ~source:"" ~args ~output:false (fun _path result ->
+        assert_equal ~msg:(expected ^ " exit") 1 result.status;
+        assert_equal ~msg:(expected ^ " stdout") "" result.stdout;
+        assert_equal ~msg:(expected ^ " stderr") (expected ^ "\n") result.stderr;
+        assert_bool (expected ^ " no artifact") (result.artifact = None)))
+    cases
+
+let test_map_output_no_source_map_preserves_sentinels _ctx =
+  let uplc_sentinel = "existing-uplc-sentinel\n" in
+  let map_sentinel = "existing-map-sentinel\n" in
+  with_private_map_cli
+    ~source:"ASSERT \"owner\" IN SIGNERS\n"
+    ~prepare:(fun paths ->
+      write_file paths.uplc_path uplc_sentinel;
+      write_file paths.map_path map_sentinel)
+    ~args:[] (fun paths result ->
+      assert_equal ~msg:"no-source-map exit" 1 result.status;
+      assert_equal ~msg:"no-source-map stdout" "" result.stdout;
+      assert_equal ~msg:"no-source-map stderr"
+        "karda compile: --map-output requested but artifact has no source map\n"
+        result.stderr;
+      assert_equal ~msg:"UPLC sentinel preserved" uplc_sentinel
+        (read_file paths.uplc_path);
+      assert_equal ~msg:"map sentinel preserved" map_sentinel
+        (read_file paths.map_path))
+
+let test_map_output_aliases_preserve_sentinels _ctx =
+  let uplc_sentinel = "existing-uplc-sentinel\n" in
+  let map_sentinel = "existing-map-sentinel\n" in
+  let through_dot paths basename =
+    Filename.concat (Filename.concat paths.directory ".") basename
+  in
+  let cases =
+    [ ("same output",
+       (fun paths ->
+         [ "compile"; paths.source_path; "-o"; paths.uplc_path;
+           "--map-output"; through_dot paths "artifact.uplc" ]),
+       "karda compile: -o and --map-output must name different files");
+      ("UPLC aliases source",
+       (fun paths ->
+         [ "compile"; paths.source_path; "-o";
+           through_dot paths "source.karda";
+           "--map-output"; paths.map_path ]),
+       "karda compile: -o must not alias FILE");
+      ("map aliases source",
+       (fun paths ->
+         [ "compile"; paths.source_path; "-o"; paths.uplc_path;
+           "--map-output"; through_dot paths "source.karda" ]),
+       "karda compile: --map-output must not alias FILE") ]
+  in
+  List.iter
+    (fun (label, command_args, expected) ->
+      with_private_map_cli ~prefix:("karda-k1f-alias-" ^ label)
+        ~source:fc03_source ~args:[] ~command_args
+        ~prepare:(fun paths ->
+          write_file paths.uplc_path uplc_sentinel;
+          write_file paths.map_path map_sentinel)
+        (fun paths result ->
+          assert_equal ~msg:(label ^ " exit") 1 result.status;
+          assert_equal ~msg:(label ^ " stdout") "" result.stdout;
+          assert_equal ~msg:(label ^ " stderr") (expected ^ "\n") result.stderr;
+          assert_equal ~msg:(label ^ " source preserved") fc03_source
+            (read_file paths.source_path);
+          assert_equal ~msg:(label ^ " UPLC sentinel preserved") uplc_sentinel
+            (read_file paths.uplc_path);
+          assert_equal ~msg:(label ^ " map sentinel preserved") map_sentinel
+            (read_file paths.map_path)))
+    cases
+
+let test_map_output_help _ctx =
+  with_private_map_cli ~source:"" ~args:[]
+    ~command_args:(fun _paths -> [ "help" ]) (fun _paths result ->
+      assert_equal ~msg:"map help exit" 0 result.status;
+      assert_equal ~msg:"map help stdout" "" result.stdout;
+      assert_bool "help documents map output"
+        (contains_sub ~sub:"[--map-output FILE]" result.stderr);
+      assert_bool "help documents -o requirement"
+        (contains_sub ~sub:"--map-output requires -o" result.stderr))
+
 let data_i value = U.I (Z.of_int value)
 let data_b value = U.B (Bytes.of_string value)
 let data_list values = U.DataList values
@@ -487,6 +670,11 @@ let suite =
     "legacy token compatibility" >:: test_legacy_token_compatibility;
     "FC03 flagship output compatibility" >:: test_fc03_flagship_output_compatibility;
     "flagship in legacy value positions" >:: test_flagship_in_legacy_value_positions;
+    "map-output canonical byte identity" >:: test_map_output_canonical_byte_identity;
+    "map-output parser diagnostics" >:: test_map_output_parser_diagnostics;
+    "map-output no-source-map sentinels" >:: test_map_output_no_source_map_preserves_sentinels;
+    "map-output alias sentinels" >:: test_map_output_aliases_preserve_sentinels;
+    "map-output help" >:: test_map_output_help;
     "FC05 positive and live matrix" >:: test_fc05_cli_positive_and_live_matrix;
     "compile option diagnostics" >:: test_compile_option_diagnostics;
     "FC05 structural dispatch negatives" >:: test_fc05_structural_dispatch_negatives;
