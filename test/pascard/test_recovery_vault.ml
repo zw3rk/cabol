@@ -248,6 +248,15 @@ let alter_txinfo_fields transform data =
         [ U.Constr (txinfo_tag, transform fields); redeemer; purpose ])
   | _ -> data
 
+let alter_validity_range_tag tag data =
+  alter_txinfo_fields (function
+    | first :: second :: third :: fourth :: fifth :: sixth :: seventh
+      :: U.Constr (_, range_fields) :: rest ->
+        first :: second :: third :: fourth :: fifth :: sixth :: seventh
+        :: U.Constr (tag, range_fields) :: rest
+    | fields -> fields)
+    data
+
 let drop_at index values =
   let rec loop index = function
     | [] -> []
@@ -293,6 +302,9 @@ let test_live_same_artifact_matrix _ =
   in
   accept "claim"
     (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000);
+  reject "claim with wrong validity-range constructor tag"
+    (alter_validity_range_tag Z.one
+       (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
   reject "missing beneficiary"
     (claim [ ("beneficiary", 40) ] [] 1000);
   reject "early claim"
@@ -623,6 +635,8 @@ let test_shared_context_decoder_shape _ =
           "signer_list_k"; "signer_list" ]
     @ names_at "fc05.claim.validity"
         [ "validity_range_unconstr_k"; "validity_range_pair";
+          "validity_range_tag_k"; "validity_range_tag";
+          "validity_range_tag_equals_k"; "validity_range_tag_equals";
           "validity_range_fields_k"; "validity_range_fields";
           "validity_lower_data_k"; "validity_lower_data";
           "validity_lower_k"; "validity_lower"; "validity_compare_k";
@@ -687,16 +701,20 @@ let test_shared_context_decoder_shape _ =
           "valid_range"; "signatories_head_k"; "signatories" ]
   in
   assert_equal ~msg:"generated_names exact ordered evidence" expected_names names;
-  let assert_single_shared_role role =
+  let assert_single_shared_role ?(stable_site = projection) role =
     assert_equal ~msg:("shared decoder role " ^ role ^ " must be allocated once") 1
       (List.length (generated_names_with_role names role));
-    assert_equal ~msg:("shared decoder role " ^ role ^ " must use the stable projection")
-      [ generated_name_for_role "fc05.redeemer.projection" role ]
+    assert_equal
+      ~msg:("shared decoder role " ^ role ^ " must use stable site " ^ stable_site)
+      [ generated_name_for_role stable_site role ]
       (generated_names_with_role names role)
   in
   List.iter assert_single_shared_role
     [ "context_unconstr_k"; "context_pair"; "txinfo_unconstr_k";
       "txinfo_pair" ];
+  List.iter (assert_single_shared_role ~stable_site:"fc05.claim.validity")
+    [ "validity_range_tag_k"; "validity_range_tag";
+      "validity_range_tag_equals_k"; "validity_range_tag_equals" ];
   let unique = List.sort_uniq String.compare names in
   assert_equal ~msg:"generated bindings must not be duplicated" (List.length unique)
     (List.length names)
