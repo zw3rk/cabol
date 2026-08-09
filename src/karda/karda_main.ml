@@ -15,10 +15,10 @@
 
     [compile] runs [Surface.compile_auto]: it supports legacy residual
     sources plus the exact canonical FC03 route and configured canonical FC01
-    teaching-specialization route, and writes the UPLC residual (stdout or
-    [-o]). [eval] and [cost] retain their existing dummy-[Unit] invocation
-    semantics; they are not live canonical FC01/FC03 context evaluator/cost
-    commands because those routes need teaching [ScriptContext Data]. For
+    and FC05 teaching-specialization routes, and writes the UPLC residual
+    (stdout or [-o]). [eval] and [cost] retain their existing dummy-[Unit]
+    invocation semantics; they are not live canonical FC01/FC03/FC05 context
+    evaluator/cost commands because those routes need teaching [ScriptContext Data]. For
     legacy sources, [eval] additionally runs the
     in-tree [Eval_reference] evaluator and prints the W5-009 table summary;
     [cost] shells out to [pluc --costs-stdout] (skipped with exit 0 + a note
@@ -40,6 +40,8 @@ let usage () =
     \  karda version\n\
     \  karda compile FILE [-o OUT.uplc]\n\
     \    [--beneficiary PKH --minimum INT --deadline INT]\n\
+    \  karda compile FILE [-o OUT.uplc] --flagship fc05\n\
+    \    --beneficiary PKH --custodian PKH --minimum INT --deadline INT\n\
     \  karda eval FILE\n\
     \  karda cost FILE\n\
     \  karda plan FILE --flagship fc01 ...\n\
@@ -82,10 +84,12 @@ let cmd_version () =
 (** Parse + compile a source file to a [compile_outcome]. A parse error prints
     the located message and returns [None]. *)
 let parse_and_compile ~(path : string)
-    ?fc01_specialization (src : string) : Compile.compile_outcome option =
+    ?fc01_specialization ?fc05_specialization (src : string) :
+    Compile.compile_outcome option =
   (* Canonical Syntax dispatch is owned by [Surface.compile_auto]; legacy
      vector/TABLE/SCHEMA input retains its existing residual behavior. *)
-  try Some (Surface.compile_auto ~path ?fc01_specialization src) with
+  try Some (Surface.compile_auto ~path ?fc01_specialization
+              ?fc05_specialization src) with
   | Invalid_argument msg ->
       prerr_endline msg;
       None
@@ -95,9 +99,33 @@ let parse_and_compile ~(path : string)
     fold; the host only reads row lovelace amounts. A parse error prints a
     located message and exits non-zero. *)
 let cmd_compile (path : string) (out_opt : string option)
-    (fc01_specialization : Fc01_live.specialization option) : int =
+    (fc01_specialization : Fc01_live.specialization option)
+    (fc05_specialization : Fc05_live.specialization option) : int =
   let src = read_file path in
-  match parse_and_compile ~path ?fc01_specialization src with
+  (* [Surface.compile_auto ~fc05_specialization] is the sole compilation and
+     artifact path. This preflight is only typed structural recognition by the
+     FC05 live owner; it prevents the additive FC05 flag from accidentally
+     permitting the existing FC03/legacy routes. *)
+  let fc05_source_is_structural =
+    match fc05_specialization with
+    | None -> true
+    | Some specialization ->
+        (match
+           Fc05_live.lower_source ~path
+             ~output_guard_id:Surface.public_fc05_output_guard_id
+             ~signer_guard_id:Surface.public_fc05_signer_guard_id
+             ~output_maximum:Surface.public_fc05_output_maximum
+             ~signer_maximum:Surface.public_fc05_signer_maximum
+             ~specialization src
+         with
+         | Ok _ -> true
+         | Error error ->
+             prerr_endline (Fc05_live.string_of_error error);
+             false)
+  in
+  if not fc05_source_is_structural then 1
+  else match parse_and_compile ~path ?fc01_specialization
+                   ?fc05_specialization src with
   | None -> 1
   | Some out ->
     if Diagnostic.has_error out.diagnostics then begin
@@ -200,13 +228,11 @@ let cmd_cost (path : string) : int =
              | Error msg -> prerr_endline msg; 1
              | Ok cost -> print_endline (Array_core.string_of_pluc_cost cost); 0)
 
-(** Parse [compile FILE [-o OUT] --beneficiary PKH --minimum INT --deadline INT].
-    The three FC01 specialization flags are an all-or-none group. Integer
-    values stay arbitrary-precision until [Fc01_live] validates their semantic
-    domain, so malformed flags become ordinary CLI errors rather than host
-    exceptions. *)
-let parse_compile_args (args : string list) :
-    (string * string option * Fc01_live.specialization option, string) result =
+(** Parse the original no-flag [compile] grammar byte-for-byte, adapting only
+    the successful result with no FC05 specialization. *)
+let parse_legacy_compile_args (args : string list) :
+    (string * string option * Fc01_live.specialization option *
+     Fc05_live.specialization option, string) result =
   let parse_z flag value =
     try Ok (Z.of_string value) with
     | _ -> Error (Printf.sprintf "karda compile: %s expects an integer, got %S"
@@ -221,7 +247,7 @@ let parse_compile_args (args : string list) :
          | None -> Error "karda compile: missing FILE"
          | Some p ->
              (match beneficiary, minimum, deadline with
-              | None, None, None -> Ok (p, out, None)
+              | None, None, None -> Ok (p, out, None, None)
               | Some beneficiary, Some minimum, Some deadline ->
                   if beneficiary = "" then
                     Error "karda compile: --beneficiary requires a nonempty PKH"
@@ -229,7 +255,7 @@ let parse_compile_args (args : string list) :
                     Ok (p, out,
                         Some { Fc01_live.beneficiary =
                                   Cabol_kernel.Types.Pub_key_hash.of_string beneficiary;
-                              minimum; deadline })
+                              minimum; deadline }, None)
               | _ ->
                   Error
                     "karda compile: --beneficiary, --minimum, and --deadline \
@@ -271,6 +297,125 @@ let parse_compile_args (args : string list) :
   in
   loop None None None None None args
 
+(** Parse the strict FC05 grammar. This parser is called only when the exact
+    [--flagship] token is present, and requires the complete FC05 option group.
+    Integer values stay arbitrary-precision until [Fc05_live] validates their
+    semantic domain. *)
+let parse_fc05_compile_args (args : string list) :
+    (string * string option * Fc01_live.specialization option *
+     Fc05_live.specialization option, string) result =
+  let parse_z flag value =
+    try Ok (Z.of_string value) with
+    | _ -> Error (Printf.sprintf "karda compile: %s expects an integer, got %S"
+                    flag value)
+  in
+  let is_flag value = String.length value > 0 && value.[0] = '-' in
+  let is_integer value =
+    try ignore (Z.of_string value); true with _ -> false
+  in
+  let missing_value flag =
+    Error (Printf.sprintf "karda compile: %s requires an argument" flag)
+  in
+  let rec loop path out flagship beneficiary custodian minimum deadline = function
+    | [] ->
+        (match path with
+         | None -> Error "karda compile: missing FILE"
+         | Some p ->
+             if not flagship then
+               Error "karda compile: --flagship fc05 is required"
+             else
+               match beneficiary, custodian, minimum, deadline with
+               | Some beneficiary, Some custodian, Some minimum, Some deadline ->
+                   if beneficiary = "" then
+                     Error "karda compile: --beneficiary requires a nonempty PKH"
+                   else if custodian = "" then
+                     Error "karda compile: --custodian requires a nonempty PKH"
+                   else
+                     Ok (p, out, None,
+                         Some { Fc05_live.beneficiary =
+                                   Cabol_kernel.Types.Pub_key_hash.of_string beneficiary;
+                               custodian =
+                                 Cabol_kernel.Types.Pub_key_hash.of_string custodian;
+                               minimum; deadline })
+               | _ ->
+                   Error
+                     "karda compile: --flagship fc05 requires --beneficiary, \
+                      --custodian, --minimum, and --deadline")
+    | "-o" :: out_path :: rest ->
+        if is_flag out_path then missing_value "-o"
+        else if out <> None then Error "karda compile: duplicate -o"
+        else loop path (Some out_path) flagship beneficiary custodian minimum deadline rest
+    | "-o" :: [] -> Error "karda compile: -o requires an argument"
+    | "--flagship" :: [] -> missing_value "--flagship"
+    | "--flagship" :: value :: rest ->
+        if is_flag value then missing_value "--flagship"
+        else if flagship then Error "karda compile: duplicate --flagship"
+        else if value = "fc01" then
+          Error
+            "karda compile: --flagship fc01 is not accepted; omit --flagship for the compatible FC01 form"
+        else if value <> "fc05" then
+          Error
+            (Printf.sprintf "karda compile: unknown flagship %S (expected fc05)" value)
+        else loop path out true beneficiary custodian minimum deadline rest
+    | "--beneficiary" :: [] -> missing_value "--beneficiary"
+    | "--beneficiary" :: value :: rest ->
+        if is_flag value then
+          missing_value "--beneficiary"
+        else if beneficiary <> None then
+          Error "karda compile: duplicate --beneficiary"
+        else loop path out flagship (Some value) custodian minimum deadline rest
+    | "--custodian" :: [] -> missing_value "--custodian"
+    | "--custodian" :: value :: rest ->
+        if is_flag value then
+          missing_value "--custodian"
+        else if custodian <> None then
+          Error "karda compile: duplicate --custodian"
+        else loop path out flagship beneficiary (Some value) minimum deadline rest
+    | "--minimum" :: [] -> missing_value "--minimum"
+    | "--minimum" :: value :: rest ->
+        if is_flag value && not (is_integer value) then
+          missing_value "--minimum"
+        else if minimum <> None then Error "karda compile: duplicate --minimum"
+        else
+          (match parse_z "--minimum" value with
+           | Error _ as error -> error
+           | Ok value -> loop path out flagship beneficiary custodian (Some value) deadline rest)
+    | "--deadline" :: [] -> missing_value "--deadline"
+    | "--deadline" :: value :: rest ->
+        if is_flag value && not (is_integer value) then
+          missing_value "--deadline"
+        else if deadline <> None then Error "karda compile: duplicate --deadline"
+        else
+          (match parse_z "--deadline" value with
+           | Error _ as error -> error
+           | Ok value -> loop path out flagship beneficiary custodian minimum (Some value) rest)
+    | flag :: _ when String.length flag > 0 && flag.[0] = '-' ->
+        Error (Printf.sprintf "karda compile: unknown flag %S" flag)
+    | file :: rest ->
+        if path <> None then Error "karda compile: unexpected extra argument"
+        else loop (Some file) out flagship beneficiary custodian minimum deadline rest
+  in
+  loop None None false None None None None args
+
+let has_effective_flagship_option (args : string list) : bool =
+  let rec scan = function
+    | [] -> false
+    | "--flagship" :: _ -> true
+    | ("-o" | "--beneficiary" | "--minimum" | "--deadline") :: [] -> false
+    | ("-o" | "--beneficiary" | "--minimum" | "--deadline") :: _ :: rest ->
+        scan rest
+    | _ :: rest -> scan rest
+  in
+  scan args
+
+let parse_compile_args (args : string list) :
+    (string * string option * Fc01_live.specialization option *
+     Fc05_live.specialization option, string) result =
+  if has_effective_flagship_option args then
+    parse_fc05_compile_args args
+  else
+    parse_legacy_compile_args args
+
 let main () =
   match Array.to_list Sys.argv with
   | [] | [ _ ] ->
@@ -283,8 +428,8 @@ let main () =
       cmd_version ()
   | _ :: "compile" :: rest -> (match parse_compile_args rest with
     | Error msg -> prerr_endline msg; 1
-    | Ok (path, out_opt, fc01_specialization) ->
-        cmd_compile path out_opt fc01_specialization)
+    | Ok (path, out_opt, fc01_specialization, fc05_specialization) ->
+        cmd_compile path out_opt fc01_specialization fc05_specialization)
   | _ :: "eval" :: path :: [] -> cmd_eval path
   | _ :: "eval" :: _ ->
       prerr_endline "Usage: karda eval FILE";
