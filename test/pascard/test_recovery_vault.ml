@@ -46,10 +46,35 @@ let encoded_site name =
   Buffer.contents buffer
 
 let generated_name_for name =
-  "a4g_scope_" ^ encoded_site name ^ "_role_0"
+  "a4g_" ^ encoded_site "scope" ^ "_" ^ encoded_site name ^ "_"
+  ^ encoded_site "role" ^ "_0"
 
 let generated_name_matches name stable_name =
-  contains name ("_" ^ encoded_site stable_name ^ "_")
+  let encoded_component_is_valid text =
+    let is_lower_hex c =
+      (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')
+    in
+    let rec loop index =
+      if index = String.length text then String.length text > 0
+      else if text.[index] <> 'x' || index + 2 >= String.length text then false
+      else if not (is_lower_hex text.[index + 1])
+              || not (is_lower_hex text.[index + 2]) then false
+      else loop (index + 3)
+    in
+    loop 0
+  in
+  let decimal_index_is_valid text =
+    String.length text > 0
+    && String.for_all (fun c -> c >= '0' && c <= '9') text
+  in
+  match String.split_on_char '_' name with
+  | [ "a4g"; encoded_scope; encoded_site_component; encoded_role; index ] ->
+      encoded_component_is_valid encoded_scope
+      && encoded_component_is_valid encoded_site_component
+      && String.equal encoded_site_component (encoded_site stable_name)
+      && encoded_component_is_valid encoded_role
+      && decimal_index_is_valid index
+  | _ -> false
 
 let source_map ~sources ~names mappings =
   let string_array values = `List (List.map (fun value -> `String value) values) in
@@ -466,6 +491,42 @@ let test_source_map_evidence_requires_exact_tuple _ =
   assert_status "generated name" V.Mapped
     (named_source_map ~source:site.V.loc.Cabol_common.Ast.filename
        ~name:generated_name ~line:original_line ~column:original_column)
+    candidate;
+  assert_status "evil generated wrapper" V.Retained_but_unemitted
+    (named_source_map ~source:site.V.loc.Cabol_common.Ast.filename
+       ~name:("evil_" ^ generated_name ^ "_junk") ~line:original_line
+       ~column:original_column)
+    candidate;
+  assert_status "generated name for stable-name suffix"
+    V.Retained_but_unemitted
+    (named_source_map ~source:site.V.loc.Cabol_common.Ast.filename
+       ~name:(generated_name_for (site.V.stable_name ^ ".extra"))
+       ~line:original_line ~column:original_column)
+    candidate;
+  assert_status "malformed encoded scope" V.Retained_but_unemitted
+    (named_source_map ~source:site.V.loc.Cabol_common.Ast.filename
+       ~name:("a4g_scope_" ^ encoded_site site.V.stable_name ^ "_"
+              ^ encoded_site "role" ^ "_0")
+       ~line:original_line ~column:original_column)
+    candidate;
+  assert_status "malformed encoded role" V.Retained_but_unemitted
+    (named_source_map ~source:site.V.loc.Cabol_common.Ast.filename
+       ~name:("a4g_" ^ encoded_site "scope" ^ "_"
+              ^ encoded_site site.V.stable_name ^ "_role_0")
+       ~line:original_line ~column:original_column)
+    candidate;
+  assert_status "empty encoded site" V.Retained_but_unemitted
+    (named_source_map ~source:site.V.loc.Cabol_common.Ast.filename
+       ~name:("a4g_" ^ encoded_site "scope" ^ "__" ^ encoded_site "role"
+              ^ "_0")
+       ~line:original_line ~column:original_column)
+    candidate;
+  assert_status "non-decimal generated index" V.Retained_but_unemitted
+    (named_source_map ~source:site.V.loc.Cabol_common.Ast.filename
+       ~name:("a4g_" ^ encoded_site "scope" ^ "_"
+              ^ encoded_site site.V.stable_name ^ "_" ^ encoded_site "role"
+              ^ "_zero")
+       ~line:original_line ~column:original_column)
     candidate;
   assert_status "wrong source" V.Retained_but_unemitted
     (named_source_map ~source:"wrong-source.pascard" ~name:generated_name

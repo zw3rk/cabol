@@ -462,15 +462,6 @@ let encoded_source_name text =
     text;
   Buffer.contents buffer
 
-let contains text needle =
-  let needle_length = String.length needle in
-  let rec loop index =
-    if index + needle_length > String.length text then false
-    else if String.sub text index needle_length = needle then true
-    else loop (index + 1)
-  in
-  needle_length = 0 || loop 0
-
 let rec normalize_source filename =
   if String.length filename >= 2 && String.sub filename 0 2 = "./" then
     normalize_source (String.sub filename 2 (String.length filename - 2))
@@ -481,8 +472,32 @@ let valid_source_loc (loc : Cabol_common.Ast.loc) =
   String.trim normalized_filename <> "" && loc.line_start >= 1
   && loc.col_start >= 0
 
+let encoded_component_is_valid text =
+  let is_lower_hex c =
+    (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')
+  in
+  let rec loop index =
+    if index = String.length text then String.length text > 0
+    else if text.[index] <> 'x' || index + 2 >= String.length text then false
+    else if not (is_lower_hex text.[index + 1])
+            || not (is_lower_hex text.[index + 2]) then false
+    else loop (index + 3)
+  in
+  loop 0
+
+let decimal_index_is_valid text =
+  String.length text > 0
+  && String.for_all (fun c -> c >= '0' && c <= '9') text
+
 let generated_name_matches mapping_name stable_name =
-  contains mapping_name ("_" ^ encoded_source_name stable_name ^ "_")
+  match String.split_on_char '_' mapping_name with
+  | [ "a4g"; encoded_scope; encoded_site; encoded_role; index ] ->
+      encoded_component_is_valid encoded_scope
+      && encoded_component_is_valid encoded_site
+      && String.equal encoded_site (encoded_source_name stable_name)
+      && encoded_component_is_valid encoded_role
+      && decimal_index_is_valid index
+  | _ -> false
 
 let mapped_site mapping stable_name loc =
   valid_source_loc loc
