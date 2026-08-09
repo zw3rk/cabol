@@ -160,6 +160,12 @@ type v2_const_decl = {
   span : span;
 }
 
+type v2_action_decl = {
+  name : ident;
+  constructors : ident list;
+  span : span;
+}
+
 type v2_requirement =
   | V2_signed_by of {
       context : ident;
@@ -192,15 +198,28 @@ type v2_requirement =
       span : span;
     }
 
-type v2_statement =
+type v2_case_arm = {
+  label : ident;
+  body : v2_statement list;
+  span : span;
+}
+
+and v2_statement =
   | V2_accept of span
   | V2_require of { requirement : v2_requirement; span : span }
+  | V2_case of {
+      scrutinee : expr;
+      arms : v2_case_arm list;
+      default : v2_statement list;
+      span : span;
+    }
 
 type v2_program = {
   name : ident;
   parameters : parameter list;
   sets : v2_set_decl list;
   constants : v2_const_decl list;
+  actions : v2_action_decl list;
   body : v2_statement list;
   span : span;
 }

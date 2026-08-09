@@ -428,7 +428,7 @@ and resolve_statement entries nominal_declarations counters scope statement =
       let rec resolve_arms counters (seen : P.constructor list)
           (typed : P.case_arm list) diagnostics = function
         | [] -> counters, List.rev typed, List.rev diagnostics
-        | arm :: rest ->
+        | (arm : S.case_arm) :: rest ->
             let constructor, constructor_diagnostics =
               match owner with
               | Some declaration -> (
@@ -675,6 +675,109 @@ let resolve_v2 (program : S.v2_program) =
         { P.id = -1; spelling = "Context"; typ = P.Scalar P.ScriptContext;
           immutable = true; declaration_span = program.S.span }
   in
+  let action_entries =
+    List.mapi
+      (fun id (decl : S.v2_action_decl) ->
+        let nominal =
+          { P.id = id; spelling = decl.S.name.S.spelling; kind = P.Enum;
+            span = decl.S.span }
+        in
+        let constructors =
+          List.mapi
+            (fun tag (label : S.ident) ->
+              { P.id = tag; owner = nominal; spelling = label.S.spelling;
+                tag; span = label.S.span })
+            decl.S.constructors
+        in
+        let action =
+          { P.id = id; spelling = decl.S.name.S.spelling; constructors;
+            span = decl.S.span }
+        in
+        (decl, action))
+      program.S.actions
+  in
+  let duplicate_action_constructors (decl : S.v2_action_decl) =
+    let rec loop seen = function
+      | [] -> ()
+      | (label : S.ident) :: rest ->
+          if List.mem (key label.S.spelling) seen then
+            add "PASC-P5-E015" label.S.span
+              (Printf.sprintf "duplicate action constructor %S" label.S.spelling)
+          else loop (key label.S.spelling :: seen) rest
+    in
+    loop [] decl.S.constructors
+  in
+  List.iter
+    (fun (decl, _) -> duplicate_action_constructors decl)
+    action_entries;
+  let has_case =
+    List.exists
+      (function
+        | S.V2_case _ -> true
+        | S.V2_accept _ | S.V2_require _ -> false)
+      program.S.body
+  in
+  let case_span =
+    List.find_map
+      (function
+        | S.V2_case { span; _ } -> Some span
+        | S.V2_accept _ | S.V2_require _ -> None)
+      program.S.body
+  in
+  let admitted_action =
+    if not has_case then None
+    else
+      match action_entries with
+      | [] ->
+          add "PASC-P5-E016"
+            (Option.value ~default:program.S.span case_span)
+            "FC05 requires exactly one action declaration named RecoveryAction";
+          None
+      | [ (decl, action) ] ->
+          if String.equal (key decl.S.name.S.spelling) "recoveryaction" then
+            Some action
+          else (
+            add "PASC-P5-E016" decl.S.name.S.span
+              "FC05 requires exactly one action declaration named RecoveryAction";
+            None)
+      | (first_decl, _) :: (second_decl, _) :: _ ->
+          add ~related:first_decl.S.name.S.span "PASC-P5-E016"
+            second_decl.S.name.S.span
+            "FC05 requires exactly one action declaration named RecoveryAction";
+          None
+  in
+  let action_for_name name =
+    match admitted_action with
+    | Some action when String.equal (key action.P.spelling) (key name) -> Some action
+    | Some _ -> None
+    | None when has_case -> None
+    | None ->
+        List.find_opt
+          (fun ((decl : S.v2_action_decl), _) ->
+            String.equal (key decl.S.name.S.spelling) (key name))
+          action_entries
+        |> Option.map snd
+  in
+  let validate_action (decl : S.v2_action_decl) (action : P.v2_action) =
+    let labels = List.map (fun (constructor : P.v2_action_constructor) -> key constructor.P.spelling)
+        action.P.constructors in
+    List.iter
+      (fun expected ->
+        if not (List.mem expected labels) then
+          add "PASC-P5-E016" decl.S.name.S.span
+            (Printf.sprintf "action %S is missing constructor %S"
+               decl.S.name.S.spelling expected))
+      [ "claim"; "cancel" ];
+    List.iter
+      (fun (constructor : P.v2_action_constructor) ->
+        if not (List.mem (key constructor.P.spelling) [ "claim"; "cancel" ]) then
+          add "PASC-P5-E020" constructor.P.span
+            (Printf.sprintf "extra constructor %S is not part of RecoveryAction"
+               constructor.P.spelling))
+      action.P.constructors
+  in
+  List.iter (fun (decl, action) -> validate_action decl action) action_entries;
+  let actions = List.map snd action_entries in
   let normalize elements =
     let rec loop seen result = function
       | [] -> List.rev result
@@ -819,20 +922,125 @@ let resolve_v2 (program : S.v2_program) =
           { context = expect_context context; set_value; runtime_bound; threshold;
             span; runtime_bound_span; threshold_span }
   in
-  let body =
-    List.map
-      (function
-        | S.V2_accept span -> P.V2_accept span
-        | S.V2_require { requirement; span } ->
-            P.V2_require (resolve_requirement requirement, span))
-      program.S.body
+  let fallback_action =
+    { P.id = -1; spelling = "<unknown-action>"; constructors = [];
+      span = program.S.span }
   in
+  let fallback_constructor action =
+    { P.id = -1; owner =
+        { P.id = action.P.id; spelling = action.P.spelling; kind = P.Enum;
+          span = action.P.span };
+      spelling = "<unknown-constructor>"; tag = -1; span = action.P.span }
+  in
+  let action_of_scrutinee = function
+    | S.Context_redeemer { action_type; _ } -> (
+        match action_for_name action_type.S.spelling with
+        | Some action -> action
+        | None -> fallback_action)
+    | _ -> fallback_action
+  in
+  let resolve_scrutinee = function
+    | S.Context_redeemer { context; projection; action_type; span } ->
+        if not (String.equal (key projection.S.spelling) "redeemer") then
+          add "PASC-P5-E018" projection.S.span
+            "case projection must be Context.Redeemer";
+        let action =
+          match action_for_name action_type.S.spelling with
+          | Some action -> action
+          | None ->
+              add "PASC-P5-E016" action_type.S.span
+                (Printf.sprintf "unknown action type %S" action_type.S.spelling);
+              fallback_action
+        in
+        let nominal =
+          match action.P.constructors with
+          | constructor :: _ -> constructor.P.owner
+          | [] ->
+              { P.id = action.P.id; spelling = action.P.spelling; kind = P.Enum;
+                span = action.P.span }
+        in
+        P.Context_redeemer
+          { context = expect_context context; context_span = context.S.span;
+            projection_span = projection.S.span; action_type = nominal; span }
+    | expr ->
+        add "PASC-P5-E018" (S.span_of_expr expr)
+          "case scrutinee must be Context.Redeemer";
+        P.Integer_literal (Z.zero, S.span_of_expr expr)
+  in
+  let rec resolve_statement = function
+    | S.V2_accept span -> P.V2_accept span
+    | S.V2_require { requirement; span } ->
+        P.V2_require (resolve_requirement requirement, span)
+    | S.V2_case { scrutinee; arms; default; span } ->
+        let action = action_of_scrutinee scrutinee in
+        let typed_arms =
+          List.map
+            (fun (arm : S.v2_case_arm) ->
+              let constructor =
+                match List.find_opt
+                        (fun (constructor : P.v2_action_constructor) ->
+                          String.equal (key constructor.P.spelling)
+                            (key arm.S.label.S.spelling))
+                        action.P.constructors with
+                | Some constructor -> constructor
+                | None ->
+                    add "PASC-P5-E017" arm.S.label.S.span
+                      (Printf.sprintf "unknown action constructor %S"
+                         arm.S.label.S.spelling);
+                    fallback_constructor action
+              in
+              { P.constructor; body = List.map resolve_statement arm.S.body;
+                span = arm.S.span })
+            arms
+        in
+        let labels = List.map (fun (arm : S.v2_case_arm) -> key arm.S.label.S.spelling) arms in
+        let rec duplicate_arm_labels seen = function
+          | [] -> ()
+          | (arm : S.v2_case_arm) :: rest ->
+              if List.mem (key arm.S.label.S.spelling) seen then
+                add "PASC-P5-E021" arm.S.label.S.span
+                  (Printf.sprintf "duplicate case arm %S" arm.S.label.S.spelling)
+              else duplicate_arm_labels (key arm.S.label.S.spelling :: seen) rest
+        in
+        duplicate_arm_labels [] arms;
+        List.iter
+          (fun (constructor : P.v2_action_constructor) ->
+            if not (List.mem (key constructor.P.spelling) labels) then
+              add "PASC-P5-E016" action.P.span
+                (Printf.sprintf "missing case arm %S" constructor.P.spelling))
+          action.P.constructors;
+        let branch_shape label body =
+          match key label, body with
+          | "claim",
+            [ P.V2_require (P.V2_signed_by { signer; _ }, _);
+              P.V2_require (P.V2_validity_starts_at_or_after _, _);
+              P.V2_require (P.V2_value_paid_to_at_least { beneficiary; _ }, _);
+              P.V2_accept _ ] ->
+              String.equal (key signer) (key beneficiary)
+          | "cancel", [ P.V2_require (P.V2_signed_by _, _); P.V2_accept _ ] -> true
+          | _ -> false
+        in
+        List.iter2
+          (fun (surface_arm : S.v2_case_arm) (typed_arm : P.v2_case_arm) ->
+            if not (branch_shape surface_arm.S.label.S.spelling typed_arm.P.body) then
+              add "PASC-P5-E019" surface_arm.S.span
+                (Printf.sprintf "wrong statement shape for %s case arm"
+                   surface_arm.S.label.S.spelling))
+          arms typed_arms;
+        if default <> [] then
+          add "PASC-P5-E020" span "extra default case arm is not permitted";
+        P.V2_case
+          { scrutinee = resolve_scrutinee scrutinee; action; arms = typed_arms;
+            default = List.map resolve_statement default; span }
+  in
+  let body = List.map resolve_statement program.S.body in
   let body_shape_ok =
     match body with
     | [ P.V2_require (P.V2_unique_count_at_least _, _); P.V2_accept _ ] -> true
     | [ P.V2_require (P.V2_signed_by _, _);
         P.V2_require (P.V2_validity_starts_at_or_after _, _);
         P.V2_require (P.V2_value_paid_to_at_least _, _); P.V2_accept _ ] -> true
+    | [ P.V2_case _ ] -> true
     | _ -> false
   in
   if not body_shape_ok then
@@ -842,5 +1050,5 @@ let resolve_v2 (program : S.v2_program) =
   if diagnostics <> [] then Error diagnostics
   else
     Ok { P.name = program.S.name.S.spelling; name_span = program.S.name.S.span;
-         parameters; sets = List.map snd set_types; constants; body;
+         parameters; sets = List.map snd set_types; constants; actions; body;
          span = program.S.span }

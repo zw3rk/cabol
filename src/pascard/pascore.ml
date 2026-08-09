@@ -231,9 +231,37 @@ type v2_predicate =
       threshold_span : Surface_ast.span;
     }
 
+type v2_action_constructor = {
+  id : constructor_id;
+  owner : nominal;
+  spelling : string;
+  tag : int;
+  span : Surface_ast.span;
+}
+
+type v2_action = {
+  id : type_id;
+  spelling : string;
+  constructors : v2_action_constructor list;
+  span : Surface_ast.span;
+}
+
 type v2_statement =
   | V2_accept of Surface_ast.span
   | V2_require of v2_predicate * Surface_ast.span
+  | V2_case of {
+      scrutinee : expr;
+      action : v2_action;
+      arms : v2_case_arm list;
+      default : v2_statement list;
+      span : Surface_ast.span;
+    }
+
+and v2_case_arm = {
+  constructor : v2_action_constructor;
+  body : v2_statement list;
+  span : Surface_ast.span;
+}
 
 type v2_program = {
   name : string;
@@ -241,11 +269,12 @@ type v2_program = {
   parameters : binding list;
   sets : bounded_set list;
   constants : set_value list;
+  actions : v2_action list;
   body : v2_statement list;
   span : Surface_ast.span;
 }
 
-let equal_v2_semantic a b =
+let rec equal_v2_semantic a b =
   String.equal a.name b.name
   && List.length a.parameters = List.length b.parameters
   && List.for_all2 equal_binding a.parameters b.parameters
@@ -261,6 +290,18 @@ let equal_v2_semantic a b =
          String.equal a.name b.name && a.typ.spelling = b.typ.spelling
          && a.elements = b.elements)
        a.constants b.constants
+  && List.length a.actions = List.length b.actions
+  && List.for_all2
+       (fun (a : v2_action) (b : v2_action) ->
+         a.id = b.id && String.equal a.spelling b.spelling
+         && List.length a.constructors = List.length b.constructors
+         && List.for_all2
+              (fun (a : v2_action_constructor) (b : v2_action_constructor) ->
+                a.id = b.id && a.tag = b.tag
+                && String.equal a.spelling b.spelling
+                && a.owner.id = b.owner.id)
+              a.constructors b.constructors)
+       a.actions b.actions
   && List.length a.body = List.length b.body
   && List.for_all2
        (fun a b ->
@@ -281,5 +322,51 @@ let equal_v2_semantic a b =
                  && Z.equal a.runtime_bound b.runtime_bound
                  && Z.equal a.threshold b.threshold
              | _ -> false)
+         | V2_case a, V2_case b ->
+             equal_expr a.scrutinee b.scrutinee
+             && a.action.id = b.action.id
+             && List.length a.arms = List.length b.arms
+             && List.for_all2
+                  (fun (a : v2_case_arm) (b : v2_case_arm) ->
+                    a.constructor.id = b.constructor.id
+                    && a.constructor.tag = b.constructor.tag
+                    && String.equal a.constructor.spelling b.constructor.spelling
+                    && equal_v2_statements a.body b.body)
+                  a.arms b.arms
+             && equal_v2_statements a.default b.default
          | _ -> false)
        a.body b.body
+
+and equal_v2_statement a b =
+  match a, b with
+  | V2_accept _, V2_accept _ -> true
+  | V2_require (a, _), V2_require (b, _) -> (
+      match a, b with
+      | V2_signed_by a, V2_signed_by b ->
+          a.context.id = b.context.id && a.signer = b.signer
+      | V2_validity_starts_at_or_after a, V2_validity_starts_at_or_after b ->
+          a.context.id = b.context.id && Z.equal a.deadline b.deadline
+      | V2_value_paid_to_at_least a, V2_value_paid_to_at_least b ->
+          a.context.id = b.context.id && a.beneficiary = b.beneficiary
+          && Z.equal a.amount b.amount
+      | V2_unique_count_at_least a, V2_unique_count_at_least b ->
+          a.context.id = b.context.id && a.set_value.elements = b.set_value.elements
+          && Z.equal a.runtime_bound b.runtime_bound
+          && Z.equal a.threshold b.threshold
+      | _ -> false)
+  | V2_case a, V2_case b ->
+      equal_expr a.scrutinee b.scrutinee
+      && a.action.id = b.action.id
+      && List.length a.arms = List.length b.arms
+      && List.for_all2
+           (fun (a : v2_case_arm) (b : v2_case_arm) ->
+             a.constructor.id = b.constructor.id
+             && a.constructor.tag = b.constructor.tag
+             && String.equal a.constructor.spelling b.constructor.spelling
+             && equal_v2_statements a.body b.body)
+           a.arms b.arms
+      && equal_v2_statements a.default b.default
+  | _ -> false
+
+and equal_v2_statements a b =
+  List.length a = List.length b && List.for_all2 equal_v2_statement a b

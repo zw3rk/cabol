@@ -144,9 +144,37 @@ type v2_predicate =
       threshold_span : Surface_ast.span;
     }
 
+type v2_action_constructor = {
+  id : constructor_id;
+  owner : nominal;
+  spelling : string;
+  tag : int;
+  span : Surface_ast.span;
+}
+
+type v2_action = {
+  id : type_id;
+  spelling : string;
+  constructors : v2_action_constructor list;
+  span : Surface_ast.span;
+}
+
 type v2_statement =
   | V2_accept of Surface_ast.span
   | V2_require of v2_predicate * Surface_ast.span
+  | V2_case of {
+      scrutinee : expr;
+      action : v2_action;
+      arms : v2_case_arm list;
+      default : v2_statement list;
+      span : Surface_ast.span;
+    }
+
+and v2_case_arm = {
+  constructor : v2_action_constructor;
+  body : v2_statement list;
+  span : Surface_ast.span;
+}
 
 type v2_program = {
   name : string;
@@ -154,6 +182,7 @@ type v2_program = {
   parameters : binding list;
   sets : bounded_set list;
   constants : set_value list;
+  actions : v2_action list;
   body : v2_statement list;
   span : Surface_ast.span;
 }

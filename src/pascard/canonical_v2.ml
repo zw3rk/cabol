@@ -70,6 +70,15 @@ let pretty (program : S.v2_program) =
           (Z.to_string decl.S.capacity))
       program.S.sets
   in
+  let action_lines =
+    List.map
+      (fun (decl : S.v2_action_decl) ->
+        Printf.sprintf "type %s = (%s);" decl.S.name.S.spelling
+          (String.concat ", "
+             (List.map (fun (constructor : S.ident) -> constructor.S.spelling)
+                decl.S.constructors)))
+      program.S.actions
+  in
   let const_lines =
     List.map
       (fun (decl : S.v2_const_decl) ->
@@ -78,20 +87,36 @@ let pretty (program : S.v2_program) =
           (String.concat ", " (List.map expr_text decl.S.elements)))
       program.S.constants
   in
-  let body_lines =
-    List.map
-      (function
-        | S.V2_accept _ -> "  accept"
-        | S.V2_require { requirement; _ } ->
-            "  require " ^ requirement_text requirement ^ ";")
-      program.S.body
+  let rec statement_lines indent = function
+    | S.V2_accept _ -> [ indent ^ "accept" ]
+    | S.V2_require { requirement; _ } ->
+        [ indent ^ "require " ^ requirement_text requirement ^ ";" ]
+    | S.V2_case { scrutinee; arms; _ } ->
+        let case_head =
+          match scrutinee with
+          | S.Context_redeemer { context; projection; _ } ->
+              indent ^ "case " ^ context.S.spelling ^ "."
+              ^ projection.S.spelling ^ " of"
+          | _ -> indent ^ "case <invalid> of"
+        in
+        let arm_lines arm_index (arm : S.v2_case_arm) =
+          let suffix = if arm_index = List.length arms - 1 then "" else ";" in
+          [ indent ^ arm.S.label.S.spelling ^ ": begin" ]
+          @ List.concat_map (statement_lines (indent ^ "  ")) arm.S.body
+          @ [ indent ^ "end" ^ suffix ]
+        in
+        [ case_head ]
+        @ List.concat (List.mapi (fun index arm -> arm_lines index arm) arms)
+        @ [ indent ^ "end" ]
   in
+  let body_lines = List.concat_map (statement_lines "  ") program.S.body in
   String.concat "\n"
     ([ Printf.sprintf "program %s;" program.S.name.S.spelling;
        "params " ^ String.concat ", "
          (List.map (fun (p : S.parameter) -> p.S.name.S.spelling)
             program.S.parameters) ]
-     @ type_lines @ const_lines @ [ "begin" ] @ body_lines @ [ "end." ])
+     @ type_lines @ action_lines @ const_lines @ [ "begin" ] @ body_lines
+     @ [ "end." ])
 
 let diagnostic_loc_of_span (span : S.span) : B.Diagnostic.loc =
   { filename = span.S.filename;
@@ -230,7 +255,15 @@ let compile_typed ?config ?purpose ?(filename = "<input>") ?output_file ~source 
                        ~reject:"pascard-v2: required signer missing"
                        ~success:valid_fragment)
              | _ -> Error { F.code = "PASC-P5-E012"; message = "wrong FC01 typed shape" })
-        | Error message, _ -> Error { F.code = "PASC-P5-E012"; message }
+        | Error message, _ ->
+            let code, message =
+              match program.P.body with
+              | [ P.V2_case _ ] ->
+                  ( "PASC-P5-E022",
+                    "FC05 typed action/redeemer admission has no backend lowering yet" )
+              | _ -> "PASC-P5-E012", message
+            in
+            Error { F.code = code; message }
         | _, Error error -> Error error
       in
       match fragment with
