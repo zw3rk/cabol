@@ -80,6 +80,41 @@ let replace_txinfo_field index replacement = function
          U.Constr (txinfo_tag, replace_nth index replacement fields) :: tail)
   | _ -> assert_failure "fixture did not have the expected ScriptContext shape"
 
+let replace_context_tag tag = function
+  | U.Constr (_, fields) -> U.Constr (tag, fields)
+  | _ -> assert_failure "fixture did not have the expected ScriptContext shape"
+
+let replace_txinfo_tag tag = function
+  | U.Constr (context_tag, U.Constr (_, fields) :: tail) ->
+      U.Constr (context_tag, U.Constr (tag, fields) :: tail)
+  | _ -> assert_failure "fixture did not have the expected ScriptContext shape"
+
+let replace_context_fields fields = function
+  | U.Constr (context_tag, _old_fields) -> U.Constr (context_tag, fields)
+  | _ -> assert_failure "fixture did not have the expected ScriptContext shape"
+
+let replace_txinfo_fields fields = function
+  | U.Constr (context_tag, U.Constr (txinfo_tag, _old_fields) :: tail) ->
+      U.Constr (context_tag, U.Constr (txinfo_tag, fields) :: tail)
+  | _ -> assert_failure "fixture did not have the expected ScriptContext shape"
+
+let fields_of_context = function
+  | U.Constr (_tag, fields) -> fields
+  | _ -> assert_failure "fixture did not have the expected ScriptContext shape"
+
+let fields_of_txinfo = function
+  | U.Constr (_context_tag, U.Constr (_tag, fields) :: _tail) -> fields
+  | _ -> assert_failure "fixture did not have the expected ScriptContext shape"
+
+let drop_last = function
+  | [] -> assert_failure "cannot remove a field from an empty list"
+  | fields -> List.rev (List.tl (List.rev fields))
+
+let count_equal value values =
+  List.fold_left
+    (fun count candidate -> if candidate = value then count + 1 else count)
+    0 values
+
 let malformed_output = U.Constr (Z.zero, [U.B (Bytes.of_string "malformed")])
 
 let malformed_context ?(signatories = ["beneficiary"]) ?(validity_lower = 100)
@@ -238,6 +273,40 @@ let test_authorized_first_malformed_signer_tail _ =
   assert_bool "Cancel rejects malformed signer after authorized custodian"
     (fails cancel (malformed_after "custodian" valid_cancel))
 
+let test_ninth_signer_reject _ =
+  let signers =
+    "beneficiary" :: List.init 8 (fun index -> Printf.sprintf "extra-%d" index)
+  in
+  let claim = compile_claim () in
+  assert_bool "Claim rejects a ninth signer"
+    (fails claim (spending_context ~signatories:signers [10]));
+  let cancel = compile_cancel () in
+  let cancel_signers =
+    "custodian" :: List.init 8 (fun index -> Printf.sprintf "extra-%d" index)
+  in
+  assert_bool "Cancel rejects a ninth signer"
+    (fails cancel (spending_context ~signatories:cancel_signers []))
+
+let test_claim_context_shape_validation _ =
+  let compiled = compile_claim () in
+  let context = spending_context [10] in
+  assert_bool "wrong ScriptContext tag rejects"
+    (fails compiled (replace_context_tag (Z.of_int 1) context));
+  assert_bool "wrong TxInfo tag rejects"
+    (fails compiled (replace_txinfo_tag (Z.of_int 1) context));
+  assert_bool "missing ScriptContext field rejects"
+    (fails compiled
+       (replace_context_fields (drop_last (fields_of_context context)) context));
+  assert_bool "extra ScriptContext field rejects"
+    (fails compiled
+       (replace_context_fields (fields_of_context context @ [U.I Z.zero]) context));
+  assert_bool "missing TxInfo field rejects"
+    (fails compiled
+       (replace_txinfo_fields (drop_last (fields_of_txinfo context)) context));
+  assert_bool "extra TxInfo field rejects"
+    (fails compiled
+       (replace_txinfo_fields (fields_of_txinfo context @ [U.I Z.zero]) context))
+
 let test_evidence_and_determinism _ =
   let one = compile_claim () in
   let two = compile_claim () in
@@ -272,6 +341,37 @@ let test_evidence_and_determinism _ =
     (not (List.exists (fun name -> name = "accumulator-use") a.generated_names));
   assert_bool "generated names are unique"
     (List.length a.generated_names = List.length (List.sort_uniq String.compare a.generated_names));
+  assert_equal a.generated_names
+    (List.map (fun site -> site.F.name) a.generated_locations);
+  assert_equal 1
+    (count_equal
+       ("a4g_" ^ encode_name "adabasic-a4g-fc05-claim" ^ "_" ^
+        encode_name "signer" ^ "_" ^ encode_name "signer_loop" ^ "_0")
+       a.generated_names);
+  let expected_context_name =
+    "a4g_" ^ encode_name "adabasic-a4g-fc05-claim" ^ "_" ^
+    encode_name "signer" ^ "_" ^ encode_name "context_pair" ^ "_0"
+  in
+  assert_equal 1 (count_equal expected_context_name a.generated_names);
+  assert_equal 1
+    (List.length (List.filter (fun site -> site.F.name = "signer")
+       a.semantic_sites));
+  assert_equal
+    ["loop"; "projection"; "filter"; "sum"; "threshold"; "overflow";
+     "signer"; "validity"; "accept"]
+    (List.filter (fun name -> name <> "accumulator-use")
+       (List.map (fun site -> site.F.name) a.semantic_sites));
+  assert_equal
+    ["loop", 8, 1, 14, 12; "projection", 10, 9, 10, 24;
+     "filter", 9, 6, 9, 41; "sum", 10, 5, 10, 34;
+     "accumulator-use", 10, 30, 10, 34; "threshold", 17, 1, 17, 28;
+     "overflow", 8, 46, 8, 47; "signer", 15, 1, 15, 43;
+     "validity", 16, 1, 16, 58; "accept", 18, 1, 18, 7]
+    (List.map
+       (fun site -> site.F.name, site.F.span.start.line,
+         site.F.span.start.column, site.F.span.stop.line,
+         site.F.span.stop.column)
+       a.semantic_sites);
   List.iter
     (fun needle -> assert_contains a.cps_text needle)
     [ "letcont"; "ctx"; "unConstrData("; "unListData("; "nullList(";
@@ -331,7 +431,7 @@ let test_measure_accepting_context _ =
        | F.Unit_success -> ()
        | F.Real_failure message -> assert_failure message
        | F.Unsupported message -> assert_failure message);
-      assert_available_under "Claim compact" 60000 sizes.compact_uplc_bytes;
+      assert_available_under "Claim compact" 40000 sizes.compact_uplc_bytes;
       assert_available_under "Claim source map" 100000 sizes.source_map_bytes;
       assert_available_under "Claim flat" 1100 sizes.flat_uplc_bytes;
       assert_available_under "Claim double-CBOR" 1100 sizes.double_cbor_bytes;
@@ -656,6 +756,9 @@ let test_malformed_rows_and_failure_precedence _ =
   assert_bool "early validity isolates malformed later data"
     (fails compiled
        (malformed_context ~validity_lower:99 [malformed_output]));
+  assert_bool "malformed validity rejects"
+    (fails compiled
+       (replace_txinfo_field 7 (U.I Z.zero) (spending_context [10])));
   let m_plus_one_final_row_malformed =
     [ U.Constr (Z.zero, [U.B (Bytes.of_string "beneficiary");
                          U.Constr (Z.zero, [U.I (Z.of_int 10)])]);
@@ -775,7 +878,7 @@ let test_all_size_ceilings _ =
   let claim_evidence = F.artifact_evidence claim in
   let cancel_evidence = F.artifact_evidence cancel in
   assert_bool "Claim pretty ceiling" (claim_evidence.sizes.pretty_uplc_bytes <= 120000);
-  assert_available_under "Claim compact" 60000 claim_evidence.sizes.compact_uplc_bytes;
+  assert_available_under "Claim compact" 40000 claim_evidence.sizes.compact_uplc_bytes;
   assert_available_under "Claim source map" 100000 claim_evidence.sizes.source_map_bytes;
   assert_bool "Cancel pretty ceiling" (cancel_evidence.sizes.pretty_uplc_bytes <= 25000);
   assert_available_under "Cancel compact" 20000 cancel_evidence.sizes.compact_uplc_bytes;
@@ -801,6 +904,8 @@ let suite = "a4g-fc05-residual" >::: [
   "cancel separate" >:: test_cancel_is_separate;
   "authorized first malformed signer tail" >::
     test_authorized_first_malformed_signer_tail;
+  "ninth signer reject" >:: test_ninth_signer_reject;
+  "Claim context shape validation" >:: test_claim_context_shape_validation;
   "evidence determinism" >:: test_evidence_and_determinism;
   "negative policy" >:: test_negative_parameters;
   "measure accepting context" >:: test_measure_accepting_context;
