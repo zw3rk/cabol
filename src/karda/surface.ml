@@ -1152,29 +1152,43 @@ let contains_ci hay needle =
   in
   nn = 0 || scan 0
 
-(** Prefer vector residual SC directives when source parses as such; else
-    TABLE/SCHEMA residual path. A source containing a vector candidate never
-    falls back after a vector diagnostic. Fixture residual demos stamp
-    Fixture_residual. *)
+(** Prefer successfully parsed nonempty canonical programs; the type layer
+    supplies their located diagnostics and the lowering gap fails closed.
+    Otherwise preserve the vector residual SC → TABLE/SCHEMA residual path.
+    A source containing a vector candidate never falls back after a vector
+    diagnostic. Fixture residual demos stamp Fixture_residual. *)
 let compile_auto ?(name = "Karda-surface-residual") (src : string) :
     Compile.compile_outcome =
-  let residual_mode =
-    if contains_ci src "fixture-residual" || contains_ci src "mode: fixture" then
-      Backend_artifacts.Fixture_residual
-    else Backend_artifacts.Residual
-  in
-  match parse_vector_sc_legs src with
-  | Ok legs -> compile_vector_sc_legs ~name ~residual_mode legs
-  | Error vec_err -> (
-      (* Only fall through to SCHEMA/TABLE when the source is not a pure
-         residual-vector program. JOIN/GROUP BY refuse must stay hard errors. *)
-      if
-        has_vector_candidate src
-        || String.starts_with ~prefix:"karda vector SIGNER-COUNT" vec_err
-        || String.starts_with ~prefix:"karda: JOIN" vec_err
-        || String.starts_with ~prefix:"karda: GROUP" vec_err
-      then raise (Invalid_argument vec_err)
-      else
-        match parse src with
-        | Error msg -> raise (Invalid_argument msg)
-        | Ok p -> compile ~name p)
+  match Syntax.parse src with
+  | Ok ((first_statement :: _) as canonical_program) ->
+      (match Typed.check_program canonical_program with
+       | Error error -> raise (Invalid_argument (Typed.string_of_error error))
+       | Ok _ ->
+           let error : Typed.error =
+             { code = "KARD-E2213";
+               span = first_statement.Syntax.span;
+               message =
+                 "canonical lowering through Surface.compile_auto is not yet supported" }
+           in
+           raise (Invalid_argument (Typed.string_of_error error)))
+  | Ok [] | Error _ ->
+      let residual_mode =
+        if contains_ci src "fixture-residual" || contains_ci src "mode: fixture" then
+          Backend_artifacts.Fixture_residual
+        else Backend_artifacts.Residual
+      in
+      match parse_vector_sc_legs src with
+      | Ok legs -> compile_vector_sc_legs ~name ~residual_mode legs
+      | Error vec_err -> (
+          (* Only fall through to SCHEMA/TABLE when the source is not a pure
+             residual-vector program. JOIN/GROUP BY refuse must stay hard errors. *)
+          if
+            has_vector_candidate src
+            || String.starts_with ~prefix:"karda vector SIGNER-COUNT" vec_err
+            || String.starts_with ~prefix:"karda: JOIN" vec_err
+            || String.starts_with ~prefix:"karda: GROUP" vec_err
+          then raise (Invalid_argument vec_err)
+          else
+            match parse src with
+            | Error msg -> raise (Invalid_argument msg)
+            | Ok p -> compile ~name p)

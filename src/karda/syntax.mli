@@ -1,7 +1,8 @@
 (** Located, additive canonical Karda expression syntax.
 
-    This module is deliberately not connected to [Surface.compile_auto] or
-    the command-line frontend. *)
+    Canonical Syntax is structurally recognized by [Surface.compile_auto], so
+    that path can report located type errors and the unsupported-lowering
+    diagnostic. This module still provides no public lowering semantics. *)
 
 type position = {
   line : int;
