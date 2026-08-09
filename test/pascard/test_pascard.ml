@@ -3740,6 +3740,72 @@ let test_minting_policy_c06_example_file _ =
       assert_artifacts_ok ~label:"minting_policy_c06 example compile"
         (Pascard.compile_program p)
 
+let test_wirth_minting_scalar_example_file _ =
+  let path = Filename.concat examples_dir "wirth_minting_scalar.pascard" in
+  skip_if (not (Sys.file_exists path)) "wirth_minting_scalar.pascard missing";
+  match Pascard.Parse.of_file path with
+  | Error msg -> assert_failure ("wirth_minting_scalar parse: " ^ msg)
+  | Ok p ->
+      assert_equal "WirthMintingScalar" p.name;
+      assert_equal ~printer:purpose_printer
+        ~msg:"example purpose = Minting"
+        (Some Cabol_kernel.Script_context.Minting) p.purpose;
+      (match p.body with
+      | Pascard.Ast.Let
+          ( "unit_price",
+            Pascard.Ast.Int 2,
+            Pascard.Ast.Seq
+              ( Pascard.Ast.Require
+                  ( Pascard.Ast.Eq
+                      (Pascard.Ast.Var "unit_price", Pascard.Ast.Int 2),
+                    _ ),
+                Pascard.Ast.Accept ) ) -> ()
+      | _ -> assert_failure "expected scalar const plus require and accept AST");
+      let formatted =
+        match Pascard.Pretty.wirth_program p with
+        | Ok source -> source
+        | Error msg -> assert_failure ("wirth_minting_scalar format: " ^ msg)
+      in
+      let reparsed =
+        match Pascard.Parse.of_string formatted with
+        | Ok program -> program
+        | Error msg -> assert_failure ("wirth_minting_scalar reparse: " ^ msg)
+      in
+      assert_equal ~msg:"Wirth minting exact structural round-trip" p reparsed;
+      let formatted_again =
+        match Pascard.Pretty.wirth_program reparsed with
+        | Ok source -> source
+        | Error msg ->
+            assert_failure ("wirth_minting_scalar second format: " ^ msg)
+      in
+      assert_equal ~msg:"Wirth minting byte-idempotent formatting" formatted
+        formatted_again;
+      let canonical = String.lowercase_ascii formatted in
+      List.iter
+        (fun fragment ->
+          assert_bool ("canonical output missing " ^ fragment)
+            (contains_substr canonical fragment))
+        [ "program wirthmintingscalar;"; "purpose minting"; "begin";
+          "require("; "end." ];
+      List.iter
+        (fun legacy ->
+          assert_bool ("legacy directive emitted: " ^ legacy)
+            (not (contains_substr canonical legacy)))
+        [ "require-eq"; "if-ge"; "end-if"; "require-tx-" ];
+      (match Pascard.program_backend_input p with
+       | Error msg -> assert_failure ("wirth_minting_scalar backend_input: " ^ msg)
+       | Ok input ->
+           assert_equal ~printer:purpose_printer
+             ~msg:"backend input purpose = Minting"
+             (Some Cabol_kernel.Script_context.Minting) input.purpose);
+      let out = Pascard.compile_program p in
+      assert_artifacts_ok ~label:"wirth_minting_scalar compile" out;
+      let result = eval_validator_of_program p in
+      assert_bool
+        (Printf.sprintf "wirth_minting_scalar eval → unit; got %s"
+           (Eval_reference.string_of_outcome result))
+        (Eval_reference.is_unit_success result)
+
 let test_vesting_refund_ast_compile _ =
   let p = Pascard.vesting_refund_ast () in
   (* redeemer tag metadata present; body Eq(Lt) redeemer_tag 0 residual PEq. *)
@@ -8252,6 +8318,8 @@ let suite =
          >:: test_minting_policy_c06_ast_backend_input;
          "M3: minting_policy_c06.pascard example purpose Minting + compile"
          >:: test_minting_policy_c06_example_file;
+         "P2: Wirth minting scalar example parse/format/backend/eval"
+         >:: test_wirth_minting_scalar_example_file;
          "M3: vesting_refund_ast compile (redeemer + deadline + lovelace)"
          >:: test_vesting_refund_ast_compile;
          "M3: vesting_refund.pascard example parse + compile"
