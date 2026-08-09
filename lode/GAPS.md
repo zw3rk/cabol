@@ -1,3 +1,21 @@
+## 2026-08-09 wave-11C structured CEK trace — DEFERRED at Stage 0
+
+The exact pinned bank-09 product stops specialized preparation at
+`cabolRunDataListOpResidual 9776 ...`, represented by the meta-worklist as
+`.done` even though the value is neither Halt nor Error. The preserved body has
+one residual-helper occurrence and zero `CekMachine.State.{Halt,Error,Eval,Return}`
+heads. Because Wave-11C's completeness gate requires every `.done` leaf to be
+exact Halt/Error, the read-only Sol-xhigh architecture review correctly stopped
+before a Stage-1 worktree, Luna dispatch, or any Lean/Lake command.
+
+The smallest next measurement is an origin-bound worklist-prefix emitter which
+records this suspension without calling it a complete CEK trace. Closing
+frontier 3 then requires a separately reviewed proof-carrying refinement of the
+residual helper or genuinely reified symbolic residual semantics. Wave-9/H1,
+Lane C, product 24/24, UL 6/7, free leaf, symbolic CEK, and `.prop`/`.exec`
+boundaries are unchanged. See
+`lode/critical-review/bank09-cek-trace-2026-08-09/`.
+
 ## 2026-08-09 wave-11B committed-root extractor — PASS-SCOPED
 
 Wave-9 frontier 2 is closed at the generic extractor boundary. A separately

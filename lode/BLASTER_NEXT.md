@@ -10,6 +10,30 @@ empty residuals, model-leaf theater, or pure-ACCEPT bank close.
 
 ---
 
+## 2026-08-09 wave-11C structured CEK trace — DEFERRED at Stage 0
+
+The read-only architecture gate found that the exact preserved bank-09 `.prop`
+is rooted at `cabolRunDataListOpResidual` with fuel 9776. Its 4,456,457-byte
+same-method body contains one such helper and no `CekMachine.State.Halt`,
+`Error`, `Eval`, or `Return` head. The specialized CEK patch emits this helper
+as `.done`, so `.done` means a preprocessing stop, not necessarily a CEK
+terminal. Wave-11C required every reachable `.done` to be exact Halt/Error;
+frontier 3 therefore cannot pass on the pinned path without a new helper
+expansion/refinement architecture.
+
+Per the fail-fast gate, no Stage-1 worktree was created, Luna was not
+dispatched, and no Lean/Lake/preparation command ran. Next qualify an
+origin-bound worklist-prefix emitter that honestly ends at the residual-helper
+suspension, then separately choose a proof-carrying helper refinement or a
+genuinely reified symbolic residual semantics. A prefix trace is diagnostic,
+not frontier-3 closure. Wave-9/H1 remain DEFERRED; Lane C remains uncreated;
+product stays **24/24**, UniversalLift **6/7**, free leaf hard-deferred-by-proof,
+symbolic CEK not-started, and `.prop`/`.exec` absent. Dossier:
+`lode/critical-review/bank09-cek-trace-2026-08-09/`; receipt:
+`test/blaster_evidence/bank-09-wave11c-cek-trace.json`.
+
+---
+
 ## 2026-08-09 wave-11B committed-root extractor — PASS-SCOPED
 
 The second ordered Wave-9 frontier is now independently qualified. The generic
