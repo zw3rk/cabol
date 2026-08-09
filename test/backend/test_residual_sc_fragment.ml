@@ -514,6 +514,14 @@ let test_composed_evaluation _ =
   assert_failure_eval arts empty;
   assert_success_eval arts split;
   assert_failure_eval arts
+    (context_data
+       ~outputs:[ output ~address:"ben" ~lovelace:5 ]
+       ~signatories:[ data_b "ben"; data_i 7 ] ~lower:100);
+  assert_failure_eval arts
+    (context_data
+       ~outputs:[ output ~address:"ben" ~lovelace:5 ]
+       ~signatories:(List.init 9 (fun _ -> data_b "ben")) ~lower:100);
+  assert_failure_eval arts
     (context ~outputs:[ output ~address:"other" ~lovelace:10 ]
        ~signatories:[ "ben" ] ~lower:100);
   assert_failure_eval arts
