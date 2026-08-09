@@ -25,11 +25,14 @@ let ff = String.make 56 'f'
 
 let read path = In_channel.with_open_bin path In_channel.input_all
 
-let run args =
+let run ?cwd args =
   let out = Filename.temp_file "adabasic-a4i-" ".stdout" in
   let err = Filename.temp_file "adabasic-a4i-" ".stderr" in
   let command =
-    String.concat " " (List.map Filename.quote (cli :: args))
+    (match cwd with
+     | None -> ""
+     | Some path -> "cd " ^ Filename.quote path ^ " && ")
+    ^ String.concat " " (List.map Filename.quote (cli :: args))
     ^ " >" ^ Filename.quote out ^ " 2>" ^ Filename.quote err
   in
   let status = Sys.command command in
@@ -60,6 +63,49 @@ let field name text =
   with
   | Some item -> String.sub item (String.length prefix) (String.length item - String.length prefix)
   | None -> assert_failure ("missing field " ^ name ^ " in " ^ text)
+
+let hex_decode text =
+  let nibble c =
+    if c >= '0' && c <= '9' then Char.code c - Char.code '0'
+    else if c >= 'a' && c <= 'f' then 10 + Char.code c - Char.code 'a'
+    else assert_failure ("invalid lowercase hex: " ^ text)
+  in
+  assert_equal 0 (String.length text mod 2);
+  let result = Bytes.create (String.length text / 2) in
+  for index = 0 to Bytes.length result - 1 do
+    Bytes.set result index
+      (Char.chr ((nibble text.[2 * index] lsl 4) lor nibble text.[2 * index + 1]))
+  done;
+  Bytes.to_string result
+
+let write path text =
+  Out_channel.with_open_bin path (fun channel -> output_string channel text)
+
+let temp_dir prefix =
+  let path = Filename.temp_file prefix "" in
+  Sys.remove path;
+  Unix.mkdir path 0o700;
+  path
+
+let with_temp_dir prefix f =
+  let directory = temp_dir prefix in
+  Fun.protect
+    ~finally:(fun () ->
+      Array.iter
+        (fun name ->
+          try Sys.remove (Filename.concat directory name) with Sys_error _ -> ())
+        (Sys.readdir directory);
+      try Unix.rmdir directory with Unix.Unix_error _ -> ())
+    (fun () -> f directory)
+
+let directory_snapshot directory =
+  Sys.readdir directory |> Array.to_list |> List.sort String.compare
+  |> List.map (fun name -> name, read (Filename.concat directory name))
+
+let assert_runtime_case ~label expected_status expected_runtime args =
+  let status, stdout, stderr = run args in
+  assert_equal ~msg:(label ^ " stderr: " ^ stderr) expected_status status;
+  assert_equal ~msg:(label ^ " stdout") expected_runtime (field "runtime" stdout)
 
 let contains text needle =
   let rec loop index =
@@ -131,6 +177,234 @@ let test_eval_accept_and_reject _ =
       assert_equal "Reject" (field "runtime" stdout);
       assert_equal fingerprint (field "build_fingerprint" stdout))
     cases
+
+let test_isolated_runtime_negatives _ =
+  (* Each rejection isolates one public runtime predicate. *)
+  assert_runtime_case ~label:"FC01 missing signer" 2 "Reject"
+    (eval_args vesting_source "Vesting"
+       ["--beneficiary-hex"; one; "--deadline"; "100"]
+       ["--tx-validity-lower"; "100"]);
+  assert_runtime_case ~label:"FC01 early validity" 2 "Reject"
+    (eval_args vesting_source "Vesting"
+       ["--beneficiary-hex"; one; "--deadline"; "100"]
+       ["--tx-signer-hex"; one; "--tx-validity-lower"; "99"]);
+  assert_runtime_case ~label:"FC03 threshold" 2 "Reject"
+    (eval_args authorize_source "Authorize"
+       ["--signer-a-hex"; one; "--signer-b-hex"; two; "--signer-c-hex"; three]
+       ["--tx-signer-hex"; one]);
+  assert_runtime_case ~label:"FC05 Claim missing signer" 2 "Reject"
+    (eval_args recovery_source "Claim"
+       ["--beneficiary-hex"; one; "--deadline"; "100"; "--minimum"; "10"]
+       ["--tx-validity-lower"; "100"; "--tx-output"; one ^ ":10"]);
+  assert_runtime_case ~label:"FC05 Claim early validity" 2 "Reject"
+    (eval_args recovery_source "Claim"
+       ["--beneficiary-hex"; one; "--deadline"; "100"; "--minimum"; "10"]
+       ["--tx-signer-hex"; one; "--tx-validity-lower"; "99";
+        "--tx-output"; one ^ ":10"]);
+  assert_runtime_case ~label:"FC05 Claim underpayment" 2 "Reject"
+    (eval_args recovery_source "Claim"
+       ["--beneficiary-hex"; one; "--deadline"; "100"; "--minimum"; "10"]
+       ["--tx-signer-hex"; one; "--tx-validity-lower"; "100";
+        "--tx-output"; one ^ ":9"]);
+  assert_runtime_case ~label:"FC05 Claim wrong output" 2 "Reject"
+    (eval_args recovery_source "Claim"
+       ["--beneficiary-hex"; one; "--deadline"; "100"; "--minimum"; "10"]
+       ["--tx-signer-hex"; one; "--tx-validity-lower"; "100";
+        "--tx-output"; two ^ ":10"]);
+  assert_runtime_case ~label:"FC05 Cancel missing signer" 2 "Reject"
+    (eval_args recovery_source "Cancel" ["--custodian-hex"; ff] [])
+
+let test_integer_boundaries _ =
+  let max_int_text = string_of_int max_int in
+  let safe_lower = max_int - 1_000_000 in
+  let unsafe_lower = max_int - 999_999 in
+  let vesting_policy = ["--beneficiary-hex"; one; "--deadline"; "0"] in
+  let safe_status, safe_stdout, safe_stderr =
+    run
+      (eval_args vesting_source "Vesting" vesting_policy
+         ["--tx-signer-hex"; one; "--tx-validity-lower";
+          string_of_int safe_lower])
+  in
+  assert_equal ~msg:safe_stderr 0 safe_status;
+  assert_equal "Accept" (field "runtime" safe_stdout);
+  let unsafe_status, unsafe_stdout, unsafe_stderr =
+    run
+      (eval_args vesting_source "Vesting" vesting_policy
+         ["--tx-signer-hex"; one; "--tx-validity-lower";
+          string_of_int unsafe_lower])
+  in
+  assert_equal 1 unsafe_status;
+  assert_equal "" unsafe_stdout;
+  assert_bool "validity overflow diagnostic"
+    (contains unsafe_stderr "ABAS-CLI-CONTRACT-LIVE-RANGE");
+  let eight_max_outputs =
+    List.concat_map (fun _ -> ["--tx-output"; one ^ ":" ^ max_int_text])
+      (List.init 8 Fun.id)
+  in
+  let status, stdout, stderr =
+    run
+      (eval_args recovery_source "Claim"
+         ["--beneficiary-hex"; one; "--deadline"; "0"; "--minimum"; max_int_text]
+         (["--tx-signer-hex"; one; "--tx-validity-lower"; "0"]
+          @ eight_max_outputs))
+  in
+  assert_equal ~msg:stderr 0 status;
+  assert_equal "Accept" (field "runtime" stdout)
+
+let test_operation_specific_positionals _ =
+  let expect args expected =
+    let status, stdout, stderr = run args in
+    assert_equal 1 status;
+    assert_equal "" stdout;
+    assert_equal ("[ABAS-CLI-CONTRACT-POSITIONAL] " ^ expected ^ "\n") stderr
+  in
+  expect ["contract"; "check"; vesting_source; "extra"]
+    "contract check accepts exactly one source FILE.abas";
+  expect ["contract"; "eval"; vesting_source; "extra"]
+    "contract eval accepts exactly one source FILE.abas";
+  expect ["contract"; "compile"; vesting_source; "extra"]
+    "compile-contract accepts exactly one source FILE.abas";
+  expect ["compile-contract"; vesting_source; "extra"]
+    "compile-contract accepts exactly one source FILE.abas"
+
+let test_whitespace_provenance_and_direct_evidence _ =
+  with_temp_dir "adabasic a4i provenance " (fun directory ->
+    let source_path = Filename.concat directory "vesting source with spaces.abas" in
+    let source_text = read vesting_source in
+    write source_path source_text;
+    let policy = ["--beneficiary-hex"; one; "--deadline"; "100"] in
+    let check_status, check_stdout, check_stderr =
+      run (check_args source_path "Vesting" policy)
+    in
+    assert_equal ~msg:check_stderr 0 check_status;
+    let eval_status, eval_stdout, eval_stderr =
+      run
+        (eval_args source_path "Vesting" policy
+           ["--tx-signer-hex"; one; "--tx-validity-lower"; "100"])
+    in
+    assert_equal ~msg:eval_stderr 0 eval_status;
+    let direct =
+      match F1.compile_source ~filename:source_path ~source:source_text
+              ~beneficiary:(Bytes.of_string (hex_decode one)) ~deadline:(Z.of_int 100) with
+      | Ok compiled -> compiled
+      | Error error -> assert_failure (F1.error_to_string error)
+    in
+    let evidence = F1.artifact_evidence direct in
+    let artifacts =
+      match F1.output_artifacts direct with
+      | Ok artifacts -> artifacts
+      | Error message -> assert_failure message
+    in
+    let check_fingerprint = field "build_fingerprint" check_stdout in
+    assert_equal check_fingerprint (field "build_fingerprint" eval_stdout);
+    assert_equal check_fingerprint artifacts.F1.build_fingerprint;
+    assert_equal evidence.F1.source_filename
+      (hex_decode (field "source_filename_hex" check_stdout));
+    assert_equal evidence.F1.source_filename
+      (hex_decode (field "source_filename_hex" eval_stdout));
+    assert_equal (String.length evidence.F1.source_content)
+      (int_of_string (field "source_content" check_stdout));
+    assert_equal (String.length artifacts.F1.source_map)
+      (int_of_string (field "map" check_stdout));
+    assert_equal (field "policy_identity" check_stdout)
+      (field "policy_identity" eval_stdout);
+    let authorize_path = Filename.concat directory "authorize source with spaces.abas" in
+    let authorize_text = read authorize_source in
+    write authorize_path authorize_text;
+    let authorize_policy =
+      ["--signer-a-hex"; one; "--signer-b-hex"; two; "--signer-c-hex"; three]
+    in
+    let check_status, check_stdout, check_stderr =
+      run (check_args authorize_path "Authorize" authorize_policy)
+    in
+    assert_equal ~msg:check_stderr 0 check_status;
+    let eval_status, eval_stdout, eval_stderr =
+      run
+        (eval_args authorize_path "Authorize" authorize_policy
+           ["--tx-signer-hex"; one; "--tx-signer-hex"; two])
+    in
+    assert_equal ~msg:eval_stderr 0 eval_status;
+    let direct =
+      match F3.compile_source ~filename:authorize_path ~source:authorize_text
+              ~signer_a:(Bytes.of_string (hex_decode one))
+              ~signer_b:(Bytes.of_string (hex_decode two))
+              ~signer_c:(Bytes.of_string (hex_decode three)) with
+      | Ok compiled -> compiled
+      | Error error -> assert_failure (F3.error_to_string error)
+    in
+    let evidence = F3.artifact_evidence direct in
+    let artifacts =
+      match F3.output_artifacts direct with
+      | Ok artifacts -> artifacts
+      | Error message -> assert_failure message
+    in
+    let check_fingerprint = field "build_fingerprint" check_stdout in
+    assert_equal check_fingerprint (field "build_fingerprint" eval_stdout);
+    assert_equal check_fingerprint artifacts.F3.build_fingerprint;
+    assert_equal evidence.F3.source_filename
+      (hex_decode (field "source_filename_hex" check_stdout));
+    assert_equal evidence.F3.source_filename
+      (hex_decode (field "source_filename_hex" eval_stdout));
+    assert_equal (String.length evidence.F3.source_content)
+      (int_of_string (field "source_content" check_stdout));
+    assert_equal (String.length artifacts.F3.source_map)
+      (int_of_string (field "map" check_stdout)))
+
+let test_isolated_no_write_sentinels _ =
+  with_temp_dir "adabasic a4i sentinels " (fun directory ->
+    let stem = Filename.concat directory "prospective" in
+    let paths =
+      [ stem ^ ".uplc", "pretty-sentinel";
+        stem ^ ".compact.uplc", "compact-sentinel";
+        stem ^ ".uplc.map", "map-sentinel";
+        stem ^ ".flat", "flat-sentinel";
+        stem ^ ".double-cbor.hex", "double-cbor-sentinel" ]
+    in
+    List.iter (fun (path, contents) -> write path contents) paths;
+    let before = directory_snapshot directory in
+    let run_and_preserve args =
+      ignore (run ~cwd:directory args);
+      assert_equal before (directory_snapshot directory)
+    in
+    run_and_preserve (check_args recovery_source "Cancel" ["--custodian-hex"; ff]);
+    run_and_preserve
+      (eval_args recovery_source "Cancel" ["--custodian-hex"; ff]
+         ["--tx-signer-hex"; ff]);
+    run_and_preserve
+      (check_args recovery_source "Cancel" ["--custodian-hex"; ff; "extra"]);
+    run_and_preserve
+      (eval_args recovery_source "Cancel" ["--custodian-hex"; ff]
+         ["--tx-signer-hex"; one]))
+
+let test_malformed_source_location _ =
+  let path = Filename.temp_file "adabasic malformed canonical " ".abas" in
+  let malformed =
+    "CONTRACT Fc01Vesting\n" ^
+    "TARGET Cardano.PlutusV3\n" ^
+    "TYPE Signers AS LIST OF PaymentKeyHash MAX 8\n" ^
+    "VALIDATOR Claim SPENDING\n" ^
+    "PARAMETER TxSigners AS Signers\n" ^
+    "PARAMETER Beneficiary AS PaymentKeyHash\n" ^
+    "PARAMETER TxValidityLower AS PosixTime\n" ^
+    "PARAMETER Deadline AS PosixTime\n" ^
+    "REQUIRE SIGNER_PRESENT(TxSigners, Beneficiary)\n" ^
+    "REQUIRE VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Deadline\n" ^
+    "ACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+  in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
+    (fun () ->
+      write path malformed;
+      let status, stdout, stderr =
+        run
+          (check_args path "Vesting" ["--beneficiary-hex"; one; "--deadline"; "100"])
+      in
+      assert_equal 1 status;
+      assert_equal "" stdout;
+      assert_bool "located malformed source diagnostic"
+        (contains stderr (path ^ ":10:"));
+      assert_bool "malformed source is not an envelope mismatch"
+        (not (contains stderr "ABAS-A4G-FC01-ENVELOPE")))
 
 let test_identity_and_no_outputs _ =
   let out = output () in
@@ -244,6 +518,13 @@ let suite =
   "a4i-contract-cli" >::: [
     "check-all-validators" >:: test_check_all_validators;
     "eval-accept-and-reject" >:: test_eval_accept_and_reject;
+    "isolated-runtime-negatives" >:: test_isolated_runtime_negatives;
+    "integer-boundaries" >:: test_integer_boundaries;
+    "operation-specific-positionals" >:: test_operation_specific_positionals;
+    "whitespace-provenance-and-direct-evidence"
+      >:: test_whitespace_provenance_and_direct_evidence;
+    "isolated-no-write-sentinels" >:: test_isolated_no_write_sentinels;
+    "malformed-source-location" >:: test_malformed_source_location;
     "identity-and-no-outputs" >:: test_identity_and_no_outputs;
     "parser-and-surface-diagnostics" >:: test_parser_and_surface_diagnostics;
     "program-and-generic-routes" >:: test_program_and_generic_routes;

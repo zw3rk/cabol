@@ -62,6 +62,15 @@ let validator_of_string value =
 
 let max_decimal_digits = String.length (string_of_int max_int)
 
+let max_fixture_validity_lower =
+  Z.sub (Z.of_int max_int) (Z.of_int 1_000_000)
+
+let fixture_validity_lower value =
+  if Z.compare value max_fixture_validity_lower > 0 then
+    cli_error "ABAS-CLI-CONTRACT-LIVE-RANGE"
+      "--tx-validity-lower is too large for the teaching validity upper bound"
+  else Ok value
+
 let decimal ~name value =
   let length = String.length value in
   if length = 0 || length > max_decimal_digits then
@@ -425,6 +434,7 @@ let parse_args operation args =
           cli_error "ABAS-CLI-CONTRACT-DUPLICATE" "duplicate --tx-validity-lower"
         else
           let* lower = decimal ~name:"--tx-validity-lower" value in
+          let* lower = fixture_validity_lower lower in
           loop source validator beneficiary deadline minimum custodian signer_a signer_b
             signer_c output emit_flat tx_signers (Some lower) tx_outputs rest
     | "--tx-output" :: [] ->
@@ -473,7 +483,10 @@ let parse_args operation args =
     | value :: rest ->
         if source <> None then
           cli_error "ABAS-CLI-CONTRACT-POSITIONAL"
-            "compile-contract accepts exactly one source FILE.abas"
+            (match operation with
+             | Compile -> "compile-contract accepts exactly one source FILE.abas"
+             | Check -> "contract check accepts exactly one source FILE.abas"
+             | Eval -> "contract eval accepts exactly one source FILE.abas")
         else loop (Some value) validator beneficiary deadline minimum custodian signer_a signer_b
           signer_c output emit_flat tx_signers tx_validity_lower tx_outputs rest
   in
@@ -510,6 +523,17 @@ let compile_request request source =
            ~beneficiary ~deadline)
 
 let size_string value = string_of_int (String.length value)
+
+let hex_encode value =
+  let digits = "0123456789abcdef" in
+  let result = Bytes.create (2 * String.length value) in
+  String.iteri
+    (fun index c ->
+      let code = Char.code c in
+      Bytes.set result (2 * index) digits.[code lsr 4];
+      Bytes.set result ((2 * index) + 1) digits.[code land 0xf])
+    value;
+  Bytes.to_string result
 
 let write_authorize_request request (artifacts : F3.output_artifacts) =
   let output = output_path request in
@@ -663,8 +687,8 @@ let prepare_request request source =
 let check_summary ~validator ~fingerprint ~policy_identity ~source_filename
     ~source_content ~map_size =
   Printf.printf
-    "validator=%s build_fingerprint=%s policy_identity=%s source_filename=%s source_content=%d map=%d result=Checked\n"
-    validator fingerprint policy_identity source_filename
+    "validator=%s build_fingerprint=%s policy_identity=%s source_filename_hex=%s source_content=%d map=%d result=Checked\n"
+    validator fingerprint policy_identity (hex_encode source_filename)
     (String.length source_content) map_size
 
 let check_prepared = function
@@ -705,8 +729,11 @@ let live_context_data request =
   let output_addrs =
     match live.tx_outputs with [] -> None | values -> Some values
   in
-  let lovelace_have =
-    List.fold_left (fun total (_, amount) -> total + amount) 0 live.tx_outputs
+  (* When explicit outputs are present, the checked FC05 residual projects
+     their Lovelace values directly.  The fixture fee field is semantically
+     unused on that path, so keep it at a safe constant instead of summing up
+     to eight host [int] amounts and risking wraparound. *)
+  let lovelace_have = 0
   in
   let spending =
     Cabol_kernel.Sc_fixture.Spending
@@ -738,8 +765,8 @@ let eval_summary ~validator ~fingerprint ~policy_identity ~source_filename
     | Unsupported message -> "Unsupported", message, 3
   in
   Printf.printf
-    "validator=%s build_fingerprint=%s policy_identity=%s source_filename=%s source_content=%d map=%d runtime=%s"
-    validator fingerprint policy_identity source_filename
+    "validator=%s build_fingerprint=%s policy_identity=%s source_filename_hex=%s source_content=%d map=%d runtime=%s"
+    validator fingerprint policy_identity (hex_encode source_filename)
     (String.length source_content) map_size label;
   if detail <> "" then Printf.printf " detail=%S" detail;
   print_newline ();
