@@ -1,38 +1,58 @@
 # Language readiness matrix (living)
 
-**Updated:** 2026-08-08 (language-identity Wave 1; residual bars remain closed)
-**Full DoD:** see [`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md).  
-**Goal (full):** [`GOAL-FOUR-LANGUAGES-COMPLETE.md`](./GOAL-FOUR-LANGUAGES-COMPLETE.md)  
+**Updated:** 2026-08-09 (native live-context wave; identity bars remain open)
+
+**Historical residual/full-WP DoD:** see [`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md).
+
+**Historical residual/full-WP goal (closed):** [`GOAL-FOUR-LANGUAGES-COMPLETE.md`](./GOAL-FOUR-LANGUAGES-COMPLETE.md)
+
 **Goal (MVP, already closed):** [`GOAL-LANGUAGES-AMBITIOUS.md`](./GOAL-LANGUAGES-AMBITIOUS.md)
 
 Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 
-> **Scope warning:** “full completion” below is the historical
-> `GOAL-FOUR-LANGUAGES-COMPLETE` residual/product evidence boundary. It does
-> **not** mean that the four source languages yet satisfy their dossier
-> identities. The active identity programme requires each canonical flagship
-> to enter through the language's normal located parser, typed domain IR, and
-> shared backend. Those gates remain open and are tracked here separately.
+> **Two completion boundaries:** the historical `GOAL-FOUR-LANGUAGES-COMPLETE.md`
+> residual/full-WP boundary remains frozen and closed on its recorded W6–W16
+> evidence. The active 2026-08-08 source-language identity programme is a
+> separate, stricter goal and is **incomplete in all four languages**. Never
+> read either status as the other.
 
-**Goal-complete rule (§5):** every §3 MVP row (PASC-0…3, ABAS-0…2,
+**Historical ambitious-MVP goal-complete rule (§5):** every §3 MVP row (PASC-0…3, ABAS-0…2,
 CLOG-0…2, KARD-0…2, CABOL family C01 + Class A + agreement) must be
 `done` or `narrowed` with evidence — no silent open/partial leftovers.
 
-## Source-language identity programme (active)
+## Source-language identity programme (active; separate and incomplete)
 
 Baseline review: 2026-08-08. Goal prompt:
 [`GOAL-PROMPT-FOUR-LANGUAGE-IDENTITY-2026-08-08.md`](./GOAL-PROMPT-FOUR-LANGUAGE-IDENTITY-2026-08-08.md).
 
-| Language | Status | Wave-1 evidence | Still required for identity completion |
-|----------|--------|-----------------|----------------------------------------|
-| **PasCard** | **partial** | Residual scaffolding now fails closed: exactly one valid program, optional singleton `params ctx` / `purpose spending`, final bare accept, and honest public purpose override; **288/288** | Cardano predicates in ordinary Pascal AST/PasCore; canonical Wirth flagships; nominal typing, real flow semantics, spans/maps, bounded Pascal collections |
-| **AdaBasic** | **partial** | Direct terminals and loop bodies no longer overwrite silently; ordinary FOR requires explicit continuation terminal; non-empty `SC.OUTPUTS` bodies reject instead of disappearing; **203/203** plus examples | Compound-terminal compatibility decision; case-insensitive located syntax; typed BasicCore; normal residual intrinsics; native flagships and maps |
-| **CardaLog** | **partial** | Unsupported goals, duplicate singleton directives/rules, and unsafe rules fail closed; negation requires an earlier binder; surface enumeration is honestly `Nondet`; **165/165** plus 8 examples | Located typed Horn parser; modes/determinism declarations; real finite planner/SCC strata; typed Cardano extensional relations; normal RelCore flagships |
-| **Karda** | **partial** | Additive located `Karda.Syntax` wedge with immutable bindings, `tx` projections, membership, `+/`, pretty round-trip, and legacy characterization; **204/204** | Typed axes/shapes/keys and reference semantics; Array IR lowering; native map/filter/reduce flagships; audit-normal plan, real maps and costs |
+| Language | Status | Active evidence and next blocker |
+|----------|--------|-----------------------------------|
+| **PasCard** | **partial** | P3/P4 preserve the normal-Menhir-first located Wirth surface, scoped typed PasCore association, and canonical `RecoveryAction`/`case Context.Redeemer of` FC05 programme (`a29df043`, `b41437bf`). Exact evidence hardening (`aaf4babb`) removed the private source-map parser and unsafe record-layout forging: FC05 now accepts only a stable exact name (or a delimited encoded site), normalized exact source, and exact zero-based line/column from the shared total decoder. The bounded-context artifact is pretty **217,192**, compact **118,582**, map **67,430**, flat **1,497**, double-CBOR **1,503**; Claim CPU **37,453,830**, memory **141,099**; Cancel CPU **16,975,055**, memory **63,623**. It proves **11** emitted sites and **4** retained-only sites, including forged-name/source/coordinate negatives. FC01 remains **22,694** / **3,896** / flat **448** / double-CBOR **454**, CPU **13,297,951**, memory **52,669**; FC03 remains **13,993** / **2,500** / **321** / **327**, CPU **7,991,308**, memory **33,385**. Their maps remain unavailable. **P6c remains approval-gated and incomplete:** FC03 does not visibly use a typed bounded collection; FC01/FC03 still compile through the legacy Ast/Lower production route rather than the typed P3 bridge; and FC05 uses an integer-tag teaching ABI rather than ledger-complete Data decoding. |
+| **AdaBasic** | **partial** | A1–A3 provide sound terminal control flow, located case-insensitive syntax, typed BasicCore, and snapshot-safe lexer input. Native FC03 (`4c38c43e`) now reaches the live bounded signer-count residual through its checked canonical shape: pretty **53,348**, compact **33,528**, map **18,934**, flat **680**, double-CBOR **686**. FC05 emits checked live Claim/Cancel artifacts: Claim **111,609** / **55,473** / map **33,750** / flat **967** / double-CBOR **973**, CPU **30,282,466**, memory **114,799**; Cancel **23,324** / **17,110** / map **10,895** / flat **313** / double-CBOR **319**, CPU **9,419,309**, memory **35,721**. Evidence hardening (`35d6381c`) joins exact mapping name, normalized source, and exact line/column, rejects malformed/empty maps and blank normalized paths, and preserves coherent duplicate ordering. Earlier fixture-injected A4d/A4f paths remain compatibility evidence, not native-live claims. Remaining identity work includes completing the canonical envelope/default migration and the other explicitly documented typed-language depth; no legacy default switch is claimed. |
+| **CardaLog** | **partial** | Canonical FC01, FC03, and FC05 traverse located Horn syntax, Checked declarations, finite planning, Reference association, and bounded live residual lowering (`fdb72d14`, `c979dd4a`, `1ed34f40`). C8 tooling (`8a0702af`) and exact-map hardening (`e8f7bed7`, `9996d6f9`) require exact name, normalized nonblank source, and exact line/column through the shared decoder; name-array-only, forged path/coordinate, malformed, and blank-path evidence fails closed. Hardened envelopes: FC01 **65,641** / **43,013** / map **25,240**, CPU **28,474,693**, memory **110,126**; FC03 **54,448** / **34,628** / map **19,409** / flat **609** / double-CBOR **615**, CPU **27,172,012**, memory **115,202**; FC05 dispatch **211,087** / **116,123** / map **66,407** / flat **1,475** / double-CBOR **1,481**, Claim CPU **41,334,095**, memory **156,724**, Cancel CPU **16,975,017**, memory **63,623**. This is a finite nonrecursive canonical specialization, not an unbounded Prolog engine; negation, recursion, derived Bag semantics, and ledger-complete ADT decoding remain fail-closed/open. |
+| **Karda** | **partial** | K6/K7/K8 strictly rebuild canonical Array IR for live FC01 output masks, FC03 signer membership/map/reduce, and FC05 action dispatch (`286dc916`, `4dad3308`, `e49583c8`); explicit `plan`/`audit-normalize` tooling remains additive (`d23c046c`). Exact-map hardening (`604b49b4`, active-build test repair `ff393e27`) decodes the emitted nonempty map and joins stable name, normalized nonblank source, and exact line/column; every flagship asserts a concrete generated residual site, while malformed, unmapped, and forged tuples fail closed. After bounded ScriptContext tag/arity validation, the guarded live envelopes are FC01 **57,836** / **35,208** / map **21,675**, CPU **24,807,636**, memory **95,203**; FC03 **55,279** / **35,459** / map **19,690**, CPU **27,172,012**, memory **115,202**; FC05 **266,571** / **130,675** / map **72,176**, Claim CPU **47,244,847**, memory **183,555**, Cancel CPU **22,885,617**, memory **90,454**. The lane serializer remains unavailable for those live artifacts, and tooling reports that absence rather than inventing flat/double-CBOR numbers. FC05 retains exact equality with all **564** ordered generated use-site names, including the new tag/arity guards. Ledger-complete decoding, production serialization/cost execution in the additive tooling path, legacy-default migration, and package API cleanup remain open approval/compatibility boundaries. |
 
-Combined controller gate after Wave 1: backend **46/46**, PasCard **288/288**,
-AdaBasic **203/203**, CardaLog **165/165**, Karda **204/204**, family portfolio
-**13/13**, and C01 agreement **16/16**.
+### Active controller test snapshot (2026-08-09)
+
+| Area | Current clean snapshot |
+|------|------------------------|
+| PasCard | **378 tests**, plus examples |
+| AdaBasic | **375 tests**, plus **9 examples** |
+| CardaLog | **406 tests**, plus **8 examples** |
+| Karda | **354 tests**, plus **10 examples** |
+| Backend | **36** shared source-map decoder tests, **46** legacy backend tests, plus **12** residual-SC-fragment tests (**94 total**) |
+| Family portfolio | **13 tests** |
+
+These are active programme totals. Class A **8/8** and C01 agreement `pass=5`
+were rerun after this merge wave and remain green; the frozen historical rows
+below retain their original W6–W16 meaning.
+
+Shared substrate hardening at `8d32b52f` and `278d5c60` adds a total,
+fail-closed Source Map v3 decoder (stable `SMAP-E001`…`SMAP-E019` errors) and
+bounded ScriptContext/TxInfo tag-plus-exact-arity checks on dispatcher and every
+`wrap_context` path. The shape checks use fixed tails followed by one null test,
+so attacker-controlled excess cannot induce an unbounded length walk. The same
+retained artifacts reject wrong tags and missing or extra outer/nested fields.
 
 ---
 
@@ -95,15 +115,14 @@ AdaBasic **203/203**, CardaLog **165/165**, Karda **204/204**, family portfolio
 
 ---
 
-## Narrow residuals — MVP closed them; **full-completion reopens**
+## Narrow residuals — frozen historical closure at W16
 
-**Authority for full dossier DoD:** [`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md)
-(W12: some PASC WPs `done` with evidence; ABAS/CLOG/KARD bulk still open).  
-**MVP goal** (`GOAL-LANGUAGES-AMBITIOUS.md`) may treat rows above as
-`done`/`narrowed`. **GOAL-FOUR-LANGUAGES-COMPLETE** forbids treating the
-following as end states without evidence:
+**Authority for the historical residual/full-WP DoD:**
+[`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md). At final W16 all rows
+below were closed under that boundary. The active identity programme applies
+stricter normal-parser/typed-IR/live-context requirements and remains open.
 
-| ID | Residual | Full-completion status (W12) | Close when |
+| ID | Residual | Historical residual/full-WP status (W16) | Close when |
 |----|----------|------------------------------|------------|
 | **NR-CONSTR-CEK** | Constr payload field projection in CEK | **closed (full goal)** — residual Constr field + W15 surface when-bind residual lower | — |
 | **NR-SC-DATA-CEK** | ScriptContext Data CEK field use | **closed (full goal)** — residual multi-axis C01/C06 + family residual suite; product CABOL host-IF is parallel teaching path | — |
@@ -137,9 +156,13 @@ following as end states without evidence:
 | Anti-early-exit | verification ready |
 | Source-language identity complete? | **no** — see the active identity table above |
 
-Evidence snapshot (full-completion W15): pascard **230** / adabasic **138** /
-cardalog **106** / karda **125**; Class A **8/8**; c01 residual suite;
-**40** lane waves glm-lane W6–W15.
+Historical evidence snapshot (full-completion W15, retained as historical):
+pascard **230** / adabasic **138** / cardalog **106** / karda **125**; Class A
+**8/8**; c01 residual suite; **40** lane waves glm-lane W6–W15. The frozen
+W16 closure snapshot is pascard **230** / adabasic **138** / cardalog **106** /
+karda **128**; Class A **8/8**; C01 agreement **pass=5**; with tip
+`c2091a2e`. Neither historical snapshot nor that closure is an
+identity-programme completion claim.
 
 ## Process law (do not regress)
 

@@ -1,0 +1,26 @@
+# SHA-256  bytes  path
+3c1650f27ee0018c1f9bccf4ae33f5deded3ec62d8456fded720ec813d558441  5454  failed-source/scripts/fixture_descendant_tree.py
+ebfcf35876fb4c2d24a2035f68e8c53f28e1e950e84bd95a58089ea5f6a8fe7f  23789  failed-source/scripts/run_descendant_rss_timeout.py
+249558ab15a4834e7c09f136e88b07d9396f368ed39ace09a8e65c44ad96bd53  10717  failed-source/scripts/test_run_descendant_rss_timeout.sh
+d6a13f6db69a519a60b9d8dab137766cee801109f357699b58df9d7c8f23800d  405  fatal-preobserve/events.jsonl
+601e1e0e5c5f6c5face7bac19139e578ce5b9c472f0f4228dc6c9e24474a2d60  1418  fatal-preobserve/evidence.json
+10308b7ad375dac024cd02156261221f1e4597fa744cef92ab599c996d1275f4  659  fatal-preobserve/ledger.jsonl
+197872be81a99a125d4e4e912f8bc1901ed9705ed25e0596798d72a4d3fda6ff  996  lane-disposition.json
+0aec228710d3a3ef4a5e61babde16ceb0fa229b570c60696d1f4feeed0af0845  260  luna-fallback/meta.env
+957dee38cc62dd85b55736d1e3a58974e93b5f8fb908d5db17ec223c4ee8eeed  5802  luna-fallback/prompt.md
+4363b624e46fae94d0b6aefe18a634c9e664baf18277b7824cd126620abacb64  1241  luna-fallback/response.md
+cb45c43c701f1b570fd4f86c5f701269de2f3d4c37bfc44405165d0077e9940b  623345  luna-fallback/stderr.log.gz
+83f4ff59d393a17d8867bd1b4e1cfbd6da0f1659952eb42ca3e21583721ee1a8  262  luna-primary/meta.env
+957dee38cc62dd85b55736d1e3a58974e93b5f8fb908d5db17ec223c4ee8eeed  5802  luna-primary/prompt.md
+27b0f68fa76ed1331a217cfc9225bd095f40212d3acbcf07fe3a21ce13f384cc  120  luna-primary/response.md
+84d99d21e59fc07864466ac6a87128abd39ce344dc800b6c98bcd894a811867d  85  luna-primary/stderr.log
+42877ad0170944fe048046c8f05dd0996699c2df1434669043543d6334780373  405  manager-nominal/internal.events
+67bfb866f78bd985d8b6f5aa3f8e99589593dd4291b12235fa838a2b7ce1cac2  2782  manager-nominal/internal.json
+d3aea0ff972ddf44cfc143d511dde5026479872ca78a6d26ec084560b2e4c152  423  manager-nominal/internal.ledger
+21871cf3ab91fc3858060098ede7399c19fabb49893fe9cd4a71579742f74a78  405  manager-nominal/timeout.events
+84fcb706a2764b711f58877a6722c7218a62ff3a71f1e2e372d8dec43e1b35dc  2652  manager-nominal/timeout.json
+c7c7538dd0486e3af00245e894bcfe4a72432bad9363c8bc631af54fdde8ab0d  423  manager-nominal/timeout.ledger
+2f237d8f597b55204fec0bb1dbe038208ddd1d8d6c8a7cfb273de640311b3861  5803  work-order.md
+
+# The deterministic gzip above contains the original fallback stderr stream:
+# cca1652c51f5cf1c4d212c59560ff9785635a523fe9e6f6a8c38edd15e0a511f  3526772  luna-fallback/stderr.log (uncompressed)

@@ -19,6 +19,7 @@ module Ast : sig
     | Bool of bool
     | Int of int
     | Var of string
+    | Context_redeemer of { context : string; projection : string }
     | Eq of expr * expr
     | Ne of expr * expr
     | Lt of expr * expr
@@ -328,6 +329,12 @@ end
 
 module Pretty : sig
   val of_program : Ast.program -> string
+
+  val wirth_program : Ast.program -> (string, string) result
+  (** Format the structurally round-trippable canonical Wirth subset. This
+      currently covers program scaffolding, [params], [purpose], explicit
+      Cardano predicates, [accept], and parser-safe [reject] messages. Scalar
+      directives and control flow fail until native Pascal grammar exists. *)
 end
 
 (** {1 Smoke / compile helpers} *)

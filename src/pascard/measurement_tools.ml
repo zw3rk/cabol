@@ -1,0 +1,154 @@
+module Process = Flagship_process
+
+type pluc_cost =
+  | Measured_cost of { cpu : int; memory : int }
+  | Uncosted of string
+
+let flat_encode ?(command = "pluc") ?(timeout_seconds = 5.0) uplc_text =
+  let input_path = ref None in
+  let cleanup () =
+    Option.iter (fun path -> try Sys.remove path with Sys_error _ -> ()) !input_path
+  in
+  Fun.protect ~finally:cleanup (fun () ->
+      try
+        input_path := Some (Filename.temp_file "pascard_measure_uplc_" ".uplc");
+        match !input_path with
+        | None -> Error "pluc flat input unavailable: temporary path allocation failed"
+        | Some input_path ->
+            Out_channel.with_open_bin input_path (fun channel ->
+                Out_channel.output_string channel uplc_text);
+            let result =
+              Process.run ~timeout_seconds ~command
+                [| command; "--echo"; "--output-format"; "flat"; input_path |]
+            in
+            match result.status with
+            | Process.Process_output_limit reason ->
+                Error ("pluc flat encode output limit exceeded (" ^ reason ^ ")")
+            | _ -> (
+                match result.stdout with
+                | Error reason -> Error ("pluc flat output read failed: " ^ reason)
+                | Ok stdout when Bytes.length stdout = 0 ->
+                    Error
+                      (if result.timed_out then
+                         Printf.sprintf "pluc flat encode timed out (%s)"
+                           (Process.status_description result.status)
+                       else
+                         Printf.sprintf "pluc flat encode unavailable (%s)"
+                           (Process.status_description result.status))
+                | Ok stdout -> (
+                    match result.status with
+                    | Process.Process_exited 0 -> Ok stdout
+                    | _ ->
+                        Error
+                          (Printf.sprintf "pluc flat encode failed (%s)"
+                             (Process.status_description result.status))))
+      with Sys_error message -> Error ("pluc flat input unavailable: " ^ message))
+
+let cost_line line =
+  let length = String.length line in
+  let is_ws = function ' ' | '\t' | '\r' -> true | _ -> false in
+  let rec trim_start index =
+    if index < length && is_ws line.[index] then trim_start (index + 1)
+    else index
+  in
+  let rec trim_end index =
+    if index > 0 && is_ws line.[index - 1] then trim_end (index - 1) else index
+  in
+  let start = trim_start 0 in
+  let finish = trim_end length in
+  let index = ref start in
+  let take literal =
+    let literal_length = String.length literal in
+    if !index + literal_length <= finish
+       && String.sub line !index literal_length = literal
+    then (
+      index := !index + literal_length;
+      true)
+    else false
+  in
+  let skip_ws () =
+    while !index < finish && (line.[!index] = ' ' || line.[!index] = '\t') do
+      index := !index + 1
+    done
+  in
+  let unsigned_int () =
+    let number_start = !index in
+    let value = ref 0 in
+    let overflow = ref false in
+    let rec digits () =
+      if !index < finish then
+        match line.[!index] with
+        | '0' .. '9' as digit ->
+            let digit = Char.code digit - Char.code '0' in
+            if !value > (max_int - digit) / 10 then overflow := true;
+            if not !overflow then value := (!value * 10) + digit;
+            index := !index + 1;
+            digits ()
+        | _ -> ()
+    in
+    digits ();
+    if !index = number_start || !overflow then None else Some !value
+  in
+  if not (take "({cpu:") then None
+  else (
+    skip_ws ();
+    match unsigned_int () with
+    | None -> None
+    | Some cpu ->
+        skip_ws ();
+        if not (take "|") then None
+        else (
+          skip_ws ();
+          if not (take "mem:") then None
+          else (
+            skip_ws ();
+            match unsigned_int () with
+            | None -> None
+            | Some memory ->
+                skip_ws ();
+                if take "})" && !index = finish then Some (cpu, memory)
+                else None)))
+
+let cost_from_output text =
+  let rec find = function
+    | [] -> None
+    | line :: rest ->
+        match cost_line line with Some cost -> Some cost | None -> find rest
+  in
+  find (String.split_on_char '\n' text)
+
+let parse_cost_line = cost_from_output
+
+let cost_with_data ?(command = "pluc") ?(timeout_seconds = 5.0) ~data uplc_text =
+  let input_path = ref None in
+  let cleanup () =
+    Option.iter (fun path -> try Sys.remove path with Sys_error _ -> ()) !input_path
+  in
+  Fun.protect ~finally:cleanup (fun () ->
+      try
+        input_path := Some (Filename.temp_file "pascard_measure_cost_" ".uplc");
+        match !input_path with
+        | None -> Uncosted "pluc cost input unavailable: temporary path allocation failed"
+        | Some input_path ->
+            Out_channel.with_open_bin input_path (fun channel ->
+                Out_channel.output_string channel uplc_text);
+            let result =
+              Process.run ~timeout_seconds ~command
+                [| command; "--costs-stdout"; "--arg"; data; input_path |]
+            in
+            if result.timed_out then Uncosted "pluc cost evaluation timed out"
+            else
+              match result.status with
+              | Process.Process_output_limit reason ->
+                  Uncosted ("pluc cost output limit exceeded (" ^ reason ^ ")")
+              | _ -> (
+                  match result.stdout with
+                  | Error reason -> Uncosted ("pluc cost stdout read failed: " ^ reason)
+                  | Ok stdout -> (
+                      match cost_from_output (Bytes.to_string stdout) with
+                      | Some (cpu, memory) -> Measured_cost { cpu; memory }
+                      | None ->
+                          Uncosted
+                            (Printf.sprintf "pluc emitted no complete cost line (%s)"
+                               (Process.status_description result.status))))
+      with Sys_error message -> Uncosted ("pluc cost input unavailable: " ^ message))

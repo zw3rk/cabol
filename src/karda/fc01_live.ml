@@ -1,0 +1,351 @@
+(** Canonical FC01 live teaching-ScriptContext residual.
+
+    This is an Array-IR-to-backend lowering/fusion.  The ordinary Karda source
+    is parsed and checked first; [Fc01.validate_plan] then guards the complete
+    nine-operation graph before the residual fragment is constructed.  The
+    fragment deliberately supports only the teaching ScriptContext shape
+    documented by [Residual_sc_fragment]. *)
+
+module S = Syntax
+module T = Typed
+module I = Array_ir
+module F = Cabol_backend.Residual_sc_fragment
+module Cps_builder = Cabol_backend.Cps_builder
+
+let max_outputs_ceiling = 8
+
+type specialization = {
+  beneficiary : Cabol_kernel.Types.Pub_key_hash.t;
+  minimum : Z.t;
+  deadline : Z.t;
+}
+
+type extracted = {
+  credentials : I.operation;
+  matches : I.operation;
+  selected : I.operation;
+  paid : I.operation;
+  paid_lovelace : I.operation;
+  paid_enough : I.operation;
+  unlocked : I.operation;
+  claim_ok : I.operation;
+  terminal : I.operation;
+  maximum : Z.t;
+  guard_id : string;
+}
+
+type plan = {
+  path : string;
+  source : string;
+  guard_id : string;
+  maximum : Z.t;
+  specialization : specialization;
+  checked : T.checked_program;
+  array_plan : I.plan;
+  source_span : S.span;
+}
+
+type compiled = {
+  plan : plan;
+  cps_program : Cabol_cps.Cps_ast.program;
+  input : Cabol_backend.Backend_input.t;
+  artifact : Cabol_backend.Backend_artifacts.t;
+}
+
+let point =
+  { S.start_pos = { line = 1; column = 1 };
+    end_pos = { line = 1; column = 1 } }
+
+let make_error code span message = Error { T.code; span; message }
+
+let string_of_error (error : T.error) =
+  Printf.sprintf "%s %s: %s" error.code
+    (S.string_of_span error.span) error.message
+
+let program_span (program : S.program) =
+  match program with
+  | [] -> point
+  | first :: rest ->
+      let statement_span (statement : S.statement S.located) = statement.span in
+      List.fold_left
+        (fun (span : S.span) statement ->
+          { S.start_pos = span.start_pos;
+            end_pos = (statement_span statement).end_pos })
+        (statement_span first) rest
+
+let validate_nonnegative_int ~span ~code ~label value =
+  if Z.sign value < 0 then
+    make_error code span
+      (Printf.sprintf "%s must be non-negative, got %s" label
+         (Z.to_string value))
+  else if not (Z.fits_int value) then
+    make_error "KARD-E2424" span
+      (Printf.sprintf "%s is outside the host integer domain" label)
+  else Ok (Z.to_int value)
+
+let validate_int ~span ~label value =
+  if Z.fits_int value then Ok (Z.to_int value)
+  else
+    make_error "KARD-E2424" span
+      (Printf.sprintf "%s is outside the host integer domain" label)
+
+let validate_maximum ~span maximum =
+  if Z.sign maximum < 0 || Z.gt maximum (Z.of_int max_outputs_ceiling) then
+    make_error "KARD-E2420" span
+      (Printf.sprintf
+         "output maximum must be between 0 and %d, got %s"
+         max_outputs_ceiling (Z.to_string maximum))
+  else if not (Z.fits_int maximum) then
+    make_error "KARD-E2424" span
+      "output maximum is outside the host integer domain"
+  else Ok (Z.to_int maximum)
+
+let dynamic_bound operation =
+  match I.typ operation with
+  | T.Option_array
+      (_, { T.axis = T.Output;
+           bound = T.Dynamic { guard_id; source; maximum } }) ->
+      Some (guard_id, source, maximum)
+  | T.Shaped_array
+      (_, { T.axis = T.Output;
+           bound = T.Dynamic { guard_id; source; maximum } }) ->
+      Some (guard_id, source, maximum)
+  | _ -> None
+
+let let_name operation =
+  match I.node operation with
+  | I.Let (name, _) -> Some name
+  | _ -> None
+
+let is_named name operation = let_name operation = Some name
+
+let extract_plan ~guard_id ~maximum (array_plan : I.plan) =
+  let fail span message = make_error "KARD-E2425" span message in
+  match I.operations array_plan with
+  | [ credentials; matches; selected; paid; paid_lovelace; paid_enough;
+      unlocked; claim_ok; terminal ] ->
+      if not (is_named "credentials" credentials)
+         || not (is_named "matches" matches)
+         || not (is_named "selected" selected)
+         || not (is_named "paid" paid)
+         || not (is_named "paid_lovelace" paid_lovelace)
+         || not (is_named "paid_enough" paid_enough)
+         || not (is_named "unlocked" unlocked)
+         || not (is_named "claim_ok" claim_ok)
+      then fail (I.span credentials) "FC01 live operation order is not canonical"
+      else
+        (match I.node terminal with
+         | I.Require _ ->
+             (match dynamic_bound credentials, dynamic_bound selected with
+              | Some (credential_guard, credential_source, credential_maximum),
+                Some (selected_guard, selected_source, selected_maximum)
+                when credential_guard = guard_id
+                     && selected_guard = guard_id
+                     && credential_source = "tx.outputs length"
+                     && selected_source = "tx.outputs length"
+                     && Z.equal credential_maximum maximum
+                     && Z.equal selected_maximum maximum ->
+                  Ok { credentials; matches; selected; paid; paid_lovelace;
+                       paid_enough; unlocked; claim_ok; terminal; maximum;
+                       guard_id }
+              | _ ->
+                  fail (I.span credentials)
+                    "FC01 live output operations do not share the requested dynamic bound")
+         | _ -> fail (I.span terminal) "FC01 live plan has no terminal require")
+  | first :: _ ->
+      fail (I.span first) "FC01 live plan must contain exactly nine operations"
+  | [] -> fail point "FC01 live plan is empty"
+
+let validate_and_extract ~guard_id ~maximum checked array_plan =
+  match Fc01.validate_plan array_plan with
+  | Error error -> Error error
+  | Ok () ->
+      (match Fc01.lower checked with
+       | Error error -> Error error
+       | Ok rebuilt ->
+           (match Fc01.validate_plan rebuilt with
+            | Error error -> Error error
+            | Ok () -> extract_plan ~guard_id ~maximum array_plan))
+
+let lower_source ~path ~guard_id ~maximum ~specialization source =
+  match S.parse source with
+  | Error parse -> make_error "KARD-E2000" parse.span parse.message
+  | Ok syntax ->
+      let source_span = program_span syntax in
+      (match validate_maximum ~span:source_span maximum with
+       | Error _ as error -> error
+       | Ok _ ->
+           (match validate_nonnegative_int ~span:source_span
+                    ~code:"KARD-E2421" ~label:"specialization minimum"
+                    specialization.minimum with
+            | Error _ as error -> error
+            | Ok _ ->
+                (match validate_int ~span:source_span ~label:"specialization deadline"
+                         specialization.deadline with
+                 | Error _ as error -> error
+                 | Ok _ ->
+                     (match T.fc01_scalar_schema ~guard_id
+                              ~source:"tx.outputs length" ~maximum with
+                      | Error schema ->
+                          make_error schema.code source_span schema.message
+                      | Ok schema ->
+                          (match T.check_program ~schema syntax with
+                           | Error error ->
+                               make_error error.code error.span error.message
+                           | Ok checked ->
+                               (match Fc01.lower checked with
+                                | Error error -> Error error
+                                | Ok array_plan ->
+                                    (match validate_and_extract ~guard_id
+                                             ~maximum checked array_plan with
+                                     | Error error -> Error error
+                                     | Ok _ ->
+                                         Ok { path; source; guard_id; maximum;
+                                              specialization; checked;
+                                              array_plan; source_span })))))))
+
+let array_plan plan = plan.array_plan
+let checked_program plan = plan.checked
+let specialization plan = plan.specialization
+let source plan = plan.source
+let path plan = plan.path
+let guard_id plan = plan.guard_id
+let maximum plan = plan.maximum
+let plan compiled = compiled.plan
+let cps_program compiled = compiled.cps_program
+let input compiled = compiled.input
+let artifact compiled = compiled.artifact
+
+let full_loc ~path (span : S.span) =
+  { Cabol_common.Ast.filename = path;
+    line_start = span.start_pos.line;
+    line_end = span.end_pos.line;
+    col_start = span.start_pos.column - 1;
+    col_end = span.end_pos.column - 1 }
+
+let fused_span left right =
+  { S.start_pos = (I.span left).start_pos;
+    end_pos = (I.span right).end_pos }
+
+let site ~path name span : F.site =
+  { F.stable_name = name; loc = full_loc ~path span }
+
+let fragment_error plan error =
+  make_error "KARD-E2426" plan.source_span
+    (Printf.sprintf "live FC01 residual fragment: %s: %s"
+       (F.error_code error) (F.error_message error))
+
+let build_fragment plan extracted =
+  let path = plan.path in
+  let projection_span = fused_span extracted.credentials extracted.paid_lovelace in
+  let sum_span = fused_span extracted.paid extracted.paid_lovelace in
+  let done_site = site ~path "require" (I.span extracted.terminal) in
+  let projection_site = site ~path "projection-fused" projection_span in
+  match F.scope "karda-fc01-live" with
+  | Error error -> fragment_error plan error
+  | Ok scope ->
+      let done_result = F.unit_success ~scope ~site:done_site in
+      match done_result with
+      | Error error -> fragment_error plan error
+      | Ok done_fragment ->
+          let validity_result =
+            F.validity_starts_at_or_after ~scope ~context_var:"ctx"
+              ~deadline:(Z.to_int plan.specialization.deadline)
+              ~site:(site ~path "unlocked" (I.span extracted.unlocked))
+              ~reject:"vesting claim failed" ~success:done_fragment
+          in
+          (match validity_result with
+           | Error error -> fragment_error plan error
+           | Ok validity_fragment ->
+               let bounded_result =
+                 F.bounded_value_paid_to_at_least
+               ~scope ~context_var:"ctx"
+               ~beneficiary_credential:
+                 (Bytes.of_string
+                    (Cabol_kernel.Types.Pub_key_hash.to_string
+                       plan.specialization.beneficiary))
+               ~minimum:(Z.to_int plan.specialization.minimum)
+               ~max_outputs:(Z.to_int plan.maximum)
+               ~loop_site:(site ~path "selected" (I.span extracted.selected))
+               ~projection_site
+               ~filter_site:(site ~path "matches" (I.span extracted.matches))
+               ~sum_site:(site ~path "paid-paid_lovelace" sum_span)
+               ~threshold_site:(site ~path "paid_enough"
+                                  (I.span extracted.paid_enough))
+               ~overflow_site:(site ~path "outputs-overflow" projection_span)
+               ~reject:"vesting claim failed"
+               ~overflow_reject:"tx.outputs length exceeds the checked bound"
+               ~success:validity_fragment
+               in
+               match bounded_result with
+               | Error error -> fragment_error plan error
+               | Ok fragment -> Ok fragment)
+
+let compile plan =
+  match validate_and_extract ~guard_id:plan.guard_id ~maximum:plan.maximum
+          plan.checked plan.array_plan with
+  | Error error -> Error error
+  | Ok extracted ->
+      (match build_fragment plan extracted with
+       | Error error -> Error error
+       | Ok fragment ->
+           let cps_program =
+             Cps_builder.program ~name:"karda-fc01-live"
+               ~params:[ "ctx" ] ~body:(F.term fragment) ()
+           in
+           let source_map_result =
+             F.to_source_map_locs ~output_file:(plan.path ^ ".uplc") fragment
+           in
+           (match source_map_result with
+            | Error error -> fragment_error plan error
+            | Ok source_map_locs ->
+                let input =
+                  { Cabol_backend.Backend_input.program = cps_program;
+                    source_files = [ { path = plan.path; content = Some plan.source } ];
+                    field_strategy = Cabol_backend.Backend_input.No_fields;
+                    language_id = "karda";
+                    language_version = "0.0.0";
+                    purpose = Some Cabol_kernel.Script_context.Spending;
+                    source_map_locs = Some source_map_locs }
+                in
+                let config = Cabol_backend.Backend_config.default () in
+                let config =
+                  { config with
+                    language_id = "karda";
+                    language_version = "0.0.0";
+                    compiler_version = "karda-fc01-live";
+                    deterministic_seed = "karda-fc01-live";
+                    residual_mode = Some Cabol_backend.Backend_artifacts.Residual;
+                    emit_source_map = true }
+                in
+                let outcome =
+                  Cabol_backend.Compile.compile_from_cps config input
+                in
+                (match outcome.artifacts with
+                 | None ->
+                     let message =
+                       String.concat "; "
+                         (List.map Cabol_backend.Diagnostic.to_string
+                            outcome.diagnostics)
+                     in
+                     make_error "KARD-E2427" plan.source_span
+                       (if message = "" then
+                          "live FC01 backend produced no artifact"
+                        else message)
+                 | Some artifact ->
+                     (match artifact.residual_mode with
+                      | Some Cabol_backend.Backend_artifacts.Residual ->
+                          Ok { plan; cps_program; input; artifact }
+                      | Some mode ->
+                          make_error "KARD-E2428" plan.source_span
+                            (Printf.sprintf
+                               "live FC01 backend produced unexpected residual mode %s"
+                               (Cabol_backend.Backend_artifacts.string_of_residual_mode
+                                  mode))
+                      | None ->
+                          make_error "KARD-E2428" plan.source_span
+                            "live FC01 backend produced no residual mode"))))
+
+let evaluate compiled data =
+  Cabol_backend.Eval_reference.evaluate_validator_with_data
+    compiled.artifact data

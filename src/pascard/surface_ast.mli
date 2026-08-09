@@ -1,0 +1,166 @@
+(** Located, non-erased PasCard syntax for the P3 scalar foundation.
+
+    This module is deliberately parallel to [Ast].  It is not consumed by
+    the existing parser, formatter, lowerer, or CLI route.  Source positions
+    use one-based lines and columns and half-open spans. *)
+
+type position = {
+  offset : int;
+  line : int;
+  column : int;
+}
+
+type span = {
+  filename : string;
+  start_pos : position;
+  end_pos : position;
+}
+
+type ident = {
+  spelling : string;
+  span : span;
+}
+
+type scalar_type =
+  | Integer
+  | Boolean
+  | PaymentKeyHash
+  | Lovelace
+  | PosixTime
+  | ScriptContext
+
+type type_ref =
+  | Scalar of scalar_type
+  | Named of ident
+
+type constructor = {
+  label : ident;
+  fields : type_ref list;
+  span : span;
+}
+
+type type_kind =
+  | Enum of constructor list
+  | Variant of constructor list
+
+type type_decl = {
+  name : ident;
+  kind : type_kind;
+  span : span;
+}
+
+type parameter = {
+  name : ident;
+  typ : type_ref;
+  span : span;
+}
+
+type declaration = {
+  name : ident;
+  typ : type_ref;
+  mutable_ : bool;
+  span : span;
+}
+
+type expr =
+  | Integer_literal of {
+      value : Z.t;
+      span : span;
+    }
+  | Boolean_literal of {
+      value : bool;
+      span : span;
+    }
+  | Payment_key_hash_literal of {
+      value : string;
+      span : span;
+    }
+  | Lovelace_literal of {
+      value : Z.t;
+      span : span;
+    }
+  | Posix_time_literal of {
+      value : Z.t;
+      span : span;
+    }
+  | Identifier of ident
+  | Context_redeemer of {
+      context : ident;
+      projection : ident;
+      action_type : ident;
+      span : span;
+    }
+
+type requirement =
+  | Signed_by of {
+      signer : expr;
+      span : span;
+    }
+  | Signer_count_at_least of {
+      threshold : expr;
+      authorized : expr list;
+      span : span;
+    }
+  | Validity_starts_at_or_after of {
+      time : expr;
+      span : span;
+    }
+  | Value_paid_to_at_least of {
+      address : expr;
+      amount : expr;
+      span : span;
+    }
+
+type case_arm = {
+  label : ident;
+  bindings : ident list;
+  body : statement list;
+  span : span;
+}
+
+and statement =
+  | Accept of span
+  | Require of {
+      requirement : requirement;
+      span : span;
+    }
+  | Assign of {
+      target : ident;
+      value : expr;
+      span : span;
+    }
+  | Block of {
+      declarations : declaration list;
+      body : statement list;
+      span : span;
+    }
+  | Case of {
+      scrutinee : expr;
+      arms : case_arm list;
+      default : statement list;
+      span : span;
+    }
+
+type program = {
+  name : ident;
+  parameters : parameter list;
+  types : type_decl list;
+  declarations : declaration list;
+  body : statement list;
+  purpose : Cabol_kernel.Script_context.purpose option;
+  span : span;
+}
+
+type diagnostic = {
+  code : string;
+  primary : span;
+  message : string;
+  related : span option;
+}
+
+val make_position : offset:int -> line:int -> column:int -> position
+val make_span : filename:string -> start_pos:position -> end_pos:position -> span
+val span_of_expr : expr -> span
+val span_of_requirement : requirement -> span
+val span_of_statement : statement -> span
+val diagnostic_to_string : diagnostic -> string

@@ -12,11 +12,34 @@ type element_type =
   | String
   | Address
   | Value
+  | Lovelace
+  | Posix_time
   | Payment_key_hash
+
+type bound =
+  | Unbounded
+  | Static of Z.t
+  | Dynamic of {
+      guard_id : string;
+      source : string;
+      maximum : Z.t;
+    }
+
+type shape = {
+  axis : axis;
+  bound : bound;
+}
+
+val string_of_bound : bound -> string
+val string_of_shape : shape -> string
 
 type typ =
   | Scalar of element_type
   | Array of element_type * axis
+  | Shaped_array of element_type * shape
+  | Keyed_array of element_type * element_type * shape
+  | Option of element_type
+  | Option_array of element_type * shape
 
 val string_of_axis : axis -> string
 val string_of_element_type : element_type -> string
@@ -33,23 +56,89 @@ type schema_error = {
 val default_schema : schema
 
 val add_projection :
+  ?bound:bound ->
   schema ->
   path:string list ->
   element:element_type ->
   axis:axis ->
   (schema, schema_error) result
 
+val add_scalar_projection :
+  schema ->
+  path:string list ->
+  element:element_type ->
+  (schema, schema_error) result
+
+val update_projection_bound :
+  schema ->
+  path:string list ->
+  element:element_type ->
+  axis:axis ->
+  bound:bound ->
+  (schema, schema_error) result
+
+val add_keyed_projection :
+  ?bound:bound ->
+  schema ->
+  path:string list ->
+  key:element_type ->
+  value:element_type ->
+  axis:axis ->
+  (schema, schema_error) result
+
+(** Additively enable same-typed scalar [=] for a schema.  Existing schemas
+    retain their earlier vector-only equality behavior unless they opt in. *)
+val with_scalar_equality : schema -> schema
+
+val fc05_schema :
+  output_guard_id:string ->
+  signer_guard_id:string ->
+  output_source:string ->
+  signer_source:string ->
+  output_maximum:Z.t ->
+  signer_maximum:Z.t ->
+  (schema, schema_error) result
+
 type checked_expr = {
   source : Syntax.expr Syntax.located;
   typ : typ;
+  form : checked_form;
 }
+
+and checked_form =
+  | Checked_string_literal of string
+  | Checked_integer_literal of Z.t
+  | Checked_array_literal of checked_expr list
+  | Checked_name of string
+  | Checked_projection
+  | Checked_int_each of checked_expr
+  | Checked_credential_each of checked_expr
+  | Checked_lovelace_of of checked_expr
+  | Checked_equality_each of checked_expr * checked_expr
+  | Checked_equality of checked_expr * checked_expr
+  | Checked_mask_where of checked_expr * checked_expr
+  | Checked_reduction of Syntax.reduction * checked_expr
+  | Checked_membership of checked_expr * checked_expr
+  | Checked_greater_equal of checked_expr * checked_expr
+  | Checked_boolean_and of checked_expr * checked_expr
+  | Checked_boolean_or of checked_expr * checked_expr
+  | Checked_lookup of checked_expr * checked_expr * checked_expr option
 
 type checked_binding = {
   source_binding : Syntax.binding Syntax.located;
   value : checked_expr;
 }
 
-type checked_program = checked_binding list
+type checked_require = {
+  source_require : Syntax.require Syntax.located;
+  predicate : checked_expr;
+}
+
+type checked_statement =
+  | Checked_binding of checked_binding
+  | Checked_require of checked_require
+
+type checked_program = checked_statement list
 
 type error = {
   code : string;
@@ -72,5 +161,30 @@ val check_program :
   Syntax.program ->
   (checked_program, error) result
 
+(** Schema for the canonical FC03 signer-vector plan.  The projection keeps a
+    visible runtime guard instead of inheriting the legacy unbounded default. *)
+val fc03_schema :
+  guard_id:string -> source:string -> maximum:Z.t ->
+  (schema, schema_error) result
+
+(* Schema for the typed output-mask foundation.  Address and value projections
+   share one bounded output-axis guard; [datum.beneficiary] is scalar. *)
+val output_mask_schema :
+  guard_id:string -> source:string -> maximum:Z.t ->
+  (schema, schema_error) result
+
+(** FC01 scalar foundation schema.  Validity endpoints are finite fixture
+    scalars; optional/unbounded interval endpoints and live ScriptContext
+    decoding are future work. *)
+val fc01_scalar_schema :
+  guard_id:string -> source:string -> maximum:Z.t ->
+  (schema, schema_error) result
+
+val validate_plan_program :
+  ?schema:schema ->
+  Syntax.program ->
+  (checked_program, error) result
+
+val validate_checked_plan : checked_program -> (unit, error) result
 val string_of_schema_error : schema_error -> string
 val string_of_error : error -> string

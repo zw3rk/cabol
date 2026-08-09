@@ -26,3 +26,16 @@
   cabol.karda
   ounit2)
  (package cabol))
+
+; Native four-language identity harness: checked/planned live routes only.
+(executable
+ (name test_native_identity)
+ (libraries
+  cabol.backend
+  cabol.kernel
+  cabol.pascard
+  cabol.adabasic
+  cabol.cardalog
+  cabol.karda
+  zarith
+  ounit2))

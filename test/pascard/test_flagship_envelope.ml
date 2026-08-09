@@ -1,0 +1,488 @@
+open OUnit2
+
+module E = Cabol_pascard.Flagship_envelope
+module Ast = Cabol_pascard.Ast
+module Lower = Cabol_pascard.Lower
+module Fixture = Cabol_kernel.Sc_fixture
+module Arts = Cabol_backend.Backend_artifacts
+module U = Cabol_uplc.Uplc_ast
+
+let assert_ok label = function
+  | Ok value -> value
+  | Error message -> assert_failure (label ^ ": " ^ message)
+
+let fixture_data fixture ~signatories ~validity_lower ~outputs =
+  Fixture.to_script_context_data ~signatories ~validity_lower
+    ~output_addrs:outputs fixture
+
+let fc01_accept_data () =
+  fixture_data (Fixture.c01_accept_fixture ()) ~signatories:[ "ben" ]
+    ~validity_lower:1000 ~outputs:[ ("ben", 40) ]
+
+let fc01_reject_data () =
+  fixture_data (Fixture.c01_accept_fixture ()) ~signatories:[ "ben" ]
+    ~validity_lower:999 ~outputs:[ ("ben", 40) ]
+
+let fc03_accept_data () =
+  fixture_data (Fixture.c01_accept_fixture ()) ~signatories:[ "a1"; "a2" ]
+    ~validity_lower:0 ~outputs:[]
+
+let fc03_reject_data () =
+  fixture_data (Fixture.c01_accept_fixture ()) ~signatories:[ "a1" ]
+    ~validity_lower:0 ~outputs:[]
+
+let measure flagship scenario expected source data =
+  assert_ok scenario
+    (E.measure ~flagship ~scenario ~expected ~source ~fixture_data:data)
+
+let existing_path paths =
+  let rec find = function
+    | [] -> assert_failure "fake PluC fixture is unavailable"
+    | path :: rest -> if Sys.file_exists path then path else find rest
+  in
+  find paths
+
+let fake_pluc =
+  let executable_dir =
+    match Array.to_list Sys.argv with
+    | executable :: _ -> Filename.dirname executable
+    | [] -> "."
+  in
+  existing_path
+    [ Filename.concat executable_dir "fake_pluc.sh";
+      "fake_pluc.sh";
+      "test/pascard/fake_pluc.sh" ]
+
+let fake_input ?pid_file mode =
+  match pid_file with
+  | Some path -> mode ^ "\n" ^ path ^ "\n"
+  | None -> mode ^ "\n"
+
+let contains text needle =
+  let rec loop index =
+    if index + String.length needle > String.length text then false
+    else if String.sub text index (String.length needle) = needle then true
+    else loop (index + 1)
+  in
+  if String.length needle = 0 then true else loop 0
+
+let metric_value = function
+  | E.Measured_bytes n -> string_of_int n
+  | E.Unavailable_bytes reason -> "unavailable(" ^ reason ^ ")"
+
+let cost_value = function
+  | E.Measured_cost { cpu; memory } ->
+      Printf.sprintf "measured(cpu=%d,mem=%d)" cpu memory
+  | E.Uncosted reason -> "uncosted(" ^ reason ^ ")"
+
+let report_baseline label = function
+  | E.Unavailable_report report ->
+      Printf.printf "%s availability=unavailable reason=%s\n%!" label
+        report.reason
+  | E.Native_report report ->
+      let artifact = report.artifact in
+      Printf.printf
+        "%s pretty=%s compact=%s flat=%s double_cbor=%s source_map=%s cost=%s \
+         ceilings=(%d,%d,%d,%d)\n%!"
+        label (metric_value artifact.pretty_text_bytes)
+        (metric_value artifact.compact_text_bytes)
+        (metric_value artifact.flat_bytes)
+        (metric_value artifact.double_cbor_bytes)
+        (match artifact.source_map with
+        | E.Source_map_present metrics ->
+            Printf.sprintf "present(%d,%d,%d,%d)" metrics.byte_count
+              metrics.source_count metrics.name_count metrics.decoded_vlq_segments
+        | E.Source_map_unavailable reason -> "unavailable(" ^ reason ^ ")"
+        | E.Source_map_invalid reason -> "invalid(" ^ reason ^ ")")
+        (cost_value report.cost) report.ceilings.pretty_text
+        report.ceilings.compact_text report.ceilings.flat
+        report.ceilings.double_cbor
+
+let assert_agreement expected report =
+  match report with
+  | E.Native_report report ->
+      assert_equal ~msg:"expected/observed agreement" true report.agreement;
+      assert_equal ~msg:"expected value" expected report.expected
+  | E.Unavailable_report report -> assert_failure report.reason
+
+let test_fc01_accept_reject _ =
+  let accept =
+    measure E.Fc01 "FC01-accept" E.Accept E.fc01_source (fc01_accept_data ())
+  in
+  let reject =
+    measure E.Fc01 "FC01-reject" E.Reject E.fc01_source (fc01_reject_data ())
+  in
+  report_baseline "FC01-accept" accept;
+  report_baseline "FC01-reject" reject;
+  assert_agreement E.Accept accept;
+  assert_agreement E.Reject reject
+
+let test_fc03_accept_reject _ =
+  let accept =
+    measure E.Fc03 "FC03-accept" E.Accept E.fc03_source (fc03_accept_data ())
+  in
+  let reject =
+    measure E.Fc03 "FC03-reject" E.Reject E.fc03_source (fc03_reject_data ())
+  in
+  report_baseline "FC03-accept" accept;
+  report_baseline "FC03-reject" reject;
+  assert_agreement E.Accept accept;
+  assert_agreement E.Reject reject
+
+let test_parser_and_lower_route _ =
+  let parsed_fc01 = assert_ok "FC01 parse" (Cabol_pascard.Parse.of_string E.fc01_source) in
+  let parsed_fc03 = assert_ok "FC03 parse" (Cabol_pascard.Parse.of_string E.fc03_source) in
+  let assert_fc01_ast program =
+    match program.Ast.body with
+    | Ast.Seq
+        (Ast.Require_cardano (Ast.Cardano_signed_by "ben"),
+         Ast.Seq
+           (Ast.Require_cardano
+              (Ast.Cardano_validity_starts_at_or_after 1000),
+            Ast.Seq
+              (Ast.Require_cardano
+                 (Ast.Cardano_value_paid_to_at_least ("ben", 40)), Ast.Accept))) ->
+        ()
+    | _ -> assert_failure "FC01 parser did not produce the exact canonical AST"
+  in
+  let assert_fc03_ast program =
+    match program.Ast.body with
+    | Ast.Seq
+        (Ast.Require_cardano
+           (Ast.Cardano_signer_count_at_least (2, [ "a1"; "a2"; "a3" ])),
+         Ast.Accept) ->
+        ()
+    | _ -> assert_failure "FC03 parser did not produce the exact canonical AST"
+  in
+  assert_fc01_ast parsed_fc01;
+  assert_fc03_ast parsed_fc03;
+  (match Lower.lower_program parsed_fc01 with
+  | Ok (Lower.Cardano (Lower.Scalar { signers = [ "ben" ]; deadline = Some 1000; paid = Some ("ben", 40) })) -> ()
+  | _ -> assert_failure "FC01 lower plan is not exact Scalar");
+  match Lower.lower_program parsed_fc03 with
+  | Ok (Lower.Cardano (Lower.Threshold { threshold = 2; authorized = [ "a1"; "a2"; "a3" ] })) -> ()
+  | _ -> assert_failure "FC03 lower plan is not exact Threshold"
+
+let test_native_artifact_and_sizes _ =
+  let report =
+    measure E.Fc01 "FC01-artifact" E.Accept E.fc01_source (fc01_accept_data ())
+  in
+  match report with
+  | E.Unavailable_report report -> assert_failure report.reason
+  | E.Native_report report ->
+      assert_equal "normal-parser-ast-lower" report.route;
+      assert_equal "residual" report.residual_mode;
+      assert_equal "[RESIDUAL-SC]" report.residual_stamp;
+      let positive = function
+        | E.Measured_bytes n -> assert_bool "size positive" (n > 0)
+        | E.Unavailable_bytes _ -> ()
+      in
+      positive report.artifact.pretty_text_bytes;
+      positive report.artifact.compact_text_bytes;
+      positive report.artifact.flat_bytes;
+      positive report.artifact.double_cbor_bytes;
+      let within_or_unavailable = function
+        | E.Within_ceiling | E.Ceiling_unavailable _ -> ()
+        | E.Ceiling_exceeded { observed; ceiling } ->
+            assert_failure
+              (Printf.sprintf "native metric exceeded ceiling (%d > %d)" observed
+                 ceiling)
+      in
+      within_or_unavailable report.ceiling_checks.pretty_text;
+      within_or_unavailable report.ceiling_checks.compact_text;
+      within_or_unavailable report.ceiling_checks.flat;
+      within_or_unavailable report.ceiling_checks.double_cbor;
+      (match report.artifact.source_map with
+      | E.Source_map_unavailable reason ->
+          assert_equal
+            "normal parser→AST→lower canonical residual route does not emit a source map (shared residual predicate builder sets emit_source_map=false)"
+            reason
+      | E.Source_map_present _ -> ()
+      | E.Source_map_invalid reason -> assert_failure reason);
+      (match report.cost with
+      | E.Measured_cost { cpu; memory } ->
+          assert_bool "pluc CPU positive" (cpu > 0);
+          assert_bool "pluc memory positive" (memory > 0);
+          assert_equal (Some "0.2.0") report.pluc_version;
+          assert_equal "1.1.0" report.supported_plc_target;
+          assert_equal "spending" report.purpose;
+          assert_bool "fixture Data argument" (String.length report.fixture_script_context_data > 20)
+      | E.Uncosted reason -> assert_bool "uncosted reason" (String.length reason > 0))
+
+let test_fc05_unavailable _ =
+  let report = E.unavailable_fc05 ~scenario:"FC05-native-unavailable" in
+  match report with
+  | E.Native_report _ -> assert_failure "FC05 unexpectedly has a native artifact"
+  | E.Unavailable_report report ->
+      assert_equal E.Fc05 report.flagship;
+      assert_bool "FC05 stable gap" (String.length report.reason > 0);
+      let json = E.to_json (E.Unavailable_report report) in
+      let contains needle =
+        let rec loop index =
+          if index + String.length needle > String.length json then false
+          else if String.sub json index (String.length needle) = needle then true
+          else loop (index + 1)
+        in
+        loop 0
+      in
+      assert_bool "FC05 artifact absent" (contains "\"artifact\":null");
+      assert_bool "FC05 cost absent" (contains "\"cost\":null");
+      assert_bool "FC05 ceilings absent" (contains "\"ceilings\":null")
+
+let test_source_map_validation _ =
+  let valid =
+    "{\"version\":3,\"sources\":[\"canonical.pascal\"],\"names\":[\"accept\"],\"mappings\":\"AAAA;AACA\"}"
+  in
+  (match E.validate_source_map_v3 valid with
+  | Error message -> assert_failure message
+  | Ok metrics ->
+      assert_equal 2 metrics.decoded_vlq_segments;
+      assert_equal 1 metrics.source_count;
+      assert_equal 1 metrics.name_count;
+      assert_bool "map bytes positive" (metrics.byte_count > 0));
+  (match E.validate_source_map_v3 "{\"version\":3,\"sources\":[],\"names\":[],\"mappings\":\"AAA\"}" with
+  | Ok _ -> assert_failure "malformed VLQ arity accepted"
+  | Error _ -> ());
+  (match E.validate_source_map_v3 "{\"version\":3,\"sources\":[],\"names\":[],\"mappings\":\"!\"}" with
+  | Ok _ -> assert_failure "malformed VLQ character accepted"
+  | Error _ -> ());
+  (match
+     E.validate_source_map_v3
+       "{\"version\":3,\"sources\":[],\"names\":[],\"mappings\":\"AAAA\"}"
+   with
+  | Ok _ -> assert_failure "source index outside sources accepted"
+  | Error _ -> ());
+  (match
+     E.validate_source_map_v3
+       "{\"version\":3,\"sources\":[],\"names\":[],\"mappings\":\"\"}"
+   with
+  | Ok _ -> assert_failure "empty source map accepted"
+  | Error _ -> ());
+  (match
+     E.validate_source_map_v3
+       "{\"version\":3,\"sources\":[\"s\"],\"names\":[],\"mappings\":\"ADAA\"}"
+   with
+  | Ok _ -> assert_failure "negative source index accepted"
+  | Error _ -> ());
+  (match
+     E.validate_source_map_v3
+       "{\"version\":3,\"sources\":[\"s\"],\"names\":[\"n\"],\"mappings\":\"AAAAC\"}"
+   with
+  | Ok _ -> assert_failure "name index outside names accepted"
+  | Error _ -> ());
+  (match
+     E.validate_source_map_v3
+       "{\"version\":3,\"sources\":[],\"names\":[],\"mappings\":\"zzzzzzzA\"}"
+   with
+  | Ok _ -> assert_failure "overflow VLQ accepted"
+  | Error _ -> ())
+
+let test_missing_artifact_fields _ =
+  let outcome = Cabol_pascard.Smoke.compile_source E.fc01_source in
+  match outcome.Cabol_backend.Compile.artifacts with
+  | None -> assert_failure "canonical source did not compile"
+  | Some artifact ->
+      let missing : Arts.t =
+        {
+          artifact with
+          uplc_compact_text = None;
+          source_map_v3 = None;
+        }
+      in
+      match E.inspect_artifact missing with
+      | metrics ->
+          (match metrics.compact_text_bytes with
+          | E.Unavailable_bytes reason -> assert_bool "compact reason" (String.length reason > 0)
+          | E.Measured_bytes _ -> assert_failure "absent compact text measured");
+          (match metrics.source_map with
+          | E.Source_map_unavailable reason -> assert_bool "map reason" (String.length reason > 0)
+          | _ -> assert_failure "absent source map not unavailable")
+
+let test_malformed_present_map_admission _ =
+  let outcome = Cabol_pascard.Smoke.compile_source E.fc01_source in
+  match outcome.Cabol_backend.Compile.artifacts with
+  | None -> assert_failure "canonical source did not compile"
+  | Some artifact ->
+      let malformed : Arts.t =
+        { artifact with
+          source_map_v3 =
+            Some "{\"version\":3,\"sources\":[],\"names\":[],\"mappings\":\"AAAA\"}" }
+      in
+      let inspected = E.inspect_artifact malformed in
+      (match inspected.source_map with
+      | E.Source_map_invalid _ -> ()
+      | _ -> assert_failure "malformed present map was not marked invalid");
+      (match E.admit_artifact inspected with
+      | Error reason -> assert_bool "admission reason" (contains reason "malformed")
+      | Ok () -> assert_failure "malformed present map admitted")
+
+let test_non_native_and_ceiling_api _ =
+  (match
+     E.measure ~flagship:E.Fc01 ~scenario:"mismatch" ~expected:E.Accept
+       ~source:E.fc03_source ~fixture_data:(fc01_accept_data ())
+   with
+  | Ok _ -> assert_failure "mismatched source admitted as FC01"
+  | Error message -> assert_bool "mismatch reason" (String.length message > 0));
+  (match E.check_ceiling_status ~ceiling:1 (E.Measured_bytes 2) with
+  | E.Ceiling_exceeded { observed = 2; ceiling = 1 } -> ()
+  | _ -> assert_failure "ceiling exceedance not distinguished");
+  (match E.check_ceiling_status ~ceiling:1 (E.Unavailable_bytes "tool missing") with
+  | E.Ceiling_unavailable "tool missing" -> ()
+  | _ -> assert_failure "ceiling unavailability not distinguished")
+
+let test_pluc_runner_and_parsers _ =
+  (match E.parse_cost_line "noise\n({cpu: 123 | mem: 45})\n" with
+  | Some (123, 45) -> ()
+  | _ -> assert_failure "complete nonzero-exit cost line parser failed");
+  let invalid_lines =
+    [ "({cpu: 123junk | mem: 45})";
+      "prefix ({cpu: 123 | mem: 45})";
+      "({cpu: 123 | mem: 45}) trailing";
+      "({cpu:  | mem: 45})";
+      "({cpu: " ^ string_of_int max_int ^ "0 | mem: 45})" ]
+  in
+  List.iter
+    (fun line ->
+      match E.parse_cost_line line with
+      | None -> ()
+      | Some _ -> assert_failure ("invalid cost line accepted: " ^ line))
+    invalid_lines;
+  (match E.parse_cost_line "({cpu:123|mem:45})" with
+  | Some (123, 45) -> ()
+  | _ -> assert_failure "allowed cost whitespace grammar rejected");
+  (match
+     E.cost_with_data ~command:fake_pluc ~data:"(con data (con 0 []))"
+       (fake_input "cost-nonzero")
+   with
+  | E.Measured_cost { cpu = 7; memory = 8 } -> ()
+  | E.Measured_cost { cpu; memory } ->
+      assert_failure (Printf.sprintf "wrong stdout cost %d/%d" cpu memory)
+  | E.Uncosted reason -> assert_failure reason);
+  (match E.flat_encode ~command:"/definitely/missing/pluc" "program 1.1.0\n" with
+  | Ok _ -> assert_failure "missing pluc unexpectedly encoded"
+  | Error reason -> assert_bool "missing pluc reason" (String.length reason > 0));
+  (match
+     E.cost_with_data ~command:"/definitely/missing/pluc"
+       ~data:"(con data (con 0 []))" "program 1.1.0\n"
+  with
+  | E.Measured_cost _ -> assert_failure "missing pluc unexpectedly costed"
+  | E.Uncosted reason -> assert_bool "missing pluc cost reason" (String.length reason > 0));
+  (match E.flat_encode ~command:fake_pluc (fake_input "empty") with
+  | Ok _ -> assert_failure "empty flat output unexpectedly available"
+  | Error reason -> assert_bool "empty flat output unavailable" (contains reason "unavailable"));
+  (match
+     E.flat_encode ~command:fake_pluc ~timeout_seconds:0.03
+       (fake_input "timeout-term")
+   with
+  | Ok _ -> assert_failure "TERM timeout unexpectedly encoded"
+  | Error reason -> assert_bool "TERM timeout" (contains reason "timed out"));
+  let pid_file = Filename.temp_file "pascard_fake_pid_" ".txt" in
+  let kill_result =
+    E.flat_encode ~command:fake_pluc ~timeout_seconds:0.03
+      (fake_input ~pid_file "timeout-kill")
+  in
+  (match kill_result with
+  | Ok _ -> assert_failure "KILL timeout unexpectedly encoded"
+  | Error reason -> assert_bool ("KILL timeout: " ^ reason) (contains reason "signal"));
+  let pid_text = In_channel.with_open_text pid_file In_channel.input_all in
+  let pid =
+    match int_of_string_opt (String.trim pid_text) with
+    | Some pid -> pid
+    | None -> assert_failure "fake command did not record a PID"
+  in
+  (try
+     Unix.kill pid 0;
+     assert_failure "timed-out child was not reaped"
+   with Unix.Unix_error (Unix.ESRCH, _, _) -> ());
+  (try Sys.remove pid_file with Sys_error _ -> ());
+  (match E.flat_encode ~command:fake_pluc (fake_input "flood") with
+  | Ok _ -> assert_failure "stdout output cap was not enforced"
+  | Error reason -> assert_bool "stdout output cap" (contains reason "output limit"));
+  (match E.flat_encode ~command:fake_pluc (fake_input "flood-stderr") with
+  | Ok _ -> assert_failure "stderr output cap was not enforced"
+  | Error reason -> assert_bool "stderr output cap" (contains reason "output limit"));
+  (match
+     E.cost_with_data ~command:fake_pluc ~data:"(con data (con 0 []))"
+       (fake_input "cost-flood")
+   with
+  | E.Measured_cost _ -> assert_failure "cost output cap was not enforced"
+  | E.Uncosted reason -> assert_bool "cost output cap" (contains reason "output limit"));
+  (match
+     E.cost_with_data ~command:fake_pluc ~data:"(con data (con 0 []))"
+       (fake_input "cost-bad")
+   with
+  | E.Measured_cost _ -> assert_failure "malformed cost output was measured"
+  | E.Uncosted reason -> assert_bool "malformed cost reason" (String.length reason > 0))
+
+let test_timeout_normalization _ =
+  let started = Unix.gettimeofday () in
+  let infinity_result =
+    E.flat_encode ~command:fake_pluc ~timeout_seconds:Float.infinity
+      (fake_input "flat")
+  in
+  let infinity_elapsed = Unix.gettimeofday () -. started in
+  (match infinity_result with
+  | Ok output -> assert_equal "flat-output" (Bytes.to_string output)
+  | Error reason -> assert_failure ("infinity timeout was not usable: " ^ reason));
+  assert_bool "infinity timeout test completed promptly" (infinity_elapsed < 1.0);
+  let started = Unix.gettimeofday () in
+  let nan_result =
+    E.flat_encode ~command:fake_pluc ~timeout_seconds:Float.nan
+      (fake_input "timeout-term")
+  in
+  let nan_elapsed = Unix.gettimeofday () -. started in
+  (match nan_result with
+  | Ok _ -> assert_failure "NaN timeout unexpectedly encoded"
+  | Error reason -> assert_bool "NaN timeout" (contains reason "timed out"));
+  assert_bool "NaN timeout test completed promptly" (nan_elapsed < 1.0);
+  let started = Unix.gettimeofday () in
+  let huge_result =
+    E.flat_encode ~command:fake_pluc ~timeout_seconds:1e300
+      (fake_input "flat")
+  in
+  let huge_elapsed = Unix.gettimeofday () -. started in
+  (match huge_result with
+  | Ok output -> assert_equal "flat-output" (Bytes.to_string output)
+  | Error reason -> assert_failure ("huge timeout was not clamped safely: " ^ reason));
+  assert_bool "huge timeout test completed promptly" (huge_elapsed < 1.0)
+
+let test_deterministic_rendering _ =
+  let report =
+    measure E.Fc03 "FC03\\nquote\"" E.Accept E.fc03_source (fc03_accept_data ())
+  in
+  let repeated =
+    measure E.Fc03 "FC03\\nquote\"" E.Accept E.fc03_source (fc03_accept_data ())
+  in
+  let json_a = E.to_json report in
+  let json_b = E.to_json report in
+  let json_c = E.to_json repeated in
+  let text_a = E.to_text report in
+  let text_b = E.to_text report in
+  let text_c = E.to_text repeated in
+  assert_equal json_a json_b;
+  assert_equal json_a json_c;
+  assert_equal text_a text_b;
+  assert_equal text_a text_c;
+  assert_bool "escaped JSON quote" (contains json_a "\\\"");
+  assert_bool "escaped JSON newline" (contains json_a "\\n");
+  assert_bool "escaped text quote" (contains text_a "\\\\\"");
+  assert_bool "escaped text renderer" (String.length text_a > 0)
+
+let suite =
+  "flagship-envelope"
+  >::: [
+         "FC01 accept/reject" >:: test_fc01_accept_reject;
+         "FC03 accept/reject" >:: test_fc03_accept_reject;
+         "parser and lower route" >:: test_parser_and_lower_route;
+         "native artifact and sizes" >:: test_native_artifact_and_sizes;
+         "FC05 unavailable" >:: test_fc05_unavailable;
+         "source map validation" >:: test_source_map_validation;
+         "missing artifact fields" >:: test_missing_artifact_fields;
+         "malformed present map admission" >:: test_malformed_present_map_admission;
+         "non-native and ceilings" >:: test_non_native_and_ceiling_api;
+         "pluc runner and parsers" >:: test_pluc_runner_and_parsers;
+         "timeout normalization" >:: test_timeout_normalization;
+         "deterministic rendering" >:: test_deterministic_rendering;
+       ]
+
+let () = run_test_tt_main suite

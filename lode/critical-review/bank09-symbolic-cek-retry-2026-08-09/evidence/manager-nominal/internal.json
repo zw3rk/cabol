@@ -1,0 +1,132 @@
+{
+  "cleanup_actions": [
+    "injected_monitor_failure",
+    "sigterm_private_group:16287",
+    "sigterm_verified_escapee:16296",
+    "sigterm_verified_escapee:16301",
+    "reaped_root"
+  ],
+  "cleanup_error": null,
+  "command": [
+    "python3",
+    "scripts/fixture_descendant_tree.py",
+    "--event",
+    "/tmp/cabol-w10r-manager.EfNyue/internal.events",
+    "--mode",
+    "inject",
+    "--seconds",
+    "20"
+  ],
+  "command_text": "python3 scripts/fixture_descendant_tree.py --event /tmp/cabol-w10r-manager.EfNyue/internal.events --mode inject --seconds 20",
+  "crossing_rss_bytes": null,
+  "current_descendant_pids": [],
+  "current_in_group_pids": [],
+  "elapsed_seconds": 0.48816662514582276,
+  "error": "injected post-launch monitor failure after tree observation",
+  "escaped_pids": [
+    16296,
+    16301
+  ],
+  "final_liveness": [],
+  "final_liveness_error": null,
+  "ledger_recorded": true,
+  "observed_pgids": [
+    {
+      "identity": "1786243574:734704",
+      "pgid": 16287,
+      "pid": 16287
+    },
+    {
+      "identity": "1786243574:796928",
+      "pgid": 16287,
+      "pid": 16296
+    },
+    {
+      "identity": "1786243574:796928",
+      "pgid": 16296,
+      "pid": 16296
+    },
+    {
+      "identity": "1786243574:858446",
+      "pgid": 16296,
+      "pid": 16301
+    }
+  ],
+  "observed_processes": [
+    {
+      "command": [
+        "python3",
+        "python3.12"
+      ],
+      "identity": "1786243574:734704",
+      "peak_rss_bytes": 22364160,
+      "pgids": [
+        16287
+      ],
+      "pid": 16287,
+      "ppids": [
+        16286
+      ]
+    },
+    {
+      "command": [
+        "python3.12"
+      ],
+      "identity": "1786243574:796928",
+      "peak_rss_bytes": 21938176,
+      "pgids": [
+        16287,
+        16296
+      ],
+      "pid": 16296,
+      "ppids": [
+        16287
+      ]
+    },
+    {
+      "command": [
+        "python3.12"
+      ],
+      "identity": "1786243574:858446",
+      "peak_rss_bytes": 21266432,
+      "pgids": [
+        16296
+      ],
+      "pid": 16301,
+      "ppids": [
+        16296
+      ]
+    }
+  ],
+  "outcome": "wrapper_supervision_failure",
+  "peak_members": [
+    {
+      "identity": "1786243574:734704",
+      "pid": 16287,
+      "rss_bytes": 22364160
+    },
+    {
+      "identity": "1786243574:796928",
+      "pid": 16296,
+      "rss_bytes": 21938176
+    },
+    {
+      "identity": "1786243574:858446",
+      "pid": 16301,
+      "rss_bytes": 21266432
+    }
+  ],
+  "peak_process_count": 3,
+  "peak_rss_bytes": 65568768,
+  "raw_child_status": null,
+  "reused_pids": [],
+  "root_identity": "1786243574:734704",
+  "root_pgid": 16287,
+  "root_pid": 16287,
+  "rss_bytes": 268435456,
+  "status": 126,
+  "survivors": [],
+  "tracked_live_pids": [],
+  "wall_seconds": 2.0,
+  "wrapper_status": "wrapper_supervision_failure"
+}

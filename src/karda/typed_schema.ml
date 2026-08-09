@@ -1,0 +1,230 @@
+type axis =
+  | Output
+  | Signer
+  | Asset
+  | Declared_row of string
+
+type element_type =
+  | Integer
+  | Boolean
+  | String
+  | Address
+  | Value
+  | Lovelace
+  | Posix_time
+  | Payment_key_hash
+
+type bound =
+  | Unbounded
+  | Static of Z.t
+  | Dynamic of {
+      guard_id : string;
+      source : string;
+      maximum : Z.t;
+    }
+
+type shape = {
+  axis : axis;
+  bound : bound;
+}
+
+type typ =
+  | Scalar of element_type
+  | Array of element_type * axis
+  | Shaped_array of element_type * shape
+  | Keyed_array of element_type * element_type * shape
+  | Option of element_type
+  | Option_array of element_type * shape
+
+let string_of_axis = function
+  | Output -> "output"
+  | Signer -> "signer"
+  | Asset -> "asset"
+  | Declared_row name -> Printf.sprintf "Declared_row %S" name
+
+let string_of_element_type = function
+  | Integer -> "Integer"
+  | Boolean -> "Boolean"
+  | String -> "String"
+  | Address -> "Address"
+  | Value -> "Value"
+  | Lovelace -> "Lovelace"
+  | Posix_time -> "PosixTime"
+  | Payment_key_hash -> "PaymentKeyHash"
+
+let string_of_bound = function
+  | Unbounded -> "unbounded"
+  | Static maximum -> Printf.sprintf "<= %s" (Z.to_string maximum)
+  | Dynamic { guard_id; source; maximum } ->
+      Printf.sprintf "<= %s (guard %s: %s)" (Z.to_string maximum) guard_id source
+
+let string_of_shape shape =
+  Printf.sprintf "%s[%s]" (string_of_axis shape.axis)
+    (string_of_bound shape.bound)
+
+let string_of_type = function
+  | Scalar element -> string_of_element_type element
+  | Array (element, axis) ->
+      Printf.sprintf "%s[%s]" (string_of_element_type element)
+        (string_of_axis axis)
+  | Shaped_array (element, shape) ->
+      Printf.sprintf "%s[%s]" (string_of_element_type element)
+        (string_of_shape shape)
+  | Keyed_array (key, value, shape) ->
+      Printf.sprintf "Keyed_array(%s -> %s[%s])"
+        (string_of_element_type key) (string_of_element_type value)
+        (string_of_shape shape)
+  | Option element -> Printf.sprintf "Option<%s>" (string_of_element_type element)
+  | Option_array (element, shape) ->
+      Printf.sprintf "Option<%s>[%s]"
+        (string_of_element_type element) (string_of_shape shape)
+
+type projection = {
+  path : string list;
+  element : element_type;
+  axis : axis;
+  bound : bound;
+}
+
+type keyed_projection = {
+  path : string list;
+  key : element_type;
+  value : element_type;
+  shape : shape;
+}
+
+type scalar_projection = {
+  path : string list;
+  element : element_type;
+}
+
+type schema = {
+  projections : projection list;
+  keyed_projections : keyed_projection list;
+  scalar_projections : scalar_projection list;
+  allow_scalar_equality : bool;
+}
+
+type schema_error = {
+  code : string;
+  path : string;
+  message : string;
+}
+
+let path_string path = String.concat "." path
+
+let default_schema =
+  { projections = [
+      { path = [ "tx"; "outputs"; "value" ]; element = Value; axis = Output;
+        bound = Unbounded };
+      { path = [ "tx"; "outputs"; "address" ]; element = Address; axis = Output;
+        bound = Unbounded };
+      { path = [ "tx"; "signatories" ]; element = Payment_key_hash;
+        axis = Signer; bound = Unbounded };
+      { path = [ "tx"; "mint"; "quantity" ]; element = Integer;
+        axis = Asset; bound = Unbounded };
+    ]; keyed_projections = []; scalar_projections = [];
+    allow_scalar_equality = false }
+
+let same_projection (left : projection) (right : projection) =
+  left.element = right.element && left.axis = right.axis
+  && left.bound = right.bound
+
+let same_scalar_projection left right = left.element = right.element
+
+let add_projection ?(bound = Unbounded) (schema : schema)
+    ~(path : string list) ~element ~axis =
+  let candidate : projection = { path; element; axis; bound } in
+  match List.find_opt (fun (projection : projection) -> projection.path = path)
+          schema.projections with
+  | None ->
+      (match List.find_opt
+               (fun (projection : keyed_projection) -> projection.path = path)
+               schema.keyed_projections with
+       | Some existing ->
+           Error { code = "KARD-E2004"; path = path_string path;
+                   message = Printf.sprintf
+                     "projection `%s` conflicts with existing type %s"
+                     (path_string path)
+                     (string_of_type
+                        (Keyed_array (existing.key, existing.value, existing.shape))) }
+       | None ->
+           if List.exists
+                (fun (projection : scalar_projection) -> projection.path = path)
+                schema.scalar_projections
+           then
+             Error { code = "KARD-E2004"; path = path_string path;
+                     message = "projection conflicts with an existing scalar projection" }
+           else Ok { schema with projections = candidate :: schema.projections })
+  | Some existing when same_projection existing candidate -> Ok schema
+  | Some existing ->
+      Error { code = "KARD-E2004"; path = path_string path;
+              message = Printf.sprintf "projection `%s` conflicts with existing type %s"
+                (path_string path) (string_of_type (Array (existing.element, existing.axis))) }
+
+let update_projection_bound (schema : schema) ~path ~element ~axis ~bound =
+  match List.find_opt (fun (projection : projection) -> projection.path = path)
+         schema.projections with
+  | Some existing when existing.element = element && existing.axis = axis ->
+      Ok { schema with projections =
+        List.map
+          (fun (projection : projection) ->
+            if projection.path = path then { projection with bound } else projection)
+          schema.projections }
+  | Some existing ->
+      Error { code = "KARD-E2004"; path = path_string path;
+              message = Printf.sprintf "projection `%s` conflicts with existing type %s"
+                (path_string path) (string_of_type (Array (existing.element, existing.axis))) }
+  | None ->
+      Error { code = "KARD-E2001"; path = path_string path;
+              message = Printf.sprintf "unknown projection `%s`" (path_string path) }
+
+let add_keyed_projection ?(bound = Unbounded) (schema : schema)
+    ~(path : string list) ~key ~value ~axis =
+  let candidate = { path; key; value; shape = { axis; bound } } in
+  match List.find_opt (fun (projection : keyed_projection) -> projection.path = path)
+          schema.keyed_projections with
+  | None ->
+      (match List.find_opt
+               (fun (projection : projection) -> projection.path = path)
+               schema.projections with
+       | Some existing ->
+           Error { code = "KARD-E2004"; path = path_string path;
+                   message = Printf.sprintf
+                     "keyed projection `%s` conflicts with existing type %s"
+                     (path_string path) (string_of_type (Array (existing.element, existing.axis))) }
+       | None ->
+           if List.exists
+                (fun (projection : scalar_projection) -> projection.path = path)
+                schema.scalar_projections
+           then
+             Error { code = "KARD-E2004"; path = path_string path;
+                     message = "keyed projection conflicts with an existing scalar projection" }
+           else Ok { schema with keyed_projections = candidate :: schema.keyed_projections })
+  | Some existing when existing = candidate -> Ok schema
+  | Some _ ->
+      Error { code = "KARD-E2004"; path = path_string path;
+              message = Printf.sprintf "keyed projection `%s` conflicts with its schema"
+                (path_string path) }
+
+let add_scalar_projection (schema : schema) ~path ~element =
+  let candidate = { path; element } in
+  let array_conflict =
+    List.exists (fun (projection : projection) -> projection.path = path)
+      schema.projections
+    || List.exists (fun (projection : keyed_projection) -> projection.path = path)
+         schema.keyed_projections
+  in
+  if array_conflict then
+    Error { code = "KARD-E2004"; path = path_string path;
+            message = "scalar projection conflicts with an existing array projection" }
+  else
+    match List.find_opt
+           (fun (projection : scalar_projection) -> projection.path = path)
+           schema.scalar_projections with
+    | Some existing when same_scalar_projection existing candidate -> Ok schema
+    | Some _ ->
+        Error { code = "KARD-E2004"; path = path_string path;
+                message = "scalar projection conflicts with its schema" }
+    | None ->
+        Ok { schema with scalar_projections = candidate :: schema.scalar_projections }

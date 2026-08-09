@@ -28,7 +28,10 @@ let keywords =
       ("accept", ACCEPT);
       ("reject", REJECT);
       ("require", REQUIRE);
+      ("const", CONST);
       ("let", LET);
+      ("if", IF);
+      ("then", THEN);
       ("function", FUNCTION);
       ("end-function", END_FUNCTION);
       ("call", CALL);
@@ -43,6 +46,10 @@ let keywords =
       ("require-true", REQUIRE_TRUE);
       ("require-false", REQUIRE_FALSE);
       ("require-schema-lock", REQUIRE_SCHEMA_LOCK);
+      ("require-tx-signed-by", REQUIRE_TX_SIGNED_BY);
+      ("require-tx-signer-count", REQUIRE_TX_SIGNER_COUNT);
+      ("require-tx-lower-bound", REQUIRE_TX_LOWER_BOUND);
+      ("require-tx-value-paid-to", REQUIRE_TX_VALUE_PAID_TO);
       ("if-true-accept", IF_TRUE_ACCEPT);
       ("if-eq-accept", IF_EQ_ACCEPT);
       ("if-ne-accept", IF_NE_ACCEPT);
@@ -124,9 +131,28 @@ rule token = parse
           let pure_digits =
             String.for_all (function '0' .. '9' -> true | _ -> false) h
           in
-          if pure_digits then INT (int_of_string h) else IDENT h
+          if pure_digits then
+            match int_of_string_opt h with
+            | Some n -> INT n
+            | None ->
+                raise
+                  (Error
+                     ( "PASC-E1002: integer literal is out of range",
+                       lexbuf.lex_curr_p ))
+          else IDENT h
     }
   | alpha alnum* as id { ident_or_kw id }
+  | '"' [^ '"' '\n']* '"' as s
+    { STRING (String.sub s 1 (String.length s - 2)) }
+  | '\'' [^ '\'' '\n']* '\'' as s
+    { STRING (String.sub s 1 (String.length s - 2)) }
+  | "<>"          { NE_OP }
+  | "<="          { LE_OP }
+  | ">="          { GE_OP }
+  | '<'           { LT_OP }
+  | '>'           { GT_OP }
+  | '+'           { PLUS }
+  | '-'           { MINUS }
   | '='           { EQ }
   | ":="          { ASSIGN }
   | ';'           { SEMI }
@@ -140,7 +166,7 @@ rule token = parse
     {
       raise
         (Error
-           ( Printf.sprintf "unexpected character %C" c,
+           ( Printf.sprintf "PASC-E1001: unexpected character %C" c,
              lexbuf.lex_curr_p ))
     }
 

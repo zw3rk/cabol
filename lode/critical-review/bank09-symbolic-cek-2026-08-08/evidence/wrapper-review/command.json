@@ -1,0 +1,28 @@
+{
+  "command": [
+    "sh",
+    "-c",
+    "exit 7"
+  ],
+  "command_text": "sh -c \"exit 7\"",
+  "crossing_rss_bytes": null,
+  "elapsed_seconds": 0.03567704185843468,
+  "escaped_pids": [],
+  "max_live_processes": 1,
+  "max_rss_bytes": 163840,
+  "outcome": "command_failure",
+  "peak_members": [
+    {
+      "command": "bash",
+      "pid": 38468,
+      "rss_bytes": 163840
+    }
+  ],
+  "peak_pids": [
+    38468
+  ],
+  "root_pid": 38468,
+  "rss_bytes": 1073741824,
+  "status": 1,
+  "wall_seconds": 5.0
+}

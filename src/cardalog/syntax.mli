@@ -35,6 +35,9 @@ type determinism =
   | Multi
   | Nondet
 
+type multiplicity_annotation =
+  | Bag
+
 type argument = {
   typ : type_name located;
   mode : mode located;
@@ -55,15 +58,37 @@ type atom = {
   arguments : term located list;
 }
 
+type aggregate =
+  | Count of {
+      name : string located;
+      result : term located;
+    }
+  | Sum of {
+      name : string located;
+      value : term located;
+      result : term located;
+    }
+
+type comparison_operator = Greater_equal | Less_equal
+
+type comparison = {
+  left : term located;
+  operator : comparison_operator located;
+  right : term located;
+}
+
 type goal = {
   negated : bool;
   atom : atom located;
+  aggregate : aggregate located option;
+  comparison : comparison located option;
 }
 
 type predicate_decl = {
   name : string located;
   arguments : argument located list;
   determinism : determinism located;
+  multiplicity : multiplicity_annotation located option;
 }
 
 type rule = {
@@ -87,6 +112,8 @@ type parse_error = {
 val parse : ?filename:string -> string -> (program, parse_error) result
 val parse_string : ?filename:string -> string -> (program, parse_error) result
 val pretty : program -> string
+val string_of_term : term located -> string
+val string_of_comparison_operator : comparison_operator -> string
 val string_of_position : position -> string
 val string_of_span : span -> string
 val format_error : parse_error -> string

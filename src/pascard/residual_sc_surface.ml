@@ -180,6 +180,61 @@ let is_comment s =
   || (String.length t > 0 && t.[0] = '#')
   || String.starts_with ~prefix:"//" t
 
+(** Remove the block-comment forms understood by the normal lexer before the
+    line-oriented compatibility parser classifies residual clauses. Keeping
+    newlines preserves its line structure. Quoted compatibility tokens have
+    no escape syntax; a matching quote terminates them, and comment delimiters
+    inside them are copied as data. *)
+let strip_block_comments (src : string) : (string, string) result =
+  let len = String.length src in
+  let out = Buffer.create len in
+  let rec normal i =
+    if i >= len then Ok (Buffer.contents out)
+    else if i + 1 < len && src.[i] = '(' && src.[i + 1] = '*' then (
+      Buffer.add_char out ' ';
+      paren (i + 2))
+    else if src.[i] = '{' then (
+      Buffer.add_char out ' ';
+      brace (i + 1))
+    else if src.[i] = '"' || src.[i] = '\'' then (
+      Buffer.add_char out src.[i];
+      quoted src.[i] (i + 1))
+    else if src.[i] = '#'
+            || (i + 1 < len && src.[i] = '/' && src.[i + 1] = '/')
+    then (
+      Buffer.add_char out src.[i];
+      line_comment (i + 1))
+    else (
+      Buffer.add_char out src.[i];
+      normal (i + 1))
+  and quoted quote i =
+    if i >= len then Ok (Buffer.contents out)
+    else (
+      Buffer.add_char out src.[i];
+      if src.[i] = quote then normal (i + 1) else quoted quote (i + 1))
+  and line_comment i =
+    if i >= len then Ok (Buffer.contents out)
+    else (
+      Buffer.add_char out src.[i];
+      if src.[i] = '\n' then normal (i + 1) else line_comment (i + 1))
+  and paren i =
+    if i >= len then
+      Error "residual SC surface: unterminated (* block comment"
+    else if i + 1 < len && src.[i] = '*' && src.[i + 1] = ')' then
+      normal (i + 2)
+    else (
+      if src.[i] = '\n' then Buffer.add_char out '\n';
+      paren (i + 1))
+  and brace i =
+    if i >= len then
+      Error "residual SC surface: unterminated { block comment"
+    else if src.[i] = '}' then normal (i + 1)
+    else (
+      if src.[i] = '\n' then Buffer.add_char out '\n';
+      brace (i + 1))
+  in
+  normal 0
+
 let split_words s =
   let len = String.length s in
   let is_space c = Char.code c <= Char.code ' ' in
@@ -243,9 +298,13 @@ let validate_signer_count ~(threshold : int) ~(authorized : string list) :
     | None -> None
 
 let parse_legs (src : string) : parse_result =
+  let stripped, block_comment_error =
+    match strip_block_comments src with
+    | Ok stripped -> (stripped, None)
+    | Error msg -> (src, Some msg)
+  in
   let lines =
-    src |> String.split_on_char '\n'
-    |> List.map String.trim
+    stripped |> String.split_on_char '\n' |> List.map String.trim
     |> List.filter (fun s -> not (is_comment s))
   in
   let legs = ref [] in
@@ -258,7 +317,7 @@ let parse_legs (src : string) : parse_result =
   let value_paid_to_seen = ref false in
   let body_started = ref false in
   let accept_seen = ref false in
-  let err = ref None in
+  let err = ref block_comment_error in
   let residual_candidate = List.exists is_residual_candidate lines in
   List.iter
     (fun line ->
@@ -574,26 +633,39 @@ let error_outcome msg : Cabol_backend.Compile.compile_outcome =
       ];
   }
 
+type classification =
+  | Classified_not_residual
+  | Classified_error of string
+  | Classified_residual of Arts.residual_mode * leg list
+
+let classify ?residual_mode
+    ?(purpose : Cabol_kernel.Script_context.purpose option = None)
+    (src : string) : classification =
+  match parse_legs src with
+  | Not_residual -> Classified_not_residual
+  | Residual_error msg -> Classified_error msg
+  | Residual legs -> (
+      match purpose with
+      | Some Cabol_kernel.Script_context.Spending | None ->
+          let residual_mode =
+            match residual_mode with Some mode -> mode | None -> mode_of_src src
+          in
+          Classified_residual (residual_mode, legs)
+      | Some unsupported ->
+          Classified_error
+            (Printf.sprintf
+               "residual SC surface: purpose override %s is unsupported; \
+                this legacy route compiles only Spending"
+               (Cabol_kernel.Script_context.purpose_to_string unsupported)))
+
 (** [Some outcome] when [src] is residual-SC surface (success or residual error).
     [None] when the program is not residual-SC (fall through to full parser). *)
 let try_compile ?residual_mode
     ?(purpose : Cabol_kernel.Script_context.purpose option = None)
     (src : string) :
     Cabol_backend.Compile.compile_outcome option =
-  match parse_legs src with
-  | Not_residual -> None
-  | Residual_error msg -> Some (error_outcome msg)
-  | Residual legs -> (
-      match purpose with
-      | Some Cabol_kernel.Script_context.Spending | None ->
-          let residual_mode =
-            match residual_mode with Some m -> m | None -> mode_of_src src
-          in
-          Some (compile_legs ~residual_mode legs)
-      | Some unsupported ->
-          Some
-            (error_outcome
-               (Printf.sprintf
-                  "residual SC surface: purpose override %s is unsupported; \
-                   this legacy route compiles only Spending"
-                  (Cabol_kernel.Script_context.purpose_to_string unsupported))))
+  match classify ?residual_mode ~purpose src with
+  | Classified_not_residual -> None
+  | Classified_error msg -> Some (error_outcome msg)
+  | Classified_residual (residual_mode, legs) ->
+      Some (compile_legs ~residual_mode legs)
