@@ -21,6 +21,9 @@ type span = {
 type keyword =
   | Program
   | Contract
+  | Target
+  | Validator
+  | Parameter
   | Dim
   | Let
   | Const
@@ -31,8 +34,16 @@ type keyword =
   | Select
   | Case
   | For
+  | Each
+  | In
+  | Transaction
+  | Outputs
+  | Up
+  | Sum
+  | Into
   | Next
   | Function
+  | Return
   | Require
   | Accept
   | Reject
@@ -43,8 +54,14 @@ type keyword =
   | Type
   | Is
   | Enum
+  | Record
+  | List
+  | Of
+  | Max
   | True
   | False
+  | And
+  | Or
 
 type punctuation =
   | LParen

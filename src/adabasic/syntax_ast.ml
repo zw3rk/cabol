@@ -1,0 +1,188 @@
+[@@@warning "-30"]
+
+type identifier = {
+  spelling : string;
+  span : Syntax.span;
+}
+
+type type_name = {
+  spelling : string;
+  span : Syntax.span;
+}
+
+type unary_operator =
+  | Negate
+  | Positive
+
+type binary_operator =
+  | Multiply
+  | Divide
+  | Add
+  | Subtract
+  | Equal
+  | Not_equal
+  | Less
+  | Less_equal
+  | Greater
+  | Greater_equal
+  | And
+  | Or
+
+type expr = {
+  node : expr_node;
+  span : Syntax.span;
+}
+
+and expr_node =
+  | Integer of Z.t
+  | Boolean of bool
+  | String of string
+  | Identifier of identifier
+  | Call of identifier * expr list
+  | Transaction_outputs of Z.t * Syntax.span
+  | Field_projection of expr * identifier
+  | Parenthesized of expr
+  | Unary of unary_operator * expr
+  | Binary of binary_operator * expr * expr
+
+type literal =
+  | Integer_literal of Z.t
+  | Boolean_literal of bool
+  | String_literal of string
+  | Enum_constructor_literal of identifier
+
+type record_field = {
+  name : identifier;
+  type_name : type_name;
+  span : Syntax.span;
+}
+
+type type_declaration_node =
+  | Enum of identifier * identifier list
+  | Record of identifier * record_field list
+  | List of identifier * type_name * Z.t * Syntax.span
+
+type type_declaration = {
+  node : type_declaration_node;
+  span : Syntax.span;
+}
+
+type declaration_node =
+  | Dim of identifier * type_name
+  | Let of identifier * expr
+  | Const of identifier * expr
+
+type declaration = {
+  node : declaration_node;
+  span : Syntax.span;
+}
+
+type statement_node =
+  | Require of expr
+  | Accept
+  | Reject of string
+  | Assign of identifier * expr
+  | Sum_into of expr * identifier
+  | If of expr * block * block
+  | Select of expr * case_arm list * default_arm option
+  | For_each of identifier * expr * block
+
+and statement = {
+  node : statement_node;
+  span : Syntax.span;
+}
+
+and item =
+  | Declaration of declaration
+  | Statement of statement
+
+and block = {
+  items : item list;
+  span : Syntax.span;
+}
+
+and case_arm = {
+  pattern : literal;
+  body : block;
+  span : Syntax.span;
+}
+
+and default_arm = {
+  body : block;
+  span : Syntax.span;
+}
+
+type envelope_kind =
+  | Program
+  | Contract
+
+type target = {
+  spelling : string;
+  span : Syntax.span;
+}
+
+type purpose =
+  | Spending
+  | Minting
+  | Certifying
+  | Rewarding
+  | Voting
+  | Proposing
+  | Unsupported_purpose of identifier
+
+type parameter = {
+  name : identifier;
+  type_name : type_name;
+  span : Syntax.span;
+}
+
+type function_parameter = {
+  name : identifier;
+  type_name : type_name;
+  span : Syntax.span;
+}
+
+type function_declaration = {
+  name : identifier;
+  parameters : function_parameter list;
+  return_type : type_name;
+  return_expression : expr;
+  return_span : Syntax.span;
+  span : Syntax.span;
+}
+
+type validator = {
+  name : identifier;
+  purpose : purpose;
+  parameters : parameter list;
+  items : item list;
+  span : Syntax.span;
+}
+
+type envelope = {
+  kind : envelope_kind;
+  name : identifier;
+  span : Syntax.span;
+}
+
+type program = {
+  envelope : envelope;
+  items : item list;
+  span : Syntax.span;
+  target : target option;
+  type_declarations : type_declaration list;
+  functions : function_declaration list;
+  validators : validator list;
+}
+
+let identifier_name (identifier : identifier) = identifier.spelling
+let type_name_name (type_name : type_name) = type_name.spelling
+
+let literal_of_expr (expr : expr) =
+  match expr.node with
+  | Integer value -> Some (Integer_literal value)
+  | Boolean value -> Some (Boolean_literal value)
+  | String value -> Some (String_literal value)
+  | Identifier _ | Call _ | Transaction_outputs _ | Field_projection _ | Parenthesized _ | Unary _
+  | Binary _ ->
+     None

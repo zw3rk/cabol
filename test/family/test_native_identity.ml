@@ -1,0 +1,459 @@
+open OUnit2
+open Cabol_backend
+
+module Eval = Cabol_backend.Eval_reference
+module U = Cabol_uplc.Uplc_ast
+module Fixture = Cabol_kernel.Sc_fixture
+
+let get_result label show = function
+  | Ok value -> value
+  | Error error -> assert_failure (label ^ ": " ^ show error)
+
+let get_string_result label = get_result label (fun message -> message)
+
+let assert_outcome label expected = function
+  | Eval.Success (Eval.VConst U.Unit) when expected -> ()
+  | Eval.Failure _ when not expected -> ()
+  | Eval.Unsupported message ->
+      assert_failure (label ^ " returned Eval_reference.Unsupported: " ^ message)
+  | Eval.Success _ when expected ->
+      assert_failure (label ^ " returned a non-unit success")
+  | Eval.Success _ -> assert_failure (label ^ " unexpectedly accepted")
+  | Eval.Failure message -> assert_failure (label ^ " rejected: " ^ message)
+
+let assert_checked_evaluation label show expected = function
+  | Ok outcome -> assert_outcome label expected outcome
+  | Error error -> assert_failure (label ^ " evaluation error: " ^ show error)
+
+let pascard_context ~redeemer ~signatories ~validity_lower ~outputs =
+  Fixture.to_script_context_data ~signatories ~validity_lower
+    ~output_addrs:outputs
+    (Fixture.Spending
+       { tx_id = "family-native-identity"; out_index = 0; redeemer_int = redeemer;
+         deadline_posix_ms = 1000; lovelace_have = 0; lovelace_need = 0;
+         datum_beneficiary = "beneficiary" })
+
+let test_pascard _ =
+  let module E = Cabol_pascard.Flagship_envelope in
+  let module P = Cabol_pascard.Pascard in
+  let fc03_source = E.fc03_source in
+  ignore (get_string_result "PasCard FC03 normal parse" (P.Parse.of_string fc03_source));
+  let fc03_accept_data =
+    pascard_context ~redeemer:0 ~signatories:[ "a1"; "a2" ]
+      ~validity_lower:0 ~outputs:[]
+  in
+  let fc03_reject_data =
+    pascard_context ~redeemer:0 ~signatories:[ "a1" ] ~validity_lower:0
+      ~outputs:[]
+  in
+  let fc03_output = P.compile_source fc03_source in
+  let fc03_artifact =
+    match fc03_output.Compile.artifacts with
+    | Some artifact -> artifact
+    | None ->
+        let diagnostics =
+          String.concat "; "
+            (List.map Cabol_backend.Diagnostic.to_string fc03_output.diagnostics)
+        in
+        assert_failure ("PasCard FC03 direct compile produced no artifact: " ^ diagnostics)
+  in
+  assert_equal (Some Cabol_backend.Backend_artifacts.Residual)
+    fc03_artifact.residual_mode;
+  assert_outcome "PasCard FC03 direct accept" true
+    (Eval.evaluate_validator_with_data fc03_artifact fc03_accept_data);
+  assert_outcome "PasCard FC03 direct reject" false
+    (Eval.evaluate_validator_with_data fc03_artifact fc03_reject_data);
+  let fc03_measure scenario expected data =
+    get_string_result ("PasCard FC03 " ^ scenario)
+      (E.measure ~flagship:E.Fc03 ~scenario ~expected ~source:fc03_source
+         ~fixture_data:data)
+  in
+  let fc03_accept =
+    fc03_measure "accept" E.Accept fc03_accept_data
+  in
+  let fc03_reject =
+    fc03_measure "reject" E.Reject fc03_reject_data
+  in
+  let assert_fc03_report scenario expected = function
+    | E.Unavailable_report report ->
+        assert_failure ("PasCard FC03 " ^ scenario ^ " unavailable: " ^ report.reason)
+    | E.Native_report report ->
+        assert_equal ~msg:("PasCard FC03 " ^ scenario ^ " expected") expected
+          report.expected;
+        assert_bool ("PasCard FC03 " ^ scenario ^ " agreement") report.agreement;
+        assert_equal "normal-parser-ast-lower" report.route;
+        assert_equal "residual" report.residual_mode;
+        assert_equal "[RESIDUAL-SC]" report.residual_stamp;
+        assert_bool ("PasCard FC03 " ^ scenario ^ " fingerprint")
+          (report.build_fingerprint <> "");
+        (match expected, report.observed with
+         | E.Accept, E.Observed_accept | E.Reject, E.Observed_reject _ -> ()
+         | _, E.Observed_evaluation_error message ->
+             assert_failure ("PasCard FC03 " ^ scenario ^ " evaluation error: " ^ message)
+         | E.Accept, E.Observed_reject message ->
+             assert_failure ("PasCard FC03 " ^ scenario ^ " rejected: " ^ message)
+         | E.Reject, E.Observed_accept ->
+             assert_failure ("PasCard FC03 " ^ scenario ^ " unexpectedly accepted"))
+  in
+  assert_fc03_report "accept" E.Accept fc03_accept;
+  assert_fc03_report "reject" E.Reject fc03_reject;
+  (match fc03_accept, fc03_reject with
+   | E.Native_report accept, E.Native_report reject ->
+       assert_equal ~msg:"PasCard FC03 retained artifact fingerprint"
+         accept.build_fingerprint reject.build_fingerprint
+   | _ -> assert_failure "PasCard FC03 reports were not native");
+
+  let module V = Cabol_pascard.Recovery_vault in
+  let spec =
+    { V.beneficiary = Cabol_kernel.Types.Pub_key_hash.of_string "beneficiary";
+      custodian = Cabol_kernel.Types.Pub_key_hash.of_string "custodian";
+      deadline = Cabol_kernel.Types.Posix_time.of_z (Z.of_int 1000);
+      minimum_payout = Cabol_kernel.Types.Lovelace.of_z (Z.of_int 40) }
+  in
+  let source = get_string_result "PasCard FC05 canonical source" (V.canonical_source spec) in
+  let compiled = get_string_result "PasCard FC05 compile_checked_source"
+      (V.compile_checked_source source) in
+  let plan = compiled.V.plan in
+  assert_equal source plan.V.source;
+  assert_equal [ ("Claim", 0); ("Cancel", 1) ] plan.V.action_tags;
+  assert_bool "PasCard FC05 fingerprint" (compiled.V.artifact.V.fingerprint <> "");
+  assert_bool "PasCard FC05 source-map evidence"
+    (match V.source_map_evidence compiled.V.artifact with
+     | Ok sites -> sites <> []
+     | Error message -> assert_failure ("PasCard FC05 source-map evidence: " ^ message));
+  let evaluate scenario expected data =
+    assert_outcome ("PasCard FC05 " ^ scenario) expected
+      (V.evaluate_artifact compiled.V.artifact data)
+  in
+  evaluate "Claim accept" true
+    (pascard_context ~redeemer:0 ~signatories:[ "beneficiary" ]
+       ~validity_lower:1000 ~outputs:[ ("beneficiary", 40) ]);
+  evaluate "Claim reject" false
+    (pascard_context ~redeemer:0 ~signatories:[ "beneficiary" ]
+       ~validity_lower:1000 ~outputs:[ ("beneficiary", 39) ]);
+  evaluate "Cancel accept" true
+    (pascard_context ~redeemer:1 ~signatories:[ "custodian" ] ~validity_lower:0
+       ~outputs:[ ("other", 0) ]);
+  evaluate "Cancel reject" false
+    (pascard_context ~redeemer:1 ~signatories:[] ~validity_lower:0
+       ~outputs:[ ("other", 0) ])
+
+let adabasic_fc03_source = {|CONTRACT MultisigThreshold
+TARGET Cardano.PlutusV3
+VALIDATOR Authorize SPENDING
+PARAMETER SignerA AS PaymentKeyHash
+PARAMETER SignerB AS PaymentKeyHash
+PARAMETER SignerC AS PaymentKeyHash
+REQUIRE (TRANSACTION_SIGNED_BY(SignerA) AND TRANSACTION_SIGNED_BY(SignerB)) OR (TRANSACTION_SIGNED_BY(SignerA) AND TRANSACTION_SIGNED_BY(SignerC)) OR (TRANSACTION_SIGNED_BY(SignerB) AND TRANSACTION_SIGNED_BY(SignerC))
+ACCEPT
+END VALIDATOR
+END CONTRACT
+|}
+
+let adabasic_fc05_source = {|CONTRACT RecoveryVault
+TARGET Cardano.PlutusV3
+VALIDATOR Claim SPENDING
+PARAMETER Beneficiary AS PaymentKeyHash
+PARAMETER Deadline AS PosixTime
+PARAMETER MinimumPaid AS Lovelace
+DIM Paid AS Lovelace
+FOR EACH Output IN TRANSACTION OUTPUTS UP TO 8
+  IF OUTPUT_PAID_TO(Output, Beneficiary) THEN
+    SUM Output.Lovelace INTO Paid
+  ELSE
+    REQUIRE TRUE
+  END IF
+NEXT Output
+REQUIRE TRANSACTION_SIGNED_BY(Beneficiary)
+REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(Deadline)
+REQUIRE Paid >= MinimumPaid
+ACCEPT
+END VALIDATOR
+VALIDATOR Cancel SPENDING
+PARAMETER Custodian AS PaymentKeyHash
+REQUIRE TRANSACTION_SIGNED_BY(Custodian)
+ACCEPT
+END VALIDATOR
+END CONTRACT
+|}
+
+let adabasic_context ~redeemer ~signatories ~validity_lower ~outputs =
+  Fixture.to_script_context_data ~signatories ~validity_lower
+    ~output_addrs:outputs
+    (Fixture.Spending
+       { tx_id = "family-native-identity"; out_index = 0; redeemer_int = redeemer;
+         deadline_posix_ms = 100; lovelace_have = 0; lovelace_need = 0;
+         datum_beneficiary = "beneficiary" })
+
+let test_adabasic _ =
+  let module A = Cabol_adabasic in
+  let module F03 = A.Basic_fc03_residual in
+  let module F05 = A.Basic_fc05_residual in
+  let checked_fc03 =
+    get_result "AdaBasic FC03 check_source" A.Syntax.error_to_string
+      (A.Basic_check.check_source ~filename:"family_fc03.abas" adabasic_fc03_source)
+  in
+  ignore checked_fc03;
+  let fc03 = get_result "AdaBasic FC03 compile_source" F03.error_to_string
+      (F03.compile_source ~filename:"family_fc03.abas" ~source:adabasic_fc03_source
+         ~signer_a:(Bytes.of_string "A") ~signer_b:(Bytes.of_string "B")
+         ~signer_c:(Bytes.of_string "C"))
+  in
+  let fc03_evidence = F03.artifact_evidence fc03 in
+  assert_equal adabasic_fc03_source fc03_evidence.source_content;
+  assert_equal "family_fc03.abas" fc03_evidence.source_filename;
+  assert_equal "Residual" fc03_evidence.residual_mode;
+  assert_bool "AdaBasic FC03 validator identity"
+    (fc03_evidence.validator_name <> "" && fc03_evidence.policy_identity <> "");
+  assert_bool "AdaBasic FC03 fingerprint" (fc03_evidence.fingerprint <> "");
+  assert_checked_evaluation "AdaBasic FC03 accept" F03.error_to_string true
+    (F03.evaluate_data fc03
+       (adabasic_context ~redeemer:0 ~signatories:[ "A"; "B" ]
+          ~validity_lower:0 ~outputs:[]));
+  assert_checked_evaluation "AdaBasic FC03 reject" F03.error_to_string false
+    (F03.evaluate_data fc03
+       (adabasic_context ~redeemer:0 ~signatories:[ "A" ] ~validity_lower:0
+          ~outputs:[]));
+
+  let checked_fc05 =
+    get_result "AdaBasic FC05 check_source" A.Syntax.error_to_string
+      (A.Basic_check.check_source ~filename:"family_fc05.abas" adabasic_fc05_source)
+  in
+  ignore checked_fc05;
+  let claim = get_result "AdaBasic FC05 Claim compile_source" F05.error_to_string
+      (F05.compile_claim_source ~filename:"family_fc05.abas" ~source:adabasic_fc05_source
+         ~beneficiary:(Bytes.of_string "beneficiary") ~deadline:(Z.of_int 100)
+         ~minimum:(Z.of_int 10))
+  in
+  let cancel = get_result "AdaBasic FC05 Cancel compile_source" F05.error_to_string
+      (F05.compile_cancel_source ~filename:"family_fc05.abas" ~source:adabasic_fc05_source
+         ~custodian:(Bytes.of_string "custodian"))
+  in
+  let claim_evidence = F05.artifact_evidence claim in
+  let cancel_evidence = F05.artifact_evidence cancel in
+  List.iter
+    (fun (label, evidence) ->
+      assert_equal adabasic_fc05_source evidence.F05.source_content;
+      assert_equal "family_fc05.abas" evidence.F05.source_filename;
+      assert_equal "Residual" evidence.F05.residual_mode;
+      assert_bool (label ^ " validator identity")
+        (evidence.F05.validator_name <> "" && evidence.F05.policy_identity <> "");
+      assert_bool (label ^ " fingerprint") (evidence.F05.fingerprint <> ""))
+    [ ("AdaBasic FC05 Claim", claim_evidence);
+      ("AdaBasic FC05 Cancel", cancel_evidence) ];
+  assert_checked_evaluation "AdaBasic FC05 Claim accept" F05.error_to_string true
+    (F05.evaluate_data claim
+       (adabasic_context ~redeemer:0 ~signatories:[ "beneficiary" ]
+          ~validity_lower:100 ~outputs:[ ("beneficiary", 10) ]));
+  assert_checked_evaluation "AdaBasic FC05 Claim reject" F05.error_to_string false
+    (F05.evaluate_data claim
+       (adabasic_context ~redeemer:0 ~signatories:[ "beneficiary" ]
+          ~validity_lower:100 ~outputs:[ ("beneficiary", 9) ]));
+  assert_checked_evaluation "AdaBasic FC05 Cancel accept" F05.error_to_string true
+    (F05.evaluate_data cancel
+       (adabasic_context ~redeemer:1 ~signatories:[ "custodian" ]
+          ~validity_lower:0 ~outputs:[]));
+  assert_checked_evaluation "AdaBasic FC05 Cancel reject" F05.error_to_string false
+    (F05.evaluate_data cancel
+       (adabasic_context ~redeemer:1 ~signatories:[] ~validity_lower:0
+          ~outputs:[]))
+
+let cardalog_context ~redeemer_int ~signatories ~outputs ~validity_lower =
+  Fixture.to_script_context_data ~signatories ~validity_lower ~output_addrs:outputs
+    (Fixture.Spending
+       { tx_id = "family-native-identity"; out_index = 0; redeemer_int;
+         deadline_posix_ms = validity_lower; lovelace_have = 0; lovelace_need = 0;
+         datum_beneficiary = "ben" })
+
+let assert_cardalog_identity label source filename
+    (metadata : Cabol_cardalog.Fc03_live_cps.metadata)
+    (artifacts : Cabol_cardalog.Fc03_live_cps.artifact_view)
+    (metrics : Cabol_cardalog.Fc03_live_cps.artifact_metrics) =
+  (match List.assoc_opt filename metadata.source_files with
+   | Some (Some content) -> assert_equal source content
+   | Some None -> assert_failure (label ^ " source content was omitted")
+   | None -> assert_failure (label ^ " source filename was omitted"));
+  assert_equal (Some Cabol_kernel.Script_context.Spending) metadata.purpose;
+  assert_equal (Some Cabol_backend.Backend_artifacts.Residual) metadata.residual_mode;
+  assert_bool (label ^ " artifact fingerprint") (artifacts.build_fingerprint <> "");
+  assert_bool (label ^ " source map") (artifacts.source_map <> "");
+  assert_bool (label ^ " positive metrics")
+    (metrics.pretty_bytes > 0 && metrics.compact_bytes > 0 && metrics.source_map_bytes > 0)
+
+let test_cardalog _ =
+  let module P03 = Cabol_cardalog.Fc03_live_plan in
+  let module C03 = Cabol_cardalog.Fc03_live_cps in
+  let plan03 = get_result "CardaLog FC03 plan" P03.format_error (P03.build ()) in
+  let compiled03 = get_result "CardaLog FC03 compile" C03.format_error (C03.compile plan03) in
+  assert_equal P03.canonical_source plan03.P03.source;
+  assert_equal P03.canonical_filename plan03.filename;
+  let metadata03 = C03.metadata compiled03 in
+  let artifacts03 = C03.artifacts compiled03 in
+  assert_cardalog_identity "CardaLog FC03" P03.canonical_source
+    P03.canonical_filename metadata03 artifacts03 (C03.metrics compiled03);
+  assert_outcome "CardaLog FC03 accept" true
+    (C03.evaluate compiled03
+       (cardalog_context ~redeemer_int:0 ~signatories:[ "alice"; "bob" ]
+          ~outputs:[] ~validity_lower:100));
+  assert_outcome "CardaLog FC03 reject" false
+    (C03.evaluate compiled03
+       (cardalog_context ~redeemer_int:0 ~signatories:[ "alice" ]
+          ~outputs:[] ~validity_lower:100));
+
+  let module P05 = Cabol_cardalog.Fc05_dispatch_plan in
+  let module C05 = Cabol_cardalog.Fc05_dispatch_cps in
+  let plan05 = get_result "CardaLog FC05 plan" P05.format_error (P05.build ()) in
+  let compiled05 = get_result "CardaLog FC05 compile" C05.format_error (C05.compile plan05) in
+  assert_equal P05.canonical_source plan05.P05.source;
+  assert_equal P05.canonical_filename plan05.filename;
+  assert_equal Z.zero plan05.claim_tag;
+  assert_equal Z.one plan05.cancel_tag;
+  let metadata05 = C05.metadata compiled05 in
+  let artifacts05 = C05.artifacts compiled05 in
+  assert_equal (Some Cabol_kernel.Script_context.Spending) metadata05.purpose;
+  assert_equal (Some Cabol_backend.Backend_artifacts.Residual) metadata05.residual_mode;
+  assert_equal [ (P05.canonical_filename, Some P05.canonical_source);
+                 (plan05.claim_plan.filename, Some plan05.claim_plan.source);
+                 (plan05.cancel_plan.filename, Some plan05.cancel_plan.source) ]
+    metadata05.source_files;
+  assert_bool "CardaLog FC05 artifact fingerprint" (artifacts05.build_fingerprint <> "");
+  assert_bool "CardaLog FC05 source map" (artifacts05.source_map <> "");
+  assert_outcome "CardaLog FC05 Claim accept" true
+    (C05.evaluate compiled05
+       (cardalog_context ~redeemer_int:0 ~signatories:[ "ben" ]
+          ~outputs:[ ("ben", 2); ("ben", 3) ] ~validity_lower:100));
+  assert_outcome "CardaLog FC05 Claim reject" false
+    (C05.evaluate compiled05
+       (cardalog_context ~redeemer_int:0 ~signatories:[ "ben" ]
+          ~outputs:[ ("ben", 2) ] ~validity_lower:100));
+  assert_outcome "CardaLog FC05 Cancel accept" true
+    (C05.evaluate compiled05
+       (cardalog_context ~redeemer_int:1 ~signatories:[ "cust" ]
+          ~outputs:[] ~validity_lower:0));
+  assert_outcome "CardaLog FC05 Cancel reject" false
+    (C05.evaluate compiled05
+       (cardalog_context ~redeemer_int:1 ~signatories:[] ~outputs:[]
+          ~validity_lower:0))
+
+let karda_context ~action_tag ~outputs ~signers ~validity_from =
+  let empty = U.DataList [] in
+  let txinfo =
+    U.Constr
+      (Z.zero,
+       [ empty; empty; U.DataList outputs; empty; empty; empty; empty;
+         Fixture.data_teaching_valid_range ~lower:validity_from ();
+         U.DataList signers; empty; empty; empty; empty; empty; empty; empty ])
+  in
+  U.Constr (Z.zero, [ txinfo; action_tag; U.Constr (Z.zero, []) ])
+
+let karda_signer name = U.B (Bytes.of_string name)
+
+let karda_output address lovelace =
+  Fixture.data_teaching_txout ~address ~lovelace ()
+
+let assert_karda_identity label source path
+    (input : Cabol_backend.Backend_input.t)
+    (artifact : Cabol_backend.Backend_artifacts.t) =
+  assert_equal [ { Cabol_backend.Backend_input.path; content = Some source } ]
+    input.source_files;
+  assert_equal Cabol_backend.Backend_input.No_fields input.field_strategy;
+  assert_equal (Some Cabol_kernel.Script_context.Spending) input.purpose;
+  assert_equal (Some Cabol_backend.Backend_artifacts.Residual) artifact.residual_mode;
+  assert_bool (label ^ " fingerprint") (artifact.build_fingerprint <> "");
+  assert_bool (label ^ " source map")
+    (match artifact.source_map_v3 with Some map -> map <> "" | None -> false)
+
+let karda_fc03_source =
+  "authorized: [\"alice\"; \"bob\"; \"carol\"]\n"
+  ^ "signed: authorized in tx.signatories\n"
+  ^ "votes: int' signed\n"
+  ^ "count: +/ votes\n"
+  ^ "enough: count >= 2\n"
+  ^ "require[\"at least two authorized signers\"] enough"
+
+let karda_fc05_source =
+  "credentials: credential' tx.outputs.address\n"
+  ^ "matches: credentials = datum.beneficiary\n"
+  ^ "selected: tx.outputs.value where matches\n"
+  ^ "paid: +/ selected\n"
+  ^ "paid_lovelace: lovelace' paid\n"
+  ^ "beneficiary_signed: datum.beneficiary in tx.signatories\n"
+  ^ "custodian_signed: datum.custodian in tx.signatories\n"
+  ^ "paid_enough: paid_lovelace >= datum.amount\n"
+  ^ "unlocked: tx.validity.from >= datum.deadline\n"
+  ^ "claim_ok: beneficiary_signed & unlocked & paid_enough\n"
+  ^ "claim_action: redeemer.action = \"CLAIM\"\n"
+  ^ "cancel_action: redeemer.action = \"CANCEL\"\n"
+  ^ "claim_selected: claim_action & claim_ok\n"
+  ^ "cancel_selected: cancel_action & custodian_signed\n"
+  ^ "authorized: claim_selected | cancel_selected\n"
+  ^ "require[\"vault action unauthorized\"] authorized"
+
+let test_karda _ =
+  let module L03 = Cabol_karda.Karda.Fc03_live in
+  let fc03_plan = get_result "Karda FC03 lower_source" L03.string_of_error
+      (L03.lower_source ~path:"family_fc03.karda" ~guard_id:"fc03-live-signers"
+         ~maximum:(Z.of_int 8) karda_fc03_source)
+  in
+  let fc03 = get_result "Karda FC03 compile" L03.string_of_error (L03.compile fc03_plan) in
+  let fc03_artifact = L03.artifact fc03 in
+  assert_equal karda_fc03_source (L03.source (L03.plan fc03));
+  assert_equal "family_fc03.karda" (L03.path (L03.plan fc03));
+  assert_karda_identity "Karda FC03" karda_fc03_source "family_fc03.karda"
+    (L03.input fc03) fc03_artifact;
+  assert_outcome "Karda FC03 accept" true
+    (L03.evaluate fc03
+       (karda_context ~action_tag:(U.I Z.zero) ~outputs:[]
+          ~signers:[ karda_signer "alice"; karda_signer "bob" ] ~validity_from:0));
+  assert_outcome "Karda FC03 reject" false
+    (L03.evaluate fc03
+       (karda_context ~action_tag:(U.I Z.zero) ~outputs:[]
+          ~signers:[ karda_signer "alice" ] ~validity_from:0));
+
+  let module L05 = Cabol_karda.Karda.Fc05_live in
+  let specialization =
+    { L05.beneficiary = Cabol_kernel.Types.Pub_key_hash.of_string "fc05-live-beneficiary";
+      custodian = Cabol_kernel.Types.Pub_key_hash.of_string "fc05-live-custodian";
+      minimum = Z.of_int 5; deadline = Z.of_int 10 }
+  in
+  let fc05_plan = get_result "Karda FC05 lower_source" L05.string_of_error
+      (L05.lower_source ~path:"family_fc05.karda"
+         ~output_guard_id:"fc05-live-outputs" ~signer_guard_id:"fc05-live-signers"
+         ~output_maximum:(Z.of_int 8) ~signer_maximum:(Z.of_int 8)
+         ~specialization karda_fc05_source)
+  in
+  let fc05 = get_result "Karda FC05 compile" L05.string_of_error (L05.compile fc05_plan) in
+  let fc05_artifact = L05.artifact fc05 in
+  let beneficiary = "fc05-live-beneficiary" in
+  let custodian = "fc05-live-custodian" in
+  assert_equal karda_fc05_source (L05.source (L05.plan fc05));
+  assert_equal "family_fc05.karda" (L05.path (L05.plan fc05));
+  assert_equal [ ("CLAIM", 1); ("CANCEL", 2) ] (L05.action_tags (L05.plan fc05));
+  assert_karda_identity "Karda FC05" karda_fc05_source "family_fc05.karda"
+    (L05.input fc05) fc05_artifact;
+  let claim_context amount signers =
+    karda_context ~action_tag:(U.I (Z.of_int 1))
+      ~outputs:[ karda_output beneficiary amount ]
+      ~signers:(List.map karda_signer signers) ~validity_from:10
+  in
+  let cancel_context signers =
+    karda_context ~action_tag:(U.I (Z.of_int 2)) ~outputs:[]
+      ~signers:(List.map karda_signer signers) ~validity_from:0
+  in
+  assert_outcome "Karda FC05 Claim accept" true
+    (L05.evaluate fc05 (claim_context 5 [ beneficiary ]));
+  assert_outcome "Karda FC05 Claim reject" false
+    (L05.evaluate fc05 (claim_context 4 [ beneficiary ]));
+  assert_outcome "Karda FC05 Cancel accept" true
+    (L05.evaluate fc05 (cancel_context [ custodian ]));
+  assert_outcome "Karda FC05 Cancel reject" false
+    (L05.evaluate fc05 (cancel_context []))
+
+let suite =
+  "native identity"
+  >::: [ "PasCard FC03/FC05" >:: test_pascard;
+         "AdaBasic FC03/FC05" >:: test_adabasic;
+         "CardaLog FC03/FC05" >:: test_cardalog;
+         "Karda FC03/FC05" >:: test_karda ]
+
+let () = run_test_tt_main suite

@@ -1,0 +1,771 @@
+type error = Reference_types.error
+open Reference_types
+type proof = Reference_types.proof
+type goal_witness = Reference_types.goal_witness
+type row = Reference_types.row
+type relation = Reference_types.relation
+type derivation = {
+  values : Fact_catalog.tuple;
+  proof : proof;
+}
+
+let ( let* ) result f = match result with Ok value -> f value | Error _ as e -> e
+
+let error code span message = Error { Reference_types.code; span; message }
+
+let default_span =
+  {
+    Syntax.start_pos = { filename = "<reference-executor>"; line = 1; column = 1 };
+    end_pos = { filename = "<reference-executor>"; line = 1; column = 1 };
+  }
+
+let value_equal left right =
+  match (left, right) with
+  | Fact_catalog.Integer a, Fact_catalog.Integer b -> Z.equal a b
+  | Fact_catalog.String a, Fact_catalog.String b -> String.equal a b
+  | Fact_catalog.Named a, Fact_catalog.Named b ->
+      String.equal a.type_name b.type_name && String.equal a.atom b.atom
+  | Fact_catalog.Integer _, (Fact_catalog.String _ | Fact_catalog.Named _)
+  | Fact_catalog.String _, (Fact_catalog.Integer _ | Fact_catalog.Named _)
+  | Fact_catalog.Named _, (Fact_catalog.Integer _ | Fact_catalog.String _) ->
+      false
+
+let tuple_equal left right =
+  let rec equal left right =
+    match (left, right) with
+    | [], [] -> true
+    | left :: left_rest, right :: right_rest ->
+        value_equal left right && equal left_rest right_rest
+    | [], _ :: _ | _ :: _, [] -> false
+  in
+  equal left right
+
+let type_matches typ value =
+  match (typ, value) with
+  | Checked.Integer, Fact_catalog.Integer _
+  | Checked.String, Fact_catalog.String _ -> true
+  | Checked.Named expected, Fact_catalog.Named actual ->
+      String.equal expected actual.type_name
+  | _ -> false
+
+let declarations program =
+  List.filter_map
+    (fun (statement : Checked.statement) ->
+      match statement.form with
+      | Checked.Predicate declaration -> Some declaration
+      | Checked.Fact _ | Checked.Rule _ | Checked.Query _ -> None)
+    program
+
+let declaration_for_name declarations name =
+  List.find_opt
+    (fun (declaration : Checked.declaration) ->
+      String.equal declaration.name name)
+    declarations
+
+let declaration_for_relation relations name =
+  List.find_opt
+    (fun (relation : relation) -> String.equal relation.declaration.name name)
+    relations
+
+let plan_for analysis name =
+  List.find_opt
+    (fun (predicate : Planner.predicate_plan) -> String.equal predicate.name name)
+    analysis.Planner.predicates
+
+let validate_tuple ?(code = "CLOG-E2610")
+    (declaration : Checked.declaration) span context values =
+  let actual_arity = List.length values in
+  let rec loop index (arguments : Checked.declaration_argument list)
+      (values : Fact_catalog.value list) =
+    match (arguments, values) with
+    | [], [] -> Ok ()
+    | [], _ :: _ | _ :: _, [] ->
+        error code span
+          (Printf.sprintf
+             "%s for `%s` has arity %d, expected %d"
+             context declaration.name actual_arity (List.length declaration.arguments))
+    | argument :: arguments, value :: values ->
+        if type_matches argument.Checked.typ value then
+          loop (index + 1) arguments values
+        else
+          error code span
+            (Printf.sprintf
+               "%s for `%s` column %d has tagged value %s, expected %s"
+               context declaration.name index
+               (Fact_catalog.string_of_value value)
+               (Checked.string_of_typ argument.typ))
+  in
+  loop 0 declaration.arguments values
+
+let compound_term (term : Checked.term) =
+  match term.source with
+  | Syntax.Compound _ -> true
+  | Syntax.Atom _ | Syntax.Variable _ | Syntax.Integer_literal _
+  | Syntax.String_literal _ -> false
+
+let first_compound_in_atom (atom : Checked.atom) =
+  List.find_opt compound_term atom.arguments
+
+let check_compounds program =
+  let atoms = function
+    | Checked.Predicate _ -> []
+    | Checked.Fact atom -> [ atom ]
+    | Checked.Rule rule ->
+        rule.head :: List.map (fun (g : Checked.goal) -> g.atom) rule.body
+    | Checked.Query q -> List.map (fun (g : Checked.goal) -> g.atom) q.goals
+  in
+  List.find_map
+    (fun (s : Checked.statement) ->
+      List.find_map
+        (fun atom ->
+          Option.map (fun (t : Checked.term) -> t.span)
+            (first_compound_in_atom atom))
+        (atoms s.form))
+    program
+
+let check_query program =
+  List.find_map
+    (fun (statement : Checked.statement) ->
+      match statement.form with
+      | Checked.Query query -> Some query.span
+      | Checked.Predicate _ | Checked.Fact _ | Checked.Rule _ -> None)
+    program
+
+let check_negation analysis =
+  List.find_map
+    (fun (rule : Planner.rule_plan) ->
+      List.find_map
+        (fun (goal : Planner.scheduled_goal) ->
+          if goal.goal.negated then Some goal.goal.span else None)
+        rule.goals)
+    analysis.Planner.rules
+
+let check_recursion analysis =
+  List.find_map
+    (fun (predicate : Planner.predicate_plan) ->
+      match predicate.recursion with
+      | Planner.Positive_recursion_deferred -> Some predicate.declaration_span
+      | Planner.Acyclic -> None)
+    analysis.Planner.predicates
+
+let bag_rule_head_span program (rule : Planner.rule_plan) =
+  match declaration_for_name (declarations program) rule.head.predicate with
+  | Some declaration when declaration.multiplicity = Checked.Bag ->
+      Some
+        (match declaration.source.multiplicity with
+        | Some annotation -> annotation.span
+        | None -> declaration.span)
+  | Some _ -> None
+  | None -> Some rule.head.span
+
+let check_bag_rule_head program analysis =
+  List.find_map (bag_rule_head_span program) analysis.Planner.rules
+
+let source_rows declaration (catalog : Fact_catalog.predicate_catalog) =
+  let rec loop acc = function
+    | [] -> Ok (List.rev acc)
+    | (entry : Fact_catalog.admitted_row) :: rest ->
+        if not (String.equal entry.predicate declaration.Checked.name) then
+          error "CLOG-E2610" entry.span
+            (Printf.sprintf
+               "source row predicate `%s` does not match relation `%s`"
+               entry.predicate declaration.name)
+        else
+          let* () = validate_tuple declaration entry.span "source row tuple" entry.values in
+          loop
+            ({
+               id = entry.id;
+               predicate = entry.predicate;
+               values = entry.values;
+               proof =
+                 Source_fact
+                   {
+                     predicate = entry.predicate;
+                     row_id = entry.id;
+                     span = entry.span;
+                   };
+               discarded_derivations = [];
+             }
+             :: acc)
+            rest
+  in
+  loop [] catalog.admitted_rows
+
+let external_rows declaration
+    (external_relation : Cardano_relations.external_relation) =
+  let rec loop acc = function
+    | [] -> Ok (List.rev acc)
+    | (entry : Cardano_relations.external_row) :: rest ->
+        let* () =
+          validate_tuple declaration declaration.span "external row tuple"
+            [ entry.value ]
+        in
+        loop
+          ({
+             id = entry.id;
+             predicate = declaration.name;
+             values = [ entry.value ];
+             proof =
+               External_signatory
+                 { row_id = entry.id; fixture_index = entry.origin.fixture_index };
+             discarded_derivations = [];
+           }
+           :: acc)
+          rest
+  in
+  loop [] external_relation.rows
+
+let typed_external_rows declaration
+    (external_relation : Cardano_relations.typed_external_relation) =
+  let rec loop acc = function
+    | [] -> Ok (List.rev acc)
+    | (entry : Cardano_relations.typed_external_row) :: rest ->
+        let* () =
+          validate_tuple declaration declaration.span "external row tuple" entry.values
+        in
+        if entry.origin.relation <> external_relation.kind
+           || not (tuple_equal entry.origin.fixture_values entry.values)
+        then
+          error "CLOG-E2619" declaration.span
+            (Printf.sprintf
+               "external provenance for `%s` does not match its typed tuple or relation"
+               declaration.name)
+        else
+          loop
+            ({
+               id = entry.id;
+               predicate = declaration.name;
+               values = entry.values;
+               proof =
+                 External_typed
+                   {
+                     relation = Cardano_relations.relation_name external_relation.kind;
+                     row_id = entry.id;
+                     fixture_index = entry.origin.fixture_index;
+                   };
+               discarded_derivations = [];
+             }
+             :: acc)
+            rest
+  in
+  loop [] external_relation.rows
+
+let relation_for declaration catalog external_table =
+  let* rows = source_rows declaration catalog in
+  let* external_values =
+    match external_table with
+    | None -> Ok []
+    | Some (Cardano_relations.Signatory_table external_relation) ->
+        external_rows declaration external_relation
+    | Some (Cardano_relations.Typed_table external_relation) ->
+        typed_external_rows declaration external_relation
+  in
+  Ok { declaration; rows = rows @ external_values }
+
+let build_relations cardano =
+  let catalogs = cardano.Cardano_relations.planner.Planner.catalog.predicates in
+  let catalog_for name =
+    List.find_opt
+      (fun (catalog : Fact_catalog.predicate_catalog) ->
+        String.equal catalog.predicate name)
+      catalogs
+  in
+  let declaration_is_reserved name =
+    List.exists
+      (fun (reserved : Cardano_relations.reserved_declaration) ->
+        String.equal reserved.declaration.name name)
+      cardano.reserved_relations
+  in
+  let table_for_name name =
+    if String.equal name "tx_signatory" then
+      Some (Cardano_relations.Signatory_table cardano.signatories)
+    else if String.equal name "tx_validity_lower"
+            && declaration_is_reserved name then
+      Some (Cardano_relations.Typed_table cardano.validity_lower)
+    else if String.equal name "tx_output" && declaration_is_reserved name then
+      Some (Cardano_relations.Typed_table cardano.outputs)
+    else if String.equal name "tx_redeemer_int" && declaration_is_reserved name then
+      Some (Cardano_relations.Typed_table cardano.redeemer_int)
+    else None
+  in
+  let rec loop acc = function
+    | [] -> Ok (List.rev acc)
+    | declaration :: rest -> (
+        match catalog_for declaration.Checked.name with
+        | None ->
+            error "CLOG-E2609" declaration.span
+              (Printf.sprintf "missing extensional catalog for `%s`" declaration.name)
+        | Some catalog ->
+            let* relation =
+              relation_for declaration catalog (table_for_name declaration.name)
+            in
+            loop (relation :: acc) rest)
+  in
+  loop [] (declarations cardano.checked_program)
+
+let sorted_keys substitution =
+  List.map fst
+    (List.sort
+       (fun (left, _) (right, _) -> String.compare left right)
+       substitution)
+
+let ensure_binding_state span phase expected substitution =
+  if sorted_keys substitution = expected then Ok ()
+  else
+    error "CLOG-E2611" span
+      (Printf.sprintf
+         "%s substitution keys [%s] do not equal planner binding state [%s]"
+         phase (String.concat "," (sorted_keys substitution))
+         (String.concat "," expected))
+
+let find_binding name substitution =
+  List.find_opt (fun (bound_name, _) -> String.equal bound_name name) substitution
+
+let bind name value substitution =
+  let rec insert acc = function
+    | [] -> List.rev ((name, value) :: acc)
+    | ((bound_name, _) as item) :: rest ->
+        let comparison = String.compare name bound_name in
+        if comparison = 0 then List.rev_append acc ((name, value) :: rest)
+        else if comparison < 0 then List.rev_append acc ((name, value) :: item :: rest)
+        else insert (item :: acc) rest
+  in
+  insert [] substitution
+
+let literal_value (term : Checked.term) =
+  match (term.typ, term.source) with
+  | Checked.Integer, Syntax.Integer_literal value -> Ok (Fact_catalog.Integer value)
+  | Checked.String, Syntax.String_literal value -> Ok (Fact_catalog.String value)
+  | Checked.Named type_name, Syntax.Atom atom ->
+      Ok (Fact_catalog.Named { type_name; atom })
+  | _ ->
+      error "CLOG-E2613" term.span
+        "checked literal does not have the exact declared tagged type"
+
+let comparison_integer substitution (term : Checked.term) =
+  match term.typ, term.source with
+  | Checked.Integer, Syntax.Integer_literal value -> Ok value
+  | Checked.Integer, Syntax.Variable name -> (
+      match find_binding name substitution with
+      | Some (_, Fact_catalog.Integer value) -> Ok value
+      | Some _ ->
+          error "CLOG-E2617" term.span
+            "comparison variable has a non-Integer runtime value"
+      | None ->
+          error "CLOG-E2611" term.span
+            (Printf.sprintf "comparison variable `%s` is not bound at runtime" name))
+  | _ ->
+      error "CLOG-E2617" term.span
+        "comparison operand does not have the exact checked Integer representation"
+
+let evaluate_comparison substitution (scheduled : Planner.scheduled_goal) =
+  let* evidence =
+    match scheduled.comparison_evidence with
+    | Some evidence -> Ok evidence
+    | None ->
+        error "CLOG-E2617" scheduled.goal.span
+          "comparison scheduled goal has no planner-certified evidence"
+  in
+  let* comparison =
+    match scheduled.goal.comparison, scheduled.goal.source.comparison with
+    | Some comparison, Some source -> Ok (comparison, source)
+    | _ ->
+        error "CLOG-E2617" scheduled.goal.span
+          "comparison evidence has no checked and located source goal"
+  in
+  let checked, source = comparison in
+  let* () =
+    if scheduled.goal.span = source.span
+       && not scheduled.goal.negated
+       && scheduled.goal.aggregate = None
+       && scheduled.aggregate_evidence = None
+       && scheduled.goal.source.atom.node.predicate.node = "<comparison>"
+       && scheduled.goal.source.atom.node.arguments = []
+       && scheduled.goal.atom.source = scheduled.goal.source.atom.node
+       && scheduled.goal.atom.span = scheduled.goal.source.atom.span
+       && scheduled.goal.atom.predicate = "<comparison>"
+       && scheduled.goal.atom.arguments = []
+       && checked.source = source.node && checked.span = source.span
+       && checked.left = evidence.left && checked.right = evidence.right
+       && checked.operator = evidence.operator
+       && evidence.operator = Syntax.Greater_equal
+       && checked.left.typ = Checked.Integer
+       && checked.right.typ = Checked.Integer
+       && evidence.left_type = Checked.Integer
+       && evidence.right_type = Checked.Integer
+       && evidence.comparison_span = source.span
+       && evidence.left_span = source.node.left.span
+       && evidence.operator_span = source.node.operator.span
+       && evidence.right_span = source.node.right.span
+    then Ok ()
+    else
+      error "CLOG-E2617" scheduled.goal.span
+        "comparison evidence does not match its checked goal, types, or located spans"
+  in
+  let* left = comparison_integer substitution checked.left in
+  let* right = comparison_integer substitution checked.right in
+  let passed = Z.compare left right >= 0 in
+  Ok
+    {
+      left;
+      right;
+      operator = evidence.operator;
+      goal_span = scheduled.goal.span;
+      comparison_span = evidence.comparison_span;
+      source_index = scheduled.source_index;
+      passed;
+    }
+
+let unify_term (term : Checked.term) row_value substitution =
+  if not (type_matches term.typ row_value) then
+    error "CLOG-E2612" term.span
+      (Printf.sprintf "row value %s does not have goal type %s"
+         (Fact_catalog.string_of_value row_value)
+         (Checked.string_of_typ term.typ))
+  else
+    match term.source with
+    | Syntax.Compound _ -> error "CLOG-E2604" term.span "Compound terms are unsupported"
+    | Syntax.Variable name -> (
+        match find_binding name substitution with
+        | None -> Ok (Some (bind name row_value substitution))
+        | Some (_, previous) ->
+            if value_equal previous row_value then Ok (Some substitution) else Ok None)
+    | Syntax.Integer_literal _ | Syntax.String_literal _ | Syntax.Atom _ ->
+        let* expected = literal_value term in
+        if value_equal expected row_value then Ok (Some substitution) else Ok None
+
+let unify_goal declaration (goal : Checked.goal) (row : row) substitution =
+  let* () = validate_tuple declaration goal.span "goal row tuple" row.values in
+  let rec loop (arguments : Checked.declaration_argument list)
+      (terms : Checked.term list) (values : Fact_catalog.value list) substitution =
+    match (arguments, terms, values) with
+    | [], [], [] -> Ok (Some substitution)
+    | argument :: arguments, term :: terms, value :: values ->
+        if argument.Checked.typ <> term.typ then
+          error "CLOG-E2612" term.span
+            "checked goal term type does not match its declared relation column"
+        else
+          let* result = unify_term term value substitution in
+          (match result with
+          | None -> Ok None
+          | Some substitution -> loop arguments terms values substitution)
+    | [], [], _ :: _ | [], _ :: _, _ | _ :: _, [], _ | _ :: _, _ :: _, [] ->
+        error "CLOG-E2612" goal.span
+          "checked goal and relation row have inconsistent arity"
+  in
+  loop declaration.arguments goal.atom.arguments row.values substitution
+
+let head_value substitution (term : Checked.term) =
+  match term.source with
+  | Syntax.Variable name -> (
+      match find_binding name substitution with
+      | Some (_, value) -> Ok value
+      | None ->
+          error "CLOG-E2613" term.span
+            (Printf.sprintf "head variable `%s` was not executed" name))
+  | Syntax.Integer_literal _ | Syntax.String_literal _ | Syntax.Atom _
+  | Syntax.Compound _ -> literal_value term
+
+let execute_rule relations (rule : Planner.rule_plan) =
+  let* head_relation =
+    match declaration_for_relation relations rule.head.predicate with
+    | Some relation -> Ok relation
+    | None ->
+        error "CLOG-E2614" rule.head.span
+          (Printf.sprintf "rule head refers to unknown relation `%s`" rule.head.predicate)
+  in
+  let scheduled =
+    List.mapi (fun scheduled_index goal -> (scheduled_index, goal)) rule.goals
+  in
+  let comparison_row_id (check : comparison_check) =
+    Printf.sprintf "comparison:>=:left=%s:right=%s:source=%d"
+      (Z.to_string check.left) (Z.to_string check.right) check.source_index
+  in
+  let rec goal_steps states comparisons = function
+    | [] -> Ok (states, List.rev comparisons)
+    | (scheduled_index, (goal : Planner.scheduled_goal)) :: rest ->
+        let rec states_for acc comparisons = function
+          | [] -> Ok (List.rev acc, comparisons)
+          | (substitution, witnesses) :: remaining ->
+              let* () =
+                ensure_binding_state goal.goal.span "before goal" goal.binding_before substitution
+              in
+              match goal.comparison_evidence with
+              | Some _ ->
+                  let* check = evaluate_comparison substitution goal in
+                  if not check.passed then states_for acc (check :: comparisons) remaining
+                  else
+                    let* () =
+                      ensure_binding_state goal.goal.span "after comparison"
+                        goal.binding_after substitution
+                    in
+                    let witness =
+                      {
+                        scheduled_index;
+                        source_index = goal.source_index;
+                        goal_span = goal.goal.span;
+                        predicate = "<comparison>";
+                        row_id = comparison_row_id check;
+                        proof =
+                          Rule_application
+                            {
+                              predicate = "<comparison>";
+                              rule_span = check.comparison_span;
+                              goals = [];
+                            };
+                        count_observation = None;
+                        comparison_observation = Some check;
+                      }
+                    in
+                    states_for ((substitution, witness :: witnesses) :: acc)
+                      (check :: comparisons) remaining
+              | None ->
+                  let* relation =
+                    match declaration_for_relation relations goal.goal.atom.predicate with
+                    | Some relation -> Ok relation
+                    | None ->
+                        error "CLOG-E2614" goal.goal.span
+                          (Printf.sprintf "goal refers to unknown relation `%s`"
+                             goal.goal.atom.predicate)
+                  in
+                  let rec rows_for matches = function
+                    | [] -> Ok (List.rev matches)
+                    | (row : row) :: rows ->
+                        let* unified =
+                          unify_goal relation.declaration goal.goal row substitution
+                        in
+                        (match unified with
+                        | None -> rows_for matches rows
+                        | Some substitution ->
+                            let* () =
+                              ensure_binding_state goal.goal.span "after goal"
+                                goal.binding_after substitution
+                            in
+                            let witness =
+                              {
+                                scheduled_index;
+                                source_index = goal.source_index;
+                                goal_span = goal.goal.span;
+                                predicate = goal.goal.atom.predicate;
+                                row_id = row.id;
+                                proof = row.proof;
+                                count_observation = None;
+                                comparison_observation = None;
+                              }
+                            in
+                            rows_for ((substitution, witness :: witnesses) :: matches) rows)
+                  in
+                  let* matched = rows_for [] relation.rows in
+                  states_for (List.rev_append matched acc) comparisons remaining
+        in
+        let* next, goal_comparisons = states_for [] [] states in
+        goal_steps next (List.rev_append goal_comparisons comparisons) rest
+  in
+  let* states, comparisons = goal_steps [ ([], []) ] [] scheduled in
+  let rec derivations acc = function
+    | [] -> Ok (List.rev acc)
+    | (substitution, witnesses) :: rest ->
+        let expected_after =
+          match List.rev rule.goals with
+          | [] -> []
+          | goal :: _ -> goal.binding_after
+        in
+        let* () = ensure_binding_state rule.head.span "after goals" expected_after substitution in
+        let rec head_values values = function
+          | [] -> Ok (List.rev values)
+          | term :: terms ->
+              let* value = head_value substitution term in
+              head_values (value :: values) terms
+        in
+        let* values = head_values [] rule.head.arguments in
+        let* () =
+          validate_tuple ~code:"CLOG-E2613" head_relation.declaration rule.head.span
+            "rule head tuple" values
+        in
+        let proof =
+          Rule_application
+            {
+              predicate = rule.head.predicate;
+              rule_span = rule.span;
+              goals = List.rev witnesses;
+            }
+        in
+        derivations ({ values; proof } :: acc) rest
+  in
+  let* derivations = derivations [] states in
+  Ok (derivations, comparisons)
+
+let compare_position left right =
+  let filename = String.compare left.Syntax.filename right.Syntax.filename in
+  if filename <> 0 then filename
+  else
+    let line = Int.compare left.Syntax.line right.Syntax.line in
+    if line <> 0 then line else Int.compare left.Syntax.column right.Syntax.column
+
+let compare_span left right =
+  let start = compare_position left.Syntax.start_pos right.Syntax.start_pos in
+  if start <> 0 then start else compare_position left.Syntax.end_pos right.Syntax.end_pos
+
+let sorted_rules analysis rules =
+  let plan_for name =
+    List.find_opt
+      (fun (predicate : Planner.predicate_plan) -> String.equal predicate.name name)
+      analysis.Planner.predicates
+  in
+  let rec decorate acc = function
+    | [] ->
+        Ok
+          (List.sort
+             (fun ((left_rule, left_plan) : Planner.rule_plan * Planner.predicate_plan)
+                  ((right_rule, right_plan) : Planner.rule_plan * Planner.predicate_plan) ->
+               let stratum = Int.compare left_plan.stratum right_plan.stratum in
+               if stratum <> 0 then stratum
+               else
+                 let name = String.compare left_rule.head.predicate right_rule.head.predicate in
+                 if name <> 0 then name else compare_span left_rule.span right_rule.span)
+             acc
+           |> List.map fst)
+    | (rule : Planner.rule_plan) :: rest -> (
+        match plan_for rule.head.predicate with
+        | Some predicate -> decorate ((rule, predicate) :: acc) rest
+        | None ->
+            error "CLOG-E2614" rule.head.span
+              (Printf.sprintf "planner has no predicate plan for `%s`" rule.head.predicate))
+  in
+  decorate [] rules
+
+let encoded_component value =
+  let hex_digit value =
+    Char.escaped
+      (if value < 10 then Char.chr (Char.code '0' + value)
+       else Char.chr (Char.code 'a' + value - 10))
+  in
+  let buffer = Buffer.create (String.length value * 2) in
+  String.iter
+    (fun character ->
+      let code = Char.code character in
+      Buffer.add_string buffer (hex_digit (code lsr 4));
+      Buffer.add_string buffer (hex_digit (code land 0xf)))
+    value;
+  Printf.sprintf "%d:%s" (String.length value) (Buffer.contents buffer)
+
+let derived_row_id predicate values =
+  Printf.sprintf "derived:%s:tuple=%s" (encoded_component predicate)
+    (Fact_catalog.string_of_tuple values)
+
+let proof_derivation_identity = function
+  | Rule_application { rule_span; goals; _ } ->
+      Some
+        ("rule-span=" ^ Syntax.string_of_span rule_span ^ ":inputs="
+       ^ String.concat "," (List.map (fun goal -> goal.row_id) goals))
+  | Source_fact _ | External_signatory _ | External_typed _ -> None
+
+let update_relation name update relations =
+  let rec loop before = function
+    | [] ->
+        error "CLOG-E2614" default_span
+          (Printf.sprintf "relation `%s` is missing from executor state" name)
+    | relation :: rest when String.equal relation.declaration.name name ->
+        let* relation = update relation in
+        Ok (List.rev_append before (relation :: rest))
+    | relation :: rest -> loop (relation :: before) rest
+  in
+  loop [] relations
+
+let add_derivation analysis relations (rule : Planner.rule_plan)
+    (derivation : derivation) =
+  let* relation =
+    match declaration_for_relation relations rule.head.predicate with
+    | Some relation -> Ok relation
+    | None ->
+        error "CLOG-E2614" rule.head.span
+          (Printf.sprintf "cannot add row to unknown relation `%s`" rule.head.predicate)
+  in
+  let* () =
+    validate_tuple ~code:"CLOG-E2613" relation.declaration rule.head.span
+      "rule head tuple" derivation.values
+  in
+  match List.find_opt (fun (row : row) -> tuple_equal row.values derivation.values) relation.rows with
+  | None ->
+      let* predicate_plan =
+        match plan_for analysis rule.head.predicate with
+        | Some predicate -> Ok predicate
+        | None ->
+            error "CLOG-E2614" rule.head.span
+              (Printf.sprintf "planner has no bound for `%s`" rule.head.predicate)
+      in
+      let count = Z.of_int (List.length relation.rows) in
+      let next_count = Z.add count Z.one in
+      if Z.compare next_count predicate_plan.finite_bound > 0 then
+        error "CLOG-E2615" rule.head.span
+          (Printf.sprintf
+             "finite bound for derived predicate `%s` exceeded at row %s (bound %s)"
+             rule.head.predicate (Z.to_string next_count)
+             (Z.to_string predicate_plan.finite_bound))
+      else
+        let row =
+          {
+            id = derived_row_id rule.head.predicate derivation.values;
+            predicate = rule.head.predicate;
+            values = derivation.values;
+            proof = derivation.proof;
+            discarded_derivations = [];
+          }
+        in
+        let* relations =
+          update_relation rule.head.predicate
+            (fun relation -> Ok { relation with rows = relation.rows @ [ row ] })
+            relations
+        in
+        Ok (relations, true)
+  | Some existing ->
+      let identity = proof_derivation_identity derivation.proof in
+      let already_recorded =
+        match identity with
+        | None -> true
+        | Some identity ->
+            let primary = proof_derivation_identity existing.proof in
+            primary = Some identity
+            || List.exists
+                 (fun proof -> proof_derivation_identity proof = Some identity)
+                 existing.discarded_derivations
+      in
+      if already_recorded then Ok (relations, false)
+      else
+        let* relations =
+          update_relation rule.head.predicate
+            (fun relation ->
+              let rows =
+                List.map
+                  (fun row ->
+                    if String.equal row.id existing.id then
+                      {
+                        row with
+                        discarded_derivations = row.discarded_derivations @ [ derivation.proof ];
+                      }
+                    else row)
+                  relation.rows
+              in
+              Ok { relation with rows })
+            relations
+        in
+        Ok (relations, false)
+
+let run_rules analysis relations rules =
+  let rec pass relations comparisons =
+    let rec one_rule relations new_row comparisons = function
+      | [] -> if new_row then pass relations comparisons else Ok (relations, comparisons)
+      | rule :: rest ->
+          let* derivations, rule_comparisons = execute_rule relations rule in
+          let comparisons = List.rev_append rule_comparisons comparisons in
+          let rec one_derivation relations new_row = function
+            | [] -> one_rule relations new_row comparisons rest
+            | derivation :: derivations ->
+                let* relations, derived = add_derivation analysis relations rule derivation in
+                one_derivation relations (new_row || derived) derivations
+          in
+          one_derivation relations new_row derivations
+    in
+    one_rule relations false comparisons rules
+  in
+  pass relations []

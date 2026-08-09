@@ -10,8 +10,8 @@ module Types = Cabol_kernel.Types
 let checked_expr ?(schema = T.default_schema) source =
   match S.parse ("value: " ^ source) with
   | Error error -> assert_failure (S.string_of_parse_error error)
-  | Ok [ binding ] ->
-      (match T.check_expr ~schema binding.node.value with
+  | Ok [ { S.node = S.Binding binding; _ } ] ->
+      (match T.check_expr ~schema binding.value with
        | Ok checked -> checked
        | Error error -> assert_failure (T.string_of_error error))
   | Ok _ -> assert_failure "expected one expression"
@@ -20,6 +20,21 @@ let custom_schema path element axis =
   match T.add_projection T.default_schema ~path ~element ~axis with
   | Ok schema -> schema
   | Error error -> assert_failure (T.string_of_schema_error error)
+
+let lookup_schema () =
+  match
+   T.add_keyed_projection T.default_schema
+     ~path:[ "rows"; "values" ] ~key:T.Integer ~value:T.Integer
+     ~axis:(T.Declared_row "rows") ~bound:(T.Static (Z.of_int 3))
+  with
+  | Error error -> assert_failure (T.string_of_schema_error error)
+  | Ok schema ->
+     (match
+        T.add_projection schema ~path:[ "rows"; "keys" ] ~element:T.Integer
+          ~axis:(T.Declared_row "rows") ~bound:(T.Static (Z.of_int 3))
+      with
+      | Ok schema -> schema
+      | Error error -> assert_failure (T.string_of_schema_error error))
 
 let environment bindings =
   match R.of_bindings bindings with
@@ -39,6 +54,16 @@ let assert_error code span = function
         assert_failure
           (Printf.sprintf "expected %s %s, got %s"
              code span (R.string_of_error error))
+
+let contains ~needle haystack =
+  let needle_length = String.length needle in
+  let haystack_length = String.length haystack in
+  let rec loop index =
+    index + needle_length <= haystack_length
+    && (String.sub haystack index needle_length = needle
+        || loop (index + 1))
+  in
+  loop 0
 
 let test_integer_sum _ =
   let path = [ "rows"; "amount" ] in
@@ -449,6 +474,461 @@ let test_end_to_end _ =
   | Ok _ -> assert_failure "end-to-end binding order"
   | Error error -> assert_failure (R.string_of_error error)
 
+let test_integer_literal_parser _ =
+  match S.parse "n: -42" with
+  | Ok [ { S.node = S.Binding binding; _ } ] ->
+     assert_equal (S.Integer_literal (Z.of_int (-42))) binding.value.node;
+     assert_equal "line 1, column 4-line 1, column 7"
+       (S.string_of_span binding.value.span)
+  | Ok _ -> assert_failure "expected one integer binding"
+  | Error error -> assert_failure (S.string_of_parse_error error)
+
+let test_integer_literal_default_location _ =
+  match S.parse "n: lookup[rows.values; rows.keys; default:-7]" with
+  | Ok [ { S.node = S.Binding binding; _ } ] ->
+     (match binding.value.node with
+      | S.Lookup (_, _, Some default) ->
+          assert_equal ~printer:(fun s -> s) "line 1, column 43-line 1, column 45"
+            (S.string_of_span default.span)
+      | _ -> assert_failure "expected lookup default")
+  | Ok _ -> assert_failure "expected one binding"
+  | Error error -> assert_failure (S.string_of_parse_error error)
+
+let test_bound_limits_and_dynamic_guard _ =
+  let at_max =
+   R.bounded_array ~element:T.Integer ~axis:T.Asset ~bound:(T.Static (Z.of_int 2))
+     [ R.Integer Z.zero; R.Integer Z.one ]
+  in
+  (match at_max with Ok (R.Array { payload; _ }) -> assert_equal 2 (List.length payload)
+  | Ok _ -> assert_failure "expected bounded array"
+  | Error error -> assert_failure (R.string_of_error error));
+  assert_error "KARD-E2113" "line 1, column 1-line 1, column 1"
+   (R.bounded_array ~element:T.Integer ~axis:T.Asset
+      ~bound:(T.Static (Z.of_int 2))
+      [ R.Integer Z.zero; R.Integer Z.one; R.Integer (Z.of_int 2) ]);
+  let dynamic =
+   T.Dynamic { guard_id = "g-keys"; source = "keys length"; maximum = Z.of_int 2 }
+  in
+  (match R.bounded_array ~element:T.Integer ~axis:T.Asset ~bound:dynamic
+          [ R.Integer Z.zero; R.Integer Z.one ] with
+  | Ok _ -> ()
+  | Error error -> assert_failure (R.string_of_error error));
+  let dynamic_overflow () =
+   R.bounded_array ~element:T.Integer ~axis:T.Asset ~bound:dynamic
+     [ R.Integer Z.zero; R.Integer Z.one; R.Integer (Z.of_int 2) ]
+  in
+  let first_error =
+   match dynamic_overflow () with
+   | Ok _ -> assert_failure "dynamic overflow accepted"
+   | Error error -> error
+  in
+  let second_error =
+   match dynamic_overflow () with
+   | Ok _ -> assert_failure "dynamic overflow accepted on repeat"
+   | Error error -> error
+  in
+  assert_equal "KARD-E2113" first_error.R.code;
+  assert_bool "dynamic guard is retained"
+   (contains ~needle:"g-keys" first_error.R.message);
+  assert_bool "dynamic source is retained"
+   (contains ~needle:"keys length" first_error.R.message);
+  assert_equal (R.string_of_error first_error)
+   (R.string_of_error second_error);
+  assert_error "KARD-E2113" "line 1, column 1-line 1, column 1"
+   (R.bounded_array ~element:T.Integer ~axis:T.Asset
+      ~bound:(T.Static (Z.of_int (-1))) [])
+
+let test_keyed_entries_order_duplicate_and_tags _ =
+  let entries =
+   [ R.Integer (Z.of_int 20), R.Integer Z.zero;
+     R.Integer (Z.of_int 10), R.Integer Z.one ]
+  in
+  let keyed =
+   match R.keyed_array ~key_element:T.Integer ~value_element:T.Integer
+           ~axis:T.Asset ~bound:(T.Static (Z.of_int 3)) entries with
+   | Ok keyed -> keyed
+   | Error error -> assert_failure (R.string_of_error error)
+  in
+  assert_equal entries keyed.R.entries;
+  assert_error "KARD-E2111" "line 1, column 1-line 1, column 1"
+   (R.keyed_array ~key_element:T.Integer ~value_element:T.Integer
+      ~axis:T.Asset ~bound:(T.Static (Z.of_int 3))
+      [ R.Integer Z.one, R.Integer Z.zero;
+        R.Integer (Z.of_string "1"), R.Integer Z.one ]);
+  assert_error "KARD-E2109" "line 1, column 1-line 1, column 1"
+   (R.keyed_array ~key_element:T.Integer ~value_element:T.Integer
+      ~axis:T.Asset ~bound:(T.Static (Z.of_int 3))
+      [ R.String "wrong", R.Integer Z.zero ]);
+  assert_error "KARD-E2110" "line 1, column 1-line 1, column 1"
+   (R.keyed_array ~key_element:T.Integer ~value_element:T.Integer
+      ~axis:T.Asset ~bound:(T.Static (Z.of_int 3))
+      [ R.Integer Z.zero, R.String "wrong" ])
+
+let test_scalar_lookup_policies _ =
+  let keyed =
+   match R.keyed_array ~key_element:T.Integer ~value_element:T.Integer
+           ~axis:T.Asset ~bound:(T.Static (Z.of_int 3))
+           [ R.Integer Z.one, R.Integer (Z.of_int 11) ] with
+   | Ok keyed -> keyed
+   | Error error -> assert_failure (R.string_of_error error)
+  in
+  (match R.lookup_scalar keyed (R.Integer Z.one) R.Return_option with
+  | Ok (R.Option (Some (R.Integer value))) -> assert_equal (Z.of_int 11) value
+  | Ok _ -> assert_failure "expected scalar Some"
+  | Error error -> assert_failure (R.string_of_error error));
+  (match R.lookup_scalar keyed (R.Integer (Z.of_int 2)) R.Return_option with
+  | Ok (R.Option None) -> ()
+  | Ok _ -> assert_failure "expected scalar None"
+  | Error error -> assert_failure (R.string_of_error error));
+  (match R.lookup_scalar keyed (R.Integer (Z.of_int 2))
+          (R.Use_default (R.Integer (Z.of_int 99))) with
+  | Ok (R.Scalar (R.Integer value)) -> assert_equal (Z.of_int 99) value
+  | Ok _ -> assert_failure "expected scalar default"
+  | Error error -> assert_failure (R.string_of_error error));
+  assert_error "KARD-E2109" "line 1, column 1-line 1, column 1"
+   (R.lookup_scalar keyed (R.String "wrong") R.Return_option);
+  assert_error "KARD-E2110" "line 1, column 1-line 1, column 1"
+   (R.lookup_scalar keyed (R.Integer Z.zero)
+      (R.Use_default (R.String "wrong")));
+  let malformed : R.keyed_array =
+   { key_element = T.Integer; value_element = T.Integer; axis = T.Asset;
+     bound = T.Static Z.one;
+     entries = [ R.Integer Z.zero, R.String "wrong" ] }
+  in
+  assert_error "KARD-E2110" "line 1, column 1-line 1, column 1"
+   (R.lookup_scalar malformed (R.Integer Z.zero) R.Return_option);
+  let duplicate : R.keyed_array =
+   { key_element = T.Integer; value_element = T.Integer; axis = T.Asset;
+     bound = T.Static (Z.of_int 2);
+     entries = [ R.Integer Z.zero, R.Integer Z.zero;
+                 R.Integer Z.zero, R.Integer Z.one ] }
+  in
+  assert_error "KARD-E2111" "line 1, column 1-line 1, column 1"
+   (R.lookup_scalar duplicate (R.Integer Z.zero) R.Return_option)
+
+let test_value_default_reference_api _ =
+  let default_value = V.of_lovelace (Types.Lovelace.of_z (Z.of_int 7)) in
+  let keyed =
+   match R.keyed_array ~key_element:T.Integer ~value_element:T.Value
+           ~axis:T.Asset ~bound:(T.Static (Z.of_int 2)) [] with
+   | Ok keyed -> keyed
+   | Error error -> assert_failure (R.string_of_error error)
+  in
+  match R.lookup_scalar keyed (R.Integer Z.zero) (R.Use_default (R.Value default_value)) with
+  | Ok (R.Scalar (R.Value actual)) -> assert_bool "Value default preserved" (V.equal actual default_value)
+  | Ok _ -> assert_failure "expected Value default"
+  | Error error -> assert_failure (R.string_of_error error)
+
+let test_vector_lookup_cardinality_order_and_rendering _ =
+  let keyed =
+   match R.keyed_array ~key_element:T.Integer ~value_element:T.Integer
+           ~axis:T.Asset ~bound:(T.Static (Z.of_int 4))
+           [ R.Integer Z.one, R.Integer (Z.of_int 11);
+             R.Integer (Z.of_int 2), R.Integer (Z.of_int 22) ] with
+   | Ok keyed -> keyed
+   | Error error -> assert_failure (R.string_of_error error)
+  in
+  let requested : R.array =
+   match R.bounded_array ~element:T.Integer ~axis:T.Asset
+           ~bound:(T.Static (Z.of_int 3))
+           [ R.Integer (Z.of_int 2); R.Integer (Z.of_int 9);
+             R.Integer Z.one ] with
+   | Ok (R.Array array) -> array
+   | Ok _ -> assert_failure "expected requested array"
+   | Error error -> assert_failure (R.string_of_error error)
+  in
+  match R.lookup_vector keyed requested R.Return_option with
+  | Ok (R.Option_array { payload; bound; axis; element }) ->
+     assert_equal 3 (List.length payload);
+     assert_equal requested.R.axis axis;
+     assert_equal requested.R.bound bound;
+     assert_equal T.Integer element;
+     assert_equal
+       [ Some (R.Integer (Z.of_int 22)); None;
+         Some (R.Integer (Z.of_int 11)) ] payload;
+     assert_bool "option cardinality is rendered honestly"
+       (String.contains (R.string_of_runtime
+          (R.Option_array { element; axis; bound; payload })) '3');
+     assert_bool "option element tag is rendered honestly"
+       (String.contains (R.string_of_runtime
+          (R.Option_array { element; axis; bound; payload }))
+          'O');
+     assert_bool "option type is rendered honestly"
+       (String.length (R.string_of_runtime
+          (R.Option_array { element; axis; bound; payload })) > 0)
+  | Ok _ -> assert_failure "expected option array"
+  | Error error -> assert_failure (R.string_of_error error)
+
+let test_empty_option_vector _ =
+  let keyed =
+   match
+     R.keyed_array ~key_element:T.Integer ~value_element:T.Integer
+       ~axis:(T.Declared_row "rows") ~bound:(T.Static Z.zero) []
+   with
+   | Ok keyed -> keyed
+   | Error error -> assert_failure (R.string_of_error error)
+  in
+  let requested : R.array =
+   match
+     R.bounded_array ~element:T.Integer ~axis:(T.Declared_row "requested")
+       ~bound:(T.Static Z.zero) []
+   with
+   | Ok (R.Array requested) -> requested
+   | Ok _ -> assert_failure "expected requested array"
+   | Error error -> assert_failure (R.string_of_error error)
+  in
+  match R.lookup_vector keyed requested R.Return_option with
+  | Ok (R.Option_array result) ->
+     assert_equal T.Integer result.R.element;
+     assert_equal requested.R.axis result.R.axis;
+     assert_equal requested.R.bound result.R.bound;
+     assert_equal 0 (List.length result.R.payload);
+     assert_equal
+       "Option_array(Option<Integer>[Declared_row \"requested\"], cardinality=0, bound=<= 0, payload=[])"
+       (R.string_of_runtime (R.Option_array result))
+  | Ok _ -> assert_failure "expected empty option array"
+  | Error error -> assert_failure (R.string_of_error error)
+
+let test_vector_lookup_validates_public_requested_payload _ =
+  let keyed =
+   match
+     R.keyed_array ~key_element:T.Integer ~value_element:T.Integer
+       ~axis:T.Asset ~bound:(T.Static Z.one)
+       [ R.Integer Z.zero, R.Integer Z.one ]
+   with
+   | Ok keyed -> keyed
+   | Error error -> assert_failure (R.string_of_error error)
+  in
+  let requested : R.array =
+   { R.element = T.Integer; axis = T.Asset; bound = T.Static Z.one;
+     payload = [ R.String "not-an-integer" ] }
+  in
+  assert_error "KARD-E2109" "line 1, column 1-line 1, column 1"
+   (R.lookup_vector keyed requested R.Return_option);
+  let empty_requested : R.array =
+   { R.element = T.Integer; axis = T.Asset; bound = T.Static Z.zero;
+     payload = [] }
+  in
+  assert_error "KARD-E2110" "line 1, column 1-line 1, column 1"
+   (R.lookup_vector keyed empty_requested
+      (R.Use_default (R.String "not-an-integer")));
+  let malformed : R.keyed_array =
+   { key_element = T.Integer; value_element = T.Integer; axis = T.Asset;
+     bound = T.Static Z.one;
+     entries = [ R.Integer Z.zero, R.String "not-an-integer" ] }
+  in
+  assert_error "KARD-E2110" "line 1, column 1-line 1, column 1"
+   (R.lookup_vector malformed
+      { R.element = T.Integer; axis = T.Asset; bound = T.Static Z.one;
+        payload = [ R.Integer Z.zero ] }
+      R.Return_option)
+
+let test_mask_retains_shape_and_validates _ =
+  let source =
+   match R.bounded_array ~element:T.Integer ~axis:(T.Declared_row "rows")
+           ~bound:(T.Dynamic { guard_id = "mask-g"; source = "rows"; maximum = Z.of_int 2 })
+           [ R.Integer Z.zero; R.Integer Z.one ] with
+   | Ok (R.Array source) -> source
+   | Ok _ -> assert_failure "expected source array"
+   | Error error -> assert_failure (R.string_of_error error)
+  in
+  (match R.mask ~source [ R.Boolean true; R.Boolean false ] with
+  | Ok (R.Array masked) ->
+      assert_equal source.R.axis masked.R.axis;
+      assert_equal source.R.bound masked.R.bound
+  | Ok _ -> assert_failure "expected mask array"
+  | Error error -> assert_failure (R.string_of_error error));
+  assert_error "KARD-E2105" "line 1, column 1-line 1, column 1"
+   (R.mask ~source [ R.Boolean true ]);
+  assert_error "KARD-E2110" "line 1, column 1-line 1, column 1"
+   (R.mask ~source [ R.Integer Z.zero; R.Boolean false ]);
+  let unbounded =
+   match R.array ~element:T.Integer ~axis:T.Asset [ R.Integer Z.zero ] with
+   | R.Array source -> source
+   | _ -> assert_failure "expected source"
+  in
+  assert_error "KARD-E2113" "line 1, column 1-line 1, column 1"
+   (R.mask ~source:unbounded [ R.Boolean true ]);
+  let malformed_source : R.array =
+   { element = T.Integer; axis = T.Asset; bound = T.Static Z.one;
+     payload = [ R.String "wrong" ] }
+  in
+  assert_error "KARD-E2110" "line 1, column 1-line 1, column 1"
+   (R.mask ~source:malformed_source [ R.Boolean true ])
+
+let test_alignment_is_explicit _ =
+  let keyed =
+   match R.keyed_array ~key_element:T.Integer ~value_element:T.Integer
+           ~axis:T.Asset ~bound:(T.Static (Z.of_int 2))
+           [ R.Integer Z.one, R.Integer (Z.of_int 4) ] with
+   | Ok keyed -> keyed
+   | Error error -> assert_failure (R.string_of_error error)
+  in
+  let requested =
+   match R.bounded_array ~element:T.Integer ~axis:T.Asset
+           ~bound:(T.Static (Z.of_int 2)) [ R.Integer Z.one ] with
+   | Ok (R.Array requested) -> requested
+   | Ok _ -> assert_failure "expected requested"
+   | Error error -> assert_failure (R.string_of_error error)
+  in
+  (match R.align keyed requested (R.Use_default (R.Integer Z.zero)) with
+  | Ok (R.Array { payload = [ R.Integer value ]; _ }) ->
+      assert_equal (Z.of_int 4) value
+  | Ok _ -> assert_failure "expected aligned value"
+  | Error error -> assert_failure (R.string_of_error error));
+  let wrong_axis = { requested with axis = T.Signer } in
+  assert_error "KARD-E2112" "line 1, column 1-line 1, column 1"
+   (R.align keyed wrong_axis R.Return_option)
+
+let test_checked_lookup_shapes_and_round_trip _ =
+  let schema = lookup_schema () in
+  let source = "v: lookup[rows.values; rows.keys]" in
+  let program =
+   match S.parse source with
+   | Error error -> assert_failure (S.string_of_parse_error error)
+   | Ok program -> program
+  in
+  assert_equal source (S.pretty program);
+  let checked =
+   match T.check_program ~schema program with
+   | Error error -> assert_failure (T.string_of_error error)
+   | Ok [ T.Checked_binding binding ] -> binding.value
+   | Ok _ -> assert_failure "expected one checked lookup"
+  in
+  assert_equal
+   (T.Option_array (T.Integer, { T.axis = T.Declared_row "rows";
+                                 bound = T.Static (Z.of_int 3) }))
+   checked.T.typ;
+  (match checked.T.form with
+   | T.Checked_lookup (source, key, None) ->
+      assert_equal
+        (T.Keyed_array
+           (T.Integer, T.Integer,
+            { T.axis = T.Declared_row "rows"; bound = T.Static (Z.of_int 3) }))
+        source.T.typ;
+      assert_equal
+        (T.Shaped_array (T.Integer,
+           { T.axis = T.Declared_row "rows"; bound = T.Static (Z.of_int 3) }))
+        key.T.typ
+   | _ -> assert_failure "lookup was not represented structurally");
+  let checked_default =
+    checked_expr ~schema
+      "lookup[rows.values; rows.keys; default:7]"
+  in
+  assert_equal
+    (T.Shaped_array (T.Integer,
+       { T.axis = T.Declared_row "rows"; bound = T.Static (Z.of_int 3) }))
+    checked_default.T.typ
+
+let checked_lookup ?default () =
+  let source =
+   match default with
+   | None -> "lookup[rows.values; rows.keys]"
+   | Some value -> Printf.sprintf "lookup[rows.values; rows.keys; default:%d]" value
+  in
+  let expression =
+    match S.parse ("v: " ^ source) with
+    | Ok [ { S.node = S.Binding binding; _ } ] -> binding.value
+    | Ok _ -> assert_failure "expected one lookup expression"
+    | Error error -> assert_failure (S.string_of_parse_error error)
+  in
+  match T.check_expr ~schema:(lookup_schema ()) expression with
+  | Ok checked -> checked
+  | Error error -> assert_failure (T.string_of_error error)
+
+let lookup_environment ?(requested_bound = T.Static (Z.of_int 3))
+   ?(requested_axis = T.Declared_row "rows") keys =
+  let keyed =
+   match R.keyed_array ~key_element:T.Integer ~value_element:T.Integer
+           ~axis:(T.Declared_row "rows") ~bound:(T.Static (Z.of_int 3))
+           [ R.Integer Z.one, R.Integer (Z.of_int 10);
+             R.Integer (Z.of_int 2), R.Integer (Z.of_int 20) ] with
+   | Ok keyed -> keyed
+   | Error error -> assert_failure (R.string_of_error error)
+  in
+  let requested =
+   match R.bounded_array ~element:T.Integer ~axis:requested_axis
+           ~bound:requested_bound (List.map (fun key -> R.Integer key) keys) with
+   | Ok requested -> requested
+   | Error error -> assert_failure (R.string_of_error error)
+  in
+  environment [ ([ "rows"; "values" ], R.Keyed keyed);
+               ([ "rows"; "keys" ], requested) ]
+
+let test_checked_lookup_evaluation_policies _ =
+  let some_env = lookup_environment [ Z.one ] in
+  (match R.eval_checked_expr some_env (checked_lookup ()) with
+   | Ok (R.Option_array { payload = [ Some (R.Integer value) ]; _ }) ->
+      assert_equal (Z.of_int 10) value
+   | Ok _ -> assert_failure "expected checked lookup Some array"
+   | Error error -> assert_failure (R.string_of_error error));
+  let none_env = lookup_environment [ Z.of_int 9 ] in
+  (match R.eval_checked_expr none_env (checked_lookup ()) with
+   | Ok (R.Option_array { payload = [ None ]; _ }) -> ()
+   | Ok _ -> assert_failure "expected checked lookup None array"
+   | Error error -> assert_failure (R.string_of_error error));
+  let default_env = lookup_environment [ Z.of_int 9; Z.one ] in
+  (match R.eval_checked_expr default_env (checked_lookup ~default:99 ()) with
+   | Ok (R.Array { payload = [ R.Integer first; R.Integer second ]; _ }) ->
+      assert_equal (Z.of_int 99) first;
+      assert_equal (Z.of_int 10) second
+   | Ok _ -> assert_failure "expected checked default array"
+   | Error error -> assert_failure (R.string_of_error error))
+
+let test_checked_lookup_errors_are_precise_and_deterministic _ =
+  let schema = lookup_schema () in
+  let check source expected_code expected_span =
+   let checked =
+     match S.parse ("v: " ^ source) with
+     | Ok [ { S.node = S.Binding binding; _ } ] -> binding.value
+     | Ok _ -> assert_failure "expected expression"
+     | Error error -> assert_failure (S.string_of_parse_error error)
+   in
+   match T.check_expr ~schema checked with
+   | Ok _ -> assert_failure "expected checked lookup error"
+   | Error error ->
+       assert_equal ~printer:(fun s -> s) expected_code error.T.code;
+       assert_equal ~printer:(fun s -> s) expected_span
+         (S.string_of_span error.T.span);
+       assert_equal (T.string_of_error error)
+         (T.string_of_error error)
+  in
+  check "lookup[rows.unknown; rows.keys]" "KARD-E2001"
+   "line 1, column 11-line 1, column 23";
+  check "lookup[rows.values; tx.outputs.value]" "KARD-E2005"
+   "line 1, column 24-line 1, column 40";
+  let checked = checked_lookup () in
+  assert_error "KARD-E2112" "line 1, column 24-line 1, column 33"
+   (R.eval_checked_expr
+      (lookup_environment ~requested_bound:(T.Static (Z.of_int 2)) [ Z.one ])
+      checked);
+  assert_error "KARD-E2104" "line 1, column 24-line 1, column 33"
+   (R.eval_checked_expr
+      (lookup_environment ~requested_axis:T.Signer [ Z.one ])
+      checked);
+  let malformed_source : R.keyed_array =
+   { key_element = T.Integer; value_element = T.Integer;
+     axis = T.Declared_row "rows"; bound = T.Static (Z.of_int 3);
+     entries = [ R.Integer Z.zero, R.String "wrong" ] }
+  in
+  let requested =
+   match R.bounded_array ~element:T.Integer ~axis:(T.Declared_row "rows")
+           ~bound:(T.Static (Z.of_int 3)) [ R.Integer Z.zero ] with
+   | Ok requested -> requested
+   | Error error -> assert_failure (R.string_of_error error)
+  in
+  assert_error "KARD-E2110" "line 1, column 11-line 1, column 22"
+   (R.eval_checked_expr
+      (environment [ ([ "rows"; "values" ], R.Keyed malformed_source);
+                     ([ "rows"; "keys" ], requested) ])
+      checked);
+  match S.parse "v: lookup[rows.values; rows.keys; default:oops]" with
+  | Ok _ -> assert_failure "malformed lookup default was accepted"
+  | Error error ->
+      assert_equal
+       "karda syntax line 1, column 43-line 1, column 43: expected an integer"
+       (S.string_of_parse_error error)
+
 let suite =
   "karda reference"
   >::: [
@@ -471,6 +951,26 @@ let suite =
          "ordered program" >:: test_ordered_program;
          "rendering" >:: test_rendering;
          "end to end" >:: test_end_to_end;
+         "integer literal parser" >:: test_integer_literal_parser;
+         "integer default location" >:: test_integer_literal_default_location;
+         "bound limits and dynamic guard" >:: test_bound_limits_and_dynamic_guard;
+         "keyed entries order duplicate tags"
+           >:: test_keyed_entries_order_duplicate_and_tags;
+         "scalar lookup policies" >:: test_scalar_lookup_policies;
+         "Value default reference API" >:: test_value_default_reference_api;
+         "vector lookup cardinality order rendering"
+           >:: test_vector_lookup_cardinality_order_and_rendering;
+         "empty option vector" >:: test_empty_option_vector;
+         "vector lookup validates public payload"
+           >:: test_vector_lookup_validates_public_requested_payload;
+         "mask shape and validation" >:: test_mask_retains_shape_and_validates;
+         "explicit alignment" >:: test_alignment_is_explicit;
+         "checked lookup shapes round trip"
+           >:: test_checked_lookup_shapes_and_round_trip;
+         "checked lookup evaluation policies"
+           >:: test_checked_lookup_evaluation_policies;
+         "checked lookup precise errors"
+           >:: test_checked_lookup_errors_are_precise_and_deterministic;
        ]
 
 let () = run_test_tt_main suite

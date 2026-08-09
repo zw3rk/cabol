@@ -36,22 +36,23 @@ let version_string =
     Adabasic.language_id
 
 let usage () =
-  prerr_endline
-    "Usage:\n\
-    \  adabasic compile FILE.abas [-o OUT.uplc] [--source-map] \
-     [--blueprint] [--mode=host|residual]\n\
-    \  adabasic eval FILE.abas\n\
-    \  adabasic cost FILE.abas\n\
-    \  adabasic check FILE.abas\n\
-    \  adabasic parse FILE.abas\n\
-    \  adabasic explain FILE.abas\n\
-    \  adabasic format FILE.abas\n\
-    \  adabasic version\n\
-    \  adabasic help\n\
-    \n\
-    \  compile --mode  filter by residual-honesty mode: [host] admits only\n\
-    \               host-fold programs, [residual] only on-chain residual\n\
-    \               walks; omitted reports the program's own mode"
+  List.iter prerr_endline
+    [ "Usage:";
+      "  adabasic compile FILE.abas [-o OUT.uplc] [--source-map] [--blueprint] [--mode=host|residual]";
+      "  adabasic compile-contract FILE.abas --validator Claim --beneficiary-hex HEX --deadline INTEGER --minimum INTEGER -o OUT.uplc [--emit-flat]";
+      "  adabasic compile-contract FILE.abas --validator Cancel --custodian-hex HEX -o OUT.uplc [--emit-flat]";
+      "  adabasic compile-contract FILE.abas --validator Authorize --signer-a-hex HEX --signer-b-hex HEX --signer-c-hex HEX -o OUT.uplc [--emit-flat]";
+      "    compile-contract writes OUT.uplc, OUT.compact.uplc, and OUT.uplc.map.";
+      "    --emit-flat additionally writes OUT.flat and OUT.double-cbor.hex.";
+      "  adabasic eval FILE.abas";
+      "  adabasic cost FILE.abas";
+      "  adabasic check FILE.abas";
+      "  adabasic parse FILE.abas";
+      "  adabasic explain FILE.abas";
+      "  adabasic format FILE.abas";
+      "  adabasic version";
+      "  adabasic help";
+      "  compile --mode filters by residual-honesty mode: host or residual." ]
 
 let print_diagnostics (diags : Diagnostic.t list) =
   List.iter (fun d -> prerr_endline (Diagnostic.to_string d)) diags
@@ -491,6 +492,7 @@ let main () =
           1
       | Ok (path, out_opt, source_map, blueprint, mode) ->
           cmd_compile path out_opt ~source_map ~blueprint ~mode)
+  | _ :: "compile-contract" :: rest -> Adabasic_contract_cli.run rest
   | _ :: other :: _ ->
       prerr_endline (Printf.sprintf "adabasic: unknown command %S" other);
       usage ();

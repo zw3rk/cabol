@@ -12,6 +12,9 @@ type span = {
 type keyword =
   | Program
   | Contract
+  | Target
+  | Validator
+  | Parameter
   | Dim
   | Let
   | Const
@@ -22,8 +25,16 @@ type keyword =
   | Select
   | Case
   | For
+  | Each
+  | In
+  | Transaction
+  | Outputs
+  | Up
+  | Sum
+  | Into
   | Next
   | Function
+  | Return
   | Require
   | Accept
   | Reject
@@ -34,8 +45,14 @@ type keyword =
   | Type
   | Is
   | Enum
+  | Record
+  | List
+  | Of
+  | Max
   | True
   | False
+  | And
+  | Or
 
 type punctuation =
   | LParen
@@ -88,6 +105,9 @@ let logical_tokens (line : logical_line) = line.tokens
 let keyword_name = function
   | Program -> "PROGRAM"
   | Contract -> "CONTRACT"
+  | Target -> "TARGET"
+  | Validator -> "VALIDATOR"
+  | Parameter -> "PARAMETER"
   | Dim -> "DIM"
   | Let -> "LET"
   | Const -> "CONST"
@@ -98,8 +118,16 @@ let keyword_name = function
   | Select -> "SELECT"
   | Case -> "CASE"
   | For -> "FOR"
+  | Each -> "EACH"
+  | In -> "IN"
+  | Transaction -> "TRANSACTION"
+  | Outputs -> "OUTPUTS"
+  | Up -> "UP"
+  | Sum -> "SUM"
+  | Into -> "INTO"
   | Next -> "NEXT"
   | Function -> "FUNCTION"
+  | Return -> "RETURN"
   | Require -> "REQUIRE"
   | Accept -> "ACCEPT"
   | Reject -> "REJECT"
@@ -110,13 +138,22 @@ let keyword_name = function
   | Type -> "TYPE"
   | Is -> "IS"
   | Enum -> "ENUM"
+  | Record -> "RECORD"
+  | List -> "LIST"
+  | Of -> "OF"
+  | Max -> "MAX"
   | True -> "TRUE"
   | False -> "FALSE"
+  | And -> "AND"
+  | Or -> "OR"
 
 let keyword_of_word word =
   match String.uppercase_ascii word with
   | "PROGRAM" -> Some Program
   | "CONTRACT" -> Some Contract
+  | "TARGET" -> Some Target
+  | "VALIDATOR" -> Some Validator
+  | "PARAMETER" -> Some Parameter
   | "DIM" -> Some Dim
   | "LET" -> Some Let
   | "CONST" -> Some Const
@@ -127,8 +164,15 @@ let keyword_of_word word =
   | "SELECT" -> Some Select
   | "CASE" -> Some Case
   | "FOR" -> Some For
+  | "EACH" -> Some Each
+  | "IN" -> Some In
+  | "TRANSACTION" -> Some Transaction
+  | "OUTPUTS" -> Some Outputs
+  | "UP" -> Some Up
+  | "INTO" -> Some Into
   | "NEXT" -> Some Next
   | "FUNCTION" -> Some Function
+  | "RETURN" -> Some Return
   | "REQUIRE" -> Some Require
   | "ACCEPT" -> Some Accept
   | "REJECT" -> Some Reject
@@ -139,8 +183,14 @@ let keyword_of_word word =
   | "TYPE" -> Some Type
   | "IS" -> Some Is
   | "ENUM" -> Some Enum
+  | "RECORD" -> Some Record
+  | "LIST" -> Some List
+  | "OF" -> Some Of
+  | "MAX" -> Some Max
   | "TRUE" -> Some True
   | "FALSE" -> Some False
+  | "AND" -> Some And
+  | "OR" -> Some Or
   | _ -> None
 
 let position filename line column = { filename; line; column }
@@ -169,14 +219,16 @@ let lex_segment ~filename ~line ~line_text ~code_end =
   let length = code_end in
   let rec loop i acc =
     if i >= length then Ok (List.rev acc)
-    else if is_space line_text.[i] then loop (i + 1) acc
     else
-      let start = i in
-      let finish kind next =
-        loop next ({ kind; span = make_span filename line start next } :: acc)
-      in
-      match line_text.[i] with
-      | c when is_word_start c ->
+      let c = line_text.[i] in
+      if is_space c then loop (i + 1) acc
+      else
+        let start = i in
+        let finish kind next =
+          loop next ({ kind; span = make_span filename line start next } :: acc)
+        in
+        match c with
+        | c when is_word_start c ->
           let j = ref (i + 1) in
           while !j < length && is_word_char line_text.[!j] do
             incr j
@@ -188,13 +240,13 @@ let lex_segment ~filename ~line ~line_text ~code_end =
             | None -> Identifier word
           in
           finish kind !j
-      | c when is_digit c ->
+        | c when is_digit c ->
           let j = ref (i + 1) in
           while !j < length && is_digit line_text.[!j] do
             incr j
           done;
           finish (Integer (String.sub line_text i (!j - i))) !j
-      | '"' ->
+        | '"' ->
           let buffer = Buffer.create 16 in
           let rec string_end j =
             if j >= length then
@@ -211,28 +263,28 @@ let lex_segment ~filename ~line ~line_text ~code_end =
               string_end (j + 1))
           in
           string_end (i + 1)
-      | '(' -> finish (Punctuation LParen) (i + 1)
-      | ')' -> finish (Punctuation RParen) (i + 1)
-      | ',' -> finish (Punctuation Comma) (i + 1)
-      | ':' -> finish (Punctuation Colon) (i + 1)
-      | '.' -> finish (Punctuation Dot) (i + 1)
-      | ';' -> finish (Punctuation Semicolon) (i + 1)
-      | '=' -> finish (Operator Equal) (i + 1)
-      | '+' -> finish (Operator Plus) (i + 1)
-      | '-' -> finish (Operator Minus) (i + 1)
-      | '*' -> finish (Operator Star) (i + 1)
-      | '/' -> finish (Operator Slash) (i + 1)
-      | '<' when i + 1 < length && line_text.[i + 1] = '=' ->
+        | '(' -> finish (Punctuation LParen) (i + 1)
+        | ')' -> finish (Punctuation RParen) (i + 1)
+        | ',' -> finish (Punctuation Comma) (i + 1)
+        | ':' -> finish (Punctuation Colon) (i + 1)
+        | '.' -> finish (Punctuation Dot) (i + 1)
+        | ';' -> finish (Punctuation Semicolon) (i + 1)
+        | '=' -> finish (Operator Equal) (i + 1)
+        | '+' -> finish (Operator Plus) (i + 1)
+        | '-' -> finish (Operator Minus) (i + 1)
+        | '*' -> finish (Operator Star) (i + 1)
+        | '/' -> finish (Operator Slash) (i + 1)
+        | '<' when i + 1 < length && line_text.[i + 1] = '=' ->
           finish (Operator Less_equal) (i + 2)
-      | '<' when i + 1 < length && line_text.[i + 1] = '>' ->
+        | '<' when i + 1 < length && line_text.[i + 1] = '>' ->
           finish (Operator Not_equal) (i + 2)
-      | '<' -> finish (Operator Less) (i + 1)
-      | '>' when i + 1 < length && line_text.[i + 1] = '=' ->
+        | '<' -> finish (Operator Less) (i + 1)
+        | '>' when i + 1 < length && line_text.[i + 1] = '=' ->
           finish (Operator Greater_equal) (i + 2)
-      | '>' -> finish (Operator Greater) (i + 1)
-      | _ ->
+        | '>' -> finish (Operator Greater) (i + 1)
+        | _ ->
           error_at filename line start (start + 1) "ABAS-E-UNSUPPORTED-CHAR"
-            (Printf.sprintf "unsupported character %C" line_text.[i])
+            (Printf.sprintf "unsupported character %C" c)
   in
   loop 0 []
 

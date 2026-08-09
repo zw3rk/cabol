@@ -28,6 +28,7 @@ lsp: build-lsp ## Run the CABOL LSP server
 test: ## Run all tests (dune + compile-examples)
 	@echo "Running tests..."
 	@dune test
+	@$(MAKE) --no-print-directory test-family-native-identity
 	@$(MAKE) --no-print-directory compile-examples
 
 .PHONY: test-property test-property-pluc test-property-midnight test-property-long test-backend test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic examples-adabasic test-adabasic-examples test-karda test-karda-examples examples-karda test-cardalog cardalog examples-cardalog test-frontends
@@ -208,11 +209,15 @@ test-class-a-family: ## Class A UPLC identity on CABOL family fixture set (M4)
 	@bash lode/language-family/m4/scripts/class-a-family-fixtures.sh \
 		"$${CLASS_A_OUT:-.scratch/class-a-family}"
 
-.PHONY: test-family-portfolio
+.PHONY: test-family-portfolio test-family-native-identity
 test-family-portfolio: ## Wave 10 family multi-language portfolio observational tests
 	@echo "Running family portfolio tests (test/family/test_portfolio)..."
 	@dune build @test/family/runtest --force 2>/dev/null || true
 	@dune exec test/family/test_portfolio.exe --force
+
+test-family-native-identity: ## Native checked/planned four-language identity harness
+	@echo "Running native family identity tests (test/family/test_native_identity)..."
+	@dune exec test/family/test_native_identity.exe -- -runner sequential -verbose true
 
 test-integration: ## Run integration tests only
 	@echo "Running integration tests..."

@@ -2686,6 +2686,11 @@ let combo_for_fn_purpose_src =
     ]
 
 let test_abas0_pretty_roundtrip_for_function_purpose _ =
+  let only_function_name (functions : Basic_ir.func_def list) =
+    match functions with
+    | [ function_ ] -> function_.name
+    | _ -> assert_failure "expected exactly one function"
+  in
   (match Surface.parse_program combo_for_fn_purpose_src with
   | Error e ->
       assert_failure
@@ -2695,7 +2700,8 @@ let test_abas0_pretty_roundtrip_for_function_purpose _ =
       | Some Cabol_kernel.Script_context.Minting -> ()
       | _ -> assert_failure "combo: PURPOSE MINTING not set");
       assert_equal ~printer:string_of_int 1 (List.length p.functions);
-      assert_equal ~printer:(fun s -> s) "Add2" (List.hd p.functions).name;
+      assert_equal ~printer:(fun s -> s) "Add2"
+        (only_function_name p.functions);
       let pretty = Surface.pretty p in
       assert_bool "pretty PURPOSE" (contains ~affix:"PURPOSE" pretty);
       assert_bool "pretty FUNCTION" (contains ~affix:"FUNCTION" pretty);
@@ -2714,7 +2720,7 @@ let test_abas0_pretty_roundtrip_for_function_purpose _ =
           | _ -> assert_failure "round-trip: PURPOSE MINTING lost");
           assert_equal ~printer:string_of_int 1 (List.length p2.functions);
           assert_equal ~printer:(fun s -> s) "Add2"
-            (List.hd p2.functions).name;
+            (only_function_name p2.functions);
           assert_accept p2 "combo-pretty-roundtrip-fold");
       assert_accept p "combo-fold";
       let ev = Basic_ir.evaluate_program p in
@@ -5663,6 +5669,386 @@ let test_w8_001_surface_source_residual_sc _ =
       assert_bool "ABAS surface residual −"
         (Eval_reference.is_failure ev_bad)
 
+(* ABAS-ID-03: focused characterization of the additive located syntax path. *)
+let a2a_parse ~filename source =
+  match Syntax_parser.parse ~filename source with
+  | Ok program -> program
+  | Error error ->
+      assert_failure
+         (Printf.sprintf "A2a parse failed: %s"
+            (Syntax_parser.error_to_string error))
+
+let a2a_error ~filename source =
+  match Syntax_parser.parse ~filename source with
+  | Ok _ -> assert_failure "A2a parse unexpectedly succeeded"
+  | Error error -> error
+
+let a2a_assert_error ~label ~filename ~line ~column ~code source =
+  let error = a2a_error ~filename source in
+  assert_equal ~msg:(label ^ ": code") ~printer:(fun s -> s) code error.code;
+  assert_equal ~msg:(label ^ ": filename") ~printer:(fun s -> s) filename
+    error.span.start.filename;
+  assert_equal ~msg:(label ^ ": line") ~printer:string_of_int line
+    error.span.start.line;
+  assert_equal ~msg:(label ^ ": column") ~printer:string_of_int column
+    error.span.start.column
+
+let test_abas_id_03_case_and_literals _ =
+  let program : Syntax_ast.program =
+    a2a_parse ~filename:"case.abas"
+      "cOnTrAcT MixedCase\nDIM Owner AS Account\nLET Balance = owner\nREQUIRE BALANCE = 1\nACCEPT\n"
+  in
+  assert_equal Syntax_ast.Contract program.envelope.kind;
+  assert_equal "MixedCase" program.envelope.name.spelling;
+  let first, second =
+    match program.items with
+    | first :: second :: _ -> first, second
+    | _ -> assert_failure "expected DIM and LET declarations"
+  in
+  (match first with
+   | Syntax_ast.Declaration
+      ({ node = Syntax_ast.Dim (name, type_name); _ } :
+        Syntax_ast.declaration) ->
+      assert_equal "Owner" name.spelling;
+      assert_equal "Account" type_name.spelling
+   | _ -> assert_failure "expected DIM Owner AS Account");
+  (match second with
+   | Syntax_ast.Declaration
+      ({ node = Syntax_ast.Let (name, value); _ } :
+        Syntax_ast.declaration) ->
+      assert_equal "Balance" name.spelling;
+      (match value.node with
+       | Syntax_ast.Identifier identifier ->
+           assert_equal "owner" identifier.spelling
+       | _ -> assert_failure "expected differently-cased owner reference")
+   | _ -> assert_failure "expected LET Balance")
+
+let test_abas_id_03_numbers_booleans_strings_precedence _ =
+  let program : Syntax_ast.program =
+    a2a_parse ~filename:"literals.abas"
+      "PROGRAM Literals\nDIM Limit AS INT\nLET Huge = 123456789012345678901234567890\nLET Negative = -987654321098765432109876543210\nLET Truth = TRUE\nLET Text = \"a\"\"b\"\nLET Value = 1 + 2 * 3 >= -(Limit - 1)\nACCEPT\n"
+  in
+  let declaration index : Syntax_ast.declaration =
+    let rec at remaining = function
+      | [] -> assert_failure "declaration index out of range"
+      | item :: _ when remaining = 0 ->
+         (match item with
+          | Syntax_ast.Declaration declaration -> declaration
+          | Syntax_ast.Statement _ -> assert_failure "expected declaration")
+      | _ :: rest -> at (remaining - 1) rest
+    in
+    at index program.items
+  in
+  (match (declaration 1).node with
+   | Syntax_ast.Let (_, { node = Syntax_ast.Integer value; _ }) ->
+        assert_equal
+          (Z.of_string "123456789012345678901234567890") value
+   | _ -> assert_failure "huge positive integer is not Z.t");
+  (match (declaration 2).node with
+   | Syntax_ast.Let (_, { node = Syntax_ast.Integer value; _ }) ->
+        assert_equal
+          (Z.of_string "-987654321098765432109876543210") value
+   | _ -> assert_failure "direct negative integer is not Z.t");
+  (match (declaration 3).node with
+   | Syntax_ast.Let (_, { node = Syntax_ast.Boolean value; _ }) ->
+        assert_equal true value
+   | _ -> assert_failure "expected TRUE");
+  (match (declaration 4).node with
+   | Syntax_ast.Let (_, { node = Syntax_ast.String value; _ }) ->
+        assert_equal "a\"b" value
+   | _ -> assert_failure "expected doubled-quote string");
+  (match (declaration 5).node with
+   | Syntax_ast.Let (_, expression) ->
+        (match expression.node with
+         | Syntax_ast.Binary (Syntax_ast.Greater_equal, left, right) ->
+             (match left.node with
+              | Syntax_ast.Binary (Syntax_ast.Add, one, product) ->
+                (match one.node, product.node with
+                 | Syntax_ast.Integer one, Syntax_ast.Binary
+                     (Syntax_ast.Multiply, two, three) ->
+                     (match two.node, three.node with
+                      | Syntax_ast.Integer two, Syntax_ast.Integer three ->
+                          assert_equal (Z.of_int 1) one;
+                          assert_equal (Z.of_int 2) two;
+                          assert_equal (Z.of_int 3) three
+                      | _ -> assert_failure "expected integer product")
+                 | _ -> assert_failure "expected additive left side")
+              | _ -> assert_failure "expected additive left side");
+             (match right.node with
+              | Syntax_ast.Unary
+                (Syntax_ast.Negate, { node = Syntax_ast.Parenthesized inner; _ }) ->
+                (match inner.node with
+                 | Syntax_ast.Binary
+                     (Syntax_ast.Subtract, { node = Syntax_ast.Identifier limit; _ },
+                      { node = Syntax_ast.Integer one_less; _ }) ->
+                     assert_equal "Limit" limit.spelling;
+                     assert_equal (Z.of_int 1) one_less
+                 | _ -> assert_failure "expected Limit - 1")
+              | _ -> assert_failure "expected negated parenthesized right side")
+         | _ -> assert_failure "unexpected expression precedence")
+   | _ -> assert_failure "expected LET Value")
+
+let test_abas_id_03_continuation_spans _ =
+  let program : Syntax_ast.program =
+    a2a_parse ~filename:"continuation.abas"
+      "PROGRAM P\nLET Sum = 1 + _\n  2\nACCEPT\n"
+  in
+  let statement : Syntax_ast.declaration =
+    match program.items with
+    | first :: _ ->
+      (match first with
+    | Syntax_ast.Declaration declaration -> declaration
+       | Syntax_ast.Statement _ -> assert_failure "expected continued LET")
+    | [] -> assert_failure "expected continued LET"
+  in
+  let span : Syntax.span = statement.span in
+  assert_equal 2 span.start.line;
+  assert_equal 1 span.start.column;
+  assert_equal 3 span.stop.line;
+  assert_equal 4 span.stop.column;
+  assert_equal "continuation.abas" span.start.filename;
+  assert_equal "continuation.abas" span.stop.filename;
+  assert_equal 1 program.envelope.span.start.line;
+  assert_equal 1 program.envelope.span.stop.line;
+  assert_equal 4 program.span.stop.line;
+  assert_bool "header and whole-program spans are distinct"
+    (program.envelope.span.stop.line <> program.span.stop.line)
+
+let test_abas_id_03_bindings_and_references _ =
+  let duplicate =
+    "PROGRAM D\nDIM Owner AS Account\nLET owner = 1\nACCEPT\n"
+  in
+  a2a_assert_error ~label:"duplicate" ~filename:"bindings.abas" ~line:3
+    ~column:5 ~code:"ABAS-E2102" duplicate;
+  let undefined_let =
+    "PROGRAM U\nLET Value = MiSsInG\nACCEPT\n"
+  in
+  a2a_assert_error ~label:"undefined LET" ~filename:"bindings.abas" ~line:2
+    ~column:13 ~code:"ABAS-E2103" undefined_let;
+  let undefined_require =
+    "PROGRAM U\nREQUIRE MiSsInG = 1\nACCEPT\n"
+  in
+  a2a_assert_error ~label:"undefined REQUIRE" ~filename:"bindings.abas"
+    ~line:2 ~column:9 ~code:"ABAS-E2103" undefined_require;
+  ignore
+    (a2a_parse ~filename:"bindings.abas"
+        "PROGRAM Forward\nREQUIRE Later = 1\nLET Later = 1\nACCEPT\n" :
+        Syntax_ast.program)
+
+let test_abas_id_03_structural_errors _ =
+  let empty_then =
+    "PROGRAM E\nIF TRUE THEN\nELSE\nREJECT \"no\"\nEND IF\n"
+  in
+  a2a_assert_error ~label:"empty THEN" ~filename:"structure.abas" ~line:2
+    ~column:1 ~code:"ABAS-E2101" empty_then;
+  let empty_else =
+    "PROGRAM E\nIF TRUE THEN\nACCEPT\nELSE\nEND IF\n"
+  in
+  a2a_assert_error ~label:"empty ELSE" ~filename:"structure.abas" ~line:4
+    ~column:1 ~code:"ABAS-E2101" empty_else;
+  let malformed_sources =
+    [
+      ("missing ELSE",
+        "PROGRAM E\nIF TRUE THEN\nACCEPT\nEND IF\n");
+      ("missing END IF",
+        "PROGRAM E\nIF TRUE THEN\nACCEPT\nELSE\nREJECT \"no\"\n");
+      ("missing END SELECT",
+        "PROGRAM E\nSELECT CASE 1\nCASE 1\nACCEPT\n");
+      ("empty CASE",
+        "PROGRAM E\nSELECT CASE 1\nCASE 1\nCASE ELSE\nREJECT \"no\"\nEND SELECT\n");
+      ("malformed CASE",
+        "PROGRAM E\nSELECT CASE 1\nCASE TRUE FALSE\nACCEPT\nEND SELECT\n");
+      ("empty CASE ELSE",
+        "PROGRAM E\nSELECT CASE 1\nCASE 1\nACCEPT\nCASE ELSE\nEND SELECT\n");
+    ]
+  in
+  List.iter
+    (fun (label, source) ->
+      let error = a2a_error ~filename:"structure.abas" source in
+      assert_equal ~msg:(label ^ ": code") "ABAS-E2101" error.code;
+      assert_equal ~msg:(label ^ ": filename") "structure.abas"
+         error.span.start.filename)
+    malformed_sources;
+  a2a_assert_error ~label:"missing LET expression" ~filename:"expression.abas"
+    ~line:2 ~column:8 ~code:"ABAS-E2101"
+    "PROGRAM E\nLET X =\nACCEPT\n";
+  a2a_assert_error ~label:"missing REQUIRE expression" ~filename:"expression.abas"
+    ~line:2 ~column:8 ~code:"ABAS-E2101"
+    "PROGRAM E\nREQUIRE\nACCEPT\n";
+  a2a_assert_error ~label:"missing SELECT CASE expression"
+    ~filename:"expression.abas" ~line:2 ~column:12 ~code:"ABAS-E2101"
+    "PROGRAM E\nSELECT CASE\nCASE 1\nACCEPT\nEND SELECT\n";
+  a2a_assert_error ~label:"missing CASE literal" ~filename:"expression.abas"
+    ~line:3 ~column:5 ~code:"ABAS-E2101"
+    "PROGRAM E\nSELECT CASE 1\nCASE\nACCEPT\nEND SELECT\n";
+  a2a_assert_error ~label:"trailing unary minus" ~filename:"expression.abas"
+    ~line:2 ~column:10 ~code:"ABAS-E2101"
+    "PROGRAM E\nLET X = -\nACCEPT\n"
+
+let test_abas_id_03_terminals_and_unreachable _ =
+  let assert_code label source code =
+    let error = a2a_error ~filename:"control.abas" source in
+    assert_equal ~msg:(label ^ ": code") code error.code;
+    assert_equal ~msg:(label ^ ": filename") "control.abas"
+      error.span.start.filename
+  in
+  assert_code "missing terminal" "PROGRAM M\nREQUIRE TRUE\n" "ABAS-E2105";
+  assert_code "direct after terminal"
+    "PROGRAM M\nACCEPT\nREQUIRE TRUE\n" "ABAS-E2104";
+  assert_code "IF after terminal"
+    "PROGRAM M\nIF TRUE THEN\nACCEPT\nELSE\nREJECT \"no\"\nEND IF\nREQUIRE TRUE\n"
+    "ABAS-E2104";
+  assert_code "SELECT after terminal"
+    "PROGRAM M\nSELECT CASE 1\nCASE 1\nACCEPT\nCASE ELSE\nREJECT \"no\"\nEND SELECT\nREQUIRE TRUE\n"
+    "ABAS-E2104";
+  ignore
+    (a2a_parse ~filename:"control.abas"
+        "PROGRAM M\nIF TRUE THEN\nACCEPT\nELSE\nREJECT \"no\"\nEND IF\n" :
+        Syntax_ast.program);
+  ignore
+    (a2a_parse ~filename:"control.abas"
+        "PROGRAM M\nSELECT CASE 1\nCASE 1\nACCEPT\nCASE ELSE\nREJECT \"no\"\nEND SELECT\n" :
+        Syntax_ast.program)
+
+let rec a2a_expr_shape (expression : Syntax_ast.expr) =
+  match expression.node with
+  | Syntax_ast.Integer value -> "I:" ^ Z.to_string value
+  | Syntax_ast.Boolean value -> "B:" ^ string_of_bool value
+  | Syntax_ast.String value -> "S:" ^ value
+  | Syntax_ast.Identifier identifier -> "N:" ^ identifier.spelling
+  | Syntax_ast.Call (callee, arguments) ->
+      "CALL:" ^ callee.spelling ^ "("
+      ^ String.concat "," (List.map a2a_expr_shape arguments)
+      ^ ")"
+  | Syntax_ast.Transaction_outputs (bound, _) ->
+      "TXOUTPUTS:" ^ Z.to_string bound
+  | Syntax_ast.Field_projection (receiver, field) ->
+      "F(" ^ a2a_expr_shape receiver ^ "." ^ field.spelling ^ ")"
+  | Syntax_ast.Parenthesized inner -> "P(" ^ a2a_expr_shape inner ^ ")"
+  | Syntax_ast.Unary (Syntax_ast.Negate, inner) ->
+      "U(-," ^ a2a_expr_shape inner ^ ")"
+  | Syntax_ast.Unary (Syntax_ast.Positive, inner) ->
+      "U(+," ^ a2a_expr_shape inner ^ ")"
+  | Syntax_ast.Binary (operator, left, right) ->
+      let op =
+         match operator with
+         | Syntax_ast.Multiply -> "*"
+         | Syntax_ast.Divide -> "/"
+         | Syntax_ast.Add -> "+"
+         | Syntax_ast.Subtract -> "-"
+         | Syntax_ast.Equal -> "="
+         | Syntax_ast.Not_equal -> "<>"
+         | Syntax_ast.Less -> "<"
+         | Syntax_ast.Less_equal -> "<="
+         | Syntax_ast.Greater -> ">"
+         | Syntax_ast.Greater_equal -> ">="
+         | Syntax_ast.And -> "AND"
+         | Syntax_ast.Or -> "OR"
+      in
+      "B(" ^ op ^ "," ^ a2a_expr_shape left ^ "," ^ a2a_expr_shape right ^ ")"
+
+let rec a2a_item_shape (item : Syntax_ast.item) =
+  match item with
+  | Syntax_ast.Declaration declaration ->
+      (match declaration.node with
+        | Syntax_ast.Dim (name, type_name) ->
+            "DIM:" ^ name.spelling ^ ":" ^ type_name.spelling
+        | Syntax_ast.Let (name, value) ->
+            "LET:" ^ name.spelling ^ "=" ^ a2a_expr_shape value
+        | Syntax_ast.Const (name, value) ->
+            "CONST:" ^ name.spelling ^ "=" ^ a2a_expr_shape value)
+  | Syntax_ast.Statement statement ->
+      (match statement.node with
+        | Syntax_ast.Require value -> "REQ:" ^ a2a_expr_shape value
+        | Syntax_ast.Accept -> "ACCEPT"
+        | Syntax_ast.Reject message -> "REJECT:" ^ message
+        | Syntax_ast.Assign (name, value) ->
+            "ASSIGN:" ^ name.spelling ^ "=" ^ a2a_expr_shape value
+        | Syntax_ast.Sum_into (value, name) ->
+            "SUM:" ^ a2a_expr_shape value ^ "->" ^ name.spelling
+        | Syntax_ast.If (condition, then_block, else_block) ->
+            "IF:" ^ a2a_expr_shape condition ^ "["
+            ^ a2a_items_shape then_block.items ^ "]["
+            ^ a2a_items_shape else_block.items ^ "]"
+        | Syntax_ast.Select (scrutinee, cases, otherwise) ->
+            let case_shape (arm : Syntax_ast.case_arm) =
+              let pattern =
+                match arm.pattern with
+                | Syntax_ast.Integer_literal value -> "I:" ^ Z.to_string value
+                | Syntax_ast.Boolean_literal value ->
+                    "B:" ^ string_of_bool value
+                | Syntax_ast.String_literal value -> "S:" ^ value
+                | Syntax_ast.Enum_constructor_literal identifier ->
+                    "C:" ^ identifier.spelling
+              in
+              "CASE:" ^ pattern ^ "[" ^ a2a_items_shape arm.body.items ^ "]"
+            in
+            "SELECT:" ^ a2a_expr_shape scrutinee ^ ":"
+            ^ String.concat ";" (List.map case_shape cases)
+            ^ (match otherwise with
+               | None -> ""
+               | Some arm -> ";ELSE:" ^ a2a_items_shape arm.body.items)
+        | Syntax_ast.For_each (name, iterable, body) ->
+            "FOR:" ^ name.spelling ^ ":" ^ a2a_expr_shape iterable ^ "["
+            ^ a2a_items_shape body.items ^ "]")
+
+and a2a_items_shape (items : Syntax_ast.item list) =
+  String.concat "|" (List.map a2a_item_shape items)
+
+let a2a_program_shape (program : Syntax_ast.program) =
+  let kind =
+    match program.envelope.kind with
+    | Syntax_ast.Program -> "PROGRAM"
+    | Syntax_ast.Contract -> "CONTRACT"
+  in
+  kind ^ ":" ^ program.envelope.name.spelling ^ ":"
+  ^ a2a_items_shape program.items
+
+let test_abas_id_03_select_format_roundtrip _ =
+  let source =
+    "program SelectDemo\nlet Status = 1\nselect case STATUS\ncase 1\nreject \"no\"\ncase else\naccept\nend select\n"
+  in
+  let first : Syntax_ast.program = a2a_parse ~filename:"select.abas" source in
+  let formatted = Syntax_format.format first in
+  assert_bool "canonical SELECT" (contains ~affix:"SELECT CASE" formatted);
+  assert_bool "canonical CASE" (contains ~affix:"CASE 1" formatted);
+  assert_bool "canonical END SELECT" (contains ~affix:"END SELECT" formatted);
+  assert_bool "formatter never emits EVALUATE" (not (contains ~affix:"EVALUATE" formatted));
+  let reparsed : Syntax_ast.program =
+    a2a_parse ~filename:"select-roundtrip.abas" formatted
+  in
+  assert_equal (a2a_program_shape first) (a2a_program_shape reparsed);
+  assert_equal formatted (Syntax_format.format reparsed)
+
+let test_abas_id_03_repeat_parse_filenames _ =
+  let source = "PROGRAM Repeat\nLET Value = 1\nACCEPT\n" in
+  let first : Syntax_ast.program = a2a_parse ~filename:"first.abas" source in
+  let second : Syntax_ast.program = a2a_parse ~filename:"second.abas" source in
+  assert_equal (Syntax_format.format first) (Syntax_format.format second);
+  assert_equal "first.abas" first.envelope.span.start.filename;
+  assert_equal "first.abas" first.span.stop.filename;
+  assert_equal "second.abas" second.envelope.span.start.filename;
+  assert_equal "second.abas" second.span.stop.filename
+
+let test_abas_id_03_legacy_surface_route _ =
+  let sources =
+    [
+      ("terminated",
+        "PROGRAM Legacy\nDIM x AS INT = 1\nIF x > 0 THEN\nACCEPT\nELSE\nREJECT no\nEND IF\n");
+      ("optional END IF",
+        "PROGRAM Legacy\nDIM x AS INT = 1\nIF x > 0 THEN\nACCEPT\nELSE\nREJECT no\n");
+    ]
+  in
+  List.iter
+    (fun (label, source) ->
+      match Surface.parse_program source with
+      | Error error -> assert_failure (label ^ ": " ^ error.message)
+      | Ok program ->
+           assert_accept program label;
+           assert_bool (label ^ ": evaluates to unit")
+             (Eval_reference.is_unit_success (Basic_ir.evaluate_program program)))
+    sources
+
 
 let assert_residual_sc_error ~label src =
   let out = Surface.parse_and_compile src in
@@ -5937,10 +6323,1833 @@ let test_w11_b_surface_vesting_paths _ =
        (Eval_reference.evaluate_validator_with_data refund_artifacts
           refund_wrong_signer))
 
+(* ABAS-ID-04: checked canonical contracts and PROGRAM sugar integration. *)
+
+let a3a_parse ~filename source =
+  match Syntax_parser.parse ~filename source with
+  | Ok program -> program
+  | Error error ->
+      assert_failure
+        (Printf.sprintf "A3a parse failed: %s"
+           (Syntax_parser.error_to_string error))
+
+let a3a_parse_error ~filename source =
+  match Syntax_parser.parse ~filename source with
+  | Ok _ -> assert_failure "A3a parse unexpectedly succeeded"
+  | Error error -> error
+
+let a3a_checked ~filename source =
+  match Basic_check.check_source ~filename source with
+  | Ok contract -> contract
+  | Error error ->
+      assert_failure
+        (Printf.sprintf "A3a check failed: %s"
+           (Basic_check.error_to_string error))
+
+let a3a_error ~filename source =
+  match Basic_check.check_source ~filename source with
+  | Ok _ -> assert_failure "A3a check unexpectedly succeeded"
+  | Error error -> error
+
+let a3a_assert_error ~label ~filename ~code ?line ?column source =
+  let error = a3a_error ~filename source in
+  assert_equal ~msg:(label ^ ": code") ~printer:(fun value -> value) code
+    error.code;
+  assert_equal ~msg:(label ^ ": filename") ~printer:(fun value -> value)
+    filename error.span.start.filename;
+  (match line with
+   | None -> ()
+   | Some expected ->
+       assert_equal ~msg:(label ^ ": line") ~printer:string_of_int expected
+         error.span.start.line);
+  (match column with
+   | None -> ()
+   | Some expected ->
+       assert_equal ~msg:(label ^ ": column") ~printer:string_of_int expected
+         error.span.start.column)
+
+let a3a_assert_parse_error ~label ~filename ~code source =
+  let error = a3a_parse_error ~filename source in
+  assert_equal ~msg:(label ^ ": code") ~printer:(fun value -> value) code
+    error.code;
+  assert_equal ~msg:(label ^ ": filename") ~printer:(fun value -> value)
+    filename error.span.start.filename
+
+let a3a_purpose_shape = function
+  | Syntax_ast.Spending -> "SPENDING"
+  | Syntax_ast.Minting -> "MINTING"
+  | Syntax_ast.Certifying -> "CERTIFYING"
+  | Syntax_ast.Rewarding -> "REWARDING"
+  | Syntax_ast.Voting -> "VOTING"
+  | Syntax_ast.Proposing -> "PROPOSING"
+  | Syntax_ast.Unsupported_purpose identifier ->
+      "UNSUPPORTED:" ^ identifier.spelling
+
+let a3a_syntax_shape (program : Syntax_ast.program) =
+  let envelope =
+    match program.envelope.kind with
+    | Syntax_ast.Program -> "PROGRAM"
+    | Syntax_ast.Contract -> "CONTRACT"
+  in
+  let target =
+    match program.target with
+    | None -> ""
+    | Some value ->
+        let spelling =
+          if String.lowercase_ascii value.spelling = "cardano.plutusv3" then
+            "Cardano.PlutusV3"
+          else value.spelling
+        in
+        "TARGET:" ^ spelling
+  in
+  let parameter_shape (parameter : Syntax_ast.parameter) =
+    parameter.name.spelling ^ ":" ^ parameter.type_name.spelling
+  in
+  let validator_shape (validator : Syntax_ast.validator) =
+    "VALIDATOR:" ^ validator.name.spelling ^ ":"
+    ^ a3a_purpose_shape validator.purpose ^ ":"
+    ^ String.concat ","
+        (List.map parameter_shape validator.parameters)
+    ^ ":" ^ a2a_items_shape validator.items
+  in
+  envelope ^ ":" ^ program.envelope.name.spelling ^ ":" ^ target ^ ":"
+  ^ a2a_items_shape program.items ^ ":"
+  ^ String.concat ";" (List.map validator_shape program.validators)
+
+let a3a_binding_kind_shape = function
+  | Basic_core.Parameter -> "PARAMETER"
+  | Basic_core.Dim -> "DIM"
+  | Basic_core.Let -> "LET"
+  | Basic_core.Const -> "CONST"
+  | Basic_core.Loop_variable -> "LOOP_VARIABLE"
+
+let a3a_binding_shape (binding : Basic_core.binding) =
+  binding.declared_name ^ ":" ^ Basic_core.typ_name binding.typ ^ ":"
+  ^ a3a_binding_kind_shape binding.kind
+
+let rec a3a_core_expr_shape (expression : Basic_core.expr) =
+  match expression.node with
+  | Basic_core.Int value -> "I:" ^ Z.to_string value
+  | Basic_core.Bool value -> "B:" ^ string_of_bool value
+  | Basic_core.Name binding -> "N:" ^ a3a_binding_shape binding
+  | Basic_core.Enum_constructor constructor ->
+      "C:" ^ constructor.Basic_core.enum_name ^ "."
+      ^ constructor.Basic_core.name
+  | Basic_core.Signer_present { signers; signer } ->
+      "SIGNER_PRESENT(" ^ a3a_core_expr_shape signers ^ ","
+      ^ a3a_core_expr_shape signer ^ "):Boolean"
+  | Basic_core.Validity_starts_at_or_after { validity_lower; deadline } ->
+      "VALIDITY_STARTS_AT_OR_AFTER(" ^ a3a_core_expr_shape validity_lower
+      ^ "," ^ a3a_core_expr_shape deadline ^ "):Boolean"
+  | Basic_core.Output_paid_to _ | Basic_core.Transaction_signed_by _
+  | Basic_core.Transaction_validity_starts_at_or_after _
+  | Basic_core.Transaction_outputs _ -> "LIVE"
+  | Basic_core.Call (signature, arguments) ->
+      "CALL:" ^ signature.Basic_core.name ^ "("
+      ^ String.concat "," (List.map a3a_core_expr_shape arguments)
+      ^ "):" ^ Basic_core.typ_name signature.return_type
+  | Basic_core.Field_projection (receiver, field) ->
+      "F(" ^ a3a_core_expr_shape receiver ^ "."
+      ^ field.Basic_core.field_name ^ ")"
+  | Basic_core.Parenthesized inner ->
+      "P(" ^ a3a_core_expr_shape inner ^ ")"
+  | Basic_core.Unary (operator, inner) ->
+      let symbol =
+        match operator with
+        | Basic_core.Negate -> "-"
+        | Basic_core.Positive -> "+"
+      in
+      "U(" ^ symbol ^ "," ^ a3a_core_expr_shape inner ^ ")"
+  | Basic_core.Binary (operator, left, right) ->
+      let symbol =
+        match operator with
+        | Basic_core.Multiply -> "*"
+        | Basic_core.Divide -> "/"
+        | Basic_core.Add -> "+"
+        | Basic_core.Subtract -> "-"
+        | Basic_core.Equal -> "="
+        | Basic_core.Not_equal -> "<>"
+        | Basic_core.Less -> "<"
+        | Basic_core.Less_equal -> "<="
+        | Basic_core.Greater -> ">"
+        | Basic_core.Greater_equal -> ">="
+        | Basic_core.And -> "AND"
+        | Basic_core.Or -> "OR"
+      in
+      "B(" ^ symbol ^ "," ^ a3a_core_expr_shape left ^ ","
+      ^ a3a_core_expr_shape right ^ ")"
+
+let rec a3a_core_statement_shape (statement : Basic_core.statement) =
+  match statement.node with
+  | Basic_core.Declare binding -> "DIM:" ^ a3a_binding_shape binding
+  | Basic_core.Assign (binding, value) ->
+      "ASSIGN:" ^ a3a_binding_shape binding ^ "="
+      ^ a3a_core_expr_shape value
+  | Basic_core.Bind (binding, value) ->
+      "BIND:" ^ a3a_binding_shape binding ^ "="
+      ^ a3a_core_expr_shape value
+  | Basic_core.Require value -> "REQ:" ^ a3a_core_expr_shape value
+  | Basic_core.Accept -> "ACCEPT"
+  | Basic_core.Reject message -> "REJECT:" ^ message
+  | Basic_core.If (condition, then_body, else_body) ->
+      "IF:" ^ a3a_core_expr_shape condition ^ "["
+      ^ a3a_core_statements_shape then_body ^ "]["
+      ^ a3a_core_statements_shape else_body ^ "]"
+  | Basic_core.Select (scrutinee, cases, default_body) ->
+      let case_shape (case_arm : Basic_core.case) =
+        "CASE:" ^ a3a_core_expr_shape case_arm.pattern ^ "["
+        ^ a3a_core_statements_shape case_arm.body ^ "]"
+      in
+      "SELECT:" ^ a3a_core_expr_shape scrutinee ^ ":"
+      ^ String.concat ";" (List.map case_shape cases)
+      ^ (match default_body with
+         | None -> ""
+         | Some body -> ";ELSE:" ^ a3a_core_statements_shape body)
+  | Basic_core.For_each (binding, iterable, body) ->
+      "FOR:" ^ a3a_binding_shape binding ^ ":"
+      ^ a3a_core_expr_shape iterable ^ "["
+      ^ a3a_core_statements_shape body ^ "]"
+  | Basic_core.Reduce_transaction_outputs _ -> "REDUCE-LIVE"
+
+and a3a_core_statements_shape statements =
+  String.concat "|"
+    (List.map a3a_core_statement_shape statements)
+
+let a3a_core_shape (contract : Basic_core.contract) =
+  let validator_shape (validator : Basic_core.validator) =
+    validator.name ^ ":" ^ Basic_core.purpose_name validator.purpose ^ ":"
+    ^ String.concat ","
+        (List.map
+           (fun binding -> a3a_binding_shape binding)
+           validator.parameters)
+    ^ ":" ^ a3a_core_statements_shape validator.body
+  in
+  contract.name ^ ":PlutusV3:"
+  ^ String.concat ";" (List.map validator_shape contract.validators)
+
+let test_abas_id_04_canonical_case_format_roundtrip _ =
+  let filename = "mixed-canonical.abas" in
+  let source =
+    "cOnTrAcT MixedCase\n\
+     tArGeT cArDaNo.pLuTuSv3\n\
+     vAlIdAtOr Spend SpEnDiNg\n\
+     pArAmEtEr Amount aS InTeGeR\n\
+     lEt Local = amount + 1\n\
+     rEqUiRe local > 0\n\
+     aCcEpT\n\
+     eNd vAlIdAtOr\n\
+     eNd cOnTrAcT\n"
+  in
+  let first : Syntax_ast.program = a3a_parse ~filename source in
+  let validator =
+    match first.validators with
+    | [ value ] -> value
+    | _ -> assert_failure "expected one canonical validator"
+  in
+  let parameter =
+    match validator.parameters with
+    | [ value ] -> value
+    | _ -> assert_failure "expected one canonical parameter"
+  in
+  let body_item =
+    match validator.items with
+    | item :: _ -> item
+    | [] -> assert_failure "expected validator body"
+  in
+  let body_span =
+    match body_item with
+    | Syntax_ast.Declaration declaration -> declaration.span
+    | Syntax_ast.Statement statement -> statement.span
+  in
+  (match first.target with
+   | Some target -> assert_equal "cArDaNo.pLuTuSv3" target.spelling
+   | None -> assert_failure "canonical target was not preserved");
+  assert_equal "MixedCase" first.envelope.name.spelling;
+  assert_equal "Spend" validator.name.spelling;
+  assert_equal "Amount" parameter.name.spelling;
+  assert_equal "InTeGeR" parameter.type_name.spelling;
+  assert_equal "mixed-canonical.abas"
+    first.envelope.span.start.filename;
+  assert_equal "mixed-canonical.abas" first.span.stop.filename;
+  assert_equal "mixed-canonical.abas" parameter.span.start.filename;
+  assert_equal "mixed-canonical.abas" body_span.start.filename;
+  assert_equal 2
+    (match first.target with
+     | Some target -> target.span.start.line
+     | None -> 0);
+  assert_equal 4 parameter.span.start.line;
+  assert_equal 5 body_span.start.line;
+  let formatted = Syntax_format.format first in
+  assert_bool "canonical target"
+    (contains ~affix:"TARGET Cardano.PlutusV3" formatted);
+  assert_bool "indented parameter"
+    (contains ~affix:"  PARAMETER Amount AS InTeGeR" formatted);
+  assert_bool "indented body" (contains ~affix:"  LET Local = amount + 1" formatted);
+  assert_bool "canonical validator end"
+    (contains ~affix:"END VALIDATOR" formatted);
+  assert_bool "canonical contract end"
+    (contains ~affix:"END CONTRACT" formatted);
+  assert_bool "canonical formatter does not emit EVALUATE"
+    (not (contains ~affix:"EVALUATE" formatted));
+  let reparsed : Syntax_ast.program =
+    a3a_parse ~filename:"mixed-canonical-roundtrip.abas" formatted
+  in
+  assert_equal (a3a_syntax_shape first) (a3a_syntax_shape reparsed);
+  assert_equal formatted (Syntax_format.format reparsed)
+
+let test_abas_id_04_program_sugar_core_shape _ =
+  let program_source =
+    "PROGRAM Same\n\
+     DIM Value AS INTEGER\n\
+     Value = 1\n\
+     ACCEPT\n"
+  in
+  let canonical_source =
+    "CONTRACT Same\n\
+     TARGET Cardano.PlutusV3\n\
+     VALIDATOR Same SPENDING\n\
+     DIM Value AS INTEGER\n\
+     Value = 1\n\
+     ACCEPT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+  in
+  let program_core = a3a_checked ~filename:"program.abas" program_source in
+  let canonical_core =
+    a3a_checked ~filename:"canonical.abas" canonical_source
+  in
+  assert_equal (a3a_core_shape program_core) (a3a_core_shape canonical_core)
+
+let test_abas_id_04_mixed_case_typed_references _ =
+  let source =
+    "CONTRACT References\n\
+     TARGET Cardano.PlutusV3\n\
+     VALIDATOR Verify SPENDING\n\
+     PARAMETER Amount AS InTeGeR\n\
+     LET Local = amount + 1\n\
+     REQUIRE local = AMOUNT\n\
+     ACCEPT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+  in
+  let shape = a3a_core_shape (a3a_checked ~filename:"refs.abas" source) in
+  assert_bool "declared parameter spelling and type"
+    (contains ~affix:"Amount:Integer:PARAMETER" shape);
+  assert_bool "declared local spelling and inferred type"
+    (contains ~affix:"Local:Integer:LET" shape);
+  assert_bool "local reference resolves to declared spelling"
+    (contains ~affix:"N:Local:Integer:LET" shape);
+  assert_bool "parameter references resolve to declared spelling"
+    (contains ~affix:"N:Amount:Integer:PARAMETER" shape)
+
+let test_abas_id_04_z_checked_arithmetic _ =
+  let source =
+    "CONTRACT Huge\n\
+     TARGET Cardano.PlutusV3\n\
+     VALIDATOR Verify SPENDING\n\
+     LET Positive = +1234567890123456789012345678901234567890\n\
+     LET Negative = -1234567890123456789012345678901234567890\n\
+     REQUIRE Positive > Negative\n\
+     ACCEPT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+  in
+  let shape = a3a_core_shape (a3a_checked ~filename:"huge.abas" source) in
+  assert_bool "positive Z literal preserved"
+    (contains ~affix:"U(+,I:1234567890123456789012345678901234567890)" shape);
+  assert_bool "negative Z literal preserved"
+    (contains ~affix:"I:-1234567890123456789012345678901234567890" shape)
+
+let test_abas_id_04_typed_conditions_and_comparisons _ =
+  let source =
+    "CONTRACT Typed\n\
+     TARGET Cardano.PlutusV3\n\
+     VALIDATOR Verify SPENDING\n\
+     PARAMETER Left AS INTEGER\n\
+     PARAMETER Right AS INTEGER\n\
+     PARAMETER Earlier AS POSIXTIME\n\
+     PARAMETER Later AS POSIXTIME\n\
+     PARAMETER KeyA AS PAYMENTKEYHASH\n\
+     PARAMETER KeyB AS PaymentKeyHash\n\
+     PARAMETER BytesA AS BYTESTRING\n\
+     PARAMETER BytesB AS ByteString\n\
+     PARAMETER CredentialA AS CREDENTIAL\n\
+     PARAMETER CredentialB AS Credential\n\
+     REQUIRE Left + Right > 0\n\
+     REQUIRE KeyA = KeyB\n\
+     REQUIRE Earlier <= Later\n\
+     REQUIRE BytesA = BytesB\n\
+     REQUIRE CredentialA = CredentialB\n\
+     REQUIRE TRUE\n\
+     ACCEPT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+  in
+  ignore (a3a_checked ~filename:"typed.abas" source)
+
+let test_abas_id_04_stable_checker_codes _ =
+  let cases =
+    [
+      ( "arithmetic operand mismatch", "ABAS-E2207", 6,
+        "CONTRACT C\nTARGET Cardano.PlutusV3\nVALIDATOR V SPENDING\nLET I = 1\nLET B = TRUE\nREQUIRE I + B > 0\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n" );
+      ( "cross-nominal equality", "ABAS-E2206", 6,
+        "CONTRACT C\nTARGET Cardano.PlutusV3\nVALIDATOR V SPENDING\nPARAMETER Key AS PAYMENTKEYHASH\nPARAMETER CredentialValue AS CREDENTIAL\nREQUIRE Key = CredentialValue\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n" );
+      ( "non-Boolean REQUIRE", "ABAS-E2208", 5,
+        "CONTRACT C\nTARGET Cardano.PlutusV3\nVALIDATOR V SPENDING\nLET I = 1\nREQUIRE I\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n" );
+      ( "non-Boolean IF", "ABAS-E2208", 5,
+        "CONTRACT C\nTARGET Cardano.PlutusV3\nVALIDATOR V SPENDING\nLET I = 1\nIF I THEN\nREQUIRE TRUE\nELSE\nREQUIRE TRUE\nEND IF\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n" );
+      ( "assignment mismatch", "ABAS-E2206", 5,
+        "CONTRACT C\nTARGET Cardano.PlutusV3\nVALIDATOR V SPENDING\nDIM I AS INTEGER\nI = TRUE\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n" );
+      ( "unknown type", "ABAS-E2201", 4,
+        "CONTRACT C\nTARGET Cardano.PlutusV3\nVALIDATOR V SPENDING\nDIM I AS UnknownType\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n" );
+      ( "expression string", "ABAS-E2210", 4,
+        "CONTRACT C\nTARGET Cardano.PlutusV3\nVALIDATOR V SPENDING\nLET Message = \"not an expression\"\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n" );
+    ]
+  in
+  List.iter
+    (fun (label, code, line, source) ->
+      a3a_assert_error ~label ~filename:"codes.abas" ~code ~line source)
+    cases
+
+let test_abas_id_04_scope_collisions _ =
+  let duplicate =
+    "CONTRACT Scope\n\
+     TARGET Cardano.PlutusV3\n\
+     VALIDATOR V SPENDING\n\
+     DIM Name AS INTEGER\n\
+     DIM name AS INTEGER\n\
+     ACCEPT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+  in
+  a3a_assert_error ~label:"same-scope case collision" ~filename:"scope.abas"
+    ~code:"ABAS-E2202" ~line:5 duplicate;
+  let shadow =
+    "CONTRACT Scope\n\
+     TARGET Cardano.PlutusV3\n\
+     VALIDATOR V SPENDING\n\
+     PARAMETER Outer AS INTEGER\n\
+     IF TRUE THEN\n\
+     LET outer = 1\n\
+     ACCEPT\n\
+     ELSE\n\
+     REJECT \"no\"\n\
+     END IF\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+  in
+  a3a_assert_error ~label:"nested visible-binding case collision"
+    ~filename:"scope.abas" ~code:"ABAS-E2203" ~line:6 shadow
+
+let test_abas_id_04_immutable_assignments _ =
+  let sources =
+    [
+      ( "parameter", 5,
+        "CONTRACT Immutable\nTARGET Cardano.PlutusV3\nVALIDATOR V SPENDING\nPARAMETER P AS INTEGER\nP = 1\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n" );
+      ( "LET", 5,
+        "CONTRACT Immutable\nTARGET Cardano.PlutusV3\nVALIDATOR V SPENDING\nLET L = 1\nL = 2\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n" );
+      ( "CONST", 5,
+        "CONTRACT Immutable\nTARGET Cardano.PlutusV3\nVALIDATOR V SPENDING\nCONST C = 1\nC = 2\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n" );
+    ]
+  in
+  List.iter
+    (fun (label, line, source) ->
+      a3a_assert_error ~label ~filename:"immutable.abas"
+        ~code:"ABAS-E2209" ~line source)
+    sources
+
+let test_abas_id_04_assignment_and_reference_flow_errors _ =
+  let use_before =
+    "CONTRACT Flow\n\
+     TARGET Cardano.PlutusV3\n\
+     VALIDATOR V SPENDING\n\
+     DIM Value AS INTEGER\n\
+     REQUIRE Value = 1\n\
+     ACCEPT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+  in
+  a3a_assert_error ~label:"DIM use before assignment" ~filename:"flow.abas"
+    ~code:"ABAS-E2205" ~line:5 use_before;
+  let undefined_assignment =
+    "CONTRACT Flow\n\
+     TARGET Cardano.PlutusV3\n\
+     VALIDATOR V SPENDING\n\
+     Missing = 1\n\
+     ACCEPT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+  in
+  a3a_assert_error ~label:"undefined assignment" ~filename:"flow.abas"
+    ~code:"ABAS-E2204" ~line:4 undefined_assignment;
+  let undefined_reference =
+    "CONTRACT Flow\n\
+     TARGET Cardano.PlutusV3\n\
+     VALIDATOR V SPENDING\n\
+     REQUIRE Missing = 1\n\
+     ACCEPT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+  in
+  a3a_assert_error ~label:"undefined reference" ~filename:"flow.abas"
+    ~code:"ABAS-E2204" ~line:4 ~column:9 undefined_reference
+
+let test_abas_id_04_branch_merge_flow _ =
+  let both_assign =
+    "CONTRACT Branches\n\
+     TARGET Cardano.PlutusV3\n\
+     VALIDATOR V SPENDING\n\
+     DIM Value AS INTEGER\n\
+     IF TRUE THEN\n\
+     Value = 1\n\
+     ELSE\n\
+     Value = 2\n\
+     END IF\n\
+     REQUIRE Value = 1\n\
+     ACCEPT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+  in
+  ignore (a3a_checked ~filename:"branches.abas" both_assign);
+  let one_assign =
+    "CONTRACT Branches\n\
+     TARGET Cardano.PlutusV3\n\
+     VALIDATOR V SPENDING\n\
+     DIM Value AS INTEGER\n\
+     IF TRUE THEN\n\
+     Value = 1\n\
+     ELSE\n\
+     REQUIRE TRUE\n\
+     END IF\n\
+     REQUIRE Value = 1\n\
+     ACCEPT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+  in
+  a3a_assert_error ~label:"only one fall-through branch assigns"
+    ~filename:"branches.abas" ~code:"ABAS-E2205" ~line:10 one_assign;
+  let terminal_and_assign =
+    "CONTRACT Branches\n\
+     TARGET Cardano.PlutusV3\n\
+     VALIDATOR V SPENDING\n\
+     DIM Value AS INTEGER\n\
+     IF TRUE THEN\n\
+     ACCEPT\n\
+     ELSE\n\
+     Value = 1\n\
+     END IF\n\
+     REQUIRE Value = 1\n\
+     ACCEPT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+  in
+  ignore (a3a_checked ~filename:"branches.abas" terminal_and_assign);
+  let branch_local_escape =
+    "CONTRACT Branches\n\
+     TARGET Cardano.PlutusV3\n\
+     VALIDATOR V SPENDING\n\
+     IF TRUE THEN\n\
+     LET BranchLocal = 1\n\
+     ELSE\n\
+     REQUIRE TRUE\n\
+     END IF\n\
+     REQUIRE BranchLocal = 1\n\
+     ACCEPT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+  in
+  a3a_assert_error ~label:"branch-local declaration does not escape"
+    ~filename:"branches.abas" ~code:"ABAS-E2204" ~line:9 branch_local_escape
+
+let test_abas_id_04_terminal_and_unreachable_paths _ =
+  let all_terminal =
+    "CONTRACT Terminals\n\
+     TARGET Cardano.PlutusV3\n\
+     VALIDATOR V SPENDING\n\
+     IF TRUE THEN\n\
+     ACCEPT\n\
+     ELSE\n\
+     REJECT \"no\"\n\
+     END IF\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+  in
+  ignore (a3a_checked ~filename:"terminals.abas" all_terminal);
+  let missing_terminal =
+    "CONTRACT Terminals\n\
+     TARGET Cardano.PlutusV3\n\
+     VALIDATOR V SPENDING\n\
+     REQUIRE TRUE\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+  in
+  a3a_assert_error ~label:"canonical missing terminal"
+    ~filename:"terminals.abas" ~code:"ABAS-E2211" ~line:3 missing_terminal;
+  let after_terminal =
+    "CONTRACT Terminals\n\
+     TARGET Cardano.PlutusV3\n\
+     VALIDATOR V SPENDING\n\
+     ACCEPT\n\
+     REQUIRE TRUE\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+  in
+  a3a_assert_parse_error ~label:"source after terminal"
+    ~filename:"terminals.abas" ~code:"ABAS-E2104" after_terminal
+
+let rec a3a_statement_ids statements =
+  List.concat_map
+    (fun (statement : Basic_core.statement) ->
+      statement.id
+      ::
+      (match statement.node with
+       | Basic_core.If (_, then_body, else_body) ->
+           a3a_statement_ids then_body @ a3a_statement_ids else_body
+       | Basic_core.Select (_, cases, default_body) ->
+           List.concat_map
+             (fun (case_arm : Basic_core.case) ->
+               a3a_statement_ids case_arm.body)
+             cases
+           @
+           (match default_body with
+            | None -> []
+            | Some body -> a3a_statement_ids body)
+       | Basic_core.For_each (_, _, body) -> a3a_statement_ids body
+       | Basic_core.Reduce_transaction_outputs _ -> []
+       | Basic_core.Declare _
+       | Basic_core.Assign _
+       | Basic_core.Bind _
+       | Basic_core.Require _
+       | Basic_core.Accept
+       | Basic_core.Reject _ -> []))
+    statements
+
+let test_abas_id_04_statement_ids_are_recursive_and_deterministic _ =
+  let source =
+    "CONTRACT IDs\n\
+     TARGET Cardano.PlutusV3\n\
+     VALIDATOR V SPENDING\n\
+     DIM Value AS INTEGER\n\
+     IF TRUE THEN\n\
+     Value = 1\n\
+     ELSE\n\
+     SELECT CASE 1\n\
+     CASE 1\n\
+     Value = 2\n\
+     CASE ELSE\n\
+     Value = 3\n\
+     END SELECT\n\
+     END IF\n\
+     ACCEPT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+  in
+  let check_once () =
+    let contract = a3a_checked ~filename:"ids.abas" source in
+    match contract.validators with
+    | [ validator ] -> a3a_statement_ids validator.body
+    | _ -> assert_failure "expected one validator for ID test"
+  in
+  let first = check_once () in
+  let second = check_once () in
+  assert_equal [ 0; 1; 2; 3; 4; 5; 6 ] first;
+  assert_equal first second;
+  assert_equal (List.sort_uniq compare first) first
+
+let test_abas_id_04_diagnostic_format_is_reentrant _ =
+  let source =
+    "CONTRACT Diagnostics\n\
+     TARGET Cardano.PlutusV3\n\
+     VALIDATOR V SPENDING\n\
+     REQUIRE Missing = 1\n\
+     ACCEPT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+  in
+  let formatted filename =
+    Basic_check.error_to_string (a3a_error ~filename source)
+  in
+  let first = formatted "first.abas" in
+  let second = formatted "second.abas" in
+  let again = formatted "first.abas" in
+  assert_equal first again;
+  assert_bool "first diagnostic names only first filename"
+    (contains ~affix:"first.abas" first
+     && not (contains ~affix:"second.abas" first));
+  assert_bool "second diagnostic names only second filename"
+    (contains ~affix:"second.abas" second
+     && not (contains ~affix:"first.abas" second))
+
+let test_abas_id_04_fail_closed_envelopes _ =
+  let parse_cases =
+    [
+      ( "missing TARGET before VALIDATOR",
+        "CONTRACT C\nVALIDATOR V SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n" );
+      ( "malformed keyword purpose",
+        "CONTRACT C\nTARGET Cardano.PlutusV3\nVALIDATOR V TRUE\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n" );
+      ( "no validators",
+        "CONTRACT C\nTARGET Cardano.PlutusV3\nEND CONTRACT\n" );
+      ( "missing END VALIDATOR",
+        "CONTRACT C\nTARGET Cardano.PlutusV3\nVALIDATOR V SPENDING\nACCEPT\nEND CONTRACT\n" );
+      ( "missing END CONTRACT",
+        "CONTRACT C\nTARGET Cardano.PlutusV3\nVALIDATOR V SPENDING\nACCEPT\nEND VALIDATOR\n" );
+      ( "top-level item between validators and end",
+        "CONTRACT C\nTARGET Cardano.PlutusV3\nVALIDATOR V SPENDING\nACCEPT\nEND VALIDATOR\nDIM Ignored AS INTEGER\nEND CONTRACT\n" );
+    ]
+  in
+  List.iter
+    (fun (label, source) ->
+      a3a_assert_parse_error ~label ~filename:"envelope.abas"
+        ~code:"ABAS-E2101" source)
+    parse_cases;
+  let unsupported_target =
+    "CONTRACT C\nTARGET Cardano.PlutusV2\nVALIDATOR V SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+  in
+  a3a_assert_error ~label:"unsupported target" ~filename:"envelope.abas"
+    ~code:"ABAS-E2210" ~line:2 unsupported_target;
+  let unsupported_purpose =
+    "CONTRACT C\nTARGET Cardano.PlutusV3\nVALIDATOR V UNKNOWN\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+  in
+  a3a_assert_error ~label:"unsupported purpose" ~filename:"envelope.abas"
+    ~code:"ABAS-E2210" ~line:3 unsupported_purpose
+
+let test_abas_id_04_legacy_routes _ =
+  test_abas_id_03_legacy_surface_route ()
+
+let a3b_type_shape (declaration : Syntax_ast.type_declaration) =
+  match declaration.node with
+  | Syntax_ast.Enum (name, constructors) ->
+      "ENUM:" ^ name.spelling ^ "("
+      ^ String.concat ","
+          (List.map
+             (fun (value : Syntax_ast.identifier) -> value.spelling)
+             constructors)
+      ^ ")"
+  | Syntax_ast.Record (name, fields) ->
+      "RECORD:" ^ name.spelling ^ "("
+      ^ String.concat ","
+          (List.map
+             (fun (field : Syntax_ast.record_field) ->
+               field.name.spelling ^ ":" ^ field.type_name.spelling)
+             fields)
+      ^ ")"
+  | Syntax_ast.List (name, element, bound, _) ->
+      "LIST:" ^ name.spelling ^ ":" ^ element.spelling ^ ":"
+      ^ Z.to_string bound
+
+let rec a3b_core_type_shape (typ : Basic_core.typ) =
+  match typ with
+  | Basic_core.Integer -> "INTEGER"
+  | Basic_core.Boolean -> "BOOLEAN"
+  | Basic_core.ByteString -> "BYTESTRING"
+  | Basic_core.PosixTime -> "POSIXTIME"
+  | Basic_core.Lovelace -> "LOVELACE"
+  | Basic_core.TxOutput -> "TXOUTPUT"
+  | Basic_core.PaymentKeyHash -> "PAYMENTKEYHASH"
+  | Basic_core.Credential -> "CREDENTIAL"
+  | Basic_core.Enum reference -> "ENUM:" ^ reference.name
+  | Basic_core.Record reference -> "RECORD:" ^ reference.name
+  | Basic_core.List (reference, element, bound) ->
+      "LIST:" ^ reference.name ^ ":" ^ a3b_core_type_shape element ^ ":"
+      ^ Z.to_string bound
+
+let test_abas_id_05_a3b_syntax_type_roundtrip _ =
+  let source =
+    "CONTRACT Types\n\
+     TARGET Cardano.PlutusV3\n\
+     TYPE Status AS ENUM (Open, Closed)\n\
+     TYPE Account AS RECORD\n\
+     Status AS Status\n\
+     Count AS INTEGER\n\
+     END TYPE\n\
+     TYPE Statuses AS LIST OF Status MAX 256\n\
+     VALIDATOR V SPENDING\n\
+     ACCEPT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+  in
+  let first = a3a_parse ~filename:"a3b-types.abas" source in
+  let first_shape = List.map a3b_type_shape first.type_declarations in
+  assert_equal
+    [ "ENUM:Status(Open,Closed)";
+      "RECORD:Account(Status:Status,Count:INTEGER)";
+      "LIST:Statuses:Status:256" ]
+    first_shape;
+  let status =
+    match first.type_declarations with
+    | { node = Syntax_ast.Enum (_, constructor :: _); span = declaration_span } :: _ ->
+        assert_equal "a3b-types.abas" declaration_span.start.filename;
+        assert_equal 3 declaration_span.start.line;
+        constructor
+    | _ -> assert_failure "expected enum declaration"
+  in
+  assert_equal "Open" status.spelling;
+  assert_equal 3 status.span.start.line;
+  let formatted = Syntax_format.format first in
+  let reparsed = a3a_parse ~filename:"a3b-types-roundtrip.abas" formatted in
+  assert_equal first_shape
+    (List.map a3b_type_shape reparsed.type_declarations);
+  assert_equal formatted (Syntax_format.format reparsed)
+
+let test_abas_id_05_a3b_core_nominal_shapes _ =
+  let source =
+    "CONTRACT CoreTypes\n\
+     TARGET Cardano.PlutusV3\n\
+     TYPE Status AS ENUM (Open, Closed)\n\
+     TYPE Account AS RECORD\n\
+     Count AS INTEGER\n\
+     Status AS Status\n\
+     END TYPE\n\
+     TYPE Statuses AS LIST OF Status MAX 0\n\
+     VALIDATOR V SPENDING\n\
+     PARAMETER AccountValue AS Account\n\
+     PARAMETER Choice AS Status\n\
+     PARAMETER Values AS Statuses\n\
+     DIM Selected AS Status\n\
+     Selected = Open\n\
+     LET Global = Open\n\
+     LET CountValue = AccountValue.Count\n\
+     SELECT CASE Choice\n\
+     CASE Open\n\
+     REJECT \"open\"\n\
+     CASE Closed\n\
+     ACCEPT\n\
+     CASE ELSE\n\
+     REJECT \"other\"\n\
+     END SELECT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+  in
+  let contract = a3a_checked ~filename:"a3b-core.abas" source in
+  let validator =
+    match contract.validators with
+    | [ validator ] -> validator
+    | _ -> assert_failure "expected one A3b validator"
+  in
+  let parameter_shape (binding : Basic_core.binding) =
+    binding.declared_name ^ ":" ^ a3b_core_type_shape binding.typ ^ ":"
+    ^ a3a_binding_kind_shape binding.kind
+  in
+  assert_equal
+    [ "AccountValue:RECORD:Account:PARAMETER";
+      "Choice:ENUM:Status:PARAMETER";
+      "Values:LIST:Statuses:ENUM:Status:0:PARAMETER" ]
+    (List.map parameter_shape validator.parameters);
+  let has_constructor_assignment = ref false in
+  let has_projection = ref false in
+  let has_case_constructor = ref false in
+  List.iter
+    (fun (statement : Basic_core.statement) ->
+      match statement.node with
+      | Basic_core.Assign (_, value) ->
+          (match value.node with
+           | Basic_core.Enum_constructor constructor ->
+               has_constructor_assignment := true;
+               assert_equal "Status" constructor.enum_name;
+               assert_equal 3 constructor.span.start.line;
+               assert_equal 14 value.span.start.line
+           | _ -> ())
+      | Basic_core.Bind (binding, value) ->
+          if binding.declared_name = "Global" then
+            (match value.node with
+             | Basic_core.Enum_constructor constructor ->
+                 assert_equal "Status" constructor.enum_name
+             | _ -> assert_failure "LET constructor did not resolve")
+          else if binding.declared_name = "CountValue" then
+            (match value.node with
+             | Basic_core.Field_projection (receiver, field) ->
+                 has_projection := true;
+                 assert_equal "AccountValue" (Basic_core.binding_name
+                                                (match receiver.node with
+                                                 | Basic_core.Name value -> value
+                                                 | _ -> assert_failure
+                                                           "projection receiver shape"));
+                 assert_equal "Count" field.field_name
+             | _ -> assert_failure "expected record projection")
+      | Basic_core.Select (_, cases, _) ->
+          List.iter
+            (fun (case_arm : Basic_core.case) ->
+              match case_arm.pattern.node with
+              | Basic_core.Enum_constructor constructor ->
+                  has_case_constructor := true;
+                  assert_equal "Status" constructor.enum_name
+              | _ -> assert_failure "expected enum CASE pattern")
+            cases
+      | Basic_core.For_each _
+      | Basic_core.Reduce_transaction_outputs _
+      | Basic_core.Declare _ | Basic_core.Require _ | Basic_core.Accept
+      | Basic_core.Reject _ | Basic_core.If _ -> ())
+    validator.body;
+  assert_bool "assignment resolves expected enum constructor"
+    !has_constructor_assignment;
+  assert_bool "record projection resolves receiver and field" !has_projection;
+  assert_bool "SELECT cases resolve expected enum constructors"
+    !has_case_constructor
+
+let test_abas_id_05_a3b_type_name_and_constructor_errors _ =
+  let checked_error label code source =
+    a3a_assert_error ~label ~filename:"a3b-errors.abas" ~code source
+  in
+  checked_error "case-folded type duplicate" "ABAS-E2213"
+    "CONTRACT C\nTARGET Cardano.PlutusV3\nTYPE Value AS ENUM (A)\nTYPE value AS ENUM (B)\nVALIDATOR V SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n";
+  checked_error "built-in type collision" "ABAS-E2213"
+    "CONTRACT C\nTARGET Cardano.PlutusV3\nTYPE INTEGER AS ENUM (A)\nVALIDATOR V SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n";
+  checked_error "duplicate constructor" "ABAS-E2214"
+    "CONTRACT C\nTARGET Cardano.PlutusV3\nTYPE Status AS ENUM (Open, open)\nVALIDATOR V SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n";
+  checked_error "duplicate record field" "ABAS-E2215"
+    "CONTRACT C\nTARGET Cardano.PlutusV3\nTYPE Account AS RECORD\nName AS INTEGER\nname AS INTEGER\nEND TYPE\nVALIDATOR V SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n";
+  checked_error "unknown constructor" "ABAS-E2216"
+    "CONTRACT C\nTARGET Cardano.PlutusV3\nTYPE Status AS ENUM (Open)\nVALIDATOR V SPENDING\nDIM Choice AS Status\nChoice = Missing\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n";
+  checked_error "ordinary undefined name" "ABAS-E2204"
+    "CONTRACT C\nTARGET Cardano.PlutusV3\nTYPE Status AS ENUM (Open)\nVALIDATOR V SPENDING\nLET Value = Missing\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n";
+  checked_error "ambiguous constructor" "ABAS-E2217"
+    "CONTRACT C\nTARGET Cardano.PlutusV3\nTYPE A AS ENUM (Same)\nTYPE B AS ENUM (same)\nVALIDATOR V SPENDING\nLET Value = SAME\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n";
+  checked_error "expected enum mismatch" "ABAS-E2216"
+    "CONTRACT C\nTARGET Cardano.PlutusV3\nTYPE A AS ENUM (One)\nTYPE B AS ENUM (Two)\nVALIDATOR V SPENDING\nDIM Choice AS A\nChoice = Two\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n";
+  checked_error "constructor assigned to non-enum" "ABAS-E2204"
+    "CONTRACT C\nTARGET Cardano.PlutusV3\nTYPE A AS ENUM (One)\nVALIDATOR V SPENDING\nDIM Count AS INTEGER\nCount = One\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+
+let test_abas_id_05_a3b_bidirectional_equality_and_forward_shapes _ =
+  let equality_source =
+    "CONTRACT Equality\n\
+     TARGET Cardano.PlutusV3\n\
+     TYPE A AS ENUM (Open, Closed)\n\
+     TYPE B AS ENUM (Open, Closed)\n\
+     VALIDATOR V SPENDING\n\
+     PARAMETER status AS A\n\
+     LET first = status = Open\n\
+     LET second = Open = status\n\
+     LET third = status <> Open\n\
+     ACCEPT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+  in
+  let equality = a3a_checked ~filename:"a3b-equality.abas" equality_source in
+  let validator =
+    match equality.validators with
+    | [ validator ] -> validator
+    | _ -> assert_failure "expected one equality validator"
+  in
+  let value name =
+    match
+      List.find_opt
+        (fun (statement : Basic_core.statement) ->
+          match statement.node with
+          | Basic_core.Bind (binding, _) -> binding.declared_name = name
+          | _ -> false)
+        validator.body
+    with
+    | Some { node = Basic_core.Bind (_, value); _ } -> value
+    | _ -> assert_failure ("missing binding " ^ name)
+  in
+  let assert_a_constructor (expression : Basic_core.expr) =
+    match expression.Basic_core.node with
+    | Basic_core.Enum_constructor constructor ->
+        assert_equal "A" constructor.enum_name;
+        assert_equal "A" (Basic_core.typ_name expression.typ)
+    | _ -> assert_failure "expected A constructor"
+  in
+  (match (value "first").node with
+   | Basic_core.Binary (Basic_core.Equal, _, constructor) ->
+       assert_a_constructor constructor
+   | _ -> assert_failure "status = Open did not retain equality shape");
+  (match (value "second").node with
+   | Basic_core.Binary (Basic_core.Equal, constructor, _) ->
+       assert_a_constructor constructor
+   | _ -> assert_failure "Open = status did not retain equality shape");
+  (match (value "third").node with
+   | Basic_core.Binary (Basic_core.Not_equal, _, constructor) ->
+       assert_a_constructor constructor
+   | _ -> assert_failure "status <> Open did not retain inequality shape");
+  let ambiguous_source =
+    "CONTRACT Ambiguous\n\
+     TARGET Cardano.PlutusV3\n\
+     TYPE A AS ENUM (Open, Closed)\n\
+     TYPE B AS ENUM (Open, Closed)\n\
+     VALIDATOR V SPENDING\n\
+     LET x = Open\n\
+     ACCEPT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+  in
+  let ambiguous_error () =
+    a3a_error ~filename:"a3b-ambiguous.abas" ambiguous_source
+  in
+  let first_error = ambiguous_error () in
+  let second_error = ambiguous_error () in
+  assert_equal "ABAS-E2217" first_error.code;
+  assert_equal first_error.code second_error.code;
+  assert_equal first_error.span.start.line second_error.span.start.line;
+  assert_equal first_error.span.start.column second_error.span.start.column;
+  let projection_source =
+    "CONTRACT Projection\n\
+     TARGET Cardano.PlutusV3\n\
+     TYPE Inner AS RECORD\n\
+     Value AS INTEGER\n\
+     END TYPE\n\
+     TYPE Outer AS RECORD\n\
+     InnerValue AS Inner\n\
+     END TYPE\n\
+     VALIDATOR V SPENDING\n\
+     PARAMETER outer AS Outer\n\
+     LET value = outer.InnerValue.Value\n\
+     ACCEPT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+  in
+  let projection =
+    a3a_checked ~filename:"a3b-projection-spans.abas" projection_source
+  in
+  let projection_value =
+    match projection.validators with
+    | [ { body; _ } ] ->
+        (match
+           List.find_opt
+             (fun (statement : Basic_core.statement) ->
+               match statement.node with
+               | Basic_core.Bind (binding, _) ->
+                   binding.declared_name = "value"
+               | _ -> false)
+             body
+         with
+         | Some { node = Basic_core.Bind (_, value); _ } -> value
+         | _ -> assert_failure "missing projection binding")
+    | _ -> assert_failure "unexpected projection validator shape"
+  in
+  (match projection_value.node with
+   | Basic_core.Field_projection
+       ( { node =
+             Basic_core.Field_projection
+               ({ node = Basic_core.Name _; _ }, outer_field);
+           _ },
+         inner_field) ->
+       assert_equal "Integer" (Basic_core.typ_name projection_value.typ);
+       assert_equal "InnerValue" outer_field.field_name;
+       assert_equal "Value" inner_field.field_name;
+       assert_equal 7 outer_field.span.start.line;
+       assert_equal 4 inner_field.span.start.line;
+       assert_equal 11 projection_value.span.start.line;
+       assert_equal 13 projection_value.span.start.column;
+       assert_equal 11 projection_value.span.stop.line
+   | _ -> assert_failure "expected chained projection shape");
+  let forward_source =
+    "CONTRACT Forward\n\
+     TARGET Cardano.PlutusV3\n\
+     TYPE Outer AS RECORD\n\
+     Status AS Status\n\
+     END TYPE\n\
+     TYPE Status AS ENUM (Open)\n\
+     VALIDATOR V SPENDING\n\
+     PARAMETER outer AS Outer\n\
+     LET status = outer.Status\n\
+     ACCEPT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+  in
+  ignore (a3a_checked ~filename:"a3b-forward.abas" forward_source)
+
+let test_abas_id_05_a3b_projection_and_type_errors _ =
+  let checked_error label code source =
+    a3a_assert_error ~label ~filename:"a3b-projection.abas" ~code source
+  in
+  checked_error "unknown type" "ABAS-E2201"
+    "CONTRACT C\nTARGET Cardano.PlutusV3\nVALIDATOR V SPENDING\nPARAMETER Value AS Missing\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n";
+  checked_error "unknown field" "ABAS-E2218"
+    "CONTRACT C\nTARGET Cardano.PlutusV3\nTYPE Account AS RECORD\nCount AS INTEGER\nEND TYPE\nVALIDATOR V SPENDING\nPARAMETER Value AS Account\nLET Missing = Value.Nope\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n";
+  checked_error "non-record projection receiver" "ABAS-E2219"
+    "CONTRACT C\nTARGET Cardano.PlutusV3\nVALIDATOR V SPENDING\nPARAMETER Value AS INTEGER\nLET Missing = Value.Nope\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+
+let test_abas_id_05_a3b_exact_bounds _ =
+  let accepted =
+    "CONTRACT Bounds\n\
+     TARGET Cardano.PlutusV3\n\
+     TYPE Empty AS LIST OF INTEGER MAX 0\n\
+     TYPE Full AS LIST OF INTEGER MAX 256\n\
+     VALIDATOR V SPENDING\n\
+     ACCEPT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+  in
+  ignore (a3a_checked ~filename:"a3b-bounds.abas" accepted);
+  let checked_error label code source =
+    a3a_assert_error ~label ~filename:"a3b-bounds.abas" ~code source
+  in
+  checked_error "negative bound" "ABAS-E2220"
+    "CONTRACT Bounds\nTARGET Cardano.PlutusV3\nTYPE Bad AS LIST OF INTEGER MAX -1\nVALIDATOR V SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n";
+  checked_error "bound above maximum" "ABAS-E2220"
+    "CONTRACT Bounds\nTARGET Cardano.PlutusV3\nTYPE Bad AS LIST OF INTEGER MAX 257\nVALIDATOR V SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n";
+  checked_error "enormous bound" "ABAS-E2220"
+    "CONTRACT Bounds\nTARGET Cardano.PlutusV3\nTYPE Bad AS LIST OF INTEGER MAX 999999999999999999999999999999999999999999\nVALIDATOR V SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+
+let test_abas_id_05_a3b_dependency_cycles _ =
+  let checked_error label code source =
+   a3a_assert_error ~label ~filename:"a3b-bounds.abas" ~code source
+  in
+  checked_error "aliased nested list" "ABAS-E2221"
+    "CONTRACT Nested\nTARGET Cardano.PlutusV3\nTYPE Inner AS LIST OF INTEGER MAX 1\nTYPE Outer AS LIST OF Inner MAX 1\nVALIDATOR V SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n";
+  checked_error "record self-cycle" "ABAS-E2222"
+    "CONTRACT Nested\nTARGET Cardano.PlutusV3\nTYPE Node AS RECORD\nChild AS Node\nEND TYPE\nVALIDATOR V SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n";
+  checked_error "record mutual cycle" "ABAS-E2222"
+    "CONTRACT Nested\nTARGET Cardano.PlutusV3\nTYPE A AS RECORD\nBValue AS B\nEND TYPE\nTYPE B AS RECORD\nAValue AS A\nEND TYPE\nVALIDATOR V SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n";
+  checked_error "list of record containing list" "ABAS-E2221"
+    "CONTRACT Nested\nTARGET Cardano.PlutusV3\nTYPE Values AS LIST OF INTEGER MAX 1\nTYPE Box AS RECORD\nValues AS Values\nEND TYPE\nTYPE Boxes AS LIST OF Box MAX 1\nVALIDATOR V SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+
+let test_abas_id_05_a3b_select_fail_closed _ =
+  let no_else =
+    "CONTRACT SelectContract\n\
+     TARGET Cardano.PlutusV3\n\
+     TYPE Status AS ENUM (Open, Closed)\n\
+     VALIDATOR V SPENDING\n\
+     PARAMETER Choice AS Status\n\
+     SELECT CASE Choice\n\
+     CASE Open\n\
+     ACCEPT\n\
+     CASE Closed\n\
+     ACCEPT\n\
+     END SELECT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+  in
+  a3a_assert_error ~label:"enum SELECT remains fall-through"
+    ~filename:"a3b-select.abas" ~code:"ABAS-E2211" no_else
+
+let test_abas_id_05_a3b_deterministic_reentrant_checking _ =
+  let duplicate =
+    "CONTRACT Repeat\n\
+     TARGET Cardano.PlutusV3\n\
+     TYPE Status AS ENUM (Open, open)\n\
+     VALIDATOR V SPENDING\n\
+     ACCEPT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+  in
+  let error filename =
+    match Basic_check.check_source ~filename duplicate with
+    | Ok _ -> assert_failure "duplicate registry case unexpectedly succeeded"
+    | Error error -> error
+  in
+  let first = error "a3b-first.abas" in
+  let second = error "a3b-second.abas" in
+  let third = error "a3b-first.abas" in
+  assert_equal "ABAS-E2214" first.code;
+  assert_equal first.code second.code;
+  assert_equal first.span.start.line second.span.start.line;
+  assert_equal first.span.start.column second.span.start.column;
+  assert_equal first.span.start.line third.span.start.line;
+  assert_equal first.span.start.column third.span.start.column;
+  assert_equal "a3b-first.abas" third.span.start.filename;
+  assert_equal "a3b-second.abas" second.span.start.filename
+
+(* A3c: canonical typed pure-function foundation. *)
+let a3c_source =
+  "CONTRACT Functions\n\
+   TARGET Cardano.PlutusV3\n\
+   TYPE Status AS ENUM (Open, Closed)\n\
+   FUNCTION Add(left AS Integer, right AS Integer) AS Integer\n\
+     RETURN left + right\n\
+   END FUNCTION\n\
+   FUNCTION Zero() AS Integer\n\
+     RETURN 0\n\
+   END FUNCTION\n\
+   FUNCTION Echo(value AS Status) AS Status\n\
+     RETURN value\n\
+   END FUNCTION\n\
+   VALIDATOR Verify SPENDING\n\
+   PARAMETER State AS Status\n\
+   DIM amount AS Integer\n\
+   LET first = Add(1, 2)\n\
+   CONST second = Zero()\n\
+   amount = Add(first, second)\n\
+   REQUIRE Add(amount, 1) = 4\n\
+   IF Add(1, 2) = 3 THEN\n\
+   amount = 4\n\
+   ELSE\n\
+   amount = 5\n\
+   END IF\n\
+   SELECT CASE Echo(state)\n\
+   CASE Open\n\
+   REQUIRE TRUE\n\
+   CASE ELSE\n\
+   REQUIRE TRUE\n\
+   END SELECT\n\
+   ACCEPT\n\
+   END VALIDATOR\n\
+   END CONTRACT\n"
+
+let a3c_error source =
+  match Basic_check.check_source ~filename:"a3c.abas" source with
+  | Ok _ -> assert_failure "A3c source unexpectedly checked"
+  | Error error -> error
+
+let a3c_parse_error source =
+  match Syntax_parser.parse ~filename:"a3c.abas" source with
+  | Ok _ -> assert_failure "A3c source unexpectedly parsed"
+  | Error error -> error
+
+let a3c_expect_code code source =
+  let error = a3c_error source in
+  assert_equal code error.code;
+  assert_equal "a3c.abas" error.span.start.filename;
+  assert_bool "A3c diagnostic line is useful" (error.span.start.line >= 1);
+  assert_bool "A3c diagnostic column is useful" (error.span.start.column >= 1)
+
+let a3c_expect_parse_code code source =
+  let error = a3c_parse_error source in
+  assert_equal code error.code;
+  assert_equal "a3c.abas" error.span.start.filename;
+  assert_bool "A3c parse diagnostic line is useful"
+    (error.span.start.line >= 1);
+  assert_bool "A3c parse diagnostic column is useful"
+    (error.span.start.column >= 1)
+
+let a3c_with_functions functions body =
+  "CONTRACT C\nTARGET Cardano.PlutusV3\n"
+  ^ functions
+  ^ "VALIDATOR V SPENDING\n"
+  ^ body
+  ^ "ACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+
+let a3c_binary_shape = function
+  | Syntax_ast.Multiply -> "*"
+  | Syntax_ast.Divide -> "/"
+  | Syntax_ast.Add -> "+"
+  | Syntax_ast.Subtract -> "-"
+  | Syntax_ast.Equal -> "="
+  | Syntax_ast.Not_equal -> "<>"
+  | Syntax_ast.Less -> "<"
+  | Syntax_ast.Less_equal -> "<="
+  | Syntax_ast.Greater -> ">"
+  | Syntax_ast.Greater_equal -> ">="
+  | Syntax_ast.And -> "AND"
+  | Syntax_ast.Or -> "OR"
+
+let a3c_unary_shape = function
+  | Syntax_ast.Negate -> "-"
+  | Syntax_ast.Positive -> "+"
+
+let rec a3c_expression_shape (expression : Syntax_ast.expr) =
+  match expression.node with
+  | Syntax_ast.Integer value -> "INTEGER(" ^ Z.to_string value ^ ")"
+  | Syntax_ast.Boolean value -> "BOOLEAN(" ^ string_of_bool value ^ ")"
+  | Syntax_ast.String value -> "STRING(" ^ String.escaped value ^ ")"
+  | Syntax_ast.Identifier identifier -> "NAME(" ^ identifier.spelling ^ ")"
+  | Syntax_ast.Call (callee, arguments) ->
+      "CALL(" ^ callee.spelling ^ ":"
+      ^ String.concat "," (List.map a3c_expression_shape arguments)
+      ^ ")"
+  | Syntax_ast.Transaction_outputs (bound, _) ->
+      "TRANSACTION_OUTPUTS(" ^ Z.to_string bound ^ ")"
+  | Syntax_ast.Field_projection (receiver, field) ->
+      "FIELD(" ^ a3c_expression_shape receiver ^ "." ^ field.spelling ^ ")"
+  | Syntax_ast.Parenthesized inner ->
+      "PAREN(" ^ a3c_expression_shape inner ^ ")"
+  | Syntax_ast.Unary (operator, inner) ->
+      "UNARY(" ^ a3c_unary_shape operator ^ ","
+      ^ a3c_expression_shape inner ^ ")"
+  | Syntax_ast.Binary (operator, left, right) ->
+      "BINARY(" ^ a3c_binary_shape operator ^ ","
+      ^ a3c_expression_shape left ^ "," ^ a3c_expression_shape right ^ ")"
+
+let a3c_literal_shape = function
+  | Syntax_ast.Integer_literal value -> "INTEGER(" ^ Z.to_string value ^ ")"
+  | Syntax_ast.Boolean_literal value -> "BOOLEAN(" ^ string_of_bool value ^ ")"
+  | Syntax_ast.String_literal value -> "STRING(" ^ String.escaped value ^ ")"
+  | Syntax_ast.Enum_constructor_literal identifier ->
+      "CONSTRUCTOR(" ^ identifier.spelling ^ ")"
+
+let a3c_purpose_shape = function
+  | Syntax_ast.Spending -> "SPENDING"
+  | Syntax_ast.Minting -> "MINTING"
+  | Syntax_ast.Certifying -> "CERTIFYING"
+  | Syntax_ast.Rewarding -> "REWARDING"
+  | Syntax_ast.Voting -> "VOTING"
+  | Syntax_ast.Proposing -> "PROPOSING"
+  | Syntax_ast.Unsupported_purpose identifier ->
+      "UNSUPPORTED(" ^ identifier.spelling ^ ")"
+
+let rec a3c_block_shape (block : Syntax_ast.block) =
+  String.concat ";" (List.map a3c_item_shape block.items)
+
+and a3c_item_shape (item : Syntax_ast.item) =
+  match item with
+  | Syntax_ast.Declaration declaration ->
+      (match declaration.node with
+       | Syntax_ast.Dim (name, type_name) ->
+           "DIM(" ^ name.spelling ^ ":" ^ type_name.spelling ^ ")"
+       | Syntax_ast.Let (name, value) ->
+           "LET(" ^ name.spelling ^ "=" ^ a3c_expression_shape value ^ ")"
+       | Syntax_ast.Const (name, value) ->
+           "CONST(" ^ name.spelling ^ "=" ^ a3c_expression_shape value ^ ")")
+  | Syntax_ast.Statement statement ->
+      (match statement.node with
+       | Syntax_ast.Require value ->
+           "REQUIRE(" ^ a3c_expression_shape value ^ ")"
+       | Syntax_ast.Accept -> "ACCEPT"
+       | Syntax_ast.Reject message ->
+           "REJECT(" ^ String.escaped message ^ ")"
+       | Syntax_ast.Assign (name, value) ->
+           "ASSIGN(" ^ name.spelling ^ "=" ^ a3c_expression_shape value ^ ")"
+       | Syntax_ast.Sum_into (value, name) ->
+           "SUM(" ^ a3c_expression_shape value ^ "->" ^ name.spelling ^ ")"
+       | Syntax_ast.If (condition, then_block, else_block) ->
+           "IF(" ^ a3c_expression_shape condition ^ ";"
+           ^ a3c_block_shape then_block ^ ";" ^ a3c_block_shape else_block ^ ")"
+       | Syntax_ast.Select (scrutinee, cases, otherwise) ->
+           let case_shape (arm : Syntax_ast.case_arm) =
+             a3c_literal_shape arm.pattern ^ "{" ^ a3c_block_shape arm.body ^ "}"
+           in
+           let otherwise_shape =
+             match otherwise with
+             | None -> ""
+             | Some arm -> "ELSE{" ^ a3c_block_shape arm.body ^ "}"
+           in
+           "SELECT(" ^ a3c_expression_shape scrutinee ^ ";"
+           ^ String.concat ";" (List.map case_shape cases)
+           ^ ";" ^ otherwise_shape ^ ")"
+       | Syntax_ast.For_each (name, iterable, body) ->
+           "FOR(" ^ name.spelling ^ ":" ^ a3c_expression_shape iterable
+           ^ ";" ^ a3c_block_shape body ^ ")")
+
+let a3c_function_shape (declaration : Syntax_ast.function_declaration) =
+  "FUNCTION(" ^ declaration.name.spelling ^ ":"
+  ^ String.concat ","
+      (List.map
+         (fun (parameter : Syntax_ast.function_parameter) ->
+           parameter.name.spelling ^ ":" ^ parameter.type_name.spelling)
+         declaration.parameters)
+  ^ ")->" ^ declaration.return_type.spelling ^ "="
+  ^ a3c_expression_shape declaration.return_expression
+
+let a3c_program_shape (program : Syntax_ast.program) =
+  let type_shapes = List.map a3b_type_shape program.type_declarations in
+  let function_shapes = List.map a3c_function_shape program.functions in
+  let validator_shape (validator : Syntax_ast.validator) =
+    "VALIDATOR(" ^ validator.name.spelling ^ ":"
+    ^ a3c_purpose_shape validator.purpose ^ ":"
+    ^ String.concat ","
+        (List.map
+           (fun (parameter : Syntax_ast.parameter) ->
+             parameter.name.spelling ^ ":" ^ parameter.type_name.spelling)
+           validator.parameters)
+    ^ "){" ^ String.concat ";" (List.map a3c_item_shape validator.items) ^ "}"
+  in
+  String.concat "|"
+    [ program.envelope.name.spelling;
+      (match program.target with
+       | None -> ""
+       | Some target -> target.spelling);
+      String.concat ";" type_shapes;
+      String.concat ";" function_shapes;
+      String.concat ";" (List.map validator_shape program.validators) ]
+
+let test_abas_id_06_a3c_parse_format_and_core _ =
+  let program = a3a_parse ~filename:"a3c.abas" a3c_source in
+  (match program.functions with
+   | add :: zero :: echo :: [] ->
+       assert_equal "Add" add.name.spelling;
+       (match add.parameters with
+        | [ left; right ] ->
+            assert_equal "left" left.name.spelling;
+            assert_equal "right" right.name.spelling
+        | _ -> assert_failure "Add must have exactly two parameters");
+       assert_equal "Integer" add.return_type.spelling;
+       (match add.return_expression.node with
+        | Syntax_ast.Binary (Syntax_ast.Add, _, _) -> ()
+        | _ -> assert_failure "Add RETURN must preserve expression shape");
+       assert_equal "Zero" zero.name.spelling;
+       assert_equal [] zero.parameters;
+       assert_equal "Echo" echo.name.spelling
+   | _ -> assert_failure "expected Add, Zero, Echo in declaration order");
+  let formatted = Syntax_format.format program in
+  let expected =
+    String.concat "\n"
+      [ "CONTRACT Functions";
+        "TARGET Cardano.PlutusV3";
+        "TYPE Status AS ENUM (Open, Closed)";
+        "FUNCTION Add(left AS Integer, right AS Integer) AS Integer";
+        "  RETURN left + right";
+        "END FUNCTION";
+        "FUNCTION Zero() AS Integer";
+        "  RETURN 0";
+        "END FUNCTION";
+        "FUNCTION Echo(value AS Status) AS Status";
+        "  RETURN value";
+        "END FUNCTION";
+        "VALIDATOR Verify SPENDING";
+        "  PARAMETER State AS Status";
+        "  DIM amount AS Integer";
+        "  LET first = Add(1, 2)";
+        "  CONST second = Zero()";
+        "  amount = Add(first, second)";
+        "  REQUIRE Add(amount, 1) = 4";
+        "  IF Add(1, 2) = 3 THEN";
+        "    amount = 4";
+        "  ELSE";
+        "    amount = 5";
+        "  END IF";
+        "  SELECT CASE Echo(state)";
+        "  CASE Open";
+        "    REQUIRE TRUE";
+        "  CASE ELSE";
+        "    REQUIRE TRUE";
+        "  END SELECT";
+        "  ACCEPT";
+        "END VALIDATOR";
+        "END CONTRACT" ]
+  in
+  assert_equal expected formatted;
+  let reparsed = a3a_parse ~filename:"a3c-roundtrip.abas" formatted in
+  assert_equal (a3c_program_shape program) (a3c_program_shape reparsed);
+  assert_equal formatted (Syntax_format.format reparsed);
+  let contract = a3a_checked ~filename:"a3c.abas" a3c_source in
+  (match contract.functions with
+   | add :: zero :: echo :: [] ->
+       assert_equal "Add" add.signature.name;
+       assert_equal "Integer" (Basic_core.typ_name add.signature.return_type);
+       assert_equal "Zero" zero.signature.name;
+       assert_equal "Status" (Basic_core.typ_name echo.signature.return_type)
+   | _ -> assert_failure "expected typed function definitions");
+  let rec first_call = function
+    | [] -> None
+    | (statement : Basic_core.statement) :: rest ->
+        (match statement.node with
+         | Basic_core.Bind (_, { node = Basic_core.Call (signature, _); _ }) ->
+             Some signature
+         | _ -> first_call rest)
+  in
+  match contract.validators with
+  | [ validator ] ->
+      (match first_call validator.body with
+       | Some signature -> assert_equal "Add" signature.name
+       | None -> assert_failure "LET call missing from typed BasicCore")
+  | _ -> assert_failure "expected one checked validator"
+
+let test_abas_id_06_a3c_header_diagnostics _ =
+  let source header =
+   "CONTRACT C\nTARGET Cardano.PlutusV3\n" ^ header ^ "\n\
+    VALIDATOR V SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+  in
+  let assert_malformed ~column header =
+   let error = a3c_parse_error (source header) in
+   assert_equal Syntax_function_parser.malformed error.code;
+   assert_equal "a3c.abas" error.span.start.filename;
+   assert_equal 3 error.span.start.line;
+   assert_equal column error.span.start.column
+  in
+  assert_malformed ~column:12 "FUNCTION F(value Integer) AS Integer";
+  assert_malformed ~column:21 "FUNCTION F(value AS AS Integer) AS Integer";
+  assert_malformed ~column:12 "FUNCTION F value AS Integer";
+  assert_malformed ~column:32 "FUNCTION F(value AS Integer AS Integer";
+  assert_malformed ~column:30 "FUNCTION F(value AS Integer) Integer";
+  assert_malformed ~column:30 "FUNCTION F(value AS Integer) AS";
+  assert_malformed ~column:28 "FUNCTION F(value AS Integer,) AS Integer"
+
+let test_abas_id_06_a3c_function_eof_and_terminators _ =
+  let prefix = "CONTRACT C\nTARGET Cardano.PlutusV3\n" in
+  let expect source =
+   let error = a3c_parse_error source in
+   assert_equal Syntax_function_parser.missing_end error.code;
+   assert_equal "a3c.abas" error.span.start.filename;
+   assert_bool "missing END FUNCTION has a useful line"
+     (error.span.start.line >= 3);
+   assert_bool "missing END FUNCTION has a useful column"
+     (error.span.start.column >= 1)
+  in
+  expect (prefix ^ "FUNCTION Header() AS Integer\n");
+  expect (prefix ^ "FUNCTION Header() AS Integer\nRETURN 1\n");
+  expect
+   (prefix ^ "FUNCTION Header() AS Integer\nRETURN 1\nEND\n");
+  expect
+   (prefix ^ "FUNCTION Header() AS Integer\nRETURN 1\nEND IF\n");
+  expect
+   (prefix ^ "FUNCTION Header() AS Integer\nRETURN 1\nEND CONTRACT\n");
+  expect
+   (prefix ^ "FUNCTION Header() AS Integer\nRETURN 1\n\
+    VALIDATOR V SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n")
+
+let test_abas_id_06_a3c_nested_and_case_insensitive_calls _ =
+  let functions =
+   "FUNCTION Add(left AS Integer, right AS Integer) AS Integer\n\
+    RETURN left + right\n\
+    END FUNCTION\n\
+    FUNCTION Zero() AS Integer\n\
+    RETURN 0\n\
+    END FUNCTION\n\
+    FUNCTION Nested() AS Integer\n\
+    RETURN Add(Add(1, 2), Zero())\n\
+    END FUNCTION\n"
+  in
+  let contract =
+   a3a_checked ~filename:"a3c-calls.abas"
+     (a3c_with_functions functions "LET value = aDd(1, 2)\n")
+  in
+  (match contract.functions with
+  | _ :: _ :: nested :: [] ->
+      (match nested.body.node with
+       | Basic_core.Call (outer, [ inner; zero ]) ->
+           assert_equal "Add" outer.name;
+           (match inner.node with
+            | Basic_core.Call (inner_signature, [ _; _ ]) ->
+                assert_equal "Add" inner_signature.name
+            | _ -> assert_failure "nested Add call lost its inner call");
+           (match zero.node with
+            | Basic_core.Call (zero_signature, []) ->
+                assert_equal "Zero" zero_signature.name
+            | _ -> assert_failure "nested Zero call lost its zero-argument shape")
+       | _ -> assert_failure "nested call shape was not preserved")
+  | _ -> assert_failure "expected Add, Zero, Nested functions");
+  (match contract.validators with
+  | [ { body = { node = Basic_core.Bind (_, value); _ } :: _; _ } ] ->
+      (match value.node with
+       | Basic_core.Call (signature, [ _; _ ]) ->
+           assert_equal "Add" signature.name
+       | _ -> assert_failure "case-insensitive call did not resolve")
+  | _ -> assert_failure "expected one validator with a call binding")
+
+let test_abas_id_06_a3c_nominal_constructor_propagation _ =
+  let source =
+   "CONTRACT C\n\
+    TARGET Cardano.PlutusV3\n\
+    TYPE Status AS ENUM (Open, Closed)\n\
+    FUNCTION Echo(value AS Status) AS Status\n\
+    RETURN Open\n\
+    END FUNCTION\n\
+    VALIDATOR V SPENDING\n\
+    LET result = Echo(Open)\n\
+    ACCEPT\n\
+    END VALIDATOR\n\
+    END CONTRACT\n"
+  in
+  let contract = a3a_checked ~filename:"a3c-nominal.abas" source in
+  (match contract.functions with
+  | [ { body = { node = Basic_core.Enum_constructor constructor; typ; _ }; _ } ] ->
+      assert_equal "Open" constructor.name;
+      assert_equal "Status" constructor.enum_name;
+      assert_equal "Status" (Basic_core.typ_name typ)
+  | _ -> assert_failure "function return constructor was not typed as Status");
+  (match contract.validators with
+  | [ { body = { node = Basic_core.Bind (_, value); _ } :: _; _ } ] ->
+      (match value.node with
+       | Basic_core.Call (_, [ argument ]) ->
+           (match argument.node with
+            | Basic_core.Enum_constructor constructor ->
+                assert_equal "Status" constructor.enum_name
+            | _ -> assert_failure "call argument constructor lost its expected type")
+       | _ -> assert_failure "Echo call shape was not preserved")
+  | _ -> assert_failure "expected one nominal constructor binding")
+
+let test_abas_id_06_a3c_diamond_and_capture_free_bodies _ =
+  let diamond =
+   "FUNCTION A() AS Integer\n\
+    RETURN B() + C()\n\
+    END FUNCTION\n\
+    FUNCTION B() AS Integer\n\
+    RETURN D()\n\
+    END FUNCTION\n\
+    FUNCTION C() AS Integer\n\
+    RETURN D()\n\
+    END FUNCTION\n\
+    FUNCTION D() AS Integer\n\
+    RETURN 1\n\
+    END FUNCTION\n"
+  in
+  let accepted =
+    a3a_checked ~filename:"a3c-diamond.abas"
+     ("CONTRACT Diamond\nTARGET Cardano.PlutusV3\n" ^ diamond
+      ^ "VALIDATOR V SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n")
+  in
+  assert_equal 4 (List.length accepted.functions);
+  let capture =
+   "CONTRACT C\n\
+    TARGET Cardano.PlutusV3\n\
+    FUNCTION ReadState() AS Integer\n\
+    RETURN state\n\
+    END FUNCTION\n\
+    VALIDATOR V SPENDING\n\
+    PARAMETER state AS Integer\n\
+    ACCEPT\n\
+    END VALIDATOR\n\
+    END CONTRACT\n"
+  in
+  (match Basic_check.check_source ~filename:"a3c-capture.abas" capture with
+  | Ok _ -> assert_failure "FUNCTION unexpectedly captured validator state"
+  | Error error ->
+      assert_equal Basic_check.undefined_name error.code;
+      assert_equal "a3c-capture.abas" error.span.start.filename;
+      assert_equal 4 error.span.start.line;
+      assert_equal 8 error.span.start.column)
+
+let test_abas_id_06_a3c_namespace_policy _ =
+  let collision body =
+   a3c_expect_code Basic_check.function_name_collision
+     (a3c_with_functions
+        (Printf.sprintf "FUNCTION %s() AS Integer\nRETURN 1\nEND FUNCTION\n"
+           body)
+        "")
+  in
+  collision "c";
+  collision "v";
+  a3c_expect_code Basic_check.function_name_collision
+   (a3c_with_functions
+      "TYPE T AS ENUM (One)\nFUNCTION t() AS Integer\nRETURN 1\nEND FUNCTION\n"
+      "");
+  a3c_expect_code Basic_check.function_name_collision
+   (a3c_with_functions
+      "FUNCTION integer() AS Integer\nRETURN 1\nEND FUNCTION\n"
+      "");
+  let source =
+   "CONTRACT Names\n\
+    TARGET Cardano.PlutusV3\n\
+    TYPE Status AS ENUM (Open)\n\
+    FUNCTION Open() AS Status\n\
+    RETURN Open\n\
+    END FUNCTION\n\
+    FUNCTION x() AS Integer\n\
+    RETURN 1\n\
+    END FUNCTION\n\
+    VALIDATOR V SPENDING\n\
+    PARAMETER x AS Integer\n\
+    LET constructor = Open\n\
+    LET call = Open()\n\
+    LET binding = x\n\
+    LET function_call = x()\n\
+    ACCEPT\n\
+    END VALIDATOR\n\
+    END CONTRACT\n"
+  in
+  let contract = a3a_checked ~filename:"a3c-names.abas" source in
+  (match contract.functions with
+  | open_function :: _ ->
+      (match open_function.body.node with
+       | Basic_core.Enum_constructor constructor ->
+           assert_equal "Open" constructor.name
+       | _ -> assert_failure "bare Open in a function is not a constructor")
+  | [] -> assert_failure "missing Open function");
+  (match contract.validators with
+  | [ { body; _ } ] ->
+      let binding name =
+        match
+          List.find_opt
+            (fun (statement : Basic_core.statement) ->
+              match statement.node with
+              | Basic_core.Bind (value, _) -> value.declared_name = name
+              | _ -> false)
+            body
+        with
+        | Some { node = Basic_core.Bind (_, value); _ } -> value
+        | _ -> assert_failure ("missing namespace binding " ^ name)
+      in
+      (match (binding "constructor").node with
+       | Basic_core.Enum_constructor _ -> ()
+       | _ -> assert_failure "bare Open is not a constructor");
+      (match (binding "call").node with
+       | Basic_core.Call (signature, []) -> assert_equal "Open" signature.name
+       | _ -> assert_failure "Open() is not a function call");
+      (match (binding "binding").node with
+       | Basic_core.Name value -> assert_equal "x" value.declared_name
+       | _ -> assert_failure "bare x is not a value binding");
+      (match (binding "function_call").node with
+       | Basic_core.Call (signature, []) -> assert_equal "x" signature.name
+       | _ -> assert_failure "x() is not a function call")
+  | _ -> assert_failure "expected one namespace-policy validator")
+
+let test_abas_id_06_a3c_forward_calls_and_nominal_types _ =
+  let functions =
+    "FUNCTION First() AS Integer\n\
+     RETURN later()\n\
+     END FUNCTION\n\
+     FUNCTION Later() AS Integer\n\
+     RETURN 7\n\
+     END FUNCTION\n\
+     FUNCTION Echo(value AS Status) AS Status\n\
+     RETURN value\n\
+     END FUNCTION\n"
+  in
+  let source =
+    "CONTRACT C\nTARGET Cardano.PlutusV3\nTYPE Status AS ENUM (Open, Closed)\n"
+    ^ functions
+    ^ "VALIDATOR V SPENDING\n"
+    ^ "PARAMETER State AS Status\nREQUIRE first() = 7\n\
+       REQUIRE Echo(state) = state\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+  in
+  let contract =
+    match Basic_check.check_source ~filename:"forward.abas" source with
+    | Ok contract -> contract
+    | Error error -> assert_failure (Basic_check.error_to_string error)
+  in
+  assert_equal 3 (List.length contract.functions);
+  match contract.functions with
+  | first :: _ ->
+      (match first.body.node with
+       | Basic_core.Call (signature, []) ->
+           assert_equal "Later" signature.name;
+           assert_equal Basic_core.Integer signature.return_type
+       | _ -> assert_failure "forward call did not resolve to Later")
+  | [] -> assert_failure "missing forward function"
+
+let test_abas_id_06_a3c_function_diagnostics _ =
+  let base body =
+    a3c_with_functions
+      "FUNCTION Add(value AS Integer) AS Integer\n\
+       RETURN value\n\
+       END FUNCTION\n"
+      body
+  in
+  a3c_expect_code Basic_check.unknown_function
+    (base "REQUIRE Missing(1) = 1\n");
+  a3c_expect_code Basic_check.function_arity_mismatch
+    (base "REQUIRE Add() = 1\n");
+  a3c_expect_code Basic_check.function_argument_mismatch
+    (base "REQUIRE Add(TRUE) = 1\n");
+  a3c_expect_code Basic_check.function_return_mismatch
+    (a3c_with_functions
+       "FUNCTION Bad() AS Boolean\nRETURN 1\nEND FUNCTION\n"
+       "");
+  a3c_expect_code Basic_check.duplicate_function
+    (a3c_with_functions
+       "FUNCTION F() AS Integer\nRETURN 1\nEND FUNCTION\n\
+        FUNCTION f() AS Integer\nRETURN 2\nEND FUNCTION\n"
+       "");
+  a3c_expect_code Basic_check.duplicate_function_parameter
+    (a3c_with_functions
+       "FUNCTION F(left AS Integer, LEFT AS Integer) AS Integer\n\
+        RETURN left\nEND FUNCTION\n"
+       "");
+  a3c_expect_code Basic_check.function_name_collision
+    (a3c_with_functions
+       "TYPE T AS ENUM (One)\nFUNCTION T() AS Integer\nRETURN 1\nEND FUNCTION\n"
+       "");
+  a3c_expect_code Basic_check.function_name_collision
+    (a3c_with_functions
+       "FUNCTION V() AS Integer\nRETURN 1\nEND FUNCTION\n"
+       "")
+
+let test_abas_id_06_a3c_recursion_and_pure_body_diagnostics _ =
+  let direct =
+    a3c_with_functions
+      "FUNCTION Loop() AS Integer\nRETURN loop()\nEND FUNCTION\n"
+      ""
+  in
+  a3c_expect_code Basic_check.recursive_function direct;
+  let mutual =
+    a3c_with_functions
+      "FUNCTION A() AS Integer\nRETURN B()\nEND FUNCTION\n\
+       FUNCTION B() AS Integer\nRETURN a()\nEND FUNCTION\n"
+      ""
+  in
+  a3c_expect_code Basic_check.recursive_function mutual;
+  let prefix = "CONTRACT C\nTARGET Cardano.PlutusV3\n" in
+  a3c_expect_parse_code Syntax_function_parser.missing_return
+    (prefix
+     ^ "FUNCTION Missing() AS Integer\nEND FUNCTION\n\
+        VALIDATOR V SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n");
+  a3c_expect_parse_code Syntax_function_parser.duplicate_return
+    (prefix
+     ^ "FUNCTION Twice() AS Integer\nRETURN 1\nRETURN 2\nEND FUNCTION\n\
+        VALIDATOR V SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n");
+  a3c_expect_parse_code Syntax_function_parser.missing_end
+    (prefix
+     ^ "FUNCTION MissingEnd() AS Integer\nRETURN 1\n\
+        VALIDATOR V SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n");
+  a3c_expect_parse_code Syntax_function_parser.invalid_body
+    (prefix
+     ^ "FUNCTION Impure() AS Integer\nRETURN 1\nACCEPT\nEND FUNCTION\n\
+        VALIDATOR V SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n");
+  a3c_expect_parse_code Syntax_parser.malformed
+    (prefix
+     ^ "FUNCTION Bad() AS Integer\nRETURN Add(1,)\nEND FUNCTION\n\
+        VALIDATOR V SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n")
 
 let suite =
   "adabasic"
   >::: [
+         "A3c: typed function parse, format, and BasicCore shape"
+         >:: test_abas_id_06_a3c_parse_format_and_core;
+         "A3c: malformed function headers are located"
+         >:: test_abas_id_06_a3c_header_diagnostics;
+         "A3c: function EOF and terminator diagnostics"
+         >:: test_abas_id_06_a3c_function_eof_and_terminators;
+         "A3c: nested and case-insensitive calls"
+         >:: test_abas_id_06_a3c_nested_and_case_insensitive_calls;
+         "A3c: nominal constructor expected-type propagation"
+         >:: test_abas_id_06_a3c_nominal_constructor_propagation;
+         "A3c: diamond calls and capture-free function bodies"
+         >:: test_abas_id_06_a3c_diamond_and_capture_free_bodies;
+         "A3c: function namespace collision policy"
+         >:: test_abas_id_06_a3c_namespace_policy;
+         "A3c: forward calls and nominal expected types"
+         >:: test_abas_id_06_a3c_forward_calls_and_nominal_types;
+         "A3c: function resolution diagnostics"
+         >:: test_abas_id_06_a3c_function_diagnostics;
+         "A3c: recursion and pure-body diagnostics"
+         >:: test_abas_id_06_a3c_recursion_and_pure_body_diagnostics;
+         (* ABAS-ID-03: additive located syntax API characterization. *)
+         "ABAS-ID-03: case-insensitive envelopes and references"
+         >:: test_abas_id_03_case_and_literals;
+         "ABAS-ID-03: Z integers, booleans, strings, precedence"
+         >:: test_abas_id_03_numbers_booleans_strings_precedence;
+         "ABAS-ID-03: continuation and envelope/program spans"
+         >:: test_abas_id_03_continuation_spans;
+         "ABAS-ID-03: duplicate, undefined, and forward references"
+         >:: test_abas_id_03_bindings_and_references;
+         "ABAS-ID-03: located structural errors"
+         >:: test_abas_id_03_structural_errors;
+         "ABAS-ID-03: terminal controls and unreachable statements"
+         >:: test_abas_id_03_terminals_and_unreachable;
+         "ABAS-ID-03: SELECT CASE formatter round trip"
+         >:: test_abas_id_03_select_format_roundtrip;
+         "ABAS-ID-03: repeated parsing isolates filenames"
+         >:: test_abas_id_03_repeat_parse_filenames;
+         "ABAS-ID-03: legacy Surface route remains unchanged"
+         >:: test_abas_id_03_legacy_surface_route;
+         "ABAS-ID-04: canonical case, spans, format, and round trip"
+         >:: test_abas_id_04_canonical_case_format_roundtrip;
+         "ABAS-ID-04: PROGRAM sugar matches canonical core shape"
+         >:: test_abas_id_04_program_sugar_core_shape;
+         "ABAS-ID-04: mixed-case typed references preserve declarations"
+         >:: test_abas_id_04_mixed_case_typed_references;
+         "ABAS-ID-04: checked Z positive and negative arithmetic"
+         >:: test_abas_id_04_z_checked_arithmetic;
+         "ABAS-ID-04: typed conditions and nominal comparisons"
+         >:: test_abas_id_04_typed_conditions_and_comparisons;
+         "ABAS-ID-04: stable checker error codes"
+         >:: test_abas_id_04_stable_checker_codes;
+         "ABAS-ID-04: scope duplicate and shadow collisions"
+         >:: test_abas_id_04_scope_collisions;
+         "ABAS-ID-04: immutable parameter LET CONST assignments"
+         >:: test_abas_id_04_immutable_assignments;
+         "ABAS-ID-04: undefined and use-before-assignment errors"
+         >:: test_abas_id_04_assignment_and_reference_flow_errors;
+         "ABAS-ID-04: branch assignment merge"
+         >:: test_abas_id_04_branch_merge_flow;
+         "ABAS-ID-04: terminal and unreachable paths"
+         >:: test_abas_id_04_terminal_and_unreachable_paths;
+         "ABAS-ID-04: recursive deterministic statement IDs"
+         >:: test_abas_id_04_statement_ids_are_recursive_and_deterministic;
+         "ABAS-ID-04: reentrant diagnostic formatting"
+         >:: test_abas_id_04_diagnostic_format_is_reentrant;
+         "ABAS-ID-04: fail-closed envelope shapes"
+         >:: test_abas_id_04_fail_closed_envelopes;
+         "ABAS-ID-04: legacy Surface routes remain unchanged"
+         >:: test_abas_id_04_legacy_routes;
+         "ABAS-ID-05 A3b: TYPE syntax shape and idempotent round trip"
+         >:: test_abas_id_05_a3b_syntax_type_roundtrip;
+         "ABAS-ID-05 A3b: nominal Core shapes and constructor projections"
+         >:: test_abas_id_05_a3b_core_nominal_shapes;
+         "ABAS-ID-05 A3b: type and constructor diagnostics"
+         >:: test_abas_id_05_a3b_type_name_and_constructor_errors;
+         "ABAS-ID-05 A3b: bidirectional equality and forward shapes"
+         >:: test_abas_id_05_a3b_bidirectional_equality_and_forward_shapes;
+         "ABAS-ID-05 A3b: projection and unknown type diagnostics"
+         >:: test_abas_id_05_a3b_projection_and_type_errors;
+         "ABAS-ID-05 A3b: exact collection bounds"
+         >:: test_abas_id_05_a3b_exact_bounds;
+         "ABAS-ID-05 A3b: dependency and cycle validation"
+         >:: test_abas_id_05_a3b_dependency_cycles;
+         "ABAS-ID-05 A3b: SELECT fail-closed terminality"
+         >:: test_abas_id_05_a3b_select_fail_closed;
+         "ABAS-ID-05 A3b: deterministic and reentrant checking"
+         >:: test_abas_id_05_a3b_deterministic_reentrant_checking;
          "ABAS-ID-02: case-insensitive token shapes"
          >:: test_abas_id_02_case_insensitive_shapes;
          "ABAS-ID-02: identifier spelling and keyword classification"

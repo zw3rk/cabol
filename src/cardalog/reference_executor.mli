@@ -1,0 +1,23 @@
+(** C4e planner-certified terminal Count/Sum and typed Integer [>=] execution over
+    C4b reference tables. Residual UPLC lowering remains deferred. *)
+
+include module type of Reference_types
+
+type t = {
+  analysis : Planner.t;
+  cardano_analysis : Cardano_relations.t;
+  relations : relation list;
+  call_checks : call_check list;
+  aggregate_checks : aggregate_check list;
+  comparison_checks : comparison_check list;
+  limitations : limitations;
+}
+
+val execute : Cardano_relations.t -> (t, error) result
+
+val lookup_by_inputs :
+  t -> predicate:string -> inputs:Fact_catalog.value list -> (row list, error) result
+
+val explain : t -> string
+val format_error : error -> string
+val string_of_error : error -> string
