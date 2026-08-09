@@ -18,7 +18,7 @@ let version_string =
 let usage () =
   prerr_endline
     "Usage:\n\
-    \  pascard compile FILE.pascard [-o OUT.uplc] [--source-map] \
+    \  pascard compile FILE.pascard [-o OUT.uplc] [--language-version 1|2] [--source-map] \
      [--cost-report] [--blueprint]\n\
     \  pascard check FILE.pascard\n\
     \  pascard parse FILE.pascard\n\
@@ -102,8 +102,13 @@ let cmd_parse path =
     When [~cost_report], emit one [cost_report_json] line on stdout after
     UPLC (PASC-5). When [~blueprint], emit [blueprint_stub_json] (or a
     one-line error marker when [None]). *)
-let cmd_compile path out_opt ~source_map ~cost_report ~blueprint =
-  let out = Pascard.compile_file path in
+let cmd_compile path out_opt ~source_map ~cost_report ~blueprint ~surface_version =
+  let output_file =
+    match out_opt with
+    | Some output -> Some output
+    | None -> Some (default_uplc_path path)
+  in
+  let out = Pascard.compile_file ~surface_version ~output_file path in
   let emit_stubs () =
     if cost_report then print_endline (Pascard.cost_report_json out);
     if blueprint then
@@ -185,33 +190,48 @@ let cmd_check path =
 
 (** Parse [compile FILE [-o OUT] [--source-map] [--cost-report] [--blueprint]]. *)
 let parse_compile_args (args : string list) :
-    (string * string option * bool * bool * bool, string) result =
-  let rec loop path out source_map cost_report blueprint = function
+    (string * string option * bool * bool * bool * Pascard.surface_version, string) result =
+  let rec loop path out source_map cost_report blueprint version_seen surface_version = function
     | [] -> (
         match path with
         | None -> Error "pascard compile: missing FILE.pascard"
-        | Some p -> Ok (p, out, source_map, cost_report, blueprint))
+        | Some p -> Ok (p, out, source_map, cost_report, blueprint, surface_version))
     | "-o" :: out_path :: rest ->
         if out <> None then Error "pascard compile: duplicate -o"
-        else loop path (Some out_path) source_map cost_report blueprint rest
+        else loop path (Some out_path) source_map cost_report blueprint version_seen surface_version rest
     | "-o" :: [] -> Error "pascard compile: -o requires an argument"
     | "--source-map" :: rest ->
         if source_map then Error "pascard compile: duplicate --source-map"
-        else loop path out true cost_report blueprint rest
+        else loop path out true cost_report blueprint version_seen surface_version rest
     | "--cost-report" :: rest ->
         if cost_report then Error "pascard compile: duplicate --cost-report"
-        else loop path out source_map true blueprint rest
+        else loop path out source_map true blueprint version_seen surface_version rest
     | "--blueprint" :: rest ->
         if blueprint then Error "pascard compile: duplicate --blueprint"
-        else loop path out source_map cost_report true rest
+        else loop path out source_map cost_report true version_seen surface_version rest
+    | "--language-version" :: [] ->
+        Error "pascard compile: --language-version requires 1 or 2"
+    | "--language-version" :: value :: rest ->
+        let selected =
+          match value with
+          | "1" -> Ok Pascard.V1
+          | "2" -> Ok Pascard.V2
+          | _ -> Error (Printf.sprintf "pascard compile: unknown language version %S" value)
+        in
+        (match selected with
+         | Error message -> Error message
+         | Ok version ->
+             if version_seen then
+               Error "pascard compile: duplicate --language-version"
+             else loop path out source_map cost_report blueprint true version rest)
     | flag :: _ when String.length flag > 0 && flag.[0] = '-' ->
         Error (Printf.sprintf "pascard compile: unknown flag %S" flag)
     | file :: rest ->
         if path <> None then
           Error "pascard compile: unexpected extra argument"
-        else loop (Some file) out source_map cost_report blueprint rest
+        else loop (Some file) out source_map cost_report blueprint version_seen surface_version rest
   in
-  loop None None false false false args
+  loop None None false false false false Pascard.V1 args
 
 let main () =
   match Array.to_list Sys.argv with
@@ -236,8 +256,9 @@ let main () =
       | Error msg ->
           prerr_endline msg;
           1
-      | Ok (path, out_opt, source_map, cost_report, blueprint) ->
-          cmd_compile path out_opt ~source_map ~cost_report ~blueprint)
+      | Ok (path, out_opt, source_map, cost_report, blueprint, surface_version) ->
+          cmd_compile path out_opt ~source_map ~cost_report ~blueprint
+            ~surface_version)
   | _ :: other :: _ ->
       prerr_endline
         (Printf.sprintf "pascard: unknown command %S" other);

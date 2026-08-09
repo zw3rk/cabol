@@ -18,6 +18,7 @@
   pascore
   surface_resolve
   surface_bridge
+  canonical_v2
   assign
   lower
   lexer

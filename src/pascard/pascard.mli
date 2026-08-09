@@ -11,6 +11,31 @@ val language_id : string
 (** Frontend version string for this skeleton. *)
 val language_version : string
 
+type surface_version = V1 | V2
+
+module Canonical_v2 : sig
+  type flagship = Fc01 | Fc03
+  type parsed = {
+    surface : Surface_ast.v2_program;
+    typed : Pascore.v2_program;
+  }
+  val parse :
+    ?filename:string -> string -> (parsed, Surface_bridge.error) result
+  val pretty : Surface_ast.v2_program -> string
+  val compile_typed :
+    ?config:Cabol_backend.Backend_config.t ->
+    ?filename:string -> ?output_file:string -> source:string ->
+    Pascore.v2_program -> Cabol_backend.Compile.compile_outcome
+  val compile_source :
+    ?config:Cabol_backend.Backend_config.t ->
+    ?filename:string -> ?output_file:string -> string ->
+    Cabol_backend.Compile.compile_outcome
+  val compile_file :
+    ?config:Cabol_backend.Backend_config.t -> ?output_file:string -> string ->
+    Cabol_backend.Compile.compile_outcome
+  val flagship : Pascore.v2_program -> (flagship, string) result
+end
+
 (** {1 Host IR} *)
 
 module Ast : sig
@@ -547,6 +572,7 @@ val compile_program :
 val compile_source :
   ?config:Cabol_backend.Backend_config.t ->
   ?purpose:Cabol_kernel.Script_context.purpose option ->
+  ?surface_version:surface_version ->
   string ->
   Cabol_backend.Compile.compile_outcome
 
@@ -556,6 +582,8 @@ val compile_source :
 val compile_file :
   ?config:Cabol_backend.Backend_config.t ->
   ?purpose:Cabol_kernel.Script_context.purpose option ->
+  ?surface_version:surface_version ->
+  ?output_file:string ->
   string ->
   Cabol_backend.Compile.compile_outcome
 

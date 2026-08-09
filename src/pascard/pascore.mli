@@ -112,3 +112,50 @@ type program = {
 val expr_span : expr -> Surface_ast.span
 val statement_span : statement -> Surface_ast.span
 val equal_semantic : program -> program -> bool
+
+(** Typed P5 bounded-set IR.  This is intentionally separate from the
+    scalar P3 program so all existing v1 semantic identities remain frozen. *)
+type bounded_set = {
+  id : int;
+  spelling : string;
+  element : scalar;
+  capacity : int;
+  span : Surface_ast.span;
+}
+
+type set_value = {
+  name : string;
+  typ : bounded_set;
+  elements : string list;
+  span : Surface_ast.span;
+}
+
+type v2_predicate =
+  | V2_signed_by of { context : binding; signer : string; span : Surface_ast.span }
+  | V2_validity_starts_at_or_after of { context : binding; deadline : int; span : Surface_ast.span }
+  | V2_value_paid_to_at_least of { context : binding; beneficiary : string; amount : int; span : Surface_ast.span }
+  | V2_unique_count_at_least of {
+      context : binding;
+      set_value : set_value;
+      runtime_bound : int;
+      threshold : int;
+      span : Surface_ast.span;
+      runtime_bound_span : Surface_ast.span;
+      threshold_span : Surface_ast.span;
+    }
+
+type v2_statement =
+  | V2_accept of Surface_ast.span
+  | V2_require of v2_predicate * Surface_ast.span
+
+type v2_program = {
+  name : string;
+  name_span : Surface_ast.span;
+  parameters : binding list;
+  sets : bounded_set list;
+  constants : set_value list;
+  body : v2_statement list;
+  span : Surface_ast.span;
+}
+
+val equal_v2_semantic : v2_program -> v2_program -> bool

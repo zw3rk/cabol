@@ -11,6 +11,8 @@ let language_id = "pascard"
 (* W5 / PASC-6 freeze stamp (matches examples/pascard/AUDIT-FREEZE.md). *)
 let language_version = "0.1.0-rc1"
 
+type surface_version = V1 | V2
+
 (** Surface schema → kernel [Schema.t] (field order preserved). *)
 let schema_to_kernel (s : Ast.schema_decl) : Cabol_kernel.Schema.t =
   Cabol_kernel.Schema.make ~name:s.schema_name ~version:s.schema_version
@@ -795,9 +797,11 @@ let compile_parsed_source ?config ?purpose (src : string)
 (** C01 step 5: parse line-oriented source, then [compile_program].
 
     Parse failure → [artifacts = None] + [PC-PARSE] Error diagnostic. *)
-let compile_source ?config ?purpose (src : string) :
+let compile_source ?config ?purpose ?(surface_version = V1) (src : string) :
     Compile.compile_outcome =
-  match Parse.of_string src with
+  match surface_version with
+  | V2 -> Canonical_v2.compile_source ?config src
+  | V1 -> match Parse.of_string src with
   | Ok prog -> compile_parsed_source ?config ?purpose src prog
   | Error msg -> (
       (* Keep the compatibility parser as the precise guard for malformed
@@ -817,7 +821,7 @@ let compile_source ?config ?purpose (src : string) :
 (** Parse [path] then [compile_program].
 
     I/O or parse failure → [artifacts = None] + [PC-PARSE] Error. *)
-let compile_file ?config ?purpose (path : string) :
+let compile_file ?config ?purpose ?(surface_version = V1) ?output_file (path : string) :
     Compile.compile_outcome =
   match
     try Ok (In_channel.with_open_text path In_channel.input_all) with
@@ -832,7 +836,10 @@ let compile_file ?config ?purpose (path : string) :
               ~language_id ~origin:Diagnostic.Parser ();
           ];
       }
-  | Ok src -> compile_source ?config ?purpose src
+  | Ok src ->
+      (match surface_version with
+       | V1 -> compile_source ?config ?purpose ~surface_version src
+       | V2 -> Canonical_v2.compile_source ?config ~filename:path ?output_file src)
 
 (** [Let ("x", Int n, Seq (Require (Eq (Var "x", Int n), …), Accept))].
 

@@ -151,6 +151,68 @@ type program = {
   span : span;
 }
 
+(** The explicit P5 entry production.  It is kept separate from the legacy
+    host AST so selecting v2 cannot accidentally change v1 parsing. *)
+type v2_set_decl = {
+  name : ident;
+  element : type_ref;
+  capacity : Z.t;
+  capacity_span : span;
+  span : span;
+}
+
+type v2_const_decl = {
+  name : ident;
+  typ : type_ref;
+  elements : expr list;
+  span : span;
+}
+
+type v2_requirement =
+  | V2_signed_by of {
+      context : ident;
+      tx : ident;
+      signer : expr;
+      span : span;
+    }
+  | V2_validity_starts_at_or_after of {
+      context : ident;
+      validity : ident;
+      deadline : expr;
+      span : span;
+    }
+  | V2_value_paid_to_at_least of {
+      context : ident;
+      tx : ident;
+      beneficiary : expr;
+      amount : expr;
+      span : span;
+    }
+  | V2_unique_count_at_least of {
+      context : ident;
+      tx : ident;
+      signatories : ident;
+      runtime_bound : Z.t;
+      runtime_bound_span : span;
+      set_name : ident;
+      threshold : Z.t;
+      threshold_span : span;
+      span : span;
+    }
+
+type v2_statement =
+  | V2_accept of span
+  | V2_require of { requirement : v2_requirement; span : span }
+
+type v2_program = {
+  name : ident;
+  parameters : parameter list;
+  sets : v2_set_decl list;
+  constants : v2_const_decl list;
+  body : v2_statement list;
+  span : span;
+}
+
 type diagnostic = {
   code : string;
   primary : span;

@@ -9,4 +9,5 @@ module Host_eval = Host_eval
 module Host_codec = Host_codec
 module Bound_coll = Bound_coll
 module Residual_sc = Residual_sc
+module Canonical_v2 = Canonical_v2
 include Smoke

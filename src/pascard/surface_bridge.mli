@@ -17,3 +17,8 @@ val of_string :
   ?filename:string -> string -> (Pascore.program, error) result
 
 val error_to_string : error -> string
+
+(** Explicit located P5 entry production.  This is not used by the frozen v1
+    parser; it consumes the Pascal-shaped v2 tokens structurally. *)
+val of_v2_string :
+  ?filename:string -> string -> (Surface_ast.v2_program, error) result

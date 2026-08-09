@@ -563,3 +563,273 @@ let resolve program =
       Error
         [ diagnostic "PASC-P3-E999" program.S.span
             "internal P3 resolution failure; no typed program was produced" ]
+
+let v2_diagnostic ?related code primary message : S.diagnostic =
+  { code; primary; message; related }
+
+let v2_int _span value =
+  if Z.fits_int value then Some (Z.to_int value) else None
+
+let v2_type_name = function
+  | S.Scalar S.PaymentKeyHash -> "PaymentKeyHash"
+  | S.Scalar S.ScriptContext -> "ScriptContext"
+  | S.Scalar S.Integer -> "Integer"
+  | S.Scalar S.Boolean -> "Boolean"
+  | S.Scalar S.Lovelace -> "Lovelace"
+  | S.Scalar S.PosixTime -> "PosixTime"
+  | S.Named name -> name.S.spelling
+
+let resolve_v2 (program : S.v2_program) =
+  let key = String.lowercase_ascii in
+  let diagnostics = ref [] in
+  let add ?related code primary message =
+    diagnostics := v2_diagnostic ?related code primary message :: !diagnostics
+  in
+  let find_ident name names =
+    List.find_opt (fun (candidate, _) -> String.equal (key candidate) (key name)) names
+    |> Option.map snd
+  in
+  let set_entries =
+    List.mapi
+      (fun id (decl : S.v2_set_decl) ->
+        let entry = (decl.name.S.spelling, (id, decl)) in
+        entry)
+      program.S.sets
+  in
+  let rec duplicate_sets seen = function
+    | [] -> ()
+    | (decl : S.v2_set_decl) :: rest ->
+        if List.exists (fun name -> String.equal name (key decl.S.name.S.spelling)) seen then
+          let previous =
+            List.find (fun prior -> String.equal (key prior.S.name.S.spelling)
+                                  (key decl.S.name.S.spelling)) program.S.sets
+          in
+          add ~related:previous.S.name.S.span "PASC-P5-E001"
+            decl.S.name.S.span
+            (Printf.sprintf "duplicate bounded-set type %S" decl.S.name.S.spelling)
+        else duplicate_sets (key decl.S.name.S.spelling :: seen) rest
+  in
+  duplicate_sets [] program.S.sets;
+  let set_types =
+    List.map
+      (fun ((id, decl) : int * S.v2_set_decl) ->
+        let capacity_ok =
+          match v2_int decl.S.capacity_span decl.S.capacity with
+          | Some capacity when capacity >= 1 && capacity <= 3 -> Some capacity
+          | _ -> None
+        in
+        (match capacity_ok with
+         | None ->
+             add "PASC-P5-E007" decl.S.capacity_span
+               "bounded-set capacity must be between 1 and 3"
+         | Some _ -> ());
+        (match decl.S.element with
+         | S.Scalar S.PaymentKeyHash -> ()
+         | element ->
+             add "PASC-P5-E005" decl.S.span
+               (Printf.sprintf "bounded-set element type must be PaymentKeyHash, got %s"
+                  (v2_type_name element)));
+        let capacity = Option.value capacity_ok ~default:1 in
+        (key decl.S.name.S.spelling,
+         { P.id = id; spelling = decl.S.name.S.spelling; element = P.PaymentKeyHash;
+           capacity; span = decl.S.span }))
+      (List.map (fun (name, (id, decl)) -> (id, decl)) set_entries)
+  in
+  let parameter_scope, parameters =
+    List.mapi
+      (fun id (parameter : S.parameter) ->
+        let typ =
+          match parameter.S.typ with
+          | S.Scalar S.ScriptContext -> P.Scalar P.ScriptContext
+          | other ->
+              add "PASC-P5-E003" parameter.S.name.S.span
+                (Printf.sprintf "v2 context parameter must be ScriptContext, got %s"
+                   (v2_type_name other));
+              P.Scalar P.Integer
+        in
+        let binding =
+          { P.id = id; spelling = parameter.S.name.S.spelling; typ; immutable = true;
+            declaration_span = parameter.S.span }
+        in
+        (key parameter.S.name.S.spelling, binding), binding)
+      program.S.parameters
+    |> List.split
+  in
+  if List.length program.S.parameters <> 1 then
+    add "PASC-P5-E012" program.S.span
+      "v2 requires exactly one ScriptContext parameter";
+  let context_binding =
+    match find_ident "context" parameter_scope with
+    | Some binding -> binding
+    | None ->
+        (match program.S.parameters with
+         | parameter :: _ ->
+             add "PASC-P5-E002" parameter.S.name.S.span
+               "unknown v2 context parameter; expected Context"
+         | [] -> add "PASC-P5-E002" program.S.span "missing v2 context parameter");
+        { P.id = -1; spelling = "Context"; typ = P.Scalar P.ScriptContext;
+          immutable = true; declaration_span = program.S.span }
+  in
+  let normalize elements =
+    let rec loop seen result = function
+      | [] -> List.rev result
+      | element :: rest ->
+          let normalized = key element in
+          if List.mem normalized seen then loop seen result rest
+          else loop (normalized :: seen) (element :: result) rest
+    in
+    loop [] [] elements
+  in
+  let constants =
+    List.map
+      (fun (constant : S.v2_const_decl) ->
+        let set_type =
+          match constant.S.typ with
+          | S.Named name -> (
+              match find_ident name.S.spelling set_types with
+              | Some (_, typ) -> typ
+              | None ->
+                  add "PASC-P5-E004" name.S.span
+                    (Printf.sprintf "unknown bounded-set type %S" name.S.spelling);
+                  { P.id = -1; spelling = name.S.spelling;
+                    element = P.PaymentKeyHash; capacity = 1; span = name.S.span })
+          | typ ->
+              add "PASC-P5-E004" constant.S.span
+                (Printf.sprintf "constant type %s is not a bounded set" (v2_type_name typ));
+              { P.id = -1; spelling = v2_type_name typ;
+                element = P.PaymentKeyHash; capacity = 1; span = constant.S.span }
+        in
+        let raw_elements =
+          List.filter_map
+            (function
+              | S.Payment_key_hash_literal { value; _ } -> Some value
+              | expr ->
+                  add "PASC-P5-E005" (S.span_of_expr expr)
+                    "bounded-set members must have type PaymentKeyHash";
+                  None)
+            constant.S.elements
+        in
+        if List.length constant.S.elements > set_type.P.capacity then
+          add "PASC-P5-E008" constant.S.span
+            (Printf.sprintf "initializer contains %d raw member(s), capacity is %d"
+               (List.length constant.S.elements) set_type.P.capacity);
+        let elements = normalize raw_elements in
+        if elements = [] then
+          add "PASC-P5-E006" constant.S.span "configured bounded set must not be empty";
+        { P.name = constant.S.name.S.spelling; typ = set_type; elements;
+          span = constant.S.span })
+      program.S.constants
+  in
+  let rec duplicate_constants seen = function
+    | [] -> ()
+    | (constant : P.set_value) :: rest ->
+        if List.mem (key constant.P.name) seen then
+          add "PASC-P5-E001" constant.P.span
+            (Printf.sprintf "duplicate configured set constant %S" constant.P.name)
+        else duplicate_constants (key constant.P.name :: seen) rest
+  in
+  duplicate_constants [] constants;
+  let find_constant name =
+    List.find_opt (fun (constant : P.set_value) -> String.equal (key constant.P.name) (key name)) constants
+  in
+  let expect_context ident =
+    match find_ident ident.S.spelling parameter_scope with
+    | Some binding when binding.P.typ = P.Scalar P.ScriptContext -> binding
+    | Some binding ->
+        add "PASC-P5-E003" ident.S.span
+          (Printf.sprintf "context %S has type %s, expected ScriptContext"
+             ident.S.spelling (typ_name binding.P.typ));
+        binding
+    | None ->
+        add "PASC-P5-E002" ident.S.span
+          (Printf.sprintf "unknown context %S" ident.S.spelling);
+        context_binding
+  in
+  let expect_pkh expr =
+    match expr with
+    | S.Payment_key_hash_literal { value; _ } -> value
+    | _ ->
+        add "PASC-P5-E005" (S.span_of_expr expr)
+          "expected a PaymentKeyHash element";
+        "<invalid>"
+  in
+  let expect_int expr =
+    match expr with
+    | S.Integer_literal { value; span } ->
+        (match v2_int span value with
+         | Some n -> n
+         | None ->
+             add "PASC-P5-E009" span "integer literal is out of range";
+             0)
+    | _ ->
+        add "PASC-P5-E005" (S.span_of_expr expr) "expected an integer literal";
+        0
+  in
+  let resolve_requirement = function
+    | S.V2_signed_by { context; signer; span; _ } ->
+        P.V2_signed_by { context = expect_context context; signer = expect_pkh signer; span }
+    | S.V2_validity_starts_at_or_after { context; deadline; span; _ } ->
+        P.V2_validity_starts_at_or_after
+          { context = expect_context context; deadline = expect_int deadline; span }
+    | S.V2_value_paid_to_at_least { context; beneficiary; amount; span; _ } ->
+        P.V2_value_paid_to_at_least
+          { context = expect_context context; beneficiary = expect_pkh beneficiary;
+            amount = expect_int amount; span }
+    | S.V2_unique_count_at_least
+        { context; runtime_bound; runtime_bound_span; set_name; threshold;
+          threshold_span; span; _ } ->
+        let set_value =
+          match find_constant set_name.S.spelling with
+          | Some value -> value
+          | None ->
+              add "PASC-P5-E004" set_name.S.span
+                (Printf.sprintf "unknown configured bounded set %S" set_name.S.spelling);
+              { P.name = set_name.S.spelling;
+                typ = { P.id = -1; spelling = set_name.S.spelling;
+                        element = P.PaymentKeyHash; capacity = 1; span = set_name.S.span };
+                elements = []; span = set_name.S.span }
+        in
+        let runtime_bound =
+          match v2_int runtime_bound_span runtime_bound with
+          | Some n -> n
+          | None -> add "PASC-P5-E010" runtime_bound_span "runtime signatory bound is out of range"; 0
+        in
+        let threshold =
+          match v2_int threshold_span threshold with
+          | Some n -> n
+          | None -> add "PASC-P5-E009" threshold_span "threshold is out of range"; 0
+        in
+        if runtime_bound <= 0 || runtime_bound > 8 then
+          add "PASC-P5-E010" runtime_bound_span "runtime signatory bound must be between 1 and 8";
+        if threshold <= 0 || threshold > List.length set_value.P.elements then
+          add "PASC-P5-E009" threshold_span
+            "threshold must be positive and no greater than the normalized configured cardinality";
+        P.V2_unique_count_at_least
+          { context = expect_context context; set_value; runtime_bound; threshold;
+            span; runtime_bound_span; threshold_span }
+  in
+  let body =
+    List.map
+      (function
+        | S.V2_accept span -> P.V2_accept span
+        | S.V2_require { requirement; span } ->
+            P.V2_require (resolve_requirement requirement, span))
+      program.S.body
+  in
+  let body_shape_ok =
+    match body with
+    | [ P.V2_require (P.V2_unique_count_at_least _, _); P.V2_accept _ ] -> true
+    | [ P.V2_require (P.V2_signed_by _, _);
+        P.V2_require (P.V2_validity_starts_at_or_after _, _);
+        P.V2_require (P.V2_value_paid_to_at_least _, _); P.V2_accept _ ] -> true
+    | _ -> false
+  in
+  if not body_shape_ok then
+    add "PASC-P5-E012" program.S.span
+      "wrong canonical v2 statement shape";
+  let diagnostics = List.rev !diagnostics in
+  if diagnostics <> [] then Error diagnostics
+  else
+    Ok { P.name = program.S.name.S.spelling; name_span = program.S.name.S.span;
+         parameters; sets = List.map snd set_types; constants; body;
+         span = program.S.span }

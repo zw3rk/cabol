@@ -51,6 +51,283 @@ let error_to_string = function
   | Diagnostics diagnostics ->
       String.concat "; " (List.map S.diagnostic_to_string diagnostics)
 
+let v2_error ?(code = "PASC-P5-E010") span message =
+  Diagnostics [ { S.code; primary = span; message; related = None } ]
+
+let v2_position (p : Lexing.position) : S.position =
+  { S.offset = p.pos_cnum; line = p.pos_lnum;
+    column = (p.pos_cnum - p.pos_bol) + 1 }
+
+let v2_tokenize ~filename source =
+  let lexbuf = Lexing.from_string source in
+  lexbuf.lex_curr_p <- { lexbuf.lex_curr_p with pos_fname = filename };
+  let rec loop tokens =
+    let token = Lexer.token lexbuf in
+    let span =
+      { S.filename = filename;
+        start_pos = v2_position (Lexing.lexeme_start_p lexbuf);
+        end_pos = v2_position (Lexing.lexeme_end_p lexbuf) }
+    in
+    match token with
+    | Parser.EOF -> List.rev ({ token; span } :: tokens)
+    | Parser.NEWLINE -> loop tokens
+    | _ -> loop ({ token; span } :: tokens)
+  in
+  loop []
+
+let v2_ident_ci expected token =
+  match token.token with
+  | Parser.IDENT actual ->
+      String.equal (String.lowercase_ascii actual) expected
+  | _ -> false
+
+let v2_ident token =
+  match token.token with
+  | Parser.IDENT spelling -> Ok { S.spelling; span = token.span }
+  | _ -> Error (v2_error ~code:"PASC-P5-E010" token.span "expected an identifier")
+
+let v2_take ~what predicate cursor =
+  match cursor with
+  | token :: rest when predicate token -> Ok (token, rest)
+  | token :: _ ->
+      Error
+        (v2_error token.span
+           (Printf.sprintf "expected %s" what))
+  | [] ->
+      Error
+        (v2_error
+           { S.filename = "<input>";
+             start_pos = { offset = 0; line = 1; column = 1 };
+             end_pos = { offset = 0; line = 1; column = 1 } }
+           (Printf.sprintf "expected %s before end of input" what))
+
+let v2_take_ident ~what cursor =
+  let* token, rest = v2_take ~what (fun t -> match t.token with Parser.IDENT _ -> true | _ -> false) cursor in
+  let* ident = v2_ident token in
+  Ok (ident, rest)
+
+let v2_take_ci ~what expected cursor =
+  let* token, rest = v2_take ~what (v2_ident_ci expected) cursor in
+  Ok (token, rest)
+
+let v2_span first last =
+  { S.filename = first.S.span.filename;
+    start_pos = first.S.span.start_pos; end_pos = last.S.span.end_pos }
+
+let v2_eof_span () =
+  { S.filename = "<input>";
+    start_pos = { offset = 0; line = 1; column = 1 };
+    end_pos = { offset = 0; line = 1; column = 1 } }
+
+let v2_scalar_type name =
+  match String.lowercase_ascii name with
+  | "integer" -> Some S.Integer
+  | "boolean" -> Some S.Boolean
+  | "paymentkeyhash" -> Some S.PaymentKeyHash
+  | "lovelace" -> Some S.Lovelace
+  | "posixtime" -> Some S.PosixTime
+  | "scriptcontext" -> Some S.ScriptContext
+  | _ -> None
+
+let v2_type_ref cursor =
+  let* ident, rest = v2_take_ident ~what:"a type name" cursor in
+  Ok ((match v2_scalar_type ident.S.spelling with
+       | Some scalar -> S.Scalar scalar
+       | None -> S.Named ident), rest)
+
+let v2_signed_integer cursor =
+  match cursor with
+  | { token = Parser.MINUS; span = first } ::
+    ({ token = Parser.INT value; span = last } :: rest) ->
+      Ok (Z.neg (Z.of_int value), v2_span { token = Parser.MINUS; span = first } { token = Parser.INT value; span = last }, rest)
+  | { token = Parser.INT value; span } :: rest -> Ok (Z.of_int value, span, rest)
+  | token :: _ -> Error (v2_error ~code:"PASC-P5-E010" token.span "expected an integer literal")
+  | [] -> Error (v2_error ~code:"PASC-P5-E010" (v2_eof_span ()) "expected an integer literal")
+
+let v2_atom cursor =
+  match cursor with
+  | { token = Parser.INT value; span } :: rest ->
+      Ok (S.Integer_literal { value = Z.of_int value; span }, rest)
+  | token :: rest ->
+      let* ident = v2_ident token in
+      Ok (S.Payment_key_hash_literal { value = ident.S.spelling; span = ident.S.span }, rest)
+  | [] -> Error (v2_error ~code:"PASC-P5-E010" (v2_eof_span ()) "expected an expression")
+
+let v2_path3 cursor ~a ~b ~c =
+  let* first, cursor = v2_take_ident ~what:a cursor in
+  let* _, cursor = v2_take ~what:"'.'" (fun t -> t.token = Parser.DOT) cursor in
+  let* second, cursor = v2_take_ident ~what:b cursor in
+  let* _, cursor = v2_take ~what:"'.'" (fun t -> t.token = Parser.DOT) cursor in
+  let* third, cursor = v2_take_ident ~what:c cursor in
+  let check expected ident =
+    if String.equal (String.lowercase_ascii ident.S.spelling) expected then Ok ()
+    else Error (v2_error ~code:"PASC-P5-E010" ident.S.span
+                  (Printf.sprintf "expected %s in canonical path" expected))
+  in
+  let* () = check a first in
+  let* () = check b second in
+  let* () = check c third in
+  Ok ((first, second, third), cursor)
+
+let v2_context_requirement context cursor start_token =
+  let* _, cursor = v2_take ~what:"'.'" (fun t -> t.token = Parser.DOT) cursor in
+  let* second, cursor = v2_take_ident ~what:"a context path component" cursor in
+  let* _, cursor = v2_take ~what:"'.'" (fun t -> t.token = Parser.DOT) cursor in
+  let* third, cursor = v2_take_ident ~what:"a context operation" cursor in
+  let check expected ident =
+    if String.equal (String.lowercase_ascii ident.S.spelling) expected then Ok ()
+    else Error (v2_error ~code:"PASC-P5-E010" ident.S.span
+                  (Printf.sprintf "expected %s in canonical path" expected))
+  in
+  let* () = check "context" context in
+  let* _, cursor = v2_take ~what:"'('" (fun t -> t.token = Parser.LPAREN) cursor in
+  match String.lowercase_ascii second.S.spelling, String.lowercase_ascii third.S.spelling with
+  | "tx", "signedby" ->
+      let* signer, cursor = v2_atom cursor in
+      let* close, cursor = v2_take ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
+      Ok (S.V2_signed_by { context; tx = second; signer;
+                           span = v2_span start_token close }, cursor)
+  | "validity", "startsatorafter" ->
+      let* deadline, cursor = v2_atom cursor in
+      let* close, cursor = v2_take ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
+      Ok (S.V2_validity_starts_at_or_after
+            { context; validity = second; deadline;
+              span = v2_span start_token close }, cursor)
+  | "tx", "valuepaidtoatleast" ->
+      let* beneficiary, cursor = v2_atom cursor in
+      let* _, cursor = v2_take ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
+      let* amount, cursor = v2_atom cursor in
+      let* close, cursor = v2_take ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
+      Ok (S.V2_value_paid_to_at_least
+            { context; tx = second; beneficiary; amount;
+              span = v2_span start_token close }, cursor)
+  | _, _ ->
+      Error (v2_error ~code:"PASC-P5-E010" third.S.span
+               "unknown canonical Context requirement")
+
+let v2_requirement cursor start_token =
+  let* first, cursor = v2_take_ident ~what:"a requirement name" cursor in
+  let lower = String.lowercase_ascii first.S.spelling in
+  match lower with
+  | "countunique" ->
+      let* _, cursor = v2_take ~what:"'('" (fun t -> t.token = Parser.LPAREN) cursor in
+      let* (context, tx, signatories), cursor = v2_path3 cursor ~a:"context" ~b:"tx" ~c:"signatories" in
+      let* bounded, cursor = v2_take_ident ~what:"bounded" cursor in
+      if not (String.equal (String.lowercase_ascii bounded.S.spelling) "bounded") then
+        Error (v2_error ~code:"PASC-P5-E010" bounded.S.span "expected bounded runtime signatory clause")
+      else
+        let* runtime_bound, runtime_bound_span, cursor = v2_signed_integer cursor in
+        let* in_name, cursor = v2_take_ident ~what:"in" cursor in
+        if not (String.equal (String.lowercase_ascii in_name.S.spelling) "in") then
+          Error (v2_error ~code:"PASC-P5-E010" in_name.S.span "expected 'in' before the configured set")
+        else
+          let* set_name, cursor = v2_take_ident ~what:"a configured set name" cursor in
+          let* close, cursor = v2_take ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
+          let* _, cursor = v2_take ~what:"'>='" (fun t -> t.token = Parser.GE_OP) cursor in
+          let* threshold, threshold_span, cursor = v2_signed_integer cursor in
+          Ok (S.V2_unique_count_at_least
+                { context; tx; signatories; runtime_bound; runtime_bound_span;
+                  set_name; threshold; threshold_span;
+                  span = v2_span start_token close }, cursor)
+  | "context" -> v2_context_requirement first cursor start_token
+  | _ -> Error (v2_error ~code:"PASC-P5-E010" first.S.span (Printf.sprintf "unknown v2 requirement %S" first.S.spelling))
+
+let v2_parse_set cursor type_token =
+  let* name, cursor = v2_take_ident ~what:"a set type name" cursor in
+  let* _, cursor = v2_take ~what:"'='" (fun t -> t.token = Parser.EQ) cursor in
+  let* set_word, cursor = v2_take_ident ~what:"set" cursor in
+  if not (String.equal (String.lowercase_ascii set_word.S.spelling) "set") then
+    Error (v2_error ~code:"PASC-P5-E010" set_word.S.span "expected set type")
+  else
+    let* _, cursor = v2_take ~what:"'of'" (fun t -> t.token = Parser.OF) cursor in
+    let* element, cursor = v2_type_ref cursor in
+    let* max_word, cursor = v2_take_ident ~what:"max" cursor in
+    if not (String.equal (String.lowercase_ascii max_word.S.spelling) "max") then
+      Error (v2_error ~code:"PASC-P5-E010" max_word.S.span "expected set capacity")
+    else
+      let* capacity, capacity_span, cursor = v2_signed_integer cursor in
+      let* semi, cursor = v2_take ~what:"';'" (fun t -> t.token = Parser.SEMI) cursor in
+      Ok ({ S.name; element; capacity; capacity_span;
+            span = v2_span type_token semi }, cursor)
+
+let v2_parse_const cursor const_token =
+  let* name, cursor = v2_take_ident ~what:"a constant name" cursor in
+  let* _, cursor = v2_take ~what:"':'" (fun t -> t.token = Parser.COLON) cursor in
+  let* typ, cursor = v2_type_ref cursor in
+  let* _, cursor = v2_take ~what:"'='" (fun t -> t.token = Parser.EQ) cursor in
+  let* set_word, cursor = v2_take_ident ~what:"set" cursor in
+  if not (String.equal (String.lowercase_ascii set_word.S.spelling) "set") then
+    Error (v2_error ~code:"PASC-P5-E010" set_word.S.span "expected set initializer")
+  else
+    let* _, cursor = v2_take ~what:"'('" (fun t -> t.token = Parser.LPAREN) cursor in
+    let rec elements acc cursor =
+      match cursor with
+      | { token = Parser.RPAREN; _ } :: _ -> Ok (List.rev acc, cursor)
+      | _ ->
+          let* element, cursor = v2_atom cursor in
+          (match cursor with
+           | { token = Parser.COMMA; _ } :: rest -> elements (element :: acc) rest
+           | _ -> Ok (List.rev (element :: acc), cursor))
+    in
+    let* elements, cursor = elements [] cursor in
+    let* _, cursor = v2_take ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
+    let* semi, cursor = v2_take ~what:"';'" (fun t -> t.token = Parser.SEMI) cursor in
+    Ok ({ S.name; typ; elements; span = v2_span const_token semi }, cursor)
+
+let of_v2_string ?(filename = "<input>") source =
+  try
+    let tokens = v2_tokenize ~filename source in
+    let* program_token, cursor = v2_take ~what:"program" (fun t -> t.token = Parser.PROGRAM) tokens in
+    let* name, cursor = v2_take_ident ~what:"a program name" cursor in
+    let* _, cursor = v2_take ~what:"';'" (fun t -> t.token = Parser.SEMI) cursor in
+    let* _, cursor = v2_take ~what:"params" (fun t -> t.token = Parser.PARAMS) cursor in
+    let* context, cursor = v2_take_ident ~what:"a context parameter" cursor in
+    let parameter = { S.name = context; typ = S.Scalar S.ScriptContext; span = context.span } in
+    let cursor =
+      match cursor with
+      | { token = Parser.SEMI; _ } :: rest -> rest
+      | _ -> cursor
+    in
+    let rec headers sets constants cursor =
+      match cursor with
+      | { token = Parser.TYPE; span } :: rest ->
+          let* set, cursor = v2_parse_set rest { token = Parser.TYPE; span } in
+          headers (set :: sets) constants cursor
+      | { token = Parser.CONST; span } :: rest ->
+          let* constant, cursor = v2_parse_const rest { token = Parser.CONST; span } in
+          headers sets (constant :: constants) cursor
+      | { token = Parser.BEGIN_KW; _ } :: rest -> Ok (List.rev sets, List.rev constants, rest)
+      | token :: _ -> Error (v2_error ~code:"PASC-P5-E010" token.span "expected type/const declarations or begin")
+      | [] -> Error (v2_error ~code:"PASC-P5-E010" name.span "expected begin before end of input")
+    in
+    let* sets, constants, cursor = headers [] [] cursor in
+    let rec body acc cursor =
+      match cursor with
+      | { token = Parser.ACCEPT; span } :: rest ->
+          let* _, rest = v2_take ~what:"';'" (fun t -> t.token = Parser.SEMI) rest in
+          body (S.V2_accept span :: acc) rest
+      | ({ token = Parser.REQUIRE; span } as start) :: rest ->
+          let* requirement, rest = v2_requirement rest start in
+          let* semi, rest = v2_take ~what:"';'" (fun t -> t.token = Parser.SEMI) rest in
+          body (S.V2_require { requirement; span = v2_span start semi } :: acc) rest
+      | { token = Parser.END_KW; span } :: rest -> Ok (List.rev acc, span, rest)
+      | token :: _ -> Error (v2_error ~code:"PASC-P5-E010" token.span "wrong canonical v2 statement shape")
+      | [] -> Error (v2_error ~code:"PASC-P5-E010" name.span "expected end before end of input")
+    in
+    let* body, _end_span, cursor = body [] cursor in
+    let* dot, cursor = v2_take ~what:"'.'" (fun t -> t.token = Parser.DOT) cursor in
+    let* _, cursor = v2_take ~what:"end of input" (fun t -> t.token = Parser.EOF) cursor in
+    match cursor with
+    | [] ->
+        Ok { S.name; parameters = [ parameter ]; sets; constants; body;
+             span = v2_span program_token dot }
+    | token :: _ -> Error (v2_error ~code:"PASC-P5-E010" token.span "trailing or unreachable syntax")
+  with
+  | Lexer.Error (message, lex_position) ->
+      let pos = v2_position lex_position in
+      Error (v2_error ~code:"PASC-P5-E010"
+               { S.filename = filename; start_pos = pos; end_pos = pos } message)
+
 let position (p : Lexing.position) : S.position =
   {
     S.offset = p.pos_cnum;
