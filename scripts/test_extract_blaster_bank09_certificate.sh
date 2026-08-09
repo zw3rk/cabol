@@ -577,7 +577,10 @@ PY
     echo "accepted semantic swap: $mutation" >&2; exit 1
   fi
   grep -Fq "INVALID CERTIFICATE: committed root mismatch" "$WORKDIR/$mutation.log"
-  grep -Fqv "node identity mismatch" "$WORKDIR/$mutation.log"
+  if grep -Fq "node identity mismatch" "$WORKDIR/$mutation.log"; then
+    cat "$WORKDIR/$mutation.log" >&2
+    exit 1
+  fi
   echo "PASS semantic swap $mutation: committed root mismatch only"
 done
 
@@ -605,7 +608,10 @@ DEEP_START=$(date +%s)
 expect_invalid deep "node ceiling"
 DEEP_ELAPSED=$(( $(date +%s) - DEEP_START ))
 [[ $DEEP_ELAPSED -lt 10 ]]
-grep -Fqv Traceback "$WORKDIR/deep.log"
+if grep -Fq Traceback "$WORKDIR/deep.log"; then
+  cat "$WORKDIR/deep.log" >&2
+  exit 1
+fi
 echo "PASS approximately 1,100-deep chain: node ceiling in ${DEEP_ELAPSED}s without traceback"
 expect_invalid raw-records "raw trace node-record bound"
 expect_invalid raw-bytes "raw trace byte bound"
