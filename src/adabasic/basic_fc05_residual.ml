@@ -50,6 +50,8 @@ type evidence = {
   unemitted_sites : site list;
   generated_names : string list;
   generated_locations : site list;
+  generated_use_names : string list;
+  generated_use_locations : site list;
   policy_identity : string;
   source_filename : string;
   source_content : string;
@@ -542,6 +544,12 @@ let artifact_evidence compiled =
       (fun (name, loc) -> { name; span = span_of_backend_loc loc })
       generated_locations
   in
+  let generated_use_names = compiled.locs.use_site_names in
+  let generated_use_locations =
+    List.map
+      (fun (name, loc) -> { name; span = span_of_backend_loc loc })
+      compiled.locs.use_locs
+  in
   let unemitted_sites =
     match compiled.plan.sites with
     | Some sites -> [ { name = "accumulator-use"; span = sites.accumulator_use } ]
@@ -556,7 +564,8 @@ let artifact_evidence compiled =
     residual_mode = "Residual"; runtime_parameters = ["ctx"];
     configured_parameters; source_bound = Option.map (fun s -> s.bound) compiled.plan.sites;
     semantic_sites = all_sites; unemitted_sites; generated_names;
-    generated_locations; policy_identity = policy_identity compiled.plan;
+    generated_locations; generated_use_names; generated_use_locations;
+    policy_identity = policy_identity compiled.plan;
     source_filename = compiled.plan.filename;
     source_content = compiled.plan.source; fingerprint = artifacts.build_fingerprint;
     cps_text = compiled.cps_text; uplc_text = artifacts.uplc_text;
