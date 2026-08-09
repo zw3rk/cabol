@@ -224,8 +224,11 @@ let test_canonical_route source flagship expected_predicate _context =
     assert_equal flagship (json_string "flagship" json);
     assert_equal path (json_string "input_file" json);
     assert_equal
-      (match flagship with "fc01" -> Fc01_live_plan.canonical_filename | "fc03" -> Fc03_live_plan.canonical_filename | _ -> Fc05_dispatch_plan.canonical_filename)
+      path
       (json_string "compiled_source_file" json);
+    assert_equal
+      (match flagship with "fc01" -> Fc01_live_plan.canonical_filename | "fc03" -> Fc03_live_plan.canonical_filename | _ -> Fc05_dispatch_plan.canonical_filename)
+      (json_string "canonical_template_file" json);
     let checked = json_member "checked_program" json in
     let declarations = json_list "declarations" checked in
     assert_bool "canonical declarations are retained" (List.length declarations > 0);
@@ -518,7 +521,45 @@ let test_source_map_decoder _ =
    | Ok decoded ->
        assert_equal "retained-but-unemitted"
          (Cabol_cardalog.Cardalog_tooling.For_test.source_map_site_status decoded "site"
-            (loc ~filename:"canonical.clog" ~line:0 ~column:0)))
+           (loc ~filename:"canonical.clog" ~line:0 ~column:0)))
+
+let test_source_map_provenance_rewrite _ =
+  let source_map sources names mappings =
+    Printf.sprintf
+      "{\"version\":3,\"file\":\"out.uplc\",\"sourceRoot\":\"\",\"sources\":%s,\"names\":%s,\"mappings\":%S}"
+      (Yojson.Safe.to_string (`List sources))
+      (Yojson.Safe.to_string (`List names)) mappings
+  in
+  let canonical = `String "canonical.clog" in
+  let names = [ `String "site"; `String "retained" ] in
+  let original = source_map [ canonical ] names "AAAAA" in
+  let actual = "tmp/hostile [x] \"quoted\" \\ input\n" in
+  let rewritten =
+    match Cardalog_tooling.For_test.rewrite_source_map_provenance
+            ~canonical_sources:[ "canonical.clog" ] ~actual_source:actual original with
+    | Ok value -> value
+    | Error message -> assert_failure message
+  in
+  let original_json = Yojson.Safe.from_string original in
+  let rewritten_json = Yojson.Safe.from_string rewritten in
+  assert_equal names (json_list "names" original_json);
+  assert_equal names (json_list "names" rewritten_json);
+  assert_equal "AAAAA" (json_string "mappings" original_json);
+  assert_equal "AAAAA" (json_string "mappings" rewritten_json);
+  assert_equal [ `String actual ] (json_list "sources" rewritten_json);
+  (match Cardalog_tooling.For_test.decode_source_map rewritten with
+   | Ok _ -> ()
+   | Error message -> assert_failure ("rewritten map rejected: " ^ message));
+  (match Cardalog_tooling.For_test.rewrite_source_map_provenance
+           ~canonical_sources:[ "canonical.clog" ] ~actual_source:actual "not json" with
+   | Ok _ -> assert_failure "malformed source-map rewrite was accepted"
+   | Error message -> assert_bool "malformed rewrite is diagnosed" (contains message "SMAP-E001"));
+  let ambiguous = source_map [ canonical; `String "other.clog" ] names "AAAAA" in
+  (match Cardalog_tooling.For_test.rewrite_source_map_provenance
+           ~canonical_sources:[ "canonical.clog" ] ~actual_source:actual ambiguous with
+   | Ok _ -> assert_failure "ambiguous source-map rewrite was accepted"
+   | Error message -> assert_bool "ambiguous rewrite fails closed"
+       (contains message "unexpected canonical source set"))
 
 let test_missing_source_map_evidence _ =
   List.iter (fun flagship ->
@@ -635,15 +676,97 @@ let test_flagship_compile_exact_native_artifacts _ =
               assert_failure
                 (Printf.sprintf "%s diagnostics=%S" flagship result.stderr);
             assert_equal (cli_text direct.uplc) (read_file output);
-            assert_equal (cli_text direct.source_map) (read_file (output ^ ".map"));
+            let public =
+              match Cardalog_tooling.compile_flagship ~input_file:path
+                      (match flagship with
+                       | "fc01" -> Cardalog_tooling.Fc01
+                       | "fc03" -> Cardalog_tooling.Fc03
+                       | "fc05" -> Cardalog_tooling.Fc05
+                       | _ -> assert_failure "unknown flagship") with
+              | Ok artifact -> artifact
+              | Error message -> assert_failure message
+            in
+            assert_equal (cli_text public.source_map) (read_file (output ^ ".map"));
+            let sources = json_list "sources" (Yojson.Safe.from_string public.source_map) in
+            assert_bool (flagship ^ " public map sources are actual input")
+              (sources <> [] && List.for_all (function `String source -> source = path | _ -> false) sources);
             assert_equal direct.pretty_bytes (String.length direct.uplc);
-            assert_equal direct.source_map_bytes (String.length direct.source_map);
             let positive, negative = direct_contexts flagship in
             assert_bool (flagship ^ " direct native positive runtime evidence")
               (direct.evaluate positive);
             assert_bool (flagship ^ " direct native negative runtime evidence")
               (not (direct.evaluate negative)))))
     [ "fc01"; "fc03"; "fc05" ]
+
+let test_actual_input_source_map_provenance _ =
+  List.iter
+    (fun (flagship, source, canonical_filename) ->
+      with_file ".neutral [hostile] input" source (fun path ->
+        let selected =
+          match flagship with
+          | "fc01" -> Cardalog_tooling.Fc01
+          | "fc03" -> Cardalog_tooling.Fc03
+          | "fc05" -> Cardalog_tooling.Fc05
+          | _ -> assert_failure "unknown flagship"
+        in
+        let api =
+          match Cardalog_tooling.compile_flagship ~input_file:path selected with
+          | Ok artifact -> artifact
+          | Error message -> assert_failure (flagship ^ ": " ^ message)
+        in
+        let decoded =
+          match Cardalog_tooling.For_test.decode_source_map api.source_map with
+          | Ok decoded -> decoded
+          | Error message -> assert_failure (flagship ^ ": " ^ message)
+        in
+        let sources = json_list "sources" (Yojson.Safe.from_string api.source_map) in
+        assert_bool (flagship ^ " map has actual input sources")
+          (sources <> [] && List.for_all (function `String source -> source = path | _ -> false) sources);
+        assert_bool (flagship ^ " map does not retain canonical template")
+          (not (List.exists (function `String source -> source = canonical_filename | _ -> false)
+                  sources));
+        assert_bool (flagship ^ " decoded mapping uses actual input")
+          (List.for_all (fun (mapping : Cabol_backend.Source_map_v3.named_mapping) ->
+             mapping.source = path) decoded.named_mappings);
+        let output = Filename.temp_file ("cardalog_" ^ flagship ^ "_provenance_") ".uplc" in
+        Fun.protect
+          ~finally:(fun () ->
+            List.iter (fun file -> try Sys.remove file with _ -> ())
+              [ output; output ^ ".map" ])
+          (fun () ->
+            let result =
+              run [ "compile"; path; "--flagship"; flagship; "--source-map";
+                    "-o"; output ]
+            in
+            assert_equal 0 result.status;
+            assert_equal (cli_text api.uplc_text) (read_file output);
+            assert_equal (cli_text api.source_map) (read_file (output ^ ".map")));
+        let source_map_without_sources map =
+          match Yojson.Safe.from_string map with
+          | `Assoc fields ->
+              Yojson.Safe.to_string
+                (`Assoc
+                   (List.map
+                      (fun (name, value) ->
+                        if name = "sources" then name, `List [] else name, value)
+                      fields))
+          | _ -> assert_failure "public source map is not an object"
+        in
+        with_file ".same bytes [second]" source (fun second_path ->
+          let second =
+            match Cardalog_tooling.compile_flagship ~input_file:second_path selected with
+            | Ok artifact -> artifact
+            | Error message -> assert_failure (flagship ^ ": " ^ message)
+          in
+          assert_equal api.uplc_text second.uplc_text;
+          assert_equal api.residual_mode second.residual_mode;
+          assert_bool (flagship ^ " different paths change provenance")
+            (api.source_map <> second.source_map);
+          assert_equal (source_map_without_sources api.source_map)
+            (source_map_without_sources second.source_map))))
+    [ ("fc01", fc01, Fc01_live_plan.canonical_filename);
+      ("fc03", fc03, Fc03_live_plan.canonical_filename);
+      ("fc05", fc05, Fc05_dispatch_plan.canonical_filename) ]
 
 let expected_source_loc (span : Syntax.span) : Cabol_common.Ast.loc =
   { filename = span.start_pos.filename;
@@ -692,7 +815,7 @@ let stable_generated_site flagship =
       expected_source_loc plan.spans.dispatch
   | _ -> assert_failure "unknown flagship"
 
-let decode_public_source_map flagship source_map =
+let decode_public_source_map flagship ~input_file source_map =
   match Cardalog_tooling.For_test.decode_source_map source_map with
   | Error message -> assert_failure (flagship ^ " source map rejected: " ^ message)
   | Ok decoded ->
@@ -702,6 +825,7 @@ let decode_public_source_map flagship source_map =
       assert_bool (flagship ^ " source map has located mappings")
         (decoded.stats.located_segment_count > 0);
       let site_name, site_loc = stable_generated_site flagship in
+      let site_loc = { site_loc with filename = input_file } in
       assert_bool (flagship ^ " stable generated site is named")
         (List.mem site_name decoded.mapped_names);
       assert_equal "mapped"
@@ -809,8 +933,7 @@ let test_public_flagship_parallel_determinism _ =
       let direct = direct_artifact flagship in
       let sequential = compile_public flagship path in
       assert_equal direct.uplc sequential.uplc_text;
-      assert_equal direct.source_map sequential.source_map;
-      let sequential_map = decode_public_source_map flagship sequential.source_map in
+      let sequential_map = decode_public_source_map flagship ~input_file:path sequential.source_map in
       let site_name, _site_loc = stable_generated_site flagship in
       let sequential_site =
         List.filter
@@ -858,7 +981,7 @@ let test_public_flagship_parallel_determinism _ =
             let decoded, next_errors =
               record_check_value !errors
                 (Printf.sprintf "%s worker %d source map decode" case.flagship worker)
-                (fun () -> decode_public_source_map case.flagship artifact.source_map)
+                (fun () -> decode_public_source_map case.flagship ~input_file:case.path artifact.source_map)
             in
             errors := next_errors;
             (match decoded with
@@ -945,7 +1068,27 @@ let test_flagship_compile_fail_closed _ =
       let result = run [ "compile"; path; "--flagship"; "fc01" ] in
       assert_bool "checked flagship compile is rejected"
         (result.status <> 0 && contains result.stderr path);
-      assert_equal "" result.stdout)
+      assert_equal "" result.stdout);
+  let assert_sentinels source suffix =
+    let output = Filename.temp_file "cardalog_fail_closed_" ".uplc" in
+    let map = output ^ ".map" in
+    write_file output "UPLC-SENTINEL";
+    write_file map "MAP-SENTINEL";
+    Fun.protect
+      ~finally:(fun () -> List.iter (fun file -> try Sys.remove file with _ -> ()) [ output; map ])
+      (fun () ->
+        with_file suffix source (fun path ->
+          let result =
+            run [ "compile"; path; "--flagship"; "fc01"; "--source-map";
+                  "-o"; output ]
+          in
+          assert_bool "failed compile does not succeed" (result.status <> 0);
+          assert_equal "" result.stdout;
+          assert_equal "UPLC-SENTINEL" (read_file output);
+          assert_equal "MAP-SENTINEL" (read_file map)))
+  in
+  assert_sentinels "pred broken(integer::in) is det.\nbroken(\n" ".malformed";
+  assert_sentinels (fc01 ^ "\n") ".canonical-byte-mismatch"
 
 let suite =
   "cardalog C8 tooling CLI" >::: [
@@ -953,6 +1096,7 @@ let suite =
     "canonical FC01 FC03 FC05 reports" >:: test_canonical_routes;
     "representative evidence" >:: test_representative_evidence;
     "source-map decoder" >:: test_source_map_decoder;
+    "source-map provenance rewrite" >:: test_source_map_provenance_rewrite;
     "missing source-map evidence" >:: test_missing_source_map_evidence;
     "location-free semantic projection" >:: test_semantic_projection_is_location_free;
     "injection and cross-route rejection" >:: test_rejected_injection_and_cross_route;
@@ -961,6 +1105,7 @@ let suite =
     "legacy parity and exact bytes" >:: test_legacy_parity_and_bytes;
     "legacy compile argument diagnostics" >:: test_legacy_compile_argument_diagnostics;
     "flagship compile exact native artifacts" >:: test_flagship_compile_exact_native_artifacts;
+    "actual input source-map provenance" >:: test_actual_input_source_map_provenance;
     "public flagship parallel determinism" >:: test_public_flagship_parallel_determinism;
     "flagship compile strict arguments" >:: test_compile_strict_arguments;
     "flagship compile fail closed" >:: test_flagship_compile_fail_closed;

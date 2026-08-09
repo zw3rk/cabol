@@ -23,6 +23,9 @@ module For_test : sig
   type decoded = Cabol_backend.Source_map_v3.decoded
 
   val decode_source_map : string -> (decoded, string) result
+  (* Test seam for the validated public source-map provenance rewrite. *)
+  val rewrite_source_map_provenance :
+    canonical_sources:string list -> actual_source:string -> string -> (string, string) result
   (* Match stable name, exact source filename, and exact source coordinate.
      [original_line + 1] is compared with [Ast.loc.line_start]; columns are
      compared directly. Repeated leading [./] path components are removed

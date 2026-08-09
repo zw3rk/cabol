@@ -629,7 +629,67 @@ let decode_source_map source_map =
   | Ok decoded -> Ok decoded
   | Error error -> Error (Cabol_backend.Source_map_v3.error_to_string error)
 
-let finish_report ~flagship ~input_file ~compiled_source_file ~checked_program
+(* The live flagship compilers deliberately retain canonical template
+   filenames while compiling.  The public API is a different provenance
+   boundary: its canonical source entries are replaced with the actual input
+   path after the canonical artifact has been compiled.  Decode before and
+   after the rewrite so this remains a structural v3 operation, never a text
+   substitution. *)
+let rewrite_source_map_provenance ~canonical_sources ~actual_source source_map =
+  if canonical_sources = [] then
+    Error "source-map provenance rewrite requires a nonempty canonical source set"
+  else if String.equal actual_source "" then
+    Error "source-map provenance rewrite: actual source filename is empty"
+  else
+    match decode_source_map source_map with
+    | Error message -> Error ("source-map provenance rewrite: " ^ message)
+    | Ok _ ->
+        (try
+           match J.from_string source_map with
+           | `Assoc fields ->
+               (match List.assoc_opt "sources" fields with
+                | Some (`List sources) ->
+                    let source_names =
+                      List.filter_map (function `String source -> Some source | _ -> None) sources
+                    in
+                    if List.length source_names <> List.length sources then
+                      Error "source-map provenance rewrite requires sources to be an array of strings"
+                    else if List.sort_uniq String.compare source_names <>
+                            List.sort_uniq String.compare canonical_sources
+                         || List.length source_names <> List.length canonical_sources then
+                      Error
+                        (Printf.sprintf
+                           "source-map provenance rewrite found an unexpected canonical source set (expected %s)"
+                           (String.concat "," canonical_sources))
+                    else
+                      let fields =
+                        List.map
+                          (fun (name, value) ->
+                            if String.equal name "sources" then
+                              name, `List (List.map (fun _ -> `String actual_source) sources)
+                            else name, value)
+                          fields
+                      in
+                      let rewritten = J.to_string (`Assoc fields) in
+                      (match decode_source_map rewritten with
+                       | Ok _ -> Ok rewritten
+                       | Error message ->
+                           Error ("source-map provenance rewrite produced an invalid map: " ^ message))
+                | Some _ ->
+                    Error "source-map provenance rewrite requires sources to be an array of strings"
+                | None ->
+                    Error "source-map provenance rewrite requires a sources field")
+           | _ -> Error "source-map provenance rewrite requires an object root"
+         with Yojson.Json_error message ->
+           Error ("source-map provenance rewrite received invalid JSON: " ^ message))
+
+let rewrite_source_map_locs ~actual_source (locs : Backend.Backend_input.source_map_locs) =
+  let rewrite_loc (loc : Cabol_common.Ast.loc) = { loc with filename = actual_source } in
+  { locs with
+    loc_map = List.map (fun (name, loc) -> name, rewrite_loc loc) locs.loc_map;
+    use_locs = List.map (fun (name, loc) -> name, rewrite_loc loc) locs.use_locs }
+
+let finish_report ~flagship ~input_file ~compiled_source_file ~canonical_template_file ~checked_program
     ~planner ~bounds ~associations ~metrics ~artifacts ~metadata ~serialization
     ~(source_map_locs : Backend.Backend_input.source_map_locs) =
   if String.length artifacts.pretty_text <> metrics.pretty_bytes then
@@ -658,6 +718,7 @@ let finish_report ~flagship ~input_file ~compiled_source_file ~checked_program
             field "schema" (str "cardalog.c8.plan.v1"); field "command" (str "plan");
             field "flagship" (str flagship); field "input_file" (str input_file);
             field "compiled_source_file" (str compiled_source_file);
+            field "canonical_template_file" (str canonical_template_file);
             field "checked_program" (checked_program_json checked_program);
             field "facts_and_rules" (let facts, rules, queries = checked_facts_rules checked_program in
               obj [ field "facts" facts; field "rules" rules; field "queries" queries ]);
@@ -689,40 +750,51 @@ let finish_report ~flagship ~input_file ~compiled_source_file ~checked_program
           0
 
 let run_fc01 ~input_file (plan : Fc01_live_plan.candidate) compiled =
-  let source_metrics = Fc01_live_cps.metrics compiled in
-  let metrics = { pretty_bytes = source_metrics.pretty_bytes; compact_bytes = source_metrics.compact_bytes;
-                  source_map_bytes = source_metrics.source_map_bytes;
-                  build_fingerprint = source_metrics.build_fingerprint } in
   let source_artifacts = Fc01_live_cps.artifacts compiled in
-  let artifacts = { pretty_text = source_artifacts.uplc_text; compact_text = source_artifacts.compact_uplc;
-                    source_map = source_artifacts.source_map;
-                    build_fingerprint = source_artifacts.build_fingerprint } in
-  (match require_source_map_locs ~flagship:"fc01" (Fc01_live_cps.source_map_locs compiled) with
+  (match rewrite_source_map_provenance ~canonical_sources:[ plan.filename ]
+           ~actual_source:input_file source_artifacts.source_map with
+   | Error message -> report_error message
+   | Ok source_map ->
+       let source_metrics = Fc01_live_cps.metrics compiled in
+       let metrics = { pretty_bytes = source_metrics.pretty_bytes; compact_bytes = source_metrics.compact_bytes;
+                       source_map_bytes = String.length source_map;
+                       build_fingerprint = source_metrics.build_fingerprint } in
+       let artifacts = { pretty_text = source_artifacts.uplc_text; compact_text = source_artifacts.compact_uplc;
+                         source_map;
+                         build_fingerprint = source_artifacts.build_fingerprint } in
+       (match require_source_map_locs ~flagship:"fc01" (Fc01_live_cps.source_map_locs compiled) with
    | Error message -> report_error message
    | Ok locs ->
-       finish_report ~flagship:"fc01" ~input_file ~compiled_source_file:plan.filename
+       finish_report ~flagship:"fc01" ~input_file ~compiled_source_file:input_file
+         ~canonical_template_file:plan.filename
          ~checked_program:plan.checked_program ~planner:(planner_json plan.analysis)
          ~bounds:[ "tx_signatory", plan.bounds.tx_signatory; "tx_validity_lower", plan.bounds.tx_validity_lower;
                    "tx_output", plan.bounds.tx_output; "fc01_vested", plan.bounds.fc01_vested ]
          ~associations:(fc01_associations plan) ~metrics ~artifacts
          ~metadata:(Fc01_live_cps.residual_mode compiled) ~serialization:(unavailable_serialization
            "selected opaque FC01 live compiler does not provide serialization sizes")
-         ~source_map_locs:locs)
+         ~source_map_locs:(rewrite_source_map_locs ~actual_source:input_file locs))
+       )
 
 let run_fc03 ~input_file (plan : Fc03_live_plan.candidate) compiled =
-  let source_metrics = Fc03_live_cps.metrics compiled in
-  let metrics = { pretty_bytes = source_metrics.pretty_bytes; compact_bytes = source_metrics.compact_bytes;
-                  source_map_bytes = source_metrics.source_map_bytes;
-                  build_fingerprint = source_metrics.build_fingerprint } in
   let source_artifacts = Fc03_live_cps.artifacts compiled in
-  let artifacts = { pretty_text = source_artifacts.uplc_text; compact_text = source_artifacts.compact_uplc;
-                    source_map = source_artifacts.source_map;
-                    build_fingerprint = source_artifacts.build_fingerprint } in
-  let serial = Fc03_live_cps.serialization compiled in
-  (match require_source_map_locs ~flagship:"fc03" (Fc03_live_cps.source_map_locs compiled) with
+  (match rewrite_source_map_provenance ~canonical_sources:[ plan.filename ]
+           ~actual_source:input_file source_artifacts.source_map with
+   | Error message -> report_error message
+   | Ok source_map ->
+       let source_metrics = Fc03_live_cps.metrics compiled in
+       let metrics = { pretty_bytes = source_metrics.pretty_bytes; compact_bytes = source_metrics.compact_bytes;
+                       source_map_bytes = String.length source_map;
+                       build_fingerprint = source_metrics.build_fingerprint } in
+       let artifacts = { pretty_text = source_artifacts.uplc_text; compact_text = source_artifacts.compact_uplc;
+                         source_map;
+                         build_fingerprint = source_artifacts.build_fingerprint } in
+       let serial = Fc03_live_cps.serialization compiled in
+       (match require_source_map_locs ~flagship:"fc03" (Fc03_live_cps.source_map_locs compiled) with
    | Error message -> report_error message
    | Ok locs ->
-       finish_report ~flagship:"fc03" ~input_file ~compiled_source_file:plan.filename
+       finish_report ~flagship:"fc03" ~input_file ~compiled_source_file:input_file
+         ~canonical_template_file:plan.filename
          ~checked_program:plan.checked_program ~planner:(planner_json plan.analysis)
          ~bounds:[ "tx_signatory", plan.bounds.tx_signatory; "authorized_signer", plan.bounds.authorized_signer;
                    "present", plan.bounds.present; "threshold_met", plan.bounds.threshold_met ]
@@ -730,23 +802,32 @@ let run_fc03 ~input_file (plan : Fc03_live_plan.candidate) compiled =
          ~metadata:(Fc03_live_cps.metadata compiled).residual_mode
          ~serialization:(serialization_json ~reason:"selected opaque FC03 live compiler did not provide serialization bytes"
            ~flat_bytes:serial.flat_bytes ~double_cbor_bytes:serial.double_cbor_bytes)
-         ~source_map_locs:locs)
+         ~source_map_locs:(rewrite_source_map_locs ~actual_source:input_file locs))
+       )
 
 let run_fc05 ~input_file (plan : Fc05_dispatch_plan.candidate) compiled =
-  let source_metrics = Fc05_dispatch_cps.metrics compiled in
-  let metrics = { pretty_bytes = source_metrics.pretty_bytes; compact_bytes = source_metrics.compact_bytes;
-                  source_map_bytes = source_metrics.source_map_bytes;
-                  build_fingerprint = source_metrics.build_fingerprint } in
   let source_artifacts = Fc05_dispatch_cps.artifacts compiled in
-  let artifacts = { pretty_text = source_artifacts.uplc_text; compact_text = source_artifacts.compact_uplc;
-                    source_map = source_artifacts.source_map;
-                    build_fingerprint = source_artifacts.build_fingerprint } in
-  let serial = Fc05_dispatch_cps.serialization compiled in
-  let associations = list [ association_json "claim" plan.claim; association_json "cancel" plan.cancel ] in
-  (match require_source_map_locs ~flagship:"fc05" (Fc05_dispatch_cps.source_map_locs compiled) with
+  (match rewrite_source_map_provenance
+           ~canonical_sources:[ Fc05_dispatch_plan.canonical_filename;
+                                Fc05_claim_plan.canonical_filename;
+                                Fc05_cancel_plan.canonical_filename ]
+           ~actual_source:input_file source_artifacts.source_map with
+   | Error message -> report_error message
+   | Ok source_map ->
+       let source_metrics = Fc05_dispatch_cps.metrics compiled in
+       let metrics = { pretty_bytes = source_metrics.pretty_bytes; compact_bytes = source_metrics.compact_bytes;
+                       source_map_bytes = String.length source_map;
+                       build_fingerprint = source_metrics.build_fingerprint } in
+       let artifacts = { pretty_text = source_artifacts.uplc_text; compact_text = source_artifacts.compact_uplc;
+                         source_map;
+                         build_fingerprint = source_artifacts.build_fingerprint } in
+       let serial = Fc05_dispatch_cps.serialization compiled in
+       let associations = list [ association_json "claim" plan.claim; association_json "cancel" plan.cancel ] in
+       (match require_source_map_locs ~flagship:"fc05" (Fc05_dispatch_cps.source_map_locs compiled) with
    | Error message -> report_error message
    | Ok locs ->
-       finish_report ~flagship:"fc05" ~input_file ~compiled_source_file:plan.filename
+       finish_report ~flagship:"fc05" ~input_file ~compiled_source_file:input_file
+         ~canonical_template_file:plan.filename
          ~checked_program:plan.checked_program
          ~planner:(obj [ field "claim" (planner_json plan.claim.analysis);
                          field "cancel" (planner_json plan.cancel.analysis);
@@ -760,7 +841,8 @@ let run_fc05 ~input_file (plan : Fc05_dispatch_plan.candidate) compiled =
          ~metadata:(Fc05_dispatch_cps.metadata compiled).residual_mode
          ~serialization:(serialization_json ~reason:"selected opaque FC05 live compiler did not provide serialization sizes"
            ~flat_bytes:serial.flat_bytes ~double_cbor_bytes:serial.double_cbor_bytes)
-         ~source_map_locs:locs)
+         ~source_map_locs:(rewrite_source_map_locs ~actual_source:input_file locs))
+       )
 
 type compile_artifact = {
   uplc_text : string;
@@ -833,24 +915,39 @@ let compile_canonical_file ~input_file flagship =
        | Error message -> Error message
        | Ok checked_input -> compile_canonical_checked ~input_file ~source ~checked_input flagship)
 
-let compile_artifact = function
-  | Compiled_fc01 (_plan, compiled) ->
+let compile_artifact ~input_file = function
+  | Compiled_fc01 (plan, compiled) ->
       let artifact = Fc01_live_cps.artifacts compiled in
-      { uplc_text = artifact.uplc_text; source_map = artifact.source_map;
-        residual_mode = Fc01_live_cps.residual_mode compiled }
-  | Compiled_fc03 (_plan, compiled) ->
+      (match rewrite_source_map_provenance ~canonical_sources:[ plan.filename ]
+               ~actual_source:input_file artifact.source_map with
+       | Error message -> Error message
+       | Ok source_map ->
+           Ok { uplc_text = artifact.uplc_text; source_map;
+                residual_mode = Fc01_live_cps.residual_mode compiled })
+  | Compiled_fc03 (plan, compiled) ->
       let artifact = Fc03_live_cps.artifacts compiled in
-      { uplc_text = artifact.uplc_text; source_map = artifact.source_map;
-        residual_mode = (Fc03_live_cps.metadata compiled).residual_mode }
+      (match rewrite_source_map_provenance ~canonical_sources:[ plan.filename ]
+               ~actual_source:input_file artifact.source_map with
+       | Error message -> Error message
+       | Ok source_map ->
+           Ok { uplc_text = artifact.uplc_text; source_map;
+                residual_mode = (Fc03_live_cps.metadata compiled).residual_mode })
   | Compiled_fc05 (_plan, compiled) ->
       let artifact = Fc05_dispatch_cps.artifacts compiled in
-      { uplc_text = artifact.uplc_text; source_map = artifact.source_map;
-        residual_mode = (Fc05_dispatch_cps.metadata compiled).residual_mode }
+      (match rewrite_source_map_provenance
+               ~canonical_sources:[ Fc05_dispatch_plan.canonical_filename;
+                                    Fc05_claim_plan.canonical_filename;
+                                    Fc05_cancel_plan.canonical_filename ]
+               ~actual_source:input_file artifact.source_map with
+       | Error message -> Error message
+       | Ok source_map ->
+           Ok { uplc_text = artifact.uplc_text; source_map;
+                residual_mode = (Fc05_dispatch_cps.metadata compiled).residual_mode })
 
 let compile_flagship ~input_file flagship =
   match compile_canonical_file ~input_file flagship with
   | Error message -> Error message
-  | Ok compiled -> Ok (compile_artifact compiled)
+  | Ok compiled -> compile_artifact ~input_file compiled
 
 (* [plan] is deliberately a strict canonical-only evidence tool. The explicit
    flagship selects the live compiler; the semantic comparison is an
@@ -870,6 +967,7 @@ module For_test = struct
   type decoded = Cabol_backend.Source_map_v3.decoded
 
   let decode_source_map = decode_source_map
+  let rewrite_source_map_provenance = rewrite_source_map_provenance
   let source_map_site_status = source_map_site_status
   let semantic_checked_program = semantic_checked_program
   let require_source_map_locs = require_source_map_locs
