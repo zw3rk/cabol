@@ -130,6 +130,10 @@ let expected_claim_use_site_names =
       ("c5_claim_paid_sum", "paid_sum_acc2", 0);
       ("c5_claim_validity", "validity_range_unconstr_k", 0);
       ("c5_claim_validity", "validity_range_pair", 0);
+      ("c5_claim_validity", "validity_range_tag_k", 0);
+      ("c5_claim_validity", "validity_range_tag", 0);
+      ("c5_claim_validity", "validity_range_tag_equals_k", 0);
+      ("c5_claim_validity", "validity_range_tag_equals", 0);
       ("c5_claim_validity", "validity_range_fields_k", 0);
       ("c5_claim_validity", "validity_range_fields", 0);
       ("c5_claim_validity", "validity_lower_data_k", 0);
@@ -380,6 +384,10 @@ let expected_dispatch_use_site_names =
       ("c5_claim_paid_sum", "paid_sum_acc2", 0);
       ("c5_claim_validity", "validity_range_unconstr_k", 0);
       ("c5_claim_validity", "validity_range_pair", 0);
+      ("c5_claim_validity", "validity_range_tag_k", 0);
+      ("c5_claim_validity", "validity_range_tag", 0);
+      ("c5_claim_validity", "validity_range_tag_equals_k", 0);
+      ("c5_claim_validity", "validity_range_tag_equals", 0);
       ("c5_claim_validity", "validity_range_fields_k", 0);
       ("c5_claim_validity", "validity_range_fields", 0);
       ("c5_claim_validity", "validity_lower_data_k", 0);
@@ -686,6 +694,19 @@ let test_retained_branches_and_artifact _ =
   in
   assert_equal expected_claim_use_site_names claim_locs.use_site_names;
   assert_equal expected_cancel_use_site_names cancel_locs.use_site_names;
+  let standalone_validity_names =
+    expected_use_names "cardalog-c5-fc05-claim-live"
+      [ ("c5_claim_validity", "validity_range_tag_k", 0);
+        ("c5_claim_validity", "validity_range_tag", 0);
+        ("c5_claim_validity", "validity_range_tag_equals_k", 0);
+        ("c5_claim_validity", "validity_range_tag_equals", 0) ]
+  in
+  List.iter
+    (fun name ->
+      let expected = Some (expected_loc plan.claim_plan.spans.validity) in
+      assert_equal expected (List.assoc_opt name claim_locs.use_locs);
+      assert_equal expected (List.assoc_opt name claim_locs.loc_map))
+    standalone_validity_names;
   let compiled = get_compiled () in
   let metadata = C.metadata compiled in
   assert_equal "CardaLog-C6b-FC05-dispatch-live" metadata.program_name;
@@ -726,6 +747,19 @@ let test_retained_branches_and_artifact _ =
   assert_bool "generated use locations" (locs.use_locs <> []);
   assert_equal (List.map fst locs.use_locs) locs.use_site_names;
   assert_equal expected_dispatch_use_site_names locs.use_site_names;
+  let combined_validity_names =
+    expected_use_names "cardalog-c6b-fc05-dispatch-live"
+      [ ("c5_claim_validity", "validity_range_tag_k", 0);
+        ("c5_claim_validity", "validity_range_tag", 0);
+        ("c5_claim_validity", "validity_range_tag_equals_k", 0);
+        ("c5_claim_validity", "validity_range_tag_equals", 0) ]
+  in
+  List.iter
+    (fun name ->
+      let expected = Some (expected_loc plan.claim_plan.spans.validity) in
+      assert_equal expected (List.assoc_opt name locs.use_locs);
+      assert_equal expected (List.assoc_opt name locs.loc_map))
+    combined_validity_names;
   assert_equal
     [ "c6b_redeemer_projection"; "c6b_claim_branch"; "c6b_cancel_branch";
       "c6b_dispatch"; "c5_claim_signer"; "c5_claim_paid_loop";
@@ -770,6 +804,25 @@ let malformed_txinfo_field field value data =
   | U.Constr (ctx_tag, [ U.Constr (tx_tag, fields); redeemer; script_info ]) ->
       U.Constr (ctx_tag,
         [ U.Constr (tx_tag, replace_nth field value fields); redeemer; script_info ])
+  | _ -> assert_failure "fixture is not a ScriptContext with TxInfo"
+
+let wrong_validity_tag data =
+  match data with
+  | U.Constr (context_tag, [ U.Constr (txinfo_tag, fields); redeemer; script_info ]) ->
+      (match List.nth_opt fields 7 with
+       | Some (U.Constr (range_tag, range_fields)) when Z.equal range_tag Z.zero ->
+           U.Constr
+             (context_tag,
+              [ U.Constr
+                  (txinfo_tag,
+                   List.mapi
+                     (fun index field ->
+                       if index = 7 then U.Constr (Z.one, range_fields) else field)
+                     fields);
+                redeemer; script_info ])
+       | Some (U.Constr _) -> assert_failure "validity range has unexpected teaching tag"
+       | Some _ -> assert_failure "validity field is not a Constr"
+       | None -> assert_failure "fixture is missing the validity field")
   | _ -> assert_failure "fixture is not a ScriptContext with TxInfo"
 
 let malformed_context_tag data =
@@ -836,6 +889,8 @@ let test_runtime_matrix _ =
     (context ~redeemer_int:0 ~signatories:[ "ben" ] ~outputs:[ "ben", 2 ] ~lower:100) false;
   assert_result compiled "claim early validity rejects"
     (context ~redeemer_int:0 ~signatories:[ "ben" ] ~outputs:[ "ben", 2; "ben", 3 ] ~lower:99) false;
+  assert_result compiled "claim wrong validity-range tag rejects"
+    (wrong_validity_tag claim_ok) false;
   assert_result compiled "claim malformed signer tail rejects"
     (malformed_txinfo_field 8 (U.DataList [ U.B (Bytes.of_string "ben"); U.I Z.zero ]) claim_ok) false;
   assert_result compiled "claim malformed output rejects"
@@ -862,6 +917,8 @@ let test_runtime_matrix _ =
     (malformed_txinfo_field 2 (U.I Z.zero) cancel_ok) true;
   assert_result compiled "cancel is lazy over malformed validity"
     (malformed_txinfo_field 7 (U.I Z.zero) cancel_ok) true;
+  assert_result compiled "cancel is lazy over wrong validity-range tag"
+    (wrong_validity_tag cancel_ok) true;
   assert_result compiled "claim is lazy over missing custodian"
     (context ~redeemer_int:0 ~signatories:[ "ben" ] ~outputs:[ "ben", 2; "ben", 3 ] ~lower:100) true
 

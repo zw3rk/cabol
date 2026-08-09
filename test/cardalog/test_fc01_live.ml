@@ -239,6 +239,25 @@ let context ~outputs ~lower =
   in
   U.Constr (Z.zero, [ txinfo; data_i 0; U.Constr (Z.zero, []) ])
 
+let wrong_validity_tag data =
+  match data with
+  | U.Constr (context_tag, [ U.Constr (txinfo_tag, fields); redeemer; script_info ]) ->
+      (match List.nth_opt fields 7 with
+       | Some (U.Constr (range_tag, range_fields)) when Z.equal range_tag Z.zero ->
+           U.Constr
+             (context_tag,
+              [ U.Constr
+                  (txinfo_tag,
+                   List.mapi
+                     (fun index field ->
+                       if index = 7 then U.Constr (Z.one, range_fields) else field)
+                     fields);
+                redeemer; script_info ])
+       | Some (U.Constr _) -> assert_failure "validity range has unexpected teaching tag"
+       | Some _ -> assert_failure "validity field is not a Constr"
+       | None -> assert_failure "fixture is missing the validity field")
+  | _ -> assert_failure "fixture is not a ScriptContext with TxInfo"
+
 let output address lovelace =
   F.data_teaching_txout ~address ~lovelace ()
 
@@ -338,6 +357,10 @@ let expected_fc01_use_site_names =
       ("c4i_paid_sum", "paid_sum_acc2", 0);
       ("c4i_validity", "validity_range_unconstr_k", 0);
       ("c4i_validity", "validity_range_pair", 0);
+      ("c4i_validity", "validity_range_tag_k", 0);
+      ("c4i_validity", "validity_range_tag", 0);
+      ("c4i_validity", "validity_range_tag_equals_k", 0);
+      ("c4i_validity", "validity_range_tag_equals", 0);
       ("c4i_validity", "validity_range_fields_k", 0);
       ("c4i_validity", "validity_range_fields", 0);
       ("c4i_validity", "validity_lower_data_k", 0);
@@ -428,6 +451,8 @@ let test_same_artifact_live_matrix _ =
         context
           ~outputs:[ output "other" 9; output "ben" 2; output "ben" 3 ] ~lower:99,
         false );
+      ( "wrong validity-range tag",
+        wrong_validity_tag (positive_context ()), false );
       ( "ninth output",
         context
           ~outputs:
@@ -538,7 +563,19 @@ let test_anti_theater_and_source_map _ =
       ("c4i_paid_sum", plan.spans.sum);
       ("c4i_paid_threshold", plan.spans.payout_threshold);
       ("c4i_paid_overflow", plan.spans.overflow);
-      ("c4i_validity", plan.spans.validity) ]
+      ("c4i_validity", plan.spans.validity) ];
+  let validity_names =
+    [ "validity_range_tag_k"; "validity_range_tag";
+      "validity_range_tag_equals_k"; "validity_range_tag_equals" ]
+    |> List.map (fun role ->
+         a4g_name ("cardalog-c4i-fc01-live", "c4i_validity", role, 0))
+  in
+  List.iter
+    (fun name ->
+      let expected = Some (expected_loc plan.spans.validity) in
+      assert_equal expected (List.assoc_opt name locs.use_locs);
+      assert_equal expected (List.assoc_opt name locs.loc_map))
+    validity_names
 
 let test_measured_metrics _ =
   let compiled = get_compiled () in
