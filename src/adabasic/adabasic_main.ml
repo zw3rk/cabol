@@ -213,6 +213,15 @@ let cli_surface_route ~filename source =
       in
       probe 1 physical_lines
 
+let reject_contract_for_legacy_command ~command ~filename source =
+  match cli_surface_route ~filename source with
+  | Located_syntax ->
+      Printf.eprintf
+        "[ABAS-CLI-CONTRACT-ROUTE] adabasic %s is the legacy PROGRAM route; for canonical CONTRACT input, use: adabasic compile-contract FILE.abas --validator ...\n"
+        command;
+      true
+  | Legacy_surface -> false
+
 let located_purpose = function
   | Syntax_ast.Spending -> "SPENDING"
   | Syntax_ast.Minting -> "MINTING"
@@ -347,6 +356,7 @@ let cmd_compile path out_opt ~source_map ~blueprint ~mode =
   | Error msg ->
       prerr_endline msg;
       1
+  | Ok src when reject_contract_for_legacy_command ~command:"compile" ~filename:path src -> 1
   | Ok src ->
       let out = Surface.parse_and_compile src in
       let emit_blueprint () =
@@ -432,6 +442,7 @@ let cmd_check path =
   | Error msg ->
       prerr_endline msg;
       1
+  | Ok src when reject_contract_for_legacy_command ~command:"check" ~filename:path src -> 1
   | Ok src ->
       let out = Surface.parse_and_compile src in
       if Diagnostic.has_error out.diagnostics then (
@@ -463,6 +474,7 @@ let cmd_eval path =
   | Error msg ->
       prerr_endline msg;
       1
+  | Ok src when reject_contract_for_legacy_command ~command:"eval" ~filename:path src -> 2
   | Ok src ->
       let ev = Surface.parse_and_eval src in
       let verdict = if Eval_reference.is_unit_success ev then "accept" else "reject" in
@@ -482,6 +494,7 @@ let cmd_cost path =
   | Error msg ->
       prerr_endline msg;
       1
+  | Ok src when reject_contract_for_legacy_command ~command:"cost" ~filename:path src -> 1
   | Ok src ->
       let out = Surface.parse_and_compile src in
       if Diagnostic.has_error out.diagnostics then (

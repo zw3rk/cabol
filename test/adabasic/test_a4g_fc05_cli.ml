@@ -621,6 +621,95 @@ let assert_no_outputs output emit_flat =
     (fun path -> assert_bool ("unexpected output: " ^ path) (not (Sys.file_exists path)))
     (output_paths output emit_flat)
 
+let test_ordinary_commands_reject_canonical_contract _ =
+  let canonical = Filename.temp_file "adabasic-a4g-contract-route-" ".abas" in
+  let output = fresh_output () in
+  let canonical_source =
+    "\n\n' CONTRACT in an apostrophe comment\nREM CONTRACT in a REM comment\n"
+    ^ "cOnTrAcT Routed\nTARGET Cardano.PlutusV3\n"
+    ^ "VALIDATOR Claim SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+  in
+  let expected command =
+    Printf.sprintf
+      "[ABAS-CLI-CONTRACT-ROUTE] adabasic %s is the legacy PROGRAM route; for canonical CONTRACT input, use: adabasic compile-contract FILE.abas --validator ...\n"
+      command
+  in
+  Fun.protect
+    ~finally:(fun () -> remove canonical; List.iter remove (output_paths output true))
+    (fun () ->
+      write_binary canonical canonical_source;
+      let cases =
+        [ ("compile",
+           ["compile"; canonical; "-o"; output; "--source-map"; "--blueprint"], 1);
+          ("check", ["check"; canonical], 1);
+          ("cost", ["cost"; canonical], 1);
+          ("eval", ["eval"; canonical], 2) ]
+      in
+      List.iter
+        (fun (command, args, expected_status) ->
+          let status, stdout, stderr = run_cli args in
+          assert_equal ~msg:(command ^ " status") expected_status status;
+          assert_equal ~msg:(command ^ " stdout") "" stdout;
+          assert_equal ~msg:(command ^ " stderr") (expected command) stderr;
+          assert_no_outputs output true)
+        cases)
+
+let test_ordinary_program_route_characterizations _ =
+  let baseline_program =
+    Filename.temp_file "adabasic-a4g-program-baseline-" ".abas"
+  in
+  let program_with_contract_path =
+    Filename.temp_file "adabasic-a4g-CONTRACT-program-" ".abas"
+  in
+  let later_contract = Filename.temp_file "adabasic-a4g-later-contract-" ".abas" in
+  let baseline_output = fresh_output () in
+  let program_output = fresh_output () in
+  let later_output = fresh_output () in
+  Fun.protect
+    ~finally:(fun () ->
+      remove baseline_program;
+      remove program_with_contract_path;
+      remove later_contract;
+      List.iter remove
+        (output_paths baseline_output true @ output_paths program_output true
+         @ output_paths later_output true))
+    (fun () ->
+      let clean_program_source =
+        "PROGRAM RouteProgram\nDIM amount AS INT = 5\n"
+        ^ "REQUIRE amount > 0\nACCEPT\n"
+      in
+      let commented_program_source =
+        "' CONTRACT mentioned in a comment\nREM CONTRACT mentioned again\n"
+        ^ clean_program_source
+      in
+      write_binary baseline_program clean_program_source;
+      write_binary program_with_contract_path commented_program_source;
+      let baseline = run_cli ["compile"; baseline_program; "-o"; baseline_output] in
+      let program =
+        run_cli ["compile"; program_with_contract_path; "-o"; program_output]
+      in
+      assert_equal ~msg:"baseline PROGRAM status" 0 (let code, _, _ = baseline in code);
+      assert_equal ~msg:"PROGRAM path/comment status" 0
+        (let code, _, _ = program in code);
+      let _, baseline_stdout, baseline_stderr = baseline in
+      let _, program_stdout, program_stderr = program in
+      assert_equal ~msg:"PROGRAM stdout unchanged" baseline_stdout program_stdout;
+      assert_equal ~msg:"PROGRAM stderr unchanged" baseline_stderr program_stderr;
+      assert_equal ~msg:"PROGRAM UPLC unchanged" (read baseline_output)
+        (read program_output);
+      write_binary later_contract
+        "PROGRAM LaterContract\nACCEPT\nCONTRACT Later\n";
+      let status, stdout, stderr =
+        run_cli ["compile"; later_contract; "-o"; later_output]
+      in
+      assert_equal ~msg:"later CONTRACT keeps legacy status" 1 status;
+      assert_equal ~msg:"later CONTRACT emits no stdout" "" stdout;
+      assert_bool "later CONTRACT keeps legacy parser error"
+        (stderr <> "");
+      assert_bool "later CONTRACT has no route diagnostic"
+        (not (code_present stderr "ABAS-CLI-CONTRACT-ROUTE"));
+      assert_no_outputs later_output true)
+
 let test_rejection_matrix _ =
   let output_for () = fresh_output () in
   let run_case name args expected =
@@ -822,6 +911,8 @@ let suite = "a4g-fc05-cli" >::: [
   "structural source map equality" >:: test_map_is_exact_and_structural;
   "direct runtime matrices" >:: test_direct_runtime_matrix_without_recompile;
   "configuration rejection matrix" >:: test_rejection_matrix;
+  "ordinary commands reject canonical CONTRACT" >:: test_ordinary_commands_reject_canonical_contract;
+  "ordinary PROGRAM route characterizations" >:: test_ordinary_program_route_characterizations;
   "destination aliases and preflight" >:: test_aliases_and_preflight;
   "source and legacy rejection" >:: test_source_and_legacy_rejection;
 ]
