@@ -25,18 +25,460 @@ let contains haystack needle =
   try ignore (Str.search_forward (Str.regexp_string needle) haystack 0); true
   with Not_found -> false
 
-let encoded_name text =
-  let buffer = Buffer.create (String.length text * 3) in
-  String.iter (fun c -> Buffer.add_string buffer (Printf.sprintf "x%02x" (Char.code c))) text;
-  Buffer.contents buffer
+let a4g_name (scope, stable_site, role, ordinal) =
+  let buffer = Buffer.create (String.length scope * 3) in
+  let encode text =
+    String.iter
+      (fun c ->
+        Buffer.add_string buffer (Printf.sprintf "x%02x" (Char.code c)))
+      text
+  in
+  encode scope;
+  let scope = Buffer.contents buffer in
+  Buffer.clear buffer;
+  encode stable_site;
+  let stable_site = Buffer.contents buffer in
+  Buffer.clear buffer;
+  encode role;
+  let role = Buffer.contents buffer in
+  "a4g_" ^ scope ^ "_" ^ stable_site ^ "_" ^ role ^ "_"
+  ^ string_of_int ordinal
 
-let generated_name_count locs role =
-  List.length
-    (List.filter (fun name -> contains name (encoded_name role)) locs.use_site_names)
+let expected_use_names scope rows =
+  List.map
+    (fun (stable_site, role, ordinal) ->
+      a4g_name (scope, stable_site, role, ordinal))
+    rows
 
-let stable_names locs expected =
-  List.filter (fun (name, _) -> List.mem name expected) locs.loc_map
+let stable_names (locs : Cabol_backend.Backend_input.source_map_locs) =
+  List.filter (fun (name, _) -> not (List.mem name locs.use_site_names)) locs.loc_map
   |> List.map fst
+
+
+let expected_claim_use_site_names =
+  expected_use_names "cardalog-c5-fc05-claim-live"
+    [
+      ("c5_claim_signer", "signer_null_k", 0);
+      ("c5_claim_signer", "signer_is_nil", 0);
+      ("c5_claim_signer", "signer_head_k", 0);
+      ("c5_claim_signer", "signer_head", 0);
+      ("c5_claim_signer", "signer_unb_k", 0);
+      ("c5_claim_signer", "signer_bytes", 0);
+      ("c5_claim_signer", "signer_equals_k", 0);
+      ("c5_claim_signer", "signer_equal", 0);
+      ("c5_claim_signer", "signer_tail_k", 0);
+      ("c5_claim_signer", "signer_tail", 0);
+      ("c5_claim_signer", "signer_self", 0);
+      ("c5_claim_signer", "signer_xs", 0);
+      ("c5_claim_signer", "signer_remaining", 0);
+      ("c5_claim_signer", "signer_found", 0);
+      ("c5_claim_signer", "signer_bound_k", 0);
+      ("c5_claim_signer", "signer_over_bound", 0);
+      ("c5_claim_signer", "signer_next_found", 0);
+      ("c5_claim_signer", "signer_decrement_k", 0);
+      ("c5_claim_signer", "signer_remaining2", 0);
+      ("c5_claim_signer", "signer_loop", 0);
+      ("c5_claim_signer", "signer_list_k", 0);
+      ("c5_claim_signer", "signer_list", 0);
+      ("c5_claim_output_projection", "paid_outputs_list_k", 0);
+      ("c5_claim_output_projection", "paid_outputs_list", 0);
+      ("c5_claim_paid_sum", "paid_sum_identity", 0);
+      ("c5_claim_paid_threshold", "paid_threshold_k", 0);
+      ("c5_claim_paid_threshold", "paid_threshold_acc", 0);
+      ("c5_claim_paid_threshold", "paid_threshold_result", 0);
+      ("c5_claim_paid_threshold", "paid_threshold_ok", 0);
+      ("c5_claim_paid_loop", "paid_loop", 0);
+      ("c5_claim_paid_loop", "paid_loop_self", 0);
+      ("c5_claim_paid_loop", "paid_loop_xs", 0);
+      ("c5_claim_paid_loop", "paid_loop_acc", 0);
+      ("c5_claim_paid_loop", "paid_loop_remaining", 0);
+      ("c5_claim_paid_loop", "paid_loop_null_k", 0);
+      ("c5_claim_paid_loop", "paid_loop_is_nil", 0);
+      ("c5_claim_paid_overflow", "paid_overflow_bound_k", 0);
+      ("c5_claim_paid_overflow", "paid_overflow_bound_result", 0);
+      ("c5_claim_paid_loop", "paid_loop_decrement_k", 0);
+      ("c5_claim_paid_loop", "paid_loop_remaining2", 0);
+      ("c5_claim_paid_sum", "paid_sum_next_acc_k", 0);
+      ("c5_claim_paid_sum", "paid_sum_next_acc", 0);
+      ("c5_claim_paid_loop", "paid_loop_tail_k", 0);
+      ("c5_claim_paid_loop", "paid_loop_tail", 0);
+      ("c5_claim_output_projection", "paid_projection_head_k", 0);
+      ("c5_claim_output_projection", "paid_projection_head", 0);
+      ("c5_claim_output_projection", "paid_projection_txout_pair_k", 0);
+      ("c5_claim_output_projection", "paid_projection_txout_pair", 0);
+      ("c5_claim_output_projection", "paid_projection_addr_fields_k", 0);
+      ("c5_claim_output_projection", "paid_projection_addr_fields", 0);
+      ("c5_claim_output_projection", "paid_projection_addr_data_k", 0);
+      ("c5_claim_output_projection", "paid_projection_addr_data", 0);
+      ("c5_claim_output_projection", "paid_projection_addr_k", 0);
+      ("c5_claim_output_projection", "paid_projection_addr", 0);
+      ("c5_claim_output_projection", "paid_projection_rest_k", 0);
+      ("c5_claim_output_projection", "paid_projection_rest", 0);
+      ("c5_claim_output_projection", "paid_projection_value_data_k", 0);
+      ("c5_claim_output_projection", "paid_projection_value_data", 0);
+      ("c5_claim_output_projection", "paid_projection_value_pair_k", 0);
+      ("c5_claim_output_projection", "paid_projection_value_pair", 0);
+      ("c5_claim_output_projection", "paid_projection_value_fields_k", 0);
+      ("c5_claim_output_projection", "paid_projection_value_fields", 0);
+      ("c5_claim_output_projection", "paid_projection_lov_data_k", 0);
+      ("c5_claim_output_projection", "paid_projection_lov_data", 0);
+      ("c5_claim_output_projection", "paid_projection_lov_k", 0);
+      ("c5_claim_output_projection", "paid_projection_lov", 0);
+      ("c5_claim_beneficiary_filter", "paid_filter_equals_k", 0);
+      ("c5_claim_beneficiary_filter", "paid_filter_matches", 0);
+      ("c5_claim_paid_sum", "paid_sum_add_k", 0);
+      ("c5_claim_paid_sum", "paid_sum_acc2", 0);
+      ("c5_claim_validity", "validity_range_unconstr_k", 0);
+      ("c5_claim_validity", "validity_range_pair", 0);
+      ("c5_claim_validity", "validity_range_fields_k", 0);
+      ("c5_claim_validity", "validity_range_fields", 0);
+      ("c5_claim_validity", "validity_lower_data_k", 0);
+      ("c5_claim_validity", "validity_lower_data", 0);
+      ("c5_claim_validity", "validity_lower_k", 0);
+      ("c5_claim_validity", "validity_lower", 0);
+      ("c5_claim_validity", "validity_compare_k", 0);
+      ("c5_claim_validity", "validity_compare", 0);
+      ("c5_claim_signer", "context_unconstr_k", 0);
+      ("c5_claim_signer", "context_pair", 0);
+      ("c5_claim_signer", "context_tag_k", 0);
+      ("c5_claim_signer", "context_tag", 0);
+      ("c5_claim_signer", "context_tag_equals_k", 0);
+      ("c5_claim_signer", "context_tag_equals", 0);
+      ("c5_claim_signer", "context_fields_k", 0);
+      ("c5_claim_signer", "context_fields", 0);
+      ("c5_claim_signer", "shape_script_context_tail_k", 1);
+      ("c5_claim_signer", "shape_script_context_tail", 1);
+      ("c5_claim_signer", "shape_script_context_tail_k", 2);
+      ("c5_claim_signer", "shape_script_context_tail", 2);
+      ("c5_claim_signer", "shape_script_context_tail_k", 3);
+      ("c5_claim_signer", "shape_script_context_tail", 3);
+      ("c5_claim_signer", "shape_script_context_null_k", 0);
+      ("c5_claim_signer", "shape_script_context_is_null", 0);
+      ("c5_claim_signer", "txinfo_head_k", 0);
+      ("c5_claim_signer", "txinfo", 0);
+      ("c5_claim_signer", "redeemer_head_k", 0);
+      ("c5_claim_signer", "redeemer", 0);
+      ("c5_claim_signer", "txinfo_unconstr_k", 0);
+      ("c5_claim_signer", "txinfo_pair", 0);
+      ("c5_claim_signer", "txinfo_tag_k", 0);
+      ("c5_claim_signer", "txinfo_tag", 0);
+      ("c5_claim_signer", "txinfo_tag_equals_k", 0);
+      ("c5_claim_signer", "txinfo_tag_equals", 0);
+      ("c5_claim_signer", "txinfo_fields_k", 0);
+      ("c5_claim_signer", "txinfo_fields", 0);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 1);
+      ("c5_claim_signer", "shape_txinfo_tail", 1);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 2);
+      ("c5_claim_signer", "shape_txinfo_tail", 2);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 3);
+      ("c5_claim_signer", "shape_txinfo_tail", 3);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 4);
+      ("c5_claim_signer", "shape_txinfo_tail", 4);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 5);
+      ("c5_claim_signer", "shape_txinfo_tail", 5);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 6);
+      ("c5_claim_signer", "shape_txinfo_tail", 6);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 7);
+      ("c5_claim_signer", "shape_txinfo_tail", 7);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 8);
+      ("c5_claim_signer", "shape_txinfo_tail", 8);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 9);
+      ("c5_claim_signer", "shape_txinfo_tail", 9);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 10);
+      ("c5_claim_signer", "shape_txinfo_tail", 10);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 11);
+      ("c5_claim_signer", "shape_txinfo_tail", 11);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 12);
+      ("c5_claim_signer", "shape_txinfo_tail", 12);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 13);
+      ("c5_claim_signer", "shape_txinfo_tail", 13);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 14);
+      ("c5_claim_signer", "shape_txinfo_tail", 14);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 15);
+      ("c5_claim_signer", "shape_txinfo_tail", 15);
+      ("c5_claim_signer", "shape_txinfo_tail_k", 16);
+      ("c5_claim_signer", "shape_txinfo_tail", 16);
+      ("c5_claim_signer", "shape_txinfo_null_k", 0);
+      ("c5_claim_signer", "shape_txinfo_is_null", 0);
+      ("c5_claim_signer", "outputs_head_k", 0);
+      ("c5_claim_signer", "outputs", 0);
+      ("c5_claim_signer", "valid_range_head_k", 0);
+      ("c5_claim_signer", "valid_range", 0);
+      ("c5_claim_signer", "signatories_head_k", 0);
+      ("c5_claim_signer", "signatories", 0)
+    ]
+
+
+let expected_cancel_use_site_names =
+  expected_use_names "cardalog-c4j-fc05-cancel-live"
+    [
+      ("c4j_cancel_signer", "signer_null_k", 0);
+      ("c4j_cancel_signer", "signer_is_nil", 0);
+      ("c4j_cancel_signer", "signer_head_k", 0);
+      ("c4j_cancel_signer", "signer_head", 0);
+      ("c4j_cancel_signer", "signer_unb_k", 0);
+      ("c4j_cancel_signer", "signer_bytes", 0);
+      ("c4j_cancel_signer", "signer_equals_k", 0);
+      ("c4j_cancel_signer", "signer_equal", 0);
+      ("c4j_cancel_signer", "signer_tail_k", 0);
+      ("c4j_cancel_signer", "signer_tail", 0);
+      ("c4j_cancel_signer", "signer_self", 0);
+      ("c4j_cancel_signer", "signer_xs", 0);
+      ("c4j_cancel_signer", "signer_remaining", 0);
+      ("c4j_cancel_signer", "signer_found", 0);
+      ("c4j_cancel_signer", "signer_bound_k", 0);
+      ("c4j_cancel_signer", "signer_over_bound", 0);
+      ("c4j_cancel_signer", "signer_next_found", 0);
+      ("c4j_cancel_signer", "signer_decrement_k", 0);
+      ("c4j_cancel_signer", "signer_remaining2", 0);
+      ("c4j_cancel_signer", "signer_loop", 0);
+      ("c4j_cancel_signer", "signer_data_k", 0);
+      ("c4j_cancel_signer", "signer_data", 0);
+      ("c4j_cancel_signer", "signer_list_k", 0);
+      ("c4j_cancel_signer", "signer_list", 0);
+      ("c4j_cancel_signer", "context_unconstr_k", 0);
+      ("c4j_cancel_signer", "context_pair", 0);
+      ("c4j_cancel_signer", "context_snd_k", 0);
+      ("c4j_cancel_signer", "context_fields", 0);
+      ("c4j_cancel_signer", "txinfo_head_k", 0);
+      ("c4j_cancel_signer", "txinfo", 0);
+      ("c4j_cancel_signer", "txinfo_unconstr_k", 0);
+      ("c4j_cancel_signer", "txinfo_pair", 0);
+      ("c4j_cancel_signer", "txinfo_snd_k", 0);
+      ("c4j_cancel_signer", "txinfo_fields", 0);
+      ("c4j_cancel_signer", "context_tag_k", 0);
+      ("c4j_cancel_signer", "context_tag", 0);
+      ("c4j_cancel_signer", "context_tag_equals_k", 0);
+      ("c4j_cancel_signer", "context_tag_equals", 0);
+      ("c4j_cancel_signer", "txinfo_tag_k", 0);
+      ("c4j_cancel_signer", "txinfo_tag", 0);
+      ("c4j_cancel_signer", "txinfo_tag_equals_k", 0);
+      ("c4j_cancel_signer", "txinfo_tag_equals", 0);
+      ("c4j_cancel_signer", "shape_txinfo_tail_k", 16);
+      ("c4j_cancel_signer", "shape_txinfo_tail", 16);
+      ("c4j_cancel_signer", "shape_txinfo_tail_k", 15);
+      ("c4j_cancel_signer", "shape_txinfo_tail", 15);
+      ("c4j_cancel_signer", "shape_txinfo_tail_k", 14);
+      ("c4j_cancel_signer", "shape_txinfo_tail", 14);
+      ("c4j_cancel_signer", "shape_txinfo_tail_k", 13);
+      ("c4j_cancel_signer", "shape_txinfo_tail", 13);
+      ("c4j_cancel_signer", "shape_txinfo_tail_k", 12);
+      ("c4j_cancel_signer", "shape_txinfo_tail", 12);
+      ("c4j_cancel_signer", "shape_txinfo_tail_k", 11);
+      ("c4j_cancel_signer", "shape_txinfo_tail", 11);
+      ("c4j_cancel_signer", "shape_txinfo_tail_k", 10);
+      ("c4j_cancel_signer", "shape_txinfo_tail", 10);
+      ("c4j_cancel_signer", "shape_txinfo_tail_k", 9);
+      ("c4j_cancel_signer", "shape_txinfo_tail", 9);
+      ("c4j_cancel_signer", "shape_txinfo_tail_k", 8);
+      ("c4j_cancel_signer", "shape_txinfo_tail", 8);
+      ("c4j_cancel_signer", "shape_txinfo_tail_k", 7);
+      ("c4j_cancel_signer", "shape_txinfo_tail", 7);
+      ("c4j_cancel_signer", "shape_txinfo_tail_k", 6);
+      ("c4j_cancel_signer", "shape_txinfo_tail", 6);
+      ("c4j_cancel_signer", "shape_txinfo_tail_k", 5);
+      ("c4j_cancel_signer", "shape_txinfo_tail", 5);
+      ("c4j_cancel_signer", "shape_txinfo_tail_k", 4);
+      ("c4j_cancel_signer", "shape_txinfo_tail", 4);
+      ("c4j_cancel_signer", "shape_txinfo_tail_k", 3);
+      ("c4j_cancel_signer", "shape_txinfo_tail", 3);
+      ("c4j_cancel_signer", "shape_txinfo_tail_k", 2);
+      ("c4j_cancel_signer", "shape_txinfo_tail", 2);
+      ("c4j_cancel_signer", "shape_txinfo_tail_k", 1);
+      ("c4j_cancel_signer", "shape_txinfo_tail", 1);
+      ("c4j_cancel_signer", "shape_txinfo_null_k", 0);
+      ("c4j_cancel_signer", "shape_txinfo_is_null", 0);
+      ("c4j_cancel_signer", "shape_script_context_tail_k", 3);
+      ("c4j_cancel_signer", "shape_script_context_tail", 3);
+      ("c4j_cancel_signer", "shape_script_context_tail_k", 2);
+      ("c4j_cancel_signer", "shape_script_context_tail", 2);
+      ("c4j_cancel_signer", "shape_script_context_tail_k", 1);
+      ("c4j_cancel_signer", "shape_script_context_tail", 1);
+      ("c4j_cancel_signer", "shape_script_context_null_k", 0);
+      ("c4j_cancel_signer", "shape_script_context_is_null", 0)
+    ]
+
+
+let expected_dispatch_use_site_names =
+  expected_use_names "cardalog-c6b-fc05-dispatch-live"
+    [
+      ("c6b_redeemer_projection", "redeemer_int_k", 0);
+      ("c6b_redeemer_projection", "redeemer_int", 0);
+      ("c6b_dispatch", "redeemer_first_equals_k", 0);
+      ("c6b_dispatch", "redeemer_first_equals", 0);
+      ("c6b_dispatch", "redeemer_second_equals_k", 0);
+      ("c6b_dispatch", "redeemer_second_equals", 0);
+      ("c5_claim_signer", "signer_null_k", 0);
+      ("c5_claim_signer", "signer_is_nil", 0);
+      ("c5_claim_signer", "signer_head_k", 0);
+      ("c5_claim_signer", "signer_head", 0);
+      ("c5_claim_signer", "signer_unb_k", 0);
+      ("c5_claim_signer", "signer_bytes", 0);
+      ("c5_claim_signer", "signer_equals_k", 0);
+      ("c5_claim_signer", "signer_equal", 0);
+      ("c5_claim_signer", "signer_tail_k", 0);
+      ("c5_claim_signer", "signer_tail", 0);
+      ("c5_claim_signer", "signer_self", 0);
+      ("c5_claim_signer", "signer_xs", 0);
+      ("c5_claim_signer", "signer_remaining", 0);
+      ("c5_claim_signer", "signer_found", 0);
+      ("c5_claim_signer", "signer_bound_k", 0);
+      ("c5_claim_signer", "signer_over_bound", 0);
+      ("c5_claim_signer", "signer_next_found", 0);
+      ("c5_claim_signer", "signer_decrement_k", 0);
+      ("c5_claim_signer", "signer_remaining2", 0);
+      ("c5_claim_signer", "signer_loop", 0);
+      ("c5_claim_signer", "signer_list_k", 0);
+      ("c5_claim_signer", "signer_list", 0);
+      ("c5_claim_output_projection", "paid_outputs_list_k", 0);
+      ("c5_claim_output_projection", "paid_outputs_list", 0);
+      ("c5_claim_paid_sum", "paid_sum_identity", 0);
+      ("c5_claim_paid_threshold", "paid_threshold_k", 0);
+      ("c5_claim_paid_threshold", "paid_threshold_acc", 0);
+      ("c5_claim_paid_threshold", "paid_threshold_result", 0);
+      ("c5_claim_paid_threshold", "paid_threshold_ok", 0);
+      ("c5_claim_paid_loop", "paid_loop", 0);
+      ("c5_claim_paid_loop", "paid_loop_self", 0);
+      ("c5_claim_paid_loop", "paid_loop_xs", 0);
+      ("c5_claim_paid_loop", "paid_loop_acc", 0);
+      ("c5_claim_paid_loop", "paid_loop_remaining", 0);
+      ("c5_claim_paid_loop", "paid_loop_null_k", 0);
+      ("c5_claim_paid_loop", "paid_loop_is_nil", 0);
+      ("c5_claim_paid_overflow", "paid_overflow_bound_k", 0);
+      ("c5_claim_paid_overflow", "paid_overflow_bound_result", 0);
+      ("c5_claim_paid_loop", "paid_loop_decrement_k", 0);
+      ("c5_claim_paid_loop", "paid_loop_remaining2", 0);
+      ("c5_claim_paid_sum", "paid_sum_next_acc_k", 0);
+      ("c5_claim_paid_sum", "paid_sum_next_acc", 0);
+      ("c5_claim_paid_loop", "paid_loop_tail_k", 0);
+      ("c5_claim_paid_loop", "paid_loop_tail", 0);
+      ("c5_claim_output_projection", "paid_projection_head_k", 0);
+      ("c5_claim_output_projection", "paid_projection_head", 0);
+      ("c5_claim_output_projection", "paid_projection_txout_pair_k", 0);
+      ("c5_claim_output_projection", "paid_projection_txout_pair", 0);
+      ("c5_claim_output_projection", "paid_projection_addr_fields_k", 0);
+      ("c5_claim_output_projection", "paid_projection_addr_fields", 0);
+      ("c5_claim_output_projection", "paid_projection_addr_data_k", 0);
+      ("c5_claim_output_projection", "paid_projection_addr_data", 0);
+      ("c5_claim_output_projection", "paid_projection_addr_k", 0);
+      ("c5_claim_output_projection", "paid_projection_addr", 0);
+      ("c5_claim_output_projection", "paid_projection_rest_k", 0);
+      ("c5_claim_output_projection", "paid_projection_rest", 0);
+      ("c5_claim_output_projection", "paid_projection_value_data_k", 0);
+      ("c5_claim_output_projection", "paid_projection_value_data", 0);
+      ("c5_claim_output_projection", "paid_projection_value_pair_k", 0);
+      ("c5_claim_output_projection", "paid_projection_value_pair", 0);
+      ("c5_claim_output_projection", "paid_projection_value_fields_k", 0);
+      ("c5_claim_output_projection", "paid_projection_value_fields", 0);
+      ("c5_claim_output_projection", "paid_projection_lov_data_k", 0);
+      ("c5_claim_output_projection", "paid_projection_lov_data", 0);
+      ("c5_claim_output_projection", "paid_projection_lov_k", 0);
+      ("c5_claim_output_projection", "paid_projection_lov", 0);
+      ("c5_claim_beneficiary_filter", "paid_filter_equals_k", 0);
+      ("c5_claim_beneficiary_filter", "paid_filter_matches", 0);
+      ("c5_claim_paid_sum", "paid_sum_add_k", 0);
+      ("c5_claim_paid_sum", "paid_sum_acc2", 0);
+      ("c5_claim_validity", "validity_range_unconstr_k", 0);
+      ("c5_claim_validity", "validity_range_pair", 0);
+      ("c5_claim_validity", "validity_range_fields_k", 0);
+      ("c5_claim_validity", "validity_range_fields", 0);
+      ("c5_claim_validity", "validity_lower_data_k", 0);
+      ("c5_claim_validity", "validity_lower_data", 0);
+      ("c5_claim_validity", "validity_lower_k", 0);
+      ("c5_claim_validity", "validity_lower", 0);
+      ("c5_claim_validity", "validity_compare_k", 0);
+      ("c5_claim_validity", "validity_compare", 0);
+      ("c4j_cancel_signer", "signer_null_k", 0);
+      ("c4j_cancel_signer", "signer_is_nil", 0);
+      ("c4j_cancel_signer", "signer_head_k", 0);
+      ("c4j_cancel_signer", "signer_head", 0);
+      ("c4j_cancel_signer", "signer_unb_k", 0);
+      ("c4j_cancel_signer", "signer_bytes", 0);
+      ("c4j_cancel_signer", "signer_equals_k", 0);
+      ("c4j_cancel_signer", "signer_equal", 0);
+      ("c4j_cancel_signer", "signer_tail_k", 0);
+      ("c4j_cancel_signer", "signer_tail", 0);
+      ("c4j_cancel_signer", "signer_self", 0);
+      ("c4j_cancel_signer", "signer_xs", 0);
+      ("c4j_cancel_signer", "signer_remaining", 0);
+      ("c4j_cancel_signer", "signer_found", 0);
+      ("c4j_cancel_signer", "signer_bound_k", 0);
+      ("c4j_cancel_signer", "signer_over_bound", 0);
+      ("c4j_cancel_signer", "signer_next_found", 0);
+      ("c4j_cancel_signer", "signer_decrement_k", 0);
+      ("c4j_cancel_signer", "signer_remaining2", 0);
+      ("c4j_cancel_signer", "signer_loop", 0);
+      ("c4j_cancel_signer", "signer_list_k", 0);
+      ("c4j_cancel_signer", "signer_list", 0);
+      ("c6b_redeemer_projection", "context_unconstr_k", 0);
+      ("c6b_redeemer_projection", "context_pair", 0);
+      ("c6b_redeemer_projection", "context_tag_k", 0);
+      ("c6b_redeemer_projection", "context_tag", 0);
+      ("c6b_redeemer_projection", "context_tag_equals_k", 0);
+      ("c6b_redeemer_projection", "context_tag_equals", 0);
+      ("c6b_redeemer_projection", "context_fields_k", 0);
+      ("c6b_redeemer_projection", "context_fields", 0);
+      ("c6b_redeemer_projection", "shape_script_context_tail_k", 1);
+      ("c6b_redeemer_projection", "shape_script_context_tail", 1);
+      ("c6b_redeemer_projection", "shape_script_context_tail_k", 2);
+      ("c6b_redeemer_projection", "shape_script_context_tail", 2);
+      ("c6b_redeemer_projection", "shape_script_context_tail_k", 3);
+      ("c6b_redeemer_projection", "shape_script_context_tail", 3);
+      ("c6b_redeemer_projection", "shape_script_context_null_k", 0);
+      ("c6b_redeemer_projection", "shape_script_context_is_null", 0);
+      ("c6b_redeemer_projection", "txinfo_head_k", 0);
+      ("c6b_redeemer_projection", "txinfo", 0);
+      ("c6b_redeemer_projection", "redeemer_head_k", 0);
+      ("c6b_redeemer_projection", "redeemer", 0);
+      ("c6b_redeemer_projection", "txinfo_unconstr_k", 0);
+      ("c6b_redeemer_projection", "txinfo_pair", 0);
+      ("c6b_redeemer_projection", "txinfo_tag_k", 0);
+      ("c6b_redeemer_projection", "txinfo_tag", 0);
+      ("c6b_redeemer_projection", "txinfo_tag_equals_k", 0);
+      ("c6b_redeemer_projection", "txinfo_tag_equals", 0);
+      ("c6b_redeemer_projection", "txinfo_fields_k", 0);
+      ("c6b_redeemer_projection", "txinfo_fields", 0);
+      ("c6b_redeemer_projection", "shape_txinfo_tail_k", 1);
+      ("c6b_redeemer_projection", "shape_txinfo_tail", 1);
+      ("c6b_redeemer_projection", "shape_txinfo_tail_k", 2);
+      ("c6b_redeemer_projection", "shape_txinfo_tail", 2);
+      ("c6b_redeemer_projection", "shape_txinfo_tail_k", 3);
+      ("c6b_redeemer_projection", "shape_txinfo_tail", 3);
+      ("c6b_redeemer_projection", "shape_txinfo_tail_k", 4);
+      ("c6b_redeemer_projection", "shape_txinfo_tail", 4);
+      ("c6b_redeemer_projection", "shape_txinfo_tail_k", 5);
+      ("c6b_redeemer_projection", "shape_txinfo_tail", 5);
+      ("c6b_redeemer_projection", "shape_txinfo_tail_k", 6);
+      ("c6b_redeemer_projection", "shape_txinfo_tail", 6);
+      ("c6b_redeemer_projection", "shape_txinfo_tail_k", 7);
+      ("c6b_redeemer_projection", "shape_txinfo_tail", 7);
+      ("c6b_redeemer_projection", "shape_txinfo_tail_k", 8);
+      ("c6b_redeemer_projection", "shape_txinfo_tail", 8);
+      ("c6b_redeemer_projection", "shape_txinfo_tail_k", 9);
+      ("c6b_redeemer_projection", "shape_txinfo_tail", 9);
+      ("c6b_redeemer_projection", "shape_txinfo_tail_k", 10);
+      ("c6b_redeemer_projection", "shape_txinfo_tail", 10);
+      ("c6b_redeemer_projection", "shape_txinfo_tail_k", 11);
+      ("c6b_redeemer_projection", "shape_txinfo_tail", 11);
+      ("c6b_redeemer_projection", "shape_txinfo_tail_k", 12);
+      ("c6b_redeemer_projection", "shape_txinfo_tail", 12);
+      ("c6b_redeemer_projection", "shape_txinfo_tail_k", 13);
+      ("c6b_redeemer_projection", "shape_txinfo_tail", 13);
+      ("c6b_redeemer_projection", "shape_txinfo_tail_k", 14);
+      ("c6b_redeemer_projection", "shape_txinfo_tail", 14);
+      ("c6b_redeemer_projection", "shape_txinfo_tail_k", 15);
+      ("c6b_redeemer_projection", "shape_txinfo_tail", 15);
+      ("c6b_redeemer_projection", "shape_txinfo_tail_k", 16);
+      ("c6b_redeemer_projection", "shape_txinfo_tail", 16);
+      ("c6b_redeemer_projection", "shape_txinfo_null_k", 0);
+      ("c6b_redeemer_projection", "shape_txinfo_is_null", 0);
+      ("c6b_redeemer_projection", "outputs_head_k", 0);
+      ("c6b_redeemer_projection", "outputs", 0);
+      ("c6b_redeemer_projection", "valid_range_head_k", 0);
+      ("c6b_redeemer_projection", "valid_range", 0);
+      ("c6b_redeemer_projection", "signatories_head_k", 0);
+      ("c6b_redeemer_projection", "signatories", 0)
+    ]
 
 let count haystack needle =
   let regexp = Str.regexp_string needle in
@@ -242,10 +684,8 @@ let test_retained_branches_and_artifact _ =
     | Some locs -> locs
     | None -> assert_failure "missing standalone Cancel source-map locations"
   in
-  assert_equal 1
-    (generated_name_count claim_locs "context_unconstr_k");
-  assert_equal 1
-    (generated_name_count cancel_locs "context_unconstr_k");
+  assert_equal expected_claim_use_site_names claim_locs.use_site_names;
+  assert_equal expected_cancel_use_site_names cancel_locs.use_site_names;
   let compiled = get_compiled () in
   let metadata = C.metadata compiled in
   assert_equal "CardaLog-C6b-FC05-dispatch-live" metadata.program_name;
@@ -273,13 +713,19 @@ let test_retained_branches_and_artifact _ =
       ("c6b_dispatch", plan.spans.dispatch);
       ("c5_claim_signer", plan.claim_plan.spans.signer);
       ("c5_claim_paid_loop", plan.claim_plan.spans.paid_loop);
+      ("c5_claim_output_projection", plan.claim_plan.spans.projection);
+      ("c5_claim_beneficiary_filter", plan.claim_plan.spans.filter);
+      ("c5_claim_paid_sum", plan.claim_plan.spans.sum);
+      ("c5_claim_paid_threshold", plan.claim_plan.spans.payout_threshold);
+      ("c5_claim_paid_overflow", plan.claim_plan.spans.overflow);
       ("c5_claim_validity", plan.claim_plan.spans.validity);
-      ("c4j_cancel_signer", plan.cancel_plan.spans.signer_goal) ];
+      ("c5_claim_finish", plan.claim_plan.spans.finish);
+      ("c4j_cancel_signer", plan.cancel_plan.spans.signer_goal);
+      ("c4j_finish", plan.cancel_plan.spans.head) ];
   assert_bool "generated use sites" (locs.use_site_names <> []);
   assert_bool "generated use locations" (locs.use_locs <> []);
   assert_equal (List.map fst locs.use_locs) locs.use_site_names;
-  assert_equal 1 (generated_name_count locs "context_unconstr_k");
-  assert_equal 0 (generated_name_count locs "redeemer_context_unconstr_k");
+  assert_equal expected_dispatch_use_site_names locs.use_site_names;
   assert_equal
     [ "c6b_redeemer_projection"; "c6b_claim_branch"; "c6b_cancel_branch";
       "c6b_dispatch"; "c5_claim_signer"; "c5_claim_paid_loop";
@@ -287,13 +733,7 @@ let test_retained_branches_and_artifact _ =
       "c5_claim_paid_sum"; "c5_claim_paid_threshold";
       "c5_claim_paid_overflow"; "c5_claim_validity"; "c5_claim_finish";
       "c4j_cancel_signer"; "c4j_finish" ]
-    (stable_names locs
-       [ "c6b_redeemer_projection"; "c6b_claim_branch"; "c6b_cancel_branch";
-         "c6b_dispatch"; "c5_claim_signer"; "c5_claim_paid_loop";
-         "c5_claim_output_projection"; "c5_claim_beneficiary_filter";
-         "c5_claim_paid_sum"; "c5_claim_paid_threshold";
-         "c5_claim_paid_overflow"; "c5_claim_validity"; "c5_claim_finish";
-         "c4j_cancel_signer"; "c4j_finish" ]);
+    (stable_names locs);
   let lower = String.lowercase_ascii artifacts.uplc_text in
   List.iter (fun needle -> assert_bool ("missing " ^ needle) (contains lower needle))
     [ "unconstrdata"; "headlist"; "taillist"; "unidata"; "equalsinteger";
@@ -351,6 +791,19 @@ let malformed_outer_fields extra data =
       U.Constr (ctx_tag, [ txinfo; redeemer ])
   | _ -> assert_failure "fixture is not a ScriptContext with three fields"
 
+let malformed_txinfo_fields extra data =
+  match data with
+  | U.Constr (ctx_tag, [ U.Constr (tx_tag, fields); redeemer; script_info ])
+    when extra > 0 ->
+      U.Constr (ctx_tag,
+        [ U.Constr (tx_tag, fields @ [ U.I Z.zero ]); redeemer; script_info ])
+  | U.Constr (ctx_tag, [ U.Constr (tx_tag, fields); redeemer; script_info ])
+    when extra < 0 ->
+      U.Constr (ctx_tag,
+        [ U.Constr (tx_tag, List.rev (List.tl (List.rev fields)));
+          redeemer; script_info ])
+  | _ -> assert_failure "fixture is not a ScriptContext with TxInfo"
+
 let assert_result compiled label data expected =
   assert_equal ~msg:label expected (E.is_unit_success (C.evaluate compiled data))
 
@@ -373,6 +826,10 @@ let test_runtime_matrix _ =
     (malformed_outer_fields 1 claim_ok) false;
   assert_result compiled "missing outer ScriptContext field rejects"
     (malformed_outer_fields (-1) claim_ok) false;
+  assert_result compiled "extra TxInfo field rejects"
+    (malformed_txinfo_fields 1 claim_ok) false;
+  assert_result compiled "missing TxInfo field rejects"
+    (malformed_txinfo_fields (-1) claim_ok) false;
   assert_result compiled "claim missing signer rejects"
     (context ~redeemer_int:0 ~signatories:[] ~outputs:[ "ben", 2; "ben", 3 ] ~lower:100) false;
   assert_result compiled "claim low payout rejects"
@@ -396,6 +853,9 @@ let test_runtime_matrix _ =
        ~signatories:[ "cust"; "s1"; "s2"; "s3"; "s4"; "s5"; "s6"; "s7"; "s8" ]
        ~outputs:[] ~lower:0) false;
   let nine_outputs = List.init 9 (fun _ -> "ben", 1) in
+  assert_result compiled "claim ninth output rejects"
+    (context ~redeemer_int:0 ~signatories:[ "ben" ] ~outputs:nine_outputs ~lower:100)
+    false;
   assert_result compiled "cancel is lazy over over-bound claim outputs"
     (context ~redeemer_int:1 ~signatories:[ "cust" ] ~outputs:nine_outputs ~lower:0) true;
   assert_result compiled "cancel is lazy over malformed claim outputs"

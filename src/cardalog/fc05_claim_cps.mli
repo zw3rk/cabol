@@ -37,6 +37,18 @@ val build_fragment :
   context_var:string ->
   Fc05_claim_plan.candidate ->
   (Cabol_backend.Residual_sc_fragment.fragment, error) result
+(* Internal dispatch branch constructor.  The returned fragment remains owned
+   by the supplied decoded context and must only be consumed by an
+   in-context adapter or the matching outer wrapper. *)
+val build_decoded_fragment_internal :
+  context:Cabol_backend.Residual_sc_fragment.decoded_context ->
+  scope:Cabol_backend.Residual_sc_fragment.scope ->
+  minimum:int ->
+  deadline:int ->
+  max_outputs:int ->
+  Fc05_claim_plan.candidate ->
+  (Cabol_backend.Residual_sc_fragment.fragment,
+   Cabol_backend.Residual_sc_fragment.error) result
 val build_program :
   Fc05_claim_plan.candidate -> (Cabol_cps.Cps_ast.program, error) result
 val lower :

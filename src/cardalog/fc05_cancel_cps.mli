@@ -38,6 +38,16 @@ val build_fragment :
   Fc05_cancel_plan.candidate ->
   (Cabol_backend.Residual_sc_fragment.fragment, error) result
 
+(* Internal dispatch branch constructor.  The returned fragment carries the
+   supplied decoded-context owner and is not a standalone fragment. *)
+val build_decoded_fragment_internal :
+  context:Cabol_backend.Residual_sc_fragment.decoded_context ->
+  scope:Cabol_backend.Residual_sc_fragment.scope ->
+  credential:bytes ->
+  Fc05_cancel_plan.candidate ->
+  (Cabol_backend.Residual_sc_fragment.fragment,
+   Cabol_backend.Residual_sc_fragment.error) result
+
 val build_program :
   Fc05_cancel_plan.candidate -> (Cabol_cps.Cps_ast.program, error) result
 val lower :

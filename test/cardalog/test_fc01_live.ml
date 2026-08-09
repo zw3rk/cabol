@@ -254,18 +254,166 @@ let contains haystack needle =
     true
   with Not_found -> false
 
-let encoded_name text =
-  let buffer = Buffer.create (String.length text * 3) in
-  String.iter (fun c -> Buffer.add_string buffer (Printf.sprintf "x%02x" (Char.code c))) text;
-  Buffer.contents buffer
+let a4g_name (scope, stable_site, role, ordinal) =
+  let buffer = Buffer.create (String.length scope * 3) in
+  let encode text =
+    String.iter
+      (fun c ->
+        Buffer.add_string buffer (Printf.sprintf "x%02x" (Char.code c)))
+      text
+  in
+  encode scope;
+  let scope = Buffer.contents buffer in
+  Buffer.clear buffer;
+  encode stable_site;
+  let stable_site = Buffer.contents buffer in
+  Buffer.clear buffer;
+  encode role;
+  let role = Buffer.contents buffer in
+  "a4g_" ^ scope ^ "_" ^ stable_site ^ "_" ^ role ^ "_"
+  ^ string_of_int ordinal
 
-let generated_name_count locs role =
-  List.length
-    (List.filter (fun name -> contains name (encoded_name role)) locs.use_site_names)
+let expected_use_names scope rows =
+  List.map
+    (fun (stable_site, role, ordinal) ->
+      a4g_name (scope, stable_site, role, ordinal))
+    rows
 
-let stable_names locs expected =
-  List.filter (fun (name, _) -> List.mem name expected) locs.loc_map
+let stable_names (locs : Cabol_backend.Backend_input.source_map_locs) =
+  List.filter (fun (name, _) -> not (List.mem name locs.use_site_names)) locs.loc_map
   |> List.map fst
+
+
+let expected_fc01_use_site_names =
+  expected_use_names "cardalog-c4i-fc01-live"
+    [
+      ("c4i_output_projection", "paid_outputs_list_k", 0);
+      ("c4i_output_projection", "paid_outputs_list", 0);
+      ("c4i_paid_sum", "paid_sum_identity", 0);
+      ("c4i_paid_threshold", "paid_threshold_k", 0);
+      ("c4i_paid_threshold", "paid_threshold_acc", 0);
+      ("c4i_paid_threshold", "paid_threshold_result", 0);
+      ("c4i_paid_threshold", "paid_threshold_ok", 0);
+      ("c4i_paid_loop", "paid_loop", 0);
+      ("c4i_paid_loop", "paid_loop_self", 0);
+      ("c4i_paid_loop", "paid_loop_xs", 0);
+      ("c4i_paid_loop", "paid_loop_acc", 0);
+      ("c4i_paid_loop", "paid_loop_remaining", 0);
+      ("c4i_paid_loop", "paid_loop_null_k", 0);
+      ("c4i_paid_loop", "paid_loop_is_nil", 0);
+      ("c4i_paid_overflow", "paid_overflow_bound_k", 0);
+      ("c4i_paid_overflow", "paid_overflow_bound_result", 0);
+      ("c4i_paid_loop", "paid_loop_decrement_k", 0);
+      ("c4i_paid_loop", "paid_loop_remaining2", 0);
+      ("c4i_paid_sum", "paid_sum_next_acc_k", 0);
+      ("c4i_paid_sum", "paid_sum_next_acc", 0);
+      ("c4i_paid_loop", "paid_loop_tail_k", 0);
+      ("c4i_paid_loop", "paid_loop_tail", 0);
+      ("c4i_output_projection", "paid_projection_head_k", 0);
+      ("c4i_output_projection", "paid_projection_head", 0);
+      ("c4i_output_projection", "paid_projection_txout_pair_k", 0);
+      ("c4i_output_projection", "paid_projection_txout_pair", 0);
+      ("c4i_output_projection", "paid_projection_addr_fields_k", 0);
+      ("c4i_output_projection", "paid_projection_addr_fields", 0);
+      ("c4i_output_projection", "paid_projection_addr_data_k", 0);
+      ("c4i_output_projection", "paid_projection_addr_data", 0);
+      ("c4i_output_projection", "paid_projection_addr_k", 0);
+      ("c4i_output_projection", "paid_projection_addr", 0);
+      ("c4i_output_projection", "paid_projection_rest_k", 0);
+      ("c4i_output_projection", "paid_projection_rest", 0);
+      ("c4i_output_projection", "paid_projection_value_data_k", 0);
+      ("c4i_output_projection", "paid_projection_value_data", 0);
+      ("c4i_output_projection", "paid_projection_value_pair_k", 0);
+      ("c4i_output_projection", "paid_projection_value_pair", 0);
+      ("c4i_output_projection", "paid_projection_value_fields_k", 0);
+      ("c4i_output_projection", "paid_projection_value_fields", 0);
+      ("c4i_output_projection", "paid_projection_lov_data_k", 0);
+      ("c4i_output_projection", "paid_projection_lov_data", 0);
+      ("c4i_output_projection", "paid_projection_lov_k", 0);
+      ("c4i_output_projection", "paid_projection_lov", 0);
+      ("c4i_beneficiary_filter", "paid_filter_equals_k", 0);
+      ("c4i_beneficiary_filter", "paid_filter_matches", 0);
+      ("c4i_paid_sum", "paid_sum_add_k", 0);
+      ("c4i_paid_sum", "paid_sum_acc2", 0);
+      ("c4i_validity", "validity_range_unconstr_k", 0);
+      ("c4i_validity", "validity_range_pair", 0);
+      ("c4i_validity", "validity_range_fields_k", 0);
+      ("c4i_validity", "validity_range_fields", 0);
+      ("c4i_validity", "validity_lower_data_k", 0);
+      ("c4i_validity", "validity_lower_data", 0);
+      ("c4i_validity", "validity_lower_k", 0);
+      ("c4i_validity", "validity_lower", 0);
+      ("c4i_validity", "validity_compare_k", 0);
+      ("c4i_validity", "validity_compare", 0);
+      ("c4i_paid_loop", "context_unconstr_k", 0);
+      ("c4i_paid_loop", "context_pair", 0);
+      ("c4i_paid_loop", "context_tag_k", 0);
+      ("c4i_paid_loop", "context_tag", 0);
+      ("c4i_paid_loop", "context_tag_equals_k", 0);
+      ("c4i_paid_loop", "context_tag_equals", 0);
+      ("c4i_paid_loop", "context_fields_k", 0);
+      ("c4i_paid_loop", "context_fields", 0);
+      ("c4i_paid_loop", "shape_script_context_tail_k", 1);
+      ("c4i_paid_loop", "shape_script_context_tail", 1);
+      ("c4i_paid_loop", "shape_script_context_tail_k", 2);
+      ("c4i_paid_loop", "shape_script_context_tail", 2);
+      ("c4i_paid_loop", "shape_script_context_tail_k", 3);
+      ("c4i_paid_loop", "shape_script_context_tail", 3);
+      ("c4i_paid_loop", "shape_script_context_null_k", 0);
+      ("c4i_paid_loop", "shape_script_context_is_null", 0);
+      ("c4i_paid_loop", "txinfo_head_k", 0);
+      ("c4i_paid_loop", "txinfo", 0);
+      ("c4i_paid_loop", "redeemer_head_k", 0);
+      ("c4i_paid_loop", "redeemer", 0);
+      ("c4i_paid_loop", "txinfo_unconstr_k", 0);
+      ("c4i_paid_loop", "txinfo_pair", 0);
+      ("c4i_paid_loop", "txinfo_tag_k", 0);
+      ("c4i_paid_loop", "txinfo_tag", 0);
+      ("c4i_paid_loop", "txinfo_tag_equals_k", 0);
+      ("c4i_paid_loop", "txinfo_tag_equals", 0);
+      ("c4i_paid_loop", "txinfo_fields_k", 0);
+      ("c4i_paid_loop", "txinfo_fields", 0);
+      ("c4i_paid_loop", "shape_txinfo_tail_k", 1);
+      ("c4i_paid_loop", "shape_txinfo_tail", 1);
+      ("c4i_paid_loop", "shape_txinfo_tail_k", 2);
+      ("c4i_paid_loop", "shape_txinfo_tail", 2);
+      ("c4i_paid_loop", "shape_txinfo_tail_k", 3);
+      ("c4i_paid_loop", "shape_txinfo_tail", 3);
+      ("c4i_paid_loop", "shape_txinfo_tail_k", 4);
+      ("c4i_paid_loop", "shape_txinfo_tail", 4);
+      ("c4i_paid_loop", "shape_txinfo_tail_k", 5);
+      ("c4i_paid_loop", "shape_txinfo_tail", 5);
+      ("c4i_paid_loop", "shape_txinfo_tail_k", 6);
+      ("c4i_paid_loop", "shape_txinfo_tail", 6);
+      ("c4i_paid_loop", "shape_txinfo_tail_k", 7);
+      ("c4i_paid_loop", "shape_txinfo_tail", 7);
+      ("c4i_paid_loop", "shape_txinfo_tail_k", 8);
+      ("c4i_paid_loop", "shape_txinfo_tail", 8);
+      ("c4i_paid_loop", "shape_txinfo_tail_k", 9);
+      ("c4i_paid_loop", "shape_txinfo_tail", 9);
+      ("c4i_paid_loop", "shape_txinfo_tail_k", 10);
+      ("c4i_paid_loop", "shape_txinfo_tail", 10);
+      ("c4i_paid_loop", "shape_txinfo_tail_k", 11);
+      ("c4i_paid_loop", "shape_txinfo_tail", 11);
+      ("c4i_paid_loop", "shape_txinfo_tail_k", 12);
+      ("c4i_paid_loop", "shape_txinfo_tail", 12);
+      ("c4i_paid_loop", "shape_txinfo_tail_k", 13);
+      ("c4i_paid_loop", "shape_txinfo_tail", 13);
+      ("c4i_paid_loop", "shape_txinfo_tail_k", 14);
+      ("c4i_paid_loop", "shape_txinfo_tail", 14);
+      ("c4i_paid_loop", "shape_txinfo_tail_k", 15);
+      ("c4i_paid_loop", "shape_txinfo_tail", 15);
+      ("c4i_paid_loop", "shape_txinfo_tail_k", 16);
+      ("c4i_paid_loop", "shape_txinfo_tail", 16);
+      ("c4i_paid_loop", "shape_txinfo_null_k", 0);
+      ("c4i_paid_loop", "shape_txinfo_is_null", 0);
+      ("c4i_paid_loop", "outputs_head_k", 0);
+      ("c4i_paid_loop", "outputs", 0);
+      ("c4i_paid_loop", "valid_range_head_k", 0);
+      ("c4i_paid_loop", "valid_range", 0);
+      ("c4i_paid_loop", "signatories_head_k", 0);
+      ("c4i_paid_loop", "signatories", 0)
+    ]
 
 let test_same_artifact_live_matrix _ =
   let compiled = get_compiled () in
@@ -363,15 +511,12 @@ let test_anti_theater_and_source_map _ =
   assert_bool "C4i generated use-site names are nonempty"
     (locs.use_site_names <> []);
   assert_equal (List.map fst locs.use_locs) locs.use_site_names;
-  assert_equal 1 (generated_name_count locs "context_unconstr_k");
+  assert_equal expected_fc01_use_site_names locs.use_site_names;
   assert_equal
     [ "c4i_paid_loop"; "c4i_output_projection"; "c4i_beneficiary_filter";
       "c4i_paid_sum"; "c4i_paid_threshold"; "c4i_paid_overflow";
       "c4i_validity"; "c4i_finish" ]
-    (stable_names locs
-       [ "c4i_paid_loop"; "c4i_output_projection"; "c4i_beneficiary_filter";
-         "c4i_paid_sum"; "c4i_paid_threshold"; "c4i_paid_overflow";
-         "c4i_validity"; "c4i_finish" ]);
+    (stable_names locs);
   let again = get_compiled () in
   let again_locs =
     match Cps.source_map_locs again with

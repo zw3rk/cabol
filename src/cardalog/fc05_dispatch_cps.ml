@@ -80,6 +80,16 @@ let int_of_z span label value =
          label (Z.to_string value))
   else Ok (Z.to_int value)
 
+(* The private Claim branch is still validated through its own Plan error
+   contract before its owned fragment is built.  Keep that conversion bounded
+   and preserve the standalone Claim diagnostic shape at this boundary. *)
+let claim_int_of_z span label value =
+  if Z.sign value < 0 || Z.compare value (Z.of_int max_int) > 0 then
+    error span "CLOG-E2759"
+      (Printf.sprintf "%s is outside the supported lowering range: %s"
+         label (Z.to_string value))
+  else Ok (Z.to_int value)
+
 let fragment_failure span label fragment_error =
   error span "CLOG-E2765"
     (Printf.sprintf "%s: %s: %s" label
@@ -96,28 +106,49 @@ let build_lowered (plan : Plan.candidate) =
     | Ok scope -> Ok scope
     | Error e -> fragment_failure plan.spans.dispatch "C6b scope" e
   in
-  let* claim =
-    match Fc05_claim_cps.build_fragment ~scope ~context_var:"ctx" plan.claim_plan with
-    | Ok fragment -> Ok fragment
-    | Error e -> error e.span e.code e.message
+  let projection_site = site "c6b_redeemer_projection" plan.spans.projection in
+  let* claim_minimum =
+    claim_int_of_z plan.claim_plan.spans.payout_threshold "C5 minimum"
+      plan.claim_plan.minimum
   in
-  let* cancel =
-    match Fc05_cancel_cps.build_fragment ~scope ~context_var:"ctx" plan.cancel_plan with
-    | Ok fragment -> Ok fragment
-    | Error e -> error e.span e.code e.message
+  let* claim_deadline =
+    claim_int_of_z plan.claim_plan.spans.validity "C5 deadline"
+      plan.claim_plan.deadline
+  in
+  let* claim_max_outputs =
+    claim_int_of_z plan.claim_plan.spans.overflow "C5 output cap"
+      plan.claim_plan.max_outputs
   in
   let* dispatch =
-    match Fragment.dispatch_redeemer_int ~scope ~context_var:"ctx"
-            ~projection_site:(site "c6b_redeemer_projection" plan.spans.projection)
-            ~first_tag
+    match
+      Fragment.with_decoded_context ~scope ~context_var:"ctx"
+        ~decoder_use_site:projection_site
+        ~stable_projection_site:(Some projection_site)
+        ~reject:"FC05 dispatch tag unknown or malformed redeemer"
+        ~body:(fun context ->
+          let* claim =
+            Fc05_claim_cps.build_decoded_fragment_internal ~context ~scope
+              ~minimum:claim_minimum ~deadline:claim_deadline
+              ~max_outputs:claim_max_outputs plan.claim_plan
+          in
+          let* cancel =
+            Fc05_cancel_cps.build_decoded_fragment_internal ~context ~scope
+              (* [validate_and_rebuild] revalidates the nested canonical
+                 Cancel plan and proof-derived authority equality, so this
+                 direct read is protected by the validated-plan invariant. *)
+              ~credential:(Bytes.of_string plan.cancel_plan.custodian_authority)
+              plan.cancel_plan
+          in
+          Fragment.dispatch_redeemer_int_in_context ~context ~first_tag
             ~first_branch_site:(site "c6b_claim_branch" plan.spans.claim_branch)
             ~first_branch:claim ~second_tag
             ~second_branch_site:(site "c6b_cancel_branch" plan.spans.cancel_branch)
             ~second_branch:cancel
             ~dispatch_site:(site "c6b_dispatch" plan.spans.dispatch)
-            ~reject:"FC05 dispatch tag unknown or malformed redeemer" with
+            ~reject:"FC05 dispatch tag unknown or malformed redeemer")
+    with
     | Ok fragment -> Ok fragment
-    | Error e -> fragment_failure plan.spans.dispatch "C6b dispatch" e
+    | Error e -> fragment_failure plan.spans.dispatch "C6b context" e
   in
   let program =
     Cps_builder.program ~name:"CardaLog-C6b-FC05-dispatch-live"

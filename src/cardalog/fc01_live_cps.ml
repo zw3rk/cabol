@@ -115,30 +115,32 @@ let build_lowered (plan : Plan.candidate) =
     | Ok fragment -> Ok fragment
     | Error fragment_error -> fragment_failure plan.spans.finish "C4i finish" fragment_error
   in
-  let* validity =
-    match
-      Fragment.validity_starts_at_or_after ~scope ~context_var:"ctx" ~deadline
-        ~site:(site "c4i_validity" plan.spans.validity) ~reject:"FC01 validity too early"
-        ~success:finish
-    with
-    | Ok fragment -> Ok fragment
-    | Error fragment_error -> fragment_failure plan.spans.validity "C4i validity" fragment_error
-  in
   let* paid =
     match
-      Fragment.bounded_value_paid_to_at_least ~scope ~context_var:"ctx"
-        ~beneficiary_credential:(Bytes.of_string plan.beneficiary) ~minimum ~max_outputs
-        ~loop_site:(site "c4i_paid_loop" plan.spans.paid_loop)
-        ~projection_site:(site "c4i_output_projection" plan.spans.projection)
-        ~filter_site:(site "c4i_beneficiary_filter" plan.spans.filter)
-        ~sum_site:(site "c4i_paid_sum" plan.spans.sum)
-        ~threshold_site:(site "c4i_paid_threshold" plan.spans.payout_threshold)
-        ~overflow_site:(site "c4i_paid_overflow" plan.spans.overflow)
-        ~reject:"FC01 paid below minimum" ~overflow_reject:"FC01 output bound exceeded"
-        ~success:validity
+      Fragment.with_decoded_context ~scope ~context_var:"ctx"
+        ~decoder_use_site:(site "c4i_paid_loop" plan.spans.paid_loop)
+        ~stable_projection_site:None ~reject:"FC01 paid below minimum"
+        ~body:(fun context ->
+          let* validity =
+            Fragment.validity_starts_at_or_after_in_context ~context ~deadline
+              ~site:(site "c4i_validity" plan.spans.validity)
+              ~reject:"FC01 validity too early" ~success:finish
+          in
+          Fragment.bounded_value_paid_to_at_least_in_context ~context
+            ~beneficiary_credential:(Bytes.of_string plan.beneficiary)
+            ~minimum ~max_outputs
+            ~loop_site:(site "c4i_paid_loop" plan.spans.paid_loop)
+            ~projection_site:(site "c4i_output_projection" plan.spans.projection)
+            ~filter_site:(site "c4i_beneficiary_filter" plan.spans.filter)
+            ~sum_site:(site "c4i_paid_sum" plan.spans.sum)
+            ~threshold_site:(site "c4i_paid_threshold" plan.spans.payout_threshold)
+            ~overflow_site:(site "c4i_paid_overflow" plan.spans.overflow)
+            ~reject:"FC01 paid below minimum"
+            ~overflow_reject:"FC01 output bound exceeded" ~success:validity)
     with
     | Ok fragment -> Ok fragment
-    | Error fragment_error -> fragment_failure plan.spans.paid_loop "C4i paid fold" fragment_error
+    | Error fragment_error ->
+        fragment_failure plan.spans.paid_loop "C4i context" fragment_error
   in
   let program =
     Cps_builder.program ~name:"CardaLog-C4i-FC01-live" ~params:[ "ctx" ]
