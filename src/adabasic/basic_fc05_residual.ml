@@ -363,25 +363,32 @@ let lower plan =
       let* deadline = checked_int sites.validity "Deadline" policy.deadline in
       let* minimum = checked_int sites.threshold "MinimumPaid" policy.minimum in
       let* max_outputs = checked_int sites.overflow "UP TO" sites.bound in
-      let* paid = fragment_result sites.loop
-        (Fragment.bounded_value_paid_to_at_least ~scope ~context_var:"ctx"
-           ~beneficiary_credential:policy.beneficiary ~minimum ~max_outputs
-           ~loop_site:(fragment_site "loop" sites.loop)
-           ~projection_site:(fragment_site "projection" sites.projection)
-           ~filter_site:(fragment_site "filter" sites.filter)
-           ~sum_site:(fragment_site "sum" sites.sum)
-           ~threshold_site:(fragment_site "threshold" sites.threshold)
-           ~overflow_site:(fragment_site "overflow" sites.overflow)
-           ~reject:"AdaBasic Claim paid REQUIRE failed"
-           ~overflow_reject:"AdaBasic Claim transaction output overflow" ~success) in
-      let* valid = fragment_result sites.validity
-        (Fragment.validity_starts_at_or_after ~scope ~context_var:"ctx"
-           ~deadline ~site:(fragment_site "validity" sites.validity)
-           ~reject:"AdaBasic Claim validity REQUIRE failed" ~success:paid) in
       let* fragment = fragment_result sites.signer
-        (Fragment.signer_present ~scope ~context_var:"ctx"
-           ~pkh:policy.beneficiary ~site:(fragment_site "signer" sites.signer)
-           ~reject:"AdaBasic Claim signer REQUIRE failed" ~success:valid) in
+        (Fragment.with_decoded_context ~scope ~context_var:"ctx"
+           ~decoder_use_site:(fragment_site "signer" sites.signer)
+           ~stable_projection_site:None
+           ~reject:"AdaBasic Claim signer REQUIRE failed"
+           ~body:(fun context ->
+             let* paid =
+               Fragment.bounded_value_paid_to_at_least_in_context ~context
+                 ~beneficiary_credential:policy.beneficiary ~minimum ~max_outputs
+                 ~loop_site:(fragment_site "loop" sites.loop)
+                 ~projection_site:(fragment_site "projection" sites.projection)
+                 ~filter_site:(fragment_site "filter" sites.filter)
+                 ~sum_site:(fragment_site "sum" sites.sum)
+                 ~threshold_site:(fragment_site "threshold" sites.threshold)
+                 ~overflow_site:(fragment_site "overflow" sites.overflow)
+                 ~reject:"AdaBasic Claim paid REQUIRE failed"
+                 ~overflow_reject:"AdaBasic Claim transaction output overflow"
+                 ~success in
+             let* valid =
+               Fragment.validity_starts_at_or_after_in_context ~context
+                 ~deadline ~site:(fragment_site "validity" sites.validity)
+                 ~reject:"AdaBasic Claim validity REQUIRE failed" ~success:paid in
+             Fragment.signer_present_in_context ~context
+               ~pkh:policy.beneficiary
+               ~site:(fragment_site "signer" sites.signer)
+               ~reject:"AdaBasic Claim signer REQUIRE failed" ~success:valid)) in
       Ok (Builder.program ~name:"RecoveryVault-fc05-claim" ~params:["ctx"]
             ~body:(Fragment.term fragment) (), fragment)
   | _ -> error_at plan.selected.span malformed_core "FC05 plan association is incomplete"
