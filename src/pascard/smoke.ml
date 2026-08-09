@@ -437,13 +437,13 @@ let compile_cardano_plan (plan : Lower.cardano_plan) :
 module Typed_surface = Pascore
 module Typed_bridge = Surface_bridge
 
-type typed_fc01_error = {
+type typed_admission_error = {
   code : string;
   span : Surface_ast.span;
   message : string;
 }
 
-let typed_fc01_error ?(code = "PASC-P3-E910") span message =
+let typed_admission_error ?(code = "PASC-P3-E910") span message =
   Error { code; span; message }
 
 let surface_loc (span : Surface_ast.span) : Diagnostic.loc =
@@ -455,7 +455,7 @@ let surface_loc (span : Surface_ast.span) : Diagnostic.loc =
     col_end = span.end_pos.column;
   }
 
-let typed_fc01_diagnostic (error : typed_fc01_error) : Diagnostic.t =
+let typed_admission_diagnostic (error : typed_admission_error) : Diagnostic.t =
   Diagnostic.error ~code:error.code ~message:error.message
     ~primary:(surface_loc error.span) ~origin:Diagnostic.Typing ~language_id ()
 
@@ -484,17 +484,17 @@ let typed_bridge_diagnostics (error : Typed_bridge.error) : Diagnostic.t list =
 
 let host_int label span value =
   if Z.sign value < 0 then
-    typed_fc01_error ~code:"PASC-P3-E911" span
+    typed_admission_error ~code:"PASC-P3-E911" span
       (Printf.sprintf "%s must be non-negative" label)
   else if not (Z.fits_int value) then
-    typed_fc01_error ~code:"PASC-P3-E912" span
+    typed_admission_error ~code:"PASC-P3-E912" span
       (Printf.sprintf "%s is outside the host integer domain" label)
   else Ok (Z.to_int value)
 
 let extract_typed_fc01 (program : Typed_surface.program) :
-    (Lower.cardano_plan, typed_fc01_error) result =
+    (Lower.cardano_plan, typed_admission_error) result =
   let fail ?(code = "PASC-P3-E910") span message =
-    typed_fc01_error ~code span message
+    typed_admission_error ~code span message
   in
   let program_span = program.span in
   if String.lowercase_ascii program.name <> "canonicalclaim" then
@@ -553,7 +553,62 @@ let extract_typed_fc01 (program : Typed_surface.program) :
         fail program_span
           "typed FC01 admission requires exactly one immutable ScriptContext parameter"
 
-let canonical_claim_candidate (source : string) (prog : Ast.program) =
+let extract_typed_fc03 (program : Typed_surface.program) :
+    (Lower.cardano_plan, typed_admission_error) result =
+  let fail ?(code = "PASC-P3-E910") span message =
+    typed_admission_error ~code span message
+  in
+  let program_span = program.span in
+  if String.lowercase_ascii program.name <> "canonicalthreshold" then
+    fail program.name_span
+      "typed FC03 admission expected program identity CanonicalThreshold"
+  else if program.types <> [] then
+    fail program_span "typed FC03 admission does not permit nominal declarations"
+  else if program.declarations <> [] then
+    fail program_span "typed FC03 admission does not permit top-level declarations"
+  else if program.purpose <> None then
+    fail program_span "typed FC03 admission requires the unqualified purpose shape"
+  else
+    match program.parameters, program.body with
+    | [ context ],
+      [ Typed_surface.Require
+          (Typed_surface.Signer_count_at_least
+             ( Typed_surface.Integer_literal (threshold, threshold_span),
+               [ Typed_surface.Payment_key_hash_literal (a1, a1_span);
+                 Typed_surface.Payment_key_hash_literal (a2, a2_span);
+                 Typed_surface.Payment_key_hash_literal (a3, a3_span) ] ), _);
+        Typed_surface.Accept _ ] ->
+        if not context.immutable then
+          fail context.declaration_span
+            "typed FC03 ScriptContext parameter must be immutable"
+        else if context.typ <> Typed_surface.Scalar Typed_surface.ScriptContext then
+          fail context.declaration_span
+            "typed FC03 admission requires exactly one ScriptContext parameter"
+        else if not (Z.equal threshold (Z.of_int 2)) then
+          fail threshold_span "typed FC03 admission requires threshold 2"
+        else if not (String.equal a1 "a1") then
+          fail a1_span "typed FC03 first authorized signer must be spelled a1"
+        else if not (String.equal a2 "a2") then
+          fail a2_span "typed FC03 second authorized signer must be spelled a2"
+        else if not (String.equal a3 "a3") then
+          fail a3_span "typed FC03 third authorized signer must be spelled a3"
+        else (
+          match host_int "signer threshold" threshold_span threshold with
+          | Error error -> Error error
+          | Ok threshold ->
+              Ok (Lower.Threshold { threshold; authorized = [ a1; a2; a3 ] }))
+    | [ context ], _ ->
+        fail program_span
+          (Printf.sprintf
+             "typed FC03 admission requires one immutable ScriptContext parameter and \
+              exactly two statements (signer-count-at-least, accept); \
+              got parameter %S and an unexpected typed body shape"
+             context.spelling)
+    | _ ->
+        fail program_span
+          "typed FC03 admission requires exactly one immutable ScriptContext parameter"
+
+let wirth_lexer_envelope ~(program_name : string) (source : string) =
   let lexbuf = Lexing.from_string source in
   let rec next_non_newline () =
     match Lexer.token lexbuf with
@@ -566,7 +621,8 @@ let canonical_claim_candidate (source : string) (prog : Ast.program) =
       | Parser.PROGRAM -> (
           match Lexer.token lexbuf with
           | Parser.IDENT name
-            when String.equal (String.lowercase_ascii name) "canonicalclaim" ->
+            when String.equal (String.lowercase_ascii name)
+                   (String.lowercase_ascii program_name) ->
               (match Lexer.token lexbuf with
               | Parser.SEMI -> (
                   match next_non_newline () with
@@ -582,14 +638,20 @@ let canonical_claim_candidate (source : string) (prog : Ast.program) =
     with Lexer.Error _ -> false
   in
   lexer_envelope
-  && String.equal (String.lowercase_ascii prog.name) "canonicalclaim"
-  && prog.params = [ "ctx" ]
+
+let canonical_legacy_metadata_ok (prog : Ast.program) =
+  prog.params = [ "ctx" ]
   && prog.purpose = None
   && prog.spending_view = None
   && prog.redeemer = None
   && prog.schema = None
   && prog.types = []
   && prog.functions = []
+
+let canonical_claim_candidate (source : string) (prog : Ast.program) =
+  wirth_lexer_envelope ~program_name:"CanonicalClaim" source
+  && String.equal (String.lowercase_ascii prog.name) "canonicalclaim"
+  && canonical_legacy_metadata_ok prog
   &&
   match Lower.lower_program prog with
   | Ok
@@ -600,14 +662,30 @@ let canonical_claim_candidate (source : string) (prog : Ast.program) =
       true
   | _ -> false
 
-let compile_typed_fc01 ?purpose source (parsed : Ast.program) :
+let canonical_threshold_candidate (source : string) (prog : Ast.program) =
+  wirth_lexer_envelope ~program_name:"CanonicalThreshold" source
+  && String.equal (String.lowercase_ascii prog.name) "canonicalthreshold"
+  && canonical_legacy_metadata_ok prog
+  &&
+  match Lower.lower_program prog with
+  | Ok
+      (Lower.Cardano
+        (Lower.Threshold { threshold = 2; authorized = [ "a1"; "a2"; "a3" ] })) ->
+      true
+  | _ -> false
+
+let compile_typed_cardano ?purpose source (parsed : Ast.program)
+    (extract : Typed_surface.program ->
+      (Lower.cardano_plan, typed_admission_error) result) :
     Compile.compile_outcome =
   match Typed_bridge.of_string source with
   | Error error ->
-      { artifacts = None; diagnostics = typed_bridge_diagnostics error }
+      { artifacts = None;
+        diagnostics = typed_bridge_diagnostics error }
   | Ok typed -> (
-      match extract_typed_fc01 typed with
-      | Error error -> { artifacts = None; diagnostics = [ typed_fc01_diagnostic error ] }
+      match extract typed with
+      | Error error ->
+          { artifacts = None; diagnostics = [ typed_admission_diagnostic error ] }
       | Ok plan ->
           if
             effective_purpose ?purpose parsed
@@ -622,6 +700,14 @@ let compile_typed_fc01 ?purpose source (parsed : Ast.program) :
                     ~language_id ~origin:Diagnostic.Lowering () ];
             }
           else compile_cardano_plan plan)
+
+let compile_typed_fc01 ?purpose source (parsed : Ast.program) :
+    Compile.compile_outcome =
+  compile_typed_cardano ?purpose source parsed extract_typed_fc01
+
+let compile_typed_fc03 ?purpose source (parsed : Ast.program) :
+    Compile.compile_outcome =
+  compile_typed_cardano ?purpose source parsed extract_typed_fc03
 
 (** Compile a host [Ast.program] through [Lower.lower_program]. Ordinary plans
     continue through [Compile.compile_from_cps] under [No_fields]; canonical
@@ -686,6 +772,8 @@ let rec has_cardano_predicate = function
 let compile_parsed_source ?config ?purpose (src : string)
     (prog : Ast.program) : Compile.compile_outcome =
   if canonical_claim_candidate src prog then compile_typed_fc01 ?purpose src prog
+  else if canonical_threshold_candidate src prog then
+    compile_typed_fc03 ?purpose src prog
   else
     match Recovery_vault.compile_checked_source src with
     | Ok compiled -> { artifacts = Some compiled.artifact.backend; diagnostics = [] }

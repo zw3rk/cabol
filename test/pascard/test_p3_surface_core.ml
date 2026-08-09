@@ -6,6 +6,7 @@ module R = Cabol_pascard.Surface_resolve
 module B = Cabol_pascard.Surface_bridge
 module E = Cabol_pascard.Flagship_envelope
 module Ast = Cabol_pascard.Ast
+module L = Cabol_pascard.Lower
 module Smoke = Cabol_pascard.Smoke
 module Arts = Cabol_backend.Backend_artifacts
 module Eval = Cabol_backend.Eval_reference
@@ -160,7 +161,70 @@ let test_public_fc01_typed_authority_fail_closed _ =
         (not (contains ~needle:forbidden rendered)))
     [ "residual-scanner"; "residual scanner"; "scanner stamp"; "residual stamp" ]
 
-let test_public_fc03_and_legacy_fc01_non_regression _ =
+let test_public_fc03_typed_artifact_identity_and_differential _ =
+  (* Keep one public artifact for both identity and semantic evaluation. *)
+  let public = artifact_of_outcome "public FC03" (Smoke.compile_source E.fc03_source) in
+  let baseline =
+    artifact_of_outcome "legacy FC03 oracle"
+      (Smoke.compile_program (parsed_program "FC03" E.fc03_source))
+  in
+  artifact_equal "public FC03 equals direct parsed-program baseline" baseline public;
+  let evaluate label data =
+    let outcome = Eval.evaluate_validator_with_data public data in
+    assert_bool (label ^ " is not Unsupported") (not (Eval.is_unsupported outcome));
+    outcome
+  in
+  assert_bool "FC03 two authorized signers accept"
+    (Eval.is_unit_success
+       (evaluate "FC03 positive"
+          (fixture_data ~signatories:[ "a1"; "a3" ] ~validity_lower:1000
+             ~outputs:[ ("a1", 40) ])));
+  assert_bool "FC03 one authorized signer rejects"
+    (Eval.is_failure
+       (evaluate "FC03 negative"
+          (fixture_data ~signatories:[ "a1" ] ~validity_lower:1000
+             ~outputs:[ ("a1", 40) ])))
+
+let test_public_fc03_typed_authority_fail_closed _ =
+  let near_miss =
+    (* Menhir treats the doubled header separator as the same legacy AST, while
+       the typed bridge's exact token alignment must reject it. *)
+    "program CanonicalThreshold;;\n"
+    ^ "begin\n"
+    ^ "  require Context.Tx.SignerCountAtLeast(2, a1, a2, a3);\n"
+    ^ "  accept\n"
+    ^ "end.\n"
+  in
+  let parsed =
+    match Cabol_pascard.Parse.menhir_of_string near_miss with
+    | Ok program -> program
+    | Error message -> assert_failure ("near-miss FC03 Menhir parse: " ^ message)
+  in
+  (match L.lower_program parsed with
+  | Ok
+      (L.Cardano
+        (L.Threshold { threshold = 2; authorized = [ "a1"; "a2"; "a3" ] })) ->
+      ()
+  | _ -> assert_failure "near-miss FC03 did not retain the exact legacy threshold plan");
+  let legacy = Smoke.compile_program parsed in
+  assert_equal ~msg:"legacy FC03 threshold plan remains an artifact" true
+    (Option.is_some legacy.Cabol_backend.Compile.artifacts);
+  let public = Smoke.compile_source near_miss in
+  assert_equal None public.Cabol_backend.Compile.artifacts;
+  let rendered =
+    String.concat "\n"
+      (List.map Cabol_backend.Diagnostic.to_string public.Cabol_backend.Compile.diagnostics)
+  in
+  assert_bool "FC03 typed bridge diagnostic is located"
+    (contains ~needle:"PASC-P3-E901" rendered);
+  assert_bool "FC03 typed bridge diagnostic is not relabeled"
+    (not (contains ~needle:"PASC-P3-E900" rendered));
+  assert_bool "FC03 typed bridge diagnostic has location"
+    (contains ~needle:"<input>:1:" rendered);
+  assert_bool "FC03 authority path does not fall back"
+    (not (contains ~needle:"residual-scanner" rendered))
+
+let test_public_fc03_same_name_non_candidates _ =
   let assert_matches label source =
     let public = artifact_of_outcome (label ^ " public") (Smoke.compile_source source) in
     let baseline =
@@ -169,7 +233,16 @@ let test_public_fc03_and_legacy_fc01_non_regression _ =
     in
     artifact_equal (label ^ " public equals baseline") baseline public
   in
-  assert_matches "canonical FC03" E.fc03_source;
+  assert_matches "Wirth scalar CanonicalThreshold"
+    ("program CanonicalThreshold;\n"
+     ^ "begin\n"
+     ^ "  require (1 = 1);\n"
+     ^ "  accept\n"
+     ^ "end.\n");
+  assert_matches "line-form CanonicalThreshold"
+    ("program CanonicalThreshold\n"
+     ^ "require-eq 1 1\n"
+     ^ "accept\n");
   assert_matches "legacy FC01 alias"
     ("program LegacyClaim\n"
      ^ "require-tx-signed-by ben\n"
@@ -447,6 +520,19 @@ let test_bridge_fc01_fc03_and_formatter _ =
       assert_equal (3, 18)
         (binding.declaration_span.end_pos.line, binding.declaration_span.end_pos.column)
   | _ -> assert_failure "FC01 context parameter shape changed");
+  (match fc03.parameters with
+  | [ binding ] ->
+      assert_equal "Context" binding.spelling;
+      assert_bool "FC03 bridge context parameter is immutable" binding.immutable;
+      (match binding.typ with
+      | P.Scalar P.ScriptContext -> ()
+      | _ -> assert_failure "FC03 context parameter is not ScriptContext");
+      assert_equal "fixtures/fc03.pascard" binding.declaration_span.filename;
+      assert_equal 3 binding.declaration_span.start_pos.line;
+      assert_bool "FC03 context declaration span is useful"
+        (binding.declaration_span.start_pos.column
+        < binding.declaration_span.end_pos.column)
+  | _ -> assert_failure "FC03 context parameter shape changed");
   (match fc01.body with
   | P.Require (P.Signed_by (P.Payment_key_hash_literal (_, pkh_span)), span) :: _ ->
       assert_equal 3 span.start_pos.line;
@@ -478,11 +564,34 @@ let test_bridge_fc01_fc03_and_formatter _ =
   assert_equal (7, 5) (fc01.span.end_pos.line, fc01.span.end_pos.column);
   (match fc03.body with
   | [ P.Require (P.Signer_count_at_least
-          (P.Integer_literal (threshold, _), signers), _);
-      P.Accept _ ] ->
+          (P.Integer_literal (threshold, threshold_span), signers), requirement_span);
+      P.Accept accept_span ] ->
       assert_equal (Z.of_int 2) threshold;
       assert_equal [ "a1"; "a2"; "a3" ]
-        (List.map (function P.Payment_key_hash_literal (name, _) -> name | _ -> "bad") signers)
+        (List.map
+           (function
+             | P.Payment_key_hash_literal (name, _) -> name
+             | _ -> "bad")
+           signers);
+      List.iter
+        (function
+          | P.Payment_key_hash_literal (_, signer_span) ->
+              assert_equal "fixtures/fc03.pascard" signer_span.filename;
+              assert_equal 3 signer_span.start_pos.line;
+              assert_bool "FC03 signer span is useful"
+                (signer_span.start_pos.column < signer_span.end_pos.column)
+          | _ -> assert_failure "FC03 authorized signer is not a literal")
+        signers;
+      assert_equal "fixtures/fc03.pascard" threshold_span.filename;
+      assert_equal 3 threshold_span.start_pos.line;
+      assert_bool "FC03 threshold span is useful"
+        (threshold_span.start_pos.column < threshold_span.end_pos.column);
+      assert_equal "fixtures/fc03.pascard" requirement_span.filename;
+      assert_equal 3 requirement_span.start_pos.line;
+      assert_bool "FC03 requirement span is useful"
+        (requirement_span.start_pos.column < requirement_span.end_pos.column);
+      assert_equal "fixtures/fc03.pascard" accept_span.filename;
+      assert_equal 4 accept_span.start_pos.line
   | _ -> assert_failure "FC03 typed scalar shape changed");
   let parsed =
     match Cabol_pascard.Parse.menhir_of_string E.fc01_source with
@@ -605,8 +714,12 @@ let suite =
          "public FC01 typed artifact identity" >:: test_public_fc01_typed_artifact_identity;
          "public FC01 same-artifact differential" >:: test_public_fc01_same_artifact_differential;
          "public FC01 typed authority fail-closed" >:: test_public_fc01_typed_authority_fail_closed;
-         "public FC03 and legacy FC01 non-regression"
-         >:: test_public_fc03_and_legacy_fc01_non_regression;
+         "public FC03 typed artifact identity and differential"
+         >:: test_public_fc03_typed_artifact_identity_and_differential;
+         "public FC03 typed authority fail-closed"
+         >:: test_public_fc03_typed_authority_fail_closed;
+         "public FC03 same-name non-candidates"
+         >:: test_public_fc03_same_name_non_candidates;
          "public line-form CanonicalClaim non-regression"
          >:: test_public_line_form_canonical_claim_non_regression;
          "public Wirth scalar CanonicalClaim non-regression"
