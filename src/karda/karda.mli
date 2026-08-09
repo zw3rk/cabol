@@ -5,9 +5,10 @@
 
     - [Smoke] — vertical smoke (hand-built always-accept CPS); proves the
       prototype track emits UPLC.
-    - [Surface] — the {.karda} line-oriented surface: [TABLE]/[ROW]/
-      [THRESHOLD] (see [src/karda/surface.ml]). The compiled residual walks
-      the row lovelace amounts as an on-chain [List Data] fold
+    - [Surface] — the {.karda} line-oriented surface: legacy [TABLE]/[ROW]/
+      [THRESHOLD] (see [src/karda/surface.ml]) plus the exact canonical FC03
+      signer-vector public route. The legacy compiled residual walks the row
+      lovelace amounts as an on-chain [List Data] fold
       ([addInteger] + [lessThanEqualsInteger]); the host only reads amounts.
       Example fixtures live under [examples/karda/] and compile via
       [make examples-karda].
@@ -60,7 +61,12 @@ val compile_smoke :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
-(** Additive canonical syntax; intentionally not used by [Surface.compile_auto]. *)
+(** Additive canonical syntax.  [Surface.compile_auto] connects the exact
+    six-statement FC03 signer-vector shape to the live teaching-
+    [ScriptContext Data] residual, with a bounded maximum of eight runtime
+    signers.  Other well-typed canonical programs still fail closed with the
+    located K1B unsupported diagnostic; malformed canonical ambiguity remains
+    on the legacy fallback path. *)
 module Syntax : module type of Syntax
 module Typed : module type of Typed
 module Output_mask : module type of Output_mask

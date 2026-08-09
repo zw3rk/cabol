@@ -7,21 +7,21 @@
 
     {[
       karda version                        # language_version + language_id
-      karda compile FILE [-o OUT.uplc]     # residual table-sum list-walk
-      karda eval FILE                      # in-tree CEK outcome (Success/Failure)
-      karda cost FILE                      # pluc --costs-stdout (when pluc present)
+      karda compile FILE [-o OUT.uplc]     # legacy residual or exact canonical FC03
+      karda eval FILE                      # legacy/dummy-unit CEK outcome
+      karda cost FILE                      # legacy/dummy-unit pluc costs
       karda help
     ]}
 
-    [compile] runs [Surface.compile_auto] (canonical syntax is checked and
-    fails closed until lowering exists; legacy TABLE/vector syntax remains
-    residual) and writes the UPLC residual (stdout or [-o]). [eval]
-    additionally runs the in-tree [Eval_reference] reference evaluator on the
-    artifacts, and first prints a
-    one-line human-readable summary (sum / threshold / delta / accept-or-reject
-    reason, W5-009) derived from the parsed program. [cost] shells out
-    to [pluc --costs-stdout] (skipped with exit 0 + a note when pluc is not
-    on PATH). *)
+    [compile] runs [Surface.compile_auto]: it supports legacy residual
+    sources plus the exact canonical FC03 public route, and writes the UPLC
+    residual (stdout or [-o]). [eval] and [cost] retain their existing
+    dummy-[Unit] invocation semantics; they are not live canonical FC03
+    context evaluator/cost commands because canonical FC03 needs teaching
+    [ScriptContext Data]. For legacy sources, [eval] additionally runs the
+    in-tree [Eval_reference] evaluator and prints the W5-009 table summary;
+    [cost] shells out to [pluc --costs-stdout] (skipped with exit 0 + a note
+    when pluc is not on PATH). *)
 
 open Cabol_karda
 open Cabol_backend
@@ -79,10 +79,10 @@ let cmd_version () =
 
 (** Parse + compile a source file to a [compile_outcome]. A parse error prints
     the located message and returns [None]. *)
-let parse_and_compile (src : string) : Compile.compile_outcome option =
+let parse_and_compile ~(path : string) (src : string) : Compile.compile_outcome option =
   (* Canonical Syntax dispatch is owned by [Surface.compile_auto]; legacy
      vector/TABLE/SCHEMA input retains its existing residual behavior. *)
-  try Some (Surface.compile_auto src) with
+  try Some (Surface.compile_auto ~path src) with
   | Invalid_argument msg ->
       prerr_endline msg;
       None
@@ -93,7 +93,7 @@ let parse_and_compile (src : string) : Compile.compile_outcome option =
     located message and exits non-zero. *)
 let cmd_compile (path : string) (out_opt : string option) : int =
   let src = read_file path in
-  match parse_and_compile src with
+  match parse_and_compile ~path src with
   | None -> 1
   | Some out ->
     if Diagnostic.has_error out.diagnostics then begin
@@ -121,15 +121,14 @@ let cmd_compile (path : string) (out_opt : string option) : int =
 
 (** [karda eval FILE] — parse → residual compile → run the in-tree
     [Eval_reference] reference evaluator on the artifacts (applies a dummy
-    [Unit] as ScriptContext stand-in). Prints a one-line human-readable
-    summary (sum / threshold / delta / accept-or-reject reason, W5-009)
-    followed by the CEK outcome (Success unit / Failure …). The residual
-    walk executes; a rejecting program (sum < threshold) yields a [TError]
-    Failure. The summary's accept/reject mirrors the residual's decision —
-    it is for the human reader, not a host constant baked into the residual. *)
+    [Unit] as ScriptContext stand-in). Legacy sources also print the W5-009
+    table summary; canonical FC03 has no truthful live context evaluator here
+    because it needs teaching [ScriptContext Data], so that legacy summary is
+    unavailable. The resulting CEK outcome remains the existing dummy-unit
+    behavior. *)
 let cmd_eval (path : string) : int =
   let src = read_file path in
-  match parse_and_compile src with
+  match parse_and_compile ~path src with
   | None -> 1
   | Some out ->
     if Diagnostic.has_error out.diagnostics then begin
@@ -144,17 +143,15 @@ let cmd_eval (path : string) : int =
              diagnostics (internal)";
           1
       | Some a ->
-          (* Human-readable summary from the parsed program (W5-009). The
-             accept/reject decision is the residual's; this line only restates
-             it for the reader. Re-parse to recover the [Surface.program]. *)
+          (* The W5-009 summary is available only for legacy [Surface.program]
+             syntax. Canonical FC03 compiles successfully but is not a legacy
+             surface program, so no table summary is available. *)
           (match Surface.parse src with
            | Ok p ->
                print_string
                  (Surface.eval_summary ~reject_message:("karda: "
                    ^ p.Surface.table_name ^ " below threshold") p)
-           | Error _ ->
-               (* Unreachable here: parse_and_compile already succeeded. *)
-               ());
+           | Error _ -> ());
           let ev = Eval_reference.evaluate_validator a in
           print_endline (Eval_reference.string_of_outcome ev);
           if Eval_reference.is_unit_success ev then 0
@@ -165,12 +162,14 @@ let cmd_eval (path : string) : int =
           else 1
 
 (** [karda cost FILE] — parse → residual compile → measure the ledger cost via
-    [pluc --costs-stdout]. Skips with exit 0 + a note when [pluc] is not on
-    PATH. The residual needs a dummy argument applied to execute the walk, so
-    [--arg '(con unit ())'] is passed. *)
+    [pluc --costs-stdout]. This retains the dummy [Unit] argument semantics;
+    it is not a truthful live canonical FC03 cost command because canonical
+    FC03 needs teaching [ScriptContext Data]. Skips with exit 0 + a note when
+    [pluc] is not on PATH. The residual needs a dummy argument applied to
+    execute the walk, so [--arg '(con unit ())'] is passed. *)
 let cmd_cost (path : string) : int =
   let src = read_file path in
-  match parse_and_compile src with
+  match parse_and_compile ~path src with
   | None -> 1
   | Some out ->
     if Diagnostic.has_error out.diagnostics then begin
