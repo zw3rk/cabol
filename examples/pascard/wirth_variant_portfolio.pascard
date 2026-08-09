@@ -1,0 +1,14 @@
+program PascalPortfolio;
+params claim
+type ClaimAction = variant (Claim, Refund);
+begin
+  case claim of
+  Claim(amount): begin
+    require(amount = 1);
+    accept
+  end;
+  Refund: begin
+    reject("refund")
+  end
+end;
+end.

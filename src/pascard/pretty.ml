@@ -368,41 +368,144 @@ module Wirth = struct
     | last :: rest ->
         String.concat "\n" (List.rev ((last ^ ";") :: rest))
 
-  let scalar_case_chain (s : stmt) :
-      (expr * (expr * stmt) list * stmt) option =
-    (* For >=2 same-scrutinee Eq arms, this is intentional provenance-free
-       syntax normalization; exact AST round-trip is the safety gate. *)
-    let rec collect scrut arms current =
-      match current with
-      | If (Eq (same, label), then_s, rest)
-        when same = scrut && (match label with Int _ | Bool _ -> true | _ -> false)
-        ->
-         collect scrut ((label, then_s) :: arms) rest
-      | default when List.length arms >= 2 ->
-         Some (scrut, List.rev arms, default)
-      | _ -> None
-    in
-    match s with
-    | If (Eq (scrut, label), then_s, rest)
-      when (match label with Int _ | Bool _ -> true | _ -> false) ->
-        collect scrut [ (label, then_s) ] rest
-    | _ -> None
+  let compound (lines : string list) =
+    "begin\n"
+    ^ (lines
+      |> List.map append_semicolon
+      |> String.concat "\n"
+      |> indent "    ")
+    ^ "\n  end"
 
-  let duplicate_scalar_case_labels (arms : (expr * stmt) list) : bool =
-    let key (label : expr) =
+  let duplicate_case_labels (arms : (expr * stmt) list) : bool =
+    let key (label : Ast.expr) =
       match label with
-      | Int n -> "int:" ^ string_of_int n
-      | Bool b -> "bool:" ^ string_of_bool b
-      | _ -> ""
+      | Ast.Int n -> Some ("int:" ^ string_of_int n)
+      | Ast.Bool b -> Some ("bool:" ^ string_of_bool b)
+      | Ast.When_arm { pat_tag; _ } ->
+          Some ("tag:" ^ string_of_int pat_tag)
+      | _ -> None
     in
     let rec loop seen = function
       | [] -> false
-      | (label, _) :: rest ->
-         let k = key label in
-         if List.exists (String.equal k) seen then true
-         else loop (k :: seen) rest
+      | (label, _) :: rest -> (
+          match key label with
+          | Some key when List.exists (String.equal key) seen -> true
+          | Some key -> loop (key :: seen) rest
+          | None -> loop seen rest)
     in
     loop [] arms
+
+  let case_pattern (pat : expr) : (string, string) result =
+    match pat with
+    | (Int _ | Bool _) as scalar -> expression ~parent:0 ~right:false scalar
+    | When_arm { pat_tag; pat_binds; pat_label } -> (
+        if pat_tag < 0 then
+          error "case constructor %S has negative tag index %d" pat_label pat_tag
+        else
+        match identifier "case constructor label" pat_label with
+        | Error e -> Error e
+        | Ok label ->
+            let rec validate_bind_names seen_names seen_indices = function
+              | [] -> Ok ()
+              | (name, index) :: rest -> (
+                  match identifier "case payload binding" name with
+                  | Error e -> Error e
+                  | Ok _ when List.exists (String.equal name) seen_names ->
+                      error "duplicate case payload binding %S" name
+                  | Ok _ when index < 0 ->
+                      error "case payload binding %S has negative field index %d"
+                        name index
+                  | Ok _ when List.mem index seen_indices ->
+                      error "case payload binding %S has duplicate field index %d"
+                        name index
+                  | Ok _ when index <> List.length seen_names ->
+                      error
+                        "case payload binding %S has non-contiguous field index %d"
+                        name index
+                  | Ok _ ->
+                      validate_bind_names (name :: seen_names)
+                        (index :: seen_indices) rest)
+            in
+            (match validate_bind_names [] [] pat_binds with
+            | Error e -> Error e
+            | Ok () ->
+                let binds =
+                  match pat_binds with
+                  | [] -> ""
+                  | _ ->
+                      "(" ^ String.concat ", " (List.map fst pat_binds) ^ ")"
+                in
+                Ok (label ^ binds)))
+    | _ -> error "unsupported case arm pattern"
+
+  let validate_case_metadata (types : type_decl list) (s : stmt) =
+    let find_constructor label : ([ `Enum | `Variant ] * string * int) option =
+      let matches =
+        List.filter_map
+          (function
+            | Enum { name; tags } ->
+                List.mapi (fun index tag -> (index, tag)) tags
+                |> List.find_opt (fun (_, tag) -> String.equal label tag)
+                |> Option.map (fun (index, _) -> (`Enum, name, index))
+            | Variant { name; tags } ->
+                List.mapi (fun index tag -> (index, tag)) tags
+                |> List.find_opt (fun (_, tag) -> String.equal label tag)
+                |> Option.map (fun (index, _) -> (`Variant, name, index))
+            | Record _ -> None)
+          types
+      in
+      match matches with
+      | [ (kind, name, index) ] -> Some (kind, name, index)
+      | _ -> None
+    in
+    let rec stmt = function
+      | Accept | Reject _ | Require_cardano _ | RequireLovelaceLeq _
+      | RequireValueLeq _ | Call_stmt _ -> Ok ()
+      | If (_, t, e) -> (
+          match stmt t with Error e -> Error e | Ok () -> stmt e)
+      | Seq (a, b) -> (
+          match stmt a with Error e -> Error e | Ok () -> stmt b)
+      | Let (_, _, body) -> stmt body
+      | Require _ -> Ok ()
+      | Case { arms; default; _ } ->
+          if arms = [] then error "case needs at least one arm"
+          else if duplicate_case_labels arms then
+            error "case contains duplicate semantic labels"
+          else
+            let rec arms_ok = function
+              | [] -> stmt default
+              | (pat, body) :: rest -> (
+                  match pat with
+                  | When_arm { pat_tag; pat_label; _ } -> (
+                      if pat_tag < 0 then
+                        error "case constructor %S has negative tag index %d"
+                          pat_label pat_tag
+                      else match find_constructor pat_label with
+                      | None ->
+                          error
+                            "case constructor %S is not declared exactly once"
+                            pat_label
+                      | Some (_, _, index) when index <> pat_tag ->
+                          error
+                            "case constructor %S has tag %d, metadata says %d"
+                            pat_label index pat_tag
+                      | Some (`Enum, _, _) ->
+                          error
+                            "case constructor %S belongs to Enum; When_arm requires a Variant constructor"
+                            pat_label
+                      | Some (`Variant, _, _) -> (
+                          match stmt body with
+                          | Error e -> Error e
+                          | Ok () -> arms_ok rest))
+                  | (Int _ | Bool _) -> (
+                      match stmt body with
+                      | Error e -> Error e
+                      | Ok () -> arms_ok rest)
+                  | _ -> error "unsupported case arm pattern")
+            in
+            arms_ok arms
+    in
+    stmt s
 
   let rec statements (s : stmt) : (string list, string) result =
     match s with
@@ -436,71 +539,57 @@ module Wirth = struct
         match (statements a, statements b) with
         | Ok a, Ok b -> Ok (a @ b)
         | Error e, _ | _, Error e -> Error e)
-    | If (condition, then_s, else_s) as if_stmt -> (
-        let compound lines =
-          "begin\n"
-          ^ (lines
-            |> List.map append_semicolon
-            |> String.concat "\n"
-            |> indent "    ")
-          ^ "\n  end"
-        in
-        match scalar_case_chain if_stmt with
-        | Some (scrut, arms, default) ->
-            if duplicate_scalar_case_labels arms then
-              error "scalar case contains duplicate labels"
-            else
-              (match
-                 ( expression ~parent:0 ~right:false scrut,
-                   List.map
-                     (fun (label, body) ->
-                       ( expression ~parent:0 ~right:false label,
-                         statements body ))
-                     arms,
-                   if default = Reject "case-no-match" then Ok None
-                   else
-                     match statements default with
-                     | Ok lines -> Ok (Some (compound lines))
-                     | Error e -> Error e )
-               with
-               | Ok scrut, rendered_arms, Ok default ->
-                   let rec collect_arms acc = function
-                     | [] -> Ok (List.rev acc)
-                     | (Ok label, Ok body) :: rest ->
-                         collect_arms
-                           (("  " ^ label ^ ": " ^ compound body) :: acc)
-                           rest
-                     | (Error e, _) :: _ | (_, Error e) :: _ -> Error e
-                   in
-                   (match collect_arms [] rendered_arms with
-                   | Error e -> Error e
-                   | Ok rendered_arms ->
-                       let default_text =
-                         match default with
-                         | None -> ""
-                         | Some body -> "\nelse\n  " ^ indent "  " body
-                       in
-                       Ok
-                         [
-                           "case " ^ scrut ^ " of\n"
-                           ^ String.concat ";\n" rendered_arms
-                           ^ default_text ^ "\nend";
-                         ])
-               | Error e, _, _ | _, _, Error e -> Error e)
-        | None -> (
-            match
-              ( expression ~parent:0 ~right:false condition,
-                statements then_s,
-                statements else_s )
-            with
-            | Ok condition, Ok then_lines, Ok else_lines ->
-                Ok
-                  [
-                    "if " ^ condition ^ " then\n  " ^ compound then_lines
-                    ^ "\nelse\n  " ^ compound else_lines;
-                  ]
-            | Error e, _, _ | _, Error e, _ | _, _, Error e -> Error e))
-    | RequireLovelaceLeq _ | RequireValueLeq _ | Call_stmt _ | Case _ ->
+    | If (condition, then_s, else_s) -> (
+        match
+          ( expression ~parent:0 ~right:false condition,
+            statements then_s,
+            statements else_s )
+        with
+        | Ok condition, Ok then_lines, Ok else_lines ->
+            Ok
+              [
+                "if " ^ condition ^ " then\n  " ^ compound then_lines
+                ^ "\nelse\n  " ^ compound else_lines;
+              ]
+        | Error e, _, _ | _, Error e, _ | _, _, Error e -> Error e)
+    | Case { scrut; arms; default } -> (
+        if duplicate_case_labels arms then
+          error "case contains duplicate semantic labels"
+        else
+          match
+            ( expression ~parent:0 ~right:false scrut,
+              List.map
+                (fun (pat, body) ->
+                  (case_pattern pat, statements body))
+                arms,
+              if default = Reject "case-no-match" then Ok None
+              else
+                match statements default with
+                | Ok lines -> Ok (Some (compound lines))
+                | Error e -> Error e )
+          with
+          | Error e, _, _ | _, _, Error e -> Error e
+          | Ok scrut, rendered_arms, Ok default ->
+              let rec collect acc = function
+                | [] -> Ok (List.rev acc)
+                | (Ok pat, Ok body) :: rest ->
+                    collect (("  " ^ pat ^ ": " ^ compound body) :: acc) rest
+                | (Error e, _) :: _ | (_, Error e) :: _ -> Error e
+              in
+              (match collect [] rendered_arms with
+              | Error e -> Error e
+              | Ok rendered_arms ->
+                  let default_text =
+                    match default with
+                    | None -> ""
+                    | Some body -> "\nelse\n  " ^ indent "  " body
+                  in
+                  Ok
+                    [
+                      "case " ^ scrut ^ " of\n"
+                      ^ String.concat ";\n" rendered_arms
+                      ^ default_text ^ "\nend" ]))
+    | RequireLovelaceLeq _ | RequireValueLeq _ | Call_stmt _ ->
         error "unsupported statement node"
 
   let unique_names (kind : string) (names : string list) =
@@ -577,16 +666,26 @@ module Wirth = struct
   let enum_lines (types : type_decl list) =
     let rec render seen acc = function
       | [] -> Ok (List.rev acc)
-      | Variant { name; _ } :: _ ->
-          error "Variant metadata %S is not canonical" name
       | Record { name; _ } :: _ ->
           error "Record metadata %S is not canonical" name
-      | Enum { name; tags } :: rest -> (
+      | (Enum { name; tags } | Variant { name; tags }) as declaration :: rest -> (
           match
-            (identifier "type name" name, unique_names "enum tag" tags)
+            ( identifier "type name" name,
+              unique_names
+                (match declaration with
+                | Enum _ -> "enum tag"
+                | Variant _ -> "variant tag"
+                | Record _ -> "type tag")
+                tags )
           with
           | Ok name, Ok () ->
-              let tags_result = List.map (identifier "enum tag") tags in
+              let tag_kind =
+                match declaration with
+                | Enum _ -> "enum tag"
+                | Variant _ -> "variant tag"
+                | Record _ -> "type tag"
+              in
+              let tags_result = List.map (identifier tag_kind) tags in
               let rec collect acc = function
                 | [] -> Ok (List.rev acc)
                 | Ok tag :: rest -> collect (tag :: acc) rest
@@ -598,8 +697,14 @@ module Wirth = struct
                   if List.exists (String.equal name) seen then
                     error "duplicate type name %S" name
                   else
+                    let keyword =
+                      match declaration with
+                      | Enum _ -> ""
+                      | Variant _ -> "variant "
+                      | Record _ -> ""
+                    in
                     render (name :: seen)
-                      (Printf.sprintf "type %s = (%s);" name
+                      (Printf.sprintf "type %s = %s(%s);" name keyword
                          (String.concat ", " tags)
                       :: acc)
                       rest)
@@ -663,6 +768,11 @@ module Wirth = struct
           match expr a with Error e -> Error e | Ok () -> expr b)
       | Unit | Bool _ | Int _ | Var _ | Context_redeemer _ | When_arm _ -> Ok ()
     in
+    let pattern = function
+      | When_arm _ -> Ok ()
+      | (Int _ | Bool _) as scalar -> expr scalar
+      | _ -> error "unsupported case arm pattern"
+    in
     let rec stmt = function
       | Accept | Reject _ | Require_cardano _ | RequireLovelaceLeq _
       | RequireValueLeq _ ->
@@ -679,7 +789,21 @@ module Wirth = struct
       | Require (value, _) -> expr value
       | Call_stmt (name, args) ->
           expr (Call (name, args))
-      | Case _ -> error "unsupported statement node"
+      | Case { scrut; arms; default } -> (
+          match expr scrut with
+          | Error e -> Error e
+          | Ok () ->
+              let rec walk_arms = function
+                | [] -> stmt default
+                | (pat, body) :: rest -> (
+                    match pattern pat with
+                    | Error e -> Error e
+                    | Ok () -> (
+                        match stmt body with
+                        | Error e -> Error e
+                        | Ok () -> walk_arms rest))
+              in
+              walk_arms arms)
     in
     let rec function_bodies = function
       | [] -> Ok ()
@@ -689,9 +813,12 @@ module Wirth = struct
           | Error e -> Error e
           | Ok () -> function_bodies rest)
     in
-    match stmt p.body with
+    match validate_case_metadata p.types p.body with
     | Error e -> Error e
-    | Ok () -> function_bodies p.functions
+    | Ok () -> (
+        match stmt p.body with
+        | Error e -> Error e
+        | Ok () -> function_bodies p.functions)
 
   let render (p : program) =
     let params_result =

@@ -145,6 +145,47 @@ let test_terminal_validation_positive_case_require_continuation _ =
                  (Pascard.Ast.Require (Pascard.Ast.Bool true, "default")),
                Pascard.Ast.Accept ))))
 
+let direct_scalar_case_with_body arm_body default_body =
+  Pascard.Ast.Case
+    {
+      scrut = Pascard.Ast.Var "x";
+      arms =
+        [ (Pascard.Ast.Int 0, arm_body); (Pascard.Ast.Int 1, arm_body) ];
+      default = default_body;
+    }
+
+let test_terminal_validation_positive_direct_scalar_case_require_continuation _ =
+  let program =
+    {
+      (program_with_body Pascard.Ast.Accept) with
+      params = [ "x" ];
+      body =
+        Pascard.Ast.Seq
+          ( direct_scalar_case_with_body
+              (Pascard.Ast.Require (Pascard.Ast.Bool true, "arm"))
+              (Pascard.Ast.Require (Pascard.Ast.Bool true, "default")),
+            Pascard.Ast.Accept );
+    }
+  in
+  assert_artifacts_ok ~label:"direct scalar Case Require continuation"
+    (Pascard.compile_program program)
+
+let test_terminal_validation_reject_only_direct_scalar_case_is_unreachable _ =
+  let program =
+    {
+      (program_with_body Pascard.Ast.Accept) with
+      params = [ "x" ];
+      body =
+        Pascard.Ast.Seq
+          ( direct_scalar_case_with_body
+              (Pascard.Ast.Reject "arm")
+              (Pascard.Ast.Reject "default"),
+            Pascard.Ast.Accept );
+    }
+  in
+  assert_unreachable_lower_error ~label:"Reject-only direct scalar Case"
+    (Pascard.compile_program program)
+
 let test_terminal_validation_reject_only_case_is_unreachable _ =
   assert_unreachable_lower_error ~label:"Reject-only Case continuation"
     (Pascard.compile_program
@@ -4266,13 +4307,6 @@ let test_pc_id_05_formatter_fail_closed _ =
        ( "x",
          Pascard.Ast.Call ("f", []),
          Pascard.Ast.Accept ));
-  expect_error
-    (Pascard.Ast.Case
-       {
-         scrut = Pascard.Ast.Int 0;
-         arms = [ (Pascard.Ast.Int 0, Pascard.Ast.Accept) ];
-         default = Pascard.Ast.Reject "no";
-       });
   expect_program_error
     {
       (base Pascard.Ast.Accept) with
@@ -4334,13 +4368,6 @@ let test_pc_id_04_wirth_unsupported _ =
   expect_error ~message:"unsupported statement node"
     (Pascard.Ast.RequireLovelaceLeq
        { need = 1; have = 2; message = "not-used" });
-  expect_error ~message:"unsupported statement node"
-    (Pascard.Ast.Case
-       {
-         scrut = Pascard.Ast.Var "x";
-         arms = [ (Pascard.Ast.Int 0, Pascard.Ast.Accept) ];
-         default = Pascard.Ast.Reject "no";
-       });
   let with_redeemer =
     {
       (base Pascard.Ast.Accept) with
@@ -4352,6 +4379,246 @@ let test_pc_id_04_wirth_unsupported _ =
   | Error msg ->
       assert_bool "metadata rejection"
         (contains_substr (String.lowercase_ascii msg) "metadata"))
+
+let test_pc_id06_wirth_case_formatter_fail_closed _ =
+  let base body =
+    {
+      (Pascard.always_accept_ast ()) with
+      name = "CaseFormatterFailures";
+      params = [ "claim" ];
+      types = [ Pascard.Ast.Variant { name = "Act"; tags = [ "Claim" ] } ];
+      body;
+    }
+  in
+  let expect body fragment =
+    match Pascard.Pretty.wirth_program (base body) with
+    | Ok _ -> assert_failure ("unsafe case metadata accepted: " ^ fragment)
+    | Error msg ->
+        assert_bool ("case formatter prefix: " ^ fragment)
+          (contains_substr msg "PasCard Wirth formatter:");
+        assert_bool ("case formatter detail: " ^ fragment)
+          (contains_substr msg fragment)
+  in
+  let arm ?(binds = []) ?(tag = 0) ?(label = "Claim") body =
+    ( Pascard.Ast.When_arm
+        { pat_tag = tag; pat_binds = binds; pat_label = label },
+      body )
+  in
+  expect
+    (Pascard.Ast.Case
+       {
+         scrut = Pascard.Ast.Var "claim";
+         arms = [ arm ~binds:[ ("bad name", 0) ] Pascard.Ast.Accept ];
+         default = Pascard.Ast.Reject "case-no-match";
+       })
+    "lexer-safe identifier";
+  expect
+    (Pascard.Ast.Case
+       {
+         scrut = Pascard.Ast.Var "claim";
+         arms = [ arm ~binds:[ ("amount", -1) ] Pascard.Ast.Accept ];
+         default = Pascard.Ast.Reject "case-no-match";
+       })
+    "negative field index";
+  expect
+    (Pascard.Ast.Case
+       {
+         scrut = Pascard.Ast.Var "claim";
+         arms = [ arm ~binds:[ ("amount", 1) ] Pascard.Ast.Accept ];
+         default = Pascard.Ast.Reject "case-no-match";
+       })
+    "non-contiguous field index";
+  expect
+    (Pascard.Ast.Case
+       {
+         scrut = Pascard.Ast.Var "claim";
+         arms = [ arm ~tag:1 Pascard.Ast.Accept ];
+         default = Pascard.Ast.Reject "case-no-match";
+       })
+    "metadata says 1";
+  expect
+    (Pascard.Ast.Case
+       {
+         scrut = Pascard.Ast.Var "claim";
+         arms =
+           [ arm ~binds:[ ("amount", 0); ("amount", 1) ] Pascard.Ast.Accept ];
+         default = Pascard.Ast.Reject "case-no-match";
+       })
+    "duplicate case payload binding";
+  expect
+    (Pascard.Ast.Case
+       {
+         scrut = Pascard.Ast.Var "claim";
+         arms =
+           [ arm ~binds:[ ("amount", 0); ("other", 0) ] Pascard.Ast.Accept ];
+         default = Pascard.Ast.Reject "case-no-match";
+       })
+    "duplicate field index";
+  expect
+    (Pascard.Ast.Case
+       {
+         scrut = Pascard.Ast.Var "claim";
+         arms = [ arm ~tag:(-1) Pascard.Ast.Accept ];
+         default = Pascard.Ast.Reject "case-no-match";
+       })
+    "negative tag index";
+  expect
+    (Pascard.Ast.Case
+       {
+         scrut = Pascard.Ast.Var "claim";
+         arms = [ (Pascard.Ast.Var "Claim", Pascard.Ast.Accept) ];
+         default = Pascard.Ast.Reject "case-no-match";
+       })
+    "unsupported case arm pattern";
+  expect
+    (Pascard.Ast.Case
+       {
+         scrut = Pascard.Ast.Var "claim";
+         arms =
+           [ ( Pascard.Ast.When_arm
+                 { pat_tag = 0; pat_binds = []; pat_label = "Missing" },
+               Pascard.Ast.Accept ) ];
+         default = Pascard.Ast.Reject "case-no-match";
+       })
+    "not declared exactly once";
+  expect
+    (Pascard.Ast.Case
+       {
+         scrut = Pascard.Ast.Var "claim";
+         arms = [ arm Pascard.Ast.Accept; arm (Pascard.Ast.Reject "second") ];
+         default = Pascard.Ast.Reject "case-no-match";
+       })
+    "duplicate semantic labels";
+  expect
+    (Pascard.Ast.Case
+       {
+         scrut = Pascard.Ast.Var "claim";
+         arms =
+           [ arm (Pascard.Ast.Require
+                    (Pascard.Ast.Call ("missing", []), "require")) ];
+         default = Pascard.Ast.Reject "case-no-match";
+       })
+    "unknown function"
+
+let test_pc_id06_wirth_variant_ambiguity_fail_closed _ =
+  let program types =
+    {
+      (Pascard.always_accept_ast ()) with
+      name = "AmbiguousCase";
+      params = [ "claim" ];
+      types;
+      body =
+        Pascard.Ast.Case
+          {
+            scrut = Pascard.Ast.Var "claim";
+            arms =
+              [ ( Pascard.Ast.When_arm
+                    { pat_tag = 0; pat_binds = []; pat_label = "Claim" },
+                  Pascard.Ast.Accept ) ];
+            default = Pascard.Ast.Reject "case-no-match";
+          };
+    }
+  in
+  match
+    Pascard.Pretty.wirth_program
+      (program
+         [ Pascard.Ast.Variant { name = "Left"; tags = [ "Claim" ] };
+           Pascard.Ast.Variant { name = "Right"; tags = [ "Claim" ] } ])
+  with
+  | Ok _ -> assert_failure "ambiguous case constructor accepted"
+  | Error msg ->
+      assert_bool "ambiguous constructor diagnostic"
+        (contains_substr msg "not declared exactly once")
+
+let test_pc_id06_canonical_variant_declaration_diagnostics _ =
+  let parse_cases =
+    [
+      ( "duplicate canonical variant tag",
+        "program P;\nparams ctx\ntype Act = variant (Claim, Claim);\n\
+         begin\naccept\nend.",
+        "duplicate" );
+      ( "empty canonical variant tags",
+        "program P;\nparams ctx\ntype Act = variant ();\n\
+         begin\naccept\nend.",
+        "syntax" );
+    ]
+  in
+  List.iter
+    (fun (label, source, detail) ->
+      List.iter
+        (fun parse ->
+          match parse source with
+          | Ok _ -> assert_failure (label ^ " should fail")
+          | Error msg ->
+              assert_bool (label ^ " has parser code")
+                (contains_substr msg "PASC-E");
+              assert_bool (label ^ " has line") (contains_substr msg "line ");
+              assert_bool (label ^ " has column")
+                (contains_substr msg "column");
+              assert_bool (label ^ " identifies failure")
+                (contains_substr (String.lowercase_ascii msg) detail))
+        [ Pascard.Parse.menhir_of_string; Pascard.Parse.of_string ])
+    parse_cases;
+  let legacy =
+    "program Legacy\nparams ctx\ntype Act variant Claim Claim\naccept\n"
+  in
+  List.iter
+    (fun parse ->
+      match parse legacy with
+      | Error msg -> assert_failure ("legacy duplicate variant rejected: " ^ msg)
+      | Ok (p : Pascard.Ast.program) ->
+          assert_equal
+            [ Pascard.Ast.Variant { name = "Act"; tags = [ "Claim"; "Claim" ] } ]
+            p.types)
+    [ Pascard.Parse.menhir_of_string; Pascard.Parse.of_string ]
+
+let test_pc_id06_canonical_duplicate_constructor_nonfallback _ =
+  let source =
+    "program DuplicateConstructors;\nparams action\n\
+     type EnumActions = (Claim, Refund);\n\
+     type VariantActions = variant (Claim, Cancel);\n\
+     begin\ncase action of\nClaim: begin accept end;\n\
+     Refund: begin reject(\"refund\") end\nend;\nend.\n"
+  in
+  match
+    (Pascard.Parse.menhir_of_string source, Pascard.Parse.of_string source)
+  with
+  | Error menhir, Error public ->
+      assert_equal ~msg:"duplicate constructor public route must not fall back"
+        menhir public;
+      assert_bool "duplicate constructor has stable code"
+        (contains_substr menhir "PASC-E2102");
+      assert_bool "duplicate constructor is located"
+        (contains_substr menhir "line " && contains_substr menhir "column");
+      assert_bool "duplicate constructor identifies name"
+        (contains_substr menhir "Claim");
+      assert_bool "duplicate constructor uses honest diagnostic kind"
+        (contains_substr (String.lowercase_ascii menhir) "constructor tag")
+  | Ok _, _ -> assert_failure "duplicate constructor Menhir route should fail"
+  | _, Ok _ -> assert_failure "duplicate constructor public route should fail"
+
+let test_pc_id06_wirth_payload_case_parser_negatives _ =
+  let sources =
+    [
+      "program BadPayload;\nparams claim\ntype Act = variant (Claim, Refund);\n\
+       begin\ncase claim of\nClaim(amount,): begin accept end;\nRefund: begin reject(\"r\") end\n\
+       end;\nend.\n";
+      "program BadPayload;\nparams claim\ntype Act = variant (Claim, Refund);\n\
+       begin\ncase claim of\nClaim(amount: begin accept end;\nRefund: begin reject(\"r\") end\n\
+       end;\nend.\n";
+    ]
+  in
+  List.iter
+    (fun source ->
+      List.iter
+        (fun parse ->
+          match parse source with
+          | Ok _ -> assert_failure "malformed payload case parsed"
+          | Error msg ->
+              assert_bool "payload negative is located"
+                (contains_substr msg "line " && contains_substr msg "column"))
+        [ Pascard.Parse.menhir_of_string; Pascard.Parse.of_string ])
+    sources
 
 (** PASC-0: pretty-print roundtrip for one multi-stmt program. *)
 let test_pretty_roundtrip_multi_stmt _ =
@@ -4699,8 +4966,9 @@ let test_w6_011_var_assign _ =
       assert_bool "w6-011 var+assign → nested Let x" (is_let_chain p.body);
       assert_artifacts_ok ~label:"w6-011 var := compile" (Pascard.compile_program p)
 
-(** W6-012: [case r of 0: accept; 1: reject r; else reject bad; end] →
-    existing If(Eq)/nest_case AST. *)
+(** W6-012: [case r of 0: accept; 1: reject r; else reject bad; end]
+    preserves a direct Wirth [Case]; scalar lowering retains the established
+    equality-chain backend. *)
 let test_w6_012_case_of _ =
   let src =
     String.concat "\n"
@@ -4720,15 +4988,8 @@ let test_w6_012_case_of _ =
   match Pascard.Parse.of_string src with
   | Error m -> assert_failure ("w6-012 case of parse: " ^ m)
   | Ok p ->
-      (* Desugars to a nested If (Eq (Var r, Int 0), Accept, …) chain. *)
-      let rec has_int0_pat = function
-        | Pascard.Ast.If (Pascard.Ast.Eq (_, Pascard.Ast.Int 0), _, _) -> true
-        | Pascard.Ast.If (_, t, e) -> has_int0_pat t || has_int0_pat e
-        | Pascard.Ast.Seq (a, b) -> has_int0_pat a || has_int0_pat b
-        | Pascard.Ast.Let (_, _, b) -> has_int0_pat b
-        | _ -> false
-      in
-      assert_bool "w6-012 case of → Int 0 pattern arm" (has_int0_pat p.body);
+      assert_bool "w6-012 case of → direct Case"
+        (match p.body with Pascard.Ast.Let (_, _, Pascard.Ast.Case _) -> true | _ -> false);
       (* r defaults to 0 (var integer), so host eval follows the accept arm. *)
       assert_bool "w6-012 host accept r=0"
         (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
@@ -4792,7 +5053,25 @@ let test_pc_id06_wirth_case_matches_legacy _ =
      Pascard.Parse.menhir_of_string legacy)
   with
   | Ok pc, Ok pl ->
-      assert_equal ~msg:"canonical/legacy case AST" pl.body pc.body;
+      let expected_body =
+        Pascard.Ast.Let
+          ( "x",
+            Pascard.Ast.Int 1,
+            Pascard.Ast.Case
+              {
+                scrut = Pascard.Ast.Var "x";
+                arms =
+                  [ (Pascard.Ast.Int 0, Pascard.Ast.Reject "zero");
+                    (Pascard.Ast.Int 1, Pascard.Ast.Accept) ];
+                default = Pascard.Ast.Reject "other";
+              } )
+      in
+      assert_equal ~msg:"canonical Wirth direct Case structure" expected_body
+        pc.body;
+      (match pc.body with
+      | Pascard.Ast.Let (_, _, Pascard.Ast.Case _) -> ()
+      | Pascard.Ast.Case _ -> ()
+      | _ -> assert_failure "Wirth scalar case should remain a direct Case");
       assert_bool "canonical case host accept"
         (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program pc));
       assert_bool "legacy case host accept"
@@ -4826,13 +5105,67 @@ let test_pc_id06_wirth_case_matches_legacy _ =
   | Error mc, _ -> assert_failure ("canonical case: " ^ mc)
   | _, Error ml -> assert_failure ("legacy case: " ^ ml)
 
+let parse_wirth_pair ~label source =
+  match
+    (Pascard.Parse.menhir_of_string source, Pascard.Parse.of_string source)
+  with
+  | Ok menhir, Ok public ->
+      assert_equal ~msg:(label ^ " Menhir/public AST") menhir public;
+      (menhir, public)
+  | Error menhir, _ -> assert_failure (label ^ " Menhir: " ^ menhir)
+  | _, Error public -> assert_failure (label ^ " public: " ^ public)
+
+let test_pc_id06_wirth_variant_nullary_case_parity _ =
+  let source =
+    "program VariantNullary;\nparams action\n\
+     type Act = variant (Claim, Refund);\n\
+     begin\ncase action of\nClaim: begin accept end;\n\
+     Refund: begin reject(\"refund\") end\nend;\nend.\n"
+  in
+  let menhir, public = parse_wirth_pair ~label:"variant nullary" source in
+  let assert_case (p : Pascard.Ast.program) =
+    match p.body with
+    | Pascard.Ast.Case
+        {
+          scrut = Pascard.Ast.Var "action";
+          arms =
+            [ (Pascard.Ast.When_arm claim, Pascard.Ast.Accept);
+              (Pascard.Ast.When_arm refund, Pascard.Ast.Reject "refund") ];
+          default = Pascard.Ast.Reject "case-no-match";
+        } ->
+        assert_equal "Claim" claim.pat_label;
+        assert_equal 0 claim.pat_tag;
+        assert_equal [] claim.pat_binds;
+        assert_equal "Refund" refund.pat_label;
+        assert_equal 1 refund.pat_tag;
+        assert_equal [] refund.pat_binds
+    | _ -> assert_failure "variant nullary should be a direct Case"
+  in
+  assert_case menhir;
+  assert_case public;
+  let formatted_menhir = pc_id05_format menhir in
+  let formatted_public = pc_id05_format public in
+  assert_equal ~msg:"variant nullary formatter parity" formatted_menhir
+    formatted_public;
+  let reparsed_menhir, reparsed_public =
+    parse_wirth_pair ~label:"variant nullary formatted" formatted_menhir
+  in
+  assert_equal ~msg:"variant nullary Menhir round-trip" menhir reparsed_menhir;
+  assert_equal ~msg:"variant nullary public round-trip" public reparsed_public;
+  assert_equal ~msg:"variant nullary formatter idempotence" formatted_menhir
+    (pc_id05_format reparsed_menhir);
+  assert_artifacts_ok ~label:"variant nullary Menhir compile"
+    (Pascard.compile_program menhir);
+  assert_artifacts_ok ~label:"variant nullary public compile"
+    (Pascard.compile_program public)
+
 let test_pc_id06_wirth_payload_case_preserves_arm _ =
   let source =
     String.concat "\n"
       [
         "program Payload;";
         "params claim";
-        "type Act variant Claim Refund";
+        "type Act = variant (Claim, Refund);";
         "begin";
         "case claim of";
         "Claim(amount): begin require(amount = 1); accept end;";
@@ -4842,16 +5175,197 @@ let test_pc_id06_wirth_payload_case_preserves_arm _ =
         "";
       ]
   in
-  let program = pc_id05_parse source in
-  (match program.body with
-  | Pascard.Ast.Case { arms = (Pascard.Ast.When_arm arm, _) :: _; _ } ->
+  let menhir, public = parse_wirth_pair ~label:"variant payload" source in
+  (match menhir.body with
+  | Pascard.Ast.Case
+      {
+        arms =
+          [ (Pascard.Ast.When_arm arm, _);
+            (Pascard.Ast.When_arm refund, _) ];
+        _;
+      } ->
       assert_equal "Claim" arm.pat_label;
-      assert_equal [ ("amount", 0) ] arm.pat_binds
+      assert_equal [ ("amount", 0) ] arm.pat_binds;
+      assert_equal "Refund" refund.pat_label;
+      assert_equal [] refund.pat_binds
   | _ ->
       assert_failure
         "Wirth payload case should preserve Case/When_arm representation");
+  assert_equal ~msg:"variant payload whole AST parity" menhir public;
   assert_artifacts_ok ~label:"Wirth payload case compile"
-    (Pascard.compile_program program)
+    (Pascard.compile_program menhir);
+  assert_artifacts_ok ~label:"Wirth payload public compile"
+    (Pascard.compile_program public);
+  let formatted = pc_id05_format menhir in
+  assert_bool "payload formatter uses canonical Wirth case"
+    (contains_substr formatted "case claim of");
+  assert_bool "payload formatter uses canonical payload label"
+    (contains_substr formatted "Claim(amount):");
+  assert_bool "payload formatter uses canonical nullary label"
+    (contains_substr formatted "Refund: begin");
+  List.iter
+    (fun forbidden ->
+      assert_bool ("payload formatter emitted " ^ forbidden)
+        (not (contains_substr (String.lowercase_ascii formatted) forbidden)))
+    [ "when"; "otherwise"; "end-case" ];
+  let reparsed_menhir, reparsed_public =
+    parse_wirth_pair ~label:"variant payload formatted" formatted
+  in
+  assert_equal ~msg:"payload Wirth reparsed structure" menhir reparsed_menhir;
+  assert_equal ~msg:"payload Wirth public reparsed structure" public
+    reparsed_public;
+  assert_equal ~msg:"payload Wirth byte idempotence" formatted
+    (pc_id05_format reparsed_menhir);
+  let direct = Pascard.compile_program menhir in
+  let roundtrip = Pascard.compile_program reparsed_menhir in
+  assert_artifacts_ok ~label:"payload direct compile" direct;
+  assert_artifacts_ok ~label:"payload formatted compile" roundtrip;
+  (match (direct.artifacts, roundtrip.artifacts) with
+  | Some a, Some b -> assert_equal ~msg:"payload direct/formatted UPLC" a.uplc_text b.uplc_text
+  | _ -> assert_failure "payload direct/formatted artifacts missing")
+
+let test_pc_id06_wirth_scalar_direct_case_roundtrip _ =
+  let p =
+    {
+      (Pascard.always_accept_ast ()) with
+      name = "ScalarDirect";
+      params = [ "x" ];
+      body =
+        Pascard.Ast.Case
+          {
+            scrut = Pascard.Ast.Var "x";
+            arms =
+              [ (Pascard.Ast.Int 0, Pascard.Ast.Reject "zero");
+                (Pascard.Ast.Int 1, Pascard.Ast.Accept) ];
+            default = Pascard.Ast.Reject "case-no-match";
+          };
+    }
+  in
+  let formatted = pc_id05_format p in
+  assert_bool "scalar direct Case is canonical Wirth"
+    (contains_substr formatted "case x of");
+  assert_equal ~msg:"scalar direct Case round-trip" p
+    (pc_id05_parse formatted);
+  assert_equal ~msg:"scalar direct Case byte idempotence" formatted
+    (pc_id05_format (pc_id05_parse formatted));
+  assert_artifacts_ok ~label:"scalar direct Case compile"
+    (Pascard.compile_program p)
+
+let test_pc_id06_wirth_enum_payload_rejected _ =
+  let source =
+    "program EnumPayload;\nparams ctx\ntype Status = (Ready, Busy);\n\
+     begin\ncase 0 of\nReady(value): begin accept end;\nBusy: begin reject(\"busy\") end\n\
+end;\nend.\n"
+  in
+  match
+    (Pascard.Parse.menhir_of_string source, Pascard.Parse.of_string source)
+  with
+  | Error menhir, Error public ->
+      assert_equal ~msg:"enum payload public route must not fall back" menhir
+        public;
+      assert_bool "enum payload has stable code"
+        (contains_substr menhir "PASC-E2106");
+      assert_bool "enum payload is located"
+        (contains_substr menhir "line " && contains_substr menhir "column");
+      assert_bool "enum payload identifies enum constructor"
+        (contains_substr menhir "Ready" && contains_substr menhir "payload")
+  | Ok _, _ -> assert_failure "enum payload Menhir route should be rejected"
+  | _, Ok _ -> assert_failure "enum payload public route should be rejected"
+
+let test_pc_id06_wirth_formatter_rejects_enum_when_arm _ =
+  let program =
+    {
+      (Pascard.always_accept_ast ()) with
+      name = "EnumWhenArm";
+      params = [ "status" ];
+      types = [ Pascard.Ast.Enum { name = "Status"; tags = [ "Ready" ] } ];
+      body =
+        Pascard.Ast.Case
+          {
+            scrut = Pascard.Ast.Var "status";
+            arms =
+              [ ( Pascard.Ast.When_arm
+                    { pat_tag = 0; pat_binds = []; pat_label = "Ready" },
+                  Pascard.Ast.Accept ) ];
+            default = Pascard.Ast.Reject "case-no-match";
+          };
+    }
+  in
+  match Pascard.Pretty.wirth_program program with
+  | Ok _ -> assert_failure "formatter accepted Enum-owned When_arm"
+  | Error msg ->
+      assert_bool "Enum-owned When_arm formatter diagnostic"
+        (contains_substr msg "belongs to Enum");
+      assert_bool "Enum-owned When_arm formatter is fail-closed"
+        (contains_substr msg "requires a Variant")
+
+let test_pc_id06_wirth_enum_nullary_roundtrip_parity _ =
+  let canonical =
+    "program EnumNullary;\nparams status\ntype Status = (Ready, Busy);\n\
+     begin\ncase status of\nReady: begin accept end;\nBusy: begin reject(\"busy\") end\n\
+end;\nend.\n"
+  in
+  let legacy =
+    "program EnumNullary\nparams status\ntype Status enum Ready Busy\n\
+     case status\nwhen Ready\naccept\nwhen Busy\nreject busy\nend-case\n"
+  in
+  let menhir, public = parse_wirth_pair ~label:"enum nullary" canonical in
+  (match menhir.body with
+  | Pascard.Ast.Case
+      {
+        scrut = Pascard.Ast.Var "status";
+        arms =
+          [ (Pascard.Ast.Int 0, Pascard.Ast.Accept);
+            (Pascard.Ast.Int 1, Pascard.Ast.Reject "busy") ];
+        default = Pascard.Ast.Reject "case-no-match";
+      } -> ()
+  | _ -> assert_failure "enum nullary should be a direct Case with Int patterns");
+  let formatted =
+    match Pascard.Pretty.wirth_program menhir with
+    | Ok source -> source
+    | Error msg -> assert_failure ("enum nullary format: " ^ msg)
+  in
+  let reparsed_menhir, reparsed_public =
+    parse_wirth_pair ~label:"enum nullary formatted" formatted
+  in
+  assert_equal ~msg:"enum nullary Menhir round-trip" menhir reparsed_menhir;
+  assert_equal ~msg:"enum nullary public round-trip" public reparsed_public;
+  assert_equal ~msg:"enum nullary formatter byte idempotence" formatted
+    (pc_id05_format reparsed_menhir);
+  let canonical_out = Pascard.compile_program menhir in
+  let legacy_out = Pascard.compile_program (pc_id05_parse legacy) in
+  assert_artifacts_ok ~label:"enum nullary canonical compile" canonical_out;
+  assert_artifacts_ok ~label:"enum nullary legacy compile" legacy_out;
+  match (canonical_out.artifacts, legacy_out.artifacts) with
+  | Some canonical_artifacts, Some legacy_artifacts ->
+      assert_equal ~msg:"enum nullary canonical/legacy UPLC"
+        canonical_artifacts.uplc_text legacy_artifacts.uplc_text
+  | _ -> assert_failure "enum nullary artifacts missing"
+
+let test_pc_id06_wirth_variant_example_public_route _ =
+  let path = Filename.concat examples_dir "wirth_variant_portfolio.pascard" in
+  let source =
+    match In_channel.with_open_text path In_channel.input_all with
+    | source -> source
+  in
+  let program =
+    match Pascard.Parse.menhir_of_string source with
+    | Ok p -> p
+    | Error msg -> assert_failure ("portfolio parse: " ^ msg)
+  in
+  (match program.types with
+  | [ Pascard.Ast.Variant { name = "ClaimAction"; tags = [ "Claim"; "Refund" ] } ] -> ()
+  | _ -> assert_failure "portfolio variant metadata");
+  let formatted = pc_id05_format program in
+  assert_bool "portfolio Pascal variant spelling"
+    (contains_substr formatted "type ClaimAction = variant (Claim, Refund);");
+  let direct = Pascard.compile_source source in
+  let roundtrip = Pascard.compile_source formatted in
+  assert_artifacts_ok ~label:"portfolio public direct compile" direct;
+  assert_artifacts_ok ~label:"portfolio public formatted compile" roundtrip;
+  (match (direct.artifacts, roundtrip.artifacts) with
+  | Some a, Some b -> assert_equal ~msg:"portfolio direct/formatted UPLC" a.uplc_text b.uplc_text
+  | _ -> assert_failure "portfolio artifacts missing")
 
 let test_pc_id06_nested_if_canonical_case_accept _ =
   let p =
@@ -4903,7 +5417,7 @@ let test_pc_id06_canonical_case_nested_if_default_reject _ =
   assert_equal ~msg:"CASE nested IF format idempotence" formatted
     (pc_id05_format (pc_id05_parse formatted))
 
-let test_pc_id06_if_eq_case_normalization _ =
+let test_pc_id06_if_eq_canonical_roundtrip _ =
   let nested =
     pc_id05_parse
       (pc_id05_source
@@ -4912,12 +5426,22 @@ let test_pc_id06_if_eq_case_normalization _ =
           if tag = 1 then begin accept end else begin reject other end;")
   in
   let nested_formatted = pc_id05_format nested in
-  assert_bool "nested Eq IFs normalize to CASE"
-    (contains_substr nested_formatted "case tag of");
-  assert_equal ~msg:"nested Eq IF format parse equality" nested
-    (pc_id05_parse nested_formatted);
+  assert_bool "nested Eq IFs render as canonical IF"
+    (contains_substr nested_formatted "if tag = 0");
+  assert_bool "nested Eq IFs do not render as CASE"
+    (not (contains_substr (String.lowercase_ascii nested_formatted) "case"));
+  List.iter
+    (fun forbidden ->
+      assert_bool ("nested Eq IF emitted " ^ forbidden)
+        (not
+           (contains_substr (String.lowercase_ascii nested_formatted) forbidden)))
+    [ "when "; "otherwise"; "end-case" ];
+  let nested_reparsed = pc_id05_parse nested_formatted in
+  assert_equal ~msg:"nested Eq IF format parse equality" nested nested_reparsed;
   assert_equal ~msg:"nested Eq IF format idempotence" nested_formatted
     (pc_id05_format (pc_id05_parse nested_formatted));
+  assert_artifacts_ok ~label:"nested Eq IF compile"
+    (Pascard.compile_program nested);
   let one_arm =
     pc_id05_parse
       (pc_id05_source
@@ -4927,7 +5451,7 @@ let test_pc_id06_if_eq_case_normalization _ =
   let one_arm_formatted = pc_id05_format one_arm in
   assert_bool "one-arm Eq IF stays IF"
     (contains_substr one_arm_formatted "if tag = 1");
-  assert_bool "one-arm Eq IF does not normalize to CASE"
+  assert_bool "one-arm Eq IF stays out of CASE syntax"
     (not (contains_substr (String.lowercase_ascii one_arm_formatted) "case"));
   assert_equal ~msg:"one-arm Eq IF format parse equality" one_arm
     (pc_id05_parse one_arm_formatted);
@@ -4982,7 +5506,9 @@ let test_pc_id06_wirth_enum_case_and_function _ =
      Pascard.Parse.menhir_of_string legacy_source)
   with
   | Ok pe, Ok pl ->
-      assert_equal ~msg:"enum case post-resolve AST" pl.body pe.body;
+      (match pe.body with
+      | Pascard.Ast.Let (_, _, Pascard.Ast.Case _) -> ()
+      | _ -> assert_failure "canonical enum case should remain direct Case");
       assert_bool "enum Busy branch rejects"
         (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program pe));
       assert_artifacts_ok ~label:"enum canonical compile"
@@ -4994,7 +5520,12 @@ let test_pc_id06_wirth_enum_case_and_function _ =
             (contains_substr source "type Status = (Ready, Busy);");
           match Pascard.Parse.menhir_of_string source with
           | Error m -> assert_failure ("enum formatted parse: " ^ m)
-          | Ok reparsed -> assert_equal pe reparsed)
+          | Ok reparsed -> assert_equal pe reparsed);
+      let ol = Pascard.compile_program pl in
+      assert_artifacts_ok ~label:"enum legacy compile" ol;
+      (match (Pascard.compile_program pe).artifacts, ol.artifacts with
+      | Some a, Some b -> assert_equal ~msg:"enum canonical/legacy UPLC" a.uplc_text b.uplc_text
+      | _ -> assert_failure "enum canonical/legacy artifacts missing")
   | Error me, _ -> assert_failure ("enum canonical: " ^ me)
   | _, Error ml -> assert_failure ("enum legacy: " ^ ml)
 
@@ -5181,9 +5712,6 @@ let test_pc_id06_function_formatter_fail_closed _ =
     "not a lexer-safe identifier";
   expect (base ~functions:[ pure "f" [ "bad name" ] (Int 1) ] Accept)
     "parameter \"bad name\"";
-  expect
-    (base ~types:[ Variant { name = "V"; tags = [ "A" ] } ] Accept)
-    "Variant metadata";
   expect
     (base ~types:[ Record { name = "R"; fields = [ ("x", "Int") ] } ] Accept)
     "Record metadata"
@@ -8209,8 +8737,12 @@ let suite =
          >:: test_terminal_validation_positive_case_accept_continuation;
          "P1: Case Require arms receive continuation"
          >:: test_terminal_validation_positive_case_require_continuation;
+         "P1: direct scalar Case Require arms receive continuation"
+         >:: test_terminal_validation_positive_direct_scalar_case_require_continuation;
          "P1: Reject-only Case continuation is unreachable"
          >:: test_terminal_validation_reject_only_case_is_unreachable;
+         "P1: reject-only direct scalar Case continuation is unreachable"
+         >:: test_terminal_validation_reject_only_direct_scalar_case_is_unreachable;
          "make_input default purpose = Some Spending"
          >:: test_make_input_default_purpose_spending;
          "make_input ~purpose override" >:: test_make_input_purpose_override;
@@ -8396,14 +8928,26 @@ let suite =
          >:: test_w6_015_missing_closer_diag;
          "PC-ID-06: Wirth case matches legacy case"
          >:: test_pc_id06_wirth_case_matches_legacy;
+         "PC-ID-06: canonical Variant nullary case parity"
+         >:: test_pc_id06_wirth_variant_nullary_case_parity;
          "PC-ID-06: Wirth payload case preserves arms"
          >:: test_pc_id06_wirth_payload_case_preserves_arm;
+         "PC-ID-06: direct scalar Case round-trip"
+         >:: test_pc_id06_wirth_scalar_direct_case_roundtrip;
+         "PC-ID-06: canonical enum payload is rejected"
+         >:: test_pc_id06_wirth_enum_payload_rejected;
+         "PC-ID-06: formatter rejects Enum-owned When_arm"
+         >:: test_pc_id06_wirth_formatter_rejects_enum_when_arm;
+         "PC-ID-06: canonical enum nullary parity"
+         >:: test_pc_id06_wirth_enum_nullary_roundtrip_parity;
+         "PC-ID-06: Pascal variant portfolio public route"
+         >:: test_pc_id06_wirth_variant_example_public_route;
          "PC-ID-06: nested IF canonical CASE accepts"
          >:: test_pc_id06_nested_if_canonical_case_accept;
          "PC-ID-06: canonical CASE nested IF default rejects"
          >:: test_pc_id06_canonical_case_nested_if_default_reject;
-         "PC-ID-06: Eq IF CASE normalization"
-         >:: test_pc_id06_if_eq_case_normalization;
+         "PC-ID-06: Eq IF canonical round-trip"
+         >:: test_pc_id06_if_eq_canonical_roundtrip;
          "PC-ID-06: Wirth enum case and canonical formatter"
          >:: test_pc_id06_wirth_enum_case_and_function;
          "PC-ID-06: Wirth pure function and calls"
@@ -8486,6 +9030,16 @@ let suite =
          "PC-ID-05: dangling else" >:: test_pc_id_05_dangling_else;
          "PC-ID-04: Wirth unsupported shapes"
          >:: test_pc_id_04_wirth_unsupported;
+         "PC-ID-06: Wirth case formatter fail-closed"
+         >:: test_pc_id06_wirth_case_formatter_fail_closed;
+         "PC-ID-06: Wirth variant ambiguity fails closed"
+         >:: test_pc_id06_wirth_variant_ambiguity_fail_closed;
+         "PC-ID-06: canonical variant declaration diagnostics"
+         >:: test_pc_id06_canonical_variant_declaration_diagnostics;
+         "PC-ID-06: canonical duplicate constructor non-fallback"
+         >:: test_pc_id06_canonical_duplicate_constructor_nonfallback;
+         "PC-ID-06: Wirth payload parser negatives"
+         >:: test_pc_id06_wirth_payload_case_parser_negatives;
          "PASC-0: multi-line case redeemer + SC accept/reject"
          >:: test_parse_case_redeemer_block;
          "PASC-0: multi-line if-eq block" >:: test_parse_if_eq_block;
