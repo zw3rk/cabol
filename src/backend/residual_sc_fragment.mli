@@ -48,6 +48,10 @@ val validate_no_fields_term :
     the source-map evidence even though it introduces no CPS binder. *)
 val unit_success : scope:scope -> site:site -> (fragment, error) result
 
+(** Search the complete live signer list for [pkh].  Every element is decoded
+    as bytes before success is selected, and the list is bounded to eight;
+    malformed trailing elements and a ninth element therefore fail closed even
+    when an earlier signer matched. *)
 val signer_present :
   scope:scope ->
   context_var:string ->

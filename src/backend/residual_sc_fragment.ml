@@ -316,7 +316,46 @@ let validate_exact_list b site ~(label : string) ~(from_var : string)
   in
   build from_var expected
 
-let wrap_context b site n ~reject ~(body : C.term) =
+(* Validate a fixed-length list while retaining one field for the body.  The
+   retained field is read at its fixed position, but the remaining tails are
+   still validated before the body runs.  This is used by signer_present to
+   avoid validating TxInfo's sixteen fields and then traversing its first
+   eight fields a second time. *)
+let validate_exact_list_with_field b site ~(from_var : string)
+    ~(expected : int) ~(field_index : int) ~(field_k : string)
+    ~(field_var : string) ~(reject : string) ~(body : C.term) =
+  let sp = span site in
+  let rec build current index =
+    if index >= expected then
+      let* null_k = fresh b ~role:"shape_txinfo_null_k" ~index:0 site in
+      let* is_null = fresh b ~role:"shape_txinfo_is_null" ~index:0 site in
+      Ok
+        (Cps_builder.letcont sp null_k [ is_null ]
+           (Cps_builder.if_ sp (v sp is_null) body
+              (Cps_builder.error sp reject))
+           (Cps_builder.prim sp C.PNullList [ v sp current ] null_k))
+    else
+      let tail_index = expected - index in
+      let* tail_k =
+        fresh b ~role:"shape_txinfo_tail_k" ~index:tail_index site
+      in
+      let* tail =
+        fresh b ~role:"shape_txinfo_tail" ~index:tail_index site
+      in
+      let* rest = build tail (index + 1) in
+      let after_tail =
+        Cps_builder.letcont sp tail_k [ tail ] rest
+          (Cps_builder.prim sp C.PTailList [ v sp current ] tail_k)
+      in
+      if index = field_index then
+        Ok
+          (Cps_builder.letcont sp field_k [ field_var ] after_tail
+             (Cps_builder.prim sp C.PHeadList [ v sp current ] field_k))
+      else Ok after_tail
+  in
+  build from_var 0
+
+let wrap_context b site n ~reject ~txinfo_validation ~(body : C.term) =
   let sp = span site in
   let* sc_tag_k = fresh b ~role:"context_tag_k" ~index:0 site in
   let* sc_tag = fresh b ~role:"context_tag" ~index:0 site in
@@ -335,9 +374,11 @@ let wrap_context b site n ~reject ~(body : C.term) =
     fresh b ~role:"txinfo_tag_equals" ~index:0 site
   in
   let* txinfo_validated =
-    validate_exact_list b site ~label:"txinfo" ~from_var:n.ti_fields
-      ~expected:(P.TxInfo.treasury_donation + 1) ~reject
-      ~body
+    match txinfo_validation with
+    | Some build -> build ~from_var:n.ti_fields ~body
+    | None ->
+        validate_exact_list b site ~label:"txinfo" ~from_var:n.ti_fields
+          ~expected:(P.TxInfo.treasury_donation + 1) ~reject ~body
   in
   let txinfo_fields_body =
     Cps_builder.letcont sp n.ti_snd_k [ n.ti_fields ] txinfo_validated
@@ -412,22 +453,51 @@ let signer_present ~scope ~context_var ~pkh ~site ~reject ~success =
   let* tail = fresh b ~role:"signer_tail" ~index:0 site in
   let* self = fresh b ~role:"signer_self" ~index:0 site in
   let* xs = fresh b ~role:"signer_xs" ~index:0 site in
+  let* remaining = fresh b ~role:"signer_remaining" ~index:0 site in
+  let* found = fresh b ~role:"signer_found" ~index:0 site in
+  let* bound_k = fresh b ~role:"signer_bound_k" ~index:0 site in
+  let* over_bound = fresh b ~role:"signer_over_bound" ~index:0 site in
+  let* next_found = fresh b ~role:"signer_next_found" ~index:0 site in
+  let* decrement_k = fresh b ~role:"signer_decrement_k" ~index:0 site in
+  let* remaining2 = fresh b ~role:"signer_remaining2" ~index:0 site in
   let* loop = fresh b ~role:"signer_loop" ~index:0 site in
+  let advance =
+    Cps_builder.letcont sp tail_k [ tail ]
+      (Cps_builder.letcont sp decrement_k [ remaining2 ]
+         (C.TApp
+            (C.TVar self,
+             [ v sp tail; v sp remaining2; v sp next_found ]))
+         (Cps_builder.prim sp C.PSub
+            [ v sp remaining; i sp 1 ] decrement_k))
+      (Cps_builder.prim sp C.PTailList [ v sp xs ] tail_k)
+  in
+  let remember_match =
+    C.TLet
+      ( next_found,
+        Cps_builder.if_ sp (v sp equal) (Cps_builder.bool sp true)
+          (v sp found),
+        advance )
+  in
+  let validate_head =
+    Cps_builder.letcont sp head_k [ head ]
+      (Cps_builder.letcont sp bytes_k [ head_bytes ]
+         (Cps_builder.letcont sp eq_k [ equal ] remember_match
+            (Cps_builder.prim sp C.PEqualsByteString
+               [ bytes sp pkh; v sp head_bytes ] eq_k))
+         (Cps_builder.prim sp C.PUnBData [ v sp head ] bytes_k))
+      (Cps_builder.prim sp C.PHeadList [ v sp xs ] head_k)
+  in
   let walk =
     Cps_builder.letcont sp null_k [ is_nil ]
       (Cps_builder.if_ sp (v sp is_nil)
-         (Cps_builder.error sp reject)
-         (Cps_builder.letcont sp head_k [ head ]
-            (Cps_builder.letcont sp bytes_k [ head_bytes ]
-               (Cps_builder.letcont sp eq_k [ equal ]
-                  (Cps_builder.if_ sp (v sp equal) success.body
-                     (Cps_builder.letcont sp tail_k [ tail ]
-                        (C.TApp (C.TVar self, [ v sp tail ]))
-                        (Cps_builder.prim sp C.PTailList [ v sp xs ] tail_k)))
-                  (Cps_builder.prim sp C.PEqualsByteString
-                     [ bytes sp pkh; v sp head_bytes ] eq_k))
-               (Cps_builder.prim sp C.PUnBData [ v sp head ] bytes_k))
-            (Cps_builder.prim sp C.PHeadList [ v sp xs ] head_k)))
+         (Cps_builder.if_ sp (v sp found)
+            success.body
+            (Cps_builder.error sp reject))
+         (Cps_builder.letcont sp bound_k [ over_bound ]
+            (Cps_builder.if_ sp (v sp over_bound)
+               (Cps_builder.error sp reject) validate_head)
+            (Cps_builder.prim sp C.PLte
+               [ v sp remaining; i sp 0 ] bound_k)))
       (Cps_builder.prim sp C.PNullList [ v sp xs ] null_k)
   in
   let fix_term =
@@ -437,26 +507,40 @@ let signer_present ~scope ~context_var ~pkh ~site ~reject ~success =
            (C.TValue (C.VBuiltin "lambda"),
             [ C.TVar self;
               C.TApp
-                (C.TValue (C.VBuiltin "lambda"), [ C.TVar xs; walk ]) ]) ])
+                (C.TValue (C.VBuiltin "lambda"),
+                 [ C.TVar xs;
+                   C.TApp
+                     (C.TValue (C.VBuiltin "lambda"),
+                      [ C.TVar remaining;
+                        C.TApp
+                          (C.TValue (C.VBuiltin "lambda"),
+                           [ C.TVar found; walk ]) ]) ]) ]) ])
   in
-  let* at8_k = fresh b ~role:"signer_at8_k" ~index:0 site in
-  let* at8 = fresh b ~role:"signer_at8" ~index:0 site in
   let* sig_data_k = fresh b ~role:"signer_data_k" ~index:0 site in
   let* sig_data = fresh b ~role:"signer_data" ~index:0 site in
   let* sig_list_k = fresh b ~role:"signer_list_k" ~index:0 site in
   let* sig_list = fresh b ~role:"signer_list" ~index:0 site in
   let* cn = context_names b site in
-  let* after_field = tails b site ~from_var:cn.ti_fields ~n:8 ~k:at8_k in
   let core =
-    Cps_builder.letcont sp at8_k [ at8 ]
-      (Cps_builder.letcont sp sig_data_k [ sig_data ]
-         (Cps_builder.letcont sp sig_list_k [ sig_list ]
-            (C.TLet (loop, fix_term, C.TApp (C.TVar loop, [ v sp sig_list ])))
-            (Cps_builder.prim sp C.PUnListData [ v sp sig_data ] sig_list_k))
-         (Cps_builder.prim sp C.PHeadList [ v sp at8 ] sig_data_k))
-      after_field
+    Cps_builder.letcont sp sig_list_k [ sig_list ]
+      (C.TLet
+         (loop, fix_term,
+          C.TApp
+            (C.TVar loop,
+             [ v sp sig_list; i sp max_outputs_ceiling;
+               Cps_builder.bool sp false ])))
+      (Cps_builder.prim sp C.PUnListData [ v sp sig_data ] sig_list_k)
   in
-  let* body = wrap_context b site cn ~reject ~body:core in
+  let txinfo_validation ~from_var ~body =
+    validate_exact_list_with_field b site ~from_var
+      ~expected:(P.TxInfo.treasury_donation + 1)
+      ~field_index:P.TxInfo.signatories
+      ~field_k:sig_data_k ~field_var:sig_data ~reject ~body
+  in
+  let* body =
+    wrap_context b site cn ~reject
+      ~txinfo_validation:(Some txinfo_validation) ~body:core
+  in
   Ok (finish b body)
 
 (* A dispatcher has two opaque peer continuations rather than the
@@ -1070,7 +1154,9 @@ let bounded_authorized_signer_count_at_least ~scope ~context_var ~authorized
               (Cps_builder.prim loop_sp C.PHeadList [ v loop_sp at8 ] sig_data_k))
            after_field)
     in
-    let* body = wrap_context b loop_site cn ~reject ~body:core in
+    let* body =
+      wrap_context b loop_site cn ~reject ~txinfo_validation:None ~body:core
+    in
     Ok (finish b body)
 
 let validity_starts_at_or_after ~scope ~context_var ~deadline ~site ~reject
@@ -1113,7 +1199,9 @@ let validity_starts_at_or_after ~scope ~context_var ~deadline ~site ~reject
          (Cps_builder.prim sp C.PHeadList [ v sp at7 ] range_k))
       after_field
   in
-  let* body = wrap_context b site cn ~reject ~body:core in
+  let* body =
+    wrap_context b site cn ~reject ~txinfo_validation:None ~body:core
+  in
   Ok (finish b body)
 
 let bounded_value_paid_to_at_least ~scope ~context_var
@@ -1300,7 +1388,9 @@ let bounded_value_paid_to_at_least ~scope ~context_var
               [ i sp minimum; v sp threshold_acc ] threshold_ok))
         output_core
     in
-    let* body = wrap_context b loop_site cn ~reject ~body:core in
+    let* body =
+      wrap_context b loop_site cn ~reject ~txinfo_validation:None ~body:core
+    in
     Ok (finish b body)
 
 let term fragment = fragment.body
