@@ -380,6 +380,19 @@ let contains haystack needle =
   try ignore (Str.search_forward (Str.regexp_string needle) haystack 0); true
   with Not_found -> false
 
+let encoded_name text =
+  let buffer = Buffer.create (String.length text * 3) in
+  String.iter (fun c -> Buffer.add_string buffer (Printf.sprintf "x%02x" (Char.code c))) text;
+  Buffer.contents buffer
+
+let generated_name_count locs role =
+  List.length
+    (List.filter (fun name -> contains name (encoded_name role)) locs.use_site_names)
+
+let stable_names locs expected =
+  List.filter (fun (name, _) -> List.mem name expected) locs.loc_map
+  |> List.map fst
+
 let expected_loc (span : S.span) =
   { Cabol_common.Ast.filename = span.start_pos.filename;
     line_start = span.start_pos.line; line_end = span.end_pos.line;
@@ -433,8 +446,18 @@ let test_anti_theater_maps_and_metadata _ =
     (contains artifacts.source_map "x63x61x72x64x61x6cx6fx67x2dx63x35");
   assert_bool "C5 generated use-site names are nonempty"
     (locs.use_site_names <> []);
-  assert_equal (List.sort_uniq String.compare locs.use_site_names)
-    (List.sort String.compare locs.use_site_names);
+  assert_equal (List.map fst locs.use_locs) locs.use_site_names;
+  assert_equal 1 (generated_name_count locs "context_unconstr_k");
+  assert_equal
+    [ "c5_claim_signer"; "c5_claim_paid_loop"; "c5_claim_output_projection";
+      "c5_claim_beneficiary_filter"; "c5_claim_paid_sum";
+      "c5_claim_paid_threshold"; "c5_claim_paid_overflow";
+      "c5_claim_validity"; "c5_claim_finish" ]
+    (stable_names locs
+       [ "c5_claim_signer"; "c5_claim_paid_loop"; "c5_claim_output_projection";
+         "c5_claim_beneficiary_filter"; "c5_claim_paid_sum";
+         "c5_claim_paid_threshold"; "c5_claim_paid_overflow";
+         "c5_claim_validity"; "c5_claim_finish" ]);
   let again = get_compiled () in
   let again_locs =
     match Cps.source_map_locs again with
@@ -451,7 +474,7 @@ let test_association_sizes_and_cost _ =
   Printf.printf "C5 sizes: pretty=%d compact=%d map=%d\n%!"
     metrics.pretty_bytes metrics.compact_bytes metrics.source_map_bytes;
   assert_bool "pretty ceiling" (metrics.pretty_bytes <= 150000);
-  assert_bool "compact ceiling" (metrics.compact_bytes <= 80000);
+  assert_bool "compact ceiling" (metrics.compact_bytes <= 60000);
   assert_bool "map ceiling" (metrics.source_map_bytes <= 120000);
   let plan = Cps.plan compiled in
   (match Cps.compile { plan with beneficiary_atom = "attacker" } with

@@ -254,6 +254,19 @@ let contains haystack needle =
     true
   with Not_found -> false
 
+let encoded_name text =
+  let buffer = Buffer.create (String.length text * 3) in
+  String.iter (fun c -> Buffer.add_string buffer (Printf.sprintf "x%02x" (Char.code c))) text;
+  Buffer.contents buffer
+
+let generated_name_count locs role =
+  List.length
+    (List.filter (fun name -> contains name (encoded_name role)) locs.use_site_names)
+
+let stable_names locs expected =
+  List.filter (fun (name, _) -> List.mem name expected) locs.loc_map
+  |> List.map fst
+
 let test_same_artifact_live_matrix _ =
   let compiled = get_compiled () in
   let artifacts = artifact compiled in
@@ -349,8 +362,16 @@ let test_anti_theater_and_source_map _ =
   assert_equal "fc01_live.uplc" locs.output_file;
   assert_bool "C4i generated use-site names are nonempty"
     (locs.use_site_names <> []);
-  assert_equal (List.sort_uniq String.compare locs.use_site_names)
-    (List.sort String.compare locs.use_site_names);
+  assert_equal (List.map fst locs.use_locs) locs.use_site_names;
+  assert_equal 1 (generated_name_count locs "context_unconstr_k");
+  assert_equal
+    [ "c4i_paid_loop"; "c4i_output_projection"; "c4i_beneficiary_filter";
+      "c4i_paid_sum"; "c4i_paid_threshold"; "c4i_paid_overflow";
+      "c4i_validity"; "c4i_finish" ]
+    (stable_names locs
+       [ "c4i_paid_loop"; "c4i_output_projection"; "c4i_beneficiary_filter";
+         "c4i_paid_sum"; "c4i_paid_threshold"; "c4i_paid_overflow";
+         "c4i_validity"; "c4i_finish" ]);
   let again = get_compiled () in
   let again_locs =
     match Cps.source_map_locs again with
@@ -379,7 +400,7 @@ let test_measured_metrics _ =
   Printf.printf "C4i sizes: pretty=%d compact=%d source-map=%d\n%!"
     metrics.pretty_bytes metrics.compact_bytes metrics.source_map_bytes;
   assert_bool "pretty ceiling" (metrics.pretty_bytes <= 120000);
-  assert_bool "compact ceiling" (metrics.compact_bytes <= 50000);
+  assert_bool "compact ceiling" (metrics.compact_bytes <= 40000);
   assert_bool "source map ceiling" (metrics.source_map_bytes <= 100000)
 
 let test_pluc_cost_when_available _ =

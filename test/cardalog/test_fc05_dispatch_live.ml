@@ -25,6 +25,19 @@ let contains haystack needle =
   try ignore (Str.search_forward (Str.regexp_string needle) haystack 0); true
   with Not_found -> false
 
+let encoded_name text =
+  let buffer = Buffer.create (String.length text * 3) in
+  String.iter (fun c -> Buffer.add_string buffer (Printf.sprintf "x%02x" (Char.code c))) text;
+  Buffer.contents buffer
+
+let generated_name_count locs role =
+  List.length
+    (List.filter (fun name -> contains name (encoded_name role)) locs.use_site_names)
+
+let stable_names locs expected =
+  List.filter (fun (name, _) -> List.mem name expected) locs.loc_map
+  |> List.map fst
+
 let count haystack needle =
   let regexp = Str.regexp_string needle in
   let rec loop at total =
@@ -219,6 +232,20 @@ let test_retained_branches_and_artifact _ =
   in
   assert_equal (Cabol_cardalog.Fc05_cancel_cps.artifacts cancel_one).uplc_text
     (Cabol_cardalog.Fc05_cancel_cps.artifacts cancel_two).uplc_text;
+  let claim_locs =
+    match Cabol_cardalog.Fc05_claim_cps.source_map_locs claim_one with
+    | Some locs -> locs
+    | None -> assert_failure "missing standalone Claim source-map locations"
+  in
+  let cancel_locs =
+    match Cabol_cardalog.Fc05_cancel_cps.source_map_locs cancel_one with
+    | Some locs -> locs
+    | None -> assert_failure "missing standalone Cancel source-map locations"
+  in
+  assert_equal 1
+    (generated_name_count claim_locs "context_unconstr_k");
+  assert_equal 1
+    (generated_name_count cancel_locs "context_unconstr_k");
   let compiled = get_compiled () in
   let metadata = C.metadata compiled in
   assert_equal "CardaLog-C6b-FC05-dispatch-live" metadata.program_name;
@@ -250,6 +277,23 @@ let test_retained_branches_and_artifact _ =
       ("c4j_cancel_signer", plan.cancel_plan.spans.signer_goal) ];
   assert_bool "generated use sites" (locs.use_site_names <> []);
   assert_bool "generated use locations" (locs.use_locs <> []);
+  assert_equal (List.map fst locs.use_locs) locs.use_site_names;
+  assert_equal 1 (generated_name_count locs "context_unconstr_k");
+  assert_equal 0 (generated_name_count locs "redeemer_context_unconstr_k");
+  assert_equal
+    [ "c6b_redeemer_projection"; "c6b_claim_branch"; "c6b_cancel_branch";
+      "c6b_dispatch"; "c5_claim_signer"; "c5_claim_paid_loop";
+      "c5_claim_output_projection"; "c5_claim_beneficiary_filter";
+      "c5_claim_paid_sum"; "c5_claim_paid_threshold";
+      "c5_claim_paid_overflow"; "c5_claim_validity"; "c5_claim_finish";
+      "c4j_cancel_signer"; "c4j_finish" ]
+    (stable_names locs
+       [ "c6b_redeemer_projection"; "c6b_claim_branch"; "c6b_cancel_branch";
+         "c6b_dispatch"; "c5_claim_signer"; "c5_claim_paid_loop";
+         "c5_claim_output_projection"; "c5_claim_beneficiary_filter";
+         "c5_claim_paid_sum"; "c5_claim_paid_threshold";
+         "c5_claim_paid_overflow"; "c5_claim_validity"; "c5_claim_finish";
+         "c4j_cancel_signer"; "c4j_finish" ]);
   let lower = String.lowercase_ascii artifacts.uplc_text in
   List.iter (fun needle -> assert_bool ("missing " ^ needle) (contains lower needle))
     [ "unconstrdata"; "headlist"; "taillist"; "unidata"; "equalsinteger";
@@ -288,6 +332,25 @@ let malformed_txinfo_field field value data =
         [ U.Constr (tx_tag, replace_nth field value fields); redeemer; script_info ])
   | _ -> assert_failure "fixture is not a ScriptContext with TxInfo"
 
+let malformed_context_tag data =
+  match data with
+  | U.Constr (_tag, fields) -> U.Constr (Z.one, fields)
+  | _ -> assert_failure "fixture is not a ScriptContext"
+
+let malformed_txinfo_tag data =
+  match data with
+  | U.Constr (ctx_tag, [ U.Constr (_tag, fields); redeemer; script_info ]) ->
+      U.Constr (ctx_tag, [ U.Constr (Z.one, fields); redeemer; script_info ])
+  | _ -> assert_failure "fixture is not a ScriptContext with TxInfo"
+
+let malformed_outer_fields extra data =
+  match data with
+  | U.Constr (ctx_tag, [ txinfo; redeemer; script_info ]) when extra > 0 ->
+      U.Constr (ctx_tag, [ txinfo; redeemer; script_info; U.I Z.zero ])
+  | U.Constr (ctx_tag, [ txinfo; redeemer; _script_info ]) when extra < 0 ->
+      U.Constr (ctx_tag, [ txinfo; redeemer ])
+  | _ -> assert_failure "fixture is not a ScriptContext with three fields"
+
 let assert_result compiled label data expected =
   assert_equal ~msg:label expected (E.is_unit_success (C.evaluate compiled data))
 
@@ -302,14 +365,36 @@ let test_runtime_matrix _ =
   assert_result compiled "unknown integer rejects"
     (context ~redeemer_int:7 ~signatories:[ "ben" ] ~outputs:[] ~lower:100) false;
   assert_result compiled "malformed redeemer rejects" (malformed_redeemer claim_ok) false;
+  assert_result compiled "wrong ScriptContext tag rejects"
+    (malformed_context_tag claim_ok) false;
+  assert_result compiled "wrong TxInfo tag rejects"
+    (malformed_txinfo_tag claim_ok) false;
+  assert_result compiled "extra outer ScriptContext field rejects"
+    (malformed_outer_fields 1 claim_ok) false;
+  assert_result compiled "missing outer ScriptContext field rejects"
+    (malformed_outer_fields (-1) claim_ok) false;
   assert_result compiled "claim missing signer rejects"
     (context ~redeemer_int:0 ~signatories:[] ~outputs:[ "ben", 2; "ben", 3 ] ~lower:100) false;
   assert_result compiled "claim low payout rejects"
     (context ~redeemer_int:0 ~signatories:[ "ben" ] ~outputs:[ "ben", 2 ] ~lower:100) false;
   assert_result compiled "claim early validity rejects"
     (context ~redeemer_int:0 ~signatories:[ "ben" ] ~outputs:[ "ben", 2; "ben", 3 ] ~lower:99) false;
+  assert_result compiled "claim malformed signer tail rejects"
+    (malformed_txinfo_field 8 (U.DataList [ U.B (Bytes.of_string "ben"); U.I Z.zero ]) claim_ok) false;
+  assert_result compiled "claim malformed output rejects"
+    (malformed_txinfo_field 2 (U.DataList [ U.I Z.zero ]) claim_ok) false;
+  assert_result compiled "claim malformed validity rejects"
+    (malformed_txinfo_field 7 (U.I Z.zero) claim_ok) false;
+  assert_result compiled "claim ninth signer rejects"
+    (context ~redeemer_int:0
+       ~signatories:[ "ben"; "s1"; "s2"; "s3"; "s4"; "s5"; "s6"; "s7"; "s8" ]
+       ~outputs:[ "ben", 2; "ben", 3 ] ~lower:100) false;
   assert_result compiled "cancel missing custodian rejects"
     (context ~redeemer_int:1 ~signatories:[] ~outputs:[] ~lower:0) false;
+  assert_result compiled "cancel ninth signer rejects"
+    (context ~redeemer_int:1
+       ~signatories:[ "cust"; "s1"; "s2"; "s3"; "s4"; "s5"; "s6"; "s7"; "s8" ]
+       ~outputs:[] ~lower:0) false;
   let nine_outputs = List.init 9 (fun _ -> "ben", 1) in
   assert_result compiled "cancel is lazy over over-bound claim outputs"
     (context ~redeemer_int:1 ~signatories:[ "cust" ] ~outputs:nine_outputs ~lower:0) true;
