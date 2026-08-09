@@ -437,30 +437,55 @@ let unit_success ~scope ~site =
       evidence = [ { name = site.stable_name; loc = site.loc; use_site = false } ];
       generated_names = [] }
 
-let signer_present ~scope ~context_var ~pkh ~site ~reject ~success =
-  let* () = validate_message "reject" reject in
-  let* b = builder ~scope ~context_var ~success [ site ] in
-  let sp = span site in
-  let* null_k = fresh b ~role:"signer_null_k" ~index:0 site in
-  let* is_nil = fresh b ~role:"signer_is_nil" ~index:0 site in
-  let* head_k = fresh b ~role:"signer_head_k" ~index:0 site in
-  let* head = fresh b ~role:"signer_head" ~index:0 site in
-  let* bytes_k = fresh b ~role:"signer_unb_k" ~index:0 site in
-  let* head_bytes = fresh b ~role:"signer_bytes" ~index:0 site in
-  let* eq_k = fresh b ~role:"signer_equals_k" ~index:0 site in
-  let* equal = fresh b ~role:"signer_equal" ~index:0 site in
-  let* tail_k = fresh b ~role:"signer_tail_k" ~index:0 site in
-  let* tail = fresh b ~role:"signer_tail" ~index:0 site in
-  let* self = fresh b ~role:"signer_self" ~index:0 site in
-  let* xs = fresh b ~role:"signer_xs" ~index:0 site in
-  let* remaining = fresh b ~role:"signer_remaining" ~index:0 site in
-  let* found = fresh b ~role:"signer_found" ~index:0 site in
-  let* bound_k = fresh b ~role:"signer_bound_k" ~index:0 site in
-  let* over_bound = fresh b ~role:"signer_over_bound" ~index:0 site in
-  let* next_found = fresh b ~role:"signer_next_found" ~index:0 site in
-  let* decrement_k = fresh b ~role:"signer_decrement_k" ~index:0 site in
-  let* remaining2 = fresh b ~role:"signer_remaining2" ~index:0 site in
-  let* loop = fresh b ~role:"signer_loop" ~index:0 site in
+type signer_present_core_names = {
+  signer_null_k : string;
+  signer_is_nil : string;
+  signer_head_k : string;
+  signer_head : string;
+  signer_bytes_k : string;
+  signer_head_bytes : string;
+  signer_eq_k : string;
+  signer_equal : string;
+  signer_tail_k : string;
+  signer_tail : string;
+  signer_self : string;
+  signer_xs : string;
+  signer_remaining : string;
+  signer_found : string;
+  signer_bound_k : string;
+  signer_over_bound : string;
+  signer_next_found : string;
+  signer_decrement_k : string;
+  signer_remaining2 : string;
+  signer_loop : string;
+  signer_list_k : string;
+  signer_list : string;
+}
+
+let signer_present_core ~sp ~pkh ~reject ~success ~signatories_data
+    (names : signer_present_core_names) =
+  let null_k = names.signer_null_k in
+  let is_nil = names.signer_is_nil in
+  let head_k = names.signer_head_k in
+  let head = names.signer_head in
+  let bytes_k = names.signer_bytes_k in
+  let head_bytes = names.signer_head_bytes in
+  let eq_k = names.signer_eq_k in
+  let equal = names.signer_equal in
+  let tail_k = names.signer_tail_k in
+  let tail = names.signer_tail in
+  let self = names.signer_self in
+  let xs = names.signer_xs in
+  let remaining = names.signer_remaining in
+  let found = names.signer_found in
+  let bound_k = names.signer_bound_k in
+  let over_bound = names.signer_over_bound in
+  let next_found = names.signer_next_found in
+  let decrement_k = names.signer_decrement_k in
+  let remaining2 = names.signer_remaining2 in
+  let loop = names.signer_loop in
+  let sig_list_k = names.signer_list_k in
+  let sig_list = names.signer_list in
   let advance =
     Cps_builder.letcont sp tail_k [ tail ]
       (Cps_builder.letcont sp decrement_k [ remaining2 ]
@@ -516,20 +541,71 @@ let signer_present ~scope ~context_var ~pkh ~site ~reject ~success =
                           (C.TValue (C.VBuiltin "lambda"),
                            [ C.TVar found; walk ]) ]) ]) ]) ])
   in
+  Cps_builder.letcont sp sig_list_k [ sig_list ]
+    (C.TLet
+       (loop, fix_term,
+        C.TApp
+          (C.TVar loop,
+           [ v sp sig_list; i sp max_outputs_ceiling;
+             Cps_builder.bool sp false ])))
+    (Cps_builder.prim sp C.PUnListData [ v sp signatories_data ] sig_list_k)
+
+let signer_present ~scope ~context_var ~pkh ~site ~reject ~success =
+  let* () = validate_message "reject" reject in
+  let* b = builder ~scope ~context_var ~success [ site ] in
+  let sp = span site in
+  let* null_k = fresh b ~role:"signer_null_k" ~index:0 site in
+  let* is_nil = fresh b ~role:"signer_is_nil" ~index:0 site in
+  let* head_k = fresh b ~role:"signer_head_k" ~index:0 site in
+  let* head = fresh b ~role:"signer_head" ~index:0 site in
+  let* bytes_k = fresh b ~role:"signer_unb_k" ~index:0 site in
+  let* head_bytes = fresh b ~role:"signer_bytes" ~index:0 site in
+  let* eq_k = fresh b ~role:"signer_equals_k" ~index:0 site in
+  let* equal = fresh b ~role:"signer_equal" ~index:0 site in
+  let* tail_k = fresh b ~role:"signer_tail_k" ~index:0 site in
+  let* tail = fresh b ~role:"signer_tail" ~index:0 site in
+  let* self = fresh b ~role:"signer_self" ~index:0 site in
+  let* xs = fresh b ~role:"signer_xs" ~index:0 site in
+  let* remaining = fresh b ~role:"signer_remaining" ~index:0 site in
+  let* found = fresh b ~role:"signer_found" ~index:0 site in
+  let* bound_k = fresh b ~role:"signer_bound_k" ~index:0 site in
+  let* over_bound = fresh b ~role:"signer_over_bound" ~index:0 site in
+  let* next_found = fresh b ~role:"signer_next_found" ~index:0 site in
+  let* decrement_k = fresh b ~role:"signer_decrement_k" ~index:0 site in
+  let* remaining2 = fresh b ~role:"signer_remaining2" ~index:0 site in
+  let* loop = fresh b ~role:"signer_loop" ~index:0 site in
   let* sig_data_k = fresh b ~role:"signer_data_k" ~index:0 site in
   let* sig_data = fresh b ~role:"signer_data" ~index:0 site in
   let* sig_list_k = fresh b ~role:"signer_list_k" ~index:0 site in
   let* sig_list = fresh b ~role:"signer_list" ~index:0 site in
   let* cn = context_names b site in
+  let names =
+    { signer_null_k = null_k;
+      signer_is_nil = is_nil;
+      signer_head_k = head_k;
+      signer_head = head;
+      signer_bytes_k = bytes_k;
+      signer_head_bytes = head_bytes;
+      signer_eq_k = eq_k;
+      signer_equal = equal;
+      signer_tail_k = tail_k;
+      signer_tail = tail;
+      signer_self = self;
+      signer_xs = xs;
+      signer_remaining = remaining;
+      signer_found = found;
+      signer_bound_k = bound_k;
+      signer_over_bound = over_bound;
+      signer_next_found = next_found;
+      signer_decrement_k = decrement_k;
+      signer_remaining2 = remaining2;
+      signer_loop = loop;
+      signer_list_k = sig_list_k;
+      signer_list = sig_list }
+  in
   let core =
-    Cps_builder.letcont sp sig_list_k [ sig_list ]
-      (C.TLet
-         (loop, fix_term,
-          C.TApp
-            (C.TVar loop,
-             [ v sp sig_list; i sp max_outputs_ceiling;
-               Cps_builder.bool sp false ])))
-      (Cps_builder.prim sp C.PUnListData [ v sp sig_data ] sig_list_k)
+    signer_present_core ~sp ~pkh ~reject ~success
+      ~signatories_data:sig_data names
   in
   let txinfo_validation ~from_var ~body =
     validate_exact_list_with_field b site ~from_var
@@ -1159,6 +1235,45 @@ let bounded_authorized_signer_count_at_least ~scope ~context_var ~authorized
     in
     Ok (finish b body)
 
+type validity_starts_core_names = {
+  validity_range_uc_k : string;
+  validity_range_pair : string;
+  validity_range_fields_k : string;
+  validity_range_fields : string;
+  validity_lower_data_k : string;
+  validity_lower_data : string;
+  validity_lower_k : string;
+  validity_lower : string;
+  validity_compare_k : string;
+  validity_compare : string;
+}
+
+let validity_starts_at_or_after_core ~sp ~deadline ~reject ~success
+    ~valid_range_data (names : validity_starts_core_names) =
+  let range_uc_k = names.validity_range_uc_k in
+  let range_pair = names.validity_range_pair in
+  let range_fields_k = names.validity_range_fields_k in
+  let range_fields = names.validity_range_fields in
+  let lower_data_k = names.validity_lower_data_k in
+  let lower_data = names.validity_lower_data in
+  let lower_k = names.validity_lower_k in
+  let lower = names.validity_lower in
+  let compare_k = names.validity_compare_k in
+  let compare = names.validity_compare in
+  Cps_builder.letcont sp range_uc_k [ range_pair ]
+    (Cps_builder.letcont sp range_fields_k [ range_fields ]
+       (Cps_builder.letcont sp lower_data_k [ lower_data ]
+          (Cps_builder.letcont sp lower_k [ lower ]
+             (Cps_builder.letcont sp compare_k [ compare ]
+                (Cps_builder.if_ sp (v sp compare) success.body
+                   (Cps_builder.error sp reject))
+                (Cps_builder.prim sp C.PLte
+                   [ i sp deadline; v sp lower ] compare_k))
+             (Cps_builder.prim sp C.PUnIData [ v sp lower_data ] lower_k))
+          (Cps_builder.prim sp C.PHeadList [ v sp range_fields ] lower_data_k))
+       (Cps_builder.prim sp C.PSndPair [ v sp range_pair ] range_fields_k))
+    (Cps_builder.prim sp C.PUnConstrData [ v sp valid_range_data ] range_uc_k)
+
 let validity_starts_at_or_after ~scope ~context_var ~deadline ~site ~reject
     ~success =
   let* () = validate_message "reject" reject in
@@ -1180,22 +1295,23 @@ let validity_starts_at_or_after ~scope ~context_var ~deadline ~site ~reject
   let* compare = fresh b ~role:"validity_compare" ~index:0 site in
   let* cn = context_names b site in
   let* after_field = tails b site ~from_var:cn.ti_fields ~n:7 ~k:at7_k in
+  let names =
+    { validity_range_uc_k = range_uc_k;
+      validity_range_pair = range_pair;
+      validity_range_fields_k = range_fields_k;
+      validity_range_fields = range_fields;
+      validity_lower_data_k = lower_data_k;
+      validity_lower_data = lower_data;
+      validity_lower_k = lower_k;
+      validity_lower = lower;
+      validity_compare_k = compare_k;
+      validity_compare = compare }
+  in
   let core =
     Cps_builder.letcont sp at7_k [ at7 ]
       (Cps_builder.letcont sp range_k [ range ]
-         (Cps_builder.letcont sp range_uc_k [ range_pair ]
-            (Cps_builder.letcont sp range_fields_k [ range_fields ]
-               (Cps_builder.letcont sp lower_data_k [ lower_data ]
-                  (Cps_builder.letcont sp lower_k [ lower ]
-                     (Cps_builder.letcont sp compare_k [ compare ]
-                        (Cps_builder.if_ sp (v sp compare) success.body
-                           (Cps_builder.error sp reject))
-                        (Cps_builder.prim sp C.PLte
-                           [ i sp deadline; v sp lower ] compare_k))
-                     (Cps_builder.prim sp C.PUnIData [ v sp lower_data ] lower_k))
-                  (Cps_builder.prim sp C.PHeadList [ v sp range_fields ] lower_data_k))
-               (Cps_builder.prim sp C.PSndPair [ v sp range_pair ] range_fields_k))
-            (Cps_builder.prim sp C.PUnConstrData [ v sp range ] range_uc_k))
+         (validity_starts_at_or_after_core ~sp ~deadline ~reject ~success
+            ~valid_range_data:range names)
          (Cps_builder.prim sp C.PHeadList [ v sp at7 ] range_k))
       after_field
   in
