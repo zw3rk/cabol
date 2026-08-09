@@ -619,6 +619,39 @@ let signer_present ~scope ~context_var ~pkh ~site ~reject ~success =
   in
   Ok (finish b body)
 
+type dispatch_redeemer_int_core_names = {
+  redeemer_int_k : string;
+  redeemer_int : string;
+  first_equal_k : string;
+  first_equal : string;
+  second_equal_k : string;
+  second_equal : string;
+}
+
+let dispatch_redeemer_int_core ~raw_redeemer
+    (names : dispatch_redeemer_int_core_names) ~first_branch ~second_branch
+    ~first_tag ~second_tag ~projection_sp ~dispatch_sp ~reject =
+  let dispatch_body =
+    Cps_builder.letcont dispatch_sp names.second_equal_k [ names.second_equal ]
+      (Cps_builder.if_ dispatch_sp (v dispatch_sp names.second_equal)
+         second_branch.body (Cps_builder.error dispatch_sp reject))
+      (Cps_builder.prim dispatch_sp C.PEq
+         [ v dispatch_sp names.redeemer_int; i dispatch_sp second_tag ]
+         names.second_equal_k)
+  in
+  let first_body =
+    Cps_builder.letcont dispatch_sp names.first_equal_k [ names.first_equal ]
+      (Cps_builder.if_ dispatch_sp (v dispatch_sp names.first_equal)
+         first_branch.body dispatch_body)
+      (Cps_builder.prim dispatch_sp C.PEq
+         [ v dispatch_sp names.redeemer_int; i dispatch_sp first_tag ]
+         names.first_equal_k)
+  in
+  Cps_builder.letcont projection_sp names.redeemer_int_k [ names.redeemer_int ]
+    first_body
+    (Cps_builder.prim projection_sp C.PUnIData
+       [ v projection_sp raw_redeemer ] names.redeemer_int_k)
+
 (* A dispatcher has two opaque peer continuations rather than the
    downstream/success shape used by the predicate builders above.  Reserve
    all peer names before allocating local names, and retain evidence in the
@@ -788,31 +821,22 @@ let dispatch_redeemer_int ~scope ~context_var ~projection_site ~first_tag
     let* second_equal =
       fresh_dispatch ~role:"redeemer_second_equals" dispatch_site
     in
+    let dispatch_names =
+      { redeemer_int_k;
+        redeemer_int;
+        first_equal_k;
+        first_equal;
+        second_equal_k;
+        second_equal }
+    in
     let projection_sp = span projection_site in
     let dispatch_sp = span dispatch_site in
-    let dispatch_body =
-      Cps_builder.letcont dispatch_sp second_equal_k [ second_equal ]
-        (Cps_builder.if_ dispatch_sp (v dispatch_sp second_equal)
-           second_branch.body (Cps_builder.error dispatch_sp reject))
-        (Cps_builder.prim dispatch_sp C.PEq
-           [ v dispatch_sp redeemer_int; i dispatch_sp second_tag ]
-           second_equal_k)
-    in
-    let first_body =
-      Cps_builder.letcont dispatch_sp first_equal_k [ first_equal ]
-        (Cps_builder.if_ dispatch_sp (v dispatch_sp first_equal)
-           first_branch.body dispatch_body)
-        (Cps_builder.prim dispatch_sp C.PEq
-           [ v dispatch_sp redeemer_int; i dispatch_sp first_tag ]
-           first_equal_k)
-    in
     let redeemer_body =
       Cps_builder.letcont projection_sp redeemer_tail_k [ redeemer_tail ]
         (Cps_builder.letcont projection_sp redeemer_head_k [ redeemer_data ]
-           (Cps_builder.letcont projection_sp redeemer_int_k [ redeemer_int ]
-              first_body
-              (Cps_builder.prim projection_sp C.PUnIData
-                 [ v projection_sp redeemer_data ] redeemer_int_k))
+           (dispatch_redeemer_int_core ~raw_redeemer:redeemer_data
+              dispatch_names ~first_branch ~second_branch ~first_tag
+              ~second_tag ~projection_sp ~dispatch_sp ~reject)
            (Cps_builder.prim projection_sp C.PHeadList
               [ v projection_sp redeemer_tail ] redeemer_head_k))
         (Cps_builder.prim projection_sp C.PTailList
