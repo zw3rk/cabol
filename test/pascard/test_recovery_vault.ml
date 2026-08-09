@@ -49,8 +49,9 @@ let generated_name_for name =
   "a4g_" ^ encoded_site "scope" ^ "_" ^ encoded_site name ^ "_"
   ^ encoded_site "role" ^ "_0"
 
-let generated_name_for_role ?(index = 0) name role =
-  "a4g_" ^ encoded_site "scope" ^ "_" ^ encoded_site name ^ "_"
+let generated_name_for_role ?(index = 0)
+    ?(scope = "<canonical-recovery-vault>:FC05") name role =
+  "a4g_" ^ encoded_site scope ^ "_" ^ encoded_site name ^ "_"
   ^ encoded_site role ^ "_" ^ string_of_int index
 
 let generated_names_with_role names role =
@@ -372,6 +373,31 @@ let test_compile_one_retained_artifact _ =
   in
   assert_equal expected_site_order
     (List.map (fun site -> site.V.stable_name) evidence);
+  let expected_locations =
+    [ ("fc05.redeemer.projection", 6, 8, 6, 24);
+      ("fc05.claim.label", 4, 24, 4, 29);
+      ("fc05.cancel.label", 4, 31, 4, 37);
+      ("fc05.case.dispatch", 6, 3, 17, 4);
+      ("fc05.claim.signer", 8, 5, 8, 45);
+      ("fc05.claim.validity", 9, 5, 9, 51);
+      ("fc05.claim.paid.loop", 10, 1, 10, 55);
+      ("fc05.claim.paid.projection", 10, 1, 10, 55);
+      ("fc05.claim.paid.filter", 10, 1, 10, 55);
+      ("fc05.claim.paid.sum", 10, 1, 10, 55);
+      ("fc05.claim.paid.threshold", 10, 1, 10, 55);
+      ("fc05.claim.paid.overflow", 10, 1, 10, 55);
+      ("fc05.claim.terminal", 11, 5, 11, 11);
+      ("fc05.cancel.signer", 14, 1, 14, 39);
+      ("fc05.cancel.terminal", 15, 5, 15, 11) ]
+  in
+  assert_equal expected_locations
+    (List.map
+       (fun site ->
+         (site.V.stable_name, site.V.loc.Cabol_common.Ast.line_start,
+          site.V.loc.Cabol_common.Ast.col_start,
+          site.V.loc.Cabol_common.Ast.line_end,
+          site.V.loc.Cabol_common.Ast.col_end))
+       evidence);
   let expected_sites =
     [ "fc05.redeemer.projection"; "fc05.case.dispatch";
       "fc05.claim.label"; "fc05.claim.signer"; "fc05.claim.validity";
@@ -485,6 +511,96 @@ let test_compile_one_retained_artifact _ =
 let test_shared_context_decoder_shape _ =
   let compiled = ok "shared decoder compile" (V.compile_source (specialization ())) in
   let names = compiled.V.artifact.V.source_map_locs.use_site_names in
+  let names_at site roles = List.map (generated_name_for_role site) roles in
+  let shape_names site label last =
+    List.concat
+      (List.init last (fun offset ->
+           let index = offset + 1 in
+           [ generated_name_for_role ~index site ("shape_" ^ label ^ "_tail_k");
+             generated_name_for_role ~index site ("shape_" ^ label ^ "_tail") ]))
+  in
+  let projection = "fc05.redeemer.projection" in
+  let dispatch = "fc05.case.dispatch" in
+  let expected_names =
+    names_at projection [ "redeemer_int_k"; "redeemer_int" ]
+    @ names_at dispatch
+        [ "redeemer_first_equals_k"; "redeemer_first_equals";
+          "redeemer_second_equals_k"; "redeemer_second_equals" ]
+    @ names_at "fc05.claim.signer"
+        [ "signer_null_k"; "signer_is_nil"; "signer_head_k";
+          "signer_head"; "signer_unb_k"; "signer_bytes";
+          "signer_equals_k"; "signer_equal"; "signer_tail_k";
+          "signer_tail"; "signer_self"; "signer_xs";
+          "signer_remaining"; "signer_found"; "signer_bound_k";
+          "signer_over_bound"; "signer_next_found";
+          "signer_decrement_k"; "signer_remaining2"; "signer_loop";
+          "signer_list_k"; "signer_list" ]
+    @ names_at "fc05.claim.validity"
+        [ "validity_range_unconstr_k"; "validity_range_pair";
+          "validity_range_fields_k"; "validity_range_fields";
+          "validity_lower_data_k"; "validity_lower_data";
+          "validity_lower_k"; "validity_lower"; "validity_compare_k";
+          "validity_compare" ]
+    @ names_at "fc05.claim.paid.projection"
+        [ "paid_outputs_list_k"; "paid_outputs_list" ]
+    @ names_at "fc05.claim.paid.sum" [ "paid_sum_identity" ]
+    @ names_at "fc05.claim.paid.threshold"
+        [ "paid_threshold_k"; "paid_threshold_acc";
+          "paid_threshold_result"; "paid_threshold_ok" ]
+    @ names_at "fc05.claim.paid.loop"
+        [ "paid_loop"; "paid_loop_self"; "paid_loop_xs";
+          "paid_loop_acc"; "paid_loop_remaining"; "paid_loop_null_k";
+          "paid_loop_is_nil" ]
+    @ names_at "fc05.claim.paid.overflow"
+        [ "paid_overflow_bound_k"; "paid_overflow_bound_result" ]
+    @ names_at "fc05.claim.paid.loop"
+        [ "paid_loop_decrement_k"; "paid_loop_remaining2" ]
+    @ names_at "fc05.claim.paid.sum"
+        [ "paid_sum_next_acc_k"; "paid_sum_next_acc" ]
+    @ names_at "fc05.claim.paid.loop"
+        [ "paid_loop_tail_k"; "paid_loop_tail" ]
+    @ names_at "fc05.claim.paid.projection"
+        [ "paid_projection_head_k"; "paid_projection_head";
+          "paid_projection_txout_pair_k"; "paid_projection_txout_pair";
+          "paid_projection_addr_fields_k"; "paid_projection_addr_fields";
+          "paid_projection_addr_data_k"; "paid_projection_addr_data";
+          "paid_projection_addr_k"; "paid_projection_addr";
+          "paid_projection_rest_k"; "paid_projection_rest";
+          "paid_projection_value_data_k"; "paid_projection_value_data";
+          "paid_projection_value_pair_k"; "paid_projection_value_pair";
+          "paid_projection_value_fields_k"; "paid_projection_value_fields";
+          "paid_projection_lov_data_k"; "paid_projection_lov_data";
+          "paid_projection_lov_k"; "paid_projection_lov" ]
+    @ names_at "fc05.claim.paid.filter"
+        [ "paid_filter_equals_k"; "paid_filter_matches" ]
+    @ names_at "fc05.claim.paid.sum" [ "paid_sum_add_k"; "paid_sum_acc2" ]
+    @ names_at "fc05.cancel.signer"
+        [ "signer_null_k"; "signer_is_nil"; "signer_head_k";
+          "signer_head"; "signer_unb_k"; "signer_bytes";
+          "signer_equals_k"; "signer_equal"; "signer_tail_k";
+          "signer_tail"; "signer_self"; "signer_xs";
+          "signer_remaining"; "signer_found"; "signer_bound_k";
+          "signer_over_bound"; "signer_next_found";
+          "signer_decrement_k"; "signer_remaining2"; "signer_loop";
+          "signer_list_k"; "signer_list" ]
+    @ names_at projection
+        [ "context_unconstr_k"; "context_pair"; "context_tag_k";
+          "context_tag"; "context_tag_equals_k"; "context_tag_equals";
+          "context_fields_k"; "context_fields" ]
+    @ shape_names projection "script_context" 3
+    @ names_at projection [ "shape_script_context_null_k"; "shape_script_context_is_null" ]
+    @ names_at projection
+        [ "txinfo_head_k"; "txinfo"; "redeemer_head_k"; "redeemer";
+          "txinfo_unconstr_k"; "txinfo_pair"; "txinfo_tag_k";
+          "txinfo_tag"; "txinfo_tag_equals_k"; "txinfo_tag_equals";
+          "txinfo_fields_k"; "txinfo_fields" ]
+    @ shape_names projection "txinfo" 16
+    @ names_at projection [ "shape_txinfo_null_k"; "shape_txinfo_is_null" ]
+    @ names_at projection
+        [ "outputs_head_k"; "outputs"; "valid_range_head_k";
+          "valid_range"; "signatories_head_k"; "signatories" ]
+  in
+  assert_equal ~msg:"generated_names exact ordered evidence" expected_names names;
   let assert_single_shared_role role =
     assert_equal ~msg:("shared decoder role " ^ role ^ " must be allocated once") 1
       (List.length (generated_names_with_role names role));
