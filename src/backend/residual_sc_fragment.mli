@@ -152,6 +152,21 @@ val bounded_authorized_signer_count_at_least :
   success:fragment ->
   (fragment, error) result
 
+val bounded_authorized_signer_count_at_least_in_context :
+  context:decoded_context ->
+  authorized:bytes list ->
+  threshold:int ->
+  max_signatories:int ->
+  loop_site:site ->
+  membership_site:site ->
+  sum_site:site ->
+  threshold_site:site ->
+  overflow_site:site ->
+  reject:string ->
+  overflow_reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
 val validity_starts_at_or_after :
   scope:scope ->
   context_var:string ->
@@ -166,6 +181,22 @@ val validity_starts_at_or_after :
 val bounded_value_paid_to_at_least :
   scope:scope ->
   context_var:string ->
+  beneficiary_credential:bytes ->
+  minimum:int ->
+  max_outputs:int ->
+  loop_site:site ->
+  projection_site:site ->
+  filter_site:site ->
+  sum_site:site ->
+  threshold_site:site ->
+  overflow_site:site ->
+  reject:string ->
+  overflow_reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+val bounded_value_paid_to_at_least_in_context :
+  context:decoded_context ->
   beneficiary_credential:bytes ->
   minimum:int ->
   max_outputs:int ->
