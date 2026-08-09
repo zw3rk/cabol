@@ -96,6 +96,7 @@ type limitations = {
 type t = {
   checked_program : Checked.program;
   planner : Planner.t;
+  configured_bounds : Planner.finite_bound list;
   reserved : reserved_declaration;
   reserved_relations : reserved_declaration list;
   signatories : external_relation;
@@ -667,6 +668,7 @@ let analyze_source ?(filename = "<string>") ~bounds ?(signatories = [])
             {
               checked_program;
               planner;
+              configured_bounds = bounds;
               reserved = registry.signatory;
               reserved_relations = registry.all;
               signatories;

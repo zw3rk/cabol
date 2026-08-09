@@ -140,7 +140,8 @@ let test_source_and_checked _ =
     (fun proof span ->
       match proof with
       | R.Source_fact { span = proof_span; _ } -> assert_equal span proof_span
-      | R.External_signatory _ | R.External_typed _ | R.Rule_application _ ->
+      | R.External_signatory _ | R.External_typed _ | R.Negative_absence _
+      | R.Rule_application _ ->
           assert_failure "authorized source proof is not Source_fact")
     plan.authorized_source_proofs plan.authorized_fact_spans;
   assert_equal 8 (Z.to_int (find_predicate "tx_signatory").finite_bound);
@@ -271,7 +272,8 @@ let test_planner_and_reference_authority _ =
    | R.Rule_application { predicate; goals; _ } ->
        assert_equal "threshold_met" predicate;
        assert_equal 2 (List.length goals)
-   | R.Source_fact _ | R.External_signatory _ | R.External_typed _ ->
+   | R.Source_fact _ | R.External_signatory _ | R.External_typed _
+   | R.Negative_absence _ ->
        assert_failure "threshold proof is not a Rule_application");
   List.iter
     (fun (match_row : R.count_match) ->
@@ -301,7 +303,8 @@ let test_reference_proof_association _ =
             catalog.id = row.id) plan.authorized_catalog_rows with
             | Some catalog -> catalog.id | None -> "missing");
           assert_equal (source_span_for_row row.id) span
-      | R.External_signatory _ | R.External_typed _ | R.Rule_application _ ->
+      | R.External_signatory _ | R.External_typed _ | R.Negative_absence _
+      | R.Rule_application _ ->
           assert_failure "authorized source proof is not Source_fact")
     authorized.rows plan.authorized_facts;
   let present = find_relation plan.reference "present" in
@@ -329,6 +332,7 @@ let test_reference_proof_association _ =
                 | _ -> Z.minus_one) }) signatory.proof;
           assert_equal expected_authorized.proof authorized.proof
       | R.Source_fact _ | R.External_signatory _ | R.External_typed _
+      | R.Negative_absence _
       | R.Rule_application _ -> assert_failure "present proof is not exact two-witness rule")
     present.rows
     (match authorized.rows, signatories.rows with
@@ -358,7 +362,8 @@ let test_reference_proof_association _ =
               (Printf.sprintf "comparison:<=:left=2:right=2:source=%d"
                  plan.comparison_observation.source_index) comparison.row_id
         | _ -> assert_failure "threshold proof is not exact two-witness rule")
-   | R.Source_fact _ | R.External_signatory _ | R.External_typed _ ->
+   | R.Source_fact _ | R.External_signatory _ | R.External_typed _
+   | R.Negative_absence _ ->
        assert_failure "threshold proof is not exact two-witness rule")
 
 let test_forgery_matrix _ =

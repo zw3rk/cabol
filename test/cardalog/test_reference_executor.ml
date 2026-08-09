@@ -2,10 +2,12 @@ open OUnit2
 
 module R = Cabol_cardalog.Cardano_relations
 module E = Cabol_cardalog.Reference_executor
+module RT = Cabol_cardalog.Reference_runtime
 module P = Cabol_cardalog.Planner
 module F = Cabol_cardalog.Fact_catalog
 module C = Cabol_cardalog.Checked
 module T = Cabol_kernel.Types
+module Tool = Cabol_cardalog.Cardalog_tooling.For_test
 
 let tx = "pred tx_signatory(payment_key_hash::out) is nondet."
 
@@ -56,7 +58,7 @@ let test_external_lookup_and_proof _ =
       match row.proof with
       | E.External_signatory { fixture_index; _ } ->
           assert_bool "external index is exact" (Z.geq fixture_index Z.zero)
-      | E.Source_fact _ | E.External_typed _ | E.Rule_application _ ->
+      | E.Source_fact _ | E.External_typed _ | E.Negative_absence _ | E.Rule_application _ ->
           assert_failure "external lookup returned a source proof")
     rows
 
@@ -104,11 +106,13 @@ let test_rejections _ =
            pred p(string::out) is nondet.\n\
            p(X) :- r(X), not q(X)."
   in
-  expect_error ~bounds:[ { P.predicate = "tx_signatory"; maximum = Z.of_int 3 };
-                         { P.predicate = "q"; maximum = Z.of_int 3 };
-                         { P.predicate = "r"; maximum = Z.of_int 3 };
-                         { P.predicate = "p"; maximum = Z.of_int 3 } ]
-    negated "CLOG-E2602";
+  ignore
+    (execute
+       ~bounds:[ { P.predicate = "tx_signatory"; maximum = Z.of_int 3 };
+                 { P.predicate = "q"; maximum = Z.of_int 3 };
+                 { P.predicate = "r"; maximum = Z.of_int 3 };
+                 { P.predicate = "p"; maximum = Z.of_int 3 } ]
+       negated);
   let recursive =
     tx ^ "\npred p(integer::out) is nondet.\np(1).\np(X) :- p(X)."
   in
@@ -123,6 +127,362 @@ let test_rejections _ =
                          { P.predicate = "p"; maximum = Z.of_int 3 };
                          { P.predicate = "q"; maximum = Z.of_int 3 } ]
     bag "CLOG-E2605"
+
+let test_ground_negation_red _ =
+  let source =
+    tx
+    ^ "\npred person(string::out) is multi.\n"
+    ^ "pred blocked(string::in) is semidet.\n"
+    ^ "pred safe(string::out) is multi.\n"
+    ^ "person(\"alice\").\nperson(\"bob\").\nblocked(\"bob\").\nblocked(\"bob\").\n"
+    ^ "safe(X) :- person(X), not blocked(X)."
+  in
+  let bounds =
+    [ { P.predicate = "tx_signatory"; maximum = Z.of_int 3 };
+      { P.predicate = "person"; maximum = Z.of_int 3 };
+      { P.predicate = "blocked"; maximum = Z.of_int 3 };
+      { P.predicate = "safe"; maximum = Z.of_int 3 } ]
+  in
+  let analysis = analyze ~bounds source in
+  let plan name =
+    match List.find_opt (fun (p : P.predicate_plan) -> p.name = name)
+            analysis.R.planner.predicates with
+    | Some plan -> plan
+    | None -> assert_failure ("missing predicate plan " ^ name)
+  in
+  assert_equal 0 (plan "person").stratum;
+  assert_equal 0 (plan "blocked").stratum;
+  assert_equal 1 (plan "safe").stratum;
+  match E.execute analysis with
+  | Error error -> assert_failure (E.format_error error)
+  | Ok result ->
+      match (relation result "safe").rows with
+      | [ row ] -> assert_equal [ F.String "alice" ] row.values
+      | rows -> assert_failure (Printf.sprintf "expected one safe row, found %d" (List.length rows))
+
+let test_negation_witness_and_planner_reordering _ =
+  let source =
+    tx
+    ^ "\npred person(string::out) is multi.\n"
+    ^ "pred blocked(string::in) is semidet.\n"
+    ^ "pred safe(string::out) is multi.\n"
+    ^ "person(\"alice\").\nperson(\"bob\").\nblocked(\"bob\").\n"
+    ^ "safe(X) :- not blocked(X), person(X)."
+  in
+  let bounds =
+    [ { P.predicate = "tx_signatory"; maximum = Z.of_int 3 };
+      { P.predicate = "person"; maximum = Z.of_int 3 };
+      { P.predicate = "blocked"; maximum = Z.of_int 3 };
+      { P.predicate = "safe"; maximum = Z.of_int 3 } ]
+  in
+  let analysis = analyze ~bounds source in
+  let rule =
+    match List.find_opt (fun (rule : P.rule_plan) -> rule.head.predicate = "safe")
+            analysis.R.planner.rules with
+    | Some rule -> rule
+    | None -> assert_failure "missing safe rule plan"
+  in
+  assert_equal [ 1; 0 ] (List.map (fun goal -> goal.P.source_index) rule.goals);
+  assert_equal [ "person"; "blocked" ]
+    (List.map (fun (goal : P.scheduled_goal) -> goal.goal.atom.predicate) rule.goals);
+  (match List.rev rule.goals with
+  | [ negative; _ ] -> assert_equal negative.binding_before negative.binding_after
+  | _ -> assert_failure "safe schedule has the wrong number of goals");
+  let first =
+    match E.execute analysis with
+    | Ok result -> result
+    | Error error -> assert_failure (E.format_error error)
+  in
+  let second =
+    match E.execute analysis with
+    | Ok result -> result
+    | Error error -> assert_failure (E.format_error error)
+  in
+  assert_equal (E.explain first) (E.explain second);
+  assert_equal 1 (List.length (relation first "blocked").rows);
+  match (relation first "safe").rows with
+  | [ row ] ->
+      assert_equal [ F.String "alice" ] row.values;
+      (match row.proof with
+      | E.Rule_application { goals; _ } ->
+          (match goals with
+          | [ positive; negative ] ->
+              assert_equal "person" positive.predicate;
+              assert_equal 1 positive.source_index;
+              assert_equal "blocked" negative.predicate;
+              assert_equal 0 negative.source_index;
+              assert_equal 1 negative.scheduled_index;
+              (match negative.proof with
+              | E.Negative_absence
+                  { predicate; grounded_tuple; source_index; scheduled_index;
+                    goal_span; finite_bound; caller_stratum; callee_stratum;
+                    inspected_row_ids } ->
+                  assert_equal "blocked" predicate;
+                  assert_equal [ F.String "alice" ] grounded_tuple;
+                  assert_equal 0 source_index;
+                  assert_equal 1 scheduled_index;
+                  assert_equal negative.goal_span goal_span;
+                  assert_equal (Z.of_int 3) finite_bound;
+                  assert_equal 1 caller_stratum;
+                  assert_equal 0 callee_stratum;
+                  assert_equal
+                    (List.map (fun (row : E.row) -> row.id) (relation first "blocked").rows)
+                    inspected_row_ids
+              | E.Source_fact _ | E.External_signatory _ | E.External_typed _
+              | E.Rule_application _ -> assert_failure "absence witness was not explicit")
+          | _ -> assert_failure "safe proof has the wrong witness count")
+      | E.Source_fact _ | E.External_signatory _ | E.External_typed _
+      | E.Negative_absence _ -> assert_failure "safe row lacks a rule proof")
+  | rows -> assert_failure (Printf.sprintf "expected one safe row, found %d" (List.length rows))
+
+let rec json_negative_absence = function
+  | `Assoc fields ->
+      (match List.assoc_opt "kind" fields with
+      | Some (`String "negative_absence") -> Some fields
+      | _ -> List.find_map (fun (_, value) -> json_negative_absence value) fields)
+  | `List values -> List.find_map json_negative_absence values
+  | `String _ | `Int _ | `Intlit _ | `Bool _ | `Float _ | `Null | `Tuple _ | `Variant _ -> None
+
+let test_negation_json_witness _ =
+  let source =
+    tx
+    ^ "\npred person(string::out) is multi.\n"
+    ^ "pred blocked(string::in) is semidet.\n"
+    ^ "pred safe(string::out) is multi.\n"
+    ^ "person(\"alice\").\nsafe(X) :- not blocked(X), person(X)."
+  in
+  let bounds =
+    [ { P.predicate = "tx_signatory"; maximum = Z.of_int 3 };
+      { P.predicate = "person"; maximum = Z.of_int 3 };
+      { P.predicate = "blocked"; maximum = Z.of_int 3 };
+      { P.predicate = "safe"; maximum = Z.of_int 3 } ]
+  in
+  let result = execute ~bounds source in
+  let fields =
+    match json_negative_absence (Tool.reference_json result) with
+    | Some fields -> fields
+    | None -> assert_failure "JSON omitted negative absence witness"
+  in
+  (match List.assoc_opt "predicate" fields with
+  | Some (`String "blocked") -> ()
+  | _ -> assert_failure "JSON absence predicate is not exact");
+  (match List.assoc_opt "grounded_tuple" fields with
+  | Some (`String tuple) -> assert_contains "JSON grounded tuple" tuple "string(hex:616c696365)"
+  | _ -> assert_failure "JSON absence tuple is not typed");
+  (match List.assoc_opt "inspected_row_ids" fields with
+  | Some (`List []) -> ()
+  | _ -> assert_failure "JSON empty inspected-row identity is not exact")
+
+let test_negation_fixed_point_precedes_higher_stratum _ =
+  let source =
+    tx
+    ^ "\npred z_seed(string::out) is multi.\n"
+    ^ "pred a_lower(string::in) is multi.\n"
+    ^ "pred safe(string::out) is multi.\n"
+    ^ "z_seed(\"alice\").\n"
+    ^ "a_lower(X) :- z_seed(X).\n"
+    ^ "safe(X) :- z_seed(X), not a_lower(X)."
+  in
+  let bounds =
+    [ { P.predicate = "tx_signatory"; maximum = Z.of_int 3 };
+      { P.predicate = "z_seed"; maximum = Z.of_int 3 };
+      { P.predicate = "a_lower"; maximum = Z.of_int 3 };
+      { P.predicate = "safe"; maximum = Z.of_int 3 } ]
+  in
+  let analysis = analyze ~bounds source in
+  let result =
+    match E.execute analysis with
+    | Ok result -> result
+    | Error error -> assert_failure (E.format_error error)
+  in
+  assert_equal 0 (List.length (relation result "safe").rows);
+  assert_equal 1 (List.length (relation result "a_lower").rows)
+
+let test_negation_empty_and_typed_ground_membership _ =
+  let huge = "-1234567890123456789012345678901234567890" in
+  let source =
+    tx
+    ^ "\npred seed(integer::out, string::out) is multi.\n"
+    ^ "pred pair(integer::in, string::in) is semidet.\n"
+    ^ "pred same(integer::in, integer::in) is semidet.\n"
+    ^ "pred empty_pred(integer::in) is semidet.\n"
+    ^ "pred safe(integer::out, string::out) is multi.\n"
+    ^ "pred ground_safe(string::out) is multi.\n"
+    ^ "pred repeated_safe(integer::out) is multi.\n"
+    ^ "pred empty_safe(string::out) is multi.\n"
+    ^ "seed(" ^ huge ^ ", \"wanted\").\nseed(1, \"other\").\n"
+    ^ "pair(1, \"other\").\nsame(1, 1).\n"
+    ^ "safe(I, S) :- seed(I, S), not pair(I, S).\n"
+    ^ "ground_safe(S) :- seed(I, S), not empty_pred(999).\n"
+    ^ "repeated_safe(I) :- seed(I, S), not same(I, I).\n"
+    ^ "empty_safe(S) :- seed(I, S), not empty_pred(I)."
+  in
+  let bounds =
+    [ { P.predicate = "tx_signatory"; maximum = Z.of_int 3 };
+      { P.predicate = "seed"; maximum = Z.of_int 3 };
+      { P.predicate = "pair"; maximum = Z.of_int 3 };
+      { P.predicate = "same"; maximum = Z.of_int 3 };
+      { P.predicate = "empty_pred"; maximum = Z.of_int 3 };
+      { P.predicate = "safe"; maximum = Z.of_int 3 };
+      { P.predicate = "ground_safe"; maximum = Z.of_int 3 };
+      { P.predicate = "repeated_safe"; maximum = Z.of_int 3 };
+      { P.predicate = "empty_safe"; maximum = Z.of_int 3 } ]
+  in
+  let result =
+    match E.execute (analyze ~bounds source) with
+    | Ok result -> result
+    | Error error -> assert_failure (E.format_error error)
+  in
+  let safe_values = List.map (fun (row : E.row) -> row.values) (relation result "safe").rows in
+  assert_equal
+    [ [ F.Integer (Z.of_string huge); F.String "wanted" ] ] safe_values;
+  assert_equal
+    [ [ F.String "wanted" ]; [ F.String "other" ] ]
+    (List.map (fun (row : E.row) -> row.values) (relation result "ground_safe").rows);
+  assert_equal
+    [ [ F.Integer (Z.of_string huge) ] ]
+    (List.map (fun (row : E.row) -> row.values) (relation result "repeated_safe").rows);
+  assert_equal 2 (List.length (relation result "empty_safe").rows);
+  (match (relation result "safe").rows with
+  | row :: _ ->
+      (match row.proof with
+      | E.Rule_application { goals = [ _; negative ]; _ } ->
+          (match negative.proof with
+          | E.Negative_absence { grounded_tuple; inspected_row_ids; _ } ->
+              assert_equal [ F.Integer (Z.of_string huge); F.String "wanted" ] grounded_tuple;
+              assert_equal
+                (List.map (fun (row : E.row) -> row.id) (relation result "pair").rows)
+                inspected_row_ids
+          | E.Source_fact _ | E.External_signatory _ | E.External_typed _
+          | E.Rule_application _ -> assert_failure "typed absence witness missing")
+      | _ -> assert_failure "typed safe proof has the wrong shape")
+  | _ -> assert_failure "typed safe row missing");
+  (match (relation result "empty_safe").rows with
+  | row :: _ ->
+      (match row.proof with
+      | E.Rule_application { goals = [ _; negative ]; _ } ->
+          (match negative.proof with
+          | E.Negative_absence { inspected_row_ids = []; _ } -> ()
+          | E.Negative_absence _ -> assert_failure "empty relation inspected unexpected rows"
+          | E.Source_fact _ | E.External_signatory _ | E.External_typed _
+          | E.Rule_application _ -> assert_failure "empty absence witness missing")
+      | _ -> assert_failure "empty relation proof has the wrong shape")
+  | _ -> assert_failure "empty relation witness row missing")
+
+let test_negation_authority_forgery_fails_closed _ =
+  let source =
+    tx
+    ^ "\npred person(string::out) is multi.\n"
+    ^ "pred blocked(string::in) is semidet.\n"
+    ^ "pred safe(string::out) is multi.\n"
+    ^ "person(\"alice\").\nsafe(X) :- not blocked(X), person(X)."
+  in
+  let bounds =
+    [ { P.predicate = "tx_signatory"; maximum = Z.of_int 3 };
+      { P.predicate = "person"; maximum = Z.of_int 3 };
+      { P.predicate = "blocked"; maximum = Z.of_int 3 };
+      { P.predicate = "safe"; maximum = Z.of_int 3 } ]
+  in
+  let analysis = analyze ~bounds source in
+  let rewrite_negative f (planner : P.t) =
+    { planner with
+      P.rules =
+        List.map
+          (fun (rule : P.rule_plan) ->
+            { rule with
+              goals =
+                List.map
+                  (fun (goal : P.scheduled_goal) ->
+                    if goal.goal.negated then f goal else goal)
+                  rule.goals })
+          planner.rules }
+  in
+  let expect label planner =
+    match E.execute { analysis with R.planner = planner } with
+    | Ok _ -> assert_failure (label ^ " forgery was accepted")
+    | Error error -> assert_equal ~msg:label "CLOG-E2617" error.code
+  in
+  expect "binding"
+    (rewrite_negative (fun goal -> { goal with binding_before = [] }) analysis.R.planner);
+  expect "source index"
+    (rewrite_negative (fun goal -> { goal with source_index = 99 }) analysis.R.planner);
+  expect "goal span"
+    (rewrite_negative
+       (fun goal ->
+         { goal with
+           goal =
+             { goal.goal with
+               span =
+                 { goal.goal.span with
+                   start_pos =
+                     { goal.goal.span.start_pos with
+                       column = goal.goal.span.start_pos.column + 1 } } } })
+       analysis.R.planner);
+  expect "polarity"
+    { analysis.R.planner with
+      dependencies =
+        List.map
+          (fun (edge : P.dependency) ->
+            if edge.caller = "safe" && edge.callee = "blocked" then
+              { edge with polarity = P.Positive }
+            else edge)
+          analysis.R.planner.dependencies };
+  expect "stratum"
+    { analysis.R.planner with
+      predicates =
+        List.map
+          (fun (predicate : P.predicate_plan) ->
+            if predicate.name = "blocked" then { predicate with stratum = 1 }
+            else predicate)
+          analysis.R.planner.predicates };
+  expect "finite bound"
+    { analysis.R.planner with
+      predicates =
+        List.map
+          (fun (predicate : P.predicate_plan) ->
+            if predicate.name = "blocked" then
+              { predicate with finite_bound = Z.of_int 99 }
+            else predicate)
+          analysis.R.planner.predicates }
+
+let test_negation_aggregate_composition_is_deferred _ =
+  let source =
+    tx
+    ^ "\npred item(integer::out) is nondet.\nitem(1).\n"
+    ^ "pred total(integer::out) is nondet.\n"
+    ^ "pred blocked(integer::in) is semidet.\n"
+    ^ "pred safe(integer::out) is multi.\n"
+    ^ "total(Count) :- count(item(_), Count).\n"
+    ^ "safe(X) :- item(X), not blocked(X)."
+  in
+  let bounds =
+    [ { P.predicate = "tx_signatory"; maximum = Z.of_int 3 };
+      { P.predicate = "item"; maximum = Z.of_int 3 };
+      { P.predicate = "total"; maximum = Z.of_int 3 };
+      { P.predicate = "blocked"; maximum = Z.of_int 3 };
+      { P.predicate = "safe"; maximum = Z.of_int 3 } ]
+  in
+  let analysis = analyze ~bounds source in
+  let negated_span =
+    match
+      List.find_map
+        (fun (rule : P.rule_plan) ->
+          List.find_map
+            (fun (goal : P.scheduled_goal) ->
+              if goal.goal.negated then Some goal.goal.span else None)
+            rule.goals)
+        analysis.R.planner.rules
+    with
+    | Some span -> span
+    | None -> assert_failure "aggregate test has no negated goal"
+  in
+  match E.execute analysis with
+  | Ok _ -> assert_failure "aggregate plus negation was accepted"
+  | Error error ->
+      assert_equal "CLOG-E2602" error.code;
+      assert_equal negated_span error.span;
+      assert_contains "aggregate/negation deferral message" error.message
+        "mixed executable negation with Count/Sum remains deferred"
 
 let test_signatory_consumer_rule _ =
   let source =
@@ -146,10 +506,10 @@ let test_signatory_consumer_rule _ =
               assert_equal 0 goal.source_index;
               (match goal.proof with
               | E.External_signatory _ -> ()
-              | E.Source_fact _ | E.External_typed _ | E.Rule_application _ ->
+              | E.Source_fact _ | E.External_typed _ | E.Negative_absence _ | E.Rule_application _ ->
                   assert_failure "signer witness is not externally proven")
           | _ -> assert_failure "signer rule has the wrong witness count")
-      | E.Source_fact _ | E.External_signatory _ | E.External_typed _ ->
+      | E.Source_fact _ | E.External_signatory _ | E.External_typed _ | E.Negative_absence _ ->
           assert_failure "signer row is not rule-derived")
     signer.rows
 
@@ -174,7 +534,7 @@ let test_planner_order_drives_execution _ =
       assert_equal [ 1; 0 ] (List.map (fun goal -> goal.E.source_index) goals);
       assert_equal [ "produce"; "consume" ]
         (List.map (fun (goal : E.goal_witness) -> goal.predicate) goals)
-  | E.Source_fact _ | E.External_signatory _ | E.External_typed _ ->
+  | E.Source_fact _ | E.External_signatory _ | E.External_typed _ | E.Negative_absence _ ->
       assert_failure "result row did not use its rule proof")
   | _ -> assert_failure "result relation has the wrong row count"
 
@@ -228,7 +588,7 @@ let test_identical_rules_retain_one_primary_and_one_discard _ =
       (match goals with
       | [ goal ] -> assert_equal "seed" goal.predicate
       | _ -> assert_failure "primary proof has the wrong witness count")
-  | E.Source_fact _ | E.External_signatory _ | E.External_typed _ ->
+  | E.Source_fact _ | E.External_signatory _ | E.External_typed _ | E.Negative_absence _ ->
       assert_failure "primary proof was not the first rule proof");
   assert_equal (E.explain first) (E.explain second);
   assert_equal 1
@@ -290,10 +650,10 @@ let test_multiple_rules_and_provenance _ =
               | [ goal ] ->
                   (match goal.proof with
                   | E.Source_fact _ -> ()
-                  | E.External_signatory _ | E.External_typed _ | E.Rule_application _ ->
+                  | E.External_signatory _ | E.External_typed _ | E.Negative_absence _ | E.Rule_application _ ->
                       assert_failure "derived provenance was not source fact")
               | _ -> assert_failure "derived rule has the wrong witness count")
-          | E.Source_fact _ | E.External_signatory _ | E.External_typed _ ->
+          | E.Source_fact _ | E.External_signatory _ | E.External_typed _ | E.Negative_absence _ ->
               assert_failure "derived relation row has no rule proof")
         rows)
     [ "left"; "right" ]
@@ -413,6 +773,121 @@ let test_det_two_solutions_fails _ =
         { P.predicate = "result"; maximum = Z.of_int 3 };
       ]
     source "CLOG-E2616"
+
+let negation_call_bounds =
+  [ { P.predicate = "tx_signatory"; maximum = Z.of_int 3 };
+    { P.predicate = "seed"; maximum = Z.of_int 3 };
+    { P.predicate = "lookup"; maximum = Z.of_int 3 };
+    { P.predicate = "blocked"; maximum = Z.of_int 3 };
+    { P.predicate = "result"; maximum = Z.of_int 3 } ]
+
+let negation_goal_span analysis predicate =
+  match
+    List.find_map
+      (fun (rule : P.rule_plan) ->
+        if rule.head.predicate <> "result" then None
+        else
+          List.find_map
+            (fun (goal : P.scheduled_goal) ->
+              if goal.goal.atom.predicate = predicate then Some goal.goal.span else None)
+            rule.goals)
+      analysis.R.planner.rules
+  with
+  | Some span -> span
+  | None -> assert_failure ("missing scheduled " ^ predicate ^ " goal")
+
+let test_det_zero_inside_negation_is_located _ =
+  let source =
+    tx
+    ^ "\npred seed(integer::out) is nondet.\nseed(2).\n"
+    ^ "pred lookup(integer::in, integer::out) is det.\nlookup(1, 10).\n"
+    ^ "pred blocked(integer::in) is semidet.\n"
+    ^ "pred result(integer::out) is nondet.\n"
+    ^ "result(Y) :- seed(X), lookup(X, Y), not blocked(X)."
+  in
+  let analysis = analyze ~bounds:negation_call_bounds source in
+  let expected_span = negation_goal_span analysis "lookup" in
+  match E.execute analysis with
+  | Ok _ -> assert_failure "det zero-solution call inside negation unexpectedly passed"
+  | Error error ->
+      assert_equal "CLOG-E2616" error.code;
+      assert_equal expected_span error.span
+
+let test_det_two_inside_negation_is_located _ =
+  let source =
+    tx
+    ^ "\npred seed(integer::out) is nondet.\nseed(1).\n"
+    ^ "pred lookup(integer::in, integer::out) is det.\nlookup(1, 10).\nlookup(1, 20).\n"
+    ^ "pred blocked(integer::in) is semidet.\n"
+    ^ "pred result(integer::out) is nondet.\n"
+    ^ "result(Y) :- seed(X), lookup(X, Y), not blocked(X)."
+  in
+  let analysis = analyze ~bounds:negation_call_bounds source in
+  let expected_span = negation_goal_span analysis "lookup" in
+  match E.execute analysis with
+  | Ok _ -> assert_failure "det two-solution call inside negation unexpectedly passed"
+  | Error error ->
+      assert_equal "CLOG-E2616" error.code;
+      assert_equal expected_span error.span
+
+let test_valid_positive_call_and_absent_negation_keep_evidence _ =
+  let source =
+    tx
+    ^ "\npred seed(integer::out) is nondet.\nseed(1).\n"
+    ^ "pred lookup(integer::in, integer::out) is det.\nlookup(1, 10).\n"
+    ^ "pred blocked(integer::in) is semidet.\n"
+    ^ "pred result(integer::out) is nondet.\n"
+    ^ "result(Y) :- seed(X), lookup(X, Y), not blocked(X)."
+  in
+  let result = execute ~bounds:negation_call_bounds source in
+  assert_equal [ [ F.Integer (Z.of_int 10) ] ]
+    (List.map (fun (row : E.row) -> row.values) (relation result "result").rows);
+  match
+    List.filter
+      (fun (check : E.call_check) -> check.predicate = "lookup")
+      result.call_checks
+  with
+  | [ check ] ->
+      assert_equal [ F.Integer Z.one ] check.inputs;
+      assert_equal Z.one check.match_count;
+      assert_equal C.Det check.determinism;
+      assert_bool "deterministic positive call evidence passed" check.passed
+  | checks ->
+      assert_failure
+        (Printf.sprintf "expected one lookup call check, found %d" (List.length checks))
+
+let test_matching_negation_kills_only_its_substitution _ =
+  let source =
+    tx
+    ^ "\npred seed(integer::out) is nondet.\nseed(1).\nseed(2).\n"
+    ^ "pred lookup(integer::in, integer::out) is det.\nlookup(1, 10).\nlookup(2, 20).\n"
+    ^ "pred blocked(integer::in) is semidet.\nblocked(1).\n"
+    ^ "pred result(integer::out) is nondet.\n"
+    ^ "result(Y) :- seed(X), lookup(X, Y), not blocked(X)."
+  in
+  let result = execute ~bounds:negation_call_bounds source in
+  assert_equal [ [ F.Integer (Z.of_int 20) ] ]
+    (List.map (fun (row : E.row) -> row.values) (relation result "result").rows);
+  let checks =
+    List.filter
+      (fun (check : E.call_check) -> check.predicate = "lookup")
+      result.call_checks
+  in
+  assert_equal ~msg:"matching NAF retains both positive call checks" 2
+    (List.length checks);
+  List.iter
+    (fun (check : E.call_check) ->
+      assert_bool "matching NAF did not fabricate a positive-call failure" check.passed;
+      assert_equal Z.one check.match_count)
+    checks;
+  assert_bool "positive check for matching NAF key retained"
+    (List.exists
+       (fun (check : E.call_check) -> check.inputs = [ F.Integer Z.one ])
+       checks);
+  assert_bool "positive check for surviving NAF key retained"
+    (List.exists
+       (fun (check : E.call_check) -> check.inputs = [ F.Integer (Z.of_int 2) ])
+       checks)
 
 let test_nondet_zero_solutions_passes _ =
   (* nondet predicate with zero matching rows for the observed key: Nondet
@@ -558,6 +1033,95 @@ let test_nondet_many_solutions_passes _ =
   in
   assert_equal 2 (List.length (relation result "result").rows)
 
+let test_run_rules_orders_interleaved_strata _ =
+  let source =
+    tx
+    ^ "\npred z_seed(string::out) is multi.\n"
+    ^ "pred a_lower(string::in) is multi.\n"
+    ^ "pred safe(string::out) is multi.\n"
+    ^ "pred safe_copy(string::out) is multi.\n"
+    ^ "z_seed(\"alice\").\n"
+    ^ "a_lower(X) :- z_seed(X).\n"
+    ^ "safe(X) :- z_seed(X), not a_lower(X).\n"
+    ^ "safe_copy(X) :- z_seed(X), not a_lower(X)."
+  in
+  let bounds =
+    [ { P.predicate = "tx_signatory"; maximum = Z.of_int 3 };
+      { P.predicate = "z_seed"; maximum = Z.of_int 3 };
+      { P.predicate = "a_lower"; maximum = Z.of_int 3 };
+      { P.predicate = "safe"; maximum = Z.of_int 3 };
+      { P.predicate = "safe_copy"; maximum = Z.of_int 3 } ]
+  in
+  let analysis = analyze ~bounds source in
+  let rule_for predicate =
+    match
+      List.find_opt
+        (fun (rule : P.rule_plan) -> rule.head.predicate = predicate)
+        analysis.R.planner.rules
+    with
+    | Some rule -> rule
+    | None -> assert_failure ("missing rule " ^ predicate)
+  in
+  let relations =
+    match RT.build_relations analysis with
+    | Ok relations -> relations
+    | Error error -> assert_failure (E.format_error error)
+  in
+  let interleaved =
+    [ rule_for "safe"; rule_for "a_lower"; rule_for "safe_copy" ]
+  in
+  let final_relations, _comparisons =
+    match RT.run_rules analysis.R.planner relations interleaved with
+    | Ok result -> result
+    | Error error -> assert_failure (E.format_error error)
+  in
+  let row_values predicate =
+    match RT.declaration_for_relation final_relations predicate with
+    | Some relation -> List.map (fun (row : RT.row) -> row.values) relation.rows
+    | None -> assert_failure ("missing relation " ^ predicate)
+  in
+  assert_equal [ [ F.String "alice" ] ] (row_values "a_lower");
+  assert_equal [] (row_values "safe");
+  assert_equal [] (row_values "safe_copy")
+
+let test_run_rules_preserves_positive_rule_order _ =
+  let source =
+    tx
+    ^ "\npred left(string::out) is multi.\nleft(\"left\").\n"
+    ^ "pred right(string::out) is multi.\nright(\"right\").\n"
+    ^ "pred result(string::out) is multi.\n"
+    ^ "result(X) :- left(X).\nresult(X) :- right(X)."
+  in
+  let bounds =
+    [ { P.predicate = "tx_signatory"; maximum = Z.of_int 3 };
+      { P.predicate = "left"; maximum = Z.of_int 3 };
+      { P.predicate = "right"; maximum = Z.of_int 3 };
+      { P.predicate = "result"; maximum = Z.of_int 3 } ]
+  in
+  let analysis = analyze ~bounds source in
+  let result_rules =
+    List.filter
+      (fun (rule : P.rule_plan) -> rule.head.predicate = "result")
+      analysis.R.planner.rules
+  in
+  assert_equal 2 (List.length result_rules);
+  let relations =
+    match RT.build_relations analysis with
+    | Ok relations -> relations
+    | Error error -> assert_failure (E.format_error error)
+  in
+  let final_relations, _comparisons =
+    match RT.run_rules analysis.R.planner relations (List.rev result_rules) with
+    | Ok result -> result
+    | Error error -> assert_failure (E.format_error error)
+  in
+  match RT.declaration_for_relation final_relations "result" with
+  | Some relation ->
+      assert_equal
+        [ [ F.String "right" ]; [ F.String "left" ] ]
+        (List.map (fun (row : RT.row) -> row.values) relation.rows)
+  | None -> assert_failure "missing result relation"
+
 let test_call_checks_are_per_key_and_deterministic _ =
   let source =
     tx
@@ -637,10 +1201,10 @@ let test_fixed_point_consumer_waits_for_producer _ =
                   assert_equal "source" producer_goal.predicate;
                   (match producer_goal.proof with
                   | E.Source_fact _ -> ()
-                  | E.External_signatory _ | E.External_typed _ | E.Rule_application _ ->
+                  | E.External_signatory _ | E.External_typed _ | E.Negative_absence _ | E.Rule_application _ ->
                       assert_failure "producer proof did not reach the source fact")
               | _ -> assert_failure "producer witness is missing")
-          | E.Source_fact _ | E.External_signatory _ | E.External_typed _ ->
+          | E.Source_fact _ | E.External_signatory _ | E.External_typed _ | E.Negative_absence _ ->
               assert_failure "consumer witness was not producer-derived")
       | _ -> assert_failure "consumer witness is missing")
   | _ -> assert_failure "fixed-point consumer row or proof is missing"
@@ -728,6 +1292,13 @@ let suite =
          "source and external provenance" >:: test_source_and_external_are_separate;
          "lookup validation" >:: test_lookup_validation;
          "validation rejections" >:: test_rejections;
+         "ground negation" >:: test_ground_negation_red;
+         "negation witness and reordering" >:: test_negation_witness_and_planner_reordering;
+         "negation JSON witness" >:: test_negation_json_witness;
+         "negation stratum fixed point" >:: test_negation_fixed_point_precedes_higher_stratum;
+         "typed ground negation" >:: test_negation_empty_and_typed_ground_membership;
+         "negation authority forgery" >:: test_negation_authority_forgery_fails_closed;
+         "negation aggregate deferral" >:: test_negation_aggregate_composition_is_deferred;
          "signatory consumer rule" >:: test_signatory_consumer_rule;
          "planner order drives execution" >:: test_planner_order_drives_execution;
          "exact tagged values" >:: test_exact_tagged_values_do_not_collide;
@@ -738,11 +1309,19 @@ let suite =
          "det one-solution passes" >:: test_det_one_solution_passes;
          "det zero-solutions fails" >:: test_det_zero_solutions_fails;
          "det two-solutions fails" >:: test_det_two_solutions_fails;
+         "det zero inside negation is located" >:: test_det_zero_inside_negation_is_located;
+         "det two inside negation is located" >:: test_det_two_inside_negation_is_located;
+         "positive call evidence survives absent negation"
+           >:: test_valid_positive_call_and_absent_negation_keep_evidence;
+         "matching negation kills only its substitution"
+           >:: test_matching_negation_kills_only_its_substitution;
          "nondet zero-solutions passes" >:: test_nondet_zero_solutions_passes;
          "unequal second join key" >:: test_unequal_second_join_key_derives_no_row;
          "semidet zero one two" >:: test_semidet_zero_one_two;
          "multi one many zero" >:: test_multi_one_many_zero;
          "nondet many-solutions passes" >:: test_nondet_many_solutions_passes;
+         "run_rules orders interleaved strata" >:: test_run_rules_orders_interleaved_strata;
+         "run_rules preserves positive order" >:: test_run_rules_preserves_positive_rule_order;
          "call checks per key" >:: test_call_checks_are_per_key_and_deterministic;
          "call check bag dedup" >:: test_call_check_duplicate_from_bag_is_one;
          "forged scheduled state" >:: test_forged_scheduled_state_fails_closed;

@@ -110,7 +110,8 @@ let test_source_round_trip_and_reference _ =
                     validity_comparison.source_index,
                     validity_comparison.goal_span)
              | _ -> assert_failure "fc01_vested proof witnesses are not exact")
-        | R.Source_fact _ | R.External_signatory _ | R.External_typed _ ->
+        | R.Source_fact _ | R.External_signatory _ | R.External_typed _
+        | R.Negative_absence _ ->
             assert_failure "fc01_vested result lacks a Rule_application proof")
    | _ -> assert_failure "expected exactly one fc01_vested reference row");
   assert_equal 2 (List.length plan.reference.comparison_checks);

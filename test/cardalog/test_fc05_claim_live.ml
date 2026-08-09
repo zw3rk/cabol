@@ -177,20 +177,24 @@ let test_language_and_reference _ =
            (match signer.proof with
             | R.External_signatory { fixture_index; _ } ->
                 assert_equal Z.one fixture_index
-            | R.Source_fact _ | R.External_typed _ | R.Rule_application _ ->
+            | R.Source_fact _ | R.External_typed _ | R.Negative_absence _
+            | R.Rule_application _ ->
                 assert_failure "signer provenance changed");
            (match fact.proof with
             | R.Source_fact { span; _ } ->
                 assert_equal plan.spans.beneficiary_fact span
-            | R.External_signatory _ | R.External_typed _ | R.Rule_application _ ->
+            | R.External_signatory _ | R.External_typed _ | R.Negative_absence _
+            | R.Rule_application _ ->
                 assert_failure "fact provenance changed");
            (match validity.proof with
             | R.External_typed { fixture_index; _ } ->
                 assert_equal Z.zero fixture_index
-            | R.Source_fact _ | R.External_signatory _ | R.Rule_application _ ->
+            | R.Source_fact _ | R.External_signatory _ | R.Negative_absence _
+            | R.Rule_application _ ->
                 assert_failure "validity provenance changed")
        | _ -> assert_failure "final proof does not contain six witnesses")
-  | R.Source_fact _ | R.External_signatory _ | R.External_typed _ ->
+  | R.Source_fact _ | R.External_signatory _ | R.External_typed _
+  | R.Negative_absence _ ->
       assert_failure "final proof is not a six-goal rule application"
 
 let test_forgery_matrix _ =
