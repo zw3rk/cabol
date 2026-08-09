@@ -65,6 +65,94 @@ let contains ~needle haystack =
   in
   needle_length = 0 || loop 0
 
+let generated_name stable role index =
+  let encode value =
+    let encoded = Buffer.create (String.length value + 2) in
+    String.iter
+      (fun character ->
+        Buffer.add_string encoded (Printf.sprintf "x%02x" (Char.code character)))
+      value;
+    Buffer.contents encoded
+  in
+  let prefix = "karda-fc01-live_" in
+  let site =
+    if String.length stable >= String.length prefix
+       && String.sub stable 0 (String.length prefix) = prefix then
+      String.sub stable (String.length prefix)
+        (String.length stable - String.length prefix)
+    else stable
+  in
+  "a4g_" ^ encode "karda-fc01-live" ^ "_" ^ encode site ^ "_"
+  ^ encode role ^ "_" ^ string_of_int index
+
+let roles names = List.map (fun name -> name, 0) names
+
+let alternating base indices =
+  List.concat
+    (List.map
+       (fun index -> [ base ^ "_k", index; base, index ]) indices)
+
+let expected_use_site_names () =
+  let group stable names =
+    List.map (fun (role, index) -> generated_name stable role index) names
+  in
+  List.concat
+    [ group "karda-fc01-live_selected"
+        (roles [ "paid_outputs_list_k"; "paid_outputs_list" ]);
+      group "karda-fc01-live_paid-paid_lovelace" (roles [ "paid_sum_identity" ]);
+      group "karda-fc01-live_paid_enough"
+        (roles [ "paid_threshold_k"; "paid_threshold_acc";
+                 "paid_threshold_result"; "paid_threshold_ok" ]);
+      group "karda-fc01-live_selected"
+        (roles [ "paid_loop"; "paid_loop_self"; "paid_loop_xs";
+                 "paid_loop_acc"; "paid_loop_remaining";
+                 "paid_loop_null_k"; "paid_loop_is_nil" ]);
+      group "karda-fc01-live_outputs-overflow"
+        (roles [ "paid_overflow_bound_k"; "paid_overflow_bound_result" ]);
+      group "karda-fc01-live_selected"
+        (roles [ "paid_loop_decrement_k"; "paid_loop_remaining2" ]);
+      group "karda-fc01-live_paid-paid_lovelace"
+        (roles [ "paid_sum_next_acc_k"; "paid_sum_next_acc" ]);
+      group "karda-fc01-live_selected"
+        (roles [ "paid_loop_tail_k"; "paid_loop_tail" ]);
+      group "karda-fc01-live_projection-fused"
+        (roles [ "paid_projection_head_k"; "paid_projection_head";
+                 "paid_projection_txout_pair_k"; "paid_projection_txout_pair";
+                 "paid_projection_addr_fields_k"; "paid_projection_addr_fields";
+                 "paid_projection_addr_data_k"; "paid_projection_addr_data";
+                 "paid_projection_addr_k"; "paid_projection_addr";
+                 "paid_projection_rest_k"; "paid_projection_rest";
+                 "paid_projection_value_data_k"; "paid_projection_value_data";
+                 "paid_projection_value_pair_k"; "paid_projection_value_pair";
+                 "paid_projection_value_fields_k"; "paid_projection_value_fields";
+                 "paid_projection_lov_data_k"; "paid_projection_lov_data";
+                 "paid_projection_lov_k"; "paid_projection_lov" ]);
+      group "karda-fc01-live_matches"
+        (roles [ "paid_filter_equals_k"; "paid_filter_matches" ]);
+      group "karda-fc01-live_paid-paid_lovelace"
+        (roles [ "paid_sum_add_k"; "paid_sum_acc2" ]);
+      group "karda-fc01-live_unlocked"
+        (roles [ "validity_range_unconstr_k"; "validity_range_pair";
+                 "validity_range_fields_k"; "validity_range_fields";
+                 "validity_lower_data_k"; "validity_lower_data";
+                 "validity_lower_k"; "validity_lower";
+                 "validity_compare_k"; "validity_compare" ]);
+      group "karda-fc01-live_projection-fused"
+        (roles [ "context_unconstr_k"; "context_pair"; "context_tag_k";
+                 "context_tag"; "context_tag_equals_k"; "context_tag_equals";
+                 "context_fields_k"; "context_fields" ]
+         @ alternating "shape_script_context_tail" [ 1; 2; 3 ]
+         @ roles [ "shape_script_context_null_k"; "shape_script_context_is_null" ]
+         @ roles [ "txinfo_head_k"; "txinfo"; "redeemer_head_k"; "redeemer";
+                   "txinfo_unconstr_k"; "txinfo_pair"; "txinfo_tag_k";
+                   "txinfo_tag"; "txinfo_tag_equals_k"; "txinfo_tag_equals";
+                   "txinfo_fields_k"; "txinfo_fields" ]
+         @ alternating "shape_txinfo_tail"
+             [ 1; 2; 3; 4; 5; 6; 7; 8; 9; 10; 11; 12; 13; 14; 15; 16 ]
+         @ roles [ "shape_txinfo_null_k"; "shape_txinfo_is_null" ]
+         @ roles [ "outputs_head_k"; "outputs"; "valid_range_head_k";
+                   "valid_range"; "signatories_head_k"; "signatories" ]) ]
+
 let rec has_prim operation = function
   | C.TPrimApp (candidate, arguments, _) ->
       candidate = operation || List.exists (has_prim operation) arguments
@@ -312,7 +400,8 @@ let test_artifact_metadata_and_structure _ctx =
        assert_bool "overflow site present"
          (Option.is_some (List.assoc_opt "outputs-overflow" locations.loc_map));
        assert_bool "nonempty source mappings" (locations.loc_map <> []);
-       assert_bool "generated use names present" (locations.use_site_names <> []));
+       assert_equal (expected_use_site_names ()) locations.use_site_names;
+       assert_equal (List.map fst locations.use_locs) locations.use_site_names);
   assert_equal (Some Cabol_backend.Backend_artifacts.Residual)
     artifact.residual_mode;
   assert_bool "pretty UPLC is nonempty" (String.length artifact.uplc_text > 0);
@@ -327,6 +416,9 @@ let test_artifact_metadata_and_structure _ctx =
     [ C.PUnConstrData; C.PUnListData; C.PUnBData; C.PUnIData; C.PHeadList;
       C.PTailList; C.PNullList; C.PEqualsByteString; C.PAdd; C.PSub; C.PLte ];
   assert_bool "CPS live If present" (has_any_if cps.body);
+  let cps_text = Cabol_cps.Cps_pp.program_to_string cps in
+  assert_bool "no CPS TSelect" (not (contains ~needle:"TSelect" cps_text));
+  assert_bool "no CPS PListLength" (not (contains ~needle:"listLength" cps_text));
   List.iter
     (fun primitive ->
       assert_bool ("live primitive " ^ primitive)
