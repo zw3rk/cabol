@@ -4,17 +4,25 @@ open Cabol_karda
 module U = Yojson.Safe.Util
 module Tooling = Karda_tooling
 
-let project_root =
+let karda_exe =
+  let executable =
+    if Filename.is_relative Sys.executable_name then
+      Filename.concat (Sys.getcwd ()) Sys.executable_name
+    else Sys.executable_name
+  in
   let rec find directory =
-    if Sys.file_exists (Filename.concat directory "dune-project") then directory
+    let candidate = Filename.concat directory "src/karda/karda_main.exe" in
+    if Sys.file_exists candidate then candidate
     else
       let parent = Filename.dirname directory in
-      if parent = directory then failwith "could not find project root"
+      if parent = directory then
+        failwith
+          (Printf.sprintf
+             "karda tooling test: could not find current-context CLI src/karda/karda_main.exe while walking upward from %s"
+             executable)
       else find parent
   in
-  find (Filename.dirname Sys.executable_name)
-
-let karda_exe = Filename.concat project_root "_build/default/src/karda/karda_main.exe"
+  find (Filename.dirname executable)
 
 let fc01_source =
   "credentials: credential' tx.outputs.address\n\
@@ -311,10 +319,22 @@ let assert_json_report label stdout expected_flagship expected_config_keys =
     (required_int label "name_count" source_map_status);
   assert_positive_int (label ^ " source-map mapping segments")
     (required_int label "mapping_segment_count" source_map_status);
-  assert_equal "named-residual-sites" (required_string label "granularity" source_map);
-  assert_equal ~printer:(fun value -> value) ~msg:(label ^ " granularity basis")
+  let expected_granularity = "named-residual-sites" in
+  let actual_granularity = required_string label "granularity" source_map in
+  assert_equal ~printer:(fun value -> value)
+    ~msg:(Printf.sprintf "%s flagship=%s expected=%S actual=%S"
+            (label ^ " granularity") expected_flagship expected_granularity
+            actual_granularity)
+    expected_granularity actual_granularity;
+  let expected_basis =
     "retained source_map_locs.loc_map sites are backend residual sites"
-    (required_string label "granularity_basis" source_map);
+  in
+  let actual_basis = required_string label "granularity_basis" source_map in
+  assert_equal ~printer:(fun value -> value)
+    ~msg:(Printf.sprintf "%s flagship=%s expected=%S actual=%S"
+            (label ^ " granularity basis") expected_flagship expected_basis
+            actual_basis)
+    expected_basis actual_basis;
   let filename = required_string label "file" json in
   (match expected_flagship with
    | "fc01" ->
