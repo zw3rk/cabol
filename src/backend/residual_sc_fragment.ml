@@ -942,35 +942,391 @@ let validate_authorized authorized =
    runtime list lets one recursive membership/count body serve every key; the
    emitted program therefore grows linearly with M instead of duplicating the
    downstream continuation for every true/false membership branch. *)
-let rec authorized_data_list b site authorized ~index ~k =
-  let sp = span site in
+type authorized_data_list_names =
+  | Authorized_data_nil of {
+      authorized_nil_k : string;
+      authorized_nil : string;
+    }
+  | Authorized_data_cons of {
+      authorized_tail_k : string;
+      authorized_tail : string;
+      authorized_data_k : string;
+      authorized_data : string;
+      authorized_cons_k : string;
+      authorized_cons : string;
+      authorized_rest : authorized_data_list_names;
+    }
+
+let rec allocate_authorized_data_list_names b site authorized ~index =
   match authorized with
   | [] ->
-      let* nil_k = fresh b ~role:"authorized_nil_k" ~index site in
-      let* nil = fresh b ~role:"authorized_nil" ~index site in
-      Ok
-        (Cps_builder.letcont sp nil_k [ nil ]
-           (Cps_builder.cont_app sp k [ v sp nil ])
-           (Cps_builder.prim sp C.PMkNilData [ Cps_builder.unit sp ] nil_k))
-  | pkh :: rest ->
-      let* tail_k = fresh b ~role:"authorized_tail_k" ~index site in
-      let* tail = fresh b ~role:"authorized_tail" ~index site in
-      let* data_k = fresh b ~role:"authorized_data_k" ~index site in
-      let* data = fresh b ~role:"authorized_data" ~index site in
-      let* cons_k = fresh b ~role:"authorized_cons_k" ~index site in
-      let* cons = fresh b ~role:"authorized_cons" ~index site in
-      let* rest_term =
-        authorized_data_list b site rest ~index:(index + 1) ~k:tail_k
+      let* authorized_nil_k = fresh b ~role:"authorized_nil_k" ~index site in
+      let* authorized_nil = fresh b ~role:"authorized_nil" ~index site in
+      Ok (Authorized_data_nil { authorized_nil_k; authorized_nil })
+  | _ :: rest ->
+      let* authorized_tail_k =
+        fresh b ~role:"authorized_tail_k" ~index site
+      in
+      let* authorized_tail = fresh b ~role:"authorized_tail" ~index site in
+      let* authorized_data_k =
+        fresh b ~role:"authorized_data_k" ~index site
+      in
+      let* authorized_data =
+        fresh b ~role:"authorized_data" ~index site
+      in
+      let* authorized_cons_k =
+        fresh b ~role:"authorized_cons_k" ~index site
+      in
+      let* authorized_cons =
+        fresh b ~role:"authorized_cons" ~index site
+      in
+      let* authorized_rest =
+        allocate_authorized_data_list_names b site rest ~index:(index + 1)
       in
       Ok
-        (Cps_builder.letcont sp tail_k [ tail ]
-           (Cps_builder.letcont sp data_k [ data ]
-              (Cps_builder.letcont sp cons_k [ cons ]
-                 (Cps_builder.cont_app sp k [ v sp cons ])
+        (Authorized_data_cons
+           { authorized_tail_k; authorized_tail; authorized_data_k;
+             authorized_data; authorized_cons_k; authorized_cons;
+             authorized_rest })
+
+let rec authorized_data_list ~sp authorized ~k names =
+  match (authorized, names) with
+  | [], Authorized_data_nil { authorized_nil_k; authorized_nil } ->
+      Ok
+        (Cps_builder.letcont sp authorized_nil_k [ authorized_nil ]
+           (Cps_builder.cont_app sp k [ v sp authorized_nil ])
+           (Cps_builder.prim sp C.PMkNilData [ Cps_builder.unit sp ]
+              authorized_nil_k))
+  | pkh :: rest,
+    Authorized_data_cons
+      { authorized_tail_k; authorized_tail; authorized_data_k;
+        authorized_data; authorized_cons_k; authorized_cons; authorized_rest }
+    ->
+      let* rest_term =
+        authorized_data_list ~sp rest ~k:authorized_tail_k authorized_rest
+      in
+      Ok
+        (Cps_builder.letcont sp authorized_tail_k [ authorized_tail ]
+           (Cps_builder.letcont sp authorized_data_k [ authorized_data ]
+              (Cps_builder.letcont sp authorized_cons_k [ authorized_cons ]
+                 (Cps_builder.cont_app sp k [ v sp authorized_cons ])
                  (Cps_builder.prim sp C.PMkCons
-                    [ v sp data; v sp tail ] cons_k))
-              (Cps_builder.prim sp C.PBData [ bytes sp pkh ] data_k))
+                    [ v sp authorized_data; v sp authorized_tail ]
+                    authorized_cons_k))
+              (Cps_builder.prim sp C.PBData [ bytes sp pkh ]
+                 authorized_data_k))
            rest_term)
+  | _ ->
+      error ~code:"A4G-E-AUTHORIZED"
+        "A4g authorized axis names do not match authorized keys"
+
+type bounded_authorized_signer_count_core_names = {
+  signatories : string;
+  threshold_k : string;
+  final_count : string;
+  threshold_result_k : string;
+  threshold_result : string;
+  auth_loop : string;
+  auth_self : string;
+  auth_xs : string;
+  count : string;
+  auth_null_k : string;
+  auth_nil : string;
+  auth_head_k : string;
+  auth_head_data : string;
+  needle_k : string;
+  needle : string;
+  found_k : string;
+  found : string;
+  add_k : string;
+  incremented : string;
+  next_count_k : string;
+  next_count : string;
+  auth_tail_k : string;
+  auth_tail : string;
+  member_loop : string;
+  member_self : string;
+  member_xs : string;
+  member_null_k : string;
+  member_nil : string;
+  member_head_k : string;
+  member_head_data : string;
+  actual_k : string;
+  actual : string;
+  equal_k : string;
+  equal : string;
+  member_tail_k : string;
+  member_tail : string;
+  authorized_ready_k : string;
+  authorized_list : string;
+  authorized_axis : authorized_data_list_names;
+  validate_loop : string;
+  validate_self : string;
+  validate_xs : string;
+  remaining : string;
+  validate_null_k : string;
+  validate_nil : string;
+  bound_k : string;
+  over_bound : string;
+  validate_head_k : string;
+  validate_head : string;
+  validate_bytes_k : string;
+  validate_bytes : string;
+  validate_equal_k : string;
+  validate_equal : string;
+  validate_tail_k : string;
+  validate_tail : string;
+  decrement_k : string;
+  remaining2 : string;
+  sig_list_k : string;
+}
+
+type bounded_authorized_signer_count_core_terms = {
+  validation : C.term;
+  threshold_body : C.term;
+}
+
+let bounded_authorized_signer_count_at_least_core ~loop_sp ~member_sp ~sum_sp
+    ~threshold_sp ~overflow_sp ~authorized ~threshold ~max_signatories ~reject
+    ~overflow_reject ~success:(success : fragment) ~signatories_data
+    (names : bounded_authorized_signer_count_core_names) :
+    (bounded_authorized_signer_count_core_terms, error) result =
+  let signatories = names.signatories in
+  let threshold_k = names.threshold_k in
+  let final_count = names.final_count in
+  let threshold_result_k = names.threshold_result_k in
+  let threshold_result = names.threshold_result in
+  let auth_loop = names.auth_loop in
+  let auth_self = names.auth_self in
+  let auth_xs = names.auth_xs in
+  let count = names.count in
+  let auth_null_k = names.auth_null_k in
+  let auth_nil = names.auth_nil in
+  let auth_head_k = names.auth_head_k in
+  let auth_head_data = names.auth_head_data in
+  let needle_k = names.needle_k in
+  let needle = names.needle in
+  let found_k = names.found_k in
+  let found = names.found in
+  let add_k = names.add_k in
+  let incremented = names.incremented in
+  let next_count_k = names.next_count_k in
+  let next_count = names.next_count in
+  let auth_tail_k = names.auth_tail_k in
+  let auth_tail = names.auth_tail in
+  let member_loop = names.member_loop in
+  let member_self = names.member_self in
+  let member_xs = names.member_xs in
+  let member_null_k = names.member_null_k in
+  let member_nil = names.member_nil in
+  let member_head_k = names.member_head_k in
+  let member_head_data = names.member_head_data in
+  let actual_k = names.actual_k in
+  let actual = names.actual in
+  let equal_k = names.equal_k in
+  let equal = names.equal in
+  let member_tail_k = names.member_tail_k in
+  let member_tail = names.member_tail in
+  let authorized_ready_k = names.authorized_ready_k in
+  let authorized_list = names.authorized_list in
+  let validate_loop = names.validate_loop in
+  let validate_self = names.validate_self in
+  let validate_xs = names.validate_xs in
+  let remaining = names.remaining in
+  let validate_null_k = names.validate_null_k in
+  let validate_nil = names.validate_nil in
+  let bound_k = names.bound_k in
+  let over_bound = names.over_bound in
+  let validate_head_k = names.validate_head_k in
+  let validate_head = names.validate_head in
+  let validate_bytes_k = names.validate_bytes_k in
+  let validate_bytes = names.validate_bytes in
+  let validate_equal_k = names.validate_equal_k in
+  let validate_equal = names.validate_equal in
+  let validate_tail_k = names.validate_tail_k in
+  let validate_tail = names.validate_tail in
+  let decrement_k = names.decrement_k in
+  let remaining2 = names.remaining2 in
+  let sig_list_k = names.sig_list_k in
+  (* Final threshold. *)
+  let threshold_body =
+    Cps_builder.letcont threshold_sp threshold_result_k [ threshold_result ]
+      (Cps_builder.if_ threshold_sp (v threshold_sp threshold_result)
+         success.body (Cps_builder.error threshold_sp reject))
+      (Cps_builder.prim threshold_sp C.PLte
+         [ i threshold_sp threshold; v threshold_sp final_count ]
+         threshold_result_k)
+  in
+  (* One recursive walk over the authorized axis.  Its inner walk asks
+     whether the current authorized key occurs anywhere in the live signer
+     list and contributes exactly zero or one to the accumulator. *)
+  let member_walk =
+    Cps_builder.letcont member_sp member_null_k [ member_nil ]
+      (Cps_builder.if_ member_sp (v member_sp member_nil)
+         (Cps_builder.cont_app member_sp found_k
+            [ Cps_builder.bool member_sp false ])
+         (Cps_builder.letcont member_sp member_head_k [ member_head_data ]
+            (Cps_builder.letcont member_sp actual_k [ actual ]
+               (Cps_builder.letcont member_sp equal_k [ equal ]
+                  (Cps_builder.if_ member_sp (v member_sp equal)
+                     (Cps_builder.cont_app member_sp found_k
+                        [ Cps_builder.bool member_sp true ])
+                     (Cps_builder.letcont member_sp member_tail_k [ member_tail ]
+                        (C.TApp
+                           (C.TVar member_self,
+                            [ v member_sp member_tail ]))
+                        (Cps_builder.prim member_sp C.PTailList
+                           [ v member_sp member_xs ] member_tail_k)))
+                  (Cps_builder.prim member_sp C.PEqualsByteString
+                     [ v member_sp needle; v member_sp actual ] equal_k))
+               (Cps_builder.prim member_sp C.PUnBData
+                  [ v member_sp member_head_data ] actual_k))
+            (Cps_builder.prim member_sp C.PHeadList
+               [ v member_sp member_xs ] member_head_k)))
+      (Cps_builder.prim member_sp C.PNullList
+         [ v member_sp member_xs ] member_null_k)
+  in
+  let member_fix =
+    C.TApp
+      (C.TValue (C.VBuiltin "fix"),
+       [ C.TApp
+           (C.TValue (C.VBuiltin "lambda"),
+            [ C.TVar member_self;
+              C.TApp
+                (C.TValue (C.VBuiltin "lambda"),
+                 [ C.TVar member_xs; member_walk ]) ]) ])
+  in
+  let advance_authorized =
+    Cps_builder.letcont loop_sp auth_tail_k [ auth_tail ]
+      (C.TApp
+         (C.TVar auth_self,
+          [ v loop_sp auth_tail; v sum_sp next_count ]))
+      (Cps_builder.prim loop_sp C.PTailList
+         [ v loop_sp auth_xs ] auth_tail_k)
+  in
+  let membership_result =
+    Cps_builder.letcont sum_sp next_count_k [ next_count ]
+      advance_authorized
+      (Cps_builder.if_ sum_sp (v sum_sp found)
+         (Cps_builder.letcont sum_sp add_k [ incremented ]
+            (Cps_builder.cont_app sum_sp next_count_k
+               [ v sum_sp incremented ])
+            (Cps_builder.prim sum_sp C.PAdd
+               [ v sum_sp count; i sum_sp 1 ] add_k))
+         (Cps_builder.cont_app sum_sp next_count_k [ v sum_sp count ]))
+  in
+  let auth_walk =
+    Cps_builder.letcont loop_sp auth_null_k [ auth_nil ]
+      (Cps_builder.if_ loop_sp (v loop_sp auth_nil)
+         (Cps_builder.cont_app threshold_sp threshold_k [ v sum_sp count ])
+         (Cps_builder.letcont loop_sp auth_head_k [ auth_head_data ]
+            (Cps_builder.letcont member_sp needle_k [ needle ]
+               (Cps_builder.letcont member_sp found_k [ found ]
+                  membership_result
+                  (Cps_builder.let_ member_sp member_loop member_fix
+                     (C.TApp
+                        (C.TVar member_loop,
+                         [ v member_sp signatories ]))))
+               (Cps_builder.prim member_sp C.PUnBData
+                  [ v loop_sp auth_head_data ] needle_k))
+            (Cps_builder.prim loop_sp C.PHeadList
+               [ v loop_sp auth_xs ] auth_head_k)))
+      (Cps_builder.prim loop_sp C.PNullList
+         [ v loop_sp auth_xs ] auth_null_k)
+  in
+  let auth_fix =
+    C.TApp
+      (C.TValue (C.VBuiltin "fix"),
+       [ C.TApp
+           (C.TValue (C.VBuiltin "lambda"),
+            [ C.TVar auth_self;
+              C.TApp
+                (C.TValue (C.VBuiltin "lambda"),
+                 [ C.TVar auth_xs;
+                   C.TApp
+                     (C.TValue (C.VBuiltin "lambda"),
+                      [ C.TVar count; auth_walk ]) ]) ]) ])
+  in
+  let* authorized_list_term =
+    authorized_data_list ~sp:loop_sp authorized ~k:authorized_ready_k
+      names.authorized_axis
+  in
+  let start_authorized =
+    Cps_builder.letcont loop_sp authorized_ready_k [ authorized_list ]
+      (Cps_builder.let_ loop_sp auth_loop auth_fix
+         (C.TApp
+            (C.TVar auth_loop,
+             [ v loop_sp authorized_list; i sum_sp 0 ])))
+      authorized_list_term
+  in
+  (* Validate the complete live signer list and its bound before evaluating
+     any authorized membership.  Duplicate runtime signers remain valid but
+     cannot increase the authorized-axis count more than once. *)
+  let advance_validated =
+    Cps_builder.letcont loop_sp validate_tail_k [ validate_tail ]
+      (Cps_builder.letcont loop_sp decrement_k [ remaining2 ]
+         (C.TApp
+            (C.TVar validate_self,
+             [ v loop_sp validate_tail; v loop_sp remaining2 ]))
+         (Cps_builder.prim loop_sp C.PSub
+            [ v loop_sp remaining; i loop_sp 1 ] decrement_k))
+      (Cps_builder.prim loop_sp C.PTailList
+         [ v loop_sp validate_xs ] validate_tail_k)
+  in
+  (* [PUnBData] is an intentional full-list validation, not dead
+     projection.  Feed the decoded bytes into a control dependency so the
+     UPLC dead-binding pass cannot erase a possibly-failing decode after an
+     earlier authorized signer has already satisfied membership. *)
+  let validate_decoded =
+    Cps_builder.letcont member_sp validate_equal_k [ validate_equal ]
+      (Cps_builder.if_ member_sp (v member_sp validate_equal)
+         advance_validated (Cps_builder.error member_sp reject))
+      (Cps_builder.prim member_sp C.PEqualsByteString
+         [ v member_sp validate_bytes; v member_sp validate_bytes ]
+         validate_equal_k)
+  in
+  let validate_walk =
+    Cps_builder.letcont loop_sp validate_null_k [ validate_nil ]
+      (Cps_builder.if_ loop_sp (v loop_sp validate_nil) start_authorized
+         (Cps_builder.letcont overflow_sp bound_k [ over_bound ]
+            (Cps_builder.if_ overflow_sp (v overflow_sp over_bound)
+               (Cps_builder.error overflow_sp overflow_reject)
+               (Cps_builder.letcont loop_sp validate_head_k [ validate_head ]
+                  (Cps_builder.letcont member_sp validate_bytes_k
+                     [ validate_bytes ]
+                     validate_decoded
+                     (Cps_builder.prim member_sp C.PUnBData
+                        [ v loop_sp validate_head ] validate_bytes_k))
+                  (Cps_builder.prim loop_sp C.PHeadList
+                     [ v loop_sp validate_xs ] validate_head_k)))
+            (Cps_builder.prim overflow_sp C.PLte
+               [ v loop_sp remaining; i overflow_sp 0 ] bound_k)))
+      (Cps_builder.prim loop_sp C.PNullList
+         [ v loop_sp validate_xs ] validate_null_k)
+  in
+  let validate_fix =
+    C.TApp
+      (C.TValue (C.VBuiltin "fix"),
+       [ C.TApp
+           (C.TValue (C.VBuiltin "lambda"),
+            [ C.TVar validate_self;
+              C.TApp
+                (C.TValue (C.VBuiltin "lambda"),
+                 [ C.TVar validate_xs;
+                   C.TApp
+                     (C.TValue (C.VBuiltin "lambda"),
+                      [ C.TVar remaining; validate_walk ]) ]) ]) ])
+  in
+  Ok
+    { validation =
+        Cps_builder.letcont loop_sp sig_list_k [ signatories ]
+          (Cps_builder.let_ loop_sp validate_loop validate_fix
+             (C.TApp
+                (C.TVar validate_loop,
+                 [ v loop_sp signatories; i loop_sp max_signatories ])))
+          (Cps_builder.prim loop_sp C.PUnListData
+             [ v loop_sp signatories_data ] sig_list_k);
+      threshold_body }
 
 let bounded_authorized_signer_count_at_least ~scope ~context_var ~authorized
     ~threshold ~max_signatories ~loop_site ~membership_site ~sum_site
@@ -996,144 +1352,101 @@ let bounded_authorized_signer_count_at_least ~scope ~context_var ~authorized
     let sum_sp = span sum_site in
     let threshold_sp = span threshold_site in
     let overflow_sp = span overflow_site in
-    let* signatories =
-      fresh b ~role:"signers_list" ~index:0 loop_site
+    let* signatories = fresh b ~role:"signers_list" ~index:0 loop_site in
+    let* threshold_k =
+      fresh b ~role:"authorized_threshold_k" ~index:0 threshold_site
     in
-    (* Final threshold. *)
-    let* threshold_k = fresh b ~role:"authorized_threshold_k" ~index:0 threshold_site in
-    let* final_count = fresh b ~role:"authorized_final_count" ~index:0 threshold_site in
+    let* final_count =
+      fresh b ~role:"authorized_final_count" ~index:0 threshold_site
+    in
     let* threshold_result_k =
       fresh b ~role:"authorized_threshold_result_k" ~index:0 threshold_site
     in
     let* threshold_result =
       fresh b ~role:"authorized_threshold_result" ~index:0 threshold_site
     in
-    let threshold_body =
-      Cps_builder.letcont threshold_sp threshold_result_k [ threshold_result ]
-        (Cps_builder.if_ threshold_sp (v threshold_sp threshold_result)
-           success.body (Cps_builder.error threshold_sp reject))
-        (Cps_builder.prim threshold_sp C.PLte
-           [ i threshold_sp threshold; v threshold_sp final_count ]
-           threshold_result_k)
-    in
-    (* One recursive walk over the authorized axis.  Its inner walk asks
-       whether the current authorized key occurs anywhere in the live signer
-       list and contributes exactly zero or one to the accumulator. *)
     let* auth_loop = fresh b ~role:"authorized_loop" ~index:0 loop_site in
-    let* auth_self = fresh b ~role:"authorized_loop_self" ~index:0 loop_site in
+    let* auth_self =
+      fresh b ~role:"authorized_loop_self" ~index:0 loop_site
+    in
     let* auth_xs = fresh b ~role:"authorized_loop_xs" ~index:0 loop_site in
     let* count = fresh b ~role:"authorized_loop_count" ~index:0 sum_site in
-    let* auth_null_k = fresh b ~role:"authorized_null_k" ~index:0 loop_site in
-    let* auth_nil = fresh b ~role:"authorized_is_nil" ~index:0 loop_site in
-    let* auth_head_k = fresh b ~role:"authorized_head_k" ~index:0 loop_site in
-    let* auth_head_data = fresh b ~role:"authorized_head_data" ~index:0 loop_site in
-    let* needle_k = fresh b ~role:"authorized_unb_k" ~index:0 membership_site in
+    let* auth_null_k =
+      fresh b ~role:"authorized_null_k" ~index:0 loop_site
+    in
+    let* auth_nil =
+      fresh b ~role:"authorized_is_nil" ~index:0 loop_site
+    in
+    let* auth_head_k =
+      fresh b ~role:"authorized_head_k" ~index:0 loop_site
+    in
+    let* auth_head_data =
+      fresh b ~role:"authorized_head_data" ~index:0 loop_site
+    in
+    let* needle_k =
+      fresh b ~role:"authorized_unb_k" ~index:0 membership_site
+    in
     let* needle = fresh b ~role:"authorized_key" ~index:0 membership_site in
-    let* found_k = fresh b ~role:"membership_found_k" ~index:0 membership_site in
+    let* found_k =
+      fresh b ~role:"membership_found_k" ~index:0 membership_site
+    in
     let* found = fresh b ~role:"membership_found" ~index:0 membership_site in
-    let* add_k = fresh b ~role:"authorized_sum_add_k" ~index:0 sum_site in
-    let* incremented = fresh b ~role:"authorized_sum_incremented" ~index:0 sum_site in
-    let* next_count_k = fresh b ~role:"authorized_sum_next_k" ~index:0 sum_site in
-    let* next_count = fresh b ~role:"authorized_sum_next" ~index:0 sum_site in
-    let* auth_tail_k = fresh b ~role:"authorized_tail_runtime_k" ~index:0 loop_site in
-    let* auth_tail = fresh b ~role:"authorized_tail_runtime" ~index:0 loop_site in
-    let* member_loop = fresh b ~role:"membership_loop" ~index:0 membership_site in
-    let* member_self = fresh b ~role:"membership_loop_self" ~index:0 membership_site in
-    let* member_xs = fresh b ~role:"membership_loop_xs" ~index:0 membership_site in
-    let* member_null_k = fresh b ~role:"membership_null_k" ~index:0 membership_site in
-    let* member_nil = fresh b ~role:"membership_is_nil" ~index:0 membership_site in
-    let* member_head_k = fresh b ~role:"membership_head_k" ~index:0 membership_site in
-    let* member_head_data = fresh b ~role:"membership_head_data" ~index:0 membership_site in
-    let* actual_k = fresh b ~role:"membership_unb_k" ~index:0 membership_site in
-    let* actual = fresh b ~role:"membership_actual" ~index:0 membership_site in
-    let* equal_k = fresh b ~role:"membership_equals_k" ~index:0 membership_site in
-    let* equal = fresh b ~role:"membership_equal" ~index:0 membership_site in
-    let* member_tail_k = fresh b ~role:"membership_tail_k" ~index:0 membership_site in
-    let* member_tail = fresh b ~role:"membership_tail" ~index:0 membership_site in
-    let member_walk =
-      Cps_builder.letcont member_sp member_null_k [ member_nil ]
-        (Cps_builder.if_ member_sp (v member_sp member_nil)
-           (Cps_builder.cont_app member_sp found_k
-              [ Cps_builder.bool member_sp false ])
-           (Cps_builder.letcont member_sp member_head_k [ member_head_data ]
-              (Cps_builder.letcont member_sp actual_k [ actual ]
-                 (Cps_builder.letcont member_sp equal_k [ equal ]
-                    (Cps_builder.if_ member_sp (v member_sp equal)
-                       (Cps_builder.cont_app member_sp found_k
-                          [ Cps_builder.bool member_sp true ])
-                       (Cps_builder.letcont member_sp member_tail_k [ member_tail ]
-                          (C.TApp (C.TVar member_self, [ v member_sp member_tail ]))
-                          (Cps_builder.prim member_sp C.PTailList
-                             [ v member_sp member_xs ] member_tail_k)))
-                    (Cps_builder.prim member_sp C.PEqualsByteString
-                       [ v member_sp needle; v member_sp actual ] equal_k))
-                 (Cps_builder.prim member_sp C.PUnBData
-                    [ v member_sp member_head_data ] actual_k))
-              (Cps_builder.prim member_sp C.PHeadList
-                 [ v member_sp member_xs ] member_head_k)))
-        (Cps_builder.prim member_sp C.PNullList
-           [ v member_sp member_xs ] member_null_k)
+    let* add_k =
+      fresh b ~role:"authorized_sum_add_k" ~index:0 sum_site
     in
-    let member_fix =
-      C.TApp
-        (C.TValue (C.VBuiltin "fix"),
-         [ C.TApp
-             (C.TValue (C.VBuiltin "lambda"),
-              [ C.TVar member_self;
-                C.TApp
-                  (C.TValue (C.VBuiltin "lambda"),
-                   [ C.TVar member_xs; member_walk ]) ]) ])
+    let* incremented =
+      fresh b ~role:"authorized_sum_incremented" ~index:0 sum_site
     in
-    let advance_authorized =
-      Cps_builder.letcont loop_sp auth_tail_k [ auth_tail ]
-        (C.TApp
-           (C.TVar auth_self,
-            [ v loop_sp auth_tail; v sum_sp next_count ]))
-        (Cps_builder.prim loop_sp C.PTailList
-           [ v loop_sp auth_xs ] auth_tail_k)
+    let* next_count_k =
+      fresh b ~role:"authorized_sum_next_k" ~index:0 sum_site
     in
-    let membership_result =
-      Cps_builder.letcont sum_sp next_count_k [ next_count ]
-        advance_authorized
-        (Cps_builder.if_ sum_sp (v sum_sp found)
-           (Cps_builder.letcont sum_sp add_k [ incremented ]
-              (Cps_builder.cont_app sum_sp next_count_k
-                 [ v sum_sp incremented ])
-              (Cps_builder.prim sum_sp C.PAdd
-                 [ v sum_sp count; i sum_sp 1 ] add_k))
-           (Cps_builder.cont_app sum_sp next_count_k [ v sum_sp count ]))
+    let* next_count =
+      fresh b ~role:"authorized_sum_next" ~index:0 sum_site
     in
-    let auth_walk =
-      Cps_builder.letcont loop_sp auth_null_k [ auth_nil ]
-        (Cps_builder.if_ loop_sp (v loop_sp auth_nil)
-           (Cps_builder.cont_app threshold_sp threshold_k [ v sum_sp count ])
-           (Cps_builder.letcont loop_sp auth_head_k [ auth_head_data ]
-              (Cps_builder.letcont member_sp needle_k [ needle ]
-                 (Cps_builder.letcont member_sp found_k [ found ]
-                    membership_result
-                    (Cps_builder.let_ member_sp member_loop member_fix
-                       (C.TApp
-                          (C.TVar member_loop,
-                           [ v member_sp signatories ]))))
-                 (Cps_builder.prim member_sp C.PUnBData
-                    [ v loop_sp auth_head_data ] needle_k))
-              (Cps_builder.prim loop_sp C.PHeadList
-                 [ v loop_sp auth_xs ] auth_head_k)))
-        (Cps_builder.prim loop_sp C.PNullList
-           [ v loop_sp auth_xs ] auth_null_k)
+    let* auth_tail_k =
+      fresh b ~role:"authorized_tail_runtime_k" ~index:0 loop_site
     in
-    let auth_fix =
-      C.TApp
-        (C.TValue (C.VBuiltin "fix"),
-         [ C.TApp
-             (C.TValue (C.VBuiltin "lambda"),
-              [ C.TVar auth_self;
-                C.TApp
-                  (C.TValue (C.VBuiltin "lambda"),
-                   [ C.TVar auth_xs;
-                     C.TApp
-                       (C.TValue (C.VBuiltin "lambda"),
-                        [ C.TVar count; auth_walk ]) ]) ]) ])
+    let* auth_tail =
+      fresh b ~role:"authorized_tail_runtime" ~index:0 loop_site
+    in
+    let* member_loop =
+      fresh b ~role:"membership_loop" ~index:0 membership_site
+    in
+    let* member_self =
+      fresh b ~role:"membership_loop_self" ~index:0 membership_site
+    in
+    let* member_xs =
+      fresh b ~role:"membership_loop_xs" ~index:0 membership_site
+    in
+    let* member_null_k =
+      fresh b ~role:"membership_null_k" ~index:0 membership_site
+    in
+    let* member_nil =
+      fresh b ~role:"membership_is_nil" ~index:0 membership_site
+    in
+    let* member_head_k =
+      fresh b ~role:"membership_head_k" ~index:0 membership_site
+    in
+    let* member_head_data =
+      fresh b ~role:"membership_head_data" ~index:0 membership_site
+    in
+    let* actual_k =
+      fresh b ~role:"membership_unb_k" ~index:0 membership_site
+    in
+    let* actual =
+      fresh b ~role:"membership_actual" ~index:0 membership_site
+    in
+    let* equal_k =
+      fresh b ~role:"membership_equals_k" ~index:0 membership_site
+    in
+    let* equal =
+      fresh b ~role:"membership_equal" ~index:0 membership_site
+    in
+    let* member_tail_k =
+      fresh b ~role:"membership_tail_k" ~index:0 membership_site
+    in
+    let* member_tail =
+      fresh b ~role:"membership_tail" ~index:0 membership_site
     in
     let* authorized_ready_k =
       fresh b ~role:"authorized_ready_k" ~index:0 loop_site
@@ -1141,118 +1454,107 @@ let bounded_authorized_signer_count_at_least ~scope ~context_var ~authorized
     let* authorized_list =
       fresh b ~role:"authorized_list" ~index:0 loop_site
     in
-    let* authorized_list_term =
-      authorized_data_list b loop_site authorized ~index:0
-        ~k:authorized_ready_k
+    let* authorized_axis =
+      allocate_authorized_data_list_names b loop_site authorized ~index:0
     in
-    let start_authorized =
-      Cps_builder.letcont loop_sp authorized_ready_k [ authorized_list ]
-        (Cps_builder.let_ loop_sp auth_loop auth_fix
-           (C.TApp
-              (C.TVar auth_loop,
-               [ v loop_sp authorized_list; i sum_sp 0 ])))
-        authorized_list_term
+    let* validate_loop =
+      fresh b ~role:"signer_validate_loop" ~index:0 loop_site
     in
-    (* Validate the complete live signer list and its bound before evaluating
-       any authorized membership.  Duplicate runtime signers remain valid but
-       cannot increase the authorized-axis count more than once. *)
-    let* validate_loop = fresh b ~role:"signer_validate_loop" ~index:0 loop_site in
-    let* validate_self = fresh b ~role:"signer_validate_self" ~index:0 loop_site in
-    let* validate_xs = fresh b ~role:"signer_validate_xs" ~index:0 loop_site in
-    let* remaining = fresh b ~role:"signer_validate_remaining" ~index:0 loop_site in
-    let* validate_null_k = fresh b ~role:"signer_validate_null_k" ~index:0 loop_site in
-    let* validate_nil = fresh b ~role:"signer_validate_is_nil" ~index:0 loop_site in
-    let* bound_k = fresh b ~role:"signer_overflow_bound_k" ~index:0 overflow_site in
-    let* over_bound = fresh b ~role:"signer_overflow_bound" ~index:0 overflow_site in
-    let* validate_head_k = fresh b ~role:"signer_validate_head_k" ~index:0 loop_site in
-    let* validate_head = fresh b ~role:"signer_validate_head" ~index:0 loop_site in
-    let* validate_bytes_k = fresh b ~role:"signer_validate_unb_k" ~index:0 membership_site in
-    let* validate_bytes = fresh b ~role:"signer_validate_bytes" ~index:0 membership_site in
+    let* validate_self =
+      fresh b ~role:"signer_validate_self" ~index:0 loop_site
+    in
+    let* validate_xs =
+      fresh b ~role:"signer_validate_xs" ~index:0 loop_site
+    in
+    let* remaining =
+      fresh b ~role:"signer_validate_remaining" ~index:0 loop_site
+    in
+    let* validate_null_k =
+      fresh b ~role:"signer_validate_null_k" ~index:0 loop_site
+    in
+    let* validate_nil =
+      fresh b ~role:"signer_validate_is_nil" ~index:0 loop_site
+    in
+    let* bound_k =
+      fresh b ~role:"signer_overflow_bound_k" ~index:0 overflow_site
+    in
+    let* over_bound =
+      fresh b ~role:"signer_overflow_bound" ~index:0 overflow_site
+    in
+    let* validate_head_k =
+      fresh b ~role:"signer_validate_head_k" ~index:0 loop_site
+    in
+    let* validate_head =
+      fresh b ~role:"signer_validate_head" ~index:0 loop_site
+    in
+    let* validate_bytes_k =
+      fresh b ~role:"signer_validate_unb_k" ~index:0 membership_site
+    in
+    let* validate_bytes =
+      fresh b ~role:"signer_validate_bytes" ~index:0 membership_site
+    in
     let* validate_equal_k =
       fresh b ~role:"signer_validate_equals_k" ~index:0 membership_site
     in
     let* validate_equal =
       fresh b ~role:"signer_validate_equals" ~index:0 membership_site
     in
-    let* validate_tail_k = fresh b ~role:"signer_validate_tail_k" ~index:0 loop_site in
-    let* validate_tail = fresh b ~role:"signer_validate_tail" ~index:0 loop_site in
-    let* decrement_k = fresh b ~role:"signer_validate_decrement_k" ~index:0 loop_site in
-    let* remaining2 = fresh b ~role:"signer_validate_remaining2" ~index:0 loop_site in
-    let advance_validated =
-      Cps_builder.letcont loop_sp validate_tail_k [ validate_tail ]
-        (Cps_builder.letcont loop_sp decrement_k [ remaining2 ]
-           (C.TApp
-              (C.TVar validate_self,
-               [ v loop_sp validate_tail; v loop_sp remaining2 ]))
-           (Cps_builder.prim loop_sp C.PSub
-              [ v loop_sp remaining; i loop_sp 1 ] decrement_k))
-        (Cps_builder.prim loop_sp C.PTailList
-           [ v loop_sp validate_xs ] validate_tail_k)
+    let* validate_tail_k =
+      fresh b ~role:"signer_validate_tail_k" ~index:0 loop_site
     in
-    (* [PUnBData] is an intentional full-list validation, not dead
-       projection.  Feed the decoded bytes into a control dependency so the
-       UPLC dead-binding pass cannot erase a possibly-failing decode after an
-       earlier authorized signer has already satisfied membership. *)
-    let validate_decoded =
-      Cps_builder.letcont member_sp validate_equal_k [ validate_equal ]
-        (Cps_builder.if_ member_sp (v member_sp validate_equal)
-           advance_validated (Cps_builder.error member_sp reject))
-        (Cps_builder.prim member_sp C.PEqualsByteString
-           [ v member_sp validate_bytes; v member_sp validate_bytes ]
-           validate_equal_k)
+    let* validate_tail =
+      fresh b ~role:"signer_validate_tail" ~index:0 loop_site
     in
-    let validate_walk =
-      Cps_builder.letcont loop_sp validate_null_k [ validate_nil ]
-        (Cps_builder.if_ loop_sp (v loop_sp validate_nil) start_authorized
-           (Cps_builder.letcont overflow_sp bound_k [ over_bound ]
-              (Cps_builder.if_ overflow_sp (v overflow_sp over_bound)
-                 (Cps_builder.error overflow_sp overflow_reject)
-                 (Cps_builder.letcont loop_sp validate_head_k [ validate_head ]
-                    (Cps_builder.letcont member_sp validate_bytes_k
-                       [ validate_bytes ]
-                       validate_decoded
-                       (Cps_builder.prim member_sp C.PUnBData
-                          [ v loop_sp validate_head ] validate_bytes_k))
-                    (Cps_builder.prim loop_sp C.PHeadList
-                       [ v loop_sp validate_xs ] validate_head_k)))
-              (Cps_builder.prim overflow_sp C.PLte
-                 [ v loop_sp remaining; i overflow_sp 0 ] bound_k)))
-        (Cps_builder.prim loop_sp C.PNullList
-           [ v loop_sp validate_xs ] validate_null_k)
+    let* decrement_k =
+      fresh b ~role:"signer_validate_decrement_k" ~index:0 loop_site
     in
-    let validate_fix =
-      C.TApp
-        (C.TValue (C.VBuiltin "fix"),
-         [ C.TApp
-             (C.TValue (C.VBuiltin "lambda"),
-              [ C.TVar validate_self;
-                C.TApp
-                  (C.TValue (C.VBuiltin "lambda"),
-                   [ C.TVar validate_xs;
-                     C.TApp
-                       (C.TValue (C.VBuiltin "lambda"),
-                        [ C.TVar remaining; validate_walk ]) ]) ]) ])
+    let* remaining2 =
+      fresh b ~role:"signer_validate_remaining2" ~index:0 loop_site
     in
     let* at8_k = fresh b ~role:"signers_at8_k" ~index:0 loop_site in
     let* at8 = fresh b ~role:"signers_at8" ~index:0 loop_site in
-    let* sig_data_k = fresh b ~role:"signers_data_k" ~index:0 loop_site in
+    let* sig_data_k =
+      fresh b ~role:"signers_data_k" ~index:0 loop_site
+    in
     let* sig_data = fresh b ~role:"signers_data" ~index:0 loop_site in
-    let* sig_list_k = fresh b ~role:"signers_list_k" ~index:0 loop_site in
+    let* sig_list_k =
+      fresh b ~role:"signers_list_k" ~index:0 loop_site
+    in
     let* cn = context_names b loop_site in
-    let* after_field = tails b loop_site ~from_var:cn.ti_fields ~n:8 ~k:at8_k in
+    let* after_field =
+      tails b loop_site ~from_var:cn.ti_fields ~n:8 ~k:at8_k
+    in
+    let names =
+      { signatories; threshold_k; final_count; threshold_result_k;
+        threshold_result; auth_loop; auth_self; auth_xs; count; auth_null_k;
+        auth_nil; auth_head_k; auth_head_data; needle_k; needle; found_k;
+        found; add_k; incremented; next_count_k; next_count; auth_tail_k;
+        auth_tail; member_loop; member_self; member_xs; member_null_k;
+        member_nil; member_head_k; member_head_data; actual_k; actual; equal_k;
+        equal; member_tail_k; member_tail; authorized_ready_k; authorized_list;
+        authorized_axis; validate_loop; validate_self; validate_xs; remaining;
+        validate_null_k; validate_nil; bound_k; over_bound; validate_head_k;
+        validate_head; validate_bytes_k; validate_bytes; validate_equal_k;
+        validate_equal; validate_tail_k; validate_tail; decrement_k; remaining2;
+        sig_list_k }
+    in
+    let* core_terms =
+      bounded_authorized_signer_count_at_least_core ~loop_sp ~member_sp
+        ~sum_sp ~threshold_sp ~overflow_sp ~authorized ~threshold
+        ~max_signatories ~reject ~overflow_reject ~success
+        ~signatories_data:sig_data names
+    in
+    let projected_core =
+      Cps_builder.letcont loop_sp at8_k [ at8 ]
+        (Cps_builder.letcont loop_sp sig_data_k [ sig_data ]
+           core_terms.validation
+           (Cps_builder.prim loop_sp C.PHeadList
+              [ v loop_sp at8 ] sig_data_k))
+        after_field
+    in
     let core =
-      Cps_builder.letcont threshold_sp threshold_k [ final_count ] threshold_body
-        (Cps_builder.letcont loop_sp at8_k [ at8 ]
-           (Cps_builder.letcont loop_sp sig_data_k [ sig_data ]
-              (Cps_builder.letcont loop_sp sig_list_k [ signatories ]
-                 (Cps_builder.let_ loop_sp validate_loop validate_fix
-                    (C.TApp
-                       (C.TVar validate_loop,
-                        [ v loop_sp signatories; i loop_sp max_signatories ])))
-                 (Cps_builder.prim loop_sp C.PUnListData
-                    [ v loop_sp sig_data ] sig_list_k))
-              (Cps_builder.prim loop_sp C.PHeadList [ v loop_sp at8 ] sig_data_k))
-           after_field)
+      Cps_builder.letcont threshold_sp threshold_k [ final_count ]
+        core_terms.threshold_body projected_core
     in
     let* body =
       wrap_context b loop_site cn ~reject ~txinfo_validation:None ~body:core
