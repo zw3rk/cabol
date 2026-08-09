@@ -1,0 +1,495 @@
+open OUnit2
+open Cabol_karda
+open Cabol_backend
+
+module U = Cabol_uplc.Uplc_ast
+
+let karda_exe =
+  let executable =
+    if Filename.is_relative Sys.executable_name then
+      Filename.concat (Sys.getcwd ()) Sys.executable_name
+    else Sys.executable_name
+  in
+  let rec find directory =
+    let candidate = Filename.concat directory "src/karda/karda_main.exe" in
+    if Sys.file_exists candidate then candidate
+    else
+      let parent = Filename.dirname directory in
+      if parent = directory then
+        failwith
+          (Printf.sprintf
+             "K1F CLI test: could not find src/karda/karda_main.exe from %s"
+             executable)
+      else find parent
+  in
+  find (Filename.dirname executable)
+
+let fc01_source =
+  "credentials: credential' tx.outputs.address\n\
+matches: credentials = datum.beneficiary\n\
+selected: tx.outputs.value where matches\n\
+paid: +/ selected\n\
+paid_lovelace: lovelace' paid\n\
+paid_enough: paid_lovelace >= datum.amount\n\
+unlocked: tx.validity.from >= datum.deadline\n\
+claim_ok: paid_enough & unlocked\n\
+require[\"vesting claim failed\"] claim_ok"
+
+let fc03_source =
+  "authorized: [\"alice\"; \"bob\"; \"carol\"]\n\
+signed: authorized in tx.signatories\n\
+votes: int' signed\n\
+count: +/ votes\n\
+enough: count >= 2\n\
+require[\"at least two authorized signers\"] enough"
+
+let fc05_source =
+  "credentials: credential' tx.outputs.address\n\
+matches: credentials = datum.beneficiary\n\
+selected: tx.outputs.value where matches\n\
+paid: +/ selected\n\
+paid_lovelace: lovelace' paid\n\
+beneficiary_signed: datum.beneficiary in tx.signatories\n\
+custodian_signed: datum.custodian in tx.signatories\n\
+paid_enough: paid_lovelace >= datum.amount\n\
+unlocked: tx.validity.from >= datum.deadline\n\
+claim_ok: beneficiary_signed & unlocked & paid_enough\n\
+claim_action: redeemer.action = \"CLAIM\"\n\
+cancel_action: redeemer.action = \"CANCEL\"\n\
+claim_selected: claim_action & claim_ok\n\
+cancel_selected: cancel_action & custodian_signed\n\
+authorized: claim_selected | cancel_selected\n\
+require[\"vault action unauthorized\"] authorized"
+
+let beneficiary = Cabol_kernel.Types.Pub_key_hash.of_string "k1f-beneficiary"
+let custodian = Cabol_kernel.Types.Pub_key_hash.of_string "k1f-custodian"
+
+let fc01_args =
+  [ "--beneficiary"; "k1f-beneficiary"; "--minimum"; "5"; "--deadline"; "10" ]
+
+let fc05_args =
+  [ "--flagship"; "fc05"; "--beneficiary"; "k1f-beneficiary";
+    "--custodian"; "k1f-custodian"; "--minimum"; "5"; "--deadline"; "10" ]
+
+let fc01_specialization =
+  { Fc01_live.beneficiary = beneficiary; minimum = Z.of_int 5; deadline = Z.of_int 10 }
+
+let write_file path text =
+  let oc = open_out_bin path in
+  Fun.protect ~finally:(fun () -> close_out_noerr oc)
+    (fun () -> output_string oc text)
+
+let read_file path =
+  let ic = open_in_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr ic)
+    (fun () ->
+      let length = in_channel_length ic in
+      let value = Bytes.create length in
+      really_input ic value 0 length;
+      Bytes.to_string value)
+
+let remove path = try Sys.remove path with _ -> ()
+let quote = Filename.quote
+
+let with_terminal_newline text =
+  if String.length text > 0 && text.[String.length text - 1] = '\n' then text
+  else text ^ "\n"
+
+type cli_result = {
+  status : int;
+  stdout : string;
+  stderr : string;
+  artifact : string option;
+}
+
+let with_cli ?(prefix = "karda-k1f") ~source ~args ~output f =
+  let source_path = Filename.temp_file prefix ".karda" in
+  let stdout_path = source_path ^ ".stdout" in
+  let stderr_path = source_path ^ ".stderr" in
+  let output_path = source_path ^ ".uplc" in
+  write_file source_path source;
+  let command_args =
+    [ "compile"; source_path ]
+    @ (if output then [ "-o"; output_path ] else []) @ args
+  in
+  let command =
+    String.concat " "
+      ([ quote karda_exe ] @ List.map quote command_args
+       @ [ ">"; quote stdout_path; "2>"; quote stderr_path ])
+  in
+  let status = Sys.command command in
+  let result =
+    { status;
+      stdout = read_file stdout_path;
+      stderr = read_file stderr_path;
+      artifact = if Sys.file_exists output_path then Some (read_file output_path) else None }
+  in
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter remove [ source_path; stdout_path; stderr_path; output_path ])
+    (fun () -> f source_path result)
+
+let assert_artifact label expected result =
+  match result.artifact with
+  | None -> assert_failure (label ^ ": CLI emitted no artifact")
+  | Some actual ->
+      let expected =
+        if String.length expected > 0 && expected.[String.length expected - 1] = '\n'
+        then expected else expected ^ "\n"
+      in
+      assert_equal ~msg:(label ^ ": output bytes") expected actual
+
+let with_legacy_token_cli ~source f =
+  let marker_path = Filename.temp_file "karda-k1f-legacy-tokens" ".dir" in
+  let directory = marker_path ^ ".private" in
+  (try Unix.mkdir directory 0o700 with exn -> remove marker_path; raise exn);
+  let source_path = Filename.concat directory "source.karda" in
+  let output_path = Filename.concat directory "--x" in
+  let stdout_path = Filename.concat directory "stdout" in
+  let stderr_path = Filename.concat directory "stderr" in
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter remove [ source_path; stdout_path; stderr_path; output_path ];
+      (try Unix.rmdir directory with _ -> ());
+      remove marker_path)
+    (fun () ->
+      write_file source_path source;
+      let args =
+        [ "compile"; source_path; "-o"; "--x"; "--beneficiary"; "-x";
+          "--minimum"; "5"; "--deadline"; "10" ]
+      in
+      let command =
+        String.concat " "
+          ([ "cd"; quote directory; "&&"; quote karda_exe ]
+           @ List.map quote args
+           @ [ ">"; quote stdout_path; "2>"; quote stderr_path ])
+      in
+      let status = Sys.command command in
+      let result =
+        { status;
+          stdout = read_file stdout_path;
+          stderr = read_file stderr_path;
+          artifact =
+            if Sys.file_exists output_path then Some (read_file output_path)
+            else None }
+      in
+      f source_path result)
+
+let with_legacy_flagship_output_cli ~source f =
+  let marker_path = Filename.temp_file "karda-k1f-flagship-output" ".dir" in
+  let directory = marker_path ^ ".private" in
+  (try Unix.mkdir directory 0o700 with exn -> remove marker_path; raise exn);
+  let source_path = Filename.concat directory "fc03_source.karda" in
+  let output_path = Filename.concat directory "--flagship" in
+  let stdout_path = Filename.concat directory "stdout" in
+  let stderr_path = Filename.concat directory "stderr" in
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter remove [ source_path; output_path; stdout_path; stderr_path ];
+      (try Unix.rmdir directory with _ -> ());
+      remove marker_path)
+    (fun () ->
+      write_file source_path source;
+      let args = [ "compile"; "fc03_source.karda"; "-o"; "--flagship" ] in
+      let command =
+        String.concat " "
+          ([ "cd"; quote directory; "&&"; quote karda_exe ]
+           @ List.map quote args
+           @ [ ">"; quote stdout_path; "2>"; quote stderr_path ])
+      in
+      let status = Sys.command command in
+      let result =
+        { status;
+          stdout = read_file stdout_path;
+          stderr = read_file stderr_path;
+          artifact =
+            if Sys.file_exists output_path then Some (read_file output_path)
+            else None }
+      in
+      f source_path result)
+
+let artifact_of_outcome label (outcome : Compile.compile_outcome) =
+  match outcome.artifacts with
+  | Some artifact -> artifact
+  | None ->
+      assert_failure
+        (label ^ ": no artifact: "
+         ^ String.concat "; " (List.map Diagnostic.to_string outcome.diagnostics))
+
+let contains_sub ~sub text =
+  let n = String.length sub in
+  let m = String.length text in
+  let rec loop index =
+    index + n <= m
+    && (String.sub text index n = sub || loop (index + 1))
+  in
+  n = 0 || loop 0
+
+let test_compatibility_controls _ctx =
+  let cases =
+    [ ("legacy TABLE artifact", "TABLE t\nROW alice 10\nROW bob 20\nTHRESHOLD 25\n",
+       [], true, "stamp=[HOST-FOLD] ok\n",
+       "CPS optimizations: 1 substitutions\n\
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: tl_22_0\n\
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: ctx_0\n\
+warning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: ctx_0\n", None);
+      ("canonical FC03 artifact", fc03_source, [], true, "stamp=[RESIDUAL-SC] ok\n", "", None);
+      ("configured FC01", fc01_source, fc01_args,
+       true, "stamp=[RESIDUAL-SC] ok\n", "CPS optimizations: 1 substitutions\n",
+       Some fc01_specialization);
+      ("legacy TABLE stdout", "TABLE t\nROW alice 10\nROW bob 20\nTHRESHOLD 25\n",
+       [], false, "stamp=[HOST-FOLD] ok\n",
+       "CPS optimizations: 1 substitutions\n\
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: tl_22_0\n\
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: ctx_0\n\
+warning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: ctx_0\n", None);
+      ("canonical FC03 stdout", fc03_source, [], false, "stamp=[RESIDUAL-SC] ok\n", "", None);
+      ("configured FC01 stdout", fc01_source, fc01_args,
+       false, "stamp=[RESIDUAL-SC] ok\n", "CPS optimizations: 1 substitutions\n",
+       Some fc01_specialization) ]
+  in
+  List.iter
+    (fun (label, source, args, output, expected_stamp, expected_stderr, specialization) ->
+      with_cli ~source ~args ~output (fun path result ->
+        assert_equal ~msg:(label ^ ": exit") 0 result.status;
+        let expected_uplc =
+          if output then
+            (artifact_of_outcome (label ^ " direct")
+               (match specialization with
+                | None -> Surface.compile_auto ~path source
+                | Some specialization ->
+                    Surface.compile_auto ~path
+                      ~fc01_specialization:specialization source)).uplc_text
+          else
+            let value = ref None in
+            with_cli ~source ~args ~output:true (fun _path artifact_result ->
+              assert_equal ~msg:(label ^ ": artifact-mode exit") 0 artifact_result.status;
+              assert_equal ~msg:(label ^ ": artifact-mode stdout") expected_stamp
+                artifact_result.stdout;
+              assert_equal ~msg:(label ^ ": artifact-mode stderr") expected_stderr
+                artifact_result.stderr;
+              value := artifact_result.artifact);
+            match !value with
+            | Some artifact -> artifact
+            | None -> assert_failure (label ^ ": artifact-mode emitted no artifact")
+        in
+        let expected_stdout =
+          if output then expected_stamp
+          else with_terminal_newline expected_uplc ^ expected_stamp
+        in
+        assert_equal ~printer:(fun value -> Printf.sprintf "%S" value)
+          ~msg:(label ^ ": stdout") expected_stdout result.stdout;
+        assert_equal ~msg:(label ^ ": stderr") expected_stderr result.stderr;
+        if output then assert_artifact label expected_uplc result
+        else assert_bool (label ^ ": no output artifact") (result.artifact = None);
+        ))
+    cases
+
+let test_legacy_token_compatibility _ctx =
+  with_legacy_token_cli ~source:fc01_source (fun path result ->
+    assert_equal 0 result.status;
+    assert_equal "stamp=[RESIDUAL-SC] ok\n" result.stdout;
+    assert_equal "CPS optimizations: 1 substitutions\n" result.stderr;
+    let specialization =
+      { Fc01_live.beneficiary =
+          Cabol_kernel.Types.Pub_key_hash.of_string "-x";
+        minimum = Z.of_int 5; deadline = Z.of_int 10 }
+    in
+    let direct =
+      artifact_of_outcome "legacy token direct"
+        (Surface.compile_auto ~path ~fc01_specialization:specialization fc01_source)
+    in
+    assert_artifact "legacy -o --x / --beneficiary -x" direct.uplc_text result)
+
+let test_fc03_flagship_output_compatibility _ctx =
+  with_legacy_flagship_output_cli ~source:fc03_source (fun path result ->
+    assert_equal ~msg:"FC03 -o --flagship exit" 0 result.status;
+    assert_equal ~msg:"FC03 -o --flagship stdout" "stamp=[RESIDUAL-SC] ok\n"
+      result.stdout;
+    assert_equal ~msg:"FC03 -o --flagship stderr" "" result.stderr;
+    let direct =
+      artifact_of_outcome "FC03 direct public artifact"
+        (Surface.compile_auto ~path fc03_source)
+    in
+    assert_artifact "FC03 -o --flagship artifact" direct.uplc_text result)
+
+let test_flagship_in_legacy_value_positions _ctx =
+  let cases =
+    [ ([ "--beneficiary"; "--flagship" ],
+       "karda compile: --beneficiary requires an argument");
+      ([ "--minimum"; "--flagship" ],
+       "karda compile: --minimum requires an argument");
+      ([ "--deadline"; "--flagship" ],
+       "karda compile: --deadline requires an argument") ]
+  in
+  List.iter
+    (fun (args, expected) ->
+      with_cli ~source:"" ~args ~output:false (fun _path result ->
+        assert_equal ~msg:(expected ^ " exit") 1 result.status;
+        assert_equal ~msg:(expected ^ " stdout") "" result.stdout;
+        assert_equal ~msg:(expected ^ " stderr") (expected ^ "\n") result.stderr;
+        assert_bool (expected ^ " no artifact") (result.artifact = None)))
+    cases
+let data_i value = U.I (Z.of_int value)
+let data_b value = U.B (Bytes.of_string value)
+let data_list values = U.DataList values
+
+let teaching_output hash amount =
+  Cabol_kernel.Sc_fixture.data_teaching_txout
+    ~address:(Cabol_kernel.Types.Pub_key_hash.to_string hash) ~lovelace:amount ()
+
+let teaching_context ~action_tag ~outputs ~signers ~validity_from =
+  let empty = data_list [] in
+  let valid = Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:validity_from () in
+  let txinfo =
+    U.Constr
+      (Z.zero,
+       [ empty; empty; data_list outputs; empty; empty; empty; empty; valid;
+         data_list signers; empty; empty; empty; empty; empty; empty; empty ])
+  in
+  U.Constr (Z.zero, [ txinfo; action_tag; U.Constr (Z.zero, []) ])
+
+let claim_context ?(outputs = [ teaching_output beneficiary 5 ])
+    ?(signers = [ data_b (Cabol_kernel.Types.Pub_key_hash.to_string beneficiary) ])
+    ?(validity_from = 10) ?(action_tag = data_i 1) () =
+  teaching_context ~action_tag ~outputs ~signers ~validity_from
+
+let cancel_context ?(signers = [ data_b (Cabol_kernel.Types.Pub_key_hash.to_string custodian) ])
+    ?(action_tag = data_i 2) () =
+  teaching_context ~action_tag ~outputs:[] ~signers ~validity_from:0
+
+let test_fc05_cli_positive_and_live_matrix _ctx =
+  with_cli ~source:fc05_source ~args:fc05_args ~output:true (fun path result ->
+    assert_equal 0 result.status;
+    assert_equal "stamp=[RESIDUAL-SC] ok\n" result.stdout;
+    assert_equal "CPS optimizations: 1 substitutions\n" result.stderr;
+    let direct = artifact_of_outcome "FC05 direct public artifact"
+        (Surface.compile_auto ~path
+           ~fc05_specialization:
+             { Fc05_live.beneficiary = beneficiary; custodian;
+               minimum = Z.of_int 5; deadline = Z.of_int 10 }
+           fc05_source)
+    in
+    assert_artifact "FC05 CLI/direct" direct.uplc_text result;
+    let stranger = Cabol_kernel.Types.Pub_key_hash.of_string "k1f-stranger" in
+    let cases =
+      [ ("Claim accept", true, claim_context ());
+        ("Claim early reject", false, claim_context ~validity_from:9 ());
+        ("Claim wrong signer reject", false,
+         claim_context ~signers:[ data_b (Cabol_kernel.Types.Pub_key_hash.to_string stranger) ] ());
+        ("Claim underpay reject", false, claim_context ~outputs:[ teaching_output beneficiary 4 ] ());
+        ("Cancel custodian accept", true, cancel_context ());
+        ("Cancel wrong signer reject", false,
+         cancel_context ~signers:[ data_b (Cabol_kernel.Types.Pub_key_hash.to_string stranger) ] ());
+        ("Unknown action reject", false, claim_context ~action_tag:(data_i 99) ()) ]
+    in
+    List.iter
+      (fun (label, expected, context) ->
+        let outcome = Eval_reference.evaluate_validator_with_data direct context in
+        assert_equal ~msg:label expected (Eval_reference.is_unit_success outcome))
+      cases;
+    let stranger_bytes =
+      Cabol_uplc.Uplc_pp.hex_of_bytes
+        (Bytes.of_string (Cabol_kernel.Types.Pub_key_hash.to_string stranger))
+    in
+    assert_bool "FC05 runtime-only stranger absent"
+      (not (contains_sub ~sub:stranger_bytes direct.uplc_text)))
+
+let test_compile_option_diagnostics _ctx =
+  let cases =
+    [ ([ "--flagship" ], "karda compile: --flagship requires an argument");
+      ([ "--flagship"; "fc01" ],
+       "karda compile: --flagship fc01 is not accepted; omit --flagship for the compatible FC01 form");
+      ([ "--flagship"; "wat" ],
+       "karda compile: unknown flagship \"wat\" (expected fc05)");
+      ([ "--flagship"; "fc05"; "--flagship"; "fc05" ],
+       "karda compile: duplicate --flagship");
+      ([ "--flagship"; "fc05"; "--beneficiary"; "b"; "--minimum"; "1"; "--deadline"; "2" ],
+       "karda compile: --flagship fc05 requires --beneficiary, --custodian, --minimum, and --deadline");
+      ([ "--custodian"; "c" ],
+       "karda compile: unknown flag \"--custodian\"");
+      ([ "--flagship"; "fc05"; "--custodian"; "c"; "--custodian"; "d" ],
+       "karda compile: duplicate --custodian");
+      ([ "--flagship"; "fc05"; "--beneficiary"; "b"; "--custodian"; "c";
+         "--minimum"; "1"; "--deadline"; "2"; "--unknown" ],
+       "karda compile: unknown flag \"--unknown\"");
+      ([ "--beneficiary"; "b"; "--beneficiary"; "c"; "--minimum"; "1"; "--deadline"; "2" ],
+       "karda compile: duplicate --beneficiary");
+      ([ "--beneficiary"; "b"; "--minimum"; "1"; "--minimum"; "2"; "--deadline"; "2" ],
+       "karda compile: duplicate --minimum");
+      ([ "--beneficiary"; "b"; "--minimum"; "1"; "--deadline"; "2"; "--deadline"; "3" ],
+       "karda compile: duplicate --deadline");
+      ([ "--beneficiary"; "b"; "--minimum"; "1" ],
+       "karda compile: --beneficiary, --minimum, and --deadline must be supplied together");
+      ([ "--beneficiary"; "--minimum" ],
+       "karda compile: --beneficiary requires an argument");
+      ([ "--custodian"; "--minimum" ],
+       "karda compile: unknown flag \"--custodian\"");
+      ([ "--minimum"; "--deadline" ],
+       "karda compile: --minimum requires an argument");
+      ([ "--deadline"; "--beneficiary" ],
+       "karda compile: --deadline requires an argument");
+      ([ "--minimum"; "nope" ],
+       "karda compile: --minimum expects an integer, got \"nope\"");
+      ([ "--deadline"; "nope" ],
+       "karda compile: --deadline expects an integer, got \"nope\"");
+      ([ "--beneficiary"; ""; "--minimum"; "1"; "--deadline"; "2" ],
+       "karda compile: --beneficiary requires a nonempty PKH");
+      ([ "--flagship"; "fc05"; "--beneficiary"; "b"; "--custodian"; "";
+         "--minimum"; "1"; "--deadline"; "2" ],
+       "karda compile: --custodian requires a nonempty PKH");
+      ([ "--bogus" ], "karda compile: unknown flag \"--bogus\"");
+      ([ "another.karda" ], "karda compile: unexpected extra argument") ]
+  in
+  List.iter
+    (fun (args, expected) ->
+      with_cli ~source:"" ~args ~output:false (fun _path result ->
+        assert_equal ~msg:expected 1 result.status;
+        assert_equal ~msg:(expected ^ " stdout") "" result.stdout;
+        assert_equal ~msg:(expected ^ " stderr") (expected ^ "\n") result.stderr;
+        assert_bool (expected ^ " no artifact") (result.artifact = None)))
+    cases
+
+let assert_fail_closed label result =
+  assert_equal ~msg:(label ^ " exit") 1 result.status;
+  assert_equal ~msg:(label ^ " stdout") "" result.stdout;
+  assert_bool (label ^ " located KARD diagnostic")
+    (String.length result.stderr > 0
+     && contains_sub ~sub:"KARD-E" result.stderr
+     && String.length result.stderr >= 5
+     && contains_sub ~sub:"line " result.stderr);
+  assert_bool (label ^ " no artifact") (result.artifact = None)
+
+let test_fc05_structural_dispatch_negatives _ctx =
+  List.iter
+    (fun (label, source, prefix) ->
+      with_cli ~prefix ~source ~args:fc05_args ~output:true
+        (fun _path result -> assert_fail_closed label result))
+    [ ("FC05 on FC01", fc01_source, "karda-k1f-fc01");
+      ("FC05 on FC03", fc03_source, "karda-k1f-fc03");
+      ("FC05 on ordinary misleading source",
+       "note: \"CLAIM CANCEL\"\n", "misleading-fc05-CLAIM-CANCEL") ]
+
+let test_fc05_semantic_integer_diagnostic _ctx =
+  let args =
+    [ "--flagship"; "fc05"; "--beneficiary"; "k1f-beneficiary";
+      "--custodian"; "k1f-custodian"; "--minimum"; "-1"; "--deadline"; "10" ]
+  in
+  with_cli ~source:fc05_source ~args ~output:true (fun _path result ->
+    assert_fail_closed "FC05 negative minimum" result;
+    assert_bool "FC05 negative minimum uses live range diagnostic"
+      (contains_sub ~sub:"KARD-E2452" result.stderr))
+
+let suite =
+  "k1f-fc05-cli" >::: [
+    "compatibility controls" >:: test_compatibility_controls;
+    "legacy token compatibility" >:: test_legacy_token_compatibility;
+    "FC03 flagship output compatibility" >:: test_fc03_flagship_output_compatibility;
+    "flagship in legacy value positions" >:: test_flagship_in_legacy_value_positions;
+    "FC05 positive and live matrix" >:: test_fc05_cli_positive_and_live_matrix;
+    "compile option diagnostics" >:: test_compile_option_diagnostics;
+    "FC05 structural dispatch negatives" >:: test_fc05_structural_dispatch_negatives;
+    "FC05 semantic integer diagnostic" >:: test_fc05_semantic_integer_diagnostic ]
+
+let () = run_test_tt_main suite
