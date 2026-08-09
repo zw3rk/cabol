@@ -636,7 +636,8 @@ let run_goal relations analysis
                   goal_span = scheduled.goal.span;
                   predicate = "<comparison>";
                   row_id =
-                    Printf.sprintf "comparison:>=:left=%s:right=%s:source=%d"
+                    Printf.sprintf "comparison:%s:left=%s:right=%s:source=%d"
+                      (Syntax.string_of_comparison_operator check.operator)
                       (Z.to_string check.left) (Z.to_string check.right)
                       check.source_index;
                   proof =

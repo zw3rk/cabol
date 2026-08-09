@@ -115,6 +115,7 @@ type token_kind =
   | Double_colon
   | Question
   | Greater_equal
+  | Less_equal
   | Eof
 type token = {
   kind : token_kind;
@@ -291,6 +292,15 @@ let lex ?(filename = "<string>") source =
               ~end_column:(column + 2) Greater_equal
           in
           scan (i + 2) line (column + 2) (tok :: acc)
+      | '<' when i + 1 < length && source.[i + 1] = '=' ->
+          let tok =
+            token ~filename ~start_line:line ~start_column:column ~end_line:line
+              ~end_column:(column + 2) Less_equal
+          in
+          scan (i + 2) line (column + 2) (tok :: acc)
+      | '<' ->
+          lex_fail (point_span filename line column)
+            "invalid character `<`: expected the `<=` comparison operator"
       | '-' when i + 1 < length && is_digit source.[i + 1] ->
           let rec digits j =
             if j < length && is_digit source.[j] then digits (j + 1) else j
@@ -373,6 +383,7 @@ let token_name = function
   | Double_colon -> "`::`"
   | Question -> "question mark `?`"
   | Greater_equal -> "`>=`"
+  | Less_equal -> "`<=`"
   | Eof -> "end of input"
 let expect parser predicate description =
   let tok = current parser in
@@ -414,6 +425,7 @@ let is_token kind wanted =
   | Double_colon, Double_colon
   | Question, Question
   | Greater_equal, Greater_equal
+  | Less_equal, Less_equal
   | Eof, Eof -> true
   | _ -> false
 let parse_integer span text =
@@ -589,9 +601,9 @@ let looks_like_compound_comparison parser =
     match token_at parser offset with
     | Some Left_paren -> scan (offset + 1) (depth + 1)
     | Some Right_paren when depth = 1 ->
-        is_token
-          (Option.value (token_at parser (offset + 1)) ~default:Eof)
-          Greater_equal
+        (match Option.value (token_at parser (offset + 1)) ~default:Eof with
+         | Greater_equal | Less_equal -> true
+         | _ -> false)
     | Some Right_paren when depth > 1 -> scan (offset + 1) (depth - 1)
     | Some _ when depth > 0 -> scan (offset + 1) depth
     | _ -> false
@@ -604,8 +616,15 @@ let comparison_placeholder span =
 let parse_comparison_goal parser ~negated ~start_span =
   let left = parse_term parser in
   let operator_tok =
-    expect parser (function Greater_equal -> true | _ -> false)
-      "`>=` comparison operator"
+    expect parser
+      (function Greater_equal | Less_equal -> true | _ -> false)
+      "`>=` or `<=` comparison operator"
+  in
+  let operator : comparison_operator =
+    match operator_tok.kind with
+    | Greater_equal -> Greater_equal
+    | Less_equal -> Less_equal
+    | _ -> fail operator_tok.span "expected a comparison operator"
   in
   let right = parse_term parser in
   let comparison_span =
@@ -615,7 +634,7 @@ let parse_comparison_goal parser ~negated ~start_span =
     located
       {
         left;
-        operator = located (Greater_equal : comparison_operator) operator_tok.span;
+        operator = located operator operator_tok.span;
         right;
       }
       comparison_span

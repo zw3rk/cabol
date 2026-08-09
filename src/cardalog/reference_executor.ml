@@ -531,8 +531,10 @@ and explain_aggregate_observation indent (check : aggregate_check) =
 and explain_comparison_observation indent (check : comparison_check) =
   let p = String.make indent ' ' in
   [ Printf.sprintf
-      "%scomparison-observation left=%s operator=>= right=%s source_index=%d passed=%b goal_span=%s comparison_span=%s"
-      p (Z.to_string check.left) (Z.to_string check.right) check.source_index
+      "%scomparison-observation left=%s operator=%s right=%s source_index=%d passed=%b goal_span=%s comparison_span=%s"
+      p (Z.to_string check.left)
+      (Syntax.string_of_comparison_operator check.operator)
+      (Z.to_string check.right) check.source_index
       check.passed (span_str check.goal_span) (span_str check.comparison_span) ]
 
 let explain result =
@@ -607,8 +609,10 @@ let explain result =
     List.map
       (fun (check : comparison_check) ->
         Printf.sprintf
-          "comparison-check left=%s operator=>= right=%s source_index=%d passed=%b goal_span=%s comparison_span=%s"
-          (Z.to_string check.left) (Z.to_string check.right) check.source_index
+          "comparison-check left=%s operator=%s right=%s source_index=%d passed=%b goal_span=%s comparison_span=%s"
+          (Z.to_string check.left)
+          (Syntax.string_of_comparison_operator check.operator)
+          (Z.to_string check.right) check.source_index
           check.passed (span_str check.goal_span) (span_str check.comparison_span))
       result.comparison_checks
   in
@@ -618,7 +622,7 @@ let explain result =
        "observed-call determinism validation Supported";
        "planner-certified terminal Count/Sum execution Supported only for positive, finite, acyclic aggregate rules over stable Set/Bag tables";
        "aggregate observed evidence: every executed Count/Sum yields exactly one solution";
-       "planner-certified positive Integer >= comparison execution Supported with exact Z arithmetic";
+       "planner-certified positive Integer comparison execution Supported with exact Z arithmetic";
        "cardano_analysis retained; Planner available as cardano_analysis.planner";
        "source, external, derived, Count, and comparison provenance rendered recursively";
        "source Query execution Deferred";

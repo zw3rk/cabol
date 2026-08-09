@@ -388,7 +388,6 @@ let evaluate_comparison substitution (scheduled : Planner.scheduled_goal) =
        && checked.source = source.node && checked.span = source.span
        && checked.left = evidence.left && checked.right = evidence.right
        && checked.operator = evidence.operator
-       && evidence.operator = Syntax.Greater_equal
        && checked.left.typ = Checked.Integer
        && checked.right.typ = Checked.Integer
        && evidence.left_type = Checked.Integer
@@ -404,7 +403,11 @@ let evaluate_comparison substitution (scheduled : Planner.scheduled_goal) =
   in
   let* left = comparison_integer substitution checked.left in
   let* right = comparison_integer substitution checked.right in
-  let passed = Z.compare left right >= 0 in
+  let passed =
+    match evidence.operator with
+    | Syntax.Greater_equal -> Z.compare left right >= 0
+    | Syntax.Less_equal -> Z.compare left right <= 0
+  in
   Ok
     {
       left;
@@ -478,7 +481,8 @@ let execute_rule relations (rule : Planner.rule_plan) =
     List.mapi (fun scheduled_index goal -> (scheduled_index, goal)) rule.goals
   in
   let comparison_row_id (check : comparison_check) =
-    Printf.sprintf "comparison:>=:left=%s:right=%s:source=%d"
+    Printf.sprintf "comparison:%s:left=%s:right=%s:source=%d"
+      (Syntax.string_of_comparison_operator check.operator)
       (Z.to_string check.left) (Z.to_string check.right) check.source_index
   in
   let rec goal_steps states comparisons = function

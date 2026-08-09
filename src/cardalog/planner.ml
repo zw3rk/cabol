@@ -510,8 +510,6 @@ let comparison_for (_declarations : (Checked.declaration * Syntax.span) StringMa
       else if goal.aggregate <> None then fail "comparison carries an aggregate marker"
       else if comparison.source <> source.node then
         fail "checked comparison does not agree with its located source"
-      else if comparison.operator <> Syntax.Greater_equal then
-        fail "planner comparison operator is not the supported `>=` operator"
       else if comparison.span <> source.span then
         fail "checked comparison span does not agree with its source span"
       else if comparison.left.typ <> Checked.Integer
