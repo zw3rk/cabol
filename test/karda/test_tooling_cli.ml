@@ -339,15 +339,15 @@ let assert_json_report label stdout expected_flagship expected_config_keys =
   (match expected_flagship with
    | "fc01" ->
        assert_site label
-         "a4g_x6bx61x72x64x61x2dx66x63x30x31x2dx6cx69x76x65_x73x65x6cx65x63x74x65x64_x70x61x69x64x5fx6fx75x74x70x75x74x73x5fx61x74x32_0"
-         filename 3 3 10 40 sites
+         "a4g_x6bx61x72x64x61x2dx66x63x30x31x2dx6cx69x76x65_x70x72x6fx6ax65x63x74x69x6fx6ex2dx66x75x73x65x64_x70x61x69x64x5fx6fx75x74x70x75x74x73x5fx6cx69x73x74_0"
+         filename 1 5 13 29 sites
    | "fc03" ->
        assert_site label
          "a4g_x6bx61x72x64x61x2dx66x63x30x33x2dx6cx69x76x65_x73x69x67x6ex65x64x2dx6cx69x76x65x2dx66x75x73x65x64_x73x69x67x6ex65x72x73x5fx6cx69x73x74_0"
          filename 2 2 8 36 sites
    | "fc05" ->
        assert_site label
-         "a4g_x6bx61x72x64x61x2dx66x63x30x35x2dx6cx69x76x65_x72x65x64x65x65x6dx65x72x2dx70x72x6fx6ax65x63x74x69x6fx6ex2dx66x75x73x65x64_x72x65x64x65x65x6dx65x72x5fx63x6fx6ex74x65x78x74x5fx70x61x69x72_0"
+         "a4g_x6bx61x72x64x61x2dx66x63x30x35x2dx6cx69x76x65_x72x65x64x65x65x6dx65x72x2dx70x72x6fx6ax65x63x74x69x6fx6ex2dx66x75x73x65x64_x72x65x64x65x65x6dx65x72x5fx69x6ex74_0"
          filename 11 12 14 41 sites
    | _ -> assert_failure "unknown flagship in source-site assertions");
   let cost = required_json label "cost" json in
@@ -448,11 +448,11 @@ let test_canonical_reports _ctx =
                 assert_contains (name ^ " exact site text")
                   (match name with
                    | "fc01" ->
-                       "post_fusion site=\"a4g_x6bx61x72x64x61x2dx66x63x30x31x2dx6cx69x76x65_x73x65x6cx65x63x74x65x64_x70x61x69x64x5fx6fx75x74x70x75x74x73x5fx61x74x32_0\" loc=\"" ^ input_path ^ ":3:10-3:40\""
+                       "post_fusion site=\"a4g_x6bx61x72x64x61x2dx66x63x30x31x2dx6cx69x76x65_x70x72x6fx6ax65x63x74x69x6fx6ex2dx66x75x73x65x64_x70x61x69x64x5fx6fx75x74x70x75x74x73x5fx6cx69x73x74_0\" loc=\"" ^ input_path ^ ":1:13-5:29\""
                    | "fc03" ->
                        "post_fusion site=\"a4g_x6bx61x72x64x61x2dx66x63x30x33x2dx6cx69x76x65_x73x69x67x6ex65x64x2dx6cx69x76x65x2dx66x75x73x65x64_x73x69x67x6ex65x72x73x5fx6cx69x73x74_0\" loc=\"" ^ input_path ^ ":2:8-2:36\""
                    | "fc05" ->
-                       "post_fusion site=\"a4g_x6bx61x72x64x61x2dx66x63x30x35x2dx6cx69x76x65_x72x65x64x65x65x6dx65x72x2dx70x72x6fx6ax65x63x74x69x6fx6ex2dx66x75x73x65x64_x72x65x64x65x65x6dx65x72x5fx63x6fx6ex74x65x78x74x5fx70x61x69x72_0\" loc=\"" ^ input_path ^ ":11:14-12:41\""
+                       "post_fusion site=\"a4g_x6bx61x72x64x61x2dx66x63x30x35x2dx6cx69x76x65_x72x65x64x65x65x6dx65x72x2dx70x72x6fx6ax65x63x74x69x6fx6ex2dx66x75x73x65x64_x72x65x64x65x65x6dx65x72x5fx69x6ex74_0\" loc=\"" ^ input_path ^ ":11:14-12:41\""
                    | _ -> assert_failure "unknown flagship in exact text assertion") stdout;
                 List.iter (fun evidence -> assert_contains (name ^ " config text") evidence stdout)
                   (match name with
