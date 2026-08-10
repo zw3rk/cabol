@@ -14,6 +14,7 @@ open Transform_context
 module Error = Transform_error
 module Utils = Transform_utils
 module ListUpdate = Transform_utils.ListUpdate
+module H = Transform_v3_helpers
 
 (* Import commonly used functions *)
 let fresh_var = Utils.fresh_var
@@ -4649,8 +4650,8 @@ let wrap_txinfo_field_caches ctx ~txinfo_var body =
     ScriptContext   = Constr 0 [TxInfo, Redeemer, ScriptInfo]
     MintingScript   = Constr 0 [CurrencySymbol]
     SpendingScript  = Constr 1 [TxOutRef, Maybe Datum]
-    CertifyingScript= Constr 2 [Integer, TxCert]
-    RewardingScript = Constr 3 [Credential]
+    RewardingScript = Constr 2 [Credential]
+    CertifyingScript= Constr 3 [Integer, TxCert]
     VotingScript    = Constr 4 [Voter]
     ProposingScript = Constr 5 [Integer, ProposalProcedure]
 
@@ -4664,6 +4665,7 @@ let wrap_txinfo_field_caches ctx ~txinfo_var body =
     chain so each binding sees txInfo in scope. *)
 let generate_v3_preamble ctx (purpose : script_purpose) linkage_param_names
                           ?(ref_input_bindings = []) body =
+  let module P = Cabol_common.Plutus_v3 in
   let assignments = assign_linkage_roles linkage_param_names in
   let ctx_var = find_role_name assignments LContext "v3ctx" in
   let rdr_var = find_role_name assignments LRedeemer "v3redeemer" in
@@ -4679,113 +4681,137 @@ let generate_v3_preamble ctx (purpose : script_purpose) linkage_param_names
   in
   let body = wrap_txinfo_field_caches ctx ~txinfo_var:ctx_var body in
 
-  (* ScriptInfo destructuring (purpose-specific) *)
+  let validate_constr ~data_var ~pair_var ~tag_var ~fields_var ~tag
+      ~tag_error ~body =
+    bind_primop PUnConstrData [TVar data_var] pair_var (
+      bind_primop PFstPair [TVar pair_var] tag_var (
+        let tag_equal = fresh_var "v3_shape_tag_equal" in
+        bind_primop PEq [TVar tag_var; mk_value (VInt tag)] tag_equal
+          (TIf (TVar tag_equal,
+             bind_primop PSndPair [TVar pair_var] fields_var
+               body,
+             TError tag_error))))
+  in
+
+  (* ScriptInfo destructuring (purpose-specific).  Each branch validates the
+     selected purpose tag and exact field count before decoding its fields. *)
   let with_scriptinfo body =
     match purpose with
     | Spending ->
-      (* SpendingScript = Constr 1 [TxOutRef(0), MaybeDatum(1)] *)
-      bind_primop PUnConstrData [TVar "v3_scriptInfo"] "v3_si_pair" (
-        bind_primop PSndPair [TVar "v3_si_pair"] "v3_si_fields" (
-          bind_primop PHeadList [TVar "v3_si_fields"] "CURRENT-SPENDING-UTXO" (
-            bind_primop PTailList [TVar "v3_si_fields"] "v3_si_tail" (
-              bind_primop PHeadList [TVar "v3_si_tail"] "v3_maybeDatum" (
-                bind_primop PUnConstrData [TVar "v3_maybeDatum"] "v3_md_pair" (
-                  bind_primop PSndPair [TVar "v3_md_pair"] "v3_md_fields" (
-                    bind_primop PHeadList [TVar "v3_md_fields"] datum_var
-                      body
-                  )
-                )
-              )
-            )
-          )
-        )
-      )
+      (* SpendingScript = Constr 1 [TxOutRef(0), MaybeDatum(1)].  The
+         canonical preamble requires Just and deliberately keeps Nothing
+         unsupported in this slice. *)
+      validate_constr ~data_var:"v3_scriptInfo" ~pair_var:"v3_si_pair"
+        ~tag_var:"v3_si_tag" ~fields_var:"v3_si_fields"
+        ~tag:P.ScriptInfo.spending_tag
+        ~tag_error:"S-02A: invalid Spending ScriptInfo tag"
+        ~body:(H.validate_exact_list_with_fields
+          ~from_var:"v3_si_fields" ~expected:2
+          ~fields:[(0, "CURRENT-SPENDING-UTXO"); (1, "v3_maybeDatum")]
+          ~reject:"S-02A: invalid Spending ScriptInfo arity"
+          (validate_constr ~data_var:"v3_maybeDatum" ~pair_var:"v3_md_pair"
+             ~tag_var:"v3_md_tag" ~fields_var:"v3_md_fields"
+             ~tag:P.Maybe.just_tag
+             ~tag_error:"S-02A: Spending datum is not Just"
+             ~body:(H.validate_exact_list_with_fields
+               ~from_var:"v3_md_fields" ~expected:1
+               ~fields:[(0, datum_var)]
+               ~reject:"S-02A: invalid Spending Just arity" body)))
     | Minting ->
-      (* MintingScript = Constr 0 [CurrencySymbol]
-         Extract the minting script's own currency symbol and bind it
-         to CURRENT-POLICY-ID so contracts can reference it directly. *)
-      bind_primop PUnConstrData [TVar "v3_scriptInfo"] "v3_mint_pair" (
-        bind_primop PSndPair [TVar "v3_mint_pair"] "v3_mint_fields" (
-          bind_primop PHeadList [TVar "v3_mint_fields"] "CURRENT-POLICY-ID"
-            body
-        )
-      )
+      (* MintingScript = Constr 0 [CurrencySymbol].  Keep the public role as
+         Data, but check and re-wrap its required bytestring payload. *)
+      validate_constr ~data_var:"v3_scriptInfo" ~pair_var:"v3_mint_pair"
+        ~tag_var:"v3_mint_tag" ~fields_var:"v3_mint_fields"
+        ~tag:P.ScriptInfo.minting_tag
+        ~tag_error:"S-02A: invalid Minting ScriptInfo tag"
+        ~body:(H.validate_exact_list_with_fields
+          ~from_var:"v3_mint_fields" ~expected:1
+          ~fields:[(0, "v3_mint_currency_data")]
+          ~reject:"S-02A: invalid Minting ScriptInfo arity"
+          (bind_primop PUnBData [TVar "v3_mint_currency_data"]
+             "v3_mint_currency_bytes"
+             (bind_primop PBData [TVar "v3_mint_currency_bytes"]
+                "CURRENT-POLICY-ID" body)))
     | Certifying ->
-      (* CertifyingScript = Constr 2 [Integer cert_index, TxCert]
+      (* CertifyingScript = Constr 3 [Integer cert_index, TxCert]
          Bind CURRENT-CERT-INDEX as a raw (already-unwrapped) integer
          so contracts can use it directly in arithmetic / comparison.
          Bind CURRENT-CERTIFICATE as raw Data (the cert Constr); the
          contract can destructure it with the usual Data primops. *)
-      bind_primop PUnConstrData [TVar "v3_scriptInfo"] "v3_cert_pair" (
-        bind_primop PSndPair [TVar "v3_cert_pair"] "v3_cert_fields" (
-          bind_primop PHeadList [TVar "v3_cert_fields"] "v3_cert_idx_data" (
-            bind_primop PUnIData [TVar "v3_cert_idx_data"] "CURRENT-CERT-INDEX" (
-              bind_primop PTailList [TVar "v3_cert_fields"] "v3_cert_tail" (
-                bind_primop PHeadList [TVar "v3_cert_tail"] "CURRENT-CERTIFICATE"
-                  body
-              )
-            )
-          )
-        )
-      )
+      validate_constr ~data_var:"v3_scriptInfo" ~pair_var:"v3_cert_pair"
+        ~tag_var:"v3_cert_tag" ~fields_var:"v3_cert_fields"
+        ~tag:P.ScriptInfo.certifying_tag
+        ~tag_error:"S-02A: invalid Certifying ScriptInfo tag"
+        ~body:(H.validate_exact_list_with_fields
+          ~from_var:"v3_cert_fields" ~expected:2
+          ~fields:[(0, "v3_cert_idx_data"); (1, "CURRENT-CERTIFICATE")]
+          ~reject:"S-02A: invalid Certifying ScriptInfo arity"
+          (bind_primop PUnIData [TVar "v3_cert_idx_data"]
+             "CURRENT-CERT-INDEX" body))
     | Rewarding ->
-      (* RewardingScript = Constr 3 [Credential]
+      (* RewardingScript = Constr 2 [Credential]
          Bind CURRENT-STAKE-CRED (Data, holding the Credential Constr
          tag + hash payload) so contracts can extract the script-hash
          or pubkey-hash and assert equality against an expected value. *)
-      bind_primop PUnConstrData [TVar "v3_scriptInfo"] "v3_rew_pair" (
-        bind_primop PSndPair [TVar "v3_rew_pair"] "v3_rew_fields" (
-          bind_primop PHeadList [TVar "v3_rew_fields"] "CURRENT-STAKE-CRED"
-            body
-        )
-      )
+      validate_constr ~data_var:"v3_scriptInfo" ~pair_var:"v3_rew_pair"
+        ~tag_var:"v3_rew_tag" ~fields_var:"v3_rew_fields"
+        ~tag:P.ScriptInfo.rewarding_tag
+        ~tag_error:"S-02A: invalid Rewarding ScriptInfo tag"
+        ~body:(H.validate_exact_list_with_fields
+          ~from_var:"v3_rew_fields" ~expected:1
+          ~fields:[(0, "CURRENT-STAKE-CRED")]
+          ~reject:"S-02A: invalid Rewarding ScriptInfo arity" body)
     | Voting ->
       (* VotingScript = Constr 4 [Voter]
          Bind CURRENT-VOTER (Data, holding the Voter Constr — one of
          CommitteeVoter / DRepVoter / StakePoolVoter). The contract can
          match on the outer tag or read the inner credential. *)
-      bind_primop PUnConstrData [TVar "v3_scriptInfo"] "v3_vote_pair" (
-        bind_primop PSndPair [TVar "v3_vote_pair"] "v3_vote_fields" (
-          bind_primop PHeadList [TVar "v3_vote_fields"] "CURRENT-VOTER"
-            body
-        )
-      )
+      validate_constr ~data_var:"v3_scriptInfo" ~pair_var:"v3_vote_pair"
+        ~tag_var:"v3_vote_tag" ~fields_var:"v3_vote_fields"
+        ~tag:P.ScriptInfo.voting_tag
+        ~tag_error:"S-02A: invalid Voting ScriptInfo tag"
+        ~body:(H.validate_exact_list_with_fields
+          ~from_var:"v3_vote_fields" ~expected:1
+          ~fields:[(0, "CURRENT-VOTER")]
+          ~reject:"S-02A: invalid Voting ScriptInfo arity" body)
     | Proposing ->
       (* ProposingScript = Constr 5 [Integer, ProposalProcedure]
          Bind CURRENT-PROPOSAL-INDEX (UnIData'd integer, the index
          into txInfo.proposalProcedures) and CURRENT-PROPOSAL (the
          raw Data Constr; ProposalProcedure carries deposit, return
          address, governance action). *)
-      bind_primop PUnConstrData [TVar "v3_scriptInfo"] "v3_prop_pair" (
-        bind_primop PSndPair [TVar "v3_prop_pair"] "v3_prop_fields" (
-          bind_primop PHeadList [TVar "v3_prop_fields"] "v3_prop_idx_data" (
-            bind_primop PUnIData [TVar "v3_prop_idx_data"] "CURRENT-PROPOSAL-INDEX" (
-              bind_primop PTailList [TVar "v3_prop_fields"] "v3_prop_tail" (
-                bind_primop PHeadList [TVar "v3_prop_tail"] "CURRENT-PROPOSAL"
-                  body
-              )
-            )
-          )
-        )
-      )
+      validate_constr ~data_var:"v3_scriptInfo" ~pair_var:"v3_prop_pair"
+        ~tag_var:"v3_prop_tag" ~fields_var:"v3_prop_fields"
+        ~tag:P.ScriptInfo.proposing_tag
+        ~tag_error:"S-02A: invalid Proposing ScriptInfo tag"
+        ~body:(H.validate_exact_list_with_fields
+          ~from_var:"v3_prop_fields" ~expected:2
+          ~fields:[(0, "v3_prop_idx_data"); (1, "CURRENT-PROPOSAL")]
+          ~reject:"S-02A: invalid Proposing ScriptInfo arity"
+          (bind_primop PUnIData [TVar "v3_prop_idx_data"]
+             "CURRENT-PROPOSAL-INDEX" body))
   in
 
-  (* Destructure ScriptContext = Constr 0 [TxInfo(0), Redeemer(1), ScriptInfo(2)] *)
-  bind_primop PUnConstrData [TVar "ctx"] "v3_ctx_pair" (
-    bind_primop PSndPair [TVar "v3_ctx_pair"] "v3_ctx_fields" (
-      bind_primop PHeadList [TVar "v3_ctx_fields"] ctx_var (
-        bind_primop PTailList [TVar "v3_ctx_fields"] "v3_ctx_tail1" (
-          bind_primop PHeadList [TVar "v3_ctx_tail1"] rdr_var (
-            bind_primop PTailList [TVar "v3_ctx_tail1"] "v3_ctx_tail2" (
-              bind_primop PHeadList [TVar "v3_ctx_tail2"] "v3_scriptInfo" (
-                with_scriptinfo body
-              )
-            )
-          )
-        )
-      )
-    )
-  )
+  (* ScriptContext = Constr 0 [TxInfo(0), Redeemer(1), ScriptInfo(2)]. *)
+  validate_constr ~data_var:"ctx" ~pair_var:"v3_ctx_pair"
+    ~tag_var:"v3_ctx_tag" ~fields_var:"v3_ctx_fields"
+    ~tag:P.ScriptContext.constr_tag
+    ~tag_error:"S-02A: invalid ScriptContext tag"
+    ~body:(H.validate_exact_list_with_fields
+      ~from_var:"v3_ctx_fields" ~expected:(P.ScriptContext.script_info_idx + 1)
+      ~fields:[(P.ScriptContext.txinfo_idx, ctx_var);
+               (P.ScriptContext.redeemer_idx, rdr_var);
+               (P.ScriptContext.script_info_idx, "v3_scriptInfo")]
+      ~reject:"S-02A: invalid ScriptContext arity"
+      (validate_constr ~data_var:ctx_var ~pair_var:"v3_txinfo_pair"
+         ~tag_var:"v3_txinfo_tag" ~fields_var:"v3_txinfo_fields"
+         ~tag:P.TxInfo.constr_tag
+         ~tag_error:"S-02A: invalid TxInfo tag"
+         ~body:(H.validate_exact_list
+           ~from_var:"v3_txinfo_fields"
+           ~expected:(P.TxInfo.treasury_donation + 1)
+           ~reject:"S-02A: invalid TxInfo arity"
+           (with_scriptinfo body))))
 
 (** Process SELECT statements from the ENVIRONMENT DIVISION.
 

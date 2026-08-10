@@ -10,6 +10,11 @@
  (package cabol))
 
 (test
+ (name test_v3_preamble)
+ (libraries cabol_parser cabol_common cabol_cps cabol_uplc cabol_backend ounit2 str)
+ (modules test_v3_preamble))
+
+(test
  (name test_pic_parsing)
  (libraries cabol_parser)
  (modules test_pic_parsing))

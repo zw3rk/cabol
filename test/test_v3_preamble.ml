@@ -1,0 +1,279 @@
+(** S-02A: the ordinary CABOL V3 preamble must fail closed on its declared
+    ScriptContext, TxInfo, and selected ScriptInfo schemas. *)
+
+open OUnit2
+
+module A = Cabol_common.Ast
+module P = Cabol_common.Plutus_v3
+module U = Cabol_uplc.Uplc_ast
+module Backend = Cabol_backend
+
+type purpose_case = {
+  label : string;
+  purpose : A.script_purpose;
+  script_tag : int;
+  script_arity : int;
+}
+
+let cases =
+  [ { label = "minting"; purpose = A.Minting;
+      script_tag = P.ScriptInfo.minting_tag; script_arity = 1 };
+    { label = "spending"; purpose = A.Spending;
+      script_tag = P.ScriptInfo.spending_tag; script_arity = 2 };
+    { label = "rewarding"; purpose = A.Rewarding;
+      script_tag = P.ScriptInfo.rewarding_tag; script_arity = 1 };
+    { label = "certifying"; purpose = A.Certifying;
+      script_tag = P.ScriptInfo.certifying_tag; script_arity = 2 };
+    { label = "voting"; purpose = A.Voting;
+      script_tag = P.ScriptInfo.voting_tag; script_arity = 1 };
+    { label = "proposing"; purpose = A.Proposing;
+      script_tag = P.ScriptInfo.proposing_tag; script_arity = 2 } ]
+
+let z n = Z.of_int n
+let i n = U.I (z n)
+let b text = U.B (Bytes.of_string text)
+let constr tag fields = U.Constr (z tag, fields)
+
+let txinfo () =
+  constr 0 (List.init 16 (fun index -> i index))
+
+let redeemer = constr 0 []
+let datum = constr 0 []
+let tx_out_ref = constr 0 [ b "txid"; i 0 ]
+
+let script_info c =
+  match c.purpose with
+  | A.Minting -> constr c.script_tag [ b "policy" ]
+  | A.Spending -> constr c.script_tag [ tx_out_ref; constr 0 [ datum ] ]
+  | A.Rewarding -> constr c.script_tag [ constr 0 [ b "stake" ] ]
+  | A.Certifying -> constr c.script_tag [ i 0; constr 0 [] ]
+  | A.Voting -> constr c.script_tag [ constr 0 [] ]
+  | A.Proposing -> constr c.script_tag [ i 0; constr 0 [] ]
+
+let context ?(context_tag = 0) ?(context_fields = None) ?(tx = None)
+    ?(info = None) () =
+  let tx = Option.value tx ~default:(txinfo ()) in
+  let info = Option.value info ~default:redeemer in
+  let fields =
+    Option.value context_fields ~default:[ tx; info; constr 0 [] ]
+  in
+  constr context_tag fields
+
+let valid_context c =
+  context ~tx:(Some (txinfo ())) ~info:(Some (script_info c)) ()
+
+let source_for c =
+  Printf.sprintf
+    {|IDENTIFICATION DIVISION.
+CONTRACT-ID. S02A-%s.
+SCRIPT-PURPOSE. %s.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 TEST-DATUM.
+   05 FILLER PIC X(1).
+01 TEST-REDEEMER.
+   05 FILLER PIC X(1).
+01 TEST-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+END CONTRACT S02A-%s.
+|}
+    c.label
+    (match c.purpose with
+     | A.Minting -> "MINTING"
+     | A.Spending -> "SPENDING"
+     | A.Rewarding -> "REWARDING"
+     | A.Certifying -> "CERTIFYING"
+     | A.Voting -> "VOTING"
+     | A.Proposing -> "PROPOSING")
+    c.label
+
+let contains haystack needle =
+  try
+    ignore (Str.search_forward (Str.regexp_string needle) haystack 0);
+    true
+  with Not_found -> false
+
+let compile c =
+  let source = source_for c in
+  let filename = "s02a_" ^ c.label ^ ".cabol" in
+  match Cabol_parser.Parse.parse_string ~filename source with
+  | Error error ->
+      assert_failure (Cabol_parser.Parse.format_error error)
+  | Ok program ->
+      let cps = Cabol_cps.Transform.transform_program program in
+      let field_info = Cabol_cps.Field_analysis.analyze_program program cps in
+      let decl_locs, use_locs =
+        Cabol_cps.Add_locations_enhanced.build_split_loc_map program
+      in
+      let synthetic_loc_map =
+        Hashtbl.fold
+          (fun name loc acc -> (name, loc) :: acc)
+          Cabol_cps.Transform_utils.fresh_var_locs []
+      in
+      let synthetic_names = List.map fst synthetic_loc_map in
+      let source_map_locs =
+        { Backend.Backend_input.loc_map = use_locs @ synthetic_loc_map @ decl_locs;
+          use_locs;
+          use_site_names = List.map fst use_locs @ synthetic_names;
+          output_file = filename ^ ".uplc" }
+      in
+      let input =
+        { Backend.Backend_input.program = cps;
+          source_files = [ { path = filename; content = Some source } ];
+          field_strategy = Backend.Backend_input.Cabol_fields field_info;
+          language_id = "cabol";
+          language_version = "0.0.0";
+          purpose = None;
+          source_map_locs = Some source_map_locs }
+      in
+      let config =
+        { (Backend.Backend_config.default ()) with
+          emit_source_map = true;
+          pretty = true }
+      in
+      let outcome = Backend.Compile.compile_from_cps config input in
+      match outcome.artifacts with
+      | None ->
+          assert_failure
+            (Printf.sprintf "%s compile failed: %s" c.label
+               (String.concat "; "
+                  (List.map Backend.Diagnostic.to_string outcome.diagnostics)))
+      | Some artifact -> (artifact, input)
+
+let eval artifact data =
+  Backend.Eval_reference.evaluate_validator_with_data artifact data
+
+let assert_accept c artifact data =
+  assert_bool
+    (c.label ^ ": valid context must accept")
+    (Backend.Eval_reference.is_unit_success (eval artifact data))
+
+let assert_reject c artifact label data =
+  assert_bool
+    (c.label ^ ": " ^ label ^ " must reject")
+    (Backend.Eval_reference.is_failure (eval artifact data))
+
+let with_script_info c tag fields =
+  context ~tx:(Some (txinfo ())) ~info:(Some (constr tag fields)) ()
+
+let wrong_tag c =
+  if c.script_arity = 1 then
+    if c.script_tag = 0 then 2 else 0
+  else if c.script_tag = 1 then 3 else 1
+
+let short_fields c =
+  if c.script_arity = 1 then []
+  else [ List.hd (match c.purpose with
+                  | A.Spending -> [ tx_out_ref; constr 0 [ datum ] ]
+                  | A.Certifying -> [ i 0; constr 0 [] ]
+                  | A.Proposing -> [ i 0; constr 0 [] ]
+                  | _ -> assert false) ]
+
+let long_fields c =
+  (match c.purpose with
+   | A.Minting -> [ b "policy" ]
+   | A.Spending -> [ tx_out_ref; constr 0 [ datum ] ]
+   | A.Rewarding -> [ constr 0 [ b "stake" ] ]
+   | A.Certifying -> [ i 0; constr 0 [] ]
+   | A.Voting -> [ constr 0 [] ]
+   | A.Proposing -> [ i 0; constr 0 [] ]) @ [ constr 0 [] ]
+
+let wrong_primitive_fields c =
+  match c.purpose with
+  | A.Minting -> [ i 0 ]
+  | A.Certifying -> [ b "not-an-index"; constr 0 [] ]
+  | A.Proposing -> [ b "not-an-index"; constr 0 [] ]
+  | A.Spending | A.Rewarding | A.Voting -> []
+
+let test_v3_preamble_runtime _ =
+  List.iter
+    (fun c ->
+      let artifact, input = compile c in
+      let filename = "s02a_" ^ c.label ^ ".cabol" in
+      let valid = valid_context c in
+      assert_accept c artifact valid;
+      assert_reject c artifact "wrong ScriptInfo tag"
+        (with_script_info c (wrong_tag c) (match c.purpose with
+          | A.Minting | A.Rewarding | A.Voting -> [ constr 0 [] ]
+          | A.Spending -> [ tx_out_ref; constr 0 [ datum ] ]
+          | A.Certifying | A.Proposing -> [ i 0; constr 0 [] ] ]));
+      assert_reject c artifact "short ScriptInfo fields"
+        (with_script_info c c.script_tag (short_fields c));
+      assert_reject c artifact "long ScriptInfo fields"
+        (with_script_info c c.script_tag (long_fields c));
+      let wrong = wrong_primitive_fields c in
+      if wrong <> [] then
+        assert_reject c artifact "wrong ScriptInfo primitive"
+          (with_script_info c c.script_tag wrong);
+      (match c.purpose with
+       | A.Spending ->
+           assert_reject c artifact "Nothing datum"
+             (with_script_info c c.script_tag
+                [ tx_out_ref; constr 1 [] ]);
+           assert_reject c artifact "short Just fields"
+             (with_script_info c c.script_tag
+                [ tx_out_ref; constr 0 [] ])
+       | _ -> ());
+      let tx_short = List.init 15 (fun index -> i index) in
+      let tx_long = List.init 17 (fun index -> i index) in
+      let mk_tx fields = constr 0 fields in
+      assert_reject c artifact "wrong ScriptContext tag"
+        (context ~context_tag:7 ~tx:(Some (txinfo ()))
+           ~info:(Some (script_info c)) ());
+      assert_reject c artifact "short ScriptContext fields"
+        (context ~context_fields:(Some [ txinfo (); redeemer ]) ());
+      assert_reject c artifact "long ScriptContext fields"
+        (context ~context_fields:(Some [ txinfo (); redeemer; script_info c;
+                                         constr 0 [] ]) ());
+      assert_reject c artifact "wrong TxInfo tag"
+        (context ~tx:(Some (constr 7 (List.init 16 (fun index -> i index))))
+           ~info:(Some (script_info c)) ());
+      assert_reject c artifact "short TxInfo fields"
+        (context ~tx:(Some (mk_tx tx_short)) ~info:(Some (script_info c)) ());
+      assert_reject c artifact "long TxInfo fields"
+        (context ~tx:(Some (mk_tx tx_long)) ~info:(Some (script_info c)) ());
+      (match artifact.source_map_v3, input.source_map_locs with
+       | Some map, Some locs ->
+           assert_bool (c.label ^ ": source map names source file")
+             (contains map filename);
+           assert_bool (c.label ^ ": source map has mappings")
+             (not (contains map "\"mappings\": \"\""));
+           assert_bool (c.label ^ ": synthetic guards have real locations")
+             (List.exists
+                (fun (_, loc) -> loc.filename = filename && loc.line_start > 0)
+                locs.loc_map)
+       | _ -> assert_failure (c.label ^ ": missing source map"));
+      let map_bytes =
+        match artifact.source_map_v3 with Some map -> String.length map | None -> 0
+      in
+      let compact_bytes =
+        match artifact.uplc_compact_text with
+        | Some compact -> String.length compact
+        | None -> 0
+      in
+      Printf.printf "S-02A %s sizes pretty=%d compact=%d map=%d\n%!"
+        c.label (String.length artifact.uplc_text) compact_bytes map_bytes;
+      let artifact_again, _ = compile c in
+      assert_equal ~msg:(c.label ^ ": pretty output deterministic")
+        artifact.uplc_text artifact_again.uplc_text;
+      assert_equal ~msg:(c.label ^ ": compact output deterministic")
+        artifact.uplc_compact_text artifact_again.uplc_compact_text;
+      assert_equal ~msg:(c.label ^ ": source map deterministic")
+        artifact.source_map_v3 artifact_again.source_map_v3)
+    cases
+
+let suite =
+  "S-02A V3 preamble" >::: [
+    "runtime exact purpose and outer shapes" >:: test_v3_preamble_runtime ]
+
+let () = run_test_tt_main suite

@@ -20,6 +20,47 @@ let bind_primop op args result_var body =
   let k = fresh_cont "v3" in
   TLetCont (k, [result_var], body, TPrimApp (op, args, k))
 
+(** Validate a fixed-length Data constructor field list without walking an
+    attacker-controlled tail.  The fixed [TailList] chain rejects short
+    lists; the single lazy [NullList] check rejects surplus fields. *)
+let validate_exact_list ~from_var ~expected ~reject body =
+  let rec walk current remaining =
+    if remaining = 0 then
+      let is_null = fresh_var "v3_shape_is_null" in
+      bind_primop PNullList [TVar current] is_null
+        (TIf (TVar is_null, body, TError reject))
+    else
+      let tail = fresh_var "v3_shape_tail" in
+      bind_primop PTailList [TVar current] tail
+        (walk tail (remaining - 1))
+  in
+  walk from_var expected
+
+(** As [validate_exact_list], while projecting selected fields from the same
+    fixed chain.  This keeps outer constructor fields bound once and avoids
+    exposing generated shape binders as semantic roles. *)
+let validate_exact_list_with_fields ~from_var ~expected ~fields ~reject body =
+  let field_at index =
+    List.find_opt (fun (field_index, _) -> field_index = index) fields
+  in
+  let rec walk current index =
+    if index = expected then
+      let is_null = fresh_var "v3_shape_is_null" in
+      bind_primop PNullList [TVar current] is_null
+        (TIf (TVar is_null, body, TError reject))
+    else
+      let tail = fresh_var "v3_shape_tail" in
+      let rest = walk tail (index + 1) in
+      let rest =
+        match field_at index with
+        | None -> rest
+        | Some (_, field_var) ->
+            bind_primop PHeadList [TVar current] field_var rest
+      in
+      bind_primop PTailList [TVar current] tail rest
+  in
+  walk from_var 0
+
 (** Access the nth element of a Data field list using HeadList /
     TailList. *)
 let rec access_field_at list_var idx result_var body =
