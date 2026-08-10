@@ -2,12 +2,14 @@
 
 **Status:** **OPEN — full completion drive** (supersedes MVP “done/narrowed”
 as the *completion* bar for these four FEs)  
-**Last updated:** 2026-08-06  
+**Last updated:** 2026-08-10<br>
 **Calendar honesty:** multi-session / multi-week. Finishing in one day is a
 **process failure**.  
 **Authority:** dossier `07`–`10` **full** work packages + release criteria;
-[`PROGRAMME-PLAN.md`](./PROGRAMME-PLAN.md); substrate ADRs; living
-[`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md).
+[`PROGRAMME-PLAN.md`](./PROGRAMME-PLAN.md); substrate ADRs; live
+[`FULL-COMPLETION-STATUS.md`](../FULL-COMPLETION-STATUS.md). The older
+[`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md) is a frozen milestone
+snapshot and remains historical evidence.
 
 **Related (not sufficient):**
 
@@ -23,9 +25,10 @@ as the *completion* bar for these four FEs)
 
 For **each** of PasCard, AdaBasic, CardaLog, and Karda:
 
-1. **Every dossier work package** listed in §3 is `done` in
-   `FOUR-COMPLETE-STATUS.md` with evidence (commit, test name, log) — **not**
-   silent `narrowed` unless the user later rewrites this goal.
+1. **Every dossier work package** listed in §3 is closed in
+   `FULL-COMPLETION-STATUS.md` with evidence (commit, test name, log) — **not**
+   silent `narrowed` unless the user later rewrites this goal. The frozen
+   `FOUR-COMPLETE-STATUS.md` remains the earlier package-level snapshot.
 2. Claims that depend on chain context use **real ScriptContext Data paths**
    (decode into CEK **or** a substrate API that is observationally equivalent
    on shared fixture **Data blobs**), not Unit-dummy-only forever.
@@ -56,7 +59,7 @@ These MVP **NR-*** items from `LANGUAGE-READINESS.md` are **in scope to finish**
    Class A stand-ins, or portfolio gates that leave NR-* open.
 2. Do **not** complete while any §3 WP is `open` / `partial` / `narrowed`.
 3. Do **not** re-narrow Karda to library-only for this goal’s DoD.
-4. Multi-session: each session updates `FOUR-COMPLETE-STATUS.md` and continues.
+4. Multi-session: each session updates `FULL-COMPLETION-STATUS.md` and continues.
 
 ---
 
@@ -139,7 +142,7 @@ Coordinator:
 
 1. Writes WO files under `m4/WO-FULL-<LANE>-*.md` (or lane `.glm-wo/`).
 2. Spawns four subagents with `glm-lane` loaded (prompt in §6).
-3. Harvests PASS tips; merges; updates `FOUR-COMPLETE-STATUS.md`.
+3. Harvests PASS tips; merges; updates `FULL-COMPLETION-STATUS.md`.
 4. Re-queues FAIL / residual WOs until §3 clear.
 
 ### Phase T — Tooling per language (M5-depth for each FE)
@@ -168,7 +171,7 @@ Run §5 verification plan end-to-end; every §3 WP `done`; no open NR-*.
 
 ## 3. Per-language definition of full done
 
-Living matrix: **`FOUR-COMPLETE-STATUS.md`**.  
+Living matrix: **`../FULL-COMPLETION-STATUS.md`**.<br>
 Dossier source of truth for package intent: `dossier/07`–`10`.
 
 ### 3.1 PasCard — **PASC-0 … PASC-6** (all)
@@ -230,20 +233,20 @@ user — **do not** silently re-narrow this goal to library exit.
 |-----|-----------------|
 | CABOL family | Dedicated C01–C06 bodies deepened where needed; Class A green |
 | Agreement | C01 accept/reject on **shared Data** (+ category agreement when KERN-010 live) |
-| Readiness | `FOUR-COMPLETE-STATUS.md` every WP `done`; `LANGUAGE-READINESS.md` aligned |
+| Readiness | `FULL-COMPLETION-STATUS.md` closes every WP; `LANGUAGE-READINESS.md` aligned |
 
 ---
 
 ## 4. Living status artifact
 
-**Create/maintain:** [`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md)
+**Create/maintain:** [`FULL-COMPLETION-STATUS.md`](../FULL-COMPLETION-STATUS.md)
 
 ```text
-| WP | Status | Evidence (commit, test, log) | Blocker |
+| ID | Owner | State | Current evidence and dependency | Completion seam |
 ```
 
-Legend: `open` | `partial` | `done` | `blocked`  
-**No `narrowed`** for §3 WPs under this goal unless the user amends this file.
+Use explicit evidence-backed states. **No `narrowed`** for §3 WPs under this
+goal unless the user amends this file.
 
 Update every session. Goal complete **only** when every §3 WP is `done` and
 Phase V verification logs exist under the goal scratch dir.
@@ -259,7 +262,7 @@ Phase V verification logs exist under the goal scratch dir.
 3. **Class A + agreement:** family harness + C01 agreement on shared Data;
    capture `class-a.log`, `c01-agreement.log`.
 4. **Status matrix:** every §3 row `done` with evidence pointers;
-   copy `FOUR-COMPLETE-STATUS.md` to scratch.
+   copy `FULL-COMPLETION-STATUS.md` to scratch.
 5. **Orchestration proof:** four middle-manager runs + GLM dispatch logs
    (`glm-lane` logdirs); no FE-only commits authored solely in controller cwd.
 6. **Anti-theater audit:** sample tests call shipped modules; no hardcoded
@@ -280,7 +283,7 @@ as acceptable end states. Karda library exit is NOT full completion.
 ANTI-EARLY-EXIT:
 - Smokes, MVP readiness, programme residual, host IR, Class A stand-ins alone
   NEVER complete this goal.
-- Multi-session honesty; update FOUR-COMPLETE-STATUS.md every session.
+- Multi-session honesty; update FULL-COMPLETION-STATUS.md every session.
 - No update_goal(completed) while any §3 WP is open/partial/narrowed/blocked.
 
 ORCHESTRATION (mandatory):
@@ -302,7 +305,7 @@ PHASE ORDER:
   V full verification §5
 
 START:
-1) Create/refresh FOUR-COMPLETE-STATUS.md from tree (mark honest open residual).
+1) Create/refresh FULL-COMPLETION-STATUS.md from tree (mark honest open residual).
 2) Land Phase S blockers or honesty-block FE SC claims until S1–S2 ready.
 3) Spawn four middle-managers with first WO batch each; loop harvest/merge.
 4) Continue until §3 all done + §5 green; only then completed=true.
@@ -318,7 +321,7 @@ You are MIDDLE-MANAGER for lane <NAME>, not the implementer.
 cwd is the isolated worktree. ACL: <paths>. Test: make test-<name>.
 
 Goal authority: lode/language-family/GOAL-FOUR-LANGUAGES-COMPLETE.md §3.<N>
-Status file: lode/language-family/FOUR-COMPLETE-STATUS.md (read; do not mark goal complete).
+Status file: lode/FULL-COMPLETION-STATUS.md (read; do not mark goal complete).
 
 WORK QUEUE (short WOs; one slice at a time):
 1) <path or inline WO>
@@ -354,7 +357,7 @@ Or paste the §6 fence.
 
 ## 8. Operating loop (every session)
 
-1. **STATUS** — Update `FOUR-COMPLETE-STATUS.md`.
+1. **STATUS** — Update `FULL-COMPLETION-STATUS.md`.
 2. **SUBSTRATE** — If FE blocked on S1–S3, controller lands substrate first.
 3. **SPAWN** — Four middle-managers (or fewer only if a lane is fully `done`).
 4. **HARVEST** — Merge PASS tips; never cross-merge FE packages carelessly.
