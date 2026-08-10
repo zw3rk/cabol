@@ -148,32 +148,32 @@ let cmd_compile_legacy (path : string) (out_opt : string option)
             | None when source_map -> Some (default_uplc_path path)
             | None -> None
           in
-          write_uplc ~path_opt:uplc_path a.uplc_text;
-          Printf.printf "stamp=%s ok\n"
-            (Cabol_backend.Backend_artifacts.cli_stamp_of_option
-               a.residual_mode);
-          let map_status =
-            if not source_map then Ok ()
+          let map_output =
+            if not source_map then Ok None
             else
               match (uplc_path, a.source_map_v3) with
               | None, _ ->
                   Error
                     "cardalog compile: --source-map requires a file output (-o \
                      or default .uplc path)"
-              | Some uplc, Some map_json ->
-                  let map_file = uplc ^ ".map" in
-                  write_text ~path:map_file map_json;
-                  Ok ()
+              | Some uplc, Some map_json -> Ok (Some (uplc ^ ".map", map_json))
               | Some _, None ->
                   Error
                     "cardalog compile: --source-map requested but backend \
                      returned no source_map_v3"
           in
-          (match map_status with
+          (match map_output with
            | Error msg ->
              prerr_endline msg;
              1
-           | Ok () ->
+           | Ok map_output ->
+             write_uplc ~path_opt:uplc_path a.uplc_text;
+             Printf.printf "stamp=%s ok\n"
+               (Cabol_backend.Backend_artifacts.cli_stamp_of_option
+                  a.residual_mode);
+             (match map_output with
+              | Some (map_path, map_json) -> write_text ~path:map_path map_json
+              | None -> ());
              print_diagnostics out.diagnostics;
              0)
 

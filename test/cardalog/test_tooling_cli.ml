@@ -649,6 +649,45 @@ warning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: ctx_0\n"
     assert_equal expected_bytes (read_file output_one);
     assert_equal (read_file output_one) (read_file output_two))
 
+let test_legacy_source_map_failure_is_atomic _ =
+  let fixture = Filename.concat project_root "examples/cardalog/payment_threshold.clog" in
+  let source = read_file fixture in
+  let unsupported_map_diagnostic =
+    "cardalog compile: --source-map requested but backend returned no source_map_v3"
+  in
+  let assert_failed_without_output result =
+    assert_bool "legacy source-map compile fails" (result.status <> 0);
+    assert_equal "" result.stdout;
+    assert_bool "legacy source-map diagnostic is retained"
+      (contains result.stderr unsupported_map_diagnostic)
+  in
+  let output = Filename.temp_file "cardalog_legacy_map_" ".uplc" in
+  let map = output ^ ".map" in
+  write_file output "UPLC-SENTINEL";
+  write_file map "MAP-SENTINEL";
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter (fun path -> try Sys.remove path with _ -> ()) [ output; map ])
+    (fun () ->
+      let result = run [ "compile"; fixture; "--source-map"; "-o"; output ] in
+      assert_failed_without_output result;
+      assert_equal "UPLC-SENTINEL" (read_file output);
+      assert_equal "MAP-SENTINEL" (read_file map));
+  with_file ".clog" source (fun path ->
+    let default_uplc = Filename.chop_suffix path ".clog" ^ ".uplc" in
+    let default_map = default_uplc ^ ".map" in
+    assert_bool "default UPLC starts absent" (not (Sys.file_exists default_uplc));
+    assert_bool "default map starts absent" (not (Sys.file_exists default_map));
+    Fun.protect
+      ~finally:(fun () ->
+        List.iter (fun file -> try Sys.remove file with _ -> ())
+          [ default_uplc; default_map ])
+      (fun () ->
+        let result = run [ "compile"; path; "--source-map" ] in
+        assert_failed_without_output result;
+        assert_bool "default UPLC remains absent" (not (Sys.file_exists default_uplc));
+        assert_bool "default map remains absent" (not (Sys.file_exists default_map))))
+
 let test_flagship_compile_exact_native_artifacts _ =
   List.iter
     (fun flagship ->
@@ -1646,6 +1685,7 @@ let suite =
     "located input errors" >:: test_located_input_errors;
     "identical invocations" >:: test_identical_invocations;
     "legacy parity and exact bytes" >:: test_legacy_parity_and_bytes;
+    "legacy source-map failure is atomic" >:: test_legacy_source_map_failure_is_atomic;
     "legacy compile argument diagnostics" >:: test_legacy_compile_argument_diagnostics;
     "flagship compile exact native artifacts" >:: test_flagship_compile_exact_native_artifacts;
     "actual input source-map provenance" >:: test_actual_input_source_map_provenance;
