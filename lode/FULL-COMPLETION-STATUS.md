@@ -6,8 +6,9 @@ evidence dossiers, and the language-family readiness documents.  A row is not
 closed merely because an earlier bounded gate passed.
 
 Controller baseline: `9d4bd6bfb3a8ca832bff0973f842c7a6d80c08b8` on
-`audit/2026-06-17-findings`; current integrated checkpoint is `401c6476`
-after integrating the reviewed AdaBasic contract check/eval slice. At the census,
+`audit/2026-06-17-findings`; current integrated checkpoint is `57a09f3f`
+after integrating the reviewed S-02A V3 decode guards and S-01 exact validity
+arity/evidence sequence. At the census,
 tracked files were clean; existing
 untracked evidence and registered worktrees were preserved.  Shell-only
 Blaster status and structural-integrity gates passed at 24/24.  Compiler tests
@@ -22,15 +23,15 @@ require `nix develop` because ambient `dune` is unavailable.
 | L-A1 | AdaBasic lane | active | `ba7063dd` adds explicit `contract compile` and `program compile`. `774d7006`, `a259863b`, and `401c6476` integrate reviewed retained-artifact `contract check/eval`, exact live-input bounds, isolated negatives, provenance, no-write sentinels, and parallel determinism. Format/explain/cost coherence remains. | Complete format/explain/cost/map on the same explicit contract route without changing the legacy/default selection. |
 | L-A2 | AdaBasic lane | active | Flagship evidence is strong; non-flagship grammar/property depth is still narrow. | Native structured BASIC example plus case/block/terminal-flow/nesting/diagnostic properties. |
 | L-C1 | CardaLog lane | active | `a10325a8` fixes actual-input source-map provenance for FC01/FC03/FC05 without changing UPLC. The rest of the public command/artifact coherence slice remains. | Coherent compile/check/explain/eval/cost/map contract, sentinel tests, and retained-artifact +/- evidence. |
-| L-C2 | CardaLog lane | active, candidate rejected | Gate 4 proves finite flagship specialization, not a generic Datalog engine. The first bounded native Horn candidate remained uncommitted after two Luna repairs: its final focused build still had two OCaml type errors, so no review or integration followed. | Restart from a smaller compile-green native-relation seam; then require rule-order/alpha-renaming/NAF-safety properties without expanding into general on-chain Datalog. |
-| L-K1 | Karda lane | active, candidate rejected | Candidate `6c34d334` passed focused 8/8, full Karda, examples, ACL, and diff checks, but fresh Sol review found a parser-produced single-array generic-each round-trip ambiguity, incomplete public-AST validation, and unchanged exact-structural flagship template dispatch. It is preserved but unintegrated. | Correct the grammar-derived serializer and public-AST rejection boundary, then prove specialization independently of exact templates and strengthen map/timeout evidence. |
+| L-C2 | CardaLog lane | active, candidate rejected | The bounded native Horn candidate now builds and reaches 9/10 focused semantics, but remains uncommitted. The reviewed snapshot `18e1274d` correctly fails closed yet lets the bounded `body_shape` check preempt the intended `CLOG-E2301` unsafe-negation diagnostic. A fresh early-planner attempt fixed that case but changed the stable aggregate-route diagnostic, so the approach was rejected and preserved as patch blobs `c661a56f` / `4c9c4b82`. Exact anti-template coverage also still needs FC01 and FC05 alongside FC03. | Expose or reuse a narrow generic safety check before bounded shape admission without reordering the complete planner; then require 100% focused semantics, all three flagship anti-template controls, full/examples gates, and fresh review. |
+| L-K1 | Karda lane | active, split repair in progress | Candidate `6c34d334` passed focused 8/8, full Karda, examples, ACL, and diff checks, but fresh Sol review found a parser-produced single-array generic-each round-trip ambiguity, incomplete public-AST validation, and unchanged exact-structural flagship template dispatch. A fresh K1a worktree now isolates serializer/grammar correctness from flagship dispatch, map, cost, and timeout work. | Accept K1a only after exhaustive parser-reachability/round-trip gates and fresh review; then address specialization independently of exact templates and strengthen map/timeout evidence in separate commits. |
 | L-K2 | Karda lane | active | CLI eval/cost is not yet an honest retained-artifact live-context route. | Same retained artifact drives +/- evaluation and honest cost/`Uncosted` results with provenance. |
 | L-K3 | Karda lane | active | `3356b4c5` removes the module-global Array-core naming counter and makes the 12 public builders construction-local; package/API compatibility cleanup remains. | Preserve compilation-local determinism and add the bounded public compatibility layer. |
-| S-01 | controller substrate | integration-deferred | `0fe233d6` passed backend/Class-A/size review but emitted identifiers rejected by real PluC, and was reverted by `d3ceab6f`. Replacement `20d8dca8` (transplanted as `3e81f8a5` on the Pas integration branch) passes 106 backend tests and representative Ada/Pas/portfolio PluC at compact size 49,473. The first Luna Pas test edit correctly removed three now-private roles but added an overbroad negative against low-level V3 binder mappings; the bounded correction dispatch was quota-blocked. The earlier “six manifests” seam was not backed by an enumerated six-fixture inventory and is withdrawn. | Finish the PasCard ACL-owned distinction between public stable evidence and low-level executable-binder mappings; then review and integrate exact short/long arity failure plus representative real-PluC and full cross-language gates. |
-| S-02 | controller substrate | audit | Outer V3 ScriptContext/TxInfo tag and exact shape checks exist; the declared richer-field, multi-input, and all-purpose portfolio needs a coverage-to-decoder audit. | A finite declared schema matrix with branch-local typed decode, malformed tag/arity/type negatives, and source-located errors for every claimed field/purpose. |
+| S-01 | controller substrate | implemented, reviewed, integrated | Integrated sequence `1d341591`, `12cf4509`, `a9fcb0b6`, `0a8d6455`, `57a09f3f` enforces exact-two validity fields on the real `Residual_sc_pred` FE route, preserves standalone signer construction, shares one ScriptContext/TxInfo decode in vesting claim, and pins exact public/private provenance inventories. Pre-fix real PluC accepted malformed one- and three-field ranges; the new matrix rejects empty/one/three and meters exact-two. Fresh Sol xhigh accepted capture, route, evidence, and fixed 12,500-byte envelope. | Closed. Keep `make test-validity-arity-pluc` and the backend/family gates in the final matrix. |
+| S-02 | controller substrate | active; S-02A integrated | Integrated `bd598140`, `e2d05250`, `1b4eee01`: exact outer ScriptContext/TxInfo and all six ScriptInfo tag/arity guards, branch-local Mint/Cert/Proposal primitive validation retained through optimization, and a consuming cache/reference contract proving exactly one raw TxInfo decode beneath the exact-16 guard. Fresh Sol returned PASS; six deterministic compact artifacts remain below 50 KiB. The broader declared richer-field and multi-input coverage-to-decoder audit is still open. | Complete the finite declared field/schema matrix with malformed type negatives and source-located errors for every additional field the product claims; do not relabel S-02A as the whole S-02 programme. |
 | S-03 | controller + FE lanes | active | Languages expose different command and artifact policies despite common backend bundles. | UPLC/text/compact/flat/CBOR/map/manifest/provenance/cost fields all identify the same retained artifact and compile deterministically. |
 | B-R0 | Blaster orchestration | architecture-decision required | Two bounded Luna attempts remain unmerged. Fresh Sol architecture review confirms a Darwin snapshot/PID/PGID wrapper cannot simultaneously contain an unobserved `setsid` descendant after reparenting and avoid signalling unrelated processes; polling cannot create the missing inherited containment relationship. Atomic audit-token signalling would fix only PID reuse, while Endpoint Security can drop events and requires a restricted entitlement. | User approves a Linux cgroup-v2 containment environment (local VM, remote builder, or delegated host), including whether cgroup memory replaces or only contains aggregate RSS; then implement birth-in-cgroup, `cgroup.kill`, and recursive `populated=0` evidence before H1. |
-| B-T0 | Blaster extraction | active, worker-blocked | Wave-11C proved the exact bank-09 root suspends at `cabolRunDataListOpResidual`; specialized patch `.done` is helper suspension, not CEK terminal. The prefix-emitter worktree is current and tracked-clean, but the bounded Luna implementation dispatch exited before edits on quota exhaustion. | Origin-bound worklist-prefix evidence terminates honestly at typed helper suspension and never labels it Halt/Error. |
+| B-T0 | Blaster extraction | active, candidate in progress | Wave-11C proved the exact bank-09 root suspends at `cabolRunDataListOpResidual`; specialized patch `.done` is helper suspension, not CEK terminal. A bounded Luna candidate is now preserved uncommitted in the isolated `cabol-bank09-prefix-trace-r2` worktree across the Makefile, manifest runner, prefix overlay/runner/test, and validator paths. It has not yet passed manager gates or review. | Origin-bound worklist-prefix evidence terminates honestly at typed helper suspension and never labels it Halt/Error; accept only after the frozen B-T0 gates and fresh review. |
 | B-T1 | Blaster formal | blocked on B-T0 | The helper body is not reified as symbolic CEK transitions. | Proof-carrying helper refinement or genuinely reified symbolic residual semantics, with typed Option errors and negative evidence. |
 | B-C1 | Blaster formal | blocked on B-T1 | Wave-9 congruence/H1 and Lane C were correctly deferred. | A/B/C interface acceptance plus semantic congruence over the exact committed root; no private-worker or state-head shortcut. |
 | B-U1 | Blaster formal | architecture-locked | UniversalLift is 6/7; bank-09 final closure hangs around the last obligation under multiple bounded runs. | Materially different cutpoint yields a clean bounded rebuild and receipt, or user approves a permanent limitation from a concrete no-go packet. |
@@ -44,14 +45,13 @@ LSP completeness are explicit non-goals of this programme.
 
 ## Operational worker boundary
 
-New `gpt-5.6-luna` implementation and review dispatches currently fail before
-work with a usage-limit reset of 2026-08-16 03:32. This blocks the bounded
-PasCard S-01 evidence correction and B-T0, and prevents new Luna repair work
-for the rejected CardaLog/Karda candidates. Existing worktrees, diffs, commits,
-and logs are preserved. No frontend correction will be made by the controller;
-resuming earlier requires explicit authorization for an alternate implementation
-worker (for example the normal isolated GLM lane), while Sol remains suitable
-only for independent read-only review.
+`gpt-5.6-luna` is operational through the bounded model-fleet Codex adapter.
+It implemented the accepted S-01/S-02A repairs and the preserved CardaLog/Karda
+candidates in isolated worktrees; fresh Sol reviewers remained read-only and
+independent. Some Copilot/linked-worktree sandboxes could not write Git metadata,
+so managers, not workers, created commits only after host-side gates and ACL
+review. Normal GLM failures and every Luna fallback/repair are recorded in lane
+logs. Frontend correction remains forbidden in the controller cwd.
 
 ## B-R0 architecture decision packet
 
@@ -106,14 +106,18 @@ No decision below may be applied implicitly.
 
 - `make test-blaster-status` — PASS, 24/24, no registry drift.
 - `make test-blaster-product-integrity-structural` — PASS.
-- Controller after `d3ceab6f`: `nix develop -c make test-backend` — PASS at
-  the 102-test baseline; AdaBasic full suite also PASS after the revert.
-- Isolated S-01 replacement: backend PASS 36 + 46 + 24 = 106; A4g-S1
-  104,011 pretty / 49,473 compact / 30,799 map; representative retained Ada,
-  Pas, and portfolio artifacts parse/evaluate under real PluC. Integration is
-  still forbidden until the PasCard characterization dependency is reviewed.
-- `nix develop -c make test-family-portfolio test-family-native-identity` —
-  rerun serially after a harmless parallel Dune-lock collision.
+- Controller at `57a09f3f`: `timeout 600 nix develop -c make test-backend` —
+  PASS, 36 + 46 + 24 = 106.
+- `timeout 600 nix develop -c make test-validity-arity-pluc` — PASS against
+  PluC 0.2.0 for retained AdaBasic FC01/FC05, PasCard FC01/FC05, and the
+  checked-in AdaBasic portfolio route; empty/one/three reject and exact-two
+  succeeds with positive CPU/memory.
+- `timeout 900 nix develop -c make test-pascard` and `make test-adabasic` —
+  PASS serially on the integrated S-01 + S-02A tree.
+- `timeout 600 nix develop -c make test-family-portfolio` — PASS, 13;
+  `timeout 600 nix develop -c make test-family-native-identity` — PASS, 4.
+- `timeout 600 nix develop -c dune exec test/test_v3_preamble.exe` — PASS,
+  4 tests including all-purpose malformed-shape/type and decode-once evidence.
 - Each FE commit must pass its isolated lane suite, ACL/diff review, and a fresh
   skeptical review before integration.
 - Final closure additionally requires clean-checkout reproducibility, the full
