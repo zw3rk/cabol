@@ -23,7 +23,7 @@ type policy =
   | Authorize_policy of authorize_policy
   | Vesting_policy of vesting_policy
 
-type operation = Compile | Check | Eval | Format | Explain
+type operation = Compile | Check | Eval | Cost | Format | Explain
 
 type live_context = {
   tx_signers : bytes list;
@@ -220,18 +220,18 @@ let parse_args operation args =
                   "-o must name a file whose path ends in .uplc"
               else Ok (Some path)
           | Compile, None -> missing "ABAS-CLI-CONTRACT-OUTPUT" "-o OUT.uplc" |> Result.map Option.some
-          | (Check | Eval | Explain), Some _ ->
+          | (Check | Eval | Cost | Explain), Some _ ->
               cli_error "ABAS-CLI-CONTRACT-OUTPUT"
                 "-o is only valid with contract compile"
-          | (Check | Eval | Explain), None -> Ok None
+          | (Check | Eval | Cost | Explain), None -> Ok None
           | Format, _ ->
               cli_error "ABAS-CLI-CONTRACT-FLAG"
                 "contract format does not accept contract policy flags"
         in
         let* () =
           match operation, emit_flat with
-          | Compile, _ | (Check | Eval | Explain), false -> Ok ()
-          | (Check | Eval | Explain), true ->
+          | Compile, _ | (Check | Eval | Cost | Explain), false -> Ok ()
+          | (Check | Eval | Cost | Explain), true ->
               cli_error "ABAS-CLI-CONTRACT-FLAG"
                 "--emit-flat is only valid with contract compile"
           | Format, _ ->
@@ -242,6 +242,7 @@ let parse_args operation args =
           match operation, tx_signers, tx_validity_lower, tx_outputs with
           | Compile, [], None, [] -> Ok ()
           | Check, [], None, [] -> Ok ()
+          | Cost, _, _, _ -> Ok ()
           | Explain, [], None, [] -> Ok ()
           | (Compile | Check | Explain), _, _, _ ->
               cli_error
@@ -335,7 +336,7 @@ let parse_args operation args =
         let* () =
             match operation with
             | Compile | Check | Explain -> Ok ()
-            | Eval ->
+            | Eval | Cost ->
                 (match policy with
                  | Claim_policy _ ->
                      let* () =
@@ -357,11 +358,11 @@ let parse_args operation args =
         in
         let* () =
             match operation, policy with
-            | Eval, (Authorize_policy _ | Cancel_policy _)
+            | (Eval | Cost), (Authorize_policy _ | Cancel_policy _)
               when tx_validity_lower <> None || tx_outputs <> [] ->
                 cli_error "ABAS-CLI-CONTRACT-LIVE-CROSS-VALIDATOR"
                   "--tx-validity-lower and --tx-output are not used by this validator"
-            | Eval, Vesting_policy _ when tx_outputs <> [] ->
+            | (Eval | Cost), Vesting_policy _ when tx_outputs <> [] ->
                 cli_error "ABAS-CLI-CONTRACT-LIVE-CROSS-VALIDATOR"
                   "--tx-output is not used by the Vesting validator"
             | _ -> Ok ()
@@ -518,6 +519,7 @@ let parse_args operation args =
              | Compile -> "compile-contract accepts exactly one source FILE.abas"
              | Check -> "contract check accepts exactly one source FILE.abas"
              | Eval -> "contract eval accepts exactly one source FILE.abas"
+             | Cost -> "contract cost accepts exactly one source FILE.abas"
              | Format -> "contract format accepts exactly one source FILE.abas"
              | Explain -> "contract explain accepts exactly one source FILE.abas")
         else loop (Some value) validator beneficiary deadline minimum custodian signer_a signer_b
@@ -953,6 +955,163 @@ let eval_prepared = function
         ~source_content:evidence.F1.source_content
         ~map_size:(String.length artifacts.F1.source_map) runtime
 
+let availability_f5 = function
+  | F.Available value -> "available:" ^ string_of_int value
+  | F.Unavailable _ -> "unavailable"
+
+let availability_f3 = function
+  | F3.Available value -> "available:" ^ string_of_int value
+  | F3.Unavailable _ -> "unavailable"
+
+let availability_f1 = function
+  | F1.Available value -> "available:" ^ string_of_int value
+  | F1.Unavailable _ -> "unavailable"
+
+let required_cost_size label = function
+  | F.Available value -> Ok (string_of_int value)
+  | F.Unavailable reason ->
+      Error
+        (Printf.sprintf
+           "[ABAS-CLI-CONTRACT-COST] required artifact %s unavailable: reason=%S"
+           label reason)
+
+let required_cost_size_f3 label = function
+  | F3.Available value -> Ok (string_of_int value)
+  | F3.Unavailable reason ->
+      Error
+        (Printf.sprintf
+           "[ABAS-CLI-CONTRACT-COST] required artifact %s unavailable: reason=%S"
+           label reason)
+
+let required_cost_size_f1 label = function
+  | F1.Available value -> Ok (string_of_int value)
+  | F1.Unavailable reason ->
+      Error
+        (Printf.sprintf
+           "[ABAS-CLI-CONTRACT-COST] required artifact %s unavailable: reason=%S"
+           label reason)
+
+let render_cost_summary ~validator ~fingerprint ~policy_identity ~source_filename
+    ~source_content ~residual_mode ~runtime ~runtime_detail ~pretty ~compact ~map
+    ~flat ~double ~cost_status ~cost_cpu ~cost_memory ~cost_reason =
+  Printf.printf
+    "validator=%s build_fingerprint=%s policy_identity=%s source_filename_hex=%s source_content=%d source_content_bytes=%d source_content_digest=%s residual_mode=%s runtime=%s runtime_detail_hex=%s pretty=%d compact=%s map=%s flat=%s double=%s cost_status=%s cost_cpu=%s cost_memory=%s cost_reason_hex=%s\n"
+    validator fingerprint policy_identity (hex_encode source_filename)
+    (String.length source_content) (String.length source_content)
+    (Digest.to_hex (Digest.string source_content))
+    residual_mode runtime (hex_encode runtime_detail) pretty compact map flat double
+    cost_status cost_cpu cost_memory (hex_encode cost_reason)
+
+let cost_f5 = function
+  | F.Unit_success -> "Accept", ""
+  | F.Real_failure message -> "Reject", message
+  | F.Unsupported message -> "Unsupported", message
+
+let cost_f3 = function
+  | F3.Unit_success -> "Accept", ""
+  | F3.Real_failure message -> "Reject", message
+  | F3.Unsupported message -> "Unsupported", message
+
+let cost_f1 = function
+  | F1.Unit_success -> "Accept", ""
+  | F1.Real_failure message -> "Reject", message
+  | F1.Unsupported message -> "Unsupported", message
+
+let execution_f5 = function
+  | F.Measured { cpu; memory } -> "Measured", string_of_int cpu, string_of_int memory, ""
+  | F.Cost_unavailable reason -> "Uncosted", "unavailable", "unavailable", reason
+
+let execution_f3 = function
+  | F3.Measured { cpu; memory } -> "Measured", string_of_int cpu, string_of_int memory, ""
+  | F3.Cost_unavailable reason -> "Uncosted", "unavailable", "unavailable", reason
+
+let execution_f1 = function
+  | F1.Measured { cpu; memory } -> "Measured", string_of_int cpu, string_of_int memory, ""
+  | F1.Cost_unavailable reason -> "Uncosted", "unavailable", "unavailable", reason
+
+let cost_prepared = function
+  | Prepared_legacy (request, compiled, _) ->
+      (match F.measure_data compiled (live_context_data request) with
+       | Error error -> prerr_endline (F.error_to_string error); 1
+       | Ok measurement ->
+           let evidence = measurement.F.evidence in
+           let runtime, runtime_detail = cost_f5 measurement.F.runtime_verdict in
+           let cost_status, cost_cpu, cost_memory, cost_reason =
+             execution_f5 measurement.F.execution_cost
+           in
+           let sizes = measurement.F.sizes in
+           (match required_cost_size "compact" sizes.F.compact_uplc_bytes,
+                  required_cost_size "map" sizes.F.source_map_bytes with
+            | Ok compact, Ok map ->
+                render_cost_summary ~validator:evidence.F.validator_name
+                  ~fingerprint:evidence.F.fingerprint
+                  ~policy_identity:evidence.F.policy_identity
+                  ~source_filename:evidence.F.source_filename
+                  ~source_content:evidence.F.source_content
+                  ~residual_mode:evidence.F.residual_mode ~runtime ~runtime_detail
+                  ~pretty:sizes.F.pretty_uplc_bytes ~compact ~map
+                  ~flat:(availability_f5 sizes.F.flat_uplc_bytes)
+                  ~double:(availability_f5 sizes.F.double_cbor_bytes)
+                  ~cost_status ~cost_cpu ~cost_memory ~cost_reason;
+                0
+            | Error message, _ | _, Error message ->
+                prerr_endline message;
+                1))
+  | Prepared_authorize (request, compiled, _) ->
+      (match F3.measure_data compiled (live_context_data request) with
+       | Error error -> prerr_endline (F3.error_to_string error); 1
+       | Ok measurement ->
+           let evidence = measurement.F3.evidence in
+           let runtime, runtime_detail = cost_f3 measurement.F3.runtime_verdict in
+           let cost_status, cost_cpu, cost_memory, cost_reason =
+             execution_f3 measurement.F3.execution_cost
+           in
+           let sizes = measurement.F3.sizes in
+           (match required_cost_size_f3 "compact" sizes.F3.compact_uplc_bytes,
+                  required_cost_size_f3 "map" sizes.F3.source_map_bytes with
+            | Ok compact, Ok map ->
+                render_cost_summary ~validator:evidence.F3.validator_name
+                  ~fingerprint:evidence.F3.fingerprint
+                  ~policy_identity:evidence.F3.policy_identity
+                  ~source_filename:evidence.F3.source_filename
+                  ~source_content:evidence.F3.source_content
+                  ~residual_mode:evidence.F3.residual_mode ~runtime ~runtime_detail
+                  ~pretty:sizes.F3.pretty_uplc_bytes ~compact ~map
+                  ~flat:(availability_f3 sizes.F3.flat_uplc_bytes)
+                  ~double:(availability_f3 sizes.F3.double_cbor_bytes)
+                  ~cost_status ~cost_cpu ~cost_memory ~cost_reason;
+                0
+            | Error message, _ | _, Error message ->
+                prerr_endline message;
+                1))
+  | Prepared_vesting (request, compiled, _) ->
+      (match F1.measure_data compiled (live_context_data request) with
+       | Error error -> prerr_endline (F1.error_to_string error); 1
+       | Ok measurement ->
+           let evidence = measurement.F1.evidence in
+           let runtime, runtime_detail = cost_f1 measurement.F1.runtime_verdict in
+           let cost_status, cost_cpu, cost_memory, cost_reason =
+             execution_f1 measurement.F1.execution_cost
+           in
+           let sizes = measurement.F1.sizes in
+           (match required_cost_size_f1 "compact" sizes.F1.compact_uplc_bytes,
+                  required_cost_size_f1 "map" sizes.F1.source_map_bytes with
+            | Ok compact, Ok map ->
+                render_cost_summary ~validator:evidence.F1.validator_name
+                  ~fingerprint:evidence.F1.fingerprint
+                  ~policy_identity:evidence.F1.policy_identity
+                  ~source_filename:evidence.F1.source_filename
+                  ~source_content:evidence.F1.source_content
+                  ~residual_mode:evidence.F1.residual_mode ~runtime ~runtime_detail
+                  ~pretty:sizes.F1.pretty_uplc_bytes ~compact ~map
+                  ~flat:(availability_f1 sizes.F1.flat_uplc_bytes)
+                  ~double:(availability_f1 sizes.F1.double_cbor_bytes)
+                  ~cost_status ~cost_cpu ~cost_memory ~cost_reason;
+                0
+            | Error message, _ | _, Error message ->
+                prerr_endline message;
+                1))
+
 let run ?(operation = Compile) args =
   if operation = Format then run_format args
   else if operation = Explain then run_explain args
@@ -968,6 +1127,7 @@ let run ?(operation = Compile) args =
                 match operation, prepared with
                 | Check, prepared -> check_prepared prepared
                 | Eval, prepared -> eval_prepared prepared
+                | Cost, prepared -> cost_prepared prepared
                 | Compile, Prepared_authorize (request, _, artifacts) ->
                     (match write_authorize_request request artifacts with
                      | Error message ->

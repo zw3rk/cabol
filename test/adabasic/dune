@@ -194,3 +194,22 @@
       %{dep:../../examples/adabasic/identity/recovery_vault_fc05.abas}
        (setenv OUNIT_RUNNER sequential
         (run %{test}))))))))
+
+(test
+ (name test_a1b_contract_cost)
+ (modules test_a1b_contract_cost)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 unix)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/adabasic/identity/vesting_fc01.abas
+       ../../examples/adabasic/identity/multisig_fc03.abas
+       ../../examples/adabasic/identity/recovery_vault_fc05.abas)
+ (action
+  (setenv ADABASIC_A1B_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv ADABASIC_A1B_VESTING
+    %{dep:../../examples/adabasic/identity/vesting_fc01.abas}
+    (setenv ADABASIC_A1B_AUTHORIZE
+     %{dep:../../examples/adabasic/identity/multisig_fc03.abas}
+     (setenv ADABASIC_A1B_RECOVERY
+      %{dep:../../examples/adabasic/identity/recovery_vault_fc05.abas}
+       (setenv OUNIT_RUNNER sequential
+        (run %{test}))))))))
