@@ -74,9 +74,14 @@ val compile_smoke :
     on the legacy fallback path. *)
 module Syntax : module type of Syntax
 module Typed : module type of Typed
+module Table : module type of Table
+module Array_core : module type of Array_core
+module Residual_sc : module type of Residual_sc
+module Surface : module type of Surface
 module Output_mask : module type of Output_mask
 module Output_mask_residual : module type of Output_mask_residual
 module Reference : module type of Reference
+module Compatibility : module type of Compatibility
 module Array_ir : module type of Array_ir
 module Fc01 : module type of Fc01
 module Fc01_live : module type of Fc01_live

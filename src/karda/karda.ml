@@ -27,4 +27,5 @@ module Typed = Typed
 module Output_mask = Output_mask
 module Output_mask_residual = Output_mask_residual
 module Reference = Reference
+module Compatibility = Compatibility
 include Smoke
