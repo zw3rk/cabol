@@ -131,7 +131,19 @@ let with_serializer ?(timeout_ms = "") ?(output_limit = "") body f =
           with_env "KARDA_TOOLING_SERIALIZER_OUTPUT_LIMIT" output_limit f)))
 
 let deterministic_serializer =
-  "printf '\\001\\002\\003\\004\\005'\nprintf 'ignored diagnostic' >&2\n"
+  "case \"$1\" in\n\
+   --echo) printf '\\001\\002\\003\\004\\005'; \
+           printf 'ignored diagnostic' >&2 ;;\n\
+   --input-format) exit 0 ;;\n\
+   *) exit 99 ;;\n\
+   esac\n"
+
+let invalid_serializer output =
+  "case \"$1\" in\n\
+   --echo) " ^ output ^ " ;;\n\
+   --input-format) exit 7 ;;\n\
+   *) exit 99 ;;\n\
+   esac\n"
 
 let run ?(source = "") command arguments =
   let source_path = write_source source "-input" in
@@ -641,9 +653,22 @@ let test_serialization_failures_are_bounded _ctx =
     assert_failure_report "empty serializer output"
       "flat serializer emitted empty output"
       (run ~source:fc01_source "plan" source_args));
-  with_serializer "printf 'not-flat'\n" (fun () ->
+  with_serializer (invalid_serializer "printf 'not-flat'") (fun () ->
     assert_failure_report "malformed serializer output"
-      "flat serializer emitted non-binary output"
+      "pluc --output-format flat bytes failed pluc --input-format flat \
+       --parse-only validation"
+      (run ~source:fc01_source "plan" source_args));
+  with_serializer (invalid_serializer "printf '\\001\\377\\000'") (fun () ->
+    assert_failure_report "binary-garbage serializer output"
+      "pluc --output-format flat bytes failed pluc --input-format flat \
+       --parse-only validation"
+      (run ~source:fc01_source "plan" source_args));
+  with_serializer
+    (invalid_serializer "printf '\\001\\002diagnostic\\003'")
+    (fun () ->
+      assert_failure_report "mixed binary/diagnostic serializer output"
+        "pluc --output-format flat bytes failed pluc --input-format flat \
+         --parse-only validation"
       (run ~source:fc01_source "plan" source_args));
   with_serializer ~output_limit:"1024"
     "while :; do printf xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx; done\n"

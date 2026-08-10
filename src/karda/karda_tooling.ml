@@ -529,22 +529,35 @@ let read_process_output fd buffer limit =
   | Unix.Unix_error (Unix.EAGAIN, _, _) -> `Would_block
   | Unix.Unix_error (Unix.EINTR, _, _) -> `Would_block
 
-let run_bounded_serializer ~path ~input_path ~timeout_seconds ~output_limit =
-  let read_fd, write_fd = Unix.pipe () in
-  let error_fd = Unix.openfile Filename.null [ Unix.O_WRONLY ] 0o600 in
-  Unix.set_nonblock read_fd;
+let run_bounded_process ~path ~args ~timeout_seconds ~output_limit =
+  let read_fd = ref None in
+  let write_fd = ref None in
+  let error_fd = ref None in
   let child = ref None in
+  let close_ref descriptor =
+    match !descriptor with
+    | None -> ()
+    | Some fd ->
+        close_fd fd;
+        descriptor := None
+  in
   let close_parent_fds () =
-    close_fd read_fd;
-    close_fd write_fd;
-    close_fd error_fd
+    close_ref read_fd;
+    close_ref write_fd;
+    close_ref error_fd
   in
   try
-    let argv = [| path; "--echo"; "--output-format"; "flat"; input_path |] in
-    let pid = Unix.create_process path argv Unix.stdin write_fd error_fd in
+    let read_end, write_end = Unix.pipe () in
+    read_fd := Some read_end;
+    write_fd := Some write_end;
+    let errors = Unix.openfile Filename.null [ Unix.O_WRONLY ] 0o600 in
+    error_fd := Some errors;
+    Unix.set_nonblock read_end;
+    let argv = Array.of_list (path :: args) in
+    let pid = Unix.create_process path argv Unix.stdin write_end errors in
     child := Some pid;
-    close_fd write_fd;
-    close_fd error_fd;
+    close_ref write_fd;
+    close_ref error_fd;
     let buffer = Buffer.create 1024 in
     let status = ref None in
     let timed_out = ref false in
@@ -553,7 +566,7 @@ let run_bounded_serializer ~path ~input_path ~timeout_seconds ~output_limit =
     let read_open = ref true in
     let close_read () =
       if !read_open then begin
-        close_fd read_fd;
+        close_ref read_fd;
         read_open := false
       end
     in
@@ -575,10 +588,10 @@ let run_bounded_serializer ~path ~input_path ~timeout_seconds ~output_limit =
            descendant that accidentally inherited the pipe. *)
         if not !read_open then finished := true
         else
-          let ready, _, _ = Unix.select [ read_fd ] [] [] 0.0 in
+          let ready, _, _ = Unix.select [ read_end ] [] [] 0.0 in
           if ready = [] then finished := true
           else
-            match read_process_output read_fd buffer output_limit with
+            match read_process_output read_end buffer output_limit with
             | `Eof -> close_read (); finished := true
             | `Limit -> output_limited := true; finished := true
             | `Read | `Would_block -> ()
@@ -587,9 +600,9 @@ let run_bounded_serializer ~path ~input_path ~timeout_seconds ~output_limit =
         let wait_seconds = min 0.05 remaining in
         if not !read_open then wait_for wait_seconds
         else begin
-          let ready, _, _ = Unix.select [ read_fd ] [] [] wait_seconds in
+          let ready, _, _ = Unix.select [ read_end ] [] [] wait_seconds in
           if ready <> [] then
-            match read_process_output read_fd buffer output_limit with
+            match read_process_output read_end buffer output_limit with
             | `Eof -> close_read ()
             | `Limit ->
                 ignore (terminate_and_reap pid);
@@ -603,7 +616,7 @@ let run_bounded_serializer ~path ~input_path ~timeout_seconds ~output_limit =
     (match !status with
      | Some _ -> ()
      | None -> status := Some (snd (waitpid_blocking pid)));
-    close_fd read_fd;
+    close_ref read_fd;
     child := None;
     Ok { process_status = Option.get !status; output = Buffer.to_bytes buffer;
          timed_out = !timed_out; output_limited = !output_limited }
@@ -625,18 +638,50 @@ let write_serializer_input path text =
       (fun () -> output_string channel text; Ok ())
   with exception_value -> Error (exception_message exception_value)
 
+let write_flat_input path bytes =
+  try
+    let channel = open_out_bin path in
+    Fun.protect
+      ~finally:(fun () -> close_out_noerr channel)
+      (fun () -> output_bytes channel bytes; Ok ())
+  with exception_value -> Error (exception_message exception_value)
+
 let serializer_status = function
   | Unix.WEXITED code -> Printf.sprintf "exited with status %d" code
   | Unix.WSIGNALED signal -> Printf.sprintf "terminated by signal %d" signal
   | Unix.WSTOPPED signal -> Printf.sprintf "stopped by signal %d" signal
 
-let printable_byte character =
-  (Char.code character >= 32 && Char.code character <= 126)
-  || character = '\n' || character = '\r' || character = '\t'
-
-let flat_output_is_text bytes =
-  Bytes.length bytes > 0 &&
-  Bytes.for_all printable_byte bytes
+let validate_flat ~path bytes =
+  try
+    let input_path = Filename.temp_file "karda_tooling_" ".flat" in
+    Fun.protect
+      ~finally:(fun () -> try Sys.remove input_path with _ -> ())
+      (fun () ->
+        match write_flat_input input_path bytes with
+        | Error _ -> Error "flat validator input could not be written"
+        | Ok () ->
+            match
+              run_bounded_process ~path
+                ~args:[ "--input-format"; "flat"; "--parse-only"; input_path ]
+                ~timeout_seconds:(serializer_timeout_seconds ())
+                ~output_limit:(serializer_output_limit ())
+            with
+            | Error _ -> Error "flat validator could not be started"
+            | Ok observation when observation.timed_out ->
+                Error
+                  (Printf.sprintf "flat validator timed out after %.3g seconds"
+                     (serializer_timeout_seconds ()))
+            | Ok observation when observation.output_limited ->
+                Error
+                  (Printf.sprintf "flat validator output exceeded %d bytes"
+                     (serializer_output_limit ()))
+            | Ok observation
+              when observation.process_status <> Unix.WEXITED 0 ->
+                Error
+                  "pluc --output-format flat bytes failed pluc --input-format \
+                   flat --parse-only validation"
+            | Ok _ -> Ok ())
+  with _ -> Error "flat validator could not be started"
 
 let serialize_flat uplc_text =
   try
@@ -648,9 +693,12 @@ let serialize_flat uplc_text =
         | Error _ -> Error "flat serializer input could not be written"
         | Ok () ->
             let path = serializer_path () in
-            (match run_bounded_serializer ~path ~input_path
-                     ~timeout_seconds:(serializer_timeout_seconds ())
-                     ~output_limit:(serializer_output_limit ()) with
+            (match
+               run_bounded_process ~path
+                 ~args:[ "--echo"; "--output-format"; "flat"; input_path ]
+                 ~timeout_seconds:(serializer_timeout_seconds ())
+                 ~output_limit:(serializer_output_limit ())
+             with
              | Error "flat serializer executable was not found" ->
                  Error "flat serializer executable was not found"
              | Error _ -> Error "flat serializer could not be started"
@@ -666,9 +714,10 @@ let serialize_flat uplc_text =
                     serializer_status observation.process_status)
              | Ok observation when Bytes.length observation.output = 0 ->
                  Error "flat serializer emitted empty output"
-             | Ok observation when flat_output_is_text observation.output ->
-                 Error "flat serializer emitted non-binary output"
-             | Ok observation -> Ok observation.output))
+             | Ok observation ->
+                 (match validate_flat ~path observation.output with
+                  | Error _ as error -> error
+                  | Ok () -> Ok observation.output)))
   with _ -> Error "flat serializer could not be started"
 
 let artifact_info artifact =
