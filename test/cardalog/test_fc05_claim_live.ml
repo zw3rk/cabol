@@ -430,6 +430,23 @@ let expected_use_names scope rows =
       a4g_name (scope, stable_site, role, ordinal))
     rows
 
+let assert_s01_validity_roles scope
+    (locs : Cabol_backend.Backend_input.source_map_locs) =
+  assert_equal (List.map fst locs.use_locs) locs.use_site_names;
+  let generated role = a4g_name (scope, "c5_claim_validity", role, 0) in
+  List.iter
+    (fun role ->
+      let name = generated role in
+      assert_bool ("retired validity value role remains: " ^ name)
+        (not (List.mem name locs.use_site_names)))
+    [ "validity_lower_data"; "validity_lower"; "validity_compare" ];
+  List.iter
+    (fun role ->
+      let name = generated role in
+      assert_bool ("validity continuation role is missing: " ^ name)
+        (List.mem name locs.use_site_names))
+    [ "validity_lower_data_k"; "validity_lower_k"; "validity_compare_k" ]
+
 let stable_names (locs : Cabol_backend.Backend_input.source_map_locs) =
   List.filter (fun (name, _) -> not (List.mem name locs.use_site_names)) locs.loc_map
   |> List.map fst
@@ -517,11 +534,8 @@ let expected_claim_use_site_names =
       ("c5_claim_validity", "validity_range_fields_k", 0);
       ("c5_claim_validity", "validity_range_fields", 0);
       ("c5_claim_validity", "validity_lower_data_k", 0);
-      ("c5_claim_validity", "validity_lower_data", 0);
       ("c5_claim_validity", "validity_lower_k", 0);
-      ("c5_claim_validity", "validity_lower", 0);
       ("c5_claim_validity", "validity_compare_k", 0);
-      ("c5_claim_validity", "validity_compare", 0);
       ("c5_claim_signer", "context_unconstr_k", 0);
       ("c5_claim_signer", "context_pair", 0);
       ("c5_claim_signer", "context_tag_k", 0);
@@ -660,6 +674,7 @@ let test_anti_theater_maps_and_metadata _ =
     (locs.use_site_names <> []);
   assert_equal (List.map fst locs.use_locs) locs.use_site_names;
   assert_equal expected_claim_use_site_names locs.use_site_names;
+  assert_s01_validity_roles "cardalog-c5-fc05-claim-live" locs;
   assert_equal
     [ "c5_claim_signer"; "c5_claim_paid_loop"; "c5_claim_output_projection";
       "c5_claim_beneficiary_filter"; "c5_claim_paid_sum";

@@ -299,6 +299,23 @@ let expected_use_names scope rows =
       a4g_name (scope, stable_site, role, ordinal))
     rows
 
+let assert_s01_validity_roles scope
+    (locs : Cabol_backend.Backend_input.source_map_locs) =
+  assert_equal (List.map fst locs.use_locs) locs.use_site_names;
+  let generated role = a4g_name (scope, "c4i_validity", role, 0) in
+  List.iter
+    (fun role ->
+      let name = generated role in
+      assert_bool ("retired validity value role remains: " ^ name)
+        (not (List.mem name locs.use_site_names)))
+    [ "validity_lower_data"; "validity_lower"; "validity_compare" ];
+  List.iter
+    (fun role ->
+      let name = generated role in
+      assert_bool ("validity continuation role is missing: " ^ name)
+        (List.mem name locs.use_site_names))
+    [ "validity_lower_data_k"; "validity_lower_k"; "validity_compare_k" ]
+
 let stable_names (locs : Cabol_backend.Backend_input.source_map_locs) =
   List.filter (fun (name, _) -> not (List.mem name locs.use_site_names)) locs.loc_map
   |> List.map fst
@@ -364,11 +381,8 @@ let expected_fc01_use_site_names =
       ("c4i_validity", "validity_range_fields_k", 0);
       ("c4i_validity", "validity_range_fields", 0);
       ("c4i_validity", "validity_lower_data_k", 0);
-      ("c4i_validity", "validity_lower_data", 0);
       ("c4i_validity", "validity_lower_k", 0);
-      ("c4i_validity", "validity_lower", 0);
       ("c4i_validity", "validity_compare_k", 0);
-      ("c4i_validity", "validity_compare", 0);
       ("c4i_paid_loop", "context_unconstr_k", 0);
       ("c4i_paid_loop", "context_pair", 0);
       ("c4i_paid_loop", "context_tag_k", 0);
@@ -538,6 +552,7 @@ let test_anti_theater_and_source_map _ =
     (locs.use_site_names <> []);
   assert_equal (List.map fst locs.use_locs) locs.use_site_names;
   assert_equal expected_fc01_use_site_names locs.use_site_names;
+  assert_s01_validity_roles "cardalog-c4i-fc01-live" locs;
   assert_equal
     [ "c4i_paid_loop"; "c4i_output_projection"; "c4i_beneficiary_filter";
       "c4i_paid_sum"; "c4i_paid_threshold"; "c4i_paid_overflow";
