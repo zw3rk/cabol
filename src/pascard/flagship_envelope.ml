@@ -154,6 +154,7 @@ let string_contains text needle =
 
 let parse_cost_line = Measurement_tools.parse_cost_line
 let flat_encode = Measurement_tools.flat_encode
+let flat_encode_validated = Measurement_tools.flat_encode_validated
 
 let cost_with_data ?command ?timeout_seconds ~data uplc_text =
   match

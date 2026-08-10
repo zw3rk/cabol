@@ -4,6 +4,7 @@ input_path=
 case "$1" in
   --echo) input_path=$4 ;;
   --costs-stdout) input_path=$4 ;;
+  --input-format) input_path=$4 ;;
 esac
 mode=empty
 pid_file=
@@ -20,6 +21,10 @@ case "$1" in
   --echo)
     case "$mode" in
       flat) printf 'flat-output' ;;
+      invalid) printf 'invalid-output' ;;
+      validator-timeout) printf 'validator-timeout' ;;
+      validator-flood) printf 'validator-flood' ;;
+      validator-flood-stderr) printf 'validator-flood-stderr' ;;
       flood)
         i=0
         while [ "$i" -lt 1100 ]; do
@@ -42,6 +47,37 @@ case "$1" in
         while :; do :; done
         ;;
       *) ;;
+    esac
+    ;;
+  --input-format)
+    case "$mode" in
+      flat-output) ;;
+      invalid-output)
+        printf 'Parse error: Extra data after program\n' >&2
+        exit 1
+        ;;
+      validator-timeout)
+        trap '' TERM
+        while :; do :; done
+        ;;
+      validator-flood)
+        i=0
+        while [ "$i" -lt 1100 ]; do
+          printf '%01024d' 0
+          i=$((i + 1))
+        done
+        ;;
+      validator-flood-stderr)
+        i=0
+        while [ "$i" -lt 1100 ]; do
+          printf '%01024d' 0 >&2
+          i=$((i + 1))
+        done
+        ;;
+      *)
+        printf 'unexpected flat candidate\n' >&2
+        exit 1
+        ;;
     esac
     ;;
   --costs-stdout)

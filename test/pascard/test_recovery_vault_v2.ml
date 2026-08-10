@@ -8,6 +8,7 @@ module U = Cabol_uplc.Uplc_ast
 module Fx = Cabol_kernel.Sc_fixture
 module Source_map = Cabol_backend.Source_map_v3
 module Measurement = Cabol_pascard.Flagship_envelope
+module Json = Yojson.Safe
 
 let source =
   {|program CanonicalRecoveryVaultV2;
@@ -205,51 +206,6 @@ let assert_backend_fields label
     right.build_fingerprint;
   assert_equal ~msg:(label ^ ": residual mode") left.residual_mode right.residual_mode
 
-let fc05_mapped_sites typed =
-  let arm label arms =
-    match
-      List.find_opt
-        (fun (arm : P.v2_case_arm) ->
-          String.equal (String.lowercase_ascii arm.P.constructor.P.spelling)
-            (String.lowercase_ascii label))
-        arms
-    with
-    | Some arm -> arm
-    | None -> assert_failure ("missing FC05 " ^ label ^ " arm")
-  in
-  match typed.P.body with
-  | [ P.V2_case
-        { scrutinee = P.Context_redeemer { projection_span; _ }; arms;
-          span = case_span; _ } ] ->
-      let claim = arm "Claim" arms in
-      let cancel = arm "Cancel" arms in
-      let claim_signed, claim_validity, claim_paid =
-        match claim.P.body with
-        | P.V2_require (P.V2_signed_by _, signed_span)
-          :: P.V2_require
-               (P.V2_validity_starts_at_or_after _, validity_span)
-          :: P.V2_require (P.V2_value_paid_to_at_least _, paid_span) :: _ ->
-            signed_span, validity_span, paid_span
-        | _ -> assert_failure "FC05 Claim span inventory is incomplete"
-      in
-      let cancel_signed =
-        match cancel.P.body with
-        | P.V2_require (P.V2_signed_by _, signed_span) :: _ -> signed_span
-        | _ -> assert_failure "FC05 Cancel span inventory is incomplete"
-      in
-      [ ("fc05.redeemer.projection", projection_span);
-        ("fc05.case.dispatch", case_span);
-        ("fc05.claim.signer", claim_signed);
-        ("fc05.claim.validity", claim_validity);
-        ("fc05.claim.paid.loop", claim_paid);
-        ("fc05.claim.paid.projection", claim_paid);
-        ("fc05.claim.paid.filter", claim_paid);
-        ("fc05.claim.paid.sum", claim_paid);
-        ("fc05.claim.paid.threshold", claim_paid);
-        ("fc05.claim.paid.overflow", claim_paid);
-        ("fc05.cancel.signer", cancel_signed) ]
-  | _ -> assert_failure "expected one typed FC05 case"
-
 let expect_unit_v2 label = function
   | Eval.Success (Eval.VConst U.Unit) -> ()
   | Eval.Failure message -> assert_failure (label ^ " rejected: " ^ message)
@@ -261,6 +217,45 @@ let expect_failure_v2 label = function
   | Eval.Unsupported message -> assert_failure (label ^ " unsupported: " ^ message)
   | Eval.Success _ -> assert_failure (label ^ " unexpectedly accepted")
 
+type retained_artifact_evidence = {
+  fingerprint : string;
+  residual_mode : Cabol_backend.Backend_artifacts.residual_mode option;
+  pretty_chars : int;
+  compact_chars : int;
+  map_chars : int;
+}
+
+let sha256_bytes bytes =
+  let path = Filename.temp_file "pascard_candidate_" ".flat" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
+    (fun () ->
+      Out_channel.with_open_bin path (fun channel ->
+          Out_channel.output_bytes channel bytes);
+      let channel =
+        Unix.open_process_args_in "sha256sum" [| "sha256sum"; path |]
+      in
+      let output = In_channel.input_all channel in
+      match Unix.close_process_in channel with
+      | Unix.WEXITED 0 ->
+          (match String.split_on_char ' ' output with
+          | digest :: _ when String.length digest = 64 -> digest
+          | _ -> assert_failure "sha256sum returned an invalid digest")
+      | Unix.WEXITED code ->
+          assert_failure (Printf.sprintf "sha256sum failed with exit %d" code)
+      | Unix.WSIGNALED signal ->
+          assert_failure (Printf.sprintf "sha256sum received signal %d" signal)
+      | Unix.WSTOPPED signal ->
+          assert_failure (Printf.sprintf "sha256sum stopped by signal %d" signal))
+
+let json_field text name =
+  try
+    let json = Json.from_string text in
+    match Yojson.Safe.Util.member name json with
+    | value -> value
+  with Yojson.Json_error message ->
+    assert_failure ("invalid raw source-map JSON: " ^ message)
+
 let test_v2_fc05_retained_artifact_evidence _ =
   let filename = "test/pascard/recovery_vault_v2_fc05.pascard" in
   let output_file = "test/pascard/recovery_vault_v2_fc05.uplc" in
@@ -270,21 +265,40 @@ let test_v2_fc05_retained_artifact_evidence _ =
     compiled_artifact "v2 FC05 retained evidence"
       (V2.compile_source ~filename ~output_file source)
   in
-  let snapshot : Cabol_backend.Backend_artifacts.t =
-    { uplc_program = artifact.uplc_program;
-      uplc_text = artifact.uplc_text;
-      uplc_compact_text = artifact.uplc_compact_text;
-      source_map_v3 = artifact.source_map_v3;
-      structural_report = artifact.structural_report;
-      build_fingerprint = artifact.build_fingerprint;
-      residual_mode = artifact.residual_mode }
+  let evidence =
+    { fingerprint = "8f0b4c7d7a8e8d40523e4cace335d205";
+      residual_mode = Some Cabol_backend.Backend_artifacts.Residual;
+      pretty_chars = 60437;
+      compact_chars = 38953;
+      map_chars = 22807 }
+  in
+  let assert_retained label =
+    assert_equal ~msg:(label ^ ": build fingerprint") evidence.fingerprint
+      artifact.build_fingerprint;
+    assert_equal ~msg:(label ^ ": residual mode") evidence.residual_mode
+      artifact.residual_mode;
+    assert_bool (label ^ ": structural pre-check")
+      artifact.structural_report.pre_opt_ok;
+    assert_bool (label ^ ": structural post-check")
+      artifact.structural_report.post_opt_ok;
+    assert_equal ~msg:(label ^ ": pretty_chars") evidence.pretty_chars
+      (String.length artifact.uplc_text);
+    assert_equal ~msg:(label ^ ": compact_chars") evidence.compact_chars
+      (match artifact.uplc_compact_text with
+      | Some text -> String.length text
+      | None -> assert_failure (label ^ ": compact UPLC is missing"));
+    assert_equal ~msg:(label ^ ": map_chars") evidence.map_chars
+      (match artifact.source_map_v3 with
+      | Some text -> String.length text
+      | None -> assert_failure (label ^ ": source map is missing"))
   in
   let retained label thunk =
-    assert_backend_fields (label ^ " before") snapshot artifact;
+    assert_retained (label ^ " before");
     let value = thunk () in
-    assert_backend_fields (label ^ " after") snapshot artifact;
+    assert_retained (label ^ " after");
     value
   in
+  assert_retained "retained artifact initial";
   let claim_accept =
     spending_data ~redeemer:0 ~signatories:[ "beneficiary" ]
       ~validity_lower:1000 ~outputs:[ ("beneficiary", 40) ]
@@ -328,47 +342,87 @@ let test_v2_fc05_retained_artifact_evidence _ =
     (fun mapping ->
       assert_equal ~msg:"v2 FC05 actual input filename" filename mapping.Source_map.source)
     decoded_map.named_mappings;
-  let parsed_value =
-    match V2.parse ~filename source with
-    | Ok value -> value
-    | Error error ->
-        assert_failure (Cabol_pascard.Surface_bridge.error_to_string error)
+  let raw_map =
+    retained "source-map raw JSON" (fun () ->
+        match artifact.source_map_v3 with
+        | Some text -> text
+        | None -> assert_failure "v2 FC05 source map is missing")
+  in
+  (match json_field raw_map "file" with
+  | `String file ->
+      assert_equal ~msg:"v2 FC05 source-map output file" output_file file
+  | _ -> assert_failure "v2 FC05 source-map file field is not a string");
+  (match json_field raw_map "sources" with
+  | `List [ `String input ] ->
+      assert_equal ~msg:"v2 FC05 source-map input filename" filename input
+  | _ -> assert_failure "v2 FC05 source-map sources are not exactly one filename");
+  let pinned_sites =
+    [ ("fc05.redeemer.projection", 4, 16);
+      ("fc05.case.dispatch", 4, 3);
+      ("fc05.claim.signer", 6, 5);
+      ("fc05.claim.validity", 7, 5);
+      ("fc05.claim.paid.loop", 8, 5);
+      ("fc05.claim.paid.projection", 8, 5);
+      ("fc05.claim.paid.filter", 8, 5);
+      ("fc05.claim.paid.sum", 8, 5);
+      ("fc05.claim.paid.threshold", 8, 5);
+      ("fc05.claim.paid.overflow", 8, 5);
+      ("fc05.cancel.signer", 12, 5) ]
   in
   List.iter
-    (fun (stable_name, span) ->
-      assert_bool ("v2 FC05 exact mapped site " ^ stable_name)
+    (fun (stable_name, original_line, original_column) ->
+      assert_bool ("v2 FC05 pinned mapped site " ^ stable_name)
         (List.exists
            (fun mapping ->
-             String.equal span.S.filename filename
-             && source_map_name_for stable_name mapping.Source_map.name
+             source_map_name_for stable_name mapping.Source_map.name
              && mapping.Source_map.source = filename
-             && mapping.Source_map.original_line = span.S.start_pos.line - 1
-             && mapping.Source_map.original_column = span.S.start_pos.column)
+             && mapping.Source_map.original_line = original_line
+             && mapping.Source_map.original_column = original_column)
            decoded_map.named_mappings))
-    (fc05_mapped_sites parsed_value.typed);
-  let pretty = retained "pretty serialization" (fun () -> String.length artifact.uplc_text) in
-  let compact =
-    match retained "compact serialization" (fun () -> artifact.uplc_compact_text) with
+    pinned_sites;
+  let pretty_chars =
+    retained "pretty_chars serialization" (fun () -> String.length artifact.uplc_text)
+  in
+  let compact_chars =
+    match retained "compact_chars serialization" (fun () -> artifact.uplc_compact_text) with
     | Some text -> String.length text
     | None -> assert_failure "v2 FC05 compact UPLC is missing"
   in
-  let source_map =
-    retained "source-map serialization" (fun () ->
-      Option.value ~default:0 (Option.map String.length artifact.source_map_v3))
+  let map_chars =
+    retained "map_chars serialization" (fun () ->
+        Option.value ~default:0 (Option.map String.length artifact.source_map_v3))
   in
-  let flat =
-    match retained "flat serialization" (fun () ->
+  let unvalidated_flat_candidate_bytes =
+    match retained "unvalidated_flat_candidate_bytes emission" (fun () ->
         Measurement.flat_encode ~timeout_seconds:2.0 artifact.uplc_text) with
     | Ok bytes -> bytes
-    | Error reason -> assert_failure ("v2 FC05 flat serialization: " ^ reason)
+    | Error reason -> assert_failure ("v2 FC05 candidate emission: " ^ reason)
   in
+  let validated_flat_reason =
+    match retained "validated Flat roundtrip" (fun () ->
+        Measurement.flat_encode_validated ~timeout_seconds:2.0 artifact.uplc_text) with
+    | Error reason -> reason
+    | Ok _ -> assert_failure "v2 FC05 invalid Flat candidate unexpectedly validated"
+  in
+  let repeated_validated_flat_reason =
+    match retained "validated Flat roundtrip repeat" (fun () ->
+        Measurement.flat_encode_validated ~timeout_seconds:2.0 artifact.uplc_text) with
+    | Error reason -> reason
+    | Ok _ -> assert_failure "v2 FC05 repeated invalid Flat candidate validated"
+  in
+  assert_equal "pluc flat validation failed (exit 1): Parse error: Extra data after program"
+    validated_flat_reason;
+  assert_equal validated_flat_reason repeated_validated_flat_reason;
+  let validated_flat = Measurement.Unavailable_bytes validated_flat_reason in
   let double_cbor =
-    retained "double-CBOR serialization" (fun () ->
-      let wrapped = Cabol_common.Cip57.double_cbor_wrap_hex flat in
-      assert_bool "v2 FC05 double-CBOR wrapper has even hex length"
-        (String.length wrapped mod 2 = 0);
-      String.length wrapped / 2)
+    Measurement.Unavailable_bytes
+      ("validated Flat unavailable: " ^ validated_flat_reason)
   in
+  assert_equal 761 (Bytes.length unvalidated_flat_candidate_bytes);
+  assert_equal "fd94c42e251f9eba44b2d7d4fd57ecb7e19fa08b591e254531f740c7201760ee"
+    (sha256_bytes unvalidated_flat_candidate_bytes);
+  let pluc_version, _ = Measurement.pluc_info () in
+  assert_equal (Some "0.2.0") pluc_version;
   let measure_cost label data =
     match retained label (fun () ->
         Measurement.cost_with_data ~timeout_seconds:2.0
@@ -383,33 +437,39 @@ let test_v2_fc05_retained_artifact_evidence _ =
     match retained label (fun () ->
         Measurement.cost_with_data ~timeout_seconds:2.0
           ~data:(data_for_pluc data) artifact.uplc_text) with
-    | Measurement.Uncosted reason -> assert_bool (label ^ " has reason") (String.length reason > 0)
+    | Measurement.Uncosted reason ->
+        assert_equal
+          "pluc emitted no complete cost line (exit 1)" reason
     | Measurement.Measured_cost { cpu; memory } ->
         assert_failure
           (Printf.sprintf "%s fabricated success cost cpu=%d memory=%d" label cpu memory)
   in
   assert_uncosted "rejecting Claim PluC cost" claim_reject;
+  assert_uncosted "rejecting Cancel PluC cost" cancel_reject;
   assert_uncosted "unknown-action PluC cost"
     (spending_data ~redeemer:2 ~signatories:[ "beneficiary" ]
        ~validity_lower:1000 ~outputs:[ ("beneficiary", 40) ]);
   Printf.printf
-    "V2 FC05 retained evidence pretty=%d compact=%d map=%d flat=%d double-cbor=%d Claim cpu=%d memory=%d Cancel cpu=%d memory=%d\n%!"
-    pretty compact source_map (Bytes.length flat) double_cbor claim_cpu claim_memory
+    "V2 FC05 retained evidence pretty_chars=%d compact_chars=%d map_chars=%d unvalidated_flat_candidate_bytes=%d validated_flat=%s double_cbor=%s PluC=%s Claim cpu=%d memory=%d Cancel cpu=%d memory=%d\n%!"
+    pretty_chars compact_chars map_chars (Bytes.length unvalidated_flat_candidate_bytes)
+    (match validated_flat with
+    | Measurement.Measured_bytes bytes -> Printf.sprintf "measured(%d)" bytes
+    | Measurement.Unavailable_bytes reason -> "unavailable(" ^ reason ^ ")")
+    (match double_cbor with
+    | Measurement.Measured_bytes bytes -> Printf.sprintf "measured(%d)" bytes
+    | Measurement.Unavailable_bytes reason -> "unavailable(" ^ reason ^ ")")
+    (Option.value ~default:"unavailable" pluc_version) claim_cpu claim_memory
     cancel_cpu cancel_memory;
-  assert_equal ~msg:"v2 FC05 exact pretty length" 60437 pretty;
-  assert_equal ~msg:"v2 FC05 exact compact length" 38953 compact;
-  assert_equal ~msg:"v2 FC05 exact source-map length" 22807 source_map;
-  assert_equal ~msg:"v2 FC05 exact Flat length" 761 (Bytes.length flat);
-  assert_equal ~msg:"v2 FC05 exact double-CBOR length" 767 double_cbor;
+  assert_equal ~msg:"v2 FC05 exact pretty_chars" evidence.pretty_chars pretty_chars;
+  assert_equal ~msg:"v2 FC05 exact compact_chars" evidence.compact_chars compact_chars;
+  assert_equal ~msg:"v2 FC05 exact map_chars" evidence.map_chars map_chars;
   assert_equal ~msg:"v2 FC05 exact Claim CPU" 18316994 claim_cpu;
   assert_equal ~msg:"v2 FC05 exact Claim memory" 73318 claim_memory;
   assert_equal ~msg:"v2 FC05 exact Cancel CPU" 11166251 cancel_cpu;
   assert_equal ~msg:"v2 FC05 exact Cancel memory" 44067 cancel_memory;
-  assert_bool "v2 FC05 pretty finite ceiling" (pretty < 65000);
-  assert_bool "v2 FC05 compact finite ceiling" (compact < 41000);
-  assert_bool "v2 FC05 source map finite ceiling" (source_map < 24000);
-  assert_bool "v2 FC05 flat finite ceiling" (Bytes.length flat < 800);
-  assert_bool "v2 FC05 double-CBOR finite ceiling" (double_cbor < 810);
+  assert_bool "v2 FC05 pretty_chars finite ceiling" (pretty_chars < 65000);
+  assert_bool "v2 FC05 compact_chars finite ceiling" (compact_chars < 41000);
+  assert_bool "v2 FC05 map_chars finite ceiling" (map_chars < 24000);
   assert_bool "v2 FC05 Claim CPU finite ceiling" (claim_cpu < 19000000);
   assert_bool "v2 FC05 Claim memory finite ceiling" (claim_memory < 75000);
   assert_bool "v2 FC05 Cancel CPU finite ceiling" (cancel_cpu < 19000000);

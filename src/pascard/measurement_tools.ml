@@ -44,6 +44,82 @@ let flat_encode ?(command = "pluc") ?(timeout_seconds = 5.0) uplc_text =
                              (Process.status_description result.status))))
       with Sys_error message -> Error ("pluc flat input unavailable: " ^ message))
 
+let trimmed_excerpt bytes =
+  let text = String.trim (Bytes.to_string bytes) in
+  let limit = 512 in
+  if String.length text <= limit then text
+  else String.sub text 0 limit ^ "..."
+
+let flat_validation_error ~timeout_seconds (result : Process.process_result) =
+  let is_output_read_error reason prefix =
+    String.length reason >= String.length prefix
+    && String.sub reason 0 (String.length prefix) = prefix
+  in
+  match result.timed_out with
+  | true ->
+      Printf.sprintf "pluc flat validation timed out after %.3g seconds"
+        timeout_seconds
+  | false -> (
+      match result.status with
+      | Process.Process_output_limit reason ->
+          "pluc flat validation output limit exceeded (" ^ reason ^ ")"
+      | Process.Process_unavailable reason ->
+          let output_error =
+            match (result.stdout, result.stderr) with
+            | Error reason, _ | _, Error reason -> Some reason
+            | Ok _, Ok _ -> None
+          in
+          (match output_error with
+          | Some reason when is_output_read_error reason "stdout output read" ->
+              "pluc flat validation output-read error: " ^ reason
+          | Some reason when is_output_read_error reason "stderr output read" ->
+              "pluc flat validation output-read error: " ^ reason
+          | Some reason -> "pluc flat validation command unavailable: " ^ reason
+          | None -> "pluc flat validation command unavailable: " ^ reason)
+      | Process.Process_exited 0 -> ""
+      | status ->
+          let excerpt =
+            match result.stderr with Ok bytes -> trimmed_excerpt bytes | Error _ -> ""
+          in
+          let status = Process.status_description status in
+          if String.length excerpt = 0 then
+            "pluc flat validation failed (" ^ status ^ ")"
+          else "pluc flat validation failed (" ^ status ^ "): " ^ excerpt)
+
+let flat_encode_validated ?(command = "pluc") ?(timeout_seconds = 5.0)
+    uplc_text =
+  match flat_encode ~command ~timeout_seconds uplc_text with
+  | Error reason -> Error reason
+  | Ok exact_bytes ->
+      let input_path = ref None in
+      let cleanup () =
+        Option.iter
+          (fun path -> try Sys.remove path with Sys_error _ -> ())
+          !input_path
+      in
+      Fun.protect ~finally:cleanup (fun () ->
+          try
+            input_path := Some (Filename.temp_file "pascard_validate_" ".flat");
+            match !input_path with
+            | None -> Error "pluc flat validation input unavailable: temporary path allocation failed"
+            | Some input_path ->
+                Out_channel.with_open_bin input_path (fun channel ->
+                    Out_channel.output_bytes channel exact_bytes);
+                let result =
+                  Process.run ~timeout_seconds ~command
+                    [| command; "--input-format"; "flat"; "--parse-only";
+                       input_path |]
+                in
+                (match result.status with
+                | Process.Process_exited 0 when not result.timed_out -> Ok exact_bytes
+                | _ -> Error (flat_validation_error ~timeout_seconds result))
+          with
+          | Sys_error message ->
+              Error ("pluc flat validation input write failed: " ^ message)
+          | exception_value ->
+              Error ("pluc flat validation unavailable: "
+                     ^ Printexc.to_string exception_value))
+
 let cost_line line =
   let length = String.length line in
   let is_ws = function ' ' | '\t' | '\r' -> true | _ -> false in

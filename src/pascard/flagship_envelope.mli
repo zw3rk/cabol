@@ -116,6 +116,12 @@ val admit_artifact : artifact_metrics -> (unit, string) result
 val flat_encode :
   ?command:string -> ?timeout_seconds:float -> string -> (bytes, string) result
 
+val flat_encode_validated :
+  ?command:string -> ?timeout_seconds:float -> string -> (bytes, string) result
+
+val pluc_info :
+  ?command:string -> unit -> string option * string
+
 val cost_with_data :
   ?command:string -> ?timeout_seconds:float -> data:string -> string -> pluc_cost
 

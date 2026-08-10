@@ -463,6 +463,59 @@ let test_pluc_runner_and_parsers _ =
   | E.Measured_cost _ -> assert_failure "malformed cost output was measured"
   | E.Uncosted reason -> assert_bool "malformed cost reason" (String.length reason > 0))
 
+let test_validated_flat_runner _ =
+  let assert_validated mode expected =
+    match
+      E.flat_encode_validated ~command:fake_pluc ~timeout_seconds:0.5
+        (fake_input mode)
+    with
+    | Ok bytes -> assert_equal expected (Bytes.to_string bytes)
+    | Error reason -> assert_failure (mode ^ " validation failed: " ^ reason)
+  in
+  assert_validated "flat" "flat-output";
+  (match E.flat_encode ~command:fake_pluc (fake_input "invalid") with
+  | Error reason -> assert_failure ("invalid candidate did not emit: " ^ reason)
+  | Ok bytes -> assert_bool "invalid candidate is nonempty" (Bytes.length bytes > 0));
+  let invalid_result () =
+    E.flat_encode_validated ~command:fake_pluc ~timeout_seconds:0.5
+      (fake_input "invalid")
+  in
+  let invalid_a = invalid_result () in
+  let invalid_b = invalid_result () in
+  (match (invalid_a, invalid_b) with
+  | Error reason_a, Error reason_b ->
+      assert_equal reason_a reason_b;
+      assert_equal
+        "pluc flat validation failed (exit 1): Parse error: Extra data after program"
+        reason_a
+  | _ -> assert_failure "invalid nonempty candidate unexpectedly validated");
+  (match
+     E.flat_encode_validated ~command:fake_pluc ~timeout_seconds:0.03
+       (fake_input "validator-timeout")
+   with
+  | Ok _ -> assert_failure "validator timeout unexpectedly validated"
+  | Error reason -> assert_bool "validator timeout" (contains reason "timed out"));
+  (match
+     E.flat_encode_validated ~command:fake_pluc ~timeout_seconds:0.5
+       (fake_input "validator-flood")
+   with
+  | Ok _ -> assert_failure "validator stdout output cap was not enforced"
+  | Error reason -> assert_bool "validator stdout output cap" (contains reason "output limit"));
+  (match
+     E.flat_encode_validated ~command:fake_pluc ~timeout_seconds:0.5
+       (fake_input "validator-flood-stderr")
+   with
+  | Ok _ -> assert_failure "validator stderr output cap was not enforced"
+  | Error reason -> assert_bool "validator stderr output cap" (contains reason "output limit"));
+  (match
+     E.flat_encode_validated ~command:"/definitely/missing/pluc" "program 1.1.0\n"
+   with
+  | Ok _ -> assert_failure "missing validator command unexpectedly validated"
+  | Error reason ->
+      assert_bool "missing validator command is actionable" (contains reason "unavailable");
+      assert_bool "missing validator command identifies Flat" (contains reason "flat"));
+  assert_validated "flat" "flat-output"
+
 let test_timeout_normalization _ =
   let started = Unix.gettimeofday () in
   let infinity_result =
@@ -532,6 +585,7 @@ let suite =
          "malformed present map admission" >:: test_malformed_present_map_admission;
          "non-native and ceilings" >:: test_non_native_and_ceiling_api;
          "pluc runner and parsers" >:: test_pluc_runner_and_parsers;
+         "validated Flat runner" >:: test_validated_flat_runner;
          "timeout normalization" >:: test_timeout_normalization;
          "deterministic rendering" >:: test_deterministic_rendering;
        ]
