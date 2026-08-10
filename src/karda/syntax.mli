@@ -76,6 +76,14 @@ type parse_error = {
 }
 
 val parse : string -> (program, parse_error) result
+
+(** Serialize a validated program to canonical Karda source. Raises
+    [Invalid_argument] when the AST has no parser-reachable representation. *)
+val serialize : program -> string
+
+(** Parse [source] and return its canonical serialized form, preserving parse
+    errors as structured values. *)
+val format_source : string -> (string, parse_error) result
 val pretty : program -> string
 val string_of_position : position -> string
 val string_of_span : span -> string

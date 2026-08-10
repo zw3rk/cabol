@@ -54,7 +54,7 @@ let is_ident_char c = is_ident_start c || (c >= '0' && c <= '9')
 
 type token_kind =
   | Ident of string | String of string | Integer of Z.t
-  | Lbracket | Rbracket | Semicolon | Colon | Dot
+  | Lbracket | Rbracket | Lparen | Rparen | Semicolon | Colon | Dot
   | In | Where | Apostrophe | Equal | Sum_op | And_reduce | Or_reduce
   | Scan_op | Ge | Amp | Bar
 type token = { kind : token_kind; first : int; last : int }
@@ -73,7 +73,8 @@ let lex ~line_no line =
     else
       let one kind = loop (i + 1) ({ kind; first = i; last = i + 1 } :: acc) in
       match line.[i] with
-      | '[' -> one Lbracket | ']' -> one Rbracket | ';' -> one Semicolon
+      | '[' -> one Lbracket | ']' -> one Rbracket
+      | '(' -> one Lparen | ')' -> one Rparen | ';' -> one Semicolon
       | ':' -> one Colon | '.' -> one Dot | '\'' -> one Apostrophe
       | '=' when i + 1 < String.length line && line.[i + 1] = '=' ->
           fail (i + 1) "unexpected `==`; use single `=`"
@@ -498,6 +499,14 @@ and parse_primary p =
               else if at p Rbracket then elements (value :: acc)
               else parse_fail p "expected `;` or `]` in array literal"
       in elements []
+  | Some { kind = Lparen; first; _ } ->
+      (match parse_expr p with
+       | Error _ as e -> e
+       | Ok expression ->
+           (match expect p Rparen "expected `)` after parenthesized expression" with
+            | Error _ as e -> e
+            | Ok close ->
+                Ok { expression with span = tok_span p first close.last }))
   | Some _ -> parse_fail p "expected an expression"
 
 let parse_binding_line ~line_no line =
@@ -565,7 +574,9 @@ let parse source =
         else
           let parsed =
             if String.length line - first >= 7 &&
-               String.sub line first 7 = "require"
+               String.sub line first 7 = "require" &&
+               (first + 7 = String.length line
+                || not (is_ident_char line.[first + 7]))
             then parse_require_line ~line_no line
             else parse_binding_line ~line_no line
           in
@@ -597,44 +608,225 @@ let escape_string value =
                          Buffer.add_char b c) value;
   Buffer.contents b
 
-let rec pretty_expr e =
-  match e.node with
-  | String_literal s -> Printf.sprintf "\"%s\"" (escape_string s)
-  | Integer_literal z -> Z.to_string z
-  | Array_literal values -> "[" ^ String.concat "; " (List.map pretty_expr values) ^ "]"
-  | Name name -> name
-  | Projection path -> String.concat "." path
-  | Int_each value -> "int' " ^ pretty_expr value
-  | Membership (left, right) -> pretty_expr left ^ " in " ^ pretty_expr right
-  | Generic_each (name, [ value ]) -> name.node ^ "' " ^ pretty_expr value
-  | Generic_each (name, values) ->
-      name.node ^ "'[" ^ String.concat "; " (List.map pretty_expr values) ^ "]"
-  | Reduction (Sum, value) -> "+/ " ^ pretty_expr value
-  | Reduction (All, value) -> "&/ " ^ pretty_expr value
-  | Reduction (Any, value) -> "|/ " ^ pretty_expr value
-  | Scan value -> "+\\ " ^ pretty_expr value
-  | Alignment { left; right; on; missing } ->
-      "align[" ^ pretty_expr left ^ "; " ^ pretty_expr right
-      ^ "; on:" ^ pretty_expr on ^ "; missing:" ^ pretty_expr missing ^ "]"
-  | Credential_each value -> "credential' " ^ pretty_expr value
-  | Lovelace_of value -> "lovelace' " ^ pretty_expr value
-  | Equality_each (left, right) -> pretty_expr left ^ " = " ^ pretty_expr right
-  | Mask_where (source, mask) -> pretty_expr source ^ " where " ^ pretty_expr mask
-  | Greater_equal (left, right) -> pretty_expr left ^ " >= " ^ pretty_expr right
-  | Boolean_and (left, right) -> pretty_expr left ^ " & " ^ pretty_expr right
-  | Boolean_or (left, right) -> pretty_expr left ^ " | " ^ pretty_expr right
-  | Lookup (source, key, default) ->
-      let suffix = match default with
-        | None -> "]" | Some value -> "; default:" ^ pretty_expr value ^ "]"
-      in "lookup[" ^ pretty_expr source ^ "; " ^ pretty_expr key ^ suffix
+let is_reserved = function "in" | "where" -> true | _ -> false
 
-let pretty program =
+let is_identifier value =
+  String.length value > 0
+  && is_ident_start value.[0]
+  && (let rec loop index =
+        index = String.length value
+        || (is_ident_char value.[index] && loop (index + 1))
+      in loop 1)
+  && not (is_reserved value)
+
+let invalid_shape message =
+  invalid_arg ("Karda.Syntax.serialize: " ^ message)
+
+let validate_identifier kind value =
+  if not (is_identifier value) then
+    invalid_shape (kind ^ " must be a lexer-valid identifier")
+
+let validate_binding_name value =
+  validate_identifier "binding names" value;
+  if value = "require" then
+    invalid_shape "binding names must not be the reserved `require` keyword"
+
+let validate_string kind value =
+  if String.contains value '\n' then
+    invalid_shape (kind ^ " must not contain source newlines")
+
+let validate_projection path =
+  if List.length path < 2 then
+    invalid_shape "projection paths must contain at least two identifiers";
+  List.iter (validate_identifier "projection path components") path
+
+let rec validate_expr expression =
+  match expression.node with
+  | String_literal value -> validate_string "string literals" value
+  | Integer_literal _ -> ()
+  | Array_literal [] -> invalid_shape "array literals must be nonempty"
+  | Array_literal (first :: rest) ->
+      let tag = function
+        | { node = String_literal _; _ } -> Some `String
+        | { node = Integer_literal _; _ } -> Some `Integer
+        | _ -> None
+      in
+      (match tag first with
+       | Some first_tag
+         when List.for_all (fun value -> tag value = Some first_tag) rest -> ()
+       | _ -> invalid_shape
+                "array literal elements must be homogeneous strings or integers");
+      List.iter validate_expr (first :: rest)
+  | Name "credential" ->
+      invalid_shape "bare `credential` is not representable in ordinary expression context"
+  | Name name -> validate_identifier "names" name
+  | Projection ("credential" :: _ as path) ->
+      validate_projection path;
+      invalid_shape
+        "bare leading `credential` is not representable in ordinary expression context"
+  | Projection path -> validate_projection path
+  | Int_each value | Credential_each value | Lovelace_of value
+    -> validate_primary_operand value
+  | Scan value | Reduction (_, value) -> validate_expr value
+  | Generic_each (name, []) ->
+      validate_identifier "generic each function names" name.node;
+      invalid_shape "generic each argument list must be nonempty"
+  | Generic_each (name, [ ({ node = Array_literal _; _ } as value) ]) ->
+      validate_identifier "generic each function names" name.node;
+      if name.node = "int" || name.node = "credential" || name.node = "lovelace" then
+        invalid_shape "generic each function names cannot be specialized each names";
+      validate_expr value
+  | Generic_each (name, [ value ]) ->
+      validate_identifier "generic each function names" name.node;
+      if name.node = "int" || name.node = "credential" || name.node = "lovelace" then
+        invalid_shape "generic each function names cannot be specialized each names";
+      validate_primary_operand value
+  | Generic_each (name, values) ->
+      validate_identifier "generic each function names" name.node;
+      if name.node = "int" || name.node = "credential" || name.node = "lovelace" then
+        invalid_shape "generic each function names cannot be specialized each names";
+      List.iter validate_expr values
+  | Equality_each (left, right) | Mask_where (left, right)
+  | Membership (left, right) | Greater_equal (left, right)
+  | Boolean_and (left, right) | Boolean_or (left, right) ->
+      validate_expr left;
+      validate_expr right
+  | Alignment { left; right; on; missing } ->
+      validate_expr left;
+      validate_expr right;
+      validate_expr on;
+      validate_expr missing
+  | Lookup (source, key, default) ->
+      validate_expr source;
+      validate_expr key;
+      (match default with
+       | None -> ()
+       | Some ({ node = Integer_literal _; _ } as value) -> validate_expr value
+       | Some _ -> invalid_shape "lookup default must be an integer literal")
+
+and validate_primary_operand expression =
+  match expression.node with
+  | Name "credential" -> ()
+  | Projection ("credential" :: _ as path) -> validate_projection path
+  | _ -> validate_expr expression
+
+let expression_precedence = function
+  | Boolean_or _ -> 1
+  | Boolean_and _ -> 2
+  | Mask_where _ -> 3
+  | Greater_equal _ -> 4
+  | Equality_each _ -> 5
+  | Reduction _ | Scan _ -> 6
+  | Membership _ -> 7
+  | Int_each _ | Credential_each _ | Lovelace_of _ | Generic_each _ -> 8
+  | String_literal _ | Integer_literal _ | Array_literal _ | Name _
+  | Projection _ | Alignment _ | Lookup _ -> 9
+
+let rec serialize_expr ?(minimum_precedence = 0)
+    ?(equal_precedence_requires_parentheses = false) expression =
+  let own_precedence = expression_precedence expression.node in
+  let needs_parentheses =
+    own_precedence < minimum_precedence
+    || (equal_precedence_requires_parentheses
+        && own_precedence = minimum_precedence)
+  in
+  let child ?(minimum_precedence = 0)
+      ?(equal_precedence_requires_parentheses = false) value =
+    serialize_expr ~minimum_precedence ~equal_precedence_requires_parentheses value
+  in
+  let rendered =
+    match expression.node with
+    | String_literal value -> Printf.sprintf "\"%s\"" (escape_string value)
+    | Integer_literal value -> Z.to_string value
+    | Array_literal values ->
+        "[" ^ String.concat "; " (List.map (fun value -> child value) values) ^ "]"
+    | Name name -> name
+    | Projection path -> String.concat "." path
+    | Int_each value -> "int' " ^ child ~minimum_precedence:9 value
+    | Credential_each value -> "credential' " ^ child ~minimum_precedence:9 value
+    | Lovelace_of value -> "lovelace' " ^ child ~minimum_precedence:9 value
+    | Generic_each (name, [ ({ node = Array_literal _; _ } as value) ]) ->
+        name.node ^ "'(" ^ child value ^ ")"
+    | Generic_each (name, [ value ]) ->
+        name.node ^ "' " ^ child ~minimum_precedence:9 value
+    | Generic_each (name, values) ->
+        name.node ^ "'[" ^ String.concat "; "
+          (List.map (fun value -> child value) values) ^ "]"
+    | Reduction (Sum, value) -> "+/ " ^ child ~minimum_precedence:7 value
+    | Reduction (All, value) -> "&/ " ^ child ~minimum_precedence:7 value
+    | Reduction (Any, value) -> "|/ " ^ child ~minimum_precedence:7 value
+    | Scan value -> "+\\ " ^ child ~minimum_precedence:7 value
+    | Alignment { left; right; on; missing } ->
+        "align[" ^ child left ^ "; " ^ child right
+        ^ "; on:" ^ child on ^ "; missing:" ^ child missing ^ "]"
+    | Equality_each (left, right) ->
+        child ~minimum_precedence:5 ~equal_precedence_requires_parentheses:true left
+        ^ " = "
+        ^ child ~minimum_precedence:5 ~equal_precedence_requires_parentheses:true right
+    | Mask_where (source, mask) ->
+        child ~minimum_precedence:3 ~equal_precedence_requires_parentheses:true source
+        ^ " where "
+        ^ child ~minimum_precedence:3 ~equal_precedence_requires_parentheses:true mask
+    | Membership (left, right) ->
+        child ~minimum_precedence:8
+          ~equal_precedence_requires_parentheses:true left
+        ^ " in "
+        ^ child ~minimum_precedence:8
+            ~equal_precedence_requires_parentheses:true right
+    | Greater_equal (left, right) ->
+        child ~minimum_precedence:4 ~equal_precedence_requires_parentheses:true left
+        ^ " >= "
+        ^ child ~minimum_precedence:4 ~equal_precedence_requires_parentheses:true right
+    | Boolean_and (left, right) ->
+        child ~minimum_precedence:2 left
+        ^ " & "
+        ^ child ~minimum_precedence:2
+            ~equal_precedence_requires_parentheses:true right
+    | Boolean_or (left, right) ->
+        child ~minimum_precedence:1 left
+        ^ " | "
+        ^ child ~minimum_precedence:1
+            ~equal_precedence_requires_parentheses:true right
+    | Lookup (source, key, default) ->
+        let suffix = match default with
+          | None -> "]"
+          | Some value -> "; default:" ^ child value ^ "]"
+        in "lookup[" ^ child source ^ "; " ^ child key ^ suffix
+  in
+  if needs_parentheses then "(" ^ rendered ^ ")" else rendered
+
+let serialize program =
+  let rec validate_program names = function
+    | [] -> ()
+    | statement :: rest ->
+        (match statement.node with
+         | Binding { name; value } ->
+             validate_binding_name name.node;
+             if List.mem name.node names then
+               invalid_shape (Printf.sprintf "duplicate binding name `%s`" name.node);
+             validate_expr value;
+             validate_program (name.node :: names) rest
+         | Require { message; predicate } ->
+             validate_string "require messages" message.node;
+             if message.node = "" then
+               invalid_shape "require messages must be nonempty strings";
+             validate_expr predicate;
+             validate_program names rest)
+  in
+  validate_program [] program;
   List.map (fun statement ->
     match statement.node with
-    | Binding b -> b.name.node ^ ": " ^ pretty_expr b.value
+    | Binding b -> b.name.node ^ ": " ^ serialize_expr b.value
     | Require r -> "require[" ^ Printf.sprintf "\"%s\"" (escape_string r.message.node)
-                   ^ "] " ^ pretty_expr r.predicate) program
+                   ^ "] " ^ serialize_expr r.predicate) program
   |> String.concat "\n"
+
+let pretty = serialize
+
+let format_source source =
+  match parse source with
+  | Ok program -> Ok (serialize program)
+  | Error error -> Error error
 
 let string_of_position p = Printf.sprintf "line %d, column %d" p.line p.column
 let string_of_span s = Printf.sprintf "%s-%s" (string_of_position s.start_pos)
