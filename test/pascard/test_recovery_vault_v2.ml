@@ -7,6 +7,7 @@ module Eval = Cabol_backend.Eval_reference
 module U = Cabol_uplc.Uplc_ast
 module Fx = Cabol_kernel.Sc_fixture
 module Source_map = Cabol_backend.Source_map_v3
+module Measurement = Cabol_pascard.Flagship_envelope
 
 let source =
   {|program CanonicalRecoveryVaultV2;
@@ -164,6 +165,289 @@ let alter_txinfo_tag tag = function
               [ U.Constr (_, fields); redeemer; purpose ]) ->
       U.Constr (context_tag, [ U.Constr (tag, fields); redeemer; purpose ])
   | data -> data
+
+let data_for_pluc data =
+  let printed =
+    Format.asprintf "(con data %a)" Cabol_uplc.Uplc_pp.pp_data data
+  in
+  List.fold_left
+    (fun text (lower, upper) ->
+      let buffer = Buffer.create (String.length text) in
+      let rec copy index =
+        if index >= String.length text then ()
+        else if
+          index + String.length lower <= String.length text
+          && String.sub text index (String.length lower) = lower
+        then (
+          Buffer.add_string buffer upper;
+          copy (index + String.length lower))
+        else (
+          Buffer.add_char buffer text.[index];
+          copy (index + 1))
+      in
+      copy 0;
+      Buffer.contents buffer)
+    printed
+    [ ("(constr ", "(Constr "); ("(map ", "(Map ");
+      ("(list ", "(List "); ("(i ", "(I "); ("(b ", "(B ") ]
+
+let assert_backend_fields label
+    (left : Cabol_backend.Backend_artifacts.t)
+    (right : Cabol_backend.Backend_artifacts.t) =
+  assert_equal ~msg:(label ^ ": UPLC AST") left.uplc_program right.uplc_program;
+  assert_equal ~msg:(label ^ ": pretty UPLC") left.uplc_text right.uplc_text;
+  assert_equal ~msg:(label ^ ": compact UPLC") left.uplc_compact_text
+    right.uplc_compact_text;
+  assert_equal ~msg:(label ^ ": source map") left.source_map_v3 right.source_map_v3;
+  assert_equal ~msg:(label ^ ": structural report") left.structural_report
+    right.structural_report;
+  assert_equal ~msg:(label ^ ": fingerprint") left.build_fingerprint
+    right.build_fingerprint;
+  assert_equal ~msg:(label ^ ": residual mode") left.residual_mode right.residual_mode
+
+let fc05_mapped_sites typed =
+  let arm label arms =
+    match
+      List.find_opt
+        (fun (arm : P.v2_case_arm) ->
+          String.equal (String.lowercase_ascii arm.P.constructor.P.spelling)
+            (String.lowercase_ascii label))
+        arms
+    with
+    | Some arm -> arm
+    | None -> assert_failure ("missing FC05 " ^ label ^ " arm")
+  in
+  match typed.P.body with
+  | [ P.V2_case
+        { scrutinee = P.Context_redeemer { projection_span; _ }; arms;
+          span = case_span; _ } ] ->
+      let claim = arm "Claim" arms in
+      let cancel = arm "Cancel" arms in
+      let claim_signed, claim_validity, claim_paid =
+        match claim.P.body with
+        | P.V2_require (P.V2_signed_by _, signed_span)
+          :: P.V2_require
+               (P.V2_validity_starts_at_or_after _, validity_span)
+          :: P.V2_require (P.V2_value_paid_to_at_least _, paid_span) :: _ ->
+            signed_span, validity_span, paid_span
+        | _ -> assert_failure "FC05 Claim span inventory is incomplete"
+      in
+      let cancel_signed =
+        match cancel.P.body with
+        | P.V2_require (P.V2_signed_by _, signed_span) :: _ -> signed_span
+        | _ -> assert_failure "FC05 Cancel span inventory is incomplete"
+      in
+      [ ("fc05.redeemer.projection", projection_span);
+        ("fc05.case.dispatch", case_span);
+        ("fc05.claim.signer", claim_signed);
+        ("fc05.claim.validity", claim_validity);
+        ("fc05.claim.paid.loop", claim_paid);
+        ("fc05.claim.paid.projection", claim_paid);
+        ("fc05.claim.paid.filter", claim_paid);
+        ("fc05.claim.paid.sum", claim_paid);
+        ("fc05.claim.paid.threshold", claim_paid);
+        ("fc05.claim.paid.overflow", claim_paid);
+        ("fc05.cancel.signer", cancel_signed) ]
+  | _ -> assert_failure "expected one typed FC05 case"
+
+let expect_unit_v2 label = function
+  | Eval.Success (Eval.VConst U.Unit) -> ()
+  | Eval.Failure message -> assert_failure (label ^ " rejected: " ^ message)
+  | Eval.Unsupported message -> assert_failure (label ^ " unsupported: " ^ message)
+  | Eval.Success _ -> assert_failure (label ^ " returned non-unit success")
+
+let expect_failure_v2 label = function
+  | Eval.Failure _ -> ()
+  | Eval.Unsupported message -> assert_failure (label ^ " unsupported: " ^ message)
+  | Eval.Success _ -> assert_failure (label ^ " unexpectedly accepted")
+
+let test_v2_fc05_retained_artifact_evidence _ =
+  let filename = "test/pascard/recovery_vault_v2_fc05.pascard" in
+  let output_file = "test/pascard/recovery_vault_v2_fc05.uplc" in
+  (* This is the explicit v2 FC05 source route.  Do not replace it with the
+     default/v1 Recovery_vault source or measurement helper. *)
+  let artifact =
+    compiled_artifact "v2 FC05 retained evidence"
+      (V2.compile_source ~filename ~output_file source)
+  in
+  let snapshot : Cabol_backend.Backend_artifacts.t =
+    { uplc_program = artifact.uplc_program;
+      uplc_text = artifact.uplc_text;
+      uplc_compact_text = artifact.uplc_compact_text;
+      source_map_v3 = artifact.source_map_v3;
+      structural_report = artifact.structural_report;
+      build_fingerprint = artifact.build_fingerprint;
+      residual_mode = artifact.residual_mode }
+  in
+  let retained label thunk =
+    assert_backend_fields (label ^ " before") snapshot artifact;
+    let value = thunk () in
+    assert_backend_fields (label ^ " after") snapshot artifact;
+    value
+  in
+  let claim_accept =
+    spending_data ~redeemer:0 ~signatories:[ "beneficiary" ]
+      ~validity_lower:1000 ~outputs:[ ("beneficiary", 40) ]
+  in
+  let claim_reject =
+    spending_data ~redeemer:0 ~signatories:[ "custodian" ]
+      ~validity_lower:1000 ~outputs:[ ("beneficiary", 40) ]
+  in
+  let cancel_accept =
+    spending_data ~redeemer:1 ~signatories:[ "custodian" ] ~validity_lower:0
+      ~outputs:[ ("not-claim", 0) ]
+  in
+  let cancel_reject =
+    spending_data ~redeemer:1 ~signatories:[] ~validity_lower:0
+      ~outputs:[ ("not-claim", 0) ]
+  in
+  expect_unit_v2 "v2 FC05 Claim accept"
+    (retained "Claim reference accept" (fun () ->
+       Eval.evaluate_validator_with_data artifact claim_accept));
+  expect_failure_v2 "v2 FC05 Claim reject"
+    (retained "Claim reference reject" (fun () ->
+       Eval.evaluate_validator_with_data artifact claim_reject));
+  expect_unit_v2 "v2 FC05 Cancel accept"
+    (retained "Cancel reference accept" (fun () ->
+       Eval.evaluate_validator_with_data artifact cancel_accept));
+  expect_failure_v2 "v2 FC05 Cancel reject"
+    (retained "Cancel reference reject" (fun () ->
+       Eval.evaluate_validator_with_data artifact cancel_reject));
+  let decoded_map =
+    retained "source-map validation" (fun () ->
+      match artifact.source_map_v3 with
+      | None -> assert_failure "v2 FC05 source map is missing"
+      | Some map ->
+          (match Source_map.decode ~empty_policy:Source_map.Require_nonempty map with
+           | Ok decoded -> decoded
+           | Error error -> assert_failure (Source_map.error_to_string error)))
+  in
+  assert_bool "v2 FC05 source map has segments"
+    (decoded_map.stats.segment_count > 0);
+  List.iter
+    (fun mapping ->
+      assert_equal ~msg:"v2 FC05 actual input filename" filename mapping.Source_map.source)
+    decoded_map.named_mappings;
+  let parsed_value =
+    match V2.parse ~filename source with
+    | Ok value -> value
+    | Error error ->
+        assert_failure (Cabol_pascard.Surface_bridge.error_to_string error)
+  in
+  List.iter
+    (fun (stable_name, span) ->
+      assert_bool ("v2 FC05 exact mapped site " ^ stable_name)
+        (List.exists
+           (fun mapping ->
+             String.equal span.S.filename filename
+             && source_map_name_for stable_name mapping.Source_map.name
+             && mapping.Source_map.source = filename
+             && mapping.Source_map.original_line = span.S.start_pos.line - 1
+             && mapping.Source_map.original_column = span.S.start_pos.column)
+           decoded_map.named_mappings))
+    (fc05_mapped_sites parsed_value.typed);
+  let pretty = retained "pretty serialization" (fun () -> String.length artifact.uplc_text) in
+  let compact =
+    match retained "compact serialization" (fun () -> artifact.uplc_compact_text) with
+    | Some text -> String.length text
+    | None -> assert_failure "v2 FC05 compact UPLC is missing"
+  in
+  let source_map =
+    retained "source-map serialization" (fun () ->
+      Option.value ~default:0 (Option.map String.length artifact.source_map_v3))
+  in
+  let flat =
+    match retained "flat serialization" (fun () ->
+        Measurement.flat_encode ~timeout_seconds:2.0 artifact.uplc_text) with
+    | Ok bytes -> bytes
+    | Error reason -> assert_failure ("v2 FC05 flat serialization: " ^ reason)
+  in
+  let double_cbor =
+    retained "double-CBOR serialization" (fun () ->
+      let wrapped = Cabol_common.Cip57.double_cbor_wrap_hex flat in
+      assert_bool "v2 FC05 double-CBOR wrapper has even hex length"
+        (String.length wrapped mod 2 = 0);
+      String.length wrapped / 2)
+  in
+  let measure_cost label data =
+    match retained label (fun () ->
+        Measurement.cost_with_data ~timeout_seconds:2.0
+          ~data:(data_for_pluc data) artifact.uplc_text) with
+    | Measurement.Measured_cost { cpu; memory } -> cpu, memory
+    | Measurement.Uncosted reason ->
+        assert_failure (label ^ " unexpectedly Uncosted: " ^ reason)
+  in
+  let claim_cpu, claim_memory = measure_cost "Claim PluC cost" claim_accept in
+  let cancel_cpu, cancel_memory = measure_cost "Cancel PluC cost" cancel_accept in
+  let assert_uncosted label data =
+    match retained label (fun () ->
+        Measurement.cost_with_data ~timeout_seconds:2.0
+          ~data:(data_for_pluc data) artifact.uplc_text) with
+    | Measurement.Uncosted reason -> assert_bool (label ^ " has reason") (String.length reason > 0)
+    | Measurement.Measured_cost { cpu; memory } ->
+        assert_failure
+          (Printf.sprintf "%s fabricated success cost cpu=%d memory=%d" label cpu memory)
+  in
+  assert_uncosted "rejecting Claim PluC cost" claim_reject;
+  assert_uncosted "unknown-action PluC cost"
+    (spending_data ~redeemer:2 ~signatories:[ "beneficiary" ]
+       ~validity_lower:1000 ~outputs:[ ("beneficiary", 40) ]);
+  Printf.printf
+    "V2 FC05 retained evidence pretty=%d compact=%d map=%d flat=%d double-cbor=%d Claim cpu=%d memory=%d Cancel cpu=%d memory=%d\n%!"
+    pretty compact source_map (Bytes.length flat) double_cbor claim_cpu claim_memory
+    cancel_cpu cancel_memory;
+  assert_equal ~msg:"v2 FC05 exact pretty length" 60437 pretty;
+  assert_equal ~msg:"v2 FC05 exact compact length" 38953 compact;
+  assert_equal ~msg:"v2 FC05 exact source-map length" 22807 source_map;
+  assert_equal ~msg:"v2 FC05 exact Flat length" 761 (Bytes.length flat);
+  assert_equal ~msg:"v2 FC05 exact double-CBOR length" 767 double_cbor;
+  assert_equal ~msg:"v2 FC05 exact Claim CPU" 18316994 claim_cpu;
+  assert_equal ~msg:"v2 FC05 exact Claim memory" 73318 claim_memory;
+  assert_equal ~msg:"v2 FC05 exact Cancel CPU" 11166251 cancel_cpu;
+  assert_equal ~msg:"v2 FC05 exact Cancel memory" 44067 cancel_memory;
+  assert_bool "v2 FC05 pretty finite ceiling" (pretty < 65000);
+  assert_bool "v2 FC05 compact finite ceiling" (compact < 41000);
+  assert_bool "v2 FC05 source map finite ceiling" (source_map < 24000);
+  assert_bool "v2 FC05 flat finite ceiling" (Bytes.length flat < 800);
+  assert_bool "v2 FC05 double-CBOR finite ceiling" (double_cbor < 810);
+  assert_bool "v2 FC05 Claim CPU finite ceiling" (claim_cpu < 19000000);
+  assert_bool "v2 FC05 Claim memory finite ceiling" (claim_memory < 75000);
+  assert_bool "v2 FC05 Cancel CPU finite ceiling" (cancel_cpu < 19000000);
+  assert_bool "v2 FC05 Cancel memory finite ceiling" (cancel_memory < 75000)
+
+let test_v2_fc05_parallel_public_determinism _ =
+  let filename = "test/pascard/recovery_vault_v2_fc05.pascard" in
+  let output_file = "test/pascard/recovery_vault_v2_fc05.uplc" in
+  let jobs =
+    Array.init 4 (fun _ ->
+      Domain.spawn (fun () ->
+        V2.compile_source ~filename ~output_file source))
+  in
+  let outcomes = Array.map Domain.join jobs in
+  let baseline = compiled_artifact "v2 FC05 parallel baseline" outcomes.(0) in
+  let baseline_map =
+    match baseline.source_map_v3 with
+    | None -> assert_failure "v2 FC05 parallel baseline source map is missing"
+    | Some map ->
+        (match Source_map.decode ~empty_policy:Source_map.Require_nonempty map with
+         | Ok decoded -> decoded
+         | Error error -> assert_failure (Source_map.error_to_string error))
+  in
+  Array.iteri
+    (fun index outcome ->
+      let current = compiled_artifact (Printf.sprintf "v2 FC05 parallel worker %d" index) outcome in
+      assert_backend_fields (Printf.sprintf "v2 FC05 parallel worker %d" index)
+        baseline current;
+      match current.source_map_v3 with
+      | None -> assert_failure "v2 FC05 parallel worker source map is missing"
+      | Some map ->
+          (match Source_map.decode ~empty_policy:Source_map.Require_nonempty map with
+           | Ok decoded ->
+               assert_equal
+                 ~msg:(Printf.sprintf "v2 FC05 decoded map worker %d" index)
+                 baseline_map decoded
+           | Error error -> assert_failure (Source_map.error_to_string error)))
+    outcomes
 
 let expect_unit label = function
   | Eval.Success (Eval.VConst U.Unit) -> ()
@@ -857,6 +1141,9 @@ let suite =
     "literal identity is byte-sensitive" >:: test_literal_identity_is_byte_sensitive;
     "typed boundary rejects forged identity" >:: test_public_typed_boundary_rejects_forged_identity;
     "typed boundary rejects forged provenance" >::
-      test_public_typed_boundary_rejects_forged_source_provenance ]
+      test_public_typed_boundary_rejects_forged_source_provenance;
+    "v2 FC05 retained artifact evidence" >:: test_v2_fc05_retained_artifact_evidence;
+    "v2 FC05 parallel public determinism" >::
+      test_v2_fc05_parallel_public_determinism ]
 
 let () = run_test_tt_main suite
