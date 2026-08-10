@@ -1,4 +1,4 @@
-(** Private additive CLI tooling. *)
+(** Additive CardaLog tooling. *)
 
 type flagship = Fc01 | Fc03 | Fc05
 type native = Bounded_auth
@@ -19,9 +19,24 @@ type compile_artifact = {
   residual_mode : Cabol_backend.Backend_artifacts.residual_mode option;
 }
 
+(** One immutable, retained preparation of a native bounded-auth source file. *)
+type prepared_bounded_auth
+
 val parse_compile_args : string list -> (compile_options, string) result
 val compile_flagship : input_file:string -> flagship -> (compile_artifact, string) result
 val compile_bounded_auth : input_file:string -> (compile_artifact, string) result
+
+(** Direct bounded-auth projections.  The evidence operations return compact,
+    deterministic JSON; [format_bounded_auth] and [map_bounded_auth] return
+    the exact retained source and source-map text. *)
+val prepare_bounded_auth : input_file:string -> (prepared_bounded_auth, string) result
+val check_bounded_auth : prepared_bounded_auth -> string
+val format_bounded_auth : prepared_bounded_auth -> string
+val plan_bounded_auth : prepared_bounded_auth -> string
+val explain_bounded_auth : prepared_bounded_auth -> string
+val eval_bounded_auth : prepared_bounded_auth -> string list -> string
+val cost_bounded_auth : prepared_bounded_auth -> string list -> string
+val map_bounded_auth : prepared_bounded_auth -> string
 val run_plan : string list -> int
 
 module For_test : sig
@@ -40,4 +55,7 @@ module For_test : sig
   val semantic_checked_program : Checked.program -> string
   val require_source_map_locs : flagship:string -> 'a option -> ('a, string) result
   val reference_json : Reference_executor.t -> Yojson.Safe.t
+  val candidate : prepared_bounded_auth -> Bounded_auth_plan.candidate
+  val with_candidate : prepared_bounded_auth -> Bounded_auth_plan.candidate -> prepared_bounded_auth
+  val compiled : prepared_bounded_auth -> Bounded_auth_cps.compiled
 end

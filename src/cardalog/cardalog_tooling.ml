@@ -1,5 +1,7 @@
 module J = Yojson.Safe
 module Backend = Cabol_backend
+module Fixture = Cabol_kernel.Sc_fixture
+module U = Cabol_uplc.Uplc_ast
 
 let field name value = (name, value)
 let obj fields = `Assoc fields
@@ -869,6 +871,250 @@ type compile_artifact = {
   residual_mode : Backend.Backend_artifacts.residual_mode option;
 }
 
+type prepared_bounded_auth = {
+  input_file : string;
+  source : string;
+  formatted_source : string;
+  candidate : Bounded_auth_plan.candidate;
+  compiled : Bounded_auth_cps.compiled;
+  artifact : Bounded_auth_cps.artifact_view;
+  metrics : Bounded_auth_cps.artifact_metrics;
+  manifest : string;
+  plan_evidence : string;
+  explanation : string;
+}
+
+let json_value_of_string label value =
+  try Ok (J.from_string value)
+  with Yojson.Json_error message -> Error (label ^ " is not valid JSON: " ^ message)
+
+let source_names_from_map source_map =
+  match decode_source_map source_map with
+  | Error message -> Error message
+  | Ok decoded ->
+      (match json_value_of_string "retained source map" source_map with
+       | Error message -> Error message
+       | Ok (`Assoc fields) ->
+           (match List.assoc_opt "sources" fields with
+            | Some (`List values) ->
+                let names =
+                  List.filter_map (function `String value -> Some value | _ -> None) values
+                in
+                if List.length names <> List.length values then
+                  Error "retained source map sources must be an array of strings"
+                else if List.length names <> decoded.stats.source_count then
+                  Error "retained source map source count disagrees with decoded map"
+                else Ok names
+            | Some _ -> Error "retained source map sources must be an array"
+            | None -> Error "retained source map has no sources field")
+       | Ok _ -> Error "retained source map root must be an object")
+
+let residual_mode_value = function
+  | None -> null
+  | Some mode -> str (Backend.Backend_artifacts.string_of_residual_mode mode)
+
+let bounded_parse_error (parse_error : Syntax.parse_error) =
+  let message = parse_error.message in
+  let starts_with prefix value =
+    String.length value >= String.length prefix
+    && String.sub value 0 (String.length prefix) = prefix
+  in
+  let contains fragment value =
+    let fragment_length = String.length fragment in
+    let value_length = String.length value in
+    let rec search index =
+      if index + fragment_length > value_length then false
+      else if String.sub value index fragment_length = fragment then true
+      else search (index + 1)
+    in
+    fragment_length = 0 || search 0
+  in
+  let code =
+    if message = "duplicate predicate declaration `tx_signatory`" then "CLOG-LC2-E-SIGNATORY"
+    else if starts_with "predicate " message
+         && contains " has arity " message
+         && contains ", conflicting with previously observed arity " message
+    then "CLOG-E2002"
+    else "CLOG-LC2-E-PARSE"
+  in
+  Printf.sprintf "%s: %s: %s" code (Syntax.string_of_span parse_error.span) message
+
+let retained_format ~input_file source =
+  match Syntax.parse ~filename:input_file source with
+  | Ok syntax -> Ok (Syntax.pretty syntax)
+  | Error error -> Error (bounded_parse_error error)
+
+let predicate_stratum (plan : Bounded_auth_plan.candidate) name =
+  match List.find_opt (fun (predicate : Planner.predicate_plan) -> predicate.name = name)
+          plan.analysis.Cardano_relations.planner.predicates with
+  | Some predicate -> predicate.stratum
+  | None -> -1
+
+let bounded_plan_evidence (plan : Bounded_auth_plan.candidate) =
+  let scheduled_goals =
+    list (List.mapi (fun order (goal : Planner.scheduled_goal) ->
+      obj [ field "order" (int order); field "source_index" (int goal.source_index);
+            field "predicate" (str goal.goal.atom.predicate);
+            field "negated" (bool goal.goal.negated);
+            field "stratum" (int (predicate_stratum plan goal.goal.atom.predicate));
+            field "binding_before" (list (List.map str goal.binding_before));
+            field "binding_after" (list (List.map str goal.binding_after));
+            field "span" (span_json goal.goal.span) ]) plan.scheduled_goals)
+  in
+  J.to_string (obj [
+    field "schema" (str "cardalog.lc1a.plan.v1");
+    field "route" (str "bounded-auth");
+    field "input_file" (str plan.filename);
+    field "relations" (obj [ field "allow" (str plan.allow_declaration.name);
+                              field "deny" (str plan.deny_declaration.name);
+                              field "derived" (str plan.derived_declaration.name);
+                              field "tx_signatory" (str plan.tx_signatory.name) ]);
+    field "bounds" (obj [ field "allow" (z plan.bounds.allow); field "deny" (z plan.bounds.deny);
+                          field "derived" (z plan.bounds.derived);
+                          field "signatories" (z plan.bounds.signatories) ]);
+    field "eligible_keys" (list (List.map (fun key -> str (Bytes.to_string key)) plan.eligible_keys));
+    field "scheduled_goals" scheduled_goals;
+    field "naf" (obj [ field "predicate" (str plan.naf_goal.goal.atom.predicate);
+                       field "completed" (bool true);
+                       field "caller_stratum" (int (predicate_stratum plan plan.derived_declaration.name));
+                       field "callee_stratum" (int (predicate_stratum plan plan.deny_declaration.name));
+                       field "proof" (proof_json plan.naf_proof) ])
+  ])
+
+let bounded_manifest ~input_file ~source ~(plan : Bounded_auth_plan.candidate) ~compiled
+    ~(artifact : Bounded_auth_cps.artifact_view)
+    ~(metrics : Bounded_auth_cps.artifact_metrics) source_names =
+  let checked_program =
+    match json_value_of_string "semantic checked program" (semantic_checked_program plan.checked_program) with
+    | Ok value -> value
+    | Error message -> failwith message
+  in
+  J.to_string (obj [
+    field "schema" (str "cardalog.lc1a.manifest.v1");
+    field "route" (str "bounded-auth");
+    field "input_file" (str input_file);
+    field "source_bytes" (int (String.length source));
+    field "source_fingerprint" (str plan.source_fingerprint);
+    field "backend_build_fingerprint" (str metrics.build_fingerprint);
+    field "residual_mode" (residual_mode_value (Bounded_auth_cps.residual_mode compiled));
+    field "artifacts" (obj [
+      field "pretty_uplc_bytes" (int metrics.pretty_bytes);
+      field "compact_uplc_bytes" (int metrics.compact_bytes);
+      field "source_map_bytes" (int metrics.source_map_bytes);
+      field "map_digest" (str (Digest.to_hex (Digest.string artifact.source_map)));
+      field "map_digest_algorithm" (str "ocaml-digest");
+      field "source_count" (int (List.length source_names));
+      field "source_names" (list (List.map str source_names)) ]);
+    field "checked_program" checked_program;
+    field "planner" (planner_json plan.analysis);
+    field "reference" (reference_json plan.reference)
+  ])
+
+let bounded_explanation (plan : Bounded_auth_plan.candidate) =
+  J.to_string (obj [
+    field "schema" (str "cardalog.lc1a.explain.v1");
+    field "route" (str "bounded-auth");
+    field "finite_specialization" (bool true);
+    field "input_file" (str plan.filename);
+    field "explanation" (str (Bounded_auth_plan.explain plan));
+    field "relations" (obj [ field "allow" (str plan.allow_declaration.name);
+                              field "deny" (str plan.deny_declaration.name);
+                              field "derived" (str plan.derived_declaration.name) ]);
+    field "bounds" (obj [ field "allow" (z plan.bounds.allow); field "deny" (z plan.bounds.deny);
+                          field "derived" (z plan.bounds.derived);
+                          field "signatories" (z plan.bounds.signatories) ]);
+    field "scheduled_goal_order" (list (List.map (fun (goal : Planner.scheduled_goal) ->
+      str goal.goal.atom.predicate) plan.scheduled_goals));
+    field "naf_completed" (bool true)
+  ])
+
+let compile_artifact_of_prepared prepared =
+  let artifact = prepared.artifact in
+  Ok { uplc_text = artifact.uplc_text; compact_uplc = artifact.compact_uplc;
+       source_map = artifact.source_map; build_fingerprint = artifact.build_fingerprint;
+       residual_mode = Bounded_auth_cps.residual_mode prepared.compiled }
+
+let prepare_bounded_auth ~input_file =
+  match read_file input_file with
+  | Error message -> Error (Printf.sprintf "cannot read %S: %s" input_file message)
+  | Ok source ->
+      (match retained_format ~input_file source with
+       | Error message -> Error message
+       | Ok formatted_source ->
+           (match Bounded_auth_plan.build ~filename:input_file source with
+            | Error error -> Error (Bounded_auth_plan.format_error error)
+            | Ok candidate ->
+                (match Bounded_auth_cps.compile candidate with
+                 | Error error -> Error (Bounded_auth_cps.format_error error)
+                 | Ok compiled ->
+                     let artifact = Bounded_auth_cps.artifacts compiled in
+                     let metrics = Bounded_auth_cps.metrics compiled in
+                     (match source_names_from_map artifact.source_map with
+                      | Error message -> Error message
+                      | Ok source_names ->
+                          if source_names <> [ input_file ] then
+                            Error "retained bounded-auth source map does not name the actual input file"
+                          else
+                            let prepared = {
+                              input_file; source; formatted_source; candidate; compiled; artifact;
+                              metrics;
+                              manifest = bounded_manifest ~input_file ~source ~plan:candidate ~compiled
+                                ~artifact ~metrics source_names;
+                              plan_evidence = bounded_plan_evidence candidate;
+                              explanation = bounded_explanation candidate;
+                            } in
+                            Ok prepared))))
+
+let check_bounded_auth prepared = prepared.manifest
+let format_bounded_auth prepared = prepared.formatted_source
+let plan_bounded_auth prepared = prepared.plan_evidence
+let explain_bounded_auth prepared = prepared.explanation
+let map_bounded_auth prepared = prepared.artifact.source_map
+
+type bounded_runtime = Accept | Reject of string | Unsupported of string
+
+let nonempty_detail fallback detail = if String.trim detail = "" then fallback else detail
+
+let bounded_context signers =
+  Fixture.to_script_context_data ~signatories:signers ~validity_lower:0
+    (Fixture.Spending
+       { tx_id = "cardalog-lc1a"; out_index = 0; redeemer_int = 0;
+         deadline_posix_ms = 0; lovelace_have = 0; lovelace_need = 0;
+         datum_beneficiary = "cardalog-lc1a" })
+
+let evaluate_bounded prepared signers =
+  match Bounded_auth_cps.evaluate prepared.compiled (bounded_context signers) with
+  | Backend.Eval_reference.Success (Backend.Eval_reference.VConst U.Unit) -> Accept
+  | Backend.Eval_reference.Success _ -> Unsupported "reference evaluator returned non-unit success"
+  | Backend.Eval_reference.Failure message ->
+      Reject (nonempty_detail "reference evaluator returned a real failure" message)
+  | Backend.Eval_reference.Unsupported message ->
+      Unsupported (nonempty_detail "reference evaluator does not support this result" message)
+
+let bounded_runtime_json = function
+  | Accept -> obj [ field "status" (str "Accept"); field "detail" null ]
+  | Reject message -> obj [ field "status" (str "Reject"); field "detail" (str message) ]
+  | Unsupported message -> obj [ field "status" (str "Unsupported"); field "detail" (str message) ]
+
+let signers_json signers = list (List.map str signers)
+
+let eval_bounded_auth prepared signers =
+  J.to_string (obj [ field "schema" (str "cardalog.lc1a.eval.v1");
+                    field "route" (str "bounded-auth"); field "signers" (signers_json signers);
+                    field "runtime" (bounded_runtime_json (evaluate_bounded prepared signers)) ])
+
+let cost_bounded_auth prepared signers =
+  let runtime = evaluate_bounded prepared signers in
+  let metrics = prepared.metrics in
+  J.to_string (obj [ field "schema" (str "cardalog.lc1a.cost.v1");
+                    field "route" (str "bounded-auth"); field "signers" (signers_json signers);
+                    field "runtime" (bounded_runtime_json runtime);
+                    field "cost_status" (str "Uncosted"); field "cpu" null; field "memory" null;
+                    field "reason" (str "the in-tree evaluator is unmetered; no Cardano execution-unit meter was run");
+                    field "artifacts" (obj [ field "pretty_uplc_bytes" (int metrics.pretty_bytes);
+                      field "compact_uplc_bytes" (int metrics.compact_bytes);
+                      field "source_map_bytes" (int metrics.source_map_bytes) ]) ])
+
 type canonical_compiled =
   | Compiled_fc01 of Fc01_live_plan.candidate * Fc01_live_cps.compiled
   | Compiled_fc03 of Fc03_live_plan.candidate * Fc03_live_cps.compiled
@@ -972,20 +1218,9 @@ let compile_flagship ~input_file flagship =
   | Ok compiled -> compile_artifact ~input_file compiled
 
 let compile_bounded_auth ~input_file =
-  match read_file input_file with
-  | Error message -> Error (Printf.sprintf "cannot read %S: %s" input_file message)
-  | Ok source ->
-      (match Bounded_auth_plan.build ~filename:input_file source with
-       | Error error -> Error (Bounded_auth_plan.format_error error)
-       | Ok plan ->
-           (match Bounded_auth_cps.compile plan with
-            | Error error -> Error (Bounded_auth_cps.format_error error)
-            | Ok compiled ->
-                let artifact : Bounded_auth_cps.artifact_view =
-                  Bounded_auth_cps.artifacts compiled in
-                Ok { uplc_text = artifact.uplc_text; compact_uplc = artifact.compact_uplc;
-                     source_map = artifact.source_map; build_fingerprint = artifact.build_fingerprint;
-                     residual_mode = Bounded_auth_cps.residual_mode compiled }))
+  match prepare_bounded_auth ~input_file with
+  | Error message -> Error message
+  | Ok prepared -> compile_artifact_of_prepared prepared
 
 (* [plan] is deliberately a strict canonical-only evidence tool. The explicit
    flagship selects the live compiler; the semantic comparison is an
@@ -1010,4 +1245,7 @@ module For_test = struct
   let semantic_checked_program = semantic_checked_program
   let require_source_map_locs = require_source_map_locs
   let reference_json = reference_json
+  let candidate prepared = prepared.candidate
+  let with_candidate prepared candidate = { prepared with candidate = candidate }
+  let compiled prepared = prepared.compiled
 end

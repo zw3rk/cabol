@@ -1134,6 +1134,281 @@ let test_bounded_native_compile _ =
       assert_bool "native map has actual input filename"
         (contains (read_file map) bounded_auth_fixture))
 
+let prepared_bounded path =
+  match Tooling.prepare_bounded_auth ~input_file:path with
+  | Ok prepared -> prepared
+  | Error message -> assert_failure message
+
+let direct_json text =
+  try Yojson.Safe.from_string text
+  with Yojson.Json_error message -> assert_failure message
+
+let bounded_runtime_status json =
+  json_string "status" (json_member "runtime" json)
+
+let bounded_context signers =
+  F.to_script_context_data ~signatories:signers ~validity_lower:0
+    (F.Spending
+       { tx_id = "cardalog-lc1a-test"; out_index = 0; redeemer_int = 0;
+         deadline_posix_ms = 0; lovelace_have = 0; lovelace_need = 0;
+         datum_beneficiary = "cardalog-lc1a-test" })
+
+let test_bounded_preparation_and_projection _ =
+  let source = read_file bounded_auth_fixture in
+  with_file ".actual.clog" source (fun path ->
+    let prepared = prepared_bounded path in
+    let candidate = Tooling.For_test.candidate prepared in
+    assert_equal path candidate.Bounded_auth_plan.filename;
+    assert_equal source candidate.source;
+    let manifest = direct_json (Tooling.check_bounded_auth prepared) in
+    assert_equal path (json_string "input_file" manifest);
+    assert_equal (String.length source) (json_int "source_bytes" manifest);
+    assert_equal candidate.source_fingerprint (json_string "source_fingerprint" manifest);
+    let compiled = Tooling.For_test.compiled prepared in
+    let retained_artifact = Bounded_auth_cps.artifacts compiled in
+    let projected =
+      match Tooling.compile_bounded_auth ~input_file:path with
+      | Ok artifact -> artifact
+      | Error message -> assert_failure message
+    in
+    assert_equal retained_artifact.uplc_text projected.uplc_text;
+    assert_equal retained_artifact.compact_uplc projected.compact_uplc;
+    assert_equal retained_artifact.source_map projected.source_map;
+    assert_equal retained_artifact.build_fingerprint projected.build_fingerprint;
+    assert_equal (Bounded_auth_cps.residual_mode compiled) projected.residual_mode)
+
+let test_bounded_map_provenance _ =
+  let source = read_file bounded_auth_fixture in
+  with_file ".map.clog" source (fun path ->
+    let prepared = prepared_bounded path in
+    let decoded =
+      match Tooling.For_test.decode_source_map (Tooling.map_bounded_auth prepared) with
+      | Ok value -> value
+      | Error message -> assert_failure message
+    in
+    assert_equal 1 decoded.Cabol_backend.Source_map_v3.stats.source_count;
+    let map_json = direct_json (Tooling.map_bounded_auth prepared) in
+    let names =
+      match json_member "sources" map_json with
+      | `List values -> List.map (function `String value -> value | _ -> assert_failure "non-string map source") values
+      | _ -> assert_failure "map sources is not an array"
+    in
+    assert_equal [ path ] names;
+    assert_bool "map has no fixture alias" (not (List.mem bounded_auth_fixture names));
+    assert_bool "map has no string placeholder" (not (List.mem "<string>" names)))
+
+let test_bounded_retains_one_candidate_and_compiled _ =
+  let source = read_file bounded_auth_fixture in
+  with_file ".retained.clog" source (fun path ->
+    let prepared = prepared_bounded path in
+    let candidate = Tooling.For_test.candidate prepared in
+    let compiled = Tooling.For_test.compiled prepared in
+    let before = (Tooling.check_bounded_auth prepared, Tooling.map_bounded_auth prepared,
+                  (Bounded_auth_cps.artifacts compiled).uplc_text) in
+    let accept = direct_json (Tooling.eval_bounded_auth prepared [ "alice" ]) in
+    let reject = direct_json (Tooling.eval_bounded_auth prepared [ "mallory" ]) in
+    assert_equal "Accept" (bounded_runtime_status accept);
+    assert_equal "Reject" (bounded_runtime_status reject);
+    assert_bool "same candidate retained" (candidate == Tooling.For_test.candidate prepared);
+    assert_bool "same compiled object retained" (compiled == Tooling.For_test.compiled prepared);
+    let after = (Tooling.check_bounded_auth prepared, Tooling.map_bounded_auth prepared,
+                 (Bounded_auth_cps.artifacts compiled).uplc_text) in
+    assert_equal before after)
+
+let test_bounded_eval_is_live_and_not_host_oracle _ =
+  let source = read_file bounded_auth_fixture in
+  with_file ".live.clog" source (fun path ->
+    let prepared = prepared_bounded path in
+    let compiled = Tooling.For_test.compiled prepared in
+    let candidate = Tooling.For_test.candidate prepared in
+    let mismatched_candidate = { candidate with eligible_keys = [ Bytes.of_string "mallory" ] } in
+    let mismatched = Tooling.For_test.with_candidate prepared mismatched_candidate in
+    assert_bool "mismatched preparation retains compiled object"
+      (Tooling.For_test.compiled mismatched == compiled);
+    assert_equal [ "mallory" ]
+      (List.map Bytes.to_string (Tooling.For_test.candidate mismatched).eligible_keys);
+    List.iter
+      (fun (signers, expected) ->
+        let direct = direct_json (Tooling.eval_bounded_auth mismatched signers) in
+        assert_equal expected (bounded_runtime_status direct);
+        let low_level = Bounded_auth_cps.evaluate compiled (bounded_context signers) in
+        match expected, low_level with
+        | "Accept", E.Success (E.VConst U.Unit) -> ()
+        | "Reject", E.Failure _ -> ()
+        | expected, actual ->
+            assert_failure (Printf.sprintf "direct %s disagreed with retained evaluator %s"
+                             expected (E.string_of_outcome actual)))
+      [ ([ "alice" ], "Accept"); ([ "mallory" ], "Reject") ])
+
+let test_bounded_renamed_relations _ =
+  let source = read_file bounded_auth_fixture in
+  let renamed =
+    source
+    |> Str.global_replace (Str.regexp "allow_member") "grant_authority"
+    |> Str.global_replace (Str.regexp "blocked_member") "deny_authority"
+    |> Str.global_replace (Str.regexp "authorized_now") "derived_authority"
+  in
+  with_file ".renamed.clog" renamed (fun path ->
+    let prepared = prepared_bounded path in
+    let plan = direct_json (Tooling.plan_bounded_auth prepared) in
+    let relations = json_member "relations" plan in
+    assert_equal "grant_authority" (json_string "allow" relations);
+    assert_equal "deny_authority" (json_string "deny" relations);
+    assert_equal "derived_authority" (json_string "derived" relations);
+    assert_equal "Accept" (bounded_runtime_status
+      (direct_json (Tooling.eval_bounded_auth prepared [ "alice" ])));
+    assert_equal "Reject" (bounded_runtime_status
+      (direct_json (Tooling.eval_bounded_auth prepared [ "mallory" ])));
+    ignore (Tooling.check_bounded_auth prepared);
+    ignore (Tooling.explain_bounded_auth prepared);
+    ignore (Tooling.map_bounded_auth prepared))
+
+let test_bounded_fact_mutation_recompiles _ =
+  let source = read_file bounded_auth_fixture in
+  let mutated = Str.global_replace (Str.regexp "allow_member(alice).") "allow_member(dave)." source in
+  with_file ".mutated.clog" source (fun original_path ->
+    with_file ".mutated.clog" mutated (fun mutated_path ->
+      let original = prepared_bounded original_path in
+      let changed = prepared_bounded mutated_path in
+      let original_manifest = Tooling.check_bounded_auth original in
+      let changed_manifest = Tooling.check_bounded_auth changed in
+      assert_bool "fact mutation changes source identity" (original_manifest <> changed_manifest);
+      assert_bool "fact mutation changes compiled UPLC"
+        ((Bounded_auth_cps.artifacts (Tooling.For_test.compiled original)).uplc_text <>
+         (Bounded_auth_cps.artifacts (Tooling.For_test.compiled changed)).uplc_text);
+      assert_equal "Accept" (bounded_runtime_status
+        (direct_json (Tooling.eval_bounded_auth changed [ "dave" ])));
+      assert_equal "Reject" (bounded_runtime_status
+        (direct_json (Tooling.eval_bounded_auth changed [ "alice" ])));
+      assert_bool "changed decision is evaluator-backed"
+        (E.is_unit_success (Bounded_auth_cps.evaluate (Tooling.For_test.compiled changed)
+                             (bounded_context [ "dave" ])))))
+
+let test_bounded_format_round_trip _ =
+  let source = read_file bounded_auth_fixture in
+  with_file ".format-a.clog" source (fun first_path ->
+    let first = prepared_bounded first_path in
+    with_file ".format-b.clog" (Tooling.format_bounded_auth first) (fun second_path ->
+      let second = prepared_bounded second_path in
+      assert_bool "canonical format is idempotent"
+        (Tooling.format_bounded_auth second = Tooling.format_bounded_auth first);
+      let first_candidate = Tooling.For_test.candidate first in
+      let second_candidate = Tooling.For_test.candidate second in
+      assert_equal
+        (Tooling.For_test.semantic_checked_program first_candidate.checked_program)
+        (Tooling.For_test.semantic_checked_program second_candidate.checked_program);
+      assert_equal first_candidate.allow_declaration.name second_candidate.allow_declaration.name;
+      assert_equal first_candidate.deny_declaration.name second_candidate.deny_declaration.name;
+      assert_equal first_candidate.derived_declaration.name second_candidate.derived_declaration.name;
+      assert_equal first_candidate.bounds second_candidate.bounds;
+      assert_equal
+        (List.map (fun (goal : Planner.scheduled_goal) -> goal.goal.atom.predicate)
+           first_candidate.scheduled_goals)
+        (List.map (fun (goal : Planner.scheduled_goal) -> goal.goal.atom.predicate)
+           second_candidate.scheduled_goals);
+      assert_equal
+        (bounded_runtime_status (direct_json (Tooling.eval_bounded_auth first [ "alice" ])))
+        (bounded_runtime_status (direct_json (Tooling.eval_bounded_auth second [ "alice" ])));
+      assert_equal
+        (bounded_runtime_status (direct_json (Tooling.eval_bounded_auth first [ "mallory" ])))
+        (bounded_runtime_status (direct_json (Tooling.eval_bounded_auth second [ "mallory" ])))))
+
+let test_bounded_determinism_and_no_writes _ =
+  let source = read_file bounded_auth_fixture in
+  with_file ".deterministic.clog" source (fun path ->
+    let directory = Filename.temp_file "cardalog_lc1a_cwd_" "" in
+    Sys.remove directory;
+    Unix.mkdir directory 0o700;
+    let sentinel = Filename.concat directory "sentinel" in
+    write_file sentinel "unchanged";
+    let original_cwd = Sys.getcwd () in
+    Fun.protect
+      ~finally:(fun () ->
+        Sys.chdir original_cwd;
+        (try Sys.remove sentinel with _ -> ());
+        (try Unix.rmdir directory with _ -> ()))
+      (fun () ->
+        Sys.chdir directory;
+        let first = prepared_bounded path in
+        let second = prepared_bounded path in
+        let operations prepared =
+          ( Tooling.check_bounded_auth prepared,
+            Tooling.format_bounded_auth prepared,
+            Tooling.plan_bounded_auth prepared,
+            Tooling.explain_bounded_auth prepared,
+            Tooling.eval_bounded_auth prepared [ "alice" ],
+            Tooling.eval_bounded_auth prepared [ "mallory" ],
+            Tooling.cost_bounded_auth prepared [ "alice" ],
+            Tooling.cost_bounded_auth prepared [ "mallory" ],
+            Tooling.map_bounded_auth prepared )
+        in
+        let serial = operations first in
+        let domains = Array.init 4 (fun _ -> Domain.spawn (fun () -> operations first)) in
+        let parallel = Array.map Domain.join domains in
+        Array.iteri
+          (fun worker result ->
+            assert_equal ~msg:(Printf.sprintf "bounded worker %d differs from serial baseline" worker)
+              serial result)
+          parallel;
+        assert_equal (Tooling.check_bounded_auth first) (Tooling.check_bounded_auth second);
+        assert_equal (Tooling.plan_bounded_auth first) (Tooling.plan_bounded_auth second);
+        assert_equal (Tooling.explain_bounded_auth first) (Tooling.explain_bounded_auth second);
+        assert_equal (Tooling.eval_bounded_auth first [ "alice" ])
+          (Tooling.eval_bounded_auth second [ "alice" ]);
+        assert_equal (Tooling.cost_bounded_auth first [ "mallory" ])
+          (Tooling.cost_bounded_auth second [ "mallory" ]);
+        assert_equal "unchanged" (read_file sentinel);
+        assert_equal [ "sentinel" ] (Array.to_list (Sys.readdir directory))))
+
+let test_bounded_uncosted_accept_and_reject _ =
+  let source = read_file bounded_auth_fixture in
+  with_file ".cost.clog" source (fun path ->
+    let prepared = prepared_bounded path in
+    List.iter
+      (fun (signers, status) ->
+        let json = direct_json (Tooling.cost_bounded_auth prepared signers) in
+        assert_equal status (bounded_runtime_status json);
+        assert_equal "Uncosted" (json_string "cost_status" json);
+        assert_equal `Null (json_member "cpu" json);
+        assert_equal `Null (json_member "memory" json);
+        assert_bool "honest uncosted reason" (String.length (json_string "reason" json) > 0))
+      [ ([ "alice" ], "Accept"); ([ "mallory" ], "Reject") ])
+
+let test_bounded_failure_compatibility _ =
+  let source = read_file bounded_auth_fixture in
+  let current_error path text =
+    match Bounded_auth_plan.build ~filename:path text with
+    | Ok _ -> assert_failure "expected bounded-auth source to fail"
+    | Error error -> Bounded_auth_plan.format_error error
+  in
+  let direct_error path =
+    match Tooling.prepare_bounded_auth ~input_file:path with
+    | Ok _ -> assert_failure "expected direct preparation to fail"
+    | Error error -> error
+  in
+  let assert_same label expected actual = assert_equal ~msg:label expected actual in
+  let malformed = "pred broken(integer::in) is det.\nbroken(\n" in
+  let unsafe = Str.global_replace (Str.regexp "not blocked_member") "not allow_member" source in
+  let over_bound = source ^ "\n" ^
+    String.concat "\n"
+      [ "allow_member(extra1)."; "allow_member(extra2)."; "allow_member(extra3).";
+        "allow_member(extra4)."; "allow_member(extra5)."; "allow_member(extra6)." ] ^ "\n" in
+  let typed = Str.global_replace (Str.regexp "allow_member(payment_key_hash::in)")
+      "allow_member(integer::in)" source in
+  with_file ".malformed.clog" malformed (fun malformed_path ->
+    assert_same "malformed diagnostics" (current_error malformed_path malformed) (direct_error malformed_path));
+  with_file ".unsafe.clog" unsafe (fun unsafe_path ->
+    assert_same "unsafe NAF diagnostics" (current_error unsafe_path unsafe) (direct_error unsafe_path));
+  with_file ".bound.clog" over_bound (fun bound_path ->
+    assert_same "over-bound diagnostics" (current_error bound_path over_bound) (direct_error bound_path));
+  with_file ".typed.clog" typed (fun typed_path ->
+    assert_same "checked diagnostics" (current_error typed_path typed) (direct_error typed_path));
+  assert_same "missing-file diagnostics"
+    "cannot read \"missing-bounded-auth.clog\": missing-bounded-auth.clog: No such file or directory"
+    (match Tooling.prepare_bounded_auth ~input_file:"missing-bounded-auth.clog" with
+     | Ok _ -> assert_failure "missing file unexpectedly prepared"
+     | Error error -> error)
+
 let suite =
   "cardalog C8 tooling CLI" >::: [
     "strict arguments" >:: test_strict_arguments;
@@ -1155,6 +1430,16 @@ let suite =
     "flagship compile fail closed" >:: test_flagship_compile_fail_closed;
     "bounded native arguments" >:: test_bounded_native_arguments;
     "bounded native compile" >:: test_bounded_native_compile;
+    "bounded preparation and projection" >:: test_bounded_preparation_and_projection;
+    "bounded map provenance" >:: test_bounded_map_provenance;
+    "bounded retained candidate and compiled object" >:: test_bounded_retains_one_candidate_and_compiled;
+    "bounded live evaluation" >:: test_bounded_eval_is_live_and_not_host_oracle;
+    "bounded renamed relations" >:: test_bounded_renamed_relations;
+    "bounded fact mutation" >:: test_bounded_fact_mutation_recompiles;
+    "bounded format round trip" >:: test_bounded_format_round_trip;
+    "bounded deterministic and no writes" >:: test_bounded_determinism_and_no_writes;
+    "bounded uncosted" >:: test_bounded_uncosted_accept_and_reject;
+    "bounded failure compatibility" >:: test_bounded_failure_compatibility;
   ]
 
 let () = run_test_tt_main suite
