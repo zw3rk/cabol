@@ -118,16 +118,27 @@ make cardalog
 dune exec -- cardalog compile examples/cardalog/payment_threshold.clog -o /tmp/a.uplc
 dune exec -- cardalog compile examples/cardalog/payment_rule.clog      -o /tmp/r.uplc
 dune exec -- cardalog compile examples/cardalog/payment_forbid.clog    -o /tmp/f.uplc
-dune exec -- cardalog compile examples/cardalog/payment_threshold.clog --source-map
-dune exec -- cardalog explain  examples/cardalog/payment_threshold.clog   # needs an EXPLAIN directive
+dune exec -- cardalog compile test/cardalog/fixtures/lc2_bounded_auth.clog \
+  --native bounded-auth --source-map -o /tmp/bounded-auth.uplc
+explain_src=$(mktemp "${TMPDIR:-/tmp}/cardalog-explain.XXXXXX.clog")
+printf '%s\n' 'EXPLAIN payment.' 'FACT payment(10).' 'THRESHOLD 5.' > "$explain_src"
+dune exec -- cardalog explain "$explain_src"
+rm -f "$explain_src"
 dune exec -- cardalog version
 ```
 
-`compile FILE [-o OUT.uplc] [--source-map]` writes the residual UPLC to
-stdout or `-o`; `--source-map` writes a `.map` sidecar next to the output.
-`explain FILE` is a planner/diagnostic surface: it prints the host-side
-EXPLAIN tree + the one-line residual-path note, and does NOT compile UPLC
-nor decide the on-chain sum-threshold outcome.
+The no-selector `compile FILE` form is the legacy `Surface.compile` route. It
+writes UPLC to stdout or `-o`, but it does not support source maps. A legacy
+`--source-map` request fails nonzero before stdout success and before writing
+or overwriting either the UPLC or map path, with
+`cardalog compile: --source-map requested but backend returned no source_map_v3`.
+With no `-o`, the default UPLC and map paths remain absent. Explicit native
+bounded-auth compilation and exact canonical flagship compilation
+(`--flagship fc01|fc03|fc05`) support `.map` sidecars when `--source-map` is
+requested. `explain FILE` is a planner/diagnostic surface: it requires an
+`EXPLAIN` statement, prints the host-side EXPLAIN tree plus the one-line
+residual-path note, and does not compile UPLC or decide the on-chain
+sum-threshold outcome.
 
 ### Compile all examples
 

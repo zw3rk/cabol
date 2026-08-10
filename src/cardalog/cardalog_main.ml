@@ -8,7 +8,7 @@
 
     {[
       cardalog explain FILE        # host-side EXPLAIN tree + residual-path note
-      cardalog compile FILE [-o OUT.uplc] [--source-map]
+      cardalog compile FILE [-o OUT.uplc]
                                    # residual path (sum-threshold / naf / rule)
       cardalog version
     ]}
@@ -18,7 +18,9 @@
     naming the fold [compile] would take. It does NOT compile UPLC and does
     NOT decide the sum-threshold outcome — that is a residual on-chain
     concern. [compile] runs [Surface.compile] and writes the UPLC residual
-    (stdout or [-o]), optionally with a [.map] sidecar. *)
+    (stdout or [-o]). The legacy route has no trustworthy source map, so a
+    legacy [--source-map] request is rejected before UPLC/map file writes and
+    before stdout success output. *)
 
 open Cabol_cardalog
 open Cabol_backend
@@ -111,9 +113,11 @@ let cmd_explain (path : string) : int =
     1
 
 (** [cardalog compile FILE] — run [Surface.compile] and write the residual
-    UPLC (stdout or [-o]); optional [.map] sidecar via [--source-map]. The
-    residual's accept/reject outcome is decided on-chain by the fold; the
-    host only projects the columns. A parse/resolve error raises
+    UPLC (stdout or [-o]). The legacy route has no trustworthy source map, so
+    [--source-map] is rejected before UPLC/map file writes and before stdout
+    success output. The residual's
+    accept/reject outcome is decided on-chain by the fold; the host only
+    projects the columns. A parse/resolve error raises
     [Invalid_argument] ([Surface.compile] convention) → non-zero exit. *)
 let cmd_compile_legacy (path : string) (out_opt : string option)
     ~(source_map : bool) : int =
