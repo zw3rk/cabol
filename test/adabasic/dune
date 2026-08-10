@@ -9,6 +9,33 @@
  (deps ../../src/adabasic/adabasic_main.exe)
  (package cabol))
 
+(rule
+ (targets adabasic_a2_properties_paths.ml)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/adabasic/structured_property_gate.abas)
+ (action
+  (with-stdout-to %{targets}
+   (echo
+    "let cli = \""
+    %{dep:../../src/adabasic/adabasic_main.exe}
+    "\"\nlet sample = \""
+    %{dep:../../examples/adabasic/structured_property_gate.abas}
+    "\"\n"))))
+
+(test
+ (name test_a2_properties)
+ (modules test_a2_properties adabasic_a2_properties_paths)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 unix yojson)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/adabasic/structured_property_gate.abas
+       adabasic_a2_properties_paths.ml)
+ (action
+  (setenv ADABASIC_A2_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv ADABASIC_A2_SAMPLE
+    %{dep:../../examples/adabasic/structured_property_gate.abas}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
 (test
  (name test_a4g_fc05_residual)
  (modules test_a4g_fc05_residual)

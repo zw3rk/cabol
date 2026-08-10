@@ -1,0 +1,24 @@
+PROGRAM StructuredPropertyGate
+' CONTRACT ACCEPT END IF END SELECT: comment text must stay inert.
+REM CONTRACT ACCEPT END IF END SELECT: another inert route near miss.
+CONST Minimum = 3
+FUNCTION Add(left, right) = left + right
+TYPE Status IS ENUM Open, Closed
+DIM StatusValue AS Status = Open
+DIM Base AS INT = Add(1, 2)
+DIM Ready AS BOOL = true
+
+' The ordinary PROGRAM surface supports bounded FOR EACH before SELECT CASE.
+FOR EACH Index = 1 TO 2 UP TO 2
+REQUIRE Index >= 1
+NEXT
+SELECT CASE StatusValue
+CASE Open
+IF Base >= Minimum THEN
+ACCEPT
+ELSE
+REJECT "minimum not met"
+END IF
+CASE ELSE
+REJECT "status closed"
+END SELECT
