@@ -761,16 +761,17 @@ let selected_validator name (contract : Basic_core.contract) =
 let explain_metadata ~validator ~purpose ~residual_mode ~fingerprint
     ~policy_identity ~source_filename ~source_content =
   Printf.printf
-    "validator=%s purpose=%s residual_mode=%s build_fingerprint=%s policy_identity=%s source_filename_hex=%s source_content=%d result=Explained\n"
+    "validator=%s purpose=%s residual_mode=%s build_fingerprint=%s policy_identity=%s source_filename_hex=%s source_content=%d source_content_digest=%s result=Explained\n"
     validator purpose residual_mode fingerprint policy_identity
     (hex_encode source_filename) (String.length source_content)
+    (Digest.to_hex (Digest.string source_content))
 
 let explain_checked contract ~validator ~purpose ~residual_mode ~fingerprint
     ~policy_identity ~source_filename ~source_content =
-  explain_metadata ~validator ~purpose ~residual_mode ~fingerprint
-    ~policy_identity ~source_filename ~source_content;
   match selected_validator validator contract with
   | Some selected ->
+      explain_metadata ~validator ~purpose ~residual_mode ~fingerprint
+        ~policy_identity ~source_filename ~source_content;
       print_string (Basic_core_explain.render_validator selected);
       0
   | None ->

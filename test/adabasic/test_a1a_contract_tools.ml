@@ -1,7 +1,5 @@
 open OUnit2
 
-module Core = Cabol_adabasic.Basic_core
-
 let absolute_path path =
   if Filename.is_relative path then Filename.concat (Sys.getcwd ()) path else path
 
@@ -89,29 +87,25 @@ let check_args path validator policy =
 let explain_args path validator policy =
   ["contract"; "explain"; path; "--validator"; validator] @ policy
 
-let core_signature (contract : Core.contract) =
-  let type_signature = function
-    | Core.Enum_declaration value -> "enum:" ^ value.enum_name
-    | Core.Record_declaration value -> "record:" ^ value.record_name
-    | Core.List_declaration value ->
-        "list:" ^ value.list_name ^ ":" ^ Core.typ_name value.element_type
-        ^ ":" ^ Z.to_string value.max_size
-  in
-  let validator_signature (validator : Core.validator) =
-    (validator.name, Core.purpose_name validator.purpose,
-     List.map (fun (binding : Core.binding) ->
-       binding.declared_name ^ ":" ^ Core.typ_name binding.typ)
-       validator.parameters,
-     List.length validator.body)
-  in
-  (contract.name, List.map type_signature contract.type_declarations,
-   List.map (fun (fn : Core.function_definition) -> fn.signature.name)
-     contract.functions,
-   List.map validator_signature contract.validators)
+let erase_location_suffix line =
+  let length = String.length line in
+  match String.rindex_opt line '[' with
+  | Some start
+    when start > 0 && start + 4 <= length && length > 0
+         && line.[length - 1] = ']'
+         && String.sub line start 4 = "[at " ->
+      String.sub line 0 (start - 1)
+  | _ -> line
+
+let span_erased_core_render contract =
+  Cabol_adabasic.Basic_core_explain.render contract
+  |> String.split_on_char '\n'
+  |> List.map erase_location_suffix
+  |> String.concat "\n"
 
 let checked_signature ~filename source =
   match Cabol_adabasic.Basic_check.check_source ~filename source with
-  | Ok contract -> core_signature contract
+  | Ok contract -> span_erased_core_render contract
   | Error error -> assert_failure (Cabol_adabasic.Syntax.error_to_string error)
 
 let format_round_trip path source_text =
@@ -224,6 +218,9 @@ let test_explain_retained_provenance_and_selected_body _ =
             (expected = actual))
         ["validator"; "build_fingerprint"; "policy_identity";
          "source_filename_hex"; "source_content"];
+      assert_equal
+        (Digest.to_hex (Digest.string (read path)))
+        (field "source_content_digest" explain_stdout);
       assert_bool ("residual_mode=" ^ field "residual_mode" explain_stdout)
         (field "residual_mode" explain_stdout = "Residual");
       assert_bool ("validator=" ^ field "validator" explain_stdout)
@@ -240,13 +237,23 @@ let test_explain_retained_provenance_and_selected_body _ =
     cases;
   with_temp_dir "adabasic-a1a-explain-variant " (fun directory ->
     let path = Filename.concat directory "variant.abas" in
-    write path (String.uppercase_ascii (read vesting_source));
+    let original_source = read vesting_source in
+    let variant_source = String.uppercase_ascii original_source in
+    let original_digest = Digest.to_hex (Digest.string original_source) in
+    let variant_digest = Digest.to_hex (Digest.string variant_source) in
+    assert_equal (String.length original_source) (String.length variant_source);
+    assert_bool "uppercase FC01 variant changes the source bytes"
+      (original_source <> variant_source);
+    assert_bool "uppercase FC01 variant changes the source digest"
+      (original_digest <> variant_digest);
+    write path variant_source;
     let status, stdout, stderr =
       run (explain_args path "Vesting" ["--beneficiary-hex"; one; "--deadline"; "100"])
     in
     assert_equal ~msg:stderr 0 status;
     assert_equal "Explained" (field "result" stdout);
-    assert_equal "CLAIM" (field "validator" stdout))
+    assert_equal "CLAIM" (field "validator" stdout);
+    assert_equal variant_digest (field "source_content_digest" stdout))
 
 let test_explain_errors_no_writes_and_determinism _ =
   with_temp_dir "adabasic-a1a-explain " (fun directory ->
