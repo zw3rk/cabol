@@ -136,9 +136,8 @@ let expected_use_site_names () =
                  "validity_range_tag_k"; "validity_range_tag";
                  "validity_range_tag_equals_k"; "validity_range_tag_equals";
                  "validity_range_fields_k"; "validity_range_fields";
-                 "validity_lower_data_k"; "validity_lower_data";
-                 "validity_lower_k"; "validity_lower";
-                 "validity_compare_k"; "validity_compare" ]);
+                 "validity_lower_data_k"; "validity_lower_k";
+                 "validity_compare_k" ]);
       group "karda-fc01-live_projection-fused"
         (roles [ "context_unconstr_k"; "context_pair"; "context_tag_k";
                  "context_tag"; "context_tag_equals_k"; "context_tag_equals";
@@ -419,6 +418,21 @@ let test_artifact_metadata_and_structure _ctx =
          (Option.is_some (List.assoc_opt "outputs-overflow" locations.loc_map));
        assert_bool "nonempty source mappings" (locations.loc_map <> []);
        assert_equal (expected_use_site_names ()) locations.use_site_names;
+       let retired_names =
+         List.map
+           (fun role ->
+             generated_name "karda-fc01-live_unlocked" role 0)
+           [ "validity_lower_data"; "validity_lower"; "validity_compare" ]
+       in
+       List.iter
+         (fun name ->
+           assert_bool
+             ("retired validity role leaked into public use-site evidence: " ^ name)
+             (not (List.mem name locations.use_site_names));
+           assert_bool
+             ("retired validity role leaked into public source-map evidence: " ^ name)
+             (not (List.mem name (List.map fst locations.use_locs))))
+         retired_names;
        assert_equal (List.map fst locations.use_locs) locations.use_site_names);
   assert_equal (Some Cabol_backend.Backend_artifacts.Residual)
     artifact.residual_mode;

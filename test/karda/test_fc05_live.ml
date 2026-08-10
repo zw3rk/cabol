@@ -309,8 +309,7 @@ let expected_use_site_names () =
                  "validity_range_tag"; "validity_range_tag_equals_k";
                  "validity_range_tag_equals"; "validity_range_fields_k";
                  "validity_range_fields"; "validity_lower_data_k";
-                 "validity_lower_data"; "validity_lower_k"; "validity_lower";
-                 "validity_compare_k"; "validity_compare" ]);
+                 "validity_lower_k"; "validity_compare_k" ]);
       group "karda-fc05-live_cancel-custodian-signer"
         (roles [ "signers_list" ]);
       group "karda-fc05-live_cancel-custodian-signer-threshold"
@@ -678,6 +677,20 @@ let test_source_maps_sizes_and_determinism _ctx =
   assert_exact "claim-finish" (I.span (operation "require"));
   assert_exact "cancel-finish" (I.span (operation "cancel_selected"));
   assert_equal (expected_use_site_names ()) locations.use_site_names;
+  let retired_names =
+    List.map
+      (fun role -> generated_name "karda-fc05-live_unlocked" role 0)
+      [ "validity_lower_data"; "validity_lower"; "validity_compare" ]
+  in
+  List.iter
+    (fun name ->
+      assert_bool
+        ("retired validity role leaked into public use-site evidence: " ^ name)
+        (not (List.mem name locations.use_site_names));
+      assert_bool
+        ("retired validity role leaked into public source-map evidence: " ^ name)
+        (not (List.mem name (List.map fst locations.use_locs))))
+    retired_names;
   assert_equal (List.map fst locations.use_locs) locations.use_site_names;
   assert_equal 1
     (List.length
