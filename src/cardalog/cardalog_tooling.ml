@@ -1098,22 +1098,41 @@ let bounded_runtime_json = function
 
 let signers_json signers = list (List.map str signers)
 
-let eval_bounded_auth prepared signers =
-  J.to_string (obj [ field "schema" (str "cardalog.lc1a.eval.v1");
-                    field "route" (str "bounded-auth"); field "signers" (signers_json signers);
-                    field "runtime" (bounded_runtime_json (evaluate_bounded prepared signers)) ])
+type bounded_auth_status =
+  | Bounded_auth_accept
+  | Bounded_auth_reject
+  | Bounded_auth_unsupported
 
-let cost_bounded_auth prepared signers =
+let bounded_auth_status = function
+  | Accept -> Bounded_auth_accept
+  | Reject _ -> Bounded_auth_reject
+  | Unsupported _ -> Bounded_auth_unsupported
+
+let eval_bounded_auth_with_status prepared signers =
+  let runtime = evaluate_bounded prepared signers in
+  (J.to_string (obj [ field "schema" (str "cardalog.lc1a.eval.v1");
+                      field "route" (str "bounded-auth"); field "signers" (signers_json signers);
+                      field "runtime" (bounded_runtime_json runtime) ]),
+   bounded_auth_status runtime)
+
+let eval_bounded_auth prepared signers =
+  fst (eval_bounded_auth_with_status prepared signers)
+
+let cost_bounded_auth_with_status prepared signers =
   let runtime = evaluate_bounded prepared signers in
   let metrics = prepared.metrics in
-  J.to_string (obj [ field "schema" (str "cardalog.lc1a.cost.v1");
-                    field "route" (str "bounded-auth"); field "signers" (signers_json signers);
-                    field "runtime" (bounded_runtime_json runtime);
-                    field "cost_status" (str "Uncosted"); field "cpu" null; field "memory" null;
-                    field "reason" (str "the in-tree evaluator is unmetered; no Cardano execution-unit meter was run");
-                    field "artifacts" (obj [ field "pretty_uplc_bytes" (int metrics.pretty_bytes);
-                      field "compact_uplc_bytes" (int metrics.compact_bytes);
-                      field "source_map_bytes" (int metrics.source_map_bytes) ]) ])
+  (J.to_string (obj [ field "schema" (str "cardalog.lc1a.cost.v1");
+                      field "route" (str "bounded-auth"); field "signers" (signers_json signers);
+                      field "runtime" (bounded_runtime_json runtime);
+                      field "cost_status" (str "Uncosted"); field "cpu" null; field "memory" null;
+                      field "reason" (str "the in-tree evaluator is unmetered; no Cardano execution-unit meter was run");
+                      field "artifacts" (obj [ field "pretty_uplc_bytes" (int metrics.pretty_bytes);
+                        field "compact_uplc_bytes" (int metrics.compact_bytes);
+                        field "source_map_bytes" (int metrics.source_map_bytes) ]) ]),
+   bounded_auth_status runtime)
+
+let cost_bounded_auth prepared signers =
+  fst (cost_bounded_auth_with_status prepared signers)
 
 type canonical_compiled =
   | Compiled_fc01 of Fc01_live_plan.candidate * Fc01_live_cps.compiled

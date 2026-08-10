@@ -1132,7 +1132,17 @@ let test_bounded_native_compile _ =
       assert_bool "native UPLC exists" (Sys.file_exists output);
       assert_bool "native map exists" (Sys.file_exists map);
       assert_bool "native map has actual input filename"
-        (contains (read_file map) bounded_auth_fixture))
+        (contains (read_file map) bounded_auth_fixture);
+      let prepared =
+        match Tooling.prepare_bounded_auth ~input_file:bounded_auth_fixture with
+        | Ok prepared -> prepared
+        | Error message -> assert_failure message
+      in
+      let retained = Bounded_auth_cps.artifacts (Tooling.For_test.compiled prepared) in
+      assert_equal (cli_text retained.uplc_text) (read_file output);
+      assert_equal (cli_text (Tooling.map_bounded_auth prepared)) (read_file map);
+      let baseline = run [ "compile"; bounded_auth_fixture; "--native"; "bounded-auth" ] in
+      assert_equal baseline.stderr result.stderr)
 
 let prepared_bounded path =
   match Tooling.prepare_bounded_auth ~input_file:path with
@@ -1145,6 +1155,220 @@ let direct_json text =
 
 let bounded_runtime_status json =
   json_string "status" (json_member "runtime" json)
+
+let native_args command path =
+  [ command; path; "--native"; "bounded-auth" ]
+
+let native_direct command prepared signers =
+  match command with
+  | "check" -> Tooling.check_bounded_auth prepared, 0
+  | "format" -> Tooling.format_bounded_auth prepared, 0
+  | "plan" -> Tooling.plan_bounded_auth prepared, 0
+  | "explain" -> Tooling.explain_bounded_auth prepared, 0
+  | "eval" ->
+      let direct = Tooling.eval_bounded_auth prepared signers in
+      let json = direct_json direct in
+      direct,
+      (match bounded_runtime_status json with
+       | "Accept" -> 0 | "Reject" -> 2 | "Unsupported" -> 3
+       | status -> assert_failure ("unknown eval status " ^ status))
+  | "cost" ->
+      let direct = Tooling.cost_bounded_auth prepared signers in
+      let json = direct_json direct in
+      direct,
+      (match bounded_runtime_status json with
+       | "Accept" | "Reject" -> 0 | "Unsupported" -> 3
+       | status -> assert_failure ("unknown cost status " ^ status))
+  | "map" -> Tooling.map_bounded_auth prepared, 0
+  | _ -> assert_failure ("unknown native command " ^ command)
+
+let assert_native_provenance command path json =
+  match command with
+  | "check" | "plan" | "explain" ->
+      assert_equal path (json_string "input_file" json)
+  | "map" ->
+      let sources =
+        match json_member "sources" json with
+        | `List values -> values
+        | _ -> assert_failure "native map sources is not a list"
+      in
+      assert_bool "native map retains actual input provenance"
+        (sources <> [] && List.for_all (function `String value -> value = path | _ -> false) sources)
+  | "eval" | "cost" -> ()
+  | "format" -> ()
+  | _ -> assert_failure "unknown native provenance command"
+
+let assert_native_runtime command signers json expected_status =
+  match command with
+  | "eval" | "cost" ->
+      assert_equal signers
+        (match json_member "signers" json with
+         | `List values -> List.map (function `String value -> value | _ -> assert_failure "non-string signer") values
+         | _ -> assert_failure "native signers is not a list");
+      assert_equal expected_status (bounded_runtime_status json);
+      if command = "cost" then begin
+        assert_equal "Uncosted" (json_string "cost_status" json);
+        assert_equal `Null (json_member "cpu" json);
+        assert_equal `Null (json_member "memory" json);
+        assert_bool "native cost has an honest reason"
+          (String.length (json_string "reason" json) > 0)
+      end
+  | _ -> ()
+
+let test_bounded_native_cli_direct_equivalence _ =
+  let source = read_file bounded_auth_fixture in
+  with_file ".cli-copy.clog" source (fun path ->
+    let prepared = prepared_bounded path in
+    let compile_baseline = run [ "compile"; path; "--native"; "bounded-auth" ] in
+    assert_equal 0 compile_baseline.status;
+    let cases =
+      [ ("check", [], None);
+        ("format", [], None);
+        ("plan", [], None);
+        ("explain", [], None);
+        ("eval", [], Some "Reject");
+        ("eval", [ "alice" ], Some "Accept");
+        ("eval", [ "mallory" ], Some "Reject");
+        ("cost", [], Some "Reject");
+        ("cost", [ "alice" ], Some "Accept");
+        ("cost", [ "mallory" ], Some "Reject");
+        ("map", [], None) ]
+    in
+    List.iter
+      (fun (command, signers, expected_runtime) ->
+        let direct, expected_status = native_direct command prepared signers in
+        let result = run (native_args command path @
+                          List.concat_map (fun signer -> [ "--tx-signer"; signer ]) signers) in
+        assert_equal expected_status result.status;
+        assert_equal (cli_text direct) result.stdout;
+        assert_equal compile_baseline.stderr result.stderr;
+        (match command with
+         | "format" -> assert_equal (Tooling.format_bounded_auth prepared |> cli_text) result.stdout
+         | _ ->
+             let json = direct_json result.stdout in
+             assert_native_provenance command path json;
+             (match expected_runtime with
+              | Some status -> assert_native_runtime command signers json status
+              | None -> ())) )
+      cases;
+    let repeated =
+      run [ "eval"; "--native"; "bounded-auth"; path;
+            "--tx-signer"; "mallory"; "--tx-signer"; "alice";
+            "--tx-signer"; "mallory" ]
+    in
+    let repeated_json = direct_json repeated.stdout in
+    assert_equal 0 repeated.status;
+    assert_native_runtime "eval" [ "mallory"; "alice"; "mallory" ] repeated_json "Accept";
+    let repeated_reject =
+      run [ "eval"; "--native"; "bounded-auth"; path;
+            "--tx-signer"; "mallory"; "--tx-signer"; "mallory" ]
+    in
+    let repeated_reject_json = direct_json repeated_reject.stdout in
+    assert_equal 2 repeated_reject.status;
+    assert_native_runtime "eval" [ "mallory"; "mallory" ] repeated_reject_json "Reject";
+    assert_equal (run (native_args "check" path)).stdout
+      (run [ "check"; "--native"; "bounded-auth"; path ]).stdout)
+
+let native_error_cases path =
+  [ ("check", [ path ]);
+    ("format", [ path; "--native"; "bounded-auth"; "--native"; "bounded-auth" ]);
+    ("plan", [ path; "--native"; "unknown" ]);
+    ("explain", [ path; "--native" ]);
+    ("eval", [ path; "--native"; "bounded-auth"; "--flagship"; "fc01" ]);
+    ("cost", [ path; "--flagship"; "fc01"; "--native"; "bounded-auth" ]);
+    ("map", [ path; "--native"; "bounded-auth"; "--unknown" ]);
+    ("check", [ path; "--native"; "bounded-auth"; "extra.clog" ]);
+    ("format", [ path; "--native"; "bounded-auth"; "-o"; "out"]);
+    ("plan", [ path; "--native"; "bounded-auth"; "--source-map" ]);
+    ("explain", [ path; "--native"; "bounded-auth"; "--tx-signer"; "alice" ]);
+    ("eval", [ path; "--native"; "bounded-auth"; "--tx-signer" ]);
+    ("cost", [ "--native"; "bounded-auth" ]);
+    ("map", [ path; "--native"; "bounded-auth"; "--native" ]);
+    ("check", [ path; "--native"; "bounded-auth"; "--native"; "bounded-auth" ]) ]
+
+let assert_native_parser_error command args =
+  let result = run (command :: args) in
+  assert_bool (command ^ " native parser rejected input") (result.status <> 0);
+  assert_equal "" result.stdout;
+  assert_bool (command ^ " error has command prefix")
+    (String.length result.stderr > String.length ("cardalog " ^ command ^ ":") &&
+     String.sub result.stderr 0 (String.length ("cardalog " ^ command ^ ":")) =
+       "cardalog " ^ command ^ ":");
+  let nonempty_lines =
+    List.filter (fun line -> line <> "") (String.split_on_char '\n' result.stderr)
+  in
+  assert_equal 1 (List.length nonempty_lines)
+
+let test_bounded_native_strict_arguments _ =
+  with_file ".strict.clog" (read_file bounded_auth_fixture) (fun path ->
+    List.iter (fun (command, args) -> assert_native_parser_error command args)
+      (native_error_cases path);
+    List.iter
+      (fun command -> assert_native_parser_error command [ path ])
+      [ "check"; "format"; "eval"; "cost"; "map" ])
+
+let directory_snapshot directory =
+  Array.to_list (Sys.readdir directory) |> List.sort String.compare
+
+let with_empty_directory prefix f =
+  let directory = Filename.temp_file prefix "" in
+  Sys.remove directory;
+  Unix.mkdir directory 0o700;
+  let original_cwd = Sys.getcwd () in
+  Fun.protect
+    ~finally:(fun () ->
+      Sys.chdir original_cwd;
+      Array.iter (fun name -> try Sys.remove (Filename.concat directory name) with _ -> ())
+        (Sys.readdir directory);
+      Unix.rmdir directory)
+    (fun () -> Sys.chdir directory; f directory)
+
+let test_bounded_native_cli_no_writes _ =
+  with_file ".nowrite.clog" (read_file bounded_auth_fixture) (fun path ->
+    with_empty_directory "cardalog_lc1b_cli_cwd_" (fun directory ->
+      let sentinel = Filename.concat directory "sentinel" in
+      write_file sentinel "unchanged";
+      let before = directory_snapshot directory in
+      let successful =
+        [ [ "check"; path; "--native"; "bounded-auth" ];
+          [ "format"; path; "--native"; "bounded-auth" ];
+          [ "plan"; path; "--native"; "bounded-auth" ];
+          [ "explain"; path; "--native"; "bounded-auth" ];
+          [ "eval"; path; "--native"; "bounded-auth"; "--tx-signer"; "alice" ];
+          [ "cost"; path; "--native"; "bounded-auth"; "--tx-signer"; "mallory" ];
+          [ "map"; path; "--native"; "bounded-auth" ] ]
+      in
+      List.iter (fun args -> assert_bool "native success unexpectedly failed" ((run args).status = 0)) successful;
+      List.iter (fun (command, args) -> assert_native_parser_error command args)
+        (native_error_cases path);
+      assert_equal before (directory_snapshot directory);
+      assert_equal "unchanged" (read_file sentinel)))
+
+let test_bounded_native_cli_process_determinism _ =
+  with_file ".parallel.clog" (read_file bounded_auth_fixture) (fun path ->
+    with_empty_directory "cardalog_lc1b_parallel_cwd_" (fun directory ->
+      let sentinel = Filename.concat directory "sentinel" in
+      write_file sentinel "unchanged";
+      let cases =
+        [ [ "check"; path; "--native"; "bounded-auth" ];
+          [ "format"; path; "--native"; "bounded-auth" ];
+          [ "plan"; path; "--native"; "bounded-auth" ];
+          [ "explain"; path; "--native"; "bounded-auth" ];
+          [ "eval"; path; "--native"; "bounded-auth"; "--tx-signer"; "alice" ];
+          [ "eval"; path; "--native"; "bounded-auth"; "--tx-signer"; "mallory" ];
+          [ "cost"; path; "--native"; "bounded-auth"; "--tx-signer"; "alice" ];
+          [ "cost"; path; "--native"; "bounded-auth"; "--tx-signer"; "mallory" ];
+          [ "map"; path; "--native"; "bounded-auth" ] ]
+      in
+      let serial = List.map run cases in
+      let workers = Array.init 4 (fun _ -> Domain.spawn (fun () -> List.map run cases)) in
+      Array.iteri
+        (fun index worker ->
+          let parallel = Domain.join worker in
+          assert_equal ~msg:(Printf.sprintf "CLI process worker %d differs" index) serial parallel)
+        workers;
+      assert_equal [ "sentinel" ] (directory_snapshot directory);
+      assert_equal "unchanged" (read_file sentinel)))
 
 let bounded_context signers =
   F.to_script_context_data ~signatories:signers ~validity_lower:0
@@ -1430,6 +1654,10 @@ let suite =
     "flagship compile fail closed" >:: test_flagship_compile_fail_closed;
     "bounded native arguments" >:: test_bounded_native_arguments;
     "bounded native compile" >:: test_bounded_native_compile;
+    "bounded native CLI direct equivalence" >:: test_bounded_native_cli_direct_equivalence;
+    "bounded native CLI strict arguments" >:: test_bounded_native_strict_arguments;
+    "bounded native CLI no writes" >:: test_bounded_native_cli_no_writes;
+    "bounded native CLI process determinism" >:: test_bounded_native_cli_process_determinism;
     "bounded preparation and projection" >:: test_bounded_preparation_and_projection;
     "bounded map provenance" >:: test_bounded_map_provenance;
     "bounded retained candidate and compiled object" >:: test_bounded_retains_one_candidate_and_compiled;

@@ -34,6 +34,13 @@ let usage () =
   prerr_endline
     "Usage:\n\
     \  cardalog explain FILE\n\
+    \  cardalog check FILE --native bounded-auth\n\
+    \  cardalog format FILE --native bounded-auth\n\
+    \  cardalog plan FILE --native bounded-auth\n\
+    \  cardalog explain FILE --native bounded-auth\n\
+    \  cardalog eval FILE --native bounded-auth [--tx-signer KEY ...]\n\
+    \  cardalog cost FILE --native bounded-auth [--tx-signer KEY ...]\n\
+    \  cardalog map FILE --native bounded-auth\n\
     \  cardalog compile FILE [--flagship fc01|fc03|fc05 | --native bounded-auth] [-o OUT.uplc] [--source-map]\n\
     \  cardalog plan FILE --flagship fc01|fc03|fc05\n\
     \  cardalog version\n\
@@ -77,6 +84,10 @@ let write_uplc ~path_opt text =
       print_string text;
       if text = "" || text.[String.length text - 1] <> '\n' then print_newline ()
   | Some path -> write_text ~path text
+
+let print_cli_text text =
+  print_string text;
+  if text = "" || text.[String.length text - 1] <> '\n' then print_newline ()
 
 let cmd_version () =
   print_endline version_string;
@@ -221,6 +232,97 @@ let cmd_compile_native (path : string) (out_opt : string option)
             0
       else 0
 
+type native_cli_options = {
+  native_input_file : string;
+  native_signers : string list;
+}
+
+let native_cli_error command message =
+  Error (Printf.sprintf "cardalog %s: %s\n" command message)
+
+let parse_native_cli_args ~command ~allow_signers args =
+  let rec loop file native saw_flagship signers = function
+    | [] ->
+        (match file with
+         | None -> native_cli_error command "missing FILE"
+         | Some input_file ->
+             (match native with
+              | None -> native_cli_error command "missing --native"
+              | Some () when saw_flagship ->
+                  native_cli_error command "cannot combine --flagship with --native"
+              | Some () ->
+                  Ok { native_input_file = input_file;
+                       native_signers = List.rev signers }))
+    | "--native" :: [] ->
+        native_cli_error command "--native requires a value"
+    | "--native" :: value :: rest ->
+        if native <> None then native_cli_error command "duplicate --native"
+        else if String.length value > 0 && value.[0] = '-' then
+          native_cli_error command "--native requires a value"
+        else if value <> "bounded-auth" then
+          native_cli_error command
+            (Printf.sprintf "unknown --native value %S" value)
+        else loop file (Some ()) saw_flagship signers rest
+    | "--flagship" :: [] ->
+        native_cli_error command "--flagship requires a value"
+    | "--flagship" :: value :: rest ->
+        if String.length value > 0 && value.[0] = '-' then
+          native_cli_error command "--flagship requires a value"
+        else loop file native true signers rest
+    | "--tx-signer" :: [] when allow_signers ->
+        native_cli_error command "--tx-signer requires a value"
+    | "--tx-signer" :: value :: rest when allow_signers ->
+        if String.length value > 0 && value.[0] = '-' then
+          native_cli_error command "--tx-signer requires a value"
+        else loop file native saw_flagship (value :: signers) rest
+    | "--tx-signer" :: _ when not allow_signers ->
+        native_cli_error command "--tx-signer is not allowed for this command"
+    | token :: _ when String.length token > 0 && token.[0] = '-' ->
+        native_cli_error command (Printf.sprintf "unknown option %S" token)
+    | path :: rest ->
+        if file <> None then native_cli_error command "multiple FILE arguments"
+        else loop (Some path) native saw_flagship signers rest
+  in
+  loop None None false [] args
+
+let native_status_code command = function
+  | Cardalog_tooling.Bounded_auth_accept -> 0
+  | Cardalog_tooling.Bounded_auth_reject -> if command = "cost" then 0 else 2
+  | Cardalog_tooling.Bounded_auth_unsupported -> 3
+
+let cmd_native command ~allow_signers args =
+  match parse_native_cli_args ~command ~allow_signers args with
+  | Error message ->
+      prerr_string message;
+      1
+  | Ok { native_input_file = path; native_signers = signers } ->
+      (match Cardalog_tooling.prepare_bounded_auth ~input_file:path with
+       | Error message ->
+           prerr_endline (Printf.sprintf "cardalog %s: %s" command message);
+           1
+       | Ok prepared ->
+           let rendered, status =
+             match command with
+             | "check" -> Cardalog_tooling.check_bounded_auth prepared, None
+             | "format" -> Cardalog_tooling.format_bounded_auth prepared, None
+             | "plan" -> Cardalog_tooling.plan_bounded_auth prepared, None
+             | "explain" -> Cardalog_tooling.explain_bounded_auth prepared, None
+             | "eval" ->
+                 let text, status =
+                   Cardalog_tooling.eval_bounded_auth_with_status prepared signers
+                 in
+                 text, Some status
+             | "cost" ->
+                 let text, status =
+                   Cardalog_tooling.cost_bounded_auth_with_status prepared signers
+                 in
+                 text, Some status
+             | "map" -> Cardalog_tooling.map_bounded_auth prepared, None
+             | _ -> assert false
+           in
+           print_cli_text rendered;
+           match status with None -> 0 | Some status -> native_status_code command status)
+
 let main () =
   match Array.to_list Sys.argv with
   | [] | [ _ ] ->
@@ -231,10 +333,18 @@ let main () =
       0
   | _ :: "version" :: _ | _ :: "--version" :: _ | _ :: "-v" :: _ ->
       cmd_version ()
-  | _ :: "explain" :: path :: [] -> cmd_explain path
+  | _ :: "explain" :: path :: [] when path <> "--native" -> cmd_explain path
+  | _ :: "explain" :: rest
+    when List.exists (fun token -> token = "--native") rest ->
+      cmd_native "explain" ~allow_signers:false rest
   | _ :: "explain" :: _ ->
       prerr_endline "Usage: cardalog explain FILE";
       1
+  | _ :: "check" :: rest -> cmd_native "check" ~allow_signers:false rest
+  | _ :: "format" :: rest -> cmd_native "format" ~allow_signers:false rest
+  | _ :: "eval" :: rest -> cmd_native "eval" ~allow_signers:true rest
+  | _ :: "cost" :: rest -> cmd_native "cost" ~allow_signers:true rest
+  | _ :: "map" :: rest -> cmd_native "map" ~allow_signers:false rest
   | _ :: "compile" :: rest -> (
       match Cardalog_tooling.parse_compile_args rest with
       | Error msg ->
@@ -250,6 +360,9 @@ let main () =
       | Ok { flagship = Some _; native = Some _; _ } ->
           prerr_endline "cardalog compile: cannot combine --flagship with --native";
           1)
+  | _ :: "plan" :: rest
+    when List.exists (fun token -> token = "--native") rest ->
+      cmd_native "plan" ~allow_signers:false rest
   | _ :: "plan" :: rest -> Cabol_cardalog.Cardalog_tooling.run_plan rest
   | _ :: other :: _ ->
       prerr_endline (Printf.sprintf "cardalog: unknown command %S" other);

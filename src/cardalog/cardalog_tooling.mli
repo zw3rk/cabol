@@ -36,6 +36,15 @@ val plan_bounded_auth : prepared_bounded_auth -> string
 val explain_bounded_auth : prepared_bounded_auth -> string
 val eval_bounded_auth : prepared_bounded_auth -> string list -> string
 val cost_bounded_auth : prepared_bounded_auth -> string list -> string
+type bounded_auth_status =
+  | Bounded_auth_accept
+  | Bounded_auth_reject
+  | Bounded_auth_unsupported
+
+val eval_bounded_auth_with_status :
+  prepared_bounded_auth -> string list -> string * bounded_auth_status
+val cost_bounded_auth_with_status :
+  prepared_bounded_auth -> string list -> string * bounded_auth_status
 val map_bounded_auth : prepared_bounded_auth -> string
 val run_plan : string list -> int
 
