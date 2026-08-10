@@ -23,7 +23,7 @@ type policy =
   | Authorize_policy of authorize_policy
   | Vesting_policy of vesting_policy
 
-type operation = Compile | Check | Eval
+type operation = Compile | Check | Eval | Format | Explain
 
 type live_context = {
   tx_signers : bytes list;
@@ -177,6 +177,23 @@ let check_aliases source destinations =
   in
   loop destinations
 
+let parse_format_args args =
+  let rec loop source = function
+    | [] ->
+        (match source with
+         | Some path -> Ok path
+         | None -> cli_error "ABAS-CLI-CONTRACT-SOURCE" "FILE.abas is required")
+    | flag :: _ when String.length flag > 0 && flag.[0] = '-' ->
+        cli_error "ABAS-CLI-CONTRACT-FLAG" (Printf.sprintf "unknown flag %S" flag)
+    | value :: rest ->
+        (match source with
+         | Some _ ->
+             cli_error "ABAS-CLI-CONTRACT-POSITIONAL"
+               "contract format accepts exactly one source FILE.abas"
+         | None -> loop (Some value) rest)
+  in
+  loop None args
+
 let parse_args operation args =
   let rec loop source validator beneficiary deadline minimum custodian signer_a signer_b
       signer_c output emit_flat tx_signers tx_validity_lower tx_outputs =
@@ -203,28 +220,39 @@ let parse_args operation args =
                   "-o must name a file whose path ends in .uplc"
               else Ok (Some path)
           | Compile, None -> missing "ABAS-CLI-CONTRACT-OUTPUT" "-o OUT.uplc" |> Result.map Option.some
-          | (Check | Eval), Some _ ->
+          | (Check | Eval | Explain), Some _ ->
               cli_error "ABAS-CLI-CONTRACT-OUTPUT"
                 "-o is only valid with contract compile"
-          | (Check | Eval), None -> Ok None
+          | (Check | Eval | Explain), None -> Ok None
+          | Format, _ ->
+              cli_error "ABAS-CLI-CONTRACT-FLAG"
+                "contract format does not accept contract policy flags"
         in
         let* () =
           match operation, emit_flat with
-          | Compile, _ | (Check | Eval), false -> Ok ()
-          | (Check | Eval), true ->
+          | Compile, _ | (Check | Eval | Explain), false -> Ok ()
+          | (Check | Eval | Explain), true ->
               cli_error "ABAS-CLI-CONTRACT-FLAG"
                 "--emit-flat is only valid with contract compile"
+          | Format, _ ->
+              cli_error "ABAS-CLI-CONTRACT-FLAG"
+                "contract format does not accept flags"
         in
         let* () =
           match operation, tx_signers, tx_validity_lower, tx_outputs with
           | Compile, [], None, [] -> Ok ()
           | Check, [], None, [] -> Ok ()
-          | (Compile | Check), _, _, _ ->
+          | Explain, [], None, [] -> Ok ()
+          | (Compile | Check | Explain), _, _, _ ->
               cli_error
-                (if operation = Check then "ABAS-CLI-CONTRACT-LIVE-FLAG"
+                (if operation = Check || operation = Explain then
+                   "ABAS-CLI-CONTRACT-LIVE-FLAG"
                  else "ABAS-CLI-CONTRACT-FLAG")
                 "live-context flags are only valid with contract eval"
           | Eval, _, _, _ -> Ok ()
+          | Format, _, _, _ ->
+              cli_error "ABAS-CLI-CONTRACT-FLAG"
+                "contract format does not accept flags"
         in
         let* policy =
             match validator with
@@ -306,7 +334,7 @@ let parse_args operation args =
         in
         let* () =
             match operation with
-            | Compile | Check -> Ok ()
+            | Compile | Check | Explain -> Ok ()
             | Eval ->
                 (match policy with
                  | Claim_policy _ ->
@@ -323,6 +351,9 @@ let parse_args operation args =
                       | Some _ -> Ok ()
                       | None -> missing "ABAS-CLI-CONTRACT-LIVE-MISSING" "--tx-validity-lower")
                  | Authorize_policy _ | Cancel_policy _ -> Ok ())
+            | Format ->
+                cli_error "ABAS-CLI-CONTRACT-FLAG"
+                  "contract format does not accept flags"
         in
         let* () =
             match operation, policy with
@@ -486,7 +517,9 @@ let parse_args operation args =
             (match operation with
              | Compile -> "compile-contract accepts exactly one source FILE.abas"
              | Check -> "contract check accepts exactly one source FILE.abas"
-             | Eval -> "contract eval accepts exactly one source FILE.abas")
+             | Eval -> "contract eval accepts exactly one source FILE.abas"
+             | Format -> "contract format accepts exactly one source FILE.abas"
+             | Explain -> "contract explain accepts exactly one source FILE.abas")
         else loop (Some value) validator beneficiary deadline minimum custodian signer_a signer_b
           signer_c output emit_flat tx_signers tx_validity_lower tx_outputs rest
   in
@@ -720,6 +753,109 @@ let check_prepared = function
         ~map_size:(String.length artifacts.F1.source_map);
       0
 
+let selected_validator name (contract : Basic_core.contract) =
+  let key value = String.lowercase_ascii value in
+  List.find_opt (fun (validator : Basic_core.validator) ->
+    key validator.name = key name) contract.validators
+
+let explain_metadata ~validator ~purpose ~residual_mode ~fingerprint
+    ~policy_identity ~source_filename ~source_content =
+  Printf.printf
+    "validator=%s purpose=%s residual_mode=%s build_fingerprint=%s policy_identity=%s source_filename_hex=%s source_content=%d result=Explained\n"
+    validator purpose residual_mode fingerprint policy_identity
+    (hex_encode source_filename) (String.length source_content)
+
+let explain_checked contract ~validator ~purpose ~residual_mode ~fingerprint
+    ~policy_identity ~source_filename ~source_content =
+  explain_metadata ~validator ~purpose ~residual_mode ~fingerprint
+    ~policy_identity ~source_filename ~source_content;
+  match selected_validator validator contract with
+  | Some selected ->
+      print_string (Basic_core_explain.render_validator selected);
+      0
+  | None ->
+      prerr_endline
+        (Printf.sprintf
+           "[ABAS-CLI-CONTRACT-EXPLAIN] retained validator %S is absent from checked Core"
+           validator);
+      1
+
+let explain_prepared contract = function
+  | Prepared_legacy (_, compiled, artifacts) ->
+      let evidence = F.artifact_evidence compiled in
+      explain_checked contract ~validator:artifacts.F.validator_name
+        ~purpose:evidence.F.purpose ~residual_mode:evidence.F.residual_mode
+        ~fingerprint:artifacts.F.build_fingerprint
+        ~policy_identity:artifacts.F.policy_identity
+        ~source_filename:evidence.F.source_filename
+        ~source_content:evidence.F.source_content
+  | Prepared_authorize (_, compiled, artifacts) ->
+      let evidence = F3.artifact_evidence compiled in
+      explain_checked contract ~validator:artifacts.F3.validator_name
+        ~purpose:evidence.F3.purpose ~residual_mode:evidence.F3.residual_mode
+        ~fingerprint:artifacts.F3.build_fingerprint
+        ~policy_identity:artifacts.F3.policy_identity
+        ~source_filename:evidence.F3.source_filename
+        ~source_content:evidence.F3.source_content
+  | Prepared_vesting (_, compiled, artifacts) ->
+      let evidence = F1.artifact_evidence compiled in
+      explain_checked contract ~validator:artifacts.F1.validator_name
+        ~purpose:evidence.F1.purpose ~residual_mode:evidence.F1.residual_mode
+        ~fingerprint:artifacts.F1.build_fingerprint
+        ~policy_identity:artifacts.F1.policy_identity
+        ~source_filename:evidence.F1.source_filename
+        ~source_content:evidence.F1.source_content
+
+let run_format args =
+  match parse_format_args args with
+  | Error message -> prerr_endline message; 1
+  | Ok path ->
+      (match read_binary path with
+       | Error message -> prerr_endline message; 1
+       | Ok source ->
+           (match Syntax_parser.parse ~filename:path source with
+            | Error error ->
+                prerr_endline (Syntax_parser.error_to_string error);
+                1
+            | Ok program ->
+                (match program.Syntax_ast.envelope.Syntax_ast.kind,
+                       program.Syntax_ast.target,
+                       program.Syntax_ast.validators with
+                 | Syntax_ast.Contract, Some _, _ :: _ ->
+                     let formatted = Syntax_format.format program in
+                     print_string formatted;
+                     if formatted = ""
+                        || formatted.[String.length formatted - 1] <> '\n' then
+                       print_newline ();
+                     0
+                 | _ ->
+                     prerr_endline
+                       ("[ABAS-CLI-CONTRACT-ROUTE] adabasic contract format "
+                        ^ "requires canonical CONTRACT input; for legacy PROGRAM "
+                        ^ "input, use: adabasic format FILE.abas");
+                     1)))
+
+let run_explain args =
+  match parse_args Explain args with
+  | Error message -> prerr_endline message; 1
+  | Ok request ->
+      (match read_binary request.contract_source with
+       | Error message -> prerr_endline message; 1
+       | Ok source ->
+           (match Syntax_parser.parse ~filename:request.contract_source source with
+            | Error error ->
+                prerr_endline (Syntax_parser.error_to_string error);
+                1
+            | Ok program ->
+                (match Basic_check.check program with
+                 | Error error ->
+                     prerr_endline (Syntax.error_to_string error);
+                     1
+                 | Ok contract ->
+                     (match prepare_request request source with
+                      | Error message -> prerr_endline message; 1
+                      | Ok prepared -> explain_prepared contract prepared))))
+
 let live_context_data request =
   let live = request.live_context in
   let signatories = List.map Bytes.to_string live.tx_signers in
@@ -817,7 +953,9 @@ let eval_prepared = function
         ~map_size:(String.length artifacts.F1.source_map) runtime
 
 let run ?(operation = Compile) args =
-  match parse_args operation args with
+  if operation = Format then run_format args
+  else if operation = Explain then run_explain args
+  else match parse_args operation args with
   | Error message -> prerr_endline message; 1
   | Ok request ->
       (match read_binary request.contract_source with
@@ -849,4 +987,6 @@ let run ?(operation = Compile) args =
                          prerr_endline
                            (Printf.sprintf "[ABAS-CLI-CONTRACT-WRITE] %s" message);
                          1
-                     | Ok () -> summary request artifacts; 0)))
+                     | Ok () -> summary request artifacts; 0)
+                | (Format | Explain), _ ->
+                    invalid_arg "format and explain use their dedicated routes"))

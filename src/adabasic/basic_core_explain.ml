@@ -272,7 +272,7 @@ and render_statement ~level (statement : Basic_core.statement) =
        line ~level:(level + 2) "END IF";
        line ~level (Printf.sprintf "NEXT %s" reduction.output.declared_name)]
 
-let render_validator (validator : Basic_core.validator) =
+let render_validator_lines (validator : Basic_core.validator) =
   [line ~level:2
      (located validator.span
         (Printf.sprintf "VALIDATOR %s %s" validator.name
@@ -296,10 +296,13 @@ let render (contract : Basic_core.contract) =
            | Basic_core.PlutusV3 -> "Cardano.PlutusV3"))]
     @ List.concat_map render_type_declaration contract.type_declarations
     @ List.concat_map render_function contract.functions
-    @ List.concat_map render_validator contract.validators
+    @ List.concat_map render_validator_lines contract.validators
     @ ["END CONTRACT"]
   in
   String.concat "\n" lines ^ "\n"
+
+let render_validator (validator : Basic_core.validator) =
+  String.concat "\n" (render_validator_lines validator) ^ "\n"
 
 let explain_source ~filename source =
   match Basic_check.check_source ~filename source with
