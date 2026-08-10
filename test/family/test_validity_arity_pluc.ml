@@ -6,6 +6,8 @@ open OUnit2
 module Arts = Cabol_backend.Backend_artifacts
 module Diag = Cabol_backend.Diagnostic
 module Fixture = Cabol_kernel.Sc_fixture
+module U = Cabol_uplc.Uplc_ast
+module P = Cabol_common.Plutus_v3
 
 type capture = { status : int; stdout : string; stderr : string }
 
@@ -37,6 +39,43 @@ let contains text needle =
     else loop (index + 1)
   in
   n = 0 || loop 0
+
+let has_positive_cost text =
+  let positive_value_after marker =
+    let marker_length = String.length marker in
+    let rec find_marker index =
+      if index + marker_length > String.length text then None
+      else if String.sub text index marker_length = marker then Some (index + marker_length)
+      else find_marker (index + 1)
+    in
+    match find_marker 0 with
+    | None -> false
+    | Some start ->
+        let rec skip_space index =
+          if index < String.length text && text.[index] = ' ' then
+            skip_space (index + 1)
+          else index
+        in
+        let first = skip_space start in
+        let rec consume_digits index =
+          if index < String.length text then
+            let code = Char.code text.[index] in
+            if code >= Char.code '0' && code <= Char.code '9' then
+              consume_digits (index + 1)
+            else index
+          else index
+        in
+        let last = consume_digits first in
+        first < last
+        &&
+        let rec has_nonzero index =
+          if index >= last then false
+          else if text.[index] <> '0' then true
+          else has_nonzero (index + 1)
+        in
+        has_nonzero first
+  in
+  positive_value_after "cpu:" && positive_value_after "mem:"
 
 let run_command command =
   let stdout_path = Filename.temp_file "s01_pluc_" ".stdout" in
@@ -96,6 +135,28 @@ let context ~lower =
   Fixture.to_script_context_data ~signatories:[ "ben" ] ~validity_lower:lower
     ~output_addrs:[ ("ben", 50) ] (Fixture.c01_accept_fixture ())
 
+let replace_field index replacement fields =
+  List.mapi (fun current field -> if current = index then replacement else field)
+    fields
+
+let context_with_validity_fields fields context =
+  match context with
+  | U.Constr (context_tag, context_fields)
+    when Z.equal context_tag (Z.of_int P.ScriptContext.constr_tag) -> (
+      match List.nth_opt context_fields P.ScriptContext.txinfo_idx with
+      | Some (U.Constr (txinfo_tag, txinfo_fields))
+        when Z.equal txinfo_tag (Z.of_int P.TxInfo.constr_tag) ->
+          let validity = U.Constr (Z.of_int P.Interval.constr_tag, fields) in
+          U.Constr
+            ( Z.of_int P.ScriptContext.constr_tag,
+              replace_field P.ScriptContext.txinfo_idx
+                (U.Constr
+                   ( Z.of_int P.TxInfo.constr_tag,
+                     replace_field P.TxInfo.valid_range validity txinfo_fields ))
+                context_fields )
+      | _ -> assert_failure "canonical context has no V3 TxInfo constructor")
+  | _ -> assert_failure "canonical context has no V3 ScriptContext constructor"
+
 let artifact_or_fail label (outcome : Cabol_backend.Compile.compile_outcome) =
   match outcome.artifacts with
   | Some arts -> arts
@@ -135,15 +196,30 @@ let run_artifact ?(costs = false) ~label (arts : Arts.t) data =
       result)
 
 let assert_pluc_pair ~label arts =
-  let positive =
-    run_artifact ~costs:true ~label:(label ^ " positive") arts
-      (context ~lower:1000)
+  let exact_two =
+    run_artifact ~costs:true ~label:(label ^ " exact-two") arts
+      (context_with_validity_fields
+         [ U.I (Z.of_int 1000); U.I (Z.of_int 2000000) ]
+         (context ~lower:1000))
   in
-  assert_equal ~msg:(label ^ " positive PluC evaluation") 0 positive.status;
-  assert_bool (label ^ " positive result is unit success")
-    (contains positive.stdout "(con unit ())");
-  assert_bool (label ^ " positive PluC cost")
-    (contains positive.stdout "cpu:" && contains positive.stdout "mem:");
+  assert_equal ~msg:(label ^ " exact-two PluC evaluation") 0 exact_two.status;
+  assert_bool (label ^ " exact-two result is unit success")
+    (contains exact_two.stdout "(con unit ())");
+  assert_bool (label ^ " exact-two PluC cost is positive")
+    (has_positive_cost (exact_two.stdout ^ exact_two.stderr));
+  List.iter
+    (fun (shape, fields) ->
+      let malformed =
+        run_artifact ~label:(label ^ " malformed-" ^ shape) arts
+          (context_with_validity_fields fields (context ~lower:1000))
+      in
+      assert_bool (label ^ " malformed-" ^ shape ^ " rejects")
+        (malformed.status <> 0);
+      assert_bool (label ^ " malformed-" ^ shape ^ " is a PluC evaluation error")
+        (contains (malformed.stdout ^ malformed.stderr) "Evaluation error"))
+    [ ("empty", []); ("one", [ U.I (Z.of_int 1000) ]);
+      ( "three",
+        [ U.I (Z.of_int 1000); U.I (Z.of_int 2000000); U.I (Z.of_int 3000000) ] ) ];
   let negative = run_artifact ~label:(label ^ " negative") arts (context ~lower:999) in
   assert_bool (label ^ " early-validity context rejects") (negative.status <> 0);
   assert_bool (label ^ " rejection is a PluC evaluation error")

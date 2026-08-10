@@ -80,6 +80,63 @@ let success_term sp (on_success : Cps_ast.term option) : Cps_ast.term =
 
 (** W6-002: accept iff validity lower >= [deadline].
     [on_success] replaces halt (W9 residual claim sequencing). *)
+let validity_lower_core sp ~(ti_fields : string) ~(deadline : int)
+    ~(reject : string) ?(on_success : Cps_ast.term option = None)
+    ~(continuation_prefix : string) () : Cps_ast.term =
+  let continuation suffix =
+    if continuation_prefix = "" then "k_" ^ suffix
+    else "k_" ^ continuation_prefix ^ "_" ^ suffix
+  in
+  let k_at7 = continuation "at7" in
+  let k_vr = continuation "vr" in
+  let k_vr_uc = continuation "vr_uc" in
+  let k_vr_snd = continuation "vr_snd" in
+  let k_tail1 = continuation "tail1" in
+  let k_tail2 = continuation "tail2" in
+  let k_null = continuation "null" in
+  let k_head = continuation "lower_d" in
+  let k_lower = continuation "lower" in
+  let k_ok = continuation "ok" in
+  let done_term =
+    Cps_builder.if_ sp (Cps_builder.var sp "ok")
+      (success_term sp on_success) (Cps_builder.error sp reject)
+  in
+  Cps_builder.letcont sp k_at7 [ "at7" ]
+    (Cps_builder.letcont sp k_vr [ "vr_data" ]
+       (Cps_builder.letcont sp k_vr_uc [ "vr_pair" ]
+          (Cps_builder.letcont sp k_vr_snd [ "vr_fields" ]
+             (* Remove two fields and check that the remainder is empty before
+                projecting the lower bound.  This is an exact-two guard. *)
+             (Cps_builder.letcont sp k_tail1 [ "after_lower" ]
+                (Cps_builder.letcont sp k_tail2 [ "after_upper" ]
+                   (Cps_builder.letcont sp k_null [ "is_exact_two" ]
+                      (Cps_builder.if_ sp
+                         (Cps_builder.var sp "is_exact_two")
+                         (Cps_builder.letcont sp k_head [ "lower_d" ]
+                            (Cps_builder.letcont sp k_lower [ "lower" ]
+                               (Cps_builder.letcont sp k_ok [ "ok" ] done_term
+                                  (Cps_builder.prim sp Cps_ast.PLte
+                                     [ Cps_builder.int sp deadline;
+                                       Cps_builder.var sp "lower" ] k_ok))
+                               (Cps_builder.prim sp Cps_ast.PUnIData
+                                  [ Cps_builder.var sp "lower_d" ] k_lower))
+                            (Cps_builder.prim sp Cps_ast.PHeadList
+                               [ Cps_builder.var sp "vr_fields" ] k_head))
+                         (Cps_builder.error sp reject))
+                      (Cps_builder.prim sp Cps_ast.PNullList
+                         [ Cps_builder.var sp "after_upper" ] k_null))
+                   (Cps_builder.prim sp Cps_ast.PTailList
+                      [ Cps_builder.var sp "after_lower" ] k_tail2))
+                (Cps_builder.prim sp Cps_ast.PTailList
+                   [ Cps_builder.var sp "vr_fields" ] k_tail1))
+             (Cps_builder.prim sp Cps_ast.PSndPair
+                [ Cps_builder.var sp "vr_pair" ] k_vr_snd))
+          (Cps_builder.prim sp Cps_ast.PUnConstrData
+             [ Cps_builder.var sp "vr_data" ] k_vr_uc))
+       (Cps_builder.prim sp Cps_ast.PHeadList
+          [ Cps_builder.var sp "at7" ] k_vr))
+    (tails_n sp ~from_var:ti_fields ~n:7 ~k:k_at7)
+
 let residual_validity_lower_ok ~(deadline : int)
     ?(reject = "W6-002: validity lower before deadline")
     ?(on_success : Cps_ast.term option = None) () : Cps_ast.program =
@@ -87,33 +144,8 @@ let residual_validity_lower_ok ~(deadline : int)
   let sp = span_for name in
   let body =
     with_ti_fields sp
-      (Cps_builder.letcont sp "k_at7" [ "at7" ]
-         (Cps_builder.letcont sp "k_vr" [ "vr_data" ]
-            (Cps_builder.letcont sp "k_vr_uc" [ "vr_pair" ]
-               (Cps_builder.letcont sp "k_vr_snd" [ "vr_fields" ]
-                  (Cps_builder.letcont sp "k_lower_d" [ "lower_d" ]
-                     (Cps_builder.letcont sp "k_lower" [ "lower" ]
-                        (Cps_builder.letcont sp "k_ok" [ "ok" ]
-                           (Cps_builder.if_ sp (Cps_builder.var sp "ok")
-                              (success_term sp on_success)
-                              (Cps_builder.error sp reject))
-                           (Cps_builder.prim sp Cps_ast.PLte
-                              [
-                                Cps_builder.int sp deadline;
-                                Cps_builder.var sp "lower";
-                              ]
-                              "k_ok"))
-                        (Cps_builder.prim sp Cps_ast.PUnIData
-                           [ Cps_builder.var sp "lower_d" ] "k_lower"))
-                     (Cps_builder.prim sp Cps_ast.PHeadList
-                        [ Cps_builder.var sp "vr_fields" ] "k_lower_d"))
-                  (Cps_builder.prim sp Cps_ast.PSndPair
-                     [ Cps_builder.var sp "vr_pair" ] "k_vr_snd"))
-               (Cps_builder.prim sp Cps_ast.PUnConstrData
-                  [ Cps_builder.var sp "vr_data" ] "k_vr_uc"))
-            (Cps_builder.prim sp Cps_ast.PHeadList
-               [ Cps_builder.var sp "at7" ] "k_vr"))
-         (tails_n sp ~from_var:"ti_fields" ~n:7 ~k:"k_at7"))
+      (validity_lower_core sp ~ti_fields:"ti_fields" ~deadline ~reject
+         ~on_success ~continuation_prefix:"" ())
   in
   Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
 
@@ -169,11 +201,8 @@ let eval_vault_deadline_eq ~(deadline : int) (datum : Cabol_uplc.Uplc_ast.data)
     Z-combinator walk over the signatories list (not head-only):
     [null → reject; head equals pkh → accept; else self (tail)].
     [on_success] replaces halt (W9 residual claim sequencing). *)
-let residual_signer_member ~(pkh : string)
-    ?(reject = "W6-001: pkh not in signatories")
-    ?(on_success : Cps_ast.term option = None) () : Cps_ast.program =
-  let name = "CABOL-residual-w6-signer-member" in
-  let sp = span_for name in
+let signer_member_core sp ~(pkh : string) ~(reject : string)
+    ?(on_success : Cps_ast.term option = None) () : Cps_ast.term =
   let pkh_bs = Bytes.of_string pkh in
   let walk_body : Cps_ast.term =
     Cps_builder.letcont sp "k_null" [ "is_nil" ]
@@ -217,22 +246,29 @@ let residual_signer_member ~(pkh : string)
         ] )
   in
   let body =
-    with_ti_fields sp
-      (Cps_builder.letcont sp "k_at8" [ "at8" ]
-         (Cps_builder.letcont sp "k_sig_d" [ "sig_data" ]
-            (Cps_builder.letcont sp "k_sig_l" [ "sig_list" ]
-               (Cps_ast.TLet
-                  ( "loop",
-                    fix_term,
-                    Cps_ast.TApp
-                      ( Cps_ast.TVar "loop",
-                        [ Cps_builder.var sp "sig_list" ] ) ))
-               (Cps_builder.prim sp Cps_ast.PUnListData
-                  [ Cps_builder.var sp "sig_data" ] "k_sig_l"))
-            (Cps_builder.prim sp Cps_ast.PHeadList
-               [ Cps_builder.var sp "at8" ] "k_sig_d"))
-         (tails_n sp ~from_var:"ti_fields" ~n:8 ~k:"k_at8"))
+    Cps_builder.letcont sp "k_at8" [ "at8" ]
+      (Cps_builder.letcont sp "k_sig_d" [ "sig_data" ]
+         (Cps_builder.letcont sp "k_sig_l" [ "sig_list" ]
+            (Cps_ast.TLet
+               ( "loop",
+                 fix_term,
+                 Cps_ast.TApp
+                   ( Cps_ast.TVar "loop",
+                     [ Cps_builder.var sp "sig_list" ] ) ))
+            (Cps_builder.prim sp Cps_ast.PUnListData
+               [ Cps_builder.var sp "sig_data" ] "k_sig_l"))
+         (Cps_builder.prim sp Cps_ast.PHeadList
+            [ Cps_builder.var sp "at8" ] "k_sig_d"))
+      (tails_n sp ~from_var:"ti_fields" ~n:8 ~k:"k_at8")
   in
+  body
+
+let residual_signer_member ~(pkh : string)
+    ?(reject = "W6-001: pkh not in signatories")
+    ?(on_success : Cps_ast.term option = None) () : Cps_ast.program =
+  let name = "CABOL-residual-w6-signer-member" in
+  let sp = span_for name in
+  let body = with_ti_fields sp (signer_member_core sp ~pkh ~reject ~on_success ()) in
   Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
 
 let eval_signer_member ~(pkh : string) (sc : Cabol_uplc.Uplc_ast.data) :
@@ -427,14 +463,21 @@ let eval_signer_count_ge ~(authorized : string list) ~(threshold : int)
     Product ports may ship claim+cancel as two residual programs or FE case. *)
 let residual_vesting_claim ~(beneficiary : string) ~(deadline : int)
     ?(on_success : Cps_ast.term option = None) () : Cps_ast.program =
-  let v =
-    residual_validity_lower_ok ~deadline
-      ~reject:"W11-vesting: validity before deadline"
-      ~on_success ()
+  let name = "CABOL-residual-w6-signer-member" in
+  let sp = span_for name in
+  let validity =
+    validity_lower_core (span_for "CABOL-residual-w6-valid-lower")
+      ~ti_fields:"ti_fields" ~deadline
+      ~reject:"W11-vesting: validity before deadline" ~on_success
+      ~continuation_prefix:"validity" ()
   in
-  residual_signer_member ~pkh:beneficiary
-    ~reject:"W11-vesting: beneficiary not signed"
-    ~on_success:(Some v.body) ()
+  let body =
+    with_ti_fields sp
+      (signer_member_core sp ~pkh:beneficiary
+         ~reject:"W11-vesting: beneficiary not signed"
+         ~on_success:(Some validity) ())
+  in
+  Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
 
 let compile_vesting_claim ?(residual_mode = Backend_artifacts.Residual)
     ~(beneficiary : string) ~(deadline : int) () : Compile.compile_outcome =

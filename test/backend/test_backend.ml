@@ -8,6 +8,9 @@ open OUnit2
 open Cabol_cps
 open Cabol_backend
 
+module P = Cabol_common.Plutus_v3
+module U = Cabol_uplc.Uplc_ast
+
 (* -------------------------------------------------------------------------- *)
 (* CPS / input builders                                                       *)
 (* -------------------------------------------------------------------------- *)
@@ -738,7 +741,50 @@ let test_w6_002_residual_validity _ =
     Residual_sc_pred.eval_validity_lower_ok ~deadline:1000 sc_bad
   in
   assert_bool "validity accept" (Eval_reference.is_unit_success ev_ok);
-  assert_bool "validity reject" (Eval_reference.is_failure ev_bad)
+  assert_bool "validity reject" (Eval_reference.is_failure ev_bad);
+  let replace_field index value fields =
+    List.mapi (fun i field -> if i = index then value else field) fields
+  in
+  let context_with_validity_fields fields context =
+    match context with
+    | U.Constr (context_tag, context_fields)
+      when Z.equal context_tag (Z.of_int P.ScriptContext.constr_tag) -> (
+        match List.nth_opt context_fields P.ScriptContext.txinfo_idx with
+        | Some (U.Constr (txinfo_tag, txinfo_fields))
+          when Z.equal txinfo_tag (Z.of_int P.TxInfo.constr_tag) ->
+            U.Constr
+              ( context_tag,
+                replace_field P.ScriptContext.txinfo_idx
+                  (U.Constr
+                     ( txinfo_tag,
+                       replace_field P.TxInfo.valid_range
+                         (U.Constr (Z.of_int P.Interval.constr_tag, fields))
+                         txinfo_fields ))
+                  context_fields )
+        | _ -> assert_failure "canonical context has no V3 TxInfo constructor")
+    | _ -> assert_failure "canonical context has no V3 ScriptContext constructor"
+  in
+  let canonical =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~validity_lower:2000 fx
+  in
+  List.iter
+    (fun (label, fields, expected_success) ->
+      let _, outcome =
+        Residual_sc_pred.eval_validity_lower_ok ~deadline:1000
+          (context_with_validity_fields fields canonical)
+      in
+      assert_equal ~msg:("validity arity " ^ label)
+        expected_success (Eval_reference.is_unit_success outcome))
+    [
+      ("empty", [], false);
+      ("one", [ U.I (Z.of_int 2000) ], false);
+      ( "exact-two",
+        [ U.I (Z.of_int 2000); U.I (Z.of_int 1002000) ],
+        true );
+      ( "three",
+        [ U.I (Z.of_int 2000); U.I (Z.of_int 1002000); U.I Z.zero ],
+        false );
+    ]
 
 let test_w6_003_residual_paid _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in

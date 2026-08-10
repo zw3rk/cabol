@@ -281,6 +281,29 @@ let context ~outputs ~signatories ~lower =
 
 let teaching_valid_range_with_fields fields = data_constr 0 fields
 
+let context_with_validity_fields fields context =
+  let validity = data_constr P.Interval.constr_tag fields in
+  match context with
+  | U.Constr (context_tag, context_fields)
+    when Z.equal context_tag (Z.of_int P.ScriptContext.constr_tag) -> (
+      match List.nth_opt context_fields P.ScriptContext.txinfo_idx with
+      | Some (U.Constr (txinfo_tag, txinfo_fields))
+        when Z.equal txinfo_tag (Z.of_int P.TxInfo.constr_tag) ->
+          let replace index replacement values =
+            List.mapi
+              (fun current value -> if current = index then replacement else value)
+              values
+          in
+          U.Constr
+            ( Z.of_int P.ScriptContext.constr_tag,
+              replace P.ScriptContext.txinfo_idx
+                (U.Constr
+                   ( Z.of_int P.TxInfo.constr_tag,
+                     replace P.TxInfo.valid_range validity txinfo_fields ))
+                context_fields )
+      | _ -> assert_failure "canonical context has no V3 TxInfo constructor")
+  | _ -> assert_failure "canonical context has no V3 ScriptContext constructor"
+
 let output ~address ~lovelace =
   Cabol_kernel.Sc_fixture.data_teaching_txout ~address ~lovelace ()
 
@@ -1809,6 +1832,18 @@ let test_decoded_context_3a _ =
   in
   assert_success_eval arts claim;
   assert_success_eval arts cancel;
+  let exact_two_fields = [ data_i 100; data_i 200 ] in
+  assert_success_eval arts
+    (context_with_validity_fields exact_two_fields claim);
+  assert_success_eval arts
+    (context_with_validity_fields exact_two_fields cancel);
+  List.iter
+    (fun fields ->
+      let claim_with_shape = context_with_validity_fields fields claim in
+      let cancel_with_shape = context_with_validity_fields fields cancel in
+      assert_failure_eval arts claim_with_shape;
+      assert_success_eval arts cancel_with_shape)
+    [ []; [ data_i 100 ]; [ data_i 100; data_i 200; data_i 300 ] ];
   (* Cancel does not select the validity core, so malformed validity is
      accepted; selecting Claim must decode and reject it. *)
   assert_success_eval arts
