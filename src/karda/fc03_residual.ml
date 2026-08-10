@@ -312,21 +312,29 @@ let extract ?(guard_id = "fc03-signers")
                                match checked with
                                | [] -> point
                                | first :: rest ->
-                                   let first_span =
-                                     match first with
+                                   let statement_span = function
                                      | T.Checked_binding b -> b.source_binding.span
                                      | T.Checked_require r -> r.source_require.span
                                    in
                                    List.fold_left
-                                     (fun _span statement ->
-                                       let next =
-                                         match statement with
-                                         | T.Checked_binding b -> b.source_binding.span
-                                         | T.Checked_require r -> r.source_require.span
+                                     (fun span statement ->
+                                       let next = statement_span statement in
+                                       let start_pos =
+                                         if span.S.start_pos.line < next.start_pos.line
+                                            || (span.start_pos.line = next.start_pos.line
+                                                && span.start_pos.column
+                                                   <= next.start_pos.column)
+                                         then span.start_pos else next.start_pos
                                        in
-                                       { S.start_pos = first_span.start_pos;
-                                         end_pos = next.end_pos })
-                                     first_span rest
+                                       let end_pos =
+                                         if span.end_pos.line > next.end_pos.line
+                                            || (span.end_pos.line = next.end_pos.line
+                                                && span.end_pos.column
+                                                   >= next.end_pos.column)
+                                         then span.end_pos else next.end_pos
+                                       in
+                                       { S.start_pos; end_pos })
+                                     (statement_span first) rest
                              in
                              Ok { plan; authorized; threshold; message;
                                   source_span }

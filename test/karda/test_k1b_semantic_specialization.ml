@@ -4,6 +4,7 @@ open Cabol_karda
 
 module S = Karda.Syntax
 module I = Karda.Array_ir
+module F3 = Karda.Fc03_residual
 module Eval = Cabol_backend.Eval_reference
 module Types = Cabol_kernel.Types
 module U = Cabol_uplc.Uplc_ast
@@ -144,7 +145,37 @@ let test_reordered_semantic_positives _ =
       assert_equal (Some Backend_artifacts.Residual) artifact.residual_mode)
     [ (fc01_reordered_source, `Fc01);
       (fc03_reordered_source, `Fc03);
-      (fc05_reordered_source, `Fc05) ]
+      (fc05_reordered_source, `Fc05) ];
+  let expected_span =
+    match S.parse fc03_reordered_source with
+    | Error error -> assert_failure (S.string_of_parse_error error)
+    | Ok [] -> assert_failure "reordered FC03 unexpectedly parsed as empty"
+    | Ok ((first : S.statement S.located) :: rest) ->
+        List.fold_left
+          (fun _ (statement : S.statement S.located) ->
+            { S.start_pos = first.S.span.start_pos;
+              end_pos = statement.S.span.end_pos })
+          first.S.span rest
+  in
+  let plan =
+    match
+      Karda.Fc03_live.lower_source ~path:"test/karda/k1b-fc03-reordered.karda"
+        ~guard_id:"karda-public-fc03" ~maximum:(Z.of_int 8)
+        fc03_reordered_source
+    with
+    | Ok plan -> plan
+    | Error error -> assert_failure (Karda.Fc03_live.string_of_error error)
+  in
+  let extracted =
+    match
+      F3.extract ~guard_id:"karda-public-fc03"
+        ~guard_source:"tx.signatories length" ~maximum:(Z.of_int 8)
+        (Karda.Fc03_live.array_plan plan)
+    with
+    | Ok extracted -> extracted
+    | Error error -> assert_failure (Karda.Typed.string_of_error error)
+  in
+  assert_equal expected_span (F3.source_span extracted)
 
 let test_empty_fc03_message_keeps_routing _ =
   let program =
