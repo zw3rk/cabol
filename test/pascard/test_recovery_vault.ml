@@ -608,7 +608,10 @@ let test_compile_one_retained_artifact _ =
 
 let test_shared_context_decoder_shape _ =
   let compiled = ok "shared decoder compile" (V.compile_source (specialization ())) in
-  let names = compiled.V.artifact.V.source_map_locs.use_site_names in
+  (* Public source-map names and V3 mapped names are separate evidence boundaries. *)
+  let source_map_locs = compiled.V.artifact.V.source_map_locs in
+  let names = source_map_locs.use_site_names in
+  let loc_map = source_map_locs.loc_map in
   let names_at site roles = List.map (generated_name_for_role site) roles in
   let shape_names site label last =
     List.concat
@@ -619,6 +622,17 @@ let test_shared_context_decoder_shape _ =
   in
   let projection = "fc05.redeemer.projection" in
   let dispatch = "fc05.case.dispatch" in
+  let validity_site = "fc05.claim.validity" in
+  let validity_roles =
+    [ "validity_range_unconstr_k"; "validity_range_pair";
+      "validity_range_tag_k"; "validity_range_tag";
+      "validity_range_tag_equals_k"; "validity_range_tag_equals";
+      "validity_range_fields_k"; "validity_range_fields";
+      "validity_lower_data_k"; "validity_lower_k"; "validity_compare_k" ]
+  in
+  let removed_validity_roles =
+    [ "validity_lower_data"; "validity_lower"; "validity_compare" ]
+  in
   let expected_names =
     names_at projection [ "redeemer_int_k"; "redeemer_int" ]
     @ names_at dispatch
@@ -633,14 +647,7 @@ let test_shared_context_decoder_shape _ =
           "signer_over_bound"; "signer_next_found";
           "signer_decrement_k"; "signer_remaining2"; "signer_loop";
           "signer_list_k"; "signer_list" ]
-    @ names_at "fc05.claim.validity"
-        [ "validity_range_unconstr_k"; "validity_range_pair";
-          "validity_range_tag_k"; "validity_range_tag";
-          "validity_range_tag_equals_k"; "validity_range_tag_equals";
-          "validity_range_fields_k"; "validity_range_fields";
-          "validity_lower_data_k"; "validity_lower_data";
-          "validity_lower_k"; "validity_lower"; "validity_compare_k";
-          "validity_compare" ]
+    @ names_at validity_site validity_roles
     @ names_at "fc05.claim.paid.projection"
         [ "paid_outputs_list_k"; "paid_outputs_list" ]
     @ names_at "fc05.claim.paid.sum" [ "paid_sum_identity" ]
@@ -701,6 +708,67 @@ let test_shared_context_decoder_shape _ =
           "valid_range"; "signatories_head_k"; "signatories" ]
   in
   assert_equal ~msg:"generated_names exact ordered evidence" expected_names names;
+  let evidence = ok "shared decoder evidence" (V.source_map_evidence compiled.V.artifact) in
+  (match List.find_opt (fun site -> site.V.stable_name = validity_site) evidence with
+   | Some site -> assert_equal V.Mapped site.V.status
+   | None -> assert_failure ("missing executable site " ^ validity_site));
+  List.iter
+    (fun role ->
+      let name = generated_name_for_role validity_site role in
+      assert_bool ("public validity role " ^ role)
+        (List.mem name names);
+      assert_bool ("public validity role loc_map key " ^ role)
+        (List.mem_assoc name loc_map))
+    validity_roles;
+  let private_names =
+    [ "a4g0"; "a4g1"; "a4g2"; "a4g3"; "a4g4"; "a4g5"; "a4g6"; "a4g7";
+      "a4g8" ]
+  in
+  List.iter
+    (fun name ->
+      assert_bool ("private detail leaked into public use-site evidence: " ^ name)
+        (not (List.mem name names));
+      assert_bool ("private detail leaked into public source-map evidence: " ^ name)
+        (not (List.mem_assoc name loc_map)))
+    private_names;
+  let removed_names = List.map (generated_name_for_role validity_site) removed_validity_roles in
+  List.iter
+    (fun name ->
+      assert_bool ("removed validity role leaked into public use-site evidence: " ^ name)
+        (not (List.mem name names));
+      assert_bool ("removed validity role leaked into public source-map evidence: " ^ name)
+        (not (List.mem_assoc name loc_map)))
+    removed_names;
+  let mapped_names =
+    match compiled.V.artifact.V.backend.Arts.source_map_v3 with
+    | None -> assert_failure "shared decoder source map was not emitted"
+    | Some map ->
+        (match Envelope.validate_source_map_v3 map with
+         | Error message -> assert_failure ("invalid shared decoder source map: " ^ message)
+         | Ok metrics ->
+             assert_bool "shared decoder source map has mappings"
+               (metrics.Envelope.decoded_vlq_segments > 0));
+        (match Envelope.mapped_source_map_names map with
+         | Ok values -> values
+         | Error message -> assert_failure ("mapped shared decoder source-map names: " ^ message))
+  in
+  (* Other public validity roles remain public provenance even when the optimizer
+     erases their continuation binders from executable mappings. *)
+  let v3_surviving_validity_roles =
+    [ "validity_range_pair"; "validity_range_tag";
+      "validity_range_tag_equals"; "validity_range_fields" ]
+  in
+  List.iter
+    (fun role ->
+      let name = generated_name_for_role validity_site role in
+      assert_bool ("public validity role missing from V3 mapped names: " ^ name)
+        (List.mem name mapped_names))
+    v3_surviving_validity_roles;
+  List.iter
+    (fun name ->
+      assert_bool ("removed validity role leaked into V3 mapped names: " ^ name)
+        (not (List.mem name mapped_names)))
+    removed_names;
   let assert_single_shared_role ?(stable_site = projection) role =
     assert_equal ~msg:("shared decoder role " ^ role ^ " must be allocated once") 1
       (List.length (generated_names_with_role names role));
