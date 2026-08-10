@@ -69,6 +69,12 @@ let write_source source suffix =
   close_out channel;
   path
 
+let write_file path text =
+  let channel = open_out_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_out_noerr channel)
+    (fun () -> output_string channel text)
+
 let current_input_path () =
   Filename.concat (Filename.get_temp_dir_name ())
     (Printf.sprintf "karda-k5a-%d-input.karda" (Unix.getpid ()))
@@ -84,6 +90,48 @@ let read_file path =
       Bytes.to_string bytes)
 
 let quote = Filename.quote
+
+let with_env name value f =
+  let previous = Sys.getenv_opt name in
+  Unix.putenv name value;
+  Fun.protect
+    ~finally:(fun () ->
+      match previous with
+      | Some value -> Unix.putenv name value
+      | None -> Unix.putenv name "")
+    f
+
+let serializer_environment =
+  [ "KARDA_TOOLING_SERIALIZER";
+    "KARDA_TOOLING_SERIALIZER_TIMEOUT_MS";
+    "KARDA_TOOLING_SERIALIZER_OUTPUT_LIMIT" ]
+
+let () =
+  (* [Unix] has no portable unset operation. Seed absent private test seams
+     before OUnit snapshots the process environment, so each test restores the
+     exact initial value and the default CLI still treats these as unset. *)
+  List.iter
+    (fun name -> if Sys.getenv_opt name = None then Unix.putenv name "")
+    serializer_environment
+
+let with_serializer ?(timeout_ms = "") ?(output_limit = "") body f =
+  let path = Filename.temp_file "karda-tooling-serializer-" ".sh" in
+  let channel = open_out_bin path in
+  Fun.protect
+    ~finally:(fun () ->
+      close_out_noerr channel;
+      try Sys.remove path with _ -> ())
+    (fun () ->
+      output_string channel "#!/bin/sh\n";
+      output_string channel body;
+      close_out channel;
+      Unix.chmod path 0o700;
+      with_env "KARDA_TOOLING_SERIALIZER" path (fun () ->
+        with_env "KARDA_TOOLING_SERIALIZER_TIMEOUT_MS" timeout_ms (fun () ->
+          with_env "KARDA_TOOLING_SERIALIZER_OUTPUT_LIMIT" output_limit f)))
+
+let deterministic_serializer =
+  "printf '\\001\\002\\003\\004\\005'\nprintf 'ignored diagnostic' >&2\n"
 
 let run ?(source = "") command arguments =
   let source_path = write_source source "-input" in
@@ -142,8 +190,19 @@ let assert_available_size label json key =
 
 let assert_unavailable_size label json key reason =
   let size = required_json label key json in
-  assert_equal "unavailable" (required_string label "status" size);
-  assert_equal reason (required_string label "reason" size)
+  assert_equal ~printer:(fun value -> value) "unavailable"
+    (required_string label "status" size);
+  assert_equal ~printer:(fun value -> value) reason
+    (required_string label "reason" size)
+
+let json_artifact label stdout =
+  let json = try Yojson.Safe.from_string stdout with Yojson.Json_error error ->
+    assert_failure (label ^ " invalid JSON: " ^ error) in
+  required_json label "artifact" json
+
+let assert_same_unavailable label reason artifact =
+  assert_unavailable_size label artifact "flat" reason;
+  assert_unavailable_size label artifact "double_cbor" reason
 
 let source_loc ?(filename = "fixture.karda") ?(line_start = 1)
     ?(line_end = line_start) ?(col_start = 0) ?(col_end = col_start) () =
@@ -366,9 +425,17 @@ let assert_json_report label stdout expected_flagship expected_config_keys =
   assert_available_size label artifact "map";
   assert_equal source_map_bytes
     (required_int label "bytes" (required_json label "map" artifact));
-  let deferred = "not attempted by K5a tooling; artifact-only serialization is deferred" in
-  assert_unavailable_size label artifact "flat" deferred;
-  assert_unavailable_size label artifact "double_cbor" deferred;
+  assert_equal ~printer:(fun value -> value) "available"
+    (required_string label "status" (required_json label "flat" artifact));
+  assert_equal 5 (required_int label "bytes" (required_json label "flat" artifact));
+  assert_equal "available" (required_string label "status"
+    (required_json label "double_cbor" artifact));
+  let flat_bytes = Bytes.of_string "\001\002\003\004\005" in
+  let expected_double_cbor_bytes =
+    String.length (Cabol_common.Cip57.double_cbor_wrap_hex flat_bytes) / 2
+  in
+  assert_equal expected_double_cbor_bytes
+    (required_int label "bytes" (required_json label "double_cbor" artifact));
   assert_bool (label ^ " fingerprint")
     (String.length (required_string label "fingerprint" artifact) > 0)
 
@@ -424,61 +491,182 @@ let test_cross_flag_errors _ctx =
     cases
 
 let test_canonical_reports _ctx =
-  List.iter
-    (fun (name, source, arguments, keys) ->
-      List.iter (fun command ->
-        let input_path = current_input_path () in
-        let status, stdout, stderr =
-          run ~source command (("fixture-" ^ name) :: arguments) in
-        assert_equal ~printer:string_of_int ~msg:(command ^ " " ^ name ^ " exit") 0 status;
-        assert_equal ~printer:(fun value -> value)
-          ~msg:(command ^ " " ^ name ^ " stderr")
-          (match name with
-           | "fc03" -> ""
-           | _ -> "CPS optimizations: 1 substitutions\n") stderr;
-        match command with
-        | "plan" -> assert_json_report name stdout name keys
-        | "audit-normalize" ->
-                List.iter (fun evidence -> assert_contains (name ^ " text") evidence stdout)
-                  [ "flagship="; "configuration="; "pre_fusion"; "post_fusion";
-                    "source_map="; "artifact=fingerprint";
-                    "cost=status:uncosted";
-                    "no ScriptContext execution input supplied";
-                    "not attempted by K5a tooling; artifact-only serialization is deferred" ];
-                assert_contains (name ^ " exact site text")
-                  (match name with
-                   | "fc01" ->
-                       "post_fusion site=\"a4g_x6bx61x72x64x61x2dx66x63x30x31x2dx6cx69x76x65_x70x72x6fx6ax65x63x74x69x6fx6ex2dx66x75x73x65x64_x70x61x69x64x5fx6fx75x74x70x75x74x73x5fx6cx69x73x74_0\" loc=\"" ^ input_path ^ ":1:13-5:29\""
-                   | "fc03" ->
-                       "post_fusion site=\"a4g_x6bx61x72x64x61x2dx66x63x30x33x2dx6cx69x76x65_x73x69x67x6ex65x64x2dx6cx69x76x65x2dx66x75x73x65x64_x73x69x67x6ex65x72x73x5fx6cx69x73x74_0\" loc=\"" ^ input_path ^ ":2:8-2:36\""
-                   | "fc05" ->
-                       "post_fusion site=\"a4g_x6bx61x72x64x61x2dx66x63x30x35x2dx6cx69x76x65_x72x65x64x65x65x6dx65x72x2dx70x72x6fx6ax65x63x74x69x6fx6ex2dx66x75x73x65x64_x72x65x64x65x65x6dx65x72x5fx69x6ex74_0\" loc=\"" ^ input_path ^ ":11:14-12:41\""
-                   | _ -> assert_failure "unknown flagship in exact text assertion") stdout;
-                List.iter (fun evidence -> assert_contains (name ^ " config text") evidence stdout)
-                  (match name with
-                   | "fc01" -> [ "cli-fc01-outputs"; "cli-fc01-beneficiary"; "minimum" ]
-                   | "fc03" -> [ "cli-fc03-signers"; "threshold" ]
-                   | "fc05" -> [ "cli-fc05-outputs"; "cli-fc05-signers";
-                                 "cli-fc05-beneficiary"; "cli-fc05-custodian" ]
-                   | _ -> [])
-            | _ -> assert_failure "unknown test command")
-        [ "plan"; "audit-normalize" ])
-    canonical_commands
+  with_serializer deterministic_serializer (fun () ->
+    List.iter
+      (fun (name, source, arguments, keys) ->
+        List.iter (fun command ->
+          let input_path = current_input_path () in
+          let status, stdout, stderr =
+            run ~source command (("fixture-" ^ name) :: arguments) in
+          assert_equal ~printer:string_of_int ~msg:(command ^ " " ^ name ^ " exit") 0 status;
+          assert_equal ~printer:(fun value -> value)
+            ~msg:(command ^ " " ^ name ^ " stderr")
+            (match name with
+             | "fc03" -> ""
+             | _ -> "CPS optimizations: 1 substitutions\n") stderr;
+          match command with
+          | "plan" -> assert_json_report name stdout name keys
+          | "audit-normalize" ->
+                  List.iter (fun evidence -> assert_contains (name ^ " text") evidence stdout)
+                    [ "flagship="; "configuration="; "pre_fusion"; "post_fusion";
+                      "source_map="; "artifact=fingerprint";
+                      "cost=status:uncosted";
+                      "no ScriptContext execution input supplied";
+                      "artifact=flat:\"{\\\"status\\\":\\\"available\\\",\\\"bytes\\\":5}\"" ];
+                  assert_contains (name ^ " exact site text")
+                    (match name with
+                     | "fc01" ->
+                         "post_fusion site=\"a4g_x6bx61x72x64x61x2dx66x63x30x31x2dx6cx69x76x65_x70x72x6fx6ax65x63x74x69x6fx6ex2dx66x75x73x65x64_x70x61x69x64x5fx6fx75x74x70x75x74x73x5fx6cx69x73x74_0\" loc=\"" ^ input_path ^ ":1:13-5:29\""
+                     | "fc03" ->
+                         "post_fusion site=\"a4g_x6bx61x72x64x61x2dx66x63x30x33x2dx6cx69x76x65_x73x69x67x6ex65x64x2dx6cx69x76x65x2dx66x75x73x65x64_x73x69x67x6ex65x72x73x5fx6cx69x73x74_0\" loc=\"" ^ input_path ^ ":2:8-2:36\""
+                     | "fc05" ->
+                         "post_fusion site=\"a4g_x6bx61x72x64x61x2dx66x63x30x35x2dx6cx69x76x65_x72x65x64x65x65x6dx65x72x2dx70x72x6fx6ax65x63x74x69x6fx6ex2dx66x75x73x65x64_x72x65x64x65x65x6dx65x72x5fx69x6ex74_0\" loc=\"" ^ input_path ^ ":11:14-12:41\""
+                     | _ -> assert_failure "unknown flagship in exact text assertion") stdout;
+                  List.iter (fun evidence -> assert_contains (name ^ " config text") evidence stdout)
+                    (match name with
+                     | "fc01" -> [ "cli-fc01-outputs"; "cli-fc01-beneficiary"; "minimum" ]
+                     | "fc03" -> [ "cli-fc03-signers"; "threshold" ]
+                     | "fc05" -> [ "cli-fc05-outputs"; "cli-fc05-signers";
+                                   "cli-fc05-beneficiary"; "cli-fc05-custodian" ]
+                     | _ -> [])
+              | _ -> assert_failure "unknown test command")
+          [ "plan"; "audit-normalize" ])
+      canonical_commands)
 
 let test_determinism _ctx =
-  List.iter
-    (fun (_name, source, arguments, _keys) ->
-      List.iter (fun command ->
-        let arguments = "deterministic.karda" :: arguments in
-        let first = run ~source command arguments in
-        let second = run ~source command arguments in
-        assert_exit (command ^ " deterministic") 0 first;
-        assert_equal (let _, stdout, _ = first in stdout)
-          (let _, stdout, _ = second in stdout);
-        assert_equal (let _, _, stderr = first in stderr)
-          (let _, _, stderr = second in stderr))
+  with_serializer deterministic_serializer (fun () ->
+    List.iter
+      (fun (_name, source, arguments, _keys) ->
+        List.iter (fun command ->
+          let arguments = "deterministic.karda" :: arguments in
+          let first = run ~source command arguments in
+          let second = run ~source command arguments in
+          assert_exit (command ^ " deterministic") 0 first;
+          assert_equal (let _, stdout, _ = first in stdout)
+            (let _, stdout, _ = second in stdout);
+          assert_equal (let _, _, stderr = first in stderr)
+            (let _, _, stderr = second in stderr))
         [ "plan"; "audit-normalize" ])
-    canonical_commands
+      canonical_commands)
+
+type parallel_worker = {
+  pid : int;
+  source_path : string;
+  stdout_path : string;
+  stderr_path : string;
+}
+
+let launch_parallel_plan source_path arguments =
+  let stdout_path = Filename.temp_file "karda-tooling-parallel-stdout-" ".txt" in
+  let stderr_path = Filename.temp_file "karda-tooling-parallel-stderr-" ".txt" in
+  let stdout_fd = Unix.openfile stdout_path [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600 in
+  let stderr_fd = Unix.openfile stderr_path [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600 in
+  let argv = Array.of_list (karda_exe :: "plan" :: source_path :: arguments) in
+  let pid = Unix.create_process karda_exe argv Unix.stdin stdout_fd stderr_fd in
+  Unix.close stdout_fd;
+  Unix.close stderr_fd;
+  { pid; source_path; stdout_path; stderr_path }
+
+let collect_parallel_worker worker =
+  let _, status = Unix.waitpid [] worker.pid in
+  let stdout = read_file worker.stdout_path in
+  let stderr = read_file worker.stderr_path in
+  List.iter (fun path -> try Sys.remove path with _ -> ())
+    [ worker.stdout_path; worker.stderr_path ];
+  status, stdout, stderr
+
+let test_parallel_artifact_determinism _ctx =
+  with_serializer deterministic_serializer (fun () ->
+    let sources = List.map (fun (name, source, arguments, _keys) ->
+      let source_path = Filename.temp_file ("karda-tooling-parallel-" ^ name ^ "-") ".karda" in
+      write_file source_path source;
+      name, source_path, arguments) canonical_commands in
+    let workers =
+      List.concat_map (fun (_name, source_path, arguments) ->
+        [ launch_parallel_plan source_path arguments;
+          launch_parallel_plan source_path arguments ]) sources
+    in
+    Fun.protect
+      ~finally:(fun () ->
+        List.iter (fun worker ->
+          (try ignore (Unix.waitpid [] worker.pid) with Unix.Unix_error _ -> ());
+          List.iter (fun path -> try Sys.remove path with _ -> ())
+            [ worker.source_path; worker.stdout_path; worker.stderr_path ]) workers)
+      (fun () ->
+        let results = List.map collect_parallel_worker workers in
+        List.iter (fun (status, _stdout, _stderr) ->
+          assert_equal (Unix.WEXITED 0) status) results;
+        let rec compare_pairs = function
+          | first :: second :: rest ->
+              assert_equal ~msg:"parallel plan stdout" (let _, value, _ = first in value)
+                (let _, value, _ = second in value);
+              assert_equal ~msg:"parallel plan stderr" (let _, _, value = first in value)
+                (let _, _, value = second in value);
+              compare_pairs rest
+          | [] -> ()
+          | _ -> assert_failure "parallel tooling worker count was not even"
+        in
+        compare_pairs results))
+
+let tooling_fc01_arguments =
+  [ "--flagship"; "fc01"; "--guard-id"; "cli-fc01-outputs";
+    "--maximum"; "8"; "--beneficiary"; "cli-fc01-beneficiary";
+    "--minimum"; "5"; "--deadline"; "10" ]
+
+let assert_failure_report label expected_reason result =
+  let status, stdout, _stderr = result in
+  assert_equal ~msg:(label ^ " report exit") 0 status;
+  let artifact = json_artifact label stdout in
+  assert_same_unavailable label expected_reason artifact;
+  assert_equal "uncosted"
+    (required_string label "status" (required_json label "cost"
+       (Yojson.Safe.from_string stdout)));
+  assert_equal "no ScriptContext execution input supplied"
+    (required_string label "reason" (required_json label "cost"
+       (Yojson.Safe.from_string stdout)))
+
+let test_serialization_failures_are_bounded _ctx =
+  let missing = Filename.temp_file "karda-missing-serializer-" ".sh" in
+  (try Sys.remove missing with _ -> ());
+  let source_args = "failure.karda" :: tooling_fc01_arguments in
+  with_env "KARDA_TOOLING_SERIALIZER" missing (fun () ->
+    assert_failure_report "missing serializer"
+      "flat serializer executable was not found"
+      (run ~source:fc01_source "plan" source_args));
+  with_serializer "exit 7\n" (fun () ->
+    assert_failure_report "nonzero serializer"
+      "flat serializer exited with status 7"
+      (run ~source:fc01_source "plan" source_args));
+  with_serializer "exit 0\n" (fun () ->
+    assert_failure_report "empty serializer output"
+      "flat serializer emitted empty output"
+      (run ~source:fc01_source "plan" source_args));
+  with_serializer "printf 'not-flat'\n" (fun () ->
+    assert_failure_report "malformed serializer output"
+      "flat serializer emitted non-binary output"
+      (run ~source:fc01_source "plan" source_args));
+  with_serializer ~output_limit:"1024"
+    "while :; do printf xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx; done\n"
+    (fun () ->
+      assert_failure_report "oversized serializer output"
+        "flat serializer output exceeded 1024 bytes"
+        (run ~source:fc01_source "plan" source_args));
+  let started = Unix.gettimeofday () in
+  with_serializer ~timeout_ms:"100" "while :; do :; done\n"
+    (fun () ->
+      assert_failure_report "hanging serializer"
+        "flat serializer timed out after 0.1 seconds"
+        (run ~source:fc01_source "plan" source_args));
+  assert_bool "hanging serializer was stopped by wall timeout"
+    (Unix.gettimeofday () -. started < 2.0);
+  let closed_stdout_started = Unix.gettimeofday () in
+  with_serializer ~timeout_ms:"100" "exec 1>&-\nwhile :; do :; done\n"
+    (fun () ->
+      assert_failure_report "closed-stdout hanging serializer"
+        "flat serializer timed out after 0.1 seconds"
+        (run ~source:fc01_source "plan" source_args));
+  assert_bool "closed-stdout child was stopped by wall timeout"
+    (Unix.gettimeofday () -. closed_stdout_started < 2.0)
 
 let test_anti_inference_and_located_errors _ctx =
   let status, _stdout, stderr =
@@ -598,6 +786,8 @@ let suite =
     "cross-flag errors" >:: test_cross_flag_errors;
     "canonical reports" >:: test_canonical_reports;
     "determinism" >:: test_determinism;
+    "parallel artifact determinism" >:: test_parallel_artifact_determinism;
+    "bounded serialization failures" >:: test_serialization_failures_are_bounded;
     "anti-inference and located errors" >:: test_anti_inference_and_located_errors;
     "legacy compile parity" >:: test_legacy_compile_parity;
     "legacy eval and cost parity" >:: test_legacy_eval_and_cost_parity ]

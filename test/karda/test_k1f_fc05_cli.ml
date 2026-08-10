@@ -423,7 +423,24 @@ let test_map_output_canonical_byte_identity _ctx =
         | None -> assert_failure (label ^ ": direct artifact has no source map")
         | Some expected_map ->
             assert_equal ~msg:(label ^ " map CLI/direct bytes") expected_map
-              (read_file paths.map_path)))
+              (read_file paths.map_path);
+            (match
+               Source_map_v3.decode ~empty_policy:Source_map_v3.Require_nonempty
+                 expected_map
+             with
+             | Error error ->
+                 assert_failure
+                   (label ^ " actual-filename map decode failed: " ^
+                    Source_map_v3.error_to_string error)
+             | Ok decoded ->
+                 assert_bool (label ^ " map retained named locations")
+                   (decoded.named_mappings <> []);
+                 List.iter
+                   (fun mapping ->
+                     assert_equal
+                       ~msg:(label ^ " exact actual-filename map provenance")
+                       paths.source_path mapping.Source_map_v3.source)
+                   decoded.named_mappings)))
     cases
 
 type parallel_flagship = {
