@@ -7,10 +7,44 @@ type recognized = {
   aliases : (string * string) list;
 }
 
-let binding = function
-  | T.Checked_binding value ->
-      Some (value.source_binding.S.node.S.name.S.node, value.value)
-  | T.Checked_require _ -> None
+let terminal_require checked =
+  match List.rev checked with
+  | T.Checked_require require :: rest
+    when List.for_all
+           (function T.Checked_binding _ -> true | T.Checked_require _ -> false)
+           rest ->
+      Some
+        (require,
+         List.filter_map
+           (function T.Checked_binding binding -> Some binding | _ -> None)
+           (List.rev rest))
+  | _ -> None
+
+let bind option f =
+  match option with
+  | None -> None
+  | Some value -> f value
+
+let pick aliases role candidates predicate =
+  let used actual = List.exists (fun (_, name) -> String.equal actual name) aliases in
+  match
+    List.filter
+      (fun candidate ->
+        let name = candidate.T.source_binding.S.node.S.name.S.node in
+        not (used name) && predicate aliases candidate.T.value)
+      candidates
+  with
+  | [ candidate ] ->
+      Some
+        (candidate,
+         (role, candidate.T.source_binding.S.node.S.name.S.node) :: aliases)
+  | _ -> None
+
+let rec pick_roles aliases candidates = function
+  | [] -> Some aliases
+  | (role, predicate) :: rest ->
+      bind (pick aliases role candidates predicate) (fun (_, aliases) ->
+          pick_roles aliases candidates rest)
 
 let projection path expression =
   expression.T.form = T.Checked_projection
@@ -44,111 +78,97 @@ let nonempty_string_array expression =
         values
   | _ -> false
 
-let add aliases role (name, _value) = (role, name) :: aliases
-
 let fc01 checked =
-  match checked with
-  | [ T.Checked_binding credentials; T.Checked_binding matches;
-      T.Checked_binding selected; T.Checked_binding paid;
-      T.Checked_binding paid_lovelace; T.Checked_binding paid_enough;
-      T.Checked_binding unlocked; T.Checked_binding claim_ok;
-      T.Checked_require require ] ->
-      let credentials_name, credentials_value =
-        (match binding (T.Checked_binding credentials) with
-         | Some value -> value
-         | None -> assert false)
-      in
-      let aliases = [ ("credentials", credentials_name) ] in
+  match terminal_require checked with
+  | Some (require, candidates) when List.length candidates = 8 ->
+      bind (pick [] "credentials" candidates (fun _ value ->
+          match value.T.form with
+          | T.Checked_credential_each address ->
+              projection [ "tx"; "outputs"; "address" ] address
+          | _ -> false)) (fun (credentials, aliases) ->
       let credentials_ok =
-        match credentials_value.T.form with
+        match credentials.T.value.T.form with
         | T.Checked_credential_each address ->
             projection [ "tx"; "outputs"; "address" ] address
         | _ -> false
       in
-      let matches_name, matches_value =
-        (match binding (T.Checked_binding matches) with
-         | Some value -> value
-         | None -> assert false)
-      in
-      let aliases = add aliases "matches" (matches_name, matches_value) in
+      bind (pick aliases "matches" candidates (fun aliases value ->
+          match value.T.form with
+          | T.Checked_equality_each (left, right) ->
+              named aliases "credentials" left
+              && projection [ "datum"; "beneficiary" ] right
+          | _ -> false)) (fun (matches, aliases) ->
       let matches_ok =
-        match matches_value.T.form with
+        match matches.T.value.T.form with
         | T.Checked_equality_each (left, right) ->
             named aliases "credentials" left
             && projection [ "datum"; "beneficiary" ] right
         | _ -> false
       in
-      let selected_name, selected_value =
-        (match binding (T.Checked_binding selected) with
-         | Some value -> value
-         | None -> assert false)
-      in
-      let aliases = add aliases "selected" (selected_name, selected_value) in
+      bind (pick aliases "selected" candidates (fun aliases value ->
+          match value.T.form with
+          | T.Checked_mask_where (source, mask) ->
+              projection [ "tx"; "outputs"; "value" ] source
+              && named aliases "matches" mask
+          | _ -> false)) (fun (selected, aliases) ->
       let selected_ok =
-        match selected_value.T.form with
+        match selected.T.value.T.form with
         | T.Checked_mask_where (source, mask) ->
             projection [ "tx"; "outputs"; "value" ] source
             && named aliases "matches" mask
         | _ -> false
       in
-      let paid_name, paid_value =
-        (match binding (T.Checked_binding paid) with
-         | Some value -> value
-         | None -> assert false)
-      in
-      let aliases = add aliases "paid" (paid_name, paid_value) in
+      bind (pick aliases "paid" candidates (fun aliases value ->
+          match value.T.form with
+          | T.Checked_reduction (S.Sum, operand) -> named aliases "selected" operand
+          | _ -> false)) (fun (paid, aliases) ->
       let paid_ok =
-        match paid_value.T.form with
+        match paid.T.value.T.form with
         | T.Checked_reduction (S.Sum, operand) -> named aliases "selected" operand
         | _ -> false
       in
-      let paid_lovelace_name, paid_lovelace_value =
-        (match binding (T.Checked_binding paid_lovelace) with
-         | Some value -> value
-         | None -> assert false)
-      in
-      let aliases =
-        add aliases "paid_lovelace" (paid_lovelace_name, paid_lovelace_value)
-      in
+      bind (pick aliases "paid_lovelace" candidates (fun aliases value ->
+          match value.T.form with
+          | T.Checked_lovelace_of operand -> named aliases "paid" operand
+          | _ -> false)) (fun (paid_lovelace, aliases) ->
       let paid_lovelace_ok =
-        match paid_lovelace_value.T.form with
+        match paid_lovelace.T.value.T.form with
         | T.Checked_lovelace_of operand -> named aliases "paid" operand
         | _ -> false
       in
-      let paid_enough_name, paid_enough_value =
-        (match binding (T.Checked_binding paid_enough) with
-         | Some value -> value
-         | None -> assert false)
-      in
-      let aliases = add aliases "paid_enough" (paid_enough_name, paid_enough_value) in
+      bind (pick aliases "paid_enough" candidates (fun aliases value ->
+          match value.T.form with
+          | T.Checked_greater_equal (left, right) ->
+              named aliases "paid_lovelace" left
+              && projection [ "datum"; "amount" ] right
+          | _ -> false)) (fun (paid_enough, aliases) ->
       let paid_enough_ok =
-        match paid_enough_value.T.form with
+        match paid_enough.T.value.T.form with
         | T.Checked_greater_equal (left, right) ->
             named aliases "paid_lovelace" left
             && projection [ "datum"; "amount" ] right
         | _ -> false
       in
-      let unlocked_name, unlocked_value =
-        (match binding (T.Checked_binding unlocked) with
-         | Some value -> value
-         | None -> assert false)
-      in
-      let aliases = add aliases "unlocked" (unlocked_name, unlocked_value) in
+      bind (pick aliases "unlocked" candidates (fun _ value ->
+          match value.T.form with
+          | T.Checked_greater_equal (left, right) ->
+              projection [ "tx"; "validity"; "from" ] left
+              && projection [ "datum"; "deadline" ] right
+          | _ -> false)) (fun (unlocked, aliases) ->
       let unlocked_ok =
-        match unlocked_value.T.form with
+        match unlocked.T.value.T.form with
         | T.Checked_greater_equal (left, right) ->
             projection [ "tx"; "validity"; "from" ] left
             && projection [ "datum"; "deadline" ] right
         | _ -> false
       in
-      let claim_ok_name, claim_ok_value =
-        (match binding (T.Checked_binding claim_ok) with
-         | Some value -> value
-         | None -> assert false)
-      in
-      let aliases = add aliases "claim_ok" (claim_ok_name, claim_ok_value) in
+      bind (pick aliases "claim_ok" candidates (fun aliases value ->
+          match value.T.form with
+          | T.Checked_boolean_and (left, right) ->
+              named aliases "paid_enough" left && named aliases "unlocked" right
+          | _ -> false)) (fun (claim_ok, aliases) ->
       let claim_ok_form =
-        match claim_ok_value.T.form with
+        match claim_ok.T.value.T.form with
         | T.Checked_boolean_and (left, right) ->
             named aliases "paid_enough" left && named aliases "unlocked" right
         | _ -> false
@@ -158,73 +178,61 @@ let fc01 checked =
          && require.source_require.S.node.S.message.S.node <> ""
          && named aliases "claim_ok" require.predicate
       then Some { aliases }
-      else None
+      else None))))))))
   | _ -> None
 
 let fc03 checked =
-  match checked with
-  | [ T.Checked_binding authorized; T.Checked_binding signed;
-      T.Checked_binding votes; T.Checked_binding count;
-      T.Checked_binding enough; T.Checked_require require ] ->
-      let authorized_name, authorized_value =
-        (match binding (T.Checked_binding authorized) with
-         | Some value -> value
-         | None -> assert false)
-      in
-      let aliases = [ ("authorized", authorized_name) ] in
-      let authorized_ok = nonempty_string_array authorized_value in
-      let signed_name, signed_value =
-        (match binding (T.Checked_binding signed) with
-         | Some value -> value
-         | None -> assert false)
-      in
-      let aliases = add aliases "signed" (signed_name, signed_value) in
+  match terminal_require checked with
+  | Some (require, candidates) when List.length candidates = 5 ->
+      bind (pick [] "authorized" candidates (fun _ value -> nonempty_string_array value))
+        (fun (authorized, aliases) ->
+      let authorized_ok = nonempty_string_array authorized.T.value in
+      bind (pick aliases "signed" candidates (fun aliases value ->
+          match value.T.form with
+          | T.Checked_membership (needle, haystack) ->
+              named aliases "authorized" needle
+              && projection [ "tx"; "signatories" ] haystack
+          | _ -> false)) (fun (signed, aliases) ->
       let signed_ok =
-        match signed_value.T.form with
+        match signed.T.value.T.form with
         | T.Checked_membership (needle, haystack) ->
             named aliases "authorized" needle
             && projection [ "tx"; "signatories" ] haystack
         | _ -> false
       in
-      let votes_name, votes_value =
-        (match binding (T.Checked_binding votes) with
-         | Some value -> value
-         | None -> assert false)
-      in
-      let aliases = add aliases "votes" (votes_name, votes_value) in
+      bind (pick aliases "votes" candidates (fun aliases value ->
+          match value.T.form with
+          | T.Checked_int_each operand -> named aliases "signed" operand
+          | _ -> false)) (fun (votes, aliases) ->
       let votes_ok =
-        match votes_value.T.form with
+        match votes.T.value.T.form with
         | T.Checked_int_each operand -> named aliases "signed" operand
         | _ -> false
       in
-      let count_name, count_value =
-        (match binding (T.Checked_binding count) with
-         | Some value -> value
-         | None -> assert false)
-      in
-      let aliases = add aliases "count" (count_name, count_value) in
+      bind (pick aliases "count" candidates (fun aliases value ->
+          match value.T.form with
+          | T.Checked_reduction (S.Sum, operand) -> named aliases "votes" operand
+          | _ -> false)) (fun (count, aliases) ->
       let count_ok =
-        match count_value.T.form with
+        match count.T.value.T.form with
         | T.Checked_reduction (S.Sum, operand) -> named aliases "votes" operand
         | _ -> false
       in
-      let enough_name, enough_value =
-        (match binding (T.Checked_binding enough) with
-         | Some value -> value
-         | None -> assert false)
-      in
-      let aliases = add aliases "enough" (enough_name, enough_value) in
+      bind (pick aliases "enough" candidates (fun aliases value ->
+          match value.T.form with
+          | T.Checked_greater_equal (left, right) ->
+              named aliases "count" left && integer_literal right
+          | _ -> false)) (fun (enough, aliases) ->
       let enough_ok =
-        match enough_value.T.form with
+        match enough.T.value.T.form with
         | T.Checked_greater_equal (left, right) ->
             named aliases "count" left && integer_literal right
         | _ -> false
       in
       if authorized_ok && signed_ok && votes_ok && count_ok && enough_ok
-         && require.source_require.S.node.S.message.S.node <> ""
          && named aliases "enough" require.predicate
       then Some { aliases }
-      else None
+      else None)))))
   | _ -> None
 
 let boolean_and aliases left_role right_role expression =
@@ -247,155 +255,83 @@ let action literal expression =
   | _ -> false
 
 let fc05 checked =
-  match checked with
-  | [ T.Checked_binding credentials; T.Checked_binding matches;
-      T.Checked_binding selected; T.Checked_binding paid;
-      T.Checked_binding paid_lovelace; T.Checked_binding beneficiary_signed;
-      T.Checked_binding custodian_signed; T.Checked_binding paid_enough;
-      T.Checked_binding unlocked; T.Checked_binding claim_ok;
-      T.Checked_binding claim_action; T.Checked_binding cancel_action;
-      T.Checked_binding claim_selected; T.Checked_binding cancel_selected;
-      T.Checked_binding authorized; T.Checked_require require ] ->
-      let value_of statement =
-        match binding statement with
-        | Some value -> value
-        | None -> assert false
+  match terminal_require checked with
+  | Some (require, candidates) when List.length candidates = 15 ->
+      let roles =
+        [ ("credentials", (fun _ value ->
+              match value.T.form with
+              | T.Checked_credential_each address ->
+                  projection [ "tx"; "outputs"; "address" ] address
+              | _ -> false));
+          ("matches", (fun aliases value ->
+              match value.T.form with
+              | T.Checked_equality_each (left, right) ->
+                  named aliases "credentials" left
+                  && projection [ "datum"; "beneficiary" ] right
+              | _ -> false));
+          ("selected", (fun aliases value ->
+              match value.T.form with
+              | T.Checked_mask_where (source, mask) ->
+                  projection [ "tx"; "outputs"; "value" ] source
+                  && named aliases "matches" mask
+              | _ -> false));
+          ("paid", (fun aliases value ->
+              match value.T.form with
+              | T.Checked_reduction (S.Sum, operand) -> named aliases "selected" operand
+              | _ -> false));
+          ("paid_lovelace", (fun aliases value ->
+              match value.T.form with
+              | T.Checked_lovelace_of operand -> named aliases "paid" operand
+              | _ -> false));
+          ("beneficiary_signed", (fun _ value ->
+              match value.T.form with
+              | T.Checked_membership (left, right) ->
+                  projection [ "datum"; "beneficiary" ] left
+                  && projection [ "tx"; "signatories" ] right
+              | _ -> false));
+          ("custodian_signed", (fun _ value ->
+              match value.T.form with
+              | T.Checked_membership (left, right) ->
+                  projection [ "datum"; "custodian" ] left
+                  && projection [ "tx"; "signatories" ] right
+              | _ -> false));
+          ("paid_enough", (fun aliases value ->
+              match value.T.form with
+              | T.Checked_greater_equal (left, right) ->
+                  named aliases "paid_lovelace" left
+                  && projection [ "datum"; "amount" ] right
+              | _ -> false));
+          ("unlocked", (fun _ value ->
+              match value.T.form with
+              | T.Checked_greater_equal (left, right) ->
+                  projection [ "tx"; "validity"; "from" ] left
+                  && projection [ "datum"; "deadline" ] right
+              | _ -> false));
+          ("claim_ok", (fun aliases value ->
+              match value.T.form with
+              | T.Checked_boolean_and (left, right) ->
+                  (match left.T.form with
+                   | T.Checked_boolean_and (left_left, left_right) ->
+                       named aliases "beneficiary_signed" left_left
+                       && named aliases "unlocked" left_right
+                   | _ -> false)
+                  && named aliases "paid_enough" right
+              | _ -> false));
+          ("claim_action", (fun _ value -> action "CLAIM" value));
+          ("cancel_action", (fun _ value -> action "CANCEL" value));
+          ("claim_selected", (fun aliases value ->
+              boolean_and aliases "claim_action" "claim_ok" value));
+          ("cancel_selected", (fun aliases value ->
+              boolean_and aliases "cancel_action" "custodian_signed" value));
+          ("authorized", (fun aliases value ->
+              boolean_or aliases "claim_selected" "cancel_selected" value)) ]
       in
-      let credentials_name, credentials_value = value_of (T.Checked_binding credentials) in
-      let aliases = [ ("credentials", credentials_name) ] in
-      let credentials_ok =
-        match credentials_value.T.form with
-        | T.Checked_credential_each address ->
-            projection [ "tx"; "outputs"; "address" ] address
-        | _ -> false
-      in
-      let matches_name, matches_value = value_of (T.Checked_binding matches) in
-      let aliases = add aliases "matches" (matches_name, matches_value) in
-      let matches_ok =
-        match matches_value.T.form with
-        | T.Checked_equality_each (left, right) ->
-            named aliases "credentials" left
-            && projection [ "datum"; "beneficiary" ] right
-        | _ -> false
-      in
-      let selected_name, selected_value = value_of (T.Checked_binding selected) in
-      let aliases = add aliases "selected" (selected_name, selected_value) in
-      let selected_ok =
-        match selected_value.T.form with
-        | T.Checked_mask_where (source, mask) ->
-            projection [ "tx"; "outputs"; "value" ] source
-            && named aliases "matches" mask
-        | _ -> false
-      in
-      let paid_name, paid_value = value_of (T.Checked_binding paid) in
-      let aliases = add aliases "paid" (paid_name, paid_value) in
-      let paid_ok =
-        match paid_value.T.form with
-        | T.Checked_reduction (S.Sum, operand) -> named aliases "selected" operand
-        | _ -> false
-      in
-      let paid_lovelace_name, paid_lovelace_value =
-        value_of (T.Checked_binding paid_lovelace)
-      in
-      let aliases = add aliases "paid_lovelace" (paid_lovelace_name, paid_lovelace_value) in
-      let paid_lovelace_ok =
-        match paid_lovelace_value.T.form with
-        | T.Checked_lovelace_of operand -> named aliases "paid" operand
-        | _ -> false
-      in
-      let beneficiary_signed_name, beneficiary_signed_value =
-        value_of (T.Checked_binding beneficiary_signed)
-      in
-      let aliases =
-        add aliases "beneficiary_signed"
-          (beneficiary_signed_name, beneficiary_signed_value)
-      in
-      let beneficiary_signed_ok =
-        match beneficiary_signed_value.T.form with
-        | T.Checked_membership (left, right) ->
-            projection [ "datum"; "beneficiary" ] left
-            && projection [ "tx"; "signatories" ] right
-        | _ -> false
-      in
-      let custodian_signed_name, custodian_signed_value =
-        value_of (T.Checked_binding custodian_signed)
-      in
-      let aliases =
-        add aliases "custodian_signed" (custodian_signed_name, custodian_signed_value)
-      in
-      let custodian_signed_ok =
-        match custodian_signed_value.T.form with
-        | T.Checked_membership (left, right) ->
-            projection [ "datum"; "custodian" ] left
-            && projection [ "tx"; "signatories" ] right
-        | _ -> false
-      in
-      let paid_enough_name, paid_enough_value = value_of (T.Checked_binding paid_enough) in
-      let aliases = add aliases "paid_enough" (paid_enough_name, paid_enough_value) in
-      let paid_enough_ok =
-        match paid_enough_value.T.form with
-        | T.Checked_greater_equal (left, right) ->
-            named aliases "paid_lovelace" left
-            && projection [ "datum"; "amount" ] right
-        | _ -> false
-      in
-      let unlocked_name, unlocked_value = value_of (T.Checked_binding unlocked) in
-      let aliases = add aliases "unlocked" (unlocked_name, unlocked_value) in
-      let unlocked_ok =
-        match unlocked_value.T.form with
-        | T.Checked_greater_equal (left, right) ->
-            projection [ "tx"; "validity"; "from" ] left
-            && projection [ "datum"; "deadline" ] right
-        | _ -> false
-      in
-      let claim_ok_name, claim_ok_value = value_of (T.Checked_binding claim_ok) in
-      let aliases = add aliases "claim_ok" (claim_ok_name, claim_ok_value) in
-      let claim_ok_ok =
-        match claim_ok_value.T.form with
-        | T.Checked_boolean_and (left, right) ->
-            (match left.T.form with
-             | T.Checked_boolean_and (left_left, left_right) ->
-                 named aliases "beneficiary_signed" left_left
-                 && named aliases "unlocked" left_right
-             | _ -> false)
-            && named aliases "paid_enough" right
-        | _ -> false
-      in
-      let claim_action_name, claim_action_value = value_of (T.Checked_binding claim_action) in
-      let aliases = add aliases "claim_action" (claim_action_name, claim_action_value) in
-      let cancel_action_name, cancel_action_value = value_of (T.Checked_binding cancel_action) in
-      let aliases = add aliases "cancel_action" (cancel_action_name, cancel_action_value) in
-      let claim_selected_name, claim_selected_value =
-        value_of (T.Checked_binding claim_selected)
-      in
-      let aliases = add aliases "claim_selected" (claim_selected_name, claim_selected_value) in
-      let cancel_selected_name, cancel_selected_value =
-        value_of (T.Checked_binding cancel_selected)
-      in
-      let aliases =
-        add aliases "cancel_selected" (cancel_selected_name, cancel_selected_value)
-      in
-      let authorized_name, authorized_value = value_of (T.Checked_binding authorized) in
-      let aliases = add aliases "authorized" (authorized_name, authorized_value) in
-      let claim_selected_ok =
-        boolean_and aliases "claim_action" "claim_ok" claim_selected_value
-      in
-      let cancel_selected_ok =
-        boolean_and aliases "cancel_action" "custodian_signed" cancel_selected_value
-      in
-      let authorized_ok =
-        boolean_or aliases "claim_selected" "cancel_selected" authorized_value
-      in
-      if credentials_ok && matches_ok && selected_ok && paid_ok
-         && paid_lovelace_ok && beneficiary_signed_ok && custodian_signed_ok
-         && paid_enough_ok && unlocked_ok && claim_ok_ok
-         && action "CLAIM" claim_action_value
-         && action "CANCEL" cancel_action_value
-         && claim_selected_ok && cancel_selected_ok && authorized_ok
-         && require.source_require.S.node.S.message.S.node <> ""
-         && named aliases "authorized" require.predicate
-      then Some { aliases }
-      else None
+      (match pick_roles [] candidates roles with
+       | Some aliases
+         when require.source_require.S.node.S.message.S.node <> ""
+              && named aliases "authorized" require.predicate ->
+           Some { aliases }
+       | _ -> None)
   | _ -> None
 
 let recognize route checked =
@@ -465,6 +401,38 @@ let canonical_type aliases = function
   | T.Option_array (element, shape) ->
       T.Option_array (element, canonical_shape aliases shape)
 
+let roles = function
+  | Fc01 ->
+      [ "credentials"; "matches"; "selected"; "paid"; "paid_lovelace";
+        "paid_enough"; "unlocked"; "claim_ok" ]
+  | Fc03 -> [ "authorized"; "signed"; "votes"; "count"; "enough" ]
+  | Fc05 ->
+      [ "credentials"; "matches"; "selected"; "paid"; "paid_lovelace";
+        "beneficiary_signed"; "custodian_signed"; "paid_enough"; "unlocked";
+        "claim_ok"; "claim_action"; "cancel_action"; "claim_selected";
+        "cancel_selected"; "authorized" ]
+
+let canonical_checked aliases route checked =
+  let find_binding role =
+    match List.assoc_opt role aliases with
+    | None -> None
+    | Some actual ->
+        List.find_map
+          (function
+           | T.Checked_binding binding
+             when String.equal actual binding.T.source_binding.S.node.S.name.S.node ->
+               Some (T.Checked_binding binding)
+           | _ -> None)
+          checked
+  in
+  match List.map (fun role -> find_binding role) (roles route) with
+  | bindings when List.for_all Option.is_some bindings ->
+      (match List.rev checked with
+       | T.Checked_require require :: _ ->
+           Some (List.map Option.get bindings @ [ T.Checked_require require ])
+       | _ -> None)
+  | _ -> None
+
 let rec normalize_expr aliases (expression : T.checked_expr) =
   let form =
     match expression.T.form with
@@ -522,12 +490,17 @@ let normalize_checked route checked =
   match recognize route checked with
   | None -> None
   | Some recognized ->
-      Some
-        (List.map
-           (function
-             | T.Checked_binding binding ->
-                 T.Checked_binding (normalize_source_binding recognized.aliases binding)
-             | T.Checked_require require ->
-                 T.Checked_require
-                   { require with predicate = normalize_expr recognized.aliases require.T.predicate })
-           checked)
+      (match canonical_checked recognized.aliases route checked with
+       | None -> None
+       | Some ordered ->
+           Some
+             (List.map
+                (function
+                  | T.Checked_binding binding ->
+                      T.Checked_binding
+                        (normalize_source_binding recognized.aliases binding)
+                  | T.Checked_require require ->
+                      T.Checked_require
+                        { require with
+                          predicate = normalize_expr recognized.aliases require.T.predicate })
+                ordered))

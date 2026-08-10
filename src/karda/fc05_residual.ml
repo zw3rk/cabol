@@ -50,13 +50,15 @@ let cps_program value = value.cps_program
 let input value = value.input
 let outcome value = value.outcome
 
+let normalized checked = I.checked_program (Fc05.plan checked)
+
 let lower_source ~output_guard_id ~signer_guard_id ~output_source ~signer_source
     ~output_maximum ~signer_maximum source =
   Fc05.lower_source ~output_guard_id ~signer_guard_id ~output_source ~signer_source
     ~output_maximum ~signer_maximum source
 
 let checked_bound (checked : checked_plan) name fallback =
-  let values = Fc05.checked checked in
+  let values = normalized checked in
   let value_for binding_name = List.find_map
           (function
            | T.Checked_binding binding
@@ -220,7 +222,7 @@ let eval_reference checked fixture =
   match reference_environment checked fixture with
   | Error runtime_error -> error runtime_error.code runtime_error.span runtime_error.message
   | Ok environment ->
-      (match R.eval_checked_program_result environment (Fc05.checked checked) with
+      (match R.eval_checked_program_result environment (normalized checked) with
        | Ok result -> Ok result
        | Error runtime_error ->
            error runtime_error.code runtime_error.span runtime_error.message)
@@ -248,7 +250,7 @@ let source_map_locs ~path checked =
       "claim_ok"; "claim_action"; "cancel_action"; "claim_selected";
       "cancel_selected"; "authorized"; "require" ]
   in
-  let statements = Fc05.checked checked in
+  let statements = normalized checked in
   let rec locations acc names statements =
     match names, statements with
     | [], _ | _, [] -> List.rev acc
@@ -286,7 +288,7 @@ let compile ?config ~path ~(checked : checked_plan) fixture =
   | Ok (amount, deadline, validity_from), Ok output_pairs, Ok signer_pairs ->
       let tag = encode_action_tag fixture.action in
       let message =
-        match List.rev (Fc05.checked checked) with
+        match List.rev (normalized checked) with
         | T.Checked_require require :: _ -> require.source_require.S.node.S.message.S.node
         | _ -> "FC05 action unauthorized"
       in

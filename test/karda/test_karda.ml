@@ -7367,7 +7367,14 @@ let test_k1e_public_fc05_dispatch_and_isolation _ =
         "authorized: claim_selected | cancel_selected";
         "require[\"vault action unauthorized\"] authorized" ]
   in
-  expect_fail_closed "typed reordered FC05" reordered;
+  (match public_fc05_compile_result reordered with
+   | Error diagnostic ->
+       assert_failure ("typed reordered FC05: " ^ diagnostic)
+   | Ok outcome ->
+       let artifact = public_fc05_artifact ~label:"typed reordered FC05" outcome in
+       assert_equal (Some Backend_artifacts.Residual) artifact.residual_mode;
+       assert_bool "typed reordered FC05: missing source map"
+         (match artifact.source_map_v3 with Some map -> map <> "" | None -> false));
   expect_fail_closed "action literal near-miss" mutated;
   let misleading_path = "misleading-fc05-CLAIM-CANCEL.karda" in
   let misleading_source = "note: \"CLAIM CANCEL\"" in

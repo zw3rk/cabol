@@ -45,6 +45,43 @@ let fc05_source =
    authorization: claim_branch | cancel_branch\n\
    require[\"renamed vault message\"] authorization"
 
+let fc01_reordered_source =
+  "claim_predicate: amount_reached & deadline_reached\n\
+   amount_reached: sum_lovelace >= datum.amount\n\
+   out_creds: credential' (tx.outputs.address)\n\
+   deadline_reached : tx.validity.from >= datum.deadline\n\
+   beneficiary_matches: out_creds = datum.beneficiary\n\
+   sum_lovelace : lovelace' value_sum\n\
+   matching_values : tx.outputs.value where (beneficiary_matches)\n\
+   value_sum: +/ matching_values\n\
+   require[\"renamed claim message\"] claim_predicate"
+
+let fc03_reordered_source =
+  "minimum_votes: total_votes >= (2)\n\
+   total_votes : +/ vote_bits\n\
+   voters : [\"alice\"; \"bob\"; \"carol\"]\n\
+   approved : voters in (tx.signatories)\n\
+   vote_bits: int' (approved)\n\
+   require[\"renamed signer message\"] minimum_votes"
+
+let fc05_reordered_source =
+  "authorization: claim_selected | cancel_selected\n\
+   claim_action_check: redeemer.action = \"CLAIM\"\n\
+   claim_predicate: beneficiary_signed & deadline_reached & amount_reached\n\
+   amount_reached: sum_lovelace >= datum.amount\n\
+   deadline_reached: tx.validity.from >= datum.deadline\n\
+   beneficiary_signed: datum.beneficiary in tx.signatories\n\
+   cancel_action_check: redeemer.action = \"CANCEL\"\n\
+   custodian_signed: datum.custodian in (tx.signatories)\n\
+   sum_lovelace: lovelace' value_sum\n\
+   value_sum: +/ matching_values\n\
+   matching_values: tx.outputs.value where beneficiary_matches\n\
+   beneficiary_matches: out_creds = datum.beneficiary\n\
+   out_creds: credential' (tx.outputs.address)\n\
+   claim_selected: claim_action_check & claim_predicate\n\
+   cancel_selected: cancel_action_check & custodian_signed\n\
+   require[\"renamed vault message\"] authorization"
+
 let fc01_specialization =
   { Karda.Fc01_live.beneficiary = Types.Pub_key_hash.of_string "fc01-target";
     minimum = Z.of_int 5;
@@ -100,6 +137,34 @@ let test_round_trip_and_surface_selection _ =
         (match artifact.source_map_v3 with Some value -> value <> "" | None -> false))
     [ (fc01_source, `Fc01); (fc03_source, `Fc03); (fc05_source, `Fc05) ]
 
+let test_reordered_semantic_positives _ =
+  List.iter
+    (fun (source, route) ->
+      let artifact = artifact source route in
+      assert_equal (Some Backend_artifacts.Residual) artifact.residual_mode)
+    [ (fc01_reordered_source, `Fc01);
+      (fc03_reordered_source, `Fc03);
+      (fc05_reordered_source, `Fc05) ]
+
+let test_empty_fc03_message_keeps_routing _ =
+  let program =
+    match S.parse fc03_source with
+    | Error error -> assert_failure (S.string_of_parse_error error)
+    | Ok program ->
+        List.map
+          (fun statement ->
+            match statement.S.node with
+            | S.Require require ->
+                { statement with
+                  node =
+                    S.Require
+                      { require with
+                        message = { require.S.message with node = "" } } }
+            | S.Binding _ -> statement)
+          program
+  in
+  assert_equal `Fc03 (Surface.canonical_route program)
+
 let operation_names plan =
   List.map
     (fun operation ->
@@ -129,6 +194,32 @@ let assert_original_map path (input : Backend_input.t) =
            locations.loc_map)
   | None -> assert_failure "live input lost source-map locations"
 
+let checked_binding_names checked =
+  List.filter_map
+    (function
+     | Karda.Typed.Checked_binding binding ->
+         Some binding.source_binding.node.name.node
+     | Karda.Typed.Checked_require _ -> None)
+    checked
+
+let checked_binding_values checked =
+  List.filter_map
+    (function
+     | Karda.Typed.Checked_binding binding -> Some binding.source_binding.node.value
+     | Karda.Typed.Checked_require _ -> None)
+    checked
+
+let parsed_binding_values source =
+  match S.parse source with
+  | Error error -> assert_failure (S.string_of_parse_error error)
+  | Ok program ->
+      List.filter_map
+        (fun statement ->
+          match statement.S.node with
+          | S.Binding binding -> Some binding.S.value
+          | S.Require _ -> None)
+        program
+
 let test_direct_live_provenance _ =
   let fc01_plan =
     match
@@ -144,6 +235,13 @@ let test_direct_live_provenance _ =
       "paid_enough"; "unlocked"; "claim_ok"; "require" ]
     (Karda.Fc01_live.source fc01_plan)
     (Karda.Fc01_live.array_plan fc01_plan);
+  assert_equal
+    [ "out_creds"; "beneficiary_matches"; "matching_values"; "value_sum";
+      "sum_lovelace"; "amount_reached"; "deadline_reached";
+      "claim_predicate" ]
+    (checked_binding_names (Karda.Fc01_live.checked_program fc01_plan));
+  assert_equal (parsed_binding_values fc01_source)
+    (checked_binding_values (Karda.Fc01_live.checked_program fc01_plan));
   (match Karda.Fc01_live.compile fc01_plan with
    | Error error -> assert_failure (Karda.Fc01_live.string_of_error error)
    | Ok compiled ->
@@ -167,6 +265,11 @@ let test_direct_live_provenance _ =
     [ "authorized"; "signed"; "votes"; "count"; "enough"; "require" ]
     (Karda.Fc03_live.source fc03_plan)
     (Karda.Fc03_live.array_plan fc03_plan);
+  assert_equal
+    [ "voters"; "approved"; "vote_bits"; "total_votes"; "minimum_votes" ]
+    (checked_binding_names (Karda.Fc03_live.checked_program fc03_plan));
+  assert_equal (parsed_binding_values fc03_source)
+    (checked_binding_values (Karda.Fc03_live.checked_program fc03_plan));
   (match Karda.Fc03_live.compile fc03_plan with
    | Error error -> assert_failure (Karda.Fc03_live.string_of_error error)
    | Ok compiled ->
@@ -195,6 +298,15 @@ let test_direct_live_provenance _ =
       "cancel_selected"; "authorized"; "require" ]
     (Karda.Fc05_live.source fc05_plan)
     (Karda.Fc05_live.array_plan fc05_plan);
+  assert_equal
+    [ "out_creds"; "beneficiary_matches"; "matching_values"; "value_sum";
+      "sum_lovelace"; "beneficiary_signed"; "custodian_signed";
+      "amount_reached"; "deadline_reached"; "claim_predicate";
+      "claim_action_check"; "cancel_action_check"; "claim_branch";
+      "cancel_branch"; "authorization" ]
+    (checked_binding_names (Karda.Fc05_live.checked_program fc05_plan));
+  assert_equal (parsed_binding_values fc05_source)
+    (checked_binding_values (Karda.Fc05_live.checked_program fc05_plan));
   (match Karda.Fc05_live.compile fc05_plan with
    | Error error -> assert_failure (Karda.Fc05_live.string_of_error error)
    | Ok compiled ->
@@ -408,6 +520,10 @@ let () =
     ("k1b-semantic-specialization" >::: [
        "semantic positives round-trip and select live residual"
        >:: test_round_trip_and_surface_selection;
+       "reordered semantic positives select live residual"
+       >:: test_reordered_semantic_positives;
+       "empty FC03 message keeps semantic routing"
+       >:: test_empty_fc03_message_keeps_routing;
        "semantic positives retain source and canonical live plan"
        >:: test_direct_live_provenance;
        "semantic positives evaluate accept and reject"

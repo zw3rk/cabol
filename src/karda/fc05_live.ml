@@ -60,6 +60,8 @@ let string_of_error (value : error) =
 
 let program_span checked = Fc05.source_span checked
 
+let normalized checked = I.checked_program (Fc05.plan checked)
+
 let validate_bound ~span ~label value =
   if Z.sign value < 0 || Z.gt value (Z.of_int max_bound) then
     error "KARD-E2450" span
@@ -166,7 +168,7 @@ let extract_action_tags checked =
 
 let validate_guard_shapes (value : plan) =
   let span = program_span value.checked in
-  let checked = Fc05.checked value.checked in
+  let checked = normalized value.checked in
   let output_ok =
     match checked_expr_type "credentials" checked,
           checked_expr_type "selected" checked with
@@ -253,7 +255,7 @@ let compare_operations left right =
   loop left right
 
 let compare_plans (value : plan) rebuilt =
-  let checked_same = Fc05.checked value.checked = I.checked_program rebuilt in
+  let checked_same = normalized value.checked = I.checked_program rebuilt in
   if not checked_same then
     error "KARD-E2454" (program_span value.checked)
       "FC05 retained checked source association differs from rebuilt canonical plan"
@@ -267,7 +269,7 @@ let compare_plans (value : plan) rebuilt =
           "FC05 retained Array-IR root differs from rebuilt canonical root"
 
 let validate_plan_shape (value : plan) =
-  let checked = Fc05.checked value.checked in
+  let checked = normalized value.checked in
   match Fc05.validate_plan value.array_plan with
   | Error value -> Error value
   | Ok () ->
@@ -304,7 +306,7 @@ let lower_source ~path ~output_guard_id ~signer_guard_id ~output_maximum
                     ~output_source ~signer_source ~output_maximum ~signer_maximum source with
             | Error value -> Error value
             | Ok checked ->
-                (match extract_action_tags (Fc05.checked checked) with
+                (match extract_action_tags (normalized checked) with
                  | Error value -> Error value
                  | Ok action_tags ->
                      let value =
@@ -359,8 +361,39 @@ let operation_list value =
       "FC05 live Array-IR plan is empty"
 
 let fused_span first last =
-  { S.start_pos = (I.span first).start_pos;
-    end_pos = (I.span last).end_pos }
+  let first_span = I.span first and last_span = I.span last in
+  let start_pos =
+    if first_span.start_pos.line < last_span.start_pos.line
+       || (first_span.start_pos.line = last_span.start_pos.line
+           && first_span.start_pos.column <= last_span.start_pos.column)
+    then first_span.start_pos else last_span.start_pos
+  in
+  let end_pos =
+    if first_span.end_pos.line > last_span.end_pos.line
+       || (first_span.end_pos.line = last_span.end_pos.line
+           && first_span.end_pos.column >= last_span.end_pos.column)
+    then first_span.end_pos else last_span.end_pos
+  in
+  { S.start_pos; end_pos }
+
+let fused_spans first rest =
+  List.fold_left
+    (fun span operation ->
+      let operation_span = I.span operation in
+      let start_pos =
+        if span.S.start_pos.line < operation_span.start_pos.line
+           || (span.start_pos.line = operation_span.start_pos.line
+               && span.start_pos.column <= operation_span.start_pos.column)
+        then span.start_pos else operation_span.start_pos
+      in
+      let end_pos =
+        if span.end_pos.line > operation_span.end_pos.line
+           || (span.end_pos.line = operation_span.end_pos.line
+               && span.end_pos.column >= operation_span.end_pos.column)
+        then span.end_pos else operation_span.end_pos
+      in
+      { S.start_pos; end_pos })
+    (I.span first) rest
 
 let require_message value =
   let rec loop = function
@@ -392,9 +425,13 @@ let build_fragment value =
             beneficiary_signed, custodian_signed, paid_enough, unlocked, _claim_ok,
             claim_action, cancel_action, claim_selected, _cancel_selected,
             authorized, terminal) ->
-           let output_projection = fused_span credentials paid_lovelace in
+           let output_projection =
+             fused_spans credentials [ matches; selected; paid; paid_lovelace ]
+           in
            let paid_sum = fused_span paid paid_lovelace in
-           let dispatch = fused_span claim_selected authorized in
+           let dispatch =
+             fused_spans claim_selected [ _cancel_selected; authorized ]
+           in
            let path = value.path in
            (match dispatch_tags ~span:(program_span value.checked) action_tags with
             | Error value -> Error value

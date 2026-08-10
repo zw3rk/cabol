@@ -3,6 +3,7 @@ module T = Typed
 module I = Array_ir
 
 type checked_plan = {
+  source_checked : T.checked_program;
   checked : T.checked_program;
   plan : I.plan;
   source_span : S.span;
@@ -379,6 +380,7 @@ let lower_source ~output_guard_id ~signer_guard_id ~output_source ~signer_source
             | Error checked_error ->
                 error checked_error.span checked_error.message
             | Ok checked ->
+                let source_checked = checked in
                 let checked =
                   match
                     Semantic_specialization.normalize_checked
@@ -393,10 +395,10 @@ let lower_source ~output_guard_id ~signer_guard_id ~output_source ~signer_source
                      (match lower checked with
                       | Error lower_error -> Error lower_error
                       | Ok plan ->
-                          Ok { checked; plan; source_span; output_maximum;
+                          Ok { source_checked; checked; plan; source_span; output_maximum;
                                signer_maximum; source }))))
 
-let checked value = value.checked
+let checked value = value.source_checked
 let plan value = value.plan
 let source_span value = value.source_span
 let source value = value.source

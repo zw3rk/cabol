@@ -19,6 +19,7 @@ type plan = {
   source : string;
   guard_id : string;
   maximum : Z.t;
+  source_checked : T.checked_program;
   extracted : R.extracted;
   array_plan : I.plan;
 }
@@ -131,13 +132,23 @@ let lower_source ~path ~guard_id ~maximum source =
             | Error _ as error -> error
             | Ok extracted ->
                 let array_plan = R.plan extracted in
-                let plan = { path; source; guard_id; maximum; extracted; array_plan } in
-                (match validate_limits plan with
-                 | Error _ as error -> error
-                 | Ok () -> Ok plan)))
+                (match T.fc03_schema ~guard_id ~source:"tx.signatories length"
+                         ~maximum with
+                 | Error schema -> make_error schema.code source_span schema.message
+                 | Ok schema ->
+                     (match T.check_program ~schema syntax with
+                      | Error error -> make_error error.code error.span error.message
+                      | Ok source_checked ->
+                          let plan =
+                            { path; source; guard_id; maximum; source_checked;
+                              extracted; array_plan }
+                          in
+                          (match validate_limits plan with
+                           | Error _ as error -> error
+                           | Ok () -> Ok plan)))))
 
 let array_plan plan = plan.array_plan
-let checked_program plan = I.checked_program plan.array_plan
+let checked_program plan = plan.source_checked
 let authorized plan = R.authorized plan.extracted
 let threshold plan = R.threshold plan.extracted
 let require_message plan = R.require_message plan.extracted
@@ -151,8 +162,20 @@ let input compiled = compiled.input
 let artifact compiled = compiled.artifact
 
 let fused_span left right =
-  { S.start_pos = (I.span left).start_pos;
-    end_pos = (I.span right).end_pos }
+  let left_span = I.span left and right_span = I.span right in
+  let start_pos =
+    if left_span.start_pos.line < right_span.start_pos.line
+       || (left_span.start_pos.line = right_span.start_pos.line
+           && left_span.start_pos.column <= right_span.start_pos.column)
+    then left_span.start_pos else right_span.start_pos
+  in
+  let end_pos =
+    if left_span.end_pos.line > right_span.end_pos.line
+       || (left_span.end_pos.line = right_span.end_pos.line
+           && left_span.end_pos.column >= right_span.end_pos.column)
+    then left_span.end_pos else right_span.end_pos
+  in
+  { S.start_pos; end_pos }
 
 let site ~path name span : F.site =
   { F.stable_name = name; loc = full_loc ~path span }

@@ -40,6 +40,7 @@ type plan = {
   guard_id : string;
   maximum : Z.t;
   specialization : specialization;
+  source_checked : T.checked_program;
   checked : T.checked_program;
   array_plan : I.plan;
   source_span : S.span;
@@ -193,6 +194,7 @@ let lower_source ~path ~guard_id ~maximum ~specialization source =
                            | Error error ->
                                make_error error.code error.span error.message
                            | Ok checked ->
+                               let source_checked = checked in
                                let checked =
                                  match
                                    Semantic_specialization.normalize_checked
@@ -209,11 +211,11 @@ let lower_source ~path ~guard_id ~maximum ~specialization source =
                                      | Error error -> Error error
                                      | Ok _ ->
                                          Ok { path; source; guard_id; maximum;
-                                              specialization; checked;
+                                              specialization; source_checked; checked;
                                               array_plan; source_span })))))))
 
 let array_plan plan = plan.array_plan
-let checked_program plan = plan.checked
+let checked_program plan = plan.source_checked
 let specialization plan = plan.specialization
 let source plan = plan.source
 let path plan = plan.path
@@ -232,8 +234,39 @@ let full_loc ~path (span : S.span) =
     col_end = span.end_pos.column - 1 }
 
 let fused_span left right =
-  { S.start_pos = (I.span left).start_pos;
-    end_pos = (I.span right).end_pos }
+  let left_span = I.span left and right_span = I.span right in
+  let start_pos =
+    if left_span.start_pos.line < right_span.start_pos.line
+       || (left_span.start_pos.line = right_span.start_pos.line
+           && left_span.start_pos.column <= right_span.start_pos.column)
+    then left_span.start_pos else right_span.start_pos
+  in
+  let end_pos =
+    if left_span.end_pos.line > right_span.end_pos.line
+       || (left_span.end_pos.line = right_span.end_pos.line
+           && left_span.end_pos.column >= right_span.end_pos.column)
+    then left_span.end_pos else right_span.end_pos
+  in
+  { S.start_pos; end_pos }
+
+let fused_spans first rest =
+  List.fold_left
+    (fun span operation ->
+      let operation_span = I.span operation in
+      let start_pos =
+        if span.S.start_pos.line < operation_span.start_pos.line
+           || (span.start_pos.line = operation_span.start_pos.line
+               && span.start_pos.column <= operation_span.start_pos.column)
+        then span.start_pos else operation_span.start_pos
+      in
+      let end_pos =
+        if span.end_pos.line > operation_span.end_pos.line
+           || (span.end_pos.line = operation_span.end_pos.line
+               && span.end_pos.column >= operation_span.end_pos.column)
+        then span.end_pos else operation_span.end_pos
+      in
+      { S.start_pos; end_pos })
+    (I.span first) rest
 
 let site ~path name span : F.site =
   { F.stable_name = name; loc = full_loc ~path span }
@@ -245,7 +278,11 @@ let fragment_error plan error =
 
 let build_fragment plan extracted =
   let path = plan.path in
-  let projection_span = fused_span extracted.credentials extracted.paid_lovelace in
+  let projection_span =
+    fused_spans extracted.credentials
+      [ extracted.matches; extracted.selected; extracted.paid;
+        extracted.paid_lovelace ]
+  in
   let sum_span = fused_span extracted.paid extracted.paid_lovelace in
   let done_site = site ~path "require" (I.span extracted.terminal) in
   let projection_site = site ~path "projection-fused" projection_span in
