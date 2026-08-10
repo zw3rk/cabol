@@ -4719,7 +4719,8 @@ let generate_v3_preamble ctx (purpose : script_purpose) linkage_param_names
                ~reject:"S-02A: invalid Spending Just arity" body)))
     | Minting ->
       (* MintingScript = Constr 0 [CurrencySymbol].  Keep the public role as
-         Data, but check and re-wrap its required bytestring payload. *)
+         Data, but check and re-wrap its required bytestring payload before
+         binding it in the accepting branch. *)
       validate_constr ~data_var:"v3_scriptInfo" ~pair_var:"v3_mint_pair"
         ~tag_var:"v3_mint_tag" ~fields_var:"v3_mint_fields"
         ~tag:P.ScriptInfo.minting_tag
@@ -4731,11 +4732,20 @@ let generate_v3_preamble ctx (purpose : script_purpose) linkage_param_names
           (bind_primop PUnBData [TVar "v3_mint_currency_data"]
              "v3_mint_currency_bytes"
              (bind_primop PBData [TVar "v3_mint_currency_bytes"]
-                "CURRENT-POLICY-ID" body)))
+                "v3_mint_currency_roundtrip"
+                (bind_primop PEqualsData
+                   [TVar "v3_mint_currency_data";
+                    TVar "v3_mint_currency_roundtrip"]
+                   "v3_mint_currency_valid"
+                   (TIf (TVar "v3_mint_currency_valid",
+                      (TLet ("CURRENT-POLICY-ID",
+                         TVar "v3_mint_currency_roundtrip", body)),
+                      TError "S-02A: invalid Minting currency symbol payload"))))))
     | Certifying ->
       (* CertifyingScript = Constr 3 [Integer cert_index, TxCert]
-         Bind CURRENT-CERT-INDEX as a raw (already-unwrapped) integer
-         so contracts can use it directly in arithmetic / comparison.
+         Validate the index's integer Data roundtrip, then bind
+         CURRENT-CERT-INDEX as a raw (already-unwrapped) integer so
+         contracts can use it directly in arithmetic / comparison.
          Bind CURRENT-CERTIFICATE as raw Data (the cert Constr); the
          contract can destructure it with the usual Data primops. *)
       validate_constr ~data_var:"v3_scriptInfo" ~pair_var:"v3_cert_pair"
@@ -4747,7 +4757,17 @@ let generate_v3_preamble ctx (purpose : script_purpose) linkage_param_names
           ~fields:[(0, "v3_cert_idx_data"); (1, "CURRENT-CERTIFICATE")]
           ~reject:"S-02A: invalid Certifying ScriptInfo arity"
           (bind_primop PUnIData [TVar "v3_cert_idx_data"]
-             "CURRENT-CERT-INDEX" body))
+             "v3_cert_idx"
+             (bind_primop PIData [TVar "v3_cert_idx"]
+                "v3_cert_idx_roundtrip"
+                (bind_primop PEqualsData
+                   [TVar "v3_cert_idx_data";
+                    TVar "v3_cert_idx_roundtrip"]
+                   "v3_cert_idx_valid"
+                   (TIf (TVar "v3_cert_idx_valid",
+                      (TLet ("CURRENT-CERT-INDEX",
+                         TVar "v3_cert_idx", body)),
+                      TError "S-02A: invalid Certifying certificate index payload"))))))
     | Rewarding ->
       (* RewardingScript = Constr 2 [Credential]
          Bind CURRENT-STAKE-CRED (Data, holding the Credential Constr
@@ -4776,10 +4796,11 @@ let generate_v3_preamble ctx (purpose : script_purpose) linkage_param_names
           ~reject:"S-02A: invalid Voting ScriptInfo arity" body)
     | Proposing ->
       (* ProposingScript = Constr 5 [Integer, ProposalProcedure]
-         Bind CURRENT-PROPOSAL-INDEX (UnIData'd integer, the index
-         into txInfo.proposalProcedures) and CURRENT-PROPOSAL (the
-         raw Data Constr; ProposalProcedure carries deposit, return
-         address, governance action). *)
+         Validate the index's integer Data roundtrip, then bind
+         CURRENT-PROPOSAL-INDEX (UnIData'd integer, the index into
+         txInfo.proposalProcedures) and CURRENT-PROPOSAL (the raw Data
+         Constr; ProposalProcedure carries deposit, return address,
+         governance action). *)
       validate_constr ~data_var:"v3_scriptInfo" ~pair_var:"v3_prop_pair"
         ~tag_var:"v3_prop_tag" ~fields_var:"v3_prop_fields"
         ~tag:P.ScriptInfo.proposing_tag
@@ -4789,7 +4810,17 @@ let generate_v3_preamble ctx (purpose : script_purpose) linkage_param_names
           ~fields:[(0, "v3_prop_idx_data"); (1, "CURRENT-PROPOSAL")]
           ~reject:"S-02A: invalid Proposing ScriptInfo arity"
           (bind_primop PUnIData [TVar "v3_prop_idx_data"]
-             "CURRENT-PROPOSAL-INDEX" body))
+             "v3_prop_idx"
+             (bind_primop PIData [TVar "v3_prop_idx"]
+                "v3_prop_idx_roundtrip"
+                (bind_primop PEqualsData
+                   [TVar "v3_prop_idx_data";
+                    TVar "v3_prop_idx_roundtrip"]
+                   "v3_prop_idx_valid"
+                   (TIf (TVar "v3_prop_idx_valid",
+                      (TLet ("CURRENT-PROPOSAL-INDEX",
+                         TVar "v3_prop_idx", body)),
+                      TError "S-02A: invalid Proposing proposal index payload"))))))
   in
 
   (* ScriptContext = Constr 0 [TxInfo(0), Redeemer(1), ScriptInfo(2)]. *)

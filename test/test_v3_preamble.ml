@@ -37,9 +37,10 @@ let constr tag fields = U.Constr (z tag, fields)
 let txinfo () =
   constr 0 (List.init 16 (fun index -> i index))
 
-let redeemer = constr 0 []
+let default_redeemer = constr 9 [ b "redeemer" ]
 let datum = constr 0 []
 let tx_out_ref = constr 0 [ b "txid"; i 0 ]
+let extra = constr 0 []
 
 let script_info c =
   match c.purpose with
@@ -51,11 +52,14 @@ let script_info c =
   | A.Proposing -> constr c.script_tag [ i 0; constr 0 [] ]
 
 let context ?(context_tag = 0) ?(context_fields = None) ?(tx = None)
-    ?(info = None) () =
+    ?(redeemer_data_opt = None) ?(info = None) () =
   let tx = Option.value tx ~default:(txinfo ()) in
-  let info = Option.value info ~default:redeemer in
+  let redeemer_data =
+    Option.value redeemer_data_opt ~default:default_redeemer
+  in
+  let info = Option.value info ~default:redeemer_data in
   let fields =
-    Option.value context_fields ~default:[ tx; info; constr 0 [] ]
+    Option.value context_fields ~default:[ tx; redeemer_data; info ]
   in
   constr context_tag fields
 
@@ -103,6 +107,19 @@ let contains haystack needle =
     true
   with Not_found -> false
 
+let starts_with ~prefix value =
+  let prefix_length = String.length prefix in
+  String.length value >= prefix_length
+  && String.sub value 0 prefix_length = prefix
+
+let test_plutus_v3_script_info_tags _ =
+  assert_equal 0 P.ScriptInfo.minting_tag;
+  assert_equal 1 P.ScriptInfo.spending_tag;
+  assert_equal 2 P.ScriptInfo.rewarding_tag;
+  assert_equal 3 P.ScriptInfo.certifying_tag;
+  assert_equal 4 P.ScriptInfo.voting_tag;
+  assert_equal 5 P.ScriptInfo.proposing_tag
+
 let compile c =
   let source = source_for c in
   let filename = "s02a_" ^ c.label ^ ".cabol" in
@@ -110,6 +127,11 @@ let compile c =
   | Error error ->
       assert_failure (Cabol_parser.Parse.format_error error)
   | Ok program ->
+      let entry_loc =
+        match program.procedure.node.paragraphs with
+        | paragraph :: _ -> paragraph.loc
+        | [] -> program.procedure.loc
+      in
       let cps = Cabol_cps.Transform.transform_program program in
       let field_info = Cabol_cps.Field_analysis.analyze_program program cps in
       let decl_locs, use_locs =
@@ -148,22 +170,51 @@ let compile c =
             (Printf.sprintf "%s compile failed: %s" c.label
                (String.concat "; "
                   (List.map Backend.Diagnostic.to_string outcome.diagnostics)))
-      | Some artifact -> (artifact, input)
+      | Some artifact -> (artifact, input, entry_loc)
 
 let eval artifact data =
   Backend.Eval_reference.evaluate_validator_with_data artifact data
 
 let assert_accept c artifact data =
-  assert_bool
-    (c.label ^ ": valid context must accept")
-    (Backend.Eval_reference.is_unit_success (eval artifact data))
+  match eval artifact data with
+  | Backend.Eval_reference.Success _ as outcome when
+      Backend.Eval_reference.is_unit_success outcome -> ()
+  | outcome ->
+      assert_failure
+        (Printf.sprintf "%s: valid context must accept, got %s" c.label
+           (Backend.Eval_reference.string_of_outcome outcome))
 
 let assert_reject c artifact label data =
-  assert_bool
-    (c.label ^ ": " ^ label ^ " must reject")
-    (Backend.Eval_reference.is_failure (eval artifact data))
+  match eval artifact data with
+  | Backend.Eval_reference.Failure message ->
+      Printf.printf "S-02A %s reject %-32s: %s\n%!" c.label label message
+  | outcome ->
+      assert_failure
+        (Printf.sprintf "%s: %s must reject, got %s" c.label label
+           (Backend.Eval_reference.string_of_outcome outcome))
 
-let with_script_info c tag fields =
+let test_exact_list_helper_shape _ =
+  let term =
+    Cabol_cps.Transform_v3_helpers.validate_exact_list_with_fields
+      ~from_var:"list" ~expected:2
+      ~fields:[(0, "first"); (1, "second")]
+      ~reject:"reject" (Cabol_cps.Cps_ast.TValue Cabol_cps.Cps_ast.VUnit)
+  in
+  let rec primops = function
+    | Cabol_cps.Cps_ast.TLetCont
+        (_, _, body, Cabol_cps.Cps_ast.TPrimApp (op, _, _)) ->
+        op :: primops body
+    | Cabol_cps.Cps_ast.TIf (_, then_branch, else_branch) ->
+        primops then_branch @ primops else_branch
+    | _ -> []
+  in
+  assert_equal
+    [ Cabol_cps.Cps_ast.PTailList; Cabol_cps.Cps_ast.PHeadList;
+      Cabol_cps.Cps_ast.PTailList; Cabol_cps.Cps_ast.PHeadList;
+      Cabol_cps.Cps_ast.PNullList ]
+    (primops term)
+
+let with_script_info _c tag fields =
   context ~tx:(Some (txinfo ())) ~info:(Some (constr tag fields)) ()
 
 let wrong_tag c =
@@ -198,7 +249,7 @@ let wrong_primitive_fields c =
 let test_v3_preamble_runtime _ =
   List.iter
     (fun c ->
-      let artifact, input = compile c in
+      let artifact, input, entry_loc = compile c in
       let filename = "s02a_" ^ c.label ^ ".cabol" in
       let valid = valid_context c in
       assert_accept c artifact valid;
@@ -206,23 +257,31 @@ let test_v3_preamble_runtime _ =
         (with_script_info c (wrong_tag c) (match c.purpose with
           | A.Minting | A.Rewarding | A.Voting -> [ constr 0 [] ]
           | A.Spending -> [ tx_out_ref; constr 0 [ datum ] ]
-          | A.Certifying | A.Proposing -> [ i 0; constr 0 [] ] ]));
+          | A.Certifying | A.Proposing -> [ i 0; constr 0 [] ]));
       assert_reject c artifact "short ScriptInfo fields"
         (with_script_info c c.script_tag (short_fields c));
       assert_reject c artifact "long ScriptInfo fields"
         (with_script_info c c.script_tag (long_fields c));
+      assert_reject c artifact "wrong ScriptInfo primitive"
+        (context ~tx:(Some (txinfo ())) ~info:(Some (i 0)) ());
       let wrong = wrong_primitive_fields c in
       if wrong <> [] then
-        assert_reject c artifact "wrong ScriptInfo primitive"
+        assert_reject c artifact "wrong ScriptInfo field primitive"
           (with_script_info c c.script_tag wrong);
       (match c.purpose with
        | A.Spending ->
+           assert_reject c artifact "non-Constr Maybe datum"
+             (with_script_info c c.script_tag
+                [ tx_out_ref; i 0 ]);
            assert_reject c artifact "Nothing datum"
              (with_script_info c c.script_tag
-                [ tx_out_ref; constr 1 [] ]);
+                [ tx_out_ref; constr P.Maybe.nothing_tag [] ]);
            assert_reject c artifact "short Just fields"
              (with_script_info c c.script_tag
-                [ tx_out_ref; constr 0 [] ])
+                [ tx_out_ref; constr P.Maybe.just_tag [] ]);
+           assert_reject c artifact "surplus Just fields"
+             (with_script_info c c.script_tag
+                [ tx_out_ref; constr P.Maybe.just_tag [ datum; extra ] ])
        | _ -> ());
       let tx_short = List.init 15 (fun index -> i index) in
       let tx_long = List.init 17 (fun index -> i index) in
@@ -230,28 +289,60 @@ let test_v3_preamble_runtime _ =
       assert_reject c artifact "wrong ScriptContext tag"
         (context ~context_tag:7 ~tx:(Some (txinfo ()))
            ~info:(Some (script_info c)) ());
+      assert_reject c artifact "wrong ScriptContext primitive" (i 0);
       assert_reject c artifact "short ScriptContext fields"
-        (context ~context_fields:(Some [ txinfo (); redeemer ]) ());
+        (context ~context_fields:(Some [ txinfo (); default_redeemer ]) ());
       assert_reject c artifact "long ScriptContext fields"
-        (context ~context_fields:(Some [ txinfo (); redeemer; script_info c;
+        (context ~context_fields:(Some [ txinfo (); default_redeemer; script_info c;
                                          constr 0 [] ]) ());
       assert_reject c artifact "wrong TxInfo tag"
         (context ~tx:(Some (constr 7 (List.init 16 (fun index -> i index))))
            ~info:(Some (script_info c)) ());
+      assert_reject c artifact "wrong TxInfo primitive"
+        (context ~tx:(Some (i 0)) ~info:(Some (script_info c)) ());
       assert_reject c artifact "short TxInfo fields"
         (context ~tx:(Some (mk_tx tx_short)) ~info:(Some (script_info c)) ());
       assert_reject c artifact "long TxInfo fields"
         (context ~tx:(Some (mk_tx tx_long)) ~info:(Some (script_info c)) ());
       (match artifact.source_map_v3, input.source_map_locs with
        | Some map, Some locs ->
+           let synthetic_names =
+             List.filter
+               (starts_with ~prefix:"v3_shape_")
+               (List.map fst locs.loc_map)
+           in
+           assert_bool (c.label ^ ": synthetic shape names are nonempty")
+             (synthetic_names <> []);
+           List.iter (fun name ->
+             let loc = List.assoc name locs.loc_map in
+             assert_equal ~msg:(c.label ^ ": synthetic shape filename")
+               filename loc.filename;
+             assert_equal ~msg:(c.label ^ ": synthetic shape entry line")
+               entry_loc.line_start loc.line_start;
+             assert_bool (c.label ^ ": synthetic shape is a use site")
+               (List.mem name locs.use_site_names)) synthetic_names;
            assert_bool (c.label ^ ": source map names source file")
              (contains map filename);
-           assert_bool (c.label ^ ": source map has mappings")
-             (not (contains map "\"mappings\": \"\""));
-           assert_bool (c.label ^ ": synthetic guards have real locations")
+           let decoded =
+             match Backend.Source_map_v3.decode
+                     ~empty_policy:Backend.Source_map_v3.Require_nonempty map with
+             | Ok decoded -> decoded
+             | Error error ->
+                 assert_failure
+                   (Printf.sprintf "%s: source map decode failed: %s" c.label
+                      (Backend.Source_map_v3.error_to_string error))
+           in
+           assert_bool (c.label ^ ": decoded map names a synthetic guard")
              (List.exists
-                (fun (_, loc) -> loc.filename = filename && loc.line_start > 0)
-                locs.loc_map)
+                (fun name -> List.mem name decoded.mapped_names)
+                synthetic_names);
+           assert_bool (c.label ^ ": decoded guard has real entry mapping")
+             (List.exists
+                (fun (mapping : Backend.Source_map_v3.named_mapping) ->
+                   List.mem mapping.name synthetic_names
+                   && mapping.source = filename
+                   && mapping.original_line = entry_loc.line_start - 1)
+                decoded.named_mappings)
        | _ -> assert_failure (c.label ^ ": missing source map"));
       let map_bytes =
         match artifact.source_map_v3 with Some map -> String.length map | None -> 0
@@ -263,7 +354,7 @@ let test_v3_preamble_runtime _ =
       in
       Printf.printf "S-02A %s sizes pretty=%d compact=%d map=%d\n%!"
         c.label (String.length artifact.uplc_text) compact_bytes map_bytes;
-      let artifact_again, _ = compile c in
+      let artifact_again, _, _ = compile c in
       assert_equal ~msg:(c.label ^ ": pretty output deterministic")
         artifact.uplc_text artifact_again.uplc_text;
       assert_equal ~msg:(c.label ^ ": compact output deterministic")
@@ -274,6 +365,8 @@ let test_v3_preamble_runtime _ =
 
 let suite =
   "S-02A V3 preamble" >::: [
+    "Plutus V3 ScriptInfo tags" >:: test_plutus_v3_script_info_tags;
+    "exact-list helper uses fixed shape walk" >:: test_exact_list_helper_shape;
     "runtime exact purpose and outer shapes" >:: test_v3_preamble_runtime ]
 
 let () = run_test_tt_main suite
