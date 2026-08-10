@@ -114,7 +114,7 @@ test-kernel: ## Run cabol.kernel unit tests (KERN-001/002a/003/004/005/006/007a/
 
 test-pascard: ## Run cabol.pascard Gate 3 (AST→lower→compile_from_cps + smoke)
 	@echo "Running PasCard smoke tests (test/pascard)..."
-	@dune build @test/pascard/runtest --force
+	@dune build -j 1 @test/pascard/runtest --force
 
 .PHONY: pascard
 pascard: ## Build the pascard CLI (public_name pascard; also via make install)
