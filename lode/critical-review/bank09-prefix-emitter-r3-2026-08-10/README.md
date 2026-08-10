@@ -189,4 +189,7 @@ response is 1,286 bytes with SHA-256
   preflight receipt, and acceptance/failure memos
 - `evidence/ledger/`: immutable `s1-green` and `s1-repair` records
 - `evidence/failed-source/`: rejected Luna source and tracked diff
-- `evidence/DIGESTS.txt`: SHA-256 for every preserved evidence file
+- `evidence/DIGESTS.txt`: SHA-256 for the immutable 86-file evidence payload;
+  the manifest excludes itself and the post-manifest
+  `evidence/manager/FINAL-CLOSEOUT-SOL-REVIEW.md`. The final review remains
+  preserved verbatim with its separate SHA-256 stated above.
