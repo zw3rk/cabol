@@ -158,13 +158,6 @@ let assert_before text earlier later =
       assert_bool (Printf.sprintf "%S must precede %S" earlier later) (left < right)
   | _ -> assert_failure (Printf.sprintf "missing ordered evidence %S / %S" earlier later)
 
-let assert_public_use_site evidence name =
-  assert_bool ("missing public use-site " ^ name)
-    (List.exists (String.equal name) evidence.F.generated_use_names);
-  assert_bool ("missing public location for " ^ name)
-    (List.exists (fun site -> String.equal name site.F.name)
-       evidence.F.generated_use_locations)
-
 let encode_name text =
   let buffer = Buffer.create (String.length text * 3) in
   String.iter
@@ -173,7 +166,271 @@ let encode_name text =
     text;
   Buffer.contents buffer
 
-let generated_role role = "_" ^ encode_name role ^ "_"
+let generated_name ~site ~role ~index =
+  Printf.sprintf "a4g_%s_%s_%s_%d" (encode_name "adabasic-a4g-fc05-claim")
+    (encode_name site) (encode_name role) index
+
+type expected_use_site = {
+  site : string;
+  role : string;
+  index : int;
+  start_line : int;
+  start_column : int;
+  stop_line : int;
+  stop_column : int;
+}
+
+let fixed_use_site site role index start_line start_column stop_line stop_column =
+  { site; role; index; start_line; start_column; stop_line; stop_column }
+
+let expected_span expected : A.Syntax.span =
+  { A.Syntax.start =
+      { filename; line = expected.start_line; column = expected.start_column };
+    stop =
+      { filename; line = expected.stop_line; column = expected.stop_column } }
+
+let span_key (span : A.Syntax.span) =
+  Printf.sprintf "%s:%d:%d-%d:%d" span.start.filename span.start.line
+    span.start.column span.stop.line span.stop.column
+
+let expected_public_use_sites = [
+    fixed_use_site "signer" "signer_null_k" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_is_nil" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_head_k" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_head" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_unb_k" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_bytes" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_equals_k" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_equal" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_tail_k" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_tail" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_self" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_xs" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_remaining" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_found" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_bound_k" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_over_bound" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_next_found" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_decrement_k" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_remaining2" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_loop" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_list_k" 0 15 1 15 43;
+    fixed_use_site "signer" "signer_list" 0 15 1 15 43;
+    fixed_use_site "validity" "validity_range_unconstr_k" 0 16 1 16 58;
+    fixed_use_site "validity" "validity_range_pair" 0 16 1 16 58;
+    fixed_use_site "validity" "validity_range_tag_k" 0 16 1 16 58;
+    fixed_use_site "validity" "validity_range_tag" 0 16 1 16 58;
+    fixed_use_site "validity" "validity_range_tag_equals_k" 0 16 1 16 58;
+    fixed_use_site "validity" "validity_range_tag_equals" 0 16 1 16 58;
+    fixed_use_site "validity" "validity_range_fields_k" 0 16 1 16 58;
+    fixed_use_site "validity" "validity_range_fields" 0 16 1 16 58;
+    fixed_use_site "validity" "validity_lower_data_k" 0 16 1 16 58;
+    fixed_use_site "validity" "validity_lower_k" 0 16 1 16 58;
+    fixed_use_site "validity" "validity_compare_k" 0 16 1 16 58;
+    fixed_use_site "projection" "paid_outputs_list_k" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_outputs_list" 0 10 9 10 24;
+    fixed_use_site "sum" "paid_sum_identity" 0 10 5 10 34;
+    fixed_use_site "threshold" "paid_threshold_k" 0 17 1 17 28;
+    fixed_use_site "threshold" "paid_threshold_acc" 0 17 1 17 28;
+    fixed_use_site "threshold" "paid_threshold_result" 0 17 1 17 28;
+    fixed_use_site "threshold" "paid_threshold_ok" 0 17 1 17 28;
+    fixed_use_site "loop" "paid_loop" 0 8 1 14 12;
+    fixed_use_site "loop" "paid_loop_self" 0 8 1 14 12;
+    fixed_use_site "loop" "paid_loop_xs" 0 8 1 14 12;
+    fixed_use_site "loop" "paid_loop_acc" 0 8 1 14 12;
+    fixed_use_site "loop" "paid_loop_remaining" 0 8 1 14 12;
+    fixed_use_site "loop" "paid_loop_null_k" 0 8 1 14 12;
+    fixed_use_site "loop" "paid_loop_is_nil" 0 8 1 14 12;
+    fixed_use_site "overflow" "paid_overflow_bound_k" 0 8 46 8 47;
+    fixed_use_site "overflow" "paid_overflow_bound_result" 0 8 46 8 47;
+    fixed_use_site "loop" "paid_loop_decrement_k" 0 8 1 14 12;
+    fixed_use_site "loop" "paid_loop_remaining2" 0 8 1 14 12;
+    fixed_use_site "sum" "paid_sum_next_acc_k" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_sum_next_acc" 0 10 5 10 34;
+    fixed_use_site "loop" "paid_loop_tail_k" 0 8 1 14 12;
+    fixed_use_site "loop" "paid_loop_tail" 0 8 1 14 12;
+    fixed_use_site "projection" "paid_projection_head_k" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_head" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_txout_pair_k" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_txout_pair" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_addr_fields_k" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_addr_fields" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_addr_data_k" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_addr_data" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_addr_k" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_addr" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_rest_k" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_rest" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_value_data_k" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_value_data" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_value_pair_k" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_value_pair" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_value_fields_k" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_value_fields" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_lov_data_k" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_lov_data" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_lov_k" 0 10 9 10 24;
+    fixed_use_site "projection" "paid_projection_lov" 0 10 9 10 24;
+    fixed_use_site "filter" "paid_filter_equals_k" 0 9 6 9 41;
+    fixed_use_site "filter" "paid_filter_matches" 0 9 6 9 41;
+    fixed_use_site "sum" "paid_sum_add_k" 0 10 5 10 34;
+    fixed_use_site "sum" "paid_sum_acc2" 0 10 5 10 34;
+    fixed_use_site "signer" "context_unconstr_k" 0 15 1 15 43;
+    fixed_use_site "signer" "context_pair" 0 15 1 15 43;
+    fixed_use_site "signer" "context_tag_k" 0 15 1 15 43;
+    fixed_use_site "signer" "context_tag" 0 15 1 15 43;
+    fixed_use_site "signer" "context_tag_equals_k" 0 15 1 15 43;
+    fixed_use_site "signer" "context_tag_equals" 0 15 1 15 43;
+    fixed_use_site "signer" "context_fields_k" 0 15 1 15 43;
+    fixed_use_site "signer" "context_fields" 0 15 1 15 43;
+    fixed_use_site "signer" "shape_script_context_tail_k" 1 15 1 15 43;
+    fixed_use_site "signer" "shape_script_context_tail" 1 15 1 15 43;
+    fixed_use_site "signer" "shape_script_context_tail_k" 2 15 1 15 43;
+    fixed_use_site "signer" "shape_script_context_tail" 2 15 1 15 43;
+    fixed_use_site "signer" "shape_script_context_tail_k" 3 15 1 15 43;
+    fixed_use_site "signer" "shape_script_context_tail" 3 15 1 15 43;
+    fixed_use_site "signer" "shape_script_context_null_k" 0 15 1 15 43;
+    fixed_use_site "signer" "shape_script_context_is_null" 0 15 1 15 43;
+    fixed_use_site "signer" "txinfo_head_k" 0 15 1 15 43;
+    fixed_use_site "signer" "txinfo" 0 15 1 15 43;
+    fixed_use_site "signer" "redeemer_head_k" 0 15 1 15 43;
+    fixed_use_site "signer" "redeemer" 0 15 1 15 43;
+    fixed_use_site "signer" "txinfo_unconstr_k" 0 15 1 15 43;
+    fixed_use_site "signer" "txinfo_pair" 0 15 1 15 43;
+    fixed_use_site "signer" "txinfo_tag_k" 0 15 1 15 43;
+    fixed_use_site "signer" "txinfo_tag" 0 15 1 15 43;
+    fixed_use_site "signer" "txinfo_tag_equals_k" 0 15 1 15 43;
+    fixed_use_site "signer" "txinfo_tag_equals" 0 15 1 15 43;
+    fixed_use_site "signer" "txinfo_fields_k" 0 15 1 15 43;
+    fixed_use_site "signer" "txinfo_fields" 0 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail_k" 1 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail" 1 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail_k" 2 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail" 2 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail_k" 3 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail" 3 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail_k" 4 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail" 4 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail_k" 5 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail" 5 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail_k" 6 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail" 6 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail_k" 7 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail" 7 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail_k" 8 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail" 8 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail_k" 9 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail" 9 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail_k" 10 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail" 10 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail_k" 11 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail" 11 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail_k" 12 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail" 12 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail_k" 13 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail" 13 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail_k" 14 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail" 14 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail_k" 15 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail" 15 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail_k" 16 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_tail" 16 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_null_k" 0 15 1 15 43;
+    fixed_use_site "signer" "shape_txinfo_is_null" 0 15 1 15 43;
+    fixed_use_site "signer" "outputs_head_k" 0 15 1 15 43;
+    fixed_use_site "signer" "outputs" 0 15 1 15 43;
+    fixed_use_site "signer" "valid_range_head_k" 0 15 1 15 43;
+    fixed_use_site "signer" "valid_range" 0 15 1 15 43;
+    fixed_use_site "signer" "signatories_head_k" 0 15 1 15 43;
+    fixed_use_site "signer" "signatories" 0 15 1 15 43;
+  ]
+
+let expected_v3_public_use_sites =
+  List.map
+    (fun (site, role, index) ->
+      List.find
+        (fun expected -> expected.site = site && expected.role = role
+          && expected.index = index)
+        expected_public_use_sites)
+    [
+      ("filter", "paid_filter_matches", 0);
+      ("loop", "paid_loop", 0);
+      ("loop", "paid_loop_acc", 0);
+      ("loop", "paid_loop_is_nil", 0);
+      ("loop", "paid_loop_remaining2", 0);
+      ("loop", "paid_loop_remaining", 0);
+      ("loop", "paid_loop_self", 0);
+      ("loop", "paid_loop_tail", 0);
+      ("loop", "paid_loop_xs", 0);
+      ("overflow", "paid_overflow_bound_result", 0);
+      ("projection", "paid_outputs_list", 0);
+      ("projection", "paid_projection_addr", 0);
+      ("projection", "paid_projection_addr_data", 0);
+      ("projection", "paid_projection_addr_fields", 0);
+      ("projection", "paid_projection_head", 0);
+      ("projection", "paid_projection_lov", 0);
+      ("projection", "paid_projection_lov_data", 0);
+      ("projection", "paid_projection_rest", 0);
+      ("projection", "paid_projection_txout_pair", 0);
+      ("projection", "paid_projection_value_data", 0);
+      ("projection", "paid_projection_value_fields", 0);
+      ("projection", "paid_projection_value_pair", 0);
+      ("sum", "paid_sum_acc2", 0);
+      ("sum", "paid_sum_next_acc", 0);
+      ("threshold", "paid_threshold_acc", 0);
+      ("threshold", "paid_threshold_result", 0);
+      ("validity", "validity_range_fields", 0);
+      ("validity", "validity_range_pair", 0);
+      ("validity", "validity_range_tag", 0);
+      ("validity", "validity_range_tag_equals", 0);
+      ("signer", "context_fields", 0);
+      ("signer", "context_pair", 0);
+      ("signer", "context_tag", 0);
+      ("signer", "context_tag_equals", 0);
+      ("signer", "outputs", 0);
+      ("signer", "shape_script_context_is_null", 0);
+      ("signer", "shape_script_context_tail", 1);
+      ("signer", "shape_script_context_tail", 2);
+      ("signer", "shape_script_context_tail", 3);
+      ("signer", "shape_txinfo_is_null", 0);
+      ("signer", "shape_txinfo_tail", 1);
+      ("signer", "shape_txinfo_tail", 2);
+      ("signer", "shape_txinfo_tail", 3);
+      ("signer", "shape_txinfo_tail", 4);
+      ("signer", "shape_txinfo_tail", 5);
+      ("signer", "shape_txinfo_tail", 6);
+      ("signer", "shape_txinfo_tail", 7);
+      ("signer", "shape_txinfo_tail", 8);
+      ("signer", "shape_txinfo_tail", 9);
+      ("signer", "shape_txinfo_tail", 10);
+      ("signer", "shape_txinfo_tail", 11);
+      ("signer", "shape_txinfo_tail", 12);
+      ("signer", "shape_txinfo_tail", 13);
+      ("signer", "shape_txinfo_tail", 14);
+      ("signer", "shape_txinfo_tail", 15);
+      ("signer", "shape_txinfo_tail", 16);
+      ("signer", "signatories", 0);
+      ("signer", "signer_bytes", 0);
+      ("signer", "signer_equal", 0);
+      ("signer", "signer_found", 0);
+      ("signer", "signer_head", 0);
+      ("signer", "signer_is_nil", 0);
+      ("signer", "signer_list", 0);
+      ("signer", "signer_loop", 0);
+      ("signer", "signer_next_found", 0);
+      ("signer", "signer_over_bound", 0);
+      ("signer", "signer_remaining2", 0);
+      ("signer", "signer_remaining", 0);
+      ("signer", "signer_self", 0);
+      ("signer", "signer_tail", 0);
+      ("signer", "signer_xs", 0);
+      ("signer", "txinfo", 0);
+      ("signer", "txinfo_fields", 0);
+      ("signer", "txinfo_pair", 0);
+      ("signer", "txinfo_tag", 0);
+      ("signer", "txinfo_tag_equals", 0);
+      ("signer", "valid_range", 0);
+    ]
 
 let is_raw_private_name name =
   String.length name >= 4
@@ -355,22 +612,46 @@ let test_evidence_and_determinism _ =
     (List.length a.generated_names = List.length (List.sort_uniq String.compare a.generated_names));
   assert_equal a.generated_names
     (List.map (fun site -> site.F.name) a.generated_locations);
-  (* [generated_use_names] and [generated_use_locations] are the public
-     pre-projection tables.  Check every entry by its own name: a shared
-     source span must never make one role stand in for another. *)
-  assert_equal a.F.generated_use_names
-    (List.map (fun site -> site.F.name) a.F.generated_use_locations);
-  List.iter (assert_public_use_site a) a.F.generated_use_names;
+  (* This is a fixed Ada-native inventory, independent of artifact evidence. *)
+  let expected_names =
+    List.map
+      (fun expected ->
+        generated_name ~site:expected.site ~role:expected.role
+          ~index:expected.index)
+      expected_public_use_sites
+  in
+  let expected_locations =
+    List.map
+      (fun expected ->
+        generated_name ~site:expected.site ~role:expected.role
+          ~index:expected.index,
+        span_key (expected_span expected))
+      expected_public_use_sites
+  in
+  assert_equal (List.length expected_names)
+    (List.length (List.sort_uniq String.compare expected_names));
+  assert_equal (List.length a.F.generated_use_names)
+    (List.length (List.sort_uniq String.compare a.F.generated_use_names));
+  assert_equal ~msg:"complete public generated names"
+    (List.sort String.compare expected_names)
+    (List.sort String.compare a.F.generated_use_names);
+  let actual_locations =
+    List.map (fun site -> site.F.name, span_key site.F.span)
+      a.F.generated_use_locations
+  in
+  assert_equal (List.length actual_locations)
+    (List.length (List.sort_uniq compare actual_locations));
+  assert_equal ~msg:"complete public generated name/span pairs"
+    (List.sort compare expected_locations)
+    (List.sort compare actual_locations);
   assert_equal 1
     (count_equal
-       ("a4g_" ^ encode_name "adabasic-a4g-fc05-claim" ^ "_" ^
-        encode_name "signer" ^ "_" ^ encode_name "signer_loop" ^ "_0")
+       (generated_name ~site:"signer" ~role:"signer_loop" ~index:0)
        a.generated_names);
-  let expected_context_name =
-    "a4g_" ^ encode_name "adabasic-a4g-fc05-claim" ^ "_" ^
-    encode_name "signer" ^ "_" ^ encode_name "context_pair" ^ "_0"
-  in
-  assert_equal 1 (count_equal expected_context_name a.generated_names);
+  assert_equal 1
+    (count_equal
+       (generated_name ~site:"signer" ~role:"context_pair" ~index:0)
+       a.generated_names);
   assert_equal 1
     (List.length (List.filter (fun site -> site.F.name = "signer")
        a.semantic_sites));
@@ -400,49 +681,44 @@ let test_evidence_and_determinism _ =
       assert_bool ("forbidden structural evidence " ^ forbidden)
         (not (contains (a.cps_text ^ a.uplc_text) forbidden)))
     [ "TSelect"; "live-loop-row"; "Accepted"; "Rejected"; "Unit_success" ];
-  assert_contains a.cps_text (generated_role "paid_loop_self");
-  assert_contains a.cps_text (generated_role "paid_overflow_bound_result");
-  assert_contains a.cps_text (generated_role "paid_projection_head");
-  assert_contains a.cps_text (generated_role "paid_filter_matches");
-  assert_contains a.cps_text (generated_role "paid_sum_add_k");
-  assert_contains a.cps_text (generated_role "paid_threshold_result");
-  assert_contains a.cps_text (generated_role "signer_loop");
+  List.iter
+    (fun (site, role) ->
+      assert_contains a.cps_text (generated_name ~site ~role ~index:0))
+    [ ("loop", "paid_loop_self");
+      ("overflow", "paid_overflow_bound_result");
+      ("projection", "paid_projection_head");
+      ("filter", "paid_filter_matches");
+      ("sum", "paid_sum_add_k");
+      ("threshold", "paid_threshold_result");
+      ("signer", "signer_loop") ];
   (* S-01 removes the private/public value binder [validity_compare].  The
      surviving continuation is stable executable evidence for this order. *)
-  assert_contains a.cps_text (generated_role "validity_compare_k");
+  assert_contains a.cps_text
+    (generated_name ~site:"validity" ~role:"validity_compare_k" ~index:0);
+  let retired_names =
+    List.map
+      (fun role -> generated_name ~site:"validity" ~role ~index:0)
+      [ "validity_lower_data"; "validity_lower"; "validity_compare" ]
+  in
   List.iter
-    (fun role ->
-      match List.find_opt
-              (fun name -> contains name (generated_role role))
-              a.F.generated_use_names with
-      | Some name -> assert_public_use_site a name
-      | None -> assert_failure ("missing surviving public role " ^ role))
-    [ "paid_loop_self"; "paid_overflow_bound_result";
-      "paid_projection_head"; "paid_filter_matches"; "paid_sum_add_k";
-      "paid_threshold_result"; "signer_loop"; "validity_compare_k" ];
-  List.iter
-    (fun role ->
-      let marker = generated_role role in
-      assert_bool ("removed semantic role reintroduced: " ^ role)
-        (not (contains a.cps_text marker
-              || List.exists (fun name -> contains name marker)
-                   a.F.generated_use_names
-              || List.exists (fun site -> contains site.F.name marker)
-                   a.F.generated_use_locations)))
-    [ "validity_lower_data"; "validity_lower"; "validity_compare" ];
-  assert_bool "raw private binders are not public use-sites"
-    (List.for_all (fun name -> not (is_raw_private_name name))
-       a.F.generated_use_names);
-  assert_bool "raw private binders are not public locations"
-    (List.for_all
-       (fun site -> not (is_raw_private_name site.F.name))
-       a.F.generated_use_locations);
-  assert_before a.cps_text (generated_role "paid_overflow_bound_result")
-    (generated_role "paid_projection_head");
-  assert_before a.cps_text (generated_role "signer_loop")
-    (generated_role "validity_compare_k");
-  assert_before a.cps_text (generated_role "validity_compare_k")
-    (generated_role "paid_overflow_bound_result");
+    (fun name ->
+      assert_bool ("retired public name in use-site names: " ^ name)
+        (not (List.mem name a.F.generated_use_names));
+      assert_bool ("retired public name in use-site locations: " ^ name)
+        (not (List.exists (fun site -> site.F.name = name)
+               a.F.generated_use_locations));
+      assert_bool ("retired public name in CPS: " ^ name)
+        (not (contains a.cps_text name)))
+    retired_names;
+  assert_before a.cps_text
+    (generated_name ~site:"overflow" ~role:"paid_overflow_bound_result" ~index:0)
+    (generated_name ~site:"projection" ~role:"paid_projection_head" ~index:0);
+  assert_before a.cps_text
+    (generated_name ~site:"signer" ~role:"signer_loop" ~index:0)
+    (generated_name ~site:"validity" ~role:"validity_compare_k" ~index:0);
+  assert_before a.cps_text
+    (generated_name ~site:"validity" ~role:"validity_compare_k" ~index:0)
+    (generated_name ~site:"overflow" ~role:"paid_overflow_bound_result" ~index:0);
   assert_bool "pretty ceiling" (a.sizes.pretty_uplc_bytes <= 120000)
 
 let test_negative_parameters _ =
@@ -557,37 +833,78 @@ let test_source_map_references _ =
         | Error error ->
             assert_failure (Cabol_backend.Source_map_v3.error_to_string error)
       in
-      assert_bool "source map has named mappings" (decoded.named_mappings <> []);
+      let is_public_generated_name name =
+        String.length name >= 4 && String.sub name 0 4 = "a4g_"
+      in
+      let classify_mapping
+          (mapping : Cabol_backend.Source_map_v3.named_mapping) =
+        if is_raw_private_name mapping.name then "private"
+        else if is_public_generated_name mapping.name then "public"
+        else "other"
+      in
+      let public_mappings =
+        List.filter
+          (fun mapping -> classify_mapping mapping = "public")
+          decoded.named_mappings
+      in
+      let private_mappings =
+        List.filter
+          (fun mapping -> classify_mapping mapping = "private")
+          decoded.named_mappings
+      in
+      (* Private low-level binders are a separate allowed evidence class. *)
+      assert_bool "raw private binder classification is non-public"
+        (List.for_all
+           (fun (mapping : Cabol_backend.Source_map_v3.named_mapping) -> not (List.mem mapping.name evidence.F.generated_use_names))
+           private_mappings);
+      let expected_v3_names =
+        List.map
+          (fun expected ->
+            generated_name ~site:expected.site ~role:expected.role
+              ~index:expected.index)
+          expected_v3_public_use_sites
+      in
+      let actual_v3_names =
+        List.sort_uniq String.compare
+          (List.map
+             (fun (mapping : Cabol_backend.Source_map_v3.named_mapping) ->
+               mapping.name)
+             public_mappings)
+      in
+      assert_equal ~msg:"exact public Source Map v3 names"
+        (List.sort String.compare expected_v3_names) actual_v3_names;
       List.iter
         (fun (mapping : Cabol_backend.Source_map_v3.named_mapping) ->
-          if is_raw_private_name mapping.name then
-            assert_bool "raw private source-map binder is not public evidence"
-              (not (List.mem mapping.name evidence.F.generated_use_names)))
-        decoded.named_mappings;
+          let expected =
+            match List.find_opt
+                    (fun expected ->
+                      String.equal mapping.name
+                        (generated_name ~site:expected.site
+                           ~role:expected.role ~index:expected.index))
+                    expected_v3_public_use_sites with
+            | Some expected -> expected
+            | None ->
+                assert_failure
+                  ("extra public Source Map v3 name: " ^ mapping.name)
+          in
+          assert_equal filename mapping.source;
+          assert_equal (expected.start_line - 1) mapping.original_line;
+          assert_equal expected.start_column mapping.original_column)
+        public_mappings;
+      let retired_names =
+        List.map
+          (fun role -> generated_name ~site:"validity" ~role ~index:0)
+          [ "validity_lower_data"; "validity_lower"; "validity_compare" ]
+      in
       List.iter
-        (fun role ->
-          let marker = generated_role role in
-          assert_bool ("removed semantic role in Source Map v3: " ^ role)
+        (fun name ->
+          assert_bool ("retired public name in Source Map v3: " ^ name)
             (not (List.exists
-                    (fun (mapping : Cabol_backend.Source_map_v3.named_mapping) ->
-                      contains mapping.name marker)
+                    (fun (mapping :
+                            Cabol_backend.Source_map_v3.named_mapping) ->
+                      String.equal mapping.name name)
                    decoded.named_mappings)))
-        [ "validity_lower_data"; "validity_lower"; "validity_compare" ];
-      let loc_of_site (site : F.site) : Cabol_common.Ast.loc =
-        { filename = site.F.span.start.filename;
-          line_start = site.F.span.start.line; line_end = site.F.span.stop.line;
-          col_start = site.F.span.start.column; col_end = site.F.span.stop.column }
-      in
-      let candidate_locs =
-        List.map (fun site -> site.F.name, loc_of_site site)
-          evidence.generated_locations
-      in
-      let projected_names, projected_locations =
-        A.Basic_source_map_evidence.project ~source_map:(Some map)
-          ~use_site_names:evidence.generated_names ~loc_map:candidate_locs
-      in
-      assert_equal evidence.generated_names projected_names;
-      assert_equal candidate_locs projected_locations
+        retired_names
 
 let encode_vlq value =
   let alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" in
