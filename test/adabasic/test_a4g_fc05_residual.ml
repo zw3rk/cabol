@@ -158,6 +158,13 @@ let assert_before text earlier later =
       assert_bool (Printf.sprintf "%S must precede %S" earlier later) (left < right)
   | _ -> assert_failure (Printf.sprintf "missing ordered evidence %S / %S" earlier later)
 
+let assert_public_use_site evidence name =
+  assert_bool ("missing public use-site " ^ name)
+    (List.exists (String.equal name) evidence.F.generated_use_names);
+  assert_bool ("missing public location for " ^ name)
+    (List.exists (fun site -> String.equal name site.F.name)
+       evidence.F.generated_use_locations)
+
 let encode_name text =
   let buffer = Buffer.create (String.length text * 3) in
   String.iter
@@ -167,6 +174,11 @@ let encode_name text =
   Buffer.contents buffer
 
 let generated_role role = "_" ^ encode_name role ^ "_"
+
+let is_raw_private_name name =
+  String.length name >= 4
+  && String.sub name 0 3 = "a4g"
+  && name.[3] <> '_'
 
 let compile_claim_error mutated_source =
   match F.compile_claim_source ~filename ~source:mutated_source
@@ -343,6 +355,12 @@ let test_evidence_and_determinism _ =
     (List.length a.generated_names = List.length (List.sort_uniq String.compare a.generated_names));
   assert_equal a.generated_names
     (List.map (fun site -> site.F.name) a.generated_locations);
+  (* [generated_use_names] and [generated_use_locations] are the public
+     pre-projection tables.  Check every entry by its own name: a shared
+     source span must never make one role stand in for another. *)
+  assert_equal a.F.generated_use_names
+    (List.map (fun site -> site.F.name) a.F.generated_use_locations);
+  List.iter (assert_public_use_site a) a.F.generated_use_names;
   assert_equal 1
     (count_equal
        ("a4g_" ^ encode_name "adabasic-a4g-fc05-claim" ^ "_" ^
@@ -389,12 +407,41 @@ let test_evidence_and_determinism _ =
   assert_contains a.cps_text (generated_role "paid_sum_add_k");
   assert_contains a.cps_text (generated_role "paid_threshold_result");
   assert_contains a.cps_text (generated_role "signer_loop");
-  assert_contains a.cps_text (generated_role "validity_compare");
+  (* S-01 removes the private/public value binder [validity_compare].  The
+     surviving continuation is stable executable evidence for this order. *)
+  assert_contains a.cps_text (generated_role "validity_compare_k");
+  List.iter
+    (fun role ->
+      match List.find_opt
+              (fun name -> contains name (generated_role role))
+              a.F.generated_use_names with
+      | Some name -> assert_public_use_site a name
+      | None -> assert_failure ("missing surviving public role " ^ role))
+    [ "paid_loop_self"; "paid_overflow_bound_result";
+      "paid_projection_head"; "paid_filter_matches"; "paid_sum_add_k";
+      "paid_threshold_result"; "signer_loop"; "validity_compare_k" ];
+  List.iter
+    (fun role ->
+      let marker = generated_role role in
+      assert_bool ("removed semantic role reintroduced: " ^ role)
+        (not (contains a.cps_text marker
+              || List.exists (fun name -> contains name marker)
+                   a.F.generated_use_names
+              || List.exists (fun site -> contains site.F.name marker)
+                   a.F.generated_use_locations)))
+    [ "validity_lower_data"; "validity_lower"; "validity_compare" ];
+  assert_bool "raw private binders are not public use-sites"
+    (List.for_all (fun name -> not (is_raw_private_name name))
+       a.F.generated_use_names);
+  assert_bool "raw private binders are not public locations"
+    (List.for_all
+       (fun site -> not (is_raw_private_name site.F.name))
+       a.F.generated_use_locations);
   assert_before a.cps_text (generated_role "paid_overflow_bound_result")
     (generated_role "paid_projection_head");
   assert_before a.cps_text (generated_role "signer_loop")
-    (generated_role "validity_compare");
-  assert_before a.cps_text (generated_role "validity_compare")
+    (generated_role "validity_compare_k");
+  assert_before a.cps_text (generated_role "validity_compare_k")
     (generated_role "paid_overflow_bound_result");
   assert_bool "pretty ceiling" (a.sizes.pretty_uplc_bytes <= 120000)
 
@@ -511,6 +558,21 @@ let test_source_map_references _ =
             assert_failure (Cabol_backend.Source_map_v3.error_to_string error)
       in
       assert_bool "source map has named mappings" (decoded.named_mappings <> []);
+      List.iter
+        (fun (mapping : Cabol_backend.Source_map_v3.named_mapping) ->
+          if is_raw_private_name mapping.name then
+            assert_bool "raw private source-map binder is not public evidence"
+              (not (List.mem mapping.name evidence.F.generated_use_names)))
+        decoded.named_mappings;
+      List.iter
+        (fun role ->
+          let marker = generated_role role in
+          assert_bool ("removed semantic role in Source Map v3: " ^ role)
+            (not (List.exists
+                    (fun (mapping : Cabol_backend.Source_map_v3.named_mapping) ->
+                      contains mapping.name marker)
+                   decoded.named_mappings)))
+        [ "validity_lower_data"; "validity_lower"; "validity_compare" ];
       let loc_of_site (site : F.site) : Cabol_common.Ast.loc =
         { filename = site.F.span.start.filename;
           line_start = site.F.span.start.line; line_end = site.F.span.stop.line;

@@ -88,6 +88,10 @@ let replace_validity_range_tag tag context =
     | Some _ -> assert_failure "fixture validity range was not a Constr"
     | None -> assert_failure "fixture did not contain a validity range field")
 
+let replace_validity_range_fields range_fields context =
+  map_txinfo context (fun fields ->
+    replace_nth 7 (U.Constr (Z.zero, range_fields)) fields)
+
 let replace_txinfo context txinfo =
   match context with
   | U.Constr (context_tag, _old :: rest) -> U.Constr (context_tag, txinfo :: rest)
@@ -158,6 +162,11 @@ let assert_malformed_context_matrix compiled =
        context_with_signatory_data [U.B beneficiary; U.I Z.zero]);
       ("malformed validity data",
        map_txinfo base (fun fields -> replace_nth 7 (U.I (Z.of_int 100)) fields));
+      ("short validity range",
+       replace_validity_range_fields [U.I (Z.of_int 100)] base);
+      ("long validity range",
+       replace_validity_range_fields
+         [U.I (Z.of_int 100); U.I (Z.of_int 200); U.I (Z.of_int 300)] base);
       ("missing validity lower bound",
        map_txinfo base (fun fields -> replace_nth 7 (U.Constr (Z.zero, [])) fields)) ]
   in
@@ -351,6 +360,11 @@ let test_policy_identity _ =
 let test_measurement_same_artifact _ =
   let compiled = compile () in
   let evidence = F.artifact_evidence compiled in
+  let independently_compiled = F.artifact_evidence (compile ()) in
+  assert_equal evidence.fingerprint independently_compiled.fingerprint;
+  assert_equal evidence.uplc_text independently_compiled.uplc_text;
+  assert_equal evidence.compact_uplc_text independently_compiled.compact_uplc_text;
+  assert_equal evidence.source_map independently_compiled.source_map;
   let accepting = context () in
   let rejecting = context ~signers:[] () in
   assert_bool "accepting context remains successful"
@@ -362,28 +376,33 @@ let test_measurement_same_artifact _ =
     | Ok value -> value
     | Error error -> assert_failure (F.error_to_string error)
   in
-  let accepting_measurement = measure accepting in
-  assert_equal evidence.fingerprint accepting_measurement.evidence.fingerprint;
-  assert_equal evidence.uplc_text accepting_measurement.evidence.uplc_text;
-  assert_equal evidence.compact_uplc_text
-    accepting_measurement.evidence.compact_uplc_text;
-  assert_equal evidence.source_map accepting_measurement.evidence.source_map;
-  (match accepting_measurement.runtime_verdict with
-   | F.Unit_success -> ()
-   | F.Real_failure message -> assert_failure message
-   | F.Unsupported message -> assert_failure message);
+  let accepting_measurements = [measure accepting; measure accepting; measure accepting] in
+  List.iter
+    (fun (accepting_measurement : F.measurement) ->
+      assert_equal evidence.fingerprint accepting_measurement.evidence.fingerprint;
+      assert_equal evidence.uplc_text accepting_measurement.evidence.uplc_text;
+      assert_equal evidence.compact_uplc_text
+        accepting_measurement.evidence.compact_uplc_text;
+      assert_equal evidence.source_map accepting_measurement.evidence.source_map;
+      match accepting_measurement.runtime_verdict with
+      | F.Unit_success -> ()
+      | F.Real_failure message -> assert_failure message
+      | F.Unsupported message -> assert_failure message)
+    accepting_measurements;
   let availability = function
     | F.Available value -> string_of_int value
     | F.Unavailable reason -> "unavailable:" ^ reason
   in
   let cost = function
     | F.Measured { cpu; memory } ->
+        (* S-01's exact validity-arity guard adds work to the retained
+           accepting artifact; these are the stable three-run PluC baselines. *)
         assert_equal ~printer:string_of_int
-          ~msg:"FC01 PluC CPU baseline drift: expected 11591080"
-          11_591_080 cpu;
+          ~msg:"FC01 PluC CPU baseline drift: expected 12336888"
+          12_336_888 cpu;
         assert_equal ~printer:string_of_int
-          ~msg:"FC01 PluC memory baseline drift: expected 45431"
-          45_431 memory;
+          ~msg:"FC01 PluC memory baseline drift: expected 48228"
+          48_228 memory;
         assert_bool "FC01 measured CPU is positive" (cpu > 0);
         assert_bool "FC01 measured memory is positive" (memory > 0);
         assert_bool "FC01 CPU hard ceiling" (cpu <= 20000000);
@@ -391,6 +410,20 @@ let test_measurement_same_artifact _ =
         Printf.sprintf "cpu=%d mem=%d" cpu memory
     | F.Cost_unavailable reason -> assert_failure reason
   in
+  let measured_costs = List.map (fun (measurement : F.measurement) ->
+    match measurement.execution_cost with
+    | F.Measured { cpu; memory } ->
+        ignore (cost measurement.execution_cost);
+        cpu, memory
+    | F.Cost_unavailable reason -> assert_failure reason)
+    accepting_measurements in
+  (match measured_costs with
+   | first :: rest ->
+       List.iter
+         (fun measured -> assert_equal first measured)
+         rest
+   | [] -> assert_failure "missing accepting measurements");
+  let accepting_measurement = List.hd accepting_measurements in
   Printf.printf
     "FC01 accepting fingerprint=%s pretty=%d compact=%s map=%s flat=%s double=%s runtime=Unit_success cost=%s\n%!"
     evidence.fingerprint accepting_measurement.sizes.pretty_uplc_bytes
