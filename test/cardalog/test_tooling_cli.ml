@@ -4,6 +4,7 @@ open Cabol_cardalog
 module U = Cabol_uplc.Uplc_ast
 module E = Cabol_backend.Eval_reference
 module F = Cabol_kernel.Sc_fixture
+module Tooling = Cardalog_tooling
 
 let project_root =
   let rec loop directory =
@@ -1090,6 +1091,49 @@ let test_flagship_compile_fail_closed _ =
   assert_sentinels "pred broken(integer::in) is det.\nbroken(\n" ".malformed";
   assert_sentinels (fc01 ^ "\n") ".canonical-byte-mismatch"
 
+let bounded_auth_fixture =
+  Filename.concat project_root "test/cardalog/fixtures/lc2_bounded_auth.clog"
+
+let test_bounded_native_arguments _ =
+  (match Tooling.parse_compile_args [ bounded_auth_fixture ] with
+   | Ok { native = None; flagship = None; _ } -> ()
+   | Ok _ -> assert_failure "no-flag compile selected a native route"
+   | Error message -> assert_failure message);
+  (match Tooling.parse_compile_args [ bounded_auth_fixture; "--native"; "bounded-auth" ] with
+   | Ok { native = Some Tooling.Bounded_auth; flagship = None; _ } -> ()
+   | Ok _ -> assert_failure "bounded-auth parse selected the wrong route"
+   | Error message -> assert_failure message);
+  let expect_error args expected =
+    match Tooling.parse_compile_args args with
+    | Ok _ -> assert_failure "invalid bounded-auth arguments were accepted"
+    | Error message -> assert_equal expected message
+  in
+  expect_error
+    [ bounded_auth_fixture; "--native"; "bounded-auth"; "--native"; "bounded-auth" ]
+    "duplicate --native";
+  expect_error [ bounded_auth_fixture; "--native"; "unknown" ]
+    "unknown --native value \"unknown\"";
+  expect_error [ bounded_auth_fixture; "--native" ]
+    "--native requires a value";
+  expect_error [ bounded_auth_fixture; "--native"; "bounded-auth"; "--flagship"; "fc01" ]
+    "cannot combine --flagship with --native"
+
+let test_bounded_native_compile _ =
+  skip_if (not (Sys.file_exists cardalog_exe)) "cardalog_main.exe not built";
+  let output = Filename.temp_file "cardalog_lc2_" ".uplc" in
+  let map = output ^ ".map" in
+  Fun.protect
+    ~finally:(fun () -> List.iter (fun path -> try Sys.remove path with _ -> ()) [ output; map ])
+    (fun () ->
+      let result = run [ "compile"; bounded_auth_fixture; "--native"; "bounded-auth";
+                         "--source-map"; "-o"; output ] in
+      assert_equal 0 result.status;
+      assert_bool "native compile stamp" (contains result.stdout "stamp=[RESIDUAL-SC] ok");
+      assert_bool "native UPLC exists" (Sys.file_exists output);
+      assert_bool "native map exists" (Sys.file_exists map);
+      assert_bool "native map has actual input filename"
+        (contains (read_file map) bounded_auth_fixture))
+
 let suite =
   "cardalog C8 tooling CLI" >::: [
     "strict arguments" >:: test_strict_arguments;
@@ -1109,6 +1153,8 @@ let suite =
     "public flagship parallel determinism" >:: test_public_flagship_parallel_determinism;
     "flagship compile strict arguments" >:: test_compile_strict_arguments;
     "flagship compile fail closed" >:: test_flagship_compile_fail_closed;
+    "bounded native arguments" >:: test_bounded_native_arguments;
+    "bounded native compile" >:: test_bounded_native_compile;
   ]
 
 let () = run_test_tt_main suite

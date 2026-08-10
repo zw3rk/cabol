@@ -119,3 +119,10 @@
        (modules test_tooling_cli)
        (deps ../../src/cardalog/cardalog_main.exe)
        (package cabol))
+
+(test
+       (name test_bounded_auth)
+       (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 str zarith)
+       (deps (glob_files fixtures/*.clog))
+       (modules test_bounded_auth)
+       (package cabol))

@@ -574,6 +574,10 @@ let schedule_rule declarations predicate_plans rule =
   in
   Planner_schedule.schedule_rule ~declaration_for ~aggregate_for ~comparison_for rule
 
+let schedule_single_rule checked rule =
+  let* declarations = declarations_of_program checked in
+  schedule_rule declarations [] rule
+
 let compare_rule_plan = Planner_schedule.compare_rule_plan
 
 let explain_determinism = function

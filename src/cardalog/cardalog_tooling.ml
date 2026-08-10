@@ -490,11 +490,16 @@ let report_error message =
   1
 
 type flagship = Fc01 | Fc03 | Fc05
+type native = Bounded_auth
 
 let flagship_of_string = function
   | "fc01" -> Some Fc01
   | "fc03" -> Some Fc03
   | "fc05" -> Some Fc05
+  | _ -> None
+
+let native_of_string = function
+  | "bounded-auth" -> Some Bounded_auth
   | _ -> None
 
 type parser_config = {
@@ -510,6 +515,7 @@ type parsed_arguments = {
   output_file : string option;
   source_map : bool;
   flagship : flagship option;
+  native : native option;
 }
 
 let parse_args config args =
@@ -525,23 +531,23 @@ let parse_args config args =
     if indexed_errors then Error (Printf.sprintf "%s (argument %d)" message index)
     else Error message
   in
-  let rec loop index file output_file source_map selected = function
+  let rec loop index file output_file source_map selected native = function
     | [] ->
         (match file, selected, config.require_flagship with
          | None, _, _ -> error index "missing FILE"
          | Some _, None, true -> error index "missing --flagship"
          | Some input_file, flagship, false ->
-             Ok { input_file = Some input_file; output_file; source_map; flagship }
+             Ok { input_file = Some input_file; output_file; source_map; flagship; native }
          | Some input_file, Some flagship, true ->
-             Ok { input_file = Some input_file; output_file; source_map; flagship = Some flagship })
+             Ok { input_file = Some input_file; output_file; source_map; flagship = Some flagship; native })
     | "-o" :: [] when config.allow_compile_options ->
         error index "-o requires an argument"
     | "-o" :: output :: rest when config.allow_compile_options ->
         if output_file <> None then error index "duplicate -o"
-        else loop (index + 2) file (Some output) source_map selected rest
+        else loop (index + 2) file (Some output) source_map selected native rest
     | "--source-map" :: rest when config.allow_compile_options ->
         if source_map then error index "duplicate --source-map"
-        else loop (index + 1) file output_file true selected rest
+        else loop (index + 1) file output_file true selected native rest
     | "--flagship" :: [] ->
         error index "--flagship requires a value"
     | "--flagship" :: value :: rest ->
@@ -549,14 +555,22 @@ let parse_args config args =
         else
           (match flagship_of_string value with
            | None -> error (index + 1) (Printf.sprintf "unknown --flagship value %S" value)
-           | Some parsed -> loop (index + 2) file output_file source_map (Some parsed) rest)
+           | Some parsed -> loop (index + 2) file output_file source_map (Some parsed) native rest)
+    | "--native" :: [] when config.allow_compile_options ->
+        error index "--native requires a value"
+    | "--native" :: value :: rest when config.allow_compile_options ->
+        if native <> None then error index "duplicate --native"
+        else
+          (match native_of_string value with
+           | None -> error (index + 1) (Printf.sprintf "unknown --native value %S" value)
+           | Some parsed -> loop (index + 2) file output_file source_map selected (Some parsed) rest)
     | token :: _ when String.length token > 0 && token.[0] = '-' ->
         error index (Printf.sprintf "%s %S" config.unknown_option_label token)
     | path :: rest ->
         if file <> None then error index config.multiple_file_message
-        else loop (index + 1) (Some path) output_file source_map selected rest
+        else loop (index + 1) (Some path) output_file source_map selected native rest
   in
-  loop 1 None None false None args
+  loop 1 None None false None None args
 
 let parse_flagship_args args =
   let config =
@@ -573,6 +587,7 @@ type compile_options = {
   output_file : string option;
   source_map : bool;
   flagship : flagship option;
+  native : native option;
 }
 
 let parse_compile_args args =
@@ -582,8 +597,10 @@ let parse_compile_args args =
   in
   match parse_args config args with
   | Error message -> Error message
-  | Ok { input_file = Some input_file; output_file; source_map; flagship } ->
-      Ok { input_file; output_file; source_map; flagship }
+  | Ok { input_file = Some input_file; output_file; source_map; flagship; native } ->
+      (match flagship, native with
+       | Some _, Some _ -> Error "cannot combine --flagship with --native"
+       | _ -> Ok { input_file; output_file; source_map; flagship; native })
   | Ok _ -> Error "missing FILE"
 
 let read_file path : (string, string) result =
@@ -846,7 +863,9 @@ let run_fc05 ~input_file (plan : Fc05_dispatch_plan.candidate) compiled =
 
 type compile_artifact = {
   uplc_text : string;
+  compact_uplc : string;
   source_map : string;
+  build_fingerprint : string;
   residual_mode : Backend.Backend_artifacts.residual_mode option;
 }
 
@@ -917,23 +936,25 @@ let compile_canonical_file ~input_file flagship =
 
 let compile_artifact ~input_file = function
   | Compiled_fc01 (plan, compiled) ->
-      let artifact = Fc01_live_cps.artifacts compiled in
+      let artifact : Fc01_live_cps.artifact_view = Fc01_live_cps.artifacts compiled in
       (match rewrite_source_map_provenance ~canonical_sources:[ plan.filename ]
                ~actual_source:input_file artifact.source_map with
        | Error message -> Error message
        | Ok source_map ->
-           Ok { uplc_text = artifact.uplc_text; source_map;
+           Ok { uplc_text = artifact.uplc_text; compact_uplc = artifact.compact_uplc;
+                source_map; build_fingerprint = artifact.build_fingerprint;
                 residual_mode = Fc01_live_cps.residual_mode compiled })
   | Compiled_fc03 (plan, compiled) ->
-      let artifact = Fc03_live_cps.artifacts compiled in
+      let artifact : Fc03_live_cps.artifact_view = Fc03_live_cps.artifacts compiled in
       (match rewrite_source_map_provenance ~canonical_sources:[ plan.filename ]
                ~actual_source:input_file artifact.source_map with
        | Error message -> Error message
        | Ok source_map ->
-           Ok { uplc_text = artifact.uplc_text; source_map;
+           Ok { uplc_text = artifact.uplc_text; compact_uplc = artifact.compact_uplc;
+                source_map; build_fingerprint = artifact.build_fingerprint;
                 residual_mode = (Fc03_live_cps.metadata compiled).residual_mode })
   | Compiled_fc05 (_plan, compiled) ->
-      let artifact = Fc05_dispatch_cps.artifacts compiled in
+      let artifact : Fc05_dispatch_cps.artifact_view = Fc05_dispatch_cps.artifacts compiled in
       (match rewrite_source_map_provenance
                ~canonical_sources:[ Fc05_dispatch_plan.canonical_filename;
                                     Fc05_claim_plan.canonical_filename;
@@ -941,13 +962,30 @@ let compile_artifact ~input_file = function
                ~actual_source:input_file artifact.source_map with
        | Error message -> Error message
        | Ok source_map ->
-           Ok { uplc_text = artifact.uplc_text; source_map;
+           Ok { uplc_text = artifact.uplc_text; compact_uplc = artifact.compact_uplc;
+                source_map; build_fingerprint = artifact.build_fingerprint;
                 residual_mode = (Fc05_dispatch_cps.metadata compiled).residual_mode })
 
 let compile_flagship ~input_file flagship =
   match compile_canonical_file ~input_file flagship with
   | Error message -> Error message
   | Ok compiled -> compile_artifact ~input_file compiled
+
+let compile_bounded_auth ~input_file =
+  match read_file input_file with
+  | Error message -> Error (Printf.sprintf "cannot read %S: %s" input_file message)
+  | Ok source ->
+      (match Bounded_auth_plan.build ~filename:input_file source with
+       | Error error -> Error (Bounded_auth_plan.format_error error)
+       | Ok plan ->
+           (match Bounded_auth_cps.compile plan with
+            | Error error -> Error (Bounded_auth_cps.format_error error)
+            | Ok compiled ->
+                let artifact : Bounded_auth_cps.artifact_view =
+                  Bounded_auth_cps.artifacts compiled in
+                Ok { uplc_text = artifact.uplc_text; compact_uplc = artifact.compact_uplc;
+                     source_map = artifact.source_map; build_fingerprint = artifact.build_fingerprint;
+                     residual_mode = Bounded_auth_cps.residual_mode compiled }))
 
 (* [plan] is deliberately a strict canonical-only evidence tool. The explicit
    flagship selects the live compiler; the semantic comparison is an

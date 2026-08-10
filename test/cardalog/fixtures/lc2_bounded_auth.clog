@@ -1,0 +1,13 @@
+% A non-flagship bounded allow-minus-deny authorization family.
+% The declaration and rule order are intentionally non-canonical.
+pred tx_signatory(payment_key_hash::out) is nondet.
+pred allow_member(payment_key_hash::in) is semidet.
+pred blocked_member(payment_key_hash::in) is semidet.
+pred authorized_now(payment_key_hash::out) is semidet.
+
+allow_member(alice).
+allow_member(bob).
+allow_member(carol).
+blocked_member(bob).
+
+authorized_now(Key) :- tx_signatory(Key), allow_member(Key), not blocked_member(Key).

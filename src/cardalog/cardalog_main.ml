@@ -34,7 +34,7 @@ let usage () =
   prerr_endline
     "Usage:\n\
     \  cardalog explain FILE\n\
-    \  cardalog compile FILE [--flagship fc01|fc03|fc05] [-o OUT.uplc] [--source-map]\n\
+    \  cardalog compile FILE [--flagship fc01|fc03|fc05 | --native bounded-auth] [-o OUT.uplc] [--source-map]\n\
     \  cardalog plan FILE --flagship fc01|fc03|fc05\n\
     \  cardalog version\n\
     \  cardalog help"
@@ -194,6 +194,33 @@ let cmd_compile_flagship (path : string) (out_opt : string option)
             0
       else 0
 
+let cmd_compile_native (path : string) (out_opt : string option)
+    ~(source_map : bool) : int =
+  match Cardalog_tooling.compile_bounded_auth ~input_file:path with
+  | Error message ->
+      prerr_endline (Printf.sprintf "cardalog compile: %s" message);
+      1
+  | Ok artifact ->
+      let uplc_path =
+        match out_opt with
+        | Some p -> Some p
+        | None when source_map -> Some (default_uplc_path path)
+        | None -> None
+      in
+      write_uplc ~path_opt:uplc_path artifact.uplc_text;
+      Printf.printf "stamp=%s ok\n"
+        (Cabol_backend.Backend_artifacts.cli_stamp_of_option artifact.residual_mode);
+      if source_map then
+        match uplc_path with
+        | None ->
+            prerr_endline
+              "cardalog compile: --source-map requires a file output (-o or default .uplc path)";
+            1
+        | Some uplc ->
+            write_text ~path:(uplc ^ ".map") artifact.source_map;
+            0
+      else 0
+
 let main () =
   match Array.to_list Sys.argv with
   | [] | [ _ ] ->
@@ -213,10 +240,16 @@ let main () =
       | Error msg ->
           prerr_endline (Printf.sprintf "cardalog compile: %s" msg);
           1
-      | Ok { input_file = path; output_file = out_opt; source_map; flagship = None } ->
+      | Ok { input_file = path; output_file = out_opt; source_map; flagship = None; native = None } ->
           cmd_compile_legacy path out_opt ~source_map
-      | Ok { input_file = path; output_file = out_opt; source_map; flagship = Some flagship } ->
-          cmd_compile_flagship path out_opt ~source_map flagship)
+      | Ok { input_file = path; output_file = out_opt; source_map; flagship = Some flagship; native = None } ->
+          cmd_compile_flagship path out_opt ~source_map flagship
+      | Ok { input_file = path; output_file = out_opt; source_map;
+            flagship = None; native = Some Cardalog_tooling.Bounded_auth } ->
+          cmd_compile_native path out_opt ~source_map
+      | Ok { flagship = Some _; native = Some _; _ } ->
+          prerr_endline "cardalog compile: cannot combine --flagship with --native";
+          1)
   | _ :: "plan" :: rest -> Cabol_cardalog.Cardalog_tooling.run_plan rest
   | _ :: other :: _ ->
       prerr_endline (Printf.sprintf "cardalog: unknown command %S" other);

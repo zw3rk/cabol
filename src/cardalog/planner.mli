@@ -138,6 +138,13 @@ type error = {
 val plan :
   bounds:finite_bound list -> Checked.program -> (t, error) result
 
+(** [schedule_single_rule program rule] resolves declarations from [program]
+    and runs the existing generic scheduler for one non-aggregate rule.  It
+    is the shared mode/safety seam for narrow route admission; callers should
+    reject aggregate and comparison markers before using it. *)
+val schedule_single_rule :
+  Checked.program -> Checked.rule -> (rule_plan, error) result
+
 val plan_source :
   ?filename:string ->
   bounds:finite_bound list ->
