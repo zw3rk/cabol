@@ -39,6 +39,23 @@ let run ?cwd args =
   Sys.remove stderr;
   result
 
+let temp_dir prefix =
+  let path = Filename.temp_file prefix "" in
+  Sys.remove path;
+  Unix.mkdir path 0o700;
+  path
+
+let with_temp_dir prefix f =
+  let directory = temp_dir prefix in
+  Fun.protect
+    ~finally:(fun () ->
+      Array.iter
+        (fun name ->
+          try Sys.remove (Filename.concat directory name) with Sys_error _ -> ())
+        (Sys.readdir directory);
+      try Unix.rmdir directory with Unix.Unix_error _ -> ())
+    (fun () -> f directory)
+
 let field name text =
   let prefix = name ^ "=" in
   match List.find_opt (fun item -> String.starts_with ~prefix item)
@@ -108,6 +125,8 @@ let assert_accepting_cost validator stdout =
        | "Claim" | "Cancel" -> ()
        | _ -> assert_failure ("unknown cost ceilings for " ^ validator))
   | "Uncosted" ->
+      assert_equal "unavailable" (field "cost_cpu" stdout);
+      assert_equal "unavailable" (field "cost_memory" stdout);
       assert_bool "uncosted has an encoded reason"
         (String.length (field "cost_reason_hex" stdout) > 0)
   | value -> assert_failure ("unexpected cost status " ^ value)
@@ -191,21 +210,16 @@ let test_rejecting_is_uncosted _ =
     assert_equal "Uncosted" (field "cost_status" stdout);
     assert_equal "unavailable" (field "cost_cpu" stdout);
     assert_equal "unavailable" (field "cost_memory" stdout);
+    assert_bool "reject reason is encoded"
+      (String.length (field "cost_reason_hex" stdout) > 0);
     assert_bool "reject detail is encoded"
       (String.length (field "runtime_detail_hex" stdout) > 0))
      [("Vesting", vesting_source); ("Authorize", authorize_source);
      ("Claim", recovery_source); ("Cancel", recovery_source)]
 
 let test_repeat_and_parallel_are_identical _ =
-  let directory = Filename.concat (Filename.get_temp_dir_name ())
-    "adabasic-a1b-cost-parallel" in
-  (try Unix.mkdir directory 0o700 with Unix.Unix_error (Unix.EEXIST, _, _) -> ());
-  let sentinel = Filename.concat directory "sentinel" in
-  Fun.protect ~finally:(fun () ->
-    Array.iter (fun name -> try Sys.remove (Filename.concat directory name)
-      with Sys_error _ -> ()) (Sys.readdir directory);
-    try Unix.rmdir directory with Unix.Unix_error _ -> ())
-    (fun () ->
+  with_temp_dir "adabasic-a1b-cost-parallel " (fun directory ->
+      let sentinel = Filename.concat directory "sentinel" in
       Out_channel.with_open_bin sentinel (fun c -> output_string c "keep");
       let args = cost_args recovery_source "Claim" (policy "Claim")
           (accepting_live "Claim") in
@@ -218,17 +232,10 @@ let test_repeat_and_parallel_are_identical _ =
       assert_equal ["sentinel"] (Array.to_list (Sys.readdir directory)))
 
 let test_negatives_are_empty_and_no_write _ =
-  let directory = Filename.concat (Filename.get_temp_dir_name ())
-    "adabasic-a1b-cost-negative" in
-  (try Unix.mkdir directory 0o700 with Unix.Unix_error (Unix.EEXIST, _, _) -> ());
-  let sentinel = Filename.concat directory "sentinel" in
-  let output = Filename.concat directory "would-write.uplc" in
-  let snapshot () = Array.to_list (Sys.readdir directory) |> List.sort String.compare in
-  Fun.protect ~finally:(fun () ->
-    Array.iter (fun name -> try Sys.remove (Filename.concat directory name)
-      with Sys_error _ -> ()) (Sys.readdir directory);
-    try Unix.rmdir directory with Unix.Unix_error _ -> ())
-    (fun () ->
+  with_temp_dir "adabasic-a1b-cost-negative " (fun directory ->
+      let sentinel = Filename.concat directory "sentinel" in
+      let output = Filename.concat directory "would-write.uplc" in
+      let snapshot () = Array.to_list (Sys.readdir directory) |> List.sort String.compare in
       let write path text = Out_channel.with_open_bin path (fun c -> output_string c text) in
       write sentinel "keep";
       let before = snapshot () in
