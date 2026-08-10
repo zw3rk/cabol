@@ -112,6 +112,98 @@ let starts_with ~prefix value =
   String.length value >= prefix_length
   && String.sub value 0 prefix_length = prefix
 
+let rec count_raw_txinfo_decodes raw = function
+  | Cabol_cps.Cps_ast.TPrimApp
+      (Cabol_cps.Cps_ast.PUnConstrData,
+       [ Cabol_cps.Cps_ast.TVar variable ], _) ->
+      if variable = raw then 1 else 0
+  | Cabol_cps.Cps_ast.TPrimApp (_, args, _) ->
+      count_raw_txinfo_decodes_in_args raw args
+  | Cabol_cps.Cps_ast.TLet (_, value, body) ->
+      count_raw_txinfo_decodes raw value + count_raw_txinfo_decodes raw body
+  | Cabol_cps.Cps_ast.TLetCont (_, _, cont_body, body) ->
+      count_raw_txinfo_decodes raw cont_body
+      + count_raw_txinfo_decodes raw body
+  | Cabol_cps.Cps_ast.TIf (condition, then_branch, else_branch) ->
+      count_raw_txinfo_decodes raw condition
+      + count_raw_txinfo_decodes raw then_branch
+      + count_raw_txinfo_decodes raw else_branch
+  | Cabol_cps.Cps_ast.TApp (function_term, args) ->
+      count_raw_txinfo_decodes raw function_term
+      + count_raw_txinfo_decodes_in_args raw args
+  | Cabol_cps.Cps_ast.TContApp (_, args) ->
+      count_raw_txinfo_decodes_in_args raw args
+  | Cabol_cps.Cps_ast.TSelect (term, _) -> count_raw_txinfo_decodes raw term
+  | Cabol_cps.Cps_ast.THalt term -> count_raw_txinfo_decodes raw term
+  | Cabol_cps.Cps_ast.TValue _
+  | Cabol_cps.Cps_ast.TVar _
+  | Cabol_cps.Cps_ast.TError _ -> 0
+
+and count_raw_txinfo_decodes_in_args raw args =
+  List.fold_left
+    (fun count arg -> count + count_raw_txinfo_decodes raw arg) 0 args
+
+let rec count_letcont_param_prefix prefix = function
+  | Cabol_cps.Cps_ast.TLetCont (_, params, cont_body, body) ->
+      (List.fold_left
+         (fun count param ->
+           if starts_with ~prefix param then count + 1 else count)
+         0 params)
+      + count_letcont_param_prefix prefix cont_body
+      + count_letcont_param_prefix prefix body
+  | Cabol_cps.Cps_ast.TLet (_, value, body) ->
+      count_letcont_param_prefix prefix value
+      + count_letcont_param_prefix prefix body
+  | Cabol_cps.Cps_ast.TPrimApp (_, args, _) ->
+      List.fold_left
+        (fun count arg -> count + count_letcont_param_prefix prefix arg)
+        0 args
+  | Cabol_cps.Cps_ast.TIf (condition, then_branch, else_branch) ->
+      count_letcont_param_prefix prefix condition
+      + count_letcont_param_prefix prefix then_branch
+      + count_letcont_param_prefix prefix else_branch
+  | Cabol_cps.Cps_ast.TApp (function_term, args) ->
+      count_letcont_param_prefix prefix function_term
+      + List.fold_left
+          (fun count arg -> count + count_letcont_param_prefix prefix arg)
+          0 args
+  | Cabol_cps.Cps_ast.TContApp (_, args) ->
+      List.fold_left
+        (fun count arg -> count + count_letcont_param_prefix prefix arg)
+        0 args
+  | Cabol_cps.Cps_ast.TSelect (term, _) ->
+      count_letcont_param_prefix prefix term
+  | Cabol_cps.Cps_ast.THalt term -> count_letcont_param_prefix prefix term
+  | Cabol_cps.Cps_ast.TValue _
+  | Cabol_cps.Cps_ast.TVar _
+  | Cabol_cps.Cps_ast.TError _ -> 0
+
+let rec count_primop primop = function
+  | Cabol_cps.Cps_ast.TPrimApp (op, args, _) ->
+      (if op = primop then 1 else 0)
+      + List.fold_left
+          (fun count arg -> count + count_primop primop arg) 0 args
+  | Cabol_cps.Cps_ast.TLet (_, value, body) ->
+      count_primop primop value + count_primop primop body
+  | Cabol_cps.Cps_ast.TLetCont (_, _, cont_body, body) ->
+      count_primop primop cont_body + count_primop primop body
+  | Cabol_cps.Cps_ast.TIf (condition, then_branch, else_branch) ->
+      count_primop primop condition
+      + count_primop primop then_branch
+      + count_primop primop else_branch
+  | Cabol_cps.Cps_ast.TApp (function_term, args) ->
+      count_primop primop function_term
+      + List.fold_left
+          (fun count arg -> count + count_primop primop arg) 0 args
+  | Cabol_cps.Cps_ast.TContApp (_, args) ->
+      List.fold_left
+        (fun count arg -> count + count_primop primop arg) 0 args
+  | Cabol_cps.Cps_ast.TSelect (term, _)
+  | Cabol_cps.Cps_ast.THalt term -> count_primop primop term
+  | Cabol_cps.Cps_ast.TValue _
+  | Cabol_cps.Cps_ast.TVar _
+  | Cabol_cps.Cps_ast.TError _ -> 0
+
 let test_plutus_v3_script_info_tags _ =
   assert_equal 0 P.ScriptInfo.minting_tag;
   assert_equal 1 P.ScriptInfo.spending_tag;
@@ -213,6 +305,84 @@ let test_exact_list_helper_shape _ =
       Cabol_cps.Cps_ast.PTailList; Cabol_cps.Cps_ast.PHeadList;
       Cabol_cps.Cps_ast.PNullList ]
     (primops term)
+
+let test_txinfo_decode_once_with_consuming_wrappers _ =
+  let source = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. S02A-decode-once-consuming-wrappers.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT ORACLE-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+REFERENCE-INPUT-CONTROL.
+    SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT
+        AT SCRIPT-HASH ORACLE-SCRIPT.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-OUTPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-PRICE PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+   05 SCR-REFERENCE-INPUTS FIELD-INDEX REFERENCE-INPUTS OCCURS 2 TIMES.
+01 PRICE-FEED.
+   05 PRICE PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    CALL "count-tx-inputs-at-script"
+         USING ORACLE-SCRIPT
+         RETURNING WS-INPUTS.
+    CALL "count-tx-outputs-at-script"
+         USING ORACLE-SCRIPT
+         RETURNING WS-OUTPUTS.
+    MOVE PRICE OF PRICE-FEED TO WS-PRICE.
+    ACCEPT.
+
+END CONTRACT S02A-decode-once-consuming-wrappers.
+|} in
+  match Cabol_parser.Parse.parse_string
+          ~filename:"s02a_decode_once_consuming_wrappers.cabol" source with
+  | Error error ->
+      assert_failure (Cabol_parser.Parse.format_error error)
+  | Ok program ->
+      let cps = Cabol_cps.Transform.transform_program program in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"validated raw TxInfo linkage role must be decoded exactly once"
+        1
+        (count_raw_txinfo_decodes "SPEND-CONTEXT" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"INPUTS cache must remain a live CPS binding"
+        1
+        (count_letcont_param_prefix "v3_txinfo_field_0_data" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"OUTPUTS cache must remain a live CPS binding"
+        1
+        (count_letcont_param_prefix "v3_txinfo_field_2_data" cps.body);
+      assert_bool
+        "OUTPUTS cache must retain its dedicated list binding"
+        (count_letcont_param_prefix "v3_txinfo_field_2_list" cps.body > 0);
+      assert_bool
+        "reference-input binding must retain its recursive walker"
+        (count_letcont_param_prefix "ri_empty" cps.body > 0);
+      assert_bool
+        "reference-input and bounded cache paths must retain list decodes"
+        (count_primop Cabol_cps.Cps_ast.PUnListData cps.body >= 3)
 
 let with_script_info _c tag fields =
   context ~tx:(Some (txinfo ())) ~info:(Some (constr tag fields)) ()
@@ -367,6 +537,8 @@ let suite =
   "S-02A V3 preamble" >::: [
     "Plutus V3 ScriptInfo tags" >:: test_plutus_v3_script_info_tags;
     "exact-list helper uses fixed shape walk" >:: test_exact_list_helper_shape;
+    "TxInfo decode once with consuming wrappers" >::
+      test_txinfo_decode_once_with_consuming_wrappers;
     "runtime exact purpose and outer shapes" >:: test_v3_preamble_runtime ]
 
 let () = run_test_tt_main suite

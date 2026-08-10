@@ -4361,7 +4361,7 @@ let bind_selected_address var_name kind hash_hex body =
           else self (tailList lst))
       in walker txInfo.reference_inputs
     ]} *)
-let bind_reference_input_lookup ctx ~txinfo_var ~name ~hash_hex ~filters body =
+let bind_reference_input_lookup ctx ~txinfo_fields_var ~name ~hash_hex ~filters body =
   let module H = Transform_v3_helpers in
   let target_bytes = hex_to_bytes hash_hex in
 
@@ -4604,10 +4604,9 @@ let bind_reference_input_lookup ctx ~txinfo_var ~name ~hash_hex ~filters body =
           walker_body])])])
   in
 
-  (* Outer scaffolding: txInfo is a Constr — destructure to its
-     fields list, project field 1 (reference_inputs as Data List),
-     unwrap to a UPLC List, then apply the walker. *)
-  H.extract_txinfo_field txinfo_var
+  (* Outer scaffolding: project reference_inputs from the already validated
+     TxInfo field list, unwrap it to a UPLC List, then apply the walker. *)
+  H.access_field_at txinfo_fields_var
     Cabol_common.Plutus_v3.TxInfo.reference_inputs ri_data (
       bind_primop PUnListData [TVar ri_data] ri_list (
         TLet (walker_fn, fix_term,
@@ -4616,14 +4615,15 @@ let bind_reference_input_lookup ctx ~txinfo_var ~name ~hash_hex ~filters body =
 (** Wrap [body] with reference-input lookups for every
     [SelectReferenceInput] declared in the ENVIRONMENT division.
 
-    The walks reference [txinfo_var] so this MUST be called from
-    inside the V3 preamble (where txInfo is bound), not before it. *)
-let wrap_reference_input_lookups ctx ~txinfo_var bindings body =
+    The walks reference [txinfo_fields_var] so this MUST be called from
+    inside the V3 preamble (where validated TxInfo fields are bound), not
+    before them. *)
+let wrap_reference_input_lookups ctx ~txinfo_fields_var bindings body =
   List.fold_right (fun (name, hash_hex, filters) acc ->
-    bind_reference_input_lookup ctx ~txinfo_var ~name ~hash_hex ~filters acc
+    bind_reference_input_lookup ctx ~txinfo_fields_var ~name ~hash_hex ~filters acc
   ) bindings body
 
-let wrap_txinfo_field_caches ctx ~txinfo_var body =
+let wrap_txinfo_field_caches ctx ~txinfo_fields_var body =
   List.fold_right
     (fun (cache : txinfo_field_cache) acc ->
        let acc =
@@ -4638,10 +4638,8 @@ let wrap_txinfo_field_caches ctx ~txinfo_var body =
              bind_primop PUnListData [TVar cache.txinfo_field_data_var]
                list_cache.txinfo_list_var acc
        in
-       Transform_v3_helpers.extract_txinfo_field txinfo_var
-         cache.txinfo_field_index
-         cache.txinfo_field_data_var
-         acc)
+       Transform_v3_helpers.access_field_at txinfo_fields_var
+         cache.txinfo_field_index cache.txinfo_field_data_var acc)
     ctx.txinfo_field_caches body
 
 (** Generate V3 preamble that destructures the single ScriptContext Data
@@ -4670,16 +4668,6 @@ let generate_v3_preamble ctx (purpose : script_purpose) linkage_param_names
   let ctx_var = find_role_name assignments LContext "v3ctx" in
   let rdr_var = find_role_name assignments LRedeemer "v3redeemer" in
   let datum_var = find_role_name assignments LDatum "v3datum" in
-
-  (* Reference-input bindings wrap the contract body before the rest
-     of the preamble plugs it in. They reference [ctx_var] (txInfo),
-     so they MUST appear inside the destructuring chain where ctx_var
-     is in scope — i.e. wrap body now, then let the preamble's chain
-     plug the wrapped term in as before. *)
-  let body =
-    wrap_reference_input_lookups ctx ~txinfo_var:ctx_var ref_input_bindings body
-  in
-  let body = wrap_txinfo_field_caches ctx ~txinfo_var:ctx_var body in
 
   let validate_constr ~data_var ~pair_var ~tag_var ~fields_var ~tag
       ~tag_error ~body =
@@ -4842,7 +4830,14 @@ let generate_v3_preamble ctx (purpose : script_purpose) linkage_param_names
            ~from_var:"v3_txinfo_fields"
            ~expected:(P.TxInfo.treasury_donation + 1)
            ~reject:"S-02A: invalid TxInfo arity"
-           (with_scriptinfo body))))
+           (with_scriptinfo
+             (let body =
+                wrap_reference_input_lookups ctx
+                  ~txinfo_fields_var:"v3_txinfo_fields"
+                  ref_input_bindings body
+              in
+              wrap_txinfo_field_caches ctx
+                ~txinfo_fields_var:"v3_txinfo_fields" body)))))
 
 (** Process SELECT statements from the ENVIRONMENT DIVISION.
 
