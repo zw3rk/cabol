@@ -1,15 +1,19 @@
-Execute Blaster Wave-12 A-prime: first complete and independently qualify the
-origin-bound B-T0 worklist-prefix emitter if it is not already accepted; then,
-and only then, attempt a two-sided proof-producing staged refinement of the
-exact imported bank-09 product `.prop`. Test the cheap observation and exact
-root-state congruence shortcuts before generating any CEK chunk ladder. If
-exact state equality does not kernel-check, continue through bounded,
-fuel-consuming named cutpoints using the pinned CEK semantics. Do not implement
-a full symbolic CEK in this goal. Use gpt-5.6-luna as the implementation
-workhorse through one reviewing middle-manager per implementation lane. Formal
-honesty dominates progress. Continue autonomously through bounded TDD,
-independent review, evidence, integration, tests, and focused local commits.
-Never push or deploy.
+Execute Blaster Wave-12 A-prime from the formally sufficient imported-anchor
+boundary. B-T0-R3 ended `DEFERRED-MEASUREMENT` before its second Luna dispatch:
+its accepted recovery preflight selected every expected Nix tool path but
+failed the frozen stdout/stderr oracle, so no prefix artifact exists and no
+T0 implementation is accepted. Preserve that diagnostic boundary, but do not
+retry T0 or keep A-prime blocked on it. Attempt a two-sided proof-producing
+staged refinement of the exact imported bank-09 product `.prop`, rooted in a
+kernel-checked copy-then-`rfl` exposure theorem and independently revalidated
+anchor provenance. Test the cheap observation and exact root-state congruence
+shortcuts before generating any CEK chunk ladder. If exact state equality does
+not kernel-check, continue through bounded, fuel-consuming named cutpoints
+using the pinned CEK semantics. Do not implement a full symbolic CEK in this
+goal. Use gpt-5.6-luna as the implementation workhorse through one reviewing
+middle-manager. Formal honesty dominates progress. Continue autonomously
+through bounded TDD, independent review, evidence, integration, tests, and
+focused local commits. Never push or deploy.
 
 # Mission
 
@@ -67,6 +71,8 @@ Read fully before planning, dispatching, editing, or running Lean/Lake:
 - `lode/BLASTER_STATUS.json`;
 - `lode/FABLE5-BANK09-CEK-HELP-2026-08-09.md`;
 - `lode/FABLE5-BANK09-CEK-RESPONSE-2026-08-10.md`;
+- `lode/critical-review/bank09-prefix-emitter-r3-2026-08-10/README.md`;
+- `test/blaster_evidence/bank-09-t0-r3-prefix-emitter.json`;
 - `lode/WORK-ORDER-BANK09-BT1-RESIDUAL-PILOT-2026-08-10.md`;
 - `lode/critical-review/bank09-cek-trace-2026-08-09/README.md`;
 - `lode/critical-review/bank09-symbolic-cek-2026-08-08/README.md` and every
@@ -93,22 +99,11 @@ Read fully before planning, dispatching, editing, or running Lean/Lake:
   sources actually used by the preserved Stage-0 build.
 
 Inspect relevant git history, current controller HEAD, all related worktrees,
-tracked/untracked state, and active processes. Determine whether any B-T0
-implementer is actually live before creating or reusing a lane. Preserve all
-unrelated controller, language-family, frontend, Midnight, residual, generated,
-log, and scratch work. Do not assume any hash in this prompt is the current
-controller HEAD.
-
-The existing T0 baseline work order is exactly:
-
-```text
-/Users/angerman/Projects/zw3rk/cabol-bank09-prefix-trace/
-  .glm-wo/WO-B-T0-BANK09-PREFIX-EMITTER.md
-```
-
-Read it as forensic input and a catalogue of requirements only. It hardcodes
-stale base/worktree data and must be rewritten against current `BASE`; never
-dispatch it unchanged.
+tracked/untracked state, and active processes. Treat every B-T0 worktree and
+work order as forensic evidence only. Do not dispatch, rewrite, resume, or
+reuse them. Preserve all unrelated controller, language-family, frontend,
+Midnight, residual, generated, log, and scratch work. Do not assume any hash in
+this prompt is the current controller HEAD.
 
 # Verified facts and correction to the Fable draft
 
@@ -217,8 +212,10 @@ Freeze the current durable values rather than silently changing them:
 - Wave-9/H1 `DEFERRED`, not falsified;
 - B-R0 still requires a user-approved containment architecture before H1
   resource compliance;
-- B-T0 is active/worker-blocked until accepted evidence exists;
-- B-T1 is blocked on accepted B-T0 under the current programme order;
+- B-T0-R3 is `DEFERRED-MEASUREMENT` at its accepted recovery preflight;
+- B-T0 has no accepted prefix artifact and remains diagnostic only;
+- B-T1/A-prime is explicitly decoupled from T0 and may start from the imported
+  anchor prerequisite below;
 - B-C1 is not completed and still requires A/B/C interface acceptance and an
   exact product semantic connection;
 - symbolic CEK is not started; and
@@ -236,11 +233,9 @@ containing Error leaves does not change B-F1.
 
 # Workhorse and independent-review law
 
-Use one middle-manager subagent per sequential implementation lane:
-
-- Manager T0 owns B-T0 implementation/qualification.
-- Manager A′ owns the proof-producing staged-refinement pilot only after T0
-  passes and is reviewed.
+Use one middle-manager subagent for the A′ implementation lane. B-T0 is a
+closed diagnostic no-go for this goal and must not be retried. Manager A′
+owns only the proof-producing staged-refinement pilot.
 
 The controller coordinates and integrates; it must not silently become the
 lane implementer. Each middle-manager must:
@@ -289,7 +284,6 @@ acceptance. If both attempts are quota/usage-blocked, stop the lane
 
 Use fresh Sol high/xhigh read-only reviewers for:
 
-- the frozen T0 design and complete T0 diff;
 - the A′ architecture after exact pinned-source inspection;
 - the A′ complete diff, theorem chain, negatives, axioms, ledgers, and claims;
   and
@@ -301,135 +295,53 @@ Reviewers do not implement. Never run two implementers in one cwd. Never add
 # Luna availability preflight
 
 Before creating any new worktree, branch, work order, or dispatch attempt,
-inspect the prior dispatcher metadata and current time. The durable prior logs
-record:
+inspect current authoritative Luna dispatcher metadata. The Codex adapter was
+operational for B-T0-R3 attempt 1 on 2026-08-10. Do not reuse stale quota notes
+as a block and do not consume a speculative dispatch merely to probe quota.
+If both approved adapters are authoritatively unavailable, stop the A′ lane
+`worker-blocked`; the controller must not substitute itself.
 
-- Copilot adapter: monthly quota exceeded; and
-- Codex adapter: usage limit with reset at `2026-08-16 03:32`.
+# Stage T0 boundary — preserve the no-go and decouple A′
 
-Before that reset instant, do not create the T0-R2 worktree or consume attempts
-merely to reconfirm the known block. Stop the goal `worker-blocked` with a
-concise status report. Do not create another dossier or receipt for this
-already-known quota boundary. Evidence/status updates require a genuinely new
-dispatch fact, implementation result, accepted artifact, or durable technical
-frontier.
+Read and validate the durable B-T0-R3 dossier and receipt. The fixed boundary
+is:
 
-Earlier implementation may proceed only if the user explicitly authorizes a
-different implementation worker, or if authoritative dispatcher state—not a
-speculative probe—shows gpt-5.6-luna is available through an already approved
-adapter. The controller must not substitute itself.
+- S0 architecture: PASS after fresh Sol-xhigh review;
+- Luna attempt 1: rejected at S1 after two charged `lake` invocations exited
+  127 because the frozen PATH did not contain `lake`; no Lean process launched;
+- recovery architecture: independently accepted as permissible with only the
+  two remaining S1 charges and the original red-first deviation preserved;
+- recovery preflight: `DEFERRED-MEASUREMENT` because Nix shell-hook stdout and
+  the dirty-tree warning on stderr violated the exact approved oracle;
+- Luna attempt 2: not dispatched;
+- S2–S5, prefix artifact, receipt, and bank-09 replay: not started; and
+- rejected implementation source: forensic-only and never product code.
 
-# Stage T0 — complete and qualify the honest prefix emitter
+Do not delete, rewrite, retry, or reinterpret that preflight receipt. Do not
+reuse the rejected implementation. T0 supplies no proof premise and is not in
+the trust base of A′.
 
-First determine whether B-T0 is already durably accepted at the current
-controller HEAD. Prior Luna attempts which produced no patch/commit do not
-count as implementation and do not falsify T0.
+A′ may proceed only after independently revalidating this formally sufficient
+prerequisite:
 
-If B-T0 is already accepted, validate its commit ancestry, evidence, exact
-artifact, tests, review, and status, then proceed to A0.
+1. the untouched imported product declaration, exact type, safe status, owning
+   module, source/build provenance, pins, body byte count, and body digest;
+2. a named RHS derived from the imported `DefinitionVal.value`, never from a
+   regenerated declaration or hand-authored semantic model; and
+3. a kernel-checked copy-then-`rfl` root-exposure theorem with the untouched
+   imported product anchor on the LHS.
 
-If it is not accepted, Manager T0 must create a fresh current-base worktree.
-Do not reuse a stale worktree as implementation state; preserve its logs as
-forensic evidence. Suggested fresh names, only if absent:
-
-- worktree: `/Users/angerman/Projects/zw3rk/cabol-bank09-prefix-trace-r2`
-- branch: `blaster/bank09-prefix-trace-r2-20260810`
-
-Use the existing B-T0 work order as the detailed baseline. Freeze the smallest
-ACL around:
-
-- `Makefile`;
-- `scripts/run_blaster_manifest.sh`;
-- `scripts/test_blaster_manifest_runner.sh`;
-- a narrowly named prefix overlay/emitter;
-- a strict prefix-artifact validator;
-- focused deterministic tests; and
-- an exact bank-09 prefix replay runner.
-
-Do not edit evidence/status in the Luna pass. Managers write accepted evidence
-only after review.
-
-T0 required semantics:
-
-- instrument the actual specialized `.next`, `.branch`, `.join`, and `.done`
-  worklist seam, not a post-hoc parse of the generated body;
-- keep collection invocation-local and return the original `Expr` unchanged;
-- distinguish exact `terminal/halt`, `terminal/semantic-error`, selected Error,
-  `suspend/residual-helper`, fuel exhaustion, unsupported fallback, and
-  supervision/emission failure;
-- retain exact structural identities for all observed nodes and expressions;
-- classify the exact bank-09 stop as `suspend/residual-helper`, never Halt/Error;
-- verify returned, checked, and installed expressions structurally agree;
-- preserve the exact body byte count and SHA-256;
-- emit deterministic canonical bytes without timestamps, PIDs, absolute paths,
-  temp paths, elapsed times, or encounter-order IDs;
-- reject metavariables, loose variables, unresolved levels, unsupported forms,
-  duplicate keys, unknown fields, dangling/cyclic/unreachable nodes, and
-  noncanonical ordering;
-- use hashes only as buckets and recheck exact structure on hits;
-- use safe atomic output paths and reject absolute/parent/symlink/directory/
-  collision escapes; and
-- preserve default and old log-only trace modes unchanged.
-
-T0 tests must cover synthetic branch/join traversal, every stop category,
-exact residual-helper payload, expression equality, alpha/source-location
-canonicalization, serial determinism, concurrent isolation, forced hash
-collision, old/default behaviour, malformed graphs, path escapes, atomic
-post-open failure, and cross-schema rejection.
-
-T0 implementation tests may not run Lean/Lake/preparation. Use short outer
-timeouts and at least:
-
-```bash
-timeout 120 make test-blaster-bank09-prefix-trace
-timeout 120 make test-blaster-prep-cek-patch
-timeout 120 make test-blaster-manifest-runner
-git diff --check
-```
-
-After Luna implementation, manager review, and Sol acceptance, run the exact
-bank-09 replay under the repository wall-time wrapper. T0 exact replay budget:
-
-- at most two heavyweight preparation/Lake commands;
-- 300 seconds per command;
-- 600 seconds cumulative;
-- build only the smallest Prepared target;
-- never build Theorems, PreparedDeep, PropSpecDeep, full Obligations, or
-  UniversalLift; and
-- make no aggregate-RSS compliance claim because the Wave-10R wrapper is
-  rejected.
-
-T0 heavyweight accounting is literal. Every underlying preparation or Lake
-invocation counts separately, including commands hidden inside `make`, a
-runner, `sh -c`, or another script. Sequential commands count separately.
-Malformed and pre-launch heavyweight requests consume a charge. Record each
-charge atomically before launch. Do not bundle commands to evade the count or
-rerun an unchanged failure.
-
-T0 PASS-SCOPED requires exact origin/pins/type/body identity and an artifact
-with:
-
-- `complete=false`;
-- `stopKind=residual-helper`;
-- helper exactly `cabolRunDataListOpResidual`;
-- remaining fuel exactly `9776`;
-- operation exact structural natural `2`;
-- exact typed stack and input-list ASTs;
-- `newValidOrFalsifiedClaim=false`; and
-- complete positive/negative tests plus independent Sol acceptance.
-
-After the exact replay, the manager must independently validate the actual raw
-artifact, receipt, canonical bytes, pins, body equality, stop classification,
-and every exact negative. Obtain a fresh Sol-xhigh review of the replay and its
-evidence. Pre-replay source review alone cannot qualify T0.
-
-If T0 fails or remains worker-blocked, stop this goal at T0. Do not create the
-A′ lane, run semantic Lean commands, weaken the ledger order, or claim H1.
+If this prerequisite cannot be established within the A′ caps, stop A′ at
+the exact frontier. Do not fall back to the diagnostic trace or claim that T0
+blocked a kernel proof.
 
 # A′ lane creation and semantic command ledger
 
-Only after T0 PASS-SCOPED and controller integration, re-read the moving
-controller HEAD. Create a fresh proof worktree from that current reviewed base.
+After validating the durable T0 no-go and confirming that its dossier and
+receipt are present and internally consistent, re-read the moving controller
+HEAD. Create a fresh proof worktree from that current reviewed base. Establish
+the imported-anchor provenance and copy-then-`rfl` theorem inside this lane as
+the A1 gate; do not require the theorem before the lane exists.
 Suggested names, only if absent:
 
 - worktree: `/Users/angerman/Projects/zw3rk/cabol-bank09-a-prime`
@@ -911,7 +823,6 @@ Run the smallest applicable checks under hard caps, reporting exact commands,
 limits, exits, and skips:
 
 ```bash
-timeout 120 make test-blaster-bank09-prefix-trace
 timeout 120 make test-blaster-prep-cek-patch
 timeout 120 make test-blaster-manifest-runner
 timeout 300 make test-blaster-bank09-a-prime
@@ -922,6 +833,10 @@ timeout 120 make test-blaster-axiom-allowlist
 git diff --check
 ```
 
+Do not run `test-blaster-bank09-prefix-trace`: no such product target was
+accepted from T0. Validate the preserved T0 receipt and dossier digests with
+bounded `jq` and `shasum -c` checks instead.
+
 Also validate every evidence JSON/digest and scan commits/diffs for prohibited
 proof mechanisms, forbidden imports, unsafe declarations, attribution trailers,
 and unexpected paths. Leave tracked controller state clean after the final
@@ -931,7 +846,7 @@ focused commit and preserve unrelated untracked files.
 
 Lead with the earliest meaningful outcome and report separately:
 
-- T0 prefix emitter: PASS-SCOPED / FAIL / worker-blocked;
+- T0 prefix emitter: preserved `DEFERRED-MEASUREMENT`; no retry in this goal;
 - A0 observation equations: PASS / DEFERRED-SHORTCUT;
 - A1 imported-root factoring: PASS / DEFERRED;
 - A2 two-sided helper refinement: PASS / DEFERRED;

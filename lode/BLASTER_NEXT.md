@@ -10,6 +10,36 @@ empty residuals, model-leaf theater, or pure-ACCEPT bank close.
 
 ---
 
+## 2026-08-10 B-T0-R3 prefix emitter — DEFERRED-MEASUREMENT at S1 preflight
+
+The origin-bound prefix-emitter architecture passed a full Sol-xhigh S0 review,
+but no implementation was accepted. Luna attempt 1 consumed `s1-green` and
+`s1-repair`; both exited 127 because the frozen PATH did not contain `lake`,
+and no Lean process launched. It also skipped the required initial red and
+produced a validator/harness with independent trust-boundary defects.
+
+A separate recovery plan preserved those two ledger records, retained the
+red-first process deviation, stayed within the original four-command/360-second
+S1 cap, and passed fresh Sol-xhigh review. Its exact non-Lean preflight found
+all five expected Nix/elan/lake/lean paths, but failed closed because the flake
+shell-hook banner appeared on stdout and the dirty-tree warning appeared on
+stderr. The approved oracle required only the five path lines and empty
+stderr. The exclusive receipt cannot be reset, so Luna attempt 2, S2–S5, the
+compiled fixture, and the bank-09 replay did not start.
+
+B-T0-R3 is diagnostic `DEFERRED-MEASUREMENT`, not an architecture
+falsification. Do not retry or land the rejected source. Proceed to the
+paste-ready A-prime staged-refinement goal from the formally sufficient
+imported-anchor boundary: independent anchor provenance plus a kernel-checked
+copy-then-`rfl` root-exposure theorem. T0 is outside that proof trust base.
+Wave-9/H1 remain DEFERRED and not falsified; product stays **24/24**, Universal
+Lift **6/7**, bank-09 UL trusted-digest-only, free leaf hard-deferred-by-proof,
+symbolic CEK not started, and `.prop`/`.exec` absent. Dossier:
+`lode/critical-review/bank09-prefix-emitter-r3-2026-08-10/`; receipt:
+`test/blaster_evidence/bank-09-t0-r3-prefix-emitter.json`.
+
+---
+
 ## 2026-08-09 wave-11C structured CEK trace — DEFERRED at Stage 0
 
 The read-only architecture gate found that the exact preserved bank-09 `.prop`

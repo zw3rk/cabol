@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "bank-09-t0-r3-prefix-emitter",
+  "date": "2026-08-10",
+  "classification": "DEFERRED-MEASUREMENT",
+  "valid": false,
+  "falsified": false,
+  "newValidOrFalsifiedClaim": false,
+  "controllerBranch": "audit/2026-06-17-findings",
+  "laneBase": "75edfa6f57a205caa20293b3fea91bdfcaf7cb93",
+  "laneBranch": "blaster/bank09-prefix-trace-r3-20260810",
+  "stage0": {
+    "status": "PASS",
+    "workOrderSha256": "4c53d66f8df007be2431bf7f20f02dfd2f7aa8b2c319664a3ab8743b5a63e48f",
+    "workspaceSnapshotSha256": "578a14c4b4a4d43fe643e35408f50ee1a4ffd06cbf8b85ccd8bc11fcd23f389a",
+    "finalReviewer": {
+      "model": "gpt-5.6-sol",
+      "effort": "xhigh",
+      "mode": "read-only",
+      "verdict": "PASS",
+      "responseSha256": "f2d9da21e25ad868858205e76ba8415566c8de5cb31b59b39f5c24c1ba1235ed"
+    },
+    "acceptanceSha256": "c849066c564ea099ded64fa8ca8e327255b175bde26d05d575e65202c821dbb5"
+  },
+  "lunaAttempt1": {
+    "adapter": "dispatch-codex.sh",
+    "model": "gpt-5.6-luna",
+    "mode": "impl",
+    "effort": "high",
+    "outerTimeoutSeconds": 1800,
+    "dispatcherExit": 0,
+    "accepted": false,
+    "responseSha256": "b1e1bbae2d6c3493832170c242faca493695945387b4672469167e32641dd5a6",
+    "managerReviewSha256": "a7f2732f6d31c21b2f94a3faf77017176253f7ae80d2101b2f69cdf105f621d2",
+    "firstFrontier": "S1 command environment and process-law failure before any Lean process launched",
+    "redFirstObserved": false,
+    "chargedCommands": [
+      {
+        "slot": "s1-green",
+        "exit": 127,
+        "ledgerSha256": "797e88b4fdfd8c55a6a052023d4e57885bcf160840a8ede7d31307d29d33cd4c"
+      },
+      {
+        "slot": "s1-repair",
+        "exit": 127,
+        "ledgerSha256": "c5388422d66ac16e8d5fcffe05cd2add97c18a80eefef08b51387fbfac78a04d"
+      }
+    ],
+    "leanActuallyLaunched": false,
+    "acceptedFiles": [],
+    "acceptedCommits": []
+  },
+  "recovery": {
+    "architectureStatus": "PASS",
+    "workOrderSha256": "184be433b85907d054f465d4eb6881c368ae7dbe1e8c7578ede347a75f6077fd",
+    "finalReviewerResponseSha256": "2b38625a6600ffc7b6830dba3c2ec3d2e2d6f8078aa5a14ded894105736d66dd",
+    "acceptanceSha256": "0fffb67f9f36972600ffbd387b2efa02cdcdeba855920a1026c439610b6dfb16",
+    "preflight": {
+      "status": "FAIL-CLOSED",
+      "topLevelExit": 2,
+      "innerNixExit": 0,
+      "invokedLean": false,
+      "oracleMatch": false,
+      "reason": "flake shell-hook banner on stdout and dirty-tree warning on stderr violated the exact approved oracle",
+      "receiptBytes": 2527,
+      "receiptSha256": "506672a748e1bc667a441d9969f93fdaad34554878794e384f20719347d00726",
+      "failureMemoSha256": "81c62c35b55c905bd7ef544b64b49c9d22cd8a027ed46910e7b831785f93caa3",
+      "exclusiveReceiptMayBeRetried": false
+    },
+    "lunaAttempt2Dispatched": false,
+    "remainingS1ChargesConsumed": 0
+  },
+  "downstream": {
+    "s2": "not-started",
+    "s3": "not-started",
+    "s4": "not-started",
+    "s5Bank09Replay": "not-started",
+    "compiledFixture": "absent",
+    "prefixArtifact": "absent",
+    "prefixReceipt": "absent",
+    "productImplementation": "not-accepted"
+  },
+  "aPrime": {
+    "formallyDecoupledFromT0": true,
+    "traceInProofTrustBase": false,
+    "acceptedPrerequisite": "independently revalidated imported anchor plus kernel-checked copy-then-rfl root exposure"
+  },
+  "claimBoundary": {
+    "wave9": "DEFERRED",
+    "h1": "DEFERRED; not falsified",
+    "symbolicCekEngine": "not-started",
+    "propExecBridge": "absent",
+    "productClosed": "24/24 unchanged",
+    "universalLiftRebuild": "6/7 unchanged",
+    "bank09UniversalLift": "trusted-digest-only",
+    "freeLeaf": "hard-deferred-by-proof",
+    "newValidOrFalsifiedClaim": false
+  },
+  "dossier": "lode/critical-review/bank09-prefix-emitter-r3-2026-08-10/README.md",
+  "noPushOrDeployment": true
+}

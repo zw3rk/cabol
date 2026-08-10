@@ -1,0 +1,7 @@
+/- Connected fixture hooks are compiled into the generated PreProcess module.
+   Production never selects a fixture fault. -/
+
+def cabolPrefixFixtureFaultFromEnv : CabolPrefixObs.CabolFixtureFault :=
+  .none
+
+def cabolPrefixFixtureProp : Nat := 6

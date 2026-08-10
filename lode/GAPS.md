@@ -1,3 +1,24 @@
+## 2026-08-10 B-T0-R3 prefix emitter — DEFERRED-MEASUREMENT
+
+The B-prime origin-bound prefix architecture passed independent S0 review, but
+the implementation did not pass S1. Luna attempt 1 consumed two charged slots
+with exit 127 because the frozen PATH lacked `lake`; no Lean process launched,
+the initial red was skipped, and independent review rejected the candidate's
+installed-body digest, failure schema, charged harness, and Make seam.
+
+An independently accepted recovery preserved the failed ledgers and original
+process deviation. Its exact non-Lean Nix preflight found all expected tool
+paths but failed the frozen stdout/stderr oracle on the flake shell-hook banner
+and dirty-tree warning. The exclusive failure receipt bars retry. Luna attempt
+2, S2–S5, the compiled fixture, prefix artifact, and bank-09 replay are absent.
+
+Do not land or repair the rejected source in product code. B-T0 is diagnostic
+and not a formal prerequisite for A-prime. The next independently actionable
+formal item is the paste-ready A-prime staged-refinement goal, starting from
+independent imported-anchor provenance and a kernel-checked copy-then-`rfl`
+root exposure. Wave-9/H1 remain DEFERRED, not falsified. See
+`lode/critical-review/bank09-prefix-emitter-r3-2026-08-10/`.
+
 ## 2026-08-09 wave-11C structured CEK trace — DEFERRED at Stage 0
 
 The exact pinned bank-09 product stops specialized preparation at

@@ -1,0 +1,3 @@
+DRY-RUN update: lake update
+DRY-RUN build CabolBlaster.Diagnostics: lake build CabolBlaster.Diagnostics
+✓ Blaster manifest Lake targets complete: CabolBlaster.Diagnostics

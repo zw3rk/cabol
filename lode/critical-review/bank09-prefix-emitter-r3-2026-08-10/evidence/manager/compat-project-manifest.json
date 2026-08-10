@@ -1,0 +1,6 @@
+{
+  "lean": {
+    "rootTarget": "CabolBlaster",
+    "buildTargets": ["CabolBlaster.Diagnostics"]
+  }
+}
