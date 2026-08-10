@@ -3,6 +3,10 @@ open OUnit2
 module V2 = Cabol_pascard.Canonical_v2
 module S = Cabol_pascard.Surface_ast
 module P = Cabol_pascard.Pascore
+module Eval = Cabol_backend.Eval_reference
+module U = Cabol_uplc.Uplc_ast
+module Fx = Cabol_kernel.Sc_fixture
+module Source_map = Cabol_backend.Source_map_v3
 
 let source =
   {|program CanonicalRecoveryVaultV2;
@@ -45,6 +49,409 @@ let diagnostic code diagnostics =
   match List.find_opt (fun (d : S.diagnostic) -> d.S.code = code) diagnostics with
   | Some diagnostic -> diagnostic
   | None -> assert_failure ("missing diagnostic " ^ code)
+
+let contains text needle =
+  let rec loop index =
+    if index + String.length needle > String.length text then false
+    else if String.sub text index (String.length needle) = needle then true
+    else loop (index + 1)
+  in
+  String.length needle = 0 || loop 0
+
+let compiled_artifact label outcome =
+  match outcome.Cabol_backend.Compile.artifacts with
+  | Some artifact -> artifact
+  | None ->
+      assert_failure
+        (label ^ ": "
+        ^ String.concat "\n"
+            (List.map Cabol_backend.Diagnostic.to_string
+               outcome.Cabol_backend.Compile.diagnostics))
+
+let encoded text =
+  let buffer = Buffer.create (String.length text * 3) in
+  String.iter (fun c -> Printf.bprintf buffer "x%02x" (Char.code c)) text;
+  Buffer.contents buffer
+
+let source_map_name_for stable_name name =
+  name = stable_name || contains name (encoded stable_name)
+
+let assert_typed_rejected label typed =
+  let outcome =
+    V2.compile_typed ~filename:"recovery-v2.pascard" ~source typed
+  in
+  assert_equal ~msg:(label ^ ": artifacts") None
+    outcome.Cabol_backend.Compile.artifacts;
+  assert_bool (label ^ ": actionable diagnostic")
+    (Cabol_backend.Diagnostic.has_error outcome.Cabol_backend.Compile.diagnostics)
+
+let with_case_arms typed transform =
+  match typed.P.body with
+  | [ P.V2_case { scrutinee; action; arms; default; span } ] ->
+      { typed with
+        P.body =
+          [ P.V2_case
+              { scrutinee; action; arms = transform arms; default; span } ] }
+  | _ -> assert_failure "expected one typed FC05 case"
+
+let map_claim_body typed transform =
+  with_case_arms typed (fun arms ->
+      let arms =
+        List.map
+          (fun (arm : P.v2_case_arm) ->
+            if String.equal arm.P.constructor.P.spelling "Claim" then
+              { arm with P.body = transform arm.P.body }
+            else arm)
+          arms
+      in
+      arms)
+
+let spending_data ~redeemer ~signatories ~validity_lower ~outputs =
+  Fx.to_script_context_data
+    ~output_addrs:outputs ~signatories ~validity_lower
+    (Fx.Spending
+       { tx_id = "fc05-v2"; out_index = 0; redeemer_int = redeemer;
+         deadline_posix_ms = 0; lovelace_have = 100; lovelace_need = 0;
+         datum_beneficiary = "beneficiary" })
+
+let replace_at index value values =
+  let rec loop index = function
+    | [] -> None
+    | _ :: rest when index = 0 -> Some (value :: rest)
+    | head :: rest when index > 0 ->
+        (match loop (index - 1) rest with
+         | None -> None
+         | Some rest -> Some (head :: rest))
+    | _ -> None
+  in
+  loop index values
+
+let alter_txinfo_field field value data =
+  match data with
+  | U.Constr (context_tag,
+              [ U.Constr (txinfo_tag, fields); redeemer; purpose ]) ->
+      (match replace_at field value fields with
+       | Some fields ->
+           U.Constr (context_tag,
+             [ U.Constr (txinfo_tag, fields); redeemer; purpose ])
+       | None -> data)
+  | _ -> data
+
+let alter_context_tag tag = function
+  | U.Constr (_, fields) -> U.Constr (tag, fields)
+  | data -> data
+
+let alter_context_fields transform = function
+  | U.Constr (context_tag, fields) -> U.Constr (context_tag, transform fields)
+  | data -> data
+
+let alter_redeemer value = function
+  | U.Constr (context_tag, [ txinfo; _; purpose ]) ->
+      U.Constr (context_tag, [ txinfo; value; purpose ])
+  | data -> data
+
+let drop_at index values =
+  let rec loop index = function
+    | [] -> []
+    | _ :: rest when index = 0 -> rest
+    | head :: rest when index > 0 -> head :: loop (index - 1) rest
+    | values -> values
+  in
+  loop index values
+
+let alter_txinfo_tag tag = function
+  | U.Constr (context_tag,
+              [ U.Constr (_, fields); redeemer; purpose ]) ->
+      U.Constr (context_tag, [ U.Constr (tag, fields); redeemer; purpose ])
+  | data -> data
+
+let expect_unit label = function
+  | Eval.Success (Eval.VConst U.Unit) -> ()
+  | Eval.Failure message -> assert_failure (label ^ " rejected: " ^ message)
+  | Eval.Unsupported message -> assert_failure (label ^ " unsupported: " ^ message)
+  | Eval.Success _ -> assert_failure (label ^ " returned non-unit success")
+
+let expect_failure label = function
+  | Eval.Failure _ -> ()
+  | Eval.Unsupported message -> assert_failure (label ^ " unsupported: " ^ message)
+  | Eval.Success _ -> assert_failure (label ^ " unexpectedly accepted")
+
+let test_backend_artifact_map_and_public_parity _ =
+  let value = parsed source in
+  let from_source =
+    V2.compile_source ~filename:"recovery-v2.pascard" source
+  in
+  let from_typed =
+    V2.compile_typed ~filename:"recovery-v2.pascard"
+      ~source value.typed
+  in
+  let first = compiled_artifact "compile_source" from_source in
+  let second = compiled_artifact "compile_typed" from_typed in
+  assert_equal first.uplc_program second.uplc_program;
+  assert_equal first.uplc_text second.uplc_text;
+  assert_equal first.uplc_compact_text second.uplc_compact_text;
+  assert_equal first.source_map_v3 second.source_map_v3;
+  assert_equal first.structural_report second.structural_report;
+  assert_equal first.build_fingerprint second.build_fingerprint;
+  assert_equal first.residual_mode second.residual_mode;
+  assert_equal (Some Cabol_backend.Backend_artifacts.Residual)
+    first.residual_mode;
+  let () =
+    match first.source_map_v3 with
+   | None -> assert_failure "v2 FC05 source map is missing"
+   | Some source_map ->
+       let decoded =
+         match Source_map.decode ~empty_policy:Source_map.Require_nonempty source_map with
+         | Ok decoded -> decoded
+         | Error error ->
+             assert_failure (Source_map.error_to_string error)
+       in
+       let stable_names =
+         [ "fc05.redeemer.projection"; "fc05.case.dispatch";
+           "fc05.claim.signer"; "fc05.claim.validity";
+           "fc05.claim.paid.loop"; "fc05.claim.paid.projection";
+           "fc05.claim.paid.filter"; "fc05.claim.paid.sum";
+           "fc05.claim.paid.threshold"; "fc05.claim.paid.overflow";
+           "fc05.cancel.signer" ]
+       in
+       let assert_mapping_at stable_name (span : S.span) =
+         assert_bool ("source map missing exact " ^ stable_name)
+           (List.exists
+              (fun mapping ->
+                String.equal mapping.Source_map.source "recovery-v2.pascard"
+                && source_map_name_for stable_name mapping.Source_map.name
+                && mapping.Source_map.original_line = span.S.start_pos.line - 1
+                && mapping.Source_map.original_column = span.S.start_pos.column)
+              decoded.named_mappings)
+       in
+       List.iter
+         (fun stable_name ->
+           assert_bool ("source map missing " ^ stable_name ^ " names="
+                        ^ String.concat "," decoded.mapped_names)
+             (List.exists
+                (fun mapping ->
+                  String.equal mapping.Source_map.source "recovery-v2.pascard"
+                  && source_map_name_for stable_name mapping.Source_map.name)
+                decoded.named_mappings))
+         stable_names;
+       (match value.typed.P.body with
+        | [ P.V2_case { scrutinee; span = case_span; _ } ] ->
+            assert_mapping_at "fc05.redeemer.projection"
+              (match scrutinee with
+               | P.Context_redeemer { projection_span; _ } -> projection_span
+               | _ -> assert_failure "missing typed redeemer projection");
+            assert_mapping_at "fc05.case.dispatch" case_span
+        | _ -> assert_failure "missing typed FC05 case for source map");
+       (match value.typed.P.body with
+        | [ P.V2_case { arms; _ } ] ->
+            List.iter
+              (fun (arm : P.v2_case_arm) ->
+                let label =
+                  if String.equal arm.P.constructor.P.spelling "Claim" then
+                    "claim"
+                  else "cancel"
+                in
+                match arm.P.body with
+                | P.V2_require (P.V2_signed_by _, signer_span) :: rest ->
+                    assert_mapping_at ("fc05." ^ label ^ ".signer") signer_span;
+                    (match label, rest with
+                     | "claim",
+                       P.V2_require
+                         (P.V2_validity_starts_at_or_after _, validity_span)
+                       :: P.V2_require
+                            (P.V2_value_paid_to_at_least _, paid_span) :: _ ->
+                         assert_mapping_at "fc05.claim.validity" validity_span;
+                         assert_mapping_at "fc05.claim.paid.loop" paid_span
+                     | _ -> ())
+                | _ -> assert_failure (label ^ " arm has no signer"))
+              arms
+        | _ -> assert_failure "missing typed FC05 arms for source map")
+       in
+  ignore value
+
+let test_backend_live_evaluation_matrix _ =
+  let artifact =
+    compiled_artifact "live compile"
+      (V2.compile_source ~filename:"recovery-v2.pascard" source)
+  in
+  let fingerprint = artifact.build_fingerprint in
+  let retained () = assert_equal fingerprint artifact.build_fingerprint in
+  let claim outputs signers lower =
+    spending_data ~redeemer:0 ~signatories:signers ~validity_lower:lower ~outputs
+  in
+  let cancel =
+    spending_data ~redeemer:1 ~signatories:[ "custodian" ] ~validity_lower:0
+      ~outputs:[ ("not-claim", 0) ]
+  in
+  let accept label data =
+    retained (); expect_unit label (Eval.evaluate_validator_with_data artifact data); retained ()
+  in
+  let reject label data =
+    retained (); expect_failure label (Eval.evaluate_validator_with_data artifact data); retained ()
+  in
+  accept "claim" (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000);
+  reject "wrong signer" (claim [ ("beneficiary", 40) ] [ "custodian" ] 1000);
+  reject "missing signer" (claim [ ("beneficiary", 40) ] [] 1000);
+  reject "early validity" (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 999);
+  reject "underpayment" (claim [ ("beneficiary", 39) ] [ "beneficiary" ] 1000);
+  reject "wrong address" (claim [ ("custodian", 40) ] [ "beneficiary" ] 1000);
+  reject "ninth output"
+    (claim (List.init 9 (fun _ -> ("beneficiary", 5))) [ "beneficiary" ] 1000);
+  reject "malformed Claim-only schema"
+    (alter_txinfo_field 2 (U.DataList [ U.I Z.zero ])
+       (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
+  accept "cancel" cancel;
+  accept "cancel lazy over malformed outputs"
+    (alter_txinfo_field 2 (U.B (Bytes.of_string "malformed")) cancel);
+  accept "cancel lazy over malformed validity"
+    (alter_txinfo_field 7 (U.B (Bytes.of_string "malformed")) cancel);
+  reject "missing custodian"
+    (spending_data ~redeemer:1 ~signatories:[] ~validity_lower:0
+       ~outputs:[ ("not-claim", 0) ]);
+  reject "unknown tag"
+    (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000
+     |> alter_redeemer (U.I (Z.of_int 2)));
+  reject "non-integer redeemer"
+    (alter_redeemer (U.B (Bytes.of_string "not-an-integer"))
+       (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
+  reject "wrong ScriptContext constructor"
+    (alter_context_tag Z.one (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
+  reject "missing ScriptContext field"
+    (alter_context_fields (drop_at 2)
+       (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
+  reject "extra ScriptContext field"
+    (alter_context_fields (fun fields -> fields @ [ U.I Z.zero ])
+       (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
+  reject "wrong TxInfo constructor"
+    (alter_txinfo_tag Z.one (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000))
+
+let test_constructor_order_is_semantic _ =
+  let swapped = Str.global_replace (Str.regexp "(Claim, Cancel)")
+      "(Cancel, Claim)" source
+  in
+  let swapped = Str.global_replace (Str.regexp "  Claim: begin")
+      "  Claim: begin" swapped in
+  let nominal = compiled_artifact "nominal compile"
+      (V2.compile_source ~filename:"recovery-v2.pascard" source)
+  in
+  let reversed = compiled_artifact "swapped compile"
+      (V2.compile_source ~filename:"recovery-v2.pascard"
+         swapped)
+  in
+  assert_bool "constructor order changes artifact"
+    (nominal.build_fingerprint <> reversed.build_fingerprint);
+  expect_unit "swapped Cancel tag 0"
+    (Eval.evaluate_validator_with_data reversed
+       (spending_data ~redeemer:0 ~signatories:[ "custodian" ]
+          ~validity_lower:0 ~outputs:[ ("not-claim", 0) ]));
+  expect_unit "swapped Claim tag 1"
+    (Eval.evaluate_validator_with_data reversed
+       (spending_data ~redeemer:1 ~signatories:[ "beneficiary" ]
+          ~validity_lower:1000 ~outputs:[ ("beneficiary", 40) ]))
+
+let test_public_typed_boundary_rejects_forged_tag _ =
+  let value = parsed source in
+  let action = List.hd value.typed.P.actions in
+  let constructors =
+    match action.P.constructors with
+    | first :: rest -> { first with P.tag = 1 } :: rest
+    | [] -> assert_failure "RecoveryAction has no constructors"
+  in
+  let typed = { value.typed with P.actions = [ { action with P.constructors } ] } in
+  assert_typed_rejected "forged typed tag" typed
+
+let test_literal_identity_is_byte_sensitive _ =
+  let mixed_source =
+    Str.global_replace (Str.regexp "SignedBy(beneficiary)")
+      "SignedBy(Beneficiary)" source
+  in
+  let source_outcome =
+    V2.compile_source ~filename:"recovery-v2.pascard" mixed_source
+  in
+  assert_equal None source_outcome.Cabol_backend.Compile.artifacts;
+  let mixed_typed =
+    map_claim_body (parsed source).typed (function
+      | P.V2_require
+          (P.V2_signed_by ({ signer = _; _ } as predicate), span) :: rest ->
+          P.V2_require
+            (P.V2_signed_by { predicate with signer = "Beneficiary" }, span)
+          :: rest
+      | _ -> assert_failure "unexpected Claim shape")
+  in
+  assert_typed_rejected "forged mixed-case typed literal" mixed_typed
+
+let test_public_typed_boundary_rejects_forged_identity _ =
+  let value = parsed source in
+  let action = List.hd value.typed.P.actions in
+  let forged_owner =
+    match action.P.constructors with
+    | first :: rest ->
+        { first with P.owner = { first.P.owner with P.kind = P.Variant } }
+        :: rest
+    | [] -> assert_failure "RecoveryAction has no constructors"
+  in
+  assert_typed_rejected "forged owner kind"
+    { value.typed with P.actions = [ { action with P.constructors = forged_owner } ] };
+  let forged_constructor_span =
+    match action.P.constructors with
+    | first :: rest -> { first with P.span = action.P.span } :: rest
+    | [] -> assert_failure "RecoveryAction has no constructors"
+  in
+  assert_typed_rejected "forged constructor span"
+    { value.typed with
+      P.actions = [ { action with P.constructors = forged_constructor_span } ] };
+  let forged_arm_constructor =
+    with_case_arms value.typed (fun arms ->
+        match arms with
+        | first :: rest ->
+            { first with
+              P.constructor =
+                { first.P.constructor with P.span = value.typed.P.span } }
+            :: rest
+        | [] -> assert_failure "FC05 case has no arms")
+  in
+  assert_typed_rejected "forged arm constructor span" forged_arm_constructor
+
+let test_public_typed_boundary_rejects_forged_source_provenance _ =
+  let value = parsed source in
+  let forged_arm_span =
+    with_case_arms value.typed (fun arms ->
+        match arms with
+        | first :: rest -> { first with P.span = value.typed.P.span } :: rest
+        | [] -> assert_failure "FC05 case has no arms")
+  in
+  assert_typed_rejected "forged arm span" forged_arm_span;
+  let invalid_location =
+    map_claim_body value.typed (function
+      | P.V2_require
+          (P.V2_signed_by predicate, span) :: rest ->
+          let bad_span =
+            { span with
+              S.start_pos =
+                S.make_position ~offset:(String.length source + 1)
+                  ~line:999999 ~column:999999 }
+          in
+          P.V2_require (P.V2_signed_by predicate, bad_span) :: rest
+      | _ -> assert_failure "unexpected Claim shape")
+  in
+  assert_typed_rejected "out-of-range typed position" invalid_location;
+  let unrelated_source =
+    Str.global_replace (Str.regexp "CanonicalRecoveryVaultV2") "OtherVault" source
+  in
+  let unrelated =
+    V2.compile_typed ~filename:"recovery-v2.pascard" ~source:unrelated_source
+      value.typed
+  in
+  assert_equal None unrelated.Cabol_backend.Compile.artifacts;
+  assert_bool "unrelated source has actionable diagnostic"
+    (Cabol_backend.Diagnostic.has_error unrelated.Cabol_backend.Compile.diagnostics);
+  let filename_mismatch =
+    V2.compile_typed ~filename:"different.pascard" ~source value.typed
+  in
+  assert_equal None filename_mismatch.Cabol_backend.Compile.artifacts;
+  assert_bool "filename mismatch has actionable diagnostic"
+    (Cabol_backend.Diagnostic.has_error
+       filename_mismatch.Cabol_backend.Compile.diagnostics)
 
 let test_typed_action_case _ =
   let value = parsed source in
@@ -178,6 +585,20 @@ let test_diagnostics _ =
     (Str.regexp "(Claim, Cancel)") "(Claim, Cancel, Other)" source) "PASC-P5-E020";
   check_code "extra arm" (Str.global_replace
     (Str.regexp "  Cancel: begin") "  Other: begin" source) "PASC-P5-E017"
+  ; check_code "negative deadline"
+      (Str.global_replace (Str.regexp "StartsAtOrAfter(1000)")
+         "StartsAtOrAfter(-1)" source) "PASC-P5-E009";
+    check_code "negative payout"
+      (Str.global_replace (Str.regexp "ValuePaidToAtLeast(beneficiary, 40)")
+         "ValuePaidToAtLeast(beneficiary, -1)" source) "PASC-P5-E009";
+    check_code "out-of-range deadline"
+      (Str.global_replace (Str.regexp "StartsAtOrAfter(1000)")
+         "StartsAtOrAfter(999999999999999999999999999999999999999999)" source)
+      "PASC-P5-E009";
+    check_code "out-of-range payout"
+      (Str.global_replace (Str.regexp "ValuePaidToAtLeast(beneficiary, 40)")
+         "ValuePaidToAtLeast(beneficiary, 999999999999999999999999999999999999999999)"
+         source) "PASC-P5-E009"
 
 let test_declaration_order_is_typed _ =
   let swapped = Str.global_replace (Str.regexp "(Claim, Cancel)") "(Cancel, Claim)" source in
@@ -277,13 +698,139 @@ let test_missing_arm_location _ =
   assert_equal 3 found.S.primary.S.start_pos.line;
   assert_equal 1 found.S.primary.S.start_pos.column
 
-let test_backend_is_explicitly_unsupported _ =
+let test_backend_emits_artifact _ =
   let outcome = V2.compile_source ~filename:"recovery-v2.pascard" source in
-  assert_equal None outcome.Cabol_backend.Compile.artifacts;
-  match outcome.Cabol_backend.Compile.diagnostics with
-  | diagnostic :: _ ->
-      assert_equal "PASC-P5-E022" diagnostic.Cabol_backend.Diagnostic.code
-  | [] -> assert_failure "FC05 admission unexpectedly produced no diagnostic"
+  match outcome.Cabol_backend.Compile.artifacts with
+  | Some artifact ->
+      assert_bool "FC05 artifact has UPLC" (String.length artifact.uplc_text > 0);
+      assert_bool "FC05 artifact has a source map"
+        (Option.is_some artifact.source_map_v3);
+      assert_bool "FC05 artifact has no error diagnostics"
+        (not (Cabol_backend.Diagnostic.has_error
+                outcome.Cabol_backend.Compile.diagnostics))
+  | None ->
+      assert_failure
+        ("FC05 lowering did not produce an artifact: "
+        ^ String.concat "\n"
+            (List.map Cabol_backend.Diagnostic.to_string
+               outcome.Cabol_backend.Compile.diagnostics))
+
+let source_with_nominals ~action ~claim ~cancel =
+  source
+  |> Str.global_replace (Str.regexp "RecoveryAction") action
+  |> Str.global_replace (Str.regexp "Claim") claim
+  |> Str.global_replace (Str.regexp "Cancel") cancel
+
+let assert_source_compiles label source =
+  let outcome = V2.compile_source ~filename:"recovery-v2.pascard" source in
+  match outcome.Cabol_backend.Compile.artifacts with
+  | Some artifact ->
+      assert_bool (label ^ ": lowered UPLC")
+        (String.length artifact.uplc_text > 0);
+      assert_bool (label ^ ": source map")
+        (Option.is_some artifact.source_map_v3);
+      outcome
+  | None ->
+      assert_failure
+        (label ^ ": compile_source rejected nominal spelling: "
+        ^ String.concat "\n"
+            (List.map Cabol_backend.Diagnostic.to_string
+               outcome.Cabol_backend.Compile.diagnostics))
+
+let assert_source_rejected label expected_code source =
+  let outcome = V2.compile_source ~filename:"recovery-v2.pascard" source in
+  assert_equal ~msg:(label ^ ": artifacts") None
+    outcome.Cabol_backend.Compile.artifacts;
+  assert_bool (label ^ ": actionable diagnostic")
+    (Cabol_backend.Diagnostic.has_error outcome.Cabol_backend.Compile.diagnostics);
+  assert_bool (label ^ ": existing diagnostic code")
+    (List.exists
+       (fun (diagnostic : Cabol_backend.Diagnostic.t) ->
+         String.equal diagnostic.code expected_code)
+       outcome.Cabol_backend.Compile.diagnostics)
+
+let test_compile_source_accepts_normalized_nominals _ =
+  let spellings =
+    [ "lower RecoveryAction", "recoveryaction", "Claim", "Cancel";
+      "upper RecoveryAction", "RECOVERYACTION", "Claim", "Cancel";
+      "mixed RecoveryAction", "rEcOvErYaCtIoN", "Claim", "Cancel";
+      "lower Claim", "RecoveryAction", "claim", "Cancel";
+      "upper Claim", "RecoveryAction", "CLAIM", "Cancel";
+      "mixed Claim", "RecoveryAction", "cLaIm", "Cancel";
+      "lower Cancel", "RecoveryAction", "Claim", "cancel";
+      "upper Cancel", "RecoveryAction", "Claim", "CANCEL";
+      "mixed Cancel", "RecoveryAction", "Claim", "cAnCeL";
+      "all mixed", "rEcOvErYaCtIoN", "claim", "CANCEL" ]
+  in
+  List.iter
+    (fun (label, action, claim, cancel) ->
+      ignore
+        (assert_source_compiles label
+           (source_with_nominals ~action ~claim ~cancel)))
+    spellings
+
+let test_normalized_nominals_retain_provenance _ =
+  let action_name = "rEcOvErYaCtIoN" in
+  let claim_name = "cLaIm" in
+  let cancel_name = "CANCEL" in
+  let mixed = source_with_nominals ~action:action_name ~claim:claim_name
+      ~cancel:cancel_name in
+  ignore (assert_source_compiles "provenance" mixed);
+  let value = parsed mixed in
+  let surface_action = List.hd value.surface.S.actions in
+  let typed_action = List.hd value.typed.P.actions in
+  assert_equal action_name surface_action.S.name.S.spelling;
+  assert_equal action_name typed_action.P.spelling;
+  assert_equal surface_action.S.span typed_action.P.span;
+  assert_equal [ claim_name; cancel_name ]
+    (List.map (fun (constructor : S.ident) -> constructor.S.spelling)
+       surface_action.S.constructors);
+  assert_equal [ claim_name; cancel_name ]
+    (List.map
+       (fun (constructor : P.v2_action_constructor) ->
+         constructor.P.spelling)
+       typed_action.P.constructors);
+  List.iter2
+    (fun (surface_constructor : S.ident)
+         (typed_constructor : P.v2_action_constructor) ->
+      assert_equal surface_constructor.S.span typed_constructor.P.span;
+      assert_equal surface_action.S.span typed_constructor.P.owner.P.span)
+    surface_action.S.constructors typed_action.P.constructors;
+  match value.surface.S.body, value.typed.P.body with
+  | [ S.V2_case { scrutinee = S.Context_redeemer { action_type; _ }; arms; _ } ],
+    [ P.V2_case
+        { scrutinee = P.Context_redeemer { action_type = typed_action_type; _ };
+          arms = typed_arms; _ } ] ->
+      assert_equal action_name action_type.S.spelling;
+      assert_equal action_name typed_action_type.P.spelling;
+      assert_equal surface_action.S.span typed_action_type.P.span;
+      List.iter2
+        (fun (surface_arm : S.v2_case_arm)
+             (typed_arm : P.v2_case_arm) ->
+          assert_equal surface_arm.S.span typed_arm.P.span;
+          assert_equal surface_arm.S.label.S.spelling
+            typed_arm.P.constructor.P.spelling;
+          let declaration_constructor =
+            List.find
+              (fun (constructor : S.ident) ->
+                constructor.S.spelling = surface_arm.S.label.S.spelling)
+              surface_action.S.constructors
+          in
+          assert_equal declaration_constructor.S.span
+            typed_arm.P.constructor.P.span)
+        arms typed_arms
+  | _ -> assert_failure "normalized source did not produce one typed case"
+
+let test_compile_source_rejects_nominal_near_misses _ =
+  assert_source_rejected "RecoveryActions" "PASC-P5-E016"
+    (source_with_nominals ~action:"RecoveryActions" ~claim:"Claim"
+       ~cancel:"Cancel");
+  assert_source_rejected "Claimed" "PASC-P5-E016"
+    (source_with_nominals ~action:"RecoveryAction" ~claim:"Claimed"
+       ~cancel:"Cancel");
+  assert_source_rejected "Cancelled" "PASC-P5-E016"
+    (source_with_nominals ~action:"RecoveryAction" ~claim:"Claim"
+       ~cancel:"Cancelled")
 
 let suite =
   "recovery-vault-v2" >:::
@@ -296,6 +843,20 @@ let suite =
     "case separators" >:: test_case_separators;
     "eof filename" >:: test_eof_diagnostic_retains_filename;
     "missing arm location" >:: test_missing_arm_location;
-    "unsupported lowering is explicit" >:: test_backend_is_explicitly_unsupported ]
+    "backend emits artifact" >:: test_backend_emits_artifact;
+    "compile_source normalized nominals" >::
+      test_compile_source_accepts_normalized_nominals;
+    "normalized nominal provenance" >::
+      test_normalized_nominals_retain_provenance;
+    "compile_source nominal near misses" >::
+      test_compile_source_rejects_nominal_near_misses;
+    "artifact map and public parity" >:: test_backend_artifact_map_and_public_parity;
+    "live evaluation matrix" >:: test_backend_live_evaluation_matrix;
+    "constructor order is semantic" >:: test_constructor_order_is_semantic;
+    "typed boundary rejects forged tag" >:: test_public_typed_boundary_rejects_forged_tag;
+    "literal identity is byte-sensitive" >:: test_literal_identity_is_byte_sensitive;
+    "typed boundary rejects forged identity" >:: test_public_typed_boundary_rejects_forged_identity;
+    "typed boundary rejects forged provenance" >::
+      test_public_typed_boundary_rejects_forged_source_provenance ]
 
 let () = run_test_tt_main suite

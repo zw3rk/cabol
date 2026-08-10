@@ -171,6 +171,484 @@ let finite_int ~code ~label span value =
           Printf.sprintf "%s at %s:%d:%d is outside the finite backend integer range"
             label span.S.filename span.S.start_pos.line span.S.start_pos.column }
 
+let valid_identifier value =
+  let is_first c =
+    (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c = '_'
+  in
+  let is_rest c = is_first c || (c >= '0' && c <= '9') || c = '-' in
+  String.length value > 0 && is_first value.[0]
+  && String.for_all is_rest value
+
+(* Keep this policy identical to Surface_resolve: nominal identifiers are
+   looked up with ASCII case-folding, while their original spellings remain
+   stored for provenance and strict identity checks. *)
+let same_normalized_nominal_identifier left right =
+  String.equal (String.lowercase_ascii left) (String.lowercase_ascii right)
+
+let fc05_error code message : (('a), F.error) result =
+  Error { F.code; message }
+
+let finite_nonnegative_int ~code ~label span value =
+  if Z.sign value < 0 then
+    fc05_error code
+      (Printf.sprintf "%s at %s:%d:%d must be non-negative" label
+         span.S.filename span.S.start_pos.line span.S.start_pos.column)
+  else finite_int ~code ~label span value
+
+let same_context (expected : P.binding) (actual : P.binding) =
+  actual.P.id = expected.P.id
+  && String.equal actual.P.spelling expected.P.spelling
+  && actual.P.typ = expected.P.typ
+  && actual.P.immutable
+  && actual.P.declaration_span = expected.P.declaration_span
+
+type fc05_entry = {
+  context : P.binding;
+  context_span : S.span;
+  projection_span : S.span;
+  action_type : P.nominal;
+  span : S.span;
+}
+
+type fc05_plan = {
+  context : P.binding;
+  entry : fc05_entry;
+  case_span : S.span;
+  claim_constructor : P.v2_action_constructor;
+  cancel_constructor : P.v2_action_constructor;
+  claim_tag : int;
+  cancel_tag : int;
+  beneficiary : string;
+  custodian : string;
+  deadline : int;
+  minimum_payout : int;
+  claim_signer_span : S.span;
+  claim_validity_span : S.span;
+  claim_paid_span : S.span;
+  claim_terminal_span : S.span;
+  cancel_signer_span : S.span;
+  cancel_terminal_span : S.span;
+}
+
+let same_nominal (left : P.nominal) (right : P.nominal) =
+  left.P.id = right.P.id
+  && String.equal left.P.spelling right.P.spelling
+  && left.P.kind = right.P.kind
+  && left.P.span = right.P.span
+
+let canonical_action_owner (action : P.v2_action) : P.nominal =
+  { P.id = action.P.id; spelling = action.P.spelling; kind = P.Enum;
+    span = action.P.span }
+
+let action_owner (action : P.v2_action) =
+  match action.P.constructors with
+  | constructor :: _ -> Some constructor.P.owner
+  | [] -> None
+
+let same_action_owner (action : P.v2_action) (owner : P.nominal) =
+  match action_owner action with
+  | Some expected -> same_nominal expected owner
+  | None -> false
+
+let same_v2_constructor (left : P.v2_action_constructor)
+    (right : P.v2_action_constructor) =
+  left.P.id = right.P.id
+  && left.P.tag = right.P.tag
+  && String.equal left.P.spelling right.P.spelling
+  && left.P.span = right.P.span
+  && same_nominal left.P.owner right.P.owner
+
+let same_v2_action (left : P.v2_action) (right : P.v2_action) =
+  left.P.id = right.P.id
+  && String.equal left.P.spelling right.P.spelling
+  && left.P.span = right.P.span
+  && List.length left.P.constructors = List.length right.P.constructors
+  && List.for_all2 same_v2_constructor left.P.constructors right.P.constructors
+
+let validate_fc05_action (actions : P.v2_action list) =
+  match actions with
+  | [ action ] when same_normalized_nominal_identifier action.P.spelling
+                     "RecoveryAction"
+                     && action.P.id = 0
+                     && List.length action.P.constructors = 2 ->
+      let expected_owner = canonical_action_owner action in
+      let labels =
+        List.map
+          (fun (constructor : P.v2_action_constructor) ->
+            String.lowercase_ascii constructor.P.spelling)
+          action.P.constructors
+      in
+      if (labels <> [ "claim"; "cancel" ]
+          && labels <> [ "cancel"; "claim" ])
+         || List.exists
+              (fun (constructor : P.v2_action_constructor) ->
+                not (same_nominal constructor.P.owner expected_owner))
+              action.P.constructors then
+        fc05_error "PASC-P5-E016"
+          "FC05 RecoveryAction declaration has non-canonical constructor identity"
+      else
+        let invalid_index =
+          List.find_opt
+            (fun (index, (constructor : P.v2_action_constructor)) ->
+              constructor.P.id <> index
+              || constructor.P.tag <> index
+              || not (same_action_owner action constructor.P.owner))
+            (List.mapi (fun index constructor -> index, constructor)
+               action.P.constructors)
+        in
+        (match invalid_index with
+         | Some (index, _) ->
+             fc05_error "PASC-P5-E016"
+               (Printf.sprintf
+                  "FC05 RecoveryAction constructor at declaration index %d has forged identity or tag"
+                  index)
+         | None -> Ok action)
+  | [ action ] when not (same_normalized_nominal_identifier action.P.spelling
+                           "RecoveryAction") ->
+      fc05_error "PASC-P5-E016"
+        "FC05 requires exactly one action declaration named RecoveryAction"
+  | [ _ ] ->
+      fc05_error "PASC-P5-E016"
+        "FC05 RecoveryAction must declare exactly two constructors"
+  | _ ->
+      fc05_error "PASC-P5-E016"
+        "FC05 requires exactly one action declaration named RecoveryAction"
+
+let constructor_for_label action label =
+  List.find_opt
+    (fun (constructor : P.v2_action_constructor) ->
+      same_normalized_nominal_identifier constructor.P.spelling label)
+    action.P.constructors
+
+let validate_fc05_typed (program : P.v2_program) =
+  let* action = validate_fc05_action program.P.actions in
+  let expected_owner = canonical_action_owner action in
+  if program.P.sets <> [] || program.P.constants <> [] then
+    fc05_error "PASC-P5-E012"
+      "FC05 recovery action does not admit bounded-set declarations or constants"
+  else
+    match program.P.parameters, program.P.body with
+    | [ context ],
+      [ P.V2_case
+          { scrutinee = P.Context_redeemer entry; action = case_action;
+            arms; default; span = case_span } ] ->
+        if not (String.equal (String.lowercase_ascii context.P.spelling) "context")
+           || context.P.id <> 0
+           || context.P.typ <> P.Scalar P.ScriptContext
+           || not context.P.immutable then
+          fc05_error "PASC-P5-E018"
+            "FC05 case requires one immutable ScriptContext binding named Context"
+        else if not (same_context context entry.context) then
+          fc05_error "PASC-P5-E018"
+            "FC05 Context.Redeemer projection is not tied to the immutable Context binding"
+        else if not (same_nominal entry.action_type expected_owner) then
+          fc05_error "PASC-P5-E018"
+            "FC05 case scrutinee is not owned by the admitted RecoveryAction"
+        else if not (same_v2_action case_action action) then
+          fc05_error "PASC-P5-E018"
+            "FC05 case action identity does not agree with RecoveryAction"
+        else if default <> [] then
+          fc05_error "PASC-P5-E020"
+            "FC05 case must not contain a default or extra arm"
+        else
+          let* claim_constructor =
+            match constructor_for_label action "Claim" with
+            | Some constructor -> Ok constructor
+            | None -> fc05_error "PASC-P5-E016" "FC05 Claim constructor is missing"
+          in
+          let* cancel_constructor =
+            match constructor_for_label action "Cancel" with
+            | Some constructor -> Ok constructor
+            | None -> fc05_error "PASC-P5-E016" "FC05 Cancel constructor is missing"
+          in
+          if List.length arms <> 2 then
+            fc05_error "PASC-P5-E016"
+              "FC05 case must contain exactly the Claim and Cancel arms"
+          else
+            let arm_for (constructor : P.v2_action_constructor) =
+              List.filter
+                (fun (arm : P.v2_case_arm) ->
+                  same_v2_constructor arm.P.constructor constructor)
+                arms
+            in
+            (match arm_for claim_constructor, arm_for cancel_constructor with
+               | [ claim ], [ cancel ] ->
+                 let claim_result =
+                   match claim.P.body with
+                   | [ P.V2_require
+                         (P.V2_signed_by
+                            { context = claim_signer_context; signer;
+                              span = _ },
+                          claim_signer_span);
+                       P.V2_require
+                         (P.V2_validity_starts_at_or_after
+                            { context = validity_context; deadline;
+                              span = _ },
+                          claim_validity_span);
+                       P.V2_require
+                         (P.V2_value_paid_to_at_least
+                            { context = paid_context; beneficiary; amount;
+                              span = _ },
+                          claim_paid_span);
+                       P.V2_accept claim_terminal_span ] ->
+                       if not (same_context context claim_signer_context)
+                               || not (same_context context validity_context)
+                               || not (same_context context paid_context) then
+                         fc05_error "PASC-P5-E018"
+                           "FC05 Claim predicates are not tied to the immutable Context binding"
+                       else if not (valid_identifier signer)
+                               || not (valid_identifier beneficiary)
+                               || not (String.equal signer beneficiary) then
+                         fc05_error "PASC-P5-E019"
+                           "FC05 Claim signer and paid beneficiary must be the same PaymentKeyHash literal"
+                       else
+                         let* deadline =
+                           finite_nonnegative_int ~code:"PASC-P5-E009"
+                             ~label:"deadline" claim_validity_span deadline
+                         in
+                         let* minimum_payout =
+                           finite_nonnegative_int ~code:"PASC-P5-E009"
+                             ~label:"minimum payout" claim_paid_span amount
+                         in
+                         Ok
+                           (signer, deadline, minimum_payout,
+                            claim_signer_span, claim_validity_span,
+                            claim_paid_span, claim_terminal_span)
+                   | _ ->
+                       fc05_error "PASC-P5-E019"
+                         "FC05 Claim arm must be SignedBy, StartsAtOrAfter, ValuePaidToAtLeast, accept"
+                 in
+                 let cancel_result =
+                   match cancel.P.body with
+                   | [ P.V2_require
+                         (P.V2_signed_by
+                            { context = cancel_context; signer;
+                              span = _ },
+                          cancel_signer_span);
+                       P.V2_accept cancel_terminal_span ] ->
+                       if not (same_context context cancel_context) then
+                         fc05_error "PASC-P5-E018"
+                           "FC05 Cancel predicate is not tied to the immutable Context binding"
+                       else if not (valid_identifier signer) then
+                         fc05_error "PASC-P5-E019"
+                           "FC05 Cancel signer must be a PaymentKeyHash literal"
+                       else Ok (signer, cancel_signer_span, cancel_terminal_span)
+                   | _ ->
+                       fc05_error "PASC-P5-E019"
+                         "FC05 Cancel arm must be SignedBy, accept"
+                 in
+                 let* beneficiary, deadline, minimum_payout,
+                     claim_signer_span, claim_validity_span, claim_paid_span,
+                     claim_terminal_span = claim_result in
+                 let* custodian, cancel_signer_span, cancel_terminal_span =
+                   cancel_result
+                 in
+                 Ok
+                   { context;
+                     entry =
+                       { context = entry.context;
+                         context_span = entry.context_span;
+                         projection_span = entry.projection_span;
+                         action_type = entry.action_type; span = entry.span };
+                     case_span; claim_constructor;
+                     cancel_constructor; claim_tag = claim_constructor.P.tag;
+                     cancel_tag = cancel_constructor.P.tag; beneficiary; custodian;
+                     deadline; minimum_payout; claim_signer_span;
+                     claim_validity_span; claim_paid_span; claim_terminal_span;
+                     cancel_signer_span; cancel_terminal_span }
+             | _ ->
+                 fc05_error "PASC-P5-E021"
+                   "FC05 case arms must contain exactly one canonical Claim and Cancel arm")
+    | _ ->
+        fc05_error "PASC-P5-E012"
+          "FC05 typed program must contain exactly one Context.Redeemer case"
+
+let build_fc05_fragment ~scope (plan : fc05_plan) =
+  let fragment_result = function
+    | Ok value -> Ok value
+    | Error error -> Error error
+  in
+  let redeemer_projection_site =
+    site "fc05.redeemer.projection" plan.entry.projection_span
+  in
+  fragment_result
+    (F.with_decoded_context ~scope
+       ~context_var:plan.context.P.spelling
+       ~decoder_use_site:redeemer_projection_site
+       ~stable_projection_site:(Some redeemer_projection_site)
+       ~reject:"pascard-v2: unknown recovery action"
+       ~body:(fun context ->
+         let* claim_done =
+           F.unit_success ~scope
+             ~site:(site "fc05.claim.terminal" plan.claim_terminal_span)
+         in
+         let* claim_paid =
+           F.bounded_value_paid_to_at_least_in_context ~context
+             ~beneficiary_credential:(Bytes.of_string plan.beneficiary)
+             ~minimum:plan.minimum_payout ~max_outputs:8
+             ~loop_site:(site "fc05.claim.paid.loop" plan.claim_paid_span)
+             ~projection_site:(site "fc05.claim.paid.projection" plan.claim_paid_span)
+             ~filter_site:(site "fc05.claim.paid.filter" plan.claim_paid_span)
+             ~sum_site:(site "fc05.claim.paid.sum" plan.claim_paid_span)
+             ~threshold_site:(site "fc05.claim.paid.threshold" plan.claim_paid_span)
+             ~overflow_site:(site "fc05.claim.paid.overflow" plan.claim_paid_span)
+             ~reject:"pascard-v2: claim minimum payout not met"
+             ~overflow_reject:"pascard-v2: too many paid outputs"
+             ~success:claim_done
+         in
+         let* claim_valid =
+           F.validity_starts_at_or_after_in_context ~context
+             ~deadline:plan.deadline
+             ~site:(site "fc05.claim.validity" plan.claim_validity_span)
+             ~reject:"pascard-v2: claim validity starts too early"
+             ~success:claim_paid
+         in
+         let* claim_fragment =
+           F.signer_present_in_context ~context
+             ~pkh:(Bytes.of_string plan.beneficiary)
+             ~site:(site "fc05.claim.signer" plan.claim_signer_span)
+             ~reject:"pascard-v2: claim beneficiary signer missing"
+             ~success:claim_valid
+         in
+         let* cancel_done =
+           F.unit_success ~scope
+             ~site:(site "fc05.cancel.terminal" plan.cancel_terminal_span)
+         in
+         let* cancel_fragment =
+           F.signer_present_in_context ~context
+             ~pkh:(Bytes.of_string plan.custodian)
+             ~site:(site "fc05.cancel.signer" plan.cancel_signer_span)
+             ~reject:"pascard-v2: cancel custodian signer missing"
+             ~success:cancel_done
+         in
+         if plan.claim_tag < plan.cancel_tag then
+           F.dispatch_redeemer_int_in_context ~context
+             ~first_tag:plan.claim_tag
+             ~first_branch_site:(site "fc05.claim.label"
+                                  plan.claim_constructor.P.span)
+             ~first_branch:claim_fragment ~second_tag:plan.cancel_tag
+             ~second_branch_site:(site "fc05.cancel.label"
+                                    plan.cancel_constructor.P.span)
+             ~second_branch:cancel_fragment
+             ~dispatch_site:(site "fc05.case.dispatch" plan.case_span)
+             ~reject:"pascard-v2: unknown recovery action"
+         else
+           F.dispatch_redeemer_int_in_context ~context
+             ~first_tag:plan.cancel_tag
+             ~first_branch_site:(site "fc05.cancel.label"
+                                  plan.cancel_constructor.P.span)
+             ~first_branch:cancel_fragment ~second_tag:plan.claim_tag
+             ~second_branch_site:(site "fc05.claim.label"
+                                    plan.claim_constructor.P.span)
+             ~second_branch:claim_fragment
+             ~dispatch_site:(site "fc05.case.dispatch" plan.case_span)
+             ~reject:"pascard-v2: unknown recovery action"))
+
+let validate_fc05_filename filename (plan : fc05_plan) =
+  let spans =
+    [ plan.context.P.declaration_span; plan.entry.context_span;
+      plan.entry.projection_span; plan.entry.action_type.P.span; plan.entry.span;
+      plan.case_span; plan.claim_constructor.P.span;
+      plan.cancel_constructor.P.span; plan.claim_signer_span;
+      plan.claim_validity_span; plan.claim_paid_span; plan.claim_terminal_span;
+      plan.cancel_signer_span; plan.cancel_terminal_span ]
+  in
+  match List.find_opt (fun span -> not (String.equal span.S.filename filename)) spans with
+  | None -> Ok ()
+  | Some span ->
+      fc05_error "PASC-P5-E018"
+        (Printf.sprintf
+           "FC05 typed source span uses %S but compile_typed input filename is %S"
+           span.S.filename filename)
+
+let nominal_type_spans = function
+  | P.Scalar _ -> []
+  | P.Nominal nominal -> [ nominal.P.span ]
+
+let binding_spans (binding : P.binding) =
+  [ binding.P.declaration_span ] @ nominal_type_spans binding.P.typ
+
+let v2_expr_spans = function
+  | P.Integer_literal (_, span)
+  | P.Boolean_literal (_, span)
+  | P.Payment_key_hash_literal (_, span)
+  | P.Lovelace_literal (_, span)
+  | P.Posix_time_literal (_, span) -> [ span ]
+  | P.Variable (binding, span) ->
+      binding_spans binding @ [ span ]
+  | P.Context_redeemer
+      { context; context_span; projection_span; action_type; span } ->
+      binding_spans context
+      @ [ context_span; projection_span; action_type.P.span; span ]
+
+let v2_action_spans (action : P.v2_action) =
+  action.P.span
+  :: List.concat_map
+       (fun (constructor : P.v2_action_constructor) ->
+         [ constructor.P.span; constructor.P.owner.P.span ])
+       action.P.constructors
+
+let v2_predicate_spans = function
+  | P.V2_signed_by { context; span; _ }
+  | P.V2_validity_starts_at_or_after { context; span; _ }
+  | P.V2_value_paid_to_at_least { context; span; _ } ->
+      binding_spans context @ [ span ]
+  | P.V2_unique_count_at_least
+      { context; set_value; span; runtime_bound_span; threshold_span; _ } ->
+      binding_spans context
+      @ [ set_value.P.span; set_value.P.typ.P.span; span; runtime_bound_span;
+          threshold_span ]
+
+let rec v2_statement_spans = function
+  | P.V2_accept span -> [ span ]
+  | P.V2_require (predicate, span) ->
+      [ span ] @ v2_predicate_spans predicate
+  | P.V2_case
+      { scrutinee; action; arms; default; span } ->
+      [ span ] @ v2_expr_spans scrutinee @ v2_action_spans action
+      @ List.concat_map
+          (fun (arm : P.v2_case_arm) ->
+            [ arm.P.span; arm.P.constructor.P.span;
+              arm.P.constructor.P.owner.P.span ]
+            @ List.concat_map v2_statement_spans arm.P.body)
+          arms
+      @ List.concat_map v2_statement_spans default
+
+let fc05_provenance (program : P.v2_program) =
+  [ program.P.name_span; program.P.span ]
+  @ List.concat_map binding_spans program.P.parameters
+  @ List.concat_map v2_action_spans program.P.actions
+  @ List.concat_map v2_statement_spans program.P.body
+
+let fc05_plan_provenance (plan : fc05_plan) =
+  [ plan.context.P.declaration_span; plan.entry.context_span;
+    plan.entry.projection_span; plan.entry.action_type.P.span; plan.entry.span;
+    plan.case_span; plan.claim_constructor.P.span;
+    plan.claim_constructor.P.owner.P.span; plan.cancel_constructor.P.span;
+    plan.cancel_constructor.P.owner.P.span; plan.claim_signer_span;
+    plan.claim_validity_span; plan.claim_paid_span; plan.claim_terminal_span;
+    plan.cancel_signer_span; plan.cancel_terminal_span ]
+
+let validate_fc05_source_agreement ~filename ~source ~program ~plan =
+  match parse ~filename source with
+  | Error error ->
+      fc05_error "PASC-P5-E018"
+        (Printf.sprintf
+           "FC05 compile_typed source could not be admitted from %S: %s"
+           filename (Surface_bridge.error_to_string error))
+  | Ok trusted ->
+      let* trusted_plan = validate_fc05_typed trusted.typed in
+      if not (P.equal_v2_semantic program trusted.typed) then
+        fc05_error "PASC-P5-E018"
+          "FC05 compile_typed typed program does not semantically agree with supplied source"
+      else if fc05_provenance program <> fc05_provenance trusted.typed then
+        fc05_error "PASC-P5-E018"
+          "FC05 compile_typed provenance does not agree with supplied source positions"
+      else if fc05_plan_provenance plan <> fc05_plan_provenance trusted_plan then
+        fc05_error "PASC-P5-E018"
+          "FC05 compile_typed mapped provenance does not agree with supplied source positions"
+      else Ok ()
+
 let compile_typed ?config ?purpose ?(filename = "<input>") ?output_file ~source program =
   let output_file = Option.value output_file ~default:(filename ^ ".uplc") in
   let purpose = Option.value purpose ~default:(Some Cabol_kernel.Script_context.Spending) in
@@ -256,14 +734,15 @@ let compile_typed ?config ?purpose ?(filename = "<input>") ?output_file ~source 
                        ~success:valid_fragment)
              | _ -> Error { F.code = "PASC-P5-E012"; message = "wrong FC01 typed shape" })
         | Error message, _ ->
-            let code, message =
-              match program.P.body with
-              | [ P.V2_case _ ] ->
-                  ( "PASC-P5-E022",
-                    "FC05 typed action/redeemer admission has no backend lowering yet" )
-              | _ -> "PASC-P5-E012", message
-            in
-            Error { F.code = code; message }
+            (match program.P.body with
+             | [ P.V2_case _ ] ->
+                 let* plan = validate_fc05_typed program in
+                 let* () = validate_fc05_filename filename plan in
+                 let* () =
+                   validate_fc05_source_agreement ~filename ~source ~program ~plan
+                 in
+                 build_fc05_fragment ~scope plan
+             | _ -> Error { F.code = "PASC-P5-E012"; message })
         | _, Error error -> Error error
       in
       match fragment with

@@ -18,7 +18,9 @@ type typed_expr = { term : P.expr; typ : P.typ }
 let initial_counters =
   { next_type = 0; next_constructor = 0; next_binding = 0 }
 
-let key name = String.lowercase_ascii name
+(* Nominal identifiers compare by ASCII case-folding only.  Keep the source
+   spelling in every AST value; this helper is for lookup and admission. *)
+let key = String.lowercase_ascii
 
 let diagnostic ?related code primary message : S.diagnostic =
   { code; primary; message; related }
@@ -581,7 +583,6 @@ let v2_type_name = function
   | S.Named name -> name.S.spelling
 
 let resolve_v2 (program : S.v2_program) =
-  let key = String.lowercase_ascii in
   let diagnostics = ref [] in
   let add ?related code primary message =
     diagnostics := v2_diagnostic ?related code primary message :: !diagnostics
@@ -879,6 +880,9 @@ let resolve_v2 (program : S.v2_program) =
         let deadline_value = expect_int deadline in
         validate_finite "PASC-P5-E009" "deadline" (S.span_of_expr deadline)
           deadline_value;
+        if Z.sign deadline_value < 0 then
+          add "PASC-P5-E009" (S.span_of_expr deadline)
+            "deadline must be non-negative";
         P.V2_validity_starts_at_or_after
           { context = expect_context context; deadline = deadline_value; span }
     | S.V2_value_paid_to_at_least { context; beneficiary; amount; span; _ } ->
@@ -1016,7 +1020,7 @@ let resolve_v2 (program : S.v2_program) =
               P.V2_require (P.V2_validity_starts_at_or_after _, _);
               P.V2_require (P.V2_value_paid_to_at_least { beneficiary; _ }, _);
               P.V2_accept _ ] ->
-              String.equal (key signer) (key beneficiary)
+              String.equal signer beneficiary
           | "cancel", [ P.V2_require (P.V2_signed_by _, _); P.V2_accept _ ] -> true
           | _ -> false
         in
