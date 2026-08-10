@@ -74,6 +74,9 @@ below as the current shape of the project, read the live snapshots:
 - `lode/BLASTER_CORPUS_WRITEUP.md` — per-fixture match / bug / prove / missing.
 - `lode/BLASTER_STATUS.{json,md}` — machine-derived productClosed registry.
 - `lode/critical-review/` — archived external reviews (Qwen, …).
+- Preserve every external/Fable architecture review verbatim under `lode/`
+  (or the applicable `lode/critical-review/` dossier) before acting on it, so
+  later goals can cite the original advice rather than only a chat summary.
 - `lode/STATE.md` — feature status matrix and current corpus snapshot
   (suite count, contract count, recently-shipped commits). **Always
   authoritative over this document for long-form history.**
