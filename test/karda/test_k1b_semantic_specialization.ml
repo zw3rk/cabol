@@ -1,0 +1,418 @@
+open OUnit2
+open Cabol_backend
+open Cabol_karda
+
+module S = Karda.Syntax
+module I = Karda.Array_ir
+module Eval = Cabol_backend.Eval_reference
+module Types = Cabol_kernel.Types
+module U = Cabol_uplc.Uplc_ast
+
+let fc01_source =
+  "  out_creds : credential' (tx.outputs.address)\n\
+   beneficiary_matches: out_creds = datum.beneficiary\n\
+   matching_values : tx.outputs.value where (beneficiary_matches)\n\
+   value_sum: +/ matching_values\n\
+   sum_lovelace : lovelace' value_sum\n\
+   amount_reached: sum_lovelace >= datum.amount\n\
+   deadline_reached : tx.validity.from >= datum.deadline\n\
+   claim_predicate: amount_reached & deadline_reached\n\
+   require[\"renamed claim message\"] claim_predicate"
+
+let fc03_source =
+  "  voters : [\"alice\"; \"bob\"; \"carol\"]\n\
+   approved : voters in (tx.signatories)\n\
+   vote_bits: int' (approved)\n\
+   total_votes : +/ vote_bits\n\
+   minimum_votes: total_votes >= (2)\n\
+   require[\"renamed signer message\"] minimum_votes"
+
+let fc05_source =
+  "  out_creds: credential' (tx.outputs.address)\n\
+   beneficiary_matches: out_creds = datum.beneficiary\n\
+   matching_values: tx.outputs.value where beneficiary_matches\n\
+   value_sum: +/ matching_values\n\
+   sum_lovelace: lovelace' value_sum\n\
+   beneficiary_signed: datum.beneficiary in tx.signatories\n\
+   custodian_signed: datum.custodian in (tx.signatories)\n\
+   amount_reached: sum_lovelace >= datum.amount\n\
+   deadline_reached: tx.validity.from >= datum.deadline\n\
+   claim_predicate: beneficiary_signed & deadline_reached & amount_reached\n\
+   claim_action_check: redeemer.action = \"CLAIM\"\n\
+   cancel_action_check: redeemer.action = \"CANCEL\"\n\
+   claim_branch: claim_action_check & claim_predicate\n\
+   cancel_branch: cancel_action_check & custodian_signed\n\
+   authorization: claim_branch | cancel_branch\n\
+   require[\"renamed vault message\"] authorization"
+
+let fc01_specialization =
+  { Karda.Fc01_live.beneficiary = Types.Pub_key_hash.of_string "fc01-target";
+    minimum = Z.of_int 5;
+    deadline = Z.of_int 10 }
+
+let fc05_specialization =
+  { Karda.Fc05_live.beneficiary = Types.Pub_key_hash.of_string "fc05-target";
+    custodian = Types.Pub_key_hash.of_string "fc05-custodian";
+    minimum = Z.of_int 5;
+    deadline = Z.of_int 10 }
+
+let compile_result source route =
+  try
+    match route with
+    | `Fc01 ->
+        Ok
+          (Surface.compile_auto ~path:"test/karda/k1b-fc01.karda"
+             ~fc01_specialization source)
+    | `Fc03 ->
+        Ok
+          (Surface.compile_auto ~path:"test/karda/k1b-fc03.karda" source)
+    | `Fc05 ->
+        Ok
+          (Surface.compile_auto ~path:"test/karda/k1b-fc05.karda"
+             ~fc05_specialization source)
+  with Invalid_argument message -> Error message
+
+let artifact source route =
+  match compile_result source route with
+  | Error message -> assert_failure message
+  | Ok outcome ->
+      assert_equal ~msg:"specialized surface has no diagnostics" [] outcome.diagnostics;
+      (match outcome.artifacts with
+       | Some artifact -> artifact
+       | None -> assert_failure "specialized surface emitted no artifact")
+
+let test_parse_serialize_parse source =
+  match S.parse source with
+  | Error error -> assert_failure (S.string_of_parse_error error)
+  | Ok program ->
+      let serialized = S.serialize program in
+      (match S.parse serialized with
+       | Error error -> assert_failure (S.string_of_parse_error error)
+       | Ok reparsed -> assert_equal serialized (S.serialize reparsed))
+
+let test_round_trip_and_surface_selection _ =
+  List.iter
+    (fun (source, route) ->
+      test_parse_serialize_parse source;
+      let artifact = artifact source route in
+      assert_equal (Some Backend_artifacts.Residual) artifact.residual_mode;
+      assert_bool "selected source map is nonempty"
+        (match artifact.source_map_v3 with Some value -> value <> "" | None -> false))
+    [ (fc01_source, `Fc01); (fc03_source, `Fc03); (fc05_source, `Fc05) ]
+
+let operation_names plan =
+  List.map
+    (fun operation ->
+      match I.node operation with
+      | I.Let (name, _) -> name
+      | I.Require _ -> "require"
+      | _ -> assert_failure "unexpected flagship operation")
+    (I.operations plan)
+
+let assert_original_source_and_canonical_plan source names actual_source plan =
+  assert_equal source actual_source;
+  assert_equal names (operation_names plan)
+
+let assert_original_input source path (input : Backend_input.t) =
+  match input.source_files with
+  | [ { path = actual_path; content = Some actual_source } ] ->
+      assert_equal path actual_path;
+      assert_equal source actual_source
+  | _ -> assert_failure "live input lost the caller source file"
+
+let assert_original_map path (input : Backend_input.t) =
+  match input.Backend_input.source_map_locs with
+  | Some locations ->
+      assert_bool "live source-map locations retain caller path"
+        (List.exists
+           (fun (_, location) -> String.equal location.Cabol_common.Ast.filename path)
+           locations.loc_map)
+  | None -> assert_failure "live input lost source-map locations"
+
+let test_direct_live_provenance _ =
+  let fc01_plan =
+    match
+      Karda.Fc01_live.lower_source ~path:"test/karda/k1b-fc01.karda"
+        ~guard_id:"karda-public-fc01" ~maximum:(Z.of_int 8)
+        ~specialization:fc01_specialization fc01_source
+    with
+    | Ok plan -> plan
+    | Error error -> assert_failure (Karda.Fc01_live.string_of_error error)
+  in
+  assert_original_source_and_canonical_plan fc01_source
+    [ "credentials"; "matches"; "selected"; "paid"; "paid_lovelace";
+      "paid_enough"; "unlocked"; "claim_ok"; "require" ]
+    (Karda.Fc01_live.source fc01_plan)
+    (Karda.Fc01_live.array_plan fc01_plan);
+  (match Karda.Fc01_live.compile fc01_plan with
+   | Error error -> assert_failure (Karda.Fc01_live.string_of_error error)
+   | Ok compiled ->
+       assert_equal "karda-fc01-live"
+         (Karda.Fc01_live.cps_program compiled).name;
+       assert_original_input fc01_source "test/karda/k1b-fc01.karda"
+         (Karda.Fc01_live.input compiled);
+       assert_original_map "test/karda/k1b-fc01.karda"
+         (Karda.Fc01_live.input compiled);
+       assert_equal (Some Backend_artifacts.Residual)
+         (Karda.Fc01_live.artifact compiled).residual_mode);
+  let fc03_plan =
+    match
+      Karda.Fc03_live.lower_source ~path:"test/karda/k1b-fc03.karda"
+        ~guard_id:"karda-public-fc03" ~maximum:(Z.of_int 8) fc03_source
+    with
+    | Ok plan -> plan
+    | Error error -> assert_failure (Karda.Fc03_live.string_of_error error)
+  in
+  assert_original_source_and_canonical_plan fc03_source
+    [ "authorized"; "signed"; "votes"; "count"; "enough"; "require" ]
+    (Karda.Fc03_live.source fc03_plan)
+    (Karda.Fc03_live.array_plan fc03_plan);
+  (match Karda.Fc03_live.compile fc03_plan with
+   | Error error -> assert_failure (Karda.Fc03_live.string_of_error error)
+   | Ok compiled ->
+       assert_equal "karda-fc03-live"
+         (Karda.Fc03_live.cps_program compiled).name;
+       assert_original_input fc03_source "test/karda/k1b-fc03.karda"
+         (Karda.Fc03_live.input compiled);
+       assert_original_map "test/karda/k1b-fc03.karda"
+         (Karda.Fc03_live.input compiled);
+       assert_equal (Some Backend_artifacts.Residual)
+         (Karda.Fc03_live.artifact compiled).residual_mode);
+  let fc05_plan =
+    match
+      Karda.Fc05_live.lower_source ~path:"test/karda/k1b-fc05.karda"
+        ~output_guard_id:"karda-public-fc05-outputs"
+        ~signer_guard_id:"karda-public-fc05-signers" ~output_maximum:(Z.of_int 8)
+        ~signer_maximum:(Z.of_int 8) ~specialization:fc05_specialization fc05_source
+    with
+    | Ok plan -> plan
+    | Error error -> assert_failure (Karda.Fc05_live.string_of_error error)
+  in
+  assert_original_source_and_canonical_plan fc05_source
+    [ "credentials"; "matches"; "selected"; "paid"; "paid_lovelace";
+      "beneficiary_signed"; "custodian_signed"; "paid_enough"; "unlocked";
+      "claim_ok"; "claim_action"; "cancel_action"; "claim_selected";
+      "cancel_selected"; "authorized"; "require" ]
+    (Karda.Fc05_live.source fc05_plan)
+    (Karda.Fc05_live.array_plan fc05_plan);
+  (match Karda.Fc05_live.compile fc05_plan with
+   | Error error -> assert_failure (Karda.Fc05_live.string_of_error error)
+   | Ok compiled ->
+       assert_equal "karda-fc05-live"
+         (Karda.Fc05_live.cps_program compiled).name;
+       assert_original_input fc05_source "test/karda/k1b-fc05.karda"
+         (Karda.Fc05_live.input compiled);
+       assert_original_map "test/karda/k1b-fc05.karda"
+         (Karda.Fc05_live.input compiled);
+       assert_equal (Some Backend_artifacts.Residual)
+         (Karda.Fc05_live.artifact compiled).residual_mode)
+
+let fc01_context outputs validity_lower =
+  let empty = U.DataList [] in
+  let output_data =
+    U.DataList
+      (List.map
+         (fun (address, lovelace) ->
+           Cabol_kernel.Sc_fixture.data_teaching_txout ~address ~lovelace ())
+         outputs)
+  in
+  let valid =
+    Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:validity_lower ()
+  in
+  let txinfo =
+    U.Constr
+      (Z.zero,
+       [ empty; empty; output_data; U.I Z.zero; empty; empty; empty; valid;
+         empty; empty; empty; empty; empty; empty; empty; empty ])
+  in
+  U.Constr (Z.zero, [ txinfo; U.I Z.zero; U.Constr (Z.zero, []) ])
+
+let fc05_context ~action_tag ~outputs ~signers ~validity_lower =
+  let empty = U.DataList [] in
+  let valid =
+    Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:validity_lower ()
+  in
+  let txinfo =
+    U.Constr
+      (Z.zero,
+       [ empty; empty; U.DataList outputs; empty; empty; empty; empty; valid;
+         U.DataList signers; empty; empty; empty; empty; empty; empty; empty ])
+  in
+  U.Constr (Z.zero, [ txinfo; action_tag; U.Constr (Z.zero, []) ])
+
+let test_reference_accept_reject_each_live_residual _ =
+  let fc01 = artifact fc01_source `Fc01 in
+  assert_bool "FC01 reference accept"
+    (Eval.is_unit_success
+       (Eval.evaluate_validator_with_data fc01
+          (fc01_context [ ("fc01-target", 5) ] 10)));
+  assert_bool "FC01 reference reject"
+    (Eval.is_failure
+       (Eval.evaluate_validator_with_data fc01
+          (fc01_context [ ("fc01-target", 4) ] 10)));
+  let fc03 = artifact fc03_source `Fc03 in
+  let fixture = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  let fc03_context signers =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:signers fixture
+  in
+  assert_bool "FC03 reference accept"
+    (Eval.is_unit_success
+       (Eval.evaluate_validator_with_data fc03 (fc03_context [ "alice"; "bob" ])));
+  assert_bool "FC03 reference reject"
+    (Eval.is_failure
+       (Eval.evaluate_validator_with_data fc03 (fc03_context [ "alice" ])));
+  let fc05 = artifact fc05_source `Fc05 in
+  let target = Types.Pub_key_hash.to_string fc05_specialization.beneficiary in
+  let custodian = Types.Pub_key_hash.to_string fc05_specialization.custodian in
+  let output = Cabol_kernel.Sc_fixture.data_teaching_txout ~address:target ~lovelace:5 () in
+  let signer value = U.B (Bytes.of_string value) in
+  assert_bool "FC05 reference accept"
+    (Eval.is_unit_success
+       (Eval.evaluate_validator_with_data fc05
+          (fc05_context ~action_tag:(U.I Z.one) ~outputs:[ output ]
+             ~signers:[ signer target ] ~validity_lower:10)));
+  assert_bool "FC05 reference reject"
+    (Eval.is_failure
+       (Eval.evaluate_validator_with_data fc05
+          (fc05_context ~action_tag:(U.I Z.one) ~outputs:[ output ]
+             ~signers:[ signer custodian ] ~validity_lower:10)))
+
+let assert_fail_closed label source route =
+  match compile_result source route with
+  | Ok outcome ->
+      (match outcome.artifacts with
+       | Some _ -> assert_failure (label ^ ": flagship artifact emitted")
+       | None -> assert_bool (label ^ ": diagnostics missing") (outcome.diagnostics <> []))
+  | Error message ->
+      assert_bool (label ^ ": missing semantic diagnostic: " ^ message)
+        (String.starts_with ~prefix:"KARD-E" message)
+
+let test_semantic_negatives_fail_closed _ =
+  let fc01_wrong_projection =
+    String.concat "\n"
+      [ "out_creds: credential' tx.outputs.address";
+        "beneficiary_matches: out_creds = datum.beneficiary";
+        "matching_values: tx.outputs.address where beneficiary_matches";
+        "value_sum: +/ matching_values"; "sum_lovelace: lovelace' value_sum";
+        "amount_reached: sum_lovelace >= datum.amount";
+        "deadline_reached: tx.validity.from >= datum.deadline";
+        "claim_predicate: amount_reached & deadline_reached";
+        "require[\"changed policy\"] claim_predicate" ]
+  in
+  let fc01_wrong_terminal =
+    String.concat "\n"
+      [ "out_creds: credential' tx.outputs.address";
+        "beneficiary_matches: out_creds = datum.beneficiary";
+        "matching_values: tx.outputs.value where beneficiary_matches";
+        "value_sum: +/ matching_values"; "sum_lovelace: lovelace' value_sum";
+        "amount_reached: sum_lovelace >= datum.amount";
+        "deadline_reached: tx.validity.from >= datum.deadline";
+        "claim_predicate: amount_reached & deadline_reached";
+        "require[\"changed policy\"] amount_reached" ]
+  in
+  assert_fail_closed "FC01 wrong projection" fc01_wrong_projection `Fc01;
+  assert_fail_closed "FC01 wrong terminal dependency" fc01_wrong_terminal `Fc01;
+  let fc03_wrong_projection =
+    String.concat "\n"
+      [ "voters: [\"alice\"; \"bob\"]";
+        "approved: voters in tx.outputs.address"; "vote_bits: int' approved";
+        "total_votes: +/ vote_bits"; "minimum_votes: total_votes >= 2";
+        "require[\"changed policy\"] minimum_votes" ]
+  in
+  let fc03_wrong_dependency =
+    String.concat "\n"
+      [ "voters: [\"alice\"; \"bob\"]";
+        "approved: voters in tx.signatories"; "vote_bits: int' approved";
+        "total_votes: +/ approved"; "minimum_votes: total_votes >= 2";
+        "require[\"changed policy\"] minimum_votes" ]
+  in
+  assert_fail_closed "FC03 wrong signer projection" fc03_wrong_projection `Fc03;
+  assert_fail_closed "FC03 wrong threshold dependency" fc03_wrong_dependency `Fc03;
+  let fc05_swapped_actions =
+    String.concat "\n"
+      [ "out_creds: credential' tx.outputs.address";
+        "beneficiary_matches: out_creds = datum.beneficiary";
+        "matching_values: tx.outputs.value where beneficiary_matches";
+        "value_sum: +/ matching_values"; "sum_lovelace: lovelace' value_sum";
+        "beneficiary_signed: datum.beneficiary in tx.signatories";
+        "custodian_signed: datum.custodian in tx.signatories";
+        "amount_reached: sum_lovelace >= datum.amount";
+        "deadline_reached: tx.validity.from >= datum.deadline";
+        "claim_predicate: beneficiary_signed & deadline_reached & amount_reached";
+        "claim_action_check: redeemer.action = \"CANCEL\"";
+        "cancel_action_check: redeemer.action = \"CLAIM\"";
+        "claim_branch: claim_action_check & claim_predicate";
+        "cancel_branch: cancel_action_check & custodian_signed";
+        "authorization: claim_branch | cancel_branch";
+        "require[\"changed policy\"] authorization" ]
+  in
+  let fc05_wrong_authorization =
+    String.concat "\n"
+      [ "out_creds: credential' tx.outputs.address";
+        "beneficiary_matches: out_creds = datum.beneficiary";
+        "matching_values: tx.outputs.value where beneficiary_matches";
+        "value_sum: +/ matching_values"; "sum_lovelace: lovelace' value_sum";
+        "beneficiary_signed: datum.beneficiary in tx.signatories";
+        "custodian_signed: datum.custodian in tx.signatories";
+        "amount_reached: sum_lovelace >= datum.amount";
+        "deadline_reached: tx.validity.from >= datum.deadline";
+        "claim_predicate: beneficiary_signed & deadline_reached & amount_reached";
+        "claim_action_check: redeemer.action = \"CLAIM\"";
+        "cancel_action_check: redeemer.action = \"CANCEL\"";
+        "claim_branch: claim_action_check & claim_predicate";
+        "cancel_branch: cancel_action_check & custodian_signed";
+        "authorization: claim_branch & cancel_branch";
+        "require[\"changed policy\"] authorization" ]
+  in
+  assert_fail_closed "FC05 swapped action literals" fc05_swapped_actions `Fc05;
+  assert_fail_closed "FC05 wrong authorization dependency" fc05_wrong_authorization `Fc05
+
+let test_canonical_and_ordinary_default_behavior _ =
+  let canonical_fc03 =
+    "authorized: [\"alice\"; \"bob\"]\nsigned: authorized in tx.signatories\n\
+     votes: int' signed\ncount: +/ votes\nenough: count >= 1\n\
+     require[\"canonical\"] enough"
+  in
+  let canonical_fc01 =
+    "credentials: credential' tx.outputs.address\nmatches: credentials = datum.beneficiary\n\
+     selected: tx.outputs.value where matches\npaid: +/ selected\n\
+     paid_lovelace: lovelace' paid\npaid_enough: paid_lovelace >= datum.amount\n\
+     unlocked: tx.validity.from >= datum.deadline\nclaim_ok: paid_enough & unlocked\n\
+     require[\"canonical\"] claim_ok"
+  in
+  let canonical_fc05 =
+    String.concat "\n"
+      [ "credentials: credential' tx.outputs.address";
+        "matches: credentials = datum.beneficiary";
+        "selected: tx.outputs.value where matches"; "paid: +/ selected";
+        "paid_lovelace: lovelace' paid";
+        "beneficiary_signed: datum.beneficiary in tx.signatories";
+        "custodian_signed: datum.custodian in tx.signatories";
+        "paid_enough: paid_lovelace >= datum.amount";
+        "unlocked: tx.validity.from >= datum.deadline";
+        "claim_ok: beneficiary_signed & unlocked & paid_enough";
+        "claim_action: redeemer.action = \"CLAIM\"";
+        "cancel_action: redeemer.action = \"CANCEL\"";
+        "claim_selected: claim_action & claim_ok";
+        "cancel_selected: cancel_action & custodian_signed";
+        "authorized: claim_selected | cancel_selected";
+        "require[\"canonical\"] authorized" ]
+  in
+  ignore (artifact canonical_fc03 `Fc03);
+  ignore (artifact canonical_fc01 `Fc01);
+  ignore (artifact canonical_fc05 `Fc05);
+  assert_fail_closed "ordinary well-typed program" "x: 1\nrequire[\"positive\"] x >= 1" `Fc03
+
+let () =
+  run_test_tt_main
+    ("k1b-semantic-specialization" >::: [
+       "semantic positives round-trip and select live residual"
+       >:: test_round_trip_and_surface_selection;
+       "semantic positives retain source and canonical live plan"
+       >:: test_direct_live_provenance;
+       "semantic positives evaluate accept and reject"
+       >:: test_reference_accept_reject_each_live_residual;
+       "semantic policy negatives fail closed"
+       >:: test_semantic_negatives_fail_closed;
+       "canonical and ordinary routing behavior"
+       >:: test_canonical_and_ordinary_default_behavior ])

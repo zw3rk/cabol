@@ -193,6 +193,14 @@ let lower_source ~path ~guard_id ~maximum ~specialization source =
                            | Error error ->
                                make_error error.code error.span error.message
                            | Ok checked ->
+                               let checked =
+                                 match
+                                   Semantic_specialization.normalize_checked
+                                     Semantic_specialization.Fc01 checked
+                                 with
+                                 | Some normalized -> normalized
+                                 | None -> checked
+                               in
                                (match Fc01.lower checked with
                                 | Error error -> Error error
                                 | Ok array_plan ->

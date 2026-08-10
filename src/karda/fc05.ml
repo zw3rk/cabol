@@ -379,6 +379,14 @@ let lower_source ~output_guard_id ~signer_guard_id ~output_source ~signer_source
             | Error checked_error ->
                 error checked_error.span checked_error.message
             | Ok checked ->
+                let checked =
+                  match
+                    Semantic_specialization.normalize_checked
+                      Semantic_specialization.Fc05 checked
+                  with
+                  | Some normalized -> normalized
+                  | None -> checked
+                in
                 (match validate_checked_plan checked with
                  | Error checked_error -> Error checked_error
                  | Ok () ->

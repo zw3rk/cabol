@@ -339,6 +339,37 @@ let extract ?(guard_id = "fc03-signers")
                      "canonical FC03 graph must contain exactly six operations"
                | [] -> error "KARD-E2213" point "canonical FC03 graph is empty"
 
+let validate_layout (program : S.program) =
+  let requires =
+    List.filter
+      (fun (statement : S.statement S.located) ->
+        match statement.S.node with
+        | S.Require _ -> true
+        | S.Binding _ -> false)
+      program
+  in
+  match requires with
+  | [] ->
+      Some
+        { T.code = "KARD-E2203";
+          span =
+            (match program with
+             | first :: _ -> first.span
+             | [] -> point);
+          message = "FC03 plan requires exactly one terminal require" }
+  | first :: _ :: _ ->
+      Some
+        { T.code = "KARD-E2204"; span = first.S.span;
+          message = "FC03 plan requires exactly one require statement" }
+  | [ require ]
+    when (match List.rev program with
+          | { node = S.Require _; _ } :: _ -> false
+          | _ -> true) ->
+      Some
+        { T.code = "KARD-E2205"; span = require.span;
+          message = "require must be the terminal statement" }
+  | [ _ ] -> None
+
 let lower_source ~guard_id ~maximum source =
   match S.parse source with
   | Error parse ->
@@ -350,14 +381,28 @@ let lower_source ~guard_id ~maximum source =
              (match program with first :: _ -> first.span | [] -> point)
              schema_error.message
        | Ok schema ->
-           (match T.validate_plan_program ~schema program with
-            | Error error -> Error error
-            | Ok checked ->
-                (match I.lower checked with
+           (match validate_layout program with
+            | Some error -> Error error
+            | None ->
+                (match T.check_program ~schema program with
                  | Error error -> Error error
-                 | Ok plan ->
-                     extract ~guard_id
-                       ~guard_source:"tx.signatories length" ~maximum plan)))
+                 | Ok checked ->
+                     let checked =
+                       match
+                         Semantic_specialization.normalize_checked
+                           Semantic_specialization.Fc03 checked
+                       with
+                       | Some normalized -> normalized
+                       | None -> checked
+                     in
+                     (match T.validate_checked_plan checked with
+                      | Error error -> Error error
+                      | Ok () ->
+                          (match I.lower checked with
+                           | Error error -> Error error
+                           | Ok plan ->
+                               extract ~guard_id
+                                 ~guard_source:"tx.signatories length" ~maximum plan)))))
 
 let default_config () =
   let c = Cabol_backend.Backend_config.default () in
