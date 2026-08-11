@@ -1,0 +1,16 @@
+[run_lake_timeout] wall=120s cmd: /nix/store/9yqfk4j4ax9npy258c7sf0jmwipz36dv-cabol-blaster-proof-tools/bin/lake build CabolBlaster.ObservationEquations
+⚠ [98/305] Replayed PlutusCore.UPLC.CekMachine
+warning: PlutusCore/UPLC/CekMachine.lean:312:4: declaration uses 'sorry'
+✔ [300/305] Built PlutusCore.Integer.Lemmas (177ms)
+✔ [301/305] Built CabolBlaster.Spec (2.8s)
+✔ [302/305] Built CabolBlaster.PinnedConversion (464ms)
+ℹ [303/305] Built CabolBlaster.ObsCongruenceProbeBase (529ms)
+info: CabolBlaster/ObsCongruenceProbeBase.lean:184:0: 'Bank09CongruenceProbe.bank09_obs_eq_3x2_witness' depends on axioms: [propext, Quot.sound]
+✖ [304/305] Building CabolBlaster.Common (423ms)
+trace: .> LEAN_PATH=/private/tmp/cabol-bank09-a-prime.05brZC/vendor/Blaster/.lake/build/lib/lean:/private/tmp/cabol-bank09-a-prime.05brZC/vendor/PlutusCore/.lake/build/lib/lean:/private/tmp/cabol-bank09-a-prime.05brZC/vendor/CardanoLedgerApi/.lake/build/lib/lean:/private/tmp/cabol-bank09-a-prime.05brZC/.lake/build/lib/lean /nix/store/qarsig4d3j17yidjqa8rnigvkijr131z-lean/bin/lean /private/tmp/cabol-bank09-a-prime.05brZC/CabolBlaster/Common.lean -o /private/tmp/cabol-bank09-a-prime.05brZC/.lake/build/lib/lean/CabolBlaster/Common.olean -i /private/tmp/cabol-bank09-a-prime.05brZC/.lake/build/lib/lean/CabolBlaster/Common.ilean -c /private/tmp/cabol-bank09-a-prime.05brZC/.lake/build/ir/CabolBlaster/Common.c --setup /private/tmp/cabol-bank09-a-prime.05brZC/.lake/build/ir/CabolBlaster/Common.setup.json --json
+error: CabolBlaster/Common.lean:17:2: Unknown identifier `bank09Representative3x2Ctx`
+error: CabolBlaster/Common.lean:20:2: Unknown identifier `bank09_pin_of`
+error: Lean exited with code 1
+Some required targets logged failures:
+- CabolBlaster.Common
+error: build failed

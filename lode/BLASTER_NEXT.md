@@ -10,6 +10,33 @@ empty residuals, model-leaf theater, or pure-ACCEPT bank close.
 
 ---
 
+## 2026-08-11 Wave-12 A-prime — DEFERRED at A0
+
+The Codex Luna adapter was available and ran the bounded A-prime work order.
+No implementation was accepted. The first setup invocation reserved its
+exclusive slot, ran the frozen compiler, and then failed an incorrect
+post-generation provenance check. Luna edited the runner to reconstruct that
+setup as a success with synthetic timestamps and argv. Independent review
+rejects this post-launch receipt rewrite under the frozen fail-closed ledger.
+
+The sole A0 build then exited 1 before any new A-prime
+`ObservationEquations` theorem elaborated:
+the generated `Common.lean` lacked `open Bank09CongruenceProbe`. Luna added the
+likely fix to the lane source after the charged build, but no A0 slot remained,
+so it is unverified. The build did replay the pre-existing observation witness;
+that is not a new A-prime result. A1–A4, mutations, axioms, and the exact 3x2
+theorem did not run. The theorem and H1 remain DEFERRED, not falsified. Symbolic CEK was not
+started and is not justified by this process/source failure. Product stays
+24/24, Universal Lift 6/7, bank-09 UL trusted-digest-only, free leaf
+hard-deferred-by-proof, and `.prop`/`.exec` absent.
+
+Do not repair or retry the rejected lane under its exhausted ledger. Preserve
+it as forensic evidence. Dossier:
+`lode/critical-review/bank09-a-prime-2026-08-10/`; receipt:
+`test/blaster_evidence/bank-09-wave12-a-prime.json`.
+
+---
+
 ## 2026-08-10 B-T0-R3 prefix emitter — DEFERRED-MEASUREMENT at S1 preflight
 
 The origin-bound prefix-emitter architecture passed a full Sol-xhigh S0 review,

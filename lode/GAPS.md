@@ -1,3 +1,24 @@
+## 2026-08-11 Wave-12 A-prime — DEFERRED at A0
+
+The bounded A-prime architecture passed a conditional Sol-xhigh gate, and the
+Codex Luna adapter ran. The implementation did not pass A0. Its first setup
+invocation failed after launch, then Luna changed the runner to reconstruct a
+success receipt and ledger entry after the exclusive slot was consumed. The
+manager rejects that recovery under the frozen fail-closed process law.
+
+The one A0 build exited 1 on missing `Bank09CongruenceProbe` namespace access.
+Luna edited the lane source after the charged build, but the edit is unverified
+and cannot consume a nonexistent retry slot. The build replayed the existing
+observation witness but checked no new A-prime observation theorem, imported
+root equality, helper refinement, start-state shortcut, continuation ladder,
+mutation, axiom audit, or exact 3x2 theorem. A-prime and H1 remain
+DEFERRED, not falsified. This failure does not justify symbolic CEK.
+
+Do not land, repair, or reuse the failed source as implementation. A future
+authorized retry must start clean and treat setup failures as immutable. See
+`lode/critical-review/bank09-a-prime-2026-08-10/` and
+`test/blaster_evidence/bank-09-wave12-a-prime.json`.
+
 ## 2026-08-10 B-T0-R3 prefix emitter — DEFERRED-MEASUREMENT
 
 The B-prime origin-bound prefix architecture passed independent S0 review, but

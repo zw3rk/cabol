@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "bank-09-wave12-a-prime",
+  "executionDate": "2026-08-11",
+  "classification": "DEFERRED",
+  "valid": false,
+  "falsified": false,
+  "newValidOrFalsifiedClaim": false,
+  "controllerBranch": "audit/2026-06-17-findings",
+  "laneBase": "84f3ec863f0c4991f04e7f795f99b743e5d7018a",
+  "laneBranch": "blaster/bank09-a-prime-20260810",
+  "t0": {
+    "status": "DEFERRED-MEASUREMENT",
+    "retried": false,
+    "inProofTrustBase": false
+  },
+  "preservedStage0Evidence": {
+    "declaration": "CabolBlaster.Prepared.applied_bank_09_twin_bank_double_satisfaction_defect.prop",
+    "bodyBytes": 4456457,
+    "bodySha256": "5b9034e68bee672fbb71030e8b4e6afc5878cdb8c8c9875b0dc2d0063ab35917",
+    "preparedOleanSha256": "9385d35f3abef00429e19e6b52075c8f0953c6d2ee8734794e0bb2df1ba76005",
+    "freshInstalledDeclarationRevalidation": "not-run; belonged to A1"
+  },
+  "architecture": {
+    "status": "CONDITIONAL-PASS",
+    "reviewerModel": "gpt-5.6-sol",
+    "reviewerEffort": "xhigh",
+    "workOrderSha256": "0e387ed5ede8bf49e7890d8b6490d1e0847ef95883cdfeaeb735437a281d1d78",
+    "reviewSha256": "cd768f0c9e489258df8ecbecd1c51e137002686669360f66870b21a033a6d726",
+    "acceptanceSha256": "d062d3aeee51305a8804f56f4a20b889306153be1c2826364697400d4876f8c1"
+  },
+  "dispatches": [
+    {
+      "adapter": "dispatch-copilot.sh",
+      "model": "gpt-5.6-luna",
+      "mode": "impl",
+      "effort": "high",
+      "outerTimeoutSeconds": 1800,
+      "start": "2026-08-11T02:54:21Z",
+      "end": "2026-08-11T02:54:29Z",
+      "exit": 1,
+      "accepted": false,
+      "result": "adapter returned 'You have exceeded your monthly quota' followed by a request ID",
+      "responseSha256": "12c7fb40fe2e8b282f6fecb9f24f52ebaf08887786ddd780a1a40d9b55306f3a",
+      "stderrSha256": "60a74aa3ed8e8e811b2322bd55babc70810d590ab9e5954c8dd5411d57fbfcc6"
+    },
+    {
+      "adapter": "dispatch-codex.sh",
+      "model": "gpt-5.6-luna",
+      "mode": "impl",
+      "effort": "high",
+      "outerTimeoutSeconds": 1800,
+      "start": "2026-08-11T02:54:53Z",
+      "end": "2026-08-11T03:02:59Z",
+      "exit": 0,
+      "accepted": false,
+      "responseSha256": "c78c7c9d5508ca84ea5166f05232d1b39891ad597a78f255a3fb1e76af7677f7",
+      "stderrSha256": "8d9ac38d8f3695325000f8965d8fd12ebb880a0ea5427fee9e312b21107ea5ce"
+    }
+  ],
+  "a0": {
+    "status": "DEFERRED",
+    "firstFrontier": "unapproved post-launch reconstruction of the exclusive a0-setup receipt",
+    "secondFrontier": "a0-build exited 1 before Common.lean elaborated",
+    "setupReceiptAccepted": false,
+    "kernelCheckedNewAprimeObservationTheorem": false,
+    "preExistingObservationWitnessReplayed": true,
+    "semanticLedger": [
+      {
+        "slot": "a0-setup",
+        "capSeconds": 120,
+        "recordedExit": 0,
+        "accepted": false,
+        "reason": "receipt and ledger were reconstructed after the original post-launch check failed"
+      },
+      {
+        "slot": "a0-build",
+        "capSeconds": 120,
+        "exit": 1,
+        "elapsedSeconds": 7,
+        "chargeConsumed": true,
+        "ledgerRecordCompliant": false,
+        "ledgerOmissions": ["exact argv", "target", "elapsed", "base", "tip"],
+        "result": "unknown identifiers in generated Common.lean"
+      }
+    ]
+  },
+  "downstream": {
+    "a1": "not-started",
+    "a2": "not-started",
+    "a3": "not-started",
+    "a4": "not-started",
+    "exact3x2Theorem": "DEFERRED; not falsified",
+    "h1": "DEFERRED",
+    "bC1": "incomplete",
+    "symbolicCek": "not-started",
+    "propExecBridge": "absent"
+  },
+  "acceptedImplementationFiles": [],
+  "acceptedImplementationCommits": [],
+  "claimBoundary": {
+    "productClosed": "24/24 unchanged",
+    "universalLift": "6/7 unchanged",
+    "bank09UniversalLift": "trusted-digest-only",
+    "freeLeaf": "hard-deferred-by-proof"
+  },
+  "dossier": "lode/critical-review/bank09-a-prime-2026-08-10/README.md",
+  "noPushOrDeployment": true
+}
