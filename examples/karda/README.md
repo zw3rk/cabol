@@ -7,7 +7,7 @@ Minimal surface fixtures for the **Karda** frontend
 
 | Piece | State |
 |-------|--------|
-| Host IR + `compile_from_cps` smoke | **Live** — `make test-karda` (191 tests) |
+| Host IR + `compile_from_cps` smoke | **Live** — `make test-karda` passes, including the 242-test core suite and its separate tooling suites |
 | Line-oriented surface (`.karda`) | **Live** — `TABLE` / `ROW` / `THRESHOLD` |
 | `SCHEMA` header (W6-040) | **Live** — parsed + recorded, residual-irrelevant |
 | `SCHEMA` column declaration (W6-040) | **Live** — `SCHEMA T = { c : INT, … }` + `SUM(col)` residual |
@@ -103,6 +103,16 @@ This builds the `karda` CLI, then for each `examples/karda/*.karda` runs
 `karda compile … -o /tmp/karda_ex_<name>.uplc` and prints `OK`.
 
 ## Scope & honesty
+
+### Public stamp boundary
+
+`Surface.compile` does build the residual List/Constr folds through
+`Array_core.compile_*_residual` (including the list-walk and named-column
+folds described above). Those paths currently do not stamp
+`artifacts.residual_mode`, so `cli_stamp_of_option None` renders the public
+`[HOST-FOLD]` label. The residual semantics in this README are therefore
+true, but the public stamp is false/misleading. Phase 0 records that label
+gap as evidence; it does not change the Karda frontend here.
 
 ### Package API boundary (W5-018)
 

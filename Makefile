@@ -31,7 +31,7 @@ test: ## Run all tests (dune + compile-examples)
 	@$(MAKE) --no-print-directory test-family-native-identity
 	@$(MAKE) --no-print-directory compile-examples
 
-.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-backend test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic examples-adabasic test-adabasic-examples test-karda test-karda-examples examples-karda test-cardalog cardalog examples-cardalog test-frontends
+.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-backend test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic examples-adabasic test-adabasic-examples test-karda test-karda-examples examples-karda test-cardalog cardalog examples-cardalog test-frontends test-language-sample-parity-audit test-language-sample-parity test-language-sample-parity-self-test generate-language-sample-parity check-language-sample-parity-generated
 
 PROPERTY_SEED ?= 0xCAB0
 PROPERTY_FAST_COUNT ?= 24
@@ -209,6 +209,21 @@ test-frontends: ## Run all FE smokes (pascard + adabasic + karda + cardalog)
 	@$(MAKE) --no-print-directory test-adabasic
 	@$(MAKE) --no-print-directory test-karda
 	@$(MAKE) --no-print-directory test-cardalog
+
+test-language-sample-parity-audit: ## GREEN Phase 0 schema/truthfulness audit and public sample probes
+	@timeout 1200 python3 scripts/test/family/check_language_sample_parity.py --audit
+
+test-language-sample-parity: ## Intentionally RED until all sixteen required cells are public examples
+	@timeout 1200 python3 scripts/test/family/check_language_sample_parity.py --completeness
+
+test-language-sample-parity-self-test: ## Run structural mutation and expected-RED checker self-tests
+	@timeout 1200 bash scripts/test/family/test_language_sample_parity.sh
+
+generate-language-sample-parity: ## Generate the Phase 0 sample parity Markdown view
+	@timeout 1200 python3 scripts/test/family/check_language_sample_parity.py --generate
+
+check-language-sample-parity-generated: ## Check generated sample parity Markdown byte identity
+	@timeout 1200 python3 scripts/test/family/check_language_sample_parity.py --check-generated
 
 .PHONY: test-class-a-family
 test-class-a-family: ## Class A UPLC identity on CABOL family fixture set (M4)
