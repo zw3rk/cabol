@@ -64,8 +64,8 @@
       "language_version": "0.1.0-rc1",
       "source_discovery": {
         "extension": ".pascard",
-        "recursive_count": 38,
-        "public_top_level_count": 38,
+        "recursive_count": 40,
+        "public_top_level_count": 39,
         "make_target": "examples-pascard",
         "human_sources": [
           "examples/pascard/always_accept.pascard",
@@ -90,6 +90,7 @@
           "examples/pascard/canonical_claim_v2.pascard",
           "examples/pascard/canonical_recovery_vault.pascard",
           "examples/pascard/canonical_threshold_v2.pascard",
+          "examples/pascard/invalid/wirth_missing_then.pascard",
           "examples/pascard/let_and_redeemer.pascard",
           "examples/pascard/minting_policy_c06.pascard",
           "examples/pascard/reject.pascard",
@@ -102,13 +103,14 @@
           "examples/pascard/vesting_refund.pascard",
           "examples/pascard/wirth_accept.pascard",
           "examples/pascard/wirth_arithmetic_gate.pascard",
+          "examples/pascard/wirth_arithmetic_reject.pascard",
           "examples/pascard/wirth_begin_end.pascard",
           "examples/pascard/wirth_case_of.pascard",
           "examples/pascard/wirth_minting_scalar.pascard",
           "examples/pascard/wirth_variant_portfolio.pascard"
         ],
         "supplemental_family_count": 9,
-        "total_language_source_count": 47,
+        "total_language_source_count": 49,
         "supplemental_family_sources": [
           "examples/family/contracts/FC00-always-accept/pascard/port.pascard",
           "examples/family/contracts/FC01-vesting/pascard/claim.pascard",
@@ -121,7 +123,8 @@
           "examples/family/contracts/FC07-gift-simple/pascard/port.pascard"
         ],
         "expected_omitted_from_public_target": [
-          "examples/pascard/c01_deadline_alias.pascard"
+          "examples/pascard/c01_deadline_alias.pascard",
+          "examples/pascard/invalid/wirth_missing_then.pascard"
         ]
       },
       "gates": ["examples-pascard", "test-pascard", "test-family-portfolio", "test-family-native-identity"],
@@ -464,7 +467,7 @@
       "cell": "native-showcase",
       "category": "native-showcase",
       "state": "test-only",
-      "reason": "Human Wirth-shaped source exists, but Phase 0 has no public runtime accept/reject portfolio, located invalid-source diagnostic, retained artifact/evidence receipt, or live determinism check for this cell.",
+      "reason": "Human Wirth-shaped positive, negative, and invalid sources exist, but Phase 0 has no public runtime accept/reject portfolio, located invalid-source diagnostic, retained artifact/evidence receipt, or live determinism check for this cell.",
       "gaps": ["public-positive-runtime-vector", "public-negative-runtime-vector", "located-invalid-source-diagnostic", "retained-artifact-evidence-schema", "live-determinism"],
       "native": "PasCard Wirth/Pascal surface",
       "typed_ir": "Pascard.Ast -> Lower.to_cps",
@@ -473,7 +476,7 @@
       "purpose": "Spending",
       "samples": [{
         "id": "pascard-native-wirth",
-        "source_paths": ["examples/pascard/wirth_accept.pascard"],
+        "source_paths": ["examples/pascard/wirth_arithmetic_gate.pascard", "examples/pascard/wirth_arithmetic_reject.pascard", "examples/pascard/invalid/wirth_missing_then.pascard"],
         "test_only_paths": ["test/pascard/test_pascard.ml"],
         "selector": "compile",
         "language_version": "0.1.0-rc1 / surface-v1",
@@ -481,10 +484,10 @@
         "test_only_command": {"argv": ["make", "test-pascard"], "expected_exit": 0},
         "vectors": [
           {"id": "wirth-accept", "kind": "positive", "expected": {"process_exit": 0, "runtime": {"outcome": "not-evaluated-by-public-compile", "input": "unit placeholder"}, "diagnostic": {"status": "not-applicable"}}},
-          {"id": "invalid-wirth-source", "kind": "negative", "expected": {"process_exit": 1, "runtime": {"outcome": "reject", "input": "test-only invalid source corpus"}, "diagnostic": {"status": "test-only", "reason": "diagnostic location is not live-checked by the public example gate"}}}
+          {"id": "wirth-reject", "kind": "negative", "expected": {"process_exit": 0, "runtime": {"outcome": "not-evaluated-by-public-compile", "input": "unit placeholder"}, "diagnostic": {"status": "not-applicable"}}}
         ],
         "retained_evidence": {
-          "exact_source": {"status": "present", "value": {"path": "examples/pascard/wirth_accept.pascard", "bytes": 666, "sha256": "1d93140c43fbc7b0cbf14459f9e92a198b0f9031d1ae8b5ed91303713936e750"}},
+          "exact_source": {"status": "present", "value": {"path": "examples/pascard/wirth_arithmetic_gate.pascard", "bytes": 419, "sha256": "82d443777ea1688da6224c963a9214e11abca75117ba3e71b5025ee27aa62783"}},
           "pretty_uplc": {"status": "test-only", "reason": "public compile writes the requested UPLC"},
           "compact_uplc": {"status": "not-requested", "reason": "not emitted"},
           "source_map": {"status": "not-requested", "reason": "not requested"},
