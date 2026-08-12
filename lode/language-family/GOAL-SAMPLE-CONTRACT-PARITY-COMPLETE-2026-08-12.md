@@ -1,12 +1,13 @@
 # /goal — complete equal four-language sample coverage
 
-> **Outcome, 2026-08-12:** stopped **DEFERRED at M-V3** after its authorized
-> 2/2 Luna attempts and two independent Sol xhigh FAIL reviews. No schema-v3
-> product code was accepted. The accepted matrix remains 0 `example` / 16
-> `test-only`, RED. All later lanes in this goal were not started because M-V3
-> did not pass. This file records the consumed authorization; it does not grant
-> another attempt. See
-> [`sample-parity-mv3-2026-08-12`](../critical-review/sample-parity-mv3-2026-08-12/README.md).
+> **Outcome, updated 2026-08-12:** the first goal stopped **DEFERRED at M-V3**
+> after 2/2 rejected attempts. Its authorized M-V4 resume then stopped
+> **DEFERRED after 3/3 rejected Luna attempts**. No schema-v3 product code was
+> accepted. The accepted matrix remains 0 `example` / 16 `test-only`, RED. All
+> later lanes remain prerequisite-blocked. This file and its resume record
+> consumed authorization; neither grants another attempt. See the
+> [`M-V3`](../critical-review/sample-parity-mv3-2026-08-12/README.md) and
+> [`M-V4`](../critical-review/sample-parity-mv4-2026-08-12/README.md) dossiers.
 
 Complete sample-contract parity for PasCard, AdaBasic, CardaLog, and Karda.
 Read project instructions,

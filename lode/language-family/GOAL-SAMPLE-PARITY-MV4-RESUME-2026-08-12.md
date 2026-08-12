@@ -1,5 +1,13 @@
 # /goal — repair parity promotion; finish 16/16
 
+> **Outcome, 2026-08-12:** stopped **DEFERRED at M-V4** after all 3/3
+> authorized Luna attempts were rejected by independent manager review. No
+> schema-v3 product code was accepted and no cell was promoted. The accepted
+> matrix remains 0 `example` / 16 `test-only`, RED. Downstream lanes were not
+> started. This file records consumed authorization and grants no attempt 4.
+> See
+> [`sample-parity-mv4-2026-08-12`](../critical-review/sample-parity-mv4-2026-08-12/README.md).
+
 Resume four-language sample parity on `audit/2026-06-17-findings`.
 Read `AGENTS.md`, the current complete-parity goal/work orders, and all of
 `lode/critical-review/sample-parity-mv3-2026-08-12/`. M-V3 is DEFERRED after

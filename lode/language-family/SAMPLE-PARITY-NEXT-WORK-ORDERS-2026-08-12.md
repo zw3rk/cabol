@@ -2,17 +2,19 @@
 
 Date: 2026-08-12
 
-Status: M-V3 **DEFERRED**. Its continuation authorization is exhausted after
-2/2 rejected Luna attempts and two independent Sol xhigh FAIL reviews. No
+Status: M-V4 **DEFERRED**. The earlier M-V3 stopped after 2/2 rejected
+attempts. Its M-V4 continuation authorization is now exhausted after 3/3
+rejected Luna attempts and three independent Sol xhigh FAIL reviews. No
 schema-v3 product code was accepted. The accepted boundary remains 0
-`example` / 16 `test-only`, and completeness remains RED. See
-[`sample-parity-mv3-2026-08-12`](../critical-review/sample-parity-mv3-2026-08-12/README.md).
+`example` / 16 `test-only`, and completeness remains RED. See the
+[`M-V3`](../critical-review/sample-parity-mv3-2026-08-12/README.md) and
+[`M-V4`](../critical-review/sample-parity-mv4-2026-08-12/README.md) dossiers.
 
-This file remains the frozen work-order record; it does not grant another M-V3
-attempt. S-02B.1-R5, A/P/C native, L-C3D, K2C, Karda native, the common
-FC01/03/05 lanes, and controller promotion were not started in this
-continuation because M-V3 did not pass. Rejected candidates remain forensic
-evidence only.
+This file remains the frozen work-order record; it grants neither another M-V3
+attempt nor an M-V4 attempt 4. S-02B.1-R5, A/P/C native, L-C3D, K2C, Karda
+native, the common FC01/03/05 lanes, and controller promotion were not started
+in this continuation because the schema prerequisite did not pass. Rejected
+candidates remain forensic evidence only.
 
 ## Common boundary
 
