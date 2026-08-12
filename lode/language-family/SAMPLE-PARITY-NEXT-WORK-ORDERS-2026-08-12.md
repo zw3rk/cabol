@@ -2,8 +2,17 @@
 
 Date: 2026-08-12
 
-Status: frozen input for the continuation goal. The continuation goal supplies
-new numeric authorization. Rejected candidates remain forensic evidence only.
+Status: M-V3 **DEFERRED**. Its continuation authorization is exhausted after
+2/2 rejected Luna attempts and two independent Sol xhigh FAIL reviews. No
+schema-v3 product code was accepted. The accepted boundary remains 0
+`example` / 16 `test-only`, and completeness remains RED. See
+[`sample-parity-mv3-2026-08-12`](../critical-review/sample-parity-mv3-2026-08-12/README.md).
+
+This file remains the frozen work-order record; it does not grant another M-V3
+attempt. S-02B.1-R5, A/P/C native, L-C3D, K2C, Karda native, the common
+FC01/03/05 lanes, and controller promotion were not started in this
+continuation because M-V3 did not pass. Rejected candidates remain forensic
+evidence only.
 
 ## Common boundary
 
