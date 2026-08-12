@@ -11,6 +11,14 @@ The manager did not request Sol review. Both candidates failed manager-owned
 executable counterexamples first, so neither could satisfy the required Sol
 xhigh PASS gate. Dispatcher exit 0 was never treated as acceptance.
 
+After the controller integrated this DEFERRED boundary, a fresh cleared-context
+Sol xhigh reviewer independently assessed the architecture only. Its verbatim
+[follow-on review](sol-xhigh-follow-on-architecture-review.md) confirms all four
+manager blockers, finds an additional missing invalid-source/check-profile
+authority and an evidence-route I/O-direction defect, and confirms that no
+downstream lane is independently actionable under the consumed M-V5 goal. This
+was not a candidate acceptance review and did not authorize another attempt.
+
 ## Frozen lane
 
 - Controller and lane base:
@@ -118,6 +126,7 @@ All listed files are verbatim copies from the manager evidence root.
 | `manager/attempt-2-blockers.py` | 2,195 | `3f4a3b57f55f17a827b5c9ef714396a147c52641c1f2dd9cec6e2f8a2605eda0` |
 | `manager/attempt-2-blockers.log` | 2,222 | `20e2cd3d5fa98482f2709056bfa5727d35d1aa266b5910baea46358ff9328597` |
 | `manager/final-independent-gates.log` | 13,196 | `d998c31613b715375f6f1f03813e96873bae272eaba8a556c09e9553b4b14641` |
+| `sol-xhigh-follow-on-architecture-review.md` | 9,662 | `d00d0c2d93f72ae0aabbcf346900288cd7eb72c991510f175581b8f6a8d2406e` |
 
 ## Exact frontier
 
@@ -127,5 +136,7 @@ budget. The smallest next design decision is whether planned profiles are
 structural future authorities that generic validation accepts but execution
 rejects, and to freeze one exact current/public executable prefix. Any future
 attempt must remove invented executable selectors and give evidence profiles
-the runtime role required by native vectors. No later M-V5 stage may start from
-either rejected candidate.
+the runtime role required by native vectors. It must also require a distinct
+invalid-source/located-diagnostic authority for every example and model future
+evidence routes as reading artifact/map inputs rather than creating product
+outputs. No later M-V5 stage may start from either rejected candidate.
