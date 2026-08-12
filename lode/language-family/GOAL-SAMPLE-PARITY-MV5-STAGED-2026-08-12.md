@@ -1,5 +1,13 @@
 # /goal — M-V5 staged sample-parity qualification and real 16/16 completion
 
+> **Outcome, updated 2026-08-12:** M-V5A stopped **DEFERRED after 2/2
+> rejected Luna attempts**. No schema-v3 product code was accepted. M-V5B-E
+> and all downstream sample lanes were not started because A did not pass.
+> The accepted boundary remains schema v2, 0 `example`, 16 `test-only`, 0
+> `absent`, completeness RED. See the
+> [M-V5A dossier](../critical-review/sample-parity-mv5a-2026-08-12/README.md).
+> This goal's M-V5A authorization is consumed; it grants no third attempt.
+
 Continue four-language sample parity on `audit/2026-06-17-findings` from the
 current controller HEAD. Read `AGENTS.md`, `CLAUDE.md`, the complete parity
 goal/work orders, the live parity JSON/report/checker, and every file under

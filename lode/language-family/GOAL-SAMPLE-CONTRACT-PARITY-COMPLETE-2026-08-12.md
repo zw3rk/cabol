@@ -3,11 +3,15 @@
 > **Outcome, updated 2026-08-12:** the first goal stopped **DEFERRED at M-V3**
 > after 2/2 rejected attempts. Its authorized M-V4 resume then stopped
 > **DEFERRED after 3/3 rejected Luna attempts**. No schema-v3 product code was
-> accepted. The accepted matrix remains 0 `example` / 16 `test-only`, RED. All
+> accepted. A later staged M-V5 goal stopped at M-V5A after 2/2 rejected Luna
+> attempts; M-V5B-E were not started. The accepted matrix remains 0 `example`
+> / 16 `test-only`, RED. All
 > later lanes remain prerequisite-blocked. This file and its resume record
 > consumed authorization; neither grants another attempt. See the
 > [`M-V3`](../critical-review/sample-parity-mv3-2026-08-12/README.md) and
-> [`M-V4`](../critical-review/sample-parity-mv4-2026-08-12/README.md) dossiers.
+> [`M-V4`](../critical-review/sample-parity-mv4-2026-08-12/README.md) dossiers,
+> and the staged [`M-V5A`](../critical-review/sample-parity-mv5a-2026-08-12/README.md)
+> record.
 
 Complete sample-contract parity for PasCard, AdaBasic, CardaLog, and Karda.
 Read project instructions,

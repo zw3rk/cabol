@@ -1,0 +1,20 @@
+PREFIX-MISMATCH profiles=14
+- adabasic.program.compile.v1: actual=('dune', 'exec', '--', 'adabasic') expected=('dune', 'exec', '--no-build', '--', 'adabasic')
+- adabasic.check.v1: actual=('dune', 'exec', '--', 'adabasic') expected=('dune', 'exec', '--no-build', '--', 'adabasic')
+- adabasic.eval.v1: actual=('dune', 'exec', '--', 'adabasic') expected=('dune', 'exec', '--no-build', '--', 'adabasic')
+- adabasic.native.evidence.v1: actual=('dune', 'exec', '--', 'adabasic') expected=('dune', 'exec', '--no-build', '--', 'adabasic')
+- pascard.compile.v1: actual=('dune', 'exec', '--', 'pascard') expected=('dune', 'exec', '--no-build', '--', 'pascard')
+- pascard.check.v1: actual=('dune', 'exec', '--', 'pascard') expected=('dune', 'exec', '--no-build', '--', 'pascard')
+- pascard.eval.v1: actual=('dune', 'exec', '--', 'pascard') expected=('dune', 'exec', '--no-build', '--', 'pascard')
+- pascard.native.evidence.v1: actual=('dune', 'exec', '--', 'pascard') expected=('dune', 'exec', '--no-build', '--', 'pascard')
+- cardalog.native.compile.v1: actual=('dune', 'exec', '--', 'cardalog') expected=('dune', 'exec', '--no-build', '--', 'cardalog')
+- cardalog.native.check.v1: actual=('dune', 'exec', '--', 'cardalog') expected=('dune', 'exec', '--no-build', '--', 'cardalog')
+- cardalog.native.eval.v1: actual=('dune', 'exec', '--', 'cardalog') expected=('dune', 'exec', '--no-build', '--', 'cardalog')
+- cardalog.native.evidence.v1: actual=('dune', 'exec', '--', 'cardalog') expected=('dune', 'exec', '--no-build', '--', 'cardalog')
+- karda.compile.v1: actual=('dune', 'exec', '--', 'karda') expected=('dune', 'exec', '--no-build', '--', 'karda')
+- karda.eval.v1: actual=('dune', 'exec', '--', 'karda') expected=('dune', 'exec', '--no-build', '--', 'karda')
+INVENTED-EXECUTABLE: pascard.eval.v1 exists but PasCard parser has no eval selector
+PLANNED-FUTURE-REJECTED: profile pascard.native.evidence.v1: planned route is not executable
+WRONG-ROLE: adabasic.native.evidence.v1 role='diagnostic'; cannot serve vector runtime authority
+WRONG-ROLE: pascard.native.evidence.v1 role='diagnostic'; cannot serve vector runtime authority
+WRONG-ROLE: cardalog.native.evidence.v1 role='diagnostic'; cannot serve vector runtime authority

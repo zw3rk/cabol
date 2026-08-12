@@ -2,16 +2,18 @@
 
 Date: 2026-08-12
 
-Status: M-V4 **DEFERRED**. The earlier M-V3 stopped after 2/2 rejected
-attempts. Its M-V4 continuation authorization is now exhausted after 3/3
-rejected Luna attempts and three independent Sol xhigh FAIL reviews. No
+Status: staged M-V5 stopped **DEFERRED at M-V5A after 2/2 rejected Luna
+attempts**. M-V5B-E and all downstream lanes were not started. The earlier
+M-V3 stopped after 2/2 rejected attempts, and M-V4 exhausted 3/3 attempts. No
 schema-v3 product code was accepted. The accepted boundary remains 0
 `example` / 16 `test-only`, and completeness remains RED. See the
 [`M-V3`](../critical-review/sample-parity-mv3-2026-08-12/README.md) and
-[`M-V4`](../critical-review/sample-parity-mv4-2026-08-12/README.md) dossiers.
+[`M-V4`](../critical-review/sample-parity-mv4-2026-08-12/README.md) dossiers,
+plus the staged [`M-V5A`](../critical-review/sample-parity-mv5a-2026-08-12/README.md)
+record.
 
-This file remains the frozen work-order record; it grants neither another M-V3
-attempt nor an M-V4 attempt 4. S-02B.1-R5, A/P/C native, L-C3D, K2C, Karda
+This file remains the frozen work-order record; it grants no new schema
+attempt. S-02B.1-R5, A/P/C native, L-C3D, K2C, Karda
 native, the common FC01/03/05 lanes, and controller promotion were not started
 in this continuation because the schema prerequisite did not pass. Rejected
 candidates remain forensic evidence only.

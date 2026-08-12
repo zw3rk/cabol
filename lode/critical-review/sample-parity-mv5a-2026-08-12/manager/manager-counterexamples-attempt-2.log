@@ -1,0 +1,24 @@
+REJECTED fictional-source-bytes: manifest.cells[0].samples[0].sources[0].length: does not match the file bytes
+REJECTED arbitrary-natural-output-paths: manifest.cells[0].samples[0].artifact_groups['pascard-FC01-group'].outputs.artifact.fact.path: does not match the route artifact template
+REJECTED unknown-language: manifest.cells[0].language: unknown closed repository language
+REJECTED unknown-cell: manifest.cells[0].cell: unknown closed repository cell
+REJECTED non-compile-profile-as-compile: manifest.cells[0].samples[0].artifact_groups['pascard-FC01-group'].compile_profile: profile role must be compile
+REJECTED compile-profile-as-runtime: manifest.cells[0].samples[0].vectors[0].runtime_profile: profile role must be runtime
+REJECTED second-sample-consistent-fc-divergence: manifest.cell['FC01'].vector['FC01-vector'].input: FC file fact differs across languages or samples
+REJECTED output-role-alias: manifest.cells[0].samples[0].artifact_groups['pascard-FC01-group'].outputs.map.fact.path: does not match the derived artifact map template
+REJECTED arbitrary-cost-provenance-kind: manifest.cells[0].samples[0].artifact_groups['pascard-FC01-group'].cost.provenance.kind: unsupported closed provenance kind 'invented'
+PROFILE PREFIXES
+adabasic.program.compile.v1 ('program', 'compile', '{source}', '-o', '{artifact}', '--source-map')
+adabasic.check.v1 ('check', '{source}')
+adabasic.eval.v1 ('eval', '{source}')
+adabasic.native.evidence.v1 ('native', 'evidence', '{source}', '--artifact', '{artifact}', '--map', '{artifact_map}', '--input-unit')
+pascard.compile.v1 ('compile', '{source}', '--source-map', '-o', '{artifact}')
+pascard.check.v1 ('check', '{source}')
+pascard.eval.v1 ('eval', '{source}')
+pascard.native.evidence.v1 ('evidence', '{source}', '--artifact', '{artifact}', '--map', '{artifact_map}', '--input-unit')
+cardalog.native.compile.v1 ('compile', '{source}', '--native', 'bounded-auth', '-o', '{artifact}', '--source-map')
+cardalog.native.check.v1 ('check', '{source}', '--native', 'bounded-auth')
+cardalog.native.eval.v1 ('eval', '{source}', '--native', 'bounded-auth', '--tx-signer', '{tx_signer}')
+cardalog.native.evidence.v1 ('evidence', '{source}', '--native', 'bounded-auth', '--artifact', '{artifact}', '--map', '{artifact_map}', '--tx-signer', '{tx_signer}')
+karda.compile.v1 ('compile', '{source}', '-o', '{artifact}', '--map-output', '{artifact_map}')
+karda.eval.v1 ('eval', '{source}')

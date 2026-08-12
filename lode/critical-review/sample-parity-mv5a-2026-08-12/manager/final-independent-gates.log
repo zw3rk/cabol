@@ -1,0 +1,128 @@
+COMMAND schema-aggregate
+PASS boundary-0-16-0
+PASS closed-unknown-cell
+PASS closed-unknown-language
+PASS digest-new-route-source-provenance-authorities
+PASS duplicate-ids-and-logical-cells
+PASS fc-equality-one-language-divergence
+PASS fc-equality-positive-all-samples-and-independent-counts
+PASS fc-equality-second-sample-consistent-divergence
+PASS fc-equality-second-sample-one-language-divergence
+PASS fc-missing-language-rejected
+PASS generic-count-not-hard-coded
+PASS generic-nonzero-examples
+PASS generic-zero-examples
+PASS group-vector-trial-digest-components
+PASS input-manifest-immutable
+PASS natural-arbitrary-artifact-path
+PASS natural-arbitrary-map-path
+PASS natural-output-role-alias
+PASS provenance-arbitrary-cost-rejected
+PASS provenance-arbitrary-flat-rejected
+PASS provenance-extra-missing-keys-rejected
+PASS provenance-valid-measured-cost
+PASS provenance-valid-observed-flat
+PASS route-compile-profile-as-runtime
+PASS route-diagnostic-profile-as-compile
+PASS route-extra-literal
+PASS route-hidden-outcome-token
+PASS route-invented-uniform-cli
+PASS route-placeholder-cardinality
+PASS route-planned-not-executable
+PASS route-profiles-exact-current-and-planned
+PASS route-wrong-executable-prefix
+PASS route-wrong-language-profile
+PASS route-wrong-order
+PASS source-facts-match-live-root
+PASS tagged-inputs-all-variants
+PASS tagged-unknown-extra-missing-bool
+PASS unit-opposite-rejected-file-arguments-allowed
+PASS unit-token-distinct-source-groups
+EXIT 0
+COMMAND v2-self-test
+language sample parity self-tests: PASS
+EXIT 0
+COMMAND v2-audit
+EXIT 0
+COMMAND generated
+EXIT 0
+COMMAND portfolio
+Running family portfolio tests (test/family/test_portfolio)...
+.............
+Ran: 13 tests in: 0.12 seconds.
+OK
+EXIT 0
+COMMAND native
+Running native family identity tests (test/family/test_native_identity)...
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Runner: sequential
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Chooser: simple
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Configuration suite_name = "native identity"
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Configuration cache_filename = "/Users/angerman/Projects/zw3rk/cabol-sample-parity-mv5a-20260812/_build/oUnit-$(suite_name).cache"
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Configuration run_gc_full_major = "true"
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Configuration display = "true"
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Configuration results_style_1_X = "false"
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Configuration testdata_dir = "none"
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Configuration health_check_interval = "1."
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Configuration verbose = "true"
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Configuration chooser = "simple"
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Configuration output_html_dir = "none"
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Configuration processes_kill_period = "5."
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Configuration runner = "sequential"
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Configuration shards = "2"
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Configuration processes_grace_period = "5."
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Configuration log_encoding = "utf-8"
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Configuration output_junit_file = "none"
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Configuration ci = "false"
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Configuration output_file = "/Users/angerman/Projects/zw3rk/cabol-sample-parity-mv5a-20260812/_build/oUnit-$(suite_name)-$(shard_id).log"
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Start test native identity:0:PasCard FC03/FC05.
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Test native identity:0:PasCard FC03/FC05 is successful.
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: End test native identity:0:PasCard FC03/FC05.
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Start test native identity:1:AdaBasic FC03/FC05.
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Test native identity:1:AdaBasic FC03/FC05 is successful.
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: End test native identity:1:AdaBasic FC03/FC05.
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Start test native identity:2:CardaLog FC03/FC05.
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Test native identity:2:CardaLog FC03/FC05 is successful.
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: End test native identity:2:CardaLog FC03/FC05.
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Start test native identity:3:Karda FC03/FC05.
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Test native identity:3:Karda FC03/FC05 is successful.
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: End test native identity:3:Karda FC03/FC05.
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: ==============
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Summary:
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Test native identity:3:Karda FC03/FC05 is successful.
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Test native identity:2:CardaLog FC03/FC05 is successful.
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Test native identity:1:AdaBasic FC03/FC05 is successful.
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Test native identity:0:PasCard FC03/FC05 is successful.
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Ran: 4 tests in: 0.17 seconds.
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Cases: 4.
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Tried: 4.
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Errors: 0.
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Failures: 0.
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Skip: 0.
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Todo: 0.
+2026-08-12T11:01:39+00:00 MacBook-Air.local#00 I: Timeout: 0.
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+EXIT 0
+COMMAND completeness
+SAMPLE-PARITY-COMPLETENESS-RED
+required_cells=16
+non_example_cells=16
+- language=pascard cell=FC01 state=test-only gap=Human canonical claim source exists, but Phase 0 has no public runtime accept/reject portfolio, located invalid-source diagnostic, retained artifact/evidence receipt, or live determinism check for this cell. missing=public-positive-runtime-vector,public-negative-runtime-vector,located-invalid-source-diagnostic,retained-artifact-evidence-schema,live-determinism
+- language=pascard cell=FC03 state=test-only gap=Human canonical threshold source exists, but Phase 0 has no public runtime accept/reject portfolio, located invalid-source diagnostic, retained artifact/evidence receipt, or live determinism check for this cell. missing=public-positive-runtime-vector,public-negative-runtime-vector,located-invalid-source-diagnostic,retained-artifact-evidence-schema,live-determinism
+- language=pascard cell=FC05 state=test-only gap=Human recovery-vault source exists, but Phase 0 has no public Claim/Cancel/unknown-action runtime portfolio, located invalid-source diagnostic, retained artifact/evidence receipt, or live determinism check for this cell. missing=public-positive-runtime-vector,public-negative-runtime-vector,located-invalid-source-diagnostic,retained-artifact-evidence-schema,live-determinism
+- language=pascard cell=native-showcase state=test-only gap=Human Wirth-shaped positive, negative, and invalid sources exist, but Phase 0 has no public runtime accept/reject portfolio, located invalid-source diagnostic, retained artifact/evidence receipt, or live determinism check for this cell. missing=public-positive-runtime-vector,public-negative-runtime-vector,located-invalid-source-diagnostic,retained-artifact-evidence-schema,live-determinism
+- language=adabasic cell=FC01 state=test-only gap=Human AdaBasic FC01 source exists, but Phase 0 has no public runtime accept/reject portfolio, located invalid-source diagnostic, retained artifact/map/Flat evidence receipt, or live determinism check for this cell. missing=public-positive-runtime-vector,public-negative-runtime-vector,located-invalid-source-diagnostic,retained-artifact-evidence-schema,live-determinism
+- language=adabasic cell=FC03 state=test-only gap=Human AdaBasic FC03 source exists, but Phase 0 has no public runtime accept/reject portfolio, located invalid-source diagnostic, retained artifact/map/Flat evidence receipt, or live determinism check for this cell. missing=public-positive-runtime-vector,public-negative-runtime-vector,located-invalid-source-diagnostic,retained-artifact-evidence-schema,live-determinism
+- language=adabasic cell=FC05 state=test-only gap=Human AdaBasic FC05 source exists, but Phase 0 has no public Claim/Cancel/unknown-action runtime portfolio, located invalid-source diagnostic, retained artifact/map/Flat evidence receipt, or live determinism check for this cell. missing=public-positive-runtime-vector,public-negative-runtime-vector,located-invalid-source-diagnostic,retained-artifact-evidence-schema,live-determinism
+- language=adabasic cell=native-showcase state=test-only gap=Human AdaBasic structured-control source exists, but Phase 0 has no public runtime accept/reject portfolio, located invalid-source diagnostic, retained artifact/evidence receipt, or live determinism check for this cell. missing=public-positive-runtime-vector,public-negative-runtime-vector,located-invalid-source-diagnostic,retained-artifact-evidence-schema,live-determinism
+- language=cardalog cell=FC01 state=test-only gap=Human FC01 sources exist in the supplemental family corpus, but they are outside examples-cardalog and no public example gate runs their canonical flagship runtime portfolio. missing=public-routed-human-source,public-compile-command,public-positive-runtime-vector,public-negative-runtime-vector,located-invalid-source-diagnostic,retained-artifact-evidence-schema,live-determinism
+- language=cardalog cell=FC03 state=test-only gap=A human FC03 source exists in the supplemental family corpus, but it is outside examples-cardalog and no public example gate runs its canonical multisig runtime portfolio. missing=public-routed-human-source,public-compile-command,public-positive-runtime-vector,public-negative-runtime-vector,located-invalid-source-diagnostic,retained-artifact-evidence-schema,live-determinism
+- language=cardalog cell=FC05 state=test-only gap=Human FC05 Claim/Cancel sources exist in the supplemental family corpus, but they are outside examples-cardalog and the eight primary examples use the legacy route. missing=public-routed-human-source,public-compile-command,public-positive-runtime-vector,public-negative-runtime-vector,located-invalid-source-diagnostic,retained-artifact-evidence-schema,live-determinism
+- language=cardalog cell=native-showcase state=test-only gap=Human legacy CardaLog rule/NAF source exists, but Phase 0 has no public runtime accept/reject portfolio, located invalid-source diagnostic, retained artifact/evidence receipt, or live determinism check for this cell. missing=public-positive-runtime-vector,public-negative-runtime-vector,located-invalid-source-diagnostic,retained-artifact-evidence-schema,live-determinism
+- language=karda cell=FC01 state=test-only gap=Human FC01 sources exist in the supplemental family corpus, but they are outside examples-karda; the ten primary examples use the legacy TABLE surface and K2 live eval/cost is not accepted. missing=public-routed-human-source,public-compile-command,public-positive-runtime-vector,public-negative-runtime-vector,located-invalid-source-diagnostic,retained-artifact-evidence-schema,live-determinism
+- language=karda cell=FC03 state=test-only gap=A human FC03 source exists in the supplemental family corpus, but it is outside examples-karda and no public example gate exposes its canonical signer portfolio route. missing=public-routed-human-source,public-compile-command,public-positive-runtime-vector,public-negative-runtime-vector,located-invalid-source-diagnostic,retained-artifact-evidence-schema,live-determinism
+- language=karda cell=FC05 state=test-only gap=Human FC05 Claim/Cancel sources exist in the supplemental family corpus, but they are outside examples-karda and there is no accepted public live fixture eval/cost route. missing=public-routed-human-source,public-compile-command,public-positive-runtime-vector,public-negative-runtime-vector,located-invalid-source-diagnostic,retained-artifact-evidence-schema,live-determinism
+- language=karda cell=native-showcase state=test-only gap=Human schema/table source exists, but Phase 0 has no public runtime accept/reject portfolio, located invalid-source diagnostic, retained artifact/evidence receipt, or live determinism check for this cell. Its residual List/Constr path does not stamp residual_mode, so the public label remains the false/misleading HOST-FOLD fallback. missing=public-positive-runtime-vector,public-negative-runtime-vector,located-invalid-source-diagnostic,retained-artifact-evidence-schema,live-determinism,public-residual-stamp-label
+EXIT 1
