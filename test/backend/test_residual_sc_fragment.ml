@@ -179,6 +179,20 @@ let config () =
 let compile fragment locs =
   Compile.compile_from_cps (config ()) (make_input fragment locs)
 
+let compile_term term locs =
+  let input : Backend_input.t =
+    { program =
+        Cps_builder.program ~name:"A4G-S1-mutant" ~params:[ "ctx" ]
+          ~body:term ();
+      source_files = [ { path = source_file; content = Some "A4G-S1" } ];
+      field_strategy = Backend_input.No_fields;
+      language_id = "adabasic";
+      language_version = "0.0.1";
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = Some locs }
+  in
+  Compile.compile_from_cps (config ()) input
+
 let compile_with_context context_var fragment locs =
   let input =
     { (make_input fragment locs) with
@@ -520,6 +534,255 @@ let assert_canonical_gate ~calls fragment (locs : Backend_input.source_map_locs)
         (not (List.mem name locs.use_site_names)))
     (gate_name :: gate_names gate)
 
+let map_first_term predicate replace term =
+  let rec walk term =
+    if predicate term then (replace term, true)
+    else
+      match term with
+      | C.TValue _ | C.TVar _ | C.TError _ -> (term, false)
+      | C.TLet (name, value, body) ->
+          let value, changed = walk value in
+          if changed then (C.TLet (name, value, body), true)
+          else
+            let body, changed = walk body in
+            (C.TLet (name, value, body), changed)
+      | C.TLetCont (name, params, cont_body, body) ->
+          let cont_body, changed = walk cont_body in
+          if changed then (C.TLetCont (name, params, cont_body, body), true)
+          else
+            let body, changed = walk body in
+            (C.TLetCont (name, params, cont_body, body), changed)
+      | C.TApp (fn, args) ->
+          let fn, changed = walk fn in
+          if changed then (C.TApp (fn, args), true)
+          else
+            let rec walk_args first_changed = function
+              | [] -> ([], first_changed)
+              | arg :: rest when first_changed ->
+                  let rest, _ = walk_args true rest in
+                  (arg :: rest, true)
+              | arg :: rest ->
+                  let arg, changed = walk arg in
+                  let rest, changed' = walk_args changed rest in
+                  (arg :: rest, changed || changed')
+            in
+            let args, changed = walk_args false args in
+            (C.TApp (fn, args), changed)
+      | C.TContApp (name, args) ->
+          let rec walk_args first_changed = function
+            | [] -> ([], first_changed)
+            | arg :: rest when first_changed ->
+                let rest, _ = walk_args true rest in
+                (arg :: rest, true)
+            | arg :: rest ->
+                let arg, changed = walk arg in
+                let rest, changed' = walk_args changed rest in
+                (arg :: rest, changed || changed')
+          in
+          let args, changed = walk_args false args in
+          (C.TContApp (name, args), changed)
+      | C.TPrimApp (op, args, continuation) ->
+          let rec walk_args first_changed = function
+            | [] -> ([], first_changed)
+            | arg :: rest when first_changed ->
+                let rest, _ = walk_args true rest in
+                (arg :: rest, true)
+            | arg :: rest ->
+                let arg, changed = walk arg in
+                let rest, changed' = walk_args changed rest in
+                (arg :: rest, changed || changed')
+          in
+          let args, changed = walk_args false args in
+          (C.TPrimApp (op, args, continuation), changed)
+      | C.TIf (condition, when_true, when_false) ->
+          let condition, changed = walk condition in
+          if changed then (C.TIf (condition, when_true, when_false), true)
+          else
+            let when_true, changed = walk when_true in
+            if changed then (C.TIf (condition, when_true, when_false), true)
+            else
+              let when_false, changed = walk when_false in
+              (C.TIf (condition, when_true, when_false), changed)
+      | C.TSelect (term, field) ->
+          let term, changed = walk term in
+          (C.TSelect (term, field), changed)
+      | C.THalt term ->
+          let term, changed = walk term in
+          (C.THalt term, changed)
+  in
+  walk term
+
+let rebuild_closed_gate fragment gate_transform body_transform =
+  match gate_binding (F.term fragment) with
+  | Some (gate_name, gate, body) ->
+      C.TLet (gate_name, gate_transform gate, body_transform gate_name body)
+  | None -> assert_failure "closed gate missing from mutation source"
+
+let mutate_expected_spending_tag gate =
+  let mutated, changed =
+    map_first_term
+      (function
+        | C.TPrimApp
+            ( C.PEq,
+              [ C.TVar _; C.TValue (C.VInt value) ], _ ) ->
+            value = P.ScriptInfo.spending_tag
+        | _ -> false)
+      (function
+        | C.TPrimApp (op, [ value; _ ], continuation) ->
+            C.TPrimApp (op, [ value; C.TValue (C.VInt 0) ],
+              continuation)
+        | term -> term)
+      gate
+  in
+  if not changed then assert_failure "Spending tag mutation target is missing";
+  mutated
+
+let script_null_parts = function
+  | C.TLetCont
+      ( null_k, [ is_null ],
+        C.TIf (C.TVar tested, invoke, C.TError reject),
+        C.TPrimApp (C.PNullList, [ C.TVar tail ], continuation) )
+    when tested = is_null && continuation = null_k ->
+      (match invoke with
+       | C.TApp (C.TVar _, [ _; _ ]) -> Some (null_k, is_null, invoke, reject, tail)
+       | _ -> None)
+  | _ -> None
+
+let replace_script_null_input input = function
+  | C.TLetCont
+      ( null_k, [ is_null ],
+        C.TIf (C.TVar tested, invoke, C.TError reject),
+        C.TPrimApp (C.PNullList, [ C.TVar _ ], continuation) )
+    when tested = is_null && continuation = null_k ->
+      C.TLetCont
+        ( null_k, [ is_null ],
+          C.TIf (C.TVar tested, invoke, C.TError reject),
+          C.TPrimApp (C.PNullList, [ C.TVar input ], continuation) )
+  | term -> term
+
+let mutate_script_info_arity expected gate =
+  let predicate =
+    match expected with
+    | 1 -> (function
+        | C.TLetCont
+            ( _, [ _ ], null_body,
+              C.TPrimApp (C.PTailList, [ C.TVar _ ], _) ) ->
+            Option.is_some (script_null_parts null_body)
+        | _ -> false)
+    | 3 -> (function
+        | C.TLetCont
+            ( _, [ _ ],
+              C.TIf (C.TVar _, C.TApp (C.TVar _, [ _; _ ]), C.TError _),
+              C.TPrimApp (C.PNullList, [ C.TVar _ ], _) ) -> true
+        | _ -> false)
+    | _ -> assert_failure "unsupported ScriptInfo arity mutant"
+  in
+  if expected = 1 then
+    let mutated, changed =
+      map_first_term predicate
+        (function
+          | C.TLetCont
+              ( _, [ _ ], null_body,
+                C.TPrimApp (C.PTailList, [ C.TVar tail ], _) ) ->
+              replace_script_null_input tail null_body
+          | term -> term)
+        gate
+    in
+    if not changed then assert_failure "one-field mutation target is missing";
+    mutated
+  else
+    let mutated, changed =
+      map_first_term predicate
+        (function
+          | C.TLetCont
+              ( null_k, [ is_null ],
+                C.TIf (C.TVar tested, invoke, C.TError reject),
+                C.TPrimApp (C.PNullList, [ C.TVar tail ], continuation) ) ->
+              let extra_k = "mutant_script_tail3_k" in
+              let extra = "mutant_script_tail3" in
+              C.TLetCont
+                ( extra_k, [ extra ],
+                  replace_script_null_input extra
+                    (C.TLetCont
+                       (null_k, [ is_null ],
+                        C.TIf (C.TVar tested, invoke, C.TError reject),
+                        C.TPrimApp
+                          (C.PNullList, [ C.TVar tail ], continuation))),
+                  C.TPrimApp (C.PTailList, [ C.TVar tail ], extra_k) )
+          | term -> term)
+        gate
+    in
+    if not changed then assert_failure "three-field mutation target is missing";
+    mutated
+
+let mutate_callback_before_acceptance gate =
+  let invoke =
+    let rec find = function
+      | C.TLetCont (_, _, body, rest) ->
+          (match find body with Some _ as found -> found | None -> find rest)
+      | C.TApp (C.TVar _, [ _; _ ]) as term -> Some term
+      | C.TLet (_, value, body) ->
+          (match find value with Some _ as found -> found | None -> find body)
+      | C.TApp (fn, args) ->
+          (match find fn with Some _ as found -> found | None -> List.find_map find args)
+      | C.TContApp (_, args) | C.TPrimApp (_, args, _) -> List.find_map find args
+      | C.TIf (condition, when_true, when_false) ->
+          (match find condition with Some _ as found -> found
+           | None ->
+               (match find when_true with Some _ as found -> found
+                | None -> find when_false))
+      | C.TSelect (term, _) | C.THalt term -> find term
+      | C.TValue _ | C.TVar _ | C.TError _ -> None
+    in
+    match find gate with
+    | Some invoke -> invoke
+    | None -> assert_failure "callback invocation target is missing"
+  in
+  let mutated, changed =
+    map_first_term
+      (function
+        | C.TLetCont (_, _, _, C.TPrimApp (C.PUnConstrData, _, _)) -> true
+        | _ -> false)
+      (fun _ -> invoke) gate
+  in
+  if not changed then assert_failure "ScriptInfo decoder target is missing";
+  mutated
+
+let gate_contract_valid ~calls term =
+  match gate_binding term with
+  | None -> false
+  | Some (gate_name, gate, body) ->
+      let gate_free_vars = List.sort_uniq String.compare (cps_free_vars [] gate) in
+      let gate_free_conts = List.sort_uniq String.compare (cps_free_conts [] gate) in
+      let has_tag =
+        let rec find = function
+          | C.TPrimApp
+              ( C.PEq,
+                [ C.TVar _; C.TValue (C.VInt value) ], _ ) ->
+              value = P.ScriptInfo.spending_tag
+          | C.TValue _ | C.TVar _ | C.TError _ -> false
+          | C.TLet (_, value, body) | C.TLetCont (_, _, value, body) ->
+              find value || find body
+          | C.TApp (fn, args) -> find fn || List.exists find args
+          | C.TContApp (_, args) | C.TPrimApp (_, args, _) -> List.exists find args
+          | C.TIf (condition, when_true, when_false) ->
+              find condition || find when_true || find when_false
+          | C.TSelect (term, _) | C.THalt term -> find term
+        in
+        find gate
+      in
+      gate_free_vars = [] && gate_free_conts = []
+      && gate_calls gate_name body = calls
+      && count_prim C.PHeadList gate = 3
+      && count_prim C.PTailList gate = 5
+      && count_prim C.PNullList gate = 2
+      && count_prim C.PUnConstrData gate = 1
+      && count_prim C.PFstPair gate = 1
+      && count_prim C.PSndPair gate = 1
+      && count_prim C.PEq gate = 1
+      && has_tag
+      && not (List.mem "__a4g_script_info_gate_hole" (cps_free_vars [] term))
+
 let rec count_prim_containing op needle = function
   | C.TValue _ | C.TVar _ | C.TError _ -> 0
   | C.TLet (_, value, body) | C.TLetCont (_, _, value, body) ->
@@ -575,6 +838,50 @@ let rec find_cont name = function
        | None ->
            (match find_cont name a with Some x -> Some x | None -> find_cont name b))
   | C.TSelect (t, _) | C.THalt t -> find_cont name t
+
+let gate_head_params gate =
+  let rec collect = function
+    | C.TValue _ | C.TVar _ | C.TError _ -> []
+    | C.TLet (_, value, body) | C.TLetCont (_, _, value, body) ->
+        collect value @ collect body
+    | C.TApp (fn, args) -> collect fn @ List.flatten (List.map collect args)
+    | C.TContApp (_, args) -> List.flatten (List.map collect args)
+    | C.TPrimApp (C.PHeadList, args, continuation) ->
+        let selected =
+          match find_cont continuation gate with
+          | Some ([ parameter ], _, _) -> [ parameter ]
+          | _ -> []
+        in
+        selected @ List.flatten (List.map collect args)
+    | C.TPrimApp (_, args, _) -> List.flatten (List.map collect args)
+    | C.TIf (condition, when_true, when_false) ->
+        collect condition @ collect when_true @ collect when_false
+    | C.TSelect (term, _) | C.THalt term -> collect term
+  in
+  collect gate
+
+let rec gate_callback_arguments = function
+  | C.TApp (C.TVar _, [ C.TVar txinfo; C.TVar redeemer ]) ->
+      Some (txinfo, redeemer)
+  | C.TValue _ | C.TVar _ | C.TError _ -> None
+  | C.TLet (_, value, body) | C.TLetCont (_, _, value, body) ->
+      (match gate_callback_arguments value with
+       | Some _ as found -> found
+       | None -> gate_callback_arguments body)
+  | C.TApp (fn, args) ->
+      (match gate_callback_arguments fn with
+       | Some _ as found -> found
+       | None -> List.find_map gate_callback_arguments args)
+  | C.TContApp (_, args) | C.TPrimApp (_, args, _) ->
+      List.find_map gate_callback_arguments args
+  | C.TIf (condition, when_true, when_false) ->
+      (match gate_callback_arguments condition with
+       | Some _ as found -> found
+       | None ->
+           (match gate_callback_arguments when_true with
+            | Some _ as found -> found
+            | None -> gate_callback_arguments when_false))
+  | C.TSelect (term, _) | C.THalt term -> gate_callback_arguments term
 
 let prefix_prims_before_cont target term =
   let rec prims = function
@@ -759,7 +1066,7 @@ let test_composed_evaluation _ =
   Printf.printf "A4g-S1 composed M8 sizes: %d/%d/%d\n%!"
     pretty_size compact_size map_size;
   assert_bool "composed M8 pretty size is deployable" (pretty_size <= 120_000);
-  assert_bool "composed M8 compact size is deployable" (compact_size <= 50_000);
+  assert_bool "composed M8 compact size is deployable" (compact_size < 50_000);
   assert_bool "composed M8 map size is deployable" (map_size <= 100_000);
   List.iter
     (fun (name, line) ->
@@ -925,6 +1232,42 @@ let test_validity_private_fallback_and_determinism _ =
   let compact = Option.value ~default:a1.uplc_text a1.uplc_compact_text in
   assert_bool "fallback private binder is legal and emitted"
     (contains ~needle:"a4g9" compact)
+
+let test_validity_peer_private_collision_controls _ =
+  let sc = scope () in
+  let done_f = get (F.unit_success ~scope:sc ~site:(site "peer-done" 69)) in
+  let make_peer name success =
+    get
+      (F.validity_starts_at_or_after ~scope:sc ~context_var:"ctx"
+         ~deadline:100 ~site:(site name 70) ~reject:"peer early" ~success)
+  in
+  let peer_b = make_peer "peer-b" done_f in
+  let peer_a = make_peer "peer-a" peer_b in
+  let locs = get (F.to_source_map_locs ~output_file:"peer.uplc" peer_a) in
+  let arts, _ = assert_artifacts peer_a "peer.uplc" in
+  assert_canonical_gate ~calls:2 peer_a locs;
+  assert_success_eval arts (context ~outputs:[] ~signatories:[] ~lower:100);
+  let count_name name term =
+    List.length (List.filter (( = ) name) (gate_names term))
+  in
+  List.iter
+    (fun name ->
+      assert_bool "identical peer construction lost an inner private binder"
+        (count_name name (F.term peer_a) > 0);
+      assert_bool "private peer name leaked into source evidence"
+        (not (List.mem_assoc name locs.loc_map));
+      assert_bool "private peer name leaked into use locations"
+        (not (List.mem name locs.use_site_names)))
+    [ "a4g0"; "a4g1"; "a4g2"; "a4g3"; "a4g4"; "a4g5"; "a4g6";
+      "a4g7"; "a4g8" ];
+  List.iter
+    (fun index ->
+      let name = "a4g" ^ string_of_int index in
+      assert_bool "identical peer construction did not allocate fresh private names"
+        (count_name name (F.term peer_a) > 0))
+    (List.init 9 (fun index -> index + 9));
+  assert_equal (List.length locs.use_site_names)
+    (List.length (List.sort_uniq String.compare locs.use_site_names))
 
 let test_paid_boundaries _ =
   let malformed = data_i 99 in
@@ -1511,7 +1854,7 @@ let test_sizes_attribution_and_determinism _ =
   Printf.printf "A4g-S1 sizes: M0=%d/%d/%d M1=%d/%d/%d M4=%d/%d/%d M8=%d/%d/%d\n%!"
     p0 c0 m0 p1 c1 m1 p4 c4 m4 p8 c8 m8;
   assert_bool "pretty size is bounded" (p8 <= 120_000);
-  assert_bool "compact size is bounded" (c8 <= 50_000);
+  assert_bool "compact size is bounded" (c8 < 50_000);
   assert_bool "map size is bounded" (m8 <= 100_000);
   assert_bool "pretty scaling is bounded" (p8 <= p0 + 2_000);
   assert_bool "compact scaling is bounded" (c8 <= c0 + 2_000);
@@ -1601,26 +1944,127 @@ let test_s02_script_info_table _ =
             ~msg:(route ^ ": " ^ label))
         cases)
     routes;
+  let make_seeded_names () =
+    get
+      (F.with_decoded_context ~scope:(scope ()) ~context_var:"a0"
+         ~decoder_use_site:(site "s02-name-collision" 371)
+         ~stable_projection_site:(Some (site "a1" 372)) ~reject:"bad"
+         ~body:(fun _ ->
+           F.unit_success ~scope:(scope ()) ~site:(site "s02-name-done" 373)))
+  in
+  let seeded_a = make_seeded_names () in
+  let seeded_b = make_seeded_names () in
+  let seeded_locs_a =
+    get (F.to_source_map_locs ~output_file:"s02-name.uplc" seeded_a)
+  in
+  let seeded_locs_b =
+    get (F.to_source_map_locs ~output_file:"s02-name.uplc" seeded_b)
+  in
+  let seeded_arts_a =
+    match (compile_with_context "a0" seeded_a seeded_locs_a).artifacts with
+    | Some artifacts -> artifacts
+    | None -> assert_failure "a0/a1 callback compilation failed"
+  in
+  let seeded_arts_b =
+    match (compile_with_context "a0" seeded_b seeded_locs_b).artifacts with
+    | Some artifacts -> artifacts
+    | None -> assert_failure "deterministic a0/a1 callback compilation failed"
+  in
+  assert_canonical_gate ~calls:1 seeded_a seeded_locs_a;
+  assert_equal seeded_locs_a.loc_map seeded_locs_b.loc_map;
+  assert_equal seeded_locs_a.use_locs seeded_locs_b.use_locs;
+  assert_equal seeded_locs_a.use_site_names seeded_locs_b.use_site_names;
+  assert_equal seeded_arts_a.uplc_text seeded_arts_b.uplc_text;
+  assert_equal seeded_arts_a.uplc_compact_text seeded_arts_b.uplc_compact_text;
+  assert_equal seeded_arts_a.source_map_v3 seeded_arts_b.source_map_v3;
+  assert_equal seeded_arts_a.build_fingerprint seeded_arts_b.build_fingerprint;
+  assert_equal (Some (loc 372 2)) (List.assoc_opt "a1" seeded_locs_a.loc_map);
+  assert_equal `Unit
+    (strict_eval seeded_arts_a
+       (context_data ~outputs:[] ~signatories:[] ~lower:100));
+  let seeded_gate_name, seeded_gate, _ =
+    match gate_binding (F.term seeded_a) with
+    | Some value -> value
+    | None -> assert_failure "seeded callback gate is missing"
+  in
   List.iter
-    (fun context_var ->
-      let callback =
-        get
-          (F.with_decoded_context ~scope:(scope ()) ~context_var
-             ~decoder_use_site:(site "s02-name-collision" 371)
-             ~stable_projection_site:None ~reject:"bad"
-             ~body:(fun _ ->
-               F.unit_success ~scope:(scope ()) ~site:(site "s02-name-done" 372)))
+    (fun name ->
+      assert_bool "seeded public name was reused by a private gate binder"
+        (name <> "a0" && name <> "a1"))
+    (seeded_gate_name :: gate_names seeded_gate)
+
+let test_s02_effective_gate_mutations _ =
+  let fragment = paid_fragment ~minimum:0 ~max_outputs:0 () in
+  let locs = get (F.to_source_map_locs ~output_file:"s02-mutants.uplc" fragment) in
+  let valid = context_data ~outputs:[] ~signatories:[] ~lower:100 in
+  let wrong_tag = data_constr 0 [ data_i 0; data_i 0 ] in
+  let one_field = data_constr P.ScriptInfo.spending_tag [ data_i 0 ] in
+  let three_fields =
+    data_constr P.ScriptInfo.spending_tag [ data_i 0; data_i 0; data_i 0 ]
+  in
+  let compile_mutant label term =
+    match (compile_term term locs).artifacts with
+    | Some artifacts -> artifacts
+    | None -> assert_failure (label ^ " did not compile")
+  in
+  let expect_compile_rejection label term =
+    match (compile_term term locs).artifacts with
+    | None -> ()
+    | Some _ -> assert_failure (label ^ " unexpectedly compiled")
+  in
+  let remove_one_gate_call term =
+    let gate_name, _, _ =
+      match gate_binding term with
+      | Some value -> value
+      | None -> assert_failure "gate-call mutant source has no gate"
+    in
+    let removed, changed =
+      map_first_term
+        (function C.TApp (C.TVar name, [ _; _ ]) -> name = gate_name | _ -> false)
+        (fun _ -> C.TVar "__a4g_script_info_gate_hole")
+        term
+    in
+    if not changed then assert_failure "gate-call mutation target is missing";
+    removed
+  in
+  let removed = remove_one_gate_call (F.term fragment) in
+  assert_bool "removed gate call was not rejected structurally"
+    (not (gate_contract_valid ~calls:1 removed));
+  expect_compile_rejection "reserved free gate hole" removed;
+  let tag_mutant =
+    rebuild_closed_gate fragment mutate_expected_spending_tag (fun _ body -> body)
+  in
+  assert_bool "wrong Spending tag mutant was not rejected structurally"
+    (not (gate_contract_valid ~calls:1 tag_mutant));
+  let tag_arts = compile_mutant "wrong Spending tag mutant" tag_mutant in
+  assert_equal `Failure (strict_eval tag_arts valid);
+  assert_equal `Unit
+    (strict_eval tag_arts (replace_script_info wrong_tag valid));
+  List.iter
+    (fun (label, expected_shape, malformed_shape) ->
+      let mutant =
+        rebuild_closed_gate fragment
+          (mutate_script_info_arity expected_shape) (fun _ body -> body)
       in
-      let locs = get (F.to_source_map_locs ~output_file:"s02-name.uplc" callback) in
-      let arts =
-        match (compile_with_context context_var callback locs).artifacts with
-        | Some artifacts -> artifacts
-        | None -> assert_failure "a0/a1 callback compilation failed"
-      in
-      assert_canonical_gate ~calls:1 callback locs;
+      assert_bool (label ^ " was not rejected structurally")
+        (not (gate_contract_valid ~calls:1 mutant));
+      let arts = compile_mutant label mutant in
+      assert_equal `Failure (strict_eval arts valid);
       assert_equal `Unit
-        (strict_eval arts (context_data ~outputs:[] ~signatories:[] ~lower:100)))
-    [ "a0"; "a1" ]
+        (strict_eval arts (replace_script_info malformed_shape valid)))
+    [ ("one-field ScriptInfo mutant", 1, one_field);
+      ("three-field ScriptInfo mutant", 3, three_fields) ];
+  let early_callback =
+    rebuild_closed_gate fragment mutate_callback_before_acceptance
+      (fun _ body -> body)
+  in
+  assert_bool "early callback mutant was not rejected structurally"
+    (not (gate_contract_valid ~calls:1 early_callback));
+  let early_arts = compile_mutant "early callback mutant" early_callback in
+  assert_equal `Unit
+    (strict_eval early_arts (replace_script_info wrong_tag valid));
+  assert_equal `Unit
+    (strict_eval early_arts (replace_script_info one_field valid))
 
 let decoded_paid_fragment () =
   decoded_fragment (fun context ->
@@ -2160,6 +2604,44 @@ let test_decoded_context_3a _ =
        "3a-claim-done"; "3a-cancel-signer"; "3a-cancel-done" ]);
   assert_equal 0 (count_prim C.PListLength (F.term fragment));
   assert_no_tselect (F.term fragment);
+  assert_equal 1
+    (count_prim_containing C.PHeadList
+       (encoded_name "outputs_head_k") (F.term fragment));
+  List.iter
+    (fun role ->
+      assert_equal 1
+        (count_prim_containing C.PHeadList (encoded_name role)
+           (F.term fragment)))
+    [ "valid_range_head_k"; "signatories_head_k" ];
+  let _, gate, _ =
+    match gate_binding (F.term fragment) with
+    | Some value -> value
+    | None -> assert_failure "decoded 3A canonical gate is missing"
+  in
+  let selected = gate_head_params gate in
+  assert_equal 3 (List.length selected);
+  assert_equal 3 (List.length (List.sort_uniq String.compare selected));
+  let txinfo, redeemer =
+    match gate_callback_arguments gate with
+    | Some value -> value
+    | None -> assert_failure "decoded 3A gate callback boundary is missing"
+  in
+  assert_bool "gate does not select TxInfo for its callback"
+    (List.mem txinfo selected);
+  assert_bool "gate does not select redeemer for its callback"
+    (List.mem redeemer selected);
+  let decoder_null = generated_name "decoded-context" "shape_txinfo_null_k" 0 in
+  let prefix_ops, prefix_has_tselect =
+    match prefix_prims_before_cont decoder_null (F.term fragment) with
+    | Some value -> value
+    | None -> assert_failure "decoder-to-callback CPS boundary is missing"
+  in
+  let count op = List.length (List.filter (( = ) op) prefix_ops) in
+  assert_equal 2 (count C.PUnConstrData);
+  List.iter
+    (fun op -> assert_equal 0 (count op))
+    [ C.PUnIData; C.PUnListData; C.PUnBData; C.PListLength ];
+  assert_bool "outer decoder prefix has no TSelect" (not prefix_has_tselect);
   assert_canonical_gate ~calls:1 fragment locs;
   Printf.printf "3A shared signer+validity dispatch sizes: %d/%d/%d\n%!"
     (String.length arts.uplc_text)
@@ -2898,6 +3380,8 @@ let suite =
          "validity private names" >:: test_validity_private_names;
          "validity private fallback and determinism"
          >:: test_validity_private_fallback_and_determinism;
+         "validity peer private collision controls"
+         >:: test_validity_peer_private_collision_controls;
          "paid boundaries" >:: test_paid_boundaries;
          "paid shape and ordering" >:: test_paid_shape_and_order;
          "redeemer dispatch validation" >:: test_dispatch_validation;
@@ -2911,6 +3395,7 @@ let suite =
          >:: test_signer_count_shape_size_and_determinism;
          "sizes attribution determinism" >:: test_sizes_attribution_and_determinism;
          "S-02 ScriptInfo table" >:: test_s02_script_info_table;
+         "S-02 effective gate mutations" >:: test_s02_effective_gate_mutations;
          "decoded context 3A" >:: test_decoded_context_3a;
          "decoded context 3A none projection collision"
          >:: test_decoded_context_3a_none_projection_collision;

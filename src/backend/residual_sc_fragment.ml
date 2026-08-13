@@ -3064,10 +3064,11 @@ let census_names term =
   visit term;
   names
 
-let close_script_info_gate body =
+let close_script_info_gate ~public_names body =
   if not (has_free_gate [] body) then body
   else
     let used = census_names body in
+    List.iter (fun name -> Hashtbl.replace used name ()) public_names;
     let gate_name, gate_names = canonical_gate_names used in
     let replacement = C.TVar gate_name in
     if not
@@ -3082,7 +3083,10 @@ let close_script_info_gate body =
 
 let term (fragment : fragment) =
   match fragment.owner with
-  | None -> close_script_info_gate fragment.body
+  | None ->
+      close_script_info_gate
+        ~public_names:(List.map (fun evidence -> evidence.name) fragment.evidence)
+        fragment.body
   | Some _ -> invalid_arg "A4G-E-UNWRAPPED-CONTEXT"
 
 let to_source_map_locs ~output_file (fragment : fragment) =
