@@ -1,5 +1,14 @@
 # /goal — qualify the same public contracts across all four languages
 
+> **Not launchable from the current boundary.** The prerequisite goal ended
+> `DEFERRED`: S-02 and all four P0/P1 chains are unaccepted, L-C3 and K2 remain
+> dependent on S-02, and receipt R1-A v2 exhausted two repairs at two
+> non-discriminating slot-audit controls (`40abfa63c`, unintegrated). R1-B,
+> R2–R5, and D1–D3 were therefore not started. Re-audit and close those
+> prerequisites before using this promotion prompt. Current evidence:
+> `lode/critical-review/receipt-r1a-v2-2026-08-13/` and
+> `FOUR-LANGUAGE-WHOLE-CODE-REMEDIATION-PLAN-2026-08-13.md`.
+
 Continue the CABOL language-family programme from the current durable
 repository state. Finish the prerequisite architecture, normalize the
 shared FC01, FC03, and FC05 policies, and qualify them as equally strong public
