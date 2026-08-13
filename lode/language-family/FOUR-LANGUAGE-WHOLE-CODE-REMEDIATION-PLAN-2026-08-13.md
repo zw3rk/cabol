@@ -83,6 +83,15 @@ and goal architecture is preserved at
 12,832 bytes). It requires a bounded prerequisites goal before the final
 sixteen-cell promotion goal.
 
+A fresh cleared-context Sol xhigh review of the “same example contract”
+boundary is preserved at
+[`same-contract-sol-xhigh-review.md`](../critical-review/four-language-whole-code-audit-2026-08-13/same-contract-sol-xhigh-review.md)
+(SHA-256
+`23975fcef7ee5658177ca2b4c1aa77b58fd8cc23e8467276b5fdabbb0abf8e97`,
+8,231 bytes). It confirms that the four languages share three required
+contract families at the source boundary, not one identical example file, and
+that no qualified public cell exists yet.
+
 ## 3. Manager verification snapshot
 
 The controller independently ran bounded gates at the audit base.
@@ -120,6 +129,18 @@ Independent manager reproductions also confirmed:
   `(lam ctx (error))` although their mathematical sum is above threshold.
 - The public sample matrix remains exactly 0 `example`, 16 `test-only`, 0
   `absent`, completeness RED.
+
+Post-audit prerequisite review also rejected receipt R1-A candidate
+`febbba2f`. The installed `family_evidence/.private` CMIs expose
+`Route_profile_core` and `Receipt_r1_core`; an external consumer that adds the
+private include path can instantiate the authority functor. The original
+boundary test missed that path, used case-sensitive lowercase artifact
+patterns, and ignored install symlinks. Map-producing compile profiles,
+capability overclaim rejection, a single production authority, all 56 ordered
+nominal substitutions, and the explicit empty-input negative were also open.
+This is the first live public-promotion blocker at the time of the addendum.
+Repair candidates remain unaccepted until independent gates and a fresh Sol
+xhigh review pass.
 
 ## 4. Shared-contract sample reality
 
@@ -161,6 +182,77 @@ backend route owns every required typed runtime vector, a located invalid
 source, coherent retained artifacts and receipt, strict outcome
 classification, and serial/parallel/clean-rebuild identity. Until then, source
 presence is inventory evidence only.
+
+#### Four non-substitutable coverage levels
+
+The phrase “the same example exists” is ambiguous unless the coverage level is
+named. The audit uses these four ordered levels. A higher level includes, and
+does not replace, the lower-level evidence.
+
+| Level | Required fact | Current common-contract result |
+|---|---|---|
+| **L1 — human source port** | A checked-in, human-readable source file expresses the named policy in each language. | **Yes** for FC00, FC01, FC03, FC05, and FC07. FC02 is explicitly a signer-only approximation; FC04 and FC06 are absent. |
+| **L2 — owned compiler route** | The exact checked-in bytes enter that language's normal public parser, checker, typed/domain IR, and backend route. Embedded canonical strings, filename-triggered templates, or an unrelated public example do not count. | **Partial.** FC01 and FC03 have cross-four test routes. FC05 has four-language source material, but the shared portfolio executes only PasCard and stronger evidence is split across language-local exact-specialization tests. Exact source-origin binding is not yet complete. |
+| **L3 — normalized live semantics** | All four routes execute the same typed vector IDs and expected outcomes for one frozen policy, with explicit receipt-bound ABI adapters where concrete encodings differ. | **No.** FC01 has a PasCard policy mismatch, FC03 lacks separate duplicate and over-bound observations, and FC05 lacks one common action-dispatch boundary and an exact cross-four unknown-action case. |
+| **L4 — qualified public example** | The public example path adds located invalid-source evidence, coherent retained artifacts and typed receipt, strict runtime classification, bounded tools, and serial/parallel/clean-rebuild identity. | **No.** The authoritative matrix is still exactly **0/16 `example`, 16/16 `test-only`, 0/16 `absent`**. |
+
+For the three required common families, the live checked detail is:
+
+| Boundary | FC01 | FC03 | FC05 |
+|---|---|---|---|
+| **Human source ports** | All four: separate Claim/Refund files plus ports | All four: one threshold port each | All four: separate Claim/Cancel files |
+| **Comparable checked semantics** | The family portfolio executes exact checked-in Claim and Refund sources in all four languages. The three Claim observations—mature accept, early reject, and wrong-signer reject—use the Claim artifact; Claim and Refund remain separate compiled artifacts. | The family portfolio executes exact checked-in sources in all four languages, but only 2-of-3 accept and 1-of-3 reject. Separate duplicate-signer and over-bound cases are absent. | The family portfolio executes only PasCard's exact checked-in Claim/Cancel sources. Native-identity tests execute language-local routes for all four, but PasCard/CardaLog use internal canonical sources and AdaBasic/Karda use embedded strings; they are not common-source or public-route evidence and do not test unknown action. |
+| **Qualified public product example** | None | None | None |
+
+The exact common-source roots are:
+
+| Contract | PasCard | AdaBasic | CardaLog | Karda |
+|---|---|---|---|---|
+| **FC01** | `FC01-vesting/pascard/{claim,port,refund}.pascard` | `FC01-vesting/adabasic/{claim,port,refund}.abas` | `FC01-vesting/cardalog/{claim,port,refund}.clog` | `FC01-vesting/karda/{claim,port,refund}.karda` |
+| **FC03** | `FC03-multisig-threshold/pascard/port.pascard` | `FC03-multisig-threshold/adabasic/port.abas` | `FC03-multisig-threshold/cardalog/port.clog` | `FC03-multisig-threshold/karda/port.karda` |
+| **FC05** | `FC05-vault-claim-cancel/pascard/{claim,cancel}.pascard` | `FC05-vault-claim-cancel/adabasic/{claim,cancel}.abas` | `FC05-vault-claim-cancel/cardalog/{claim,cancel}.clog` | `FC05-vault-claim-cancel/karda/{claim,cancel}.karda` |
+
+All paths in this table are relative to `examples/family/contracts/`. FC00 and
+FC07 use the same `<contract>/<language>/port.<ext>` shape. FC02 uses
+`port_signer_only.<ext>` beside an explicit `NOT-APPLICABLE.md`; FC04 and FC06
+contain only the four `NOT-APPLICABLE.md` frontend records.
+
+The `test/family/language_sample_parity.json` baseline is a historical Phase-0
+receipt from `204b14f5...`; the whole-code audit base is `5f40788e...`, and the
+controller has advanced again. Future goals must regenerate live paths, counts,
+and receipts before promotion. The 0/16 result was rechecked at the addendum
+controller state with `timeout 1200 nix develop -c make
+test-language-sample-parity-audit` (exit 0). `timeout 1200 nix develop -c make
+test-language-sample-parity` exited 2 as designed and listed all sixteen
+`test-only` cells. An earlier bare-shell audit invocation exited 2 before the
+checker because `digestif` was absent; that was an environment failure, not a
+parity result.
+
+The native-identity FC05 routes also expose a concrete ABI difference:
+CardaLog uses Claim/Cancel tags 0/1 while Karda uses 1/2. This is allowed only
+as an explicit checked, receipt-bound adapter. It is not evidence that the
+runtime input bytes are identical.
+
+The target for FC01, FC03, and FC05 is equal **L4 evidence strength** over an
+equal normalized policy. It is not textual translation parity. Each source
+must remain idiomatic PasCard, AdaBasic, CardaLog, or Karda. Syntax, AST shape,
+UPLC bytes, source-map layout, cost, and internal compiler structure may differ
+when the semantic vectors and evidence contract agree. The native-showcase
+column is deliberately different in policy as well as syntax; only its public
+evidence strength is shared.
+
+Every common category must therefore have a stable spec ID, version, component
+table, and digest. Each accepted receipt must bind that spec digest, exact
+vector IDs, source bytes, ABI adapter, and retained artifact. Policy mutation
+controls must show that every required component is load-bearing. Explicitly
+declared noninterference, such as FC01's payment amount under the signer-and-time
+policy, must also be tested rather than inferred.
+
+Promotion is quartet-atomic per common contract. No one-language success may
+be summarized as cross-language parity. A quartet can advance only when all
+four exact source paths, route identities, adapters, vectors, artifacts,
+receipts, and determinism controls pass together. A failure leaves that whole
+quartet `test-only` while independent work on another quartet may continue.
 
 ### Semantic normalization is still required
 
@@ -208,14 +300,15 @@ language-specific ABI adapters. Each adapter must be checked against the same
 semantic vector and bound in the retained receipt. Evidence-strength work
 cannot repair a policy mismatch.
 
-The reviewed, paste-ready follow-on is
-[`GOAL-FOUR-LANGUAGE-COMMON-SAMPLE-PARITY-PROMOTION-2026-08-13.md`](GOAL-FOUR-LANGUAGE-COMMON-SAMPLE-PARITY-PROMOTION-2026-08-13.md).
-Run it only after the prerequisite programme named by that goal has passed.
-It preserves the 0/16 claim boundary until live receipt-bound evidence permits
-quartet-atomic promotion. Its worker law assigns controller and coordination
-grunt work to Luna, frontend implementation to GLM through Luna
-middle-managers, and hard semantic, trust-boundary, and final reviews to fresh
-Sol xhigh agents.
+The current comprehensive, paste-ready successor is
+[`GOAL-FOUR-LANGUAGE-SAME-CONTRACT-PUBLIC-COVERAGE-2026-08-13.md`](GOAL-FOUR-LANGUAGE-SAME-CONTRACT-PUBLIC-COVERAGE-2026-08-13.md).
+It supersedes the separate prerequisite and promotion prompts for one
+adequately budgeted run, but retains their hard phase boundary: no cell can
+promote until the prerequisite gate passes. It preserves the 0/16 claim
+boundary until live receipt-bound evidence permits quartet-atomic promotion.
+Its worker law assigns controller and coordination grunt work to Luna,
+frontend implementation to GLM through Luna middle-managers, and hard
+semantic, trust-boundary, and final reviews to fresh Sol xhigh agents.
 
 | Contract | PasCard | AdaBasic | CardaLog | Karda | Honest status |
 |---|---|---|---|---|---|
