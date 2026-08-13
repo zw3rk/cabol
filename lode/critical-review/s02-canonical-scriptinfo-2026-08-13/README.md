@@ -38,3 +38,29 @@
   sites, with CardaLog's two known baseline changes kept separate
 - Claim boundary: red staging evidence only; S-02 remains unaccepted and no
   parity cell changed
+
+## Fixture-architecture review
+
+- Review file: `sol-xhigh-fixture-architecture-review.md`
+- Reviewer model: `gpt-5.6-sol`
+- Reasoning effort: `xhigh`
+- Review mode: cleared-context and read-only
+- Verdict: `FAIL-WORK-ORDERS`; the backend source candidate remains sound
+- SHA-256: `c7f0719ecb948571e87da0dc4dd326c9a0ef5e9c4f67111d07bf9e7d098f53f3`
+- Byte count: `3937`
+- Corrections applied before dispatch: CardaLog FC05 malformed coverage,
+  strict outcome classification for all edited matrices, committed-diff and
+  tracked-dirt gates, and an explicit combined-stack acceptance stop
+- Corrected CardaLog work-order SHA-256:
+  `348324c1e625061c5c50f461611a1eb2b75e1d06f33cbda4bfc31ccf421ec558`
+- Corrected Karda work-order SHA-256:
+  `1d11b0d0dc453fce7d21c74a127e8cfc832daa044a9a0b0d5bae07f3f789cef3`
+
+### Corrected-work-order re-review
+
+- Review file: `sol-xhigh-fixture-architecture-review-2.md`
+- Verdict: `PASS-WORK-ORDER-ARCHITECTURE`
+- SHA-256: `ab432fcafbe51aa7549b8b2c1e117b83aacc5e681c8334cddf11b695c463fe17`
+- Byte count: `1900`
+- Boundary: implementation, manager reproduction, and final combined-stack
+  acceptance remain required
