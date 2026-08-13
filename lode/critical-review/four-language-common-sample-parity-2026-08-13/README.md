@@ -8,3 +8,10 @@
 - Preservation note: the verbatim review contains three Markdown hard-break
   lines with trailing spaces. They are retained to preserve the recorded bytes;
   authored audit and goal files pass `git diff --check` separately.
+- Follow-up review: `sol-xhigh-followup-review.md` challenges whether this is
+  the immediate next goal. Its verdict is **FAIL as immediate next goal; PASS
+  as the post-prerequisite promotion goal**, subject to the recorded dependency
+  and accepted-API corrections.
+- Follow-up bytes: `2967`
+- Follow-up SHA-256:
+  `01504ce551cefa652033fdad0ccdef40713451f8bfe61037dffcc311f1410b4c`

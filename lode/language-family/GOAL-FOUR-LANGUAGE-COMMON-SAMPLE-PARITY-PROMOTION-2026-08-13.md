@@ -58,7 +58,10 @@ evidence. Require all of these:
 1. canonical Spending `ScriptInfo` S-02 accepted under unchanged size caps;
 2. PasCard, AdaBasic, CardaLog, and Karda P0/P1 route and artifact repairs
    independently accepted;
-3. CardaLog L-C3 and Karda K2 accepted where their cells depend on them;
+3. CardaLog L-C3 accepted for the CardaLog native-showcase cell, and Karda K2
+   accepted for the Karda retained-runtime cells that depend on it; CardaLog
+   FC01/FC03/FC05 use separately reviewed retained-runtime adapters built in
+   this promotion goal and do not borrow L-C3 evidence;
 4. typed receipt R1–R5 APIs accepted against the closed prerequisite-profile
    registry; cell-specific profiles are added atomically during promotion;
 5. recursive public driver D1–D3 accepted, including bounded execution and
@@ -333,13 +336,14 @@ noncanonical ScriptInfo, wrong integer domains, and inconsistent expected
 outcomes. Add mutation tests that alter each semantic input component and prove
 that the same retained artifact's outcome changes where expected.
 
-Replace the current checker’s fixed argv-position assumptions with the accepted
-typed profile-ID/full-command-template API. The checker must validate the
+Verify and use the accepted prerequisite typed
+profile-ID/full-command-template API. The checker must already validate the
 entire argv template, exact slot roles, profile identity, and operation binding;
 it must not infer authority from one fixed token index. Keep all existing
 counterexamples RED and add slot-shift, inserted-flag, output-slot, and profile
-swap controls. This is an API correction, not permission to relax route or
-command checks.
+swap controls. If the accepted prerequisite API still has fixed-position
+assumptions or lacks these controls, return `DEFERRED-PREREQUISITE`; do not
+repair or replace D1 inside this promotion goal.
 
 ## Stage 2 — four isolated public sample lanes
 

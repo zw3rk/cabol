@@ -309,8 +309,10 @@ ScriptInfo before compilation/execution, make process status dominate output,
 preserve no-fixture artifact bytes, and test cleanup, concurrency, integer and
 cost bounds, captured Data input, artifact identity, and fingerprint.
 
-Both lanes wait for accepted S-02. Their accepted evidence is a prerequisite
-for the affected public FC cells.
+Both lanes wait for accepted S-02. L-C3 gates only the CardaLog native-showcase
+cell; it is not a CardaLog FC01/FC03/FC05 runtime adapter. K2 remains a
+prerequisite for the Karda common-contract cells that use its retained-runtime
+route.
 
 ## Stage 2 — artifact and public-driver prerequisites
 
@@ -320,7 +322,12 @@ Use small reviewed vertical slices with separate attempt budgets and commits.
 
 ### Typed artifact receipt
 
-Implement and qualify these slices in order:
+Keep provisional cell-route plans separate from the closed accepted
+prerequisite-profile registry. R1 must be accepted with a literally empty
+production registry. Cell profiles are enrolled only by the later promotion
+goal in the same atomic change that promotes accepted cells.
+
+Implement and qualify these receipt slices:
 
 1. closed route registry plus strict typed raw-byte receipt parser;
 2. artifact-group origin, exact bytes, lengths, and digest binding;
@@ -348,14 +355,30 @@ refer to an actual validated artifact-group object, not caller-supplied digest
 text. Preserve integers as integers; reject float-normalized schema values such
 as `2.0` where `2` is required.
 
+R1 is the strict parser, sealed complete-profile model, empty registry, and
+identity/digest authority. Stack one narrow reviewed typed API on R1 that
+exposes opaque profile IDs, complete argv templates, typed slots, source
+suffixes, case capabilities, output/path/publication/exit views, and checked
+argv instantiation. It must not expose constructors, registry injection,
+generic digest authority, or filesystem/process behavior.
+
+After accepted R1 and that narrow API, receipt slices R2–R4 may proceed in
+parallel with D1/D2 where their dependencies permit. R5 is a pure comparison
+over accepted R2–R4 facts; it creates no new authority. Do not require R2–R5
+before starting D1.
+
 ### Recursive public example driver
 
-Implement it only after the receipt slices pass, in two reviewed slices:
+Define D1 as the generic full-argv-template route engine. It consumes only
+opaque accepted profile IDs and the narrow typed R1 API. D1 must not parse raw
+R1 receipts, invent route profiles, or duplicate receipt types. Implement the
+driver in three reviewed slices:
 
-1. checked recursive manifest, discovery, omission/unexpected-file handling,
-   path behavior, and private artifacts;
-2. bounded process supervision, signals, timeouts, descendant tracking, and
-   cleanup.
+1. D1: typed full-command-template plan construction and binding;
+2. D2: checked recursive manifest, discovery, omission/unexpected-file
+   handling, path behavior, private artifacts, bounded process supervision,
+   signals, timeouts, descendant tracking, and cleanup;
+3. D3: integration only after D2 and R2–R5 have all passed.
 
 Use a checked NUL-delimited manifest or an equivalently reviewed typed input.
 It must support recursive positive, negative, and invalid-source cases; private
