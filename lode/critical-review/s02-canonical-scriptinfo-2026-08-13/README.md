@@ -80,3 +80,29 @@
 - Boundary: the four-file fixture migration is independently accepted, but it
   remains staged until the full writable S-02 integration stack passes. It
   changes no S-02 or parity claim by itself.
+
+## Karda fixture implementation attempt — DEFERRED
+
+- Manager result: `DEFERRED`; do not integrate the candidate.
+- Luna response: `luna-karda-fixture-manager-timeout.md`
+- Archived response bytes/SHA-256: `1889` /
+  `273063894bf5f5c88af212660d54a44db5d664260b81d90751cad58ac40f6d4a`
+- Actual GLM dispatcher exit: `124` after the 1,800-second bound.
+- Actual GLM child exit: unavailable; metadata contains no `EXIT` or `END_TIP`.
+- Base/tip remained
+  `9ca7a04bceafcc44958b984d5ae3274dd6ae82db`; no commit or push.
+- The timed-out process left six uncommitted ACL-file changes. Manager checks
+  passed K1B 7, FC01 8, FC03 8, FC05 10, Karda 242, CLI 14, and the broad Karda
+  gates, but `test-family-native-identity` failed because Karda FC03 accept was
+  rejected. Required parity checks also did not establish the frozen counts.
+- Raw evidence remains outside the repository:
+  - Luna combined log: 205600 bytes, SHA-256
+    `1854968569e2dd8931f8e58ae0c4914197897f839d2a28d94dfe74dcac1bf832`;
+  - GLM log: 75 bytes, SHA-256
+    `6a262ea5d7e0cb1a80b436330f4755a70e42475f975b988ceee3105361439853`;
+  - GLM metadata: 415 bytes, SHA-256
+    `4f5882e80d00339ce0470a13c2f2e27f83fed59f2f6a883d7152128259955694`;
+  - manager review: 2449 bytes, SHA-256
+    `abef0232b7386d14f10a7144c6ff34957be52f1b3e7e3e8edae2001a30835027`.
+- Claim boundary: timeout plus a real failing native-identity control is
+  `DEFERRED`, not implementation acceptance or architecture falsification.
