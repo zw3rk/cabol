@@ -1,0 +1,14 @@
+VERDICT: PASS. The corrected work order is dispatchable.
+
+The prior blockers are resolved:
+
+- ACL now permits the two required stale-characterization updates at [WO lines 13–20](/Users/angerman/Projects/zw3rk/cabol-adabasic-p0-20260813/.glm-wo/WO-adabasic-p0-checker-soundness.md:13), with explicit breaking-behavior authorization at [line 141](/Users/angerman/Projects/zw3rk/cabol-adabasic-p0-20260813/.glm-wo/WO-adabasic-p0-checker-soundness.md:141). These correspond to [test_adabasic.ml:7761](/Users/angerman/Projects/zw3rk/cabol-adabasic-p0-20260813/test/adabasic/test_adabasic.ml:7761) and [test_adabasic.ml:7808](/Users/angerman/Projects/zw3rk/cabol-adabasic-p0-20260813/test/adabasic/test_adabasic.ml:7808).
+- The exported OCaml names and values are exact at [WO lines 59–66](/Users/angerman/Projects/zw3rk/cabol-adabasic-p0-20260813/.glm-wo/WO-adabasic-p0-checker-soundness.md:59).
+- Definite/possible flow, continuing-path merges, MAX 0/1/≥2 behavior, terminating loop paths, and scope filtering are frozen at [lines 68–98](/Users/angerman/Projects/zw3rk/cabol-adabasic-p0-20260813/.glm-wo/WO-adabasic-p0-checker-soundness.md:68), with mandatory controls at [lines 151–163](/Users/angerman/Projects/zw3rk/cabol-adabasic-p0-20260813/.glm-wo/WO-adabasic-p0-checker-soundness.md:151). The evaluator supports the loop-local rule by allocating and projecting a fresh body environment per iteration at [basic_eval.ml:783](/Users/angerman/Projects/zw3rk/cabol-adabasic-p0-20260813/src/adabasic/basic_eval.ml:783).
+- The specialized reduction boundary is exact at [WO lines 99–105](/Users/angerman/Projects/zw3rk/cabol-adabasic-p0-20260813/.glm-wo/WO-adabasic-p0-checker-soundness.md:99). This preserves the existing specialized diagnostic in [basic_check_reduction.ml:32](/Users/angerman/Projects/zw3rk/cabol-adabasic-p0-20260813/src/adabasic/basic_check_reduction.ml:32).
+- Enum nominal identity, second-use location, declaration-order omissions, exhaustive terminal flow, and default behavior remain sound at [WO lines 107–123](/Users/angerman/Projects/zw3rk/cabol-adabasic-p0-20260813/.glm-wo/WO-adabasic-p0-checker-soundness.md:107).
+- Committed-diff, full-diff, exhaustive-status, commit-message, ACL, and fresh cleared-context Sol review gates are present at [lines 201–230](/Users/angerman/Projects/zw3rk/cabol-adabasic-p0-20260813/.glm-wo/WO-adabasic-p0-checker-soundness.md:201).
+
+Manager review should ensure that the authorized A3c assertion update does not discard its unrelated parser, formatter, and Core-shape coverage; WO line 145 already prohibits that weakening.
+
+Current tip is exactly `ec8d181899ddd4e985bdad5f97d6038c64a6cff8`. There is no committed diff. Only manager-owned `.glm-wo/` files are untracked. No implementation gates were run because this was a read-only work-order review.
