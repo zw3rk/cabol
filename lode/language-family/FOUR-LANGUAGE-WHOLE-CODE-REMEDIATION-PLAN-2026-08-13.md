@@ -208,6 +208,15 @@ language-specific ABI adapters. Each adapter must be checked against the same
 semantic vector and bound in the retained receipt. Evidence-strength work
 cannot repair a policy mismatch.
 
+The reviewed, paste-ready follow-on is
+[`GOAL-FOUR-LANGUAGE-COMMON-SAMPLE-PARITY-PROMOTION-2026-08-13.md`](GOAL-FOUR-LANGUAGE-COMMON-SAMPLE-PARITY-PROMOTION-2026-08-13.md).
+Run it only after the prerequisite programme named by that goal has passed.
+It preserves the 0/16 claim boundary until live receipt-bound evidence permits
+quartet-atomic promotion. Its worker law assigns controller and coordination
+grunt work to Luna, frontend implementation to GLM through Luna
+middle-managers, and hard semantic, trust-boundary, and final reviews to fresh
+Sol xhigh agents.
+
 | Contract | PasCard | AdaBasic | CardaLog | Karda | Honest status |
 |---|---|---|---|---|---|
 | FC00 always accept | source port | source port | teaching residual port | teaching residual port | Present in all four; CardaLog, Karda, and PasCard retain documented honesty defects |
