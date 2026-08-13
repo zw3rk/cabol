@@ -127,6 +127,87 @@ The family portfolio under `examples/family/contracts/` is the common semantic
 baseline. It is stronger than four unrelated example directories, but weaker
 than four qualified public product routes.
 
+### Direct answer: do all four languages have the same example contract?
+
+**Yes at the nominal family-source boundary, with partial semantic tests; no
+at the normalized-policy or public-product-example boundary.** FC01 and FC03
+have cross-four portfolio execution. FC05 has four-language sources but its
+shared portfolio currently executes only PasCard. This distinction is part of
+the audit claim and must not be collapsed in status summaries.
+
+- FC01 vesting, FC03 2-of-3 multisig, FC05 recovery vault, and FC07 gift have
+  human source ports in PasCard, AdaBasic, CardaLog, and Karda.
+- FC00 also has four ports, but several routes retain documented teaching or
+  honesty limitations.
+- FC02 is only a signer approximation in every language. It is not the
+  original message-equality policy.
+- FC04 and FC06 do not have four-language ports.
+- The same *policy* does not mean the same syntax, UPLC bytes, cost, source
+  layout, or internal compiler route. Parity requires the same typed semantic
+  cases and the same evidence strength while each language remains true to
+  its own form.
+
+For the required public matrix, the common contracts are FC01, FC03, and FC05;
+the fourth column is deliberately a different language-native showcase. The
+authoritative current result remains exactly 0/16 `example`, 16/16
+`test-only`, and 0/16 `absent`. Thus, the repository has a genuine common
+contract corpus, but it does not yet have one fully qualified public common
+sample across all four languages.
+
+The existing common sources must be reused when they are semantically sound.
+Creating four new ceremonial copies would not improve parity. A cell can move
+from `test-only` to `example` only when its normal public parser/checker/IR and
+backend route owns every required typed runtime vector, a located invalid
+source, coherent retained artifacts and receipt, strict outcome
+classification, and serial/parallel/clean-rebuild identity. Until then, source
+presence is inventory evidence only.
+
+### Semantic normalization is still required
+
+The common-source inventory is not yet a proof that the selected matrix
+sources implement one normalized policy. A cleared-context source review found
+three concrete gaps that must precede public promotion:
+
+1. The current PasCard FC01 matrix source,
+   `examples/pascard/canonical_claim_v2.pascard`, requires
+   `ValuePaidToAtLeast(ben, 40)`. The FC01 specification and the four family
+   ports define vesting claim as signer plus validity lower bound only. The
+   PasCard matrix source is therefore a stronger policy, not currently the
+   same FC01 contract.
+2. The FC05 family sources are separate Claim and Cancel programs in every
+   language. They do not consume an action value and cannot establish the
+   matrix's runtime `unknown-action-reject` case. Existing native routes use
+   different dispatch/artifact shapes. Under the current matrix authority, the
+   common public contract therefore needs one checked dispatching retained
+   artifact (or a public dispatcher at the same validator boundary) per
+   language. A two-artifact portfolio plus selector rejection is a different
+   schema and cannot satisfy the current runtime vector without a separately
+   reviewed and user-approved authority change.
+3. Existing action encodings are not uniform. PasCard and CardaLog identity
+   evidence uses Claim/Cancel tags 0/1, while Karda uses 1/2. This can be an
+   explicit, receipt-bound ABI adapter difference, or it can be normalized by
+   an approved route change. It cannot remain implicit while claiming that the
+   exact runtime input is shared.
+
+The current family portfolio harness executes FC01 and FC03 across all four
+languages, but its FC05 section executes only PasCard. Other FC05 evidence is
+spread across language-local and native-identity tests. Some of the stronger
+CardaLog/Karda live evidence compiles embedded canonical source rather than the
+checked-in family file named by the matrix. Promotion therefore also needs an
+origin gate: exact checked-in source bytes must be the bytes passed to the
+parser/checker/planner and bound by the receipt.
+
+FC03 also needs two presently missing semantic cases—duplicate signer and
+over-bound signer input—run separately from the existing 2-of-3 and 1-of-3
+observations. Combined negatives do not prove these cases.
+
+Consequently, the promotion dependency graph now includes an explicit
+semantic-normalization gate before the receipt-ready 16-cell plan. That gate
+must freeze the policy, artifact/dispatch shape, symbolic vector types, and any
+language-specific ABI adapters. Each adapter must be checked against the same
+semantic vector and bound in the retained receipt. Evidence-strength work
+cannot repair a policy mismatch.
+
 | Contract | PasCard | AdaBasic | CardaLog | Karda | Honest status |
 |---|---|---|---|---|---|
 | FC00 always accept | source port | source port | teaching residual port | teaching residual port | Present in all four; CardaLog, Karda, and PasCard retain documented honesty defects |
