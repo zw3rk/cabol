@@ -10,6 +10,8 @@ module P = Cabol_common.Plutus_v3
 
 let source_file = "test/backend/test_residual_sc_fragment.ml"
 
+let script_info_gate_hole = "__a4g_script_info_gate_hole"
+
 let loc line col : Cabol_common.Ast.loc =
   { filename = source_file; line_start = line; line_end = line;
     col_start = col; col_end = col + 4 }
@@ -391,6 +393,110 @@ let test_s02_red_wrong_spending_tag _ =
       ~signatories:[] ~lower:100
   in
   assert_equal `Failure (strict_eval arts context)
+
+let test_s02_reserved_gate_hole_context _ =
+  let sc = scope () in
+  let done_f = get (F.unit_success ~scope:sc ~site:(site "reserved-done" 374)) in
+  let expect_context_error label result =
+    match result with
+    | Error e -> assert_equal "A4G-E-CONTEXT" (F.error_code e) ~msg:label
+    | Ok _ -> assert_failure (label ^ " unexpectedly accepted reserved context")
+  in
+  let paid context_var prefix =
+    F.bounded_value_paid_to_at_least ~scope:sc ~context_var
+      ~beneficiary_credential:(Bytes.of_string "ben") ~minimum:0 ~max_outputs:0
+      ~loop_site:(site (prefix ^ "-loop") 375)
+      ~projection_site:(site (prefix ^ "-projection") 376)
+      ~filter_site:(site (prefix ^ "-filter") 377)
+      ~sum_site:(site (prefix ^ "-sum") 378)
+      ~threshold_site:(site (prefix ^ "-threshold") 379)
+      ~overflow_site:(site (prefix ^ "-overflow") 380)
+      ~reject:"reject" ~overflow_reject:"overflow" ~success:done_f
+  in
+  expect_context_error "wrap_context constructor"
+    (paid script_info_gate_hole "reserved-wrap");
+  let decoded_callback_called = ref false in
+  expect_context_error "with_decoded_context"
+    (F.with_decoded_context ~scope:sc ~context_var:script_info_gate_hole
+       ~decoder_use_site:(site "reserved-decoder" 381)
+       ~stable_projection_site:None ~reject:"reject"
+       ~body:(fun _ ->
+         decoded_callback_called := true;
+         Ok done_f));
+  assert_bool "reserved context entered decoded callback"
+    (not !decoded_callback_called);
+  let first = get (F.unit_success ~scope:sc ~site:(site "reserved-first" 382)) in
+  let second = get (F.unit_success ~scope:sc ~site:(site "reserved-second" 383)) in
+  expect_context_error "dispatch_redeemer_int"
+    (F.dispatch_redeemer_int ~scope:sc ~context_var:script_info_gate_hole
+       ~projection_site:(site "reserved-dispatch-projection" 384) ~first_tag:0
+       ~first_branch_site:(site "reserved-dispatch-first" 385)
+       ~first_branch:first ~second_tag:1
+       ~second_branch_site:(site "reserved-dispatch-second" 386)
+       ~second_branch:second ~dispatch_site:(site "reserved-dispatch" 387)
+       ~reject:"reject");
+  let compiled_fragment label context_var fragment input =
+    let locs = get (F.to_source_map_locs ~output_file:(label ^ ".uplc") fragment) in
+    let artifacts =
+      match (compile_with_context context_var fragment locs).artifacts with
+      | Some artifacts -> artifacts
+      | None -> assert_failure (label ^ " did not compile")
+    in
+    assert_equal `Unit (strict_eval artifacts input) ~msg:(label ^ " did not evaluate");
+    ()
+  in
+  let near_wrap context_var suffix =
+    let fragment = get (paid context_var ("near-wrap-" ^ suffix)) in
+    compiled_fragment ("near-wrap-" ^ suffix) context_var fragment
+      (context_data ~outputs:[] ~signatories:[] ~lower:100)
+  in
+  let near_decoded context_var suffix =
+    let fragment =
+      get
+        (F.with_decoded_context ~scope:sc ~context_var
+           ~decoder_use_site:(site ("near-decoder-" ^ suffix) 388)
+           ~stable_projection_site:None ~reject:"reject"
+           ~body:(fun _ ->
+             F.unit_success ~scope:sc
+               ~site:(site ("near-decoded-done-" ^ suffix) 389)))
+    in
+    compiled_fragment ("near-decoded-" ^ suffix) context_var fragment
+      (context_data ~outputs:[] ~signatories:[] ~lower:100)
+  in
+  let near_dispatch context_var suffix =
+    let first =
+      get
+        (F.unit_success ~scope:sc
+           ~site:(site ("near-dispatch-first-done-" ^ suffix) 390))
+    in
+    let second =
+      get
+        (F.unit_success ~scope:sc
+           ~site:(site ("near-dispatch-second-done-" ^ suffix) 391))
+    in
+    let fragment =
+      get
+        (F.dispatch_redeemer_int ~scope:sc ~context_var
+           ~projection_site:(site ("near-dispatch-projection-" ^ suffix) 392)
+           ~first_tag:0
+           ~first_branch_site:(site ("near-dispatch-first-" ^ suffix) 393)
+           ~first_branch:first ~second_tag:1
+           ~second_branch_site:(site ("near-dispatch-second-" ^ suffix) 394)
+           ~second_branch:second
+           ~dispatch_site:(site ("near-dispatch-" ^ suffix) 395)
+           ~reject:"reject")
+    in
+    compiled_fragment ("near-dispatch-" ^ suffix) context_var fragment
+      (context_with_redeemer ~redeemer:(data_i 0) ~valid_range:(data_i 99)
+         ~outputs:[] ~signatories:[] ~lower:100)
+  in
+  List.iteri
+    (fun index context_var ->
+      let suffix = string_of_int index in
+      near_wrap context_var suffix;
+      near_decoded context_var suffix;
+      near_dispatch context_var suffix)
+    [ "__a4g_script_info_gate_hole_"; "_a4g_script_info_gate_hole" ]
 
 let rec fold_term f acc = function
   | C.TValue _ | C.TVar _ | C.TError _ -> acc
@@ -1937,6 +2043,8 @@ let test_s02_script_info_table _ =
     (fun (route, fragment, valid_context, expected_calls) ->
       let arts, locs = assert_artifacts fragment (route ^ ".uplc") in
       assert_canonical_gate ~calls:expected_calls fragment locs;
+      assert_bool (route ^ ": finalized term retains a free reserved marker")
+        (not (List.mem script_info_gate_hole (cps_free_vars [] (F.term fragment))));
       List.iter
         (fun (label, script_info, expected) ->
           assert_equal expected
@@ -3395,6 +3503,7 @@ let suite =
          >:: test_signer_count_shape_size_and_determinism;
          "sizes attribution determinism" >:: test_sizes_attribution_and_determinism;
          "S-02 ScriptInfo table" >:: test_s02_script_info_table;
+         "S-02 reserved gate-hole context" >:: test_s02_reserved_gate_hole_context;
          "S-02 effective gate mutations" >:: test_s02_effective_gate_mutations;
          "decoded context 3A" >:: test_decoded_context_3a;
          "decoded context 3A none projection collision"
