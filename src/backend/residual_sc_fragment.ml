@@ -54,8 +54,6 @@ let error_message e = e.message
 
 let error ~code message = Error { code; message }
 
-let script_info_gate_hole = "__a4g_script_info_gate_hole"
-
 let make_scope stable_name =
   if String.trim stable_name = "" then
     error ~code:"A4G-E-SCOPE" "A4g scope must not be empty"
@@ -87,9 +85,6 @@ let validate_site (site : site) =
 let validate_context context_var =
   if String.trim context_var = "" then
     error ~code:"A4G-E-CONTEXT" "A4g context variable must not be empty"
-  else if context_var = script_info_gate_hole then
-    error ~code:"A4G-E-CONTEXT"
-      "A4g context variable uses a reserved internal name"
   else
     let has_whitespace = ref false in
     String.iter
@@ -337,6 +332,7 @@ let bytes sp value = Cps_builder.value sp (C.VByteString (Bytes.copy value))
 (* S-02 keeps the ScriptContext prefix in one closed CPS value.  Decoder
    construction may therefore mention this reserved hole, but finalization
    replaces only its free references and binds the resulting gate once. *)
+let script_info_gate_hole = "__a4g_script_info_gate_hole"
 
 let lambda param body =
   C.TApp (C.TValue (C.VBuiltin "lambda"), [ C.TVar param; body ])
