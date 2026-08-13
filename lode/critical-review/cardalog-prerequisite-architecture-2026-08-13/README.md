@@ -61,3 +61,22 @@
   `18bafda89b7253aad882b2a56f8b5c016b491d53a0bcb432d89bafce9020f0b3`
 - Boundary: no CardaLog P0A implementation was dispatched from R2. Correct the
   frozen work order first; do not treat feasibility as acceptance.
+
+## C-P0a R3 work-order qualification
+
+- First R3 verdict: **FAIL** only because the four immutable-oracle authorities
+  were ambiguous between shipped examples and byte-identical package copies.
+- First R3 review: `sol-xhigh-c-p0a-r3-review-1.md`
+- First R3 review bytes/SHA-256: `3675` /
+  `3ea16d9b3ec88c3ef62fb2329c9480af9ed0e589264a023f867a1cf050467a6c`
+- Final R3 verdict after pinning exact `examples/cardalog/...` paths: **PASS;
+  safe to dispatch through Luna manager → actual GLM**.
+- Final R3 review: `sol-xhigh-c-p0a-r3-review-2.md`
+- Final R3 review bytes/SHA-256: `431` /
+  `86302bf4a2bffc992d29117c2423e82a3ee2f9d6ed9d74a6108dc1a4179669f4`
+- Accepted work order: `WO-C-P0A-EXACT-INTEGERS-R3.md`
+- Work-order bytes/SHA-256: `17422` /
+  `f0baf7e4ef512b31c1844a29eb5ec3a058feb3b38925ce3a57a9f1ee905d0be6`
+- Boundary: this qualifies dispatch only. No implementation or parity claim
+  follows until GLM implementation, Luna manager reproduction, and a fresh
+  complete-diff Sol review all pass.
