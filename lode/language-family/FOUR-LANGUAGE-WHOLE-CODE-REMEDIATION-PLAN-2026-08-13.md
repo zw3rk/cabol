@@ -221,14 +221,14 @@ those prerequisites:
   native link regression now proves the installed package needs
   `digestif.ocaml` and cannot pass against an ambient fake package. This closes
   packaging only; it is not receipt R1-A acceptance;
-- receipt R1-A v2 remains candidate-only after fresh Sol xhigh review found
-  six trust-boundary defects: ambiguous nested transcript framing,
-  non-canonical set ordering, incomplete nominal/provenance validation,
-  authorization that bypasses deterministic registry lookup, discarded
-  structural mutation results, and leaked accepted raw/transcript accessors.
-  One Luna repair lane may be active. It must pass the original gates plus a
-  fresh Sol xhigh review before integration. R1-B, R2-R5, and D1-D3 remain
-  barred until then;
+- receipt R1-A v2 remains Deferred after two Luna repairs. Repair 2 closed all
+  earlier trust-boundary defects except two executable audit probes: its
+  undeclared-slot case also omits a declared argv occurrence, and its
+  duplicate-slot-ID case also duplicates an argv occurrence. Sol xhigh
+  rejected `40abfa63c` because both results depend on validation precedence,
+  not isolated mutations. The repair budget is exhausted; do not integrate
+  the candidate or start R1-B, R2-R5, or D1-D3. Evidence is under
+  `lode/critical-review/receipt-r1a-v2-2026-08-13/`;
 - CardaLog L-C3 and Karda K2 remain unclosed at their scoped cells. No public
   sample cell can promote around these prerequisite boundaries.
 
