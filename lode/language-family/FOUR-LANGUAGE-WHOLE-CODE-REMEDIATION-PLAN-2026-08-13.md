@@ -1,0 +1,639 @@
+# Four-language whole-code remediation plan
+
+**Date:** 2026-08-13
+**Audit base:** `5f40788edb7e6ed84c21f1c2f4b8d67dd7d4ad18`
+**Controller branch:** `audit/2026-06-17-findings`
+**Review archive commit:** `3f170984`
+**Scope:** PasCard, AdaBasic, CardaLog, Karda, and their shared compiler seams
+**Status:** plan only; no product implementation in this audit
+
+## 1. Outcome
+
+All four languages have useful, real implementations. All four current test
+suites and example targets pass. None of the four is the complete language
+described by its long-form dossier.
+
+The correct current claim is:
+
+> The repository contains four strong bounded compiler routes over a shared
+> Cardano/UPLC substrate. PasCard and AdaBasic have substantial source-language
+> fronts. CardaLog and Karda have substantial semantic libraries and exact
+> specializations. The full general-purpose language designs remain incomplete.
+
+The historical residual and identity milestones remain valid at their exact
+bounded scopes. They must not be read as commercial release readiness or full
+language completion.
+
+One shared release blocker affects all four languages: current retained
+Spending validators do not validate the `ScriptInfo` constructor, arity, and
+purpose before business logic. The live programme already records this as
+S-02 and authorizes a fail-closed correction without a size-cap increase.
+
+Each language also has at least one independently verified frontend or public
+tooling defect:
+
+- PasCard: v1 type/assignment semantics are unsound; source-map publication can
+  fail after writing UPLC; v2 artifact version metadata is wrong; public PluC
+  calls are unbounded; `make check-pascard` is red.
+- AdaBasic: repeated assignment passes the checker but fails in the evaluator;
+  enum `SELECT` permits duplicate and missing cases; legacy map failure leaves
+  UPLC behind; same-destination canonical publication can mix generations.
+- CardaLog: legacy host folding can overflow machine integers and emit the
+  wrong validator; comments can select compilation mode; malformed input and
+  missing files can escape as uncaught exceptions.
+- Karda: stdout compilation appends a status line and produces invalid UPLC;
+  the reference evaluator rejects forward references accepted by checking;
+  a public table parser silently drops malformed rows; missing files escape as
+  uncaught exceptions; a public cost helper builds a shell command.
+
+## 2. Independent review record
+
+Four independent Sol xhigh reviews were run with language-specific,
+cleared-context briefs. Each reviewer inspected the complete tracked source,
+test, and example tree for one language plus the relevant shared seams. The
+PasCard and AdaBasic reviewer slots were then reused with new isolated briefs
+for CardaLog and Karda because the collaboration service rejected additional
+threads.
+
+The preserved reviews are sources, not instructions:
+
+| Language | Verbatim review | SHA-256 | Bytes |
+|---|---|---:|---:|
+| PasCard | [`pascard-sol-xhigh-review.md`](../critical-review/four-language-whole-code-audit-2026-08-13/pascard-sol-xhigh-review.md) | `1e75ee4a87d83b014eaf6fe6baabb58710f4f7c8648247e8db40c866c1bf1691` | 28,109 |
+| AdaBasic | [`adabasic-sol-xhigh-review.md`](../critical-review/four-language-whole-code-audit-2026-08-13/adabasic-sol-xhigh-review.md) | `c2fe0d3c3c85d5ec9a59d9b503f18338566b4e4096086e4d30b868b0f202f909` | 16,018 |
+| CardaLog | [`cardalog-sol-xhigh-review.md`](../critical-review/four-language-whole-code-audit-2026-08-13/cardalog-sol-xhigh-review.md) | `f044a8a68132fab7e459a459e051aea1893954f0e9e247eef677103d354faab7` | 17,422 |
+| Karda | [`karda-sol-xhigh-review.md`](../critical-review/four-language-whole-code-audit-2026-08-13/karda-sol-xhigh-review.md) | `3f99c8aeaf28b9fe4200e356de01804d234791342f26773cfdeddf1c1baa4d98` | 15,523 |
+
+The PasCard verbatim file retains five Markdown hard-break spaces from the
+reviewer response. `git diff --check` therefore reports those archived lines.
+They are not product whitespace defects and must not be edited without
+changing the recorded source.
+
+## 3. Manager verification snapshot
+
+The controller independently ran bounded gates at the audit base.
+
+| Command | Result |
+|---|---|
+| `timeout 1200 make test-pascard` | PASS; 458 tests |
+| `timeout 1200 make examples-pascard` | PASS; one documented fixture-bound skip |
+| `timeout 600 make check-pascard` | FAIL; bare fixture glob includes three fixture-injected sources |
+| `timeout 1200 make test-adabasic` | PASS; 446 tests and top-level examples |
+| `timeout 1200 make examples-adabasic` | PASS; 10 top-level examples |
+| `timeout 1200 make test-karda` | PASS; manager log totals 440 tests |
+| `timeout 1200 make examples-karda` | PASS; 10 examples |
+| `timeout 1200 make test-cardalog` | PASS; 469 tests and examples |
+| `timeout 1200 make examples-cardalog` | PASS; 8 examples |
+| `timeout 1200 make test-backend` | PASS; 36 + 46 + 24 = 106 tests |
+| `timeout 1200 make test-validity-arity-pluc` | PASS; 1 retained PluC matrix test |
+| `timeout 1200 make test-family-portfolio` | PASS; 13 tests |
+| `timeout 1200 make test-family-native-identity` | PASS; 4 tests |
+| `timeout 1200 make test-language-sample-parity-audit` | PASS; current schema truthful |
+| `timeout 1200 make test-language-sample-parity` | expected FAIL; 0/16 public cells, all 16 test-only |
+
+The Karda reviewer reported 433 tests from its run. The controller's exact
+captured `make test-karda` log sums to 440. Treat the controller log as the
+audit snapshot and regenerate future totals mechanically.
+
+Independent manager reproductions also confirmed:
+
+- PasCard `--source-map` can exit 1 after creating UPLC.
+- `make check-pascard` fails on `c01_live_case.pascard` before reaching the
+  other two fixture-bound files.
+- Karda and CardaLog missing-file compilation exits 2 with an uncaught
+  `Sys_error`; PasCard and AdaBasic return controlled diagnostics.
+- CardaLog host folding of two distinct near-maximum machine integers emits
+  `(lam ctx (error))` although their mathematical sum is above threshold.
+- The public sample matrix remains exactly 0 `example`, 16 `test-only`, 0
+  `absent`, completeness RED.
+
+## 4. True-to-form assessment
+
+| Language | What is true to form now | Principal mismatch |
+|---|---|---|
+| PasCard | Pascal/Wirth syntax slices, located typed v2 core, nominal forms, branch/case structure, bounded set route | Default v1 is a compatibility DSL with weak typing and lexical shadowing; no unified Pascal semantic core, general modules, SSA locals, source loops, or six-purpose implementation |
+| AdaBasic | Case-insensitive structured BASIC, `DIM`, `CONST`, `IF`, `SELECT CASE`, `FOR EACH`, nominal types, definite-assignment framework, explanatory tooling | Legacy teaching DSL and exact canonical templates remain separate; no general BasicCore lowering; several static rules are incomplete |
+| CardaLog | Genuine finite relational syntax/checker/planner/reference system with modes, bounds, strata, aggregates, proof provenance, set/bag foundations | Rich language is not generally lowered; public routes are legacy threshold, one native schema, or exact-source flagships; recursion/query/tooling remain partial |
+| Karda | Typed table/array vocabulary, named types/axes, Array IR, exact canonical specializations, many residual array builders | Public language is legacy tables plus exact FC routes; generic keyed arrays, lookup/alignment/group/join/fusion, audit-normal form, and C05 batch payout are not one compiled language |
+
+None should be described as fake. None should be described as complete.
+
+## 5. Programme priorities
+
+The work divides into four priority levels.
+
+### P0 — release correctness
+
+1. S-02 canonical `ScriptInfo` validation in shared substrate.
+2. CardaLog machine-integer host-fold correction.
+3. Karda stdout artifact correction.
+4. PasCard v1 type/assignment soundness boundary.
+5. AdaBasic checker/evaluator agreement.
+
+### P1 — public compiler and artifact integrity
+
+1. Atomic/fail-closed artifact sets and same-generation receipts.
+2. Controlled file and numeric diagnostics on every CLI route.
+3. Bounded, argv-based external tool execution.
+4. Correct language/route/version/map provenance.
+5. Green, meaningful root Make targets.
+
+### P2 — one coherent product route per language
+
+1. Remove name-, literal-, and byte-exact flagship admission as the semantic
+   foundation. Retain exact specializations only as checked optimizations.
+2. Make each public route pass through its normal parser, checker, domain IR,
+   shared semantics, and backend.
+3. Give each language one explicit version and selector contract without
+   changing defaults until the relevant approval gate passes.
+
+### P3 — complete the language dossiers
+
+1. General non-flagship lowering.
+2. Missing type, control, collection, relation, and array semantics.
+3. All six Cardano purposes where the dossier still requires them.
+4. Complete artifacts, tooling, examples, differential tests, and review.
+
+P0 and P1 are bounded engineering work. P2 and P3 are substantial language
+programmes. Do not combine them into one giant implementation lane.
+
+## 6. Dependency order
+
+```text
+                    S-02 shared ScriptInfo guard
+                       /       |       \
+                      /        |        \
+      retained live negatives  |    CardaLog L-C3 / Karda K2
+                     \         |         /
+                      \        |        /
+                 shared typed artifact receipt (S-03)
+                              |
+             recursive/fail-closed example driver (S-04)
+                              |
+               public sample evidence and 16/16 parity
+
+Independent before S-02:
+  PasCard P-P0/P-P1    AdaBasic A-P0/A-P1
+  CardaLog C-P0        Karda K-P0
+```
+
+S-02 is a prerequisite for claims made by retained ScriptContext evaluation.
+It does not block fixing parsers, checkers, reference evaluators, stdout,
+filesystem publication, documentation, or host-only arithmetic.
+
+The sample-parity schema has repeatedly failed qualification. Do not restart
+M-V3 through M-V8 by copying rejected implementations. First repair the
+language/product defects and S-03/S-04. Then freeze a smaller clean-room
+receipt/checker architecture against the actual public routes.
+
+## 7. Workstream S — shared substrate and evidence
+
+### S-P0 — canonical Spending `ScriptInfo`
+
+**Owner:** controller substrate.
+**Primary ACL:** `src/backend/residual_sc_fragment.{ml,mli}` and focused
+backend/family tests.
+**Estimated effort:** 3–7 days.
+**Risk:** high because the fixed compact/pretty ceilings are already tight.
+
+Red tests first:
+
+1. Wrong constructor tag reaches an accepting business context and must fail.
+2. Spending arities 0, 1, and 3 must fail.
+3. Non-constructor `ScriptInfo` must fail.
+4. Canonical Spending tag 1/arity 2 must retain all current positive outcomes.
+5. The matrix must cover all three shared decoder paths and retained
+   FC01/FC03/FC05 artifacts in all four languages.
+
+Implementation constraints:
+
+- One closed private validator binding per final fragment.
+- Call it after field-2 extraction and before business logic.
+- Use the normal freshness allocator; no reused private binder names.
+- Fuse the immediate field-head/`unConstrData` chain only when measured.
+- Do not raise the strict compact `< 50,000` or pretty `<= 120,000` limits.
+
+Acceptance:
+
+- Focused backend matrix and structural/private-name gates pass.
+- `make test-backend`, four FE suites, four example targets, family portfolio,
+  native identity, and real PluC validity tests pass.
+- Exact artifact deltas are recorded.
+- Fresh Sol xhigh review passes.
+
+### S-P1 — typed artifact receipt (S-03 replacement)
+
+**Owner:** controller harness with read-only FE adapters.
+**Estimated effort:** 1–2 weeks.
+**Prerequisite:** accepted route identities; S-02 for live-context claims.
+
+The receipt must bind, as typed fields rather than prose:
+
+- language, source-language version, route, and purpose;
+- exact source path/bytes/SHA-256;
+- pretty UPLC, compact UPLC, source map, and exact byte digests;
+- runtime input type/digest and strict outcome classification;
+- cost state and numeric units when measured;
+- raw Flat, validated Flat, and double-CBOR as distinct states;
+- compiler/tool versions and clean-rebuild identity.
+
+Reject nominal-slot swapping, path-dependent canonical rendering, wrong
+version labels, missing exact retained strings, and free-form evidence fields.
+
+### S-P2 — recursive example driver (S-04 replacement)
+
+**Owner:** controller harness.
+**Estimated effort:** 3–5 days.
+
+Required properties:
+
+- checked NUL-delimited manifest;
+- recursive discovery with explicit positive, negative, and invalid classes;
+- private unique artifact directories;
+- no shared `/tmp/_cabol_example.uplc`;
+- bare executables resolved once through `PATH`;
+- explicit relative and absolute path behavior;
+- fail-closed snapshot discovery;
+- bounded HUP/INT/TERM handling that never signals the parent test process.
+
+Acceptance includes the complete live corpus, shell syntax, cleanup negatives,
+backend/native identity, and fresh review.
+
+### S-P3 — sample parity restart
+
+**Owner:** controller schema/harness, then one FE lane per language.
+**Prerequisites:** S-P1 and S-P2; S-P0 for FC retained-context cells.
+
+Retain the target of equal evidence strength, not identical syntax or UPLC.
+For FC01/FC03/FC05, use shared typed vectors. For `native-showcase`, use typed
+per-language runtime bindings; do not require ceremonial identical input bytes.
+
+Qualification stages:
+
+1. Static typed route registry with exact product-owned profile identifiers.
+2. Strict raw-byte receipt parser and origin binding.
+3. Bounded supervisor and publication tests.
+4. Synthetic matrix through the same public execution path.
+5. Real FE lanes and default manifest migration.
+
+No cell is promoted until its public human source, compile route, positive and
+negative runtime vectors, located invalid source, retained artifact receipt,
+and live determinism all pass. Final state is 16/16 `example`.
+
+## 8. Workstream P — PasCard
+
+All implementation belongs in the isolated PasCard worktree under one
+reviewing middle-manager. The controller must not edit PasCard frontend files.
+
+### P-P0 — restore semantic and driver soundness
+
+**Estimated effort:** 3–6 days.
+
+Red tests:
+
+- Boolean local assigned an integer is rejected.
+- `ctx` and validator parameters cannot be assigned.
+- Uninitialized local use is rejected.
+- Branch merge requires assignment on all live paths.
+- Ordinary v1 concurrent compilation is byte-deterministic.
+- `make check-pascard` has an explicit fixture-aware policy and passes.
+
+Choose and document one short-term assignment contract. The recommended
+compatibility repair is to route the Wirth subset through the existing typed
+resolver and reject unsupported mutable behavior. Do not pretend lexical
+shadowing is Pascal assignment.
+
+### P-P1 — artifact and process correctness
+
+**Estimated effort:** 4–8 days.
+
+- Preflight and stage UPLC/map/blueprint outputs as one fail-closed operation.
+- Keep existing output sentinels unchanged on every failed command.
+- Propagate the actual source and output names into v1 maps.
+- Reject or explicitly mark maps with empty `sources`.
+- Derive version from the compiled route; v2 reports version 2 everywhere.
+- Replace public `Sys.command` PluC calls with bounded argv-based execution,
+  output caps, and verified normal descendant cleanup.
+- Define blueprint-without-PluC behavior explicitly; do not report a successful
+  release artifact with empty code by accident.
+
+### P-P2 — one typed product language
+
+**Estimated effort:** 3–6 weeks.
+
+- Select one located AST and one checked PasCore.
+- Keep v1 compatibility admission explicit.
+- Remove magic program names and literal fixture values from route selection.
+- Make all name, type, mutability, exhaustion, and flow checks resolver-owned.
+- Make parser and lowerer state construction-local.
+- Give parse/check/compile/format/explain one consistent version selector.
+
+### P-P3 — dossier completion
+
+**Estimated effort:** 6–12 additional weeks.
+
+- General records, variants, enums, fields, scalar operators, typed functions,
+  procedures, and SSA locals.
+- Source-declared bounded list/set types and real loop/fold lowering.
+- Module/interface/import and schema-lock system.
+- Real validators and malformed-purpose tests for six purposes.
+- Same-retained-artifact map, manifest, blueprint, cost, Flat, and runtime
+  evidence.
+
+## 9. Workstream A — AdaBasic
+
+All frontend implementation belongs in the isolated AdaBasic worktree.
+
+### A-P0 — checker/evaluator agreement
+
+**Estimated effort:** 2–4 days.
+**Breaking behavior:** rejection of previously accepted invalid source; record
+and obtain confirmation under the project breaking-change rule before landing.
+
+Red tests:
+
+- A second assignment to one `DIM` passes the old checker and fails evaluator.
+- Duplicate enum `CASE` labels are rejected.
+- Missing enum constructors without a deliberate default are rejected.
+- A trailing `ACCEPT` cannot become an accidental missing-case default.
+- Checker, evaluator, formatter, and explanation agree on all cases.
+
+Until real SSA assignment exists, reject repeated assignment statically.
+
+### A-P1 — artifact publication and route coherence
+
+**Estimated effort:** 4–8 days.
+
+- Add an exclusive whole-bundle destination lock.
+- Test two distinguishable producers targeting the same bundle.
+- Publish a SHA-256 manifest last; acceptance requires a matching manifest.
+- Reuse staged rollback for the legacy route.
+- Ensure legacy `--source-map` failure leaves no new UPLC and preserves any
+  existing destination.
+- Replace release-significant MD5 identities with SHA-256.
+
+### A-P2 — one explicit language/version family
+
+**Estimated effort:** 1–3 weeks.
+
+- Complete explicit `program` and `contract` command families before changing
+  the default.
+- Give parse/check/format/explain/compile/eval/cost consistent selectors.
+- Assign a real semantic version.
+- Preserve legacy behavior until D-A is reconsidered.
+
+### A-P3 — general BasicCore compiler
+
+**Estimated effort:** 8–16 weeks.
+
+- General scalar/function/`IF`/`SELECT`/`REQUIRE` lowering.
+- Records, choices, options, sets, bounded lists, and Cardano nominal types.
+- Datum/redeemer/context declarations and semantic imports.
+- Six-purpose ABI coverage.
+- Exact FC templates become checked optimizations, not the only compiler.
+
+LINQ remains a separately deferred feature. Do not insert it into this
+correctness programme.
+
+## 10. Workstream C — CardaLog
+
+All frontend implementation belongs in the isolated CardaLog worktree.
+
+### C-P0 — correct the default public route
+
+**Estimated effort:** 3–6 days.
+**Compatibility risk:** mode/default behavior is D-C approval-gated.
+
+Red tests:
+
+- Distinct near-maximum integers must use mathematical, not machine, sums.
+- Negative and mixed-sign boundary cases.
+- Comments cannot change compilation mode.
+- Oversized integers produce located errors, not `Failure("int_of_string")`.
+- Missing/unreadable input and unwritable output produce stable diagnostics.
+- No partial output on error.
+
+Use `Z.t` throughout language integer semantics. Replace comment substring
+mode detection with a parsed directive or explicit selector. Add `--legacy`
+before any default migration.
+
+### C-P1 — semantic shape specialization
+
+**Estimated effort:** 3–6 weeks.
+
+- Public rich source follows `Syntax -> Checked -> Planner`.
+- Select supported lowerers from checked semantic shape, not exact source
+  bytes, names, or constants.
+- Preserve current exact FC programs as regression fixtures.
+- Complete L-C3 with strict result classification, per-witness
+  reference/retained agreement, and independent reference and UPLC mutation
+  sensitivity after S-P0.
+
+### C-P2 — relational completion
+
+**Estimated effort:** 8–20 weeks.
+
+- Complete rule-result multiplicity and determinism checks.
+- Complete set/bag rule semantics and explicit distinct behavior.
+- Support checked aggregate/ground-negation combinations.
+- Add bounded positive recursion with termination evidence and real lowering.
+- Add source query execution and proof explanation.
+- Recheck all off-chain witnesses on-chain.
+
+### C-P3 — tooling and examples
+
+- Uniform parse/check/format/IR/compile/run/test/explain/manifest/blueprint/cost
+  commands for the rich language.
+- Checked-in native and flagship human examples with both outcomes.
+- General source-map and reproducible-path policy.
+- Real version and current documentation.
+
+## 11. Workstream K — Karda
+
+All frontend implementation belongs in the isolated Karda worktree.
+
+### K-P0 — public correctness repairs
+
+**Estimated effort:** 4–8 days.
+
+Red tests:
+
+- Compile without `-o`; stdout alone must parse as UPLC.
+- Status text goes to stderr when stdout carries an artifact.
+- Forward references accepted by checking also evaluate in `Reference`.
+- Mixed valid/malformed table text must not drop rows silently.
+- Missing/unreadable input and unwritable output have stable diagnostics.
+- Public PluC helper passes `apply` as one argv item and is bounded.
+
+Implement topological or memoized reference evaluation while retaining source
+order for provenance. Add a result-returning fail-closed table parser; keep a
+lossy compatibility wrapper only if explicitly documented.
+
+### K-P1 — finish K2 live tooling
+
+**Estimated effort:** 1–2 weeks.
+**Prerequisite:** S-P0 for positive canonical contexts.
+
+- Public live eval/cost without widening the public exhaustive command type.
+- Preserve legacy one-argument, `--fixture` filename, plan, audit, default,
+  and diagnostic behavior.
+- Bound input depth and node count.
+- Preserve no-fixture artifact bytes exactly.
+- Add integer/status/Data/fingerprint/cleanup/concurrency controls.
+- Produce either an accepted FC05 optimization or a measured reviewed no-win
+  result.
+
+### K-P2 — decide product identity
+
+This decision must occur before a large implementation:
+
+1. **Exact-specialization product:** keep the current scope and rewrite the
+   dossier and product naming to match it.
+2. **Keyed-array language:** resume the long-form Karda design.
+
+The review recommends the second only if the project wants a distinct array
+language enough to fund it.
+
+### K-P3 — keyed-array completion
+
+**Estimated effort:** 12–24 weeks if selected.
+
+- Compiled lookup and alignment with explicit missing/default policies.
+- Real Array Core map/reduce/scan/filter/group/join nodes.
+- Fused/unfused/reference differential tests.
+- Named-axis and keyed-table guarantees through lowering.
+- C05 batch-payout showcase and multi-asset conservation.
+- Deterministic audit-normal expansion and cost/cardinality reporting.
+
+Generic K/q/SQL remains a non-goal unless this decision explicitly changes it.
+
+## 12. Cross-language public contract
+
+Before calling any language release-ready, require the same contract:
+
+1. One public version selector across parse/check/format/explain/compile.
+2. One retained artifact set per compile.
+3. Fail-closed output publication.
+4. Actual source identity in maps.
+5. Strict runtime classification:
+   - accept only `Success Unit`;
+   - reject only actual validator failure;
+   - `Unsupported` and non-Unit success are evidence errors.
+6. Bounded argv-based external tools.
+7. Stable, located malformed-input diagnostics.
+8. Serial, parallel, and same-destination determinism.
+9. Positive, negative, and invalid human examples.
+10. Exact claim boundaries for host-fold, fixture residual, retained residual,
+    and unavailable evidence.
+
+## 13. Worker and review law
+
+Follow the repository controller/FE split.
+
+- The controller owns shared substrate, harnesses, matrices, integration, and
+  status documents.
+- Each FE change uses the matching isolated worktree and branch.
+- One middle-manager owns one bounded work order and ACL.
+- The manager dispatches GLM through the documented `glm-lane` workflow,
+  inspects the full output and diff, and independently runs the lane tests.
+- No two implementers share one cwd.
+- A fresh Sol high/xhigh reviewer audits semantic changes and final claims.
+- Dispatcher exit 0 is not acceptance.
+- Use TDD: reproduce each defect first; retain positive controls.
+- Bound every heavy command. Use Nix/project Make targets.
+- Make focused commits. Never add attribution trailers. Never push without
+  explicit permission.
+
+Do not dispatch all long-form P3 tracks at once. The near-term programme should
+run one controller S-P0 lane plus the four bounded P0 frontend repairs. Large
+language-core work begins only after its product-identity decision and work
+order are frozen.
+
+## 14. Proposed delivery waves
+
+### Wave R1 — immediate correctness
+
+- S-P0 `ScriptInfo` guard.
+- P-P0 PasCard semantic boundary and Make check.
+- A-P0 AdaBasic checker/evaluator agreement.
+- C-P0 CardaLog integer/mode/I/O corrections.
+- K-P0 Karda stdout/reference/table/I/O/process corrections.
+
+Exit: all verified correctness bugs have permanent red/green tests; shared ABI
+passes fixed caps.
+
+### Wave R2 — artifact integrity
+
+- P-P1, A-P1, CardaLog/Karda output hardening.
+- S-P1 typed receipt.
+- Version, map, digest, process, and publication controls.
+
+Exit: every route publishes one coherent, origin-bound artifact set or none.
+
+### Wave R3 — public evidence
+
+- S-P2 recursive example driver.
+- Accepted CardaLog L-C3 and Karda K2.
+- Human positive/negative/invalid examples.
+- Clean-room sample-parity restart.
+
+Exit: 16/16 public example cells or an exact reviewed deferred boundary.
+
+### Wave R4 — coherent language cores
+
+- P-P2, A-P2/A-P3 first slice, C-P1, K-P2 decision.
+
+Exit: each continuing language compiles at least one non-flagship checked
+program through its normal general path; exact templates are optional
+specializations.
+
+### Wave R5 — dossier completion
+
+- P-P3, remaining A-P3, C-P2/P3, and K-P3 if selected.
+- Six-purpose and cross-language corpus expansion.
+- Tooling, packaging, LSP decision, human diagnostics study, external review.
+
+Exit: every retained dossier release criterion is implemented, explicitly
+removed by an approved scope change, or honestly deferred.
+
+## 15. Decisions requiring explicit approval
+
+No plan item silently grants these decisions:
+
+- D-P: PasCard v2 default or v1 retirement.
+- D-A: AdaBasic canonical default or mandatory legacy `END IF`.
+- D-C: CardaLog default selector and map-filename policy.
+- D-K: Karda default CLI or public package removal.
+- Whether AdaBasic repeated assignment is rejected now or supported through a
+  new SSA implementation.
+- Whether Karda remains an exact-specialization product or resumes the full
+  keyed-array dossier.
+- Whether the full long-form language dossiers are release commitments or
+  north-star research designs.
+
+S-02 canonical Spending validation is already authorized. It does not permit a
+cap increase or reuse of rejected prototypes.
+
+## 16. Final acceptance definition
+
+The four-language programme is complete only when:
+
+- no confirmed critical/high compiler correctness defect remains;
+- canonical retained validators reject malformed and wrong-purpose context;
+- checker/reference/evaluator/lowered semantics agree;
+- each language has one coherent public versioned route;
+- at least one non-flagship program per language follows the normal complete
+  parser/checker/IR/backend path;
+- outputs are transactional and receipts are complete;
+- all external processes are bounded and status-dominant;
+- the recursive human example corpus covers positive, negative, and invalid
+  behavior;
+- sample parity is 16/16 public or the parity goal is explicitly rescoped;
+- live status documents are generated from current evidence;
+- a clean checkout passes backend, all four FEs, all examples, family,
+  artifact, PluC, and determinism gates;
+- a cleared-context integrated-tree review passes;
+- tracked state is clean and no push occurred without permission.
+
+Until then, retain the exact bounded-route claims and continue to call the
+languages advanced previews or research compilers.
