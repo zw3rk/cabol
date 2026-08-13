@@ -35,3 +35,19 @@
 - Clean-room architecture bytes: `12656`.
 - Clean-room architecture SHA-256:
   `29e95a40501c406a2b479d1841b869572095d2b25c9a5ab0f95c796a42e3d201`.
+
+## R1-A clean-room candidate review
+
+- Reviewed base: `99b992da675c8e117ab84f5d4aa5b9fe93356a52`
+- Reviewed candidate: `febbba2f5e43bc8d463a6877e85171bf200560ad`
+- Verdict: **FAIL — do not integrate; final authorized repair required**
+- Verbatim review: `sol-xhigh-r1a-cleanroom-review.md`
+- Review bytes: `4707`
+- Review SHA-256:
+  `9543d07c5f64d7fb6f514d3d3ed4ae93a400c9f0c1152bf4f2a28b8f436a3767`
+- Exact blockers: installed `.private` core exposure, missing valid map-producing
+  compile shape, and accepted capability overclaims. Also consolidate the
+  production authority, complete nominal-pair diagnostics, and add empty-input
+  coverage.
+- Independently green checks do not override these trust/model defects.
+- Claim boundary stays R1-A DEFERRED and matrix `0 example / 16 test-only / 0 absent`.
