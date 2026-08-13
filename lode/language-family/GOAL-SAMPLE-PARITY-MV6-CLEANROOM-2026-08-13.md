@@ -1,5 +1,14 @@
 # /goal — M-V6 clean-room sample-parity qualification and 16/16 completion
 
+> **Outcome, updated 2026-08-13:** M-V6A stopped **DEFERRED after 2/2
+> rejected ordinary Luna attempts**. The conditional review-directed repair
+> was not available because neither candidate passed manager gates and reached
+> Sol candidate review. No schema-v3 product code was accepted. M-V6B-E and
+> downstream parity lanes remain blocked by A. Accepted truth remains schema
+> v2, 0 `example`, 16 `test-only`, 0 `absent`, completeness RED. See the
+> [M-V6A dossier](../critical-review/sample-parity-mv6a-2026-08-13/README.md).
+> This goal's M-V6A ordinary implementation budget is consumed.
+
 Continue four-language sample parity on `audit/2026-06-17-findings` from the
 current accepted controller HEAD. The user explicitly authorizes this M-V6
 programme after M-V5A stopped DEFERRED.
