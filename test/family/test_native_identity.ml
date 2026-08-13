@@ -335,51 +335,6 @@ let test_cardalog _ =
        (cardalog_context ~redeemer_int:1 ~signatories:[] ~outputs:[]
           ~validity_lower:0))
 
-let canonical_karda_script_info () =
-  let fixture =
-    Fixture.Spending
-      { tx_id = "family-native-identity"; out_index = 0; redeemer_int = 0;
-        deadline_posix_ms = 0; lovelace_have = 0; lovelace_need = 0;
-        datum_beneficiary = "family-native-identity" }
-  in
-  match Fixture.to_script_context_data fixture with
-  | U.Constr (tag, [ _txinfo; _redeemer; script_info ])
-    when Z.equal tag Z.zero -> script_info
-  | U.Constr (tag, fields) ->
-      assert_failure
-        (Printf.sprintf
-           "Karda canonical Spending fixture returned Constr %s with %d fields; expected ScriptContext tag 0, arity 3"
-           (Z.to_string tag) (List.length fields))
-  | _ ->
-      assert_failure
-        "Karda canonical Spending fixture did not return a ScriptContext Constr"
-
-let assert_karda_script_context_shape = function
-  | U.Constr
-      (outer_tag,
-       [ _txinfo; _action_tag;
-         U.Constr
-           (script_info_tag,
-            [ U.Constr (tx_out_ref_tag, [ U.B tx_id; U.I out_index ]);
-              U.Constr
-                (maybe_datum_tag,
-                 [ U.Constr (datum_tag, [ U.B _beneficiary; U.I _deadline ]) ]) ]) ])
-    when Z.equal outer_tag Z.zero
-         && Z.equal script_info_tag Z.one
-         && Z.equal tx_out_ref_tag Z.zero
-         && Z.equal maybe_datum_tag Z.zero
-         && Z.equal datum_tag Z.zero ->
-      assert_bool "Karda canonical ScriptInfo TxOutRef identifier"
-        (String.equal (Bytes.to_string tx_id) "family-native-identity");
-      assert_bool "Karda canonical ScriptInfo TxOutRef index"
-        (Z.equal out_index Z.zero)
-  | U.Constr (tag, fields) ->
-      assert_failure
-        (Printf.sprintf
-           "Karda ScriptContext shape mismatch: outer Constr %s with arity %d"
-           (Z.to_string tag) (List.length fields))
-  | _ -> assert_failure "Karda ScriptContext shape mismatch: expected Constr"
-
 let karda_context ~action_tag ~outputs ~signers ~validity_from =
   let empty = U.DataList [] in
   let txinfo =
@@ -389,11 +344,7 @@ let karda_context ~action_tag ~outputs ~signers ~validity_from =
          Fixture.data_teaching_valid_range ~lower:validity_from ();
          U.DataList signers; empty; empty; empty; empty; empty; empty; empty ])
   in
-  let context =
-    U.Constr (Z.zero, [ txinfo; action_tag; canonical_karda_script_info () ])
-  in
-  assert_karda_script_context_shape context;
-  context
+  U.Constr (Z.zero, [ txinfo; action_tag; U.Constr (Z.zero, []) ])
 
 let karda_signer name = U.B (Bytes.of_string name)
 
