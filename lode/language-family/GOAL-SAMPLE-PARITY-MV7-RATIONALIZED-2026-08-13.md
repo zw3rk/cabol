@@ -158,3 +158,14 @@ order and its already authorized budget. Do not start downstream work before
 schema PASS.
 
 Formal honesty dominates apparent progress.
+
+## Outcome — 2026-08-13
+
+M-V7A stopped **DEFERRED** after the one authorized ordinary Luna attempt.
+Candidate `a112717c8` passed its visible 31-test suite but failed manager-owned
+STOP gates: extra Unit route token, opposite Unit trial, three-language FC
+acceptance, a skipped wrong v2 report path, and no multi-sample authority
+surface. The conditional repair was unavailable because manager gates did not
+pass, so no fresh Sol candidate review occurred. No product code was accepted,
+no downstream stage started, and no push occurred. Full evidence and exact
+hashes are in `lode/critical-review/sample-parity-mv7a-2026-08-13/README.md`.
