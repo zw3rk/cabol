@@ -246,6 +246,7 @@
             ocamlPackages.sexplib
             
             # OCaml libraries for UPLC
+            ocamlPackages.digestif
             ocamlPackages.zarith
             
             # LSP and JSON-RPC libraries

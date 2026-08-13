@@ -10,4 +10,6 @@
   type_expansion
   plutus_v3
   cip57
-  cip171))
+  cip171
+  sha256)
+ (libraries digestif))

@@ -99,3 +99,8 @@
  (modules test_roundtrip)
  (deps
   (glob_files contracts/*.cabol)))
+
+(test
+ (name test_sha256)
+ (libraries cabol.common ounit2)
+ (modules test_sha256))

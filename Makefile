@@ -31,7 +31,7 @@ test: ## Run all tests (dune + compile-examples)
 	@$(MAKE) --no-print-directory test-family-native-identity
 	@$(MAKE) --no-print-directory compile-examples
 
-.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-backend test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic examples-adabasic test-adabasic-examples test-karda test-karda-examples examples-karda test-cardalog cardalog examples-cardalog test-frontends test-language-sample-parity-audit test-language-sample-parity test-language-sample-parity-self-test generate-language-sample-parity check-language-sample-parity-generated
+.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-sha256 test-backend test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic examples-adabasic test-adabasic-examples test-karda test-karda-examples examples-karda test-cardalog cardalog examples-cardalog test-frontends test-language-sample-parity-audit test-language-sample-parity test-language-sample-parity-self-test generate-language-sample-parity check-language-sample-parity-generated
 
 PROPERTY_SEED ?= 0xCAB0
 PROPERTY_FAST_COUNT ?= 24
@@ -103,6 +103,9 @@ compile-examples: ## Compile every contract under examples/ at -O 1 (CI gate)
 test-unit: ## Run unit tests only
 	@echo "Running unit tests..."
 	@dune test test/unit
+
+test-sha256: ## Run shared SHA-256 API tests
+	@dune exec test/test_sha256.exe
 
 test-backend: ## Run cabol.backend tests (Mock + compile_from_cps fixtures)
 	@echo "Running backend tests (test/backend)..."
