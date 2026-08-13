@@ -162,6 +162,7 @@ let convert_primop = function
 (** Generate UPLC term from CPS value *)
 let generate_value _env = function
   | VInt n -> Constant (Integer (Z.of_int n))
+  | VInteger z -> Constant (Integer z)
   | VBool b -> Constant (Bool b)
   | VString s -> Constant (String s)
   | VByteString b -> Constant (ByteString b)

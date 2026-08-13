@@ -54,6 +54,81 @@ let default_config () : Backend_config.t =
   }
 
 (* -------------------------------------------------------------------------- *)
+(* S-Z arbitrary-precision CPS integer transport                             *)
+(* -------------------------------------------------------------------------- *)
+
+let sz_positive_text =
+  "922337203685477580812345678901234567890"
+
+let sz_negative_text =
+  "-922337203685477580912345678901234567890"
+
+let sz_positive = Z.of_string sz_positive_text
+let sz_negative = Z.of_string sz_negative_text
+
+let sz_program z : Cps_ast.program =
+  let sp = Cps_builder.synthetic_span ~filename:"s-z-integer.cabol" () in
+  Cps_builder.program ~name:"S-Z-INTEGER" ~params:[ "ctx" ]
+    ~body:(Cps_builder.halt sp (Cps_builder.integer sp z)) ()
+
+let compile_sz_integer z =
+  let config = { (default_config ()) with pretty = false } in
+  match (Compile.compile_from_cps config (make_input (sz_program z))).artifacts with
+  | Some artifacts -> artifacts.uplc_text
+  | None -> assert_failure "S-Z integer compile failed"
+
+let test_sz_integer_reaches_textual_uplc _ =
+  assert_equal
+    ("(program 1.1.0\n(lam ctx (con integer " ^ sz_positive_text ^ ")))"
+    )
+    (compile_sz_integer sz_positive)
+
+let test_sz_negative_integer_reaches_textual_uplc _ =
+  assert_equal
+    ("(program 1.1.0\n(lam ctx (con integer " ^ sz_negative_text ^ ")))"
+    )
+    (compile_sz_integer sz_negative)
+
+let test_sz_cps_pp_exact _ =
+  assert_equal sz_positive_text
+    (Format.asprintf "%a" Cps_pp.pp_value (Cps_ast.VInteger sz_positive));
+  assert_equal sz_negative_text
+    (Format.asprintf "%a" Cps_pp.pp_value (Cps_ast.VInteger sz_negative))
+
+let test_sz_builder_preserves_z _ =
+  let sp = Cps_builder.synthetic_span () in
+  match Cps_builder.integer sp sz_positive with
+  | Cps_ast.TValue (Cps_ast.VInteger z) ->
+      assert_bool "Z value preserved" (Z.equal z sz_positive)
+  | _ -> assert_failure "Cps_builder.integer did not construct VInteger"
+
+let test_sz_optimizer_fixpoint_preserves_literal _ =
+  let original = sz_program sz_negative in
+  let optimized = Optimize.optimize_program_fixpoint original in
+  match optimized.body with
+  | Cps_ast.THalt (Cps_ast.TValue (Cps_ast.VInteger z)) ->
+      assert_bool "optimizer preserved arbitrary-precision literal"
+        (Z.equal z sz_negative)
+  | _ -> assert_failure "optimizer changed arbitrary-precision literal shape"
+
+let test_sz_legacy_vint_output_is_frozen _ =
+  (* Frozen compact output captured before VInteger was added. *)
+  let sp = Cps_builder.synthetic_span () in
+  let program =
+    Cps_builder.program ~name:"S-Z-LEGACY-VINT" ~params:[ "ctx" ]
+      ~body:(Cps_builder.halt sp (Cps_builder.int sp 7)) ()
+  in
+  let config = { (default_config ()) with pretty = false } in
+  match (Compile.compile_from_cps config (make_input program)).artifacts with
+  | Some artifacts ->
+      assert_equal "(program 1.1.0\n(lam ctx (con integer 7)))"
+        artifacts.uplc_text
+  | None -> assert_failure "legacy VInt compile failed"
+
+let test_sz_integer_compilation_is_deterministic _ =
+  assert_equal (compile_sz_integer sz_positive) (compile_sz_integer sz_positive)
+
+(* -------------------------------------------------------------------------- *)
 (* Invariant helper (BE-006)                                                  *)
 (* -------------------------------------------------------------------------- *)
 
@@ -1204,6 +1279,18 @@ let suite =
          >:: test_compile_interleaved_determinism;
          "compile: concurrent Domain mutex safety"
          >:: test_compile_concurrent_mutex_safety;
+         "S-Z: positive arbitrary-precision integer reaches textual UPLC"
+         >:: test_sz_integer_reaches_textual_uplc;
+         "S-Z: negative arbitrary-precision integer reaches textual UPLC"
+         >:: test_sz_negative_integer_reaches_textual_uplc;
+         "S-Z: CPS pretty-printer is exact" >:: test_sz_cps_pp_exact;
+         "S-Z: builder preserves Zarith integer" >:: test_sz_builder_preserves_z;
+         "S-Z: CPS optimizer fixpoint preserves literal"
+         >:: test_sz_optimizer_fixpoint_preserves_literal;
+         "S-Z: legacy VInt UPLC output is frozen"
+         >:: test_sz_legacy_vint_output_is_frozen;
+         "S-Z: large integer compilation is deterministic"
+         >:: test_sz_integer_compilation_is_deterministic;
          "eval: trivial unit program" >:: test_eval_trivial_unit_program;
          "eval: C00 accept applied → unit" >:: test_eval_c00_accept_applied;
          "eval: C00 reject applied → Failure" >:: test_eval_c00_reject_applied;

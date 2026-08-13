@@ -1,7 +1,7 @@
 (library
  (name cabol_cps)
  (public_name cabol.cps)
- (libraries cabol.common str)
+ (libraries cabol.common str zarith)
  (modules
   cps_ast
   cps_pp

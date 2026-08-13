@@ -30,6 +30,7 @@ val synthetic_span : ?filename:string -> unit -> span
 
 val unit : span -> Cps_ast.term
 val int : span -> int -> Cps_ast.term
+val integer : span -> Z.t -> Cps_ast.term
 val bool : span -> bool -> Cps_ast.term
 val string : span -> string -> Cps_ast.term
 val var : span -> Cps_ast.var -> Cps_ast.term

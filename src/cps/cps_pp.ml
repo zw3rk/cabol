@@ -19,6 +19,7 @@ let bytes_to_hex b =
 (** Print a value *)
 let pp_value fmt = function
   | VInt n -> fprintf fmt "%d" n
+  | VInteger z -> fprintf fmt "%s" (Z.to_string z)
   | VString s -> fprintf fmt "%S" s
   | VByteString b -> fprintf fmt "#%s" (Bytes.to_string (bytes_to_hex b))
   | VBool b -> fprintf fmt "%b" b

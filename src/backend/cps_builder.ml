@@ -29,6 +29,10 @@ let int span n =
   ignore_span span;
   Cps_ast.TValue (Cps_ast.VInt n)
 
+let integer span z =
+  ignore_span span;
+  Cps_ast.TValue (Cps_ast.VInteger z)
+
 let bool span b =
   ignore_span span;
   Cps_ast.TValue (Cps_ast.VBool b)

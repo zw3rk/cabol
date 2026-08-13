@@ -19,6 +19,7 @@ type value_encoding = ChurchEncoded | PlutusData
 (** Primitive values *)
 type value =
   | VInt of int (* Integer literal *)
+  | VInteger of Z.t (* Arbitrary-precision integer literal *)
   | VString of string (* String literal *)
   | VByteString of bytes (* Raw byte string literal *)
   | VBool of bool (* Boolean literal *)
