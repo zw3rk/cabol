@@ -3,30 +3,81 @@ set -euo pipefail
 
 command_timeout="${CABOL_FINDLIB_LINK_COMMAND_TIMEOUT_SECONDS:-300}"
 workdir="$(mktemp -d "${TMPDIR:-/tmp}/cabol-common-findlib.XXXXXX")"
-trap 'rm -rf "$workdir"' EXIT
-base_ocamlpath="${OCAMLPATH-}"
-
+workdir_real="$(cd -- "$workdir" && pwd -P)"
+ambient_ocamlpath="${OCAMLPATH-}"
 prefix="$workdir/prefix"
 consumer="$workdir/consumer.ml"
 bytecode="$workdir/consumer.byte"
 native="$workdir/consumer.native"
+private_root="$workdir/source"
+meta_backup=""
+meta_target=""
+
+cleanup() {
+  if test -n "$meta_backup" && test -n "$meta_target" && test -f "$meta_backup"; then
+    cp -- "$meta_backup" "$meta_target" || true
+  fi
+  rm -rf -- "$workdir"
+}
+trap cleanup EXIT
 
 run_bounded() {
   timeout "$command_timeout" "$@"
 }
 
+repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)"
+git_common_dir="$(run_bounded git -C "$repo_root" rev-parse --git-common-dir)"
+case "$git_common_dir" in
+  /*) ;;
+  *) git_common_dir="$repo_root/$git_common_dir" ;;
+esac
+fixture_source="$(cd -- "$(dirname -- "$git_common_dir")" && pwd -P)/dune-project"
+fixture_size="$(wc -c < "$fixture_source" | tr -d '[:space:]')"
+fixture_sha256="$(shasum -a 256 "$fixture_source" | awk '{print $1}')"
+test "$fixture_size" = 590
+test "$fixture_sha256" = 9a6558f53bc4714e3427d6df4a6b0e80cb635bf3013df665463ae07a56344526
+
+run_bounded mkdir -p "$private_root"
+run_bounded sh -c 'git -C "$1" archive --format=tar HEAD | tar -xf - -C "$2"' \
+  sh "$repo_root" "$private_root"
+run_bounded cp -- "$repo_root/src/common/dune" "$private_root/src/common/dune"
+run_bounded cp -- "$fixture_source" "$private_root/dune-project"
+
 printf '%s\n' 'let () = print_endline (Cabol_common.Sha256.hex_string "receipt-findlib-prerequisite")' > "$consumer"
 
-echo "Building the live tree for installation..."
-run_bounded env -u OCAMLFIND_DESTDIR dune build @install
-echo "Installing cabol into fresh prefix: $prefix"
-run_bounded env -u OCAMLFIND_DESTDIR dune install --prefix "$prefix"
+echo 'Building a private copy of the live tree for installation...'
+(
+  cd -- "$private_root"
+  run_bounded env -u OCAMLFIND_DESTDIR dune build @install
+  run_bounded env -u OCAMLFIND_DESTDIR dune install --prefix "$prefix"
+)
 
-findlib_path="$prefix/lib"
-consumer_ocamlpath="$findlib_path${base_ocamlpath:+:$base_ocamlpath}"
-common_path="$(OCAMLPATH="$consumer_ocamlpath" ocamlfind query cabol.common)"
+prefix_real="$(cd -- "$prefix" && pwd -P)"
+findlib_path="$prefix_real/lib"
+system_ocamlpath="$(run_bounded awk -v path="$ambient_ocamlpath" '
+  BEGIN {
+    count = split(path, entries, ":")
+    for (i = 1; i <= count; i++)
+      if (entries[i] ~ /^\/nix\/store\//) {
+        printf "%s%s", separator, entries[i]
+        separator = ":"
+      }
+  }
+')"
+test -n "$system_ocamlpath"
+consumer_ocamlpath="$findlib_path:$system_ocamlpath"
+common_path="$(run_bounded env -u OCAMLPATH OCAMLPATH="$consumer_ocamlpath" ocamlfind query cabol.common)"
+common_real="$(cd -- "$common_path" && pwd -P)"
+case "$common_real/" in
+  "$prefix_real"/*) ;;
+  *) echo 'cabol.common resolved outside the fresh install prefix' >&2; exit 1 ;;
+esac
+test "$common_real" != "$prefix_real"
 meta="$(dirname "$common_path")/META"
 test -f "$meta"
+meta_backup="$workdir/META.backup"
+meta_target="$meta"
+run_bounded cp -- "$meta" "$meta_backup"
 common_requires_line="$(awk '
   /^package "common" \(/ { in_common=1; next }
   in_common && /^[[:space:]]*requires[[:space:]]*=/ { print; exit }
@@ -34,26 +85,65 @@ common_requires_line="$(awk '
 ' "$meta")"
 test -n "$common_requires_line"
 echo "Installed cabol.common META dependency: $common_requires_line"
+requires="$(printf '%s\n' "$common_requires_line" | awk -F '"' '{print $2}')"
+test "$requires" = digestif.ocaml
+
+fake_lib="$workdir/fake-ambient/lib"
+fake_common="$fake_lib/cabol"
+run_bounded mkdir -p "$fake_common"
+printf '%s\n' 'package "common" (' '  version = "fake"' ')' > "$fake_common/META"
+ambient_common_path="$(run_bounded env OCAMLPATH="$fake_lib:$consumer_ocamlpath" ocamlfind query cabol.common)"
+ambient_common_real="$(cd -- "$ambient_common_path" && pwd -P)"
+case "$ambient_common_real/" in
+  "$workdir_real"/*) ;;
+  *) echo 'fake ambient cabol.common was not a real earlier lookup candidate' >&2; exit 1 ;;
+esac
+test "$ambient_common_real" != "$common_real"
 
 echo "Compiling and linking external bytecode consumer..."
-run_bounded env OCAMLPATH="$consumer_ocamlpath" ocamlfind ocamlc \
+run_bounded env -u OCAMLPATH OCAMLPATH="$consumer_ocamlpath" ocamlfind ocamlc \
   -package cabol.common -linkpkg -o "$bytecode" "$consumer"
 bytecode_output="$(run_bounded "$bytecode")"
 echo "Bytecode consumer output: $bytecode_output"
 test "$bytecode_output" = d2dae1730d87c16b7d093d01813cb1ac9b5682411e2017fa1fbaadbcbc0d4f73
 
 echo "Compiling and linking external native consumer..."
-run_bounded env OCAMLPATH="$consumer_ocamlpath" ocamlfind ocamlopt \
+run_bounded env -u OCAMLPATH OCAMLPATH="$consumer_ocamlpath" ocamlfind ocamlopt \
   -package cabol.common -linkpkg -o "$native" "$consumer"
 native_output="$(run_bounded "$native")"
 echo "Native consumer output: $native_output"
 test "$native_output" = d2dae1730d87c16b7d093d01813cb1ac9b5682411e2017fa1fbaadbcbc0d4f73
 
-requires="$(printf '%s\n' "$common_requires_line" | awk -F '"' '{print $2}')"
-test "$requires" = digestif.ocaml
-if grep -Eq '^[[:space:]]*requires[[:space:]]*=[[:space:]]*"digestif"[[:space:]]*$' "$meta"; then
-  echo 'Installed cabol.common META still names the empty digestif umbrella package' >&2
-  exit 1
-fi
+mutated_meta="$workdir/META.mutated"
+run_bounded awk '
+  /^package "common" \(/ { in_common=1; print; next }
+  in_common && /^package / { in_common=0 }
+  in_common && /^[[:space:]]*requires[[:space:]]*=[[:space:]]*"digestif\.ocaml"[[:space:]]*$/ {
+    sub(/digestif\.ocaml/, "digestif")
+    replacements++
+  }
+  { print }
+  END { if (replacements != 1) exit 1 }
+' "$meta" > "$mutated_meta"
+mutated_requires="$(awk '
+  /^package "common" \(/ { in_common=1; next }
+  in_common && /^[[:space:]]*requires[[:space:]]*=/ { print; exit }
+  in_common && /^package / { exit }
+' "$mutated_meta" | sed 's/^[[:space:]]*//')"
+test "$mutated_requires" = 'requires = "digestif"'
+run_bounded cp -- "$mutated_meta" "$meta"
+
+mutation_log="$workdir/mutated-meta-link.log"
+mutation_status=0
+run_bounded env -u OCAMLPATH OCAMLPATH="$consumer_ocamlpath" ocamlfind ocamlc \
+  -package cabol.common -linkpkg -o "$workdir/mutated.byte" "$consumer" \
+  > "$mutation_log" 2>&1 || mutation_status=$?
+echo "Mutated META bytecode link exit: $mutation_status"
+test "$mutation_status" -gt 0
+test "$mutation_status" -ne 124
+grep -Eq 'No implementation provided|No implementations provided' "$mutation_log"
+grep -Eq 'Digestif|digestif' "$mutation_log"
+run_bounded cp -- "$meta_backup" "$meta"
+meta_backup=""
 
 echo 'cabol.common findlib bytecode/native link check passed.'
