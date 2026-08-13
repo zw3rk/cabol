@@ -11,6 +11,27 @@
 - Attempt boundary: the initial Luna attempt and both authorized repairs were
   consumed before the final Sol review; no third repair is authorized in this
   lane.
-- Durable frontier: fix two-phase validation precedence, reject `.` and `..`
-  route literals, and make future registry invariants executable and
-  uniqueness-complete. Then separately review the typed API needed by D1.
+- Classification: **REJECTED / DEFERRED at R1**. The candidate must not be
+  integrated. A new clean-room lane is required; this exhausted lane cannot be
+  repaired again.
+- Exact blockers:
+  1. field typing and nominal validation are interleaved instead of using the
+     required two-phase precedence;
+  2. the private profile validator accepts `.` and `..` executable literals;
+  3. future registry invariants do not execute unique-ID, exact-identity, and
+     every nominal/digest mutation checks.
+- Independently green: focused build, 23/23 R1 tests, `make test-receipt-r1`,
+  SHA-256 3/3, `dune build @install`, parity self-test/audit/generated checks,
+  `git diff --check`, and the expected completeness exit 2 at 0 example / 16
+  test-only / 0 absent.
+- D1 boundary: even a corrected R1 core needs a separate narrow reviewed API
+  follow-up for typed complete-template binding/argv instantiation, source
+  suffix, case capability, slot/output/path/exit accessors, and the complete
+  profile digest. D1 must not duplicate these types or consume
+  `Receipt_r1.Parsed.t`.
+- Clean-room architecture: `sol-xhigh-cleanroom-architecture.md`.
+- Clean-room architecture verdict: **PASS-to-dispatch as two stacked,
+  independently reviewed lanes, R1-A then R1-B**.
+- Clean-room architecture bytes: `12656`.
+- Clean-room architecture SHA-256:
+  `29e95a40501c406a2b479d1841b869572095d2b25c9a5ab0f95c796a42e3d201`.
