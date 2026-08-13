@@ -31,3 +31,18 @@
   current stream behavior unless later explicit authority records otherwise.
 - Immutable-generation/pointer publication also remains unapproved; D4 stays
   the compatible lock/stage/rollback/manifest-last design.
+
+## C-P0a work-order review
+
+- Verdict: **FAIL — correct and re-review before dispatch**
+- The exact-integer architecture remains feasible, but the lane base, ignored
+  environment fixture, inferred public API delta, diagnostics, column bounds,
+  route tests, compatibility oracle, and manager evidence contract were not
+  dispatch-ready.
+- Verbatim review: `sol-xhigh-c-p0a-work-order-review.md`
+- Archived bytes: `6806`
+- Archived SHA-256: `7d4de3ef1cf1f2bfc2a191932c22a3d8bf49834ddf572b1f16513319b7ec7707`
+- Raw dispatcher bytes: `6805`
+- Raw dispatcher SHA-256: `ac29562d39840dff9ee38472340d004411aeeccfd95e1a5527bef33b4bad9ae8`
+- The archive adds only the repository-standard final newline; its text is
+  otherwise byte-identical to the raw dispatcher response.
