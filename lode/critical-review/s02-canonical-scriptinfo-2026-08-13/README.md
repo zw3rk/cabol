@@ -28,3 +28,13 @@
 - Review byte count: `8635`
 - Integration boundary: staging only; do not integrate the S-02 source candidate alone
 - Dependent-migration boundary: integrate S-02 with the required canonical CardaLog and Karda fixture migrations, the controller-owned Karda family-native helper migration, and separately reviewed PasCard, AdaBasic, and CardaLog baseline migrations as one green stack
+
+## Dependent staging red probes
+
+- Evidence file: `staging-red-probes.md`
+- SHA-256: `e194191cb6aee49aca0902c91b1b43d7ed634150d5deedbf172fd606629d691f`
+- Byte count: `2873`
+- Result: CardaLog and Karda fail at the expected retired ScriptInfo fixture
+  sites, with CardaLog's two known baseline changes kept separate
+- Claim boundary: red staging evidence only; S-02 remains unaccepted and no
+  parity cell changed
