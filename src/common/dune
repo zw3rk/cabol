@@ -12,4 +12,4 @@
   cip57
   cip171
   sha256)
- (libraries digestif))
+ (libraries digestif.ocaml))
