@@ -46,3 +46,18 @@
 - Raw dispatcher SHA-256: `ac29562d39840dff9ee38472340d004411aeeccfd95e1a5527bef33b4bad9ae8`
 - The archive adds only the repository-standard final newline; its text is
   otherwise byte-identical to the raw dispatcher response.
+
+## C-P0a R2 work-order re-review
+
+- Verdict: **FAIL — correct and re-review before dispatch**
+- The exact-integer implementation remains feasible inside the four-file ACL,
+  but the R2 work order still left six dispatch blockers: exact helper and
+  compatibility signatures, the existing trimmed diagnostic payload,
+  permitted test-local synchronization, ignored-fixture provenance, immutable
+  pre-edit compiler oracles, and timeout cleanup/repair dispatch.
+- Verbatim review: `sol-xhigh-c-p0a-r2-work-order-review.md`
+- Bytes: `7898`
+- SHA-256:
+  `18bafda89b7253aad882b2a56f8b5c016b491d53a0bcb432d89bafce9020f0b3`
+- Boundary: no CardaLog P0A implementation was dispatched from R2. Correct the
+  frozen work order first; do not treat feasibility as acceptance.
