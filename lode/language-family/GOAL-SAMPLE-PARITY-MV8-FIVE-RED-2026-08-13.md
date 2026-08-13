@@ -196,3 +196,15 @@ receipts, execution, supervisor cleanup, live evidence, or sample promotion.
 Stop after M-V8A. Do not begin receipt or FE work in this goal.
 
 Formal honesty dominates apparent progress.
+
+## Outcome — 2026-08-13
+
+M-V8A stopped **DEFERRED** after both ordinary Luna attempts and the one
+authorized Sol-directed repair. The five manager RED controls ultimately
+passed 5/5, and the final candidate passed its 38-test product suite plus all
+retained gates. A second fresh cleared-context Sol xhigh review nevertheless
+found remaining raw-digest and exact-Integer bypasses. No candidate product
+code was integrated, no cell was promoted, downstream work did not start, and
+no push occurred. The exact frontier, attempts, corrections, commands, hashes,
+and verbatim final review are in
+`lode/critical-review/sample-parity-mv8a-2026-08-13/README.md`.
