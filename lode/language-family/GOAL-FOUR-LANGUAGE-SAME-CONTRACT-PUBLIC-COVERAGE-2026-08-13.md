@@ -60,33 +60,35 @@ equivalence. Exact flagship routes remain bounded specializations.
 
 ## Durable starting boundary — verify, do not assume
 
-At the latest prompt refresh, the prerequisite programme was incomplete:
+At the `45bbbe7c7d33` prompt refresh, the prerequisite programme was
+incomplete. Recompute this boundary from live HEAD before acting:
 
-- shared S-02 was not accepted end-to-end. Scoped reviewed candidates exist
-  for the CardaLog and Karda fixture migrations and the controller-owned Karda
-  native-identity helper, and they have been assembled in an isolated staging
-  stack. The remaining post-semantic baseline lanes, full integrated gates,
-  and final Sol xhigh review had not all passed. Do not land or describe the
-  partial stack as S-02 PASS;
+- shared S-02 was not accepted end-to-end. Karda has scoped accepted fixture
+  and controller-helper components, but AdaBasic, CardaLog, and PasCard each
+  reached independently reviewed baseline frontiers and their bounded GLM
+  repairs produced no accepted commit. CardaLog's exact source-map transition
+  is known (`62 -> 59` mapped, `73 -> 76` retained), but its tooling/full gate
+  is red. Do not land or describe the partial stack as S-02 PASS;
 - four-language P0/P1 repairs were not all independently accepted or
-  integrated. PasCard P0-A consumed its initial GLM attempt and two bounded
-  repairs without a commit; the final uncommitted candidate fails and hangs in
-  token-location code and loses required span/binding identity. CardaLog P0-A
-  has an uncommitted three-file candidate that still requires a fresh Sol
-  architecture verdict and a new Luna-middle-manager-to-GLM repair. Karda P0
-  reference repair is Deferred because the existing tests do not expose the
-  reviewed cardinality bugs and the final bounded repair produced no reviewed
-  commit. AdaBasic P0 and the other language P1 lanes must be reconciled from
-  their live worktrees. Rejected candidates may not be copied or merged;
-- receipt R1-A initial candidate `febbba2f` failed its clean-room trust review.
-  The final authorized repair over `99b992da6..cb0e4e162` also failed: it
-  removed the required installed findlib/native package
-  `cabol.family_evidence`, accepted comment-bearing non-JSON, and made a
-  coherent located-invalid-source profile unrepresentable. A later clean-room
-  R1-A v2 candidate passes its focused receipt and installed API-boundary
-  probes, but it remains candidate-only until fresh Sol xhigh review resolves
-  the plain external findlib/native-link failure and any required narrow
-  substrate packaging repair passes independently;
+  integrated. PasCard P0-A exhausted its old bounded lane at token-location,
+  span, and binding identity. AdaBasic P0 is Deferred on route and coverage
+  defects. Karda P0 remains Deferred because its tests do not expose the
+  reviewed cardinality bugs. CardaLog P0-A repair 2 timed out without a commit;
+  manager review found a red unsupported `mode: host-fold` test and an
+  incorrect untrimmed diagnostic expectation. Its dirty candidate is
+  forensic-only. Other P1 lanes must be reconciled from their live worktrees.
+  Rejected candidates may not be copied or merged;
+- receipt R1-A initial candidate `febbba2f` and the authorized repair over
+  `99b992da6..cb0e4e162` failed their clean-room trust reviews. The narrow
+  installed-package prerequisite is now independently accepted and integrated
+  as `95071975` and `45bbbe7c`: private-prefix bytecode/native consumers link
+  `cabol.common` through `digestif.ocaml`, without ambient-package false green.
+  This is packaging evidence, not receipt acceptance. Fresh Sol xhigh review
+  of R1-A v2 found ambiguous nested transcript framing, non-canonical set
+  ordering, incomplete nominal/provenance validation, a registry-lookup
+  bypass, discarded structural mutation results, and leaked accepted
+  raw/transcript accessors. Treat any active Luna repair as candidate-only
+  until all original gates and a new Sol xhigh review pass;
 - R1-B/R2–R5 and driver D1–D3 had not passed;
 - CardaLog L-C3 and Karda K2 remained required at their exact scoped cells.
 
@@ -120,6 +122,8 @@ Read fully before planning, dispatching, editing, or running heavy commands:
   work orders, evidence, logs, diffs, and reviews;
 - all verbatim reviews under the four-language whole-code, prerequisite,
   receipt, and sample-parity critical-review dossiers;
+- `lode/critical-review/four-language-whole-code-audit-2026-08-13/same-contract-goal-head45bb-sol-xhigh-review.md`;
+- `lode/critical-review/cardalog-p0a-r2-2026-08-13/luna-manager-repair2.md`;
 - `lode/language-family/LANGUAGE-READINESS.md`, `FOUR-COMPLETE-STATUS.md`,
   `lode/GAPS.md`, and relevant git history;
 - `~/.grok/skills/glm-lane/SKILL.md` and its full manager protocol.

@@ -119,6 +119,18 @@ recorded below. Its verdict becomes PASS-scoped for this audit and goal after
 that correction; product parity remains Deferred at 0/16 public examples. It
 ran no heavyweight product suites.
 
+A fresh review at controller `45bbbe7c7d33` is preserved at
+[`same-contract-goal-head45bb-sol-xhigh-review.md`](../critical-review/four-language-whole-code-audit-2026-08-13/same-contract-goal-head45bb-sol-xhigh-review.md)
+(SHA-256
+`ce282f6516227b3a3668a82b1edc69550aa63061dc09b03ad0554829241073ef`,
+11,667 bytes). It independently reran the parity inventory gates, confirmed
+the exact 0/16 `example`, 16/16 `test-only`, 0/16 `absent` boundary, and
+reviewed the selected FC01, FC03, FC05, and native-showcase routes. It confirms
+that there are no missing matrix rows, but no common family has yet crossed
+L2/L3/L4. It also requires stronger true-to-form native samples for CardaLog
+and Karda, or a narrower honest claim. This is a read-only audit result, not a
+promotion.
+
 ## 3. Manager verification snapshot
 
 The controller independently ran bounded gates at the audit base.
@@ -186,26 +198,39 @@ matrix at 0/16 until a new clean-room candidate and every dependent gate pass.
 
 ### Current continuation snapshot (2026-08-13)
 
-Later bounded work narrowed, but did not close, those prerequisites:
+At controller `45bbbe7c7d33`, later bounded work narrowed, but did not close,
+those prerequisites:
 
-- the Karda S-02 fixture migration and its controller-owned native-identity
-  helper each received scoped Luna manager and fresh Sol xhigh acceptance;
-  the CardaLog fixture migration is also staged. These commits exist only in
-  an isolated integration stack. The full four-language S-02 fixture set,
-  post-semantic baselines, controller integration gates, and final Sol review
-  have not all passed, so S-02 is still not accepted end to end;
-- the Karda P0 reference repair remains Deferred. The candidate tests do not
-  distinguish the reviewed cardinality defects, and its final bounded GLM
-  repair produced no reviewed commit;
-- a new clean-room receipt R1-A v2 candidate exists in an isolated worktree.
-  Its focused receipt and installed-API probes pass, but fresh Sol review must
-  decide whether the plain external findlib/native link failure is a candidate
-  defect or a pre-existing `cabol.common` packaging defect. It is not accepted
-  controller evidence until that review and any separately authorized narrow
-  substrate repair pass;
-- AdaBasic P0, CardaLog P0, and the three post-S-02 baseline lanes remain
-  candidate work. Dispatcher exit, a green focused test, or an uncommitted
-  diff is not acceptance.
+- S-02 is still Deferred end to end. Karda's fixture migration and
+  controller-owned native-identity helper have scoped Luna-manager and fresh
+  Sol xhigh acceptance, but the four-language integration gate did not pass.
+  AdaBasic and PasCard reached honest size/source-map baseline frontiers;
+  CardaLog proved the exact `62 -> 59` mapped and `73 -> 76` retained
+  transition, but its tooling baseline and full suite remain red. Empty or
+  timed-out GLM repairs produced no accepted commits. Do not merge the partial
+  S-02 stack or call it PASS;
+- all four P0 routes remain Deferred. PasCard exhausted its old bounded lane at
+  token-location/span identity. AdaBasic's candidate has route and coverage
+  defects. Karda's reference tests do not distinguish the reviewed cardinality
+  faults. CardaLog's second clean repair attempt timed out without a commit;
+  manager tests then found unsupported `mode: host-fold` syntax in test 193 and
+  an invalid untrimmed diagnostic expectation. The dirty four-file candidate
+  is forensic evidence only;
+- the separately authorized `cabol.common` findlib prerequisite is accepted
+  and integrated as `95071975` plus `45bbbe7c`. A private-prefix bytecode and
+  native link regression now proves the installed package needs
+  `digestif.ocaml` and cannot pass against an ambient fake package. This closes
+  packaging only; it is not receipt R1-A acceptance;
+- receipt R1-A v2 remains candidate-only after fresh Sol xhigh review found
+  six trust-boundary defects: ambiguous nested transcript framing,
+  non-canonical set ordering, incomplete nominal/provenance validation,
+  authorization that bypasses deterministic registry lookup, discarded
+  structural mutation results, and leaked accepted raw/transcript accessors.
+  One Luna repair lane may be active. It must pass the original gates plus a
+  fresh Sol xhigh review before integration. R1-B, R2-R5, and D1-D3 remain
+  barred until then;
+- CardaLog L-C3 and Karda K2 remain unclosed at their scoped cells. No public
+  sample cell can promote around these prerequisite boundaries.
 
 These narrower results do not change the direct shared-contract answer or the
 matrix: `example` remains 0/16, `test-only` remains 16/16, and `absent`
