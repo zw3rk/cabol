@@ -350,6 +350,18 @@ let test_direct_live_provenance _ =
        assert_equal (Some Backend_artifacts.Residual)
          (Karda.Fc05_live.artifact compiled).residual_mode)
 
+(** Canonical Conway Spending ScriptInfo = [Constr 1 [TxOutRef; Maybe Datum]].
+
+    Derived from the shipped [Cabol_kernel.Sc_fixture] Spending helper so field 2
+    cannot drift from the kernel's exact two-field shape. Validators read TxInfo
+    fields (outputs/signatories/validity), not this ScriptInfo datum, so its
+    content only needs the correct shape to clear the S-02 ScriptInfo gate. *)
+let canonical_spending_script_info () =
+  let fixture = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  match Cabol_kernel.Sc_fixture.to_script_context_data fixture with
+  | U.Constr (_, [ _txinfo; _redeemer; script_info ]) -> script_info
+  | _ -> assert false
+
 let fc01_context outputs validity_lower =
   let empty = U.DataList [] in
   let output_data =
@@ -368,7 +380,7 @@ let fc01_context outputs validity_lower =
        [ empty; empty; output_data; U.I Z.zero; empty; empty; empty; valid;
          empty; empty; empty; empty; empty; empty; empty; empty ])
   in
-  U.Constr (Z.zero, [ txinfo; U.I Z.zero; U.Constr (Z.zero, []) ])
+  U.Constr (Z.zero, [ txinfo; U.I Z.zero; canonical_spending_script_info () ])
 
 let fc05_context ~action_tag ~outputs ~signers ~validity_lower =
   let empty = U.DataList [] in
@@ -381,7 +393,7 @@ let fc05_context ~action_tag ~outputs ~signers ~validity_lower =
        [ empty; empty; U.DataList outputs; empty; empty; empty; empty; valid;
          U.DataList signers; empty; empty; empty; empty; empty; empty; empty ])
   in
-  U.Constr (Z.zero, [ txinfo; action_tag; U.Constr (Z.zero, []) ])
+  U.Constr (Z.zero, [ txinfo; action_tag; canonical_spending_script_info () ])
 
 let test_reference_accept_reject_each_live_residual _ =
   let fc01 = artifact fc01_source `Fc01 in
