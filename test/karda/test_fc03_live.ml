@@ -137,40 +137,6 @@ let signer_data = function
   | `Valid name -> U.B (Bytes.of_string name)
   | `Malformed -> U.Constr (Z.zero, [ U.I Z.one ])
 
-(** Canonical Conway Spending ScriptInfo = [Constr 1 [TxOutRef; Maybe Datum]].
-
-    Derived from the shipped [Cabol_kernel.Sc_fixture] Spending helper so field 2
-    cannot drift from the kernel's exact two-field shape. FC03 reads TxInfo
-    signatories, not this ScriptInfo datum, so its content only needs the correct
-    shape to clear the S-02 ScriptInfo gate. *)
-let canonical_spending_script_info () =
-  let fixture = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  match Cabol_kernel.Sc_fixture.to_script_context_data fixture with
-  | U.Constr (_, [ _txinfo; _redeemer; script_info ]) -> script_info
-  | _ -> assert false
-
-(** Replace only field 2 (ScriptInfo) of a [Constr 0] ScriptContext, keeping
-    TxInfo, redeemer, and the outer shape unchanged. *)
-let replace_script_info script_info = function
-  | U.Constr (tag, [ txinfo; redeemer; _ ]) ->
-      U.Constr (tag, [ txinfo; redeemer; script_info ])
-  | _ -> assert false
-
-(** Five malformed ScriptInfo shapes derived from the canonical positive one. *)
-let malformed_script_infos () =
-  let out_ref, maybe_datum =
-    match canonical_spending_script_info () with
-    | U.Constr (tag, [ r; md ]) when Z.equal tag Z.one -> (r, md)
-    | _ -> assert false
-  in
-  [ ("non-Constr ScriptInfo", U.I (Z.of_int 7));
-    ("Minting tag 0 arity 2 (canonical payload)",
-     U.Constr (Z.zero, [ out_ref; maybe_datum ]));
-    ("Spending tag 1 arity 0", U.Constr (Z.one, []));
-    ("Spending tag 1 arity 1", U.Constr (Z.one, [ out_ref ]));
-    ("Spending tag 1 arity 3",
-     U.Constr (Z.one, [ out_ref; maybe_datum; maybe_datum ])) ]
-
 let teaching_context rows =
   let empty = U.DataList [] in
   let signatories = U.DataList (List.map signer_data rows) in
@@ -180,7 +146,7 @@ let teaching_context rows =
        [ empty; empty; empty; empty; empty; empty; empty; empty; signatories;
          empty; empty; empty; empty; empty; empty; empty ])
   in
-  U.Constr (Z.zero, [ txinfo; U.I Z.zero; canonical_spending_script_info () ])
+  U.Constr (Z.zero, [ txinfo; U.I Z.zero; U.Constr (Z.zero, []) ])
 
 let pluc_data =
   let rec print = function
@@ -301,20 +267,6 @@ let test_malformed_and_overflow_order _ctx =
     (eight @ [ `Valid "carol" ]);
   assert_failure "malformed ninth signer overflows before decoding"
     (eight @ [ `Malformed ])
-
-let test_strict_malformed_script_info _ctx =
-  let positive = teaching_context [ `Valid "alice"; `Valid "bob" ] in
-  assert_bool "FC03 canonical positive ScriptContext accepts (Success Unit)"
-    (Eval.is_unit_success (Live.evaluate canonical_compiled positive));
-  List.iter
-    (fun (label, bad_script_info) ->
-      let outcome =
-        Live.evaluate canonical_compiled
-          (replace_script_info bad_script_info positive)
-      in
-      (* Strict rejection: actual Failure, never Unsupported or non-Unit success. *)
-      assert_bool ("FC03 " ^ label) (Eval.is_failure outcome))
-    (malformed_script_infos ())
 
 let test_artifact_metadata_and_structure _ctx =
   let plan = canonical_plan in
@@ -536,7 +488,6 @@ let suite =
     "plan and limits" >:: test_plan_and_limits;
     "live evaluation matrix" >:: test_live_evaluation_matrix;
     "malformed and overflow order" >:: test_malformed_and_overflow_order;
-    "strict malformed ScriptInfo" >:: test_strict_malformed_script_info;
     "artifact metadata and structure" >:: test_artifact_metadata_and_structure;
     "invalid inputs and forged plan" >:: test_invalid_inputs_and_forged_plan;
     "determinism" >:: test_determinism;

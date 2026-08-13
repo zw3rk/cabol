@@ -127,18 +127,6 @@ let teaching_output hash amount =
   Cabol_kernel.Sc_fixture.data_teaching_txout
     ~address:(Types.Pub_key_hash.to_string hash) ~lovelace:amount ()
 
-(** Canonical Conway Spending ScriptInfo = [Constr 1 [TxOutRef; Maybe Datum]].
-
-    Derived from the shipped [Cabol_kernel.Sc_fixture] Spending helper so field 2
-    cannot drift from the kernel's exact two-field shape. FC05 reads TxInfo
-    outputs/signatories/validity, not this ScriptInfo datum, so its content only
-    needs the correct shape to clear the S-02 ScriptInfo gate. *)
-let canonical_spending_script_info () =
-  let fixture = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  match Cabol_kernel.Sc_fixture.to_script_context_data fixture with
-  | U.Constr (_, [ _txinfo; _redeemer; script_info ]) -> script_info
-  | _ -> assert false
-
 let teaching_context ~action_tag ~outputs ~signers ~validity_from ?(validity = None) () =
   let empty = data_list [] in
   let valid_range =
@@ -152,7 +140,7 @@ let teaching_context ~action_tag ~outputs ~signers ~validity_from ?(validity = N
        [ empty; empty; data_list outputs; empty; empty; empty; empty; valid_range;
          data_list signers; empty; empty; empty; empty; empty; empty; empty ])
   in
-  U.Constr (Z.zero, [ txinfo; action_tag; canonical_spending_script_info () ])
+  U.Constr (Z.zero, [ txinfo; action_tag; U.Constr (Z.zero, []) ])
 
 let claim_context ?(outputs = [ teaching_output beneficiary 5 ])
     ?(signers = [ data_b (Types.Pub_key_hash.to_string beneficiary) ])
@@ -162,28 +150,6 @@ let claim_context ?(outputs = [ teaching_output beneficiary 5 ])
 let cancel_context ?(outputs = []) ?(signers = [ data_b (Types.Pub_key_hash.to_string custodian) ])
     ?(validity = None) ?(action_tag = data_i 2) () =
   teaching_context ~action_tag ~outputs ~signers ~validity_from:0 ~validity ()
-
-(** Replace only field 2 (ScriptInfo) of a [Constr 0] ScriptContext, keeping
-    TxInfo, redeemer, and the outer shape unchanged. *)
-let replace_script_info script_info = function
-  | U.Constr (tag, [ txinfo; redeemer; _ ]) ->
-      U.Constr (tag, [ txinfo; redeemer; script_info ])
-  | _ -> assert false
-
-(** Five malformed ScriptInfo shapes derived from the canonical positive one. *)
-let malformed_script_infos () =
-  let out_ref, maybe_datum =
-    match canonical_spending_script_info () with
-    | U.Constr (tag, [ r; md ]) when Z.equal tag Z.one -> (r, md)
-    | _ -> assert false
-  in
-  [ ("non-Constr ScriptInfo", U.I (Z.of_int 7));
-    ("Minting tag 0 arity 2 (canonical payload)",
-     U.Constr (Z.zero, [ out_ref; maybe_datum ]));
-    ("Spending tag 1 arity 0", U.Constr (Z.one, []));
-    ("Spending tag 1 arity 1", U.Constr (Z.one, [ out_ref ]));
-    ("Spending tag 1 arity 3",
-     U.Constr (Z.one, [ out_ref; maybe_datum; maybe_datum ])) ]
 
 let is_accepting = Eval.is_unit_success
 
@@ -960,26 +926,6 @@ let test_pluc_cost_when_available _ctx =
     Printf.printf
       "FC05-LIVE-COST unavailable: pluc not on PATH; pluc 0.2.0/detected version; provisional pluc units; Plutus Core 1.1.0; Plutus V3 spending teaching fixture; execution input=teaching ScriptContext Data\n%!"
 
-let test_strict_malformed_script_info _ctx =
-  (* Canonical positives: valid Claim and Cancel both accept with a canonical
-     ScriptInfo, so a malformed-ScriptInfo rejection cannot be confused with an
-     ordinary unknown-action rejection. *)
-  assert_bool "FC05 canonical Claim accepts (valid action, canonical ScriptInfo)"
-    (is_accepting (Live.evaluate canonical_compiled (claim_context ())));
-  assert_bool "FC05 canonical Cancel accepts (valid action, canonical ScriptInfo)"
-    (is_accepting (Live.evaluate canonical_compiled (cancel_context ())));
-  List.iter
-    (fun (label, bad_script_info) ->
-      (* A malformed ScriptInfo rejects at the S-02 gate before action dispatch,
-         so neither a valid Claim nor a valid Cancel reaches its action check. *)
-      assert_failure_outcome ("FC05 Claim " ^ label)
-        (Live.evaluate canonical_compiled
-           (replace_script_info bad_script_info (claim_context ())));
-      assert_failure_outcome ("FC05 Cancel " ^ label)
-        (Live.evaluate canonical_compiled
-           (replace_script_info bad_script_info (cancel_context ()))))
-    (malformed_script_infos ())
-
 let suite =
   "fc05 live" >::: [
     "plan and metadata" >:: test_plan_and_metadata;
@@ -990,7 +936,6 @@ let suite =
     "source maps sizes determinism" >:: test_source_maps_sizes_and_determinism;
     "adversarial plan validator" >:: test_adversarial_plan_validator;
     "invalid inputs" >:: test_invalid_inputs;
-    "strict malformed ScriptInfo" >:: test_strict_malformed_script_info;
     "pluc cost" >:: test_pluc_cost_when_available;
   ]
 

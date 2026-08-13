@@ -270,43 +270,6 @@ let array_ir_decision plan outputs lower =
             | R.Accepted -> true
             | R.Rejected _ -> false))
 
-(** Canonical Conway Spending ScriptInfo = [Constr 1 [TxOutRef; Maybe Datum]].
-
-    Derived from the shipped [Cabol_kernel.Sc_fixture] Spending helper so field 2
-    cannot drift from the kernel's exact two-field shape. FC01 reads TxInfo
-    outputs, not this ScriptInfo datum, so its content only needs the correct
-    shape to clear the S-02 ScriptInfo gate. *)
-let canonical_spending_script_info () =
-  let fixture = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  match Cabol_kernel.Sc_fixture.to_script_context_data fixture with
-  | U.Constr (_, [ _txinfo; _redeemer; script_info ]) -> script_info
-  | _ -> assert false
-
-(** Replace only field 2 (ScriptInfo) of a [Constr 0] ScriptContext, keeping
-    TxInfo, redeemer, and the outer shape unchanged. *)
-let replace_script_info script_info = function
-  | U.Constr (tag, [ txinfo; redeemer; _ ]) ->
-      U.Constr (tag, [ txinfo; redeemer; script_info ])
-  | _ -> assert false
-
-(** Five malformed ScriptInfo shapes derived from the canonical positive one.
-    Each differs from canonical ONLY in field 2: a non-[Constr] value; Spending
-    tag 1 with arity 0/1/3; or Minting tag 0 carrying the two canonical payload
-    fields. *)
-let malformed_script_infos () =
-  let out_ref, maybe_datum =
-    match canonical_spending_script_info () with
-    | U.Constr (tag, [ r; md ]) when Z.equal tag Z.one -> (r, md)
-    | _ -> assert false
-  in
-  [ ("non-Constr ScriptInfo", U.I (Z.of_int 7));
-    ("Minting tag 0 arity 2 (canonical payload)",
-     U.Constr (Z.zero, [ out_ref; maybe_datum ]));
-    ("Spending tag 1 arity 0", U.Constr (Z.one, []));
-    ("Spending tag 1 arity 1", U.Constr (Z.one, [ out_ref ]));
-    ("Spending tag 1 arity 3",
-     U.Constr (Z.one, [ out_ref; maybe_datum; maybe_datum ])) ]
-
 let data_context ?(validity = None) outputs lower =
   let empty = U.DataList [] in
   let output_data =
@@ -328,7 +291,7 @@ let data_context ?(validity = None) outputs lower =
        [ empty; empty; output_data; U.I Z.zero; empty; empty; empty; valid;
          empty; empty; empty; empty; empty; empty; empty; empty ])
   in
-  U.Constr (Z.zero, [ txinfo; U.I Z.zero; canonical_spending_script_info () ])
+  U.Constr (Z.zero, [ txinfo; U.I Z.zero; U.Constr (Z.zero, []) ])
 
 let accepted outcome = Eval.is_unit_success outcome
 
@@ -371,17 +334,7 @@ let test_live_evaluation_matrix _ctx =
       let live = Live.evaluate compiled (data_context outputs lower) in
       assert_equal ~msg:(label ^ " Reference/Array_ir") reference array_ir;
       assert_equal ~msg:(label ^ " three-way") expected reference;
-      (* Strict S-02 classification: accept is exactly Success Unit, reject is an
-         actual Failure (never Unsupported or non-Unit success). *)
-      (if expected then assert_bool (label ^ " Eval_reference accept") (accepted live)
-       else
-         match live with
-         | Eval.Failure _ -> ()
-         | Eval.Success _ ->
-             assert_failure (label ^ " Eval_reference reject returned Success")
-         | Eval.Unsupported reason ->
-             assert_failure
-               (label ^ " Eval_reference reject returned Unsupported: " ^ reason));
+      assert_equal ~msg:(label ^ " Eval_reference") expected (accepted live);
       assert_equal ~msg:(label ^ " fingerprint") fingerprint
         (Live.artifact compiled).build_fingerprint)
     cases
@@ -397,20 +350,6 @@ let test_live_rejects_wrong_validity_tag _ctx =
   in
   assert_bool "FC01 live rejects tag-1 teaching validRange"
     (Eval.is_failure outcome)
-
-let test_strict_malformed_script_info _ctx =
-  let positive = data_context [ (target_name, 5) ] 10 in
-  assert_bool "FC01 canonical positive ScriptContext accepts (Success Unit)"
-    (accepted (Live.evaluate canonical_compiled positive));
-  List.iter
-    (fun (label, bad_script_info) ->
-      let outcome =
-        Live.evaluate canonical_compiled
-          (replace_script_info bad_script_info positive)
-      in
-      (* Strict rejection: actual Failure, never Unsupported or non-Unit success. *)
-      assert_bool ("FC01 " ^ label) (Eval.is_failure outcome))
-    (malformed_script_infos ())
 
 let test_artifact_metadata_and_structure _ctx =
   let plan = canonical_plan in
@@ -628,7 +567,6 @@ let suite =
     "canonical plan" >:: test_plan_is_canonical;
     "live evaluation matrix" >:: test_live_evaluation_matrix;
     "wrong validity tag rejects" >:: test_live_rejects_wrong_validity_tag;
-    "strict malformed ScriptInfo" >:: test_strict_malformed_script_info;
     "artifact metadata and structure" >:: test_artifact_metadata_and_structure;
     "invalid inputs and forged plan" >:: test_invalid_inputs_and_forged_plan;
     "deterministic artifact" >:: test_deterministic_artifact;

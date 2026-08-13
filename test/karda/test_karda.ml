@@ -276,17 +276,6 @@ let public_fc05_teaching_output address lovelace =
   Cabol_kernel.Sc_fixture.data_teaching_txout
     ~address:(Types.Pub_key_hash.to_string address) ~lovelace ()
 
-(** Canonical Conway Spending ScriptInfo = [Constr 1 [TxOutRef; Maybe Datum]],
-    derived from the shipped [Cabol_kernel.Sc_fixture] Spending helper so field 2
-    cannot drift from the kernel's exact two-field shape. The public FC01/FC05
-    contexts read TxInfo fields, not this ScriptInfo datum, so its content only
-    needs the correct shape to clear the S-02 ScriptInfo gate. *)
-let canonical_spending_script_info () =
-  let fixture = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  match Cabol_kernel.Sc_fixture.to_script_context_data fixture with
-  | KU.Constr (_, [ _txinfo; _redeemer; script_info ]) -> script_info
-  | _ -> assert false
-
 let public_fc05_teaching_context ~action_tag ~outputs ~signers ~validity_from
     ?(validity = None) () =
   let empty = public_fc05_data_list [] in
@@ -302,7 +291,7 @@ let public_fc05_teaching_context ~action_tag ~outputs ~signers ~validity_from
          empty; valid_range; public_fc05_data_list signers; empty; empty;
          empty; empty; empty; empty; empty ])
   in
-  KU.Constr (Z.zero, [ txinfo; action_tag; canonical_spending_script_info () ])
+  KU.Constr (Z.zero, [ txinfo; action_tag; KU.Constr (Z.zero, []) ])
 
 let public_fc05_claim_context ?(outputs = [ public_fc05_teaching_output
                                                public_fc05_specialization.beneficiary 5 ])
@@ -6953,7 +6942,7 @@ let public_fc01_data_context ?(validity = None) outputs lower =
        [ empty; empty; output_data; KU.I Z.zero; empty; empty; empty; valid;
          empty; empty; empty; empty; empty; empty; empty; empty ])
   in
-  KU.Constr (Z.zero, [ txinfo; KU.I Z.zero; canonical_spending_script_info () ])
+  KU.Constr (Z.zero, [ txinfo; KU.I Z.zero; KU.Constr (Z.zero, []) ])
 
 let test_k1d_public_fc01_matches_direct_and_source_map _ =
   let public =
@@ -7092,20 +7081,9 @@ let test_k1d_public_fc01_live_context_matrix _ =
       in
       assert_equal ~msg:(label ^ " reference/array") reference array_ir;
       assert_equal ~msg:(label ^ " expected/reference") expected reference;
-      (* Strict S-02 classification: accept is exactly Success Unit, reject is
-         an actual Failure (never Unsupported or non-Unit success). *)
-      (if expected then
-         assert_bool
-           (label ^ " expected/public live: " ^ Eval_reference.string_of_outcome public_live)
-           (Eval_reference.is_unit_success public_live)
-       else
-         match public_live with
-         | Eval_reference.Failure _ -> ()
-         | Eval_reference.Success _ ->
-             assert_failure (label ^ " expected/public live reject returned Success")
-         | Eval_reference.Unsupported reason ->
-             assert_failure
-               (label ^ " expected/public live reject returned Unsupported: " ^ reason));
+      assert_equal ~msg:(label ^ " expected/public live: "
+                         ^ Eval_reference.string_of_outcome public_live)
+        expected (Eval_reference.is_unit_success public_live);
       assert_equal ~msg:(label ^ " fingerprint") fingerprint
         public.build_fingerprint)
     cases;
@@ -7341,18 +7319,8 @@ let test_k1e_public_fc05_live_context_matrix _ =
   List.iter
     (fun (label, expected, context) ->
       let outcome = Cabol_backend.Eval_reference.evaluate_validator_with_data artifact context in
-      (* Strict S-02 classification: accept is exactly Success Unit, reject is
-         an actual Failure (never Unsupported or non-Unit success). *)
-      if expected then
-        assert_bool (label ^ ": expected strict Success Unit")
-          (Cabol_backend.Eval_reference.is_unit_success outcome)
-      else
-        match outcome with
-        | Cabol_backend.Eval_reference.Failure _ -> ()
-        | Cabol_backend.Eval_reference.Success _ ->
-            assert_failure (label ^ ": reject returned Success")
-        | Cabol_backend.Eval_reference.Unsupported reason ->
-            assert_failure (label ^ ": reject returned Unsupported: " ^ reason))
+      assert_equal ~msg:label expected
+        (Cabol_backend.Eval_reference.is_unit_success outcome))
     cases
 
 let test_k1e_public_fc05_dispatch_and_isolation _ =

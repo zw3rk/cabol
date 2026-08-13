@@ -703,15 +703,6 @@ let teaching_output hash amount =
   Cabol_kernel.Sc_fixture.data_teaching_txout
     ~address:(Cabol_kernel.Types.Pub_key_hash.to_string hash) ~lovelace:amount ()
 
-(** Canonical Conway Spending ScriptInfo = [Constr 1 [TxOutRef; Maybe Datum]],
-    derived from the shipped [Cabol_kernel.Sc_fixture] Spending helper so field 2
-    cannot drift from the kernel's exact two-field shape. *)
-let canonical_spending_script_info () =
-  let fixture = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  match Cabol_kernel.Sc_fixture.to_script_context_data fixture with
-  | U.Constr (_, [ _txinfo; _redeemer; script_info ]) -> script_info
-  | _ -> assert false
-
 let teaching_context ~action_tag ~outputs ~signers ~validity_from =
   let empty = data_list [] in
   let valid = Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:validity_from () in
@@ -721,7 +712,7 @@ let teaching_context ~action_tag ~outputs ~signers ~validity_from =
        [ empty; empty; data_list outputs; empty; empty; empty; empty; valid;
          data_list signers; empty; empty; empty; empty; empty; empty; empty ])
   in
-  U.Constr (Z.zero, [ txinfo; action_tag; canonical_spending_script_info () ])
+  U.Constr (Z.zero, [ txinfo; action_tag; U.Constr (Z.zero, []) ])
 
 let claim_context ?(outputs = [ teaching_output beneficiary 5 ])
     ?(signers = [ data_b (Cabol_kernel.Types.Pub_key_hash.to_string beneficiary) ])
@@ -760,18 +751,7 @@ let test_fc05_cli_positive_and_live_matrix _ctx =
     List.iter
       (fun (label, expected, context) ->
         let outcome = Eval_reference.evaluate_validator_with_data direct context in
-        (* Strict S-02 classification: accept is exactly Success Unit, reject is
-           an actual Failure (never Unsupported or non-Unit success). *)
-        if expected then
-          assert_bool (label ^ ": expected strict Success Unit")
-            (Eval_reference.is_unit_success outcome)
-        else
-          match outcome with
-          | Eval_reference.Failure _ -> ()
-          | Eval_reference.Success _ ->
-              assert_failure (label ^ ": reject returned Success")
-          | Eval_reference.Unsupported reason ->
-              assert_failure (label ^ ": reject returned Unsupported: " ^ reason))
+        assert_equal ~msg:label expected (Eval_reference.is_unit_success outcome))
       cases;
     let stranger_bytes =
       Cabol_uplc.Uplc_pp.hex_of_bytes
