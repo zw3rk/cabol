@@ -148,15 +148,16 @@ CardaLog P0 ─► P1 ─┤              ▲
 Karda P0 ────► P1 ─┘              ├── accepted L-C3 profile facts
                                   └── accepted K2 profile facts
 
-accepted registry ─► R1 typed parser and nominal IDs
-                  ─► R2 artifact-group origin/bytes/digests
-                  ─► R3 typed runtime input/outcome
-                  ─► R4 cost and serialization states
-                  ─► R5 pure bundle comparison/publication
+accepted registry ─► R1 typed parser, nominal IDs, and closed profile authority
+accepted R1 typed binding API ─► D1 generic manifest/discovery/path engine
+                              ─► D2 bounded supervision and cleanup
 
-R1–R5 ─► D1 generic recursive manifest/discovery/path engine
-      ─► D2 bounded process supervision and cleanup
-      ─► D3 live serial/parallel/race/clean-rebuild receipt integration
+R1 ─► R2 artifact-group origin/bytes/digests
+   ─► R3 typed runtime input/outcome
+   ─► R4 cost and serialization states
+   ─► R5 pure bundle comparison/publication
+
+R2–R5 + accepted D2 ─► D3 live serial/parallel/race/clean-rebuild integration
 
 all accepted prerequisites ─► evidence-ready matrix and follow-on work orders
                            ─► later, separate 16-cell promotion goal
