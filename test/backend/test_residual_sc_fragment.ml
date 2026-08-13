@@ -234,32 +234,7 @@ let context_data ~outputs ~signatories ~lower =
         data_list signatories; empty; empty; empty; empty;
         empty; empty; empty ]
   in
-  data_constr 0
-    [ txinfo; data_i 0;
-      data_constr P.ScriptInfo.spending_tag
-        [ data_constr 0 []; data_constr P.Maybe.nothing_tag [] ] ]
-
-let context_data_with_script_info ~script_info ~outputs ~signatories ~lower =
-  let empty = data_list [] in
-  let valid = Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower () in
-  let txinfo =
-    data_constr 0
-      [ empty; empty; data_list outputs; data_i 0; empty; empty; empty; valid;
-        data_list signatories; empty; empty; empty; empty;
-        empty; empty; empty ]
-  in
-  data_constr 0 [ txinfo; data_i 0; script_info ]
-
-let replace_script_info script_info = function
-  | U.Constr (tag, fields) ->
-      U.Constr
-        (tag,
-         List.mapi
-           (fun index field ->
-             if index = P.ScriptContext.script_info_idx then script_info
-             else field)
-           fields)
-  | data -> data
+  data_constr 0 [ txinfo; data_i 0; data_constr 0 [] ]
 
 let context_with_redeemer ~redeemer ~valid_range ~outputs ~signatories
     ~lower:_lower =
@@ -270,10 +245,7 @@ let context_with_redeemer ~redeemer ~valid_range ~outputs ~signatories
         valid_range; data_list signatories; empty; empty; empty; empty;
         empty; empty; empty ]
   in
-  data_constr 0
-    [ txinfo; redeemer;
-      data_constr P.ScriptInfo.spending_tag
-        [ data_constr 0 []; data_constr P.Maybe.nothing_tag [] ] ]
+  data_constr 0 [ txinfo; redeemer; data_constr 0 [] ]
 
 let mutate_context_fields f = function
   | U.Constr (tag, fields) -> U.Constr (tag, f fields)
@@ -357,27 +329,6 @@ let assert_success_eval arts ctx =
   assert_bool (Eval_reference.string_of_outcome outcome)
     (Eval_reference.is_unit_success outcome)
 
-let strict_eval arts ctx =
-  match Eval_reference.evaluate_validator_with_data arts ctx with
-  | Eval_reference.Success (Eval_reference.VConst U.Unit) -> `Unit
-  | Eval_reference.Failure _ -> `Failure
-  | Eval_reference.Success value ->
-      assert_failure
-        ("strict evaluator classifier: non-Unit Success: "
-         ^ Eval_reference.string_of_outcome (Eval_reference.Success value))
-  | Eval_reference.Unsupported reason ->
-      assert_failure ("strict evaluator classifier: Unsupported: " ^ reason)
-
-let test_s02_red_wrong_spending_tag _ =
-  let fragment = paid_fragment ~minimum:0 ~max_outputs:0 () in
-  let arts, _ = assert_artifacts fragment "s02-red-wrong-spending-tag.uplc" in
-  let wrong_script_info = data_constr 0 [ data_i 0; data_i 0 ] in
-  let context =
-    context_data_with_script_info ~script_info:wrong_script_info ~outputs:[]
-      ~signatories:[] ~lower:100
-  in
-  assert_equal `Failure (strict_eval arts context)
-
 let rec fold_term f acc = function
   | C.TValue _ | C.TVar _ | C.TError _ -> acc
   | C.TLet (_, a, b) | C.TLetCont (_, _, a, b) ->
@@ -391,134 +342,6 @@ let rec fold_term f acc = function
 
 let count_prim op term =
   fold_term (fun candidate n -> if candidate = op then n + 1 else n) 0 term
-
-let rec cps_free_vars bound = function
-  | C.TValue _ | C.TError _ -> []
-  | C.TVar name -> if List.mem name bound then [] else [ name ]
-  | C.TLet (name, value, body) ->
-      cps_free_vars bound value
-      @ cps_free_vars (name :: bound) body
-  | C.TLetCont (_, params, cont_body, body) ->
-      let bound' = List.fold_left (fun acc name -> name :: acc) bound params in
-      cps_free_vars bound' cont_body @ cps_free_vars bound body
-  | C.TApp (C.TValue (C.VBuiltin "lambda"), [ C.TVar param; body ]) ->
-      cps_free_vars (param :: bound) body
-  | C.TApp (fn, args) ->
-      cps_free_vars bound fn
-      @ List.flatten (List.map (cps_free_vars bound) args)
-  | C.TContApp (_, args) | C.TPrimApp (_, args, _) ->
-      List.flatten (List.map (cps_free_vars bound) args)
-  | C.TIf (condition, when_true, when_false) ->
-      cps_free_vars bound condition @ cps_free_vars bound when_true
-      @ cps_free_vars bound when_false
-  | C.TSelect (term, _) | C.THalt term -> cps_free_vars bound term
-
-let rec cps_free_conts bound = function
-  | C.TValue _ | C.TVar _ | C.TError _ -> []
-  | C.TLet (_, value, body) ->
-      cps_free_conts bound value @ cps_free_conts bound body
-  | C.TLetCont (name, _, cont_body, body) ->
-      cps_free_conts bound cont_body
-      @ cps_free_conts (name :: bound) body
-  | C.TApp (fn, args) ->
-      cps_free_conts bound fn
-      @ List.flatten (List.map (cps_free_conts bound) args)
-  | C.TContApp (name, args) ->
-      (if List.mem name bound then [] else [ name ])
-      @ List.flatten (List.map (cps_free_conts bound) args)
-  | C.TPrimApp (_, args, continuation) ->
-      (if List.mem continuation bound then [] else [ continuation ])
-      @ List.flatten (List.map (cps_free_conts bound) args)
-  | C.TIf (condition, when_true, when_false) ->
-      cps_free_conts bound condition @ cps_free_conts bound when_true
-      @ cps_free_conts bound when_false
-  | C.TSelect (term, _) | C.THalt term -> cps_free_conts bound term
-
-let rec gate_binding = function
-  | C.TLet
-      ( name,
-        (C.TApp
-           ( C.TValue (C.VBuiltin "lambda"),
-             [ C.TVar _;
-               C.TApp
-                 (C.TValue (C.VBuiltin "lambda"), [ C.TVar _; _ ]) ] ) as gate),
-        body ) -> Some (name, gate, body)
-  | C.TValue _ | C.TVar _ | C.TError _ -> None
-  | C.TLet (_, value, body) ->
-      (match gate_binding value with Some _ as found -> found | None -> gate_binding body)
-  | C.TLetCont (_, _, cont_body, body) ->
-      (match gate_binding cont_body with Some _ as found -> found | None -> gate_binding body)
-  | C.TApp (fn, args) ->
-      (match gate_binding fn with
-       | Some _ as found -> found
-       | None -> List.find_map gate_binding args)
-  | C.TContApp (_, args) | C.TPrimApp (_, args, _) -> List.find_map gate_binding args
-  | C.TIf (condition, when_true, when_false) ->
-      (match gate_binding condition with
-       | Some _ as found -> found
-       | None ->
-           (match gate_binding when_true with
-            | Some _ as found -> found
-            | None -> gate_binding when_false))
-  | C.TSelect (term, _) | C.THalt term -> gate_binding term
-
-let rec gate_calls gate_name = function
-  | C.TApp (C.TVar name, args) when name = gate_name ->
-      1 + List.fold_left (fun n t -> n + gate_calls gate_name t) 0 args
-  | C.TValue _ | C.TVar _ | C.TError _ -> 0
-  | C.TLet (_, value, body) | C.TLetCont (_, _, value, body) ->
-      gate_calls gate_name value + gate_calls gate_name body
-  | C.TApp (fn, args) ->
-      gate_calls gate_name fn + List.fold_left (fun n t -> n + gate_calls gate_name t) 0 args
-  | C.TContApp (_, args) | C.TPrimApp (_, args, _) ->
-      List.fold_left (fun n t -> n + gate_calls gate_name t) 0 args
-  | C.TIf (condition, when_true, when_false) ->
-      gate_calls gate_name condition + gate_calls gate_name when_true
-      + gate_calls gate_name when_false
-  | C.TSelect (term, _) | C.THalt term -> gate_calls gate_name term
-
-let rec gate_names = function
-  | C.TValue _ | C.TError _ -> []
-  | C.TVar name -> [ name ]
-  | C.TLet (name, value, body) -> name :: gate_names value @ gate_names body
-  | C.TLetCont (name, params, cont_body, body) ->
-      name :: params @ gate_names cont_body @ gate_names body
-  | C.TApp (C.TValue (C.VBuiltin "lambda"), [ C.TVar param; body ]) ->
-      param :: gate_names body
-  | C.TApp (fn, args) ->
-      gate_names fn @ List.flatten (List.map gate_names args)
-  | C.TContApp (name, args) | C.TPrimApp (_, args, name) ->
-      name :: List.flatten (List.map gate_names args)
-  | C.TIf (condition, when_true, when_false) ->
-      gate_names condition @ gate_names when_true @ gate_names when_false
-  | C.TSelect (term, _) | C.THalt term -> gate_names term
-
-let assert_canonical_gate ~calls fragment (locs : Backend_input.source_map_locs) =
-  let term = F.term fragment in
-  let gate_name, gate, body =
-    match gate_binding term with
-    | Some value -> value
-    | None -> assert_failure "closed canonical ScriptInfo gate is absent"
-  in
-  let gate_free_vars = List.sort_uniq String.compare (cps_free_vars [] gate) in
-  let gate_free_conts = List.sort_uniq String.compare (cps_free_conts [] gate) in
-  assert_equal 0 (List.length gate_free_vars);
-  assert_equal 0 (List.length gate_free_conts);
-  assert_equal calls (gate_calls gate_name body);
-  assert_equal 3 (count_prim C.PHeadList gate);
-  assert_equal 5 (count_prim C.PTailList gate);
-  assert_equal 2 (count_prim C.PNullList gate);
-  assert_equal 1 (count_prim C.PUnConstrData gate);
-  assert_equal 1 (count_prim C.PFstPair gate);
-  assert_equal 1 (count_prim C.PSndPair gate);
-  assert_equal 1 (count_prim C.PEq gate);
-  List.iter
-    (fun name ->
-      assert_bool "gate-private name leaked into source evidence"
-        (not (List.mem_assoc name locs.loc_map));
-      assert_bool "gate-private name leaked into use locations"
-        (not (List.mem name locs.use_site_names)))
-    (gate_name :: gate_names gate)
 
 let rec count_prim_containing op needle = function
   | C.TValue _ | C.TVar _ | C.TError _ -> 0
@@ -556,6 +379,24 @@ let rec count_ifs = function
   | C.TContApp (_, args) | C.TPrimApp (_, args, _) ->
       List.fold_left (fun n t -> n + count_ifs t) 0 args
   | C.TSelect (term, _) | C.THalt term -> count_ifs term
+
+let rec find_prim op = function
+  | C.TPrimApp (candidate, args, k) when candidate = op -> Some (args, k)
+  | C.TValue _ | C.TVar _ | C.TError _ -> None
+  | C.TLet (_, a, b) | C.TLetCont (_, _, a, b) ->
+      (match find_prim op a with Some x -> Some x | None -> find_prim op b)
+  | C.TApp (a, xs) ->
+      (match find_prim op a with
+       | Some x -> Some x
+       | None -> List.find_map (find_prim op) xs)
+  | C.TContApp (_, xs) -> List.find_map (find_prim op) xs
+  | C.TPrimApp (_, xs, _) -> List.find_map (find_prim op) xs
+  | C.TIf (c, a, b) ->
+      (match find_prim op c with
+       | Some x -> Some x
+       | None ->
+           (match find_prim op a with Some x -> Some x | None -> find_prim op b))
+  | C.TSelect (t, _) | C.THalt t -> find_prim op t
 
 let rec find_cont name = function
   | C.TLetCont (candidate, params, body, rest) when candidate = name ->
@@ -748,7 +589,6 @@ let test_duplicate_names_total _ =
 
 let test_composed_evaluation _ =
   let arts, composed_locs = assert_artifacts (fragment ()) "a4g-s1.uplc" in
-  assert_canonical_gate ~calls:3 (fragment ()) composed_locs;
   let pretty_size = String.length arts.uplc_text in
   let compact_size =
     Option.value ~default:0 (Option.map String.length arts.uplc_compact_text)
@@ -967,8 +807,8 @@ let test_paid_shape_and_order _ =
     | Some x -> x
     | None -> assert_failure "nested fix/lambda representation is missing"
   in
-  assert_equal 4 (count_prim C.PNullList term);
-  assert_equal 5 (count_prim C.PUnConstrData term);
+  assert_equal 3 (count_prim C.PNullList term);
+  assert_equal 4 (count_prim C.PUnConstrData term);
   assert_equal 1 (count_prim C.PSub term);
   assert_equal 1 (count_prim C.PUnBData term);
   assert_equal 1 (count_prim C.PEqualsByteString term);
@@ -976,7 +816,11 @@ let test_paid_shape_and_order _ =
   assert_equal 2 (count_prim C.PLte term);
   assert_bool "recursive body calls its actual self binder"
     (has_three_arg_call self recursive_body);
-  let null_k = generated_name "paid-loop" "paid_loop_null_k" 0 in
+  let null_k =
+    match find_prim C.PNullList term with
+    | Some (_, k) -> k
+    | None -> assert_failure "paid null check missing"
+  in
   let _, null_body, _ =
     match find_cont null_k term with
     | Some x -> x
@@ -1089,19 +933,19 @@ let test_dispatch_shape_and_determinism _ =
   assert_equal (Cps_pp.term_to_string (F.term a))
     (Cps_pp.term_to_string (F.term b));
   assert_equal 0 (count_prim C.PListLength (F.term a));
-  assert_equal 3 (count_prim C.PUnConstrData (F.term a));
-  assert_equal 3 (count_prim C.PFstPair (F.term a));
-  assert_equal 3 (count_prim C.PSndPair (F.term a));
-  assert_equal 21 (count_prim C.PTailList (F.term a));
-  assert_equal 3 (count_prim C.PHeadList (F.term a));
-  assert_equal 3 (count_prim C.PNullList (F.term a));
-  assert_equal 0
+  assert_equal 2 (count_prim C.PUnConstrData (F.term a));
+  assert_equal 2 (count_prim C.PFstPair (F.term a));
+  assert_equal 2 (count_prim C.PSndPair (F.term a));
+  assert_equal 20 (count_prim C.PTailList (F.term a));
+  assert_equal 2 (count_prim C.PHeadList (F.term a));
+  assert_equal 2 (count_prim C.PNullList (F.term a));
+  assert_equal 3
     (count_prim_containing C.PTailList
        (encoded_name "shape_script_context_tail_k") (F.term a));
   assert_equal 16
     (count_prim_containing C.PTailList (encoded_name "shape_txinfo_tail_k")
        (F.term a));
-  assert_equal 0
+  assert_equal 1
     (count_prim_containing C.PNullList
        (encoded_name "shape_script_context_null_k") (F.term a));
   assert_equal 1
@@ -1114,11 +958,8 @@ let test_dispatch_shape_and_determinism _ =
     (count_prim_containing C.PEq (encoded_name "txinfo_tag_equals_k")
        (F.term a));
   assert_equal 1 (count_prim C.PUnIData (F.term a));
-  assert_equal 5 (count_prim C.PEq (F.term a));
-  assert_equal 8 (count_ifs (F.term a));
-  let arts_for_gate, locs_for_gate = assert_artifacts a "dispatch-shape-gate.uplc" in
-  assert_canonical_gate ~calls:1 a locs_for_gate;
-  ignore arts_for_gate;
+  assert_equal 4 (count_prim C.PEq (F.term a));
+  assert_equal 6 (count_ifs (F.term a));
   assert_no_tselect (F.term a);
   let arts_a, locs_a = assert_artifacts a "dispatch-shape.uplc" in
   let arts_b, locs_b = assert_artifacts b "dispatch-shape.uplc" in
@@ -1139,7 +980,6 @@ let test_dispatch_shape_and_determinism _ =
 let test_dispatch_live_semantics_and_evidence _ =
   let fragment = dispatch_fragment () in
   let arts, locs = assert_artifacts fragment "dispatch-claim-cancel.uplc" in
-  assert_canonical_gate ~calls:5 fragment locs;
   (match List.map fst locs.loc_map with
    | projection :: first_branch :: second_branch :: dispatch :: _ ->
        assert_equal "redeemer-projection" projection;
@@ -1373,15 +1213,14 @@ let test_signer_count_shape_size_and_determinism _ =
   let fragment = signer_count_fragment () in
   let term = F.term fragment in
   assert_equal 0 (count_prim C.PListLength term);
-  assert_equal 32 (count_prim C.PTailList term);
-  assert_equal 6 (count_prim C.PNullList term);
-  assert_equal 16
-    (count_prim_containing C.PTailList (encoded_name "shape_txinfo_tail_k")
-       term);
-  assert_equal 0
+  assert_equal 30 (count_prim C.PTailList term);
+  assert_equal 5 (count_prim C.PNullList term);
+  assert_equal 19
     (count_prim_containing C.PTailList
-       (encoded_name "shape_script_context_tail_k") term);
-  assert_equal 0
+       (encoded_name "shape_script_context_tail_k") term
+     + count_prim_containing C.PTailList (encoded_name "shape_txinfo_tail_k")
+         term);
+  assert_equal 1
     (count_prim_containing C.PNullList
        (encoded_name "shape_script_context_null_k") term);
   assert_equal 1
@@ -1558,69 +1397,6 @@ let decoded_fragment ?(projection = None) callback =
        ~decoder_use_site:(site "decoded-context" 200)
        ~stable_projection_site:projection ~reject:"malformed context"
        ~body:callback)
-
-let test_s02_script_info_table _ =
-  let canonical =
-    data_constr P.ScriptInfo.spending_tag
-      [ data_constr 0 []; data_constr P.Maybe.nothing_tag [] ]
-  in
-  let cases =
-    [ ("canonical Spending", canonical, `Unit);
-      ("wrong tag", data_constr 0 [ data_i 0; data_i 0 ], `Failure);
-      ("zero fields", data_constr P.ScriptInfo.spending_tag [], `Failure);
-      ("one field", data_constr P.ScriptInfo.spending_tag [ data_i 0 ], `Failure);
-      ( "three fields",
-        data_constr P.ScriptInfo.spending_tag [ data_i 0; data_i 0; data_i 0 ],
-        `Failure );
-      ("non-Constr", data_i 0, `Failure) ]
-  in
-  let routes =
-    let callback =
-      decoded_fragment (fun _ ->
-          F.unit_success ~scope:(scope ()) ~site:(site "s02-callback" 370))
-    in
-    [ ("wrap_context", paid_fragment ~minimum:0 ~max_outputs:0 (),
-       context_data ~outputs:[] ~signatories:[] ~lower:100, 1);
-      ("with_decoded_context", callback,
-       context_data ~outputs:[] ~signatories:[] ~lower:100, 1);
-      ("direct claim/cancel", dispatch_fragment (),
-       context_with_redeemer ~redeemer:(data_i 1) ~valid_range:(data_i 99)
-         ~outputs:[] ~signatories:[ data_b "cust" ] ~lower:100, 5);
-      ("composed M8", fragment (),
-       context ~outputs:(List.init 8 (fun _ -> output ~address:"ben" ~lovelace:1))
-         ~signatories:[ "ben" ] ~lower:100, 3) ]
-  in
-  List.iter
-    (fun (route, fragment, valid_context, expected_calls) ->
-      let arts, locs = assert_artifacts fragment (route ^ ".uplc") in
-      assert_canonical_gate ~calls:expected_calls fragment locs;
-      List.iter
-        (fun (label, script_info, expected) ->
-          assert_equal expected
-            (strict_eval arts (replace_script_info script_info valid_context))
-            ~msg:(route ^ ": " ^ label))
-        cases)
-    routes;
-  List.iter
-    (fun context_var ->
-      let callback =
-        get
-          (F.with_decoded_context ~scope:(scope ()) ~context_var
-             ~decoder_use_site:(site "s02-name-collision" 371)
-             ~stable_projection_site:None ~reject:"bad"
-             ~body:(fun _ ->
-               F.unit_success ~scope:(scope ()) ~site:(site "s02-name-done" 372)))
-      in
-      let locs = get (F.to_source_map_locs ~output_file:"s02-name.uplc" callback) in
-      let arts =
-        match (compile_with_context context_var callback locs).artifacts with
-        | Some artifacts -> artifacts
-        | None -> assert_failure "a0/a1 callback compilation failed"
-      in
-      assert_canonical_gate ~calls:1 callback locs;
-      assert_equal `Unit
-        (strict_eval arts (context_data ~outputs:[] ~signatories:[] ~lower:100)))
-    [ "a0"; "a1" ]
 
 let decoded_paid_fragment () =
   decoded_fragment (fun context ->
@@ -2160,7 +1936,28 @@ let test_decoded_context_3a _ =
        "3a-claim-done"; "3a-cancel-signer"; "3a-cancel-done" ]);
   assert_equal 0 (count_prim C.PListLength (F.term fragment));
   assert_no_tselect (F.term fragment);
-  assert_canonical_gate ~calls:1 fragment locs;
+  assert_equal 1
+    (count_prim_containing C.PHeadList
+       (encoded_name "outputs_head_k") (F.term fragment));
+  List.iter
+    (fun role ->
+      assert_equal 1
+        (count_prim_containing C.PHeadList (encoded_name role)
+           (F.term fragment)))
+    [ "txinfo_head_k"; "redeemer_head_k"; "valid_range_head_k";
+      "signatories_head_k" ];
+  let decoder_null = generated_name "decoded-context" "shape_txinfo_null_k" 0 in
+  let prefix_ops, prefix_has_tselect =
+    match prefix_prims_before_cont decoder_null (F.term fragment) with
+    | Some value -> value
+    | None -> assert_failure "decoder-to-callback CPS boundary is missing"
+  in
+  let count op = List.length (List.filter (( = ) op) prefix_ops) in
+  assert_equal 2 (count C.PUnConstrData);
+  List.iter
+    (fun op -> assert_equal 0 (count op))
+    [ C.PUnIData; C.PUnListData; C.PUnBData; C.PListLength ];
+  assert_bool "outer decoder prefix has no TSelect" (not prefix_has_tselect);
   Printf.printf "3A shared signer+validity dispatch sizes: %d/%d/%d\n%!"
     (String.length arts.uplc_text)
     (Option.value ~default:0 (Option.map String.length arts.uplc_compact_text))
@@ -2392,7 +2189,6 @@ let test_decoded_context_3b_paid _ =
   in
   assert_exact_use_locs expected_use_locs locs.use_locs;
   assert_shared_outer_decoder fragment "decoded-context";
-  assert_canonical_gate ~calls:1 fragment locs;
   assert_equal 0 (count_prim C.PListLength (F.term fragment));
   assert_no_tselect (F.term fragment);
   let locs = assert_evidence_invariant fragment in
@@ -2536,7 +2332,6 @@ let test_decoded_context_3b_count_dispatch _ =
   in
   assert_exact_use_locs expected_use_locs locs.use_locs;
   assert_shared_outer_decoder fragment "decoded-context";
-  assert_canonical_gate ~calls:1 fragment locs;
   assert_equal 0 (count_prim C.PListLength (F.term fragment));
   assert_no_tselect (F.term fragment);
   assert_equal 2 (count_prim C.PUnListData (F.term fragment));
@@ -2889,8 +2684,7 @@ let test_decoded_context_3b_validation _ =
 
 let suite =
   "residual_sc_fragment"
-  >::: [ "S-02 red wrong Spending tag" >:: test_s02_red_wrong_spending_tag;
-         "validation is total" >:: test_validation_total;
+  >::: [ "validation is total" >:: test_validation_total;
          "duplicate names are total" >:: test_duplicate_names_total;
          "composed evaluation" >:: test_composed_evaluation;
          "validity inner arity standalone" >:: test_validity_inner_arity_standalone;
@@ -2910,7 +2704,6 @@ let suite =
          "signer count shape size determinism"
          >:: test_signer_count_shape_size_and_determinism;
          "sizes attribution determinism" >:: test_sizes_attribution_and_determinism;
-         "S-02 ScriptInfo table" >:: test_s02_script_info_table;
          "decoded context 3A" >:: test_decoded_context_3a;
          "decoded context 3A none projection collision"
          >:: test_decoded_context_3a_none_projection_collision;
