@@ -110,6 +110,15 @@ boundaries is preserved at
 CardaLog timeout evidence, clean-room reauthorization rule, exact 0/16 matrix,
 and Luna/GLM/Sol delegation boundary. It ran no heavyweight product suites.
 
+A further current-HEAD Sol xhigh source review is preserved at
+[`same-contract-goal-refresh-sol-xhigh-review.md`](../critical-review/four-language-whole-code-audit-2026-08-13/same-contract-goal-refresh-sol-xhigh-review.md)
+(SHA-256
+`c891c97cfb8595aeb2fd10acfc2985cb95f500d3701af9803d1092664c659e80`,
+6,643 bytes). It found the additional CardaLog FC01 policy/origin mismatch now
+recorded below. Its verdict becomes PASS-scoped for this audit and goal after
+that correction; product parity remains Deferred at 0/16 public examples. It
+ran no heavyweight product suites.
+
 ## 3. Manager verification snapshot
 
 The controller independently ran bounded gates at the audit base.
@@ -174,6 +183,34 @@ pass.
 
 Receipt R1-A remains the first live public-promotion blocker. Preserve the
 matrix at 0/16 until a new clean-room candidate and every dependent gate pass.
+
+### Current continuation snapshot (2026-08-13)
+
+Later bounded work narrowed, but did not close, those prerequisites:
+
+- the Karda S-02 fixture migration and its controller-owned native-identity
+  helper each received scoped Luna manager and fresh Sol xhigh acceptance;
+  the CardaLog fixture migration is also staged. These commits exist only in
+  an isolated integration stack. The full four-language S-02 fixture set,
+  post-semantic baselines, controller integration gates, and final Sol review
+  have not all passed, so S-02 is still not accepted end to end;
+- the Karda P0 reference repair remains Deferred. The candidate tests do not
+  distinguish the reviewed cardinality defects, and its final bounded GLM
+  repair produced no reviewed commit;
+- a new clean-room receipt R1-A v2 candidate exists in an isolated worktree.
+  Its focused receipt and installed-API probes pass, but fresh Sol review must
+  decide whether the plain external findlib/native link failure is a candidate
+  defect or a pre-existing `cabol.common` packaging defect. It is not accepted
+  controller evidence until that review and any separately authorized narrow
+  substrate repair pass;
+- AdaBasic P0, CardaLog P0, and the three post-S-02 baseline lanes remain
+  candidate work. Dispatcher exit, a green focused test, or an uncommitted
+  diff is not acceptance.
+
+These narrower results do not change the direct shared-contract answer or the
+matrix: `example` remains 0/16, `test-only` remains 16/16, and `absent`
+remains 0/16. Future runs must re-audit this snapshot from live HEAD and
+preserved evidence rather than assume that an isolated candidate landed.
 
 ## 4. Shared-contract sample reality
 
@@ -291,7 +328,7 @@ quartet `test-only` while independent work on another quartet may continue.
 
 The common-source inventory is not yet a proof that the selected matrix
 sources implement one normalized policy. A cleared-context source review found
-three concrete gaps that must precede public promotion:
+four concrete gaps that must precede public promotion:
 
 1. The current PasCard FC01 matrix source,
    `examples/pascard/canonical_claim_v2.pascard`, requires
@@ -299,7 +336,16 @@ three concrete gaps that must precede public promotion:
    ports define vesting claim as signer plus validity lower bound only. The
    PasCard matrix source is therefore a stronger policy, not currently the
    same FC01 contract.
-2. The FC05 family sources are separate Claim and Cancel programs in every
+2. CardaLog's current `compile --flagship fc01` route is also not the checked-in
+   FC01 family policy. `src/cardalog/fc01_live_plan.ml` defines the live
+   condition from transaction-output sum and validity lower bound and does not
+   consume `tx_signatory`, while the matrix names the checked-in signer-plus-
+   deadline family source and the route identity names the live-plan modules.
+   A registry provenance claim cannot make these two routes equal. CardaLog
+   must compile the exact selected source through an idiomatic public route,
+   reject the wrong signer, and prove payment noninterference before FC01 can
+   normalize across four languages.
+3. The FC05 family sources are separate Claim and Cancel programs in every
    language. They do not consume an action value and cannot establish the
    matrix's runtime `unknown-action-reject` case. Existing native routes use
    different dispatch/artifact shapes. Under the current matrix authority, the
@@ -308,7 +354,7 @@ three concrete gaps that must precede public promotion:
    language. A two-artifact portfolio plus selector rejection is a different
    schema and cannot satisfy the current runtime vector without a separately
    reviewed and user-approved authority change.
-3. Existing action encodings are not uniform. PasCard and CardaLog identity
+4. Existing action encodings are not uniform. PasCard and CardaLog identity
    evidence uses Claim/Cancel tags 0/1, while Karda uses 1/2. This can be an
    explicit, receipt-bound ABI adapter difference, or it can be normalized by
    an approved route change. It cannot remain implicit while claiming that the

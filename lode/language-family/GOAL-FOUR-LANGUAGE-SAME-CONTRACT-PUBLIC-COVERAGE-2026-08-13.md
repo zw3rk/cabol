@@ -60,25 +60,33 @@ equivalence. Exact flagship routes remain bounded specializations.
 
 ## Durable starting boundary — verify, do not assume
 
-At prompt creation, the prerequisite programme was incomplete:
+At the latest prompt refresh, the prerequisite programme was incomplete:
 
-- shared S-02 was not accepted end-to-end; CardaLog fixture migration had a
-  staged reviewed candidate, while the Karda fixture lane timed out and failed
-  native identity;
+- shared S-02 was not accepted end-to-end. Scoped reviewed candidates exist
+  for the CardaLog and Karda fixture migrations and the controller-owned Karda
+  native-identity helper, and they have been assembled in an isolated staging
+  stack. The remaining post-semantic baseline lanes, full integrated gates,
+  and final Sol xhigh review had not all passed. Do not land or describe the
+  partial stack as S-02 PASS;
 - four-language P0/P1 repairs were not all independently accepted or
   integrated. PasCard P0-A consumed its initial GLM attempt and two bounded
   repairs without a commit; the final uncommitted candidate fails and hangs in
   token-location code and loses required span/binding identity. CardaLog P0-A
-  R3 was qualified for dispatch, but its first 1,800-second GLM attempt timed
-  out and left an uncommitted three-file candidate without manager-run
-  candidate tests or independent review acceptance. Both are Deferred and
-  neither candidate may be copied or merged;
+  has an uncommitted three-file candidate that still requires a fresh Sol
+  architecture verdict and a new Luna-middle-manager-to-GLM repair. Karda P0
+  reference repair is Deferred because the existing tests do not expose the
+  reviewed cardinality bugs and the final bounded repair produced no reviewed
+  commit. AdaBasic P0 and the other language P1 lanes must be reconciled from
+  their live worktrees. Rejected candidates may not be copied or merged;
 - receipt R1-A initial candidate `febbba2f` failed its clean-room trust review.
   The final authorized repair over `99b992da6..cb0e4e162` also failed: it
   removed the required installed findlib/native package
   `cabol.family_evidence`, accepted comment-bearing non-JSON, and made a
-  coherent located-invalid-source profile unrepresentable. The repair budget
-  is exhausted; a new clean-room lane is required;
+  coherent located-invalid-source profile unrepresentable. A later clean-room
+  R1-A v2 candidate passes its focused receipt and installed API-boundary
+  probes, but it remains candidate-only until fresh Sol xhigh review resolves
+  the plain external findlib/native-link failure and any required narrow
+  substrate packaging repair passes independently;
 - R1-B/R2–R5 and driver D1–D3 had not passed;
 - CardaLog L-C3 and Karda K2 remained required at their exact scoped cells.
 
@@ -374,6 +382,15 @@ source that exactly implements the frozen family policy, or obtain explicit
 review and user approval to change the common policy and all four sources and
 vectors. A stronger one-language policy cannot count as parity.
 
+CardaLog has a second concrete mismatch. The current
+`compile --flagship fc01` live plan checks transaction-output sum and validity
+lower bound but does not consume the required signatory, while the matrix names
+the checked-in FC01 signer-plus-deadline family source. A registry row,
+provenance rewrite, or internal canonical source cannot substitute for the
+selected bytes. Qualify an idiomatic public CardaLog route that consumes the
+exact checked-in source and implements the frozen signer-plus-deadline policy,
+or leave the whole FC01 quartet `test-only`.
+
 Required separate vectors:
 
 - `mature-claim-accept`;
@@ -383,7 +400,9 @@ Required separate vectors:
 The matrix cell is Claim-only. Refund remains supporting family evidence and
 must not silently become a fourth cell vector. Add payment noninterference as a
 mutation control: changing payment alone must not change the FC01 Claim outcome
-when payment is not a frozen policy component.
+when payment is not a frozen policy component. Run wrong-signer rejection and
+payment noninterference in CardaLog as explicit red/green controls; do not infer
+them from a shared vector name.
 
 ### FC03 policy gate
 
