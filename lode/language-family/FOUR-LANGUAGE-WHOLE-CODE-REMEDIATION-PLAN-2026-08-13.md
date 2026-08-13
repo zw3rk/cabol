@@ -24,6 +24,12 @@ The historical residual and identity milestones remain valid at their exact
 bounded scopes. They must not be read as commercial release readiness or full
 language completion.
 
+The repository also contains a real cross-language family corpus. FC00,
+FC01, FC03, FC05, and FC07 have source ports in all four languages. This is
+useful semantic and test coverage, but it is not yet final-strength public
+sample parity: the required FC01/FC03/FC05/native-showcase matrix remains
+exactly 0/16 `example`, 16/16 `test-only`, and 0/16 `absent`.
+
 One shared release blocker affects all four languages: current retained
 Spending validators do not validate the `ScriptInfo` constructor, arity, and
 purpose before business logic. The live programme already records this as
@@ -69,6 +75,14 @@ reviewer response. `git diff --check` therefore reports those archived lines.
 They are not product whitespace defects and must not be edited without
 changing the recorded source.
 
+A separate cleared-context Sol xhigh review of the sample-parity dependency
+and goal architecture is preserved at
+[`sol-xhigh-review.md`](../critical-review/four-language-sample-parity-goal-2026-08-13/sol-xhigh-review.md)
+(SHA-256
+`9c21b5659d3aab4aed01e02a730868f81b8d889ffc8b939f6ec33d3bef288f88`,
+12,832 bytes). It requires a bounded prerequisites goal before the final
+sixteen-cell promotion goal.
+
 ## 3. Manager verification snapshot
 
 The controller independently ran bounded gates at the audit base.
@@ -107,7 +121,47 @@ Independent manager reproductions also confirmed:
 - The public sample matrix remains exactly 0 `example`, 16 `test-only`, 0
   `absent`, completeness RED.
 
-## 4. True-to-form assessment
+## 4. Shared-contract sample reality
+
+The family portfolio under `examples/family/contracts/` is the common semantic
+baseline. It is stronger than four unrelated example directories, but weaker
+than four qualified public product routes.
+
+| Contract | PasCard | AdaBasic | CardaLog | Karda | Honest status |
+|---|---|---|---|---|---|
+| FC00 always accept | source port | source port | teaching residual port | teaching residual port | Present in all four; CardaLog, Karda, and PasCard retain documented honesty defects |
+| FC01 vesting | claim/refund/port | claim/refund/port | claim/refund/port | claim/refund/port | Real residual programs and shared observations; claim and refund are separate artifacts and use a teaching deadline constant |
+| FC02 hello owner | signer-only approximation | signer-only approximation | signer-only approximation | signer-only approximation | Original message-equality policy is not implemented; every lane records `NOT-APPLICABLE` |
+| FC03 multisig | 2-of-3 port | 2-of-3 port | 2-of-3 port | 2-of-3 port | Real residual programs with shared positive/negative observations; route remains a privileged specialization |
+| FC04 NFT mint | `NOT-APPLICABLE` | `NOT-APPLICABLE` | `NOT-APPLICABLE` | `NOT-APPLICABLE` | No four-language implementation |
+| FC05 vault | claim/cancel | claim/cancel | claim/cancel | claim/cancel | Real residual programmes in all four; public sample evidence is incomplete |
+| FC06 HTLC | `NOT-APPLICABLE` | `NOT-APPLICABLE` | `NOT-APPLICABLE` | `NOT-APPLICABLE` | No four-language implementation |
+| FC07 gift | source port | source port | source port | source port | Shared residual portfolio source exists; it is outside the required 4×4 completion matrix |
+
+The required parity matrix is FC01, FC03, FC05, and one language-native
+showcase for each language. Every one of its sixteen cells is currently
+`test-only`. “The same example exists” therefore means only that a human or
+test source and supporting route material exist. It does not yet mean that the
+normal public example target proves the complete contract.
+
+The public-route gaps are asymmetric:
+
+- PasCard has top-level canonical FC01/FC03/FC05 sources, but lacks the full
+  public runtime vector, located-invalid-source, retained-receipt, and live
+  determinism evidence for each cell.
+- AdaBasic keeps the canonical identity sources below `examples/adabasic/identity/`;
+  the current non-recursive top-level example target omits them.
+- CardaLog and Karda keep FC01/FC03/FC05 human sources in the supplemental
+  family corpus, outside their top-level example targets; their ordinary
+  examples exercise different legacy or native routes.
+- Each language has a native showcase source, but none has the complete public
+  positive/negative/invalid/evidence portfolio required for promotion.
+
+Parity must mean equal semantic cases, typed runtime vectors, evidence fields,
+and acceptance strength. It must not require identical syntax, output bytes,
+costs, or one artificial cross-language language subset.
+
+## 5. True-to-form assessment
 
 | Language | What is true to form now | Principal mismatch |
 |---|---|---|
@@ -118,7 +172,7 @@ Independent manager reproductions also confirmed:
 
 None should be described as fake. None should be described as complete.
 
-## 5. Programme priorities
+## 6. Programme priorities
 
 The work divides into four priority levels.
 
@@ -157,7 +211,7 @@ The work divides into four priority levels.
 P0 and P1 are bounded engineering work. P2 and P3 are substantial language
 programmes. Do not combine them into one giant implementation lane.
 
-## 6. Dependency order
+## 7. Dependency order
 
 ```text
                     S-02 shared ScriptInfo guard
@@ -186,7 +240,7 @@ M-V3 through M-V8 by copying rejected implementations. First repair the
 language/product defects and S-03/S-04. Then freeze a smaller clean-room
 receipt/checker architecture against the actual public routes.
 
-## 7. Workstream S — shared substrate and evidence
+## 8. Workstream S — shared substrate and evidence
 
 ### S-P0 — canonical Spending `ScriptInfo`
 
@@ -280,7 +334,7 @@ No cell is promoted until its public human source, compile route, positive and
 negative runtime vectors, located invalid source, retained artifact receipt,
 and live determinism all pass. Final state is 16/16 `example`.
 
-## 8. Workstream P — PasCard
+## 9. Workstream P — PasCard
 
 All implementation belongs in the isolated PasCard worktree under one
 reviewing middle-manager. The controller must not edit PasCard frontend files.
@@ -340,7 +394,7 @@ shadowing is Pascal assignment.
 - Same-retained-artifact map, manifest, blueprint, cost, Flat, and runtime
   evidence.
 
-## 9. Workstream A — AdaBasic
+## 10. Workstream A — AdaBasic
 
 All frontend implementation belongs in the isolated AdaBasic worktree.
 
@@ -395,7 +449,7 @@ Until real SSA assignment exists, reject repeated assignment statically.
 LINQ remains a separately deferred feature. Do not insert it into this
 correctness programme.
 
-## 10. Workstream C — CardaLog
+## 11. Workstream C — CardaLog
 
 All frontend implementation belongs in the isolated CardaLog worktree.
 
@@ -448,7 +502,7 @@ before any default migration.
 - General source-map and reproducible-path policy.
 - Real version and current documentation.
 
-## 11. Workstream K — Karda
+## 12. Workstream K — Karda
 
 All frontend implementation belongs in the isolated Karda worktree.
 
@@ -507,7 +561,7 @@ language enough to fund it.
 
 Generic K/q/SQL remains a non-goal unless this decision explicitly changes it.
 
-## 12. Cross-language public contract
+## 13. Cross-language public contract
 
 Before calling any language release-ready, require the same contract:
 
@@ -526,7 +580,7 @@ Before calling any language release-ready, require the same contract:
 10. Exact claim boundaries for host-fold, fixture residual, retained residual,
     and unavailable evidence.
 
-## 13. Worker and review law
+## 14. Worker and review law
 
 Follow the repository controller/FE split.
 
@@ -549,7 +603,7 @@ run one controller S-P0 lane plus the four bounded P0 frontend repairs. Large
 language-core work begins only after its product-identity decision and work
 order are frozen.
 
-## 14. Proposed delivery waves
+## 15. Proposed delivery waves
 
 ### Wave R1 — immediate correctness
 
@@ -596,7 +650,7 @@ specializations.
 Exit: every retained dossier release criterion is implemented, explicitly
 removed by an approved scope change, or honestly deferred.
 
-## 15. Decisions requiring explicit approval
+## 16. Decisions requiring explicit approval
 
 No plan item silently grants these decisions:
 
@@ -614,7 +668,7 @@ No plan item silently grants these decisions:
 S-02 canonical Spending validation is already authorized. It does not permit a
 cap increase or reuse of rejected prototypes.
 
-## 16. Final acceptance definition
+## 17. Final acceptance definition
 
 The four-language programme is complete only when:
 
