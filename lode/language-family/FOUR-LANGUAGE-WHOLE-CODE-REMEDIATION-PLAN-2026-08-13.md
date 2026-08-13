@@ -101,6 +101,15 @@ comprehensive successor goal is preserved at
 law, quartet-atomic promotion rule, and static file/target checks. It did not
 rerun heavyweight product suites and does not justify a matrix promotion.
 
+A current-HEAD Sol xhigh follow-up after the final receipt and frontend lane
+boundaries is preserved at
+[`same-contract-goal-current-sol-xhigh-review.md`](../critical-review/four-language-whole-code-audit-2026-08-13/same-contract-goal-current-sol-xhigh-review.md)
+(SHA-256
+`5cb337042371f5e334521b515d417a54d3616cd4d464a3961a8f5476942a180a`,
+1,374 bytes). It passed the corrected audit, comprehensive goal, durable
+CardaLog timeout evidence, clean-room reauthorization rule, exact 0/16 matrix,
+and Luna/GLM/Sol delegation boundary. It ran no heavyweight product suites.
+
 ## 3. Manager verification snapshot
 
 The controller independently ran bounded gates at the audit base.
@@ -139,17 +148,32 @@ Independent manager reproductions also confirmed:
 - The public sample matrix remains exactly 0 `example`, 16 `test-only`, 0
   `absent`, completeness RED.
 
-Post-audit prerequisite review also rejected receipt R1-A candidate
-`febbba2f`. The installed `family_evidence/.private` CMIs expose
-`Route_profile_core` and `Receipt_r1_core`; an external consumer that adds the
-private include path can instantiate the authority functor. The original
-boundary test missed that path, used case-sensitive lowercase artifact
-patterns, and ignored install symlinks. Map-producing compile profiles,
-capability overclaim rejection, a single production authority, all 56 ordered
-nominal substitutions, and the explicit empty-input negative were also open.
-This is the first live public-promotion blocker at the time of the addendum.
-Repair candidates remain unaccepted until independent gates and a fresh Sol
-xhigh review pass.
+Post-audit prerequisite review rejected the initial receipt R1-A clean-room
+candidate `febbba2f` for installed private-core exposure and an incomplete
+profile and nominal boundary. Its final authorized repair, reviewed over
+`99b992da6..cb0e4e162`, closed several internal gaps but also failed. It removed
+the required installed findlib/native package `cabol.family_evidence`, accepted
+leading and trailing JavaScript-style comments as JSON, and made a coherent
+located-invalid-source profile unrepresentable through duplicate capability
+derivation. The repair budget is exhausted. R1-A remains Deferred; do not
+integrate that range or start R1-B, R2-R5, or D1-D3 from it. The complete
+review is under `lode/critical-review/receipt-r1-final-2026-08-13/`.
+
+The first PasCard P0-A lane is also Deferred. Its initial GLM dispatch and two
+bounded repairs all timed out without a commit. The uncommitted candidate
+passes a focused build but fails and hangs in recursive-descent token location,
+loses required span and binding identity, and is not mergeable. CardaLog P0-A
+R3 was qualified for dispatch, but its first 1,800-second GLM attempt timed out
+and left an uncommitted three-file candidate without manager-run candidate
+tests or independent review acceptance. These are implementation frontiers,
+not reasons to weaken the gates.
+Shared S-02 still has no accepted end-to-end commit. Separate staged candidates
+and worktree runs are not controller evidence until all four fixture
+migrations, identity checks, integration gates, and a fresh Sol xhigh review
+pass.
+
+Receipt R1-A remains the first live public-promotion blocker. Preserve the
+matrix at 0/16 until a new clean-room candidate and every dependent gate pass.
 
 ## 4. Shared-contract sample reality
 
@@ -535,6 +559,12 @@ reviewing middle-manager. The controller must not edit PasCard frontend files.
 
 **Estimated effort:** 3–6 days.
 
+**Current frontier:** Deferred after the initial GLM implementation and two
+bounded repairs all timed out without a commit. The rejected worktree candidate
+fails and hangs in `nth_token_col` and loses required span and binding
+identity. Restart from clean source with a materially different, frozen work
+order. Do not copy the candidate or implement the frontend in the controller.
+
 Red tests:
 
 - Boolean local assigned an integer is rejected.
@@ -649,6 +679,12 @@ All frontend implementation belongs in the isolated CardaLog worktree.
 
 **Estimated effort:** 3–6 days.
 **Compatibility risk:** mode/default behavior is D-C approval-gated.
+
+**Current frontier:** the exact-integer R3 work order passed Sol dispatch
+review, but its first 1,800-second GLM implementation attempt timed out. It
+left an uncommitted three-file candidate with no manager-run candidate test or
+independent source-review acceptance. Diagnose the timeout and restart from
+clean source; do not copy or merge the candidate.
 
 Red tests:
 

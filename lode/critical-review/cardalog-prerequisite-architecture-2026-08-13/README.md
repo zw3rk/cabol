@@ -80,3 +80,23 @@
 - Boundary: this qualifies dispatch only. No implementation or parity claim
   follows until GLM implementation, Luna manager reproduction, and a fresh
   complete-diff Sol review all pass.
+
+## C-P0a R3 implementation attempt
+
+- Verdict: **DEFERRED / unaccepted**.
+- Worktree/base: `cabol-cardalog-p0a-r2-20260813` at
+  `cbbb562a8bdfb4d09e7775314dc3c6480ae8b3ea`.
+- The first actual GLM dispatch reached its 1,800-second outer timeout with
+  exit 124. Cleanup completed and the exact-worktree process scans were empty.
+- No commit, manager-run candidate test, or independent review acceptance
+  exists. The worktree retains an uncommitted candidate changing `src/cardalog/relcore.ml`,
+  `src/cardalog/surface.ml`, and `test/cardalog/test_cardalog.ml` (1,059
+  insertions, 54 deletions at the manager check).
+- Durable raw evidence and the manager verdict are archived as
+  `r3-attempt-1-*` files in this dossier. The timeout receipt records
+  `dispatcher_exit=124`, completed cleanup, no exact-cwd ZCode process, and
+  unchanged tip `cbbb562a8...`; the verdict records byte counts and SHA-256.
+- Do not merge, copy, or infer correctness from the candidate. A later manager
+  may issue a materially different bounded repair only after it diagnoses the
+  timeout and freezes a clean-source work order. This attempt closes no P0,
+  route, receipt, or sample-parity claim.

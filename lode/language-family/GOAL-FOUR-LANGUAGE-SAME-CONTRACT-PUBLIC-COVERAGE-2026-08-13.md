@@ -66,14 +66,19 @@ At prompt creation, the prerequisite programme was incomplete:
   staged reviewed candidate, while the Karda fixture lane timed out and failed
   native identity;
 - four-language P0/P1 repairs were not all independently accepted or
-  integrated; the CardaLog exact-integer R3 GLM attempt later timed out after
-  1,800 seconds and left an uncommitted, untested, unreviewed candidate diff,
-  so it is Deferred and must not be merged;
-- receipt R1-A candidate `febbba2f` failed Sol review because installed
-  `.private` CMIs exposed the authority core, map-producing compile profiles
-  were unrepresentable, capability overclaims passed, production authority was
-  duplicated, nominal probes were incomplete, and empty input lacked its
-  explicit negative;
+  integrated. PasCard P0-A consumed its initial GLM attempt and two bounded
+  repairs without a commit; the final uncommitted candidate fails and hangs in
+  token-location code and loses required span/binding identity. CardaLog P0-A
+  R3 was qualified for dispatch, but its first 1,800-second GLM attempt timed
+  out and left an uncommitted three-file candidate without manager-run
+  candidate tests or independent review acceptance. Both are Deferred and
+  neither candidate may be copied or merged;
+- receipt R1-A initial candidate `febbba2f` failed its clean-room trust review.
+  The final authorized repair over `99b992da6..cb0e4e162` also failed: it
+  removed the required installed findlib/native package
+  `cabol.family_evidence`, accepted comment-bearing non-JSON, and made a
+  coherent located-invalid-source profile unrepresentable. The repair budget
+  is exhausted; a new clean-room lane is required;
 - R1-B/R2–R5 and driver D1–D3 had not passed;
 - CardaLog L-C3 and Karda K2 remained required at their exact scoped cells.
 
@@ -93,6 +98,11 @@ Read fully before planning, dispatching, editing, or running heavy commands:
 - `lode/language-family/GOAL-FOUR-LANGUAGE-COMMON-SAMPLE-PARITY-PROMOTION-2026-08-13.md`;
 - `lode/language-family/SAMPLE-CONTRACT-PARITY.md` and
   `test/family/language_sample_parity.json` plus checker/generator/self-tests;
+- `lode/language-family/PREREQUISITE-STAGE0-2026-08-13.md`;
+- `lode/critical-review/receipt-r1-final-2026-08-13/README.md` and every
+  review it indexes;
+- `lode/critical-review/pascard-prerequisite-architecture-2026-08-13/README.md`;
+- `lode/critical-review/cardalog-prerequisite-architecture-2026-08-13/README.md`;
 - `examples/family/PORTFOLIO.md`, `DEFECTS.md`, `EXPOSE.md`, and every
   FC00–FC07 `SPEC.md`, `STATUS.md`, source, reference, and
   `NOT-APPLICABLE.md`;
@@ -208,7 +218,7 @@ matrix, and exact first missing gate for every cell.
 
 Have Sol xhigh review the dependency graph. The authoritative order is:
 
-1. typed receipt R1-A authority repair, then R1-B/R2–R5;
+1. a new receipt R1-A clean-room authority lane, then R1-B/R2–R5;
 2. shared S-02 Spending `ScriptInfo` validation;
 3. all four language P0/P1 public-route and artifact repairs;
 4. CardaLog L-C3 and Karda K2 where required;
@@ -225,12 +235,23 @@ lane has timed out, leaked processes, failed identity, failed source review, or
 left an unreviewed diff, preserve its evidence and restart from clean source;
 do not “finish” it in the controller.
 
+PasCard P0-A has already exhausted its old initial attempt and two-repair
+budget. This goal authorizes one replacement clean-source lane only after a
+fresh Sol xhigh architecture review approves a materially different frozen
+work order that diagnoses `nth_token_col` and preserves lossless spans and
+binding identity. That replacement gets one initial GLM dispatch and at most
+two materially different repairs. It must not read, copy, or repair the
+rejected candidate. Without the architecture PASS, PasCard P0-A remains
+Deferred.
+
 ## Stage 1 — close prerequisite correctness and artifact integrity
 
 The numbered subsections group capabilities; they do not override the critical
 path above. At this starting boundary, receipt R1-A is the first live promotion
-blocker. Other independently safe prerequisite work may run in parallel, but
-the promotion lane must report `DEFERRED-PREREQUISITE` until R1-A passes.
+blocker. Start its successor from clean source and the reviewed public package,
+strict-JSON, and invalid-profile contract. Do not repair or copy the exhausted
+candidate. Other independently safe prerequisite work may run in parallel,
+but the promotion lane must report `DEFERRED-PREREQUISITE` until R1-A passes.
 
 ### 1A. Shared S-02
 
@@ -274,6 +295,9 @@ Build the receipt authority in clean-room slices. R1-A must specifically prove:
 - no installed CMI, including `.private` paths and symlinked install trees,
   exposes functors, profile constructors, registry injection, generic sealing,
   or authority mutation;
+- the installed `cabol.family_evidence` findlib package remains usable by an
+  external `ocamlfind -package cabol.family_evidence -linkpkg` consumer and by
+  native linking while the authority core stays sealed;
 - one sealed production authority feeds public lookup and receipt validation;
 - compile profiles represent every required artifact/map publication shape;
 - capability sets are exact, not minimum subsets; overclaims reject;
@@ -282,6 +306,11 @@ Build the receipt authority in clean-room slices. R1-A must specifically prove:
   substitutions fails for the intended type reason;
 - empty, malformed, duplicate, unknown, missing, wrong-schema, wrong-format,
   and wrong-nominal inputs fail at the correct phase;
+- raw input contains exactly one strict JSON value; leading or trailing
+  JavaScript-style comments reject;
+- exact capability derivation is duplicate-free and accepts a coherent
+  Positive/Negative/Invalid profile with one typed `Invalid_source` slot and
+  exactly one `Capability_invalid_source`;
 - exact byte and SHA-256 goldens remain checked;
 - production registry count remains zero until cell profiles are added in the
   same commit as accepted promotions.
