@@ -15,3 +15,19 @@
 - Verbatim decision review: `sol-xhigh-decision-review.md`
 - Bytes: `10277`
 - SHA-256: `8facf1e8d467bf8ba9420ae38e0e46deb7974a61146573a46165fb790010a9b1`
+
+## Active-goal authority record
+
+- The user-provided active prerequisite goal explicitly requires CardaLog P0
+  to use arbitrary-precision integers for language semantics and host folding.
+  This is the required explicit approval for D2's exposed
+  `Surface` semantic payload migration from `int` to `Z.t`, within the exact
+  D1/D2 architecture and compatibility wrappers reviewed above.
+- This authority does not permit a default selector/version change, a second
+  parser/AST, unchecked narrowing, an expanded decimal cap, or any other
+  exposed API break.
+- D5's default stdout/stderr stream migration is not granted by that integer
+  requirement and remains approval-gated. CardaLog P0/P1 work must preserve
+  current stream behavior unless later explicit authority records otherwise.
+- Immutable-generation/pointer publication also remains unapproved; D4 stays
+  the compatible lock/stage/rollback/manifest-last design.
