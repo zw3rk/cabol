@@ -329,6 +329,194 @@ let v sp name = Cps_builder.var sp name
 let i sp n = Cps_builder.int sp n
 let bytes sp value = Cps_builder.value sp (C.VByteString (Bytes.copy value))
 
+(* S-02 keeps the ScriptContext prefix in one closed CPS value.  Decoder
+   construction may therefore mention this reserved hole, but finalization
+   replaces only its free references and binds the resulting gate once. *)
+let script_info_gate_hole = "__a4g_script_info_gate_hole"
+
+let lambda param body =
+  C.TApp (C.TValue (C.VBuiltin "lambda"), [ C.TVar param; body ])
+
+type canonical_gate_names = {
+  gate_fields : string;
+  gate_callback : string;
+  outer_txinfo : string;
+  outer_redeemer : string;
+  outer_script_info : string;
+  outer_tail1 : string;
+  outer_tail2 : string;
+  outer_tail3 : string;
+  outer_is_null : string;
+  outer_head1_k : string;
+  outer_tail1_k : string;
+  outer_head2_k : string;
+  outer_tail2_k : string;
+  outer_head3_k : string;
+  outer_tail3_k : string;
+  outer_null_k : string;
+  script_pair : string;
+  script_tag : string;
+  script_fields : string;
+  script_tail1 : string;
+  script_tail2 : string;
+  script_is_null : string;
+  script_uc_k : string;
+  script_pair_k : string;
+  script_tag_k : string;
+  script_equal_k : string;
+  script_fields_k : string;
+  script_tail1_k : string;
+  script_tail2_k : string;
+  script_null_k : string;
+}
+
+let canonical_gate_names used =
+  let next = ref 0 in
+  let fresh () =
+    let rec choose () =
+      let name = Printf.sprintf "a%d" !next in
+      incr next;
+      if Hashtbl.mem used name then choose ()
+      else (Hashtbl.add used name (); name)
+    in
+    choose ()
+  in
+  let gate_name = fresh () in
+  let gate_fields = fresh () in
+  let gate_callback = fresh () in
+  let outer_txinfo = fresh () in
+  let outer_redeemer = fresh () in
+  let outer_script_info = fresh () in
+  let outer_tail1 = fresh () in
+  let outer_tail2 = fresh () in
+  let outer_tail3 = fresh () in
+  let outer_is_null = fresh () in
+  let outer_head1_k = fresh () in
+  let outer_tail1_k = fresh () in
+  let outer_head2_k = fresh () in
+  let outer_tail2_k = fresh () in
+  let outer_head3_k = fresh () in
+  let outer_tail3_k = fresh () in
+  let outer_null_k = fresh () in
+  let script_pair = fresh () in
+  let script_tag = fresh () in
+  let script_fields = fresh () in
+  let script_tail1 = fresh () in
+  let script_tail2 = fresh () in
+  let script_is_null = fresh () in
+  let script_uc_k = fresh () in
+  let script_pair_k = fresh () in
+  let script_tag_k = fresh () in
+  let script_equal_k = fresh () in
+  let script_fields_k = fresh () in
+  let script_tail1_k = fresh () in
+  let script_tail2_k = fresh () in
+  let script_null_k = fresh () in
+  ( gate_name,
+    { gate_fields; gate_callback; outer_txinfo;
+      outer_redeemer; outer_script_info; outer_tail1; outer_tail2;
+      outer_tail3; outer_is_null; outer_head1_k;
+      outer_tail1_k; outer_head2_k; outer_tail2_k; outer_head3_k;
+      outer_tail3_k; outer_null_k; script_pair; script_tag; script_fields;
+      script_tail1; script_tail2; script_is_null; script_uc_k; script_pair_k;
+      script_tag_k; script_equal_k; script_fields_k; script_tail1_k;
+      script_tail2_k; script_null_k } )
+
+let canonical_gate_term ~names =
+  let sp = Cps_builder.synthetic_span ~filename:"<s02-script-info-gate>" () in
+  let reject = Cps_builder.error sp "invalid Spending ScriptInfo" in
+  let invoke =
+    Cps_builder.app sp (v sp names.gate_callback)
+      [ v sp names.outer_txinfo; v sp names.outer_redeemer ]
+  in
+  let script_null_body =
+    Cps_builder.letcont sp names.script_null_k [ names.script_is_null ]
+      (Cps_builder.if_ sp (v sp names.script_is_null) invoke reject)
+      (Cps_builder.prim sp C.PNullList [ v sp names.script_tail2 ]
+         names.script_null_k)
+  in
+  let script_tail2_body =
+    Cps_builder.letcont sp names.script_tail2_k [ names.script_tail2 ]
+      script_null_body
+      (Cps_builder.prim sp C.PTailList [ v sp names.script_tail1 ]
+         names.script_tail2_k)
+  in
+  let script_tail1_body =
+    Cps_builder.letcont sp names.script_tail1_k [ names.script_tail1 ]
+      script_tail2_body
+      (Cps_builder.prim sp C.PTailList [ v sp names.script_fields ]
+         names.script_tail1_k)
+  in
+  let script_fields_body =
+    Cps_builder.letcont sp names.script_fields_k [ names.script_fields ]
+      script_tail1_body
+      (Cps_builder.prim sp C.PSndPair [ v sp names.script_pair ]
+         names.script_fields_k)
+  in
+  let script_tag_body =
+    Cps_builder.letcont sp names.script_equal_k [ names.script_tag ]
+      (Cps_builder.if_ sp (v sp names.script_tag) script_fields_body reject)
+      (Cps_builder.prim sp C.PEq
+         [ v sp names.script_tag; i sp P.ScriptInfo.spending_tag ]
+         names.script_equal_k)
+  in
+  let script_pair_body =
+    Cps_builder.letcont sp names.script_tag_k [ names.script_tag ]
+      script_tag_body
+      (Cps_builder.prim sp C.PFstPair [ v sp names.script_pair ]
+         names.script_tag_k)
+  in
+  let script_info_body =
+    Cps_builder.letcont sp names.script_uc_k [ names.script_pair ]
+      script_pair_body
+      (Cps_builder.prim sp C.PUnConstrData
+         [ v sp names.outer_script_info ] names.script_uc_k)
+  in
+  let outer_null_body =
+    Cps_builder.letcont sp names.outer_null_k [ names.outer_is_null ]
+      (Cps_builder.if_ sp (v sp names.outer_is_null) script_info_body reject)
+      (Cps_builder.prim sp C.PNullList [ v sp names.outer_tail3 ]
+         names.outer_null_k)
+  in
+  let outer_tail3_body =
+    Cps_builder.letcont sp names.outer_tail3_k [ names.outer_tail3 ]
+      outer_null_body
+      (Cps_builder.prim sp C.PTailList [ v sp names.outer_tail2 ]
+         names.outer_tail3_k)
+  in
+  let outer_head3_body =
+    Cps_builder.letcont sp names.outer_head3_k [ names.outer_script_info ]
+      outer_tail3_body
+      (Cps_builder.prim sp C.PHeadList [ v sp names.outer_tail2 ]
+         names.outer_head3_k)
+  in
+  let outer_tail2_body =
+    Cps_builder.letcont sp names.outer_tail2_k [ names.outer_tail2 ]
+      outer_head3_body
+      (Cps_builder.prim sp C.PTailList [ v sp names.outer_tail1 ]
+         names.outer_tail2_k)
+  in
+  let outer_head2_body =
+    Cps_builder.letcont sp names.outer_head2_k [ names.outer_redeemer ]
+      outer_tail2_body
+      (Cps_builder.prim sp C.PHeadList [ v sp names.outer_tail1 ]
+         names.outer_head2_k)
+  in
+  let outer_tail1_body =
+    Cps_builder.letcont sp names.outer_tail1_k [ names.outer_tail1 ]
+      outer_head2_body
+      (Cps_builder.prim sp C.PTailList [ v sp names.gate_fields ]
+         names.outer_tail1_k)
+  in
+  let outer_head1_body =
+    Cps_builder.letcont sp names.outer_head1_k [ names.outer_txinfo ]
+      outer_tail1_body
+      (Cps_builder.prim sp C.PHeadList [ v sp names.gate_fields ]
+         names.outer_head1_k)
+  in
+  let outer_body = outer_head1_body in
+  lambda names.gate_fields (lambda names.gate_callback outer_body)
+
 type context_names = {
   sc_uc_k : string;
   sc_pair : string;
@@ -552,17 +740,19 @@ let wrap_context b site n ~reject ~txinfo_validation ~(body : C.term) =
     Cps_builder.letcont sp n.ti_uc_k [ n.ti_pair ] txinfo_pair_body
       (Cps_builder.prim sp C.PUnConstrData [ v sp n.txinfo ] n.ti_uc_k)
   in
-  let context_after_validation =
+  let callback_body =
     Cps_builder.letcont sp n.txinfo_k [ n.txinfo ] txinfo_body
-      (Cps_builder.prim sp C.PHeadList [ v sp n.sc_fields ] n.txinfo_k)
+      (Cps_builder.cont_app sp n.txinfo_k [ v sp n.txinfo ])
   in
-  let* context_validated =
-    validate_exact_list b site ~label:"script_context" ~from_var:n.sc_fields
-      ~expected:(P.ScriptContext.script_info_idx + 1) ~reject
-      ~body:context_after_validation
+  let gate_callback =
+    lambda n.txinfo (lambda n.sc_snd_k callback_body)
+  in
+  let gate_call =
+    Cps_builder.app sp (v sp script_info_gate_hole)
+      [ v sp n.sc_fields; gate_callback ]
   in
   let context_fields_body =
-    Cps_builder.letcont sp n.sc_snd_k [ n.sc_fields ] context_validated
+    Cps_builder.letcont sp n.sc_snd_k [ n.sc_fields ] gate_call
       (Cps_builder.prim sp C.PSndPair [ v sp n.sc_pair ] n.sc_snd_k)
   in
   let context_tag_body =
@@ -981,7 +1171,7 @@ let with_decoded_context ~scope ~context_var ~decoder_use_site
   in
   let* sc_fields_k = fresh b ~role:"context_fields_k" ~index:0 site in
   let* sc_fields = fresh b ~role:"context_fields" ~index:0 site in
-  let* sc_shape =
+  let* _sc_shape =
     allocate_exact_shape_names b site ~label:"script_context"
       ~expected:(P.ScriptContext.script_info_idx + 1)
   in
@@ -1039,7 +1229,9 @@ let with_decoded_context ~scope ~context_var ~decoder_use_site
             ~fields:[ (P.TxInfo.outputs, outputs_k, outputs);
                       (P.TxInfo.valid_range, valid_range_k, valid_range);
                       (P.TxInfo.signatories, signatories_k, signatories) ]
-            ~reject ~body:callback.body
+            ~reject
+            ~body:(Cps_builder.letcont sp redeemer_k [ redeemer ] callback.body
+                     (Cps_builder.cont_app sp redeemer_k [ v sp redeemer ]))
         in
         let txinfo_fields_body =
           Cps_builder.letcont sp ti_fields_k [ ti_fields ] txinfo_validated
@@ -1060,17 +1252,18 @@ let with_decoded_context ~scope ~context_var ~decoder_use_site
           Cps_builder.letcont sp ti_uc_k [ ti_pair ] txinfo_pair_body
             (Cps_builder.prim sp C.PUnConstrData [ v sp txinfo ] ti_uc_k)
         in
-        (* The second field is captured from the already validated outer
-           list.  Its raw value is never decoded by this prefix. *)
+        let callback_body =
+          Cps_builder.letcont sp txinfo_k [ txinfo ] txinfo_body
+            (Cps_builder.cont_app sp txinfo_k [ v sp txinfo ])
+        in
+        let gate_callback = lambda txinfo (lambda redeemer callback_body) in
+        let gate_call =
+          Cps_builder.app sp (v sp script_info_gate_hole)
+            [ v sp sc_fields; gate_callback ]
+        in
         let context_fields_body =
           Cps_builder.letcont sp sc_fields_k [ sc_fields ]
-            (validate_exact_list_with_named_fields site
-               ~from_var:sc_fields
-               ~expected:(P.ScriptContext.script_info_idx + 1)
-               ~shape:sc_shape
-               ~fields:[ (P.ScriptContext.txinfo_idx, txinfo_k, txinfo);
-                         (P.ScriptContext.redeemer_idx, redeemer_k, redeemer) ]
-               ~reject ~body:txinfo_body)
+            gate_call
             (Cps_builder.prim sp C.PSndPair [ v sp sc_pair ] sc_fields_k)
         in
         let context_tag_body =
@@ -1292,10 +1485,10 @@ let dispatch_redeemer_int ~scope ~context_var ~projection_site ~first_tag
            (dispatch_redeemer_int_core ~raw_redeemer:redeemer_data
               dispatch_names ~first_branch ~second_branch ~first_tag
               ~second_tag ~projection_sp ~dispatch_sp ~reject)
-           (Cps_builder.prim projection_sp C.PHeadList
-              [ v projection_sp redeemer_tail ] redeemer_head_k))
-        (Cps_builder.prim projection_sp C.PTailList
-           [ v projection_sp context_fields ] redeemer_tail_k)
+           (Cps_builder.cont_app projection_sp redeemer_head_k
+              [ v projection_sp redeemer_tail ]))
+        (Cps_builder.cont_app projection_sp redeemer_tail_k
+           [ v projection_sp redeemer_data ])
     in
     let* txinfo_validated =
       validate_exact_list b projection_site ~label:"txinfo"
@@ -1327,20 +1520,18 @@ let dispatch_redeemer_int ~scope ~context_var ~projection_site ~first_tag
         (Cps_builder.prim projection_sp C.PUnConstrData
            [ v projection_sp txinfo ] txinfo_unconstr_k)
     in
-    let context_after_validation =
+    let callback_body =
       Cps_builder.letcont projection_sp txinfo_k [ txinfo ] txinfo_body
-        (Cps_builder.prim projection_sp C.PHeadList
-           [ v projection_sp context_fields ] txinfo_k)
+        (Cps_builder.cont_app projection_sp txinfo_k [ v projection_sp txinfo ])
     in
-    let* context_validated =
-      validate_exact_list b projection_site ~label:"script_context"
-        ~from_var:context_fields
-        ~expected:(P.ScriptContext.script_info_idx + 1) ~reject
-        ~body:context_after_validation
+    let gate_callback = lambda txinfo (lambda redeemer_data callback_body) in
+    let gate_call =
+      Cps_builder.app projection_sp (v projection_sp script_info_gate_hole)
+        [ v projection_sp context_fields; gate_callback ]
     in
     let context_fields_body =
       Cps_builder.letcont projection_sp context_fields_k [ context_fields ]
-        context_validated
+        gate_call
         (Cps_builder.prim projection_sp C.PSndPair
            [ v projection_sp context_pair ] context_fields_k)
     in
@@ -2814,9 +3005,84 @@ let bounded_value_paid_to_at_least ~scope ~context_var
     in
     Ok (finish b body)
 
+let rec has_free_gate bound = function
+  | C.TValue _ | C.TError _ -> false
+  | C.TVar name -> name = script_info_gate_hole && not (List.mem name bound)
+  | C.TLet (name, value, body) ->
+      has_free_gate bound value
+      || has_free_gate (if name = script_info_gate_hole then name :: bound else bound)
+           body
+  | C.TLetCont (_, params, cont_body, body) ->
+      let bound' = List.fold_left (fun acc name -> name :: acc) bound params in
+      has_free_gate bound' cont_body || has_free_gate bound body
+  | C.TApp (C.TValue (C.VBuiltin "lambda"), [ C.TVar param; body ]) ->
+      has_free_gate (param :: bound) body
+  | C.TApp (fn, args) ->
+      has_free_gate bound fn || List.exists (has_free_gate bound) args
+  | C.TContApp (_, args) -> List.exists (has_free_gate bound) args
+  | C.TPrimApp (_, args, _) -> List.exists (has_free_gate bound) args
+  | C.TIf (condition, when_true, when_false) ->
+      has_free_gate bound condition
+      || has_free_gate bound when_true
+      || has_free_gate bound when_false
+  | C.TSelect (term, _) | C.THalt term -> has_free_gate bound term
+
+let census_names term =
+  let names = Hashtbl.create 256 in
+  let add name = Hashtbl.replace names name () in
+  let rec visit = function
+    | C.TValue _ -> ()
+    | C.TVar name -> add name
+    | C.TLet (name, value, body) ->
+        add name;
+        visit value;
+        visit body
+    | C.TLetCont (name, params, cont_body, body) ->
+        add name;
+        List.iter add params;
+        visit cont_body;
+        visit body
+    | C.TApp (C.TValue (C.VBuiltin "lambda"), [ C.TVar param; body ]) ->
+        add param;
+        visit body
+    | C.TApp (fn, args) ->
+        visit fn;
+        List.iter visit args
+    | C.TContApp (name, args) ->
+        add name;
+        List.iter visit args
+    | C.TPrimApp (_, args, continuation) ->
+        add continuation;
+        List.iter visit args
+    | C.TIf (condition, when_true, when_false) ->
+        visit condition;
+        visit when_true;
+        visit when_false
+    | C.TSelect (term, _) | C.THalt term -> visit term
+    | C.TError _ -> ()
+  in
+  visit term;
+  names
+
+let close_script_info_gate body =
+  if not (has_free_gate [] body) then body
+  else
+    let used = census_names body in
+    let gate_name, gate_names = canonical_gate_names used in
+    let replacement = C.TVar gate_name in
+    if not
+         (Cabol_cps.Optimize.substitution_is_safe script_info_gate_hole
+            replacement body)
+    then invalid_arg "A4G-E-GATE-CAPTURE"
+    else
+      let closed_gate = canonical_gate_term ~names:gate_names in
+      C.TLet
+        (gate_name, closed_gate,
+         Cabol_cps.Optimize.substitute script_info_gate_hole replacement body)
+
 let term (fragment : fragment) =
   match fragment.owner with
-  | None -> fragment.body
+  | None -> close_script_info_gate fragment.body
   | Some _ -> invalid_arg "A4G-E-UNWRAPPED-CONTEXT"
 
 let to_source_map_locs ~output_file (fragment : fragment) =
