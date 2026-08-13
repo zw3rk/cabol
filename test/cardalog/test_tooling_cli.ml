@@ -98,7 +98,7 @@ let fc05 = Fc05_dispatch_plan.canonical_source
 type direct_artifact = {
   uplc : string;
   source_map : string;
-  evaluate : U.data -> bool;
+  evaluate : U.data -> E.t;
   pretty_bytes : int;
   source_map_bytes : int;
 }
@@ -114,6 +114,57 @@ let fc01_context ~outputs ~lower =
          deadline_posix_ms = lower; lovelace_have = 0; lovelace_need = 0;
          datum_beneficiary = "ben" })
 
+(* S-02 canonical field 2: derive the Conway Spending ScriptInfo
+   [Constr 1 [TxOutRef; Maybe Datum]] from the shipped Sc_fixture Spending
+   encoder instead of hand-building a placeholder. *)
+let canonical_spending_script_info () =
+  match
+    F.to_script_context_data
+      (F.Spending
+         { tx_id = "tx"; out_index = 0; redeemer_int = 0;
+           deadline_posix_ms = 0; lovelace_have = 0; lovelace_need = 0;
+           datum_beneficiary = "ben" })
+  with
+  | U.Constr (_, [ _txinfo; _redeemer; script_info ]) -> script_info
+  | _ -> assert_failure "shipped Spending fixture lost its ScriptContext shape"
+
+let replace_script_info context script_info =
+  match context with
+  | U.Constr (tag, [ txinfo; redeemer; _ ]) ->
+      U.Constr (tag, [ txinfo; redeemer; script_info ])
+  | _ -> assert_failure "fixture is not a three-field ScriptContext"
+
+(* The five strict S-02 malformed shapes: a non-Constr value, the pre-S-02
+   placeholder tag with the canonical payload, and Spending tag 1 with
+   arity 0/1/3. Arity 2 comes only from the canonical builder above. *)
+let malformed_script_info_variants () =
+  let first, second =
+    match canonical_spending_script_info () with
+    | U.Constr ((tag : Z.t), [ first; second ]) when Z.equal tag Z.one ->
+        first, second
+    | _ -> assert_failure "canonical Spending ScriptInfo is not Constr 1 with arity 2"
+  in
+  [ ("non-Constr ScriptInfo", U.I Z.zero);
+    ("tag 0 with canonical payload", U.Constr (Z.zero, [ first; second ]));
+    ("Spending tag 1 arity 0", U.Constr (Z.one, []));
+    ("Spending tag 1 arity 1", U.Constr (Z.one, [ first ]));
+    ("Spending tag 1 arity 3", U.Constr (Z.one, [ first; second; U.I Z.zero ])) ]
+
+(* Strict S-02 classification: acceptance is only Success Unit and rejection
+   is only an actual Failure; Unsupported or a non-Unit success is a test
+   error, never a valid rejection. *)
+let assert_accepts label = function
+  | E.Success (E.VConst U.Unit) -> ()
+  | outcome ->
+      assert_failure
+        (label ^ ": expected Success Unit, got " ^ E.string_of_outcome outcome)
+
+let assert_rejects label = function
+  | E.Failure _ -> ()
+  | outcome ->
+      assert_failure
+        (label ^ ": expected Failure, got " ^ E.string_of_outcome outcome)
+
 let fc03_context signatories =
   let empty = data_list [] in
   let txinfo =
@@ -124,7 +175,7 @@ let fc03_context signatories =
           F.data_teaching_signatories signatories; empty; empty; empty; empty;
           empty; empty; empty ] )
   in
-  U.Constr (Z.zero, [ txinfo; data_i 0; U.Constr (Z.zero, []) ])
+  U.Constr (Z.zero, [ txinfo; data_i 0; canonical_spending_script_info () ])
 
 let fc05_context ~redeemer_int ~signatories ~outputs ~lower =
   F.to_script_context_data ~signatories ~output_addrs:outputs
@@ -149,7 +200,7 @@ let direct_artifact flagship =
       let artifact = Fc01_live_cps.artifacts compiled in
       let metrics = Fc01_live_cps.metrics compiled in
       { uplc = artifact.uplc_text; source_map = artifact.source_map;
-        evaluate = (fun data -> E.is_unit_success (Fc01_live_cps.evaluate compiled data));
+        evaluate = (fun data -> Fc01_live_cps.evaluate compiled data);
         pretty_bytes = metrics.pretty_bytes; source_map_bytes = metrics.source_map_bytes }
   | "fc03" ->
       let plan =
@@ -165,7 +216,7 @@ let direct_artifact flagship =
       let artifact = Fc03_live_cps.artifacts compiled in
       let metrics = Fc03_live_cps.metrics compiled in
       { uplc = artifact.uplc_text; source_map = artifact.source_map;
-        evaluate = (fun data -> E.is_unit_success (Fc03_live_cps.evaluate compiled data));
+        evaluate = (fun data -> Fc03_live_cps.evaluate compiled data);
         pretty_bytes = metrics.pretty_bytes; source_map_bytes = metrics.source_map_bytes }
   | "fc05" ->
       let plan =
@@ -181,7 +232,7 @@ let direct_artifact flagship =
       let artifact = Fc05_dispatch_cps.artifacts compiled in
       let metrics = Fc05_dispatch_cps.metrics compiled in
       { uplc = artifact.uplc_text; source_map = artifact.source_map;
-        evaluate = (fun data -> E.is_unit_success (Fc05_dispatch_cps.evaluate compiled data));
+        evaluate = (fun data -> Fc05_dispatch_cps.evaluate compiled data);
         pretty_bytes = metrics.pretty_bytes; source_map_bytes = metrics.source_map_bytes }
   | _ -> assert_failure "unknown direct flagship"
 
@@ -732,11 +783,31 @@ let test_flagship_compile_exact_native_artifacts _ =
               (sources <> [] && List.for_all (function `String source -> source = path | _ -> false) sources);
             assert_equal direct.pretty_bytes (String.length direct.uplc);
             let positive, negative = direct_contexts flagship in
-            assert_bool (flagship ^ " direct native positive runtime evidence")
+            assert_accepts (flagship ^ " direct native positive runtime evidence")
               (direct.evaluate positive);
-            assert_bool (flagship ^ " direct native negative runtime evidence")
-              (not (direct.evaluate negative)))))
+            assert_rejects (flagship ^ " direct native negative runtime evidence")
+              (direct.evaluate negative))))
     [ "fc01"; "fc03"; "fc05" ]
+
+(* Strict S-02 malformed ScriptInfo controls through the real retained
+   artifacts this file already evaluates directly: the FC03 runtime fixture
+   owned here, and the FC05 dispatch artifact whose live suite is frozen. *)
+let test_malformed_script_info_matrix _ =
+  List.iter
+    (fun (flagship, positive) ->
+      let direct = direct_artifact flagship in
+      assert_accepts (flagship ^ " canonical positive runtime evidence")
+        (direct.evaluate positive);
+      List.iter
+        (fun (label, script_info) ->
+          let malformed = replace_script_info positive script_info in
+          assert_rejects (flagship ^ " " ^ label ^ " rejects")
+            (direct.evaluate malformed))
+        (malformed_script_info_variants ()))
+    [ ("fc03", fc03_context [ "alice"; "bob" ]);
+      ("fc05",
+       fc05_context ~redeemer_int:0 ~signatories:[ "ben" ]
+         ~outputs:[ "ben", 2; "ben", 3 ] ~lower:100) ]
 
 let test_actual_input_source_map_provenance _ =
   List.iter
@@ -1688,6 +1759,7 @@ let suite =
     "legacy source-map failure is atomic" >:: test_legacy_source_map_failure_is_atomic;
     "legacy compile argument diagnostics" >:: test_legacy_compile_argument_diagnostics;
     "flagship compile exact native artifacts" >:: test_flagship_compile_exact_native_artifacts;
+    "malformed ScriptInfo matrix" >:: test_malformed_script_info_matrix;
     "actual input source-map provenance" >:: test_actual_input_source_map_provenance;
     "public flagship parallel determinism" >:: test_public_flagship_parallel_determinism;
     "flagship compile strict arguments" >:: test_compile_strict_arguments;

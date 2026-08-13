@@ -229,6 +229,57 @@ let data_i n = U.I (Z.of_int n)
 let data_list values = U.DataList values
 let empty = data_list []
 
+(* S-02 canonical field 2: derive the Conway Spending ScriptInfo
+   [Constr 1 [TxOutRef; Maybe Datum]] from the shipped Sc_fixture Spending
+   encoder instead of hand-building a placeholder. *)
+let canonical_spending_script_info () =
+  match
+    F.to_script_context_data
+      (F.Spending
+         { tx_id = "tx"; out_index = 0; redeemer_int = 0;
+           deadline_posix_ms = 0; lovelace_have = 0; lovelace_need = 0;
+           datum_beneficiary = "ben" })
+  with
+  | U.Constr (_, [ _txinfo; _redeemer; script_info ]) -> script_info
+  | _ -> assert_failure "shipped Spending fixture lost its ScriptContext shape"
+
+let replace_script_info context script_info =
+  match context with
+  | U.Constr (tag, [ txinfo; redeemer; _ ]) ->
+      U.Constr (tag, [ txinfo; redeemer; script_info ])
+  | _ -> assert_failure "fixture is not a three-field ScriptContext"
+
+(* The five strict S-02 malformed shapes: a non-Constr value, the pre-S-02
+   placeholder tag with the canonical payload, and Spending tag 1 with
+   arity 0/1/3. Arity 2 comes only from the canonical builder above. *)
+let malformed_script_info_variants () =
+  let first, second =
+    match canonical_spending_script_info () with
+    | U.Constr ((tag : Z.t), [ first; second ]) when Z.equal tag Z.one ->
+        first, second
+    | _ -> assert_failure "canonical Spending ScriptInfo is not Constr 1 with arity 2"
+  in
+  [ ("non-Constr ScriptInfo", U.I Z.zero);
+    ("tag 0 with canonical payload", U.Constr (Z.zero, [ first; second ]));
+    ("Spending tag 1 arity 0", U.Constr (Z.one, []));
+    ("Spending tag 1 arity 1", U.Constr (Z.one, [ first ]));
+    ("Spending tag 1 arity 3", U.Constr (Z.one, [ first; second; U.I Z.zero ])) ]
+
+(* Strict S-02 classification: acceptance is only Success Unit and rejection
+   is only an actual Failure; Unsupported or a non-Unit success is a test
+   error, never a valid rejection. *)
+let assert_accepts label = function
+  | E.Success (E.VConst U.Unit) -> ()
+  | outcome ->
+      assert_failure
+        (label ^ ": expected Success Unit, got " ^ E.string_of_outcome outcome)
+
+let assert_rejects label = function
+  | E.Failure _ -> ()
+  | outcome ->
+      assert_failure
+        (label ^ ": expected Failure, got " ^ E.string_of_outcome outcome)
+
 let context ~outputs ~lower =
   let valid = F.data_teaching_valid_range ~lower () in
   let txinfo =
@@ -237,7 +288,7 @@ let context ~outputs ~lower =
         [ empty; empty; data_list outputs; data_i 0; empty; empty; empty; valid;
           empty; empty; empty; empty; empty; empty; empty; empty ] )
   in
-  U.Constr (Z.zero, [ txinfo; data_i 0; U.Constr (Z.zero, []) ])
+  U.Constr (Z.zero, [ txinfo; data_i 0; canonical_spending_script_info () ])
 
 let wrong_validity_tag data =
   match data with
@@ -480,8 +531,13 @@ let test_same_artifact_live_matrix _ =
       assert_equal artifacts.build_fingerprint
         (Cps.metrics compiled).build_fingerprint;
       let outcome = Cps.evaluate compiled data in
-      assert_equal ~msg:label expected (E.is_unit_success outcome))
+      if expected then assert_accepts label outcome
+      else assert_rejects label outcome)
     cases;
+  assert_equal (positive_context ()) (positive_context ());
+  assert_equal
+    (E.string_of_outcome (Cps.evaluate compiled (positive_context ())))
+    (E.string_of_outcome (Cps.evaluate compiled (positive_context ())));
   let again = artifact (get_compiled ()) in
   assert_equal artifacts.uplc_text again.uplc_text;
   assert_equal artifacts.compact_uplc again.compact_uplc;
@@ -490,6 +546,18 @@ let test_same_artifact_live_matrix _ =
   assert_equal
     (Cps.program_text compiled)
     (Cps.program_text (get_compiled ()))
+
+let test_malformed_script_info_matrix _ =
+  let compiled = get_compiled () in
+  let positive = positive_context () in
+  assert_accepts "canonical positive before malformed controls"
+    (Cps.evaluate compiled positive);
+  List.iter
+    (fun (label, script_info) ->
+      let malformed = replace_script_info positive script_info in
+      assert_rejects (label ^ " rejects")
+        (Cps.evaluate compiled malformed))
+    (malformed_script_info_variants ())
 
 let test_compiled_association_is_opaque _ =
   let compiled = get_compiled () in
@@ -501,8 +569,8 @@ let test_compiled_association_is_opaque _ =
    | Ok _ -> assert_failure "forged plan unexpectedly produced a compiled artifact"
    | Error _ -> ());
   assert_equal "ben" (Cps.plan compiled).beneficiary;
-  assert_bool "compiled artifact remains associated with its own plan"
-    (E.is_unit_success (Cps.evaluate compiled (positive_context ())))
+  assert_accepts "compiled artifact remains associated with its own plan"
+    (Cps.evaluate compiled (positive_context ()))
 
 let test_anti_theater_and_source_map _ =
   let compiled = get_compiled () in
@@ -637,6 +705,7 @@ let suite =
          "forged candidate matrix" >:: test_forged_candidate_matrix;
          "compiled association" >:: test_compiled_association_is_opaque;
          "live artifact matrix" >:: test_same_artifact_live_matrix;
+         "malformed ScriptInfo matrix" >:: test_malformed_script_info_matrix;
          "anti-theater and source map" >:: test_anti_theater_and_source_map;
          "measured metrics" >:: test_measured_metrics;
          "pluc cost" >:: test_pluc_cost_when_available ]

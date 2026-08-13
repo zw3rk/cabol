@@ -95,6 +95,57 @@ let rec count_prim operation = function
       + count_prim operation when_false
   | Ast.TSelect (term, _) | Ast.THalt term -> count_prim operation term
 
+(* S-02 canonical field 2: derive the Conway Spending ScriptInfo
+   [Constr 1 [TxOutRef; Maybe Datum]] from the shipped Sc_fixture Spending
+   encoder instead of hand-building a placeholder. *)
+let canonical_spending_script_info () =
+  match
+    F.to_script_context_data
+      (F.Spending
+         { tx_id = "tx"; out_index = 0; redeemer_int = 0;
+           deadline_posix_ms = 0; lovelace_have = 0; lovelace_need = 0;
+           datum_beneficiary = "ben" })
+  with
+  | U.Constr (_, [ _txinfo; _redeemer; script_info ]) -> script_info
+  | _ -> assert_failure "shipped Spending fixture lost its ScriptContext shape"
+
+let replace_script_info context script_info =
+  match context with
+  | U.Constr (tag, [ txinfo; redeemer; _ ]) ->
+      U.Constr (tag, [ txinfo; redeemer; script_info ])
+  | _ -> assert_failure "fixture is not a three-field ScriptContext"
+
+(* The five strict S-02 malformed shapes: a non-Constr value, the pre-S-02
+   placeholder tag with the canonical payload, and Spending tag 1 with
+   arity 0/1/3. Arity 2 comes only from the canonical builder above. *)
+let malformed_script_info_variants () =
+  let first, second =
+    match canonical_spending_script_info () with
+    | U.Constr ((tag : Z.t), [ first; second ]) when Z.equal tag Z.one ->
+        first, second
+    | _ -> assert_failure "canonical Spending ScriptInfo is not Constr 1 with arity 2"
+  in
+  [ ("non-Constr ScriptInfo", U.I Z.zero);
+    ("tag 0 with canonical payload", U.Constr (Z.zero, [ first; second ]));
+    ("Spending tag 1 arity 0", U.Constr (Z.one, []));
+    ("Spending tag 1 arity 1", U.Constr (Z.one, [ first ]));
+    ("Spending tag 1 arity 3", U.Constr (Z.one, [ first; second; U.I Z.zero ])) ]
+
+(* Strict S-02 classification: acceptance is only Success Unit and rejection
+   is only an actual Failure; Unsupported or a non-Unit success is a test
+   error, never a valid rejection. *)
+let assert_accepts label = function
+  | E.Success (E.VConst U.Unit) -> ()
+  | outcome ->
+      assert_failure
+        (label ^ ": expected Success Unit, got " ^ E.string_of_outcome outcome)
+
+let assert_rejects label = function
+  | E.Failure _ -> ()
+  | outcome ->
+      assert_failure
+        (label ^ ": expected Failure, got " ^ E.string_of_outcome outcome)
+
 let data_context signatories =
   let valid = F.data_teaching_valid_range ~lower:100 () in
   let empty = U.DataList [] in
@@ -105,7 +156,7 @@ let data_context signatories =
           F.data_teaching_signatories signatories; empty; empty; empty; empty;
           empty; empty; empty ] )
   in
-  U.Constr (Z.zero, [ txinfo; U.I Z.zero; U.Constr (Z.zero, []) ])
+  U.Constr (Z.zero, [ txinfo; U.I Z.zero; canonical_spending_script_info () ])
 
 let data_context_with_signatory_data values =
   let valid = F.data_teaching_valid_range ~lower:100 () in
@@ -116,10 +167,10 @@ let data_context_with_signatory_data values =
         [ empty; empty; empty; U.I Z.zero; empty; empty; empty; valid; U.DataList values;
           empty; empty; empty; empty; empty; empty; empty ] )
   in
-  U.Constr (Z.zero, [ txinfo; U.I Z.zero; U.Constr (Z.zero, []) ])
+  U.Constr (Z.zero, [ txinfo; U.I Z.zero; canonical_spending_script_info () ])
 
 let evaluate signatories =
-  E.is_unit_success (Cps.evaluate compiled (data_context signatories))
+  Cps.evaluate compiled (data_context signatories)
 
 let test_source_and_checked _ =
   (match S.parse ~filename:Plan.canonical_filename Plan.canonical_source with
@@ -501,28 +552,45 @@ let test_same_artifact_live_matrix _ =
   in
   List.iter
     (fun (label, signatories, expected) ->
-      assert_equal ~msg:label expected (evaluate signatories))
+      let outcome = evaluate signatories in
+      if expected then assert_accepts label outcome
+      else assert_rejects label outcome)
     cases;
+  assert_equal (data_context [ "alice"; "bob" ]) (data_context [ "alice"; "bob" ]);
+  assert_equal
+    (E.string_of_outcome (evaluate [ "alice"; "bob" ]))
+    (E.string_of_outcome (evaluate [ "alice"; "bob" ]));
   let malformed = data_context_with_signatory_data [ U.I Z.zero ] in
-  assert_bool "malformed in-bound signer rejects"
-    (not (E.is_unit_success (Cps.evaluate compiled malformed)));
+  assert_rejects "malformed in-bound signer rejects"
+    (Cps.evaluate compiled malformed);
   let malformed_after_authorized =
     data_context_with_signatory_data
       [ U.B (Bytes.of_string "alice"); U.I Z.zero ]
   in
-  assert_bool "malformed in-bound signer after an accepted key rejects"
-    (not (E.is_unit_success (Cps.evaluate compiled malformed_after_authorized)));
+  assert_rejects "malformed in-bound signer after an accepted key rejects"
+    (Cps.evaluate compiled malformed_after_authorized);
   let malformed_ninth =
     data_context_with_signatory_data
       (List.map (fun value -> U.B (Bytes.of_string value))
          [ "alice"; "bob"; "x1"; "x2"; "x3"; "x4"; "x5"; "x6" ]
        @ [ U.I Z.zero ])
   in
-  assert_bool "malformed ninth rejects" (not (E.is_unit_success
-      (Cps.evaluate compiled malformed_ninth)));
+  assert_rejects "malformed ninth rejects"
+    (Cps.evaluate compiled malformed_ninth);
   let malformed_context = U.I Z.zero in
-  assert_bool "malformed ScriptContext projection rejects"
-    (not (E.is_unit_success (Cps.evaluate compiled malformed_context)))
+  assert_rejects "malformed ScriptContext projection rejects"
+    (Cps.evaluate compiled malformed_context)
+
+let test_malformed_script_info_matrix _ =
+  let positive = data_context [ "alice"; "bob" ] in
+  assert_accepts "canonical positive before malformed controls"
+    (Cps.evaluate compiled positive);
+  List.iter
+    (fun (label, script_info) ->
+      let malformed = replace_script_info positive script_info in
+      assert_rejects (label ^ " rejects")
+        (Cps.evaluate compiled malformed))
+    (malformed_script_info_variants ())
 
 let test_repeat_compile_and_sizes _ =
   let again =
@@ -644,6 +712,7 @@ let suite =
          "cps shape and attribution" >:: test_cps_shape_and_attribution;
          "structural overflow before decode" >:: test_structural_overflow_before_decode;
          "same artifact live matrix" >:: test_same_artifact_live_matrix;
+         "malformed ScriptInfo matrix" >:: test_malformed_script_info_matrix;
          "repeat compile and sizes" >:: test_repeat_compile_and_sizes;
          "pluc cost" >:: test_pluc_cost_when_available ]
 

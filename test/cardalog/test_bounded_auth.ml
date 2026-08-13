@@ -37,6 +37,57 @@ let compiled =
   | Ok value -> value
   | Error error -> assert_failure (C.format_error error)
 
+(* S-02 canonical field 2: derive the Conway Spending ScriptInfo
+   [Constr 1 [TxOutRef; Maybe Datum]] from the shipped Sc_fixture Spending
+   encoder instead of hand-building a placeholder. *)
+let canonical_spending_script_info () =
+  match
+    F.to_script_context_data
+      (F.Spending
+         { tx_id = "tx"; out_index = 0; redeemer_int = 0;
+           deadline_posix_ms = 0; lovelace_have = 0; lovelace_need = 0;
+           datum_beneficiary = "ben" })
+  with
+  | U.Constr (_, [ _txinfo; _redeemer; script_info ]) -> script_info
+  | _ -> assert_failure "shipped Spending fixture lost its ScriptContext shape"
+
+let replace_script_info context script_info =
+  match context with
+  | U.Constr (tag, [ txinfo; redeemer; _ ]) ->
+      U.Constr (tag, [ txinfo; redeemer; script_info ])
+  | _ -> assert_failure "fixture is not a three-field ScriptContext"
+
+(* The five strict S-02 malformed shapes: a non-Constr value, the pre-S-02
+   placeholder tag with the canonical payload, and Spending tag 1 with
+   arity 0/1/3. Arity 2 comes only from the canonical builder above. *)
+let malformed_script_info_variants () =
+  let first, second =
+    match canonical_spending_script_info () with
+    | U.Constr ((tag : Z.t), [ first; second ]) when Z.equal tag Z.one ->
+        first, second
+    | _ -> assert_failure "canonical Spending ScriptInfo is not Constr 1 with arity 2"
+  in
+  [ ("non-Constr ScriptInfo", U.I Z.zero);
+    ("tag 0 with canonical payload", U.Constr (Z.zero, [ first; second ]));
+    ("Spending tag 1 arity 0", U.Constr (Z.one, []));
+    ("Spending tag 1 arity 1", U.Constr (Z.one, [ first ]));
+    ("Spending tag 1 arity 3", U.Constr (Z.one, [ first; second; U.I Z.zero ])) ]
+
+(* Strict S-02 classification: acceptance is only Success Unit and rejection
+   is only an actual Failure; Unsupported or a non-Unit success is a test
+   error, never a valid rejection. *)
+let assert_accepts label = function
+  | E.Success (E.VConst U.Unit) -> ()
+  | outcome ->
+      assert_failure
+        (label ^ ": expected Success Unit, got " ^ E.string_of_outcome outcome)
+
+let assert_rejects label = function
+  | E.Failure _ -> ()
+  | outcome ->
+      assert_failure
+        (label ^ ": expected Failure, got " ^ E.string_of_outcome outcome)
+
 let expected_context signers =
   let valid = F.data_teaching_valid_range ~lower:100 () in
   let empty = U.DataList [] in
@@ -47,7 +98,7 @@ let expected_context signers =
           F.data_teaching_signatories signers; empty; empty; empty; empty;
           empty; empty; empty ] )
   in
-  U.Constr (Z.zero, [ txinfo; U.I Z.zero; U.Constr (Z.zero, []) ])
+  U.Constr (Z.zero, [ txinfo; U.I Z.zero; canonical_spending_script_info () ])
 
 let eval signers = C.evaluate compiled (expected_context signers)
 
@@ -115,9 +166,22 @@ let test_located_checked_planned_reference_backend _ =
     [ "unconstrdata"; "unlistdata"; "equalsbytestring"; "lessthanequalsinteger" ]
 
 let test_accepts_eligible_and_rejects_unlisted_or_blocked _ =
-  assert_bool "eligible alice accepts" (E.is_unit_success (eval [ "alice" ]));
-  assert_bool "unlisted mallory rejects" (E.is_failure (eval [ "mallory" ]));
-  assert_bool "blocked bob rejects" (E.is_failure (eval [ "bob" ]))
+  assert_accepts "eligible alice accepts" (eval [ "alice" ]);
+  assert_rejects "unlisted mallory rejects" (eval [ "mallory" ]);
+  assert_rejects "blocked bob rejects" (eval [ "bob" ]);
+  assert_equal (expected_context [ "alice" ]) (expected_context [ "alice" ]);
+  assert_equal
+    (E.string_of_outcome (eval [ "alice" ]))
+    (E.string_of_outcome (eval [ "alice" ]))
+
+let test_malformed_script_info_matrix _ =
+  let positive = expected_context [ "alice" ] in
+  assert_accepts "canonical positive before malformed controls" (eval [ "alice" ]);
+  List.iter
+    (fun (label, script_info) ->
+      let malformed = replace_script_info positive script_info in
+      assert_rejects (label ^ " rejects") (C.evaluate compiled malformed))
+    (malformed_script_info_variants ())
 
 let test_naf_is_completed_lower_stratum _ =
   let relations : R.relation list = plan.reference.R.relations in
@@ -442,6 +506,7 @@ let suite =
   "bounded-auth" >::: [
     "located-checked-planner-reference-backend" >:: test_located_checked_planned_reference_backend;
     "eligible-signers-live-context" >:: test_accepts_eligible_and_rejects_unlisted_or_blocked;
+    "malformed-script-info-matrix" >:: test_malformed_script_info_matrix;
     "completed-lower-stratum-naf" >:: test_naf_is_completed_lower_stratum;
     "alpha-and-safe-ordering" >:: test_alpha_and_safe_body_ordering_share_uplc;
     "serial-determinism" >:: test_serial_determinism;
