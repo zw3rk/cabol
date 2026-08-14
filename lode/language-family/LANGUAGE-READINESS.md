@@ -34,10 +34,16 @@ Baseline review: 2026-08-08. Goal prompt:
 combines three routes: exact FC graph recognition, a privileged directive
 scanner, and a deprecated table dialect. The user approved disabling
 TABLE/ROW/SCHEMA/table THRESHOLD/CONSTRAINT/ASSERT/SUM(column), but that removal
-is not implemented. Both clean-room GLM dispatches failed before producing
-code. No generic canonical array-language parser/checker/Array IR/lowering/
-backend route is accepted. No Karda canonical cell may be promoted to L1, L2,
-L3, or L4 from the old evidence.
+is not implemented at controller HEAD. A second clean-room lane produced a
+large uncommitted candidate and then exhausted two 1,800-second GLM attempts.
+The candidate kept the canonical K routes green and hid the table APIs from a
+staged external consumer, but it was rejected: exact `SUM(column)` spans were
+wrong, a required installed-boundary test was absent, some docs misstated the
+installed module boundary, and neither dispatch produced an accepted commit.
+See `lode/critical-review/karda-no-table-r2-2026-08-14/README.md`. No generic
+canonical array-language parser/checker/Array IR/lowering/backend route is
+accepted. No Karda canonical cell may be promoted to L1, L2, L3, or L4 from
+the old evidence.
 
 | Language | Historical snapshot status | Historical bounded evidence (preserved; not current active status) |
 |----------|--------|-----------------------------------|
