@@ -1,4 +1,4 @@
-Continue the CABOL language-family programme from the current durable repository state. Before any optimizer work begins, make the canonical FC00–FC07 contract corpus genuinely and comparably available in PasCard, AdaBasic, Karda, and CardaLog. Preserve each language’s character. Require the same policy and test vectors, not identical syntax, ASTs, UPLC bytes, or costs. Work autonomously through inventory, architecture, bounded TDD implementation, independent review, integration, evidence, documentation, and focused local commits. Never push or deploy.
+Continue the CABOL language-family programme from the current durable repository state. Before any optimizer work begins, make the canonical FC00–FC07 contract corpus genuinely and comparably available in PasCard, AdaBasic, Karda, and CardaLog, then exercise the four languages with a reviewed suite of substantially more complex shared contracts. Preserve each language’s character. Require the same policy and test vectors, not identical syntax, ASTs, UPLC bytes, or costs. Add exact CABOL and Aiken reference sources to the comparison site where they implement the same policy; label absent or approximate references honestly. Work autonomously through inventory, architecture, bounded TDD implementation, independent review, integration, evidence, documentation, browser visual review, and focused local commits. Never push or deploy.
 
 MISSION AND COMPLETION BOUNDARY
 
@@ -22,6 +22,17 @@ Use four non-substitutable levels for every one of the 8×4 canonical cells:
 Target L4 for all 32 canonical cells. If current receipt/driver architecture blocks L4, still make independent L1–L3 progress where sound, but keep each blocked cell classified at its highest accepted level. Do not redefine L3 as L4 or claim 32/32. No optimization phase may start until all 32 reach L3 and every remaining L4 limitation is either closed or explicitly accepted by the user from a reviewed decision packet.
 
 Do not cross-product every language-native teaching demo. Classify every existing top-level example as: canonical FC00–FC07, language-native showcase, fixture-only, deprecated/duplicate, or unexplained. Preserve valuable native showcases and qualify at least one per language, but do not call unrelated native policies “the same contract.”
+
+APPROVED Karda BREAKING DECISION — 2026-08-14
+
+The user explicitly approved disabling the line-oriented TABLE / ROW / SCHEMA / SUM(column) dialect in Karda. This supersedes older dual-parse and compatibility requirements. That dialect belongs to a possible future, wholly separate CardaSQL language. Do not implement CardaSQL in this goal.
+
+- Karda’s public identity is a restrained APL/K/q-inspired array language: arrays, projections, masks, each, where, membership, reductions, scans, and related array forms.
+- The normal public Karda parser must reject TABLE, ROW, SCHEMA, the table-form THRESHOLD/CONSTRAINT/ASSERT grammar, and SUM(column) with one stable migration diagnostic that says the tabular dialect is not Karda and CardaSQL is separate future work.
+- Old tabular implementation code may remain unreachable as dormant migration material. It must not be selected by Karda’s public CLI/library route, appear as a current Karda example, or count toward Karda L1–L4 coverage.
+- Existing tabular sources remain inventoried as deprecated evidence until a reviewed migration moves them. Update former positive tests into explicit rejection/migration tests; this test change is authorized by the user’s breaking decision.
+- Current TABLE-shaped FC00 and other teaching ports are L0 for Karda. They must be replaced with true array-language sources through the normal located parser, typed Array IR, lowering, and shared backend.
+- Before any Karda cell promotion, pass `karda-public-array-syntax-lowering-and-showcase`: at least one nontrivial checked-in array program and its malformed mate must traverse the normal public route without exact-policy switches or direct AST construction. A fresh Sol xhigh review must confirm that the source is recognizably K/APL/q in form.
 
 READ FIRST
 
@@ -47,7 +58,7 @@ REPOSITORY, SAFETY, AND CLAIM LAW
 
 At start record BASE, branch, HEAD, git status, worktrees, active processes, and relevant lane tips. Work on audit/2026-06-17-findings. Controller HEAD can advance. Recheck ancestry, overlap, dirt, and processes before every integration. Preserve unrelated .glm-wo, .scratch, SCRATCH, Blaster/Midnight, generated evidence, logs, frontend, and worktree state. Never clean, reset, delete, overwrite, or stage unrelated material.
 
-No default-language-version or default-CLI migration is authorized. Additive syntax and opt-in routes needed for complete FC00–FC07 policies are authorized when they preserve old behavior and pass compatibility gates. Ask before a breaking change, default switch, ABI migration, cap increase, dependency change, or product-policy relaxation.
+No default-language-version or default-CLI migration is authorized except the approved Karda tabular-syntax removal above. Additive syntax and opt-in routes needed for complete FC00–FC07 policies are authorized when they preserve old behavior and pass compatibility gates. Ask before any other breaking change, default switch, ABI migration, cap increase, dependency change, or product-policy relaxation.
 
 No fake parity: no host precomputation, host oracle, expected-answer table, generated full source, filename/comment routing, direct AST construction hidden behind a public command, one evaluator on both sides, self-comparison, residual approximation, Spending substitute for MINTING, ceremonial source map, digest-only acceptance, or fixture-only path described as public.
 
@@ -107,6 +118,8 @@ Rejected candidates are forensic evidence only. Do not copy or “finish” exha
 
 STAGE 3 — IMPLEMENT COMPLETE SOURCE COVERAGE, EASY TO HARD
 
+For Karda, first disable the public tabular dialect and close `karda-public-array-syntax-lowering-and-showcase`. No Karda quartet cell can advance using TABLE-shaped source or a specialized exact-policy selector hidden behind array syntax.
+
 Promote quartets in this order unless live dependency evidence justifies a change:
 
 1. FC00 and FC07: replace teaching/host-only substitutes with normal-route typed policies.
@@ -127,6 +140,21 @@ For each quartet:
 - compare semantic outcomes across all four languages;
 - obtain fresh Sol xhigh true-to-form and policy-equivalence review of the complete quartet;
 - land the quartet atomically in the coverage registry only after all four pass. Partial lane commits may land as scoped capability fixes, but the quartet count must not move.
+
+STAGE 3B — COMPLEX SHARED CONTRACT CHALLENGE SUITE
+
+Before optimization, have a fresh Sol xhigh architecture reviewer select and freeze at least six materially harder policy families from the tracked CABOL complex corpus. Cover multiple action branches, continuing-output/state transitions, datum updates, value/accounting checks, cryptography or oracle data, and at least two script purposes. Candidate domains include auction, escrow/arbitration, HTLC, AMM, lending/liquidation, prediction market, NFT marketplace, and Conway governance; select by exact shared feasibility, not by impressive names.
+
+For every selected family:
+
+- freeze an exact purpose, datum/redeemer/context ABI, policy, boundary cases, malformed inputs, and normalized accept/reject vectors before frontend implementation;
+- identify an exact tracked CABOL reference and verify that it implements the frozen policy; repair or label it if it does not;
+- use an exact, provenance-reviewed Aiken reference only when it implements the same policy. Import or author one only after license/provenance review and live compilation. Otherwise display “no accepted Aiken reference” rather than an approximation;
+- implement true-to-form human source in all four family languages through their normal routes; no language-neutral transliteration, exact-policy switch, host oracle, or expected-result table;
+- require the same L1–L4 gates used by FC00–FC07, but keep the canonical 32-cell count separate from the complex-suite score;
+- preserve at least one language-native idiom per implementation and obtain a fresh Sol xhigh policy-equivalence and true-to-form review of the quartet.
+
+Do not begin optimizer work until FC00–FC07 are at the accepted boundary and the selected complex suite has an honest reviewed baseline. Complexity that exposes missing primitives is a useful DEFERRED result; do not simplify the policy until it passes.
 
 STAGE 4 — PUBLIC EXAMPLE AND ARTIFACT GATES
 
@@ -155,11 +183,11 @@ Update:
 
 - examples/family PORTFOLIO, DEFECTS, EXPOSE, per-contract SPEC/STATUS, and NOT-APPLICABLE records;
 - the machine coverage manifest and generated audit page;
-- docs/family-site/portfolio.html with accessible per-contract language tabs, variant tabs, exact source paths, descriptions, purposes, coverage badges, and honest gaps;
+- docs/family-site/portfolio.html with accessible per-contract tabs for PasCard, AdaBasic, Karda, CardaLog, CABOL, and Aiken; variant tabs; exact tracked source paths; descriptions; purposes; coverage badges; provenance; and honest gaps. CABOL and Aiken are reference tabs, not two more family-language coverage cells;
 - docs/family-site README and navigation;
 - lode/language-family readiness/parity status and lode/FULL-COMPLETION-STATUS.md only from accepted evidence.
 
-The HTML must work without external services, support keyboard tab navigation, remain readable on mobile, escape source as text, include reduced-motion behavior, and pass a source-drift check, HTML parse check, JS syntax check, link check, and a real browser interaction/visual review at desktop and mobile widths. Inspect every contract/language/variant panel for clipping, stale source, wrong labels, and unexpected artifacts. Preserve screenshots only when they add durable review value.
+The HTML must cover FC00–FC07 and the selected complex suite. It must work without external services, support keyboard tab navigation, remain readable on mobile, escape source as text, include reduced-motion behavior, and pass a source-drift check, HTML parse check, JS syntax check, link check, and a real browser interaction/visual review at desktop and mobile widths. Inspect every contract/language/reference/variant panel for clipping, stale source, wrong labels, misleading equivalence, and unexpected artifacts. Verify the page against the actual rendered pixels, not source review alone. Preserve screenshots when they provide durable visual evidence.
 
 STAGE 6 — FINAL VERIFICATION AND HANDOFF
 
