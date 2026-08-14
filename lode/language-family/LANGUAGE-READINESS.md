@@ -31,19 +31,18 @@ Baseline review: 2026-08-08. Goal prompt:
 [`GOAL-PROMPT-FOUR-LANGUAGE-IDENTITY-2026-08-08.md`](./GOAL-PROMPT-FOUR-LANGUAGE-IDENTITY-2026-08-08.md).
 
 **Active Karda status (2026-08-14): blocked.** The public entry point currently
-combines three routes: exact FC graph recognition, a privileged directive
-scanner, and a deprecated table dialect. The user approved disabling
-TABLE/ROW/SCHEMA/table THRESHOLD/CONSTRAINT/ASSERT/SUM(column), but that removal
-is not implemented at controller HEAD. A second clean-room lane produced a
-large uncommitted candidate and then exhausted two 1,800-second GLM attempts.
-The candidate kept the canonical K routes green and hid the table APIs from a
-staged external consumer, but it was rejected: exact `SUM(column)` spans were
-wrong, a required installed-boundary test was absent, some docs misstated the
-installed module boundary, and neither dispatch produced an accepted commit.
-See `lode/critical-review/karda-no-table-r2-2026-08-14/README.md`. No generic
-canonical array-language parser/checker/Array IR/lowering/backend route is
-accepted. No Karda canonical cell may be promoted to L1, L2, L3, or L4 from
-the old evidence.
+combines exact FC graph recognition, a privileged directive scanner, and the
+deprecated table dialect. The user approved disabling
+TABLE/ROW/SCHEMA/table THRESHOLD/CONSTRAINT/ASSERT/SUM(column) and reserving
+that design for a separate future CardaSQL language. The removal is not
+implemented at controller HEAD. The latest fresh R4 lane made no product edit:
+normal ZCode selected GLM-5.3, which the subscription does not include, and the
+single explicit GLM-5.2 repair stopped before a model call because installed
+ZCode 0.16.3 advertised but rejected `--settings`. Evidence:
+`lode/critical-review/karda-no-table-r4-2026-08-14/README.md`. Earlier rejected
+R2 source remains forensic only. No generic canonical array-language
+parser/checker/Array IR/lowering/backend route is accepted. No Karda canonical
+cell may be promoted to L1, L2, L3, or L4 from the old TABLE-shaped evidence.
 
 | Language | Historical snapshot status | Historical bounded evidence (preserved; not current active status) |
 |----------|--------|-----------------------------------|
