@@ -66,13 +66,45 @@ validate_family_meta() {
     in_stanza && /^package / { exit }
     in_stanza { print }
   ' "$candidate" > "$workdir/family_evidence.checked"
-  grep -Fx '  requires = "cabol.common yojson"' "$workdir/family_evidence.checked" || return 1
-  grep -Eq '^  archive\(byte\) = ' "$workdir/family_evidence.checked" || return 1
-  grep -Eq '^  archive\(native\) = ' "$workdir/family_evidence.checked" || return 1
-  grep -Eq '^  plugin\(byte\) = ' "$workdir/family_evidence.checked" || return 1
-  grep -Eq '^  plugin\(native\) = ' "$workdir/family_evidence.checked" || return 1
+  test "$(grep -Ec '^  requires = ' "$workdir/family_evidence.checked")" = 1 || return 1
+  test "$(grep -Ec '^  archive\(byte\) = ' "$workdir/family_evidence.checked")" = 1 || return 1
+  test "$(grep -Ec '^  archive\(native\) = ' "$workdir/family_evidence.checked")" = 1 || return 1
+  test "$(grep -Ec '^  plugin\(byte\) = ' "$workdir/family_evidence.checked")" = 1 || return 1
+  test "$(grep -Ec '^  plugin\(native\) = ' "$workdir/family_evidence.checked")" = 1 || return 1
+  test "$(grep -Fxc '  requires = "cabol.common yojson"' "$workdir/family_evidence.checked")" = 1 || return 1
+  test "$(grep -Fxc '  archive(byte) = "cabol_family_evidence.cma"' "$workdir/family_evidence.checked")" = 1 || return 1
+  test "$(grep -Fxc '  archive(native) = "cabol_family_evidence.cmxa"' "$workdir/family_evidence.checked")" = 1 || return 1
+  test "$(grep -Fxc '  plugin(byte) = "cabol_family_evidence.cma"' "$workdir/family_evidence.checked")" = 1 || return 1
+  test "$(grep -Fxc '  plugin(native) = "cabol_family_evidence.cmxs"' "$workdir/family_evidence.checked")" = 1 || return 1
 }
 validate_family_meta "$meta"
+
+assert_meta_value_mutation_rejected() {
+  local name="$1" expected="$2" replacement="$3" mutated="$workdir/META.$1"
+  awk -v expected="$expected" -v replacement="$replacement" '
+    /^package "family_evidence" \(/ { in_stanza=1 }
+    in_stanza && $0 == expected { print replacement; changed++; next }
+    { print }
+    END { if (changed != 1) exit 91 }
+  ' "$meta" > "$mutated"
+  if validate_family_meta "$mutated"; then
+    echo "wrong family_evidence META $name value passed the exact stanza validator" >&2
+    exit 1
+  fi
+}
+
+assert_meta_value_mutation_rejected archive_byte \
+  '  archive(byte) = "cabol_family_evidence.cma"' \
+  '  archive(byte) = "wrong_family_evidence.cma"'
+assert_meta_value_mutation_rejected archive_native \
+  '  archive(native) = "cabol_family_evidence.cmxa"' \
+  '  archive(native) = "wrong_family_evidence.cmxa"'
+assert_meta_value_mutation_rejected plugin_byte \
+  '  plugin(byte) = "cabol_family_evidence.cma"' \
+  '  plugin(byte) = "wrong_family_evidence.cma"'
+assert_meta_value_mutation_rejected plugin_native \
+  '  plugin(native) = "cabol_family_evidence.cmxs"' \
+  '  plugin(native) = "wrong_family_evidence.cmxs"'
 
 real_cmis="$(find "$family_path" -type f -name '*.cmi' -print | sort)"
 link_cmis="$(find -L "$family_path" -type f -name '*.cmi' -print | sort)"
@@ -129,8 +161,10 @@ test "$mutated_status" -ne 124
 grep -Eqi 'yojson|No implementation provided|No implementations provided' "$workdir/mutated-meta.log"
 
 assert_compile_negative() {
-  local name="$1" source="$2" pattern="$3" log status
+  local name="$1" source="$2" log diagnostic flat status
   log="$workdir/$name.log"
+  diagnostic="$workdir/$name.diagnostic"
+  flat="$workdir/$name.diagnostic-flat"
   set +e
   run_bounded env OCAMLPATH="$ocamlpath" ocamlfind ocamlc \
     -package cabol.family_evidence -c -o "$workdir/$name.cmo" "$source" \
@@ -139,8 +173,48 @@ assert_compile_negative() {
   set -e
   test "$status" -gt 0
   test "$status" -ne 124
-  grep -Eq "$pattern" "$log"
+  awk '
+    /^[[:space:]]*Error:/ { in_diagnostic=1 }
+    in_diagnostic { print }
+    END { if (!in_diagnostic) exit 1 }
+  ' "$log" > "$diagnostic"
+  tr '\n' ' ' < "$diagnostic" | sed -E 's/[[:space:]]+/ /g' > "$flat"
 }
+
+assert_type_mismatch_diagnostic() {
+  local name="$1" actual="$2" expected="$3" flat
+  flat="$(cat "$workdir/$name.diagnostic-flat")"
+  case "$flat" in
+    *"has type \"$actual\" but an expression was expected of type \"$expected\""*) ;;
+    *) echo "$name did not bind its diagnostic to $actual -> $expected" >&2; return 1 ;;
+  esac
+}
+
+assert_unbound_diagnostic() {
+  local name="$1" kind="$2" symbol="$3" flat
+  flat="$(cat "$workdir/$name.diagnostic-flat")"
+  case "$flat" in
+    *"Error: Unbound $kind \"$symbol\""*) ;;
+    *) echo "$name did not bind its diagnostic to unbound $kind $symbol" >&2; return 1 ;;
+  esac
+}
+
+# A source echo containing both nominal names must not satisfy the diagnostic
+# oracle when the actual compiler diagnostic reports an unrelated error.
+printf '%s\n' \
+  'let cast (value : Cabol_family_evidence.Language_id.t) : Cabol_family_evidence.Language_version.t = value' \
+  'Error: Unbound value unrelated' > "$workdir/echo-decoy.log"
+awk '
+  /^[[:space:]]*Error:/ { in_diagnostic=1 }
+  in_diagnostic { print }
+' "$workdir/echo-decoy.log" | tr '\n' ' ' | sed -E 's/[[:space:]]+/ /g' \
+  > "$workdir/echo-decoy.diagnostic-flat"
+if assert_type_mismatch_diagnostic echo-decoy \
+    Cabol_family_evidence.Language_id.t \
+    Cabol_family_evidence.Language_version.t 2>/dev/null; then
+  echo 'echoed source satisfied the diagnostic-only nominal oracle' >&2
+  exit 1
+fi
 
 nominal_modules=(Language_id Language_version Route_profile_id Cell_id Purpose Operation Specialization_id Sha256_hex)
 nominal_count=0
@@ -150,12 +224,9 @@ for ((left_index = 0; left_index < ${#nominal_modules[@]}; left_index++)); do
     right="${nominal_modules[$right_index]}"
     source="$workdir/nominal_${left}_${right}.ml"
     printf '%s\n' "let cast (value : Cabol_family_evidence.$left.t) : Cabol_family_evidence.$right.t = value" > "$source"
-    assert_compile_negative "nominal_${left}_${right}" "$source" \
-      'Error: (The value|This expression has type)'
-    grep -Eq 'Error: (The value|This expression has type)' "$workdir/nominal_${left}_${right}.log"
-    grep -Eq "has type .*Cabol_family_evidence\\.$left\\.t" "$workdir/nominal_${left}_${right}.log"
-    grep -Eq 'expected of type' "$workdir/nominal_${left}_${right}.log"
-    grep -Eq "Cabol_family_evidence\\.$right\\.t" "$workdir/nominal_${left}_${right}.log"
+    assert_compile_negative "nominal_${left}_${right}" "$source"
+    assert_type_mismatch_diagnostic "nominal_${left}_${right}" \
+      "Cabol_family_evidence.$left.t" "Cabol_family_evidence.$right.t"
     nominal_count=$((nominal_count + 1))
   done
 done
@@ -175,10 +246,9 @@ alias_count=0
 for module in "${nominal_modules[@]}"; do
   source="$workdir/alias_${module}.ml"
   printf '%s\n' "let cast (value : string) : Cabol_family_evidence.$module.t = value" > "$source"
-  assert_compile_negative "alias_${module}" "$source" 'Error: (The value|This expression has type)'
-  grep -Eq 'has type .*string|of type .*string' "$workdir/alias_${module}.log"
-  grep -Eq 'expected of type' "$workdir/alias_${module}.log"
-  grep -Eq "Cabol_family_evidence\\.$module\\.t" "$workdir/alias_${module}.log"
+  assert_compile_negative "alias_${module}" "$source"
+  assert_type_mismatch_diagnostic "alias_${module}" string \
+    "Cabol_family_evidence.$module.t"
   alias_count=$((alias_count + 1))
 done
 test "$alias_count" = 8
@@ -193,13 +263,13 @@ for spec in \
   IFS='|' read -r name type field <<< "$spec"
   projection="$workdir/project_${name}.ml"
   printf '%s\n' "let project (value : $type) = value.$field" > "$projection"
-  assert_compile_negative "project_${name}" "$projection" 'Unbound record field|abstract type'
-  grep -Eq 'Unbound record field|abstract type' "$workdir/project_${name}.log"
+  assert_compile_negative "project_${name}" "$projection"
+  assert_unbound_diagnostic "project_${name}" 'record field' "$field"
   projection_count=$((projection_count + 1))
   construction="$workdir/construct_${name}.ml"
   printf '%s\n' "let construct : $type = { $field = Obj.magic () }" > "$construction"
-  assert_compile_negative "construct_${name}" "$construction" 'Unbound record field|abstract type'
-  grep -Eq 'Unbound record field|abstract type' "$workdir/construct_${name}.log"
+  assert_compile_negative "construct_${name}" "$construction"
+  assert_unbound_diagnostic "construct_${name}" 'record field' "$field"
   construction_count=$((construction_count + 1))
 done
 test "$projection_count" = 4
@@ -209,8 +279,9 @@ create_count=0
 for module in "${nominal_modules[@]}"; do
   source="$workdir/create_${module}.ml"
   printf '%s\n' "let _ = Cabol_family_evidence.$module.create" > "$source"
-  assert_compile_negative "create_${module}" "$source" 'Unbound value'
-  grep -Eq 'Unbound value.*create' "$workdir/create_${module}.log"
+  assert_compile_negative "create_${module}" "$source"
+  assert_unbound_diagnostic "create_${module}" value \
+    "Cabol_family_evidence.$module.create"
   create_count=$((create_count + 1))
 done
 for spec in \
@@ -221,26 +292,26 @@ for spec in \
   IFS='|' read -r name text <<< "$spec"
   source="$workdir/$name.ml"
   printf '%s\n' "$text" > "$source"
-  assert_compile_negative "$name" "$source" 'Unbound value'
-  grep -Eq 'Unbound value.*create' "$workdir/$name.log"
+  assert_compile_negative "$name" "$source"
+  assert_unbound_diagnostic "$name" value "${text#* = }"
   create_count=$((create_count + 1))
 done
 test "$create_count" = 12
 
 surface_count=0
 for spec in \
-  'private_core|module _ = Cabol_family_evidence.Core|Unbound module' \
-  'functor_make|module _ = Cabol_family_evidence.Make|Unbound module' \
-  'registry|let _ = Cabol_family_evidence.Route_authority.registry|Unbound value' \
-  'production_authority|let _ = Cabol_family_evidence.production_authority|Unbound value' \
-  'set_registry|let _ = Cabol_family_evidence.Route_authority.set_registry|Unbound value' \
-  'digest_json|let _ = Cabol_family_evidence.digest_json|Unbound value' \
-  'digest_dictionary|let _ = Cabol_family_evidence.digest_dictionary|Unbound value'; do
-  IFS='|' read -r name text expected <<< "$spec"
+  'private_core|module _ = Cabol_family_evidence.Core|module|Cabol_family_evidence.Core' \
+  'functor_make|module _ = Cabol_family_evidence.Make|module|Cabol_family_evidence.Make' \
+  'registry|let _ = Cabol_family_evidence.Route_authority.registry|value|Cabol_family_evidence.Route_authority.registry' \
+  'production_authority|let _ = Cabol_family_evidence.production_authority|value|Cabol_family_evidence.production_authority' \
+  'set_registry|let _ = Cabol_family_evidence.Route_authority.set_registry|value|Cabol_family_evidence.Route_authority.set_registry' \
+  'digest_json|let _ = Cabol_family_evidence.digest_json|value|Cabol_family_evidence.digest_json' \
+  'digest_dictionary|let _ = Cabol_family_evidence.digest_dictionary|value|Cabol_family_evidence.digest_dictionary'; do
+  IFS='|' read -r name text kind symbol <<< "$spec"
   source="$workdir/$name.ml"
   printf '%s\n' "$text" > "$source"
-  assert_compile_negative "$name" "$source" "$expected"
-  grep -Eq "$expected" "$workdir/$name.log"
+  assert_compile_negative "$name" "$source"
+  assert_unbound_diagnostic "$name" "$kind" "$symbol"
   surface_count=$((surface_count + 1))
 done
 test "$surface_count" = 7

@@ -6,6 +6,29 @@ module R = F.Receipt_r1
 let compact =
   "{\"schema\":\"cabol.family.receipt-identity\",\"format_version\":1,\"language_id\":\"pascard\",\"language_version\":\"0.1.0-rc1\",\"route_profile_id\":\"pascard.provisional.syntax-only\",\"cell_id\":\"native-showcase\",\"purpose\":\"spending\",\"operation\":\"compile\",\"specialization_id\":null,\"route_profile_sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\"}"
 
+let exact_identity_transcript =
+  Bytes.of_string
+    ("cabol.family.receipt-identity/v1\x00"
+    ^ "\x00\x00\x00\x00\x00\x00\x00\x0eformat_version"
+    ^ "\x00\x00\x00\x00\x00\x00\x00\x011"
+    ^ "\x00\x00\x00\x00\x00\x00\x00\x0blanguage_id"
+    ^ "\x00\x00\x00\x00\x00\x00\x00\x07pascard"
+    ^ "\x00\x00\x00\x00\x00\x00\x00\x10language_version"
+    ^ "\x00\x00\x00\x00\x00\x00\x00\x090.1.0-rc1"
+    ^ "\x00\x00\x00\x00\x00\x00\x00\x10route_profile_id"
+    ^ "\x00\x00\x00\x00\x00\x00\x00\x1fpascard.provisional.syntax-only"
+    ^ "\x00\x00\x00\x00\x00\x00\x00\x07cell_id"
+    ^ "\x00\x00\x00\x00\x00\x00\x00\x0fnative-showcase"
+    ^ "\x00\x00\x00\x00\x00\x00\x00\x07purpose"
+    ^ "\x00\x00\x00\x00\x00\x00\x00\x08spending"
+    ^ "\x00\x00\x00\x00\x00\x00\x00\x09operation"
+    ^ "\x00\x00\x00\x00\x00\x00\x00\x07compile"
+    ^ "\x00\x00\x00\x00\x00\x00\x00\x0especialization"
+    ^ "\x00\x00\x00\x00\x00\x00\x00\x04none"
+    ^ "\x00\x00\x00\x00\x00\x00\x00\x14route_profile_sha256"
+    ^ "\x00\x00\x00\x00\x00\x00\x00\x40"
+    ^ "0000000000000000000000000000000000000000000000000000000000000000")
+
 let positive_cases = ref 0
 let negative_cases = ref 0
 let nominal_swap_cases = ref 0
@@ -13,14 +36,16 @@ let nominal_swap_cases = ref 0
 let fail_case case_name format =
   Printf.ksprintf (fun message -> assert_failure (case_name ^ ": " ^ message)) format
 
-let parse_case case_name text =
-  match R.parse_raw (Bytes.of_string text) with
+let parse_bytes_case case_name raw =
+  match R.parse_raw raw with
   | Ok parsed ->
       incr positive_cases;
       parsed
   | Error error ->
       fail_case case_name "parse failed at %s: %s" (R.error_path error)
         (R.error_message error)
+
+let parse_case case_name text = parse_bytes_case case_name (Bytes.of_string text)
 
 let has_raw_control text =
   String.exists (fun character -> Char.code character < 0x20) text
@@ -119,6 +144,11 @@ let with_field key value text =
   field (json_quote key ^ ":" ^ field_value key) (json_quote key ^ ":" ^ value) text
 
 let assert_no_authority case_name parsed raw =
+  assert_equal ~msg:(case_name ^ ": authority count") 0
+    (F.Route_authority.count ());
+  assert_equal ~msg:(case_name ^ ": authority lookup") None
+    (F.Route_authority.lookup
+       (F.Identity.route_profile_id (R.Parsed.identity parsed)));
   (match R.authorize parsed with
    | Ok _ -> fail_case case_name "authorize accepted with zero authority"
    | Error error ->
@@ -145,9 +175,26 @@ let test_exact_golden _ =
   assert_equal
     "b1b1f57b88020b757edfc86823d51b676484a97f867b2dd77d6af4fef2501b83"
     (F.Sha256_hex.to_string (R.Parsed.identity_sha256 parsed));
-  assert_equal 437 (Bytes.length (R.Parsed.identity_transcript parsed));
-  assert_equal "cabol.family.receipt-identity/v1\000"
-    (Bytes.sub_string (R.Parsed.identity_transcript parsed) 0 33)
+  assert_equal 437 (Bytes.length exact_identity_transcript);
+  assert_equal ~msg:"complete frozen identity transcript" exact_identity_transcript
+    (R.Parsed.identity_transcript parsed)
+
+let test_empty_authority_direct _ =
+  let parsed = parse_case "direct empty authority" compact in
+  let route = F.Identity.route_profile_id (R.Parsed.identity parsed) in
+  assert_equal ~msg:"production authority count" 0 (F.Route_authority.count ());
+  assert_equal ~msg:"production authority lookup" None
+    (F.Route_authority.lookup route);
+  (match R.authorize parsed with
+   | Ok _ -> fail_case "direct empty authority" "authorize accepted"
+   | Error error ->
+       assert_equal ~msg:"direct authorize path" "$.route_profile_id"
+         (R.error_path error));
+  match R.parse_accepted (Bytes.of_string compact) with
+  | Ok _ -> fail_case "direct empty authority" "parse_accepted accepted"
+  | Error error ->
+      assert_equal ~msg:"direct parse_accepted path" "$.route_profile_id"
+        (R.error_path error)
 
 let test_closed_value_matrix _ =
   let cases =
@@ -214,7 +261,7 @@ let test_whitespace_and_identity _ =
 
 let test_copies_and_padding _ =
   let input = Bytes.of_string compact in
-  let parsed = parse_case "caller input copy" (Bytes.to_string input) in
+  let parsed = parse_bytes_case "caller input copy" input in
   Bytes.set input 0 'X';
   assert_equal compact (Bytes.to_string (R.Parsed.raw_bytes parsed));
   let raw = R.Parsed.raw_bytes parsed in
@@ -324,6 +371,16 @@ let test_type_and_phase_precedence _ =
   List.iter
     (fun (case_name, key, value, path) -> expect_error ~message:"must" case_name ~path
        (with_field key value compact)) type_cases;
+  List.iter
+    (fun (case_name, key, value, path) ->
+      let text =
+        compact
+        |> with_field "schema" "\"wrong.schema\""
+        |> with_field key value
+      in
+      expect_error ~message:"must" ("type before invalid schema: " ^ case_name)
+        ~path text)
+    (List.tl type_cases);
   expect_error ~message:"missing receipt field" "missing before type" ~path:"$.schema"
     (with_field "format_version" "\"bad\"" (compact_without "schema"));
   expect_error ~message:"must be a string" "all field types precede schema" ~path:"$.schema"
@@ -342,19 +399,53 @@ let test_type_and_phase_precedence _ =
   expect_error ~message:"unsupported receipt format" "format before nominals" ~path:"$.format_version"
     (with_field "format_version" "2" (with_field "language_id" "\"unknown\"" compact));
   let nominal_cases =
-    [ "nominal language field order", "language_id", "unknown", "$.language_id";
-      "nominal language_version field order", "language_version", "", "$.language_version";
-      "nominal route field order", "route_profile_id", "../bad", "$.route_profile_id";
-      "nominal cell field order", "cell_id", "FC00", "$.cell_id";
-      "nominal purpose field order", "purpose", "SPENDING", "$.purpose";
-      "nominal operation field order", "operation", "RUN", "$.operation";
-      "nominal specialization field order", "specialization_id", "../bad", "$.specialization_id" ]
+    [ "language_id", "unknown", "$.language_id", "invalid language_id";
+      "language_version", "", "$.language_version", "invalid language_version";
+      "route_profile_id", "../bad", "$.route_profile_id", "invalid route_profile_id";
+      "cell_id", "FC00", "$.cell_id", "invalid cell_id";
+      "purpose", "SPENDING", "$.purpose", "invalid purpose";
+      "operation", "RUN", "$.operation", "invalid operation";
+      "specialization_id", "../bad", "$.specialization_id", "invalid specialization_id";
+      "route_profile_sha256", String.make 64 'A', "$.route_profile_sha256",
+        "invalid route_profile_sha256" ]
   in
   List.iter
-    (fun (case_name, key, value, path) ->
-      let text = with_field key (if key = "specialization_id" then json_quote value else json_quote value) compact in
-      expect_error ~message:"invalid" case_name ~path text)
+    (fun (key, value, path, message) ->
+      let text = with_field key (json_quote value) compact in
+      expect_error ~message ("invalid nominal " ^ key) ~path text)
     nominal_cases;
+  let rec nominal_precedence = function
+    | [] -> ()
+    | (earlier_key, earlier_value, earlier_path, earlier_message) :: later ->
+        List.iter
+          (fun (later_key, later_value, _, _) ->
+            let text =
+              compact
+              |> with_field earlier_key (json_quote earlier_value)
+              |> with_field later_key (json_quote later_value)
+            in
+            expect_error ~message:earlier_message
+              (Printf.sprintf "nominal precedence %s before %s" earlier_key later_key)
+              ~path:earlier_path text)
+          later;
+        nominal_precedence later
+  in
+  nominal_precedence nominal_cases;
+  let closed_nominal_cases =
+    [ "language unknown", "language_id", "cobol", "$.language_id", "invalid language_id";
+      "language mixed case", "language_id", "PasCard", "$.language_id", "invalid language_id";
+      "cell unknown", "cell_id", "fc08", "$.cell_id", "invalid cell_id";
+      "cell mixed case", "cell_id", "Fc00", "$.cell_id", "invalid cell_id";
+      "purpose unknown", "purpose", "executing", "$.purpose", "invalid purpose";
+      "purpose mixed case", "purpose", "Spending", "$.purpose", "invalid purpose";
+      "operation unknown", "operation", "run", "$.operation", "invalid operation";
+      "operation mixed case", "operation", "Compile", "$.operation", "invalid operation" ]
+  in
+  List.iter
+    (fun (case_name, key, value, path, message) ->
+      expect_error ~message case_name ~path
+        (with_field key (json_quote value) compact))
+    closed_nominal_cases;
   let format_cases =
     [ "format false", "false", "format_version must be an integer";
       "format float", "1.0", "format_version must be an integer";
@@ -389,6 +480,16 @@ let test_nominal_value_matrix _ =
       "route_profile_sha256", "0000000000000000000000000000000000000000000000000000000000000000" ]
   in
   let field_order = List.map fst slots in
+  let baseline_text =
+    object_text
+      (List.map
+         (fun (field, value) ->
+           match List.assoc_opt field slots with
+           | Some nominal_value -> field, json_quote nominal_value
+           | None -> field, value)
+         field_values)
+  in
+  let baseline = parse_case "nominal swap exact baseline" baseline_text in
   let rec pairs = function
     | [] -> ()
     | (left, left_value) :: rest ->
@@ -424,9 +525,15 @@ let test_nominal_value_matrix _ =
             match invalid_field with
             | None ->
                 let parsed = parse_case (Printf.sprintf "nominal swap %s/%s" left right) text in
-                let baseline = parse_case "nominal swap baseline" compact in
                 assert_bool (Printf.sprintf "nominal swap %s/%s changes identity" left right)
-                  (not (F.Identity.equal (R.Parsed.identity baseline) (R.Parsed.identity parsed)))
+                  (not (F.Identity.equal (R.Parsed.identity baseline) (R.Parsed.identity parsed)));
+                if left <> "specialization_id" && right <> "specialization_id" then
+                  assert_equal
+                    ~msg:(Printf.sprintf "nominal swap %s/%s keeps specialization fixed" left right)
+                    (Option.map F.Specialization_id.to_string
+                       (F.Identity.specialization_id (R.Parsed.identity baseline)))
+                    (Option.map F.Specialization_id.to_string
+                       (F.Identity.specialization_id (R.Parsed.identity parsed)))
             | Some field ->
                 expect_error ~message:"invalid" (Printf.sprintf "nominal swap %s/%s" left right)
                   ~path:("$." ^ field) text)
@@ -562,6 +669,7 @@ let () =
     ("receipt_r1"
     >::: [
            "exact golden" >:: test_exact_golden;
+           "direct empty authority" >:: test_empty_authority_direct;
            "closed language/cell/purpose/operation matrix" >:: test_closed_value_matrix;
            "specialization variants" >:: test_specialization_variants;
            "whitespace, copies, and padding" >:: test_whitespace_and_identity;
