@@ -1,0 +1,77 @@
+{
+  "schema": "cabol.review-provenance/v1",
+  "date": "2026-08-14",
+  "model": "gpt-5.6-sol",
+  "effort": "xhigh",
+  "mode": "read-only",
+  "base": "62afc303bcd59ecc82c1c33d93becb28b9b26471",
+  "reviews": [
+    {
+      "id": "r2-incomplete",
+      "tip": "1791cc4d5fca945263c47a2c4fa152621d6efbb0",
+      "started_at": "2026-08-14T08:37:12Z",
+      "completion": "incomplete-no-final-response",
+      "response": null,
+      "events": {
+        "original_bytes": 345728,
+        "original_sha256": "6e316b56dab223d670222510dcf1e61fc2488bccf5def8dc1b5ed9fa3a2122bf",
+        "turn_completed_present": false,
+        "stored_gzip": "r2-sol-xhigh-incomplete-events.jsonl.gz",
+        "stored_gzip_bytes": 79875,
+        "stored_gzip_sha256": "a1169be5a14876307073c223fd9574145b31aa9bbf071cbe5d936fd6fbc88b90"
+      },
+      "stderr": {
+        "original_bytes": 0,
+        "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "id": "r2-fail",
+      "tip": "1791cc4d5fca945263c47a2c4fa152621d6efbb0",
+      "started_at": "2026-08-14T08:46:37Z",
+      "completion": "turn-completed-verdict-fail",
+      "response": {
+        "stored_path": "r2-sol-xhigh-fail-review.md",
+        "bytes": 6150,
+        "sha256": "5bbcf90e27dd004d5d8cb995faa59d000abf5b5f971a7c326781b243164132a4"
+      },
+      "events": {
+        "original_bytes": 299474,
+        "original_sha256": "b4c5fb332bfed8d4182795a5aaf7b4fd585245eac7534a4147322bb881eb540a",
+        "turn_completed_present": true,
+        "stored_gzip": "r2-sol-xhigh-fail-events.jsonl.gz",
+        "stored_gzip_bytes": 66338,
+        "stored_gzip_sha256": "c95dfc4bb6cafaa4abebab594a1873c6d4899a1509ac2f4e10491b22b6ad8db2"
+      },
+      "stderr": {
+        "original_bytes": 0,
+        "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "id": "r2-post-repair-pass",
+      "tip": "9c2fd55866160d4317f91ada2cf133abe1733481",
+      "completion": "command-exit-0-turn-completed-verdict-pass",
+      "response": {
+        "stored_path": "r2-sol-xhigh-post-repair-pass-review.md",
+        "bytes": 2431,
+        "sha256": "c17b930898576fe267ada629816d46582d8cc134e46324a042240ce08755d9f7"
+      },
+      "events": {
+        "original_bytes": 638340,
+        "original_sha256": "86ba5b6cb5014bdfe59af19357d851bd1366c07f8689c0272d214bd002bb27c3",
+        "turn_completed_present": true,
+        "stored_gzip": "r2-sol-xhigh-post-repair-pass-events.jsonl.gz",
+        "stored_gzip_bytes": 135406,
+        "stored_gzip_sha256": "94f8cf3de2f15366eda6456e3dbd0e22e94ddf7914055741f3db540561251f20"
+      },
+      "stderr": {
+        "original_bytes": 2886,
+        "original_sha256": "220ea67c4916a370e9f52d2949dcdeb02097ac9924a8347807495b223b33c9d3",
+        "stored_gzip": "r2-sol-xhigh-post-repair-pass-stderr.log.gz",
+        "stored_gzip_bytes": 626,
+        "stored_gzip_sha256": "7030760c174b0bfeed6584f6e231b339b009647980b8d279c5d447d76f84bfd8"
+      }
+    }
+  ]
+}

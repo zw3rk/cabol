@@ -30,3 +30,26 @@ equality controls, plus pre-cap allocation and unsafe JSON-path defects. It
 does not establish R1-A0, does not close S-03, and authorizes no route, receipt,
 or parity cell. The final review is preserved verbatim for the next clean-room
 design.
+
+## R2 clean-room implementation and evidence-oracle repair
+
+- Base: `62afc303bcd59ecc82c1c33d93becb28b9b26471`
+- Reviewed product tip: `9c2fd55866160d4317f91ada2cf133abe1733481`
+- Model: `gpt-5.6-sol`, effort `xhigh`, read-only
+- First review attempt: incomplete; no final response and no verdict
+- Second review: `r2-sol-xhigh-fail-review.md`, **FAIL** with seven test-oracle
+  blockers
+- Post-repair review: `r2-sol-xhigh-post-repair-pass-review.md`, **PASS** with
+  no blockers
+- Provenance manifest: `r2-review-provenance.json`
+- Compressed raw event streams: the three `r2-*-events.jsonl.gz` files
+- Compressed nonempty reviewer stderr: `r2-sol-xhigh-post-repair-pass-stderr.log.gz`
+
+The PASS is scoped to R1-A0. It establishes strict typed receipt parsing and a
+literal-empty installed authority boundary. It accepts no route or receipt,
+does not close S-03, and does not promote parity. The frozen parity boundary
+remains exactly `0 example / 16 test-only / 0 absent`.
+
+The reviewer responses are preserved verbatim, including any wording or
+heading typo. The JSON manifest records byte counts and SHA-256 digests for the
+original raw files and the stored deterministic gzip files.
