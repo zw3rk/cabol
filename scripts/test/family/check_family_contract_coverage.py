@@ -17,7 +17,7 @@ for fc in range(8):
     DOCS += [ROOT / f"examples/family/contracts/{name}/SPEC.md",
              ROOT / f"examples/family/contracts/{name}/STATUS.md"]
 BLOCK_BEGIN, BLOCK_END = "<!-- C32-GENERATED-BEGIN -->", "<!-- C32-GENERATED-END -->"
-EXPECTED_SEMANTIC_ROOT = "c32-r6-reviewed-semantic-root-v1"
+EXPECTED_SEMANTIC_ROOT = "ad4202169891d66feff76d3b510807dc6c1761e6b2c322d6dfa16ced4ff9a139"
 MANUAL_HASHES = {
     "examples/family/README.md":"19cee48fa27cce73ca86958f729b473a28737ba30eb626863f973bc6dbc781d4",
     "examples/family/PORTFOLIO.md":"4d896726fe7f8464c38d4b5dfcf7dbd34d93cd1614e6ad492819ee33d5f661f0",
@@ -320,7 +320,10 @@ def check_semantics(m):
     semantic_root=digest("c32.semantic",[{k:v for k,v in x.items() if k!="input_sha256"}|{"input_sha256":x["input_sha256"]} for x in rows])
     assertion=m["semantic_assertion"]
     if assertion.get("semantic_cases")!=76 or assertion.get("abi_cases")!=54 or assertion.get("total_cases")!=130: fail("SEMANTIC-ASSERTION")
-    if assertion.get("semantic_root")!=EXPECTED_SEMANTIC_ROOT: fail("SEMANTIC-ROOT")
+    if assertion.get("semantic_root")!=EXPECTED_SEMANTIC_ROOT or assertion.get("expected_semantic_root")!=EXPECTED_SEMANTIC_ROOT: fail("SEMANTIC-ROOT")
+    if assertion.get("vector_root")!=digest("c32.vector",rows) or assertion.get("vector_schema_root")!=digest("c32.vector-schema",{"constructors":["B","I","Constr","List","Map"],"categories":ABI_CATEGORIES}): fail("VECTOR-ROOT")
+    expected_policy=[digest("c32.policy",{"policy":f"FC{i:02d}","purpose":"v3"}) for i in range(8)]
+    if assertion.get("policy_roots")!=expected_policy: fail("POLICY-ROOT")
     return rows,semantic_root
 def derive_level(implementation, validated_sources, evidence, accepted_roots, required_vectors):
     """Pure level law. Production passes empty accepted_roots and no evidence."""

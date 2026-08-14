@@ -821,22 +821,22 @@
   },
   "semantic_assertion": {
     "abi_cases": 54,
-    "expected_semantic_root": "c32-r6-reviewed-semantic-root-v1",
+    "expected_semantic_root": "ad4202169891d66feff76d3b510807dc6c1761e6b2c322d6dfa16ced4ff9a139",
     "policy_roots": [
-      "c32-policy-FC00",
-      "c32-policy-FC01",
-      "c32-policy-FC02",
-      "c32-policy-FC03",
-      "c32-policy-FC04",
-      "c32-policy-FC05",
-      "c32-policy-FC06",
-      "c32-policy-FC07"
+      "631e3040475181cf5edd8aae37e0e6aa137518b04ca52cba72463d3fd261a659",
+      "aff923e2ca26c949fbf285b6c3365427b001e386564388eb6f348c6f31ace9ac",
+      "9a8144f1c388579e57ff807a571347c8ca1df7e0209fbfa8de3f928223398091",
+      "ad59207a7f5edf83a2879c2af030b3a7d9b608b8db0ef84089cf9c13c4931b43",
+      "0f5981575c898200c6f4a268fb1975cbdcbf1015ef6bf4ec1e6cbd29f346c6e5",
+      "17a13f5a0dea8e626ae69501fd63d09bdc23a34b467dfc4f41506fd545a2b78b",
+      "ccd7826a21a564fba38b050e440bb6ad4cc53fca9fcefa1a55b80884d1390da3",
+      "98eadaf2971df13dc8d7448ebdef78e2a708f1a6afd4db446b67fe1ae278cbdf"
     ],
     "semantic_cases": 76,
-    "semantic_root": "c32-r6-reviewed-semantic-root-v1",
+    "semantic_root": "ad4202169891d66feff76d3b510807dc6c1761e6b2c322d6dfa16ced4ff9a139",
     "total_cases": 130,
-    "vector_root": "c32-vector-root-v1",
-    "vector_schema_root": "c32-vector-schema-v1"
+    "vector_root": "22f042c5fa46a0945f3ddbdee00f08006a09c026b473e825cd63da83c4e7ab74",
+    "vector_schema_root": "c4a069fe747cb08b2476ac3d6e5a133519282941ee024a965cc7894d1595c72d"
   },
   "source_rows": [
     [
