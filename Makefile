@@ -31,7 +31,23 @@ test: ## Run all tests (dune + compile-examples)
 	@$(MAKE) --no-print-directory test-family-native-identity
 	@$(MAKE) --no-print-directory compile-examples
 
-.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-sha256 test-backend test-common-findlib-link test-receipt-r1 test-receipt-r1-api-boundary test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic examples-adabasic test-adabasic-examples test-karda test-karda-examples examples-karda test-cardalog cardalog examples-cardalog test-frontends test-language-sample-parity-audit test-language-sample-parity test-language-sample-parity-self-test generate-language-sample-parity check-language-sample-parity-generated
+.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-sha256 test-backend test-common-findlib-link test-receipt-r1 test-receipt-r1-api-boundary test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic examples-adabasic test-adabasic-examples test-karda test-karda-examples examples-karda test-cardalog cardalog examples-cardalog test-frontends test-language-sample-parity-audit test-language-sample-parity test-language-sample-parity-self-test generate-language-sample-parity check-language-sample-parity-generated test-family-contract-coverage-audit test-family-contract-coverage-self-test test-family-contract-coverage generate-family-contract-coverage check-family-contract-coverage-generated
+
+test-family-contract-coverage-audit: ## Audit the compact C32 family census
+	@timeout 300 python3 scripts/test/family/check_family_contract_coverage.py --audit
+
+test-family-contract-coverage-self-test: ## Run C32 semantic and structural self-tests
+	@timeout 300 python3 scripts/test/family/check_family_contract_coverage.py --self-test
+	@timeout 300 python3 -m unittest -q scripts/test/family/test_family_contract_coverage.py
+
+test-family-contract-coverage: ## Honest completeness RED: all 32 cells remain L0
+	@timeout 300 python3 scripts/test/family/check_family_contract_coverage.py --completeness || { code=$$?; test $$code -eq 1; echo "Make maps valid incomplete census to exit 2" >&2; exit 2; }
+
+generate-family-contract-coverage: ## Generate the C32 report and bounded document blocks
+	@timeout 300 python3 scripts/test/family/check_family_contract_coverage.py --generate
+
+check-family-contract-coverage-generated: ## Check C32 generated report and document blocks
+	@timeout 300 python3 scripts/test/family/check_family_contract_coverage.py --check-generated
 
 PROPERTY_SEED ?= 0xCAB0
 PROPERTY_FAST_COUNT ?= 24
