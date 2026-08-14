@@ -23,6 +23,7 @@ Then visit http://localhost:8765
 
 - `index.html` — main landing page (already designed)
 - `matrix.html` — honest feature matrix across the CABOL family
+- `portfolio.html` — interactive FC00–FC07 source comparison with language and variant tabs
 - `assets/site.css` — dark slate/cyan theme, sticky header, responsive grid
 - `assets/highlight.js` — syntax highlighting for CABOL family code blocks
 - `README.md` — this file
@@ -35,6 +36,13 @@ Each language is given fair credit for what it supports and clear marking of wha
 ## Matrix Link
 
 [Open the feature matrix](matrix.html) to see the detailed honest self-assessment.
+
+## Contract Comparison
+
+[Open the contract comparison](portfolio.html) to switch between the tracked
+PasCard, AdaBasic, Karda, and CardaLog source for each family contract. The
+page keeps partial and missing ports visible; source presence is not presented
+as public-example qualification.
 
 ## Status Colors
 
