@@ -14,3 +14,8 @@ This dossier preserves the complete, read-only Sol xhigh architecture review tha
 - SHA-256: `94659837084ebc0299c9fd571efbce084c06ee6c6585fb3a1ffc9b55b97b4e47`
 
 The review is evidence, not product acceptance. Luna implementation and independent manager validation remain required. No S-02 claim changes solely because this review exists.
+
+The subsequent two bounded Luna implementation attempts were rejected before
+the Spending checkpoint. See `implementation-attempt-receipt.md` for the exact
+frontier and raw-log digests. Minting was not started, and no product/status
+claim changed.
