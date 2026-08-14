@@ -4,6 +4,17 @@
 
 **Goal:** [`GOAL-FOUR-LANGUAGES-COMPLETE.md`](./GOAL-FOUR-LANGUAGES-COMPLETE.md)
 
+> **2026-08-14 superseding readiness boundary:** the newer
+> [`GOAL-FOUR-LANGUAGE-COMPLETE-CONTRACT-COVERAGE-BEFORE-OPTIMIZATION-2026-08-14.goal`](./GOAL-FOUR-LANGUAGE-COMPLETE-CONTRACT-COVERAGE-BEFORE-OPTIMIZATION-2026-08-14.goal)
+> is open. Its approved breaking decision removes Karda's public tabular
+> dialect and requires native array-language replacements before Karda contract
+> cells can advance. That removal is not implemented yet: the clean-room R5
+> lane stopped before frontend work because ZCode provider authentication
+> failed. See
+> [`karda-no-table-r5-2026-08-14`](../critical-review/karda-no-table-r5-2026-08-14/README.md).
+> Therefore the historical `done` rows below do not claim current 32-cell
+> contract coverage or compliance with the new Karda boundary.
+
 > **Two completion boundaries:** the historical `GOAL-FOUR-LANGUAGES-COMPLETE.md`
 > residual/full-WP boundary remains frozen and closed on its recorded W6–W16
 > evidence. The active
