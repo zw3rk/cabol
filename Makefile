@@ -31,7 +31,7 @@ test: ## Run all tests (dune + compile-examples)
 	@$(MAKE) --no-print-directory test-family-native-identity
 	@$(MAKE) --no-print-directory compile-examples
 
-.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-sha256 test-backend test-common-findlib-link test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic examples-adabasic test-adabasic-examples test-karda test-karda-examples examples-karda test-cardalog cardalog examples-cardalog test-frontends test-language-sample-parity-audit test-language-sample-parity test-language-sample-parity-self-test generate-language-sample-parity check-language-sample-parity-generated
+.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-sha256 test-backend test-common-findlib-link test-receipt-r1 test-receipt-r1-api-boundary test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic examples-adabasic test-adabasic-examples test-karda test-karda-examples examples-karda test-cardalog cardalog examples-cardalog test-frontends test-language-sample-parity-audit test-language-sample-parity test-language-sample-parity-self-test generate-language-sample-parity check-language-sample-parity-generated
 
 PROPERTY_SEED ?= 0xCAB0
 PROPERTY_FAST_COUNT ?= 24
@@ -113,6 +113,13 @@ test-backend: ## Run cabol.backend tests (Mock + compile_from_cps fixtures)
 
 test-common-findlib-link: ## Verify installed cabol.common links for external bytecode/native consumers
 	@timeout 600 bash scripts/test/family/test_common_findlib_link.sh
+
+test-receipt-r1: ## Run strict typed receipt identity tests
+	@timeout 1200 dune build @install test/family/test_receipt_r1.exe
+	@timeout 1200 dune exec test/family/test_receipt_r1.exe -- -runner sequential
+
+test-receipt-r1-api-boundary: ## Verify the installed family-evidence API boundary
+	@timeout 600 bash scripts/test/family/test_receipt_r1_api_boundary.sh
 
 test-kernel: ## Run cabol.kernel unit tests (KERN-001/002a/003/004/005/006/007a/008a/009a)
 	@echo "Running kernel tests (test/kernel)..."

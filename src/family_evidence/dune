@@ -1,0 +1,6 @@
+(library
+ (name cabol_family_evidence)
+ (public_name cabol.family_evidence)
+ (wrapped true)
+ (modules cabol_family_evidence)
+ (libraries cabol.common yojson))
