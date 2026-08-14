@@ -30,6 +30,10 @@ until Spending passed and was not started.
   `07e4b2afe1f9b8fa28e2a890508a5197c53956da527535a010951f1ce67f6177`
 - `stderr.log`: 2,562 bytes, SHA-256
   `a46be62b05255cb86093a9e250606904113c33945cdfb6b795efbe38c5ed8b9a`
+- Preserved `evidence/attempt1/stdout.jsonl.gz`: 210,591 bytes, SHA-256
+  `d335f07ff2556da47b020abc38f3ae3ba3606d974099d04b50014b851e4a2c2b`
+- Preserved `evidence/attempt1/stderr.log.gz`: 845 bytes, SHA-256
+  `776099931d78a1b20d9337441d44ff0c7c297ed09fcfe7de7100c8e6240a0605`
 
 The pass established the original RED behavior, then produced an incomplete
 candidate. Independent review found six failing backend tests, duplicate
@@ -47,6 +51,10 @@ accepted final topology or checkpoint. The candidate was rejected.
   `2b8e56ac14b4ebbc256920da12989e568b40be5ecd089b9bb1109f76486e5015`
 - `stderr.log`: 8,605 bytes, SHA-256
   `704783b1c16c701a03734fc3e18489e1a4d501934079286f176c4588e0309528`
+- Preserved `evidence/attempt2/stdout.jsonl.gz`: 197,564 bytes, SHA-256
+  `f9f39830ccf055ccad99cc8fc33a95e53a7657b7bec6c34e0744f99566984999`
+- Preserved `evidence/attempt2/stderr.log.gz`: 1,967 bytes, SHA-256
+  `ecdc984ffdb020e383be712ce424ef484a3bb416eb50a2537e226e766a32e153`
 
 The pass temporarily reached 25/25 in the focused backend executable and the
 Spending ScriptInfo mutation matrix rejected wrong tags and arities for the
