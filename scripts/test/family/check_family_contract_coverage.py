@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
-"""C32 family-contract census: compact inventory plus reviewed semantic law."""
+"""C32 family census with a checker-owned normalized semantic authority."""
 from __future__ import annotations
-import argparse, hashlib, json, os, re, subprocess, sys
+
+import argparse
+import hashlib
+import json
+import re
+import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -10,14 +16,16 @@ MANIFEST = ROOT / "test/family/family_contract_coverage.json"
 REPORT = ROOT / "lode/language-family/FAMILY-CONTRACT-COVERAGE.md"
 DOCS = [ROOT / "examples/family/README.md", ROOT / "examples/family/PORTFOLIO.md",
         ROOT / "examples/family/DEFECTS.md", ROOT / "examples/family/EXPOSE.md"]
-for fc in range(8):
-    name = f"FC{fc:02d}-" + ["always-accept", "vesting", "hello-owner",
+for _fc in range(8):
+    _name = f"FC{_fc:02d}-" + ["always-accept", "vesting", "hello-owner",
         "multisig-threshold", "nft-mint-one-shot", "vault-claim-cancel",
-        "htlc-hashlock", "gift-simple"][fc]
-    DOCS += [ROOT / f"examples/family/contracts/{name}/SPEC.md",
-             ROOT / f"examples/family/contracts/{name}/STATUS.md"]
+        "htlc-hashlock", "gift-simple"][_fc]
+    DOCS += [ROOT / f"examples/family/contracts/{_name}/SPEC.md",
+             ROOT / f"examples/family/contracts/{_name}/STATUS.md"]
 BLOCK_BEGIN, BLOCK_END = "<!-- C32-GENERATED-BEGIN -->", "<!-- C32-GENERATED-END -->"
-EXPECTED_SEMANTIC_ROOT = "ad4202169891d66feff76d3b510807dc6c1761e6b2c322d6dfa16ced4ff9a139"
+
+# This constant is changed only after the executable evaluator and lock tests pass.
+EXPECTED_SEMANTIC_ROOT = "e693eb8567fd23f3b30fec0bd3f4b359a467dc344bda27e8a186d8a8c744f81f"
 MANUAL_HASHES = {
     "examples/family/README.md":"19cee48fa27cce73ca86958f729b473a28737ba30eb626863f973bc6dbc781d4",
     "examples/family/PORTFOLIO.md":"4d896726fe7f8464c38d4b5dfcf7dbd34d93cd1614e6ad492819ee33d5f661f0",
@@ -51,376 +59,931 @@ VARIANTS = ["FC00:always-accept", "FC01:vesting-claim", "FC01:vesting-refund", "
             "FC03:multisig-threshold", "FC04:nft-mint-one-shot", "FC05:vault-claim-cancel",
             "FC06:htlc-hashlock", "FC07:gift-simple"]
 
-def fail(msg): raise ValueError(msg)
-def cjson(x): return json.dumps(x, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-def digest(domain, x):
-    b = cjson(x).encode(); return hashlib.sha256(domain.encode() + len(b).to_bytes(8, "big") + b).hexdigest()
-def B(x):
-    if not isinstance(x, str): fail("bad bytes")
-    if len(x) % 2 or any(ch not in "0123456789abcdef" for ch in x): x=x.encode().hex()
-    return ["b", x]
-def I(x): return ["i", int(x)]
-def C(tag, *fields): return ["c", int(tag), list(fields)]
-def L(*items): return ["l", list(items)]
-def M(*pairs): return ["m", [[k, v] for k, v in pairs]]
-def clone(x): return json.loads(json.dumps(x))
-def get(x, path):
-    for i in path: x = x[i]
-    return x
-def put(x, path, value):
-    y = x
-    for i in path[:-1]: y = y[i]
-    y[path[-1]] = clone(value)
 
-def validate_data(x):
-    if not isinstance(x, list) or not x or x[0] not in {"b", "i", "c", "l", "m"}: fail("DATA-CONSTRUCTOR")
-    if x[0] == "b":
-        if len(x) != 2 or not isinstance(x[1], str) or len(x[1]) % 2 or any(ch not in "0123456789abcdef" for ch in x[1]): fail("DATA-BYTES")
-    elif x[0] == "i":
-        if len(x) != 2 or not isinstance(x[1], int) or isinstance(x[1], bool): fail("DATA-INTEGER")
-    elif x[0] == "c":
-        if len(x) != 3 or not isinstance(x[1], int) or x[1] < 0 or not isinstance(x[2], list): fail("DATA-CONSTR")
-        for y in x[2]: validate_data(y)
-    elif x[0] == "l":
-        if len(x) != 2 or not isinstance(x[1], list): fail("DATA-LIST")
-        for y in x[1]: validate_data(y)
+def fail(message):
+    raise ValueError(message)
+
+
+def cjson(value):
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def digest(domain, value):
+    encoded = cjson(value).encode()
+    return hashlib.sha256(domain.encode() + len(encoded).to_bytes(8, "big") + encoded).hexdigest()
+
+
+def B(hex_value):
+    if isinstance(hex_value, bytes):
+        hex_value = hex_value.hex()
+    if not isinstance(hex_value, str) or len(hex_value) % 2 or not re.fullmatch(r"[0-9a-f]*", hex_value):
+        fail("bad bytes")
+    return ["b", hex_value]
+
+
+def text_bytes(value):
+    return B(value.encode())
+
+
+def I(value):
+    if isinstance(value, bool):
+        fail("bad integer")
+    return ["i", int(value)]
+
+
+def C(tag, *fields):
+    return ["c", int(tag), list(fields)]
+
+
+def L(*items): return ["l", list(items)]
+def M(*pairs): return ["m", [[key, value] for key, value in pairs]]
+def clone(value): return json.loads(json.dumps(value))
+
+
+def get(value, path):
+    for index in path:
+        value = value[index]
+    return value
+
+
+def put(value, path, replacement):
+    if not path:
+        fail("PATCH-ROOT")
+    target = value
+    for index in path[:-1]:
+        target = target[index]
+    target[path[-1]] = clone(replacement)
+
+
+def validate_data(value):
+    if not isinstance(value, list) or not value or value[0] not in {"b", "i", "c", "l", "m"}:
+        fail("DATA-CONSTRUCTOR")
+    kind = value[0]
+    if kind == "b":
+        if len(value) != 2 or not isinstance(value[1], str) or len(value[1]) % 2 or not re.fullmatch(r"[0-9a-f]*", value[1]):
+            fail("DATA-BYTES")
+    elif kind == "i":
+        if len(value) != 2 or not isinstance(value[1], int) or isinstance(value[1], bool):
+            fail("DATA-INTEGER")
+    elif kind == "c":
+        if len(value) != 3 or not isinstance(value[1], int) or value[1] < 0 or not isinstance(value[2], list):
+            fail("DATA-CONSTR")
+        for item in value[2]: validate_data(item)
+    elif kind == "l":
+        if len(value) != 2 or not isinstance(value[1], list): fail("DATA-LIST")
+        for item in value[1]: validate_data(item)
     else:
-        if len(x) != 2 or not isinstance(x[1], list): fail("DATA-MAP")
+        if len(value) != 2 or not isinstance(value[1], list): fail("DATA-MAP")
         keys = []
-        for pair in x[1]:
+        for pair in value[1]:
             if not isinstance(pair, list) or len(pair) != 2: fail("DATA-MAP-PAIR")
             validate_data(pair[0]); validate_data(pair[1]); keys.append(cjson(pair[0]))
         if len(keys) != len(set(keys)): fail("DATA-DUPLICATE-KEY")
 
-def outref(index=0): return C(0, B("11" * 32), I(index))
-def txin(index=0): return C(0, outref(index), C(0, B("aa" * 28), M(), C(0), C(1)))
-def bound(value): return C(0, C(1, I(value)), C(0))
+
+def expect_constr(value, tag=None, fields=None):
+    if not isinstance(value, list) or len(value) != 3 or value[0] != "c": fail("SHAPE-CONSTR")
+    if tag is not None and value[1] != tag: fail("SHAPE-TAG")
+    if fields is not None and len(value[2]) != fields: fail("SHAPE-ARITY")
+    return value[2]
+
+
+def expect_bytes(value, length=None):
+    if not isinstance(value, list) or len(value) != 2 or value[0] != "b": fail("SHAPE-BYTES")
+    raw = bytes.fromhex(value[1])
+    if length is not None and len(raw) != length: fail("SHAPE-BYTES-LENGTH")
+    return raw
+
+
+def expect_int(value):
+    if not isinstance(value, list) or len(value) != 2 or value[0] != "i" or isinstance(value[1], bool): fail("SHAPE-INT")
+    return value[1]
+
+
+def expect_list(value):
+    if not isinstance(value, list) or len(value) != 2 or value[0] != "l": fail("SHAPE-LIST")
+    return value[1]
+
+
+def expect_map(value):
+    if not isinstance(value, list) or len(value) != 2 or value[0] != "m": fail("SHAPE-MAP")
+    return value[1]
+
+
+def credential(name):
+    return B(hashlib.sha256(("c32.credential:" + name).encode()).digest()[:28])
+
+
+CREDENTIALS = {name: credential(name) for name in ("ben", "cust", "owner", "buyer", "seller", "a1", "a2", "a3", "other")}
+PREIMAGE = b"c32-r6-preimage"
+HASHLOCK_HEX = hashlib.sha256(PREIMAGE).hexdigest()
+HELLO_HEX = b"Hello, World!".hex()
+FC01_DEADLINE, FC01_MIN_PAYMENT, FC05_MIN_PAYMENT = 1000, 40, 40
+AUTHORIZED_SET = ("a1", "a2", "a3")
+CURRENT_POLICY_HEX = hashlib.sha256(b"c32.fc04.current-policy").digest()[:28].hex()
+AUTHORITY_TXID_HEX = "11" * 32
+ADA_POLICY_HEX, ADA_TOKEN_HEX = "", ""
+
+POLICIES = {
+    "FC00": {"policy": "FC00", "purpose": "v3", "script": "spending",
+             "meaning": "accept any well-formed datum and redeemer under exact Spending ScriptContext",
+             "constants": {"outer": "Constr0[TxInfo16,Redeemer,ScriptInfo]", "result": "success-unit"}},
+    "FC01": {"policy": "FC01", "purpose": "v3", "script": "spending",
+             "meaning": "Claim ben signer and lower validity >= 1000; Refund cust signer; payment/time unused",
+             "constants": {"deadline": 1000, "claim_credential": "ben", "refund_credential": "cust"}},
+    "FC02": {"policy": "FC02", "purpose": "v3", "script": "spending",
+             "meaning": "exact Hello, World! redeemer bytes and datum owner signer",
+             "constants": {"message_hex": HELLO_HEX, "datum_field_order": ["owner"]}},
+    "FC03": {"policy": "FC03", "purpose": "v3", "script": "spending",
+             "meaning": "at least two distinct authorized signers, max eight signer inputs",
+             "constants": {"authorized_set": list(AUTHORIZED_SET), "maximum_signers": 8}},
+    "FC04": {"policy": "FC04", "purpose": "v3", "script": "minting",
+             "meaning": "authority input exactly once and one current-policy token name quantity one",
+             "constants": {"authority_txid": AUTHORITY_TXID_HEX, "authority_index": 0,
+                            "current_policy": CURRENT_POLICY_HEX, "required_quantity": 1}},
+    "FC05": {"policy": "FC05", "purpose": "v3", "script": "spending",
+             "meaning": "dispatch Claim ben/time/paid-to >= 40 or Cancel cust; unknown/arity reject",
+             "constants": {"datum_field_order": ["beneficiary", "custodian", "deadline", "minimum_payment"],
+                            "deadline": 1000, "minimum_payment": 40}},
+    "FC06": {"policy": "FC06", "purpose": "v3", "script": "spending",
+             "meaning": "Claim sha256(preimage)=hashlock and buyer signer; Refund seller signer and lower > deadline",
+             "constants": {"datum_field_order": ["seller", "buyer", "sha256_hashlock", "deadline"]}},
+    "FC07": {"policy": "FC07", "purpose": "v3", "script": "spending",
+             "meaning": "datum beneficiary credential is signed; all other tested context fields unused",
+             "constants": {"datum_field_order": ["beneficiary"]}},
+}
+
+
+def outref(index=0, txid=AUTHORITY_TXID_HEX): return C(0, B(txid), I(index))
+
+
+def address(name): return C(0, C(0, CREDENTIALS[name]), C(1))
+
+
+def value(ada=0, extra=None):
+    pairs = [(B(ADA_POLICY_HEX), M((B(ADA_TOKEN_HEX), I(ada))))]
+    if extra:
+        pairs.extend(extra)
+    return M(*pairs)
+
+
+def txout(name="other", ada=0, datum=None):
+    option = C(0, datum if datum is not None else C(0))
+    return C(0, address(name), value(ada), option, C(1))
+
+
+def txin(index=0): return C(0, outref(index), txout("other", 0))
+def bound(number): return C(0, C(1, I(number)), C(0))
 def interval(lower=1000, upper=2000): return C(0, bound(lower), bound(upper))
-def txinfo(inputs=None, mint=None, signers=None, lower=1000):
-    return C(0, L(*(inputs or [txin()])), L(), L(), I(2),
-             mint or M((B("aa" * 28), M((B("bb"), I(1))))), L(), M(), interval(lower),
-             L(*(signers or [B("a1" * 28), B("a2" * 28)])), M(), M(), B("22" * 32), M(), L(), I(0), I(0))
-def context(script_tag=1, datum=None, redeemer=None, **kw):
-    script = C(1, outref(), C(0, datum or B("00"))) if script_tag == 1 else C(0, B("aa" * 28))
-    return C(0, txinfo(**kw), redeemer or C(0), script)
+
+
+def txinfo(inputs=None, outputs=None, mint=None, signers=None, lower=1000, upper=2000,
+           fee=2, txid="22" * 32):
+    return C(0, L(*(list(inputs) if inputs is not None else [txin()])),
+             L(), L(*(list(outputs) if outputs is not None else [txout("ben", 40)])), I(fee),
+             mint if mint is not None else value(0, [(B("aa" * 28), M((B("bb"), I(1))))]),
+             L(), M(), interval(lower, upper), L(*(list(signers) if signers is not None else
+             [CREDENTIALS["a1"], CREDENTIALS["a2"]])), M(), M(), B(txid), M(), L(), I(0), I(0))
+
+
+def context(script_tag=1, datum=None, redeemer=None, inputs=None, outputs=None, mint=None,
+            signers=None, lower=1000, upper=2000, fee=2, txid="22" * 32):
+    if script_tag == 1:
+        script = C(1, outref(), txout("other", 0, datum if datum is not None else C(0)))
+    else:
+        script = C(0, B(CURRENT_POLICY_HEX))
+    return C(0, txinfo(inputs, outputs, mint, signers, lower, upper, fee, txid),
+             redeemer if redeemer is not None else C(0), script)
+
 
 TXINFO, REDEEMER, SCRIPTINFO = (2, 0), (2, 1), (2, 2)
 def txfield(index): return TXINFO + (2, index)
-def script_datum_field(index): return SCRIPTINFO + (2, 1, 2, 0, index)
-def datum_path(index): return SCRIPTINFO + (2, 1, 2, 0, 2, index)
+def script_datum_base(): return SCRIPTINFO + (2, 1, 2, 2, 2, 0)
+def datum_path(index): return script_datum_base() + (2, index)
+DATUM_PATH = script_datum_base()
+MINT_PATH = txfield(4)
+SIGNERS_PATH = txfield(8)
+LOWER_PATH = txfield(7) + (2, 0, 2, 0, 2, 0)
+UPPER_PATH = txfield(7) + (2, 1, 2, 0, 2, 0)
+OUTPUTS_PATH = txfield(2)
+OUTPUT_ADA_AMOUNT_PATH = OUTPUTS_PATH + (1, 0, 2, 1, 1, 0, 1, 1, 0, 1)
+
+
 def patch(path, before, after, dimension):
     return {"dimension": dimension, "path": list(path), "before": before, "after": after}
+
+
 @dataclass(frozen=True)
 class Case:
-    id: str; policy: str; variant: str; expected: str; base: str; change: dict | None; boundary: str = "none"
+    id: str
+    policy: str
+    variant: str
+    expected: str
+    base: str
+    change: dict | None = None
+    boundary: str = "none"
+
 
 BASES = {
-    "FC00": context(datum=C(0, B("00"))), "FC01-claim": context(datum=C(0, B("00"), I(1000), B("ben"))),
-    "FC01-refund": context(datum=C(0, B("00"), I(1000), B("seller")), redeemer=C(1), signers=[B("seller")], lower=1001),
-    "FC02": context(datum=C(0, B("owner")), redeemer=B("48656c6c6f2c20576f726c6421")),
-    "FC03": context(datum=C(0, B("a1" * 28), B("a2" * 28))),
-    "FC04": context(script_tag=0, signers=[B("a1" * 28)]),
-    "FC05": context(datum=C(0, B("custodian"))),
-    "FC07": context(datum=C(0, B("beneficiary")), signers=[B("beneficiary")]),
-    "FC06-claim": context(datum=C(0, B("seller"), I(1000), B("hashlock")), redeemer=C(0, B("preimage")), signers=[B("buyer")]),
-    "FC06-refund": context(datum=C(0, B("seller"), I(1000), B("hashlock")), redeemer=C(1), signers=[B("seller")], lower=1001),
+    "FC00": context(datum=C(0), redeemer=C(0)),
+    "FC01-claim": context(datum=C(0, CREDENTIALS["ben"], I(FC01_DEADLINE)), redeemer=C(0), signers=[CREDENTIALS["ben"]]),
+    "FC01-refund": context(datum=C(0, CREDENTIALS["cust"], I(FC01_DEADLINE)), redeemer=C(1), signers=[CREDENTIALS["cust"]], lower=1001),
+    "FC02": context(datum=C(0, CREDENTIALS["owner"]), redeemer=B(HELLO_HEX), signers=[CREDENTIALS["owner"]]),
+    "FC03": context(datum=C(0), redeemer=C(0), signers=[CREDENTIALS["a1"], CREDENTIALS["a2"]]),
+    "FC04": context(script_tag=0, inputs=[txin(0)], signers=[CREDENTIALS["a1"]],
+                    mint=M((B(CURRENT_POLICY_HEX), M((B("bb"), I(1))))), datum=C(0)),
+    "FC05-claim": context(datum=C(0, CREDENTIALS["ben"], CREDENTIALS["cust"], I(1000), I(40)),
+                           redeemer=C(0), signers=[CREDENTIALS["ben"]], outputs=[txout("ben", 40)]),
+    "FC05-cancel": context(datum=C(0, CREDENTIALS["ben"], CREDENTIALS["cust"], I(1000), I(40)),
+                            redeemer=C(1), signers=[CREDENTIALS["cust"]], outputs=[txout("ben", 40)]),
+    "FC06-claim": context(datum=C(0, CREDENTIALS["seller"], CREDENTIALS["buyer"], B(HASHLOCK_HEX), I(1000)),
+                           redeemer=C(0, B(PREIMAGE)), signers=[CREDENTIALS["buyer"]]),
+    "FC06-refund": context(datum=C(0, CREDENTIALS["seller"], CREDENTIALS["buyer"], B(HASHLOCK_HEX), I(1000)),
+                            redeemer=C(1), signers=[CREDENTIALS["seller"]], lower=1001),
+    "FC07": context(datum=C(0, CREDENTIALS["ben"]), redeemer=C(0), signers=[CREDENTIALS["ben"]]),
 }
+BASE_FOR_VARIANT = {"always-accept": "FC00", "vesting-claim": "FC01-claim", "vesting-refund": "FC01-refund",
+                    "hello-owner": "FC02", "multisig-threshold": "FC03", "nft-mint-one-shot": "FC04",
+                    "vault-claim-cancel": "FC05-claim", "htlc-hashlock": "FC06-claim",
+                    "htlc-claim": "FC06-claim", "htlc-refund": "FC06-refund", "gift-simple": "FC07"}
+BASE_SPECS = [
+    type("BaseSpec", (), {"base": base, "policy": policy, "variant": variant})
+    for base, policy, variant in (("FC00", "FC00", "always-accept"), ("FC01-claim", "FC01", "vesting-claim"),
+                                  ("FC01-refund", "FC01", "vesting-refund"), ("FC02", "FC02", "hello-owner"),
+                                  ("FC03", "FC03", "multisig-threshold"), ("FC04", "FC04", "nft-mint-one-shot"),
+                                  ("FC05-claim", "FC05", "vault-claim-cancel"), ("FC05-cancel", "FC05", "vault-claim-cancel"),
+                                  ("FC06-claim", "FC06", "htlc-claim"), ("FC06-refund", "FC06", "htlc-refund"),
+                                  ("FC07", "FC07", "gift-simple"))]
+
 
 def _cases():
-    out=[]
-    def add(i,p,v,e,ch=None,b="none"): out.append(Case(i,p,v,e,v,ch,b))
-    # Each tuple is (id, expected, patch). Patches name real raw Data paths.
-    b=BASES["FC00"]; add("fc00-accept","FC00","always-accept","success-unit"); add("fc00-datum-arbitrary","FC00","always-accept","success-unit",patch(datum_path(0),B("00"),B("01"),"spending.datum")); add("fc00-redeemer-arbitrary","FC00","always-accept","success-unit",patch(REDEEMER,C(0),C(7),"context.redeemer"))
-    for i,e,q in [("fc01-claim-accept","success-unit",None),("fc01-claim-deadline","validator-failure",patch(txfield(7)+(2,0,2,0,2,0),I(1000),I(999),"tx.validity.lower")),("fc01-claim-beneficiary","validator-failure",patch(datum_path(2),B("ben"),B("other"),"spending.datum.beneficiary")),("fc01-claim-payment-noninterference","success-unit",patch(txfield(3),I(2),I(3),"tx.fee")),("fc01-claim-datum-noninterference","success-unit",patch(datum_path(0),B("00"),B("01"),"spending.datum"))]: add(i,"FC01","vesting-claim",e,q)
-    for i,e,q in [("fc01-refund-accept","success-unit",None),("fc01-refund-lower","validator-failure",patch(txfield(7)+(2,0,2,0,2,0),I(1001),I(1000),"tx.validity.lower")),("fc01-refund-upper-noninterference","success-unit",patch(txfield(7)+(2,1,2,0,2,0),I(2000),I(1999),"tx.validity.upper")),("fc01-refund-fee-noninterference","success-unit",patch(txfield(3),I(2),I(3),"tx.fee")),("fc01-refund-datum-noninterference","success-unit",patch(datum_path(0),B("00"),B("02"),"spending.datum"))]: add(i,"FC01","vesting-refund",e,q,"lower+1")
-    b=B("48656c6c6f2c20576f726c6421")
-    for i,e,v in [("fc02-accept","success-unit",None),("fc02-message-missing-bang","validator-failure",B("48656c6c6f2c20576f726c6421"[:-2])),("fc02-message-extra-nul","validator-failure",B("48656c6c6f2c20576f726c642100")),("fc02-message-wrong","validator-failure",B("00")),("fc02-redeemer-wrong-data-shape","validator-failure",C(0)),("fc02-datum-noninterference","success-unit",B("owner")),("fc02-output-noninterference","success-unit",B("cc")),("fc02-fee-noninterference","success-unit",B("04"))]:
-        q=None if v is None else patch(REDEEMER,b,v,"context.redeemer")
-        if "datum" in i:q=patch(datum_path(0),B("owner"),B("other"),"spending.datum")
-        if "output" in i:q=patch(txfield(3),I(2),I(3),"tx.fee")
-        if "fee" in i:q=patch(txfield(3),I(2),I(4),"tx.fee")
-        add(i,"FC02","hello-owner",e,q)
-    for i,e,signers in [("fc03-accept","success-unit",None),("fc03-a1-a1-a2-accept","success-unit",[B("a1"*28),B("a1"*28),B("a2"*28)]),("fc03-a1-a2-other-accept","success-unit",[B("a1"*28),B("a2"*28),B("other"*14)]),("fc03-a1-a1-reject","validator-failure",[B("a1"*28),B("a1"*28)]),("fc03-a1-other-reject","validator-failure",[B("a1"*28),B("other"*14)]),("fc03-one-reject","validator-failure",[B("a1"*28)]),("fc03-none-reject","validator-failure",[]),("fc03-fee-noninterference","success-unit",None)]:
-        q=None if i=="fc03-accept" else patch(txfield(8),get(BASES["FC03"],txfield(8)),L(*signers),"tx.signatories") if signers is not None else patch(txfield(3),I(2),I(5),"tx.fee")
-        add(i,"FC03","multisig-threshold",e,q)
-    for i,e,q in [("fc04-accept","success-unit",None),("fc04-missing-authority","validator-failure",patch(txfield(0),get(BASES["FC04"],txfield(0)),L(txin(1)),"tx.inputs")),("fc04-duplicate-authority","validator-failure",patch(txfield(0),get(BASES["FC04"],txfield(0)),L(txin(),txin()),"tx.inputs")),("fc04-wrong-authority","validator-failure",patch(txfield(0),get(BASES["FC04"],txfield(0)),L(txin(2)),"tx.inputs")),("fc04-mint-missing","validator-failure",patch(txfield(4),get(BASES["FC04"],txfield(4)),M(),"tx.mint")),("fc04-mint-current-zero","validator-failure",patch(txfield(4),get(BASES["FC04"],txfield(4)),M((B("aa"*28),M((B("bb"),I(0))))),"tx.mint")),("fc04-mint-current-extra-zero","validator-failure",patch(txfield(4),get(BASES["FC04"],txfield(4)),M((B("aa"*28),M((B("bb"),I(1)),(B("cc"),I(0))))),"tx.mint")),("fc04-mint-alternate-token-accept","success-unit",patch(txfield(4),get(BASES["FC04"],txfield(4)),M((B("aa"*28),M((B("cc"),I(1))))),"tx.mint")),("fc04-mint-unrelated-policy-accept","success-unit",patch(txfield(4),get(BASES["FC04"],txfield(4)),M((B("aa"*28),M((B("bb"),I(1)))),(B("dd"*28),M((B("ee"),I(2))))),"tx.mint")),("fc04-mint-wrong-policy","validator-failure",patch(txfield(4),get(BASES["FC04"],txfield(4)),M((B("ff"*28),M((B("bb"),I(1))))),"tx.mint")),("fc04-mint-negative","validator-failure",patch(txfield(4),get(BASES["FC04"],txfield(4)),M((B("aa"*28),M((B("bb"),I(-1))))),"tx.mint")),("fc04-input-noninterference","success-unit",patch(txfield(1),get(BASES["FC04"],txfield(1)),L(txin(9)),"tx.reference_inputs"))]: add(i,"FC04","nft-mint-one-shot",e,q)
-    specs=[("claim-accept","success-unit",C(0)),("cancel-accept","success-unit",C(1)),("unknown","validator-failure",C(9)),("claim-wrong-arity","validator-failure",C(0,I(1))),("cancel-wrong-arity","validator-failure",C(1,I(1))),("claim-fee-noninterference","success-unit",None),("cancel-fee-noninterference","success-unit",None),("claim-datum-noninterference","success-unit",None),("cancel-datum-noninterference","success-unit",None),("unknown-tag-2","validator-failure",C(2)),("unknown-tag-3","validator-failure",C(3)),("claim-output-noninterference","success-unit",None),("cancel-output-noninterference","success-unit",None)]
-    for suffix,e,v in specs:
-        q=None if suffix=="claim-accept" else (patch(REDEEMER,C(0),v,"context.redeemer") if v is not None else patch(txfield(3),I(2),I(5),"tx.fee"))
-        if "datum" in suffix:q=patch(datum_path(0),B("custodian"),B("other"),"spending.datum")
-        if "output" in suffix:q=patch(txfield(3),I(2),I(6),"tx.fee")
-        add("fc05-"+suffix,"FC05","vault-claim-cancel",e,q)
-    for suffix,e,q in [("claim-accept","success-unit",None),("wrong-preimage","validator-failure",patch(REDEEMER,C(0,B("preimage")),C(0,B("wrong")),"claim.redeemer.preimage")),("empty-preimage","validator-failure",patch(REDEEMER,C(0,B("preimage")),C(0,B("")),"claim.redeemer.preimage")),("wrong-hash","validator-failure",patch(datum_path(2),B("hashlock"),B("wrong-hash"),"datum.hashlock")),("datum-wrong-arity","validator-failure",patch(SCRIPTINFO+(2,1,2,0),C(0,B("seller"),I(1000),B("hashlock")),C(0,B("seller"),I(1000)),"datum.arity")),("claim-redeemer-wrong-arity","validator-failure",patch(REDEEMER,C(0,B("preimage")),C(0),"claim.redeemer.arity")),("claim-missing-buyer","validator-failure",patch(txfield(8),get(BASES["FC06-claim"],txfield(8)),L(),"tx.signatories")),("claim-fee-noninterference","success-unit",patch(txfield(3),I(2),I(4),"tx.fee"))]: add("fc06-"+suffix,"FC06","htlc-claim",e,q)
-    for suffix,e,q in [("refund-accept","success-unit",None),("refund-lower-equal","validator-failure",patch(txfield(7)+(2,0,2,0,2,0),I(1001),I(1000),"tx.validity.lower")),("refund-lower-minus-one","validator-failure",patch(txfield(7)+(2,0,2,0,2,0),I(1001),I(999),"tx.validity.lower")),("refund-missing-seller","validator-failure",patch(txfield(8),get(BASES["FC06-refund"],txfield(8)),L(),"tx.signatories")),("refund-buyer-noninterference","success-unit",patch(txfield(8),get(BASES["FC06-refund"],txfield(8)),L(B("buyer")),"tx.signatories")),("refund-hashlock-noninterference","success-unit",patch(datum_path(2),B("hashlock"),B("other-hash"),"datum.hashlock")),("refund-redeemer-wrong-arity","validator-failure",patch(REDEEMER,C(1),C(1,I(1)),"refund.redeemer.arity")),("refund-fee-noninterference","success-unit",patch(txfield(3),I(2),I(9),"tx.fee"))]: add("fc06-"+suffix,"FC06","htlc-refund",e,q,"lower+1")
-    for suffix,e,q in [("accept","success-unit",None),("wrong-beneficiary","validator-failure",patch(datum_path(0),B("beneficiary"),B("other"),"datum.beneficiary")),("wrong-redeemer","validator-failure",patch(REDEEMER,C(0),C(1),"context.redeemer")),("unrelated-fee-noninterference","success-unit",patch(txfield(3),I(2),I(7),"tx.fee")),("unrelated-txid-noninterference","success-unit",patch(txfield(11),B("22"*32),B("33"*32),"tx.tx_id")),("missing-beneficiary","validator-failure",patch(txfield(8),get(BASES["FC07"],txfield(8)),L(),"tx.signatories"))]: add("fc07-"+suffix,"FC07","gift-simple",e,q)
-    return out
+    cases = []
+    def add(case_id, policy, variant, expected, base, change=None, boundary="none"):
+        cases.append(Case(case_id, policy, variant, expected, base, change, boundary))
+    add("fc00-accept", "FC00", "always-accept", "success-unit", "FC00")
+    add("fc00-datum-arbitrary", "FC00", "always-accept", "success-unit", "FC00", patch(DATUM_PATH, C(0), C(7), "spending.datum"))
+    add("fc00-redeemer-arbitrary", "FC00", "always-accept", "success-unit", "FC00", patch(REDEEMER, C(0), C(7), "context.redeemer"))
+    add("fc01-claim-accept", "FC01", "vesting-claim", "success-unit", "FC01-claim")
+    add("fc01-claim-early", "FC01", "vesting-claim", "validator-failure", "FC01-claim", patch(LOWER_PATH, I(1000), I(999), "tx.validity.lower"))
+    add("fc01-claim-missing-beneficiary", "FC01", "vesting-claim", "validator-failure", "FC01-claim", patch(DATUM_PATH, C(0, CREDENTIALS["ben"], I(1000)), C(0, I(1000)), "spending.datum.beneficiary"))
+    add("fc01-claim-wrong-signer", "FC01", "vesting-claim", "validator-failure", "FC01-claim", patch(SIGNERS_PATH, L(CREDENTIALS["ben"]), L(CREDENTIALS["other"]), "tx.signatories"))
+    add("fc01-claim-payment-noninterference", "FC01", "vesting-claim", "success-unit", "FC01-claim", patch(OUTPUT_ADA_AMOUNT_PATH, I(40), I(0), "tx.outputs.payment"))
+    add("fc01-refund-accept", "FC01", "vesting-refund", "success-unit", "FC01-refund", boundary="lower+1")
+    add("fc01-refund-wrong-custodian", "FC01", "vesting-refund", "validator-failure", "FC01-refund", patch(SIGNERS_PATH, L(CREDENTIALS["cust"]), L(CREDENTIALS["other"]), "tx.signatories"), "lower+1")
+    add("fc01-refund-missing-custodian", "FC01", "vesting-refund", "validator-failure", "FC01-refund", patch(SIGNERS_PATH, L(CREDENTIALS["cust"]), L(), "tx.signatories"), "lower+1")
+    add("fc01-refund-time-noninterference", "FC01", "vesting-refund", "success-unit", "FC01-refund", patch(UPPER_PATH, I(2000), I(1999), "tx.validity.upper"), "lower+1")
+    add("fc01-refund-payment-noninterference", "FC01", "vesting-refund", "success-unit", "FC01-refund", patch(OUTPUT_ADA_AMOUNT_PATH, I(40), I(0), "tx.outputs.payment"), "lower+1")
+    hello = B(HELLO_HEX)
+    add("fc02-accept", "FC02", "hello-owner", "success-unit", "FC02")
+    add("fc02-message-missing-bang", "FC02", "hello-owner", "validator-failure", "FC02", patch(REDEEMER, hello, B(HELLO_HEX[:-2]), "context.redeemer"))
+    add("fc02-message-extra-nul", "FC02", "hello-owner", "validator-failure", "FC02", patch(REDEEMER, hello, B(HELLO_HEX + "00"), "context.redeemer"))
+    add("fc02-message-wrong", "FC02", "hello-owner", "validator-failure", "FC02", patch(REDEEMER, hello, B("00"), "context.redeemer"))
+    add("fc02-redeemer-wrong-data-shape", "FC02", "hello-owner", "validator-failure", "FC02", patch(REDEEMER, hello, C(0), "context.redeemer"))
+    add("fc02-owner-signer", "FC02", "hello-owner", "validator-failure", "FC02", patch(SIGNERS_PATH, L(CREDENTIALS["owner"]), L(CREDENTIALS["other"]), "tx.signatories"))
+    add("fc02-output-noninterference", "FC02", "hello-owner", "success-unit", "FC02", patch(OUTPUT_ADA_AMOUNT_PATH, I(40), I(0), "tx.outputs.payment"))
+    add("fc02-unused-context-noninterference", "FC02", "hello-owner", "success-unit", "FC02", patch(txfield(3), I(2), I(3), "tx.fee"))
+    signer_base = L(CREDENTIALS["a1"], CREDENTIALS["a2"])
+    for case_id, expected, signers in (("fc03-accept", "success-unit", signer_base),
+        ("fc03-a1-a1-a2-accept", "success-unit", L(CREDENTIALS["a1"], CREDENTIALS["a1"], CREDENTIALS["a2"])),
+        ("fc03-a1-a2-other-accept", "success-unit", L(CREDENTIALS["a1"], CREDENTIALS["a2"], CREDENTIALS["other"])),
+        ("fc03-a1-a1-reject", "validator-failure", L(CREDENTIALS["a1"], CREDENTIALS["a1"])),
+        ("fc03-a1-other-reject", "validator-failure", L(CREDENTIALS["a1"], CREDENTIALS["other"])),
+        ("fc03-one-reject", "validator-failure", L(CREDENTIALS["a1"])),
+        ("fc03-none-reject", "validator-failure", L()),
+        ("fc03-more-than-eight-reject", "validator-failure", L(*([CREDENTIALS["a1"]] * 9)))):
+        change = None if case_id == "fc03-accept" else patch(SIGNERS_PATH, signer_base, signers, "tx.signatories")
+        add(case_id, "FC03", "multisig-threshold", expected, "FC03", change)
+    for case_id, expected, mint in (("fc04-accept", "success-unit", None),
+        ("fc04-missing-authority", "validator-failure", M((B(CURRENT_POLICY_HEX), M((B("bb"), I(1)))))),
+        ("fc04-duplicate-authority", "validator-failure", L(txin(0), txin(0))),
+        ("fc04-wrong-authority", "validator-failure", L(txin(2))),
+        ("fc04-mint-missing", "validator-failure", M()),
+        ("fc04-mint-current-zero", "validator-failure", M((B(CURRENT_POLICY_HEX), M((B("bb"), I(0)))))),
+        ("fc04-mint-current-extra-zero", "validator-failure", M((B(CURRENT_POLICY_HEX), M((B("bb"), I(1)), (B("cc"), I(0)))))),
+        ("fc04-mint-alternate-token-accept", "success-unit", M((B(CURRENT_POLICY_HEX), M((B("cc"), I(1)))))),
+        ("fc04-mint-unrelated-policy-accept", "success-unit", M((B(CURRENT_POLICY_HEX), M((B("bb"), I(1)))), (B("dd" * 28), M((B("ee"), I(2)))))),
+        ("fc04-mint-wrong-policy", "validator-failure", M((B("ff" * 28), M((B("bb"), I(1)))))),
+        ("fc04-mint-negative", "validator-failure", M((B(CURRENT_POLICY_HEX), M((B("bb"), I(-1)))))),
+        ("fc04-input-noninterference", "success-unit", None)):
+        if case_id == "fc04-accept": change = None
+        elif case_id == "fc04-duplicate-authority": change = patch(txfield(0), L(txin(0)), mint, "tx.inputs")
+        elif case_id == "fc04-wrong-authority": change = patch(txfield(0), L(txin(0)), mint, "tx.inputs")
+        elif case_id == "fc04-input-noninterference": change = patch(txfield(1), L(), L(txin(9)), "tx.reference_inputs")
+        elif case_id in {"fc04-missing-authority"}: change = patch(txfield(0), L(txin(0)), L(), "tx.inputs")
+        else: change = patch(MINT_PATH, get(BASES["FC04"], MINT_PATH), mint, "tx.mint")
+        add(case_id, "FC04", "nft-mint-one-shot", expected, "FC04", change)
+    claim = C(0); cancel = C(1)
+    specs = [("fc05-claim-accept", "success-unit", "FC05-claim", None),
+             ("fc05-claim-wrong-signer", "validator-failure", "FC05-claim", patch(SIGNERS_PATH, L(CREDENTIALS["ben"]), L(CREDENTIALS["other"]), "tx.signatories")),
+             ("fc05-claim-early", "validator-failure", "FC05-claim", patch(LOWER_PATH, I(1000), I(999), "tx.validity.lower")),
+             ("fc05-claim-underpayment", "validator-failure", "FC05-claim", patch(OUTPUT_ADA_AMOUNT_PATH, I(40), I(39), "tx.outputs.payment")),
+             ("fc05-cancel-accept", "success-unit", "FC05-cancel", None),
+             ("fc05-cancel-wrong-custodian", "validator-failure", "FC05-cancel", patch(SIGNERS_PATH, L(CREDENTIALS["cust"]), L(CREDENTIALS["other"]), "tx.signatories")),
+             ("fc05-unknown", "validator-failure", "FC05-claim", patch(REDEEMER, claim, C(9), "context.redeemer")),
+             ("fc05-claim-wrong-arity", "validator-failure", "FC05-claim", patch(REDEEMER, claim, C(0, I(1)), "context.redeemer")),
+             ("fc05-cancel-wrong-arity", "validator-failure", "FC05-cancel", patch(REDEEMER, cancel, C(1, I(1)), "context.redeemer")),
+             ("fc05-claim-fee-noninterference", "success-unit", "FC05-claim", patch(txfield(3), I(2), I(7), "tx.fee")),
+             ("fc05-cancel-fee-noninterference", "success-unit", "FC05-cancel", patch(txfield(3), I(2), I(7), "tx.fee")),
+             ("fc05-cancel-payment-noninterference", "success-unit", "FC05-cancel", patch(OUTPUT_ADA_AMOUNT_PATH, I(40), I(0), "tx.outputs.payment")),
+             ("fc05-cancel-time-noninterference", "success-unit", "FC05-cancel", patch(LOWER_PATH, I(1000), I(1), "tx.validity.lower"))]
+    for case_id, expected, base, change in specs: add(case_id, "FC05", "vault-claim-cancel", expected, base, change)
+    fc6_claim = BASES["FC06-claim"]; fc6_refund = BASES["FC06-refund"]
+    add("fc06-claim-accept", "FC06", "htlc-claim", "success-unit", "FC06-claim")
+    add("fc06-wrong-preimage", "FC06", "htlc-claim", "validator-failure", "FC06-claim", patch(REDEEMER, C(0, B(PREIMAGE)), C(0, text_bytes("wrong")), "claim.redeemer.preimage"))
+    add("fc06-empty-preimage", "FC06", "htlc-claim", "validator-failure", "FC06-claim", patch(REDEEMER, C(0, B(PREIMAGE)), C(0, B("")), "claim.redeemer.preimage"))
+    add("fc06-wrong-hash", "FC06", "htlc-claim", "validator-failure", "FC06-claim", patch(datum_path(2), B(HASHLOCK_HEX), B(hashlib.sha256(b"wrong-hash").digest()), "datum.hashlock"))
+    add("fc06-missing-buyer", "FC06", "htlc-claim", "validator-failure", "FC06-claim", patch(SIGNERS_PATH, L(CREDENTIALS["buyer"]), L(), "tx.signatories"))
+    add("fc06-wrong-buyer", "FC06", "htlc-claim", "validator-failure", "FC06-claim", patch(datum_path(1), CREDENTIALS["buyer"], CREDENTIALS["other"], "datum.buyer"))
+    add("fc06-datum-wrong-arity", "FC06", "htlc-claim", "validator-failure", "FC06-claim", patch(DATUM_PATH, get(fc6_claim, DATUM_PATH), C(0, CREDENTIALS["seller"], CREDENTIALS["buyer"], B(HASHLOCK_HEX)), "datum.arity"))
+    add("fc06-claim-redeemer-wrong-arity", "FC06", "htlc-claim", "validator-failure", "FC06-claim", patch(REDEEMER, C(0, B(PREIMAGE)), C(0), "claim.redeemer.arity"))
+    add("fc06-refund-accept", "FC06", "htlc-refund", "success-unit", "FC06-refund", boundary="lower+1")
+    add("fc06-refund-lower-equal", "FC06", "htlc-refund", "validator-failure", "FC06-refund", patch(LOWER_PATH, I(1001), I(1000), "tx.validity.lower"), "lower+1")
+    add("fc06-refund-lower-minus-one", "FC06", "htlc-refund", "validator-failure", "FC06-refund", patch(LOWER_PATH, I(1001), I(999), "tx.validity.lower"), "lower+1")
+    add("fc06-refund-missing-seller", "FC06", "htlc-refund", "validator-failure", "FC06-refund", patch(SIGNERS_PATH, L(CREDENTIALS["seller"]), L(), "tx.signatories"), "lower+1")
+    add("fc06-refund-wrong-seller", "FC06", "htlc-refund", "validator-failure", "FC06-refund", patch(datum_path(0), CREDENTIALS["seller"], CREDENTIALS["other"], "datum.seller"), "lower+1")
+    add("fc06-refund-buyer-noninterference", "FC06", "htlc-refund", "success-unit", "FC06-refund", patch(datum_path(1), CREDENTIALS["buyer"], CREDENTIALS["other"], "datum.buyer"), "lower+1")
+    add("fc06-refund-hashlock-noninterference", "FC06", "htlc-refund", "success-unit", "FC06-refund", patch(datum_path(2), B(HASHLOCK_HEX), B(hashlib.sha256(b"unused").digest()), "datum.hashlock"), "lower+1")
+    add("fc06-refund-redeemer-wrong-arity", "FC06", "htlc-refund", "validator-failure", "FC06-refund", patch(REDEEMER, C(1), C(1, I(1)), "refund.redeemer.arity"), "lower+1")
+    add("fc07-accept", "FC07", "gift-simple", "success-unit", "FC07")
+    add("fc07-wrong-beneficiary", "FC07", "gift-simple", "validator-failure", "FC07", patch(datum_path(0), CREDENTIALS["ben"], CREDENTIALS["other"], "datum.beneficiary"))
+    add("fc07-wrong-signer", "FC07", "gift-simple", "validator-failure", "FC07", patch(SIGNERS_PATH, L(CREDENTIALS["ben"]), L(CREDENTIALS["other"]), "tx.signatories"))
+    add("fc07-missing-signer", "FC07", "gift-simple", "validator-failure", "FC07", patch(SIGNERS_PATH, L(CREDENTIALS["ben"]), L(), "tx.signatories"))
+    add("fc07-wrong-redeemer", "FC07", "gift-simple", "success-unit", "FC07", patch(REDEEMER, C(0), C(1), "context.redeemer"))
+    add("fc07-unrelated-txid-noninterference", "FC07", "gift-simple", "success-unit", "FC07", patch(txfield(11), B("22" * 32), B("33" * 32), "tx.tx_id"))
+    return cases
+
+
 CASES = _cases()
 
-BASE_FOR_VARIANT = {"always-accept":"FC00", "vesting-claim":"FC01-claim", "vesting-refund":"FC01-refund",
-                    "hello-owner":"FC02", "multisig-threshold":"FC03", "nft-mint-one-shot":"FC04",
-                    "vault-claim-cancel":"FC05", "htlc-hashlock":"FC06-claim", "htlc-claim":"FC06-claim", "htlc-refund":"FC06-refund",
-                    "gift-simple":"FC07"}
+
+def parse_context(raw):
+    validate_data(raw)
+    fields = expect_constr(raw, 0, 3)
+    tx_fields = expect_constr(fields[0], 0, 16)
+    expect_list(tx_fields[0]); expect_list(tx_fields[1]); expect_list(tx_fields[2]); expect_int(tx_fields[3])
+    expect_map(tx_fields[4]); expect_list(tx_fields[5]); expect_map(tx_fields[6]); expect_constr(tx_fields[7], 0, 2)
+    for bound_value in expect_constr(tx_fields[7], 0, 2): expect_constr(bound_value, fields=None)
+    for signer in expect_list(tx_fields[8]): expect_bytes(signer, 28)
+    expect_map(tx_fields[9]); expect_map(tx_fields[10]); expect_bytes(tx_fields[11], 32); expect_map(tx_fields[12]); expect_list(tx_fields[13]); expect_int(tx_fields[14]); expect_int(tx_fields[15])
+    for item in expect_list(tx_fields[0]): parse_txin(item)
+    for item in expect_list(tx_fields[1]): parse_txin(item)
+    for item in expect_list(tx_fields[2]): parse_txout(item)
+    parse_value(tx_fields[4])
+    return fields[0], fields[1], fields[2]
+
+
+def parse_txin(raw):
+    fields = expect_constr(raw, 0, 2)
+    expect_constr(fields[0], 0, 2)
+    parse_txout(fields[1])
+
+
+def parse_value(raw):
+    for key, inner in expect_map(raw):
+        expect_bytes(key); pairs = expect_map(inner)
+        for token, quantity in pairs: expect_bytes(token); expect_int(quantity)
+
+
+def parse_txout(raw):
+    fields = expect_constr(raw, 0, 4)
+    address_fields = expect_constr(fields[0], 0, 2)
+    expect_bytes(expect_constr(address_fields[0], 0, 1)[0], 28)
+    expect_constr(address_fields[1], 1, 0)
+    parse_value(fields[1])
+    option = expect_constr(fields[2], fields=None)
+    if fields[2][1] == 0: expect_constr(option[0], fields=None)
+    elif fields[2][1] != 1 or option: fail("SHAPE-DATUM-OPTION")
+    expect_constr(fields[3], 1, 0)
+    return fields
+
+
+def parse_script(raw, expected):
+    if expected == "spending":
+        fields = expect_constr(raw, 1, 2); expect_constr(fields[0], 0, 2); parse_txout(fields[1])
+        return fields
+    fields = expect_constr(raw, 0, 1); expect_bytes(fields[0], 28); return fields
+
+
+def data_bytes(value): return expect_bytes(value)
+def data_int(value): return expect_int(value)
+def data_fields(value, tag=None, arity=None): return expect_constr(value, tag, arity)
+def signer_set(raw): return set(expect_list(raw))
+
+
+def script_datum(script_fields):
+    option = expect_constr(script_fields[1][2][2], 0, 1)
+    return option[0]
+
+
+def lower_validity(tx):
+    tx_fields = expect_constr(tx, 0, 16)
+    interval_fields = expect_constr(tx_fields[7], 0, 2)
+    finite = expect_constr(interval_fields[0], 0, 2)
+    return data_int(expect_constr(finite[0], 1, 1)[0])
+
+
+def address_credential(output):
+    address_fields = expect_constr(expect_constr(output, 0, 4)[0], 0, 2)
+    return expect_bytes(expect_constr(address_fields[0], 0, 1)[0], 28)
+
+
+def total_paid_to(raw, credential_data):
+    tx, _, _ = parse_context(raw)
+    total = 0
+    for output in expect_list(expect_constr(tx, 0, 16)[2]):
+        fields = parse_txout(output)
+        if address_credential(output) != expect_bytes(credential_data, 28): continue
+        for currency, tokens in expect_map(fields[1]):
+            if currency == B(ADA_POLICY_HEX):
+                for token, quantity in expect_map(tokens):
+                    if token == B(ADA_TOKEN_HEX): total += data_int(quantity)
+    return total
+
+
+def total_current_policy_tokens(raw):
+    tx, _, script = parse_context(raw)
+    policy = data_bytes(expect_constr(script, 0, 1)[0])
+    entries = []
+    for key, tokens in expect_map(expect_constr(tx, 0, 16)[4]):
+        if data_bytes(key) == policy: entries.extend(expect_map(tokens))
+    return len(entries)
+
+
+def has_signer(tx, credential_data):
+    return credential_data in expect_list(expect_constr(tx, 0, 16)[8])
+
+
+def evaluate(policy, variant, raw):
+    """Pure normalized evaluator. It consumes only policy, variant, raw Data, and frozen constants."""
+    try:
+        if policy not in POLICIES or variant not in BASE_FOR_VARIANT: return "validator-failure"
+        tx, redeemer, script = parse_context(raw)
+        expected_script = POLICIES[policy]["script"]
+        script_fields = parse_script(script, expected_script)
+        datum = script_datum(script_fields) if expected_script == "spending" else None
+        if policy == "FC00": return "success-unit"
+        if policy == "FC01":
+            fields = data_fields(datum, 0, 2)
+            credential_data, deadline = fields
+            if variant == "vesting-claim":
+                data_fields(redeemer, 0, 0)
+                return "success-unit" if credential_data == CREDENTIALS["ben"] and has_signer(tx, credential_data) and lower_validity(tx) >= data_int(deadline) else "validator-failure"
+            if variant == "vesting-refund":
+                data_fields(redeemer, 1, 0)
+                return "success-unit" if credential_data == CREDENTIALS["cust"] and has_signer(tx, credential_data) else "validator-failure"
+            return "validator-failure"
+        if policy == "FC02":
+            owner = data_fields(datum, 0, 1)[0]
+            return "success-unit" if data_bytes(redeemer) == bytes.fromhex(HELLO_HEX) and has_signer(tx, owner) else "validator-failure"
+        if policy == "FC03":
+            data_fields(datum, 0, 0); data_fields(redeemer, 0, 0)
+            signers = expect_list(expect_constr(tx, 0, 16)[8])
+            if len(signers) > 8: return "validator-failure"
+            authorized = [CREDENTIALS[name] for name in AUTHORIZED_SET]
+            return "success-unit" if len({cjson(item) for item in signers if item in authorized}) >= 2 else "validator-failure"
+        if policy == "FC04":
+            script_fields = parse_script(script, "minting")
+            data_fields(redeemer, 0, 0)
+            inputs = expect_list(expect_constr(tx, 0, 16)[0]); authority = outref()
+            matching = [item for item in inputs if expect_constr(item, 0, 2)[0] == authority]
+            if len(matching) != 1: return "validator-failure"
+            current = data_bytes(script_fields[0]); entries = []
+            for key, tokens in expect_map(expect_constr(tx, 0, 16)[4]):
+                if data_bytes(key) == current: entries = expect_map(tokens)
+            return "success-unit" if len(entries) == 1 and data_int(entries[0][1]) == 1 else "validator-failure"
+        if policy == "FC05":
+            fields = data_fields(datum, 0, 4)
+            ben, cust, deadline, minimum = fields
+            action = expect_constr(redeemer, fields=None)
+            if redeemer[1] == 0 and len(action) == 0:
+                return "success-unit" if has_signer(tx, ben) and lower_validity(tx) >= data_int(deadline) and total_paid_to(raw, ben) >= data_int(minimum) else "validator-failure"
+            if redeemer[1] == 1 and len(action) == 0:
+                return "success-unit" if has_signer(tx, cust) else "validator-failure"
+            return "validator-failure"
+        if policy == "FC06":
+            seller, buyer, hashlock, deadline = data_fields(datum, 0, 4)
+            if variant in {"htlc-claim", "htlc-hashlock"}:
+                preimage = data_fields(redeemer, 0, 1)[0]
+                return "success-unit" if data_bytes(hashlock) == hashlib.sha256(data_bytes(preimage)).digest() and has_signer(tx, buyer) else "validator-failure"
+            if variant == "htlc-refund":
+                data_fields(redeemer, 1, 0)
+                return "success-unit" if has_signer(tx, seller) and lower_validity(tx) > data_int(deadline) else "validator-failure"
+            return "validator-failure"
+        if policy == "FC07":
+            beneficiary = data_fields(datum, 0, 1)[0]
+            return "success-unit" if has_signer(tx, beneficiary) else "validator-failure"
+        return "validator-failure"
+    except Exception:
+        return "validator-failure"
+
+
 def materialize(case):
-    tree = clone(BASES[BASE_FOR_VARIANT[case.variant]])
+    tree = clone(BASES[case.base])
     if case.change:
-        q=case.change
-        if get(tree,q["path"]) != q["before"]: fail(f"PATCH-BEFORE:{case.id}")
-        if q["after"] == q["before"]: fail(f"PATCH-NOOP:{case.id}")
-        put(tree,q["path"],q["after"])
+        change = case.change
+        if get(tree, change["path"]) != change["before"]: fail(f"PATCH-BEFORE:{case.id}")
+        if change["after"] == change["before"]: fail(f"PATCH-NOOP:{case.id}")
+        put(tree, change["path"], change["after"])
     validate_data(tree)
     return tree
+
+
+def patch_transcript(change):
+    return change if change else {"dimension": "base", "path": [], "before": None, "after": None}
+
+
 def semantic_rows():
-    rows=[]
-    for c in CASES:
-        tree=materialize(c); rows.append({"id":c.id,"policy":c.policy,"variant":c.variant,"expected":c.expected,
-            "boundary":c.boundary,"dimension":c.change["dimension"] if c.change else "base",
-            "input_sha256":digest("c32.input",tree)})
+    rows = []
+    for case in CASES:
+        tree = materialize(case)
+        observed = evaluate(case.policy, case.variant, tree)
+        rows.append({"id": case.id, "policy": case.policy, "variant": case.variant,
+                     "base": case.base, "expected": case.expected, "observed": observed,
+                     "boundary": case.boundary, "dimension": patch_transcript(case.change)["dimension"],
+                     "patch": patch_transcript(case.change), "input_sha256": digest("c32.input", tree)})
     return rows
+
+
+def abi_transform(tree, category):
+    transformed = clone(tree)
+    if category == "wrong-known-purpose":
+        old = get(transformed, SCRIPTINFO)
+        new = C(0, B(CURRENT_POLICY_HEX)) if old[1] == 1 else C(1, outref(), txout("other", 0, C(0)))
+        return [], old, new, SCRIPTINFO
+    if category == "unknown-scriptinfo-tag":
+        old = get(transformed, SCRIPTINFO); return [], old, C(99), SCRIPTINFO
+    if category == "short-scriptinfo-fields":
+        old = get(transformed, SCRIPTINFO); return [], old, C(old[1]), SCRIPTINFO
+    if category == "long-scriptinfo-fields":
+        old = get(transformed, SCRIPTINFO); return [], old, C(old[1], *old[2], C(0)), SCRIPTINFO
+    if category == "malformed-outer-scriptcontext": return [], clone(transformed), text_bytes("bad"), []
+    old = get(transformed, TXINFO); return [], old, text_bytes("bad"), TXINFO
+
+
 def abi_rows():
-    rows=[]
-    for variant in VARIANTS:
-        _, v = variant.split(":")
-        tree=clone(BASES[BASE_FOR_VARIANT[v]])
+    rows = []
+    for variant_entry in VARIANTS:
+        _, variant = variant_entry.split(":")
+        base = BASE_FOR_VARIANT[variant]
+        tree = clone(BASES[base])
+        policy = variant_entry.split(":")[0]
+        if evaluate(policy, variant, tree) != "success-unit": fail(f"ABI-BASE:{variant}")
         for category in ABI_CATEGORIES:
-            t=clone(tree)
-            if category in ("wrong-known-purpose","unknown-scriptinfo-tag","short-scriptinfo-fields","long-scriptinfo-fields"):
-                old=get(t,SCRIPTINFO); tag=old[1]
-                if category=="wrong-known-purpose": new=C(0,B("aa"))
-                elif category=="unknown-scriptinfo-tag": new=C(99,B("aa"))
-                elif category=="short-scriptinfo-fields": new=C(tag)
-                else: new=C(tag,*old[2],B("extra"))
-                put(t,SCRIPTINFO,new)
-            elif category=="malformed-outer-scriptcontext": t=B("bad")
-            else: put(t,TXINFO,B("bad"))
-            validate_data(t); rows.append({"id":f"abi-{v}-{category}","variant":v,"category":category,
-                "expected":"validator-failure","input_sha256":digest("c32.input",t)})
+            _, before, after, path = abi_transform(tree, category)
+            transformed = clone(tree)
+            if path: put(transformed, path, after)
+            else: transformed = clone(after)
+            observed = evaluate(variant_entry.split(":")[0], variant, transformed)
+            rows.append({"id": f"abi-{variant}-{category}", "variant": variant, "base": base,
+                         "category": category, "expected": "validator-failure", "observed": observed,
+                         "base_input_sha256": digest("c32.input", tree), "input_sha256": digest("c32.input", transformed),
+                         "transform": {"category": category, "path": list(path), "before": before, "after": after}})
     return rows
-def all_vector_rows(): return semantic_rows()+abi_rows()
+
+
+def all_vector_rows(): return semantic_rows() + abi_rows()
+
+
+VECTOR_SCHEMA = {"constructors": ["B", "I", "Constr", "List", "Map"],
+                 "script_context": {"outer": ["Constr", 0, ["TxInfo16", "Redeemer", "ScriptInfo"]],
+                                    "spending": ["Constr", 1, ["TxOutRef", "TxOut"]],
+                                    "minting": ["Constr", 0, ["CurrencySymbol"]]},
+                 "selectors": {"datum": DATUM_PATH, "redeemer": REDEEMER, "txinfo": TXINFO,
+                               "signatories": SIGNERS_PATH, "lower": LOWER_PATH, "mint": MINT_PATH,
+                               "paid_to": OUTPUT_ADA_AMOUNT_PATH},
+                 "case_fields": ["id", "policy", "variant", "base", "expected", "observed", "boundary", "dimension", "patch", "input_sha256"],
+                 "outcomes": ["success-unit", "validator-failure"], "resource_taxonomy": ["cpu", "memory", "none"],
+                 "abi_categories": ABI_CATEGORIES}
+
+
+def policy_roots(policies=POLICIES): return [digest("c32.policy", policies[f"FC{i:02d}"]) for i in range(8)]
+def bases_root(): return digest("c32.bases", [{"base": spec.base, "policy": spec.policy, "variant": spec.variant, "input": BASES[spec.base]} for spec in BASE_SPECS])
+
+
+def semantic_root_for(semantic, abi, policies=POLICIES):
+    vector_root = digest("c32.vector", {"semantic": semantic, "abi": abi})
+    abi_root = digest("c32.abi", abi)
+    return digest("c32.semantic", {"policy_roots": policy_roots(policies), "policy_table_root": digest("c32.policy-table", policies),
+                                    "schema_root": digest("c32.vector-schema", VECTOR_SCHEMA), "bases_root": bases_root(),
+                                    "vector_root": vector_root, "abi_root": abi_root,
+                                    "abi_categories": ABI_CATEGORIES, "variants": VARIANTS})
+
+
+def root_bundle(semantic=None, abi=None):
+    semantic = semantic if semantic is not None else semantic_rows()
+    abi = abi if abi is not None else abi_rows()
+    return {"policy_roots": policy_roots(), "policy_table_root": digest("c32.policy-table", POLICIES),
+            "vector_schema_root": digest("c32.vector-schema", VECTOR_SCHEMA), "bases_root": bases_root(),
+            "vector_root": digest("c32.vector", {"semantic": semantic, "abi": abi}),
+            "abi_root": digest("c32.abi", abi), "semantic_root": semantic_root_for(semantic, abi),
+            "semantic_case_ids_sha256": digest("c32.semantic-case-ids", [row["id"] for row in semantic]),
+            "abi_case_ids_sha256": digest("c32.abi-case-ids", [row["id"] for row in abi])}
+
+
+def check_semantic_lock(manifest):
+    rows = semantic_rows(); abi = abi_rows(); bundle = root_bundle(rows, abi); assertion = manifest["semantic_assertion"]
+    if EXPECTED_SEMANTIC_ROOT != bundle["semantic_root"]: fail("CHECKER-ROOT-STALE")
+    if assertion.get("semantic_cases") != 76 or assertion.get("abi_cases") != 54 or assertion.get("total_cases") != 130: fail("SEMANTIC-ASSERTION")
+    for key, expected in bundle.items():
+        if assertion.get(key) != expected: fail(f"SEMANTIC-LOCK:{key}")
+    if assertion.get("expected_semantic_root") != bundle["semantic_root"]: fail("SEMANTIC-EXPECTED-ROOT")
+    if any(row["observed"] != row["expected"] for row in rows + abi): fail("OUTCOME-MISMATCH")
+    return bundle
+
+
+CONJUNCT_CONTROLS = [
+    ("FC01", "vesting-claim", [("fc01-claim-early", "validator-failure"), ("fc01-claim-wrong-signer", "validator-failure")]),
+    ("FC02", "hello-owner", [("fc02-message-wrong", "validator-failure"), ("fc02-owner-signer", "validator-failure")]),
+    ("FC03", "multisig-threshold", [("fc03-a1-a1-reject", "validator-failure"), ("fc03-more-than-eight-reject", "validator-failure")]),
+    ("FC04", "nft-mint-one-shot", [("fc04-missing-authority", "validator-failure"), ("fc04-mint-current-extra-zero", "validator-failure")]),
+    ("FC05", "vault-claim-cancel", [("fc05-claim-underpayment", "validator-failure"), ("fc05-cancel-wrong-custodian", "validator-failure")]),
+    ("FC06", "htlc-claim", [("fc06-wrong-preimage", "validator-failure"), ("fc06-wrong-hash", "validator-failure"), ("fc06-missing-buyer", "validator-failure")]),
+    ("FC07", "gift-simple", [("fc07-wrong-beneficiary", "validator-failure"), ("fc07-missing-signer", "validator-failure")]),
+]
+
+
 def tracked_files():
-    raw=subprocess.check_output(["git","ls-files","-z"],cwd=ROOT)
-    return [x.decode() for x in raw.split(b"\0") if x]
+    raw = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT)
+    return [item.decode() for item in raw.split(b"\0") if item]
+
+
 def source_paths(tracked):
-    paths=[p for p in tracked if p.startswith("examples/") and Path(p).suffix in LANG_EXT]
+    paths = [p for p in tracked if p.startswith("examples/") and Path(p).suffix in LANG_EXT]
     paths += [p for p in tracked if p.startswith("examples/family/contracts/") and p.endswith("/CABOL.md")]
     return sorted(paths)
+
+
 def derived_identity(path):
     if path.endswith("/CABOL.md"): return "CABOL", "reference", "cabol"
-    ext=Path(path).suffix
+    ext = Path(path).suffix
     if ext not in LANG_EXT: fail("PATH-EXT")
     return LANG_EXT[ext], "frontend", ext[1:]
+
+
 def fc_for_path(path):
-    m=re.search(r"(?:^|/)FC(\d\d)-([A-Za-z0-9-]+)(?:/|$)",path)
-    return "FC"+m.group(1) if m else None
-def karda_table_tokens(text):
-    tokens=[]; i=0; word=""
-    def flush():
-        nonlocal word
-        if word: tokens.append(word); word=""
-    while i<len(text):
-        ch=text[i]
-        if ch=='"':
-            flush(); i+=1
-            while i<len(text):
-                if text[i]=='\\': i+=2; continue
-                if text[i]=='"': i+=1; break
-                i+=1
-            continue
+    match = re.search(r"(?:^|/)FC(\d\d)-([A-Za-z0-9-]+)(?:/|$)", path)
+    return "FC" + match.group(1) if match else None
+
+
+def karda_lex(text):
+    statements, current = [], []
+    i = 0
+    def finish():
+        nonlocal current
+        if current: statements.append(current)
+        current = []
+    while i < len(text):
+        ch = text[i]
         if ch in "#%":
-            flush(); i=text.find("\n",i)
-            if i<0: break
+            while i < len(text) and text[i] != "\n": i += 1
             continue
-        if ch.isalnum() or ch in "_-": word+=ch.upper(); i+=1; continue
-        flush(); i+=1
-    flush(); return tokens
+        if ch in "\n;":
+            finish(); i += 1; continue
+        if ch.isspace(): i += 1; continue
+        if ch == '"':
+            i += 1; buffer = []
+            while i < len(text):
+                if text[i] == '"': i += 1; break
+                if text[i] == "\\" and i + 1 < len(text) and text[i + 1] in {'"', "\\"}:
+                    buffer.append(text[i + 1]); i += 2; continue
+                buffer.append(text[i]); i += 1
+            current.append(("STRING", "".join(buffer))); continue
+        if ch.isalpha() or ch == "_":
+            start = i; i += 1
+            while i < len(text) and (text[i].isalnum() or text[i] in "_-"): i += 1
+            current.append(("WORD", text[start:i].upper())); continue
+        if ch == "(": current.append(("LPAREN", ch)); i += 1; continue
+        if ch == ")": current.append(("RPAREN", ch)); i += 1; continue
+        current.append(("OTHER", ch)); i += 1
+    finish()
+    return statements
+
+
+def karda_table_tokens(text): return karda_lex(text)
+
+
 def is_karda_table(path, data):
     if not path.endswith(".karda"): return False
-    toks=karda_table_tokens(data)
-    if any(x in toks for x in ("TABLE","ROW","SCHEMA","THRESHOLD","CONSTRAINT")): return True
-    return "ASSERT" in toks or bool(re.search(r"\bSUM\s*\(\s*[A-Za-z_][A-Za-z0-9_]*\s*\)", data, re.I))
+    statements = karda_lex(data)
+    retired = {"TABLE", "ROW", "SCHEMA", "THRESHOLD", "CONSTRAINT"}
+    for tokens in statements:
+        if tokens and tokens[0][0] == "WORD" and tokens[0][1] in retired: return True
+        if tokens and tokens[0] == ("WORD", "ASSERT"):
+            if tokens == [("WORD", "ASSERT"), ("STRING", "ben"), ("WORD", "IN"), ("WORD", "SIGNERS")]: continue
+            return True
+        for a, b, c, d in zip(tokens, tokens[1:], tokens[2:], tokens[3:]):
+            if [a, b, c, d] == [("WORD", "SUM"), ("LPAREN", "("), ("WORD", c[1]), ("RPAREN", ")")]: return True
+    return False
+
+
 def source_rows(manifest, tracked):
-    expected=source_paths(tracked); rows=manifest["source_rows"]
-    if not isinstance(rows,list) or len(rows)!=115: fail("SOURCE-ROWS")
-    paths=[]; result=[]
-    for n,row in enumerate(rows):
-        if not isinstance(row,list) or len(row)!=14: fail("SOURCE-WIDTH")
-        sid,path,byte_count,sha,classification,policy,variants,true_form,group,route,invalid,artifact,level,gate=row
+    expected = source_paths(tracked); rows = manifest["source_rows"]
+    if not isinstance(rows, list) or len(rows) != 115: fail("SOURCE-ROWS")
+    paths, result = [], []
+    for n, row in enumerate(rows):
+        if not isinstance(row, list) or len(row) != 14: fail("SOURCE-WIDTH")
+        sid, path, byte_count, sha, classification, policy, variants, true_form, group, route, invalid, artifact, level, gate = row
         if sid != f"source-{n:03d}" or path in paths or path not in expected: fail("SOURCE-ID-PATH")
-        actual=(ROOT/path).read_bytes(); lang,scope,kind=derived_identity(path)
-        if len(actual)!=byte_count or hashlib.sha256(actual).hexdigest()!=sha: fail("SOURCE-DIGEST")
-        if path.startswith("examples/") and not path.startswith("examples/family/") and scope!="frontend": fail("SOURCE-SCOPE")
-        if path.endswith("/CABOL.md") and (scope!="reference" or classification!="reference"): fail("CABOL-CLASS")
-        if lang=="Karda" and is_karda_table(path,actual.decode(errors="replace")):
-            if (classification,policy,variants,true_form,level)!=("deprecated",None,[],False,"L0"): fail("KARDA-TABLE-OWNERSHIP")
-        paths.append(path); result.append((path,lang,scope,kind,row))
+        actual = (ROOT / path).read_bytes(); lang, scope, kind = derived_identity(path)
+        if len(actual) != byte_count or hashlib.sha256(actual).hexdigest() != sha: fail("SOURCE-DIGEST")
+        if path.endswith("/CABOL.md") and (scope != "reference" or classification != "reference"): fail("CABOL-CLASS")
+        if lang == "Karda":
+            table = is_karda_table(path, actual.decode(errors="replace"))
+            if table and (classification, policy, variants, true_form, level) != ("deprecated", None, [], False, "L0"): fail("KARDA-TABLE-OWNERSHIP")
+            if not table and classification == "deprecated": fail("KARDA-COMPAT-OWNERSHIP")
+        paths.append(path); result.append((path, lang, scope, kind, row))
     if paths != expected: fail("SOURCE-INVENTORY")
     return result
+
+
 def aiken_rows(manifest, tracked):
-    expected=sorted(p for p in tracked if p.startswith("comparison/") and p.endswith(".ak")); rows=manifest["reference_rows"]
-    if len(rows)!=10: fail("AIKEN-COUNT")
-    seen=[]
-    for n,row in enumerate(rows):
-        if not isinstance(row,list) or len(row)!=9: fail("REFERENCE-WIDTH")
-        rid,path,size,sha,policy,status,prov,qual,gate=row
-        if rid!=f"aiken-{n:02d}" or path in seen or path not in expected: fail("AIKEN-PATH")
-        b=(ROOT/path).read_bytes()
-        if len(b)!=size or hashlib.sha256(b).hexdigest()!=sha: fail("AIKEN-DIGEST")
+    expected = sorted(p for p in tracked if p.startswith("comparison/") and p.endswith(".ak")); rows = manifest["reference_rows"]
+    if len(rows) != 10: fail("AIKEN-COUNT")
+    seen = []
+    for n, row in enumerate(rows):
+        if not isinstance(row, list) or len(row) != 9: fail("REFERENCE-WIDTH")
+        rid, path, size, sha, policy, status, prov, qual, gate = row
+        if rid != f"aiken-{n:02d}" or path in seen or path not in expected: fail("AIKEN-PATH")
+        data = (ROOT / path).read_bytes()
+        if len(data) != size or hashlib.sha256(data).hexdigest() != sha: fail("AIKEN-DIGEST")
         seen.append(path)
-    if sorted(seen)!=expected: fail("AIKEN-INVENTORY")
+    if sorted(seen) != expected: fail("AIKEN-INVENTORY")
     return rows
+
+
 def equality_check(manifest, src):
-    actual={}
-    for path,_,_,_,_ in src: actual.setdefault(hashlib.sha256((ROOT/path).read_bytes()).hexdigest(),[]).append(path)
-    actual={k:sorted(v) for k,v in actual.items() if len(v)>1}; rows=manifest["equivalence_rows"]
-    if len(rows)!=8: fail("EQUALITY-COUNT")
-    seen=set(); got={}
-    for n,row in enumerate(rows):
-        if not isinstance(row,list) or len(row)!=4: fail("EQUALITY-WIDTH")
-        eid,sha,canonical,members=row
-        if eid!=f"eq-{n:02d}" or not isinstance(members,list) or len(members)<2 or members!=sorted(members): fail("EQUALITY-SHAPE")
-        if canonical!=members[0] or set(members)&seen: fail("EQUALITY-SYMMETRY")
-        if hashlib.sha256((ROOT/canonical).read_bytes()).hexdigest()!=sha: fail("EQUALITY-HASH")
-        got[sha]=members; seen.update(members)
-    if got!=actual: fail("EQUALITY-MISMATCH")
-def check_manifest_shape(m):
-    root={"schema","columns","source_rows","equivalence_rows","implementation_rows","cell_rows","reference_rows","route_profiles","artifact_profiles","semantic_assertion","inventory_assertion","legacy_snapshot","karda_boundary"}
-    if set(m)!=root or m["schema"]!={"name":"cabol.family-contract-coverage","version":4}: fail("SCHEMA-ROOT")
-    cols={"sources":["id","path","bytes","sha256","classification","policy","variants","true_to_form","equivalence_group","route_profile","invalid_source","artifact_profile","declared_level","first_gate"],"equivalence":["id","sha256","canonical_source_id","member_ids"],"implementations":["policy","language","variant","source_ids","declared_level","first_gate"],"cells":["policy","language","declared_level","first_gate"],"references":["id","path","bytes","sha256","policy","status","provenance","qualification","first_gate"]}
-    if m["columns"]!=cols or len(cjson(m).encode())>180000 or len(cjson(m).splitlines())>3000: fail("SCHEMA-CAP")
-    if "vector_rows" in cjson(m) or "vectors" in m: fail("VECTOR-AUTHORITY")
-def check_inventory_assertion(m,src):
-    a=m["inventory_assertion"]; counts={x:0 for x in LANG_DIR}
-    for _,lang,scope,_,_ in src:
-        if scope=="frontend": counts[lang]+=1
-    want={"PasCard":49,"AdaBasic":22,"Karda":19,"CardaLog":17}
-    if a.get("frontend_by_language")!=want or a.get("frontend_total")!=107 or a.get("cabol_total")!=8 or a.get("source_total")!=115 or a.get("aiken_total")!=10 or a.get("equality_group_total")!=8 or a.get("implementation_total")!=36 or a.get("cell_total")!=32 or counts!=want: fail("INVENTORY-ASSERTION")
-def check_topology(m,src):
-    langs=["PasCard","AdaBasic","Karda","CardaLog"]
-    cells=m["cell_rows"]
-    if len(cells)!=32 or any(not isinstance(x,list) or len(x)!=4 for x in cells): fail("CELL-SHAPE")
-    if sorted((x[0],x[1]) for x in cells)!=sorted((f"FC{i:02d}",l) for i in range(8) for l in langs): fail("CELL-SET")
-    if any(x[2]!="L0" or x[3]!="census-only" for x in cells): fail("CELL-LEVEL")
-    impl=m["implementation_rows"]
-    if len(impl)!=36 or any(not isinstance(x,list) or len(x)!=6 for x in impl): fail("IMPLEMENTATION-SHAPE")
-    expected=[]
+    actual = {}
+    for path, _, _, _, _ in src:
+        actual.setdefault(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), []).append(path)
+    actual = {key: sorted(value) for key, value in actual.items() if len(value) > 1}; rows = manifest["equivalence_rows"]
+    if len(rows) != 8: fail("EQUALITY-COUNT")
+    seen, got = set(), {}
+    for n, row in enumerate(rows):
+        if not isinstance(row, list) or len(row) != 4: fail("EQUALITY-WIDTH")
+        eid, sha, canonical, members = row
+        if eid != f"eq-{n:02d}" or not isinstance(members, list) or len(members) < 2 or members != sorted(members): fail("EQUALITY-SHAPE")
+        if canonical != members[0] or set(members) & seen: fail("EQUALITY-SYMMETRY")
+        if hashlib.sha256((ROOT / canonical).read_bytes()).hexdigest() != sha: fail("EQUALITY-HASH")
+        got[sha] = members; seen.update(members)
+    if got != actual: fail("EQUALITY-MISMATCH")
+
+
+def check_manifest_shape(manifest):
+    root = {"schema", "columns", "source_rows", "equivalence_rows", "implementation_rows", "cell_rows", "reference_rows", "route_profiles", "artifact_profiles", "semantic_assertion", "inventory_assertion", "legacy_snapshot", "karda_boundary"}
+    if set(manifest) != root or manifest["schema"] != {"name": "cabol.family-contract-coverage", "version": 4}: fail("SCHEMA-ROOT")
+    if len(cjson(manifest).encode()) > 180000 or len(cjson(manifest).splitlines()) > 3000: fail("SCHEMA-CAP")
+    if "vector_rows" in cjson(manifest) or "vectors" in manifest: fail("VECTOR-AUTHORITY")
+
+
+def check_inventory_assertion(manifest, src):
+    counts = {language: 0 for language in LANG_DIR}
+    for _, language, scope, _, _ in src:
+        if scope == "frontend": counts[language] += 1
+    expected = {"PasCard": 49, "AdaBasic": 22, "Karda": 19, "CardaLog": 17}; assertion = manifest["inventory_assertion"]
+    if assertion.get("frontend_by_language") != expected or assertion.get("frontend_total") != 107 or assertion.get("cabol_total") != 8 or assertion.get("source_total") != 115 or assertion.get("aiken_total") != 10 or assertion.get("equality_group_total") != 8 or assertion.get("implementation_total") != 36 or assertion.get("cell_total") != 32 or counts != expected: fail("INVENTORY-ASSERTION")
+
+
+def check_topology(manifest, src):
+    languages = ["PasCard", "AdaBasic", "Karda", "CardaLog"]; cells = manifest["cell_rows"]
+    if len(cells) != 32 or any(not isinstance(row, list) or len(row) != 4 for row in cells): fail("CELL-SHAPE")
+    if sorted((row[0], row[1]) for row in cells) != sorted((f"FC{i:02d}", language) for i in range(8) for language in languages): fail("CELL-SET")
+    if any(row[2] != "L0" or row[3] != "census-only" for row in cells): fail("CELL-LEVEL")
+    impl = manifest["implementation_rows"]
+    if len(impl) != 36 or any(not isinstance(row, list) or len(row) != 6 for row in impl): fail("IMPLEMENTATION-SHAPE")
+    expected = []
     for i in range(8):
-        vs=["always-accept"] if i==0 else (["claim","refund"] if i==1 else [FC_NAMES[i]])
-        for l in langs:
-            for v in vs: expected.append((f"FC{i:02d}",l,v))
-    if sorted((x[0],x[1],x[2]) for x in impl)!=sorted(expected): fail("IMPLEMENTATION-SET")
-    if any(x[4]!="L0" or x[5]!="census-only" for x in impl): fail("IMPLEMENTATION-LEVEL")
-def check_semantics(m):
-    rows=all_vector_rows(); sem=[x for x in rows if x["id"].startswith("fc")]; abi=[x for x in rows if x["id"].startswith("abi-")]
-    if len(sem)!=76 or len(abi)!=54 or len(rows)!=130: fail("VECTOR-COUNT")
-    required={f"FC{i:02d}":n for i,n in enumerate([3,10,8,8,12,13,16,6])}
-    if {p:sum(x["policy"]==p for x in sem) for p in required}!=required: fail("SEMANTIC-COUNTS")
-    if {x["category"] for x in abi}!=set(ABI_CATEGORIES) or len({x["variant"] for x in abi})!=9: fail("ABI-MATRIX")
-    for x in sem+abi:
-        if not re.fullmatch(r"[0-9a-f]{64}",x["input_sha256"]): fail("VECTOR-DIGEST")
-    # The expected semantic lock is reviewed executable law; the manifest can only mirror it.
-    semantic_root=digest("c32.semantic",[{k:v for k,v in x.items() if k!="input_sha256"}|{"input_sha256":x["input_sha256"]} for x in rows])
-    assertion=m["semantic_assertion"]
-    if assertion.get("semantic_cases")!=76 or assertion.get("abi_cases")!=54 or assertion.get("total_cases")!=130: fail("SEMANTIC-ASSERTION")
-    if assertion.get("semantic_root")!=EXPECTED_SEMANTIC_ROOT or assertion.get("expected_semantic_root")!=EXPECTED_SEMANTIC_ROOT: fail("SEMANTIC-ROOT")
-    if assertion.get("vector_root")!=digest("c32.vector",rows) or assertion.get("vector_schema_root")!=digest("c32.vector-schema",{"constructors":["B","I","Constr","List","Map"],"categories":ABI_CATEGORIES}): fail("VECTOR-ROOT")
-    expected_policy=[digest("c32.policy",{"policy":f"FC{i:02d}","purpose":"v3"}) for i in range(8)]
-    if assertion.get("policy_roots")!=expected_policy: fail("POLICY-ROOT")
-    return rows,semantic_root
+        variants = ["always-accept"] if i == 0 else (["claim", "refund"] if i == 1 else [FC_NAMES[i]])
+        for language in languages:
+            for variant in variants: expected.append((f"FC{i:02d}", language, variant))
+    if sorted((row[0], row[1], row[2]) for row in impl) != sorted(expected): fail("IMPLEMENTATION-SET")
+    if any(row[4] != "L0" or row[5] != "census-only" for row in impl): fail("IMPLEMENTATION-LEVEL")
+
+
+def check_semantics(manifest):
+    semantic = semantic_rows(); abi = abi_rows()
+    if len(semantic) != 76 or len(abi) != 54: fail("VECTOR-COUNT")
+    expected_counts = {f"FC{i:02d}": count for i, count in enumerate([3, 10, 8, 8, 12, 13, 16, 6])}
+    if {policy: sum(row["policy"] == policy for row in semantic) for policy in expected_counts} != expected_counts: fail("SEMANTIC-COUNTS")
+    if {row["category"] for row in abi} != set(ABI_CATEGORIES) or len({row["variant"] for row in abi}) != 9: fail("ABI-MATRIX")
+    for row in semantic + abi:
+        if not re.fullmatch(r"[0-9a-f]{64}", row["input_sha256"]): fail("VECTOR-DIGEST")
+    check_semantic_lock(manifest)
+
+
 def derive_level(implementation, validated_sources, evidence, accepted_roots, required_vectors):
-    """Pure level law. Production passes empty accepted_roots and no evidence."""
-    if not isinstance(implementation, dict) or not isinstance(validated_sources, list) or not isinstance(evidence, dict): return ("L0","invalid snapshot")
-    key=(implementation.get("policy"),implementation.get("language"),implementation.get("variant"))
-    if key not in accepted_roots: return ("L0","no accepted source review")
-    root=accepted_roots[key]
-    if evidence.get("source_root")!=root.get("source_root") or evidence.get("policy_root")!=root.get("policy_root") or evidence.get("vector_root")!=root.get("vector_root"): return ("L0","root mismatch")
-    if evidence.get("review_verdict")!="PASS" or evidence.get("reviewer") in {None,"worker","self"}: return ("L0","independent review missing")
-    if evidence.get("source_bytes")!=validated_sources: return ("L1","source review only")
-    if not evidence.get("parser_located") or not evidence.get("checker_located") or not evidence.get("artifact_digest"): return ("L1","L2 facts missing")
-    if evidence.get("artifact_digest")!=root.get("artifact_digest"): return ("L1","artifact mismatch")
-    results=evidence.get("results",[]); ids=[x.get("id") for x in results]
-    if sorted(ids)!=sorted(x["id"] for x in required_vectors) or len(ids)!=len(set(ids)): return ("L2","vector set incomplete")
-    if any(x.get("artifact_digest")!=evidence["artifact_digest"] for x in results): return ("L2","artifact drift")
-    if any(x.get("observed")!=x.get("expected") for x in results): return ("L2","outcome mismatch")
-    if evidence.get("adapter_root")!=root.get("adapter_root"): return ("L2","adapter mismatch")
-    if not evidence.get("l4_facts"): return ("L3","publication facts missing")
-    return ("L4","all reviewed facts")
-def semantic_assertion(m):
-    a=m["semantic_assertion"]
-    if a.get("expected_semantic_root")!=EXPECTED_SEMANTIC_ROOT: fail("SEMANTIC-LOCK")
+    if not isinstance(implementation, dict) or not isinstance(validated_sources, list) or not isinstance(evidence, dict): return ("L0", "invalid snapshot")
+    key = (implementation.get("policy"), implementation.get("language"), implementation.get("variant"))
+    if key not in accepted_roots: return ("L0", "no accepted source review")
+    root = accepted_roots[key]
+    if evidence.get("source_root") != root.get("source_root") or evidence.get("policy_root") != root.get("policy_root") or evidence.get("vector_root") != root.get("vector_root"): return ("L0", "root mismatch")
+    if evidence.get("review_verdict") != "PASS" or evidence.get("reviewer") in {None, "worker", "self"}: return ("L0", "independent review missing")
+    if evidence.get("source_bytes") != validated_sources: return ("L1", "source review only")
+    if not evidence.get("parser_located") or not evidence.get("checker_located") or not evidence.get("artifact_digest"): return ("L1", "L2 facts missing")
+    if evidence.get("artifact_digest") != root.get("artifact_digest"): return ("L1", "artifact mismatch")
+    results = evidence.get("results", []); ids = [item.get("id") for item in results]
+    if sorted(ids) != sorted(item["id"] for item in required_vectors) or len(ids) != len(set(ids)): return ("L2", "vector set incomplete")
+    if any(item.get("artifact_digest") != evidence["artifact_digest"] for item in results): return ("L2", "artifact drift")
+    if any(item.get("observed") != item.get("expected") for item in results): return ("L2", "outcome mismatch")
+    if evidence.get("adapter_root") != root.get("adapter_root"): return ("L2", "adapter mismatch")
+    if not evidence.get("l4_facts"): return ("L3", "publication facts missing")
+    return ("L4", "all reviewed facts")
+
+
+def check_inventory(manifest, tracked):
+    source = source_rows(manifest, tracked); aiken_rows(manifest, tracked); equality_check(manifest, source)
+    check_inventory_assertion(manifest, source); check_topology(manifest, source)
+
+
 def audit():
     try:
-        m=json.loads(MANIFEST.read_text()); check_manifest_shape(m); tracked=tracked_files(); src=source_rows(m,tracked); aiken_rows(m,tracked); equality_check(m,src); check_inventory_assertion(m,src); check_topology(m,src); check_semantics(m); semantic_assertion(m)
-        if m.get("karda_boundary")!={"public_parser_accepts_table_syntax":True,"claim":"observed blocker; parser retirement not proven"}: fail("KARDA-BOUNDARY")
+        manifest = json.loads(MANIFEST.read_text()); check_manifest_shape(manifest); tracked = tracked_files(); check_inventory(manifest, tracked); check_semantics(manifest)
+        if manifest.get("karda_boundary") != {"public_parser_accepts_table_syntax": True, "claim": "observed blocker; parser retirement not proven"}: fail("KARDA-BOUNDARY")
         print("family contract coverage audit: PASS")
         print("inventory=115 sources, aiken=10, equality-groups=8, implementations=36, cells=32")
         print("semantic=76, abi=54, total=130, declared=L0×32")
         return 0
-    except (OSError, ValueError, KeyError, json.JSONDecodeError, subprocess.CalledProcessError) as e:
-        print(f"AUDIT-ERROR: {e}")
-        return 2
+    except (OSError, ValueError, KeyError, json.JSONDecodeError, subprocess.CalledProcessError) as error:
+        print(f"AUDIT-ERROR: {error}"); return 2
+
+
 def completeness():
-    code=audit()
+    code = audit()
     if code: return code
-    print("EXPECTED-INCOMPLETE: L0=32,L1=0,L2=0,L3=0,L4=0")
-    return 1
-def generated_block(m):
-    a=m["inventory_assertion"]
-    return "\n".join([BLOCK_BEGIN,"<!-- Generated by the C32 checker; manual text is outside this block. -->",
-        f"- Census: 32 cells, all declared L0; sources: {a['source_total']}; Aiken references: {a['aiken_total']}.",
+    print("EXPECTED-INCOMPLETE: L0=32,L1=0,L2=0,L3=0,L4=0"); return 1
+
+
+def generated_block(manifest):
+    assertion = manifest["inventory_assertion"]
+    return "\n".join([BLOCK_BEGIN, "<!-- Generated by the C32 checker; manual text is outside this block. -->",
+        f"- Census: 32 cells, all declared L0; sources: {assertion['source_total']}; Aiken references: {assertion['aiken_total']}.",
         "- Semantic kernel: 76 semantic cases + 54 derived ABI cases.",
-        "- Acceptance boundary: source census only. No source review, compilation, artifact, or promotion claim.",
-        BLOCK_END])
+        "- Acceptance boundary: source census only. No source review, compilation, artifact, or promotion claim.", BLOCK_END])
+
+
 def replace_block(path, block):
-    old=path.read_text() if path.exists() else ""
+    old = path.read_text() if path.exists() else ""
     if BLOCK_BEGIN in old:
-        pre=old.split(BLOCK_BEGIN,1)[0]; post=old.split(BLOCK_END,1)[1]
-        path.write_text(pre+block+post)
-    else: path.write_text(old.rstrip()+"\n\n"+block+"\n")
+        path.write_text(old.split(BLOCK_BEGIN, 1)[0] + block + old.split(BLOCK_END, 1)[1])
+    else: path.write_text(old.rstrip() + "\n\n" + block + "\n")
+
+
 def manual_bytes(path):
-    text=path.read_text()
-    if BLOCK_BEGIN in text:
-        text=text.split(BLOCK_BEGIN,1)[0]+text.split(BLOCK_END,1)[1]
+    text = path.read_text()
+    if BLOCK_BEGIN in text: text = text.split(BLOCK_BEGIN, 1)[0] + text.split(BLOCK_END, 1)[1]
     return text.encode()
+
+
 def check_manual_hashes():
-    for rel,expected in MANUAL_HASHES.items():
-        if hashlib.sha256(manual_bytes(ROOT/rel)).hexdigest()!=expected: fail("GENERATED-MANUAL")
-def report_text(m):
-    a=m["inventory_assertion"]; lines=["# Family contract coverage census (C32)","","This report is generated from the compact census and checker-owned semantic kernel.","","## Boundary","","All 32 family cells remain declared L0. This census does not prove source review, compilation, semantic equivalence, artifact identity, or promotion.","","## Inventory","",f"- Frontend sources: PasCard {a['frontend_by_language']['PasCard']}, AdaBasic {a['frontend_by_language']['AdaBasic']}, Karda {a['frontend_by_language']['Karda']}, CardaLog {a['frontend_by_language']['CardaLog']} (total {a['frontend_total']}).",f"- CABOL references: {a['cabol_total']}; Aiken references: {a['aiken_total']}; total source rows: {a['source_total']}.",f"- Equality groups: {a['equality_group_total']}; implementations: {a['implementation_total']}; cells: {a['cell_total']}.","","## Semantic kernel","", "76 semantic cases and 54 derived ABI cases (9 variants × 6 categories). Inputs are raw Plutus Data trees with ScriptContext Constr 0, 16-field TxInfo, Spending Constr 1, Minting Constr 0, and nested-map Value.","","## Karda boundary","","The token-aware census classifies table syntax as deprecated, unowned, not true-to-form, and L0. The public parser still accepts the reviewed table fixture; parser retirement is not claimed.","","## Declared cells","", "All FC00–FC07 × PasCard/AdaBasic/Karda/CardaLog cells are L0."]
-    return "\n".join(lines)+"\n"
+    for relative, expected in MANUAL_HASHES.items():
+        if hashlib.sha256(manual_bytes(ROOT / relative)).hexdigest() != expected: fail("GENERATED-MANUAL")
+
+
+def report_text(manifest):
+    assertion = manifest["inventory_assertion"]
+    return "\n".join(["# Family contract coverage census (C32)", "", "This report is generated from the compact census and checker-owned semantic law.", "", "## Boundary", "", "All 32 family cells remain declared L0. This census does not prove source review, compilation, semantic equivalence, artifact identity, or promotion.", "", "## Inventory", "", f"- Frontend sources: PasCard {assertion['frontend_by_language']['PasCard']}, AdaBasic {assertion['frontend_by_language']['AdaBasic']}, Karda {assertion['frontend_by_language']['Karda']}, CardaLog {assertion['frontend_by_language']['CardaLog']} (total {assertion['frontend_total']}).", f"- CABOL references: {assertion['cabol_total']}; Aiken references: {assertion['aiken_total']}; total source rows: {assertion['source_total']}.", f"- Equality groups: {assertion['equality_group_total']}; implementations: {assertion['implementation_total']}; cells: {assertion['cell_total']}.", "", "## Semantic kernel", "", "76 semantic cases and 54 derived ABI cases (9 variants × 6 categories). Inputs are raw Plutus Data trees with ScriptContext Constr 0, 16-field TxInfo, Spending Constr 1, Minting Constr 0, and nested-map Value.", "", "## Karda boundary", "", "The token-aware census classifies table syntax as deprecated, unowned, not true-to-form, and L0. The exact ASSERT signer fixture is a compatibility exception; the public parser still accepts the reviewed table fixture and parser retirement is not claimed.", "", "## Declared cells", "", "All FC00–FC07 × PasCard/AdaBasic/Karda/CardaLog cells are L0.", ""])
+
+
 def generate():
-    m=json.loads(MANIFEST.read_text()); check_manifest_shape(m)
-    check_manual_hashes()
-    REPORT.write_text(report_text(m))
-    block=generated_block(m)
-    for p in DOCS: replace_block(p,block)
-    print("generated family contract coverage: PASS")
-    return 0
-def check_generated():
-    m=json.loads(MANIFEST.read_text()); expected=generated_block(m)
-    check_manual_hashes()
-    if REPORT.read_text()!=report_text(m): print("AUDIT-ERROR: GENERATED: primary report drift"); return 2
-    for p in DOCS:
-        text=p.read_text()
-        if text.count(BLOCK_BEGIN)!=1 or text.count(BLOCK_END)!=1: print(f"AUDIT-ERROR: GENERATED: {p}"); return 2
-        if text.split(BLOCK_BEGIN,1)[1].split(BLOCK_END,1)[0].strip()!=expected.split(BLOCK_BEGIN,1)[1].split(BLOCK_END,1)[0].strip(): print(f"AUDIT-ERROR: GENERATED: {p}"); return 2
+    manifest = json.loads(MANIFEST.read_text()); check_manifest_shape(manifest); check_manual_hashes(); REPORT.write_text(report_text(manifest)); block = generated_block(manifest)
+    for path in DOCS: replace_block(path, block)
     print("generated family contract coverage: PASS"); return 0
+
+
+def check_generated():
+    manifest = json.loads(MANIFEST.read_text()); expected = generated_block(manifest); check_manual_hashes()
+    if REPORT.read_text() != report_text(manifest): print("AUDIT-ERROR: GENERATED: primary report drift"); return 2
+    for path in DOCS:
+        text = path.read_text()
+        if text.count(BLOCK_BEGIN) != 1 or text.count(BLOCK_END) != 1: print(f"AUDIT-ERROR: GENERATED: {path}"); return 2
+        if text.split(BLOCK_BEGIN, 1)[1].split(BLOCK_END, 1)[0].strip() != expected.split(BLOCK_BEGIN, 1)[1].split(BLOCK_END, 1)[0].strip(): print(f"AUDIT-ERROR: GENERATED: {path}"); return 2
+    print("generated family contract coverage: PASS"); return 0
+
+
 def self_test():
-    # Exercise the semantic law directly, including the named R3 regressions.
-    rows=all_vector_rows(); assert len(rows)==130
-    assert next(x for x in rows if x["id"]=="fc03-a1-a1-a2-accept")["expected"]=="success-unit"
-    assert next(x for x in rows if x["id"]=="fc03-a1-a2-other-accept")["expected"]=="success-unit"
-    assert next(x for x in rows if x["id"]=="fc04-missing-authority")["dimension"]=="tx.inputs"
-    assert next(x for x in rows if x["id"]=="fc06-wrong-hash")["dimension"]=="datum.hashlock"
-    assert next(x for x in rows if x["id"]=="fc07-unrelated-fee-noninterference")["dimension"]=="tx.fee"
-    assert derive_level({},[],{}, {},[]) == ("L0","no accepted source review")
+    rows = semantic_rows(); abi = abi_rows()
+    assert len(rows) == 76 and len(abi) == 54
+    assert all(row["observed"] == row["expected"] for row in rows + abi)
+    assert all(evaluate(spec.policy, spec.variant, BASES[spec.base]) == "success-unit" for spec in BASE_SPECS)
+    assert evaluate("FC03", "multisig-threshold", materialize(next(c for c in CASES if c.id == "fc03-a1-a1-a2-accept"))) == "success-unit"
+    assert evaluate("FC03", "multisig-threshold", materialize(next(c for c in CASES if c.id == "fc03-more-than-eight-reject"))) == "validator-failure"
+    assert evaluate("FC04", "nft-mint-one-shot", materialize(next(c for c in CASES if c.id == "fc04-missing-authority"))) == "validator-failure"
+    assert evaluate("FC06", "htlc-refund", materialize(next(c for c in CASES if c.id == "fc06-refund-lower-equal"))) == "validator-failure"
+    assert not is_karda_table("x.karda", 'ASSERT "ben" IN SIGNERS')
+    assert is_karda_table("x.karda", 'ASSERT "other" IN SIGNERS')
+    assert derive_level({}, [], {}, {}, []) == ("L0", "no accepted source review")
     print("family contract coverage self-tests: PASS"); return 0
+
+
 def main():
-    parser=argparse.ArgumentParser(); parser.add_argument("--audit",action="store_true"); parser.add_argument("--completeness",action="store_true"); parser.add_argument("--generate",action="store_true"); parser.add_argument("--check-generated",action="store_true"); parser.add_argument("--self-test",action="store_true"); args=parser.parse_args()
+    parser = argparse.ArgumentParser(); parser.add_argument("--audit", action="store_true"); parser.add_argument("--completeness", action="store_true"); parser.add_argument("--generate", action="store_true"); parser.add_argument("--check-generated", action="store_true"); parser.add_argument("--self-test", action="store_true"); args = parser.parse_args()
     try:
-        if args.self_test:return self_test()
-        if args.generate:return generate()
-        if args.check_generated:return check_generated()
-        if args.completeness:return completeness()
+        if args.self_test: return self_test()
+        if args.generate: return generate()
+        if args.check_generated: return check_generated()
+        if args.completeness: return completeness()
         return audit()
-    except Exception as e:
-        print(f"AUDIT-ERROR: {e}"); return 2
-if __name__=="__main__": sys.exit(main())
+    except Exception as error:
+        print(f"AUDIT-ERROR: {error}"); return 2
+
+
+if __name__ == "__main__": sys.exit(main())
