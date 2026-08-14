@@ -35,10 +35,12 @@ combines exact FC graph recognition, a privileged directive scanner, and the
 deprecated table dialect. The user approved disabling
 TABLE/ROW/SCHEMA/table THRESHOLD/CONSTRAINT/ASSERT/SUM(column) and reserving
 that design for a separate future CardaSQL language. The removal is not
-implemented at controller HEAD. The latest fresh R4 lane made no product edit:
-normal ZCode selected GLM-5.3, which the subscription does not include, and the
-single explicit GLM-5.2 repair stopped before a model call because installed
-ZCode 0.16.3 advertised but rejected `--settings`. Evidence:
+implemented at controller HEAD. The latest fresh R4 lane made no product edit.
+Normal ZCode selected and requested `zai/glm-5.2`, but provider response
+metadata reported GLM-5.3 and the final request failed because the subscription
+does not include GLM-5.3. The explicit-settings repair stopped before a model
+call because installed ZCode 0.16.3 advertised but rejected `--settings`.
+Evidence:
 `lode/critical-review/karda-no-table-r4-2026-08-14/README.md`. Earlier rejected
 R2 source remains forensic only. No generic canonical array-language
 parser/checker/Array IR/lowering/backend route is accepted. No Karda canonical
