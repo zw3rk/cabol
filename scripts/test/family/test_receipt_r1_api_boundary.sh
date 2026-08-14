@@ -38,14 +38,14 @@ assert_prefix_packages() {
   local family_path common_path lookup_path
   lookup_path="$1"
   family_path="$(run_bounded env OCAMLPATH="$lookup_path" ocamlfind query cabol.family_evidence)"
-  common_path="$(run_bounded env OCAMLPATH="$lookup_path" ocamlfind query cabol.common)"
   case "$(cd -- "$family_path" && pwd -P)/" in
     "$prefix_real"/*) ;;
-    *) return 1 ;;
+    *) return 41 ;;
   esac
+  common_path="$(run_bounded env OCAMLPATH="$lookup_path" ocamlfind query cabol.common)"
   case "$(cd -- "$common_path" && pwd -P)/" in
     "$prefix_real"/*) ;;
-    *) return 1 ;;
+    *) return 42 ;;
   esac
 }
 
@@ -246,20 +246,32 @@ done
 test "$surface_count" = 7
 
 fake_root="$workdir/fake/lib"
-run_bounded mkdir -p "$fake_root/cabol/family_evidence"
-printf '%s\n' 'package "family_evidence" (' '  directory = "family_evidence"' '  version = "poison"' ')' > "$fake_root/cabol/META"
+run_bounded mkdir -p "$fake_root/cabol/family_evidence" "$fake_root/cabol/common"
+printf '%s\n' \
+  'package "family_evidence" (' \
+  '  directory = "family_evidence"' \
+  '  version = "poison"' \
+  ')' \
+  'package "common" (' \
+  '  directory = "common"' \
+  '  version = "poison-dependency-control"' \
+  ')' > "$fake_root/cabol/META"
 poisoned_ocamlpath="$fake_root:$ocamlpath"
 fake_family_path="$(run_bounded env OCAMLPATH="$poisoned_ocamlpath" ocamlfind query cabol.family_evidence)"
+fake_common_path="$(run_bounded env OCAMLPATH="$poisoned_ocamlpath" ocamlfind query cabol.common)"
 fake_root_real="$(cd -- "$fake_root" && pwd -P)"
 case "$(cd -- "$fake_family_path" && pwd -P)/" in
   "$fake_root_real"/*) ;;
   *) echo 'poison package was not selected from the fake earlier prefix' >&2; exit 1 ;;
 esac
+case "$(cd -- "$fake_common_path" && pwd -P)/" in
+  "$fake_root_real"/*) ;;
+  *) echo 'poison dependency control was not independently resolvable' >&2; exit 1 ;;
+esac
 poison_status=0
 assert_prefix_packages "$poisoned_ocamlpath" || poison_status=$?
-test "$poison_status" -gt 0
-test "$poison_status" -ne 124
+test "$poison_status" = 41
 
-printf 'receipt R1 installed API boundary passed. nominal=%d same-type=%d aliases=%d projections=%d constructions=%d constructors=%d surface=%d poison-selected=1 poison-rejected=1\n' \
+printf 'receipt R1 installed API boundary passed. nominal=%d same-type=%d aliases=%d projections=%d constructions=%d constructors=%d surface=%d poison-selected=1 poison-common-resolvable=1 poison-family-status=41\n' \
   "$nominal_count" "$same_type_count" "$alias_count" "$projection_count" \
   "$construction_count" "$create_count" "$surface_count"
