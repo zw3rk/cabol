@@ -1,41 +1,54 @@
 # Language readiness matrix (living)
 
-**Updated:** 2026-08-09 (four-language identity implementation + skeptic wave)
+**Updated:** 2026-08-14 (Karda readiness correction; historical measurements preserved)
 
 **Historical residual/full-WP DoD:** see [`FOUR-COMPLETE-STATUS.md`](./FOUR-COMPLETE-STATUS.md).
 
 **Historical residual/full-WP goal (closed):** [`GOAL-FOUR-LANGUAGES-COMPLETE.md`](./GOAL-FOUR-LANGUAGES-COMPLETE.md)
 
+**Active complete-contract coverage goal:** [`GOAL-FOUR-LANGUAGE-COMPLETE-CONTRACT-COVERAGE-BEFORE-OPTIMIZATION-2026-08-14.goal`](./GOAL-FOUR-LANGUAGE-COMPLETE-CONTRACT-COVERAGE-BEFORE-OPTIMIZATION-2026-08-14.goal)
+
 **Goal (MVP, already closed):** [`GOAL-LANGUAGES-AMBITIOUS.md`](./GOAL-LANGUAGES-AMBITIOUS.md)
 
 Legend: `open` | `partial` | `done` | `narrowed` | `blocked`
 
-> **Two completion boundaries:** the historical `GOAL-FOUR-LANGUAGES-COMPLETE.md`
-> residual/full-WP boundary remains frozen and closed on its recorded W6–W16
-> evidence. The active 2026-08-08 source-language identity programme is a
-> separate, stricter goal and is **complete at the bounded canonical routes
-> recorded below in all four languages**. Never
-> read either status as the other.
+> **Historical versus active boundaries:** the historical
+> `GOAL-FOUR-LANGUAGES-COMPLETE.md` residual/full-WP boundary remains frozen and
+> closed on its recorded W6–W16 evidence. The identity and matrix evidence below
+> is a historical 2026-08-09 snapshot. It is superseded for the active complete-
+> contract coverage goal linked above, and does not establish current FC00–FC07
+> coverage. Never read either historical status as the active goal status.
+
+Karda correction evidence: [`karda-array-identity README`](../critical-review/karda-array-identity-2026-08-14/README.md), [`Sol xhigh review`](../critical-review/karda-array-identity-2026-08-14/sol-xhigh-review.md), [`karda no-table clean-room README`](../critical-review/karda-no-table-cleanroom-2026-08-14/README.md), and [`manager decision`](../critical-review/karda-no-table-cleanroom-2026-08-14/MANAGER-DECISION.md).
 
 **Historical ambitious-MVP goal-complete rule (§5):** every §3 MVP row (PASC-0…3, ABAS-0…2,
 CLOG-0…2, KARD-0…2, CABOL family C01 + Class A + agreement) must be
 `done` or `narrowed` with evidence — no silent open/partial leftovers.
 
-## Source-language identity programme (complete at the bounded canonical boundary)
+## Source-language identity programme (historical 2026-08-09 snapshot; superseded for active FC00–FC07 coverage)
 
 Baseline review: 2026-08-08. Goal prompt:
 [`GOAL-PROMPT-FOUR-LANGUAGE-IDENTITY-2026-08-08.md`](./GOAL-PROMPT-FOUR-LANGUAGE-IDENTITY-2026-08-08.md).
 
-| Language | Status | Active evidence and next blocker |
+**Active Karda status (2026-08-14): blocked.** The public entry point currently
+combines three routes: exact FC graph recognition, a privileged directive
+scanner, and a deprecated table dialect. The user approved disabling
+TABLE/ROW/SCHEMA/table THRESHOLD/CONSTRAINT/ASSERT/SUM(column), but that removal
+is not implemented. Both clean-room GLM dispatches failed before producing
+code. No generic canonical array-language parser/checker/Array IR/lowering/
+backend route is accepted. No Karda canonical cell may be promoted to L1, L2,
+L3, or L4 from the old evidence.
+
+| Language | Historical snapshot status | Historical bounded evidence (preserved; not current active status) |
 |----------|--------|-----------------------------------|
 | **PasCard** | **done** (Gate 2 additive v2 route) | Explicit `--language-version 2` canonical FC01/FC03 traverses a located, case-insensitive Pascal-shaped token/parser route, typed PasCore carrying arbitrary-precision `Z.t` values until checked backend conversion, and shared residual/backend fragments. Default and explicit v1 remain byte-identical. FC03 source owns `set of PaymentKeyHash max 3`, `const ... = set(...)`, normalized configured duplicates, and `CountUnique(Context.Tx.Signatories bounded 8 in Authorizers) >= 2`; runtime duplicates count once and the ninth signer fails closed. Public/direct artifacts, retained-artifact +/-, exact real map sites, malformed/overflow diagnostics, mixed-case formatter roundtrips, explicit Spending purpose, CLI option-value behavior, and eight-worker public determinism are pinned. FC03 is **51,436** / **35,206** / map **18,956** / flat **561** / double-CBOR **567**, accept CPU **25,702,708**, memory **109,846**; FC01 is **49,469** / **33,949** / map **19,550** / **562** / **568**, accept CPU **16,906,834**, memory **67,755**. Representative rejecting PluC runs are honestly `Uncosted` because exit 1 emits no complete cost line. FC05 remains the established default-v1 located Menhir -> typed PasCore -> RecoveryVault/shared-backend route, with real maps and retained-artifact Claim/Cancel evidence: **73,991** / **53,731** / map **29,138** / **739** / **745**, Claim CPU **17,571,186**, memory **70,521**, Cancel CPU **11,166,251**, memory **44,067**. Its teaching ScriptContext ABI still represents Claim/Cancel as integer redeemer tags. **Approval boundary, not a gate gap:** v2 is additive, explicitly selected, and Spending-only (`PASC-P5-E013` otherwise); default-v2 migration requires approval and ISO/general-purpose Pascal completeness is not claimed. |
 | **AdaBasic** | **done** (bounded canonical route) | Canonical `compile-contract` FC01/FC03/FC05 traverses located case-insensitive structured BASIC, `Basic_check`, typed BasicCore, and the shared backend. Exact CLI/direct artifacts, retained-artifact +/- evaluation, real located maps, formatter/explain evidence, and eight-worker deterministic parallel compilation for all three flagships are pinned. FC01 is **26,063** / **19,255** / map **11,968** / flat **372** / double-CBOR **378**, CPU **11,591,080**, memory **45,431**; FC03 is **53,186** / **33,366** / map **18,880** / **599** / **605**, CPU **27,172,012**, memory **115,202**. FC05 Claim remains **46,645** / **31,125** / map **18,371** / **578** / **584**, CPU **16,906,910**, memory **67,755**; Cancel remains **21,605** / **16,443** / map **10,306** / **312** / **318**, CPU **9,759,293**, memory **38,435**. FC01/FC03 measurement consumes the exact retained artifact plus supplied Data; the host reference classifies runtime only and does not decide cost. Sound terminal flow is enforced and no audited output-loop body is silently discarded. **Approval boundary, not a gate gap:** ordinary `compile/check/eval/cost` remains the characterized legacy `PROGRAM` route; canonical-default migration and mandatory `END IF` require explicit approval. |
 | **CardaLog** | **done** (Gate 4 finite specialization) | Explicit public `cardalog compile --flagship fc01|fc03|fc05` routes traverse located Horn syntax, `Checked`, finite planning/reference association, native FC plans/CPS, and the shared backend. CLI/direct UPLC+map bytes and retained-artifact +/- evaluation are pinned; one 24-domain public wave proves deterministic UPLC, real map bytes/locations, and residual mode across all three flagships. Exact no-flag diagnostics, including `-o --flagship` as a legacy value, are preserved. FC01 is **38,894** / **28,750** / map **16,473**, CPU **21,088,578**, memory **83,270**; Claim is **54,229** / **39,435** / map **21,969**, CPU **20,787,175**, memory **83,380**; FC05 dispatch is **72,328** / **52,794** / map **28,808** / flat **718** / double-CBOR **724**, Claim CPU **21,451,451**, memory **86,146**, Cancel CPU **11,166,213**, memory **44,067**; FC03 is **54,448** / **34,628** / map **19,409** / **609** / **615**, accept CPU **27,172,012**, memory **115,202**. A fresh skeptic audit reports Gate 4 satisfied for these explicit bounded canonical routes. This is an exact finite specialization with ground, completed-lower-stratum NAF—not a general on-chain stratified Datalog engine, which is a non-goal. No-flag default migration remains approval-gated; actual-input map filenames are a follow-on artifact-policy choice, not a Gate 4 gap. |
-| **Karda** | **done** (Gate 5 exact specialization) | Canonical FC01 output projection/mask/reduce, FC03 signer membership/map/reduce, and FC05 action dispatch are rebuilt as typed Array IR and lowered through the shared backend. The public configured API covers all three; CLI preserves legacy/FC01/FC03 behavior and adds strict `--flagship fc05`. Exact option-value compatibility, CLI/direct UPLC bytes, retained-artifact +/- matrices, plans, bounds, and original envelopes are pinned. One 24-domain public wave proves every backend artifact field and decoded named map location deterministic across FC01/FC03/FC05. Opt-in `--map-output FILE` writes exact real map bytes while preserving UPLC bytes; no-map and source/output-alias failures preserve sentinels. FC01 is **35,394** / **25,250** / map **14,969**, CPU **17,421,521**, memory **68,347**; FC03 is **55,279** / **35,459** / map **19,690**, CPU **27,172,012**, memory **115,202**; FC05 is **116,903** / **75,383** / map **38,334**, Claim CPU **25,552,915**, memory **104,907**, Cancel CPU **15,267,525**, memory **62,828**. A fresh skeptic audit reports Gate 5 satisfied: public `Surface.compile_auto` rebuilds and validates typed Array IR, uses exact FC01/FC03/FC05 specialized shared residual builders without host precomputation, and pins same-artifact +/-, real maps/bounds, measured costs, and 24-domain determinism. A generic K/q/SQL engine is a non-goal. Serializer, truthful live-context CLI eval/cost, compilation-local package naming, package cleanup, and approval-gated legacy-default migration remain follow-ons, not Gate 5 gaps. |
+| **Karda** | **blocked** (historical Gate 5 exact-specialization snapshot superseded) | **Historical 2026-08-09 evidence only:** Canonical FC01 output projection/mask/reduce, FC03 signer membership/map/reduce, and FC05 action dispatch are rebuilt as typed Array IR and lowered through the shared backend. The public configured API covers all three; CLI preserves legacy/FC01/FC03 behavior and adds strict `--flagship fc05`. Exact option-value compatibility, CLI/direct UPLC bytes, retained-artifact +/- matrices, plans, bounds, and original envelopes are pinned. One 24-domain public wave proves every backend artifact field and decoded named map location deterministic across FC01/FC03/FC05. Opt-in `--map-output FILE` writes exact real map bytes while preserving UPLC bytes; no-map and source/output-alias failures preserve sentinels. FC01 is **35,394** / **25,250** / map **14,969**, CPU **17,421,521**, memory **68,347**; FC03 is **55,279** / **35,459** / map **19,690**, CPU **27,172,012**, memory **115,202**; FC05 is **116,903** / **75,383** / map **38,334**, Claim CPU **25,552,915**, memory **104,907**, Cancel CPU **15,267,525**, memory **62,828**. The historical 2026-08-09 skeptic audit reported Gate 5 satisfied: public `Surface.compile_auto` rebuilds and validates typed Array IR, uses exact FC01/FC03/FC05 specialized shared residual builders without host precomputation, and pins same-artifact +/-, real maps/bounds, measured costs, and 24-domain determinism. A generic K/q/SQL engine is a non-goal. Serializer, truthful live-context CLI eval/cost, compilation-local package naming, package cleanup, and approval-gated legacy-default migration remain follow-ons, not Gate 5 gaps. |
 
-### Active controller verified matrix snapshot (2026-08-09)
+### Historical controller-verified matrix snapshot (2026-08-09; not current completion or programme totals)
 
-| Area | Current verified matrix snapshot |
+| Area | Historical 2026-08-09 snapshot |
 |------|------------------------|
 | PasCard | **430 tests**, plus examples (one documented SC-fixture skip) |
 | AdaBasic | **408 tests**, plus **9 examples** |
@@ -45,7 +58,8 @@ Baseline review: 2026-08-08. Goal prompt:
 | Family portfolio | **13 tests** |
 | Native family identity | **4 tests** |
 
-These are active programme totals. Class A **8/8** and C01 agreement `pass=5`
+These are historical 2026-08-09 snapshot counts only. They are not current
+completion counts or active programme totals. Class A **8/8** and C01 agreement `pass=5`
 were rerun after this merge wave and remain green; the frozen historical rows
 below retain their original W6–W16 meaning.
 
