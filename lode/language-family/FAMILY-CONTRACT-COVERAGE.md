@@ -1,6 +1,6 @@
 # Family contract coverage census (C32)
 
-This report is generated from the compact census and checker-owned semantic kernel.
+This report is generated from the compact census and checker-owned semantic law.
 
 ## Boundary
 
@@ -18,7 +18,7 @@ All 32 family cells remain declared L0. This census does not prove source review
 
 ## Karda boundary
 
-The token-aware census classifies table syntax as deprecated, unowned, not true-to-form, and L0. The public parser still accepts the reviewed table fixture; parser retirement is not claimed.
+The token-aware census classifies table syntax as deprecated, unowned, not true-to-form, and L0. The exact ASSERT signer fixture is a compatibility exception; the public parser still accepts the reviewed table fixture and parser retirement is not claimed.
 
 ## Declared cells
 
