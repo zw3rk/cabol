@@ -142,7 +142,657 @@ module Identity = struct
   let route_profile_sha256 value = value.route_profile_sha256
 end
 
-type authority = { authority_identity : identity; payload : bytes }
+module Route_profile_d1_internal = struct
+  type case_class = Positive | Negative | Invalid
+
+  type artifact_kind =
+    | Uplc
+    | Compact_uplc
+    | Source_map
+    | Blueprint
+    | Flat
+    | Double_cbor
+
+  type input_role =
+    | Case_source
+    | File_input of artifact_kind
+    | Runtime_fixture
+    | Runtime_arguments
+
+  type output_role = Artifact_output of artifact_kind
+
+  type direction = Input of input_role | Output of output_role
+
+  type path_policy =
+    | Case_source_path
+    | Root_relative_input
+    | Whole_token
+    | Private_route_output
+
+  type capability =
+    | Compile
+    | Check
+    | Eval
+    | Cost
+    | Version
+    | Invalid_case
+    | File_input_capability of artifact_kind
+    | Runtime_fixture_capability
+    | Runtime_arguments_capability
+    | Artifact_output_capability of artifact_kind
+
+  type publication = No_publication | Atomic_outputs
+
+  type exit_disposition = Success | Controlled_reject | Evidence_error
+
+  module Slot_id = struct
+    type t = string
+    let of_string value = if bounded_id value then Some value else None
+    let to_string value = value
+    let equal = String.equal
+  end
+
+  module Source_suffix = struct
+    type t = string
+    let to_string value = value
+    let equal = String.equal
+  end
+
+  type slot = {
+    slot_id : Slot_id.t;
+    slot_direction : direction;
+    slot_path_policy : path_policy;
+    slot_cardinality : int;
+    slot_output_leaf : string option;
+    slot_profile_digest : Sha256_hex.t;
+  }
+
+  type token = Fixed of string | Slot of slot
+
+  type template = {
+    template_tokens : token array;
+    template_slots : slot array;
+    template_executable : string;
+  }
+
+  type exit_policy = { exit_entries : (int * exit_disposition) array }
+
+  type route_profile = {
+    profile_source_suffix : Source_suffix.t;
+    profile_cases : case_class array;
+    profile_template : template;
+    profile_publication : publication;
+    profile_exit_policy : exit_policy;
+    profile_capabilities : capability array;
+    profile_payload : bytes;
+    profile_digest : Sha256_hex.t;
+  }
+
+  type binding_kind =
+    | Case_source_binding
+    | Root_relative_file_binding
+    | Whole_tokens_binding
+    | Private_output_binding
+
+  type binding = {
+    binding_profile_digest : Sha256_hex.t;
+    binding_slot : slot;
+    binding_kind : binding_kind;
+    binding_values : string array;
+  }
+
+  type invocation = { invocation_argv : string array; invocation_digest : Sha256_hex.t }
+
+  type binding_error =
+    | Binding_role_mismatch
+    | Binding_cardinality_mismatch
+    | Binding_value_invalid
+    | Binding_output_leaf_mismatch
+
+  type instantiate_error =
+    | Unsupported_case_class
+    | Missing_binding
+    | Extra_binding
+    | Cross_profile_binding
+    | Expanded_argv_too_large
+
+  module Exit_policy = struct
+    type t = exit_policy
+    let entries value = Array.copy value.exit_entries
+    let classify value status =
+      match Array.find_opt (fun (candidate, _) -> candidate = status) value.exit_entries with
+      | Some (_, disposition) -> disposition
+      | None -> Evidence_error
+  end
+
+  module Slot = struct
+    type t = slot
+    let id value = value.slot_id
+    let direction value = value.slot_direction
+    let path_policy value = value.slot_path_policy
+    let exact_cardinality value = value.slot_cardinality
+    let output_leaf value = value.slot_output_leaf
+  end
+
+  module Template = struct
+    type t = template
+    let tokens value =
+      Array.map
+        (function
+          | Fixed token -> Fixed token
+          | Slot slot -> Slot slot)
+        value.template_tokens
+    let slots value = Array.copy value.template_slots
+    let find_slot value slot_id =
+      Array.find_opt (fun slot -> Slot_id.equal slot.slot_id slot_id) value.template_slots
+    let executable_token value = value.template_executable
+  end
+
+  module Binding = struct
+    type t = binding
+    type error = binding_error
+
+    let copy_values values = Array.map (fun value -> value) values
+
+    let checked_path value =
+      let length = String.length value in
+      let components =
+        match String.split_on_char '/' value with
+        | "" :: rest -> rest
+        | values -> values
+      in
+      length > 0 && length <= 4096 && value.[0] = '/'
+      && value.[length - 1] <> '/'
+      && not (String.contains value '\000')
+      && String.for_all (fun character -> Char.code character >= 0x20 && character <> '\x7f') value
+      && not (List.exists (fun component -> component = "" || component = "." || component = "..") components)
+
+    let checked_token value =
+      let length = String.length value in
+      length > 0 && length <= 4096
+      && not (String.contains value '\000')
+      && String.for_all (fun character -> Char.code character >= 0x20 && Char.code character <> 0x7f) value
+
+    let make slot kind values =
+      { binding_profile_digest = slot.slot_profile_digest; binding_slot = slot;
+        binding_kind = kind; binding_values = copy_values values }
+
+    let case_source slot ~absolute_path =
+      match slot.slot_direction, slot.slot_path_policy, slot.slot_cardinality with
+      | Input Case_source, Case_source_path, 1 when checked_path absolute_path ->
+          Ok (make slot Case_source_binding [| absolute_path |])
+      | Input Case_source, Case_source_path, 1 -> Error Binding_value_invalid
+      | _ -> Error Binding_role_mismatch
+
+    let root_relative_file slot ~absolute_path =
+      match slot.slot_direction, slot.slot_path_policy, slot.slot_cardinality with
+      | Input (File_input _), Root_relative_input, 1 when checked_path absolute_path ->
+          Ok (make slot Root_relative_file_binding [| absolute_path |])
+      | Input (File_input _), Root_relative_input, 1 -> Error Binding_value_invalid
+      | _ -> Error Binding_role_mismatch
+
+    let whole_tokens slot values =
+      let correct_role =
+        match slot.slot_direction, slot.slot_path_policy with
+        | Input (Runtime_fixture | Runtime_arguments), Whole_token -> true
+        | _ -> false
+      in
+      if not correct_role then Error Binding_role_mismatch
+      else if Array.length values <> slot.slot_cardinality then Error Binding_cardinality_mismatch
+      else if not (Array.for_all checked_token values) then Error Binding_value_invalid
+      else Ok (make slot Whole_tokens_binding values)
+
+    let private_output slot ~absolute_path =
+      let leaf_matches =
+        match slot.slot_output_leaf with
+        | None -> false
+        | Some leaf ->
+            (match List.rev (String.split_on_char '/' absolute_path) with
+             | actual :: _ -> String.equal actual leaf
+             | [] -> false)
+      in
+      match slot.slot_direction, slot.slot_path_policy, slot.slot_cardinality with
+      | Output (Artifact_output _), Private_route_output, 1
+        when checked_path absolute_path && leaf_matches ->
+          Ok (make slot Private_output_binding [| absolute_path |])
+      | Output (Artifact_output _), Private_route_output, 1 when not (checked_path absolute_path) ->
+          Error Binding_value_invalid
+      | Output (Artifact_output _), Private_route_output, 1 -> Error Binding_output_leaf_mismatch
+      | _ -> Error Binding_role_mismatch
+  end
+
+  module Invocation = struct
+    type t = invocation
+    let argv value = Array.map (fun item -> item) value.invocation_argv
+    let profile_sha256 value = value.invocation_digest
+  end
+
+  let case_tag = function Invalid -> "invalid" | Negative -> "negative" | Positive -> "positive"
+
+  let artifact_tag = function
+    | Uplc -> "uplc"
+    | Compact_uplc -> "compact-uplc"
+    | Source_map -> "source-map"
+    | Blueprint -> "blueprint"
+    | Flat -> "flat"
+    | Double_cbor -> "double-cbor"
+
+  let input_role_tag = function
+    | Case_source -> "case-source"
+    | File_input kind -> "file-input:" ^ artifact_tag kind
+    | Runtime_fixture -> "runtime-fixture"
+    | Runtime_arguments -> "runtime-arguments"
+
+  let direction_tag = function
+    | Input role -> "input:" ^ input_role_tag role
+    | Output (Artifact_output kind) -> "output:artifact:" ^ artifact_tag kind
+
+  let path_policy_tag = function
+    | Case_source_path -> "case-source-path"
+    | Root_relative_input -> "root-relative-input"
+    | Whole_token -> "whole-token"
+    | Private_route_output -> "private-route-output"
+
+  let capability_tag = function
+    | Compile -> "compile"
+    | Check -> "check"
+    | Eval -> "eval"
+    | Cost -> "cost"
+    | Version -> "version"
+    | Invalid_case -> "invalid-case"
+    | File_input_capability kind -> "file-input:" ^ artifact_tag kind
+    | Runtime_fixture_capability -> "runtime-fixture"
+    | Runtime_arguments_capability -> "runtime-arguments"
+    | Artifact_output_capability kind -> "artifact-output:" ^ artifact_tag kind
+
+  let publication_tag = function No_publication -> "none" | Atomic_outputs -> "atomic-outputs"
+
+  let exit_tag = function
+    | Success -> "success"
+    | Controlled_reject -> "controlled-reject"
+    | Evidence_error -> "evidence-error"
+
+  let operation_capability operation =
+    match Operation.to_string operation with
+    | "compile" -> Compile
+    | "check" -> Check
+    | "eval" -> Eval
+    | "cost" -> Cost
+    | "version" -> Version
+    | _ -> Version
+
+  let operation_consumes_source operation = Operation.to_string operation <> "version"
+
+  let valid_text ?(maximum = 4096) value =
+    String.length value > 0 && String.length value <= maximum
+    && not (String.contains value '\000')
+    && String.for_all (fun character -> Char.code character >= 0x20 && Char.code character <> 0x7f) value
+
+  let valid_suffix value =
+    valid_text ~maximum:32 value && value.[0] = '.'
+    && not (String.contains value '/') && not (String.contains value '\\')
+    && not (String.contains (String.sub value 1 (String.length value - 1)) '.')
+    && String.for_all
+         (fun character ->
+           (character >= 'a' && character <= 'z')
+           || (character >= 'A' && character <= 'Z')
+           || (character >= '0' && character <= '9')
+           || character = '-' || character = '_')
+         (String.sub value 1 (String.length value - 1))
+
+  let valid_output_leaf value =
+    valid_text ~maximum:128 value && value <> "." && value <> ".."
+    && value.[0] <> '~' && not (String.contains value '/')
+    && not (String.contains value '\\')
+
+  let valid_fixed_token value =
+    let lower = String.lowercase_ascii value in
+    valid_text value && not (String.contains value '/') && not (String.contains value '\\')
+    && value <> "." && value <> ".." && value.[0] <> '~'
+    && not (String.contains value '$') && not (String.contains value '%')
+    && not (String.contains value '<') && not (String.contains value '>')
+    && not (String.contains value '{') && not (String.contains value '}')
+    && not (String.contains value '[') && not (String.contains value ']')
+    && lower <> "cwd" && lower <> "current-directory"
+    && lower <> "temp" && lower <> "tmp" && lower <> "tmpdir"
+    && lower <> "environment" && lower <> "env" && lower <> "home"
+    && lower <> "path" && lower <> "pwd"
+    && not (String.contains value '=')
+    && not (String.contains lower ' ')
+    && not (String.contains lower '\t')
+    && not (String.contains lower '\n')
+
+  let valid_executable value = valid_fixed_token value
+
+  let valid_identity identity =
+    let same parser value =
+      match parser value with Some checked -> String.equal checked value | None -> false
+    in
+    same Language_id.of_string identity.language_id
+    && same Language_version.of_string identity.language_version
+    && same Route_profile_id.of_string identity.route_profile_id
+    && same Cell_id.of_string identity.cell_id
+    && same Purpose.of_string identity.purpose
+    && same Operation.of_string identity.operation
+    && (match identity.specialization_id with
+        | None -> true
+        | Some value -> same Specialization_id.of_string value)
+    && Sha256_hex.of_string (Sha256_hex.to_string identity.route_profile_sha256) <> None
+
+  let append_u64 buffer value =
+    let value = Int64.of_int value in
+    for index = 0 to 7 do
+      let shift = 56 - (8 * index) in
+      let byte = Int64.logand (Int64.shift_right_logical value shift) 0xffL in
+      Buffer.add_char buffer (Char.chr (Int64.to_int byte))
+    done
+
+  let append_part buffer tag value =
+    append_u64 buffer (String.length tag);
+    Buffer.add_string buffer tag;
+    append_u64 buffer (String.length value);
+    Buffer.add_string buffer value
+
+  let canonical_profile_transcript identity source_suffix cases template template_slots publication exits capabilities =
+    let buffer = Buffer.create 2048 in
+    Buffer.add_string buffer "cabol.family.route-profile/v2\000";
+    append_part buffer "identity.language_id" (Language_id.to_string identity.language_id);
+    append_part buffer "identity.language_version" (Language_version.to_string identity.language_version);
+    append_part buffer "identity.route_profile_id" (Route_profile_id.to_string identity.route_profile_id);
+    append_part buffer "identity.cell_id" (Cell_id.to_string identity.cell_id);
+    append_part buffer "identity.purpose" (Purpose.to_string identity.purpose);
+    append_part buffer "identity.operation" (Operation.to_string identity.operation);
+    (match identity.specialization_id with
+     | None -> append_part buffer "identity.specialization_id:none" ""
+     | Some value -> append_part buffer "identity.specialization_id:some" (Specialization_id.to_string value));
+    append_part buffer "source_suffix" (Source_suffix.to_string source_suffix);
+    Array.iter (fun case_class -> append_part buffer "case" (case_tag case_class)) cases;
+    Array.iter
+      (function
+        | Fixed token -> append_part buffer "template.fixed" token
+        | Slot slot -> append_part buffer "template.slot" (Slot_id.to_string slot.slot_id))
+      template.template_tokens;
+    Array.iter
+      (fun slot ->
+        append_part buffer "slot.id" (Slot_id.to_string slot.slot_id);
+        append_part buffer "slot.direction" (direction_tag slot.slot_direction);
+        append_part buffer "slot.path-policy" (path_policy_tag slot.slot_path_policy);
+        append_part buffer "slot.cardinality" (string_of_int slot.slot_cardinality);
+        (match slot.slot_output_leaf with
+         | None -> append_part buffer "slot.output-leaf:none" ""
+         | Some leaf -> append_part buffer "slot.output-leaf:some" leaf))
+      template_slots;
+    append_part buffer "publication" (publication_tag publication);
+    Array.iter
+      (fun (status, disposition) ->
+        append_part buffer "exit.status" (string_of_int status);
+        append_part buffer "exit.disposition" (exit_tag disposition))
+      exits;
+    Array.iter (fun capability -> append_part buffer "capability" (capability_tag capability)) capabilities;
+    Bytes.of_string (Buffer.contents buffer)
+
+  let sort_unique_strings values =
+    let sorted = List.sort String.compare values in
+    let rec unique previous = function
+      | [] -> []
+      | value :: rest when Some value = previous -> unique previous rest
+      | value :: rest -> value :: unique (Some value) rest
+    in
+    unique None sorted
+
+  let sorted_cases cases =
+    List.map
+      (fun tag ->
+        match tag with
+        | "invalid" -> Invalid
+        | "negative" -> Negative
+        | _ -> Positive)
+      (sort_unique_strings (List.map case_tag cases))
+
+  let same_slot left right =
+    Slot_id.equal left.slot_id right.slot_id
+    && left.slot_direction = right.slot_direction
+    && left.slot_path_policy = right.slot_path_policy
+    && left.slot_cardinality = right.slot_cardinality
+    && left.slot_output_leaf = right.slot_output_leaf
+
+  let sorted_slots slots =
+    Array.of_list (List.sort (fun left right -> String.compare (Slot_id.to_string left.slot_id) (Slot_id.to_string right.slot_id))
+                    (Array.to_list slots))
+
+  let derived_capabilities identity cases slots =
+    let operation = [ operation_capability identity.operation ] in
+    let cases = if List.exists (( = ) Invalid) cases then [ Invalid_case ] else [] in
+    let slots =
+      Array.to_list slots
+      |> List.filter_map (fun slot ->
+           match slot.slot_direction with
+           | Input (File_input kind) -> Some (File_input_capability kind)
+           | Input Runtime_fixture -> Some Runtime_fixture_capability
+           | Input Runtime_arguments -> Some Runtime_arguments_capability
+           | Input Case_source -> None
+           | Output (Artifact_output kind) -> Some (Artifact_output_capability kind))
+    in
+    let values = List.map capability_tag (operation @ cases @ slots) |> sort_unique_strings in
+    Array.of_list
+      (List.map
+         (fun tag ->
+           match tag with
+           | "compile" -> Compile
+           | "check" -> Check
+           | "eval" -> Eval
+           | "cost" -> Cost
+           | "version" -> Version
+           | "invalid-case" -> Invalid_case
+           | "runtime-fixture" -> Runtime_fixture_capability
+           | "runtime-arguments" -> Runtime_arguments_capability
+           | value when String.length value > 11 && String.sub value 0 11 = "file-input:" ->
+               let kind = String.sub value 11 (String.length value - 11) in
+               File_input_capability
+                 (match kind with
+                  | "uplc" -> Uplc | "compact-uplc" -> Compact_uplc | "source-map" -> Source_map
+                  | "blueprint" -> Blueprint | "flat" -> Flat | _ -> Double_cbor)
+           | value when String.length value > 16 && String.sub value 0 16 = "artifact-output:" ->
+               let kind = String.sub value 16 (String.length value - 16) in
+               Artifact_output_capability
+                 (match kind with
+                  | "uplc" -> Uplc | "compact-uplc" -> Compact_uplc | "source-map" -> Source_map
+                  | "blueprint" -> Blueprint | "flat" -> Flat | _ -> Double_cbor)
+           | _ -> Version)
+         values)
+
+  let role_policy_match slot =
+    match slot.slot_direction, slot.slot_path_policy, slot.slot_output_leaf with
+    | Input Case_source, Case_source_path, None when slot.slot_cardinality = 1 -> true
+    | Input (File_input _), Root_relative_input, None when slot.slot_cardinality = 1 -> true
+    | Input (Runtime_fixture | Runtime_arguments), Whole_token, None -> true
+    | Output (Artifact_output _), Private_route_output, Some leaf
+      when slot.slot_cardinality = 1 -> valid_output_leaf leaf
+    | _ -> false
+
+  let[@warning "-32"] make_slot profile_digest slot_id direction path_policy cardinality output_leaf =
+    { slot_id; slot_direction = direction; slot_path_policy = path_policy;
+      slot_cardinality = cardinality; slot_output_leaf = output_leaf;
+      slot_profile_digest = profile_digest }
+
+  let validate_profile identity source_suffix cases template_slots template_tokens publication exits =
+    let fail () = Error "invalid route profile" in
+    if not (valid_identity identity) || not (valid_suffix (Source_suffix.to_string source_suffix)) then fail ()
+    else if Array.length template_tokens = 0 || Array.length template_tokens > 128
+            || Array.length template_slots > 32 || cases = [] then fail ()
+    else
+      let case_tags = List.map case_tag cases in
+      let duplicate_cases = List.length case_tags <> List.length (sort_unique_strings case_tags) in
+      let cases = sorted_cases cases in
+      if duplicate_cases then fail ()
+      else
+        match template_tokens.(0) with
+        | Fixed executable when valid_executable executable ->
+            let slot_ids = Array.map (fun slot -> Slot_id.to_string slot.slot_id) template_slots in
+            if Array.exists (fun slot -> not (bounded_id (Slot_id.to_string slot.slot_id))) template_slots
+               || List.length (sort_unique_strings (Array.to_list slot_ids)) <> Array.length slot_ids
+               || Array.exists (fun slot -> slot.slot_cardinality < 1 || slot.slot_cardinality > 64
+                                             || not (role_policy_match slot)) template_slots
+            then fail ()
+            else
+              let canonical_slots = sorted_slots template_slots in
+              let referenced = Array.fold_left
+                  (fun (seen, ok) token ->
+                    match token with
+                    | Fixed value -> seen, ok && valid_fixed_token value
+                    | Slot slot ->
+                        let matches = Array.to_list canonical_slots |> List.filter (fun declared -> same_slot declared slot) in
+                        match matches with
+                        | [ declared ] ->
+                            let id = Slot_id.to_string declared.slot_id in
+                            if List.mem id seen then seen, false else id :: seen, ok
+                        | _ -> seen, false)
+                  ([], true) template_tokens in
+              let all_referenced = Array.for_all (fun slot -> List.mem (Slot_id.to_string slot.slot_id) (fst referenced)) canonical_slots in
+              let source_slots = Array.to_list canonical_slots |> List.filter (fun slot -> match slot.slot_direction with Input Case_source -> true | _ -> false) in
+              let output_slots = Array.to_list canonical_slots |> List.filter (fun slot -> match slot.slot_direction with Output _ -> true | _ -> false) in
+              let leaves = List.filter_map (fun slot -> slot.slot_output_leaf) output_slots in
+              let exits_ok =
+                List.length exits >= 1 && List.length exits <= 16
+                && List.for_all (fun (status, disposition) ->
+                     status >= 0 && status <= 255
+                     && (if status = 0 then disposition = Success else disposition <> Success)) exits
+                && List.length (sort_unique_strings (List.map (fun (status, _) -> string_of_int status) exits)) = List.length exits
+                && List.exists (fun (status, disposition) -> status = 0 && disposition = Success) exits
+              in
+              let expected_source = operation_consumes_source identity.operation in
+              let source_ok = (expected_source && List.length source_slots = 1) || ((not expected_source) && source_slots = []) in
+              let publication_ok =
+                (output_slots = [] && publication = No_publication)
+                || (output_slots <> [] && publication = Atomic_outputs)
+              in
+              if not (snd referenced && all_referenced && source_ok && publication_ok && exits_ok)
+                 || List.length (sort_unique_strings leaves) <> List.length leaves then fail ()
+              else
+                let exits = List.sort (fun (left, _) (right, _) -> compare left right) exits |> Array.of_list in
+                let capabilities = derived_capabilities identity cases canonical_slots in
+                let template = { template_tokens = Array.copy template_tokens; template_slots = canonical_slots; template_executable = executable } in
+                let payload = canonical_profile_transcript identity source_suffix (Array.of_list cases) template canonical_slots publication exits capabilities in
+                if Bytes.length payload > 65536 then fail ()
+                else
+                  let digest = Sha256_hex.of_string (Cabol_common.Sha256.hex_bytes payload) in
+                  (match digest with
+                   | None -> fail ()
+                   | Some digest when not (Sha256_hex.equal digest identity.route_profile_sha256) -> fail ()
+                   | Some digest ->
+                       let slots = Array.map (fun slot -> { slot with slot_profile_digest = digest }) canonical_slots in
+                       let tokens = Array.map (function Fixed value -> Fixed value | Slot slot -> Slot { slot with slot_profile_digest = digest }) template_tokens in
+                       Ok { profile_source_suffix = source_suffix;
+                            profile_cases = Array.of_list cases;
+                            profile_template = { template_tokens = tokens; template_slots = slots; template_executable = executable };
+                            profile_publication = publication;
+                            profile_exit_policy = { exit_entries = exits };
+                            profile_capabilities = capabilities;
+                            profile_payload = Bytes.copy payload;
+                            profile_digest = digest })
+        | _ -> fail ()
+
+  let[@warning "-32"] profile_digest_for identity source_suffix cases template_slots template_tokens publication exits =
+    let canonical_slots = sorted_slots template_slots in
+    let cases = Array.of_list (sorted_cases cases) in
+    let capabilities = derived_capabilities identity (Array.to_list cases) canonical_slots in
+    let exits = List.sort (fun (left, _) (right, _) -> compare left right) exits |> Array.of_list in
+    canonical_profile_transcript identity source_suffix cases
+      { template_tokens; template_slots = canonical_slots; template_executable =
+          (match Array.to_list template_tokens with
+           | Fixed executable :: _ -> executable
+           | _ -> "") }
+      canonical_slots publication exits capabilities
+
+  let source_suffix authority = authority.profile_source_suffix
+  let case_classes authority = Array.copy authority.profile_cases
+  let capabilities authority = Array.copy authority.profile_capabilities
+  let publication authority = authority.profile_publication
+  let exit_policy authority = authority.profile_exit_policy
+  let template authority = authority.profile_template
+  let profile_sha256 authority = authority.profile_digest
+
+  let binding_slot_matches profile_slot binding_slot =
+    same_slot profile_slot binding_slot
+    && Sha256_hex.equal profile_slot.slot_profile_digest binding_slot.slot_profile_digest
+
+  let instantiate authority ~case_class bindings =
+    let profile = authority in
+    if not (Array.exists (( = ) case_class) profile.profile_cases) then Error Unsupported_case_class
+    else
+      let slots = profile.profile_template.template_slots in
+      let seen = Hashtbl.create (Array.length bindings) in
+      let values = Hashtbl.create (Array.length bindings) in
+      let outputs = Hashtbl.create (Array.length bindings) in
+      let valid_binding binding =
+        if not (Sha256_hex.equal binding.binding_profile_digest profile.profile_digest) then false
+        else
+          match Array.find_opt (fun slot -> Slot_id.equal slot.slot_id binding.binding_slot.slot_id) slots with
+          | None -> false
+          | Some slot when not (binding_slot_matches slot binding.binding_slot) -> false
+          | Some slot ->
+              if Hashtbl.mem seen (Slot_id.to_string slot.slot_id) then false
+              else
+                let expected_kind, expected_values =
+                  match slot.slot_direction, slot.slot_path_policy with
+                  | Input Case_source, Case_source_path -> Case_source_binding, 1
+                  | Input (File_input _), Root_relative_input -> Root_relative_file_binding, 1
+                  | Input (Runtime_fixture | Runtime_arguments), Whole_token -> Whole_tokens_binding, slot.slot_cardinality
+                  | Output (Artifact_output _), Private_route_output -> Private_output_binding, 1
+                  | _ -> Case_source_binding, 0
+                in
+                if binding.binding_kind <> expected_kind || Array.length binding.binding_values <> expected_values then false
+                else
+                  let values_valid =
+                    match binding.binding_kind with
+                    | Case_source_binding | Root_relative_file_binding ->
+                        Array.for_all Binding.checked_path binding.binding_values
+                    | Whole_tokens_binding -> Array.for_all Binding.checked_token binding.binding_values
+                    | Private_output_binding ->
+                        Array.length binding.binding_values = 1
+                        && Binding.checked_path binding.binding_values.(0)
+                        && (match slot.slot_output_leaf with
+                            | Some leaf ->
+                                (match List.rev (String.split_on_char '/' binding.binding_values.(0)) with
+                                 | actual :: _ -> String.equal actual leaf
+                                 | [] -> false)
+                            | None -> false)
+                  in
+                  if not values_valid then false
+                  else
+                    (Hashtbl.add seen (Slot_id.to_string slot.slot_id) (); Hashtbl.add values (Slot_id.to_string slot.slot_id) binding.binding_values;
+                     (match binding.binding_kind with
+                       | Private_output_binding ->
+                           let path = binding.binding_values.(0) in
+                           if Hashtbl.mem outputs path then false else (Hashtbl.add outputs path (); true)
+                       | _ -> true))
+      in
+      if not (Array.for_all valid_binding bindings) then Error Cross_profile_binding
+      else if Hashtbl.length seen <> Array.length slots then
+        if Array.length bindings < Array.length slots then Error Missing_binding else Error Extra_binding
+      else
+        let argv = ref [] in
+        let total_bytes = ref 0 in
+        let valid = ref true in
+        Array.iter
+          (function
+            | Fixed token -> if !valid then (argv := token :: !argv; total_bytes := !total_bytes + String.length token)
+            | Slot slot ->
+                (match Hashtbl.find_opt values (Slot_id.to_string slot.slot_id) with
+                 | None -> valid := false
+                 | Some slot_values ->
+                     Array.iter (fun value -> argv := value :: !argv; total_bytes := !total_bytes + String.length value) slot_values))
+          profile.profile_template.template_tokens;
+        let argv = Array.of_list (List.rev !argv) in
+        if not !valid then Error Missing_binding
+        else if Array.length argv > 256 || !total_bytes > 262144 then Error Expanded_argv_too_large
+        else Ok { invocation_argv = Array.copy argv; invocation_digest = profile.profile_digest }
+
+  let[@warning "-32"] make_profile identity source_suffix cases template_slots template_tokens publication exits =
+    validate_profile identity source_suffix cases template_slots template_tokens publication exits
+end
+
+type authority = { authority_identity : identity; profile : Route_profile_d1_internal.route_profile }
 
 (* This is the sole production authority. It is intentionally empty on R1-A0. *)
 let production_authority : authority array = [||]
@@ -155,7 +805,35 @@ module Route_authority = struct
       production_authority
   let count () = Array.length production_authority
   let identity entry = entry.authority_identity
-  let profile_payload entry = Bytes.copy entry.payload
+  let profile_payload entry = Bytes.copy entry.profile.profile_payload
+end
+
+module Route_profile_d1 = struct
+  include Route_profile_d1_internal
+
+  let source_suffix (authority : authority) =
+    Route_profile_d1_internal.source_suffix authority.profile
+
+  let case_classes (authority : authority) =
+    Route_profile_d1_internal.case_classes authority.profile
+
+  let capabilities (authority : authority) =
+    Route_profile_d1_internal.capabilities authority.profile
+
+  let publication (authority : authority) =
+    Route_profile_d1_internal.publication authority.profile
+
+  let exit_policy (authority : authority) =
+    Route_profile_d1_internal.exit_policy authority.profile
+
+  let template (authority : authority) =
+    Route_profile_d1_internal.template authority.profile
+
+  let profile_sha256 (authority : authority) =
+    Route_profile_d1_internal.profile_sha256 authority.profile
+
+  let instantiate (authority : authority) ~case_class bindings =
+    Route_profile_d1_internal.instantiate authority.profile ~case_class bindings
 end
 
 type error_code =

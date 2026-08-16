@@ -199,6 +199,27 @@ assert_unbound_diagnostic() {
   esac
 }
 
+assert_generated_compile_negative() {
+  local name="$1" source="$2" log diagnostic flat status
+  log="$workdir/$name.log"
+  diagnostic="$workdir/$name.diagnostic"
+  flat="$workdir/$name.diagnostic-flat"
+  set +e
+  run_bounded env OCAMLPATH="$ocamlpath" ocamlfind ocamlc -I "$workdir" \
+    -package cabol.family_evidence,ounit2 -c -o "$workdir/$name.cmo" "$source" \
+    > "$log" 2>&1
+  status=$?
+  set -e
+  test "$status" -gt 0
+  test "$status" -ne 124
+  awk '
+    /^[[:space:]]*Error:/ { in_diagnostic=1 }
+    in_diagnostic { print }
+    END { if (!in_diagnostic) exit 1 }
+  ' "$log" > "$diagnostic"
+  tr '\n' ' ' < "$diagnostic" | sed -E 's/[[:space:]]+/ /g' > "$flat"
+}
+
 # A source echo containing both nominal names must not satisfy the diagnostic
 # oracle when the actual compiler diagnostic reports an unrelated error.
 printf '%s\n' \
@@ -316,6 +337,105 @@ for spec in \
 done
 test "$surface_count" = 7
 
+profile_api_source="$workdir/profile_api.ml"
+printf '%s\n' \
+  'let inspect (authority : Cabol_family_evidence.Route_authority.t) =' \
+  '  let suffix = Cabol_family_evidence.Route_profile_d1.source_suffix authority in' \
+  '  let _ = Cabol_family_evidence.Route_profile_d1.Source_suffix.to_string suffix in' \
+  '  let _ = Cabol_family_evidence.Route_profile_d1.Source_suffix.equal suffix suffix in' \
+  '  let _ = Cabol_family_evidence.Route_profile_d1.case_classes authority in' \
+  '  let _ = Cabol_family_evidence.Route_profile_d1.capabilities authority in' \
+  '  let _ = Cabol_family_evidence.Route_profile_d1.publication authority in' \
+  '  let exits = Cabol_family_evidence.Route_profile_d1.exit_policy authority in' \
+  '  let _ = Cabol_family_evidence.Route_profile_d1.Exit_policy.entries exits in' \
+  '  let _ = Cabol_family_evidence.Route_profile_d1.Exit_policy.classify exits 0 in' \
+  '  let template = Cabol_family_evidence.Route_profile_d1.template authority in' \
+  '  let tokens = Cabol_family_evidence.Route_profile_d1.Template.tokens template in' \
+  '  let slots = Cabol_family_evidence.Route_profile_d1.Template.slots template in' \
+  '  let _ = Cabol_family_evidence.Route_profile_d1.Template.executable_token template in' \
+  '  let _ = Array.map (function Cabol_family_evidence.Route_profile_d1.Fixed value -> value | Cabol_family_evidence.Route_profile_d1.Slot slot -> Cabol_family_evidence.Route_profile_d1.Slot_id.to_string (Cabol_family_evidence.Route_profile_d1.Slot.id slot)) tokens in' \
+  '  match Array.to_list slots with' \
+  '  | slot :: _ ->' \
+  '      let _ = Cabol_family_evidence.Route_profile_d1.Slot.direction slot in' \
+  '      let _ = Cabol_family_evidence.Route_profile_d1.Slot.path_policy slot in' \
+  '      let _ = Cabol_family_evidence.Route_profile_d1.Slot.exact_cardinality slot in' \
+  '      let _ = Cabol_family_evidence.Route_profile_d1.Slot.output_leaf slot in' \
+  '      let _ = Cabol_family_evidence.Route_profile_d1.Template.find_slot template (Cabol_family_evidence.Route_profile_d1.Slot.id slot) in' \
+  '      let _ = Cabol_family_evidence.Route_profile_d1.Binding.case_source slot ~absolute_path:"/case/source" in' \
+  '      let _ = Cabol_family_evidence.Route_profile_d1.Binding.root_relative_file slot ~absolute_path:"/case/file" in' \
+  '      let _ = Cabol_family_evidence.Route_profile_d1.Binding.whole_tokens slot [| "opaque" |] in' \
+  '      let _ = Cabol_family_evidence.Route_profile_d1.Binding.private_output slot ~absolute_path:"/private/out" in' \
+  '      let result = Cabol_family_evidence.Route_profile_d1.instantiate authority ~case_class:Cabol_family_evidence.Route_profile_d1.Positive [||] in' \
+  '      (match result with Ok invocation -> let _ = Cabol_family_evidence.Route_profile_d1.Invocation.argv invocation in Cabol_family_evidence.Route_profile_d1.Invocation.profile_sha256 invocation | Error _ -> Cabol_family_evidence.Route_profile_d1.profile_sha256 authority)' \
+  '  | [] -> Cabol_family_evidence.Route_profile_d1.profile_sha256 authority' > "$profile_api_source"
+run_bounded env OCAMLPATH="$ocamlpath" ocamlfind ocamlc \
+  -package cabol.family_evidence -c -o "$workdir/profile_api.cmo" "$profile_api_source"
+run_bounded env OCAMLPATH="$ocamlpath" ocamlfind ocamlopt \
+  -package cabol.family_evidence -c -o "$workdir/profile_api.cmx" "$profile_api_source"
+
+generated_boundary_source="$workdir/generated_boundary.ml"
+generated_testable_source="$repo_root/_build/default/test/family/cabol_family_evidence_r1a1_testable.ml"
+test -f "$generated_testable_source"
+run_bounded env OCAMLPATH="$ocamlpath" ocamlfind ocamlc -package cabol.family_evidence,ounit2 \
+  -c -o "$workdir/Cabol_family_evidence_r1a1_testable.cmo" "$generated_testable_source"
+printf '%s\n' \
+  'let route_authority (value : Cabol_family_evidence_r1a1_testable.authority) : Cabol_family_evidence.Route_authority.t = value' \
+  'let profile_view (value : Cabol_family_evidence_r1a1_testable.authority) =' \
+  '  Cabol_family_evidence.Route_profile_d1.case_classes value' > "$generated_boundary_source"
+assert_generated_compile_negative generated_boundary_source "$generated_boundary_source"
+assert_type_mismatch_diagnostic generated_boundary_source \
+  Cabol_family_evidence_r1a1_testable.authority Cabol_family_evidence.Route_authority.t
+
+generated_profile_boundary_source="$workdir/generated_profile_boundary.ml"
+printf '%s\n' \
+  'let profile_view (value : Cabol_family_evidence_r1a1_testable.authority) =' \
+  '  Cabol_family_evidence.Route_profile_d1.template value' > "$generated_profile_boundary_source"
+assert_generated_compile_negative generated_profile_boundary_source "$generated_profile_boundary_source"
+assert_type_mismatch_diagnostic generated_profile_boundary_source \
+  Cabol_family_evidence_r1a1_testable.authority Cabol_family_evidence.Route_authority.t
+
+profile_surface_count=0
+for spec in \
+  'profile_constructor|let _ = Cabol_family_evidence.Route_profile_d1.make_profile|value|Cabol_family_evidence.Route_profile_d1.make_profile' \
+  'slot_constructor|let _ = Cabol_family_evidence.Route_profile_d1.Slot.create|value|Cabol_family_evidence.Route_profile_d1.Slot.create' \
+  'template_constructor|let _ = Cabol_family_evidence.Route_profile_d1.Template.create|value|Cabol_family_evidence.Route_profile_d1.Template.create' \
+  'binding_constructor|let _ = Cabol_family_evidence.Route_profile_d1.Binding.create|value|Cabol_family_evidence.Route_profile_d1.Binding.create' \
+  'source_suffix_parser|let _ = Cabol_family_evidence.Route_profile_d1.Source_suffix.of_string|value|Cabol_family_evidence.Route_profile_d1.Source_suffix.of_string' \
+  'profile_digest_generic|let _ = Cabol_family_evidence.Route_profile_d1.digest|value|Cabol_family_evidence.Route_profile_d1.digest' \
+  'private_test_module|module _ = Cabol_family_evidence.Route_profile_d1_internal|module|Cabol_family_evidence.Route_profile_d1_internal' \
+  'generated_test_module|module _ = Cabol_family_evidence_r1a1_testable|module|Cabol_family_evidence_r1a1_testable'; do
+  IFS='|' read -r name text kind symbol <<< "$spec"
+  source="$workdir/$name.ml"
+  printf '%s\n' "$text" > "$source"
+  assert_compile_negative "$name" "$source"
+  assert_unbound_diagnostic "$name" "$kind" "$symbol"
+  profile_surface_count=$((profile_surface_count + 1))
+done
+test "$profile_surface_count" = 8
+
+testable_install_count="$(find "$prefix_real" -type f \( -name '*r1a1*' -o -name '*testable*' -o -name '*.ml.inc' \) -print | wc -l | tr -d ' ')"
+test "$testable_install_count" = 0
+installed_forbidden="$(find "$family_path" -type f \( -name '*r1a1*' -o -name '*testable*' -o -name '*.ml.inc' -o -iname '*fixture*.cmi' -o -iname '*fixture*.cma' -o -iname '*fixture*.cmxa' -o -iname '*fixture*.cmxs' \) -print)"
+test -z "$installed_forbidden"
+for archive in "$family_path"/*.cma "$family_path"/*.cmxa "$family_path"/*.cmxs; do
+  test -f "$archive"
+  if run_bounded ocamlobjinfo "$archive" | grep -Eqi 'r1a1|testable|receipt_r1a1|fixture'; then
+    echo "generated or fixture module found in installed archive: $archive" >&2
+    exit 1
+  fi
+done
+
+profile_signature_fragment="$workdir/profile_signature.fragment"
+awk '
+  /^module Route_profile_d1 : sig$/ { in_profile=1 }
+  in_profile { print }
+  in_profile && /^end$/ { exit }
+' "$repo_root/src/family_evidence/cabol_family_evidence.mli" > "$profile_signature_fragment"
+if grep -Fq 'Parsed.t' "$profile_signature_fragment"; then
+  echo 'Route_profile_d1 public signature mentions Receipt_r1.Parsed.t' >&2
+  exit 1
+fi
+
 fake_root="$workdir/fake/lib"
 run_bounded mkdir -p "$fake_root/cabol/family_evidence" "$fake_root/cabol/common"
 printf '%s\n' \
@@ -343,6 +463,6 @@ poison_status=0
 assert_prefix_packages "$poisoned_ocamlpath" || poison_status=$?
 test "$poison_status" = 41
 
-printf 'receipt R1 installed API boundary passed. nominal=%d same-type=%d aliases=%d projections=%d constructions=%d constructors=%d surface=%d poison-selected=1 poison-common-resolvable=1 poison-family-status=41\n' \
+printf 'receipt R1 installed API boundary passed. nominal=%d same-type=%d aliases=%d projections=%d constructions=%d constructors=%d surface=%d profile-surface=%d poison-selected=1 poison-common-resolvable=1 poison-family-status=41\n' \
   "$nominal_count" "$same_type_count" "$alias_count" "$projection_count" \
-  "$construction_count" "$create_count" "$surface_count"
+  "$construction_count" "$create_count" "$surface_count" "$profile_surface_count"

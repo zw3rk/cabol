@@ -57,3 +57,19 @@
  (name test_receipt_r1)
  (libraries cabol.family_evidence ounit2)
  (package cabol))
+
+; R1-A1 test-only source-synchronized seam.  The generated module is never
+; part of the installed library.
+(rule
+ (target cabol_family_evidence_r1a1_testable.ml)
+ (deps
+  ../../src/family_evidence/cabol_family_evidence.ml
+  receipt_r1a1_test_seam.ml.inc)
+ (action
+  (bash
+   "cat %{dep:../../src/family_evidence/cabol_family_evidence.ml} %{dep:receipt_r1a1_test_seam.ml.inc} > %{target}")))
+
+(executable
+ (name test_receipt_r1a1)
+ (modules test_receipt_r1a1 cabol_family_evidence_r1a1_testable)
+ (libraries cabol.family_evidence ounit2))
