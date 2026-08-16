@@ -75,6 +75,7 @@ val compile_smoke :
 module Syntax : module type of Syntax
 module Typed : module type of Typed
 module Table : module type of Table
+module Migration : module type of Migration
 module Array_core : module type of Array_core
 module Residual_sc : module type of Residual_sc
 module Surface : module type of Surface

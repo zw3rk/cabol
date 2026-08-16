@@ -7,6 +7,7 @@
     the shared CPS path. *)
 
 module Table = Table
+module Migration = Migration
 module Array_core = Array_core
 module Array_ir = Array_ir
 module Fc01 = Fc01
