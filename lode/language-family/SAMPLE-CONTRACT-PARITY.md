@@ -33,7 +33,7 @@ Captured at `2026-08-11T14:45:34Z` from base `204b14f5db67f9f075e0f4434b79fdc6c2
 | PasCard | 40 | 9 | 49 | 39 | `make examples-pascard` |
 | AdaBasic | 13 | 9 | 22 | 10 | `make examples-adabasic` |
 | CardaLog | 8 | 9 | 17 | 8 | `make examples-cardalog` |
-| Karda | 10 | 9 | 19 | 10 | `make examples-karda` |
+| Karda | 5 | 8 | 13 | 5 | `make examples-karda` |
 
 ## Canonical semantic portfolio
 
@@ -65,7 +65,7 @@ These probes are source-census checks, not cell-completeness claims. Each uses t
 | PasCard | `pascard-human-source` | `examples/pascard/wirth_accept.pascard` | `stamp=[HOST-FOLD] ok` |
 | AdaBasic | `adabasic-human-source` | `examples/adabasic/hello_gate.abas` | `uplc_text length: 41 mode=host-fold stamp=[HOST-FOLD] ok` |
 | CardaLog | `cardalog-human-source` | `examples/cardalog/payment_forbid.clog` | `stamp=[RESIDUAL-SC] ok` |
-| Karda | `karda-human-source` | `examples/karda/schema_constraint.karda` | `stamp=[HOST-FOLD] ok` |
+| Karda | `karda-human-source` | `examples/karda/array_showcase.karda` | `stamp=[RESIDUAL-SC] ok` |
 
 ## Required 4×4 matrix
 
@@ -86,7 +86,7 @@ These probes are source-census checks, not cell-completeness claims. Each uses t
 | karda | FC01 | **test-only** | `examples/family/contracts/FC01-vesting/karda/claim.karda, examples/family/contracts/FC01-vesting/karda/port.karda, examples/family/contracts/FC01-vesting/karda/refund.karda` | Human FC01 sources exist in the supplemental family corpus, but they are outside examples-karda; the ten primary examples use the legacy TABLE surface and K2 live eval/cost is not accepted. Gap codes: public-routed-human-source, public-compile-command, public-positive-runtime-vector, public-negative-runtime-vector, located-invalid-source-diagnostic, retained-artifact-evidence-schema, live-determinism. |
 | karda | FC03 | **test-only** | `examples/family/contracts/FC03-multisig-threshold/karda/port.karda` | A human FC03 source exists in the supplemental family corpus, but it is outside examples-karda and no public example gate exposes its canonical signer portfolio route. Gap codes: public-routed-human-source, public-compile-command, public-positive-runtime-vector, public-negative-runtime-vector, located-invalid-source-diagnostic, retained-artifact-evidence-schema, live-determinism. |
 | karda | FC05 | **test-only** | `examples/family/contracts/FC05-vault-claim-cancel/karda/cancel.karda, examples/family/contracts/FC05-vault-claim-cancel/karda/claim.karda` | Human FC05 Claim/Cancel sources exist in the supplemental family corpus, but they are outside examples-karda and there is no accepted public live fixture eval/cost route. Gap codes: public-routed-human-source, public-compile-command, public-positive-runtime-vector, public-negative-runtime-vector, located-invalid-source-diagnostic, retained-artifact-evidence-schema, live-determinism. |
-| karda | native-showcase | **test-only** | `examples/karda/schema_constraint.karda` | Human schema/table source exists, but Phase 0 has no public runtime accept/reject portfolio, located invalid-source diagnostic, retained artifact/evidence receipt, or live determinism check for this cell. Its residual List/Constr path does not stamp residual_mode, so the public label remains the false/misleading HOST-FOLD fallback. Gap codes: public-positive-runtime-vector, public-negative-runtime-vector, located-invalid-source-diagnostic, retained-artifact-evidence-schema, live-determinism, public-residual-stamp-label. |
+| karda | native-showcase | **test-only** | `examples/karda/array_showcase.karda` | The array showcase source exists and compiles through the public route, but Phase 0 has no public runtime accept/reject portfolio, located invalid-source diagnostic, retained artifact/evidence receipt, or live determinism check for this cell. R5 retired the tabular dialect, so the misleading HOST-FOLD stamp is gone and this route stamps RESIDUAL-SC. Gap codes: public-positive-runtime-vector, public-negative-runtime-vector, located-invalid-source-diagnostic, retained-artifact-evidence-schema, live-determinism. |
 
 ## Evidence posture
 
@@ -94,7 +94,7 @@ Each cell records exact source, UPLC, map, identity, runtime, cost, Flat, determ
 
 | Capability | Status | Evidence |
 |---|---|---|
-| native-syntax | covered | `examples/pascard/wirth_accept.pascard, examples/adabasic/structured_property_gate.abas, examples/cardalog/payment_forbid.clog, examples/karda/schema_constraint.karda` |
+| native-syntax | covered | `examples/pascard/wirth_accept.pascard, examples/adabasic/structured_property_gate.abas, examples/cardalog/payment_forbid.clog, examples/karda/array_showcase.karda` |
 | typed-ir | test-only | `src/pascard/pascard.mli, src/adabasic/basic_core.ml, src/cardalog/checked.ml, src/karda/typed.ml` |
 | FC01 | partial | `test/family/test_portfolio.ml, lode/language-family/m6/DECISION-FOUR-LANGUAGE-FINAL-CLOSE-2026-08-11.md` |
 | FC03 | partial | `test/family/test_portfolio.ml, test/family/test_native_identity.ml` |
@@ -129,6 +129,6 @@ The following required cells are not yet public `example` cells:
 - `karda/FC01` — `test-only`: Human FC01 sources exist in the supplemental family corpus, but they are outside examples-karda; the ten primary examples use the legacy TABLE surface and K2 live eval/cost is not accepted. Missing: public-routed-human-source, public-compile-command, public-positive-runtime-vector, public-negative-runtime-vector, located-invalid-source-diagnostic, retained-artifact-evidence-schema, live-determinism.
 - `karda/FC03` — `test-only`: A human FC03 source exists in the supplemental family corpus, but it is outside examples-karda and no public example gate exposes its canonical signer portfolio route. Missing: public-routed-human-source, public-compile-command, public-positive-runtime-vector, public-negative-runtime-vector, located-invalid-source-diagnostic, retained-artifact-evidence-schema, live-determinism.
 - `karda/FC05` — `test-only`: Human FC05 Claim/Cancel sources exist in the supplemental family corpus, but they are outside examples-karda and there is no accepted public live fixture eval/cost route. Missing: public-routed-human-source, public-compile-command, public-positive-runtime-vector, public-negative-runtime-vector, located-invalid-source-diagnostic, retained-artifact-evidence-schema, live-determinism.
-- `karda/native-showcase` — `test-only`: Human schema/table source exists, but Phase 0 has no public runtime accept/reject portfolio, located invalid-source diagnostic, retained artifact/evidence receipt, or live determinism check for this cell. Its residual List/Constr path does not stamp residual_mode, so the public label remains the false/misleading HOST-FOLD fallback. Missing: public-positive-runtime-vector, public-negative-runtime-vector, located-invalid-source-diagnostic, retained-artifact-evidence-schema, live-determinism, public-residual-stamp-label.
+- `karda/native-showcase` — `test-only`: The array showcase source exists and compiles through the public route, but Phase 0 has no public runtime accept/reject portfolio, located invalid-source diagnostic, retained artifact/evidence receipt, or live determinism check for this cell. R5 retired the tabular dialect, so the misleading HOST-FOLD stamp is gone and this route stamps RESIDUAL-SC. Missing: public-positive-runtime-vector, public-negative-runtime-vector, located-invalid-source-diagnostic, retained-artifact-evidence-schema, live-determinism.
 
 <!-- END GENERATED FILE -->
