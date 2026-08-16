@@ -505,7 +505,7 @@ let test_profile_shape_rejections _ =
       ~publication:R.Atomic_outputs ~exits:[ 0, R.Success; 0, R.Success ] ());
   ignore (authority (seal ~route_id:"pascard.d1.valid-zero" ~operation:"compile" ~suffix:".pascard"
       ~cases:[ R.Positive ] ~slots:valid_slots ~tokens:valid_tokens
-      ~publication:R.Atomic_outputs ~exits:[ 0, R.Success ] ());
+      ~publication:R.Atomic_outputs ~exits:[ 0, R.Success ] ()));
   expect_rejected (seal ~route_id:"pascard.d1.shape" ~operation:"compile" ~suffix:".pascard"
       ~cases:[ R.Positive; R.Positive ] ~slots:valid_slots ~tokens:valid_tokens
       ~publication:R.Atomic_outputs ~exits:[ 0, R.Success ] ());
