@@ -7,10 +7,31 @@
 open OUnit2
 open Cabol_backend
 
+(** Locate the tree holding the family contract sources.
+
+    [Sys.argv.(0)] carries no directory under [dune test] and the cwd is the
+    stanza's build directory, so the old dirname-three-times fallback resolved
+    to a path with no [examples/]. Search upward from the cwd, then from the
+    executable. Under [dune test] the match is the build directory, which has
+    the sources because the stanza declares the family tree as a dependency. *)
 let root =
-  if Sys.file_exists "examples/family/PORTFOLIO.md" then "."
-  else
-    Filename.dirname (Filename.dirname (Filename.dirname Sys.argv.(0)))
+  let marker = "examples/family/PORTFOLIO.md" in
+  let rec up dir fuel =
+    if fuel = 0 then None
+    else if Sys.file_exists (Filename.concat dir marker) then Some dir
+    else
+      let parent = Filename.dirname dir in
+      if String.equal parent dir then None else up parent (fuel - 1)
+  in
+  match up (Sys.getcwd ()) 12 with
+  | Some dir -> dir
+  | None -> (
+      match up (Filename.dirname Sys.executable_name) 12 with
+      | Some dir -> dir
+      | None ->
+          assert_failure
+            (Printf.sprintf "cannot locate %s from cwd %s or executable %s"
+               marker (Sys.getcwd ()) Sys.executable_name))
 
 let fam_path parts =
   List.fold_left Filename.concat root ("examples" :: "family" :: parts)

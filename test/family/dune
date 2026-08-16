@@ -11,6 +11,12 @@
   cabol.pascard
   cabol.adabasic
   ounit2)
+ ; The CABOL fixtures are read from the tree at run time. Without this dep
+ ; dune never copies them into the build directory, so the suite reported
+ ; "No such file or directory" under `dune test` and only passed when run
+ ; from the repository root against a dirty build tree.
+ (deps
+  (source_tree cabol))
  (package cabol))
 
 ; Wave 10 family multi-language portfolio observational harness.
@@ -25,6 +31,10 @@
   cabol.cardalog
   cabol.karda
   ounit2)
+ ; The family contract sources are read from the tree at run time, so they
+ ; must be declared or dune never copies them into the build directory.
+ (deps
+  (source_tree ../../examples/family))
  (package cabol))
 
 ; Native four-language identity harness: checked/planned live routes only.

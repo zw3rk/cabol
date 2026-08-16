@@ -6,15 +6,49 @@
 open OUnit2
 open Cabol_backend
 
+(** Locate the tree holding the CABOL fixtures.
+
+    [Sys.argv.(0)] carries no directory under [dune test], and the cwd is the
+    stanza's build directory rather than the repository root, so the old
+    dirname-three-times form silently resolved to ["."]. Search upward from the
+    cwd first, then from the executable, for the directory that actually holds
+    the fixtures. Under [dune test] that is the build directory, which has them
+    because the stanza declares the fixture tree as a dependency; run directly
+    from the repository, it is the repository root. *)
 let root =
-  (* test/family → repo root *)
-  Filename.dirname (Filename.dirname (Filename.dirname Sys.argv.(0)))
-  |> fun p ->
-  (* Prefer CWD when running under dune (cwd = project root). *)
-  if Sys.file_exists "test/family/cabol/c01_vesting_shape.cabol" then "."
-  else p
+  let marker = "test/family/cabol/c01_vesting_shape.cabol" in
+  let rec up dir fuel =
+    if fuel = 0 then None
+    else if Sys.file_exists (Filename.concat dir marker) then Some dir
+    else
+      let parent = Filename.dirname dir in
+      if String.equal parent dir then None else up parent (fuel - 1)
+  in
+  match up (Sys.getcwd ()) 12 with
+  | Some dir -> dir
+  | None -> (
+      match up (Filename.dirname Sys.executable_name) 12 with
+      | Some dir -> dir
+      | None ->
+          assert_failure
+            (Printf.sprintf
+               "cannot locate %s from cwd %s or executable %s" marker
+               (Sys.getcwd ()) Sys.executable_name))
 
 let family_cabol name = Filename.concat root (Filename.concat "test/family/cabol" name)
+
+(** A real Spending [ScriptContext] Data argument.
+
+    These fixtures declare a LINKAGE SECTION, so the compiler emits the V3
+    preamble that destructures the context. Applying a dummy [Unit] therefore
+    dies in [unConstrData] before reaching the body — which silently made the
+    reject assertions pass for the wrong reason. Evaluate with real Data. *)
+let accept_context () =
+  Cabol_kernel.Sc_fixture.to_script_context_data
+    (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+
+let evaluate_with_context (arts : Backend_artifacts.t) =
+  Eval_reference.evaluate_validator_with_data arts (accept_context ())
 
 (** Compile a CABOL family fixture through the product Cardano path
     (parse → CPS → [compile_from_cps]), return artifacts. *)
@@ -63,7 +97,7 @@ let compile_cabol_file path : Backend_artifacts.t =
 
 let test_cabol_accept_unit_observational _ =
   let arts = compile_cabol_file (family_cabol "c01_vesting_shape.cabol") in
-  let r = Eval_reference.evaluate_validator arts in
+  let r = evaluate_with_context arts in
   assert_bool
     (Printf.sprintf "CABOL C01 accept → unit; got %s"
        (Eval_reference.string_of_outcome r))
@@ -71,7 +105,7 @@ let test_cabol_accept_unit_observational _ =
 
 let test_cabol_reject_failure_observational _ =
   let arts = compile_cabol_file (family_cabol "c01_vesting_reject.cabol") in
-  let r = Eval_reference.evaluate_validator arts in
+  let r = evaluate_with_context arts in
   assert_bool
     (Printf.sprintf "CABOL C01 reject → Failure; got %s"
        (Eval_reference.string_of_outcome r))
@@ -117,7 +151,7 @@ let test_pascard_lovelace_reject_observational _ =
 (** Cross-language agreement on teaching accept + deadline reject axes. *)
 let test_agreement_accept_both_unit _ =
   let cabol =
-    Eval_reference.evaluate_validator
+    evaluate_with_context
       (compile_cabol_file (family_cabol "c01_vesting_shape.cabol"))
   in
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
@@ -131,7 +165,7 @@ let test_agreement_accept_both_unit _ =
 let test_agreement_deadline_reject_both_fail _ =
   (* CABOL family reject uses now=2000 >= deadline=1000 (deadline axis). *)
   let cabol =
-    Eval_reference.evaluate_validator
+    evaluate_with_context
       (compile_cabol_file (family_cabol "c01_vesting_reject.cabol"))
   in
   let fx = Cabol_kernel.Sc_fixture.c01_reject_deadline_fixture () in
