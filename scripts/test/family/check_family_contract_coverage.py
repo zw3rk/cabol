@@ -769,7 +769,14 @@ def is_karda_table(path, data):
     for tokens in statements:
         if tokens and tokens[0][0] == "WORD" and tokens[0][1] in retired: return True
         if tokens and tokens[0] == ("WORD", "ASSERT"):
-            if tokens == [("WORD", "ASSERT"), ("STRING", "ben"), ("WORD", "IN"), ("WORD", "SIGNERS")]: continue
+            # R5: `ASSERT <value> IN SIGNERS` is Karda vector syntax for ANY
+            # value, matching the shipped language boundary in
+            # src/karda/migration.ml. The earlier census froze the exemption to
+            # the literal "ben" fixture, which wrongly retired real signer
+            # syntax for every other credential. Any other ASSERT form, arity,
+            # or trailing token remains the retired table form.
+            if len(tokens) == 4 and tokens[1][0] in ("STRING", "WORD") \
+               and tokens[2] == ("WORD", "IN") and tokens[3] == ("WORD", "SIGNERS"): continue
             return True
         for a, b, c, d in zip(tokens, tokens[1:], tokens[2:], tokens[3:]):
             if [a, b, c, d] == [("WORD", "SUM"), ("LPAREN", "("), ("WORD", c[1]), ("RPAREN", ")")]: return True
@@ -778,7 +785,7 @@ def is_karda_table(path, data):
 
 def source_rows(manifest, tracked):
     expected = source_paths(tracked); rows = manifest["source_rows"]
-    if not isinstance(rows, list) or len(rows) != 115: fail("SOURCE-ROWS")
+    if not isinstance(rows, list) or len(rows) != 109: fail("SOURCE-ROWS")
     paths, result = [], []
     for n, row in enumerate(rows):
         if not isinstance(row, list) or len(row) != 14: fail("SOURCE-WIDTH")
@@ -839,8 +846,8 @@ def check_inventory_assertion(manifest, src):
     counts = {language: 0 for language in LANG_DIR}
     for _, language, scope, _, _ in src:
         if scope == "frontend": counts[language] += 1
-    expected = {"PasCard": 49, "AdaBasic": 22, "Karda": 19, "CardaLog": 17}; assertion = manifest["inventory_assertion"]
-    if assertion.get("frontend_by_language") != expected or assertion.get("frontend_total") != 107 or assertion.get("cabol_total") != 8 or assertion.get("source_total") != 115 or assertion.get("aiken_total") != 10 or assertion.get("equality_group_total") != 8 or assertion.get("implementation_total") != 36 or assertion.get("cell_total") != 32 or counts != expected: fail("INVENTORY-ASSERTION")
+    expected = {"PasCard": 49, "AdaBasic": 22, "Karda": 13, "CardaLog": 17}; assertion = manifest["inventory_assertion"]
+    if assertion.get("frontend_by_language") != expected or assertion.get("frontend_total") != 101 or assertion.get("cabol_total") != 8 or assertion.get("source_total") != 109 or assertion.get("aiken_total") != 10 or assertion.get("equality_group_total") != 8 or assertion.get("implementation_total") != 36 or assertion.get("cell_total") != 32 or counts != expected: fail("INVENTORY-ASSERTION")
 
 
 def check_topology(manifest, src):
@@ -897,9 +904,12 @@ def check_inventory(manifest, tracked):
 def audit():
     try:
         manifest = json.loads(MANIFEST.read_text()); check_manifest_shape(manifest); tracked = tracked_files(); check_inventory(manifest, tracked); check_semantics(manifest)
-        if manifest.get("karda_boundary") != {"public_parser_accepts_table_syntax": True, "claim": "observed blocker; parser retirement not proven"}: fail("KARDA-BOUNDARY")
+        if manifest.get("karda_boundary") != {"public_parser_accepts_table_syntax": False, "claim": "retired in R5; public route rejects the tabular dialect with KARD-E1008"}: fail("KARDA-BOUNDARY")
         print("family contract coverage audit: PASS")
-        print("inventory=115 sources, aiken=10, equality-groups=8, implementations=36, cells=32")
+        assertion = manifest["inventory_assertion"]
+        print(f"inventory={assertion['source_total']} sources, aiken={assertion['aiken_total']}, "
+              f"equality-groups={assertion['equality_group_total']}, "
+              f"implementations={assertion['implementation_total']}, cells={assertion['cell_total']}")
         print("semantic=76, abi=54, total=130, declared=L0×32")
         return 0
     except (OSError, ValueError, KeyError, json.JSONDecodeError, subprocess.CalledProcessError) as error:
@@ -940,7 +950,7 @@ def check_manual_hashes():
 
 def report_text(manifest):
     assertion = manifest["inventory_assertion"]
-    return "\n".join(["# Family contract coverage census (C32)", "", "This report is generated from the compact census and checker-owned semantic law.", "", "## Boundary", "", "All 32 family cells remain declared L0. This census does not prove source review, compilation, semantic equivalence, artifact identity, or promotion.", "", "## Inventory", "", f"- Frontend sources: PasCard {assertion['frontend_by_language']['PasCard']}, AdaBasic {assertion['frontend_by_language']['AdaBasic']}, Karda {assertion['frontend_by_language']['Karda']}, CardaLog {assertion['frontend_by_language']['CardaLog']} (total {assertion['frontend_total']}).", f"- CABOL references: {assertion['cabol_total']}; Aiken references: {assertion['aiken_total']}; total source rows: {assertion['source_total']}.", f"- Equality groups: {assertion['equality_group_total']}; implementations: {assertion['implementation_total']}; cells: {assertion['cell_total']}.", "", "## Semantic kernel", "", "76 semantic cases and 54 derived ABI cases (9 variants × 6 categories). Inputs are raw Plutus Data trees with ScriptContext Constr 0, 16-field TxInfo, Spending Constr 1, Minting Constr 0, and nested-map Value.", "", "## Karda boundary", "", "The token-aware census classifies table syntax as deprecated, unowned, not true-to-form, and L0. The exact ASSERT signer fixture is a compatibility exception; the public parser still accepts the reviewed table fixture and parser retirement is not claimed.", "", "## Declared cells", "", "All FC00–FC07 × PasCard/AdaBasic/Karda/CardaLog cells are L0.", ""])
+    return "\n".join(["# Family contract coverage census (C32)", "", "This report is generated from the compact census and checker-owned semantic law.", "", "## Boundary", "", "All 32 family cells remain declared L0. This census does not prove source review, compilation, semantic equivalence, artifact identity, or promotion.", "", "## Inventory", "", f"- Frontend sources: PasCard {assertion['frontend_by_language']['PasCard']}, AdaBasic {assertion['frontend_by_language']['AdaBasic']}, Karda {assertion['frontend_by_language']['Karda']}, CardaLog {assertion['frontend_by_language']['CardaLog']} (total {assertion['frontend_total']}).", f"- CABOL references: {assertion['cabol_total']}; Aiken references: {assertion['aiken_total']}; total source rows: {assertion['source_total']}.", f"- Equality groups: {assertion['equality_group_total']}; implementations: {assertion['implementation_total']}; cells: {assertion['cell_total']}.", "", "## Semantic kernel", "", "76 semantic cases and 54 derived ABI cases (9 variants × 6 categories). Inputs are raw Plutus Data trees with ScriptContext Constr 0, 16-field TxInfo, Spending Constr 1, Minting Constr 0, and nested-map Value.", "", "## Karda boundary", "", "R5 retired the tabular dialect. The public Karda route -- library and CLI -- rejects TABLE, ROW, SCHEMA, THRESHOLD, CONSTRAINT, table-form ASSERT, and SUM(column) at the first significant tabular token with the located code KARD-E1008, and no table parser or compiler remains callable. `ASSERT <value> IN SIGNERS` is Karda vector syntax and stays valid for any credential. FC00 has no Karda source: the former one was tabular and was removed rather than replaced by a placeholder.", "", "## Declared cells", "", "All FC00–FC07 × PasCard/AdaBasic/Karda/CardaLog cells are L0.", ""])
 
 
 def generate():
@@ -968,8 +978,15 @@ def self_test():
     assert evaluate("FC03", "multisig-threshold", materialize(next(c for c in CASES if c.id == "fc03-more-than-eight-reject"))) == "validator-failure"
     assert evaluate("FC04", "nft-mint-one-shot", materialize(next(c for c in CASES if c.id == "fc04-missing-authority"))) == "validator-failure"
     assert evaluate("FC06", "htlc-refund", materialize(next(c for c in CASES if c.id == "fc06-refund-lower-equal"))) == "validator-failure"
+    # R5: signer membership is vector syntax for any credential, not just the
+    # old "ben" fixture. Other ASSERT forms stay retired table syntax.
     assert not is_karda_table("x.karda", 'ASSERT "ben" IN SIGNERS')
-    assert is_karda_table("x.karda", 'ASSERT "other" IN SIGNERS')
+    assert not is_karda_table("x.karda", 'ASSERT "other" IN SIGNERS')
+    assert not is_karda_table("x.karda", 'ASSERT "cust" IN SIGNERS')
+    assert is_karda_table("x.karda", 'ASSERT "ben" IN SIGNERS EXTRA')
+    assert is_karda_table("x.karda", 'ASSERT enough SUM(val) >= 25')
+    assert is_karda_table("x.karda", "TABLE t")
+    assert not is_karda_table("x.karda", "% TABLE t\nASSERT \"ben\" IN SIGNERS")
     assert derive_level({}, [], {}, {}, []) == ("L0", "no accepted source review")
     print("family contract coverage self-tests: PASS"); return 0
 

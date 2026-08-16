@@ -27,7 +27,7 @@ class CensusTests(unittest.TestCase):
     def test_audit(self):
         result = self.run_cli("--audit")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("inventory=115", result.stdout)
+        self.assertIn("inventory=109", result.stdout)
 
     def test_exact_counts_and_outcomes(self):
         rows = law.semantic_rows()
@@ -188,7 +188,7 @@ class CensusTests(unittest.TestCase):
         table = [
             "TABLE x", "ROW x", "SCHEMA x", "THRESHOLD 2",
             "CONSTRAINT c", "ASSERT x IN TABLE", "SUM (amount)",
-            "ASSERT \"other\" IN SIGNERS", "ASSERT \"ben\" IN SIGNERS extra",
+            "ASSERT \"ben\" IN SIGNERS extra",
         ]
         for source in table:
             self.assertTrue(law.is_karda_table("x.karda", source), source)
@@ -197,7 +197,11 @@ class CensusTests(unittest.TestCase):
                        '"TABLE ROW SCHEMA"', 'TABLETOP x',
                        'x ASSERT "ben" IN SIGNERS'):
             self.assertFalse(law.is_karda_table("x.karda", source), source)
-        self.assertTrue(law.is_karda_table("x.karda", 'ASSERT "TABLE ROW" IN SIGNERS'))
+        # R5: signer membership is vector syntax for ANY credential, and a
+        # string literal's contents never decide the language route.
+        for source in ('ASSERT "other" IN SIGNERS', 'ASSERT "cust" IN SIGNERS',
+                       'ASSERT "TABLE ROW" IN SIGNERS'):
+            self.assertFalse(law.is_karda_table("x.karda", source), source)
         self.assertTrue(law.is_karda_table("x.karda", 'ASSERT "ben" IN SIGNERS trailing'))
         self.assertFalse(law.is_karda_table("x.pascard", "TABLE x"))
 

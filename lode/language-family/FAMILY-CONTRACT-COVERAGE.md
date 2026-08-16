@@ -8,8 +8,8 @@ All 32 family cells remain declared L0. This census does not prove source review
 
 ## Inventory
 
-- Frontend sources: PasCard 49, AdaBasic 22, Karda 19, CardaLog 17 (total 107).
-- CABOL references: 8; Aiken references: 10; total source rows: 115.
+- Frontend sources: PasCard 49, AdaBasic 22, Karda 13, CardaLog 17 (total 101).
+- CABOL references: 8; Aiken references: 10; total source rows: 109.
 - Equality groups: 8; implementations: 36; cells: 32.
 
 ## Semantic kernel
@@ -18,7 +18,7 @@ All 32 family cells remain declared L0. This census does not prove source review
 
 ## Karda boundary
 
-The token-aware census classifies table syntax as deprecated, unowned, not true-to-form, and L0. The exact ASSERT signer fixture is a compatibility exception; the public parser still accepts the reviewed table fixture and parser retirement is not claimed.
+R5 retired the tabular dialect. The public Karda route -- library and CLI -- rejects TABLE, ROW, SCHEMA, THRESHOLD, CONSTRAINT, table-form ASSERT, and SUM(column) at the first significant tabular token with the located code KARD-E1008, and no table parser or compiler remains callable. `ASSERT <value> IN SIGNERS` is Karda vector syntax and stays valid for any credential. FC00 has no Karda source: the former one was tabular and was removed rather than replaced by a placeholder.
 
 ## Declared cells
 
