@@ -1,7 +1,14 @@
 # WORK ORDER: Karda R5 — disable the tabular dialect
 
 **Issued:** 2026-08-14  
-**Status:** frozen; implementation waits for a qualified frontend worker route  
+**Status:** implemented 2026-08-16 **in-controller under explicit user
+authorization**, after ZCode/GLM returned HTTP 401 and the codex account hit
+its usage limit. The technical clauses are met and gate-verified; the worker-law
+clauses below (isolated GLM worktree, dispatcher evidence, served-model
+identity, independent Luna reproduction, fresh Sol xhigh review) are **not
+satisfied and not claimed**. Evidence:
+`lode/critical-review/karda-no-table-r5-controller-2026-08-16/`.
+
 **Authority:** user-approved breaking decision in
 `GOAL-FOUR-LANGUAGE-COMPLETE-CONTRACT-COVERAGE-BEFORE-OPTIMIZATION-2026-08-14.goal`  
 **Scope:** Karda frontend only; no CardaSQL implementation; no optimization

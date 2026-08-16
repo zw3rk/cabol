@@ -8,12 +8,24 @@
 > [`GOAL-FOUR-LANGUAGE-COMPLETE-CONTRACT-COVERAGE-BEFORE-OPTIMIZATION-2026-08-14.goal`](./GOAL-FOUR-LANGUAGE-COMPLETE-CONTRACT-COVERAGE-BEFORE-OPTIMIZATION-2026-08-14.goal)
 > is open. Its approved breaking decision removes Karda's public tabular
 > dialect and requires native array-language replacements before Karda contract
-> cells can advance. That removal is not implemented yet: the clean-room R5
-> lane stopped before frontend work because ZCode provider authentication
-> failed. See
+> cells can advance.
+>
+> **2026-08-16:** that removal is now **implemented and gate-verified**. The
+> public Karda route rejects the tabular dialect with the located `KARD-E1008`,
+> and no table parser, compiler, or `Table` API remains callable. It was done
+> in-controller under explicit user authorization after both offload routes
+> failed, so R5's process clauses — independent manager reproduction and a
+> fresh Sol xhigh review — remain open. See
+> [`karda-no-table-r5-controller-2026-08-16`](../critical-review/karda-no-table-r5-controller-2026-08-16/README.md)
+> and the earlier
 > [`karda-no-table-r5-2026-08-14`](../critical-review/karda-no-table-r5-2026-08-14/README.md).
+>
+> Karda contract cells still do **not** advance: FC00 × Karda now has no source
+> at all, because its only one was tabular and was removed rather than replaced
+> by a placeholder. All 32 cells remain L0.
+>
 > Therefore the historical `done` rows below do not claim current 32-cell
-> contract coverage or compliance with the new Karda boundary.
+> contract coverage.
 
 > **Two completion boundaries:** the historical `GOAL-FOUR-LANGUAGES-COMPLETE.md`
 > residual/full-WP boundary remains frozen and closed on its recorded W6–W16

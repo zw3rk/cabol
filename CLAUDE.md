@@ -61,6 +61,17 @@ Do not skip review. Slash: `/glm-lane`.
 surface slices in-controller. That violated this law. Do not repeat.
 Encode WORK ORDERs and offload; controller coordinates.
 
+**2026-08-16 authorized exception (Karda R5, user-directed):** the user
+explicitly instructed "Don't use zcode. Just do everything yourself with
+opus!" after both offload routes were dead — ZCode/GLM returned HTTP 401
+invalid x-api-key and the codex account hit its usage limit. Under that
+instruction the controller implemented `src/karda/`, `test/karda/`, and
+`examples/karda/` directly to land the frozen tabular-dialect removal
+(`lode/language-family/m6/WO-KARDA-NO-TABLE-R5.md`). This is a **recorded,
+user-authorized exception, not a repeat of the 2026-08-06 regression** and
+not a precedent: the default remains offload-to-worktree. Evidence:
+`lode/critical-review/karda-no-table-r5-controller-2026-08-16/`.
+
 ## Read first — current state of play
 
 The implementation has moved significantly past the "early stages"
