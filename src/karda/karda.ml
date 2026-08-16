@@ -1,12 +1,12 @@
-(** Karda facade — smoke vertical path + table/ArrayCore host IR + surface.
+(** Karda facade — smoke vertical path + Array_core host algebra + surface.
 
-    [Table] is the C1–C3 sparse-Value host IR; [Array_core] is the M3
-    bulk-algebra module (map/filter/group/reduce + conservation/obligation
-    proofs); [Surface] is the line-oriented TABLE/ROW/THRESHOLD reader that
-    lowers to a residual table-sum list-walk. Both compile decisions through
-    the shared CPS path. *)
+    [Array_core] is the M3 bulk-algebra module (map/filter/group/reduce +
+    conservation/obligation proofs); [Surface] is the public array-language
+    source route. Both compile decisions through the shared CPS path.
 
-module Table = Table
+    R5: the retired tabular dialect's host IR is no longer part of this
+    package. [Migration] owns the [KARD-E1008] boundary. *)
+
 module Migration = Migration
 module Array_core = Array_core
 module Array_ir = Array_ir

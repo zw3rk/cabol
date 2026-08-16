@@ -292,9 +292,43 @@ let test_no_family_karda_source_uses_retired_syntax _ =
                         (Printf.sprintf "family source %s/karda/%s uses retired %S"
                            contract name hit.M.token)))
 
+(** R5-T3: the retired host table IR must not be built or installed, so no
+    consumer can reach [Karda.Table] or any table parser/compiler. A source
+    file may remain on disk as dormant migration material; a compiled artifact
+    may not. *)
+let test_no_installed_table_artifact _ =
+  let lib = Filename.concat project_root "_build/install/default/lib/cabol/karda" in
+  skip_if (not (Sys.file_exists lib)) "installed karda library absent";
+  let offenders =
+    Sys.readdir lib |> Array.to_list
+    |> List.filter (fun name ->
+           let lower = String.lowercase_ascii name in
+           let compiled =
+             List.exists
+               (fun ext -> Filename.check_suffix lower ext)
+               [ ".cmi"; ".cmx"; ".cmo"; ".cma"; ".cmxa"; ".cmt"; ".cmti" ]
+           in
+           compiled && contains ~sub:"table" lower)
+  in
+  match offenders with
+  | [] -> ()
+  | names ->
+      assert_failure
+        ("retired table module is still installed: " ^ String.concat ", " names)
+
+(** The public facade must not name a [Table] module at all. *)
+let test_facade_does_not_expose_table _ =
+  let mli = Filename.concat project_root "src/karda/karda.mli" in
+  skip_if (not (Sys.file_exists mli)) "karda.mli absent";
+  let text = read_text mli in
+  assert_bool "karda.mli must not expose module Table"
+    (not (contains ~sub:"module Table" text))
+
 let suite =
   "karda_migration"
   >::: [
+         "no installed table artifact" >:: test_no_installed_table_artifact;
+         "facade does not expose Table" >:: test_facade_does_not_expose_table;
          "CLI rejects every retired form" >:: test_cli_rejects_every_retired_form;
          "CLI writes no artifact on rejection"
          >:: test_cli_writes_no_artifact_on_rejection;

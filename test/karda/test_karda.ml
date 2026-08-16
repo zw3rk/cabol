@@ -35,6 +35,18 @@ module KCredential = Cabol_kernel.Credential
 module KValue = Cabol_kernel.Value
 module KU = Cabol_uplc.Uplc_ast
 
+let contains_sub ~(sub : string) (s : string) : bool =
+  let n = String.length s and m = String.length sub in
+  if m = 0 then true
+  else if m > n then false
+  else
+    let rec loop i =
+      if i + m > n then false
+      else if String.sub s i m = sub then true
+      else loop (i + 1)
+    in
+    loop 0
+
 let canonical_unsupported_message =
   "canonical lowering through Surface.compile_auto is not yet supported"
 
@@ -458,12 +470,15 @@ let test_syntax_duplicate_binding_location _ =
       assert_equal "duplicate binding name `paid`" error.message
 
 let test_syntax_preserves_legacy_routes _ =
-  (match Surface.parse "TABLE t\nROW a 10\nTHRESHOLD 10\n" with
-  | Error error -> assert_failure error
-  | Ok table ->
-      assert_equal ~printer:(fun s -> s) "t" table.table_name;
-      assert_bool "TABLE route remains compilable"
-        ((Surface.compile table).artifacts <> None));
+  (* R5: the TABLE route is retired; only the array route survives. *)
+  (match
+     try Ok (Surface.compile_auto "TABLE t\nROW a 10\nTHRESHOLD 10\n")
+     with Invalid_argument msg -> Error msg
+   with
+   | Ok _ -> assert_failure "retired TABLE route must not compile"
+   | Error msg ->
+       assert_bool ("TABLE route rejected with KARD-E1008: " ^ msg)
+         (contains_sub ~sub:"KARD-E1008" msg));
   let vector = Surface.compile_auto "ASSERT \"owner\" IN SIGNERS\n" in
   match vector.artifacts with
   | None -> assert_failure "residual vector route must remain compilable"
@@ -590,139 +605,6 @@ let test_typed_cross_kind_schema_conflicts _ =
   with
   | Error error -> assert_failure (KT.string_of_schema_error error)
   | Ok same -> assert_bool "same-kind registration is idempotent" (same = projection)
-
-(** C1: Value.leq / lovelace_leq host helper — true when have ≥ need. *)
-let test_table_lovelace_leq_ok _ =
-  let r = Table.row_of_lovelace ~id:"out0" ~lovelace:2_000_000 in
-  assert_bool "2 ADA covers need 1 ADA" (Table.row_lovelace_leq ~need:1_000_000 r);
-  assert_bool "exact cover" (Table.row_lovelace_leq ~need:2_000_000 r);
-  assert_equal ~printer:string_of_int 2_000_000 (Table.row_lovelace_int r)
-
-(** C1: leq false when have < need. *)
-let test_table_lovelace_leq_short _ =
-  let r = Table.row_of_lovelace ~id:"out1" ~lovelace:500_000 in
-  assert_bool "0.5 ADA does not cover need 1 ADA"
-    (not (Table.row_lovelace_leq ~need:1_000_000 r));
-  let need_v = Value.of_lovelace (Types.Lovelace.of_z (Z.of_int 1_000_000)) in
-  assert_bool "Value.leq need have = false" (not (Value.leq need_v r.value))
-
-let test_table_filter_map_stubs _ =
-  let tbl =
-    Table.empty
-    |> fun t -> Table.add_row t (Table.row_of_lovelace ~id:"a" ~lovelace:100)
-    |> fun t -> Table.add_row t (Table.row_of_lovelace ~id:"b" ~lovelace:50)
-  in
-  let rich = Table.filter_rows (Table.row_lovelace_leq ~need:75) tbl in
-  assert_equal ~printer:string_of_int 1 (List.length rich);
-  let doubled =
-    Table.map_rows
-      (fun r ->
-        {
-          r with
-          Table.value =
-            Value.add r.value
-              (Value.of_lovelace (Types.Lovelace.of_z (Z.of_int 10)));
-        })
-      rich
-  in
-  match doubled with
-  | [ r ] -> assert_equal ~printer:string_of_int 110 (Table.row_lovelace_int r)
-  | _ -> assert_failure "expected one mapped row"
-
-(** C2: any row covers 1 ADA → accept compile. *)
-let test_filter_any_accept _ =
-  let tbl = Table.fixture_two_outputs () in
-  let pred = Table.row_lovelace_leq ~need:1_000_000 in
-  assert_bool "any covers 1 ADA" (Table.rows_decide Table.Any pred tbl);
-  let out =
-    Table.compile_filter_decision ~name:"Karda-any-ok" ~mode:Table.Any ~pred
-      ~reject_message:"no output covers need" tbl
-  in
-  (match out.artifacts with
-  | None ->
-      let diags =
-        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-      in
-      assert_failure
-        (Printf.sprintf "filter any: expected artifacts; diags=[%s]" diags)
-  | Some arts ->
-      assert_bool "filter any: uplc non-empty" (String.length arts.uplc_text > 0));
-  assert_bool "filter any: no Error" (not (Diagnostic.has_error out.diagnostics))
-
-(** C2: all rows cover 1 ADA → reject (poor row fails). *)
-let test_filter_all_reject _ =
-  let tbl = Table.fixture_two_outputs () in
-  let pred = Table.row_lovelace_leq ~need:1_000_000 in
-  assert_bool "not all cover 1 ADA" (not (Table.rows_decide Table.All pred tbl));
-  let out =
-    Table.compile_filter_decision ~name:"Karda-all-miss" ~mode:Table.All ~pred
-      ~reject_message:"not every output covers need" tbl
-  in
-  (match out.artifacts with
-  | None ->
-      let diags =
-        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-      in
-      assert_failure
-        (Printf.sprintf
-           "filter all reject: expected artifacts; diags=[%s]" diags)
-  | Some arts ->
-      assert_bool "filter all reject: uplc non-empty"
-        (String.length arts.uplc_text > 0));
-  assert_bool "filter all reject: no compiler Error"
-    (not (Diagnostic.has_error out.diagnostics))
-
-(** C3: multi-asset Value.contains true (token obligation met). *)
-let test_contains_token_ok _ =
-  let r = Table.fixture_token_row () in
-  let need =
-    Table.obligation ~lovelace:1_000_000
-      ~assets:[ ("deadbeef", "MyToken", 3) ]
-      ()
-  in
-  assert_bool "row covers 1 ADA + 3 tokens" (Table.row_covers ~required:need r);
-  assert_bool "Value.contains"
-    (Value.contains r.value need);
-  let out =
-    Table.compile_contains_decision ~name:"Karda-contains-ok" ~required:need
-      ~reject_message:"missing token obligation" r
-  in
-  (match out.artifacts with
-  | None ->
-      let diags =
-        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-      in
-      assert_failure
-        (Printf.sprintf "contains ok: expected artifacts; diags=[%s]" diags)
-  | Some arts ->
-      assert_bool "contains ok: uplc non-empty"
-        (String.length arts.uplc_text > 0));
-  assert_bool "contains ok: no Error" (not (Diagnostic.has_error out.diagnostics))
-
-(** C3: multi-asset contains false when token amount short. *)
-let test_contains_token_short _ =
-  let r = Table.fixture_token_row () in
-  let need =
-    Table.obligation ~lovelace:0 ~assets:[ ("deadbeef", "MyToken", 99) ] ()
-  in
-  assert_bool "5 tokens does not cover 99"
-    (not (Table.row_covers ~required:need r));
-  let out =
-    Table.compile_contains_decision ~name:"Karda-contains-miss" ~required:need
-      ~reject_message:"missing token obligation" r
-  in
-  (match out.artifacts with
-  | None ->
-      let diags =
-        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-      in
-      assert_failure
-        (Printf.sprintf "contains miss: expected artifacts; diags=[%s]" diags)
-  | Some arts ->
-      assert_bool "contains miss: uplc non-empty"
-        (String.length arts.uplc_text > 0));
-  assert_bool "contains miss: no Error"
-    (not (Diagnostic.has_error out.diagnostics))
 
 (** {1 M3 — ArrayCore bulk ops} *)
 
@@ -2007,12 +1889,6 @@ let test_array_pretty_round_trip _ =
   assert_equal ~printer:string_of_int 0
     (List.length (AC.table_of_string "(empty)"))
 
-let test_table_pretty_seed _ =
-  let tbl = Table.fixture_two_outputs () in
-  let s = Table.string_of_table tbl in
-  assert_bool "table pretty non-empty" (String.length s > 0);
-  assert_equal ~printer:(fun x -> x) "(empty)" (Table.string_of_table Table.empty)
-
 (** {1 KARD-1 — keyed lookup + mint/payout residual examples} *)
 
 (** Keyed lookup: first-match / all-match / missing key is explicit [None]/[]. *)
@@ -2314,17 +2190,6 @@ let test_residual_cost_size_grows _ =
     mkCons/headList/tailList/unIData on constant lists). *)
 
 (** Pure-OCaml substring test (no external dep): true if [sub] occurs in [s]. *)
-let contains_sub ~(sub : string) (s : string) : bool =
-  let n = String.length s and m = String.length sub in
-  if m = 0 then true
-  else if m > n then false
-  else
-    let rec loop i =
-      if i + m > n then false
-      else if String.sub s i m = sub then true
-      else loop (i + 1)
-    in
-    loop 0
 
 (** Accept: fixture inputs (2 ADA + 1 ADA) → [List Data] walk sum ≥ 3 ADA
     threshold → unit under BE-009. Residual CPS must contain the list builtins
@@ -5341,11 +5206,6 @@ let test_w15_pluc_cost_table_row_grows_with_n _ =
 
 (** {1 K3 — surface parse / pretty / residual compile} *)
 
-(** The WO example program (TABLE t / ROW a 10 / ROW b 20 / THRESHOLD 25). *)
-let k3_wo_src () : string =
-  String.concat "\n"
-    [ "TABLE t"; "ROW a 10"; "ROW b 20"; "THRESHOLD 25" ]
-
 (** R5: the multi-leg array source the CLI tests compile now that the tabular
     dialect is retired. Signer membership, validity lower bound, and a
     paid-to fold compose into one residual. *)
@@ -5353,658 +5213,13 @@ let k5_vector_src () : string =
   String.concat "\n"
     [ "ASSERT \"ben\" IN SIGNERS"; "VALID-LOWER >= 1000"; "PAID-TO \"ben\" >= 40" ]
 
-let test_surface_parse_wo _ =
-  match Surface.parse (k3_wo_src ()) with
-  | Error msg ->
-      assert_failure (Printf.sprintf "surface parse WO: %s" msg)
-  | Ok p ->
-      assert_equal ~printer:(fun s -> s) "t" p.Surface.table_name;
-      assert_equal ~printer:string_of_int 2 (List.length p.Surface.rows);
-      assert_equal
-        ~printer:(fun pair -> fst pair ^ ":" ^ string_of_int (snd pair))
-        ("a", 10) (List.hd p.Surface.rows);
-      assert_equal ~printer:string_of_int 25 p.Surface.threshold
-
-(** Comments, blank lines, and CRLF must be skipped without error. *)
-let test_surface_parse_ignores_comments_blanks _ =
-  let src =
-    String.concat "\n"
-      [ "# a comment"; ""; "% pct comment"; "TABLE t2"; "\tROW a 1 ";
-        "ROW b 2"; "THRESHOLD 3" ]
-  in
-  match Surface.parse src with
-  | Error msg ->
-      assert_failure (Printf.sprintf "surface parse comments: %s" msg)
-  | Ok p ->
-      assert_equal ~printer:(fun s -> s) "t2" p.Surface.table_name;
-      assert_equal ~printer:string_of_int 2 (List.length p.Surface.rows);
-      assert_equal ~printer:string_of_int 3 p.Surface.threshold
-
-(** Empty table (no ROW) is a well-formed program — the residual walks an
-    empty list and rejects. *)
-let test_surface_parse_empty_table _ =
-  let src = String.concat "\n" [ "TABLE e"; "THRESHOLD 1" ] in
-  match Surface.parse src with
-  | Error msg ->
-      assert_failure (Printf.sprintf "surface parse empty table: %s" msg)
-  | Ok p -> assert_equal ~printer:string_of_int 0 (List.length p.Surface.rows)
-
-(** Missing TABLE is a whole-program parse error. *)
-let test_surface_parse_missing_table _ =
-  let src = String.concat "\n" [ "ROW a 1"; "THRESHOLD 2" ] in
-  (match Surface.parse src with
-   | Ok _ -> assert_failure "surface parse: expected missing-TABLE error"
-   | Error msg -> assert_bool "missing-TABLE names TABLE" (contains_sub ~sub:"TABLE" msg))
-
-(** Missing THRESHOLD is a whole-program parse error. *)
-let test_surface_parse_missing_threshold _ =
-  let src = String.concat "\n" [ "TABLE t"; "ROW a 1" ] in
-  (match Surface.parse src with
-   | Ok _ -> assert_failure "surface parse: expected missing-THRESHOLD error"
-   | Error msg ->
-     assert_bool "missing-THRESHOLD names THRESHOLD" (contains_sub ~sub:"THRESHOLD" msg))
-
-(** A bad statement keyword is a located parse error naming the line. *)
-let test_surface_parse_unknown_statement _ =
-  let src = String.concat "\n" [ "TABLE t"; "GROUP a 1"; "THRESHOLD 2" ] in
-  (match Surface.parse src with
-   | Ok _ -> assert_failure "surface parse: expected unknown-statement error"
-   | Error msg ->
-     assert_bool "unknown statement names the keyword"
-       (contains_sub ~sub:"GROUP" msg);
-     assert_bool "unknown statement carries line 2"
-       (contains_sub ~sub:"line 2" msg))
-
-(** pretty round-trips: parse (pretty p) = p for a well-formed program. *)
-let test_surface_pretty_round_trip _ =
-  match Surface.parse (k3_wo_src ()) with
-  | Error msg -> assert_failure (Printf.sprintf "surface round-trip parse: %s" msg)
-  | Ok p ->
-    let again = Surface.pretty p |> Surface.parse in
-    (match again with
-     | Error msg ->
-         assert_failure (Printf.sprintf "surface round-trip re-parse: %s" msg)
-     | Ok p2 ->
-         assert_equal ~printer:(fun s -> s) p.Surface.table_name
-           p2.Surface.table_name;
-         assert_equal ~printer:string_of_int p.Surface.threshold
-           p2.Surface.threshold;
-         assert_equal
-           ~printer:(fun xs -> String.concat "; " (List.map (fun (k, v) -> k ^ ":" ^ string_of_int v) xs))
-           p.Surface.rows p2.Surface.rows)
-
-(** The WO program compiles to residual UPLC (artifacts present, no Error).
-    The residual carries the list-walk sum fold (addInteger), not a host
-    boolean — the W11 table→list-walk bridge. *)
-let test_surface_compile_wo_residual _ =
-  match Surface.parse (k3_wo_src ()) with
-  | Error msg -> assert_failure (Printf.sprintf "surface compile parse: %s" msg)
-  | Ok p ->
-    let out = Surface.compile p in
-    assert_artifacts ~label:"surface WO" out;
-    assert_bool "surface WO: no Error"
-      (not (Diagnostic.has_error out.diagnostics));
-    (match out.artifacts with
-     | None -> ()
-     | Some a ->
-         assert_bool "surface WO: uplc carries the sum fold (addInteger)"
-           (contains_sub ~sub:"addinteger"
-              (String.lowercase_ascii a.uplc_text)))
-
-(** A rejecting program (sum < threshold) still compiles to residual UPLC;
-    the residual fold executes and reaches [TError] on-chain. *)
-let test_surface_compile_reject_still_emits _ =
-  let src = String.concat "\n" [ "TABLE t"; "ROW a 1"; "THRESHOLD 100" ] in
-  match Surface.parse src with
-  | Error msg -> assert_failure (Printf.sprintf "surface reject parse: %s" msg)
-  | Ok p ->
-    let out = Surface.compile p in
-    assert_artifacts ~label:"surface reject" out;
-    assert_bool "surface reject: no Error"
-      (not (Diagnostic.has_error out.diagnostics))
-
 (** {1 W6-040 / W6-042 — SCHEMA header + CONSTRAINT dual-parse} *)
-
-(** A [SCHEMA] header line is accepted and recorded on the program; the
-    threshold is still set by [THRESHOLD], so [constraint_name] is [None]. *)
-let test_w6_schema_header_parsed _ =
-  let src =
-    String.concat "\n" [ "SCHEMA vault"; "TABLE t"; "ROW a 10"; "THRESHOLD 5" ]
-  in
-  match Surface.parse src with
-  | Error msg -> assert_failure (Printf.sprintf "W6 schema parse: %s" msg)
-  | Ok p ->
-    assert_equal ~printer:(fun o -> Option.value ~default:"<none>" o)
-      (Some "vault") p.Surface.schema_name;
-    assert_equal ~printer:(fun s -> s) "t" p.Surface.table_name;
-    assert_equal ~printer:string_of_int 5 p.Surface.threshold;
-    assert_bool "W6 schema: no constraint name" (p.Surface.constraint_name = None)
-
-(** A duplicate [SCHEMA] is a whole-program error. *)
-let test_w6_schema_duplicate_errors _ =
-  let src =
-    String.concat "\n"
-      [ "SCHEMA a"; "SCHEMA b"; "TABLE t"; "ROW a 1"; "THRESHOLD 1" ]
-  in
-  (match Surface.parse src with
-   | Ok _ -> assert_failure "W6 schema dup: expected duplicate-SCHEMA error"
-   | Error msg ->
-       assert_bool "W6 schema dup names SCHEMA" (contains_sub ~sub:"SCHEMA" msg);
-       assert_bool "W6 schema dup names duplicate" (contains_sub ~sub:"duplicate" msg))
-
-(** A bad [SCHEMA] name is a located parse error. *)
-let test_w6_schema_bad_name_errors _ =
-  let src = String.concat "\n" [ "SCHEMA 1bad"; "TABLE t"; "THRESHOLD 1" ] in
-  (match Surface.parse src with
-   | Ok _ -> assert_failure "W6 schema bad name: expected parse error"
-   | Error msg ->
-       assert_bool "W6 schema bad name names SCHEMA" (contains_sub ~sub:"SCHEMA" msg);
-       assert_bool "W6 schema bad name carries line 1"
-         (contains_sub ~sub:"line 1" msg))
-
-(** [CONSTRAINT name IS SUM >= N] parses to the same threshold as [THRESHOLD N],
-    and carries the named label. *)
-let test_w6_constraint_sum_geq_form _ =
-  let src =
-    String.concat "\n"
-      [ "TABLE t"; "ROW a 10"; "ROW b 20"; "CONSTRAINT enough IS SUM >= 25" ]
-  in
-  match Surface.parse src with
-  | Error msg -> assert_failure (Printf.sprintf "W6 constraint sum>=: %s" msg)
-  | Ok p ->
-    assert_equal ~printer:string_of_int 25 p.Surface.threshold;
-    assert_equal ~printer:(fun o -> Option.value ~default:"<none>" o)
-      (Some "enough") p.Surface.constraint_name;
-    assert_equal ~printer:string_of_int 2 (List.length p.Surface.rows)
-
-(** The unicode [≥] separator is accepted in the SUM-form CONSTRAINT. *)
-let test_w6_constraint_sum_geq_unicode _ =
-  let src =
-    String.concat "\n" [ "TABLE t"; "ROW a 5"; "CONSTRAINT enough IS SUM ≥ 5" ]
-  in
-  match Surface.parse src with
-  | Error msg -> assert_failure (Printf.sprintf "W6 constraint ≥: %s" msg)
-  | Ok p -> assert_equal ~printer:string_of_int 5 p.Surface.threshold
-
-(** [CONSTRAINT name IS N] (short form) also aliases [THRESHOLD N]. *)
-let test_w6_constraint_short_form _ =
-  let src =
-    String.concat "\n" [ "TABLE t"; "ROW a 7"; "CONSTRAINT enough IS 7" ]
-  in
-  match Surface.parse src with
-  | Error msg -> assert_failure (Printf.sprintf "W6 constraint short: %s" msg)
-  | Ok p ->
-    assert_equal ~printer:string_of_int 7 p.Surface.threshold;
-    assert_equal ~printer:(fun o -> Option.value ~default:"<none>" o)
-      (Some "enough") p.Surface.constraint_name
-
-(** A non-integer threshold after [SUM >=] is a located parse error. *)
-let test_w6_constraint_bad_threshold_errors _ =
-  let src =
-    String.concat "\n" [ "TABLE t"; "ROW a 1"; "CONSTRAINT c IS SUM >= x" ]
-  in
-  (match Surface.parse src with
-   | Ok _ -> assert_failure "W6 constraint bad threshold: expected error"
-   | Error msg ->
-       assert_bool "W6 constraint bad threshold names CONSTRAINT"
-         (contains_sub ~sub:"CONSTRAINT" msg);
-       assert_bool "W6 constraint bad threshold carries line"
-         (contains_sub ~sub:"line 3" msg))
-
-(** A numeric CONSTRAINT name is a located parse error. *)
-let test_w6_constraint_numeric_name_errors _ =
-  let src = String.concat "\n" [ "TABLE t"; "ROW a 1"; "CONSTRAINT 42 IS 1" ] in
-  (match Surface.parse src with
-   | Ok _ -> assert_failure "W6 constraint numeric name: expected error"
-   | Error msg ->
-       assert_bool "W6 constraint numeric name names CONSTRAINT"
-         (contains_sub ~sub:"CONSTRAINT" msg))
-
-(** [THRESHOLD] and [CONSTRAINT] together is a duplicate-threshold error. *)
-let test_w6_threshold_and_constraint_errors _ =
-  let src =
-    String.concat "\n"
-      [ "TABLE t"; "ROW a 1"; "THRESHOLD 1"; "CONSTRAINT c IS 2" ]
-  in
-  (match Surface.parse src with
-   | Ok _ -> assert_failure "W6 thr+constraint: expected duplicate error"
-   | Error msg ->
-       assert_bool "W6 thr+constraint names duplicate"
-         (contains_sub ~sub:"duplicate" msg))
-
-(** A program with [CONSTRAINT] but no [THRESHOLD] is well-formed (the
-    CONSTRAINT sets the threshold); two CONSTRAINTs is a duplicate error. *)
-let test_w6_two_constraints_errors _ =
-  let src =
-    String.concat "\n"
-      [ "TABLE t"; "ROW a 1"; "CONSTRAINT c1 IS 1"; "CONSTRAINT c2 IS 2" ]
-  in
-  (match Surface.parse src with
-   | Ok _ -> assert_failure "W6 two constraints: expected duplicate error"
-   | Error msg -> assert_bool "W6 two constraints names duplicate"
-       (contains_sub ~sub:"duplicate" msg))
-
-(** A [CONSTRAINT] program with no [THRESHOLD] still resolves the threshold
-    (CONSTRAINT alone satisfies the threshold requirement). *)
-let test_w6_constraint_alone_sets_threshold _ =
-  let src =
-    String.concat "\n" [ "TABLE t"; "ROW a 10"; "CONSTRAINT enough IS 5" ]
-  in
-  match Surface.parse src with
-  | Error msg -> assert_failure (Printf.sprintf "W6 constraint alone: %s" msg)
-  | Ok p -> assert_equal ~printer:string_of_int 5 p.Surface.threshold
-
-(** A program with neither [THRESHOLD] nor [CONSTRAINT] is a whole-program
-    error. *)
-let test_w6_missing_threshold_or_constraint_errors _ =
-  let src = String.concat "\n" [ "TABLE t"; "ROW a 1" ] in
-  (match Surface.parse src with
-   | Ok _ -> assert_failure "W6 missing threshold: expected error"
-   | Error msg ->
-       assert_bool "W6 missing threshold names THRESHOLD or CONSTRAINT"
-         (contains_sub ~sub:"THRESHOLD" msg || contains_sub ~sub:"CONSTRAINT" msg))
-
-(** pretty round-trips a [SCHEMA] + [CONSTRAINT] program: re-parsing the
-    canonical text yields the same schema name, table name, threshold, and
-    constraint label. *)
-let test_w6_pretty_round_trip_schema_constraint _ =
-  let src =
-    String.concat "\n"
-      [ "SCHEMA vault"; "TABLE t"; "ROW a 10"; "CONSTRAINT enough IS SUM >= 5" ]
-  in
-  match Surface.parse src with
-  | Error msg -> assert_failure (Printf.sprintf "W6 round-trip parse: %s" msg)
-  | Ok p ->
-    let again = Surface.pretty p |> Surface.parse in
-    (match again with
-     | Error msg ->
-         assert_failure (Printf.sprintf "W6 round-trip re-parse: %s" msg)
-     | Ok p2 ->
-         assert_equal ~printer:(fun o -> Option.value ~default:"<none>" o)
-           p.Surface.schema_name p2.Surface.schema_name;
-         assert_equal ~printer:(fun s -> s)
-           p.Surface.table_name p2.Surface.table_name;
-         assert_equal ~printer:string_of_int p.Surface.threshold
-           p2.Surface.threshold;
-         assert_equal ~printer:(fun o -> Option.value ~default:"<none>" o)
-           p.Surface.constraint_name p2.Surface.constraint_name)
-
-(** A [CONSTRAINT]-set threshold compiles to the same residual UPLC as a
-    [THRESHOLD]-set one: artifacts present, no Error, the addInteger sum fold
-    is in the UPLC. The CONSTRAINT name is residual-irrelevant — it does not
-    change the fold. *)
-let test_w6_constraint_compiles_residual _ =
-  let src =
-    String.concat "\n"
-      [ "TABLE t"; "ROW a 10"; "ROW b 20"; "CONSTRAINT enough IS SUM >= 25" ]
-  in
-  match Surface.parse src with
-  | Error msg -> assert_failure (Printf.sprintf "W6 constraint compile parse: %s" msg)
-  | Ok p ->
-    let out = Surface.compile p in
-    assert_artifacts ~label:"W6 constraint" out;
-    assert_bool "W6 constraint: no Error"
-      (not (Diagnostic.has_error out.diagnostics));
-    (match out.artifacts with
-     | None -> ()
-     | Some a ->
-         assert_bool "W6 constraint: uplc carries the sum fold (addInteger)"
-           (contains_sub ~sub:"addinteger"
-              (String.lowercase_ascii a.uplc_text)))
 
 (** {1 W7-040 — SCHEMA column declaration + named-column residual} *)
 
-(** A column-declaring [SCHEMA T = { id : INT, val : INT }] parses and records
-    the columns; the threshold is set by [CONSTRAINT … IS SUM(val) >= N] which
-    names the projected amount column. The residual projects [val] on chain. *)
-let test_w7_schema_columns_parsed _ =
-  let src =
-    String.concat "\n"
-      [ "SCHEMA T = { id : INT, val : INT }"; "TABLE t"; "ROW 1 10"; "ROW 2 20";
-        "CONSTRAINT enough IS SUM(val) >= 25" ]
-  in
-  match Surface.parse src with
-  | Error msg -> assert_failure (Printf.sprintf "W7 schema cols parse: %s" msg)
-  | Ok p ->
-      assert_equal ~printer:(fun o -> Option.value ~default:"<none>" o)
-        (Some "T") p.Surface.schema_name;
-      assert_equal
-        ~printer:(fun xs -> "[" ^ String.concat "; " xs ^ "]")
-        [ "id"; "val" ] p.Surface.columns;
-      assert_equal ~printer:string_of_int 2 (List.length p.Surface.column_rows);
-      assert_equal ~printer:string_of_int 25 p.Surface.threshold;
-      assert_equal ~printer:(fun o -> Option.value ~default:"<none>" o)
-        (Some "val") p.Surface.amount_column
-
-(** The WO residual-true example: SCHEMA columns + TABLE + ROW + CONSTRAINT
-    SUM(val) >= 25, summing val=10+20=30 >= 25 → accept, decided by the on-chain
-    column-projection fold. The residual carries constrData (row build),
-    unConstrData/sndPair/tailList/headList/unIData (column walk), addInteger,
-    and lessThanEqualsInteger. CEK: unit (constrData reduced under BE-009). *)
-let test_w7_schema_columns_residual_accept _ =
-  let src =
-    String.concat "\n"
-      [ "SCHEMA T = { id : INT, val : INT }"; "TABLE t"; "ROW 1 10"; "ROW 2 20";
-        "CONSTRAINT enough IS SUM(val) >= 25" ]
-  in
-  match Surface.parse src with
-  | Error msg -> assert_failure (Printf.sprintf "W7 schema accept parse: %s" msg)
-  | Ok p ->
-      let out = Surface.compile p in
-      assert_artifacts ~label:"W7 schema accept" out;
-      assert_bool "W7 schema accept: no Error"
-        (not (Diagnostic.has_error out.diagnostics));
-      (match out.artifacts with
-       | None -> ()
-       | Some a ->
-           let low = String.lowercase_ascii a.uplc_text in
-           assert_bool "W7 schema: constrData row build" (contains_sub ~sub:"constrdata" low);
-           assert_bool "W7 schema: unConstrData walk" (contains_sub ~sub:"unconstrdata" low);
-           assert_bool "W7 schema: addInteger fold" (contains_sub ~sub:"addinteger" low);
-           assert_bool "W7 schema: threshold check"
-             (contains_sub ~sub:"lessthanequalsinteger" low);
-           let ev = Eval_reference.evaluate_validator a in
-           assert_bool
-             (Printf.sprintf "W7 schema accept → unit (constrData CEK); got %s"
-                (Eval_reference.string_of_outcome ev))
-             (Eval_reference.is_unit_success ev))
-
-(** The same SCHEMA columns but a rejecting threshold: SUM(val)=30 < 100 →
-    residual [PLte 100 30] false → TError → Failure under BE-009. *)
-let test_w7_schema_columns_residual_reject _ =
-  let src =
-    String.concat "\n"
-      [ "SCHEMA T = { id : INT, val : INT }"; "TABLE t"; "ROW 1 10"; "ROW 2 20";
-        "CONSTRAINT enough IS SUM(val) >= 100" ]
-  in
-  match Surface.parse src with
-  | Error msg -> assert_failure (Printf.sprintf "W7 schema reject parse: %s" msg)
-  | Ok p ->
-      let out = Surface.compile p in
-      assert_artifacts ~label:"W7 schema reject" out;
-      assert_bool "W7 schema reject: no Error"
-        (not (Diagnostic.has_error out.diagnostics));
-      (match out.artifacts with
-       | None -> ()
-       | Some a ->
-           let ev = Eval_reference.evaluate_validator a in
-           assert_bool
-             (Printf.sprintf "W7 schema reject → Failure; got %s"
-                (Eval_reference.string_of_outcome ev))
-             (Eval_reference.is_failure ev))
-
-(** Column selectivity: SUM(id) projects the FIRST column (1+2=3), so a
-    threshold of 3 accepts but a threshold of 4 rejects. The residual must
-    project [id], not [val]. This is the anti-theater test that the named
-    column genuinely selects a different fold than the default last column. *)
-let test_w7_schema_columns_select_id _ =
-  let src_acc =
-    String.concat "\n"
-      [ "SCHEMA T = { id : INT, val : INT }"; "TABLE t"; "ROW 1 10"; "ROW 2 20";
-        "CONSTRAINT cid IS SUM(id) >= 3" ]
-  in
-  let src_rej =
-    String.concat "\n"
-      [ "SCHEMA T = { id : INT, val : INT }"; "TABLE t"; "ROW 1 10"; "ROW 2 20";
-        "CONSTRAINT cid IS SUM(id) >= 4" ]
-  in
-  (* SUM(id) = 1+2 = 3: >= 3 accepts, >= 4 rejects. If the residual wrongly
-     summed [val] (10+20=30), both would accept — the reject case proves the
-     residual projects [id]. *)
-  (match Surface.parse src_rej with
-   | Error msg -> assert_failure (Printf.sprintf "W7 select id reject parse: %s" msg)
-   | Ok p ->
-       let out = Surface.compile p in
-       (match out.artifacts with
-        | None -> ()
-        | Some a ->
-            let ev = Eval_reference.evaluate_validator a in
-            assert_bool
-              (Printf.sprintf "W7 SUM(id)>=4 → Failure (projects id, not val); got %s"
-                 (Eval_reference.string_of_outcome ev))
-              (Eval_reference.is_failure ev)));
-  match Surface.parse src_acc with
-  | Error msg -> assert_failure (Printf.sprintf "W7 select id accept parse: %s" msg)
-  | Ok p ->
-      let out = Surface.compile p in
-      (match out.artifacts with
-       | None -> ()
-       | Some a ->
-           let ev = Eval_reference.evaluate_validator a in
-           assert_bool
-             (Printf.sprintf "W7 SUM(id)>=3 → unit; got %s"
-                (Eval_reference.string_of_outcome ev))
-             (Eval_reference.is_unit_success ev))
-
-(** A SCHEMA with three columns projects a non-edge middle column: SUM(b) of
-    rows [1,10,100]/[2,20,200] = 10+20 = 30 >= 25 → accept. Proves the
-    [tailList]-skip projection reaches a middle column, not just first/last. *)
-let test_w7_schema_three_columns_middle _ =
-  let src =
-    String.concat "\n"
-      [ "SCHEMA T = { a : INT, b : INT, c : INT }"; "TABLE t"; "ROW 1 10 100";
-        "ROW 2 20 200"; "CONSTRAINT cb IS SUM(b) >= 25" ]
-  in
-  match Surface.parse src with
-  | Error msg -> assert_failure (Printf.sprintf "W7 3-col parse: %s" msg)
-  | Ok p ->
-      assert_equal
-        ~printer:(fun xs -> "[" ^ String.concat "; " xs ^ "]")
-        [ "a"; "b"; "c" ] p.Surface.columns;
-      let out = Surface.compile p in
-      assert_artifacts ~label:"W7 3-col middle" out;
-      (match out.artifacts with
-       | None -> ()
-       | Some a ->
-           let ev = Eval_reference.evaluate_validator a in
-           assert_bool
-             (Printf.sprintf "W7 3-col SUM(b)>=25 → unit (middle column); got %s"
-                (Eval_reference.string_of_outcome ev))
-             (Eval_reference.is_unit_success ev))
-
-(** Default column: without [SUM(col)], the LAST declared column is summed.
-    [SCHEMA T = { id, val }] with [CONSTRAINT c IS SUM >= 25] sums [val]
-    (last) = 30 >= 25 → accept. Documents the default-projection rule. *)
-let test_w7_schema_default_last_column _ =
-  let src =
-    String.concat "\n"
-      [ "SCHEMA T = { id : INT, val : INT }"; "TABLE t"; "ROW 1 10"; "ROW 2 20";
-        "CONSTRAINT c IS SUM >= 25" ]
-  in
-  match Surface.parse src with
-  | Error msg -> assert_failure (Printf.sprintf "W7 default col parse: %s" msg)
-  | Ok p ->
-      assert_bool "W7 default: no amount_column" (p.Surface.amount_column = None);
-      let out = Surface.compile p in
-      (match out.artifacts with
-       | None -> ()
-       | Some a ->
-           let ev = Eval_reference.evaluate_validator a in
-           assert_bool
-             (Printf.sprintf "W7 default last-col SUM>=25 → unit; got %s"
-                (Eval_reference.string_of_outcome ev))
-             (Eval_reference.is_unit_success ev))
-
-(** Row arity mismatch: a ROW with the wrong number of cells is a located
-    parse error naming the line. *)
-let test_w7_schema_row_arity_errors _ =
-  let src =
-    String.concat "\n"
-      [ "SCHEMA T = { id : INT, val : INT }"; "TABLE t"; "ROW 1 10 99";
-        "CONSTRAINT c IS SUM(val) >= 1" ]
-  in
-  (match Surface.parse src with
-   | Ok _ -> assert_failure "W7 arity: expected row-arity error"
-   | Error msg ->
-       assert_bool "W7 arity names ROW/SCHEMA"
-         (contains_sub ~sub:"ROW" msg || contains_sub ~sub:"SCHEMA" msg))
-
-(** [SUM(undeclared)] is a located error: the column is not in the schema. *)
-let test_w7_schema_undeclared_column_errors _ =
-  let src =
-    String.concat "\n"
-      [ "SCHEMA T = { id : INT, val : INT }"; "TABLE t"; "ROW 1 10";
-        "CONSTRAINT c IS SUM(nope) >= 1" ]
-  in
-  (match Surface.parse src with
-   | Ok _ -> assert_failure "W7 undeclared col: expected error"
-   | Error msg -> assert_bool "W7 undeclared col names the column"
-       (contains_sub ~sub:"nope" msg))
-
-(** A non-INT column type is a located parse error. *)
-let test_w7_schema_non_int_type_errors _ =
-  let src =
-    String.concat "\n"
-      [ "SCHEMA T = { id : TEXT, val : INT }"; "TABLE t"; "ROW 1 10";
-        "CONSTRAINT c IS SUM(val) >= 1" ]
-  in
-  (match Surface.parse src with
-   | Ok _ -> assert_failure "W7 non-INT type: expected error"
-   | Error msg -> assert_bool "W7 non-INT type names INT"
-       (contains_sub ~sub:"INT" msg))
-
-(** pretty round-trips a column-declaring SCHEMA program: re-parsing the
-    canonical text reproduces the columns, column-rows, threshold, and amount
-    column. *)
-let test_w7_schema_pretty_round_trip _ =
-  let src =
-    String.concat "\n"
-      [ "SCHEMA T = { id : INT, val : INT }"; "TABLE t"; "ROW 1 10"; "ROW 2 20";
-        "CONSTRAINT enough IS SUM(val) >= 25" ]
-  in
-  match Surface.parse src with
-  | Error msg -> assert_failure (Printf.sprintf "W7 round-trip parse: %s" msg)
-  | Ok p ->
-      let again = Surface.pretty p |> Surface.parse in
-      (match again with
-       | Error msg ->
-           assert_failure (Printf.sprintf "W7 round-trip re-parse: %s" msg)
-       | Ok p2 ->
-           assert_equal
-             ~printer:(fun xs -> "[" ^ String.concat "; " xs ^ "]")
-             p.Surface.columns p2.Surface.columns;
-           assert_equal ~printer:(fun s -> s)
-             p.Surface.table_name p2.Surface.table_name;
-           assert_equal ~printer:string_of_int p.Surface.threshold
-             p2.Surface.threshold;
-           assert_equal ~printer:(fun o -> Option.value ~default:"<none>" o)
-             p.Surface.amount_column p2.Surface.amount_column)
-
 (** {1 W7-043 — ASSERT alias} *)
 
-(** [ASSERT SUM >= 25] is an anonymous alias of [CONSTRAINT … IS SUM >= 25]:
-    same threshold, same residual fold, [threshold_kind = `Assert]. *)
-let test_w7_assert_sum_anonymous _ =
-  let src =
-    String.concat "\n"
-      [ "TABLE t"; "ROW a 10"; "ROW b 20"; "ASSERT SUM >= 25" ]
-  in
-  match Surface.parse src with
-  | Error msg -> assert_failure (Printf.sprintf "W7 assert anon parse: %s" msg)
-  | Ok p ->
-      assert_equal ~printer:string_of_int 25 p.Surface.threshold;
-      assert_bool "W7 assert anon: no constraint name"
-        (p.Surface.constraint_name = None)
-
-(** [ASSERT c SUM >= 25] carries the named label [c]. *)
-let test_w7_assert_named _ =
-  let src =
-    String.concat "\n" [ "TABLE t"; "ROW a 10"; "ASSERT c SUM >= 25" ]
-  in
-  match Surface.parse src with
-  | Error msg -> assert_failure (Printf.sprintf "W7 assert named parse: %s" msg)
-  | Ok p ->
-      assert_equal ~printer:string_of_int 25 p.Surface.threshold;
-      assert_equal ~printer:(fun o -> Option.value ~default:"<none>" o)
-        (Some "c") p.Surface.constraint_name
-
-(** [ASSERT c] (bare name, no sum/threshold) is rejected: ASSERT needs a
-    threshold value. *)
-let test_w7_assert_bare_name_errors _ =
-  let src = String.concat "\n" [ "TABLE t"; "ROW a 1"; "ASSERT c" ] in
-  (match Surface.parse src with
-   | Ok _ -> assert_failure "W7 assert bare name: expected error"
-   | Error msg -> assert_bool "W7 assert bare names ASSERT" (contains_sub ~sub:"ASSERT" msg))
-
-(** [ASSERT 25] (anonymous short form) sets the threshold to 25. *)
-let test_w7_assert_short_anonymous _ =
-  let src = String.concat "\n" [ "TABLE t"; "ROW a 30"; "ASSERT 25" ] in
-  match Surface.parse src with
-  | Error msg -> assert_failure (Printf.sprintf "W7 assert short parse: %s" msg)
-  | Ok p ->
-      assert_equal ~printer:string_of_int 25 p.Surface.threshold;
-      assert_bool "W7 assert short: no constraint name"
-        (p.Surface.constraint_name = None)
-
-(** [ASSERT SUM(val) >= 25] with a SCHEMA projects the named column and
-    compiles to the same residual as [CONSTRAINT … IS SUM(val) >= 25]. CEK
-    accept: val=30 >= 25 → unit. *)
-let test_w7_assert_column_residual _ =
-  let src =
-    String.concat "\n"
-      [ "SCHEMA T = { id : INT, val : INT }"; "TABLE t"; "ROW 1 10"; "ROW 2 20";
-        "ASSERT SUM(val) >= 25" ]
-  in
-  match Surface.parse src with
-  | Error msg -> assert_failure (Printf.sprintf "W7 assert col parse: %s" msg)
-  | Ok p ->
-      assert_equal ~printer:(fun o -> Option.value ~default:"<none>" o)
-        (Some "val") p.Surface.amount_column;
-      let out = Surface.compile p in
-      assert_artifacts ~label:"W7 assert col" out;
-      assert_bool "W7 assert col: no Error"
-        (not (Diagnostic.has_error out.diagnostics));
-      (match out.artifacts with
-       | None -> ()
-       | Some a ->
-           let ev = Eval_reference.evaluate_validator a in
-           assert_bool
-             (Printf.sprintf "W7 assert col → unit; got %s"
-                (Eval_reference.string_of_outcome ev))
-             (Eval_reference.is_unit_success ev))
-
-(** THRESHOLD + ASSERT together is a duplicate-threshold error (ASSERT is a
-    threshold alias). *)
-let test_w7_threshold_and_assert_errors _ =
-  let src =
-    String.concat "\n" [ "TABLE t"; "ROW a 1"; "THRESHOLD 1"; "ASSERT 2" ]
-  in
-  (match Surface.parse src with
-   | Ok _ -> assert_failure "W7 thr+assert: expected duplicate error"
-   | Error msg -> assert_bool "W7 thr+assert names duplicate"
-       (contains_sub ~sub:"duplicate" msg))
-
 (** {1 W5-009 — eval readability (Surface.eval_summary)} *)
-
-(** The accept case: sum 30 ≥ threshold 25 → ACCEPT, delta +5, and the
-    summary line names the sum and the threshold. *)
-let test_w5_009_eval_summary_accept _ =
-  match Surface.parse (k3_wo_src ()) with
-  | Error msg -> assert_failure (Printf.sprintf "W5-009 accept parse: %s" msg)
-  | Ok p ->
-    let s = Surface.eval_summary p in
-    assert_bool "W5-009 accept: ACCEPT line"
-      (contains_sub ~sub:"ACCEPT" s);
-    assert_bool "W5-009 accept: sum=30 present" (contains_sub ~sub:"sum=30" s);
-    assert_bool "W5-009 accept: threshold=25 present"
-      (contains_sub ~sub:"threshold=25" s);
-    assert_bool "W5-009 accept: delta=+5 present"
-      (contains_sub ~sub:"delta=+5" s)
-
-(** The reject case: sum 1 < threshold 100 → REJECT, delta -99, and the
-    summary line carries the reject message the residual would emit. *)
-let test_w5_009_eval_summary_reject _ =
-  let src = String.concat "\n" [ "TABLE t"; "ROW a 1"; "THRESHOLD 100" ] in
-  match Surface.parse src with
-  | Error msg -> assert_failure (Printf.sprintf "W5-009 reject parse: %s" msg)
-  | Ok p ->
-    let s = Surface.eval_summary p in
-    assert_bool "W5-009 reject: REJECT line" (contains_sub ~sub:"REJECT" s);
-    assert_bool "W5-009 reject: sum=1 present" (contains_sub ~sub:"sum=1" s);
-    assert_bool "W5-009 reject: threshold=100 present"
-      (contains_sub ~sub:"threshold=100" s);
-    assert_bool "W5-009 reject: delta=-99 present"
-      (contains_sub ~sub:"delta=-99" s)
 
 (** {1 K4 — karda CLI (version / compile / eval / cost)} *)
 
@@ -6085,9 +5300,9 @@ let test_cli_version _ =
   in
   assert_equal ~printer:string_of_int ~msg:"karda version exit 0" 0 status
 
-(** [karda compile FILE] lowers residual UPLC. Verified via [Surface.compile]
-    directly (artifacts present, no Error) and via the built binary
-    (exit 0, non-empty [.uplc]). *)
+(** [karda compile FILE] lowers residual UPLC. Verified via
+    [Surface.compile_auto] directly (artifacts present, no Error) and via the
+    built binary (exit 0, non-empty [.uplc]). *)
 let test_cli_compile _ =
   (* R5: the CLI compiles the array language. The former TABLE input for this
      test is preserved as a migration control in the R5 suite. *)
@@ -6465,12 +5680,17 @@ let test_w8_003_vector_residual_sc _ =
   | Error msg ->
       assert_bool "JOIN refused" (String.length msg > 0)
   | Ok _ -> assert_failure "JOIN must not parse as residual vector");
-  (* SCHEMA dual-parse still works *)
-  match Surface.parse "SCHEMA t = { id : INT, val : INT }\nTABLE t\nROW 1 10\nASSERT SUM(val) >= 5\n" with
-  | Error e -> assert_failure e
-  | Ok p ->
-      let out = Surface.compile p in
-      assert_bool "SCHEMA residual still compiles" (out.artifacts <> None)
+  (* R5: the SCHEMA dual-parse is retired. Input preserved as a control. *)
+  match
+    try
+      Ok (Surface.compile_auto
+            "SCHEMA t = { id : INT, val : INT }\nTABLE t\nROW 1 10\nASSERT SUM(val) >= 5\n")
+    with Invalid_argument msg -> Error msg
+  with
+  | Ok _ -> assert_failure "retired SCHEMA program must not compile"
+  | Error msg ->
+      assert_bool ("SCHEMA rejected with KARD-E1008: " ^ msg)
+        (contains_sub ~sub:"KARD-E1008" msg)
 
 
 let compile_auto_result src =
@@ -7741,13 +6961,6 @@ let suite =
          "K2 typed schema conflict" >:: test_typed_schema_conflict;
          "K2 typed cross-kind schema conflicts"
            >:: test_typed_cross_kind_schema_conflicts;
-         "table lovelace_leq ok" >:: test_table_lovelace_leq_ok;
-         "table lovelace_leq short" >:: test_table_lovelace_leq_short;
-         "table filter/map stubs" >:: test_table_filter_map_stubs;
-         "filter any → accept" >:: test_filter_any_accept;
-         "filter all → reject" >:: test_filter_all_reject;
-         "contains multi-asset token ok" >:: test_contains_token_ok;
-         "contains multi-asset token short" >:: test_contains_token_short;
          "array map preserves count/order" >:: test_array_map_preserves_count;
          "array filter drops non-matching" >:: test_array_filter_drops;
          "array reduce sums lovelace" >:: test_array_reduce_sums;
@@ -7810,7 +7023,6 @@ let suite =
          "array_core pretty table/decision seed" >:: test_array_pretty_table;
          "KARD-0 pretty round-trip (string_of_table ↔ table_of_string)"
            >:: test_array_pretty_round_trip;
-         "table pretty surface seed" >:: test_table_pretty_seed;
          "keyed lookup first/all/missing" >:: test_keyed_lookup;
          "payout residual accept (lookup+group)"
            >:: test_payout_residual_accept;
@@ -7988,88 +7200,6 @@ let suite =
            >:: test_kard4_fusion_pluc_cost;
          "KARD-5 scan residual pluc cost"
            >:: test_kard5_scan_pluc_cost;
-         "K3: surface parse WO (TABLE/ROW/THRESHOLD)"
-           >:: test_surface_parse_wo;
-         "K3: surface parse ignores comments/blanks"
-           >:: test_surface_parse_ignores_comments_blanks;
-         "K3: surface parse empty table"
-           >:: test_surface_parse_empty_table;
-         "K3: surface parse missing TABLE errors"
-           >:: test_surface_parse_missing_table;
-         "K3: surface parse missing THRESHOLD errors"
-           >:: test_surface_parse_missing_threshold;
-         "K3: surface parse unknown statement errors (located)"
-           >:: test_surface_parse_unknown_statement;
-         "K3: surface pretty round-trips parse ∘ pretty"
-           >:: test_surface_pretty_round_trip;
-         "K3: surface compile WO residual (addInteger, no Error)"
-           >:: test_surface_compile_wo_residual;
-         "K3: surface compile reject still emits residual"
-           >:: test_surface_compile_reject_still_emits;
-         "W6-040: SCHEMA header parsed and recorded"
-           >:: test_w6_schema_header_parsed;
-         "W6-040: duplicate SCHEMA errors"
-           >:: test_w6_schema_duplicate_errors;
-         "W6-040: bad SCHEMA name errors (located)"
-           >:: test_w6_schema_bad_name_errors;
-         "W6-042: CONSTRAINT name IS SUM >= N (threshold alias)"
-           >:: test_w6_constraint_sum_geq_form;
-         "W6-042: CONSTRAINT name IS SUM ≥ N (unicode)"
-           >:: test_w6_constraint_sum_geq_unicode;
-         "W6-042: CONSTRAINT name IS N (short form alias)"
-           >:: test_w6_constraint_short_form;
-         "W6-042: CONSTRAINT bad threshold errors (located)"
-           >:: test_w6_constraint_bad_threshold_errors;
-         "W6-042: CONSTRAINT numeric name errors"
-           >:: test_w6_constraint_numeric_name_errors;
-         "W6-042: THRESHOLD + CONSTRAINT duplicate errors"
-           >:: test_w6_threshold_and_constraint_errors;
-         "W6-042: two CONSTRAINTs duplicate errors"
-           >:: test_w6_two_constraints_errors;
-         "W6-042: CONSTRAINT alone sets threshold"
-           >:: test_w6_constraint_alone_sets_threshold;
-         "W6-042: missing THRESHOLD or CONSTRAINT errors"
-           >:: test_w6_missing_threshold_or_constraint_errors;
-         "W6-042: pretty round-trips SCHEMA + CONSTRAINT"
-           >:: test_w6_pretty_round_trip_schema_constraint;
-         "W6-042: CONSTRAINT compiles same residual (addInteger)"
-           >:: test_w6_constraint_compiles_residual;
-         "W7-040: SCHEMA columns parsed + recorded"
-           >:: test_w7_schema_columns_parsed;
-         "W7-040: SCHEMA columns residual accept (constrData CEK unit)"
-           >:: test_w7_schema_columns_residual_accept;
-         "W7-040: SCHEMA columns residual reject (CEK Failure)"
-           >:: test_w7_schema_columns_residual_reject;
-         "W7-040: SCHEMA column selectivity (SUM(id), anti-theater)"
-           >:: test_w7_schema_columns_select_id;
-         "W7-040: SCHEMA three columns middle projection"
-           >:: test_w7_schema_three_columns_middle;
-         "W7-040: SCHEMA default last-column projection"
-           >:: test_w7_schema_default_last_column;
-         "W7-040: SCHEMA row arity mismatch errors (located)"
-           >:: test_w7_schema_row_arity_errors;
-         "W7-040: SCHEMA undeclared SUM column errors"
-           >:: test_w7_schema_undeclared_column_errors;
-         "W7-040: SCHEMA non-INT column type errors"
-           >:: test_w7_schema_non_int_type_errors;
-         "W7-040: pretty round-trips SCHEMA columns + SUM(col)"
-           >:: test_w7_schema_pretty_round_trip;
-         "W7-043: ASSERT SUM >= N (anonymous alias)"
-           >:: test_w7_assert_sum_anonymous;
-         "W7-043: ASSERT name SUM >= N (named)"
-           >:: test_w7_assert_named;
-         "W7-043: ASSERT bare name errors (needs threshold)"
-           >:: test_w7_assert_bare_name_errors;
-         "W7-043: ASSERT N (anonymous short form)"
-           >:: test_w7_assert_short_anonymous;
-         "W7-043: ASSERT SUM(col) >= N residual (column + CEK unit)"
-           >:: test_w7_assert_column_residual;
-         "W7-043: THRESHOLD + ASSERT duplicate errors"
-           >:: test_w7_threshold_and_assert_errors;
-         "W5-009: eval summary accept (sum/threshold/delta)"
-           >:: test_w5_009_eval_summary_accept;
-         "W5-009: eval summary reject (sum/threshold/delta/reason)"
-           >:: test_w5_009_eval_summary_reject;
          "W5-009: karda CLI eval prints sum/threshold numbers"
            >:: test_w5_009_cli_eval_summary_numbers;
          "K4: karda CLI version (API + binary)"
