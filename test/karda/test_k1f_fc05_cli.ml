@@ -290,22 +290,10 @@ let contains_sub ~sub text =
 
 let test_compatibility_controls _ctx =
   let cases =
-    [ ("legacy TABLE artifact", "TABLE t\nROW alice 10\nROW bob 20\nTHRESHOLD 25\n",
-       [], true, "stamp=[HOST-FOLD] ok\n",
-       "CPS optimizations: 1 substitutions\n\
-warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: tl_22_0\n\
-warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: ctx_0\n\
-warning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: ctx_0\n", None);
-      ("canonical FC03 artifact", fc03_source, [], true, "stamp=[RESIDUAL-SC] ok\n", "", None);
+    [ ("canonical FC03 artifact", fc03_source, [], true, "stamp=[RESIDUAL-SC] ok\n", "", None);
       ("configured FC01", fc01_source, fc01_args,
        true, "stamp=[RESIDUAL-SC] ok\n", "CPS optimizations: 1 substitutions\n",
        Some fc01_specialization);
-      ("legacy TABLE stdout", "TABLE t\nROW alice 10\nROW bob 20\nTHRESHOLD 25\n",
-       [], false, "stamp=[HOST-FOLD] ok\n",
-       "CPS optimizations: 1 substitutions\n\
-warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: tl_22_0\n\
-warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: ctx_0\n\
-warning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: ctx_0\n", None);
       ("canonical FC03 stdout", fc03_source, [], false, "stamp=[RESIDUAL-SC] ok\n", "", None);
       ("configured FC01 stdout", fc01_source, fc01_args,
        false, "stamp=[RESIDUAL-SC] ok\n", "CPS optimizations: 1 substitutions\n",

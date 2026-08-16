@@ -1187,6 +1187,13 @@ let compile_auto ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
     ?fc05_specialization (src : string) :
     Compile.compile_outcome =
+  (* R5: the retired tabular dialect is not Karda. Decide this first, so a
+     tabular source is reported at its first significant tabular token rather
+     than as a downstream array-syntax error. Sources the array language still
+     owns are unaffected and keep their own located diagnostics. *)
+  (match Migration.detect src with
+   | Some hit -> raise (Invalid_argument (Migration.located ~path hit))
+   | None -> ());
   match Syntax.parse src with
   | Ok ((first_statement :: _) as program) ->
       (match canonical_route program with
@@ -1270,16 +1277,8 @@ let compile_auto ?(name = "Karda-surface-residual")
       in
       match parse_vector_sc_legs src with
       | Ok legs -> compile_vector_sc_legs ~name ~residual_mode legs
-      | Error vec_err -> (
-          (* Only fall through to SCHEMA/TABLE when the source is not a pure
-             residual-vector program. JOIN/GROUP BY refuse must stay hard errors. *)
-          if
-            has_vector_candidate src
-            || String.starts_with ~prefix:"karda vector SIGNER-COUNT" vec_err
-            || String.starts_with ~prefix:"karda: JOIN" vec_err
-            || String.starts_with ~prefix:"karda: GROUP" vec_err
-          then raise (Invalid_argument vec_err)
-          else
-            match parse src with
-            | Error msg -> raise (Invalid_argument msg)
-            | Ok p -> compile ~name p)
+      | Error vec_err ->
+          (* R5: fail closed. There is no fallback into the retired table
+             parser, so a malformed array program keeps its own located array
+             diagnostic instead of being misread as migration input. *)
+          raise (Invalid_argument vec_err)

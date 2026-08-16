@@ -1,4 +1,4 @@
 % W6-052 / W8-004 vault S2 fixture-residual (vector paid fold).
 % Stamped [FIXTURE-RESIDUAL] when compiled with fixture residual mode.
-% SCHEMA/TABLE residual dual-parse remains for tabular demos.
+% Vector paid fold only: the tabular dialect is retired (KARD-E1008).
 PAID-TO "ben" >= 40

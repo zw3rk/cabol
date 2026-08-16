@@ -734,6 +734,10 @@ require[|} "plan"
   assert_contains "canonical shape/type span" "line 5, column 9-line 5, column 19"
     shape_stderr
 
+(** R5 migration controls. Both inputs are the exact legacy TABLE program
+    these tests used to compile and evaluate. With the tabular dialect retired
+    there is no second route to be at parity with, so the required behavior is
+    now identical rejection on every command. *)
 let test_legacy_compile_parity _ctx =
   let source = "TABLE t\nROW alice 10\nROW bob 20\nTHRESHOLD 25\n" in
   let path = write_source source "-legacy" in
@@ -741,67 +745,22 @@ let test_legacy_compile_parity _ctx =
   Fun.protect
     ~finally:(fun () -> List.iter (fun file -> try Sys.remove file with _ -> ()) [ path; output ])
     (fun () ->
-      let parsed = Surface.parse source in
-      let direct =
-        match parsed with
-        | Error error -> assert_failure error
-        | Ok program -> Surface.compile program
-      in
-      let expected = match direct.artifacts with
-        | Some artifacts -> artifacts.Cabol_backend.Backend_artifacts.uplc_text
-        | None -> assert_failure "legacy direct compile produced no artifact" in
-      let status, stdout, stderr =
-        run ~source "compile" [ path; "-o"; output ] in
-      assert_equal 0 status;
-      assert_equal "stamp=[HOST-FOLD] ok\n" stdout;
-      assert_equal
-        "CPS optimizations: 1 substitutions\n\
-warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: tl_22_0\n\
-warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: ctx_0\n\
-warning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: ctx_0\n"
-        stderr;
-      let actual = read_file output in
-      let expected_file =
-        if String.length expected > 0 && expected.[String.length expected - 1] = '\n'
-        then expected else expected ^ "\n"
-      in
-      assert_equal expected_file actual;
-      ())
+      let status, stdout, stderr = run ~source "compile" [ path; "-o"; output ] in
+      assert_bool "retired compile: non-zero exit" (status <> 0);
+      assert_contains "retired compile" "KARD-E1008" stderr;
+      assert_equal ~msg:"retired compile: stdout stays pure" "" stdout;
+      assert_bool "retired compile: no UPLC written"
+        (not (Sys.file_exists output)))
 
 let test_legacy_eval_and_cost_parity _ctx =
   let source = "TABLE t\nROW alice 10\nROW bob 20\nTHRESHOLD 25\n" in
-  let parsed = match Surface.parse source with
-    | Ok value -> value
-    | Error error -> assert_failure error in
-  let compiled = Surface.compile parsed in
-  let artifacts = match compiled.artifacts with
-    | Some value -> value
-    | None -> assert_failure "legacy eval/cost compile produced no artifact" in
-  let expected_summary = Surface.eval_summary
-      ~reject_message:("karda: " ^ parsed.Surface.table_name ^ " below threshold") parsed in
-  let expected_outcome =
-    Cabol_backend.Eval_reference.string_of_outcome
-      (Cabol_backend.Eval_reference.evaluate_validator artifacts)
-  in
-  let eval_status, eval_stdout, eval_stderr =
-    run ~source "eval" [ "legacy-eval.karda" ] in
-  assert_equal 0 eval_status;
-  assert_equal (expected_summary ^ expected_outcome ^ "\n") eval_stdout;
-  assert_equal "CPS optimizations: 1 substitutions\n" eval_stderr;
-  let cost_status, cost_stdout, cost_stderr =
-    run ~source "cost" [ "legacy-cost.karda" ] in
-  assert_equal 0 cost_status;
-  if Array_core.pluc_on_path () then
-    (assert_equal "CPS optimizations: 1 substitutions\n" cost_stderr;
-     match Array_core.pluc_cost_of_uplc ~apply:"(con unit ())" artifacts.uplc_text with
-     | Error error -> assert_failure error
-     | Ok cost ->
-         assert_equal (Array_core.string_of_pluc_cost cost ^ "\n") cost_stdout)
-  else
-    (assert_equal "" cost_stdout;
-     assert_equal
-       ("CPS optimizations: 1 substitutions\n" ^
-        "karda cost: pluc not on PATH; skipping cost report\n") cost_stderr)
+  List.iter
+    (fun command ->
+      let status, stdout, stderr = run ~source command [ "legacy.karda" ] in
+      assert_bool (command ^ ": non-zero exit") (status <> 0);
+      assert_contains (command ^ " retired") "KARD-E1008" stderr;
+      assert_equal ~msg:(command ^ ": stdout stays pure") "" stdout)
+    [ "eval"; "cost" ]
 
 let suite =
   "tooling-cli" >::: [

@@ -262,16 +262,9 @@ let cmd_eval (path : string) : int =
              diagnostics (internal)";
           1
       | Some a ->
-          (* The W5-009 summary is available only for legacy [Surface.program]
-             syntax. Canonical FC01/FC03 routes compile successfully, but they
-             are not legacy surface programs, so no table summary is
-             available. *)
-          (match Surface.parse src with
-           | Ok p ->
-               print_string
-                 (Surface.eval_summary ~reject_message:("karda: "
-                   ^ p.Surface.table_name ^ " below threshold") p)
-           | Error _ -> ());
+          (* R5: the legacy table eval summary is gone with the tabular
+             dialect. [compile], [eval], and [cost] now share one fail-closed
+             source boundary, so there is no route-specific summary here. *)
           let ev = Eval_reference.evaluate_validator a in
           print_endline (Eval_reference.string_of_outcome ev);
           if Eval_reference.is_unit_success ev then 0

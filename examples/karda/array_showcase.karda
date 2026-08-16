@@ -1,0 +1,26 @@
+% Karda array showcase — multi-leg vector composition (R5).
+%
+% Karda is an APL/K/q-inspired on-chain array language. A program is a
+% composition of vector legs over the ScriptContext; each leg is a whole-array
+% question, not a row loop. The three legs below compose into ONE residual
+% UPLC program whose accept/reject outcome is decided on-chain:
+%
+%   ASSERT <value> IN SIGNERS   membership of a value in the signatories vector
+%   VALID-LOWER >= <n>          the validity interval's lower bound
+%   PAID-TO <value> >= <n>      the address-filtered fold over output values
+%
+% The paid-to leg is the array-language heart of this example: it filters the
+% outputs vector by address and folds the surviving lovelace amounts with
+% addInteger, then compares once with lessThanEqualsInteger. The host never
+% decides the outcome — it only builds the residual.
+%
+% This is the whole program. There is no table, no row, and no column: the old
+% tabular dialect is retired (KARD-E1008) and a SQL-like CardaSQL is separate
+% future work in its own package.
+%
+%   karda compile examples/karda/array_showcase.karda -o /tmp/showcase.uplc
+%   karda eval    examples/karda/array_showcase.karda
+
+ASSERT "ben" IN SIGNERS
+VALID-LOWER >= 1000
+PAID-TO "ben" >= 40

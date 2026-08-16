@@ -147,9 +147,163 @@ let test_located_cli_rendering _ =
   assert_bool "carries the code" (contains ~sub:"KARD-E1008" text);
   assert_bool "carries the shared body" (contains ~sub:(M.message hit) text)
 
+(* ------------------------------------------------------------------ *)
+(* R5-T1: the public CLI rejects every retired form, on every command. *)
+(* ------------------------------------------------------------------ *)
+
+let project_root =
+  (* test/karda/<exe> → repository root *)
+  let rec up n path = if n = 0 then path else up (n - 1) (Filename.dirname path) in
+  up 5 (Sys.executable_name)
+
+let karda_exe = Filename.concat project_root "_build/default/src/karda/karda_main.exe"
+
+let read_text path =
+  let ic = open_in_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr ic)
+    (fun () ->
+      let len = in_channel_length ic in
+      really_input_string ic len)
+
+type cli_result = { status : int; stdout : string; stderr : string }
+
+let run_cli ~(command : string) ~(source : string) : string * cli_result =
+  let path = Filename.temp_file "karda_r5" ".karda" in
+  let out_path = path ^ ".out" and err_path = path ^ ".err" in
+  let oc = open_out path in
+  output_string oc source;
+  close_out oc;
+  let status =
+    Sys.command
+      (Printf.sprintf "%s %s %s >%s 2>%s" (Filename.quote karda_exe) command
+         (Filename.quote path) (Filename.quote out_path) (Filename.quote err_path))
+  in
+  let result =
+    { status; stdout = read_text out_path; stderr = read_text err_path }
+  in
+  List.iter (fun p -> try Sys.remove p with _ -> ()) [ path; out_path; err_path ];
+  (path, result)
+
+(** Every retired form, on compile / eval / cost: non-zero exit, pure stdout,
+    and the located diagnostic naming the actual path, line, and column. *)
+let test_cli_rejects_every_retired_form _ =
+  skip_if (not (Sys.file_exists karda_exe)) "karda_main.exe not built";
+  let sources =
+    [ ("TABLE", "TABLE t\nROW a 10\nTHRESHOLD 25\n");
+      ("ROW", "ROW a 10\n");
+      ("SCHEMA", "SCHEMA T = { id : INT, val : INT }\n");
+      ("THRESHOLD", "THRESHOLD 25\n");
+      ("CONSTRAINT", "CONSTRAINT enough IS SUM(val) >= 25\n");
+      ("table-form ASSERT", "ASSERT enough SUM(val) >= 25\n");
+      ("SUM(col)", "SCHEMA T = { val : INT }\nTABLE t\nASSERT SUM(val) >= 1\n") ]
+  in
+  List.iter
+    (fun command ->
+      List.iter
+        (fun (label, source) ->
+          let path, result = run_cli ~command ~source in
+          let tag = Printf.sprintf "%s %s" command label in
+          assert_bool (tag ^ ": expected non-zero exit") (result.status <> 0);
+          assert_bool
+            (tag ^ ": expected KARD-E1008, stderr=" ^ result.stderr)
+            (contains ~sub:"KARD-E1008" result.stderr);
+          assert_bool (tag ^ ": diagnostic names the source path")
+            (contains ~sub:path result.stderr);
+          assert_bool (tag ^ ": diagnostic carries line:column")
+            (contains ~sub:":1:1:" result.stderr);
+          assert_bool (tag ^ ": stdout must stay pure")
+            (String.trim result.stdout = ""))
+        sources)
+    [ "compile"; "eval"; "cost" ]
+
+(** A tabular source must leave no UPLC behind, even with an explicit -o. *)
+let test_cli_writes_no_artifact_on_rejection _ =
+  skip_if (not (Sys.file_exists karda_exe)) "karda_main.exe not built";
+  let path = Filename.temp_file "karda_r5_out" ".karda" in
+  let uplc = path ^ ".uplc" in
+  let oc = open_out path in
+  output_string oc "TABLE t\nROW a 10\nTHRESHOLD 25\n";
+  close_out oc;
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter (fun p -> try Sys.remove p with _ -> ()) [ path; uplc ])
+    (fun () ->
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s -o %s >/dev/null 2>&1"
+             (Filename.quote karda_exe) (Filename.quote path)
+             (Filename.quote uplc))
+      in
+      assert_bool "retired source: non-zero exit" (status <> 0);
+      assert_bool "retired source: no UPLC written" (not (Sys.file_exists uplc)))
+
+(** R5-T2: the malformed array mate keeps its own located array diagnostic and
+    is never misreported as migration input. *)
+let test_cli_malformed_array_is_not_migration _ =
+  skip_if (not (Sys.file_exists karda_exe)) "karda_main.exe not built";
+  let fixture =
+    Filename.concat project_root "test/karda/array_showcase_malformed.karda"
+  in
+  skip_if (not (Sys.file_exists fixture)) "malformed mate fixture absent";
+  let source = read_text fixture in
+  assert_clean ~msg:"malformed mate has no tabular token" source;
+  let _, result = run_cli ~command:"compile" ~source in
+  assert_bool "malformed mate: non-zero exit" (result.status <> 0);
+  assert_bool ("malformed mate: array diagnostic, got " ^ result.stderr)
+    (contains ~sub:"karda vector" (String.lowercase_ascii result.stderr));
+  assert_bool "malformed mate: not migration input"
+    (not (contains ~sub:"KARD-E1008" result.stderr))
+
+(** R5-T3: no shipped example may use a retired token. This scans the real
+    discovery directory so a tabular file cannot reappear unnoticed. *)
+let test_no_shipped_example_uses_retired_syntax _ =
+  let dir = Filename.concat project_root "examples/karda" in
+  skip_if (not (Sys.file_exists dir)) "examples/karda absent";
+  Sys.readdir dir |> Array.to_list
+  |> List.filter (fun name -> Filename.check_suffix name ".karda")
+  |> List.iter (fun name ->
+         let source = read_text (Filename.concat dir name) in
+         match M.detect source with
+         | None -> ()
+         | Some hit ->
+             assert_failure
+               (Printf.sprintf
+                  "shipped example %s uses retired %S at %d:%d" name hit.M.token
+                  hit.M.line hit.M.column))
+
+(** The family Karda contract sources are the live coverage set; none may use
+    the retired dialect either. *)
+let test_no_family_karda_source_uses_retired_syntax _ =
+  let root = Filename.concat project_root "examples/family/contracts" in
+  skip_if (not (Sys.file_exists root)) "family contracts absent";
+  Sys.readdir root |> Array.to_list
+  |> List.iter (fun contract ->
+         let dir = Filename.concat (Filename.concat root contract) "karda" in
+         if Sys.file_exists dir then
+           Sys.readdir dir |> Array.to_list
+           |> List.filter (fun name -> Filename.check_suffix name ".karda")
+           |> List.iter (fun name ->
+                  let source = read_text (Filename.concat dir name) in
+                  match M.detect source with
+                  | None -> ()
+                  | Some hit ->
+                      assert_failure
+                        (Printf.sprintf "family source %s/karda/%s uses retired %S"
+                           contract name hit.M.token)))
+
 let suite =
   "karda_migration"
   >::: [
+         "CLI rejects every retired form" >:: test_cli_rejects_every_retired_form;
+         "CLI writes no artifact on rejection"
+         >:: test_cli_writes_no_artifact_on_rejection;
+         "CLI malformed array is not migration input"
+         >:: test_cli_malformed_array_is_not_migration;
+         "no shipped example uses retired syntax"
+         >:: test_no_shipped_example_uses_retired_syntax;
+         "no family Karda source uses retired syntax"
+         >:: test_no_family_karda_source_uses_retired_syntax;
          "retired leading keywords" >:: test_retired_leading_keywords;
          "SUM(column) is tabular" >:: test_sum_column_is_tabular;
          "first offending token in mixed source"

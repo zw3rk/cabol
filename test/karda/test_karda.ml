@@ -5346,6 +5346,13 @@ let k3_wo_src () : string =
   String.concat "\n"
     [ "TABLE t"; "ROW a 10"; "ROW b 20"; "THRESHOLD 25" ]
 
+(** R5: the multi-leg array source the CLI tests compile now that the tabular
+    dialect is retired. Signer membership, validity lower bound, and a
+    paid-to fold compose into one residual. *)
+let k5_vector_src () : string =
+  String.concat "\n"
+    [ "ASSERT \"ben\" IN SIGNERS"; "VALID-LOWER >= 1000"; "PAID-TO \"ben\" >= 40" ]
+
 let test_surface_parse_wo _ =
   match Surface.parse (k3_wo_src ()) with
   | Error msg ->
@@ -6018,10 +6025,10 @@ let karda_project_root =
 let karda_exe =
   Filename.concat karda_project_root "_build/default/src/karda/karda_main.exe"
 
-(** [karda eval] on the table_threshold fixture prints a summary line that
-    contains the sum (30) and threshold (25) numbers, plus the ACCEPT tag.
-    This is the binary-layer half of the W5-009 DoD; the formatter unit tests
-    above are the pure half. *)
+(** R5 migration control. This exact source used to make [karda eval] print
+    the W5-009 table summary. The tabular dialect is retired and the legacy
+    summary is gone, so [eval] must now reject it like [compile] and [cost]:
+    non-zero exit, the located [KARD-E1008], and no summary numbers. *)
 let test_w5_009_cli_eval_summary_numbers _ =
   let src =
     String.concat "\n" [ "TABLE t"; "ROW alice 10"; "ROW bob 20"; "THRESHOLD 25" ]
@@ -6043,20 +6050,21 @@ let test_w5_009_cli_eval_summary_numbers _ =
              (Filename.quote karda_exe) (Filename.quote tmp)
              (Filename.quote out_tmp))
       in
-      assert_equal ~printer:string_of_int
-        ~msg:"W5-009 cli eval: accept exits 0" 0 status;
+      assert_bool "W5-009 cli eval: retired source exits non-zero" (status <> 0);
       let ic = open_in out_tmp in
       let len = in_channel_length ic in
       let buf = Bytes.create len in
       really_input ic buf 0 len;
       close_in ic;
       let out = Bytes.sub_string buf 0 len in
-      assert_bool "W5-009 cli eval: ACCEPT line"
-        (contains_sub ~sub:"ACCEPT" out);
-      assert_bool "W5-009 cli eval: sum=30 present"
-        (contains_sub ~sub:"sum=30" out);
-      assert_bool "W5-009 cli eval: threshold=25 present"
-        (contains_sub ~sub:"threshold=25" out))
+      assert_bool ("W5-009 cli eval: KARD-E1008 expected, got: " ^ out)
+        (contains_sub ~sub:"KARD-E1008" out);
+      assert_bool "W5-009 cli eval: names the source path"
+        (contains_sub ~sub:tmp out);
+      assert_bool "W5-009 cli eval: no legacy summary"
+        (not (contains_sub ~sub:"sum=30" out));
+      assert_bool "W5-009 cli eval: no ACCEPT line"
+        (not (contains_sub ~sub:"ACCEPT" out)))
 
 (** [karda version] prints language_version + language_id. Verified on the
     [version_string] the CLI builds from [Smoke.*], and via the built binary's
@@ -6081,19 +6089,20 @@ let test_cli_version _ =
     directly (artifacts present, no Error) and via the built binary
     (exit 0, non-empty [.uplc]). *)
 let test_cli_compile _ =
-  let src = k3_wo_src () in
-  (* API layer: [Surface.compile] produces residual UPLC. *)
-  (match Surface.parse src with
-   | Error msg -> assert_failure (Printf.sprintf "cli compile parse: %s" msg)
-   | Ok p ->
-     let out = Surface.compile p in
+  (* R5: the CLI compiles the array language. The former TABLE input for this
+     test is preserved as a migration control in the R5 suite. *)
+  let src = k5_vector_src () in
+  (* API layer: [Surface.compile_auto] produces residual UPLC. *)
+  (match (try Ok (Surface.compile_auto src) with Invalid_argument m -> Error m) with
+   | Error msg -> assert_failure (Printf.sprintf "cli compile: %s" msg)
+   | Ok out ->
      assert_bool "cli compile: no Error diagnostics"
        (not (Diagnostic.has_error out.diagnostics));
      (match out.artifacts with
       | None -> assert_failure "cli compile: expected residual UPLC artifacts"
       | Some a ->
           assert_bool "cli compile: uplc non-empty" (String.length a.uplc_text > 0);
-          assert_bool "cli compile: residual carries the sum fold"
+          assert_bool "cli compile: residual carries the paid-to sum fold"
             (contains_sub ~sub:"addinteger"
                (String.lowercase_ascii a.uplc_text))));
   (* Binary layer: [karda compile FILE -o OUT] exits 0 with non-empty output. *)
@@ -6292,16 +6301,19 @@ let test_k1d_cli_specialization_flag_errors _ =
     than re-typing their source. *)
 let examples_dir = Filename.concat karda_project_root "examples/karda"
 
-(** The shipped example files, each tagged with whether it has ≥1 row.
-    Each must parse + compile to residual UPLC (artifacts present, no Error).
-    The accept/reject outcome is decided by the on-chain fold, so all of them —
-    including the reject/empty cases — must EMIT residual UPLC. Non-empty
-    tables additionally carry the [addInteger] sum fold; the empty table
-    folds to [sum = 0] with no additions (just [lessThanEqualsInteger thr 0]). *)
+(** The shipped example files. Each must compile through the public array
+    route to residual UPLC (artifacts present, no Error diagnostics). The
+    accept/reject outcome is decided by the on-chain fold, so every one of
+    them must EMIT residual UPLC.
+
+    R5: the tabular examples are gone with the retired dialect. The malformed
+    mate [array_showcase_malformed.karda] is deliberately excluded here — it
+    is a compile-negative, asserted by the R5 migration suite. *)
 let example_files =
-  [ "table_threshold.karda", true; "table_reject.karda", true;
-    "table_empty.karda", false; "table_multi.karda", true;
-    "schema_constraint.karda", true;
+  [ "array_showcase.karda", true;
+    "vault_s3_residual_sc.karda", true;
+    "vault_s3_cancel.karda", true;
+    "vector_paid_to.karda", true;
     "vault_fixture_residual.karda", true ]
 
 let read_text (path : string) : string =
@@ -6521,85 +6533,34 @@ let test_compile_auto_canonical_well_typed_fails_closed _ =
       assert_bool "well-typed canonical source has no surface fallback"
         (not (contains_sub ~sub:"karda surface" (String.lowercase_ascii message)))
 
+(** R5: an empty source used to report the legacy "missing TABLE statement".
+    With the tabular dialect retired it must fail closed on the array route
+    instead, and must not mention the retired surface or migration. *)
 let test_compile_auto_empty_preserves_legacy_diagnostic _ =
   match compile_auto_result "" with
-  | Ok _ -> assert_failure "empty input must remain a legacy parse failure"
-  | Error message -> assert_equal "karda surface: missing TABLE statement" message
+  | Ok _ -> assert_failure "empty input must fail closed"
+  | Error message ->
+      let lower = String.lowercase_ascii message in
+      assert_bool ("empty input keeps an array diagnostic: " ^ message)
+        (contains_sub ~sub:"karda vector" lower);
+      assert_bool "empty input must not mention TABLE"
+        (not (contains_sub ~sub:"table" lower));
+      assert_bool "empty input is not migration input"
+        (not (contains_sub ~sub:"KARD-E1008" message))
 
-type compile_snapshot = {
-  diagnostics : string list;
-  artifacts : (string * Backend_artifacts.residual_mode option) option;
-}
-
-type child_payload =
-  | Snapshot of compile_snapshot
-  | Snapshot_error of string
-
-let compile_snapshot_in_child
-    (compile : unit -> Cabol_backend.Compile.compile_outcome) : compile_snapshot =
-  let read_fd, write_fd = Unix.pipe () in
-  match Unix.fork () with
-  | 0 ->
-      Unix.close read_fd;
-      let channel = Unix.out_channel_of_descr write_fd in
-      let payload =
-        try
-          let outcome = compile () in
-          Snapshot
-            { diagnostics = List.map Diagnostic.to_string outcome.diagnostics;
-              artifacts =
-                Option.map
-                  (fun (artifact : Backend_artifacts.t) ->
-                    (artifact.uplc_text, artifact.residual_mode))
-                  outcome.artifacts }
-        with exn -> Snapshot_error (Printexc.to_string exn)
-      in
-      Marshal.to_channel channel payload [];
-      flush channel;
-      close_out_noerr channel;
-      exit 0
-  | child ->
-      Unix.close write_fd;
-      let channel = Unix.in_channel_of_descr read_fd in
-      let payload = Marshal.from_channel channel in
-      close_in_noerr channel;
-      let _, status = Unix.waitpid [] child in
-      (match status with
-       | Unix.WEXITED 0 -> ()
-       | _ -> assert_failure "child compilation did not exit successfully");
-      match payload with
-      | Snapshot snapshot -> snapshot
-      | Snapshot_error message -> assert_failure message
-
+(** R5 migration control. This input is the exact WO table program that the
+    dual-parse route used to compile; its former route-equivalence assertion
+    is now a rejection. The two-route snapshot comparison is gone with the
+    second route: there is one fail-closed source boundary. *)
 let test_compile_auto_table_matches_direct_legacy_route _ =
   let source = "TABLE t\nROW a 10\nROW b 20\nTHRESHOLD 25\n" in
-  let direct =
-    compile_snapshot_in_child (fun () ->
-      match Surface.parse source with
-      | Error error -> invalid_arg error
-      | Ok program -> Surface.compile program)
-  in
-  let auto = compile_snapshot_in_child (fun () -> Surface.compile_auto source) in
-  if direct.diagnostics <> auto.diagnostics then
-    assert_failure
-      (Printf.sprintf "diagnostics differ: direct=%s auto=%s"
-         (String.concat " | " direct.diagnostics)
-         (String.concat " | " auto.diagnostics));
-  if direct.artifacts <> auto.artifacts then
-    begin
-      let snapshot = function
-        | None -> "None"
-        | Some (uplc, residual_mode) ->
-            Printf.sprintf "Some(len=%d, mode=%s)" (String.length uplc)
-              (Backend_artifacts.cli_stamp_of_option residual_mode)
-      in
-      assert_failure
-        (Printf.sprintf "artifacts differ: direct=%s auto=%s"
-           (snapshot direct.artifacts) (snapshot auto.artifacts))
-    end;
-  match auto.artifacts with
-  | None -> assert_failure "TABLE route produced no artifacts"
-  | Some _ -> ()
+  match compile_auto_result source with
+  | Ok _ -> assert_failure "retired TABLE program must be rejected"
+  | Error msg ->
+      assert_bool ("missing KARD-E1008: " ^ msg)
+        (contains_sub ~sub:"KARD-E1008" msg);
+      assert_bool "rejection must name the retired token"
+        (contains_sub ~sub:"TABLE" msg)
 
 let assert_signer_count_error ~label ~needle src =
   match compile_auto_result src with
@@ -7458,48 +7419,48 @@ let test_k1e_public_fc05_specialization_diagnostics _ =
   assert_code "huge deadline" "KARD-E2451"
     { public_fc05_specialization with deadline = huge }
 
-(** A vector candidate makes the entire source vector-only: table syntax and
-    arbitrary lines must not be ignored before or after the candidate. *)
+(** R5: mixing the retired tabular dialect into a vector source is a migration
+    rejection, in either source order. These inputs are preserved exactly as
+    they were when the dual-parse fallback still accepted them; only the
+    required behavior changed from acceptance to a located [KARD-E1008]. *)
 let test_vector_compile_auto_whole_source_strictness _ =
   List.iter
     (fun (label, source) ->
       match compile_auto_result source with
-      | Ok _ -> assert_failure (label ^ ": expected vector diagnostic")
+      | Ok _ -> assert_failure (label ^ ": expected a migration rejection")
       | Error msg ->
-          let lower = String.lowercase_ascii msg in
-          assert_bool (label ^ ": missing vector diagnostic")
-            (contains_sub ~sub:"karda vector" lower);
-          assert_bool (label ^ ": fell through to table parser")
-            (not (contains_sub ~sub:"missing table" lower)))
+          assert_bool (label ^ ": missing KARD-E1008")
+            (contains_sub ~sub:"KARD-E1008" msg);
+          assert_bool (label ^ ": fell through to the table parser")
+            (not (contains_sub ~sub:"missing table" (String.lowercase_ascii msg))))
     [
       ("TABLE before vector", "TABLE t\nSIGNER \"ben\"\n");
       ("SCHEMA before vector", "SCHEMA t\nVALID-LOWER >= 1\n");
       ("ROW before vector", "ROW a 1\nPAID-TO \"ben\" >= 1\n");
-      ("unknown before vector", "NOT-A-KARDA-LINE\nASSERT \"ben\" IN SIGNERS\n");
       ("TABLE after vector", "SIGNER \"ben\"\nTABLE t\n");
       ("SCHEMA after vector", "VALID-LOWER >= 1\nSCHEMA t\n");
       ("ROW after vector", "PAID-TO \"ben\" >= 1\nROW a 1\n");
-      ("unknown after vector", "ASSERT \"ben\" IN SIGNERS\nNOT-A-KARDA-LINE\n");
+      (* Former positive: the table-form ASSERT threshold alias used to compile
+         through the fallback. It is now a retired form. *)
+      ("table-form ASSERT SUM", "TABLE t\nROW a 1\nASSERT SUM >= 1\n");
     ];
-  (match
-     compile_auto_result
-       "TABLE t\nROW a 1\nASSERT SUM >= 1\n"
-   with
-   | Error msg ->
-       assert_failure ("normal ASSERT SUM must fall through: " ^ msg)
-   | Ok out ->
-       (match out.artifacts with
-        | None -> assert_failure "normal ASSERT SUM: expected artifacts"
-        | Some arts ->
-            assert_bool "normal ASSERT SUM: no compiler Error"
-              (not (Diagnostic.has_error out.diagnostics));
-            assert_bool "normal ASSERT SUM: non-empty UPLC"
-              (String.length arts.uplc_text > 0)));
-  (match compile_auto_result "TABLE t\nVALID-LOWER >= nope\n" with
-   | Ok _ -> assert_failure "malformed VALID-LOWER must not fall through"
-   | Error msg ->
-       assert_bool "malformed VALID-LOWER keeps vector diagnostic"
-         (contains_sub ~sub:"karda vector" (String.lowercase_ascii msg)))
+  (* A source with no tabular token keeps its own located array diagnostic and
+     must never be misreported as migration input. *)
+  List.iter
+    (fun (label, source) ->
+      match compile_auto_result source with
+      | Ok _ -> assert_failure (label ^ ": expected an array diagnostic")
+      | Error msg ->
+          let lower = String.lowercase_ascii msg in
+          assert_bool (label ^ ": missing vector diagnostic")
+            (contains_sub ~sub:"karda vector" lower);
+          assert_bool (label ^ ": misclassified as migration input")
+            (not (contains_sub ~sub:"KARD-E1008" msg)))
+    [
+      ("unknown before vector", "NOT-A-KARDA-LINE\nASSERT \"ben\" IN SIGNERS\n");
+      ("unknown after vector", "ASSERT \"ben\" IN SIGNERS\nNOT-A-KARDA-LINE\n");
+      ("malformed VALID-LOWER", "VALID-LOWER >= nope\n");
+    ]
 
 (** VALID-LOWER and PAID-TO are singleton legs. A later valid clause must
     reject rather than replace the first value, in either source order. *)
