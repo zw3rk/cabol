@@ -161,6 +161,21 @@ val redeemer_hash_is :
   success:fragment ->
   (fragment, error) result
 
+(** W10-D008 / W9-004: accept iff the validity lower bound is at least the
+    deadline stored in the Spending datum.
+
+    The ordinary validity leg compares against a deadline written into the
+    frontend source; this one projects it from the datum, so the same compiled
+    program enforces whatever deadline the locked output carries and changing
+    the datum changes the decision. *)
+val validity_lower_at_least_datum_deadline :
+  scope:scope ->
+  context_var:string ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
 (** Dispatch the live integer redeemer in ScriptContext field 1.  The teaching
     context is [Constr [txInfo; redeemer; purpose]], so this fragment performs
     one outer [UnConstrData], [SndPair], [TailList], [HeadList], and [UnIData]

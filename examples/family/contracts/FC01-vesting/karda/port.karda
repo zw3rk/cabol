@@ -1,3 +1,12 @@
-% FC01 vesting residual SC vector
+% FC01 vesting residual SC — the deadline comes from the datum.
+%
+%   ASSERT "ben" IN SIGNERS         the beneficiary signed
+%   VALID-LOWER >= DATUM-DEADLINE   the validity lower bound is at least the
+%                                   deadline stored in the Spending datum
+%
+% W10-D008: this replaces `VALID-LOWER >= 1000`, which froze the deadline into
+% the source. The same compiled program now enforces whatever deadline the
+% locked output actually carries, so changing the datum changes the decision.
+
 ASSERT "ben" IN SIGNERS
-VALID-LOWER >= 1000
+VALID-LOWER >= DATUM-DEADLINE

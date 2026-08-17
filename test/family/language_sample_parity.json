@@ -712,7 +712,7 @@
           {"id": "early-or-wrong-claim", "kind": "negative", "expected": {"process_exit": 1, "runtime": {"outcome": "reject", "input": "family FC01 ScriptContext"}, "diagnostic": {"status": "test-only", "reason": "diagnostic location is not live-checked by the public example gate"}}}
         ],
         "retained_evidence": {
-          "exact_source": {"status": "present", "value": {"path": "examples/family/contracts/FC01-vesting/cardalog/port.clog", "bytes": 84, "sha256": "daf62a9a97d0ef5c095ce8f90d2d2d347e65c155517ea97d2f8ae2e833ffc68b"}},
+          "exact_source": {"status": "present", "value": {"path": "examples/family/contracts/FC01-vesting/cardalog/port.clog", "bytes": 269, "sha256": "8d6b548756da7e9673c6ed06472f94892e40b3fdc443930e01078b9fdd6ab794"}},
           "pretty_uplc": {"status": "test-only", "reason": "family test artifact"},
           "compact_uplc": {"status": "test-only", "reason": "not a public human sample"},
           "source_map": {"status": "test-only", "reason": "canonical tooling tests"},
@@ -889,7 +889,7 @@
           {"id": "early-or-wrong-claim", "kind": "negative", "expected": {"process_exit": 1, "runtime": {"outcome": "reject", "input": "Karda live ScriptContext Data"}, "diagnostic": {"status": "test-only", "reason": "diagnostic location is not live-checked by the public example gate"}}}
         ],
         "retained_evidence": {
-          "exact_source": {"status": "present", "value": {"path": "examples/family/contracts/FC01-vesting/karda/port.karda", "bytes": 78, "sha256": "4ceff5e150286574e92aaa4878e2e5ff97ac7de0d430e1232358bdd5729d3511"}},
+          "exact_source": {"status": "present", "value": {"path": "examples/family/contracts/FC01-vesting/karda/port.karda", "bytes": 567, "sha256": "7a8247f033d3b9d7cc36ea532b2dd5fd59239258862e143079e093207a51b767"}},
           "pretty_uplc": {"status": "test-only", "reason": "test artifact only"},
           "compact_uplc": {"status": "test-only", "reason": "test artifact only"},
           "source_map": {"status": "test-only", "reason": "test tooling evidence"},

@@ -323,6 +323,44 @@ let test_fc00_residual_all_fe _ =
       ("FC00 pascard", (fun s -> Cabol_pascard.Pascard.compile_source s),
        [ "contracts"; "FC00-always-accept"; "pascard"; "port.pascard" ]) ]
 
+(** W10-D008: the FC01 ports must follow the DATUM deadline, not a constant.
+
+    The standard fixture carries deadline 1000, so the pre-existing vectors
+    would pass just as well against a source constant of 1000. These vectors
+    vary the datum deadline itself: one compiled program per language must
+    accept and reject purely according to what the locked output carries. *)
+let test_fc01_datum_deadline_all_fe _ =
+  let ctx ~deadline ~lower =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ "ben" ]
+      ~validity_lower:lower ~output_addrs:[ ("ben", 50) ]
+      (Cabol_kernel.Sc_fixture.Spending
+         { tx_id = "d008"; out_index = 0; redeemer_int = 0;
+           deadline_posix_ms = deadline; lovelace_have = 0; lovelace_need = 0;
+           datum_beneficiary = "ben" })
+  in
+  List.iter
+    (fun (label, compile, parts) ->
+      let a = assert_arts ~label (compile (read_file (fam_path parts))) in
+      (* Same artifact, different datum deadlines. *)
+      assert_bool (label ^ " + datum 500, lower 600")
+        (Eval_reference.is_unit_success (eval_arts a (ctx ~deadline:500 ~lower:600)));
+      assert_bool (label ^ " − datum 900, lower 600")
+        (Eval_reference.is_failure (eval_arts a (ctx ~deadline:900 ~lower:600)));
+      assert_bool (label ^ " + datum 5000, lower 5000")
+        (Eval_reference.is_unit_success
+           (eval_arts a (ctx ~deadline:5000 ~lower:5000)));
+      assert_bool (label ^ " − datum 5001, lower 5000")
+        (Eval_reference.is_failure
+           (eval_arts a (ctx ~deadline:5001 ~lower:5000))))
+    [ ("FC01 karda", (fun s -> Cabol_karda.Surface.compile_auto s),
+       [ "contracts"; "FC01-vesting"; "karda"; "port.karda" ]);
+      ("FC01 adabasic", (fun s -> Cabol_adabasic.Surface.parse_and_compile s),
+       [ "contracts"; "FC01-vesting"; "adabasic"; "port.abas" ]);
+      ("FC01 cardalog", (fun s -> Cabol_cardalog.Surface.compile s),
+       [ "contracts"; "FC01-vesting"; "cardalog"; "port.clog" ]);
+      ("FC01 pascard", (fun s -> Cabol_pascard.Pascard.compile_source s),
+       [ "contracts"; "FC01-vesting"; "pascard"; "port.pascard" ]) ]
+
 let test_fc01_cardalog _ =
   let src =
     read_file
@@ -551,6 +589,7 @@ let suite =
          "FC02 hello-owner across four FE" >:: test_fc02_karda;
          "FC06 hashlock across four FE" >:: test_fc06_all_fe;
          "FC00 unit residual across FE" >:: test_fc00_residual_all_fe;
+         "FC01 datum deadline across four FE" >:: test_fc01_datum_deadline_all_fe;
          "FC01 claim/refund residual ×4 FE" >:: test_fc01_claim_refund_all_fe;
          "FC03 pascard multisig threshold residual" >:: test_fc03_pascard;
          "FC03 adabasic multisig threshold residual" >:: test_fc03_adabasic;

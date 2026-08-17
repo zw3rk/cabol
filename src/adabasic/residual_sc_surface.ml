@@ -24,6 +24,8 @@ type leg =
   | Redeemer_message of string
   (* FC06: frozen sha256 hashlock, hex-encoded in source. *)
   | Redeemer_sha256 of string
+  (* W10-D008: deadline projected from the Spending datum. *)
+  | Valid_from_datum
 
 type count_clause = {
   threshold : int;
@@ -327,6 +329,19 @@ let parse_legs (src : string) : parse_result =
             else (
               legacy_seen := true;
               legs := Signer (strip_q pkh) :: !legs)
+        | [ "REQUIRE"; "TX_LOWER_BOUND"; ">="; "DATUM_DEADLINE" ], _ ->
+            hit := true;
+            residual_seen := true;
+            if !mint_seen then err := Some (mint_mix ())
+            else if !valid_seen then
+              err :=
+                Some
+                  "residual SC surface: multiple TX_LOWER_BOUND clauses are \
+                   not allowed"
+            else (
+              legacy_seen := true;
+              valid_seen := true;
+              legs := Valid_from_datum :: !legs)
         | [ "REQUIRE"; "TX_LOWER_BOUND"; ">="; _ ], [ _; _; _; n ] -> (
             hit := true;
             residual_seen := true;
@@ -503,8 +518,69 @@ let compile_redeemer ?(residual_mode = Arts.Residual) (legs : leg list) =
   in
   Cabol_backend.Compile.compile_from_cps config input
 
+(** W10-D008: deadline projected from the Spending datum, conjoined with the
+    signer legs. *)
+let compile_datum_deadline ?(residual_mode = Arts.Residual) (legs : leg list) =
+  let module Fragment = Cabol_backend.Residual_sc_fragment in
+  let fail m = invalid_arg ("adabasic residual SC datum deadline: " ^ m) in
+  let loc line =
+    { Cabol_common.Ast.filename = "adabasic-residual-sc.abas";
+      line_start = line; line_end = line; col_start = 0; col_end = 0 }
+  in
+  let site name line : Fragment.site =
+    { Fragment.stable_name = name; loc = loc line }
+  in
+  let get = function Ok v -> v | Error e -> fail (Fragment.error_message e) in
+  if List.exists (function Paid _ -> true | _ -> false) legs then
+    fail
+      "TX_LOWER_BOUND >= DATUM_DEADLINE composes with HAS_SIGNER only; \
+       VALUE_PAID_TO is not yet wired to this route";
+  let scope = get (Fragment.scope "adabasic-fc01-datum-deadline") in
+  let success = get (Fragment.unit_success ~scope ~site:(site "fc01-accept" 1)) in
+  let with_signers inner =
+    List.fold_left
+      (fun (acc, i) leg ->
+        match leg with
+        | Signer pkh ->
+            ( get
+                (Fragment.signer_present ~scope ~context_var:"ctx"
+                   ~pkh:(Bytes.of_string pkh)
+                   ~site:(site (Printf.sprintf "fc01-signer-%d" i) (i + 1))
+                   ~reject:"adabasic: required signer is absent" ~success:acc),
+              i + 1 )
+        | _ -> (acc, i))
+      (inner, 0) legs
+    |> fst
+  in
+  let fragment =
+    get
+      (Fragment.validity_lower_at_least_datum_deadline ~scope ~context_var:"ctx"
+         ~site:(site "fc01-datum-deadline" 1)
+         ~reject:"adabasic: validity lower bound is before the datum deadline"
+         ~success:(with_signers success))
+  in
+  let program =
+    Cabol_backend.Cps_builder.program ~name:"adabasic-fc01-datum-deadline"
+      ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
+  in
+  let config =
+    let c = Cabol_backend.Backend_config.default () in
+    { c with language_id = "adabasic"; language_version = "0.0.0";
+      pretty = true; emit_source_map = false;
+      residual_mode = Some residual_mode }
+  in
+  let input : Cabol_backend.Backend_input.t =
+    { program; source_files = []; field_strategy = No_fields;
+      language_id = "adabasic"; language_version = "0.0.0";
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = None }
+  in
+  Cabol_backend.Compile.compile_from_cps config input
+
 let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) =
-  if
+  if List.mem Valid_from_datum legs then
+    compile_datum_deadline ~residual_mode legs
+  else if
     List.exists
       (function Redeemer_message _ | Redeemer_sha256 _ -> true | _ -> false)
       legs

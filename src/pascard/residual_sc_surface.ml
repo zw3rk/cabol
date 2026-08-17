@@ -33,6 +33,8 @@ type leg =
   | Redeemer_sha256 of string
   (* W10-D007: FC00 as a genuine unit residual, not the host accept path. *)
   | Always_accept
+  (* W10-D008: deadline projected from the Spending datum. *)
+  | Valid_from_datum
 
 type parse_result =
   | Not_residual
@@ -491,6 +493,11 @@ let parse_legs (src : string) : parse_result =
               set_error
                 "residual SC surface: REJECT is not allowed (use ACCEPT; \
                  missing requirements reject on-chain)"
+          | [ a; d ]
+            when String.lowercase_ascii a = "require-tx-lower-bound"
+                 && String.lowercase_ascii d = "datum-deadline" ->
+              residual_body_started ();
+              if !err = None then legs := Valid_from_datum :: !legs
           | [ a ] when String.lowercase_ascii a = "require-always-accept" ->
               residual_body_started ();
               if !err = None then legs := Always_accept :: !legs
@@ -644,7 +651,8 @@ let parse_legs (src : string) : parse_result =
             | Authority (_, _) -> Some "require-authority"
             | Redeemer_message _ -> Some "require-tx-redeemer-message"
             | Redeemer_sha256 _ -> Some "require-tx-redeemer-sha256"
-            | Always_accept -> Some "require-always-accept")
+            | Always_accept -> Some "require-always-accept"
+            | Valid_from_datum -> Some "require-tx-lower-bound")
           legs
       in
         if not !program_seen then
@@ -819,9 +827,68 @@ let compile_redeemer ?(residual_mode = Arts.Residual) (legs : leg list) :
   in
   Cabol_backend.Compile.compile_from_cps config input
 
+(** W10-D008: deadline projected from the Spending datum, conjoined with the
+    signer legs. *)
+let compile_datum_deadline ?(residual_mode = Arts.Residual) (legs : leg list) =
+  let module Fragment = Cabol_backend.Residual_sc_fragment in
+  let fail m = invalid_arg ("pascard residual SC datum deadline: " ^ m) in
+  let loc line =
+    { Cabol_common.Ast.filename = "pascard-residual-sc";
+      line_start = line; line_end = line; col_start = 0; col_end = 0 }
+  in
+  let site name line : Fragment.site =
+    { Fragment.stable_name = name; loc = loc line }
+  in
+  let get = function Ok v -> v | Error e -> fail (Fragment.error_message e) in
+  if List.exists (function Paid _ -> true | _ -> false) legs then
+    fail "require-tx-lower-bound datum-deadline composes with require-tx-signed-by only; value-paid-to is not yet wired to this route";
+  let scope = get (Fragment.scope "pascard-fc01-datum-deadline") in
+  let success = get (Fragment.unit_success ~scope ~site:(site "fc01-accept" 1)) in
+  let with_signers inner =
+    List.fold_left
+      (fun (acc, i) leg ->
+        match leg with
+        | Signer pkh ->
+            ( get
+                (Fragment.signer_present ~scope ~context_var:"ctx"
+                   ~pkh:(Bytes.of_string pkh)
+                   ~site:(site (Printf.sprintf "fc01-signer-%d" i) (i + 1))
+                   ~reject:"pascard: required signer is absent" ~success:acc),
+              i + 1 )
+        | _ -> (acc, i))
+      (inner, 0) legs
+    |> fst
+  in
+  let fragment =
+    get
+      (Fragment.validity_lower_at_least_datum_deadline ~scope ~context_var:"ctx"
+         ~site:(site "fc01-datum-deadline" 1)
+         ~reject:"pascard: validity lower bound is before the datum deadline"
+         ~success:(with_signers success))
+  in
+  let program =
+    Cabol_backend.Cps_builder.program ~name:"pascard-fc01-datum-deadline"
+      ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
+  in
+  let config =
+    let c = Cabol_backend.Backend_config.default () in
+    { c with language_id = "pascard"; language_version = "0.1.0-rc1";
+      pretty = true; emit_source_map = false;
+      residual_mode = Some residual_mode }
+  in
+  let input : Cabol_backend.Backend_input.t =
+    { program; source_files = []; field_strategy = No_fields;
+      language_id = "pascard"; language_version = "0.1.0-rc1";
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = None }
+  in
+  Cabol_backend.Compile.compile_from_cps config input
+
 let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) :
     Cabol_backend.Compile.compile_outcome =
-  if List.mem Always_accept legs then
+  if List.mem Valid_from_datum legs then
+    compile_datum_deadline ~residual_mode legs
+  else if List.mem Always_accept legs then
     if List.exists (function Always_accept -> false | _ -> true) legs then
       invalid_arg
         "pascard residual SC: require-always-accept states no condition and \

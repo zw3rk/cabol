@@ -164,6 +164,9 @@ type vector_sc_legs = {
       (** FC02 leg: [REDEEMER-IS "<message>"], exact redeemer bytes. *)
   redeemer_sha256 : string option;
       (** FC06 leg: [REDEEMER-SHA256 "<hex>"], the frozen hashlock. *)
+  valid_from_datum : bool;
+      (** FC01 leg: [VALID-LOWER >= DATUM-DEADLINE], the deadline projected
+          from the Spending datum instead of written into the source. *)
   mint_one : (int * string) option;
       (** FC04 mint leg: [MINT-ONE], with its source line and text. *)
   authority : (int * string * string * int) option;
@@ -245,6 +248,7 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
     let vacuous = ref false in
     let redeemer_message = ref None in
     let redeemer_sha256 = ref None in
+    let valid_from_datum = ref false in
     let mint_one = ref None in
     let authority = ref None in
     let hit = ref false in
@@ -516,6 +520,14 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
           | "VALID-LOWER" :: _, _ -> (
               hit := true;
               match (t, raw) with
+              | [ "VALID-LOWER"; ">="; "DATUM-DEADLINE" ], _ ->
+                  if !signer_count <> None then
+                    refuse := Some (signer_count_mix_error ())
+                  else if !valid <> None || !valid_from_datum then
+                    refuse :=
+                      Some
+                        "karda vector VALID-LOWER: multiple VALID-LOWER clauses"
+                  else valid_from_datum := true
               | [ "VALID-LOWER"; ">="; _ ], [ _; _; n ] -> (
                   match parse_uint n with
                   | Some d ->
@@ -526,6 +538,11 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
                           Some
                             "karda vector VALID-LOWER: multiple \
                              VALID-LOWER clauses"
+                      else if !valid_from_datum then
+                        refuse :=
+                          Some
+                            "karda vector VALID-LOWER: multiple VALID-LOWER \
+                             clauses"
                       else valid := Some d
                   | None ->
                       refuse :=
@@ -572,6 +589,7 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
               signer_count = !signer_count;
               redeemer_message = !redeemer_message;
               redeemer_sha256 = !redeemer_sha256;
+              valid_from_datum = !valid_from_datum;
               mint_one = !mint_one;
               authority = !authority;
               vacuous = !vacuous;
@@ -582,7 +600,7 @@ let parse_vector_sc (src : string) : (vector_sc, string) result =
   match parse_vector_sc_legs src with
   | Error e -> Error e
   | Ok { signers; valid; paid; signer_count; vacuous; mint_one; authority;
-         redeemer_message; redeemer_sha256 } -> (
+         redeemer_message; redeemer_sha256; valid_from_datum } -> (
       match (signer_count, paid, valid, signers) with
       | _ when vacuous -> Error "karda vector `&/ ()`: no single-leg view"
       | _ when mint_one <> None || authority <> None ->
@@ -591,6 +609,8 @@ let parse_vector_sc (src : string) : (vector_sc, string) result =
           Error "karda vector REDEEMER-IS: no single-leg view"
       | _ when redeemer_sha256 <> None ->
           Error "karda vector REDEEMER-SHA256: no single-leg view"
+      | _ when valid_from_datum ->
+          Error "karda vector VALID-LOWER >= DATUM-DEADLINE: no single-leg view"
       | Some (threshold, authorized), _, _, _ ->
           Ok (Vec_signer_count { threshold; authorized })
       | None, Some (a, n), _, _ -> Ok (Vec_paid (a, n))
@@ -764,6 +784,65 @@ let compile_redeemer_legs ~path ~residual_mode (legs : vector_sc_legs) :
   in
   Compile.compile_from_cps config input
 
+(** Compile the FC01 datum-projected deadline leg, conjoined with the signer
+    legs. The deadline comes from the Spending datum, not from this source. *)
+let compile_datum_deadline_legs ~path ~residual_mode (legs : vector_sc_legs) :
+    Compile.compile_outcome =
+  let fail message = invalid_arg ("karda vector datum deadline: " ^ message) in
+  let loc line =
+    { Cabol_common.Ast.filename = path; line_start = line; line_end = line;
+      col_start = 0; col_end = 0 }
+  in
+  let site name line : Fragment.site =
+    { Fragment.stable_name = name; loc = loc line }
+  in
+  let get = function
+    | Ok value -> value
+    | Error error -> fail (Fragment.error_message error)
+  in
+  if legs.paid <> None || legs.signer_count <> None then
+    fail
+      "VALID-LOWER >= DATUM-DEADLINE composes with ASSERT ... IN SIGNERS only; \
+       PAID-TO and SIGNER-COUNT are not yet wired to this route";
+  let scope = get (Fragment.scope "karda-fc01-datum-deadline") in
+  let success = get (Fragment.unit_success ~scope ~site:(site "fc01-accept" 1)) in
+  let with_signers inner =
+    List.fold_left
+      (fun (acc, index) pkh ->
+        ( get
+            (Fragment.signer_present ~scope ~context_var:"ctx"
+               ~pkh:(Bytes.of_string pkh)
+               ~site:(site (Printf.sprintf "fc01-signer-%d" index) (index + 1))
+               ~reject:"karda: required signer is absent" ~success:acc),
+          index + 1 ))
+      (inner, 0) legs.signers
+    |> fst
+  in
+  let fragment =
+    get
+      (Fragment.validity_lower_at_least_datum_deadline ~scope ~context_var:"ctx"
+         ~site:(site "fc01-datum-deadline" 1)
+         ~reject:"karda: validity lower bound is before the datum deadline"
+         ~success:(with_signers success))
+  in
+  let program =
+    Cps_builder.program ~name:"karda-fc01-datum-deadline" ~params:[ "ctx" ]
+      ~body:(Fragment.term fragment) ()
+  in
+  let config =
+    let c = Backend_config.default () in
+    { c with language_id = "karda"; language_version = "0.0.0"; pretty = true;
+      emit_source_map = false; residual_mode = Some residual_mode }
+  in
+  let input : Backend_input.t =
+    { program; source_files = [ { path; content = None } ];
+      field_strategy = No_fields; language_id = "karda";
+      language_version = "0.0.0";
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = None }
+  in
+  Compile.compile_from_cps config input
+
 let compile_vector_sc_legs ?(name = "Karda-vector-sc")
     ?(residual_mode = Backend_artifacts.Residual)
     ?(path = "karda-surface.karda") (legs : vector_sc_legs) :
@@ -773,6 +852,8 @@ let compile_vector_sc_legs ?(name = "Karda-vector-sc")
     compile_minting_legs ~path ~residual_mode legs
   else if legs.redeemer_message <> None || legs.redeemer_sha256 <> None then
     compile_redeemer_legs ~path ~residual_mode legs
+  else if legs.valid_from_datum then
+    compile_datum_deadline_legs ~path ~residual_mode legs
   else
   if legs.vacuous then
     if legs.signers <> [] || legs.valid <> None || legs.paid <> None

@@ -1007,6 +1007,44 @@ let test_fc06_hashlock _ =
       ("digest supplied as preimage", as_data digest, [ "buyer" ]);
       ("non-bytes redeemer", data_i 0, [ "buyer" ]) ]
 
+(** W10-D008 / W9-004: the deadline comes from the datum, not from the source.
+
+    The decisive property is that ONE compiled program follows the datum: the
+    same artifact must accept and reject purely according to the deadline the
+    locked output carries. A compiled-in constant cannot do that. *)
+let test_fc01_datum_deadline _ =
+  let sc = scope () in
+  let done_f = get (F.unit_success ~scope:sc ~site:(site "d008-finish" 80)) in
+  let fragment =
+    get
+      (F.validity_lower_at_least_datum_deadline ~scope:sc ~context_var:"ctx"
+         ~site:(site "d008-deadline" 81) ~reject:"before the datum deadline"
+         ~success:done_f)
+  in
+  let arts, _ = assert_artifacts fragment "d008.uplc" in
+  (* Spending ScriptInfo carrying a vesting datum with the given deadline. *)
+  let ctx ~deadline ~lower =
+    let script_info =
+      data_constr P.ScriptInfo.spending_tag
+        [ data_constr 0 [ data_b "d008-tx"; data_i 0 ];
+          data_constr P.Maybe.just_tag
+            [ data_constr 0 [ data_b "ben"; data_i deadline ] ] ]
+    in
+    with_script_info script_info
+      (context ~outputs:[] ~signatories:[ "ben" ] ~lower)
+  in
+  (* One artifact, two datums: the decision follows the datum. *)
+  assert_success_eval arts (ctx ~deadline:1000 ~lower:1000);
+  assert_success_eval arts (ctx ~deadline:1000 ~lower:5000);
+  assert_failure_eval arts (ctx ~deadline:1000 ~lower:999);
+  (* Raising the datum deadline alone flips the same lower bound to a reject,
+     which a source constant could not express. *)
+  assert_success_eval arts (ctx ~deadline:500 ~lower:600);
+  assert_failure_eval arts (ctx ~deadline:900 ~lower:600);
+  (* Boundary is inclusive at the datum deadline. *)
+  assert_success_eval arts (ctx ~deadline:42 ~lower:42);
+  assert_failure_eval arts (ctx ~deadline:43 ~lower:42)
+
 let test_composed_evaluation _ =
   let arts, composed_locs = assert_artifacts (fragment ()) "a4g-s1.uplc" in
   let pretty_size = String.length arts.uplc_text in
@@ -3175,6 +3213,7 @@ let suite =
          "S-02 one-shot is purpose gated"
          >:: test_s02_one_shot_is_purpose_gated;
          "FC02 redeemer message equality" >:: test_fc02_redeemer_message;
-         "FC06 hashlock preimage" >:: test_fc06_hashlock ]
+         "FC06 hashlock preimage" >:: test_fc06_hashlock;
+         "FC01 datum-projected deadline" >:: test_fc01_datum_deadline ]
 
 let () = run_test_tt_main suite
