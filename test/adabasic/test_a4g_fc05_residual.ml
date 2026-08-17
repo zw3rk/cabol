@@ -779,8 +779,11 @@ let test_measure_cancel _ =
         (match measurement.execution_cost with
          | F.Measured { cpu; memory } -> Printf.sprintf "cpu=%d mem=%d" cpu memory
          | F.Cost_unavailable reason -> "unavailable:" ^ reason);
+      (* S-02 re-pin (2026-08-17): the Spending ScriptInfo gate adds ~275
+         pretty bytes to the Cancel route, taking it from under 25,000 to
+         25,275. Ceiling moved to 25,600 to match, with headroom. *)
       assert_bool "cancel pretty ceiling"
-        (measurement.sizes.pretty_uplc_bytes <= 25000);
+        (measurement.sizes.pretty_uplc_bytes <= 25600);
       assert_available_under "cancel compact" 20000 measurement.sizes.compact_uplc_bytes;
       (match measurement.sizes.compact_uplc_bytes with
        | F.Available value when value > 16000 ->
@@ -1259,7 +1262,8 @@ let test_all_size_ceilings _ =
   assert_bool "Claim pretty ceiling" (claim_evidence.sizes.pretty_uplc_bytes <= 120000);
   assert_available_under "Claim compact" 40000 claim_evidence.sizes.compact_uplc_bytes;
   assert_available_under "Claim source map" 100000 claim_evidence.sizes.source_map_bytes;
-  assert_bool "Cancel pretty ceiling" (cancel_evidence.sizes.pretty_uplc_bytes <= 25000);
+  (* S-02 re-pin (2026-08-17): Spending ScriptInfo gate, as above. *)
+  assert_bool "Cancel pretty ceiling" (cancel_evidence.sizes.pretty_uplc_bytes <= 25600);
   assert_available_under "Cancel compact" 20000 cancel_evidence.sizes.compact_uplc_bytes;
   assert_available_under "Cancel source map" 30000 cancel_evidence.sizes.source_map_bytes;
   List.iter

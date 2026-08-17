@@ -114,6 +114,14 @@ let fc01_context ~outputs ~lower =
          deadline_posix_ms = lower; lovelace_have = 0; lovelace_need = 0;
          datum_beneficiary = "ben" })
 
+(* S-02: a canonical Spending ScriptInfo. These fixtures used the malformed
+   [Constr 0 []], which finalized Spending routes now reject on purpose. *)
+let canonical_script_info =
+  U.Constr
+    ( Z.of_int Cabol_common.Plutus_v3.ScriptInfo.spending_tag,
+      [ U.Constr (Z.zero, [ U.B (Bytes.of_string "cardalog-tooling"); U.I Z.zero ]);
+        U.Constr (Z.of_int Cabol_common.Plutus_v3.Maybe.nothing_tag, []) ] )
+
 let fc03_context signatories =
   let empty = data_list [] in
   let txinfo =
@@ -124,7 +132,7 @@ let fc03_context signatories =
           F.data_teaching_signatories signatories; empty; empty; empty; empty;
           empty; empty; empty ] )
   in
-  U.Constr (Z.zero, [ txinfo; data_i 0; U.Constr (Z.zero, []) ])
+  U.Constr (Z.zero, [ txinfo; data_i 0; canonical_script_info ])
 
 let fc05_context ~redeemer_int ~signatories ~outputs ~lower =
   F.to_script_context_data ~signatories ~output_addrs:outputs

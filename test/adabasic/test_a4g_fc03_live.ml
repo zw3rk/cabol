@@ -714,12 +714,16 @@ let test_measurement_same_artifact _ =
   in
   let cost = function
     | F.Measured { cpu; memory } ->
+        (* S-02 re-pin (2026-08-17). Closing the ScriptInfo fail-open added a
+           purpose gate to every finalized Spending route, so FC03 pays 13 more
+           builtin calls per invocation: CPU 27,172,012 -> 29,807,733 (+9.7%).
+           This is the measured price of purpose separation, not drift. *)
         assert_equal ~printer:string_of_int
-          ~msg:"FC03 PluC CPU baseline drift: expected 27172012"
-          27_172_012 cpu;
+          ~msg:"FC03 PluC CPU baseline drift: expected 29807733"
+          29_807_733 cpu;
         assert_equal ~printer:string_of_int
-          ~msg:"FC03 PluC memory baseline drift: expected 115202"
-          115_202 memory;
+          ~msg:"FC03 PluC memory baseline drift: expected 124757"
+          124_757 memory;
         assert_bool "FC03 measured CPU is positive" (cpu > 0);
         assert_bool "FC03 measured memory is positive" (memory > 0);
         assert_bool "FC03 CPU hard ceiling" (cpu <= 40000000);

@@ -137,6 +137,14 @@ let signer_data = function
   | `Valid name -> U.B (Bytes.of_string name)
   | `Malformed -> U.Constr (Z.zero, [ U.I Z.one ])
 
+(* S-02: canonical Spending ScriptInfo; the malformed [Constr 0 []] this
+   fixture used is now rejected by finalized Spending routes. *)
+let canonical_script_info =
+  U.Constr
+    ( Z.of_int Cabol_common.Plutus_v3.ScriptInfo.spending_tag,
+      [ U.Constr (Z.zero, [ U.B (Bytes.of_string "karda-fc03-live"); U.I Z.zero ]);
+        U.Constr (Z.of_int Cabol_common.Plutus_v3.Maybe.nothing_tag, []) ] )
+
 let teaching_context rows =
   let empty = U.DataList [] in
   let signatories = U.DataList (List.map signer_data rows) in
@@ -146,7 +154,7 @@ let teaching_context rows =
        [ empty; empty; empty; empty; empty; empty; empty; empty; signatories;
          empty; empty; empty; empty; empty; empty; empty ])
   in
-  U.Constr (Z.zero, [ txinfo; U.I Z.zero; U.Constr (Z.zero, []) ])
+  U.Constr (Z.zero, [ txinfo; U.I Z.zero; canonical_script_info ])
 
 let pluc_data =
   let rec print = function

@@ -95,6 +95,14 @@ let rec count_prim operation = function
       + count_prim operation when_false
   | Ast.TSelect (term, _) | Ast.THalt term -> count_prim operation term
 
+(* S-02: canonical Spending ScriptInfo; the malformed [Constr 0 []] these
+   fixtures used is now rejected by finalized Spending routes. *)
+let canonical_script_info =
+  U.Constr
+    ( Z.of_int Cabol_common.Plutus_v3.ScriptInfo.spending_tag,
+      [ U.Constr (Z.zero, [ U.B (Bytes.of_string "cardalog-fc03-live"); U.I Z.zero ]);
+        U.Constr (Z.of_int Cabol_common.Plutus_v3.Maybe.nothing_tag, []) ] )
+
 let data_context signatories =
   let valid = F.data_teaching_valid_range ~lower:100 () in
   let empty = U.DataList [] in
@@ -105,7 +113,7 @@ let data_context signatories =
           F.data_teaching_signatories signatories; empty; empty; empty; empty;
           empty; empty; empty ] )
   in
-  U.Constr (Z.zero, [ txinfo; U.I Z.zero; U.Constr (Z.zero, []) ])
+  U.Constr (Z.zero, [ txinfo; U.I Z.zero; canonical_script_info ])
 
 let data_context_with_signatory_data values =
   let valid = F.data_teaching_valid_range ~lower:100 () in
@@ -116,7 +124,7 @@ let data_context_with_signatory_data values =
         [ empty; empty; empty; U.I Z.zero; empty; empty; empty; valid; U.DataList values;
           empty; empty; empty; empty; empty; empty; empty ] )
   in
-  U.Constr (Z.zero, [ txinfo; U.I Z.zero; U.Constr (Z.zero, []) ])
+  U.Constr (Z.zero, [ txinfo; U.I Z.zero; canonical_script_info ])
 
 let evaluate signatories =
   E.is_unit_success (Cps.evaluate compiled (data_context signatories))
