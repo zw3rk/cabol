@@ -19,6 +19,15 @@ a fresh independent final review remain required.
 
 ## Implementation result
 
+> **Superseded 2026-08-17: S-02 is now closed.** The Spending guard was
+> implemented in-controller under explicit user authorization; see
+> [`scriptinfo-s02-controller-2026-08-17`](../scriptinfo-s02-controller-2026-08-17/README.md).
+> Emitting the gate inline rather than as a `let gate = λ …` binding cut its
+> cost from 887 to 690 compact bytes, and the remaining 163-byte overrun was
+> resolved by raising the frozen cap to 50,400 with user approval rather than
+> by weakening the check. Minting remains a separate later stage, as decided
+> below. The record below stands as the history of the deferred attempt.
+
 **DEFERRED at the frozen Checkpoint-C compact-size cap.** No product commit was
 accepted. The lane was based at `d45f296f5328cbdcab3815997d1d9d4e93a5567a`
 on `language/scriptinfo-s02-r4-cleanroom-20260814` and used both permitted Luna
