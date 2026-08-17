@@ -23,6 +23,10 @@ type leg =
   | Signer_count of int * string list
   | Valid of int
   | Paid of string * int
+  (* FC04 one-shot minting. These claim the Minting purpose, so they cannot
+     share a program with the Spending legs above. *)
+  | Mint_one
+  | Authority of string * int
 
 type parse_result =
   | Not_residual
@@ -125,6 +129,8 @@ let reserved_tokens =
     "require-tx-signer-count";
     "require-tx-lower-bound";
     "require-tx-value-paid-to";
+    "require-mints-one";
+    "require-authority";
   ]
 
 let operator_tokens =
@@ -262,7 +268,11 @@ let first_duplicate xs =
   loop [] xs
 
 let is_residual_candidate line =
-  String.starts_with ~prefix:"require-tx-" (String.lowercase_ascii line)
+  let low = String.lowercase_ascii line in
+  String.starts_with ~prefix:"require-tx-" low
+  (* FC04 minting legs are residual SC too, though they name no tx_ field. *)
+  || String.starts_with ~prefix:"require-mints-one" low
+  || String.starts_with ~prefix:"require-authority" low
 
 let is_identifier s =
   let is_alpha c =
@@ -459,6 +469,21 @@ let parse_legs (src : string) : parse_result =
               set_error
                 "residual SC surface: REJECT is not allowed (use ACCEPT; \
                  missing requirements reject on-chain)"
+          | [ a ] when String.lowercase_ascii a = "require-mints-one" ->
+              residual_body_started ();
+              if !err = None then legs := Mint_one :: !legs
+          | [ a; tx; index ] when String.lowercase_ascii a = "require-authority"
+            -> (
+              residual_body_started ();
+              if !err = None then
+                let tx_id = strip_q tx in
+                match int_of_string_opt index with
+                | Some value when value >= 0 && tx_id <> "" ->
+                    legs := Authority (tx_id, value) :: !legs
+                | _ ->
+                    set_error
+                      "residual SC surface: require-authority expects \
+                       <tx-id> <non-negative index>")
           | a :: b :: [] when String.lowercase_ascii a = "require-tx-signed-by" ->
               residual_body_started ();
               if !err = None then
@@ -561,7 +586,9 @@ let parse_legs (src : string) : parse_result =
             | Signer _ -> Some "require-tx-signed-by"
             | Valid _ -> Some "require-tx-lower-bound"
             | Paid _ -> Some "require-tx-value-paid-to"
-            | Signer_count (_, _) -> None)
+            | Signer_count (_, _) -> None
+            | Mint_one -> Some "require-mints-one"
+            | Authority (_, _) -> Some "require-authority")
           legs
       in
         if not !program_seen then
@@ -588,8 +615,77 @@ let parse_legs (src : string) : parse_result =
             "residual SC surface: residual keywords but no valid legs"
         else Not_residual
 
+(** FC04 bound: the same eight-element ceiling the other bounded walks use. *)
+let mint_bound = 8
+
+(** Compile the FC04 minting legs into one residual; they compose through the
+    fragment success continuation and the purpose gate excludes Spending. *)
+let compile_mint ?(residual_mode = Arts.Residual) (legs : leg list) :
+    Cabol_backend.Compile.compile_outcome =
+  let module Fragment = Cabol_backend.Residual_sc_fragment in
+  let fail message = invalid_arg ("pascard residual SC minting: " ^ message) in
+  let loc line =
+    { Cabol_common.Ast.filename = "pascard-residual-sc.pascard";
+      line_start = line; line_end = line; col_start = 0; col_end = 0 }
+  in
+  let site name line : Fragment.site =
+    { Fragment.stable_name = name; loc = loc line }
+  in
+  let get = function
+    | Ok value -> value
+    | Error error -> fail (Fragment.error_message error)
+  in
+  let scope = get (Fragment.scope "pascard-fc04-mint") in
+  let success = get (Fragment.unit_success ~scope ~site:(site "fc04-accept" 1)) in
+  let with_mint inner =
+    if not (List.exists (function Mint_one -> true | _ -> false) legs) then inner
+    else
+      get
+        (Fragment.minting_exactly_one_token ~scope ~context_var:"ctx"
+           ~max_policies:mint_bound ~site:(site "fc04-mint-one" 2)
+           ~reject:"pascard: policy must mint exactly one token" ~success:inner)
+  in
+  let with_authority inner =
+    match
+      List.find_map
+        (function Authority (tx, ix) -> Some (tx, ix) | _ -> None) legs
+    with
+    | None -> inner
+    | Some (tx_id, index) ->
+        get
+          (Fragment.minting_authority_input_spent ~scope ~context_var:"ctx"
+             ~tx_id:(Bytes.of_string tx_id) ~index ~max_inputs:mint_bound
+             ~site:(site "fc04-authority" 3)
+             ~reject:"pascard: authority reference must be spent exactly once"
+             ~success:inner)
+  in
+  let fragment = with_authority (with_mint success) in
+  let program =
+    Cabol_backend.Cps_builder.program ~name:"pascard-fc04-mint"
+      ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
+  in
+  let config =
+    let c = Cabol_backend.Backend_config.default () in
+    { c with language_id = "pascard"; language_version = "0.1.0-rc1";
+      pretty = true; emit_source_map = false;
+      residual_mode = Some residual_mode }
+  in
+  let input : Cabol_backend.Backend_input.t =
+    { program; source_files = []; field_strategy = No_fields;
+      language_id = "pascard"; language_version = "0.1.0-rc1";
+      purpose = Some Cabol_kernel.Script_context.Minting;
+      source_map_locs = None }
+  in
+  Cabol_backend.Compile.compile_from_cps config input
+
 let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) :
     Cabol_backend.Compile.compile_outcome =
+  if
+    List.exists
+      (function Mint_one | Authority (_, _) -> true | _ -> false)
+      legs
+  then compile_mint ~residual_mode legs
+  else
   match
     List.find_map
       (function Signer_count (threshold, authorized) ->

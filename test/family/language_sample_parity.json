@@ -109,8 +109,8 @@
           "examples/pascard/wirth_minting_scalar.pascard",
           "examples/pascard/wirth_variant_portfolio.pascard"
         ],
-        "supplemental_family_count": 9,
-        "total_language_source_count": 49,
+        "supplemental_family_count": 10,
+        "total_language_source_count": 50,
         "supplemental_family_sources": [
           "examples/family/contracts/FC00-always-accept/pascard/port.pascard",
           "examples/family/contracts/FC01-vesting/pascard/claim.pascard",
@@ -118,6 +118,7 @@
           "examples/family/contracts/FC01-vesting/pascard/refund.pascard",
           "examples/family/contracts/FC02-hello-owner/pascard/port_signer_only.pascard",
           "examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard",
+          "examples/family/contracts/FC04-nft-mint-one-shot/pascard/port.pascard",
           "examples/family/contracts/FC05-vault-claim-cancel/pascard/cancel.pascard",
           "examples/family/contracts/FC05-vault-claim-cancel/pascard/claim.pascard",
           "examples/family/contracts/FC07-gift-simple/pascard/port.pascard"
@@ -173,8 +174,8 @@
           "examples/adabasic/vault_s3_cancel.abas",
           "examples/adabasic/vault_s3_residual_sc.abas"
         ],
-        "supplemental_family_count": 9,
-        "total_language_source_count": 22,
+        "supplemental_family_count": 10,
+        "total_language_source_count": 23,
         "supplemental_family_sources": [
           "examples/family/contracts/FC00-always-accept/adabasic/port.abas",
           "examples/family/contracts/FC01-vesting/adabasic/claim.abas",
@@ -182,6 +183,7 @@
           "examples/family/contracts/FC01-vesting/adabasic/refund.abas",
           "examples/family/contracts/FC02-hello-owner/adabasic/port_signer_only.abas",
           "examples/family/contracts/FC03-multisig-threshold/adabasic/port.abas",
+          "examples/family/contracts/FC04-nft-mint-one-shot/adabasic/port.abas",
           "examples/family/contracts/FC05-vault-claim-cancel/adabasic/cancel.abas",
           "examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas",
           "examples/family/contracts/FC07-gift-simple/adabasic/port.abas"
@@ -233,8 +235,8 @@
           "examples/cardalog/vault_s3_cancel.clog",
           "examples/cardalog/vault_s3_residual_sc.clog"
         ],
-        "supplemental_family_count": 9,
-        "total_language_source_count": 17,
+        "supplemental_family_count": 10,
+        "total_language_source_count": 18,
         "supplemental_family_sources": [
           "examples/family/contracts/FC00-always-accept/cardalog/port.clog",
           "examples/family/contracts/FC01-vesting/cardalog/claim.clog",
@@ -242,6 +244,7 @@
           "examples/family/contracts/FC01-vesting/cardalog/refund.clog",
           "examples/family/contracts/FC02-hello-owner/cardalog/port_signer_only.clog",
           "examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog",
+          "examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog",
           "examples/family/contracts/FC05-vault-claim-cancel/cardalog/cancel.clog",
           "examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog",
           "examples/family/contracts/FC07-gift-simple/cardalog/port.clog"

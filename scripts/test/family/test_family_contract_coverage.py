@@ -27,7 +27,7 @@ class CensusTests(unittest.TestCase):
     def test_audit(self):
         result = self.run_cli("--audit")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("inventory=111", result.stdout)
+        self.assertIn("inventory=114", result.stdout)
 
     def test_exact_counts_and_outcomes(self):
         rows = law.semantic_rows()

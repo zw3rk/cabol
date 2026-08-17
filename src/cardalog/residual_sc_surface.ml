@@ -21,10 +21,18 @@ type signer_count = {
   authorized : string list;
 }
 
+(** FC04 one-shot minting facts. These claim the Minting purpose, so they
+    cannot share a program with the Spending residual facts. *)
+type mint_facts = {
+  mint_one : bool;
+  authority : (string * int) option;
+}
+
 type parse_result =
   | Not_residual
   | Residual of leg list
   | Residual_count of signer_count
+  | Residual_mint of mint_facts
   | Residual_error of string
 
 let strip_q s =
@@ -250,6 +258,14 @@ let parse_legs (src : string) : parse_result =
   let legs = ref [] in
   let hit = ref false in
   let has_residual_sc_goal = ref false in
+  let mint_one = ref false in
+  let authority = ref None in
+  let mint_seen = ref false in
+  let mint_mix () =
+    "residual SC surface: mints_exactly_one/authority_spent claim the Minting \
+     purpose and cannot be mixed with tx_signed_by, tx_lower_bound, or \
+     tx_paid_to"
+  in
   let has_validity = ref false in
   let has_paid = ref false in
   let err = ref None in
@@ -268,6 +284,47 @@ let parse_legs (src : string) : parse_result =
         let low = String.lowercase_ascii line in
         if is_residual_goal line
         then has_residual_sc_goal := true
+        else if String.starts_with ~prefix:"mints_exactly_one" low then (
+          hit := true;
+          if !legs <> [] then err := Some (mint_mix ())
+          else if !mint_one then
+            err := Some "residual SC surface: duplicate mints_exactly_one facts"
+          else (
+            mint_seen := true;
+            mint_one := true))
+        else if String.starts_with ~prefix:"authority_spent(" low then (
+          match statement_body line with
+          | None -> err := Some "residual SC surface: malformed authority_spent"
+          | Some line_s -> (
+              try
+                hit := true;
+                if !legs <> [] then err := Some (mint_mix ())
+                else if !authority <> None then
+                  err :=
+                    Some "residual SC surface: duplicate authority_spent facts"
+                else
+                  let i = String.index line_s '(' in
+                  let j = String.rindex line_s ')' in
+                  let args = String.sub line_s (i + 1) (j - i - 1) in
+                  match String.split_on_char ',' args with
+                  | [ tx; index ] -> (
+                      let tx_id = strip_q (String.trim tx) in
+                      match int_of_string_opt (String.trim index) with
+                      | Some value when value >= 0 && tx_id <> "" ->
+                          mint_seen := true;
+                          authority := Some (tx_id, value)
+                      | _ ->
+                          err :=
+                            Some
+                              "residual SC surface: authority_spent expects \
+                               (<tx-id>, <non-negative index>)")
+                  | _ ->
+                      err :=
+                        Some
+                          "residual SC surface: authority_spent expects \
+                           (<tx-id>, <index>)"
+              with _ ->
+                err := Some "residual SC surface: malformed authority_spent"))
         else if String.starts_with ~prefix:"tx_signed_by(" low then (
           match statement_body line with
           | None -> err := Some "residual SC surface: malformed tx_signed_by"
@@ -279,7 +336,8 @@ let parse_legs (src : string) : parse_result =
                 let pkh =
                   strip_q (String.trim (String.sub line_s (i + 1) (j - i - 1)))
                 in
-                legs := Signer pkh :: !legs
+                if !mint_seen then err := Some (mint_mix ())
+                else legs := Signer pkh :: !legs
               with _ ->
                 err := Some "residual SC surface: malformed tx_signed_by"))
         else if String.starts_with ~prefix:"tx_lower_bound(" low then (
@@ -363,13 +421,18 @@ let parse_legs (src : string) : parse_result =
   | Some msg -> Residual_error msg
   | None ->
       (* D012: require residual_sc goal for residual SC product route. *)
-      if !hit && !legs <> [] && !has_residual_sc_goal then
+      (* Minting facts satisfy the residual goal on their own: they carry no
+         tx_* legs, but they are still a residual SC program. *)
+      if !mint_seen && !has_residual_sc_goal then
+        Residual_mint { mint_one = !mint_one; authority = !authority }
+      else if !hit && !legs <> [] && !has_residual_sc_goal then
         Residual (List.rev !legs)
       else if !hit && !legs <> [] then
         (* Fall through to normal CardaLog surface (Not residual special route). *)
         Not_residual
       else if !has_residual_sc_goal && !legs = [] then
-        Residual_error "residual SC surface: :- residual_sc. but no tx_* facts"
+        Residual_error
+          "residual SC surface: :- residual_sc. but no tx_* or minting facts"
       else Not_residual
 
 let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) =
@@ -411,6 +474,66 @@ let error_outcome msg =
       ];
   }
 
+(** FC04 bound: the same eight-element ceiling the other bounded walks use. *)
+let mint_bound = 8
+
+(** Compile the FC04 minting facts into one residual; the facts compose through
+    the fragment success continuation and the purpose gate excludes Spending. *)
+let compile_mint ?(residual_mode = Arts.Residual)
+    ({ mint_one; authority } : mint_facts) =
+  let module Fragment = Cabol_backend.Residual_sc_fragment in
+  let fail message = invalid_arg ("cardalog residual SC minting: " ^ message) in
+  let loc line =
+    { Cabol_common.Ast.filename = "cardalog-residual-sc.clog";
+      line_start = line; line_end = line; col_start = 0; col_end = 0 }
+  in
+  let site name line : Fragment.site =
+    { Fragment.stable_name = name; loc = loc line }
+  in
+  let get = function
+    | Ok value -> value
+    | Error error -> fail (Fragment.error_message error)
+  in
+  let scope = get (Fragment.scope "cardalog-fc04-mint") in
+  let success = get (Fragment.unit_success ~scope ~site:(site "fc04-accept" 1)) in
+  let with_mint inner =
+    if not mint_one then inner
+    else
+      get
+        (Fragment.minting_exactly_one_token ~scope ~context_var:"ctx"
+           ~max_policies:mint_bound ~site:(site "fc04-mint-one" 2)
+           ~reject:"cardalog: policy must mint exactly one token" ~success:inner)
+  in
+  let with_authority inner =
+    match authority with
+    | None -> inner
+    | Some (tx_id, index) ->
+        get
+          (Fragment.minting_authority_input_spent ~scope ~context_var:"ctx"
+             ~tx_id:(Bytes.of_string tx_id) ~index ~max_inputs:mint_bound
+             ~site:(site "fc04-authority" 3)
+             ~reject:"cardalog: authority reference must be spent exactly once"
+             ~success:inner)
+  in
+  let fragment = with_authority (with_mint success) in
+  let program =
+    Cabol_backend.Cps_builder.program ~name:"cardalog-fc04-mint"
+      ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
+  in
+  let config =
+    let c = Cabol_backend.Backend_config.default () in
+    { c with language_id = "cardalog"; language_version = "0.0.0";
+      pretty = true; emit_source_map = false;
+      residual_mode = Some residual_mode }
+  in
+  let input : Cabol_backend.Backend_input.t =
+    { program; source_files = []; field_strategy = No_fields;
+      language_id = "cardalog"; language_version = "0.0.0";
+      purpose = Some Cabol_kernel.Script_context.Minting;
+      source_map_locs = None }
+  in
+  Cabol_backend.Compile.compile_from_cps config input
+
 let try_compile ?residual_mode (src : string) =
   match parse_legs src with
   | Not_residual -> None
@@ -425,3 +548,8 @@ let try_compile ?residual_mode (src : string) =
         match residual_mode with Some m -> m | None -> mode_of_src src
       in
       Some (compile_signer_count ~residual_mode fact)
+  | Residual_mint mint ->
+      let residual_mode =
+        match residual_mode with Some m -> m | None -> mode_of_src src
+      in
+      Some (compile_mint ~residual_mode mint)

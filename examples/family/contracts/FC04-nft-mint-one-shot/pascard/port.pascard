@@ -1,0 +1,18 @@
+# FC04 one-shot NFT mint — Minting purpose residual SC.
+# residual_mode: Residual  stamp=[RESIDUAL-SC]
+#
+# require-authority auth-tx 1  the authority reference is among TxInfo.inputs
+#                              exactly once, so it can be consumed only once
+#                              and the mint cannot be repeated
+# require-mints-one            exactly one TokenName under this script's own
+#                              CurrencySymbol, taken from ScriptInfo rather
+#                              than from the source, at quantity exactly one
+#
+# Unrelated policies in the same transaction are allowed and skipped. Both
+# legs are bounded at eight entries; exceeding the bound rejects.
+#
+# Minting purpose: a Spending ScriptContext cannot satisfy this program.
+program FamilyOneShotMint
+require-authority auth-tx 1
+require-mints-one
+accept

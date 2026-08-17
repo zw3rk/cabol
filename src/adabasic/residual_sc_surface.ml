@@ -26,10 +26,18 @@ type count_clause = {
   authorized : string list;
 }
 
+(** FC04 one-shot minting clauses. These claim the Minting purpose, so they
+    cannot share a program with the Spending residual clauses. *)
+type mint_clause = {
+  mint_one : bool;
+  authority : (string * int) option;
+}
+
 type parse_result =
   | Not_residual
   | Residual of leg list
   | Residual_count of count_clause
+  | Residual_mint of mint_clause
   | Residual_error of string
 
 let strip_q s =
@@ -40,7 +48,8 @@ let strip_q s =
 let is_reserved_authorized_token token =
   match String.uppercase_ascii token with
   | "OF" | "ACCEPT" | "REQUIRE" | "PROGRAM" | "REJECT"
-  | "SIGNER_COUNT" | "HAS_SIGNER" | "TX_LOWER_BOUND" | "VALUE_PAID_TO" ->
+  | "SIGNER_COUNT" | "HAS_SIGNER" | "TX_LOWER_BOUND" | "VALUE_PAID_TO"
+  | "MINTS_ONE" | "AUTHORITY" ->
       true
   | _ -> false
 
@@ -91,6 +100,14 @@ let parse_legs (src : string) : parse_result =
   let saw_accept = ref false in
   let legacy_seen = ref false in
   let count_seen : count_clause option ref = ref None in
+  let mint_one = ref false in
+  let authority = ref None in
+  let mint_seen = ref false in
+  let mint_mix () =
+    "residual SC surface: MINTS_ONE/AUTHORITY claim the Minting purpose and \
+     cannot be mixed with HAS_SIGNER, TX_LOWER_BOUND, VALUE_PAID_TO, or \
+     SIGNER_COUNT"
+  in
   let valid_seen = ref false in
   let paid_seen = ref false in
   let err = ref None in
@@ -223,6 +240,35 @@ let parse_legs (src : string) : parse_result =
         | "REJECT" :: _, _ ->
             (* Host-fold IF/ELSE REJECT → normal AdaBasic path. *)
             ()
+        | [ "REQUIRE"; "MINTS_ONE" ], _ ->
+            hit := true;
+            residual_seen := true;
+            if !legacy_seen || !count_seen <> None then err := Some (mint_mix ())
+            else if !mint_one then
+              err :=
+                Some "residual SC surface: multiple MINTS_ONE clauses are not allowed"
+            else (
+              mint_seen := true;
+              mint_one := true)
+        | [ "REQUIRE"; "AUTHORITY"; _; _ ], [ _; _; tx_id; index ] -> (
+            hit := true;
+            residual_seen := true;
+            if !legacy_seen || !count_seen <> None then err := Some (mint_mix ())
+            else if !authority <> None then
+              err :=
+                Some "residual SC surface: multiple AUTHORITY clauses are not allowed"
+            else
+              let tx = strip_q tx_id in
+              match int_of_string_opt index with
+              | Some value when value >= 0 && tx <> "" ->
+                  mint_seen := true;
+                  authority := Some (tx, value)
+              | _ ->
+                  err :=
+                    Some
+                      (Printf.sprintf
+                         "residual SC surface: invalid AUTHORITY %S %S" tx_id
+                         index))
         | [ "REQUIRE"; "HAS_SIGNER"; _ ], [ _; _; pkh ] ->
             hit := true;
             residual_seen := true;
@@ -231,6 +277,7 @@ let parse_legs (src : string) : parse_result =
                 Some
                   "residual SC surface: SIGNER_COUNT cannot be mixed with \
                    legacy residual clauses"
+            else if !mint_seen then err := Some (mint_mix ())
             else (
               legacy_seen := true;
               legs := Signer (strip_q pkh) :: !legs)
@@ -242,6 +289,7 @@ let parse_legs (src : string) : parse_result =
                 Some
                   "residual SC surface: SIGNER_COUNT cannot be mixed with \
                    legacy residual clauses"
+            else if !mint_seen then err := Some (mint_mix ())
             else (
               legacy_seen := true;
               if !valid_seen then
@@ -266,6 +314,7 @@ let parse_legs (src : string) : parse_result =
                 Some
                   "residual SC surface: SIGNER_COUNT cannot be mixed with \
                    legacy residual clauses"
+            else if !mint_seen then err := Some (mint_mix ())
             else (
               legacy_seen := true;
               if !paid_seen then
@@ -319,6 +368,8 @@ let parse_legs (src : string) : parse_result =
            residual clauses"
       else
         match !count_seen with
+        | _ when !mint_seen ->
+            Residual_mint { mint_one = !mint_one; authority = !authority }
         | Some count -> Residual_count count
         | None when !hit && !legs <> [] -> Residual (List.rev !legs)
         | None when !hit ->
@@ -338,6 +389,68 @@ let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) =
 let compile_count ?(residual_mode = Arts.Residual)
     ({ threshold; authorized } : count_clause) =
   R.compile_signer_count_ge ~residual_mode ~authorized ~threshold ()
+
+(** FC04 bound: the same eight-element ceiling the other bounded walks use, so
+    an over-long mint Value or input list rejects rather than being truncated. *)
+let mint_bound = 8
+
+(** Compile the FC04 minting clauses into one residual. The clauses compose
+    through the fragment success continuation, and the purpose gate means a
+    Spending ScriptContext satisfies neither. *)
+let compile_mint ?(residual_mode = Arts.Residual)
+    ({ mint_one; authority } : mint_clause) =
+  let module Fragment = Cabol_backend.Residual_sc_fragment in
+  let fail message = invalid_arg ("adabasic residual SC minting: " ^ message) in
+  let loc line =
+    { Cabol_common.Ast.filename = "adabasic-residual-sc.abas";
+      line_start = line; line_end = line; col_start = 0; col_end = 0 }
+  in
+  let site name line : Fragment.site =
+    { Fragment.stable_name = name; loc = loc line }
+  in
+  let get = function
+    | Ok value -> value
+    | Error error -> fail (Fragment.error_message error)
+  in
+  let scope = get (Fragment.scope "adabasic-fc04-mint") in
+  let success = get (Fragment.unit_success ~scope ~site:(site "fc04-accept" 1)) in
+  let with_mint inner =
+    if not mint_one then inner
+    else
+      get
+        (Fragment.minting_exactly_one_token ~scope ~context_var:"ctx"
+           ~max_policies:mint_bound ~site:(site "fc04-mint-one" 2)
+           ~reject:"adabasic: policy must mint exactly one token" ~success:inner)
+  in
+  let with_authority inner =
+    match authority with
+    | None -> inner
+    | Some (tx_id, index) ->
+        get
+          (Fragment.minting_authority_input_spent ~scope ~context_var:"ctx"
+             ~tx_id:(Bytes.of_string tx_id) ~index ~max_inputs:mint_bound
+             ~site:(site "fc04-authority" 3)
+             ~reject:"adabasic: authority reference must be spent exactly once"
+             ~success:inner)
+  in
+  let fragment = with_authority (with_mint success) in
+  let program =
+    Cabol_backend.Cps_builder.program ~name:"adabasic-fc04-mint"
+      ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
+  in
+  let config =
+    let c = Cabol_backend.Backend_config.default () in
+    { c with language_id = "adabasic"; language_version = "0.0.0";
+      pretty = true; emit_source_map = false;
+      residual_mode = Some residual_mode }
+  in
+  let input : Cabol_backend.Backend_input.t =
+    { program; source_files = []; field_strategy = No_fields;
+      language_id = "adabasic"; language_version = "0.0.0";
+      purpose = Some Cabol_kernel.Script_context.Minting;
+      source_map_locs = None }
+  in
+  Cabol_backend.Compile.compile_from_cps config input
 
 let contains_ci hay needle =
   let h = String.lowercase_ascii hay and n = String.lowercase_ascii needle in
@@ -378,3 +491,8 @@ let try_compile ?residual_mode (src : string) =
         match residual_mode with Some m -> m | None -> mode_of_src src
       in
       Some (compile_count ~residual_mode count)
+  | Residual_mint mint ->
+      let residual_mode =
+        match residual_mode with Some m -> m | None -> mode_of_src src
+      in
+      Some (compile_mint ~residual_mode mint)

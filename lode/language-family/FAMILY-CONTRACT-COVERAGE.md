@@ -8,8 +8,8 @@ All 32 family cells remain declared L0. This census does not prove source review
 
 ## Inventory
 
-- Frontend sources: PasCard 49, AdaBasic 22, Karda 15, CardaLog 17 (total 103).
-- CABOL references: 8; Aiken references: 10; total source rows: 111.
+- Frontend sources: PasCard 50, AdaBasic 23, Karda 15, CardaLog 18 (total 106).
+- CABOL references: 8; Aiken references: 10; total source rows: 114.
 - Equality groups: 8; implementations: 36; cells: 32.
 
 ## Semantic kernel

@@ -155,6 +155,54 @@ let test_fc04_karda _ =
           (mint_ctx ~entries:[ ("pol", [ ("nft", 1); ("x", 1) ]) ]
              ~input_refs:authority)))
 
+(** FC04 across all four frontends. Each shipped source is driven by evaluation
+    against real Minting ScriptContexts, not merely compiled: the same accept
+    and reject vectors are applied to every language, so a port that compiles
+    but decides differently is caught. *)
+let test_fc04_all_fe _ =
+  let mint_ctx ~entries ~input_refs =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~mint:(Cabol_kernel.Sc_fixture.data_mint_value entries) ~input_refs
+      (Cabol_kernel.Sc_fixture.Minting
+         { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
+           lovelace_need = 0 })
+  in
+  let good = [ ("pol", [ ("nft", 1) ]) ] in
+  let authority = [ ("other-tx", 0); ("auth-tx", 1) ] in
+  List.iter
+    (fun (label, compile, parts) ->
+      let src = read_file (fam_path parts) in
+      let a = assert_arts ~label (compile src) in
+      assert_bool (label ^ " +")
+        (Eval_reference.is_unit_success
+           (eval_arts a (mint_ctx ~entries:good ~input_refs:authority)));
+      List.iter
+        (fun (case, entries, input_refs) ->
+          assert_bool
+            (label ^ " −" ^ case)
+            (Eval_reference.is_failure
+               (eval_arts a (mint_ctx ~entries ~input_refs))))
+        [ ("authority absent", good, [ ("other-tx", 0) ]);
+          ("authority twice", good, [ ("auth-tx", 1); ("auth-tx", 1) ]);
+          ("two tokens", [ ("pol", [ ("nft", 1); ("x", 1) ]) ], authority);
+          ("quantity two", [ ("pol", [ ("nft", 2) ]) ], authority);
+          ("wrong policy", [ ("nope", [ ("nft", 1) ]) ], authority) ];
+      (* Unrelated policies must not disturb the decision in any language. *)
+      assert_bool (label ^ " + unrelated policy")
+        (Eval_reference.is_unit_success
+           (eval_arts a
+              (mint_ctx
+                 ~entries:[ ("a", [ ("x", 9) ]); ("pol", [ ("nft", 1) ]) ]
+                 ~input_refs:authority))))
+    [ ("FC04 karda", (fun s -> Cabol_karda.Surface.compile_auto s),
+       [ "contracts"; "FC04-nft-mint-one-shot"; "karda"; "port.karda" ]);
+      ("FC04 adabasic", (fun s -> Cabol_adabasic.Surface.parse_and_compile s),
+       [ "contracts"; "FC04-nft-mint-one-shot"; "adabasic"; "port.abas" ]);
+      ("FC04 cardalog", (fun s -> Cabol_cardalog.Surface.compile s),
+       [ "contracts"; "FC04-nft-mint-one-shot"; "cardalog"; "port.clog" ]);
+      ("FC04 pascard", (fun s -> Cabol_pascard.Pascard.compile_source s),
+       [ "contracts"; "FC04-nft-mint-one-shot"; "pascard"; "port.pascard" ]) ]
+
 let test_fc01_cardalog _ =
   let src =
     read_file
@@ -379,6 +427,7 @@ let suite =
          "FC00 karda always accept" >:: test_fc00_karda;
          "FC01 karda vesting residual −/+" >:: test_fc01_karda;
          "FC04 karda one-shot mint" >:: test_fc04_karda;
+         "FC04 one-shot mint across four FE" >:: test_fc04_all_fe;
          "FC01 claim/refund residual ×4 FE" >:: test_fc01_claim_refund_all_fe;
          "FC03 pascard multisig threshold residual" >:: test_fc03_pascard;
          "FC03 adabasic multisig threshold residual" >:: test_fc03_adabasic;
