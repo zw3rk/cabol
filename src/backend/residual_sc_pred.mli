@@ -4,6 +4,18 @@
     - [eval_value_paid_to_ge]: address-filtered output lovelace sum (Z-fold)
     - Aliases [eval_signer_head_eq] / [eval_first_out_paid_ge] keep old names *)
 
+(** The empty conjunction: constrain nothing and halt on unit.
+
+    This is the residual behind an FC00 always-accept route. It imposes no
+    ScriptContext guard — it never reads the context, so it makes no
+    ScriptContext decision and must not be described as one. It is still a
+    residual in the sense that matters here: the on-chain program produces the
+    outcome, rather than the host folding a boolean into a constant. *)
+val compile_accept_all :
+  ?residual_mode:Backend_artifacts.residual_mode ->
+  unit ->
+  Compile.compile_outcome
+
 (** Compile-only residual SC (no eval) for FE surface → residual routing. *)
 val compile_signer_member :
   ?residual_mode:Backend_artifacts.residual_mode ->

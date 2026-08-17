@@ -324,9 +324,94 @@ let test_facade_does_not_expose_table _ =
   assert_bool "karda.mli must not expose module Table"
     (not (contains ~sub:"module Table" text))
 
+(* ------------------------------------------------------------------ *)
+(* FC00: the empty and-reduction `&/ ()`.                              *)
+(* ------------------------------------------------------------------ *)
+
+let compile_result src =
+  try Ok (Karda.Surface.compile_auto src) with Invalid_argument m -> Error m
+
+(** `&/ ()` is the and-reduction of an empty guard vector, so it accepts. It
+    must reach real UPLC through the public route, not a host constant. *)
+let test_empty_and_reduce_accepts _ =
+  List.iter
+    (fun (label, src) ->
+      match compile_result src with
+      | Error msg -> assert_failure (label ^ ": " ^ msg)
+      | Ok out -> (
+          assert_bool (label ^ ": no Error diagnostics")
+            (not (Cabol_backend.Diagnostic.has_error out.diagnostics));
+          match out.artifacts with
+          | None -> assert_failure (label ^ ": expected artifacts")
+          | Some a ->
+              assert_bool (label ^ ": non-empty UPLC")
+                (String.length a.Cabol_backend.Backend_artifacts.uplc_text > 0)))
+    [ ("spaced", "&/ ()\n");
+      ("tight", "&/()\n");
+      ("inner space", "&/ ( )\n");
+      ("after comments", "% FC00\n\n&/ ()\n") ]
+
+(** It really evaluates to unit on chain, against a real ScriptContext. *)
+let test_empty_and_reduce_evaluates_to_unit _ =
+  match compile_result "&/ ()\n" with
+  | Error msg -> assert_failure msg
+  | Ok out -> (
+      match out.artifacts with
+      | None -> assert_failure "expected artifacts"
+      | Some a ->
+          let sc =
+            Cabol_kernel.Sc_fixture.to_script_context_data
+              (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+          in
+          let ev = Cabol_backend.Eval_reference.evaluate_validator_with_data a sc in
+          assert_bool
+            ("expected unit success, got "
+            ^ Cabol_backend.Eval_reference.string_of_outcome ev)
+            (Cabol_backend.Eval_reference.is_unit_success ev))
+
+(** The empty reduction constrains nothing, so combining it with a guard is a
+    contradiction in terms and is refused in either source order. *)
+let test_empty_and_reduce_cannot_mix _ =
+  List.iter
+    (fun (label, src) ->
+      match compile_result src with
+      | Ok _ -> assert_failure (label ^ ": expected a mixing rejection")
+      | Error msg ->
+          assert_bool (label ^ ": " ^ msg) (contains ~sub:"&/ ()" msg))
+    [ ("guard then empty", "ASSERT \"ben\" IN SIGNERS\n&/ ()\n");
+      ("empty then guard", "&/ ()\nASSERT \"ben\" IN SIGNERS\n");
+      ("empty then validity", "&/ ()\nVALID-LOWER >= 1000\n");
+      ("signer-count then empty", "SIGNER-COUNT 2 OF \"a1\" \"a2\"\n&/ ()\n");
+      ("duplicate empty", "&/ ()\n&/ ()\n") ]
+
+(** An empty or comment-only file must still fail closed: accepting has to be
+    written down, never inferred from the absence of a program. *)
+let test_empty_source_still_fails_closed _ =
+  List.iter
+    (fun (label, src) ->
+      match compile_result src with
+      | Ok _ -> assert_failure (label ^ ": empty source must fail closed")
+      | Error msg ->
+          assert_bool (label ^ ": " ^ msg)
+            (contains ~sub:"karda vector" (String.lowercase_ascii msg)))
+    [ ("empty", ""); ("comment only", "% nothing here\n"); ("blank", "\n\n") ]
+
+(** The empty reduction is array syntax, not a retired tabular form. *)
+let test_empty_and_reduce_is_not_tabular _ =
+  assert_clean ~msg:"&/ () is array syntax" "&/ ()\n"
+
 let suite =
   "karda_migration"
   >::: [
+         "empty and-reduce accepts" >:: test_empty_and_reduce_accepts;
+         "empty and-reduce evaluates to unit"
+         >:: test_empty_and_reduce_evaluates_to_unit;
+         "empty and-reduce cannot mix with guards"
+         >:: test_empty_and_reduce_cannot_mix;
+         "empty source still fails closed"
+         >:: test_empty_source_still_fails_closed;
+         "empty and-reduce is not tabular"
+         >:: test_empty_and_reduce_is_not_tabular;
          "no installed table artifact" >:: test_no_installed_table_artifact;
          "facade does not expose Table" >:: test_facade_does_not_expose_table;
          "CLI rejects every retired form" >:: test_cli_rejects_every_retired_form;

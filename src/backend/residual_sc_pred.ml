@@ -649,6 +649,23 @@ let eval_value_paid_to_ge ~(addr : string) ~(need : int)
 (** Alias for address-filtered sum residual. *)
 let eval_first_out_paid_ge = eval_value_paid_to_ge
 
+(** The empty conjunction: bind the context, constrain nothing, halt on unit.
+
+    This is the residual behind an FC00 always-accept route. It imposes no
+    ScriptContext guard at all — it does not read the context, so it is not a
+    ScriptContext decision. What it does share with the other residuals here is
+    that the on-chain program produces the outcome; the host never folds a
+    boolean and emits it as a constant. *)
+let residual_accept_all () : Cps_ast.program =
+  let sp = span_for "CABOL-residual-accept-all" in
+  Cps_builder.program ~name:"CABOL-residual-accept-all" ~params:[ "ctx" ]
+    ~body:(Cps_builder.halt sp (Cps_builder.unit sp))
+    ()
+
+let compile_accept_all ?(residual_mode = Backend_artifacts.Residual) () :
+    Compile.compile_outcome =
+  compile_program ~residual_mode (residual_accept_all ())
+
 (** Compile-only residual SC programs (no eval). W8 FE surface routing. *)
 let compile_signer_member ?(residual_mode = Backend_artifacts.Residual)
     ~(pkh : string) () : Compile.compile_outcome =

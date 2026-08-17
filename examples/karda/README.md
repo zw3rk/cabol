@@ -76,7 +76,13 @@ column, and write no artifacts.
   keyword selects them.
 - Karda is **not** a relational engine. There is no `SELECT`, `JOIN`, or
   `GROUP BY` in the language, and no unbounded recursion on the surface.
-- FC00 (always-accept) currently has **no Karda source**. The former one was
-  written in the retired tabular dialect and was removed rather than renamed
-  or replaced with a placeholder; a real array-language FC00 has to be written
-  before that cell can count again.
+- FC00 (always-accept) is written `&/ ()` — the and-reduction of an empty
+  guard vector, which is vacuously true (the K identity `&/() = 1`). It is
+  stated explicitly rather than implied: an empty or comment-only source still
+  fails closed, so accepting can never happen by omission. `&/ ()` constrains
+  nothing, so it cannot be combined with a guard leg in either order.
+- FC00 makes **no ScriptContext decision** — it never reads the context. It
+  still stamps `[RESIDUAL-SC]`, because that is the stamp for "the on-chain
+  program produces the outcome" as opposed to a host-folded constant, and
+  there is no separate stamp for "no decision". Read the stamp as *not
+  host-folded*, not as *inspects the context*.

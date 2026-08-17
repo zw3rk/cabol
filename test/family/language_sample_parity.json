@@ -286,9 +286,10 @@
           "examples/karda/vault_s3_residual_sc.karda",
           "examples/karda/vector_paid_to.karda"
         ],
-        "supplemental_family_count": 8,
-        "total_language_source_count": 13,
+        "supplemental_family_count": 9,
+        "total_language_source_count": 14,
         "supplemental_family_sources": [
+          "examples/family/contracts/FC00-always-accept/karda/port.karda",
           "examples/family/contracts/FC01-vesting/karda/claim.karda",
           "examples/family/contracts/FC01-vesting/karda/port.karda",
           "examples/family/contracts/FC01-vesting/karda/refund.karda",

@@ -105,6 +105,26 @@ let test_fc01_adabasic _ =
   assert_bool "FC01 ab +" (Eval_reference.is_unit_success (eval_arts a sc_ok));
   assert_bool "FC01 ab −sig" (Eval_reference.is_failure (eval_arts a sc_sig))
 
+(** FC00 karda: the empty and-reduction accepts under every context, since it
+    imposes no guard. Two materially different contexts must both accept —
+    that is what distinguishes "no guard" from "a guard that happens to hold". *)
+let test_fc00_karda _ =
+  let src =
+    read_file (fam_path [ "contracts"; "FC00-always-accept"; "karda"; "port.karda" ])
+  in
+  let out = Cabol_karda.Surface.compile_auto src in
+  let a = assert_arts ~label:"FC00 karda" out in
+  let sc_a =
+    sc ~signatories:[ "ben" ] ~validity_lower:2000 ~output_addrs:[ ("ben", 50) ]
+  in
+  let sc_b =
+    sc ~signatories:[] ~validity_lower:0 ~output_addrs:[ ("other", 0) ]
+  in
+  assert_bool "FC00 karda accepts a satisfying context"
+    (Eval_reference.is_unit_success (eval_arts a sc_a));
+  assert_bool "FC00 karda accepts an unrelated context"
+    (Eval_reference.is_unit_success (eval_arts a sc_b))
+
 let test_fc01_cardalog _ =
   let src =
     read_file
@@ -326,6 +346,7 @@ let suite =
          "FC01 pascard vesting residual −/+" >:: test_fc01_pascard;
          "FC01 adabasic vesting residual −/+" >:: test_fc01_adabasic;
          "FC01 cardalog vesting residual" >:: test_fc01_cardalog;
+         "FC00 karda always accept" >:: test_fc00_karda;
          "FC01 karda vesting residual −/+" >:: test_fc01_karda;
          "FC01 claim/refund residual ×4 FE" >:: test_fc01_claim_refund_all_fe;
          "FC03 pascard multisig threshold residual" >:: test_fc03_pascard;

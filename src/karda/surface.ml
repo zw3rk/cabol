@@ -153,6 +153,11 @@ type vector_sc_legs = {
   valid : int option;
   paid : (string * int) option;
   signer_count : (int * string list) option;
+  vacuous : bool;
+      (** The [&/ ()] leg: the and-reduction of an empty guard vector, which is
+          vacuously true. It is the whole program when present and cannot be
+          combined with a guard, since a conjunction that constrains nothing
+          and a conjunction that constrains something are different programs. *)
 }
 
 let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
@@ -209,6 +214,7 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
     let valid = ref None in
     let paid = ref None in
     let signer_count = ref None in
+    let vacuous = ref false in
     let hit = ref false in
     let refuse = ref None in
     let signer_count_mix_error () =
@@ -226,11 +232,29 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
     let has_other_legs () =
       !signers <> [] || !valid <> None || !paid <> None
     in
+    (* `&/ ()` — the and-reduction of an empty guard vector. Whitespace inside
+       the form is irrelevant, so `&/()`, `&/ ()`, and `&/ ( )` are one leg. *)
+    let is_empty_and_reduce line =
+      String.concat "" (toks line) = "&/()"
+    in
     List.iter
       (fun line ->
         if !refuse = None then
           let t = List.map upper (toks line) in
           let raw = toks line in
+          if is_empty_and_reduce line then begin
+            hit := true;
+            if !vacuous then
+              refuse :=
+                Some "karda vector `&/ ()`: multiple empty-reduction clauses"
+            else if has_other_legs () || !signer_count <> None then
+              refuse :=
+                Some
+                  "karda vector `&/ ()`: the empty reduction constrains \
+                   nothing and cannot be combined with a guard leg"
+            else vacuous := true
+          end
+          else
           match (t, raw) with
           | "SIGNER-COUNT" :: _, _ ->
               hit := true;
@@ -409,6 +433,11 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
         if not !hit then
           Error
             "karda vector: expected SIGNER|PAID-TO|VALID-LOWER|ASSERT … IN SIGNERS"
+        else if !vacuous && (has_other_legs () || !signer_count <> None) then
+          (* Caught here as well as at the leg, so source order cannot matter. *)
+          Error
+            "karda vector `&/ ()`: the empty reduction constrains nothing and \
+             cannot be combined with a guard leg"
         else
           Ok
             {
@@ -416,14 +445,16 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
               valid = !valid;
               paid = !paid;
               signer_count = !signer_count;
+              vacuous = !vacuous;
             }
 
 (** Single-leg view for tests that still use [parse_vector_sc]. *)
 let parse_vector_sc (src : string) : (vector_sc, string) result =
   match parse_vector_sc_legs src with
   | Error e -> Error e
-  | Ok { signers; valid; paid; signer_count } -> (
+  | Ok { signers; valid; paid; signer_count; vacuous } -> (
       match (signer_count, paid, valid, signers) with
+      | _ when vacuous -> Error "karda vector `&/ ()`: no single-leg view"
       | Some (threshold, authorized), _, _, _ ->
           Ok (Vec_signer_count { threshold; authorized })
       | None, Some (a, n), _, _ -> Ok (Vec_paid (a, n))
@@ -453,6 +484,15 @@ let compile_vector_sc_legs ?(name = "Karda-vector-sc")
     ?(residual_mode = Backend_artifacts.Residual) (legs : vector_sc_legs) :
     Compile.compile_outcome =
   let _ = name in
+  if legs.vacuous then
+    if legs.signers <> [] || legs.valid <> None || legs.paid <> None
+       || legs.signer_count <> None
+    then
+      invalid_arg
+        "karda vector `&/ ()`: the empty reduction constrains nothing and \
+         cannot be combined with a guard leg"
+    else Residual_sc_pred.compile_accept_all ~residual_mode ()
+  else
   match legs.signer_count with
   | Some (threshold, authorized) ->
       if legs.signers <> [] || legs.valid <> None || legs.paid <> None then

@@ -1,0 +1,10 @@
+% FC00 always accept — the and-reduction of an empty guard vector.
+%
+% A Karda program is the conjunction of its vector legs. With no legs there is
+% nothing to refute, so the reduction is vacuously true. This is the K identity
+% &/() = 1, written explicitly rather than implied by an empty file: an empty
+% or comment-only source still fails closed, because accepting must be stated.
+%
+% This program imposes no ScriptContext guard. It does not read the context.
+
+&/ ()
