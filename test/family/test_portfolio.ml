@@ -321,7 +321,9 @@ let test_fc00_residual_all_fe _ =
       ("FC00 cardalog", (fun s -> Cabol_cardalog.Surface.compile s),
        [ "contracts"; "FC00-always-accept"; "cardalog"; "port.clog" ]);
       ("FC00 pascard", (fun s -> Cabol_pascard.Pascard.compile_source s),
-       [ "contracts"; "FC00-always-accept"; "pascard"; "port.pascard" ]) ]
+       [ "contracts"; "FC00-always-accept"; "pascard"; "port.pascard" ]);
+      ("FC00 adabasic", (fun s -> Cabol_adabasic.Surface.parse_and_compile s),
+       [ "contracts"; "FC00-always-accept"; "adabasic"; "port.abas" ]) ]
 
 (** W10-D008: the FC01 ports must follow the DATUM deadline, not a constant.
 

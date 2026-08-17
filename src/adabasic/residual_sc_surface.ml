@@ -26,6 +26,8 @@ type leg =
   | Redeemer_sha256 of string
   (* W10-D008: deadline projected from the Spending datum. *)
   | Valid_from_datum
+  (* W10-D007 (AdaBasic): FC00 as a genuine unit residual, not the host path. *)
+  | Always_accept
 
 type count_clause = {
   threshold : int;
@@ -65,7 +67,8 @@ let is_reserved_authorized_token token =
   match String.uppercase_ascii token with
   | "OF" | "ACCEPT" | "REQUIRE" | "PROGRAM" | "REJECT"
   | "SIGNER_COUNT" | "HAS_SIGNER" | "TX_LOWER_BOUND" | "VALUE_PAID_TO"
-  | "MINTS_ONE" | "AUTHORITY" | "REDEEMER_MESSAGE" | "REDEEMER_SHA256" ->
+  | "MINTS_ONE" | "AUTHORITY" | "REDEEMER_MESSAGE" | "REDEEMER_SHA256"
+  | "ALWAYS_ACCEPT" ->
       true
   | _ -> false
 
@@ -288,6 +291,11 @@ let parse_legs (src : string) : parse_result =
                   Some
                     "residual SC surface: REDEEMER_MESSAGE expects a quoted \
                      message"
+        | [ "REQUIRE"; "ALWAYS_ACCEPT" ], _ ->
+            hit := true;
+            residual_seen := true;
+            if !mint_seen then err := Some (mint_mix ())
+            else legs := Always_accept :: !legs
         | [ "REQUIRE"; "MINTS_ONE" ], _ ->
             hit := true;
             residual_seen := true;
@@ -578,7 +586,13 @@ let compile_datum_deadline ?(residual_mode = Arts.Residual) (legs : leg list) =
   Cabol_backend.Compile.compile_from_cps config input
 
 let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) =
-  if List.mem Valid_from_datum legs then
+  if List.mem Always_accept legs then
+    if List.exists (function Always_accept -> false | _ -> true) legs then
+      invalid_arg
+        "adabasic residual SC: ALWAYS_ACCEPT states no condition and cannot be \
+         combined with other requirements"
+    else R.compile_accept_all ~residual_mode ()
+  else if List.mem Valid_from_datum legs then
     compile_datum_deadline ~residual_mode legs
   else if
     List.exists

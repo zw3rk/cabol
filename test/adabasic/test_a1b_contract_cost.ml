@@ -101,10 +101,15 @@ let assert_accepting_sizes validator stdout =
     | "Claim" -> 120_000, 40_000, 100_000, 1_100, 1_100
     (* S-02 re-pin (2026-08-17): the Spending ScriptInfo gate takes the Cancel
        route's pretty size from under 25,000 to 25,275. *)
-    (* Flat and double-CBOR move 388 -> 600 and 394 -> 606: the gate costs
-       roughly 212 flat bytes on every Spending validator, which is the number
-       that matters against the on-chain script size limit. *)
-    | "Cancel" -> 25_600, 20_000, 30_000, 700, 700
+    (* S-02 gate re-pin, corrected 2026-08-17 after independent review.
+       The earlier note here cited 388 -> 600 flat and 394 -> 606 double as a
+       before/after for this route. That was wrong twice over: those are the
+       CURRENT values of two DIFFERENT routes (a4g Cancel and a4g Claim), not a
+       transition, and this ceiling governs the a1b CLI Cancel route. Measured
+       cost on this route is ~76 flat bytes, not the ~212 claimed. The ceiling
+       is set just above the measured value rather than left at 700, which was
+       loose enough to hide a real regression. *)
+    | "Cancel" -> 25_600, 20_000, 30_000, 450, 450
     | _ -> assert_failure ("unknown size ceilings for " ^ validator)
   in
   assert_under "pretty" pretty_ceiling (int_of_string (field "pretty" stdout));

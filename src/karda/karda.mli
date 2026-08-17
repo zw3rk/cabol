@@ -1,37 +1,33 @@
-(** Karda frontend package — line-oriented surface + residual bulk algebra.
+(** Karda frontend package — an APL/K/q-inspired on-chain array language.
 
     The package has three layers, all compiling through the shared CPS path
     ([Compile.compile_from_cps] under [Backend_input.No_fields]):
 
     - [Smoke] — vertical smoke (hand-built always-accept CPS); proves the
       prototype track emits UPLC.
-    - [Surface] — the {.karda} line-oriented surface: legacy [TABLE]/[ROW]/
-      [THRESHOLD] (see [src/karda/surface.ml]) plus the exact canonical FC03
-      signer-vector public route. The legacy compiled residual walks the row
-      lovelace amounts as an on-chain [List Data] fold
-      ([addInteger] + [lessThanEqualsInteger]); the host only reads amounts.
-      Example fixtures live under [examples/karda/] and compile via
+    - [Surface] — the public {.karda} source route: residual-vector legs
+      ([ASSERT … IN SIGNERS], [SIGNER], [SIGNER-COUNT], [VALID-LOWER],
+      [PAID-TO], [REDEEMER-IS], [REDEEMER-SHA256], [MINT-ONE], [AUTHORITY],
+      and the empty and-reduction [&/ ()]), plus the canonical FC01/FC03/FC05
+      routes. Example fixtures live under [examples/karda/] and compile via
       [make examples-karda].
-    - [Array_core] — the bulk host algebra (map/filter/group/scan/join +
-      recursive table-sum, constr-row recursive, multi-column/biloc rows).
-      These are {e package APIs} exercised by [make test-karda]; the richer
-      recursive / multi-column residuals are {e NOT} reachable from the
-      [TABLE]/[ROW]/[THRESHOLD] surface. In particular:
-      {ul {- **Constr-row recursive table-sum** ([Array_core.compile_table_sum_recursive_residual])
-           and **biloc B+I (bytes+integer) multi-column rows** are package
-           APIs, not surface syntax — there is no [.karda] keyword that
-           selects them.}}
-      {ul {- {e Anti-claim}: the surface is {e not} a SQL engine and does not
-           offer a full table algebra. There is no [SELECT]/[JOIN]/[GROUP BY],
-           and no unbounded recursion on the surface. The surface offers a
-           bounded {e named-column} projection ([SCHEMA T = { … }] +
-           [SUM(col)], W6-040) on top of the [TABLE]/[ROW]/[THRESHOLD] reader;
-           beyond that one bounded column fold, the bulk algebra above is a
-           library of residuals reached only through the package API (tests),
-           not from a [.karda] file.}}
+    - [Array_core] — the bulk host algebra (map/filter/group/scan/join and the
+      recursive and multi-column residual kernels). These are {e package APIs}
+      exercised by [make test-karda], not surface syntax: no [.karda] keyword
+      selects them.
 
-    The earlier "No surface syntax" note is superseded: the [Surface] module
-    is a real, documented entry point. *)
+    {2 The tabular dialect is retired}
+
+    The line-oriented [TABLE] / [ROW] / [SCHEMA] / [THRESHOLD] / [CONSTRAINT]
+    dialect is gone. Its parser and compiler no longer exist, and both the
+    public source route ([Surface.compile_auto]) and the library leg parser
+    ([Surface.parse_vector_sc_legs]) reject it with the located [KARD-E1008]
+    owned by [Migration]. A SQL-like CardaSQL is separate future work in its
+    own package.
+
+    {e Anti-claim}: Karda is not a SQL engine and offers no table algebra.
+    There is no [SELECT], [JOIN], or [GROUP BY], and no unbounded recursion on
+    the surface. *)
 
 (** Language id stamped into [Backend_input] / [Backend_config]. *)
 val language_id : string

@@ -27,11 +27,39 @@ undetectable at the validator boundary. Worse, the shared test fixtures built
 ScriptInfo as `Constr 0 []` — neither Spending nor Minting — and every suite
 still passed, which is how the hole stayed invisible.
 
-## What now holds
+## What now holds — and how far it reaches
 
-Each public Spending entry point records a guard; `term` discharges it once as
-a prefix that **dominates** the whole body, so no business logic runs before
-the purpose is proven. The prefix extracts field 2, requires the Spending
+> **Correction (2026-08-17, independent review).** This section previously read
+> "Each public Spending entry point records a guard". That is false, and the
+> overclaim mattered: an independent reviewer measured that **16 of 44 shipped
+> family sources are purpose-gated; 28 are not.** Ungated: FC00 ×4, FC01
+> `claim`/`refund` ×8, FC03 ×4, FC05 `claim`/`cancel` ×8, FC07 ×4. Gated: FC01
+> `port`, FC02, FC04, FC06 ×4 each.
+>
+> Two causes, both verified by execution:
+>
+> 1. Most family sources are built by `Residual_sc_pred` entry points
+>    (`compile_residual_sc_legs`, `compile_signer_member`,
+>    `compile_signer_count_ge`, `compile_vault_s3_claim/cancel`), which
+>    assemble CPS by hand and never route through `Residual_sc_fragment`. They
+>    cannot receive the gate as built.
+> 2. Even inside `Residual_sc_fragment`, two **public** entry points finalize
+>    with no guard: `with_decoded_context` (it inherits
+>    `callback.spending_guard`, and every `*_in_context` fragment carries
+>    `None`) and `unit_success`.
+>
+> The sharpest illustration: `require-tx-signed-by ben` is purpose-gated in
+> FC02 PasCard and ungated in FC07 PasCard — same policy text, different
+> internal builder. A Rewarding `ScriptInfo` is accepted by the ungated 28.
+>
+> **S-02 is therefore closed for the fragment-built routes only, not for the
+> family as a whole.** Extending it means either routing the
+> `Residual_sc_pred` builders through the fragment API or giving them their
+> own gate. That is unstarted.
+
+For the routes that do carry it: each such public Spending entry point records
+a guard; `term` discharges it once as a prefix that **dominates** the whole
+body, so no business logic runs before the purpose is proven. The prefix extracts field 2, requires the Spending
 constructor tag, and requires exactly two fields. The original body is spliced
 underneath as an untouched subtree.
 
@@ -65,8 +93,17 @@ these measurements and approved on 2026-08-17.
 | Cancel double-CBOR | 394 | 606 | 400 → **700** |
 
 The compact budget counts characters of textual UPLC — a deployability proxy,
-not an on-chain limit. **The flat number is the one that matters against the
-real script-size limit: roughly 212 more bytes on every Spending validator.**
+not an on-chain limit.
+
+> **Correction (2026-08-17, independent review).** This paragraph previously
+> claimed "roughly 212 more bytes on every Spending validator". Both halves
+> were wrong. The 388 → 600 / 394 → 606 figures were not a before/after at all:
+> they are the *current* values of two *different* routes. Measured cost on the
+> a1b Cancel route is **~76 flat bytes**, and the **Claim route measures
+> byte-identical before and after** — because it is one of the ungated routes
+> above. The ceilings raised on that false basis have been tightened from 700
+> to 450, close to the measured value, since 700 was loose enough to hide a
+> real regression.
 
 The first ask covered only the compact cap, because that was all that had been
 measured at the time. When the wider ripple appeared — the CPU baseline and two

@@ -118,12 +118,25 @@ let vector_noncomment_lines_numbered (src : string) : (int * string) list =
 let vector_noncomment_lines (src : string) : string list =
   List.map snd (vector_noncomment_lines_numbered src)
 
+(** Does this line look like a residual-vector leg?
+
+    W10-D009: this list is what makes an unknown or malformed line a hard error
+    rather than a silently ignored one. EVERY leg keyword must appear here. A
+    leg added to the parser but omitted from this list reopens the defect for
+    any source that uses only that leg: a typo in a neighbouring line is then
+    skipped instead of refused, and the program compiles missing a guard. *)
 let is_vector_candidate_line (line : string) : bool =
   match List.map String.uppercase_ascii (tokenize line) with
   | "SIGNER" :: _ | "SIGNER-COUNT" :: _ | "VALID-LOWER" :: _
-  | "PAID-TO" :: _ ->
+  | "PAID-TO" :: _
+  (* FC02 / FC06 redeemer legs. *)
+  | "REDEEMER-IS" :: _ | "REDEEMER-SHA256" :: _
+  (* FC04 minting legs. *)
+  | "MINT-ONE" :: _ | "AUTHORITY" :: _ ->
       true
   | [ "ASSERT"; _; "IN"; "SIGNERS" ] -> true
+  (* FC00: the empty and-reduction, whitespace-insensitive. *)
+  | _ when String.concat "" (tokenize line) = "&/()" -> true
   | _ -> false
 
 let has_vector_candidate (src : string) : bool =
@@ -190,7 +203,15 @@ let decode_hex (value : string) : bytes option =
              Char.chr (int_of_string ("0x" ^ String.sub value (index * 2) 2))))
     with _ -> None
 
-let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
+(** Parse the residual-vector legs of a source.
+
+    W10-D003 follow-up: the retirement gate lives here as well as in
+    {!compile_auto}. [Surface] has no [.mli] and is re-exported wholesale by
+    [Karda], so a library caller can reach this function directly; gating only
+    the CLI's entry point left tabular sources compiling through the library
+    whenever they were mixed with a leg that ignores unknown lines. *)
+let parse_vector_sc_legs_unguarded (src : string) :
+    (vector_sc_legs, string) result =
   let numbered = vector_noncomment_lines_numbered src in
   let lines = List.map snd numbered in
   let source_has_vector_candidate = has_vector_candidate src in
@@ -594,6 +615,17 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
               authority = !authority;
               vacuous = !vacuous;
             }
+
+(** The retirement gate lives here as well as in {!compile_auto}.
+
+    [Surface] has no [.mli] and [Karda] re-exports it wholesale, so a library
+    caller can reach this directly; gating only the CLI's entry point left
+    tabular sources compiling through the library whenever they were mixed
+    with a leg that ignores unknown lines. *)
+let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
+  match Migration.detect src with
+  | Some hit -> Error (Typed.string_of_error (Migration.error hit))
+  | None -> parse_vector_sc_legs_unguarded src
 
 (** Single-leg view for tests that still use [parse_vector_sc]. *)
 let parse_vector_sc (src : string) : (vector_sc, string) result =
