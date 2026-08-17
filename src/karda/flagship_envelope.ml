@@ -178,7 +178,9 @@ let read_text path = result_map Bytes.to_string (read_bytes path)
 
 (* Five seconds is deliberately a process-safety ceiling for these small
    fixture serializations/cost probes.  It is not a performance measurement. *)
-let pluc_timeout_seconds = 5.0
+(* Raised from 5.0 on 2026-08-17: same parallel-load flakiness as the tooling
+   serializer. *)
+let pluc_timeout_seconds = 20.0
 
 type process_observation = {
   status : Unix.process_status;

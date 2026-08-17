@@ -434,7 +434,13 @@ let source_map_info rows input artifact =
   in
   { status; granularity; granularity_basis = basis; mapped_sites }
 
-let serializer_default_timeout_seconds = 5.0
+(* Raised from 5.0 on 2026-08-17. Five seconds is ample for pluc on an idle
+   machine but not under `make test`, where many pluc processes run in
+   parallel; three suites flaked on it while passing in isolation. *)
+let serializer_default_timeout_seconds = 20.0
+
+(* Hard ceiling for the environment override, so a typo cannot hang a run. *)
+let serializer_max_timeout_seconds = 120.0
 let serializer_default_output_limit = 4 * 1024 * 1024
 
 let env_nonempty name =
@@ -453,7 +459,10 @@ let serializer_timeout_seconds () =
       (try
          let milliseconds = int_of_string value in
          if milliseconds > 0 then
-           min serializer_default_timeout_seconds
+           (* The override may raise as well as lower: a loaded machine could
+              previously only ever shorten this, which is the wrong direction
+              for the problem it has. Bounded above so a typo cannot hang. *)
+           Float.min serializer_max_timeout_seconds
              (float_of_int milliseconds /. 1000.0)
          else serializer_default_timeout_seconds
        with Failure _ -> serializer_default_timeout_seconds)

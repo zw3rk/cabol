@@ -4,7 +4,11 @@ type pluc_cost =
   | Measured_cost of { cpu : int; memory : int }
   | Uncosted of string
 
-let flat_encode ?(command = "pluc") ?(timeout_seconds = 5.0) uplc_text =
+(* Raised from 5.0 on 2026-08-17: same parallel-load flakiness as the Karda
+   pluc timeouts. *)
+let default_timeout_seconds = 20.0
+
+let flat_encode ?(command = "pluc") ?(timeout_seconds = default_timeout_seconds) uplc_text =
   let input_path = ref None in
   let cleanup () =
     Option.iter (fun path -> try Sys.remove path with Sys_error _ -> ()) !input_path
@@ -86,7 +90,7 @@ let flat_validation_error ~timeout_seconds (result : Process.process_result) =
             "pluc flat validation failed (" ^ status ^ ")"
           else "pluc flat validation failed (" ^ status ^ "): " ^ excerpt)
 
-let flat_encode_validated ?(command = "pluc") ?(timeout_seconds = 5.0)
+let flat_encode_validated ?(command = "pluc") ?(timeout_seconds = default_timeout_seconds)
     uplc_text =
   match flat_encode ~command ~timeout_seconds uplc_text with
   | Error reason -> Error reason
@@ -195,7 +199,7 @@ let cost_from_output text =
 
 let parse_cost_line = cost_from_output
 
-let cost_with_data ?(command = "pluc") ?(timeout_seconds = 5.0) ~data uplc_text =
+let cost_with_data ?(command = "pluc") ?(timeout_seconds = default_timeout_seconds) ~data uplc_text =
   let input_path = ref None in
   let cleanup () =
     Option.iter (fun path -> try Sys.remove path with Sys_error _ -> ()) !input_path
