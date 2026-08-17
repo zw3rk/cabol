@@ -295,6 +295,34 @@ let test_fc06_all_fe _ =
       ("FC06 pascard", (fun s -> Cabol_pascard.Pascard.compile_source s),
        [ "contracts"; "FC06-htlc-hashlock"; "pascard"; "port.pascard" ]) ]
 
+(** FC00 must accept under materially different contexts, which is what
+    distinguishes an unconditional residual from a guard that happens to hold.
+    W10-D005 and W10-D007: cardalog reached accept by folding a zero payment
+    against a zero threshold, and pascard never produced a residual at all. *)
+let test_fc00_residual_all_fe _ =
+  let contexts =
+    [ ("satisfying", sc ~signatories:[ "ben" ] ~validity_lower:2000
+                       ~output_addrs:[ ("ben", 50) ]);
+      ("empty", sc ~signatories:[] ~validity_lower:0 ~output_addrs:[]);
+      ("unrelated", sc ~signatories:[ "nobody" ] ~validity_lower:1
+                      ~output_addrs:[ ("other", 0) ]) ]
+  in
+  List.iter
+    (fun (label, compile, parts) ->
+      let a = assert_arts ~label (compile (read_file (fam_path parts))) in
+      List.iter
+        (fun (case, ctx) ->
+          assert_bool
+            (label ^ " accepts the " ^ case ^ " context")
+            (Eval_reference.is_unit_success (eval_arts a ctx)))
+        contexts)
+    [ ("FC00 karda", (fun s -> Cabol_karda.Surface.compile_auto s),
+       [ "contracts"; "FC00-always-accept"; "karda"; "port.karda" ]);
+      ("FC00 cardalog", (fun s -> Cabol_cardalog.Surface.compile s),
+       [ "contracts"; "FC00-always-accept"; "cardalog"; "port.clog" ]);
+      ("FC00 pascard", (fun s -> Cabol_pascard.Pascard.compile_source s),
+       [ "contracts"; "FC00-always-accept"; "pascard"; "port.pascard" ]) ]
+
 let test_fc01_cardalog _ =
   let src =
     read_file
@@ -522,6 +550,7 @@ let suite =
          "FC04 one-shot mint across four FE" >:: test_fc04_all_fe;
          "FC02 hello-owner across four FE" >:: test_fc02_karda;
          "FC06 hashlock across four FE" >:: test_fc06_all_fe;
+         "FC00 unit residual across FE" >:: test_fc00_residual_all_fe;
          "FC01 claim/refund residual ×4 FE" >:: test_fc01_claim_refund_all_fe;
          "FC03 pascard multisig threshold residual" >:: test_fc03_pascard;
          "FC03 adabasic multisig threshold residual" >:: test_fc03_adabasic;

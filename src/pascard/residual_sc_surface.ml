@@ -31,6 +31,8 @@ type leg =
   | Redeemer_message of string
   (* FC06: frozen sha256 hashlock, hex-encoded in source. *)
   | Redeemer_sha256 of string
+  (* W10-D007: FC00 as a genuine unit residual, not the host accept path. *)
+  | Always_accept
 
 type parse_result =
   | Not_residual
@@ -147,6 +149,7 @@ let reserved_tokens =
     "require-authority";
     "require-tx-redeemer-message";
     "require-tx-redeemer-sha256";
+    "require-always-accept";
   ]
 
 let operator_tokens =
@@ -291,6 +294,7 @@ let is_residual_candidate line =
   || String.starts_with ~prefix:"require-authority" low
   || String.starts_with ~prefix:"require-tx-redeemer-message" low
   || String.starts_with ~prefix:"require-tx-redeemer-sha256" low
+  || String.starts_with ~prefix:"require-always-accept" low
 
 let is_identifier s =
   let is_alpha c =
@@ -487,6 +491,9 @@ let parse_legs (src : string) : parse_result =
               set_error
                 "residual SC surface: REJECT is not allowed (use ACCEPT; \
                  missing requirements reject on-chain)"
+          | [ a ] when String.lowercase_ascii a = "require-always-accept" ->
+              residual_body_started ();
+              if !err = None then legs := Always_accept :: !legs
           | [ a; hex ]
             when String.lowercase_ascii a = "require-tx-redeemer-sha256" -> (
               residual_body_started ();
@@ -636,7 +643,8 @@ let parse_legs (src : string) : parse_result =
             | Mint_one -> Some "require-mints-one"
             | Authority (_, _) -> Some "require-authority"
             | Redeemer_message _ -> Some "require-tx-redeemer-message"
-            | Redeemer_sha256 _ -> Some "require-tx-redeemer-sha256")
+            | Redeemer_sha256 _ -> Some "require-tx-redeemer-sha256"
+            | Always_accept -> Some "require-always-accept")
           legs
       in
         if not !program_seen then
@@ -813,7 +821,13 @@ let compile_redeemer ?(residual_mode = Arts.Residual) (legs : leg list) :
 
 let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) :
     Cabol_backend.Compile.compile_outcome =
-  if
+  if List.mem Always_accept legs then
+    if List.exists (function Always_accept -> false | _ -> true) legs then
+      invalid_arg
+        "pascard residual SC: require-always-accept states no condition and \
+         cannot be combined with other requirements"
+    else R.compile_accept_all ~residual_mode ()
+  else if
     List.exists
       (function Mint_one | Authority (_, _) -> true | _ -> false)
       legs

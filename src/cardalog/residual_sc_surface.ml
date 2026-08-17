@@ -19,6 +19,8 @@ type leg =
   | Redeemer_message of string
   (* FC06: frozen sha256 hashlock, hex-encoded in source. *)
   | Redeemer_sha256 of string
+  (* W10-D005: FC00 as a genuine unit residual, not a THRESHOLD 0 fold. *)
+  | Always_accept
 
 type signer_count = {
   threshold : int;
@@ -339,6 +341,10 @@ let parse_legs (src : string) : parse_result =
                            (<tx-id>, <index>)"
               with _ ->
                 err := Some "residual SC surface: malformed authority_spent"))
+        else if String.trim low = "always_accept." then (
+          hit := true;
+          if !mint_seen then err := Some (mint_mix ())
+          else legs := Always_accept :: !legs)
         else if String.starts_with ~prefix:"tx_redeemer_sha256(" low then (
           match statement_body line with
           | None -> err := Some "residual SC surface: malformed tx_redeemer_sha256"
@@ -480,7 +486,9 @@ let parse_legs (src : string) : parse_result =
       (* D012: require residual_sc goal for residual SC product route. *)
       (* Minting facts satisfy the residual goal on their own: they carry no
          tx_* legs, but they are still a residual SC program. *)
-      if !mint_seen && !has_residual_sc_goal then
+      if List.mem Always_accept !legs && !has_residual_sc_goal then
+        Residual (List.rev !legs)
+      else if !mint_seen && !has_residual_sc_goal then
         Residual_mint { mint_one = !mint_one; authority = !authority }
       else if !hit && !legs <> [] && !has_residual_sc_goal then
         Residual (List.rev !legs)
@@ -570,7 +578,13 @@ let compile_redeemer ?(residual_mode = Arts.Residual) (legs : leg list) =
   Cabol_backend.Compile.compile_from_cps config input
 
 let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) =
-  if
+  if List.mem Always_accept legs then
+    if List.exists (function Always_accept -> false | _ -> true) legs then
+      invalid_arg
+        "cardalog residual SC: always_accept states no condition and cannot be \
+         combined with other facts"
+    else R.compile_accept_all ~residual_mode ()
+  else if
     List.exists
       (function Redeemer_message _ | Redeemer_sha256 _ -> true | _ -> false)
       legs

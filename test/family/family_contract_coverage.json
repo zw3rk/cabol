@@ -1219,8 +1219,8 @@
     [
       "source-023",
       "examples/family/contracts/FC00-always-accept/cardalog/port.clog",
-      95,
-      "000868466021cac9b14fb2ba04a9e1fb32eea591e6abf04a67f37028d0d33f78",
+      561,
+      "2cf385039101c1de7a6449a7b793a0f701c4576d117010ca1f7cdd5af158b88c",
       "frontend",
       "FC00",
       [
@@ -1255,8 +1255,8 @@
     [
       "source-025",
       "examples/family/contracts/FC00-always-accept/pascard/port.pascard",
-      84,
-      "88a27dd8c7dcfdae9f289235e993a61e849422196ab6aec8901d9b5d40b1a269",
+      465,
+      "b11c90640a59171d1deb6ce3a8c7d4c586b1d446efa6edac58167b23c4ae7f88",
       "frontend",
       "FC00",
       [
