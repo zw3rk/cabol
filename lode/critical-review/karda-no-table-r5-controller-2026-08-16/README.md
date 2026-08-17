@@ -40,7 +40,9 @@ by executed gates.
 | `82486dda` | boundary wired into `compile_auto` + CLI; examples and tests converted |
 | `d184243a` | table parser, compiler, and `Table` API removed from the package |
 | `258cde64` | C32 census reconciled with the retired dialect |
-| `de76976e`, follow-up | sample parity evidence repointed |
+| `de76976e`, `e7f05357` | sample parity evidence repointed |
+| `3239a29a` | family test gates repaired for a clean tree |
+| `862ca9ff` | FC00 given a real array-language source, `&/ ()` |
 
 ### The boundary
 
@@ -122,43 +124,87 @@ The C32 **semantic lock is untouched**: `EXPECTED_SEMANTIC_ROOT` still matches
 and all 76 semantic and 54 ABI rows still observe their expected outcomes.
 Inventory is not part of that root.
 
-## FC00 × Karda is now empty, deliberately
+## FC00 × Karda: emptied, then refilled with real array syntax
 
 FC00's Karda source was written in the tabular dialect. The work order forbids a
-placeholder or a renamed rejected file, so it was **removed and not replaced**.
-FC00 × Karda has no source until a real array-language FC00 exists. This is
-recorded in `examples/karda/README.md` and reflected in the census counts.
-There is no array-language "always accept" leg today, so writing one is real
-language work, not a file move.
+placeholder or a renamed rejected file, so it was first **removed and not
+replaced**, leaving the cell with no source at all.
 
-## Pre-existing failure found, not caused here
+**2026-08-17 follow-up:** it now has a genuine array-language source. FC00 is
+written `&/ ()` — the and-reduction of an empty guard vector, vacuously true,
+the K identity `&/() = 1`. Every other Karda leg is a guard, so this is the
+existing conjunction model at its zero case rather than a new concept. The user
+chose this spelling over an `ACCEPT` keyword and over letting an empty file
+accept.
 
-`make test` fails in `test_c01_agreement`, in two distinct ways:
+Accepting must be written down: an empty or comment-only source still fails
+closed, so no validator can begin accepting by omission. `&/ ()` constrains
+nothing, so mixing it with a guard is refused in either source order, and a
+duplicate is refused.
 
-1. Under `dune test` the CABOL fixtures are not found. The stanza declares no
-   `deps`, so dune never copies `test/family/cabol/*.cabol`, and the test's
-   root resolution falls back to `"."` while the cwd is inside `_build`. It
-   only ever passed on a dirty build tree; a clean rebuild exposes it.
-2. Run from the repository root, where the fixtures do resolve, two genuine
-   semantic failures remain:
-   `CABOL C01 accept -> unit; got Failure("unConstrData: expected Constr Data")`.
+The backend builder is `Residual_sc_pred.compile_accept_all`, the same
+unit-halt program the legs compiler already built internally.
 
-**Not attributable to this round.** `git diff --name-only 0661e19a..HEAD` over
-that test's complete dependency set — `src/parser`, `src/cps`, `src/backend`,
-`src/kernel`, `src/pascard`, `src/adabasic`, the test itself, and its fixtures
-— is empty. The inputs are unchanged, so the outcome was the same before.
+**Labelling caveat, deliberate:** FC00 makes no ScriptContext decision — it
+never reads the context, and the compiler says so with an unused-`ctx` warning
+and a missing-error-case warning. It still stamps `[RESIDUAL-SC]`, because that
+stamp distinguishes "the on-chain program produces the outcome" from a
+host-folded constant, and there is no stamp for "no decision at all". Adding a
+fourth `residual_mode` would ripple through every exhaustive match and every
+language's pinned evidence, so it was not done. The `.mli`, the example, and
+the examples README all state the limitation rather than letting the stamp
+imply more. **Open question for review:** whether a distinct stamp is worth
+that ripple.
 
-A partial fix (declaring the fixture tree as a dep) was written and then
-reverted: it makes the fixtures available but does not repair the root
-resolution or the missing `examples/` reads, and it would not change any
-outcome. Left for a focused round.
+The census counts moved 109 → 110 sources, Karda 13 → 14. The cell stays L0.
+
+## Pre-existing failures found here, and what became of them
+
+None were caused by this round: `git diff --name-only 0661e19a..HEAD` over each
+suite's complete dependency set was empty when they were found.
+
+**`test_c01_agreement` and `test_portfolio` — fixed (`3239a29a`).** Both were
+broken the same two ways. Their data paths resolved through
+`Filename.dirname` applied three times to `Sys.argv.(0)`, which carries no
+directory under `dune test`, so the root silently became `"."` while the cwd
+was inside `_build`. And neither stanza declared its data, so dune never copied
+it; they passed only when run from the repository root against a build tree
+left dirty by earlier runs. Both now search upward for the directory that
+actually holds their data and fail loudly with the searched locations, and both
+declare their trees.
+
+`test_c01_agreement` had a third defect: it applied a dummy `Unit` to fixtures
+that declare a LINKAGE SECTION, so the emitted V3 preamble died in
+`unConstrData` before reaching the body. The accept assertions failed honestly;
+the reject assertions **passed for the wrong reason**, since a decode crash is
+also a Failure. Both now evaluate against a real Spending ScriptContext.
+Verified from an empty `_build`.
+
+**`flagship-envelope`, `threshold-v2`, `tooling-cli` — flaky under load, not
+broken.** All three pass in isolation and fail only under `make test`'s
+parallelism, always around the external `pluc` binary timing out or dying
+(`signal -11`, `signal -7`). `Karda_tooling.serializer_timeout_seconds` caps
+the configurable timeout at its 5-second default, so a loaded machine cannot
+raise it — only lower it. Not chased here; the cap looks like the thing to fix.
+
+**Blaster theorem annotations — stable, pre-existing, untouched.** 6 golden-text
+assertions of 473 fail in the Lean theorem generator. Identical in every full
+run, including the first one taken before any change in this session, and
+`test/test_blaster_theorem.ml` last changed 2026-08-03. Either the generator
+drifted or the goldens are stale; deciding which is a Blaster-subsystem
+investigation, not language-family work, and it is left untouched rather than
+guessed at.
+
+After the repairs, `make test` shows no failure outside that Blaster subsystem.
 
 ## Still open
 
 - R5's process clauses: independent manager reproduction and a fresh Sol xhigh
   reviewer of the complete diff.
-- A real array-language FC00, to refill FC00 × Karda.
-- `test_c01_agreement`, above.
+- Whether `[RESIDUAL-SC]` should be split so a no-decision route like FC00 is
+  not labelled as a ScriptContext decision.
+- The `pluc` serializer timeout cap, which makes three suites flaky under load.
+- The 6 Blaster theorem-annotation goldens.
 - Spending S-02 closure and the separate Minting boundary; FC00–FC07 L1–L3
   across four languages; L4 publication and visual QA; the final 32-cell audit.
 
