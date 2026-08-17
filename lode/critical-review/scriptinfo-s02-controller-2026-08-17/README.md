@@ -174,7 +174,9 @@ ScriptContext. W10-D003 is **substrate complete, FE ports missing**.
 
 ## Still open
 
-- The four FC04 FE ports on top of the one-shot legs.
+- ~~The four FC04 FE ports on top of the one-shot legs~~ — **done 2026-08-17**;
+  all four ship an FC04 source driven by shared evaluation vectors, and
+  W10-D003 is closed.
 - Moving the family substrate from teaching input/Value encodings to ledger
   shapes, if real-ScriptContext fidelity is ever wanted.
 - The R4 process clauses above.

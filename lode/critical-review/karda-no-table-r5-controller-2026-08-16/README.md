@@ -205,7 +205,8 @@ After the repairs, `make test` shows no failure outside that Blaster subsystem.
   not labelled as a ScriptContext decision.
 - The `pluc` serializer timeout cap, which makes three suites flaky under load.
 - The 6 Blaster theorem-annotation goldens.
-- Spending S-02 closure and the separate Minting boundary; FC00–FC07 L1–L3
+- ~~Spending S-02 closure and the separate Minting boundary~~ — **done
+  2026-08-17**. Remaining: FC00–FC07 L1–L3
   across four languages; L4 publication and visual QA; the final 32-cell audit.
 
 Nothing was pushed or deployed.

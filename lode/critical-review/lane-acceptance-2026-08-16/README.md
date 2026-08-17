@@ -153,11 +153,12 @@ Tracked tree is clean. Residual untracked lane paths (`.luna-wo/`, `.luna-bin/`,
 
 ## Still open
 
-- Karda public tabular dialect removal is unimplemented. The clean-room R5 lane
-  stopped before frontend work because ZCode returned HTTP 401 invalid
-  x-api-key. See [`karda-no-table-r5-2026-08-14`](../karda-no-table-r5-2026-08-14/README.md).
-  Resume condition is refreshed provider authentication, not a code change.
-- Spending S-02 closure and the separate Minting boundary.
+- ~~Karda public tabular dialect removal~~ — **done 2026-08-16**, in-controller
+  under user authorization; see
+  [`karda-no-table-r5-controller-2026-08-16`](../karda-no-table-r5-controller-2026-08-16/README.md).
+- ~~Spending S-02 closure and the separate Minting boundary~~ — **done
+  2026-08-17**; see
+  [`scriptinfo-s02-controller-2026-08-17`](../scriptinfo-s02-controller-2026-08-17/README.md).
 - FC00–FC07 L1–L3 implementation and qualification across four languages.
 - L4 examples/comparison site publication and visual QA.
 - Final 32-cell audit, independent review, and handoff.
