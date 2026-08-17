@@ -400,6 +400,97 @@ let test_empty_source_still_fails_closed _ =
 let test_empty_and_reduce_is_not_tabular _ =
   assert_clean ~msg:"&/ () is array syntax" "&/ ()\n"
 
+(* ------------------------------------------------------------------ *)
+(* FC04: the Minting-purpose vector legs.                              *)
+(* ------------------------------------------------------------------ *)
+
+let mint_ctx ~policy ~entries ~input_refs =
+  Cabol_kernel.Sc_fixture.to_script_context_data
+    ~mint:(Cabol_kernel.Sc_fixture.data_mint_value entries)
+    ~input_refs
+    (Cabol_kernel.Sc_fixture.Minting
+       { currency_symbol = policy; redeemer_int = 0; lovelace_have = 0;
+         lovelace_need = 0 })
+
+let compile_src src =
+  try Ok (Karda.Surface.compile_auto src) with Invalid_argument m -> Error m
+
+let artifacts_of label src =
+  match compile_src src with
+  | Error msg -> assert_failure (label ^ ": " ^ msg)
+  | Ok out -> (
+      match out.Cabol_backend.Compile.artifacts with
+      | None -> assert_failure (label ^ ": no artifacts")
+      | Some a -> a)
+
+let eval a ctx =
+  Cabol_backend.Eval_reference.evaluate_validator_with_data a ctx
+
+(** The shipped FC04 source must actually decide on chain: accept the one-shot
+    transaction and reject each way it can fail. Compiling is not evidence. *)
+let test_fc04_source_semantics _ =
+  let path =
+    Filename.concat project_root
+      "examples/family/contracts/FC04-nft-mint-one-shot/karda/port.karda"
+  in
+  skip_if (not (Sys.file_exists path)) "FC04 karda source absent";
+  let a = artifacts_of "FC04" (read_text path) in
+  let good = [ ("pol", [ ("nft", 1) ]) ] in
+  let authority = [ ("other-tx", 0); ("auth-tx", 1) ] in
+  let ctx ~entries ~input_refs = mint_ctx ~policy:"pol" ~entries ~input_refs in
+  assert_bool "FC04 accepts the one-shot mint"
+    (Cabol_backend.Eval_reference.is_unit_success
+       (eval a (ctx ~entries:good ~input_refs:authority)));
+  List.iter
+    (fun (label, entries, input_refs) ->
+      let outcome = eval a (ctx ~entries ~input_refs) in
+      assert_bool
+        (label ^ ": expected rejection, got "
+        ^ Cabol_backend.Eval_reference.string_of_outcome outcome)
+        (Cabol_backend.Eval_reference.is_failure outcome))
+    [ ("authority absent", good, [ ("other-tx", 0) ]);
+      ("authority wrong index", good, [ ("auth-tx", 2) ]);
+      ("authority spent twice", good, [ ("auth-tx", 1); ("auth-tx", 1) ]);
+      ("two token names", [ ("pol", [ ("nft", 1); ("x", 1) ]) ], authority);
+      ("quantity two", [ ("pol", [ ("nft", 2) ]) ], authority);
+      ("wrong policy", [ ("nope", [ ("nft", 1) ]) ], authority) ];
+  (* Unrelated policies must not disturb the decision. *)
+  assert_bool "FC04 tolerates unrelated policies"
+    (Cabol_backend.Eval_reference.is_unit_success
+       (eval a
+          (ctx ~entries:[ ("a", [ ("x", 9) ]); ("pol", [ ("nft", 1) ]) ]
+             ~input_refs:authority)))
+
+(** Minting legs claim a different purpose from the Spending legs, so a source
+    may not mix them. *)
+let test_fc04_legs_cannot_mix_with_spending _ =
+  List.iter
+    (fun (label, src) ->
+      match compile_src src with
+      | Ok _ -> assert_failure (label ^ ": expected a mixing rejection")
+      | Error msg ->
+          assert_bool (label ^ ": " ^ msg)
+            (contains ~sub:"minting legs cannot be combined" msg))
+    [ ("signer then mint", "ASSERT \"ben\" IN SIGNERS\nMINT-ONE\n");
+      ("mint then signer", "MINT-ONE\nASSERT \"ben\" IN SIGNERS\n");
+      ("authority then paid", "AUTHORITY \"t\" 0\nPAID-TO \"ben\" >= 40\n");
+      ("mint then empty reduce", "MINT-ONE\n&/ ()\n") ]
+
+(** Malformed minting legs keep their own located diagnostic. *)
+let test_fc04_leg_diagnostics _ =
+  List.iter
+    (fun (label, src, needle) ->
+      match compile_src src with
+      | Ok _ -> assert_failure (label ^ ": expected a rejection")
+      | Error msg -> assert_bool (label ^ ": " ^ msg) (contains ~sub:needle msg))
+    [ ("authority missing index", "AUTHORITY \"t\"\n", "AUTHORITY");
+      ("authority empty id", "AUTHORITY \"\" 0\n", "AUTHORITY");
+      ("authority negative index", "AUTHORITY \"t\" -1\n", "AUTHORITY");
+      ("duplicate mint", "MINT-ONE\nMINT-ONE\n", "multiple mint");
+      ("duplicate authority", "AUTHORITY \"t\" 0\nAUTHORITY \"t\" 1\n",
+       "multiple authority") ]
+
+
 let suite =
   "karda_migration"
   >::: [
@@ -412,6 +503,10 @@ let suite =
          >:: test_empty_source_still_fails_closed;
          "empty and-reduce is not tabular"
          >:: test_empty_and_reduce_is_not_tabular;
+         "FC04 source semantics" >:: test_fc04_source_semantics;
+         "FC04 legs cannot mix with spending"
+         >:: test_fc04_legs_cannot_mix_with_spending;
+         "FC04 leg diagnostics" >:: test_fc04_leg_diagnostics;
          "no installed table artifact" >:: test_no_installed_table_artifact;
          "facade does not expose Table" >:: test_facade_does_not_expose_table;
          "CLI rejects every retired form" >:: test_cli_rejects_every_retired_form;

@@ -1,0 +1,20 @@
+% FC04 one-shot NFT mint — Minting purpose residual.
+%
+% Two vector legs, both proven on chain by the residual:
+%
+%   AUTHORITY "auth-tx" 1   the authority reference is among TxInfo.inputs
+%                           EXACTLY once, so it can be consumed only once and
+%                           the mint cannot be repeated
+%   MINT-ONE                under this script's own CurrencySymbol, taken from
+%                           ScriptInfo rather than from the source, exactly one
+%                           TokenName is minted at quantity exactly one
+%
+% Unrelated policies in the same transaction are allowed and skipped. Both legs
+% are bounded at eight entries; exceeding the bound rejects rather than
+% truncating.
+%
+% This is a Minting-purpose program: a Spending ScriptContext cannot satisfy
+% it, because the ScriptInfo gate proves Constr 0 with one field.
+
+AUTHORITY "auth-tx" 1
+MINT-ONE

@@ -1,0 +1,15 @@
+Done. Committed `3448457a` on `audit/2026-06-17-findings`. No implementation, as instructed.
+
+## Summary
+
+Wrote `lode/language-family/m2/glm-wave3/DESIGN-name-supply.md` after reviewing all six mutation sites across the four specified modules plus the three duplicated reset copies (`cabol.ml`, `batch_compile.ml`, `lsp/compile_helper.ml`) and the `transform_program` self-reset.
+
+Key findings that shaped the design:
+
+- **Only two of the six globals are actually backend-owned** — `Uplc_ast.name_counter` (`uplc_ast.ml:213`) and `Span_tree_enhanced.span_counter` (`span_tree_enhanced.ml:48`). The other four (`Transform_utils`: `var_counter`, `current_stmt_loc`, `fresh_var_locs`, `data_bound_names`) are Phase-1/frontend state that `transform_program` already resets itself at `transform.ml:5382`.
+- **The backend doesn't call back into Phase-1 fresh-name generation** — grep-verified no `src/uplc/` code calls `Transform_utils.fresh_var` (the lone reference at `span_final_complete.ml:114` is a doc comment). So `compile_from_cps` clearing frontend globals is pure defensive housekeeping and a layering violation.
+- **The snapshot-before-clear dance** (`cabol.ml:219`, `batch_compile.ml:68`, `compile_helper.ml:752`) exists *only* because a backend function mutates frontend globals — the canary of that violation.
+
+The doc recommends a **minimal path** (per-call `Name_supply` record threaded through codegen + `Span_final_complete` only; no public API change, so BE-007 Class-A compatibility is unaffected) versus an **ideal path** (one threaded supply across the whole pipeline, deferred because `transform_v3_helpers.ml` alone has ~1070 fresh-name call sites). A mutex approach is explicitly rejected. Includes a 6-step build-stays-green plan, a BE-006/BE-E010-keyed test plan with a new interleaved-compile test, and five concrete risks (hidden Phase-2 readers, `Span_final_complete` coupling, deserialized-CPS reset semantics, lingering snapshot fragility, mutable-vs-functional supply).
+
+Note: the prompt header says "BE-010-safe" but the actual `BE-E010` is the `TSelect`-under-`No_fields` rejection (`compile.ml:35`); the design preserves that invariant explicitly in §0 and the test plan.

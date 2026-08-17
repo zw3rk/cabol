@@ -1,0 +1,10 @@
+Done. Committed `ff9bd8de` on `audit/2026-06-17-findings`.
+
+**`lode/language-family/m3/glm-wave8/TRACK-karda.md`** written with:
+- **Slogan:** *Karda balances* — transactions are tables, `Value` is a sparse keyed vector, validators are equations.
+- **Role bar:** prototype not product — narrow spike only, forbidden a full grammar/goldens/Blaster/Midnight, never blocks PasCard (B), no main-merge path; S5 permits **Karda-as-library** as an outcome.
+- **Write ACL:** owns `src/karda/`, `test/karda/`, `lode/language-family/karda/` only; substrate is controller-gated; no cross-FE deps.
+- **3 milestones with test names:** M0 baseline smoke (`karda > compile_smoke → artifacts Some, no Error`, already green at Gate 4); M1 ArrayCore interpreter spike (`karda > arraycore map+filter over keyed vector`); M2 `Value` sparse-vector on reduced C05 (`karda > value covers on reduced C05`, cost-gate exit).
+- **First command:** `make test-karda` — confirm the baseline is boring-green before any spike work.
+
+Stopping here.

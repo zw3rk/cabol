@@ -1,0 +1,16 @@
+Committed. Stopping per instructions.
+
+## Summary
+
+Wrote `lode/language-family/m2/glm-wave3/REVIEW-credential-schema.md` — an adversarial review of `kernel/credential` and `kernel/schema` through a PasCard-readiness lens.
+
+**Key findings:**
+- **H1 (blocker, schema):** `content_fingerprint` is not injective — a `\t` inside a field name/typ is indistinguishable from the separator, so two structurally different schemas (`"x"/"y\tz"` vs `"x\ty"/"z"`) collide. This directly contradicts the documented `equal ⇔ fingerprint` equivalence and the "fingerprint = ABI identity" policy.
+- **H2 (schema):** MD5 used as *identity* rather than a verified cache, despite being collision-broken.
+- **M1 (credential):** `address.stake` only models `StakingHash`; no `StakingPtr` — and the mli mislabels it "stake pointer".
+- **M2/M3:** stringly-typed unvalidated hashes upstream; no pretty-printers on either module.
+- **L1–L3:** duplicated credential equal/compare; unvalidated `network`; unconstrained `version`.
+
+**Verdict:** Not yet PasCard-ready — one hard blocker (H1, fixable in-slice). Credential layer is sound modulo M1–M3; schema needs H1+H2+lock-format work before identity-bearing use.
+
+Committed as `0db28bff` on `audit/2026-06-17-findings`. No push, no `Co-authored-by`.

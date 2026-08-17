@@ -1,0 +1,11 @@
+Done.
+
+**Committed** `d14899d1` — `lode/language-family/m3/glm-wave6/NOTES-c01-2-3.md` with 5 acceptance-criteria bullets grounded in `src/pascard/ast.mli`, `lower.mli`, and `src/kernel/value.mli`:
+
+1. **Eq/Lt host-fold** — literal `Int` operands fold to `Bool` at lower time; flows through existing `Require` truthiness; no prim emitted.
+2. **Non-literal guard** — non-`Int` operands → explicit `Error`, never silent `false` or half-lowered prim.
+3. **Multi-asset `RequireValueLeq` node** — builds `Value.t` via `singleton`/`add`/`of_lovelace`; asserts `Value.leq need have`.
+4. **leq test coverage** — covered/missing-asset/one-of-two-short cases; at least one `add`-built two-asset fixture.
+5. **Regression + build gate** — `make test-pascard` green, 17 existing tests intact, `lower.mli` updated.
+
+Stopping here as instructed.

@@ -125,6 +125,36 @@ let test_fc00_karda _ =
   assert_bool "FC00 karda accepts an unrelated context"
     (Eval_reference.is_unit_success (eval_arts a sc_b))
 
+(** FC04 karda: the one-shot minting policy. Minting-purpose, so it needs a
+    Minting ScriptContext with a real mint Value and chosen inputs; the
+    Spending [sc] helper cannot drive it. *)
+let test_fc04_karda _ =
+  let src =
+    read_file (fam_path [ "contracts"; "FC04-nft-mint-one-shot"; "karda"; "port.karda" ])
+  in
+  let out = Cabol_karda.Surface.compile_auto src in
+  let a = assert_arts ~label:"FC04 karda" out in
+  let mint_ctx ~entries ~input_refs =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      ~mint:(Cabol_kernel.Sc_fixture.data_mint_value entries) ~input_refs
+      (Cabol_kernel.Sc_fixture.Minting
+         { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
+           lovelace_need = 0 })
+  in
+  let good = [ ("pol", [ ("nft", 1) ]) ] in
+  let authority = [ ("other-tx", 0); ("auth-tx", 1) ] in
+  assert_bool "FC04 k +"
+    (Eval_reference.is_unit_success
+       (eval_arts a (mint_ctx ~entries:good ~input_refs:authority)));
+  assert_bool "FC04 k −authority"
+    (Eval_reference.is_failure
+       (eval_arts a (mint_ctx ~entries:good ~input_refs:[ ("other-tx", 0) ])));
+  assert_bool "FC04 k −two tokens"
+    (Eval_reference.is_failure
+       (eval_arts a
+          (mint_ctx ~entries:[ ("pol", [ ("nft", 1); ("x", 1) ]) ]
+             ~input_refs:authority)))
+
 let test_fc01_cardalog _ =
   let src =
     read_file
@@ -348,6 +378,7 @@ let suite =
          "FC01 cardalog vesting residual" >:: test_fc01_cardalog;
          "FC00 karda always accept" >:: test_fc00_karda;
          "FC01 karda vesting residual −/+" >:: test_fc01_karda;
+         "FC04 karda one-shot mint" >:: test_fc04_karda;
          "FC01 claim/refund residual ×4 FE" >:: test_fc01_claim_refund_all_fe;
          "FC03 pascard multisig threshold residual" >:: test_fc03_pascard;
          "FC03 adabasic multisig threshold residual" >:: test_fc03_adabasic;

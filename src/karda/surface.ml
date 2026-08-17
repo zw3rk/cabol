@@ -104,12 +104,19 @@ let tokenize (line : string) : string list =
   flush ();
   List.rev !toks
 
-let vector_noncomment_lines (src : string) : string list =
-  src |> String.split_on_char '\n' |> List.map trim
-  |> List.filter (fun s ->
+(** Non-comment, non-blank lines paired with their 1-based source line number,
+    so a leg that needs a real source location (the minting legs, which build
+    source-mapped fragments) can carry one instead of a synthetic guess. *)
+let vector_noncomment_lines_numbered (src : string) : (int * string) list =
+  src |> String.split_on_char '\n'
+  |> List.mapi (fun index line -> (index + 1, trim line))
+  |> List.filter (fun (_, s) ->
          s <> ""
          && not (is_comment s)
          && not (String.length s > 0 && s.[0] = '/'))
+
+let vector_noncomment_lines (src : string) : string list =
+  List.map snd (vector_noncomment_lines_numbered src)
 
 let is_vector_candidate_line (line : string) : bool =
   match List.map String.uppercase_ascii (tokenize line) with
@@ -153,6 +160,11 @@ type vector_sc_legs = {
   valid : int option;
   paid : (string * int) option;
   signer_count : (int * string list) option;
+  mint_one : (int * string) option;
+      (** FC04 mint leg: [MINT-ONE], with its source line and text. *)
+  authority : (int * string * string * int) option;
+      (** FC04 authority leg: [AUTHORITY "<tx-id>" <index>], with its source
+          line and text. *)
   vacuous : bool;
       (** The [&/ ()] leg: the and-reduction of an empty guard vector, which is
           vacuously true. It is the whole program when present and cannot be
@@ -161,7 +173,8 @@ type vector_sc_legs = {
 }
 
 let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
-  let lines = vector_noncomment_lines src in
+  let numbered = vector_noncomment_lines_numbered src in
+  let lines = List.map snd numbered in
   let source_has_vector_candidate = has_vector_candidate src in
   let upper s = String.uppercase_ascii s in
   let toks line = tokenize line in
@@ -215,6 +228,8 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
     let paid = ref None in
     let signer_count = ref None in
     let vacuous = ref false in
+    let mint_one = ref None in
+    let authority = ref None in
     let hit = ref false in
     let refuse = ref None in
     let signer_count_mix_error () =
@@ -232,13 +247,21 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
     let has_other_legs () =
       !signers <> [] || !valid <> None || !paid <> None
     in
+    (* FC04 legs claim the Minting purpose, so they cannot share a program with
+       Spending legs; the two guard different ScriptInfo shapes. *)
+    let has_minting_legs () = !mint_one <> None || !authority <> None in
+    let mint_mix_error () =
+      "karda vector MINT-ONE/AUTHORITY: minting legs cannot be combined with \
+       SIGNER, ASSERT ... IN SIGNERS, SIGNER-COUNT, VALID-LOWER, PAID-TO, or \
+       `&/ ()`"
+    in
     (* `&/ ()` — the and-reduction of an empty guard vector. Whitespace inside
        the form is irrelevant, so `&/()`, `&/ ()`, and `&/ ( )` are one leg. *)
     let is_empty_and_reduce line =
       String.concat "" (toks line) = "&/()"
     in
     List.iter
-      (fun line ->
+      (fun (lineno, line) ->
         if !refuse = None then
           let t = List.map upper (toks line) in
           let raw = toks line in
@@ -253,6 +276,39 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
                   "karda vector `&/ ()`: the empty reduction constrains \
                    nothing and cannot be combined with a guard leg"
             else vacuous := true
+          end
+          else if t = [ "MINT-ONE" ] then begin
+            hit := true;
+            if !mint_one <> None then
+              refuse := Some "karda vector MINT-ONE: multiple mint clauses"
+            else if has_other_legs () || !signer_count <> None || !vacuous then
+              refuse := Some (mint_mix_error ())
+            else mint_one := Some (lineno, line)
+          end
+          else if (match t with "AUTHORITY" :: _ -> true | _ -> false) then begin
+            hit := true;
+            if !authority <> None then
+              refuse := Some "karda vector AUTHORITY: multiple authority clauses"
+            else if has_other_legs () || !signer_count <> None || !vacuous then
+              refuse := Some (mint_mix_error ())
+            else
+              match raw with
+              | [ _; quoted; index ] -> (
+                  let tx_id = strip_q quoted in
+                  match parse_uint index with
+                  | Some value when tx_id <> "" ->
+                      authority := Some (lineno, line, tx_id, value)
+                  | _ ->
+                      refuse :=
+                        Some
+                          "karda vector AUTHORITY: expected `AUTHORITY \
+                           \"<tx-id>\" <index>` with a non-empty id and a \
+                           non-negative index")
+              | _ ->
+                  refuse :=
+                    Some
+                      "karda vector AUTHORITY: expected `AUTHORITY \
+                       \"<tx-id>\" <index>`"
           end
           else
           match (t, raw) with
@@ -426,13 +482,15 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
                      Printf.sprintf
                        "karda vector: unknown line (not ignored): %s" line)
           | _ -> ())
-      lines;
+      numbered;
     match !refuse with
     | Some msg -> Error msg
     | None ->
         if not !hit then
           Error
             "karda vector: expected SIGNER|PAID-TO|VALID-LOWER|ASSERT … IN SIGNERS"
+        else if has_minting_legs () && (has_other_legs () || !signer_count <> None || !vacuous)
+        then Error (mint_mix_error ())
         else if !vacuous && (has_other_legs () || !signer_count <> None) then
           (* Caught here as well as at the leg, so source order cannot matter. *)
           Error
@@ -445,6 +503,8 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
               valid = !valid;
               paid = !paid;
               signer_count = !signer_count;
+              mint_one = !mint_one;
+              authority = !authority;
               vacuous = !vacuous;
             }
 
@@ -452,9 +512,11 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
 let parse_vector_sc (src : string) : (vector_sc, string) result =
   match parse_vector_sc_legs src with
   | Error e -> Error e
-  | Ok { signers; valid; paid; signer_count; vacuous } -> (
+  | Ok { signers; valid; paid; signer_count; vacuous; mint_one; authority } -> (
       match (signer_count, paid, valid, signers) with
       | _ when vacuous -> Error "karda vector `&/ ()`: no single-leg view"
+      | _ when mint_one <> None || authority <> None ->
+          Error "karda vector MINT-ONE/AUTHORITY: no single-leg view"
       | Some (threshold, authorized), _, _, _ ->
           Ok (Vec_signer_count { threshold; authorized })
       | None, Some (a, n), _, _ -> Ok (Vec_paid (a, n))
@@ -480,10 +542,85 @@ let compile_vector_sc ?(name = "Karda-vector-sc")
       Residual_sc_pred.compile_signer_count_ge ~residual_mode ~authorized
         ~threshold ()
 
+module Fragment = Cabol_backend.Residual_sc_fragment
+
+(** FC04 bound: the same eight-element ceiling the other bounded Karda walks
+    use, so an over-long mint Value or input list rejects rather than being
+    truncated. *)
+let mint_bound = 8
+
+(** Compile the FC04 minting legs into one residual.
+
+    The legs compose through the fragment success continuation, so
+    [AUTHORITY] wraps [MINT-ONE] and a program with both proves both. The
+    purpose gate comes from the fragment API, so a Spending context cannot
+    satisfy either leg. *)
+let compile_minting_legs ~path ~residual_mode (legs : vector_sc_legs) :
+    Compile.compile_outcome =
+  let fail message = invalid_arg ("karda vector minting: " ^ message) in
+  let loc line =
+    { Cabol_common.Ast.filename = path; line_start = line; line_end = line;
+      col_start = 0; col_end = 0 }
+  in
+  let site name line : Fragment.site =
+    { Fragment.stable_name = name; loc = loc line }
+  in
+  let get = function
+    | Ok value -> value
+    | Error error -> fail (Fragment.error_message error)
+  in
+  let scope = get (Fragment.scope "karda-fc04-mint") in
+  let success =
+    get (Fragment.unit_success ~scope ~site:(site "fc04-accept" 1))
+  in
+  let with_mint inner =
+    match legs.mint_one with
+    | None -> inner
+    | Some (line, _) ->
+        get
+          (Fragment.minting_exactly_one_token ~scope ~context_var:"ctx"
+             ~max_policies:mint_bound ~site:(site "fc04-mint-one" line)
+             ~reject:"karda: policy must mint exactly one token"
+             ~success:inner)
+  in
+  let with_authority inner =
+    match legs.authority with
+    | None -> inner
+    | Some (line, _, tx_id, index) ->
+        get
+          (Fragment.minting_authority_input_spent ~scope ~context_var:"ctx"
+             ~tx_id:(Bytes.of_string tx_id) ~index ~max_inputs:mint_bound
+             ~site:(site "fc04-authority" line)
+             ~reject:"karda: authority reference must be spent exactly once"
+             ~success:inner)
+  in
+  let fragment = with_authority (with_mint success) in
+  let program =
+    Cps_builder.program ~name:"karda-fc04-mint" ~params:[ "ctx" ]
+      ~body:(Fragment.term fragment) ()
+  in
+  let config =
+    let c = Backend_config.default () in
+    { c with language_id = "karda"; language_version = "0.0.0"; pretty = true;
+      emit_source_map = false; residual_mode = Some residual_mode }
+  in
+  let input : Backend_input.t =
+    { program; source_files = [ { path; content = None } ];
+      field_strategy = No_fields; language_id = "karda";
+      language_version = "0.0.0";
+      purpose = Some Cabol_kernel.Script_context.Minting;
+      source_map_locs = None }
+  in
+  Compile.compile_from_cps config input
+
 let compile_vector_sc_legs ?(name = "Karda-vector-sc")
-    ?(residual_mode = Backend_artifacts.Residual) (legs : vector_sc_legs) :
+    ?(residual_mode = Backend_artifacts.Residual)
+    ?(path = "karda-surface.karda") (legs : vector_sc_legs) :
     Compile.compile_outcome =
   let _ = name in
+  if legs.mint_one <> None || legs.authority <> None then
+    compile_minting_legs ~path ~residual_mode legs
+  else
   if legs.vacuous then
     if legs.signers <> [] || legs.valid <> None || legs.paid <> None
        || legs.signer_count <> None
@@ -640,7 +777,7 @@ let compile_auto ?(name = "Karda-surface-residual")
         else Backend_artifacts.Residual
       in
       match parse_vector_sc_legs src with
-      | Ok legs -> compile_vector_sc_legs ~name ~residual_mode legs
+      | Ok legs -> compile_vector_sc_legs ~name ~residual_mode ~path legs
       | Error vec_err ->
           (* R5: fail closed. There is no fallback into the retired table
              parser, so a malformed array program keeps its own located array

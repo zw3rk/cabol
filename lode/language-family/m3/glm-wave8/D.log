@@ -1,0 +1,16 @@
+Done.
+
+Committed `4cffde39` — `lode/language-family/m3/glm-wave8/TRACK-cardalog.md`. The track file covers:
+
+- **Slogan:** *infers* — contracts as relations, transactions as proofs.
+- **Role:** prototype, not product (M3/ADR-030 gate; never blocks PasCard; queue substrate needs behind B).
+- **3 milestones, each with a named test:**
+  1. M1 — smoke green → `make test-cardalog`
+  2. M2 — RelCore + one-mode interpreter (S4; exit = witness placement resolved) → `test/cardalog/test_relcore.ml`
+  3. M3 — C01/C02 relational contract, e2e BE-009 agreement → `test/cardalog/test_cardalog_c01.ml`
+- **Write ACL:** `src/cardalog/`, `test/cardalog/`, `lode/language-family/cardalog/`; shared substrate read-only via controller.
+- **First command for pane D:** `make test-cardalog` (the Gate 4 skeleton already exists).
+
+Note: the `cabol.cardalog` package skeleton is already in place, so M1 is "get the existing smoke green," not "scaffold from scratch."
+
+No push, no Co-authored-by trailer. Stopping.
