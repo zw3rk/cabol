@@ -168,7 +168,8 @@ let data_teaching_signatories (pkhs : string list) : U.data =
 let data_txinfo_stub ~(lovelace_have : int) ?(token_amount : int option = None)
     ?output_lovelaces ?input_lovelaces ?output_addrs
     ?(signatories : string list = []) ?(validity_lower : int = 0)
-    ?(value_encoding : value_encoding = Teaching_constr) ?mint () : U.data =
+    ?(value_encoding : value_encoding = Teaching_constr) ?mint ?input_refs () :
+    U.data =
   let empty_list = list [] in
   let mint_field = match mint with None -> empty_list | Some value -> value in
   let lovelace_list outs_opt =
@@ -195,12 +196,23 @@ let data_txinfo_stub ~(lovelace_have : int) ?(token_amount : int option = None)
              out_loves)
   in
   let inputs =
-    list
-      (List.mapi
-         (fun i lov ->
-           data_teaching_txin ~tx_id:"in_tx" ~index:i ~lovelace:lov
-             ~value_encoding ())
-         in_loves)
+    match input_refs with
+    | Some refs ->
+        (* Caller-chosen (tx_id, index) per input, so a residual can be asked
+           to find one specific authority reference among others. *)
+        list
+          (List.map
+             (fun (tx_id, index) ->
+               data_teaching_txin ~tx_id ~index ~lovelace:lovelace_have
+                 ~value_encoding ())
+             refs)
+    | None ->
+        list
+          (List.mapi
+             (fun i lov ->
+               data_teaching_txin ~tx_id:"in_tx" ~index:i ~lovelace:lov
+                 ~value_encoding ())
+             in_loves)
   in
   constr P.TxInfo.constr_tag
     [
@@ -294,14 +306,15 @@ let project_input_lovelaces_from_ctx (ctx : U.data) : (int list, string) result
     with [lovelace_have]. Fee field remains [I lovelace_have]. *)
 let to_script_context_data ?output_lovelaces ?input_lovelaces ?output_addrs
     ?(signatories : string list = []) ?(validity_lower : int = 0)
-    ?(value_encoding : value_encoding = Teaching_constr) ?mint (fx : t) : U.data =
+    ?(value_encoding : value_encoding = Teaching_constr) ?mint ?input_refs
+    (fx : t) : U.data =
   match fx with
   | Spending s ->
       constr P.ScriptContext.constr_tag
         [
           data_txinfo_stub ~lovelace_have:s.lovelace_have ?output_lovelaces
             ?input_lovelaces ?output_addrs ~signatories ~validity_lower
-            ~value_encoding ?mint ();
+            ~value_encoding ?mint ?input_refs ();
           i s.redeemer_int;
           data_script_info_spending ~tx_id:s.tx_id ~index:s.out_index
             ~beneficiary:s.datum_beneficiary ~deadline_ms:s.deadline_posix_ms;
@@ -309,7 +322,8 @@ let to_script_context_data ?output_lovelaces ?input_lovelaces ?output_addrs
   | Minting m ->
       constr P.ScriptContext.constr_tag
         [
-          data_txinfo_stub ~lovelace_have:m.lovelace_have ?mint ?output_lovelaces
+          data_txinfo_stub ~lovelace_have:m.lovelace_have ?mint ?input_refs
+            ?output_lovelaces
             ?input_lovelaces ?output_addrs ~signatories ~validity_lower
             ~value_encoding ();
           i m.redeemer_int;

@@ -826,6 +826,71 @@ let test_s02_minting_one_token_is_purpose_gated _ =
   in
   assert_failure_eval arts spending
 
+let minting_context_full ~policy ~entries ~input_refs =
+  Cabol_kernel.Sc_fixture.to_script_context_data
+    ~mint:(Cabol_kernel.Sc_fixture.data_mint_value entries)
+    ~input_refs
+    (Cabol_kernel.Sc_fixture.Minting
+       { currency_symbol = policy; redeemer_int = 0; lovelace_have = 0;
+         lovelace_need = 0 })
+
+(** The composed FC04 one-shot policy: the authority reference is consumed
+    exactly once, and under our own policy exactly one token is minted at
+    quantity one. Composition is the point -- each leg is a separate fragment
+    and the success continuation chains them into one residual. *)
+let one_shot_fragment () =
+  let sc = scope () in
+  let done_f = get (F.unit_success ~scope:sc ~site:(site "oneshot-finish" 50)) in
+  let mint_leg =
+    get
+      (F.minting_exactly_one_token ~scope:sc ~context_var:"ctx" ~max_policies:8
+         ~site:(site "oneshot-mint" 51) ~reject:"not a one-token mint"
+         ~success:done_f)
+  in
+  get
+    (F.minting_authority_input_spent ~scope:sc ~context_var:"ctx"
+       ~tx_id:(Bytes.of_string "auth-tx") ~index:1 ~max_inputs:8
+       ~site:(site "oneshot-authority" 52) ~reject:"authority not spent once"
+       ~success:mint_leg)
+
+let test_s02_minting_one_shot _ =
+  let arts, _ = assert_artifacts (one_shot_fragment ()) "oneshot.uplc" in
+  let ctx ~entries ~input_refs =
+    minting_context_full ~policy:"pol" ~entries ~input_refs
+  in
+  let good_mint = [ ("pol", [ ("nft", 1) ]) ] in
+  let authority = [ ("other-tx", 0); ("auth-tx", 1) ] in
+  (* Both legs satisfied. *)
+  assert_success_eval arts (ctx ~entries:good_mint ~input_refs:authority);
+  List.iter
+    (fun (label, entries, input_refs) ->
+      let outcome =
+        Eval_reference.evaluate_validator_with_data arts (ctx ~entries ~input_refs)
+      in
+      assert_bool
+        (label ^ ": expected rejection, got "
+        ^ Eval_reference.string_of_outcome outcome)
+        (Eval_reference.is_failure outcome))
+    [ (* Authority leg. *)
+      ("authority absent", good_mint, [ ("other-tx", 0) ]);
+      ("authority wrong tx id", good_mint, [ ("nope-tx", 1) ]);
+      ("authority wrong index", good_mint, [ ("auth-tx", 2) ]);
+      ("authority twice", good_mint, [ ("auth-tx", 1); ("auth-tx", 1) ]);
+      ("no inputs at all", good_mint, []);
+      (* Mint leg, with the authority satisfied, so the rejection is the mint. *)
+      ("authority ok but two tokens",
+       [ ("pol", [ ("nft", 1); ("other", 1) ]) ], authority);
+      ("authority ok but quantity two", [ ("pol", [ ("nft", 2) ]) ], authority);
+      ("authority ok but wrong policy", [ ("nope", [ ("nft", 1) ]) ], authority) ]
+
+(** One-shot is still purpose-gated: a Spending context cannot reach either
+    leg, so a Spending transaction cannot drive the minting policy. *)
+let test_s02_one_shot_is_purpose_gated _ =
+  let arts, _ = assert_artifacts (one_shot_fragment ()) "oneshot-gate.uplc" in
+  assert_failure_eval arts
+    (with_script_info (canonical_spending_script_info ())
+       (context ~outputs:[] ~signatories:[ "ben" ] ~lower:0))
+
 let test_composed_evaluation _ =
   let arts, composed_locs = assert_artifacts (fragment ()) "a4g-s1.uplc" in
   let pretty_size = String.length arts.uplc_text in
@@ -2989,6 +3054,9 @@ let suite =
          >:: test_s02_minting_exactly_one_token;
          "S-02 minting bound rejects" >:: test_s02_minting_bound_rejects;
          "S-02 minting one token is purpose gated"
-         >:: test_s02_minting_one_token_is_purpose_gated ]
+         >:: test_s02_minting_one_token_is_purpose_gated;
+         "S-02 minting one-shot composition" >:: test_s02_minting_one_shot;
+         "S-02 one-shot is purpose gated"
+         >:: test_s02_one_shot_is_purpose_gated ]
 
 let () = run_test_tt_main suite

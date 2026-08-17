@@ -1459,6 +1459,179 @@ let minting_exactly_one_token ~scope ~context_var ~max_policies ~site ~reject
          { guard_context_var = context_var; guard_site = site;
            guard_reject = reject; guard_purpose = Guard_minting })
 
+(** W10-D003 / FC04 authority leg: accept iff the frozen authority reference is
+    among [TxInfo.inputs] exactly once.
+
+    Composing this above {!minting_exactly_one_token} gives a one-shot policy:
+    the authority reference can be consumed only once on chain, so the mint it
+    authorises cannot be repeated.
+
+    Occurring twice rejects rather than counting as present, and the walk is
+    bounded by [max_inputs] with the bound rejecting rather than truncating.
+
+    The input encoding is the teaching [Constr 0 [B tx_id; I index; TxOut]] of
+    DEF-011, not the ledger's [TxInInfo] wrapping a [TxOutRef], so this matches
+    the rest of the family substrate rather than a real ScriptContext. *)
+let minting_authority_input_spent ~scope ~context_var ~tx_id ~index ~max_inputs
+    ~site ~reject ~success =
+  let* () = validate_message "reject" reject in
+  let* () =
+    if max_inputs >= 1 && max_inputs <= max_outputs_ceiling then Ok ()
+    else
+      error ~code:"A4G-E-AUTHORITY-BOUND"
+        (Printf.sprintf "A4g authority bound must be within 1..%d"
+           max_outputs_ceiling)
+  in
+  let* b = builder ~scope ~context_var ~success [ site ] in
+  let sp = span site in
+  let n role idx = fresh b ~role:("auth_" ^ role) ~index:idx site in
+  let* c_uc_k = n "ctx_uc_k" 0 in
+  let* c_pair = n "ctx_pair" 0 in
+  let* c_snd_k = n "ctx_snd_k" 0 in
+  let* c_fields = n "ctx_fields" 0 in
+  let* ti_k = n "txinfo_k" 0 in
+  let* ti = n "txinfo" 0 in
+  let* ti_uc_k = n "txinfo_uc_k" 0 in
+  let* ti_pair = n "txinfo_pair" 0 in
+  let* ti_snd_k = n "txinfo_snd_k" 0 in
+  let* ti_fields = n "txinfo_fields" 0 in
+  let* in_k = n "inputs_k" 0 in
+  let* in_data = n "inputs_data" 0 in
+  let* list_k = n "inputs_list_k" 0 in
+  let* in_list = n "inputs_list" 0 in
+  let* self = n "self" 0 in
+  let* xs = n "xs" 0 in
+  let* remaining = n "remaining" 0 in
+  let* found = n "found" 0 in
+  let* null_k = n "null_k" 0 in
+  let* is_nil = n "is_nil" 0 in
+  let* bound_k = n "bound_k" 0 in
+  let* over_bound = n "over_bound" 0 in
+  let* head_k = n "head_k" 0 in
+  let* head_in = n "head_input" 0 in
+  let* uc_k = n "input_uc_k" 0 in
+  let* in_pair = n "input_pair" 0 in
+  let* snd_k = n "input_snd_k" 0 in
+  let* in_fields = n "input_fields" 0 in
+  let* id_k = n "tx_id_data_k" 0 in
+  let* id_data = n "tx_id_data" 0 in
+  let* idb_k = n "tx_id_unb_k" 0 in
+  let* id_bytes = n "tx_id_bytes" 0 in
+  let* ideq_k = n "tx_id_equals_k" 0 in
+  let* id_eq = n "tx_id_equal" 0 in
+  let* rest_k = n "index_rest_k" 0 in
+  let* rest = n "index_rest" 0 in
+  let* ix_k = n "index_data_k" 0 in
+  let* ix_data = n "index_data" 0 in
+  let* ixi_k = n "index_k" 0 in
+  let* ix = n "index" 0 in
+  let* ixeq_k = n "index_equals_k" 0 in
+  let* ix_eq = n "index_equal" 0 in
+  let* tail_k = n "tail_k" 0 in
+  let* tail = n "tail" 0 in
+  let* dec_k = n "decrement_k" 0 in
+  let* remaining2 = n "remaining2" 0 in
+  let* next_found = n "next_found" 0 in
+  let* loop = n "loop" 0 in
+  let reject_term = Cps_builder.error sp reject in
+  let advance =
+    Cps_builder.letcont sp tail_k [ tail ]
+      (Cps_builder.letcont sp dec_k [ remaining2 ]
+         (C.TApp
+            (C.TVar self, [ v sp tail; v sp remaining2; v sp next_found ]))
+         (Cps_builder.prim sp C.PSub [ v sp remaining; i sp 1 ] dec_k))
+      (Cps_builder.prim sp C.PTailList [ v sp xs ] tail_k)
+  in
+  let skip = C.TLet (next_found, v sp found, advance) in
+  (* A second occurrence of the authority reference is rejected: "exactly
+     once" is the property that makes the mint one-shot. *)
+  let on_match =
+    Cps_builder.if_ sp (v sp found) reject_term
+      (C.TLet (next_found, Cps_builder.bool sp true, advance))
+  in
+  let match_index =
+    Cps_builder.letcont sp rest_k [ rest ]
+      (Cps_builder.letcont sp ix_k [ ix_data ]
+         (Cps_builder.letcont sp ixi_k [ ix ]
+            (Cps_builder.letcont sp ixeq_k [ ix_eq ]
+               (Cps_builder.if_ sp (v sp ix_eq) on_match skip)
+               (Cps_builder.prim sp C.PEq [ v sp ix; i sp index ] ixeq_k))
+            (Cps_builder.prim sp C.PUnIData [ v sp ix_data ] ixi_k))
+         (Cps_builder.prim sp C.PHeadList [ v sp rest ] ix_k))
+      (Cps_builder.prim sp C.PTailList [ v sp in_fields ] rest_k)
+  in
+  let classify_entry =
+    Cps_builder.letcont sp head_k [ head_in ]
+      (Cps_builder.letcont sp uc_k [ in_pair ]
+         (Cps_builder.letcont sp snd_k [ in_fields ]
+            (Cps_builder.letcont sp id_k [ id_data ]
+               (Cps_builder.letcont sp idb_k [ id_bytes ]
+                  (Cps_builder.letcont sp ideq_k [ id_eq ]
+                     (Cps_builder.if_ sp (v sp id_eq) match_index skip)
+                     (Cps_builder.prim sp C.PEqualsByteString
+                        [ v sp id_bytes; bytes sp tx_id ] ideq_k))
+                  (Cps_builder.prim sp C.PUnBData [ v sp id_data ] idb_k))
+               (Cps_builder.prim sp C.PHeadList [ v sp in_fields ] id_k))
+            (Cps_builder.prim sp C.PSndPair [ v sp in_pair ] snd_k))
+         (Cps_builder.prim sp C.PUnConstrData [ v sp head_in ] uc_k))
+      (Cps_builder.prim sp C.PHeadList [ v sp xs ] head_k)
+  in
+  let walk =
+    Cps_builder.letcont sp null_k [ is_nil ]
+      (Cps_builder.if_ sp (v sp is_nil)
+         (Cps_builder.if_ sp (v sp found) success.body reject_term)
+         (Cps_builder.letcont sp bound_k [ over_bound ]
+            (Cps_builder.if_ sp (v sp over_bound) reject_term classify_entry)
+            (Cps_builder.prim sp C.PLte [ v sp remaining; i sp 0 ] bound_k)))
+      (Cps_builder.prim sp C.PNullList [ v sp xs ] null_k)
+  in
+  let fix_term =
+    C.TApp
+      (C.TValue (C.VBuiltin "fix"),
+       [ C.TApp
+           (C.TValue (C.VBuiltin "lambda"),
+            [ C.TVar self;
+              C.TApp
+                (C.TValue (C.VBuiltin "lambda"),
+                 [ C.TVar xs;
+                   C.TApp
+                     (C.TValue (C.VBuiltin "lambda"),
+                      [ C.TVar remaining;
+                        C.TApp
+                          (C.TValue (C.VBuiltin "lambda"),
+                           [ C.TVar found; walk ]) ]) ]) ]) ])
+  in
+  let run_walk =
+    Cps_builder.letcont sp list_k [ in_list ]
+      (C.TLet
+         (loop, fix_term,
+          C.TApp
+            (C.TVar loop,
+             [ v sp in_list; i sp max_inputs; Cps_builder.bool sp false ])))
+      (Cps_builder.prim sp C.PUnListData [ v sp in_data ] list_k)
+  in
+  let project_inputs =
+    Cps_builder.letcont sp ti_k [ ti ]
+      (Cps_builder.letcont sp ti_uc_k [ ti_pair ]
+         (Cps_builder.letcont sp ti_snd_k [ ti_fields ]
+            (Cps_builder.letcont sp in_k [ in_data ] run_walk
+               (Cps_builder.prim sp C.PHeadList [ v sp ti_fields ] in_k))
+            (Cps_builder.prim sp C.PSndPair [ v sp ti_pair ] ti_snd_k))
+         (Cps_builder.prim sp C.PUnConstrData [ v sp ti ] ti_uc_k))
+      (Cps_builder.prim sp C.PHeadList [ v sp c_fields ] ti_k)
+  in
+  let body =
+    Cps_builder.letcont sp c_uc_k [ c_pair ]
+      (Cps_builder.letcont sp c_snd_k [ c_fields ] project_inputs
+         (Cps_builder.prim sp C.PSndPair [ v sp c_pair ] c_snd_k))
+      (Cps_builder.prim sp C.PUnConstrData [ v sp context_var ] c_uc_k)
+  in
+  Ok
+    (finish b body
+       ~spending_guard:
+         { guard_context_var = context_var; guard_site = site;
+           guard_reject = reject; guard_purpose = Guard_minting })
+
 let dispatch_redeemer_int ~scope ~context_var ~projection_site ~first_tag
     ~first_branch_site ~(first_branch : fragment) ~second_tag
     ~second_branch_site ~(second_branch : fragment) ~dispatch_site ~reject =

@@ -46,6 +46,7 @@ val to_script_context_data :
   ?validity_lower:int ->
   ?value_encoding:value_encoding ->
   ?mint:Cabol_uplc.Uplc_ast.data ->
+  ?input_refs:(string * int) list ->
   t ->
   Cabol_uplc.Uplc_ast.data
 val of_script_context_data : Cabol_uplc.Uplc_ast.data -> (t, string) result

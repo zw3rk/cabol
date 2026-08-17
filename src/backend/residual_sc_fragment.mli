@@ -107,6 +107,29 @@ val minting_exactly_one_token :
   success:fragment ->
   (fragment, error) result
 
+(** W10-D003 / FC04 authority leg: accept iff the frozen authority reference
+    occurs among [TxInfo.inputs] exactly once.
+
+    Composed above {!minting_exactly_one_token} this gives a one-shot policy:
+    the authority reference can be consumed only once on chain, so the mint it
+    authorises cannot be repeated. A second occurrence rejects rather than
+    counting as present. Bounded by [max_inputs], and exceeding the bound
+    rejects rather than truncating.
+
+    Uses the teaching input encoding of DEF-011,
+    [Constr 0 [B tx_id; I index; TxOut]], not the ledger's [TxInInfo] wrapping
+    a [TxOutRef]. *)
+val minting_authority_input_spent :
+  scope:scope ->
+  context_var:string ->
+  tx_id:bytes ->
+  index:int ->
+  max_inputs:int ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
 (** Dispatch the live integer redeemer in ScriptContext field 1.  The teaching
     context is [Constr [txInfo; redeemer; purpose]], so this fragment performs
     one outer [UnConstrData], [SndPair], [TailList], [HeadList], and [UnIData]
