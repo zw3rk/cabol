@@ -28,12 +28,25 @@ type evidence = {
   use_site : bool;
 }
 
+(** S-02: what a finalized Spending route must prove about ScriptInfo.
+
+    Recorded by each public Spending entry point and discharged once, by
+    {!term}, as a prefix that dominates the whole body. In-context fragments
+    stay unfinalized and carry no guard, so a guard is emitted exactly once
+    per finalized program. *)
+type spending_guard = {
+  guard_context_var : string;
+  guard_site : site;
+  guard_reject : string;
+}
+
 type fragment = {
   scope : scope;
   body : C.term;
   evidence : evidence list;
   generated_names : string list;
   owner : unit ref option;
+  spending_guard : spending_guard option;
 }
 
 type decoded_context = {
@@ -316,13 +329,19 @@ let builder ?(expected_owner = None) ~(scope : scope) ~(context_var : string)
     in
     add_sites sites
 
-let finish ?(owner = None) b body =
+let finish ?(owner = None) ?spending_guard b body =
   {
     scope = b.scope;
     body;
     evidence = b.local_evidence @ b.downstream.evidence;
     generated_names = b.local_generated @ b.downstream.generated_names;
     owner;
+    (* An explicit guard belongs to this entry point; otherwise inherit, so
+       composing through a success continuation keeps the outermost guard. *)
+    spending_guard =
+      (match spending_guard with
+       | Some _ as g -> g
+       | None -> b.downstream.spending_guard);
   }
 
 let v sp name = Cps_builder.var sp name
@@ -589,7 +608,8 @@ let unit_success ~scope ~site =
       body = Cps_builder.halt sp (Cps_builder.unit sp);
       evidence = [ { name = site.stable_name; loc = site.loc; use_site = false } ];
       generated_names = [];
-      owner = None }
+      owner = None;
+      spending_guard = None }
 
 type signer_present_core_names = {
   signer_null_k : string;
@@ -771,7 +791,11 @@ let signer_present ~scope ~context_var ~pkh ~site ~reject ~success =
     wrap_context b site cn ~reject
       ~txinfo_validation:(Some txinfo_validation) ~body:core
   in
-  Ok (finish b body)
+  Ok
+    (finish b body
+       ~spending_guard:
+         { guard_context_var = context_var; guard_site = site;
+           guard_reject = reject })
 
 type dispatch_redeemer_int_core_names = {
   redeemer_int_k : string;
@@ -943,7 +967,8 @@ let dispatch_redeemer_int_in_context ~context ~first_tag ~first_branch_site
                    @ second_branch.evidence;
         generated_names = b.local_generated @ first_branch.generated_names
                           @ second_branch.generated_names;
-        owner = Some context.owner }
+        owner = Some context.owner;
+        spending_guard = None }
 
 let with_decoded_context ~scope ~context_var ~decoder_use_site
     ~stable_projection_site ~reject ~body =
@@ -960,7 +985,8 @@ let with_decoded_context ~scope ~context_var ~decoder_use_site
     { scope;
       body = Cps_builder.halt (span decoder_use_site)
         (Cps_builder.unit (span decoder_use_site));
-      evidence = []; generated_names = []; owner = None }
+      evidence = []; generated_names = []; owner = None;
+      spending_guard = None }
   in
   (* This builder is deliberately created before the callback.  Every name
      used by the outer decoder is allocated from it before [body] runs. *)
@@ -1101,7 +1127,8 @@ let with_decoded_context ~scope ~context_var ~decoder_use_site
                        @ outer_generated_evidence;
             generated_names = callback.generated_names
                               @ b.local_generated;
-            owner = None }
+            owner = None;
+            spending_guard = callback.spending_guard }
 
 (* A dispatcher has two opaque peer continuations rather than the
    downstream/success shape used by the predicate builders above.  Reserve
@@ -1371,7 +1398,13 @@ let dispatch_redeemer_int ~scope ~context_var ~projection_site ~first_tag
                    @ second_branch.evidence;
         generated_names = b.local_generated @ first_branch.generated_names
                           @ second_branch.generated_names;
-        owner = None }
+        owner = None;
+        (* S-02: the direct dispatcher is a public Spending entry point; it
+           guards at its own projection site. *)
+        spending_guard =
+          Some { guard_context_var = context_var;
+                 guard_site = projection_site;
+                 guard_reject = reject } }
 
 let validate_authorized authorized =
   let rec loop seen = function
@@ -2015,7 +2048,11 @@ let bounded_authorized_signer_count_at_least ~scope ~context_var ~authorized
     let* body =
       wrap_context b loop_site cn ~reject ~txinfo_validation:None ~body:core
     in
-    Ok (finish b body)
+    Ok
+    (finish b body
+       ~spending_guard:
+         { guard_context_var = context_var; guard_site = loop_site;
+           guard_reject = reject })
 
 let bounded_authorized_signer_count_at_least_in_context ~context ~authorized
     ~threshold ~max_signatories ~loop_site ~membership_site ~sum_site
@@ -2362,7 +2399,11 @@ let validity_starts_at_or_after ~scope ~context_var ~deadline ~site ~reject
   let* body =
     wrap_context b site cn ~reject ~txinfo_validation:None ~body:core
   in
-  Ok (finish b body)
+  Ok
+    (finish b body
+       ~spending_guard:
+         { guard_context_var = context_var; guard_site = site;
+           guard_reject = reject })
 
 type bounded_value_paid_to_at_least_core_names = {
   paid_outputs_list_k : string;
@@ -2812,11 +2853,125 @@ let bounded_value_paid_to_at_least ~scope ~context_var
     let* body =
       wrap_context b loop_site cn ~reject ~txinfo_validation:None ~body:core
     in
-    Ok (finish b body)
+    Ok
+    (finish b body
+       ~spending_guard:
+         { guard_context_var = context_var; guard_site = threshold_site;
+           guard_reject = reject })
+
+(* ------------------------------------------------------------------ *)
+(* S-02: the Spending ScriptInfo gate.                                  *)
+(* ------------------------------------------------------------------ *)
+
+(** Every name bound or referenced anywhere in [t].
+
+    The gate is emitted by {!term}, which has no builder and therefore no
+    reservation table, so its wrapper names are chosen against a census of the
+    finished term rather than against a fixed list. *)
+let term_names (t : C.term) : (string, unit) Hashtbl.t =
+  let seen = Hashtbl.create 64 in
+  let add name = if not (Hashtbl.mem seen name) then Hashtbl.add seen name () in
+  let rec walk = function
+    | C.TValue _ | C.TError _ -> ()
+    | C.TVar x -> add x
+    | C.TLet (x, a, b) -> add x; walk a; walk b
+    | C.TLetCont (k, xs, a, b) ->
+        add k; List.iter add xs; walk a; walk b
+    | C.TApp (f, xs) -> walk f; List.iter walk xs
+    | C.TContApp (k, xs) -> add k; List.iter walk xs
+    | C.TPrimApp (_, xs, k) -> add k; List.iter walk xs
+    | C.TIf (c, a, b) -> walk c; walk a; walk b
+    | C.TSelect (t, _) -> walk t
+    | C.THalt t -> walk t
+  in
+  walk t;
+  seen
+
+(** [n] distinct short names that appear nowhere in [taken]. Deterministic,
+    but never fixed-and-unchecked: a collision moves to the next candidate. *)
+let gate_names taken count =
+  let rec pick index acc remaining =
+    if remaining = 0 then List.rev acc
+    else
+      let candidate = Printf.sprintf "z%d" index in
+      if Hashtbl.mem taken candidate then pick (index + 1) acc remaining
+      else begin
+        Hashtbl.add taken candidate ();
+        pick (index + 1) (candidate :: acc) (remaining - 1)
+      end
+  in
+  pick 0 [] count
+
+(** Validate ScriptContext field 2 and then run [body] unchanged.
+
+    Extracts the ScriptInfo, requires the Spending constructor tag and exactly
+    two fields, and only then reaches [body]. The prefix dominates the body, so
+    no business logic can run before the purpose is proven. [body] is spliced
+    as an untouched subtree — nothing inside it is rewritten. *)
+let spending_gate ~sp ~context_var ~reject ~(body : C.term) =
+  match gate_names (term_names body) 24 with
+  | [ c_uc_k; c_pair; c_snd_k; c_fields; c_t1_k; c_t1; c_t2_k; c_t2;
+      si_k; si; si_uc_k; si_pair; si_tag_k; si_tag; tag_eq_k; tag_eq;
+      si_snd_k; si_fields; si_t1_k; si_t1; si_t2_k; si_t2; two_k; two ] ->
+      let reject_term = Cps_builder.error sp reject in
+      let arity =
+        Cps_builder.letcont sp two_k [ two ]
+          (Cps_builder.if_ sp (v sp two) body reject_term)
+          (Cps_builder.prim sp C.PNullList [ v sp si_t2 ] two_k)
+      in
+      let si_tails =
+        Cps_builder.letcont sp si_t1_k [ si_t1 ]
+          (Cps_builder.letcont sp si_t2_k [ si_t2 ] arity
+             (Cps_builder.prim sp C.PTailList [ v sp si_t1 ] si_t2_k))
+          (Cps_builder.prim sp C.PTailList [ v sp si_fields ] si_t1_k)
+      in
+      let si_snd =
+        Cps_builder.letcont sp si_snd_k [ si_fields ] si_tails
+          (Cps_builder.prim sp C.PSndPair [ v sp si_pair ] si_snd_k)
+      in
+      let tag_check =
+        Cps_builder.letcont sp tag_eq_k [ tag_eq ]
+          (Cps_builder.if_ sp (v sp tag_eq) si_snd reject_term)
+          (Cps_builder.prim sp C.PEq
+             [ v sp si_tag; i sp P.ScriptInfo.spending_tag ] tag_eq_k)
+      in
+      let si_tag_body =
+        Cps_builder.letcont sp si_tag_k [ si_tag ] tag_check
+          (Cps_builder.prim sp C.PFstPair [ v sp si_pair ] si_tag_k)
+      in
+      let si_uncons =
+        Cps_builder.letcont sp si_uc_k [ si_pair ] si_tag_body
+          (Cps_builder.prim sp C.PUnConstrData [ v sp si ] si_uc_k)
+      in
+      let si_head =
+        Cps_builder.letcont sp si_k [ si ] si_uncons
+          (Cps_builder.prim sp C.PHeadList [ v sp c_t2 ] si_k)
+      in
+      let c_tails =
+        Cps_builder.letcont sp c_t1_k [ c_t1 ]
+          (Cps_builder.letcont sp c_t2_k [ c_t2 ] si_head
+             (Cps_builder.prim sp C.PTailList [ v sp c_t1 ] c_t2_k))
+          (Cps_builder.prim sp C.PTailList [ v sp c_fields ] c_t1_k)
+      in
+      let c_snd =
+        Cps_builder.letcont sp c_snd_k [ c_fields ] c_tails
+          (Cps_builder.prim sp C.PSndPair [ v sp c_pair ] c_snd_k)
+      in
+      Cps_builder.letcont sp c_uc_k [ c_pair ] c_snd
+        (Cps_builder.prim sp C.PUnConstrData [ v sp context_var ] c_uc_k)
+  | _ -> body
 
 let term (fragment : fragment) =
   match fragment.owner with
-  | None -> fragment.body
+  | None -> (
+      (* S-02: discharge the recorded Spending guard exactly once, here, where
+         the program is finalized. In-context fragments never reach this. *)
+      match fragment.spending_guard with
+      | None -> fragment.body
+      | Some guard ->
+          spending_gate ~sp:(span guard.guard_site)
+            ~context_var:guard.guard_context_var ~reject:guard.guard_reject
+            ~body:fragment.body)
   | Some _ -> invalid_arg "A4G-E-UNWRAPPED-CONTEXT"
 
 let to_source_map_locs ~output_file (fragment : fragment) =

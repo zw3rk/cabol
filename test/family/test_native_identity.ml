@@ -344,7 +344,17 @@ let karda_context ~action_tag ~outputs ~signers ~validity_from =
          Fixture.data_teaching_valid_range ~lower:validity_from ();
          U.DataList signers; empty; empty; empty; empty; empty; empty; empty ])
   in
-  U.Constr (Z.zero, [ txinfo; action_tag; U.Constr (Z.zero, []) ])
+  (* S-02: a canonical Spending ScriptInfo. This was the malformed
+     [Constr 0 []], which the finalized Karda routes now reject on purpose. *)
+  let script_info =
+    U.Constr
+      (Z.of_int Cabol_common.Plutus_v3.ScriptInfo.spending_tag,
+       [ U.Constr (Z.zero, [ U.B (Bytes.of_string "family-native-identity");
+                             U.I Z.zero ]);
+         U.Constr
+           (Z.of_int Cabol_common.Plutus_v3.Maybe.nothing_tag, []) ])
+  in
+  U.Constr (Z.zero, [ txinfo; action_tag; script_info ])
 
 let karda_signer name = U.B (Bytes.of_string name)
 

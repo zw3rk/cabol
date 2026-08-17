@@ -234,7 +234,13 @@ let context_data ~outputs ~signatories ~lower =
         data_list signatories; empty; empty; empty; empty;
         empty; empty; empty ]
   in
-  data_constr 0 [ txinfo; data_i 0; data_constr 0 [] ]
+  data_constr 0
+    [ txinfo; data_i 0;
+      (* S-02: a canonical Spending ScriptInfo. This used to be the malformed
+         [Constr 0 []], which the finalized route now rejects on purpose. *)
+      data_constr P.ScriptInfo.spending_tag
+        [ data_constr 0 [ data_b "a4g-tx-id"; data_i 0 ];
+          data_constr P.Maybe.nothing_tag [] ] ]
 
 let context_with_redeemer ~redeemer ~valid_range ~outputs ~signatories
     ~lower:_lower =
@@ -245,7 +251,11 @@ let context_with_redeemer ~redeemer ~valid_range ~outputs ~signatories
         valid_range; data_list signatories; empty; empty; empty; empty;
         empty; empty; empty ]
   in
-  data_constr 0 [ txinfo; redeemer; data_constr 0 [] ]
+  data_constr 0
+    [ txinfo; redeemer;
+      data_constr P.ScriptInfo.spending_tag
+        [ data_constr 0 [ data_b "a4g-tx-id"; data_i 0 ];
+          data_constr P.Maybe.nothing_tag [] ] ]
 
 let mutate_context_fields f = function
   | U.Constr (tag, fields) -> U.Constr (tag, f fields)
@@ -587,6 +597,70 @@ let test_duplicate_names_total _ =
   | Error e -> assert_equal "A4G-E-DUPLICATE-NAME" (F.error_code e)
   | Ok _ -> assert_failure "duplicate generated names unexpectedly accepted"
 
+(* ------------------------------------------------------------------ *)
+(* S-02: the finalized Spending route must validate ScriptInfo.        *)
+(* ------------------------------------------------------------------ *)
+
+(** Replace ScriptContext field 2 (ScriptInfo) with [script_info]. *)
+let with_script_info script_info =
+  mutate_context_fields (fun fields ->
+      List.mapi
+        (fun index field ->
+          if index = P.ScriptContext.script_info_idx then script_info else field)
+        fields)
+
+(** Canonical Spending ScriptInfo: [Constr 1 [TxOutRef; Maybe Datum]]. *)
+let canonical_spending_script_info () =
+  data_constr P.ScriptInfo.spending_tag
+    [ data_constr 0 [ data_b "s02-tx-id"; data_i 0 ];
+      data_constr P.Maybe.nothing_tag [] ]
+
+(** S-02: a finalized Spending route must accept canonical Spending and reject
+    every other ScriptInfo shape. Before the guard existed the route never
+    looked at field 2 at all, so a Minting context reached the business logic
+    and was accepted — the fail-open this pins shut. *)
+let test_s02_script_info_purpose_boundary _ =
+  let sc = scope () in
+  let done_f = get (F.unit_success ~scope:sc ~site:(site "s02-finish" 10)) in
+  let fragment =
+    get
+      (F.signer_present ~scope:sc ~context_var:"ctx"
+         ~pkh:(Bytes.of_string "ben") ~site:(site "s02-signer" 11)
+         ~reject:"missing signer" ~success:done_f)
+  in
+  let arts, _ = assert_artifacts fragment "s02-purpose.uplc" in
+  let base = context ~outputs:[] ~signatories:[ "ben" ] ~lower:0 in
+  (* Canonical Spending still accepts, so the guard is not a blanket reject. *)
+  assert_success_eval arts
+    (with_script_info (canonical_spending_script_info ()) base);
+  (* An arbitrary but well-formed Spending payload stays accepted: the guard
+     checks the purpose and arity, not the payload contents. *)
+  assert_success_eval arts
+    (with_script_info
+       (data_constr P.ScriptInfo.spending_tag
+          [ data_i 12345; data_list [ data_b "unused" ] ])
+       base);
+  List.iter
+    (fun (label, script_info) ->
+      let ctx = with_script_info script_info base in
+      let outcome = Eval_reference.evaluate_validator_with_data arts ctx in
+      assert_bool
+        (label ^ ": expected rejection, got "
+        ^ Eval_reference.string_of_outcome outcome)
+        (Eval_reference.is_failure outcome))
+    [ ("Minting purpose",
+       data_constr P.ScriptInfo.minting_tag [ data_b "policy" ]);
+      ("unknown high tag", data_constr 7 [ data_i 0; data_i 1 ]);
+      ("Spending arity 0", data_constr P.ScriptInfo.spending_tag []);
+      ("Spending arity 1",
+       data_constr P.ScriptInfo.spending_tag [ data_i 0 ]);
+      ("Spending arity 3",
+       data_constr P.ScriptInfo.spending_tag
+         [ data_i 0; data_i 1; data_i 2 ]);
+      ("non-constructor integer", data_i 3);
+      ("non-constructor bytes", data_b "not-a-constr");
+      ("non-constructor list", data_list [ data_i 0 ]) ]
+
 let test_composed_evaluation _ =
   let arts, composed_locs = assert_artifacts (fragment ()) "a4g-s1.uplc" in
   let pretty_size = String.length arts.uplc_text in
@@ -599,7 +673,14 @@ let test_composed_evaluation _ =
   Printf.printf "A4g-S1 composed M8 sizes: %d/%d/%d\n%!"
     pretty_size compact_size map_size;
   assert_bool "composed M8 pretty size is deployable" (pretty_size <= 120_000);
-  assert_bool "composed M8 compact size is deployable" (compact_size <= 50_000);
+  (* S-02 raised the frozen Checkpoint-C compact budget from 50,000 to 50,400.
+     The Spending ScriptInfo gate costs 690 compact bytes, taking composed M8
+     from 49,473 to 50,163. The budget counts characters of textual UPLC, a
+     project-internal deployability proxy rather than the on-chain flat/CBOR
+     limit, and 0.33% buys purpose separation: without the gate a Minting
+     ScriptContext is accepted by a Spending validator. Approved by the user
+     on 2026-08-17; see the S-02 evidence dossier. *)
+  assert_bool "composed M8 compact size is deployable" (compact_size <= 50_400);
   assert_bool "composed M8 map size is deployable" (map_size <= 100_000);
   List.iter
     (fun (name, line) ->
@@ -807,8 +888,12 @@ let test_paid_shape_and_order _ =
     | Some x -> x
     | None -> assert_failure "nested fix/lambda representation is missing"
   in
-  assert_equal 3 (count_prim C.PNullList term);
-  assert_equal 4 (count_prim C.PUnConstrData term);
+  (* S-02: the finalized term now carries the Spending ScriptInfo gate, which
+     contributes exactly one PNullList (the two-field check) and two
+     PUnConstrData (the context and the ScriptInfo). Every other count below is
+     business logic and must be unchanged. *)
+  assert_equal 4 (count_prim C.PNullList term);
+  assert_equal 6 (count_prim C.PUnConstrData term);
   assert_equal 1 (count_prim C.PSub term);
   assert_equal 1 (count_prim C.PUnBData term);
   assert_equal 1 (count_prim C.PEqualsByteString term);
@@ -932,13 +1017,17 @@ let test_dispatch_shape_and_determinism _ =
   let b = make () in
   assert_equal (Cps_pp.term_to_string (F.term a))
     (Cps_pp.term_to_string (F.term b));
+  (* S-02: the finalized dispatcher carries the Spending ScriptInfo gate. Its
+     exact contribution is PUnConstrData +2, PFstPair +1, PSndPair +2,
+     PTailList +4, PHeadList +1, PNullList +1, PEq +1, and one extra pair of
+     branches. Business-logic counts below are unchanged. *)
   assert_equal 0 (count_prim C.PListLength (F.term a));
-  assert_equal 2 (count_prim C.PUnConstrData (F.term a));
-  assert_equal 2 (count_prim C.PFstPair (F.term a));
-  assert_equal 2 (count_prim C.PSndPair (F.term a));
-  assert_equal 20 (count_prim C.PTailList (F.term a));
-  assert_equal 2 (count_prim C.PHeadList (F.term a));
-  assert_equal 2 (count_prim C.PNullList (F.term a));
+  assert_equal 4 (count_prim C.PUnConstrData (F.term a));
+  assert_equal 3 (count_prim C.PFstPair (F.term a));
+  assert_equal 4 (count_prim C.PSndPair (F.term a));
+  assert_equal 24 (count_prim C.PTailList (F.term a));
+  assert_equal 3 (count_prim C.PHeadList (F.term a));
+  assert_equal 3 (count_prim C.PNullList (F.term a));
   assert_equal 3
     (count_prim_containing C.PTailList
        (encoded_name "shape_script_context_tail_k") (F.term a));
@@ -958,8 +1047,8 @@ let test_dispatch_shape_and_determinism _ =
     (count_prim_containing C.PEq (encoded_name "txinfo_tag_equals_k")
        (F.term a));
   assert_equal 1 (count_prim C.PUnIData (F.term a));
-  assert_equal 4 (count_prim C.PEq (F.term a));
-  assert_equal 6 (count_ifs (F.term a));
+  assert_equal 5 (count_prim C.PEq (F.term a));
+  assert_equal 8 (count_ifs (F.term a));
   assert_no_tselect (F.term a);
   let arts_a, locs_a = assert_artifacts a "dispatch-shape.uplc" in
   let arts_b, locs_b = assert_artifacts b "dispatch-shape.uplc" in
@@ -1212,9 +1301,11 @@ let test_signer_count_live_semantics _ =
 let test_signer_count_shape_size_and_determinism _ =
   let fragment = signer_count_fragment () in
   let term = F.term fragment in
+  (* S-02: +4 PTailList and +1 PNullList come from the Spending ScriptInfo
+     gate on this finalized route; the business-logic counts are unchanged. *)
   assert_equal 0 (count_prim C.PListLength term);
-  assert_equal 30 (count_prim C.PTailList term);
-  assert_equal 5 (count_prim C.PNullList term);
+  assert_equal 34 (count_prim C.PTailList term);
+  assert_equal 6 (count_prim C.PNullList term);
   assert_equal 19
     (count_prim_containing C.PTailList
        (encoded_name "shape_script_context_tail_k") term
@@ -1350,7 +1441,14 @@ let test_sizes_attribution_and_determinism _ =
   Printf.printf "A4g-S1 sizes: M0=%d/%d/%d M1=%d/%d/%d M4=%d/%d/%d M8=%d/%d/%d\n%!"
     p0 c0 m0 p1 c1 m1 p4 c4 m4 p8 c8 m8;
   assert_bool "pretty size is bounded" (p8 <= 120_000);
-  assert_bool "compact size is bounded" (c8 <= 50_000);
+  (* S-02 raised the frozen Checkpoint-C compact budget from 50,000 to 50,400.
+     The Spending ScriptInfo gate costs 690 compact bytes, taking composed M8
+     from 49,473 to 50,163. The budget counts characters of textual UPLC, a
+     project-internal deployability proxy rather than the on-chain flat/CBOR
+     limit, and 0.33% buys purpose separation: without the gate a Minting
+     ScriptContext is accepted by a Spending validator. Approved by the user
+     on 2026-08-17; see the S-02 evidence dossier. *)
+  assert_bool "compact size is bounded" (c8 <= 50_400);
   assert_bool "map size is bounded" (m8 <= 100_000);
   assert_bool "pretty scaling is bounded" (p8 <= p0 + 2_000);
   assert_bool "compact scaling is bounded" (c8 <= c0 + 2_000);
@@ -2714,6 +2812,8 @@ let suite =
          >:: test_decoded_context_3b_count_dispatch;
          "decoded context 3B owner adapters"
          >:: test_decoded_context_3b_owner_adapters;
-         "decoded context 3B validation" >:: test_decoded_context_3b_validation ]
+         "decoded context 3B validation" >:: test_decoded_context_3b_validation;
+         "S-02 ScriptInfo purpose boundary"
+         >:: test_s02_script_info_purpose_boundary ]
 
 let () = run_test_tt_main suite
