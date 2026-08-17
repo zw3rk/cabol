@@ -661,6 +661,101 @@ let test_s02_script_info_purpose_boundary _ =
       ("non-constructor bytes", data_b "not-a-constr");
       ("non-constructor list", data_list [ data_i 0 ]) ]
 
+(** Canonical Minting ScriptInfo: [Constr 0 [CurrencySymbol]]. *)
+let minting_script_info policy =
+  data_constr P.ScriptInfo.minting_tag [ data_b policy ]
+
+let minting_fragment ~policy =
+  let sc = scope () in
+  let done_f = get (F.unit_success ~scope:sc ~site:(site "mint-finish" 20)) in
+  get
+    (F.minting_policy_is ~scope:sc ~context_var:"ctx"
+       ~policy:(Bytes.of_string policy) ~site:(site "mint-policy" 21)
+       ~reject:"wrong minting policy" ~success:done_f)
+
+(** W10-D003 / S-02 Minting. The purpose boundary must hold in both
+    directions: a Minting route rejects a Spending context just as the
+    Spending routes reject a Minting one. *)
+let test_s02_minting_purpose_and_policy _ =
+  let arts, _ = assert_artifacts (minting_fragment ~policy:"policy-a") "mint.uplc" in
+  let base = context ~outputs:[] ~signatories:[ "ben" ] ~lower:0 in
+  let with_si si = with_script_info si base in
+  (* The declared policy accepts. *)
+  assert_success_eval arts (with_si (minting_script_info "policy-a"));
+  List.iter
+    (fun (label, script_info) ->
+      let outcome =
+        Eval_reference.evaluate_validator_with_data arts (with_si script_info)
+      in
+      assert_bool
+        (label ^ ": expected rejection, got "
+        ^ Eval_reference.string_of_outcome outcome)
+        (Eval_reference.is_failure outcome))
+    [ (* Policy identity: exact CurrencySymbol bytes, not a prefix or length. *)
+      ("different policy", minting_script_info "policy-b");
+      ("policy prefix", minting_script_info "policy-");
+      ("empty policy", minting_script_info "");
+      (* Purpose separation, the other direction from the Spending gate. *)
+      ("Spending purpose", canonical_spending_script_info ());
+      ("unknown high tag", data_constr 7 [ data_b "policy-a" ]);
+      (* Minting arity: exactly one field. *)
+      ("Minting arity 0", data_constr P.ScriptInfo.minting_tag []);
+      ("Minting arity 2",
+       data_constr P.ScriptInfo.minting_tag
+         [ data_b "policy-a"; data_i 1 ]);
+      (* Non-constructor ScriptInfo. *)
+      ("non-constructor integer", data_i 3);
+      ("non-constructor bytes", data_b "policy-a");
+      ("non-constructor list", data_list [ data_b "policy-a" ]) ]
+
+(** R4 requires the Minting stage to carry its own measured cap rather than
+    inheriting the Spending budget. These are the measured values plus a small
+    headroom, so drift is caught rather than absorbed. *)
+let test_s02_minting_sizes _ =
+  let arts, _ =
+    assert_artifacts (minting_fragment ~policy:"policy-a") "mint-sizes.uplc"
+  in
+  let pretty = String.length arts.uplc_text in
+  let compact =
+    Option.value ~default:0 (Option.map String.length arts.uplc_compact_text)
+  in
+  let map =
+    Option.value ~default:0 (Option.map String.length arts.source_map_v3)
+  in
+  Printf.printf "S-02 minting policy sizes: %d/%d/%d\n%!" pretty compact map;
+  assert_bool "minting pretty is positive" (pretty > 0);
+  (* Measured 2026-08-17: 5,075 / 3,973 / 3,240. Capped just above so drift is
+     caught rather than absorbed. *)
+  assert_bool "minting pretty cap" (pretty <= 5_600);
+  assert_bool "minting compact cap" (compact <= 4_400);
+  assert_bool "minting map cap" (map <= 3_600)
+
+(** The Minting route must not be satisfiable by any Spending context, and the
+    Spending route must not be satisfiable by any Minting context. Proving both
+    against the same two contexts is what makes this a separation, rather than
+    two independent checks that happen to pass. *)
+let test_s02_purposes_are_mutually_exclusive _ =
+  let minting_arts, _ =
+    assert_artifacts (minting_fragment ~policy:"policy-a") "mint-x.uplc"
+  in
+  let sc = scope () in
+  let done_f = get (F.unit_success ~scope:sc ~site:(site "x-finish" 30)) in
+  let spending_arts, _ =
+    assert_artifacts
+      (get
+         (F.signer_present ~scope:sc ~context_var:"ctx"
+            ~pkh:(Bytes.of_string "ben") ~site:(site "x-signer" 31)
+            ~reject:"missing signer" ~success:done_f))
+      "spend-x.uplc"
+  in
+  let base = context ~outputs:[] ~signatories:[ "ben" ] ~lower:0 in
+  let spending_ctx = with_script_info (canonical_spending_script_info ()) base in
+  let minting_ctx = with_script_info (minting_script_info "policy-a") base in
+  assert_success_eval spending_arts spending_ctx;
+  assert_success_eval minting_arts minting_ctx;
+  assert_failure_eval spending_arts minting_ctx;
+  assert_failure_eval minting_arts spending_ctx
+
 let test_composed_evaluation _ =
   let arts, composed_locs = assert_artifacts (fragment ()) "a4g-s1.uplc" in
   let pretty_size = String.length arts.uplc_text in
@@ -2814,6 +2909,11 @@ let suite =
          >:: test_decoded_context_3b_owner_adapters;
          "decoded context 3B validation" >:: test_decoded_context_3b_validation;
          "S-02 ScriptInfo purpose boundary"
-         >:: test_s02_script_info_purpose_boundary ]
+         >:: test_s02_script_info_purpose_boundary;
+         "S-02 Minting purpose and policy identity"
+         >:: test_s02_minting_purpose_and_policy;
+         "S-02 purposes are mutually exclusive"
+         >:: test_s02_purposes_are_mutually_exclusive;
+         "S-02 minting sizes" >:: test_s02_minting_sizes ]
 
 let () = run_test_tt_main suite

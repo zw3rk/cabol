@@ -66,6 +66,25 @@ val signer_present :
   success:fragment ->
   (fragment, error) result
 
+(** W10-D003 / S-02 Minting: accept iff the script runs for the Minting purpose
+    and its own CurrencySymbol equals [policy].
+
+    The finalized program is gated on ScriptInfo being [Constr 0] with exactly
+    one field, so this route cannot be satisfied by a Spending context, and a
+    Spending route cannot be satisfied by a Minting one. The comparison uses
+    the exact CurrencySymbol bytes projected from ScriptInfo.
+
+    This is a purpose and policy-identity check, not a complete one-shot NFT
+    policy: it does not inspect TxInfo mint or inputs. *)
+val minting_policy_is :
+  scope:scope ->
+  context_var:string ->
+  policy:bytes ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
 (** Dispatch the live integer redeemer in ScriptContext field 1.  The teaching
     context is [Constr [txInfo; redeemer; purpose]], so this fragment performs
     one outer [UnConstrData], [SndPair], [TailList], [HeadList], and [UnIData]

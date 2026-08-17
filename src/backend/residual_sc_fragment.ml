@@ -28,16 +28,24 @@ type evidence = {
   use_site : bool;
 }
 
-(** S-02: what a finalized Spending route must prove about ScriptInfo.
+(** S-02: which script purpose a finalized route claims.
 
-    Recorded by each public Spending entry point and discharged once, by
-    {!term}, as a prefix that dominates the whole body. In-context fragments
-    stay unfinalized and carry no guard, so a guard is emitted exactly once
-    per finalized program. *)
+    The gate proves the ScriptInfo constructor and arity for exactly this
+    purpose, so a Spending route rejects a Minting context and a Minting route
+    rejects a Spending one. *)
+type guard_purpose = Guard_spending | Guard_minting
+
+(** S-02: what a finalized route must prove about ScriptInfo.
+
+    Recorded by each public entry point and discharged once, by {!term}, as a
+    prefix that dominates the whole body. In-context fragments stay
+    unfinalized and carry no guard, so a guard is emitted exactly once per
+    finalized program. *)
 type spending_guard = {
   guard_context_var : string;
   guard_site : site;
   guard_reject : string;
+  guard_purpose : guard_purpose;
 }
 
 type fragment = {
@@ -795,7 +803,7 @@ let signer_present ~scope ~context_var ~pkh ~site ~reject ~success =
     (finish b body
        ~spending_guard:
          { guard_context_var = context_var; guard_site = site;
-           guard_reject = reject })
+           guard_reject = reject; guard_purpose = Guard_spending })
 
 type dispatch_redeemer_int_core_names = {
   redeemer_int_k : string;
@@ -1135,6 +1143,87 @@ let with_decoded_context ~scope ~context_var ~decoder_use_site
    all peer names before allocating local names, and retain evidence in the
    documented order: four local sites (projection, first branch, second
    branch, dispatch), first-branch evidence, then second-branch evidence. *)
+(** W10-D003 / S-02 Minting: accept iff the script is running for the Minting
+    purpose and its own CurrencySymbol equals [policy].
+
+    The gate emitted by {!term} proves the ScriptInfo is [Constr 0] with one
+    field, so this body's own walk to the policy bytes cannot be reached under
+    a Spending context. The comparison is on the exact CurrencySymbol bytes
+    projected from ScriptInfo, not on any host-supplied value.
+
+    This is the Minting counterpart of {!signer_present}: it is a purpose and
+    identity check, not a full one-shot policy. *)
+let minting_policy_is ~scope ~context_var ~policy ~site ~reject ~success =
+  let* () = validate_message "reject" reject in
+  let* b = builder ~scope ~context_var ~success [ site ] in
+  let sp = span site in
+  let* uc_k = fresh b ~role:"mint_context_unconstr_k" ~index:0 site in
+  let* pair = fresh b ~role:"mint_context_pair" ~index:0 site in
+  let* snd_k = fresh b ~role:"mint_context_snd_k" ~index:0 site in
+  let* fields = fresh b ~role:"mint_context_fields" ~index:0 site in
+  let* t1_k = fresh b ~role:"mint_context_tail_k" ~index:1 site in
+  let* t1 = fresh b ~role:"mint_context_tail" ~index:1 site in
+  let* t2_k = fresh b ~role:"mint_context_tail_k" ~index:2 site in
+  let* t2 = fresh b ~role:"mint_context_tail" ~index:2 site in
+  let* si_k = fresh b ~role:"mint_script_info_k" ~index:0 site in
+  let* si = fresh b ~role:"mint_script_info" ~index:0 site in
+  let* si_uc_k = fresh b ~role:"mint_script_info_unconstr_k" ~index:0 site in
+  let* si_pair = fresh b ~role:"mint_script_info_pair" ~index:0 site in
+  let* si_snd_k = fresh b ~role:"mint_script_info_snd_k" ~index:0 site in
+  let* si_fields = fresh b ~role:"mint_script_info_fields" ~index:0 site in
+  let* policy_k = fresh b ~role:"mint_policy_data_k" ~index:0 site in
+  let* policy_data = fresh b ~role:"mint_policy_data" ~index:0 site in
+  let* bytes_k = fresh b ~role:"mint_policy_unb_k" ~index:0 site in
+  let* policy_bytes = fresh b ~role:"mint_policy_bytes" ~index:0 site in
+  let* eq_k = fresh b ~role:"mint_policy_equals_k" ~index:0 site in
+  let* equal = fresh b ~role:"mint_policy_equal" ~index:0 site in
+  let decision =
+    Cps_builder.letcont sp eq_k [ equal ]
+      (Cps_builder.if_ sp (v sp equal) success.body
+         (Cps_builder.error sp reject))
+      (Cps_builder.prim sp C.PEqualsByteString
+         [ v sp policy_bytes; bytes sp policy ] eq_k)
+  in
+  let unwrap_policy =
+    Cps_builder.letcont sp bytes_k [ policy_bytes ] decision
+      (Cps_builder.prim sp C.PUnBData [ v sp policy_data ] bytes_k)
+  in
+  let project_policy =
+    Cps_builder.letcont sp policy_k [ policy_data ] unwrap_policy
+      (Cps_builder.prim sp C.PHeadList [ v sp si_fields ] policy_k)
+  in
+  let script_info_fields =
+    Cps_builder.letcont sp si_snd_k [ si_fields ] project_policy
+      (Cps_builder.prim sp C.PSndPair [ v sp si_pair ] si_snd_k)
+  in
+  let script_info_pair =
+    Cps_builder.letcont sp si_uc_k [ si_pair ] script_info_fields
+      (Cps_builder.prim sp C.PUnConstrData [ v sp si ] si_uc_k)
+  in
+  let script_info =
+    Cps_builder.letcont sp si_k [ si ] script_info_pair
+      (Cps_builder.prim sp C.PHeadList [ v sp t2 ] si_k)
+  in
+  let context_tails =
+    Cps_builder.letcont sp t1_k [ t1 ]
+      (Cps_builder.letcont sp t2_k [ t2 ] script_info
+         (Cps_builder.prim sp C.PTailList [ v sp t1 ] t2_k))
+      (Cps_builder.prim sp C.PTailList [ v sp fields ] t1_k)
+  in
+  let context_fields =
+    Cps_builder.letcont sp snd_k [ fields ] context_tails
+      (Cps_builder.prim sp C.PSndPair [ v sp pair ] snd_k)
+  in
+  let body =
+    Cps_builder.letcont sp uc_k [ pair ] context_fields
+      (Cps_builder.prim sp C.PUnConstrData [ v sp context_var ] uc_k)
+  in
+  Ok
+    (finish b body
+       ~spending_guard:
+         { guard_context_var = context_var; guard_site = site;
+           guard_reject = reject; guard_purpose = Guard_minting })
+
 let dispatch_redeemer_int ~scope ~context_var ~projection_site ~first_tag
     ~first_branch_site ~(first_branch : fragment) ~second_tag
     ~second_branch_site ~(second_branch : fragment) ~dispatch_site ~reject =
@@ -1404,7 +1493,8 @@ let dispatch_redeemer_int ~scope ~context_var ~projection_site ~first_tag
         spending_guard =
           Some { guard_context_var = context_var;
                  guard_site = projection_site;
-                 guard_reject = reject } }
+                 guard_reject = reject;
+                 guard_purpose = Guard_spending } }
 
 let validate_authorized authorized =
   let rec loop seen = function
@@ -2052,7 +2142,7 @@ let bounded_authorized_signer_count_at_least ~scope ~context_var ~authorized
     (finish b body
        ~spending_guard:
          { guard_context_var = context_var; guard_site = loop_site;
-           guard_reject = reject })
+           guard_reject = reject; guard_purpose = Guard_spending })
 
 let bounded_authorized_signer_count_at_least_in_context ~context ~authorized
     ~threshold ~max_signatories ~loop_site ~membership_site ~sum_site
@@ -2403,7 +2493,7 @@ let validity_starts_at_or_after ~scope ~context_var ~deadline ~site ~reject
     (finish b body
        ~spending_guard:
          { guard_context_var = context_var; guard_site = site;
-           guard_reject = reject })
+           guard_reject = reject; guard_purpose = Guard_spending })
 
 type bounded_value_paid_to_at_least_core_names = {
   paid_outputs_list_k : string;
@@ -2857,7 +2947,7 @@ let bounded_value_paid_to_at_least ~scope ~context_var
     (finish b body
        ~spending_guard:
          { guard_context_var = context_var; guard_site = threshold_site;
-           guard_reject = reject })
+           guard_reject = reject; guard_purpose = Guard_spending })
 
 (* ------------------------------------------------------------------ *)
 (* S-02: the Spending ScriptInfo gate.                                  *)
@@ -2902,28 +2992,46 @@ let gate_names taken count =
   in
   pick 0 [] count
 
+(** The ScriptInfo shape a purpose must present: constructor tag and arity.
+
+    Spending is [Constr 1 [TxOutRef; Maybe Datum]] and Minting is
+    [Constr 0 [CurrencySymbol]], so the two differ in both tag and arity and
+    neither can satisfy the other's gate. *)
+let guard_shape = function
+  | Guard_spending -> (P.ScriptInfo.spending_tag, 2)
+  | Guard_minting -> (P.ScriptInfo.minting_tag, 1)
+
 (** Validate ScriptContext field 2 and then run [body] unchanged.
 
-    Extracts the ScriptInfo, requires the Spending constructor tag and exactly
-    two fields, and only then reaches [body]. The prefix dominates the body, so
+    Extracts the ScriptInfo, requires the constructor tag and field count of
+    [purpose], and only then reaches [body]. The prefix dominates the body, so
     no business logic can run before the purpose is proven. [body] is spliced
     as an untouched subtree — nothing inside it is rewritten. *)
-let spending_gate ~sp ~context_var ~reject ~(body : C.term) =
+let spending_gate ~sp ~context_var ~reject ~purpose ~(body : C.term) =
   match gate_names (term_names body) 24 with
   | [ c_uc_k; c_pair; c_snd_k; c_fields; c_t1_k; c_t1; c_t2_k; c_t2;
       si_k; si; si_uc_k; si_pair; si_tag_k; si_tag; tag_eq_k; tag_eq;
       si_snd_k; si_fields; si_t1_k; si_t1; si_t2_k; si_t2; two_k; two ] ->
+      let expected_tag, expected_fields = guard_shape purpose in
       let reject_term = Cps_builder.error sp reject in
-      let arity =
-        Cps_builder.letcont sp two_k [ two ]
-          (Cps_builder.if_ sp (v sp two) body reject_term)
-          (Cps_builder.prim sp C.PNullList [ v sp si_t2 ] two_k)
-      in
+      (* One PTailList per expected field, then the list must be empty: that is
+         "exactly [expected_fields] fields". A short ScriptInfo fails closed on
+         the tail itself, a long one on the emptiness check. *)
       let si_tails =
-        Cps_builder.letcont sp si_t1_k [ si_t1 ]
-          (Cps_builder.letcont sp si_t2_k [ si_t2 ] arity
-             (Cps_builder.prim sp C.PTailList [ v sp si_t1 ] si_t2_k))
-          (Cps_builder.prim sp C.PTailList [ v sp si_fields ] si_t1_k)
+        let rec walk current names =
+          match names with
+          | [] ->
+              Cps_builder.letcont sp two_k [ two ]
+                (Cps_builder.if_ sp (v sp two) body reject_term)
+                (Cps_builder.prim sp C.PNullList [ v sp current ] two_k)
+          | (tail_k, tail) :: rest ->
+              Cps_builder.letcont sp tail_k [ tail ] (walk tail rest)
+                (Cps_builder.prim sp C.PTailList [ v sp current ] tail_k)
+        in
+        walk si_fields
+          (List.filteri
+             (fun index _ -> index < expected_fields)
+             [ (si_t1_k, si_t1); (si_t2_k, si_t2) ])
       in
       let si_snd =
         Cps_builder.letcont sp si_snd_k [ si_fields ] si_tails
@@ -2933,7 +3041,7 @@ let spending_gate ~sp ~context_var ~reject ~(body : C.term) =
         Cps_builder.letcont sp tag_eq_k [ tag_eq ]
           (Cps_builder.if_ sp (v sp tag_eq) si_snd reject_term)
           (Cps_builder.prim sp C.PEq
-             [ v sp si_tag; i sp P.ScriptInfo.spending_tag ] tag_eq_k)
+             [ v sp si_tag; i sp expected_tag ] tag_eq_k)
       in
       let si_tag_body =
         Cps_builder.letcont sp si_tag_k [ si_tag ] tag_check
@@ -2971,7 +3079,7 @@ let term (fragment : fragment) =
       | Some guard ->
           spending_gate ~sp:(span guard.guard_site)
             ~context_var:guard.guard_context_var ~reject:guard.guard_reject
-            ~body:fragment.body)
+            ~purpose:guard.guard_purpose ~body:fragment.body)
   | Some _ -> invalid_arg "A4G-E-UNWRAPPED-CONTEXT"
 
 let to_source_map_locs ~output_file (fragment : fragment) =
