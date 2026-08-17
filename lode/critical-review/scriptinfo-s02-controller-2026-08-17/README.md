@@ -136,18 +136,47 @@ Minting carries its own measured cap rather than inheriting the Spending
 budget, as R4 required: **5,075 pretty / 3,973 compact / 3,240 map**, capped
 just above at 5,600 / 4,400 / 3,600.
 
-### What this does not do
+### FC04 one-shot, completed the same day (`b1032773`, `69ff49ff`)
 
-`minting_policy_is` is a purpose and policy-identity check, **not a one-shot
-NFT policy**. It does not inspect `TxInfo.mint` or `TxInfo.inputs`, so it
-cannot enforce "exactly one token, quantity one, authority TxOutRef consumed".
-The `.mli` says so. W10-D003 is therefore marked **backend unblocked**, not
-closed: the four FE ports are still missing.
+`minting_policy_is` is only a purpose and identity check, so building the FE
+ports on it would have shipped a weaker check as coverage — the "fake theater"
+the FC04 SPEC explicitly warns against. The real semantics landed instead, as
+two composable legs:
+
+- **`minting_exactly_one_token`** — under the script's *own* CurrencySymbol,
+  projected from ScriptInfo rather than supplied by the caller, exactly one
+  TokenName at quantity exactly one. Unrelated policies in the same mint Value
+  are skipped, so it works in a transaction minting several policies; a second
+  entry for our own policy is rejected rather than merged.
+- **`minting_authority_input_spent`** — the frozen authority reference occurs
+  among `TxInfo.inputs` **exactly once**. Twice rejects rather than counting as
+  present, and that is precisely what makes the policy one-shot: the reference
+  can be consumed only once on chain, so the mint cannot be repeated.
+
+They compose through the existing success continuation rather than a new
+combined entry, so each stays independently testable. Both are bounded, and
+exceeding a bound rejects rather than truncating.
+
+Kernel fixtures gained `data_mint_value`, `?mint`, and `?input_refs`: without
+them the mint field was always an empty list and every input shared a
+hardcoded `in_tx`, so none of absence, wrong id, wrong index, or duplication
+was testable.
+
+A placement bug is worth recording because the RED test caught it immediately:
+in `data_txinfo_stub` the field comments *trail* their values, so the mint
+Value first went into slot 5 (`tx_certs`) instead of slot 4. The residual
+reported `unMapData: expected Data (Map _)` on the first run.
+
+**Limits, stated rather than implied:** the input encoding is the teaching
+DEF-011 `Constr 0 [B tx_id; I index; TxOut]`, not the ledger's `TxInInfo`
+wrapping a `TxOutRef`, so this matches the family substrate rather than a real
+ScriptContext. W10-D003 is **substrate complete, FE ports missing**.
 
 ## Still open
 
-- The four FC04 FE ports, and one-shot policy semantics on top of
-  `minting_policy_is`.
+- The four FC04 FE ports on top of the one-shot legs.
+- Moving the family substrate from teaching input/Value encodings to ledger
+  shapes, if real-ScriptContext fidelity is ever wanted.
 - The R4 process clauses above.
 - Whether ~212 flat bytes and ~10% CPU on every Spending validator is the right
   permanent price, or whether a cheaper encoding of the same check is worth a
