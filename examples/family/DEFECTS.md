@@ -6,10 +6,10 @@ Living matrix. **Documenting a gap is success.**
 |----|-----|------|----------|---------|----------|------------|--------|
 | W10-D001 | HIGH | all FE | FC02 | Redeemer message string eq not residual-ported on FE residual_sc_surface | SPEC + NOT-APPLICABLE | Partial signer-only ports | **open** |
 | W10-D002 | HIGH | all FE | FC03 | Multi-signer threshold count residual fold | FC03 residual programs + 2-of-3/1-of-3 observations ×4 FE; hardened matrix green | CABOL ref remains reference | **closed** |
-| W10-D003 | HIGH | all FE | FC04 | Minting purpose residual SC portfolio port missing | aiken nft_minting | CABOL ref only | **open** |
+| W10-D003 | HIGH | all FE | FC04 | Minting purpose residual SC portfolio port missing | aiken nft_minting; backend `Residual_sc_fragment.minting_policy_is` + S-02 Minting gate (2026-08-17) | CABOL ref only | **open (backend unblocked)** — the substrate had no Minting purpose at all; it now has a purpose-gated Minting route with exact policy-byte extraction. The four FE ports are still missing, and `minting_policy_is` is a purpose/identity check, not a one-shot policy (no TxInfo mint or inputs inspection). |
 | W10-D004 | HIGH | all FE | FC06 | Hash preimage residual not exposed on FE residual SC wrappers | htlc seed | CABOL ref only | **open** |
 | W10-D005 | MED | cardalog | FC00 | Always-accept via FACT/THRESHOLD residual fold, not pure unit | port.clog | acceptable teaching residual | **open** (honesty) |
-| W10-D006 | MED | karda | FC00 | Always-accept via TABLE THRESHOLD 0 residual | port.karda | acceptable teaching residual | **open** (honesty) |
+| W10-D006 | MED | karda | FC00 | Always-accept via TABLE THRESHOLD 0 residual | port.karda | acceptable teaching residual | **closed** (2026-08-17) — the tabular dialect is retired; FC00 is now `&/ ()`, the empty and-reduction, compiling to a genuine unit-halt residual rather than a threshold fold. It still stamps `[RESIDUAL-SC]` while making no ScriptContext decision; see the S-02 and R5 dossiers. |
 | W10-D007 | LOW | pascard | FC00 | Line-oriented `accept` host path (not residual SC) | port.pascard | T0 teaching | **open** (honesty) |
 | W10-D008 | MED | substrate | FC01 | Deadline constant in FE surface not residual datum project (W9-004 wontfix) | vesting ports | teaching constants | **open** |
 | **W10-D009** | **CRIT** | all FE residual_sc_surface | general | Line scanners ignore unknown/malformed lines yet may still residual-compile | ChatGPT; Wave 11 fix | hard error when residual route active | **done** (W11) |

@@ -1,10 +1,10 @@
-# S-02 closed — Spending ScriptInfo validation, implemented in-controller
+# S-02 closed — ScriptInfo purpose validation, implemented in-controller
 
 Date: 2026-08-17
 
 Controller branch: `audit/2026-06-17-findings`
 
-Commits: `792ee76f` (guard), `17921f44` (baseline re-pin)
+Commits: `792ee76f` (Spending guard), `17921f44` (baseline re-pin), `3b6373a9` (Minting purpose + route)
 
 Authority: the R4 architecture review
 ([`scriptinfo-s02-cleanroom-r4-2026-08-14`](../scriptinfo-s02-cleanroom-r4-2026-08-14/README.md)),
@@ -110,11 +110,44 @@ the fixture is canonical.
 exit 0. `make test` now fails only on the two failures that predate this work —
 the Blaster theorem goldens and `CALL Statement CPS Tests`.
 
+## Minting stage (same day, commit `3b6373a9`)
+
+R4 kept Minting separate. W10-D003 recorded what that cost: the substrate had
+**no Minting purpose at all**, so no FE could port FC04.
+
+The guard now carries the purpose it claims. Spending proves `Constr 1` with
+two fields, Minting proves `Constr 0` with one, so the two differ in both tag
+and arity and neither can satisfy the other's gate. The arity walk is driven by
+the purpose's field count instead of being hard-coded at two.
+
+`Residual_sc_fragment.minting_policy_is` is the new public entry: accept iff
+the script runs for Minting and its own CurrencySymbol equals the given policy,
+compared on the exact bytes projected from ScriptInfo rather than any
+host-supplied value — R4's "exact policy-byte extraction".
+
+Separation is proved in **both directions against the same two contexts**: the
+Spending route accepts Spending and rejects Minting; the Minting route accepts
+Minting and rejects Spending. Two independent checks that happened to pass
+would not establish that. Also covered: exact policy bytes (different policy,
+prefix, and empty all reject), Minting arity 0 and 2, unknown tags, and
+non-constructor ScriptInfo.
+
+Minting carries its own measured cap rather than inheriting the Spending
+budget, as R4 required: **5,075 pretty / 3,973 compact / 3,240 map**, capped
+just above at 5,600 / 4,400 / 3,600.
+
+### What this does not do
+
+`minting_policy_is` is a purpose and policy-identity check, **not a one-shot
+NFT policy**. It does not inspect `TxInfo.mint` or `TxInfo.inputs`, so it
+cannot enforce "exactly one token, quantity one, authority TxOutRef consumed".
+The `.mli` says so. W10-D003 is therefore marked **backend unblocked**, not
+closed: the four FE ports are still missing.
+
 ## Still open
 
-- **Minting is not started.** R4 keeps it a separate stage: it needs a public
-  typed context API, `.mli` changes, kernel fixture additions, exact
-  policy-byte extraction, and its own measured cap.
+- The four FC04 FE ports, and one-shot policy semantics on top of
+  `minting_policy_is`.
 - The R4 process clauses above.
 - Whether ~212 flat bytes and ~10% CPU on every Spending validator is the right
   permanent price, or whether a cheaper encoding of the same check is worth a
