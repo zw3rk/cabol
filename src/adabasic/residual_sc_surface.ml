@@ -22,6 +22,8 @@ type leg =
   | Paid of string * int
   (* FC02: exact redeemer message bytes. *)
   | Redeemer_message of string
+  (* FC06: frozen sha256 hashlock, hex-encoded in source. *)
+  | Redeemer_sha256 of string
 
 type count_clause = {
   threshold : int;
@@ -47,11 +49,21 @@ let strip_q s =
   if n >= 2 && s.[0] = '"' && s.[n - 1] = '"' then String.sub s 1 (n - 2)
   else s
 
+let decode_hex (value : string) : bytes option =
+  let n = String.length value in
+  if n = 0 || n mod 2 <> 0 then None
+  else
+    try
+      Some
+        (Bytes.init (n / 2) (fun index ->
+             Char.chr (int_of_string ("0x" ^ String.sub value (index * 2) 2))))
+    with _ -> None
+
 let is_reserved_authorized_token token =
   match String.uppercase_ascii token with
   | "OF" | "ACCEPT" | "REQUIRE" | "PROGRAM" | "REJECT"
   | "SIGNER_COUNT" | "HAS_SIGNER" | "TX_LOWER_BOUND" | "VALUE_PAID_TO"
-  | "MINTS_ONE" | "AUTHORITY" | "REDEEMER_MESSAGE" ->
+  | "MINTS_ONE" | "AUTHORITY" | "REDEEMER_MESSAGE" | "REDEEMER_SHA256" ->
       true
   | _ -> false
 
@@ -242,6 +254,21 @@ let parse_legs (src : string) : parse_result =
         | "REJECT" :: _, _ ->
             (* Host-fold IF/ELSE REJECT → normal AdaBasic path. *)
             ()
+        | [ "REQUIRE"; "REDEEMER_SHA256"; _ ], [ _; _; hex ] -> (
+            hit := true;
+            residual_seen := true;
+            if !mint_seen then err := Some (mint_mix ())
+            else
+              let hex = strip_q hex in
+              match decode_hex hex with
+              | Some _ ->
+                  legacy_seen := true;
+                  legs := Redeemer_sha256 hex :: !legs
+              | None ->
+                  err :=
+                    Some
+                      "residual SC surface: REDEEMER_SHA256 expects an \
+                       even-length hex digest")
         | "REQUIRE" :: "REDEEMER_MESSAGE" :: _, _ :: _ :: rest ->
             hit := true;
             residual_seen := true;
@@ -429,17 +456,34 @@ let compile_redeemer ?(residual_mode = Arts.Residual) (legs : leg list) =
       (inner, 0) legs
     |> fst
   in
+  let inner = with_signers success in
+  let hashlock =
+    List.find_map (function Redeemer_sha256 h -> Some h | _ -> None) legs
+  in
   let fragment =
     match
-      List.find_map (function Redeemer_message m -> Some m | _ -> None) legs
+      (List.find_map (function Redeemer_message m -> Some m | _ -> None) legs,
+       hashlock)
     with
-    | None -> with_signers success
-    | Some message ->
+    | Some _, Some _ ->
+        fail "REDEEMER_MESSAGE and REDEEMER_SHA256 cannot be combined"
+    | None, Some hex ->
+        let digest =
+          match decode_hex hex with
+          | Some v -> v
+          | None -> fail "REDEEMER_SHA256 digest is not valid hex"
+        in
+        get
+          (Fragment.redeemer_hash_is ~scope ~context_var:"ctx" ~digest
+             ~site:(site "fc06-hashlock" 1)
+             ~reject:"adabasic: preimage does not open the hashlock"
+             ~success:inner)
+    | None, None -> inner
+    | Some message, None ->
         get
           (Fragment.redeemer_message_is ~scope ~context_var:"ctx"
              ~message:(Bytes.of_string message) ~site:(site "fc02-redeemer" 1)
-             ~reject:"adabasic: redeemer message does not match"
-             ~success:(with_signers success))
+             ~reject:"adabasic: redeemer message does not match" ~success:inner)
   in
   let program =
     Cabol_backend.Cps_builder.program ~name:"adabasic-fc02-redeemer"
@@ -460,8 +504,11 @@ let compile_redeemer ?(residual_mode = Arts.Residual) (legs : leg list) =
   Cabol_backend.Compile.compile_from_cps config input
 
 let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) =
-  if List.exists (function Redeemer_message _ -> true | _ -> false) legs then
-    compile_redeemer ~residual_mode legs
+  if
+    List.exists
+      (function Redeemer_message _ | Redeemer_sha256 _ -> true | _ -> false)
+      legs
+  then compile_redeemer ~residual_mode legs
   else
   let signers =
     List.filter_map (function Signer p -> Some p | _ -> None) legs

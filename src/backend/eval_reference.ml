@@ -78,6 +78,7 @@ let builtin_arity = function
   | Uplc_ast.IfThenElse -> 3
   (* DEF-027: chooseList xs a b — empty → a, non-empty → b (Plutus order). *)
   | Uplc_ast.ChooseList -> 3
+  | Uplc_ast.Sha2_256 -> 1
   | Uplc_ast.HeadList | Uplc_ast.TailList | Uplc_ast.NullList
   | Uplc_ast.IData | Uplc_ast.UnIData | Uplc_ast.MkNilData
   | Uplc_ast.UnConstrData | Uplc_ast.FstPair | Uplc_ast.SndPair
@@ -176,6 +177,23 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
   | Uplc_ast.BData, [ VConst (Uplc_ast.ByteString bs) ] ->
       Ok (VConst (Uplc_ast.Data (Uplc_ast.B bs)))
   (* W6-001/003: byte and Data equality for SC address/signer residual walks. *)
+  (* W10-D004: the hashlock residuals need a real digest here, or every FC06
+     program evaluates to Unsupported and its semantics cannot be observed.
+     Delegates to Cabol_common.Sha256, which wraps digestif; no hand-rolled
+     cryptography. *)
+  | Uplc_ast.Sha2_256, [ a ] -> (
+      match a with
+      | VConst (Uplc_ast.ByteString x) ->
+          let hex = Cabol_common.Sha256.hex_bytes x in
+          let digest = Bytes.create (String.length hex / 2) in
+          String.iteri
+            (fun index _ ->
+              if index mod 2 = 0 then
+                Bytes.set digest (index / 2)
+                  (Char.chr (int_of_string ("0x" ^ String.sub hex index 2))))
+            hex;
+          Ok (VConst (Uplc_ast.ByteString digest))
+      | _ -> Error (Step_unsup "sha2_256 expects a byte string"))
   | Uplc_ast.EqualsByteString, [ a; c ] -> (
       match (a, c) with
       | VConst (Uplc_ast.ByteString x), VConst (Uplc_ast.ByteString y) ->

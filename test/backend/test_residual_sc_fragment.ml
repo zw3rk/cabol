@@ -943,6 +943,70 @@ let test_fc02_redeemer_message _ =
       ("constr redeemer", data_constr 0 [], [ "owner" ]);
       ("list redeemer", data_list [ data_b "Hello, World!" ], [ "owner" ]) ]
 
+(** W10-D004 / FC06: the hashlock opens only for a preimage whose sha256 is the
+    frozen digest, and the buyer must also have signed.
+
+    The expected digest is computed here with the same library the evaluator
+    uses, so this pins that the residual hashes on chain rather than matching a
+    constant pasted into the test. *)
+let sha256_bytes value =
+  let hex = Cabol_common.Sha256.hex_bytes value in
+  let out = Bytes.create (String.length hex / 2) in
+  String.iteri
+    (fun index _ ->
+      if index mod 2 = 0 then
+        Bytes.set out (index / 2)
+          (Char.chr (int_of_string ("0x" ^ String.sub hex index 2))))
+    hex;
+  out
+
+let fc06_fragment ~digest ~pkh =
+  let sc = scope () in
+  let done_f = get (F.unit_success ~scope:sc ~site:(site "fc06-finish" 70)) in
+  let signer =
+    get
+      (F.signer_present ~scope:sc ~context_var:"ctx" ~pkh:(Bytes.of_string pkh)
+         ~site:(site "fc06-signer" 71) ~reject:"buyer did not sign"
+         ~success:done_f)
+  in
+  get
+    (F.redeemer_hash_is ~scope:sc ~context_var:"ctx" ~digest
+       ~site:(site "fc06-hashlock" 72) ~reject:"preimage does not open the lock"
+       ~success:signer)
+
+let test_fc06_hashlock _ =
+  let preimage = Bytes.of_string "open-sesame" in
+  let digest = sha256_bytes preimage in
+  let arts, _ = assert_artifacts (fc06_fragment ~digest ~pkh:"buyer") "fc06.uplc" in
+  let ctx ~redeemer ~signatories =
+    with_script_info (canonical_spending_script_info ())
+      (mutate_context_fields
+         (fun fields -> List.mapi (fun i f -> if i = 1 then redeemer else f) fields)
+         (context ~outputs:[] ~signatories ~lower:0))
+  in
+  let as_data b = U.B b in
+  assert_success_eval arts
+    (ctx ~redeemer:(as_data preimage) ~signatories:[ "buyer" ]);
+  List.iter
+    (fun (label, redeemer, signatories) ->
+      let outcome =
+        Eval_reference.evaluate_validator_with_data arts (ctx ~redeemer ~signatories)
+      in
+      assert_bool
+        (label ^ ": expected rejection, got "
+        ^ Eval_reference.string_of_outcome outcome)
+        (Eval_reference.is_failure outcome))
+    [ (* Both conjuncts isolated. *)
+      ("right preimage but buyer absent", as_data preimage, [ "other" ]);
+      ("wrong preimage", as_data (Bytes.of_string "guess"), [ "buyer" ]);
+      ("empty preimage", as_data Bytes.empty, [ "buyer" ]);
+      ("preimage with a trailing byte",
+       as_data (Bytes.of_string "open-sesame!"), [ "buyer" ]);
+      (* Supplying the digest itself must not open the lock: the residual
+         hashes its input rather than comparing it directly. *)
+      ("digest supplied as preimage", as_data digest, [ "buyer" ]);
+      ("non-bytes redeemer", data_i 0, [ "buyer" ]) ]
+
 let test_composed_evaluation _ =
   let arts, composed_locs = assert_artifacts (fragment ()) "a4g-s1.uplc" in
   let pretty_size = String.length arts.uplc_text in
@@ -3110,6 +3174,7 @@ let suite =
          "S-02 minting one-shot composition" >:: test_s02_minting_one_shot;
          "S-02 one-shot is purpose gated"
          >:: test_s02_one_shot_is_purpose_gated;
-         "FC02 redeemer message equality" >:: test_fc02_redeemer_message ]
+         "FC02 redeemer message equality" >:: test_fc02_redeemer_message;
+         "FC06 hashlock preimage" >:: test_fc06_hashlock ]
 
 let () = run_test_tt_main suite

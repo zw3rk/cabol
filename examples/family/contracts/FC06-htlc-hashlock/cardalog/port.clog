@@ -1,0 +1,5 @@
+% FC06 HTLC hashlock — claim path: sha256(preimage) matches the frozen
+% hashlock AND the buyer signed. Digest is sha256("open-sesame").
+tx_redeemer_sha256("d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7").
+tx_signed_by(buyer).
+:- residual_sc.

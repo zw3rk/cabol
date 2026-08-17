@@ -146,6 +146,21 @@ val redeemer_message_is :
   success:fragment ->
   (fragment, error) result
 
+(** W10-D004 / FC06: accept iff [sha256(redeemer)] equals [digest].
+
+    The redeemer carries the preimage and [digest] is the frozen hashlock, so
+    the hash is computed on chain rather than compared host-side. Only the
+    digest is frozen; the preimage is whatever the spender supplies. Composes
+    with the signer legs through [success]. *)
+val redeemer_hash_is :
+  scope:scope ->
+  context_var:string ->
+  digest:bytes ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
 (** Dispatch the live integer redeemer in ScriptContext field 1.  The teaching
     context is [Constr [txInfo; redeemer; purpose]], so this fragment performs
     one outer [UnConstrData], [SndPair], [TailList], [HeadList], and [UnIData]

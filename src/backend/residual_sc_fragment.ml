@@ -1687,6 +1687,68 @@ let redeemer_message_is ~scope ~context_var ~message ~site ~reject ~success =
          { guard_context_var = context_var; guard_site = site;
            guard_reject = reject; guard_purpose = Guard_spending })
 
+(** W10-D004 / FC06: accept iff [sha256(redeemer)] equals [digest].
+
+    The redeemer carries the preimage and [digest] is the frozen hashlock, so
+    the residual computes the hash on chain rather than trusting a host-side
+    comparison. Composes with the signer legs through [success], which is how
+    FC06's claim path states "preimage opens the lock AND the buyer signed".
+
+    Only the digest is frozen; the preimage is whatever the spender supplies. *)
+let redeemer_hash_is ~scope ~context_var ~digest ~site ~reject ~success =
+  let* () = validate_message "reject" reject in
+  let* b = builder ~scope ~context_var ~success [ site ] in
+  let sp = span site in
+  let n role = fresh b ~role:("hashlock_" ^ role) ~index:0 site in
+  let* uc_k = n "ctx_uc_k" in
+  let* pair = n "ctx_pair" in
+  let* snd_k = n "ctx_snd_k" in
+  let* fields = n "ctx_fields" in
+  let* tail_k = n "tail_k" in
+  let* tail = n "tail" in
+  let* head_k = n "data_k" in
+  let* data = n "data" in
+  let* unb_k = n "unb_k" in
+  let* preimage = n "preimage" in
+  let* sha_k = n "sha_k" in
+  let* computed = n "computed" in
+  let* eq_k = n "equals_k" in
+  let* equal = n "equal" in
+  let decision =
+    Cps_builder.letcont sp eq_k [ equal ]
+      (Cps_builder.if_ sp (v sp equal) success.body
+         (Cps_builder.error sp reject))
+      (Cps_builder.prim sp C.PEqualsByteString
+         [ v sp computed; bytes sp digest ] eq_k)
+  in
+  let hash =
+    Cps_builder.letcont sp sha_k [ computed ] decision
+      (Cps_builder.prim sp C.PSha256 [ v sp preimage ] sha_k)
+  in
+  let unwrap =
+    Cps_builder.letcont sp unb_k [ preimage ] hash
+      (Cps_builder.prim sp C.PUnBData [ v sp data ] unb_k)
+  in
+  let project =
+    Cps_builder.letcont sp head_k [ data ] unwrap
+      (Cps_builder.prim sp C.PHeadList [ v sp tail ] head_k)
+  in
+  let skip_txinfo =
+    Cps_builder.letcont sp tail_k [ tail ] project
+      (Cps_builder.prim sp C.PTailList [ v sp fields ] tail_k)
+  in
+  let body =
+    Cps_builder.letcont sp uc_k [ pair ]
+      (Cps_builder.letcont sp snd_k [ fields ] skip_txinfo
+         (Cps_builder.prim sp C.PSndPair [ v sp pair ] snd_k))
+      (Cps_builder.prim sp C.PUnConstrData [ v sp context_var ] uc_k)
+  in
+  Ok
+    (finish b body
+       ~spending_guard:
+         { guard_context_var = context_var; guard_site = site;
+           guard_reject = reject; guard_purpose = Guard_spending })
+
 let dispatch_redeemer_int ~scope ~context_var ~projection_site ~first_tag
     ~first_branch_site ~(first_branch : fragment) ~second_tag
     ~second_branch_site ~(second_branch : fragment) ~dispatch_site ~reject =

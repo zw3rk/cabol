@@ -249,6 +249,52 @@ let test_fc02_karda _ =
       ("FC02 pascard", (fun s -> Cabol_pascard.Pascard.compile_source s),
        [ "contracts"; "FC02-hello-owner"; "pascard"; "port.pascard" ]) ]
 
+(** FC06 across the frontends: sha256(preimage) opens the frozen hashlock AND
+    the buyer signed. The digest is recomputed here, and supplying the digest
+    itself is a rejection vector, so a port that compares instead of hashing
+    fails. *)
+let test_fc06_all_fe _ =
+  let preimage = Bytes.of_string "open-sesame" in
+  let digest =
+    let hex = Cabol_common.Sha256.hex_bytes preimage in
+    Bytes.init (String.length hex / 2) (fun i ->
+        Char.chr (int_of_string ("0x" ^ String.sub hex (i * 2) 2)))
+  in
+  let ctx ~redeemer ~signatories =
+    match sc ~signatories ~validity_lower:0 ~output_addrs:[] with
+    | Cabol_uplc.Uplc_ast.Constr (tag, fields) ->
+        Cabol_uplc.Uplc_ast.Constr
+          (tag, List.mapi (fun i f -> if i = 1 then redeemer else f) fields)
+    | other -> other
+  in
+  let b v = Cabol_uplc.Uplc_ast.B v in
+  List.iter
+    (fun (label, compile, parts) ->
+      let a = assert_arts ~label (compile (read_file (fam_path parts))) in
+      assert_bool (label ^ " +")
+        (Eval_reference.is_unit_success
+           (eval_arts a (ctx ~redeemer:(b preimage) ~signatories:[ "buyer" ])));
+      List.iter
+        (fun (case, redeemer, signatories) ->
+          let outcome = eval_arts a (ctx ~redeemer ~signatories) in
+          assert_bool
+            (label ^ " −" ^ case ^ ": got "
+            ^ Eval_reference.string_of_outcome outcome)
+            (Eval_reference.is_failure outcome))
+        [ ("buyer absent", b preimage, [ "other" ]);
+          ("wrong preimage", b (Bytes.of_string "guess"), [ "buyer" ]);
+          ("empty preimage", b Bytes.empty, [ "buyer" ]);
+          (* Comparing rather than hashing would accept this. *)
+          ("digest as preimage", b digest, [ "buyer" ]) ])
+    [ ("FC06 karda", (fun s -> Cabol_karda.Surface.compile_auto s),
+       [ "contracts"; "FC06-htlc-hashlock"; "karda"; "port.karda" ]);
+      ("FC06 adabasic", (fun s -> Cabol_adabasic.Surface.parse_and_compile s),
+       [ "contracts"; "FC06-htlc-hashlock"; "adabasic"; "port.abas" ]);
+      ("FC06 cardalog", (fun s -> Cabol_cardalog.Surface.compile s),
+       [ "contracts"; "FC06-htlc-hashlock"; "cardalog"; "port.clog" ]);
+      ("FC06 pascard", (fun s -> Cabol_pascard.Pascard.compile_source s),
+       [ "contracts"; "FC06-htlc-hashlock"; "pascard"; "port.pascard" ]) ]
+
 let test_fc01_cardalog _ =
   let src =
     read_file
@@ -475,6 +521,7 @@ let suite =
          "FC04 karda one-shot mint" >:: test_fc04_karda;
          "FC04 one-shot mint across four FE" >:: test_fc04_all_fe;
          "FC02 hello-owner across four FE" >:: test_fc02_karda;
+         "FC06 hashlock across four FE" >:: test_fc06_all_fe;
          "FC01 claim/refund residual ×4 FE" >:: test_fc01_claim_refund_all_fe;
          "FC03 pascard multisig threshold residual" >:: test_fc03_pascard;
          "FC03 adabasic multisig threshold residual" >:: test_fc03_adabasic;

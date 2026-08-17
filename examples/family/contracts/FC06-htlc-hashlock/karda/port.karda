@@ -1,0 +1,14 @@
+% FC06 HTLC hashlock — claim path.
+%
+%   REDEEMER-SHA256 "d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7"
+%       sha256 of the redeemer preimage must equal this frozen hashlock; the
+%       hash is computed on chain, so supplying the digest itself does not open
+%       the lock
+%   ASSERT "buyer" IN SIGNERS
+%       the buyer must also have signed
+%
+% The digest above is sha256("open-sesame"). Only the digest is frozen; the
+% preimage is whatever the spender supplies.
+
+REDEEMER-SHA256 "d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7"
+ASSERT "buyer" IN SIGNERS

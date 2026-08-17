@@ -29,11 +29,23 @@ type leg =
   | Authority of string * int
   (* FC02: exact redeemer message bytes. *)
   | Redeemer_message of string
+  (* FC06: frozen sha256 hashlock, hex-encoded in source. *)
+  | Redeemer_sha256 of string
 
 type parse_result =
   | Not_residual
   | Residual of leg list
   | Residual_error of string
+
+let decode_hex (value : string) : bytes option =
+  let n = String.length value in
+  if n = 0 || n mod 2 <> 0 then None
+  else
+    try
+      Some
+        (Bytes.init (n / 2) (fun index ->
+             Char.chr (int_of_string ("0x" ^ String.sub value (index * 2) 2))))
+    with _ -> None
 
 let strip_q s =
   let n = String.length s in
@@ -134,6 +146,7 @@ let reserved_tokens =
     "require-mints-one";
     "require-authority";
     "require-tx-redeemer-message";
+    "require-tx-redeemer-sha256";
   ]
 
 let operator_tokens =
@@ -277,6 +290,7 @@ let is_residual_candidate line =
   || String.starts_with ~prefix:"require-mints-one" low
   || String.starts_with ~prefix:"require-authority" low
   || String.starts_with ~prefix:"require-tx-redeemer-message" low
+  || String.starts_with ~prefix:"require-tx-redeemer-sha256" low
 
 let is_identifier s =
   let is_alpha c =
@@ -473,6 +487,17 @@ let parse_legs (src : string) : parse_result =
               set_error
                 "residual SC surface: REJECT is not allowed (use ACCEPT; \
                  missing requirements reject on-chain)"
+          | [ a; hex ]
+            when String.lowercase_ascii a = "require-tx-redeemer-sha256" -> (
+              residual_body_started ();
+              if !err = None then
+                let hex = strip_q hex in
+                match decode_hex hex with
+                | Some _ -> legs := Redeemer_sha256 hex :: !legs
+                | None ->
+                    set_error
+                      "residual SC surface: require-tx-redeemer-sha256 expects \
+                       an even-length hex digest")
           | a :: rest
             when String.lowercase_ascii a = "require-tx-redeemer-message"
                  && rest <> [] -> (
@@ -610,7 +635,8 @@ let parse_legs (src : string) : parse_result =
             | Signer_count (_, _) -> None
             | Mint_one -> Some "require-mints-one"
             | Authority (_, _) -> Some "require-authority"
-            | Redeemer_message _ -> Some "require-tx-redeemer-message")
+            | Redeemer_message _ -> Some "require-tx-redeemer-message"
+            | Redeemer_sha256 _ -> Some "require-tx-redeemer-sha256")
           legs
       in
         if not !program_seen then
@@ -739,17 +765,33 @@ let compile_redeemer ?(residual_mode = Arts.Residual) (legs : leg list) :
       (inner, 0) legs
     |> fst
   in
+  let inner = with_signers success in
   let fragment =
     match
-      List.find_map (function Redeemer_message m -> Some m | _ -> None) legs
+      (List.find_map (function Redeemer_message m -> Some m | _ -> None) legs,
+       List.find_map (function Redeemer_sha256 h -> Some h | _ -> None) legs)
     with
-    | None -> with_signers success
-    | Some message ->
+    | Some _, Some _ ->
+        fail
+          "require-tx-redeemer-message and require-tx-redeemer-sha256 cannot \
+           be combined"
+    | None, Some hex ->
+        let digest =
+          match decode_hex hex with
+          | Some v -> v
+          | None -> fail "require-tx-redeemer-sha256 digest is not valid hex"
+        in
+        get
+          (Fragment.redeemer_hash_is ~scope ~context_var:"ctx" ~digest
+             ~site:(site "fc06-hashlock" 1)
+             ~reject:"pascard: preimage does not open the hashlock"
+             ~success:inner)
+    | None, None -> inner
+    | Some message, None ->
         get
           (Fragment.redeemer_message_is ~scope ~context_var:"ctx"
              ~message:(Bytes.of_string message) ~site:(site "fc02-redeemer" 1)
-             ~reject:"pascard: redeemer message does not match"
-             ~success:(with_signers success))
+             ~reject:"pascard: redeemer message does not match" ~success:inner)
   in
   let program =
     Cabol_backend.Cps_builder.program ~name:"pascard-fc02-redeemer"
@@ -776,7 +818,10 @@ let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) :
       (function Mint_one | Authority (_, _) -> true | _ -> false)
       legs
   then compile_mint ~residual_mode legs
-  else if List.exists (function Redeemer_message _ -> true | _ -> false) legs
+  else if
+    List.exists
+      (function Redeemer_message _ | Redeemer_sha256 _ -> true | _ -> false)
+      legs
   then compile_redeemer ~residual_mode legs
   else
   match

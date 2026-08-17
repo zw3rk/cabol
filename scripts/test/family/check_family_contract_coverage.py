@@ -29,7 +29,7 @@ EXPECTED_SEMANTIC_ROOT = "e693eb8567fd23f3b30fec0bd3f4b359a467dc344bda27e8a186d8
 MANUAL_HASHES = {
     "examples/family/README.md":"19cee48fa27cce73ca86958f729b473a28737ba30eb626863f973bc6dbc781d4",
     "examples/family/PORTFOLIO.md":"4d896726fe7f8464c38d4b5dfcf7dbd34d93cd1614e6ad492819ee33d5f661f0",
-    "examples/family/DEFECTS.md":"312932bb872646635b3fc1bc0ee841f2f2d3c500b0ba694db5ee3e03d4d2f978",
+    "examples/family/DEFECTS.md":"700b38451ffaca3cba9eba9ba512123f0937463efc38f178226f653fa6ec2fe3",
     "examples/family/EXPOSE.md":"1341fdf32695ce7389cdeae172995973b8e45ff1be67f210fca0e0ddaf719f18",
     "examples/family/contracts/FC00-always-accept/SPEC.md":"0b2f736cf0ab3721e40db5e77cda7220f40e2982d2eb06238812a3c7080be797",
     "examples/family/contracts/FC00-always-accept/STATUS.md":"baa68403aa3a7980b758f7700f2aad68e9b753983d2a17a18c6bf64e31a6ce74",
@@ -785,7 +785,7 @@ def is_karda_table(path, data):
 
 def source_rows(manifest, tracked):
     expected = source_paths(tracked); rows = manifest["source_rows"]
-    if not isinstance(rows, list) or len(rows) != 114: fail("SOURCE-ROWS")
+    if not isinstance(rows, list) or len(rows) != 118: fail("SOURCE-ROWS")
     paths, result = [], []
     for n, row in enumerate(rows):
         if not isinstance(row, list) or len(row) != 14: fail("SOURCE-WIDTH")
@@ -846,8 +846,8 @@ def check_inventory_assertion(manifest, src):
     counts = {language: 0 for language in LANG_DIR}
     for _, language, scope, _, _ in src:
         if scope == "frontend": counts[language] += 1
-    expected = {"PasCard": 50, "AdaBasic": 23, "Karda": 15, "CardaLog": 18}; assertion = manifest["inventory_assertion"]
-    if assertion.get("frontend_by_language") != expected or assertion.get("frontend_total") != 106 or assertion.get("cabol_total") != 8 or assertion.get("source_total") != 114 or assertion.get("aiken_total") != 10 or assertion.get("equality_group_total") != 8 or assertion.get("implementation_total") != 36 or assertion.get("cell_total") != 32 or counts != expected: fail("INVENTORY-ASSERTION")
+    expected = {"PasCard": 51, "AdaBasic": 24, "Karda": 16, "CardaLog": 19}; assertion = manifest["inventory_assertion"]
+    if assertion.get("frontend_by_language") != expected or assertion.get("frontend_total") != 110 or assertion.get("cabol_total") != 8 or assertion.get("source_total") != 118 or assertion.get("aiken_total") != 10 or assertion.get("equality_group_total") != 8 or assertion.get("implementation_total") != 36 or assertion.get("cell_total") != 32 or counts != expected: fail("INVENTORY-ASSERTION")
 
 
 def check_topology(manifest, src):

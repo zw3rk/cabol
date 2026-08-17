@@ -17,6 +17,8 @@ type leg =
   | Paid of string * int
   (* FC02: exact redeemer message bytes. *)
   | Redeemer_message of string
+  (* FC06: frozen sha256 hashlock, hex-encoded in source. *)
+  | Redeemer_sha256 of string
 
 type signer_count = {
   threshold : int;
@@ -36,6 +38,16 @@ type parse_result =
   | Residual_count of signer_count
   | Residual_mint of mint_facts
   | Residual_error of string
+
+let decode_hex (value : string) : bytes option =
+  let n = String.length value in
+  if n = 0 || n mod 2 <> 0 then None
+  else
+    try
+      Some
+        (Bytes.init (n / 2) (fun index ->
+             Char.chr (int_of_string ("0x" ^ String.sub value (index * 2) 2))))
+    with _ -> None
 
 let strip_q s =
   let n = String.length s in
@@ -327,6 +339,27 @@ let parse_legs (src : string) : parse_result =
                            (<tx-id>, <index>)"
               with _ ->
                 err := Some "residual SC surface: malformed authority_spent"))
+        else if String.starts_with ~prefix:"tx_redeemer_sha256(" low then (
+          match statement_body line with
+          | None -> err := Some "residual SC surface: malformed tx_redeemer_sha256"
+          | Some line_s -> (
+              try
+                hit := true;
+                if !mint_seen then err := Some (mint_mix ())
+                else
+                  let i = String.index line_s '(' in
+                  let j = String.rindex line_s ')' in
+                  let arg = String.trim (String.sub line_s (i + 1) (j - i - 1)) in
+                  let hex = strip_q arg in
+                  match decode_hex hex with
+                  | Some _ -> legs := Redeemer_sha256 hex :: !legs
+                  | None ->
+                      err :=
+                        Some
+                          "residual SC surface: tx_redeemer_sha256 expects an \
+                           even-length hex digest"
+              with _ ->
+                err := Some "residual SC surface: malformed tx_redeemer_sha256"))
         else if String.starts_with ~prefix:"tx_redeemer_message(" low then (
           match statement_body line with
           | None ->
@@ -492,17 +525,31 @@ let compile_redeemer ?(residual_mode = Arts.Residual) (legs : leg list) =
       (inner, 0) legs
     |> fst
   in
+  let inner = with_signers success in
   let fragment =
     match
-      List.find_map (function Redeemer_message m -> Some m | _ -> None) legs
+      (List.find_map (function Redeemer_message m -> Some m | _ -> None) legs,
+       List.find_map (function Redeemer_sha256 h -> Some h | _ -> None) legs)
     with
-    | None -> with_signers success
-    | Some message ->
+    | Some _, Some _ ->
+        fail "tx_redeemer_message and tx_redeemer_sha256 cannot be combined"
+    | None, Some hex ->
+        let digest =
+          match decode_hex hex with
+          | Some v -> v
+          | None -> fail "tx_redeemer_sha256 digest is not valid hex"
+        in
+        get
+          (Fragment.redeemer_hash_is ~scope ~context_var:"ctx" ~digest
+             ~site:(site "fc06-hashlock" 1)
+             ~reject:"cardalog: preimage does not open the hashlock"
+             ~success:inner)
+    | None, None -> inner
+    | Some message, None ->
         get
           (Fragment.redeemer_message_is ~scope ~context_var:"ctx"
              ~message:(Bytes.of_string message) ~site:(site "fc02-redeemer" 1)
-             ~reject:"cardalog: redeemer message does not match"
-             ~success:(with_signers success))
+             ~reject:"cardalog: redeemer message does not match" ~success:inner)
   in
   let program =
     Cabol_backend.Cps_builder.program ~name:"cardalog-fc02-redeemer"
@@ -523,8 +570,11 @@ let compile_redeemer ?(residual_mode = Arts.Residual) (legs : leg list) =
   Cabol_backend.Compile.compile_from_cps config input
 
 let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) =
-  if List.exists (function Redeemer_message _ -> true | _ -> false) legs then
-    compile_redeemer ~residual_mode legs
+  if
+    List.exists
+      (function Redeemer_message _ | Redeemer_sha256 _ -> true | _ -> false)
+      legs
+  then compile_redeemer ~residual_mode legs
   else
   let signers =
     List.filter_map (function Signer p -> Some p | _ -> None) legs

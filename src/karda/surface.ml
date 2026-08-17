@@ -162,6 +162,8 @@ type vector_sc_legs = {
   signer_count : (int * string list) option;
   redeemer_message : string option;
       (** FC02 leg: [REDEEMER-IS "<message>"], exact redeemer bytes. *)
+  redeemer_sha256 : string option;
+      (** FC06 leg: [REDEEMER-SHA256 "<hex>"], the frozen hashlock. *)
   mint_one : (int * string) option;
       (** FC04 mint leg: [MINT-ONE], with its source line and text. *)
   authority : (int * string * string * int) option;
@@ -173,6 +175,17 @@ type vector_sc_legs = {
           combined with a guard, since a conjunction that constrains nothing
           and a conjunction that constrains something are different programs. *)
 }
+
+(** Decode a lowercase/uppercase hex digest into bytes; [None] if malformed. *)
+let decode_hex (value : string) : bytes option =
+  let n = String.length value in
+  if n = 0 || n mod 2 <> 0 then None
+  else
+    try
+      Some
+        (Bytes.init (n / 2) (fun index ->
+             Char.chr (int_of_string ("0x" ^ String.sub value (index * 2) 2))))
+    with _ -> None
 
 let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
   let numbered = vector_noncomment_lines_numbered src in
@@ -231,6 +244,7 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
     let signer_count = ref None in
     let vacuous = ref false in
     let redeemer_message = ref None in
+    let redeemer_sha256 = ref None in
     let mint_one = ref None in
     let authority = ref None in
     let hit = ref false in
@@ -253,7 +267,9 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
     (* FC04 legs claim the Minting purpose, so they cannot share a program with
        Spending legs; the two guard different ScriptInfo shapes. *)
     let has_minting_legs () = !mint_one <> None || !authority <> None in
-    let has_redeemer_leg () = !redeemer_message <> None in
+    let has_redeemer_leg () =
+      !redeemer_message <> None || !redeemer_sha256 <> None
+    in
     let mint_mix_error () =
       "karda vector MINT-ONE/AUTHORITY: minting legs cannot be combined with \
        SIGNER, ASSERT ... IN SIGNERS, SIGNER-COUNT, VALID-LOWER, PAID-TO, or \
@@ -280,6 +296,29 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
                   "karda vector `&/ ()`: the empty reduction constrains \
                    nothing and cannot be combined with a guard leg"
             else vacuous := true
+          end
+          else if (match t with "REDEEMER-SHA256" :: _ -> true | _ -> false)
+          then begin
+            hit := true;
+            if !redeemer_sha256 <> None then
+              refuse := Some "karda vector REDEEMER-SHA256: multiple hashlock clauses"
+            else if has_minting_legs () then refuse := Some (mint_mix_error ())
+            else
+              match raw with
+              | [ _; quoted ] -> (
+                  let hex = strip_q quoted in
+                  match decode_hex hex with
+                  | Some _ -> redeemer_sha256 := Some hex
+                  | None ->
+                      refuse :=
+                        Some
+                          "karda vector REDEEMER-SHA256: expected an even-length \
+                           hex digest")
+              | _ ->
+                  refuse :=
+                    Some
+                      "karda vector REDEEMER-SHA256: expected `REDEEMER-SHA256 \
+                       \"<hex>\"`"
           end
           else if (match t with "REDEEMER-IS" :: _ -> true | _ -> false) then begin
             hit := true;
@@ -532,6 +571,7 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
               paid = !paid;
               signer_count = !signer_count;
               redeemer_message = !redeemer_message;
+              redeemer_sha256 = !redeemer_sha256;
               mint_one = !mint_one;
               authority = !authority;
               vacuous = !vacuous;
@@ -542,13 +582,15 @@ let parse_vector_sc (src : string) : (vector_sc, string) result =
   match parse_vector_sc_legs src with
   | Error e -> Error e
   | Ok { signers; valid; paid; signer_count; vacuous; mint_one; authority;
-         redeemer_message } -> (
+         redeemer_message; redeemer_sha256 } -> (
       match (signer_count, paid, valid, signers) with
       | _ when vacuous -> Error "karda vector `&/ ()`: no single-leg view"
       | _ when mint_one <> None || authority <> None ->
           Error "karda vector MINT-ONE/AUTHORITY: no single-leg view"
       | _ when redeemer_message <> None ->
           Error "karda vector REDEEMER-IS: no single-leg view"
+      | _ when redeemer_sha256 <> None ->
+          Error "karda vector REDEEMER-SHA256: no single-leg view"
       | Some (threshold, authorized), _, _, _ ->
           Ok (Vec_signer_count { threshold; authorized })
       | None, Some (a, n), _, _ -> Ok (Vec_paid (a, n))
@@ -681,16 +723,28 @@ let compile_redeemer_legs ~path ~residual_mode (legs : vector_sc_legs) :
       (inner, 0) legs.signers
     |> fst
   in
+  let inner = with_signers success in
   let fragment =
-    match legs.redeemer_message with
-    | None -> with_signers success
-    | Some message ->
+    match (legs.redeemer_message, legs.redeemer_sha256) with
+    | Some _, Some _ ->
+        fail "REDEEMER-IS and REDEEMER-SHA256 cannot be combined"
+    | Some message, None ->
         get
           (Fragment.redeemer_message_is ~scope ~context_var:"ctx"
              ~message:(Bytes.of_string message)
              ~site:(site "fc02-redeemer" 1)
-             ~reject:"karda: redeemer message does not match"
-             ~success:(with_signers success))
+             ~reject:"karda: redeemer message does not match" ~success:inner)
+    | None, Some hex ->
+        let digest =
+          match decode_hex hex with
+          | Some value -> value
+          | None -> fail "REDEEMER-SHA256 digest is not valid hex"
+        in
+        get
+          (Fragment.redeemer_hash_is ~scope ~context_var:"ctx" ~digest
+             ~site:(site "fc06-hashlock" 1)
+             ~reject:"karda: preimage does not open the hashlock" ~success:inner)
+    | None, None -> inner
   in
   let program =
     Cps_builder.program ~name:"karda-fc02-redeemer" ~params:[ "ctx" ]
@@ -717,7 +771,7 @@ let compile_vector_sc_legs ?(name = "Karda-vector-sc")
   let _ = name in
   if legs.mint_one <> None || legs.authority <> None then
     compile_minting_legs ~path ~residual_mode legs
-  else if legs.redeemer_message <> None then
+  else if legs.redeemer_message <> None || legs.redeemer_sha256 <> None then
     compile_redeemer_legs ~path ~residual_mode legs
   else
   if legs.vacuous then
