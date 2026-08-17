@@ -891,6 +891,58 @@ let test_s02_one_shot_is_purpose_gated _ =
     (with_script_info (canonical_spending_script_info ())
        (context ~outputs:[] ~signatories:[ "ben" ] ~lower:0))
 
+(** W10-D001 / FC02: exact redeemer message equality, composed with the signer
+    leg so the fragment states "message ok AND owner signed". *)
+let fc02_fragment ~message ~pkh =
+  let sc = scope () in
+  let done_f = get (F.unit_success ~scope:sc ~site:(site "fc02-finish" 60)) in
+  let signer =
+    get
+      (F.signer_present ~scope:sc ~context_var:"ctx" ~pkh:(Bytes.of_string pkh)
+         ~site:(site "fc02-signer" 61) ~reject:"owner did not sign"
+         ~success:done_f)
+  in
+  get
+    (F.redeemer_message_is ~scope:sc ~context_var:"ctx"
+       ~message:(Bytes.of_string message) ~site:(site "fc02-message" 62)
+       ~reject:"wrong redeemer message" ~success:signer)
+
+let test_fc02_redeemer_message _ =
+  let arts, _ =
+    assert_artifacts (fc02_fragment ~message:"Hello, World!" ~pkh:"owner")
+      "fc02.uplc"
+  in
+  let ctx ~redeemer ~signatories =
+    with_script_info (canonical_spending_script_info ())
+      (mutate_context_fields
+         (fun fields ->
+           List.mapi (fun i f -> if i = 1 then redeemer else f) fields)
+         (context ~outputs:[] ~signatories ~lower:0))
+  in
+  let hello = data_b "Hello, World!" in
+  assert_success_eval arts (ctx ~redeemer:hello ~signatories:[ "owner" ]);
+  List.iter
+    (fun (label, redeemer, signatories) ->
+      let outcome =
+        Eval_reference.evaluate_validator_with_data arts
+          (ctx ~redeemer ~signatories)
+      in
+      assert_bool
+        (label ^ ": expected rejection, got "
+        ^ Eval_reference.string_of_outcome outcome)
+        (Eval_reference.is_failure outcome))
+    [ (* Both conjuncts are load-bearing, each isolated from the other. *)
+      ("message ok but owner absent", hello, [ "other" ]);
+      ("owner signed but message missing bang", data_b "Hello, World", [ "owner" ]);
+      ("trailing NUL", data_b "Hello, World!\000", [ "owner" ]);
+      ("leading space", data_b " Hello, World!", [ "owner" ]);
+      ("empty message", data_b "", [ "owner" ]);
+      ("wrong message", data_b "Goodbye", [ "owner" ]);
+      (* A redeemer that is not a byte string at all. *)
+      ("integer redeemer", data_i 0, [ "owner" ]);
+      ("constr redeemer", data_constr 0 [], [ "owner" ]);
+      ("list redeemer", data_list [ data_b "Hello, World!" ], [ "owner" ]) ]
+
 let test_composed_evaluation _ =
   let arts, composed_locs = assert_artifacts (fragment ()) "a4g-s1.uplc" in
   let pretty_size = String.length arts.uplc_text in
@@ -3057,6 +3109,7 @@ let suite =
          >:: test_s02_minting_one_token_is_purpose_gated;
          "S-02 minting one-shot composition" >:: test_s02_minting_one_shot;
          "S-02 one-shot is purpose gated"
-         >:: test_s02_one_shot_is_purpose_gated ]
+         >:: test_s02_one_shot_is_purpose_gated;
+         "FC02 redeemer message equality" >:: test_fc02_redeemer_message ]
 
 let () = run_test_tt_main suite

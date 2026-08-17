@@ -160,6 +160,8 @@ type vector_sc_legs = {
   valid : int option;
   paid : (string * int) option;
   signer_count : (int * string list) option;
+  redeemer_message : string option;
+      (** FC02 leg: [REDEEMER-IS "<message>"], exact redeemer bytes. *)
   mint_one : (int * string) option;
       (** FC04 mint leg: [MINT-ONE], with its source line and text. *)
   authority : (int * string * string * int) option;
@@ -228,6 +230,7 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
     let paid = ref None in
     let signer_count = ref None in
     let vacuous = ref false in
+    let redeemer_message = ref None in
     let mint_one = ref None in
     let authority = ref None in
     let hit = ref false in
@@ -250,6 +253,7 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
     (* FC04 legs claim the Minting purpose, so they cannot share a program with
        Spending legs; the two guard different ScriptInfo shapes. *)
     let has_minting_legs () = !mint_one <> None || !authority <> None in
+    let has_redeemer_leg () = !redeemer_message <> None in
     let mint_mix_error () =
       "karda vector MINT-ONE/AUTHORITY: minting legs cannot be combined with \
        SIGNER, ASSERT ... IN SIGNERS, SIGNER-COUNT, VALID-LOWER, PAID-TO, or \
@@ -277,11 +281,34 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
                    nothing and cannot be combined with a guard leg"
             else vacuous := true
           end
+          else if (match t with "REDEEMER-IS" :: _ -> true | _ -> false) then begin
+            hit := true;
+            if !redeemer_message <> None then
+              refuse := Some "karda vector REDEEMER-IS: multiple redeemer clauses"
+            else if has_minting_legs () then refuse := Some (mint_mix_error ())
+            else
+              (* The message is a quoted string that may contain spaces, so it
+                 is taken from the raw line rather than from whitespace
+                 tokens. *)
+              let after =
+                trim
+                  (String.sub line 11 (String.length line - 11))
+              in
+              let n = String.length after in
+              if n >= 2 && after.[0] = '"' && after.[n - 1] = '"' then
+                redeemer_message := Some (String.sub after 1 (n - 2))
+              else
+                refuse :=
+                  Some
+                    "karda vector REDEEMER-IS: expected `REDEEMER-IS \
+                     \"<message>\"` with a quoted message"
+          end
           else if t = [ "MINT-ONE" ] then begin
             hit := true;
             if !mint_one <> None then
               refuse := Some "karda vector MINT-ONE: multiple mint clauses"
-            else if has_other_legs () || !signer_count <> None || !vacuous then
+            else if has_other_legs () || !signer_count <> None || !vacuous
+                    || has_redeemer_leg () then
               refuse := Some (mint_mix_error ())
             else mint_one := Some (lineno, line)
           end
@@ -289,7 +316,8 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
             hit := true;
             if !authority <> None then
               refuse := Some "karda vector AUTHORITY: multiple authority clauses"
-            else if has_other_legs () || !signer_count <> None || !vacuous then
+            else if has_other_legs () || !signer_count <> None || !vacuous
+                    || has_redeemer_leg () then
               refuse := Some (mint_mix_error ())
             else
               match raw with
@@ -503,6 +531,7 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
               valid = !valid;
               paid = !paid;
               signer_count = !signer_count;
+              redeemer_message = !redeemer_message;
               mint_one = !mint_one;
               authority = !authority;
               vacuous = !vacuous;
@@ -512,11 +541,14 @@ let parse_vector_sc_legs (src : string) : (vector_sc_legs, string) result =
 let parse_vector_sc (src : string) : (vector_sc, string) result =
   match parse_vector_sc_legs src with
   | Error e -> Error e
-  | Ok { signers; valid; paid; signer_count; vacuous; mint_one; authority } -> (
+  | Ok { signers; valid; paid; signer_count; vacuous; mint_one; authority;
+         redeemer_message } -> (
       match (signer_count, paid, valid, signers) with
       | _ when vacuous -> Error "karda vector `&/ ()`: no single-leg view"
       | _ when mint_one <> None || authority <> None ->
           Error "karda vector MINT-ONE/AUTHORITY: no single-leg view"
+      | _ when redeemer_message <> None ->
+          Error "karda vector REDEEMER-IS: no single-leg view"
       | Some (threshold, authorized), _, _, _ ->
           Ok (Vec_signer_count { threshold; authorized })
       | None, Some (a, n), _, _ -> Ok (Vec_paid (a, n))
@@ -613,6 +645,71 @@ let compile_minting_legs ~path ~residual_mode (legs : vector_sc_legs) :
   in
   Compile.compile_from_cps config input
 
+(** Compile the FC02 legs: exact redeemer message, conjoined with the signer
+    legs. Spending purpose, so the ScriptInfo gate proves Constr 1. *)
+let compile_redeemer_legs ~path ~residual_mode (legs : vector_sc_legs) :
+    Compile.compile_outcome =
+  let fail message = invalid_arg ("karda vector redeemer: " ^ message) in
+  let loc line =
+    { Cabol_common.Ast.filename = path; line_start = line; line_end = line;
+      col_start = 0; col_end = 0 }
+  in
+  let site name line : Fragment.site =
+    { Fragment.stable_name = name; loc = loc line }
+  in
+  let get = function
+    | Ok value -> value
+    | Error error -> fail (Fragment.error_message error)
+  in
+  if legs.valid <> None || legs.paid <> None || legs.signer_count <> None then
+    fail
+      "REDEEMER-IS composes with ASSERT ... IN SIGNERS only; VALID-LOWER, \
+       PAID-TO, and SIGNER-COUNT are not yet wired to this route";
+  let scope = get (Fragment.scope "karda-fc02-redeemer") in
+  let success =
+    get (Fragment.unit_success ~scope ~site:(site "fc02-accept" 1))
+  in
+  let with_signers inner =
+    List.fold_left
+      (fun (acc, index) pkh ->
+        ( get
+            (Fragment.signer_present ~scope ~context_var:"ctx"
+               ~pkh:(Bytes.of_string pkh)
+               ~site:(site (Printf.sprintf "fc02-signer-%d" index) (index + 1))
+               ~reject:"karda: required signer is absent" ~success:acc),
+          index + 1 ))
+      (inner, 0) legs.signers
+    |> fst
+  in
+  let fragment =
+    match legs.redeemer_message with
+    | None -> with_signers success
+    | Some message ->
+        get
+          (Fragment.redeemer_message_is ~scope ~context_var:"ctx"
+             ~message:(Bytes.of_string message)
+             ~site:(site "fc02-redeemer" 1)
+             ~reject:"karda: redeemer message does not match"
+             ~success:(with_signers success))
+  in
+  let program =
+    Cps_builder.program ~name:"karda-fc02-redeemer" ~params:[ "ctx" ]
+      ~body:(Fragment.term fragment) ()
+  in
+  let config =
+    let c = Backend_config.default () in
+    { c with language_id = "karda"; language_version = "0.0.0"; pretty = true;
+      emit_source_map = false; residual_mode = Some residual_mode }
+  in
+  let input : Backend_input.t =
+    { program; source_files = [ { path; content = None } ];
+      field_strategy = No_fields; language_id = "karda";
+      language_version = "0.0.0";
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = None }
+  in
+  Compile.compile_from_cps config input
+
 let compile_vector_sc_legs ?(name = "Karda-vector-sc")
     ?(residual_mode = Backend_artifacts.Residual)
     ?(path = "karda-surface.karda") (legs : vector_sc_legs) :
@@ -620,6 +717,8 @@ let compile_vector_sc_legs ?(name = "Karda-vector-sc")
   let _ = name in
   if legs.mint_one <> None || legs.authority <> None then
     compile_minting_legs ~path ~residual_mode legs
+  else if legs.redeemer_message <> None then
+    compile_redeemer_legs ~path ~residual_mode legs
   else
   if legs.vacuous then
     if legs.signers <> [] || legs.valid <> None || legs.paid <> None

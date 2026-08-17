@@ -1537,9 +1537,9 @@
     ],
     [
       "source-040",
-      "examples/family/contracts/FC02-hello-owner/adabasic/port_signer_only.abas",
-      86,
-      "1e471b186f8cd32de1afb31564ae6c8efbf5c1f4951636e37823f68d11758bbe",
+      "examples/family/contracts/FC02-hello-owner/adabasic/port.abas",
+      328,
+      "c776fa93a6741441a813f62bc3cc8e566fe481d4b59bc29f1d34aa20c532cc83",
       "frontend",
       "FC02",
       [
@@ -1555,9 +1555,9 @@
     ],
     [
       "source-041",
-      "examples/family/contracts/FC02-hello-owner/cardalog/port_signer_only.clog",
-      52,
-      "1330828ae2ac5630428e18a9942548331c539d7a2d0e90da06298174cd34211b",
+      "examples/family/contracts/FC02-hello-owner/cardalog/port.clog",
+      305,
+      "2550b24b8cc8d50855c41f11ec6e58c7515ef119fc2f97f3bf6ad68d774eaa1a",
       "frontend",
       "FC02",
       [
@@ -1573,12 +1573,14 @@
     ],
     [
       "source-042",
-      "examples/family/contracts/FC02-hello-owner/karda/port_signer_only.karda",
-      41,
-      "8bc30c5f9e5893166b41841cebf17793d841416a4cbd65d69dc30f163eba4d57",
+      "examples/family/contracts/FC02-hello-owner/karda/port.karda",
+      611,
+      "1c8e57062e7b27a9cba03ec90613cf5c4fed670d18f4e06209f9a6bb0f0ab75e",
       "frontend",
-      null,
-      [],
+      "FC02",
+      [
+        "hello-owner"
+      ],
       true,
       null,
       "unqualified",
@@ -1589,9 +1591,9 @@
     ],
     [
       "source-043",
-      "examples/family/contracts/FC02-hello-owner/pascard/port_signer_only.pascard",
-      187,
-      "f2bdc34313246e3d35738c8ea72e34297c78f6c0e03086da22f102418e578b10",
+      "examples/family/contracts/FC02-hello-owner/pascard/port.pascard",
+      383,
+      "4a416e3ac980bd2250a8cef13f5724a2f49ed7f3a569f7b6467c0967aedffbd7",
       "frontend",
       "FC02",
       [

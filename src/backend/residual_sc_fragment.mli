@@ -130,6 +130,22 @@ val minting_authority_input_spent :
   success:fragment ->
   (fragment, error) result
 
+(** W10-D001 / FC02: accept iff the ScriptContext redeemer is exactly
+    [message].
+
+    Compares the exact bytes of ScriptContext field 1, so a prefix, a suffix, a
+    differing byte, or a redeemer that is not a byte string all reject. Composes
+    with the signer legs through [success], which is how FC02 states "message
+    ok AND owner signed". *)
+val redeemer_message_is :
+  scope:scope ->
+  context_var:string ->
+  message:bytes ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
 (** Dispatch the live integer redeemer in ScriptContext field 1.  The teaching
     context is [Constr [txInfo; redeemer; purpose]], so this fragment performs
     one outer [UnConstrData], [SndPair], [TailList], [HeadList], and [UnIData]

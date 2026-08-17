@@ -27,6 +27,8 @@ type leg =
      share a program with the Spending legs above. *)
   | Mint_one
   | Authority of string * int
+  (* FC02: exact redeemer message bytes. *)
+  | Redeemer_message of string
 
 type parse_result =
   | Not_residual
@@ -131,6 +133,7 @@ let reserved_tokens =
     "require-tx-value-paid-to";
     "require-mints-one";
     "require-authority";
+    "require-tx-redeemer-message";
   ]
 
 let operator_tokens =
@@ -273,6 +276,7 @@ let is_residual_candidate line =
   (* FC04 minting legs are residual SC too, though they name no tx_ field. *)
   || String.starts_with ~prefix:"require-mints-one" low
   || String.starts_with ~prefix:"require-authority" low
+  || String.starts_with ~prefix:"require-tx-redeemer-message" low
 
 let is_identifier s =
   let is_alpha c =
@@ -469,6 +473,23 @@ let parse_legs (src : string) : parse_result =
               set_error
                 "residual SC surface: REJECT is not allowed (use ACCEPT; \
                  missing requirements reject on-chain)"
+          | a :: rest
+            when String.lowercase_ascii a = "require-tx-redeemer-message"
+                 && rest <> [] -> (
+              residual_body_started ();
+              if !err = None then
+                (* Quoted, possibly containing spaces, so rebuilt from the
+                   remaining tokens rather than taken as a single one. *)
+                let joined = String.trim (String.concat " " rest) in
+                let n = String.length joined in
+                if n >= 2
+                   && ((joined.[0] = '"' && joined.[n - 1] = '"')
+                      || (joined.[0] = '\'' && joined.[n - 1] = '\''))
+                then legs := Redeemer_message (String.sub joined 1 (n - 2)) :: !legs
+                else
+                  set_error
+                    "residual SC surface: require-tx-redeemer-message expects \
+                     a quoted message")
           | [ a ] when String.lowercase_ascii a = "require-mints-one" ->
               residual_body_started ();
               if !err = None then legs := Mint_one :: !legs
@@ -588,7 +609,8 @@ let parse_legs (src : string) : parse_result =
             | Paid _ -> Some "require-tx-value-paid-to"
             | Signer_count (_, _) -> None
             | Mint_one -> Some "require-mints-one"
-            | Authority (_, _) -> Some "require-authority")
+            | Authority (_, _) -> Some "require-authority"
+            | Redeemer_message _ -> Some "require-tx-redeemer-message")
           legs
       in
         if not !program_seen then
@@ -678,6 +700,75 @@ let compile_mint ?(residual_mode = Arts.Residual) (legs : leg list) :
   in
   Cabol_backend.Compile.compile_from_cps config input
 
+(** FC02: exact redeemer message conjoined with the signer legs. *)
+let compile_redeemer ?(residual_mode = Arts.Residual) (legs : leg list) :
+    Cabol_backend.Compile.compile_outcome =
+  let module Fragment = Cabol_backend.Residual_sc_fragment in
+  let fail m = invalid_arg ("pascard residual SC redeemer: " ^ m) in
+  let loc line =
+    { Cabol_common.Ast.filename = "pascard-residual-sc.pascard";
+      line_start = line; line_end = line; col_start = 0; col_end = 0 }
+  in
+  let site name line : Fragment.site =
+    { Fragment.stable_name = name; loc = loc line }
+  in
+  let get = function Ok v -> v | Error e -> fail (Fragment.error_message e) in
+  if
+    List.exists
+      (function Valid _ | Paid _ | Signer_count (_, _) -> true | _ -> false)
+      legs
+  then
+    fail
+      "require-tx-redeemer-message composes with require-tx-signed-by only; \
+       lower-bound, value-paid-to, and signer-count are not yet wired to this \
+       route";
+  let scope = get (Fragment.scope "pascard-fc02-redeemer") in
+  let success = get (Fragment.unit_success ~scope ~site:(site "fc02-accept" 1)) in
+  let with_signers inner =
+    List.fold_left
+      (fun (acc, i) leg ->
+        match leg with
+        | Signer pkh ->
+            ( get
+                (Fragment.signer_present ~scope ~context_var:"ctx"
+                   ~pkh:(Bytes.of_string pkh)
+                   ~site:(site (Printf.sprintf "fc02-signer-%d" i) (i + 1))
+                   ~reject:"pascard: required signer is absent" ~success:acc),
+              i + 1 )
+        | _ -> (acc, i))
+      (inner, 0) legs
+    |> fst
+  in
+  let fragment =
+    match
+      List.find_map (function Redeemer_message m -> Some m | _ -> None) legs
+    with
+    | None -> with_signers success
+    | Some message ->
+        get
+          (Fragment.redeemer_message_is ~scope ~context_var:"ctx"
+             ~message:(Bytes.of_string message) ~site:(site "fc02-redeemer" 1)
+             ~reject:"pascard: redeemer message does not match"
+             ~success:(with_signers success))
+  in
+  let program =
+    Cabol_backend.Cps_builder.program ~name:"pascard-fc02-redeemer"
+      ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
+  in
+  let config =
+    let c = Cabol_backend.Backend_config.default () in
+    { c with language_id = "pascard"; language_version = "0.1.0-rc1";
+      pretty = true; emit_source_map = false;
+      residual_mode = Some residual_mode }
+  in
+  let input : Cabol_backend.Backend_input.t =
+    { program; source_files = []; field_strategy = No_fields;
+      language_id = "pascard"; language_version = "0.1.0-rc1";
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = None }
+  in
+  Cabol_backend.Compile.compile_from_cps config input
+
 let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) :
     Cabol_backend.Compile.compile_outcome =
   if
@@ -685,6 +776,8 @@ let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) :
       (function Mint_one | Authority (_, _) -> true | _ -> false)
       legs
   then compile_mint ~residual_mode legs
+  else if List.exists (function Redeemer_message _ -> true | _ -> false) legs
+  then compile_redeemer ~residual_mode legs
   else
   match
     List.find_map

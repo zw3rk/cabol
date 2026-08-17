@@ -1,0 +1,8 @@
+# FC02 hello-owner — redeemer message is exactly "Hello, World!" AND owner signed.
+# residual_mode: Residual  stamp=[RESIDUAL-SC]
+# Both conjuncts are in one residual, so either failing rejects on chain.
+# Supersedes port_signer_only.pascard, which proved only half the policy.
+program FamilyHelloOwner
+require-tx-redeemer-message "Hello, World!"
+require-tx-signed-by owner
+accept

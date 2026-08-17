@@ -4,7 +4,7 @@ Living matrix. **Documenting a gap is success.**
 
 | ID | Sev | Lang | Contract | Symptom | Evidence | Workaround | Status |
 |----|-----|------|----------|---------|----------|------------|--------|
-| W10-D001 | HIGH | all FE | FC02 | Redeemer message string eq not residual-ported on FE residual_sc_surface | SPEC + NOT-APPLICABLE | Partial signer-only ports | **open** |
+| W10-D001 | HIGH | all FE | FC02 | Redeemer message string eq not residual-ported on FE residual_sc_surface | backend `redeemer_message_is`; four FE ports evaluated on shared vectors (2026-08-17) | — | **closed** — all four frontends now carry a full FC02 source proving both conjuncts in one residual: the redeemer is exactly the expected bytes AND the owner signed. The signer-only partials are superseded and removed. |
 | W10-D002 | HIGH | all FE | FC03 | Multi-signer threshold count residual fold | FC03 residual programs + 2-of-3/1-of-3 observations ×4 FE; hardened matrix green | CABOL ref remains reference | **closed** |
 | W10-D003 | HIGH | all FE | FC04 | Minting purpose residual SC portfolio port missing | backend Minting gate + `minting_exactly_one_token` + `minting_authority_input_spent`; four FE ports evaluated on shared vectors (2026-08-17) | — | **closed** — all four frontends now carry an FC04 one-shot minting source that decides on chain: the authority reference must be consumed exactly once and exactly one TokenName minted under the script's own CurrencySymbol at quantity one. Residual limit: the input encoding is the teaching DEF-011 shape, not the ledger's TxInInfo/TxOutRef. |
 | W10-D004 | HIGH | all FE | FC06 | Hash preimage residual not exposed on FE residual SC wrappers | htlc seed | CABOL ref only | **open** |

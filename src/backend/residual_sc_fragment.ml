@@ -1632,6 +1632,61 @@ let minting_authority_input_spent ~scope ~context_var ~tx_id ~index ~max_inputs
          { guard_context_var = context_var; guard_site = site;
            guard_reject = reject; guard_purpose = Guard_minting })
 
+(** W10-D001 / FC02: accept iff the ScriptContext redeemer is exactly
+    [message].
+
+    ScriptContext field 1 is the redeemer. This compares the exact bytes, so a
+    prefix, a suffix, a differing byte, or a redeemer that is not a byte string
+    at all all reject. It composes with the signer legs through the success
+    continuation, which is how FC02 states "message ok AND owner signed". *)
+let redeemer_message_is ~scope ~context_var ~message ~site ~reject ~success =
+  let* () = validate_message "reject" reject in
+  let* b = builder ~scope ~context_var ~success [ site ] in
+  let sp = span site in
+  let n role = fresh b ~role:("redeemer_" ^ role) ~index:0 site in
+  let* uc_k = n "ctx_uc_k" in
+  let* pair = n "ctx_pair" in
+  let* snd_k = n "ctx_snd_k" in
+  let* fields = n "ctx_fields" in
+  let* tail_k = n "tail_k" in
+  let* tail = n "tail" in
+  let* head_k = n "data_k" in
+  let* data = n "data" in
+  let* unb_k = n "unb_k" in
+  let* value = n "bytes" in
+  let* eq_k = n "equals_k" in
+  let* equal = n "equal" in
+  let decision =
+    Cps_builder.letcont sp eq_k [ equal ]
+      (Cps_builder.if_ sp (v sp equal) success.body
+         (Cps_builder.error sp reject))
+      (Cps_builder.prim sp C.PEqualsByteString
+         [ v sp value; bytes sp message ] eq_k)
+  in
+  let unwrap =
+    Cps_builder.letcont sp unb_k [ value ] decision
+      (Cps_builder.prim sp C.PUnBData [ v sp data ] unb_k)
+  in
+  let project =
+    Cps_builder.letcont sp head_k [ data ] unwrap
+      (Cps_builder.prim sp C.PHeadList [ v sp tail ] head_k)
+  in
+  let skip_txinfo =
+    Cps_builder.letcont sp tail_k [ tail ] project
+      (Cps_builder.prim sp C.PTailList [ v sp fields ] tail_k)
+  in
+  let body =
+    Cps_builder.letcont sp uc_k [ pair ]
+      (Cps_builder.letcont sp snd_k [ fields ] skip_txinfo
+         (Cps_builder.prim sp C.PSndPair [ v sp pair ] snd_k))
+      (Cps_builder.prim sp C.PUnConstrData [ v sp context_var ] uc_k)
+  in
+  Ok
+    (finish b body
+       ~spending_guard:
+         { guard_context_var = context_var; guard_site = site;
+           guard_reject = reject; guard_purpose = Guard_spending })
+
 let dispatch_redeemer_int ~scope ~context_var ~projection_site ~first_tag
     ~first_branch_site ~(first_branch : fragment) ~second_tag
     ~second_branch_site ~(second_branch : fragment) ~dispatch_site ~reject =

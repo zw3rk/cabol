@@ -20,6 +20,8 @@ type leg =
   | Signer of string
   | Valid of int
   | Paid of string * int
+  (* FC02: exact redeemer message bytes. *)
+  | Redeemer_message of string
 
 type count_clause = {
   threshold : int;
@@ -49,7 +51,7 @@ let is_reserved_authorized_token token =
   match String.uppercase_ascii token with
   | "OF" | "ACCEPT" | "REQUIRE" | "PROGRAM" | "REJECT"
   | "SIGNER_COUNT" | "HAS_SIGNER" | "TX_LOWER_BOUND" | "VALUE_PAID_TO"
-  | "MINTS_ONE" | "AUTHORITY" ->
+  | "MINTS_ONE" | "AUTHORITY" | "REDEEMER_MESSAGE" ->
       true
   | _ -> false
 
@@ -240,6 +242,23 @@ let parse_legs (src : string) : parse_result =
         | "REJECT" :: _, _ ->
             (* Host-fold IF/ELSE REJECT → normal AdaBasic path. *)
             ()
+        | "REQUIRE" :: "REDEEMER_MESSAGE" :: _, _ :: _ :: rest ->
+            hit := true;
+            residual_seen := true;
+            if !mint_seen then err := Some (mint_mix ())
+            else
+              (* The message is quoted and may contain spaces, so it is taken
+                 from the remaining raw tokens rather than a single one. *)
+              let joined = String.trim (String.concat " " rest) in
+              let n = String.length joined in
+              if n >= 2 && joined.[0] = '"' && joined.[n - 1] = '"' then (
+                legacy_seen := true;
+                legs := Redeemer_message (String.sub joined 1 (n - 2)) :: !legs)
+              else
+                err :=
+                  Some
+                    "residual SC surface: REDEEMER_MESSAGE expects a quoted \
+                     message"
         | [ "REQUIRE"; "MINTS_ONE" ], _ ->
             hit := true;
             residual_seen := true;
@@ -376,7 +395,74 @@ let parse_legs (src : string) : parse_result =
             Residual_error "residual SC surface: residual keywords but no valid legs"
         | None -> Not_residual
 
+(** FC02: exact redeemer message conjoined with the signer legs, via the
+    fragment API (the pred API has no redeemer check). *)
+let compile_redeemer ?(residual_mode = Arts.Residual) (legs : leg list) =
+  let module Fragment = Cabol_backend.Residual_sc_fragment in
+  let fail m = invalid_arg ("adabasic residual SC redeemer: " ^ m) in
+  let loc line =
+    { Cabol_common.Ast.filename = "adabasic-residual-sc.abas";
+      line_start = line; line_end = line; col_start = 0; col_end = 0 }
+  in
+  let site name line : Fragment.site =
+    { Fragment.stable_name = name; loc = loc line }
+  in
+  let get = function Ok v -> v | Error e -> fail (Fragment.error_message e) in
+  if List.exists (function Valid _ | Paid _ -> true | _ -> false) legs then
+    fail
+      "REDEEMER_MESSAGE composes with HAS_SIGNER only; TX_LOWER_BOUND and \
+       VALUE_PAID_TO are not yet wired to this route";
+  let scope = get (Fragment.scope "adabasic-fc02-redeemer") in
+  let success = get (Fragment.unit_success ~scope ~site:(site "fc02-accept" 1)) in
+  let with_signers inner =
+    List.fold_left
+      (fun (acc, i) leg ->
+        match leg with
+        | Signer pkh ->
+            ( get
+                (Fragment.signer_present ~scope ~context_var:"ctx"
+                   ~pkh:(Bytes.of_string pkh)
+                   ~site:(site (Printf.sprintf "fc02-signer-%d" i) (i + 1))
+                   ~reject:"adabasic: required signer is absent" ~success:acc),
+              i + 1 )
+        | _ -> (acc, i))
+      (inner, 0) legs
+    |> fst
+  in
+  let fragment =
+    match
+      List.find_map (function Redeemer_message m -> Some m | _ -> None) legs
+    with
+    | None -> with_signers success
+    | Some message ->
+        get
+          (Fragment.redeemer_message_is ~scope ~context_var:"ctx"
+             ~message:(Bytes.of_string message) ~site:(site "fc02-redeemer" 1)
+             ~reject:"adabasic: redeemer message does not match"
+             ~success:(with_signers success))
+  in
+  let program =
+    Cabol_backend.Cps_builder.program ~name:"adabasic-fc02-redeemer"
+      ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
+  in
+  let config =
+    let c = Cabol_backend.Backend_config.default () in
+    { c with language_id = "adabasic"; language_version = "0.0.0";
+      pretty = true; emit_source_map = false;
+      residual_mode = Some residual_mode }
+  in
+  let input : Cabol_backend.Backend_input.t =
+    { program; source_files = []; field_strategy = No_fields;
+      language_id = "adabasic"; language_version = "0.0.0";
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = None }
+  in
+  Cabol_backend.Compile.compile_from_cps config input
+
 let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) =
+  if List.exists (function Redeemer_message _ -> true | _ -> false) legs then
+    compile_redeemer ~residual_mode legs
+  else
   let signers =
     List.filter_map (function Signer p -> Some p | _ -> None) legs
   in

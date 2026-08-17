@@ -203,6 +203,52 @@ let test_fc04_all_fe _ =
       ("FC04 pascard", (fun s -> Cabol_pascard.Pascard.compile_source s),
        [ "contracts"; "FC04-nft-mint-one-shot"; "pascard"; "port.pascard" ]) ]
 
+(** FC02 across the frontends: exact redeemer message AND owner signed. The
+    two conjuncts are isolated, so a port that proves only one fails. *)
+let test_fc02_all_fe ports =
+  let ctx ~redeemer ~signatories =
+    let base = sc ~signatories ~validity_lower:0 ~output_addrs:[] in
+    match base with
+    | Cabol_uplc.Uplc_ast.Constr (tag, fields) ->
+        Cabol_uplc.Uplc_ast.Constr
+          (tag, List.mapi (fun i f -> if i = 1 then redeemer else f) fields)
+    | other -> other
+  in
+  let hello = Cabol_uplc.Uplc_ast.B (Bytes.of_string "Hello, World!") in
+  List.iter
+    (fun (label, compile, parts) ->
+      let a = assert_arts ~label (compile (read_file (fam_path parts))) in
+      assert_bool (label ^ " +")
+        (Eval_reference.is_unit_success
+           (eval_arts a (ctx ~redeemer:hello ~signatories:[ "owner" ])));
+      List.iter
+        (fun (case, redeemer, signatories) ->
+          assert_bool
+            (label ^ " −" ^ case)
+            (Eval_reference.is_failure
+               (eval_arts a (ctx ~redeemer ~signatories))))
+        [ ("owner absent", hello, [ "other" ]);
+          ("missing bang",
+           Cabol_uplc.Uplc_ast.B (Bytes.of_string "Hello, World"), [ "owner" ]);
+          ("wrong message",
+           Cabol_uplc.Uplc_ast.B (Bytes.of_string "Goodbye"), [ "owner" ]);
+          ("empty message",
+           Cabol_uplc.Uplc_ast.B (Bytes.of_string ""), [ "owner" ]);
+          ("non-bytes redeemer",
+           Cabol_uplc.Uplc_ast.I Z.zero, [ "owner" ]) ])
+    ports
+
+let test_fc02_karda _ =
+  test_fc02_all_fe
+    [ ("FC02 karda", (fun s -> Cabol_karda.Surface.compile_auto s),
+       [ "contracts"; "FC02-hello-owner"; "karda"; "port.karda" ]);
+      ("FC02 adabasic", (fun s -> Cabol_adabasic.Surface.parse_and_compile s),
+       [ "contracts"; "FC02-hello-owner"; "adabasic"; "port.abas" ]);
+      ("FC02 cardalog", (fun s -> Cabol_cardalog.Surface.compile s),
+       [ "contracts"; "FC02-hello-owner"; "cardalog"; "port.clog" ]);
+      ("FC02 pascard", (fun s -> Cabol_pascard.Pascard.compile_source s),
+       [ "contracts"; "FC02-hello-owner"; "pascard"; "port.pascard" ]) ]
+
 let test_fc01_cardalog _ =
   let src =
     read_file
@@ -428,6 +474,7 @@ let suite =
          "FC01 karda vesting residual −/+" >:: test_fc01_karda;
          "FC04 karda one-shot mint" >:: test_fc04_karda;
          "FC04 one-shot mint across four FE" >:: test_fc04_all_fe;
+         "FC02 hello-owner across four FE" >:: test_fc02_karda;
          "FC01 claim/refund residual ×4 FE" >:: test_fc01_claim_refund_all_fe;
          "FC03 pascard multisig threshold residual" >:: test_fc03_pascard;
          "FC03 adabasic multisig threshold residual" >:: test_fc03_adabasic;

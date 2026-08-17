@@ -1,0 +1,13 @@
+% FC02 hello-owner — accept iff the redeemer message is exactly
+% "Hello, World!" AND the owner signed.
+%
+%   REDEEMER-IS "Hello, World!"   exact bytes of ScriptContext field 1; a
+%                                 prefix, a suffix, a differing byte, or a
+%                                 non-byte-string redeemer all reject
+%   ASSERT "owner" IN SIGNERS     owner credential is among the signatories
+%
+% Both legs are conjoined in one residual, so either one failing rejects.
+% This supersedes port_signer_only.karda, which proved only half the policy.
+
+REDEEMER-IS "Hello, World!"
+ASSERT "owner" IN SIGNERS
