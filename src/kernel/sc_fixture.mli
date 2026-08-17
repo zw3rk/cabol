@@ -45,9 +45,17 @@ val to_script_context_data :
   ?signatories:string list ->
   ?validity_lower:int ->
   ?value_encoding:value_encoding ->
+  ?mint:Cabol_uplc.Uplc_ast.data ->
   t ->
   Cabol_uplc.Uplc_ast.data
 val of_script_context_data : Cabol_uplc.Uplc_ast.data -> (t, string) result
+
+(** Plutus-shaped mint Value: [Map CurrencySymbol (Map TokenName Integer)].
+
+    Names real policies and token names, so a minting residual can search for
+    its own CurrencySymbol among unrelated ones and inspect exactly the token
+    entries under it. Entry order is the caller's. *)
+val data_mint_value : (string * (string * int) list) list -> Cabol_uplc.Uplc_ast.data
 
 (** Teaching helpers for Wave-6 SC predicates. *)
 val data_teaching_valid_range :

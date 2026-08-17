@@ -756,6 +756,76 @@ let test_s02_purposes_are_mutually_exclusive _ =
   assert_failure_eval spending_arts minting_ctx;
   assert_failure_eval minting_arts spending_ctx
 
+(** A Minting context whose mint Value is exactly [entries]. *)
+let minting_context ~policy ~entries =
+  Cabol_kernel.Sc_fixture.to_script_context_data
+    ~mint:(Cabol_kernel.Sc_fixture.data_mint_value entries)
+    (Cabol_kernel.Sc_fixture.Minting
+       { currency_symbol = policy; redeemer_int = 0; lovelace_have = 0;
+         lovelace_need = 0 })
+
+let one_token_fragment ~max_policies =
+  let sc = scope () in
+  let done_f = get (F.unit_success ~scope:sc ~site:(site "mint1-finish" 40)) in
+  get
+    (F.minting_exactly_one_token ~scope:sc ~context_var:"ctx" ~max_policies
+       ~site:(site "mint1" 41) ~reject:"not a one-token mint" ~success:done_f)
+
+(** W10-D003 / FC04 mint leg. The policy comes from ScriptInfo, so the check is
+    about this script's own CurrencySymbol; unrelated policies are skipped. *)
+let test_s02_minting_exactly_one_token _ =
+  let arts, _ = assert_artifacts (one_token_fragment ~max_policies:8) "mint1.uplc" in
+  let ctx entries = minting_context ~policy:"pol" ~entries in
+  (* Exactly one token name under our policy, quantity one. *)
+  assert_success_eval arts (ctx [ ("pol", [ ("nft", 1) ]) ]);
+  (* Unrelated policies are allowed, before and after ours, and do not shadow
+     it: a residual that matched on position rather than key would fail here. *)
+  assert_success_eval arts
+    (ctx [ ("other", [ ("junk", 5) ]); ("pol", [ ("nft", 1) ]) ]);
+  assert_success_eval arts
+    (ctx [ ("pol", [ ("nft", 1) ]); ("other", [ ("junk", 5) ]) ]);
+  assert_success_eval arts
+    (ctx [ ("a", [ ("x", 2) ]); ("pol", [ ("nft", 1) ]); ("z", [ ("y", 3) ]) ]);
+  List.iter
+    (fun (label, entries) ->
+      let outcome = Eval_reference.evaluate_validator_with_data arts (ctx entries) in
+      assert_bool
+        (label ^ ": expected rejection, got "
+        ^ Eval_reference.string_of_outcome outcome)
+        (Eval_reference.is_failure outcome))
+    [ ("our policy absent", [ ("other", [ ("nft", 1) ]) ]);
+      ("empty mint", []);
+      ("quantity two", [ ("pol", [ ("nft", 2) ]) ]);
+      ("quantity zero", [ ("pol", [ ("nft", 0) ]) ]);
+      ("negative quantity (burn)", [ ("pol", [ ("nft", -1) ]) ]);
+      ("two token names", [ ("pol", [ ("nft", 1); ("second", 1) ]) ]);
+      ("no token names", [ ("pol", []) ]);
+      (* Duplicate entries for our own policy are malformed, not merged. *)
+      ("our policy twice", [ ("pol", [ ("nft", 1) ]); ("pol", [ ("nft", 1) ]) ]) ]
+
+(** The bound rejects rather than truncating: an over-long mint Value must not
+    be silently accepted by walking only the first entries. *)
+let test_s02_minting_bound_rejects _ =
+  let arts, _ = assert_artifacts (one_token_fragment ~max_policies:2) "mint1-bound.uplc" in
+  let ctx entries = minting_context ~policy:"pol" ~entries in
+  assert_success_eval arts (ctx [ ("a", [ ("x", 1) ]); ("pol", [ ("nft", 1) ]) ]);
+  let outcome =
+    Eval_reference.evaluate_validator_with_data arts
+      (ctx [ ("a", [ ("x", 1) ]); ("b", [ ("y", 1) ]); ("pol", [ ("nft", 1) ]) ])
+  in
+  assert_bool
+    ("over the bound must reject, got " ^ Eval_reference.string_of_outcome outcome)
+    (Eval_reference.is_failure outcome)
+
+(** The mint leg is still purpose-gated: a Spending context cannot reach it. *)
+let test_s02_minting_one_token_is_purpose_gated _ =
+  let arts, _ = assert_artifacts (one_token_fragment ~max_policies:8) "mint1-gate.uplc" in
+  let spending =
+    with_script_info (canonical_spending_script_info ())
+      (context ~outputs:[] ~signatories:[ "ben" ] ~lower:0)
+  in
+  assert_failure_eval arts spending
+
 let test_composed_evaluation _ =
   let arts, composed_locs = assert_artifacts (fragment ()) "a4g-s1.uplc" in
   let pretty_size = String.length arts.uplc_text in
@@ -2914,6 +2984,11 @@ let suite =
          >:: test_s02_minting_purpose_and_policy;
          "S-02 purposes are mutually exclusive"
          >:: test_s02_purposes_are_mutually_exclusive;
-         "S-02 minting sizes" >:: test_s02_minting_sizes ]
+         "S-02 minting sizes" >:: test_s02_minting_sizes;
+         "S-02 minting exactly one token"
+         >:: test_s02_minting_exactly_one_token;
+         "S-02 minting bound rejects" >:: test_s02_minting_bound_rejects;
+         "S-02 minting one token is purpose gated"
+         >:: test_s02_minting_one_token_is_purpose_gated ]
 
 let () = run_test_tt_main suite

@@ -1224,6 +1224,241 @@ let minting_policy_is ~scope ~context_var ~policy ~site ~reject ~success =
          { guard_context_var = context_var; guard_site = site;
            guard_reject = reject; guard_purpose = Guard_minting })
 
+(** W10-D003 / FC04 mint leg: accept iff, under this script's own
+    CurrencySymbol, the transaction mints exactly one TokenName at quantity
+    exactly one.
+
+    The policy is projected from ScriptInfo, never supplied by the host, so the
+    check is about *this* script's own policy. Assets of unrelated policies are
+    allowed and skipped, which is what makes this usable in a real transaction
+    that mints more than one policy. A second entry for our own policy is
+    rejected rather than merged.
+
+    Bounded by [max_policies] map entries; exceeding the bound rejects rather
+    than truncating. This is the mint half of a one-shot policy: it does not
+    yet require the authority TxOutRef to be consumed. *)
+let minting_exactly_one_token ~scope ~context_var ~max_policies ~site ~reject
+    ~success =
+  let* () = validate_message "reject" reject in
+  let* () =
+    if max_policies >= 1 && max_policies <= max_outputs_ceiling then Ok ()
+    else
+      error ~code:"A4G-E-MINT-BOUND"
+        (Printf.sprintf "A4g minting bound must be within 1..%d"
+           max_outputs_ceiling)
+  in
+  let* b = builder ~scope ~context_var ~success [ site ] in
+  let sp = span site in
+  let n role index = fresh b ~role:("mint1_" ^ role) ~index site in
+  let* c_uc_k = n "ctx_uc_k" 0 in
+  let* c_pair = n "ctx_pair" 0 in
+  let* c_snd_k = n "ctx_snd_k" 0 in
+  let* c_fields = n "ctx_fields" 0 in
+  let* st1_k = n "si_tail_k" 1 in
+  let* st1 = n "si_tail" 1 in
+  let* st2_k = n "si_tail_k" 2 in
+  let* st2 = n "si_tail" 2 in
+  let* si_k = n "si_k" 0 in
+  let* si = n "si" 0 in
+  let* si_uc_k = n "si_uc_k" 0 in
+  let* si_pair = n "si_pair" 0 in
+  let* si_snd_k = n "si_snd_k" 0 in
+  let* si_fields = n "si_fields" 0 in
+  let* pol_k = n "policy_data_k" 0 in
+  let* pol_data = n "policy_data" 0 in
+  let* polb_k = n "policy_unb_k" 0 in
+  let* policy_bytes = n "policy_bytes" 0 in
+  let* ti_k = n "txinfo_k" 0 in
+  let* ti = n "txinfo" 0 in
+  let* ti_uc_k = n "txinfo_uc_k" 0 in
+  let* ti_pair = n "txinfo_pair" 0 in
+  let* ti_snd_k = n "txinfo_snd_k" 0 in
+  let* ti_fields = n "txinfo_fields" 0 in
+  let* mint_k = n "mint_k" 0 in
+  let* mint_data = n "mint_data" 0 in
+  let* map_k = n "mint_map_k" 0 in
+  let* map_list = n "mint_map" 0 in
+  let* self = n "self" 0 in
+  let* xs = n "xs" 0 in
+  let* remaining = n "remaining" 0 in
+  let* found = n "found" 0 in
+  let* null_k = n "null_k" 0 in
+  let* is_nil = n "is_nil" 0 in
+  let* bound_k = n "bound_k" 0 in
+  let* over_bound = n "over_bound" 0 in
+  let* head_k = n "head_k" 0 in
+  let* head_pair = n "head_pair" 0 in
+  let* fst_k = n "key_k" 0 in
+  let* key_data = n "key_data" 0 in
+  let* keyb_k = n "key_unb_k" 0 in
+  let* key_bytes = n "key_bytes" 0 in
+  let* eq_k = n "key_equals_k" 0 in
+  let* matches = n "matches" 0 in
+  let* tail_k = n "tail_k" 0 in
+  let* tail = n "tail" 0 in
+  let* dec_k = n "decrement_k" 0 in
+  let* remaining2 = n "remaining2" 0 in
+  let* next_found = n "next_found" 0 in
+  let* loop = n "loop" 0 in
+  let* tm_k = n "tokens_data_k" 0 in
+  let* tm_data = n "tokens_data" 0 in
+  let* tml_k = n "tokens_map_k" 0 in
+  let* tm_list = n "tokens_map" 0 in
+  let* tok_k = n "token_head_k" 0 in
+  let* tok_pair = n "token_pair" 0 in
+  let* tt_k = n "token_tail_k" 0 in
+  let* tok_tail = n "token_tail" 0 in
+  let* one_k = n "token_null_k" 0 in
+  let* is_one = n "token_is_one" 0 in
+  let* q_k = n "quantity_data_k" 0 in
+  let* qty_data = n "quantity_data" 0 in
+  let* qi_k = n "quantity_k" 0 in
+  let* qty = n "quantity" 0 in
+  let* qeq_k = n "quantity_equals_k" 0 in
+  let* qty_ok = n "quantity_ok" 0 in
+  let reject_term = Cps_builder.error sp reject in
+  (* Recurse with [next_found] bound to whether our policy has been seen. *)
+  let advance =
+    Cps_builder.letcont sp tail_k [ tail ]
+      (Cps_builder.letcont sp dec_k [ remaining2 ]
+         (C.TApp
+            (C.TVar self, [ v sp tail; v sp remaining2; v sp next_found ]))
+         (Cps_builder.prim sp C.PSub [ v sp remaining; i sp 1 ] dec_k))
+      (Cps_builder.prim sp C.PTailList [ v sp xs ] tail_k)
+  in
+  let skip = C.TLet (next_found, v sp found, advance) in
+  (* Our policy: exactly one token name, quantity exactly one. *)
+  let inspect_tokens =
+    let quantity_is_one =
+      Cps_builder.letcont sp q_k [ qty_data ]
+        (Cps_builder.letcont sp qi_k [ qty ]
+           (Cps_builder.letcont sp qeq_k [ qty_ok ]
+              (Cps_builder.if_ sp (v sp qty_ok)
+                 (C.TLet (next_found, Cps_builder.bool sp true, advance))
+                 reject_term)
+              (Cps_builder.prim sp C.PEq [ v sp qty; i sp 1 ] qeq_k))
+           (Cps_builder.prim sp C.PUnIData [ v sp qty_data ] qi_k))
+        (Cps_builder.prim sp C.PSndPair [ v sp tok_pair ] q_k)
+    in
+    let exactly_one_name =
+      Cps_builder.letcont sp tok_k [ tok_pair ]
+        (Cps_builder.letcont sp tt_k [ tok_tail ]
+           (Cps_builder.letcont sp one_k [ is_one ]
+              (Cps_builder.if_ sp (v sp is_one) quantity_is_one reject_term)
+              (Cps_builder.prim sp C.PNullList [ v sp tok_tail ] one_k))
+           (Cps_builder.prim sp C.PTailList [ v sp tm_list ] tt_k))
+        (Cps_builder.prim sp C.PHeadList [ v sp tm_list ] tok_k)
+    in
+    Cps_builder.letcont sp tm_k [ tm_data ]
+      (Cps_builder.letcont sp tml_k [ tm_list ] exactly_one_name
+         (Cps_builder.prim sp C.PUnMapData [ v sp tm_data ] tml_k))
+      (Cps_builder.prim sp C.PSndPair [ v sp head_pair ] tm_k)
+  in
+  (* A second entry for our own policy is a malformed Value; reject it rather
+     than letting the first match stand. *)
+  let on_match =
+    Cps_builder.if_ sp (v sp found) reject_term inspect_tokens
+  in
+  let classify_entry =
+    Cps_builder.letcont sp head_k [ head_pair ]
+      (Cps_builder.letcont sp fst_k [ key_data ]
+         (Cps_builder.letcont sp keyb_k [ key_bytes ]
+            (Cps_builder.letcont sp eq_k [ matches ]
+               (Cps_builder.if_ sp (v sp matches) on_match skip)
+               (Cps_builder.prim sp C.PEqualsByteString
+                  [ v sp key_bytes; v sp policy_bytes ] eq_k))
+            (Cps_builder.prim sp C.PUnBData [ v sp key_data ] keyb_k))
+         (Cps_builder.prim sp C.PFstPair [ v sp head_pair ] fst_k))
+      (Cps_builder.prim sp C.PHeadList [ v sp xs ] head_k)
+  in
+  let walk =
+    Cps_builder.letcont sp null_k [ is_nil ]
+      (Cps_builder.if_ sp (v sp is_nil)
+         (Cps_builder.if_ sp (v sp found) success.body reject_term)
+         (Cps_builder.letcont sp bound_k [ over_bound ]
+            (Cps_builder.if_ sp (v sp over_bound) reject_term classify_entry)
+            (Cps_builder.prim sp C.PLte [ v sp remaining; i sp 0 ] bound_k)))
+      (Cps_builder.prim sp C.PNullList [ v sp xs ] null_k)
+  in
+  let fix_term =
+    C.TApp
+      (C.TValue (C.VBuiltin "fix"),
+       [ C.TApp
+           (C.TValue (C.VBuiltin "lambda"),
+            [ C.TVar self;
+              C.TApp
+                (C.TValue (C.VBuiltin "lambda"),
+                 [ C.TVar xs;
+                   C.TApp
+                     (C.TValue (C.VBuiltin "lambda"),
+                      [ C.TVar remaining;
+                        C.TApp
+                          (C.TValue (C.VBuiltin "lambda"),
+                           [ C.TVar found; walk ]) ]) ]) ]) ])
+  in
+  let run_walk =
+    Cps_builder.letcont sp map_k [ map_list ]
+      (C.TLet
+         (loop, fix_term,
+          C.TApp
+            (C.TVar loop,
+             [ v sp map_list; i sp max_policies; Cps_builder.bool sp false ])))
+      (Cps_builder.prim sp C.PUnMapData [ v sp mint_data ] map_k)
+  in
+  (* TxInfo field 4 is the mint Value. *)
+  let project_mint =
+    let rec tails current index body =
+      if index = 0 then body
+      else
+        let k = Printf.sprintf "%s_m%d" mint_k index in
+        let value = Printf.sprintf "%s_m%d" mint_data index in
+        Cps_builder.letcont sp k [ value ] (tails value (index - 1) body)
+          (Cps_builder.prim sp C.PTailList [ v sp current ] k)
+    in
+    let last = Printf.sprintf "%s_m%d" mint_data 1 in
+    tails ti_fields P.TxInfo.mint
+      (Cps_builder.letcont sp mint_k [ mint_data ] run_walk
+         (Cps_builder.prim sp C.PHeadList [ v sp last ] mint_k))
+  in
+  let txinfo_fields_body =
+    Cps_builder.letcont sp ti_k [ ti ]
+      (Cps_builder.letcont sp ti_uc_k [ ti_pair ]
+         (Cps_builder.letcont sp ti_snd_k [ ti_fields ] project_mint
+            (Cps_builder.prim sp C.PSndPair [ v sp ti_pair ] ti_snd_k))
+         (Cps_builder.prim sp C.PUnConstrData [ v sp ti ] ti_uc_k))
+      (Cps_builder.prim sp C.PHeadList [ v sp c_fields ] ti_k)
+  in
+  (* ScriptInfo field 2 carries our own CurrencySymbol. *)
+  let project_policy =
+    Cps_builder.letcont sp st1_k [ st1 ]
+      (Cps_builder.letcont sp st2_k [ st2 ]
+         (Cps_builder.letcont sp si_k [ si ]
+            (Cps_builder.letcont sp si_uc_k [ si_pair ]
+               (Cps_builder.letcont sp si_snd_k [ si_fields ]
+                  (Cps_builder.letcont sp pol_k [ pol_data ]
+                     (Cps_builder.letcont sp polb_k [ policy_bytes ]
+                        txinfo_fields_body
+                        (Cps_builder.prim sp C.PUnBData
+                           [ v sp pol_data ] polb_k))
+                     (Cps_builder.prim sp C.PHeadList [ v sp si_fields ] pol_k))
+                  (Cps_builder.prim sp C.PSndPair [ v sp si_pair ] si_snd_k))
+               (Cps_builder.prim sp C.PUnConstrData [ v sp si ] si_uc_k))
+            (Cps_builder.prim sp C.PHeadList [ v sp st2 ] si_k))
+         (Cps_builder.prim sp C.PTailList [ v sp st1 ] st2_k))
+      (Cps_builder.prim sp C.PTailList [ v sp c_fields ] st1_k)
+  in
+  let body =
+    Cps_builder.letcont sp c_uc_k [ c_pair ]
+      (Cps_builder.letcont sp c_snd_k [ c_fields ] project_policy
+         (Cps_builder.prim sp C.PSndPair [ v sp c_pair ] c_snd_k))
+      (Cps_builder.prim sp C.PUnConstrData [ v sp context_var ] c_uc_k)
+  in
+  Ok
+    (finish b body
+       ~spending_guard:
+         { guard_context_var = context_var; guard_site = site;
+           guard_reject = reject; guard_purpose = Guard_minting })
+
 let dispatch_redeemer_int ~scope ~context_var ~projection_site ~first_tag
     ~first_branch_site ~(first_branch : fragment) ~second_tag
     ~second_branch_site ~(second_branch : fragment) ~dispatch_site ~reject =

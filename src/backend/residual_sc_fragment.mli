@@ -85,6 +85,28 @@ val minting_policy_is :
   success:fragment ->
   (fragment, error) result
 
+(** W10-D003 / FC04 mint leg: accept iff, under this script's own
+    CurrencySymbol, the transaction mints exactly one TokenName at quantity
+    exactly one.
+
+    The policy is projected from ScriptInfo, never supplied by the caller, so
+    the check concerns this script's own policy. Unrelated policies in the same
+    mint Value are allowed and skipped; a second entry for our own policy is
+    rejected rather than merged. Bounded by [max_policies] entries, and
+    exceeding the bound rejects rather than truncating.
+
+    This is the mint half of a one-shot policy: it does not require the
+    authority TxOutRef to be consumed, so it does not by itself make a policy
+    one-shot. *)
+val minting_exactly_one_token :
+  scope:scope ->
+  context_var:string ->
+  max_policies:int ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
 (** Dispatch the live integer redeemer in ScriptContext field 1.  The teaching
     context is [Constr [txInfo; redeemer; purpose]], so this fragment performs
     one outer [UnConstrData], [SndPair], [TailList], [HeadList], and [UnIData]

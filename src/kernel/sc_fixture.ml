@@ -96,6 +96,25 @@ let data_map_value_ada ~(lovelace : int) : U.data =
   in
   U.Map [ (U.B (Bytes.of_string ""), tn_map) ]
 
+(** Plutus-shaped mint Value: [Map CurrencySymbol (Map TokenName Integer)].
+
+    Unlike {!data_map_value_ada} this names real policies and token names, so a
+    minting residual can search for its own CurrencySymbol among unrelated ones
+    and inspect exactly the token entries under it. Entry order is the caller's,
+    so a residual that depends on position rather than on key equality can be
+    caught. *)
+let data_mint_value (entries : (string * (string * int) list) list) : U.data =
+  U.Map
+    (List.map
+       (fun (policy, tokens) ->
+         ( U.B (Bytes.of_string policy),
+           U.Map
+             (List.map
+                (fun (name, quantity) ->
+                  (U.B (Bytes.of_string name), U.I (Z.of_int quantity)))
+                tokens) ))
+       entries)
+
 (** Project lovelace from a Value that is either teaching Constr or Map ADA. *)
 let project_lovelace_from_value (v : U.data) : (int, string) result =
   match v with
@@ -149,8 +168,9 @@ let data_teaching_signatories (pkhs : string list) : U.data =
 let data_txinfo_stub ~(lovelace_have : int) ?(token_amount : int option = None)
     ?output_lovelaces ?input_lovelaces ?output_addrs
     ?(signatories : string list = []) ?(validity_lower : int = 0)
-    ?(value_encoding : value_encoding = Teaching_constr) () : U.data =
+    ?(value_encoding : value_encoding = Teaching_constr) ?mint () : U.data =
   let empty_list = list [] in
+  let mint_field = match mint with None -> empty_list | Some value -> value in
   let lovelace_list outs_opt =
     match outs_opt with None | Some [] -> [ lovelace_have ] | Some xs -> xs
   in
@@ -192,7 +212,7 @@ let data_txinfo_stub ~(lovelace_have : int) ?(token_amount : int option = None)
       (* 2 outputs — X2 list materialization (1+ teaching TxOut) *)
       i lovelace_have;
       (* 3 fee — legacy lovelace_have stand-in *)
-      empty_list;
+      mint_field;
       (* 4 mint *)
       empty_list;
       (* 5 tx_certs *)
@@ -274,14 +294,14 @@ let project_input_lovelaces_from_ctx (ctx : U.data) : (int list, string) result
     with [lovelace_have]. Fee field remains [I lovelace_have]. *)
 let to_script_context_data ?output_lovelaces ?input_lovelaces ?output_addrs
     ?(signatories : string list = []) ?(validity_lower : int = 0)
-    ?(value_encoding : value_encoding = Teaching_constr) (fx : t) : U.data =
+    ?(value_encoding : value_encoding = Teaching_constr) ?mint (fx : t) : U.data =
   match fx with
   | Spending s ->
       constr P.ScriptContext.constr_tag
         [
           data_txinfo_stub ~lovelace_have:s.lovelace_have ?output_lovelaces
             ?input_lovelaces ?output_addrs ~signatories ~validity_lower
-            ~value_encoding ();
+            ~value_encoding ?mint ();
           i s.redeemer_int;
           data_script_info_spending ~tx_id:s.tx_id ~index:s.out_index
             ~beneficiary:s.datum_beneficiary ~deadline_ms:s.deadline_posix_ms;
@@ -289,7 +309,7 @@ let to_script_context_data ?output_lovelaces ?input_lovelaces ?output_addrs
   | Minting m ->
       constr P.ScriptContext.constr_tag
         [
-          data_txinfo_stub ~lovelace_have:m.lovelace_have ?output_lovelaces
+          data_txinfo_stub ~lovelace_have:m.lovelace_have ?mint ?output_lovelaces
             ?input_lovelaces ?output_addrs ~signatories ~validity_lower
             ~value_encoding ();
           i m.redeemer_int;
