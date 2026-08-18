@@ -156,6 +156,7 @@ let body_kind (s : Basic_ir.stmt) : string =
   | Reject _ -> "reject"
   | Dim _ -> "dim"
   | Require _ -> "require"
+  | Require_cardano _ -> "require-cardano"
   | If_then _ -> "if"
   | Evaluate _ -> "evaluate"
   | For_each _ -> "for"

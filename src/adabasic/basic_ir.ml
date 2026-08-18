@@ -74,9 +74,28 @@ type func_def = {
   body : expr;
 }
 
+(** ABAS L2: ScriptContext policy legs stated in the CANONICAL grammar.
+
+    These exist so an AdaBasic source can state a residual policy through
+    [Surface.parse_program] -- the language's own parser -- instead of only
+    through the residual line scanner that [parse_and_compile] tries first.
+    Until now every family port was line-scanned and no AdaBasic cell could
+    pass L2 (L2-D001).
+
+    They carry no lowering of their own on purpose. A program made of these is
+    recognised whole and dispatched to the shared [Residual_sc_pred] builders,
+    exactly as the line scanner does, so both routes emit the same artifact.
+    Hand-lowering them here would duplicate those builders and the two copies
+    would drift. *)
+type cardano_predicate =
+  | Ada_always_accept
+      (** FC00. Not the same as a bare ACCEPT, which takes the host path and
+          emits no residual (W10-D007). *)
+
 type stmt =
   | Accept
   | Reject of string
+  | Require_cardano of cardano_predicate * stmt
   | Dim of {
       name : string;
       ty : host_type;
@@ -459,6 +478,13 @@ let rec fold_stmt (functions : func_def list) (tt : Basic_types.type_table)
   match s with
   | Accept -> Ok Fold_accept
   | Reject msg -> Ok (Fold_reject msg)
+  | Require_cardano _ ->
+      (* A Cardano policy is recognised whole by the surface and dispatched to
+         the shared residual builders; it never reaches the host fold. Getting
+         here means the program mixed policy legs with host statements. *)
+      Error
+        "AdaBasic: Cardano policy predicates must form the whole program \
+         (REQUIRE legs then ACCEPT)"
   | Dim { name; ty; init; body } -> (
       match fold_expr functions env init with
       | Error m -> Error m
@@ -710,6 +736,10 @@ let explain (p : program) : (string list, string) result =
       (tt : Basic_types.type_table) (env : env) (s : stmt) :
       (fold_outcome, string) result =
     match s with
+    | Require_cardano _ ->
+        Error
+          "AdaBasic: Cardano policy predicates must form the whole program \
+           (REQUIRE legs then ACCEPT)"
     | Accept ->
         lines := !lines @ [ "ACCEPT" ];
         Ok Fold_accept

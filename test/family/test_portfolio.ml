@@ -1086,10 +1086,12 @@ let test_cells_accepted_by_the_language_grammar _ =
   assert_equal ~printer:(String.concat ", ")
     ~msg:"cells accepted by their own language grammar (the rest reach only a line scanner)"
     (* PasCard is complete: all eight of its ports parse through Menhir.
-       Karda has FC03. AdaBasic and CardaLog have nothing yet -- both try
-       their line scanner before their own parser, so every port there is
-       still line-scanned. *)
-    [ "FC00-always-accept/pascard"; "FC01-vesting/pascard";
+       Karda has FC03. AdaBasic has FC00: its canonical parser now gets first
+       refusal on a whole-program Cardano policy, so grammar acceptance and
+       compile route coincide there rather than the scanner silently winning.
+       CardaLog still has nothing. *)
+    [ "FC00-always-accept/adabasic"; "FC00-always-accept/pascard";
+      "FC01-vesting/pascard";
       "FC02-hello-owner/pascard"; "FC03-multisig-threshold/karda";
       "FC03-multisig-threshold/pascard"; "FC04-nft-mint-one-shot/pascard";
       "FC05-vault-claim-cancel/pascard"; "FC06-htlc-hashlock/pascard";

@@ -301,7 +301,16 @@ let parse_require line =
   | "REQUIRE" :: name :: "<" :: n :: [] -> of_arm ~op:"<" ~mk_cond:(fun a b -> Lt (a, b)) name n
   | "REQUIRE" :: name :: "<=" :: n :: [] -> of_arm ~op:"<=" ~mk_cond:(fun a b -> Le (a, b)) name n
   | "REQUIRE" :: name :: "<>" :: n :: [] -> of_arm ~op:"<>" ~mk_cond:(fun a b -> Neq (a, b)) name n
-  | _ -> Error "expected: REQUIRE name >|>=|=|<|<=|<> int-or-name"
+  (* ScriptContext policy legs, stated in the canonical grammar. The line
+     scanner that parse_and_compile tries first accepts the same spelling; the
+     point of having it here too is that the source can reach a policy through
+     the language's OWN parser, which is what L2 requires. *)
+  | [ "REQUIRE"; "ALWAYS_ACCEPT" ] ->
+      Ok (fun cont -> Require_cardano (Ada_always_accept, cont))
+  | _ ->
+      Error
+        "expected: REQUIRE name >|>=|=|<|<=|<> int-or-name, or REQUIRE \
+         ALWAYS_ACCEPT"
 
 let parse_accept_or_reject ~line_no line : (stmt, parse_error) result =
   let ul = String.uppercase_ascii line in
@@ -1994,6 +2003,9 @@ let pp_cond = function
 let rec pp_stmt = function
   | Accept -> "ACCEPT"
   | Reject msg -> "REJECT " ^ msg
+  | Require_cardano (predicate, cont) ->
+      (match predicate with Ada_always_accept -> "REQUIRE ALWAYS_ACCEPT")
+      ^ "\n" ^ pp_stmt cont
   | Dim { name; ty; init; body } ->
       let ty_s =
         match ty with
@@ -2162,7 +2174,47 @@ let pretty (p : program) : string =
     (pp_consts p.consts) (pp_functions p.functions) (pp_type_table p.type_table)
     (pp_stmt p.body)
 
+(** Is this program exactly a chain of Cardano policy legs ending in ACCEPT?
+
+    Whole-program recognition, deliberately: a policy leg has no meaning
+    sitting among host statements, and the host fold refuses it for the same
+    reason. Returns the legs in source order. *)
+let rec cardano_policy_legs (s : stmt) : cardano_predicate list option =
+  match s with
+  | Accept -> Some []
+  | Require_cardano (predicate, cont) ->
+      Option.map (fun rest -> predicate :: rest) (cardano_policy_legs cont)
+  | _ -> None
+
+(** Compile a recognised policy through the SHARED residual builders.
+
+    Same builders the line scanner uses, so the canonical route and the scanner
+    emit the same artifact. That is the property that makes moving a port from
+    one to the other a qualification step rather than a rewrite. *)
+let compile_cardano_policy (legs : cardano_predicate list) :
+    Compile.compile_outcome option =
+  match legs with
+  | [ Ada_always_accept ] ->
+      Some (Cabol_backend.Residual_sc_pred.compile_accept_all ())
+  | _ -> None
+
 let parse_and_compile (src : string) : Compile.compile_outcome =
+  (* The canonical parser gets first refusal on a whole-program Cardano policy.
+     Before this the residual line scanner ran first and won every time, so an
+     AdaBasic source could never reach a policy through its own grammar and no
+     AdaBasic cell could pass L2 (L2-D001). Anything the canonical route does
+     not recognise still falls through to the scanner untouched. *)
+  let canonical_policy =
+    match parse_program src with
+    | Ok p -> (
+        match cardano_policy_legs p.body with
+        | Some legs -> compile_cardano_policy legs
+        | None -> None)
+    | Error _ -> None
+  in
+  match canonical_policy with
+  | Some out -> out
+  | None -> (
   (* W8-001: residual SC surface (HAS_SIGNER / TX_LOWER_BOUND / VALUE_PAID_TO). *)
   match Residual_sc_surface.try_compile src with
   | Some out -> out
@@ -2179,7 +2231,7 @@ let parse_and_compile (src : string) : Compile.compile_outcome =
                   ();
               ];
           }
-      | Ok p -> compile_program p)
+      | Ok p -> compile_program p))
 
 (** BE-009 observational eval of a parsed surface program.
 
