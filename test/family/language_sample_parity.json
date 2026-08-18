@@ -135,8 +135,8 @@
       "language_version": "0.1.0-rc1",
       "source_discovery": {
         "extension": ".pascard",
-        "recursive_count": 43,
-        "public_top_level_count": 42,
+        "recursive_count": 44,
+        "public_top_level_count": 43,
         "make_target": "examples-pascard",
         "human_sources": [
           "examples/pascard/always_accept.pascard",
@@ -169,6 +169,7 @@
           "examples/pascard/require_eq_var.pascard",
           "examples/pascard/shared_paid_to.pascard",
           "examples/pascard/shared_signer.pascard",
+          "examples/pascard/shared_signer_count.pascard",
           "examples/pascard/shared_valid_from.pascard",
           "examples/pascard/vault_fixture_residual.pascard",
           "examples/pascard/vault_host_fold.pascard",
@@ -184,7 +185,7 @@
           "examples/pascard/wirth_variant_portfolio.pascard"
         ],
         "supplemental_family_count": 11,
-        "total_language_source_count": 54,
+        "total_language_source_count": 55,
         "supplemental_family_sources": [
           "examples/family/contracts/FC00-always-accept/pascard/port.pascard",
           "examples/family/contracts/FC01-vesting/pascard/claim.pascard",
@@ -278,8 +279,8 @@
       "language_version": "0.0.0",
       "source_discovery": {
         "extension": ".abas",
-        "recursive_count": 16,
-        "public_top_level_count": 13,
+        "recursive_count": 17,
+        "public_top_level_count": 14,
         "make_target": "examples-adabasic",
         "human_sources": [
           "examples/adabasic/hello_gate.abas",
@@ -291,6 +292,7 @@
           "examples/adabasic/sc_outputs_sum.abas",
           "examples/adabasic/shared_paid_to.abas",
           "examples/adabasic/shared_signer.abas",
+          "examples/adabasic/shared_signer_count.abas",
           "examples/adabasic/shared_valid_from.abas",
           "examples/adabasic/structured_property_gate.abas",
           "examples/adabasic/tx_outputs_host.abas",
@@ -300,7 +302,7 @@
           "examples/adabasic/vault_s3_residual_sc.abas"
         ],
         "supplemental_family_count": 11,
-        "total_language_source_count": 27,
+        "total_language_source_count": 28,
         "supplemental_family_sources": [
           "examples/family/contracts/FC00-always-accept/adabasic/port.abas",
           "examples/family/contracts/FC01-vesting/adabasic/claim.abas",
@@ -395,8 +397,8 @@
       "language_version": "0.0.0",
       "source_discovery": {
         "extension": ".clog",
-        "recursive_count": 11,
-        "public_top_level_count": 11,
+        "recursive_count": 12,
+        "public_top_level_count": 12,
         "make_target": "examples-cardalog",
         "human_sources": [
           "examples/cardalog/payment_bare.clog",
@@ -405,6 +407,7 @@
           "examples/cardalog/payment_threshold.clog",
           "examples/cardalog/shared_paid_to.clog",
           "examples/cardalog/shared_signer.clog",
+          "examples/cardalog/shared_signer_count.clog",
           "examples/cardalog/shared_valid_from.clog",
           "examples/cardalog/vault_fixture_residual.clog",
           "examples/cardalog/vault_host_fold.clog",
@@ -412,7 +415,7 @@
           "examples/cardalog/vault_s3_residual_sc.clog"
         ],
         "supplemental_family_count": 11,
-        "total_language_source_count": 22,
+        "total_language_source_count": 23,
         "supplemental_family_sources": [
           "examples/family/contracts/FC00-always-accept/cardalog/port.clog",
           "examples/family/contracts/FC01-vesting/cardalog/claim.clog",
@@ -503,13 +506,14 @@
       "language_version": "0.0.0",
       "source_discovery": {
         "extension": ".karda",
-        "recursive_count": 8,
-        "public_top_level_count": 8,
+        "recursive_count": 9,
+        "public_top_level_count": 9,
         "make_target": "examples-karda",
         "human_sources": [
           "examples/karda/array_showcase.karda",
           "examples/karda/shared_paid_to.karda",
           "examples/karda/shared_signer.karda",
+          "examples/karda/shared_signer_count.karda",
           "examples/karda/shared_valid_from.karda",
           "examples/karda/vault_fixture_residual.karda",
           "examples/karda/vault_s3_cancel.karda",
@@ -517,7 +521,7 @@
           "examples/karda/vector_paid_to.karda"
         ],
         "supplemental_family_count": 11,
-        "total_language_source_count": 19,
+        "total_language_source_count": 20,
         "supplemental_family_sources": [
           "examples/family/contracts/FC00-always-accept/karda/port.karda",
           "examples/family/contracts/FC01-vesting/karda/claim.karda",

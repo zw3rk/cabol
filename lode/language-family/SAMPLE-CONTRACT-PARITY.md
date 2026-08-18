@@ -30,10 +30,10 @@ Captured at `2026-08-11T14:45:34Z` from base `204b14f5db67f9f075e0f4434b79fdc6c2
 
 | Language | Primary sources | Supplemental family sources | Total sources | Top-level sources | Public example target |
 |---|---:|---:|---:|---:|---|
-| PasCard | 43 | 11 | 54 | 42 | `make examples-pascard` |
-| AdaBasic | 16 | 11 | 27 | 13 | `make examples-adabasic` |
-| CardaLog | 11 | 11 | 22 | 11 | `make examples-cardalog` |
-| Karda | 8 | 11 | 19 | 8 | `make examples-karda` |
+| PasCard | 44 | 11 | 55 | 43 | `make examples-pascard` |
+| AdaBasic | 17 | 11 | 28 | 14 | `make examples-adabasic` |
+| CardaLog | 12 | 11 | 23 | 12 | `make examples-cardalog` |
+| Karda | 9 | 11 | 20 | 9 | `make examples-karda` |
 
 ## Canonical semantic portfolio
 

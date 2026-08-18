@@ -720,7 +720,13 @@ let test_shared_examples_agree_on_vectors _ =
        sc ~signatories:[ "cust" ] ~validity_lower:2000 ~output_addrs:[ ("ben", 50) ]);
       ("signed-late-unpaid",
        sc ~signatories:[ "ben" ] ~validity_lower:2000 ~output_addrs:[]);
-      ("empty", sc ~signatories:[] ~validity_lower:0 ~output_addrs:[]) ]
+      ("empty", sc ~signatories:[] ~validity_lower:0 ~output_addrs:[]);
+      ("two-of-three",
+       sc ~signatories:[ "a1"; "a2" ] ~validity_lower:2000
+         ~output_addrs:[ ("ben", 50) ]);
+      ("one-of-three",
+       sc ~signatories:[ "a1" ] ~validity_lower:2000
+         ~output_addrs:[ ("ben", 50) ]) ]
   in
   List.iter
     (fun stem ->
@@ -745,6 +751,24 @@ let test_shared_examples_agree_on_vectors _ =
                     vectors ))
           shared_languages
       in
+      (* A group of four always-reject programs would agree on every vector
+         and prove nothing. Require each group to discriminate: at least one
+         accept and at least one reject across the vector set. *)
+      (match verdicts with
+      | (lang, outcomes) :: _ ->
+          let accepts = List.filter (fun (_, v) -> v) outcomes in
+          let rejects = List.filter (fun (_, v) -> not v) outcomes in
+          assert_bool
+            (Printf.sprintf
+               "%s (%s) is vacuous: it accepts every vector, so agreement \
+                proves nothing" stem lang)
+            (rejects <> []);
+          assert_bool
+            (Printf.sprintf
+               "%s (%s) is vacuous: it rejects every vector, so agreement \
+                proves nothing" stem lang)
+            (accepts <> [])
+      | [] -> ());
       match verdicts with
       | [] -> ()
       | (first_lang, first) :: rest ->
