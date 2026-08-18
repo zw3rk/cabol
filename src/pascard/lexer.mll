@@ -53,6 +53,8 @@ let keywords =
       ("require-always-accept", REQUIRE_ALWAYS_ACCEPT);
       ("require-tx-redeemer-message", REQUIRE_TX_REDEEMER_MESSAGE);
       ("require-tx-redeemer-sha256", REQUIRE_TX_REDEEMER_SHA256);
+      ("require-authority", REQUIRE_AUTHORITY);
+      ("require-mints-one", REQUIRE_MINTS_ONE);
       ("if-true-accept", IF_TRUE_ACCEPT);
       ("if-eq-accept", IF_EQ_ACCEPT);
       ("if-ne-accept", IF_NE_ACCEPT);

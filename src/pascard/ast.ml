@@ -45,6 +45,10 @@ type cardano_predicate =
       (** FC02: the redeemer must equal this message exactly. *)
   | Cardano_redeemer_sha256 of string
       (** FC06: the redeemer must be a preimage of this hex digest. *)
+  | Cardano_authority of string * int
+      (** FC04: this TxOutRef must be spent, which makes the mint one-shot. *)
+  | Cardano_mints_one
+      (** FC04: the policy must mint exactly one token. *)
 
 type stmt =
   | Accept

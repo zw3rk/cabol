@@ -463,6 +463,13 @@ let compile_cardano_plan (plan : Lower.cardano_plan) :
         ~signer_site:"fc02-signer"
         ~message_site:"fc02-redeemer" ~digest_site:"fc06-hashlock"
         ?message ?digest ~signers ()
+  | Lower.Minting { authority; mints_one } ->
+      (* Same names the line-scanner route used, for the same reason as the
+         redeemer legs: the lowering is identical, so the artifact must be. *)
+      Cabol_backend.Residual_sc_pred.compile_minting_legs
+        ~scope_name:"pascard-fc04-mint" ~accept_site:"fc04-accept"
+        ~mint_site:"fc04-mint-one" ~authority_site:"fc04-authority"
+        ~mint_one:mints_one ?authority ()
 
 module Typed_surface = Pascore
 module Typed_bridge = Surface_bridge

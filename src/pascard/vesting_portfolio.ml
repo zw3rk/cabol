@@ -160,6 +160,12 @@ let plan_label = function
         (Option.value message ~default:"None")
         (Option.value sha256 ~default:"None")
         (String.concat "," signers)
+  | Lower.Minting { authority; mints_one } ->
+      Printf.sprintf "Minting(authority=%s,mints_one=%b)"
+        (match authority with
+         | None -> "None"
+         | Some (tx, i) -> Printf.sprintf "Some(%s,%d)" tx i)
+        mints_one
 
 let expected_plan_label = function
   | `Claim -> "Scalar(signers=[beneficiary],deadline=1000,paid=None)"

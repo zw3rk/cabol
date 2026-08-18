@@ -31,6 +31,10 @@ type cardano_plan =
           route composes with signers only -- validity and paid-to are not
           wired to it -- so folding it into [Scalar] would let a source state
           a combination the backend cannot build. *)
+  | Minting of { authority : (string * int) option; mints_one : bool }
+      (** FC04: a MINTING validator, unlike every other plan here. Kept
+          separate because its ScriptInfo purpose differs, so it cannot share
+          the Spending gate the others carry. *)
       (** FC00: no condition of its own. Distinct from an empty [Scalar],
           which the lowering rejects as "canonical plan has no predicates",
           and from omitting the predicate entirely, which takes the host path
@@ -760,6 +764,8 @@ let cardano_plan_of_predicates (predicates : Ast.cardano_predicate list) :
   let always_accept = ref false in
   let redeemer_message : string option ref = ref None in
   let redeemer_sha256 : string option ref = ref None in
+  let authority : (string * int) option ref = ref None in
+  let mints_one = ref false in
   let rec collect = function
     | [] -> Ok ()
     | Ast.Cardano_always_accept :: rest ->
@@ -769,6 +775,13 @@ let cardano_plan_of_predicates (predicates : Ast.cardano_predicate list) :
         match add_once_option ~label:"redeemer message" redeemer_message m with
         | Error _ as error -> error
         | Ok () -> collect rest)
+    | Ast.Cardano_authority (tx, index) :: rest -> (
+        match add_once_option ~label:"authority reference" authority (tx, index) with
+        | Error _ as error -> error
+        | Ok () -> collect rest)
+    | Ast.Cardano_mints_one :: rest ->
+        mints_one := true;
+        collect rest
     | Ast.Cardano_redeemer_sha256 h :: rest -> (
         match add_once_option ~label:"redeemer sha256" redeemer_sha256 h with
         | Error _ as error -> error
@@ -802,6 +815,15 @@ let cardano_plan_of_predicates (predicates : Ast.cardano_predicate list) :
   in
   match collect predicates with
   | Error _ as error -> error
+  | Ok () when !authority <> None || !mints_one ->
+      if !signers <> [] || !deadline <> None || !paid <> None
+         || !threshold <> None || !redeemer_message <> None
+         || !redeemer_sha256 <> None || !always_accept
+      then
+        Error
+          "PasCard lower: minting predicates compose with each other only \
+           (a minting validator has no Spending datum or signer legs here)"
+      else Ok (Minting { authority = !authority; mints_one = !mints_one })
   | Ok () when !redeemer_message <> None || !redeemer_sha256 <> None ->
       if !redeemer_message <> None && !redeemer_sha256 <> None then
         Error

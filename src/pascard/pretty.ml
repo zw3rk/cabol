@@ -75,6 +75,9 @@ let pp_cardano_predicate = function
       Printf.sprintf "require-tx-redeemer-message %S" message
   | Cardano_redeemer_sha256 digest ->
       Printf.sprintf "require-tx-redeemer-sha256 %s" digest
+  | Cardano_authority (tx, index) ->
+      Printf.sprintf "require-authority %s %d" tx index
+  | Cardano_mints_one -> "require-mints-one"
 
 let rec pp_stmt (s : stmt) : string =
   match s with
@@ -295,6 +298,12 @@ module Wirth = struct
         match identifier "redeemer digest" digest with
         | Ok digest -> Ok (Printf.sprintf "require-tx-redeemer-sha256 %s" digest)
         | Error e -> Error e)
+    | Cardano_authority (tx, index) -> (
+        match (identifier "authority tx" tx, nonnegative "authority index" index) with
+        | Ok tx, Ok index ->
+            Ok (Printf.sprintf "require-authority %s %s" tx index)
+        | Error e, _ | _, Error e -> Error e)
+    | Cardano_mints_one -> Ok "require-mints-one"
 
   let expr_precedence = function
     | Add _ -> 2

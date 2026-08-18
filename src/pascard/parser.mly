@@ -540,6 +540,7 @@ let finish_program ~(name : string)
 %token REQUIRE_TX_LOWER_BOUND REQUIRE_TX_VALUE_PAID_TO
 %token REQUIRE_ALWAYS_ACCEPT
 %token REQUIRE_TX_REDEEMER_MESSAGE REQUIRE_TX_REDEEMER_SHA256
+%token REQUIRE_AUTHORITY REQUIRE_MINTS_ONE
 %token IF_TRUE_ACCEPT IF_EQ_ACCEPT IF_NE_ACCEPT IF_GT_ACCEPT IF_GE_ACCEPT
 %token IF_EQ IF_NE IF_LT IF_LE IF_GT IF_GE ELSE END_IF
 %token CASE WHEN OTHERWISE END_CASE
@@ -982,6 +983,10 @@ simple_require:
     { Require_cardano (Cardano_redeemer_message message) }
   | REQUIRE_TX_REDEEMER_SHA256 digest = legacy_pkh
     { Require_cardano (Cardano_redeemer_sha256 digest) }
+  | REQUIRE_AUTHORITY tx = legacy_pkh index = INT
+    { Require_cardano (Cardano_authority (tx, index)) }
+  | REQUIRE_MINTS_ONE
+    { Require_cardano Cardano_mints_one }
   | REQUIRE context = IDENT DOT tx = IDENT DOT method_name = IDENT
       LPAREN signer = IDENT RPAREN
     {

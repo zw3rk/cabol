@@ -774,6 +774,79 @@ let residual_signers_and ~(pkhs : string list) (base : Cps_ast.program) :
       residual_signer_member ~pkh ~on_success:(Some acc.body) ())
     pkhs base
 
+(** Minting legs: one-shot mint (FC04) -- exactly one token under the policy,
+    optionally conjoined with an authority input that must be spent.
+
+    Sibling of {!compile_redeemer_legs} and here for the same reason: the
+    minting legs existed only as Fragment builders reachable from a frontend's
+    line scanner, so no language's grammar could state the policy (L2-D001).
+
+    This one is a MINTING validator, so its input declares
+    [Script_context.Minting] and the S-02 guard the fragments record is the
+    Minting shape, not Spending. Compiling it through {!compile_program} would
+    be wrong twice over: a second gate, and a Spending one. *)
+let compile_minting_legs ?(residual_mode = Backend_artifacts.Residual)
+    ?(scope_name = "residual-minting") ?(accept_site = "minting-accept")
+    ?(mint_site = "minting-one") ?(authority_site = "minting-authority")
+    ?(max_policies = 8) ?(mint_one = false)
+    ?(authority : (string * int) option) () : Compile.compile_outcome =
+  let module Fragment = Residual_sc_fragment in
+  let fail msg =
+    {
+      Compile.artifacts = None;
+      diagnostics =
+        [
+          Diagnostic.error ~code:"BE-MINTING-LEGS" ~message:msg ~language_id
+            ~origin:Diagnostic.Backend ();
+        ];
+    }
+  in
+  let loc line : Cabol_common.Ast.loc =
+    { filename = "residual-minting"; line_start = line; line_end = line;
+      col_start = 0; col_end = 0 }
+  in
+  let site name line : Fragment.site =
+    { Fragment.stable_name = name; loc = loc line }
+  in
+  if (not mint_one) && authority = None then
+    fail "residual minting legs: need mint-one or an authority reference"
+  else
+    let ( let* ) = Result.bind in
+    let built =
+      let* scope = Fragment.scope scope_name in
+      let* success = Fragment.unit_success ~scope ~site:(site accept_site 1) in
+      let* with_mint =
+        if not mint_one then Ok success
+        else
+          Fragment.minting_exactly_one_token ~scope ~context_var:"ctx"
+            ~max_policies ~site:(site mint_site 2)
+            ~reject:"residual minting legs: policy must mint exactly one token"
+            ~success
+      in
+      match authority with
+      | None -> Ok with_mint
+      | Some (tx_id, index) ->
+          Fragment.minting_authority_input_spent ~scope ~context_var:"ctx"
+            ~tx_id:(Bytes.of_string tx_id) ~index ~max_inputs:max_policies
+            ~site:(site authority_site 3)
+            ~reject:
+              "residual minting legs: authority reference must be spent \
+               exactly once"
+            ~success:with_mint
+    in
+    match built with
+    | Error e -> fail (Fragment.error_message e)
+    | Ok fragment ->
+        let program =
+          Cps_builder.program ~name:scope_name ~params:[ "ctx" ]
+            ~body:(Fragment.term fragment) ()
+        in
+        let input =
+          { (input_of program) with
+            purpose = Some Cabol_kernel.Script_context.Minting }
+        in
+        Compile.compile_from_cps (config ~residual_mode ()) input
+
 (** Redeemer legs: message equality (FC02) or sha256 preimage (FC06),
     optionally conjoined with signer membership.
 

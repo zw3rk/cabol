@@ -69,6 +69,8 @@ module Ast : sig
     | Cardano_always_accept
     | Cardano_redeemer_message of string
     | Cardano_redeemer_sha256 of string
+    | Cardano_authority of string * int
+    | Cardano_mints_one
 
   type stmt =
     | Accept
@@ -164,6 +166,7 @@ module Lower : sig
         sha256 : string option;
         signers : string list;
       }
+    | Minting of { authority : (string * int) option; mints_one : bool }
 
   type lowered_program =
     | Cps of Cabol_cps.Cps_ast.program

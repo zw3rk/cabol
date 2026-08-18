@@ -60,6 +60,10 @@ type cardano_plan =
           route composes with signers only -- validity and paid-to are not
           wired to it -- so folding it into [Scalar] would let a source state
           a combination the backend cannot build. *)
+  | Minting of { authority : (string * int) option; mints_one : bool }
+      (** FC04: a MINTING validator, unlike every other plan here. Kept
+          separate because its ScriptInfo purpose differs, so it cannot share
+          the Spending gate the others carry. *)
       (** FC00: no condition of its own. Distinct from an empty [Scalar],
           which the lowering rejects as "canonical plan has no predicates",
           and from omitting the predicate entirely, which takes the host path

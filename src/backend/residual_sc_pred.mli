@@ -157,6 +157,23 @@ val eval_vault_s3_claim_composite :
   Cabol_uplc.Uplc_ast.data ->
   Compile.compile_outcome * Eval_reference.t
 
+(** Minting legs: one-shot mint (FC04), optionally with an authority input.
+
+    Exposed so a frontend's structured route can reach a minting policy.
+    Declares [Script_context.Minting]; at least one of [mint_one] and
+    [authority] must be given. *)
+val compile_minting_legs :
+  ?residual_mode:Backend_artifacts.residual_mode ->
+  ?scope_name:string ->
+  ?accept_site:string ->
+  ?mint_site:string ->
+  ?authority_site:string ->
+  ?max_policies:int ->
+  ?mint_one:bool ->
+  ?authority:string * int ->
+  unit ->
+  Compile.compile_outcome
+
 (** Redeemer legs: message equality (FC02) or sha256 preimage (FC06),
     optionally conjoined with signer membership.
 

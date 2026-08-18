@@ -1085,10 +1085,15 @@ let test_cells_accepted_by_the_language_grammar _ =
     cells;
   assert_equal ~printer:(String.concat ", ")
     ~msg:"cells accepted by their own language grammar (the rest reach only a line scanner)"
+    (* PasCard is complete: all eight of its ports parse through Menhir.
+       Karda has FC03. AdaBasic and CardaLog have nothing yet -- both try
+       their line scanner before their own parser, so every port there is
+       still line-scanned. *)
     [ "FC00-always-accept/pascard"; "FC01-vesting/pascard";
       "FC02-hello-owner/pascard"; "FC03-multisig-threshold/karda";
-      "FC03-multisig-threshold/pascard"; "FC05-vault-claim-cancel/pascard";
-      "FC06-htlc-hashlock/pascard"; "FC07-gift-simple/pascard" ]
+      "FC03-multisig-threshold/pascard"; "FC04-nft-mint-one-shot/pascard";
+      "FC05-vault-claim-cancel/pascard"; "FC06-htlc-hashlock/pascard";
+      "FC07-gift-simple/pascard" ]
     (List.sort compare !accepted)
 
 let test_defects_file_exists _ =

@@ -13,11 +13,20 @@ Measured at HEAD by `test_cells_accepted_by_the_language_grammar`:
 
 | | cells accepted by the language's own grammar |
 |---|---|
-| PasCard | 5 of 8 — FC00, FC01, FC03, FC05, FC07 |
-| Karda | 1 of 8 — FC03 (canonical array syntax, landed 2026-08-18) |
+| PasCard | **8 of 8 — complete** |
+| Karda | 1 of 8 — FC03 (canonical array syntax) |
 | AdaBasic | 0 of 8 |
 | CardaLog | 0 of 8 |
-| **total** | **6 of 32** |
+| **total** | **9 of 32** |
+
+PasCard is finished, and what it cost is the estimate for the others. Five
+keywords (`require-always-accept`, `require-tx-redeemer-message`,
+`require-tx-redeemer-sha256`, `require-authority`, `require-mints-one`), three
+new plan variants, and **two new backend entry points** --
+`Residual_sc_pred.compile_redeemer_legs` and `compile_minting_legs` -- because
+the redeemer and minting legs existed only as Fragment builders reachable from
+a line scanner. Every PasCard port now emits a byte-identical artifact to what
+the scanner produced: the route changed, the output did not.
 
 The other 27 reach a residual line scanner: before the grammar in AdaBasic
 (`surface.ml:2167`) and CardaLog (`surface.ml:1105`), as a fallback in PasCard
