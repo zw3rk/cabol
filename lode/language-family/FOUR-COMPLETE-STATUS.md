@@ -51,8 +51,10 @@ Measured today:
 | Property | Status | Where enforced |
 |----------|--------|----------------|
 | Canonical cells with a source | 32/32 | census `source_rows` |
-| Cells compiling through their own public route | 32/32 | `test_every_cell_compiles_through_its_own_route` |
-| Contracts semantically equivalent across all 4 languages | 8/8 | `test_every_cell_agrees_across_languages` |
+| Cells compiling through their own public `compile` | 32/32 | `test_every_cell_compiles_through_its_own_route` |
+| Cells accepted by their own language **grammar** | **4/32** | `test_cells_accepted_by_the_language_grammar` |
+| Contracts where all 4 languages return the same verdict | 8/8 | `test_every_cell_agrees_across_languages` |
+| …of which the 4 artifacts are **byte-identical** | **8/8** | `test_family_cells_share_one_backend_artifact` |
 | Contracts the vector suite actually discriminates | 8/8 | pinned list in the same test |
 | Shared corpus per language | 18/18/18/18 | census, `SHARED-CORPUS-UNEQUAL` |
 | Language showcases (legitimately unequal) | 37/10/5/2 | census `showcase_by_language` |
@@ -65,20 +67,40 @@ whenever `review_verdict` is absent or `reviewer` is `None`/`"worker"`/`"self"`,
 and the controller cannot be its own independent reviewer. No amount of
 further controller work moves a cell off L0.
 
-Two caveats that belong next to those numbers rather than in a footnote:
+**Corrected 2026-08-18 after independent review.** Two claims in the first
+version of this table were overstated, and both corrections make the position
+worse rather than better:
 
-1. **L2-D001 (open, HIGH).** PasCard accepts `require-tx-redeemer-message`
-   and `require-tx-redeemer-sha256` only through the line scanner in
-   `residual_sc_surface.ml`. Its Menhir grammar has no token, rule, or AST
-   variant for them. The goal forbids a "privileged line scanner" standing in
-   for the normal route, so PasCard FC02 and FC06 cannot pass L2 today even
-   with a reviewer. Found by putting the same policy in `examples/pascard/`,
-   which the family ports never did.
-2. **Cross-language agreement shares a backend.** All four frontends lower
-   into the same residual builders, so agreement is partly by construction.
-   It still rules out frontend-level divergence, which is what it is used for
-   here, but it is weaker than four independent implementations agreeing and
-   should not be quoted as the latter.
+1. "32/32 compile through their own public route" is true of the *function*
+   and misleading about the *route*. Every public `compile` reaches a residual
+   line scanner, before the grammar in AdaBasic and CardaLog and as a fallback
+   in PasCard and Karda. Only **4 of 32** cells are accepted by their own
+   language grammar, and all four are PasCard. L2-D001 was first recorded as a
+   two-cell PasCard defect; the real figure is 28, an under-report by a factor
+   of seven, and it now sits at CRIT.
+2. "8/8 semantically equivalent across four languages" is vacuous. The four
+   frontends lower through the same backend builders and emit **byte-identical**
+   UPLC (FC03: sha `74a42ff1ecef1365`, 5722 bytes, ×4). The agreement test
+   evaluates one program four times and cannot fail. It is worth keeping as a
+   parser-table check — the four keyword tables map to the same backend leg —
+   but it is not evidence of semantic equivalence, and I had quoted it as
+   though it were. Recorded as L3-D001.
+
+Both are now pinned by tests, so the gap is visible and shrinking it is
+measurable rather than assertable.
+
+Two further caveats that belong next to those numbers rather than in a footnote:
+
+1. **`canonical_cells` takes only the alphabetically first source per cell**,
+   so FC01 `refund`, FC05 `claim` and the other multi-source contracts sit
+   outside the "32/32" figure — 12 of the 44 shared-corpus family files.
+2. **Karda's migration guard has two false-positive classes** (independent
+   review): a canonical binding named `row` or `constraint` is rejected as
+   tabular, and `ASSERT 0011ff IN SIGNERS` is rejected while
+   `ASSERT ab11ff IN SIGNERS` is accepted — so the dossier line "valid for any
+   credential" is false for the roughly 6-in-16 of hex PKHs that start with a
+   digit. Three of five source-consuming Karda CLI routes (`--flagship`,
+   `plan`, `audit-normalize`) reach a different error instead of KARD-E1008.
 
 ## Current identity-programme status — complete at the bounded canonical boundary
 

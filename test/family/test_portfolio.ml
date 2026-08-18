@@ -973,6 +973,116 @@ let test_every_cell_agrees_across_languages _ =
   assert_equal ~printer:(String.concat ", ")
     ~msg:"contracts the vector suite actually discriminates" expected got
 
+(** {1 What the cross-language claims are actually worth}
+
+    Independent review (2026-08-18) refuted two claims made here earlier, and
+    both refutations are pinned below rather than quietly corrected, because
+    each one bounds how much the surrounding suite proves.
+
+    First: the four languages emit the SAME ARTIFACT. All four residual
+    surfaces lower through the same [Residual_sc_pred] / [Residual_sc_fragment]
+    builders, so for a given contract the UPLC is byte-identical across
+    PasCard, AdaBasic, CardaLog and Karda. That means
+    [test_every_cell_agrees_across_languages] evaluates one program four times
+    and cannot fail. It is a useful check that the four surface keyword tables
+    map onto the same backend leg -- a parser-table test -- but it carries no
+    evidential weight about semantic equivalence, and must not be quoted as
+    "four languages agree". A real L3 claim needs a frontend with an
+    independent lowering path.
+
+    Pinning it here makes the situation visible instead of implied: if a
+    frontend ever gains its own lowering, this test fails and the equivalence
+    claim becomes worth something. *)
+let test_family_cells_share_one_backend_artifact _ =
+  let cells = canonical_cells () in
+  skip_if (cells = []) "family contracts absent";
+  let differing = ref [] in
+  List.iter
+    (fun (contract, ports) ->
+      let digests =
+        List.map
+          (fun (lang, path, compile) ->
+            let arts =
+              assert_arts ~label:(contract ^ "/" ^ lang) (compile (read_file path))
+            in
+            (* The generated binder names embed the language name in hex, so
+               normalise that one difference before comparing. *)
+            let text = arts.Backend_artifacts.uplc_text in
+            let hexed =
+              String.concat ""
+                (List.map
+                   (fun c -> Printf.sprintf "x%02x" (Char.code c))
+                   (List.init (String.length lang) (String.get lang)))
+            in
+            let replace haystack =
+              let b = Buffer.create (String.length haystack) in
+              let n = String.length hexed in
+              let i = ref 0 in
+              while !i < String.length haystack do
+                if
+                  n > 0 && !i + n <= String.length haystack
+                  && String.sub haystack !i n = hexed
+                then (Buffer.add_string b "<lang>"; i := !i + n)
+                else (Buffer.add_char b haystack.[!i]; incr i)
+              done;
+              Buffer.contents b
+            in
+            (lang, Digest.to_hex (Digest.string (replace text))))
+          ports
+      in
+      match digests with
+      | (_, first) :: rest ->
+          if List.exists (fun (_, d) -> d <> first) rest then
+            differing := contract :: !differing
+      | [] -> ())
+    cells;
+  assert_equal ~printer:(String.concat ", ")
+    ~msg:
+      "contracts whose four languages emit DIFFERENT artifacts (an empty list \
+       means every cross-language agreement result below is one program \
+       evaluated four times)"
+    [] (List.sort compare !differing)
+
+(** How many cells the language's OWN grammar accepts.
+
+    Every public [compile] entry point tries a residual line scanner, either
+    first (AdaBasic [surface.ml:2167], CardaLog [surface.ml:1105]) or as a
+    fallback (PasCard [smoke.ml:809], Karda vector legs). So "compiles through
+    the public entry point" is true of all 32 cells and says much less than it
+    sounds like: for most of them the language's actual grammar never runs.
+
+    This measures the real number. It is pinned so that wiring a contract into
+    a language's grammar shows up as a required update here, and so the gap
+    cannot be quoted away. *)
+let test_cells_accepted_by_the_language_grammar _ =
+  let cells = canonical_cells () in
+  skip_if (cells = []) "family contracts absent";
+  let grammar lang src =
+    match lang with
+    | "pascard" -> Result.is_ok (Cabol_pascard.Parse.of_string src)
+    | "karda" -> Result.is_ok (Cabol_karda.Syntax.parse src)
+    | "adabasic" -> Result.is_ok (Cabol_adabasic.Surface.parse_program src)
+    | "cardalog" -> (
+        match Cabol_cardalog.Surface.parse src with
+        | Error _ -> false
+        | Ok prog -> Result.is_ok (Cabol_cardalog.Surface.validate_program prog))
+    | _ -> false
+  in
+  let accepted = ref [] in
+  List.iter
+    (fun (contract, ports) ->
+      List.iter
+        (fun (lang, path, _) ->
+          if grammar lang (read_file path) then
+            accepted := (contract ^ "/" ^ lang) :: !accepted)
+        ports)
+    cells;
+  assert_equal ~printer:(String.concat ", ")
+    ~msg:"cells accepted by their own language grammar (the rest reach only a line scanner)"
+    [ "FC01-vesting/pascard"; "FC03-multisig-threshold/pascard";
+      "FC05-vault-claim-cancel/pascard"; "FC07-gift-simple/pascard" ]
+    (List.sort compare !accepted)
+
 let test_defects_file_exists _ =
   assert_bool "DEFECTS.md"
     (Sys.file_exists (fam_path [ "DEFECTS.md" ]));
@@ -1011,6 +1121,10 @@ let suite =
          >:: test_every_cell_compiles_through_its_own_route;
          "every cell agrees across languages"
          >:: test_every_cell_agrees_across_languages;
+         "family cells share one backend artifact"
+         >:: test_family_cells_share_one_backend_artifact;
+         "cells accepted by the language grammar"
+         >:: test_cells_accepted_by_the_language_grammar;
          "portfolio docs" >:: test_defects_file_exists;
        ]
 
