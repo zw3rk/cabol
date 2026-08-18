@@ -318,13 +318,36 @@ ScriptContext. W10-D003 is **substrate complete, FE ports missing**.
   The execution cost is remarkably consistent: ~2.6M CPU units and ~9.5k
   memory units per invocation on every route, because the gate is a fixed
   prefix rather than anything proportional to the validator.
-- **The FE residual routes still compile at O1.** Only `Residual_sc_pred`
-  moved to O3. The routes built through `Residual_sc_fragment` in PasCard,
-  AdaBasic, Karda and CardaLog take `Backend_config.default ()` and never
-  override it, so the measured −42% flat / −27% CPU is still on the table for
-  them. Doing it means re-pinning those languages' exact artifact identities
-  (PasCard FC05 v2 pins a build fingerprint and exact costs), which is why it
-  is recorded here rather than bundled in.
+- **The FE residual routes still compile at O1, and extending O3 to them was
+  tried and backed out.** Only `Residual_sc_pred` moved. The 57 FE call sites
+  take `Backend_config.default ()` and never override it, so the measured
+  −42% flat / −27% CPU is still on the table. A single centralised policy in
+  `Compile` — residual programs never compile below O3 — was implemented and
+  measured, and hit two distinct walls:
+
+  1. **Source-map fidelity.** O3's CSE and eta reduction rewrite and share the
+     bindings a source map refers to, and the residual routes that emit one
+     assert exact structural source-map equality. Applying O3 regardless broke
+     **12 suites** across all four frontends. Scoping the policy to
+     `emit_source_map = false` fixed all 12, so the diagnosis is confirmed
+     rather than assumed. Optimising the mapped routes requires the maps to
+     survive O3 first.
+
+  2. **Residual honesty — the one that needs a decision, not a fix.** With the
+     scoped policy, CardaLog still failed: `test_residual_join_empty` asserts
+     that a fold over empty relations still emits `equalsInteger`, and its
+     docstring is explicit that "the comparison primitive still runs". At O3
+     constant folding evaluates `0 == 0` at compile time and the comparison
+     leaves the program. That is not a stale expectation to re-pin: it is the
+     same property `ebcb95cb` defended when it reverted product-closing banks
+     via vacuous ACCEPT residuals. Whether a residual may be constant-folded
+     into a constant when its relation is provably empty is a semantic
+     question about what "residual" means here, and it is left open rather
+     than answered by editing the test.
+
+  Because the source-map-emitting routes are excluded and CardaLog is blocked
+  on (2), the centralised policy added almost nothing over the committed
+  `Residual_sc_pred` change, so it was backed out and the narrow win kept.
 - **The gate re-unwraps the ScriptContext.** The purpose gate does its own
   `PUnConstrData` on the context and then on the ScriptInfo, and the outer
   decoder unwraps the context again — four unwraps in the prefix where two
