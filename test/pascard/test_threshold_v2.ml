@@ -230,7 +230,7 @@ let malformed_signatory_tail signatories =
   with_txinfo_field 8
     (U.DataList
        (List.map (fun name -> U.B (Bytes.of_string name)) signatories
-        @ [ U.Constr (Z.zero, []) ]))
+        @ [ Cabol_kernel.Sc_fixture.data_script_info_spending_no_datum ~tx_id:"s02-fixture" ~index:0 ]))
     (data signatories)
 
 let malformed_fc01_field index replacement =
@@ -871,14 +871,26 @@ let test_v2_size_and_cost_envelopes _ =
     report_cost "accept" accept_data;
     report_cost "reject" reject_data
   in
+  (* S-02 (2026-08-18): this route decodes a ScriptContext through
+     with_decoded_context, which now records a purpose gate, so the program
+     grew by one gate. Measured before -> after on this exact route:
+     pretty 51,436 -> 57,518, flat 561 -> 635, double-CBOR 567 -> 641,
+     pluc CPU 25,702,708 -> 28,338,429, memory 109,846 -> 119,401.
+     Envelopes are the measured values plus ~5%. The CPU and memory caps
+     already had that much headroom and are left where they were. *)
   check Envelope.Fc03 fc03_source "FC03-v2"
-    { pretty = 57_000; compact = 39_000; map = 21_000; flat = 620;
-      double_cbor = 625; cpu = 29_000_000; memory = 122_000 }
+    { pretty = 60_400; compact = 39_000; map = 21_000; flat = 667;
+      double_cbor = 673; cpu = 29_000_000; memory = 122_000 }
     ~accept_data:(data [ "a1"; "a2" ])
     ~reject_data:(data [ "a1" ]);
+  (* Same S-02 gate, same route shape. Measured before -> after:
+     pretty 50,093 -> 56,091, flat 584 -> 658, double-CBOR 590 -> 664,
+     pluc CPU 17,652,642 -> 20,288,363, memory 70,552 -> 80,107. The gate
+     costs ~2.6M CPU units and ~9.5k memory units on both routes, which is
+     what pushed this one past its old caps. *)
   check Envelope.Fc01 fc01_source "FC01-v2"
-    { pretty = 55_000; compact = 38_000; map = 22_000; flat = 620;
-      double_cbor = 625; cpu = 19_000_000; memory = 75_000 }
+    { pretty = 58_900; compact = 38_000; map = 22_000; flat = 691;
+      double_cbor = 698; cpu = 21_300_000; memory = 84_200 }
     ~accept_data:(data ~outputs:[("ben", 40)] ["ben"])
     ~reject_data:(Fixture.to_script_context_data ~signatories:["ben"]
       ~validity_lower:999 ~output_addrs:[("ben", 40)]

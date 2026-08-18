@@ -121,7 +121,7 @@ let build_lowered (plan : Plan.candidate) =
   in
   let* dispatch =
     match
-      Fragment.with_decoded_context ~scope ~context_var:"ctx"
+      Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx"
         ~decoder_use_site:projection_site
         ~stable_projection_site:(Some projection_site)
         ~reject:"FC05 dispatch tag unknown or malformed redeemer"

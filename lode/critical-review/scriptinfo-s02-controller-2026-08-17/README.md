@@ -86,12 +86,34 @@ the count that actually accepted — a subset of the 28 that carried no gate. Th
 reviewer's number is the one that describes the code; this one describes the
 observed blast radius.
 
-**Cause 2 is not fixed.** `unit_success` still finalizes with
-`spending_guard = None` (line 610) and `with_decoded_context` still inherits
-it. No shipped family source is affected — all 44 now reach the gate through
-`compile_program` — so this is a latent hole rather than an active one: a
-future caller could still build an ungated residual through the fragment API
-and nothing would stop it. It is listed under "Still open" below.
+### Cause 2 closed the same day
+
+`with_decoded_context` now takes a **required** `~purpose` and records the
+guard itself, so decoding a ScriptContext and forgetting the gate is no longer
+expressible. `purpose` is required rather than defaulted on purpose: which
+purpose a route demands is a decision, and a default would let it be made by
+omission. A guard already carried by the callback still wins, so nothing is
+gated twice. `unit_success` keeps `spending_guard = None` and that is correct —
+it is a bare unit halt that reads no context.
+
+Behind that, `fragment` gained a `decoded_context` field, so `term` can tell a
+program that deliberately reads no context from one that reads a context and
+lost its guard. The latter now fails closed with `A4G-E-UNGATED-CONTEXT`.
+That check is unreachable through the public API today and is kept as a
+backstop against a future entry point, not as a live check.
+
+This was not free, and it was not cosmetic. Closing cause 2 gated **25 call
+sites** across PasCard, AdaBasic, Karda and CardaLog that had been decoding a
+ScriptContext with no purpose check at all. Ten test fixtures were then found
+to be building a placeholder `ScriptInfo` of `Constr 0 []` — not a valid
+Spending shape — and were corrected to a real
+`Constr 1 [TxOutRef, Nothing]` through a new
+`Sc_fixture.data_script_info_spending_no_datum`. The fixtures were corrected,
+not the gate loosened.
+
+Nothing was double-gated: `Residual_sc_pred` never touches the fragment API,
+and the already-gated M8 composed artifacts stayed byte-identical at
+113,981 / 50,163 / 31,700 across both changes.
 
 For the routes that do carry it: each such public Spending entry point records
 a guard; `term` discharges it once as a prefix that **dominates** the whole
@@ -260,8 +282,28 @@ ScriptContext. W10-D003 is **substrate complete, FE ports missing**.
   bytes — a different unit from the line above, measured by the W11 cost
   envelope), so it is proportionally worst on the smallest residuals:
   signer-member 4,831 → 10,081 (+109%), vault-s3-claim 24,244 → 29,494 (+22%).
-- **Cause 2 of the S-02 review finding.** `Residual_sc_fragment.unit_success`
-  and `with_decoded_context` can still finalize with `spending_guard = None`.
-  No shipped source reaches that state today, but the API still permits it.
+  Closing cause 2 the same day added a second body of measurements, on the
+  routes that had never been gated at all. Every one is a measured
+  before → after, re-pinned rather than relaxed:
+
+  | Route | Metric | Before | After |
+  |-------|--------|--------|-------|
+  | PasCard FC03-v2 | pretty / flat | 51,436 / 561 | 57,518 / 635 |
+  | PasCard FC01-v2 | pretty / flat | 50,093 / 584 | 56,091 / 658 |
+  | PasCard FC05 v2 | fingerprint | `8f0b4c7d…` | `ebcd272c…` |
+  | PasCard FC05 v2 | Claim CPU / mem | 18,316,994 / 73,318 | 20,952,715 / 82,873 |
+  | PasCard FC05 v2 | Cancel CPU / mem | 11,166,251 / 44,067 | 13,801,972 / 53,622 |
+  | AdaBasic FC01 live | CPU / mem | 12,336,888 / 48,228 | 14,972,609 / 57,783 |
+
+  The execution cost is remarkably consistent: ~2.6M CPU units and ~9.5k
+  memory units per invocation on every route, because the gate is a fixed
+  prefix rather than anything proportional to the validator.
+- **The gate re-unwraps the ScriptContext.** The purpose gate does its own
+  `PUnConstrData` on the context and then on the ScriptInfo, and the outer
+  decoder unwraps the context again — four unwraps in the prefix where two
+  would do (pinned by `assert_shared_outer_decoder`). Decoding once and
+  checking the purpose from the already-decoded fields would remove the
+  duplication. This is the concrete shape of the "cheaper encoding" question
+  above, and is where an optimisation round should start.
 
 Nothing was pushed or deployed.

@@ -368,7 +368,7 @@ let fc01_context outputs validity_lower =
        [ empty; empty; output_data; U.I Z.zero; empty; empty; empty; valid;
          empty; empty; empty; empty; empty; empty; empty; empty ])
   in
-  U.Constr (Z.zero, [ txinfo; U.I Z.zero; U.Constr (Z.zero, []) ])
+  U.Constr (Z.zero, [ txinfo; U.I Z.zero; Cabol_kernel.Sc_fixture.data_script_info_spending_no_datum ~tx_id:"s02-fixture" ~index:0 ])
 
 let fc05_context ~action_tag ~outputs ~signers ~validity_lower =
   let empty = U.DataList [] in
@@ -381,7 +381,7 @@ let fc05_context ~action_tag ~outputs ~signers ~validity_lower =
        [ empty; empty; U.DataList outputs; empty; empty; empty; empty; valid;
          U.DataList signers; empty; empty; empty; empty; empty; empty; empty ])
   in
-  U.Constr (Z.zero, [ txinfo; action_tag; U.Constr (Z.zero, []) ])
+  U.Constr (Z.zero, [ txinfo; action_tag; Cabol_kernel.Sc_fixture.data_script_info_spending_no_datum ~tx_id:"s02-fixture" ~index:0 ])
 
 let test_reference_accept_reject_each_live_residual _ =
   let fc01 = artifact fc01_source `Fc01 in

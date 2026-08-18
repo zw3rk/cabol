@@ -47,7 +47,7 @@ let expected_context signers =
           F.data_teaching_signatories signers; empty; empty; empty; empty;
           empty; empty; empty ] )
   in
-  U.Constr (Z.zero, [ txinfo; U.I Z.zero; U.Constr (Z.zero, []) ])
+  U.Constr (Z.zero, [ txinfo; U.I Z.zero; Cabol_kernel.Sc_fixture.data_script_info_spending_no_datum ~tx_id:"s02-fixture" ~index:0 ])
 
 let eval signers = C.evaluate compiled (expected_context signers)
 

@@ -237,7 +237,7 @@ let context ~outputs ~lower =
         [ empty; empty; data_list outputs; data_i 0; empty; empty; empty; valid;
           empty; empty; empty; empty; empty; empty; empty; empty ] )
   in
-  U.Constr (Z.zero, [ txinfo; data_i 0; U.Constr (Z.zero, []) ])
+  U.Constr (Z.zero, [ txinfo; data_i 0; Cabol_kernel.Sc_fixture.data_script_info_spending_no_datum ~tx_id:"s02-fixture" ~index:0 ])
 
 let wrong_validity_tag data =
   match data with

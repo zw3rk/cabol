@@ -447,7 +447,7 @@ let build_fragment value =
                     (fused_span claim_action cancel_action)
                 in
                 let fragment_result =
-                  F.with_decoded_context ~scope ~context_var:"ctx"
+                  F.with_decoded_context ~purpose:F.Guard_spending ~scope ~context_var:"ctx"
                   ~decoder_use_site:redeemer_projection
                   ~stable_projection_site:(Some redeemer_projection)
                   ~reject:(require_message value)

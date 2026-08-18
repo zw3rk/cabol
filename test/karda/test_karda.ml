@@ -303,7 +303,7 @@ let public_fc05_teaching_context ~action_tag ~outputs ~signers ~validity_from
          empty; valid_range; public_fc05_data_list signers; empty; empty;
          empty; empty; empty; empty; empty ])
   in
-  KU.Constr (Z.zero, [ txinfo; action_tag; KU.Constr (Z.zero, []) ])
+  KU.Constr (Z.zero, [ txinfo; action_tag; Cabol_kernel.Sc_fixture.data_script_info_spending_no_datum ~tx_id:"s02-fixture" ~index:0 ])
 
 let public_fc05_claim_context ?(outputs = [ public_fc05_teaching_output
                                                public_fc05_specialization.beneficiary 5 ])
@@ -6123,7 +6123,7 @@ let public_fc01_data_context ?(validity = None) outputs lower =
        [ empty; empty; output_data; KU.I Z.zero; empty; empty; empty; valid;
          empty; empty; empty; empty; empty; empty; empty; empty ])
   in
-  KU.Constr (Z.zero, [ txinfo; KU.I Z.zero; KU.Constr (Z.zero, []) ])
+  KU.Constr (Z.zero, [ txinfo; KU.I Z.zero; Cabol_kernel.Sc_fixture.data_script_info_spending_no_datum ~tx_id:"s02-fixture" ~index:0 ])
 
 let test_k1d_public_fc01_matches_direct_and_source_map _ =
   let public =

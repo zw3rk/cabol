@@ -51,7 +51,7 @@ let build_lowered plan =
     | Error error -> fragment_error plan "scope" error
   in
   let* fragment =
-    match Fragment.with_decoded_context ~scope ~context_var:"ctx"
+    match Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx"
             ~decoder_use_site:(site "lc2_context_decode" plan.spans.signatory)
             ~stable_projection_site:(Some (site "lc2_signatory_site" plan.spans.signatory))
             ~reject:"LC2 malformed ScriptContext"

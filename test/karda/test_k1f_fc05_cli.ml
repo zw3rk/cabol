@@ -700,7 +700,7 @@ let teaching_context ~action_tag ~outputs ~signers ~validity_from =
        [ empty; empty; data_list outputs; empty; empty; empty; empty; valid;
          data_list signers; empty; empty; empty; empty; empty; empty; empty ])
   in
-  U.Constr (Z.zero, [ txinfo; action_tag; U.Constr (Z.zero, []) ])
+  U.Constr (Z.zero, [ txinfo; action_tag; Cabol_kernel.Sc_fixture.data_script_info_spending_no_datum ~tx_id:"s02-fixture" ~index:0 ])
 
 let claim_context ?(outputs = [ teaching_output beneficiary 5 ])
     ?(signers = [ data_b (Cabol_kernel.Types.Pub_key_hash.to_string beneficiary) ])

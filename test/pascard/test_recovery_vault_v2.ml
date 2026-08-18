@@ -266,11 +266,17 @@ let test_v2_fc05_retained_artifact_evidence _ =
       (V2.compile_source ~filename ~output_file source)
   in
   let evidence =
-    { fingerprint = "8f0b4c7d7a8e8d40523e4cace335d205";
+    (* S-02 (2026-08-18): this route decodes a ScriptContext, so it now
+       carries a purpose gate and its artifact identity moved. Measured
+       before -> after: fingerprint 8f0b4c7d7a8e8d40523e4cace335d205 ->
+       ebcd272c4598be690a8843f89c2f4676, pretty 60,437 -> 67,527, compact
+       38,953 -> 39,647, map 22,807 -> 23,699. Re-pinned, not relaxed: this
+       record is still an exact identity, on the gated program. *)
+    { fingerprint = "ebcd272c4598be690a8843f89c2f4676";
       residual_mode = Some Cabol_backend.Backend_artifacts.Residual;
-      pretty_chars = 60437;
-      compact_chars = 38953;
-      map_chars = 22807 }
+      pretty_chars = 67527;
+      compact_chars = 39647;
+      map_chars = 23699 }
   in
   let assert_retained label =
     assert_equal ~msg:(label ^ ": build fingerprint") evidence.fingerprint
@@ -418,8 +424,9 @@ let test_v2_fc05_retained_artifact_evidence _ =
     Measurement.Unavailable_bytes
       ("validated Flat unavailable: " ^ validated_flat_reason)
   in
-  assert_equal 761 (Bytes.length unvalidated_flat_candidate_bytes);
-  assert_equal "fd94c42e251f9eba44b2d7d4fd57ecb7e19fa08b591e254531f740c7201760ee"
+  (* S-02 gate: flat candidate 761 -> 835 bytes on this route. *)
+  assert_equal 835 (Bytes.length unvalidated_flat_candidate_bytes);
+  assert_equal "4c444cd1e22c2cbd774f65629f0496e3b1398c37dd4c9d63703a790a17143ea1"
     (sha256_bytes unvalidated_flat_candidate_bytes);
   let pluc_version, _ = Measurement.pluc_info () in
   assert_equal (Some "0.2.0") pluc_version;
@@ -463,17 +470,23 @@ let test_v2_fc05_retained_artifact_evidence _ =
   assert_equal ~msg:"v2 FC05 exact pretty_chars" evidence.pretty_chars pretty_chars;
   assert_equal ~msg:"v2 FC05 exact compact_chars" evidence.compact_chars compact_chars;
   assert_equal ~msg:"v2 FC05 exact map_chars" evidence.map_chars map_chars;
-  assert_equal ~msg:"v2 FC05 exact Claim CPU" 18316994 claim_cpu;
-  assert_equal ~msg:"v2 FC05 exact Claim memory" 73318 claim_memory;
-  assert_equal ~msg:"v2 FC05 exact Cancel CPU" 11166251 cancel_cpu;
-  assert_equal ~msg:"v2 FC05 exact Cancel memory" 44067 cancel_memory;
-  assert_bool "v2 FC05 pretty_chars finite ceiling" (pretty_chars < 65000);
-  assert_bool "v2 FC05 compact_chars finite ceiling" (compact_chars < 41000);
-  assert_bool "v2 FC05 map_chars finite ceiling" (map_chars < 24000);
-  assert_bool "v2 FC05 Claim CPU finite ceiling" (claim_cpu < 19000000);
-  assert_bool "v2 FC05 Claim memory finite ceiling" (claim_memory < 75000);
-  assert_bool "v2 FC05 Cancel CPU finite ceiling" (cancel_cpu < 19000000);
-  assert_bool "v2 FC05 Cancel memory finite ceiling" (cancel_memory < 75000)
+  (* S-02 gate, measured before -> after on this route:
+       Claim  CPU 18,316,994 -> 20,952,715, memory 73,318 -> 82,873
+       Cancel CPU 11,166,251 -> 13,801,972, memory 44,067 -> 53,622
+     The gate costs ~2.6M CPU and ~9.5k memory per execution, the same as it
+     costs on the PasCard v2 threshold routes, because it is the same fixed
+     prefix rather than anything proportional to the validator. *)
+  assert_equal ~msg:"v2 FC05 exact Claim CPU" 20952715 claim_cpu;
+  assert_equal ~msg:"v2 FC05 exact Claim memory" 82873 claim_memory;
+  assert_equal ~msg:"v2 FC05 exact Cancel CPU" 13801972 cancel_cpu;
+  assert_equal ~msg:"v2 FC05 exact Cancel memory" 53622 cancel_memory;
+  assert_bool "v2 FC05 pretty_chars finite ceiling" (pretty_chars < 71000);
+  assert_bool "v2 FC05 compact_chars finite ceiling" (compact_chars < 41600);
+  assert_bool "v2 FC05 map_chars finite ceiling" (map_chars < 24900);
+  assert_bool "v2 FC05 Claim CPU finite ceiling" (claim_cpu < 22000000);
+  assert_bool "v2 FC05 Claim memory finite ceiling" (claim_memory < 87000);
+  assert_bool "v2 FC05 Cancel CPU finite ceiling" (cancel_cpu < 22000000);
+  assert_bool "v2 FC05 Cancel memory finite ceiling" (cancel_memory < 87000)
 
 let test_v2_fc05_parallel_public_determinism _ =
   let filename = "test/pascard/recovery_vault_v2_fc05.pascard" in

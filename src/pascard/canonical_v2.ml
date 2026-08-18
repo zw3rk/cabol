@@ -472,7 +472,7 @@ let build_fc05_fragment ~scope (plan : fc05_plan) =
     site "fc05.redeemer.projection" plan.entry.projection_span
   in
   fragment_result
-    (F.with_decoded_context ~scope
+    (F.with_decoded_context ~purpose:F.Guard_spending ~scope
        ~context_var:plan.context.P.spelling
        ~decoder_use_site:redeemer_projection_site
        ~stable_projection_site:(Some redeemer_projection_site)
@@ -677,7 +677,7 @@ let compile_typed ?config ?purpose ?(filename = "<input>") ?output_file ~source 
                  let* max_signatories = finite_int ~code:"PASC-P5-E010"
                      ~label:"runtime signatory bound" p.runtime_bound_span
                      p.runtime_bound in
-                 F.with_decoded_context ~scope ~context_var:p.context.P.spelling
+                 F.with_decoded_context ~purpose:F.Guard_spending ~scope ~context_var:p.context.P.spelling
                    ~decoder_use_site:(site "pascard.v2.fc03.context" clause_span)
                    ~stable_projection_site:None ~reject:"pascard-v2: malformed context"
                    ~body:(fun context ->
@@ -702,7 +702,7 @@ let compile_typed ?config ?purpose ?(filename = "<input>") ?output_file ~source 
                      paid.span paid.amount in
                  let* deadline = finite_int ~code:"PASC-P5-E009" ~label:"deadline"
                      v.span v.deadline in
-                 F.with_decoded_context ~scope ~context_var:p.context.P.spelling
+                 F.with_decoded_context ~purpose:F.Guard_spending ~scope ~context_var:p.context.P.spelling
                    ~decoder_use_site:(site "pascard.v2.fc01.context" p.span)
                    ~stable_projection_site:None ~reject:"pascard-v2: malformed context"
                    ~body:(fun context ->

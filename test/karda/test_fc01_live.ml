@@ -291,7 +291,7 @@ let data_context ?(validity = None) outputs lower =
        [ empty; empty; output_data; U.I Z.zero; empty; empty; empty; valid;
          empty; empty; empty; empty; empty; empty; empty; empty ])
   in
-  U.Constr (Z.zero, [ txinfo; U.I Z.zero; U.Constr (Z.zero, []) ])
+  U.Constr (Z.zero, [ txinfo; U.I Z.zero; Cabol_kernel.Sc_fixture.data_script_info_spending_no_datum ~tx_id:"s02-fixture" ~index:0 ])
 
 let accepted outcome = Eval.is_unit_success outcome
 

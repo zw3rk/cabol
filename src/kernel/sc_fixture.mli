@@ -59,6 +59,12 @@ val of_script_context_data : Cabol_uplc.Uplc_ast.data -> (t, string) result
 val data_mint_value : (string * (string * int) list) list -> Cabol_uplc.Uplc_ast.data
 
 (** Teaching helpers for Wave-6 SC predicates. *)
+
+(** ScriptInfo Spending with no datum = Constr 1 [TxOutRef, Nothing].
+    For fixtures whose validator never reads a datum. *)
+val data_script_info_spending_no_datum :
+  tx_id:string -> index:int -> Cabol_uplc.Uplc_ast.data
+
 val data_teaching_valid_range :
   lower:int -> ?upper:int -> unit -> Cabol_uplc.Uplc_ast.data
 

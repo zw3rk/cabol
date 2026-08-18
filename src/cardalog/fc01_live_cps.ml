@@ -117,7 +117,7 @@ let build_lowered (plan : Plan.candidate) =
   in
   let* paid =
     match
-      Fragment.with_decoded_context ~scope ~context_var:"ctx"
+      Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx"
         ~decoder_use_site:(site "c4i_paid_loop" plan.spans.paid_loop)
         ~stable_projection_site:None ~reject:"FC01 paid below minimum"
         ~body:(fun context ->

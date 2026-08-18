@@ -338,7 +338,7 @@ let build_fragment (plan : plan) =
       in
       let redeemer_projection_site = site "fc05.redeemer.projection" entry.span in
       fragment_result
-        (F.with_decoded_context ~scope
+        (F.with_decoded_context ~purpose:F.Guard_spending ~scope
            ~context_var:entry.context.spelling
            ~decoder_use_site:redeemer_projection_site
            ~stable_projection_site:(Some redeemer_projection_site)

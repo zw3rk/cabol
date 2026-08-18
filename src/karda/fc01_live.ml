@@ -294,7 +294,7 @@ let build_fragment plan extracted =
       | Error error -> fragment_error plan error
       | Ok done_fragment ->
           let fragment_result =
-            F.with_decoded_context ~scope ~context_var:"ctx"
+            F.with_decoded_context ~purpose:F.Guard_spending ~scope ~context_var:"ctx"
               ~decoder_use_site:projection_site ~stable_projection_site:None
               ~reject:"vesting claim failed"
               ~body:(fun context ->

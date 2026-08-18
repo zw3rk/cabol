@@ -287,7 +287,7 @@ let lower plan =
     (Fragment.unit_success ~scope
        ~site:(fragment_site "fc01-accept" plan.sites.accept)) in
   let* fragment = fragment_result plan.sites.decoder
-    (Fragment.with_decoded_context ~scope ~context_var:"ctx"
+    (Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx"
        ~decoder_use_site:(fragment_site "fc01-decoder" plan.sites.decoder)
        ~stable_projection_site:None
        ~reject:"AdaBasic FC01 malformed ScriptContext"

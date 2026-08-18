@@ -69,6 +69,16 @@ let data_script_info_spending ~(tx_id : string) ~(index : int)
   constr P.ScriptInfo.spending_tag
     [ data_tx_out_ref ~tx_id ~index; maybe_datum ]
 
+(** ScriptInfo Spending carrying no datum = Constr 1 [TxOutRef, Nothing].
+
+    S-02 checks the purpose tag and arity, not the datum, so fixtures that
+    exercise a validator which never reads a datum should use this rather than
+    inventing a vesting datum they do not use. *)
+let data_script_info_spending_no_datum ~(tx_id : string) ~(index : int) :
+    U.data =
+  constr P.ScriptInfo.spending_tag
+    [ data_tx_out_ref ~tx_id ~index; constr P.Maybe.nothing_tag [] ]
+
 (** ScriptInfo Minting = Constr 0 [CurrencySymbol as bytes] *)
 let data_script_info_minting ~(currency_symbol : string) : U.data =
   constr P.ScriptInfo.minting_tag [ b currency_symbol ]

@@ -37,6 +37,9 @@ type error = {
 
 type fragment
 
+(** S-02: which script purpose a finalized route requires. *)
+type guard_purpose = Guard_spending | Guard_minting
+
 val make_scope : string -> (scope, error) result
 val scope : string -> (scope, error) result
 
@@ -202,8 +205,14 @@ val dispatch_redeemer_int :
 (** Decode the raw ScriptContext/TxInfo outer prefix once.  The callback may
     return a standalone fragment or one owned by this exact context; the
     returned fragment is closed.  [decoder_use_site] is used only for the
-    generated decoder binders. *)
+    generated decoder binders.
+
+    S-02: the finalized program carries a purpose gate. This entry point
+    records one itself unless [body] already supplied a stronger one, so a
+    context-consuming program cannot be built ungated by omission.
+    [purpose] is required, so it is never chosen by omission. *)
 val with_decoded_context :
+  purpose:guard_purpose ->
   scope:scope ->
   context_var:string ->
   decoder_use_site:site ->

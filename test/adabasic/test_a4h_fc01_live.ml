@@ -168,7 +168,7 @@ let assert_malformed_context_matrix compiled =
        replace_validity_range_fields
          [U.I (Z.of_int 100); U.I (Z.of_int 200); U.I (Z.of_int 300)] base);
       ("missing validity lower bound",
-       map_txinfo base (fun fields -> replace_nth 7 (U.Constr (Z.zero, [])) fields)) ]
+       map_txinfo base (fun fields -> replace_nth 7 (Cabol_kernel.Sc_fixture.data_script_info_spending_no_datum ~tx_id:"s02-fixture" ~index:0) fields)) ]
   in
   List.iter
     (fun (label, data) -> assert_bool (label ^ " must reject or fail") (rejected compiled data))
@@ -397,12 +397,17 @@ let test_measurement_same_artifact _ =
     | F.Measured { cpu; memory } ->
         (* S-01's exact validity-arity guard adds work to the retained
            accepting artifact; these are the stable three-run PluC baselines. *)
+        (* S-02 gate (2026-08-18): this route decodes a ScriptContext, so it
+           now checks the script purpose. Measured before -> after:
+           CPU 12,336,888 -> 14,972,609, memory 48,228 -> 57,783. The deltas
+           (~2.6M CPU, ~9.5k memory) match the gate's cost on every other
+           route, because the gate is a fixed prefix. *)
         assert_equal ~printer:string_of_int
-          ~msg:"FC01 PluC CPU baseline drift: expected 12336888"
-          12_336_888 cpu;
+          ~msg:"FC01 PluC CPU baseline drift: expected 14972609"
+          14_972_609 cpu;
         assert_equal ~printer:string_of_int
-          ~msg:"FC01 PluC memory baseline drift: expected 48228"
-          48_228 memory;
+          ~msg:"FC01 PluC memory baseline drift: expected 57783"
+          57_783 memory;
         assert_bool "FC01 measured CPU is positive" (cpu > 0);
         assert_bool "FC01 measured memory is positive" (memory > 0);
         assert_bool "FC01 CPU hard ceiling" (cpu <= 20000000);

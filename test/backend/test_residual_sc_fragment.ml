@@ -1875,7 +1875,7 @@ let test_sizes_attribution_and_determinism _ =
 let decoded_fragment ?(projection = None) callback =
   let sc = scope () in
   get
-    (F.with_decoded_context ~scope:sc ~context_var:"ctx"
+    (F.with_decoded_context ~purpose:F.Guard_spending ~scope:sc ~context_var:"ctx"
        ~decoder_use_site:(site "decoded-context" 200)
        ~stable_projection_site:projection ~reject:"malformed context"
        ~body:callback)
@@ -2435,7 +2435,9 @@ let test_decoded_context_3a _ =
     | None -> assert_failure "decoder-to-callback CPS boundary is missing"
   in
   let count op = List.length (List.filter (( = ) op) prefix_ops) in
-  assert_equal 2 (count C.PUnConstrData);
+  (* Two for the shared outer decoder plus two for the S-02 purpose gate; see
+     assert_shared_outer_decoder for why the gate re-unwraps. *)
+  assert_equal 4 (count C.PUnConstrData);
   List.iter
     (fun op -> assert_equal 0 (count op))
     [ C.PUnIData; C.PUnListData; C.PUnBData; C.PListLength ];
@@ -2450,7 +2452,7 @@ let test_decoded_context_3a _ =
       (encoded_name "context_unconstr_k")
   in
   (match
-     F.with_decoded_context ~scope:(scope ()) ~context_var:"ctx"
+     F.with_decoded_context ~purpose:F.Guard_spending ~scope:(scope ()) ~context_var:"ctx"
        ~decoder_use_site:(site "collision-decoder" 210)
        ~stable_projection_site:None ~reject:"bad"
        ~body:(fun _ ->
@@ -2463,7 +2465,7 @@ let test_decoded_context_3a_none_projection_collision _ =
   let sc = scope () in
   let fragment =
     get
-      (F.with_decoded_context ~scope:sc ~context_var:"ctx"
+      (F.with_decoded_context ~purpose:F.Guard_spending ~scope:sc ~context_var:"ctx"
          ~decoder_use_site:(site "same-decoder-site" 240)
          ~stable_projection_site:None ~reject:"bad"
          ~body:(fun _ ->
@@ -2488,7 +2490,7 @@ let test_decoded_context_3a_ownership _ =
   let owned_inside = ref None in
   let closed_a =
     get
-      (F.with_decoded_context ~scope:sc ~context_var:"ctx"
+      (F.with_decoded_context ~purpose:F.Guard_spending ~scope:sc ~context_var:"ctx"
          ~decoder_use_site:(site "3a-owner-a" 221)
          ~stable_projection_site:None ~reject:"bad"
          ~body:(fun context ->
@@ -2524,7 +2526,7 @@ let test_decoded_context_3a_ownership _ =
   (* An owner-None callback and an identical-owner callback both close. *)
   let none_closed =
     get
-      (F.with_decoded_context ~scope:sc ~context_var:"ctx"
+      (F.with_decoded_context ~purpose:F.Guard_spending ~scope:sc ~context_var:"ctx"
          ~decoder_use_site:(site "3a-owner-none" 223)
          ~stable_projection_site:None ~reject:"bad"
          ~body:(fun _ -> Ok done_f))
@@ -2532,7 +2534,7 @@ let test_decoded_context_3a_ownership _ =
   let _ = F.term none_closed in
   let same_owner_closed =
     get
-      (F.with_decoded_context ~scope:sc ~context_var:"ctx"
+      (F.with_decoded_context ~purpose:F.Guard_spending ~scope:sc ~context_var:"ctx"
          ~decoder_use_site:(site "3a-owner-same" 224)
          ~stable_projection_site:None ~reject:"bad"
          ~body:(fun context ->
@@ -2543,13 +2545,13 @@ let test_decoded_context_3a_ownership _ =
   let _ = F.term same_owner_closed in
   (* A callback cannot return an owned fragment from a different context. *)
   expect_ownership
-    (F.with_decoded_context ~scope:sc ~context_var:"ctx"
+    (F.with_decoded_context ~purpose:F.Guard_spending ~scope:sc ~context_var:"ctx"
        ~decoder_use_site:(site "3a-owner-foreign-callback" 226)
        ~stable_projection_site:None ~reject:"bad"
        ~body:(fun _ -> Ok owned_a));
   (* Both dispatch entry points reject an owned peer that is not theirs. *)
   expect_ownership
-    (F.with_decoded_context ~scope:sc ~context_var:"ctx"
+    (F.with_decoded_context ~purpose:F.Guard_spending ~scope:sc ~context_var:"ctx"
        ~decoder_use_site:(site "3a-owner-foreign-dispatch" 227)
        ~stable_projection_site:(Some (site "3a-owner-foreign-projection" 228))
        ~reject:"bad"
@@ -2611,7 +2613,18 @@ let assert_shared_outer_decoder fragment decoder_site =
     | None -> assert_failure "decoded-context prefix boundary is missing"
   in
   let count op = List.length (List.filter (( = ) op) prefix_ops) in
-  assert_equal 2 (count C.PUnConstrData);
+  (* Four unwraps, not two. Two belong to the shared outer decoder
+     (ScriptContext, then TxInfo). The other two belong to the S-02 purpose
+     gate, which unwraps the ScriptContext again to reach ScriptInfo and then
+     unwraps ScriptInfo to read its tag. That re-unwrap is the duplication
+     behind the gate's fixed cost; decoding once and checking the purpose from
+     the already-decoded fields would remove it, and is recorded as an
+     optimisation candidate rather than done here.
+
+     The invariant that still matters is unchanged: the prefix does no other
+     kind of unwrapping and does not branch, so the decoder is shared rather
+     than repeated per use. *)
+  assert_equal 4 (count C.PUnConstrData);
   List.iter (fun op -> assert_equal 0 (count op))
     [ C.PUnIData; C.PUnListData; C.PUnBData; C.PListLength ];
   assert_bool "decoded-context prefix has no TSelect" (not has_tselect)
@@ -2924,7 +2937,7 @@ let test_decoded_context_3b_owner_adapters _ =
   let owned_a = ref None in
   let make_paid context_slot fragment_slot =
     get
-      (F.with_decoded_context ~scope:sc ~context_var:"ctx"
+      (F.with_decoded_context ~purpose:F.Guard_spending ~scope:sc ~context_var:"ctx"
          ~decoder_use_site:(site "3b-owner-identical-decoder" 361)
          ~stable_projection_site:None
          ~reject:"bad" ~body:(fun context ->
@@ -2951,7 +2964,7 @@ let test_decoded_context_3b_owner_adapters _ =
   let owned_a = Option.get !owned_a in
   let _closed_count_none =
     get
-      (F.with_decoded_context ~scope:sc ~context_var:"ctx"
+      (F.with_decoded_context ~purpose:F.Guard_spending ~scope:sc ~context_var:"ctx"
          ~decoder_use_site:(site "3b-owner-count-none-decoder" 385)
          ~stable_projection_site:None ~reject:"bad"
          ~body:(fun context ->
@@ -3076,7 +3089,7 @@ let test_decoded_context_3b_validation _ =
   let foreign_slot = ref None in
   let _foreign_closed =
     get
-      (F.with_decoded_context ~scope:sc ~context_var:"ctx"
+      (F.with_decoded_context ~purpose:F.Guard_spending ~scope:sc ~context_var:"ctx"
          ~decoder_use_site:(site "3b-validation-foreign-decoder" 391)
          ~stable_projection_site:None ~reject:"bad context"
          ~body:(fun context ->
@@ -3098,7 +3111,7 @@ let test_decoded_context_3b_validation _ =
   let foreign = Option.get !foreign_slot in
   let call_paid ?(minimum = 0) ?(max_outputs = 0) ?(reject = "reject")
       ?(overflow_reject = "overflow") ?(success = done_f) () =
-    F.with_decoded_context ~scope:sc ~context_var:"ctx"
+    F.with_decoded_context ~purpose:F.Guard_spending ~scope:sc ~context_var:"ctx"
       ~decoder_use_site:(site "3b-validation-decoder" 391)
       ~stable_projection_site:None ~reject:"bad context"
       ~body:(fun context ->
@@ -3126,7 +3139,7 @@ let test_decoded_context_3b_validation _ =
   expect "A4G-E-MAX-OUTPUTS" (call_paid ~max_outputs:(-1) ~success:foreign ());
   let call_count ?(reject = "reject") ?(overflow_reject = "overflow")
       ?(success = done_f) authorized threshold max_signatories =
-    F.with_decoded_context ~scope:sc ~context_var:"ctx"
+    F.with_decoded_context ~purpose:F.Guard_spending ~scope:sc ~context_var:"ctx"
       ~decoder_use_site:(site "3b-validation-count-decoder" 398)
       ~stable_projection_site:None ~reject:"bad context"
       ~body:(fun context ->

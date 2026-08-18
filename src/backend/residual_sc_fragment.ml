@@ -55,6 +55,12 @@ type fragment = {
   generated_names : string list;
   owner : unit ref option;
   spending_guard : spending_guard option;
+  (* S-02: the context variable this fragment decoded, if it decoded one.
+     [term] uses it to tell a program that deliberately reads no context
+     (which needs no purpose gate) from one that reads a context and forgot
+     the gate (which is the S-02 defect). Without this, a missing guard and
+     an unneeded guard are the same value and finalize identically. *)
+  decoded_context : string option;
 }
 
 type decoded_context = {
@@ -350,6 +356,7 @@ let finish ?(owner = None) ?spending_guard b body =
       (match spending_guard with
        | Some _ as g -> g
        | None -> b.downstream.spending_guard);
+    decoded_context = b.downstream.decoded_context;
   }
 
 let v sp name = Cps_builder.var sp name
@@ -617,7 +624,9 @@ let unit_success ~scope ~site =
       evidence = [ { name = site.stable_name; loc = site.loc; use_site = false } ];
       generated_names = [];
       owner = None;
-      spending_guard = None }
+      spending_guard = None;
+      (* A bare unit halt reads no context, so it needs no purpose gate. *)
+      decoded_context = None }
 
 type signer_present_core_names = {
   signer_null_k : string;
@@ -976,10 +985,20 @@ let dispatch_redeemer_int_in_context ~context ~first_tag ~first_branch_site
         generated_names = b.local_generated @ first_branch.generated_names
                           @ second_branch.generated_names;
         owner = Some context.owner;
-        spending_guard = None }
+        spending_guard = None;
+        (* Owned, so it can never be finalized directly; the enclosing
+           with_decoded_context carries the decoded-context record. *)
+        decoded_context = None }
 
-let with_decoded_context ~scope ~context_var ~decoder_use_site
-    ~stable_projection_site ~reject ~body =
+(* S-02: decoding a ScriptContext obliges the finalized program to check the
+   script purpose, so this entry point records the guard itself rather than
+   hoping the callback did. [?purpose] defaults to Spending; a caller that
+   means Minting says so. A guard already carried by the callback wins, so a
+   gated inner fragment is not gated twice. [purpose] is required rather
+   than defaulted: which purpose a route demands is a decision, and a default
+   would let it be made by omission. *)
+let with_decoded_context ~purpose ~scope ~context_var
+    ~decoder_use_site ~stable_projection_site ~reject ~body =
   let* () = validate_scope scope in
   let* () = validate_context context_var in
   let* () = validate_site decoder_use_site in
@@ -994,7 +1013,7 @@ let with_decoded_context ~scope ~context_var ~decoder_use_site
       body = Cps_builder.halt (span decoder_use_site)
         (Cps_builder.unit (span decoder_use_site));
       evidence = []; generated_names = []; owner = None;
-      spending_guard = None }
+      spending_guard = None; decoded_context = None }
   in
   (* This builder is deliberately created before the callback.  Every name
      used by the outer decoder is allocated from it before [body] runs. *)
@@ -1136,7 +1155,19 @@ let with_decoded_context ~scope ~context_var ~decoder_use_site
             generated_names = callback.generated_names
                               @ b.local_generated;
             owner = None;
-            spending_guard = callback.spending_guard }
+            spending_guard =
+              (match callback.spending_guard with
+               | Some _ as g -> g
+               | None ->
+                   Some { guard_context_var = context_var;
+                          guard_site = decoder_use_site;
+                          guard_reject = reject;
+                          guard_purpose = purpose });
+            (* This entry point decodes the ScriptContext, so the finalized
+               program must carry a purpose gate. If the callback supplied no
+               guard, [term] refuses to finalize rather than emitting an
+               ungated context-consuming program. *)
+            decoded_context = Some context_var }
 
 (* A dispatcher has two opaque peer continuations rather than the
    downstream/success shape used by the predicate builders above.  Reserve
@@ -2194,7 +2225,8 @@ let dispatch_redeemer_int ~scope ~context_var ~projection_site ~first_tag
           Some { guard_context_var = context_var;
                  guard_site = projection_site;
                  guard_reject = reject;
-                 guard_purpose = Guard_spending } }
+                 guard_purpose = Guard_spending };
+        decoded_context = Some context_var }
 
 let validate_authorized authorized =
   let rec loop seen = function
@@ -3671,6 +3703,17 @@ let term (fragment : fragment) =
       (* S-02: discharge the recorded Spending guard exactly once, here, where
          the program is finalized. In-context fragments never reach this. *)
       match fragment.spending_guard with
+      | None when fragment.decoded_context <> None ->
+          (* S-02 fail-closed: this fragment decoded a ScriptContext but
+             recorded no purpose gate. Emitting it would produce a residual
+             that accepts any script purpose.
+
+             Unreachable through the public API today, because
+             with_decoded_context — the only way to set decoded_context —
+             always records a guard. It is kept as a backstop: it converts a
+             future entry point that decodes a context and forgets the gate
+             from a silently permissive validator into a build failure. *)
+          invalid_arg "A4G-E-UNGATED-CONTEXT"
       | None -> fragment.body
       | Some guard ->
           spending_gate ~sp:(span guard.guard_site)

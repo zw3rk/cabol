@@ -366,7 +366,7 @@ let lower plan =
       let* minimum = checked_int sites.threshold "MinimumPaid" policy.minimum in
       let* max_outputs = checked_int sites.overflow "UP TO" sites.bound in
       let* fragment = fragment_result sites.signer
-        (Fragment.with_decoded_context ~scope ~context_var:"ctx"
+        (Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx"
            ~decoder_use_site:(fragment_site "signer" sites.signer)
            ~stable_projection_site:None
            ~reject:"AdaBasic Claim signer REQUIRE failed"
