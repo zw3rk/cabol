@@ -170,6 +170,21 @@ let cmd_compile (path : string) (out_opt : string option)
     (fc01_specialization : Fc01_live.specialization option)
     (fc05_specialization : Fc05_live.specialization option) : int =
   let src = read_file path in
+  (* The retired-dialect boundary comes FIRST, before the FC05 preflight below.
+     The preflight lowers through Fc05_live, which knows nothing about the
+     tabular dialect, so with --flagship fc05 a tabular file used to fail with
+     whatever canonical-parse error surfaced (KARD-E2000 pointing at a colon)
+     instead of the located KARD-E1008 saying the dialect is retired. The
+     unflagged route was guarded inside parse_and_compile and this one slipped
+     past it. Found by independent review 2026-08-18. *)
+  match Migration.detect src with
+  | Some hit ->
+      (* [Migration.located ~path] is the same formatting the unflagged route
+         gets from Surface.compile_auto, so the diagnostic names the source
+         file rather than dropping it. *)
+      prerr_endline (Migration.located ~path hit);
+      1
+  | None ->
   (* [Surface.compile_auto ~fc05_specialization] is the sole compilation and
      artifact path. This preflight is only typed structural recognition by the
      FC05 live owner; it prevents the additive FC05 flag from accidentally

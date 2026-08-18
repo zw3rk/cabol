@@ -939,6 +939,20 @@ let run command args =
        | Error message ->
            prerr_endline (Printf.sprintf "karda %s: cannot read FILE %S: %s"
                             (command_name command) file message); 1
+       | Ok source when Migration.detect source <> None ->
+           (* The retired tabular dialect is refused on EVERY source-consuming
+              route, not only `compile`/`eval`/`cost`. Without this, `plan` and
+              `audit-normalize` lowered a tabular file and reported whatever
+              canonical-parse error came out first (KARD-E2000 at the colon),
+              which is not the located boundary diagnostic and does not say
+              the dialect is retired. Found by independent review 2026-08-18. *)
+           (match Migration.detect source with
+            | Some hit ->
+                prerr_endline
+                  (Printf.sprintf "karda %s: %s" (command_name command)
+                     (Migration.located ~path:file hit));
+                1
+            | None -> 1)
        | Ok source ->
            (match build_report command flagship file options source with
             | Error message -> prerr_endline
