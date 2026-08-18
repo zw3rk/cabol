@@ -19,11 +19,26 @@
     {2 The tabular dialect is retired}
 
     The line-oriented [TABLE] / [ROW] / [SCHEMA] / [THRESHOLD] / [CONSTRAINT]
-    dialect is gone. Its parser and compiler no longer exist, and both the
-    public source route ([Surface.compile_auto]) and the library leg parser
-    ([Surface.parse_vector_sc_legs]) reject it with the located [KARD-E1008]
-    owned by [Migration]. A SQL-like CardaSQL is separate future work in its
-    own package.
+    dialect is retired. It is {e unreachable}, not deleted: [src/karda/table.ml]
+    is still tracked in git as dormant migration material, but it is absent
+    from the [(modules ...)] list in [src/karda/dune], so nothing links it and
+    no [Table] artifact is installed. This paragraph previously said the
+    parser and compiler "no longer exist", which overstated it (independent
+    review, 2026-08-18).
+
+    Every source-consuming public route rejects the dialect with the located
+    [KARD-E1008] owned by [Migration]: [Surface.compile_auto], the library leg
+    parser [Surface.parse_vector_sc_legs], and the CLI's [compile] (with and
+    without [--flagship]), [eval], [cost], [plan] and [audit-normalize].
+
+    {e Known gap}: [Surface.parse_vector_sc_legs_unguarded] and
+    [Fc03_live.lower_source] are reachable from this package and do not run
+    the check. Neither accepts tabular input -- each fails with its own
+    downstream error -- but neither reports [KARD-E1008], so a caller that
+    bypasses the guarded entry points gets a worse diagnostic. Closing this
+    needs an [.mli] for [Surface] that stops exporting the unguarded leg.
+
+    A SQL-like CardaSQL is separate future work in its own package.
 
     {e Anti-claim}: Karda is not a SQL engine and offers no table algebra.
     There is no [SELECT], [JOIN], or [GROUP BY], and no unbounded recursion on
