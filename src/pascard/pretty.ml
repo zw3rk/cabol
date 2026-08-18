@@ -70,6 +70,7 @@ let pp_cardano_predicate = function
       Printf.sprintf "require Context.Validity.StartsAtOrAfter(%d)" n
   | Cardano_value_paid_to_at_least (addr, n) ->
       Printf.sprintf "require Context.Tx.ValuePaidToAtLeast(%s, %d)" addr n
+  | Cardano_always_accept -> "require-always-accept"
 
 let rec pp_stmt (s : stmt) : string =
   match s with
@@ -283,6 +284,7 @@ module Wirth = struct
               (Printf.sprintf "require Context.Tx.ValuePaidToAtLeast(%s, %s)"
                  address amount)
         | Error e, _ | _, Error e -> Error e)
+    | Cardano_always_accept -> Ok "require-always-accept"
 
   let expr_precedence = function
     | Add _ -> 2

@@ -35,6 +35,12 @@ type cardano_predicate =
   | Cardano_signer_count_at_least of int * string list
   | Cardano_validity_starts_at_or_after of int
   | Cardano_value_paid_to_at_least of string * int
+  | Cardano_always_accept
+      (** FC00: imposes no condition of its own, stated explicitly. It is NOT
+          the same as omitting the predicate: a bare [accept] takes the host
+          path and emits no residual at all (W10-D007), so the policy has to
+          be sayable. The lowering still carries the S-02 purpose gate, so the
+          program does read the ScriptContext and does decide on-chain. *)
 
 type stmt =
   | Accept

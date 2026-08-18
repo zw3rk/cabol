@@ -66,6 +66,7 @@ module Ast : sig
     | Cardano_signer_count_at_least of int * string list
     | Cardano_validity_starts_at_or_after of int
     | Cardano_value_paid_to_at_least of string * int
+    | Cardano_always_accept
 
   type stmt =
     | Accept
@@ -155,6 +156,7 @@ module Lower : sig
         paid : (string * int) option;
       }
     | Threshold of { threshold : int; authorized : string list }
+    | Always_accept
 
   type lowered_program =
     | Cps of Cabol_cps.Cps_ast.program

@@ -435,6 +435,11 @@ let compile_cardano_plan (plan : Lower.cardano_plan) :
   | Lower.Threshold { threshold; authorized } ->
       Cabol_backend.Residual_sc_pred.compile_signer_count_ge ~authorized
         ~threshold ()
+  | Lower.Always_accept ->
+      (* Still a residual, and still gated: compile_accept_all goes through
+         compile_program, so the program reads the ScriptContext and refuses a
+         non-Spending purpose. It imposes no condition of its own. *)
+      Cabol_backend.Residual_sc_pred.compile_accept_all ()
 
 module Typed_surface = Pascore
 module Typed_bridge = Surface_bridge

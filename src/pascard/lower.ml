@@ -20,6 +20,11 @@ type cardano_plan =
       paid : (string * int) option;
     }
   | Threshold of { threshold : int; authorized : string list }
+  | Always_accept
+      (** FC00: no condition of its own. Distinct from an empty [Scalar],
+          which the lowering rejects as "canonical plan has no predicates",
+          and from omitting the predicate entirely, which takes the host path
+          and emits no residual (W10-D007). *)
 
 type lowered_program =
   | Cps of Cabol_cps.Cps_ast.program
@@ -742,8 +747,12 @@ let cardano_plan_of_predicates (predicates : Ast.cardano_predicate list) :
   let paid : (string * int) option ref = ref None in
   let threshold : int option ref = ref None in
   let authorized : string list option ref = ref None in
+  let always_accept = ref false in
   let rec collect = function
     | [] -> Ok ()
+    | Ast.Cardano_always_accept :: rest ->
+        always_accept := true;
+        collect rest
     | Ast.Cardano_signed_by signer :: rest -> (
         match
           validate_nonempty_distinct ~what:"authorized signers"
@@ -773,6 +782,17 @@ let cardano_plan_of_predicates (predicates : Ast.cardano_predicate list) :
   in
   match collect predicates with
   | Error _ as error -> error
+  | Ok () when !always_accept ->
+      (* "Accept unconditionally" and "accept if these conditions hold" are
+         different policies, so combining them is a source error rather than a
+         silently ignored predicate. *)
+      if !signers <> [] || !deadline <> None || !paid <> None
+         || !threshold <> None || !authorized <> None
+      then
+        Error
+          "PasCard lower: require-always-accept cannot be combined with other \
+           Cardano predicates"
+      else Ok Always_accept
   | Ok () -> (
       match (!threshold, !authorized) with
       | Some n, Some names ->

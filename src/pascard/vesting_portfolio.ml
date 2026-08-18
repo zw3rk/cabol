@@ -154,6 +154,7 @@ let plan_label = function
   | Lower.Threshold { threshold; authorized } ->
       Printf.sprintf "Threshold(threshold=%d,authorized=[%s])" threshold
         (String.concat "," authorized)
+  | Lower.Always_accept -> "Always_accept"
 
 let expected_plan_label = function
   | `Claim -> "Scalar(signers=[beneficiary],deadline=1000,paid=None)"

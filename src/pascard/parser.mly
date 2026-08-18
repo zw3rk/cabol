@@ -538,6 +538,7 @@ let finish_program ~(name : string)
 %token REQUIRE_SCHEMA_LOCK
 %token REQUIRE_TX_SIGNED_BY REQUIRE_TX_SIGNER_COUNT
 %token REQUIRE_TX_LOWER_BOUND REQUIRE_TX_VALUE_PAID_TO
+%token REQUIRE_ALWAYS_ACCEPT
 %token IF_TRUE_ACCEPT IF_EQ_ACCEPT IF_NE_ACCEPT IF_GT_ACCEPT IF_GE_ACCEPT
 %token IF_EQ IF_NE IF_LT IF_LE IF_GT IF_GE ELSE END_IF
 %token CASE WHEN OTHERWISE END_CASE
@@ -974,6 +975,8 @@ simple_require:
     { Require_cardano (Cardano_validity_starts_at_or_after n) }
   | REQUIRE_TX_VALUE_PAID_TO addr = legacy_pkh need = INT
     { Require_cardano (Cardano_value_paid_to_at_least (addr, need)) }
+  | REQUIRE_ALWAYS_ACCEPT
+    { Require_cardano Cardano_always_accept }
   | REQUIRE context = IDENT DOT tx = IDENT DOT method_name = IDENT
       LPAREN signer = IDENT RPAREN
     {

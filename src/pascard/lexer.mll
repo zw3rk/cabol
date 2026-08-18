@@ -50,6 +50,7 @@ let keywords =
       ("require-tx-signer-count", REQUIRE_TX_SIGNER_COUNT);
       ("require-tx-lower-bound", REQUIRE_TX_LOWER_BOUND);
       ("require-tx-value-paid-to", REQUIRE_TX_VALUE_PAID_TO);
+      ("require-always-accept", REQUIRE_ALWAYS_ACCEPT);
       ("if-true-accept", IF_TRUE_ACCEPT);
       ("if-eq-accept", IF_EQ_ACCEPT);
       ("if-ne-accept", IF_NE_ACCEPT);

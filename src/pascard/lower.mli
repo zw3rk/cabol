@@ -49,6 +49,11 @@ type cardano_plan =
       paid : (string * int) option;
     }
   | Threshold of { threshold : int; authorized : string list }
+  | Always_accept
+      (** FC00: no condition of its own. Distinct from an empty [Scalar],
+          which the lowering rejects as "canonical plan has no predicates",
+          and from omitting the predicate entirely, which takes the host path
+          and emits no residual (W10-D007). *)
 
 type lowered_program =
   | Cps of Cabol_cps.Cps_ast.program
