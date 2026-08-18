@@ -651,6 +651,116 @@ let test_fc05_cancel_pascard _ =
   assert_bool "cancel +" (Eval_reference.is_unit_success (eval_arts a sc_ok));
   assert_bool "cancel −" (Eval_reference.is_failure (eval_arts a sc_bad))
 
+(** {1 Cross-language shared native examples}
+
+    [examples/<lang>/shared_*.<ext>] is the shared native corpus: the same
+    policy written in each language's own idiom. Parity here is not "four
+    files exist" -- that would pass for four unrelated programs. Each group
+    must compile in all four languages AND return the same verdict on the
+    same vectors, which is the L3 property applied to the native corpus.
+
+    Adding a shared example to one language and forgetting the others fails
+    the completeness check below, so the corpus cannot drift back out of
+    parity silently. *)
+let shared_languages =
+  [ ("pascard", ".pascard", fun s -> Cabol_pascard.Pascard.compile_source s);
+    ("adabasic", ".abas", fun s -> Cabol_adabasic.Surface.parse_and_compile s);
+    ("cardalog", ".clog", fun s -> Cabol_cardalog.Surface.compile s);
+    ("karda", ".karda", fun s -> Cabol_karda.Surface.compile_auto s) ]
+
+let shared_stems () =
+  List.concat_map
+    (fun (lang, ext, _) ->
+      let dir = Filename.concat (Filename.concat root "examples") lang in
+      if not (Sys.file_exists dir) then []
+      else
+        Sys.readdir dir |> Array.to_list
+        |> List.filter_map (fun file ->
+               if
+                 String.length file > String.length ext
+                 && Filename.extension file = ext
+                 && String.length file >= 7
+                 && String.sub file 0 7 = "shared_"
+               then Some (Filename.remove_extension file)
+               else None))
+    shared_languages
+  |> List.sort_uniq compare
+
+let test_shared_examples_exist_in_every_language _ =
+  let stems = shared_stems () in
+  skip_if (stems = []) "no shared examples yet";
+  List.iter
+    (fun stem ->
+      List.iter
+        (fun (lang, ext, _) ->
+          let path =
+            Filename.concat
+              (Filename.concat (Filename.concat root "examples") lang)
+              (stem ^ ext)
+          in
+          assert_bool
+            (Printf.sprintf "%s is missing its %s port (%s)" stem lang path)
+            (Sys.file_exists path))
+        shared_languages)
+    stems
+
+let test_shared_examples_agree_on_vectors _ =
+  let stems = shared_stems () in
+  skip_if (stems = []) "no shared examples yet";
+  (* Deliberately spans accept and reject for every leg the shared corpus
+     uses: signer present/absent, lower bound above/below, payment
+     sufficient/absent. A group that agrees on all of these is implementing
+     one policy, not four that happen to accept the same fixture. *)
+  let vectors =
+    [ ("signed-late-paid",
+       sc ~signatories:[ "ben" ] ~validity_lower:2000 ~output_addrs:[ ("ben", 50) ]);
+      ("signed-early-paid",
+       sc ~signatories:[ "ben" ] ~validity_lower:0 ~output_addrs:[ ("ben", 50) ]);
+      ("unsigned-late-paid",
+       sc ~signatories:[ "cust" ] ~validity_lower:2000 ~output_addrs:[ ("ben", 50) ]);
+      ("signed-late-unpaid",
+       sc ~signatories:[ "ben" ] ~validity_lower:2000 ~output_addrs:[]);
+      ("empty", sc ~signatories:[] ~validity_lower:0 ~output_addrs:[]) ]
+  in
+  List.iter
+    (fun stem ->
+      let verdicts =
+        List.filter_map
+          (fun (lang, ext, compile) ->
+            let path =
+              Filename.concat
+                (Filename.concat (Filename.concat root "examples") lang)
+                (stem ^ ext)
+            in
+            if not (Sys.file_exists path) then None
+            else
+              let arts =
+                assert_arts ~label:(stem ^ "/" ^ lang) (compile (read_file path))
+              in
+              Some
+                ( lang,
+                  List.map
+                    (fun (name, ctx) ->
+                      (name, Eval_reference.is_unit_success (eval_arts arts ctx)))
+                    vectors ))
+          shared_languages
+      in
+      match verdicts with
+      | [] -> ()
+      | (first_lang, first) :: rest ->
+          List.iter
+            (fun (lang, outcomes) ->
+              List.iter2
+                (fun (name, a) (_, b) ->
+                  assert_bool
+                    (Printf.sprintf
+                       "%s: %s and %s disagree on vector %s (%b vs %b)" stem
+                       first_lang lang name a b)
+                    (a = b))
+                first outcomes)
+            rest)
+    stems
+
 let test_defects_file_exists _ =
   assert_bool "DEFECTS.md"
     (Sys.file_exists (fam_path [ "DEFECTS.md" ]));
@@ -681,6 +791,10 @@ let suite =
          "FC07 gift residual ×4 FE" >:: test_fc07_all_fe;
          "FC05 vault claim residual pascard" >:: test_fc05_vault_claim_pascard;
          "FC05 vault cancel residual pascard" >:: test_fc05_cancel_pascard;
+         "shared examples exist in every language"
+         >:: test_shared_examples_exist_in_every_language;
+         "shared examples agree on vectors"
+         >:: test_shared_examples_agree_on_vectors;
          "portfolio docs" >:: test_defects_file_exists;
        ]
 

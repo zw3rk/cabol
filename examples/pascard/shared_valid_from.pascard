@@ -1,0 +1,17 @@
+# shared_valid_from.pascard — cross-language shared example 2 of 3.
+#
+# Policy: the transaction validity range must start at or after slot 1000.
+#
+# The same policy is implemented in the other three languages, each in its
+# own idiom, so the four files can be read side by side:
+#
+#   examples/pascard/shared_valid_from.pascard  require-tx-lower-bound 1000
+#   examples/adabasic/shared_valid_from.abas    REQUIRE TX_LOWER_BOUND >= 1000
+#   examples/cardalog/shared_valid_from.clog    tx_lower_bound(1000).
+#   examples/karda/shared_valid_from.karda      VALID-LOWER >= 1000
+#
+# Vectors: A context with lower bound 2000 accepts; one with 0 rejects.
+# Decided on-chain -- stamp [RESIDUAL-SC].
+program SharedValidFrom
+require-tx-lower-bound 1000
+accept

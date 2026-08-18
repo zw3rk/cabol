@@ -785,7 +785,7 @@ def is_karda_table(path, data):
 
 def source_rows(manifest, tracked):
     expected = source_paths(tracked); rows = manifest["source_rows"]
-    if not isinstance(rows, list) or len(rows) != 118: fail("SOURCE-ROWS")
+    if not isinstance(rows, list) or len(rows) != 130: fail("SOURCE-ROWS")
     paths, result = [], []
     for n, row in enumerate(rows):
         if not isinstance(row, list) or len(row) != 14: fail("SOURCE-WIDTH")
@@ -846,8 +846,8 @@ def check_inventory_assertion(manifest, src):
     counts = {language: 0 for language in LANG_DIR}
     for _, language, scope, _, _ in src:
         if scope == "frontend": counts[language] += 1
-    expected = {"PasCard": 51, "AdaBasic": 24, "Karda": 16, "CardaLog": 19}; assertion = manifest["inventory_assertion"]
-    if assertion.get("frontend_by_language") != expected or assertion.get("frontend_total") != 110 or assertion.get("cabol_total") != 8 or assertion.get("source_total") != 118 or assertion.get("aiken_total") != 10 or assertion.get("equality_group_total") != 8 or assertion.get("implementation_total") != 36 or assertion.get("cell_total") != 32 or counts != expected: fail("INVENTORY-ASSERTION")
+    expected = {"PasCard": 54, "AdaBasic": 27, "Karda": 19, "CardaLog": 22}; assertion = manifest["inventory_assertion"]
+    if assertion.get("frontend_by_language") != expected or assertion.get("frontend_total") != 122 or assertion.get("cabol_total") != 8 or assertion.get("source_total") != 130 or assertion.get("aiken_total") != 10 or assertion.get("equality_group_total") != 8 or assertion.get("implementation_total") != 36 or assertion.get("cell_total") != 32 or counts != expected: fail("INVENTORY-ASSERTION")
 
 
 def check_topology(manifest, src):

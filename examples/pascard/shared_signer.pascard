@@ -1,0 +1,17 @@
+# shared_signer.pascard — cross-language shared example 1 of 3.
+#
+# Policy: the transaction must be signed by "ben". Nothing else is required.
+#
+# The same policy is implemented in the other three languages, each in its
+# own idiom, so the four files can be read side by side:
+#
+#   examples/pascard/shared_signer.pascard   require-tx-signed-by ben
+#   examples/adabasic/shared_signer.abas     REQUIRE HAS_SIGNER ben
+#   examples/cardalog/shared_signer.clog     tx_signed_by(ben).
+#   examples/karda/shared_signer.karda       ASSERT "ben" IN SIGNERS
+#
+# Vectors: a context whose signatories contain "ben" accepts; one without
+# it rejects. Decided on-chain -- stamp [RESIDUAL-SC].
+program SharedSigner
+require-tx-signed-by ben
+accept
