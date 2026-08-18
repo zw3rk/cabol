@@ -91,6 +91,14 @@ type cardano_predicate =
   | Ada_always_accept
       (** FC00. Not the same as a bare ACCEPT, which takes the host path and
           emits no residual (W10-D007). *)
+  | Ada_has_signer of string  (** FC01/FC05/FC07: signer membership. *)
+  | Ada_lower_bound of int  (** FC01/FC05: validity starts at or after. *)
+  | Ada_value_paid_to of string * int  (** FC05: address-filtered output sum. *)
+  | Ada_signer_count of int * string list  (** FC03: N-of-M threshold. *)
+  | Ada_redeemer_message of string  (** FC02: exact redeemer message. *)
+  | Ada_redeemer_sha256 of string  (** FC06: preimage of a fixed digest. *)
+  | Ada_authority of string * int  (** FC04: TxOutRef that must be spent. *)
+  | Ada_mints_one  (** FC04: exactly one token under the policy. *)
 
 type stmt =
   | Accept

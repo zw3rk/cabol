@@ -14,10 +14,29 @@ Measured at HEAD by `test_cells_accepted_by_the_language_grammar`:
 | | cells accepted by the language's own grammar |
 |---|---|
 | PasCard | **8 of 8 — complete** |
+| AdaBasic | **8 of 8 — complete** |
 | Karda | 1 of 8 — FC03 (canonical array syntax) |
-| AdaBasic | 0 of 8 |
 | CardaLog | 0 of 8 |
-| **total** | **9 of 32** |
+| **total** | **17 of 32** |
+
+AdaBasic went 0 → 8 in one pass, and cost far less than PasCard because the
+backend entry points already existed by then. What it needed instead was a
+structural fix the others did not: AdaBasic and CardaLog try the line scanner
+BEFORE their own parser, so grammar acceptance and compile route were two
+different things. The canonical parser now gets first refusal on a
+whole-program Cardano policy; anything it does not recognise still falls
+through to the scanner untouched.
+
+**The trap to expect when doing CardaLog.** The canonical route must not be
+more permissive than the scanner it bypasses, or a source the scanner rejects
+becomes one that compiles. Re-deriving the validation missed four separate
+cases in a row — duplicate legs, `N > M` thresholds, an operator `>=` in the
+authorized list, then `ACCEPT`, then a malformed opening-only quote — each
+caught by a different case in the existing rejection test. The fix that stuck
+was to stop re-deriving and call the scanner's own predicates
+(`is_reserved_authorized_token`, `is_operator_token`), plus one structural rule
+(no quote may survive unquoting) instead of enumerating malformed shapes. Do
+that first for CardaLog rather than last.
 
 PasCard is finished, and what it cost is the estimate for the others. Five
 keywords (`require-always-accept`, `require-tx-redeemer-message`,

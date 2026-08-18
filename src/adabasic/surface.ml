@@ -295,18 +295,63 @@ let parse_require line =
     | Ok rhs -> Ok (fun cont -> require_of ~op ~mk_cond ~lhs:(Var name) ~rhs ~cont)
   in
   match tokens line with
-  | "REQUIRE" :: name :: ">" :: n :: [] -> of_arm ~op:">" ~mk_cond:(fun a b -> Gt (a, b)) name n
-  | "REQUIRE" :: name :: ">=" :: n :: [] -> of_arm ~op:">=" ~mk_cond:(fun a b -> Ge (a, b)) name n
-  | "REQUIRE" :: name :: "=" :: n :: [] -> of_arm ~op:"=" ~mk_cond:(fun a b -> Eq (a, b)) name n
-  | "REQUIRE" :: name :: "<" :: n :: [] -> of_arm ~op:"<" ~mk_cond:(fun a b -> Lt (a, b)) name n
-  | "REQUIRE" :: name :: "<=" :: n :: [] -> of_arm ~op:"<=" ~mk_cond:(fun a b -> Le (a, b)) name n
-  | "REQUIRE" :: name :: "<>" :: n :: [] -> of_arm ~op:"<>" ~mk_cond:(fun a b -> Neq (a, b)) name n
+  (* Policy legs come BEFORE the generic comparison arms on purpose: the
+     generic `REQUIRE name >= n` would otherwise swallow
+     `REQUIRE TX_LOWER_BOUND >= 1000` as a host comparison against a variable
+     named TX_LOWER_BOUND. These names are reserved for the ScriptContext
+     policy, which is what the family ports and the line scanner already
+     assume. *)
   (* ScriptContext policy legs, stated in the canonical grammar. The line
      scanner that parse_and_compile tries first accepts the same spelling; the
      point of having it here too is that the source can reach a policy through
      the language's OWN parser, which is what L2 requires. *)
   | [ "REQUIRE"; "ALWAYS_ACCEPT" ] ->
       Ok (fun cont -> Require_cardano (Ada_always_accept, cont))
+  | [ "REQUIRE"; "HAS_SIGNER"; name ] ->
+      Ok (fun cont -> Require_cardano (Ada_has_signer name, cont))
+  | [ "REQUIRE"; "TX_LOWER_BOUND"; ">="; n ] when int_of_string_opt n <> None ->
+      Ok (fun cont ->
+          Require_cardano (Ada_lower_bound (int_of_string n), cont))
+  | [ "REQUIRE"; "VALUE_PAID_TO"; addr; ">="; n ]
+    when int_of_string_opt n <> None ->
+      Ok (fun cont ->
+          Require_cardano (Ada_value_paid_to (addr, int_of_string n), cont))
+  | "REQUIRE" :: "SIGNER_COUNT" :: n :: "OF" :: names
+    when int_of_string_opt n <> None && names <> [] ->
+      (* Strip surrounding quotes so `a1` and `"a1"` are the same name, which
+         is what the scanner does -- otherwise they would reach the builder as
+         two distinct signers and a duplicate would slip through. *)
+      let unquote a =
+        let len = String.length a in
+        if len >= 2 && a.[0] = '"' && a.[len - 1] = '"' then
+          String.sub a 1 (len - 2)
+        else a
+      in
+      Ok (fun cont ->
+          Require_cardano
+            (Ada_signer_count (int_of_string n, List.map unquote names), cont))
+  | [ "REQUIRE"; "MINTS_ONE" ] ->
+      Ok (fun cont -> Require_cardano (Ada_mints_one, cont))
+  | [ "REQUIRE"; "AUTHORITY"; tx; ix ] when int_of_string_opt ix <> None ->
+      Ok (fun cont ->
+          Require_cardano (Ada_authority (tx, int_of_string ix), cont))
+  | [ "REQUIRE"; "REDEEMER_SHA256"; hex ] ->
+      Ok (fun cont -> Require_cardano (Ada_redeemer_sha256 hex, cont))
+  | "REQUIRE" :: "REDEEMER_MESSAGE" :: rest when rest <> [] ->
+      (* The message is a quoted string and [tokens] splits on whitespace, so
+         rejoin and strip the quotes rather than demanding a single token. *)
+      let joined = String.concat " " rest in
+      let n = String.length joined in
+      if n >= 2 && joined.[0] = '"' && joined.[n - 1] = '"' then
+        let message = String.sub joined 1 (n - 2) in
+        Ok (fun cont -> Require_cardano (Ada_redeemer_message message, cont))
+      else Error "expected: REQUIRE REDEEMER_MESSAGE \"...\""
+  | "REQUIRE" :: name :: ">" :: n :: [] -> of_arm ~op:">" ~mk_cond:(fun a b -> Gt (a, b)) name n
+  | "REQUIRE" :: name :: ">=" :: n :: [] -> of_arm ~op:">=" ~mk_cond:(fun a b -> Ge (a, b)) name n
+  | "REQUIRE" :: name :: "=" :: n :: [] -> of_arm ~op:"=" ~mk_cond:(fun a b -> Eq (a, b)) name n
+  | "REQUIRE" :: name :: "<" :: n :: [] -> of_arm ~op:"<" ~mk_cond:(fun a b -> Lt (a, b)) name n
+  | "REQUIRE" :: name :: "<=" :: n :: [] -> of_arm ~op:"<=" ~mk_cond:(fun a b -> Le (a, b)) name n
+  | "REQUIRE" :: name :: "<>" :: n :: [] -> of_arm ~op:"<>" ~mk_cond:(fun a b -> Neq (a, b)) name n
   | _ ->
       Error
         "expected: REQUIRE name >|>=|=|<|<=|<> int-or-name, or REQUIRE \
@@ -2004,7 +2049,20 @@ let rec pp_stmt = function
   | Accept -> "ACCEPT"
   | Reject msg -> "REJECT " ^ msg
   | Require_cardano (predicate, cont) ->
-      (match predicate with Ada_always_accept -> "REQUIRE ALWAYS_ACCEPT")
+      (match predicate with
+      | Ada_always_accept -> "REQUIRE ALWAYS_ACCEPT"
+      | Ada_has_signer name -> "REQUIRE HAS_SIGNER " ^ name
+      | Ada_lower_bound n -> Printf.sprintf "REQUIRE TX_LOWER_BOUND >= %d" n
+      | Ada_value_paid_to (a, n) ->
+          Printf.sprintf "REQUIRE VALUE_PAID_TO %s >= %d" a n
+      | Ada_signer_count (n, names) ->
+          Printf.sprintf "REQUIRE SIGNER_COUNT %d OF %s" n
+            (String.concat " " names)
+      | Ada_redeemer_message m ->
+          Printf.sprintf "REQUIRE REDEEMER_MESSAGE %S" m
+      | Ada_redeemer_sha256 h -> "REQUIRE REDEEMER_SHA256 " ^ h
+      | Ada_authority (tx, i) -> Printf.sprintf "REQUIRE AUTHORITY %s %d" tx i
+      | Ada_mints_one -> "REQUIRE MINTS_ONE")
       ^ "\n" ^ pp_stmt cont
   | Dim { name; ty; init; body } ->
       let ty_s =
@@ -2193,10 +2251,128 @@ let rec cardano_policy_legs (s : stmt) : cardano_predicate list option =
     one to the other a qualification step rather than a rewrite. *)
 let compile_cardano_policy (legs : cardano_predicate list) :
     Compile.compile_outcome option =
+  let module R = Cabol_backend.Residual_sc_pred in
+  let signers =
+    List.filter_map (function Ada_has_signer s -> Some s | _ -> None) legs
+  in
+  let deadline =
+    List.find_map (function Ada_lower_bound n -> Some n | _ -> None) legs
+  in
+  let paid =
+    List.find_map
+      (function Ada_value_paid_to (a, n) -> Some (a, n) | _ -> None)
+      legs
+  in
+  let threshold =
+    List.find_map
+      (function Ada_signer_count (n, names) -> Some (n, names) | _ -> None)
+      legs
+  in
+  let message =
+    List.find_map (function Ada_redeemer_message m -> Some m | _ -> None) legs
+  in
+  let sha256 =
+    List.find_map (function Ada_redeemer_sha256 h -> Some h | _ -> None) legs
+  in
+  let authority =
+    List.find_map
+      (function Ada_authority (tx, i) -> Some (tx, i) | _ -> None)
+      legs
+  in
+  let mints_one = List.exists (function Ada_mints_one -> true | _ -> false) legs in
+  let hex_bytes hex =
+    let n = String.length hex in
+    if n mod 2 <> 0 then None
+    else
+      try
+        Some
+          (Bytes.init (n / 2) (fun i ->
+               Char.chr (int_of_string ("0x" ^ String.sub hex (2 * i) 2))))
+      with _ -> None
+  in
+  (* Anything not obviously well formed falls through to the line scanner,
+     which owns the precise diagnostics. In particular a REPEATED leg must not
+     be silently collapsed: List.find_map would take the first
+     TX_LOWER_BOUND and ignore a contradictory second one, where the scanner
+     reports ABAS-RESIDUAL-SC. Being more permissive than the route it is
+     replacing would be a regression dressed up as coverage. *)
+  let count f = List.length (List.filter f legs) in
+  let repeated =
+    count (function Ada_lower_bound _ -> true | _ -> false) > 1
+    || count (function Ada_value_paid_to _ -> true | _ -> false) > 1
+    || count (function Ada_signer_count _ -> true | _ -> false) > 1
+    || count (function Ada_redeemer_message _ -> true | _ -> false) > 1
+    || count (function Ada_redeemer_sha256 _ -> true | _ -> false) > 1
+    || count (function Ada_authority _ -> true | _ -> false) > 1
+    || count (function Ada_always_accept -> true | _ -> false) > 1
+    || count (function Ada_mints_one -> true | _ -> false) > 1
+  in
+  if repeated then None
+  else
   match legs with
-  | [ Ada_always_accept ] ->
-      Some (Cabol_backend.Residual_sc_pred.compile_accept_all ())
-  | _ -> None
+  | [] -> None
+  | [ Ada_always_accept ] -> Some (R.compile_accept_all ())
+  | _ when List.exists (function Ada_always_accept -> true | _ -> false) legs ->
+      (* Unconditional accept is not a conjunct; combining it with a condition
+         is a source error, not a leg to be quietly dropped. *)
+      None
+  | _ when authority <> None || mints_one ->
+      if signers <> [] || deadline <> None || paid <> None || threshold <> None
+         || message <> None || sha256 <> None
+      then None
+      else
+        Some
+          (R.compile_minting_legs ~scope_name:"adabasic-fc04-mint"
+             ~accept_site:"fc04-accept" ~mint_site:"fc04-mint-one"
+             ~authority_site:"fc04-authority" ~mint_one:mints_one ?authority ())
+  | _ when message <> None || sha256 <> None ->
+      if deadline <> None || paid <> None || threshold <> None then None
+      else if message <> None && sha256 <> None then None
+      else
+        let digest = Option.bind sha256 hex_bytes in
+        if sha256 <> None && digest = None then None
+        else
+          Some
+            (R.compile_redeemer_legs ~scope_name:"adabasic-fc02-redeemer"
+               ~accept_site:"fc02-accept" ~signer_site:"fc02-signer"
+               ~message_site:"fc02-redeemer" ~digest_site:"fc06-hashlock"
+               ?message ?digest ~signers ())
+  | _ -> (
+      match threshold with
+      | Some (n, authorized) ->
+          (* Same constraints the scanner enforces. Falling through rather
+             than accepting a malformed threshold keeps the canonical route
+             from being MORE permissive than the one it replaces, which would
+             turn a rejected source into a compiled one. *)
+          let distinct =
+            List.length (List.sort_uniq compare authorized)
+            = List.length authorized
+          in
+          (* Reuse the SCANNER's own predicates rather than re-deriving them.
+             Two independent copies of "what is a valid authorized name" drift,
+             and mine already drifted twice while writing this: it let ">=" and
+             then "ACCEPT" through, each caught by a different case in the
+             existing rejection test. *)
+          let clean =
+            List.for_all
+              (fun a ->
+                a <> ""
+                (* A well-formed name has no quote left after unquoting, so a
+                   stray one means the token was malformed -- an opening-only
+                   `"a1`, a closing-only `a1"`, an embedded quote. Structural,
+                   because enumerating malformed shapes kept missing one. *)
+                && (not (String.contains a '"'))
+                && (not (Residual_sc_surface.is_reserved_authorized_token a))
+                && not (Residual_sc_surface.is_operator_token a))
+              authorized
+          in
+          if signers <> [] || deadline <> None || paid <> None then None
+          else if n < 1 || n > List.length authorized then None
+          else if (not distinct) || not clean then None
+          else Some (R.compile_signer_count_ge ~authorized ~threshold:n ())
+      | None ->
+          if signers = [] && deadline = None && paid = None then None
+          else Some (R.compile_residual_sc_legs ~signers ?deadline ?paid ()))
 
 let parse_and_compile (src : string) : Compile.compile_outcome =
   (* The canonical parser gets first refusal on a whole-program Cardano policy.

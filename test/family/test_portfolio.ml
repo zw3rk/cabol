@@ -1086,15 +1086,21 @@ let test_cells_accepted_by_the_language_grammar _ =
   assert_equal ~printer:(String.concat ", ")
     ~msg:"cells accepted by their own language grammar (the rest reach only a line scanner)"
     (* PasCard is complete: all eight of its ports parse through Menhir.
-       Karda has FC03. AdaBasic has FC00: its canonical parser now gets first
-       refusal on a whole-program Cardano policy, so grammar acceptance and
-       compile route coincide there rather than the scanner silently winning.
-       CardaLog still has nothing. *)
+       PasCard and AdaBasic are both complete. Karda has FC03. CardaLog still
+       has nothing.
+
+       For AdaBasic the canonical parser gets first refusal on a whole-program
+       Cardano policy, so grammar acceptance and compile route coincide rather
+       than the scanner silently winning -- which is the difference between
+       this list meaning L2 and merely meaning "the grammar would accept it". *)
     [ "FC00-always-accept/adabasic"; "FC00-always-accept/pascard";
-      "FC01-vesting/pascard";
-      "FC02-hello-owner/pascard"; "FC03-multisig-threshold/karda";
-      "FC03-multisig-threshold/pascard"; "FC04-nft-mint-one-shot/pascard";
-      "FC05-vault-claim-cancel/pascard"; "FC06-htlc-hashlock/pascard";
+      "FC01-vesting/adabasic"; "FC01-vesting/pascard";
+      "FC02-hello-owner/adabasic"; "FC02-hello-owner/pascard";
+      "FC03-multisig-threshold/adabasic"; "FC03-multisig-threshold/karda";
+      "FC03-multisig-threshold/pascard"; "FC04-nft-mint-one-shot/adabasic";
+      "FC04-nft-mint-one-shot/pascard"; "FC05-vault-claim-cancel/adabasic";
+      "FC05-vault-claim-cancel/pascard"; "FC06-htlc-hashlock/adabasic";
+      "FC06-htlc-hashlock/pascard"; "FC07-gift-simple/adabasic";
       "FC07-gift-simple/pascard" ]
     (List.sort compare !accepted)
 
