@@ -75,9 +75,34 @@ open Cabol_backend
 
 (** {1 AST} *)
 
+(** CLOG L2: ScriptContext policy legs in the CANONICAL grammar.
+
+    These exist so a CardaLog source can state a residual policy through
+    [parse] -- the language's own parser -- instead of only through the
+    residual line scanner that [compile] tries first. Until now every family
+    port was line-scanned and no CardaLog cell could pass L2 (L2-D001).
+
+    They carry no host semantics: a program made of these is recognised whole
+    and dispatched to the shared [Residual_sc_pred] builders, exactly as the
+    scanner does, so both routes emit the same artifact. *)
+type cardano_predicate =
+  | Clog_always_accept  (** FC00 *)
+  | Clog_signed_by of string  (** FC01/FC05/FC07 *)
+  | Clog_lower_bound of int  (** FC01/FC05 *)
+  | Clog_paid_to of string * int  (** FC05 *)
+  | Clog_signer_count of int * string list  (** FC03 *)
+  | Clog_redeemer_message of string  (** FC02 *)
+  | Clog_redeemer_sha256 of string  (** FC06 *)
+  | Clog_authority of string * int  (** FC04 *)
+  | Clog_mints_one  (** FC04 *)
+  | Clog_residual_sc_goal
+      (** The [:- residual_sc.] directive that marks the program as a residual
+          ScriptContext policy rather than a relational one. *)
+
 (** A parsed surface statement. [line] is the 1-based source line, kept for
     error reporting and deterministic pretty-printing. *)
 type stmt =
+  | Cardano of { predicate : cardano_predicate; line : int }
   | Fact of { pred : string; args : int list; line : int }
   | Threshold of { value : int; line : int }
   | Predicate of { name : string; line : int }
@@ -132,6 +157,19 @@ let parse_error_message (e : parse_error) : string =
 (** Deterministic one-line pretty form of a statement. *)
 let stmt_to_string (s : stmt) : string =
   match s with
+  | Cardano { predicate; _ } -> (
+      match predicate with
+      | Clog_always_accept -> "always_accept"
+      | Clog_signed_by name -> Printf.sprintf "tx_signed_by(%s)" name
+      | Clog_lower_bound n -> Printf.sprintf "tx_lower_bound(%d)" n
+      | Clog_paid_to (a, n) -> Printf.sprintf "tx_paid_to(%s, %d)" a n
+      | Clog_signer_count (n, names) ->
+          Printf.sprintf "tx_signer_count(%d, %s)" n (String.concat ", " names)
+      | Clog_redeemer_message m -> Printf.sprintf "tx_redeemer_message(%S)" m
+      | Clog_redeemer_sha256 h -> Printf.sprintf "tx_redeemer_sha256(%S)" h
+      | Clog_authority (tx, i) -> Printf.sprintf "authority_spent(%s, %d)" tx i
+      | Clog_mints_one -> "mints_exactly_one"
+      | Clog_residual_sc_goal -> ":- residual_sc")
   | Fact { pred; args; _ } ->
     Printf.sprintf "FACT %s(%s)" pred
       (String.concat ", " (List.map string_of_int args))
@@ -452,7 +490,80 @@ let parse_statement ~line ~raw (trimmed : string) : (stmt, parse_error) result =
     done;
     let kw = String.sub body 0 !kw_end in
     let after = String.sub body !kw_end (String.length body - !kw_end) in
+    (* Policy predicates are recognised BEFORE the bare-Horn fallback: without
+       this `tx_signed_by(ben).` is read as a bare fact and fails with
+       "expected integer argument, found \"ben\"", which is why no CardaLog
+       port could reach the canonical route. *)
+    let policy_args () =
+      let a = String.trim after in
+      let n = String.length a in
+      if n >= 2 && a.[0] = '(' && a.[n - 1] = ')' then
+        (* Split on commas OUTSIDE quotes. A naive split breaks
+           `tx_redeemer_message("Hello, World!")` into two arguments at the
+           comma inside the message, which is exactly the FC02 port. *)
+        let inner = String.sub a 1 (n - 2) in
+        let parts = ref [] and buf = Buffer.create 32 and quoted = ref false in
+        String.iter
+          (fun c ->
+            if c = '"' then (quoted := not !quoted; Buffer.add_char buf c)
+            else if c = ',' && not !quoted then (
+              parts := Buffer.contents buf :: !parts;
+              Buffer.clear buf)
+            else Buffer.add_char buf c)
+          inner;
+        parts := Buffer.contents buf :: !parts;
+        Some (List.rev_map String.trim !parts)
+      else None
+    in
+    let unquote a =
+      let n = String.length a in
+      if n >= 2 && a.[0] = '"' && a.[n - 1] = '"' then String.sub a 1 (n - 2)
+      else a
+    in
+    let cardano predicate = Ok (Cardano { predicate; line }) in
     match kw with
+    | "always_accept" when String.trim after = "" ->
+        cardano Clog_always_accept
+    | "mints_exactly_one" when String.trim after = "" -> cardano Clog_mints_one
+    | "tx_signed_by" -> (
+        match policy_args () with
+        | Some [ name ] when name <> "" -> cardano (Clog_signed_by (unquote name))
+        | _ -> err ~line ~raw "tx_signed_by expects one signer name")
+    | "tx_lower_bound" -> (
+        match policy_args () with
+        | Some [ n ] when int_of_string_opt n <> None ->
+            cardano (Clog_lower_bound (int_of_string n))
+        | _ ->
+            (* `tx_lower_bound(datum_deadline)` is the FC01 datum-projected
+               form; the canonical route does not build it yet, so leave it to
+               the scanner rather than half-accepting it. *)
+            err ~line ~raw "tx_lower_bound expects an integer slot")
+    | "tx_paid_to" -> (
+        match policy_args () with
+        | Some [ addr; n ] when addr <> "" && int_of_string_opt n <> None ->
+            cardano (Clog_paid_to (unquote addr, int_of_string n))
+        | _ -> err ~line ~raw "tx_paid_to expects (address, lovelace)")
+    | "tx_signer_count" -> (
+        match policy_args () with
+        | Some (n :: names)
+          when int_of_string_opt n <> None && names <> [] ->
+            cardano (Clog_signer_count (int_of_string n, List.map unquote names))
+        | _ -> err ~line ~raw "tx_signer_count expects (N, name, ...)")
+    | "tx_redeemer_message" -> (
+        match policy_args () with
+        | Some [ m ] -> cardano (Clog_redeemer_message (unquote m))
+        | _ -> err ~line ~raw "tx_redeemer_message expects one message")
+    | "tx_redeemer_sha256" -> (
+        match policy_args () with
+        | Some [ h ] -> cardano (Clog_redeemer_sha256 (unquote h))
+        | _ -> err ~line ~raw "tx_redeemer_sha256 expects one hex digest")
+    | "authority_spent" -> (
+        match policy_args () with
+        | Some [ tx; i ] when tx <> "" && int_of_string_opt i <> None ->
+            cardano (Clog_authority (unquote tx, int_of_string i))
+        | _ -> err ~line ~raw "authority_spent expects (tx-id, index)")
+    | _ when String.trim body = ":- residual_sc" ->
+        cardano Clog_residual_sc_goal
     | "FACT" -> parse_fact ~line ~raw after
     | "THRESHOLD" -> parse_threshold ~line ~raw after
     | "PREDICATE" -> parse_predicate ~line ~raw after
@@ -1082,6 +1193,145 @@ let has_forbid (prog : program) : bool =
 let has_rule (prog : program) : bool =
   List.exists (function Rule _ -> true | _ -> false) prog
 
+(** Is this program exactly a residual policy? Legs plus the [:- residual_sc.]
+    goal, nothing else. Whole-program, for the same reason as the other
+    languages: a policy leg among relational statements has no meaning. *)
+let cardano_policy_legs (prog : program) : cardano_predicate list option =
+  let legs =
+    List.filter_map
+      (function Cardano { predicate; _ } -> Some predicate | _ -> None)
+      prog
+  in
+  if List.length legs <> List.length prog then None
+  else if not (List.mem Clog_residual_sc_goal legs) then None
+  else Some (List.filter (fun l -> l <> Clog_residual_sc_goal) legs)
+
+(** Dispatch a recognised policy to the SHARED residual builders -- the same
+    ones the line scanner uses, so both routes emit one artifact.
+
+    Falls through (returns [None]) on anything not obviously well formed,
+    including a repeated leg, so the scanner keeps ownership of the precise
+    diagnostics. Being more permissive than the route it bypasses would turn a
+    rejected source into a compiled one. *)
+let compile_cardano_policy (legs : cardano_predicate list) :
+    Compile.compile_outcome option =
+  let module R = Cabol_backend.Residual_sc_pred in
+  let count f = List.length (List.filter f legs) in
+  let repeated =
+    count (function Clog_lower_bound _ -> true | _ -> false) > 1
+    || count (function Clog_paid_to _ -> true | _ -> false) > 1
+    || count (function Clog_signer_count _ -> true | _ -> false) > 1
+    || count (function Clog_redeemer_message _ -> true | _ -> false) > 1
+    || count (function Clog_redeemer_sha256 _ -> true | _ -> false) > 1
+    || count (function Clog_authority _ -> true | _ -> false) > 1
+    || count (function Clog_always_accept -> true | _ -> false) > 1
+    || count (function Clog_mints_one -> true | _ -> false) > 1
+  in
+  let signers =
+    List.filter_map (function Clog_signed_by s -> Some s | _ -> None) legs
+  in
+  let deadline =
+    List.find_map (function Clog_lower_bound n -> Some n | _ -> None) legs
+  in
+  let paid =
+    List.find_map (function Clog_paid_to (a, n) -> Some (a, n) | _ -> None) legs
+  in
+  let threshold =
+    List.find_map
+      (function Clog_signer_count (n, names) -> Some (n, names) | _ -> None)
+      legs
+  in
+  let message =
+    List.find_map (function Clog_redeemer_message m -> Some m | _ -> None) legs
+  in
+  let sha256 =
+    List.find_map (function Clog_redeemer_sha256 h -> Some h | _ -> None) legs
+  in
+  let authority =
+    List.find_map (function Clog_authority (t, i) -> Some (t, i) | _ -> None) legs
+  in
+  let mints_one = List.exists (function Clog_mints_one -> true | _ -> false) legs in
+  let hex_bytes hex =
+    let n = String.length hex in
+    if n mod 2 <> 0 then None
+    else
+      try
+        Some
+          (Bytes.init (n / 2) (fun i ->
+               Char.chr (int_of_string ("0x" ^ String.sub hex (2 * i) 2))))
+      with _ -> None
+  in
+  if repeated then None
+  else
+    match legs with
+    | [] -> None
+    | [ Clog_always_accept ] -> Some (R.compile_accept_all ())
+    | _ when List.exists (function Clog_always_accept -> true | _ -> false) legs
+      ->
+        None
+    | _ when authority <> None || mints_one ->
+        if signers <> [] || deadline <> None || paid <> None
+           || threshold <> None || message <> None || sha256 <> None
+        then None
+        else
+          Some
+            (R.compile_minting_legs ~scope_name:"cardalog-fc04-mint"
+               ~accept_site:"fc04-accept" ~mint_site:"fc04-mint-one"
+               ~authority_site:"fc04-authority" ~mint_one:mints_one ?authority ())
+    | _ when message <> None || sha256 <> None ->
+        if deadline <> None || paid <> None || threshold <> None then None
+        else if message <> None && sha256 <> None then None
+        else
+          let digest = Option.bind sha256 hex_bytes in
+          if sha256 <> None && digest = None then None
+          else
+            Some
+              (R.compile_redeemer_legs ~scope_name:"cardalog-fc02-redeemer"
+                 ~accept_site:"fc02-accept" ~signer_site:"fc02-signer"
+                 ~message_site:"fc02-redeemer" ~digest_site:"fc06-hashlock"
+                 ?message ?digest ~signers ())
+    | _ -> (
+        match threshold with
+        | Some (n, authorized) ->
+            (* Reuse the SCANNER's predicate rather than re-deriving it. Doing
+               the same thing in AdaBasic missed four separate malformed shapes
+               in a row before this lesson stuck; here it is applied first. The
+               quote rule is structural: unquoting has already run, so a quote
+               still present means the token was malformed. *)
+            let distinct =
+              List.length (List.sort_uniq compare authorized)
+              = List.length authorized
+            in
+            let identifier_shaped a =
+              (* Allow-list the shape rather than blacklist junk: an operator
+                 `=`, a stray `)` from an extra parenthesis, or an embedded
+                 quote all fail this, and enumerating them one at a time is
+                 what kept missing cases in the AdaBasic pass. *)
+              a <> ""
+              && (match a.[0] with
+                 | 'a' .. 'z' | 'A' .. 'Z' | '_' -> true
+                 | _ -> false)
+              && String.for_all
+                   (function
+                     | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | '-' -> true
+                     | _ -> false)
+                   a
+            in
+            let clean =
+              List.for_all
+                (fun a ->
+                  identifier_shaped a
+                  && not (Residual_sc_surface.is_reserved_signer_token a))
+                authorized
+            in
+            if signers <> [] || deadline <> None || paid <> None then None
+            else if n < 1 || n > List.length authorized then None
+            else if (not distinct) || not clean then None
+            else Some (R.compile_signer_count_ge ~authorized ~threshold:n ())
+        | None ->
+            if signers = [] && deadline = None && paid = None then None
+            else Some (R.compile_residual_sc_legs ~signers ?deadline ?paid ()))
+
 (** One-shot parse → resolve → compile.
 
     Routing selectors are mutually exclusive. A valid program selects one of
@@ -1101,6 +1351,37 @@ let has_rule (prog : program) : bool =
     [Invalid_argument] carrying the formatted parse-error message. *)
 let compile ?(name = "CardaLog-surface-residual") ?config (src : string) :
     Compile.compile_outcome =
+  (* The canonical parser gets first refusal on a whole-program policy. Before
+     this the scanner ran first and won every time, so a CardaLog source could
+     never reach a policy through its own grammar (L2-D001). *)
+  (* A source that declares a non-default residual mode -- `% mode: fixture`
+     or `fixture-residual` -- is left to the scanner, which owns that
+     detection. The canonical route reads comments as comments, so it would
+     silently emit [RESIDUAL-SC] where the source asked for
+     [FIXTURE-RESIDUAL]. Falling through beats duplicating the marker
+     handling in two places. *)
+  let declares_mode =
+    let lower = String.lowercase_ascii src in
+    let contains needle =
+      let n = String.length needle and m = String.length lower in
+      let rec go i = i + n <= m && (String.sub lower i n = needle || go (i + 1)) in
+      n > 0 && go 0
+    in
+    contains "fixture-residual" || contains "mode: fixture"
+  in
+  let canonical_policy =
+    if declares_mode then None
+    else
+    match parse src with
+    | Ok prog -> (
+        match cardano_policy_legs prog with
+        | Some legs -> compile_cardano_policy legs
+        | None -> None)
+    | Error _ -> None
+  in
+  match canonical_policy with
+  | Some out -> out
+  | None ->
   (* W8-001: residual SC surface (tx_signed_by / tx_paid_to / …). *)
   (match Residual_sc_surface.try_compile src with
   | Some out -> out

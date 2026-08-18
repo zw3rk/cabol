@@ -15,9 +15,17 @@ Measured at HEAD by `test_cells_accepted_by_the_language_grammar`:
 |---|---|
 | PasCard | **8 of 8 — complete** |
 | AdaBasic | **8 of 8 — complete** |
+| CardaLog | **8 of 8 — complete** |
 | Karda | 1 of 8 — FC03 (canonical array syntax) |
-| CardaLog | 0 of 8 |
-| **total** | **17 of 32** |
+| **total** | **25 of 32** |
+
+Only Karda remains, and it is the hardest of the four: `Semantic_specialization.classify`
+recognises FC01, FC03 and FC05 only, and FC01/FC05 additionally demand a
+compile-time specialization that a checked-in source cannot supply
+(`surface.ml` raises `KARD-E2213` without it). FC00, FC02, FC04, FC06 and FC07
+have no canonical route at all. Unlike the other three this is not "add parse
+rules and dispatch" — it needs either sources that carry their own parameters
+or a classifier that derives the specialization from the source.
 
 AdaBasic went 0 → 8 in one pass, and cost far less than PasCard because the
 backend entry points already existed by then. What it needed instead was a
