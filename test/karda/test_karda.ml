@@ -5982,8 +5982,12 @@ let test_k1c_public_fc03_negative_policy _ =
     (source "\"a\"; \"a\"" "1");
   assert_code "empty authorized" "KARD-E2430" "must not be empty"
     (source "\"\"" "1");
-  assert_code "threshold below one" "KARD-E2212" "threshold"
-    (source "\"a\"; \"b\"" "0");
+  (* Zero is a legal 0-of-N threshold now -- the canonical way this array
+     language says "no condition" while still projecting tx.signatories, which
+     is what lets FC00 be written canonically. Negative is still below the
+     floor and still rejected. *)
+  assert_code "threshold below zero" "KARD-E2212" "threshold"
+    (source "\"a\"; \"b\"" "-1");
   assert_code "threshold above cardinality" "KARD-E2212" "threshold"
     (source "\"a\"; \"b\"" "3");
   let huge = Z.shift_left Z.one 1000 |> Z.to_string in

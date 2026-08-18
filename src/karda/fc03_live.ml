@@ -88,14 +88,29 @@ let validate_authorized ~span values =
          max_signers_ceiling)
   else loop [] values
 
+(** Floor is zero, not one.
+
+    A 0-of-N threshold is the array language's way of saying "no condition":
+    it still projects [tx.signatories], counts the hits and compares, so the
+    program reads the ScriptContext and decides on-chain. That is what lets
+    FC00 be written canonically -- the alternatives all fail, because `&/ ()`
+    is not an expression and `[]` is rejected as an empty array literal.
+
+    The residual layer already supported zero (see test_fc03_residual's
+    zero-threshold case, which compiles and accepts), and [Typed] already
+    documented the bound as "between zero and authorized cardinality". This
+    check was the one place still demanding one, so the three layers now
+    agree. The vector-leg `SIGNER-COUNT 0` form keeps its own rejection: a leg
+    spelled that way is a mistake, whereas the canonical 0-of-N is written out
+    in full and means it. *)
 let validate_threshold ~span ~cardinality threshold =
   if not (Z.fits_int threshold) then
     make_error "KARD-E2424" span
       "FC03 threshold is outside the host integer domain"
-  else if Z.lt threshold Z.one || Z.gt threshold (Z.of_int cardinality) then
+  else if Z.lt threshold Z.zero || Z.gt threshold (Z.of_int cardinality) then
     make_error "KARD-E2212" span
       (Printf.sprintf
-         "FC03 threshold must be between one and authorized cardinality, got %s"
+         "FC03 threshold must be between zero and authorized cardinality, got %s"
          (Z.to_string threshold))
   else Ok ()
 

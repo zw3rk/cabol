@@ -384,13 +384,24 @@ let test_invalid_inputs_and_forged_plan _ctx =
             "signed: authorized in tx.signatories"; "votes: int' signed";
             "count: +/ votes"; "enough: count >= 1";
             "require[\"x\"] enough" ]));
-  assert_error "KARD-E2212"
-    (Live.lower_source ~path ~guard_id ~maximum
+  (* Zero is legal now, by decision: a 0-of-N threshold is how this array
+     language states "no condition" while still projecting tx.signatories,
+     which is what lets FC00 be written canonically -- `&/ ()` is not an
+     expression and `[]` is refused as an empty array literal. Negative and
+     over-cardinality thresholds below stay rejected; those catch real
+     mistakes. *)
+  (match
+     Live.lower_source ~path ~guard_id ~maximum
        (String.concat "\n"
           [ "authorized: [\"alice\"; \"bob\"]";
             "signed: authorized in tx.signatories"; "votes: int' signed";
             "count: +/ votes"; "enough: count >= 0";
-            "require[\"x\"] enough" ]));
+            "require[\"x\"] enough" ])
+   with
+  | Ok _ -> ()
+  | Error error ->
+      assert_failure
+        ("0-of-N threshold should be accepted: " ^ Live.string_of_error error));
   assert_error "KARD-E2212"
     (Live.lower_source ~path ~guard_id ~maximum
        (String.concat "\n"

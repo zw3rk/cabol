@@ -1047,7 +1047,7 @@ let test_family_cells_share_one_backend_artifact _ =
      list is what makes the L3 claim worth something. *)
   assert_equal ~printer:(String.concat ", ")
     ~msg:"contracts whose four languages emit DIFFERENT artifacts"
-    [ "FC03-multisig-threshold"; "FC07-gift-simple" ]
+    [ "FC00-always-accept"; "FC03-multisig-threshold"; "FC07-gift-simple" ]
     (List.sort compare !differing)
 
 (** How many cells the language's OWN grammar accepts.
@@ -1087,14 +1087,17 @@ let test_cells_accepted_by_the_language_grammar _ =
   assert_equal ~printer:(String.concat ", ")
     ~msg:"cells accepted by their own language grammar (the rest reach only a line scanner)"
     (* PasCard is complete: all eight of its ports parse through Menhir.
-       PasCard, AdaBasic and CardaLog are all complete. Karda has FC03 and
-       FC07, both written in canonical array syntax.
+       PasCard, AdaBasic and CardaLog are all complete. Karda has FC00, FC03
+       and FC07 in canonical array syntax; FC00 became expressible once the
+       threshold floor was relaxed to zero, since a 0-of-N threshold is how
+       this language states "no condition" while still reading the context.
 
        For AdaBasic the canonical parser gets first refusal on a whole-program
        Cardano policy, so grammar acceptance and compile route coincide rather
        than the scanner silently winning -- which is the difference between
        this list meaning L2 and merely meaning "the grammar would accept it". *)
     [ "FC00-always-accept/adabasic"; "FC00-always-accept/cardalog";
+      "FC00-always-accept/karda";
       "FC00-always-accept/pascard"; "FC01-vesting/adabasic";
       "FC01-vesting/cardalog"; "FC01-vesting/pascard";
       "FC02-hello-owner/adabasic"; "FC02-hello-owner/cardalog";

@@ -1611,7 +1611,14 @@ let test_signer_count_validation _ =
     (call
        ~authorized:(List.init 9 (fun i -> Bytes.of_string (string_of_int i)))
        ());
-  expect "A4G-E-THRESHOLD" (call ~threshold:0 ());
+  (* Zero is now legal: a 0-of-N threshold is how the canonical Karda route
+     states "no condition" while still projecting tx.signatories, which is
+     what lets FC00 be written in the array language at all. Over-cardinality
+     is still rejected -- the bound that catches a real mistake. *)
+  (match call ~threshold:0 () with
+  | Ok _ -> ()
+  | Error e ->
+      assert_failure ("threshold 0 should be accepted: " ^ F.error_message e));
   expect "A4G-E-THRESHOLD" (call ~threshold:2 ());
   expect "A4G-E-MAX-SIGNATORIES" (call ~max_signatories:(-1) ());
   expect "A4G-E-MAX-SIGNATORIES" (call ~max_signatories:9 ())
@@ -3160,7 +3167,11 @@ let test_decoded_context_3b_validation _ =
     (call_count
        (List.init 9 (fun index -> Bytes.of_string ("k" ^ string_of_int index)))
        1 8);
-  expect "A4G-E-THRESHOLD" (call_count [ Bytes.of_string "a" ] 0 8);
+  (* See above: zero is legal, over-cardinality is not. *)
+  (match call_count [ Bytes.of_string "a" ] 0 8 with
+  | Ok _ -> ()
+  | Error e ->
+      assert_failure ("count threshold 0 should be accepted: " ^ F.error_message e));
   expect "A4G-E-THRESHOLD" (call_count [ Bytes.of_string "a" ] 2 8);
   expect "A4G-E-MAX-SIGNATORIES"
     (call_count [ Bytes.of_string "a" ] 1 9);

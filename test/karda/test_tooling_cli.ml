@@ -724,7 +724,10 @@ require[|} "plan"
     run ~source:(String.concat "\n"
       [ "authorized: [\"alice\"; \"bob\"]";
         "signed: authorized in tx.signatories"; "votes: int' signed";
-        "count: +/ votes"; "enough: count >= 0";
+        (* Over-cardinality, not zero: zero is a legal 0-of-N threshold now.
+           This case exists to exercise a located KARD-E2212, and 3-of-2 still
+           does that. *)
+        "count: +/ votes"; "enough: count >= 3";
         "require[\"x\"] enough" ]) "plan"
       [ "shape.karda"; "--flagship"; "fc03"; "--guard-id"; "x";
         "--maximum"; "8" ]

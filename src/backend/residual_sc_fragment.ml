@@ -2646,9 +2646,9 @@ let bounded_authorized_signer_count_at_least ~scope ~context_var ~authorized
   let* () = validate_message "overflow" overflow_reject in
   let* () = validate_scope scope in
   let* () = validate_authorized authorized in
-  if threshold < 1 || threshold > List.length authorized then
+  if threshold < 0 || threshold > List.length authorized then
     error ~code:"A4G-E-THRESHOLD"
-      "A4g signer threshold must be between 1 and the authorized cardinality"
+      "A4g signer threshold must be between 0 and the authorized cardinality"
   else if max_signatories < 0 || max_signatories > max_outputs_ceiling then
     error ~code:"A4G-E-MAX-SIGNATORIES"
       (Printf.sprintf "A4g max_signatories must be between 0 and %d"
@@ -2882,9 +2882,9 @@ let bounded_authorized_signer_count_at_least_in_context ~context ~authorized
   let* () = validate_message "reject" reject in
   let* () = validate_message "overflow" overflow_reject in
   let* () = validate_authorized authorized in
-  if threshold < 1 || threshold > List.length authorized then
+  if threshold < 0 || threshold > List.length authorized then
     error ~code:"A4G-E-THRESHOLD"
-      "A4g signer threshold must be between 1 and the authorized cardinality"
+      "A4g signer threshold must be between 0 and the authorized cardinality"
   else if max_signatories < 0 || max_signatories > max_outputs_ceiling then
     error ~code:"A4G-E-MAX-SIGNATORIES"
       (Printf.sprintf "A4g max_signatories must be between 0 and %d"

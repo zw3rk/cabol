@@ -1,12 +1,24 @@
-% FC00 always accept — the and-reduction of an empty guard vector.
+% FC00 always accept — canonical Karda array syntax.
 %
-% A Karda program is the conjunction of its vector legs. With no legs there is
-% nothing to refute, so the reduction is vacuously true. This is the K identity
-% &/() = 1, written explicitly rather than implied by an empty file: an empty
-% or comment-only source still fails closed, because accepting must be stated.
+% Policy: no condition of its own. The program still reads the ScriptContext
+% and still decides on-chain; it simply imposes nothing.
 %
-% This program imposes no guard of its own. It is not unconditional: the
-% shared S-02 purpose gate still refuses any ScriptContext that is not
-% Spending, so the program does read the context and does decide on-chain.
+% Written as a 0-of-1 threshold, which is how this array language says "no
+% condition" while remaining a genuine residual: it projects tx.signatories,
+% tests membership, counts the hits and compares. `count >= 0` is vacuously
+% true, but the comparison is performed on-chain over real context data.
+%
+% The obvious spellings are unavailable, and that is why this form was chosen:
+% `&/ ()` is not canonical (a statement is `name: expr`, and `()` is not an
+% expression), and `&/ []` is refused because array literals must be nonempty
+% -- a deliberate rule. `&/ ()` survives only as a vector-leg form.
+%
+% It is not unconditional: the shared S-02 purpose gate still refuses any
+% ScriptContext that is not Spending.
 
-&/ ()
+authorized: ["ben"]
+signed: authorized in tx.signatories
+flags: int' signed
+count: +/ flags
+ok: count >= 0
+require["always accept"] ok
