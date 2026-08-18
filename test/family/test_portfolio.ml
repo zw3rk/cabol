@@ -704,6 +704,12 @@ let test_shared_examples_exist_in_every_language _ =
         shared_languages)
     stems
 
+let with_redeemer redeemer = function
+  | Cabol_uplc.Uplc_ast.Constr (tag, fields) ->
+      Cabol_uplc.Uplc_ast.Constr
+        (tag, List.mapi (fun i f -> if i = 1 then redeemer else f) fields)
+  | other -> other
+
 let test_shared_examples_agree_on_vectors _ =
   let stems = shared_stems () in
   skip_if (stems = []) "no shared examples yet";
@@ -726,7 +732,20 @@ let test_shared_examples_agree_on_vectors _ =
          ~output_addrs:[ ("ben", 50) ]);
       ("one-of-three",
        sc ~signatories:[ "a1" ] ~validity_lower:2000
-         ~output_addrs:[ ("ben", 50) ]) ]
+         ~output_addrs:[ ("ben", 50) ]);
+      (* Redeemer-carrying vectors, so redeemer policies can discriminate
+         rather than reject everything and pass as vacuous agreement. The
+         redeemer is ScriptContext field 1. *)
+      ("redeemer-shared",
+       with_redeemer
+         (Cabol_uplc.Uplc_ast.B (Bytes.of_string "shared-corpus"))
+         (sc ~signatories:[ "ben" ] ~validity_lower:2000
+            ~output_addrs:[ ("ben", 50) ]));
+      ("redeemer-other",
+       with_redeemer
+         (Cabol_uplc.Uplc_ast.B (Bytes.of_string "other"))
+         (sc ~signatories:[ "ben" ] ~validity_lower:2000
+            ~output_addrs:[ ("ben", 50) ])) ]
   in
   List.iter
     (fun stem ->
