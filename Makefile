@@ -30,6 +30,14 @@ test: ## Run all tests (dune + compile-examples)
 	@dune test
 	@$(MAKE) --no-print-directory test-family-native-identity
 	@$(MAKE) --no-print-directory compile-examples
+	# The census and parity gates own claims no dune test covers (source
+	# inventory, Karda tabular classification, shared-corpus equality). They
+	# were outside `make test` and silently rotted while every dune suite
+	# stayed green: growing the corpus broke two of them unnoticed on
+	# 2026-08-18. Run them here so that cannot happen again.
+	@$(MAKE) --no-print-directory test-family-contract-coverage-self-test
+	@$(MAKE) --no-print-directory test-family-contract-coverage-audit
+	@$(MAKE) --no-print-directory test-language-sample-parity-audit
 
 .PHONY: test-property test-property-pluc test-property-midnight test-property-long test-sha256 test-backend test-common-findlib-link test-receipt-r1 test-receipt-r1a1 test-receipt-r1-api-boundary test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic examples-adabasic test-adabasic-examples test-karda test-karda-examples examples-karda test-cardalog cardalog examples-cardalog test-frontends test-language-sample-parity-audit test-language-sample-parity test-language-sample-parity-self-test generate-language-sample-parity check-language-sample-parity-generated test-family-contract-coverage-audit test-family-contract-coverage-self-test test-family-contract-coverage generate-family-contract-coverage check-family-contract-coverage-generated
 

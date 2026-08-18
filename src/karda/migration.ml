@@ -21,7 +21,7 @@
     spell summation [+/], never [SUM(col)], so the parenthesized form is
     unambiguous. *)
 
-type kind = Word of string | Lparen | Rparen | Punct
+type kind = Word of string | Lparen | Rparen | Colon | Punct
 
 type token = { kind : kind; line : int; column : int }
 
@@ -95,7 +95,12 @@ let lex (src : string) : token list list =
     end
     else begin
       let start_line = !line and start_column = !column in
-      let kind = if c = '(' then Lparen else if c = ')' then Rparen else Punct in
+      let kind =
+        if c = '(' then Lparen
+        else if c = ')' then Rparen
+        else if c = ':' then Colon
+        else Punct
+      in
       advance ();
       push kind ~line:start_line ~column:start_column
     end
@@ -108,12 +113,32 @@ let lex (src : string) : token list list =
 let retired_leading = [ "TABLE"; "ROW"; "SCHEMA"; "THRESHOLD"; "CONSTRAINT" ]
 
 (** The sole surviving [ASSERT]: the Karda signer-membership vector.
-    Any other name, arity, or trailing token is the retired table form. *)
+    Any other name, arity, or trailing token is the retired table form.
+
+    Shape rather than token count. The credential sits between [ASSERT] and
+    [IN SIGNERS] and may lex as several tokens: this lexer starts identifiers
+    on letters only, so a hex public-key hash beginning with a digit -- about
+    six in sixteen of them -- becomes a run of [Punct] plus a [Word], not the
+    single token a fixed four-token pattern expects. Matching on the count
+    rejected [ASSERT 0011ff IN SIGNERS] while accepting [ASSERT ab11ff IN
+    SIGNERS], which contradicted the documented rule that the vector form
+    stays valid for ANY credential (found by independent review 2026-08-18).
+
+    A retired keyword anywhere in the credential still makes the statement
+    table form, so [ASSERT x TABLE y IN SIGNERS] is not exempted here. *)
 let is_vector_assert (tokens : token list) : bool =
   match List.map (fun t -> t.kind) tokens with
-  | [ Word "ASSERT"; Punct; Word "IN"; Word "SIGNERS" ]
-  | [ Word "ASSERT"; Word _; Word "IN"; Word "SIGNERS" ] ->
-      true
+  | Word "ASSERT" :: rest -> (
+      match List.rev rest with
+      | Word "SIGNERS" :: Word "IN" :: credential ->
+          credential <> []
+          && not
+               (List.exists
+                  (function
+                    | Word w -> List.mem w retired_leading || w = "SUM"
+                    | _ -> false)
+                  credential)
+      | _ -> false)
   | _ -> false
 
 (** [SUM ( col )] is tabular wherever it appears; canonical Karda sums with
@@ -131,6 +156,16 @@ let rec sum_call_hit (tokens : token list) : hit option =
 
 let statement_hit (tokens : token list) : hit option =
   match tokens with
+  (* A canonical Karda binding is `name: expr`, and every binding starts a
+     statement, so a retired word followed by a colon is an ordinary name --
+     `row: int' signed` is a binding, not a ROW table row. The retired table
+     forms never carried a colon (`TABLE t`, `ROW a b`, `THRESHOLD 25`).
+     Without this, naming a binding `row` or `constraint` was refused as
+     tabular while `rows` compiled, which is a false positive on legal Karda
+     (found by independent review 2026-08-18). *)
+  | { kind = Word word; _ } :: { kind = Colon; _ } :: _
+    when List.mem word retired_leading ->
+      None
   | { kind = Word word; line; column } :: _
     when List.mem word retired_leading ->
       Some { token = word; line; column }

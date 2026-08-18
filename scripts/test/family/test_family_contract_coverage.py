@@ -27,7 +27,7 @@ class CensusTests(unittest.TestCase):
     def test_audit(self):
         result = self.run_cli("--audit")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("inventory=118", result.stdout)
+        self.assertIn("inventory=134", result.stdout)
 
     def test_exact_counts_and_outcomes(self):
         rows = law.semantic_rows()
@@ -224,7 +224,12 @@ class CensusTests(unittest.TestCase):
         manifest = json.loads(law.MANIFEST.read_text())
         self.assertNotIn("vector_rows", manifest)
         self.assertLess(len(law.MANIFEST.read_bytes()), 180000)
-        self.assertLessEqual(len(law.MANIFEST.read_text().splitlines()), 3000)
+        # Raised from 3000 on 2026-08-18: the census grew by 16 source rows
+        # when the cross-language shared corpus landed, at ~16 lines per row
+        # in this one-value-per-line layout. Currently 3116. The guard is
+        # here to stop the census bloating, not to freeze legitimate corpus
+        # growth, so it tracks the corpus with margin rather than being removed.
+        self.assertLessEqual(len(law.MANIFEST.read_text().splitlines()), 3600)
 
     def test_inventory_attacks(self):
         manifest = json.loads(law.MANIFEST.read_text())

@@ -767,7 +767,13 @@ def is_karda_table(path, data):
     statements = karda_lex(data)
     retired = {"TABLE", "ROW", "SCHEMA", "THRESHOLD", "CONSTRAINT"}
     for tokens in statements:
-        if tokens and tokens[0][0] == "WORD" and tokens[0][1] in retired: return True
+        # A canonical Karda binding is `name: expr`, and every binding starts a
+        # statement, so a retired word followed by a colon is an ordinary name.
+        # The retired table forms never carried a colon. Mirrors the same rule
+        # in src/karda/migration.ml; both had this false positive until
+        # 2026-08-18, so `row:` was classified tabular while `rows:` was not.
+        if tokens and tokens[0][0] == "WORD" and tokens[0][1] in retired \
+           and not (len(tokens) > 1 and tokens[1] == ("OTHER", ":")): return True
         if tokens and tokens[0] == ("WORD", "ASSERT"):
             # R5: `ASSERT <value> IN SIGNERS` is Karda vector syntax for ANY
             # value, matching the shipped language boundary in
@@ -775,8 +781,16 @@ def is_karda_table(path, data):
             # the literal "ben" fixture, which wrongly retired real signer
             # syntax for every other credential. Any other ASSERT form, arity,
             # or trailing token remains the retired table form.
-            if len(tokens) == 4 and tokens[1][0] in ("STRING", "WORD") \
-               and tokens[2] == ("WORD", "IN") and tokens[3] == ("WORD", "SIGNERS"): continue
+            # Shape, not token count: this lexer starts identifiers on letters,
+            # so a hex PKH beginning with a digit lexes as several tokens and a
+            # fixed 4-token match rejected `ASSERT 0011ff IN SIGNERS` while
+            # accepting `ASSERT ab11ff IN SIGNERS` -- about 6 in 16 real PKHs.
+            # A retired keyword inside the credential is still table form.
+            credential = tokens[1:-2]
+            if len(tokens) >= 4 and tokens[-2] == ("WORD", "IN") \
+               and tokens[-1] == ("WORD", "SIGNERS") and credential \
+               and not any(t[0] == "WORD" and (t[1] in retired or t[1] == "SUM")
+                           for t in credential): continue
             return True
         for a, b, c, d in zip(tokens, tokens[1:], tokens[2:], tokens[3:]):
             if [a, b, c, d] == [("WORD", "SUM"), ("LPAREN", "("), ("WORD", c[1]), ("RPAREN", ")")]: return True
