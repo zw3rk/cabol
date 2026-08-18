@@ -25,51 +25,67 @@ membership against `tx.signatories`, count, require at least one -- so the
 existing FC03 recogniser accepts it. That trick does not extend further; the
 remaining six need something new.
 
-### The six remaining Karda cells, each blocked on a different decision
+### The six remaining Karda cells
 
-Measured 2026-08-18 by probing `Syntax.parse` and
-`Semantic_specialization.classify` directly. None of these is a porting task;
-each is a language-design question, and they have different answers.
+Measured 2026-08-18 by probing `Syntax.parse`, `Typed.check_program` and
+`Semantic_specialization.classify` directly. **An earlier version of this
+section was wrong and is corrected here**: it said canonical Karda "projects
+tx.mint, tx.outputs, tx.signatories and tx.validity". Those strings appear
+inside the FC01/FC03/FC05 recognisers as paths they expect within a shape,
+not as a vocabulary a source may use. What a source can actually name depends
+on the SCHEMA in force, and `check_program` with no schema accepts far less:
 
-**FC00 — the canonical grammar forbids what the policy needs.**
-`&/ ()` does not parse: a statement must be `name: expr`, and `()` is not an
-expression. Nor do the alternatives — `&/ []`, `v: []`, an empty authorized
-vector — because array literals must be nonempty, by deliberate design:
+```
+tx.validity.from  ->  KARD-E2001 unknown projection
+datum.deadline    ->  KARD-E2001 unknown projection
+redeemer.action   ->  KARD-E2001 unknown projection
+tx.mint           ->  KARD-E2001 unknown projection
+tx.inputs         ->  KARD-E2001 unknown projection
+tx.outputs.address -> known, but membership against it is a TYPE error:
+                      "membership requires String in PaymentKeyHash[signer],
+                       got ... in Address[output]"
+```
+
+So every remaining cell needs a route schema, and they differ in what else
+they need on top:
+
+**FC01, FC05 — schema exists, parameters cannot reach it.** Both recognisers
+and schemas are written. They demand a compile-time specialization
+(`{ beneficiary; minimum; deadline }` for FC01) that a checked-in source
+cannot supply; without it `compile_auto` raises `KARD-E2213`. The recognisers
+also match an exact typed shape — FC01 wants a terminal `require` over exactly
+8 candidates with named `Checked_credential_each` / `Checked_equality_each`
+forms. **Decision:** derive the specialization from the source's own literals,
+or let the source carry them. Authoring a source to match a recogniser by
+reverse-engineering it is how a program ends up structurally accepted while
+meaning something else; the derivation comes first.
+
+**FC02, FC06 — schema needed, projections exist elsewhere.** `redeemer.action`
+is declared in the FC05 route, so the path is not foreign to the language, but
+it is an action selector rather than a message or a preimage. **Decision:**
+what the canonical spelling of "the redeemer equals this message" is, then a
+schema and recogniser for it.
+
+**FC04 — the projections do not exist anywhere.** `tx.mint` appears only in
+`reference.ml` and `typed_schema.ml`, and `[ "tx"; "inputs" ]` appears in NO
+Karda source at all. A one-shot mint needs both. This is the largest of the
+six, not the smallest as this document previously claimed.
+
+**FC00 — the grammar forbids what the policy needs.** `&/ ()` does not parse
+(a statement is `name: expr`, and `()` is not an expression), and the
+alternatives fail on "array literals must be nonempty", which is deliberate:
 
 ```
 ok: &/ []      ->  karda syntax 1:9: array literals must be nonempty
 authorized: [] ->  karda syntax 1:14: array literals must be nonempty
 ```
 
-That rule is exactly why the vector-leg `&/ ()` form exists. A tautology over
-a non-empty constant vector (`v: [1] / n: +/ v / ok: n >= 1`) parses but is a
-host-constant computation with no ScriptContext projection, so it classifies
-as unsupported and, at O3, folds to a constant — the vacuous-residual problem
-again. **Decision needed:** either canonical Karda gains a way to say "no
-condition" over the context, or FC00 stays a leg form and is accepted as such.
-
-**FC02 and FC06 — the vocabulary has no redeemer.**
-Canonical Karda projects `tx.mint`, `tx.outputs`, `tx.signatories` and
-`tx.validity`. There is no redeemer path, so neither message equality nor a
-sha256 preimage can be stated at all. **Decision needed:** extend the
-projection vocabulary.
-
-**FC04 — vocabulary present, recogniser absent.**
-`tx.mint` exists, but `classify` returns only `Fc01 | Fc03 | Fc05 | None`, so
-a minting program has no route. This is the most tractable of the six: a typed
-schema plus a recogniser, following the FC03 pattern.
-
-**FC01 and FC05 — recognisers exist, parameters cannot reach them.**
-Both demand a compile-time specialization (`{ beneficiary; minimum; deadline }`
-for FC01) that a checked-in source cannot supply; without it `compile_auto`
-raises `KARD-E2213`. The recognisers also match an exact shape — FC01 wants a
-terminal `require` over precisely 8 candidates with named `Checked_credential_each`
-and `Checked_equality_each` forms projecting `tx.outputs.address` and
-`datum.beneficiary`. **Decision needed:** derive the specialization from the
-source's own literals, or let a source carry them. Authoring a source to match
-a recogniser by reverse-engineering it is how a program ends up structurally
-accepted while meaning something subtly different; the derivation should come
-first.
+That rule is precisely why the vector-leg `&/ ()` form exists. A tautology
+over a non-empty constant vector parses but has no ScriptContext projection,
+so it classifies as unsupported and folds to a constant at O3 — the
+vacuous-residual problem again. **Decision:** either canonical Karda gains a
+way to say "no condition" over the context, or FC00 stays a leg form and that
+is accepted and recorded.
 
 ### Why Karda is the hardest of the four `Semantic_specialization.classify`
 recognises FC01, FC03 and FC05 only, and FC01/FC05 additionally demand a
