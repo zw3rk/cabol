@@ -10,6 +10,7 @@
   compile
   mock
   cps_builder
+  purpose_gate
   eval_reference
   residual_c01
   residual_list_rec

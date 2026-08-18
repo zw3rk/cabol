@@ -5,6 +5,8 @@
 % &/() = 1, written explicitly rather than implied by an empty file: an empty
 % or comment-only source still fails closed, because accepting must be stated.
 %
-% This program imposes no ScriptContext guard. It does not read the context.
+% This program imposes no guard of its own. It is not unconditional: the
+% shared S-02 purpose gate still refuses any ScriptContext that is not
+% Spending, so the program does read the context and does decide on-chain.
 
 &/ ()

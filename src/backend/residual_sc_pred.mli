@@ -7,10 +7,11 @@
 (** The empty conjunction: constrain nothing and halt on unit.
 
     This is the residual behind an FC00 always-accept route. It imposes no
-    ScriptContext guard — it never reads the context, so it makes no
-    ScriptContext decision and must not be described as one. It is still a
-    residual in the sense that matters here: the on-chain program produces the
-    outcome, rather than the host folding a boolean into a constant. *)
+    condition of its own. It is not unconditional, though: like every other
+    ScriptContext-consuming route here it goes through {!compile_program}, so
+    it still enforces the S-02 purpose gate and refuses a ScriptContext whose
+    ScriptInfo is not Spending. The on-chain program produces the outcome,
+    rather than the host folding a boolean into a constant. *)
 val compile_accept_all :
   ?residual_mode:Backend_artifacts.residual_mode ->
   unit ->

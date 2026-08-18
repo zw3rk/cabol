@@ -1,7 +1,8 @@
 ' FC00 always accept — a genuine unit residual.
 '
-' REQUIRE ALWAYS_ACCEPT states that the program imposes no condition. It
-' lowers to a residual that binds the context, constrains nothing, and halts
+' REQUIRE ALWAYS_ACCEPT states that the program imposes no condition of its
+' own. The shared S-02 purpose gate still refuses any ScriptContext that is
+' not Spending. It lowers to a residual that binds the context and halts
 ' on unit.
 '
 ' This replaces the bare ACCEPT, which took the host path and produced no

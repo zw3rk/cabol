@@ -29,7 +29,7 @@ EXPECTED_SEMANTIC_ROOT = "e693eb8567fd23f3b30fec0bd3f4b359a467dc344bda27e8a186d8
 MANUAL_HASHES = {
     "examples/family/README.md":"19cee48fa27cce73ca86958f729b473a28737ba30eb626863f973bc6dbc781d4",
     "examples/family/PORTFOLIO.md":"4d896726fe7f8464c38d4b5dfcf7dbd34d93cd1614e6ad492819ee33d5f661f0",
-    "examples/family/DEFECTS.md":"158d6ed1340b3b2a8759ecdf76ce3d36a5550364241a129f6776505aa6732005",
+    "examples/family/DEFECTS.md":"b984da1c33c036a4025fc0126024b9ad590bc8fbddfc527353923b2365b0a80a",
     "examples/family/EXPOSE.md":"1341fdf32695ce7389cdeae172995973b8e45ff1be67f210fca0e0ddaf719f18",
     "examples/family/contracts/FC00-always-accept/SPEC.md":"0b2f736cf0ab3721e40db5e77cda7220f40e2982d2eb06238812a3c7080be797",
     "examples/family/contracts/FC00-always-accept/STATUS.md":"baa68403aa3a7980b758f7700f2aad68e9b753983d2a17a18c6bf64e31a6ce74",

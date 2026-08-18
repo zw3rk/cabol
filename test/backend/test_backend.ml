@@ -1229,11 +1229,32 @@ let test_w11_vesting_multipath _ =
     (Eval_reference.is_failure ev_r_wrong)
 
 let test_w11_cost_envelope _ =
-  let cap_signer_member = 5_500 in
-  let cap_vesting_claim = 12_500 in
-  let cap_vesting_refund = 5_500 in
-  let cap_signer_count_2_of_3 = 15_500 in
-  let cap_vault_s3_claim = 25_000 in
+  (* S-02 re-pin (2026-08-18). Every residual built by Residual_sc_pred is now
+     gated on the ScriptInfo purpose, after an independent review found 24 of
+     44 shipped family sources accepting a Rewarding ScriptContext. The gate is
+     a FIXED ~14-binding prefix, so it is proportionally largest on the
+     smallest residuals: signer-member roughly doubles, while vault-s3-claim
+     barely moves. Caps below are the measured values plus a small margin, not
+     round numbers chosen to be safe. *)
+  (* S-02 re-pin (2026-08-18), measured before and after, not inferred.
+     Residual_sc_pred now gates every ScriptContext-consuming residual on the
+     ScriptInfo purpose, after independent review found 24 of 44 shipped family
+     sources accepting a Rewarding ScriptContext. The gate is a FIXED prefix,
+     so it costs the same ~5,250 rendered characters everywhere and is
+     proportionally largest on the smallest residuals:
+
+       signer-member        4,831 -> 10,081   (+109%)
+       vesting-refund       4,833 -> 10,083   (+109%)
+       vesting-claim       11,177 -> 16,427   (+47%)
+       signer-count-2-of-3 13,993 -> 19,136   (+37%)
+       vault-s3-claim      24,244 -> 29,494   (+22%)
+
+     Caps are measured + ~5%%, not round numbers picked to be safe. *)
+  let cap_signer_member = 10_600 in
+  let cap_vesting_claim = 17_300 in
+  let cap_vesting_refund = 10_600 in
+  let cap_signer_count_2_of_3 = 20_100 in
+  let cap_vault_s3_claim = 31_000 in
   let measure name cap (out : Compile.compile_outcome) =
     match out.artifacts with
     | None -> assert_failure (name ^ ": expected compile artifacts")

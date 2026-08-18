@@ -363,6 +363,85 @@ let test_fc01_datum_deadline_all_fe _ =
       ("FC01 pascard", (fun s -> Cabol_pascard.Pascard.compile_source s),
        [ "contracts"; "FC01-vesting"; "pascard"; "port.pascard" ]) ]
 
+(** S-02 coverage: EVERY shipped family source must reject a foreign script
+    purpose.
+
+    This is the reviewer's 2026-08-17 experiment made permanent. It found 28 of
+    44 sources accepting a Rewarding ScriptInfo, because most were built by
+    hand-assembled CPS that never reached the purpose gate. A per-source spot
+    check would have missed it; the point of this test is that it enumerates
+    the whole tree, so a new source or a new builder cannot quietly opt out. *)
+let test_s02_every_family_source_is_purpose_gated _ =
+  let root = fam_path [ "contracts" ] in
+  skip_if (not (Sys.file_exists root)) "family contracts absent";
+  let compile_for ext src =
+    match ext with
+    | ".karda" -> Some (Cabol_karda.Surface.compile_auto src)
+    | ".abas" -> Some (Cabol_adabasic.Surface.parse_and_compile src)
+    | ".clog" -> Some (Cabol_cardalog.Surface.compile src)
+    | ".pascard" -> Some (Cabol_pascard.Pascard.compile_source src)
+    | _ -> None
+  in
+  (* A Rewarding ScriptInfo: Constr 2 [credential]. No family source declares
+     the Rewarding purpose, so every one of them must refuse it. *)
+  let foreign_purpose base =
+    match base with
+    | Cabol_uplc.Uplc_ast.Constr (tag, fields) ->
+        Cabol_uplc.Uplc_ast.Constr
+          ( tag,
+            List.mapi
+              (fun i f ->
+                if i = 2 then
+                  Cabol_uplc.Uplc_ast.Constr
+                    (Z.of_int 2, [ Cabol_uplc.Uplc_ast.B (Bytes.of_string "cred") ])
+                else f)
+              fields )
+    | other -> other
+  in
+  let contexts =
+    [ sc ~signatories:[ "ben" ] ~validity_lower:2000 ~output_addrs:[ ("ben", 50) ];
+      sc ~signatories:[ "cust" ] ~validity_lower:0 ~output_addrs:[ ("ben", 50) ];
+      sc ~signatories:[] ~validity_lower:0 ~output_addrs:[] ]
+  in
+  let ungated = ref [] in
+  let checked = ref 0 in
+  Sys.readdir root |> Array.to_list |> List.sort compare
+  |> List.iter (fun contract ->
+         let cdir = Filename.concat root contract in
+         if Sys.is_directory cdir then
+           Sys.readdir cdir |> Array.to_list |> List.sort compare
+           |> List.iter (fun lang ->
+                  let ldir = Filename.concat cdir lang in
+                  if Sys.is_directory ldir then
+                    Sys.readdir ldir |> Array.to_list |> List.sort compare
+                    |> List.iter (fun file ->
+                           let ext = Filename.extension file in
+                           match compile_for ext (read_file (Filename.concat ldir file)) with
+                           | None -> ()
+                           | Some out -> (
+                               match out.Compile.artifacts with
+                               | None -> ()
+                               | Some a ->
+                                   incr checked;
+                                   List.iter
+                                     (fun base ->
+                                       if
+                                         Eval_reference.is_unit_success
+                                           (eval_arts a (foreign_purpose base))
+                                       then
+                                         ungated :=
+                                           Printf.sprintf "%s/%s/%s" contract lang file
+                                           :: !ungated)
+                                     contexts))));
+  assert_bool "at least the known family sources were reachable" (!checked >= 40);
+  match List.sort_uniq compare !ungated with
+  | [] -> ()
+  | offenders ->
+      assert_failure
+        (Printf.sprintf
+           "%d of %d shipped family sources accept a Rewarding ScriptInfo: %s"
+           (List.length offenders) !checked (String.concat ", " offenders))
+
 let test_fc01_cardalog _ =
   let src =
     read_file
@@ -592,6 +671,8 @@ let suite =
          "FC06 hashlock across four FE" >:: test_fc06_all_fe;
          "FC00 unit residual across FE" >:: test_fc00_residual_all_fe;
          "FC01 datum deadline across four FE" >:: test_fc01_datum_deadline_all_fe;
+         "S-02 every family source is purpose gated"
+         >:: test_s02_every_family_source_is_purpose_gated;
          "FC01 claim/refund residual ×4 FE" >:: test_fc01_claim_refund_all_fe;
          "FC03 pascard multisig threshold residual" >:: test_fc03_pascard;
          "FC03 adabasic multisig threshold residual" >:: test_fc03_adabasic;

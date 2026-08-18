@@ -57,6 +57,42 @@ still passed, which is how the hole stayed invisible.
 > `Residual_sc_pred` builders through the fragment API or giving them their
 > own gate. That is unstarted.
 
+### Extension (2026-08-18): cause 1 closed, cause 2 still open
+
+Cause 1 is fixed. The S-02 logic was extracted verbatim out of
+`Residual_sc_fragment` into a shared `Backend.Purpose_gate`, so it exists once
+and both builders use it. `Residual_sc_pred.compile_program` — the single choke
+point every hand-built residual passes through — now wraps its program in that
+gate. The extraction was checked for faithfulness rather than merely for
+compiling: 36/36 fragment tests stayed green and the composed M8 artifacts came
+out byte-identical (113,981 / 50,163 / 31,700).
+
+One route opts out, deliberately and by name: `eval_vault_deadline_eq` passes
+`~consumes_script_context:false` because it applies a bare datum, not a
+ScriptContext. Gating it would have made it reject its own valid input. The
+opt-out is a labelled parameter, not a silent special case.
+
+A whole-tree test now enforces this: `test_s02_every_family_source_is_purpose_gated`
+enumerates every shipped family source, compiles it, substitutes a Rewarding
+`ScriptInfo` (`Constr 2 [B "cred"]`) into the ScriptContext, and fails if any
+accepts. It was proven load-bearing by a negative control: with the gate
+reverted the test fails with **24 of 44 shipped family sources accept a
+Rewarding ScriptInfo**.
+
+That 24 does **not** contradict the reviewer's 28 ungated. Ungated and
+accepting are different properties: some ungated sources happened to refuse the
+substituted context anyway, because their own guard failed against it. 24 is
+the count that actually accepted — a subset of the 28 that carried no gate. The
+reviewer's number is the one that describes the code; this one describes the
+observed blast radius.
+
+**Cause 2 is not fixed.** `unit_success` still finalizes with
+`spending_guard = None` (line 610) and `with_decoded_context` still inherits
+it. No shipped family source is affected — all 44 now reach the gate through
+`compile_program` — so this is a latent hole rather than an active one: a
+future caller could still build an ungated residual through the fragment API
+and nothing would stop it. It is listed under "Still open" below.
+
 For the routes that do carry it: each such public Spending entry point records
 a guard; `term` discharges it once as a prefix that **dominates** the whole
 body, so no business logic runs before the purpose is proven. The prefix extracts field 2, requires the Spending
@@ -219,6 +255,13 @@ ScriptContext. W10-D003 is **substrate complete, FE ports missing**.
 - The R4 process clauses above.
 - Whether ~212 flat bytes and ~10% CPU on every Spending validator is the right
   permanent price, or whether a cheaper encoding of the same check is worth a
-  dedicated optimisation round.
+  dedicated optimisation round. The 2026-08-18 extension sharpens this: the
+  gate is a fixed prefix costing ~5,250 *rendered UPLC characters* (not flat
+  bytes — a different unit from the line above, measured by the W11 cost
+  envelope), so it is proportionally worst on the smallest residuals:
+  signer-member 4,831 → 10,081 (+109%), vault-s3-claim 24,244 → 29,494 (+22%).
+- **Cause 2 of the S-02 review finding.** `Residual_sc_fragment.unit_success`
+  and `with_decoded_context` can still finalize with `spending_guard = None`.
+  No shipped source reaches that state today, but the API still permits it.
 
 Nothing was pushed or deployed.

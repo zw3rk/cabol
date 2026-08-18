@@ -1,7 +1,9 @@
 % FC00 always accept — a genuine unit residual.
 %
-% always_accept states that the program imposes no condition. It lowers to a
-% residual that binds the context, constrains nothing, and halts on unit.
+% always_accept states that the program imposes no condition of its own. It
+% lowers to a residual that binds the context, adds no guard of its own, and
+% halts on unit. It is not unconditional: the shared S-02 purpose gate still
+% refuses any ScriptContext that is not Spending.
 %
 % This replaces the earlier FACT payment(0). THRESHOLD 0. form, which reached
 % "accept" by folding a single zero payment and comparing it against a zero

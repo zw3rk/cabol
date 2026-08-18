@@ -81,8 +81,10 @@ column, and write no artifacts.
   stated explicitly rather than implied: an empty or comment-only source still
   fails closed, so accepting can never happen by omission. `&/ ()` constrains
   nothing, so it cannot be combined with a guard leg in either order.
-- FC00 makes **no ScriptContext decision** — it never reads the context. It
-  still stamps `[RESIDUAL-SC]`, because that is the stamp for "the on-chain
-  program produces the outcome" as opposed to a host-folded constant, and
-  there is no separate stamp for "no decision". Read the stamp as *not
-  host-folded*, not as *inspects the context*.
+- FC00 imposes **no condition of its own**, but it is not unconditional: it
+  carries the S-02 purpose gate like every other ScriptContext-consuming
+  route, so it accepts a Spending ScriptContext and refuses a Minting,
+  Rewarding, Certifying, Voting, or Proposing one. Its `[RESIDUAL-SC]` stamp
+  is therefore literal — the program reads the context and decides on-chain.
+  (Before the 2026-08-18 gate this route really did read nothing, and the
+  stamp needed a caveat here. It no longer does.)

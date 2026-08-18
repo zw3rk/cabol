@@ -33,9 +33,24 @@ let input_of (program : Cps_ast.program) : Backend_input.t =
     source_map_locs = None;
   }
 
+(** S-02: every residual built here is a Spending validator, so it is gated on
+    the ScriptInfo purpose before its body runs.
+
+    This is the single choke point for the hand-built residuals in this module.
+    An independent review on 2026-08-17 found that 28 of 44 shipped family
+    sources accepted a Rewarding ScriptContext precisely because these builders
+    assemble CPS directly and never passed through the gate that
+    [Residual_sc_fragment] applied to its own routes. *)
 let compile_program ?(residual_mode = Backend_artifacts.Residual)
-    (program : Cps_ast.program) : Compile.compile_outcome =
-  Compile.compile_from_cps (config ~residual_mode ()) (input_of program)
+    ?(consumes_script_context = true) (program : Cps_ast.program) :
+    Compile.compile_outcome =
+  let gated =
+    if not consumes_script_context then program
+    else
+      Purpose_gate.gate_program ~purpose:Purpose_gate.Spending
+        ~reject:"S-02: script purpose is not Spending" program
+  in
+  Compile.compile_from_cps (config ~residual_mode ()) (input_of gated)
 
 let eval_with_sc (out : Compile.compile_outcome) (sc : Cabol_uplc.Uplc_ast.data)
     : Eval_reference.t =
@@ -193,7 +208,12 @@ let residual_vault_deadline_eq ~(deadline : int)
 
 let eval_vault_deadline_eq ~(deadline : int) (datum : Cabol_uplc.Uplc_ast.data)
     : Compile.compile_outcome * Eval_reference.t =
-  let out = compile_program (residual_vault_deadline_eq ~deadline ()) in
+  (* W6-004 applies a bare vault datum, not a ScriptContext, so there is no
+     ScriptInfo to gate on. *)
+  let out =
+    compile_program ~consumes_script_context:false
+      (residual_vault_deadline_eq ~deadline ())
+  in
   (out, eval_with_sc out datum)
 
 (** W6-001 residual: accept iff [pkh] is a member of TxInfo.signatories.
