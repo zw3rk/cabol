@@ -25,7 +25,53 @@ membership against `tx.signatories`, count, require at least one -- so the
 existing FC03 recogniser accepts it. That trick does not extend further; the
 remaining six need something new.
 
-Only Karda remains, and it is the hardest of the four: `Semantic_specialization.classify`
+### The six remaining Karda cells, each blocked on a different decision
+
+Measured 2026-08-18 by probing `Syntax.parse` and
+`Semantic_specialization.classify` directly. None of these is a porting task;
+each is a language-design question, and they have different answers.
+
+**FC00 — the canonical grammar forbids what the policy needs.**
+`&/ ()` does not parse: a statement must be `name: expr`, and `()` is not an
+expression. Nor do the alternatives — `&/ []`, `v: []`, an empty authorized
+vector — because array literals must be nonempty, by deliberate design:
+
+```
+ok: &/ []      ->  karda syntax 1:9: array literals must be nonempty
+authorized: [] ->  karda syntax 1:14: array literals must be nonempty
+```
+
+That rule is exactly why the vector-leg `&/ ()` form exists. A tautology over
+a non-empty constant vector (`v: [1] / n: +/ v / ok: n >= 1`) parses but is a
+host-constant computation with no ScriptContext projection, so it classifies
+as unsupported and, at O3, folds to a constant — the vacuous-residual problem
+again. **Decision needed:** either canonical Karda gains a way to say "no
+condition" over the context, or FC00 stays a leg form and is accepted as such.
+
+**FC02 and FC06 — the vocabulary has no redeemer.**
+Canonical Karda projects `tx.mint`, `tx.outputs`, `tx.signatories` and
+`tx.validity`. There is no redeemer path, so neither message equality nor a
+sha256 preimage can be stated at all. **Decision needed:** extend the
+projection vocabulary.
+
+**FC04 — vocabulary present, recogniser absent.**
+`tx.mint` exists, but `classify` returns only `Fc01 | Fc03 | Fc05 | None`, so
+a minting program has no route. This is the most tractable of the six: a typed
+schema plus a recogniser, following the FC03 pattern.
+
+**FC01 and FC05 — recognisers exist, parameters cannot reach them.**
+Both demand a compile-time specialization (`{ beneficiary; minimum; deadline }`
+for FC01) that a checked-in source cannot supply; without it `compile_auto`
+raises `KARD-E2213`. The recognisers also match an exact shape — FC01 wants a
+terminal `require` over precisely 8 candidates with named `Checked_credential_each`
+and `Checked_equality_each` forms projecting `tx.outputs.address` and
+`datum.beneficiary`. **Decision needed:** derive the specialization from the
+source's own literals, or let a source carry them. Authoring a source to match
+a recogniser by reverse-engineering it is how a program ends up structurally
+accepted while meaning something subtly different; the derivation should come
+first.
+
+### Why Karda is the hardest of the four `Semantic_specialization.classify`
 recognises FC01, FC03 and FC05 only, and FC01/FC05 additionally demand a
 compile-time specialization that a checked-in source cannot supply
 (`surface.ml` raises `KARD-E2213` without it). FC00, FC02, FC04, FC06 and FC07
