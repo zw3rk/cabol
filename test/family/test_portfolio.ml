@@ -1036,12 +1036,18 @@ let test_family_cells_share_one_backend_artifact _ =
             differing := contract :: !differing
       | [] -> ())
     cells;
+  (* FC03 is here because its Karda port was rewritten in canonical array
+     syntax, which lowers through Syntax.parse -> typed check -> the FC03
+     typed plan rather than the shared residual leg builder. For that one
+     contract the four artifacts genuinely differ (Karda 61,848 bytes against
+     5,722 for the other three), so cross-language agreement on FC03 is a real
+     result rather than one program evaluated four times.
+
+     Every other contract is still four copies of one artifact. Growing this
+     list is what makes the L3 claim worth something. *)
   assert_equal ~printer:(String.concat ", ")
-    ~msg:
-      "contracts whose four languages emit DIFFERENT artifacts (an empty list \
-       means every cross-language agreement result below is one program \
-       evaluated four times)"
-    [] (List.sort compare !differing)
+    ~msg:"contracts whose four languages emit DIFFERENT artifacts"
+    [ "FC03-multisig-threshold" ] (List.sort compare !differing)
 
 (** How many cells the language's OWN grammar accepts.
 
@@ -1079,8 +1085,9 @@ let test_cells_accepted_by_the_language_grammar _ =
     cells;
   assert_equal ~printer:(String.concat ", ")
     ~msg:"cells accepted by their own language grammar (the rest reach only a line scanner)"
-    [ "FC01-vesting/pascard"; "FC03-multisig-threshold/pascard";
-      "FC05-vault-claim-cancel/pascard"; "FC07-gift-simple/pascard" ]
+    [ "FC01-vesting/pascard"; "FC03-multisig-threshold/karda";
+      "FC03-multisig-threshold/pascard"; "FC05-vault-claim-cancel/pascard";
+      "FC07-gift-simple/pascard" ]
     (List.sort compare !accepted)
 
 let test_defects_file_exists _ =

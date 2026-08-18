@@ -73,6 +73,16 @@ let lex ~line_no line =
     else
       let one kind = loop (i + 1) ({ kind; first = i; last = i + 1 } :: acc) in
       match line.[i] with
+      (* Line comments. `%` is what every checked-in Karda source already uses,
+         and `//` is accepted alongside it. The canonical lexer had neither, so
+         a commented canonical program failed to parse and compile_auto fell
+         back to the vector leg parser, which then reported a misleading
+         "expected SIGNER|PAID-TO|..." error instead of anything about
+         comments. A language whose sources cannot carry a comment is not
+         finished; found while porting FC03 to canonical syntax 2026-08-18. *)
+      | '%' -> Ok (List.rev acc)
+      | '/' when i + 1 < String.length line && line.[i + 1] = '/' ->
+          Ok (List.rev acc)
       | '[' -> one Lbracket | ']' -> one Rbracket
       | '(' -> one Lparen | ')' -> one Rparen | ';' -> one Semicolon
       | ':' -> one Colon | '.' -> one Dot | '\'' -> one Apostrophe
@@ -570,7 +580,18 @@ let parse source =
             then skip (i + 1) else i
           in skip 0
         in
-        if first = String.length line then loop (line_no + 1) acc names rest
+        (* Blank lines and whole-line comments carry no statement. The lexer
+           also stops at a comment marker so a trailing comment after code
+           works; this skip is what makes a comment-ONLY line legal, since
+           otherwise it reaches the binding parser as an empty statement. *)
+        let is_comment_line =
+          first < String.length line
+          && (line.[first] = '%'
+             || (first + 1 < String.length line
+                && line.[first] = '/' && line.[first + 1] = '/'))
+        in
+        if first = String.length line || is_comment_line then
+          loop (line_no + 1) acc names rest
         else
           let parsed =
             if String.length line - first >= 7 &&

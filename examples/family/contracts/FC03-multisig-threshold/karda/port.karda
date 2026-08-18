@@ -1,2 +1,30 @@
-% FC03 multisig threshold residual SC
-SIGNER-COUNT 2 OF "a1" "a2" "a3"
+% FC03 multisig threshold — canonical Karda array syntax.
+%
+% Policy: at least 2 of the three authorized keys a1, a2, a3 must have signed.
+%
+% This port is written in canonical Karda rather than the vector-leg form
+% `SIGNER-COUNT 2 OF "a1" "a2" "a3"`, and the difference matters for
+% qualification, not for taste. The vector-leg form is recognised by a line
+% scanner; this one goes through the real route -- `Syntax.parse`, the typed
+% check, `Semantic_specialization.classify`, the FC03 typed plan, and the
+% shared backend. That is what L2 asks for ("the exact source bytes pass
+% through the public located parser, checker, typed/domain IR, lowering, and
+% shared backend"), and a line scanner is explicitly not allowed to stand in
+% for it.
+%
+% It also lowers INDEPENDENTLY: the artifact differs from the other three
+% languages, which all share the same residual builder. Cross-language
+% agreement on this contract is therefore a real result rather than one
+% program evaluated four times.
+%
+% The cost is honest and worth stating: 61,848 bytes against 5,722 for the
+% vector-leg form, about 10.8x. The canonical array route is not yet
+% optimised the way the residual leg builder is. The goal puts qualification
+% before optimisation, so the route is chosen first and the size recorded.
+
+authorized: ["a1"; "a2"; "a3"]
+signed: authorized in tx.signatories
+flags: int' signed
+count: +/ flags
+enough: count >= 2
+require["at least two of the three authorized signers"] enough
