@@ -16,8 +16,14 @@ Measured at HEAD by `test_cells_accepted_by_the_language_grammar`:
 | PasCard | **8 of 8 — complete** |
 | AdaBasic | **8 of 8 — complete** |
 | CardaLog | **8 of 8 — complete** |
-| Karda | 1 of 8 — FC03 (canonical array syntax) |
-| **total** | **25 of 32** |
+| Karda | 2 of 8 — FC03, FC07 (canonical array syntax) |
+| **total** | **26 of 32** |
+
+FC07 joined FC03 without new machinery: "this key must have signed" is a
+1-of-1 threshold in an array language -- build the authorized vector, test
+membership against `tx.signatories`, count, require at least one -- so the
+existing FC03 recogniser accepts it. That trick does not extend further; the
+remaining six need something new.
 
 Only Karda remains, and it is the hardest of the four: `Semantic_specialization.classify`
 recognises FC01, FC03 and FC05 only, and FC01/FC05 additionally demand a

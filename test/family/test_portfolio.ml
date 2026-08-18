@@ -1047,7 +1047,8 @@ let test_family_cells_share_one_backend_artifact _ =
      list is what makes the L3 claim worth something. *)
   assert_equal ~printer:(String.concat ", ")
     ~msg:"contracts whose four languages emit DIFFERENT artifacts"
-    [ "FC03-multisig-threshold" ] (List.sort compare !differing)
+    [ "FC03-multisig-threshold"; "FC07-gift-simple" ]
+    (List.sort compare !differing)
 
 (** How many cells the language's OWN grammar accepts.
 
@@ -1087,7 +1088,7 @@ let test_cells_accepted_by_the_language_grammar _ =
     ~msg:"cells accepted by their own language grammar (the rest reach only a line scanner)"
     (* PasCard is complete: all eight of its ports parse through Menhir.
        PasCard, AdaBasic and CardaLog are all complete. Karda has FC03 and
-       needs seven more.
+       FC07, both written in canonical array syntax.
 
        For AdaBasic the canonical parser gets first refusal on a whole-program
        Cardano policy, so grammar acceptance and compile route coincide rather
@@ -1106,6 +1107,7 @@ let test_cells_accepted_by_the_language_grammar _ =
       "FC05-vault-claim-cancel/pascard"; "FC06-htlc-hashlock/adabasic";
       "FC06-htlc-hashlock/cardalog"; "FC06-htlc-hashlock/pascard";
       "FC07-gift-simple/adabasic"; "FC07-gift-simple/cardalog";
+      "FC07-gift-simple/karda";
       "FC07-gift-simple/pascard" ]
     (List.sort compare !accepted)
 
