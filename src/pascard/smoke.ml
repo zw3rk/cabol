@@ -440,6 +440,29 @@ let compile_cardano_plan (plan : Lower.cardano_plan) :
          compile_program, so the program reads the ScriptContext and refuses a
          non-Spending purpose. It imposes no condition of its own. *)
       Cabol_backend.Residual_sc_pred.compile_accept_all ()
+  | Lower.Redeemer { message; sha256; signers } ->
+      let digest =
+        Option.map
+          (fun hex ->
+            (* Hex is validated here rather than in the grammar so the error
+               names the policy, not the token. *)
+            let n = String.length hex in
+            if n mod 2 <> 0 then invalid_arg
+              "PasCard: require-tx-redeemer-sha256 digest has odd length";
+            Bytes.init (n / 2) (fun i ->
+                Char.chr (int_of_string ("0x" ^ String.sub hex (2 * i) 2))))
+          sha256
+      in
+      (* Same names the line-scanner route used, so the structured route
+         emits a byte-identical artifact. The lowering IS the same -- both
+         build the same Fragment legs -- so a differing artifact here would be
+         a naming artefact masquerading as independent lowering, and would
+         pollute the one signal that tracks real frontend independence. *)
+      Cabol_backend.Residual_sc_pred.compile_redeemer_legs
+        ~scope_name:"pascard-fc02-redeemer" ~accept_site:"fc02-accept"
+        ~signer_site:"fc02-signer"
+        ~message_site:"fc02-redeemer" ~digest_site:"fc06-hashlock"
+        ?message ?digest ~signers ()
 
 module Typed_surface = Pascore
 module Typed_bridge = Surface_bridge

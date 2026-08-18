@@ -51,6 +51,8 @@ let keywords =
       ("require-tx-lower-bound", REQUIRE_TX_LOWER_BOUND);
       ("require-tx-value-paid-to", REQUIRE_TX_VALUE_PAID_TO);
       ("require-always-accept", REQUIRE_ALWAYS_ACCEPT);
+      ("require-tx-redeemer-message", REQUIRE_TX_REDEEMER_MESSAGE);
+      ("require-tx-redeemer-sha256", REQUIRE_TX_REDEEMER_SHA256);
       ("if-true-accept", IF_TRUE_ACCEPT);
       ("if-eq-accept", IF_EQ_ACCEPT);
       ("if-ne-accept", IF_NE_ACCEPT);

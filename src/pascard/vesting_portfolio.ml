@@ -155,6 +155,11 @@ let plan_label = function
       Printf.sprintf "Threshold(threshold=%d,authorized=[%s])" threshold
         (String.concat "," authorized)
   | Lower.Always_accept -> "Always_accept"
+  | Lower.Redeemer { message; sha256; signers } ->
+      Printf.sprintf "Redeemer(message=%s,sha256=%s,signers=[%s])"
+        (Option.value message ~default:"None")
+        (Option.value sha256 ~default:"None")
+        (String.concat "," signers)
 
 let expected_plan_label = function
   | `Claim -> "Scalar(signers=[beneficiary],deadline=1000,paid=None)"

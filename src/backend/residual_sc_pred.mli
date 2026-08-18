@@ -157,6 +157,26 @@ val eval_vault_s3_claim_composite :
   Cabol_uplc.Uplc_ast.data ->
   Compile.compile_outcome * Eval_reference.t
 
+(** Redeemer legs: message equality (FC02) or sha256 preimage (FC06),
+    optionally conjoined with signer membership.
+
+    Exposed so a frontend's structured route can reach a redeemer policy. The
+    only path before this was through a residual line scanner, which left every
+    redeemer cell below L2 (L2-D001). Exactly one of [message] and [digest]
+    must be given. *)
+val compile_redeemer_legs :
+  ?residual_mode:Backend_artifacts.residual_mode ->
+  ?scope_name:string ->
+  ?accept_site:string ->
+  ?signer_site:string ->
+  ?message_site:string ->
+  ?digest_site:string ->
+  ?message:string ->
+  ?digest:bytes ->
+  ?signers:string list ->
+  unit ->
+  Compile.compile_outcome
+
 (** FE multi-leg router: signers (∧) / validity / paid → one residual UPLC.
     [signers] is the multi-signer And (W11-D011). [?signer] is single-signer sugar. *)
 val compile_residual_sc_legs :

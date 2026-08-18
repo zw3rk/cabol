@@ -71,6 +71,10 @@ let pp_cardano_predicate = function
   | Cardano_value_paid_to_at_least (addr, n) ->
       Printf.sprintf "require Context.Tx.ValuePaidToAtLeast(%s, %d)" addr n
   | Cardano_always_accept -> "require-always-accept"
+  | Cardano_redeemer_message message ->
+      Printf.sprintf "require-tx-redeemer-message %S" message
+  | Cardano_redeemer_sha256 digest ->
+      Printf.sprintf "require-tx-redeemer-sha256 %s" digest
 
 let rec pp_stmt (s : stmt) : string =
   match s with
@@ -285,6 +289,12 @@ module Wirth = struct
                  address amount)
         | Error e, _ | _, Error e -> Error e)
     | Cardano_always_accept -> Ok "require-always-accept"
+    | Cardano_redeemer_message message ->
+        Ok (Printf.sprintf "require-tx-redeemer-message %S" message)
+    | Cardano_redeemer_sha256 digest -> (
+        match identifier "redeemer digest" digest with
+        | Ok digest -> Ok (Printf.sprintf "require-tx-redeemer-sha256 %s" digest)
+        | Error e -> Error e)
 
   let expr_precedence = function
     | Add _ -> 2

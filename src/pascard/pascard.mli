@@ -67,6 +67,8 @@ module Ast : sig
     | Cardano_validity_starts_at_or_after of int
     | Cardano_value_paid_to_at_least of string * int
     | Cardano_always_accept
+    | Cardano_redeemer_message of string
+    | Cardano_redeemer_sha256 of string
 
   type stmt =
     | Accept
@@ -157,6 +159,11 @@ module Lower : sig
       }
     | Threshold of { threshold : int; authorized : string list }
     | Always_accept
+    | Redeemer of {
+        message : string option;
+        sha256 : string option;
+        signers : string list;
+      }
 
   type lowered_program =
     | Cps of Cabol_cps.Cps_ast.program

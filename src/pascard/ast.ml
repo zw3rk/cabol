@@ -41,6 +41,10 @@ type cardano_predicate =
           path and emits no residual at all (W10-D007), so the policy has to
           be sayable. The lowering still carries the S-02 purpose gate, so the
           program does read the ScriptContext and does decide on-chain. *)
+  | Cardano_redeemer_message of string
+      (** FC02: the redeemer must equal this message exactly. *)
+  | Cardano_redeemer_sha256 of string
+      (** FC06: the redeemer must be a preimage of this hex digest. *)
 
 type stmt =
   | Accept

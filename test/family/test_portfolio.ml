@@ -1086,8 +1086,9 @@ let test_cells_accepted_by_the_language_grammar _ =
   assert_equal ~printer:(String.concat ", ")
     ~msg:"cells accepted by their own language grammar (the rest reach only a line scanner)"
     [ "FC00-always-accept/pascard"; "FC01-vesting/pascard";
-      "FC03-multisig-threshold/karda"; "FC03-multisig-threshold/pascard";
-      "FC05-vault-claim-cancel/pascard"; "FC07-gift-simple/pascard" ]
+      "FC02-hello-owner/pascard"; "FC03-multisig-threshold/karda";
+      "FC03-multisig-threshold/pascard"; "FC05-vault-claim-cancel/pascard";
+      "FC06-htlc-hashlock/pascard"; "FC07-gift-simple/pascard" ]
     (List.sort compare !accepted)
 
 let test_defects_file_exists _ =

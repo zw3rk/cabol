@@ -21,6 +21,16 @@ type cardano_plan =
     }
   | Threshold of { threshold : int; authorized : string list }
   | Always_accept
+  | Redeemer of {
+      message : string option;
+      sha256 : string option;
+      signers : string list;
+    }
+      (** FC02 / FC06: exactly one redeemer leg, optionally conjoined with
+          signer membership. Kept apart from [Scalar] because the redeemer
+          route composes with signers only -- validity and paid-to are not
+          wired to it -- so folding it into [Scalar] would let a source state
+          a combination the backend cannot build. *)
       (** FC00: no condition of its own. Distinct from an empty [Scalar],
           which the lowering rejects as "canonical plan has no predicates",
           and from omitting the predicate entirely, which takes the host path
@@ -748,11 +758,21 @@ let cardano_plan_of_predicates (predicates : Ast.cardano_predicate list) :
   let threshold : int option ref = ref None in
   let authorized : string list option ref = ref None in
   let always_accept = ref false in
+  let redeemer_message : string option ref = ref None in
+  let redeemer_sha256 : string option ref = ref None in
   let rec collect = function
     | [] -> Ok ()
     | Ast.Cardano_always_accept :: rest ->
         always_accept := true;
         collect rest
+    | Ast.Cardano_redeemer_message m :: rest -> (
+        match add_once_option ~label:"redeemer message" redeemer_message m with
+        | Error _ as error -> error
+        | Ok () -> collect rest)
+    | Ast.Cardano_redeemer_sha256 h :: rest -> (
+        match add_once_option ~label:"redeemer sha256" redeemer_sha256 h with
+        | Error _ as error -> error
+        | Ok () -> collect rest)
     | Ast.Cardano_signed_by signer :: rest -> (
         match
           validate_nonempty_distinct ~what:"authorized signers"
@@ -782,6 +802,22 @@ let cardano_plan_of_predicates (predicates : Ast.cardano_predicate list) :
   in
   match collect predicates with
   | Error _ as error -> error
+  | Ok () when !redeemer_message <> None || !redeemer_sha256 <> None ->
+      if !redeemer_message <> None && !redeemer_sha256 <> None then
+        Error
+          "PasCard lower: require-tx-redeemer-message and \
+           require-tx-redeemer-sha256 cannot be combined"
+      else if !deadline <> None || !paid <> None || !threshold <> None
+              || !authorized <> None || !always_accept
+      then
+        Error
+          "PasCard lower: redeemer predicates compose with \
+           require-tx-signed-by only"
+      else
+        Ok
+          (Redeemer
+             { message = !redeemer_message; sha256 = !redeemer_sha256;
+               signers = !signers })
   | Ok () when !always_accept ->
       (* "Accept unconditionally" and "accept if these conditions hold" are
          different policies, so combining them is a source error rather than a

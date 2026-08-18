@@ -774,6 +774,99 @@ let residual_signers_and ~(pkhs : string list) (base : Cps_ast.program) :
       residual_signer_member ~pkh ~on_success:(Some acc.body) ())
     pkhs base
 
+(** Redeemer legs: message equality (FC02) or sha256 preimage (FC06),
+    optionally conjoined with signer membership.
+
+    These live here so the structured frontend routes can reach them. Until
+    now the only way to compile a redeemer policy was through a frontend's
+    residual LINE SCANNER, which builds the fragment inline -- so a language's
+    real grammar had no path to the policy at all, and every redeemer cell was
+    stuck below L2 (L2-D001). Built on the Fragment API rather than hand CPS
+    because those builders are already proven by the shipped FC02/FC06 ports.
+
+    Not routed through {!compile_program}: [redeemer_message_is] and
+    [redeemer_hash_is] record their own S-02 spending guard, which
+    {!Residual_sc_fragment.term} discharges once. Adding the program-level gate
+    on top would emit it twice. *)
+let compile_redeemer_legs ?(residual_mode = Backend_artifacts.Residual)
+    ?(scope_name = "residual-redeemer") ?(accept_site = "redeemer-accept")
+    ?(signer_site = "redeemer-signer") ?(message_site = "redeemer-message")
+    ?(digest_site = "redeemer-sha256") ?(message : string option)
+    ?(digest : bytes option) ?(signers : string list = []) () :
+    Compile.compile_outcome =
+  let module Fragment = Residual_sc_fragment in
+  let fail msg =
+    {
+      Compile.artifacts = None;
+      diagnostics =
+        [
+          Diagnostic.error ~code:"BE-REDEEMER-LEGS" ~message:msg ~language_id
+            ~origin:Diagnostic.Backend ();
+        ];
+    }
+  in
+  let loc line : Cabol_common.Ast.loc =
+    { filename = "residual-redeemer"; line_start = line; line_end = line;
+      col_start = 0; col_end = 0 }
+  in
+  let site name line : Fragment.site =
+    { Fragment.stable_name = name; loc = loc line }
+  in
+  match (message, digest) with
+  | Some _, Some _ ->
+      fail "residual redeemer legs: message and sha256 cannot be combined"
+  | None, None -> fail "residual redeemer legs: need a message or a digest"
+  | _ -> (
+      let ( let* ) = Result.bind in
+      let built =
+        let* scope = Fragment.scope scope_name in
+        let* success =
+          Fragment.unit_success ~scope ~site:(site accept_site 1)
+        in
+        (* Signers wrap the redeemer leg, so the redeemer check dominates and
+           the whole conjunction must hold. *)
+        let* inner =
+          (* Index is the signer's POSITION, counted from 0. It was
+             [List.length signers] -- a constant -- which produced
+             "<site>-1" for a single signer where every other route produces
+             "<site>-0", and that one character made an otherwise identical
+             artifact differ. Caught by the cross-language artifact test. *)
+          fst
+            (List.fold_left
+               (fun (acc, index) pkh ->
+                 ( (let* base = acc in
+                    Fragment.signer_present ~scope ~context_var:"ctx"
+                      ~pkh:(Bytes.of_string pkh)
+                      ~site:(site (Printf.sprintf "%s-%d" signer_site index) 2)
+                      ~reject:"residual redeemer legs: required signer is absent"
+                      ~success:base),
+                   index + 1 ))
+               (Ok success, 0) signers)
+        in
+        match (message, digest) with
+        | Some m, None ->
+            Fragment.redeemer_message_is ~scope ~context_var:"ctx"
+              ~message:(Bytes.of_string m) ~site:(site message_site 3)
+              ~reject:"residual redeemer legs: redeemer message does not match"
+              ~success:inner
+        | None, Some d ->
+            Fragment.redeemer_hash_is ~scope ~context_var:"ctx" ~digest:d
+              ~site:(site digest_site 3)
+              ~reject:"residual redeemer legs: preimage does not open the hashlock"
+              ~success:inner
+        | _ -> assert false
+      in
+      match built with
+      | Error e -> fail (Fragment.error_message e)
+      | Ok fragment ->
+          let sp = span_for "residual-redeemer" in
+          ignore sp;
+          let program =
+            Cps_builder.program ~name:scope_name ~params:[ "ctx" ]
+              ~body:(Fragment.term fragment) ()
+          in
+          Compile.compile_from_cps (config ~residual_mode ()) (input_of program))
+
 (** FE multi-leg router: signers list ∧ optional validity ∧ optional paid →
     one residual UPLC (W9 + W11 multi-signer And).
     [?signer] is legacy single-signer sugar for [?signers]. *)

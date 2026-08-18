@@ -50,6 +50,16 @@ type cardano_plan =
     }
   | Threshold of { threshold : int; authorized : string list }
   | Always_accept
+  | Redeemer of {
+      message : string option;
+      sha256 : string option;
+      signers : string list;
+    }
+      (** FC02 / FC06: exactly one redeemer leg, optionally conjoined with
+          signer membership. Kept apart from [Scalar] because the redeemer
+          route composes with signers only -- validity and paid-to are not
+          wired to it -- so folding it into [Scalar] would let a source state
+          a combination the backend cannot build. *)
       (** FC00: no condition of its own. Distinct from an empty [Scalar],
           which the lowering rejects as "canonical plan has no predicates",
           and from omitting the predicate entirely, which takes the host path
