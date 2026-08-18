@@ -1236,25 +1236,45 @@ let test_w11_cost_envelope _ =
      smallest residuals: signer-member roughly doubles, while vault-s3-claim
      barely moves. Caps below are the measured values plus a small margin, not
      round numbers chosen to be safe. *)
-  (* S-02 re-pin (2026-08-18), measured before and after, not inferred.
-     Residual_sc_pred now gates every ScriptContext-consuming residual on the
-     ScriptInfo purpose, after independent review found 24 of 44 shipped family
-     sources accepting a Rewarding ScriptContext. The gate is a FIXED prefix,
-     so it costs the same ~5,250 rendered characters everywhere and is
-     proportionally largest on the smallest residuals:
+  (* Cost envelope, re-pinned 2026-08-18 after residuals moved from O1 to O3.
 
-       signer-member        4,831 -> 10,081   (+109%)
-       vesting-refund       4,833 -> 10,083   (+109%)
-       vesting-claim       11,177 -> 16,427   (+47%)
-       signer-count-2-of-3 13,993 -> 19,136   (+37%)
-       vault-s3-claim      24,244 -> 29,494   (+22%)
+     Two changes stack here, and the second more than pays for the first.
 
-     Caps are measured + ~5%%, not round numbers picked to be safe. *)
-  let cap_signer_member = 10_600 in
-  let cap_vesting_claim = 17_300 in
-  let cap_vesting_refund = 10_600 in
-  let cap_signer_count_2_of_3 = 20_100 in
-  let cap_vault_s3_claim = 31_000 in
+     The S-02 purpose gate (this session) added a fixed prefix to every
+     ScriptContext-consuming residual. At O1 that cost, in rendered
+     characters: signer-member 4,831 -> 10,081, vesting-refund 4,833 ->
+     10,083, vesting-claim 11,177 -> 16,427, signer-count-2-of-3 13,993 ->
+     19,136, vault-s3-claim 24,244 -> 29,494.
+
+     Residuals were then compiling at Optimization_level.default, which is O1,
+     while O3 carries exactly the passes this code needs: force/delay cancel,
+     CSE, and forced-builtin prelude sharing. The gate emits repeated
+     `force (force (builtin sndPair))` and four `force (builtin tailList)`,
+     none of which O1 shares. Switching the residual config to O3 gives, in
+     rendered characters:
+
+       signer-member       10,081 -> 2,722   (-73%)
+       vesting-refund      10,083 -> 2,724   (-73%)
+       vesting-claim       16,427 -> 5,294   (-68%)
+       signer-count-2-of-3 19,136 -> 5,721   (-70%)
+       vault-s3-claim      29,494 -> 11,100  (-62%)
+
+     Rendered characters overstate the effect, because nesting indents every
+     later line. The honest units, measured end to end on the PasCard flagship
+     routes, are flat bytes and execution cost:
+
+       FC01-accept  flat 545 -> 317 (-42%)  cpu 16,679,480 -> 12,087,480 (-28%)
+                    mem 65,021 -> 36,321 (-44%)
+       FC03-accept  flat 396 -> 225 (-43%)  cpu 10,627,029 -> 7,834,931 (-26%)
+                    mem 42,940 -> 26,438 (-38%)
+
+     So every gated route is now smaller and cheaper than it was before the
+     gate existed. Caps below are the O3 measurements plus ~10%. *)
+  let cap_signer_member = 3_000 in
+  let cap_vesting_claim = 5_850 in
+  let cap_vesting_refund = 3_000 in
+  let cap_signer_count_2_of_3 = 6_300 in
+  let cap_vault_s3_claim = 12_300 in
   let measure name cap (out : Compile.compile_outcome) =
     match out.artifacts with
     | None -> assert_failure (name ^ ": expected compile artifacts")

@@ -275,9 +275,29 @@ ScriptContext. W10-D003 is **substrate complete, FE ports missing**.
 - Moving the family substrate from teaching input/Value encodings to ledger
   shapes, if real-ScriptContext fidelity is ever wanted.
 - The R4 process clauses above.
-- Whether ~212 flat bytes and ~10% CPU on every Spending validator is the right
-  permanent price, or whether a cheaper encoding of the same check is worth a
-  dedicated optimisation round. The 2026-08-18 extension sharpens this: the
+- ~~Whether the gate's price is right, or whether a cheaper encoding is worth
+  an optimisation round.~~ **Answered 2026-08-18, and the answer was not a
+  cheaper encoding.** `Residual_sc_pred` was compiling at
+  `Optimization_level.default`, which is O1, while O3 carries exactly the
+  passes this code needs: force/delay cancel, CSE, and forced-builtin prelude
+  sharing. The gate emits repeated `force (force (builtin sndPair))` and four
+  `force (builtin tailList)`, none of which O1 shares. Measured end to end on
+  the PasCard flagship routes:
+
+  | Route | flat bytes | pluc CPU | pluc memory |
+  |-------|-----------|----------|-------------|
+  | FC01-accept | 545 → 317 (−42%) | 16,679,480 → 12,087,480 (−28%) | 65,021 → 36,321 (−44%) |
+  | FC03-accept | 396 → 225 (−43%) | 10,627,029 → 7,834,931 (−26%) | 42,940 → 26,438 (−38%) |
+
+  Every gated route is now smaller and cheaper than it was **before the gate
+  existed**: the gate cost ~2.6M CPU, and O3 returns ~4.6M on FC01.
+
+  The duplicate unwrap is still there in the CPS, but O3 already absorbs much
+  of it. Gate marginal cost at O3, in compact bytes: +296 on vesting-claim,
+  where the body also decodes the context and CSE can share the work, against
+  +524 on accept-all, where nothing else decodes it. That ~230-byte spread is
+  the sharing already happening. A decode-once refactor would chase what is
+  left of it, which is why it is no longer worth doing on size grounds alone. The 2026-08-18 extension sharpens this: the
   gate is a fixed prefix costing ~5,250 *rendered UPLC characters* (not flat
   bytes — a different unit from the line above, measured by the W11 cost
   envelope), so it is proportionally worst on the smallest residuals:
@@ -298,6 +318,13 @@ ScriptContext. W10-D003 is **substrate complete, FE ports missing**.
   The execution cost is remarkably consistent: ~2.6M CPU units and ~9.5k
   memory units per invocation on every route, because the gate is a fixed
   prefix rather than anything proportional to the validator.
+- **The FE residual routes still compile at O1.** Only `Residual_sc_pred`
+  moved to O3. The routes built through `Residual_sc_fragment` in PasCard,
+  AdaBasic, Karda and CardaLog take `Backend_config.default ()` and never
+  override it, so the measured −42% flat / −27% CPU is still on the table for
+  them. Doing it means re-pinning those languages' exact artifact identities
+  (PasCard FC05 v2 pins a build fingerprint and exact costs), which is why it
+  is recorded here rather than bundled in.
 - **The gate re-unwraps the ScriptContext.** The purpose gate does its own
   `PUnConstrData` on the context and then on the ScriptInfo, and the outer
   decoder unwraps the context again — four unwraps in the prefix where two

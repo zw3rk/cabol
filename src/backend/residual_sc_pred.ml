@@ -20,6 +20,7 @@ let config ?(residual_mode = Backend_artifacts.Residual) () : Backend_config.t =
     pretty = true;
     emit_source_map = false;
     residual_mode = Some residual_mode;
+    optimization = Cabol_common.Optimization_level.O3;
   }
 
 let input_of (program : Cps_ast.program) : Backend_input.t =

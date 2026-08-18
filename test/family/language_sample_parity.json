@@ -318,10 +318,10 @@
           "argv": ["dune", "exec", "--no-build", "--", "karda", "compile", "{source}", "-o", "{artifact}"],
           "expected_exit": 0,
           "stdout": {"mode": "exact", "value": "stamp=[RESIDUAL-SC] ok\n"},
-          "stderr": {"mode": "exact", "value": "warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 87 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 87 (consider optimizing)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 87 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 87 (consider optimizing)\n"},
+          "stderr": {"mode": "exact", "value": "warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 82 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 87 (consider optimizing)\n"},
           "expected_files": ["{artifact}"]
         },
-        "artifact": {"path": "{artifact}", "length": 29495, "sha256": "313d27cb3a4a3f80fec2aa23f75a5be1eaa1f20c0362929def79fd0534eb71df"},
+        "artifact": {"path": "{artifact}", "length": 11101, "sha256": "a2ed9166be4aa27a2f36fc3d6d86d2cd09c3f025e36cdfd14aaa164429ac003f"},
         "version_command": {
           "argv": ["dune", "exec", "--no-build", "--", "karda", "version"],
           "expected_exit": 0,

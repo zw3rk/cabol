@@ -463,10 +463,16 @@ let test_pluc_runner_and_parsers _ =
   | E.Measured_cost _ -> assert_failure "malformed cost output was measured"
   | E.Uncosted reason -> assert_bool "malformed cost reason" (String.length reason > 0))
 
+(* The 5.0s budgets below are safety nets, not the property under test: each
+   case asserts a specific outcome (encoded bytes, a named error, an output
+   cap), and the timeout only stops a hung fake. At 0.5s they raced under the
+   parallel load of a full `make test` and turned into spurious timeout
+   errors. The tests that assert timeouts actually fire use 0.03s and are
+   deliberately left alone. *)
 let test_validated_flat_runner _ =
   let assert_validated mode expected =
     match
-      E.flat_encode_validated ~command:fake_pluc ~timeout_seconds:0.5
+      E.flat_encode_validated ~command:fake_pluc ~timeout_seconds:5.0
         (fake_input mode)
     with
     | Ok bytes -> assert_equal expected (Bytes.to_string bytes)
@@ -477,7 +483,7 @@ let test_validated_flat_runner _ =
   | Error reason -> assert_failure ("invalid candidate did not emit: " ^ reason)
   | Ok bytes -> assert_bool "invalid candidate is nonempty" (Bytes.length bytes > 0));
   let invalid_result () =
-    E.flat_encode_validated ~command:fake_pluc ~timeout_seconds:0.5
+    E.flat_encode_validated ~command:fake_pluc ~timeout_seconds:5.0
       (fake_input "invalid")
   in
   let invalid_a = invalid_result () in
@@ -496,17 +502,17 @@ let test_validated_flat_runner _ =
   | Ok _ -> assert_failure "validator timeout unexpectedly validated"
   | Error reason -> assert_bool "validator timeout" (contains reason "timed out"));
   (match
-     E.flat_encode_validated ~command:fake_pluc ~timeout_seconds:0.5
+     E.flat_encode_validated ~command:fake_pluc ~timeout_seconds:5.0
        (fake_input "validator-flood")
    with
   | Ok _ -> assert_failure "validator stdout output cap was not enforced"
-  | Error reason -> assert_bool "validator stdout output cap" (contains reason "output limit"));
+  | Error reason -> assert_bool ("validator stdout output cap: " ^ reason) (contains reason "output limit"));
   (match
-     E.flat_encode_validated ~command:fake_pluc ~timeout_seconds:0.5
+     E.flat_encode_validated ~command:fake_pluc ~timeout_seconds:5.0
        (fake_input "validator-flood-stderr")
    with
   | Ok _ -> assert_failure "validator stderr output cap was not enforced"
-  | Error reason -> assert_bool "validator stderr output cap" (contains reason "output limit"));
+  | Error reason -> assert_bool ("validator stderr output cap: " ^ reason) (contains reason "output limit"));
   (match
      E.flat_encode_validated ~command:"/definitely/missing/pluc" "program 1.1.0\n"
    with
