@@ -648,8 +648,11 @@ let test_legacy_parity_and_bytes _ =
     assert_equal first.stderr second.stderr;
     assert_equal 0 first.status;
     assert_equal "stamp=[RESIDUAL-SC] ok\n" first.stdout;
+    (* Residual programs now compile at O3, so the optimizer reports its O3
+       line here instead of the O1 one. The warnings are unchanged. *)
     assert_equal
-      "CPS optimizations: 1 substitutions\n\
+      "CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field \
+accesses, 0 array accesses\n\
 warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: tl_1_0\n\
 warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: ctx_0\n\
 warning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: ctx_0\n"

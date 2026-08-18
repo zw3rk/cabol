@@ -20,3 +20,8 @@ let to_string = function
   | O3 -> "O3"
 
 let default = O1
+
+(** Ordering, so callers can raise a level without ever lowering one. *)
+let rank = function O0 -> 0 | O1 -> 1 | O2 -> 2 | O3 -> 3
+
+let at_least floor level = if rank level >= rank floor then level else floor

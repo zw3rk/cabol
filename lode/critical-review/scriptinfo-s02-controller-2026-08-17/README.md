@@ -318,36 +318,50 @@ ScriptContext. W10-D003 is **substrate complete, FE ports missing**.
   The execution cost is remarkably consistent: ~2.6M CPU units and ~9.5k
   memory units per invocation on every route, because the gate is a fixed
   prefix rather than anything proportional to the validator.
-- **The FE residual routes still compile at O1, and extending O3 to them was
-  tried and backed out.** Only `Residual_sc_pred` moved. The 57 FE call sites
-  take `Backend_config.default ()` and never override it, so the measured
-  −42% flat / −27% CPU is still on the table. A single centralised policy in
-  `Compile` — residual programs never compile below O3 — was implemented and
-  measured, and hit two distinct walls:
+- **Residual routes compile at O3 wherever no source map is emitted.**
+  Implemented as one policy in `Compile`: a residual never compiles below O3.
+  Getting there took one wrong turn and one wrong judgement, both recorded
+  because the reasoning matters more than the result.
 
-  1. **Source-map fidelity.** O3's CSE and eta reduction rewrite and share the
-     bindings a source map refers to, and the residual routes that emit one
-     assert exact structural source-map equality. Applying O3 regardless broke
-     **12 suites** across all four frontends. Scoping the policy to
-     `emit_source_map = false` fixed all 12, so the diagnosis is confirmed
-     rather than assumed. Optimising the mapped routes requires the maps to
-     survive O3 first.
+  *Source-map fidelity — a real constraint.* O3's CSE and eta reduction
+  rewrite the bindings a source map refers to, and the residual routes that
+  emit one assert exact structural source-map equality. Applying O3 regardless
+  broke **12 suites** across all four frontends; scoping to
+  `emit_source_map = false` fixed all 12, which confirms the diagnosis rather
+  than assuming it. Optimising the mapped routes requires the maps to survive
+  O3 first, and remains open.
 
-  2. **Residual honesty — the one that needs a decision, not a fix.** With the
-     scoped policy, CardaLog still failed: `test_residual_join_empty` asserts
-     that a fold over empty relations still emits `equalsInteger`, and its
-     docstring is explicit that "the comparison primitive still runs". At O3
-     constant folding evaluates `0 == 0` at compile time and the comparison
-     leaves the program. That is not a stale expectation to re-pin: it is the
-     same property `ebcb95cb` defended when it reverted product-closing banks
-     via vacuous ACCEPT residuals. Whether a residual may be constant-folded
-     into a constant when its relation is provably empty is a semantic
-     question about what "residual" means here, and it is left open rather
-     than answered by editing the test.
+  *Residual honesty — where I was wrong.* CardaLog's empty-relation tests
+  assert that a fold over an empty relation still emits its comparison
+  builtin. I first read that as the property `ebcb95cb` defended when it
+  reverted product-closing banks via vacuous ACCEPT residuals, and declined to
+  touch it. That conflated two different things. `ebcb95cb` was about gutting
+  contract **source** so the host decides; this is the **compiler** folding a
+  computation that was already constant. Constant folding can only remove what
+  is constant, so it cannot turn a context-dependent decision into a constant
+  — verified, not assumed: the whole-tree S-02 test still passes at O3, so
+  every family source still rejects a foreign purpose, and the non-empty
+  CardaLog fold tests still emit their builtins because a recursive list-walk
+  is not unrolled.
 
-  Because the source-map-emitting routes are excluded and CardaLog is blocked
-  on (2), the centralised policy added almost nothing over the committed
-  `Residual_sc_pred` change, so it was backed out and the narrow win kept.
+  The facts settle it. `Relcore` takes its amounts from a host-side
+  `fact_base`, so `sum(empty) >= 0` is constant at compile time; at O1 the
+  emitted UPLC walked a constant list to recompute a known answer. At O3:
+
+  | Program | O1 | O3 |
+  |---------|----|-----|
+  | `sum(empty) >= 0` | list-walk + comparison | `(lam ctx (con unit ()))` |
+  | `sum(empty) >= 1` | list-walk + comparison | `(lam ctx (error))` |
+  | CardaLog sample artifact | 2,421 bytes | 814 bytes (−66%) |
+
+  Every failure was on a "this builtin appears in the UPLC" assertion; no
+  evaluation assertion failed. Those assertions pinned the theater rather than
+  the property, and W8's own docstring already conceded the point — "the
+  runtime outcome is the real anti-theater signal". The three tests now assert
+  the fold **and** the outcome, which is strictly stronger than before: they
+  hold that the constant decision is folded away *and* that accept/reject is
+  unchanged.
+
 - **The gate re-unwraps the ScriptContext.** The purpose gate does its own
   `PUnConstrData` on the context and then on the ScriptInfo, and the outer
   decoder unwraps the context again — four unwraps in the prefix where two

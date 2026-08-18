@@ -256,9 +256,14 @@ let compile_from_cps_body (config : Backend_config.t)
   if field_diags <> [] then outcome_error field_diags
   else
     (* 4. CPS optimize at configured level. *)
-    let final_prog =
-      Optimize.optimize_at_level config.optimization input.program
+    let optimization =
+      match (config.residual_mode, config.emit_source_map) with
+      | Some Backend_artifacts.Residual, false ->
+          Cabol_common.Optimization_level.at_least
+            Cabol_common.Optimization_level.O3 config.optimization
+      | _ -> config.optimization
     in
+    let final_prog = Optimize.optimize_at_level optimization input.program in
 
     (* 5. CPS well-formedness (always on). *)
     let cps_check = Cps_validator.validate_program final_prog in
@@ -305,7 +310,7 @@ let compile_from_cps_body (config : Backend_config.t)
           else
             (* 8. UPLC optimize. *)
             let optimized_term =
-              Cabol_uplc.Optimize.optimize_at_level config.optimization
+              Cabol_uplc.Optimize.optimize_at_level optimization
                 uplc_prog.term
             in
             let uplc_prog =

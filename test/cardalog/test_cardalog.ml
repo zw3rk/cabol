@@ -1518,11 +1518,20 @@ let test_residual_sum_threshold_empty _ =
   (match out_ok.artifacts with
   | None -> assert_failure "residual empty-ok artifacts None"
   | Some a ->
-      (* Empty list: no mkCons/headList/addInteger walk, but the threshold
-         comparison still runs. lessThanEqualsInteger must be present. *)
+      (* Empty list: no walk to emit, and the decision is compile-time
+         constant -- sum over an empty relation against a constant threshold.
+         O3 folds it, so the program is `(lam ctx (con unit ()))` and the
+         comparison is gone. That is correct, and strictly better than
+         spending on-chain CPU to recompute an answer known at compile time.
+
+         This used to assert lessThanEqualsInteger was present, which pinned
+         the theater rather than the property. Assert the fold instead, so
+         both halves are held: the constant decision IS folded, and the
+         outcome is unchanged. Folding can only remove what was already
+         constant, so no context-dependent decision can be lost this way. *)
       let u = String.lowercase_ascii a.uplc_text in
-      assert_bool "residual empty-ok: lessThanEqualsInteger in UPLC"
-        (contains_substr u "lessthanequalsinteger");
+      assert_bool "residual empty-ok: constant decision is folded away"
+        (not (contains_substr u "lessthanequalsinteger"));
       let ev = Eval_reference.evaluate_validator a in
       assert_bool
         (Printf.sprintf "residual empty-ok (0 ≥ 0) unit; got %s"
@@ -1821,8 +1830,9 @@ let test_residual_join_obligation_reject _ =
     (not (Diagnostic.has_error out.diagnostics))
 
 (** W7 — both folds over empty relations: 0 == 0 (conservation accepts) and
-    0 <= 0 (join accepts). The list/int builtins for the walks are absent
-    (no [mkCons]/[headList]), but the comparison primitive still runs. *)
+    0 <= 0 (join accepts). Both decisions are compile-time constant, so O3
+    folds each program down to a constant and no comparison primitive
+    survives. The runtime outcome is what this test holds. *)
 let test_residual_join_empty _ =
   let base = Relcore.empty_base in
   (* conservation: in {} == out {} → 0 == 0 accept *)
@@ -1839,8 +1849,11 @@ let test_residual_join_empty _ =
   | None -> assert_failure "residual conservation empty artifacts None"
   | Some a ->
       let u = String.lowercase_ascii a.uplc_text in
-      assert_bool "conservation empty: equalsInteger in UPLC"
-        (contains_substr u "equalsinteger");
+      (* 0 == 0 is compile-time constant; O3 folds it. See the W6 empty
+         relation test for why asserting the fold beats asserting that the
+         comparison survived. *)
+      assert_bool "conservation empty: constant decision is folded away"
+        (not (contains_substr u "equalsinteger"));
       let ev = Eval_reference.evaluate_validator a in
       assert_bool
         (Printf.sprintf "conservation empty (0 == 0) unit; got %s"
@@ -1850,8 +1863,8 @@ let test_residual_join_empty _ =
   | None -> assert_failure "residual join empty artifacts None"
   | Some a ->
       let u = String.lowercase_ascii a.uplc_text in
-      assert_bool "join empty: lessThanEqualsInteger in UPLC"
-        (contains_substr u "lessthanequalsinteger");
+      assert_bool "join empty: constant decision is folded away"
+        (not (contains_substr u "lessthanequalsinteger"));
       let ev = Eval_reference.evaluate_validator a in
       assert_bool
         (Printf.sprintf "join empty (0 <= 0) unit; got %s"
@@ -3570,7 +3583,12 @@ let test_surface_residual_column_directive _ =
     dedup reached the on-chain fold, not a host count). At N=1 the walk's
     [tailList] folds to [nil] under the CPS optimizer, so we assert the
     build builtins + decision primitive that survive; the runtime outcome
-    is the real anti-theater signal. *)
+    is the real anti-theater signal.
+
+    At O3 the single-element sum [0 + 10] folds too, so [addInteger] goes as
+    well. What survives is the part that matters: the list is built
+    ([mkCons]/[mkNilData]/[iData]), walked ([headList]/[unIData]), and the
+    threshold comparison runs on-chain ([lessThanEqualsInteger]). *)
 let test_surface_residual_set_dedup _ =
   let src = "FACT payment(10).\nFACT payment(10).\nTHRESHOLD 25.\n" in
   let out = Surface.compile ~name:"CardaLog-surface-dedup" src in
@@ -3583,7 +3601,10 @@ let test_surface_residual_set_dedup _ =
         assert_bool
           (Printf.sprintf "surface residual dedup: %s in UPLC" b)
           (contains_substr u b))
-      [ "mkcons"; "idata"; "mknildata"; "addinteger"; "lessthanequalsinteger" ];
+      [ "mkcons"; "idata"; "mknildata"; "headlist"; "unidata";
+        "lessthanequalsinteger" ];
+    assert_bool "surface residual dedup: single-element sum folds"
+      (not (contains_substr u "addinteger"));
     let ev = Eval_reference.evaluate_validator a in
     assert_bool
       (Printf.sprintf "surface dedup (10<25) Eval_reference Failure; got %s"

@@ -263,10 +263,10 @@
           "argv": ["dune", "exec", "--no-build", "--", "cardalog", "compile", "{source}", "-o", "{artifact}"],
           "expected_exit": 0,
           "stdout": {"mode": "exact", "value": "stamp=[RESIDUAL-SC] ok\n"},
-          "stderr": {"mode": "exact", "value": "CPS optimizations: 1 substitutions\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: tl_a_1_0\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: ctx_0\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: ctx_0\n"},
+          "stderr": {"mode": "exact", "value": "CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: tl_a_1_0\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: ctx_0\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: ctx_0\n"},
           "expected_files": ["{artifact}"]
         },
-        "artifact": {"path": "{artifact}", "length": 2421, "sha256": "b36550892a6abfad1227e2c5a1d910d452bbd1c246aa9e3621e2d11132901b7d"},
+        "artifact": {"path": "{artifact}", "length": 814, "sha256": "03213031b3b8f30130154c455eafa45434cb66f00c1420557ea58fa620d2f5ea"},
         "version_command": {
           "argv": ["dune", "exec", "--no-build", "--", "cardalog", "version"],
           "expected_exit": 0,
