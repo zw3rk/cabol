@@ -804,6 +804,138 @@ let test_shared_examples_agree_on_vectors _ =
             rest)
     stems
 
+(** {1 L2/L3 substance for all 32 canonical cells}
+
+    The four-level ladder cannot promote a cell without an independent review
+    verdict -- [derive_level] returns L0 for [reviewer in {None, "worker",
+    "self"}], and the controller cannot be its own reviewer. What a machine
+    can establish is the substance those levels describe, so a reviewer is
+    left with something to check rather than something to reconstruct:
+
+    - L2 owned route: the exact checked-in source bytes compile through the
+      language's own public entry point and yield an artifact.
+    - L3 semantics: for a given contract, all four languages return the same
+      verdict on the same vectors.
+
+    Agreement alone is not evidence -- four programs that reject everything
+    agree perfectly. So the set of contracts the vector suite actually
+    discriminates is pinned. If a contract silently becomes vacuous, or a new
+    vector starts exercising one that was not exercised before, this fails
+    and says which. *)
+let canonical_cells () =
+  let root_dir = fam_path [ "contracts" ] in
+  if not (Sys.file_exists root_dir) then []
+  else
+    Sys.readdir root_dir |> Array.to_list |> List.sort compare
+    |> List.filter_map (fun contract ->
+           let cdir = Filename.concat root_dir contract in
+           if not (Sys.is_directory cdir) then None
+           else
+             let ports =
+               List.filter_map
+                 (fun (lang, ext, compile) ->
+                   let ldir = Filename.concat cdir lang in
+                   if not (Sys.file_exists ldir) then None
+                   else
+                     Sys.readdir ldir |> Array.to_list |> List.sort compare
+                     |> List.find_opt (fun f -> Filename.extension f = ext)
+                     |> Option.map (fun f ->
+                            (lang, Filename.concat ldir f, compile)))
+                 shared_languages
+             in
+             if ports = [] then None else Some (contract, ports))
+
+let test_every_cell_compiles_through_its_own_route _ =
+  let cells = canonical_cells () in
+  skip_if (cells = []) "family contracts absent";
+  let checked = ref 0 in
+  List.iter
+    (fun (contract, ports) ->
+      List.iter
+        (fun (lang, path, compile) ->
+          let label = contract ^ "/" ^ lang in
+          let arts = assert_arts ~label (compile (read_file path)) in
+          assert_bool (label ^ ": empty UPLC artifact")
+            (String.length arts.Backend_artifacts.uplc_text > 0);
+          incr checked)
+        ports)
+    cells;
+  assert_bool
+    (Printf.sprintf "expected the full 32-cell matrix, compiled %d" !checked)
+    (!checked >= 32)
+
+let test_every_cell_agrees_across_languages _ =
+  let cells = canonical_cells () in
+  skip_if (cells = []) "family contracts absent";
+  let vectors =
+    [ ("signed-late-paid",
+       sc ~signatories:[ "ben" ] ~validity_lower:2000 ~output_addrs:[ ("ben", 50) ]);
+      ("unsigned-late-paid",
+       sc ~signatories:[ "cust" ] ~validity_lower:2000 ~output_addrs:[ ("ben", 50) ]);
+      ("signed-early-paid",
+       sc ~signatories:[ "ben" ] ~validity_lower:0 ~output_addrs:[ ("ben", 50) ]);
+      ("signed-late-unpaid",
+       sc ~signatories:[ "ben" ] ~validity_lower:2000 ~output_addrs:[]);
+      ("two-of-three",
+       sc ~signatories:[ "a1"; "a2" ] ~validity_lower:2000
+         ~output_addrs:[ ("ben", 50) ]);
+      ("empty", sc ~signatories:[] ~validity_lower:0 ~output_addrs:[]) ]
+  in
+  let discriminating = ref [] in
+  List.iter
+    (fun (contract, ports) ->
+      let verdicts =
+        List.map
+          (fun (lang, path, compile) ->
+            let arts =
+              assert_arts ~label:(contract ^ "/" ^ lang) (compile (read_file path))
+            in
+            ( lang,
+              List.map
+                (fun (name, ctx) ->
+                  (name, Eval_reference.is_unit_success (eval_arts arts ctx)))
+                vectors ))
+          ports
+      in
+      (match verdicts with
+      | (first_lang, first) :: rest ->
+          List.iter
+            (fun (lang, outcomes) ->
+              List.iter2
+                (fun (name, a) (_, b) ->
+                  assert_bool
+                    (Printf.sprintf "%s: %s and %s disagree on %s (%b vs %b)"
+                       contract first_lang lang name a b)
+                    (a = b))
+                first outcomes)
+            rest;
+          let values = List.map snd first in
+          if List.exists (fun v -> v) values && List.exists (fun v -> not v) values
+          then discriminating := contract :: !discriminating
+      | [] -> ()))
+    cells;
+  (* Pinned, so a contract going vacuous is a failure rather than a silent
+     weakening of every claim built on this suite. Three of the eight are
+     absent, each for a stated reason, and all three are a gap in the vectors
+     rather than in the contracts:
+
+       FC02  needs a redeemer equal to a specific message; these vectors
+             leave the fixture's integer redeemer in place
+       FC04  needs a Minting ScriptContext with a mint field
+       FC06  needs a redeemer that is a preimage of a fixed digest
+
+     Measured, not predicted: FC02 was expected here and is not, because the
+     vector builder substitutes signatories, validity and outputs but never
+     the redeemer. Extending the vectors is the next step; lowering this list
+     to match a weaker suite would be the wrong direction. *)
+  let expected =
+    [ "FC01-vesting"; "FC03-multisig-threshold"; "FC05-vault-claim-cancel";
+      "FC07-gift-simple" ]
+  in
+  let got = List.sort compare !discriminating in
+  assert_equal ~printer:(String.concat ", ")
+    ~msg:"contracts the vector suite actually discriminates" expected got
+
 let test_defects_file_exists _ =
   assert_bool "DEFECTS.md"
     (Sys.file_exists (fam_path [ "DEFECTS.md" ]));
@@ -838,6 +970,10 @@ let suite =
          >:: test_shared_examples_exist_in_every_language;
          "shared examples agree on vectors"
          >:: test_shared_examples_agree_on_vectors;
+         "every cell compiles through its own route"
+         >:: test_every_cell_compiles_through_its_own_route;
+         "every cell agrees across languages"
+         >:: test_every_cell_agrees_across_languages;
          "portfolio docs" >:: test_defects_file_exists;
        ]
 
