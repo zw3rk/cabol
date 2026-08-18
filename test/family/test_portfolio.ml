@@ -704,6 +704,13 @@ let test_shared_examples_exist_in_every_language _ =
         shared_languages)
     stems
 
+let mint_ctx ~entries ~input_refs =
+  Cabol_kernel.Sc_fixture.to_script_context_data
+    ~mint:(Cabol_kernel.Sc_fixture.data_mint_value entries) ~input_refs
+    (Cabol_kernel.Sc_fixture.Minting
+       { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
+         lovelace_need = 0 })
+
 let with_redeemer redeemer = function
   | Cabol_uplc.Uplc_ast.Constr (tag, fields) ->
       Cabol_uplc.Uplc_ast.Constr
@@ -879,7 +886,36 @@ let test_every_cell_agrees_across_languages _ =
       ("two-of-three",
        sc ~signatories:[ "a1"; "a2" ] ~validity_lower:2000
          ~output_addrs:[ ("ben", 50) ]);
-      ("empty", sc ~signatories:[] ~validity_lower:0 ~output_addrs:[]) ]
+      ("empty", sc ~signatories:[] ~validity_lower:0 ~output_addrs:[]);
+      (* Redeemer-carrying vectors close the FC02 and FC06 gaps: without them
+         a redeemer-equality or preimage policy is never exercised and its
+         contract looks vacuous. "owner"/"buyer" are the signatories those two
+         contracts require. *)
+      ("redeemer-hello-owner",
+       with_redeemer
+         (Cabol_uplc.Uplc_ast.B (Bytes.of_string "Hello, World!"))
+         (sc ~signatories:[ "owner" ] ~validity_lower:2000
+            ~output_addrs:[ ("ben", 50) ]));
+      ("redeemer-preimage-buyer",
+       with_redeemer
+         (Cabol_uplc.Uplc_ast.B (Bytes.of_string "open-sesame"))
+         (sc ~signatories:[ "buyer" ] ~validity_lower:2000
+            ~output_addrs:[ ("ben", 50) ]));
+      ("redeemer-wrong-buyer",
+       with_redeemer
+         (Cabol_uplc.Uplc_ast.B (Bytes.of_string "not-the-preimage"))
+         (sc ~signatories:[ "buyer" ] ~validity_lower:2000
+            ~output_addrs:[ ("ben", 50) ]));
+      (* Minting vectors close the FC04 gap. Every other vector here is
+         Spending, so a one-shot mint policy could never be exercised: it
+         rejected everything and looked vacuous. *)
+      ("mint-one-with-authority", mint_ctx ~entries:[ ("pol", [ ("nft", 1) ]) ]
+                                    ~input_refs:[ ("other-tx", 0); ("auth-tx", 1) ]);
+      ("mint-two-with-authority", mint_ctx ~entries:[ ("pol", [ ("nft", 2) ]) ]
+                                    ~input_refs:[ ("other-tx", 0); ("auth-tx", 1) ]);
+      ("mint-one-without-authority",
+       mint_ctx ~entries:[ ("pol", [ ("nft", 1) ]) ]
+         ~input_refs:[ ("other-tx", 0) ]) ]
   in
   let discriminating = ref [] in
   List.iter
@@ -916,21 +952,22 @@ let test_every_cell_agrees_across_languages _ =
     cells;
   (* Pinned, so a contract going vacuous is a failure rather than a silent
      weakening of every claim built on this suite. Three of the eight are
-     absent, each for a stated reason, and all three are a gap in the vectors
-     rather than in the contracts:
+     now all eight, once the vectors were extended to reach them: redeemer
+     substitution for FC02 and FC06, and Minting contexts for FC04.
 
-       FC02  needs a redeemer equal to a specific message; these vectors
-             leave the fixture's integer redeemer in place
-       FC04  needs a Minting ScriptContext with a mint field
-       FC06  needs a redeemer that is a preimage of a fixed digest
+     FC00 is the interesting one. "Always accept" ought to be the definition
+     of vacuous, and it was until the S-02 purpose gate landed: it accepts the
+     Spending vectors and rejects the Minting ones, so it does make a
+     ScriptContext decision and is discriminated on that. If the gate were
+     ever dropped, FC00 would go vacuous and this pin would say so.
 
-     Measured, not predicted: FC02 was expected here and is not, because the
-     vector builder substitutes signatories, validity and outputs but never
-     the redeemer. Extending the vectors is the next step; lowering this list
-     to match a weaker suite would be the wrong direction. *)
+     Keeping the list pinned catches drift in both directions, and both have
+     now happened here: FC02 was predicted to be discriminated and was not,
+     then became so once the redeemer was substituted. *)
   let expected =
-    [ "FC01-vesting"; "FC03-multisig-threshold"; "FC05-vault-claim-cancel";
-      "FC07-gift-simple" ]
+    [ "FC00-always-accept"; "FC01-vesting"; "FC02-hello-owner";
+      "FC03-multisig-threshold"; "FC04-nft-mint-one-shot";
+      "FC05-vault-claim-cancel"; "FC06-htlc-hashlock"; "FC07-gift-simple" ]
   in
   let got = List.sort compare !discriminating in
   assert_equal ~printer:(String.concat ", ")
