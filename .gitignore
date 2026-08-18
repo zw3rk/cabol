@@ -15,7 +15,6 @@ _build/
 # Dune build artifacts
 .merlin
 .merlin-conf
-dune-project
 
 # Editor files
 *.swp
