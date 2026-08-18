@@ -8,7 +8,9 @@ All 32 family cells remain declared L0. This census does not prove source review
 
 ## Inventory
 
-- Frontend sources: PasCard 55, AdaBasic 28, Karda 20, CardaLog 23 (total 126).
+- Shared corpus (canonical family ports + cross-language shared examples): PasCard 18, AdaBasic 18, Karda 18, CardaLog 18. These must be equal; the checker fails on drift.
+- Language showcases (native demos, legitimately unequal): PasCard 37, AdaBasic 10, Karda 2, CardaLog 5.
+- Frontend sources total: 126.
 - CABOL references: 8; Aiken references: 10; total source rows: 134.
 - Equality groups: 8; implementations: 36; cells: 32.
 
