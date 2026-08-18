@@ -36,6 +36,50 @@
 > historical “Goal complete?” answer below applies only to the frozen
 > residual/full-WP boundary, not to source-language identity.
 
+## Coverage snapshot — 2026-08-18, recomputed from live HEAD
+
+The 2026-08-14 goal's opening inventory is stale; these are the live numbers.
+Corrections first, so the stale text is not read as current:
+
+- "no frontend ports: FC04 one-shot NFT mint and FC06 HTLC" — **both now
+  exist in all four languages.** Every FC00–FC07 × 4 cell has a source.
+- "partial four-language signer-only ports: FC02, missing message equality" —
+  **message equality is implemented**; FC02 is exercised across all four.
+
+Measured today:
+
+| Property | Status | Where enforced |
+|----------|--------|----------------|
+| Canonical cells with a source | 32/32 | census `source_rows` |
+| Cells compiling through their own public route | 32/32 | `test_every_cell_compiles_through_its_own_route` |
+| Contracts semantically equivalent across all 4 languages | 8/8 | `test_every_cell_agrees_across_languages` |
+| Contracts the vector suite actually discriminates | 8/8 | pinned list in the same test |
+| Shared corpus per language | 18/18/18/18 | census, `SHARED-CORPUS-UNEQUAL` |
+| Language showcases (legitimately unequal) | 37/10/5/2 | census `showcase_by_language` |
+| Cells promoted above L0 | **0/32** | `derive_level` |
+
+The gap between the third row and the last is the whole remaining story. The
+substance of L2 (owned route) and L3 (shared semantics) is machine-checked for
+every cell. Promotion is blocked on one thing: `derive_level` returns L0
+whenever `review_verdict` is absent or `reviewer` is `None`/`"worker"`/`"self"`,
+and the controller cannot be its own independent reviewer. No amount of
+further controller work moves a cell off L0.
+
+Two caveats that belong next to those numbers rather than in a footnote:
+
+1. **L2-D001 (open, HIGH).** PasCard accepts `require-tx-redeemer-message`
+   and `require-tx-redeemer-sha256` only through the line scanner in
+   `residual_sc_surface.ml`. Its Menhir grammar has no token, rule, or AST
+   variant for them. The goal forbids a "privileged line scanner" standing in
+   for the normal route, so PasCard FC02 and FC06 cannot pass L2 today even
+   with a reviewer. Found by putting the same policy in `examples/pascard/`,
+   which the family ports never did.
+2. **Cross-language agreement shares a backend.** All four frontends lower
+   into the same residual builders, so agreement is partly by construction.
+   It still rules out frontend-level divergence, which is what it is used for
+   here, but it is weaker than four independent implementations agreeing and
+   should not be quoted as the latter.
+
 ## Current identity-programme status — complete at the bounded canonical boundary
 
 The active identity goal requires each flagship to use its normal located
