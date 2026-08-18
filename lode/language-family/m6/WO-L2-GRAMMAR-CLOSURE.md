@@ -13,11 +13,11 @@ Measured at HEAD by `test_cells_accepted_by_the_language_grammar`:
 
 | | cells accepted by the language's own grammar |
 |---|---|
-| PasCard | 4 of 8 — FC01, FC03, FC05, FC07 |
+| PasCard | 5 of 8 — FC00, FC01, FC03, FC05, FC07 |
 | Karda | 1 of 8 — FC03 (canonical array syntax, landed 2026-08-18) |
 | AdaBasic | 0 of 8 |
 | CardaLog | 0 of 8 |
-| **total** | **5 of 32** |
+| **total** | **6 of 32** |
 
 The other 27 reach a residual line scanner: before the grammar in AdaBasic
 (`surface.ml:2167`) and CardaLog (`surface.ml:1105`), as a fallback in PasCard
@@ -60,8 +60,34 @@ The grammar has exactly four Cardano predicates: `Cardano_signed_by`,
 | FC04 | `require-authority`, `require-mints-one` |
 | FC06 | `require-tx-redeemer-sha256` |
 
-Each keyword needs, and this is the part that makes it a real change rather
-than a patch:
+**FC00 is done** (`require-always-accept`, landed 2026-08-18) and it calibrates
+the rest. It was the cheapest of the four because the backend already had an
+entry point — `Residual_sc_pred.compile_accept_all` — so only the frontend
+needed work. It still touched ten files.
+
+**The other three are bigger than FC00, and the reason is backend, not
+grammar.** `Residual_sc_pred` has no redeemer or minting entry point at all:
+its public builders are accept_all, signer_member, signer_count_ge,
+vesting_claim, vesting_refund, validity_lower_ok, value_paid_to_ge,
+vault_s3_claim, vault_s3_cancel and residual_sc_legs. The redeemer legs exist
+only as *Fragment* builders (`Fragment.redeemer_message_is`,
+`Fragment.redeemer_hash_is`), which the line scanner uses directly and the
+structured route does not.
+
+So FC02, FC04 and FC06 each need, on top of the frontend work below, either:
+
+- new hand-built CPS legs in `residual_sc_pred.ml` (`compile_residual_sc_legs`
+  is compositional — `with_paid`, `with_valid`, `with_signers` each wrap a
+  base program — so `with_redeemer_*` would follow that shape), **or**
+- the redeemer/minting fragment construction lifted out of
+  `residual_sc_surface.ml` into something both routes can call.
+
+The second is less new code and reuses proven builders; the first keeps the
+structured route on one dispatch. Decide before starting, because doing it
+per-cell will produce three different answers.
+
+Each keyword also needs, and this is the part that makes it a real change
+rather than a patch:
 
 1. a constructor in `ast.ml` **and** `ast.mli`, kept in sync;
 2. a token in `lexer.mll` and in `parser.mly`, plus a `simple_require` rule;

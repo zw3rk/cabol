@@ -15,6 +15,8 @@ _build/
 # Dune build artifacts
 .merlin
 .merlin-conf
+# Menhir writes this when --explain is on; it is generated from parser.mly.
+*.conflicts
 
 # Editor files
 *.swp

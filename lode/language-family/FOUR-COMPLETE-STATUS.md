@@ -52,9 +52,9 @@ Measured today:
 |----------|--------|----------------|
 | Canonical cells with a source | 32/32 | census `source_rows` |
 | Cells compiling through their own public `compile` | 32/32 | `test_every_cell_compiles_through_its_own_route` |
-| Cells accepted by their own language **grammar** | **4/32** | `test_cells_accepted_by_the_language_grammar` |
+| Cells accepted by their own language **grammar** | **6/32** | `test_cells_accepted_by_the_language_grammar` |
 | Contracts where all 4 languages return the same verdict | 8/8 | `test_every_cell_agrees_across_languages` |
-| …of which the 4 artifacts are **byte-identical** | **8/8** | `test_family_cells_share_one_backend_artifact` |
+| …of which the 4 artifacts are **byte-identical** | **7/8** | `test_family_cells_share_one_backend_artifact` |
 | Contracts the vector suite actually discriminates | 8/8 | pinned list in the same test |
 | Shared corpus per language | 18/18/18/18 | census, `SHARED-CORPUS-UNEQUAL` |
 | Language showcases (legitimately unequal) | 37/10/5/2 | census `showcase_by_language` |
