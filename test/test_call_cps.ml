@@ -45,6 +45,64 @@ let rec count_primop primop = function
   | Cps_ast.THalt term -> count_primop primop term
   | _ -> 0
 
+(* Every V3 program carries a preamble that validates the script purpose and
+   the outer ScriptContext shapes (bd59814, "fix(cps): guard V3 purpose and
+   outer shapes"). That preamble emits primops of its own, so a whole-body
+   count is the user program's lowering plus a fixed overhead.
+
+   The tests below are about what the *user program* lowers to, so subtract
+   the preamble's contribution instead of folding it into each expected
+   number. Folding it in would cost the constants their meaning -- "the user
+   code does N null checks" would become "N null checks plus whatever the
+   preamble happens to do" -- and the next preamble change would break every
+   count at once with nothing to say why.
+
+   The baseline is measured, not hard-coded, so it tracks the preamble. It is
+   also pinned by [test_v3_preamble_primop_baseline] below, so a preamble
+   change shows up as one explicit failure there rather than being silently
+   absorbed here. *)
+let v3_preamble_baseline_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. v3-preamble-baseline.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-A PIC S9(18) USAGE COMP-5 VALUE 1.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        ACCEPT.
+
+END CONTRACT v3-preamble-baseline.
+|}
+
+let v3_preamble_primop_count primop =
+  match
+    Parse.parse_string ~filename:"v3_preamble_baseline.cabol"
+      v3_preamble_baseline_source
+  with
+  | Ok prog -> count_primop primop (Transform.transform_program prog).body
+  | Error err ->
+      failwith
+        ("v3 preamble baseline failed to parse: " ^ Parse.format_error err)
+
+(** [count_primop] minus the fixed contribution of the V3 preamble. *)
+let count_user_primop primop body =
+  count_primop primop body - v3_preamble_primop_count primop
+
 let rec count_builtin name = function
   | Cps_ast.TValue (Cps_ast.VBuiltin builtin) ->
       if builtin = name then 1 else 0
@@ -1390,7 +1448,7 @@ END CONTRACT test-validate-signature-bounded-signatories.
         ~printer:string_of_int
         ~msg:"bounded VALIDATE SIGNATURE should null-check each declared slot"
         10
-        (count_primop Cps_ast.PNullList cps.body);
+        (count_user_primop Cps_ast.PNullList cps.body);
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded VALIDATE SIGNATURE should compare each declared slot"
@@ -1441,7 +1499,7 @@ END CONTRACT test-validate-signature-single-bound.
         ~printer:string_of_int
         ~msg:"one-slot bounded VALIDATE SIGNATURE should check exactly one slot"
         1
-        (count_primop Cps_ast.PNullList cps.body);
+        (count_user_primop Cps_ast.PNullList cps.body);
       assert_equal
         ~printer:string_of_int
         ~msg:"one-slot bounded VALIDATE SIGNATURE should compare exactly one slot"
@@ -1497,7 +1555,7 @@ END CONTRACT test-validate-signature-two-bounds.
         ~printer:string_of_int
         ~msg:"two-slot bounded VALIDATE SIGNATURE should check two declared slots"
         2
-        (count_primop Cps_ast.PNullList cps.body);
+        (count_user_primop Cps_ast.PNullList cps.body);
       assert_equal
         ~printer:string_of_int
         ~msg:"two-slot bounded VALIDATE SIGNATURE should compare two declared slots"
@@ -1555,7 +1613,7 @@ END CONTRACT test-validate-signature-list-contains.
         ~printer:string_of_int
         ~msg:"unbounded VALIDATE SIGNATURE should leave recursion to PListContains codegen"
         0
-        (count_primop Cps_ast.PNullList cps.body);
+        (count_user_primop Cps_ast.PNullList cps.body);
       assert_equal
         ~printer:string_of_int
         ~msg:"unbounded VALIDATE SIGNATURE should leave equality to PListContains codegen"
@@ -3055,7 +3113,7 @@ END CONTRACT test-unbounded-script-count-calls.
         ~printer:string_of_int
         ~msg:"unbounded script count helpers should keep one null-check per walker"
         2
-        (count_primop Cps_ast.PNullList cps.body)
+        (count_user_primop Cps_ast.PNullList cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -5340,6 +5398,42 @@ END CONTRACT test-input-count-multislot-keeps-value-decode.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+(* Pins what the V3 preamble costs, so [count_user_primop] cannot silently
+   absorb a change to it. If the preamble gains or loses a check, this is the
+   one test that fails, and it says so directly. The shape-independence
+   claim is checked too: a context with OCCURS 10 TIMES must cost the same
+   preamble as a single-FILLER one, since the preamble validates the outer
+   ScriptContext rather than the declared fields. *)
+let test_v3_preamble_primop_baseline _ =
+  assert_equal ~printer:string_of_int
+    ~msg:"V3 preamble equality checks" 4
+    (v3_preamble_primop_count Cps_ast.PEq);
+  assert_equal ~printer:string_of_int
+    ~msg:"V3 preamble null checks" 4
+    (v3_preamble_primop_count Cps_ast.PNullList);
+  let bounded_shape =
+    Str.global_replace
+      (Str.regexp_string "   05 FILLER PIC X(1).\n\nPROCEDURE")
+      "   05 SCR-SIGNATORIES FIELD-INDEX SIGNATORIES OCCURS 10 TIMES.\n      10 SCR-SIGNATORY-PKH PIC X(56).\n\nPROCEDURE"
+      v3_preamble_baseline_source
+  in
+  (* Without this the test would pass vacuously if the substitution missed:
+     bounded_shape would just be the baseline again, and 4 = 4 would prove
+     nothing about shape independence. *)
+  assert_bool "bounded shape substitution actually applied"
+    (bounded_shape <> v3_preamble_baseline_source);
+  match
+    Parse.parse_string ~filename:"v3_preamble_bounded.cabol" bounded_shape
+  with
+  | Ok prog ->
+      let body = (Transform.transform_program prog).body in
+      assert_equal ~printer:string_of_int
+        ~msg:"V3 preamble is independent of the declared context shape" 4
+        (count_primop Cps_ast.PNullList body)
+  | Error err ->
+      assert_failure
+        ("v3 preamble bounded shape failed to parse: " ^ Parse.format_error err)
+
 let test_not_equal_reject_guard_uses_direct_equality_cps _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -5382,7 +5476,7 @@ END CONTRACT test-not-equal-reject-direct-equality.
         ~printer:string_of_int
         ~msg:"direct reject guard should compare equality once"
         1
-        (count_primop Cps_ast.PEq cps.body);
+        (count_user_primop Cps_ast.PEq cps.body);
       assert_equal
         ~printer:string_of_int
         ~msg:"direct reject guard should not materialize a NotEqual boolean"
@@ -7495,6 +7589,7 @@ let suite =
       test_exact_input_count_guard_skips_unused_field_cache_cps;
     "test_input_count_guard_keeps_multislot_value_decode_cps" >::
       test_input_count_guard_keeps_multislot_value_decode_cps;
+    "test_v3_preamble_primop_baseline" >:: test_v3_preamble_primop_baseline;
     "test_not_equal_reject_guard_uses_direct_equality_cps" >::
       test_not_equal_reject_guard_uses_direct_equality_cps;
     "test_not_equal_non_reject_keeps_boolean_inversion_cps" >::

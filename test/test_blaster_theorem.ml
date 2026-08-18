@@ -15646,31 +15646,31 @@ let test_generated_ctf06_theorem_has_singleton_context_splits _ =
   assert_contains lean
     "cases ctx\n  rename_i txInfo redeemer scriptInfo\n  cases txInfo\n  rename_i txInfoInputs txInfoReferenceInputs txInfoOutputs txInfoFee txInfoMint txInfoTxCerts txInfoWdrl txInfoValidRange txInfoSignatories txInfoRedeemers txInfoData txInfoId txInfoVotes txInfoProposalProcedures txInfoCurrentTreasuryAmount txInfoTreasuryDonation";
   assert_contains lean
-    "cases scriptInfo <;>\n    simp at hValidContext7 hValidContext9 hValidContext10 hValidContext11 hValidContext16 hValidContext19 hValidContext20 hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq ⊢\n  rename_i ownTxOutRef ownDatum";
+    "cases scriptInfo <;>\n    simp at hValidContext7 hValidContext9 hValidContext10 hValidContext11 hValidContext16 hValidContext19 hValidContext20 hSource1 hSource2 hSource3Eq hSource4 hSource5 hSource6Eq hSource7Eq hSource8Eq ⊢\n  rename_i ownTxOutRef ownDatum";
   assert_contains lean
-    "cases txInfoInputs <;>\n    simp at hValidContext9 hValidContext11 hValidContext12 hValidContext13 hSource1 hSource3Eq hSource7Eq ⊢\n  try contradiction\n  rename_i inputData1 inputRest\n  all_goals\n    cases inputRest <;>\n    simp at hValidContext9 hValidContext11 hValidContext12 hValidContext13 hSource1 hSource3Eq hSource7Eq ⊢\n    try contradiction";
+    "cases txInfoInputs <;>\n    simp at hValidContext9 hValidContext11 hValidContext12 hValidContext13 hSource1 hSource3Eq hSource4 hSource8Eq ⊢\n  try contradiction\n  rename_i inputData1 inputRest\n  all_goals\n    cases inputRest <;>\n    simp at hValidContext9 hValidContext11 hValidContext12 hValidContext13 hSource1 hSource3Eq hSource4 hSource8Eq ⊢\n    try contradiction";
   assert_contains lean
-    "all_goals\n    cases txInfoOutputs <;>\n      simp at hValidContext14 hValidContext15 hValidContext24 hSource2 hSource4 hSource5Eq hSource6Eq ⊢\n    try contradiction\n    rename_i outputData1 outputRest";
+    "all_goals\n    cases txInfoOutputs <;>\n      simp at hValidContext14 hValidContext15 hValidContext24 hSource2 hSource5 hSource6Eq hSource7Eq ⊢\n    try contradiction\n    rename_i outputData1 outputRest";
   assert_contains lean
     "all_goals\n    rcases inputData1 with ⟨inputOutRef, inputResolved⟩\n    rcases inputResolved with ⟨inputAddress, inputValue, inputDatum, inputRefScript⟩";
   assert_contains lean
     "rcases outputData1 with ⟨outputAddress, outputValue, outputDatum, outputRefScript⟩";
   assert_contains lean
-    "simp at hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext24 hValidContext7 hValidContext9 ⊢";
+    "simp at hSource1 hSource2 hSource3Eq hSource4 hSource5 hSource6Eq hSource7Eq hSource8Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext24 hValidContext7 hValidContext9 ⊢";
   assert_contains lean
-    "all_goals\n    rcases inputAddress with ⟨inputCredential, inputStakeCredential⟩\n    cases inputCredential <;>\n      try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext24 hValidContext7 hValidContext9 ⊢";
+    "all_goals\n    rcases inputAddress with ⟨inputCredential, inputStakeCredential⟩\n    cases inputCredential <;>\n      try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at hSource1 hSource2 hSource3Eq hSource4 hSource5 hSource6Eq hSource7Eq hSource8Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext24 hValidContext7 hValidContext9 ⊢";
   assert_contains lean
-    "all_goals\n    rcases outputAddress with ⟨outputCredential, outputStakeCredential⟩\n    cases outputCredential <;>\n      try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext24 hValidContext7 hValidContext9 ⊢";
+    "all_goals\n    rcases outputAddress with ⟨outputCredential, outputStakeCredential⟩\n    cases outputCredential <;>\n      try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at hSource1 hSource2 hSource3Eq hSource4 hSource5 hSource6Eq hSource7Eq hSource8Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext24 hValidContext7 hValidContext9 ⊢";
   assert_contains lean
-    "all_goals\n    cases outputDatum <;>\n      try simp [cabolOutputInlineDatumEquals] at hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext24 hValidContext7 hValidContext9 ⊢";
+    "all_goals\n    cases outputDatum <;>\n      try simp [cabolOutputInlineDatumEquals] at hSource1 hSource2 hSource3Eq hSource4 hSource5 hSource6Eq hSource7Eq hSource8Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext24 hValidContext7 hValidContext9 ⊢";
   assert_contains lean
     "try contradiction\n  all_goals\n    cases ownDatum <;>";
   assert_contains lean
-    "all_goals\n    cases ownDatum <;>\n      try simp at hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext24 hValidContext7 hValidContext9 ⊢";
+    "all_goals\n    cases ownDatum <;>\n      try simp at hSource1 hSource2 hSource3Eq hSource4 hSource5 hSource6Eq hSource7Eq hSource8Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext24 hValidContext7 hValidContext9 ⊢";
   assert_contains lean
     "try contradiction\n  all_goals\n    cases inputDatum <;>";
   assert_contains lean
-    "all_goals\n    cases inputDatum <;>\n      try simp at hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext24 hValidContext7 hValidContext9 ⊢";
+    "all_goals\n    cases inputDatum <;>\n      try simp [cabolOutputInlineDatumEquals] at hSource1 hSource2 hSource3Eq hSource4 hSource5 hSource6Eq hSource7Eq hSource8Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext24 hValidContext7 hValidContext9 ⊢";
   assert_contains lean
     "try contradiction\n  -- Projection lemmas replace the older fully-expanded proof shape:";
   assert_not_contains lean "rename_i ownDatumValue";
@@ -15850,8 +15850,11 @@ let test_generated_bank04_theorem_splits_typed_redeemer_helpers _ =
     "try have hSource5IndexedLovelace := hSource5.right";
   assert_contains lean
     "try have hSource6IndexedLovelace := hSource6.right";
+  (* 65d5f961 reclassified this fact: hSource9 no longer falls through to the
+     untyped IndexedOutput projection, and the last indexed redeemer helper is
+     now hSource8, split into script and datum-field halves like the others. *)
   assert_contains lean
-    "try have hSource9IndexedOutput := hSource9";
+    "try have hSource8IndexedDatumField := hSource8.right";
   assert_contains lean
     "cases redeemer\n  all_goals";
   assert_contains lean
@@ -16034,14 +16037,17 @@ let test_generated_bank08_theorem_collapses_exact_output_counts _ =
     "OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1";
   assert_contains lean
     "try have hSource5IndexedScript := hSource5.left";
+  (* 65d5f961 renumbered and reclassified these facts. The two indexed
+     script-hash output sources are now hSource5 and hSource6; hSource8 and
+     hSource9 no longer carry indexed projections. *)
   assert_contains lean
-    "try have hSource8IndexedScript := hSource8.left";
+    "try have hSource6IndexedScript := hSource6.left";
   assert_contains lean
-    "try have hSource9IndexedScript := hSource9.left";
+    "try have hSource6IndexedLovelace := hSource6.right";
   assert_contains lean
-    "try simp [cabolScriptHash_account_script, cabolScriptHash_bank_script, hSource5IndexedScript, hSource8IndexedScript, hSource9IndexedScript] at hSource4 hSource7";
+    "try simp [cabolScriptHash_account_script, cabolScriptHash_bank_script, hSource5IndexedScript] at hSource4 hSource7";
   assert_occurs_before lean
-    "try simp [cabolScriptHash_account_script, cabolScriptHash_bank_script, hSource5IndexedScript, hSource8IndexedScript, hSource9IndexedScript] at hSource4 hSource7"
+    "try simp [cabolScriptHash_account_script, cabolScriptHash_bank_script, hSource5IndexedScript] at hSource4 hSource7"
     "blaster (timeout: 10)"
 
 let test_generated_bank09_theorem_suppresses_broad_address_split _ =
@@ -16091,22 +16097,23 @@ let test_generated_bank10_theorem_rewrites_indexed_script_hash_facts
     "try have hSource5IndexedScript := hSource5.left";
   assert_contains lean
     "try have hSource6IndexedOwnInput : inputOutRef = ownTxOutRef := by simpa using hSource6";
+  (* The theorem now carries 12 source facts, not 14+, and none of them are
+     asset-indexed: the indexed facts are the script/lovelace halves of
+     hSource4 and hSource5 plus the own-input link on hSource6. The
+     hSource9/10/13/14 asset projections this test used to assert no longer
+     exist for this contract. IndexedAsset is still a generator concept, so
+     this is a change in what bank-10 produces, not a removed feature. *)
   assert_contains lean
-    "try have hSource9IndexedScript := hSource9.left";
+    "try have hSource4IndexedLovelace := hSource4.right";
   assert_contains lean
-    "try have hSource9IndexedAsset := hSource9.right";
-  assert_contains lean
-    "try have hSource10IndexedAsset := hSource10.right";
-  assert_contains lean
-    "try have hSource13IndexedScript := hSource13.left";
-  assert_contains lean
-    "try have hSource13IndexedAsset := hSource13.right";
-  assert_contains lean
-    "try have hSource14IndexedAsset := hSource14.right";
+    "try have hSource5IndexedLovelace := hSource5.right";
+  assert_not_contains lean "IndexedAsset";
   assert_contains lean
     "inputData1.txInInfoResolved.txOutDatum = CardanoLedgerApi.V2.Tx.OutputDatum.OutputDatum datum";
+  (* The bounded own-input search is two deep here, not three: the generated
+     disjunction stops at inputData2. *)
   assert_contains lean
-    "inputData1.txInInfoOutRef = ownTxOutRef \\/ (match inputRest1 with | inputData2 :: inputRest2 => inputData2.txInInfoOutRef = ownTxOutRef \\/ (match inputRest2 with | inputData3 :: _ => inputData3.txInInfoOutRef = ownTxOutRef | [] => False) | [] => False)";
+    "inputData1.txInInfoOutRef = ownTxOutRef \\/ (match inputRest1 with | inputData2 :: _ => inputData2.txInInfoOutRef = ownTxOutRef | [] => False)";
   assert_contains lean
     "cases redeemer\n  all_goals";
   assert_contains lean
@@ -16115,22 +16122,14 @@ let test_generated_bank10_theorem_rewrites_indexed_script_hash_facts
     "try cases redeemerField_2 <;>";
   assert_contains lean
     "try rw [hSource5IndexedScript] at hSource2 hSource7 hSource8Eq ⊢";
+  (* Only the two script-hash halves are rewritten now. The asset rewrites
+     this test asserted (hSource9/10/13/14) are gone with the asset-indexed
+     facts themselves; the assert_not_contains "IndexedAsset" above is what
+     pins their absence. *)
   assert_contains lean
-    "try rw [hSource4IndexedScript] at hSource11 hSource12Eq hSource3 ⊢";
+    "try rw [hSource4IndexedScript] at hSource10Eq hSource11 hSource3 hSource9 ⊢";
   assert_contains lean
-    "try rw [hSource13IndexedScript] at hSource11 hSource12Eq hSource3 ⊢";
-  assert_contains lean
-    "try rw [hSource9IndexedAsset] at hSource8Eq ⊢";
-  assert_contains lean
-    "try rw [hSource10IndexedAsset] at hSource8Eq ⊢";
-  assert_contains lean
-    "try rw [hSource13IndexedAsset] at hSource12Eq ⊢";
-  assert_contains lean
-    "try rw [hSource14IndexedAsset] at hSource12Eq ⊢";
-  assert_contains lean
-    "try simp at hSource12Eq hSource8Eq ⊢";
-  assert_contains lean
-    "try simp [hSource10IndexedAsset, hSource13IndexedAsset, hSource14IndexedAsset, hSource9IndexedAsset] at hSource12Eq hSource8Eq ⊢";
+    "try rw [hSource5IndexedScript] at hSource2 hSource7 hSource8Eq ⊢";
   assert_contains lean
     "try rw [hSource6IndexedOwnInput] at hValidContext7 hValidContext8";
   assert_contains lean
@@ -16144,10 +16143,7 @@ let test_generated_bank10_theorem_rewrites_indexed_script_hash_facts
     "try rw [hSource5IndexedScript] at hSource2 hSource7 hSource8Eq ⊢"
     "blaster (timeout: 10)";
   assert_occurs_before lean
-    "try rw [hSource9IndexedAsset] at hSource8Eq ⊢"
-    "blaster (timeout: 10)";
-  assert_occurs_before lean
-    "try simp [hSource10IndexedAsset, hSource13IndexedAsset, hSource14IndexedAsset, hSource9IndexedAsset] at hSource12Eq hSource8Eq ⊢"
+    "try rw [hSource4IndexedScript] at hSource10Eq hSource11 hSource3 hSource9 ⊢"
     "blaster (timeout: 10)";
   assert_occurs_before lean
     "try rw [← hSource6IndexedOwnInput] at ⊢"
@@ -19686,10 +19682,15 @@ let test_generated_current_spending_utxo_input_index _ =
     "| some inputData => inputData.txInInfoOutRef = ownTxOutRef";
   assert_contains lean
     "inputData1.txInInfoOutRef = ownTxOutRef \\/ (match inputRest1 with | inputData2 :: _ => inputData2.txInInfoOutRef = ownTxOutRef | [] => False)";
-  assert_contains lean
-    "cases scriptInfo <;>\n    simp at hValidContext";
-  assert_contains lean "cases txInfoInputs <;>";
-  assert_contains lean "simp at hValidContext";
+  (* ebcb95cb ("skip OCCURS structural splits when PROCEDURE entry is pure
+     ACCEPT") made this deliberate: for an unconditional-ACCEPT body the goal
+     is trivial after dsimp, so the generator emits no structural splits at
+     all. This contract's PROCEDURE is exactly `MAIN. ACCEPT.`, so it takes
+     that path. Assert the skip rather than deleting the assertions, so the
+     behaviour stays pinned and a silent return of the splits is caught. *)
+  assert_not_contains lean "cases scriptInfo <;>";
+  assert_not_contains lean "cases txInfoInputs <;>";
+  assert_not_contains lean "simp at hValidContext";
   assert_occurs_before lean
     "(match ctx.scriptContextScriptInfo with\n   | .SpendingScript ownTxOutRef _ =>\n       (match ctx.scriptContextTxInfo.txInfoInputs[0]?"
     "blaster (timeout: 10)"
@@ -20779,8 +20780,14 @@ let test_generated_bounded_script_hash_datum_fields_split_datums _ =
     "cabolHasScriptAddress cabolScriptHash_pool_script inputData2.txInInfoResolved && cabolOutputInlineDatumFieldEquals 0 (cabolData_expected_owner_of_pool_redeemer ctx) inputData2.txInInfoResolved";
   assert_contains lean
     "cabolHasScriptAddress cabolScriptHash_pool_script outputData2 && cabolOutputInlineDatumFieldEquals 0 (cabolData_expected_owner_of_pool_redeemer ctx) outputData2";
-  assert_contains lean "cases outputDatum <;>";
-  assert_contains lean "cases inputDatum <;>"
+  (* ebcb95cb ("skip OCCURS structural splits when PROCEDURE entry is pure
+     ACCEPT") made this deliberate: for an unconditional-ACCEPT body the goal
+     is trivial after dsimp, so the generator emits no structural splits at
+     all. This contract's PROCEDURE is exactly `MAIN. ACCEPT.`, so it takes
+     that path. Assert the skip rather than deleting the assertions, so the
+     behaviour stays pinned and a silent return of the splits is caught. *)
+  assert_not_contains lean "cases outputDatum <;>";
+  assert_not_contains lean "cases inputDatum <;>"
 
 let test_generated_outputs_at_script_hash_datum_from_replacing _ =
   let program = parse outputs_at_script_datum_from_replacing_contract in

@@ -103,6 +103,7 @@ compile-examples: ## Compile every contract under examples/ at -O 1 (CI gate)
 	@echo "Compiling examples/..."
 	@pass=0; fail=0; failures=""; \
 	for f in $$(find examples -name "*.cabol" -type f | sort); do \
+		rm -rf /tmp/_cabol_example.uplc; \
 		if dune exec --no-build cabol -- compile "$$f" -o /tmp/_cabol_example.uplc -O 1 >/dev/null 2>&1; then \
 			pass=$$((pass + 1)); \
 		else \
