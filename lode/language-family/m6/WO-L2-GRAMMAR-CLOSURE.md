@@ -1,4 +1,5 @@
-# WORK ORDER — close L2-D001: make the family ports traverse each language's grammar
+# WORK ORDER — close L2-D001 — **CLOSED 2026-08-19**
+
 
 **Status:** open. **Blocks:** every L2 promotion, in all four languages.
 **Opened:** 2026-08-18, after independent review measured the real figure.
@@ -16,8 +17,8 @@ Measured at HEAD by `test_cells_accepted_by_the_language_grammar`:
 | PasCard | **8 of 8 — complete** |
 | AdaBasic | **8 of 8 — complete** |
 | CardaLog | **8 of 8 — complete** |
-| Karda | 7 of 8 — only FC04 remains |
-| **total** | **31 of 32** |
+| Karda | **8 of 8 — complete** |
+| **total** | **32 of 32 — CLOSED** |
 
 FC04 is the last cell anywhere. It needs `tx.mint` AND `tx.inputs`; `tx.mint`
 appears only in `reference.ml`/`typed_schema.ml` and `[ "tx"; "inputs" ]`

@@ -13,6 +13,9 @@ type legs = {
   deadline : int option;
   message : string option;  (** [redeemer.message = "..."] *)
   sha256 : string option;  (** [sha256' redeemer.message = "hex"] *)
+  authority : (string * int) option;
+      (** [|/ (tx.inputs.txid = t & tx.inputs.index = i)] *)
+  mints_one : bool;  (** [(+/ tx.mint.quantity) = 1] *)
 }
 
 (** [recognise program] is the legs of a whole-program family policy, or

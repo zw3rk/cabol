@@ -1,20 +1,26 @@
-% FC04 one-shot NFT mint — Minting purpose residual.
+% FC04 one-shot NFT mint — canonical Karda array syntax.
 %
-% Two vector legs, both proven on chain by the residual:
+% Policy: exactly one token is minted under the policy, AND the authority
+% reference (auth-tx, 1) is spent — which is what makes the mint one-shot.
 %
-%   AUTHORITY "auth-tx" 1   the authority reference is among TxInfo.inputs
-%                           EXACTLY once, so it can be consumed only once and
-%                           the mint cannot be repeated
-%   MINT-ONE                under this script's own CurrencySymbol, taken from
-%                           ScriptInfo rather than from the source, exactly one
-%                           TokenName is minted at quantity exactly one
+% The authority check is ONE element-wise conjunction reduced with |/, not two
+% separate matches: `tx.inputs.txid = "auth-tx"` and `tx.inputs.index = 1`
+% matched independently would be satisfied by two different inputs, which is
+% weaker than the leg this compiles to. A source must not say less than its
+% artifact enforces.
 %
-% Unrelated policies in the same transaction are allowed and skipped. Both legs
-% are bounded at eight entries; exceeding the bound rejects rather than
-% truncating.
+% Inputs are split into txid and index components, mirroring how tx.outputs is
+% split into address and value: filter on one, read the other. A TxOutRef is a
+% pair, so two parallel vectors rather than a stringly-typed "txid#index".
 %
-% This is a Minting-purpose program: a Spending ScriptContext cannot satisfy
-% it, because the ScriptInfo gate proves Constr 0 with one field.
+% This is a MINTING validator, so it carries the Minting purpose gate rather
+% than the Spending one.
 
-AUTHORITY "auth-tx" 1
-MINT-ONE
+by_txid: tx.inputs.txid = "auth-tx"
+by_index: tx.inputs.index = 1
+authority: by_txid & by_index
+spent: |/ authority
+minted: +/ tx.mint.quantity
+one: minted = 1
+ok: one & spent
+require["one-shot mint"] ok

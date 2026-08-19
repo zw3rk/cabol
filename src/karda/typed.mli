@@ -4,6 +4,7 @@ type axis =
   | Output
   | Signer
   | Asset
+  | Input
   | Declared_row of string
 
 type element_type =

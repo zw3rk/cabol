@@ -2,6 +2,11 @@ type axis =
   | Output
   | Signer
   | Asset
+  | Input
+      (** Transaction inputs. Added for FC04, whose one-shot mint must say that
+          a specific TxOutRef is spent. Modelled as its own axis rather than
+          folded into [Output] because an input reference and an output are
+          different things and aligning them would be a category error. *)
   | Declared_row of string
 
 type element_type =
@@ -40,6 +45,7 @@ let string_of_axis = function
   | Output -> "output"
   | Signer -> "signer"
   | Asset -> "asset"
+  | Input -> "input"
   | Declared_row name -> Printf.sprintf "Declared_row %S" name
 
 let string_of_element_type = function
@@ -123,6 +129,14 @@ let default_schema =
         axis = Signer; bound = Unbounded };
       { path = [ "tx"; "mint"; "quantity" ]; element = Integer;
         axis = Asset; bound = Unbounded };
+      (* Input components, mirroring how tx.outputs is split into address and
+         value: a source filters on one and reads the other, which is the same
+         shape FC01/FC05 already use for outputs. A TxOutRef is a pair, so it
+         needs two parallel vectors rather than one stringly-typed "txid#ix". *)
+      { path = [ "tx"; "inputs"; "txid" ]; element = String;
+        axis = Input; bound = Unbounded };
+      { path = [ "tx"; "inputs"; "index" ]; element = Integer;
+        axis = Input; bound = Unbounded };
     ]; keyed_projections = []; scalar_projections = [];
     allow_scalar_equality = false }
 

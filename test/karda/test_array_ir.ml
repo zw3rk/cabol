@@ -115,11 +115,11 @@ let test_k1a_reductions_and_scan _ =
   | _ -> assert_failure "reduction/scan AST shape"
 
 let test_k1a_type_layer_rejects_syntax_only_forms _ =
-  let assert_rejected source expected_span =
+  let assert_rejected ?(code = "KARD-E2213") source expected_span =
     match T.check_program (parse source) with
     | Ok _ -> assert_failure ("expected type-layer rejection for " ^ source)
     | Error error ->
-        assert_equal ~msg:("code for " ^ source) "KARD-E2213" error.code;
+        assert_equal ~msg:("code for " ^ source) code error.code;
         assert_equal ~msg:("root span for " ^ source)
           ~printer:(fun value -> value) expected_span
           (S.string_of_span error.span)
@@ -128,9 +128,13 @@ let test_k1a_type_layer_rejects_syntax_only_forms _ =
     "line 2, column 9-line 2, column 14";
   assert_rejected "xs: [1; 2]\nresult: f'[xs; xs]"
     "line 2, column 9-line 2, column 19";
-  assert_rejected "xs: [1; 2]\nresult: &/ xs"
+  (* Boolean reduction is supported now, so &/ and |/ over an INTEGER array is
+     an ordinary type error (KARD-E2002) rather than the "not supported by the
+     current type layer" refusal (KARD-E2213). Still rejected, same span, and
+     the reason is now about the operand rather than the operator. *)
+  assert_rejected ~code:"KARD-E2002" "xs: [1; 2]\nresult: &/ xs"
     "line 2, column 9-line 2, column 14";
-  assert_rejected "xs: [1; 2]\nresult: |/ xs"
+  assert_rejected ~code:"KARD-E2002" "xs: [1; 2]\nresult: |/ xs"
     "line 2, column 9-line 2, column 14";
   assert_rejected "xs: [1; 2]\nresult: +\\ xs"
     "line 2, column 9-line 2, column 14";

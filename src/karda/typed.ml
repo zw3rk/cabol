@@ -231,7 +231,12 @@ let rec infer ?(names = []) ?resolve_name schema expression =
            let vector_scalar vector scalar =
              match shape_of_type vector.typ, scalar.typ with
              | Some shape, Scalar element
-               when shape.axis = Output
+               (* Output was the only axis that could be compared against a
+                  scalar. Input joins it for FC04, which filters inputs by
+                  txid exactly as FC05 filters outputs by address. Signer and
+                  Asset stay out: membership is the idiom for signatories, and
+                  an asset comparison would need the policy alongside. *)
+               when (shape.axis = Output || shape.axis = Input)
                     && (match vector.typ with
                         | Shaped_array (e, _) | Option_array (e, _) -> e = element
                         | _ -> false) ->
@@ -300,9 +305,24 @@ let rec infer ?(names = []) ?resolve_name schema expression =
                 error ~code:"KARD-E2002" expression
                   (Printf.sprintf "sum reduction requires Integer or Value array, got %s"
                      (string_of_type typ))))
-  | Syntax.Reduction ((Syntax.All | Syntax.Any), _) ->
-      error ~code:"KARD-E2213" expression
-        "Boolean reduction is not supported by the current Karda type layer"
+  | Syntax.Reduction (((Syntax.All | Syntax.Any) as reduction), operand) ->
+      (* &/ and |/ over a Boolean vector. The reduction type has advertised All
+         and Any since the beginning; only the type layer was missing, so a
+         source could write `|/ matches` and be told the language does not
+         support its own operator. FC04 needs it to say "some input matches",
+         and it is an ordinary array-language operation, not an FC04 hack. *)
+      (match infer ~names ?resolve_name schema operand with
+       | Error _ as error -> error
+       | Ok checked -> (
+           match checked.typ with
+           | Array (Boolean, _) | Shaped_array (Boolean, _) ->
+               Ok { source; typ = Scalar Boolean;
+                    form = Checked_reduction (reduction, checked) }
+           | typ ->
+               error ~code:"KARD-E2002" expression
+                 (Printf.sprintf
+                    "boolean reduction requires a Boolean array, got %s"
+                    (string_of_type typ))))
   | Syntax.Generic_each (name, _) ->
       error ~code:"KARD-E2213" expression
         (Printf.sprintf "generic each function `%s` is not supported by the current Karda type layer"
@@ -404,9 +424,19 @@ let rec infer ?(names = []) ?resolve_name schema expression =
             | Scalar Boolean, Scalar Boolean ->
                 Ok { source; typ = Scalar Boolean;
                      form = Checked_boolean_and (left, right) }
+            (* Element-wise conjunction of two Boolean vectors on the SAME
+               axis and shape. FC04 needs it to say that one input matches both
+               the txid and the index -- without it a source can only say some
+               input has the txid and some input has the index, which is
+               weaker than what the compiled program enforces. A source saying
+               less than its artifact is worse than no canonical route. *)
+            | Shaped_array (Boolean, left_shape), Shaped_array (Boolean, right_shape)
+              when left_shape = right_shape ->
+                Ok { source; typ = Shaped_array (Boolean, left_shape);
+                     form = Checked_boolean_and (left, right) }
             | _ ->
                 error ~code:"KARD-E2016" expression
-                  "Boolean conjunction requires scalar Boolean operands"))
+                  "Boolean conjunction requires scalar Boolean operands, or two Boolean arrays of the same shape"))
   | Syntax.Boolean_or (left, right) ->
       (match infer ~names ?resolve_name schema left,
              infer ~names ?resolve_name schema right with
@@ -758,7 +788,26 @@ let family_policy_schema ~guard_id ~source ~maximum =
      legs: `redeemer.message = "..."` is a scalar String comparison, which the
      checker otherwise refuses with KARD-E2304. FC05's schema turns it on for
      the same reason -- its CLAIM/CANCEL dispatch is scalar equality too. *)
-  Result.map with_scalar_equality
+  (* FC04 reads the input components, which must be BOUNDED before a vector
+     comparison is allowed -- same requirement tx.signatories has. The maximum
+     matches the shared minting builder's input walk. *)
+  let with_inputs schema =
+    match
+      update_projection_bound schema ~path:[ "tx"; "inputs"; "txid" ]
+        ~element:String ~axis:Input
+        ~bound:(Dynamic { guard_id; source = "tx.inputs length"; maximum })
+    with
+    | Error _ -> schema
+    | Ok schema -> (
+        match
+          update_projection_bound schema ~path:[ "tx"; "inputs"; "index" ]
+            ~element:Integer ~axis:Input
+            ~bound:(Dynamic { guard_id; source = "tx.inputs length"; maximum })
+        with
+        | Error _ -> schema
+        | Ok schema -> schema)
+  in
+  Result.map (fun schema -> with_scalar_equality (with_inputs schema))
   @@ List.fold_left
     (fun result (path, element) ->
       match result with
@@ -771,6 +820,7 @@ let family_policy_schema ~guard_id ~source ~maximum =
          [redeemer.action] dispatch selector. Sharing that name would make
          `redeemer.action = "Hello, World!"` read as a nonsense action. *)
       ([ "redeemer"; "message" ], String) ]
+
 
 let fc05_schema ~output_guard_id ~signer_guard_id ~output_source
     ~signer_source ~output_maximum ~signer_maximum =

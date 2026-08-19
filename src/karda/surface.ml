@@ -987,6 +987,15 @@ let compile_auto ?(name = "Karda-surface-residual")
          Tried only when those routes decline, so FC00/FC03/FC07 keep the
          canonical lowering they already have. *)
       (match family_policy_of program with
+       | Some legs when legs.Family_policy.authority <> None
+                        || legs.Family_policy.mints_one ->
+           (* FC04: a MINTING validator, so it carries the Minting purpose
+              gate rather than the Spending one. *)
+           Cabol_backend.Residual_sc_pred.compile_minting_legs
+             ~scope_name:"karda-fc04-mint" ~accept_site:"fc04-accept"
+             ~mint_site:"fc04-mint-one" ~authority_site:"fc04-authority"
+             ~mint_one:legs.Family_policy.mints_one
+             ?authority:legs.Family_policy.authority ()
        | Some legs when legs.Family_policy.message <> None
                         || legs.Family_policy.sha256 <> None ->
            (* Redeemer policy (FC02 / FC06). Composes with signer membership

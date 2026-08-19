@@ -92,6 +92,7 @@ and axis_json axis =
   | Typed.Output -> `Assoc [ ("kind", `String "output") ]
   | Typed.Signer -> `Assoc [ ("kind", `String "signer") ]
   | Typed.Asset -> `Assoc [ ("kind", `String "asset") ]
+  | Typed.Input -> `Assoc [ ("kind", `String "input") ]
   | Typed.Declared_row name ->
       `Assoc [ ("kind", `String "declared_row"); ("name", `String name) ]
 

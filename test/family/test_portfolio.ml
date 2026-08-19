@@ -1088,9 +1088,9 @@ let test_cells_accepted_by_the_language_grammar _ =
   assert_equal ~printer:(String.concat ", ")
     ~msg:"cells accepted by their own language grammar (the rest reach only a line scanner)"
     (* PasCard is complete: all eight of its ports parse through Menhir.
-       PasCard, AdaBasic and CardaLog are complete, and Karda is 7 of 8. Only
-       FC04 remains anywhere: it needs tx.mint and tx.inputs, and the latter
-       appears in no Karda source at all.
+       ALL FOUR LANGUAGES ARE COMPLETE: 32 of 32. Every canonical family port
+       now reaches its policy through its own grammar, and not one of them
+       depends on a residual line scanner.
 
        Historical note on how Karda got here:
        FC00, FC01, FC03, FC05 and FC07 in canonical array syntax. FC00 needed
@@ -1113,7 +1113,8 @@ let test_cells_accepted_by_the_language_grammar _ =
       "FC03-multisig-threshold/adabasic";
       "FC03-multisig-threshold/cardalog"; "FC03-multisig-threshold/karda";
       "FC03-multisig-threshold/pascard"; "FC04-nft-mint-one-shot/adabasic";
-      "FC04-nft-mint-one-shot/cardalog"; "FC04-nft-mint-one-shot/pascard";
+      "FC04-nft-mint-one-shot/cardalog";
+      "FC04-nft-mint-one-shot/karda"; "FC04-nft-mint-one-shot/pascard";
       "FC05-vault-claim-cancel/adabasic";
       "FC05-vault-claim-cancel/cardalog"; "FC05-vault-claim-cancel/karda";
       "FC05-vault-claim-cancel/pascard"; "FC06-htlc-hashlock/adabasic";

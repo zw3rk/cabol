@@ -26,6 +26,8 @@ type legs = {
   deadline : int option;
   message : string option;
   sha256 : string option;
+  authority : (string * int) option;
+  mints_one : bool;
 }
 
 (** Follow [Name] bindings to the expression they stand for.
@@ -100,6 +102,52 @@ let redeemer_equality env fuel left right =
       | _ -> None)
   | _ -> None
 
+(** [|/ (tx.inputs.txid = t & tx.inputs.index = i)] -- the authority input.
+
+    Both halves must sit under ONE element-wise conjunction: matching the txid
+    and the index separately would be satisfied by two different inputs, which
+    is weaker than the [minting_authority_input_spent] leg it compiles to. *)
+let authority_spent env fuel operand =
+  let step expression = resolve env fuel expression in
+  let component path = function
+    | S.Equality_each (left, right) -> (
+        match (step left, step right) with
+        | Some (S.Projection p), Some value when p = path -> Some value
+        | _ -> None)
+    | _ -> None
+  in
+  match step operand with
+  | Some (S.Boolean_and (left, right)) -> (
+      match (step left, step right) with
+      | Some l, Some r ->
+          let txid =
+            match component [ "tx"; "inputs"; "txid" ] l with
+            | Some v -> Some v
+            | None -> component [ "tx"; "inputs"; "txid" ] r
+          in
+          let index =
+            match component [ "tx"; "inputs"; "index" ] l with
+            | Some v -> Some v
+            | None -> component [ "tx"; "inputs"; "index" ] r
+          in
+          (match (txid, index) with
+           | Some (S.String_literal t), Some (S.Integer_literal i)
+             when Z.fits_int i ->
+               Some (t, Z.to_int i)
+           | _ -> None)
+      | _ -> None)
+  | _ -> None
+
+(** [(+/ tx.mint.quantity) = 1] -- exactly one token minted. *)
+let mints_one env fuel left right =
+  match (resolve env fuel left, right) with
+  | Some (S.Reduction (S.Sum, summed)), S.Integer_literal n
+    when Z.equal n Z.one -> (
+      match resolve env fuel summed with
+      | Some (S.Projection [ "tx"; "mint"; "quantity" ]) -> true
+      | _ -> false)
+  | _ -> false
+
 (** [tx.validity.from >= k]. *)
 let validity_bound env fuel left right =
   match (resolve env fuel left, right) with
@@ -131,6 +179,7 @@ let recognise (program : S.program) : legs option =
       | Some parts ->
           let signer = ref None and deadline = ref None and other = ref false in
           let message = ref None and sha256 = ref None in
+          let authority = ref None and minted_one = ref false in
           List.iter
             (fun part ->
               match part with
@@ -146,6 +195,15 @@ let recognise (program : S.program) : legs option =
                   match redeemer_equality env fuel left right with
                   | Some (`Message m) when !message = None -> message := Some m
                   | Some (`Sha256 h) when !sha256 = None -> sha256 := Some h
+                  | Some _ -> other := true
+                  | None ->
+                      if mints_one env fuel left right.S.node
+                         && not !minted_one
+                      then minted_one := true
+                      else other := true)
+              | S.Reduction (S.Any, operand) -> (
+                  match authority_spent env fuel operand with
+                  | Some found when !authority = None -> authority := Some found
                   | _ -> other := true)
               | _ -> other := true)
             parts;
@@ -156,10 +214,24 @@ let recognise (program : S.program) : legs option =
             (* One redeemer cannot be both an exact message and a preimage. *)
             None
           else
-            match !signer with
-            | None -> None
-            | Some (authorized, threshold) ->
+            (* A minting policy has no signer leg: it is a MINTING validator,
+               not a Spending one, so the signer requirement below does not
+               apply to it. *)
+            if !authority <> None || !minted_one then
+              if !signer <> None || !deadline <> None || !message <> None
+                 || !sha256 <> None
+              then None
+              else
                 Some
-                  { authorized; threshold; deadline = !deadline;
-                    message = !message; sha256 = !sha256 })
+                  { authorized = []; threshold = 0; deadline = None;
+                    message = None; sha256 = None; authority = !authority;
+                    mints_one = !minted_one }
+            else
+              match !signer with
+              | None -> None
+              | Some (authorized, threshold) ->
+                  Some
+                    { authorized; threshold; deadline = !deadline;
+                      message = !message; sha256 = !sha256; authority = None;
+                      mints_one = false })
   | _ -> None

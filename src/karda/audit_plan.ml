@@ -682,6 +682,7 @@ let string_of_axis = function
   | T.Output -> "Output"
   | T.Signer -> "Signer"
   | T.Asset -> "Asset"
+  | T.Input -> "Input"
   | T.Declared_row name -> "Declared_row(" ^ name ^ ")"
 
 let string_of_granularity = function
