@@ -1699,8 +1699,8 @@
     [
       "source-050",
       "examples/family/contracts/FC02-hello-owner/karda/port.karda",
-      611,
-      "1c8e57062e7b27a9cba03ec90613cf5c4fed670d18f4e06209f9a6bb0f0ab75e",
+      583,
+      "a79ffab5401db3eec5f7816bd7d52d6c11f0e6178e9e38773da41589a9f4c1dd",
       "frontend",
       "FC02",
       [
@@ -2132,8 +2132,8 @@
     [
       "source-074",
       "examples/family/contracts/FC06-htlc-hashlock/karda/port.karda",
-      603,
-      "9797414406ce9162059eb79aea84b409116d7862a968336b41ec48a872d31830",
+      694,
+      "d16178bdeecb85b2dc1a0d3195fc8812cb0b5eac24b3a2ea303a9839849c67b3",
       "frontend",
       "FC06",
       [

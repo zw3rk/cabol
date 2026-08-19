@@ -52,7 +52,7 @@ Measured today:
 |----------|--------|----------------|
 | Canonical cells with a source | 32/32 | census `source_rows` |
 | Cells compiling through their own public `compile` | 32/32 | `test_every_cell_compiles_through_its_own_route` |
-| Cells accepted by their own language **grammar** | **29/32** (PasCard 8/8, AdaBasic 8/8, CardaLog 8/8, Karda 5/8) | `test_cells_accepted_by_the_language_grammar` |
+| Cells accepted by their own language **grammar** | **31/32** (PasCard 8/8, AdaBasic 8/8, CardaLog 8/8, Karda 7/8 — only FC04) | `test_cells_accepted_by_the_language_grammar` |
 | Contracts where all 4 languages return the same verdict | 8/8 | `test_every_cell_agrees_across_languages` |
 | …of which the 4 artifacts are **byte-identical** | **4/8** | `test_family_cells_share_one_backend_artifact` |
 | Contracts the vector suite actually discriminates | 8/8 | pinned list in the same test |

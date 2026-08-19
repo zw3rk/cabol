@@ -61,6 +61,15 @@ let rec lower_expr (checked : Typed.checked_expr) =
       (match lower_expr value with
        | Error _ as error -> error
        | Ok value -> Ok (make (Lovelace_of value) checked.typ span))
+  | Typed.Checked_sha256_of _ ->
+      (* Recognised and typed, but not lowered through the generic array IR.
+         The only route that uses it -- the family redeemer policy -- is
+         recognised whole at the surface and dispatched to the shared
+         Residual_sc_pred builder, so it never reaches here. Erroring is
+         honest; adding a half-supported IR operation would not be. *)
+      Error
+        { code = "KARD-E2016"; span;
+          message = "sha256' is not lowered by the generic array route" }
   | Typed.Checked_equality_each (left, right) ->
       (match lower_expr left, lower_expr right with
        | Ok left, Ok right -> Ok (make (Equality_each (left, right)) checked.typ span)

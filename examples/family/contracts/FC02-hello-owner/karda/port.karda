@@ -1,13 +1,17 @@
-% FC02 hello-owner — accept iff the redeemer message is exactly
-% "Hello, World!" AND the owner signed.
+% FC02 hello owner — canonical Karda array syntax.
 %
-%   REDEEMER-IS "Hello, World!"   exact bytes of ScriptContext field 1; a
-%                                 prefix, a suffix, a differing byte, or a
-%                                 non-byte-string redeemer all reject
-%   ASSERT "owner" IN SIGNERS     owner credential is among the signatories
+% Policy: the redeemer must be exactly "Hello, World!" AND "owner" must have
+% signed.
 %
-% Both legs are conjoined in one residual, so either one failing rejects.
-% This supersedes port_signer_only.karda, which proved only half the policy.
+% redeemer.message is the redeemer as an opaque payload, deliberately distinct
+% from FC05's redeemer.action dispatch selector: sharing that name would make
+% `redeemer.action = "Hello, World!"` read as a nonsense action.
 
-REDEEMER-IS "Hello, World!"
-ASSERT "owner" IN SIGNERS
+authorized: ["owner"]
+signed: authorized in tx.signatories
+flags: int' signed
+count: +/ flags
+signer_ok: count >= 1
+message_ok: redeemer.message = "Hello, World!"
+ok: signer_ok & message_ok
+require["hello owner"] ok

@@ -11,6 +11,8 @@ type legs = {
   authorized : string list;
   threshold : int;
   deadline : int option;
+  message : string option;  (** [redeemer.message = "..."] *)
+  sha256 : string option;  (** [sha256' redeemer.message = "hex"] *)
 }
 
 (** [recognise program] is the legs of a whole-program family policy, or

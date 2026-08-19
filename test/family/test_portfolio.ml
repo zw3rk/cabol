@@ -1088,7 +1088,11 @@ let test_cells_accepted_by_the_language_grammar _ =
   assert_equal ~printer:(String.concat ", ")
     ~msg:"cells accepted by their own language grammar (the rest reach only a line scanner)"
     (* PasCard is complete: all eight of its ports parse through Menhir.
-       PasCard, AdaBasic and CardaLog are all complete. Karda has five:
+       PasCard, AdaBasic and CardaLog are complete, and Karda is 7 of 8. Only
+       FC04 remains anywhere: it needs tx.mint and tx.inputs, and the latter
+       appears in no Karda source at all.
+
+       Historical note on how Karda got here:
        FC00, FC01, FC03, FC05 and FC07 in canonical array syntax. FC00 needed
        the threshold floor relaxed to zero; FC01 needed a family-policy schema
        and recogniser plus an integer literal being allowed to take a
@@ -1101,22 +1105,21 @@ let test_cells_accepted_by_the_language_grammar _ =
        than the scanner silently winning -- which is the difference between
        this list meaning L2 and merely meaning "the grammar would accept it". *)
     [ "FC00-always-accept/adabasic"; "FC00-always-accept/cardalog";
-      "FC00-always-accept/karda";
-      "FC00-always-accept/pascard"; "FC01-vesting/adabasic";
-      "FC01-vesting/cardalog";
+      "FC00-always-accept/karda"; "FC00-always-accept/pascard";
+      "FC01-vesting/adabasic"; "FC01-vesting/cardalog";
       "FC01-vesting/karda"; "FC01-vesting/pascard";
       "FC02-hello-owner/adabasic"; "FC02-hello-owner/cardalog";
-      "FC02-hello-owner/pascard"; "FC03-multisig-threshold/adabasic";
+      "FC02-hello-owner/karda"; "FC02-hello-owner/pascard";
+      "FC03-multisig-threshold/adabasic";
       "FC03-multisig-threshold/cardalog"; "FC03-multisig-threshold/karda";
       "FC03-multisig-threshold/pascard"; "FC04-nft-mint-one-shot/adabasic";
       "FC04-nft-mint-one-shot/cardalog"; "FC04-nft-mint-one-shot/pascard";
       "FC05-vault-claim-cancel/adabasic";
-      "FC05-vault-claim-cancel/cardalog";
-      "FC05-vault-claim-cancel/karda";
+      "FC05-vault-claim-cancel/cardalog"; "FC05-vault-claim-cancel/karda";
       "FC05-vault-claim-cancel/pascard"; "FC06-htlc-hashlock/adabasic";
-      "FC06-htlc-hashlock/cardalog"; "FC06-htlc-hashlock/pascard";
-      "FC07-gift-simple/adabasic"; "FC07-gift-simple/cardalog";
-      "FC07-gift-simple/karda";
+      "FC06-htlc-hashlock/cardalog"; "FC06-htlc-hashlock/karda";
+      "FC06-htlc-hashlock/pascard"; "FC07-gift-simple/adabasic";
+      "FC07-gift-simple/cardalog"; "FC07-gift-simple/karda";
       "FC07-gift-simple/pascard" ]
     (List.sort compare !accepted)
 

@@ -114,6 +114,7 @@ and checked_form =
   | Checked_int_each of checked_expr
   | Checked_credential_each of checked_expr
   | Checked_lovelace_of of checked_expr
+  | Checked_sha256_of of checked_expr
   | Checked_equality_each of checked_expr * checked_expr
   | Checked_equality of checked_expr * checked_expr
   | Checked_mask_where of checked_expr * checked_expr

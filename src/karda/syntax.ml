@@ -20,6 +20,15 @@ and expr =
   | Int_each of expr located
   | Credential_each of expr located
   | Lovelace_of of expr located
+  | Sha256_of of expr located
+      (** [sha256' e] — the SHA-256 digest of [e], hex-encoded.
+
+          An operator rather than a [redeemer.sha256] projection because
+          hashing is a computation over a value, not a field of the context:
+          the same digest may be taken of anything the language can name, and
+          an operator composes where a projection would need one new path per
+          hashable thing. String in, String out, since String is the only text
+          element -- the result is compared against a hex literal. *)
   | Generic_each of string located * expr located list
   | Equality_each of expr located * expr located
   | Mask_where of expr located * expr located
@@ -308,7 +317,7 @@ and parse_each_arguments p =
 
 and parse_int_each p =
   if at p (Ident "int") || at p (Ident "credential") ||
-     at p (Ident "lovelace") then
+     at p (Ident "lovelace") || at p (Ident "sha256") then
     (match take p with
      | None -> parse_fail p "expected contiguous apostrophe"
      | Some first ->
@@ -325,6 +334,7 @@ and parse_int_each p =
                     | Ident "int" -> Some (Int_each operand)
                     | Ident "credential" -> Some (Credential_each operand)
                     | Ident "lovelace" -> Some (Lovelace_of operand)
+                    | Ident "sha256" -> Some (Sha256_of operand)
                     | _ -> None
                   in
                   (match node with
@@ -334,6 +344,7 @@ and parse_int_each p =
                    | None -> parse_fail p "expected a prefix expression"))
          | _ ->
              if first.kind = Ident "int" || first.kind = Ident "lovelace"
+                || first.kind = Ident "sha256"
              then parse_primary_after_ident p first
              else parse_fail p "expected contiguous apostrophe"))
   else
@@ -686,7 +697,7 @@ let rec validate_expr expression =
       invalid_shape
         "bare leading `credential` is not representable in ordinary expression context"
   | Projection path -> validate_projection path
-  | Int_each value | Credential_each value | Lovelace_of value
+  | Int_each value | Credential_each value | Lovelace_of value | Sha256_of value
     -> validate_primary_operand value
   | Scan value | Reduction (_, value) -> validate_expr value
   | Generic_each (name, []) ->
@@ -739,7 +750,8 @@ let expression_precedence = function
   | Equality_each _ -> 5
   | Reduction _ | Scan _ -> 6
   | Membership _ -> 7
-  | Int_each _ | Credential_each _ | Lovelace_of _ | Generic_each _ -> 8
+  | Int_each _ | Credential_each _ | Lovelace_of _ | Sha256_of _
+  | Generic_each _ -> 8
   | String_literal _ | Integer_literal _ | Array_literal _ | Name _
   | Projection _ | Alignment _ | Lookup _ -> 9
 
@@ -766,6 +778,7 @@ let rec serialize_expr ?(minimum_precedence = 0)
     | Int_each value -> "int' " ^ child ~minimum_precedence:9 value
     | Credential_each value -> "credential' " ^ child ~minimum_precedence:9 value
     | Lovelace_of value -> "lovelace' " ^ child ~minimum_precedence:9 value
+    | Sha256_of value -> "sha256' " ^ child ~minimum_precedence:9 value
     | Generic_each (name, [ ({ node = Array_literal _; _ } as value) ]) ->
         name.node ^ "'(" ^ child value ^ ")"
     | Generic_each (name, [ value ]) ->

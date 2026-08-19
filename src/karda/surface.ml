@@ -987,6 +987,36 @@ let compile_auto ?(name = "Karda-surface-residual")
          Tried only when those routes decline, so FC00/FC03/FC07 keep the
          canonical lowering they already have. *)
       (match family_policy_of program with
+       | Some legs when legs.Family_policy.message <> None
+                        || legs.Family_policy.sha256 <> None ->
+           (* Redeemer policy (FC02 / FC06). Composes with signer membership
+              only, which is what the shared builder supports, so a validity
+              bound alongside is declined rather than dropped. *)
+           if legs.Family_policy.deadline <> None then
+             raise
+               (Invalid_argument
+                  "karda: a redeemer leg with a validity bound is not yet lowered")
+           else if legs.Family_policy.threshold <> List.length legs.Family_policy.authorized
+           then
+             raise
+               (Invalid_argument
+                  "karda: a redeemer leg with a signer threshold is not yet lowered")
+           else
+             let digest =
+               Option.map
+                 (fun hex ->
+                   let n = String.length hex in
+                   if n mod 2 <> 0 then
+                     raise (Invalid_argument "karda: sha256' digest has odd length");
+                   Bytes.init (n / 2) (fun i ->
+                       Char.chr (int_of_string ("0x" ^ String.sub hex (2 * i) 2))))
+                 legs.Family_policy.sha256
+             in
+             Cabol_backend.Residual_sc_pred.compile_redeemer_legs
+               ~scope_name:"karda-fc02-redeemer" ~accept_site:"fc02-accept"
+               ~signer_site:"fc02-signer" ~message_site:"fc02-redeemer"
+               ~digest_site:"fc06-hashlock" ?message:legs.Family_policy.message
+               ?digest ~signers:legs.Family_policy.authorized ()
        | Some legs ->
            let signers = legs.Family_policy.authorized in
            let deadline = legs.Family_policy.deadline in

@@ -210,6 +210,7 @@ let rec visit_expr state (checked : Typed.checked_expr) =
   | Typed.Checked_int_each value
   | Typed.Checked_credential_each value
   | Typed.Checked_lovelace_of value
+  | Typed.Checked_sha256_of value
   | Typed.Checked_reduction (_, value) -> visit_expr state value
   | Typed.Checked_equality_each (left, right)
   | Typed.Checked_equality (left, right)

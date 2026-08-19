@@ -16,8 +16,13 @@ Measured at HEAD by `test_cells_accepted_by_the_language_grammar`:
 | PasCard | **8 of 8 — complete** |
 | AdaBasic | **8 of 8 — complete** |
 | CardaLog | **8 of 8 — complete** |
-| Karda | 2 of 8 — FC03, FC07 (canonical array syntax) |
-| **total** | **26 of 32** |
+| Karda | 7 of 8 — only FC04 remains |
+| **total** | **31 of 32** |
+
+FC04 is the last cell anywhere. It needs `tx.mint` AND `tx.inputs`; `tx.mint`
+appears only in `reference.ml`/`typed_schema.ml` and `[ "tx"; "inputs" ]`
+appears in no Karda source at all, so both projections must be introduced
+before a one-shot mint can be stated.
 
 FC07 joined FC03 without new machinery: "this key must have signed" is a
 1-of-1 threshold in an array language -- build the authorized vector, test

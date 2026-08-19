@@ -15,6 +15,7 @@ and checked_form =
   | Checked_int_each of checked_expr
   | Checked_credential_each of checked_expr
   | Checked_lovelace_of of checked_expr
+  | Checked_sha256_of of checked_expr
   | Checked_equality_each of checked_expr * checked_expr
   | Checked_equality of checked_expr * checked_expr
   | Checked_mask_where of checked_expr * checked_expr
@@ -207,6 +208,20 @@ let rec infer ?(names = []) ?resolve_name schema expression =
             | typ ->
                 error ~code:"KARD-E2015" expression
                   (Printf.sprintf "lovelace' requires scalar Value, got %s"
+                     (string_of_type typ))))
+  | Syntax.Sha256_of operand ->
+      (* String in, String out: the digest is hex-encoded so it can be
+         compared against a hex literal, String being the only text element. *)
+      (match infer ~names ?resolve_name schema operand with
+       | Error _ as error -> error
+       | Ok checked ->
+           (match checked.typ with
+            | Scalar String ->
+                Ok { source; typ = Scalar String;
+                     form = Checked_sha256_of checked }
+            | typ ->
+                error ~code:"KARD-E2015" expression
+                  (Printf.sprintf "sha256' requires scalar String, got %s"
                      (string_of_type typ))))
   | Syntax.Equality_each (left, right) ->
       (match infer ~names ?resolve_name schema left,
@@ -545,6 +560,7 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
         | Syntax.Int_each value
         | Syntax.Credential_each value
         | Syntax.Lovelace_of value
+        | Syntax.Sha256_of value
         | Syntax.Reduction (_, value) -> references value
         | Syntax.Generic_each (_, values) -> List.concat_map references values
         | Syntax.Scan value -> references value
@@ -738,14 +754,23 @@ let fc01_scalar_schema ~guard_id ~source ~maximum =
     and could never reach a canonical route. This adds the two scalar
     projections that shape needs, on top of the FC03 signer bound. *)
 let family_policy_schema ~guard_id ~source ~maximum =
-  List.fold_left
+  (* Scalar equality is off by default and must be enabled for the redeemer
+     legs: `redeemer.message = "..."` is a scalar String comparison, which the
+     checker otherwise refuses with KARD-E2304. FC05's schema turns it on for
+     the same reason -- its CLAIM/CANCEL dispatch is scalar equality too. *)
+  Result.map with_scalar_equality
+  @@ List.fold_left
     (fun result (path, element) ->
       match result with
       | Error _ as error -> error
       | Ok schema -> add_scalar_projection schema ~path ~element)
     (fc03_schema ~guard_id ~source ~maximum)
     [ ([ "datum"; "deadline" ], Posix_time);
-      ([ "tx"; "validity"; "from" ], Posix_time) ]
+      ([ "tx"; "validity"; "from" ], Posix_time);
+      (* The redeemer as an opaque payload, distinct from FC05's
+         [redeemer.action] dispatch selector. Sharing that name would make
+         `redeemer.action = "Hello, World!"` read as a nonsense action. *)
+      ([ "redeemer"; "message" ], String) ]
 
 let fc05_schema ~output_guard_id ~signer_guard_id ~output_source
     ~signer_source ~output_maximum ~signer_maximum =

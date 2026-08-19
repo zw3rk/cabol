@@ -24,6 +24,8 @@ type legs = {
   authorized : string list;
   threshold : int;
   deadline : int option;
+  message : string option;
+  sha256 : string option;
 }
 
 (** Follow [Name] bindings to the expression they stand for.
@@ -83,6 +85,21 @@ let signer_threshold env fuel left right =
       | _ -> None)
   | _ -> None
 
+(** [redeemer.message = "..."], and [sha256' redeemer.message = "hex"].
+
+    Returns which of the two it is, so the caller can refuse a program that
+    states both -- one redeemer cannot be an exact message AND a preimage. *)
+let redeemer_equality env fuel left right =
+  let step expression = resolve env fuel expression in
+  match (step left, step right) with
+  | Some (S.Projection [ "redeemer"; "message" ]), Some (S.String_literal m) ->
+      Some (`Message m)
+  | Some (S.Sha256_of hashed), Some (S.String_literal h) -> (
+      match step hashed with
+      | Some (S.Projection [ "redeemer"; "message" ]) -> Some (`Sha256 h)
+      | _ -> None)
+  | _ -> None
+
 (** [tx.validity.from >= k]. *)
 let validity_bound env fuel left right =
   match (resolve env fuel left, right) with
@@ -113,6 +130,7 @@ let recognise (program : S.program) : legs option =
       | None -> None
       | Some parts ->
           let signer = ref None and deadline = ref None and other = ref false in
+          let message = ref None and sha256 = ref None in
           List.iter
             (fun part ->
               match part with
@@ -124,14 +142,24 @@ let recognise (program : S.program) : legs option =
                       match validity_bound env fuel left right.S.node with
                       | Some found when !deadline = None -> deadline := Some found
                       | _ -> other := true))
+              | S.Equality_each (left, right) -> (
+                  match redeemer_equality env fuel left right with
+                  | Some (`Message m) when !message = None -> message := Some m
+                  | Some (`Sha256 h) when !sha256 = None -> sha256 := Some h
+                  | _ -> other := true)
               | _ -> other := true)
             parts;
           (* Anything unrecognised means this is not the family shape, and
              falling through beats compiling a policy we only partly understood. *)
           if !other then None
+          else if !message <> None && !sha256 <> None then
+            (* One redeemer cannot be both an exact message and a preimage. *)
+            None
           else
             match !signer with
             | None -> None
             | Some (authorized, threshold) ->
-                Some { authorized; threshold; deadline = !deadline })
+                Some
+                  { authorized; threshold; deadline = !deadline;
+                    message = !message; sha256 = !sha256 })
   | _ -> None

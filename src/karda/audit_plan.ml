@@ -94,6 +94,8 @@ let rec checked_expr_text (checked : T.checked_expr) =
       "credential'(" ^ checked_expr_text value ^ ")"
   | T.Checked_lovelace_of value ->
       "lovelace'(" ^ checked_expr_text value ^ ")"
+  | T.Checked_sha256_of value ->
+      "sha256'(" ^ checked_expr_text value ^ ")"
   | T.Checked_equality_each (left, right) ->
       "(" ^ checked_expr_text left ^ " = " ^ checked_expr_text right ^ ")"
   | T.Checked_equality (left, right) ->

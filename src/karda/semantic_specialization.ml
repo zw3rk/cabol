@@ -442,6 +442,8 @@ let rec normalize_expr aliases (expression : T.checked_expr) =
         T.Checked_array_literal (List.map (normalize_expr aliases) values)
     | T.Checked_name actual -> T.Checked_name (canonical_name aliases actual)
     | T.Checked_int_each value -> T.Checked_int_each (normalize_expr aliases value)
+    | T.Checked_sha256_of value ->
+        T.Checked_sha256_of (normalize_expr aliases value)
     | T.Checked_credential_each value ->
         T.Checked_credential_each (normalize_expr aliases value)
     | T.Checked_lovelace_of value ->

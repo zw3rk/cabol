@@ -42,6 +42,7 @@ and expr =
   | Int_each of expr located
   | Credential_each of expr located
   | Lovelace_of of expr located
+  | Sha256_of of expr located
   | Generic_each of string located * expr located list
   | Equality_each of expr located * expr located
   | Mask_where of expr located * expr located

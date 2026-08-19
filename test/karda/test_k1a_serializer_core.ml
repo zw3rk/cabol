@@ -21,6 +21,7 @@ type sexpr =
   | Int_each of sexpr
   | Credential_each of sexpr
   | Lovelace_of of sexpr
+  | Sha256_of of sexpr
   | Generic_each of string * sexpr list
   | Equality_each of sexpr * sexpr
   | Mask_where of sexpr * sexpr
@@ -45,6 +46,7 @@ let rec semantic expression =
   | S.Int_each value -> Int_each (semantic value)
   | S.Credential_each value -> Credential_each (semantic value)
   | S.Lovelace_of value -> Lovelace_of (semantic value)
+  | S.Sha256_of value -> Sha256_of (semantic value)
   | S.Generic_each (function_name, values) ->
       Generic_each (function_name.S.node, List.map semantic values)
   | S.Equality_each (left, right) -> Equality_each (semantic left, semantic right)

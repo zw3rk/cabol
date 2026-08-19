@@ -360,6 +360,7 @@ let rec semantic_expr (expression : KS.expr KS.located) =
   | KS.Int_each value -> Semantic_reduction (semantic_expr value)
   | KS.Credential_each value -> Semantic_reduction (semantic_expr value)
   | KS.Lovelace_of value -> Semantic_reduction (semantic_expr value)
+  | KS.Sha256_of value -> Semantic_reduction (semantic_expr value)
   | KS.Equality_each (left, right) ->
       Semantic_membership (semantic_expr left, semantic_expr right)
   | KS.Mask_where (source, mask) ->
