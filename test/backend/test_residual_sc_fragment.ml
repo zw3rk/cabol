@@ -3363,6 +3363,129 @@ let test_datum_bound_is_purpose_gated _ =
           { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
             lovelace_need = 0 }))
 
+(** Redeemer binding, and the asymmetry with the datum.
+
+    The redeemer is ScriptContext field 1, present for every purpose, so
+    binding it needs no S-02 gate — and that is worth pinning, because the
+    datum route deliberately does carry one. A rule of "reading an argument
+    implies a Spending gate" would be wrong here and would make every
+    redeemer-reading minting policy unstateable.
+
+    The policy: the redeemer names a beneficiary who must sign. Nothing about
+    it is fixed at compile time, so the same artifact answers differently for
+    different redeemers. *)
+let redeemer_bound_signer ?(purpose = F.Guard_spending) () =
+  let sc = scope () in
+  F.with_redeemer_value ~purpose ~scope:sc ~context_var:"ctx"
+    ~element:F.Datum_bytes
+    ~site:(site "redeemer-value" 96) ~reject:"redeemer unreadable"
+    ~body:(fun who ->
+      let done_f = get (F.unit_success ~scope:sc ~site:(site "rd-finish" 97)) in
+      F.signer_present_bound ~scope:sc ~context_var:"ctx" ~pkh_var:who
+        ~site:(site "rd-signer" 98) ~reject:"the named key did not sign"
+        ~success:done_f)
+
+(** Substitute the ScriptContext redeemer (field 1) for a byte string. *)
+let with_redeemer_bytes text = function
+  | U.Constr (tag, fields) ->
+      U.Constr
+        ( tag,
+          List.mapi
+            (fun i f -> if i = 1 then U.B (Bytes.of_string text) else f)
+            fields )
+  | other -> other
+
+let test_redeemer_bound_signer _ =
+  let fragment = get (redeemer_bound_signer ()) in
+  let arts, _ = assert_artifacts fragment "redeemer_bound.uplc" in
+  assert_bool "no key is baked into the artifact"
+    (not (uplc_contains arts "62656e"));
+  let spending ~signatories =
+    vesting_context ~beneficiary:"unused" ~deadline:0 ~signatories
+      ~validity_lower:2000
+  in
+  assert_success_eval arts (with_redeemer_bytes "ben" (spending ~signatories:[ "ben" ]));
+  assert_failure_eval arts (with_redeemer_bytes "ben" (spending ~signatories:[ "cust" ]));
+  (* Same artifact, different redeemer: now cust is the one who must sign. *)
+  assert_success_eval arts (with_redeemer_bytes "cust" (spending ~signatories:[ "cust" ]));
+  assert_failure_eval arts (with_redeemer_bytes "cust" (spending ~signatories:[ "ben" ]))
+
+(** The redeemer route takes its purpose from the caller.
+
+    The same legs built with [Guard_minting] accept the Minting context that
+    the Spending build rejects, and vice versa. That is the point of making
+    the parameter mandatory: the redeemer is readable under every purpose, so
+    which one this script is for is a fact about the program, not something
+    the backend can work out.
+
+    Inner legs may record guards of their own — [signer_present] records
+    Spending — but the outermost explicit declaration is the one that survives
+    composition, which the next test pins. *)
+let test_redeemer_purpose_comes_from_the_caller _ =
+  let minting =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ "ben" ]
+      (Cabol_kernel.Sc_fixture.Minting
+         { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
+           lovelace_need = 0 })
+  in
+  let spending =
+    vesting_context ~beneficiary:"unused" ~deadline:0 ~signatories:[ "ben" ]
+      ~validity_lower:2000
+  in
+  (* Redeemer binding alone, accepting: the only decision is the purpose. *)
+  let build purpose =
+    let sc = scope () in
+    get
+      (F.with_redeemer_value ~purpose ~scope:sc ~context_var:"ctx"
+         ~element:F.Datum_bytes ~site:(site "rp-value" 99)
+         ~reject:"redeemer unreadable"
+         ~body:(fun _ -> F.unit_success ~scope:sc ~site:(site "rp-finish" 100)))
+  in
+  let spend_arts, _ =
+    assert_artifacts (build F.Guard_spending) "redeemer_purpose_spend.uplc"
+  in
+  assert_success_eval spend_arts (with_redeemer_bytes "ben" spending);
+  assert_failure_eval spend_arts (with_redeemer_bytes "ben" minting);
+  let mint_arts, _ =
+    assert_artifacts (build F.Guard_minting) "redeemer_purpose_mint.uplc"
+  in
+  assert_success_eval mint_arts (with_redeemer_bytes "ben" minting);
+  assert_failure_eval mint_arts (with_redeemer_bytes "ben" spending)
+
+(** The outermost declared purpose is the program's purpose.
+
+    [signer_present] records a Spending guard of its own, so the obvious worry
+    is that any program containing a signature check is forced to Spending and
+    a minting policy that requires a signature becomes unstateable. It is not:
+    [finish] keeps the outermost explicit guard and lets inner ones be
+    inherited over, so a redeemer binding declared [Guard_minting] carries the
+    whole composition.
+
+    That is the correct rule rather than a lucky one. TxInfo.signatories is
+    purpose-neutral, so a signature check has no business dictating purpose;
+    and a datum walk nested under a Minting declaration still fails closed on
+    its own, because a Minting ScriptInfo has no datum to read. The outermost
+    declaration is the one the author wrote, and it wins. *)
+let test_outermost_purpose_wins _ =
+  let fragment = get (redeemer_bound_signer ~purpose:F.Guard_minting ()) in
+  let arts, _ = assert_artifacts fragment "outermost_purpose.uplc" in
+  let minting ~signatories =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories
+      (Cabol_kernel.Sc_fixture.Minting
+         { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
+           lovelace_need = 0 })
+  in
+  (* A minting policy that requires the signature its redeemer names. *)
+  assert_success_eval arts
+    (with_redeemer_bytes "ben" (minting ~signatories:[ "ben" ]));
+  assert_failure_eval arts
+    (with_redeemer_bytes "ben" (minting ~signatories:[ "cust" ]));
+  (* Same artifact, and the Spending context it was not declared for. *)
+  assert_failure_eval arts
+    (with_redeemer_bytes "ben"
+       (vesting_context ~beneficiary:"unused" ~deadline:0
+          ~signatories:[ "ben" ] ~validity_lower:2000))
+
 let suite =
   "residual_sc_fragment"
   >::: [ "validation is total" >:: test_validation_total;
@@ -3419,6 +3542,10 @@ let suite =
          "datum-bound route is purpose gated"
          >:: test_datum_bound_is_purpose_gated;
          "datum-bound composes with a literal leg"
-         >:: test_datum_bound_with_literal_cosigner ]
+         >:: test_datum_bound_with_literal_cosigner;
+         "redeemer-bound signer" >:: test_redeemer_bound_signer;
+         "redeemer purpose comes from the caller"
+         >:: test_redeemer_purpose_comes_from_the_caller;
+         "outermost declared purpose wins" >:: test_outermost_purpose_wins ]
 
 let () = run_test_tt_main suite

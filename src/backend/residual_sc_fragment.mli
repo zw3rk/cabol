@@ -223,6 +223,51 @@ val with_datum_field :
   body:(string -> (fragment, error) result) ->
   (fragment, error) result
 
+(** {1 Binding the redeemer}
+
+    The redeemer is ScriptContext field 1. Unlike the datum it needs no
+    purpose gate: every script has a redeemer whatever it runs for, whereas a
+    datum exists only for Spending.
+
+    Two entry points, because a redeemer is not always a record — FC02's is a
+    bare byte string, FC06's a bare preimage — and demanding a field index
+    would make that common case unstateable. Both decode rather than assume,
+    so a redeemer of the wrong shape fails closed. *)
+
+(** [purpose] is required on both entry points and never defaulted: the
+    redeemer exists under every purpose, so this route cannot infer one, and a
+    context-reading program with no declared purpose is the S-02 defect
+    itself. The datum route needs no such parameter because a datum implies
+    Spending.
+
+    The binder [with_redeemer_value] / [with_redeemer_field] introduces,
+    computable before the call. Prefer the name handed to [body]. *)
+val redeemer_field_binder : scope:scope -> site:site -> index:int -> string
+
+(** Bind the redeemer itself, decoded at [element], for a redeemer that is a
+    bare value rather than a record. *)
+val with_redeemer_value :
+  purpose:guard_purpose ->
+  scope:scope ->
+  context_var:string ->
+  element:datum_element ->
+  site:site ->
+  reject:string ->
+  body:(string -> (fragment, error) result) ->
+  (fragment, error) result
+
+(** Bind field [index] of a record redeemer, decoded at [element]. *)
+val with_redeemer_field :
+  purpose:guard_purpose ->
+  scope:scope ->
+  context_var:string ->
+  index:int ->
+  element:datum_element ->
+  site:site ->
+  reject:string ->
+  body:(string -> (fragment, error) result) ->
+  (fragment, error) result
+
 (** {!signer_present} with the key read from a bound variable holding decoded
     bytes, rather than from a literal. *)
 val signer_present_bound :

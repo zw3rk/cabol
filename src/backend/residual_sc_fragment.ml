@@ -2138,6 +2138,153 @@ let with_datum_field ~scope ~context_var ~index ~element ~site ~reject ~body =
            { guard_context_var = context_var; guard_site = site;
              guard_reject = reject; guard_purpose = Guard_spending })
 
+(** {1 Binding the redeemer}
+
+    The redeemer is ScriptContext field 1 and needs no purpose gate of its
+    own: every script has one, whatever it is being run for. That is the only
+    real difference from the datum, which exists only for Spending and so
+    drags the S-02 gate along with it.
+
+    Two entry points because a redeemer is not always a record. FC02's is a
+    bare byte string and FC06's a bare preimage, so demanding a constructor
+    field index would make the common case unstateable; a redeemer that IS a
+    record needs the index. Both decode rather than assume, so a redeemer of
+    the wrong shape fails closed. *)
+
+let redeemer_binder_role = "redeemer_value"
+
+let redeemer_field_binder ~scope ~site ~index =
+  binder_name ~scope ~site ~role:redeemer_binder_role ~index
+
+(** Walk ScriptContext to its redeemer field and hand the raw Data binder to
+    [k]. Shared by both redeemer entry points. *)
+let redeemer_prelude b ~sp ~context_var n =
+  let* uc_k = n "ctx_uc_k" in
+  let* pair = n "ctx_pair" in
+  let* snd_k = n "ctx_snd_k" in
+  let* fields = n "ctx_fields" in
+  let* tail_k = n "redeemer_tail_k" in
+  let* tail = n "redeemer_tail" in
+  let* raw_k = n "redeemer_raw_k" in
+  let* raw = n "redeemer_raw" in
+  ignore b;
+  Ok
+    ( raw,
+      fun inner ->
+        Cps_builder.letcont sp uc_k [ pair ]
+          (Cps_builder.letcont sp snd_k [ fields ]
+             (Cps_builder.letcont sp tail_k [ tail ]
+                (Cps_builder.letcont sp raw_k [ raw ] inner
+                   (Cps_builder.prim sp C.PHeadList [ v sp tail ] raw_k))
+                (Cps_builder.prim sp C.PTailList [ v sp fields ] tail_k))
+             (Cps_builder.prim sp C.PSndPair [ v sp pair ] snd_k))
+          (Cps_builder.prim sp C.PUnConstrData [ v sp context_var ] uc_k) )
+
+(** Bind the redeemer itself, decoded at [element].
+
+    For a redeemer that is a bare value rather than a record: FC02 compares
+    one against a message, FC06 hashes one.
+
+    [purpose] is required and never defaulted. The redeemer exists under every
+    purpose, so unlike the datum this route cannot infer one — and a
+    context-reading program that declares no purpose is exactly the S-02
+    defect, a residual that accepts whatever it is run as. Making the caller
+    say which one keeps that a decision rather than an omission. *)
+let with_redeemer_value ~purpose ~scope ~context_var ~element ~site ~reject
+    ~body =
+  let* () = validate_scope scope in
+  let* () = validate_context context_var in
+  let* () = validate_site site in
+  let* () = validate_message "reject" reject in
+  let bound = redeemer_field_binder ~scope ~site ~index:0 in
+  let* success = body bound in
+  let* b = builder ~scope ~context_var ~success [ site ] in
+  let sp = span site in
+  let n role = fresh b ~role:("redeemer_bind_" ^ role) ~index:0 site in
+  let* raw, wrap = redeemer_prelude b ~sp ~context_var n in
+  let* value_k = n "value_k" in
+  let* value_name =
+    bind_downstream_name b ~role:redeemer_binder_role ~index:0 site
+  in
+  let* () =
+    if String.equal value_name bound then Ok ()
+    else
+      error ~code:"A4G-E-REDEEMER-BINDER"
+        "redeemer binder name disagreed with the reserved name"
+  in
+  let decode =
+    match element with Datum_int -> C.PUnIData | Datum_bytes -> C.PUnBData
+  in
+  let body_term =
+    wrap
+      (Cps_builder.letcont sp value_k [ value_name ] success.body
+         (Cps_builder.prim sp decode [ v sp raw ] value_k))
+  in
+  Ok
+    (finish b body_term
+       ~spending_guard:
+         { guard_context_var = context_var; guard_site = site;
+           guard_reject = reject; guard_purpose = purpose })
+
+(** Bind field [index] of a record redeemer, decoded at [element]. *)
+let with_redeemer_field ~purpose ~scope ~context_var ~index ~element ~site
+    ~reject ~body =
+  let* () = validate_scope scope in
+  let* () = validate_context context_var in
+  let* () = validate_site site in
+  let* () = validate_message "reject" reject in
+  if index < 0 then
+    error ~code:"A4G-E-REDEEMER-INDEX"
+      (Printf.sprintf "redeemer field index must not be negative, got %d" index)
+  else
+    let bound = redeemer_field_binder ~scope ~site ~index in
+    let* success = body bound in
+    let* b = builder ~scope ~context_var ~success [ site ] in
+    let sp = span site in
+    let n role = fresh b ~role:("redeemer_bind_" ^ role) ~index site in
+    let* raw, wrap = redeemer_prelude b ~sp ~context_var n in
+    let* r_uc_k = n "rd_uc_k" in
+    let* r_pair = n "rd_pair" in
+    let* r_snd_k = n "rd_snd_k" in
+    let* r_fields = n "rd_fields" in
+    let* field_list_k = n "rd_field_list_k" in
+    let* field_list = n "rd_field_list" in
+    let* field_data_k = n "rd_field_data_k" in
+    let* field_data = n "rd_field_data" in
+    let* value_k = n "rd_value_k" in
+    let* value_name =
+      bind_downstream_name b ~role:redeemer_binder_role ~index site
+    in
+    let* () =
+      if String.equal value_name bound then Ok ()
+      else
+        error ~code:"A4G-E-REDEEMER-BINDER"
+          "redeemer binder name disagreed with the reserved name"
+    in
+    let* to_field = tails b site ~from_var:r_fields ~n:index ~k:field_list_k in
+    let decode =
+      match element with Datum_int -> C.PUnIData | Datum_bytes -> C.PUnBData
+    in
+    let body_term =
+      wrap
+        (Cps_builder.letcont sp r_uc_k [ r_pair ]
+           (Cps_builder.letcont sp r_snd_k [ r_fields ]
+              (Cps_builder.letcont sp field_list_k [ field_list ]
+                 (Cps_builder.letcont sp field_data_k [ field_data ]
+                    (Cps_builder.letcont sp value_k [ value_name ] success.body
+                       (Cps_builder.prim sp decode [ v sp field_data ] value_k))
+                    (Cps_builder.prim sp C.PHeadList [ v sp field_list ]
+                       field_data_k))
+                 to_field)
+              (Cps_builder.prim sp C.PSndPair [ v sp r_pair ] r_snd_k))
+           (Cps_builder.prim sp C.PUnConstrData [ v sp raw ] r_uc_k))
+    in
+    Ok
+      (finish b body_term
+         ~spending_guard:
+           { guard_context_var = context_var; guard_site = site;
+             guard_reject = reject; guard_purpose = purpose })
+
 let dispatch_redeemer_int ~scope ~context_var ~projection_site ~first_tag
     ~first_branch_site ~(first_branch : fragment) ~second_tag
     ~second_branch_site ~(second_branch : fragment) ~dispatch_site ~reject =
