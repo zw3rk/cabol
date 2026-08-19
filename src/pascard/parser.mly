@@ -36,8 +36,19 @@ let nest_case scrut arms otherwise =
   in
   nest arms
 
+(** One [params] item: a bare context parameter ([ctx]) or a typed datum
+    binding ([Datum: VestingDatum]). The datum binding is surface-only —
+    the compiled residual reads the datum out of the ScriptContext, so the
+    datum parameter never becomes a runtime program parameter. *)
+type param_spec =
+  | Bare_param of string
+  | Typed_datum of string * string
+
 type hdr =
-  | HParams of string list
+  | HParams of param_spec list * int
+      (** Params line items plus the line it was declared on — the typed
+          datum binding is validated once all headers are known, and the
+          diagnostic has to point back at the [params] line. *)
   | HPurpose of Cabol_kernel.Script_context.purpose
   | HRedeemer of redeemer_tag
   | HSchema of schema_decl
@@ -46,6 +57,65 @@ type hdr =
   (** PASC-4 static collection bound [bound name max_len]. *)
   (** Functions are body-stream only ([Fun] items) to avoid FUNCTION
       shift/reduce between headers and body. *)
+
+(** The typed datum binding of the current program, once headers are known:
+    parameter name, record type name, and the ordered [field:Type] layout.
+    Set by [apply_headers]; consulted by datum-field [require] sites. *)
+let current_datum : (string * string * (string * string) list) option ref =
+  ref None
+
+(** Decode element a datum field must carry for a require site to accept it.
+    Mirrors [Cabol_backend.Residual_sc_fragment.datum_element]: bytes for
+    PubKeyHash fields, int for PosixTime fields. *)
+type datum_field_element = Datum_field_bytes | Datum_field_int
+
+let datum_fail (line : int) (code : string) (msg : string) : 'a =
+  failwith (Printf.sprintf "PasCard parse: %s: line %d: %s" code line msg)
+
+(** Resolve [Datum.field] against the typed datum binding: the field must
+    exist in the declared record and carry the element the require site
+    needs. Returns the 0-based field index for the residual projection.
+    [accepts] names the require form for the wrong-type diagnostic. *)
+let datum_field_index ~(line : int) ~(datum : string) ~(field : string)
+    ~(element : datum_field_element) ~(accepts : string) : int =
+  let want =
+    match element with
+    | Datum_field_bytes -> "PubKeyHash"
+    | Datum_field_int -> "PosixTime"
+  in
+  match !current_datum with
+  | None ->
+      datum_fail line "PASC-E2203"
+        (Printf.sprintf
+           "%s.%s needs a typed datum parameter: declare one with \
+            'params %s: <Record>; …'"
+           datum field datum)
+  | Some (param, type_name, fields) ->
+      if not (String.equal datum param) then
+        datum_fail line "PASC-E2203"
+          (Printf.sprintf "%S is not the datum parameter (declared as %S)"
+             datum param)
+      else
+        let found =
+          List.find_map
+            (fun (index, (fname, ftyp)) ->
+              if String.equal fname field then Some (index, ftyp) else None)
+            (List.mapi (fun index pair -> (index, pair)) fields)
+        in
+        match found with
+        | None ->
+            datum_fail line "PASC-E2201"
+              (Printf.sprintf
+                 "record %s has no field %S (declared fields: %s)" type_name
+                 field
+                 (String.concat ", " (List.map fst fields)))
+        | Some (index, ftyp) ->
+            if String.equal ftyp want then index
+            else
+              datum_fail line "PASC-E2202"
+                (Printf.sprintf
+                   "field %s.%s has type %s, but %s reads a %s field"
+                   type_name field ftyp accepts want)
 
 let reject_duplicate_names ~(kind : string) (names : string list) : unit =
   let rec find seen = function
@@ -60,7 +130,10 @@ let reject_duplicate_names ~(kind : string) (names : string list) : unit =
   find [] names
 
 let apply_headers (hs : hdr list) =
-  let params = ref [ "ctx" ] in
+  (* No [params] line at all defaults to a single [ctx] parameter, matching
+     the pre-typed-params behavior. *)
+  let params = ref [ Bare_param "ctx" ] in
+  let params_line = ref 0 in
   let purpose = ref None in
   let redeemer = ref None in
   let schema = ref None in
@@ -70,12 +143,14 @@ let apply_headers (hs : hdr list) =
   let purpose_seen = ref false in
   let redeemer_seen = ref false in
   let schema_seen = ref false in
+  current_datum := None;
   List.iter
     (function
-      | HParams ids ->
+      | HParams (specs, line) ->
           if !params_seen then failwith "PasCard parse: duplicate params line";
           params_seen := true;
-          params := if ids = [] then [ "ctx" ] else ids
+          params_line := line;
+          params := (if specs = [] then [ Bare_param "ctx" ] else specs)
       | HPurpose p ->
           if !purpose_seen then
             failwith "PasCard parse: duplicate purpose line";
@@ -102,7 +177,44 @@ let apply_headers (hs : hdr list) =
                  name);
           bounds := (name, max_len) :: !bounds)
     hs;
-  (!params, !purpose, !redeemer, !schema, List.rev !types, List.rev !bounds)
+  let ordered_types = List.rev !types in
+  (* Typed datum binding: at most one, and its type must be a declared
+     record. Headers come in any order, so this can only be checked once
+     the whole header list is in. *)
+  (match
+     List.filter_map
+       (function
+         | Typed_datum (name, typ) -> Some (name, typ)
+         | Bare_param _ -> None)
+       !params
+   with
+  | [] -> ()
+  | (_ : string * string) :: _ :: _ ->
+      failwith
+        (Printf.sprintf
+           "PasCard parse: PASC-E2204: line %d: at most one typed datum \
+            parameter is allowed per params line"
+           !params_line)
+  | (name, typ) :: _ -> (
+      let is_wanted_record = function
+        | Record { name = rname; _ } -> String.equal rname typ
+        | Enum _ | Variant _ -> false
+      in
+      match List.find_opt is_wanted_record ordered_types with
+      | Some (Record { name = rname; fields = rfields }) ->
+          current_datum := Some (name, rname, rfields)
+      | Some _ | None ->
+          failwith
+            (Printf.sprintf
+               "PasCard parse: PASC-E2203: line %d: params %s: %S is not a \
+                declared record type (expected 'type %s record field:Type …')"
+               !params_line name typ typ)));
+  let bare_params =
+    List.filter_map
+      (function Bare_param id -> Some id | Typed_datum _ -> None)
+      !params
+  in
+  (bare_params, !purpose, !redeemer, !schema, ordered_types, List.rev !bounds)
 
 let builtins =
   [
@@ -782,7 +894,8 @@ headers:
   ;
 
 header:
-  | PARAMS ids = idents { HParams ids }
+  | PARAMS ps = param_specs
+    { HParams (ps, $startpos.Lexing.pos_lnum) }
   | PURPOSE p = purpose_tok { HPurpose p }
   | REDEEMER r = redeemer_tok { HRedeemer r }
   | TYPE name = IDENT EQ LPAREN tags = separated_nonempty_list(COMMA, IDENT)
@@ -816,6 +929,19 @@ header:
         { schema_name = name; schema_version = ver; fields }
     }
   | BOUND name = IDENT max_len = INT { HBound (name, max_len) }
+  ;
+
+(** Params items are separated by [;]. A bare item names a context
+    parameter; a [Name: Type] item binds the spending datum against a
+    declared record type ([params Datum: VestingDatum; Context]). The
+    legacy single-bare form ([params ctx]) parses as a one-item list. *)
+param_specs:
+  | ps = separated_list(SEMI, param_spec) { ps }
+  ;
+
+param_spec:
+  | id = IDENT { Bare_param id }
+  | id = IDENT COLON typ = IDENT { Typed_datum (id, typ) }
   ;
 
 purpose_tok:
@@ -987,6 +1113,43 @@ simple_require:
     { Require_cardano (Cardano_authority (tx, index)) }
   | REQUIRE_MINTS_ONE
     { Require_cardano Cardano_mints_one }
+  (** Datum-bound operands: the value is read from the spending datum at
+      run time ([params Datum: <Record>; …] + [Datum.<field>]), so one
+      compiled artifact serves every agreement. [Context.Tx.SignedBy] wants
+      a PubKeyHash (bytes) field, [Context.Validity.StartsAtOrAfter] a
+      PosixTime (integer) field; both share the token shape
+      [require Owner.Receiver(a.f)] so one production dispatches on the
+      canonical path. *)
+  | REQUIRE context = IDENT DOT owner = IDENT DOT method_name = IDENT
+    LPAREN datum = IDENT DOT field = IDENT RPAREN
+    {
+      let canonical =
+        ( String.lowercase_ascii context,
+          String.lowercase_ascii owner,
+          String.lowercase_ascii method_name )
+      in
+      let line = $startpos(datum).Lexing.pos_lnum in
+      match canonical with
+      | "context", "tx", "signedby" ->
+          let index =
+            datum_field_index ~line ~datum ~field ~element:Datum_field_bytes
+              ~accepts:"Context.Tx.SignedBy"
+          in
+          Require_cardano (Cardano_signed_by_datum (field, index))
+      | "context", "validity", "startsatorafter" ->
+          let index =
+            datum_field_index ~line ~datum ~field ~element:Datum_field_int
+              ~accepts:"Context.Validity.StartsAtOrAfter"
+          in
+          Require_cardano (Cardano_validity_datum (field, index))
+      | _ ->
+          failwith
+            (Printf.sprintf
+               "PasCard parse: line %d: unknown require path %s.%s(%s.%s) \
+                (datum-bound forms: Context.Tx.SignedBy(<datum>.<field>) | \
+                Context.Validity.StartsAtOrAfter(<datum>.<field>))"
+               line context owner datum field)
+    }
   | REQUIRE context = IDENT DOT tx = IDENT DOT method_name = IDENT
       LPAREN signer = IDENT RPAREN
     {

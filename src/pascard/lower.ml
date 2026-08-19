@@ -35,10 +35,18 @@ type cardano_plan =
       (** FC04: a MINTING validator, unlike every other plan here. Kept
           separate because its ScriptInfo purpose differs, so it cannot share
           the Spending gate the others carry. *)
-      (** FC00: no condition of its own. Distinct from an empty [Scalar],
-          which the lowering rejects as "canonical plan has no predicates",
-          and from omitting the predicate entirely, which takes the host path
-          and emits no residual (W10-D007). *)
+  | Datum_bound of {
+      beneficiary : (string * int) option;
+          (** (field name, 0-based datum index), decoded as bytes. *)
+      deadline : (string * int) option;
+          (** (field name, 0-based datum index), decoded as an integer. *)
+    }
+      (** The vesting operands are read from the V3 spending datum
+          ([Constr 0 [B beneficiary; I deadline]]) at run time instead of
+          being baked into the artifact, so one compiled script serves every
+          agreement. Kept apart from [Scalar] because its legs bind datum
+          fields rather than carry literals, and composing a literal leg
+          with a bound one is a source error, not a silent re-route. *)
 
 type lowered_program =
   | Cps of Cabol_cps.Cps_ast.program
@@ -766,6 +774,8 @@ let cardano_plan_of_predicates (predicates : Ast.cardano_predicate list) :
   let redeemer_sha256 : string option ref = ref None in
   let authority : (string * int) option ref = ref None in
   let mints_one = ref false in
+  let datum_signer : (string * int) option ref = ref None in
+  let datum_deadline : (string * int) option ref = ref None in
   let rec collect = function
     | [] -> Ok ()
     | Ast.Cardano_always_accept :: rest ->
@@ -812,9 +822,37 @@ let cardano_plan_of_predicates (predicates : Ast.cardano_predicate list) :
             with
             | Error _ as error -> error
             | Ok () -> collect rest))
+    | Ast.Cardano_signed_by_datum (field, index) :: rest -> (
+        match
+          add_once_option ~label:"datum-bound signer" datum_signer
+            (field, index)
+        with
+        | Error _ as error -> error
+        | Ok () -> collect rest)
+    | Ast.Cardano_validity_datum (field, index) :: rest -> (
+        match
+          add_once_option ~label:"datum-bound validity lower bound"
+            datum_deadline (field, index)
+        with
+        | Error _ as error -> error
+        | Ok () -> collect rest)
   in
   match collect predicates with
   | Error _ as error -> error
+  | Ok () when !datum_signer <> None || !datum_deadline <> None ->
+      if !signers <> [] || !deadline <> None || !paid <> None
+         || !threshold <> None || !authorized <> None || !always_accept
+         || !authority <> None || !mints_one || !redeemer_message <> None
+         || !redeemer_sha256 <> None
+      then
+        Error
+          "PasCard lower: datum-bound requirements compose with each other \
+           only (literal signer/validity/paid-to, threshold, redeemer, and \
+           minting legs are separate residual routes)"
+      else
+        Ok
+          (Datum_bound
+             { beneficiary = !datum_signer; deadline = !datum_deadline })
   | Ok () when !authority <> None || !mints_one ->
       if !signers <> [] || !deadline <> None || !paid <> None
          || !threshold <> None || !redeemer_message <> None

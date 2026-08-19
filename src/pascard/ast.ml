@@ -46,9 +46,16 @@ type cardano_predicate =
   | Cardano_redeemer_sha256 of string
       (** FC06: the redeemer must be a preimage of this hex digest. *)
   | Cardano_authority of string * int
-      (** FC04: this TxOutRef must be spent, which makes the mint one-shot. *)
+  (** FC04: this TxOutRef must be spent, which makes the mint one-shot. *)
   | Cardano_mints_one
-      (** FC04: the policy must mint exactly one token. *)
+  (** FC04: the policy must mint exactly one token. *)
+  | Cardano_signed_by_datum of string * int
+  (** The required signer is field [snd] (0-based) of the spending datum,
+      decoded as bytes, instead of a literal baked into the artifact. The
+      field is declared by the record named in [params <name>: <Record>]. *)
+  | Cardano_validity_datum of string * int
+  (** The validity lower bound is field [snd] (0-based) of the spending
+      datum, decoded as an integer, instead of a literal. *)
 
 type stmt =
   | Accept

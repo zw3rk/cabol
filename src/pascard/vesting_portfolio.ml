@@ -166,6 +166,13 @@ let plan_label = function
          | None -> "None"
          | Some (tx, i) -> Printf.sprintf "Some(%s,%d)" tx i)
         mints_one
+  | Lower.Datum_bound { beneficiary; deadline } ->
+      let bound = function
+        | None -> "None"
+        | Some (field, index) -> Printf.sprintf "Some(%s,%d)" field index
+      in
+      Printf.sprintf "Datum_bound(beneficiary=%s,deadline=%s)"
+        (bound beneficiary) (bound deadline)
 
 let expected_plan_label = function
   | `Claim -> "Scalar(signers=[beneficiary],deadline=1000,paid=None)"

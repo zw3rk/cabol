@@ -64,10 +64,16 @@ type cardano_plan =
       (** FC04: a MINTING validator, unlike every other plan here. Kept
           separate because its ScriptInfo purpose differs, so it cannot share
           the Spending gate the others carry. *)
-      (** FC00: no condition of its own. Distinct from an empty [Scalar],
-          which the lowering rejects as "canonical plan has no predicates",
-          and from omitting the predicate entirely, which takes the host path
-          and emits no residual (W10-D007). *)
+  | Datum_bound of {
+      beneficiary : (string * int) option;
+          (** (field name, 0-based datum index), decoded as bytes. *)
+      deadline : (string * int) option;
+          (** (field name, 0-based datum index), decoded as an integer. *)
+    }
+      (** The vesting operands are read from the V3 spending datum
+          ([Constr 0 [B beneficiary; I deadline]]) at run time instead of
+          being baked into the artifact, so one compiled script serves every
+          agreement. Datum-bound legs compose with each other only. *)
 
 type lowered_program =
   | Cps of Cabol_cps.Cps_ast.program
