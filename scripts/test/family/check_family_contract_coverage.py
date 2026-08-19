@@ -837,7 +837,11 @@ def equality_check(manifest, src):
     for path, _, _, _, _ in src:
         actual.setdefault(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), []).append(path)
     actual = {key: sorted(value) for key, value in actual.items() if len(value) > 1}; rows = manifest["equivalence_rows"]
-    if len(rows) != 8: fail("EQUALITY-COUNT")
+    # Seven, not eight: FC05's Karda cancel port used to be byte-identical to
+    # examples/karda/vault_s3_cancel.karda, and moved to canonical array syntax
+    # for L2 while the standalone example kept the vector-leg spelling. The
+    # two are legitimately different sources now, so the group dissolved.
+    if len(rows) != 7: fail("EQUALITY-COUNT")
     seen, got = set(), {}
     for n, row in enumerate(rows):
         if not isinstance(row, list) or len(row) != 4: fail("EQUALITY-WIDTH")
@@ -872,7 +876,7 @@ def check_inventory_assertion(manifest, src):
         if row[4] == "showcase": showcase[language] += 1
         else: counts[language] += 1
     expected = {"PasCard": 18, "AdaBasic": 18, "Karda": 18, "CardaLog": 18}; assertion = manifest["inventory_assertion"]
-    if assertion.get("frontend_by_language") != expected or assertion.get("frontend_total") != 126 or assertion.get("cabol_total") != 8 or assertion.get("source_total") != 134 or assertion.get("aiken_total") != 10 or assertion.get("equality_group_total") != 8 or assertion.get("implementation_total") != 36 or assertion.get("cell_total") != 32 or assertion.get("showcase_by_language") != showcase or counts != expected: fail("INVENTORY-ASSERTION")
+    if assertion.get("frontend_by_language") != expected or assertion.get("frontend_total") != 126 or assertion.get("cabol_total") != 8 or assertion.get("source_total") != 134 or assertion.get("aiken_total") != 10 or assertion.get("equality_group_total") != 7 or assertion.get("implementation_total") != 36 or assertion.get("cell_total") != 32 or assertion.get("showcase_by_language") != showcase or counts != expected: fail("INVENTORY-ASSERTION")
     if len(set(counts.values())) != 1: fail("SHARED-CORPUS-UNEQUAL")
 
 

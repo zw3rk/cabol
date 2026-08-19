@@ -286,15 +286,6 @@
     ],
     [
       "eq-04",
-      "63f3edf313ccb64944d0986953649152616395ae22d827e6eb8125fb9f6bce03",
-      "examples/family/contracts/FC05-vault-claim-cancel/karda/cancel.karda",
-      [
-        "examples/family/contracts/FC05-vault-claim-cancel/karda/cancel.karda",
-        "examples/karda/vault_s3_cancel.karda"
-      ]
-    ],
-    [
-      "eq-05",
       "5764d9f71cb76c81a0f2ef4aaf9609cd9c73948d47911a27677a150663778705",
       "examples/family/contracts/FC05-vault-claim-cancel/karda/claim.karda",
       [
@@ -303,7 +294,7 @@
       ]
     ],
     [
-      "eq-06",
+      "eq-05",
       "4384fc1c80191e77bdbe6787e8fbf6e9affe621e4edf6681de63a7c3e6f52817",
       "examples/family/contracts/FC05-vault-claim-cancel/pascard/cancel.pascard",
       [
@@ -312,7 +303,7 @@
       ]
     ],
     [
-      "eq-07",
+      "eq-06",
       "0497f7d7220b5aacd22edbd5e9c6fe509dfa5b991171a6a8379055f1f670748d",
       "examples/family/contracts/FC05-vault-claim-cancel/pascard/claim.pascard",
       [
@@ -674,7 +665,7 @@
     "aiken_total": 10,
     "cabol_total": 8,
     "cell_total": 32,
-    "equality_group_total": 8,
+    "equality_group_total": 7,
     "frontend_by_language": {
       "AdaBasic": 18,
       "CardaLog": 18,
@@ -1540,8 +1531,8 @@
     [
       "source-041",
       "examples/family/contracts/FC01-vesting/karda/claim.karda",
-      77,
-      "ef2556d6c2a1e739293e6feed93ade4ff4712ba871c5be8e55ea0a411af6be85",
+      991,
+      "99078968fa39313db34051a4cdf53cadb7cd75eaece8e0ba597f1965372bac46",
       "frontend",
       "FC01",
       [
@@ -2014,8 +2005,8 @@
     [
       "source-067",
       "examples/family/contracts/FC05-vault-claim-cancel/karda/cancel.karda",
-      118,
-      "63f3edf313ccb64944d0986953649152616395ae22d827e6eb8125fb9f6bce03",
+      655,
+      "48dfc45dd290a53be5c259860a4e331ddacbef42cade552492075ccc0250f50d",
       "frontend",
       "FC05",
       [

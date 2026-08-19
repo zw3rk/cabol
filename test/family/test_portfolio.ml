@@ -1047,7 +1047,8 @@ let test_family_cells_share_one_backend_artifact _ =
      list is what makes the L3 claim worth something. *)
   assert_equal ~printer:(String.concat ", ")
     ~msg:"contracts whose four languages emit DIFFERENT artifacts"
-    [ "FC00-always-accept"; "FC03-multisig-threshold"; "FC07-gift-simple" ]
+    [ "FC00-always-accept"; "FC03-multisig-threshold";
+      "FC05-vault-claim-cancel"; "FC07-gift-simple" ]
     (List.sort compare !differing)
 
 (** How many cells the language's OWN grammar accepts.
@@ -1087,10 +1088,13 @@ let test_cells_accepted_by_the_language_grammar _ =
   assert_equal ~printer:(String.concat ", ")
     ~msg:"cells accepted by their own language grammar (the rest reach only a line scanner)"
     (* PasCard is complete: all eight of its ports parse through Menhir.
-       PasCard, AdaBasic and CardaLog are all complete. Karda has FC00, FC03
-       and FC07 in canonical array syntax; FC00 became expressible once the
-       threshold floor was relaxed to zero, since a 0-of-N threshold is how
-       this language states "no condition" while still reading the context.
+       PasCard, AdaBasic and CardaLog are all complete. Karda has five:
+       FC00, FC01, FC03, FC05 and FC07 in canonical array syntax. FC00 needed
+       the threshold floor relaxed to zero; FC01 needed a family-policy schema
+       and recogniser plus an integer literal being allowed to take a
+       PosixTime's unit. FC02, FC04 and FC06 remain -- FC02/FC06 need a
+       redeemer projection, FC04 needs tx.mint and tx.inputs, which exist
+       nowhere.
 
        For AdaBasic the canonical parser gets first refusal on a whole-program
        Cardano policy, so grammar acceptance and compile route coincide rather
@@ -1099,7 +1103,8 @@ let test_cells_accepted_by_the_language_grammar _ =
     [ "FC00-always-accept/adabasic"; "FC00-always-accept/cardalog";
       "FC00-always-accept/karda";
       "FC00-always-accept/pascard"; "FC01-vesting/adabasic";
-      "FC01-vesting/cardalog"; "FC01-vesting/pascard";
+      "FC01-vesting/cardalog";
+      "FC01-vesting/karda"; "FC01-vesting/pascard";
       "FC02-hello-owner/adabasic"; "FC02-hello-owner/cardalog";
       "FC02-hello-owner/pascard"; "FC03-multisig-threshold/adabasic";
       "FC03-multisig-threshold/cardalog"; "FC03-multisig-threshold/karda";
@@ -1107,6 +1112,7 @@ let test_cells_accepted_by_the_language_grammar _ =
       "FC04-nft-mint-one-shot/cardalog"; "FC04-nft-mint-one-shot/pascard";
       "FC05-vault-claim-cancel/adabasic";
       "FC05-vault-claim-cancel/cardalog";
+      "FC05-vault-claim-cancel/karda";
       "FC05-vault-claim-cancel/pascard"; "FC06-htlc-hashlock/adabasic";
       "FC06-htlc-hashlock/cardalog"; "FC06-htlc-hashlock/pascard";
       "FC07-gift-simple/adabasic"; "FC07-gift-simple/cardalog";

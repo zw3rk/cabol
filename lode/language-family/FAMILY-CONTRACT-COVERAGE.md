@@ -12,7 +12,7 @@ All 32 family cells remain declared L0. This census does not prove source review
 - Language showcases (native demos, legitimately unequal): PasCard 37, AdaBasic 10, Karda 2, CardaLog 5.
 - Frontend sources total: 126.
 - CABOL references: 8; Aiken references: 10; total source rows: 134.
-- Equality groups: 8; implementations: 36; cells: 32.
+- Equality groups: 7; implementations: 36; cells: 32.
 
 ## Semantic kernel
 

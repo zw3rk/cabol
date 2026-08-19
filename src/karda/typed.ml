@@ -337,20 +337,49 @@ let rec infer ?(names = []) ?resolve_name schema expression =
                   (Printf.sprintf
                      "membership requires String in PaymentKeyHash[signer], got %s in %s"
                      (string_of_type left) (string_of_type right))))
-  | Syntax.Greater_equal (left, right) ->
-      (match infer ~names ?resolve_name schema left,
-             infer ~names ?resolve_name schema right with
+  | Syntax.Greater_equal (left_source, right_source) ->
+      (match infer ~names ?resolve_name schema left_source,
+             infer ~names ?resolve_name schema right_source with
        | Error error, _ | _, Error error -> Error error
        | Ok left, Ok right ->
-           (match left.typ, right.typ with
-            | Scalar Integer, Scalar Integer
-            | Scalar Lovelace, Scalar Lovelace
-            | Scalar Posix_time, Scalar Posix_time ->
-                Ok { source; typ = Scalar Boolean;
-                     form = Checked_greater_equal (left, right) }
-            | _ ->
-                error ~code:"KARD-E2013" expression
-                  "greater-equal requires matching scalar Integer, Lovelace, or PosixTime operands"))
+           (* Lovelace and PosixTime are UNITS, not widths. Every integer here
+              is arbitrary precision -- Karda literals, CPS values and the
+              emitted UPLC are all Z.t -- so the distinction exists to stop
+              `lovelace >= posixtime`, which is nonsense, not to bound a range.
+
+              A literal carries no unit, so it may take the unit of the other
+              operand. That is what lets a family port say
+              `tx.validity.from >= 1000`: the policy IS a constant deadline, and
+              writing it as `>= datum.deadline` to satisfy the checker would
+              change what the contract means. Two PROJECTIONS of different
+              units still do not compare.
+
+              Narrowing to a host int happens later at lowering, guarded by
+              fits_int with a located "outside the host integer domain" error,
+              so an out-of-range literal is refused with a diagnostic rather
+              than wrapping. *)
+           let is_literal = function
+             | { Syntax.node = Syntax.Integer_literal _; _ } -> true
+             | _ -> false
+           in
+           let compatible =
+             match (left.typ, right.typ) with
+             | Scalar Integer, Scalar Integer
+             | Scalar Lovelace, Scalar Lovelace
+             | Scalar Posix_time, Scalar Posix_time ->
+                 true
+             | Scalar Integer, Scalar (Lovelace | Posix_time) ->
+                 is_literal left_source
+             | Scalar (Lovelace | Posix_time), Scalar Integer ->
+                 is_literal right_source
+             | _ -> false
+           in
+           if compatible then
+             Ok { source; typ = Scalar Boolean;
+                  form = Checked_greater_equal (left, right) }
+           else
+             error ~code:"KARD-E2013" expression
+               "greater-equal requires matching scalar Integer, Lovelace, or PosixTime operands (an integer literal may take the unit of the other operand)")
   | Syntax.Boolean_and (left, right) ->
       (match infer ~names ?resolve_name schema left,
              infer ~names ?resolve_name schema right with

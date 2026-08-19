@@ -207,9 +207,23 @@ let test_type_adversarial _ =
     (fun source -> assert_type_error "KARD-E2015" source)
     [ "lovelace' datum.amount"; "lovelace' datum.deadline";
       "lovelace' tx.outputs.value"; "lovelace' 1" ];
+  (* Unit discipline, not width. Lovelace and PosixTime differ so that
+     `lovelace >= posixtime` is refused; every integer here is arbitrary
+     precision, so a LITERAL carries no unit and may take the other operand's.
+     `datum.amount >= 1` is therefore legal now, while every projection-to-
+     projection mismatch below is still an error. *)
+  (match T.check_expr ~schema:(schema ()) (expression "datum.amount >= 1") with
+   | Ok { typ = T.Scalar T.Boolean; _ } -> ()
+   | Ok checked ->
+       assert_failure
+         ("literal against Lovelace should be Boolean, got "
+        ^ T.string_of_type checked.typ)
+   | Error error ->
+       assert_failure
+         ("literal against Lovelace should be accepted: " ^ T.string_of_error error));
   List.iter
     (fun source -> assert_type_error "KARD-E2013" source)
-    [ "datum.amount >= 1"; "datum.deadline >= datum.amount";
+    [ "datum.deadline >= datum.amount";
       "tx.outputs.value >= datum.amount";
       "datum.deadline >= tx.outputs.value" ];
   (match T.check_expr ~schema:(schema ())
