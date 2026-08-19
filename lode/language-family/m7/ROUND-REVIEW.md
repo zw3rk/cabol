@@ -163,3 +163,59 @@ becomes a runtime parameter, which is worth knowing when reading the source.
    datum-binding legs are not source-mapped and the Wirth pretty-printer
    refuses to round-trip a datum-bound program rather than emit something
    unparseable. Honest, and a real limit on this route's L2 story.
+
+## CardaLog — accepted (commit 8d5462bd)
+
+Verified by the controller: `make test-cardalog` green, `make test` exit 0
+with census PASS after merging, ACL clean (`src/cardalog`,
+`test/cardalog` only).
+
+```prolog
+datum(beneficiary(B)::bytes, deadline(D)::int).
+tx_signed_by(B).
+tx_lower_bound(D).
+:- residual_sc.
+```
+
+Two deliberate refinements over the proposal, both good. The `::bytes` /
+`::int` annotations exist because the backend decode has to be chosen at
+compile time, and CardaLog's main surface already annotates with `::`, so
+this reads natively and sharpens the wrong-type diagnostic. Uppercase-initial
+variables follow Datalog convention, and lowercase operands keep their literal
+reading — so an uppercase operand in a program with no `datum(...)` fact still
+reads as a literal and pre-existing programs are untouched.
+
+A declaration on its own, with no legs, is a valid shape gate: it enforces the
+spending purpose and the datum shape and accepts a well-formed context. That
+falls out of the design rather than being bolted on, and the lane noticed it
+was load-bearing rather than incidental.
+
+The lane also reported a bug of its own making: its first attempt reversed the
+field list, so the beneficiary read field 1 and the artifact decoded the
+deadline integer as bytes. The compile-once test caught it immediately. Worth
+recording because it is evidence the required test shape does the work it was
+asked to do — an outcome-only test with per-case recompilation would very
+likely have hidden it.
+
+### Backend finding: each binding re-walks the context, and here is the cost
+
+`with_datum_field` walks ScriptContext to ScriptInfo to Maybe to datum once
+per declared field, so a two-field datum pays that prefix twice. The lane
+suggested a `with_datum_fields` variant that walks once and binds several.
+
+Measured rather than estimated, same policy at O3, flat-encoded bytes:
+
+| program | flat bytes | delta |
+|---|---|---|
+| both operands literal | 1,183 | — |
+| one bound field | 1,266 | +83 |
+| two bound fields | 1,341 | +158 |
+
+So binding costs 83 bytes for the first field and 75 for the second, and the
+duplicated walk is most of that second 75 — about 5.6% of the finished
+program. The lane's "roughly halve the datum cost" is about right: 158 would
+become something near 90.
+
+Real, quantified, and not urgent. Recorded as a follow-up rather than fixed
+in this round: a multi-field variant is a better shape once a contract needs
+more than two fields, and nothing in the family corpus does yet.
