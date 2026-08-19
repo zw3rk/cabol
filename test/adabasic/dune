@@ -240,3 +240,11 @@
       %{dep:../../examples/adabasic/identity/recovery_vault_fc05.abas}
        (setenv OUNIT_RUNNER sequential
         (run %{test}))))))))
+
+(test
+ (name test_a4j_datum_bound)
+ (modules test_a4j_datum_bound)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
