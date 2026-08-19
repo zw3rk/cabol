@@ -69,3 +69,43 @@ produce that pair, which is the whole point.
    `datum.deadline` used where a signer is expected surfaces as E2001
    "unknown projection" rather than a type error. Located, so the route still
    qualifies, but the code misdescribes the fault. Follow-up.
+
+## AdaBasic — accepted (commit 07e14bb9)
+
+Verified by the controller: `test_a4j_datum_bound.exe` 6/6, and `make test`
+exit 0 with census PASS after merging. Only `src/adabasic` and
+`test/adabasic` were touched.
+
+Syntax landed as proposed, with the declaration given a sharper meaning than
+the work order specified: the element kind pins the field index, so `KEYHASH`
+binds field 0 and `TIME` binds field 1 of `Constr 0 [B; I]`. Either may be
+declared alone, at most one of each, and declaration order does not matter.
+Literal legs still compose — a literal `HAS_SIGNER cust` beside
+`HAS_SIGNER DATUM.beneficiary` requires both signatures.
+
+The lane found a routing hazard worth recording: the canonical parser's
+`HAS_SIGNER` / `VALUE_PAID_TO` arms would have taken `DATUM.beneficiary` for
+a literal signer name before the scanner that owns the declaration ever saw
+it. `surface.ml` now refuses DATUM-operands in those two arms so such sources
+fall through to the scanner and get a located error. That is the same
+canonical-route-is-more-permissive-than-the-scanner shape this lane has been
+caught by before.
+
+### Its test was better than the substrate's, and has been adopted
+
+`no-beneficiary-baked-into-artifact` asserts that the bytes of `ben`
+(`62656e`) and `cust` (`63757374`) do not occur anywhere in the emitted UPLC,
+and that `equalsByteString` does — a direct statement of "nothing is baked
+in". The outcome matrix alone would still pass if a constant were embedded
+and simply never matched, so this is the stronger property. It has been
+copied into `test/backend/test_residual_sc_fragment.ml` so every lane
+inherits the standard rather than only the one that thought of it.
+
+### Backend API findings from this lane
+
+No misfits. Three notes, all accepted as accurate: the binder-in-scope
+callback removed any need for `datum_field_binder` precomputation; the
+automatic S-02 gate made the Minting rejection free; and `index` plus
+`datum_element` can name datum shapes the current `Sc_fixture` cannot build,
+so if the datum ever grows past `Constr 0 [B; I]` a shape-naming helper would
+stop four lanes hand-pinning indices separately.

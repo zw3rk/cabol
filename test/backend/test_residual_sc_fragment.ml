@@ -3228,9 +3228,31 @@ let vesting_context ~beneficiary ~deadline ~signatories ~validity_lower =
          deadline_posix_ms = deadline; lovelace_have = 0; lovelace_need = 0;
          datum_beneficiary = beneficiary })
 
+(** Substring search over the emitted UPLC text. *)
+let uplc_contains (arts : Backend_artifacts.t) needle =
+  let hay = arts.Backend_artifacts.uplc_text in
+  let nh = String.length hay and nn = String.length needle in
+  let rec scan i =
+    if i + nn > nh then false
+    else if String.sub hay i nn = needle then true
+    else scan (i + 1)
+  in
+  nn = 0 || scan 0
+
 let test_datum_bound_vesting _ =
   let fragment = get (datum_bound_vesting ()) in
   let arts, _ = assert_artifacts fragment "datum_bound_vesting.uplc" in
+  (* The direct statement of "nothing is baked in", adopted from the AdaBasic
+     lane, which tested this better than this suite originally did: the
+     beneficiary bytes must not appear in the artifact at all, and the
+     comparison must be a live one. Outcome tests alone would still pass if a
+     constant were embedded and merely never matched. *)
+  assert_bool "the signer comparison must be live"
+    (uplc_contains arts "equalsByteString");
+  assert_bool "\"ben\" must not be baked into the artifact"
+    (not (uplc_contains arts "62656e"));
+  assert_bool "\"cust\" must not be baked into the artifact"
+    (not (uplc_contains arts "63757374"));
   (* One artifact from here on; only the datum and the transaction change. *)
   assert_success_eval arts
     (vesting_context ~beneficiary:"ben" ~deadline:1000 ~signatories:[ "ben" ]
