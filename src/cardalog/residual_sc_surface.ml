@@ -41,7 +41,9 @@ type parse_result =
   | Residual of leg list
   | Residual_count of signer_count
   | Residual_mint of mint_facts
-  | Residual_error of string
+  | Residual_error of string * int option
+      (** Message plus the 1-based source line it is about, when the failure
+          is about a particular line. *)
 
 let decode_hex (value : string) : bytes option =
   let n = String.length value in
@@ -220,8 +222,12 @@ let parse_signer_count_surface lines =
   let count = ref None in
   let has_goal = ref false in
   let err = ref None in
+  (* Guarded on [!err = None] throughout, so the last line examined is the
+     one that failed. *)
+  let err_line = ref None in
   List.iter
-    (fun line ->
+    (fun (lineno, line) ->
+      if !err = None then err_line := Some lineno;
       if !err = None then
         if is_count_candidate line then
           (match parse_signer_count_fact line with
@@ -251,27 +257,32 @@ let parse_signer_count_surface lines =
                  line))
     lines;
   match (!err, !count, !has_goal) with
-  | Some msg, _, _ -> Residual_error msg
+  | Some msg, _, _ -> Residual_error (msg, !err_line)
   | None, None, _ ->
-      Residual_error "residual SC surface: missing tx_signer_count fact"
+      Residual_error ("residual SC surface: missing tx_signer_count fact", None)
   | None, Some _, false ->
-      Residual_error "residual SC surface: tx_signer_count requires :- residual_sc."
+      Residual_error
+        ("residual SC surface: tx_signer_count requires :- residual_sc.", None)
   | None, Some fact, true -> Residual_count fact
 
 let parse_legs (src : string) : parse_result =
+  (* Numbered so a rejection can name a line; comment and blank filtering
+     makes list position meaningless as a location. *)
   let lines =
     src |> String.split_on_char '\n'
-    |> List.map String.trim
-    |> List.filter (fun s ->
+    |> List.mapi (fun index text -> (index + 1, String.trim text))
+    |> List.filter (fun (_, s) ->
            s <> ""
-           && not
-                (String.length s > 0 && (s.[0] = '%' || s.[0] = '#')))
+           && not (String.length s > 0 && (s.[0] = '%' || s.[0] = '#')))
   in
   let has_residual_intent =
-    List.exists (fun line -> is_residual_goal line || is_tx_candidate line) lines
+    List.exists
+      (fun (_, line) -> is_residual_goal line || is_tx_candidate line)
+      lines
   in
   if not has_residual_intent then Not_residual
-  else if List.exists is_count_candidate lines then parse_signer_count_surface lines
+  else if List.exists (fun (_, line) -> is_count_candidate line) lines then
+    parse_signer_count_surface lines
   else
   let legs = ref [] in
   let hit = ref false in
@@ -287,6 +298,7 @@ let parse_legs (src : string) : parse_result =
   let has_validity = ref false in
   let has_paid = ref false in
   let err = ref None in
+  let err_line = ref None in
   let statement_body line =
     let s = String.trim line in
     let n = String.length s in
@@ -297,7 +309,8 @@ let parse_legs (src : string) : parse_result =
       else Some body
   in
   List.iter
-    (fun line ->
+    (fun (lineno, line) ->
+      if !err = None then err_line := Some lineno;
       if !err = None then
         let low = String.lowercase_ascii line in
         if is_residual_goal line
@@ -491,7 +504,7 @@ let parse_legs (src : string) : parse_result =
                    line))
     lines;
   match !err with
-  | Some msg -> Residual_error msg
+  | Some msg -> Residual_error (msg, !err_line)
   | None ->
       (* D012: require residual_sc goal for residual SC product route. *)
       (* Minting facts satisfy the residual goal on their own: they carry no
@@ -507,7 +520,8 @@ let parse_legs (src : string) : parse_result =
         Not_residual
       else if !has_residual_sc_goal && !legs = [] then
         Residual_error
-          "residual SC surface: :- residual_sc. but no tx_* or minting facts"
+          ( "residual SC surface: :- residual_sc. but no tx_* or minting facts",
+            None )
       else Not_residual
 
 (** FC02: exact redeemer message conjoined with the signer facts. *)
@@ -687,13 +701,23 @@ let mode_of_src src =
     Arts.Fixture_residual
   else Arts.Residual
 
-let error_outcome msg =
+(** [line] becomes the primary span when the failure is about one line; see
+    the PasCard surface for why the ladder needs it. *)
+let error_outcome ?line ?(filename = "") msg =
+  let primary =
+    Option.map
+      (fun line : Cabol_backend.Diagnostic.loc ->
+        { filename; line_start = line; line_end = line; col_start = 1;
+          col_end = 1 })
+      line
+  in
   {
     Cabol_backend.Compile.artifacts = None;
     diagnostics =
       [
         Cabol_backend.Diagnostic.error ~code:"CLOG-RESIDUAL-SC" ~message:msg
-          ~language_id:"cardalog" ~origin:Cabol_backend.Diagnostic.Parser ();
+          ?primary ~language_id:"cardalog"
+          ~origin:Cabol_backend.Diagnostic.Parser ();
       ];
   }
 
@@ -760,7 +784,7 @@ let compile_mint ?(residual_mode = Arts.Residual)
 let try_compile ?residual_mode (src : string) =
   match parse_legs src with
   | Not_residual -> None
-  | Residual_error msg -> Some (error_outcome msg)
+  | Residual_error (msg, line) -> Some (error_outcome ?line msg)
   | Residual legs ->
       let residual_mode =
         match residual_mode with Some m -> m | None -> mode_of_src src

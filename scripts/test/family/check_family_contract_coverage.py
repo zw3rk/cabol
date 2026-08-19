@@ -29,7 +29,7 @@ EXPECTED_SEMANTIC_ROOT = "e693eb8567fd23f3b30fec0bd3f4b359a467dc344bda27e8a186d8
 MANUAL_HASHES = {
     "examples/family/README.md":"19cee48fa27cce73ca86958f729b473a28737ba30eb626863f973bc6dbc781d4",
     "examples/family/PORTFOLIO.md":"4d896726fe7f8464c38d4b5dfcf7dbd34d93cd1614e6ad492819ee33d5f661f0",
-    "examples/family/DEFECTS.md":"9471bf6b0ef0c611da3965b026985c781f65823b34a9432a6939e3c88e531fde",
+    "examples/family/DEFECTS.md":"2dfadbf939ff54b3554e829b7cd64ce0cbf2a0c14bb25269d26b852a9a545580",
     "examples/family/EXPOSE.md":"1341fdf32695ce7389cdeae172995973b8e45ff1be67f210fca0e0ddaf719f18",
     "examples/family/contracts/FC00-always-accept/SPEC.md":"0b2f736cf0ab3721e40db5e77cda7220f40e2982d2eb06238812a3c7080be797",
     "examples/family/contracts/FC00-always-accept/STATUS.md":"baa68403aa3a7980b758f7700f2aad68e9b753983d2a17a18c6bf64e31a6ce74",
@@ -880,11 +880,53 @@ def check_inventory_assertion(manifest, src):
     if len(set(counts.values())) != 1: fail("SHARED-CORPUS-UNEQUAL")
 
 
+LEVEL_ORDER = ["L0", "L1", "L2", "L3", "L4"]
+
+
+def check_declared_levels(manifest, cells):
+    """Declared levels must match what the recorded evidence supports.
+
+    This used to read `if any(row[2] != "L0")`, which asserted the answer
+    instead of computing it: the census could not have reported a promotion
+    even if one had been earned, and could not have caught a cell declared
+    above its evidence either. Both directions matter now.
+
+    A cell's level is the lowest of its implementations. A cell is a claim
+    about a language handling a policy, and it is only as good as its weakest
+    program -- FC05 is not "vault claim/cancel" if cancel qualifies and claim
+    does not."""
+    rows, _ = promotion_rows(manifest)
+    if not rows:
+        # No evidence recorded: the census cannot derive anything, so it holds
+        # everything at L0 rather than trusting the declaration.
+        if any(row[2] != "L0" or row[3] != "census-only" for row in cells):
+            fail("CELL-LEVEL")
+        return
+    derived_impl = {}
+    for policy, language, variant, _, level, _ in rows:
+        derived_impl[(policy, language, variant)] = level
+    for row in manifest["implementation_rows"]:
+        key = (row[0], row[1], row[2])
+        if key not in derived_impl: fail(f"IMPLEMENTATION-LEVEL-MISSING:{key}")
+        if row[4] != derived_impl[key]:
+            fail(f"IMPLEMENTATION-LEVEL:{key} declared {row[4]} derived {derived_impl[key]}")
+    derived_cell = {}
+    for (policy, language, _), level in derived_impl.items():
+        current = derived_cell.get((policy, language))
+        if current is None or LEVEL_ORDER.index(level) < LEVEL_ORDER.index(current):
+            derived_cell[(policy, language)] = level
+    for row in cells:
+        key = (row[0], row[1])
+        if key not in derived_cell: fail(f"CELL-LEVEL-MISSING:{key}")
+        if row[2] != derived_cell[key]:
+            fail(f"CELL-LEVEL:{key} declared {row[2]} derived {derived_cell[key]}")
+
+
 def check_topology(manifest, src):
     languages = ["PasCard", "AdaBasic", "Karda", "CardaLog"]; cells = manifest["cell_rows"]
     if len(cells) != 32 or any(not isinstance(row, list) or len(row) != 4 for row in cells): fail("CELL-SHAPE")
     if sorted((row[0], row[1]) for row in cells) != sorted((f"FC{i:02d}", language) for i in range(8) for language in languages): fail("CELL-SET")
-    if any(row[2] != "L0" or row[3] != "census-only" for row in cells): fail("CELL-LEVEL")
+    check_declared_levels(manifest, cells)
     impl = manifest["implementation_rows"]
     if len(impl) != 36 or any(not isinstance(row, list) or len(row) != 6 for row in impl): fail("IMPLEMENTATION-SHAPE")
     expected = []
@@ -893,7 +935,7 @@ def check_topology(manifest, src):
         for language in languages:
             for variant in variants: expected.append((f"FC{i:02d}", language, variant))
     if sorted((row[0], row[1], row[2]) for row in impl) != sorted(expected): fail("IMPLEMENTATION-SET")
-    if any(row[4] != "L0" or row[5] != "census-only" for row in impl): fail("IMPLEMENTATION-LEVEL")
+
 
 
 def check_semantics(manifest):
@@ -905,6 +947,209 @@ def check_semantics(manifest):
     for row in semantic + abi:
         if not re.fullmatch(r"[0-9a-f]{64}", row["input_sha256"]): fail("VECTOR-DIGEST")
     check_semantic_lock(manifest)
+
+
+EVIDENCE = ROOT / "test/family/cell_evidence.json"
+REVIEW = ROOT / "test/family/cell_review.json"
+
+# What each policy must do on each shared vector, read off the SPEC rather
+# than off the ports. The census owns this table on purpose: a port that
+# declared its own expected outcomes would be marking its own homework, and
+# the whole point of the vector suite is to state the policy independently of
+# any implementation of it.
+#
+# Keyed by the source stem, because FC01 and FC05 ship more than one program
+# per cell and they are not interchangeable -- FC05 claim requires payment
+# where cancel does not, and conflating them hides exactly that.
+_SPEND = ["signed-late-paid", "unsigned-late-paid", "signed-early-paid",
+          "signed-late-unpaid", "two-of-three", "empty", "redeemer-hello-owner",
+          "redeemer-preimage-buyer", "redeemer-wrong-buyer"]
+_MINT = ["mint-one-with-authority", "mint-two-with-authority",
+         "mint-one-without-authority"]
+CELL_VECTORS = _SPEND + _MINT
+
+
+def _expect(accepting):
+    """Expected verdict per vector: named vectors accept, the rest reject."""
+    return {vector: (vector in accepting) for vector in CELL_VECTORS}
+
+
+# FC00 accepts every SPENDING vector and rejects the MINTING ones: the S-02
+# purpose gate is the one decision it makes, so it is not vacuous.
+# FC07 is signature-only, so it ignores time and payment: all three [ben]
+# vectors accept. FC01 claim adds the deadline; FC05 claim adds payment on
+# top, which is what separates its row from FC01's.
+CELL_EXPECTATIONS = {
+    ("FC00", "port"): _expect(_SPEND),
+    ("FC01", "claim"): _expect(["signed-late-paid", "signed-late-unpaid"]),
+    ("FC01", "port"): _expect(["signed-late-paid", "signed-late-unpaid"]),
+    ("FC01", "refund"): _expect(["unsigned-late-paid"]),
+    ("FC02", "port"): _expect(["redeemer-hello-owner"]),
+    ("FC03", "port"): _expect(["two-of-three"]),
+    ("FC04", "port"): _expect(["mint-one-with-authority"]),
+    ("FC05", "cancel"): _expect(["unsigned-late-paid"]),
+    ("FC05", "claim"): _expect(["signed-late-paid"]),
+    ("FC06", "port"): _expect(["redeemer-preimage-buyer"]),
+    ("FC07", "port"): _expect(["signed-late-paid", "signed-early-paid",
+                               "signed-late-unpaid"]),
+}
+
+
+def source_digest(text):
+    """The emitter's source digest, recomputed independently.
+
+    Domain-separated the same way `emit_cell_evidence.ml` does it, so the two
+    sides agree by construction rather than by convention."""
+    return hashlib.sha256(b"cabol.family.source\x1f" + text).hexdigest()
+
+
+def load_evidence():
+    """Machine facts from test/family/emit_cell_evidence.ml, or None.
+
+    The recorded source digests are recomputed here rather than trusted. A
+    stale evidence file is the one way this pipeline could quietly certify
+    something that no longer exists: edit a port, skip the emitter, and every
+    downstream fact -- artifact digest, vector outcomes, located route --
+    would describe the previous program while appearing current. Checking the
+    bytes makes that a loud failure instead of a silent one."""
+    if not EVIDENCE.exists(): return None
+    data = json.loads(EVIDENCE.read_text())
+    if data.get("schema") != "cabol.family.cell_evidence/1": fail("EVIDENCE-SCHEMA")
+    if data.get("vector_ids") != CELL_VECTORS: fail("EVIDENCE-VECTORS")
+    for row in data["implementations"]:
+        path = ROOT / row["source_path"]
+        if not path.exists(): fail(f"EVIDENCE-SOURCE-MISSING:{row['source_path']}")
+        actual = source_digest(path.read_bytes())
+        if actual != row["source_root"]:
+            fail(f"EVIDENCE-STALE:{row['source_path']} — re-run "
+                 "`dune exec test/family/emit_cell_evidence.exe`")
+        if row["source_bytes"] != [row["source_root"]]: fail("EVIDENCE-SOURCE-BYTES")
+    seen = set()
+    for row in data["implementations"]:
+        key = (row["policy"], row["language"], row["variant"])
+        if key in seen: fail(f"EVIDENCE-DUPLICATE:{key}")
+        seen.add(key)
+    # Every source the tree ships must be measured; an unmeasured port would
+    # otherwise be indistinguishable from one that does not exist.
+    on_disk = set()
+    for contract in sorted((ROOT / "examples/family/contracts").iterdir()):
+        if not contract.is_dir(): continue
+        for language, suffix in (("pascard", ".pascard"), ("adabasic", ".abas"),
+                                 ("cardalog", ".clog"), ("karda", ".karda")):
+            directory = contract / language
+            if not directory.exists(): continue
+            for source in sorted(directory.iterdir()):
+                if source.suffix == suffix:
+                    on_disk.add(str(source.relative_to(ROOT)))
+    recorded = {row["source_path"] for row in data["implementations"]}
+    if on_disk != recorded:
+        fail(f"EVIDENCE-COVERAGE: unmeasured {sorted(on_disk - recorded)}, "
+             f"stale {sorted(recorded - on_disk)}")
+    return data
+
+
+def load_accepted_roots():
+    """Independent review sign-off, keyed the way derive_level expects.
+
+    Absent or empty is the normal state and not an error: it means nothing has
+    been independently reviewed, which is a fact about the project rather than
+    a fault in the census."""
+    if not REVIEW.exists(): return {}
+    data = json.loads(REVIEW.read_text())
+    if data.get("schema") != "cabol.family.cell_review/1": fail("REVIEW-SCHEMA")
+    roots = {}
+    for entry in data.get("accepted", []):
+        key = (entry.get("policy"), entry.get("language"), entry.get("variant"))
+        if key in roots: fail("REVIEW-DUPLICATE")
+        roots[key] = entry
+    return roots
+
+
+def evidence_for(evidence, policy, language, variant, declared_variants):
+    """Find the sources that implement a declared variant.
+
+    Returns a list, because a declared variant is not always one program.
+    FC05's "vault-claim-cancel" is claim and cancel together: they are
+    separate sources with different policies -- claim requires payment, cancel
+    does not -- and the cell claims both. Reporting either one alone would
+    describe half a policy as if it were all of it, so the variant qualifies
+    only when every source under it does.
+
+    Exact stem first. A cell whose only source is `port` stands for the
+    policy's sole variant, which is the common case. Failing both, a sole
+    declared variant covers whatever sources the cell actually ships."""
+    rows = [row for row in evidence["implementations"]
+            if row["policy"] == policy and row["language"] == language]
+    exact = [row for row in rows if row["variant"] == variant]
+    if exact: return exact
+    if len(declared_variants) == 1:
+        port = [row for row in rows if row["variant"] == "port"]
+        if port: return port
+        if rows: return rows
+    return []
+
+
+def promotion_rows(manifest):
+    """Derive a level for every declared implementation.
+
+    Returns (rows, notes). Each row is (policy, language, variant, declared,
+    derived, reason). Nothing here can raise a level on its own: derived
+    levels come from derive_level, which needs an independent reviewer."""
+    evidence = load_evidence()
+    accepted = load_accepted_roots()
+    notes = []
+    if evidence is None:
+        return ([], ["No cell evidence recorded; run `dune exec "
+                     "test/family/emit_cell_evidence.exe`."])
+    declared_by_policy = {}
+    for row in manifest["implementation_rows"]:
+        declared_by_policy.setdefault(row[0], set()).add(row[2])
+    rows = []
+    for row in manifest["implementation_rows"]:
+        policy, language, variant, declared = row[0], row[1], row[2], row[4]
+        found = evidence_for(evidence, policy, language, variant,
+                             declared_by_policy[policy])
+        if not found:
+            rows.append((policy, language, variant, declared, "L0",
+                         "no source matches this declared variant"))
+            continue
+        required = [{"id": vector} for vector in CELL_VECTORS]
+        outcomes = []
+        for source in found:
+            expectations = CELL_EXPECTATIONS.get((policy, source["variant"]))
+            if expectations is None:
+                outcomes.append(("L0", "no policy expectation recorded for "
+                                 f"source {source['variant']}"))
+                continue
+            # The emitter supplies `observed`; the expectation comes from the
+            # policy table above. Joining them here is what keeps a port from
+            # ever stating what it was supposed to do.
+            merged = dict(source)
+            merged["results"] = [dict(item, expected=expectations[item["id"]])
+                                 for item in source["results"]]
+            review = accepted.get((policy, language, source["variant"]), {})
+            merged["review_verdict"] = review.get("review_verdict")
+            merged["reviewer"] = review.get("reviewer")
+            merged["l4_facts"] = review.get("l4_facts")
+            implementation = {"policy": policy, "language": language,
+                              "variant": source["variant"]}
+            level, reason = derive_level(implementation, source["source_bytes"],
+                                         merged, accepted, required)
+            outcomes.append((level, reason if len(found) == 1
+                             else f"{reason} ({source['variant']})"))
+        level, reason = min(outcomes, key=lambda o: LEVEL_ORDER.index(o[0]))
+        rows.append((policy, language, variant, declared, level, reason))
+    matched = {(row["policy"], row["language"], row["variant"])
+               for row in evidence["implementations"]}
+    used = set()
+    for row in manifest["implementation_rows"]:
+        for source in evidence_for(evidence, row[0], row[1], row[2],
+                                   declared_by_policy[row[0]]):
+            used.add((source["policy"], source["language"], source["variant"]))
+    for policy, language, variant in sorted(matched - used):
+        notes.append(f"{policy}/{language}/{variant}: compiled and measured, "
+                     "but no declared implementation claims it")
+    return (rows, notes)
 
 
 def derive_level(implementation, validated_sources, evidence, accepted_roots, required_vectors):
@@ -978,9 +1223,55 @@ def check_manual_hashes():
         if hashlib.sha256(manual_bytes(ROOT / relative)).hexdigest() != expected: fail("GENERATED-MANUAL")
 
 
+def boundary_text(manifest):
+    """State the boundary from the evidence rather than from a constant."""
+    rows, _ = promotion_rows(manifest)
+    if not rows:
+        return ("All 32 family cells remain declared L0. No cell evidence is "
+                "recorded, so this census proves source inventory only.")
+    counts = {}
+    for row in rows: counts[row[4]] = counts.get(row[4], 0) + 1
+    summary = ", ".join(f"{counts[level]} {level}"
+                        for level in LEVEL_ORDER if level in counts)
+    return ("Declared implementation levels are derived from recorded "
+            f"evidence, not asserted: {summary}. Every level above L0 "
+            "requires an independent review entry in "
+            "`test/family/cell_review.json`; the census cannot raise one on "
+            "its own.")
+
+
+def promotion_text(manifest):
+    """Report what each cell has earned and what is holding it back."""
+    rows, notes = promotion_rows(manifest)
+    if not rows:
+        return ["All FC00-FC07 x PasCard/AdaBasic/Karda/CardaLog cells are L0 "
+                "(no evidence recorded)."]
+    reasons = {}
+    for row in rows: reasons.setdefault(row[5], []).append(row)
+    lines = []
+    for reason in sorted(reasons, key=lambda r: -len(reasons[r])):
+        group = reasons[reason]
+        levels = sorted({row[4] for row in group})
+        lines.append(f"- {len(group)} implementations at {'/'.join(levels)}: {reason}.")
+    evidence = load_evidence()
+    if evidence is not None:
+        located = sum(1 for row in evidence["implementations"]
+                      if row["parser_located"] and row["checker_located"])
+        lines += ["",
+                  f"Machine facts recorded for {len(evidence['implementations'])} "
+                  f"sources: {located} reach their policy through a route that "
+                  "rejects malformed and semantically invalid input with a "
+                  "located diagnostic, and each carries an artifact digest and "
+                  f"{len(CELL_VECTORS)} vector outcomes checked against the "
+                  "policy the census owns."]
+    if notes:
+        lines += [""] + [f"- {note}." for note in notes]
+    return lines
+
+
 def report_text(manifest):
     assertion = manifest["inventory_assertion"]
-    return "\n".join(["# Family contract coverage census (C32)", "", "This report is generated from the compact census and checker-owned semantic law.", "", "## Boundary", "", "All 32 family cells remain declared L0. This census does not prove source review, compilation, semantic equivalence, artifact identity, or promotion.", "", "## Inventory", "", f"- Shared corpus (canonical family ports + cross-language shared examples): PasCard {assertion['frontend_by_language']['PasCard']}, AdaBasic {assertion['frontend_by_language']['AdaBasic']}, Karda {assertion['frontend_by_language']['Karda']}, CardaLog {assertion['frontend_by_language']['CardaLog']}. These must be equal; the checker fails on drift.", f"- Language showcases (native demos, legitimately unequal): PasCard {assertion['showcase_by_language']['PasCard']}, AdaBasic {assertion['showcase_by_language']['AdaBasic']}, Karda {assertion['showcase_by_language']['Karda']}, CardaLog {assertion['showcase_by_language']['CardaLog']}.", f"- Frontend sources total: {assertion['frontend_total']}.", f"- CABOL references: {assertion['cabol_total']}; Aiken references: {assertion['aiken_total']}; total source rows: {assertion['source_total']}.", f"- Equality groups: {assertion['equality_group_total']}; implementations: {assertion['implementation_total']}; cells: {assertion['cell_total']}.", "", "## Semantic kernel", "", "76 semantic cases and 54 derived ABI cases (9 variants × 6 categories). Inputs are raw Plutus Data trees with ScriptContext Constr 0, 16-field TxInfo, Spending Constr 1, Minting Constr 0, and nested-map Value.", "", "## Karda boundary", "", "R5 retired the tabular dialect. The public Karda route -- library and CLI -- rejects TABLE, ROW, SCHEMA, THRESHOLD, CONSTRAINT, table-form ASSERT, and SUM(column) at the first significant tabular token with the located code KARD-E1008, and no table parser or compiler remains callable. `ASSERT <value> IN SIGNERS` is Karda vector syntax and stays valid for any credential. FC00 has a Karda source again: the tabular one was removed and replaced by the array-language empty and-reduction.", "", "## Declared cells", "", "All FC00–FC07 × PasCard/AdaBasic/Karda/CardaLog cells are L0.", ""])
+    return "\n".join(["# Family contract coverage census (C32)", "", "This report is generated from the compact census and checker-owned semantic law.", "", "## Boundary", "", boundary_text(manifest), "", "## Inventory", "", f"- Shared corpus (canonical family ports + cross-language shared examples): PasCard {assertion['frontend_by_language']['PasCard']}, AdaBasic {assertion['frontend_by_language']['AdaBasic']}, Karda {assertion['frontend_by_language']['Karda']}, CardaLog {assertion['frontend_by_language']['CardaLog']}. These must be equal; the checker fails on drift.", f"- Language showcases (native demos, legitimately unequal): PasCard {assertion['showcase_by_language']['PasCard']}, AdaBasic {assertion['showcase_by_language']['AdaBasic']}, Karda {assertion['showcase_by_language']['Karda']}, CardaLog {assertion['showcase_by_language']['CardaLog']}.", f"- Frontend sources total: {assertion['frontend_total']}.", f"- CABOL references: {assertion['cabol_total']}; Aiken references: {assertion['aiken_total']}; total source rows: {assertion['source_total']}.", f"- Equality groups: {assertion['equality_group_total']}; implementations: {assertion['implementation_total']}; cells: {assertion['cell_total']}.", "", "## Semantic kernel", "", "76 semantic cases and 54 derived ABI cases (9 variants × 6 categories). Inputs are raw Plutus Data trees with ScriptContext Constr 0, 16-field TxInfo, Spending Constr 1, Minting Constr 0, and nested-map Value.", "", "## Karda boundary", "", "R5 retired the tabular dialect. The public Karda route -- library and CLI -- rejects TABLE, ROW, SCHEMA, THRESHOLD, CONSTRAINT, table-form ASSERT, and SUM(column) at the first significant tabular token with the located code KARD-E1008, and no table parser or compiler remains callable. `ASSERT <value> IN SIGNERS` is Karda vector syntax and stays valid for any credential. FC00 has a Karda source again: the tabular one was removed and replaced by the array-language empty and-reduction.", "", "## Declared cells", "", *promotion_text(manifest), ""])
 
 
 def generate():
@@ -1018,7 +1309,50 @@ def self_test():
     assert is_karda_table("x.karda", "TABLE t")
     assert not is_karda_table("x.karda", "% TABLE t\nASSERT \"ben\" IN SIGNERS")
     assert derive_level({}, [], {}, {}, []) == ("L0", "no accepted source review")
+    self_test_promotion()
     print("family contract coverage self-tests: PASS"); return 0
+
+
+def self_test_promotion():
+    """The promotion pipeline must be a measurement, not a constant.
+
+    Two properties are worth pinning, and they pull in opposite directions.
+
+    The first is that L0 today is a finding: every recorded fact except the
+    independent review holds, so supplying a review must promote every
+    declared implementation. Without this a pipeline that had quietly stopped
+    reading its evidence -- or one whose evidence had gone empty -- would look
+    exactly like the honest answer it currently gives.
+
+    The second is that the review is load-bearing. `derive_level` refuses a
+    reviewer of None, "worker" or "self"; if that ever softened, the project
+    could certify its own output, which is the single thing the ladder exists
+    to prevent."""
+    global load_accepted_roots
+    manifest = json.loads(MANIFEST.read_text())
+    evidence = load_evidence()
+    if evidence is None: return
+    if load_accepted_roots(): return  # a real review exists; simulating would lie
+    signed, unsigned = {}, {}
+    for row in evidence["implementations"]:
+        key = (row["policy"], row["language"], row["variant"])
+        roots = {name: row[name] for name in
+                 ("source_root", "policy_root", "vector_root",
+                  "artifact_digest", "adapter_root")}
+        signed[key] = dict(roots, review_verdict="PASS", reviewer="self-test")
+        unsigned[key] = dict(roots, review_verdict="PASS", reviewer="self")
+    original = load_accepted_roots
+    try:
+        load_accepted_roots = lambda: signed
+        rows, _ = promotion_rows(manifest)
+        assert rows, "promotion produced no rows"
+        levels = {row[4] for row in rows}
+        assert levels == {"L3"}, f"a signed review should reach L3, got {levels}"
+        load_accepted_roots = lambda: unsigned
+        rows, _ = promotion_rows(manifest)
+        assert {row[4] for row in rows} == {"L0"}, "self-review must not promote"
+    finally:
+        load_accepted_roots = original
 
 
 def main():

@@ -818,8 +818,8 @@ let compile_parsed_source ?config ?purpose (src : string)
         compile_program ?config ?purpose prog
     | Error _ ->
         (match Residual_sc_surface.classify ?purpose src with
-         | Residual_sc_surface.Classified_error msg ->
-             Residual_sc_surface.error_outcome msg
+         | Residual_sc_surface.Classified_error (msg, line) ->
+             Residual_sc_surface.error_outcome ?line msg
          | Residual_sc_surface.Classified_residual
              (Backend_artifacts.Fixture_residual, legs) ->
              Residual_sc_surface.compile_legs

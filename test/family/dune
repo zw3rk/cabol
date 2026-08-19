@@ -91,3 +91,19 @@
  (name test_receipt_r1a1)
  (modules test_receipt_r1a1 cabol_family_evidence_r1a1_testable)
  (libraries cabol.family_evidence ounit2))
+
+; Cell evidence emitter: machine facts for the four-level qualification
+; ladder. Deliberately cannot write `reviewer` / `review_verdict`, so
+; running it can never promote a cell on its own.
+(executable
+ (name emit_cell_evidence)
+ (modules emit_cell_evidence)
+ (libraries
+  cabol.common
+  cabol.backend
+  cabol.kernel
+  cabol.uplc
+  cabol.pascard
+  cabol.adabasic
+  cabol.cardalog
+  cabol.karda))

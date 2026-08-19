@@ -1,0 +1,26 @@
+{
+  "schema": "cabol.family.cell_review/1",
+  "comment": [
+    "Independent source review sign-off. This file is the human half of the",
+    "qualification record: `test/family/cell_evidence.json` says what the",
+    "machine observed, this says who checked it and against which bytes.",
+    "",
+    "A cell cannot promote past L0 without an entry here, and an entry only",
+    "counts when `reviewer` names someone other than the worker who wrote the",
+    "port or the agent that ran the emitter -- `derive_level` rejects None,",
+    "\"worker\" and \"self\" outright. That is deliberate: the ladder exists to",
+    "stop a system from certifying its own output, so no amount of green",
+    "machine evidence can substitute for this file.",
+    "",
+    "Each entry pins the roots it was signed against. Change a source byte,",
+    "the policy text, the vector set, the artifact or the route, and the",
+    "recorded roots stop matching what the emitter reports -- the cell drops",
+    "back to L0 until it is reviewed again. Reviews name exact artifacts, not",
+    "moments in time.",
+    "",
+    "`accepted` is empty because no independent review has taken place. It is",
+    "empty rather than absent so the shape is reviewable, and so adding the",
+    "first entry is an edit rather than an invention."
+  ],
+  "accepted": []
+}

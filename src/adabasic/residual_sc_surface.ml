@@ -46,7 +46,9 @@ type parse_result =
   | Residual of leg list
   | Residual_count of count_clause
   | Residual_mint of mint_clause
-  | Residual_error of string
+  | Residual_error of string * int option
+      (** Message plus the 1-based source line it is about, when the failure
+          is about a particular line. *)
 
 let strip_q s =
   let n = String.length s in
@@ -107,12 +109,19 @@ let is_residual_candidate line =
   | _ -> false
 
 let parse_legs (src : string) : parse_result =
+  (* Keep the 1-based source line beside each line so a rejection can point
+     at one. Noise and comment filtering makes the list position useless for
+     that, and a diagnostic without a location cannot tell a caller where to
+     look. *)
   let lines =
     src |> String.split_on_char '\n'
-    |> List.map String.trim
-    |> List.filter (fun s -> not (is_noise s) && String.length s > 0 && s.[0] <> '\'')
+    |> List.mapi (fun index text -> (index + 1, String.trim text))
+    |> List.filter (fun (_, s) ->
+           not (is_noise s) && String.length s > 0 && s.[0] <> '\'')
   in
-  let residual_candidate = List.exists is_residual_candidate lines in
+  let residual_candidate =
+    List.exists (fun (_, s) -> is_residual_candidate s) lines
+  in
   let legs = ref [] in
   let hit = ref false in
   let residual_seen = ref false in
@@ -130,8 +139,13 @@ let parse_legs (src : string) : parse_result =
   let valid_seen = ref false in
   let paid_seen = ref false in
   let err = ref None in
+  (* Every branch below is guarded by [!err = None], so once a line fails the
+     loop stops doing work. That makes the last line it looked at the line
+     that failed, which is exactly the one to blame. *)
+  let err_line = ref None in
   List.iter
-    (fun line ->
+    (fun (lineno, line) ->
+      if !err = None then err_line := Some lineno;
       if !err = None then
         let u = String.uppercase_ascii line in
         let toks = line_tokens line in
@@ -426,15 +440,17 @@ let parse_legs (src : string) : parse_result =
             ())
     lines;
   match !err with
-  | Some msg -> Residual_error msg
+  | Some msg -> Residual_error (msg, !err_line)
   | None ->
       if residual_candidate && not !saw_accept then
         Residual_error
-          "residual SC surface: missing final ACCEPT after residual clauses"
+          ( "residual SC surface: missing final ACCEPT after residual clauses",
+            None )
       else if !count_seen <> None && !legacy_seen then
         Residual_error
-          "residual SC surface: SIGNER_COUNT cannot be mixed with legacy \
-           residual clauses"
+          ( "residual SC surface: SIGNER_COUNT cannot be mixed with legacy \
+             residual clauses",
+            None )
       else
         match !count_seen with
         | _ when !mint_seen ->
@@ -442,7 +458,8 @@ let parse_legs (src : string) : parse_result =
         | Some count -> Residual_count count
         | None when !hit && !legs <> [] -> Residual (List.rev !legs)
         | None when !hit ->
-            Residual_error "residual SC surface: residual keywords but no valid legs"
+            Residual_error
+              ("residual SC surface: residual keywords but no valid legs", None)
         | None -> Not_residual
 
 (** FC02: exact redeemer message conjoined with the signer legs, via the
@@ -690,20 +707,30 @@ let mode_of_src src =
     Arts.Fixture_residual
   else Arts.Residual
 
-let error_outcome msg =
+(** [line] becomes the primary span when the failure is about one line; see
+    the PasCard surface for why the ladder needs it. *)
+let error_outcome ?line ?(filename = "") msg =
+  let primary =
+    Option.map
+      (fun line : Cabol_backend.Diagnostic.loc ->
+        { filename; line_start = line; line_end = line; col_start = 1;
+          col_end = 1 })
+      line
+  in
   {
     Cabol_backend.Compile.artifacts = None;
     diagnostics =
       [
         Cabol_backend.Diagnostic.error ~code:"ABAS-RESIDUAL-SC" ~message:msg
-          ~language_id:"adabasic" ~origin:Cabol_backend.Diagnostic.Parser ();
+          ?primary ~language_id:"adabasic"
+          ~origin:Cabol_backend.Diagnostic.Parser ();
       ];
   }
 
 let try_compile ?residual_mode (src : string) =
   match parse_legs src with
   | Not_residual -> None
-  | Residual_error msg -> Some (error_outcome msg)
+  | Residual_error (msg, line) -> Some (error_outcome ?line msg)
   | Residual legs ->
       let residual_mode =
         match residual_mode with Some m -> m | None -> mode_of_src src

@@ -203,6 +203,12 @@ let decode_hex (value : string) : bytes option =
              Char.chr (int_of_string ("0x" ^ String.sub value (index * 2) 2))))
     with _ -> None
 
+(** The vector scanner's "you are not one of mine" refusal. Named because
+    [compile_auto] has to tell this apart from a real vector-leg failure: it
+    is the one case where the array parser has the better answer. *)
+let vector_shape_error =
+  "karda vector: expected SIGNER|PAID-TO|VALID-LOWER|ASSERT \xe2\x80\xa6 IN SIGNERS"
+
 (** Parse the residual-vector legs of a source.
 
     W10-D003 follow-up: the retirement gate lives here as well as in
@@ -274,6 +280,11 @@ let parse_vector_sc_legs_unguarded (src : string) :
     let authority = ref None in
     let hit = ref false in
     let refuse = ref None in
+    (* Every branch below is guarded by [!refuse = None], so the last line the
+       scanner looked at is the line it refused. Recording it lets the
+       rejection say where, which the vector route previously could not: it
+       named the offending text but never its position. *)
+    let refuse_line = ref None in
     let signer_count_mix_error () =
       "karda vector SIGNER-COUNT: cannot mix signer-count with SIGNER, \
        ASSERT ... IN SIGNERS, VALID-LOWER, or PAID-TO"
@@ -307,6 +318,7 @@ let parse_vector_sc_legs_unguarded (src : string) :
     in
     List.iter
       (fun (lineno, line) ->
+        if !refuse = None then refuse_line := Some lineno;
         if !refuse = None then
           let t = List.map upper (toks line) in
           let raw = toks line in
@@ -589,11 +601,18 @@ let parse_vector_sc_legs_unguarded (src : string) :
           | _ -> ())
       numbered;
     match !refuse with
-    | Some msg -> Error msg
+    | Some msg ->
+        (* Same "line L, column C" shape the array parser and typed checker
+           use, so one recovery rule serves all three and a reader sees one
+           format. Column 1 rather than a guess: the scanner matches whole
+           lines and does not know where within one the fault lies. *)
+        Error
+          (match !refuse_line with
+          | Some line ->
+              Printf.sprintf "karda vector line %d, column 1: %s" line msg
+          | None -> msg)
     | None ->
-        if not !hit then
-          Error
-            "karda vector: expected SIGNER|PAID-TO|VALID-LOWER|ASSERT … IN SIGNERS"
+        if not !hit then Error vector_shape_error
         else if has_minting_legs () && (has_other_legs () || !signer_count <> None || !vacuous)
         then Error (mint_mix_error ())
         else if !vacuous && (has_other_legs () || !signer_count <> None) then
@@ -1129,5 +1148,131 @@ let compile_auto ?(name = "Karda-surface-residual")
       | Error vec_err ->
           (* R5: fail closed. There is no fallback into the retired table
              parser, so a malformed array program keeps its own located array
-             diagnostic instead of being misread as migration input. *)
-          raise (Invalid_argument vec_err)
+             diagnostic instead of being misread as migration input.
+
+             Which of the two failures to report matters. The vector scanner
+             is tried second and refuses anything it does not recognise with
+             one generic sentence that names no line. For a canonical array
+             program with a syntax error that sentence is actively
+             misleading: it answers a question the source never asked, and it
+             buries the array parser's own message, which does say where the
+             program went wrong. So when the vector scanner's complaint is
+             merely "this is not a vector program", defer to the array
+             parser's located error. Sources that really are vector-leg form
+             fail some other way and keep their own specific message. *)
+          let vector_shape_rejected =
+            vec_err = vector_shape_error
+          in
+          (match Syntax.parse src with
+           | Error parse_error when vector_shape_rejected ->
+               raise
+                 (Invalid_argument (Syntax.string_of_parse_error parse_error))
+           | _ -> raise (Invalid_argument vec_err))
+
+(** {1 The same route, without the exception}
+
+    [compile_auto] reports every rejection by raising [Invalid_argument] with
+    a formatted message. That is its established contract and a good deal of
+    the suite pins it, so it is left alone; changing it is a breaking change
+    to a public API and belongs in its own reviewed step.
+
+    It is still the wrong shape for a compiler entry point. An exception is
+    not a diagnostic: it carries no code, no severity and no span that a
+    caller can act on, so an editor or a build tool gets a string it must
+    parse or an unhandled failure it must guess at. The other three family
+    surfaces return [compile_outcome] with a located [Diagnostic], and the
+    qualification ladder asks the same of Karda.
+
+    So this route runs exactly the same compilation and converts the
+    rejection back into the diagnostic it should have been. The location is
+    recovered from the message because that is where it currently lives --
+    [Typed.string_of_error] writes "line L, column C", [Migration.located]
+    writes "path:L:C". Recovering it is salvage, not design: when
+    [compile_auto] is migrated to return diagnostics directly, the spans
+    should be carried structurally and this parsing should be deleted. *)
+
+let recover_line (message : string) : int option =
+  let len = String.length message in
+  (* "line 12, column 4" -- what the typed checker and the parser emit. *)
+  let rec find_word i =
+    if i + 5 > len then None
+    else if String.sub message i 5 = "line " then
+      let rec digits j acc =
+        if j < len && message.[j] >= '0' && message.[j] <= '9' then
+          digits (j + 1) ((acc * 10) + (Char.code message.[j] - 48))
+        else if j > i + 5 then Some acc
+        else None
+      in
+      match digits (i + 5) 0 with Some n when n > 0 -> Some n | _ -> find_word (i + 1)
+    else find_word (i + 1)
+  in
+  (* "some/path.karda:12:4:" -- what the migration guard emits. *)
+  let rec find_colon i =
+    if i >= len then None
+    else if message.[i] = ':' then
+      let rec digits j acc seen =
+        if j < len && message.[j] >= '0' && message.[j] <= '9' then
+          digits (j + 1) ((acc * 10) + (Char.code message.[j] - 48)) true
+        else if seen && j < len && message.[j] = ':' && acc > 0 then Some acc
+        else None
+      in
+      match digits (i + 1) 0 false with
+      | Some n -> Some n
+      | None -> find_colon (i + 1)
+    else find_colon (i + 1)
+  in
+  match find_word 0 with Some n -> Some n | None -> find_colon 0
+
+let contains_sub (hay : string) (needle : string) : bool =
+  let nh = String.length hay and nn = String.length needle in
+  let rec scan i =
+    if i + nn > nh then false
+    else if String.sub hay i nn = needle then true
+    else scan (i + 1)
+  in
+  nn = 0 || scan 0
+
+let recover_code (message : string) : string =
+  let len = String.length message in
+  let rec scan i =
+    if i + 6 > len then "KARD-E0000"
+    else if String.sub message i 6 = "KARD-E" then
+      let rec digits j =
+        if j < len && message.[j] >= '0' && message.[j] <= '9' then digits (j + 1)
+        else j
+      in
+      let stop = digits (i + 6) in
+      if stop > i + 6 then String.sub message i (stop - i) else scan (i + 1)
+    else scan (i + 1)
+  in
+  scan 0
+
+let compile_located ?(name = "Karda-surface-residual")
+    ?(path = public_fc03_default_path) ?fc01_specialization ?fc05_specialization
+    (src : string) : Compile.compile_outcome =
+  match
+    compile_auto ~name ~path ?fc01_specialization ?fc05_specialization src
+  with
+  | outcome -> outcome
+  | exception Invalid_argument message ->
+      let code = recover_code message in
+      (* KARD-E2xxx is the typed checker's range; everything else that reaches
+         here is a parse or migration rejection. Reporting a checker error as
+         a parse error would misdirect a caller looking for the stage that
+         refused the program. *)
+      let origin =
+        if String.length code > 7 && String.sub code 0 7 = "KARD-E2" then
+          Cabol_backend.Diagnostic.Typing
+        else Cabol_backend.Diagnostic.Parser
+      in
+      let primary =
+        Option.map
+          (fun line : Cabol_backend.Diagnostic.loc ->
+            { filename = (if contains_sub message path then path else "");
+              line_start = line; line_end = line; col_start = 1; col_end = 1 })
+          (recover_line message)
+      in
+      { artifacts = None;
+        diagnostics =
+          [ Cabol_backend.Diagnostic.error ~code ~message ?primary
+              ~language_id:"karda" ~origin () ] }

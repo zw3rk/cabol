@@ -39,7 +39,10 @@ type leg =
 type parse_result =
   | Not_residual
   | Residual of leg list
-  | Residual_error of string
+  | Residual_error of string * int option
+      (** Message plus the 1-based source line it is about, when the failure
+          is about a particular line. Whole-program failures ("no accept
+          line") legitimately have none. *)
 
 let decode_hex (value : string) : bytes option =
   let n = String.length value in
@@ -337,9 +340,14 @@ let parse_legs (src : string) : parse_result =
     | Ok stripped -> (stripped, None)
     | Error msg -> (src, Some msg)
   in
+  (* Keep the 1-based source line number beside each line. Diagnostics have to
+     point somewhere, and once comments are filtered out the position in this
+     list is no longer the position in the file. Block-comment stripping
+     preserves newlines, so these are the numbers the reader sees. *)
   let lines =
-    stripped |> String.split_on_char '\n' |> List.map String.trim
-    |> List.filter (fun s -> not (is_comment s))
+    stripped |> String.split_on_char '\n'
+    |> List.mapi (fun index text -> (index + 1, String.trim text))
+    |> List.filter (fun (_, text) -> not (is_comment text))
   in
   let legs = ref [] in
   let residual_kw = ref false in
@@ -351,10 +359,15 @@ let parse_legs (src : string) : parse_result =
   let value_paid_to_seen = ref false in
   let body_started = ref false in
   let accept_seen = ref false in
-  let err = ref block_comment_error in
-  let residual_candidate = List.exists is_residual_candidate lines in
+  (* An unterminated block comment is a whole-file condition: the opener's
+     line is where a reader would look, but the parser only learns of it at
+     EOF, so it is reported without a line rather than with a wrong one. *)
+  let err = ref (Option.map (fun msg -> (msg, None)) block_comment_error) in
+  let residual_candidate =
+    List.exists (fun (_, text) -> is_residual_candidate text) lines
+  in
   List.iter
-    (fun line ->
+    (fun (lineno, line) ->
       if !err = None && residual_candidate then
         let low = String.lowercase_ascii line in
         let toks = split_words line in
@@ -366,7 +379,9 @@ let parse_legs (src : string) : parse_result =
           | Some token -> String.equal (String.lowercase_ascii token) name
           | None -> false
         in
-        let set_error msg = if !err = None then err := Some msg in
+        let set_error msg =
+          if !err = None then err := Some (msg, Some lineno)
+        in
         let residual_body_started () =
           if !accept_seen then
             set_error
@@ -637,7 +652,7 @@ let parse_legs (src : string) : parse_result =
   if not residual_candidate then Not_residual
   else
     match !err with
-    | Some msg -> Residual_error msg
+    | Some (msg, line) -> Residual_error (msg, line)
     | None ->
       let legs = List.rev !legs in
       let mixed_with =
@@ -657,26 +672,30 @@ let parse_legs (src : string) : parse_result =
       in
         if not !program_seen then
           Residual_error
-            "residual SC surface: program declaration is required exactly once"
+            ( "residual SC surface: program declaration is required exactly \
+               once",
+              None )
         else if not !accept_seen then
           Residual_error
-            "residual SC surface: exactly one bare accept line is required after \
-             all residual requirements"
+            ( "residual SC surface: exactly one bare accept line is required \
+               after all residual requirements",
+              None )
         else if
           List.exists (function Signer_count (_, _) -> true | _ -> false) legs
         then
           match mixed_with with
           | Some keyword ->
               Residual_error
-                (Printf.sprintf
-                   "residual SC surface: require-tx-signer-count cannot be mixed \
-                    with %s"
-                   keyword)
+                ( Printf.sprintf
+                    "residual SC surface: require-tx-signer-count cannot be \
+                     mixed with %s"
+                    keyword,
+                  None )
           | None -> Residual legs
         else if !residual_kw && legs <> [] then Residual legs
         else if !residual_kw && legs = [] then
           Residual_error
-            "residual SC surface: residual keywords but no valid legs"
+            ("residual SC surface: residual keywords but no valid legs", None)
         else Not_residual
 
 (** FC04 bound: the same eight-element ceiling the other bounded walks use. *)
@@ -938,19 +957,36 @@ let mode_of_src (src : string) : Arts.residual_mode =
     Arts.Fixture_residual
   else Arts.Residual
 
-let error_outcome msg : Cabol_backend.Compile.compile_outcome =
+(** Build the rejection diagnostic.
+
+    [line] is attached as the primary span when the failure is about a
+    particular line. Without it a caller is told what is wrong but not where,
+    which is the difference between a parser and a scanner that happens to
+    print a message -- and the qualification ladder asks for the former.
+    Columns span the whole line: the surface matches on whole tokens, so
+    narrowing to a column would claim precision the parser does not have. *)
+let error_outcome ?line ?(filename = "") msg :
+    Cabol_backend.Compile.compile_outcome =
+  let primary =
+    Option.map
+      (fun line : Cabol_backend.Diagnostic.loc ->
+        { filename; line_start = line; line_end = line; col_start = 1;
+          col_end = 1 })
+      line
+  in
   {
     artifacts = None;
     diagnostics =
       [
         Cabol_backend.Diagnostic.error ~code:"PC-RESIDUAL-SC" ~message:msg
-          ~language_id:"pascard" ~origin:Cabol_backend.Diagnostic.Parser ();
+          ?primary ~language_id:"pascard"
+          ~origin:Cabol_backend.Diagnostic.Parser ();
       ];
   }
 
 type classification =
   | Classified_not_residual
-  | Classified_error of string
+  | Classified_error of string * int option
   | Classified_residual of Arts.residual_mode * leg list
 
 let classify ?residual_mode
@@ -958,7 +994,7 @@ let classify ?residual_mode
     (src : string) : classification =
   match parse_legs src with
   | Not_residual -> Classified_not_residual
-  | Residual_error msg -> Classified_error msg
+  | Residual_error (msg, line) -> Classified_error (msg, line)
   | Residual legs -> (
       match purpose with
       | Some Cabol_kernel.Script_context.Spending | None ->
@@ -968,10 +1004,11 @@ let classify ?residual_mode
           Classified_residual (residual_mode, legs)
       | Some unsupported ->
           Classified_error
-            (Printf.sprintf
-               "residual SC surface: purpose override %s is unsupported; \
-                this legacy route compiles only Spending"
-               (Cabol_kernel.Script_context.purpose_to_string unsupported)))
+            ( Printf.sprintf
+                "residual SC surface: purpose override %s is unsupported; \
+                 this legacy route compiles only Spending"
+                (Cabol_kernel.Script_context.purpose_to_string unsupported),
+              None ))
 
 (** [Some outcome] when [src] is residual-SC surface (success or residual error).
     [None] when the program is not residual-SC (fall through to full parser). *)
@@ -981,6 +1018,6 @@ let try_compile ?residual_mode
     Cabol_backend.Compile.compile_outcome option =
   match classify ?residual_mode ~purpose src with
   | Classified_not_residual -> None
-  | Classified_error msg -> Some (error_outcome msg)
+  | Classified_error (msg, line) -> Some (error_outcome ?line msg)
   | Classified_residual (residual_mode, legs) ->
       Some (compile_legs ~residual_mode legs)

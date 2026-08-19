@@ -4,7 +4,7 @@ This report is generated from the compact census and checker-owned semantic law.
 
 ## Boundary
 
-All 32 family cells remain declared L0. This census does not prove source review, compilation, semantic equivalence, artifact identity, or promotion.
+Declared implementation levels are derived from recorded evidence, not asserted: 36 L0. Every level above L0 requires an independent review entry in `test/family/cell_review.json`; the census cannot raise one on its own.
 
 ## Inventory
 
@@ -24,4 +24,12 @@ R5 retired the tabular dialect. The public Karda route -- library and CLI -- rej
 
 ## Declared cells
 
-All FC00–FC07 × PasCard/AdaBasic/Karda/CardaLog cells are L0.
+- 32 implementations at L0: no accepted source review.
+- 4 implementations at L0: no accepted source review (cancel).
+
+Machine facts recorded for 44 sources: 44 reach their policy through a route that rejects malformed and semantically invalid input with a located diagnostic, and each carries an artifact digest and 12 vector outcomes checked against the policy the census owns.
+
+- FC01/AdaBasic/port: compiled and measured, but no declared implementation claims it.
+- FC01/CardaLog/port: compiled and measured, but no declared implementation claims it.
+- FC01/Karda/port: compiled and measured, but no declared implementation claims it.
+- FC01/PasCard/port: compiled and measured, but no declared implementation claims it.
