@@ -288,6 +288,15 @@ let require_of ~(op : string) ~(mk_cond : expr -> expr -> expr) ~lhs ~rhs
       cont;
     }
 
+(** A datum reference operand ([DATUM] or [DATUM.<field>]). The canonical
+    policy arms refuse these, so a datum reference can never be swallowed as a
+    literal signer or address; the source then falls through to the residual
+    line scanner, which holds the DATUM declaration and can resolve it (or
+    report the missing declaration with a line). *)
+let is_datum_ref (tok : string) : bool =
+  let u = String.uppercase_ascii tok in
+  u = "DATUM" || String.starts_with ~prefix:"DATUM." u
+
 let parse_require line =
   let of_arm ~op ~mk_cond name rhs_tok =
     match parse_rhs rhs_tok with
@@ -307,15 +316,20 @@ let parse_require line =
      the language's OWN parser, which is what L2 requires. *)
   | [ "REQUIRE"; "ALWAYS_ACCEPT" ] ->
       Ok (fun cont -> Require_cardano (Ada_always_accept, cont))
-  | [ "REQUIRE"; "HAS_SIGNER"; name ] ->
+  | [ "REQUIRE"; "HAS_SIGNER"; name ] when not (is_datum_ref name) ->
       Ok (fun cont -> Require_cardano (Ada_has_signer name, cont))
+  | [ "REQUIRE"; "HAS_SIGNER"; _ ] ->
+      Error "HAS_SIGNER DATUM.<field> belongs to the datum route; declare \
+             DATUM <field> AS KEYHASH before using it"
   | [ "REQUIRE"; "TX_LOWER_BOUND"; ">="; n ] when int_of_string_opt n <> None ->
       Ok (fun cont ->
           Require_cardano (Ada_lower_bound (int_of_string n), cont))
   | [ "REQUIRE"; "VALUE_PAID_TO"; addr; ">="; n ]
-    when int_of_string_opt n <> None ->
+    when int_of_string_opt n <> None && not (is_datum_ref addr) ->
       Ok (fun cont ->
           Require_cardano (Ada_value_paid_to (addr, int_of_string n), cont))
+  | [ "REQUIRE"; "VALUE_PAID_TO"; _; ">="; _ ] ->
+      Error "VALUE_PAID_TO cannot read the datum; give a literal address"
   | "REQUIRE" :: "SIGNER_COUNT" :: n :: "OF" :: names
     when int_of_string_opt n <> None && names <> [] ->
       (* Strip surrounding quotes so `a1` and `"a1"` are the same name, which

@@ -1,8 +1,11 @@
 (** W8/W11: AdaBasic residual SC surface → Residual_sc_pred.
 
       PROGRAM Name
+      DATUM <field> AS KEYHASH|TIME, <field> AS KEYHASH|TIME
       REQUIRE HAS_SIGNER <pkh>   (* may repeat — And *)
+      REQUIRE HAS_SIGNER DATUM.<field>
       REQUIRE TX_LOWER_BOUND >= <deadline>
+      REQUIRE TX_LOWER_BOUND >= DATUM.<field>
       REQUIRE VALUE_PAID_TO <addr> >= <need>
       REQUIRE SIGNER_COUNT N OF <pkh> ... <pkh>  (* N-of-M *)
       ACCEPT
@@ -11,7 +14,16 @@
     once any residual candidate appears, unknown/ordinary lines and malformed
     ints are hard errors (D009); duplicate validity/payment legs are rejected;
     multi HAS_SIGNER is residual And (D011). SIGNER_COUNT is a distinct,
-    strict route and cannot combine with legacy residual clauses. No LINQ. *)
+    strict route and cannot combine with legacy residual clauses. No LINQ.
+
+    WO 2026-08-19: a DATUM line declares the spending-datum shape so
+    HAS_SIGNER and TX_LOWER_BOUND can read their operand from it instead of a
+    source literal. KEYHASH binds datum field 0 (bytes) and TIME binds field 1
+    (integer) — the frozen V3 vesting shape Constr 0 [B beneficiary; I
+    deadline] — so one compiled artifact serves every agreement: the agreement
+    lives in the datum, not in the script. The declaration must precede the
+    requirements, and a datum reference that names an undeclared field, or a
+    field at the wrong element kind, is a located error. *)
 
 module R = Cabol_backend.Residual_sc_pred
 module Arts = Cabol_backend.Backend_artifacts
@@ -26,6 +38,13 @@ type leg =
   | Redeemer_sha256 of string
   (* W10-D008: deadline projected from the Spending datum. *)
   | Valid_from_datum
+  (* WO 2026-08-19: signer key read from the declared datum's KEYHASH field
+     (field 0). Carries the source field name and the REQUIRE line that uses
+     it, so compile sites point at real source lines. *)
+  | Signer_from_datum of string * int
+  (* WO 2026-08-19: deadline read from the declared datum's TIME field
+     (field 1). *)
+  | Deadline_from_datum of string * int
   (* W10-D007 (AdaBasic): FC00 as a genuine unit residual, not the host path. *)
   | Always_accept
 
@@ -70,7 +89,7 @@ let is_reserved_authorized_token token =
   | "OF" | "ACCEPT" | "REQUIRE" | "PROGRAM" | "REJECT"
   | "SIGNER_COUNT" | "HAS_SIGNER" | "TX_LOWER_BOUND" | "VALUE_PAID_TO"
   | "MINTS_ONE" | "AUTHORITY" | "REDEEMER_MESSAGE" | "REDEEMER_SHA256"
-  | "ALWAYS_ACCEPT" ->
+  | "ALWAYS_ACCEPT" | "DATUM" | "KEYHASH" | "TIME" ->
       true
   | _ -> false
 
@@ -138,6 +157,28 @@ let parse_legs (src : string) : parse_result =
   in
   let valid_seen = ref false in
   let paid_seen = ref false in
+  (* Declared datum shape: KEYHASH names field 0 (bytes), TIME names field 1
+     (integer) — the V3 vesting datum the backend walk projects. At most one
+     of each, so together the two names cover the whole datum. *)
+  let datum_keyhash : (string * int) option ref = ref None in
+  let datum_time : (string * int) option ref = ref None in
+  let datum_declared () = !datum_keyhash <> None || !datum_time <> None in
+  let datum_mix keyword =
+    Printf.sprintf
+      "residual SC surface: %s cannot be combined with a DATUM declaration"
+      keyword
+  in
+  let ci_equal a b =
+    String.equal (String.uppercase_ascii a) (String.uppercase_ascii b)
+  in
+  (* Field names match case-insensitively, COBOL-style; diagnostics quote the
+     declared spelling. *)
+  let find_datum_field field =
+    match (!datum_keyhash, !datum_time) with
+    | Some (name, _), _ when ci_equal name field -> Some `Keyhash
+    | _, Some (name, _) when ci_equal name field -> Some `Time
+    | _ -> None
+  in
   let err = ref None in
   (* Every branch below is guarded by [!err = None], so once a line fails the
      loop stops doing work. That makes the last line it looked at the line
@@ -182,6 +223,100 @@ let parse_legs (src : string) : parse_result =
                    residual clauses"
             else saw_accept := true
         | "ACCEPT" :: _, _ -> ()
+        | "DATUM" :: _, _ -> (
+            (* The canonical grammar has no DATUM line (it rejects one as an
+               unknown statement), so any source carrying a declaration ends
+               up on this route — including redeemer-shaped sources, whose
+               REQUIRE keyword is not one of the four the candidate flag
+               watches. That is why this case is not gated on
+               [residual_candidate]: the declaration must register for the
+               requirements that follow, whatever kind they are. *)
+            hit := true;
+            if !residual_seen then
+              err :=
+                Some
+                  "residual SC surface: DATUM must be declared before the \
+                   requirements"
+            else if datum_declared () then
+              err :=
+                Some
+                  "residual SC surface: multiple DATUM declarations are not \
+                   allowed"
+            else
+              let declare name ty =
+                if
+                  name = ""
+                  || String.contains name '.'
+                  || String.contains name '"'
+                then
+                  err :=
+                    Some
+                      (Printf.sprintf
+                         "residual SC surface: invalid DATUM field name %S"
+                         name)
+                else
+                  let clashes = function
+                    | Some (other, _) -> ci_equal other name
+                    | None -> false
+                  in
+                  match String.uppercase_ascii ty with
+                  | "KEYHASH" ->
+                      if !datum_keyhash <> None then
+                        err :=
+                          Some
+                            "residual SC surface: only one KEYHASH datum field \
+                             (field 0) is supported"
+                      else if clashes !datum_time then
+                        err :=
+                          Some
+                            (Printf.sprintf
+                               "residual SC surface: duplicate DATUM field \
+                                name %S"
+                               name)
+                      else datum_keyhash := Some (name, lineno)
+                  | "TIME" ->
+                      if !datum_time <> None then
+                        err :=
+                          Some
+                            "residual SC surface: only one TIME datum field \
+                             (field 1) is supported"
+                      else if clashes !datum_keyhash then
+                        err :=
+                          Some
+                            (Printf.sprintf
+                               "residual SC surface: duplicate DATUM field \
+                                name %S"
+                               name)
+                      else datum_time := Some (name, lineno)
+                  | bad ->
+                      err :=
+                        Some
+                          (Printf.sprintf
+                             "residual SC surface: DATUM field %S has type %S; \
+                              expected KEYHASH or TIME"
+                             name bad)
+              in
+              (* One declaration line, comma-separated fields. Splitting on
+                 the comma first keeps "KEYHASH," a single type token. *)
+              String.split_on_char ',' line
+              |> List.iteri (fun index segment ->
+                     if !err = None then
+                       match
+                         line_tokens segment
+                         |> List.map (fun token -> (token, String.uppercase_ascii token))
+                       with
+                       | (_, "DATUM") :: (name, _) :: (_, "AS") :: [ (ty, _) ]
+                         when index = 0 ->
+                           declare name ty
+                       | (name, _) :: (_, "AS") :: [ (ty, _) ] when index > 0 ->
+                           declare name ty
+                       | _ ->
+                           err :=
+                             Some
+                               (Printf.sprintf
+                                  "residual SC surface: malformed DATUM \
+                                   declaration %S"
+                                  (String.trim segment))))
         | "REQUIRE" :: "SIGNER_COUNT" :: _, _ :: _ :: _ :: _ :: _ when
             !legacy_seen ->
             hit := true;
@@ -193,7 +328,9 @@ let parse_legs (src : string) : parse_result =
             _ :: _ :: n :: _ :: authorized ) ->
             hit := true;
             residual_seen := true;
-            if !count_seen <> None then
+            if datum_declared () then
+              err := Some (datum_mix "SIGNER_COUNT")
+            else if !count_seen <> None then
               err :=
                 Some
                   "residual SC surface: multiple SIGNER_COUNT clauses are \
@@ -277,6 +414,7 @@ let parse_legs (src : string) : parse_result =
             hit := true;
             residual_seen := true;
             if !mint_seen then err := Some (mint_mix ())
+            else if datum_declared () then err := Some (datum_mix "REDEEMER_SHA256")
             else
               let hex = strip_q hex in
               match decode_hex hex with
@@ -292,6 +430,7 @@ let parse_legs (src : string) : parse_result =
             hit := true;
             residual_seen := true;
             if !mint_seen then err := Some (mint_mix ())
+            else if datum_declared () then err := Some (datum_mix "REDEEMER_MESSAGE")
             else
               (* The message is quoted and may contain spaces, so it is taken
                  from the remaining raw tokens rather than a single one. *)
@@ -309,11 +448,13 @@ let parse_legs (src : string) : parse_result =
             hit := true;
             residual_seen := true;
             if !mint_seen then err := Some (mint_mix ())
+            else if datum_declared () then err := Some (datum_mix "ALWAYS_ACCEPT")
             else legs := Always_accept :: !legs
         | [ "REQUIRE"; "MINTS_ONE" ], _ ->
             hit := true;
             residual_seen := true;
-            if !legacy_seen || !count_seen <> None then err := Some (mint_mix ())
+            if datum_declared () then err := Some (datum_mix "MINTS_ONE")
+            else if !legacy_seen || !count_seen <> None then err := Some (mint_mix ())
             else if !mint_one then
               err :=
                 Some "residual SC surface: multiple MINTS_ONE clauses are not allowed"
@@ -323,7 +464,8 @@ let parse_legs (src : string) : parse_result =
         | [ "REQUIRE"; "AUTHORITY"; _; _ ], [ _; _; tx_id; index ] -> (
             hit := true;
             residual_seen := true;
-            if !legacy_seen || !count_seen <> None then err := Some (mint_mix ())
+            if datum_declared () then err := Some (datum_mix "AUTHORITY")
+            else if !legacy_seen || !count_seen <> None then err := Some (mint_mix ())
             else if !authority <> None then
               err :=
                 Some "residual SC surface: multiple AUTHORITY clauses are not allowed"
@@ -339,7 +481,7 @@ let parse_legs (src : string) : parse_result =
                       (Printf.sprintf
                          "residual SC surface: invalid AUTHORITY %S %S" tx_id
                          index))
-        | [ "REQUIRE"; "HAS_SIGNER"; _ ], [ _; _; pkh ] ->
+        | [ "REQUIRE"; "HAS_SIGNER"; _ ], [ _; _; pkh ] -> (
             hit := true;
             residual_seen := true;
             if !count_seen <> None then
@@ -348,9 +490,42 @@ let parse_legs (src : string) : parse_result =
                   "residual SC surface: SIGNER_COUNT cannot be mixed with \
                    legacy residual clauses"
             else if !mint_seen then err := Some (mint_mix ())
+            else if String.uppercase_ascii pkh = "DATUM" then
+              err :=
+                Some
+                  "residual SC surface: HAS_SIGNER DATUM needs a field name \
+                   (write HAS_SIGNER DATUM.<field>)"
+            else if
+              String.starts_with ~prefix:"DATUM."
+                (String.uppercase_ascii pkh)
+            then (
+              legacy_seen := true;
+              let field = String.sub pkh 6 (String.length pkh - 6) in
+              if field = "" then
+                err :=
+                  Some
+                    "residual SC surface: HAS_SIGNER DATUM. needs a field name"
+              else
+                match find_datum_field field with
+                | None ->
+                    err :=
+                      Some
+                        (Printf.sprintf
+                           "residual SC surface: unknown datum field %S; \
+                            declare it with DATUM %s AS KEYHASH"
+                           field field)
+                | Some `Time ->
+                    err :=
+                      Some
+                        (Printf.sprintf
+                           "residual SC surface: datum field %S is TIME; \
+                            HAS_SIGNER needs a KEYHASH field"
+                           field)
+                | Some `Keyhash ->
+                    legs := Signer_from_datum (field, lineno) :: !legs)
             else (
               legacy_seen := true;
-              legs := Signer (strip_q pkh) :: !legs)
+              legs := Signer (strip_q pkh) :: !legs))
         | [ "REQUIRE"; "TX_LOWER_BOUND"; ">="; "DATUM_DEADLINE" ], _ ->
             hit := true;
             residual_seen := true;
@@ -360,6 +535,11 @@ let parse_legs (src : string) : parse_result =
                 Some
                   "residual SC surface: multiple TX_LOWER_BOUND clauses are \
                    not allowed"
+            else if datum_declared () then
+              err :=
+                Some
+                  "residual SC surface: DATUM_DEADLINE is the undeclared \
+                   spelling; write TX_LOWER_BOUND >= DATUM.<field>"
             else (
               legacy_seen := true;
               valid_seen := true;
@@ -373,22 +553,54 @@ let parse_legs (src : string) : parse_result =
                   "residual SC surface: SIGNER_COUNT cannot be mixed with \
                    legacy residual clauses"
             else if !mint_seen then err := Some (mint_mix ())
+            else if !valid_seen then
+              err :=
+                Some
+                  "residual SC surface: multiple TX_LOWER_BOUND clauses \
+                   are not allowed"
             else (
               legacy_seen := true;
-              if !valid_seen then
-                err :=
-                  Some
-                    "residual SC surface: multiple TX_LOWER_BOUND clauses \
-                     are not allowed"
-              else (
-                valid_seen := true;
-                match int_of_string_opt n with
-                | Some d -> legs := Valid d :: !legs
-                | None ->
+              valid_seen := true;
+              match String.uppercase_ascii n with
+              | "DATUM" ->
+                  err :=
+                    Some
+                      "residual SC surface: TX_LOWER_BOUND DATUM needs a \
+                       field name (write TX_LOWER_BOUND >= DATUM.<field>)"
+              | u when String.starts_with ~prefix:"DATUM." u -> (
+                  let field = String.sub n 6 (String.length n - 6) in
+                  if field = "" then
                     err :=
                       Some
-                        (Printf.sprintf
-                           "residual SC surface: invalid TX_LOWER_BOUND %S" n))))
+                        "residual SC surface: TX_LOWER_BOUND DATUM. needs a \
+                         field name"
+                  else
+                    match find_datum_field field with
+                    | None ->
+                        err :=
+                          Some
+                            (Printf.sprintf
+                               "residual SC surface: unknown datum field %S; \
+                                declare it with DATUM %s AS TIME"
+                               field field)
+                    | Some `Keyhash ->
+                        err :=
+                          Some
+                            (Printf.sprintf
+                               "residual SC surface: datum field %S is \
+                                KEYHASH; TX_LOWER_BOUND needs a TIME field"
+                               field)
+                    | Some `Time ->
+                        legs := Deadline_from_datum (field, lineno) :: !legs)
+              | _ -> (
+                  match int_of_string_opt n with
+                  | Some d -> legs := Valid d :: !legs
+                  | None ->
+                      err :=
+                        Some
+                          (Printf.sprintf
+                             "residual SC surface: invalid TX_LOWER_BOUND %S"
+                             n))))
         | [ "REQUIRE"; "VALUE_PAID_TO"; _; ">="; _ ], [ _; _; addr; _; n ] -> (
             hit := true;
             residual_seen := true;
@@ -398,6 +610,21 @@ let parse_legs (src : string) : parse_result =
                   "residual SC surface: SIGNER_COUNT cannot be mixed with \
                    legacy residual clauses"
             else if !mint_seen then err := Some (mint_mix ())
+            else if datum_declared () then
+              err :=
+                Some
+                  "residual SC surface: VALUE_PAID_TO cannot be combined with \
+                   a DATUM declaration (the paid-to address cannot be read \
+                   from the datum yet)"
+            else if
+              String.uppercase_ascii addr = "DATUM"
+              || String.starts_with ~prefix:"DATUM."
+                  (String.uppercase_ascii addr)
+            then
+              err :=
+                Some
+                  "residual SC surface: VALUE_PAID_TO cannot read the datum; \
+                   give a literal address"
             else (
               legacy_seen := true;
               if !paid_seen then
@@ -602,6 +829,183 @@ let compile_datum_deadline ?(residual_mode = Arts.Residual) (legs : leg list) =
   in
   Cabol_backend.Compile.compile_from_cps config input
 
+(** WO 2026-08-19: script arguments read from the declared datum, so one
+    compiled artifact serves every agreement — changing the beneficiary or the
+    deadline changes the datum, not the script. KEYHASH legs bind datum field 0
+    (bytes) and TIME legs field 1 (integer); the literal signer and deadline
+    legs still compose alongside them. The datum walk carries the S-02
+    spending purpose gate, so a Minting context fails closed before any field
+    is read. *)
+let compile_datum_bound ?(residual_mode = Arts.Residual) (legs : leg list) =
+  let module Fragment = Cabol_backend.Residual_sc_fragment in
+  let fail message =
+    invalid_arg ("adabasic residual SC datum binding: " ^ message)
+  in
+  let loc line =
+    { Cabol_common.Ast.filename = "adabasic-residual-sc.abas";
+      line_start = line; line_end = line; col_start = 0; col_end = 0 }
+  in
+  let site name line : Fragment.site =
+    { Fragment.stable_name = name; loc = loc line }
+  in
+  let get = function
+    | Ok value -> value
+    | Error error -> fail (Fragment.error_message error)
+  in
+  if
+    List.exists
+      (function
+        | Paid _ | Redeemer_message _ | Redeemer_sha256 _ | Valid_from_datum
+        | Always_accept ->
+            true
+        | Signer _ | Signer_from_datum _ | Valid _ | Deadline_from_datum _ ->
+            false)
+      legs
+  then
+    fail
+      "the datum-bound route composes HAS_SIGNER and TX_LOWER_BOUND only; the \
+       scanner rejects every other mixture with a located error, so reaching \
+       this state means the surface and the compiler disagree";
+  let scope = get (Fragment.scope "adabasic-datum-vesting") in
+  let keyhash_use =
+    List.find_map
+      (function Signer_from_datum (f, l) -> Some (f, l) | _ -> None)
+      legs
+  in
+  let time_use =
+    List.find_map
+      (function Deadline_from_datum (f, l) -> Some (f, l) | _ -> None)
+      legs
+  in
+  (* Bindings go outermost (field 0, then field 1) and the legs innermost, so
+     every bound variable is in scope for the legs that name it. The binders
+     are threaded as options because a declared-but-unused field is not
+     bound — only a field some leg reads is. *)
+  let with_bytes k =
+    match keyhash_use with
+    | None -> k None
+    | Some (field, line) ->
+        get
+          (Fragment.with_datum_field ~scope ~context_var:"ctx" ~index:0
+             ~element:Fragment.Datum_bytes
+             ~site:(site "datum-keyhash-bind" line)
+             ~reject:
+               (Printf.sprintf
+                  "adabasic: datum KEYHASH field %S is unreadable" field)
+             ~body:(fun binder -> Ok (k (Some binder))))
+  in
+  let with_time k =
+    match time_use with
+    | None -> k None
+    | Some (field, line) ->
+        get
+          (Fragment.with_datum_field ~scope ~context_var:"ctx" ~index:1
+             ~element:Fragment.Datum_int
+             ~site:(site "datum-time-bind" line)
+             ~reject:
+               (Printf.sprintf
+                  "adabasic: datum TIME field %S is unreadable" field)
+             ~body:(fun binder -> Ok (k (Some binder))))
+  in
+  let fragment =
+    with_bytes (fun keyhash_binder ->
+        with_time (fun time_binder ->
+            let accept =
+              get (Fragment.unit_success ~scope ~site:(site "datum-accept" 1))
+            in
+            let deadline_frag inner =
+              match
+                List.find_map
+                  (function
+                    | Valid n -> Some (`Literal n)
+                    | Deadline_from_datum (field, line) ->
+                        Some (`Field (field, line))
+                    | _ -> None)
+                  legs
+              with
+              | None -> inner
+              | Some (`Literal deadline) ->
+                  get
+                    (Fragment.validity_starts_at_or_after ~scope
+                       ~context_var:"ctx" ~deadline
+                       ~site:(site "datum-validity-literal" 1)
+                       ~reject:
+                         "adabasic: validity lower bound is before the deadline"
+                       ~success:inner)
+              | Some (`Field (field, line)) -> (
+                  match time_binder with
+                  | Some deadline_var ->
+                      get
+                        (Fragment.validity_starts_at_or_after_bound ~scope
+                           ~context_var:"ctx" ~deadline_var
+                           ~site:(site "datum-validity" line)
+                           ~reject:
+                             "adabasic: validity lower bound is before the \
+                              datum deadline"
+                           ~success:inner)
+                  | None ->
+                      fail
+                        ("datum TIME field " ^ field
+                       ^ " is used but was not bound"))
+            in
+            let signers_frag inner =
+              List.fold_left
+                (fun (acc, index) leg ->
+                  match leg with
+                  | Signer pkh ->
+                      ( get
+                          (Fragment.signer_present ~scope ~context_var:"ctx"
+                             ~pkh:(Bytes.of_string pkh)
+                             ~site:
+                               (site
+                                  (Printf.sprintf "datum-signer-%d" index)
+                                  1)
+                             ~reject:"adabasic: required signer is absent"
+                             ~success:acc),
+                        index + 1 )
+                  | Signer_from_datum (field, line) -> (
+                      match keyhash_binder with
+                      | Some pkh_var ->
+                          ( get
+                              (Fragment.signer_present_bound ~scope
+                                 ~context_var:"ctx" ~pkh_var
+                                 ~site:
+                                   (site
+                                      (Printf.sprintf "datum-signer-%d" index)
+                                      line)
+                                 ~reject:
+                                   "adabasic: the datum beneficiary is not a \
+                                    signer"
+                                 ~success:acc),
+                            index + 1 )
+                      | None ->
+                          fail
+                            ("datum KEYHASH field " ^ field
+                           ^ " is used but was not bound"))
+                  | _ -> (acc, index))
+                (inner, 0) legs
+              |> fst
+            in
+            signers_frag (deadline_frag accept)))
+  in
+  let program =
+    Cabol_backend.Cps_builder.program ~name:"adabasic-datum-vesting"
+      ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
+  in
+  let config =
+    let c = Cabol_backend.Backend_config.default () in
+    { c with language_id = "adabasic"; language_version = "0.0.0";
+      pretty = true; emit_source_map = false;
+      residual_mode = Some residual_mode }
+  in
+  let input : Cabol_backend.Backend_input.t =
+    { program; source_files = []; field_strategy = No_fields;
+      language_id = "adabasic"; language_version = "0.0.0";
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      source_map_locs = None }
+  in
+  Cabol_backend.Compile.compile_from_cps config input
+
 let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) =
   if List.mem Always_accept legs then
     if List.exists (function Always_accept -> false | _ -> true) legs then
@@ -609,6 +1013,11 @@ let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) =
         "adabasic residual SC: ALWAYS_ACCEPT states no condition and cannot be \
          combined with other requirements"
     else R.compile_accept_all ~residual_mode ()
+  else if
+    List.exists
+      (function Signer_from_datum _ | Deadline_from_datum _ -> true | _ -> false)
+      legs
+  then compile_datum_bound ~residual_mode legs
   else if List.mem Valid_from_datum legs then
     compile_datum_deadline ~residual_mode legs
   else if
