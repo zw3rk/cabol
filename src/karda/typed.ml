@@ -701,6 +701,23 @@ let fc01_scalar_schema ~guard_id ~source ~maximum =
       ([ "tx"; "validity"; "from" ], Posix_time);
       ([ "tx"; "validity"; "to" ], Posix_time) ]
 
+(** Schema for the shared family policy shape: signer membership plus an
+    optional validity lower bound.
+
+    [fc03_schema] binds only [tx.signatories], so a family port that also
+    tests [tx.validity.from] failed the checker with "unknown projection"
+    and could never reach a canonical route. This adds the two scalar
+    projections that shape needs, on top of the FC03 signer bound. *)
+let family_policy_schema ~guard_id ~source ~maximum =
+  List.fold_left
+    (fun result (path, element) ->
+      match result with
+      | Error _ as error -> error
+      | Ok schema -> add_scalar_projection schema ~path ~element)
+    (fc03_schema ~guard_id ~source ~maximum)
+    [ ([ "datum"; "deadline" ], Posix_time);
+      ([ "tx"; "validity"; "from" ], Posix_time) ]
+
 let fc05_schema ~output_guard_id ~signer_guard_id ~output_source
     ~signer_source ~output_maximum ~signer_maximum =
   if Z.sign output_maximum < 0 || Z.sign signer_maximum < 0 then

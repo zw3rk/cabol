@@ -1,0 +1,137 @@
+(** L2 canonical route for the shared family policy shape.
+
+    The canonical FC01/FC03/FC05 routes recognise richer contracts than the
+    family ports state — FC01's recogniser additionally requires
+    [paid_enough >= datum.amount], which no family port has and which no
+    language can even spell. So a family port could never reach a canonical
+    route, and every Karda cell but FC00/FC03/FC07 was stuck on the line
+    scanner (L2-D001).
+
+    This module recognises the shape the family ports DO state — a signer
+    threshold conjoined with an optional validity lower bound — and hands the
+    legs to the shared [Residual_sc_pred] builders, the same ones the scanner
+    uses. Same policy, same artifact, different route.
+
+    Recognition runs only after {!Typed.check_program} has accepted the program
+    under {!Typed.family_policy_schema}, so the source really has traversed the
+    parser, the checker and the typed IR. What is matched here is the surface
+    program, because the legs are literals the syntax carries directly; the
+    typed check is what proves the projections are legal, not this walk. *)
+
+module S = Syntax
+
+type legs = {
+  authorized : string list;
+  threshold : int;
+  deadline : int option;
+}
+
+(** Follow [Name] bindings to the expression they stand for.
+
+    Bounded by the binding count: a canonical program is a straight-line list
+    of bindings, so a longer chain than that means a cycle. *)
+let rec resolve env fuel (expression : S.expr S.located) : S.expr option =
+  if fuel < 0 then None
+  else
+    match expression.S.node with
+    | S.Name name -> (
+        match List.assoc_opt name env with
+        | Some bound -> resolve env (fuel - 1) bound
+        | None -> None)
+    | node -> Some node
+
+(** Flatten [a & b & c] into its conjuncts, resolving names as it goes. *)
+let rec conjuncts env fuel (expression : S.expr S.located) : S.expr list option =
+  match resolve env fuel expression with
+  | None -> None
+  | Some (S.Boolean_and (left, right)) -> (
+      match (conjuncts env fuel left, conjuncts env fuel right) with
+      | Some l, Some r -> Some (l @ r)
+      | _ -> None)
+  | Some node -> Some [ node ]
+
+let string_literals (values : S.expr S.located list) : string list option =
+  let rec loop acc = function
+    | [] -> Some (List.rev acc)
+    | { S.node = S.String_literal value; _ } :: rest -> loop (value :: acc) rest
+    | _ -> None
+  in
+  loop [] values
+
+(** [count >= n] where count is [+/ int' (authorized in tx.signatories)].
+
+    Resolved at EVERY step, not just the top: a canonical port names its
+    intermediates (`flags: int' signed`, `count: +/ flags`), so the chain is a
+    sequence of [Name]s rather than one inlined expression. Matching the
+    inlined form recognised nothing at all. *)
+let signer_threshold env fuel left right =
+  let step expression = resolve env fuel expression in
+  match (step left, right) with
+  | Some (S.Reduction (S.Sum, summed)), S.Integer_literal n when Z.fits_int n -> (
+      match step summed with
+      | Some (S.Int_each counted) -> (
+          match step counted with
+          | Some (S.Membership (names, haystack)) -> (
+              match (step names, step haystack) with
+              | ( Some (S.Array_literal values),
+                  Some (S.Projection [ "tx"; "signatories" ]) ) -> (
+                  match string_literals values with
+                  | Some authorized -> Some (authorized, Z.to_int n)
+                  | None -> None)
+              | _ -> None)
+          | _ -> None)
+      | _ -> None)
+  | _ -> None
+
+(** [tx.validity.from >= k]. *)
+let validity_bound env fuel left right =
+  match (resolve env fuel left, right) with
+  | Some (S.Projection [ "tx"; "validity"; "from" ]), S.Integer_literal k
+    when Z.fits_int k ->
+      Some (Z.to_int k)
+  | _ -> None
+
+let recognise (program : S.program) : legs option =
+  let env =
+    List.filter_map
+      (fun (statement : S.statement S.located) ->
+        match statement.S.node with
+        | S.Binding { name; value } -> Some (name.S.node, value)
+        | S.Require _ -> None)
+      program
+  in
+  let fuel = List.length env + 1 in
+  (* Exactly one terminal require, and it must be the last statement: a
+     canonical family port states one policy and states it at the end. *)
+  match List.rev program with
+  | { S.node = S.Require { predicate; _ }; _ } :: earlier
+    when List.for_all
+           (fun (s : S.statement S.located) ->
+             match s.S.node with S.Binding _ -> true | S.Require _ -> false)
+           earlier -> (
+      match conjuncts env fuel predicate with
+      | None -> None
+      | Some parts ->
+          let signer = ref None and deadline = ref None and other = ref false in
+          List.iter
+            (fun part ->
+              match part with
+              | S.Greater_equal (left, right) -> (
+                  match signer_threshold env fuel left right.S.node with
+                  | Some found when !signer = None -> signer := Some found
+                  | Some _ -> other := true
+                  | None -> (
+                      match validity_bound env fuel left right.S.node with
+                      | Some found when !deadline = None -> deadline := Some found
+                      | _ -> other := true))
+              | _ -> other := true)
+            parts;
+          (* Anything unrecognised means this is not the family shape, and
+             falling through beats compiling a policy we only partly understood. *)
+          if !other then None
+          else
+            match !signer with
+            | None -> None
+            | Some (authorized, threshold) ->
+                Some { authorized; threshold; deadline = !deadline })
+  | _ -> None

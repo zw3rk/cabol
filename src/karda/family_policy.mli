@@ -1,0 +1,19 @@
+(** L2 canonical route for the shared family policy shape: a signer threshold
+    conjoined with an optional validity lower bound.
+
+    Exists because the canonical FC01/FC03/FC05 recognisers match richer
+    contracts than the family ports state, so no family port could reach a
+    canonical route. See the implementation for why the legs are read off the
+    surface program while {!Typed.check_program} is what proves the
+    projections legal. *)
+
+type legs = {
+  authorized : string list;
+  threshold : int;
+  deadline : int option;
+}
+
+(** [recognise program] is the legs of a whole-program family policy, or
+    [None] if the program states anything else. Fails closed: an unrecognised
+    conjunct rejects the whole program rather than being dropped. *)
+val recognise : Syntax.program -> legs option

@@ -931,6 +931,22 @@ let public_fc05_signer_maximum = Z.of_int 8
 
 type canonical_route = [ `Fc01 | `Fc03 | `Fc05 | `Unsupported ]
 
+(** The family policy shape, gated on the typed check under its own schema.
+
+    The typed check is what proves the projections legal and makes this an L2
+    route rather than a surface pattern match; [Family_policy.recognise] then
+    reads the legs off the syntax, where they are literals. *)
+let family_policy_of (program : Syntax.program) : Family_policy.legs option =
+  match
+    Typed.family_policy_schema ~guard_id:"karda-family-policy"
+      ~source:"tx.signatories length" ~maximum:(Z.of_int 8)
+  with
+  | Error _ -> None
+  | Ok schema -> (
+      match Typed.check_program ~schema program with
+      | Error _ -> None
+      | Ok _ -> Family_policy.recognise program)
+
 let canonical_route (program : Syntax.program) : canonical_route =
   match Semantic_specialization.classify program with
   | Some Semantic_specialization.Fc01 -> `Fc01
@@ -962,6 +978,33 @@ let compile_auto ?(name = "Karda-surface-residual")
    | Some hit -> raise (Invalid_argument (Migration.located ~path hit))
    | None -> ());
   match Syntax.parse src with
+  | Ok ((_ :: _) as program)
+    when Semantic_specialization.classify program = None
+         && family_policy_of program <> None ->
+      (* The shared family policy shape, which none of the FC01/FC03/FC05
+         recognisers matches: they want richer contracts (FC01 additionally
+         requires paid_enough >= datum.amount, which no family port states).
+         Tried only when those routes decline, so FC00/FC03/FC07 keep the
+         canonical lowering they already have. *)
+      (match family_policy_of program with
+       | Some legs ->
+           let signers = legs.Family_policy.authorized in
+           let deadline = legs.Family_policy.deadline in
+           if legs.Family_policy.threshold = List.length signers then
+             (* Every authorized key must sign: that is signer membership, and
+                the shared leg builder states it directly. *)
+             Cabol_backend.Residual_sc_pred.compile_residual_sc_legs ~signers
+               ?deadline ()
+           else
+             (* A genuine N-of-M threshold cannot be conjoined with a validity
+                bound by the shared builders, so decline rather than drop the
+                bound. *)
+             (match deadline with
+              | Some _ -> raise (Invalid_argument "karda: signer threshold with a validity bound is not yet lowered")
+              | None ->
+                  Cabol_backend.Residual_sc_pred.compile_signer_count_ge
+                    ~authorized:signers ~threshold:legs.Family_policy.threshold ())
+       | None -> assert false)
   | Ok ((first_statement :: _) as program) ->
       (match canonical_route program with
        | `Fc01 ->

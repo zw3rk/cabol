@@ -167,6 +167,14 @@ val fc03_schema :
   guard_id:string -> source:string -> maximum:Z.t ->
   (schema, schema_error) result
 
+(** Schema for the shared family policy shape: the FC03 signer bound plus the
+    scalar [datum.deadline] and [tx.validity.from] projections a validity leg
+    needs. Without it a family port testing validity fails the checker with
+    "unknown projection". *)
+val family_policy_schema :
+  guard_id:string -> source:string -> maximum:Z.t ->
+  (schema, schema_error) result
+
 (* Schema for the typed output-mask foundation.  Address and value projections
    share one bounded output-axis guard; [datum.beneficiary] is scalar. *)
 val output_mask_schema :
